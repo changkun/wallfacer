@@ -316,7 +316,7 @@ it('has the fields of an account behind its row, and keeps what is typed when it
   expect([...card('Claude').querySelectorAll('input')].map((i) => i.placeholder)).toEqual(['Saved: sk-a...1234', 'From claude setup-token', 'https://api.anthropic.com']);
   await fill(field('Claude', 'Token'), 'token-1');
   await unfold('Claude');
-  expect(card('Claude').querySelector('input')).toBeNull();
+  expect(field('Claude', 'Token').closest<HTMLElement>('.open-row__more')!.style.display).toBe('none');
   expect(state('Claude')).toBe('Not saved');
   await unfold('Claude');
   expect(field('Claude', 'Token').value).toBe('token-1');

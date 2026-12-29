@@ -10,15 +10,19 @@ A chat goes on when you leave the page, and every place shows the same messages.
 
 ## Beginning
 
-Below the field of a new chat are your tasks: under **Waiting** those that go no further without you, the one that waits longest first, and under **Running** those that agents work on. A press opens one. While there are none, up to four ways to begin are there that fit your project: a review of your changes when there are some that are not committed, an explanation of the project while nobody has asked anything, a bug, what to do next, or a new spec. In a folder without code it is **Start a new project**. When the chat is about a spec, the ways fit the state of the spec. One press sends the question. **New spec** waits for your words: write what should be built, or press **×** beside **New spec** to write something else. The ways to begin are gone while there is text in the field.
+A new chat begins with your tasks: under **Waiting** those that go no further without you, the one that waits longest first, and under **Running** those that agents work on. Each that waits has the reason, and at the right the next step if there is one that fits, such as **Merge** or **Resume**. A press anywhere else on the row opens the task. The field below is for new work.
+
+Chat opens with this when you come back more than an hour after the last message, and on a phone each time. Before that it opens the chat that you were in.
+
+While there are no such tasks, up to four ways to begin are below the field that fit your project: a review of your changes when there are some that are not committed, an explanation of the project while nobody has asked anything, a bug, what to do next, or a new spec. In a folder without code it is **New project**. When the chat is about a spec, the ways fit the state of the spec. One press sends the question. **New spec** waits for your words: write what should be built, or press **×** beside **New spec** to write something else. The ways to begin are gone while there is text in the field.
 
 Without an account that is ready there is a button instead that leads to the settings where you connect one.
 
 ## Chats
 
-**New** begins one. It is made with its first message, so an unused one leaves nothing behind. A chat gets its name from what you asked. Its name is in the bar over the page; **Rename** and **Archive** are in the menu at the right of the bar and on the row in the list, and **Clear**, which deletes all messages, is in the menu.
+**New** begins one. It is made with its first message, so an unused one leaves nothing behind. A chat gets its name from what you asked. Its name is in the bar over the page; **Rename** and **Archive** are in the menu at the right of the bar and, on a computer, on the row in the list, and **Clear**, which deletes all messages, is in the menu.
 
-The list is ordered by the last message. A turning ring marks the chat in which the agent is answering, a dot one with an answer you have not seen. Archived chats are at the foot of the list, where they can be restored or deleted. Drag the edge of the list to change its width. On a narrow screen the list and the chat take turns; the arrow at the top left leads back to the list.
+The list is ordered by the last message. Below the name of a chat is what came of it, such as "2 tasks, 1 waiting", if tasks were made in it. A turning ring marks the chat in which the agent is answering, a dot one with an answer you have not seen. Archived chats are at the foot of the list, where they can be restored or deleted. Drag the edge of the list to change its width. On a narrow screen the list is behind the clock at the top right. The arrow at the top left leads back to the beginning.
 
 Chats belong to their workspace. They are stored under `~/.wallfacer/agent-sessions/`, and are there again after a restart.
 

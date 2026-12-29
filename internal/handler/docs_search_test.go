@@ -63,6 +63,20 @@ func TestSearchDocsTitleMatchRanksFirst(t *testing.T) {
 	}
 }
 
+// TestSearchDocs_ShortText checks that a few letters are not found in the middle of a word.
+func TestSearchDocs_ShortText(t *testing.T) {
+	t.Parallel()
+	for query, want := range map[string]string{"er": "", "sco": "guide/workspaces"} {
+		var got string
+		for _, h := range searchDocs(t, testDocsFS(), query) {
+			got += h.Slug
+		}
+		if got != want {
+			t.Errorf("%q finds %q, want %q", query, got, want)
+		}
+	}
+}
+
 func TestSearchDocsBodyOnlyMatch(t *testing.T) {
 	t.Parallel()
 	// "directory" appears only in the body of workspaces.md, never a title.

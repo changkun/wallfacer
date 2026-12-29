@@ -4,129 +4,106 @@
 package handler
 
 import (
-	"cmp"
 	"errors"
+	"fmt"
 	"net/http"
-	"slices"
-	"time"
 
 	"github.com/google/uuid"
 
+	"latere.ai/x/wallfacer/internal/logger"
 	"latere.ai/x/wallfacer/internal/reply"
 	"latere.ai/x/wallfacer/internal/runner"
-	"latere.ai/x/wallfacer/internal/store"
-	"latere.ai/x/wallfacer/internal/workspace"
 )
 
 var (
-	failFilesInUse = newFailure(http.StatusConflict, "task_files_in_use",
-		"The files of this task are in use by an agent, a review or a preview. Try again later.")
-	failFilesOnlyHere = newFailure(http.StatusConflict, "task_files_only_here",
-		"This task works in a copy of a folder without Git. Its files could not be restored after deleting them.")
-	failFilesNested = newFailure(http.StatusConflict, "task_files_nested",
-		"The working copy contains another Git repository. Its files could not be restored after deleting them.")
 	failStorage = newFailure(http.StatusInternalServerError, "storage_unreadable",
 		"The working copies could not be read.")
+	failFreeing = newFailure(http.StatusInternalServerError, "storage_not_freed",
+		"Not all files could be deleted. See the server log.")
 )
 
-// storage is what the working copies of the tasks take on the disk.
+// storage is what the working copies of all tasks take on the disk.
 //
 //ts:export Storage
 type storage struct {
-	Copies []storedCopy `json:"copies"` // the largest first
-	// Others is what belongs to tasks of workspaces that are not open.
-	Others int64 `json:"others"`
+	Bytes int64 `json:"bytes"`
+	// Tasks is how many tasks of the open workspaces have files that can be deleted now.
+	Tasks int `json:"tasks"`
 }
 
-// storedCopy is what the working copies of one task take.
+// freed is what became of the files that were to be deleted.
 //
-//ts:export StoredCopy
-type storedCopy struct {
-	Task      uuid.UUID        `json:"task"`
-	Title     string           `json:"title"`
-	Status    store.TaskStatus `json:"status"`
-	Workspace string           `json:"workspace"` // its id
-	Name      string           `json:"name"`      // of the workspace
-	UsedAt    time.Time        `json:"used_at"`
-	Bytes     int64            `json:"bytes"`
-	// Here is whether there are files that can be put away. Without them the repository of
-	// the copy is left.
-	Here bool `json:"here"`
+//ts:export FreedStorage
+type freed struct {
+	Freed int `json:"freed"` // tasks whose files are gone until they are needed
+	Kept  int `json:"kept"`  // tasks whose files are used, or could not come back
 }
 
-// GetStorage lists what the working copies of all open workspaces take.
+// GetStorage returns what the working copies take.
 func (h *Handler) GetStorage(w http.ResponseWriter, r *http.Request) {
-	known, others, err := h.runner.DiskUse(r.Context())
+	answer, idle, err := h.stored(r)
 	if err != nil {
 		fail(w, r, failStorage, err)
 		return
 	}
-	of := make(map[uuid.UUID]runner.TaskFiles, len(known))
-	for _, k := range known {
-		of[k.Task] = k
-		others += k.Bytes // until the task is found below
-	}
-	answer := storage{Copies: []storedCopy{}}
-	for _, open := range h.workspace.Opened() {
-		name := h.workspaceName(open.WorkspaceID, open.Workspaces)
-		for _, t := range open.Store.TasksForPrincipal(r.Context(), principalFromRequest(r), true) {
-			files, ok := of[t.ID]
-			if !ok {
-				continue
-			}
-			others -= files.Bytes
-			answer.Copies = append(answer.Copies, storedCopy{
-				Task: t.ID, Title: t.Label(), Status: t.Status,
-				Workspace: open.WorkspaceID, Name: name, UsedAt: t.UpdatedAt, Bytes: files.Bytes, Here: files.Here,
-			})
-		}
-	}
-	answer.Others = others
-	slices.SortFunc(answer.Copies, func(a, b storedCopy) int {
-		return cmp.Or(cmp.Compare(b.Bytes, a.Bytes), a.UsedAt.Compare(b.UsedAt), cmp.Compare(a.Task.String(), b.Task.String()))
-	})
+	answer.Tasks = len(idle)
 	reply.JSON(w, http.StatusOK, answer)
 }
 
-// workspaceName returns how a person calls a workspace.
-func (h *Handler) workspaceName(id string, folders []string) string {
-	if ws, found, err := h.workspace.WorkspaceByID(id); err == nil && found {
-		return ws.Label()
+// FreeStorage deletes the files of all working copies that nothing works with, until something
+// needs them again. What the tasks have changed is kept.
+func (h *Handler) FreeStorage(w http.ResponseWriter, r *http.Request) {
+	_, idle, err := h.stored(r)
+	if err != nil {
+		fail(w, r, failStorage, err)
+		return
 	}
-	return workspace.Workspace{Folders: folders}.Label()
+	var answer freed
+	var broken error
+	for _, task := range idle {
+		switch err := h.runner.PutFilesAway(r.Context(), task); {
+		case err == nil:
+			answer.Freed++
+		case stays(err):
+			answer.Kept++
+			logger.Handler.Info("the files of a task stay", "task", task, "why", err)
+		default:
+			broken = errors.Join(broken, fmt.Errorf("task %s: %w", task, err))
+		}
+	}
+	if broken != nil {
+		fail(w, r, failFreeing, broken)
+		return
+	}
+	reply.JSON(w, http.StatusOK, answer)
 }
 
-// FreeStorage deletes the files of a task's working copies until something needs them again.
-// What the task has changed is kept.
-func (h *Handler) FreeStorage(w http.ResponseWriter, r *http.Request) {
-	id, err := uuid.Parse(r.PathValue("id"))
-	if err != nil {
-		fail(w, r, failInvalidID, err)
-		return
-	}
-	ctx, who := r.Context(), principalFromRequest(r)
-	if !slices.ContainsFunc(h.workspace.Opened(), func(open workspace.Snapshot) bool {
-		task, ok := open.Store.FindTask(ctx, who, id)
-		return ok && task.DeletedAt == nil
-	}) {
-		fail(w, r, failTaskNotFound, nil)
-		return
-	}
-	err = h.runner.PutFilesAway(r.Context(), id)
+// stays is whether the files of a task were kept on purpose.
+func stays(err error) bool {
 	_, half := errors.AsType[*runner.Unfinished](err)
 	_, nested := errors.AsType[*runner.Nested](err)
-	switch {
-	case err == nil:
-		reply.JSON(w, http.StatusOK, savedResponse{Status: "ok"})
-	case errors.Is(err, runner.ErrFilesInUse):
-		fail(w, r, failFilesInUse, nil)
-	case errors.Is(err, runner.ErrFilesOnlyHere):
-		fail(w, r, failFilesOnlyHere, nil)
-	case half:
-		fail(w, r, failTaskGitUnfinished, err)
-	case nested:
-		fail(w, r, failFilesNested, err)
-	default:
-		fail(w, r, failInternal, err)
+	return half || nested || errors.Is(err, runner.ErrFilesInUse) || errors.Is(err, runner.ErrFilesOnlyHere)
+}
+
+// stored returns what all working copies take, and the tasks of the asking person that have
+// files and no agent at work.
+func (h *Handler) stored(r *http.Request) (answer storage, idle []uuid.UUID, err error) {
+	known, others, err := h.runner.DiskUse(r.Context())
+	if err != nil {
+		return storage{}, nil, err
 	}
+	here := make(map[uuid.UUID]bool, len(known))
+	answer.Bytes = others
+	for _, k := range known {
+		answer.Bytes += k.Bytes
+		here[k.Task] = k.Here
+	}
+	for _, open := range h.workspace.Opened() {
+		for _, t := range open.Store.TasksForPrincipal(r.Context(), principalFromRequest(r), true) {
+			if here[t.ID] && !t.Status.IsAtWork() {
+				idle = append(idle, t.ID)
+			}
+		}
+	}
+	return answer, idle, nil
 }

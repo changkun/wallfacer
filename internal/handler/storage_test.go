@@ -6,7 +6,7 @@ package handler_test
 import (
 	"errors"
 	"net/http"
-	"path/filepath"
+	"slices"
 	"testing"
 
 	"github.com/google/uuid"
@@ -18,61 +18,64 @@ import (
 )
 
 type storage struct {
-	Copies []struct {
-		Task            uuid.UUID
-		Title           string
-		Workspace, Name string
-		Bytes           int64
-		Here            bool
-	}
-	Others int64
+	Bytes int64
+	Tasks int
 }
 
-func TestStorage_ListsTheLargestFirst(t *testing.T) {
+type freed struct{ Freed, Kept int }
+
+func TestStorage_AddsUpAllCopies(t *testing.T) {
 	t.Parallel()
-	one, two := t.TempDir(), t.TempDir()
-	a := newManagedAPI(t, one, two)
-	small, big := a.seed(t, store.TaskStatusWaiting, ""), a.seed(t, store.TaskStatusWaiting, "")
-	must(t, a.s.UpdateTaskTitle(t.Context(), big, "Export as CSV"))
-	a.r.Disk = []runner.TaskFiles{{Task: small, Bytes: 10}, {Task: big, Bytes: 2000, Here: true}, {Task: uuid.New(), Bytes: 5}}
+	a := newManagedAPI(t, t.TempDir())
+	idle, away, atWork := a.seed(t, store.TaskStatusWaiting, ""), a.seed(t, store.TaskStatusWaiting, ""), a.seed(t, store.TaskStatusInProgress, "")
+	a.r.Disk = []runner.TaskFiles{
+		{Task: idle, Bytes: 2000, Here: true}, {Task: away, Bytes: 10}, {Task: atWork, Bytes: 300, Here: true},
+		{Task: uuid.New(), Bytes: 5, Here: true}, // of a workspace that is not open
+	}
 	rec := a.do(http.MethodGet, "/api/storage", "")
 	wantReply(t, rec, http.StatusOK, "")
-	got := decode[storage](t, rec)
-	if len(got.Copies) != 2 || got.Copies[0].Task != big || got.Copies[1].Task != small || got.Others != 5 {
-		t.Fatalf("the answer is %+v", got)
-	}
-	if first := got.Copies[0]; first.Title != "Export as CSV" || first.Bytes != 2000 || !first.Here || first.Workspace != a.ws {
-		t.Errorf("the largest is %+v", first)
-	}
-	if want := filepath.Base(one) + " + " + filepath.Base(two); got.Copies[0].Name != want {
-		t.Errorf("a workspace without a name is called %q, want %q", got.Copies[0].Name, want)
-	}
-	if got.Copies[1].Here || got.Copies[1].Title != "add a parser" {
-		t.Errorf("the other is %+v", got.Copies[1])
+	if got := decode[storage](t, rec); got != (storage{Bytes: 2315, Tasks: 1}) {
+		t.Errorf("the answer is %+v", got)
 	}
 
 	a.r.FilesErr = errors.New("the disk does not answer")
 	wantReply(t, a.do(http.MethodGet, "/api/storage", ""), http.StatusInternalServerError, "storage_unreadable")
+	wantReply(t, a.do(http.MethodDelete, "/api/storage", ""), http.StatusInternalServerError, "storage_unreadable")
 }
 
-func TestStorage_PutsFilesAway(t *testing.T) {
+func TestStorage_FreesWhatNobodyUses(t *testing.T) {
 	t.Parallel()
 	a := newManagedAPI(t, t.TempDir())
-	id := a.seed(t, store.TaskStatusWaiting, "")
-	wantReply(t, a.do(http.MethodDelete, "/api/storage/"+id.String(), ""), http.StatusOK, "")
-	for code, err := range map[string]error{
-		"task_files_in_use":              runner.ErrFilesInUse,
-		"task_files_only_here":           runner.ErrFilesOnlyHere,
-		"task_files_nested":              &runner.Nested{Folder: "/w/app", Inside: []string{"tool/"}},
-		"task_git_operation_in_progress": &runner.Unfinished{Command: "rebase", Folder: "/w/app"},
-	} {
-		a.r.FilesErr = err
-		wantReply(t, a.do(http.MethodDelete, "/api/storage/"+id.String(), ""), http.StatusConflict, `"code":"`+code+`"`)
+	var idle []uuid.UUID
+	for range 6 {
+		id := a.seed(t, store.TaskStatusWaiting, "")
+		idle = append(idle, id)
+		a.r.Disk = append(a.r.Disk, runner.TaskFiles{Task: id, Bytes: 1, Here: true})
 	}
-	wantReply(t, a.do(http.MethodDelete, "/api/storage/"+uuid.NewString(), ""), http.StatusNotFound, `"code":"task_not_found"`)
-	wantReply(t, a.do(http.MethodDelete, "/api/storage/x", ""), http.StatusBadRequest, "")
-	a.r.FilesErr = errors.New("the disk is full")
-	wantReply(t, a.do(http.MethodDelete, "/api/storage/"+id.String(), ""), http.StatusInternalServerError, `"code":"internal"`)
+	atWork := a.seed(t, store.TaskStatusInProgress, "")
+	a.r.Disk = append(a.r.Disk, runner.TaskFiles{Task: atWork, Bytes: 1, Here: true})
+	a.r.FilesStay = map[uuid.UUID]error{
+		idle[0]: runner.ErrFilesInUse, // since the list was made
+		idle[1]: runner.ErrFilesOnlyHere,
+		idle[2]: &runner.Nested{Folder: "/w/app", Inside: []string{"tool/"}},
+		idle[3]: &runner.Unfinished{Command: "rebase", Folder: "/w/app"},
+	}
+	rec := a.do(http.MethodDelete, "/api/storage", "")
+	wantReply(t, rec, http.StatusOK, "")
+	if got := decode[freed](t, rec); got != (freed{Freed: 2, Kept: 4}) {
+		t.Errorf("the answer is %+v", got)
+	}
+	slices.SortFunc(a.r.PutAway, func(x, y uuid.UUID) int { return slices.Index(idle, x) - slices.Index(idle, y) })
+	if !slices.Equal(a.r.PutAway, idle[4:]) {
+		t.Errorf("the files of %v are deleted, want those of %v", a.r.PutAway, idle[4:])
+	}
+
+	// One that fails does not keep the others from going.
+	a.r.PutAway, a.r.FilesStay = nil, map[uuid.UUID]error{idle[0]: errors.New("the disk is full")}
+	wantReply(t, a.do(http.MethodDelete, "/api/storage", ""), http.StatusInternalServerError, `"code":"storage_not_freed"`)
+	if len(a.r.PutAway) != 5 {
+		t.Errorf("the files of %d tasks are deleted, want 5", len(a.r.PutAway))
+	}
 }
 
 // TestFilesThatCannotComeBack checks what needs the files of a task when they cannot be written.

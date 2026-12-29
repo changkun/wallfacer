@@ -16,6 +16,7 @@ import { ago, date, instant } from '../lib/format';
 import { agentLink, eventLink, fileLink, noteLink, OPEN_CHAT, workflowLink } from '../lib/links';
 import { basename, parentOf } from '../lib/paths';
 import { plainText } from '../lib/plainText';
+import { placeOf } from '../lib/wordPlace';
 import type { Entry as Note } from '../notes/server';
 import { nameOf } from '../plan/specStatus';
 import { useSpecLink } from '../plan/useSpecLink';
@@ -161,7 +162,7 @@ export function useDocSource(foundByServer: Ref<DocSearchHit[]>): PaletteSource 
     rows(query, limit) {
       // The server knows the titles as well, so its answer takes the place of what was found here.
       if (foundByServer.value.length) {
-        const byName = (title: string) => title.toLowerCase().includes(query.toLowerCase());
+        const byName = (title: string) => placeOf(title, query.toLowerCase()) >= 0;
         return foundByServer.value.slice(0, limit).map((d) => row(d.slug, d.title, byName(d.title) ? undefined : d.snippet));
       }
       return find(docIndex, query, limit, (d) => ({ name: d.title })).map((d) => row(d.slug, d.title));

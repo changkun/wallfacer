@@ -19,11 +19,13 @@ const fact = computed(() => {
   if (repair) return `Being fixed in “${repair.title}”`;
   return `Since ${sinceTime(since, now.value)}, ${tasks.map((t) => t.title).join(', ') || subject}`;
 });
+/** The only task that can have caused it. */
+const cause = computed(() => (props.failure.tasks.length === 1 && !props.failure.others ? props.failure.tasks[0] : undefined));
 </script>
 
 <template>
   <ShippingRow :dot="failure.repair ? 'run' : 'err'" :name="`${branch} is failing`" :fact="fact" more="Checks">
-    <AgentButton v-if="!failure.repair" to="repair" class="quiet lead" :of="{ folder }" @told="$emit('changed')">Fix</AgentButton>
+    <AgentButton v-if="!failure.repair" to="repair" class="quiet lead" :of="{ folder }" v-bind="cause && { title: `Sends the failed checks to the agent of “${cause.title}”` }" @told="$emit('changed')">Fix</AgentButton>
     <template #below>
       <p v-if="failure.repair">Fix: <RouterLink :to="taskLink(failure.repair.id)">{{ failure.repair.title }}</RouterLink></p>
       <p>Commit: <RouterLink :to="commitLink(folder, failure.commit)">{{ failure.subject }}</RouterLink></p>
@@ -34,8 +36,8 @@ const fact = computed(() => {
       </p>
       <CommitChecks :folder="folder" :commit="failure.commit" @changed="$emit('changed')" />
     </template>
-    <template v-if="!failure.repair && failure.tasks.length === 1 && !failure.others" #acts>
-      <TakeBackButton :id="failure.tasks[0]!.id" @done="$emit('changed')" />
+    <template v-if="!failure.repair && cause" #acts>
+      <TakeBackButton :id="cause.id" @done="$emit('changed')" />
     </template>
   </ShippingRow>
 </template>

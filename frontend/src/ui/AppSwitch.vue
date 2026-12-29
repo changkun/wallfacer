@@ -49,16 +49,16 @@ const emit = defineEmits<{ change: [boolean] }>();
   color: var(--ink-3);
   cursor: default;
 }
-.app-switch:disabled .app-switch__note {
-  margin-left: 4px;
-  font-size: var(--fs-sm);
-  color: var(--ink-3);
-}
-.app-switch__track {
+.app-switch:disabled .app-switch__track {
   opacity: 0.55;
 }
 .app-switch__label {
   flex: 1;
+}
+.app-switch__note {
+  margin-left: 4px;
+  font-size: var(--fs-sm);
+  color: var(--ink-3);
 }
 .app-switch__track {
   position: relative;

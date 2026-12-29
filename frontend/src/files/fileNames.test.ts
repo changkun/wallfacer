@@ -15,6 +15,13 @@ describe('the names for a few letters', () => {
     expect(bestNames(files, 'usts')).toEqual(['app/src/routes/user.ts']);
   });
 
+  it('begin a word of the name or the path with up to three letters', () => {
+    const code = ['app/src/useStore.ts', 'app/src/restore.go', 'app/docs/start.md'];
+    expect(bestNames(code, 'st')).toEqual(['app/docs/start.md', 'app/src/useStore.ts']);
+    expect(bestNames(code, 'go')).toEqual(['app/src/restore.go']);
+    expect(bestNames(code, 'stor')).toEqual(['app/src/useStore.ts', 'app/src/restore.go']);
+  });
+
   it('look at the folder of the workspace only for a text with a slash', () => {
     expect(bestNames(files, 'app/')).toHaveLength(4);
     expect(bestNames(files, 'app/src/')).toEqual(['app/src/app.js', 'app/src/routes/user.ts']);

@@ -125,7 +125,7 @@ func TestHear_Paragraphs(t *testing.T) {
 	}
 }
 
-// TestHear_WrittenUp checks that a note can be written up once more when there is more.
+// TestHear_WrittenUp checks that a note is to be written up once more when more was recorded.
 func TestHear_WrittenUp(t *testing.T) {
 	f, _, n := newNote(t, notes.New{Text: "We ship on Friday."})
 	if _, err := f.Begin(n.ID); err != nil {
@@ -137,8 +137,11 @@ func TestHear_WrittenUp(t *testing.T) {
 		t.Fatal(err)
 	}
 	record(t, f, n.ID, turns(0, 300), nil)
-	if n = hear(t, f, n.ID, &speechtest.Ear{}, speech.KeepNot); n.WriteUp.State != notes.NotWritten {
+	if n = hear(t, f, n.ID, &speechtest.Ear{}, speech.KeepNot); n.WriteUp.State != notes.Planned {
 		t.Errorf("the write-up is %q", n.WriteUp.State)
+	}
+	if _, err := f.Begin(n.ID); err != nil {
+		t.Errorf("it cannot begin: %v", err)
 	}
 }
 
@@ -393,8 +396,8 @@ func TestHear_Deleted(t *testing.T) {
 				}
 				return
 			}
-			if got.Sound.State != notes.NoSound || got.Sound.Seconds != 0 || got.Transcript {
-				t.Errorf("the note has %+v, %v", got.Sound, err)
+			if got.Sound.State != notes.NoSound || got.Sound.Seconds != 0 || got.Transcript || got.WriteUp.State != notes.NotWritten {
+				t.Errorf("the note has %+v and %+v, %v", got.Sound, got.WriteUp, err)
 			}
 			if _, err := f.DeleteSound(n.ID); !errors.Is(err, notes.ErrNoSound) {
 				t.Errorf("once more: %v", err)
@@ -424,7 +427,7 @@ func TestHear_Silent(t *testing.T) {
 }
 
 // TestHear_SaysWhatWasPlanned checks that whoever has a sound written down learns whether a
-// write-up waited for it, and that nobody else does.
+// write-up waited for it, as it does after each recording, and that nobody else does.
 func TestHear_SaysWhatWasPlanned(t *testing.T) {
 	refuses := &speechtest.Ear{Before: func(int) error { return &speech.Error{Problem: speech.Refused, Err: errors.New("no")} }}
 	for how, hear := range map[string]func(notes.Folder, string) (notes.Note, error){
@@ -445,8 +448,10 @@ func TestHear_SaysWhatWasPlanned(t *testing.T) {
 		for _, planned := range []bool{true, false} {
 			f, _, n := newNote(t, notes.New{})
 			record(t, f, n.ID, turns(0, 300), nil)
-			if planned {
-				plan(t, f, n.ID)
+			if !planned {
+				if err := f.Unplan(n.ID); err != nil {
+					t.Fatal(err)
+				}
 			}
 			n, err := hear(f, n.ID)
 			if err != nil || n.Sound.Busy() || (n.WriteUp.State == notes.Planned) != planned {

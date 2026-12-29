@@ -8,6 +8,7 @@ import { useOpenWorkspaceStore } from '../stores/openWorkspace';
 import { useTaskStore } from '../stores/tasks';
 import { useUiStore } from '../stores/ui';
 import NewTaskDialog from '../task/NewTaskDialog.vue';
+import { listsWork } from '../task/now';
 import TaskDialog from '../task/open/TaskDialog.vue';
 import { useTeamStore } from '../team/team';
 import TeamOffer from '../team/TeamOffer.vue';
@@ -31,6 +32,7 @@ const board = useBoardStore();
 const ui = useUiStore();
 const dialog = useDialogStore();
 const team = useTeamStore();
+listsWork();
 
 onUnmounted(() => {
   // The Back button leaves the page with a dialog open, which must not come back with it.
@@ -88,7 +90,7 @@ watch(openTask, (task, before) => { if (!task && before && before.id === openId.
 <template>
   <InBar place="tools"><BoardActions /></InBar>
   <main class="board-host">
-    <ProjectInBar class="board-host__project" />
+    <ProjectInBar />
     <div v-if="!tasks.loaded || tasks.error" class="board-host__state"><LoadState :of="list" failed="The tasks could not be loaded."><template #default /></LoadState></div>
     <template v-if="tasks.loaded">
       <TeamStanding />
@@ -119,8 +121,5 @@ watch(openTask, (task, before) => { if (!task && before && before.id === openId.
 }
 .board-host__offer:not(:empty) {
   padding: var(--sp-3) var(--sp-5) 0;
-}
-.board-host__project {
-  padding: var(--sp-3) var(--sp-4) 0;
 }
 </style>

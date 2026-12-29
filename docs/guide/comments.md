@@ -16,9 +16,9 @@ Comments stay when you close the page. You can change or remove one until an age
 
 ## Sending comments
 
-**Send 3 comments** gives those that no agent has to an agent, and the words beside it say to whom. In Plan these are the comments on the spec that you see, in the editor all on code, also in other files. Comments on the changes of a task go with your next message to it: its button then says **Send with 3 comments**.
+One button, **Send** with their number, gives all comments that are not sent to an agent. In Plan these are the comments on the spec that you see, also those on removed lines; in the editor all on code, also in other files. Where the agent can be chosen, a menu stands beside the button. Comments on the changes of a task go with your next message to it: its button then says **Send with 3 comments**.
 
-- **On a spec**, the chat about it goes on. Choose **a new chat** beside the button when the old one is about something else.
+- **On a spec**, the chat about it goes on. Choose **a new chat** in the menu when the old one is about something else. Without a chat about it, a new one begins.
 - **On code that a task wrote**, this task goes on, also when it is done: it knows why the lines are as they are. It works in a new copy, and you accept the result once more.
 - **On other code**, all comments become one new task, such as "Comments on backup.go". It starts at once when there is room for one more, and otherwise when another task ends.
 
@@ -37,7 +37,7 @@ What the agent did, or why it did nothing, is below each comment. The comment it
 | Not merged | The agent has answered, and its change is not in the file yet. A press opens the task |
 | Resolved | You are done with it |
 
-An answer does not close a comment. Press **Resolve** when you agree, or **Reply** when you do not; your reply goes with the next comments that you send. **Resolved** beside a spec shows those that are done, and in the editor their signs are grey.
+An answer does not close a comment. Press **Resolve** when you agree, or **Reply** when you do not; your reply goes with the next comments that you send. **Resolved** beside a spec shows those that are done; in a narrow window their number stands below the text. In the editor their signs are grey.
 
 ## When the lines change
 
@@ -54,7 +54,7 @@ In the editor, comments are hidden while the text is not saved.
 Comments on specs can be shared with everybody who works on the same repository, over a [server of your own](plan.md#running-a-server). That happens by itself once the computer is [connected](plan.md#connecting-to-a-server) and the workspace belongs to an organization. If the connection is switched off, the notice under a spec says so, and **Connect** shares them. Comments that you wrote before stay yours.
 
 - The others see your comments and what your agent says about them, as "Kim's agent".
-- **Your agent gets only what you send.** Comments of others do not go with **Send 3 comments**, because an agent works with all of your rights. Read one first, and press **Send** below it.
+- **Your agent gets only what you send.** Comments of others do not go with them, because an agent works with all of your rights. Read one first, and press **Send** below it.
 - A shared comment cannot be changed or removed. Answer it, or resolve it.
 - A shared comment can have 20,000 characters, and so can the lines that it is on. When a thread has no more room, begin another one on the same lines.
 - An answer of an agent that is longer is cut, and says so at its end. The chat of the agent has all of it.

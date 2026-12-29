@@ -6,6 +6,7 @@ import { useOpenWorkspaceStore } from '../../stores/openWorkspace';
 import { useWorkspacesStore } from '../../stores/workspaces';
 import { anOrganization, joined } from '../../../tests/organizations';
 import { alerts, aWorkspace, control, field, fill, later, openWorkspace, press, Refusal, serve, settle, show, stores, textsIn, windowIs, wordsOf, type Answers } from '../../../tests/page';
+import { choose } from '../../../tests/projects';
 import { goTo, openPage, pagesOf, Settings, showSettings } from '../../../tests/settings';
 
 const named = (id: string, name: string, folders: string[]): Workspace => ({ ...aWorkspace(id, folders).workspace, name });
@@ -221,10 +222,8 @@ it('adds a folder, and says so beside the field when that is not possible', asyn
 
 it('has the way from a finished task to a release, and saves each change of a step', async () => {
   const { server } = await settings('shipping', { 'PUT /api/workspaces/two': ({ shipping }: Partial<Workspace>) => ({ ...two, shipping }) });
-  await press(/^Merge/);
-  await press(/^Push/);
-  await press(/^Release/);
-  await press(/^Tag/);
+  await choose('Merge', /^Push/);
+  await choose('Release', /^Tag/);
   await fill(field('Command'), 'make release V={version}');
   expect(server.sent('PUT /api/workspaces/two')).toEqual([
     { shipping: { land: 'push', release: 'none', command: '' } },
@@ -283,7 +282,6 @@ it('keeps a command that the server does not take, and says why', async () => {
   const tag = { land: 'here', release: 'tag', command: '' } as const;
   useWorkspacesStore().workspaces = [{ ...two, shipping: tag }];
   await settings('shipping', { 'PUT /api/workspaces/two': new Refusal(422, 'The command needs {version}.') });
-  await press(/^Release/);
   await fill(field('Command'), 'make release');
   expect(alerts().join()).toContain('The command needs {version}.');
   expect((field('Command') as HTMLInputElement).value).toBe('make release');
@@ -296,8 +294,7 @@ it('lets one repository differ, and follow the others again', async () => {
   await press(/^Override/);
   await press(/^web/);
   const web = document.querySelector('section[aria-label="web"]')!;
-  await press(/^Merge/, web);
-  await press(/^Pull request/, web);
+  await choose('Merge', /^Pull request/, web);
   await press('Use the workspace setup for web');
   expect(server.sent('PUT /api/workspaces/two')).toEqual([
     { shipping_of: { '/srv/web': both.shipping } },

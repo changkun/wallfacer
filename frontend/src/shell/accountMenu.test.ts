@@ -4,8 +4,9 @@ import type { DeviceSignInProgress } from '../api/types.gen';
 import { en } from '../i18n/en';
 import { useConfigStore } from '../stores/config';
 import { usePrefsStore } from '../stores/prefs';
+import { useUiStore } from '../stores/ui';
 import { useToastStore } from '../ui/toast';
-import { control, press, Refusal, serve, settle, show, stores, type Answers } from '../../tests/page';
+import { control, press, Refusal, serve, settle, show, stores, windowIs, type Answers } from '../../tests/page';
 import AccountMenu from './AccountMenu.vue';
 
 const ada = {
@@ -45,6 +46,21 @@ describe('the menu at the foot of the rail', () => {
     await press('Docs', panel()!);
     expect(router.currentRoute.value.path).toBe('/docs');
     expect(panel()).toBeNull();
+  });
+
+  it('opens the list of the shortcuts, with the key for it', async () => {
+    await menu({});
+    await press(/^Settings and docs/);
+    expect(control(/^Shortcuts/, panel()!).querySelector('kbd')!.textContent).toBe('?');
+    await press(/^Shortcuts/, panel()!);
+    expect([useUiStore().showShortcuts, panel()]).toEqual([true, null]);
+  });
+
+  it('has no shortcuts on a phone, which has no keys', async () => {
+    windowIs(390);
+    await menu({});
+    await press(/^Settings and docs/);
+    expect(() => control(/^Shortcuts/, panel()!)).toThrow();
   });
 
   it('leads to Analytics, with what the workspace spent lately', async () => {

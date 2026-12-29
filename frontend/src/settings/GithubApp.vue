@@ -1,11 +1,11 @@
 <script setup lang="ts">
-// The GitHub App that the connection goes through. Most people never change it.
-import { computed, reactive, watch } from 'vue';
+// The GitHub App that the connection goes through, where the person has one of their own.
+import { computed, reactive, ref, watch } from 'vue';
 import type { GitHubApp, GitHubConnection } from '../api/types';
 import { call } from '../stores/call';
 import { useAction } from '../ui/action';
 import AppIcon from '../ui/AppIcon.vue';
-import SettingsCard from '../ui/SettingsCard.vue';
+import OpenRow from '../ui/OpenRow.vue';
 
 const props = defineProps<{ app: GitHubApp }>();
 const emit = defineEmits<{ saved: [connection: GitHubConnection] }>();
@@ -16,9 +16,7 @@ const FIELDS: { id: keyof GitHubApp; label: string; about?: string; placeholder:
   { id: 'url', label: 'Server', about: 'GitHub Enterprise Server', placeholder: 'https://github.com' },
 ];
 
-/** GitHub's form for a new app has no way to switch this on for the person. */
-const FLOW = 'Of an app with device flow enabled';
-
+const open = ref(false);
 const typed = reactive({ ...props.app });
 const reset = () => Object.assign(typed, props.app);
 watch(() => props.app, reset);
@@ -38,21 +36,20 @@ function discard() {
 </script>
 
 <template>
-  <SettingsCard title="GitHub app">
-    <template #state><a class="btn quiet" :href="form" target="_blank" rel="noopener" aria-label="Create a GitHub app">Create <AppIcon name="external" /></a></template>
+  <OpenRow v-model:open="open" name="Own app" :note="app.client_id && app.name">
+    <template #state><span v-if="changed && !open" class="state state-warn">Not saved</span></template>
+    <!-- GitHub's form for a new app has no way to switch the flow on for the person. -->
+    <p class="row row-help"><span><a class="link reach" :href="form" target="_blank" rel="noopener" aria-label="Create app on GitHub">Create app <AppIcon name="external" :size="11" /></a> · Enable device flow</span></p>
     <label v-for="f in FIELDS" :key="f.id" class="row row-field">
-      <span class="row-main">
-        <span class="row-title" :title="f.about">{{ f.label }}</span>
-        <span v-if="f.id === 'client_id'" class="row-help">{{ FLOW }}</span>
-      </span>
+      <span class="row-main"><span class="row-title" :title="f.about">{{ f.label }}</span></span>
       <input v-model="typed[f.id]" class="row-end field" type="text" :aria-label="f.label" :placeholder="f.placeholder" autocomplete="off" spellcheck="false">
     </label>
-    <template v-if="changed" #foot>
+    <footer v-if="changed" class="card-foot">
       <span class="github-app__wrong"><span v-if="saving.error.value" role="alert">{{ saving.error.value }}</span></span>
       <button type="button" class="btn quiet" :disabled="saving.busy()" @click="discard">Discard</button>
       <button type="button" class="btn sm" :disabled="saving.busy()" @click="saving.run()">{{ saving.busy() ? 'Saving…' : 'Save' }}</button>
-    </template>
-  </SettingsCard>
+    </footer>
+  </OpenRow>
 </template>
 
 <style scoped>

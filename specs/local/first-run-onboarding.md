@@ -62,11 +62,11 @@ the server looks at when an empty chat opens:
 
 | Start | Command | Offered when |
 |---|---|---|
-| Review my changes | `/review` | There are changes that are not committed. It says how many files |
-| Explain this project | `/explain` | Nobody has chatted in this workspace yet |
-| Find a bug | `/find-bug` | There is code |
-| What should I do next? | `/next` | There is code |
-| Start a new project | `/begin` | The folder has no code yet |
+| Review changes | `/review` | There are changes that are not committed. It says how many files |
+| Explain project | `/explain` | Nobody has chatted in this workspace yet |
+| Find bug | `/find-bug` | There is code |
+| Next steps | `/next` | There is code |
+| New project | `/begin` | The folder has no code yet |
 | Draft a spec | `/create` | Always, when there is room |
 
 At most four are shown, in this order. In a chat that is about a spec, those for a spec are offered instead: break it down, and

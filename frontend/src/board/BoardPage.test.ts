@@ -87,6 +87,7 @@ describe('the board', () => {
   it('asks again how far the others are behind when a task is done', async () => {
     let asked = 0;
     serve({ 'GET /tasks/behind': () => ({ behind: { w: ++asked } }) });
+    useBoardStore().change({ cards: 'large' });
     await board([{ id: 'w', status: 'waiting' }, { id: 'd', status: 'committing' }]);
     expect(column('Waiting').textContent).toContain('1 commit behind');
     useTaskStore().put(aTask({ id: 'd', status: 'done' }));
@@ -245,6 +246,7 @@ describe('a card of a board with many', () => {
     await board([
       { id: 'd', status: 'done', commit_hashes: { '/repo': 'a1' }, ...old }, { id: 'back', takes_back: 'd', ...old }, { id: 'w', status: 'waiting', ...old },
       { id: 'b', depends_on: ['w'], ...old }, { id: 'new', created_at: '2026-12-25T09:59:30Z' },
+      { id: 'run', status: 'in_progress', ...old, started_at: '2026-12-25T09:58:30Z' },
       { id: 'r', kind: 'routine', routine_enabled: true, routine_next_run: '2026-12-25T12:00:45Z', ...old },
     ]);
     expect(column('Done').textContent).toContain('Reverting');
@@ -259,10 +261,12 @@ describe('a card of a board with many', () => {
     expect(cards('Backlog')).toContain('new');
     expect(drawn()).toBe(1);
 
+    const live = () => column('In progress').querySelector('.task-card__live')!.textContent;
+    expect(live()).toBe('Running · 1m');
     vi.advanceTimersByTime(30_000);
     await settle();
-    expect(column('Backlog').querySelector('[data-task="new"] time')!.textContent).toBe('1m ago');
-    expect(drawn()).toBe(1);
+    expect(live()).toBe('Running · 2m');
+    expect(drawn(), 'once in a minute').toBe(1);
   });
 
   it('does not go through all tasks for itself', async () => {

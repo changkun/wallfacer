@@ -12,17 +12,25 @@ A workspace can have any number of drawings. The name of the drawing in the bar 
 
 | | |
 |---|---|
-| **Create spec**, **Propose tasks** | [Asks an agent](#give-it-to-an-agent) |
+| **Shapes** | Opens the [shapes](#shapes) |
+| **Find** | Looks for a text in the drawing |
+| **Background** | The color behind the drawing |
 | **Rename** | Gives it another name |
+| **Save picture** | Saves a PNG or an SVG file, or copies the picture |
 | **Download** | A file that ends in `.excalidraw`. Excalidraw opens it, on its website too |
-| **Browse…** | Makes a new drawing of such a file |
+| **Import…** | Makes a new drawing of such a file |
+| **Clear** | Asks first, and removes everything from the drawing. Undo brings it back |
 | **Delete** | Asks first. A deleted drawing cannot be brought back |
 
-The menu in the drawing itself, at its top left, saves a picture as PNG or SVG.
+## On a phone
+
+The page shows the whole drawing, without tools. Write into the field below it what should be different, or what to draw when there is nothing yet: an agent changes the drawing. See [Have an agent draw](#have-an-agent-draw).
+
+**Edit** in the bar shows the tools, and **Done** puts them away.
 
 ## Shapes
 
-**Shapes**, in the bar or in **…** on a phone, opens a panel with symbols that are ready: servers, databases and queues, people and documents, the steps of a process, and the parts of a screen. Press one, and it is put where there is room, or drag it to its place. The field above finds them by name.
+**Shapes** in **…** opens a panel with symbols that are ready: servers, databases and queues, people and documents, the steps of a process, and the parts of a screen. Press one, and it is put where there is room, or drag it to its place. The field above finds them by name.
 
 You can add shapes of your own. They stand above the others.
 
@@ -35,17 +43,24 @@ Your own shapes are kept in the browser. They are the same in every workspace, a
 
 Press the chat button in the bar, or `c`. The [chat window](chat.md) opens with the drawing attached, and you write what you want to know. Remove the drawing with the **×** beside its name to ask about something else.
 
-Requests in **…** begin the message for you:
+Two buttons in the bar begin the message for you. On a phone they are below the drawing.
 
 | | |
 |---|---|
-| **Create spec** | For what is in the drawing |
-| **Propose tasks** | To build what is in the drawing. You start them from the answer |
-| **Spec from selection**, **Tasks from selection** | The same for the selected shapes alone. They are there when something is selected |
+| **Spec** | Asks for a spec of what is in the drawing |
+| **Tasks** | Asks for tasks that build what is in the drawing. You start them from the answer |
+
+When something is selected, **…** has **Spec from selection** and **Tasks from selection** for these shapes alone.
 
 Nothing is sent before you press Enter, so you can add what the drawing does not say. The agent gets the drawing as it is when you send the message.
 
 The agent gets two files: a picture, and a text with the words in the drawing and what its arrows connect. The text is for models that read no pictures. Arrows are understood best when they end at a shape.
+
+## Have an agent draw
+
+Ask for it in the chat with the drawing attached, for example: "Put a queue between the server and the database". The agent changes the drawing itself. You see the change when its answer is complete, and undo it with `Cmd+Z` or `Ctrl+Z`.
+
+You can go on drawing meanwhile. If you did, both versions are there: the one of the agent keeps the name, and yours is a drawing beside it, for example "Sign-in 2". A notice and the chat name it.
 
 ## Saving
 
@@ -61,7 +76,7 @@ You can have a drawing open in several windows, or draw together with somebody w
 
 - New shapes of all windows stay.
 - A shape that one side has deleted goes, unless the other has changed it since.
-- When both have changed the same shape, the one that was changed more often stays.
+- When both have changed the same shape, both drawings stay. The one that was saved first keeps the name, and the other one is beside it, for example "Sign-in 2". A notice names it.
 
 Windows of the same browser show each other's changes at once. Another browser shows them when you come back to its window, or when it saves.
 

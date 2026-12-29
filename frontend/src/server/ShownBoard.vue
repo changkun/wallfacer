@@ -90,7 +90,7 @@ const away = computed(() => {
     <p v-if="away" class="team__away" title="Their tasks appear when one of their computers is connected">Not connected: {{ away }}</p>
     <BoardFrame :columns="columns" :order="order" :empty="nobody">
       <BoardColumn v-for="c in columns" :key="c.id" :of="c" :filtered="!!person || !!workspace" :folded="c.folded" :can-fold="c.canFold" :is-part="onPhone" @fold="turn(c.id)">
-        <ShownCard v-for="s in c.shown" :key="s.task.id" :of="s" :row="onPhone && (c.id === 'backlog' || c.id === 'done')" />
+        <ShownCard v-for="s in c.shown" :key="s.task.id" :of="s" :names-workspace="workspaces.length > 1" :row="onPhone && (c.id === 'backlog' || c.id === 'done')" />
       </BoardColumn>
     </BoardFrame>
   </div>

@@ -16,7 +16,7 @@ affects:
   - docs/guide/notes.md
 effort: xlarge
 created: 2026-12-25
-updated: 2026-12-25
+updated: 2026-12-29
 author: changkun
 dispatched_task_id: null
 ---
@@ -41,8 +41,8 @@ data/<data-key>/notes/2026-12-25-weekly-planning/
 └── sound/           a file for each side, deleted once the transcript is there
 ```
 
-`note.md` belongs to the person. An agent writes it up on request, and what was typed stays
-in it, below **My notes**, also what was typed while the agent wrote. It is written up once,
+`note.md` belongs to the person. An agent writes it up on request, and by itself after a
+recording. What was typed stays in it, below **My notes**, also what was typed while the agent wrote. It is written up once,
 and again only after a failure or when a transcript was added.
 
 A person can change the files with any program, so they are read each time and nothing of
@@ -51,17 +51,28 @@ another one now, the page shows both and the person chooses.
 
 ## The page
 
-**Notes** is in the navigation beside Plan. A list by day with a search, and the open note:
-the text with the [field for Markdown](../../../docs/guide/chat.md), the transcript in a
-second tab, and beside it:
+**Notes** is in the navigation beside Plan. Few people manage notes; most have a meeting and
+want what came of it. So the page begins with **Record**, which is the one dark button while
+nothing is written and has a sign of its own: a dot in a ring. A microphone means speaking
+in place of typing. The field for a typed note is beside it, and below is the list by day
+with a search. On a phone both are at the foot of the window.
 
-- **Comes from**: the event, with its people.
-- **To do**: the proposals. Each one has **Make a task** or **Write a spec**, **Discuss** and
-  **Dismiss**, its whole prompt, and the sentence from the transcript that it is about. The
-  prompt comes from what strangers said, so it can be read before a task is made of it.
-- **Became**: the tasks and specs, each with how far it has come.
+An open note is a page to read, not a form: no frame around the text, no word that all is
+saved, and what it comes from (time, people, project) in one line under the title. The
+transcript and the brief are in tabs.
 
-**Write a spec** and **Discuss** open the chat with a message that is not sent. Plan makes a
+After **Stop** nothing more has to be pressed. The note says what is going on, has the room
+for what comes, and then begins with the summary. When a step is missing, such as something
+that transcribes, that step is offered there.
+
+**What there is to do stands once**, in the text under **To do**. Each entry is a proposal
+with **Task** or **Spec** at its end, whichever the agent proposed, and then has the state of its task or spec in the same place. It
+was a list in the text, a second one beside it, and a third one of what was made. A press on
+an entry shows the whole prompt and the sentence from the transcript that it is about: the
+prompt comes from what strangers said, so it can be read before a task is made of it.
+**Discuss** and **Dismiss** are there too.
+
+**Spec** and **Discuss** open the chat with a message that is not sent. Plan makes a
 spec from a title and through a chat, and there is no second way beside it. The message does
 not name the note, because a spec is in the repository, which can be public. The note finds
 the spec again by its title.
@@ -80,7 +91,7 @@ of open tasks. It has no tools. It answers in a fixed form:
 | To do | A title, a prompt, for whom, and whether it is a task or needs a spec. A sentence of the transcript as its source |
 
 A source that is not in the note is a sign that something was made up. Wallfacer
-looks for it, and marks a proposal without one as **not found in the note or its transcript**. When a
+looks for it, and marks a proposal without one as **Quote not found in the note**. When a
 task with the same purpose is open already, the proposal names it instead of asking for a
 second one.
 
@@ -140,9 +151,9 @@ once. A tab that crashes loses seconds.
   edge was away for longer and the window has gone on, what it still has becomes a further
   recording in the same note. A computer that slept does not begin again by itself: nobody
   may know any more that it records.
-- **A write-up that is planned for after the event waits** until the sound is in the transcript.
-  The note says that it is planned, so it also comes after a restart. When the sound cannot
-  be written down, the person is told once, and the write-up follows when it is.
+- **Each recording is written up** once the sound is in the transcript, without being asked,
+  and also after a restart. One that is planned for after an event waits for the sound too.
+  When the sound cannot be written down, the write-up follows when it is.
 - A recording in which nobody speaks is kept, and the note says so. The microphone was
   probably the wrong one.
 
@@ -163,8 +174,8 @@ type Listener interface {
 | A service with `POST …/v1/audio/transcriptions` | That service | An address, a key and a model: OpenAI, Groq, or one that runs at home |
 
 **There is no usual choice.** The page finds `whisper-cli` by itself and says what the other
-one means: the voices of others go to a company. Until one is chosen, a recording is kept
-and can be written down later.
+one means: the voices of others go to a company. Until one is chosen, a recording is kept.
+Once one is, what was kept is written down by itself.
 
 - Wallfacer cuts the sound at pauses into pieces of at most 5 minutes and knows when each
   begins. This keeps below the limit of 25 MB that OpenAI has.

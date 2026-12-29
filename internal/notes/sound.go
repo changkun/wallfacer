@@ -210,8 +210,8 @@ func (f Folder) DeleteSound(id string) (Note, error) {
 		if err := f.removeSound(id); err != nil {
 			return err
 		}
-		if !n.Sound.Busy() && n.Sound.Heard < n.Sound.Seconds {
-			n.WriteUp.unplan() // the rest will never be there
+		if n.Sound.Heard < n.Sound.Seconds {
+			n.WriteUp.unplan() // the rest will never be there, and nobody who writes it down says so
 		}
 		n.Sound.become(NoSound, "")
 		n.Sound.Seconds, n.Sound.Missing = n.Sound.Heard, 0

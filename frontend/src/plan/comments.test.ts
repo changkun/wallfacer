@@ -1,15 +1,15 @@
 import { beforeEach, describe, expect, it, onTestFinished, vi } from 'vitest';
 import type { OrganizationsHere } from '../api/types';
-import type { CommentThread, SpecCommentPerson } from '../api/types.gen';
+import type { CommentThread, SpecCommentPerson, SpecHeader } from '../api/types.gen';
 import { aThread, commentsOnFiles, said } from '../../tests/comments';
 import { useChatWindowStore } from '../chat/chatWindow';
 import { useAuthStore } from '../stores/auth';
 import { useConfigStore } from '../stores/config';
 import { useOpenWorkspaceStore } from '../stores/openWorkspace';
 import { anOrganization, joined } from '../../tests/organizations';
-import { atFoot, fieldAtFoot } from '../../tests/foot';
+import { atFoot, fieldAtFoot, withFoot } from '../../tests/foot';
 import { theText } from '../../tests/files';
-import { alerts, control, FakeStream, field, fill, openWorkspace, press, Refusal, serve, settle, show, stores, textIn, windowIs } from '../../tests/page';
+import { alerts, control, FakeStream, field, fill, key, openWorkspace, press, Refusal, serve, settle, show, stores, textIn, textsIn, windowIs, wordsOf } from '../../tests/page';
 import { aSpec, aTree } from '../../tests/specs';
 import PlanPage from './PlanPage.vue';
 
@@ -35,11 +35,11 @@ beforeEach(() => {
   now = joined([], { comments: 'connected' });
 });
 
-async function open(options: { auth?: boolean; me?: unknown; wide?: boolean; of?: string } = {}) {
+async function open(options: { auth?: boolean; me?: unknown; wide?: boolean; of?: string; spec?: Partial<SpecHeader>; phone?: boolean } = {}) {
   vi.spyOn(HTMLElement.prototype, 'clientWidth', 'get').mockReturnValue(options.wide === false ? 500 : 1000);
   const pinia = stores();
   server = serve({
-    'GET /specs/tree': aTree({ [WS]: [aSpec('specs/a.md', { title: 'Alpha' }), aSpec('specs/b.md', { title: 'Beta' })] }),
+    'GET /specs/tree': aTree({ [WS]: [aSpec('specs/a.md', { title: 'Alpha', ...options.spec }, { dispatchable: true }), aSpec('specs/b.md', { title: 'Beta' })] }),
     'GET /specs/stale-candidates': { candidates: [] },
     'GET /explorer/task-prompts': [],
     'GET /explorer/file': theText('---\ntitle: x\n---\n\nIntro.\n\nThe cart is emptied.\nAt midnight.\n\nLast.\n'),
@@ -51,7 +51,7 @@ async function open(options: { auth?: boolean; me?: unknown; wide?: boolean; of?
   useOpenWorkspaceStore().state!.workspace.organization = options.of ?? '';
   useConfigStore().$patch({ server: { auth_enabled: options.auth ?? false } as never });
   if (options.me) useAuthStore().$patch({ me: options.me, loaded: true } as never);
-  return show(PlanPage, { pinia, at: '/plan?spec=specs/a.md' });
+  return show(options.phone ? withFoot(PlanPage) : PlanPage, { pinia, at: '/plan?spec=specs/a.md' });
 }
 const cards = () => [...document.querySelectorAll<HTMLElement>('article')];
 const card = () => cards()[0];
@@ -62,7 +62,7 @@ async function select(words: string) {
   const line = [...document.querySelectorAll('[data-source-line]')].find((el) => el.textContent!.includes(words))!;
   const range = document.createRange();
   range.selectNodeContents(line.firstChild!);
-  vi.spyOn(window, 'getSelection').mockReturnValue({ rangeCount: 1, isCollapsed: false, getRangeAt: () => range, toString: () => words, removeAllRanges: () => {} } as never);
+  vi.spyOn(window, 'getSelection').mockReturnValue({ anchorNode: line.firstChild, rangeCount: 1, isCollapsed: false, getRangeAt: () => range, toString: () => words, removeAllRanges: () => {} } as never);
   document.dispatchEvent(new Event('selectionchange'));
   await vi.waitFor(() => control('Comment'));
 }
@@ -83,7 +83,7 @@ describe('a comment', () => {
     // Nobody has worked on this spec yet.
     threads[0].receiver = { kind: 'chat', id: '', name: '' };
     await changed();
-    expect(side.textContent).toContain('a new chat');
+    expect(() => control('Send to'), 'there is no choice').toThrow();
     await press('Send 1 comment');
     expect(server.sent('POST /comments/send')).toEqual([{ threads: ['c1'], new: false }]);
     expect(card().textContent).toContain('Sent');
@@ -111,7 +111,7 @@ describe('a comment', () => {
     expect(document.querySelector('mark')!.textContent).toBe('The cart is emptied.\nAt midnight.');
     document.querySelector<HTMLElement>('mark')!.click();
     await settle();
-    expect(document.querySelector('mark')!.classList.contains('is-open')).toBe(true);
+    expect(document.querySelector<HTMLElement>('mark')!.dataset.open).toBe('');
     expect(card().textContent).toContain('Ten entries.');
     await press('Reply', card());
     await fill(field('Reply', card()), 'Make it twenty.');
@@ -132,20 +132,31 @@ describe('a comment', () => {
     expect(alerts()[0]).toBe('The comment was not saved. The server did not take the comment.');
     expect(textIn(field('Reply', card()))).toBe('My answer');
   });
-  it('has no button over a text without one', async () => {
+  it('is counted once: as one that is not sent', async () => {
+    threads = [onCart('c1'), onCart('c2'), onCart('c3', 'given'), onCart('c4', 'open', { from: 0, to: 0 })];
+    await open();
+    expect(textsIn(document.querySelector('.reading__top')!)).toBe('Comments Send 3');
+  });
+  it('marks the lines that it is about while it is written', async () => {
     threads.length = 0;
     await open();
-    expect(() => control(/^Comments/)).toThrow();
+    await select('The cart is emptied.');
+    await press('Comment');
+    expect(document.querySelector('mark')!.textContent).toBe('The cart is emptied.\nAt midnight.');
+    await press('Cancel');
+    expect(document.querySelector('mark')).toBeNull();
   });
   it('is resolved, and comes back when resolved ones are shown', async () => {
     threads = [onCart('c1', 'answered')];
     await open();
+    expect(() => control('Resolved'), 'there are none').toThrow();
     await unfold();
     await press('Resolve');
     expect(card()).toBeUndefined();
-    await press('Comments');
-    await press('Resolved');
+    await press('1 resolved');
     expect(card().textContent).toContain('Resolved');
+    await press('Resolved');
+    expect(card()).toBeUndefined();
   });
   it('that lost its lines is below the text, also when its spec is gone', async () => {
     threads = [onCart('c1', 'answered', { from: 0, to: 0, lines: 'the old words' }), onCart('c2', 'open', { path: 'specs/gone.md', from: 0, to: 0 }), onCart('c3', 'open', { path: 'specs/b.md', from: 0, to: 0 })];
@@ -279,26 +290,118 @@ it('says why the comments cannot be loaded, and asks again', async () => {
   expect(text()).not.toContain('could not be loaded');
 });
 
-it('without room beside the text, the comments are in a dialog', async () => {
-  await open({ wide: false });
-  expect(card()).toBeUndefined();
-  await press('Comments 1');
-  const dialog = document.querySelector('[role="dialog"]')!;
-  expect(dialog.textContent).toContain('Words of c1');
-  await press('Send 1 comment', dialog);
-  expect(server.sent('POST /comments/send')).toHaveLength(1);
+describe('without room beside the text', () => {
+  const marked = (words: string) => [...document.querySelectorAll<HTMLElement>('mark')].find((el) => el.textContent!.includes(words))!;
+  /** The text of the block that a comment stands below. */
+  const above = (el: Element) => el.closest('[data-below]')!.previousElementSibling!.textContent;
+
+  it('a comment opens below its line, and a second press closes it', async () => {
+    await open({ wide: false });
+    expect(card()).toBeUndefined();
+    marked('The cart').click();
+    await settle();
+    expect(card().textContent).toContain('Words of c1');
+    expect(above(card())).toContain('The cart is emptied.');
+    expect(document.querySelector('[role="dialog"]')).toBeNull();
+    marked('The cart').click();
+    await settle();
+    expect(card()).toBeUndefined();
+    expect(document.querySelector('[data-below]')).toBeNull();
+  });
+  it('it is reached with the keyboard, which stays at its line', async () => {
+    await open({ wide: false });
+    marked('The cart').focus();
+    await key(marked('The cart'), 'Enter');
+    await settle();
+    expect(card().textContent).toContain('Words of c1');
+    expect(document.activeElement).toBe(marked('The cart'));
+    expect(marked('The cart').getAttribute('aria-expanded')).toBe('true');
+  });
+  it('those of a line are together, and Next comment goes through all', async () => {
+    threads = [onCart('c1'), onCart('c2', 'given'), onCart('c3', 'answered', { from: 10, to: 10, lines: 'Last.' })];
+    await open({ wide: false });
+    await press('Next comment');
+    expect(cards()).toHaveLength(2);
+    expect(above(card())).toContain('The cart is emptied.');
+    await press('Next comment');
+    expect(cards()).toHaveLength(1);
+    expect(above(card())).toContain('Last.');
+    await press('Next comment');
+    expect(above(card())).toContain('The cart is emptied.');
+  });
+  it('those that are resolved are shown when they are asked for', async () => {
+    threads = [onCart('c1', 'resolved')];
+    await open({ wide: false });
+    expect(document.querySelector('mark')).toBeNull();
+    await press('1 resolved');
+    expect(above(card())).toContain('The cart is emptied.');
+    expect(card().textContent).toContain('Reopen');
+    await press('1 resolved');
+    expect(document.querySelector('mark')).toBeNull();
+    expect(card()).toBeUndefined();
+  });
+  it('an answer that is written stays when the comments or the text change', async () => {
+    threads = [onCart('c1', 'answered')];
+    await open({ wide: false });
+    marked('The cart').click();
+    await settle();
+    await press('Reply');
+    await fill(field('Reply', card()), 'My answer');
+    await changed();
+    expect(textIn(field('Reply', card()))).toBe('My answer');
+    threads[0] = { ...threads[0], from: 9, to: 9 };
+    server.answers({ 'GET /explorer/file': theText('---\ntitle: x\n---\n\nIntro.\n\nMore.\n\nThe cart is emptied.\nAt midnight.\n\nLast.\n') });
+    FakeStream.of('/explorer/file/stream').send('changed', {});
+    await vi.waitFor(() => expect(text()).toContain('More.'));
+    await settle();
+    expect(textIn(field('Reply', card()))).toBe('My answer');
+    expect(above(card())).toContain('The cart is emptied.');
+  });
+  it('the contents open from the bar', async () => {
+    await open({ wide: false });
+    expect(() => control('Contents'), 'there is one heading at most').toThrow();
+    server.answers({ 'GET /explorer/file': theText('Intro.\n\n## One\n\n## Two\n') });
+    FakeStream.of('/explorer/file/stream').send('changed', {});
+    await vi.waitFor(() => control('Contents'));
+    await press('Contents');
+    const into = vi.spyOn(Element.prototype, 'scrollIntoView');
+    await press('Two', document.querySelector('[role="dialog"]')!);
+    expect(into.mock.contexts.map((el) => (el as Element).textContent)).toEqual(['Two']);
+    expect(document.querySelector('[role="dialog"]')).toBeNull();
+  });
 });
 
-it('on a phone, one is answered at the foot of that dialog', async () => {
-  windowIs(390);
-  threads = [onCart('c1', 'answered', { said: [said('a', 'How small?'), said('b', 'Ten entries.', { agent: true })] })];
-  await open({ wide: false });
-  await press(/^Comments/);
-  await unfold();
-  await press('Reply');
-  expect(document.querySelector('[role="dialog"]')!.contains(fieldAtFoot())).toBe(true);
-  await fill(fieldAtFoot()!, 'Make it twenty.');
-  await press('Reply', atFoot()[0]);
-  expect(server.sent('POST /comments/c1')).toEqual([{ text: 'Make it twenty.' }]);
-  expect(fieldAtFoot()).toBeNull();
+describe('on a phone', () => {
+  beforeEach(() => { windowIs(390); });
+
+  it('a comment is answered at the foot of the page', async () => {
+    threads = [onCart('c1', 'answered', { said: [said('a', 'How small?'), said('b', 'Ten entries.', { agent: true })] })];
+    await open({ wide: false, phone: true });
+    document.querySelector('mark')!.click();
+    await settle();
+    await press('Reply');
+    await fill(fieldAtFoot()!, 'Make it twenty.');
+    await press('Reply', atFoot().at(-1));
+    expect(server.sent('POST /comments/c1')).toEqual([{ text: 'Make it twenty.' }]);
+    expect(fieldAtFoot()).toBeNull();
+  });
+  it('a new one is written there, and is below its line then', async () => {
+    threads.length = 0;
+    await open({ wide: false, phone: true });
+    await select('The cart is emptied.');
+    await press('Comment', atFoot().at(-1));
+    await fill(fieldAtFoot()!, 'When?');
+    await press('Comment', atFoot().at(-1));
+    expect(server.sent('POST /comments')).toHaveLength(1);
+    expect(document.querySelector('[data-below]')!.textContent).toContain('When?');
+  });
+  it('one button at the foot sends all that are not sent, before the step of the spec', async () => {
+    threads = [onCart('c1'), onCart('c2', 'given'), onCart('c3', 'open', { from: 0, to: 0 })];
+    await open({ wide: false, phone: true, spec: { status: 'validated' } });
+    expect(atFoot().map(wordsOf)).toEqual(['Send 2 comments']);
+    control('Dispatch');
+    await press('Send 2 comments', atFoot()[0]);
+    expect(server.sent('POST /comments/send')).toEqual([{ threads: ['c1', 'c3'], new: false }]);
+    expect(atFoot().map(wordsOf)).toEqual(['Dispatch']);
+  });
 });

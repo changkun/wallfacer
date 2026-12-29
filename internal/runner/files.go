@@ -6,11 +6,13 @@ package runner
 import (
 	"context"
 	"errors"
+	"fmt"
 	"io/fs"
 	"maps"
 	"os"
 	"path/filepath"
 	"slices"
+	"strings"
 	"sync"
 	"time"
 
@@ -70,8 +72,8 @@ func (r *Runner) UseFiles(task *store.Task) (release func(), err error) {
 }
 
 // PutFilesAway deletes the files of a task's working copies until something needs them again.
-// The repositories of the copies stay, with what was not committed. The error is an
-// [Unfinished] or a [Nested] when they could not bring everything back.
+// The repositories of the copies stay, with what was not committed, and only what git ignores
+// is lost. The error is an [Unfinished] or a [Nested] when they could not bring the rest back.
 func (r *Runner) PutFilesAway(ctx context.Context, taskID uuid.UUID) error {
 	defer r.copies.Lock(taskID)()
 	t := r.record(taskID)
@@ -138,7 +140,7 @@ func (r *Runner) StartPuttingFilesAway(ctx context.Context) {
 }
 
 // putIdleFilesAway puts away the files of the tasks of a store that are archived or with which
-// nothing has happened for constants.FilesStayFor.
+// nothing has happened for constants.FilesStayFor, unless something seems to be only there.
 func (r *Runner) putIdleFilesAway(ctx context.Context, s *store.Store) {
 	for _, listed := range s.ListTasks(ctx, true) {
 		if ctx.Err() != nil {
@@ -153,7 +155,11 @@ func (r *Runner) putIdleFilesAway(ctx context.Context, s *store.Store) {
 			if err != nil || !task.Archived && time.Since(task.UpdatedAt) < constants.FilesStayFor {
 				return
 			}
-			switch err := r.putFilesAway(ctx, r.recordIn(s, task.ID), task); {
+			err = r.nothingOnlyHere(ctx, task)
+			if err == nil {
+				err = r.putFilesAway(ctx, r.recordIn(s, task.ID), task)
+			}
+			switch {
 			case err == nil:
 				logger.Runner.Info("the files of an idle task are put away", "task", task.ID)
 			case errors.Is(err, ErrFilesInUse), errors.Is(err, ErrFilesOnlyHere):
@@ -162,6 +168,24 @@ func (r *Runner) putIdleFilesAway(ctx context.Context, s *store.Store) {
 			}
 		}()
 	}
+}
+
+// nothingOnlyHere fails when a copy has files that would be lost with it. Nobody has asked for
+// these files to go, so a doubt keeps them.
+func (r *Runner) nothingOnlyHere(ctx context.Context, task *store.Task) error {
+	for _, c := range filesHere(task) {
+		if foldercopy.Is(c.Dir) {
+			return ErrFilesOnlyHere
+		}
+		only, err := c.OnlyHere(ctx)
+		if err != nil {
+			return fmt.Errorf("look for files that are only in the working copy of %s: %w", c.Folder, err)
+		}
+		if len(only) > 0 {
+			return fmt.Errorf("only in the working copy of %s: %s", c.Folder, strings.Join(only, ", "))
+		}
+	}
+	return nil
 }
 
 // TaskFiles is what the working copies of a task take on the disk.

@@ -65,7 +65,7 @@ func TestBook_SearchLeavesOutThePersonThemselves(t *testing.T) {
 	a := w.open()
 	add(t, a, "secret-1")
 	b := calendar.NewBook(w.dir, a)
-	for query, found := range map[string]int{"chen": 1, "mara": 0, "example.com": 0} {
+	for query, found := range map[string]int{"chen": 1, "mara": 0, "example.com": 0, "wu": 1, "en": 0} {
 		if got, err := b.Search(t.Context(), query); err != nil || len(got) != found {
 			t.Errorf("%q finds %+v, %v, want %d", query, got, err, found)
 		}

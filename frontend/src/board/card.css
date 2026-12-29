@@ -49,10 +49,39 @@
   color: var(--err-ink);
 }
 
-.task-card__named {
+.task-card__named,
+.task-card__proven,
+.task-card__landed {
   display: inline-flex;
   align-items: center;
   gap: 5px;
+}
+.task-card__landed {
+  min-width: 0;
+}
+.task-card__landed > span {
+  max-width: 14em;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.task-card__proven--open {
+  color: var(--warn-ink);
+}
+.task-card__budget {
+  align-self: center;
+  width: 72px;
+  height: 3px;
+  overflow: hidden;
+  border-radius: var(--r-xs);
+  background: var(--rule);
+}
+.task-card__budget > span {
+  display: block;
+  height: 100%;
+  background: var(--ink-3);
+}
+.task-card__budget--over > span {
+  background: var(--warn);
 }
 .task-card__origin {
   color: inherit;
@@ -96,7 +125,6 @@ button.task-card__tag:hover {
 .task-card__tag--err {
   color: var(--err-ink);
 }
-.task-card__over,
 .task-card__tag--warn {
   color: var(--warn-ink);
 }
@@ -124,8 +152,12 @@ button.task-card__tag:hover {
   -webkit-line-clamp: 1;
 }
 @media (max-width: 768px) {
-  /* A name that takes the room of the title. The open task has the button. */
-  .task-card--row :is(.task-card__excerpt, .task-card__step--long) {
+  .task-card--row .task-card__excerpt {
     display: none;
+  }
+  .task-card__step--icon {
+    width: var(--touch);
+    height: var(--touch);
+    margin-left: -8px;
   }
 }

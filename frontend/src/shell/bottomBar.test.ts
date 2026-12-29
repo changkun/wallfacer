@@ -51,7 +51,7 @@ describe('the bar at the foot of a phone', () => {
     expect(control('Board').textContent).toBe('Board');
   });
 
-  it('marks new tasks and errors in production with a dot', async () => {
+  it('counts what waits in Shipping, and marks new tasks with a dot', async () => {
     await show(BottomBar, { pinia, at: '/plan' });
     const tasks = useTaskStore();
     tasks.replace([task('a', 'backlog')]);
@@ -59,7 +59,8 @@ describe('the bar at the foot of a phone', () => {
     tasks.replace([task('a', 'backlog'), task('b', 'backlog')]);
     useWaitingErrors().count = 2;
     await nextTick();
-    expect(entries()).toEqual(['Chat', 'Board, New tasks', 'Plan', 'Shipping, 2 new errors in production', 'More']);
+    expect(entries()).toEqual(['Chat', 'Board, New tasks', 'Plan', 'Shipping, 2 waiting', 'More']);
+    expect(control('Shipping, 2 waiting').textContent).toBe('Shipping2');
   });
 
   it.each([

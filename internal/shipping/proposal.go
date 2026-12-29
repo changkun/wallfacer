@@ -25,7 +25,7 @@ type Reason string
 const (
 	BecausePullOnly Reason = "pull_only" // the host takes pull requests only
 	BecauseQueue    Reason = "queue"     // the branch has a merge queue
-	BecauseTags     Reason = "tags"      // a version tag starts a workflow
+	BecauseTags     Reason = "tags"      // it has version tags
 	BecauseDeploys  Reason = "deploys"   // the host deploys what lands
 	// BecauseOrganization is for the whole workspace: the organization ships like this.
 	BecauseOrganization Reason = "organization"
@@ -66,11 +66,16 @@ func (s Source) Propose(ctx context.Context, chosen shipchoice.Shipping) (Propos
 	case rules.Pull:
 		p.Shipping.Land, p.Reasons = shipchoice.LandPull, append(p.Reasons, BecausePullOnly)
 	}
+	tagged := len(s.History.Releases) > 0
 	switch {
-	case len(s.History.Releases) > 0 && s.tagStartsWorkflow(ctx):
+	case tagged && s.tagStartsWorkflow(ctx):
 		p.Shipping.Release, p.Reasons = shipchoice.ReleaseTag, append(p.Reasons, BecauseTags)
 	case s.deploysWhatLands():
 		p.Shipping.Release, p.Reasons = shipchoice.ReleaseLanding, append(p.Reasons, BecauseDeploys)
+	// Without a workflow the tags are weaker than what a person has chosen: something else can
+	// make them with every merge.
+	case tagged && (chosen.Release == "" || chosen.Release == shipchoice.ReleaseNone):
+		p.Shipping.Release, p.Reasons = shipchoice.ReleaseTag, append(p.Reasons, BecauseTags)
 	}
 	return p, p.Shipping != chosen
 }

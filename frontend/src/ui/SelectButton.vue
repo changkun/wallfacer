@@ -87,7 +87,8 @@ withDefaults(defineProps<{
 .select-button:hover {
   border-color: color-mix(in srgb, var(--ink) 22%, transparent);
 }
-.select-button:is(.small, .inline):is(:hover, [aria-expanded='true']) {
+.select-button:is(.small, .inline):hover,
+.select-button:is(.small, .inline)[aria-expanded='true'] {
   border-color: transparent;
   background: var(--bg-hover);
   color: var(--ink);
@@ -102,7 +103,10 @@ withDefaults(defineProps<{
   background: none;
   color: var(--ink-3);
 }
-@media (max-width: 720px) {
+@media (max-width: 860px) {
+  .select-button:not(.small, .inline) {
+    padding-inline: 12px;
+  }
   .select-button.inline {
     font-size: var(--fs-base);
   }
