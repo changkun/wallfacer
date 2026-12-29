@@ -1,6 +1,6 @@
 ---
 title: Hosted Board Deployment
-status: archived
+status: stale
 depends_on:
   - specs/cloud/latere-integration.md
   - specs/cloud/latere-integration/topos-remote-executor.md
@@ -9,7 +9,7 @@ affects:
   - .github/workflows/release.yml
 effort: medium
 created: 2026-03-28
-updated: 2026-12-29
+updated: 2026-12-25
 author: changkun
 dispatched_task_id: null
 ---
