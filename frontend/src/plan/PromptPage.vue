@@ -21,7 +21,7 @@ const task = computed(() => tasks.find(props.id));
 </script>
 
 <template>
-  <PageFrame :title="task ? taskName(task) : 'Task prompt'" width="full" class="prompt">
+  <PageFrame :title="task ? taskName(task) : 'Task prompt'" width="text">
     <template v-if="task" #actions>
       <RouterLink class="btn" :to="taskLink(id)" aria-label="Open task">Open</RouterLink>
     </template>
@@ -37,9 +37,6 @@ const task = computed(() => tasks.find(props.id));
 </template>
 
 <style scoped>
-.prompt {
-  max-width: 1160px;
-}
 .prompt__line {
   margin: 0 0 18px;
   color: var(--ink-3);

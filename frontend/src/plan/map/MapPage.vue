@@ -88,7 +88,7 @@ watch(() => workspace.foldersKey, () => { selected.value = null; });
 
     <LoadState :of="answer" failed="The map could not be loaded." :is-empty="() => !graph.nodes.length">
       <div class="map__parts">
-        <div v-if="!phone" class="card map__graph">
+        <div v-if="!phone" class="map__graph">
           <GraphCanvas :graph="shown" :selected="selected" @select="selected = $event" @open="openById" />
         </div>
         <component :is="phone ? 'div' : 'aside'" class="map__side" :aria-label="phone ? undefined : 'Details'">
@@ -117,11 +117,10 @@ watch(() => workspace.foldersKey, () => { selected.value = null; });
   flex: 1;
   display: flex;
   flex-direction: column;
-  gap: 10px;
   box-sizing: border-box;
   min-height: 0;
   width: 100%;
-  padding: calc(10px + var(--under-bar)) 10px calc(10px + var(--foot-room));
+  padding: calc(10px + var(--under-bar)) 10px var(--foot-room);
 }
 /* On a wide screen the graph and the panel fill the window and the panel scrolls. */
 .map__parts {
@@ -134,8 +133,9 @@ watch(() => workspace.foldersKey, () => { selected.value = null; });
 .map__side {
   display: flex;
   flex-direction: column;
-  gap: 8px;
+  gap: 16px;
   min-width: 0;
+  padding-bottom: 10px;
   overflow-y: auto;
 }
 .map__side > * {

@@ -63,7 +63,7 @@ const shownPulls = computed(() => (pulls.data.value?.some((of) => of.pull_reques
 </script>
 
 <template>
-  <section class="card node">
+  <section class="node">
     <p class="node__state"><StateGlyph :glyph="node.state.glyph" :share="node.state.share" :away="node.archived" label="" :size="14" /> {{ node.kind === 'spec' ? 'Spec' : node.status === 'routine' ? 'Routine' : 'Task' }}<template v-if="node.status !== 'routine'"> · {{ node.state.label }}</template><template v-if="node.archived && node.status !== 'archived'">, archived</template></p>
     <h2 class="node__name">{{ node.label }}</h2>
     <p v-if="task && node.status === 'routine'" class="node__quiet">{{ timesText(task) }}. {{ nextRun(task, now, rules.against('autoimplement')) }}.</p>
@@ -115,14 +115,13 @@ const shownPulls = computed(() => (pulls.data.value?.some((of) => of.pull_reques
 
 <style scoped>
 .node {
-  padding: 12px 14px;
+  padding: 4px 10px 0;
 }
 .node__state {
   display: flex;
   align-items: center;
   gap: 6px;
   margin: 0 0 4px;
-  font-size: var(--fs-sm);
   color: var(--ink-3);
 }
 .node__name {
@@ -134,7 +133,6 @@ const shownPulls = computed(() => (pulls.data.value?.some((of) => of.pull_reques
 }
 .node__quiet {
   margin: 0;
-  font-size: var(--fs-sm);
   color: var(--ink-3);
 }
 p.node__quiet {
@@ -153,7 +151,6 @@ p.node__quiet {
 }
 .node__links {
   margin: 12px 0 0;
-  font-size: var(--fs-sm);
 }
 .node__links dt {
   margin-top: 8px;
@@ -166,13 +163,13 @@ p.node__quiet {
 .node__link {
   display: flex;
   align-items: center;
-  gap: 7px;
-  width: calc(100% + 12px);
-  min-height: var(--touch);
-  margin: 0 -6px;
-  padding: 4px 6px;
+  gap: 10px;
+  width: calc(100% + 20px);
+  min-height: var(--h-control);
+  margin: 0 -10px;
+  padding: 0 10px;
   border: none;
-  border-radius: var(--r-xs);
+  border-radius: var(--r-sm);
   background: none;
   color: var(--ink);
   font: inherit;

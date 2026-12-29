@@ -62,7 +62,7 @@ useShortcuts({
 </script>
 
 <template>
-  <PageFrame :title="title" width="full" class="spec-page">
+  <PageFrame :title="title" width="text">
     <div class="spec-page__top">
       <template v-if="spec">
         <SpecMenu :spec="spec" :task="task" :actions="actions" />
@@ -93,9 +93,6 @@ useShortcuts({
 </template>
 
 <style scoped>
-.spec-page {
-  max-width: 1160px;
-}
 /* The line belongs to the title above it. */
 .spec-page__top {
   display: flex;
@@ -108,7 +105,7 @@ useShortcuts({
   flex-wrap: wrap;
   align-items: center;
   gap: 4px 10px;
-  min-height: 30px;
+  min-height: var(--h-button);
   color: var(--ink-2);
 }
 .spec-page__state {
@@ -125,7 +122,6 @@ useShortcuts({
   display: flex;
   gap: 12px;
   margin: 0;
-  font-size: var(--fs-sm);
 }
 .spec-page__broken {
   display: flex;

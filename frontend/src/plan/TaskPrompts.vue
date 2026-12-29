@@ -51,7 +51,7 @@ const status = (entry: TaskPromptEntry) => TASK_STATUS[entry.status as TaskStatu
 <template>
   <section class="prompts">
     <button type="button" class="prompts__head" :aria-expanded="open" @click="toggle">
-      <AppIcon name="chevron-right" :size="12" :class="{ 'is-open': open }" /> Prompts
+      <AppIcon name="chevron-right" :size="14" :class="{ 'is-open': open }" /> Prompts
       <span v-if="shown.length" class="prompts__count">{{ shown.length }}</span>
     </button>
     <template v-if="open">
@@ -74,17 +74,15 @@ const status = (entry: TaskPromptEntry) => TASK_STATUS[entry.status as TaskStatu
 
 <style scoped>
 .prompts {
-  margin-top: 12px;
-  padding-top: 8px;
-  border-top: 1px solid var(--rule);
+  margin-top: 16px;
 }
 .prompts__head,
 .prompts__item {
   display: flex;
   align-items: center;
-  gap: 6px;
+  gap: 8px;
   width: 100%;
-  min-height: max(28px, var(--touch));
+  min-height: var(--h-control);
   padding: 0 8px;
   border: none;
   border-radius: var(--r-sm);
@@ -121,12 +119,12 @@ const status = (entry: TaskPromptEntry) => TASK_STATUS[entry.status as TaskStatu
 }
 .prompts__waiting {
   width: 100%;
-  padding: 4px 8px 6px 26px;
-  font-size: var(--fs-sm);
+  min-height: var(--h-control);
+  padding: 0 8px 0 30px;
   color: var(--ink-2);
 }
 .prompts__item {
-  padding-left: 26px;
+  padding-left: 30px;
 }
 .prompts__name {
   flex: 1;
@@ -135,16 +133,9 @@ const status = (entry: TaskPromptEntry) => TASK_STATUS[entry.status as TaskStatu
   text-overflow: ellipsis;
   white-space: nowrap;
 }
-@media (pointer: coarse) {
-  .prompts__head,
-  .prompts__item {
-    min-height: max(36px, var(--touch));
-  }
-}
 .prompts__none {
   margin: 0;
-  padding: 4px 8px 4px 26px;
-  font-size: var(--fs-sm);
+  padding: 4px 8px 4px 30px;
   color: var(--ink-3);
 }
 </style>

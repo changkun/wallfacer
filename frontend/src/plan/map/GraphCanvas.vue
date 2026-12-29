@@ -153,7 +153,6 @@ const describe = (n: Node) => `${n.kind === 'spec' ? 'Spec' : n.status === 'rout
   position: relative;
   height: 100%;
   overflow: hidden;
-  background: radial-gradient(circle, var(--rule) 1px, transparent 1px) 0 0 / 24px 24px;
   cursor: grab;
   touch-action: none;
   user-select: none;
@@ -194,7 +193,7 @@ const describe = (n: Node) => `${n.kind === 'spec' ? 'Spec' : n.status === 'rout
 }
 /* No line shows through a mark. The ring is the one emphasis: what waits for the person. */
 .graph__ground {
-  fill: var(--bg-card);
+  fill: var(--bg);
 }
 .graph__ground--waiting {
   stroke: var(--gold);
