@@ -452,6 +452,13 @@ describe('what the agent said', () => {
     expect(says()).toContain('The agent reported an error');
     expect(says().split(error)).toHaveLength(2);
   });
+
+  it('shows what the program of the agent has printed when it broke down', async () => {
+    await open({ status: 'failed', failure_category: 'container_crash' }, {
+      'GET /tasks/t1/events': historyOf([event('error', { error: 'The agent exited with code 3.', detail: 'segfault' })]),
+    });
+    expect(document.querySelector('.overview__problem')!.textContent).toBe('The agent stopped unexpectedlyThe agent exited with code 3.\n\nsegfault');
+  });
 });
 
 describe('messages to the agent', () => {

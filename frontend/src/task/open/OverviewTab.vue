@@ -15,7 +15,7 @@ import { filesHere } from '../../team/here';
 import TeamNews from '../../team/TeamNews.vue';
 import { useTeamStore } from '../../team/team';
 import { isCutOff } from '../notes';
-import { entriesOf, resultOf } from './events';
+import { problemOf, resultOf } from './events';
 import { isWorking } from './live';
 import OpenSection from './OpenSection.vue';
 import TaskRemarks from './TaskRemarks.vue';
@@ -40,8 +40,7 @@ const problem = computed(() => {
     return { title: why, text: 'Its changes so far are kept.', detail: '' };
   }
   if (task.status !== 'failed') return null;
-  const detail = entriesOf(props.events).find((e) => e.tone === 'err' && e.body)?.body ?? '';
-  return { title: why, text: '', detail };
+  return { title: why, text: '', detail: problemOf(props.events) };
 });
 
 // One agent alone needs no drawing.
