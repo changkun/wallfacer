@@ -1,13 +1,23 @@
 <script setup lang="ts">
-// The few numbers of a tab that matter most, in one row.
-defineProps<{ tiles: { name: string; value: string; exact?: string }[] }>();
+// The few numbers that matter most, in one row.
+export interface Tile {
+  name: string;
+  value: string;
+  /** More about it, for a tooltip. */
+  exact?: string;
+  /** In smaller grey letters behind the value. */
+  note?: string;
+  /** That of its part in the bars of a chart. */
+  color?: string;
+}
+defineProps<{ tiles: Tile[] }>();
 </script>
 
 <template>
   <dl class="card tiles">
     <div v-for="t in tiles" :key="t.name" class="tile" :title="t.exact">
-      <dt>{{ t.name }}</dt>
-      <dd>{{ t.value }}</dd>
+      <dt :class="{ state: t.color }" :style="t.color && { '--tone': t.color }">{{ t.name }}</dt>
+      <dd>{{ t.value }}<small v-if="t.note" class="tile-note">{{ t.note }}</small></dd>
     </div>
   </dl>
 </template>
@@ -31,5 +41,11 @@ defineProps<{ tiles: { name: string; value: string; exact?: string }[] }>();
   margin: 4px 0 0;
   font-size: var(--fs-xl);
   font-weight: var(--fw-medium);
+}
+.tile-note {
+  margin-left: 8px;
+  font-size: var(--fs-sm);
+  font-weight: 400;
+  color: var(--ink-3);
 }
 </style>

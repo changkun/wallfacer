@@ -37,17 +37,25 @@ the usual period (`SpentLately.vue`, one request when the menu opens). The other
 hold for the whole computer, so the workspace is named below the heading. Without an open
 one the page says that it needs one.
 
-`AnalyticsTab.vue` has two views, Cost and Time, and one period for both, in one row above
-the figures. Both are in the address (`view=`, and `days=`, where 0 is all time). The period
-starts as the server's `agent_session_window_days`. The former address `/analytics` leads
-here, with its view (`tab=`, also `timing`) and its period.
+`AnalyticsTab.vue` answers first whether the money was well spent, and only then on what. From
+the top: "$18.98 for 16 tasks" beside the one period of the page, how many of these tasks were
+merged, wait, failed or were cancelled and what each group cost, the cost per day in bars that
+are made of the same outcomes, and the few tasks that cost the most and brought nothing. The
+period (`days=`, where 0 is all time) and whether the details are open (`view=details`) are in
+the address. The period starts as the server's `agent_session_window_days`. The former address
+`/analytics` leads here with its period; `view=time`, once a view of its own, opens the details.
 
-- **Cost** is drawn from one answer of `/api/stats`: six figures in a row, the
-  cost per day, tables by kind of work, by status and by folder, the ten most
-  expensive tasks, why tasks failed, and the chats of all workspaces.
-- **Time** is drawn from `/api/debug/spans`: how many tasks ended and how long
-  they took, the tasks done per day, and the steps of a task in the order in
-  which it goes through them.
+An outcome (`internal/analytics/outcome.go`) is what has become of a task until now, and holds
+for all that it has ever spent. What cannot be merged is "Other": chats, notes, titles of tasks
+that have not started, and tasks that ended without a change. These are not among the tasks of
+the first line. `outcomes.ts` has the names, which are those of the board, and the colors.
+
+- **Details of the cost** (`CostDetails.vue`) come from the same answer of `/api/stats`: the
+  tokens, tables by kind of work, by status and by folder, the ten most expensive tasks, why
+  tasks failed, and the chats of all workspaces.
+- **Details of the time** (`TimeDetails.vue`) are asked for when they are shown
+  (`/api/debug/spans`): how many tasks ended and how long they took, the tasks done per day, and
+  the steps of a task in the order in which it goes through them.
 
 The rows of the three cost tables add up to the total below them. What cannot
 be attributed has a row of its own ("Not recorded", "Chats", "No folder"). Rows
@@ -57,7 +65,9 @@ On a narrow screen the numbers scroll and the names stay.
 
 `DayChart.vue` draws the days as bars in HTML, without a library: an axis from
 zero with round marks, a day written below every few bars, the value on hover
-and with the arrow keys, and the same numbers as a table for a screen reader. A
+and with the arrow keys, and the same numbers as a table for a screen reader. A bar of parts leaves
+2px between them, and the value names each part, so that no color stands alone. A bar
+without parts is grey, and only today's is dark. A
 long period joins several days in a bar and says so. For all time the server
 sends the last 30 days, and the title says that. Days are the person's own
 calendar days, as the server names them.

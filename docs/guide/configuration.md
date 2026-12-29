@@ -130,7 +130,7 @@ The address is a secret, because whoever has it can write to that place. It is k
 
 ### Analytics
 
-What the open workspace spent, and how long its tasks took. The page is among those of the workspace. See [Oversight and Analytics](oversight.md#the-workspace).
+What the open workspace spent and what became of its tasks, and how long they took. The page is among those of the workspace. See [Oversight and Analytics](oversight.md#the-workspace).
 
 ### GitHub
 

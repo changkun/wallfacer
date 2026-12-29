@@ -781,7 +781,7 @@ export const SCENES = {
   'plan-map-spec': { at: '/plan?view=map', open: node('Spec “Entries on two') },
   'plan-map-spec-text': { at: '/plan?view=map', open: steps(node('Spec “Entries on two'), press('Open')) },
   analytics: { at: '/settings?tab=analytics' },
-  'analytics-time': { at: '/settings?tab=analytics&view=time' },
+  'analytics-details': { at: '/settings?tab=analytics&view=details' },
   docs: { at: '/docs' },
   'docs-page': { at: '/docs/guide/board' },
   'docs-section': { at: '/docs/guide/configuration#sign-in-and-cloud-oidc', settle: 1200 },

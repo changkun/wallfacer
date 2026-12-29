@@ -2,23 +2,27 @@ import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import type { ServerConfig } from '../api/types';
 import type { SpanStatsResponse, StatsResponse } from '../api/types.gen';
 import { useConfigStore } from '../stores/config';
-import { alerts, control, key, openWorkspace, press, Refusal, serve, settle, show, stores, type Answers, type Said } from '../../tests/page';
+import { alerts, control, key, openWorkspace, press, Refusal, serve, settle, show, stores, textsIn, type Answers, type Said } from '../../tests/page';
 import AnalyticsTab from './AnalyticsTab.vue';
 
 const usage = (cost_usd: number, input_tokens = 0, count = 1) => ({
   cost_usd, input_tokens, output_tokens: 0, cache_read_tokens: 0, cache_creation_tokens: 0, count,
 });
-const day = (date: string, cost_usd: number) => ({ date, cost_usd, input_tokens: 0, output_tokens: 0 });
-const DAYS = [day('2026-12-24', 1.5), day('2026-12-25', 0.5)];
+const day = (date: string, by_outcome: Record<string, number>) => ({
+  date, cost_usd: Object.values(by_outcome).reduce((a, b) => a + b, 0), input_tokens: 0, output_tokens: 0, by_outcome,
+});
+const DAYS = [day('2026-12-24', { merged: 1, failed: 0.25, other: 0.25 }), day('2026-12-25', { other: 0.5 })];
 const round = (timestamp: string, cost_usd: number) => ({ timestamp, cost_usd, tokens: 0 });
 const SPENDING: StatsResponse = {
   total_cost_usd: 2, total_input_tokens: 3_000, total_output_tokens: 1_234_567,
   total_cache_tokens: 560_000, total_cache_read_tokens: 235_000, total_cache_creation_tokens: 325_000, task_count: 5, period_days: 30,
   by_status: { done: usage(1.25, 2_000, 1), backlog: usage(0, 0, 3), unattributed: usage(0.75, 1_000, 0) },
   by_activity: { implementation: usage(1), 'oversight-test': usage(0.25), unattributed: usage(0.75) },
+  by_outcome: { merged: usage(1, 0, 3), failed: usage(0.25, 0, 1), other: usage(0.75, 0, 2) },
   by_workspace: { '/home/me/dev/shop': usage(1.25), unattributed: usage(0.75) },
   by_failure_category: { agent_error: usage(0.25) },
   top_tasks: [{ id: 'task-1', title: 'Add a cart', status: 'done', cost_usd: 1.25 }, { id: 'task-2', title: 'Never ran', status: 'backlog', cost_usd: 0 }],
+  in_vain: [{ id: 'task-3', title: 'Rewrite the parser', status: 'failed', cost_usd: 0.25 }],
   daily_usage: DAYS,
   agent_sessions: {
     abc: { label: 'shop', paths: ['/home/me/dev/shop'], usage: usage(0.75, 0, 2), timeline: [round('2026-12-24T10:00:00Z', 0.5), round('2026-12-25T10:00:00Z', 0.25)] },
@@ -28,7 +32,7 @@ const SPENDING: StatsResponse = {
 };
 const NOTHING: StatsResponse = {
   ...SPENDING, total_cost_usd: 0, total_input_tokens: 0, total_output_tokens: 0, total_cache_tokens: 0, total_cache_read_tokens: 0, total_cache_creation_tokens: 0, task_count: 0,
-  by_status: {}, by_activity: {}, by_workspace: {}, by_failure_category: {}, top_tasks: [], agent_sessions: {}, daily_usage: DAYS.map((d) => ({ ...d, cost_usd: 0 })),
+  by_status: {}, by_activity: {}, by_workspace: {}, by_outcome: {}, in_vain: [], by_failure_category: {}, top_tasks: [], agent_sessions: {}, daily_usage: DAYS.map((d) => ({ ...d, cost_usd: 0, by_outcome: {} })),
 };
 const phase = (ms: number) => ({ count: 2, sum_ms: ms * 2, min_ms: ms, p50_ms: ms, p95_ms: ms, p99_ms: ms, max_ms: ms });
 const TIMES: SpanStatsResponse = {
@@ -50,8 +54,36 @@ const tiles = () => Object.fromEntries([...document.querySelectorAll('dl > div')
 beforeEach(() => vi.useFakeTimers({ now: new Date(2026, 11, 25, 12), toFake: ['Date'] }));
 afterEach(() => vi.useRealTimers());
 
-it('has rows that add up to the total in each table of costs', async () => {
+it('begins with what the money brought', async () => {
+  const { server } = await open();
+  expect(document.querySelector('h2')!.textContent).toBe('$2.00 for 4 tasks');
+  expect(tiles()).toEqual({ Merged: '3$1.00', Failed: '1$0.25', Other: '$0.75' });
+  expect(textsIn(card('No result'))).toBe('No result Rewrite the parser Failed $0.25');
+  expect(control(/^Rewrite the parser/).getAttribute('href')).toContain('task=task-3');
+  // The tokens and the times are behind the details, and the times are asked for only then.
+  expect(card('By activity')).toBeNull();
+  expect(server.calls.map((c) => c.call)).toEqual(['GET /stats']);
+  await press('Details');
+  expect(card('By activity')).toBeTruthy();
+  expect(card('Steps')).toBeTruthy();
+  await press('Details');
+  expect(card('By activity')).toBeNull();
+});
+
+it('names no tasks where only chats cost something, and no list without a task in vain', async () => {
+  await open('/settings?tab=analytics', { 'GET /stats': { ...SPENDING, by_outcome: { other: usage(2) }, in_vain: [] } });
+  expect(document.querySelector('h2')!.textContent).toBe('$2.00');
+  expect(card('No result')).toBeNull();
+});
+
+it('has bars that are made of what became of the work', async () => {
   await open();
+  const bars = [...card('Daily cost').querySelectorAll('.chart-bar')].map((b) => [...b.children].map((p) => (p as HTMLElement).style.flexGrow));
+  expect(bars).toEqual([['1', '0.25', '0.25'], ['0.5']]);
+});
+
+it('has rows that add up to the total in each table of costs', async () => {
+  await open('/settings?tab=analytics&view=details');
   for (const title of ['By activity', 'By status', 'By folder']) {
     const rows = rowsOf(title);
     const cost = (row: string[]) => Number(row[1].slice(1));
@@ -61,7 +93,7 @@ it('has rows that add up to the total in each table of costs', async () => {
 });
 
 it('names the rows in words and leaves out those without use', async () => {
-  await open();
+  await open('/settings?tab=analytics&view=details');
   expect(rowsOf('By activity').map((r) => r[0])).toEqual(['Implementation', 'Test summary', 'Not recorded', 'Total']);
   expect(rowsOf('By status').map((r) => r[0])).toEqual(['Done', 'Chats', 'Total']);
   expect(rowsOf('By folder').map((r) => r[0])).toEqual(['shop', 'No folder', 'Total']);
@@ -71,12 +103,12 @@ it('names the rows in words and leaves out those without use', async () => {
 });
 
 it('tells what was read from the cache from what was written to it', async () => {
-  await open();
+  await open('/settings?tab=analytics&view=details');
   expect(tiles()).toMatchObject({ 'Cache read': '235k', 'Cache written': '325k', Output: '1.2M' });
 });
 
 it('has a row for the chats of each workspace that had any, and shows no key', async () => {
-  await open();
+  await open('/settings?tab=analytics&view=details');
   expect(rowsOf('Chats').map((r) => [r[0], r[1], r[6]])).toEqual([['shop', '$0.75', '2'], ['site', '$0.20', '1']]);
   expect(words()).not.toMatch(/9f8e7d|1a2b3c/);
 });
@@ -87,8 +119,8 @@ it('has one period for the page, which starts as set and stays in the address', 
   await press('Period');
   await press('Last 7 days');
   expect(router.currentRoute.value.query.days).toBe('7');
-  await press('Time');
-  expect(router.currentRoute.value.query).toEqual({ tab: 'analytics', days: '7', view: 'time' });
+  await press('Details');
+  expect(router.currentRoute.value.query).toEqual({ tab: 'analytics', days: '7', view: 'details' });
   expect(server.calls.map((c) => [c.call, c.query.days])).toEqual([['GET /stats', '90'], ['GET /stats', '7'], ['GET /debug/spans', '7']]);
   expect(control('Period').textContent).toContain('Last 7 days');
 });
@@ -103,12 +135,12 @@ it('shows the value of a day with the arrow keys and on hover, and all of them i
   const chart = card('Daily cost').querySelector<HTMLElement>('[tabindex="0"]')!;
   chart.focus();
   await settle();
-  expect(words(chart)).toBe('Dec 25 $0.50');
+  expect(textsIn(chart)).toBe('Dec 25 $0.50 Other $0.50');
   await key(chart, 'ArrowLeft');
-  expect(words(chart)).toBe('Dec 24 $1.50');
+  expect(textsIn(chart)).toBe('Dec 24 $1.50 Merged $1.00 Failed $0.25 Other $0.25');
   await key(chart, 'ArrowLeft');
-  expect(words(chart)).toBe('Dec 24 $1.50');
-  expect(rowsOf('Daily cost')).toEqual([['Dec 24', '$1.50'], ['Dec 25', '$0.50']]);
+  expect(textsIn(chart)).toContain('Dec 24');
+  expect(rowsOf('Daily cost')).toEqual([['Dec 24', '$1.50', '$1.00', '$0', '$0', '$0.25', '$0', '$0.25'], ['Dec 25', '$0.50', '$0', '$0', '$0', '$0', '$0', '$0.50']]);
 });
 
 it('says so when nothing was spent, and leads to all time', async () => {
@@ -116,7 +148,7 @@ it('says so when nothing was spent, and leads to all time', async () => {
   expect(words()).toContain('No spend in this period.');
   expect(document.querySelector('table')).toBeNull();
   await press('All time');
-  expect(card('By folder')).toBeTruthy();
+  expect(card('Daily cost, last 30 days')).toBeTruthy();
 });
 
 it('says that loading failed, and tries again', async () => {
@@ -126,10 +158,10 @@ it('says that loading failed, and tries again', async () => {
   expect(document.querySelector('table')).toBeNull();
   down = false;
   await press('Retry');
-  expect(card('By folder')).toBeTruthy();
+  expect(card('Daily cost')).toBeTruthy();
 });
 
-it('writes times in one way, and names the steps in the order of a task', async () => {
+it('writes times in one way, also at the earlier address of the times, and names the steps in the order of a task', async () => {
   await open('/settings?tab=analytics&view=time');
   expect(rowsOf('Steps').map((r) => r.slice(0, 5))).toEqual([
     ['Process', '2', '1m 5s', '1m 5s', '1m 5s'], ['Commit', '2', '1.5s', '1.5s', '1.5s'], ['Other', '2', '10ms', '10ms', '10ms'],
@@ -139,7 +171,7 @@ it('writes times in one way, and names the steps in the order of a task', async 
 
 it('takes the numbers of the last period away when those of the next cannot be loaded', async () => {
   await open('/settings?tab=analytics&days=30', { 'GET /stats': (_: unknown, url: URL) => (url.searchParams.get('days') === '7' ? new Refusal(500, 'No answer.') : SPENDING) });
-  expect(card('By folder')).toBeTruthy();
+  expect(card('Daily cost')).toBeTruthy();
   await press('Period');
   await press('Last 7 days');
   expect(alerts()[0]).toContain('The costs could not be loaded.');
@@ -153,7 +185,7 @@ it('shows the numbers of the workspace that is open', async () => {
   openWorkspace('two');
   await settle();
   expect(document.querySelector('table')).toBeNull();
-  answer = { ...SPENDING, task_count: 77 };
+  answer = { ...SPENDING, by_outcome: { merged: usage(2, 0, 77) } };
   await press('Retry');
-  expect(tiles().Tasks).toBe('77');
+  expect(document.querySelector('h2')!.textContent).toBe('$2.00 for 77 tasks');
 });

@@ -2,9 +2,21 @@
 import { dayNamedBy } from '../lib/days';
 import { date } from '../lib/format';
 
+/** What a part of each bar stands for. */
+export interface Part {
+  name: string;
+  color: string;
+}
+export interface Day {
+  date: string;
+  value: number;
+  /** What the value is made of, as much as is known. */
+  parts?: number[];
+}
 export interface Bar {
   label: string;
   value: number;
+  parts: number[];
 }
 
 /** "Dec 25" */
@@ -13,15 +25,21 @@ export const dayName = (day: string): string => date(dayNamedBy(day));
 // More bars than this are too thin to point at.
 const MOST = 92;
 
+const sum = (all: number[]) => all.reduce((a, b) => a + b, 0);
+
 /** One bar for each day, or for several days together when the period is long. */
-export function barsOf(days: { date: string; value: number }[]): { bars: Bar[]; each: number } {
+export function barsOf(days: Day[]): { bars: Bar[]; each: number } {
   const each = Math.max(1, Math.ceil(days.length / MOST));
   const bars: Bar[] = [];
   // From the end, so that the last bar is a whole one.
   for (let end = days.length; end > 0; end -= each) {
     const part = days.slice(Math.max(0, end - each), end);
     const [first, last] = [dayName(part[0].date), dayName(part.at(-1)!.date)];
-    bars.unshift({ label: first === last ? first : `${first} to ${last}`, value: part.reduce((sum, d) => sum + d.value, 0) });
+    bars.unshift({
+      label: first === last ? first : `${first} to ${last}`,
+      value: sum(part.map((d) => d.value)),
+      parts: (part[0].parts ?? []).map((_, i) => sum(part.map((d) => d.parts?.[i] ?? 0))),
+    });
   }
   return { bars, each };
 }

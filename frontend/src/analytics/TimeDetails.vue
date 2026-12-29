@@ -1,5 +1,5 @@
 <script setup lang="ts">
-// How long tasks took in the period, and where the time went.
+// How long tasks took in a period, and where the time went. It is asked for when it is shown.
 import type { PhaseStats, SpanStatsResponse } from '../api/types.gen';
 import { count, duration, percent } from '../lib/format';
 import { call } from '../stores/call';

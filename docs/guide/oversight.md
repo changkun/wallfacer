@@ -48,18 +48,30 @@ Below the bars is a table of what the work was spent on: writing the change, tes
 
 ## The workspace
 
-**Analytics** adds up the open workspace. It is in the menu at the bottom of the navigation, which also shows what was spent lately, and among the pages of [Settings](configuration.md#analytics). The period at the top holds for both views and is part of the address, so a view can be kept as a bookmark.
+**Analytics** adds up the open workspace. It is in the menu at the bottom of the navigation, which also shows what was spent lately, and among the pages of [Settings](configuration.md#analytics). The period at the top holds for the whole page and is part of the address, so a view can be kept as a bookmark.
 
 ![Costs of the last weeks](images/analytics.png)
 
-**Cost** shows the money and the tokens: for each day, by kind of work, by status and by folder, the most expensive tasks, why tasks failed, and the chats.
+At the top is what was spent, and for how many tasks. Below it is what became of these tasks, each with its number and its cost:
+
+| Word | What it counts |
+|---|---|
+| **Merged** | The work is in your branch. It stays so when the task goes on afterwards |
+| **Waiting** | The task waits for you, or for a pull request |
+| **In progress** | An agent works on it, or it is being merged |
+| **Failed**, **Cancelled** | The money brought nothing |
+| **Other** | Chats, notes, the titles of tasks that have not started, and tasks that ended without a change |
+
+The bars of **Daily cost** are made of the same parts. They show what has become of the work until now, so the bar of a day changes when its task is merged later. **No result** names the tasks that cost the most and failed or were cancelled.
+
+**Details** has the rest: the tokens by kind of work, by status and by folder, the most expensive tasks, why tasks failed, the chats, and how long tasks took.
 
 - A cost belongs to the day of the turn that caused it, in the time zone of the computer Wallfacer runs on. Seven days are today and the six days before.
 - Input and tokens from the cache are listed apart.
 - The rows of a table add up to its total. What belongs to no row, for example a chat in the table of statuses, has a row of its own.
 - A task that works in several folders counts for the first of them.
 
-**Time** shows how many tasks were done each day, how often they succeeded, and how long they and their steps take: the usual time, and the time that 95 of 100 stay below.
+The times show how many tasks were done each day, how often they succeeded, and how long they and their steps take: the usual time, and the time that 95 of 100 stay below.
 
 ## From another program
 
@@ -71,7 +83,7 @@ What belongs to a workspace has an address that begins with `/api/o/{org}/w/{wor
 | `GET …/tasks/{id}/turn-usage` | Tokens, cost, program and stop reason of every turn |
 | `GET …/tasks/summaries` | Cost, duration and turns of each finished task |
 | `POST …/tasks/generate-oversight?limit=10` | Writes missing summaries; the answer names the tasks and how many are left |
-| `GET …/stats?days=30` | The figures behind **Analytics**, *Cost* |
+| `GET …/stats?days=30` | The figures behind **Analytics**, but for the times |
 | `GET /metrics` | The state of the server for Prometheus, for all workspaces together |
 
 ```bash
