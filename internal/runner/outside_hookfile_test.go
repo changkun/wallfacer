@@ -173,6 +173,43 @@ func TestRepositoryHooks_OfABranchThatIsGone(t *testing.T) {
 	}
 }
 
+// The branch goes while accepted work waits for an answer to its hooks. The versions of the
+// repository can be read all the same, no answer is waited for, and the merge says what is wrong.
+func TestRepositoryHooks_OfAMergeWhoseBranchIsGone(t *testing.T) {
+	t.Parallel()
+	repo := namedRepo(t, "shop")
+	command, ran := tracing(t, repo, "true")
+	brings(t, repo, hooks.Hooks{hooks.Landing: {{Run: command + " main"}}})
+	git(t, repo, "switch", "-q", "-c", "feature")
+	brings(t, repo, hooks.Hooks{hooks.Landing: {{Run: command + " feature"}}})
+	b := asks(t, nil, repo)
+	task := b.land(b.addWork("work.txt", "yes"))
+	b.wantHeld(task, hooks.Landing, repo)
+	git(t, repo, "switch", "-q", "main")
+	git(t, repo, "branch", "-q", "-D", "feature")
+
+	all, err := b.cfg.WorkspaceManager.ListWorkspaces(nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	files, err := b.HookFiles(t.Context(), all[0].DataKey, repo)
+	if err != nil || len(files) != 1 || files[0].Hooks[hooks.Landing][0].Run != command+" main" {
+		t.Errorf("the versions are %+v (%v), want the one of main", files, err)
+	}
+	if held, _ := b.HooksHold(t.Context(), task); held {
+		t.Error("the task still waits for an answer")
+	}
+	if _, _, err := b.store.GoOnFromHooks(t.Context(), task.ID); err != nil {
+		t.Fatal(err)
+	}
+	b.Land(task.ID)
+	b.settle()
+	wantStop(t, b.task(task), store.ProblemLost, "The branch feature no longer exists in shop.")
+	if ran() != "" {
+		t.Errorf("ran %s", ran())
+	}
+}
+
 // Who has written to the task meanwhile is heard first, and asked again.
 func TestRepositoryHooks_AWordWhileTheyWait(t *testing.T) {
 	t.Parallel()
