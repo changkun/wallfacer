@@ -12,6 +12,13 @@ function read(...events: AgentEvent[]) {
   return { rows: reader.rows(), answer: reader.answer() };
 }
 
+/** What it is at after the events that have arrived. */
+function now(...events: AgentEvent[]) {
+  const reader = createEventReader();
+  reader.push(`${lines(...events)}\n`);
+  return reader.now();
+}
+
 const init: AgentEvent = { kind: 'system_init' };
 const says = (text: string): AgentEvent => ({ kind: 'assistant', text });
 const uses = (name: string, input: unknown, id?: string): AgentEvent => ({ kind: 'tool_start', tool: { id, name, input } });
@@ -38,9 +45,7 @@ describe('the steps', () => {
     ];
     for (const [input, want] of cases) {
       const { rows } = read(uses('Tool', input));
-      const { detail, ...row } = rows[0];
-      expect([rows.length, row], JSON.stringify(input)).toEqual([1, { kind: 'tool', label: 'Tool', ...want }]);
-      expect(detail, JSON.stringify(input)).toBe(typeof input === 'string' ? input : JSON.stringify(input, null, 2));
+      expect([rows.length, rows[0]], JSON.stringify(input)).toEqual([1, { kind: 'tool', label: 'Tool', input, ...want }]);
     }
   });
 
@@ -49,24 +54,78 @@ describe('the steps', () => {
     expect(read({ kind: 'tool_end', tool: { id: 'x', name: 'Bash', input: { command: 'ls' } } }).rows.map((r) => r.summary)).toEqual(['ls']);
   });
 
-  it('show what went wrong with a tool', () => {
-    const { rows } = read(uses('Bash', { command: 'boom' }, 'x'), ended('x', 'exit 1'), ended('unknown', 'gone'));
-    expect(rows.map((r) => [r.kind, r.summary])).toEqual([['tool', 'boom'], ['tool_result', 'exit 1'], ['tool_result', 'gone']]);
-    expect(rows[1]).toMatchObject({ label: 'error', defaultOpen: true });
+  it('have what a tool answered, and what went wrong with it, though others began meanwhile', () => {
+    const { rows } = read(
+      uses('Bash', { command: 'boom' }, 'x'), uses('Bash', { command: 'ls' }, 'y'),
+      ended('x', 'exit 1'), { kind: 'tool_end', tool: { id: 'y', output: 'a.go' } }, ended('unknown', 'gone'),
+    );
+    expect(rows.map((r) => [r.kind, r.summary, r.output, r.error])).toEqual([
+      ['tool', 'boom', undefined, 'exit 1'], ['tool', 'ls', 'a.go', undefined], ['tool', undefined, undefined, 'gone'],
+    ]);
   });
 
-  it('keep a long thought whole and leave out an empty one', () => {
-    const long = 'x'.repeat(400);
-    const { rows } = read({ kind: 'thinking', text: long }, { kind: 'thinking', text: ' ' }, { kind: 'thinking', text: 'short' });
-    expect(rows.map((r) => [r.kind, r.detail])).toEqual([['thinking', long], ['thinking', undefined]]);
+  it('are replaced and not written to, so that the page sees which one has changed', () => {
+    const reader = createEventReader();
+    reader.push(`${lines(uses('Bash', { command: 'ls' }, 'x'))}\n`);
+    const [before] = reader.rows();
+    reader.push(`${lines(ended('x'))}\n`);
+    expect([before.running, reader.rows()[0].running]).toEqual([true, undefined]);
+  });
+
+  it('say what the agent thinks, and how much', () => {
+    const { rows } = read(
+      { kind: 'thinking', tokens: 40 }, { kind: 'thinking', tokens: 249 }, { kind: 'thinking', text: '**Look** at `main.go` first.' },
+      { kind: 'thinking', text: ' ' }, { kind: 'thinking', text: 'Then run it.' }, { kind: 'thinking', tokens: 7 }, says('Done.'),
+    );
+    expect(rows.map((r) => [r.kind, r.summary, r.detail, r.tokens, r.running])).toEqual([
+      ['thinking', 'Look at main.go first.', undefined, 249, undefined],
+      ['thinking', 'Then run it.', undefined, undefined, undefined],
+      ['thinking', undefined, undefined, 7, undefined],
+    ]);
+  });
+
+  it('keep all of a long thought, of which the line has the beginning', () => {
+    const [{ summary, detail }] = read({ kind: 'thinking', text: `**A** ${'x'.repeat(400)}` }).rows;
+    expect([summary, detail]).toEqual([`A ${'x'.repeat(218)}…`, `**A** ${'x'.repeat(400)}`]);
+  });
+
+  it('have the time that they took', () => {
+    const at = (ms: number, e: AgentEvent): AgentEvent => ({ ...e, at: 1000 + ms });
+    const reader = createEventReader();
+    reader.push(`${lines(at(0, init), at(3000, { kind: 'thinking', text: 'Hm.' }), at(3100, uses('Bash', { command: 'make' }, 'x')), at(9100, ended('x')))}\n`);
+    expect(reader.rows().map((r) => r.to! - r.from!)).toEqual([3000, 6000]);
+    expect(reader.took()).toBe(9100);
+    expect(createEventReader().took()).toBeUndefined();
   });
 
   it('show once why the agent failed, though it may say it twice', () => {
     const { rows, answer } = read(says('First I look.'), { kind: 'error', text: 'No credit left.' }, { kind: 'error', text: 'No credit left.' });
-    expect(rows.map((r) => [r.kind, r.summary])).toEqual([['text', 'First I look.'], ['system', 'No credit left.']]);
-    expect(rows[1].defaultOpen).toBe(true);
+    expect(rows.map((r) => [r.kind, r.summary ?? r.error])).toEqual([['text', 'First I look.'], ['problem', 'No credit left.']]);
     expect(answer).toBe('');
-    expect(read({ kind: 'error' }).rows[0].summary).toBe('The agent failed without saying why.');
+    expect(read({ kind: 'error' }).rows[0].error).toBe('The agent failed without saying why.');
+  });
+});
+
+describe('what goes on', () => {
+  const at = (ms: number, e: AgentEvent): AgentEvent => ({ ...e, at: ms });
+  it('is said in a few words, and since when', () => {
+    expect(now()).toEqual({ what: 'Starting the agent' });
+    expect(now(at(5, init))).toMatchObject({ what: 'Thinking', since: 5 });
+    expect(now(at(5, init), at(9, uses('Read', { file_path: '/w/token.go' }, 'x')))).toMatchObject({ what: 'Reading token.go', since: 9 });
+    expect(now(uses('Bash', { command: 'go test', description: 'Run the tests' }, 'x')).what).toBe('Run the tests');
+    expect(now(uses('TodoWrite', undefined, 'x')).what).toBe('Using TodoWrite');
+    expect(now(at(5, init), at(9, says('So')))).toMatchObject({ what: 'Writing', since: 9 });
+    expect(now(at(5, init), at(9, { kind: 'result', text: 'Done.' }))).toMatchObject({ what: 'Finishing', since: 9 });
+  });
+
+  it('is a thought again as soon as the tool has answered', () => {
+    const tool = [at(5, init), at(9, uses('Read', { file_path: 'a.go' }, 'x')), at(12, ended('x'))];
+    expect(now(...tool)).toMatchObject({ what: 'Thinking', since: 12 });
+    expect(now(...tool, at(13, { kind: 'thinking', tokens: 30 }), at(14, { kind: 'thinking', tokens: 60 }))).toMatchObject({ what: 'Thinking', since: 12, row: { tokens: 60 } });
+  });
+
+  it('is the tool that still runs when another one has ended', () => {
+    expect(now(uses('Bash', { command: 'make' }, 'x'), uses('Bash', { command: 'ls' }, 'y'), ended('y')).what).toBe('make');
   });
 });
 

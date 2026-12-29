@@ -4,24 +4,46 @@
 
 import type { AgentEvent, AgentToolCall } from '../api/types';
 import { basename } from '../lib/paths';
+import { plainText } from '../lib/plainText';
+import { inWords } from './words';
 
-/** A "turn" row stands between two turns of the agent. */
-export type ActivityKind = 'tool' | 'tool_result' | 'thinking' | 'system' | 'text' | 'turn';
+/** A "turn" row stands between two turns of the agent, and a "problem" ends one. */
+export type ActivityKind = 'tool' | 'thinking' | 'problem' | 'text' | 'turn';
 
+/** One thing that an agent did. A row that changes is replaced, never written to. */
 export interface ActivityRow {
   kind: ActivityKind;
-  /** Short label (tool name, "Thinking", "error"). */
+  /** Short label (tool name, "Thinking"). */
   label: string;
-  /** What the step is about in one line. */
+  /** What the step is about in one line; of a text, all of it. */
   summary?: string;
   /** The command, or the whole path of the file, where the summary is other words. */
   preview?: string;
   /** The file that the step is about, as the agent named it. */
   path?: string;
-  /** All of it, where the summary is not. */
+  /** All that was thought, where the summary is only its beginning. */
   detail?: string;
-  /** Whether it is shown without a press, as an error is. */
-  defaultOpen?: boolean;
+  /** What a tool was given, what it answered, and what went wrong with it. */
+  input?: unknown;
+  output?: string;
+  error?: string;
+  /** About how many tokens a thought took, of agents that tell. */
+  tokens?: number;
+  /** When it began and ended, in milliseconds since 1970, where the output has times. */
+  from?: number;
+  to?: number;
+  /** It has not ended yet. */
+  running?: boolean;
+}
+
+/** What an agent is at. */
+export interface Now {
+  /** In a few words: "Reading token.go", "Run the tests", "Thinking". */
+  what: string;
+  /** Since when, where the output has times. */
+  since?: number;
+  /** The step that goes on, which is among the rows too. */
+  row?: ActivityRow;
 }
 
 const SUMMARY_MAX = 220;
@@ -56,13 +78,6 @@ function use(input: unknown): Pick<ActivityRow, 'summary' | 'preview' | 'path'> 
   return { summary: truncate(value === undefined ? JSON.stringify(of) : String(value)) };
 }
 
-function whole(input: unknown): string | undefined {
-  if (input == null) return undefined;
-  return typeof input === 'string' ? input || undefined : JSON.stringify(input, null, 2);
-}
-
-const shortened = (text: string) => ({ summary: truncate(text), detail: text.length > SUMMARY_MAX ? text : undefined });
-
 /** An agent answers each comment that it was given below a line such as "--- comment 2". */
 export const withCommentNames = (text: string) => text.replace(/^[ \t]*--- comment (\d+)[ \t]*:?[ \t]*$/gim, '\n**Comment $1**\n');
 
@@ -72,6 +87,9 @@ export interface EventReader {
   finalize(): void;
   rows(): ActivityRow[];
   answer(): string;
+  now(): Now;
+  /** The time from the first to the last event, where they have one. */
+  took(): number | undefined;
 }
 
 function parse(line: string): AgentEvent | null {
@@ -83,15 +101,23 @@ function parse(line: string): AgentEvent | null {
   }
 }
 
+/** Before an agent has said that it runs. */
+export const NOT_BEGUN: Now = { what: 'Starting the agent' };
+
 /** onEvent gets each event too, for what is neither a step nor the answer. */
 export function createEventReader(onEvent?: (event: AgentEvent) => void): EventReader {
   const rows: ActivityRow[] = [];
-  const begun = new Set<string>(); // the tools that a row stands for already
+  const tools = new Map<string, number>(); // the row of each tool that has begun
   // What an agent says between two steps ("Let me check the specs…") is part of its work and
   // becomes a row at its place. What it says after the last step is the answer.
   let said = '';
   let result = ''; // of an agent that says nothing before its end
   let rest = '';
+  let state: 'new' | 'works' | 'over' = 'new';
+  let first: number | undefined;
+  let last: number | undefined;
+  /** Since when it thinks, writes or ends, whichever it is. */
+  let since: number | undefined;
 
   const answer = () => said.trim() || result.trim();
 
@@ -101,51 +127,101 @@ export function createEventReader(onEvent?: (event: AgentEvent) => void): EventR
     rows.push(row);
   }
 
-  function addTool(kind: AgentEvent['kind'], tool: AgentToolCall) {
+  const change = (i: number, by: Partial<ActivityRow>) => { rows[i] = { ...rows[i], ...by }; };
+
+  function readTool(kind: AgentEvent['kind'], tool: AgentToolCall, at?: number) {
     // Some agents report only the end of a tool.
-    if (kind === 'tool_start' || !tool.id || !begun.has(tool.id)) {
-      if (kind === 'tool_start' || tool.name) add({ kind: 'tool', label: tool.name || 'tool', ...use(tool.input), detail: whole(tool.input) });
-      if (tool.id) begun.add(tool.id);
+    let i = kind === 'tool_start' ? undefined : tools.get(tool.id ?? '');
+    if (i === undefined) {
+      if (kind === 'tool_end' && !tool.name && !tool.error) return;
+      add({ kind: 'tool', label: tool.name || 'Tool', ...use(tool.input), input: tool.input, from: at, running: kind === 'tool_start' || undefined });
+      i = rows.length - 1;
+      if (tool.id) tools.set(tool.id, i);
     }
-    if (tool.error) add({ kind: 'tool_result', label: 'error', ...shortened(tool.error), defaultOpen: true });
+    if (kind !== 'tool_end') return;
+    // Some tell only now what the tool was given.
+    if (tool.input != null) change(i, { ...use(tool.input), input: tool.input });
+    change(i, { running: undefined, to: at, output: tool.output || undefined, error: tool.error || undefined });
+  }
+
+  /** While an agent thinks it tells how much so far, and at the end perhaps what. */
+  function readThought({ text = '', tokens, at }: AgentEvent) {
+    if (!text.trim() && !tokens) return;
+    const whole = plainText(text);
+    const done = text.trim() ? { summary: truncate(whole), detail: whole.length > SUMMARY_MAX ? text.trim() : undefined, running: undefined, to: at } : {};
+    const i = rows.length - 1;
+    if (!said.trim() && rows[i]?.kind === 'thinking' && rows[i].running) change(i, { ...done, tokens: tokens ?? rows[i].tokens });
+    else add({ kind: 'thinking', label: 'Thinking', tokens, from: since ?? at, running: true, ...done });
+  }
+
+  /** What has no end of its own is over when something else begins. */
+  function endThought(at?: number) {
+    const i = rows.length - 1;
+    if (rows[i]?.kind === 'thinking' && rows[i].running) change(i, { running: undefined, to: at });
+  }
+
+  function endAll(at?: number) {
+    rows.forEach((r, i) => { if (r.running) change(i, { running: undefined, to: at }); });
   }
 
   function read(event: AgentEvent) {
     const text = withCommentNames(event.text ?? '');
+    if (event.kind !== 'thinking') endThought(event.at);
     switch (event.kind) {
       case 'system_init':
         said = answer();
         result = '';
-        begun.clear(); // the next turn may count its tools from the start again
+        endAll(event.at);
+        tools.clear(); // the next turn may count its tools from the start again
         if (rows.length || said) add({ kind: 'turn', label: `Turn ${rows.filter((r) => r.kind === 'turn').length + 2}` });
         break;
       case 'assistant':
         if (text) said += (said.trim() ? '\n\n' : '') + text;
         break;
       case 'thinking':
-        if (text.trim()) add({ kind: 'thinking', label: 'Thinking', ...shortened(text.trim()) });
+        readThought(event);
         break;
       case 'tool_start':
       case 'tool_end':
-        if (event.tool) addTool(event.kind, event.tool);
+        if (event.tool) readTool(event.kind, event.tool, event.at);
         break;
       case 'error': {
-        const problem = shortened(text.trim() || event.subtype || 'The agent failed without saying why.');
+        const problem = text.trim() || event.subtype || 'The agent failed without saying why.';
         // Some agents report what went wrong when it does, and again when they end.
-        const last = rows.at(-1);
-        if (said.trim() || last?.kind !== 'system' || last.summary !== problem.summary) add({ kind: 'system', label: 'error', ...problem, defaultOpen: true });
+        const before = rows.at(-1);
+        if (said.trim() || before?.kind !== 'problem' || before.error !== problem) add({ kind: 'problem', label: 'Problem', error: problem });
+        endAll(event.at);
         break;
       }
       case 'result':
         result = text || result;
+        endAll(event.at);
         break;
+      default:
+        return;
     }
+    state = event.kind === 'result' || event.kind === 'error' ? 'over' : 'works';
+  }
+
+  const running = () => rows.findLast((r) => r.running);
+
+  function now(): Now {
+    if (state === 'new') return NOT_BEGUN;
+    if (state === 'over') return { what: 'Finishing', since };
+    const row = running();
+    if (row?.kind === 'tool') return { what: inWords(row), since: row.from, row };
+    if (row) return { what: 'Thinking', since: row.from, row };
+    return { what: said.trim() ? 'Writing' : 'Thinking', since };
   }
 
   function take(line: string) {
     const event = parse(line.trim());
     if (!event) return;
+    const before = now().what;
     read(event);
+    first ??= event.at;
+    last = event.at ?? last;
+    if (now().what !== before || event.kind === 'tool_end') since = event.at;
     onEvent?.(event);
   }
 
@@ -158,8 +234,11 @@ export function createEventReader(onEvent?: (event: AgentEvent) => void): EventR
     finalize() {
       take(rest);
       rest = '';
+      endAll(last);
     },
     rows: () => rows,
     answer,
+    now,
+    took: () => (first !== undefined && last !== undefined ? last - first : undefined),
   };
 }

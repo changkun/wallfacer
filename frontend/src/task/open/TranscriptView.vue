@@ -2,19 +2,25 @@
 // The work of the agents step by step, or their output as it is.
 import { computed, nextTick, onMounted, ref, watch } from 'vue';
 import { withAuthToken } from '../../api/client';
-import type { Task } from '../../api/types';
+import type { Task, TaskEvent } from '../../api/types';
+import { NOT_BEGUN } from '../../steps/events';
+import { linesOf } from '../../steps/lines';
 import StepList from '../../steps/StepList.vue';
+import { wordsOf } from '../../steps/use';
+import WorkLine from '../../steps/WorkLine.vue';
 import { count, plural } from '../../lib/format';
 import AppIcon from '../../ui/AppIcon.vue';
 import AppSegments from '../../ui/AppSegments.vue';
 import LoadingLines from '../../ui/LoadingLines.vue';
 import MarkdownText from '../../ui/MarkdownText.vue';
+import { startOf } from './events';
 import { isWorking } from './live';
 import OpenSection from './OpenSection.vue';
 import { useTranscript, type View } from './transcript';
+import WorkEnd from './WorkEnd.vue';
 import { inWorkspace } from '../../stores/openWorkspace';
 
-const props = defineProps<{ task: Task }>();
+const props = defineProps<{ task: Task; events: TaskEvent[] }>();
 
 const VIEWS = [{ value: 'steps', label: 'Steps' }, { value: 'raw', label: 'Raw output' }] as const;
 const view = ref<View>('steps');
@@ -23,14 +29,21 @@ const output = useTranscript(() => props.task, view);
 
 /** The agents of a task work in copies of the folders. */
 const folders = computed(() => Object.values(props.task.worktree_paths ?? {}));
-/** How many steps are drawn, and how many more with each press. */
-const PORTION = 200;
-const portions = ref(1);
+const now = computed(() => {
+  if (props.task.status === 'committing') return { what: 'Committing the changes' };
+  return output.now.value === NOT_BEGUN ? startOf(props.events) : output.now.value;
+});
+/** Before the end nobody knows which words of an agent are its answer. */
+const rows = computed(() => (isWorking(props.task) && output.answer.value
+  ? [...output.rows.value, { kind: 'text', label: 'note', summary: output.answer.value } as const] : output.rows.value));
 const matching = computed(() => {
   const asked = words.value.trim().toLowerCase();
-  if (!asked) return output.rows.value;
-  return output.rows.value.filter((r) => [r.label, r.summary, r.preview, r.detail].some((t) => t?.toLowerCase().includes(asked)));
+  if (!asked) return linesOf(rows.value, { now: isWorking(props.task) ? now.value.row : undefined });
+  return linesOf(rows.value, { fold: false }).filter((l) => wordsOf(l.rows[0]).includes(asked));
 });
+/** How many lines are drawn, and how many more with each press. */
+const PORTION = 200;
+const portions = ref(1);
 const shown = computed(() => matching.value.slice(-portions.value * PORTION));
 const earlier = computed(() => matching.value.length - shown.value.length);
 const empty = computed(() => !output.loading.value && !output.error.value && (view.value === 'raw'
@@ -78,8 +91,8 @@ onMounted(() => { first = isWorking(props.task); });
         <button type="button" class="btn quiet" @click="output.reload()">Try again</button>
       </div>
       <p v-if="output.cut.value" class="transcript__quiet">Some output was too long to keep, so steps are missing.</p>
-      <LoadingLines v-if="output.loading.value" />
-      <p v-if="empty" class="transcript__quiet">{{ isWorking(task) ? 'The agent has not said anything yet.' : 'There is no output of this task.' }}</p>
+      <LoadingLines v-if="output.loading.value && !isWorking(task)" />
+      <p v-if="empty && !isWorking(task)" class="transcript__quiet">There is no output of this task.</p>
 
       <template v-if="view === 'raw' && output.raw.value">
         <p v-if="output.shortened.value" class="transcript__quiet">This is the end of the output. The whole of it is in the log.</p>
@@ -87,12 +100,13 @@ onMounted(() => { first = isWorking(props.task); });
       </template>
 
       <template v-else-if="view === 'steps' && (output.rows.value.length || output.answer.value)">
-        <p v-if="words.trim()" class="transcript__quiet" role="status">{{ matching.length ? `${plural(matching.length, 'step')} of ${count(output.rows.value.length)}` : 'No step contains this.' }}</p>
+        <p v-if="words.trim()" class="transcript__quiet" role="status">{{ matching.length ? `${plural(matching.length, 'step')} of ${count(rows.length)}` : 'No step contains this.' }}</p>
         <button v-if="earlier" type="button" class="btn quiet transcript__earlier" @click="showEarlier">Show {{ plural(Math.min(earlier, PORTION), 'earlier step') }}</button>
-        <StepList v-if="shown.length" class="transcript" :rows="shown" :before="earlier" :folders="folders" />
-        <div v-if="output.answer.value && !words.trim()" class="card transcript__answer"><MarkdownText :text="output.answer.value" /></div>
+        <StepList v-if="shown.length" :lines="shown" :folders="folders" />
+        <div v-if="output.answer.value && !isWorking(task) && !words.trim()" class="card transcript__answer"><MarkdownText :text="output.answer.value" /></div>
       </template>
-      <p v-if="isWorking(task) && !output.error.value && !empty && !output.loading.value" class="transcript__quiet" role="status"><AppIcon name="spinner" :size="12" /> The agent is at work…</p>
+      <WorkLine v-if="isWorking(task) && !output.error.value" :now="now" :folders="folders" />
+      <WorkEnd v-else-if="!empty && !output.loading.value && !output.error.value" :task="task" :took="output.took.value" />
     </OpenSection>
   </div>
 </template>
@@ -129,9 +143,6 @@ onMounted(() => { first = isWorking(props.task); });
 }
 .transcript__earlier {
   align-self: center;
-}
-.transcript :deep(.steps__said) {
-  font-size: var(--fs-base);
 }
 .transcript__raw {
   margin: 0;

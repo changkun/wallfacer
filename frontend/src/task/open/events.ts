@@ -2,6 +2,7 @@
 // this says what each one means to the person who reads the history.
 import type { AttachedFile, MessageTopic, Sender, Task, TaskEvent } from '../../api/types';
 import type { Asked } from '../../api/types.gen';
+import { NOT_BEGUN, type Now } from '../../steps/events';
 import { instant } from '../../lib/format';
 import type { Tone } from '../../lib/labels';
 import { senderName } from '../messages';
@@ -173,6 +174,15 @@ export function entriesOf(events: TaskEvent[]): Entry[] {
 export function runStart(events: TaskEvent[]): number {
   const start = events.findLast((e) => e.event_type === 'state_change' && data(e).to === 'in_progress');
   return instant(start?.created_at);
+}
+
+/** What goes on before the agent of a run has said anything. */
+export function startOf(events: TaskEvent[]): Now {
+  const began = events.findLastIndex((e) => e.event_type === 'state_change' && data(e).to === 'in_progress');
+  if (began < 0) return NOT_BEGUN;
+  const span = events.slice(began).findLast((e) => (e.event_type === 'span_start' || e.event_type === 'span_end') && data(e).phase === 'worktree_setup');
+  if (span?.event_type === 'span_start') return { what: 'Setting up the working copy', since: instant(span.created_at) };
+  return { ...NOT_BEGUN, since: instant((span ?? events[began]).created_at) };
 }
 
 /** When an agent stopped the last time, or NaN. */

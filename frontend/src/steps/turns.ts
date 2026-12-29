@@ -2,7 +2,7 @@
 // So the output can be asked for again from the last turn that is whole.
 
 import type { AgentEvent } from '../api/types';
-import { createEventReader, type ActivityRow, type EventReader } from './events';
+import { createEventReader, NOT_BEGUN, type ActivityRow, type EventReader, type Now } from './events';
 
 export interface TurnsReader {
   /** The output of the turns after whole() is asked for again. They stay until it arrives. */
@@ -11,6 +11,10 @@ export interface TurnsReader {
   finalize(): void;
   rows(): ActivityRow[];
   answer(): string;
+  /** What the agent of the turn that arrives is at. */
+  now(): Now;
+  /** How long the last turn took. */
+  took(): number | undefined;
   /** The last turn of which everything has arrived. */
   whole(): number;
   /** Whether the server has cut off the output of a turn, which was too long to keep. */
@@ -81,6 +85,8 @@ export function createTurnsReader(): TurnsReader {
       return rows;
     }),
     answer: () => shown().at(-1)?.steps.answer() ?? '',
+    now: () => current?.steps.now() ?? NOT_BEGUN,
+    took: () => shown().at(-1)?.steps.took(),
     whole: () => whole,
     cut: () => turns.some((t) => t.cut),
   };

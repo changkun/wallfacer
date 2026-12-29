@@ -2,12 +2,14 @@
 // answer, what it cost and why it failed. The events that arrive and the ones
 // that the server has kept are read the same way.
 import type { AgentUsage } from '../api/types';
-import { createEventReader, type ActivityRow } from '../steps/events';
+import { createEventReader, NOT_BEGUN, type ActivityRow, type Now } from '../steps/events';
 
 export interface Usage {
   /** Input that was not in the cache. */
   input: number;
   output: number;
+  /** The part of the output that was thought and not said. */
+  thought: number;
   cacheRead: number;
   cacheWrite: number;
   cost: number;
@@ -30,11 +32,13 @@ export interface Turn {
   /** The model that the agent was started with, and the one that wrote the last words. */
   startedWith: string;
   model: string;
+  /** What the agent is at. */
+  now: Now;
   /** Whether the agent has ended. */
   complete: boolean;
 }
 
-export const nothingYet = (): Turn => ({ steps: [], answer: '', failure: null, usage: null, startedWith: '', model: '', complete: false });
+export const nothingYet = (): Turn => ({ steps: [], answer: '', failure: null, usage: null, startedWith: '', model: '', now: NOT_BEGUN, complete: false });
 
 const OPEN = '<task-prompt>';
 const CLOSE = '</task-prompt>';
@@ -58,6 +62,7 @@ function usageOf(u?: AgentUsage): Usage | null {
   const usage = {
     input: u?.input_tokens ?? 0,
     output: u?.output_tokens ?? 0,
+    thought: u?.thinking_tokens ?? 0,
     cacheRead: u?.cache_read_tokens ?? 0,
     cacheWrite: u?.cache_creation_tokens ?? 0,
     cost: u?.cost_usd ?? 0,
@@ -99,9 +104,10 @@ export function createTurnReader(): TurnReader {
     end: events.finalize,
     read: () => ({
       // The failure is told on its own, and is no step.
-      steps: events.rows().filter((r) => r.kind !== 'system'),
+      steps: events.rows().filter((r) => r.kind !== 'problem'),
       answer: withoutPromptMarks(events.answer()),
       failure, usage, startedWith, model, complete,
+      now: events.now(),
     }),
   };
 }
@@ -120,11 +126,12 @@ export interface UsageSum extends Usage {
 }
 
 export function sumUsage(turns: (Usage | null)[]): UsageSum {
-  const sum: UsageSum = { input: 0, output: 0, cacheRead: 0, cacheWrite: 0, cost: 0, answers: 0, cached: 0 };
+  const sum: UsageSum = { input: 0, output: 0, thought: 0, cacheRead: 0, cacheWrite: 0, cost: 0, answers: 0, cached: 0 };
   for (const u of turns) {
     if (!u) continue;
     sum.input += u.input;
     sum.output += u.output;
+    sum.thought += u.thought;
     sum.cacheRead += u.cacheRead;
     sum.cacheWrite += u.cacheWrite;
     sum.cost += u.cost;
@@ -133,35 +140,4 @@ export function sumUsage(turns: (Usage | null)[]): UsageSum {
   const read = sum.input + sum.cacheRead;
   sum.cached = read ? sum.cacheRead / read : 0;
   return sum;
-}
-
-const DOING: Record<string, string> = {
-  Read: 'Reading', Write: 'Writing', Edit: 'Editing', MultiEdit: 'Editing', NotebookEdit: 'Editing',
-  Glob: 'Looking for', Grep: 'Searching for', LS: 'Listing', WebFetch: 'Reading', WebSearch: 'Searching the web for',
-};
-
-/** What the agent does now, in one line: "Reading token.go", "Run the tests". */
-export function doing(turn: Turn, starting: string): string {
-  if (turn.answer) return 'Writing the answer';
-  const step = turn.steps.at(-1);
-  if (!step) return starting;
-  if (step.kind === 'thinking') return 'Thinking';
-  if (step.kind !== 'tool') return 'Working';
-  // What is not a sentence or a name is the raw input.
-  const about = step.summary && !/^[[{]/.test(step.summary) ? step.summary : '';
-  if (!about) return `Using ${step.label}`;
-  return DOING[step.label] ? `${DOING[step.label]} ${about}` : about;
-}
-
-const NAMED = 4;
-
-/** "6 steps: Read ×3, Edit, Bash", for steps that are folded away. */
-export function stepsInShort(steps: ActivityRow[]): string {
-  const work = steps.filter((r) => r.kind === 'tool' || r.kind === 'thinking');
-  const tools = new Map<string, number>();
-  for (const r of work) if (r.kind === 'tool') tools.set(r.label, (tools.get(r.label) ?? 0) + 1);
-  const names = [...tools].map(([name, n]) => (n > 1 ? `${name} ×${n}` : name));
-  const shown = names.length > NAMED ? [...names.slice(0, NAMED), '…'] : names;
-  const n = work.length || steps.length;
-  return `${n} ${n === 1 ? 'step' : 'steps'}${shown.length ? `: ${shown.join(', ')}` : ''}`;
 }

@@ -154,7 +154,7 @@ const age = computed(() => {
           <button type="button" class="btn quiet" :disabled="events.loading.value" @click="events.reload()">Try again</button>
         </p>
         <OverviewTab v-if="current === 'overview'" :task="task" :events="present" :usage="usage.data.value ?? []" @goto="goto" />
-        <ActivityTab v-else-if="current === 'activity'" :task="task" />
+        <ActivityTab v-else-if="current === 'activity'" :task="task" :events="present" />
         <ChangesTab v-else-if="current === 'changes'" :task="task" :target="target" @goto="goto" />
         <PreviewTab v-else-if="current === 'preview'" :task="task" :events="history" @goto="goto" />
         <VerificationTab v-else-if="current === 'verification'" :task="task" :events="present" />

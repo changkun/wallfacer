@@ -1,11 +1,11 @@
 import { describe, expect, it } from 'vitest';
 import { said, used } from '../../tests/chat';
-import { createTurnReader, doing, readTurn, stepsInShort, sumUsage, withoutPromptMarks } from './turn';
+import { createTurnReader, readTurn, sumUsage, withoutPromptMarks } from './turn';
 
 const lines = (...events: unknown[]) => events.map((e) => JSON.stringify(e)).join('\n');
 const result = (text = '', usage = {}) => ({ kind: 'result', text, usage });
 const failed = (over = {}) => ({ kind: 'error', text: 'No credit left.', ...over });
-const USAGE = { input_tokens: 10, output_tokens: 20, cache_read_tokens: 30, cache_creation_tokens: 40, cost_usd: 0.5 };
+const USAGE = { input_tokens: 10, output_tokens: 20, thinking_tokens: 15, cache_read_tokens: 30, cache_creation_tokens: 40, cost_usd: 0.5 };
 
 describe('what an agent does', () => {
   it('becomes steps, an answer, the models and the cost', () => {
@@ -15,7 +15,7 @@ describe('what an agent does', () => {
     ));
     expect(turn.steps.map((r) => r.kind)).toEqual(['text', 'tool']);
     expect(turn).toMatchObject({ answer: 'It is fine.', failure: null, startedWith: 'claude-opus-4-8[1m]', model: 'claude-haiku-4-5' });
-    expect(turn.usage).toEqual({ input: 10, output: 20, cacheRead: 30, cacheWrite: 40, cost: 0.5 });
+    expect(turn.usage).toEqual({ input: 10, output: 20, thought: 15, cacheRead: 30, cacheWrite: 40, cost: 0.5 });
   });
 
   it('is an answer too when only the last line has one', () => {
@@ -64,25 +64,8 @@ describe('the marks around a new prompt', () => {
 
 describe('the cost of a chat', () => {
   it('is the sum of its answers, with the part of the input that was cached', () => {
-    const one = { input: 10, output: 5, cacheRead: 30, cacheWrite: 1, cost: 0.25 };
-    expect(sumUsage([one, null, one])).toEqual({ input: 20, output: 10, cacheRead: 60, cacheWrite: 2, cost: 0.5, answers: 2, cached: 0.75 });
+    const one = { input: 10, output: 5, thought: 3, cacheRead: 30, cacheWrite: 1, cost: 0.25 };
+    expect(sumUsage([one, null, one])).toEqual({ input: 20, output: 10, thought: 6, cacheRead: 60, cacheWrite: 2, cost: 0.5, answers: 2, cached: 0.75 });
     expect(sumUsage([]).cached).toBe(0);
-  });
-});
-
-describe('what the agent does now', () => {
-  const now = (...events: unknown[]) => doing(readTurn(lines(...events)), 'Starting the agent');
-  it('is one line', () => {
-    expect(now()).toBe('Starting the agent');
-    expect(now(used('Read', { file_path: '/w/token_03.go' }))).toBe('Reading token_03.go');
-    expect(now(used('Bash', { command: 'go test', description: 'Run the tests' }))).toBe('Run the tests');
-    expect(now(used('TodoWrite'))).toBe('Using TodoWrite');
-    expect(now({ kind: 'thinking', text: 'hm' })).toBe('Thinking');
-    expect(now(used('Read'), said('So'))).toBe('Writing the answer');
-  });
-  it('is told in short once it is done', () => {
-    const steps = readTurn(lines(used('Read'), used('Read'), used('Edit'), said('x'), used('Bash'), used('Grep'), used('Glob'), said('y'))).steps;
-    expect(stepsInShort(steps)).toBe('6 steps: Read ×2, Edit, Bash, Grep, …');
-    expect(stepsInShort(steps.slice(0, 1))).toBe('1 step: Read');
   });
 });

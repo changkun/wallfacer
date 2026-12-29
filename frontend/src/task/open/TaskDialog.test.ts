@@ -308,30 +308,89 @@ describe('the history', () => {
 
 describe('the steps of a long task', () => {
   const steps = (n: number) => Array.from({ length: n }, (_, i) => `${JSON.stringify({ kind: 'tool_start', tool: { name: `tool-${i}` } })}\n`).join('');
-  const drawn = () => [...document.querySelectorAll('.steps__label')].map((s) => s.textContent);
-
-  it('come in portions, the last ones first', async () => {
+  const drawn = () => [...document.querySelectorAll('.step__label')].map((s) => s.textContent);
+  /** The output of an agent that has ended. */
+  const printed = async (output: string) => {
     await open({}, {}, 'activity');
-    const output = FakeStream.of('/tasks/t1/logs');
-    output.print(steps(450));
-    output.end();
+    const stream = FakeStream.of('/tasks/t1/logs');
+    stream.print(output);
+    stream.end();
     await settle();
+  };
+  const inPortions = async () => {
     expect([drawn().length, drawn()[0], drawn().at(-1)]).toEqual([200, 'tool-250', 'tool-449']);
     await press('Show 200 earlier steps');
     expect([drawn().length, drawn()[0]]).toEqual([400, 'tool-50']);
     await press('Show 50 earlier steps');
     expect(drawn().length).toBe(450);
     expect(says()).not.toContain('earlier step');
+  };
+
+  it('are one line that opens in portions, the last ones first', async () => {
+    await printed(steps(450));
+    expect(says()).toContain('450 steps');
+    expect(drawn()).toEqual([]);
+    document.querySelector<HTMLDetailsElement>('.chain')!.open = true;
+    await settle();
+    await inPortions();
+  });
+
+  it('come in portions between the words of the agent, the last ones first', async () => {
+    await printed(steps(450).replaceAll('\n', '\n{"kind":"error","text":"No."}\n'));
+    expect(drawn()[0]).toBe('tool-350');
+    await press('Show 200 earlier steps');
+    expect(drawn()[0]).toBe('tool-250');
   });
 
   it('are looked through when one is searched, also those that are not on the page', async () => {
-    await open({}, {}, 'activity');
-    const output = FakeStream.of('/tasks/t1/logs');
-    output.print(steps(450));
-    output.end();
-    await settle();
+    await printed(steps(450));
     await fill(field('Filter the steps'), 'tool-7');
     expect(drawn()).toEqual(['tool-7', ...Array.from({ length: 10 }, (_, i) => `tool-7${i}`)]);
+  });
+});
+
+describe('the end of the steps', () => {
+  const line = () => textsIn(document.querySelector('#open-task-panel')!);
+  const going = { status: 'in_progress' } as const;
+  const started = event('state_change', { from: 'backlog', to: 'in_progress' });
+  const span = (is: 'span_start' | 'span_end') => event(is, { phase: 'worktree_setup', label: 'worktree_setup' });
+  const print = async (...events: object[]) => {
+    FakeStream.of('/tasks/t1/logs').print(events.map((e) => `${JSON.stringify(e)}\n`).join(''));
+    await vi.waitFor(() => expect(document.querySelector('.steps, .work-line')).not.toBeNull());
+    await new Promise((r) => { setTimeout(r, 160); });
+    await settle();
+  };
+
+  it('says from the first moment what is done', async () => {
+    await open(going, { 'GET /tasks/t1/events': historyOf([started, span('span_start')]) }, 'activity');
+    expect(line()).toContain('Setting up the working copy');
+  });
+
+  it('says that the agent starts once its copy is there', async () => {
+    await open(going, { 'GET /tasks/t1/events': historyOf([started, span('span_start'), span('span_end')]) }, 'activity');
+    expect(line()).toContain('Starting the agent');
+  });
+
+  it('says what the agent does now, and what it has said stands above', async () => {
+    await open(going, { 'GET /tasks/t1/events': historyOf([started]) }, 'activity');
+    await print({ kind: 'assistant', text: 'I look first.' }, { kind: 'tool_start', tool: { id: 'x', name: 'Bash', input: { command: 'go test ./...', description: 'Run the tests' } } });
+    expect(line()).toMatch(/I look first\..*Run the tests.*go test/);
+    expect(document.querySelectorAll('.step')).toHaveLength(0);
+    await print({ kind: 'tool_end', tool: { id: 'x', output: 'ok' } }, { kind: 'thinking', tokens: 249 });
+    expect(document.querySelectorAll('.step')).toHaveLength(1);
+    expect(line()).toMatch(/Thinking.*249 tokens/);
+  });
+
+  it.each([
+    ['waiting', {}, 'Finished 12s'], ['done', {}, 'Finished 12s'], ['cancelled', {}, 'Cancelled 12s'],
+    ['failed', { failure_category: 'container_crash' as const }, 'Failed: The agent stopped unexpectedly 12s'],
+  ] as const)('says how it ended: %s', async (status, over, words) => {
+    await open({ status, ...over }, {}, 'activity');
+    const output = FakeStream.of('/tasks/t1/logs');
+    output.print([{ kind: 'system_init', at: 1000 }, { kind: 'tool_start', tool: { name: 'Bash' }, at: 5000 }, { kind: 'result', at: 13_400 }].map((e) => `${JSON.stringify(e)}\n`).join(''));
+    output.end();
+    await settle();
+    expect(textsIn(document.querySelector('.work-end')!)).toBe(words);
   });
 });
 

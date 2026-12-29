@@ -72,6 +72,11 @@ details[open] > :not(summary) {
 @keyframes spin {
   to { transform: rotate(360deg); }
 }
+/* A light that goes over the words. */
+@keyframes shine {
+  from { background-position: 100% 0; }
+  to { background-position: 0 0; }
+}
 @keyframes breathe {
   50% { opacity: 0.55; }
 }

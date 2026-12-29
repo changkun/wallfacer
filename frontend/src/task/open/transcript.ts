@@ -4,7 +4,7 @@
 // only the end.
 import { onScopeDispose, ref, shallowRef, watch, type Ref } from 'vue';
 import type { Task } from '../../api/types';
-import type { ActivityRow } from '../../steps/events';
+import { NOT_BEGUN, type ActivityRow, type Now } from '../../steps/events';
 import { createTurnsReader, CUT } from '../../steps/turns';
 import { followText } from '../../lib/followText';
 import { reason } from '../../ui/action';
@@ -15,6 +15,10 @@ export type View = 'steps' | 'raw';
 export interface Transcript {
   rows: Ref<ActivityRow[]>;
   answer: Ref<string>;
+  /** What the agent is at. */
+  now: Ref<Now>;
+  /** How long its last turn took. */
+  took: Ref<number | undefined>;
   /** The output as it is, up to its last RAW_LIMIT characters. */
   raw: Ref<string>;
   /** Whether something has been left out at the front of raw. */
@@ -42,6 +46,8 @@ const works = (task: Task) => task.status === 'in_progress' || task.status === '
 export function useTranscript(task: () => Task, view: Ref<View>): Transcript {
   const rows = shallowRef<ActivityRow[]>([]);
   const answer = ref('');
+  const now = shallowRef(NOT_BEGUN);
+  const took = ref<number>();
   const raw = ref('');
   const shortened = ref(false);
   const cut = ref(false);
@@ -71,6 +77,7 @@ export function useTranscript(task: () => Task, view: Ref<View>): Transcript {
       steps = createTurnsReader();
       rows.value = [];
       answer.value = raw.value = '';
+      now.value = NOT_BEGUN;
     }
     if (view.value === 'steps') followSteps();
     else followRaw();
@@ -108,12 +115,14 @@ export function useTranscript(task: () => Task, view: Ref<View>): Transcript {
     steps.begin();
     read(`format=events&after=${steps.whole()}`, steps.push, (over) => {
       if (over) steps.finalize();
-      const now = steps.rows();
+      const rowsNow = steps.rows();
       // The last turn is read again from its beginning. What is on the page stays there until as
       // much has arrived.
-      if (!over && now.length < rows.value.length) return;
-      rows.value = now;
+      if (!over && rowsNow.length < rows.value.length) return;
+      rows.value = rowsNow;
       answer.value = steps.answer();
+      now.value = steps.now();
+      took.value = steps.took();
       cut.value = steps.cut();
     });
   }
@@ -137,5 +146,5 @@ export function useTranscript(task: () => Task, view: Ref<View>): Transcript {
   // Another turn, and the end of the work, are a new output.
   watch(() => [run(), task().status, task().turns, view.value].join(), start, { immediate: true });
   onScopeDispose(stop);
-  return { rows, answer, raw, shortened, cut, loading, error, reload: start };
+  return { rows, answer, now, took, raw, shortened, cut, loading, error, reload: start };
 }

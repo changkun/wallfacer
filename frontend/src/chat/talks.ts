@@ -34,8 +34,6 @@ export interface Message {
 export interface Answer {
   turn: Turn;
   since: number;
-  /** When its last step began. */
-  stepSince: number;
   /** How many messages there are up to the one it answers; 0 while that is not known. */
   asked: number;
 }

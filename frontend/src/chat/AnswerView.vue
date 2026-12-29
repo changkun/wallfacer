@@ -1,20 +1,22 @@
 <script setup lang="ts">
 // An answer of the agent: what it did, what it says, what it cost, and what
-// went wrong. While it is being written, one line says what the agent does now.
+// went wrong. While it is being written, the last line says what the agent does now.
 import { computed, ref } from 'vue';
 import { useRouter } from 'vue-router';
 import { shortModelName } from '../models/models';
+import { linesOf, onlySteps } from '../steps/lines';
 import StepList from '../steps/StepList.vue';
-import { cost, count, elapsed } from '../lib/format';
+import { stepsInShort } from '../steps/words';
+import WorkLine from '../steps/WorkLine.vue';
+import { cost, count } from '../lib/format';
 import { fileLink } from '../lib/links';
 import type { Inside } from '../lib/paths';
-import { useNow } from '../lib/useNow';
 import AppIcon from '../ui/AppIcon.vue';
 import MarkdownText from '../ui/MarkdownText.vue';
 import ProposedTask from './ProposedTask.vue';
 import { partsOf, type Proposed } from './proposals';
 import type { Answer } from './talks';
-import { doing, stepsInShort, type Turn } from './turn';
+import type { Turn } from './turn';
 import { useOpenWorkspaceStore } from '../stores/openWorkspace';
 
 const props = defineProps<{
@@ -38,20 +40,14 @@ const emit = defineEmits<{ undo: []; retry: [] }>();
 
 const workspace = useOpenWorkspaceStore();
 const router = useRouter();
-const now = useNow();
 
-const line = computed(() => {
-  if (!props.live) return stepsInShort(props.turn.steps);
-  if (props.stopping) return 'Stopping';
-  return doing(props.turn, 'Starting the agent');
-});
-const time = computed(() => {
-  const at = props.live && !props.stopping ? elapsed(props.live.stepSince, null, now.value) : '';
-  return at === '0ms' ? '' : at;
-});
+const now = computed(() => (props.stopping ? { what: 'Stopping' } : { since: props.live?.since, ...props.turn.now }));
 
 /** The steps are drawn when somebody looks at them: a long chat has some ten thousand. */
 const unfolded = ref(false);
+/** While they come they are not folded away, only what lies between two sentences. */
+const open = computed(() => !!props.live || !!props.cut);
+const lines = computed(() => linesOf(props.turn.steps, { now: props.live && props.turn.now.row, fold: open.value || !onlySteps(props.turn.steps) }));
 
 const parts = computed(() => partsOf(props.turn.answer, !!props.live));
 
@@ -69,7 +65,7 @@ const otherModel = computed(() => {
 const used = computed(() => {
   const u = props.turn.usage;
   return u ? [`${count(u.input)} new input tokens`, `${count(u.cacheRead)} input tokens from the cache`, `${count(u.cacheWrite)} written to the cache`,
-    `${count(u.output)} output tokens, thinking included`, cost(u.cost)].join('\n') : undefined;
+    `${count(u.output)} output tokens${u.thought ? `, ${count(u.thought)} of them for thinking` : ', thinking included'}`, cost(u.cost)].join('\n') : undefined;
 });
 
 function openFile(file: Inside, line?: number) {
@@ -79,20 +75,18 @@ function openFile(file: Inside, line?: number) {
 
 <template>
   <article class="answer" :class="{ 'answer--undone': undone }" aria-label="Answer">
-    <details v-if="turn.steps.length" class="answer__work" :open="!!live || cut" @toggle="unfolded ||= ($event.target as HTMLDetailsElement).open">
-      <summary :title="used">
-        <AppIcon v-if="live" name="spinner" :size="13" /><AppIcon v-else class="answer__fold" name="chevron-right" :size="13" />
-        <span role="status">{{ line }}</span><span v-if="time" class="answer__time">{{ time }}</span>
-      </summary>
-      <StepList v-if="unfolded || live || cut" opens :rows="turn.steps" :folders="workspace.folders" @open="openFile" />
+    <StepList v-if="open && lines.length" opens :lines="lines" :folders="workspace.folders" @open="openFile" />
+    <details v-else-if="!open && turn.steps.length" class="answer__work" @toggle="unfolded ||= ($event.target as HTMLDetailsElement).open">
+      <summary :title="used"><AppIcon class="answer__fold" name="chevron-right" :size="14" /><span>{{ stepsInShort(turn.steps) }}</span></summary>
+      <StepList v-if="unfolded" opens :lines="lines" :folders="workspace.folders" @open="openFile" />
     </details>
-    <p v-else-if="live" class="answer__line"><AppIcon name="spinner" :size="13" /> <span role="status">{{ line }}</span><span v-if="time" class="answer__time">{{ time }}</span></p>
 
     <template v-for="(part, i) in parts" :key="i">
       <MarkdownText v-if="part.kind === 'text'" class="answer__text" :text="part.text" :folders="workspace.folders" @open="openFile" />
       <ProposedTask v-else-if="part.kind === 'task'" :chat="chat" :task="part.task" :made="proposed.made.value.get(part.task.id)" :known="!!proposed.loading.data.value" :folders="workspace.folders" @open="openFile" />
       <p v-else class="answer__line"><AppIcon name="spinner" :size="13" /> Writing a task…</p>
     </template>
+    <WorkLine v-if="live" :now="now" :folders="workspace.folders" />
     <p v-if="!turn.answer && !live && !problem && !cut" class="answer__line">The agent ended without an answer.</p>
 
     <div v-if="problem" class="answer__problem" role="alert">
@@ -143,16 +137,11 @@ function openFile(file: Inside, line?: number) {
 .answer__work > summary:hover {
   color: var(--ink);
 }
-.answer__work > summary > [role="status"],
-.answer__line > [role="status"] {
+.answer__work > summary > span {
   min-width: 0;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
-}
-.answer__time {
-  flex: none;
-  font-variant-numeric: tabular-nums;
 }
 .answer__fold {
   transition: rotate var(--dur-hover);

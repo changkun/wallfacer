@@ -57,12 +57,11 @@ export function useSending({ talks, chats, ask, create, isShown, tick }: Around)
     running.value = id;
     changed = tick();
     const mine = talk(id);
-    mine.answer = { turn: nothingYet(), since: now, stepSince: now, asked: 0 };
+    mine.answer = { turn: nothingYet(), since: now, asked: 0 };
     unfollow = followTurn(id, {
       onTurn(turn) {
         const { answer } = mine;
         if (!answer) return;
-        if (turn.steps.length !== answer.turn.steps.length || !turn.answer !== !answer.turn.answer) answer.stepSince = Date.now();
         answer.turn = turn;
       },
       onEnd: () => void end(id),
