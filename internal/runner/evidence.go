@@ -362,7 +362,7 @@ func (x *taskRun) askForEvidence(ctx context.Context, err error) error {
 	x.aside, x.judged = true, new(s.files)
 	x.mail.handsTo(nil)
 	x.note("The agent was asked to show what it has checked.")
-	ask := fmt.Sprintf("You have changed files, and this is missing in %s:\n\n- %s\n\nCheck it now and bring the file up to date. "+
+	ask := fmt.Sprintf("Files have changed, and this is missing in %s:\n\n- %s\n\nCheck it now and bring the file up to date. "+
 		"Leave \"old\" out of an entry that you have checked again. Where you cannot check something, write why. Change nothing else, unless you find a fault.",
 		filepath.Join(x.r.folderOf(x.id).evidence(), evidence.FileName), strings.Join(s.missing, "\n- "))
 	last := ""

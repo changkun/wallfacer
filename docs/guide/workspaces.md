@@ -87,7 +87,7 @@ What a hook changes in files that git keeps is undone, because it would be part 
 
 Use this moment for your tests and for whatever the agent should put right before you look at its work. If a hook fails, the agent of the task gets the output and goes on working. When hooks have failed three times in a row, the task waits for you. If the program of a hook is missing, or its time is over, the task waits for you at once. A message of yours lets the agent try three times again.
 
-**An agent** gets the task and the changes and follows your instructions, for example "Check that every new option is documented". What it finds goes to the agent of the task, like the output of a command. If it may change files, it works before the commands, and its changes become part of the work. So does what a command changes, such as a formatter. The history of the task names the files.
+**An agent** gets the task and the changes and follows your instructions, for example "Check that every new option is documented". What it finds goes to the agent of the task, like the output of a command. If it may change files, it works before the commands, and its changes become part of the work. The agent of the task then tests the work again. So does what a command changes, such as a formatter. The history of the task names the files.
 
 Each hook has a line in the [checks](board.md#checks) of the task. The [automation](automation.md#merging) leaves work alone that a hook has not passed. You can still merge it.
 

@@ -23,7 +23,7 @@ const (
 	handedIn = "$WALLFACER_TASK_DIR/evidence/evidence.json"
 	aPicture = "GIF89a of the dark theme" // the script of an agent has only text
 	// asksForEvidence is what an agent is told that has not handed in all of it.
-	asksForEvidence = "You have changed files, and this is missing"
+	asksForEvidence = "Files have changed, and this is missing"
 )
 
 // showing is a run that ends with text, writes files, and hands in evidence, or nothing for "".
