@@ -70,10 +70,10 @@ describe('what is not written down', () => {
   });
 
   it.each([
-    [{ state: 'failed', problem: 'unreachable' }, 'The recording is not written down. The service does not answer. The sound is kept.', false],
-    [{ state: 'failed', problem: 'refused' }, 'The recording is not written down. The service does not accept the key. The sound is kept.', true],
+    [{ state: 'failed', problem: 'unreachable' }, 'The recording is not written down. The service did not respond. The sound is kept.', false],
+    [{ state: 'failed', problem: 'refused' }, 'The recording is not written down. The service rejected the key. The sound is kept.', true],
     [{ state: 'failed', problem: 'silent' }, 'Nobody was heard in the recording', false],
-    [{ state: 'kept', missing: 2, problem: 'limited' }, '2 parts of the recording could not be written down. The service takes no more for now', false],
+    [{ state: 'kept', missing: 2, problem: 'limited' }, '2 parts of the recording could not be written down. Rate limit reached, or the account has no credit left', false],
   ] as [Sound, string, boolean][])('says why, and can be tried again: %j', async (sound, why, inSettings) => {
     await open(sound, { [`POST ${HERE}/sound/transcribe`]: new Refusal(409, 'All that was recorded is in the transcript already.') });
     expect(alerts()).toEqual([expect.stringContaining(why)]);

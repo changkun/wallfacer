@@ -48,25 +48,25 @@ const restore = computed(() => {
           <span class="row-main">
             <span class="row-title">Folder</span>
             <span v-if="now.folder" class="row-help path-line" :title="now.folder">{{ shortPath(now.folder) }}</span>
-            <span class="row-help">Best on another disk, or one that a service synchronizes</span>
+            <span class="row-help">Use another disk or a synced folder</span>
           </span>
           <span v-if="now.folder" class="row-end">
             <button type="button" class="btn quiet" :aria-expanded="changing" @click="changing = !changing">{{ changing ? 'Cancel' : 'Change…' }}</button>
           </span>
         </div>
         <div v-if="!now.folder || changing" class="row backup-folder">
-          <FolderChooser label="Choose a folder…" verb="Use" example="/Volumes/Backup" failed="The folder was not chosen." :use="choose" />
+          <FolderChooser label="Choose folder…" verb="Use" example="/Volumes/Backup" failed="The folder was not saved." :use="choose" />
         </div>
         <div class="row">
           <span class="row-main">
-            <span class="row-title">Every day</span>
-            <span class="row-help">The last seven stay. Those that you make yourself are never deleted.</span>
+            <span class="row-title">Daily backup</span>
+            <span class="row-help">Keeps the last 7. Manual backups are never deleted.</span>
           </span>
-          <AppSwitch class="row-end" :on="now.daily" label="Every day" hide-label :disabled="!now.folder" :busy="switching.busy()" @change="switching.run($event)" />
+          <AppSwitch class="row-end" :on="now.daily" label="Daily backup" hide-label :disabled="!now.folder" :busy="switching.busy()" @change="switching.run($event)" />
         </div>
         <div v-if="now.fault" class="row">
           <span class="row-main">
-            <span class="row-title">The last try failed</span>
+            <span class="row-title">Last backup failed</span>
             <span class="row-help backup-fault">{{ BACKUP_FAULT[now.fault] }}</span>
           </span>
           <span class="row-end">{{ dateTime(now.failed_at) }}</span>
@@ -80,23 +80,23 @@ const restore = computed(() => {
         </div>
       </SettingsCard>
 
-      <SettingsCard title="What is in a backup">
+      <SettingsCard title="Contents">
         <div class="row">
           <span class="row-main">
-            <span class="row-title">In it</span>
-            <span class="row-help">Tasks, notes with their sound, chats, your own events, whiteboards, agents and settings</span>
+            <span class="row-title">Included</span>
+            <span class="row-help">Tasks, notes and recordings, chats, events, whiteboards, agents and settings</span>
           </span>
         </div>
         <div class="row">
           <span class="row-main">
-            <span class="row-title">Not in it</span>
-            <span class="row-help">Keys and sign-ins, your repositories, and changes of tasks that have not landed</span>
+            <span class="row-title">Not included</span>
+            <span class="row-help">Keys and sign-ins, repositories, and task changes that have not landed</span>
           </span>
         </div>
         <div class="row">
           <span class="row-main">
-            <span class="row-title">Put one back</span>
-            <span class="row-help">Stop Wallfacer and run this. What is there now is moved aside.</span>
+            <span class="row-title">Restore a backup</span>
+            <span class="row-help">Stop Wallfacer and run this command. Your current data is moved aside, not deleted.</span>
             <CommandLine :command="restore" />
           </span>
         </div>

@@ -40,10 +40,10 @@ const SEND_WITH = [
   <SettingsCard title="Chat">
     <div class="row">
       <span class="row-main">
-        <span class="row-title">Send a message with</span>
-        <span class="row-help">{{ chat.sendWith === 'enter' ? `Shift+${ENTER}` : ENTER }} begins a new line</span>
+        <span class="row-title">Send messages with</span>
+        <span class="row-help">{{ chat.sendWith === 'enter' ? `Shift+${ENTER}` : ENTER }} starts a new line</span>
       </span>
-      <AppSegments v-model="chat.sendWith" class="row-end" label="Send a message with" :options="SEND_WITH" />
+      <AppSegments v-model="chat.sendWith" class="row-end" label="Send messages with" :options="SEND_WITH" />
     </div>
   </SettingsCard>
 </template>

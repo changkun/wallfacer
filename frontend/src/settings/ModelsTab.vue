@@ -21,22 +21,22 @@ const unsaved = computed(() => {
   const now = env.data.value;
   return !!now && ACCOUNTS.some((a) => a.fields.some((f) => changeOf(f, now, drafts.value) !== undefined));
 });
-useUnsaved(() => unsaved.value, 'What you entered for the accounts is lost.');
+useUnsaved(() => unsaved.value, 'Your changes to the accounts are lost.');
 
 const config = useConfigStore();
 const small = computed(() => modelName(config.server, config.server?.small_model ?? ''));
 const models = computed(() => [
-  { id: 'model', label: 'Model for work', help: 'Tasks, chats and agents', none: 'The first account that is ready' },
-  { id: 'test_model', label: 'Model for tests', help: 'Checks what a task has changed', none: 'The model of the task' },
-  { id: 'small_model', label: 'Model for small things', help: 'Titles, summaries and commit messages', none: small.value ? `Default (${small.value})` : 'The model for work' },
+  { id: 'model', label: 'Default model', help: 'Tasks, chats and agents', none: 'First connected account' },
+  { id: 'test_model', label: 'Test model', help: 'Tests the changes of a task', none: 'Same as the task' },
+  { id: 'small_model', label: 'Small model', help: 'Titles, summaries and commit messages', none: small.value ? `Default (${small.value})` : 'Default model' },
 ] as const);
 const STORES = [
   { value: 'file', label: 'Settings file' },
-  { value: 'keyring', label: 'Keyring of this computer' },
+  { value: 'keyring', label: 'System keyring' },
 ];
 
 const choosing = useAction((patch: EnvChange) => save(patch), {
-  failed: 'The choice was not saved.', inline: true, key: (patch) => Object.keys(patch)[0],
+  failed: 'The setting was not saved.', inline: true, key: (patch) => Object.keys(patch)[0],
 });
 </script>
 
@@ -58,12 +58,12 @@ const choosing = useAction((patch: EnvChange) => save(patch), {
     <SettingsCard title="Keys">
       <div class="row">
         <span class="row-main">
-          <span class="row-title">Where keys are kept</span>
-          <span class="row-help">A keyring has to be unlocked whenever a task starts</span>
+          <span class="row-title">Key storage</span>
+          <span class="row-help">The keyring must be unlocked to start tasks</span>
         </span>
         <span class="row-end">
           <AppSelect
-            :model-value="value.secret_store" :options="STORES" aria-label="Where keys are kept" :disabled="choosing.busy('secret_store')"
+            :model-value="value.secret_store" :options="STORES" aria-label="Key storage" :disabled="choosing.busy('secret_store')"
             @update:model-value="choosing.run({ secret_store: $event as 'file' | 'keyring' })"
           />
         </span>

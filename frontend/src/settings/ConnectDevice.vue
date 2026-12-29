@@ -16,7 +16,7 @@ const props = defineProps<{ found: OtherDevices }>();
 const emit = defineEmits<{ chosen: [OtherDevices] }>();
 
 const WHERE: Record<DeviceBy, string> = {
-  name: 'In the same network, by name', network: 'In the same network', tailscale: 'Anywhere, over Tailscale', own: 'Your own address',
+  name: 'Local network, by name', network: 'Local network', tailscale: 'Tailscale', own: 'Custom address',
 };
 const way = computed<DeviceWay | undefined>(() => props.found.ways[0]);
 const entering = ref(false);
@@ -24,7 +24,7 @@ const own = ref('');
 const shown = computed<DeviceBy>(() => (entering.value || !way.value ? 'own' : way.value.by));
 const ways = computed(() => [
   ...props.found.ways.map((w) => ({ value: w.by, label: WHERE[w.by], hint: shortAddress(w.address) })),
-  ...(props.found.ways.some((w) => w.by === 'own') ? [] : [{ value: 'own' as DeviceBy, label: `${WHERE.own}…`, hint: 'Of a tunnel or a proxy that you have set up' }]),
+  ...(props.found.ways.some((w) => w.by === 'own') ? [] : [{ value: 'own' as DeviceBy, label: `${WHERE.own}…`, hint: 'Your own tunnel or proxy' }]),
 ]);
 
 const choosing = useAction(async (by: DeviceBy) => {
@@ -41,48 +41,48 @@ function choose(by: DeviceBy) {
 const code = ref<DeviceCode | null>(null);
 const now = useNow();
 const ended = computed(() => !!code.value && now.value >= Date.parse(code.value.until));
-const offering = useAction(async () => { code.value = await call('POST /api/devices/code'); }, { failed: 'There is no code.' });
+const offering = useAction(async () => { code.value = await call('POST /api/devices/code'); }, { failed: 'No code was created.' });
 // A code is good for one device, so it is gone once there is another one.
 watch(() => props.found.devices[0]?.id, () => { code.value = null; });
 const typed = computed(() => (code.value ? `${code.value.code.slice(0, 4)}-${code.value.code.slice(4)}` : ''));
 </script>
 
 <template>
-  <SettingsCard title="Connect a phone or another computer">
+  <SettingsCard title="Connect a device">
     <div class="row row-stacks">
       <span class="row-main">
-        <span class="row-title">Where you use it</span>
-        <span v-if="!found.ways.length" class="row-help">Wallfacer listens only on this computer. Start it with <code>-addr :8080</code>, or enter the address of a tunnel.</span>
-        <span v-else-if="way && !entering && !way.encrypted" class="row-help">{{ shortAddress(way.address) }}. Not encrypted: others in this network could read along.</span>
+        <span class="row-title">Connect over</span>
+        <span v-if="!found.ways.length" class="row-help">Wallfacer only accepts connections from this computer. Start it with <code>-addr :8080</code>, or enter the address of a tunnel.</span>
+        <span v-else-if="way && !entering && !way.encrypted" class="row-help">{{ shortAddress(way.address) }}. Not encrypted: others on this network can read the traffic.</span>
         <span v-else-if="way && !entering" class="row-help">{{ shortAddress(way.address) }}</span>
-        <span v-else class="row-help">It has to lead to this computer. An address with https is encrypted.</span>
+        <span v-else class="row-help">An https address that points to this computer</span>
       </span>
-      <AppSelect v-if="found.ways.length" class="row-end" :model-value="shown" :options="ways" aria-label="Where you use it" :disabled="choosing.busy()" @update:model-value="choose" />
+      <AppSelect v-if="found.ways.length" class="row-end" :model-value="shown" :options="ways" aria-label="Connect over" :disabled="choosing.busy()" @update:model-value="choose" />
     </div>
-    <form v-if="shown === 'own' && (entering || !way)" class="row row-stacks" aria-label="Your own address" @submit.prevent="choosing.run('own')">
+    <form v-if="shown === 'own' && (entering || !way)" class="row row-stacks" aria-label="Custom address" @submit.prevent="choosing.run('own')">
       <span class="row-main">
-        <span class="row-title">Your own address</span>
+        <span class="row-title">Custom address</span>
         <span v-if="choosing.error.value" class="row-help connect-device__wrong" role="alert">{{ choosing.error.value }}</span>
       </span>
-      <input v-model="own" class="row-end field" type="text" inputmode="url" aria-label="Your own address" placeholder="https://board.example.com" autocomplete="off" spellcheck="false">
+      <input v-model="own" class="row-end field" type="text" inputmode="url" aria-label="Custom address" placeholder="https://board.example.com" autocomplete="off" spellcheck="false">
       <button type="submit" class="btn sm" :disabled="choosing.busy() || !own.trim()">Save</button>
     </form>
     <template v-if="way && !entering">
       <div v-if="code && !ended" class="row connect-device__code">
-        <QrCode :text="`${way.address}${CONNECT}#${code.code}`" label="Code for the camera of the phone" />
+        <QrCode :text="`${way.address}${CONNECT}#${code.code}`" label="QR code" />
         <span class="row-main">
-          <span class="row-title">Point the camera of the phone at it</span>
-          <span class="row-help">Or open {{ shortAddress(way.address) }} there and enter</span>
+          <span class="row-title">Scan with your phone</span>
+          <span class="row-help">Or open {{ shortAddress(way.address) }} on the device and enter</span>
           <CodeToEnter :code="typed" />
-          <span class="row-help" role="status">Good for one device, until {{ time(code.until) }}. It can do all that you can do here.</span>
+          <span class="row-help" role="status">Valid for one device until {{ time(code.until) }}. The device gets full access.</span>
         </span>
       </div>
       <div v-else class="row">
         <span class="row-main">
-          <span class="row-title">{{ ended ? 'The code has ended' : 'Code' }}</span>
-          <span class="row-help">Good for one device and ten minutes</span>
+          <span class="row-title">{{ ended ? 'The code has expired' : 'Code' }}</span>
+          <span class="row-help">Valid for one device and 10 minutes</span>
         </span>
-        <span class="row-end"><button type="button" class="btn sm" :disabled="offering.busy()" @click="offering.run()">{{ ended ? 'Show a new code' : 'Show a code' }}</button></span>
+        <span class="row-end"><button type="button" class="btn sm" :disabled="offering.busy()" @click="offering.run()">{{ ended ? 'Show new code' : 'Show code' }}</button></span>
       </div>
     </template>
   </SettingsCard>

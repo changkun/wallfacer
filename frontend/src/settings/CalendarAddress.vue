@@ -11,20 +11,20 @@ const connecting = useAction(async () => {
   await call('POST /api/calendars/addresses', { body: { address: address.value.trim(), name: '' } });
   address.value = '';
   await props.reload();
-}, { failed: 'The calendar is not connected.', inline: true });
+}, { failed: 'The calendar was not connected.', inline: true });
 </script>
 
 <template>
-  <form class="row row-stacks" aria-label="Address of a calendar" @submit.prevent="connecting.run()">
+  <form class="row row-stacks" aria-label="Calendar URL" @submit.prevent="connecting.run()">
     <span class="row-main">
-      <span class="row-title">Address of a calendar</span>
+      <span class="row-title">Calendar URL</span>
       <span v-if="connecting.error.value" class="row-help calendar-address__wrong" role="alert">{{ connecting.error.value }}</span>
       <span class="row-help">
-        In Google Calendar: Settings, the name of the calendar, Integrate calendar, Secret address in iCal format. iCloud, Outlook and Nextcloud have one too.
+        The iCal address from the settings of your calendar. In Google Calendar: “Secret address in iCal format”.
       </span>
     </span>
-    <input v-model="address" class="row-end field" type="text" inputmode="url" aria-label="Address" placeholder="https://…/basic.ics" autocomplete="off" spellcheck="false">
-    <button type="submit" class="btn sm" aria-label="Connect: Address of a calendar" :disabled="connecting.busy() || !address.trim()">{{ connecting.busy() ? 'Reading…' : 'Connect' }}</button>
+    <input v-model="address" class="row-end field" type="text" inputmode="url" aria-label="URL" placeholder="https://…/basic.ics" autocomplete="off" spellcheck="false">
+    <button type="submit" class="btn sm" aria-label="Connect calendar URL" :disabled="connecting.busy() || !address.trim()">{{ connecting.busy() ? 'Connecting…' : 'Connect' }}</button>
   </form>
 </template>
 

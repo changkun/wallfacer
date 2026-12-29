@@ -30,32 +30,32 @@ watch([connection.data, connection.loading], ([now, loading], [before]) => {
 });
 onScopeDispose(() => clearTimeout(next));
 
-const connecting = useAction(async () => show(await call('POST /api/github/connect')), { failed: 'GitHub is not connected.', inline: true });
+const connecting = useAction(async () => show(await call('POST /api/github/connect')), { failed: 'GitHub was not connected.', inline: true });
 async function forget() {
   await call('DELETE /api/github');
   await connection.reload();
 }
-const canceling = useAction(async () => { after.value = ''; await forget(); after.value = ''; }, { failed: 'The code is still waited for.' });
-const disconnecting = useAction(async () => { await forget(); after.value = 'disconnected'; }, { failed: 'GitHub is still connected.' });
+const canceling = useAction(async () => { after.value = ''; await forget(); after.value = ''; }, { failed: 'The sign-in was not cancelled.' });
+const disconnecting = useAction(async () => { await forget(); after.value = 'disconnected'; }, { failed: 'GitHub was not disconnected.' });
 </script>
 
 <template>
-  <LoadState :of="connection" failed="The connection to GitHub could not be read.">
+  <LoadState :of="connection" failed="The GitHub connection could not be loaded.">
     <template #default="{ value: now }">
       <SettingsCard title="Account">
         <template #state>
-          <span v-if="now.ended" class="state state-warn">Ended</span>
+          <span v-if="now.ended" class="state state-warn">Expired</span>
           <span v-else class="state" :class="now.login ? 'state-ok' : 'state-neutral'">{{ now.login ? 'Connected' : 'Not connected' }}</span>
         </template>
 
         <div v-if="now.code" class="row row-stacks">
           <span class="row-main">
             <CodeToEnter :code="now.code.code" />
-            <span class="row-help" role="status">Enter this code on GitHub. It is valid until {{ time(now.code.expires_at) }}.</span>
+            <span class="row-help" role="status">Enter this code on GitHub. Valid until {{ time(now.code.expires_at) }}.</span>
           </span>
           <span class="row-end">
             <button type="button" class="btn quiet" :disabled="canceling.busy()" @click="canceling.run()">Cancel</button>
-            <CopyButton :text="now.code.code" label="Copy the code" />
+            <CopyButton :text="now.code.code" label="Copy code" />
             <a class="btn sm" :href="now.code.url" target="_blank" rel="noopener">Open GitHub <AppIcon name="external" /></a>
           </span>
         </div>
@@ -63,7 +63,7 @@ const disconnecting = useAction(async () => { await forget(); after.value = 'dis
         <div v-else-if="now.login && !now.ended" class="row row-stacks">
           <span class="row-main">
             <span class="row-title">@{{ now.login }}</span>
-            <span class="row-help">Acts under your name in the repositories that you chose. Agents do not get the connection.</span>
+            <span class="row-help">Acts as you in the repositories you selected. Agents have no access to it.</span>
           </span>
           <span class="row-end">
             <button type="button" class="btn quiet" :disabled="disconnecting.busy()" @click="disconnecting.run()">Disconnect</button>
@@ -75,15 +75,15 @@ const disconnecting = useAction(async () => { await forget(); after.value = 'dis
           <span class="row-main">
             <span class="row-title">{{ now.ended ? `@${now.login}` : 'Pull requests and checks on GitHub' }}</span>
             <span v-if="connecting.error.value" class="row-help github-wrong" role="alert">{{ connecting.error.value }}</span>
-            <span v-else-if="now.ended" class="row-help">GitHub no longer accepts this connection. Connect again to go on.</span>
-            <span v-else-if="after === 'no_answer'" class="row-help" role="status">The code was refused, or not entered in time.</span>
+            <span v-else-if="now.ended" class="row-help">The connection has expired.</span>
+            <span v-else-if="after === 'no_answer'" class="row-help" role="status">The code expired or was rejected.</span>
             <span v-else-if="after === 'disconnected'" class="row-help" role="status">
-              Disconnected here. <a class="link" :href="now.forget_url" target="_blank" rel="noopener">Remove the app on GitHub</a> too, if you no longer need it.
+              Disconnected. You can also <a class="link" :href="now.forget_url" target="_blank" rel="noopener">remove the app on GitHub</a>.
             </span>
-            <span v-else-if="!now.available" class="row-help">Enter the client ID of an app below to connect</span>
+            <span v-else-if="!now.available" class="row-help">Enter a client ID below first</span>
           </span>
           <span v-if="now.available" class="row-end">
-            <button type="button" class="btn sm" :disabled="connecting.busy()" @click="connecting.run()">{{ now.ended ? 'Connect again' : 'Connect' }}</button>
+            <button type="button" class="btn sm" :disabled="connecting.busy()" @click="connecting.run()">{{ now.ended ? 'Reconnect' : 'Connect' }}</button>
           </span>
         </div>
       </SettingsCard>

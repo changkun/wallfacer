@@ -57,7 +57,7 @@ describe('a comment on code', () => {
     await changed();
     expect(document.querySelector('.file-editor')!.textContent).toContain('a new task');
     await press('Send 1 comment');
-    expect(cards()[0].textContent).toContain('With the agent');
+    expect(cards()[0].textContent).toContain('Sent');
   });
   it('is on all lines that are selected', async () => {
     await open();
@@ -93,7 +93,7 @@ describe('a comment on code', () => {
     threads = [on('c1', 'given')];
     await open();
     await press('Show 1 comment on line 3');
-    expect(control('With the agent').getAttribute('href')).toBe('/board?task=t1');
+    expect(control('Sent').getAttribute('href')).toBe('/board?task=t1');
     // Without room for one more, it lies there until somebody starts it.
     useTaskStore().replace([aTask({ id: 't1', status: 'backlog' })]);
     await settle();
@@ -127,7 +127,7 @@ describe('the comments below the files', () => {
     threads = [on('c1', 'given'), on('c2', 'resolved'), on('c3', 'open', { path: 'other.go', from: 1, to: 1 }), on('c4', 'open', { path: 'specs/a.md', receiver: { kind: 'chat', id: '', name: '' } })];
     await open('');
     await press(/^Comments/);
-    expect([...document.querySelectorAll('[aria-label="Comments"] .panel-row')].map(textsIn)).toEqual(['Words of c3 other.go:1 · Not sent', 'Words of c1 cart.go:3 · With the agent']);
+    expect([...document.querySelectorAll('[aria-label="Comments"] .panel-row')].map(textsIn)).toEqual(['Words of c3 other.go:1 · Not sent', 'Words of c1 cart.go:3 · Sent']);
     await press(/^Words of c1/);
     expect(editor().state.sliceDoc()).toBe(TEXT);
     expect(cards()[0].textContent).toContain('Words of c1');

@@ -55,9 +55,9 @@ async function select(name: string, option: string | RegExp) {
 it('chooses nobody at first, and says what a service means before it is chosen', async () => {
   const { server } = await open();
   expect(chosen()).toEqual([true, false, false]);
-  expect(says()).toMatch(/A service.*Each recording is sent there, with the title of the note and the names of its people.*should know that/);
-  expect(says()).toContain('Nothing of what is said leaves this computer.');
-  expect(says()).not.toContain('Does it work?');
+  expect(says()).toMatch(/Transcription service.*Sends each recording with the note title and the names of the participants/);
+  expect(says()).toContain('Nothing leaves this computer.');
+  expect(says()).not.toContain('Test');
   await choose(2);
   expect(server.sent('PATCH /api/speech')).toEqual([{ by: 'service' }]);
   expect(chosen()).toEqual([false, false, true]);
@@ -73,22 +73,22 @@ it('shows what is chosen when a change was not saved', async () => {
 
 it('offers the models that are on this computer', async () => {
   const { server } = await open({ by: 'program', problem: 'no_model', program: { path: '', found: '/opt/homebrew/bin/whisper-cli', model: '', models: [MODEL] } });
-  expect(says()).toContain('Found at /opt/homebrew/bin/whisper-cli.');
-  expect(says()).toContain('No model is chosen for whisper-cli');
-  expect((control('Try it') as HTMLButtonElement).disabled).toBe(true);
-  expect(document.querySelector('[aria-label="File of the model"]')).toBeNull();
+  expect(says()).toContain('Found at /opt/homebrew/bin/whisper-cli');
+  expect(says()).toContain('No model is selected for whisper-cli');
+  expect((control('Record') as HTMLButtonElement).disabled).toBe(true);
+  expect(document.querySelector('[aria-label="Model file"]')).toBeNull();
   await select('Model', /^small, 465 MB/);
   expect(server.sent('PATCH /api/speech')).toEqual([{ model: MODEL.path }]);
-  await select('Model', 'Another file');
-  expect(textIn(field('File of the model'))).toBe('');
-  await fill(field('File of the model'), ' /models/ggml-large.bin ');
+  await select('Model', 'Other file…');
+  expect(textIn(field('Model file'))).toBe('');
+  await fill(field('Model file'), ' /models/ggml-large.bin ');
   expect(server.sent('PATCH /api/speech').at(-1)).toEqual({ model: '/models/ggml-large.bin' });
-  expect(textIn(field('File of the model'))).toBe('/models/ggml-large.bin');
+  expect(textIn(field('Model file'))).toBe('/models/ggml-large.bin');
 });
 
 it('says how to get the program, and why a path is not taken', async () => {
   await open({ by: 'program', problem: 'no_program' }, { 'PATCH /api/speech': new Refusal(422, 'There is no program at this path.') });
-  expect(says()).toContain('“brew install whisper.cpp” installs it');
+  expect(says()).toContain('run “brew install whisper.cpp”');
   expect((field('Program') as HTMLInputElement).placeholder).toBe('/…/whisper-cli');
   await fill(field('Program'), '/nothing');
   expect(alerts()).toEqual(['Not saved. There is no program at this path.']);
@@ -123,12 +123,12 @@ it('says why a service is not saved, and keeps what was typed', async () => {
 
 it('tries it for some seconds, and shows what was understood', async () => {
   const { browser, server } = await open({ by: 'service', service: SERVICE, problem: undefined }, { 'POST /api/speech': { text: 'We ship on Monday.' } });
-  await press('Try it');
+  await press('Record');
   await browser.hears(3);
-  expect(says()).toContain('It ends after 10 seconds');
+  expect(says()).toContain('Stops after 10 seconds');
   await press('Stop');
   expect(says()).toContain('“We ship on Monday.”');
-  await press('Try it');
+  await press('Record');
   expect(says()).not.toContain('We ship');
   await vi.advanceTimersByTimeAsync(10_000);
   await settle();
@@ -140,6 +140,6 @@ it('tries it for some seconds, and shows what was understood', async () => {
 it('chooses the language and how long sound is kept', async () => {
   const { server } = await open();
   await select('Language', 'German');
-  await select('Keep the sound', '30 days');
+  await select('Keep recordings', '30 days');
   expect(server.sent('PATCH /api/speech')).toEqual([{ language: 'de' }, { keep: 'month' }]);
 });

@@ -19,34 +19,34 @@ watch(() => props.joining?.failure, (failure) => { if (failure) address.value ||
 const asking = useAction(async () => {
   await organizations.join(address.value.trim());
   address.value = '';
-}, { failed: 'This computer cannot join.', inline: true });
+}, { failed: 'The organization was not joined.', inline: true });
 const stopping = useAction(async () => {
   address.value = props.joining?.server ?? '';
   await organizations.stopJoining();
-}, { failed: 'The code is still waited for.' });
+}, { failed: 'The request was not cancelled.' });
 </script>
 
 <template>
-  <SettingsCard :title="another ? 'Join another organization' : 'Join an organization'">
+  <SettingsCard :title="another ? 'Join another organization' : 'Join organization'">
     <div v-if="joining && !joining.failure" class="row row-stacks">
       <span class="row-main">
         <CodeToEnter :code="joining.code" />
-        <span class="row-help" role="status">Sign in at {{ shortAddress(joining.server) }}, compare the code there and confirm it. It is valid until {{ time(joining.until) }}.</span>
-        <span v-if="joining.exposed" class="row-help join__warning">Others on the network can read what goes to this server, because its address does not begin with https.</span>
+        <span class="row-help" role="status">Sign in at {{ shortAddress(joining.server) }} and confirm this code. Valid until {{ time(joining.until) }}.</span>
+        <span v-if="joining.exposed" class="row-help join__warning">Not encrypted: others on the network can read the traffic. Use an https address if there is one.</span>
       </span>
       <span class="row-end">
         <button type="button" class="btn quiet" :disabled="stopping.busy()" @click="stopping.run()">Cancel</button>
-        <a class="btn sm" :href="joining.page" target="_blank" rel="noopener">Open the page <AppIcon name="external" /></a>
+        <a class="btn sm" :href="joining.page" target="_blank" rel="noopener">Open page <AppIcon name="external" /></a>
       </span>
     </div>
-    <form v-else class="row row-stacks" aria-label="Join an organization" @submit.prevent="asking.run()">
+    <form v-else class="row row-stacks" aria-label="Join organization" @submit.prevent="asking.run()">
       <span class="row-main">
-        <span class="row-title">Address of its server</span>
+        <span class="row-title">Server URL</span>
         <span v-if="asking.error.value || joining?.failure" class="row-help join__problem" role="alert">{{ asking.error.value || joining?.failure }}</span>
-        <span v-else class="row-help">A team shares boards, rules and comments there. It learns the name of this computer, {{ computer }}.</span>
+        <span v-else class="row-help">For shared boards, rules and comments. This computer appears there as {{ computer }}.</span>
       </span>
-      <input v-model="address" class="row-end field" type="url" aria-label="Address of its server" placeholder="https://wallfacer.example.com" autocomplete="off" spellcheck="false">
-      <button type="submit" class="btn sm" :disabled="asking.busy() || !address.trim()">{{ asking.busy() ? 'Asking…' : 'Join' }}</button>
+      <input v-model="address" class="row-end field" type="url" aria-label="Server URL" placeholder="https://wallfacer.example.com" autocomplete="off" spellcheck="false">
+      <button type="submit" class="btn sm" :disabled="asking.busy() || !address.trim()">{{ asking.busy() ? 'Joining…' : 'Join' }}</button>
     </form>
   </SettingsCard>
 </template>

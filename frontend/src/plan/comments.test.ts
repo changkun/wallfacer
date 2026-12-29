@@ -85,7 +85,7 @@ describe('a comment', () => {
     expect(side.textContent).toContain('a new chat');
     await press('Send 1 comment');
     expect(server.sent('POST /comments/send')).toEqual([{ threads: ['c1'], new: false }]);
-    expect(card().textContent).toContain('With the agent');
+    expect(card().textContent).toContain('Sent');
     expect(() => control(/^Send/)).toThrow();
   });
   it('goes to the chat about the spec, or to a new one', async () => {
@@ -100,7 +100,7 @@ describe('a comment', () => {
     threads = [onCart('c1', 'given', { receiver: { kind: 'chat', id: 's1', name: 'Alpha' } })];
     await open();
     await unfold();
-    await press('With the agent');
+    await press('Sent');
     expect(useChatWindowStore().open).toBe(true);
     expect(server.calls.map((c) => c.call)).toContain('PATCH /agent/sessions/s1');
   });

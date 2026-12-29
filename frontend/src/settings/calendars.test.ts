@@ -26,8 +26,8 @@ async function open<Call extends string>(first: CalendarSettings | Refusal, answ
   return { server, now };
 }
 const text = () => document.body.textContent!.replace(/\s+/g, ' ');
-const connect = (what: string) => press(`Connect: ${what}`);
-const offered = (what: string) => [...document.querySelectorAll('button')].some((b) => b.getAttribute('aria-label') === `Connect: ${what}`);
+const connect = (what: string) => press(`Connect ${what}`);
+const offered = (what: string) => [...document.querySelectorAll('button')].some((b) => b.getAttribute('aria-label') === `Connect ${what}`);
 
 beforeEach(() => vi.useFakeTimers({ toFake: ['setInterval', 'clearInterval'] }));
 afterEach(() => vi.useRealTimers());
@@ -39,35 +39,35 @@ async function later() {
 it('connects the calendar at an address, and forgets the address', async () => {
   const { server, now } = await open(NOTHING, { 'POST /api/calendars/addresses': (): CalendarSettings => (now.is = { ...NOTHING, accounts: [WORK] }) });
   expect(text()).not.toContain('Your calendars');
-  expect((control('Connect: Address of a calendar') as HTMLButtonElement).disabled).toBe(true);
-  await fill(field('Address'), ' https://calendar.example.com/secret.ics ');
-  await connect('Address of a calendar');
+  expect((control('Connect calendar URL') as HTMLButtonElement).disabled).toBe(true);
+  await fill(field('URL'), ' https://calendar.example.com/secret.ics ');
+  await connect('calendar URL');
   expect(server.sent('POST /api/calendars/addresses')).toEqual([{ address: 'https://calendar.example.com/secret.ics', name: '' }]);
-  expect(text()).toContain('Address · calendar.example.com · Read 5m ago');
-  expect(textIn(field('Address'))).toBe('');
+  expect(text()).toContain('Address · calendar.example.com · Synced 5m ago');
+  expect(textIn(field('URL'))).toBe('');
 });
 
 it('says why an address is not connected, and keeps it to be corrected', async () => {
   await open(NOTHING, { 'POST /api/calendars/addresses': new Refusal(422, 'There is no calendar at this address.') });
-  await fill(field('Address'), 'https://calendar.example.com/x');
-  await connect('Address of a calendar');
-  expect(alerts()).toEqual(['The calendar is not connected. There is no calendar at this address.']);
-  expect(textIn(field('Address'))).toBe('https://calendar.example.com/x');
+  await fill(field('URL'), 'https://calendar.example.com/x');
+  await connect('calendar URL');
+  expect(alerts()).toEqual(['The calendar was not connected. There is no calendar at this address.']);
+  expect(textIn(field('URL'))).toBe('https://calendar.example.com/x');
 });
 
 it('says before macOS asks what wallfacer does with full access, and waits for the answer', async () => {
   const { server, now } = await open({ ...NOTHING, mac: true }, {
     'POST /api/calendars/mac': (): CalendarSettings => (now.is = { ...NOTHING, mac: true, connecting: { kind: 'mac' } }),
   });
-  expect(document.querySelector('form')!.previousElementSibling!.textContent).toMatch(/Calendar of this Mac.*full access\. Only events that you change here are changed/s);
-  await connect('Calendar of this Mac');
-  expect(text()).toContain('macOS asks you now');
+  expect(document.querySelector('form')!.previousElementSibling!.textContent).toMatch(/Apple Calendar.*full access/s);
+  await connect('Apple Calendar');
+  expect(text()).toContain('Allow full access in the macOS dialog');
   await later();
-  expect(text()).toContain('macOS asks you now');
+  expect(text()).toContain('Allow full access in the macOS dialog');
   now.is = { ...NOTHING, mac: true, accounts: [MAC] };
   await later();
   expect(text()).toContain('Family, iCloud');
-  expect(offered('Calendar of this Mac')).toBe(false);
+  expect(offered('Apple Calendar')).toBe(false);
   const asked = server.sent('GET /api/calendars').length;
   await later();
   expect(server.sent('GET /api/calendars').length).toBe(asked);
@@ -75,8 +75,8 @@ it('says before macOS asks what wallfacer does with full access, and waits for t
 
 it('says what to do when macOS does not allow it, and asks again', async () => {
   await open({ ...NOTHING, mac: true, connecting: { kind: 'mac', problem: 'not_permitted' } });
-  expect(alerts()[0]).toMatch(/^It is not connected\. macOS does not allow it\. .*System Settings, Privacy & Security, Calendars/);
-  expect(offered('Calendar of this Mac')).toBe(true);
+  expect(alerts()[0]).toMatch(/^The calendar was not connected\. macOS denied access\. .*System Settings > Privacy & Security > Calendars/);
+  expect(offered('Apple Calendar')).toBe(true);
 });
 
 it('offers no Mac on another computer', async () => {
@@ -86,9 +86,9 @@ it('offers no Mac on another computer', async () => {
 
 it('offers the Mac again when it cannot be read any more', async () => {
   await open({ ...NOTHING, mac: true, accounts: [problem(MAC, 'not_permitted')] });
-  expect(text()).toContain('macOS does not allow it.');
-  expect(text()).toContain('The events that were read last are still shown.');
-  expect(offered('Calendar of this Mac')).toBe(true);
+  expect(text()).toContain('macOS denied access.');
+  expect(text()).toContain('Showing events from the last sync.');
+  expect(offered('Apple Calendar')).toBe(true);
 });
 
 it('connects Google through an app of the person', async () => {
@@ -116,7 +116,7 @@ it('connects Google through an app of the person', async () => {
   await connect('Google account');
   now.is = { ...mine, connecting: { kind: 'google', problem: 'denied' } };
   await later();
-  expect(alerts()).toEqual(['It is not connected. The access was not allowed.']);
+  expect(alerts()).toEqual(['The calendar was not connected. Access was denied.']);
 });
 
 it('has the person allow changes in an account at Google that is only read', async () => {
@@ -128,17 +128,17 @@ it('has the person allow changes in an account at Google that is only read', asy
   const { now } = await open(read, {
     'POST /api/calendars/accounts/a3/changes': (): CalendarSettings => (now.is = { ...read, connecting: { kind: 'google', account: 'a3', page } }),
   });
-  expect(text().match(/Only read/g)).toHaveLength(1);
+  expect(text().match(/Read-only/g)).toHaveLength(1);
   await press('Allow changes: ana@example.com');
   expect(control(/Open Google/).getAttribute('href')).toBe(page);
-  expect(text()).toContain('Check every right that it lists.');
+  expect(text()).toContain('select all permissions.');
   expect(offered('Google account')).toBe(true); // Another account is not what the person is asked for.
 
   now.is = { ...read, connecting: { kind: 'google', account: 'a3', problem: 'denied' } };
   await later();
-  expect(alerts()).toEqual(['Nothing has changed. The access was not allowed.']);
+  expect(alerts()).toEqual(['Access was not changed. Access was denied.']);
   now.is = { ...NOTHING, google, accounts: [WORK, { ...ana, calendars: [{ ...mine, only_read: false, writable: true }] }] };
-  await press('Read now');
+  await press('Sync now');
   expect(text()).not.toContain('Allow changes…');
 });
 
@@ -162,7 +162,7 @@ it('takes a new secret of the same app', async () => {
   expect(server.sent('PUT /api/calendars/google/app')).toEqual([{ client_id: 'mine', client_secret: 'hush' }]);
   expect(document.querySelector('footer')).toBeNull();
   await connect('Google account');
-  expect(alerts()).toEqual(['It is not connected. The disk is full.']);
+  expect(alerts()).toEqual(['The calendar was not connected. The disk is full.']);
 });
 
 it('hides and shows a calendar, and a switch stays where it was when that fails', async () => {
@@ -208,12 +208,12 @@ it('renames an account, and removes one after a question', async () => {
 
 it('reads everything at once, and follows what is read already', async () => {
   const { server, now } = await open({ ...NOTHING, accounts: [{ ...WORK, reading: true }] });
-  expect(text()).toContain('Reading…');
+  expect(text()).toContain('Syncing…');
   now.is = { ...NOTHING, accounts: [problem(WORK, 'unreachable')] };
   await later();
-  expect(text()).toContain('The calendar service did not answer.');
+  expect(text()).toContain('The calendar service did not respond.');
   now.is = { ...NOTHING, accounts: [WORK] };
-  await press('Read now');
+  await press('Sync now');
   expect(server.sent('POST /api/calendars/reload')).toHaveLength(1);
   expect(text()).not.toContain('did not answer');
 });
@@ -221,5 +221,5 @@ it('reads everything at once, and follows what is read already', async () => {
 it('does not say that there are none when they could not be loaded', async () => {
   await open(new Refusal(500, 'The list is damaged.'));
   expect(alerts()[0]).toContain('The calendars could not be loaded. The list is damaged.');
-  expect(text()).not.toContain('Connect a calendar');
+  expect(text()).not.toContain('Add calendar');
 });

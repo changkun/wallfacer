@@ -63,7 +63,7 @@ it('has rows that add up to the total in each table of costs', async () => {
 
 it('names the rows in words and leaves out those without use', async () => {
   await open();
-  expect(rowsOf('By kind of work').map((r) => r[0])).toEqual(['Implementation', 'Summary of the test', 'Not recorded', 'Total']);
+  expect(rowsOf('By kind of work').map((r) => r[0])).toEqual(['Implementation', 'Test summary', 'Not recorded', 'Total']);
   expect(rowsOf('By status of the task').map((r) => r[0])).toEqual(['Done', 'Chats', 'Total']);
   expect(rowsOf('By folder').map((r) => r[0])).toEqual(['shop', 'No folder', 'Total']);
   expect(rowsOf('Why tasks failed')).toEqual([['The agent reported an error', '1', '$0.25']]);

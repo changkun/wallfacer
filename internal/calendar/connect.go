@@ -211,7 +211,7 @@ func (a *Accounts) allowed(ctx context.Context, about Connecting, secret string)
 	if about.Account != "" && !slices.ContainsFunc(calendars, func(c Calendar) bool { return c.Writable }) {
 		return &Error{Code: Denied, Err: errors.New("calendar: the person did not allow changes")}
 	}
-	s := savedAccount{ID: uuid.NewString(), Kind: kind, Name: "Calendar of this Mac"}
+	s := savedAccount{ID: uuid.NewString(), Kind: kind, Name: "Apple Calendar"}
 	if kind != KindMac { // which has the calendars of many accounts
 		if i := slices.IndexFunc(calendars, func(c Calendar) bool { return c.Account != "" }); i >= 0 {
 			s.Of = calendars[i].Account

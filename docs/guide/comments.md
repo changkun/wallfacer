@@ -32,7 +32,7 @@ What the agent did, or why it did nothing, is below each comment. The comment it
 |---|---|
 | Not sent | Nobody works on it |
 | In the backlog | Its task has not begun |
-| With the agent | The agent has it and has not answered. A press opens the chat or the task |
+| Sent | The agent has it and has not answered. A press opens the chat or the task |
 | Resolved | You are done with it |
 
 An answer does not close a comment. Press **Resolve** when you agree, or **Answer** when you do not; your answer goes with the next comments that you send. **Resolved** beside a spec shows those that are done, and in the editor their signs are grey.

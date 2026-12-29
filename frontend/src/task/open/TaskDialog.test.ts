@@ -57,7 +57,7 @@ describe('the open task', () => {
   it('says why the work did not land, with the words of git', async () => {
     const stop = { problem: 'refused' as const, text: 'The remote of tally does not take the push to main.', detail: 'remote: main is protected' };
     await open({ landing: { accepted_at: '', stop } });
-    expect(says()).toContain('The remote refused it');
+    expect(says()).toContain('The remote rejected the push');
     expect(says()).toContain(stop.text);
     expect(document.querySelector('.landing pre')!.textContent).toBe(stop.detail);
   });
@@ -683,7 +683,7 @@ describe('the changes', () => {
       aThread('c3', 'resolved'),
     ), 'changes');
     expect([...document.querySelectorAll('.diff-below')].map((el) => [el.previousElementSibling!.className.match(/is-\w+/)![0], textsIn(el)])).toEqual([
-      ['is-del', 'You just now With the agent And this? Answer Resolve'],
+      ['is-del', 'You just now Sent And this? Answer Resolve'],
       ['is-add', 'You just now Why? Agent just now It is shorter. Answer Resolve Words of c3 Resolved'],
     ]);
     const [, first] = document.querySelectorAll('.comment');

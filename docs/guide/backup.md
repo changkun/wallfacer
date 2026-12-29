@@ -16,7 +16,7 @@ It writes the file into the folder in which you are and says where it is. `wallf
 
 ## One each day
 
-Switch **Every day** on. Wallfacer then makes a backup once a day while it runs. On a computer that was off, it does so soon after the next start. The last seven daily ones stay, and older ones are deleted. Those that you make yourself are never deleted.
+Switch **Daily backup** on. Wallfacer then makes a backup once a day while it runs. On a computer that was off, it does so soon after the next start. The last seven daily ones stay, and older ones are deleted. Those that you make yourself are never deleted.
 
 When a daily backup fails, for example because its disk is not connected, you get a notification, and **Settings › Backup** says why. Wallfacer tries again every hour.
 

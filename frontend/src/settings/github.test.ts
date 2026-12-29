@@ -48,7 +48,7 @@ it('says so when the code was not entered', async () => {
   const { github } = await open(WAITING);
   github.is = NOBODY;
   await later();
-  expect(text()).toContain('refused, or not entered in time');
+  expect(text()).toContain('expired or was rejected');
   await press('Connect');
   expect(text()).toContain('ABCD-1234');
 });
@@ -75,25 +75,25 @@ it('leads to the repositories, and after disconnecting to where GitHub forgets t
   expect(control(/Choose repositories/).getAttribute('href')).toBe(NOBODY.repositories_url);
   await press('Disconnect');
   expect(text()).not.toContain('@octocat');
-  expect(control('Remove the app on GitHub').getAttribute('href')).toBe(NOBODY.forget_url);
+  expect(control('remove the app on GitHub').getAttribute('href')).toBe(NOBODY.forget_url);
 });
 
 it('says that a connection has ended, and connects again', async () => {
   await open({ ...OCTO, ended: true });
-  expect(text()).toContain('GitHub no longer accepts this connection');
-  await press('Connect again');
+  expect(text()).toContain('The connection has expired');
+  await press('Reconnect');
   expect(text()).toContain('ABCD-1234');
 });
 
 it('says why there is no code', async () => {
   await open(NOBODY, { 'POST /api/github/connect': new Refusal(409, 'GitHub gives no code for this app.') });
   await press('Connect');
-  expect(alerts()).toEqual(['GitHub is not connected. GitHub gives no code for this app.']);
+  expect(alerts()).toEqual(['GitHub was not connected. GitHub gives no code for this app.']);
 });
 
 it('does not say "not connected" when the connection could not be read', async () => {
   await open(new Refusal(500, 'The keyring is locked.'));
-  expect(alerts()[0]).toContain('The connection to GitHub could not be read. The keyring is locked.');
+  expect(alerts()[0]).toContain('The GitHub connection could not be loaded. The keyring is locked.');
   expect(text()).not.toMatch(/not connected/i);
 });
 
@@ -101,12 +101,12 @@ it('takes an app of a team, and keeps what was typed when it is refused', async 
   const mine = { ...NOBODY, app: { url: 'https://git.example.com', client_id: 'Iv1.b', name: '' } };
   const put: { is: GitHubConnection | Refusal } = { is: new Refusal(400, 'The address is wrong.') };
   const { server } = await open({ ...NOBODY, available: false, app: { url: '', client_id: '', name: 'wallfacer' } }, { 'PUT /api/github/app': () => put.is });
-  expect(text()).toContain('Enter the client ID of an app below');
+  expect(text()).toContain('Enter a client ID below first');
   expect(document.querySelector('footer')).toBeNull();
   await fill(field('Client ID'), 'Iv1.b');
-  await fill(field('Name in its address'), '');
+  await fill(field('App name in URL'), '');
   await fill(field('GitHub Enterprise Server'), 'https://git.example.com');
-  expect(control(/Register an app/).getAttribute('href')).toMatch(/^https:\/\/git\.example\.com\/settings\/apps\/new\?.*issues=read&pull_requests=write/);
+  expect(control(/Create app/).getAttribute('href')).toMatch(/^https:\/\/git\.example\.com\/settings\/apps\/new\?.*issues=read&pull_requests=write/);
   await press('Save');
   expect(alerts()).toEqual(['The app was not saved. The address is wrong.']);
   expect((field('Client ID') as HTMLInputElement).value).toBe('Iv1.b');

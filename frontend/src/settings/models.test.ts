@@ -42,16 +42,16 @@ afterEach(() => vi.useRealTimers());
 
 it('has a card for every account and says what is not installed', async () => {
   const missing = settingsWith({ models: MODELS!.map((m) => (m.account === 'others'
-    ? { ...m, ready: false, missing: 'OpenCode is not on this computer.', install: { name: 'OpenCode', page: 'https://opencode.ai/docs/' } }
+    ? { ...m, ready: false, missing: 'OpenCode is not installed.', install: { name: 'OpenCode', page: 'https://opencode.ai/docs/' } }
     : m.account === 'openai' ? { ...m, install: { name: 'Codex', command: 'npm install -g @openai/codex' } }
       : m.account === 'cursor' ? { ...m, ready: false, missing: 'Cursor CLI is not at /nowhere/agent.', install: { name: 'Cursor CLI' } } : m)) });
   let config = missing;
   await open({ 'GET /api/config': () => config }, {}, missing);
   for (const name of ['OpenAI', 'Cursor', 'Other providers']) expect(state(name)).toBe('Not installed');
   expect(state('Claude')).not.toBe('Not installed');
-  expect(text(card('OpenAI'))).toContain('Codex is not on this computer');
+  expect(text(card('OpenAI'))).toContain('Codex is not installed');
   expect(text(card('OpenAI'))).toContain('npm install -g @openai/codex');
-  expect(control('How OpenCode is installed').getAttribute('href')).toBe('https://opencode.ai/docs/');
+  expect(control('Install OpenCode').getAttribute('href')).toBe('https://opencode.ai/docs/');
   expect(text(card('Cursor'))).toContain('Cursor CLI is not at /nowhere/agent.');
   expect(() => control(/^(Test|Sign in)/, card('OpenAI'))).toThrow();
   // A key does not take the place of the program.
@@ -64,34 +64,34 @@ it('has a card for every account and says what is not installed', async () => {
 
 it('says whose agents can read files while they write up a note', async () => {
   await open();
-  const reading = ['Claude', 'OpenAI', 'Cursor', 'Other providers'].filter((name) => text(card(name)).includes('can read files on this computer'));
+  const reading = ['Claude', 'OpenAI', 'Cursor', 'Other providers'].filter((name) => text(card(name)).includes('can always read files on this computer'));
   expect(reading).toEqual(['OpenAI', 'Cursor', 'Other providers']);
 });
 
 it('has a model for each kind of work, which is saved at once', async () => {
   const { saved } = await open({}, { test_model: 'gpt-5' });
-  expect(control(/^Model for work/).title).toContain('The first account that is ready');
-  expect(control(/^Model for tests/).title).toContain('GPT-5');
-  await press(/^Model for work/);
+  expect(control(/^Default model/).title).toContain('First connected account');
+  expect(control(/^Test model/).title).toContain('GPT-5');
+  await press(/^Default model/);
   await press('Older versions');
   await press('Opus 4.6');
-  await press(/^Model for tests/);
-  await press('The model of the task');
-  await press(/^Model for small things/);
+  await press(/^Test model/);
+  await press('Same as the task');
+  await press(/^Small model/);
   await press('Older versions');
   await fill(fieldNamed('Find a model, or enter its name'), 'claude/a-model-of-mine');
   await key(fieldNamed('Find a model, or enter its name'), 'Enter');
   expect(saved()).toEqual([{ model: 'claude-opus-4-6' }, { test_model: '' }, { small_model: 'claude/a-model-of-mine' }]);
-  expect(control(/^Model for work/).title).toContain('Opus 4.6');
-  expect(control(/^Model for small things/).title).toContain('a-model-of-mine');
+  expect(control(/^Default model/).title).toContain('Opus 4.6');
+  expect(control(/^Small model/).title).toContain('a-model-of-mine');
 });
 
 it.each([
   ['claude/sonnet', 'Default (Sonnet)'],
-  [undefined, 'The model for work'],
+  [undefined, 'Default model'],
 ])('says what does small things when none is chosen: %s', async (small_model, says) => {
   await open({}, {}, settingsWith({ small_model }));
-  expect(control(/^Model for small things/).textContent).toContain(says);
+  expect(control(/^Small model/).textContent).toContain(says);
 });
 
 it('sends only what was changed', async () => {
@@ -125,7 +125,7 @@ it('keeps what is typed in one card while another is saved', async () => {
 });
 
 it.each([
-  ['API key', 'not a key', 'A key has no spaces.'],
+  ['API key', 'not a key', 'The key cannot contain spaces.'],
   ['API base URL', 'http://example.com', 'Enter a URL that starts with https://.'],
 ])('refuses %s "%s" beside the field', async (label, typed, says) => {
   await open();
@@ -157,7 +157,7 @@ it('tests what is typed before it is saved, and says so beside it', async () => 
   await fill(field('Cursor', 'API key'), 'key-1');
   await press('Test Cursor');
   expect(server.sent('POST /api/env/test')).toEqual([{ account: 'claude', api_key: 'sk-new' }, { account: 'cursor', cursor_api_key: 'key-1' }]);
-  expect(text(card('Claude').querySelector('footer')!)).toContain('It works');
+  expect(text(card('Claude').querySelector('footer')!)).toContain('Test passed');
   expect(alerts()).toEqual(['The test failed. The key was refused.']);
   expect(saved()).toEqual([]);
   // The agents still use what is saved.
@@ -169,9 +169,9 @@ it('takes the result of a test away once something else is typed', async () => {
   await open({ 'POST /api/env/test': { works: true, answer: 'PASS' } });
   await fill(field('Claude', 'API key'), 'sk-new');
   await press('Test Claude');
-  expect(text(card('Claude'))).toContain('It works');
+  expect(text(card('Claude'))).toContain('Test passed');
   await fill(field('Claude', 'API key'), 'sk-other');
-  expect(text(card('Claude'))).not.toContain('It works');
+  expect(text(card('Claude'))).not.toContain('Test passed');
   await press('Discard the changes to Claude');
   expect(card('Claude').querySelector('footer')).toBeNull();
 });
@@ -191,10 +191,10 @@ it('keeps what is typed while the card is saved', async () => {
 
 it('saves the place of the keys at once, and keeps the stored one when that fails', async () => {
   const { saved } = await open({ 'PUT /api/env': (body: { secret_store?: string }) => (body.secret_store ? new Refusal(500, 'Unlock the keyring.') : null) });
-  await press('Where keys are kept');
-  await press('Keyring of this computer');
+  await press('Key storage');
+  await press('System keyring');
   expect(saved()).toEqual([{ secret_store: 'keyring' }]);
-  expect(alerts()).toEqual(['The choice was not saved. Unlock the keyring.']);
+  expect(alerts()).toEqual(['The setting was not saved. Unlock the keyring.']);
   expect(text(card('Keys'))).toContain('Settings file');
 });
 
@@ -219,8 +219,8 @@ it.each<[Partial<AccountSignIn>, string, string, string]>([
   [{ by: 'none' }, 'Not connected', 'Not signed in', 'Sign in with Claude'],
   [{ by: 'token' }, 'Not tested', 'Uses the saved token', 'Sign in with Claude'],
   [{ by: 'key', signed_in: true }, 'Not tested', 'Uses the saved API key', 'Sign in again'],
-  [{ by: 'shell' }, 'Not tested', 'Uses a key from the environment of your terminal', 'Sign in with Claude'],
-  [{ by: 'command' }, 'Not tested', 'Uses the key from the settings of Claude Code', 'Sign in with Claude'],
+  [{ by: 'shell' }, 'Not tested', 'Uses an API key from your environment', 'Sign in with Claude'],
+  [{ by: 'command' }, 'Not tested', 'Uses the key from your Claude Code settings', 'Sign in with Claude'],
 ])('says in one word whether an account can be used, and with what, %o', async (is, word, uses, offers) => {
   await open({ 'GET /api/auth/claude/status': { state: 'none', command: 'claude auth login', ...is } });
   expect(state('Claude')).toBe(word);
@@ -234,7 +234,7 @@ it('says what the last test has found, of every account', async () => {
   await open({}, { openai_api_key: 'sk-o...1234' }, server);
   expect(['Claude', 'OpenAI', 'Cursor', 'Other providers'].map(state)).toEqual(['Connected', 'Not working', 'Connected', 'Not working']);
   for (const name of ['Claude', 'OpenAI', 'Cursor', 'Other providers']) expect(text(card(name))).toContain('Tested 4m ago');
-  expect(alerts()).toEqual(['The key was refused.', 'The agent gave no answer.']);
+  expect(alerts()).toEqual(['The key was refused.', 'The agent did not respond.']);
 });
 
 it.each<[string, Partial<EnvConfig>, string]>([
@@ -328,7 +328,7 @@ it('tests a sign-in by itself once the program has it', async () => {
   await wait(50);
   expect(server.sent('POST /api/auth/claude/start')).toHaveLength(1);
   expect(state('Claude')).toBe('Signing in…');
-  expect(text(card('Claude'))).toContain('Sign in on the page that opened in your browser');
+  expect(text(card('Claude'))).toContain('Continue in your browser');
   // The person agrees there.
   is = { state: 'none', by: 'sign_in', signed_in: true, email: 'mara@example.com', command: 'claude auth login' };
   config = settingsWith();
@@ -358,7 +358,7 @@ it('ends a sign-in that the person does not go on with', async () => {
     'GET /api/auth/openai/status': () => is,
     'POST /api/auth/openai/cancel': () => { is = SIGNED_IN; }, // that of before
   });
-  await press('Cancel the sign-in');
+  await press('Cancel sign-in');
   expect(server.sent('POST /api/auth/openai/cancel')).toHaveLength(1);
   expect(text(card('OpenAI'))).toContain('Signed in');
   expect(server.sent('POST /api/env/test')).toEqual([]);
@@ -367,11 +367,11 @@ it('ends a sign-in that the person does not go on with', async () => {
 it('says why a sign-in did not work', async () => {
   await open({
     'GET /api/auth/claude/status': { state: 'failed', why: 'Nobody has signed in within 10 minutes.', by: 'none', command: 'claude auth login' },
-    'POST /api/auth/openai/start': new Refusal(409, 'The program that signs in is not on this computer.'),
+    'POST /api/auth/openai/start': new Refusal(409, 'The program that signs in is not installed.'),
   });
   expect(alerts()).toEqual(['Nobody has signed in within 10 minutes. Try again.']);
   await press('Sign in again', card('OpenAI'));
-  expect(alerts()).toContain('The sign-in did not start. The program that signs in is not on this computer.');
+  expect(alerts()).toContain('The sign-in did not start. The program that signs in is not installed.');
 });
 
 it('offers no sign-in while another address is used', async () => {

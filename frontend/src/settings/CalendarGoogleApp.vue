@@ -26,12 +26,12 @@ function discard() {
 </script>
 
 <template>
-  <SettingsCard title="App at Google">
+  <SettingsCard title="Google app">
     <div class="row">
       <span class="row-main">
         <span class="row-help">
-          Only for a Google account: a client of the type Desktop app, with the Google Calendar API switched on.
-          Publish the app, or Google ends each connection after 7 days.
+          Required for Google accounts. Create a client of type “Desktop app” and turn on the Google Calendar API.
+          Publish the app, otherwise connections expire after 7 days.
         </span>
       </span>
       <span class="row-end"><a class="btn quiet" href="https://console.cloud.google.com/auth/clients" target="_blank" rel="noopener">Create a client <AppIcon name="external" /></a></span>

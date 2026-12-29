@@ -37,23 +37,23 @@ async function after(ms: number) {
   await settle();
 }
 const text = () => document.body.textContent!.replace(/\s+/g, ' ');
-const address = () => field('Address of its server') as HTMLInputElement;
+const address = () => field('Server URL') as HTMLInputElement;
 const rows = () => [...document.querySelectorAll('[aria-label="Organizations"] .row-title')].map((t) => t.textContent);
 
 it('joins one with a code, which somebody confirms on its server', async () => {
   const server = await open(joined([]));
   expect(rows()).toEqual([]);
-  expect(text()).toContain('It learns the name of this computer, laptop.');
+  expect(text()).toContain('This computer appears there as laptop.');
   await fill(address(), ' https://team.example.com ');
   await press('Join');
   expect(server.sent('POST /api/organizations')).toEqual([{ server: 'https://team.example.com' }]);
   expect(text()).toContain('BCDF-GHJK');
-  expect(text()).not.toContain('Others on the network');
-  expect(control(/^Open the page/).getAttribute('href')).toBe(JOINING.page);
+  expect(text()).not.toContain('others on the network');
+  expect(control(/^Open page/).getAttribute('href')).toBe(JOINING.page);
 
   now = joined();
   await after(2000);
-  expect(rows()).toEqual(['Acme', 'Connect to them']);
+  expect(rows()).toEqual(['Acme', 'Sync']);
   expect(text()).toContain('team.example.com · Ada · 2 workspaces');
   expect(text()).toContain('Join another organization');
   // What was there is now of the first one.
@@ -62,14 +62,14 @@ it('joins one with a code, which somebody confirms on its server', async () => {
 
 it('warns of a server to which everybody on the way can listen', async () => {
   await open(joined([], { joining: { ...JOINING, exposed: true } }));
-  expect(text()).toContain('Others on the network can read what goes to this server');
+  expect(text()).toContain('others on the network can read the traffic');
 });
 
 it('says why it cannot join, and keeps the address', async () => {
   await open(joined([]), { 'POST /api/organizations': new Refusal(502, 'The server does not answer.') });
   await fill(address(), 'https://team.example.com');
   await press('Join');
-  expect(alerts()).toEqual(['This computer cannot join. The server does not answer.']);
+  expect(alerts()).toEqual(['The organization was not joined. The server does not answer.']);
   expect(address().value).toBe('https://team.example.com');
 });
 
@@ -89,33 +89,33 @@ it('has the address for another try when nobody has confirmed the code, or the p
 it('leaves one, after it has said what that means', async () => {
   const server = await open(joined([anOrganization(), chess()]), { 'DELETE /api/organizations/{organization}': () => { now = joined([chess()]); return { told: false }; } });
   await press('Leave Acme');
-  expect(text()).toContain('Its workspaces stay here and are only yours');
+  expect(text()).toContain('The workspaces stay here, without the team');
   await press('Cancel', document.querySelector('[role="alertdialog"]')!);
   expect(rows()).toContain('Acme');
   await press('Leave Acme');
   await press('Leave', document.querySelector('[role="alertdialog"]')!);
   expect(server.sent(`DELETE /api/organizations/${encodeURIComponent(anOrganization().id)}`)).toHaveLength(1);
-  expect(rows()).toEqual(['Chess club', 'Connect to them']);
-  expect(text()).toContain('the server could not be told');
+  expect(rows()).toEqual(['Chess club', 'Sync']);
+  expect(text()).toContain('the server could not be reached');
 });
 
 it('says what is wrong with a connection, and is up to date by itself', async () => {
   await open(joined([anOrganization({ state: 'connecting' }), chess({ state: 'refused' })]));
   expect(text()).toContain('Connecting…');
-  expect(text()).toContain('the server no longer knows this computer');
+  expect(text()).toContain('This computer was removed on the server');
   now = joined([anOrganization(), chess({ state: 'refused' })]);
   await after(2000); // a connection comes soon after the joining, and is waited for
   expect(text()).not.toContain('Connecting…');
   now = joined([anOrganization(), chess()]);
   await after(5000);
-  expect(text()).not.toContain('no longer knows');
+  expect(text()).not.toContain('was removed on the server');
 });
 
 it('is connected to all of them or to none', async () => {
   const server = await open(joined(), { 'PUT /api/organizations': (body: { on: boolean }) => (now = joined([anOrganization({ state: body.on ? 'connected' : 'off' })], body)) });
-  await press('Connect to them');
+  await press('Sync');
   expect(server.sent('PUT /api/organizations')).toEqual([{ on: false }]);
-  expect(control('Connect to them').getAttribute('aria-checked')).toBe('false');
+  expect(control('Sync').getAttribute('aria-checked')).toBe('false');
 });
 
 it('shares comments over the server that Wallfacer was started with, or does not', async () => {

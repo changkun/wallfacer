@@ -17,7 +17,7 @@ const isFound = computed(() => props.program.models.some((m) => m.path === props
 const own = computed(() => otherFile.value || !props.program.models.length || (!!props.program.model && !isFound.value));
 const options = computed(() => [
   ...props.program.models.map(({ path, name, size }) => ({ value: path, label: `${name}, ${bytes(size)}`, hint: path })),
-  { value: OTHER, label: 'Another file' },
+  { value: OTHER, label: 'Other file…' },
 ]);
 const choosing = useAction((model: string) => props.save({ model }), { failed: 'The model was not chosen.' });
 async function choose(path: string) {
@@ -30,12 +30,12 @@ async function choose(path: string) {
   <SettingsCard title="whisper-cli">
     <SpeechPath
       label="Program" :value="program.path" :placeholder="program.found || '/…/whisper-cli'" :save="(path) => save({ program: path })"
-      :help="program.found ? `Found at ${program.found}. Enter a path to use another one.` : 'It was not found. On a Mac, “brew install whisper.cpp” installs it.'"
+      :help="program.found ? `Found at ${program.found}` : 'Not found. On macOS, run “brew install whisper.cpp”.'"
     />
     <div v-if="program.models.length" class="row">
       <span class="row-main">
         <span class="row-title">Model</span>
-        <span class="row-help">A larger one makes fewer mistakes and takes longer</span>
+        <span class="row-help">Larger models are more accurate but slower</span>
       </span>
       <AppSelect
         class="row-end" aria-label="Model" placeholder="Choose…" :options="options" :model-value="own ? OTHER : program.model || 'none'"
@@ -43,10 +43,10 @@ async function choose(path: string) {
       />
     </div>
     <SpeechPath
-      v-if="own" label="File of the model" :value="isFound ? '' : program.model" placeholder="/…/ggml-large-v3-turbo.bin" :save="(path) => save({ model: path })"
-      help="A ggml file. Those in ~/.cache/whisper.cpp are found by themselves."
+      v-if="own" label="Model file" :value="isFound ? '' : program.model" placeholder="/…/ggml-large-v3-turbo.bin" :save="(path) => save({ model: path })"
+      help="A ggml file. Files in ~/.cache/whisper.cpp are listed automatically."
     >
-      <a class="btn quiet" href="https://huggingface.co/ggerganov/whisper.cpp/tree/main" target="_blank" rel="noopener">Get a model <AppIcon name="external" /></a>
+      <a class="btn quiet" href="https://huggingface.co/ggerganov/whisper.cpp/tree/main" target="_blank" rel="noopener">Download a model <AppIcon name="external" /></a>
     </SpeechPath>
   </SettingsCard>
 </template>

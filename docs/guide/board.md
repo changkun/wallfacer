@@ -134,10 +134,10 @@ Work that was accepted is not lost and does not fail. If it cannot land, the oth
 |---|---|
 | **Needs a commit message** | No agent could write one. **Done** asks you for it. |
 | **Your changes are in the way** | You have uncommitted changes in a file that the work changes too. Commit them or put them aside. Wallfacer never touches them. |
-| **The remote refused it** | The remote does not take the push, for example because the branch is protected. If it takes pull requests only, choose them under [Shipping](shipping.md#setup). |
+| **The remote rejected the push** | The remote does not take the push, for example because the branch is protected. If it takes pull requests only, choose them under [Shipping](shipping.md#setup). |
 | **The pull request was closed** | Somebody closed it without merging. **Done** opens another one. |
 | **Held by a rule** | A [rule of your organization](rules.md) stops it. Open the task to read which one. |
-| **The check fails** | The agent could not make the check pass. Look at its output in the task. |
+| **The check failed** | The agent could not make the check pass. Look at its output in the task. |
 | **Nothing lands on main now** | Something about the branch has to be settled first. The reason and a button are below the branch in the navigation. See [Branches](workspaces.md#branches). |
 
 After a test passed, others may land before the task does. Its card then says "Test passed, before 2 other changes came in". The work can still land; if that is not enough for you, test it again, or give the workspace a command that checks each result.

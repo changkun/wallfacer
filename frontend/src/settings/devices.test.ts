@@ -33,27 +33,27 @@ const text = () => document.body.textContent!.replace(/\s+/g, ' ');
 it('shows a code for the camera and for the hand, until a device has used it', async () => {
   const { becomes } = await open({ devices: [], ways: [NETWORK, TAILSCALE] });
   expect(text()).toContain('192.168.1.20:8080. Not encrypted');
-  await press('Show a code');
-  expect(document.querySelector('[aria-label="Code for the camera of the phone"]')).not.toBeNull();
+  await press('Show code');
+  expect(document.querySelector('[aria-label="QR code"]')).not.toBeNull();
   expect(text()).toContain('ABCD-EFGH');
   await becomes({ devices: [PHONE], ways: [NETWORK, TAILSCALE] });
   expect(text()).toContain('iPhone');
   expect(text()).not.toContain('ABCD-EFGH');
-  expect(control('Show a code')).toBeTruthy();
+  expect(control('Show code')).toBeTruthy();
 });
 
 it('says that a code has ended', async () => {
   await open({ devices: [], ways: [NETWORK] }, { 'POST /api/devices/code': { code: 'ABCDEFGH', until: '2020-01-01T00:00:00Z' } });
-  await press('Show a code');
-  expect(text()).toContain('The code has ended');
+  await press('Show code');
+  expect(text()).toContain('The code has expired');
   expect(text()).not.toContain('ABCD-EFGH');
-  expect(control('Show a new code')).toBeTruthy();
+  expect(control('Show new code')).toBeTruthy();
 });
 
 it('uses another way to this computer', async () => {
   const { server } = await open({ devices: [], ways: [NETWORK, TAILSCALE] });
-  await press('Where you use it');
-  await press(/^Anywhere, over Tailscale/);
+  await press('Connect over');
+  await press(/^Tailscale/);
   expect(server.sent('PUT /api/devices/way')).toEqual([{ by: 'tailscale', address: '' }]);
   expect(text()).toContain('100.101.102.103:8080');
   expect(text()).not.toContain('Not encrypted');
@@ -62,27 +62,27 @@ it('uses another way to this computer', async () => {
 it('takes an address that the person has set up, and keeps what was typed when it is none', async () => {
   let answer: Said<'PUT /api/devices/way'> = new Refusal(400, 'This is not the address of a server.');
   const { server } = await open({ devices: [], ways: [NETWORK] }, { 'PUT /api/devices/way': () => answer });
-  await press('Where you use it');
-  await press(/^Your own address/);
+  await press('Connect over');
+  await press(/^Custom address/);
   // No code leads to an address that is not there yet.
-  expect(text()).not.toContain('Show a code');
-  await fill(field('Your own address'), 'board');
+  expect(text()).not.toContain('Show code');
+  await fill(field('Custom address'), 'board');
   await press('Save');
   expect(alerts()).toEqual(['The address was not saved. This is not the address of a server.']);
-  expect((field('Your own address') as HTMLInputElement).value).toBe('board');
+  expect((field('Custom address') as HTMLInputElement).value).toBe('board');
   answer = { devices: [], ways: [{ by: 'own', address: 'https://board.example.com', encrypted: true }, NETWORK] };
-  await fill(field('Your own address'), 'https://board.example.com');
+  await fill(field('Custom address'), 'https://board.example.com');
   await press('Save');
   expect(server.sent('PUT /api/devices/way').at(-1)).toEqual({ by: 'own', address: 'https://board.example.com' });
   expect(text()).toContain('board.example.com');
-  expect(control('Show a code')).toBeTruthy();
+  expect(control('Show code')).toBeTruthy();
 });
 
 it('says how others reach this computer when they cannot', async () => {
   await open({ devices: [], ways: [] });
-  expect(text()).toContain('Wallfacer listens only on this computer. Start it with -addr :8080');
-  expect(field('Your own address')).toBeTruthy();
-  expect(text()).not.toContain('Show a code');
+  expect(text()).toContain('Wallfacer only accepts connections from this computer. Start it with -addr :8080');
+  expect(field('Custom address')).toBeTruthy();
+  expect(text()).not.toContain('Show code');
 });
 
 it('removes a device once the person is sure', async () => {

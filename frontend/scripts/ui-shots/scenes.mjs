@@ -140,8 +140,8 @@ const CALENDARS = {
   accounts: [
     { id: 'a1', kind: 'address', name: 'Team', of: 'calendar.google.com', read_at: new Date(Date.now() - 3 * 60_000).toISOString(), calendars: [{ id: 'a1/1', name: 'Team', account: 'Team' }] },
     {
-      id: 'a2', kind: 'mac', name: 'Calendar of this Mac', read_at: new Date(Date.now() - 26 * 3_600_000).toISOString(),
-      problem: { account: 'a2', name: 'Calendar of this Mac', code: 'not_permitted', since: new Date(Date.now() - 25 * 3_600_000).toISOString() },
+      id: 'a2', kind: 'mac', name: 'Apple Calendar', read_at: new Date(Date.now() - 26 * 3_600_000).toISOString(),
+      problem: { account: 'a2', name: 'Apple Calendar', code: 'not_permitted', since: new Date(Date.now() - 25 * 3_600_000).toISOString() },
       calendars: [{ id: 'a2/1', name: 'Family', account: 'iCloud' }, { id: 'a2/2', name: 'Work', account: 'Exchange' }, { id: 'a2/3', name: 'Birthdays', account: 'Other', hidden: true }],
     },
     {
@@ -463,7 +463,7 @@ export const SCENES = {
   'task-detail': { at: task(TASK.signIn) },
   'task-activity': { at: task(TASK.signIn, 'activity') },
   'task-changes': { at: task(TASK.csv, 'changes'), before: withThreads, open: comment },
-  'task-comments': { at: task(TASK.csv, 'changes'), before: withThreads, open: (page) => page.getByText('With the agent').first().scrollIntoViewIfNeeded() },
+  'task-comments': { at: task(TASK.csv, 'changes'), before: withThreads, open: (page) => page.getByText('Sent').first().scrollIntoViewIfNeeded() },
   'task-preview': { at: task(TASK.running, 'preview'), open: appShows },
   'task-preview-phone': { at: task(TASK.running, 'preview'), open: steps(appShows, pressIfShown('Phone'), press('Output'), (page) => page.getByText('GET /api/week').first().waitFor()) },
   'task-preview-idle': { at: task(TASK.csv, 'preview'), open: (page) => page.getByText('make dev').waitFor() },
@@ -627,7 +627,7 @@ export const SCENES = {
   'settings-models-connected': { at: '/settings?tab=models', before: accounts(MARA, SIGNED_IN, { claude: { works: true }, cursor: { works: true } }) },
   'settings-models-failed': {
     at: '/settings?tab=models',
-    before: accounts(MARA, { by: 'shell' }, { claude: { works: false, answer: 'OAuth token has expired. Please obtain a new token or refresh your existing token.' }, others: { works: false, answer: 'The agent gave no answer within 3 min. Check its sign-in and the network, then try again.' } }),
+    before: accounts(MARA, { by: 'shell' }, { claude: { works: false, answer: 'OAuth token has expired. Please obtain a new token or refresh your existing token.' }, others: { works: false, answer: 'The agent did not respond within 3 min. Check its sign-in and the network, then try again.' } }),
   },
   'settings-models-none': { at: '/settings?tab=models', before: accounts(), open: press('Use an API key instead') },
   'settings-models-signing-in': { at: '/settings?tab=models', before: accounts({ state: 'waiting', by: undefined }) },

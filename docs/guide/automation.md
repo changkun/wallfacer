@@ -90,7 +90,7 @@ Settings › Execution has three numbers for it, which the environment can set t
 |---|---|---|---|
 | **Critics** | `WALLFACER_REVIEW_FORKS` | 1 | How many critics look at the change, each on its own. |
 | **Rounds** | `WALLFACER_REVIEW_ROUNDS` | 3 | An attack, an answer and a second look are three rounds. With fewer, the critic never sees the answer. |
-| **Tokens for a review** | `WALLFACER_REVIEW_COST_CAP` | 50000 | The review stops soon after it used this many. Tokens from the cache do not count. |
+| **Token limit** | `WALLFACER_REVIEW_COST_CAP` | 50000 | The review stops soon after it used this many. Tokens from the cache do not count. |
 
 These are the lowest useful values. More critics and rounds find more and cost more.
 
@@ -101,7 +101,7 @@ Some failures pass by themselves. Such a task is started again by itself, whethe
 | What the card says | Kind | Tried again |
 |---|---|---|
 | The agent stopped unexpectedly | `container_crash` | twice |
-| Could not be brought up to date with the base branch | `sync_error` | twice |
+| Could not update from the base branch | `sync_error` | twice |
 | The working copy could not be set up | `worktree_setup` | once |
 | The changes could not be committed | `commit_error` | no |
 | The agent did not respond | `silent` | no; the task waits for you |

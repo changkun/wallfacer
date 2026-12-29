@@ -37,7 +37,7 @@ const GROUPS = [
     ],
   },
   { name: 'Connections', entries: [entry('github', 'GitHub'), entry('linear', 'Linear'), entry('calendars', 'Calendars'), entry('organizations', 'Organizations')] },
-  { name: 'This computer', entries: [entry('devices', 'Other devices'), entry('recording', 'Recording'), entry('storage', 'Storage'), entry('backup', 'Backup'), entry('about', 'About')] },
+  { name: 'This computer', entries: [entry('devices', 'Devices'), entry('recording', 'Recording'), entry('storage', 'Storage'), entry('backup', 'Backup'), entry('about', 'About')] },
 ];
 const ENTRIES = GROUPS.flatMap((g) => g.entries);
 /** Names that links from elsewhere may still use. */

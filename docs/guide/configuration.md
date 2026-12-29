@@ -9,9 +9,9 @@ Open **Settings** from the menu at the bottom of the navigation or press `Cmd+,`
 ### Execution
 
 - **Automation**: the same switches as in the board's Automation menu. See [Automation](automation.md).
-- **Tasks at the same time** (1 or more): `WALLFACER_MAX_PARALLEL`. **Tests at the same time** (1 or more): `WALLFACER_MAX_TEST_PARALLEL`. A workspace can have numbers of its own.
+- **Parallel tasks** (1 or more): `WALLFACER_MAX_PARALLEL`. **Parallel tests** (1 or more): `WALLFACER_MAX_TEST_PARALLEL`. A workspace can have numbers of its own.
 - **Minutes between summaries** (0 to 120): how often a running task is summarized; 0 summarizes it only when it stops. `WALLFACER_OVERSIGHT_INTERVAL`.
-- **Keep it awake**: the computer does not go to sleep by itself while Wallfacer runs, so that agents work on while you are away. The screen can still turn off. A laptop that you close still sleeps, and so does a computer that you put to sleep yourself. It is on unless you switch it off; `WALLFACER_KEEP_AWAKE`. On Linux it needs GNOME or systemd, and outside GNOME the system can ask for your password when you put the computer to sleep yourself.
+- **Prevent sleep**: the computer does not go to sleep by itself while Wallfacer runs, so that agents work on while you are away. The screen can still turn off. A laptop that you close still sleeps, and so does a computer that you put to sleep yourself. It is on unless you switch it off; `WALLFACER_KEEP_AWAKE`. On Linux it needs GNOME or systemd, and outside GNOME the system can ask for your password when you put the computer to sleep yourself.
 - **Review**: how many critics look at a change, how many rounds they go, and how many tokens a review may use. See [Automation](automation.md).
 - **System prompts**: opens the editor described under [System prompt templates](#system-prompt-templates).
 - **Older tasks**: writes the titles or summaries that existing tasks lack, for as many tasks as chosen.
@@ -20,9 +20,9 @@ Open **Settings** from the menu at the bottom of the navigation or press `Cmd+,`
 
 Which models your agents use, and the accounts that have them.
 
-- **Model for work**: for tasks, chats and agents that have none of their own. Not set, it is the first account that is ready, in the order of the page, with the model that the account uses by default.
-- **Model for tests**: checks what a task has changed. Not set, it is the model of the task.
-- **Model for small things**: writes titles, summaries and commit messages. Not set, it is the small model of the account that the model for work belongs to: Haiku for Claude, GPT-6 Luna for OpenAI. For Cursor and other providers, and for an account with an address of your own, it is the model for work.
+- **Default model**: used for tasks, chats and agents without a model of their own. If not set, Wallfacer uses the default model of the first connected account on the page.
+- **Test model**: tests the changes of a task. If not set, it is the model of the task.
+- **Small model**: writes titles, summaries and commit messages. If not set, it is the small model of the account that the default model belongs to: Haiku for Claude, GPT-6 Luna for OpenAI. For Cursor and other providers, and for an account with its own base URL, it is the default model.
 
 An agent with a model of its own always uses it. Otherwise the model of the task or chat counts, and then the one here.
 
@@ -83,9 +83,9 @@ Then press the logo wherever you choose a model, open **Other providers** and en
 
 Connectors that your organization has set up at claude.ai are there only with a sign-in of Claude Code. Sign in under **Models** with the account of your subscription, remove a saved token or key there, and check the connections with `/mcp` in `claude`. API keys and tokens from `claude setup-token` do not give access to connectors. The restrictions that your organization has set for tools still hold. See [Claude's guide to connectors](https://code.claude.com/docs/en/mcp#use-mcp-servers-from-claudeai).
 
-#### Where keys are kept
+#### Key storage
 
-Under **Keys**, **Where keys are kept** offers the settings file, which is the first setting, and the **Keyring of this computer**. A change moves the saved keys and tokens. With the keyring, `.env` keeps only `WALLFACER_SECRET_STORE=keyring` and a reference in `WALLFACER_SECRET_BUNDLE`; the other settings stay in the file. The sign-ins that programs keep themselves, and the sign-in to a server, are stored elsewhere.
+Under **Keys**, **Key storage** offers the settings file, which is the first setting, and the **System keyring**. A change moves the saved keys and tokens. With the keyring, `.env` keeps only `WALLFACER_SECRET_STORE=keyring` and a reference in `WALLFACER_SECRET_BUNDLE`; the other settings stay in the file. The sign-ins that programs keep themselves, and the sign-in to a server, are stored elsewhere.
 
 The keyring has to be unlocked when you save a key and whenever an agent starts. On Linux it needs a running Secret Service and a session bus. If a key cannot be read, no agent starts and the reason is shown; Wallfacer does not fall back to the file.
 
@@ -95,7 +95,7 @@ To move the keys back into `.env`, choose **Settings file** while the keyring ca
 
 - **Theme**: Light, Dark, or System (as the computer is). The menu at the bottom of the navigation has the same choice; it is stored at `wallfacer-theme` in browser storage.
 - **Colors**: named palettes for the whole console, in both themes. `Graphite`, the default, has greys only. `Midnight` has a dark blue sidebar and `Wine` a dark red one. Stored at `wallfacer-palette`; the choice is per browser.
-- **Send a message with**: the key that sends in a chat, Enter or `Cmd+Enter` (`Ctrl+Enter` outside macOS). `Shift+Enter` begins a new line, and so does Enter alone when it does not send. Stored at `wallfacer-chat-send-mode`.
+- **Send messages with**: the key that sends in a chat, Enter or `Cmd+Enter` (`Ctrl+Enter` outside macOS). `Shift+Enter` begins a new line, and so does Enter alone when it does not send. Stored at `wallfacer-chat-send-mode`.
 
 ### Notifications
 
@@ -142,9 +142,9 @@ Connects your GitHub account. No other sign-in is needed for it.
 
 **Disconnect** deletes the connection from this computer. The app stays allowed on GitHub until you remove it on the page that is offered then.
 
-What Wallfacer does on GitHub carries your name, and it reaches only what both you and the app may reach. The connection is kept where the [API keys](#where-keys-are-kept) are, in the keyring or in the file `github.secret`. Agents do not get it.
+What Wallfacer does on GitHub carries your name, and it reaches only what both you and the app may reach. The connection is kept where the [API keys](#key-storage) are, in the keyring or in the file `github.secret`. Agents do not get it.
 
-**App on GitHub** is for a GitHub Enterprise Server, and for an app of your own. **Register an app** opens the form on GitHub with the permissions filled in. After you have saved it there:
+**GitHub app** is for a GitHub Enterprise Server, and for an app of your own. **Create app** opens the form on GitHub with the permissions filled in. After you have saved it there:
 
 1. Switch on **Enable Device Flow** in the settings of the app. Keep **Expire user authorization tokens** on.
 2. Enter its **Client ID** here, and what follows `/apps/` in the address of the app as its name.
@@ -158,10 +158,10 @@ Another app needs a new connection. An app that was registered before Wallfacer 
 
 Connects your account in Linear, so that a new task can begin with [an issue](board.md#a-task-from-an-issue) of your teams.
 
-1. Press **Make a key in Linear**. It opens the page of your account there where you make a personal key. Let it read and write; with a key that only reads, issues are listed and stay open when the work lands.
+1. Press **Create a key in Linear**. It opens the page of your account there where you create a personal key. Let it read and write; with a key that only reads, issues are listed and stay open when the work lands.
 2. Enter the key and press **Connect**. Wallfacer tries the key at once and shows whose it is.
 
-Wallfacer sees the issues that you see, and what it closes carries your name. The key is kept where the [API keys](#where-keys-are-kept) are, in the keyring or in the file `linear.secret`, and is not shown again. Agents do not get it. A person has one key here, so the issues are those of one workspace of Linear.
+Wallfacer sees the issues that you see, and what it closes carries your name. The key is kept where the [API keys](#key-storage) are, in the keyring or in the file `linear.secret`, and is not shown again. Agents do not get it. A person has one key here, so the issues are those of one workspace of Linear.
 
 **Disconnect** deletes the key from this computer. It stays valid in Linear until you remove it there.
 
@@ -177,28 +177,28 @@ The organizations that this computer has joined, each with its server and as who
 
 - **Join** takes the address of a server. [Connecting to a server](plan.md#connecting-to-a-server) has the steps.
 - **Leave** disconnects this computer from one. You are still a member, and your workspaces stay.
-- **Connect to them** is on unless you switch it off. While it is off, nothing goes to any of them.
+- **Sync** is on by default. While it is off, nothing is sent to any of them.
 
 If Wallfacer was started with [`WALLFACER_COORDINATION_URL`](#operational) and has joined no organization, the switch is called **Share comments on specs**.
 
 ### Recording
 
-Who writes down what is said, when you [record a note](notes.md#recording) or [speak in place of typing](chat.md). It holds for all workspaces.
+How speech is transcribed when you [record a note](notes.md#recording) or [dictate a message](chat.md). The settings apply to all workspaces.
 
 | Choice | What it means |
 |---|---|
-| **Nobody yet** | The first setting. A recording is kept and can be written down later. Fields have no microphone. |
-| **This computer** | The program `whisper-cli` of [whisper.cpp](https://github.com/ggml-org/whisper.cpp) does it. Nothing of what is said leaves this computer. |
-| **A service** | Each recording is sent to a service, with the title of the note and the names of its people, which it needs to write them correctly. The voices of others are then with that company. |
+| **Off** | The default. Recordings are kept and can be transcribed later. Fields have no microphone. |
+| **This computer** | The program `whisper-cli` of [whisper.cpp](https://github.com/ggml-org/whisper.cpp) transcribes. Nothing leaves this computer. |
+| **Transcription service** | Each recording is sent to a service, with the title of the note and the names of its people, which it needs to write them correctly. The voices of others are then with that company. |
 
-For **This computer**, install the program, on macOS with `brew install whisper.cpp`, and download a model: a file whose name begins with `ggml-`. [The page of the models](https://huggingface.co/ggerganov/whisper.cpp) has them. A larger one makes fewer mistakes and takes longer. The list shows the models in `~/.cache/whisper.cpp`, in `~/whisper.cpp/models` and beside the program; **Another file** takes one from elsewhere.
+For **This computer**, install the program, on macOS with `brew install whisper.cpp`, and download a model: a file whose name begins with `ggml-`. [The page of the models](https://huggingface.co/ggerganov/whisper.cpp) has them. A larger one makes fewer mistakes and takes longer. The list shows the models in `~/.cache/whisper.cpp`, in `~/whisper.cpp/models` and beside the program; **Other file…** takes one from elsewhere.
 
-For **A service**, enter its address, the name of a model and your key. It can be OpenAI, Groq or any other with the same interface (`/v1/audio/transcriptions`), also one that you run yourself. The address begins with `https://`; with `http://` it can only be on this computer. The key is kept where the [API keys](#where-keys-are-kept) are and is not shown again. After a change of the address it has to be entered once more.
+For **Transcription service**, enter its address, the name of a model and your key. It can be OpenAI, Groq or any other with the same interface (`/v1/audio/transcriptions`), also one that you run yourself. The address begins with `https://`; with `http://` it can only be on this computer. The key is kept where the [API keys](#key-storage) are and is not shown again. After a change of the address it has to be entered once more.
 
-**Try it** records up to ten seconds and shows what was understood.
+**Record** under **Test** records up to 10 seconds and shows the transcription.
 
-- **Language**: found out by itself. Choose one when all speak the same; short sentences are understood better then.
-- **Keep the sound**: until it is written down, for 7 or 30 days, or until you delete it. It holds for what is recorded from then on.
+- **Language**: detected automatically. Choose one if everybody speaks the same language; short sentences are recognized better then.
+- **Keep recordings**: until transcribed, for 7 or 30 days, or until deleted. A change applies to new recordings. Recordings without a transcript are always kept.
 
 ### Storage
 
@@ -206,7 +206,7 @@ What the working copy of each task takes, the largest first. A press on a row op
 
 ### Backup
 
-Saves your tasks, notes, chats and settings in one file, when you press **Back up now** and, with **Every day**, once a day. Both use the folder that you choose here. [Backup](backup.md) says what is in it and how to put it back.
+Saves your tasks, notes, chats and settings in one file, when you press **Back up now** and, with **Daily backup**, once a day. Both use the folder that you choose here. [Backup](backup.md) says what is in it and how to put it back.
 
 ### About
 
@@ -214,7 +214,7 @@ The version, the address of this server, the source and the license; and, as of 
 
 When there is a newer version, the page names it, with a link to what is new and the command that installs it. The menu at the bottom of the navigation then has a dot and the row **Update to** with the version, which opens this page. Stop Wallfacer, run the command, and start Wallfacer again. On Windows, and when the program has another name than `wallfacer`, there is only the link: download the new version from that page and put it in the place of the old one.
 
-- **Look for new versions**: Wallfacer asks GitHub when it starts and then once a day which version is the newest. It sends nothing about you, your computer or the version that you have. While this is off, it does not ask, and no newer version is shown. It is on unless you switch it off; `WALLFACER_LOOK_FOR_UPDATES`. A development build never asks.
+- **Check for updates**: Wallfacer asks GitHub when it starts and then once a day which version is the newest. It sends nothing about you, your computer or the version that you have. While this is off, it does not ask, and no newer version is shown. It is on unless you switch it off; `WALLFACER_LOOK_FOR_UPDATES`. A development build never asks.
 
 ## System prompt templates
 
@@ -231,7 +231,7 @@ Built-in Go templates tell each agent what to do. There are eight. Settings → 
 | Plan, without specs | `spec_system_empty.tmpl` | Added to the plan while the workspace has no specs |
 | Plan, with specs | `spec_system_nonempty.tmpl` | Added to the plan once the workspace has specs |
 
-A changed prompt is a file with that name in `~/.wallfacer/prompts/`, whether it was changed in Settings or written by hand. The editor (`/api/system-prompts`) shows which prompts are changed, and refuses one that is not a valid template. **Restore the original** deletes the file.
+A changed prompt is a file with that name in `~/.wallfacer/prompts/`, whether it was changed in Settings or written by hand. The editor (`/api/system-prompts`) shows which prompts are changed, and refuses one that is not a valid template. **Reset to default** deletes the file.
 
 ## CLI reference
 
@@ -509,9 +509,9 @@ Agents get what is in the file and in the environment, except `WALLFACER_SERVER_
 
 | Variable | Description |
 |---|---|
-| `WALLFACER_MODEL` | Model for work: `opus`, `gpt-6.2-sol`, `ollama/qwen3-coder`, or the name of an account (`claude`, `openai`, `cursor`, `others`) for its default model. [Settings › Models](#models) sets this and the next two |
-| `WALLFACER_TEST_MODEL` | Model for tests; empty: that of the task |
-| `WALLFACER_SMALL_MODEL` | Model for titles, summaries and commit messages; empty: the small one of the same account (`haiku`, `gpt-6-luna`), or the one for work when it has none |
+| `WALLFACER_MODEL` | Default model: `opus`, `gpt-6.2-sol`, `ollama/qwen3-coder`, or the name of an account (`claude`, `openai`, `cursor`, `others`) for its default model. [Settings › Models](#models) sets this and the next two |
+| `WALLFACER_TEST_MODEL` | Test model; empty: that of the task |
+| `WALLFACER_SMALL_MODEL` | Model for titles, summaries and commit messages; empty: the small one of the same account (`haiku`, `gpt-6-luna`), or the default model when it has none |
 | `CLAUDE_CODE_OAUTH_TOKEN` | Claude OAuth token from `claude setup-token`; takes precedence over the API key |
 | `ANTHROPIC_API_KEY` | Anthropic API key |
 | `ANTHROPIC_AUTH_TOKEN` | Bearer token for a gateway. The page Settings does not show it |
@@ -600,8 +600,8 @@ With `-home` or `WALLFACER_HOME`, that folder takes the place of `~/.wallfacer`.
 | `~/.wallfacer/server-….secret` | The token for each of them, unless it is in the keyring |
 | `~/.wallfacer/calendars/` | Your events, what is planned for them, and what was read from connected calendars |
 | `~/.wallfacer/calendar-….secret` | The addresses of calendars and connections to Google, unless they are in the keyring |
-| `~/.wallfacer/recording.json` | Who writes down what is said, and how long sound is kept |
-| `~/.wallfacer/speech-service.secret` | The service that writes it down, with its key, unless it is in the keyring |
+| `~/.wallfacer/recording.json` | How recordings are transcribed, and how long they are kept |
+| `~/.wallfacer/speech-service.secret` | The transcription service, with its key, unless it is in the keyring |
 | `~/.wallfacer/backup.json` | The folder for [backups](backup.md), and how the last ones went |
 | `~/.wallfacer/before-restore-…/` | What a restored backup has replaced. You can delete it |
 | `~/.wallfacer/before-migration-…/` | What an [update](#after-an-update) has converted, as it was. You can delete it |

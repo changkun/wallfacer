@@ -14,13 +14,13 @@ const heard = ref('');
 const { state, seconds, press } = useDictation((text) => { heard.value = text; }, LONGEST);
 
 const says = computed(() => {
-  if (state.value === 'listening') return `Say something. It ends after ${LONGEST} seconds, or when you press Stop.`;
-  if (state.value === 'writing') return 'Writing down what you said…';
-  if (props.problem) return `${SPEECH_PROBLEM[props.problem]} Until that is changed, recordings are kept as they are.`;
-  if (!store.listen) return 'This browser gives no microphone to this page.';
-  return heard.value ? `“${heard.value}”` : 'Say a sentence and see what is understood. Nothing of it is kept.';
+  if (state.value === 'listening') return `Recording… Stops after ${LONGEST} seconds.`;
+  if (state.value === 'writing') return 'Transcribing…';
+  if (props.problem) return `${SPEECH_PROBLEM[props.problem]} Recordings are kept until then.`;
+  if (!store.listen) return 'No microphone access. Allow it in your browser settings.';
+  return heard.value ? `“${heard.value}”` : 'Record a sentence to test the transcription. It is not saved.';
 });
-const LABEL = { off: 'Try it', asking: 'Try it', listening: 'Stop', writing: 'Try it' };
+const LABEL = { off: 'Record', asking: 'Record', listening: 'Stop', writing: 'Record' };
 function begin() {
   if (state.value === 'off') heard.value = '';
   press();
@@ -28,7 +28,7 @@ function begin() {
 </script>
 
 <template>
-  <SettingsCard title="Does it work?">
+  <SettingsCard title="Test">
     <div class="row">
       <span class="row-main"><span class="try__says" :class="{ 'try__says--problem': problem }" role="status">{{ says }}</span></span>
       <span class="row-end">

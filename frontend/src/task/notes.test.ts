@@ -87,7 +87,7 @@ describe('the notes on a card', () => {
   });
 
   it('say how it ended', () => {
-    expect(notes({ status: 'failed', failure_category: 'timeout' })).toEqual(['err: Ran out of time']);
+    expect(notes({ status: 'failed', failure_category: 'timeout' })).toEqual(['err: Timed out']);
     expect(notes({ status: 'failed' })).toEqual(['err: Failed']);
     expect(notes({ status: 'cancelled' })).toEqual(['pub: Cancelled']);
     expect(notes({ status: 'waiting', failure_category: 'silent' })).toEqual(['warn: The agent did not respond']);

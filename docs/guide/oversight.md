@@ -18,7 +18,7 @@ Open the task on the [board](board.md). The tabs answer different questions:
 When an agent stops and the task waits for you, another agent reads its output and writes a summary of each phase of the work: what was done, which commands ran, which tools were used. A test gets a summary of its own.
 
 - A task that runs for long can be summarized while it works. **Minutes between summaries** under Settings › Execution says how often; 0 means only at the end.
-- A failed task gets no summary by itself. **Write missing summaries** under Settings › Execution writes them for all finished, waiting and failed tasks that have none.
+- A failed task gets no summary by itself. **Generate missing summaries** under Settings › Execution writes them for all finished, waiting and failed tasks that have none.
 - What the summarizing agent is told can be changed under Settings › Execution › **System prompts**, *Summarize a task*.
 
 ![An open task](images/task-detail.png)

@@ -6,7 +6,7 @@ defineProps<{ command: string }>();
 </script>
 
 <template>
-  <span class="command-line"><code>{{ command }}</code><CopyButton :text="command" label="Copy the command" /></span>
+  <span class="command-line"><code>{{ command }}</code><CopyButton :text="command" label="Copy command" /></span>
 </template>
 
 <style scoped>

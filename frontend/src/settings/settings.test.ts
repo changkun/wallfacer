@@ -43,30 +43,30 @@ export function field(label: string) {
 it('shows an error and no values when the settings cannot be loaded', async () => {
   let down = true;
   await open('/settings', { 'GET /api/env': () => (down ? new Refusal(500, 'The settings file cannot be read.') : ENV) });
-  expect(alerts()[0]).toContain('The other settings could not be loaded. The settings file cannot be read.');
+  expect(alerts()[0]).toContain('The settings could not be loaded. The settings file cannot be read.');
   expect(document.querySelector('input')).toBeNull();
   // The switches do not come from that file.
   expect(control('Implement')).toBeTruthy();
   down = false;
   await press('Try again');
-  expect(field('Tasks at the same time').value).toBe('7');
+  expect(field('Parallel tasks').value).toBe('7');
 });
 
 it('saves a number by itself when the person leaves the field', async () => {
   const { saved } = await open();
-  await fill(field('Tasks at the same time'), '9');
+  await fill(field('Parallel tasks'), '9');
   expect(saved()).toEqual([{ max_parallel_tasks: 9 }]);
   expect(document.body.textContent).toContain('Saved');
   // Leaving it again without a change sends nothing.
-  await fill(field('Tasks at the same time'), '9');
+  await fill(field('Parallel tasks'), '9');
   expect(saved()).toHaveLength(1);
 });
 
 it('keeps the computer awake or not, and says why it cannot', async () => {
   const { saved } = await open();
-  const keeps = () => control('Keep the computer awake').getAttribute('aria-checked');
+  const keeps = () => control('Prevent sleep').getAttribute('aria-checked');
   expect(keeps()).toBe('true');
-  await press('Keep the computer awake');
+  await press('Prevent sleep');
   expect(saved()).toEqual([{ keep_awake: false }]);
   expect(keeps()).toBe('false');
 });
@@ -75,17 +75,17 @@ it('leaves the switch off where the computer cannot be kept awake', async () => 
   await open('/settings', {
     'GET /api/env': { ...ENV, keep_awake: false }, 'PUT /api/env': new Refusal(503, 'This computer cannot be kept awake by Wallfacer.', 'settings_awake'),
   });
-  await press('Keep the computer awake');
-  expect(control('Keep the computer awake').getAttribute('aria-checked')).toBe('false');
+  await press('Prevent sleep');
+  expect(control('Prevent sleep').getAttribute('aria-checked')).toBe('false');
   expect(useToastStore().toasts.map((t) => t.message).join()).toContain('This computer cannot be kept awake by Wallfacer.');
 });
 
 it.each([
   ['Minutes between summaries', '500', 'Not saved. Enter a whole number from 0 to 120.'],
   ['Minutes between summaries', '-1', 'Not saved. Enter a whole number from 0 to 120.'],
-  ['Tasks at the same time', '0', 'Not saved. Enter a whole number of 1 or more.'],
-  ['Tasks at the same time', '2.7', 'Not saved. Enter a whole number of 1 or more.'],
-  ['Tasks at the same time', '', 'Not saved. Enter a whole number of 1 or more.'],
+  ['Parallel tasks', '0', 'Not saved. Enter a whole number of 1 or more.'],
+  ['Parallel tasks', '2.7', 'Not saved. Enter a whole number of 1 or more.'],
+  ['Parallel tasks', '', 'Not saved. Enter a whole number of 1 or more.'],
 ])('refuses %s "%s" beside the field and keeps what was typed', async (label, typed, says) => {
   const { saved } = await open();
   await fill(field(label), typed);
@@ -93,19 +93,19 @@ it.each([
   expect(field(label).value).toBe(typed);
   expect(saved()).toEqual([]);
   // The stored number takes the message away.
-  await fill(field(label), label.startsWith('Tasks') ? '7' : '0');
+  await fill(field(label), label.startsWith('Parallel') ? '7' : '0');
   expect(alerts()).toEqual([]);
 });
 
 it('says the range that the server names, and why another save failed', async () => {
   let answer = new Refusal(422, 'A number is outside the range of its setting.', 'settings_number_out_of_range', { field: 'max_parallel_tasks', min: 1, max: 40 });
   await open('/settings', { 'PUT /api/env': () => answer });
-  await fill(field('Tasks at the same time'), '50');
+  await fill(field('Parallel tasks'), '50');
   expect(alerts()).toEqual(['Not saved. Enter a whole number from 1 to 40.']);
   answer = new Refusal(500, 'The disk is full.');
-  await fill(field('Tasks at the same time'), '30');
+  await fill(field('Parallel tasks'), '30');
   expect(alerts()).toEqual(['Not saved. The disk is full.']);
-  expect(field('Tasks at the same time').value).toBe('30');
+  expect(field('Parallel tasks').value).toBe('30');
 });
 
 it('says how many titles and summaries are being written, and asks for as many as chosen', async () => {
@@ -113,20 +113,20 @@ it('says how many titles and summaries are being written, and asks for as many a
     'POST /tasks/generate-titles': { queued: 2, total_without_title: 2, task_ids: [] },
     'POST /tasks/generate-oversight': { queued: 5, total_without_oversight: 12, task_ids: [] },
   });
-  await press('Write missing titles');
-  await press('Write missing summaries: for how many tasks');
+  await press('Generate missing titles');
+  await press('Generate missing summaries: number of tasks');
   await press('5 tasks');
-  await press('Write missing summaries');
+  await press('Generate missing summaries');
   expect(server.sent('POST /tasks/generate-titles')).toEqual([{ limit: 10 }]);
   expect(server.sent('POST /tasks/generate-oversight')).toEqual([{ limit: 5 }]);
   expect(useToastStore().toasts.map((t) => t.message)).toEqual([
-    'Titles are being written for 2 tasks.', 'Summaries are being written for 5 of 12 tasks.',
+    'Titles are being generated for 2 tasks.', 'Summaries are being generated for 5 of 12 tasks.',
   ]);
 });
 
 it('opens the system prompts', async () => {
   await open();
-  await press('Edit the system prompts');
+  await press('Edit system prompts');
   expect(useUiStore().showSystemPrompts).toBe(true);
 });
 
@@ -189,7 +189,7 @@ it('sets the key that sends a chat message', async () => {
   await press('Ctrl+Enter');
   expect(control('Ctrl+Enter').getAttribute('aria-pressed')).toBe('true');
   expect(useChatPrefs().sendWith).toBe('cmd-enter');
-  expect(document.body.textContent).toContain('Enter begins a new line');
+  expect(document.body.textContent).toContain('Enter starts a new line');
 });
 
 it('says what runs and where, and that no agent is started while starting them fails', async () => {
@@ -204,7 +204,7 @@ it('says what runs and where, and that no agent is started while starting them f
   expect(text).toContain('v1.2.3');
   expect(text).toContain(window.location.origin);
   expect(text).toContain('3 waiting, 2 done');
-  expect(text).toContain('Starting one failed 5 times in a row.');
+  expect(text).toContain('Starting an agent failed 5 times in a row.');
 });
 
 it('names the license and the owner in a row each', async () => {
@@ -228,12 +228,12 @@ it('plays the logo each time it is pressed', async () => {
 
 it('leaves out nothing silently when the state of the server cannot be read', async () => {
   await open('/settings?tab=about', { 'GET /api/debug/runtime': new Refusal(500, 'No answer.') });
-  expect(alerts()[0]).toContain('The state of the server could not be read. No answer.');
+  expect(alerts()[0]).toContain('The status could not be loaded. No answer.');
 });
 
 it('saves with the Enter key', async () => {
   const { saved } = await open();
-  const input = field('Tests at the same time');
+  const input = field('Parallel tests');
   input.value = '4';
   input.dispatchEvent(new Event('input', { bubbles: true }));
   await key(input, 'Enter');

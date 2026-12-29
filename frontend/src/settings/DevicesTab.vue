@@ -21,23 +21,23 @@ const dialog = useDialogStore();
 const removing = useAction(async (one: OtherDevice) => {
   await call('DELETE /api/devices/{id}', { id: one.id });
   await devices.reload();
-}, { failed: 'The device is still connected.', key: (one) => one.id });
+}, { failed: 'The device was not removed.', key: (one) => one.id });
 async function remove(one: OtherDevice) {
   const sure = await dialog.confirm({
-    title: `Remove the ${one.name}?`, message: 'It is shut out at once. To use it again, connect it with a new code.', confirmLabel: 'Remove', danger: true,
+    title: `Remove the ${one.name}?`, message: 'It loses access immediately. Use a new code to connect it again.', confirmLabel: 'Remove', danger: true,
   });
   if (sure) await removing.run(one);
 }
 </script>
 
 <template>
-  <LoadState v-slot="{ value: found }" :of="devices" failed="The other devices could not be loaded.">
+  <LoadState v-slot="{ value: found }" :of="devices" failed="The devices could not be loaded.">
     <ConnectDevice :found="found" @chosen="devices.data.value = $event" />
-    <SettingsCard v-if="found.devices.length" title="Connected">
+    <SettingsCard v-if="found.devices.length" title="Connected devices">
       <div v-for="one in found.devices" :key="one.id" class="row">
         <span class="row-main">
           <span class="row-title">{{ one.name }}</span>
-          <span class="row-help">Since {{ date(one.added, now) }} · used {{ ago(one.seen, now) }}</span>
+          <span class="row-help">Added {{ date(one.added, now) }} · last used {{ ago(one.seen, now) }}</span>
         </span>
         <span class="row-end"><button type="button" class="btn quiet danger" :aria-label="`Remove the ${one.name}`" :disabled="removing.busy(one.id)" @click="remove(one)">Remove</button></span>
       </div>

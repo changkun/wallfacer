@@ -19,19 +19,19 @@ useOrganizationsNow();
 const has = (o: OrganizationHere) => workspaces.workspaces.filter((w) => w.organization === o.id).length;
 const about = (o: OrganizationHere) => [shortAddress(o.server), o.person, plural(has(o), 'workspace')].filter(Boolean).join(' · ');
 const PROBLEM: Partial<Record<OrganizationHere['state'], string>> = {
-  'signed-out': 'Not connected: this computer cannot read what it needs to sign in. Join it again.',
-  refused: 'Not connected: the server no longer knows this computer. Join it again.',
+  'signed-out': 'Disconnected. The sign-in is missing on this computer. Join again.',
+  refused: 'Disconnected. This computer was removed on the server. Join again.',
 };
 
-const connecting = useAction((on: boolean) => organizations.connect(on), { failed: 'Nothing has changed.' });
+const connecting = useAction((on: boolean) => organizations.connect(on), { failed: 'The setting was not saved.' });
 const leaving = useAction((o: OrganizationHere) => organizations.leave(o.id), {
-  failed: 'This computer has not left.', key: (o) => o.id,
-  done: (told, o) => (told ? '' : `This computer has left ${o.name}, but the server could not be told. Disconnect it there too, under Account.`),
+  failed: 'The organization was not left.', key: (o) => o.id,
+  done: (told, o) => (told ? '' : `Left ${o.name}, but the server could not be reached. Remove this computer there, under Account.`),
 });
 async function leave(o: OrganizationHere) {
   const sure = await dialog.confirm({
-    title: `Leave ${o.name} with this computer?`,
-    message: `Its boards, rules and comments no longer come here, and nothing goes there. ${has(o) ? 'Its workspaces stay here and are only yours, until this computer joins it again. ' : ''}You are still a member.`,
+    title: `Leave ${o.name}?`,
+    message: `This computer stops syncing boards, rules and comments. ${has(o) ? 'The workspaces stay here, without the team. ' : ''}You are still a member.`,
     confirmLabel: 'Leave',
     danger: true,
   });
@@ -55,11 +55,11 @@ async function leave(o: OrganizationHere) {
       </div>
       <div class="row">
         <span class="row-main">
-          <span class="row-title">{{ here.organizations.length ? 'Connect to them' : 'Share comments on specs' }}</span>
-          <span class="row-help">{{ here.organizations.length ? 'Off, nothing goes there and nothing comes from there.' : 'With everybody who can read the repository, over the server that this Wallfacer was started with.' }}</span>
+          <span class="row-title">{{ here.organizations.length ? 'Sync' : 'Share comments on specs' }}</span>
+          <span class="row-help">{{ here.organizations.length ? 'Boards, rules and comments' : 'With everyone who can read the repository' }}</span>
         </span>
         <span class="row-end">
-          <AppSwitch :on="here.on" :label="here.organizations.length ? 'Connect to them' : 'Share comments on specs'" hide-label :busy="connecting.busy()" @change="connecting.run($event)" />
+          <AppSwitch :on="here.on" :label="here.organizations.length ? 'Sync' : 'Share comments on specs'" hide-label :busy="connecting.busy()" @change="connecting.run($event)" />
         </span>
       </div>
     </SettingsCard>

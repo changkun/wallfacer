@@ -30,30 +30,30 @@ async function later() {
 
 it('needs a folder before anything else', async () => {
   const { server } = await open();
-  expect([isOff('Back up now'), isOff('Every day')]).toEqual([true, true]);
-  await fill(field('Or enter its path'), '/Volumes/Safe');
+  expect([isOff('Back up now'), isOff('Daily backup')]).toEqual([true, true]);
+  await fill(field('Or enter a path'), '/Volumes/Safe');
   await press('Use');
   expect(server.sent('PATCH /api/backup')).toEqual([{ folder: '/Volumes/Safe' }]);
   expect(says()).toContain('/Volumes/Safe');
-  expect([isOff('Back up now'), isOff('Every day')]).toEqual([false, false]);
-  expect(says()).not.toContain('Or enter its path');
+  expect([isOff('Back up now'), isOff('Daily backup')]).toEqual([false, false]);
+  expect(says()).not.toContain('Or enter a path');
 
   await press('Change…');
-  await fill(field('Or enter its path'), '~/safe');
+  await fill(field('Or enter a path'), '~/safe');
   await press('Use');
   expect(says()).toContain('~/safe');
-  expect(says()).not.toContain('Or enter its path');
+  expect(says()).not.toContain('Or enter a path');
 });
 
 it('says beside the field why a folder is not taken, and keeps the one before', async () => {
   await open({ folder: '/Volumes/Safe' }, { 'PATCH /api/backup': new Refusal(422, 'This folder is part of what is saved. Choose one outside of it.') });
   await press('Change…');
-  await fill(field('Or enter its path'), '~/.wallfacer');
+  await fill(field('Or enter a path'), '~/.wallfacer');
   await press('Use');
   expect(alerts().join()).toContain('This folder is part of what is saved.');
   await press('Cancel');
   expect(says()).toContain('/Volumes/Safe');
-  expect(says()).not.toContain('Or enter its path');
+  expect(says()).not.toContain('Or enter a path');
 });
 
 it('makes a backup and shows it when it is there', async () => {
@@ -70,19 +70,19 @@ it('makes a backup and shows it when it is there', async () => {
 
 it('says why the last try failed, and when the last good one was', async () => {
   await open({ folder: '/Volumes/Safe', daily: true, fault: 'gone', failed_at: '2026-12-26T09:03:00Z', last: { ...MADE, file: '/Volumes/My disk/a.zip' } });
-  expect(says()).toMatch(/The last try failedThe folder is not there\. Connect its disk.*Last backup/);
+  expect(says()).toMatch(/Last backup failedThe folder is missing\. Connect its disk.*Last backup/);
   expect(says()).toContain('wallfacer restore "/Volumes/My disk/a.zip"');
 });
 
 it('switches the daily backup, and shows it off when that failed', async () => {
   const { server } = await open({ folder: '/Volumes/Safe' });
-  await press('Every day');
+  await press('Daily backup');
   expect(server.sent('PATCH /api/backup')).toEqual([{ daily: true }]);
-  expect(control('Every day').getAttribute('aria-checked')).toBe('true');
+  expect(control('Daily backup').getAttribute('aria-checked')).toBe('true');
 });
 
 it('shows a switch that was not saved as it was', async () => {
   await open({ folder: '/Volumes/Safe' }, { 'PATCH /api/backup': new Refusal(500, 'The change could not be saved.') });
-  await press('Every day');
-  expect(control('Every day').getAttribute('aria-checked')).toBe('false');
+  await press('Daily backup');
+  expect(control('Daily backup').getAttribute('aria-checked')).toBe('false');
 });

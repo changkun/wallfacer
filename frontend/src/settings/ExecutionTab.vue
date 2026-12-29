@@ -20,14 +20,14 @@ const { env, save } = useEnv();
 
 interface NumberRow { id: keyof EnvConfig; label: string; help: string; min: number; max?: number }
 const LIMITS: NumberRow[] = [
-  { id: 'max_parallel_tasks', label: 'Tasks at the same time', min: 1, help: 'A workspace can have a number of its own' },
-  { id: 'max_test_parallel_tasks', label: 'Tests at the same time', min: 1, help: 'Counted apart from the tasks' },
-  { id: 'oversight_interval', label: 'Minutes between summaries', min: 0, max: 120, help: '0: only when the task stops' },
+  { id: 'max_parallel_tasks', label: 'Parallel tasks', min: 1, help: 'Per workspace. Can be changed in the workspace settings.' },
+  { id: 'max_test_parallel_tasks', label: 'Parallel tests', min: 1, help: 'Counted separately from tasks' },
+  { id: 'oversight_interval', label: 'Minutes between summaries', min: 0, max: 120, help: '0 means only when the task stops' },
 ];
 const REVIEW: NumberRow[] = [
-  { id: 'review_forks', label: 'Critics', min: 1, help: 'Agents that look for faults in the change' },
-  { id: 'review_rounds', label: 'Rounds', min: 1, help: 'How often a critic and the author may answer each other' },
-  { id: 'review_cost_cap', label: 'Tokens for a review', min: 1, help: 'A review stops there without a result' },
+  { id: 'review_forks', label: 'Critics', min: 1, help: 'Agents that look for problems in a change' },
+  { id: 'review_rounds', label: 'Rounds', min: 1, help: 'Maximum replies between critic and author' },
+  { id: 'review_cost_cap', label: 'Token limit', min: 1, help: 'The review stops without a result when it is reached' },
 ];
 const keeping = useAction((on: boolean) => save({ keep_awake: on }), { failed: 'The setting was not saved.' });
 const saveNumber = (row: NumberRow) => (n: number) => save({ [row.id]: n });
@@ -46,7 +46,7 @@ async function summaries(limit: number) {
   <SettingsCard title="Automation">
     <AutomationSwitches v-if="workspace.state" />
   </SettingsCard>
-  <LoadState :of="env" failed="The other settings could not be loaded.">
+  <LoadState :of="env" failed="The settings could not be loaded.">
     <template #default="{ value }">
       <SettingsCard title="Limits">
         <NumberSetting v-for="row in LIMITS" :key="row.id" v-bind="row" :value="Number(value[row.id])" :save="saveNumber(row)" />
@@ -54,10 +54,10 @@ async function summaries(limit: number) {
       <SettingsCard title="Computer">
         <div class="row">
           <span class="row-main">
-            <span class="row-title">Keep it awake</span>
-            <span class="row-help">While Wallfacer runs. A closed laptop still sleeps.</span>
+            <span class="row-title">Prevent sleep</span>
+            <span class="row-help">While Wallfacer is running and the lid is open</span>
           </span>
-          <AppSwitch class="row-end" :on="value.keep_awake" label="Keep the computer awake" hide-label :busy="keeping.busy()" @change="keeping.run($event)" />
+          <AppSwitch class="row-end" :on="value.keep_awake" label="Prevent sleep" hide-label :busy="keeping.busy()" @change="keeping.run($event)" />
         </div>
       </SettingsCard>
       <SettingsCard title="Review">
@@ -65,24 +65,24 @@ async function summaries(limit: number) {
       </SettingsCard>
     </template>
   </LoadState>
-  <SettingsCard title="Agents’ instructions">
+  <SettingsCard title="Agents">
     <div class="row">
       <span class="row-main">
         <span class="row-title">System prompts</span>
-        <span class="row-help">What Wallfacer tells its agents</span>
+        <span class="row-help">Instructions for all agents</span>
       </span>
       <span class="row-end">
-        <button type="button" class="btn quiet" aria-label="Edit the system prompts" @click="ui.showSystemPrompts = true">Edit…</button>
+        <button type="button" class="btn quiet" aria-label="Edit system prompts" @click="ui.showSystemPrompts = true">Edit…</button>
       </span>
     </div>
   </SettingsCard>
   <SettingsCard v-if="workspace.state" title="Older tasks">
     <BackfillSetting
-      label="Write missing titles" help="For tasks that have none" :write="titles"
+      label="Generate missing titles" :write="titles"
       many="Titles" none="Every task has a title."
     />
     <BackfillSetting
-      label="Write missing summaries" help="For finished tasks that have none" :write="summaries"
+      label="Generate missing summaries" :write="summaries"
       many="Summaries" none="Every finished task has a summary."
     />
   </SettingsCard>

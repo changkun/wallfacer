@@ -49,7 +49,7 @@ const access = computed<Access | undefined>(() => {
   // Not every program takes the key of a terminal, and the server knows which do.
   return is.value?.by === 'shell' && !account.value?.ready ? 'none' : is.value?.by;
 });
-const looking = useAction(async () => { await Promise.all([config.load(), signingIn?.access.reload()]); }, { failed: 'The program was not looked for.', inline: true });
+const looking = useAction(async () => { await Promise.all([config.load(), signingIn?.access.reload()]); }, { failed: 'The check did not run.', inline: true });
 const state = computed(() => ACCOUNT_STATE[looking.busy() ? 'checking' : stateOf({
   account: account.value, access: access.value, elsewhere: elsewhere.value,
   signingIn: is.value?.state === 'waiting', testing: testing.busy() || saving.busy(), asking: !!signingIn && !is.value && !signingIn.access.error.value,
@@ -85,7 +85,7 @@ function discard() {
 }
 const removing = useAction(async (f: AccountField) => {
   const sure = await dialog.confirm({
-    title: `Remove the ${f.name} of ${name.value}?`, message: 'It is deleted from this computer. Agents then use what is left to get in.', confirmLabel: 'Remove', danger: true,
+    title: `Remove the ${f.name} of ${name.value}?`, message: 'It is deleted from this computer. Agents then use your other credentials, if there are any.', confirmLabel: 'Remove', danger: true,
   });
   if (!sure) throw new Dropped();
   await props.save({ remove: [f.id] });
@@ -100,9 +100,9 @@ const removing = useAction(async (f: AccountField) => {
 
     <div v-if="install" class="row">
       <span class="row-main">
-        <span class="row-title">{{ install.command || install.page ? `${install.name} is not on this computer` : account!.missing }}</span>
+        <span class="row-title">{{ install.command || install.page ? `${install.name} is not installed` : account!.missing }}</span>
         <CommandLine v-if="install.command" :command="install.command" />
-        <a v-if="install.page" class="link account-page" :href="install.page" target="_blank" rel="noopener">How {{ install.name }} is installed</a>
+        <a v-if="install.page" class="link account-page" :href="install.page" target="_blank" rel="noopener">Install {{ install.name }}</a>
         <span v-if="looking.error.value" class="row-help account-wrong" role="alert">{{ looking.error.value }}</span>
       </span>
       <span class="row-end"><button type="button" class="btn quiet at-end" :aria-label="`Check again for ${install.name}`" :disabled="looking.busy()" @click="looking.run()">Check again</button></span>
@@ -112,14 +112,14 @@ const removing = useAction(async (f: AccountField) => {
     />
     <AccountFields v-if="of.fields.length" v-model="drafts" :of="of" :env="env" :problem="problem" :removing="removing" :missing="!!install" />
     <div v-if="account?.reads" class="row">
-      <span class="row-help">Its agents can read files on this computer even while they only write up a note. They change none.</span>
+      <span class="row-help">These agents can always read files on this computer.</span>
     </div>
 
     <template v-if="changed" #foot>
       <button type="button" class="btn quiet at-edge" :aria-label="`Test ${name}`" :disabled="trying.busy() || saving.busy() || wrong" @click="trying.run()">Test</button>
       <div class="account-result">
         <span v-if="trying.busy()" class="state state-run pulse" role="status">Testing…</span>
-        <span v-else-if="found?.works" class="state state-ok" role="status">It works</span>
+        <span v-else-if="found?.works" class="state state-ok" role="status">Test passed</span>
         <span v-else-if="found" class="account-wrong" role="alert">The test failed. {{ found.answer }}</span>
         <span v-if="trying.error.value" class="account-wrong" role="alert">{{ trying.error.value }}</span>
         <span v-if="saving.error.value" class="account-wrong" role="alert">{{ saving.error.value }}</span>

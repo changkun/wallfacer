@@ -32,7 +32,7 @@ const starting = useAction(async () => {
 const canceling = useAction(async () => {
   await call('DELETE /api/calendars/connecting');
   await props.reload();
-}, { failed: 'The question is still open.' });
+}, { failed: 'The request was not cancelled.' });
 const wrong = computed(() => starting.error.value || (props.connecting?.problem ? `${props.failed} ${CALENDAR_PROBLEM[props.connecting.problem]}` : ''));
 </script>
 
@@ -41,7 +41,7 @@ const wrong = computed(() => starting.error.value || (props.connecting?.problem 
     <span class="row-main">
       <span class="row-title">{{ title }}</span>
       <span v-if="asks" class="row-help" role="status">
-        {{ kind === 'mac' ? 'macOS asks you now, in a window of its own. Allow full access there.' : 'Allow it on the page of Google, in a browser on this computer. Check every right that it lists.' }}
+        {{ kind === 'mac' ? 'Allow full access in the macOS dialog.' : 'Continue in a browser on this computer and select all permissions.' }}
       </span>
       <template v-else>
         <span v-if="wrong" class="row-help calendar-wrong" role="alert">{{ wrong }}</span>

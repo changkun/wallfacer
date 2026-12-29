@@ -23,23 +23,23 @@ it('lists what each task takes, and frees it', async () => {
   const { state, server } = await open({ copies: [copy('Export', { bytes: 2 * GB }), copy('Import', { here: false, bytes: 1024 })], others: 3 * GB }, {
     'DELETE /api/storage/Export': () => { state.is = { copies: [copy('Export', { here: false, bytes: 2048 })], others: 0 }; return { status: 'ok' }; },
   });
-  expect(text()).toContain('Working copies of tasks5 GB');
-  expect(text()).toContain('Exportshop · used 3d ago');
-  expect(text()).toContain('Importshop · used 3d ago · files deleted until they are needed');
-  expect(text()).toContain('In workspaces that are not open3 GB');
+  expect(text()).toContain('Working copies5 GB');
+  expect(text()).toContain('Exportshop · last used 3d ago');
+  expect(text()).toContain('Importshop · last used 3d ago · files deleted');
+  expect(text()).toContain('In other workspaces3 GB');
   expect(document.querySelectorAll('.btn')).toHaveLength(1);
-  await press('Free the space of Export');
+  await press('Free space: Export');
   expect(server.sent('DELETE /api/storage/Export')).toHaveLength(1);
   expect(text()).not.toContain('Free space');
-  expect(useToastStore().toasts.map((t) => t.message)).toEqual(['The files are deleted. They come back when the task goes on.']);
+  expect(useToastStore().toasts.map((t) => t.message)).toEqual(['Files deleted. They are restored when the task continues.']);
 });
 
 it('offers nothing for a task at work, and says why another one keeps its files', async () => {
   await open({ copies: [copy('Export', { status: 'in_progress' }), copy('Import')], others: 0 }, {
     'DELETE /api/storage/Import': new Refusal(409, 'An agent, a review or a preview works with the files of this task now.', 'task_files_in_use'),
   });
-  expect(document.querySelector('[aria-label="Free the space of Export"]')).toBeNull();
-  await press('Free the space of Import');
+  expect(document.querySelector('[aria-label="Free space: Export"]')).toBeNull();
+  await press('Free space: Import');
   expect(useToastStore().toasts.map((t) => t.message).join()).toContain('works with the files of this task now');
 });
 
@@ -65,5 +65,5 @@ it('shows the largest at first', async () => {
 
 it('says that there is nothing', async () => {
   await open({ copies: [], others: 0 });
-  expect(text()).toContain('No task has a working copy.');
+  expect(text()).toContain('No working copies.');
 });

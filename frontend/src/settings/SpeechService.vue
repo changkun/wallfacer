@@ -16,7 +16,7 @@ const isChanged = computed(() => typed.address.trim() !== props.service.address 
 const saving = useAction(() => props.changed(call('PUT /api/speech/service', {
   body: { address: typed.address.trim(), model: typed.model.trim(), ...(typed.key.trim() && { key: typed.key.trim() }) },
 })), { failed: 'The service was not saved.', inline: true });
-const forgetting = useAction(() => props.changed(call('DELETE /api/speech/service')), { failed: 'The service was not forgotten.' });
+const forgetting = useAction(() => props.changed(call('DELETE /api/speech/service')), { failed: 'The service was not removed.' });
 function discard() {
   reset();
   saving.clearError();
@@ -24,14 +24,14 @@ function discard() {
 </script>
 
 <template>
-  <SettingsCard title="The service">
+  <SettingsCard title="Transcription service">
     <template v-if="service.address" #state>
       <button type="button" class="btn quiet danger" :disabled="forgetting.busy()" @click="forgetting.run()">Forget it</button>
     </template>
     <label class="row row-stacks">
       <span class="row-main">
         <span class="row-title">Address</span>
-        <span class="row-help">OpenAI, Groq, or a program of your own with the same interface</span>
+        <span class="row-help">OpenAI, Groq or a compatible server</span>
       </span>
       <input v-model="typed.address" class="row-end field" type="text" inputmode="url" aria-label="Address" placeholder="https://api.openai.com" autocomplete="off" spellcheck="false">
     </label>

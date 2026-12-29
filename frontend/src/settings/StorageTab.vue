@@ -26,7 +26,7 @@ const isAtWork = (c: StoredCopy) => c.status === 'in_progress' || c.status === '
 const freeing = useAction(async (copy: StoredCopy) => {
   await call('DELETE /api/storage/{id}', { id: copy.task });
   await storage.reload();
-}, { failed: 'The files are still there.', done: () => 'The files are deleted. They come back when the task goes on.', key: (copy) => copy.task });
+}, { failed: 'The files were not deleted.', done: () => 'Files deleted. They are restored when the task continues.', key: (copy) => copy.task });
 
 const workspaces = useWorkspacesStore();
 const router = useRouter();
@@ -37,26 +37,26 @@ const opening = useAction(async (copy: StoredCopy) => {
 </script>
 
 <template>
-  <LoadState v-slot="{ value }" :of="storage" failed="What the tasks take could not be read.">
-    <SettingsCard title="Working copies of tasks">
+  <LoadState v-slot="{ value }" :of="storage" failed="Storage usage could not be loaded.">
+    <SettingsCard title="Working copies">
       <template #state><span class="storage-size">{{ bytes(total) }}</span></template>
       <div v-for="copy in shown" :key="copy.task" class="row clickable storage-row">
         <span class="row-main">
           <button type="button" class="row-title storage-open" :disabled="opening.busy()" @click="opening.run(copy)">{{ copy.title }}</button>
-          <span class="row-help">{{ copy.name }} · used {{ ago(copy.used_at, now) }}<template v-if="!copy.here"> · files deleted until they are needed</template></span>
+          <span class="row-help">{{ copy.name }} · last used {{ ago(copy.used_at, now) }}<template v-if="!copy.here"> · files deleted</template></span>
         </span>
         <span class="row-end">
-          <button v-if="copy.here && !isAtWork(copy)" type="button" class="btn quiet" :aria-label="`Free the space of ${copy.title}`" :disabled="freeing.busy(copy.task)" @click="freeing.run(copy)">Free space</button>
+          <button v-if="copy.here && !isAtWork(copy)" type="button" class="btn quiet" :aria-label="`Free space: ${copy.title}`" :disabled="freeing.busy(copy.task)" @click="freeing.run(copy)">Free space</button>
           <span class="storage-size">{{ bytes(copy.bytes) }}</span>
         </span>
       </div>
       <button v-if="copies.length > shown.length" type="button" class="row clickable" @click="all = true"><span class="row-title">Show all {{ copies.length }}</span></button>
       <div v-if="value.others" class="row">
-        <span class="row-main"><span class="row-title">In workspaces that are not open</span></span>
+        <span class="row-main"><span class="row-title">In other workspaces</span></span>
         <span class="row-end"><span class="storage-size">{{ bytes(value.others) }}</span></span>
       </div>
-      <p v-if="!total" class="row row-help">No task has a working copy.</p>
-      <template v-if="total" #foot>After 7 days without use, only the changes of a task are kept. Its files come back when it goes on.</template>
+      <p v-if="!total" class="row row-help">No working copies.</p>
+      <template v-if="total" #foot>Files are deleted after 7 days without use and restored when the task continues. Changes are kept.</template>
     </SettingsCard>
   </LoadState>
 </template>

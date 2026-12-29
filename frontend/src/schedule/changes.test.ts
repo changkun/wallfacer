@@ -183,8 +183,8 @@ test('an event of a calendar is deleted as it was when the person was asked', as
 });
 
 test.each([
-  ['with other people', { fixed: 'others' as const }, 'This event has other people in it. Change it in its calendar, which lets them know.'],
-  ['of a special kind', { fixed: 'special' as const }, 'This is a special kind of event, such as a birthday. Only its calendar can change it.'],
+  ['with other people', { fixed: 'others' as const }, 'This event has other participants. Edit it in its calendar, so that they are notified.'],
+  ['of a special kind', { fixed: 'special' as const }, 'Events such as birthdays can only be edited in their calendar.'],
 ])('an event %s says why it is not changed here, and leads to its calendar', async (_, over, sentence) => {
   await open([{ ...YOGA, id: undefined, ...over }]);
   await press(/Yoga/);

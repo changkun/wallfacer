@@ -32,7 +32,7 @@ const wrong = computed(() => {
   const signIn = props.signingIn;
   return signIn?.starting.error.value || signIn?.cancelling.error.value || signIn?.access.error.value
     || (is.value?.why ? `${is.value.why} Try again.` : '') || props.testing.error.value
-    || (checked.value?.works === false ? checked.value.answer || 'The agent gave no answer.' : '');
+    || (checked.value?.works === false ? checked.value.answer || 'The agent did not respond.' : '');
 });
 </script>
 
@@ -40,8 +40,8 @@ const wrong = computed(() => {
   <div class="row row-stacks access">
     <span class="row-main">
       <template v-if="waiting">
-        <span class="row-title" role="status">Sign in on the page that opened in your browser</span>
-        <span class="row-help access__command">No page? Run <code>{{ is!.command }}</code> in a terminal.<CopyButton :text="is!.command" label="Copy the command" /></span>
+        <span class="row-title" role="status">Continue in your browser</span>
+        <span class="row-help access__command">No page opened? Run <code>{{ is!.command }}</code> in a terminal.<CopyButton :text="is!.command" label="Copy command" /></span>
       </template>
       <template v-else>
         <span class="row-title access__uses">{{ uses.title }}</span>
@@ -55,7 +55,7 @@ const wrong = computed(() => {
     <span class="row-end">
       <button v-if="testable" type="button" class="btn quiet access__test" :class="{ 'at-end': !signingIn || !is || elsewhere }" :aria-label="`Test ${name}`" :disabled="testing.busy()" @click="testing.run()">Test</button>
       <template v-if="signingIn && is && !elsewhere">
-        <button v-if="waiting" type="button" class="btn quiet at-end" :disabled="signingIn.cancelling.busy()" @click="signingIn.cancelling.run()">Cancel the sign-in</button>
+        <button v-if="waiting" type="button" class="btn quiet at-end" :disabled="signingIn.cancelling.busy()" @click="signingIn.cancelling.run()">Cancel sign-in</button>
         <button
           v-else type="button" class="btn" :class="nobody ? 'sm' : 'quiet at-end'" :disabled="signingIn.starting.busy() || testing.busy()"
           @click="signingIn.starting.run()"

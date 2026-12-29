@@ -17,14 +17,14 @@ import { useUnsaved } from './unsaved';
 const emit = defineEmits<{ close: [] }>();
 
 const PROMPTS: Record<string, { label: string; when: string }> = {
-  task_prompt_refine: { label: 'Refine a prompt', when: 'Turns a short prompt into a full description of the task.' },
+  task_prompt_refine: { label: 'Refine a prompt', when: 'Turns a short prompt into a full task description.' },
   title: { label: 'Write a title', when: 'Names a task that was created without a title.' },
   test_verification: { label: 'Test a change', when: 'Checks the result of a task against its prompt and criteria.' },
-  conflict_resolution: { label: 'Resolve conflicts', when: 'Runs when a task cannot be rebased on the base branch without conflicts.' },
+  conflict_resolution: { label: 'Resolve conflicts', when: 'Runs when rebasing a task causes conflicts.' },
   commit_message: { label: 'Write a commit message', when: 'Runs when the changes of a task are committed.' },
   oversight: { label: 'Summarize a task', when: 'Writes the summary of what the agent did.' },
-  spec_system_empty: { label: 'Plan, without specs', when: 'Added to the plan while the workspace has no specs.' },
-  spec_system_nonempty: { label: 'Plan, with specs', when: 'Added to the plan once the workspace has specs.' },
+  spec_system_empty: { label: 'Plan, without specs', when: 'Added while the workspace has no specs.' },
+  spec_system_nonempty: { label: 'Plan, with specs', when: 'Added when the workspace has specs.' },
 };
 const labelOf = (name: string) => PROMPTS[name]?.label ?? name.replaceAll('_', ' ').replace(/^./, (c) => c.toUpperCase());
 
@@ -53,18 +53,18 @@ const saving = useAction(async (name: string) => {
   await prompts.reload();
   // What was typed meanwhile is a change of its own.
   if (draft.value === sent) draft.value = null;
-}, { failed: 'The prompt was not saved.', done: 'The prompt is saved. Agents that start from now on get it.', inline: true });
+}, { failed: 'The prompt was not saved.', done: 'Prompt saved. New agents use it.', inline: true });
 
 const restoring = useAction(async (name: string) => {
   await call('DELETE /api/system-prompts/{name}', { name });
   await prompts.reload();
   draft.value = null;
-}, { failed: 'The prompt was not restored.', done: 'The prompt is the original one again.', inline: true });
+}, { failed: 'The prompt was not reset.', done: 'Prompt reset to default.', inline: true });
 
 const lost = 'The changes to this prompt are lost.';
 useUnsaved(() => draft.value !== null, lost);
 const mayLeave = () => draft.value === null || dialog.confirm({
-  title: 'Leave without saving?', message: lost, confirmLabel: 'Leave', cancelLabel: 'Go on writing', danger: true,
+  title: 'Leave without saving?', message: lost, confirmLabel: 'Leave', cancelLabel: 'Keep editing', danger: true,
 });
 async function choose(name: string) {
   if (!(await mayLeave())) return;
@@ -75,7 +75,7 @@ async function choose(name: string) {
 }
 async function restore() {
   const sure = await dialog.confirm({
-    title: 'Restore the original?', message: `Your text for “${labelOf(current.value.name)}” is deleted.`, confirmLabel: 'Restore', danger: true,
+    title: 'Reset to default?', message: `Your text for “${labelOf(current.value.name)}” is deleted.`, confirmLabel: 'Reset', danger: true,
   });
   if (sure) await restoring.run(current.value.name);
 }
@@ -98,11 +98,11 @@ const error = computed(() => saving.error.value || restoring.error.value);
         <p class="prompts-when">{{ PROMPTS[current.name]?.when }}</p>
         <MarkdownField v-model="text" class="prompts-text" small :rows="16" :label="labelOf(current.name)" @keydown="onKeydown" />
         <p v-if="error" class="prompts-error" role="alert">{{ error }}</p>
-        <p v-if="folder && current.has_override" class="prompts-when">Your text is in {{ folder }}.</p>
+        <p v-if="folder && current.has_override" class="prompts-when">Saved in {{ folder }}</p>
       </template>
     </LoadState>
     <template #foot>
-      <button v-if="current?.has_override" type="button" class="btn ghost danger prompts-restore" :disabled="busy" @click="restore">Restore the original</button>
+      <button v-if="current?.has_override" type="button" class="btn ghost danger prompts-restore" :disabled="busy" @click="restore">Reset to default</button>
       <button type="button" class="btn" :disabled="draft === null || busy" @click="saving.run(current!.name)">{{ saving.busy() ? 'Saving…' : 'Save' }}</button>
     </template>
   </AppDialog>

@@ -6,8 +6,8 @@ Open **Settings** and choose **Calendars**. There are three ways to connect one:
 
 | Way | What you get | What it needs | Changing events |
 |---|---|---|---|
-| [Calendar of this Mac](#the-calendar-of-a-mac) | Everything in Apple's Calendar, which can be iCloud, Google and Exchange at once | A Mac, and your permission | Yes |
-| [Address of a calendar](#the-address-of-a-calendar) | One calendar | The address, from the calendar service | No |
+| [Apple Calendar](#the-calendar-of-a-mac) | Everything in Apple's Calendar, which can be iCloud, Google and Exchange at once | A Mac, and your permission | Yes |
+| [Calendar URL](#the-address-of-a-calendar) | One calendar | The address, from the calendar service | No |
 | [Google account](#a-google-account) | All calendars of the account | An app of your own at Google | In your own calendars, once you allow it |
 
 On a Mac the first one is the easiest. Elsewhere the address is less work than the Google account.
@@ -20,12 +20,12 @@ macOS names the program in which Wallfacer was started, for example Terminal, an
 
 | What the page says | What to do |
 |---|---|
-| macOS does not allow it, or only to add events | Open System Settings, Privacy & Security, Calendars, allow full access for the program, and connect again. macOS does not ask a second time by itself. |
-| There was no answer in time | The question was open for two minutes, or macOS did not show it. Connect again and look for the window behind the others. If there is none, start Wallfacer in Terminal, or use the address of the calendar. |
+| macOS denied access, or only allows adding events | Open System Settings, Privacy & Security, Calendars, allow full access for the program, and connect again. macOS does not ask a second time by itself. |
+| The request timed out | The question was open for two minutes, or macOS did not show it. Connect again and look for the window behind the others. If there is none, start Wallfacer in Terminal, or use the address of the calendar. |
 
 ## The address of a calendar
 
-Most calendar services can give out a calendar as an address in the iCalendar format. Copy it, paste it into **Address of a calendar** and press **Connect**.
+Most calendar services can give out a calendar as an address in the iCalendar format. Copy it, paste it into **Calendar URL** and press **Connect**.
 
 | Service | Where the address is |
 |---|---|
@@ -36,7 +36,7 @@ Most calendar services can give out a calendar as an address in the iCalendar fo
 
 If the address is missing in an account of a company or a school, its administrator may not allow it.
 
-**Whoever knows the address can read the calendar.** Wallfacer keeps it where your [API keys](configuration.md#where-keys-are-kept) are and shows only the name of the service. If it became known to others, have the service make a new one, and connect that.
+**Whoever knows the address can read the calendar.** Wallfacer keeps it where your [API keys](configuration.md#key-storage) are and shows only the name of the service. If it became known to others, have the service make a new one, and connect that.
 
 The address has to begin with `https://` or `webcal://`. A calendar on a server in your own network cannot be read, except one on this computer.
 
@@ -49,7 +49,7 @@ Wallfacer has no app of its own at Google yet, so this way needs one of yours. I
 3. Open **Google Auth platform**, enter a name for the app, and choose **External** as its audience if Google asks. Under **Audience**, add your own address to the **Test users**.
 4. Under **Data Access**, press **Add or remove scopes** and add the rights that the app may ask for: `calendar.calendarlist.readonly` and `calendar.events.readonly` for reading, and `calendar.events.owned` if you also want to change events.
 5. Under **Clients**, create a client of the type **Desktop app**.
-6. Enter its client ID and its client secret in Wallfacer under **App at Google**, and press **Save**.
+6. Enter its client ID and its client secret in Wallfacer under **Google app**, and press **Save**.
 7. Press **Connect** beside **Google account**, then **Open Google**, and check both rights that Google asks for. Use a browser on the computer on which Wallfacer runs.
 
 **While the app is in testing, Google ends each connection after 7 days**, and you have to connect again. Publish the app under **Audience** to keep the connections. Google then warns that it has not checked the app. It is your own, so you can go on.
@@ -59,7 +59,7 @@ Wallfacer has no app of its own at Google yet, so this way needs one of yours. I
 You can put new events into your calendars from the schedule, and change or delete those that are there. See [Schedule](schedule.md#changing-and-deleting) for how it is done.
 
 - **On a Mac** this works in every calendar that Apple's Calendar lets you change.
-- **With a Google account** Wallfacer can only read at first. The account then has a line **Only read** in the settings. Press **Allow changes…**, open Google and check all rights there. Google asks for the ones for reading again, because the new connection takes the place of the old one. If you say no, the calendars are read as before. An app that you made before this was possible needs the right `calendar.events.owned` under **Data Access** first.
+- **With a Google account** Wallfacer can only read at first. The account then has a line **Read-only** in the settings. Press **Allow changes…**, open Google and check all rights there. Google asks for the ones for reading again, because the new connection takes the place of the old one. If you say no, the calendars are read as before. An app that you made before this was possible needs the right `calendar.events.owned` under **Data Access** first.
 - **An address** only gives out a calendar. Nothing can be changed through it.
 
 Some events cannot be changed here, and say why:
@@ -76,7 +76,7 @@ Not shown are events that were cancelled and events that you declined. An event 
 
 ## How current it is
 
-Calendars are read every five minutes while the schedule is open or something is planned for one of their events within a day, and once an hour otherwise. **Read now** reads them at once. A calendar that you change on the schedule is read again right away. Wallfacer knows the events from yesterday until 60 days ahead.
+Calendars are read every five minutes while the schedule is open or something is planned for one of their events within a day, and once an hour otherwise. **Sync now** reads them at once. A calendar that you change on the schedule is read again right away. Wallfacer knows the events from yesterday until 60 days ahead.
 
 When a calendar cannot be read, the schedule and the settings say why, and the events that were read last stay.
 

@@ -123,7 +123,7 @@ test('what was changed in the task is not lost without a question', async () => 
   await fill(field('What the agent should do'), 'Repair it, and say why.');
   await press('Close');
   expect(document.body.textContent).toContain('Leave without adding the task?');
-  await press('Go on writing');
+  await press('Keep editing');
   expect(textIn(field('What the agent should do'))).toBe('Repair it, and say why.');
 });
 

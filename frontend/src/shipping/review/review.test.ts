@@ -163,7 +163,7 @@ test('agents read newer commits than the page shows', async () => {
 
 test.each([
   [aReading({ state: 'failed', problem: 'limit', findings: [], summary: '' }), 'It was not read. The agent is at its usage limit. Try again later. Read it again'],
-  [aReading({ problem: 'no_agent', refuted: 0 }), 'A job runs again after it failed. 2 faults found, now in your review. Nobody checked this a second time. The model for this is not ready. Choose another one in Settings > Models. Read it again'],
+  [aReading({ problem: 'no_agent', refuted: 0 }), 'A job runs again after it failed. 2 faults found, now in your review. Nobody checked this a second time. The model is not connected. Choose another one in Settings > Models. Read it again'],
   [aReading({ findings: [], refuted: 2 }), 'A job runs again after it failed. No faults found. 2 did not hold up when another agent checked.'],
 ])('how a reading ended', async (reading, want) => {
   server.answers({ 'GET /shipping/review/reading': { reading } });

@@ -44,14 +44,14 @@ export const ACCOUNTS: AccountSettings[] = [
   },
   {
     id: 'cursor',
-    program: { title: 'Uses the sign-in of Cursor CLI', begin: 'To sign in, run cursor-agent login in a terminal' },
-    fields: [{ id: 'cursor_api_key', label: 'API key', name: 'API key', help: 'From Cursor, under Settings, API Keys', kind: 'secret' }],
+    program: { title: 'Uses your Cursor CLI sign-in', begin: 'To sign in, run cursor-agent login in a terminal' },
+    fields: [{ id: 'cursor_api_key', label: 'API key', name: 'API key', help: 'From Cursor: Settings > API Keys', kind: 'secret' }],
   },
   {
     id: 'others',
     program: {
-      title: 'Uses the providers of OpenCode or Pi',
-      help: 'Google, xAI, models on this computer and many more. Choose a model as provider/model.',
+      title: 'Uses your OpenCode or Pi providers',
+      help: 'Google, xAI, local models and others. Enter models as provider/model.',
       begin: 'Sign in once in a terminal: opencode auth login, or /login in pi.',
     },
     fields: [],
@@ -69,7 +69,7 @@ export function changeOf(field: AccountField, env: EnvConfig, drafts: Drafts): s
 /** Why the text of a field cannot be used, or ''. */
 export function problemOf(field: AccountField, typed: string): string {
   if (!typed) return '';
-  if (/\s/.test(typed)) return { secret: 'A key has no spaces.', address: 'A URL has no spaces.' }[field.kind];
+  if (/\s/.test(typed)) return { secret: 'The key cannot contain spaces.', address: 'The URL cannot contain spaces.' }[field.kind];
   if (field.kind === 'address' && !/^https:\/\/[^/]/i.test(typed)) return 'Enter a URL that starts with https://.';
   return '';
 }

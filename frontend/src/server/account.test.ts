@@ -38,7 +38,7 @@ it('keeps the only way to sign in, and removes one of two', async () => {
 
 it('says that an account belongs to somebody else', async () => {
   await open('/account?failed=taken', ACCOUNT);
-  expect(alerts()).toEqual(['Somebody else already signs in with this account.']);
+  expect(alerts()).toEqual(['This account already belongs to another person.']);
 });
 
 it('disconnects a computer after a question', async () => {

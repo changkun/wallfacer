@@ -103,7 +103,7 @@ func TestConnect_TheMac(t *testing.T) {
 			}
 			synctest.Wait()
 		}
-		if got := accounts(t, a); len(got) != 1 || got[0].Name != "Calendar of this Mac" || got[0].Of != "" || got[0].Calendars[0].Account != "iCloud" {
+		if got := accounts(t, a); len(got) != 1 || got[0].Name != "Apple Calendar" || got[0].Of != "" || got[0].Calendars[0].Account != "iCloud" {
 			t.Errorf("got %+v", got)
 		}
 	})

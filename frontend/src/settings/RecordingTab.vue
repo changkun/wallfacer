@@ -28,12 +28,12 @@ const save = (body: BodyOf<'PATCH /api/speech'>) => changed(call('PATCH /api/spe
 const saving = useAction(save, { failed: 'The change was not saved.' });
 
 const MEANS: Record<SpeechBy, string> = {
-  nobody: 'The sound is kept and can be written down later',
-  program: 'The program whisper-cli. Nothing of what is said leaves this computer.',
-  service: 'Each recording is sent there, with the title of the note and the names of its people. Those who are recorded should know that.',
+  nobody: 'Recordings are kept and can be transcribed later',
+  program: 'Uses whisper-cli. Nothing leaves this computer.',
+  service: 'Sends each recording with the note title and the names of the participants. Let them know.',
 };
 const BY = Object.keys(MEANS) as SpeechBy[];
-const LANGUAGES = [{ value: '', label: 'Found out by itself' }, ...languages()];
+const LANGUAGES = [{ value: '', label: 'Detect automatically' }, ...languages()];
 const KEEP = (Object.keys(SOUND_KEEP) as SoundKeep[]).map((value) => ({ value, label: SOUND_KEEP[value] }));
 const chosen = ref<HTMLInputElement[]>([]);
 /** A choice that was not saved is not shown as if it were. */
@@ -46,7 +46,7 @@ async function choose(by: SpeechBy) {
 <template>
   <LoadState :of="settings" failed="The settings could not be loaded.">
     <template #default="{ value: now }">
-      <SettingsCard title="Who writes down what is said">
+      <SettingsCard title="Transcription">
         <label v-for="by in BY" :key="by" class="row speech-by">
           <input ref="chosen" type="radio" name="speech-by" :value="by" :checked="now.by === by" :disabled="saving.busy()" @change="choose(by)">
           <span class="row-main"><span class="row-title">{{ SPEECH_BY[by] }}</span><span class="row-help">{{ MEANS[by] }}</span></span>
@@ -60,16 +60,16 @@ async function choose(by: SpeechBy) {
         <div class="row">
           <span class="row-main">
             <span class="row-title">Language</span>
-            <span class="row-help">When all speak the same one, short sentences are understood better</span>
+            <span class="row-help">Choosing one improves accuracy</span>
           </span>
           <AppSelect class="row-end" aria-label="Language" :options="LANGUAGES" :model-value="now.language" :disabled="saving.busy()" @update:model-value="saving.run({ language: $event })" />
         </div>
         <div class="row">
           <span class="row-main">
-            <span class="row-title">Keep the sound</span>
-            <span class="row-help">From now on. What could not be written down is always kept.</span>
+            <span class="row-title">Keep recordings</span>
+            <span class="row-help">Recordings without a transcript are always kept.</span>
           </span>
-          <AppSelect class="row-end" aria-label="Keep the sound" :options="KEEP" :model-value="now.keep" :disabled="saving.busy()" @update:model-value="saving.run({ keep: $event })" />
+          <AppSelect class="row-end" aria-label="Keep recordings" :options="KEEP" :model-value="now.keep" :disabled="saving.busy()" @update:model-value="saving.run({ keep: $event })" />
         </div>
       </SettingsCard>
     </template>

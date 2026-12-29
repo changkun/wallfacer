@@ -28,7 +28,7 @@ const choosable = computed(() => calendars.value.length > 1 || calendars.value.s
 const onlyRead = computed(() => calendars.value.some((c) => c.only_read));
 const about = computed(() => {
   const { kind, name, of, reading, read_at } = props.account;
-  const read = reading ? 'Reading…' : read_at ? `Read ${ago(read_at, now.value)}` : 'Not read yet';
+  const read = reading ? 'Syncing…' : read_at ? `Synced ${ago(read_at, now.value)}` : 'Not synced yet';
   return [CALENDAR_KIND[kind], of !== name && of, read].filter(Boolean).join(' · ');
 });
 
@@ -45,7 +45,7 @@ const renaming = useAction(async (name: string) => {
 const removing = useAction(async () => {
   await call('DELETE /api/calendars/accounts/{id}', { id: props.account.id });
   await props.reload();
-}, { failed: 'The calendar is still connected.' });
+}, { failed: 'The calendar was not removed.' });
 
 async function choose(what: 'rename' | 'remove') {
   const { name } = props.account;
@@ -53,7 +53,7 @@ async function choose(what: 'rename' | 'remove') {
     const typed = (await dialog.prompt({ title: 'Rename', message: 'Name', initial: name, confirmLabel: 'Rename' }))?.trim();
     if (typed && typed !== name) await renaming.run(typed);
   } else if (await dialog.confirm({
-    title: `Remove “${name}”?`, message: 'Its events disappear here. In the calendar itself nothing changes.', confirmLabel: 'Remove', danger: true,
+    title: `Remove “${name}”?`, message: 'Its events are removed from Wallfacer. The calendar itself does not change.', confirmLabel: 'Remove', danger: true,
   })) await removing.run();
 }
 </script>
@@ -64,7 +64,7 @@ async function choose(what: 'rename' | 'remove') {
       <span class="row-title">{{ account.name }}</span>
       <span class="row-help">{{ about }}</span>
       <span v-if="account.problem" class="row-help calendar-account__wrong">
-        {{ CALENDAR_PROBLEM[account.problem.code] }} {{ account.read_at ? 'The events that were read last are still shown.' : '' }}
+        {{ CALENDAR_PROBLEM[account.problem.code] }} {{ account.read_at ? 'Showing events from the last sync.' : '' }}
       </span>
       <span v-if="choosable" class="calendar-account__list" role="group" :aria-label="`Calendars of “${account.name}”`">
         <AppSwitch
@@ -81,11 +81,11 @@ async function choose(what: 'rename' | 'remove') {
     </span>
   </div>
   <CalendarPermission
-    v-if="onlyRead" kind="google" title="Only read" available failed="Nothing has changed."
+    v-if="onlyRead" kind="google" title="Read-only" available failed="Access was not changed."
     :ask="() => call('POST /api/calendars/accounts/{id}/changes', { id: account.id })"
     button="Allow changes…" :label="`Allow changes: ${account.name}`" :connecting="connecting" :reload="reload"
   >
-    Lets you add and change events in your own calendars of “{{ account.name }}”. Google asks you once more.
+    Allow changes to add and edit events here. Google asks you to confirm.
   </CalendarPermission>
 </template>
 
