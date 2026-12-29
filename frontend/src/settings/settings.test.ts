@@ -161,10 +161,10 @@ it('says of which workspace the numbers of Analytics are, and asks for them agai
 
 it('opens the page an earlier link names, and keeps what is typed while another is looked at', async () => {
   await open('/settings?tab=sandbox');
-  await fill(field('Cursor API key'), 'key-1');
+  await fill(field('Token from claude'), 'token-1');
   await press('Execution');
   await press('Models');
-  expect(field('Cursor API key').value).toBe('key-1');
+  expect(field('Token from claude').value).toBe('token-1');
 });
 
 it('changes the theme and the colors at once, in the one place that keeps them', async () => {

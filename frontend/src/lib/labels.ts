@@ -104,6 +104,9 @@ export const ANSWER_PROBLEM: Record<AnswerProblem, string> = {
 /** Whose models agents run on. */
 export const ACCOUNT: Record<ModelAccount, string> = { claude: 'Claude', openai: 'OpenAI', cursor: 'Cursor', others: 'Other providers' };
 
+/** The subscriptions that Claude Code tells of, by the name it has for them. One that is new has none here. */
+export const PLAN: Record<string, string | undefined> = { free: 'Free', pro: 'Pro', max: 'Max', team: 'Team', enterprise: 'Enterprise' };
+
 export const ROLE: Record<Role, string> = { owner: 'Owner', member: 'Member' };
 
 /** What somebody said to an invitation. */

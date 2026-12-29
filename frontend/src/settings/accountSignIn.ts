@@ -11,8 +11,11 @@ import { useWhileSeen } from '../ui/whileSeen';
 
 const ASK_MS = 60_000;
 
-/** changed is called when the agents get in with something else than before. */
-export function useAccountSignIn(account: ModelAccount, changed: () => unknown) {
+/**
+ * changed is called when the agents get in with something else than before, and with true when
+ * somebody has just signed in, here or in a terminal.
+ */
+export function useAccountSignIn(account: ModelAccount, changed: (signedIn: boolean) => unknown) {
   const access = keepFresh(
     useResource((signal) => call('GET /api/auth/{account}/status', { account, signal })),
     (is) => is?.state === 'waiting',
@@ -20,11 +23,15 @@ export function useAccountSignIn(account: ModelAccount, changed: () => unknown) 
   // Somebody can sign in or out in a terminal, and comes back to this page.
   useWhileSeen(access.reload, ASK_MS);
 
-  let known: AccountSignIn['by'];
-  watch(() => access.data.value?.by, (by) => {
-    if (!by) return; // while somebody signs in
-    if (known && known !== by) void changed();
-    known = by;
+  let before: AccountSignIn | undefined; // while nobody was signing in
+  let waited = false;
+  watch(access.data, (is) => {
+    if (is?.state === 'waiting') waited = true;
+    if (!is?.by) return;
+    const signedIn = !!is.signed_in && (waited ? is.state === 'none' : !!before && !before.signed_in);
+    if (signedIn || (before && before.by !== is.by)) void changed(signedIn);
+    before = is;
+    waited = false;
   });
 
   const starting = useAction(async () => {
@@ -33,6 +40,7 @@ export function useAccountSignIn(account: ModelAccount, changed: () => unknown) 
   }, { failed: 'The sign-in did not start.', inline: true });
   const cancelling = useAction(async () => {
     await call('POST /api/auth/{account}/cancel', { account });
+    waited = false;
     await access.reload();
   }, { failed: 'The sign-in was not cancelled.', inline: true });
   return { access, starting, cancelling };

@@ -125,6 +125,10 @@ button {
 .btn.quiet.at-edge {
   margin-left: -8px;
 }
+/* And where it ends one, below something that ends at the same edge. */
+.btn.quiet.at-end {
+  margin-right: -9px;
+}
 /* A line of a list that begins something new. */
 .btn.quiet.block {
   justify-content: flex-start;
