@@ -123,7 +123,7 @@ func TestAtEvent_Prepare(t *testing.T) {
 	}
 	got := told()
 	wantTexts(t, got, "Planning: The brief is ready /notes/"+n.ID+"?tab=brief")
-	if len(got) == 1 && (got[0].Workspace != a.ws || got[0].Call != e.Call || !strings.Contains(got[0].Text, "60 minutes, ")) {
+	if len(got) == 1 && (got[0].Workspace != a.ws || got[0].Call != e.Call || !strings.Contains(got[0].Text, "In 60 minutes · ")) {
 		t.Errorf("the message is %+v", got[0])
 	}
 
