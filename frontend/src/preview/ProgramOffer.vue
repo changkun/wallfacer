@@ -2,9 +2,9 @@
 // How the app of the workspace starts, while nobody has said it: what its repositories
 // say, to take or to change, or the empty lines where they say nothing.
 import { computed, ref } from 'vue';
-import { api } from '../api/client';
-import type { AppProgram, FoundPrograms } from '../api/types.gen';
-import { inWorkspace, useOpenWorkspaceStore } from '../stores/openWorkspace';
+import type { AppProgram } from '../api/types.gen';
+import { call } from '../stores/call';
+import { useOpenWorkspaceStore } from '../stores/openWorkspace';
 import { useAction } from '../ui/action';
 import LoadState from '../ui/LoadState.vue';
 import { useResource } from '../ui/resource';
@@ -18,7 +18,7 @@ const props = defineProps<{
 
 const workspace = useOpenWorkspaceStore();
 const found = useResource(
-  async (signal) => (await api<FoundPrograms>('GET', inWorkspace('/previews/proposals'), undefined, signal)).programs,
+  async (signal) => (await call('GET /previews/proposals', { signal })).programs,
   { reloadOn: [() => workspace.foldersKey] },
 );
 const programs = computed(() => (found.data.value ?? []).map((f) => f.program));

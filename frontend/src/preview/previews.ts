@@ -2,10 +2,11 @@
 // tasks, and the one from its folders as they are. The stream of the tasks keeps them.
 import { defineStore } from 'pinia';
 import { ref, watch } from 'vue';
-import { api, ApiError } from '../api/client';
+import { ApiError } from '../api/client';
 import type { Preview, PreviewPhase, PreviewProgram } from '../api/types.gen';
 import { PREVIEW_END, PREVIEW_PHASE } from '../lib/labels';
-import { inWorkspace, useOpenWorkspaceStore } from '../stores/openWorkspace';
+import { call } from '../stores/call';
+import { useOpenWorkspaceStore } from '../stores/openWorkspace';
 
 export type Running = Preview;
 
@@ -22,13 +23,13 @@ export const usePreviews = defineStore('previews', () => {
   /** Starts it, or starts it again. */
   async function start(id: string, prepare = false) {
     try {
-      await api('POST', inWorkspace(`/previews/${id}`), { prepare });
+      await call('POST /previews/{of}', { of: id, body: { prepare } });
     } catch (e) {
       const names = e instanceof ApiError && e.details.running;
       throw Array.isArray(names) ? new Error(`${(e as Error).message} Running: ${names.join(', ')}.`) : e;
     }
   }
-  const stop = (id: string) => api('DELETE', inWorkspace(`/previews/${id}`));
+  const stop = (id: string) => call('DELETE /previews/{of}', { of: id });
   return { all, of, start, stop };
 });
 
