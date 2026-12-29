@@ -27,7 +27,7 @@ const { open, button, anchor } = useBarPanel(() => ({
     :class="{ on: open, 'automation--working': working, 'automation--stopped': stopped.size }" :title="says" :aria-label="says"
     aria-haspopup="dialog" :aria-expanded="open" @click="open = !open"
   ><AppIcon name="automation" /></button>
-  <AppPanel v-model:open="open" :anchor="anchor" label="Automation" align="end">
+  <AppPanel v-model:open="open" :anchor="anchor" label="Automation" align="end" to-look-at>
     <div class="automation-panel">
       <AutomationSwitches />
       <RouterLink to="/settings?tab=execution" @click="open = false">Automation settings</RouterLink>

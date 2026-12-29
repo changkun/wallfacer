@@ -146,6 +146,11 @@ describe('the automation', () => {
       expect((field('Label') as HTMLInputElement).value).toBe('agent');
     });
 
+    it('and opens no keyboard for the label while the person only looks', async () => {
+      await begin(labelled('agent', 'issues'), labelled(''));
+      expect(document.activeElement).toBe(document.querySelector('[role="dialog"]'));
+    });
+
     it('until the label is taken away', async () => {
       const server = await begin(labelled('agent', 'issues'), labelled(''));
       await fill(field('Label'), '');
