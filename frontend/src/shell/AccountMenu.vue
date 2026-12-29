@@ -1,5 +1,5 @@
 <script setup lang="ts">
-// The menu at the foot of the rail: Settings, Analytics, Docs and the theme, and the
+// The menu at the foot of the rail: Settings, Analytics, Docs, the shortcuts and the theme, and the
 // account where the server has a sign-in. It is there without one as well,
 // because it is the way to the settings.
 import { computed, ref, watch } from 'vue';
@@ -14,13 +14,16 @@ import { useLayer } from '../ui/layers';
 import { usePlace } from '../ui/place';
 import { hint } from '../ui/shortcuts';
 import { useWhileSeen } from '../ui/whileSeen';
+import { PHONE, useMedia } from '../lib/useSize';
 import { useAuthStore } from '../stores/auth';
 import { useConfigStore } from '../stores/config';
 import { useOpenWorkspaceStore } from '../stores/openWorkspace';
 import { THEMES, usePrefsStore } from '../stores/prefs';
+import { useUiStore } from '../stores/ui';
 import DeviceSignInModal from './DeviceSignInModal.vue';
 import { nameOf, standing } from './account';
 import { MENU_PAGES, pageOf } from './nav';
+import PageSign from './PageSign.vue';
 import { useSignIn } from './useSignIn';
 
 defineProps<{ collapsed: boolean }>();
@@ -29,6 +32,8 @@ const HOUR_MS = 3_600_000;
 const auth = useAuthStore();
 const config = useConfigStore();
 const prefs = usePrefsStore();
+const ui = useUiStore();
+const phone = useMedia(PHONE);
 const workspace = useOpenWorkspaceStore();
 const route = useRoute();
 const { theme } = storeToRefs(prefs);
@@ -69,6 +74,10 @@ async function switchTo(id: string) {
   if (under) close();
 }
 
+function showShortcuts() {
+  close();
+  ui.showShortcuts = true;
+}
 function start() {
   close();
   signIn.start();
@@ -92,7 +101,7 @@ function leave() {
       <span class="account-title">{{ me ? title : 'Settings' }}</span>
       <span v-if="me" class="account-line">{{ line }}</span>
     </template>
-    <span v-if="newer" class="nav-dot account-news" :title="news" />
+    <PageSign v-if="newer" class="account-news" :sign="{ text: news }" />
     <AppIcon v-if="!collapsed" name="chevron-up" :size="12" />
   </button>
 
@@ -125,6 +134,11 @@ function leave() {
           <kbd v-if="p.id === 'settings'" class="account-line">{{ hint('settings') }}</kbd>
           <SpentLately v-else-if="p.id === 'analytics' && workspace.id" class="account-line" />
         </RouterLink>
+        <button v-if="!phone" type="button" class="account-row" @click="showShortcuts">
+          <AppIcon name="keyboard" :size="14" />
+          <span class="account-title">Shortcuts</span>
+          <kbd class="account-line">{{ hint('help') }}</kbd>
+        </button>
         <!-- A link marks itself as the open page unless it is told not to. That is Settings here. -->
         <RouterLink v-if="newer" to="/settings?tab=about" class="account-row" :aria-current="undefined" @click="close">
           <AppIcon name="download" :size="14" />
@@ -190,11 +204,13 @@ function leave() {
 .account-button--fold > .account-news {
   top: 2px;
   right: 2px;
+  left: auto;
 }
 .account-button > .account-mark {
   margin-left: 0;
 }
-.account-button:is(:hover, .is-here, [aria-expanded='true']) > .account-mark {
+.account-button:hover > .account-mark,
+.account-button:is(.is-here, [aria-expanded='true']) > .account-mark {
   color: var(--ink);
 }
 .account-person {

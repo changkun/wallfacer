@@ -15,7 +15,6 @@ import BoardCards from './BoardCards.vue';
 import GroupControls from './GroupControls.vue';
 import type { Parts } from './parts';
 import { spentOn } from './spent';
-import { isLong } from './step';
 
 const props = defineProps<{ parts: Parts }>();
 const board = useBoardStore();
@@ -29,6 +28,8 @@ const shown = computed(() => groups.value.filter((g) => g.all.length || staying.
 const { turned: closed, turn } = useTurned();
 
 const actions = useTaskActions();
+/** Named by several words. */
+const isLong = (label: string) => label.length > 10;
 /** The buttons have one place in all lines, which is as wide as the longest needs. */
 const hasLongStep = computed(() => groups.value.some((g) => g.shown.some(({ task }) => {
   const main = task && mainActionFor(task);

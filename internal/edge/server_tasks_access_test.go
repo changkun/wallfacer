@@ -100,7 +100,6 @@ func TestRoutes_TasksOfAnotherPerson(t *testing.T) {
 		"Health":              {holds: waiting.String()},
 		"GetSpanStats":        {holds: "secret_phase"},
 		"GetRuntimeStatus":    {holds: "run:" + waiting.String()[:8]},
-		"GetStorage":          {holds: waiting.String()},
 		"ExplorerTaskPrompts": {holds: routine.String()},
 	}
 	// These answer about tasks too and have a test of their own.
@@ -128,10 +127,10 @@ func TestRoutes_TasksOfAnotherPerson(t *testing.T) {
 	withoutTasks := []string{
 		"GetFiles", "GetConfig", "ListWorkspaces", "GetWorkspace",
 		"ListAgents", "GetAgent", "ListFlows", "GetFlow", "ListDefinitionProblems",
-		"GetSpecTree", "SpecTreeStream", "StaleCandidates", "StreamComments", "ListOrganizations",
+		"GetSpecTree", "SpecTreeStream", "StaleCandidates", "SpecChanges", "StreamComments", "ListOrganizations",
 		"ListProjects", "ListNotes", "GetNote", "GetNoteTranscript", "PlayNoteSound", "ListPages", "ServePage", "ListDocs", "GetDoc", "SearchDocs", "ServeDocAsset",
 		"HandleTerminalWS", "GetAgentCommands", "GetChatStarts",
-		"GetShippingReleases", // which counts them only
+		"GetShippingReleases", "GetStorage", // which count them only
 		"FindHooks", "ListHookFiles", "FindPrograms", "GetIssueText", "GetShippingProposals", "GetRuleHolders", "ReleaseRuns", "ListReleasedHooks", "ServeReleasedHookOutput", "ShippingChecks", "ShippingCheckLog", "ShippingReviews", "PullToReview", "PullReading",
 		"GetEnvConfig", "ListSystemPrompts", "GetSystemPrompt", "ListDrawings", "GetDrawing",
 		"GitStatus", "GitStatusStream", "GitBranches", "GetLineQuestions",

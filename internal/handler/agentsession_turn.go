@@ -25,6 +25,7 @@ import (
 	"latere.ai/x/wallfacer/internal/shipping/shipchoice"
 	"latere.ai/x/wallfacer/internal/spec"
 	"latere.ai/x/wallfacer/internal/store"
+	"latere.ai/x/wallfacer/internal/whiteboard"
 )
 
 // agentStderrLogRunes bounds the stderr excerpt logged when an agent exits
@@ -58,6 +59,7 @@ type agentTurn struct {
 	workspaces []string
 	places     []spec.Place // of the specs of the workspace
 	pages      page.Folder
+	drawings   *whiteboard.Copy
 	usageKey   string // storage key of the group, which outlives a change of its folders
 	// lands says how the branch of a folder gets to others, as it is chosen now.
 	lands   func(ctx context.Context, folder string) shipchoice.Land
@@ -88,6 +90,7 @@ func (b *Board) answerMessage(ctx context.Context, t agentTurn) {
 // than the last one is asked with the conversation so far in the prompt, and so
 // is one that no longer knows the session, once more.
 func (h *Handler) askAgent(ctx context.Context, t agentTurn) {
+	defer t.takeDrawings()
 	session, err := t.conversation.LoadSession()
 	if err != nil {
 		slog.Warn("agent turn: read the stored session; starting a new one", "thread", t.threadID, "err", err)
@@ -117,6 +120,21 @@ func (h *Handler) askAgent(ctx context.Context, t agentTurn) {
 	}
 	h.bookReply(ctx, t, reply)
 	h.storeAgentReply(ctx, t, reply)
+}
+
+// takeDrawings gives the person what the agent has drawn, and says in the chat where the
+// person finds what they have drawn meanwhile.
+func (t agentTurn) takeDrawings() {
+	taken, err := t.drawings.Take()
+	if err != nil {
+		slog.Error("agent turn: a drawing that the agent has changed is not on the whiteboard", "thread", t.threadID, "folder", t.drawings.Dir(), "err", err)
+	}
+	for _, both := range taken.Beside {
+		t.append(t.note(fmt.Sprintf("Your changes to “%s” are in “%s”.", both.Name, both.Saved)))
+	}
+	for _, name := range taken.Broken {
+		t.append(t.note(fmt.Sprintf("The agent's change to “%s” cannot be opened. The drawing is as it was.", name)))
+	}
 }
 
 // storeStoppedReply keeps what the agent had said when the turn was stopped, and
@@ -239,11 +257,17 @@ func (t agentTurn) writable() []string {
 			folders = append(folders, place.Dir)
 		}
 	}
-	if err := t.pages.Make(); err != nil {
-		slog.Warn("agent turn: the agent may be unable to write a page", "thread", t.threadID, "err", err)
-		return folders
+	for _, own := range []interface {
+		Make() error
+		Dir() string
+	}{t.pages, t.drawings} {
+		if err := own.Make(); err != nil {
+			slog.Warn("agent turn: the agent may be unable to write a page or a drawing", "thread", t.threadID, "err", err)
+			continue
+		}
+		folders = append(folders, own.Dir())
 	}
-	return append(folders, t.pages.Dir())
+	return folders
 }
 
 // toldBy returns what the session has been told after a reply. One that failed may not have the

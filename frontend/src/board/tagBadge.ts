@@ -41,3 +41,6 @@ export function orderTags(tags: readonly string[]): RenderedTag[] {
 /** The tags that a card shows: the labels, a priority that stands out, and the impact where it decides the order. */
 export const cardTags = (tags: readonly string[], byImpact = false) => orderTags(tags)
   .filter((t) => t.kind === 'label' || t.tone || (byImpact && t.kind === 'impact'));
+
+/** The tag that a task is grouped by: its first that is a label and no priority or impact. */
+export const labelTag = (tags: readonly string[]) => orderTags(tags).find((t) => t.kind === 'label')?.rawTag ?? '';

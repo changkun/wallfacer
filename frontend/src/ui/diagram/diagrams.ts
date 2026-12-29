@@ -1,6 +1,6 @@
 // The diagrams in a text. The renderer in lib/markdown.ts puts the source of each into
-// `.mermaid-block > .mermaid-src`. It is drawn beside it, in the colors of the console, and the
-// stylesheet then hides the source. What cannot be drawn stays as its source.
+// `.mermaid-block > .mermaid-src`. It is drawn beside it, in the colors of the console, in place
+// of the source, which is only seen when it cannot be drawn.
 import { h, render } from 'vue';
 import DiagramInText from './DiagramInText.vue';
 import { draw, type Drawn, type Look } from './frames';
@@ -53,8 +53,32 @@ function themeConfig() {
   };
 }
 
+/** How large each diagram was by its source, so that it has its room before it is drawn again. */
+const sizes = new Map<string, Pick<Drawn, 'width' | 'height'>>();
+const sourceIn = (block: HTMLElement) => block.querySelector<HTMLElement>('.mermaid-src');
+function placeIn(block: HTMLElement): Element {
+  const there = block.querySelector('.mermaid-diagram');
+  if (there) return there;
+  const place = document.createElement('div');
+  place.className = 'mermaid-diagram';
+  block.append(place);
+  return place;
+}
+
+/** Puts a quiet box where the diagram will be. Mermaid takes a second to load, and the text below it stays where it is. */
+function keepRoom(block: HTMLElement) {
+  const source = sourceIn(block);
+  if (!source?.textContent) return;
+  source.hidden = true;
+  block.classList.add('mermaid-drawing');
+  block.setAttribute('aria-busy', 'true');
+  const size = sizes.get(source.textContent);
+  render(h('div', { class: 'mermaid-room', style: size && { width: `${size.width}px`, height: 'auto', aspectRatio: `${size.width} / ${size.height}` } }), placeIn(block));
+}
+
 async function drawIn(block: HTMLElement, canEnlarge: boolean): Promise<void> {
-  const code = block.querySelector('.mermaid-src')?.textContent;
+  const source = sourceIn(block);
+  const code = source?.textContent;
   if (!code) return;
   const pictures = block.dataset.pictures === 'any' ? 'any' : 'own';
   const look: Look = { theme: themeConfig(), ink: cssVar('--ink'), ground: cssVar('--bg') };
@@ -64,20 +88,20 @@ async function drawIn(block: HTMLElement, canEnlarge: boolean): Promise<void> {
   } catch (err) {
     console.error('a diagram was not drawn:', err);
   }
+  if (drawn) sizes.set(code, drawn);
+  source.hidden = !!drawn;
+  block.classList.remove('mermaid-drawing');
+  block.removeAttribute('aria-busy');
   block.classList.toggle('mermaid-rendered', !!drawn);
   block.classList.toggle('mermaid-error', !drawn);
-  let place = block.querySelector('.mermaid-diagram');
-  if (!place) {
-    place = document.createElement('div');
-    place.className = 'mermaid-diagram';
-    block.append(place);
-  }
-  render(drawn && h(DiagramInText, { shown: { drawn, pictures }, canEnlarge }), place);
+  render(drawn && h(DiagramInText, { shown: { drawn, pictures }, canEnlarge }), placeIn(block));
 }
 
 /** Draws the diagrams in a text that is on the page. */
 export async function enhanceMermaid(container: HTMLElement | null, { canEnlarge = true } = {}): Promise<void> {
-  for (const block of container?.querySelectorAll<HTMLElement>('.mermaid-block:not(.mermaid-rendered)') ?? []) await drawIn(block, canEnlarge);
+  const blocks = [...container?.querySelectorAll<HTMLElement>('.mermaid-block:not(.mermaid-rendered, .mermaid-drawing)') ?? []];
+  blocks.forEach(keepRoom);
+  for (const block of blocks) await drawIn(block, canEnlarge);
 }
 
 /** Draws every diagram on the page again, in the colors that it has now. */

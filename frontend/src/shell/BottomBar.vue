@@ -19,7 +19,7 @@ const ui = useUiStore();
 const branches = useBranchesStore();
 const signs = usePageSigns();
 /** The buttons for it are behind More. */
-const atMore = computed<Sign | undefined>(() => (branches.words ? { text: branches.words, tone: 'waits' } : undefined));
+const atMore = computed<Sign | undefined>(() => (branches.words ? { text: branches.words, waits: true } : undefined));
 
 const phone = useMedia(PHONE);
 const { up: keyboard } = useKeyboard();

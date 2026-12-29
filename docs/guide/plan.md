@@ -12,7 +12,7 @@ On the left is the list, on the right what is open: a spec, the roadmap of a fol
 
 - **The list** shows the roadmap and the specs of each folder of the workspace, below the [prompts of the tasks](#task-prompts) in the backlog. **New** in the top bar begins one in the chat. Find a spec by its title or path. The menu beside the search lists only the specs with one status. How they are arranged is chosen in [View](#showing-the-specs-your-way). In the list, the arrow keys move, Enter opens and Space selects. Drag the edge to change the width; draw it very narrow, or press the arrow at the top, to hide the list.
 - **A spec** starts with its title and one line: its status, what speaks against going on, if anything does, and the button for the next step. The text follows. **More** in the line shows its file, its task and pull request, the specs it depends on and the files it affects. The menu **⋯** in the top bar has the steps that are needed less often, such as **Break down** and **Archive**.
-- **The contents** of the text, and the comments on it, are in a column beside it. In a narrow window, each is behind a button above the text. The one for comments is there once there are some.
+- **The contents** of the text, and the comments on it, are in a column beside it. In a narrow window, the contents are behind a button in the top bar, and a comment opens below its lines when you press them. **Next comment** leads through all of them. On a phone, both are in the menu **⋯**.
 - **The chat** opens above the page with **c**. It knows which spec is open, so `/refine` or `/validate` mean that one.
 
 In a window narrower than 900 pixels, the list and the open page take turns: the arrow at the top left leads back to the list, and **Next steps** above the list to [what you can go on with](#what-comes-next).
@@ -26,7 +26,7 @@ In a workspace without specs, **New** opens the chat. While there are no tasks e
 | Arrangement | What it is |
 |---|---|
 | **List** | The list, with the open spec beside it. |
-| **Columns** | A card for each spec, in a column for each status. Press a card to open the spec; Back returns to the columns. A phone does not have this one. |
+| **Columns** | A card for each spec, in a column for each status that a spec has. Press a card to open the spec; Back returns to the columns. A phone does not have this one. |
 | **Map** | [The map](plan-map.md) of specs and tasks. |
 
 | Choice | What it does |
@@ -183,7 +183,7 @@ Such a spec is marked **Outdated**. Press **Code changed** on its page to see wh
 
 ## Comments
 
-Select some text of a spec and press **Comment**. The comment is beside the text, and **Send 1 comment** gives it to an agent, which changes the spec and answers below the comment. [Comments](comments.md) says how this goes.
+Select some text of a spec and press **Comment**. The comment is beside the text, or below its lines in a narrow window. **Send** gives all that are not sent to an agent, which changes the spec and answers below the comment. [Comments](comments.md) says how this goes.
 
 Comments are not kept in the repository. They are yours alone until you share them, and those on a spec [in the app](#where-specs-are) always are. A Wallfacer server then passes them on to everybody in your organization on it who works on the same repository, that is, who has a folder with the same git remote and can read the repository at its host. There is no public server, so somebody in your team has to [run one](#running-a-server).
 

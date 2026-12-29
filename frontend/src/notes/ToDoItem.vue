@@ -1,11 +1,12 @@
 <script setup lang="ts">
-// Something to do, as an agent took it from the note: a line of the text with Create at its
-// end. It opens to what is known about it. Once it is a task or a spec, the line has the state
+// Something to do, as an agent took it from the note: a line of the text, with what can be made
+// of it at its end. It opens to what is known about it. Once it is a task or a spec, the line has the state
 // of that and leads to it.
 import { computed, ref } from 'vue';
 import { RouterLink } from 'vue-router';
 import { useAction } from '../ui/action';
 import StateGlyph from '../ui/StateGlyph.vue';
+import CreateButton from './CreateButton.vue';
 import { useDraft } from './draft';
 import { useMade } from './made';
 import ProposalBody from './ProposalBody.vue';
@@ -39,7 +40,7 @@ const create = (kind: 'task' | 'spec') => (kind === 'spec' ? draft.askForSpec(pr
       </template>
       <template v-else>
         <button type="button" class="to-do__name" :aria-expanded="open" @click="open = !open">{{ proposal.title }}<span v-if="proposal.for" class="to-do__for"> For {{ proposal.for }}</span></button>
-        <button type="button" class="btn quiet" :aria-label="`Create ${proposal.kind}`" :title="`Create ${proposal.kind}`" :disabled="busy" @click="create(proposal.kind)">Create</button>
+        <CreateButton :kind="proposal.kind" :disabled="busy" @click="create(proposal.kind)" />
       </template>
     </div>
     <ProposalBody v-if="open && !made && !proposal.dismissed" :proposal="proposal" :busy="busy" @discuss="draft.discuss(note, proposal)" @dismiss="dismissing.run(true)" @create="create" />
@@ -54,10 +55,8 @@ const create = (kind: 'task' | 'spec') => (kind === 'spec' ? draft.askForSpec(pr
   position: relative;
   display: flex;
   align-items: center;
-  gap: 8px;
+  gap: 2px;
   min-height: max(32px, var(--touch));
-  margin: 0 -8px;
-  padding: 0 0 0 8px;
   border-radius: var(--r-sm);
 }
 .to-do__row:hover {
@@ -68,7 +67,7 @@ const create = (kind: 'task' | 'spec') => (kind === 'spec' ? draft.askForSpec(pr
   display: grid;
   flex: none;
   place-items: center;
-  width: 14px;
+  width: 20px;
   color: var(--ink-3);
 }
 .to-do__name {

@@ -12,6 +12,6 @@ const { save, busy } = useSaving(() => props.workspace);
 </script>
 
 <template>
-  <div><WorkspaceShipping :workspace="workspace" :open="workspaces.isActive(workspace.id)" @save="save" /></div>
+  <WorkspaceShipping :workspace="workspace" :open="workspaces.isActive(workspace.id)" @save="save" />
   <WorkspaceReview :workspace="workspace" :busy="busy" @save="save" />
 </template>

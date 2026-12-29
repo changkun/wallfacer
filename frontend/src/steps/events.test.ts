@@ -39,7 +39,13 @@ describe('the steps', () => {
       [{ pattern: 'TODO', path: 'src' }, { summary: 'TODO' }],
       // A tool of somebody else, by its first value.
       [{ channel: '', id: 7 }, { summary: '7' }],
-      [{ of: { a: 1 } }, { summary: '{"of":{"a":1}}' }],
+      ['{"path":"main.go"}', { summary: 'main.go', path: 'main.go' }],
+      ['[later] look again', { summary: '[later] look again' }],
+      // Never as data: of a list what is in it, or how much.
+      [{ of: { a: 1 } }, {}],
+      [{ questions: [{ header: '', question: 'Which port?' }] }, { summary: 'Which port?' }],
+      [{ todos: [{ content: 'Look' }, { content: 'Build' }] }, { summary: '2 items', counted: true }],
+      [{ ids: [], numbers: [[1]] }, { summary: '1 item', counted: true }],
       ['*** Begin Patch', { summary: '*** Begin Patch' }],
       [undefined, {}],
     ];
@@ -111,7 +117,7 @@ describe('what goes on', () => {
     expect(now(at(5, init))).toMatchObject({ what: 'Thinking', since: 5 });
     expect(now(at(5, init), at(9, uses('Read', { file_path: '/w/token.go' }, 'x')))).toMatchObject({ what: 'Reading token.go', since: 9 });
     expect(now(uses('Bash', { command: 'go test', description: 'Run the tests' }, 'x')).what).toBe('Run the tests');
-    expect(now(uses('TodoWrite', undefined, 'x')).what).toBe('Using TodoWrite');
+    for (const input of [undefined, { todos: [{ content: 'Look' }, { content: 'Build' }] }]) expect(now(uses('TodoWrite', input, 'x')).what).toBe('Using TodoWrite');
     expect(now(at(5, init), at(9, says('So')))).toMatchObject({ what: 'Writing', since: 9 });
     expect(now(at(5, init), at(9, { kind: 'result', text: 'Done.' }))).toMatchObject({ what: 'Finishing', since: 9 });
   });

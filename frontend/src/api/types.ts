@@ -13,7 +13,7 @@ export type {
   Project, Question, Remark, Requirement, Role, RoutineRun, Schedule, Sender, ServerSettings as ServerConfig,
   SharedBoardView, SharedRemark, SharedTask, SignInIdentity, SignInService,
   SlackConnection, SpanResult, SpecGroup, SpecHeader, SpecIndex, SpecNode, SpecProgress, SpecRefusal,
-  SpecStaleCandidate, SpecStatus, SpecTree, SpeechSettings, Storage, StoredCopy, Task, TaskCounts, TaskEvent,
+  SpecStaleCandidate, SpecStatus, SpecTree, SpeechSettings, Storage, Task, TaskCounts, TaskEvent,
   TaskEventsPage, TaskPage, TaskPromptEntry, TaskRecord, TaskStatus, TaskUsage, TeamBoardHere, TeamBoardNews,
   TeamBoardState, TeamPerson, TeamRules, TeamWorkspace, TeamWorkspaceGone, TouchedFile, TurnUsageRecord, WaitingChatMessage,
   Workspace, WorkspaceList, WorkspaceState,

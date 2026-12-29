@@ -621,6 +621,11 @@ var Routes = []Route{
 		Tags:        []string{"whiteboard"},
 	},
 	{
+		Method: http.MethodPost, Pattern: InWorkspace + "/whiteboards/{id}/beside", Name: "SaveDrawingBeside",
+		Description: "Save another version of a drawing as one of its own. Its name is that of the drawing with a number. If-Match names the version that it goes on from.",
+		Tags:        []string{"whiteboard"},
+	},
+	{
 		Method: http.MethodPatch, Pattern: InWorkspace + "/whiteboards/{id}", Name: "RenameDrawing",
 		Description: "Give a drawing another name.",
 		Tags:        []string{"whiteboard"},
@@ -1594,11 +1599,11 @@ var Routes = []Route{
 		Tags:        []string{"backup"},
 	}, {
 		Method: http.MethodGet, Pattern: "/api/storage", Name: "GetStorage",
-		Description: "What the working copies of the tasks take on the disk, the largest first.",
+		Description: "What the working copies of the tasks take on the disk, and how many tasks have files that can be deleted now.",
 		Tags:        []string{"tasks"},
 	}, {
-		Method: http.MethodDelete, Pattern: "/api/storage/{id}", Name: "FreeStorage",
-		Description: "Delete the files of the working copies of a task until something needs them again. What it has changed is kept.",
+		Method: http.MethodDelete, Pattern: "/api/storage", Name: "FreeStorage",
+		Description: "Delete the files of all working copies that nothing works with, until something needs them again. What the tasks have changed is kept.",
 		Tags:        []string{"tasks"},
 	}, {
 		Method: http.MethodGet, Pattern: "/api/github", Name: "GitHubConnection",

@@ -2,11 +2,12 @@
 // chat, and the person who is signed in.
 import type { RouteLocationRaw } from 'vue-router';
 import type { ServerConfig, Task } from '../api/types';
-import { GLYPH, TASK_STATUS } from '../lib/labels';
+import { GLYPH } from '../lib/labels';
 import { OPEN_CHAT, taskLink } from '../lib/links';
 import { isWorking } from '../lib/taskStatus';
 import { modelOfTask } from '../models/models';
 import { taskName } from '../task/dependencies';
+import { doingNow } from '../task/now';
 
 export interface PresenceEntry {
   id: string;
@@ -20,9 +21,7 @@ export interface PresenceEntry {
   kind: 'task' | 'chat' | 'self';
 }
 
-type Working = Pick<Task, 'id' | 'title' | 'prompt' | 'status' | 'is_test_run' | 'sandbox' | 'model_override' | 'environment'>;
-
-const doing = (task: Working) => (task.is_test_run ? 'Testing' : TASK_STATUS[task.status].label);
+type Working = Pick<Task, 'id' | 'title' | 'prompt' | 'status' | 'is_test_run' | 'steps' | 'hooks' | 'started_at' | 'updated_at' | 'sandbox' | 'model_override' | 'environment'>;
 
 const moreThanRuns = (word: string) => (word === GLYPH.run ? undefined : word);
 
@@ -36,7 +35,7 @@ export function derivePresence({ tasks, chat, me, settings }: {
 }): PresenceEntry[] {
   const out: PresenceEntry[] = tasks
     .filter(isWorking)
-    .map((t) => ({ id: t.id, name: taskName(t), doing: moreThanRuns(doing(t)), model: t.status === 'committing' ? undefined : modelOfTask(settings, t) || undefined, to: taskLink(t.id), kind: 'task' }));
+    .map((t) => ({ id: t.id, name: taskName(t), doing: moreThanRuns(doingNow(t).text), model: t.status === 'committing' ? undefined : modelOfTask(settings, t) || undefined, to: taskLink(t.id), kind: 'task' }));
   if (chat) out.push({ id: chat.id, name: 'Chat', doing: `Answering in “${chat.name}”`, to: OPEN_CHAT, kind: 'chat' });
   if (me) out.push({ id: 'self', name: me.name || me.email || 'you', kind: 'self' });
   return out;

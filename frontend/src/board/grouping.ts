@@ -11,7 +11,7 @@ import { useBoardStore } from './board';
 import { COLUMNS, statusHead, TOGETHER, type ColumnId } from './columns';
 import { ordered } from './order';
 import { columnOf, type Placed } from './placed';
-import { orderTags } from './tagBadge';
+import { labelTag } from './tagBadge';
 import type { BoardView, GroupBy } from './view';
 
 export type Group = GroupOf<Placed>;
@@ -20,9 +20,6 @@ const STATUSES = Object.keys(COLUMNS) as ColumnId[];
 const EVERYTHING: Head = { id: 'all', name: 'Tasks' };
 /** What a task has beside its state. */
 const KINDS = ['project', 'person', 'tag', 'model'] as const satisfies GroupBy[];
-
-/** The tag that a task is grouped by: its first that is a label and no priority or impact. */
-export const labelTag = (tags: readonly string[]) => orderTags(tags).find((t) => t.kind === 'label')?.rawTag ?? '';
 
 export function useGrouping() {
   const board = useBoardStore();

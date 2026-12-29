@@ -1,25 +1,30 @@
 <script setup lang="ts">
 // An open drawing: what the bar has for it, the canvas, and the shapes to put into it. A failed
-// save has its reason above the canvas.
+// save has its reason above the canvas. On a phone the drawing is there to look at, with a line
+// to an agent below it, and gets its tools when the person asks for them.
 import { computed, onMounted, ref, shallowRef, watch } from 'vue';
+import AskField from '../chat/AskField.vue';
+import { useChatStore } from '../chat/chats';
 import { useChatWindowStore } from '../chat/chatWindow';
 import { useSubject, useSubjectStore } from '../chat/subject';
 import { onReturn, useConnection } from '../lib/connection';
 import { instant, plural } from '../lib/format';
 import { getStored, setStored } from '../lib/storage';
+import { PHONE, useMedia } from '../lib/useSize';
 import { useAction } from '../ui/action';
 import AppIcon from '../ui/AppIcon.vue';
 import { useDialogStore } from '../ui/dialog';
 import LoadingLines from '../ui/LoadingLines.vue';
 import { useShortcuts } from '../ui/shortcuts';
 import { useDrawing } from './drawing';
-import DrawingBar from './DrawingBar.vue';
+import DrawingBar, { type Act } from './DrawingBar.vue';
 import { addressOf, deleteDrawing, type Drawing } from './drawings';
-import { beginning, giveDrawing, type Request } from './requests';
+import GroundDialog from './GroundDialog.vue';
+import { beginning, giveDrawing, REQUESTS, toDraw, type Request } from './requests';
 import ShapesPanel from './ShapesPanel.vue';
 
 const props = defineProps<{ drawing: Drawing; drawings: Drawing[] }>();
-const emit = defineEmits<{ open: [id: string]; create: []; file: [File]; renamed: []; deleted: [] }>();
+const emit = defineEmits<{ open: [id: string]; create: []; file: [File]; renamed: []; deleted: []; beside: [Drawing]; answered: [] }>();
 
 const connection = useConnection();
 const host = ref<HTMLElement | null>(null);
@@ -40,7 +45,7 @@ useSubject(() => {
   };
 });
 watch(() => subject.attached, (now) => { if (!now) only.value = undefined; });
-const { phase, problem, state, savedAt, canvas, open, save, forget } = useDrawing(host, addressOf(props.drawing.id));
+const { phase, problem, state, savedAt, canvas, open, save, forget, takeAnswer } = useDrawing(host, addressOf(props.drawing.id), (made) => { emit('beside', made); });
 let opening: Promise<void> | undefined;
 onMounted(() => { opening = open(); });
 onReturn(() => { if (phase.value === 'failed') void open(); });
@@ -49,12 +54,26 @@ useShortcuts({ saveDrawing: () => { void save(); } });
 const counts = computed(() => canvas.value?.counts.value ?? { all: 0, selected: 0 });
 const lastSaved = computed(() => savedAt.value || instant(props.drawing.changed) || 0);
 
+const phone = useMedia(PHONE);
+const editing = ref(false);
+const looking = computed(() => phone.value && !editing.value);
+watch([canvas, looking], ([to, on]) => to?.look(on), { flush: 'sync' });
+
 const SHAPES = 'wallfacer-whiteboard-shapes';
 const shapes = ref(getStored(SHAPES) === 'true');
 function showShapes(on: boolean) {
   shapes.value = on;
   setStored(SHAPES, String(on));
+  if (on) editing.value = true;
 }
+
+// An agent may have changed the drawing.
+const chats = useChatStore();
+watch(() => chats.running, (_, before) => {
+  if (!before) return;
+  takeAnswer();
+  emit('answered');
+});
 
 const chat = useChatWindowStore();
 function ask(what: Request, selection: boolean) {
@@ -82,32 +101,54 @@ async function remove() {
   });
   if (sure) void deleting.run();
 }
+async function clear() {
+  if (await dialog.confirm({ title: 'Clear drawing?', message: `Everything on “${props.drawing.name}” will be removed.`, confirmLabel: 'Clear', danger: true })) canvas.value?.clear();
+}
+
+const choosesGround = ref(false);
+function act(what: Act) {
+  if (what === 'shapes') showShapes(!shapes.value || looking.value);
+  else if (what === 'background') choosesGround.value = true;
+  else if (what === 'find') canvas.value?.find();
+  else if (what === 'picture') canvas.value?.savePicture();
+  else if (what === 'download') download();
+  else if (what === 'clear') void clear();
+  else void remove();
+}
 </script>
 
 <template>
   <div class="whiteboard">
     <DrawingBar
       :drawing="drawing" :drawings="drawings" :state="phase === 'ready' ? state : ''" :saved-at="lastSaved" :empty="!counts.all" :selected="counts.selected"
-      :shapes="shapes" @open="(id) => emit('open', id)" @create="emit('create')" @file="(file) => emit('file', file)" @renamed="emit('renamed')"
-      @save="download" @delete="remove" @shapes="showShapes(!shapes)" @ask="ask"
+      :shapes="shapes && !looking" :editing="phone ? editing : undefined"
+      @open="(id) => emit('open', id)" @create="emit('create')" @file="(file) => emit('file', file)" @renamed="emit('renamed')"
+      @act="act" @ask="ask" @edit="editing = $event"
     />
     <div v-if="phase === 'ready' && problem" class="whiteboard__problem" role="alert">
       <AppIcon name="alert" />
       <p>The drawing was not saved. {{ problem }} Your changes are kept in this browser.</p>
       <button type="button" class="btn quiet" :disabled="state === 'saving'" @click="save()">Retry</button>
     </div>
-    <div class="whiteboard__place">
+    <div class="whiteboard__place" :class="{ 'whiteboard__place--looking': looking }">
       <div class="whiteboard__sheet">
         <div ref="host" class="whiteboard__canvas" />
         <LoadingLines v-if="phase === 'loading'" class="whiteboard__loading" />
+        <p v-else-if="phase === 'ready' && looking && !counts.all" class="whiteboard__state">Nothing drawn yet.</p>
         <p v-else-if="phase === 'failed' && connection.offline" class="whiteboard__state">The drawing could not be loaded.</p>
         <div v-else-if="phase === 'failed'" class="whiteboard__state" role="alert">
           <p>The drawing could not be loaded. {{ problem }}</p>
           <button type="button" class="btn quiet" @click="open()">Retry</button>
         </div>
       </div>
-      <ShapesPanel v-if="shapes && canvas" :canvas="canvas" @close="showShapes(false)" />
+      <ShapesPanel v-if="shapes && canvas && !looking" :canvas="canvas" @close="showShapes(false)" />
     </div>
+    <AskField v-if="looking && phase === 'ready'" :label="counts.all ? 'Change the drawing' : 'Describe a drawing'" :also="toDraw(drawing.name, !counts.all)">
+      <template #rest>
+        <button v-for="r in REQUESTS" :key="r.id" type="button" class="btn quiet" :title="r.tooltip" :disabled="!counts.all" @click="ask(r.id, false)">{{ r.label }}</button>
+      </template>
+    </AskField>
+    <GroundDialog v-if="canvas" :open="choosesGround" :color="canvas.ground.value" :dark="canvas.dark.value" @choose="canvas.paint" @close="choosesGround = false" />
   </div>
 </template>
 
@@ -143,6 +184,10 @@ async function remove() {
   flex: 1;
   display: flex;
   min-height: 0;
+}
+/* The line to the agent is over the foot of the page, and the whole drawing above it. */
+.whiteboard__place--looking {
+  margin-bottom: var(--foot-room);
 }
 .whiteboard__sheet {
   position: relative;

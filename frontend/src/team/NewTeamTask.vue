@@ -5,8 +5,7 @@ import { computed, ref } from 'vue';
 import { PHONE, useMedia } from '../lib/useSize';
 import { useAction } from '../ui/action';
 import AppDialog from '../ui/AppDialog.vue';
-import SendButton from '../ui/SendButton.vue';
-import { hint } from '../ui/shortcuts';
+import BeginButton from '../task/BeginButton.vue';
 import type { TeamBoard } from './board';
 import { useTeamDraftStore, writeTask } from './form';
 import TeamTaskFields from './TeamTaskFields.vue';
@@ -31,15 +30,15 @@ async function add() {
 </script>
 
 <template>
-  <AppDialog :open="open" title="New task" size="wide" :initial-focus="() => fields?.element()" @close="emit('close')">
+  <AppDialog :open="open" title="New task" size="wide" sheet :initial-focus="() => fields?.element()" @close="emit('close')">
     <TeamTaskFields ref="fields" v-model="draft.text" :board="board" at-foot @submit="add">
       <template #who><WhoField v-model="draft.who" :board="board" /></template>
       <template #error><p class="new-team-task__error" role="alert">{{ adding.error.value }}</p></template>
-      <template #send><SendButton label="Add task" :busy="adding.busy()" :disabled="!!problem" :title="problem" @click="add" /></template>
+      <template #send><BeginButton :problem="problem" :busy="adding.busy()" @click="add" /></template>
     </TeamTaskFields>
     <template v-if="!phone" #foot>
       <p class="new-team-task__error" role="alert">{{ adding.error.value }}</p>
-      <button type="button" class="btn" :disabled="!!problem || adding.busy()" :title="problem || hint('submit')" @click="add">{{ adding.busy() ? 'Adding…' : 'Add' }}</button>
+      <BeginButton :problem="problem" :busy="adding.busy()" @click="add" />
     </template>
   </AppDialog>
 </template>

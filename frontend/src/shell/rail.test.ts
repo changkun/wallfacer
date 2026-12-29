@@ -1,12 +1,16 @@
 import { beforeEach, describe, expect, it } from 'vitest';
 import { nextTick } from 'vue';
+import { RouterView } from 'vue-router';
 import type { Task } from '../api/types';
+import BoardPage from '../board/BoardPage.vue';
 import { useChatStore } from '../chat/chats';
+import { useWaitingErrors } from '../production/waiting';
 import { useConfigStore } from '../stores/config';
 import { useTaskStore } from '../stores/tasks';
 import { useUiStore } from '../stores/ui';
 import { settingsWith } from '../../tests/models';
-import { control, serve, settle, show, stores, textsIn, windowIs } from '../../tests/page';
+import { control, openWorkspace, serve, settle, show, stores, textsIn, windowIs } from '../../tests/page';
+import { aPage, aRepository, commit, minutesAgo } from '../../tests/shipping';
 import { aTask } from '../../tests/task';
 import AppRail from './AppRail.vue';
 import BottomBar from './BottomBar.vue';
@@ -64,6 +68,37 @@ describe('the rail', () => {
     useTaskStore().replace([aTask({ id: 'a', title: 'Greet', status: 'in_progress' }), aTask({ id: 'b', title: 'Wave', status: 'in_progress', is_test_run: true }), aTask({ id: 'c', title: 'Sing', status: 'committing' })]);
     await rail({ collapsed: false }, '/plan');
     expect(textsIn(document.querySelector('[role="group"][aria-label="Running"]')!)).toBe('Running Greet Wave Testing Sing Merging');
+  });
+
+  it('counts what waits for the person at Board and Shipping, and not what runs', async () => {
+    serve({ 'GET /git/status': [], 'GET /shipping': aPage({ repositories: [aRepository({ failure: { commit: commit(3), subject: 'one lock', since: minutesAgo(9), tasks: [], others: true, repair: null } })] }) });
+    const tasks = useTaskStore();
+    const { host } = await rail({ collapsed: false }, '/plan');
+    const at = (page: string) => { const entry = host.querySelector(`[data-nav="${page}"]`)!; return [entry.querySelector('.page-sign')?.textContent, entry.getAttribute('aria-label')]; };
+    expect(at('board')).toEqual([undefined, null]);
+    expect(at('shipping')).toEqual(['1', 'Shipping, 1 waiting']);
+    tasks.replace([task('a', 'in_progress'), task('b', 'waiting'), task('c', 'failed'), task('d', 'backlog')]);
+    useWaitingErrors().count = 2;
+    await nextTick();
+    expect(at('board')).toEqual(['2', 'Board, 1 waiting, 1 failed']);
+    expect(at('shipping')).toEqual(['3', 'Shipping, 3 waiting']);
+  });
+
+  it('names what runs with the word of the board, and not while the board is open', async () => {
+    serve({ 'GET /git/status': [] });
+    openWorkspace();
+    useTaskStore().replace([aTask({ id: 'a', title: 'Greet', status: 'in_progress', steps: [{ name: 'Implementation' } as never] })]);
+    const work = () => [...document.querySelectorAll<HTMLElement>('.rail-presence-item')].map((a) => a.title);
+    const Shell = { components: { AppRail, RouterView }, template: '<AppRail :collapsed="false" /><RouterView />' };
+    const { router } = await show(Shell, { pinia, at: '/plan', routes: [{ path: '/board', component: BoardPage }, { path: '/:rest(.*)*', component: { template: '<div />' } }] });
+    expect(work()).toEqual(['Greet\nImplementation']);
+    await router.push('/board');
+    await settle();
+    expect(document.querySelector('[data-task="a"]')!.textContent).toContain('Implementation');
+    expect(work()).toEqual([]);
+    await router.push('/plan');
+    await settle();
+    expect(work()).toHaveLength(1);
   });
 
   it('opens the task of an agent at work, also when it is folded', async () => {

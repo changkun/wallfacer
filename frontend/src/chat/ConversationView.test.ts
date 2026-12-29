@@ -151,7 +151,6 @@ describe('writing a message', () => {
   it('names a page that Wallfacer keeps, so that every agent finds it', async () => {
     serveChats([aChat('a')], { 'GET /pages': { pages: [
       { folder: '/kept/one/pages', path: 'Release plan.html', part: false, url: '', size: 1, modified: '' },
-      { folder: '/srv/app', path: 'artifacts/plan.html', part: false, url: '', size: 1, modified: '' },
     ] } });
     await page();
     await write('make @pla');

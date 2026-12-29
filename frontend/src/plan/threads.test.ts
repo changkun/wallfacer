@@ -6,12 +6,11 @@ const on = (id: string, from: number, over: Parameters<typeof aThread>[2] = {}) 
 
 describe('which comments are beside the text', () => {
   const shown = { path: 'specs/a.md', folder: '/w/shop', above: 4 };
-  const beside = (threads: never[], resolvedToo = false) => besideText(threads, shown, resolvedToo).map(({ id, from, to }) => [id, from, to]);
+  const beside = (threads: never[]) => besideText(threads, shown).map(({ id, from, to }) => [id, from, to]);
 
   it('those of the spec that have a line, from the top down', () => {
     const all = [on('low', 14, { to: 16 }), on('up', 6), on('done', 9, { state: 'resolved' }), on('lost', 0), on('other', 7, { path: 'specs/b.md' }), on('elsewhere', 7, { folder: '/w/lib' }), on('named', 20, { folder: '/w/shop' })];
-    expect(beside(all)).toEqual([['up', 2, 2], ['low', 10, 12], ['named', 16, 16]]);
-    expect(beside(all, true)).toEqual([['up', 2, 2], ['done', 5, 5], ['low', 10, 12], ['named', 16, 16]]);
+    expect(beside(all)).toEqual([['up', 2, 2], ['done', 5, 5], ['low', 10, 12], ['named', 16, 16]]);
   });
   it('one on the header is at the first line', () => {
     expect(beside([on('header', 2)])).toEqual([['header', 1, 1]]);

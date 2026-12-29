@@ -27,7 +27,7 @@ const column = (name: string) => document.querySelector(`section[aria-label="${n
 const titles = (name: string) => [...column(name).querySelectorAll('[data-card-link]')].map(wordsOf);
 const card = (title: string) => [...document.querySelectorAll('article')].find((a) => wordsOf(a.querySelector('[data-card-link]')!) === title)!;
 /** What a card says beside its title: whose it is, the notes, and what stands at its foot. */
-const facts = (title: string) => [...card(title).querySelectorAll('.team-card__person, li, .task-card__facts > *, .task-card__age')].map((el) => el.getAttribute('aria-label') ?? wordsOf(el));
+const facts = (title: string) => [...card(title).querySelectorAll('.team-card__person, li, .task-card__facts > *, .task-card__waited')].map((el) => el.getAttribute('aria-label') ?? wordsOf(el));
 const buttons = (within: ParentNode) => [...within.querySelectorAll('button')].map((b) => b.getAttribute('aria-label') ?? wordsOf(b));
 /** Drags a task of the backlog to another place, as the list says it when the mouse lets go. */
 async function drag(title: string, newIndex: number) {
@@ -59,11 +59,11 @@ describe('the columns', () => {
     expect(titles('In progress')).toEqual(['parser']);
     expect(titles('Waiting')).toEqual(['totals']);
     expect(titles('Done')).toEqual(['rounding']);
-    expect(facts('first')).toEqual(['Blocked by 2 tasks', 'Unassigned', 'from you', '1h ago']);
-    expect(facts('second')).toEqual(['Bo asked you', 'Unassigned', 'from Bo', '1h ago']);
-    expect(facts('parser')).toEqual(['Bo', '2h ago']);
-    expect(facts('totals')).toEqual(['You', 'Waiting for you', 'Pull request #12', 'from Bo', '1h ago']);
-    expect(facts('rounding')).toEqual(['Chen', 'ui', 'from Bo', '1h ago']);
+    expect(facts('first')).toEqual(['Blocked by 2 tasks', 'Unassigned', 'from you']);
+    expect(facts('second')).toEqual(['Bo asked you', 'Unassigned', 'from Bo']);
+    expect(facts('parser')).toEqual(['Bo']);
+    expect(facts('totals')).toEqual(['You', 'Waiting for you', 'Pull request #12', 'from Bo', '1h']);
+    expect(facts('rounding')).toEqual(['Chen', 'ui', 'from Bo']);
   });
 
   it('are there before the first task, with the button for it in the backlog', async () => {
@@ -102,7 +102,7 @@ describe('the columns', () => {
     const { sent } = await openBoard(aView([task, aBoardTask('free')], { projects: [project, { ...project, id: 'p2', name: 'Old', closed: hoursAgo(1) }] }), {
       [`GET ${AT}/app/tasks/totals`]: aDetail(task), [`GET ${AT}/app/tasks/free`]: aDetail(aBoardTask('free')), [`PATCH ${AT}/app/tasks/totals`]: task,
     });
-    expect([facts('totals'), facts('free')]).toEqual([['Reports', 'Unassigned', 'from Bo', '1h ago'], ['Unassigned', 'from Bo', '1h ago']]);
+    expect([facts('totals'), facts('free')]).toEqual([['Reports', 'Unassigned', 'from Bo'], ['Unassigned', 'from Bo']]);
     await press('totals', card('totals'));
     expect(wordsOf(dialog())).toContain('ProjectReports');
     await press('Edit', dialog());
@@ -113,7 +113,7 @@ describe('the columns', () => {
     await press('Save');
     expect(sent(`PATCH ${AT}/app/tasks/totals`)).toEqual([expect.objectContaining({ project: '' })]);
     await says(aView([{ ...task, project: '' }]));
-    expect(facts('totals')).toEqual(['Unassigned', 'from Bo', '1h ago']);
+    expect(facts('totals')).toEqual(['Unassigned', 'from Bo']);
     expect(wordsOf(dialog())).not.toContain('Project');
   });
 
@@ -406,6 +406,7 @@ describe('a new task', () => {
     windowIs(390);
     const { sent } = await openBoard(aView([]), { [`POST ${AT}/app/tasks`]: aBoardTask('new') });
     await press('New task');
+    expect(dialog().classList.contains('is-sheet')).toBe(true);
     expect(fieldAtFoot()).toBe(field('Description'));
     await fill(field('Description'), 'Read tabs');
     await press('Add task', atFoot()[0]);

@@ -2,7 +2,7 @@
 // What of the work a person sees first: the tasks that need them, each with why and with its next
 // step, and those at work. A press on a row opens the task. A task without a step that is right in
 // most cases has no button, and the person looks at it first.
-import { computed, onBeforeUnmount } from 'vue';
+import { computed } from 'vue';
 import { RouterLink } from 'vue-router';
 import type { Task } from '../api/types';
 import { ago, elapsed } from '../lib/format';
@@ -12,7 +12,7 @@ import { useNow } from '../lib/useNow';
 import StateGlyph from '../ui/StateGlyph.vue';
 import { mainActionFor, useTaskActions } from './actions';
 import { taskName } from './dependencies';
-import { reasonOf, useWorkNow, workIsListed } from './now';
+import { listsWork, reasonOf, useWorkNow } from './now';
 
 /** So many of each are there at once; the board has all of them. */
 const MOST = 4;
@@ -20,8 +20,7 @@ const MOST = 4;
 const now = useNow();
 const actions = useTaskActions();
 const { needs, atWork } = useWorkNow();
-workIsListed.value = true;
-onBeforeUnmount(() => { workIsListed.value = false; });
+listsWork();
 
 const row = (task: Task) => ({ task, name: taskName(task), glyph: TASK_STATUS[task.status].glyph });
 function waiting(task: Task) {

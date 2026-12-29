@@ -6,6 +6,8 @@ import { useWorkspacesStore } from '../stores/workspaces';
 import { useDockStore } from '../terminal/dock';
 import { useSubject } from '../chat/subject';
 import { control, openWorkspace, press, show, stores, windowIs, wordsOf } from '../../tests/page';
+import { ICONS } from '../ui/icons';
+import { WAY_PAGES } from './nav';
 import Topbar from './Topbar.vue';
 
 let pinia: ReturnType<typeof stores>;
@@ -38,6 +40,9 @@ describe('the top bar', () => {
 
   it('opens and closes the terminal and the chat', async () => {
     const { host } = await show(Topbar, { pinia });
+    expect([...host.querySelectorAll('button')].map((b) => b.getAttribute('aria-label'))).toEqual(['Chat', 'Terminal']);
+    const page = WAY_PAGES.find((p) => p.id === 'chat')!.icon;
+    expect(control('Chat').innerHTML, 'it is another thing than the page of this name').not.toContain(ICONS[page]);
     await press('Terminal');
     await press('Chat');
     expect([useDockStore().terminalOpen, useChatWindowStore().open]).toEqual([true, true]);

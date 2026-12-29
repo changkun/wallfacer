@@ -1,8 +1,9 @@
 <script setup lang="ts">
 // What every card of a board is made of, one of the person, of their team or of a routine, and
 // the same in one line of a list: the title, which is a link and covers all of it, so a press
-// anywhere opens the card; how it stands; and what else is known about it, with the time and
-// the next step at the end. What else can be pressed lies above the link.
+// anywhere opens the card; how it stands; and what else is known about it, with how long it has
+// waited and the next step at the end. What else can be pressed lies above the link. On a phone the
+// step comes first, where the round button at the foot never lies over it.
 import { computed } from 'vue';
 import { RouterLink, type RouteLocationRaw } from 'vue-router';
 import type { TaskStatus } from '../api/types';
@@ -25,10 +26,15 @@ const props = defineProps<{
   row?: boolean;
   /** It stands under the head of its state, which it need not repeat. */
   inColumn?: boolean;
+  /** The notes take more lines than one where they need them. */
+  wraps?: boolean;
   /** What is done now. */
   live?: string;
   notes: Note[];
-  age?: { text: string; title: string } | null;
+  /** Since when it is so, for the tooltip. */
+  dated: string;
+  /** For how long somebody has waited for the person. */
+  waited?: string;
 }>();
 
 const state = computed(() => TASK_STATUS[props.status]);
@@ -41,12 +47,12 @@ const notes = computed(() => (marked.value && !props.live ? props.notes.map((n, 
 </script>
 
 <template>
-  <article class="task-card" :class="[`task-card--${state.glyph}`, { 'task-card--row': row, 'task-card--over': over }]">
+  <article class="task-card" :class="[`task-card--${state.glyph}`, { 'task-card--row': row, 'task-card--wraps': wraps, 'task-card--over': over }]">
     <template v-if="leads">
       <AppIcon v-if="icon" class="task-card__lead" :name="icon" :size="16" />
       <StateGlyph v-else class="task-card__lead" :glyph="state.glyph" :label="state.label" />
     </template>
-    <h3 class="task-card__title"><RouterLink class="task-card__link" :to="to" :title="name" draggable="false" data-card-link><slot>{{ name }}</slot></RouterLink></h3>
+    <h3 class="task-card__title"><RouterLink class="task-card__link" :to="to" :title="`${name}\n${dated}`" draggable="false" data-card-link><slot>{{ name }}</slot></RouterLink></h3>
     <span v-if="$slots.corner || row" class="task-card__corner"><slot name="corner" /></span>
 
     <div v-if="marked || live || notes.length || $slots.notes" class="task-card__state">
@@ -64,7 +70,7 @@ const notes = computed(() => (marked.value && !props.live ? props.notes.map((n, 
       <div class="task-card__facts"><slot name="facts" /></div>
       <div class="task-card__end">
         <span class="task-card__size"><slot name="size" /></span>
-        <time v-if="age || row" class="task-card__age" :title="age?.title">{{ age?.text }}</time>
+        <span v-if="waited || row" class="task-card__waited" :title="waited && `Waiting for ${waited}`">{{ waited }}</span>
         <span class="task-card__steps"><slot name="steps" /></span>
       </div>
     </div>
@@ -91,8 +97,11 @@ const notes = computed(() => (marked.value && !props.live ? props.notes.map((n, 
 .task-card--over {
   background: transparent;
 }
-.task-card:hover {
-  border-color: var(--ink-4);
+/* A finger leaves the look of a mouse behind it. */
+@media (hover: hover) {
+  .task-card:hover {
+    border-color: var(--ink-4);
+  }
 }
 .task-card:has(.task-card__link:focus-visible) {
   outline: 2px solid var(--focus-ring);
@@ -146,24 +155,37 @@ const notes = computed(() => (marked.value && !props.live ? props.notes.map((n, 
   line-height: 1.4;
   color: var(--ink-2);
 }
-/* With what is done now there may be no room for the notes, which then have a line of their own. */
-.task-card:not(.task-card--row) .task-card__state:has(.task-card__live) {
-  flex-wrap: wrap;
+/* One line, whose height is the same whatever it says: the time grows, and a note comes and goes. */
+.task-card:not(.task-card--wraps) :is(.task-card__state, .task-card__notes) {
+  flex-wrap: nowrap;
+  min-width: 0;
+}
+.task-card:not(.task-card--wraps) .task-card__notes {
+  flex: 1 1 0;
+}
+.task-card:not(.task-card--wraps) .task-card__notes :deep(.note__text) {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 .task-card__mark {
   flex: none;
   margin-top: 0.22em;
 }
 .task-card__live {
-  flex: none;
-  max-width: 100%;
+  flex: 0 1 auto;
+  min-width: 0;
   margin-right: 7px;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
   font-variant-numeric: tabular-nums;
 }
-/* The change, the time and the next step go to a second line together when there is no room. */
+/* The change, the time and the next step go to a second line together when there is no room. A card
+   without any of them ends before. */
+.task-card:not(.task-card--row) .task-card__foot:not(:has(.task-card__facts > *, .task-card__size > *, .task-card__steps > *, .task-card__waited)) {
+  display: none;
+}
 .task-card__foot {
   display: flex;
   flex-wrap: wrap;
@@ -212,8 +234,10 @@ const notes = computed(() => (marked.value && !props.live ? props.notes.map((n, 
   background: none;
   contain-intrinsic-size: auto 40px;
 }
-.task-card--row:hover {
-  background: var(--bg-hover);
+@media (hover: hover) {
+  .task-card--row:hover {
+    background: var(--bg-hover);
+  }
 }
 .task-card--row:has(.task-card__link:focus-visible) {
   outline-offset: -2px;
@@ -236,7 +260,8 @@ const notes = computed(() => (marked.value && !props.live ? props.notes.map((n, 
   overflow: hidden;
   color: var(--ink-3);
 }
-.task-card--row .task-card__notes {
+.task-card.task-card--row .task-card__notes {
+  flex: 0 1 auto;
   color: inherit;
 }
 .task-card--row .task-card__foot {
@@ -255,7 +280,7 @@ const notes = computed(() => (marked.value && !props.live ? props.notes.map((n, 
   justify-content: flex-end;
   width: 92px;
 }
-.task-card--row .task-card__age {
+.task-card--row .task-card__waited {
   width: 56px;
   text-align: right;
 }
@@ -272,17 +297,46 @@ const notes = computed(() => (marked.value && !props.live ? props.notes.map((n, 
   min-width: 44px;
 }
 @media (max-width: 768px) {
-  .task-card--row .task-card__title {
-    flex: 1;
+  /* Under the thumb of the left hand as well, and never below the round button. */
+  .task-card :is(.task-card__steps, .task-card__end) {
+    margin-left: 0;
   }
-  /* Of how it stands only the mark is left. That of a routine is its switch. */
-  .task-card--row :is(.task-card__state > :not(svg.glyph), .task-card__facts, .task-card__end > :not(.task-card__steps)) {
+  .task-card :is(.task-card__facts, .task-card__end) {
+    display: contents;
+  }
+  .task-card__steps:not(:empty) {
+    order: -1;
+  }
+  .task-card__waited {
+    margin-left: auto;
+  }
+  .task-card:not(.task-card--row) .task-card__title {
+    padding-right: 24px; /* no menu in the corner */
+  }
+  .task-card--row {
+    min-height: 44px;
+    padding: 0;
+    border-bottom: 1px solid var(--rule);
+    border-radius: 0;
+  }
+  .task-card--row .task-card__foot {
+    display: contents;
+  }
+  .task-card--row .task-card__title {
+    flex: 1 1 0;
+    font-weight: inherit;
+  }
+  .task-card--row .task-card__state {
+    flex: 0 0 auto;
+    max-width: 45%;
+  }
+  /* A line has its title, why the task does not start or where its changes are, and its step. */
+  .task-card--row .task-card__facts > :slotted(:not(.task-card__landed)),
+  .task-card--row :is(.task-card__waited, .task-card__size, .task-card__corner):empty,
+  .task-card--row .task-card__steps:not(:has(> .task-card__step--icon)) {
     display: none;
   }
-  .task-card--row :is(.task-card__foot, .task-card__state) {
-    flex: none;
-  }
-  .task-card--row .task-card__steps {
+  .task-card--row :is(.task-card__size, .task-card__steps) {
     width: auto;
   }
 }

@@ -125,7 +125,6 @@
   top: 1px;
   left: calc(50% + 4px);
 }
-
 /* who is at work */
 /* It stays in sight above the account, and scrolls when many work at once. */
 .rail-presence {

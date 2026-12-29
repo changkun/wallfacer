@@ -39,7 +39,7 @@ type DayItem struct {
 	Path      string    `json:"path"` // the page of the console on which it is
 	At        time.Time `json:"at"`   // since when
 	// Task is the one that waits, with which the console says why as it does on the board.
-	Task *store.Task `json:"task,omitempty"`
+	Task *store.Task `json:"task,omitzero"`
 }
 
 var failDayNotRead = newFailure(http.StatusInternalServerError, "day_not_read",
