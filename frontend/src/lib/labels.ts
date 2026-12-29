@@ -5,23 +5,33 @@ import type { Answer, AnswerProblem, BackupFault, CalendarKind, CalendarProblemC
 
 export type Tone = 'neutral' | 'run' | 'warn' | 'ok' | 'err' | 'pub';
 
-export const TASK_STATUS: Record<TaskStatus, { label: string; tone: Tone }> = {
-  backlog: { label: 'Backlog', tone: 'neutral' },
-  in_progress: { label: 'In progress', tone: 'run' },
-  committing: { label: 'Landing', tone: 'run' },
-  waiting: { label: 'Waiting', tone: 'warn' },
-  done: { label: 'Done', tone: 'ok' },
-  failed: { label: 'Failed', tone: 'err' },
-  cancelled: { label: 'Cancelled', tone: 'pub' },
+/**
+ * The shape and the color of a state, the same for a task, a spec, a check and a run. "part"
+ * is a ring that is closed as far as the work has come. See ui/StateGlyph.vue.
+ */
+export type Glyph = 'todo' | 'ready' | 'part' | 'run' | 'wait' | 'done' | 'failed' | 'cancelled';
+
+export const GLYPH: Record<Glyph, string> = {
+  todo: 'Not begun', ready: 'Ready', part: 'Partly done', run: 'At work', wait: 'Waits for you', done: 'Done', failed: 'Failed', cancelled: 'Cancelled',
+};
+
+export const TASK_STATUS: Record<TaskStatus, { label: string; tone: Tone; glyph: Glyph }> = {
+  backlog: { label: 'Backlog', tone: 'neutral', glyph: 'todo' },
+  in_progress: { label: 'In progress', tone: 'run', glyph: 'run' },
+  committing: { label: 'Landing', tone: 'run', glyph: 'run' },
+  waiting: { label: 'Waiting', tone: 'warn', glyph: 'wait' },
+  done: { label: 'Done', tone: 'ok', glyph: 'done' },
+  failed: { label: 'Failed', tone: 'err', glyph: 'failed' },
+  cancelled: { label: 'Cancelled', tone: 'pub', glyph: 'cancelled' },
 };
 
 /** How a turn of an agent has ended. */
-export const STEP_OUTCOME: Record<StepOutcome, { label: string; tone: Tone }> = {
-  done: { label: 'Done', tone: 'ok' },
-  passed: { label: 'Passed', tone: 'ok' },
-  not_passed: { label: 'Not passed', tone: 'warn' },
-  failed: { label: 'Failed', tone: 'err' },
-  stopped: { label: 'Stopped', tone: 'neutral' },
+export const STEP_OUTCOME: Record<StepOutcome, { label: string; tone: Tone; glyph: Glyph }> = {
+  done: { label: 'Done', tone: 'ok', glyph: 'done' },
+  passed: { label: 'Passed', tone: 'ok', glyph: 'done' },
+  not_passed: { label: 'Not passed', tone: 'warn', glyph: 'wait' },
+  failed: { label: 'Failed', tone: 'err', glyph: 'failed' },
+  stopped: { label: 'Stopped', tone: 'neutral', glyph: 'cancelled' },
 };
 
 export const FAILURE: Record<FailureCategory, string> = {

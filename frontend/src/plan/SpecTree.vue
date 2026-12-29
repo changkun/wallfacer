@@ -6,6 +6,7 @@ import type { SpecProgress, SpecStaleCandidate } from '../api/types';
 import { plural } from '../lib/format';
 import type { Spec } from '../stores/specs';
 import AppIcon from '../ui/AppIcon.vue';
+import StateGlyph from '../ui/StateGlyph.vue';
 import { nameOf, statusOf } from './specStatus';
 import { isArchived, type TreeRow } from './tree';
 
@@ -96,7 +97,7 @@ const describe = (spec: Spec) => {
           >
           <span class="tree__mark" aria-hidden="true">
             <AppIcon v-if="isArchived(row.spec)" name="archive" :size="12" />
-            <span v-else class="tree__dot" :class="`tree__dot--${statusOf(row.spec).tone}`" />
+            <StateGlyph v-else :glyph="statusOf(row.spec).glyph" :share="statusOf(row.spec).share" label="" :size="14" />
           </span>
           <span class="tree__name">{{ row.label }}</span>
           <span class="tree__status">{{ statusOf(row.spec).label }}</span>
@@ -167,13 +168,13 @@ const describe = (spec: Spec) => {
   flex: none;
   margin: 0;
 }
-/* A dot has the color of the status, and an archived spec has the archive box. */
+/* The state of a spec, and the archive box for one that is archived. */
 .tree__mark {
   flex: none;
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  width: 12px;
+  width: 14px;
 }
 .tree__archive {
   margin: 6px 0 2px 27px;
@@ -181,24 +182,6 @@ const describe = (spec: Spec) => {
   border-top: 1px solid var(--rule);
   font-size: var(--fs-sm);
   color: var(--ink-3);
-}
-.tree__dot {
-  width: 6px;
-  height: 6px;
-  border-radius: 50%;
-  background: var(--ink-4);
-}
-.tree__dot--run {
-  background: var(--run);
-}
-.tree__dot--warn {
-  background: var(--warn);
-}
-.tree__dot--ok {
-  background: var(--ok);
-}
-.tree__dot--err {
-  background: var(--err);
 }
 .tree__name {
   flex: 1;

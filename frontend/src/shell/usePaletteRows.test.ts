@@ -6,7 +6,7 @@ import { useWorkspacesStore } from '../stores/workspaces';
 import { alerts, fill, key, press, Refusal, settle } from '../../tests/page';
 import { TASKS, chat, event, field, groups, look, menu, note, openSearch, rowOf, says, selected, task } from '../../tests/search';
 
-const state = (title: string) => rowOf(title).querySelector('[data-state]')?.getAttribute('data-state');
+const state = (title: string) => rowOf(title).querySelector('[role="img"]')?.getAttribute('aria-label');
 const said = () => document.querySelector('[role="dialog"] [role="status"]');
 const nothing = () => said()?.textContent;
 /** Until the server has answered what a list asked for at once. */
@@ -30,11 +30,11 @@ describe('the search before anything is typed', () => {
 
   it('says the state of a thing in words beside its mark', async () => {
     await openSearch({ tasks: [...TASKS, task('cccccccc', 'Sum the hours', 'failed', 6), task('dddddddd', 'Sign out', 'in_progress', 1)], busy: 'one' });
-    expect([state('Fix the rail'), says('Fix the rail')]).toEqual(['attention', expect.stringMatching(/^Fix the rail · Waiting · \S/)]);
-    expect([state('Sum the hours'), says('Sum the hours')]).toEqual(['failed', expect.stringContaining('· Failed ·')]);
-    expect([state('Sign out'), says('Sign out')]).toEqual(['running', expect.stringContaining('· In progress ·')]);
-    expect([state('Names of the parts'), says('Names of the parts')]).toEqual(['running', 'Names of the parts · Answering']);
-    expect(state('Ship the sheet')).toBeUndefined();
+    expect([state('Fix the rail'), says('Fix the rail')]).toEqual(['Waits for you', expect.stringMatching(/^Fix the rail · Waiting · \S/)]);
+    expect([state('Sum the hours'), says('Sum the hours')]).toEqual(['Failed', expect.stringContaining('· Failed ·')]);
+    expect([state('Sign out'), says('Sign out')]).toEqual(['At work', expect.stringContaining('· In progress ·')]);
+    expect([state('Names of the parts'), says('Names of the parts')]).toEqual(['At work', 'Names of the parts · Answering']);
+    expect(state('Ship the sheet')).toBe('Not begun');
   });
 
   it('shows no group without rows, and nothing that needs a workspace while none is open', async () => {

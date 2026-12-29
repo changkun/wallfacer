@@ -5,6 +5,7 @@
 import { computed, ref, watch } from 'vue';
 import { RouterLink, useRoute } from 'vue-router';
 import AppIcon from '../ui/AppIcon.vue';
+import StateGlyph from '../ui/StateGlyph.vue';
 import { useLayer } from '../ui/layers';
 import { plural } from '../lib/format';
 import { vMarker } from '../ui/motion';
@@ -106,7 +107,7 @@ watch(() => route.fullPath, closeDrawer);
         :title="p.doing ? `${p.name}\n${p.doing}` : p.name" :aria-label="p.doing ? `${p.name}. ${p.doing}` : undefined"
         @click="p.kind === 'chat' && chats.choose(p.id)"
       >
-        <span class="rail-presence-dot" aria-hidden="true" />
+        <StateGlyph class="rail-presence-glyph" :glyph="p.kind === 'self' ? 'ready' : 'run'" label="" :size="14" />
         <span class="rail-presence-text">
           <span class="rail-presence-name">{{ p.name }}</span>
           <span v-if="p.doing" class="rail-presence-doing">{{ p.doing }}</span>

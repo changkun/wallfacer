@@ -1,7 +1,7 @@
 // The specs and tasks of the workspace and how they depend on each other, as
 // the page shows them.
 import type { Graph as Answer, GraphEdge, GraphNode, SpecStatus, Task } from '../../api/types';
-import { TASK_STATUS } from '../../lib/labels';
+import { TASK_STATUS, type Glyph } from '../../lib/labels';
 import { SPEC_STATUS } from '../specStatus';
 import { mainActionFor, TASK_ACTIONS } from '../../task/actions';
 import { SPEC_ACTIONS } from './specActions';
@@ -102,13 +102,13 @@ const TASK_COLORS: Record<Task['status'], string> = {
   cancelled: 'color-mix(in srgb, var(--ink-4) 55%, var(--bg))',
 };
 /** Every state a node can be in, in the order in which work goes through them. */
-const STATES = new Map<string, { label: string; color: string }>([
-  ...Object.entries(SPEC_COLORS).map(([status, color]) => [status, { label: SPEC_STATUS[status as SpecStatus].label, color }] as const),
-  ...Object.entries(TASK_COLORS).map(([status, color]) => [status, { label: TASK_STATUS[status as Task['status']].label, color }] as const),
-  ['routine', { label: 'Routine', color: 'color-mix(in srgb, var(--run) 45%, var(--ink-4))' }],
+const STATES = new Map<string, { label: string; color: string; glyph: Glyph; share?: number }>([
+  ...Object.entries(SPEC_COLORS).map(([status, color]) => [status, { ...SPEC_STATUS[status as SpecStatus], color }] as const),
+  ...Object.entries(TASK_COLORS).map(([status, color]) => [status, { ...TASK_STATUS[status as Task['status']], color }] as const),
+  ['routine', { label: 'Routine', glyph: 'ready', color: 'color-mix(in srgb, var(--run) 45%, var(--ink-4))' }],
 ]);
 
-export const stateOf = (status: string) => STATES.get(status) ?? { label: status, color: 'var(--ink-4)' };
+export const stateOf = (status: string) => STATES.get(status) ?? { label: status, glyph: 'todo', color: 'var(--ink-4)' };
 
 /** The states that occur, and how often. */
 export function statesIn(graph: Graph) {

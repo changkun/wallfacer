@@ -18,17 +18,8 @@ import type { FoundTask } from './useServerSearch';
 const isRoutine = (task: Task) => task.kind === 'routine';
 const changed = (task: Task) => task.updated_at || task.created_at;
 
-/** The state that the dot of a task tells; a task without one needs nobody now. */
-export function stateOf(task: Task): PaletteRow['state'] {
-  if (task.archived || isRoutine(task)) return undefined;
-  switch (task.status) {
-    case 'waiting': return 'attention';
-    case 'failed': return 'failed';
-    case 'in_progress':
-    case 'committing': return 'running';
-    default: return undefined;
-  }
-}
+/** The state of a task, drawn in place of an icon; a routine and an archived task keep theirs. */
+export const stateOf = (task: Task): PaletteRow['state'] => (task.archived || isRoutine(task) ? undefined : TASK_STATUS[task.status].glyph);
 
 /** The server sends its snippet as HTML, in which only characters are escaped. */
 const fromHtml = (html: string) => new DOMParser().parseFromString(html, 'text/html').body.textContent ?? '';

@@ -102,12 +102,12 @@ export function usePaletteRows(text: Ref<string>, type: Ref<PaletteType>) {
       ...tasks.value.map((t) => ({ at: instant(changed(t)), state: stateOf(t), row: () => taskRow(t) })),
       ...chats.chats.value.map((c) => ({ at: instant(c.updated), state: chats.row(c).state, row: () => chats.row(c) })),
     ].sort((a, b) => (b.at || 0) - (a.at || 0));
-    const waiting = things.filter((t) => t.state === 'attention' || t.state === 'failed');
+    const waiting = things.filter((t) => t.state === 'wait' || t.state === 'failed');
     const first = (all: typeof things, limit: number) => all.slice(0, limit).map((t) => t.row());
     return [
       group('Needs attention', first(waiting, WAITING), waiting.length),
-      group('Active', things.filter((t) => t.state === 'running').map((t) => t.row())),
-      group('Recent', first(things.filter((t) => !t.state), RECENT)),
+      group('Active', things.filter((t) => t.state === 'run').map((t) => t.row())),
+      group('Recent', first(things.filter((t) => !waiting.includes(t) && t.state !== 'run'), RECENT)),
       group('Actions', beginnings.value),
     ];
   }

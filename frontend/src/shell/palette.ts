@@ -2,6 +2,7 @@
 // the text comes first, then one that has its letters in order, then text inside
 // a thing.
 import type { MenuItem } from '../ui/AppMenu.vue';
+import type { Glyph } from '../lib/labels';
 import type { IconName } from '../ui/icons';
 
 export type PaletteAction = MenuItem & { run: () => unknown };
@@ -10,8 +11,8 @@ export interface PaletteRow {
   id: string;
   title: string;
   icon: IconName;
-  /** Drawn as a dot at the icon; the context says the same in words. */
-  state?: 'attention' | 'running' | 'failed';
+  /** Drawn in place of the icon; the context says the same in words. */
+  state?: Glyph;
   /** Behind the name, for example the state of a task and its age. */
   context?: string;
   /** Text inside the thing around what was found. */

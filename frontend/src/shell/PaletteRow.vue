@@ -6,6 +6,7 @@ import { computed } from 'vue';
 import AppIcon from '../ui/AppIcon.vue';
 import AppMenu from '../ui/AppMenu.vue';
 import MarkedText from '../ui/MarkedText.vue';
+import StateGlyph from '../ui/StateGlyph.vue';
 import type { PaletteAction, PaletteRow } from './palette';
 
 const props = defineProps<{ row: PaletteRow; selected: boolean; words: string[] }>();
@@ -18,7 +19,7 @@ const choose = (id: string) => emit('run', props.row.more!.find((m) => m.id === 
 
 <template>
   <div class="palette-row" role="row" :aria-selected="selected" @click="emit('run', row)">
-    <span class="palette-icon" :data-state="row.state"><AppIcon :name="row.icon" /></span>
+    <span class="palette-icon"><StateGlyph v-if="row.state" :glyph="row.state" /><AppIcon v-else :name="row.icon" /></span>
     <div class="palette-text" role="gridcell" :title="whole">
       <div class="palette-line">
         <span class="palette-title">{{ row.title }}</span>
@@ -51,25 +52,9 @@ const choose = (id: string) => emit('run', props.row.more!.find((m) => m.id === 
   background: var(--bg-active);
 }
 .palette-icon {
-  position: relative;
+  display: inline-flex;
   flex: none;
   color: var(--ink-2);
-}
-.palette-icon[data-state]::after {
-  content: '';
-  position: absolute;
-  top: -3px;
-  right: -4px;
-  width: 7px;
-  height: 7px;
-  border-radius: 50%;
-  background: var(--accent);
-}
-.palette-icon[data-state='running']::after {
-  background: var(--run);
-}
-.palette-icon[data-state='failed']::after {
-  background: var(--err);
 }
 .palette-text {
   flex: 1;

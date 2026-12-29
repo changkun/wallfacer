@@ -155,7 +155,7 @@
 .rail-presence-item {
   display: flex;
   flex: none;
-  align-items: baseline;
+  align-items: flex-start;
   gap: 8px;
   min-width: 0;
   padding: 4px 8px;
@@ -169,15 +169,8 @@ a.rail-presence-item:hover {
   background: var(--bg-hover);
   color: var(--ink);
 }
-.rail-presence-dot {
-  flex: none;
-  width: 6px;
-  height: 6px;
-  border-radius: 50%;
-  background: var(--run);
-}
-.rail-presence-item--self .rail-presence-dot {
-  background: var(--ink-4);
+.rail-presence-glyph {
+  margin-top: 1px;
 }
 .rail-presence-text {
   min-width: 0;

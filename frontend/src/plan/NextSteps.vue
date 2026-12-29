@@ -10,6 +10,7 @@ import { useSpecStore } from '../stores/specs';
 import { useTaskStore } from '../stores/tasks';
 import { mainActionFor, TASK_ACTIONS, useTaskActions } from '../task/actions';
 import LoadState from '../ui/LoadState.vue';
+import StateGlyph from '../ui/StateGlyph.vue';
 import { nextSteps, stateOf } from './map/graph';
 import { SPEC_ACTIONS, specActionsOf, useSpecSteps } from './map/specActions';
 import { useGraph } from './map/useGraph';
@@ -63,7 +64,7 @@ const all = reactive(new Set<string>());
         <h2>{{ name }}</h2>
         <ul>
           <li v-for="{ node, to, label, run } in all.has(name) ? steps : steps.slice(0, FEW)" :key="node.id" class="next__row">
-            <span class="next__dot" :style="{ background: stateOf(node.status).color }" aria-hidden="true" />
+            <StateGlyph :glyph="stateOf(node.status).glyph" :share="stateOf(node.status).share" label="" />
             <RouterLink class="next__name" :to="to">{{ node.label }}</RouterLink>
             <span class="next__state">{{ stateOf(node.status).label }}</span>
             <span class="next__step"><button v-if="label" type="button" class="btn quiet" :disabled="taskActions.busy({ id: node.ref }) || specSteps.busy()" @click="run?.()">{{ label }}</button></span>
@@ -113,12 +114,6 @@ ul {
 }
 .next__row:hover {
   background: var(--bg-hover);
-}
-.next__dot {
-  flex: none;
-  width: 7px;
-  height: 7px;
-  border-radius: 50%;
 }
 .next__name {
   flex: 1;

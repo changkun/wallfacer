@@ -40,7 +40,7 @@ export function useChatSource(now: number) {
   const row = (chat: ChatSession): PaletteRow => {
     const answering = store.isAnswering(chat.id);
     return {
-      id: `chat-${chat.id}`, title: store.nameOf(chat.id), icon: 'chat', state: answering ? 'running' : undefined,
+      id: `chat-${chat.id}`, title: store.nameOf(chat.id), icon: 'chat', state: answering ? 'run' : undefined,
       context: answering ? 'Answering' : ago(chat.updated, now), run: () => open(chat.id),
     };
   };

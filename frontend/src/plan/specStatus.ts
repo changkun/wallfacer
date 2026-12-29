@@ -2,24 +2,32 @@
 // can work on, what needs a look, what is done, what no longer holds.
 import type { SpecEffort } from '../api/types.gen';
 import type { SpecStatus } from '../api/types';
-import type { Tone } from '../lib/labels';
+import type { Glyph, Tone } from '../lib/labels';
 import type { Spec } from '../stores/specs';
 
-export const SPEC_STATUS: Record<SpecStatus, { label: string; tone: Tone }> = {
-  vague: { label: 'Vague', tone: 'neutral' },
-  drafted: { label: 'Drafted', tone: 'neutral' },
-  validated: { label: 'Validated', tone: 'run' },
-  testing: { label: 'Testing', tone: 'warn' },
-  complete: { label: 'Complete', tone: 'ok' },
-  stale: { label: 'Stale', tone: 'err' },
-  archived: { label: 'Archived', tone: 'neutral' },
+interface Standing {
+  label: string;
+  tone: Tone;
+  glyph: Glyph;
+  /** How far a spec is on its way from an idea to what is built, from 0 to 1. */
+  share?: number;
+}
+
+export const SPEC_STATUS: Record<SpecStatus, Standing> = {
+  vague: { label: 'Vague', tone: 'neutral', glyph: 'todo' },
+  drafted: { label: 'Drafted', tone: 'neutral', glyph: 'ready' },
+  validated: { label: 'Validated', tone: 'run', glyph: 'part', share: 0.5 },
+  testing: { label: 'Testing', tone: 'warn', glyph: 'part', share: 0.8 },
+  complete: { label: 'Complete', tone: 'ok', glyph: 'done' },
+  stale: { label: 'Stale', tone: 'err', glyph: 'wait' },
+  archived: { label: 'Archived', tone: 'neutral', glyph: 'cancelled' },
 };
 
 export const EFFORT: Record<SpecEffort, string> = { small: 'Small', medium: 'Medium', large: 'Large', xlarge: 'Extra large' };
 
 /** A file without a spec header has no status; it is a document among the specs. */
-export function statusOf(spec: Spec): { label: string; tone: Tone } {
-  return spec.spec.doc ? { label: 'Document', tone: 'neutral' } : SPEC_STATUS[spec.spec.status] ?? { label: 'Unknown', tone: 'neutral' };
+export function statusOf(spec: Spec): Standing {
+  return spec.spec.doc ? { label: 'Document', tone: 'neutral', glyph: 'ready' } : SPEC_STATUS[spec.spec.status] ?? { label: 'Unknown', tone: 'neutral', glyph: 'todo' };
 }
 
 /** What to call a spec that may have no title. */

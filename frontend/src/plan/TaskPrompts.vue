@@ -15,6 +15,7 @@ import { useTaskStore } from '../stores/tasks';
 import AppIcon from '../ui/AppIcon.vue';
 import AppSwitch from '../ui/AppSwitch.vue';
 import LoadState from '../ui/LoadState.vue';
+import StateGlyph from '../ui/StateGlyph.vue';
 import { useResource } from '../ui/resource';
 
 const OPEN_KEY = 'wallfacer-task-prompts-expanded';
@@ -62,7 +63,7 @@ const status = (entry: TaskPromptEntry) => TASK_STATUS[entry.status as TaskStatu
             v-for="entry in shown" :key="entry.task_id" type="button" class="prompts__item" :class="{ 'is-current': specs.focusedTaskId === entry.task_id }"
             :aria-current="specs.focusedTaskId === entry.task_id ? 'page' : undefined" :title="`${entry.title}\n${status(entry)?.label ?? ''}`" @click="router.push(promptLink(entry.task_id))"
           >
-            <span class="prompts__dot" :class="{ 'is-waiting': entry.status === 'waiting' }" aria-hidden="true" />
+            <StateGlyph v-if="status(entry)" :glyph="status(entry).glyph" label="" :size="14" />
             <span class="prompts__name">{{ entry.title || 'Untitled task' }}</span>
           </button>
         </template>
@@ -126,16 +127,6 @@ const status = (entry: TaskPromptEntry) => TASK_STATUS[entry.status as TaskStatu
 }
 .prompts__item {
   padding-left: 26px;
-}
-.prompts__dot {
-  flex: none;
-  width: 6px;
-  height: 6px;
-  border-radius: 50%;
-  background: var(--ink-4);
-}
-.prompts__dot.is-waiting {
-  background: var(--warn);
 }
 .prompts__name {
   min-width: 0;
