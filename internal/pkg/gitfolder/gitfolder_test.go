@@ -83,8 +83,14 @@ func TestTheAnswersOfGit(t *testing.T) {
 			if gitfolder.InNone(c.dir) {
 				t.Error("it counts as in no repository")
 			}
+			if !gitfolder.IsIn(c.dir) {
+				t.Error("it is not known that it is in a repository")
+			}
 			if !c.isAsked {
 				t.Setenv("PATH", "")
+			}
+			if !c.isAsked && c.dir != bare && !gitfolder.IsIn(c.dir) {
+				t.Error("without git, it is not known that it is in a repository")
 			}
 			got, err := gitfolder.Of(t.Context(), c.dir)
 			must(t, err)
@@ -115,6 +121,9 @@ func TestFilesInAnotherFolder(t *testing.T) {
 
 func TestInNone(t *testing.T) {
 	plain := t.TempDir()
+	if gitfolder.IsIn(plain) {
+		t.Error("it counts as in a repository")
+	}
 	if !gitfolder.InNone(plain) {
 		t.Error("a folder without a repository above it counts as in one")
 	}
@@ -135,5 +144,26 @@ func TestInNone(t *testing.T) {
 	}
 	if gitfolder.InNone(link) {
 		t.Error("a link into a repository counts as in none")
+	}
+}
+
+// Git refuses the repository of another account, and so does this package.
+func TestIsIn_OfAnotherAccount(t *testing.T) {
+	if os.Geteuid() != 0 {
+		t.Skip("only root can give a folder away")
+	}
+	for _, theirs := range []string{".", ".git"} {
+		repo := testrepo.New(t, "a.txt", "a\n")
+		must(t, os.Chown(filepath.Join(repo, theirs), 12345, -1))
+		if err := exec.CommandContext(t.Context(), "git", "-C", repo, "status").Run(); err == nil {
+			t.Skip("this git asks for no owner")
+		}
+		if gitfolder.IsIn(repo) {
+			t.Errorf("git works with a repository whose %s belongs to somebody else", theirs)
+		}
+		git(t, repo, "config", "--global", "--add", "safe.directory", place(t, repo))
+		if !gitfolder.IsIn(repo) {
+			t.Error("it refuses one that the person has allowed")
+		}
 	}
 }

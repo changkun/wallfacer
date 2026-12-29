@@ -25,6 +25,7 @@ import (
 	"latere.ai/x/wallfacer/internal/constants"
 	"latere.ai/x/wallfacer/internal/logger"
 	"latere.ai/x/wallfacer/internal/pkg/gitbranch"
+	"latere.ai/x/wallfacer/internal/pkg/gitfolder"
 	"latere.ai/x/wallfacer/internal/pkg/gitpatch"
 	"latere.ai/x/wallfacer/internal/pkg/gitremote"
 	"latere.ai/x/wallfacer/internal/pkg/gitrun"
@@ -178,7 +179,7 @@ func (b *Board) requireGitFolder(w http.ResponseWriter, r *http.Request, folder 
 	if !b.RequireFolder(w, r, folder) {
 		return false
 	}
-	if !gitutil.IsGitRepo(folder) {
+	if !gitfolder.IsIn(folder) {
 		fail(w, r, failGitNoRepository, nil)
 		return false
 	}
@@ -396,7 +397,7 @@ func (b *Board) TaskDiff(w http.ResponseWriter, r *http.Request, id uuid.UUID) {
 	}
 	behindCounts := make(map[string]int)
 	for repoPath, worktreePath := range task.WorktreePaths {
-		if _, err := os.Stat(workcopy.At(worktreePath)); err != nil || !gitutil.IsGitRepo(repoPath) {
+		if _, err := os.Stat(workcopy.At(worktreePath)); err != nil || !gitfolder.IsIn(repoPath) {
 			continue
 		}
 		if n, err := b.countBehind(r.Context(), task, repoPath); err == nil && n > 0 {

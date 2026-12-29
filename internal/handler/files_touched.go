@@ -7,8 +7,7 @@ import (
 	"net/http"
 	"slices"
 
-	"latere.ai/x/pkg/gitutil"
-
+	"latere.ai/x/wallfacer/internal/pkg/gitref"
 	"latere.ai/x/wallfacer/internal/reply"
 	"latere.ai/x/wallfacer/internal/shipping"
 )
@@ -25,7 +24,7 @@ func (b *Board) ListTouchedFiles(w http.ResponseWriter, r *http.Request) {
 	work := workOf(b.store.TasksForPrincipal(r.Context(), principalFromRequest(r), true))
 	files := []shipping.TouchedFile{}
 	for _, folder := range b.Folders() {
-		if !gitutil.HasCommits(folder) {
+		if !gitref.HasCommit(folder) {
 			continue
 		}
 		touched, err := shipping.Touched(r.Context(), folder, work)

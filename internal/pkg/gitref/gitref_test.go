@@ -114,6 +114,9 @@ func TestTheAnswersOfGit(t *testing.T) {
 			if got := listOf(t, dir); got != refs {
 				t.Errorf("the refs are\n%s\nwant\n%s", got, refs)
 			}
+			if got := gitref.HasCommit(dir); got != (want["HEAD"] != "") {
+				t.Errorf("a commit is checked out: %v, but HEAD is at %q", got, want["HEAD"])
+			}
 			if !c.reads {
 				return
 			}
@@ -239,5 +242,8 @@ func TestNoRepository(t *testing.T) {
 	}
 	if got, err := gitref.Below(t.Context(), dir, "refs/heads"); err == nil || !strings.Contains(err.Error(), dir) {
 		t.Errorf("the refs are %v, %v", got, err)
+	}
+	if gitref.HasCommit(dir) {
+		t.Error("a commit is checked out")
 	}
 }

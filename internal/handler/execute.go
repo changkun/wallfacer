@@ -12,10 +12,10 @@ import (
 	"strings"
 
 	"github.com/google/uuid"
-	"latere.ai/x/pkg/gitutil"
 
 	"latere.ai/x/wallfacer/internal/logger"
 	"latere.ai/x/wallfacer/internal/pkg/gitbranch"
+	"latere.ai/x/wallfacer/internal/pkg/gitfolder"
 	"latere.ai/x/wallfacer/internal/reply"
 	"latere.ai/x/wallfacer/internal/store"
 	"latere.ai/x/wallfacer/internal/work"
@@ -44,7 +44,7 @@ func worktreeMissing(path string) bool {
 	}
 	at := workcopy.At(path) // the files can be away, and are written when they are needed
 	_, err := os.Stat(at)
-	return err != nil || !gitutil.IsGitRepo(at)
+	return err != nil || !gitfolder.IsIn(at)
 }
 
 var (
@@ -247,7 +247,7 @@ var failTaskGitUnfinished = newFailure(http.StatusConflict, "task_git_operation_
 // task's worktrees to be continued. A sync would abort it.
 func unfinishedInWorktrees(ctx context.Context, task *store.Task) (bool, error) {
 	for _, worktree := range task.WorktreePaths {
-		if !gitutil.IsGitRepo(worktree) {
+		if !gitfolder.IsIn(worktree) {
 			continue
 		}
 		if unfinished, err := gitbranch.Unfinished(ctx, worktree); err != nil || unfinished != "" {

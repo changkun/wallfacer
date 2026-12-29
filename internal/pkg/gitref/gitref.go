@@ -37,6 +37,16 @@ func Tip(ctx context.Context, dir, name string) (string, error) {
 	return ask(ctx, dir, "rev-parse", "--quiet", "--verify", name+"^{commit}")
 }
 
+// HasCommit reports whether a folder is in a repository in which a commit is checked out. It has no
+// context for the reason that [gitfolder.IsIn] has none.
+func HasCommit(dir string) bool {
+	if !gitfolder.IsIn(dir) {
+		return false
+	}
+	at, err := Tip(context.Background(), dir, "HEAD")
+	return err == nil && at != ""
+}
+
 // Follow returns the ref that another one is only a name of, also when that has no commit yet. It
 // is "" for one that is at a commit itself, or is not there.
 func Follow(ctx context.Context, dir, name string) (string, error) {

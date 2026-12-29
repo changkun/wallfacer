@@ -11,9 +11,9 @@ import (
 
 	"github.com/google/uuid"
 	"golang.org/x/sync/errgroup"
-	"latere.ai/x/pkg/gitutil"
 
 	"latere.ai/x/wallfacer/internal/logger"
+	"latere.ai/x/wallfacer/internal/pkg/gitfolder"
 	"latere.ai/x/wallfacer/internal/reply"
 	"latere.ai/x/wallfacer/internal/runner"
 	"latere.ai/x/wallfacer/internal/store"
@@ -39,7 +39,7 @@ func (b *Board) ListTasksBehind(w http.ResponseWriter, r *http.Request) {
 	var checks errgroup.Group
 	checks.SetLimit(8) // each runs git
 	count := func(task *store.Task, repo, worktree string) {
-		if _, err := os.Stat(workcopy.At(worktree)); err != nil || !gitutil.IsGitRepo(repo) {
+		if _, err := os.Stat(workcopy.At(worktree)); err != nil || !gitfolder.IsIn(repo) {
 			return
 		}
 		n, err := b.countBehind(ctx, task, repo)

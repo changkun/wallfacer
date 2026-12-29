@@ -12,11 +12,11 @@ import (
 	"slices"
 
 	"github.com/google/uuid"
-	"latere.ai/x/pkg/gitutil"
 
 	"latere.ai/x/wallfacer/internal/logger"
 	"latere.ai/x/wallfacer/internal/pkg/foldercopy"
 	"latere.ai/x/wallfacer/internal/pkg/gitbranch"
+	"latere.ai/x/wallfacer/internal/pkg/gitfolder"
 	"latere.ai/x/wallfacer/internal/pkg/gitremote"
 	"latere.ai/x/wallfacer/internal/shipping/shipchoice"
 	"latere.ai/x/wallfacer/internal/store"
@@ -99,7 +99,7 @@ func (x *syncRun) skip(name, why string) {
 func (x *syncRun) syncRepo(ctx context.Context, task *store.Task, repo string) error {
 	name, worktree := filepath.Base(repo), task.WorktreePaths[repo]
 	switch {
-	case foldercopy.Is(worktree), !gitutil.IsGitRepo(repo):
+	case foldercopy.Is(worktree), !gitfolder.IsIn(repo):
 		x.skip(name, "it is not a git repository")
 		return nil
 	case !onDisk(worktree) && (workcopy.Copy{Folder: repo, Dir: worktree}).State() == workcopy.Lost:
