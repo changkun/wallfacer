@@ -138,7 +138,7 @@ The board does not ask again and again for tasks. `shell/useLiveTasks.ts` opens 
 
 ## Seeing What Happens
 
-- **The log** goes to standard output. `internal/logger` has one logger for each part, so each line names where it comes from. `--log-format json` writes it for programs.
+- **The log** goes to standard output. `internal/logger` has one logger for each part, so each line names where it comes from. `-log-format json` writes it for programs. Of the requests only those to the API that fail are in it; `-log-level debug` adds the others.
 - **The events of a task** say everything that happened to it, and can be read in the console or with `GET …/tasks/{id}/events`.
 - **The files of a task** hold the raw output of each turn, see [Where the Files Are](data-and-storage.md#where-the-files-are).
 - **Metrics** are at `/metrics`, see [Metrics](api-and-transport.md#metrics).
