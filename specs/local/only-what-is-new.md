@@ -1,6 +1,6 @@
 ---
 title: "Only What Is New"
-status: validated
+status: complete
 depends_on: []
 affects:
   - internal/handler/stream_logs.go
@@ -12,7 +12,7 @@ affects:
   - docs/internals/api-and-transport.md
 effort: medium
 created: 2026-12-28
-updated: 2026-12-28
+updated: 2026-12-29
 author: changkun
 dispatched_task_id: null
 ---
@@ -23,7 +23,7 @@ A task and a chat grow while somebody looks at them. The console asks for all of
 whenever something is added, and draws all of it. Short work is fine that way. Long work
 becomes slower with each turn and each message, and on a phone it stops the page.
 
-## What it costs today
+## What it cost before
 
 Measured in Chromium on a desktop computer, on the version of 2026-12-28:
 
@@ -34,6 +34,16 @@ Measured in Chromium on a desktop computer, on the version of 2026-12-28:
 | A message in a chat of 100 answers with 50 steps each | 3.9 MB, up to six times for one answer |
 | The same chat on the screen | 51,000 elements, nearly all in lists of steps that are closed |
 | A task is open while its agent works | Its whole history and all times, every 4 s |
+
+And with what is below, on 2026-12-29:
+
+| What happens | What it costs |
+|---|---|
+| A turn of a task begins or ends, or the connection is lost for a moment | The turn that the page does not have whole |
+| **Show earlier steps** in a turn of 10,000 steps | 50 to 85 ms and 2,200 elements for each 200 steps |
+| A message in a chat of 100 answers with 50 steps each, 1.2 MB | 26 KB in three requests |
+| The same chat on the screen | 1,500 elements |
+| A task is open while its agent works | What its history has got since |
 
 ## What can be relied on
 
