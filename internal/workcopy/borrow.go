@@ -53,17 +53,15 @@ func (c Copy) borrow(ctx context.Context, branch, start, commit string, more fun
 	if err := os.MkdirAll(filepath.Dir(repo), 0o755); err != nil {
 		return err
 	}
-	if err := from.lend(ctx, next); err != nil {
+	if err := from.lend(ctx, next, branch); err != nil {
 		return err
 	}
 	work := "refs/heads/" + branch
 	if err := updateRefs(ctx, next, []string{"update " + startRef + " " + start, "update " + work + " " + commit}); err != nil {
 		return err
 	}
-	for _, name := range []string{workRef, "HEAD"} {
-		if err := run(ctx, next, "symbolic-ref", name, work); err != nil {
-			return err
-		}
+	if err := run(ctx, next, "symbolic-ref", workRef, work); err != nil {
+		return err
 	}
 	if more != nil {
 		if err := more(from, next); err != nil {
@@ -76,9 +74,10 @@ func (c Copy) borrow(ctx context.Context, branch, start, commit string, more fun
 	return os.Rename(next, repo)
 }
 
-// lend makes a repository at repo that has the objects, the settings and the refs of theirs.
-func (t theirs) lend(ctx context.Context, repo string) error {
-	if err := run(ctx, filepath.Dir(repo), "init", "-q", "--bare", "--template=", "--object-format="+t.format, repo); err != nil {
+// lend makes a repository at repo that has the objects, the settings and the refs of theirs. It
+// is on a branch that is not there yet; on that of git's choice, theirs of this name would be missing.
+func (t theirs) lend(ctx context.Context, repo, branch string) error {
+	if err := run(ctx, filepath.Dir(repo), "init", "-q", "--bare", "--template=", "--object-format="+t.format, "--initial-branch="+branch, repo); err != nil {
 		return err
 	}
 	info := filepath.Join(repo, "info")

@@ -307,6 +307,20 @@ func TestRefresh_BringsTheRefsAndKeepsTheWork(t *testing.T) {
 	same(t, "x/y", at("x/y"), moved)
 }
 
+// Git gives a new repository a first branch, whose name the person can use as well.
+func TestMake_BringsEveryBranch(t *testing.T) {
+	new := t.TempDir()
+	git(t, new, "init", "-q")
+	folder := aFolder(t)
+	git(t, folder, "branch", git(t, new, "symbolic-ref", "--short", "HEAD"))
+	c := aCopy(t, folder, "one")
+	for branch := range strings.Lines(all(t, folder)) {
+		if ref := strings.TrimSpace(branch); strings.HasPrefix(ref, "refs/heads/") && !strings.Contains(all(t, c.Dir), ref) {
+			t.Errorf("the copy does not have %s", ref)
+		}
+	}
+}
+
 func TestDeliver_LeavesNoRef(t *testing.T) {
 	folder := aFolder(t)
 	c := aCopy(t, folder, "one")
