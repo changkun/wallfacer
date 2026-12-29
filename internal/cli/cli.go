@@ -7,6 +7,7 @@ import (
 	"cmp"
 	"context"
 	"fmt"
+	"io/fs"
 	"os"
 	"os/exec"
 	"runtime"
@@ -22,7 +23,41 @@ func versionName() string { return cmp.Or(Version, "dev") }
 // defaultAddr is where `neutron run` listens unless it is told another address.
 func defaultAddr() string { return cmp.Or(os.Getenv("ADDR"), ":8080") }
 
-// PrintUsage writes the CLI help text to stderr.
+// Main runs the command that args name, with the rest of args for it. console holds the built
+// frontend and docs the guide.
+func Main(args []string, console, docs fs.FS) {
+	if len(args) == 0 {
+		PrintUsage()
+		os.Exit(1)
+	}
+	configDir, name, args := ConfigDir(), args[0], args[1:]
+	switch name {
+	case "doctor", "env":
+		RunDoctor(configDir, args)
+	case "run":
+		RunServer(configDir, args, console, docs)
+	case "status":
+		RunStatus(configDir, args)
+	case "spec":
+		RunSpec(configDir, args)
+	case "backup":
+		RunBackup(configDir, args)
+	case "restore":
+		RunRestore(configDir, args)
+	case "auth":
+		RunAuth(configDir, args)
+	case "web":
+		RunWeb(args, console)
+	case "-help", "--help", "-h":
+		PrintUsage()
+	default:
+		fmt.Fprintf(os.Stderr, "neutron: unknown command %q\n\n", name)
+		PrintUsage()
+		os.Exit(1)
+	}
+}
+
+// PrintUsage writes the help of the program to stderr.
 func PrintUsage() {
 	fmt.Fprintf(os.Stderr, "neutron %s\n\n", versionName())
 	fmt.Fprintf(os.Stderr, "Usage: neutron <command> [arguments]\n\n")

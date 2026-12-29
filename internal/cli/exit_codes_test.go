@@ -30,27 +30,11 @@ func TestCommand_ExitHelper(_ *testing.T) {
 	if line == "" {
 		return
 	}
-	args := strings.Split(line, "\n")
-	switch name, rest := args[0], args[1:]; name {
-	case "spec":
-		RunSpec("", rest)
-	case "auth":
-		RunAuth("", rest)
-	case "status":
-		RunStatus("", rest)
-	case "web":
-		RunWeb(rest, edgetest.Console())
-	case "backup":
-		RunBackup("config", rest)
-	case "restore":
-		RunRestore("config", rest)
-	case "run":
-		RunServer("config", rest, edgetest.Console(), edgetest.Docs())
-	}
+	Main(strings.Split(line, "\n"), edgetest.Console(), edgetest.Docs())
 }
 
-// runCommand runs args in a child process with dir as its working directory
-// and returns its exit code and everything it printed.
+// runCommand runs args in a child process with dir as its working directory, where its folder is
+// config unless env names another, and returns its exit code and everything it printed.
 func runCommand(t *testing.T, dir string, env []string, args ...string) (int, string) {
 	t.Helper()
 	exe, err := os.Executable()
@@ -62,7 +46,7 @@ func runCommand(t *testing.T, dir string, env []string, args ...string) (int, st
 	}
 	cmd := exec.CommandContext(t.Context(), exe, "-test.run=^TestCommand_ExitHelper$", "-test.count=1")
 	cmd.Dir = dir
-	cmd.Env = append(append(os.Environ(), env...), exitArgsVar+"="+strings.Join(args, "\n"))
+	cmd.Env = append(append(append(os.Environ(), "NEUTRON_HOME=config"), env...), exitArgsVar+"="+strings.Join(args, "\n"))
 	out, err := cmd.CombinedOutput()
 	if cmd.ProcessState == nil {
 		t.Fatalf("start the command: %v", err)
@@ -92,6 +76,7 @@ func TestCommand_ExitCodes(t *testing.T) {
 		code int
 		want string
 	}{
+		{name: "a command that is none", args: []string{"fold"}, code: 1, want: `unknown command "fold"`},
 		{name: "spec alone", args: []string{"spec"}, code: 2, want: "Usage: neutron spec"},
 		{name: "unknown spec command", args: []string{"spec", "fold"}, code: 2, want: `unknown subcommand "fold"`},
 		{name: "a spec with an error", args: []string{"spec", "validate", "-specs-dir", "broken"}, code: 1, want: `invalid status "nonsense"`},

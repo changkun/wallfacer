@@ -166,10 +166,8 @@ func TestCommand_AuthAtSeveralServers(t *testing.T) {
 func TestCommand_AuthWithABrokenFile(t *testing.T) {
 	ownSignIn(t)
 	dir := t.TempDir()
-	file := filepath.Join(dir, "server.json")
-	if err := os.WriteFile(file, []byte("{"), 0o600); err != nil {
-		t.Fatal(err)
-	}
+	file := filepath.Join(dir, "config", "server.json")
+	writeSpecFile(t, file, "{")
 	for _, args := range [][]string{{"login", "--no-browser", "--server", "http://127.0.0.1:1"}, {"whoami"}} {
 		if code, out := runCommand(t, dir, []string{"ENV_FILE="}, append([]string{"auth"}, args...)...); code != 1 {
 			t.Errorf("%v: exit code %d, output %q", args, code, out)
