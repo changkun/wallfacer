@@ -359,11 +359,12 @@ func TestEdge_ALetterThatCannotGoYet(t *testing.T) {
 	b.settle()
 }
 
-// TestEdge_TwoTasksChangeOneFile checks that both of them hear of it, also in two projects.
+// TestEdge_TwoTasksChangeOneFile checks that both of them hear of it, also in two projects, with
+// what they are told next: it is not worth a turn of its own.
 func TestEdge_TwoTasksChangeOneFile(t *testing.T) {
 	t.Parallel()
 	b := newBench(t, []string{runner.NewRepo(t)}, among(
-		rule{Match: "also changes", Replies: []reply{says("I keep it small"), says("I keep it small")}},
+		rule{Match: "also changes store.go.", Replies: []reply{says("I keep it small"), says("I keep it small")}},
 		rule{Match: "", Replies: []reply{held(showing("one", someEvidence, nil)), held(showing("two", someEvidence, nil))}},
 	))
 	one := b.addTask(store.TaskStatusInProgress, store.TaskCreateOptions{Prompt: "rename Get"})
@@ -380,12 +381,13 @@ func TestEdge_TwoTasksChangeOneFile(t *testing.T) {
 	b.release()
 	b.settle()
 	for task, other := range map[*store.Task]*store.Task{one: two, two: one} {
-		told := b.events(task, store.EventTypeMessage)
-		if strings.Count(told, "also changes store.go.") != 1 || !strings.Contains(told, shortID(other)) {
-			t.Errorf("%s was told %q, want the one file that both change", task.Prompt, told)
+		if got := b.task(task); got.Status != store.TaskStatusWaiting || got.Turns != 1 {
+			t.Errorf("%s is %s after %d turns, want it to wait after its work", task.Prompt, got.Status, got.Turns)
 		}
-		if got := b.task(task); text(got.Result) == "I keep it small" || got.Turns != 2 {
-			t.Errorf("%s has the result %q after %d turns, want that of its work", task.Prompt, text(got.Result), got.Turns)
+		got := b.tell(b.task(task), "a comment more")
+		told := b.events(task, store.EventTypeMessage)
+		if strings.Count(told, "also changes store.go.") != 1 || !strings.Contains(told, shortID(other)) || text(got.Result) != "I keep it small" {
+			t.Errorf("%s was told %q and answers %q, want the one file that both change", task.Prompt, told, text(got.Result))
 		}
 	}
 }

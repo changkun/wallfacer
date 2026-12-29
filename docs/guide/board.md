@@ -315,7 +315,7 @@ Agents that work at the same time know of each other. Each one can read which ta
 - **A question** is read when the present turn of the other agent ends. If that task waits for you, it goes on for the answer, as soon as there is room for one more task. The answer comes back in the same way.
 - **The task that asked** waits meanwhile. Its card says "Waiting for" and the name of the other task. The automation does not merge it until then. You can: write to it, or press **Merge**.
 - **A task that is done, has failed or was cancelled** does not answer. Wallfacer says so in its place, and names the commit when the work is merged.
-- **The same file.** When two tasks at work change the same file, both agents are told. This is often enough to avoid a conflict later.
+- **The same file.** When two tasks at work change the same file, both agents are told the next time that they work. This is often enough to avoid a conflict later.
 
 Messages stand under **Activity** on both tasks, each with a link to the other one.
 

@@ -37,7 +37,7 @@ Work that has begun goes on after a move.
 | The [notes](notes.md) | yes | no |
 | [Messages](board.md#messages-between-tasks) | yes | yes |
 
-When tasks of two projects change the same file, both agents are told, and they can settle it between them.
+When tasks of two projects change the same file, both agents are told the next time that they work, and they can settle it between them.
 
 This is about what an agent is told. The agents run with your rights, and one that looks for it can still read the files of the whole workspace.
 

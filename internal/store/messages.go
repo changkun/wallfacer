@@ -320,9 +320,12 @@ func (s *Store) EndTurn(ctx context.Context, id uuid.UUID, mostAlone int) (next 
 	return s.endWork(ctx, id, func(t *Task) TaskStatus { return t.goesOnOrWaits(mostAlone) })
 }
 
-// goesOnOrWaits returns what follows on a turn for the messages that have come during it.
+// goesOnOrWaits returns what follows on a turn for the messages that have come during it. That
+// another task changes the same files is read with the next turn, and is not worth one of its
+// own: the agent can do nothing about it before that work is merged.
 func (t *Task) goesOnOrWaits(mostAlone int) TaskStatus {
-	if t.hasNewsIn(TaskStatusWaiting) || len(t.WaitingMessages()) > 0 && t.MayGoOnAlone(mostAlone) {
+	calls := slices.ContainsFunc(t.WaitingMessages(), func(m Message) bool { return m.About != AboutFiles })
+	if t.hasNewsIn(TaskStatusWaiting) || calls && t.MayGoOnAlone(mostAlone) {
 		return TaskStatusInProgress
 	}
 	return TaskStatusWaiting
