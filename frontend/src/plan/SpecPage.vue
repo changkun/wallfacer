@@ -3,12 +3,10 @@
 // known of it is behind More. Mounted for one spec at a time. It also shows a file that the
 // list does not have.
 import { computed, ref, watch } from 'vue';
-import { useRouter } from 'vue-router';
 import { useChatStore } from '../chat/chats';
-import { taskLink } from '../lib/links';
 import { basename } from '../lib/paths';
 import { useThreadStore } from '../comments/threads';
-import { useSpecStore, type Spec } from '../stores/specs';
+import { useSpecStore } from '../stores/specs';
 import { useTaskStore } from '../stores/tasks';
 import AtFoot from '../ui/AtFoot.vue';
 import AppIcon from '../ui/AppIcon.vue';
@@ -29,7 +27,6 @@ import { useSpecFile } from './useSpecFile';
 
 const props = defineProps<{ path: string; folder: string }>();
 
-const router = useRouter();
 const specs = useSpecStore();
 const tasks = useTaskStore();
 const chats = useChatStore();
@@ -75,8 +72,8 @@ useShortcuts({
           </span>
           <span v-if="reason" class="spec-page__reason" role="status">{{ reason }}</span>
           <ChangedCode v-if="changed" :spec="spec" :of="changed" />
-          <AtFoot v-if="main" as="step" :stays="unsent"><button type="button" class="btn" :disabled="actions.busy()" :title="main.hint" @click="main.run(spec)">{{ main.label }}</button></AtFoot>
-          <button v-if="other" type="button" class="btn quiet" :disabled="actions.busy()" :title="other.hint" @click="other.run(spec)">{{ other.label }}</button>
+          <AtFoot v-if="main" v-slot="{ there }" as="step" :stays="unsent"><button type="button" class="btn" :class="{ sm: !there }" :disabled="actions.busy()" :title="main.hint" @click="main.run(spec)">{{ main.label }}</button></AtFoot>
+          <button v-if="other" type="button" class="btn quiet lead" :disabled="actions.busy()" :title="other.hint" @click="other.run(spec)">{{ other.label }}</button>
           <button type="button" class="btn quiet" :aria-expanded="more" @click="more = !more">More <AppIcon :name="more ? 'chevron-up' : 'chevron-down'" :size="12" /></button>
         </div>
         <SpecFacts v-if="more" :spec="spec" :task="linked ? task : null" />
@@ -110,7 +107,7 @@ useShortcuts({
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 0 10px;
+  gap: 4px 10px;
   min-height: 30px;
   color: var(--ink-2);
 }

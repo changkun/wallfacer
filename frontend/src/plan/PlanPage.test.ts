@@ -9,7 +9,7 @@ import { useSpecStore } from '../stores/specs';
 import { useTaskStore } from '../stores/tasks';
 import { notText, theText } from '../../tests/files';
 import { atFoot, fieldAtFoot, withFoot } from '../../tests/foot';
-import { alerts, connection, control, FakeStream, field, fill, gone, key, openWorkspace, press, Refusal, serve, settle, show, stores, textsIn, together, windowIs, wordsOf, type Answers, type Said } from '../../tests/page';
+import { alerts, connection, control, FakeStream, field, fill, gone, key, openWorkspace, press, Refusal, serve, settle, show, stores, textsIn, windowIs, wordsOf, type Answers, type Said } from '../../tests/page';
 import { aSpec, aTree } from '../../tests/specs';
 import { aPage, aPull, work } from '../../tests/shipping';
 import { aTask } from '../../tests/task';
@@ -992,9 +992,9 @@ describe('the next steps', () => {
 
   it('are taken from the row', async () => {
     const { router } = await start({ [TRANSITION]: {} });
-    await press('Validate');
+    await press('Validate “Alpha”');
     expect(server.sent(TRANSITION)).toEqual([{ action: 'validate', workspace: WS, path: 'specs/a.md' }]);
-    await press('Open task');
+    await press(/^Open task “/);
     expect(router.currentRoute.value.fullPath).toBe('/board?task=done');
   });
 

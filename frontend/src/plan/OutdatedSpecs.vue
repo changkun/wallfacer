@@ -75,9 +75,6 @@ async function ask() {
 .outdated__row:hover {
   background: var(--bg-hover);
 }
-.outdated__row[aria-pressed='true'] {
-  background: var(--bg-active);
-}
 .outdated__text {
   flex: 1;
   color: var(--ink);

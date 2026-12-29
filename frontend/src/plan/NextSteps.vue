@@ -52,8 +52,8 @@ usePageHeading(() => headed.value && onePane.value);
     <ul v-if="rows.length">
       <li v-for="{ spec, step } in all ? rows : rows.slice(0, FEW)" :key="`${spec.workspace}\n${spec.path}`" class="next__row">
         <StateGlyph :glyph="statusOf(spec).glyph" :share="statusOf(spec).share" :label="statusOf(spec).label" />
-        <RouterLink class="next__name" :to="link(spec.path, spec.workspace)">{{ nameOf(spec) }}</RouterLink>
-        <button type="button" class="btn quiet next__step" :title="step.hint" :disabled="actions.busy()" @click="step.run(spec)">{{ step.label }}</button>
+        <RouterLink class="next__name" :to="link(spec.path, spec.workspace)" :title="nameOf(spec)">{{ nameOf(spec) }}</RouterLink>
+        <button type="button" class="btn quiet lead next__step" :title="step.hint" :aria-label="`${step.label} “${nameOf(spec)}”`" :disabled="actions.busy()" @click="step.run(spec)">{{ step.label }}</button>
       </li>
     </ul>
     <button v-if="rows.length > FEW && !all" type="button" class="btn quiet next__more" @click="all = true">More</button>
@@ -120,6 +120,7 @@ ul {
 }
 .next__name:focus-visible::after {
   outline: 2px solid var(--focus-ring);
+  outline-offset: -2px;
 }
 .next__step {
   position: relative;
