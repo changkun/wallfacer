@@ -142,7 +142,7 @@ func startRun(all []HookRun, run string) error {
 	if at < 0 {
 		return ErrHookRunNotFound
 	}
-	all[at].Started = time.Now().UTC()
+	all[at].Started, all[at].Queued = time.Now().UTC(), false
 	return nil
 }
 

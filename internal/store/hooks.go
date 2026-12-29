@@ -35,7 +35,10 @@ type HookRun struct {
 	// output of each is its answer.
 	Answers []HookAnswer `json:"answers,omitempty"`
 	Started time.Time    `json:"started"`
-	Ended   time.Time    `json:"ended,omitzero"`
+	// Queued is set while it waits for its turn after a landing or a release. Until then it has
+	// Started when it was put there.
+	Queued bool      `json:"queued,omitzero"`
+	Ended  time.Time `json:"ended,omitzero"`
 	// Outcome is empty while the hook runs.
 	Outcome hooks.Outcome `json:"outcome,omitempty"`
 	// Commit and Version are what it runs for after the work is with others: the commit that

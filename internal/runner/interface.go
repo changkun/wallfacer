@@ -33,9 +33,17 @@ type Interface interface {
 	TestBackground(taskID uuid.UUID, prompt string)
 	HooksBackground(taskID uuid.UUID, again string)
 	HookReader(run string) *livelog.Reader
-	HookFiles(ctx context.Context, key, folder string) ([]*hookfile.File, error)
+	HookFiles(ctx context.Context, key, folder string, commits ...string) ([]*hookfile.File, error)
 	HooksHold(ctx context.Context, task *store.Task) (bool, error)
 	NewWorkHeld(ctx context.Context, key string) (*hookfile.File, error)
+
+	// Hooks once the work is with others.
+	GoOnAfterLanding(taskID uuid.UUID) error
+	RunAgainAfterLanding(ctx context.Context, taskID uuid.UUID, run store.HookRun) error
+	MayRelease(ctx context.Context, key, folder, commit string) error
+	Released(ctx context.Context, key, folder, version string) error
+	RunAgainAfterRelease(ctx context.Context, key string, run store.HookRun) error
+
 	SyncWorktreesBackground(taskID uuid.UUID, prevStatus store.TaskStatus, onDone ...func())
 
 	// Previews are the apps that run in the working copies and in the folders. Those of

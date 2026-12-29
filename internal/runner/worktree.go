@@ -495,7 +495,7 @@ func (r *Runner) deleteRemoved() {
 		logger.Runner.Warn("list the working copies that are to be deleted", "error", err)
 	}
 	for _, entry := range entries {
-		if strings.HasPrefix(entry.Name(), removedPrefix) {
+		if strings.HasPrefix(entry.Name(), removedPrefix) || strings.HasPrefix(entry.Name(), afterPrefix) {
 			deleteAside(filepath.Join(r.worktreesDir, entry.Name()))
 		}
 	}
