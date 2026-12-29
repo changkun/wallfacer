@@ -127,7 +127,8 @@ const operation = useAction(async (f: Repository, id: keyof typeof OPERATIONS) =
   padding: 2px 6px 6px;
 }
 .branch-offer {
-  flex: 1 1 0;
+  /* Two stand side by side. A third one, which has the longest word, gets a line of its own. */
+  flex: 1 1 88px;
   display: flex;
   align-items: center;
   gap: 7px;
@@ -136,14 +137,14 @@ const operation = useAction(async (f: Repository, id: keyof typeof OPERATIONS) =
   padding: 0 6px 0 9px;
   border: none;
   border-radius: var(--r-sm);
-  background: color-mix(in srgb, var(--run) 18%, var(--bg-card));
-  color: var(--run-ink);
-  font: var(--fw-strong) var(--fs-base) / 1 var(--font-sans);
+  background: var(--gold);
+  color: var(--gold-fg);
+  font: var(--fw-medium) var(--fs-base) / 1 var(--font-sans);
   cursor: pointer;
   transition: background var(--dur-hover);
 }
 .branch-offer:hover {
-  background: color-mix(in srgb, var(--run) 28%, var(--bg-card));
+  background: color-mix(in srgb, var(--gold) 86%, var(--gold-fg));
 }
 .branch-offer:disabled {
   cursor: default;
@@ -155,9 +156,8 @@ const operation = useAction(async (f: Repository, id: keyof typeof OPERATIONS) =
 .branch-offer__commits {
   min-width: 20px;
   padding: 0 6px;
-  border-radius: 9px;
-  background: var(--run);
-  color: var(--bg-card);
+  border-radius: var(--r-xs);
+  background: color-mix(in srgb, var(--gold-fg) 15%, transparent);
   font-size: var(--fs-sm);
   line-height: 18px;
   font-variant-numeric: tabular-nums;
