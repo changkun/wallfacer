@@ -8,6 +8,7 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"slices"
 	"testing"
 
 	"latere.ai/x/wallfacer/internal/hooks"
@@ -16,20 +17,20 @@ import (
 
 func runOf(command, folder, tree string) store.HookRun {
 	hook := hooks.Hook{Run: command}
-	return store.HookRun{Name: hook.Label(), Moment: hooks.Landing, Of: hook.Of(), Folder: folder, Trees: map[string]string{folder: tree}}
+	return store.HookRun{Name: hook.Label(), Kind: hook.Kind(), Moment: hooks.Landing, Of: hook.Of(), Folder: folder, Trees: map[string]string{folder: tree}}
 }
 
 // ran stores a run that has ended.
 func (b *mailbox) ran(run store.HookRun, how hooks.Outcome, output string) (id string) {
 	b.t.Helper()
 	id, err := b.BeginHook(b.t.Context(), b.id, run)
-	must(b.t, err, b.EndHook(b.t.Context(), b.id, id, how, output))
+	must(b.t, err, b.EndHook(b.t.Context(), b.id, id, store.HookEnd{Outcome: how, Outputs: []string{output}}))
 	return id
 }
 
 func (b *mailbox) wantOutput(run, want string) {
 	b.t.Helper()
-	if got, err := b.HookOutput(b.t.Context(), b.id, run); err != nil || string(got) != want {
+	if got, err := b.HookOutput(b.t.Context(), b.id, run, 0); err != nil || string(got) != want {
 		b.t.Errorf("the output is %q, %v, want %q", got, err, want)
 	}
 }
@@ -51,22 +52,23 @@ func TestHooks_TheLastRunOfEachIsKept(t *testing.T) {
 
 	b.restart()
 	runs := b.task().Hooks
-	if len(runs) != 2 || runs[0].ID != other || runs[1].ID != last || runs[1].Outcome != hooks.Passed || runs[1].Name != "make check" || runs[1].Ended.IsZero() {
+	if len(runs) != 2 || runs[0].ID != last || runs[1].ID != other || runs[0].Outcome != hooks.Passed || runs[0].Name != "make check" || runs[0].Ended.IsZero() {
 		t.Errorf("the runs are %+v", runs)
 	}
 	b.wantOutput(last, "fine")
-	if _, err := b.HookOutput(t.Context(), b.id, first); !errors.Is(err, store.ErrHookRunNotFound) || b.outputs() != 2 {
+	if _, err := b.HookOutput(t.Context(), b.id, first, 0); !errors.Is(err, store.ErrHookRunNotFound) || b.outputs() != 2 {
 		t.Errorf("the output of the run before: %v, %d files", err, b.outputs())
 	}
-	if _, err := b.HookOutput(t.Context(), b.id, "../task"); !errors.Is(err, store.ErrHookRunNotFound) {
+	if _, err := b.HookOutput(t.Context(), b.id, "../task", 0); !errors.Is(err, store.ErrHookRunNotFound) {
 		t.Errorf("another file of the task: %v", err)
 	}
 
 	for i := range 45 {
 		b.ran(runOf(fmt.Sprintf("make %d", i), "/repo", "two"), hooks.Passed, "")
+		b.ran(runOf("make check", "/repo", "two"), hooks.Passed, "") // the first in the list, and never the oldest
 	}
-	if runs := b.task().Hooks; len(runs) != 40 || runs[39].Name != "make 44" || b.outputs() != 40 {
-		t.Errorf("%d runs with %d outputs, the last one %q", len(runs), b.outputs(), runs[len(runs)-1].Name)
+	if runs := b.task().Hooks; len(runs) != 40 || runs[0].Name != "make check" || runs[1].Name != "make 6" || runs[39].Name != "make 44" || b.outputs() != 40 {
+		t.Errorf("%d runs with %d outputs, from %q to %q", len(runs), b.outputs(), runs[0].Name, runs[len(runs)-1].Name)
 	}
 }
 
@@ -99,7 +101,7 @@ func TestHooks_ThatRanWhenTheServerEnded(t *testing.T) {
 	b := accepted(t)
 	run, err := b.BeginHook(t.Context(), b.id, runOf("make check", "/repo", "one"))
 	must(t, err)
-	if _, err := b.HookOutput(t.Context(), b.id, run); !errors.Is(err, os.ErrNotExist) {
+	if _, err := b.HookOutput(t.Context(), b.id, run, 0); !errors.Is(err, os.ErrNotExist) {
 		t.Errorf("a run that has not ended has an output: %v", err)
 	}
 	if got := b.task().Hooks[0]; got.Outcome != "" || got.Started.IsZero() || !got.Ended.IsZero() {
@@ -117,5 +119,129 @@ func TestHooks_GoWithTheWorkThatIsGivenUp(t *testing.T) {
 	must(t, b.ResetTaskForRetry(t.Context(), b.id, "again", false))
 	if got := b.task().Hooks; len(got) != 0 || b.outputs() != 0 {
 		t.Errorf("runs %+v, %d outputs", got, b.outputs())
+	}
+}
+
+// Several agents can work in one run. Each has an answer of its own, and all of them go with
+// the run.
+func TestHooks_KeepTheAnswerOfEachAgent(t *testing.T) {
+	b := newMailbox(t, store.TaskStatusInProgress)
+	ask := hooks.Hook{Ask: "Look for dead code."}
+	run := store.HookRun{
+		Name: ask.Label(), Kind: ask.Kind(), Moment: hooks.Done, Of: ask.Of(),
+		Trees: map[string]string{"/repo": "one", "/other": "one"}, Answers: []store.HookAnswer{{Turn: 3}, {Turn: 4}},
+	}
+	id, err := b.BeginHook(t.Context(), b.id, run)
+	must(t, err)
+	if got := b.task().Hooks[0].Answers; len(got) != 2 || got[1].Turn != 4 {
+		t.Errorf("while they work: %+v", got)
+	}
+	must(t, b.EndHook(t.Context(), b.id, id, store.HookEnd{
+		Outcome: hooks.Failed, Outputs: []string{"nothing there", "main.go has some"},
+		Answers: []store.HookAnswer{{Turn: 3, Model: "opus", Outcome: hooks.Passed}, {Turn: 4, Model: "gpt", Outcome: hooks.Failed}},
+		Trees:   map[string]string{"/repo": "two", "/other": "one"},
+	}))
+
+	b.restart()
+	got := b.task().Hooks[0]
+	if got.Outcome != hooks.Failed || got.Trees["/repo"] != "two" || len(got.Answers) != 2 || got.Answers[1] != (store.HookAnswer{Turn: 4, Model: "gpt", Outcome: hooks.Failed}) {
+		t.Errorf("the run is %+v", got)
+	}
+	for n, want := range []string{"nothing there", "main.go has some"} {
+		if said, err := b.HookOutput(t.Context(), b.id, id, n); err != nil || string(said) != want {
+			t.Errorf("answer %d is %q, %v, want %q", n, said, err, want)
+		}
+	}
+	for _, n := range []int{-1, 2} {
+		if _, err := b.HookOutput(t.Context(), b.id, id, n); !errors.Is(err, store.ErrHookRunNotFound) {
+			t.Errorf("answer %d: %v", n, err)
+		}
+	}
+	if b.outputs() != 2 {
+		t.Errorf("%d outputs", b.outputs())
+	}
+	b.ran(run, hooks.Passed, "")
+	if b.outputs() != 1 {
+		t.Errorf("%d outputs after the next run", b.outputs())
+	}
+}
+
+// What counts is how a hook has ended on the files as they are.
+func TestHookOn_AndWhatIsKeptOfAMoment(t *testing.T) {
+	b := newMailbox(t, store.TaskStatusInProgress)
+	at := func(moment hooks.Moment, command, folder, tree string) store.HookRun {
+		run := runOf(command, folder, tree)
+		run.Moment = moment
+		return run
+	}
+	b.ran(at(hooks.Landing, "make lint", "/repo", "one"), hooks.Failed, "")
+	b.ran(at(hooks.Done, "make lint", "/repo", "one"), hooks.Failed, "bad")
+	b.ran(at(hooks.Done, "make lint", "/other", "one"), hooks.Passed, "")
+	b.ran(at(hooks.Done, "make tset", "/repo", "one"), hooks.Impossible, "")
+	task := b.task()
+	if last, ok := task.HookOn(at(hooks.Done, "make lint", "/repo", "one")); !ok || last.Outcome != hooks.Failed || last.Moment != hooks.Done {
+		t.Errorf("on the same files: %+v, %t", last, ok)
+	}
+	for _, other := range []store.HookRun{at(hooks.Done, "make lint", "/repo", "two"), at(hooks.Done, "make", "/repo", "one"), at(hooks.Landing, "make lint", "/other", "one")} {
+		if last, ok := task.HookOn(other); ok {
+			t.Errorf("%s of %v at %s has ended as %+v", other.Name, other.Trees, other.Moment, last)
+		}
+	}
+
+	must(t, b.KeepHooks(t.Context(), b.id, hooks.Done, []store.HookRun{at(hooks.Done, "make lint", "/repo", "two"), at(hooks.Done, "make test", "/repo", "two")}))
+	var left []string
+	for _, r := range b.task().Hooks {
+		left = append(left, string(r.Moment)+" "+r.Name+" "+r.Folder)
+	}
+	if want := []string{"landing make lint /repo", "done make lint /repo"}; !slices.Equal(left, want) || b.outputs() != 2 {
+		t.Errorf("%q are left with %d outputs, want %q", left, b.outputs(), want)
+	}
+}
+
+// The agent goes on with what has failed, but not for ever without a word from the person.
+func TestEndHooksFailed(t *testing.T) {
+	b := newMailbox(t, store.TaskStatusInProgress)
+	fails := func(report string, want store.TaskStatus) {
+		t.Helper()
+		next, err := b.EndHooksFailed(t.Context(), b.id, report, 3)
+		if err != nil || next != want || b.task().Status != want {
+			t.Fatalf("after %q the task is %q, %v, want %q", report, next, err, want)
+		}
+		b.wantWaiting(report)
+	}
+	turn := func() {
+		t.Helper()
+		_, err := b.GiveMessages(t.Context(), b.id, b.task().Turns+1)
+		must(t, err, b.MessagesRead(t.Context(), b.id))
+	}
+	threeTimes := func() {
+		t.Helper()
+		fails("one is wrong", store.TaskStatusInProgress)
+		turn()
+		fails("two is wrong", store.TaskStatusInProgress)
+		turn()
+		fails("three is wrong", store.TaskStatusWaiting)
+	}
+	threeTimes()
+	if b.post(fromPerson("try the other library")); b.task().Status != store.TaskStatusInProgress {
+		t.Fatalf("the task is %q after a word from its person", b.task().Status)
+	}
+	turn()
+	threeTimes()
+
+	// When everything has passed, the count begins again and nothing is left to be told.
+	must(t, b.ForceUpdateTaskStatus(t.Context(), b.id, store.TaskStatusInProgress), b.HooksPassed(t.Context(), b.id))
+	b.wantWaiting()
+	threeTimes()
+}
+
+func TestEndHooksFailed_TheWorkDoesNotLand(t *testing.T) {
+	b := accepted(t)
+	must(t, b.ReturnToAgent(t.Context(), b.id, fromWallfacer(store.AboutConflict, "it does not fit"), true))
+	if next, err := b.EndHooksFailed(t.Context(), b.id, "one is wrong", 2); err != nil || next != store.TaskStatusInProgress || b.task().Landing == nil {
+		t.Fatalf("after the first time the task is %q, %v, accepted: %t", next, err, b.task().Landing != nil)
+	}
+	if next, err := b.EndHooksFailed(t.Context(), b.id, "two is wrong", 2); err != nil || next != store.TaskStatusWaiting || b.task().Landing != nil {
+		t.Errorf("after the last time the task is %q, %v, accepted: %t", next, err, b.task().Landing != nil)
 	}
 }

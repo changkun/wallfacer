@@ -1,6 +1,6 @@
-// What runs before accepted work is merged, as a person sets it for a workspace.
+// What runs by itself in the life of a task, as a person sets it for a workspace.
 import { beforeEach, expect, it } from 'vitest';
-import type { Hooks } from '../api/types.gen';
+import type { FoundHook, Hooks } from '../api/types.gen';
 import WorkspaceDialog from '../shell/WorkspaceDialog.vue';
 import { useUiStore } from '../stores/ui';
 import { useWorkspacesStore } from '../stores/workspaces';
@@ -13,18 +13,23 @@ beforeEach(() => { pinia = stores(); openWorkspace(); });
 const PUT = 'PUT /api/workspaces/two';
 
 /** Opens the settings of a workspace with these folders and hooks, and gives what is saved in them. */
-async function settings(folders: string[], hooks: Hooks = {}, hooks_of: Record<string, Hooks> = {}, answer?: Refusal) {
+async function settings(folders: string[], hooks: Hooks = {}, hooks_of: Record<string, Hooks> = {}, { answer, found = [] }: { answer?: Refusal; found?: FoundHook[] } = {}) {
   const two = { ...aWorkspace('two', folders).workspace, hooks, hooks_of };
   useWorkspacesStore().workspaces = [two];
+  if (found.length) openWorkspace('two', folders, { workspace: two });
   let now = two;
-  const server = serve({ 'GET /api/organizations': joined([]), [PUT]: (body: object) => answer ?? (now = { ...now, ...body }) });
+  const server = serve({
+    'GET /api/organizations': joined([]), 'GET /hooks/proposals': { hooks: found }, 'GET ': () => ({ ...aWorkspace('two', folders), workspace: now }),
+    [PUT]: (body: object) => answer ?? (now = { ...now, ...body }),
+  });
   await show(WorkspaceDialog, { pinia });
   useUiStore().editWorkspaceId = 'two';
   await settle();
   return { saved: () => server.sent(PUT) };
 }
-const row = () => document.querySelector('[role="group"][aria-label="Before merging"]')!;
-const hooks = () => [...row().querySelectorAll('.hook')].map(wordsOf);
+const row = (name = 'Before merging') => document.querySelector<HTMLElement>(`[role="group"][aria-label="${name}"]`)!;
+const hooks = (name?: string) => [...row(name).querySelectorAll('.hook')].map(wordsOf);
+const add = (name?: string) => press('Add hook', row(name));
 async function choose(repository: string) {
   await press('Repository');
   await press(new RegExp(`^${repository}`));
@@ -54,7 +59,7 @@ it('has the hooks in their order, each opened, changed and deleted by a press', 
 
 it('takes a new hook, with more than the command when that is wanted', async () => {
   const { saved } = await settings(['/srv/api'], { landing: [{ run: 'make lint' }] });
-  await press('Add hook');
+  await add();
   await fill(field('Command'), 'npm test');
   await press('More options');
   await fill(field('Name', row()), 'Tests');
@@ -65,12 +70,12 @@ it('takes a new hook, with more than the command when that is wanted', async () 
   await press('Save');
   expect(saved()).toEqual([{ hooks: { landing: [{ run: 'make lint' }, { run: 'npm test', name: 'Tests', within: 'frontend', windows: 'npm.cmd test', minutes: 60 }] } }]);
   expect(hooks()).toEqual(['make lint', 'Tests']);
-  expect(document.activeElement).toBe(control('Add hook'));
+  expect(document.activeElement).toBe(control('Add hook', row()));
 });
 
 it('says why a hook was not saved, and keeps what was typed', async () => {
-  await settings(['/srv/api'], {}, {}, new Refusal(422, 'The folder must be inside the repository.'));
-  await press('Add hook');
+  await settings(['/srv/api'], {}, {}, { answer: new Refusal(422, 'The folder must be inside the repository.') });
+  await add();
   await fill(field('Command'), 'make check');
   await press('Save');
   expect(alerts()).toEqual(['The hook was not saved. The folder must be inside the repository.']);
@@ -91,7 +96,7 @@ it('gives a repository a list of its own, which can be empty, and takes it away 
   expect(hooks()).toEqual([]);
   expect(row().textContent).toContain('None');
 
-  await press('Add hook');
+  await add();
   await fill(field('Command'), 'npm test');
   await press('Save');
   expect(saved().at(-1)).toEqual({ hooks_of: { '/srv/web': { landing: [{ run: 'npm test' }] } } });
@@ -106,4 +111,83 @@ it('gives a repository a list of its own, which can be empty, and takes it away 
   expect(saved().at(-1)).toEqual({ hooks_of: { '/srv/web': {} } });
   expect(hooks()).toEqual(['make check']);
   expect(document.querySelector('.hook-form')).toBeNull();
+});
+
+it('has the hooks of a new working copy, with the files that make them run again', async () => {
+  const { saved } = await settings(['/srv/api'], { landing: [{ run: 'make check' }] });
+  await add('After checkout');
+  await fill(field('Command'), 'npm ci');
+  await press('More options');
+  await fill(field('Rerun if changed'), ' package-lock.json, .npmrc ,');
+  await press('Save');
+  const install = { run: 'npm ci', again: ['package-lock.json', '.npmrc'] };
+  expect(saved()).toEqual([{ hooks: { landing: [{ run: 'make check' }], made: [install] } }]);
+  expect(hooks('After checkout')).toEqual(['npm ci']);
+
+  await press('npm ci');
+  expect((field('Rerun if changed') as HTMLInputElement).value).toBe('package-lock.json, .npmrc');
+  await fill(field('Rerun if changed'), '');
+  await press('Save');
+  expect(saved().at(-1)).toEqual({ hooks: { landing: [{ run: 'make check' }], made: [{ run: 'npm ci' }] } });
+
+  await press('make check');
+  await press('More options');
+  expect(() => field('Rerun if changed')).toThrow(); // it runs each time
+});
+
+it('suggests what the files call for, taken with one press', async () => {
+  const install: FoundHook = { moment: 'made', folder: '/srv/api', hook: { run: 'npm ci', within: 'web', again: ['web/package-lock.json'] }, file: 'web/package-lock.json' };
+  const { saved } = await settings(['/srv/api'], { made: [{ run: 'make deps' }] }, {}, { found: [install] });
+  expect(control('Add npm ci in web').title).toBe('Suggested by web/package-lock.json');
+  await press('Add npm ci in web');
+  expect(saved()).toEqual([{ hooks: { made: [{ run: 'make deps' }, install.hook] } }]);
+  expect(hooks('After checkout')).toEqual(['make deps', 'npm ci in web']);
+  expect(() => control('Add npm ci in web')).toThrow();
+  expect(row().textContent).not.toContain('npm ci');
+});
+
+it('suggests for a repository of several only once it is chosen', async () => {
+  const install: FoundHook = { moment: 'made', folder: '/srv/web', hook: { run: 'npm ci' }, file: 'package-lock.json' };
+  const { saved } = await settings(['/srv/api', '/srv/web'], { made: [{ run: 'make deps' }] }, {}, { found: [install] });
+  expect(() => control('Add npm ci')).toThrow();
+  await choose('api');
+  expect(() => control('Add npm ci')).toThrow();
+  await choose('web');
+  await press('Add npm ci');
+  expect(saved()).toEqual([{ hooks_of: { '/srv/web': { made: [{ run: 'make deps' }, install.hook] } } }]);
+});
+
+it('takes an instruction for an agent once there is work to look at', async () => {
+  const { saved } = await settings(['/srv/api']);
+  await add('After checkout');
+  expect(() => control('Agent', row('After checkout'))).toThrow();
+  await press('Cancel');
+
+  await add('When the agent is done');
+  await fill(field('Command'), 'make test');
+  await press('Agent');
+  expect((control('Save') as HTMLButtonElement).disabled).toBe(true);
+  await fill(field('Instructions'), ' Simplify it.\nThe tests stay. ');
+  await press('More options');
+  expect(() => field('Working directory')).toThrow();
+  await press('Read and write');
+  await press('Save');
+  const simplify = { ask: 'Simplify it.\nThe tests stay.', changes: true };
+  expect(saved()).toEqual([{ hooks: { done: [simplify] } }]);
+  expect(hooks('When the agent is done')).toEqual(['Simplify it.']);
+
+  await press('Simplify it.');
+  expect(control('Read and write').getAttribute('aria-pressed')).toBe('true');
+  await press('Command');
+  await fill(field('Command'), 'make test');
+  await press('Save');
+  expect(saved().at(-1)).toEqual({ hooks: { done: [{ run: 'make test' }] } });
+});
+
+it('lets an agent only read before a merge', async () => {
+  const { saved } = await settings(['/srv/api'], { landing: [{ ask: 'Look for secrets.', name: 'Secrets' }] });
+  await press('Secrets');
+  expect(() => control('Read and write')).toThrow();
+  await press('Delete');
+  expect(saved()).toEqual([{ hooks: { landing: [] } }]);
 });

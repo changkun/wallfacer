@@ -58,6 +58,7 @@ import type {
   FlowDefinition,
   FlowStepWriteInput,
   FolderGit,
+  FoundHooks,
   FoundPrograms,
   GitBranch,
   GitBranches,
@@ -1114,6 +1115,10 @@ export interface Routes {
   'POST /production/sources/{source}/errors/{error}/aside': {
     answer: null;
   };
+  /** The hooks that the files of the workspace call for, such as the installation of the packages. None runs before it is saved with the workspace. */
+  'GET /hooks/proposals': {
+    answer: FoundHooks;
+  };
   /** The programs that the repositories of the workspace say they have. None runs before it is saved with the workspace and started. */
   'GET /previews/proposals': {
     answer: FoundPrograms;
@@ -1121,7 +1126,7 @@ export interface Routes {
   /** Start the programs of the workspace in the working copy of a task, or with the word folder in the folders as they are. A preview that is there starts again. Its state comes with the tasks, as the event previews. */
   'POST /previews/{of}': {
     body: {
-      /** repeat the commands before the first start */
+      /** repeat the hooks that make a working copy ready */
       prepare?: boolean;
     };
     answer: StatusAnswer;
@@ -1589,6 +1594,10 @@ export interface Routes {
     body?: {
       criteria?: string;
     };
+    answer: StatusAnswer;
+  };
+  /** Runs a hook of a waiting task again that ran when its agent was done. */
+  'POST /tasks/{id}/hooks/{run}/again': {
     answer: StatusAnswer;
   };
   /** Trigger adversarial review verification for a task. */

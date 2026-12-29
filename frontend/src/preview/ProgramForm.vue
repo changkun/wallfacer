@@ -1,6 +1,6 @@
 <script setup lang="ts">
 // The programs of an app, to write down. One line is enough for most; the rest is for
-// apps of several programs, or with something to prepare.
+// apps of several programs.
 import { computed, ref } from 'vue';
 import { ApiError } from '../api/client';
 import type { AppProgram } from '../api/types.gen';
@@ -58,11 +58,6 @@ function remove(i: number) {
         <span v-else class="program-form__folder">{{ placeOf({ folder: p.folder, within: '' }) }} /</span>
         <input v-model="p.within" class="field mono" type="text" aria-label="Subfolder" placeholder="Subfolder" autocomplete="off" spellcheck="false">
       </div>
-      <label>
-        <span>Setup command</span>
-        <input v-model="p.prepare" class="field mono" type="text" placeholder="npm ci, bundle install, …" autocomplete="off" spellcheck="false">
-        <small v-if="i === 0">Runs once in each working copy.</small>
-      </label>
       <label>
         <span>Environment file</span>
         <input v-model="p.variables" class="field mono" type="text" placeholder=".env" autocomplete="off" spellcheck="false">

@@ -4,6 +4,7 @@
 // the task then waited for its user. A turn that is `beside` began with the one
 // before it. `files` came with its prompt: the name of each and what is in it.
 // `evidence` is what its agent shows for each requirement; a picture is a file in evidence/.
+// `hooks` are what the workspace has run on its work, a command or an agent that answers.
 //
 // A step is a kind and its parts: ['say', text], ['read', file], ['search', text,
 // folder], ['run', command, what it is for], ['edit', file, old, new],
@@ -76,6 +77,11 @@ const TODAY = [
       { given: 1, says: 'Names with commas and quotes stay as they are.', by: 'test', run: 'go test -run TestCSV ./internal/report', before: '--- FAIL: TestCSVNames (0.00s)\n    csv_test.go:31: got 4 fields, want 3\nFAIL', after: 'ok  \ttally/internal/report\t0.031s' },
       { given: 2, says: 'The hours equal those of `tally week`.', by: 'output', run: 'go run . export', after: 'day,project,hours\n2026-03-02,website,3.25\n2026-03-02,"Rail, north",4.50\n2026-03-03,website,6.00' },
       { says: 'A spreadsheet opens the file with its columns apart.', by: 'none', why: 'No spreadsheet is installed here.' },
+    ],
+    hooks: [
+      { name: 'go vet ./...', outcome: 'passed', prints: '' },
+      { name: 'make test', outcome: 'passed', prints: 'go test ./...\nok  \ttally/internal/api\t0.214s\nok  \ttally/internal/cli\t0.088s\nok  \ttally/internal/report\t0.031s\n' },
+      { name: 'Every command is documented', outcome: 'failed', answers: '`tally export` is in the help of the program, but not in [docs/commands.md](docs/commands.md), which lists all the others.\n\nFAIL' },
     ],
     turns: [
       {

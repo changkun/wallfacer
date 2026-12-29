@@ -154,6 +154,9 @@ const (
 	SandboxActivityPullReview SandboxActivity = "pull-review"
 	// SandboxActivityAgentDraft is a usage-attribution-only activity for the draft of an agent.
 	SandboxActivityAgentDraft SandboxActivity = "agent-draft"
+	// SandboxActivityHook is a usage-attribution-only activity for the agent that follows the
+	// instruction of a hook.
+	SandboxActivityHook SandboxActivity = "hook"
 )
 
 // SandboxActivities lists activities that support per-activity sandbox routing.
@@ -206,6 +209,9 @@ const (
 	// FailureCategoryStopped marks a task whose person has ended the turn of its agent. It is
 	// set as soon as they ask for it, so also while the agent still ends.
 	FailureCategoryStopped FailureCategory = "stopped"
+	// FailureCategoryHook marks a task of which a hook has not passed that has to before an
+	// agent can work. The same command would fail again, so it is not retried by itself.
+	FailureCategoryHook    FailureCategory = "hook"
 	FailureCategoryUnknown FailureCategory = "unknown"
 )
 
@@ -223,6 +229,7 @@ func ParseFailureCategory(raw string) (FailureCategory, bool) {
 		FailureCategoryModelCredential,
 		FailureCategorySilent,
 		FailureCategoryStopped,
+		FailureCategoryHook,
 		FailureCategoryUnknown:
 		return category, true
 	default:
@@ -286,8 +293,12 @@ type Task struct {
 	// Steps are the turns of the agents in the present attempt, the first one first. A task
 	// that is in progress has those that work now among them.
 	Steps []StepRun `json:"steps,omitempty"`
-	// Hooks are the last run of each hook in each folder, the last one last, see [HookRun].
+	// Hooks are the last run of each hook in each folder, in the order in which these ran for the
+	// first time, see [HookRun].
 	Hooks []HookRun `json:"hooks,omitempty"`
+	// HookRounds is how many times in a row the agent was done and hooks failed on its work,
+	// without a word from the person.
+	HookRounds int `json:"hook_rounds,omitzero"`
 	// Conversations are, by the short name of an agent, where it goes on. SessionID is the one
 	// of the agent that has changed the files last.
 	Conversations     map[string]Conversation        `json:"conversations,omitempty"`

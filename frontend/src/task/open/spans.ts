@@ -47,8 +47,9 @@ function named({ phase, label }: SpanResult, agentOf: Around['agentOf']): { name
     }
     // The process of an agent. That of a turn is inside the turn.
     case 'container_run':
-      return ['implementation', 'test', 'testing'].includes(label) ? null : { name: labelOf(ACTIVITY, label, 'Other agent'), kind: 'other' };
+      return ['implementation', 'hook', 'test', 'testing'].includes(label) ? null : { name: labelOf(ACTIVITY, label, 'Other agent'), kind: 'other' };
     case 'worktree_setup': return { name: 'Set up the working copy', kind: 'git' };
+    case 'hook': return { name: label, kind: 'other' };
     case 'worktree_cleanup': return { name: 'Remove the working copy', kind: 'git' };
     default: return null; // waiting is not work, and writing the board to a file takes no time
   }

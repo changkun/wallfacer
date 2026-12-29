@@ -238,8 +238,11 @@ export function runStart(events: TaskEvent[]): number {
 export function startOf(events: TaskEvent[]): Now {
   const began = events.findLastIndex((e) => e.event_type === 'state_change' && data(e).to === 'in_progress');
   if (began < 0) return NOT_BEGUN;
-  const span = events.slice(began).findLast((e) => (e.event_type === 'span_start' || e.event_type === 'span_end') && data(e).phase === 'worktree_setup');
-  if (span?.event_type === 'span_start') return { what: 'Setting up the working copy', since: instant(span.created_at) };
+  const span = events.slice(began).findLast((e) => (e.event_type === 'span_start' || e.event_type === 'span_end') && ['worktree_setup', 'hook'].includes(text(data(e).phase)));
+  if (span?.event_type === 'span_start') {
+    const { phase, label } = data(span);
+    return { what: phase === 'hook' ? `Running ${text(label)}` : 'Setting up the working copy', since: instant(span.created_at) };
+  }
   return { ...NOT_BEGUN, since: instant((span ?? events[began]).created_at) };
 }
 

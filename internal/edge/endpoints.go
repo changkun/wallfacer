@@ -204,6 +204,7 @@ func (e *Edge) ownEndpoints() map[string]endpoint {
 		"GetRecord":            {board: (*handler.Board).GetRecord},
 		"GetCommit":            {board: (*handler.Board).GetCommit},
 		"GetRuleHolders":       {board: (*handler.Board).GetRuleHolders},
+		"FindHooks":            {board: (*handler.Board).FindHooks, needsFolder: true},
 		// The app of a task, which runs on this computer.
 		"FindPrograms":  {board: (*handler.Board).FindPrograms, needsFolder: true},
 		"StartPreview":  {board: (*handler.Board).StartPreview, needsFolder: true},
@@ -446,6 +447,7 @@ func coreEndpoints(h *handler.Handler, all http.Handler, docs *handler.Docs) map
 		"ResumeTask":        {board: handler.WithTask((*handler.Board).ResumeTask), needsFolder: true},
 		"SyncTask":          {board: handler.WithTask((*handler.Board).SyncTask), needsFolder: true},
 		"TestTask":          {board: handler.WithTask((*handler.Board).TestTask), needsFolder: true},
+		"RunHookAgain":      {board: handler.WithTask((*handler.Board).RunHookAgain), needsFolder: true},
 		"ReviewTask":        {board: handler.WithTask((*handler.Board).ReviewTask), needsFolder: true},
 		"ReviewTranscript":  {board: handler.WithTask((*handler.Board).ReviewTranscript)},
 

@@ -240,6 +240,7 @@ export function writeTask(story, { store, workspace, copies, commit, copy }) {
     span('commit', 'cleanup', 0.2, () => span('worktree_cleanup', 'worktree_cleanup', 0.1));
     move('committing', 'done', 'user');
   }
+  if (story.hooks) task.hooks = writeHooks(story.hooks, dir, workspace, turns.length, now);
   if (turns.length) {
     task.branch_name = copy?.branch ?? `task/${story.id.slice(0, 8)}`;
     task.worktree_paths = { [workspace]: copy?.path ?? join(copies, story.id, workspace.split('/').at(-1)) };
@@ -265,6 +266,20 @@ export function writeTask(story, { store, workspace, copies, commit, copy }) {
   json(join(dir, 'task.json'), task);
   events.forEach((e, i) => json(join(dir, 'traces', `${String(i + 1).padStart(4, '0')}.json`), e));
   return task;
+}
+
+/** What the workspace has run on the work, one after the other until now, with the file of each. */
+function writeHooks(hooks, dir, workspace, turn, now) {
+  mkdirSync(join(dir, 'hooks'));
+  return hooks.map(({ name, outcome, prints, answers }, i) => {
+    const id = randomUUID();
+    writeFileSync(join(dir, 'hooks', `${id}.log`), prints ?? answers);
+    const at = (n) => later(now, (n - hooks.length) * 20);
+    return {
+      id, name, kind: answers ? 'instruction' : 'command', moment: 'done', of: `demo-${i}`, folder: answers ? '' : workspace, trees: {},
+      ...(answers && { answers: [{ turn, model: MODEL.claude, outcome }] }), started: at(i), ended: at(i + 1), outcome,
+    };
+  });
 }
 
 /** The record of a review, below the working copy of the task. */

@@ -252,6 +252,12 @@ describe('the end of the steps', () => {
     expect(textsIn(panel())).toContain('Starting the agent');
   });
 
+  it('names the hook that gets the copy ready', async () => {
+    const hook = { phase: 'hook', label: 'npm ci' };
+    await open(going, { 'GET /tasks/t1/events': historyOf([started(), setup('span_start'), setup('span_end'), event('span_start', hook)]) });
+    expect(textsIn(panel())).toContain('Running npm ci');
+  });
+
   it('says that the agent starts again, and not how long ago it finished', async () => {
     const at = (time: string) => `2026-12-29T${time}Z`;
     const resumed = event('state_change', { from: 'waiting', to: 'in_progress', trigger: 'feedback' }, at('10:05:00'));

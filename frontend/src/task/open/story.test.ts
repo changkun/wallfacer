@@ -117,6 +117,12 @@ test('in a workflow the agent names its turn, and what it hands on stands with i
     .toEqual(['- Writer: a, Look at a.go.', '- Checker: b', 'Agent: Fine.']);
 });
 
+test('the agent of a hook reports among its steps, and the answer to the person stays the one of the work', () => {
+  const steps = [{ agent: 'impl', name: 'Implementation', turn: 1 }, { agent: 'hook-a1', name: 'Look for leaks', turn: 2 }];
+  expect(told([...span(10, 60, 1), ...span(60, 90, 2)], [turn(1, 'Built it.', did('a', 11)), turn(2, 'It leaks.', did('b', 61))], { over: { steps } }))
+    .toEqual(['- Turn 1: a', 'Agent: Built it.', '- Look for leaks: b, It leaks.']);
+});
+
 test('in a workflow a phase names the agent that worked on it', () => {
   const steps = [{ agent: 'writer', name: 'Writer', turn: 1 }, { agent: 'checker', name: 'Checker', turn: 2 }];
   const names = (over: Partial<TaskRecord>) => story([...span(10, 60, 1), ...span(60, 90, 2)], [turn(1, '', did('a', 11)), turn(2, '', did('b', 61))], { over, work: summary(99, phase(11, 'Build', 1)) })

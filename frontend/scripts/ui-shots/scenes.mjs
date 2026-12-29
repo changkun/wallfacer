@@ -259,6 +259,12 @@ const opens = (change) => async (page) => {
 const releasesByTag = opens((state) => ({ ...state, workspace: { ...state.workspace, shipping: { land: 'pull', release: 'tag', command: '' } } }));
 // A workspace without a start command.
 const unsaid = opens((state) => ({ ...state, workspace: { ...state.workspace, programs: [] } }));
+const INSTALL = { run: 'npm ci', within: 'frontend', again: ['frontend/package-lock.json'] };
+/** The repository has a lock file, which the project of the demo has not. */
+const suggests = (page) => page.route('**/hooks/proposals', async (route) => {
+  const state = await (await route.fetch({ url: route.request().url().replace('/hooks/proposals', '') })).json();
+  await route.fulfill({ json: { hooks: [{ moment: 'made', folder: state.workspace.folders[0], hook: INSTALL, file: INSTALL.again[0] }] } });
+});
 /** Has the server say something else about every workspace. */
 const workspacesAre = (change) => async (page) => {
   await opens((state) => ({ ...state, workspace: change(state.workspace) }))(page);
@@ -277,10 +283,10 @@ const specsApart = workspacesAre((w) => {
   const all = { [folder]: specsIn('specs'), [`${folder}-site`]: specsIn('docs/specs'), [`${folder}-cli`]: specsIn('') };
   return { ...w, folders: Object.keys(all), specs_at: all, specs_of: { [`${folder}-site`]: { folder: 'docs/specs' } } };
 });
-/** The workspace has two repositories, and what runs before work is merged. */
+/** The workspace has two repositories, and what runs in a new working copy, when the agent is done and before work is merged. */
 const hooked = (own) => workspacesAre((workspace) => {
   const [folder] = workspace.folders;
-  return { ...workspace, folders: [folder, `${folder}-site`], specs_at: { [folder]: specsIn('specs'), [`${folder}-site`]: specsIn('specs') }, hooks: { landing: [{ run: 'make lint', name: 'Lint' }, { run: 'npm --prefix frontend run test:unit -- --reporter=dot' }] }, hooks_of: own ? { [folder]: { landing: [{ run: 'make check' }] } } : {} };
+  return { ...workspace, folders: [folder, `${folder}-site`], specs_at: { [folder]: specsIn('specs'), [`${folder}-site`]: specsIn('specs') }, hooks: { made: own ? [] : [INSTALL], done: [{ run: 'make test' }, { ask: 'Simplify it.', changes: true, minutes: 10 }], landing: [{ run: 'make lint', name: 'Lint' }, { run: 'npm --prefix frontend run test:unit -- --reporter=dot' }] }, hooks_of: own ? { [folder]: { landing: [{ run: 'make check' }] } } : {} };
 });
 const settingsOf = steps(pressIfShown('Open the navigation'), press(/^Workspace:/), press(/^Settings of/));
 // The disk is full, so nothing that is ready is accepted by itself.
@@ -358,6 +364,9 @@ const lands = (page) => page.getByText('is paused:').first().waitFor({ state: 'a
 
 // Two tasks write to each other: one waits for an answer, the other has been asked
 // too often without a person.
+// The work of a task is done, and the second of its checks runs.
+const aRun = (name, outcome) => ({ id: name, name, kind: 'command', moment: 'done', of: name, folder: '', trees: {}, started: now(), ended: outcome && now(), outcome });
+const checking = changed({ [TASK.csv]: () => ({ status: 'in_progress', is_test_run: false, updated_at: now(), hooks: [aRun('go vet ./...', 'passed'), aRun('make test'), aRun('Every command is documented', 'failed')] }) });
 const from = (task, name) => ({ kind: 'task', task, name });
 const [exporter, runs] = [from(TASK.csv, 'Export the week as CSV'), from(TASK.running, 'Show what is running on the page')];
 const asks = { id: 'm1', from: exporter, asks: true, aside: true, sent: now(), text: 'Do you still rename `store.Hours`? The export is about to call it.' };
@@ -562,8 +571,8 @@ export const SCENES = {
   'task-preview': { at: task(TASK.running, 'preview'), open: appShows },
   'task-preview-phone': { at: task(TASK.running, 'preview'), open: steps(appShows, pressIfShown('Phone'), press('Output'), (page) => page.getByText('GET /api/week').first().waitFor()) },
   'task-preview-idle': { at: task(TASK.csv, 'preview'), open: (page) => page.getByText('make dev').waitFor() },
-  'task-preview-offer': { at: task(TASK.csv, 'preview'), before: unsaid, open: (page) => page.getByRole('region', { name: 'Suggested start command' }).waitFor() },
-  'task-preview-form': { at: task(TASK.csv, 'preview'), before: unsaid, open: steps(press('Edit…'), press('Add program')) },
+  'task-preview-offer': { at: task(TASK.csv, 'preview'), before: steps(unsaid, suggests), open: (page) => page.getByRole('region', { name: 'Suggestion' }).waitFor() },
+  'task-preview-form': { at: task(TASK.csv, 'preview'), before: steps(unsaid, suggests), open: steps(press('Edit…'), press('Add program')) },
   'task-preview-ended': { at: task(TASK.csv, 'preview'), before: ended, open: press('Add to message') },
   'task-commits': { at: task(TASK.signIn, 'changes') },
   'task-test': { at: task(TASK.signIn, 'overview'), open: opened(/^Test/) },
@@ -580,6 +589,9 @@ export const SCENES = {
   'task-running': { at: task(TASK.signOut, 'activity') },
   'task-message': { at: task(TASK.signOut, 'activity'), open: (page) => page.getByRole('textbox', { name: 'Message to the agent' }).click() },
   'task-reply-files': { at: task(TASK.csv, 'overview'), open: attach },
+  'task-check': { at: task(TASK.csv, 'overview'), open: steps(opened(/^make test/), opened(/^Every command/)) },
+  'task-check-runs': { at: task(TASK.csv, 'overview'), before: checking, open: (page) => page.getByText('make test').first().waitFor() },
+  'board-check-runs': { at: '/board', before: checking },
   'task-review': { at: task(TASK.csv, 'overview'), open: steps(opened(/^Review/), opened(/^csv\.go:22/)) },
   'task-workflow': { at: task(TASK.running, 'overview') },
   'task-workflow-activity': { at: task(TASK.running, 'activity') },
@@ -807,7 +819,9 @@ export const SCENES = {
   'workspace-specs': { at: '/board', before: specsApart, open: steps(settingsOf, press('In the app')) },
   'workspace-specs-move': { at: '/board', before: specsInApp, open: steps(settingsOf, press('In the app'), item('Move to repository…')) },
   'workspace-hooks': { at: '/board', before: hooked(false), open: steps(settingsOf, press('Lint')) },
-  'workspace-hooks-own': { at: '/board', before: hooked(true), open: steps(settingsOf, chooseIn('Repository', /Own hooks/), press('Add hook')) },
+  'workspace-hooks-checkout': { at: '/board', before: hooked(false), open: steps(settingsOf, press(/^npm ci/)) },
+  'workspace-hooks-agent': { at: '/board', before: hooked(false), open: steps(settingsOf, press('Simplify it.')) },
+  'workspace-hooks-own': { at: '/board', before: steps(hooked(true), suggests), open: steps(settingsOf, chooseIn('Repository', /Own hooks/), press('Add hook')) },
   'workspace-teams': {
     at: '/board', before: onGitHub, wide: true,
     open: steps(press(/^Workspace:/), press(/^Settings of/), (page) => page.getByRole('switch', { name: 'Website' }).scrollIntoViewIfNeeded()),

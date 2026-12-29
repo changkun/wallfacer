@@ -50,6 +50,8 @@ A task with a [requirement](board.md#checks) that is **Not checked**, or was che
 
 The same is asked again before the merge if the agent had to change the work after that, for example to solve a conflict.
 
+So does a task with a [hook](workspaces.md#when-the-agent-is-done) that has not passed when its agent was done. It is not tested or reviewed by itself either.
+
 #### Files that a person always looks at
 
 Some changes should never be merged without you, such as those to a database. Enter their files under **Files a person must review**, in the settings of the workspace, one path in each line as in a `.gitignore` file: `migrations/`, `*.sql`.
@@ -107,6 +109,7 @@ Some failures pass by themselves. Such a task is started again by itself, whethe
 | The agent stopped unexpectedly | `container_crash` | twice |
 | Sync with the base branch failed | `sync_error` | twice |
 | The working copy could not be set up | `worktree_setup` | once |
+| A hook failed | `hook` | no; correct the [hook](workspaces.md#after-checkout) first |
 | The changes could not be committed | `commit_error` | no |
 | The agent did not respond | `silent` | no; the task waits for you |
 | Stopped | `stopped` | no; you stopped the agent, and the task waits for you |

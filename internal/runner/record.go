@@ -73,8 +73,8 @@ func (t taskRecord) hookBegins(run store.HookRun) (string, error) {
 	return t.store.BeginHook(t.ctx, t.id, run)
 }
 
-func (t taskRecord) hookEnds(run store.HookRun, end hookEnd) {
-	t.check("how a hook has ended", t.store.EndHook(t.ctx, t.id, run.ID, end.how, end.output))
+func (t taskRecord) hookEnds(run string, end hookEnd) {
+	t.check("how a hook has ended", t.store.EndHook(t.ctx, t.id, run, end.HookEnd))
 }
 
 // filesUnchanged stores whether the work of the task has changed no file.

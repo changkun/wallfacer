@@ -538,7 +538,7 @@ func (t *Task) startOver(newPrompt string, freshStart bool) {
 	// given up.
 	t.Inbox = slices.DeleteFunc(t.Inbox, func(m Message) bool { return !m.waits() || m.From.Kind == FromWallfacer })
 	t.Asked = nil
-	t.TestFailCount, t.Alone = 0, 0
+	t.TestFailCount, t.HookRounds, t.Alone = 0, 0, 0
 	t.clearReview()
 	if freshStart {
 		t.Evidence, t.Unchanged = evidence.Count{}, false

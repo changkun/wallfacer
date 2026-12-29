@@ -17,6 +17,7 @@ const times = useOfPeriod((given) => call('GET /debug/spans', given), () => prop
 // In the order in which a task goes through them.
 const STEPS: Record<string, { name: string; about: string }> = {
   worktree_setup: { name: 'Set up', about: 'Creates the working copy' },
+  hook: { name: 'Hook', about: 'Runs a command of the workspace' },
   board_context: { name: 'Gather context', about: 'Collects the status of other tasks' },
   container_run: { name: 'Agent process', about: 'From start to exit' },
   agent_turn: { name: 'Agent turn', about: 'From prompt to answer' },

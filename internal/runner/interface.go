@@ -5,6 +5,7 @@ package runner
 
 import (
 	"context"
+	"io"
 
 	"github.com/google/uuid"
 
@@ -29,6 +30,8 @@ type Interface interface {
 	// Task execution.
 	RunBackground(taskID uuid.UUID)
 	TestBackground(taskID uuid.UUID, prompt string)
+	HooksBackground(taskID uuid.UUID, again string)
+	HookReader(run string) *livelog.Reader
 	SyncWorktreesBackground(taskID uuid.UUID, prevStatus store.TaskStatus, onDone ...func())
 
 	// Previews are the apps that run in the working copies and in the folders. Those of
@@ -50,6 +53,7 @@ type Interface interface {
 
 	// Worktree management.
 	UseFiles(task *store.Task) (release func(), err error)
+	MakeReady(ctx context.Context, taskID uuid.UUID, repeat bool, beside io.Writer) error
 	PutFilesAway(ctx context.Context, taskID uuid.UUID) error
 	DiskUse(ctx context.Context) (known []TaskFiles, others int64, err error)
 	CleanupWorktrees(taskID uuid.UUID, worktreePaths map[string]string, branchName string)
