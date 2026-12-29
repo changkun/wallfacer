@@ -14,15 +14,20 @@ import (
 	"latere.ai/x/wallfacer/internal/pkg/gitref"
 	"latere.ai/x/wallfacer/internal/pkg/gitremote"
 	"latere.ai/x/wallfacer/internal/shipping/shipchoice"
+	"latere.ai/x/wallfacer/internal/spec"
 )
 
-// sharesSpecs returns a function that pushes what was committed in the folders since the call,
+// sharesSpecs returns a function that pushes what was committed in the places since the call,
 // where the work of the workspace is pushed. So a spec that a button changes gets to others like
 // one that a chat writes. Nobody waits for the push. When nothing was committed there is none:
-// it would take along what the person has committed and not pushed.
-func (b *Board) sharesSpecs(ctx context.Context, folders []string) (share func()) {
+// it would take along what the person has committed and not pushed. Specs in the app go nowhere.
+func (b *Board) sharesSpecs(ctx context.Context, places []spec.Place) (share func()) {
 	before := map[string]string{}
-	for _, folder := range folders {
+	for _, place := range places {
+		if place.Outside() {
+			continue
+		}
+		folder := place.Folder
 		if at, err := gitref.Tip(ctx, folder, "HEAD"); err == nil {
 			before[folder] = at
 		}

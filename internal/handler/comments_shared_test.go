@@ -232,6 +232,23 @@ func TestTeamComments_AnswerWithoutAConnection(t *testing.T) {
 	}
 }
 
+// A spec that is in the app is of this computer only, and so are the comments on it.
+func TestTeamComments_NotOnSpecsInTheApp(t *testing.T) {
+	t.Parallel()
+	s := newCommentServer(t)
+	kim, ada := s.computer("kim", kims), s.computer("ada", adas)
+	if err := os.Rename(filepath.Join(kim.folder, "specs"), filepath.Join(kim.folder, "notes")); err != nil {
+		t.Fatal(err)
+	}
+	spectest.Write(t, filepath.Dir(kim.h.readySpecPlaces(t.Context())[0].Dir), "specs/cache.md", kims)
+	if made := kim.threads(kim.h.BeginComment, http.MethodPost, small(7))[0]; made.Shared || made.From != 7 {
+		t.Errorf("Kim has %+v", made)
+	}
+	if got := ada.threads(ada.h.ListComments, http.MethodGet, nil); len(got) != 0 {
+		t.Errorf("Ada has %+v", got)
+	}
+}
+
 // Source code does not leave the computer, and the header of a spec is not the same for all.
 func TestTeamComments_WhatStaysHere(t *testing.T) {
 	t.Parallel()

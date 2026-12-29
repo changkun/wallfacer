@@ -139,20 +139,21 @@ func (c Command) fits(s *spec.Spec) bool {
 // expandData holds the template variables for slash command expansion.
 type expandData struct {
 	FocusedSpec string
-	folders     []string
+	places      []spec.Place
 	Args        string
 	WordLimit   string
 }
 
 // Track is where a new spec of the workspace goes.
-func (d expandData) Track() string { return spec.HomeOf(d.folders, "").Track }
+func (d expandData) Track() string { return spec.HomeOf(d.places, "").Track }
 
 // Title is what a new spec is called after the words of the person.
 func (d expandData) Title() string { return headline.Title(d.Args) }
 
 // Expand turns a command that an agent answers into what the agent is asked about a spec,
-// or about the folders of the workspace. Any other input is returned as it is, with false.
-func (r *CommandRegistry) Expand(input, focusedSpec string, folders []string) (string, bool) {
+// or about the workspace whose specs are in places. Any other input is returned as it is, with
+// false.
+func (r *CommandRegistry) Expand(input, focusedSpec string, places []spec.Place) (string, bool) {
 	input = strings.TrimSpace(input)
 	command, args, _ := r.In(input)
 	name, def := command.Name, r.commands[command.Name]
@@ -162,7 +163,7 @@ func (r *CommandRegistry) Expand(input, focusedSpec string, folders []string) (s
 
 	data := expandData{
 		FocusedSpec: focusedSpec,
-		folders:     folders,
+		places:      places,
 		Args:        args,
 		WordLimit:   "200", // default
 	}

@@ -17,7 +17,7 @@ On the left is the list, on the right what is open: a spec, the roadmap of a fol
 
 In a window narrower than 900 pixels, the list and the open page take turns: **All specs** leads back to the list, and **Next steps** above the list to [what you can go on with](#what-comes-next).
 
-In a workspace without specs, **New spec** opens the chat. While there are no tasks either, the list and **Display** are not there. Write what should be built, in as many words as you like, and send it. The first sentence becomes the title and the name of the file, and the agent works from all of it. The new spec opens, and the chat goes on about it, also when another one was open. A new spec goes to the directory under `specs/` that has most open specs, in the folder of the workspace where that is. The first one goes to `specs/default/`.
+In a workspace without specs, **New spec** opens the chat. While there are no tasks either, the list and **Display** are not there. Write what should be built, in as many words as you like, and send it. The first sentence becomes the title and the name of the file, and the agent works from all of it. The new spec opens, and the chat goes on about it, also when another one was open. A new spec goes to the group that has most open specs, in the folder of the workspace where that is. The first one goes to the group `default`. [Where specs are](#where-specs-are) says where the files are.
 
 ## Showing the list your way
 
@@ -48,7 +48,7 @@ A press on a row opens the task or the spec.
 
 ## What a spec is
 
-A spec is a Markdown file under `specs/` with a header in YAML. The list follows the folders: the first level under `specs/` groups the specs, and a file with a folder of the same name has the specs in that folder under it. These are in the order in which the text of that file links to them, and the others after them by the name of their file. `specs/README.md`, if there is one, is the **Roadmap**, a document without a status. A new spec gets a row in it, and the row follows the status. Wallfacer does not make this file.
+A spec is a Markdown file with a header in YAML, and its path begins with `specs/`. The list follows the folders: the first level under `specs/` groups the specs, and a file with a folder of the same name has the specs in that folder under it. These are in the order in which the text of that file links to them, and the others after them by the name of their file. `specs/README.md`, if there is one, is the **Roadmap**, a document without a status. A new spec gets a row in it, and the row follows the status. Wallfacer does not make this file.
 
 ```yaml
 ---
@@ -71,6 +71,34 @@ dispatched_task_id: null   # leaf specs only; set on dispatch
 A spec with others under it shows how many of them are complete, such as `4/6`.
 
 A file whose header cannot be read is missing in the list. Opened by its address or by a link, it shows its text as it is in the file and says what is wrong.
+
+## Where specs are
+
+A repository with a folder `specs/` has its specs there. For one without, they are in the app, and nothing is written into the repository. **Specs** in the [settings of the workspace](workspaces.md#changing-one) shows the place and changes it:
+
+| Value | Where the specs are |
+|---|---|
+| **In the app** | On this computer, beside the tasks and chats. They are in no commit, and nobody else sees them. |
+| A folder, such as `specs` or `docs/specs` | In the repository. They are committed like other files, and your team gets them with git. |
+
+In a workspace with several folders, **Override for** in the same menu gives one of them a place of its own.
+
+The page of a spec has the path of its file below the title. Press it to open the file in the editor. In links, in `depends_on` and in the chat its path always begins with `specs/`, also when the folder has another name.
+
+**In the app**, a spec works as it does in a repository. A chat reads and changes it, a task gets its text, and **Undo** and **Unarchive** bring an earlier version back. A [backup](backup.md) contains these specs. All workspaces with the same folder show the same ones. If you remove the folder from a workspace, they are back when you add it again. If you delete the last workspace with the folder, they are deleted too.
+
+### Move specs to the repository
+
+1. Open the settings of the workspace, press the value beside **Specs** and choose **Move to repository…**.
+2. Enter the folder, `specs` or another one, and press **Move**.
+
+All specs of the repository are moved in one commit. Their tasks, comments and dependencies stay. If the folder has other files with the same names, nothing is moved and the files are listed. While an agent answers in a chat about the repository, the specs cannot be moved.
+
+If a `specs/` folder comes with a pull while the app has specs, those in the app stay. Plan says that the folder is hidden, and moves the others there with **Move to repository…**.
+
+There is no way back into the app. If you choose **In the app** for a repository with specs, the files stay where they are, and Plan does not show them.
+
+If your team keeps specs in a folder that is not called `specs`, each of you chooses it once.
 
 ## Lifecycle
 
@@ -150,7 +178,7 @@ The page of such a spec names the files, and a click opens one. **Mark as stale*
 
 Select some text of a spec and press **Comment**. The comment is beside the text, and **Send 1 comment** gives it to an agent, which changes the spec and answers below the comment. [Comments](comments.md) says how this goes.
 
-Comments are not kept in the repository. They are yours alone until you share them. A Wallfacer server then passes them on to everybody in your organization on it who works on the same repository, that is, who has a folder with the same git remote and can read the repository at its host. There is no public server, so somebody in your team has to [run one](#running-a-server).
+Comments are not kept in the repository. They are yours alone until you share them, and those on a spec [in the app](#where-specs-are) always are. A Wallfacer server then passes them on to everybody in your organization on it who works on the same repository, that is, who has a folder with the same git remote and can read the repository at its host. There is no public server, so somebody in your team has to [run one](#running-a-server).
 
 ### Who gets a comment
 
@@ -218,7 +246,7 @@ Comments then reach the people of your organization at latere.ai, and without on
 
 ## Documents without a header
 
-A Markdown file under `specs/` without a header is shown as a document, without a status. **Add spec header** on its page makes it a draft, with the first heading as its title; the text stays as it is, and the change is committed. The list offers to do this for all such files at once, until you close the offer.
+A Markdown file among the specs without a header is shown as a document, without a status. **Add spec header** on its page makes it a draft, with the first heading as its title; the text stays as it is, and the change is committed. The list offers to do this for all such files at once, until you close the offer.
 
 ## Task prompts
 
@@ -248,7 +276,9 @@ git commit -m "Restore login.md" -- specs/.archive/local/login.md
 
 To have it done by itself, make a [routine](routines.md), type `/` in its text and choose **Condense archived specs**. Each run is a task, so you see what is deleted before it is merged.
 
-In a folder without git, a deleted file is gone. There `/condense` writes down the ideas and deletes nothing, and a routine for it should not be made.
+For specs [in the app](#where-specs-are), run these commands in the directory below `~/.wallfacer/specs/` that begins with the name of your folder. No routine can condense them, because a task works in a copy of the repository.
+
+In a folder without git, a deleted file is gone. For specs there, `/condense` writes down the ideas and deletes nothing, and a routine for it should not be made.
 
 ## Keyboard shortcuts
 

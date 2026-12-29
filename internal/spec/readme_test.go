@@ -23,7 +23,7 @@ func readReadme(t *testing.T, ws string) string {
 // TestAddToRoadmap_MakesNone leaves it to the project whether it has a roadmap.
 func TestAddToRoadmap_MakesNone(t *testing.T) {
 	ws := t.TempDir()
-	if err := AddToRoadmap(ws, Meta{Path: "specs/local/auth-refactor.md", Status: StatusDrafted}); err != nil {
+	if err := AddToRoadmap(In(ws, Usual), Meta{Path: "specs/local/auth-refactor.md", Status: StatusDrafted}); err != nil {
 		t.Fatal(err)
 	}
 	if entries, err := os.ReadDir(ws); err != nil || len(entries) != 0 {
@@ -58,7 +58,7 @@ Desktop experience.
 		Status:  StatusVague,
 		Summary: "Second entry",
 	}
-	if err := AddToRoadmap(ws, meta); err != nil {
+	if err := AddToRoadmap(In(ws, Usual), meta); err != nil {
 		t.Fatalf("AddToRoadmap: %v", err)
 	}
 	got := readReadme(t, ws)
@@ -118,7 +118,7 @@ Trailing section.
 		Status:  StatusValidated,
 		Summary: "Bravo",
 	}
-	if err := AddToRoadmap(ws, meta); err != nil {
+	if err := AddToRoadmap(In(ws, Usual), meta); err != nil {
 		t.Fatalf("AddToRoadmap: %v", err)
 	}
 	got := readReadme(t, ws)
@@ -177,7 +177,7 @@ func TestAddToRoadmap_AddsNewTrackSection(t *testing.T) {
 		Status:  StatusVague,
 		Summary: "Core interfaces",
 	}
-	if err := AddToRoadmap(ws, meta); err != nil {
+	if err := AddToRoadmap(In(ws, Usual), meta); err != nil {
 		t.Fatalf("AddToRoadmap: %v", err)
 	}
 	got := readReadme(t, ws)
@@ -222,7 +222,7 @@ Done specs.
 		t.Fatal(err)
 	}
 	meta := Meta{Path: "specs/local/first.md", Status: StatusDrafted, Summary: "First"}
-	if err := AddToRoadmap(ws, meta); err != nil {
+	if err := AddToRoadmap(In(ws, Usual), meta); err != nil {
 		t.Fatalf("AddToRoadmap: %v", err)
 	}
 	got := readReadme(t, ws)
@@ -247,7 +247,7 @@ func TestAddToRoadmap_WithoutASummary(t *testing.T) {
 	for title, want := range map[string]string{"A dark mode": "A dark mode", "": "Dark Mode"} {
 		ws := t.TempDir()
 		writeReadme(t, ws, "# Specs\n")
-		if err := AddToRoadmap(ws, Meta{Path: "specs/local/dark-mode.md", Title: title, Status: StatusVague}); err != nil {
+		if err := AddToRoadmap(In(ws, Usual), Meta{Path: "specs/local/dark-mode.md", Title: title, Status: StatusVague}); err != nil {
 			t.Fatal(err)
 		}
 		if got := readReadme(t, ws); !strings.HasSuffix(got, "| [dark-mode.md](local/dark-mode.md) | Vague | "+want+" |\n") {
@@ -264,7 +264,7 @@ func TestAddToRoadmap_SummaryPipesEscaped(t *testing.T) {
 		Status:  StatusDrafted,
 		Summary: "use | pipes | safely",
 	}
-	if err := AddToRoadmap(ws, meta); err != nil {
+	if err := AddToRoadmap(In(ws, Usual), meta); err != nil {
 		t.Fatalf("AddToRoadmap: %v", err)
 	}
 	got := readReadme(t, ws)
@@ -301,7 +301,7 @@ func TestAddToRoadmap_AtomicWriteDoesNotLoseContentOnRenameFailure(t *testing.T)
 	t.Cleanup(func() {
 		_ = os.Chmod(filepath.Dir(readmePath), 0o755)
 	})
-	_ = AddToRoadmap(ws, Meta{Path: "specs/local/x.md", Status: StatusDrafted, Summary: "X"})
+	_ = AddToRoadmap(In(ws, Usual), Meta{Path: "specs/local/x.md", Status: StatusDrafted, Summary: "X"})
 	// Restore permissions so we can read the file back.
 	if err := os.Chmod(filepath.Dir(readmePath), 0o755); err != nil {
 		t.Fatal(err)
@@ -318,7 +318,7 @@ func TestAddToRoadmap_AtomicWriteDoesNotLoseContentOnRenameFailure(t *testing.T)
 func TestAddToRoadmap_RejectsInvalidPath(t *testing.T) {
 	ws := t.TempDir()
 	meta := Meta{Path: "foo/bar.md"} // not under specs/<track>/
-	if err := AddToRoadmap(ws, meta); err == nil {
+	if err := AddToRoadmap(In(ws, Usual), meta); err == nil {
 		t.Fatalf("expected error for invalid path, got nil")
 	}
 }

@@ -28,7 +28,7 @@ const foldersOfWallfacer = "These folders for pages, messages and notes belong t
 // answers.
 func (x *taskRun) brief(given []store.Message) {
 	task, folder := x.task, x.store.FilesOf(x.id)
-	beside := paragraphs(page.Of(x.store.DataDir()).Tell(), x.store.Projects().Tell(task.Project), x.r.tellOfOthers(x.taskRecord), x.r.tellOfNotes(x.taskRecord, task), foldersOfWallfacer)
+	beside := paragraphs(page.Of(x.store.DataDir()).Tell(), x.store.Projects().Tell(task.Project), x.r.tellOfSpecs(x.taskRecord), x.r.tellOfOthers(x.taskRecord), x.r.tellOfNotes(x.taskRecord, task), foldersOfWallfacer)
 	x.first.news, x.first.all = promptsFor(task, folder, beside, given)
 	said := sayMessages(slices.DeleteFunc(slices.Clone(given), func(m store.Message) bool { return m.From.Kind == store.FromTask }), folder)
 	x.others = briefing{news: said, all: paragraphs(folder.Tell(task.Prompt, task.Files), beside, said)}

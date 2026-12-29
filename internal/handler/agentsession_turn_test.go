@@ -155,6 +155,15 @@ func (f *turnFixture) messagesPath() string {
 	return filepath.Join(f.dir, "threads", f.session.Sessions().ActiveID(), "messages.jsonl")
 }
 
+// withSpecs gives a folder its own folder for specs. Without one they are in the app.
+func withSpecs(t *testing.T, folder string) string {
+	t.Helper()
+	if err := os.MkdirAll(filepath.Join(folder, "specs"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	return folder
+}
+
 // send posts one message and waits for the turn to end.
 func (f *turnFixture) send(t *testing.T, body map[string]any) *httptest.ResponseRecorder {
 	t.Helper()
@@ -200,7 +209,7 @@ func (f *turnFixture) resumeInfo(t *testing.T) agentsession.ResumeInfo {
 // the reply carries that round, and the next turn resumes the same session.
 func TestAgentTurn_ReplyCommitsSpecsAndResumes(t *testing.T) {
 	t.Parallel()
-	ws := initGitTestRepo(t)
+	ws := withSpecs(t, initGitTestRepo(t))
 	f := newTurnFixture(t, []string{ws},
 		scriptedTurn{
 			stdout:   agentReply("s1", "Wrote the login spec."),
@@ -299,7 +308,7 @@ func TestAgentTurn_SpecsArePushed(t *testing.T) {
 	}{{land: shipchoice.LandHere, want: 1}, {land: shipchoice.LandPush, want: 2}, {land: shipchoice.LandPull, want: 1}, {land: shipchoice.LandPush, rule: rules.ByPull, want: 1}} {
 		t.Run(string(tc.land)+string(tc.rule), func(t *testing.T) {
 			t.Parallel()
-			ws := initGitTestRepo(t)
+			ws := withSpecs(t, initGitTestRepo(t))
 			origin := onGitHub(t, ws)
 			f := newTurnFixture(t, []string{ws},
 				scriptedTurn{
@@ -442,7 +451,7 @@ func TestAgentTurn_WritesAPage(t *testing.T) {
 			t.Error(err)
 		}
 	}
-	f = newTurnFixture(t, []string{t.TempDir()},
+	f = newTurnFixture(t, []string{withSpecs(t, t.TempDir())},
 		scriptedTurn{stdout: agentReply("s1", "It is there."), onLaunch: write},
 		scriptedTurn{stdout: agentReply("s1", "Shorter now.")},
 	)
@@ -467,7 +476,7 @@ func TestAgentTurn_WritesAPage(t *testing.T) {
 // to fill rather than given the scaffolding directive.
 func TestAgentTurn_CreateCommandScaffoldsTheSpec(t *testing.T) {
 	t.Parallel()
-	ws := t.TempDir()
+	ws := withSpecs(t, t.TempDir())
 	const created = "specs/default/login-flow.md"
 	f := newTurnFixture(t, []string{ws}, scriptedTurn{
 		stdout: agentReply("s1", "Drafted."),
@@ -616,7 +625,7 @@ func TestAgentTurn_CommandAfterASpace(t *testing.T) {
 // one is created; the other is reported in the thread as a system message.
 func TestAgentTurn_DirectivesInTheReply(t *testing.T) {
 	t.Parallel()
-	ws := t.TempDir()
+	ws := withSpecs(t, t.TempDir())
 	f := newTurnFixture(t, []string{ws}, scriptedTurn{
 		stdout: agentSays("Creating both.\n/spec-new specs/local/cache.md title=\"Cache\"\nCache reads.") +
 			agentSays("/spec-new notes/cache.md") +
@@ -1236,7 +1245,7 @@ func TestAgentTurn_StaysInItsWorkspace(t *testing.T) {
 			reply = markedPrompt("Done.")
 		}
 		t.Run(map[bool]string{false: "specs", true: "task"}[taskMode], func(t *testing.T) {
-			first, second := t.TempDir(), t.TempDir()
+			first, second := withSpecs(t, t.TempDir()), t.TempDir()
 			configDir := t.TempDir()
 			wsMgr := workspacetest.Manager(t, configDir)
 			own, err := wsMgr.Create("", []string{first}, nil)

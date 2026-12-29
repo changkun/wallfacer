@@ -9,6 +9,7 @@ import (
 	"errors"
 	"log/slog"
 	"net/http"
+	"path/filepath"
 	"strings"
 	"time"
 
@@ -296,6 +297,7 @@ func (b *Board) startTurn(ctx context.Context, chats *agentsession.Manager, turn
 		store:        b.store,
 		threads:      chats,
 		workspaces:   b.Folders(),
+		places:       b.readySpecPlaces(ctx),
 		pages:        b.pages(),
 		usageKey:     b.key,
 		lands: func(ctx context.Context, folder string) shipchoice.Land {
@@ -375,10 +377,10 @@ func (b *Board) prepareTurn(ctx context.Context, t *agentTurn) *refusal {
 		Files:       t.files,
 		Comments:    t.comments,
 	}
-	t.specsBefore = agentsession.SnapshotSpecs(ctx, t.workspaces)
-	t.vagueBefore = make(map[string]spec.VagueTexts, len(t.workspaces))
-	for _, folder := range t.workspaces {
-		t.vagueBefore[folder] = spec.ReadVague(folder)
+	t.specsBefore = agentsession.SnapshotSpecs(ctx, t.places)
+	t.vagueBefore = make(map[spec.Place]spec.VagueTexts, len(t.places))
+	for _, place := range t.places {
+		t.vagueBefore[place] = spec.ReadVague(place)
 	}
 	notice, refused := b.buildPrompt(ctx, t)
 	if refused != nil {
@@ -416,7 +418,7 @@ func (b *Board) prepareTurn(ctx context.Context, t *agentTurn) *refusal {
 // notice is for the chat, when the spec could not be listed.
 func (h *Handler) buildPrompt(ctx context.Context, t *agentTurn) (notice *agentsession.Message, refused *refusal) {
 	t.prompt = t.message
-	if expanded, ok := h.commandRegistry.Expand(t.message, t.whereIs(t.focusedSpec), t.workspaces); ok {
+	if expanded, ok := h.commandRegistry.Expand(t.message, t.whereIs(t.focusedSpec), t.places); ok {
 		t.prompt = expanded
 	}
 	if strings.HasPrefix(strings.TrimSpace(t.prompt), "/spec-new") {
@@ -439,7 +441,7 @@ func (h *Handler) buildPrompt(ctx context.Context, t *agentTurn) (notice *agents
 		t.prompt = steps + "\n\n" + t.prompt
 	}
 	if t.pinnedTask == "" {
-		t.prompt = agentsession.ArchivedSpecGuard(t.workspaces, t.focusedSpec) + t.prompt
+		t.prompt = agentsession.ArchivedSpecGuard(t.places, t.focusedSpec) + t.prompt
 	}
 	t.instructions = h.instructionsOf(ctx, t)
 	return notice, nil
@@ -449,7 +451,7 @@ func (h *Handler) buildPrompt(ctx context.Context, t *agentTurn) (notice *agents
 func (h *Handler) instructionsOf(ctx context.Context, t *agentTurn) agentsession.Instructions {
 	about := aboutTask(ctx, h.runner.Prompts(), t.store, t.pinnedTask)
 	if t.pinnedTask == "" {
-		about = append(agentsession.AboutSpecs(h.runner.Prompts(), t.workspaces), agentsession.Instruction{About: "pages", Text: t.pages.Tell()})
+		about = append(agentsession.AboutSpecs(h.runner.Prompts(), t.places), agentsession.Instruction{About: "pages", Text: t.pages.Tell()})
 	}
 	return append(about,
 		agentsession.AboutFolders(t.workspaces),
@@ -466,7 +468,7 @@ func (t *agentTurn) createNamedSpec() (notice *agentsession.Message, refused *re
 		return nil, &refusal{failure: failNoWorkspace}
 	}
 	now := time.Now().UTC()
-	rest, made, err := agentsession.CreateNamedSpec(t.prompt, t.workspaces, now)
+	rest, made, err := agentsession.CreateNamedSpec(t.prompt, t.places, now)
 	switch {
 	case err != nil && made.Path != "":
 		note := agentsession.Note(agentsession.DirectiveProblem(made.Path, err), made.Path, "")
@@ -486,14 +488,14 @@ func (t *agentTurn) createNamedSpec() (notice *agentsession.Message, refused *re
 // whereIs returns the path at which the agent finds a spec. It works in the first folder,
 // and an archived spec is not where its name says.
 func (t agentTurn) whereIs(path string) string {
-	f, found := spec.Find(t.workspaces, path)
-	switch {
-	case !found:
+	f, found := spec.Find(t.places, path)
+	if !found {
 		return path
-	case f.Folder != t.workspaces[0]:
-		return f.Abs
 	}
-	return f.Rel()
+	if rel, err := filepath.Rel(t.workspaces[0], f.Abs); err == nil && filepath.IsLocal(rel) {
+		return filepath.ToSlash(rel)
+	}
+	return f.Abs
 }
 
 func specLine(path string) string { return "[Focused spec: " + path + "]\n\n" }

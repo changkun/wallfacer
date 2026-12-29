@@ -10,6 +10,7 @@ import (
 	"errors"
 	"io/fs"
 	"net/http"
+	"net/url"
 	"os"
 	"path/filepath"
 	"slices"
@@ -92,40 +93,18 @@ func isWithinWorkspace(requestedPath, workspace string) (string, error) {
 	return resolved, nil
 }
 
-// resolveSpecArchiveFallback rewrites a spec path to its specs/.archive/
-// location when the live path is absent but the archived twin exists. Archived
-// specs are referenced by their logical path; their bytes live under .archive/.
-// Non-spec paths and existing files are returned unchanged.
-func resolveSpecArchiveFallback(path, workspace string) string {
-	if _, err := os.Stat(path); err == nil {
-		return path
-	}
-	rel, err := filepath.Rel(workspace, path)
-	if err != nil {
-		return path
-	}
-	relSlash := filepath.ToSlash(rel)
-	arch := spec.ArchivePath(relSlash)
-	if arch == relSlash {
-		return path // not a relocatable spec path
-	}
-	archAbs := filepath.Join(workspace, filepath.FromSlash(arch))
-	if _, err := os.Stat(archAbs); err == nil {
-		return archAbs
-	}
-	return path
-}
-
 // opensFilesOf reports whether the files of a folder can be read and changed: those of the
-// workspace, and the pages that Wallfacer keeps for it.
+// workspace, and the pages and specs that are kept for it in the app.
 func (b *Board) opensFilesOf(folder string) bool {
-	return b.hasFolder(folder) || folder == b.pages().Dir()
+	return b.repositoryOf(folder) != "" || folder == b.pages().Dir()
 }
 
 // explorerPath is a path that a request names, inside a folder whose files can be opened.
 type explorerPath struct {
 	named string // as the browser knows it, in specs/.archive for an archived spec
 	real  string // without symbolic links
+	// repository takes the changes to it. It is empty for a file that has no versions.
+	repository string
 }
 
 // findPath checks a path from a request and finds the file or folder it stands
@@ -137,7 +116,22 @@ func (b *Board) findPath(path, folder string) (explorerPath, *refusal) {
 	if !b.opensFilesOf(folder) {
 		return explorerPath{}, &refusal{failure: failFolderNotInWorkspace}
 	}
-	path = resolveSpecArchiveFallback(path, folder)
+	if f, found := b.specInsteadOf(path, folder); found {
+		return pathOfSpecFile(f)
+	}
+	found, refused := pathWithin(path, folder)
+	found.repository = b.repositoryOf(folder)
+	return found, refused
+}
+
+// pathOfSpecFile returns where the file of a spec is.
+func pathOfSpecFile(f spec.File) (explorerPath, *refusal) {
+	path, refused := pathWithin(f.Abs, f.Versioned())
+	path.repository = f.Versioned()
+	return path, refused
+}
+
+func pathWithin(path, folder string) (explorerPath, *refusal) {
 	resolved, err := isWithinWorkspace(path, folder)
 	if err != nil {
 		return explorerPath{}, &refusal{failure: failFileOutside, cause: err}
@@ -145,10 +139,23 @@ func (b *Board) findPath(path, folder string) (explorerPath, *refusal) {
 	return explorerPath{named: path, real: resolved}, nil
 }
 
-// findFile returns the file that the query names with "path" and "workspace".
+// findNamed returns the path that a request names in "workspace", with "path", or with "spec"
+// when it is that of a spec and holds wherever its file is.
+func (b *Board) findNamed(query url.Values) (explorerPath, *refusal) {
+	address, folder := query.Get("spec"), query.Get("workspace")
+	if address == "" {
+		return b.findPath(query.Get("path"), folder)
+	}
+	f, found := b.findSpec(folder, address)
+	if !found {
+		return explorerPath{}, &refusal{failure: failFileNotFound}
+	}
+	return pathOfSpecFile(f)
+}
+
+// findFile returns the file that the query names, see findNamed.
 func (b *Board) findFile(r *http.Request) (explorerPath, fs.FileInfo, *refusal) {
-	query := r.URL.Query()
-	path, refused := b.findPath(query.Get("path"), query.Get("workspace"))
+	path, refused := b.findNamed(r.URL.Query())
 	if refused != nil {
 		return path, nil, refused
 	}
@@ -330,10 +337,10 @@ func (b *Board) ExplorerWriteFile(w http.ResponseWriter, r *http.Request) {
 		fail(w, r, failFileNotSaved, err)
 		return
 	}
-	// A page that Wallfacer keeps is in no repository of the person, also when the folder of
-	// its data lies in one. A file is saved, whether or not git takes the commit.
-	if b.hasFolder(req.Workspace) {
-		b.commitExplorerWrite(context.WithoutCancel(r.Context()), req.Workspace, path.real)
+	// A page that Wallfacer keeps is in no repository, also when the folder of its data lies in
+	// one of the person. A file is saved, whether or not git takes the commit.
+	if path.repository != "" {
+		b.commitExplorerWrite(context.WithoutCancel(r.Context()), path.repository, path.real)
 	}
 
 	w.Header().Set("ETag", fileVersion(data))

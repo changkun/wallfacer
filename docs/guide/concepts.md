@@ -26,7 +26,7 @@ Each task has its own copy of the project, on a branch named `task/` and the fir
 
 ## Spec
 
-A spec is a Markdown file under `specs/` in the project. It says why something is built, how, and when it is right. A large spec has smaller ones below it, and specs can depend on each other. Its state goes from **vague** over **drafted** and **validated** to **testing** and **complete**; one that no longer fits the code is **stale**. When a validated spec is dispatched, each part of it becomes a task on the board, in the right order. See [Plan](plan.md).
+A spec is a Markdown file, in the project or [in the app](plan.md#where-specs-are). It says why something is built, how, and when it is right. A large spec has smaller ones below it, and specs can depend on each other. Its state goes from **vague** over **drafted** and **validated** to **testing** and **complete**; one that no longer fits the code is **stale**. When a validated spec is dispatched, each part of it becomes a task on the board, in the right order. See [Plan](plan.md).
 
 ## Chat
 
