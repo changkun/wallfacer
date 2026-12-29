@@ -197,16 +197,6 @@ func (s *Store) removeFromStatusIndex(status TaskStatus, id uuid.UUID) {
 	delete(s.tasksByStatus[status], id)
 }
 
-// GetPayloadLimits returns the effective pruning limits for the two
-// unboundedly-growing task slice fields. These are reported via GET /api/config
-// so the UI can display contextual "showing last N entries" messages.
-func (s *Store) GetPayloadLimits() PayloadLimits {
-	return PayloadLimits{
-		RetryHistory:  s.retryHistoryLimit,
-		PromptHistory: s.promptHistoryLimit,
-	}
-}
-
 // ReadBlob reads a named blob for a task, delegating to the storage backend.
 func (s *Store) ReadBlob(taskID uuid.UUID, key string) ([]byte, error) {
 	return s.backend.ReadBlob(taskID, key)

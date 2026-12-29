@@ -30,29 +30,8 @@ type Handle interface {
 	Name() string
 }
 
-// WorkerStatsInfo is a part of the answer of the runtime endpoint. Agents have
-// no workers, so it is always zero.
-type WorkerStatsInfo struct {
-	Enabled       bool                       `json:"enabled"`
-	ActiveWorkers int                        `json:"active_workers"`
-	Creates       uint64                     `json:"creates"`
-	Execs         uint64                     `json:"execs"`
-	Fallbacks     uint64                     `json:"fallbacks"`
-	ByActivity    map[string]ActivityCounter `json:"by_activity,omitempty"`
-}
-
-// ActivityCounter holds per-activity create/exec counts.
-type ActivityCounter struct {
-	Creates uint64 `json:"creates"`
-	Execs   uint64 `json:"execs"`
-}
-
-// Process describes a running agent. The debug endpoint answers with it.
+// Process describes a running agent.
 type Process struct {
-	ID     string `json:"id"`      // short name
 	Name   string `json:"name"`    // full name (e.g. wallfacer-<slug>-<uuid8>)
 	TaskID string `json:"task_id"` // task UUID from label, empty if it works on no task
-	Image  string `json:"image"`   // always "host"
-	State  string `json:"state"`   // always "running"
-	Status string `json:"status"`  // human-readable status (e.g. "Host PID 4711")
 }

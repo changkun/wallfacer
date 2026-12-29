@@ -30,7 +30,7 @@ type workingRunner struct {
 }
 
 func (r workingRunner) ListProcesses() ([]executor.Process, error) {
-	return []executor.Process{{TaskID: r.task, Name: "wallfacer-secret", State: "running"}}, nil
+	return []executor.Process{{TaskID: r.task, Name: "wallfacer-secret"}}, nil
 }
 
 func (r workingRunner) PendingGoroutines() []string { return []string{"run:" + r.task[:8]} }
@@ -76,7 +76,7 @@ func TestRoutes_TasksOfAnotherPerson(t *testing.T) {
 	routine := create(store.TaskCreateOptions{
 		Prompt: "a secret routine", CreatedBy: "alice", Kind: store.TaskKindRoutine, RoutineIntervalSeconds: 3600, RoutineEnabled: true,
 	})
-	mine := create(store.TaskCreateOptions{Prompt: "my own plan", CreatedBy: "bob"})
+	create(store.TaskCreateOptions{Prompt: "my own plan", CreatedBy: "bob"})
 
 	must(os.MkdirAll(filepath.Join(dir, "worktrees", waiting.String()), 0o755))
 	r := runner.NewRunner(s, runner.RunnerConfig{EnvFile: filepath.Join(dir, ".env"), WorktreesDir: filepath.Join(dir, "worktrees")})
@@ -96,12 +96,10 @@ func TestRoutes_TasksOfAnotherPerson(t *testing.T) {
 		"ListRoutines":        {holds: routine.String()},
 		"ListRoutineRuns":     {query: "?" + today.Encode(), holds: routine.String()},
 		"GetGraph":            {holds: waiting.String()},
-		"GetUsageStats":       {query: "?days=0", holds: "4711"},
 		"GetStats":            {query: "?days=0", holds: done.String()},
 		"Health":              {holds: waiting.String()},
 		"GetSpanStats":        {holds: "secret_phase"},
 		"GetRuntimeStatus":    {holds: "run:" + waiting.String()[:8]},
-		"BoardManifest":       {holds: waiting.String()},
 		"GetStorage":          {holds: waiting.String()},
 		"ExplorerTaskPrompts": {holds: routine.String()},
 	}
@@ -131,7 +129,7 @@ func TestRoutes_TasksOfAnotherPerson(t *testing.T) {
 		"ListAgents", "GetAgent", "ListFlows", "GetFlow", "ListDefinitionProblems",
 		"GetSpecTree", "SpecTreeStream", "StaleCandidates", "StreamComments", "ListOrganizations",
 		"ListProjects", "ListNotes", "GetNote", "GetNoteTranscript", "PlayNoteSound", "ListPages", "ServePage", "ListDocs", "GetDoc", "SearchDocs", "ServeDocAsset",
-		"HandleTerminalWS", "GetAgentSessionStatus", "GetAgentCommands", "GetChatStarts",
+		"HandleTerminalWS", "GetAgentCommands", "GetChatStarts",
 		"GetRecord", // which has what git says to whoever has the repository
 		"FindHooks", "FindPrograms", "GetIssueText", "GetShippingProposals", "GetRuleHolders", "ReleaseRuns", "ShippingChecks", "ShippingCheckLog", "ShippingReviews", "PullToReview", "PullReading",
 		"GetEnvConfig", "ListSystemPrompts", "GetSystemPrompt", "ListDrawings", "GetDrawing",
@@ -139,7 +137,7 @@ func TestRoutes_TasksOfAnotherPerson(t *testing.T) {
 		"ExplorerTree", "ExplorerStream", "ExplorerReadFile", "ExplorerFileStream", "ServeWaitingFile",
 		"ListTeamBoards", "GetTeamTask", "ServeTeamFile", // which are at the server of the team
 		"GetSchedule", "SearchSchedule", "StreamSchedule", "GetEvent", "StreamNotices",
-		"SignInStatus", "Login", "Callback", "Logout", "LogoutNotify", "AuthMe", "AuthOrgs", "AuthDevicePoll", "GitHubConnection", "LinearConnection", "ListLinearTeams", "GetCalendars", "GetSpeech", "GetBackup", "SlackConnection", "ListDevices",
+		"SignInStatus", "Login", "Callback", "Logout", "LogoutNotify", "AuthMe", "AuthDevicePoll", "GitHubConnection", "LinearConnection", "ListLinearTeams", "GetCalendars", "GetSpeech", "GetBackup", "SlackConnection", "ListDevices",
 	}
 
 	for _, route := range apicontract.Routes {
@@ -171,11 +169,6 @@ func TestRoutes_TasksOfAnotherPerson(t *testing.T) {
 				}
 			}
 		}
-	}
-
-	// The board of a task holds what its caller may see.
-	if got := ask("bob", http.MethodGet, apicontract.InWorkspace+"/tasks/"+mine.String()+"/board", "").Body.String(); strings.Contains(got, "secret") || !strings.Contains(got, mine.String()) {
-		t.Errorf("the board of the own task is %s", got)
 	}
 
 	// Whoever is not signed in uses this computer, and the health hides nothing

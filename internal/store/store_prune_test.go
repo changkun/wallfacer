@@ -237,34 +237,14 @@ func TestPruneTaskPayload_ZeroLimitDisablesPruning(t *testing.T) {
 	}
 }
 
-// TestGetPayloadLimits verifies that NewStore reads the default limits when no
-// environment overrides are set.
-func TestGetPayloadLimits(t *testing.T) {
-	s := newTestStore(t)
-	limits := s.GetPayloadLimits()
-	if limits.RetryHistory != constants.DefaultRetryHistoryLimit {
-		t.Errorf("RetryHistory limit = %d, want %d", limits.RetryHistory, constants.DefaultRetryHistoryLimit)
+// TestHistoryLimits checks the limits of a store, by default and from the environment.
+func TestHistoryLimits(t *testing.T) {
+	if s := newTestStore(t); s.retryHistoryLimit != constants.DefaultRetryHistoryLimit || s.promptHistoryLimit != constants.DefaultPromptHistoryLimit {
+		t.Errorf("limits %d and %d, want the defaults", s.retryHistoryLimit, s.promptHistoryLimit)
 	}
-	if limits.PromptHistory != constants.DefaultPromptHistoryLimit {
-		t.Errorf("PromptHistory limit = %d, want %d", limits.PromptHistory, constants.DefaultPromptHistoryLimit)
-	}
-}
-
-// TestGetPayloadLimits_EnvOverride verifies that WALLFACER_*_LIMIT env vars
-// are picked up when creating a new store.
-func TestGetPayloadLimits_EnvOverride(t *testing.T) {
 	t.Setenv("WALLFACER_RETRY_HISTORY_LIMIT", "3")
 	t.Setenv("WALLFACER_PROMPT_HISTORY_LIMIT", "7")
-
-	s, err := newTestFileStore(t, t.TempDir())
-	if err != nil {
-		t.Fatalf("NewStore: %v", err)
-	}
-	limits := s.GetPayloadLimits()
-	if limits.RetryHistory != 3 {
-		t.Errorf("RetryHistory limit = %d, want 3", limits.RetryHistory)
-	}
-	if limits.PromptHistory != 7 {
-		t.Errorf("PromptHistory limit = %d, want 7", limits.PromptHistory)
+	if s := newTestStore(t); s.retryHistoryLimit != 3 || s.promptHistoryLimit != 7 {
+		t.Errorf("limits %d and %d, want 3 and 7", s.retryHistoryLimit, s.promptHistoryLimit)
 	}
 }

@@ -5,7 +5,6 @@ package handler_test
 
 import (
 	"context"
-	"encoding/json/v2"
 	"fmt"
 	"maps"
 	"net/http"
@@ -19,7 +18,6 @@ import (
 
 	"latere.ai/x/wallfacer/internal/github"
 	"latere.ai/x/wallfacer/internal/github/githubtest"
-	"latere.ai/x/wallfacer/internal/pkg/jsonopt"
 	"latere.ai/x/wallfacer/internal/shipping/shipchoice"
 	"latere.ai/x/wallfacer/internal/store"
 )
@@ -48,7 +46,6 @@ type taskPRFixture struct {
 
 	routes map[string]http.HandlerFunc // GitHub's answers, by method and path
 	seen   []string                    // method and path of each request GitHub received
-	sent   map[string]any              // last request body GitHub received
 }
 
 func newTaskPRFixture(t *testing.T, routes map[string]http.HandlerFunc) *taskPRFixture {
@@ -57,12 +54,6 @@ func newTaskPRFixture(t *testing.T, routes map[string]http.HandlerFunc) *taskPRF
 	f.gh.Handle("/api/v3/", func(w http.ResponseWriter, r *http.Request) {
 		key := r.Method + " " + strings.TrimPrefix(r.URL.Path, "/api/v3")
 		f.seen = append(f.seen, key)
-		if r.Method == http.MethodPost {
-			f.sent = map[string]any{}
-			if err := json.UnmarshalRead(r.Body, &f.sent, jsonopt.Read); err != nil {
-				t.Errorf("%s: body: %v", key, err)
-			}
-		}
 		fn, ok := f.routes[key]
 		if !ok {
 			t.Errorf("GitHub received an unexpected request: %s", key)
@@ -303,23 +294,4 @@ func TestTaskPR_OneForEachChangedRepository(t *testing.T) {
 	if !maps.Equal(got, want) {
 		t.Errorf("rows = %v, want %v", got, want)
 	}
-}
-
-// Requests that name a repository and a branch need no task.
-func TestGitHubRequests_ForAnyRepository(t *testing.T) {
-	t.Parallel()
-	f := newTaskPRFixture(t, map[string]http.HandlerFunc{
-		"POST /repos/a/b/pulls":              reply(http.StatusCreated, `{"number":7,"title":"T","html_url":"u7","user":{"login":"me"}}`),
-		"POST /repos/a/b/issues/42/comments": reply(http.StatusCreated, `{"html_url":"u42"}`),
-	})
-	wantReply(t, f.do(http.MethodPost, "/api/github/pulls", `{"repo":"a/b","base":"main","head":"x","title":"T","body":"B"}`), http.StatusOK, `"number":7`)
-	if f.sent["head"] != "x" || f.sent["base"] != "main" || f.sent["body"] != "B" {
-		t.Errorf("sent %v", f.sent)
-	}
-	wantReply(t, f.do(http.MethodPost, "/api/github/comments", `{"repo":"a/b","number":42,"body":"hi"}`), http.StatusOK, `"html_url":"u42"`)
-	if f.sent["body"] != "hi" {
-		t.Errorf("sent %v", f.sent)
-	}
-	f.h.SetGitHub(f.connection(&githubtest.Kept{}))
-	wantReply(t, f.do(http.MethodPost, "/api/github/comments", `{"repo":"a/b","number":42,"body":"hi"}`), http.StatusUnauthorized, `"github_not_connected"`)
 }

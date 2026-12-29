@@ -1,7 +1,8 @@
 name: frontend
 
 # This repository's own checks beside the shared bar: the Vue typecheck and
-# suite, the UTF-8 truncation guardrail, and the website. The Go gates are ci.yml's job.
+# suite, the UTF-8 truncation guardrail, the search for unused code, and the
+# website. The Go gates are ci.yml's job.
 
 on:
   push:
@@ -25,6 +26,11 @@ jobs:
         run: make test-frontend
       - name: UTF-8 truncation guardrail
         run: make lint-truncate
+      - uses: actions/setup-go@b7ad1dad31e06c5925ef5d2fc7ad053ef454303e # v7.0.0
+        with:
+          go-version-file: go.mod
+      - name: Unused code
+        run: make lint-dead
 
   # Builds https://changkun.de/tools/wallfacer/ and follows its links; see
   # site/README.md. website.yml publishes it.

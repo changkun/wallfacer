@@ -27,7 +27,7 @@ func (b *bench) did(task *store.Task, on harness.ID, turns ...[]string) {
 		agent := harness.Listen(on, &events)
 		_, _ = agent.Write([]byte(strings.Join(lines, "\n"))) // into a buffer
 		agent.End()
-		if err := b.store.SaveTurnOutput(b.t.Context(), task.ID, i+1, store.TurnOutput{Events: events.Bytes()}); err != nil {
+		if err := b.store.SaveTurnOutput(task.ID, i+1, store.TurnOutput{Events: events.Bytes()}); err != nil {
 			b.t.Fatal(err)
 		}
 	}
@@ -212,7 +212,7 @@ func TestEdge_APhaseHasTheTimeAtWhichItBegan(t *testing.T) {
 `,
 		2: `{"kind":"assistant","text":"I go on.","at":9000}` + "\n",
 	} {
-		if err := b.store.SaveTurnOutput(t.Context(), task.ID, turn, store.TurnOutput{Events: []byte(events)}); err != nil {
+		if err := b.store.SaveTurnOutput(task.ID, turn, store.TurnOutput{Events: []byte(events)}); err != nil {
 			t.Fatal(err)
 		}
 	}

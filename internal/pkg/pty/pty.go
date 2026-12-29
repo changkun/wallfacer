@@ -28,7 +28,6 @@ type Terminal struct {
 	system
 
 	done    chan struct{}
-	code    int
 	closing sync.Once
 }
 
@@ -48,17 +47,6 @@ func Start(dir string, size Size, program string, args ...string) (*Terminal, er
 
 // Done is closed when the program has ended.
 func (t *Terminal) Done() <-chan struct{} { return t.done }
-
-// ExitCode returns what the program ended with. It is -1 while the program runs, and
-// for one that was stopped by a signal.
-func (t *Terminal) ExitCode() int {
-	select {
-	case <-t.done:
-		return t.code
-	default:
-		return -1
-	}
-}
 
 // Close takes the terminal away and ends the programs in it. One that opened a window of
 // its own, such as an editor, goes on, as it does when a person closes a terminal.

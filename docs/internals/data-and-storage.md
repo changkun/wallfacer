@@ -67,7 +67,7 @@ A person can give files with a task, a routine, a message to an agent and a mess
 | Identity | `ID`, `Title`, `TitleGenerating`, `Tags`, `Kind`, `FlowID`, `SpecSourcePath`, `NoteID` | `Kind` is empty for a task and `routine` for a routine. `FlowID` names the workflow, or one agent as `agent/<slug>`; an empty or unknown one means `implement`. |
 | State | `Status`, `Archived`, `Position`, `CreatedAt`, `StartedAt`, `UpdatedAt`, `ScheduledAt`, `DependsOn` | Which status may follow which is in [Task Lifecycle](task-lifecycle.md). |
 | Request | `Prompt`, `Files`, `Criteria`, `PromptHistory` | `Files` came with the prompt; a message has its own. Whoever tells an agent the prompt tells it their paths too. `Criteria` are the requirements that the person has written, one per line or as any other text. Every agent that changes files, the test agent and the reviewers read them. |
-| Run | `SessionID`, `FreshStart`, `Result`, `StopReason`, `Turns`, `ExecutionAttempt`, `Steps`, `Conversations`, `Environment`, `TruncatedTurns` | `ExecutionAttempt` counts the attempts, also those whose record was dropped. `Steps` are the turns of the agents in this attempt, and `Conversations` where each agent goes on; `SessionID` is that of the agent that has changed the files last. See [Workflows](agents.md#workflows). |
+| Run | `SessionID`, `FreshStart`, `Result`, `StopReason`, `Turns`, `ExecutionAttempt`, `Steps`, `Conversations`, `Environment` | `ExecutionAttempt` counts the attempts, also those whose record was dropped. `Steps` are the turns of the agents in this attempt, and `Conversations` where each agent goes on; `SessionID` is that of the agent that has changed the files last. See [Workflows](agents.md#workflows). |
 | Agent | `ModelOverride`, `Sandbox`, `SandboxByActivity` | `ModelOverride` is the model that was chosen. The other two name a harness and come from the API, see [Choosing What an Agent Runs On](workspaces-and-config.md#choosing-what-an-agent-runs-on). |
 | Evidence | `Evidence`, `Unchanged` | How many requirements have something to show and how many have not, or that nothing at all is shown; right while the task waits. `Unchanged` is that no file has changed, so that there is nothing to show. [Automation](automation.md#submitting) accepts nothing that was not checked. The entries are [next to the task](#records-next-to-the-task). A retry that starts afresh drops both. |
 | Budget | `Budget`, `WorkedMS` | Nothing is stopped by a budget. A part of it that is zero is not set. Its tokens are all input tokens, also those that were read from the cache or written to it. `WorkedMS` is counted with or without a budget, see [The Budget](task-lifecycle.md#the-budget). |
@@ -195,7 +195,7 @@ The addresses at which a browser shows a page are in [API & Transport](api-and-t
 
 The first two are applied when a task is saved and when it is loaded, and the oldest entries go first. Zero turns such a limit off. The full list stays in memory until the store is opened again.
 
-An output that is too long is cut at the end of a line. A last line of the type `truncation_notice` says so, and the number of the turn is added to `TruncatedTurns`.
+An output that is too long is cut at the end of a line. A last line of the type `truncation_notice` says so.
 
 ## Events
 

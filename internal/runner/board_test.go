@@ -10,6 +10,8 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/google/uuid"
+
 	"latere.ai/x/wallfacer/internal/pkg/jsonopt"
 	"latere.ai/x/wallfacer/internal/store"
 )
@@ -478,4 +480,17 @@ func TestLogBoardManifestSizeWarning_Sorted(t *testing.T) {
 	if sizes[1].id != "medium" {
 		t.Errorf("expected medium entry second, got %q", sizes[1].id)
 	}
+}
+
+// BoardOf returns the board as the agent of the task reads it.
+func (r *Runner) BoardOf(task uuid.UUID) (*BoardManifest, error) {
+	data, _, err := r.generateBoardContextAndMounts(r.homeOf(task), task, true)
+	if err != nil {
+		return nil, err
+	}
+	var m BoardManifest
+	if err := json.Unmarshal(data, &m, jsonopt.Read); err != nil {
+		return nil, err
+	}
+	return &m, nil
 }

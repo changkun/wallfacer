@@ -1,6 +1,6 @@
 <script setup lang="ts">
 // One chat: what was said in it, what waits, and the field for the next
-// message. The Chat page, the window and the start page of Plan show it. The
+// message. The Chat page and the window show it. The
 // messages scroll beneath the field; a chat in which nothing was said begins with
 // a question and the field below it.
 import { computed, nextTick, onBeforeUnmount, ref, watch } from 'vue';

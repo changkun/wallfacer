@@ -361,8 +361,7 @@ func (t agentTurn) changePrompt(ctx context.Context, prompt string) (int, error)
 	if err != nil {
 		return 0, err
 	}
-	change, err := changeTaskPrompt(ctx, t.store, id, t.threadID, prompt)
-	return change.Round, err
+	return changeTaskPrompt(ctx, t.store, id, t.threadID, prompt)
 }
 
 // note is what Wallfacer says about the message.

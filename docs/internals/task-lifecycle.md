@@ -304,8 +304,6 @@ When two tasks at work change the same file, both get a message about it, once f
 
 If the user allowed it for the task, the agent also learns where the working copies of these tasks are, see [Sibling Worktree Access](git-worktrees.md#sibling-worktree-access).
 
-`GET …/tasks/{id}/board` returns the file as this task would get it.
-
 ## Crash Recovery
 
 An agent ends with the server when the server ends in [good order](api-and-transport.md#graceful-shutdown). An agent whose server was killed or has crashed works on, and the next server ends it before it opens any workspace, see [Starting one](agents.md#starting-one). So no second agent is put to work beside it. A task that was under way when the server stopped is settled the next time its workspace is opened, by `RecoverOrphanedTasks` in `internal/runner/recovery.go`.

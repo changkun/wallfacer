@@ -136,13 +136,6 @@ type Runner struct {
 // Previews returns the apps that run in the working copies and in the folders.
 func (r *Runner) Previews() *preview.Previews { return r.previews }
 
-// ShutdownCtx returns the runner's shutdown context. It is cancelled when
-// Shutdown() is called, allowing background goroutines and store operations
-// to be cancelled on graceful shutdown.
-func (r *Runner) ShutdownCtx() context.Context {
-	return r.shutdownCtx
-}
-
 // LaunchBreakerAllow reports whether an agent could be started now. After
 // launches failed again and again it is false for some time, and then true for
 // a trial, which the next launch takes. Asking does not take it.

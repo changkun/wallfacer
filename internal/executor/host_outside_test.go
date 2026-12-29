@@ -252,7 +252,7 @@ func TestEdge_BudgetOfOne(t *testing.T) {
 		t.Fatal(err)
 	}
 	infos, err := b.List(ctx)
-	if err != nil || len(infos) != 1 || infos[0].TaskID != "task-1" || infos[0].State != "running" || infos[0].Name != first.Name() {
+	if err != nil || len(infos) != 1 || infos[0].TaskID != "task-1" || infos[0].Name != first.Name() {
 		t.Errorf("List = %+v, %v, want the running agent with its task", infos, err)
 	}
 	short, cancel := context.WithTimeout(ctx, 50*time.Millisecond)
