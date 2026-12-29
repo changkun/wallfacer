@@ -4,7 +4,10 @@
 package failure_test
 
 import (
+	"bytes"
+	"context"
 	"errors"
+	"log/slog"
 	"net/http"
 	"net/http/httptest"
 	"strings"
@@ -25,6 +28,24 @@ func TestAnswer(t *testing.T) {
 	failure.SignInRequired.Answer(w, r, nil)
 	if w.Code != http.StatusUnauthorized || strings.Contains(w.Body.String(), "reason") {
 		t.Errorf("%d %s", w.Code, w.Body)
+	}
+}
+
+// A page that is closed gives its requests up, and git is ended with them. That is no fault that
+// somebody has to look for in the log.
+func TestAnswer_LogsNoRequestThatWasGivenUp(t *testing.T) {
+	var log bytes.Buffer
+	before := slog.Default()
+	slog.SetDefault(slog.New(slog.NewTextHandler(&log, nil)))
+	t.Cleanup(func() { slog.SetDefault(before) })
+	ctx, leave := context.WithCancel(t.Context())
+	r := httptest.NewRequestWithContext(ctx, "GET", "/diff", nil)
+	for _, want := range []int{1, 1} {
+		failure.Internal.Answer(httptest.NewRecorder(), r, errors.New("git: signal: killed"))
+		if n := strings.Count(log.String(), "signal: killed"); n != want {
+			t.Errorf("the log has the fault %d times, want %d:\n%s", n, want, &log)
+		}
+		leave()
 	}
 }
 

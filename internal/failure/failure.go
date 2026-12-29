@@ -8,6 +8,7 @@
 package failure
 
 import (
+	"context"
 	"encoding/json/v2"
 	"errors"
 	"fmt"
@@ -126,8 +127,10 @@ func (f Failure) AnswerStranger(w http.ResponseWriter, r *http.Request, cause er
 	f.write(w, nil)
 }
 
+// log records a fault of the server. Work that was given up because the page that had asked has
+// gone is none.
 func (f Failure) log(r *http.Request, cause error) {
-	if f.status >= http.StatusInternalServerError {
+	if f.status >= http.StatusInternalServerError && !errors.Is(r.Context().Err(), context.Canceled) {
 		slog.ErrorContext(r.Context(), "request failed", "method", r.Method, "path", r.URL.Path, "code", f.code, "error", cause)
 	}
 }
