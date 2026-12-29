@@ -158,7 +158,7 @@ describe('the chat window', () => {
     useTaskStore().tasks = [aTask({ id: 't1', title: 'Nightly audit' })];
     useSpecStore().focusTask('t1', 'Nightly audit');
     await show(ChatWindow, { pinia, at: '/plan' });
-    expect(document.body.textContent).toContain('Context Prompt of “Nightly audit”');
+    expect(document.body.textContent).toContain('Prompt of “Nightly audit”');
     expect(server.sent('POST /agent/sessions')).toEqual([]);
     expect(useChatStore().open).toBe('a');
     useChatWindowStore().say('Shorten it');

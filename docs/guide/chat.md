@@ -31,21 +31,21 @@ The logo in the line below the text chooses the model for the next message; its 
 - `@` offers the files and the [pages](files.md#pages) of the workspace and puts the one you choose into the message.
 - `/` at the beginning of a message offers the commands below.
 - The buttons `@` and `/` below the text do the same.
-- Drop files on the text, paste a picture, or press the paper clip to give the agent files with your message; see [Files and pictures](board.md#files-and-pictures). They are deleted with the chat.
+- Drop files on the text, paste a picture, or press the paper clip and **Files…** to give the agent files with your message; see [Files and pictures](board.md#files-and-pictures). They are deleted with the chat.
 
 ### What goes with a message
 
-When a drawing, a file or a note is open, the chat button opens the window with it attached. Its name is below the text, and the **×** beside it takes it off again. In a window that is open already, press **Attach drawing**, **Attach file** or **Attach note**. It goes with one message, as it is when you send it: a drawing as a picture and its words, and a file or a note by its name, which the agent then reads.
+When a drawing, a file or a note is open, the chat button opens the window with it attached. Its name is below the text, and the **×** beside it takes it off again. In a window that is open already, press the paper clip and **This drawing**, **This file** or **This note**. It goes with one message, as it is when you send it: a drawing as a picture and its words, and a file or a note by its name, which the agent then reads.
 
-On [Plan](plan.md) the message is about the spec that is open. Its name is below the text too: press it to choose another one, or **×** to ask about the whole workspace.
+On [Plan](plan.md) the message is about the spec that is open. Its name is below the text too, and **×** takes it off.
 
 ### Formatting a text
 
-The field shows Markdown the way it will be read while you type: `**bold**` is bold, `- ` begins a bullet, `#` a heading, `- [ ]` a box that you can tick. Move the cursor into a formatted word to see and change its marks. The tools above the text do the same without the marks, and each has a [key](configuration.md#while-writing).
+The field shows Markdown the way it will be read while you type: `**bold**` is bold, `- ` begins a bullet, `#` a heading, `- [ ]` a box that you can tick. Move the cursor into a formatted word to see and change its marks. The tools do the same without the marks, and each has a [key](configuration.md#while-writing).
 
 - **Enter** goes on with a list, and ends it on an empty item. In a chat, where Enter sends, that is **Shift+Enter**.
 - Paste an address over a selected word to make it a link.
-- **Aa** below the text hides the tools or brings them back. On a phone they are hidden at first.
+- **Aa** below the text brings the tools or hides them. In a chat and on a phone they are hidden at first.
 
 You can also speak. The microphone below the text is there once [something is chosen that writes down what is said](configuration.md#recording). Press it, speak for up to five minutes and press it again: the text comes in where the cursor is, and you can change it before you send it. `Esc` gives up. The sound is not kept.
 
@@ -53,10 +53,9 @@ The agent gets the text in Markdown, exactly as it was typed. Tasks, replies, co
 
 ## What a message is about
 
-**Context**, in the line below the text, is what the message is about. It is there as soon as the workspace has a spec.
+What the message is about stands below the text. When nothing is there, it is the workspace as a whole.
 
-- **Whole workspace**: nothing in particular.
-- **A spec**: the commands work on it. On Plan it is the spec that is open there, or selected in the map; elsewhere it is the one the chat was about last. Choose another one from the list at any time.
+- **A spec**: the commands work on it. On Plan it is the spec that is open there, or selected in the map; elsewhere it is the one the chat was about last. To choose another one, press the paper clip and **Spec…**.
 - **Prompt of a task**: a chat that belongs to a task. Open the prompt of a task on Plan and then the chat window; the chat is made with your first message. The agent can answer a question about the prompt, and the prompt changes only when the agent proposes a new one.
 
 A chat about the prompt of a task cannot be about a spec as well.
@@ -111,7 +110,7 @@ These work on the spec that the message is about:
 | `/diff [commits]` | compares what was built with the spec |
 | `/wrapup` | writes into the spec what came of it, and makes it complete |
 
-Without a spec the message is not sent, and you are asked to choose one under **Context**.
+Without a spec the message is not sent, and you are asked to attach one.
 
 Wallfacer carries out `/validate`, `/status` and `/dispatch` itself, as the buttons under [Plan](plan.md) do. They cost nothing and need no model. The chat says in a line what was done, or why it was not possible, and the agent hears of it with your next message.
 

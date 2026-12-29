@@ -1,6 +1,6 @@
 // What the pages beside the board show of a project, and where work goes that begins on them.
 import { beforeEach, describe, expect, it } from 'vitest';
-import { aChat, serveChats } from '../../tests/chat';
+import { aChat, attach, serveChats } from '../../tests/chat';
 import { anEntry, aNote, NotesWithQuestions } from '../../tests/notes';
 import { alerts, control, field, fill, press, Refusal, serve, settle, show, stores, textsIn, wordsOf } from '../../tests/page';
 import { choose, SEARCH, withProjects } from '../../tests/projects';
@@ -53,7 +53,7 @@ describe('the chats', () => {
     await ask('Where do we begin?');
     await server.finish();
     await press('New chat', document.querySelector('nav')!);
-    await choose('Context of the message', 'Export');
+    await attach('Export');
     await fill(field('Message'), 'Which format?');
     await press('Send');
     expect(server.sent('POST /agent/sessions')).toEqual([{ project: 'p2' }, { project: 'p1' }]);

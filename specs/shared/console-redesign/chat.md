@@ -61,10 +61,9 @@ storage before it is sent, so that two tabs do not send it twice.
 
 ## What a message is about
 
-`AboutLine.vue` offers the choice among the tools of the field, and a spec that was
-chosen is a chip above them (`SubjectLine.vue`). A chat about the prompt of a task is
-about nothing else. Otherwise it is a spec or the whole workspace: the choice of
-the person, else the spec that Plan shows, else the one the
+It is a chip above the tools of the field (`SubjectLine.vue`); none is the whole workspace.
+A chat about the prompt of a task is about nothing else. Otherwise it is the choice of
+the person, made with the one paper clip of the field (`SpecPicker.vue`), else the spec that Plan shows, else the one the
 chat was about last. A command that needs a spec is not sent without one. The
 specs are loaded again when an answer ends, since it may have written one.
 
@@ -72,7 +71,7 @@ While Plan shows the prompt of a task, the window shows the chat about it. That
 chat is made with its first message.
 
 A drawing, a file or a note that is open goes with a message as a chip of the same
-kind. It is taken when the message is sent, so that the agent gets it as it is then. When
+kind, and the paper clip attaches it as well. It is taken when the message is sent, so that the agent gets it as it is then. When
 the page shows something else, a message that was begun keeps what was attached, and an
 empty one does not. A message that could not be sent is in the field again.
 

@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi } from 'vitest';
 import { nextTick } from 'vue';
-import { aChat, message, said, serveChats, specTree, used } from '../../tests/chat';
+import { aChat, attach, message, said, serveChats, specTree, used } from '../../tests/chat';
 import { aFile, drop, keeping, listed } from '../../tests/files';
 import { settingsWith } from '../../tests/models';
 import { alerts, control, field, fill, key, openWorkspace, press, Refusal, settle, show, stores, textIn, wordsOf, type Said } from '../../tests/page';
@@ -22,6 +22,8 @@ beforeEach(() => {
   pinia = stores();
   useConfigStore().server = settingsWith();
 });
+/** What goes with the next message. */
+const attached = () => [...document.querySelectorAll('[aria-label="Attached"]')].map(wordsOf);
 const page = (at = '/chat') => show(ChatPage, { pinia, at });
 async function write(text: string) {
   await fill(box(), text);
@@ -175,23 +177,22 @@ describe('writing a message', () => {
     useSpecStore().focusedSpecPath = 'specs/x.md';
     await page('/plan');
     await press('New spec');
-    const wanted = () => document.querySelector('[role="group"][aria-label="New spec"]');
-    expect(wanted()).not.toBeNull();
+    // Not the spec that is open, and neither the other ways to begin nor the commands are there.
+    expect(attached()).toEqual(['New spec']);
     expect(textIn(box())).toBe('');
     expect(document.body.textContent).toContain('What should be built?');
     expect(document.activeElement).toBe(box());
-    // Neither the other ways to begin are there, nor the spec that is open, nor the commands.
-    for (const name of ['Explain this project', 'Remove spec', 'Use a command']) expect(() => control(name)).toThrow();
+    for (const name of ['Explain this project', 'Use a command']) expect(() => control(name)).toThrow();
     await drop(box(), { files: [aFile('a.txt')] });
     await key(box(), 'Enter');
     expect(server.posted()).toEqual([]);
     expect((control('Send') as HTMLButtonElement).disabled).toBe(true);
 
     await press('Remove New spec');
-    expect(wanted()).toBeNull();
+    expect(attached()).toEqual(['Token rotation']);
     expect(document.body.textContent).toContain('Message the agent…');
     await write('/create ');
-    expect(wanted()).not.toBeNull();
+    expect(attached()).toEqual(['New spec']);
     await write('Limits for each person');
     await press('Send');
     expect(server.posted()).toMatchObject([{ message: '/create Limits for each person' }]);
@@ -234,8 +235,7 @@ describe('writing a message', () => {
     });
     await page();
     expect(control(/^Review my changes/).textContent).toContain('3 files');
-    await press('Context of the message');
-    await press('Token rotation');
+    await attach('Token rotation');
     expect(asked).toEqual(['', 'specs/x.md']);
   });
 
@@ -287,8 +287,7 @@ describe('what a message is about', () => {
     expect(textIn(box())).toBe('/break-down');
     answer = { status: 'accepted' };
     server.state.messages.a = [message('user', '/break-down', { focused_spec: 'specs/x.md' })];
-    await press('Context of the message');
-    await press('Token rotation');
+    await attach('Token rotation');
     await press('Send');
     expect(server.posted()[1]).toMatchObject({ message: '/break-down', focused_spec: 'specs/x.md' });
     expect(log()).toContain('Context: Token rotation');
@@ -296,6 +295,18 @@ describe('what a message is about', () => {
 });
 
 describe('the specs to choose from', () => {
+  it('are found by their names', async () => {
+    serveChats([aChat('a')], { 'GET /specs/tree': specTree(aSpec('specs/x.md', { title: 'Token rotation' }), aSpec('specs/y.md', { title: 'Rails' })) });
+    await page();
+    await press('Attach');
+    await press('Spec…');
+    await fill(field('Find a spec'), 'rot');
+    await key(field('Find a spec'), 'Enter');
+    expect(attached()).toEqual(['Token rotation']);
+    await press('Remove Token rotation');
+    expect(attached()).toEqual([]);
+  });
+
   it('have a spec that an answer has just written', async () => {
     const nodes = [aSpec('specs/x.md', { title: 'Token rotation' })];
     const server = serveChats([aChat('a')], { 'GET /specs/tree': () => specTree(...nodes) });
@@ -304,37 +315,35 @@ describe('the specs to choose from', () => {
     await key(box(), 'Enter');
     nodes.push(aSpec('specs/y.md', { title: 'Rails' }));
     await server.finish();
-    await press('Context of the message');
-    expect(control('Rails')).toBeTruthy();
+    await attach('Rails');
+    expect(attached()).toEqual(['Rails']);
   });
 
   it('are those of the workspace that is open now', async () => {
     let nodes = [aSpec('specs/x.md', { title: 'Token rotation' })];
     serveChats([aChat('a')], { 'GET /specs/tree': () => specTree(...nodes) });
     await page();
-    await press('Context of the message');
-    await press('Token rotation');
+    await attach('Token rotation');
     nodes = [aSpec('specs/z.md', { title: 'Elsewhere' })];
     openWorkspace('two', ['/v']);
     await settle();
-    expect(control('Context of the message').textContent).toContain('Whole workspace');
-    await press('Context of the message');
-    expect(control('Elsewhere')).toBeTruthy();
-    expect(() => control('Token rotation')).toThrow();
+    expect(attached()).toEqual([]);
+    await press('Attach');
+    await press('Spec…');
+    expect([...document.querySelectorAll('[role="option"]')].map(wordsOf)).toEqual(['Elsewhere']);
   });
 
   it('are chosen for one new chat, not for the next', async () => {
     const server = serveChats([aChat('a')], { 'GET /specs/tree': specTree(aSpec('specs/x.md', { title: 'Token rotation' })) });
     await page();
     await press('New chat');
-    await press('Context of the message');
-    await press('Token rotation');
+    await attach('Token rotation');
     await write('Hello');
     await press('Send');
     expect(server.posted()).toMatchObject([{ focused_spec: 'specs/x.md' }]);
-    expect(control('Context of the message').textContent).toContain('Token rotation');
+    expect(attached()).toEqual(['Token rotation']);
     await press('New chat');
-    expect(control('Context of the message').textContent).toContain('Whole workspace');
+    expect(attached()).toEqual([]);
   });
 });
 

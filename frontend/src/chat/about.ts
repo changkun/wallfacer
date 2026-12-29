@@ -69,13 +69,17 @@ export function useWindowChat() {
   return { key, choose, forSaying };
 }
 
+export interface SpecChoice { /** Its path. */ key: string; name: string }
+
 export interface About {
   /** The spec that goes with the next message, or ''. */
   spec: ComputedRef<string>;
   /** The name of the task whose prompt the chat is about, or ''. Such a chat is about nothing else. */
   task: ComputedRef<string>;
-  /** The specs to choose from, the workspace first. */
-  choices: ComputedRef<{ value: string; label: string }[]>;
+  /** The specs to choose from, by their names. A chat about a task has none. */
+  choices: ComputedRef<SpecChoice[]>;
+  nameOf: (spec: string) => string;
+  /** '' is the workspace as a whole. */
   choose: (spec: string) => void;
   /** Hands the choice for a new chat to the chat that was made of it. */
   moved: (from: string, to: string) => void;
@@ -115,16 +119,13 @@ export function useAbout(key: () => string): About {
     // One that has been deleted since is not chosen by itself.
     return focus.spec.value || (names.value.has(last) ? last : '');
   });
-  const choices = computed(() => {
-    const all = [...names.value].map(([value, label]) => ({ value, label })).sort((a, b) => a.label.localeCompare(b.label));
-    if (spec.value && !names.value.has(spec.value)) all.unshift({ value: spec.value, label: nameOf(spec.value) });
-    return [{ value: '', label: 'Whole workspace' }, ...all];
-  });
+  const choices = computed(() => (taskId.value ? []
+    : [...names.value].map(([key, name]) => ({ key, name })).sort((a, b) => a.name.localeCompare(b.name))));
   function moved(from: string, to: string) {
     const chosen = choice.chosen.get(from);
     if (from === to || chosen === undefined) return;
     choice.chosen.delete(from);
     choice.chosen.set(to, chosen);
   }
-  return { spec, task, choices, choose: (path) => { choice.chosen.set(key(), path); }, moved };
+  return { spec, task, choices, nameOf, choose: (path) => { choice.chosen.set(key(), path); }, moved };
 }

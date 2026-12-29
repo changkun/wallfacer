@@ -80,7 +80,8 @@ line gets an indent. The text is never written from what is shown.
   Underline is not among them: Markdown has no mark for it.
 - The row is one stop for Tab; the arrow keys move in it. In a narrow field the last
   four tools are in a menu.
-- **Aa** in the bar below the text hides the row, in every field, and is remembered.
+- **Aa** in the bar below the text hides the row, in every field, and is remembered. In the
+  field of the chat the row is hidden until it is asked for, with a choice of its own.
 - **Preview** is gone from the prompt of a task and from the system prompts. The field
   shows all that it showed.
 
