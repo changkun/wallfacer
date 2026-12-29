@@ -2,11 +2,12 @@
 
 Plan is the part of Wallfacer where work is written down before an agent does it. This page explains how specs are stored and what states they go through, how a spec becomes a task and learns that the task is done, and how the chat with an agent works. The user's view is in the guides [Plan](../guide/plan.md) and [Chat](../guide/chat.md).
 
-A **spec** is a Markdown file in the folder `specs/` of a repository. The files are the only place where specs are stored: there is no database and no cache of them. Whoever changes a file, by hand, with an agent or with git, changes the spec.
+A **spec** is a Markdown file, in a folder of a repository or in the data of the app, see [Where the files are](#where-the-files-are). The files are the only place where specs are stored: there is no database and no cache of them. Whoever changes a file, by hand, with an agent or with git, changes the spec.
 
 | Package | What it does |
 |---|---|
 | `internal/spec` | Reads and changes specs. It knows nothing of HTTP or tasks |
+| `internal/specplace` | Decides where the specs of a workspace folder are, and has those in the app |
 | `internal/agentsession` | Runs the chat agent and stores the chats |
 | `internal/handler` | `specs*.go`, `agentsession*.go` and `planning_undo.go` connect both to the board and the API |
 | `internal/pkg/gitcommit` | Commits and reverts exactly the files or the edit it is given, so that the user's other changes stay as they are |
@@ -44,9 +45,40 @@ The path, relative to the folder of the workspace, is the name of the spec. Two 
 - A file that cannot be read goes to `Tree.Errs`, and the rest of the tree stays usable.
 - Archived specs are in `specs/.archive/` and keep the path they had before as their name.
 
-`CheckDir` in `validate.go` checks the fields, the dependencies (no circle, nothing missing), and the links between specs and tasks. `wallfacer spec validate` prints its findings, and `/validate` in a chat those about one spec. The step **Validate** on the page does not run it: it only changes the status.
+`Place.Check` in `validate.go` checks the fields, the dependencies (no circle, nothing missing), and the links between specs and tasks. `wallfacer spec validate` prints its findings, and `/validate` in a chat those about one spec. The step **Validate** on the page does not run it: it only changes the status.
 
 `GET …/specs/stream`, with `…` for the [address of the workspace](api-and-transport.md#the-address-of-a-workspace), sends the whole tree when a client connects. After that it reads the files every 3 seconds and sends the tree again when something changed.
+
+## Where the Files Are
+
+A spec is known by its **address**: the folder of the workspace and a path `specs/<track>/<name>.md`. Every link, comment, task, `depends_on`, project and request has that. A `spec.Place` turns it into a file: `Folder` is the folder that the specs are about, and `Dir` the directory with the files. Nothing outside of `Place` joins a path with `specs`, and functions that look for specs take places. So a spec that moves is still the same one.
+
+`Keeper.Of` in `internal/specplace` is the only answer to where the specs of a folder are. The first of these counts:
+
+1. The choice for this repository (`specs_of` of the workspace).
+2. The app, when it has files for the repository.
+3. `specs/` in the repository, when that is there.
+4. The choice of the workspace (`specs`), which is the app when nothing is stored.
+
+The app comes before `specs/`, because a folder that a pull brings would hide what the person has written. The choice of a repository could hide specs in the app too, so the server refuses it with `specs_in_app`. `workspace.Manager` puts both together: `SpecPlaces` for an open workspace, `SpecsSeenFrom` for the command line, which knows only the directory that it runs in. The console gets the result in `specs_at` of a workspace and computes no path of its own (`specIn`, `fileOf` and `inApp` in `stores/openWorkspace.ts`).
+
+### Specs in the App
+
+`~/.wallfacer/specs/<name>-<hash>/` has the specs of one repository for all workspaces with it. The hash is that of its path.
+
+- **It is a git repository of the app's own**, with the settings that keep it apart from those of the person: no hooks, no signature, no list of ignored files. So the rounds of a chat, undo, the archive and saves in the editor are the same code as in a repository (`Place.Versioned`). Nothing in it is pushed.
+- **`Keeper.Ready` makes it** when somebody is about to write. Looking for specs makes nothing.
+- **`folder.json`** has the path and the first commit of the repository. When a repository has nothing in the app, and one with the same first commit is there whose path is gone, it has moved, and its directory is renamed. If two fit, none is taken.
+- **An agent** gets the directory in its instructions (`whereSpecsAre`), and may write there. That of a task is told where to read them (`tellOfSpecs` in `internal/runner`).
+- **An agent that was stopped or failed** leaves what it wrote without a commit in a repository, where the person sees it with git. In the app it becomes a round (`keepUnfinished`), so that Undo takes it back.
+- **Nothing about them leaves the computer.** Comments on them are not shared (`keepsSpecs`), and the projects of a team board do not name them (`SharesSpecs`).
+- **`Keeper.Forget`** deletes them with the last workspace that has the folder.
+
+### The Move
+
+`POST /api/workspaces/{id}/move-specs` moves the specs of one repository from the app into a folder of it. `spec.Move` compares before it writes: a file that is there with another text ends it with the list of these files. When a write fails, what was written before is deleted. Then the choice is stored for every workspace with the repository, the files are committed there, and the directory in the app is emptied in a commit. A crash in between leaves equal files in both places, and the next request finds them equal and goes on. Without specs in the app it does nothing and succeeds.
+
+During the move the turn of the chat is taken in every open workspace with the repository, so that no agent writes a spec into a directory that is being emptied. The versions from before stay in the app.
 
 ## Spec States
 
@@ -177,7 +209,7 @@ An agent has no key for the server, so it cannot change the board, and a change 
 
 - A step that returns a sentence is all that happens. The sentence is stored as a message with the role `system`, for `/dispatch` with the IDs of the new tasks. No agent is asked, so no model has to be ready. `/dispatch`, `/status` and `/validate` always end so, and have no template.
 - A step that returns nothing leaves the message to the agent. `/wrapup` first checks that the spec can be finished, and `/condense` that there are archived specs.
-- `/wrapup` has a second half (`finishSpec`). The agent writes only the section `## Outcome`. When that has changed, the server makes the spec complete and restates its row after it has asked what the agent wrote (`SpecsSnapshot.Written`) and before the round is committed. So the commit has all of it without an edit of the user in the roadmap, and Undo takes it back. The specs that depend on it do not become stale by this: it is what they wait for.
+- `/wrapup` has a second half (`finishSpec`). The agent writes only the section `## Outcome`. When that has changed, the server makes the spec complete and restates its row after it has asked what the agent wrote (`SpecsWritten`) and before the round is committed. So the commit has all of it without an edit of the user in the roadmap, and Undo takes it back. The specs that depend on it do not become stale by this: it is what they wait for.
 - The harness of the chat has not seen any of this. `ResumeInfo.Steps` keeps what was done until the next message tells the agent.
 
 ### Tasks Out of a Chat

@@ -21,6 +21,7 @@ import (
 	"latere.ai/x/wallfacer/internal/preview"
 	"latere.ai/x/wallfacer/internal/reply"
 	"latere.ai/x/wallfacer/internal/shipping/shipchoice"
+	"latere.ai/x/wallfacer/internal/specplace"
 	"latere.ai/x/wallfacer/internal/workspace"
 
 	"latere.ai/x/wallfacer/internal/pkg/jsonopt"
@@ -73,6 +74,10 @@ func failWorkspace(w http.ResponseWriter, r *http.Request, err error, had []stri
 		return
 	}
 	if f, ok := hooks.Failure(err); ok {
+		fail(w, r, f, err)
+		return
+	}
+	if f, ok := specsFailure(err); ok {
 		fail(w, r, f, err)
 		return
 	}
@@ -165,6 +170,11 @@ type workspaceDTO struct {
 	// workspace, also when it is empty.
 	Hooks   hooks.Hooks            `json:"hooks"`
 	HooksOf map[string]hooks.Hooks `json:"hooks_of"`
+	// Specs is where repositories keep their specs that have none yet, and SpecsOf has the
+	// choices for single ones, by folder. SpecsAt says of all where they are.
+	Specs   specplace.Choice            `json:"specs"`
+	SpecsOf map[string]specplace.Choice `json:"specs_of"`
+	SpecsAt map[string]specsAt          `json:"specs_at"`
 	// Recorded is whether each commit says who accepted the work.
 	Recorded bool `json:"recorded"`
 	// LookAt names the files whose changes a person looks at before work lands.
@@ -217,6 +227,9 @@ func (h *Handler) workspaceDTO(r *http.Request, ws workspace.Workspace) workspac
 		ShippingOf:      of,
 		Hooks:           ws.Hooks,
 		HooksOf:         ws.HooksOf,
+		Specs:           ws.Specs,
+		SpecsOf:         ws.SpecsOf,
+		SpecsAt:         h.specsOf(ws),
 		Programs:        append([]preview.Program{}, ws.Programs...), // [] and not null
 		Recorded:        ws.Recorded,
 		LookAt:          append(look.Paths{}, ws.LookAt...),
@@ -313,11 +326,14 @@ func (h *Handler) UpdateWorkspace(w http.ResponseWriter, r *http.Request) {
 		MaxParallel     jsontext.Value `json:"max_parallel"`
 		MaxTestParallel jsontext.Value `json:"max_test_parallel"`
 		MaxTurnsAlone   jsontext.Value `json:"max_turns_alone"`
-		// ShippingOf replaces the choices of all repositories that differ, and so does HooksOf.
+		// ShippingOf replaces the choices of all repositories that differ, and so do HooksOf and
+		// SpecsOf.
 		Shipping    *shipchoice.Shipping           `json:"shipping"`
 		ShippingOf  map[string]shipchoice.Shipping `json:"shipping_of"`
 		Hooks       hooks.Hooks                    `json:"hooks,omitzero"` // of all moments
 		HooksOf     map[string]hooks.Hooks         `json:"hooks_of"`
+		Specs       *specplace.Choice              `json:"specs"`
+		SpecsOf     map[string]specplace.Choice    `json:"specs_of"`
 		Recorded    *bool                          `json:"recorded"`
 		LookAt      look.Paths                     `json:"look_at,omitzero"` // all of them
 		LinearTeams []string                       `json:"linear_teams"`     // all of them
@@ -384,6 +400,15 @@ func (h *Handler) UpdateWorkspace(w http.ResponseWriter, r *http.Request) {
 		}
 		if req.HooksOf != nil {
 			ws.HooksOf = req.HooksOf
+		}
+		if req.Specs != nil {
+			ws.Specs = *req.Specs
+		}
+		if req.SpecsOf != nil {
+			if err := h.checkSpecsShown(ws.SpecsOf, req.SpecsOf); err != nil {
+				return err
+			}
+			ws.SpecsOf = req.SpecsOf
 		}
 		if req.Recorded != nil {
 			ws.Recorded = *req.Recorded

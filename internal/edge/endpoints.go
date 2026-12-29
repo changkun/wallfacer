@@ -274,6 +274,7 @@ func coreEndpoints(h *handler.Handler, all http.Handler, docs *handler.Docs) map
 		"ListWorkspaces":   {serve: h.ListWorkspaces},
 		"CreateWorkspace":  {serve: h.CreateWorkspace},
 		"UpdateWorkspace":  {serve: h.UpdateWorkspace},
+		"MoveSpecs":        {serve: h.MoveSpecs},
 		"DeleteWorkspace":  {serve: h.DeleteWorkspace},
 		"OpenWorkspace":    {serve: h.OpenWorkspace},
 		"GetWorkspace":     {board: (*handler.Board).GetWorkspace},

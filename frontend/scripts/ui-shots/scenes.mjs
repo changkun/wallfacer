@@ -44,6 +44,25 @@ const notice = async (page) => {
 const search = keys('ControlOrMeta+k');
 const write = (text) => (page) => page.getByRole('textbox', { name: 'Message', exact: true }).fill(text);
 
+const describe = (text) => (page) => page.getByRole('textbox', { name: 'Prompt' }).fill(text);
+/** A task with everything that a task can have. */
+const writeTask = async (page) => {
+  const add = (name) => steps(press('Add option'), item(name))(page);
+  await describe('The export leaves out the last day of the month.\n\n- [ ] Look at the time zone first\n- [ ] Compare with `report.go`, which has it right')(page);
+  await add('Tags');
+  await page.keyboard.type('export, priority:high');
+  await page.keyboard.press('Escape');
+  await add('Blocked by');
+  await page.getByRole('option').first().click();
+  await page.keyboard.press('Escape');
+  await add('Budget');
+  await page.getByLabel('Time, in minutes').fill('45');
+  await page.getByLabel('Cost, in US dollars').fill('5');
+  await page.keyboard.press('Escape');
+  await add('Requirements');
+  await page.keyboard.type('The last day of each month is in the file\nThe totals agree with the report');
+};
+
 // Files are chosen, not typed. The picture is one of the page itself.
 const attach = async (page) => {
   await page.getByLabel('Files to add').last().setInputFiles([
@@ -240,12 +259,8 @@ const opens = (change) => async (page) => {
 const releasesByTag = opens((state) => ({ ...state, workspace: { ...state.workspace, shipping: { land: 'pull', release: 'tag', command: '' } } }));
 // A workspace without a start command.
 const unsaid = opens((state) => ({ ...state, workspace: { ...state.workspace, programs: [] } }));
-/** The workspace has two repositories, and what runs before work is merged. */
-const hooked = (own) => async (page) => {
-  const change = (workspace) => {
-    const [folder] = workspace.folders;
-    return { ...workspace, folders: [folder, `${folder}-site`], hooks: { landing: [{ run: 'make lint', name: 'Lint' }, { run: 'npm --prefix frontend run test:unit -- --reporter=dot' }] }, hooks_of: own ? { [folder]: { landing: [{ run: 'make check' }] } } : {} };
-  };
+/** Has the server say something else about every workspace. */
+const workspacesAre = (change) => async (page) => {
   await opens((state) => ({ ...state, workspace: change(state.workspace) }))(page);
   await page.route('**/api/workspaces', async (route) => {
     const answer = await route.fetch();
@@ -253,6 +268,20 @@ const hooked = (own) => async (page) => {
     await route.fulfill({ response: answer, json: { ...all, workspaces: all.workspaces.map(change) } });
   });
 };
+const specsIn = (folder, more = {}) => ({ folder, dir: `/home/ada/.wallfacer/specs/tally-1a2b3c4d/${folder || 'specs'}`, kept: 0, ...more });
+/** The app has specs of the only repository, which has got others. */
+const specsInApp = workspacesAre((w) => ({ ...w, specs_at: { [w.folders[0]]: specsIn('', { kept: 3, found: true }) } }));
+/** Three repositories, of which two have their specs elsewhere than the others. */
+const specsApart = workspacesAre((w) => {
+  const [folder] = w.folders;
+  const all = { [folder]: specsIn('specs'), [`${folder}-site`]: specsIn('docs/specs'), [`${folder}-cli`]: specsIn('') };
+  return { ...w, folders: Object.keys(all), specs_at: all, specs_of: { [`${folder}-site`]: { folder: 'docs/specs' } } };
+});
+/** The workspace has two repositories, and what runs before work is merged. */
+const hooked = (own) => workspacesAre((workspace) => {
+  const [folder] = workspace.folders;
+  return { ...workspace, folders: [folder, `${folder}-site`], specs_at: { [folder]: specsIn('specs'), [`${folder}-site`]: specsIn('specs') }, hooks: { landing: [{ run: 'make lint', name: 'Lint' }, { run: 'npm --prefix frontend run test:unit -- --reporter=dot' }] }, hooks_of: own ? { [folder]: { landing: [{ run: 'make check' }] } } : {} };
+});
 const settingsOf = steps(pressIfShown('Open the navigation'), press(/^Workspace:/), press(/^Settings of/));
 // The disk is full, so nothing that is ready is accepted by itself.
 const rests = opens((state) => ({
@@ -508,9 +537,14 @@ export const SCENES = {
   'file-comment': { at: '/files', before: withComments, open: steps(openBackup, press('Comment on line 12'), (page) => page.getByRole('textbox', { name: 'Comment on line 12' }).fill('Why not next to the entries?')) },
   'file-comments-list': { at: '/files', before: withComments, open: press(/^Comments/) },
   'file-changed': { at: '/files', open: steps(openFile, showSource, changeBoth) },
-  'new-task': { at: '/board', open: steps(keys('n'), press(/^More options/)) },
+  'new-task': { at: '/board', open: keys('n') },
+  'new-task-options': { at: '/board', open: steps(keys('n'), press('Add option')) },
+  'new-task-schedule': { at: '/board', open: steps(keys('n'), press(/^Schedule/), press('At a set time')) },
+  'new-task-full': { at: '/board', open: steps(keys('n'), writeTask) },
+  'new-task-several': { at: '/board', open: steps(keys('n'), describe('Show the hours of each day.\n\nWrite a test for the export.\n\nSay in the README how to go back to an earlier copy.')) },
+  'edit-task': { at: '/board', open: steps(press('More for “Report of the month”'), item('Edit')) },
   'new-task-workflow': { at: '/board', open: steps(keys('n'), choose('Workflow')) },
-  'new-task-files': { at: '/board', open: steps(keys('n'), (page) => page.getByRole('textbox', { name: 'Prompt' }).fill('The export leaves out the last day. See the picture.'), attach) },
+  'new-task-files': { at: '/board', open: steps(keys('n'), describe('The export leaves out the last day. See the picture.'), attach) },
   'new-task-issues': { at: '/board', before: onGitHub, open: steps(keys('n'), press('From issue'), (page) => page.getByRole('option').first().waitFor()) },
   'new-task-issue': { at: '/board', before: onGitHub, open: steps(keys('n'), press('From issue'), (page) => page.getByRole('option', { name: /#41/ }).click(), (page) => page.getByRole('link', { name: /^#41/ }).waitFor()) },
   trash: { at: '/board', open: press('Trash') },
@@ -592,6 +626,7 @@ export const SCENES = {
   'plan-display': { at: '/plan', open: press('Display') },
   'plan-empty': { at: '/plan', before: withoutWork },
   'plan-prompt': { at: `/plan?task=${TASK.signInPage}` },
+  'plan-in-the-app': { at: '/plan?spec=specs/core/sync.md', before: specsInApp, settle: 2000 },
   'plan-roadmap': { at: '/plan?spec=specs/README.md' },
   'plan-archived': { at: '/plan?spec=specs/core/sqlite.md' },
   'plan-dispatched': { at: '/plan?spec=specs/reports/csv-export.md' },
@@ -681,7 +716,8 @@ export const SCENES = {
   'schedule-of-others': { at: '/schedule', before: withGoogle, open: press(/What counts as an hour/) },
   'schedule-work': { at: '/schedule', open: steps(press('New event'), press('Task'), chooseIn('Repeat', 'Repeats')) },
   routines: { at: '/schedule?tab=routines' },
-  'routine-new': { at: '/schedule?tab=routines', open: steps(press('New routine'), press(/^More options/)) },
+  'routine-new': { at: '/schedule?tab=routines', open: press('New routine') },
+  'routine-times': { at: '/schedule?tab=routines', open: steps(press('New routine'), press(/^Schedule/)) },
   'routine-edit': { at: '/schedule?tab=routines', open: press('Check the links of the docs') },
   'plan-map': { at: '/plan?view=map' },
   'plan-map-task': { at: '/plan?view=map', open: node('Task “') },
@@ -768,6 +804,8 @@ export const SCENES = {
   },
   'workspace-of-one': { at: '/board', before: inTwo, open: steps(press(/^Workspace:/), press(/^Settings of/)), wide: true },
   'workspace-settings': { at: '/board', open: steps(press(/^Workspace:/), press(/^Settings of/)), wide: true },
+  'workspace-specs': { at: '/board', before: specsApart, open: steps(settingsOf, press('In the app')) },
+  'workspace-specs-move': { at: '/board', before: specsInApp, open: steps(settingsOf, press('In the app'), item('Move to repository…')) },
   'workspace-hooks': { at: '/board', before: hooked(false), open: steps(settingsOf, press('Lint')) },
   'workspace-hooks-own': { at: '/board', before: hooked(true), open: steps(settingsOf, chooseIn('Repository', /Own hooks/), press('Add hook')) },
   'workspace-teams': {

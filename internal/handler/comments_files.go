@@ -74,11 +74,7 @@ func (b *Board) onFiles(ctx context.Context) discussion {
 // no lines to comment on. A team comments on what stands below the header of a spec, which is
 // not the same for everybody.
 func (b *Board) textOf(t comments.Thread) (text string, below int) {
-	at := filepath.Join(t.Folder, filepath.FromSlash(t.Path))
-	if file, ok := spec.Find([]string{t.Folder}, t.Path); ok && spec.Is(t.Path) {
-		at = file.Abs // it may be archived
-	}
-	file, refused := b.findPath(at, t.Folder)
+	file, refused := b.fileOf(t)
 	if refused != nil {
 		return "", 0
 	}
@@ -95,6 +91,17 @@ func (b *Board) textOf(t comments.Thread) (text string, below int) {
 		return text, 0
 	}
 	return bodyOf(text, t.Path)
+}
+
+// fileOf returns the file that a thread is on. That of a spec is elsewhere when it is archived,
+// or kept in the app.
+func (b *Board) fileOf(t comments.Thread) (explorerPath, *refusal) {
+	if spec.Is(t.Path) {
+		if f, found := b.findSpec(t.Folder, t.Path); found {
+			return pathOfSpecFile(f)
+		}
+	}
+	return b.findPath(filepath.Join(t.Folder, filepath.FromSlash(t.Path)), t.Folder)
 }
 
 // writerOf returns the task that wrote lines of a file, or nothing. A spec is written in chats.
@@ -376,7 +383,7 @@ func (b *Board) tellChat(ctx context.Context, p parcel) *refusal {
 
 // aboutSpec returns what a spec is called and its project.
 func (b *Board) aboutSpec(at string) (name, project string) {
-	file, found := spec.Find(b.Folders(), at)
+	file, found := spec.Find(b.specPlaces(), at)
 	if found {
 		project = b.projectOfSpec(file.Folder, file.Path)
 		if s, err := file.Read(); err == nil && s.Title != "" {

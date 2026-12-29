@@ -7,10 +7,10 @@ import { useResource } from '../ui/resource';
 
 /** For a component that shows one file for as long as it is mounted. */
 export function useSpecFile(folder: string, path: string) {
-  const query = { path: `${folder}/${path}`, workspace: folder };
+  const query = { spec: path, workspace: folder };
   const file = useResource(async (signal) => {
     try {
-      const content = await readFile(folder, query.path, signal);
+      const content = await readFile(query, signal);
       if (content.kind === 'binary') throw new Error('This is not a text file.');
       return content.text;
     } catch (e) {

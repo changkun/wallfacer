@@ -22,7 +22,7 @@ func (e *MissingDependencyError) Error() string {
 	return e.Path + ": depends on " + strings.Join(e.Names, ", ") + ", which does not exist"
 }
 
-// meantBy returns the paths of a folder that the spec at of can mean by a name in depends_on: the
+// meantBy returns the addresses that the spec at of can mean by a name in depends_on: the
 // path from the folder, or else the one beside the spec. One that leads out of the folder is none.
 func meantBy(of, named string) []string {
 	named = filepath.ToSlash(named)
@@ -37,11 +37,11 @@ func meantBy(of, named string) []string {
 	return paths
 }
 
-// dependency finds what the spec names in depends_on: in its own folder, or else in one of the
-// others. A file outside of all of them is found too, without a folder.
-func (f File) dependency(others []string, named string) (File, bool) {
+// dependency finds what the spec names in depends_on: in its own place, or else in one of the
+// others. A file that is no spec of any of them is found too, without a place.
+func (f File) dependency(others []Place, named string) (File, bool) {
 	for _, p := range meantBy(f.Path, named) {
-		if dep, found := Find([]string{f.Folder}, p); found {
+		if dep, found := Find([]Place{f.Place}, p); found {
 			return dep, true
 		}
 	}
@@ -53,19 +53,20 @@ func (f File) dependency(others []string, named string) (File, bool) {
 	return f.outside(others, named)
 }
 
-// outside finds a dependency whose path leads out of the folder of the spec.
-func (f File) outside(others []string, named string) (File, bool) {
+// outside finds a dependency that is named by the path of its file, or by its address and a path
+// to the folder that has it.
+func (f File) outside(others []Place, named string) (File, bool) {
 	at := []string{named}
 	if !filepath.IsAbs(named) {
 		at = []string{filepath.Join(f.Folder, named), filepath.Join(filepath.Dir(f.Abs), named)}
 	}
 	for _, abs := range at {
-		for _, folder := range others {
-			rel, err := filepath.Rel(folder, abs)
-			if err != nil {
-				continue
+		for _, place := range others {
+			address := place.Address(abs)
+			if rel, within := below(place.Folder, abs); within && filepath.IsAbs(address) {
+				address = rel
 			}
-			if dep, found := Find([]string{folder}, LogicalPath(filepath.ToSlash(rel))); found {
+			if dep, found := Find([]Place{place}, LogicalPath(address)); found {
 				return dep, true
 			}
 		}
@@ -77,8 +78,8 @@ func (f File) outside(others []string, named string) (File, bool) {
 }
 
 // checkDependencies returns a [MissingDependencyError] when the spec names something in
-// depends_on that is not there. others are the folders of the workspace.
-func (f File) checkDependencies(others []string, s *Spec) error {
+// depends_on that is not there. others are the places of the workspace.
+func (f File) checkDependencies(others []Place, s *Spec) error {
 	var missing []string
 	for _, named := range s.DependsOn {
 		if _, found := f.dependency(others, named); !found {

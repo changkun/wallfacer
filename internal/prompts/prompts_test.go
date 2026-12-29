@@ -10,6 +10,7 @@ import (
 	"strings"
 	"testing"
 
+	"latere.ai/x/wallfacer/internal/pkg/jsonopt"
 	"latere.ai/x/wallfacer/internal/prompts"
 )
 
@@ -402,7 +403,7 @@ func TestNote_ShowsNoSentenceOfAPerson(t *testing.T) {
 	_, form, _ := strings.Cut(prompts.Default.Note(prompts.NoteData{Said: "Hello."}), "\n{\n")
 	form, _, _ = strings.Cut(form, "\n}\n")
 	var fields any
-	if err := json.Unmarshal([]byte("{"+form+"}"), &fields); err != nil {
+	if err := json.Unmarshal([]byte("{"+form+"}"), &fields, jsonopt.Read); err != nil {
 		t.Fatalf("the form is %q: %v", form, err)
 	}
 	var check func(any)

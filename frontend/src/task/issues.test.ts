@@ -73,7 +73,7 @@ describe('a task for an issue', () => {
     // Such a task is one, and there is one issue for it.
     expect(says()).not.toMatch(/one per paragraph|From issue/);
 
-    await press('Add to backlog');
+    await press('Add task');
     expect(s.sent('POST /tasks')).toEqual([{
       prompt: 'Resolve the issue #3 of acme/app.', title: 'The export has the wrong week',
       about: { kind: 'issue', source: 'acme/app', id: '3', title: 'The export has the wrong week', url: `${APP}/issues/3`, closes: true },
@@ -93,7 +93,7 @@ describe('a task for an issue', () => {
     expect(useNewTaskStore().form.about?.closes).toBe(false);
 
     await press('Remove issue');
-    await press('Add to backlog');
+    await press('Add task');
     expect(s.sent('POST /tasks')).toEqual([{ prompt: 'Look at the time zone first.\n\nResolve the issue #3 of acme/app.' }]);
   });
 
@@ -133,7 +133,7 @@ describe('a task for an issue', () => {
     expect(control(/^acme\/ideas#7/)).toBeTruthy();
     // No commit of this workspace can close it.
     expect(says()).not.toContain('Close when the work is merged');
-    await press('Add to backlog');
+    await press('Add task');
     expect((s.sent('POST /tasks')[0] as { about: TaskAbout }).about.closes).toBe(false);
   });
 

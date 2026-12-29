@@ -13,6 +13,7 @@ import (
 	"net/http"
 	"os"
 	"os/exec"
+	"os/signal"
 	"path/filepath"
 	"regexp"
 	"strconv"
@@ -50,6 +51,11 @@ func (s *workspaceServer) startProcess(line ...string) *serverProcess {
 // launch is startProcess without waiting for the answer.
 func (s *workspaceServer) launch(line ...string) *serverProcess {
 	s.t.Helper()
+	// The server ignores a hangup when the tests do, which run after nohup, but not when they
+	// listen for it.
+	hangup := make(chan os.Signal, 1)
+	signal.Notify(hangup, syscall.SIGHUP)
+	defer signal.Stop(hangup)
 	p := &serverProcess{T: s.t, cmd: exec.CommandContext(s.t.Context(), line[0], line[1:]...)}
 	p.cmd.Env = append(os.Environ(), processVar+"="+s.configDir)
 	out, err := p.cmd.StdoutPipe()

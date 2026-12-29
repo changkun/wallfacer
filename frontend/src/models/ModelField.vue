@@ -1,14 +1,15 @@
 <script setup lang="ts">
 // Chooses the model that an agent runs on. The button is the logo of whose model it is, and
-// its name is the tooltip; among the fields of a form the name stands beside it. The list has the newest models of each account; certain versions
-// and models by their name are behind a row each. Every place in which a model can be
-// chosen has this field.
-import { computed, ref, watch } from 'vue';
+// its name is the tooltip; among other controls the name stands beside it. The list has the
+// newest models of each account; certain versions and models by their name are behind a row
+// each. Every place in which a model can be chosen has this field.
+import { computed, ref, watch, type ComponentPublicInstance } from 'vue';
 import type { BoardRules } from '../api/types';
 import { useConfigStore } from '../stores/config';
 import AppIcon from '../ui/AppIcon.vue';
 import LogoMark from '../ui/LogoMark.vue';
 import SearchList from '../ui/SearchList.vue';
+import SelectButton from '../ui/SelectButton.vue';
 import { foundModels, logoOf, modelName, newestModels, type ModelPage, type ModelRow } from './models';
 
 const model = defineModel<string>({ required: true });
@@ -18,6 +19,8 @@ const props = defineProps<{
   none?: string;
   /** One of the fields of a form. */
   framed?: boolean;
+  /** One of several controls in a line under a text. */
+  inline?: boolean;
   disabled?: boolean;
   /** The rules that hold where the agent works. */
   rules?: BoardRules | null;
@@ -27,14 +30,17 @@ const config = useConfigStore();
 const open = ref(false);
 const page = ref<ModelPage>('newest');
 const words = ref('');
-const anchor = ref<HTMLElement | null>(null);
+const trigger = ref<HTMLElement | ComponentPublicInstance | null>(null);
+const anchor = computed(() => (trigger.value && '$el' in trigger.value ? trigger.value.$el as HTMLElement : trigger.value));
 watch(open, () => { page.value = 'newest'; });
 
 const standard = computed(() => config.server?.model ?? '');
 /** The logo says the account already. */
 const standardNote = computed(() => (config.server?.models.some((a) => a.account === standard.value) ? '' : modelName(config.server, standard.value)));
 const name = computed(() => modelName(config.server, model.value) || props.none || 'Default');
-const shown = computed(() => (name.value === 'Default' && standard.value ? `${modelName(config.server, standard.value)}, the default` : name.value));
+/** What the default one is, where nothing is chosen and the console knows it. */
+const usual = computed(() => (name.value === 'Default' ? modelName(config.server, standard.value) : ''));
+const shown = computed(() => (usual.value ? `${usual.value}, the default` : name.value));
 
 const BACK = 'back…';
 const TITLES = { older: 'Older versions', others: 'Other providers' };
@@ -60,8 +66,11 @@ function choose({ key, opens }: ModelRow) {
 </script>
 
 <template>
-  <span class="model-field"><button
-    ref="anchor" type="button" :class="framed ? 'btn ghost model-field__framed' : ['icon-btn', { on: open }]" :aria-label="`${label}: ${shown}`" :title="`${label}: ${shown}`"
+  <span class="model-field"><SelectButton
+    v-if="inline" ref="trigger" inline :text="usual || name" :usual="!model" :open="open"
+    :aria-label="`${label}: ${shown}`" :title="`${label}: ${shown}`" :disabled="disabled" @click="open = !open" @keydown.down.prevent="open = true"
+  ><template #mark><LogoMark :name="logoOf(config.server, model)" plain :size="15" /></template></SelectButton><button
+    v-else ref="trigger" type="button" :class="framed ? 'btn ghost model-field__framed' : ['icon-btn', { on: open }]" :aria-label="`${label}: ${shown}`" :title="`${label}: ${shown}`"
     :disabled="disabled" aria-haspopup="listbox" :aria-expanded="open" @click="open = !open" @keydown.down.prevent="open = true"
   ><LogoMark :name="logoOf(config.server, model)" plain :size="framed ? 15 : 18" /><template v-if="framed"><span class="model-field__name">{{ name }}</span><AppIcon name="chevron-down" :size="14" /></template></button>
   <SearchList

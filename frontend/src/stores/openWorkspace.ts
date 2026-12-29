@@ -3,7 +3,7 @@
 import { defineStore } from 'pinia';
 import { computed, ref } from 'vue';
 import type { WorkspaceState } from '../api/types';
-import { folderNames } from '../lib/paths';
+import { folderNames, inArchive, inFolder, pathIn, withoutArchive, type Inside } from '../lib/paths';
 import { call } from './call';
 
 export const useOpenWorkspaceStore = defineStore('openWorkspace', () => {
@@ -18,8 +18,36 @@ export const useOpenWorkspaceStore = defineStore('openWorkspace', () => {
   const folderName = (folder: string) => names.value.get(folder) ?? '';
   /** Where the server keeps its pages, or ''. */
   const pagesFolder = computed(() => state.value?.pages ?? '');
+  /** Where the specs of each folder are. */
+  const specsAt = computed(() => state.value?.workspace.specs_at ?? {});
+  /** The folders with specs that are in the app. */
+  const specFolders = computed(() => Object.values(specsAt.value).filter((at) => !at.folder).map((at) => at.dir));
   /** The folders whose files can be opened. */
-  const openable = computed(() => [...folders.value, ...pagesFolder.value ? [pagesFolder.value] : []]);
+  const openable = computed(() => [...folders.value, ...pagesFolder.value ? [pagesFolder.value] : [], ...specFolders.value]);
+
+  /** By what a spec is known whose file is at this path: its folder, and its path as every link and comment has it. */
+  function specIn(file: string): { folder: string; path: string } | null {
+    for (const [folder, { dir }] of Object.entries(specsAt.value)) {
+      const at = inFolder(file, dir);
+      if (at) return { folder, path: withoutArchive(`specs/${at.label}`) };
+    }
+    return null;
+  }
+
+  /** The file of a spec, by its path in links. */
+  function fileOf(folder: string, spec: string, archived = false): string {
+    const { dir } = specsAt.value[folder] ?? { dir: `${folder}/specs` };
+    return pathIn(dir, (archived ? inArchive(spec) : spec).replace(/^specs\//, ''));
+  }
+
+  /** The page or the spec in the app that is at this path, or null. */
+  function inApp(file: string): Inside | null {
+    for (const folder of specFolders.value) {
+      const at = inFolder(file, folder);
+      if (at) return { ...at, label: `specs/${at.label}` };
+    }
+    return inFolder(file, pagesFolder.value);
+  }
 
   let asked = 0;
   /** Asks the server again. */
@@ -42,7 +70,7 @@ export const useOpenWorkspaceStore = defineStore('openWorkspace', () => {
     state.value = now;
   }
 
-  return { state, id, folders, folderName, foldersKey, pagesFolder, openable, load, tell };
+  return { state, id, folders, folderName, foldersKey, pagesFolder, specsAt, specFolders, openable, specIn, fileOf, inApp, load, tell };
 });
 
 /** The workspace that is open now, for what goes on with it when another one is opened. */

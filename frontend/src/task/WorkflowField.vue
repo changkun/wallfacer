@@ -8,11 +8,13 @@ import AppSelect from '../ui/AppSelect.vue';
 
 /** Its short name, or '' for the one that the workspace has for new tasks. */
 const workflow = defineModel<string>({ required: true });
+defineProps<{ /** One of several controls in a line. */ inline?: boolean; disabled?: boolean; title?: string }>();
 
 const workspace = useOpenWorkspaceStore();
 const all = useDefinitions();
+const usual = computed(() => workspace.state?.workspace.workflow || USUAL);
 const chosen = computed({
-  get: () => workflow.value || workspace.state?.workspace.workflow || USUAL,
+  get: () => workflow.value || usual.value,
   set: (to) => { workflow.value = to; },
 });
 const options = computed(() => {
@@ -25,7 +27,10 @@ const options = computed(() => {
 </script>
 
 <template>
-  <AppSelect v-model="chosen" :options="options" aria-label="Workflow" block />
+  <AppSelect
+    v-model="chosen" :options="options" aria-label="Workflow" :placeholder="inline ? '' : undefined" :block="!inline" :disabled="disabled"
+    :inline="inline" icon="graph" :title="title ?? (inline ? 'Workflow' : undefined)" :usual="chosen === usual"
+  />
   <p v-if="all.error.value" class="workflow-field__error" role="alert">
     The workflows could not be loaded. {{ all.error.value }}
     <button type="button" class="btn quiet" :disabled="all.loading.value" @click="all.reload()">Try again</button>
@@ -34,6 +39,7 @@ const options = computed(() => {
 
 <style scoped>
 .workflow-field__error {
+  flex: 1 0 100%;
   margin: 0;
   font-size: var(--fs-sm);
   color: var(--err-ink);

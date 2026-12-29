@@ -72,6 +72,8 @@ type Workspace interface {
 	// Repositories returns the folders of the workspace, each by the repository that it is a
 	// clone of.
 	Repositories() map[string]string
+	// SharesSpecs reports whether others get the specs of a folder with its repository.
+	SharesSpecs(folder string) bool
 	// Changed is called when there is something new on the board.
 	Changed()
 }

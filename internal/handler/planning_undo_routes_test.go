@@ -145,7 +145,7 @@ func TestUndoRoute_TaskThatStarted(t *testing.T) {
 // prose in the reply, then the folder that changed.
 func TestAgentTurn_PlanningCommitMessage(t *testing.T) {
 	t.Parallel()
-	ws := initGitTestRepo(t)
+	ws := withSpecs(t, initGitTestRepo(t))
 	f := newTurnFixture(t, []string{ws})
 	unavailable := errors.New("model unavailable")
 	for i, tc := range []struct {
