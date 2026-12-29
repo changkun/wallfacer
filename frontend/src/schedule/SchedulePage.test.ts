@@ -4,8 +4,9 @@ import { alerts, aWorkspace, control, FakeStream, field, fill, press, Refusal, s
 import { aTask } from '../../tests/task';
 import Topbar from '../shell/Topbar.vue';
 import type { Day, EditableEvent, EventPlan, PlannedEvent, Schedule, Task } from '../api/types';
-import { addDays, dateField, startOfDay, withOffset } from '../lib/days';
-import { date, time } from '../lib/format';
+import { addDays, dateField, startOfDay, startOfWeek, withOffset } from '../lib/days';
+import { date, time, times, weekday } from '../lib/format';
+import { readPermission } from '../lib/notifications';
 import { useTaskStore } from '../stores/tasks';
 import { useWorkspacesStore } from '../stores/workspaces';
 import { useDialogStore } from '../ui/dialog';
@@ -37,7 +38,7 @@ async function open<Call extends string>(events: PlannedEvent[], answers?: Answe
   return { ...page, server };
 }
 const days = () => [...document.querySelectorAll('section h2')].map((h) => wordsOf(h.parentElement!));
-const details = () => document.querySelector<HTMLElement>('aside')!;
+const details = () => document.querySelector<HTMLElement>('aside:not([aria-label="For you"])')!;
 
 test('the agenda has the next days with what takes place, and today even when nothing does', async () => {
   await open([anEvent(), anEvent({ uid: 'e2', title: '', start: withOffset(at(3, 9)), end: withOffset(at(3, 9)) })], {}, {
@@ -45,7 +46,7 @@ test('the agenda has the next days with what takes place, and today even when no
   });
   expect(days()).toHaveLength(3);
   expect(days()[0]).toMatch(/^Today .*No events today\.$/);
-  expect(days()[1]).toMatch(new RegExp(`^Tomorrow .*${time(at(1, 8))} ?Tidy up ?Task starts ?${time(at(1, 10))} ?${time(at(1, 11))} ?Review`));
+  expect(days()[1]).toMatch(new RegExp(`^Tomorrow .*${time(at(1, 8))} ?Tidy up ?Task starts ?${times(at(1, 10), at(1, 11))} ?Review`));
   expect(days()[2]).toContain('Busy');
 });
 
@@ -72,7 +73,8 @@ test('beside the agenda is what waits for the person in any workspace, and it op
       landed: [1, 2, 3, 4].map((n) => anItem({ title: `Change ${n}`, text: '', path: `/board?task=l${n}` })),
     } satisfies Day,
   });
-  expect(wordsOf(group('Waiting for you')!)).toMatch(/^Waiting for you 2 ?Add a search ?2h ago ?The task failed · Parser ?Fix the header ?2h ago ?Waiting for you · Website$/);
+  // The reason of the second is no more than what the group is called.
+  expect(wordsOf(group('Waiting for you')!)).toMatch(/^Waiting for you 2 ?Add a search ?2h ago ?The task failed · Parser ?Fix the header ?2h ago ?Website$/);
   expect(group('Proposals')).toBeNull();
   expect(wordsOf(group('Merged since yesterday')!)).not.toContain('Change 4');
   await press('Show all 4');
@@ -94,13 +96,18 @@ test('the week has the events alone', async () => {
   expect(group('Proposals')).toBeNull();
 });
 
-test('an open event is in its place', async () => {
-  await open([anEvent()], { 'GET /api/day': DECIDE });
+test('an event of the agenda opens beside its row, over what waits', async () => {
+  await open([anEvent(), anEvent({ uid: 'e2', id: 'e2', title: 'Dinner' })], { 'GET /api/day': DECIDE });
+  lies({ '.agenda-row': { left: 100, top: 60, width: 500, height: 40 }, '.event-window': { left: 0, top: 0, width: 320, height: 200 } });
   await press(/Review/);
   expect(details().getAttribute('aria-label')).toBe('Review');
-  expect(group('Proposals')).toBeNull();
-  await press('Close event');
+  expect([panel().left, panel().top]).toEqual(['604px', '60px']);
   expect(group('Proposals')).not.toBeNull();
+  await press(/Dinner/);
+  expect(details().getAttribute('aria-label')).toBe('Dinner');
+  document.querySelector('h2')!.dispatchEvent(new Event('pointerdown', { bubbles: true }));
+  await settle();
+  expect(details()).toBeNull();
 });
 
 test('a workspace that cannot be read is named', async () => {
@@ -279,15 +286,120 @@ test('a new event is made with its reminder', async () => {
   expect(document.querySelector('[role="dialog"]')).toBeNull();
 });
 
+/** Adds an event on a day, which the server has from then on. */
+async function added(day: number, address: string) {
+  const events: PlannedEvent[] = [];
+  const page = await open([], {
+    'GET /api/schedule': (_: unknown, url: URL) => {
+      const [from, to] = [url.searchParams.get('from')!, url.searchParams.get('to')!].map(Date.parse);
+      return { calendars: CALENDARS, events: events.filter((e) => Date.parse(e.start) >= from && Date.parse(e.start) < to), problems: [] };
+    },
+    'POST /api/schedule/events': (sent: EditableEvent) => { events.push(anEvent({ ...sent, uid: 'new', id: 'new' })); return { calendar: 'own', uid: 'new', ...sent, id: 'new' }; },
+  }, { at: address });
+  await press('New event');
+  await fill(field('Title'), 'Dentist');
+  await fill(field('Day'), dateField(at(day, 12)));
+  await fill(field('From'), '14:00');
+  await press('Add event');
+  return page.router.currentRoute.value.query;
+}
+
+test.each([
+  ['in the agenda', '/schedule', 20, undefined],
+  ['in the agenda on a day after its last one', '/schedule', 100, 'week'],
+  ['in the week on another day', '/schedule?tab=week', 30, 'week'],
+])('a new event is open when it is added %s', async (_, address, day, tab) => {
+  const { tab: now } = await added(day, address);
+  expect(now).toBe(tab);
+  expect(details().getAttribute('aria-label')).toBe('Dentist');
+  expect(control(/Dentist/, document.querySelector('.schedule__list')!)).toBeTruthy();
+});
+
+test('the week stays when a new event is in it', async () => {
+  const { day } = await added(7, `/schedule?tab=week&day=${dateField(startOfWeek(at(7, 12)))}`);
+  expect(day).toBe(dateField(startOfWeek(at(7, 12))));
+  expect(details().getAttribute('aria-label')).toBe('Dentist');
+});
+
+test('the week goes to the first day on which a new series takes place', async () => {
+  const day = at(30, 12);
+  const { router } = await open([], {}, { at: '/schedule?tab=week' });
+  await press('New event');
+  await fill(field('Title'), 'Yoga');
+  await fill(field('Day'), dateField(day));
+  await press('Repeat');
+  await press('Repeats');
+  // What is left is the weekday before that of the first day.
+  for (let i = 0; i < 6; i++) await press(weekday(new Date(addDays(day, i)).getDay(), 'long'));
+  await press('Add event');
+  expect(router.currentRoute.value.query.day).toBe(dateField(addDays(day, 6)));
+});
+
+test('a new entry is left without a question until something is written', async () => {
+  await open([]);
+  await press('New event');
+  await press('Task');
+  await fill(field('Time'), '07:30');
+  await press('Event');
+  await press('Close');
+  expect(document.querySelector('[role="dialog"]')).toBeNull();
+  await press('New event');
+  await fill(field('Notes'), 'Bring the numbers.');
+  await press('Close');
+  expect(useDialogStore().active?.title).toBe('Discard changes?');
+  useDialogStore().dismiss();
+  await settle();
+  expect(textIn(field('Notes'))).toBe('Bring the numbers.');
+});
+
+test('the end of a new event goes along with its start, and one on the next day says so', async () => {
+  const { server } = await open([]);
+  await press('New event');
+  await fill(field('Title'), 'Dentist');
+  await fill(field('Day'), '2030-03-04');
+  await fill(field('From'), '14:00');
+  await fill(field('To'), '14:45');
+  await fill(field('From'), '');
+  await fill(field('From'), '16:30');
+  expect(textIn(field('To'))).toBe('17:15');
+  const dialog = document.querySelector('[role="dialog"]')!;
+  const nextDay = `on ${date(Date.parse('2030-03-05T00:00'))}`;
+  expect(wordsOf(dialog)).not.toContain(nextDay);
+  await fill(field('To'), '16:00');
+  expect(wordsOf(dialog)).toContain(nextDay);
+  await fill(field('From'), '09:00');
+  await fill(field('To'), '10:00');
+  await press('Add event');
+  expect(server.sent('POST /api/schedule/events')).toEqual([
+    expect.objectContaining({ start: withOffset(Date.parse('2030-03-04T09:00')), end: withOffset(Date.parse('2030-03-04T10:00')) }),
+  ]);
+});
+
+test('the last day of a new event goes along with its first day', async () => {
+  const { server } = await open([]);
+  await press('New event');
+  await fill(field('Title'), 'Fair');
+  await fill(field('Day'), '2030-03-04');
+  field('All day').click();
+  await settle();
+  await fill(field('Last day'), '2030-03-06');
+  await fill(field('Day'), '2030-04-10');
+  expect(textIn(field('Last day'))).toBe('2030-04-12');
+  await press('Add event');
+  expect(server.sent('POST /api/schedule/events')).toEqual([expect.objectContaining({ all_day: true, end: withOffset(Date.parse('2030-04-13T00:00')) })]);
+});
+
 test('what happens at a new event is chosen with it', async () => {
   const { server } = await open([]);
   await press('New event');
   await fill(field('Title'), 'Planning');
+  await press('Automations: None');
   await press('Write a brief before');
   await press('Summarize the note afterwards');
   await press('Start a task at the start');
   expect((control('Add event') as HTMLButtonElement).disabled).toBe(true);
   await fill(field('Prompt'), 'Collect the open questions.');
+  expect(control('Automations: 3 on')).toBeTruthy();
   await press('Add event');
   expect(server.sent('PUT /api/schedule/plan')).toEqual([
     { calendar: 'own', uid: 'new', workspace: 'one', all_day: false, remind: 10, prepare: true, write_up: true, task: 'Collect the open questions.' },
@@ -298,6 +410,7 @@ test('nothing is planned for a new event that is over', async () => {
   const { server } = await open([]);
   await press('New event');
   await fill(field('Title'), 'Dentist');
+  await press('Automations: None');
   await press('Write a brief before');
   await fill(field('Day'), '2020-03-04');
   expect(() => control('Write a brief before')).toThrow();
@@ -332,6 +445,7 @@ test('an event whose reminder was not saved is not made twice', async () => {
   expect(document.querySelector('[role="dialog"]')).toBeNull();
 });
 
+const dialogTitle = () => document.querySelector('[role="dialog"] h2')!.textContent;
 test('work that is put on the schedule is a task, and again and again a routine', async () => {
   const { server } = await open([]);
   for (const again of [false, true]) {
@@ -342,8 +456,12 @@ test('work that is put on the schedule is a task, and again and again a routine'
     await fill(field('Time'), '07:30');
     await fill(field('Prompt'), 'Look for links that are dead.');
     if (again) {
+      expect(dialogTitle()).toBe('New task');
       await press('Repeat');
       await press('Repeats');
+      expect(dialogTitle()).toBe('New routine');
+      // It has no first day, since it runs from now on.
+      expect(() => field('First day')).toThrow();
     }
     await press(again ? 'Add routine' : 'Add task');
   }
@@ -413,7 +531,7 @@ const panel = () => details().parentElement!.style;
 test('an event of the week opens beside the place that was pressed', async () => {
   lies({
     '[title="First"]': { left: 100, top: 40, width: 80, height: 18 }, '[title="Second"]': { left: 400, top: 60, width: 80, height: 18 },
-    '.week__open': { left: 0, top: 0, width: 320, height: 200 },
+    '.event-window': { left: 0, top: 0, width: 320, height: 200 },
   });
   const whole = { start: dateField(today), end: dateField(addDays(today, 1)), all_day: true };
   await open([anEvent({ title: 'First', ...whole }), anEvent({ uid: 'e2', id: 'e2', title: 'Second', ...whole })], {}, { at: '/schedule?tab=week' });
@@ -429,11 +547,29 @@ test('an event of several days opens beside the day that was pressed', async () 
   await open([anEvent({ title: 'Fair', start: '2027-01-05', end: '2027-01-08', all_day: true })], {}, { at: '/schedule?tab=week&day=2027-01-06' });
   const fair = [...document.querySelectorAll<HTMLElement>('[title="Fair"]')];
   expect(fair).toHaveLength(3);
-  lies({ '.week__open': { left: 0, top: 0, width: 320, height: 200 } });
+  lies({ '.event-window': { left: 0, top: 0, width: 320, height: 200 } });
   fair.forEach((el, i) => { el.getBoundingClientRect = () => ({ left: 100 * (i + 1), top: 40, right: 100 * (i + 1) + 80, bottom: 58, width: 80, height: 18, x: 0, y: 0, toJSON: () => '' }); });
   fair.at(-1)!.click();
   await settle();
   expect(panel().left).toBe('384px');
+});
+
+test('the agenda gives the time of an event in one line, and each day its part of one over midnight', async () => {
+  await open([
+    anEvent({ title: 'Review' }), anEvent({ uid: 'e2', id: 'e2', title: 'Release', start: withOffset(at(1, 22)), end: withOffset(at(2, 1)) }),
+    anEvent({ uid: 'e3', id: 'e3', title: 'Deadline', start: withOffset(at(1, 12)), end: withOffset(at(1, 12)) }),
+  ]);
+  const said = (day: number) => [...document.querySelectorAll('.agenda-day')].find((d) => d.textContent!.includes(date(at(day, 0))))!
+    .querySelectorAll('.agenda-row__time');
+  expect([...said(1)].map((t) => t.textContent)).toEqual([times(at(1, 10), at(1, 11)), time(at(1, 12)), `from ${time(at(1, 22))}`]);
+  expect([...said(2)].map((t) => t.textContent)).toEqual([`until ${time(at(2, 1))}`]);
+});
+
+test('the line of the present time does not cross out the event that is on', async () => {
+  await open([anEvent({ start: withOffset(Date.now() - 60_000), end: withOffset(Date.now() + 60_000) })], {}, { at: '/schedule?tab=week' });
+  // What comes later in the page lies over what comes before it.
+  const line = document.querySelector('.week__now')!;
+  expect(line.compareDocumentPosition(inWeek(/Review/)) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
 });
 
 test('the week folds whole days when there are many', async () => {
@@ -503,6 +639,18 @@ test('a routine is opened from the day on which it runs, and all of them have a 
   document.querySelector<HTMLElement>('[role="tab"]:nth-child(3)')!.click();
   await settle();
   expect(control('Runs “Audit” on schedule')).toBeTruthy();
+});
+
+test('an event with a reminder says so when the browser blocks notifications', async () => {
+  vi.stubGlobal('Notification', { permission: 'denied' });
+  readPermission();
+  const plan = { calendar: 'own', uid: 'e1', workspace: 'one' };
+  await open([anEvent({ title: 'Reminded', plan: { ...plan, remind: 10 } }), anEvent({ uid: 'e2', id: 'e2', title: 'Noted', plan: { ...plan, uid: 'e2', notes: true } })]);
+  await press(/Reminded/);
+  expect(control('Settings', details()).getAttribute('href')).toBe('/settings?tab=notifications');
+  expect(details().textContent).toContain('Notifications are blocked in this browser.');
+  await press(/Noted/);
+  expect(details().textContent).not.toContain('Notifications are blocked');
 });
 
 test('the browser is asked whether it may show reminders when the first one is set', async () => {

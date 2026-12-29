@@ -395,7 +395,7 @@ describe('what comes next', () => {
       'GET /specs/stale-candidates': whenUp({ candidates: [{ path: 'specs/a.md', files: ['src/cart.ts'], reason: '1 file has changed' }] }),
     });
     await connection('away');
-    expect(document.body.textContent).toContain('The specs could not be loaded.');
+    expect(document.body.textContent).not.toContain('could not be loaded');
     expect(alerts()).toEqual([]);
     up = true;
     await connection('back');

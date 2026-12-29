@@ -135,7 +135,7 @@ func TestNeeds_SeveralAreOneNotice(t *testing.T) {
 		a.seed(t, store.TaskStatusWaiting, "")
 		a.seed(t, store.TaskStatusFailed, "")
 		time.Sleep(aMoment)
-		wantTold(t, told(), notice.Notice{Title: "2 tasks need you", Text: "add a parser, add a parser · parser", Path: "/board", Workspace: a.ws})
+		wantTold(t, told(), notice.Notice{Title: "2 tasks wait for you", Text: "add a parser, add a parser · parser", Path: "/board", Workspace: a.ws})
 	})
 }
 

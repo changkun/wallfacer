@@ -1,7 +1,7 @@
 <script setup lang="ts">
-// An event beside the list: when and where it is, who comes, the way into its call,
+// An open event: when and where it is, who comes, the way into its call,
 // and what should happen.
-import { computed, onMounted, ref } from 'vue';
+import { computed } from 'vue';
 import { useRouter } from 'vue-router';
 import type { Calendar, PlannedEvent } from '../api/types';
 import { ANSWER } from '../lib/labels';
@@ -18,10 +18,6 @@ import PlanField from './PlanField.vue';
 const props = defineProps<{ event: PlannedEvent; calendar?: Calendar; now: number }>();
 const emit = defineEmits<{ close: []; edit: [Reach]; changed: [] }>();
 
-// On a narrow page the event is above the list, which can be far away from the entry.
-const box = ref<HTMLElement>();
-onMounted(() => box.value?.scrollIntoView({ block: 'nearest' }));
-
 const title = computed(() => eventTitle(props.event));
 const isAddress = (text = '') => /^https?:\/\/\S+$/.test(text);
 
@@ -35,7 +31,7 @@ const repeats = computed(() => (props.event.occurrence ? 'Repeats' : ''));
 </script>
 
 <template>
-  <aside ref="box" class="event" :aria-label="title">
+  <aside class="event" :aria-label="title">
     <header class="event__head">
       <h2 class="event__title">{{ title }}</h2>
       <EventActions :event="event" @edit="emit('edit', $event)" @deleted="emit('changed'); emit('close')" />
@@ -73,7 +69,6 @@ const repeats = computed(() => (props.event.occurrence ? 'Repeats' : ''));
   display: flex;
   flex-direction: column;
   gap: 14px;
-  scroll-margin: 16px;
   padding: 14px 16px 16px;
   border: 1px solid var(--rule);
   border-radius: var(--r-lg);
