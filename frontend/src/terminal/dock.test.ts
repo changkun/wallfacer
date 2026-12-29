@@ -25,7 +25,7 @@ describe('dock store', () => {
   it('opens, docks, and closes the terminal', () => {
     const d = useDockStore();
     expect(d.isOpen('terminal')).toBe(false);
-    d.openTerminal();
+    d.openPanel('terminal');
     expect(d.isOpen('terminal')).toBe(true);
     expect(d.regionOf('terminal')).toBe('bottom');
     d.dockTo('terminal', 'right');
@@ -36,30 +36,30 @@ describe('dock store', () => {
 
   it('re-opens a panel into its last region', () => {
     const d = useDockStore();
-    d.openTerminal();
+    d.openPanel('terminal');
     d.dockTo('terminal', 'left');
     d.closeTerminal();
-    d.openTerminal();
+    d.openPanel('terminal');
     expect(d.regionOf('terminal')).toBe('left');
   });
 
   it('persists the layout to localStorage on change', () => {
     const d = useDockStore();
-    d.openTerminal();
+    d.openPanel('terminal');
     const stored = deserialize(getStored(DOCK_LAYOUT_KEY));
     expect(stored && stored.regions.bottom).toBeTruthy();
   });
 
   it('clamps a resize to the region minimum', () => {
     const d = useDockStore();
-    d.openTerminal();
+    d.openPanel('terminal');
     d.resize('bottom', 10);
     expect(d.sizeOf('bottom')).toBe(120);
   });
 
   it('toggles and clears maximize', () => {
     const d = useDockStore();
-    d.openTerminal();
+    d.openPanel('terminal');
     d.toggleMaximize('terminal');
     expect(d.maximized).toBe('terminal');
     d.restore();

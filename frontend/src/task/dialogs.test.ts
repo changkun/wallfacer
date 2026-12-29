@@ -1,7 +1,6 @@
 import { setActivePinia } from 'pinia';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { alerts, aWorkspace, control, field, fill, key, later, openWorkspace, press, Refusal, selectedIn, serve, settle, show, stores, textIn, textsIn, windowIs, wordsOf, type Answers } from '../../tests/page';
-import { atFoot, fieldAtFoot } from '../../tests/foot';
 import { aFile, aKept, drop, keeping, listed } from '../../tests/files';
 import { settingsWith } from '../../tests/models';
 import { aTask } from '../../tests/task';
@@ -13,6 +12,7 @@ import { useOpenWorkspaceStore } from '../stores/openWorkspace';
 import { useTaskStore } from '../stores/tasks';
 import { useToastStore } from '../ui/toast';
 import ConfirmDialog from '../ui/ConfirmDialog.vue';
+import NewRoutine from '../routines/NewRoutine.vue';
 import EditTaskDialog from './EditTaskDialog.vue';
 import NewTaskDialog from './NewTaskDialog.vue';
 import { useNewTaskStore } from './newTask';
@@ -37,8 +37,13 @@ async function add(option: string) {
   await press('Add option');
   await press(option, document.querySelector('[role="menu"]')!);
 }
-/** What the line under the text says, from left to right. */
-const line = () => [...document.querySelectorAll('[aria-label="Options"] > button, [aria-label="Options"] > span')].map(wordsOf).filter(Boolean);
+/** What is set, a row for each thing. */
+const rows = () => [...document.querySelectorAll('[aria-label="Options"] .option')].map((row) => {
+  const name = row.querySelector('.option__name')!.textContent!;
+  return `${name}: ${row.textContent!.replace(name, '').replace(/\s+/g, ' ').trim()}`;
+});
+/** When it starts, beside the button that sends it. */
+const start = () => wordsOf(control(/^Schedule/));
 const escape = () => key(document.activeElement!, 'Escape');
 
 describe('a new task', () => {
@@ -65,7 +70,8 @@ describe('a new task', () => {
     await press(/^Model:/);
     await press('Older');
     await press('Opus 4.6');
-    expect(line()).toEqual(['Implement', 'Opus 4.6', 'Later', 'ui, docs', '45 min, $5']);
+    expect(rows()).toEqual(['Requirements: It says hello', 'Tags: ui, docs', 'Budget: 45 min, $5']);
+    expect(start()).toBe('Later');
     expect(closed).toBe(0);
     await key(prompt(), 'Enter', { metaKey: true });
     expect(s.sent('POST /tasks')).toEqual([{ prompt: 'Greet', criteria: 'It says hello', tags: ['ui', 'docs'], budget: { minutes: 45, cost_usd: 5 }, model: 'claude-opus-4-6' }]);
@@ -76,19 +82,21 @@ describe('a new task', () => {
   it('shows only what every task has, and drops an option that stays empty', async () => {
     server();
     await open();
-    expect(line()).toEqual(['Implement', 'Claude', 'Later']);
+    expect([rows(), start()]).toEqual([[], 'Later']);
     await press('Add option');
-    expect([...document.querySelectorAll('[role="menuitem"]')].map(wordsOf)).toEqual(['Tags', 'Blocked by', 'Requirements', 'Budget']);
+    expect([...document.querySelectorAll('[role^="menuitem"]')].map(wordsOf)).toEqual(['Files…', 'Mention', 'Templates', 'Formatting', 'Tags', 'Blocked by', 'Requirements', 'Budget', 'Workflow']);
     await escape();
-    for (const option of ['Tags', 'Blocked by', 'Budget']) {
+    for (const option of ['Tags', 'Blocked by', 'Budget', 'Workflow']) {
       await add(option);
-      expect(line().at(-1)).toBe(option);
+      expect(rows(), option).toHaveLength(1);
       await escape();
-      expect(line(), option).toHaveLength(3);
+      expect(rows(), option).toEqual([]);
     }
     await add('Requirements');
-    await press('Remove requirements');
-    expect(() => field('Requirements')).toThrow();
+    prompt().focus();
+    await settle();
+    // Nothing moves under the pointer that has left it.
+    expect(field('Requirements')).toBeTruthy();
     // Each Escape has closed one thing, and the window is still there.
     expect(closed).toBe(0);
     await escape();
@@ -101,12 +109,12 @@ describe('a new task', () => {
     await add('Tags');
     await fill(field('Add tag'), 'ui,');
     await press('Remove tag ui');
-    expect(line().at(-1)).toBe('Tags');
+    expect(rows()).toEqual(['Tags: None']);
     await fill(field('Add tag'), 'docs');
     await key(field('Add tag'), 'Enter');
     await key(field('Add tag'), 'Enter');
     expect(() => field('Add tag')).toThrow();
-    expect(line().at(-1)).toBe('docs');
+    expect(rows()).toEqual(['Tags: docs']);
     await add('Requirements');
     await fill(field('Requirements'), 'It waves');
     await fill(field('Requirements'), '');
@@ -169,6 +177,7 @@ describe('a new task', () => {
     let refuse = true;
     server({ 'GET /api/flows': () => (refuse ? new Refusal(500, 'The disk is full.') : flows) });
     await open();
+    await add('Workflow');
     expect(alerts().join()).toContain('The workflows could not be loaded. The disk is full.');
     refuse = false;
     await press('Retry');
@@ -179,12 +188,15 @@ describe('a new task', () => {
     openWorkspace('one', ['/srv/app'], { workspace: { ...aWorkspace('one', ['/srv/app']).workspace, workflow: 'crew' } });
     const s = server({ 'GET /api/agents': [{ slug: 'scout', title: 'Pathfinder' }, { slug: 'impl', title: 'Implementation', builtin: true }, { slug: 'title', title: 'Title', builtin: true, every_task: true }] });
     await open();
-    expect(control('Workflow').textContent).toContain('Crew');
+    // What is chosen for all new tasks is not said again.
+    expect(says()).not.toContain('Crew');
     await fill(prompt(), 'Greet');
-    await press('Workflow');
+    await add('Workflow');
+    expect(rows()).toEqual(['Workflow: Crew']);
     // What the others do is the workflow Implement, or done for every task anyway.
     expect(textsIn(document.querySelector('[role="listbox"]')!)).toMatch(/Single agent Pathfinder$/);
     await press(/^Pathfinder/);
+    expect(rows()).toEqual(['Workflow: Pathfinder']);
     await press('Add');
     expect(s.sent('POST /tasks')).toEqual([{ prompt: 'Greet', flow: 'agent/scout' }]);
   });
@@ -255,7 +267,7 @@ describe('a new task', () => {
   });
 
   /** What starts it, as the button in sight is called. */
-  const send = () => document.querySelector('.dialog-foot .btn:last-child')!.textContent;
+  const send = () => document.querySelector('.sheet-bar .btn:last-child')!.textContent;
   async function schedule(way: string) {
     await press(/^Schedule/);
     await press(way);
@@ -270,7 +282,7 @@ describe('a new task', () => {
       expect(send(), way).toBe(name);
       if (way === 'Date' || way === 'Repeat') await escape(); // out of its fields
     }
-    expect(document.querySelectorAll('.dialog-foot .btn:not(.quiet)')).toHaveLength(1);
+    expect(document.querySelectorAll('.dialog .btn:not(.quiet)')).toHaveLength(1);
     await schedule('Now');
     await fill(prompt(), 'Greet');
     await press('Start');
@@ -287,7 +299,7 @@ describe('a new task', () => {
     document.body.replaceChildren();
     await open();
     setActivePinia(pinia); // as above
-    expect([line().at(-1), send()]).toEqual(['Now', 'Start']);
+    expect([start(), send()]).toEqual(['Now', 'Start']);
     expect(useNewTaskStore().untouched).toBe(true);
     await fill(prompt(), 'Greet');
     await key(prompt(), 'Enter', { metaKey: true });
@@ -296,11 +308,11 @@ describe('a new task', () => {
     await escape();
     await fill(prompt(), 'Wave');
     await key(prompt(), 'Enter', { ctrlKey: true });
-    expect([line().at(-1), send()]).toEqual(['Now', 'Start']);
+    expect([start(), send()]).toEqual(['Now', 'Start']);
     await schedule('Later');
     await fill(prompt(), 'Bow');
     await key(prompt(), 'Enter', { ctrlKey: true });
-    expect([line().at(-1), send()]).toEqual(['Later', 'Add']);
+    expect([start(), send()]).toEqual(['Later', 'Add']);
     expect(s.sent('POST /tasks').map((b) => (b as { start?: boolean }).start)).toEqual([true, undefined, undefined]);
   });
 
@@ -318,10 +330,7 @@ describe('a new task', () => {
     const s = server({ 'POST /tasks/batch': { tasks: [] } });
     await open();
     await fill(prompt(), 'One\n\nTwo');
-    const split = document.querySelector<HTMLInputElement>('input[type="checkbox"]')!;
-    split.click();
-    await settle();
-    expect(says()).toContain('Split into 2 tasks');
+    await press('Split into 2 tasks');
     await press('Add');
     expect(s.sent('POST /tasks/batch')).toEqual([{ tasks: [{ prompt: 'One' }, { prompt: 'Two' }] }]);
   });
@@ -354,7 +363,7 @@ describe('a new task', () => {
     const tomorrow = `${dateField(addDays(Date.now(), 1))}T09:00`;
     expect(textIn(field('Date and time'))).toBe(tomorrow);
     expect(document.activeElement).toBe(field('Date and time'));
-    expect(line().at(-1)).toBe(`Tomorrow, ${time(tomorrow)}`);
+    expect(start()).toBe(`Tomorrow, ${time(tomorrow)}`);
     await fill(field('Date and time'), '');
     expect(control('Add').title).toBe('Choose a date and time.');
     await fill(field('Date and time'), '2047-01-04T09:30');
@@ -370,7 +379,7 @@ describe('a new task', () => {
     await fill(field('Add tag'), 'ui,');
     await press(/^Schedule/);
     await press('Repeat');
-    expect(line()).toContain(`Every day at ${time(new Date(2026, 0, 1, 9).getTime())}`);
+    expect(start()).toBe(`Every day at ${time(new Date(2026, 0, 1, 9).getTime())}`);
     await escape();
     // A routine waits for no task.
     await press('Add option');
@@ -378,7 +387,7 @@ describe('a new task', () => {
     await escape();
     await press(/^Schedule/);
     await press('Later');
-    expect(line()).toContain('Later');
+    expect(start()).toBe('Later');
     expect(() => control('Repeat')).toThrow();
     await press(/^Schedule/);
     await press('Repeat');
@@ -404,61 +413,73 @@ describe('a new task', () => {
     expect(router.currentRoute.value.fullPath).toBe('/schedule?tab=routines');
   });
 
+  it('can be a routine from the start, which is empty as long as nothing is written', async () => {
+    serve({ 'GET /api/flows': flows, 'GET /api/agents': [], 'POST /routines': {} });
+    const title = () => document.querySelector('[role="dialog"] h2')!.textContent;
+    await show(NewRoutine, { pinia });
+    expect(title()).toBe('New routine');
+    expect(() => control('Clear')).toThrow();
+    await fill(prompt(), 'Check the links');
+    await press('Clear');
+    expect([title(), textIn(prompt())]).toEqual(['New routine', '']);
+  });
+
   describe('on a phone', () => {
     beforeEach(() => windowIs(390));
 
     const dialog = () => document.querySelector<HTMLElement>('[role="dialog"]')!;
+    /** What is in the line at the foot of the sheet. */
+    const bar = () => dialog().querySelector<HTMLElement>('.sheet-bar')!;
+    const parts = () => [...bar().querySelectorAll('button')].map((b) => b.getAttribute('aria-label') ?? b.textContent);
 
-    it('is written at the foot, and sent from there', async () => {
-      const s = server();
-      await open();
-      expect(fieldAtFoot()).toBe(prompt());
-      expect(document.activeElement).toBe(prompt());
-      await fill(prompt(), 'Fix the export');
-      await press('Clear');
-      expect(textIn(prompt())).toBe('');
-      await fill(prompt(), 'Fix the rail');
-      await press('Add task', atFoot()[0]);
-      expect(s.sent('POST /tasks')).toMatchObject([{ prompt: 'Fix the rail' }]);
-      expect(closed).toBe(1);
-    });
-
-    it('is a sheet, which keeps its height while an option is chosen, and has the one button', async () => {
+    it('is a sheet whose line at the foot has all that can be added, and the one button', async () => {
       const s = server();
       await open();
       expect(dialog().classList.contains('is-sheet')).toBe(true);
-      const parts = () => [...atFoot()[0].querySelectorAll('button')].map((b) => b.getAttribute('aria-label') ?? b.textContent);
-      expect(parts()).toEqual(['Insert', 'Add task']);
-      await press(/^Schedule/);
-      prompt().dispatchEvent(new FocusEvent('focusout', { bubbles: true }));
-      await settle();
-      expect(parts()).toEqual(['Insert', 'Add task']);
-      await press('Now');
-      expect(parts()).toEqual(['Insert', 'Start']);
+      expect(document.activeElement).toBe(prompt());
+      expect(parts()).toEqual(['Add option', 'Model: Claude, the default', 'Schedule: Later', 'Add']);
+      await schedule('Now');
+      expect(parts().at(-1)).toBe('Start');
       await fill(prompt(), 'Fix the rail');
       await press('Start');
       expect(s.sent('POST /tasks')).toEqual([{ prompt: 'Fix the rail', start: true }]);
     });
 
-    it('says above the field why it was not added', async () => {
+    it('has the tools of the text only while they are asked for', async () => {
+      server();
+      await open();
+      await add('Formatting');
+      expect(parts()).toContain('Bold');
+      await press('Formatting');
+      expect(parts()).not.toContain('Bold');
+    });
+
+    it('says above the button why it was not added', async () => {
       server({ 'POST /tasks': new Refusal(400, 'The model is not known.') });
       await open();
       await fill(prompt(), 'Fix the rail');
-      await press('Add task');
-      expect(atFoot()[0].querySelector('[role="alert"]')!.textContent).toBe('The task was not added. The model is not known.');
+      await press('Add');
+      expect(alerts()).toEqual(['The task was not added. The model is not known.']);
+      expect(closed).toBe(0);
     });
 
-    it('is changed in the same sheet, and saved from its field', async () => {
-      const s = server({ 'PATCH /tasks/a': new Refusal(400, 'The model is not known.') });
-      await show(EditTaskDialog, { pinia, props: { task: aTask({ id: 'a', status: 'backlog', prompt: 'Fix the rail' }) } });
-      expect(dialog().classList.contains('is-sheet')).toBe(true);
-      expect(fieldAtFoot()).toBe(prompt());
-      expect(textIn(prompt())).toBe('Fix the rail');
-      expect([...dialog().querySelectorAll('button')].filter((b) => wordsOf(b) === 'Save')).toHaveLength(1);
-      await fill(prompt(), 'Fix the export');
-      await press('Save', atFoot()[0]);
-      expect(s.sent('PATCH /tasks/a')).toEqual([{ prompt: 'Fix the export', was: { prompt: 'Fix the rail' } }]);
-      expect(atFoot()[0].querySelector('[role="alert"]')!.textContent).toBe('The task was not saved. The model is not known.');
+    it('stands above the keyboard, with its line', async () => {
+      server();
+      const all = document.documentElement.clientHeight || 800;
+      const seen = Object.assign(new EventTarget(), { height: all, offsetTop: 0, scale: 1 });
+      Object.defineProperty(document.documentElement, 'clientHeight', { configurable: true, value: all });
+      vi.stubGlobal('visualViewport', seen);
+      const keyboardCovers = (px: number) => { seen.height = all - px; seen.dispatchEvent(new Event('resize')); };
+      const overlay = () => document.querySelector<HTMLElement>('.app-dialog')!.style.getPropertyValue('--covered');
+      await open();
+      expect(overlay()).toBe('');
+      keyboardCovers(300);
+      await settle();
+      expect(overlay()).toBe('300px');
+      keyboardCovers(0);
+      await settle();
+      expect(overlay()).toBe('');
+      vi.unstubAllGlobals();
     });
   });
 
@@ -483,7 +504,7 @@ describe('a new task', () => {
     expect(send(), 'free again').toBe('Start');
     options()[1].click();
     await settle();
-    expect(line().at(-1)).toBe('Blocked by 1');
+    expect(rows()).toEqual(['Blocked by: First']);
     await press('Add');
     expect(s.sent('POST /tasks')).toEqual([{ prompt: 'Greet', depends_on: ['a'] }]);
   });
@@ -493,7 +514,7 @@ describe('a new task', () => {
     useNewTaskStore().form.dependsOn = ['gone'];
     useTaskStore().replace([aTask({ id: 'a', title: 'First' })]);
     await open();
-    await press('Blocked by 1');
+    await press(/^Blocked by: /);
     expect(options()).toHaveLength(2);
     options()[0].click();
     await settle();
@@ -509,10 +530,10 @@ describe('a task in the backlog', () => {
     return show(Page, { pinia, props: { task, onClose: () => { closed++; } } });
   };
 
-  it('shows what it has, and is changed in the same line', async () => {
+  it('shows what it has, and is changed in the same rows', async () => {
     const s = serve({ 'GET /api/flows': flows, 'GET /api/agents': [], 'PATCH /tasks/a': aTask(task) });
     await open();
-    expect(line()).toEqual(['Implement', 'Claude', 'Later', 'ui', '90 min, $2']);
+    expect([rows(), start()]).toEqual([['Tags: ui', 'Budget: 90 min, $2'], 'Later']);
     await press('Budget: 90 min, $2');
     await fill(field('Time, in minutes'), '');
     await fill(field('Cost, in US dollars'), '');

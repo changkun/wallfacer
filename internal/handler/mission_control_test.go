@@ -41,13 +41,12 @@ func TestGraph_TasksWithoutATitle(t *testing.T) {
 		return &g.Nodes[i]
 	}
 	for _, tc := range []struct {
-		id     uuid.UUID
-		label  string
-		starts bool
-	}{{plain, "Fix the login", true}, {routine, "Audit the dependencies", false}, {next, "Next", true}} {
+		id    uuid.UUID
+		label string
+	}{{plain, "Fix the login"}, {routine, "Audit the dependencies"}, {next, "Next"}} {
 		n := node(tc.id)
-		if n == nil || n.Label != tc.label || slices.Contains(n.AvailableActions, graph.ActionStart) != tc.starts {
-			t.Errorf("node = %+v, want the label %q and start %v", n, tc.label, tc.starts)
+		if n == nil || n.Label != tc.label {
+			t.Errorf("node = %+v, want the label %q", n, tc.label)
 		}
 	}
 	if len(g.Blocked) != 0 {

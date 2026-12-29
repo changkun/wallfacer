@@ -13,6 +13,7 @@ import './styles/topbar.css';
 import './styles/frost.css';
 import './styles/dock.css';
 import './styles/primitives.css';
+import './styles/sheet.css';
 import './styles/modal.css';
 import './styles/mermaid.css';
 import './styles/search.css';

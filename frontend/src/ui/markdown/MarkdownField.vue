@@ -22,6 +22,7 @@ import { Transaction } from '@codemirror/state';
 import { EditorView, type ViewUpdate } from '@codemirror/view';
 import { computed, onBeforeUnmount, onMounted, ref, shallowRef, useId, watch } from 'vue';
 import { useMedia, useSize } from '../../lib/useSize';
+import AppIcon from '../AppIcon.vue';
 import AppMenu, { type MenuItem } from '../AppMenu.vue';
 import { useDictationStore } from '../dictation';
 import { useIsAtFoot } from '../foot';
@@ -48,8 +49,8 @@ const props = withDefaults(defineProps<{
   sources?: Source[];
   /** One field of several in a form: as low as those. */
   small?: boolean;
-  /** For a text without a frame that is not a page of its own: what belongs to it is below it. */
-  quiet?: boolean;
+  /** The value of a row in a form, without a frame and without tools. */
+  plain?: boolean;
   /** Something that belongs to it and stands outside of it is used. */
   used?: boolean;
   /** What else can be added, in one menu with the sources. */
@@ -191,14 +192,22 @@ const NARROW = 440;
 const isNarrow = computed(() => atFoot.value || (size.width > 0 && size.width < NARROW));
 const stacked = computed(() => (isNarrow.value && inUse.value) || (props.rows > 1 && !atFoot.value));
 /** A text that is a page of its own. */
-const onTop = computed(() => props.bare && !props.quiet && !atFoot.value);
+const onTop = computed(() => props.bare && !atFoot.value);
 const isSmall = computed(() => props.small && !atFoot.value);
 
 const FORMATTING = 'formatting';
-const more = computed<MenuItem[]>(() => [
-  ...props.adds, ...props.sources.map((s) => ({ id: s.sign, label: s.name, icon: s.icon })),
-  ...(onTop.value ? [] : [{ id: FORMATTING, label: 'Formatting', icon: 'text-style' as const, checked: tools.value || undefined, separated: true }]),
+/** With a line of their own the buttons have room for what is used while writing, and that is not in the menu then. */
+const mention = computed(() => (stacked.value ? props.sources.find((s) => s.sign === '@') : undefined));
+const toText = computed<MenuItem[]>(() => [
+  ...props.sources.filter((s) => s !== mention.value).map((s) => ({ id: s.sign, label: s.name, icon: s.icon })),
+  ...(onTop.value || stacked.value ? [] : [{ id: FORMATTING, label: 'Formatting', icon: 'text-style' as const, checked: tools.value || undefined, separated: true }]),
 ]);
+/** What goes into the text comes before what is set beside it, which begins with a line. */
+const more = computed<MenuItem[]>(() => {
+  const beside = props.adds.findIndex((add) => add.separated);
+  const intoText = beside < 0 ? props.adds : props.adds.slice(0, beside);
+  return [...intoText, ...toText.value, ...props.adds.slice(intoText.length)];
+});
 function add(id: string) {
   const source = props.sources.find((s) => s.sign === id);
   if (source) type(source);
@@ -210,7 +219,7 @@ function add(id: string) {
 const asked = ref(false);
 // On a phone the text has the room, until somebody wants the tools.
 const onPhone = useMedia('(max-width: 768px)');
-const kept = props.bare && !props.quiet ? TOOLS : QUIET;
+const kept = props.bare ? TOOLS : QUIET;
 const chosen = choices[kept];
 const wanted = computed(() => (chosen.value ? chosen.value !== 'off' : onTop.value && !onPhone.value));
 const selected = shallowRef<Selected | null>(null);
@@ -222,7 +231,7 @@ function onPress() {
 }
 const selecting = computed(() => !!selected.value && focused.value && !choosing.value);
 /** At the foot of a phone the field grows upwards and leaves the text where it is, and the system has its own menu over what is selected. */
-const tools = computed(() => !resting.value && ((isSmall.value ? asked.value : wanted.value) || (atFoot.value && selecting.value)));
+const tools = computed(() => !resting.value && !props.plain && ((isSmall.value ? asked.value : wanted.value) || (atFoot.value && selecting.value)));
 const over = ref<InstanceType<typeof SelectionTools> | null>(null);
 function showTools() {
   if (isSmall.value) {
@@ -245,7 +254,7 @@ defineExpose({
 <template>
   <div
     ref="box" class="prompt-box md-field"
-    :class="{ 'md-field--small': isSmall, 'md-field--bare': bare && !atFoot, 'md-field--tall': bare && atFoot, 'md-field--stacked': stacked, 'md-field--writing': atFoot && !resting, 'md-field--resting': resting }"
+    :class="{ 'md-field--small': isSmall, 'md-field--bare': (bare && !atFoot) || plain, 'md-field--plain': plain, 'md-field--tall': bare && atFoot, 'md-field--stacked': stacked, 'md-field--writing': atFoot && !resting, 'md-field--resting': resting }"
     @keydown.esc.capture="giveUpSpeaking" @focusout="onFocusout" @mousedown="keepWriting"
   >
     <div v-if="onTop" class="md-field__top">
@@ -254,11 +263,16 @@ defineExpose({
       <ToolsButton :on="tools" @press="showTools" />
     </div>
     <FormatBar v-else-if="tools" class="md-field__tools" :on="formats" @use="use" />
-    <AppMenu v-if="!bare || atFoot" :items="more" label="Insert" icon="add" align="start" button-class="icon-btn md-field__add" @select="add" />
+    <AppMenu v-if="(!bare || atFoot) && !plain" :items="more" label="Insert" icon="add" align="start" button-class="icon-btn md-field__add" @select="add" />
     <div ref="host" class="md-field__text" :style="{ '--rows': rows }" @focusin="focused = true" @pointerdown="onPress" />
     <div class="md-field__under"><slot name="under" /></div>
-    <div v-if="!onTop || more.length || $slots.default" class="prompt-box__bar">
+    <div v-if="!plain && (!onTop || more.length || $slots.default)" class="prompt-box__bar">
       <AppMenu v-if="bare && !atFoot && more.length" :items="more" label="Insert" icon="add" align="start" button-class="icon-btn md-field__add" @select="add" />
+      <template v-if="stacked">
+        <ToolsButton :on="tools" @press="showTools" />
+        <button v-if="mention" type="button" class="icon-btn sm" :aria-label="mention.name" :title="`${mention.name} (${mention.sign})`" @mousedown.prevent @click="type(mention)"><AppIcon :name="mention.icon" :size="16" /></button>
+        <span class="prompt-box__room" />
+      </template>
       <slot v-if="resting && $slots.rest" name="rest" />
       <span v-else-if="dictation.listen && !onTop" class="md-field__speak"><SpeakButton ref="speaker" @text="say" /></span>
       <slot :resting="resting" />
@@ -338,6 +352,10 @@ defineExpose({
 .md-field--bare > .md-field__text :deep(.cm-editor .cm-content) {
   min-height: calc(var(--rows) * 1.5em + 20px);
   padding: 4px 0 8px;
+}
+.md-field--plain > .md-field__text :deep(.cm-editor .cm-content) {
+  min-height: 0;
+  padding: calc((var(--h-control) - 1.5em) / 2) 0;
 }
 /* A phone enlarges the page for smaller type when the field gets the focus. */
 @media (max-width: 720px) {

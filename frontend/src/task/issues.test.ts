@@ -36,6 +36,18 @@ beforeEach(() => {
   openWorkspace('one', ['/srv/app'], { github: [APP] });
 });
 
+const issueItem = () => [...document.querySelectorAll('[role^="menuitem"]')].find((item) => wordsOf(item) === 'Issue…');
+/** Begins with an issue, which is one of what a new task can have. */
+async function fromIssue() {
+  await press('Add option');
+  await press('Issue…');
+}
+async function offersIssues() {
+  await press('Add option');
+  const there = !!issueItem();
+  await press('Add option');
+  return there;
+}
 const says = () => document.body.textContent!.replace(/\s+/g, ' ');
 const prompt = () => field('Prompt');
 const search = () => field('Find an issue') as HTMLInputElement;
@@ -65,7 +77,7 @@ describe('a task for an issue', () => {
   it('has the text of the issue, its title, and closes it', async () => {
     const s = server();
     await open();
-    await press('From issue');
+    await fromIssue();
     expect(rows()).toEqual(['#3 The export has the wrong week Yours', '#12 It is slow with many rows anna', '#9 Dark mode Already a task']);
     await key(search(), 'Enter');
     expect(textIn(prompt())).toBe('Resolve the issue #3 of acme/app.');
@@ -73,7 +85,7 @@ describe('a task for an issue', () => {
     expect(control(/^#3 The export/).getAttribute('href')).toBe(`${APP}/issues/3`);
     // Such a task is one, and there is one issue for it.
     expect(says()).not.toContain('Split into');
-    expect(() => control('From issue')).toThrow();
+    expect(await offersIssues()).toBe(false);
 
     await press('Add');
     expect(s.sent('POST /tasks')).toEqual([{
@@ -87,8 +99,7 @@ describe('a task for an issue', () => {
     windowIs(390);
     server();
     await open();
-    await press('Insert');
-    await press('Issue…', document.querySelector('[role="menu"]')!);
+    await fromIssue();
     await key(search(), 'Enter');
     expect(textIn(prompt())).toBe('Resolve the issue #3 of acme/app.');
   });
@@ -97,10 +108,10 @@ describe('a task for an issue', () => {
     const s = server();
     await open();
     await fill(prompt(), 'Look at the time zone first.');
-    await press('From issue');
+    await fromIssue();
     await key(search(), 'Enter');
     expect(textIn(prompt())).toBe('Look at the time zone first.\n\nResolve the issue #3 of acme/app.');
-    box('Close issue').click();
+    box('Close').click();
     await settle();
     expect(useNewTaskStore().form.about?.closes).toBe(false);
 
@@ -112,7 +123,7 @@ describe('a task for an issue', () => {
   it('finds an issue by its words, its author and its number', async () => {
     const s = server();
     await open();
-    await press('From issue');
+    await fromIssue();
     await fill(search(), 'slow anna');
     expect(rows()).toEqual(['#12 It is slow with many rows anna']);
     await fill(search(), 'nothing like it');
@@ -129,7 +140,7 @@ describe('a task for an issue', () => {
     openWorkspace('one', ['/srv/app', '/srv/docs'], { github: [APP, DOCS] });
     server({ issues: [issue('acme/app', 3, 'The wrong week')], unread: [{ tracker: 'github', sources: ['acme/docs'], code: 'issues_forbidden', message: 'The app may not read issues.' }], unconnected: [] });
     await open();
-    await press('From issue');
+    await fromIssue();
     expect(rows()).toEqual(['acme/app#3 The wrong week bob']);
     expect(says()).toContain('Issues from acme/docs could not be loaded. The app may not read issues.');
     await fill(search(), '3');
@@ -144,7 +155,7 @@ describe('a task for an issue', () => {
     expect(textIn(prompt())).toBe('Resolve the issue #7 of acme/ideas.');
     expect(control(/^acme\/ideas#7/)).toBeTruthy();
     // No commit of this workspace can close it.
-    expect(says()).not.toContain('Close issue');
+    expect(says()).not.toContain('Close');
     await press('Add');
     expect((s.sent('POST /tasks')[0] as { about: TaskAbout }).about.closes).toBe(false);
   });
@@ -154,7 +165,7 @@ describe('a task for an issue', () => {
     await open();
     for (const text of ['https://example.com/acme/app/issues/7', `${APP}/pull/7`, `See ${APP}/issues/7`]) {
       await fill(prompt(), text);
-      expect(control('From issue'), text).toBeTruthy();
+      expect(await offersIssues(), text).toBe(true);
     }
   });
 
@@ -162,7 +173,7 @@ describe('a task for an issue', () => {
     server(LIST, { 'GET /issues/text': new Refusal(404, 'GitHub has no such issue.', 'issue_not_found') });
     await open();
     await fill(prompt(), 'Greet');
-    await press('From issue');
+    await fromIssue();
     await fill(search(), '404');
     await key(search(), 'Enter');
     expect(alerts()).toContain('The issue could not be loaded. GitHub has no such issue.');
@@ -177,7 +188,7 @@ describe('a task for an issue', () => {
     let answer: Refusal | IssueList = new Refusal(403, 'The app may not read issues.', 'issues_forbidden');
     server(() => answer);
     await open();
-    await press('From issue');
+    await fromIssue();
     expect(alerts().join()).toContain('The issues could not be loaded. The app may not read issues.');
     answer = { issues: [], unread: [], unconnected: [] };
     await press('Retry');
@@ -196,7 +207,7 @@ describe('a task for an issue', () => {
     openWorkspace('one', ['/srv/app'], state);
     server({ issues: [], unread: [], unconnected: [], ...answer });
     await open();
-    await press('From issue');
+    await fromIssue();
     const links = [...document.querySelectorAll('.search-list a')];
     expect(links.map((a) => [wordsOf(a), a.getAttribute('href')])).toEqual(offers.map((to) => [`Connect ${to === 'github' ? 'GitHub' : 'Linear'}`, `/settings?tab=${to}`]));
     expect([...document.querySelectorAll('.search-list p')].map(wordsOf).join(' ')).toBe(text);
@@ -205,7 +216,7 @@ describe('a task for an issue', () => {
   it('offers no other tracker beside the issues of one, and does where none of them matches', async () => {
     server({ ...LIST, unconnected: ['linear'] });
     await open();
-    await press('From issue');
+    await fromIssue();
     expect(rows()).toHaveLength(3);
     expect(() => control('Connect Linear')).toThrow();
     await fill(search(), 'the import');
@@ -217,26 +228,26 @@ describe('a task for an issue', () => {
     server();
     openWorkspace('one', ['/srv/app'], { github: [] });
     await open();
-    expect(() => control('From issue')).toThrow();
+    expect(await offersIssues()).toBe(false);
     openWorkspace('one', ['/srv/app'], { github: [APP] });
     await settle();
-    expect(control('From issue')).toBeTruthy();
+    expect(await offersIssues()).toBe(true);
     openWorkspace('one', ['/srv/app'], { github: [], linear: true });
     await settle();
-    expect(control('From issue')).toBeTruthy();
+    expect(await offersIssues()).toBe(true);
     await fill(prompt(), 'One\n\nTwo');
-    box('Split into 2 tasks').click();
+    await press('Split into 2 tasks');
     await settle();
-    expect(() => control('From issue')).toThrow();
+    expect(await offersIssues()).toBe(false);
     await fill(prompt(), 'One');
-    expect(control('From issue')).toBeTruthy();
+    expect(await offersIssues()).toBe(true);
   });
 
   it('can be for one of Linear, in the same list', async () => {
     openWorkspace('one', ['/srv/app'], { github: [APP], linear: true });
     const s = server({ issues: [inLinear('ENG-7', 'The import stops', { mine: true }), issue('acme/app', 12, 'It is slow'), inLinear('OPS-12', 'The disk is full')], unread: [], unconnected: [] });
     await open();
-    await press('From issue');
+    await fromIssue();
     expect(rows()).toEqual(['ENG-7 The import stops Yours', '#12 It is slow bob', 'OPS-12 The disk is full bob']);
     await fill(search(), '12');
     expect(rows()).toEqual(['#12 It is slow bob', 'OPS-12 The disk is full bob']);
@@ -253,14 +264,14 @@ describe('a task for an issue', () => {
     expect(s.calls.find((c) => c.call === 'GET /issues/text')!.query).toEqual({ name: 'ENG-7' });
     expect(textIn(prompt())).toBe('Resolve the issue ENG-7.');
     expect(control(/^ENG-7 The import/).getAttribute('href')).toBe(`${LINEAR}/ENG-7/words`);
-    expect(box('Close issue').checked).toBe(true);
+    expect(box('Close').checked).toBe(true);
   });
 
   it('takes an address of Linear where that is connected', async () => {
     const s = server();
     await open();
     await fill(prompt(), `${LINEAR}/ENG-7/the-import-stops`);
-    expect(control('From issue')).toBeTruthy();
+    expect(await offersIssues()).toBe(true);
     openWorkspace('one', ['/srv/app'], { github: [], linear: true });
     await settle();
     await press('Import issue');
@@ -272,7 +283,7 @@ describe('a task for an issue', () => {
     openWorkspace('one', ['/srv/app'], { github: [APP], linear: true });
     server({ issues: [issue('acme/app', 12, 'It is slow')], unread: [{ tracker: 'linear', sources: [], code: 'linear_connection_ended', message: 'Linear no longer accepts your key.' }], unconnected: ['linear'] });
     await open();
-    await press('From issue');
+    await fromIssue();
     expect(rows()).toEqual(['#12 It is slow bob']);
     expect(says()).toContain('Issues from Linear could not be loaded. Linear no longer accepts your key.');
   });
@@ -280,7 +291,7 @@ describe('a task for an issue', () => {
   it('stays with its issue when the page is loaded again, and with its workspace', async () => {
     server();
     await open();
-    await press('From issue');
+    await fromIssue();
     await key(search(), 'Enter');
     pinia = stores();
     openWorkspace('one', ['/srv/app'], { github: [APP] });
@@ -301,7 +312,7 @@ describe('a task for an issue', () => {
     const about: TaskAbout = { kind: 'issue', source: 'acme/app', id: '3', title: 'The wrong week', url: `${APP}/issues/3`, closes: true };
     const s = serve({ 'GET /api/flows': [], 'GET /api/agents': [], 'PATCH /tasks/t': aTask({ id: 't' }) });
     await show(EditTaskDialog, { pinia, props: { task: aTask({ id: 't', prompt: 'Greet', about }) } });
-    box('Close issue').click();
+    box('Close').click();
     await settle();
     await press('Save');
     await press('Remove issue');

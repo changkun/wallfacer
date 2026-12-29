@@ -114,7 +114,7 @@ its content where the page has it.
 
 | `as` | What | When it is away |
 |---|---|---|
-| `field` | what a person writes in: a note, a message, a comment, the text of a task | while another field was asked for later; `leave` gives it a way out |
+| `field` | what a person writes in: a note, a message, a comment | while another field was asked for later; `leave` gives it a way out |
 | `step` | the main step of what is open, such as "Merge", above the field | while somebody writes |
 | `button` | the first step of a list (`FootButton.vue`), a round button over its end | while one thing is open, and with the keyboard |
 
@@ -124,7 +124,8 @@ field is one line: **+**, its placeholder and the microphone
 text that is a page of its own, such as a note, a file or a routine, stays in the page (`stays`). `inspect.mjs` fails on a field for something new in the upper half.
 
 **A search or a filter is no field in a tight bar** but an icon that opens one over the bar
-(`BarSearch.vue`).
+(`BarSearch.vue`). Where the bar has room it is a word among the other tools, without a frame, and
+gets a ground and its width while somebody searches (`SearchField.vue`).
 
 **What a finger presses is 40px high.** `--touch` is 40px below 860 px and 0 above. A row takes
 `min-height: max(28px, var(--touch))`; what must stay small to look at has the class `.reach`,

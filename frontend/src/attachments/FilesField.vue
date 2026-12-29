@@ -18,9 +18,6 @@ const props = withDefaults(defineProps<{
   placeholder?: string;
   rows?: number;
   sources?: Source[];
-  /** Without a frame, as the content of its window. `quiet` as in MarkdownField. */
-  quiet?: boolean;
-  bare?: boolean;
   /** As in MarkdownField. */
   used?: boolean;
   /** What can be attached beside files. */
@@ -133,8 +130,8 @@ defineExpose({
 </script>
 
 <template>
-  <div class="files-field" :class="{ 'files-field--over': over, 'files-field--bare': bare }" @dragover.capture="onDragOver" @dragleave="onDragLeave" @drop.capture="onDrop" @paste.capture="onPaste">
-    <MarkdownField ref="field" v-model="text" :label="label" :placeholder="placeholder" :rows="rows" :sources="sources" :quiet="quiet" :bare="bare" :used="used" :adds="kinds" @add="attach" @keydown="emit('keydown', $event)">
+  <div class="files-field" :class="{ 'files-field--over': over }" @dragover.capture="onDragOver" @dragleave="onDragLeave" @drop.capture="onDrop" @paste.capture="onPaste">
+    <MarkdownField ref="field" v-model="text" :label="label" :placeholder="placeholder" :rows="rows" :sources="sources" :used="used" :adds="kinds" @add="attach" @keydown="emit('keydown', $event)">
       <template #under>
         <slot name="with" />
         <FileList class="files-field__list" label="Files to attach" removable :files="files.map(at)" :coming="coming.map((c) => c.file.name)" @remove="remove" />
@@ -161,18 +158,6 @@ defineExpose({
   padding: 5px 5px 7px;
   overflow-y: auto;
   overscroll-behavior-y: contain;
-}
-.files-field--bare {
-  flex: 1;
-  display: flex;
-  flex-direction: column;
-}
-.files-field--bare.files-field--over > :deep(.prompt-box) {
-  outline-offset: 6px;
-}
-/* At the foot of a phone the text has a frame. */
-.files-field :deep(.md-field--bare .files-field__list) {
-  padding: 2px 0 10px;
 }
 .files-field__error {
   margin: 6px 0 0;

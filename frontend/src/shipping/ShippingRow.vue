@@ -13,7 +13,7 @@ import { GLYPH_OF, type Dot } from './facts';
 
 const props = defineProps<{
   /** Without one, the name begins where the line does. */
-  dot?: Dot; state?: string; name: string; to?: RouteLocationRaw; href?: string;
+  dot?: Dot; name: string; to?: RouteLocationRaw; href?: string;
   /** When it was, at the end of the line. */
   mark?: string;
   person?: string; /** What is known of the person, in place of the name. */ who?: string;
@@ -27,7 +27,7 @@ const press = besideControls(() => { if (props.to || props.href) row.value?.quer
 
 <template>
   <li ref="row" class="ship-row" :class="{ 'ship-row--open': open && more, 'ship-row--opens': more || to || href }" @click="press">
-    <StateGlyph v-if="dot" class="ship-row__glyph" :glyph="GLYPH_OF[dot]" :label="state ?? ''" />
+    <StateGlyph v-if="dot" class="ship-row__glyph" :glyph="GLYPH_OF[dot]" label="" />
     <span class="ship-row__text">
       <RouterLink v-if="to" class="ship-row__name" :to="to" :title="name">{{ name }}</RouterLink>
       <a v-else-if="href" class="ship-row__name" :href="href" target="_blank" rel="noopener" :title="name">{{ name }}</a>

@@ -45,7 +45,7 @@ async function open<Call extends string>(folders: Record<string, SpecNode[]>, at
   server = serve({
     'GET /specs/tree': aTree(folders, roadmaps),
     'GET /comments': { threads: [] },
-    'GET /graph': { nodes: [], edges: [], critical_path: [], blocked: [] },
+    'GET /graph': { nodes: [], edges: [], blocked: [] },
     'GET /specs/stale-candidates': { candidates: [] },
     'GET /explorer/task-prompts': [],
     'GET /explorer/file': (_b: never, url: URL) => {
@@ -861,9 +861,9 @@ describe('the views', () => {
   const drawn = (name: string) => [...control(name).querySelectorAll('rect[fill]')].map((r) => r.getAttribute('fill')).sort();
 
   it('are drawn with the specs, and the map with the tasks too', async () => {
-    const node = (kind: 'spec' | 'task', ref: string, status: string): GraphNode => ({ id: `${kind}:${ref}`, kind, ref, label: ref, status, depth: 0 });
+    const node = (kind: 'spec' | 'task', ref: string, status: string): GraphNode => ({ id: `${kind}:${ref}`, kind, ref, label: ref, status });
     await open({ [WS]: [aSpec('specs/a.md', { title: 'Alpha', status: 'validated' }), aSpec('specs/b.md', { title: 'Beta', status: 'complete' }), aSpec('specs/c.md', { status: 'archived' })] }, '/plan', {
-      'GET /graph': { nodes: [node('spec', 'specs/a.md', 'validated'), node('spec', 'specs/b.md', 'complete'), node('task', 't1', 'waiting'), node('task', 't2', 'done')], edges: [{ from: 'spec:specs/a.md', to: 'task:t1', kind: 'dispatch' }], critical_path: [], blocked: [] },
+      'GET /graph': { nodes: [node('spec', 'specs/a.md', 'validated'), node('spec', 'specs/b.md', 'complete'), node('task', 't1', 'waiting'), node('task', 't2', 'done')], edges: [{ from: 'spec:specs/a.md', to: 'task:t1', kind: 'dispatch' }], blocked: [] },
     });
     // The graph is loaded for the drawing, once somebody looks at it.
     const asked = server.sent('GET /graph').length;

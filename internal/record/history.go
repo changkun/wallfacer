@@ -34,7 +34,7 @@ type Change struct {
 	Pull     int       `json:"pull"` // the number of the pull request, or 0
 	// Kind is what the commits say they are: a feature when one of them is, or else what the
 	// last one says. Breaking is true when one of them says that others have to follow.
-	Kind     string `json:"kind"`
+	Kind     string `json:"-"`
 	Breaking bool   `json:"breaking"`
 	// Entries has one record for each task in it, and is empty when nobody says who
 	// accepted the change.

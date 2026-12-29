@@ -204,11 +204,6 @@ var Routes = []Route{
 	// --- Routines ---
 
 	{
-		Method: http.MethodGet, Pattern: InWorkspace + "/routines", Name: "ListRoutines",
-		Description: "List routine task cards with their schedules and next-run times.",
-		Tags:        []string{"routines"},
-	},
-	{
 		Method: http.MethodGet, Pattern: InWorkspace + "/routines/runs", Name: "ListRoutineRuns",
 		Description: "List the runs of all routines between two times: the first of each day, for one that runs several times a day.",
 		Tags:        []string{"routines"},
@@ -316,7 +311,7 @@ var Routes = []Route{
 	},
 	{
 		Method: http.MethodGet, Pattern: InWorkspace + "/graph", Name: "GetGraph",
-		Description: "Get the unified spec+task dependency graph (nodes, typed edges, critical path, blocked set) for the Map.",
+		Description: "Get the unified spec+task dependency graph (nodes, typed edges, blocked set) for the Map.",
 		Tags:        []string{"specs", "tasks"},
 	},
 	{

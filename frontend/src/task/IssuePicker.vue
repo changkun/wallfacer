@@ -1,6 +1,8 @@
 <script setup lang="ts">
-// Begins a task with an issue of a tracker: a list of the open ones, or any that the person
-// names. What is written in it goes into the prompt, where they read it before an agent does.
+// Begins a task with an issue of a tracker: a row of the sheet with a list of the open ones, or any
+// that the person names. What is written in it goes into the prompt, where they read it before an
+// agent does. The row is there while somebody chooses, and where the address of one is all that is
+// written.
 import { computed, ref } from 'vue';
 import { RouterLink } from 'vue-router';
 import type { IssueList, TaskAbout } from '../api/types.gen';
@@ -9,7 +11,6 @@ import { call } from '../stores/call';
 import { useOpenWorkspaceStore } from '../stores/openWorkspace';
 import { useAction } from '../ui/action';
 import AppIcon from '../ui/AppIcon.vue';
-import { useIsAtFoot } from '../ui/foot';
 import LoadState from '../ui/LoadState.vue';
 import LogoMark from '../ui/LogoMark.vue';
 import { useResource } from '../ui/resource';
@@ -27,8 +28,7 @@ function show() {
   taking.clearError();
   open.value = true;
 }
-/** There it is one of what the field can add, and is opened by whoever draws that menu. */
-const atFoot = useIsAtFoot();
+// One of what the text can have, so it is opened by whoever draws that menu.
 defineExpose({ show });
 const words = ref('');
 const anchor = ref<HTMLElement | null>(null);
@@ -54,11 +54,12 @@ const pasted = computed(() => addressIn(prompt.value, places.value));
 </script>
 
 <template>
-  <span ref="anchor" class="issue-picker">
-    <button v-if="pasted" type="button" class="btn quiet" aria-label="Import issue" :disabled="taking.busy()" @click="taking.run(pasted)">{{ taking.busy() ? 'Loading…' : 'Import' }}</button>
-    <button v-else-if="!atFoot" type="button" class="btn quiet" aria-label="From issue" aria-haspopup="listbox" :aria-expanded="open" @click="open ? open = false : show()"><AppIcon name="issue" :size="14" /> Issue</button>
-  </span>
-  <p v-if="taking.error.value && !open" class="issue-picker__error" role="alert">{{ taking.error.value }}</p>
+  <div v-if="open || pasted" ref="anchor" class="option">
+    <span class="option__name" aria-hidden="true">Issue</span>
+    <button v-if="pasted" type="button" class="btn quiet at-edge" aria-label="Import issue" :disabled="taking.busy()" @click="taking.run(pasted)">{{ taking.busy() ? 'Loading…' : 'Import' }}</button>
+    <span v-else class="option__value issue-picker__none">None</span>
+  </div>
+  <p v-if="taking.error.value && !open" class="sheet-error" role="alert">{{ taking.error.value }}</p>
   <SearchList v-model:open="open" v-model:words="words" wide :anchor="anchor" :items="found" label="Find an issue" placeholder="Search, #123 or link" list-label="Issues" @choose="taking.run($event.key)">
     <template #row="{ item }">
       <span class="issue-list__name">{{ item.name }}</span>
@@ -85,8 +86,8 @@ const pasted = computed(() => addressIn(prompt.value, places.value));
 </template>
 
 <style scoped>
-.issue-picker {
-  display: inline-flex;
+.issue-picker__none {
+  color: var(--ink-3);
 }
 .issue-picker__error {
   margin: 0;

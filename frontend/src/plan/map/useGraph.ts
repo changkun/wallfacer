@@ -34,6 +34,6 @@ export function useGraph(archived: Ref<boolean> = ref(false), wanted: Ref<boolea
     const task = tasks.find(node.ref);
     return { status: task?.kind === 'routine' ? 'routine' : undefined, waits: !!task && needsPerson(task) };
   }
-  const graph = computed(() => graphOf(answer.data.value ?? { nodes: [], edges: [], critical_path: [], blocked: [] }, know));
+  const graph = computed(() => graphOf(answer.data.value ?? { nodes: [], edges: [], blocked: [] }, know));
   return { answer, graph };
 }

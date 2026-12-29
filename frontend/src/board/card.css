@@ -136,6 +136,10 @@ button.task-card__tag:hover {
   position: relative;
   z-index: 1; /* above the link */
 }
+/* Its picture stands on the edge of the card's text, below the logo in the corner. */
+.task-card:not(.task-card--row) .task-card__step--icon {
+  margin-right: -4px;
+}
 
 .task-card--row .task-card__excerpt {
   flex: 0 100 auto;

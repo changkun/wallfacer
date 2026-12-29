@@ -1,10 +1,8 @@
-// What a person puts on the schedule, as the form holds it, and what is sent for
-// it. An event can have things happen at it; a task is a task with a start time, or a
-// routine when it is to be done again and again.
+// An event that a person puts on the schedule or changes, as the form holds it, and what is
+// sent for it.
 import type { Daily, EditableEvent, EventPlan } from '../api/types';
 import { addDays, dateField, dayNamedBy, timeField, withOffset, zoneHere } from '../lib/days';
 import { instant } from '../lib/format';
-import type { BodyOf } from '../stores/call';
 import { OWN } from './entries';
 import type { Steps } from './PlanSteps.vue';
 import { NO_REMINDER, usualReminder } from './reminders';
@@ -13,8 +11,6 @@ export interface EntryForm {
   /** The one into which an event goes. */
   calendar: string;
   title: string;
-  /** Something that takes place, or work for an agent. */
-  kind: 'event' | 'task';
   /** "2026-12-25" */
   day: string;
   lastDay: string;
@@ -34,9 +30,6 @@ export interface EntryForm {
   remind: number;
   /** What Wallfacer does at the event besides. */
   steps: Steps;
-  prompt: string;
-  /** The short name of the workflow, or '' for that of the workspace. */
-  workflow: string;
 }
 
 const HOUR = 3_600_000;
@@ -46,8 +39,8 @@ const DAY = 24 * HOUR;
 export function emptyEntry(now: number, at?: number, calendar = OWN): EntryForm {
   const start = at ?? new Date(now + HOUR).setMinutes(0, 0, 0);
   return {
-    calendar, title: '', kind: 'event', day: dateField(start), lastDay: dateField(start), allDay: false, from: timeField(start), to: timeField(start + HOUR), moreDays: 0,
-    again: false, days: [], until: '', place: '', text: '', remind: usualReminder(false), steps: {}, prompt: '', workflow: '',
+    calendar, title: '', day: dateField(start), lastDay: dateField(start), allDay: false, from: timeField(start), to: timeField(start + HOUR), moreDays: 0,
+    again: false, days: [], until: '', place: '', text: '', remind: usualReminder(false), steps: {},
   };
 }
 
@@ -90,13 +83,12 @@ export function endOf(form: EntryForm): number {
   return addDays(end, form.moreDays + Number(end < at(form.day, form.from)));
 }
 
-/** When what the form describes takes place at first: again and again, on the first of its days, and a routine from now on. */
-export function firstTime(form: EntryForm, now: number): number {
-  const work = form.kind === 'task';
-  const start = at(work && form.again ? dateField(now) : form.day, form.allDay && !work ? '00:00' : form.from);
+/** When the event takes place at first: again and again, on the first of its days. */
+export function firstTime(form: EntryForm): number {
+  const start = at(form.day, form.allDay ? '00:00' : form.from);
   if (!form.again) return start;
   const times = Array.from({ length: 8 }, (_, i) => addDays(start, i));
-  return times.find((ms) => (!form.days.length || form.days.includes(new Date(ms).getDay())) && (!work || ms > now)) ?? start;
+  return times.find((ms) => !form.days.length || form.days.includes(new Date(ms).getDay())) ?? start;
 }
 
 /** Whether an event of some hours ends on another day than that on which it begins. */
@@ -114,13 +106,11 @@ const daily = (form: EntryForm, time: string): Daily => ({ at: time, days: form.
 
 /** Why the form cannot be sent yet, or ''. */
 export function problemOfEntry(form: EntryForm, now: number): string {
-  const task = form.kind === 'task';
   if (!form.title.trim()) return 'Enter a title.';
-  if (!form.day || (!form.allDay && !form.from) || (!task && !form.allDay && !form.to)) return 'Choose a date and time.';
-  if (task ? !form.prompt.trim() : !isOver(form, now) && form.steps.task?.trim() === '') return 'Describe the task.';
-  if (task && !form.again && at(form.day, form.from) < now) return 'Choose a time in the future.';
-  if (!task && form.allDay && !form.again && form.lastDay < form.day) return 'The end date is before the start date.';
-  if (!task && form.again && form.until && form.until < form.day) return 'The end is before the start.';
+  if (!form.day || (!form.allDay && !(form.from && form.to))) return 'Choose a date and time.';
+  if (!isOver(form, now) && form.steps.task?.trim() === '') return 'Describe the task.';
+  if (form.allDay && !form.again && form.lastDay < form.day) return 'The end date is before the start date.';
+  if (form.again && form.until && form.until < form.day) return 'The end is before the start.';
   return '';
 }
 
@@ -152,14 +142,4 @@ function newTimes(form: EntryForm): Pick<EditableEvent, 'start' | 'end' | 'all_d
     start: withOffset(at(form.day, form.from)), end: withOffset(endOf(form)),
     ...(form.again ? { repeat: daily(form, form.from) } : {}),
   };
-}
-
-/** Work that is done once. */
-export function taskOf(form: EntryForm): BodyOf<'POST /tasks'> {
-  return { title: form.title.trim(), prompt: form.prompt.trim(), ...form.workflow && { flow: form.workflow }, scheduled_at: withOffset(at(form.day, form.from)) };
-}
-
-/** Work that is done again and again. */
-export function routineOf(form: EntryForm): BodyOf<'POST /routines'> {
-  return { title: form.title.trim(), prompt: form.prompt.trim(), ...form.workflow && { spawn_flow: form.workflow }, daily: daily(form, form.from) };
 }

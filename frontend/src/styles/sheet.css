@@ -1,0 +1,107 @@
+/* --- What is written on one sheet ---
+   The field in which somebody writes, the line that belongs to it, and a row for each thing
+   that is set. A phone has them the other way round: the field is at the foot, within reach of
+   the thumb and on the keyboard, and what is set stands above it. See AppDialog paper. */
+.sheet {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  font-size: var(--fs-base);
+}
+.sheet-write {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.sheet > .under-field {
+  gap: 0;
+}
+
+/* A row for each value: the names below the text of the field, and the values under each
+   other. A row that opens something is pressed anywhere on it. */
+.options {
+  display: flex;
+  flex-direction: column;
+  margin-top: 4px;
+}
+.options:empty {
+  display: none;
+}
+.option {
+  display: flex;
+  align-items: center;
+  box-sizing: border-box;
+  width: 100%;
+  min-height: var(--h-control);
+  padding: 0 12px;
+  border-radius: var(--r-sm);
+  color: var(--ink);
+  font-size: var(--fs-base);
+  text-align: left;
+}
+.option__name {
+  flex: none;
+  width: 116px;
+  color: var(--ink-3);
+}
+.option__value {
+  flex: 1;
+  min-width: 0;
+}
+/* Several lines, whose first stands beside the name. */
+.option--lines {
+  align-items: flex-start;
+}
+.option--lines > .option__name {
+  line-height: var(--h-control);
+}
+/* In a row, a text is a value like the others, and the row shows that it is being typed. */
+.option:hover:has(textarea, input[type="text"], .md-field),
+.option:focus-within:has(textarea, input[type="text"], .md-field) {
+  background: var(--bg-hover);
+}
+/* The row is what is pressed and seen; a field in it is only its value. */
+.option .field,
+.option .field:focus {
+  height: auto;
+  min-height: var(--h-control);
+  padding: 0;
+  border: none;
+  background: none;
+  box-shadow: none;
+}
+
+/* What went wrong stands above the button that was pressed. */
+.sheet-error {
+  margin: 6px 0;
+  color: var(--err-ink);
+}
+.sheet-error:empty {
+  display: none;
+}
+@media (max-width: 720px) {
+  .sheet > :is(.options, .under-field) {
+    margin-inline: -8px;
+  }
+  .sheet > .under-field,
+  .sheet > .sheet-error {
+    order: 1;
+  }
+  .sheet-write {
+    position: sticky;
+    bottom: 0;
+    z-index: 1;
+    order: 2;
+    margin: auto -8px 0;
+    padding: 4px 0 calc(12px + var(--foot-room));
+    background: var(--bg-card);
+  }
+  .sheet-write::before {
+    content: "";
+    position: absolute;
+    inset: -16px 0 100%;
+    background: linear-gradient(transparent, var(--bg-card));
+    pointer-events: none;
+  }
+}

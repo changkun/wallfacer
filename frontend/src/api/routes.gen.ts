@@ -115,7 +115,6 @@ import type {
   ReviewVerdict,
   Role,
   Routine,
-  RoutineList,
   RoutineRuns,
   RoutineTriggered,
   RuleExcuse,
@@ -438,10 +437,6 @@ export interface Routes {
     };
     answer: null;
   };
-  /** List routine task cards with their schedules and next-run times. */
-  'GET /routines': {
-    answer: RoutineList;
-  };
   /** List the runs of all routines between two times: the first of each day, for one that runs several times a day. */
   'GET /routines/runs': {
     answer: RoutineRuns;
@@ -593,7 +588,7 @@ export interface Routes {
   'GET /specs/tree': {
     answer: SpecTree;
   };
-  /** Get the unified spec+task dependency graph (nodes, typed edges, critical path, blocked set) for the Map. */
+  /** Get the unified spec+task dependency graph (nodes, typed edges, blocked set) for the Map. */
   'GET /graph': {
     answer: Graph;
   };

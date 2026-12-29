@@ -2,7 +2,6 @@
 // Writes a task for the board of a team, on the page of its server. Closing keeps what was
 // written for the next time.
 import { computed, ref } from 'vue';
-import { PHONE, useMedia } from '../lib/useSize';
 import { useAction } from '../ui/action';
 import AppDialog from '../ui/AppDialog.vue';
 import BeginButton from '../task/BeginButton.vue';
@@ -14,7 +13,6 @@ import WhoField from './WhoField.vue';
 const props = defineProps<{ board: TeamBoard; open: boolean }>();
 const emit = defineEmits<{ close: [] }>();
 
-const phone = useMedia(PHONE);
 const drafts = useTeamDraftStore();
 const draft = computed(() => drafts.of(props.board.view.board.id));
 const fields = ref<InstanceType<typeof TeamTaskFields> | null>(null);
@@ -30,23 +28,11 @@ async function add() {
 </script>
 
 <template>
-  <AppDialog :open="open" title="New task" size="wide" sheet :initial-focus="() => fields?.element()" @close="emit('close')">
-    <TeamTaskFields ref="fields" v-model="draft.text" :board="board" at-foot @submit="add">
+  <AppDialog :open="open" title="New task" size="wide" sheet paper :initial-focus="() => fields?.element()" @close="emit('close')">
+    <TeamTaskFields ref="fields" v-model="draft.text" :board="board" @submit="add">
       <template #who><WhoField v-model="draft.who" :board="board" /></template>
-      <template #error><p class="new-team-task__error" role="alert">{{ adding.error.value }}</p></template>
+      <template #error><p class="sheet-error" role="alert">{{ adding.error.value }}</p></template>
       <template #send><BeginButton :problem="problem" :busy="adding.busy()" @click="add" /></template>
     </TeamTaskFields>
-    <template v-if="!phone" #foot>
-      <p class="new-team-task__error" role="alert">{{ adding.error.value }}</p>
-      <BeginButton :problem="problem" :busy="adding.busy()" @click="add" />
-    </template>
   </AppDialog>
 </template>
-
-<style scoped>
-.new-team-task__error {
-  flex: 1;
-  margin: 0;
-  color: var(--err-ink);
-}
-</style>
