@@ -11,7 +11,8 @@ const choices = { [TOOLS]: shared(getStored(TOOLS)), [QUIET]: shared(getStored(Q
 <script setup lang="ts">
 // A field for Markdown. It looks as it reads while it is written, and what it holds
 // is the text as typed. The row of tools above it can be put away, and a small field
-// has it only when it is asked for.
+// has it only when it is asked for. A text that is a page of its own has everything above it,
+// as its end can be far away.
 //
 // At the foot of a phone (AtFoot) it is one line while nobody writes: what can be added at its
 // left, and at its right what speaks or sends. It grows with the text.
@@ -25,9 +26,12 @@ import { useDictationStore } from '../dictation';
 import { useIsAtFoot } from '../foot';
 import { usePlace } from '../place';
 import { stateOf } from './editor';
+import { setParts, type Part } from './parts';
 import FormatBar from './FormatBar.vue';
 import { formatsAt, toggle, type Format } from './formats';
 import SpeakButton from './SpeakButton.vue';
+import SuggestionList from './SuggestionList.vue';
+import ToolsButton from './ToolsButton.vue';
 import { useSuggestions, type Source } from './useSuggestions';
 
 const props = withDefaults(defineProps<{
@@ -48,7 +52,11 @@ const props = withDefaults(defineProps<{
   adds?: MenuItem[];
   /** Without a frame: the text is what the window around it is for, and takes the room in it. */
   bare?: boolean;
-}>(), { placeholder: undefined, rows: 3, sources: () => [], adds: () => [] });
+  /** Entries of a list in the text that the screen draws itself, in the slot of that name. */
+  parts?: Part[];
+  /** The heading below which one stands whose entry is not in the text. */
+  partsUnder?: string;
+}>(), { placeholder: undefined, rows: 3, sources: () => [], adds: () => [], parts: () => [], partsUnder: '' });
 const emit = defineEmits<{
   'update:modelValue': [string];
   /** Before the field uses the key. It does not when the default is prevented. */
@@ -62,11 +70,13 @@ defineSlots<{
   under?: () => unknown;
   /** At the foot of a phone, what stands in place of the microphone while nobody writes. */
   rest?: () => unknown;
+  part?: (props: { id: string }) => unknown;
 }>();
 
 const box = ref<HTMLElement | null>(null);
 const host = ref<HTMLElement | null>(null);
-const list = ref<HTMLElement | null>(null);
+const suggestions = ref<InstanceType<typeof SuggestionList> | null>(null);
+const list = computed(() => suggestions.value?.$el as HTMLElement | undefined ?? null);
 const speaker = ref<InstanceType<typeof SpeakButton> | null>(null);
 const dictation = useDictationStore();
 const listId = useId();
@@ -82,10 +92,6 @@ const menu = useSuggestions(() => props.sources, (from, to, { insert, select }) 
 });
 const { open, items, activeIndex, error } = menu;
 const place = usePlace(box, list, () => open.value, { matchWidth: true, maxHeight: 260 });
-watch(activeIndex, async (i) => {
-  await nextTick();
-  list.value?.children[i]?.scrollIntoView({ block: 'nearest' });
-});
 watch(open, (now) => {
   if (now) view.contentDOM.setAttribute('aria-controls', listId);
   else view.contentDOM.removeAttribute('aria-controls');
@@ -101,8 +107,15 @@ function onKeydown(e: KeyboardEvent): boolean {
   emit('keydown', e);
   return e.defaultPrevented;
 }
+const hosts = new Map<string, HTMLElement>();
+function hostOf(id: string) {
+  const host = hosts.get(id) ?? Object.assign(document.createElement('div'), { className: 'md-part' });
+  hosts.set(id, host);
+  return host;
+}
+const partsNow = () => ({ list: props.parts, heading: props.partsUnder, host: hostOf });
 const fresh = (focused: boolean) => stateOf(props.modelValue, focused, {
-  label: props.label, placeholder: props.placeholder, onKeydown, onUpdate, onBlur: menu.close,
+  label: props.label, placeholder: props.placeholder, parts: partsNow(), onKeydown, onUpdate, onBlur: menu.close,
 });
 
 onMounted(() => {
@@ -128,6 +141,7 @@ watch(() => props.modelValue, (to) => {
   else begin();
 });
 watch(() => [props.label, props.placeholder], begin);
+watch(() => props.parts, () => view.dispatch({ effects: setParts.of(partsNow()) }));
 
 function use(format: Format) {
   toggle(format)(view);
@@ -183,6 +197,8 @@ const chosen = choices[kept];
 const wanted = computed(() => (chosen.value ? chosen.value !== 'off' : !props.quiet && !onPhone.value));
 // Whoever is speaking has to see it, and how to stop.
 const oneLine = computed(() => props.line && !atFoot.value && !speaker.value?.busy);
+/** A text that is a page of its own. */
+const onTop = computed(() => props.bare && !props.quiet && !atFoot.value);
 const isSmall = computed(() => props.small && !atFoot.value);
 const tools = computed(() => !oneLine.value && !resting.value && (isSmall.value ? asked.value : wanted.value));
 function showTools() {
@@ -203,29 +219,27 @@ defineExpose({ focus: () => view.focus(), element: () => view.contentDOM });
     :class="{ 'md-field--small': isSmall, 'md-field--line': oneLine, 'md-field--bare': bare && !atFoot, 'md-field--foot': atFoot, 'md-field--writing': atFoot && !resting, 'md-field--resting': resting }"
     @keydown.esc.capture="giveUpSpeaking" @focusout="onFocusout" @mousedown="keepWriting"
   >
-    <FormatBar v-if="tools" class="md-field__tools" :on="formats" @use="use" />
+    <div v-if="onTop" class="md-field__top">
+      <FormatBar v-if="tools" :on="formats" @use="use" />
+      <SpeakButton v-if="dictation.listen" ref="speaker" @text="say" />
+      <ToolsButton :on="tools" @press="showTools" />
+    </div>
+    <FormatBar v-else-if="tools" class="md-field__tools" :on="formats" @use="use" />
     <AppMenu v-if="atFoot && more.length" :items="more" label="Add" icon="add" align="start" button-class="icon-btn md-field__add" @select="add" />
     <div ref="host" class="md-field__text" :style="{ '--rows': rows }" @focusin="focused = true" />
     <div class="md-field__under"><slot name="under" /></div>
-    <div class="prompt-box__bar">
+    <div v-if="!onTop || sources.length || $slots.default" class="prompt-box__bar">
       <template v-if="!oneLine">
-        <button v-if="!resting" type="button" class="icon-btn sm md-field__format" :class="{ on: tools }" aria-label="Formatting" :aria-pressed="tools" :title="tools ? 'Hide formatting' : 'Show formatting'" @mousedown.prevent @click="showTools"><AppIcon name="text-style" :size="16" /></button>
+        <ToolsButton v-if="!resting && !onTop" class="md-field__format" :on="tools" @press="showTools" />
         <template v-if="!atFoot"><button v-for="source in sources" :key="source.sign" type="button" class="icon-btn sm" :aria-label="source.name" :title="`${source.name} (${source.sign})`" @mousedown.prevent @click="type(source)"><AppIcon :name="source.icon" :size="15" /></button></template>
         <slot v-if="resting && $slots.rest" name="rest" />
-        <span v-else-if="dictation.listen" class="md-field__speak"><SpeakButton ref="speaker" @text="say" /></span>
+        <span v-else-if="dictation.listen && !onTop" class="md-field__speak"><SpeakButton ref="speaker" @text="say" /></span>
       </template>
       <slot :resting="resting" />
     </div>
+    <Teleport v-for="p in parts" :key="p.id" :to="hostOf(p.id)"><slot name="part" :id="p.id" /></Teleport>
     <Teleport to="body">
-      <ul v-if="open" :id="listId" ref="list" class="suggestions" role="listbox" aria-label="Suggestions" :style="place">
-        <li v-if="error" class="suggestions__error" role="alert">{{ error }}</li>
-        <template v-else>
-          <li
-            v-for="(item, i) in items" :key="item.insert" role="option" :class="{ at: i === activeIndex }"
-            :aria-selected="i === activeIndex" @mousedown.prevent="menu.choose(item)" @pointermove="activeIndex = i"
-          ><b>{{ item.label }}</b> <span>{{ item.hint }}</span></li>
-        </template>
-      </ul>
+      <SuggestionList v-if="open" :id="listId" ref="suggestions" v-model:at="activeIndex" :items="items" :error="error" :style="place" @choose="menu.choose" />
     </Teleport>
   </div>
 </template>
@@ -243,6 +257,18 @@ defineExpose({ focus: () => view.focus(), element: () => view.contentDOM });
 }
 .md-field__tools {
   padding: 8px 8px 0;
+}
+.md-field__top {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 2px;
+  min-height: 30px;
+  margin-inline: -5px;
+}
+.md-field__top > :deep(.format-bar) {
+  flex: 1;
+  min-width: 0;
 }
 .md-field--small > .md-field__tools {
   padding: 5px 5px 0;
@@ -333,49 +359,6 @@ defineExpose({ focus: () => view.focus(), element: () => view.contentDOM });
   .md-field--bare {
     --md-max: none;
   }
-}
-.suggestions {
-  z-index: var(--z-layer);
-  margin: 0;
-  padding: 4px;
-  overflow-y: auto;
-  overscroll-behavior-y: contain;
-  list-style: none;
-  background: var(--bg-card);
-  border: 1px solid var(--rule);
-  border-radius: var(--r-lg);
-  box-shadow: var(--sh-pop);
-}
-.suggestions > li {
-  min-height: var(--touch);
-  display: flex;
-  gap: 10px;
-  padding: 6px 10px;
-  border-radius: var(--r-sm);
-  font-size: var(--fs-base);
-  cursor: pointer;
-}
-.suggestions > li.at {
-  background: var(--bg-active);
-}
-.suggestions b {
-  flex: none;
-  max-width: 50%;
-  overflow: hidden;
-  font-weight: var(--fw-medium);
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-.suggestions span {
-  min-width: 0;
-  overflow: hidden;
-  color: var(--ink-3);
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-.suggestions > .suggestions__error {
-  color: var(--err-ink);
-  cursor: default;
 }
 </style>
 <style scoped src="./foot-field.css"></style>

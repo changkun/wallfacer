@@ -193,7 +193,7 @@ describe('while it is recorded', () => {
     await browser.hears(4, { me: 100, others: 200 });
     expect(server.got).toEqual([]);
     await browser.hears(8, { me: 100, others: 200 });
-    expect(wordsOf(line()!)).toBe('0:12PlanningStop');
+    expect(wordsOf(line()!)).toBe('0:12Stop');
     expect(says()).not.toContain('in another window');
     await press('Stop');
     expect(line()).toBeNull();
@@ -221,11 +221,12 @@ describe('while it is recorded', () => {
     expect(router.currentRoute.value.path).toBe(HERE);
   });
 
-  it('shows the title that the note gets while it is recorded', async () => {
-    await open({}, { title: '', name: 'Recording of Dec 21, 10:00' });
+  it('shows the title that the note gets while it is recorded, on every page but its own', async () => {
+    const { router } = await open({}, { title: '', name: 'Recording of Dec 21, 10:00' });
     await begin();
-    expect(wordsOf(line()!)).toContain('Recording of Dec 21, 10:00');
+    expect(wordsOf(line()!)).not.toContain('Recording of');
     await fill(field('Title'), 'Retro');
+    await router.push('/notes');
     await vi.waitFor(() => expect(wordsOf(line()!)).toContain('Retro'), { timeout: 5000 });
   });
 
@@ -239,7 +240,7 @@ describe('while it is recorded', () => {
     await router.push(HERE);
     await settle();
     await fill(field('Title'), 'Retro');
-    await vi.waitFor(() => expect(says()).toContain('Saved'), { timeout: 5000 });
+    await vi.waitFor(() => expect(server.all.sent(`PUT ${HERE}`)).toHaveLength(1), { timeout: 5000 });
     expect(wordsOf(line()!)).toContain('Planning');
   });
 

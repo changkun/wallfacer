@@ -69,7 +69,7 @@ test('a pull request of somebody else opens for a review', async () => {
 
 test('the page begins with how much is ready to release, in tasks, and the work is below', async () => {
   await open(aPage());
-  expect(heading()).toBe('1 task ready to release');
+  expect(heading()).toBe('1 task to release');
   expect(document.querySelector('h1')!.title).toBe('6 commits since v0.7.0');
   expect(about()).toMatch(/^Last release v0\.7\.0, Oct 2/);
   expect(control('Release…').classList).not.toContain('ghost');
@@ -87,16 +87,20 @@ test('the heading fits what there is to release', async () => {
   };
   const [logo, typo] = aRepository().waiting;
   const last = expect.stringMatching(/^Last release v0\.7\.0, Oct 2/);
-  expect(await shown({ waiting: [], waiting_total: 0 })).toEqual(['Everything is released', last]);
+  const nothing = expect.stringMatching(/^Nothing to release · Last release v0\.7\.0, Oct 2/);
+  expect(await shown({ waiting: [], waiting_total: 0 })).toEqual([nothing, nothing]); // one line, and no heading above it
+  expect(document.querySelector('.standing')).toBeNull();
   expect(tabs()).toEqual(['Releases', 'Setup']);
   expect(() => control('Release…')).toThrow();
-  expect(await shown({ releases: [], next: [] })).toEqual(['1 task ready to release', 'No release yet']);
+  expect(await shown({ releases: [], next: [] })).toEqual(['1 task to release', 'No release yet']);
   expect(await shown({ releasable: '' })).toEqual(['2 tasks not released', 'No commit after v0.7.0 has passed its checks.']);
+  // The commit that passed is older than what the page has.
+  expect(await shown({ releasable: commit(9) })).toEqual(['2 tasks not released', last]);
   expect(await shown({ by_tag: false })).toEqual(['2 tasks not released', last]);
   expect(() => control('Release…')).toThrow();
   // A task that landed twice is one, and what no task has made is only known in commits.
-  expect(await shown({ waiting: [logo!, { ...logo!, commit: commit(4), came_with: commit(4) }], releasable: logo!.commit })).toEqual(['1 task ready to release', last]);
-  expect(await shown({ waiting: [typo!], waiting_total: 1 })).toEqual(['1 commit ready to release', last]);
+  expect(await shown({ waiting: [logo!, { ...logo!, commit: commit(4), came_with: commit(4) }], releasable: logo!.commit })).toEqual(['1 task to release', last]);
+  expect(await shown({ waiting: [typo!], waiting_total: 1 })).toEqual(['1 commit to release', last]);
 });
 
 test('a repository without releases has its commits and no number', async () => {
@@ -237,7 +241,7 @@ test('of several repositories one is shown, and the address names it', async () 
   }));
   const chosen = () => textsIn(part('Repositories').querySelector('[aria-current="true"]')!);
   // Without a choice it is the one that has something to release.
-  expect([chosen(), heading()]).toEqual(['tally Checks on main passed 2 tasks', '1 task ready to release']);
+  expect([chosen(), heading()]).toEqual(['tally Checks on main passed 2 tasks', '1 task to release']);
   expect(rows('Pending')).toEqual(['queued Pushing']);
   await press(/^web/);
   expect(router.currentRoute.value.query.repository).toBe('web');

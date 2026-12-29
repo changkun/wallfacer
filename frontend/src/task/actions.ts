@@ -61,8 +61,8 @@ export const TASK_ACTIONS: Record<Exclude<TaskAction, 'done'>, Named> = {
   'take-back': { label: 'Revert', icon: 'back' },
   'hand-over': { label: 'Assign…', icon: 'team' },
   'run-now': { label: 'Run', icon: 'play', title: 'Run now' },
-  pause: { label: 'Pause', icon: 'pause', title: 'Pause the schedule' },
-  unpause: { label: 'Resume', icon: 'routines', title: 'Resume the schedule' },
+  pause: { label: 'Pause', icon: 'pause' },
+  unpause: { label: 'Resume', icon: 'routines' },
   cancel: { label: 'Cancel', icon: 'close', danger: true },
   delete: { label: 'Delete', icon: 'trash', danger: true },
 };
@@ -238,7 +238,7 @@ export function useTaskActions() {
   }
 
   const shown = (task: Task, body: BodyOf<'PATCH /tasks/{id}'>) => tasks.send(task.id, call('PATCH /tasks/{id}', { id: task.id, body }));
-  const perform = async (task: Task, what: TaskAction, said: Said): Promise<unknown> => {
+  const perform = async (task: Task, what: Exclude<TaskAction, 'run-now' | 'pause' | 'unpause'>, said: Said): Promise<unknown> => {
     switch (what) {
       case 'plan': return router.push({ path: '/plan', query: { task: task.id } });
       case 'edit':

@@ -32,8 +32,9 @@ export interface Answer {
 }
 
 export function answerOf(r: Repository): Answer {
-  if (!r.waiting_total) return { text: 'Everything is released', done: true };
+  if (!r.waiting_total) return { text: 'Nothing to release', done: true };
   const hint = `${count(r.waiting_total)} ${r.waiting_total === 1 ? 'commit' : 'commits'} since ${r.releases[0]?.tag ?? 'the beginning'}`;
-  if (r.by_tag && r.releasable && !whyNot(r)) return { text: `${amountOf(included(r, r.releasable))} ready to release`, hint };
+  const ready = r.by_tag && !whyNot(r) ? included(r, r.releasable) : [];
+  if (ready.length) return { text: `${amountOf(ready)} to release`, hint };
   return { text: `${amountOf(r.waiting)} not released`, hint };
 }
