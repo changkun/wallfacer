@@ -391,6 +391,9 @@ before you merge it.
   them, and **Try** starts a task and shows how each agent does. See
   [Agents and workflows](https://github.com/changkun/wallfacer/blob/main/docs/guide/agent-graph.md).
 
+- **A new agent can begin with a template or with Blank.** **Generate** writes one from a
+  sentence about its purpose.
+
 - **An agent can send the work back** to an earlier one, up to 10 times.
 
 - **Every agent gets the task and the answers of all agents before it**, unless you limit that.
@@ -430,19 +433,16 @@ before you merge it.
 ### Notes and schedule
 
 - **A recording becomes a note by itself.** After **Stop**, it is transcribed and summarized
-  without another press. One made before transcription was set up follows once it is, and what
-  you type can be summarized meanwhile.
+  without another press. One made before transcription was set up follows once it is.
 
 - **What there is to do is in the note.** **Task** or **Spec** at the end of an entry makes one
   of it, and the entry then shows its state.
 
-- **A note that is still empty when you leave it is deleted.**
+- **The week fits the window** and shows every run of a routine as a small icon.
 
-- **The week fits the window without scrolling**, and shows every run of a routine as a small
-  icon.
-
-- **A routine is written in the window of a new task**, with **Repeat**. The list of routines
-  shows what the last run brought, and has **Run**, **Pause** and **Edit** in a menu.
+- **A routine is written in the window of a new task**, with **Repeat**. The menu of its card
+  has **Run**, **Pause** and **Edit**. The list of routines shows what each last run brought,
+  and three examples while it is empty.
 
 ### On a phone
 
