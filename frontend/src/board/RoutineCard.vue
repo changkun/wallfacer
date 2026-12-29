@@ -55,6 +55,7 @@ function onKeydown(e: KeyboardEvent) {
 
 <template>
   <CardFrame
+    class="routine-card" :class="{ 'routine-card--row': row }"
     :to="taskLink(task.id)" :name="name" :status="task.status" icon="routines" :row="row" :in-column="inColumn" :notes="notes" :data-task="task.id" @keydown="onKeydown"
   >
     <MarkedText :text="name" :words="board.asked.words" />
@@ -75,6 +76,20 @@ function onKeydown(e: KeyboardEvent) {
 
 <style scoped src="./card.css"></style>
 <style scoped>
+/* What it says and its switch are in one line where there is room. */
+.routine-card:not(.routine-card--row) {
+  flex-flow: row wrap;
+  align-items: center;
+}
+.routine-card:not(.routine-card--row) :deep(.task-card__title) {
+  flex: 0 0 100%;
+}
+.routine-card:not(.routine-card--row) :deep(.task-card__state) {
+  flex: 1 1 auto;
+}
+.routine-card:not(.routine-card--row) :deep(.task-card__foot) {
+  margin-left: auto;
+}
 .routine-card__controls {
   position: relative; /* above the link */
   z-index: 1;

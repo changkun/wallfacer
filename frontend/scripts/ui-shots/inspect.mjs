@@ -95,7 +95,8 @@ export function inspect({ foreign }) {
     const range = document.createRange(); range.selectNodeContents(row);
     const lines = [...range.getClientRects()].filter((r) => r.height > 0 && r.height < 30);
     const oneLine = lines.length && Math.max(...lines.map((r) => r.top)) < Math.min(...lines.map((r) => r.bottom));
-    if (oneLine && !row.querySelector('img, svg[width="28"]') && row.getBoundingClientRect().height > 48) say('a row is higher than its line needs', row);
+    const least = row.querySelector('.btn:not(.quiet), .field, .app-select:not(.app-select--inline)') ? 40 + 14 : 40 + 6;
+    if (oneLine && !row.matches('.row-stacks') && row.getBoundingClientRect().height > least + 2) say('a row is higher than its line needs', row);
   }
 
   //    What is said about a control has room: it does not hang out of its row, over the next one.
