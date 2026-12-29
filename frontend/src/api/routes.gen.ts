@@ -81,7 +81,6 @@ import type {
   NoteTranscript,
   OrganizationChoice,
   OrganizationLeft,
-  OrganizationList,
   OrganizationMember,
   OrganizationPlace,
   OrganizationRules,
@@ -1640,10 +1639,6 @@ export interface Routes {
   /** Return the current signed-in user, or 204 when unauthenticated. */
   'GET /api/me': {
     answer: Account | null;
-  };
-  /** List the signed-in user's organizations; 204 when single-org or unauthenticated. */
-  'GET /api/auth/orgs': {
-    answer: OrganizationList | null;
   };
   /** Switch the active organization. Validates membership, clears the session, and returns {redirect} to /login?org_id=<target>. */
   'POST /api/me/switch-org': {

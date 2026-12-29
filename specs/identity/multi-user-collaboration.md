@@ -397,11 +397,11 @@ In the code: the three routes of `/api/instructions` do not exist. `AGENTS.md` i
 
 ### New endpoints this spec adds
 
-The current-user lookup (`GET /api/me`) and org switching (`GET /api/auth/orgs`, `PATCH /api/auth/me`, `POST /api/me/switch-org`) exist. The additions:
+The current-user lookup with the organizations of the caller (`GET /api/me`) and org switching (`POST /api/me/switch-org`) exist. The additions:
 
 | Endpoint | V | E | A | Purpose |
 |---|:-:|:-:|:-:|---|
-| `GET /api/org/members` | ✓ | ✓ | ✓ | Members of the current org (fetched from auth service, cached). Distinct from `/api/auth/orgs` (which lists the *orgs* a caller belongs to); this lists the *members* of one org |
+| `GET /api/org/members` | ✓ | ✓ | ✓ | Members of the current org (fetched from auth service, cached). Distinct from `GET /api/me` (which lists the *orgs* a caller belongs to); this lists the *members* of one org |
 | `POST /api/presence/focus` | ✓ | ✓ | ✓ | Update focus hint |
 | `GET /api/audit` | - | - | ✓ | Query audit log (filter by actor, action, date) |
 | `GET /api/audit/stream` | - | - | ✓ | SSE live audit tail |
@@ -617,7 +617,7 @@ Each child is `large` or smaller and dispatchable as a single agent task once it
 2. **Authentication has no spec any more.** It is built, and [Accounts](../../docs/internals/auth-and-identity.md) describes it. Compare this spec with that page before the breakdown.
 3. **Service-actor naming vs `ActorType`.** The spec wants `service:<name>` sentinel **subs** to distinguish automation loops, but `ActorService` (`"service"`) means "service-account JWT", and the loops have no type at all. Reconcile: probably `ActorType "system"` plus a `service:<name>` sub, decided in `service-actors.md`.
 4. **Roles vs scopes.** A token of the platform has roles (`platform_admin`, and `owner`, `admin` or `member` in the organization) and no scopes, and `auth.Identity` keeps only whether the caller is the administrator. The admin/editor/viewer model must be defined as a scope-to-permission mapping in `rbac-matrix.md`; confirm the platform issues scopes granular enough to express the three groups. In the code: it issues none to Wallfacer.
-5. **`/api/org/members` vs `/api/auth/orgs`.** Org *listing* and switching exist (`/api/auth/orgs`, `/api/me/switch-org`). This spec's `/api/org/members` (members of one org) is related but distinct; confirm the auth service exposes a members endpoint to proxy, and whether the cached member list can reuse the existing orgs-list plumbing in `stores/auth.ts`.
+5. **`/api/org/members` vs `/api/me`.** Org *listing* and switching exist (`/api/me`, `/api/me/switch-org`). This spec's `/api/org/members` (members of one org) is related but distinct; confirm the auth service exposes a members endpoint to proxy, and whether the cached member list can reuse the existing orgs-list plumbing in `stores/auth.ts`.
 6. **Guest / external-reviewer role.** Common ask: invite a non-member to view one task. Deferred; would need per-task ACL in addition to the role system. Noted for follow-up.
 7. **Workspace-group per-member override.** Done by the address of a workspace: every tab shows the one that its address names, and nobody moves somebody else.
 8. **Agent actor identity in multi-user context.** When two users both trigger title generation on different tasks, the agents are indistinguishable from each other. Not a correctness issue but makes the timeline noisy. Considered for agent-side telemetry later.

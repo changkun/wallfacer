@@ -1,6 +1,6 @@
 {
   "generated_from": "internal/apicontract/routes.go",
-  "route_count": 293,
+  "route_count": 292,
   "routes": [
     {
       "method": "GET",
@@ -2178,15 +2178,6 @@
       "pattern": "/api/me",
       "name": "AuthMe",
       "description": "Return the current signed-in user, or 204 when unauthenticated.",
-      "tags": [
-        "login"
-      ]
-    },
-    {
-      "method": "GET",
-      "pattern": "/api/auth/orgs",
-      "name": "AuthOrgs",
-      "description": "List the signed-in user's organizations; 204 when single-org or unauthenticated.",
       "tags": [
         "login"
       ]

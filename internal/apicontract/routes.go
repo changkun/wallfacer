@@ -1341,11 +1341,6 @@ var Routes = []Route{
 		Tags:        []string{"login"},
 	},
 	{
-		Method: http.MethodGet, Pattern: "/api/auth/orgs", Name: "AuthOrgs",
-		Description: "List the signed-in user's organizations; 204 when single-org or unauthenticated.",
-		Tags:        []string{"login"},
-	},
-	{
 		Method: http.MethodPost, Pattern: "/api/me/switch-org", Name: "SwitchOrg",
 		Description: "Switch the active organization. Validates membership, clears the session, and returns {redirect} to /login?org_id=<target>.",
 		Tags:        []string{"login"},

@@ -2219,13 +2219,6 @@ export interface Notice {
   at: string;
 }
 
-/** orgEntry is an organization of the signed-in user. */
-export interface Organization {
-  id: string;
-  name: string;
-  slug?: string;
-}
-
 /** An OrganizationChoice names an organization by its slug. */
 export interface OrganizationChoice {
   organization: string;
@@ -2248,12 +2241,6 @@ export interface OrganizationHere {
 export interface OrganizationLeft {
   /** the server knows it */
   told: boolean;
-}
-
-/** orgsResponse lists the organizations and names the one in use. */
-export interface OrganizationList {
-  orgs: Organization[];
-  current_id: string;
 }
 
 /** An OrganizationMember is a person as the others in an organization see them. */
