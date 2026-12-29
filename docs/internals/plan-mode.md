@@ -10,6 +10,7 @@ A **spec** is a Markdown file in the folder `specs/` of a repository. The files 
 | `internal/agentsession` | Runs the chat agent and stores the chats |
 | `internal/handler` | `specs*.go`, `agentsession*.go` and `planning_undo.go` connect both to the board and the API |
 | `internal/pkg/gitcommit` | Commits and reverts exactly the files it is given, so that the user's other changes stay as they are |
+| `internal/pkg/mdlink` | Changes where the links of a Markdown text lead |
 
 ## A Spec
 
