@@ -137,7 +137,8 @@ func (l *links) connect(id string, has func(workspace.Workspace) bool, access fu
 			one.bells.reads.ring()
 			one.bells.ruled.ring()
 		},
-		Logger: logger.Main,
+		OnDisconnect: relay.Disconnected,
+		Logger:       logger.Main,
 	})
 	relay.SetSendUp(commentSender(one.ctx, one.reads, one.connector))
 	one.signedIn = func() bool { _, ok := access(); return ok }
