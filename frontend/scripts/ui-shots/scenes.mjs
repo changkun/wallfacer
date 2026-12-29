@@ -225,7 +225,7 @@ const opens = (change) => async (page) => {
   for (const address of ['**/api/o/*/w/*', '**/api/workspaces/*/open']) await page.route(address, changed);
   await withEvents({ '/tasks/stream': { workspace: change } })(page);
 };
-const releasesByTag = opens((state) => ({ ...state, workspace: { ...state.workspace, shipping: { land: 'pull', check: 'make check', release: 'tag', command: '' } } }));
+const releasesByTag = opens((state) => ({ ...state, workspace: { ...state.workspace, shipping: { land: 'pull', release: 'tag', command: '' } } }));
 // A workspace without a start command.
 const unsaid = opens((state) => ({ ...state, workspace: { ...state.workspace, programs: [] } }));
 /** The workspace has two repositories, and what runs before work is merged. */

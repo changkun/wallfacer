@@ -408,11 +408,7 @@ func (l *landing) shipping(p *part) shipchoice.Shipping { return l.r.shippingFor
 
 // hooks returns what runs before the work of a part is published.
 func (l *landing) hooks(p *part) []hooks.Hook {
-	set := l.r.choicesOf(l.home).HooksAt(p.folder, hooks.Landing)
-	if check := l.shipping(p).Check; check != "" {
-		return append([]hooks.Hook{{Run: check}}, set...)
-	}
-	return set
+	return l.r.choicesOf(l.home).HooksAt(p.folder, hooks.Landing)
 }
 
 // commands returns the commands of the hooks of a part. Nothing is published before they

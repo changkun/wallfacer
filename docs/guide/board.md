@@ -123,7 +123,7 @@ You can also write to the agent of a task, whether it works, waits, has failed o
 
 Work that you accept is merged into its branch: the one that was checked out in your folder when the task started. Accepted tasks for the same repository are merged one after the other, in the order in which you accepted them. The card says "2nd for main" while the task waits for its turn, and then what is done with it, such as "Rebasing" or "Checking".
 
-How work is merged is a choice of the workspace: on this computer only, by a push to the remote, or by a pull request. [Shipping](shipping.md) explains them. A workspace can also have a command that must pass first, such as `make check`. It runs on the work together with everything that was merged before it.
+How work is merged is a choice of the workspace: on this computer only, by a push to the remote, or by a pull request. [Shipping](shipping.md) explains them. A workspace can also have [hooks](workspaces.md#hooks), which are commands that must pass first, such as `make check`. They run on the work together with everything that was merged before it.
 
 Work that was accepted is not lost and does not fail. If it cannot be merged, the others go on, and:
 
@@ -137,10 +137,10 @@ Work that was accepted is not lost and does not fail. If it cannot be merged, th
 | **The remote rejected the push** | The remote does not take the push, for example because the branch is protected. If it takes pull requests only, choose them under [Shipping](shipping.md#setup). |
 | **The pull request was closed** | Somebody closed it without merging. **Done** opens another one. |
 | **Held by a rule** | A [rule of your organization](rules.md) stops it. Open the task to read which one. |
-| **The check failed** | The agent could not make the check pass. Look at its output in the task. |
+| **The check failed** | The agent could not make a [hook](workspaces.md#hooks) pass, or the hook could not run. Look at its output in the task. |
 | **Merging into main paused** | Something about the branch has to be settled first. The reason and a button are below the branch in the navigation. See [Branches](workspaces.md#branches). |
 
-After a test passed, others may be merged before the task. Its card then says "Test passed, before 2 other changes came in". The work can still be merged; if that is not enough for you, test it again, or give the workspace a command that checks each result.
+After a test passed, others may be merged before the task. Its card then says "Test passed, before 2 other changes came in". The work can still be merged; if that is not enough for you, test it again, or add a [hook](workspaces.md#hooks) that checks each result.
 
 ## The states of a task
 

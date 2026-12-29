@@ -149,6 +149,7 @@ import type {
   StatsResponse,
   StatusAnswer,
   Storage,
+  SuggestedShipping,
   SummariesStarted,
   SystemPrompt,
   Task,
@@ -2247,7 +2248,7 @@ export interface Routes {
   'PUT /api/o/{org}/shipping': {
     body: {
       /** null while no owner has said it */
-      shipping?: Shipping | null;
+      shipping?: SuggestedShipping | null;
     };
     answer: null;
   };

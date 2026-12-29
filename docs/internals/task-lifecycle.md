@@ -232,6 +232,7 @@ Each task has a folder `.task` beside its working copies, whose path the agent g
 | `board.json` | the tasks of its project, and the names of the others |
 | `inbox/` | the messages to this task, one file each. One that is taken back before it is read goes |
 | `outbox/` | what the agent writes to other tasks. A file goes when it is sent |
+| `hooks/` | all that a [hook](hooks.md#before-work-lands) has printed that failed, one file each. It is there when the agent hears of it |
 | `budget.md` | what is used of the [budget](#the-budget), when the task has one |
 
 A file in the outbox begins with a head, and its text follows:

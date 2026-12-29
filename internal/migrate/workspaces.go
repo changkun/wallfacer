@@ -71,6 +71,8 @@ type earlierWorkspace struct {
 	DataKey    string            `json:"data_key"`
 	ShownTo    string            `json:"shown_to"` // the organization whose members see it
 	Shipping   map[string]string `json:"shipping"`
+	// ShippingOf is that of the folders with a choice of their own.
+	ShippingOf map[string]map[string]string `json:"shipping_of"`
 }
 
 func readWorkspaces(raw []byte, change func(*record, earlierWorkspace)) ([]*record, error) {
@@ -235,11 +237,57 @@ func (m *migration) lostTasks(isKnown func(key string) bool) (map[string][]strin
 	return lost, nil
 }
 
+// convertChecks makes hooks of the commands that had to pass before work landed. In the first
+// form they were a part of how a workspace ships.
+func (m *migration) convertChecks() error {
+	err := m.changeWorkspaces(hookCheck)
+	if errors.Is(err, fs.ErrNotExist) {
+		return nil
+	}
+	return err
+}
+
+func hookCheck(w *record, was earlierWorkspace) {
+	all, had := was.Shipping["check"]
+	delete(was.Shipping, "check")
+	if had {
+		w.set("shipping", was.Shipping)
+	}
+	if all != "" {
+		w.set("hooks", hooksOf(all))
+	}
+	own := map[string]any{}
+	for folder, shipping := range was.ShippingOf {
+		// One without a check had none, although the workspace has one.
+		if check := shipping["check"]; check != all {
+			own[folder] = hooksOf(check)
+		}
+		_, one := shipping["check"]
+		had = had || one
+		delete(shipping, "check")
+	}
+	if had && len(was.ShippingOf) > 0 {
+		w.set("shipping_of", was.ShippingOf)
+	}
+	if len(own) > 0 {
+		w.set("hooks_of", own)
+	}
+}
+
+// hooksOf returns what runs a command before work lands, or nothing for none.
+func hooksOf(command string) map[string][]map[string]string {
+	landing := []map[string]string{}
+	if command != "" {
+		landing = append(landing, map[string]string{"run": command})
+	}
+	return map[string][]map[string]string{"landing": landing}
+}
+
 // pushEach has the workspaces push whose owner has not chosen how work lands.
 func (m *migration) pushEach() error {
 	err := m.changeWorkspaces(func(w *record, was earlierWorkspace) {
-		if cmp.Or(was.Shipping["land"], was.Shipping["release"], was.Shipping["check"], was.Shipping["command"]) == "" {
-			w.set("shipping", map[string]string{"land": "push", "check": "", "release": "none", "command": ""})
+		if cmp.Or(was.Shipping["land"], was.Shipping["release"], was.Shipping["command"]) == "" {
+			w.set("shipping", map[string]string{"land": "push", "release": "none", "command": ""})
 		}
 	})
 	if errors.Is(err, fs.ErrNotExist) {

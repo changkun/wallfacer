@@ -23,7 +23,7 @@ func TestMain(m *testing.M) { os.Exit(testenv.RunIsolated(m)) }
 
 func TestARepositoryProposesHowItShips(t *testing.T) {
 	const byTag = "on:\n  push:\n    tags: ['v*']\n"
-	here := shipchoice.Shipping{Land: shipchoice.LandHere, Check: "make check", Release: shipchoice.ReleaseNone}
+	here := shipchoice.Shipping{Land: shipchoice.LandHere, Release: shipchoice.ReleaseNone}
 	released := release.History{Releases: []release.Release{{Tag: "v1.0.0"}}}
 	branchOf := func(rules github.Rules, deployed int) shipping.Known {
 		s := github.State{Rules: rules}
@@ -47,12 +47,12 @@ func TestARepositoryProposesHowItShips(t *testing.T) {
 		"nothing is found": {workflow: "on: [push, pull_request]\n", history: released, chosen: here, want: here},
 		"a tag, and pull requests only": {
 			workflow: byTag, history: released, known: branchOf(github.Rules{Pull: true}, 0), chosen: here,
-			want:    shipchoice.Shipping{Land: shipchoice.LandPull, Check: "make check", Release: shipchoice.ReleaseTag},
+			want:    shipchoice.Shipping{Land: shipchoice.LandPull, Release: shipchoice.ReleaseTag},
 			reasons: []shipping.Reason{shipping.BecausePullOnly, shipping.BecauseTags},
 		},
 		"a queue, and each commit is deployed": {
 			known: branchOf(github.Rules{Pull: true, Queue: true}, 3), chosen: here,
-			want:    shipchoice.Shipping{Land: shipchoice.LandPullAuto, Check: "make check", Release: shipchoice.ReleaseLanding},
+			want:    shipchoice.Shipping{Land: shipchoice.LandPullAuto, Release: shipchoice.ReleaseLanding},
 			reasons: []shipping.Reason{shipping.BecauseQueue, shipping.BecauseDeploys},
 		},
 		"few are deployed":        {known: branchOf(github.Rules{}, 2), chosen: here, want: here},

@@ -322,16 +322,16 @@ describe('the settings of a workspace', () => {
     await show(both, { pinia });
     useUiStore().editWorkspaceId = 'one';
     await settle();
-    await press(/^Check/);
-    const check = field('Command that must pass before a merge') as HTMLInputElement;
-    check.value = 'make ch';
-    check.dispatchEvent(new Event('input'));
+    await press('Add hook');
+    const command = field('Command') as HTMLInputElement;
+    command.value = 'make ch';
+    command.dispatchEvent(new Event('input'));
     const open = useOpenWorkspaceStore();
     open.tell({ ...open.state!, workspace: named('one', 'renamed', [...one.folders, '/Users/me/lib']) });
     await settle();
     expect(control('Workspace: renamed')).toBeTruthy();
     expect(control('Remove /Users/me/lib')).toBeTruthy();
-    expect(check.value).toBe('make ch');
+    expect(command.value).toBe('make ch');
   });
 
   it('saves a limit, and nothing as "as in the settings"', async () => {
@@ -404,16 +404,13 @@ describe('the settings of a workspace', () => {
     const { server } = await dialog({ 'PUT /api/workspaces/two': ({ shipping }: Partial<Workspace>) => ({ ...two, shipping }) });
     await press(/^Merge/);
     await press(/^Push/);
-    await press(/^Check/);
-    await fill(field('Command that must pass before a merge'), ' make check ');
     await press(/^Release/);
     await press(/^Version tag/);
     await fill(field('Release command'), 'make release V={version}');
     expect(server.sent('PUT /api/workspaces/two')).toEqual([
-      { shipping: { land: 'push', check: '', release: 'none', command: '' } },
-      { shipping: { land: 'push', check: 'make check', release: 'none', command: '' } },
-      { shipping: { land: 'push', check: 'make check', release: 'tag', command: '' } },
-      { shipping: { land: 'push', check: 'make check', release: 'tag', command: 'make release V={version}' } },
+      { shipping: { land: 'push', release: 'none', command: '' } },
+      { shipping: { land: 'push', release: 'tag', command: '' } },
+      { shipping: { land: 'push', release: 'tag', command: 'make release V={version}' } },
     ]);
     // Only the repositories of the workspace that is open can be asked.
     expect(server.calls.map((c) => c.call)).not.toContain('GET /shipping/proposals');
@@ -467,7 +464,7 @@ describe('the settings of a workspace', () => {
   });
 
   it('keeps a command that the server does not take, and says why', async () => {
-    const tag = { land: 'here', check: '', release: 'tag', command: '' } as const;
+    const tag = { land: 'here', release: 'tag', command: '' } as const;
     useWorkspacesStore().workspaces = [{ ...two, shipping: tag }];
     await dialog({ 'PUT /api/workspaces/two': new Refusal(422, 'The command needs {version}.') });
     await press(/^Release/);
@@ -477,7 +474,7 @@ describe('the settings of a workspace', () => {
   });
 
   it('lets one repository differ, and follow the others again', async () => {
-    const both = { ...two, folders: ['/srv/api', '/srv/web'], shipping: { land: 'push', check: '', release: 'none', command: '' } as const };
+    const both = { ...two, folders: ['/srv/api', '/srv/web'], shipping: { land: 'push', release: 'none', command: '' } as const };
     useWorkspacesStore().workspaces = [both];
     const { server } = await dialog({ 'PUT /api/workspaces/two': ({ shipping_of }: Partial<Workspace>) => ({ ...both, shipping_of }) });
     await press('Override for a repository');

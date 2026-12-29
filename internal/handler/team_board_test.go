@@ -95,8 +95,8 @@ func (o *office) mate(t *testing.T, of servertest.Member) *mate {
 		Proven:         func() time.Time { return *m.proven.Load() },
 		SharesComments: func() bool { return false },
 		Show:           func(coordinator.SharedWork) error { return errors.New("no connection") },
-		Shipping: func(context.Context) (shipchoice.Shipping, bool, error) {
-			return shipchoice.Shipping{Land: shipchoice.LandPull, Release: shipchoice.ReleaseNone}, true, nil
+		Shipping: func(context.Context) (shipchoice.Suggested, bool, error) {
+			return shipchoice.Suggested{Shipping: shipchoice.Shipping{Land: shipchoice.LandPull, Release: shipchoice.ReleaseNone}}, true, nil
 		},
 	}
 	m.h.SetTeams(&m.of)

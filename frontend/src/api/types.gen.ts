@@ -2290,7 +2290,7 @@ export interface OrganizationRules {
  */
 export interface OrganizationShipping {
   /** null while no owner has said it */
-  shipping: Shipping | null;
+  shipping: SuggestedShipping | null;
 }
 
 /**
@@ -3336,8 +3336,6 @@ export interface ShippedChange {
 /** Shipping is how the work in a repository gets to its users. */
 export interface Shipping {
   land: ShippingLand;
-  /** Check is a command that has to pass before work lands, or empty. */
-  check: string;
   release: ShippingWhen;
   /**
    * Command makes the release in place of wallfacer, and is empty where a plain
@@ -3448,6 +3446,8 @@ export interface ShippingProposal {
   folder: string;
   name: string;
   shipping: Shipping;
+  /** Check is a command to run before work lands, in addition to the hooks that are there. */
+  check?: string;
   reasons: ShippingReason[];
 }
 
@@ -4032,6 +4032,15 @@ export interface StoredCopy {
    * the copy is left.
    */
   here: boolean;
+}
+
+/** Suggested is what somebody proposes to others. */
+export interface SuggestedShipping extends Shipping {
+  /**
+   * Check is a command that has to pass before work lands, or empty. Whoever takes the
+   * proposal has it as a hook.
+   */
+  check: string;
 }
 
 /** summariesStarted says for which tasks a summary is being written. */

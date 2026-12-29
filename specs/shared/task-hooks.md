@@ -367,7 +367,7 @@ request.
 
 | Step | What | Needs |
 |---|---|---|
-| 1. The base | `internal/hooks`, `HookRun`, output files; commands at `landing` in place of `Check`; the section *Hooks* with this row | |
+| 1. The base (done) | `internal/hooks`, `HookRun`, output files; commands at `landing` in place of `Check`; the section *Hooks* with this row | |
 | 2. `made` | In place of `Prepare`; `Again`; copies that were put away; proposals | 1 |
 | 3. `done` | Commands and instructions, rounds, the message to the agent, *Checks* in the open task and on the card | 1 |
 | 4. Evidence | Template, folder and the way for Cursor, storage, *Requirements*, the field of the form | |

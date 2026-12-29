@@ -19,6 +19,7 @@ import (
 	"latere.ai/x/pkg/gitutil"
 
 	"latere.ai/x/wallfacer/internal/github"
+	"latere.ai/x/wallfacer/internal/hooks"
 	"latere.ai/x/wallfacer/internal/logger"
 	"latere.ai/x/wallfacer/internal/pkg/gitremote"
 	"latere.ai/x/wallfacer/internal/release"
@@ -127,7 +128,7 @@ func (b *Board) proposalOfOrganization(ctx context.Context, ws workspace.Workspa
 	if err != nil || !said {
 		return shipping.Proposal{}, false
 	}
-	return shipping.ProposeOfOrganization(ws.ShippingFor(""), way)
+	return shipping.ProposeOfOrganization(ws.ShippingFor(""), ws.Hooks[hooks.Landing], way)
 }
 
 // repositories reads those folders of the workspace that have a commit.

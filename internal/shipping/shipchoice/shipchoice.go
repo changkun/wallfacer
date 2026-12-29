@@ -54,9 +54,7 @@ const VersionWord = "{version}"
 //
 //ts:export
 type Shipping struct {
-	Land Land `json:"land"`
-	// Check is a command that has to pass before work lands, or empty.
-	Check   string  `json:"check"`
+	Land    Land    `json:"land"`
 	Release Release `json:"release"`
 	// Command makes the release in place of wallfacer, and is empty where a plain
 	// tag is enough. It contains VersionWord.
@@ -71,10 +69,10 @@ var (
 	ErrHidden         = errors.New("a command has a character that cannot be seen")
 )
 
-// Tidy returns s without the space around its commands and without a command that is
+// Tidy returns s without the space around its command and without a command that is
 // never used. It fails when s is none that can be followed.
 func (s Shipping) Tidy() (Shipping, error) {
-	s.Check, s.Command = strings.TrimSpace(s.Check), strings.TrimSpace(s.Command)
+	s.Command = strings.TrimSpace(s.Command)
 	if s.Release != ReleaseTag {
 		s.Command = ""
 	}
@@ -94,14 +92,26 @@ func (s Shipping) Tidy() (Shipping, error) {
 //
 //ts:export OrganizationShipping
 type OfOrganization struct {
-	Shipping *Shipping `json:"shipping"` // null while no owner has said it
+	Shipping *Suggested `json:"shipping"` // null while no owner has said it
+}
+
+// Suggested is what somebody proposes to others.
+//
+//ts:export SuggestedShipping
+type Suggested struct {
+	Shipping
+	// Check is a command that has to pass before work lands, or empty. Whoever takes the
+	// proposal has it as a hook.
+	Check string `json:"check"`
 }
 
 // Proposal returns s as somebody may propose it to others. They decide after reading
 // it, and its commands then run with their rights, so it fails when s has a character
 // that does not show or that changes the order of those around it.
-func (s Shipping) Proposal() (Shipping, error) {
-	s, err := s.Tidy()
+func (s Suggested) Proposal() (Suggested, error) {
+	var err error
+	s.Check = strings.TrimSpace(s.Check)
+	s.Shipping, err = s.Tidy()
 	if err == nil && strings.ContainsFunc(s.Check+s.Command, func(r rune) bool { return !unicode.IsPrint(r) }) {
 		err = ErrHidden
 	}
@@ -112,7 +122,6 @@ func (s Shipping) Proposal() (Shipping, error) {
 // somebody proposed. A command that s leaves out says nothing, so the one of the
 // workspace stays.
 func (s Shipping) Over(chosen Shipping) Shipping {
-	s.Check = cmp.Or(s.Check, chosen.Check)
 	if s.Release == ReleaseTag {
 		s.Command = cmp.Or(s.Command, chosen.Command)
 	}

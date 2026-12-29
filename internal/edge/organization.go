@@ -82,10 +82,10 @@ func (l *links) join(kept joining.Kept, m joining.Membership) *organization {
 	one.Membership = m
 	one.team.ID, one.team.Name, one.team.Member = m.Key(), m.Organization, m.PersonID
 	one.team.Server = at
-	one.team.Shipping = func(ctx context.Context) (shipchoice.Shipping, bool, error) {
+	one.team.Shipping = func(ctx context.Context) (shipchoice.Suggested, bool, error) {
 		server, token, on := at()
 		if !on {
-			return shipchoice.Shipping{}, false, nil
+			return shipchoice.Suggested{}, false, nil
 		}
 		return server.Shipping(ctx, token)
 	}

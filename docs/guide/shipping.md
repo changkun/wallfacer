@@ -38,9 +38,7 @@ The open task shows the same for its own work under **Shipping**, from its pull 
 
 ## Setup
 
-The tab **Setup** shows the three steps from a finished task to a release. Press one to change it. The settings of the [workspace](workspaces.md#changing-one) have the same steps under **Shipping**.
-
-**Check** takes a command that has to pass before a merge, for example `make check`.
+The tab **Setup** shows the two steps from a finished task to a release. Press one to change it. The settings of the [workspace](workspaces.md#changing-one) have the same steps under **Shipping**. A command that has to pass before a merge, such as `make check`, is a [hook](workspaces.md#hooks).
 
 **Merge** is how finished work gets into your branch:
 
