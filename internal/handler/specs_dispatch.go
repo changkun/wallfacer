@@ -101,11 +101,7 @@ func (b *Board) dispatchSpecs(ctx context.Context, folders, paths []string, run 
 	if err != nil {
 		return dispatchResponse{}, &refusal{failure: failSpecNotSaved, cause: err}
 	}
-	then := work.Wait
-	if run {
-		then = work.Start
-	}
-	tasks, err := b.create(ctx, store.TriggerUser, then, b.dispatchedTasks(ctx, plan)...)
+	tasks, err := b.create(ctx, store.TriggerUser, whenMade(run), b.dispatchedTasks(ctx, plan)...)
 	if len(tasks) == 0 {
 		return dispatchResponse{}, &refusal{failure: failTaskNotSaved, cause: errors.Join(err, undo())}
 	}

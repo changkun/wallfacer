@@ -311,13 +311,12 @@ test('a workflow becomes the one for new tasks', async () => {
 });
 
 test('a workflow is tried with a task that starts at once', async () => {
-  const { server, router } = await open('/agents/workflow/review-twice', { 'POST /tasks': aTask({ id: 'run-1', flow_id: 'review-twice' }), 'PATCH /tasks/run-1': {} });
+  const { server, router } = await open('/agents/workflow/review-twice', { 'POST /tasks': aTask({ id: 'run-1', flow_id: 'review-twice', status: 'in_progress' }) });
   await press('Try');
   expect(control('Start')).toHaveProperty('disabled', true);
   await fill(field('Prompt'), 'Mend the login');
   await press('Start');
-  expect(server.sent('POST /tasks')[0]).toMatchObject({ prompt: 'Mend the login', flow: 'review-twice' });
-  expect(server.sent('PATCH /tasks/run-1')).toEqual([{ status: 'in_progress' }]);
+  expect(server.sent('POST /tasks')[0]).toMatchObject({ prompt: 'Mend the login', flow: 'review-twice', start: true });
   expect(router.currentRoute.value.query.run).toBe('run-1');
   expect(document.querySelector('[role="dialog"]')).toBeNull();
 });

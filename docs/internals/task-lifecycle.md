@@ -47,7 +47,7 @@ A task that is done or cancelled can be archived. That is a mark (`Archived`) an
 
 ## Creating and Changing a Task
 
-A task is created by `POST …/tasks`, or several at once by `POST …/tasks/batch`, where `…` is the [address of the workspace](api-and-transport.md#the-address-of-a-workspace). Both, and every later change, use the same checks in `internal/handler/task_settings.go`. All checks run before anything is stored. A value that cannot be used is refused with a message, and never corrected silently. A request creates everything it asks for or nothing.
+A task is created by `POST …/tasks`, or several at once by `POST …/tasks/batch`, where `…` is the [address of the workspace](api-and-transport.md#the-address-of-a-workspace). Both, and every later change, use the same checks in `internal/handler/task_settings.go`. All checks run before anything is stored. A value that cannot be used is refused with a message, and never corrected silently. A request creates everything it asks for or nothing. With `start`, an agent begins with each new task under the same lock, so the automation cannot start it in between; without room for one more, the task stays in the backlog, and its `status` in the answer says so.
 
 After a task is stored, an agent writes a short title for it in the background, unless it has one.
 

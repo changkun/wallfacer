@@ -93,8 +93,9 @@ func filterByFailureCategory(tasks []store.Task, cat store.FailureCategory) []st
 	return filtered
 }
 
-// CreateTask creates a new task in backlog status, with everything the request
-// asks for or, when some of it cannot be used, not at all. For a proposal of a chat that is a
+// CreateTask creates a new task, with everything the request asks for or, when some of it
+// cannot be used, not at all. It is in the backlog unless it is to start and there is room for
+// one more. For a proposal of a chat that is a
 // task already it answers with that one.
 func (b *Board) CreateTask(w http.ResponseWriter, r *http.Request) {
 	req, ok := decodeBody[struct {
@@ -103,6 +104,7 @@ func (b *Board) CreateTask(w http.ResponseWriter, r *http.Request) {
 		taskSettings
 		About    *store.About      `json:"about,omitzero"`     // what the task is for, or null
 		FromChat *store.ChatOrigin `json:"from_chat,omitzero"` // where it was proposed, or null
+		Start    bool              `json:"start,omitzero"`     // when there is room for one more
 	}](w, r)
 	if !ok {
 		return
@@ -127,7 +129,7 @@ func (b *Board) CreateTask(w http.ResponseWriter, r *http.Request) {
 	if from := req.FromChat; from != nil {
 		opts.Project = b.projectAfter(b.projectOfChat(r.Context(), from.Chat))
 	}
-	task, created, err := b.createOnce(r.Context(), opts)
+	task, created, err := b.createOnce(r.Context(), whenMade(req.Start), opts)
 	if err != nil {
 		fail(w, r, failTaskNotSaved, err)
 		return
