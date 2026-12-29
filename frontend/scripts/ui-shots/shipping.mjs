@@ -182,6 +182,10 @@ export const notSetUp = ships(
 /** Nobody has said how the workspace ships, and the repository says what fits. */
 export const undecided = ships({ ...page, repositories: [{ ...repository, by_tag: false, releasable: '', next: [] }] }, { ...asked, proposals: { ...proposals, undecided: true } });
 export const mainFails = ships(failing, { ...asked, proposals: { proposals: [] } });
+/** The release of this night was not made. */
+export const releaseFailed = ships({ ...page, repositories: [{ ...repository, failed_release: {
+  commit: sha('37f0b815'), version: 'v0.5.0', at: ago(410), reason: 'The tag could not be pushed: GitHub allows only maintainers to create tags that begin with v.',
+} }] }, { ...asked, proposals: { proposals: [] } });
 export const allReleased = ships(released, { ...asked, proposals: { proposals: [] } });
 export const fourRepositories = ships(several, { ...asked, proposals });
 export const withoutGitHub = ships(notConnected, { ...asked, proposals: { proposals: [] } });
