@@ -1,7 +1,8 @@
-// What the heading of the page Shipping says about a repository: how much of it is not
-// released, or that everything is.
-import { plural } from '../lib/format';
+// What the heading of the page Shipping says about a repository: how much of it can go out, or
+// that everything has.
+import { count, plural } from '../lib/format';
 import type { Repository } from './facts';
+import { commitsOf, included } from './release';
 
 /** Some repositories make no releases, and what is on the branch is all there is. */
 export const releases = (r: Repository) => r.by_tag || r.releases.length > 0;
@@ -15,26 +16,23 @@ export function whyNot(r: Repository): string {
   return last ? `No commit after ${last} has passed its checks.` : 'No commit has passed its checks.';
 }
 
+/** How much work that is, in tasks: "9 tasks". What no task has made is only known in commits. */
+export function amountOf(changes: Repository['waiting']): string {
+  const tasks = new Set(changes.flatMap((c) => (c.task ? [c.task.id] : []))).size;
+  return tasks ? plural(tasks, 'task') : plural(commitsOf(changes), 'commit');
+}
+
 export interface Answer {
-  /** The number that is drawn large. Without one, the text says it all. */
-  figure?: number;
   text: string;
-  /** The version that the text ends with. */
-  tag?: string;
+  /** What is not said at once. */
+  hint?: string;
   /** There is nothing to do. */
   done?: true;
 }
 
-/** The server draws the course of so many days where nothing was released. */
-const DAYS = 30;
-
 export function answerOf(r: Repository): Answer {
-  const tag = r.releases[0]?.tag;
-  const words = (n: number) => plural(n, 'commit').replace(/^\S+ /, '');
-  if (!releases(r)) {
-    const lately = r.course.kinds.reduce((n, k) => n + k.commits, 0);
-    return lately ? { figure: lately, text: `${words(lately)} on ${r.branch} in ${DAYS} days` } : { text: `Nothing new on ${r.branch} in ${DAYS} days` };
-  }
   if (!r.waiting_total) return { text: 'Everything is released', done: true };
-  return tag ? { figure: r.waiting_total, text: `${words(r.waiting_total)} since`, tag } : { figure: r.waiting_total, text: `${words(r.waiting_total)}, nothing released yet` };
+  const hint = `${count(r.waiting_total)} ${r.waiting_total === 1 ? 'commit' : 'commits'} since ${r.releases[0]?.tag ?? 'the beginning'}`;
+  if (r.by_tag && r.releasable && !whyNot(r)) return { text: `${amountOf(included(r, r.releasable))} ready to release`, hint };
+  return { text: `${amountOf(r.waiting)} not released`, hint };
 }
