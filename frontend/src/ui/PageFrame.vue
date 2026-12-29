@@ -4,12 +4,13 @@
 // tables and graphs. On a narrow screen the controls go under the heading. With
 // "fill" the page is at least as high as the window, and the panel of its tabs takes
 // what the heading leaves. A page whose name is changed in its place has the fields for
-// that in the slot "name".
+// that in the slot "name". What a person has to see before the heading is in "before".
 withDefaults(defineProps<{ title: string; description?: string; width?: 'reading' | 'full'; fill?: boolean }>(), { width: 'reading' });
 </script>
 
 <template>
   <main class="page" :class="[`page--${width}`, { 'page--fill': fill }]">
+    <slot name="before" />
     <header class="page__head">
       <div class="page__name">
         <slot name="name">
