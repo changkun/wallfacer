@@ -7,6 +7,7 @@ package gittree
 
 import (
 	"context"
+	"crypto/sha256"
 	"errors"
 	"fmt"
 	"io/fs"
@@ -14,6 +15,8 @@ import (
 	"os/exec"
 	"path/filepath"
 	"strings"
+	"sync"
+	"time"
 
 	"latere.ai/x/wallfacer/internal/pkg/gitfolder"
 )
@@ -51,7 +54,53 @@ func Of(ctx context.Context, worktree string) (string, error) {
 	if _, err := git("add", "-A"); err != nil {
 		return "", err
 	}
-	return git("write-tree")
+	content, err := os.ReadFile(index)
+	if err != nil && !errors.Is(err, fs.ErrNotExist) { // there are no files
+		return "", err
+	}
+	now := writtenTree{index: sha256.Sum256(content), at: time.Now()}
+	if last := written.last(at.Own); last.index == now.index && now.at.Sub(last.at) < treesStay {
+		return last.id, nil
+	}
+	if now.id, err = git("write-tree"); err != nil {
+		return "", err
+	}
+	written.keep(at.Own, now)
+	return now.id, nil
+}
+
+// A writtenTree is a tree with the content of the index that it was written from. The one follows
+// from the other.
+type writtenTree struct {
+	index [sha256.Size]byte
+	id    string
+	at    time.Time
+}
+
+// treesStay is how long a tree that nothing leads to is there for certain: git deletes it after two
+// weeks.
+const treesStay = 24 * time.Hour
+
+// writtenTrees has the last tree of each repository, by its folder. Most often nothing has changed
+// since: a task asks before and after each turn and each hook. The start of git takes longer than
+// that, above all on Windows.
+type writtenTrees struct {
+	mu sync.Mutex
+	of map[string]writtenTree
+}
+
+var written = writtenTrees{of: map[string]writtenTree{}}
+
+func (w *writtenTrees) last(repo string) writtenTree {
+	w.mu.Lock()
+	defer w.mu.Unlock()
+	return w.of[repo]
+}
+
+func (w *writtenTrees) keep(repo string, tree writtenTree) {
+	w.mu.Lock()
+	defer w.mu.Unlock()
+	w.of[repo] = tree
 }
 
 // CopyIndex copies the index of a worktree and keeps its time. Git reads the files again that are as old as

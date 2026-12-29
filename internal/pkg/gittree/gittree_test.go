@@ -103,6 +103,36 @@ func TestOf_ChangedInTheSameSecond(t *testing.T) {
 	}
 }
 
+// A tree is written when files have changed, and not each time that somebody asks for it.
+func TestOf_WritesATreeOnce(t *testing.T) {
+	dir, trace := t.TempDir(), filepath.Join(t.TempDir(), "trace")
+	git(t, dir, "init", "-q")
+	t.Setenv("GIT_TRACE", trace)
+	for _, step := range []struct {
+		content string
+		writes  int // so far
+	}{{"one", 1}, {"one", 1}, {"two", 2}, {"two", 2}, {"one", 3}} {
+		file := filepath.Join(dir, "a.txt")
+		if was, _ := os.ReadFile(file); string(was) != step.content { // else git would have to read it again
+			write(t, file, step.content)
+		}
+		tree, err := gittree.Of(t.Context(), dir)
+		if err != nil {
+			t.Fatal(err)
+		}
+		said, err := os.ReadFile(trace)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if writes := strings.Count(string(said), "git write-tree"); writes != step.writes {
+			t.Errorf("with %q, %d trees were written so far, want %d", step.content, writes, step.writes)
+		}
+		if content := git(t, dir, "show", tree+":a.txt"); content != step.content {
+			t.Errorf("the tree has %q, want %q", content, step.content)
+		}
+	}
+}
+
 func TestOf_NoRepository(t *testing.T) {
 	t.Parallel()
 	if tree, err := gittree.Of(t.Context(), t.TempDir()); err == nil {
