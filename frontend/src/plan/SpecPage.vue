@@ -13,12 +13,12 @@ import AppIcon from '../ui/AppIcon.vue';
 import LoadState from '../ui/LoadState.vue';
 import PageFrame from '../ui/PageFrame.vue';
 import { useShortcuts } from '../ui/shortcuts';
-import StateGlyph from '../ui/StateGlyph.vue';
 import ChangedCode from './ChangedCode.vue';
 import ReadingView from './ReadingView.vue';
 import SpecFacts from './SpecFacts.vue';
 import SpecFile from './SpecFile.vue';
 import SpecMenu from './SpecMenu.vue';
+import StateLine from './StateLine.vue';
 import { canBreakDown, nameOf, statusOf } from './specStatus';
 import { specText } from './specText';
 import { useSpecSteps } from './steps';
@@ -66,16 +66,13 @@ useShortcuts({
     <div class="spec-page__top">
       <template v-if="spec">
         <SpecMenu :spec="spec" :task="task" :actions="actions" />
-        <div class="spec-page__now">
-          <span class="spec-page__state">
-            <StateGlyph :glyph="statusOf(spec).glyph" :share="statusOf(spec).share" label="" /> {{ statusOf(spec).label }}
-          </span>
+        <StateLine :glyph="statusOf(spec).glyph" :share="statusOf(spec).share" :label="statusOf(spec).label">
           <span v-if="reason" class="spec-page__reason" role="status">{{ reason }}</span>
           <ChangedCode v-if="changed" :spec="spec" :of="changed" />
           <AtFoot v-if="main" v-slot="{ there }" as="step" :stays="unsent"><button type="button" class="btn" :class="{ sm: !there }" :disabled="actions.busy()" :title="main.hint" @click="main.run(spec)">{{ main.label }}</button></AtFoot>
           <button v-if="other" type="button" class="btn quiet lead" :disabled="actions.busy()" :title="other.hint" @click="other.run(spec)">{{ other.label }}</button>
           <button type="button" class="btn quiet" :aria-expanded="more" @click="more = !more">More <AppIcon :name="more ? 'chevron-up' : 'chevron-down'" :size="12" /></button>
-        </div>
+        </StateLine>
         <SpecFacts v-if="more" :spec="spec" :task="linked ? task : null" />
       </template>
       <p v-else class="spec-page__path"><SpecFile :path="path" :folder="folder" /></p>
@@ -99,20 +96,6 @@ useShortcuts({
   flex-direction: column;
   gap: 10px;
   margin: -8px 0 16px;
-}
-.spec-page__now {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 4px 10px;
-  min-height: var(--h-button);
-  color: var(--ink-2);
-}
-.spec-page__state {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  color: var(--ink);
 }
 .spec-page__reason {
   min-width: 0;

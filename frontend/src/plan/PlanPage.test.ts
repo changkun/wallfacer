@@ -77,7 +77,7 @@ async function facts() {
   return new Map([...document.querySelectorAll('.facts > dt')].map((dt) => [dt.textContent, textsIn(dt.nextElementSibling!)]));
 }
 /** The line below the title: the status, what the matter is, and what can be done. */
-const line = () => textsIn(document.querySelector('.spec-page__now')!);
+const line = () => textsIn(document.querySelector('.state-line')!);
 async function inMenu(name: string | RegExp) {
   await press('More actions');
   await press(name, document.querySelector('[role="menu"]')!);
@@ -190,6 +190,7 @@ describe('the address and what is open', () => {
     expect(heading()).toBe('Tidy up');
     expect(page().querySelector('strong')?.textContent).toBe('unused');
     expect(server.calls.filter((c) => !c.call.startsWith('GET'))).toEqual([]);
+    expect(line()).toBe('Backlog Open');
     expect(control('Open task').getAttribute('href')).toBe('/board?task=t1');
   });
 
