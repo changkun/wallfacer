@@ -214,6 +214,16 @@ const withoutTasks = (page) => page.routeWebSocket('**/api/live*', (socket) => {
   });
 });
 
+/** Has the server say that the workspace has neither a task nor a spec. */
+const withoutWork = async (page) => {
+  const without = (tree) => ({ ...tree, groups: tree.groups.map((group) => ({ ...group, nodes: [], progress: {}, index: null })) });
+  await withEvents({ '/tasks/stream': { snapshot: () => [] }, '/specs/stream': { snapshot: without } })(page);
+  await page.route('**/api/o/**/specs/tree', async (route) => {
+    const answer = await route.fetch();
+    await route.fulfill({ response: answer, json: without(await answer.json()) });
+  });
+};
+
 // The app of the demo is that of the task about the page, which start.mjs has started.
 const appShows = (page) => page.frameLocator('iframe').getByText('website, for 1 h').waitFor();
 /** Has the server say something else about the open workspace. */
@@ -548,6 +558,7 @@ export const SCENES = {
   'plan-list': { at: '/plan', open: async (page) => { await page.getByRole('treeitem', { name: /^api/ }).click(); } },
   'plan-by-status': { at: '/plan', before: shownAs({ group: 'status', order: 'changed', shown: ['status', 'progress', 'changed', 'task'] }, 'plan') },
   'plan-display': { at: '/plan', open: press('Display') },
+  'plan-empty': { at: '/plan', before: withoutWork },
   'plan-prompt': { at: `/plan?task=${TASK.signInPage}` },
   'plan-roadmap': { at: '/plan?spec=specs/README.md' },
   'plan-archived': { at: '/plan?spec=specs/core/sqlite.md' },
