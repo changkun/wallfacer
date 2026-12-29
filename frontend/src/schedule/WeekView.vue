@@ -45,6 +45,8 @@ const columns = computed(() => days.value.map(({ day, timed }) => ({
 })));
 /** How many lines of text an entry has room for. */
 const linesIn = (p: { from: number; to: number }) => Math.floor(((p.to - p.from) * hourHeight.value) / LINE);
+/** In a narrow entry a long word would go to the next line and leave the dot alone in the first. */
+const inOneLine = (p: { from: number; to: number; columns: number }) => linesIn(p) <= 2 || (props.span > 1 && p.columns > 1);
 
 const label = (hour: number) => hourOfDay(new Date(props.from).setHours(hour, 0, 0, 0));
 const share = (n: number) => `${(n / count.value) * 100}%`;
@@ -93,7 +95,7 @@ function begin(e: MouseEvent, day: number) {
           }"
           :title="`${time(p.entry.start)} ${p.entry.title}`" @click="press($event, p.entry)"
         >
-          <span class="week__title" :class="{ 'week__title--one': linesIn(p) <= 2 || (span > 1 && p.columns > 1) }" :style="{ '--lines': linesIn(p) - 1 }">{{ p.entry.title }}</span>
+          <span class="week__title" :class="{ 'week__title--one': inOneLine(p) }" :style="{ '--lines': linesIn(p) - 1 }">{{ p.entry.title }}</span>
           <span v-if="linesIn(p) >= 2" class="week__time">{{ time(p.entry.start) }}</span>
         </button>
         <WeekMark
@@ -257,7 +259,6 @@ function begin(e: MouseEvent, day: number) {
   -webkit-box-orient: vertical;
   -webkit-line-clamp: var(--lines);
 }
-/* A word that does not fit goes to the next line, which leaves nothing but the dots of the first. */
 .week__title--one {
   display: block;
   text-overflow: ellipsis;
