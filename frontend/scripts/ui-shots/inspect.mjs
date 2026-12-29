@@ -374,13 +374,18 @@ export function inspect({ foreign }) {
   if (sizes.size > 4) found.push(`a page has ${sizes.size} sizes of text: ${[...sizes].sort(([a], [b]) => a - b).map(([size, el]) => `${size}px ${describe(el)}`).join(', ')}`);
 
   // 12. What is typed on a sheet is in a field with a frame, so that it is seen where to type, and
-  //     nothing in or below it has a second one.
+  //     nothing in or below it has a second one. On a phone nothing at all is below it: a thumb
+  //     reaches it there, and the keyboard is under it.
   const sheet = document.querySelector('.sheet-write')?.closest('[role=dialog]');
   if (sheet && top.contains(sheet)) {
     const FIELD = '.sheet-write .prompt-box';
     const framed = (el) => ['Top', 'Right', 'Bottom', 'Left'].every((side) => parseFloat(style(el)[`border${side}Width`]) > 0 && rgba(style(el)[`border${side}Color`])[3] > 0.05);
     if (!all.some((e) => e.matches(FIELD) && framed(e))) say('it is not seen where to type on a sheet', sheet);
     for (const el of all.filter((e) => !e.matches(FIELD) && e.matches('input:not([type=checkbox], [type=radio]), textarea, [role=textbox], [role=combobox], .field, .prompt-box, .select-button') && framed(e))) say('a value on a sheet has a frame', el);
+    const lowest = Math.max(...all.filter((e) => e.matches(FIELD)).map((e) => e.getBoundingClientRect().bottom));
+    if (matchMedia('(max-width: 720px)').matches) {
+      for (const el of all.filter((e) => e.matches(CONTROL) && sheet.contains(e) && !e.closest(FIELD) && shown(e)?.top >= lowest)) say('it is below the field of a sheet', el);
+    }
   }
 
   const ids = new Map();
