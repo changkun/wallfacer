@@ -93,19 +93,22 @@ place any more is dropped.
 
 In this order, on one page:
 
-1. What the agent says it did, in its own words, at most the height of half a window; the rest
+1. The question of the agent, if it has one. It is the only part with a ground of its own, that of
+   what waits for the person.
+2. What the agent says it did, in its own words, at most the height of half a window; the rest
    opens.
-2. What is open: each failed check, each problem of a review, each requirement without proof, and
-   the question of the agent. A row has what is wrong and **Fix**, which sends it to the agent.
-3. The reply field, always at the foot.
-4. What is proven: one line, "5 passed", which opens.
-5. The prompt, closed.
+3. What is open: each failed check, each problem of a review and each requirement without proof. A
+   row has what is wrong and **Fix**, which sends it to the agent.
+4. The reply field, always at the foot.
+5. What is proven: one line, "5 passed", which opens.
+6. The prompt, closed.
 
 **Merge** is the main button when nothing is open. While something is, it stands among the quiet
-actions. On a phone the actions are in one menu beside the title, and only the main one has a
-button at the foot.
+actions. The actions are in the bar over the page. On a phone they are in its one menu, and only the
+main one has a button at the foot.
 
-Model, budget, spec and tags stand in one line under the title and not in a column of their own.
+The state, the logo of the model, the spec, the time and the cost stand in one line under the name.
+Everything else is among the details.
 
 ## Changes
 

@@ -27,8 +27,8 @@ export function focusPlace(): FocusPlace | null {
 }
 
 /** Gives the focus to where it was, now or as soon as that is possible. */
-export function giveFocusBack(to: FocusPlace) {
-  if (to.control.isConnected && !to.control.matches(':disabled')) to.control.focus();
+export function giveFocusBack(to: FocusPlace, how?: FocusOptions) {
+  if (to.control.isConnected && !to.control.matches(':disabled')) to.control.focus(how);
   else last = to;
 }
 

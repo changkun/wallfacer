@@ -12,8 +12,12 @@
 //     opened it, and a question is asked in the dialog that is there.
 //
 // The page's own shortcuts rest while a layer is open; see shortcuts.ts.
-import { nextTick, onBeforeUnmount, shallowReactive, watch, type Ref } from 'vue';
-import { isComposing } from './composing';
+//
+// A page that lies over another one, such as an open task over the board, is no layer: the
+// shortcuts go on, Tab leads out of it, and a press beside it is one like any other. Escape
+// leaves it when no layer is open. See usePageOver.
+import { nextTick, onBeforeUnmount, onMounted, shallowReactive, watch, type Ref } from 'vue';
+import { isComposing, isTyping } from './composing';
 import { focusPlace, giveFocusBack, type FocusPlace } from './keptFocus';
 
 interface Layer {
@@ -41,6 +45,10 @@ export interface LayerOptions {
 }
 
 const stack = shallowReactive<Layer[]>([]);
+
+interface PageOver { panel: Ref<HTMLElement | null>; leave: () => void }
+/** The pages that lie over another one, the last on top. */
+const over: PageOver[] = [];
 
 /** Whether any layer is open. Reactive. */
 export function layerOpen(): boolean {
@@ -80,13 +88,24 @@ function keepTabInside(root: HTMLElement, e: KeyboardEvent) {
 
 function onKeydown(e: KeyboardEvent) {
   const top = stack.at(-1);
-  if (!top || e.defaultPrevented || isComposing(e)) return;
-  if (e.key === 'Escape') {
+  if (e.defaultPrevented || isComposing(e)) return;
+  if (!top) {
+    if (e.key === 'Escape') leavePage(e);
+  } else if (e.key === 'Escape') {
     e.preventDefault();
     top.close();
   } else if (e.key === 'Tab' && top.modal && top.panel.value) {
     keepTabInside(top.panel.value, e);
   }
+}
+
+/** The first press leaves the field in which somebody writes, and the next one the page. */
+function leavePage(e: KeyboardEvent) {
+  const page = over.at(-1);
+  if (!page) return;
+  e.preventDefault();
+  if (isTyping(e.target)) page.panel.value?.focus({ preventScroll: true });
+  else page.leave();
 }
 
 function onPointerdown(e: Event) {
@@ -97,22 +116,23 @@ function onPointerdown(e: Event) {
   }
 }
 
+/** Listens for as long as there is a layer or a page over another one. */
+function listen() {
+  const change = stack.length || over.length ? 'addEventListener' : 'removeEventListener';
+  document[change]('keydown', onKeydown as EventListener);
+  document[change]('pointerdown', onPointerdown, true);
+}
+
 function push(layer: Layer) {
-  if (stack.length === 0) {
-    document.addEventListener('keydown', onKeydown);
-    document.addEventListener('pointerdown', onPointerdown, true);
-  }
   stack.push(layer);
+  listen();
 }
 
 function remove(layer: Layer) {
   const i = stack.indexOf(layer);
   if (i < 0) return;
   stack.splice(i, 1);
-  if (stack.length === 0) {
-    document.removeEventListener('keydown', onKeydown);
-    document.removeEventListener('pointerdown', onPointerdown, true);
-  }
+  listen();
 }
 
 /** Makes panel a layer for as long as open() is true and the component lives. */
@@ -144,4 +164,37 @@ export function useLayer(panel: Ref<HTMLElement | null>, open: () => boolean, op
   // Before the DOM changes, so that leave() still sees the focus in the panel.
   watch(open, (now) => { if (now) void enter(); else leave(); }, { immediate: true, flush: 'pre' });
   onBeforeUnmount(leave);
+}
+
+/** Where the focus was before the page over another one that has just gone. The next one takes it over. */
+let before: FocusPlace | null = null;
+
+/**
+ * Makes panel a page over another one while the component lives. It gets the focus, and gives it
+ * back to where it was without moving what is below it. When another page over it takes its place
+ * in the same moment, that one gives the focus back.
+ */
+export function usePageOver(panel: Ref<HTMLElement | null>, leave: () => void) {
+  const page: PageOver = { panel, leave };
+  let cameFrom: FocusPlace | null = null;
+
+  onMounted(() => {
+    cameFrom = before ?? focusPlace();
+    before = null;
+    over.push(page);
+    listen();
+    const isTaken = [panel, ...stack.map((l) => l.panel)].some((p) => p.value?.contains(document.activeElement));
+    if (!isTaken) panel.value?.focus({ preventScroll: true });
+  });
+  onBeforeUnmount(() => {
+    over.splice(over.indexOf(page), 1);
+    listen();
+    before = cameFrom;
+    // What is below it can have the focus only once it is shown again.
+    void nextTick(() => {
+      const active = document.activeElement;
+      if (before && (!active || active === document.body)) giveFocusBack(before, { preventScroll: true });
+      before = null;
+    });
+  });
 }

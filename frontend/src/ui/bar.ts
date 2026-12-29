@@ -47,7 +47,14 @@ function useSaid<T>() {
 }
 
 /** Where the list is that an open thing belongs to, and what the way there is called. */
-export interface WayBack { label: string; to: RouteLocationRaw }
+export interface WayBack {
+  label: string;
+  to: RouteLocationRaw;
+  /** The thing lies over that page, so the bar has the way back at every width, with its words, in place of the name of the page. */
+  over?: boolean;
+  /** Goes there, where that is more than following the link. */
+  leave?: () => void;
+}
 const things = useSaid<WayBack | boolean | undefined>();
 /** The one thing that the page shows. */
 export const oneThing = computed(() => things.all.map((of) => of()).findLast(Boolean) || undefined);
@@ -56,7 +63,8 @@ export const wayBack = computed(() => (typeof oneThing.value === 'object' ? oneT
 
 /**
  * Says that the page shows one thing that a person reads or writes, such as a note. A narrow
- * window then has the way back at the left of the bar, and a phone no bar at its foot.
+ * window then has the way back at the left of the bar, and a phone no bar at its foot. What
+ * lies over its page, such as an open task, has the way back in a wide window too.
  */
 export const useOneThing = (of: () => WayBack | boolean | undefined) => { things.say(of); };
 

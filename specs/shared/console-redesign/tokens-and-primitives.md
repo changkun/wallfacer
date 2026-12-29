@@ -173,7 +173,7 @@ fill, and where there is only a finger nothing has it: `scripts/hover.ts` puts e
 
 `styles/frost.css` has the one class that blurs. `.frost` is for a bar that a page
 scrolls beneath: the top bar, the head of a column of the board, the head of a
-chat, the tabs over a spec, and, as `.frost--foot`, the field at the foot of a
+chat, the tabs over a spec and of an open task, and, as `.frost--foot`, the field at the foot of a
 chat and of an open task. Its ground is that of the page at `--frost` (72 %), and
 what lies beneath is blurred by 12px.
 

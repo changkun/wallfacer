@@ -18,40 +18,66 @@ dispatched_task_id: null
 
 ## Overview
 
-A task opens in a dialog over the page that named it: the board, Mission
-Control, or a link. **Each fact has one place in it.** Before, whether the work
+A task opens as a page beside the navigation, over the page that it was opened on. **Each fact has one place in it.** Before, whether the work
 holds stood on two tabs and above the title, and what had happened was told three
 times. The parts are divided by the question that a person has:
 
 | The question | The place |
 |---|---|
-| Where does it stand, and does it need me? | the line above the title |
-| What is it: model, budget, tags, issue? | the line under the title, which goes on in a second one where the window is narrow. On a phone it is the first line of **Overview**, so that only the title and the tabs stand above the content, and has what helps to decide: the model, the spec, the time and the cost, and an issue only where it could not be closed. The project, the workflow, the issue and the tags are among the details there |
+| Where does it stand, and does it need me? | the line under the name |
+| What helps to decide: whose work is it, what was it asked for in, what has it taken? | the same line: the logo of the model, the spec, the time and the cost, and an issue only where it could not be closed. It goes on in a second one where the window is narrow |
+| What else is known: model, project, workflow, tags, issue, branch, dates? | the details, at the end of **Overview** |
 | What came out, what is open, what is proven, what was asked? | **Overview** |
 | What has happened? | **Activity** |
 | What has changed? | **Changes**, and **Preview** where the app can run |
-| What can I do now? | at the end of the tabs; on a phone in one menu beside the title, and the main step at the foot |
+| What can I do now? | in the bar over the page; on a phone in its one menu, and the main step at the foot |
 
-## Dialog
+## A page over a page
 
-`task/open/TaskDialog.vue` is an `AppDialog` of full size. It takes the task and
-the name of the open tab, and reports a change of tab to the page. The board
-keeps both in the address, so a link leads to a tab and the back button closes
-the task. The names of tabs that are gone lead to where their content is now:
-`verification` to Overview, `events` to Activity.
+The address `/board?task=…&tab=…` shows a task, and `/plan?view=map&task=…` one that was opened on
+the map of the plan (`taskIn` in `lib/links.ts` tells whether an address does). Every link to a task
+leads to the board, from wherever it is.
 
-Above the title stand the state and since when ("Waiting for 2h", "Done 3h ago"), and beside them only what needs
+`task/open/OpenTask.vue` lies over the board or the map while the address names a task. It loads the
+task, knows the way back, and shows `TaskPage.vue`, which takes the task and the name of the open
+tab, and reports a change of tab. The names of tabs that are gone lead to where their content is
+now: `verification` to Overview, `events` to Activity.
+
+**The page below stays as it is.** It is mounted, hidden (`.is-below`) and inert, so it is there at
+once with all that was scrolled, filtered and dragged. What it has in the bar goes, with the
+shortcuts of that. The navigation beside it is neither dimmed nor locked, since the task is no layer.
+
+**The way back** is in the bar at every width, with the name of the page that it leads to:
+"‹ Board", "‹ Shipping".
+
+- It leads to the page before the first of the open tasks. From one task to the next, as by "Blocked
+  by" or the list Running, it stays the same, and Back of the browser goes through the tasks one by one.
+- What was before is read from the history of the tab, which a reload keeps. An address that was
+  opened by itself leads back to the board.
+- Escape goes the same way (`usePageOver` in `ui/layers.ts`), unless a dialog or a menu is open, which
+  it closes. In a field it leaves the field first. A message that was begun is kept in any case, see
+  [Replying](#replying).
+- The focus goes to the page, so that the arrow keys scroll it, and back to the card.
+- A task that is deleted while it is open is left the same way. When another workspace is opened, its
+  board is shown, because the page before belongs to the last one.
+
+**One left edge.** The name, the tabs, all text and the field for the message are in a column of
+760 px. **Changes** and **Preview** begin on the same edge and end with the window, because code and an
+app need the width. The tabs stay below the bar while the rest scrolls, and the bar has the name of
+the task once its heading is out of sight.
+
+Under the name stand the state and since when ("Waiting for 2h", "Done 3h ago"), and beside them only what needs
 the person or tells when it goes on (`task/notes.ts`, `besideState`): blocked, files to review. What
 a check has found and why a task has failed are in Overview and not there.
 
 ```mermaid
 flowchart LR
-  D[TaskDialog] --> S["TaskFacts<br/>one line"]
+  P[OpenTask] --> D[TaskPage] --> S["TaskFacts<br/>one line"]
   D --> N["TaskActions<br/>what can be done"]
   D --> F["ReplyForm<br/>the next message"]
   D --> T["tabs"]
-  T --> O["Overview<br/>result, open, proven,<br/>prompt, details"] & A["Activity<br/>the story"] & C[Changes] & P[Preview]
-  O --> K["TaskChecks<br/>lines of several sources"]
+  T --> O["Overview<br/>result, open, proven,<br/>prompt, details"] & A["Activity<br/>the story"] & C[Changes] & V[Preview]
+  O --> Q["AgentQuestion"] & K["TaskChecks<br/>lines of several sources"]
   C -- "comments on lines" --> R[reply.ts]
   F -- "text and files" --> R
   R -- "one message" --> G[agent]
@@ -61,33 +87,39 @@ flowchart LR
 
 A task that waits is a handover: the page says what came out and what is left, and
 the reading ends with a decision. The order is the same in every state, so that
-nothing jumps when the state changes; only what stands first differs.
+nothing jumps when the state changes; only what stands first differs. The question of the agent
+(`AgentQuestion.vue`) is before all of it, on the ground of what waits for the person. It is taken out
+of the result (`question.ts`), so that it is there once. **Reply** leads to the field; a phone has the
+field under the thumb, and no button for that.
 
 | State | First |
 |---|---|
 | backlog | the prompt, what it is blocked by, the requirements |
 | at work | what the agent does now, and its last words, in a room of a fixed height (`WorkingNow.vue`) |
-| waiting | the result (`AgentResult.vue`) |
+| waiting | the question, and the result (`AgentResult.vue`) |
 | done | the result, and where it went (`TaskShipping.vue`) |
-| failed | the reason, once: not also above the title |
+| failed | the reason, once: not also under the name |
 
 Then follow what is open, one line for the rest of the checks, and closed the prompt and
 the details. A long result is cut at half of the window, because what is open must be
 seen without scrolling past the text; **More** opens it.
 
 **Open** has a line for each thing that a person decides or the agent puts right: a merge that was
-stopped, a pause after the turns without a person, a question (these three are in `toSettle.ts`), a failed check,
-each problem of a review by itself, a requirement without proof. The question is taken out of the result above it
-(`question.ts`), so that it stands there once. Each line has one button: **Fix** sends the agent exactly this line,
-**Reply** leads to the field, **Rerun** repeats a check that could not run, **Retry merge** tries the merge again
-(**Retry** where the work goes into a pull request), and **Resume** ends a pause. Below a stopped merge are the output
+stopped, a pause after the turns without a person (these two are in `toSettle.ts`), a failed check,
+each problem of a review by itself, a requirement without proof. Each line ends with one action: **Fix** sends the agent
+exactly this line, **Rerun** repeats a check that could not run, **Retry merge** tries the merge again
+(**Retry** where the work goes into a pull request), and **Resume** ends a pause. The actions are pale words at the right
+edge, which are ink on the line under the pointer or with the focus; the one button with a frame is **Fix all**. Below a stopped merge are the output
 of git and the files that Wallfacer can commit. The report of a check is in the inbox of the task already and goes to the agent with the next message,
 so the text of Fix is short.
 
-A line that has something behind it is pressed anywhere and has an arrow; one without has none. The arrow stands before
-the mark, and on a phone after the last word, where it takes no width from the text: the mark is on the edge of the text
-there. A closed line has two lines of text at most, and where its words are cut, "…" stands in the place of the arrow.
-Mark, arrow, logos and button stand beside the first line of the text.
+**A row of the page is a mark, words and an action.** Its mark, or its first word where it has none, is on the edge of the
+column, and it is as high as a control (`--h-control`). There is no hairline between two rows. This holds for the lines of the
+checks, the folded parts, the headings of the story, the commits and the bars of the timeline.
+
+A row that has something behind it is pressed anywhere and has an arrow after its last word; one without has none. A
+closed line of the checks has two lines of text at most, and where its words are cut, "…" stands in the place of the arrow.
+Mark, logos and action stand beside the first line of the text.
 
 **Merge is the main step only when nothing is open.** One function decides that, `leavesOpen` in `task/notes.ts`, and
 every screen that offers a main step asks it through `useTaskActions().main`: the card, the page, the start page and
@@ -145,9 +177,9 @@ of the changes. It belongs to the task and not to a tab, so nothing is lost when
 the person looks at another tab. Everything goes to the agent as one message.
 Comments name the file and the line, and quote the line.
 
-`ReplyForm.vue` is there once, at the foot of the dialog, and the tabs scroll
+`ReplyForm.vue` is there once, at the foot of the page, and the tabs scroll
 beneath it. A tab that has something for the message (what the app printed, what
-others said) puts it into the store and emits `write`; the dialog gives the field
+others said) puts it into the store and emits `write`; the page gives the field
 the focus. The field is one line until somebody uses it, and has no button to send until there is something to send. The
 comments that go with the message are listed on every tab but Changes, where they stand at their lines. It becomes one line again after a press elsewhere is over, because a tab
 that is read at its end moves with it and the press would miss. When the field
@@ -187,9 +219,10 @@ programs.
 
 ## Tests
 
-`TaskDialog.test.ts` opens tasks in every state against a stand-in server and
+`TaskPage.test.ts` opens tasks in every state against a stand-in server and
 presses what a person presses. `TaskActivity.test.ts` and `TaskChecks.test.ts` do it
-for the story and the checks. `diff`, `events`, `spans`, `faults`, `story`, `reply` and
+for the story and the checks. `OpenTask.test.ts` goes to tasks and back over the board, with the history of a
+browser. `diff`, `events`, `spans`, `faults`, `story`, `reply` and
 `transcript` have tests of their own, and `dialogs.test.ts` covers the dialogs
 that change a task. `lib/markdown.test.ts` holds the rules for text from
 agents. The scenes `task-…` in `frontend/scripts/ui-shots/scenes.mjs` open tasks in
@@ -197,8 +230,11 @@ their states in a browser.
 
 ## Decisions
 
-- The dialog lies over the page and is not a page of its own, because a person
-  goes from task to task and back to the board.
+- An open task is a page and no dialog. As a window over a dimmed page it was a frame around a
+  frame, and locked the navigation while somebody read for minutes.
+- It lies over the page that it was opened on, which is kept below it, because a person goes from
+  task to task and back to the board, and finds the board where they left it.
+- The task keeps the address of the board. Links in notices, messages and pull requests name it.
 - No tab *Verification* and no tab *History*. Whether the result holds is a part of
   what came out, and the history of a task is what its agent did.
 - The story is ordered by time, the oldest first, as a chat. An earlier version had
@@ -206,7 +242,7 @@ their states in a browser.
   together.
 - A phase of the summary has only its name, its text and its steps. The lists of its
   commands and tools said again what the steps show.
-- The dialog keeps no copy of the task. It shows the one in the store, so it can
+- The page keeps no copy of the task. It shows the one in the store, so it can
   never differ from the card.
 - The field for the message is not a part of a tab. On each of them at another
   height, it looked like several fields, and Activity, where a person watches the

@@ -46,10 +46,7 @@ const took = (s: Step) => (s.broken ? 'Interrupted' : duration(s.ms));
   grid-template-columns: subgrid;
   align-items: center;
   column-gap: 14px;
-  min-height: 28px;
-}
-.timeline > li + li {
-  border-top: 1px solid var(--rule);
+  min-height: var(--h-control);
 }
 .timeline time,
 .timeline__took,

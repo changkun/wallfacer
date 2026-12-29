@@ -116,7 +116,7 @@ describe('only bars are glass', () => {
       'BoardColumn.vue', 'BoardLanes.vue', 'BoardList.vue', 'BottomBar.vue', 'ChatList.vue', 'ChatWindow.vue', 'ConversationView.vue',
       'FootPlace.vue', // the foot of a phone
       'OfflineBar.vue', 'PageBar.vue', 'ReadingView.vue',
-      'TaskDialog.vue', // the field for the message, over the end of each tab
+      'TaskPage.vue', // the tabs, and the field for the message over the end of each
     ]);
   });
 
@@ -327,7 +327,7 @@ describe('what a component may set by itself', () => {
       ['preview/RunningApp', '.running__address'], ['task/open/RelatedTasks', 'li'], ['task/open/TaskDetails', 'dd :deep(a)'],
     ];
     const low = pressed.filter(([file, on]) =>
-      !blocksOf(read(`src/${file}.vue`).split('<style scoped>')[1]!).some((r) => r.on === on && /(min-height|padding): [^;]*var\(--touch\)/.test(r.does)));
+      !blocksOf(read(`src/${file}.vue`).split('<style scoped>')[1]!).some((r) => r.on === on && /(min-height|padding|--row): [^;]*var\(--touch\)/.test(r.does)));
     expect(low).toEqual([]);
     // The rows of lists and menus have one look, with the height of a control.
     expect(blocksOf(read('src/styles/primitives.css')).find((r) => r.on === '.list-row')!.does).toContain('min-height: var(--h-control)');
@@ -483,6 +483,7 @@ describe('what a component may set by itself', () => {
       'NextSteps.vue h1',
       'OpenNote.vue .note__title',
       'PageFrame.vue .page__title',
+      'TaskPage.vue h1',
       'UnknownPage.vue h1',
       'markdown-field.css .md-h1, .md-h2, .md-h3, .md-h4, .md-h5, .md-h6',
       'markdown-field.css .md-strong',

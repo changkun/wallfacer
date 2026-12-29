@@ -3,7 +3,7 @@ import { defineComponent, h, ref } from 'vue';
 import { alerts, aWorkspace, control, FakeStream, field, fill, key, openWorkspace, press, Refusal, serve, settle, show, stores, textIn, textsIn, windowIs, wordsOf, type Answers } from '../../../tests/page';
 import { aChat } from '../../../tests/chat';
 import { aThread, commentsOnTask, said } from '../../../tests/comments';
-import { atFoot, fieldAtFoot } from '../../../tests/foot';
+import { atFoot, fieldAtFoot, withFoot } from '../../../tests/foot';
 import { aFile, aKept, drop, keeping, listed } from '../../../tests/files';
 import { settingsWith } from '../../../tests/models';
 import { SEARCH, withProjects } from '../../../tests/projects';
@@ -14,10 +14,11 @@ import { useChatStore } from '../../chat/chats';
 import { usePreviews } from '../../preview/previews';
 import { useConfigStore } from '../../stores/config';
 import { useTaskStore } from '../../stores/tasks';
+import PageBar from '../../ui/PageBar.vue';
 import { useToastStore } from '../../ui/toast';
 import TaskDialogs from '../TaskDialogs.vue';
 import { useReplyStore } from './reply';
-import TaskDialog from './TaskDialog.vue';
+import TaskPage from './TaskPage.vue';
 
 let pinia: ReturnType<typeof stores>;
 beforeEach(() => {
@@ -30,7 +31,7 @@ const tabs = () => [...document.querySelectorAll('[role="tab"]')].map((t) => `${
 /** The buttons for the task: the frequent ones, and at the end the main one, if it has one. */
 const actions = () => [...document.querySelectorAll('[aria-label="Actions"] button:not(.icon-btn)')].map(textsIn);
 const main = () => textsIn(document.querySelector('.actions__main') ?? document.createElement('p'));
-/** The line below the title. */
+/** What stands in the line below the name, after the state. */
 const facts = () => [...document.querySelectorAll('[aria-label="Facts"] > li')].map(textsIn);
 const fact = (name: string) => [...document.querySelectorAll('dt')].find((d) => d.textContent === name)?.nextElementSibling?.textContent?.replace(/\s+/g, ' ').trim();
 
@@ -38,7 +39,7 @@ let id = 0;
 const event = (event_type: EventType, data: unknown, created_at = '2026-12-25T10:00:00Z'): TaskEvent => ({ id: ++id, task_id: 't1', event_type, data, created_at });
 const PATCH = 'diff --git a/greeting.go b/greeting.go\n--- a/greeting.go\n+++ b/greeting.go\n@@ -1,2 +1,2 @@\n package main\n-old\n+new\n';
 
-/** Shows the dialog as a page does, which keeps the tab. */
+/** Shows the task in the frame of the console, with the bar over it. Whoever opens it keeps the tab. */
 async function open<Call extends string>(over: Partial<TaskRecord> = {}, answers?: Answers<Call>, tab = '') {
   const task = aTask({ status: 'waiting', turns: 1, session_id: 's', ...over });
   const store = useTaskStore();
@@ -49,13 +50,14 @@ async function open<Call extends string>(over: Partial<TaskRecord> = {}, answers
     'GET /tasks/{id}/events': historyOf([]),
   }, answers);
   const close = vi.fn();
-  const { router } = await show(defineComponent(() => {
+  const { router } = await show(withFoot(defineComponent(() => {
     const shown = ref(tab);
     return () => [
-      h(TaskDialog, { task: (store.find(task.id) ?? task) as TaskRecord, tab: shown.value, 'onUpdate:tab': (t: string) => { shown.value = t; }, onClose: close }),
+      h(PageBar),
+      h(TaskPage, { task: (store.find(task.id) ?? task) as TaskRecord, tab: shown.value, 'onUpdate:tab': (t: string) => { shown.value = t; }, onLeave: close }),
       h(TaskDialogs),
     ];
-  }), { pinia });
+  })), { pinia });
   return { server, close, task, router };
 }
 
@@ -78,26 +80,43 @@ describe('the open task', () => {
     }
   });
 
-  it('has above the title since when it has its state, whatever else was changed since', async () => {
+  it('has below its name since when it has its state, whatever else was changed since', async () => {
     const hour = 3600_000;
     const past = (hours: number) => new Date(Date.now() - hours * hour - 30_000).toISOString();
-    const above = async (over: Partial<TaskRecord>, from: string) => {
+    const below = async (over: Partial<TaskRecord>, from: string) => {
       document.body.replaceChildren();
       const moved = { ...event('state_change', { from, to: over.status }), created_at: past(3) };
       await open({ created_at: past(9), updated_at: past(1), ...over }, { 'GET /tasks/t1/events': historyOf([moved]) });
-      return textsIn(document.querySelector('.open-task__state')!);
+      return textsIn(document.querySelector('.open-task__line')!).replace(/ Claude$/, '');
     };
-    expect(await above({ status: 'waiting' }, 'in_progress')).toBe('Waiting for 3h');
-    expect(await above({ status: 'in_progress' }, 'waiting')).toBe('Running for 3h');
-    expect(await above({ status: 'done' }, 'committing')).toBe('Done 3h ago');
-    expect(await above({ status: 'done', archived: true }, 'committing')).toBe('Done 3h ago Archived');
-    expect(await above({ status: 'backlog', turns: 0 }, '')).toBe('Backlog Created 9h ago');
+    expect(await below({ status: 'waiting' }, 'in_progress')).toBe('Waiting for 3h');
+    expect(await below({ status: 'in_progress' }, 'waiting')).toBe('Running for 3h');
+    expect(await below({ status: 'done' }, 'committing')).toBe('Done 3h ago');
+    expect(await below({ status: 'done', archived: true }, 'committing')).toBe('Done 3h ago Archived');
+    expect(await below({ status: 'backlog', turns: 0 }, '')).toBe('Backlog Created 9h ago');
   });
 
-  it('has only what it has in one line below the title, and everything else one press away', async () => {
+  it('has its name in the bar once the heading has gone beneath that', async () => {
+    await open();
+    const page = document.querySelector<HTMLElement>('main.open-task')!;
+    const inBar = () => document.querySelector('.topbar__open')?.textContent;
+    Object.defineProperty(document.querySelector('h1')!, 'offsetHeight', { value: 26 });
+    const scrollTo = async (top: number) => { page.scrollTop = top; page.dispatchEvent(new Event('scroll')); await settle(); };
+    await scrollTo(20);
+    expect(inBar()).toBeUndefined();
+    await scrollTo(40);
+    expect(inBar()).toBe(document.querySelector('h1')!.textContent);
+  });
+
+  it('says below its name that it starts next', async () => {
+    await open({ status: 'backlog', turns: 0, queued_at: '2026-12-25T11:00:00Z' });
+    expect(textsIn(document.querySelector('.open-task__notes')!)).toBe('Starts next');
+  });
+
+  it('has what helps to decide in one line below its name, and everything else one press away', async () => {
     await open({ model_override: 'claude', usage: { input_tokens: 10, output_tokens: 5, cache_read_input_tokens: 0, cache_creation_input_tokens: 0, cost_usd: 0.4 }, tags: ['ui'], from_chat: { chat: 'c', proposal: 'p' }, branch_name: 'task/1', pulls: { '/srv/app': { id: 'P7', number: 7, url: '' } } });
-    expect(facts()).toEqual(['Claude', 'ui', '$0.40']);
-    expect([...document.querySelectorAll('dt')].map((dt) => dt.textContent)).toEqual(['Turns', 'Tokens', 'Branch', 'Created', 'Created from', 'Updated', 'ID']);
+    expect(facts()).toEqual(['Claude', '$0.40']);
+    expect([...document.querySelectorAll('dt')].map((dt) => dt.textContent)).toEqual(['Model', 'Tags', 'Turns', 'Tokens', 'Branch', 'Created', 'Created from', 'Updated', 'ID']);
     expect(document.querySelector('dl')!.closest('details')!.open).toBe(false);
     document.body.replaceChildren();
     await open({ status: 'backlog', turns: 0 });
@@ -157,27 +176,41 @@ describe('the open task', () => {
     const url = 'https://github.com/acme/app/issues/12';
     openWorkspace('one', ['/srv/app'], { github: ['https://github.com/acme/app'] });
     await open({ about: { kind: 'issue', source: 'acme/app', id: '12', title: 'The wrong week', url, closes: true } });
-    expect(fact('Issue')).toBe('Closes when merged into the default branch');
+    expect([facts(), fact('Issue')]).toEqual([['Claude'], '#12 The wrong week Closes when merged into the default branch']);
     expect(control('#12 The wrong week').getAttribute('href')).toBe(url);
     document.body.replaceChildren();
     await open({ about: { kind: 'error', source: 's1', id: '4107', title: 'week is undefined', url: 'https://sentry.example/4107' } });
-    expect([facts(), control('week is undefined').getAttribute('href')]).toEqual([['Claude', 'week is undefined'], 'https://sentry.example/4107']);
+    expect([facts(), control('week is undefined').getAttribute('href')]).toEqual([['Claude'], 'https://sentry.example/4107']);
     document.body.replaceChildren();
     await open({ about: { kind: 'error', source: 's1', id: '4108', title: 'no memory left', url: '' } });
-    expect(facts()).toEqual(['Claude', 'no memory left']);
+    expect([facts(), fact('Error')]).toEqual([['Claude'], 'no memory left']);
+  });
+
+  it.each([1440, 390])('has the model, the spec, the time and the cost below its name, and the rest among the details, in a window of %i', async (width) => {
+    windowIs(width);
+    const about = { kind: 'issue' as const, source: 'acme/app', id: '12', title: 'The wrong week', url: 'https://github.com/acme/app/issues/12', closes: true };
+    const usage = { input_tokens: 1000, output_tokens: 1, cache_read_input_tokens: 0, cache_creation_input_tokens: 0, cost_usd: 1.5 };
+    const over = { about, spec_source_path: 'specs/week.md', flow_id: 'crew-2', tags: ['ui', 'priority:high', 'impact:4'], budget: { minutes: 45 }, worked_ms: 31 * 60_000, usage };
+    await withProjects(SEARCH);
+    await open(over, { 'GET /api/flows': [{ slug: 'crew-2', name: 'The crew', steps: [] }], 'GET /api/agents': [] });
+    expect(facts()).toEqual(['Claude', 'week', '31 of 45 min', '$1.50']);
+    expect([fact('Workflow'), fact('Tags'), fact('Issue')]).toEqual(['The crew', 'high, impact 4, ui', 'acme/app#12 The wrong week Closes when merged into the default branch']);
+    expect(control('acme/app#12 The wrong week').getAttribute('href')).toBe(about.url);
+    expect(fact('Project')).toContain('General');
   });
 
   it('says what became of an issue that the server closes', async () => {
     const about = { kind: 'issue' as const, tracker: 'linear' as const, source: 'ENG', id: 'ENG-7', title: 'The wrong week', url: 'https://linear.app/acme/issue/ENG-7/words', closes: true };
     const at = new Date().toISOString();
     await open({ status: 'done', about });
-    expect([facts(), fact('Issue')]).toEqual([['Claude', 'ENG-7 The wrong week'], 'Closes when merged into the default branch']);
+    expect([facts(), fact('Issue')]).toEqual([['Claude'], 'ENG-7 The wrong week Closes when merged into the default branch']);
     document.body.replaceChildren();
     await open({ status: 'done', about, issue_outcome: { at } });
-    expect(fact('Issue')).toBe('Closed');
+    expect([facts(), fact('Issue')]).toEqual([['Claude'], 'ENG-7 The wrong week Closed']);
     document.body.replaceChildren();
     await open({ status: 'done', about, issue_outcome: { at, problem: 'Linear rejected the request.' } });
-    expect(fact('Issue')).toBe('Stays open. Linear rejected the request.');
+    // It needs the person, so it stands below the name.
+    expect([facts(), fact('Issue')]).toEqual([['Claude', 'ENG-7 The wrong week'], 'ENG-7 The wrong week Stays open. Linear rejected the request.']);
     expect(document.querySelector('.facts__warn')!.getAttribute('title')).toBe('Stays open. Linear rejected the request.');
   });
 
@@ -236,7 +269,7 @@ describe('the open task', () => {
     useTaskStore().put(aTask({ status: 'waiting', turns: 1 }));
     serve({});
     const shown = ref('overview');
-    await show(defineComponent(() => () => h(TaskDialog, {
+    await show(defineComponent(() => () => h(TaskPage, {
       task: useTaskStore().find('t1') as TaskRecord, tab: shown.value,
       // As the address does it, which changes after the guards of the router.
       'onUpdate:tab': (t: string) => { setTimeout(() => { shown.value = t; }, 0); },
@@ -310,10 +343,10 @@ describe('the open task', () => {
   it('calls the workflow, or the one agent, by its name', async () => {
     const answers = { 'GET /api/flows': [{ slug: 'crew-2', name: 'The crew', steps: [] }], 'GET /api/agents': [{ slug: 'scout', title: 'Pathfinder' }] };
     await open({ flow_id: 'crew-2' }, answers);
-    expect([facts(), document.querySelector('[title="Workflow"]')!.textContent]).toEqual([['Claude', 'The crew'], 'The crew']);
+    expect([facts(), fact('Workflow')]).toEqual([['Claude'], 'The crew']);
     useTaskStore().put(aTask({ flow_id: 'agent/scout' }));
     await settle();
-    expect(document.querySelector('[title="Agent"]')!.textContent).toBe('Pathfinder');
+    expect(fact('Agent')).toBe('Pathfinder');
   });
 
   it('draws the workflow with what its agents have done', async () => {
@@ -759,11 +792,15 @@ describe('the overview', () => {
     expect(document.querySelector('.overview__result')!.textContent).toContain('The work');
   });
 
-  it('has the question of the agent once, among what is open, and Reply leads to the field', async () => {
-    const result = 'It greets.\n\nShall I also greet the others?';
-    await open({ result }, { 'GET /tasks/t1/events': historyOf([event('output', { result })]) });
+  it('has the question of the agent once, with all that it says about it, before everything else, and Reply leads to the field', async () => {
+    const result = 'It greets.\n\n**A question:** there are others. Shall I also greet the others?\n\n- All of them\n- Nobody';
+    await open({ result, hooks: [REVIEW] }, { 'GET /tasks/t1/events': historyOf([event('output', { result })]) });
     expect(says().split('Shall I also greet')).toHaveLength(2);
     expect(wordsOf(document.querySelector('.overview__result')!)).toBe('It greets.');
+    const question = document.querySelector('[aria-label="Question"]')!;
+    expect(textsIn(question)).toBe('A question: there are others. Shall I also greet the others? All of them Nobody Reply');
+    expect(question.compareDocumentPosition(document.querySelector('h3')!) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect([...document.querySelectorAll('[aria-label="Open"] .check')].map(textsIn)).toEqual(['Review 1 problem']);
     await press('Reply');
     expect(document.querySelector('[aria-label="Message to the agent"]')!.contains(document.activeElement)).toBe(true);
   });
@@ -855,7 +892,8 @@ describe('beside the task', () => {
       model_override: 'claude-opus-4-6', branch_name: 'task/1', worktree_paths: { '/home/me/greeting': '/w' }, tags: ['priority:high'],
       usage: { input_tokens: 1000, output_tokens: 2000, cache_read_input_tokens: 9000, cache_creation_input_tokens: 0, cost_usd: 1.5 },
     });
-    expect(facts()).toEqual(['Opus 4.6', 'high', '$1.50']);
+    expect(facts()).toEqual(['Opus 4.6', '$1.50']);
+    expect([fact('Model'), fact('Tags')]).toEqual(['Opus 4.6', 'high']);
     expect(fact('Tokens')).toBe('10k input, 9k cached, 2k output');
     expect(says()).not.toContain('Pull request');
   });
@@ -914,51 +952,12 @@ describe('on a phone', () => {
     expect(fieldAtFoot()).toBe(field('Comment on line 2'));
   });
 
-  it('has only the title and the tabs above what is read, and the facts go with it', async () => {
-    await open();
-    expect(facts()).toEqual(['Claude']);
-    expect(document.querySelector('#open-task-panel [aria-label="Facts"]')).not.toBeNull();
-    await press('Activity');
-    expect(facts()).toEqual([]);
-  });
-
-  const ISSUE = { kind: 'issue' as const, source: 'acme/app', id: '12', title: 'The wrong week', url: 'https://github.com/acme/app/issues/12', closes: true };
-  const crew = { 'GET /api/flows': [{ slug: 'crew-2', name: 'The crew', steps: [] }], 'GET /api/agents': [] };
-
-  it('has the model, the spec, the time and the cost at the beginning, and the rest among the details', async () => {
-    const usage = { input_tokens: 1000, output_tokens: 1, cache_read_input_tokens: 0, cache_creation_input_tokens: 0, cost_usd: 1.5 };
-    const over = { about: ISSUE, spec_source_path: 'specs/week.md', flow_id: 'crew-2', tags: ['ui', 'priority:high', 'impact:4'], budget: { minutes: 45 }, worked_ms: 31 * 60_000, usage };
-    await withProjects(SEARCH);
-    await open(over, crew);
-    expect(facts()).toEqual(['Claude', 'week', '31 of 45 min', '$1.50']);
-    expect([fact('Workflow'), fact('Tags'), fact('Issue')]).toEqual(['The crew', 'high, impact 4, ui', 'acme/app#12 The wrong week Closes when merged into the default branch']);
-    expect(control('acme/app#12 The wrong week').getAttribute('href')).toBe(ISSUE.url);
-    expect(fact('Project')).toContain('General');
-
-    // On a computer they are all in the line, so the details leave them out.
-    document.body.replaceChildren();
-    windowIs(1440);
-    await open(over, crew);
-    expect(facts().slice(1)).toEqual(['Claude', 'The crew', 'acme/app#12 The wrong week', 'week', 'high', 'impact 4', 'ui', '31 of 45 min', '$1.50']);
-    expect([fact('Project'), fact('Workflow'), fact('Tags'), fact('Issue')]).toEqual([undefined, undefined, undefined, 'Closes when merged into the default branch']);
-  });
-
-  it('shows at the beginning that an issue could not be closed', async () => {
-    await open({ status: 'done', about: ISSUE, issue_outcome: { at: new Date().toISOString(), problem: 'GitHub rejected the request.' } });
-    expect([facts(), fact('Issue')]).toEqual([['Claude', 'acme/app#12 The wrong week'], 'acme/app#12 The wrong week Stays open. GitHub rejected the request.']);
-  });
-
-  it('names the error that a task repairs among the details', async () => {
-    await open({ about: { kind: 'error', source: 's1', id: '4108', title: 'no memory left', url: '' } });
-    expect([facts(), fact('Error')]).toEqual([['Claude'], 'no memory left']);
-  });
-
-  it('has everything else that can be done in one menu beside the title', async () => {
+  it('has everything else that can be done in the one menu of the bar', async () => {
     const pull = { repositories: [], offered: true };
     const { server } = await open({ worktree_paths: { '/srv/app': '/copy' }, branch_name: 'task/1' }, { 'GET /tasks/{id}/pr': pull, 'POST /tasks/t1/hooks': { status: 'running' }, 'POST /tasks/t1/done': { status: 'ok' } });
-    expect([actions(), document.querySelectorAll('[aria-label="Actions"] .icon-btn').length]).toEqual([[], 1]);
+    expect(actions()).toEqual([]);
     expect(main()).toBe('Merge');
-    expect(document.querySelector('.dialog-head')!.contains(control('More actions'))).toBe(true);
+    expect(document.querySelector('.topbar')!.contains(control('More actions'))).toBe(true);
     await press('More actions');
     expect([...document.querySelectorAll('[role="menuitem"]')].map(textsIn)).toEqual(['Resume', 'Review', 'Review · Consensus', 'Review · Debate', 'Sync', 'Create pull request', 'Cancel', 'Delete']);
     await press('Review · Debate');
@@ -989,6 +988,12 @@ describe('on a phone', () => {
     expect(fieldAtFoot()).toBe(field('Message to the agent'));
     await press(/^Not this word/);
     expect(textIn(fieldAtFoot()!)).toBe('Not this word');
+  });
+
+  it('has the question of the agent without a button, since the field is at the foot already', async () => {
+    await open({ result: 'Shall I also greet the others?' });
+    expect(textsIn(document.querySelector('[aria-label="Question"]')!)).toBe('Shall I also greet the others?');
+    expect(fieldAtFoot()).toBe(field('Message to the agent'));
   });
 
   it('answers the team when somebody asks for that', async () => {
