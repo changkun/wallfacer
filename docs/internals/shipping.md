@@ -131,6 +131,18 @@ A task that landed several times is undone as a whole: `Task.Landings` has each 
 
 The page gets one `shipping.Work` for each landing (`workOf`). So the commits of the first one stay with the task while it goes on, and a task that landed twice counts once.
 
+## What Is Not Released
+
+`release.History` reads the commits after the newest tag with one `git log` and gives the page the newest 500 of them. Three things need more than that list:
+
+- **The number is counted by git** (`git rev-list --count`), so it is right however long the list would be.
+- **The course** (`release.CourseOf`) is what the page draws: the commits by hour, day, week, month or year, whichever gives a picture of few bars, each split by kind. It reads at most 5000 commits. Without a release it covers 30 days.
+- **The rest of the list** comes from `GET /shipping/changes`, 100 commits in each part, with `after` as the number of commits that are there already. The same route has the commits of a version (`release`).
+
+A kind is what stands before the colon in the subject of a commit: the word in `fix(cli): …`, or the first part of a path. Nothing is assumed about which kinds a repository has. The four most frequent ones have a name (`release.Kinds`) and the rest is one part. If fewer than half of the commits name a kind, all are counted together. The console gives the kinds their colors by that order, see `frontend/src/shipping/kinds.ts`.
+
+A task whose commits a part would cut is read to its end, so a change never has two rows.
+
 ## Making a Release
 
 `release.Tag` makes an annotated tag and pushes it. If the remote does not take the tag, it is deleted here again. `release.Command` runs the command of the workspace in the person's folder, which has to be on the commit and without changes, and then looks for the tag on the remote. What the command said is no proof.

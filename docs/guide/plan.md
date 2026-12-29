@@ -183,7 +183,7 @@ When you update the server, update the computers as well. One with v0.8.0 or old
 
 On the server, everybody who signs in has an organization of their own. To work together, one of you opens the menu at the top right, chooses **New organization…**, and creates a link for each of the others under **Invitations**. A link lets one person join, within seven days. Owners can also change the role of members and remove them. One person can own 50 organizations, and one organization can have 200 links that nobody has used yet.
 
-The page of the organization has four tabs. **Board** has the [boards of the team](team.md) that you can see. **Members** has the people and the invitations. **Shipping** has how the organization proposes to [ship](shipping.md). **Rules** has the [rules](rules.md) for everybody's work.
+The page of the organization has four tabs. **Board** has the [boards of the team](team.md) that you can see. **Members** has the people and the invitations. **Shipping** has the [setup](shipping.md#a-setup-for-an-organization) that the organization suggests. **Rules** has the [rules](rules.md) for everybody's work.
 
 ### With an account at latere.ai
 

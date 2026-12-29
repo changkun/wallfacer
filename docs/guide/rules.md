@@ -2,7 +2,7 @@
 
 An organization can say what it requires of the work in its repositories: how work lands, who looks at it before, what agents may do alone, and whose models may read the code. An owner writes the rules once, and they hold on the computers of all members.
 
-This needs a [server](plan.md#running-a-server) of your team, and computers that are [connected](plan.md#connecting-to-a-server) to it. Two of the rules are also useful to one person without a server: [changes that a person always looks at](automation.md#files-that-a-person-always-looks-at) and [the record](shipping.md#the-record).
+This needs a [server](plan.md#running-a-server) of your team, and computers that are [connected](plan.md#connecting-to-a-server) to it. Two of the rules are also useful to one person without a server: [changes that a person always looks at](automation.md#files-that-a-person-always-looks-at) and [the record](shipping.md#who-accepted-a-change).
 
 ## Writing the rules
 
@@ -18,7 +18,7 @@ Open the page of your organization on the server, then **Rules**. Only owners ca
 | **Before it lands, it is looked at by** | An agent, which is the [review](automation.md#how-a-review-works), or another person, who approves the pull request on GitHub |
 | **A person always looks at changes in** | Files and folders, such as `migrations/` or `*.sql` |
 | **Only owners make releases** | On or off. It is about releases with a tag |
-| **Each commit says who accepted it** | On or off. See [The record](shipping.md#the-record) |
+| **Each commit says who accepted it** | On or off. See [Who accepted a change](shipping.md#who-accepted-a-change) |
 | **Without a person, Wallfacer may** | Nothing, start tasks, or do all but accept work |
 | **Code may go to the models of** | Claude, OpenAI, Cursor, other providers |
 
@@ -74,6 +74,6 @@ Members see their own numbers on the same page. The computers send them at least
 ## See also
 
 - [Team](team.md): one board for all of you
-- [Shipping](shipping.md): how work lands and is released, and the record
+- [Shipping](shipping.md): how a finished task is merged and released, and who accepted it
 - [Automation](automation.md): what Wallfacer does by itself
 - [Configuration](configuration.md#wallfacer-web): running a server
