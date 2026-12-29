@@ -734,7 +734,7 @@ func TestPull_WhatTheHostRefuses(t *testing.T) {
 		problem store.LandingProblem
 		says    string
 	}{
-		"no connection": {github.ErrNotConnected, store.ProblemHost, "Connect it in Settings › GitHub"},
+		"no connection": {github.ErrNotConnected, store.ProblemHost, "Connect it in Settings › Connections"},
 		"no access":     {github.ErrNotFound, store.ProblemHost, "Add the repository"},
 		"a rule":        {fmt.Errorf("%w: no", github.ErrRefused), store.ProblemRefused, "rejected the pull request"},
 	} {

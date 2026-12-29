@@ -4,7 +4,7 @@ import type { EnvConfig, NewerRelease } from '../api/types.gen';
 import { useConfigStore } from '../stores/config';
 import { useToastStore } from '../ui/toast';
 import { alerts, control, press, Refusal, serve, settle, show, stores, textsIn, type Answers } from '../../tests/page';
-import AboutTab from './AboutTab.vue';
+import AboutCard from './AboutCard.vue';
 
 const PAGE = 'https://github.com/changkun/wallfacer/releases/tag/v0.9.0';
 const COMMAND = "curl -fsSL https://raw.githubusercontent.com/changkun/wallfacer/main/install.sh | WALLFACER_INSTALL_DIR='/opt/tools' sh";
@@ -18,17 +18,15 @@ function aServer<Call extends string>(newer: NewerRelease | undefined, over?: An
     'GET /api/env': () => ({ ...env }),
     'PUT /api/env': (body: Partial<EnvConfig>) => { Object.assign(env, body); },
     'GET /api/config': () => ({ ...running, newer: env.look_for_updates ? running.newer : undefined }),
-    'GET /api/debug/runtime': { active_containers: 0, go_heap_alloc_bytes: 1, task_states: {}, container_circuit: { state: 'closed', failures: 0 } },
   }, over);
-  return { ...server, running };
+  return { ...server, running, env };
 }
 
 let pinia: ReturnType<typeof stores>;
 beforeEach(() => { pinia = stores(); });
 afterEach(() => { vi.unstubAllGlobals(); });
-const open = () => show(AboutTab, { pinia });
+const open = () => show(AboutCard, { pinia });
 const says = () => textsIn(document.body);
-const looks = () => control('Updates') as HTMLButtonElement;
 
 describe('the version', () => {
   it('has a newer one, with what is new and the command that brings it', async () => {
@@ -54,7 +52,7 @@ describe('the version', () => {
   it('says nothing more when it is the newest', async () => {
     aServer(undefined);
     await open();
-    expect(says()).toContain('Version 0.8.0 Updates');
+    expect(says()).toContain('Version 0.8.0 Source');
   });
 
   it('is the one of the server after the update, on a page that stayed open', async () => {
@@ -65,46 +63,46 @@ describe('the version', () => {
     Object.assign(server.running, { version: '0.9.0', newer: undefined });
     await useConfigStore().load(); // shell/useLiveTasks.ts does so when the server is back
     await settle();
-    expect(says()).toContain('Version 0.9.0 Updates');
+    expect(says()).toContain('Version 0.9.0 Source');
   });
 
   it('comes with what is known of a newer one, so that nothing moves later', async () => {
     let answer = (_: Partial<ServerConfig>) => {};
     aServer(NEWER, { 'GET /api/config': () => new Promise((resolve) => { answer = resolve; }) });
     await open();
-    expect(document.querySelector('[role="switch"]')).toBeNull();
+    expect(says()).not.toContain('Source');
     answer({ version: '0.8.0', newer: NEWER });
     await settle();
-    expect(says()).toContain('0.9.0 is available');
-    expect(looks()).toBeTruthy();
+    expect(says()).toMatch(/0\.9\.0 is available.*Source/);
   });
 });
 
 describe('looking for new versions', () => {
-  it('ends when the person switches it off, and nothing of it stays on the page', async () => {
+  it('has a row only where a person has switched it off, and the way back', async () => {
     const server = aServer(NEWER);
+    server.env.look_for_updates = false;
     await open();
-    expect(looks().getAttribute('aria-checked')).toBe('true');
-    await press('Updates');
-    expect(server.sent('PUT /api/env')).toEqual([{ look_for_updates: false }]);
-    expect(looks().getAttribute('aria-checked')).toBe('false');
+    expect(says()).toMatch(/License MIT, © 2026 Changkun Ou Updates Off Reset$/);
     expect(says()).not.toContain('is available');
+    await press('Reset Updates');
+    expect(server.sent('PUT /api/env')).toEqual([{ look_for_updates: true }]);
+    expect(says()).not.toContain('Updates');
+    expect(says()).toContain('0.9.0 is available');
   });
 
   it('stays as it was when the change is not saved, and says why', async () => {
-    aServer(NEWER, { 'PUT /api/env': new Refusal(500, 'The disk is full.') });
+    aServer(NEWER, { 'PUT /api/env': new Refusal(500, 'The disk is full.') }).env.look_for_updates = false;
     await open();
-    await press('Updates');
-    expect(looks().getAttribute('aria-checked')).toBe('true');
+    await press('Reset Updates');
+    expect(says()).toContain('Updates Off');
     expect(useToastStore().toasts.map((t) => t.message)).toEqual(['The setting was not saved. The disk is full.']);
   });
 
-  it('is not possible in a development build, which says so', async () => {
-    aServer(undefined, { 'GET /api/config': { version: 'dev' } });
+  it('is nothing to set in a development build, which never looks', async () => {
+    aServer(undefined, { 'GET /api/config': { version: 'dev' } }).env.look_for_updates = false;
     await open();
     expect(says()).toContain('Version Development build');
-    expect(looks().disabled).toBe(true);
-    expect(says()).toContain('Not available in development builds');
+    expect(says()).not.toContain('Updates');
   });
 
   it('leaves the version and the license there when the setting cannot be read', async () => {

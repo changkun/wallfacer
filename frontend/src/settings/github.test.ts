@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import type { GitHubConnection } from '../api/types';
 import { alerts, control, field, fill, press, Refusal, serve, settle, show, stores, textsIn, type Answers } from '../../tests/page';
-import GithubTab from './GithubTab.vue';
+import ConnectionsTab from './ConnectionsTab.vue';
 
 const NOBODY: GitHubConnection = {
   available: true, login: '', ended: false, code: null, app: { url: '', client_id: 'Iv1.a', name: 'wallfacer' },
@@ -11,16 +11,17 @@ const OCTO = { ...NOBODY, login: 'octocat' };
 const WAITING = { ...NOBODY, code: { code: 'ABCD-1234', url: 'https://github.com/login/device', expires_at: new Date(Date.now() + 9e5).toISOString() } };
 
 async function open<Call extends string>(first: GitHubConnection | Refusal, answers?: Answers<Call>) {
-  const github = { is: first };
+  const connection = { is: first };
   const server = serve({
-    'GET /api/github': () => github.is,
-    'POST /api/github/connect': () => (github.is = WAITING),
-    'DELETE /api/github': () => { github.is = NOBODY; },
+    'GET /api/github': () => connection.is,
+    'POST /api/github/connect': () => (connection.is = WAITING),
+    'DELETE /api/github': () => { connection.is = NOBODY; },
   }, answers);
-  await show(GithubTab, { pinia: stores() });
-  return { server, github };
+  await show(ConnectionsTab, { pinia: stores(), props: { part: 'github' } });
+  return { server, connection };
 }
-const text = () => document.body.textContent!.replace(/\s+/g, ' ');
+const github = () => document.querySelector<HTMLElement>('section[aria-label="GitHub"]')!;
+const text = () => github().textContent!.replace(/\s+/g, ' ');
 
 beforeEach(() => vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'], shouldAdvanceTime: true }));
 afterEach(() => vi.useRealTimers());
@@ -30,13 +31,13 @@ async function later() {
 }
 
 it('shows a code, and the account once the person has entered it', async () => {
-  const { server, github } = await open(NOBODY);
-  await press('Connect');
+  const { server, connection } = await open(NOBODY);
+  await press('Connect GitHub');
   expect(text()).toContain('ABCD-1234');
   expect(control(/Open GitHub/).getAttribute('href')).toBe('https://github.com/login/device');
   await later();
   expect(text()).toContain('ABCD-1234');
-  github.is = OCTO;
+  connection.is = OCTO;
   await later();
   expect(text()).toContain('@octocat');
   const asked = server.sent('GET /api/github').length;
@@ -45,20 +46,20 @@ it('shows a code, and the account once the person has entered it', async () => {
 });
 
 it('says so when the code was not entered', async () => {
-  const { github } = await open(WAITING);
-  github.is = NOBODY;
+  const { connection } = await open(WAITING);
+  connection.is = NOBODY;
   await later();
   expect(text()).toContain('expired or was rejected');
-  await press('Connect');
+  await press('Connect GitHub');
   expect(text()).toContain('ABCD-1234');
 });
 
 it('asks again after a question that failed', async () => {
-  const { github } = await open(WAITING);
-  github.is = new Refusal(502, 'GitHub cannot be reached.');
+  const { connection } = await open(WAITING);
+  connection.is = new Refusal(502, 'GitHub cannot be reached.');
   await later();
   expect(text()).toContain('ABCD-1234');
-  github.is = OCTO;
+  connection.is = OCTO;
   await later();
   expect(text()).toContain('@octocat');
 });
@@ -73,7 +74,7 @@ it('stops waiting for a code without a word about it', async () => {
 it('leads to the repositories, and after disconnecting to where GitHub forgets the app', async () => {
   await open(OCTO);
   expect(control(/Repositories/).getAttribute('href')).toBe(NOBODY.repositories_url);
-  await press('Disconnect');
+  await press('Disconnect GitHub');
   expect(text()).not.toContain('@octocat');
   expect(control(/Remove app/).getAttribute('href')).toBe(NOBODY.forget_url);
 });
@@ -81,14 +82,21 @@ it('leads to the repositories, and after disconnecting to where GitHub forgets t
 it('says that a connection has ended, and connects again', async () => {
   await open({ ...OCTO, ended: true });
   expect(text()).toContain('Expired');
-  await press('Reconnect');
+  await press('Reconnect GitHub');
   expect(text()).toContain('ABCD-1234');
 });
 
 it('says why there is no code', async () => {
   await open(NOBODY, { 'POST /api/github/connect': new Refusal(409, 'GitHub gives no code for this app.') });
-  await press('Connect');
+  await press('Connect GitHub');
   expect(alerts()).toEqual(['GitHub was not connected. GitHub gives no code for this app.']);
+});
+
+it('stands in one row with whose account it is', async () => {
+  await open(OCTO);
+  expect(textsIn(github().querySelector('.row')!)).toBe('GitHub @octocat Connected');
+  await press('GitHub', github());
+  expect(control('GitHub', github()).getAttribute('aria-expanded')).toBe('false');
 });
 
 it('does not say "not connected" when the connection could not be read', async () => {
@@ -97,19 +105,24 @@ it('does not say "not connected" when the connection could not be read', async (
   expect(text()).not.toMatch(/not connected/i);
 });
 
-it('names one way to connect while there is no app', async () => {
+it('has the form for an own app behind a row, and connects through it', async () => {
   const { server } = await open({ ...NOBODY, available: false, app: { url: '', client_id: '', name: 'wallfacer' } }, {
     'PUT /api/github/app': { ...NOBODY, app: { url: '', client_id: 'Iv1.b', name: 'my-wallfacer' } },
   });
-  // Nothing says what cannot be done yet.
-  expect([...document.querySelectorAll('section.card')].map((c) => c.getAttribute('aria-label'))).toEqual(['GitHub app']);
-  expect(text()).not.toMatch(/not connected|first/i);
-  expect([...document.querySelectorAll('a')].map((a) => a.textContent!.trim())).toEqual(['Create']);
+  expect(text()).toContain('Needs a GitHub app');
+  expect(github().querySelectorAll('input')).toHaveLength(0);
+  expect(() => control('Connect GitHub')).toThrow();
+  await press('Own app', github());
   await fill(field('Client ID'), 'Iv1.b');
+  // What is typed is not lost with a look elsewhere, and is not forgotten either.
+  await press('Own app', github());
+  expect(text()).toContain('Not saved');
+  await press('Own app', github());
+  expect((field('Client ID') as HTMLInputElement).value).toBe('Iv1.b');
   await press('Save');
   expect(server.sent('PUT /api/github/app')).toHaveLength(1);
   expect(text()).toContain('Not connected');
-  await press('Connect');
+  await press('Connect GitHub');
   expect(text()).toContain('ABCD-1234');
 });
 
@@ -124,19 +137,20 @@ it('takes an app of a team, and keeps what was typed when it is refused', async 
   const mine = { ...NOBODY, app: { url: 'https://git.example.com', client_id: 'Iv1.b', name: '' } };
   const put: { is: GitHubConnection | Refusal } = { is: new Refusal(400, 'The address is wrong.') };
   const { server } = await open({ ...NOBODY, available: false, app: { url: '', client_id: '', name: 'wallfacer' } }, { 'PUT /api/github/app': () => put.is });
-  expect([...document.querySelectorAll('label.row')].map(textsIn)).toEqual(['Client ID Of an app with device flow enabled', 'Name', 'Server']);
+  await press('Own app', github());
+  expect([...github().querySelectorAll('label.row')].map(textsIn)).toEqual(['Client ID', 'Name', 'Server']);
   expect(field('Server').getAttribute('placeholder'), 'the one that is used when none is entered').toBe('https://github.com');
-  expect(document.querySelector('footer')).toBeNull();
+  expect(github().querySelector('footer')).toBeNull();
   await fill(field('Client ID'), 'Iv1.b');
   await fill(field('Name'), '');
   await fill(field('Server'), 'https://git.example.com');
-  expect(control(/Create a GitHub app/).getAttribute('href')).toMatch(/^https:\/\/git\.example\.com\/settings\/apps\/new\?.*issues=read&pull_requests=write/);
+  expect(control(/Create app/).getAttribute('href')).toMatch(/^https:\/\/git\.example\.com\/settings\/apps\/new\?.*issues=read&pull_requests=write/);
   await press('Save');
   expect(alerts()).toEqual(['The app was not saved. The address is wrong.']);
   expect((field('Client ID') as HTMLInputElement).value).toBe('Iv1.b');
   put.is = mine;
   await press('Save');
   expect(server.sent('PUT /api/github/app').at(-1)).toEqual(mine.app);
-  expect(control('Connect')).toBeTruthy();
-  expect(document.querySelector('footer')).toBeNull();
+  expect(control('Connect GitHub')).toBeTruthy();
+  expect(github().querySelector('footer')).toBeNull();
 });

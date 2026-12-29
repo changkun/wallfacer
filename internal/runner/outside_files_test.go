@@ -264,6 +264,9 @@ func TestFiles_GoWhenNobodyNeedsThem(t *testing.T) {
 	if err := before.store.SetTaskArchived(t.Context(), archived.ID, true); err != nil {
 		t.Fatal(err)
 	}
+	wt := idle.WorktreePaths[repo]
+	halfDone(t, wt)
+	status := git(t, wt, "status", "--porcelain")
 	before.store.Close()
 	lastUsed(t, before.data, used, constants.FilesStayFor-time.Hour)
 	lastUsed(t, before.data, idle, constants.FilesStayFor+time.Hour)
@@ -279,6 +282,53 @@ func TestFiles_GoWhenNobodyNeedsThem(t *testing.T) {
 	stop() // when it has looked at all
 	if !exists(used.WorktreePaths[repo]) {
 		t.Error("the files of the task that was used lately are gone")
+	}
+
+	release, err := r.UseFiles(idle)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer release()
+	if now := git(t, wt, "status", "--porcelain"); now != status || !strings.Contains(status, "?? db/") {
+		t.Errorf("git says\n%s\nwant\n%s", now, status)
+	}
+	if changed, untracked := readFile(filepath.Join(wt, "work.txt")), readFile(filepath.Join(wt, "db", "new.sql")); changed != "more work" || untracked != "new" {
+		t.Errorf("the changed file has %q, and the untracked one %q", changed, untracked)
+	}
+}
+
+// TestFiles_ThatNobodyCanWriteAgainStay has idle tasks with files that git ignores: a setting
+// that is only in the copy, and one that the folder has too. A person can still delete both.
+func TestFiles_ThatNobodyCanWriteAgainStay(t *testing.T) {
+	t.Parallel()
+	repo := runner.NewRepo(t)
+	commit(t, repo, ".gitignore", ".env\n")
+	writeFile(t, filepath.Join(repo, ".env"), "PORT=1")
+	before := newBench(t, []string{repo}, nil)
+	for range 2 {
+		before.addWorktreeTask(store.TaskStatusWaiting)
+	}
+	tasks := before.store.ListTasks(t.Context(), true) // in the order in which they are looked at
+	own, same := &tasks[0], &tasks[1]
+	writeFile(t, filepath.Join(own.WorktreePaths[repo], ".env"), "PORT=2")
+	writeFile(t, filepath.Join(same.WorktreePaths[repo], ".env"), "PORT=1")
+	before.store.Close()
+	for i := range tasks {
+		lastUsed(t, before.data, &tasks[i], constants.FilesStayFor+time.Hour)
+	}
+	s, err := storetest.NewFileStore(t, before.data)
+	if err != nil {
+		t.Fatal(err)
+	}
+	r := runner.NewRunner(s, before.cfg)
+	t.Cleanup(r.Shutdown)
+	start(t, r.StartPuttingFilesAway)
+	testwait.Until(t, func() bool { return !exists(same.WorktreePaths[repo]) }, "the files of the other task go")
+	if got := readFile(filepath.Join(own.WorktreePaths[repo], ".env")); got != "PORT=2" {
+		t.Errorf("the setting that is only in the copy is %q", got)
+	}
+	if err := r.PutFilesAway(t.Context(), own.ID); err != nil || exists(own.WorktreePaths[repo]) {
+		t.Errorf("a person who deletes the files gets %v", err)
 	}
 }
 

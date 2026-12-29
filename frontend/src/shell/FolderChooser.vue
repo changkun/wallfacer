@@ -17,6 +17,8 @@ const props = withDefaults(defineProps<{
   primary?: boolean;
   /** A path as it could be written. */
   example?: string;
+  /** In the row of a card: the field and the buttons in one line, without words over them. */
+  inRow?: boolean;
 }>(), { example: '~/projects/my-app' });
 
 const workspaces = useWorkspacesStore();
@@ -27,18 +29,19 @@ const { typed, field, choose, enter, busy, error } = useFolderChoice(async (path
 </script>
 
 <template>
-  <form class="folder-chooser" @submit.prevent="enter">
-    <button v-if="workspaces.folderWindow" type="button" class="btn" :class="{ lg: primary, ghost: !primary }" :disabled="busy()" @click="choose">
+  <form class="folder-chooser" :class="{ 'folder-chooser--row': inRow }" @submit.prevent="enter">
+    <button v-if="workspaces.folderWindow && !inRow" type="button" class="btn" :class="{ lg: primary, ghost: !primary }" :disabled="busy()" @click="choose">
       <AppIcon name="folder" :size="14" /> {{ label }}
     </button>
     <label class="folder-chooser-path">
-      <span role="status">{{ workspaces.folderWindow ? 'Or enter a path' : 'Enter the path of a folder' }}</span>
+      <span v-if="!inRow" role="status">{{ workspaces.folderWindow ? 'Or enter a path' : 'Enter the path of a folder' }}</span>
       <span class="folder-chooser-line">
         <input
-          ref="field" v-model="typed" class="field" type="text" :placeholder="example" :aria-invalid="error !== ''"
+          ref="field" v-model="typed" class="field" type="text" :placeholder="example" :aria-label="inRow ? 'Folder path' : undefined" :aria-invalid="error !== ''"
           autocomplete="off" autocapitalize="off" spellcheck="false"
         >
         <button type="submit" class="btn" :class="{ ghost: workspaces.folderWindow || !primary }" :disabled="!typed.trim() || busy('path')">{{ verb }}</button>
+        <button v-if="workspaces.folderWindow && inRow" type="button" class="btn quiet" :disabled="busy()" @click="choose">{{ label }}</button>
       </span>
     </label>
     <p v-if="error" class="folder-chooser-error" role="alert">{{ error }}</p>
@@ -63,6 +66,11 @@ const { typed, field, choose, enter, busy, error } = useFolderChoice(async (path
   display: flex;
   align-items: center;
   gap: 8px;
+}
+.folder-chooser--row {
+  flex: 1;
+  min-width: 0;
+  gap: 6px;
 }
 .folder-chooser-error {
   margin: 0;
