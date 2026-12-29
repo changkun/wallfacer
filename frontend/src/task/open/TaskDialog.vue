@@ -143,7 +143,8 @@ const status = computed(() => TASK_STATUS[props.task.status]);
 const REVIEWING: Note = { text: 'Reviewing', tone: 'run' };
 const notes = computed(() => (props.task.deleted_at ? [] : besideState([...(isReviewing(props.task) ? [REVIEWING] : []), ...teamNotes(props.task, team, now.value), ...notesOf(props.task, {
   now: now.value, dependencies: waitsFor(props.task), way: way(props.task), takenBack: takenBackBy(props.task, tasks.takingBack),
-  turnsAlone: workspace.state?.workspace.turns_alone, implement: workspace.state?.automation.autoimplement, idleBy: rules.against('autoimplement'),
+  // What pauses it has its line among what is open.
+  implement: workspace.state?.automation.autoimplement, idleBy: rules.against('autoimplement'),
 })], props.task.status)));
 const age = computed(() => {
   const { task } = props;

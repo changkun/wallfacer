@@ -28,10 +28,10 @@ export function needsPerson(task: Task): boolean {
   return task.status === 'failed' || (task.status === 'waiting' && !task.asked?.length && !waitsForHost(task));
 }
 /** Why it does, as its card says it: what is asked, or what speaks against the result. Without either there is one to look at. */
-export function reasonOf(task: Task, now: number): Note {
+export function reasonOf(task: Task, now: number, turnsAlone: number): Note {
   const asked = questionOf(task);
   if (asked) return { text: asked, tone: 'neutral' };
-  return notesOf(task, { now, dependencies: [] }).find((n) => n.tone === 'err' || n.tone === 'warn') ?? { text: 'Ready to review', tone: 'neutral' };
+  return notesOf(task, { now, dependencies: [], turnsAlone }).find((n) => n.tone === 'err' || n.tone === 'warn') ?? { text: 'Ready to review', tone: 'neutral' };
 }
 const oldestFirst = (a: Task, b: Task) => a.updated_at.localeCompare(b.updated_at);
 

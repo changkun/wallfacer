@@ -9,8 +9,9 @@ import { ago, instant, wholeMinutes } from '../lib/format';
 import { GLYPH, TASK_STATUS } from '../lib/labels';
 import { BOARD, taskLink } from '../lib/links';
 import { useNow } from '../lib/useNow';
+import { useOpenWorkspaceStore } from '../stores/openWorkspace';
 import StateGlyph from '../ui/StateGlyph.vue';
-import { mainActionFor, useTaskActions } from './actions';
+import { useTaskActions } from './actions';
 import { taskName } from './dependencies';
 import { doingNow, listsWork, reasonOf, useWorkNow } from './now';
 
@@ -19,13 +20,14 @@ const MOST = 4;
 
 const now = useNow();
 const actions = useTaskActions();
+const workspace = useOpenWorkspaceStore();
 const { needs, atWork } = useWorkNow();
 listsWork();
 
 const row = (task: Task) => ({ task, name: taskName(task), glyph: TASK_STATUS[task.status].glyph });
 function waiting(task: Task) {
-  const { text, title } = reasonOf(task, now.value);
-  const step = mainActionFor(task);
+  const { text, title } = reasonOf(task, now.value, workspace.state?.workspace.turns_alone ?? 0);
+  const step = actions.main(task);
   return { ...row(task), why: `${text} · ${ago(task.updated_at, now.value)}`, title, step: step && { id: step, ...actions.named(task, step) } };
 }
 function running(task: Task) {

@@ -16,7 +16,8 @@ import type { Kind } from './useForYou';
 const props = defineProps<{ item: Day['waiting'][number]; kind: Kind; now: number; /** On one line. */ short: boolean }>();
 const workspaces = useWorkspacesStore();
 const failed = computed(() => props.kind.id === 'waiting' && props.item.task?.status === 'failed');
-const reason = computed(() => (props.item.task ? reasonOf(props.item.task, props.now).text : props.item.text));
+const turnsAlone = computed(() => workspaces.workspaces.find((w) => w.id === props.item.workspace)?.turns_alone ?? 0);
+const reason = computed(() => (props.item.task ? reasonOf(props.item.task, props.now, turnsAlone.value).text : props.item.text));
 const workspace = computed(() => (workspaces.workspaces.length > 1 ? workspaces.nameOf(props.item.workspace) : ''));
 const facts = computed(() => [reason.value, workspace.value].filter(Boolean).join(' · '));
 

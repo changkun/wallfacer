@@ -4,6 +4,8 @@
 // state: the prompt before the work, what the agent does during it, and then its result.
 import { computed, watch } from 'vue';
 import type { TaskEvent, TaskRecord } from '../../api/types';
+import { heldFolders } from '../../landing/line';
+import LineQuestion from '../../landing/LineQuestion.vue';
 import { FAILURE, labelOf } from '../../lib/labels';
 import { useTaskStore } from '../../stores/tasks';
 import CopyButton from '../../ui/CopyButton.vue';
@@ -20,7 +22,6 @@ import { askedIn } from './question';
 import RelatedTasks from './RelatedTasks.vue';
 import TaskChecks from './TaskChecks.vue';
 import TaskDetails from './TaskDetails.vue';
-import TaskLanding from './TaskLanding.vue';
 import TaskPrompt from './TaskPrompt.vue';
 import TaskRemarks from './TaskRemarks.vue';
 import TaskShipping from './TaskShipping.vue';
@@ -73,7 +74,7 @@ const blocks = computed(() => waitsFor(props.task).filter((d) => isAhead.value |
   <div class="overview">
     <TeamNews v-if="task.shared" :task="task" />
     <TaskRemarks v-if="spoken" :task="task" @pass="emit('write')" />
-    <TaskLanding :task="task" />
+    <LineQuestion v-for="folder in heldFolders(task)" :key="folder" :folder="folder" />
 
     <OpenSection v-if="isAhead" title="Prompt"><TaskPrompt :task="task" /></OpenSection>
     <WorkingNow v-if="isRunning" :task="task" :events="events" />

@@ -1,9 +1,9 @@
 import { beforeEach, expect, test } from 'vitest';
 import { defineComponent, h } from 'vue';
 import type { Requirement, TaskRecord } from '../../api/types';
-import type { Evidence, HookRun } from '../../api/types.gen';
-import { alerts, control, press, Refusal, serve, settle, show, stores, textsIn, wordsOf, type Answers } from '../../../tests/page';
-import { aTask } from '../../../tests/task';
+import type { Evidence, HookRun, LandingStop } from '../../api/types.gen';
+import { alerts, aWorkspace, control, openWorkspace, press, Refusal, serve, settle, show, stores, textsIn, wordsOf, type Answers } from '../../../tests/page';
+import { aTask, toTask } from '../../../tests/task';
 import { GLYPH_COLOR } from '../../lib/labels';
 import { useTaskStore } from '../../stores/tasks';
 import { useToastStore } from '../../ui/toast';
@@ -153,6 +153,41 @@ test('the question of the agent stands first, with all that it says about it', a
   await open({ requirements: [NONE] }, { result });
   expect(textsIn(line(/A question/))).toBe('A question: the running entry counts too. Shall I leave it out? Leave it out Keep it Reply');
   expect(rows()).toHaveLength(2);
+});
+
+const STOP = { problem: 'refused' as const, text: 'The remote of tally does not take the push to main.', detail: 'remote: main is protected' };
+const stopped = (stop: LandingStop): Partial<TaskRecord> => ({ session_id: 's', landing: { accepted_at: '', stop } });
+
+test('a merge that was stopped stands before what was checked, with the words of git, and is tried again', async () => {
+  const { server } = await open({ requirements: [NONE] }, stopped(STOP), { 'POST /tasks/t1/done': { status: 'ok' } });
+  expect(rows()).toEqual([STOP.text, 'It works with a bank account There is no test account. Not checked']);
+  await press('Output');
+  expect(textsIn(document.querySelector('details[open]')!)).toBe(`Output ${STOP.detail}`);
+  await press('Retry merge');
+  expect(server.sent('POST /tasks/t1/done')).toEqual([{}]);
+});
+
+test('what was stopped is no merge where the workspace opens pull requests, and waits for the hooks that are allowed first', async () => {
+  const { workspace } = aWorkspace('one', ['/srv/app']);
+  openWorkspace('one', ['/srv/app'], { workspace: { ...workspace, shipping: { ...workspace.shipping, land: 'pull' } } });
+  const { store } = await open({}, stopped({ problem: 'host', text: 'GitHub is not connected.' }));
+  expect(control('Retry').title).toBe('Create pull request');
+  store.put(aTask({ id: 't1', status: 'waiting', ...stopped({ problem: 'hooks', text: 'tally has hooks.' }), held_hooks: { moment: 'landing', folder: '/srv/app' } }));
+  await settle();
+  expect(rows()).toEqual(['tally has hooks.']);
+  expect(() => control('Retry')).toThrow();
+});
+
+test('an agent that has had its turns goes on from its line', async () => {
+  openWorkspace();
+  const question = toTask('m1', 'Is it Find now?', { from: { kind: 'task', task: 't2' }, asks: true });
+  const { server, store } = await open({}, { session_id: 's', alone: 5, inbox: [question] }, { 'POST /tasks/t1/resume': { status: 'resumed' } });
+  expect(rows()).toEqual(['Paused after 5 turns']);
+  await press('Resume');
+  expect(server.sent('POST /tasks/t1/resume')).toHaveLength(1);
+  store.put(aTask({ id: 't1', status: 'waiting', session_id: 's', alone: 4, inbox: [question] }));
+  await settle();
+  expect(rows()).toEqual([]);
 });
 
 test('what could not be loaded is not called unchecked', async () => {
