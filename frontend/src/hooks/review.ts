@@ -3,13 +3,13 @@ import type { Hook, ReviewMethod, Task, Workspace } from '../api/types.gen';
 import { REVIEW_METHOD } from '../lib/labels';
 import { listOf, reviewIn } from './hooks';
 
-const HINTS: Record<ReviewMethod, string> = {
+const WHAT: Record<ReviewMethod, string> = {
   one: 'An agent that did not write the change',
   consensus: 'Several reviewers vote',
   debate: 'The agent answers the reviewers',
 };
 
-export const REVIEWS = (Object.keys(REVIEW_METHOD) as ReviewMethod[]).map((method) => ({ method, label: REVIEW_METHOD[method], hint: HINTS[method] }));
+export const REVIEWS = (Object.keys(REVIEW_METHOD) as ReviewMethod[]).map((method) => ({ method, label: REVIEW_METHOD[method], title: WHAT[method] }));
 
 /** How the work in these repositories is reviewed when nobody chooses: as the first of them has it, else by one reviewer. */
 export function usualReview(workspace: Workspace | undefined, folders: string[]): ReviewMethod {

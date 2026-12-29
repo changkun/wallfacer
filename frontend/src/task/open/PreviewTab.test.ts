@@ -49,7 +49,7 @@ const toasts = () => useToastStore().toasts.map((t) => t.message);
 it('takes what the repository says with one press, and starts it', async () => {
   const check: FoundHook = { moment: 'landing', folder: '/srv/app', hook: { run: 'make check' }, file: 'Makefile' };
   const server = await open([], suggests([web], install(), check));
-  expect(rows()).toEqual(['After checkout npm ci', 'Start command npm run dev in app/frontend from frontend/package.json']);
+  expect(rows()).toEqual(['Checkout npm ci', 'Start command npm run dev in app/frontend from frontend/package.json']);
   await press('Start');
   expect(server.calls.filter((c) => !c.call.startsWith('GET')).map((c) => [c.call, c.body])).toEqual([
     ['PUT /api/workspaces/one', { programs: [web], hooks: { made: [install().hook] } }], ['POST /previews/t1', { prepare: false }],
@@ -60,7 +60,7 @@ it('takes what the repository says with one press, and starts it', async () => {
 it('takes the hooks of several repositories, except for those that are removed', async () => {
   const of = (folder: string) => install({ folder, hook: { run: 'npm ci' } });
   const server = await open([], suggests([web], of('/srv/app'), of('/srv/site'), of('/srv/docs')), [], ['/srv/app', '/srv/site', '/srv/docs'], { made: [{ run: 'make deps' }] });
-  expect(rows()[0]).toBe('After checkout npm ci in app npm ci in site npm ci in docs');
+  expect(rows()[0]).toBe('Checkout npm ci in app npm ci in site npm ci in docs');
   await press('Edit…');
   await press('Remove npm ci in docs');
   await press('Start');

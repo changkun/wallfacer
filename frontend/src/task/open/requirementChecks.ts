@@ -8,7 +8,7 @@ import { plainText } from '../../lib/plainText';
 import { call } from '../../stores/call';
 import { inWorkspace } from '../../stores/openWorkspace';
 import { useResource } from '../../ui/resource';
-import type { Check, CheckSource, Standing } from './checks';
+import { OUTDATED, type Check, type CheckSource, type Standing } from './checks';
 import { isWorking } from '../../lib/taskStatus';
 import RequirementShown from './RequirementShown.vue';
 
@@ -32,7 +32,7 @@ export function useRequirementChecks(task: () => TaskRecord): CheckSource {
       name,
       note: r.why && plainText(r.why),
       standing: r.by === 'none' || r.old ? unchecked() : 'shown',
-      word: r.old ? 'Before the last change' : EVIDENCE[r.by],
+      word: r.old ? OUTDATED : EVIDENCE[r.by],
       fixed: !!r.before && !r.old,
       picture,
       opens: r.by === 'none' ? undefined : { is: shown, props: { requirement: r, name, picture } },

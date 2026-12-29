@@ -47,9 +47,9 @@ test('the line says how the review has ended, with a number where there is one',
   expect(await becomes({ outcome: 'passed', answers: answers('passed', 'failed', 'passed') })).toBe('Review 2 of 3 passed');
   expect(await becomes({ outcome: 'failed', problems: 1, answers: answers('failed') })).toBe('Review 1 problem');
   expect(await becomes({ outcome: 'failed' })).toBe('Review Failed');
-  expect(await becomes({ outcome: 'impossible' })).toBe('Review Could not run');
+  expect(await becomes({ outcome: 'impossible' })).toBe('Review Error');
   expect(await becomes({ outcome: 'passed', since: 3 })).toBe('Review 3 commits since Passed');
-  expect(await becomes({ outcome: 'passed' }, { steps: [step(at('09:50')), step(at('10:05'))] })).toBe('Review Before the last change');
+  expect(await becomes({ outcome: 'passed' }, { steps: [step(at('09:50')), step(at('10:05'))] })).toBe('Review Outdated');
   expect(await becomes({ outcome: 'passed' }, { steps: [step(at('09:50')), step(at('10:05'), { agent: 'hook-look' })] })).toBe('Review Passed');
 });
 
@@ -91,18 +91,18 @@ test('one that passed has only its reviewers, and it can run again while the tas
   await press(/^Review/);
   expect(document.querySelector('[aria-label="Problems"]')).toBeNull();
   expect(reviewers()).toMatch(/Opus.*GPT-5/);
-  await press('Run again');
+  await press('Rerun');
   expect(server.sent(AGAIN)).toHaveLength(1);
   store.put(aTask({ id: 't1', status: 'committing', hooks: [review({ outcome: 'passed' })] }));
   await settle();
-  expect(() => control('Run again')).toThrow();
+  expect(() => control('Rerun')).toThrow();
 });
 
 test('a review of an earlier version has its text, and one that cannot be loaded says so', async () => {
   await open(review({ method: undefined, problems: 2, answers: [{ turn: 3, outcome: 'failed' }] }), new Refusal(404, 'There is no verdict.'));
   await press(/^Review/);
   FakeStream.of('/tasks/t1/hooks/r1/output?answer=0').print('It breaks the export.');
-  await expect.poll(() => textsIn(document.querySelector('details[open] > :not(summary)')!)).toBe('It breaks the export. Run again');
+  await expect.poll(() => textsIn(document.querySelector('details[open] > :not(summary)')!)).toBe('It breaks the export. Rerun');
   expect(alerts()).toEqual([]);
 });
 

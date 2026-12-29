@@ -11,6 +11,9 @@ import type { Resource } from '../../ui/resource';
  */
 export type Standing = 'open' | 'running' | 'shown' | 'passed' | 'failed' | 'unclear';
 
+/** The word for what was checked before the last change of an agent. */
+export const OUTDATED = 'Outdated';
+
 export interface Check {
   /** Tells it from the other lines of the list, also after it was loaded again. */
   key: string;

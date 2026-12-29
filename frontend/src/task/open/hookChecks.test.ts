@@ -43,14 +43,14 @@ test('each run is a line with how it has ended, in the order of the task', async
     run('make test', { outcome: 'failed' }), run('make lint'), run('golangci-lint', { outcome: 'impossible' }), under('make slow'),
   ]);
   expect(rows()).toEqual([
-    'npm run gen Failed', 'make test Failed', 'make lint Passed', 'golangci-lint Could not run', 'make slow Running', 'make check Stopped',
+    'npm run gen Failed', 'make test Failed', 'make lint Passed', 'golangci-lint Error', 'make slow Running', 'make check Stopped',
   ]);
 });
 
 test('a line names its repository when there are several, and its moment when the same ran at two', async () => {
   openWorkspace('one', ['/srv/app', '/srv/web']);
   await open([run('make test'), run('make test', { folder: '/srv/web' }), run('make test', { id: 'landed', moment: 'landing' }), run('Look for leaks', { kind: 'instruction', folder: '' })]);
-  expect(rows()).toEqual(['app make test When the agent is done Passed', 'web make test Passed', 'Look for leaks Passed', 'app make test Before merging Passed']);
+  expect(rows()).toEqual(['app make test When the agent is done Passed', 'web make test Passed', 'Look for leaks Passed', 'app make test Before the merge Passed']);
 });
 
 test('what an agent has worked on since is not called passed', async () => {
@@ -60,10 +60,10 @@ test('what an agent has worked on since is not called passed', async () => {
     await settle();
     return rows()[0].replace('make test ', '');
   };
-  expect(rows()).toEqual(['make test Before the last change']);
+  expect(rows()).toEqual(['make test Outdated']);
   const done = step(at('10:05'), { outcome: 'done' });
   expect(await now({ status: 'waiting', steps: [done] })).toBe('Passed');
-  expect(await now({ status: 'waiting', steps: [done], failure_category: 'stopped' })).toBe('Before the last change');
+  expect(await now({ status: 'waiting', steps: [done], failure_category: 'stopped' })).toBe('Outdated');
   expect(await now({ status: 'waiting', steps: [done, step(at('10:06'), { agent: 'hook-look' })], failure_category: 'stopped' })).toBe('Passed'); // only the look was stopped
   expect(await now({ status: 'in_progress', steps: [step(at('09:50'), { outcome: 'done' }), step(at('10:02'), { agent: 'hook-look' })] })).toBe('Passed');
 });
@@ -78,17 +78,17 @@ test('a press on a line opens what the command prints, while it runs too', async
   outputOf('make-test').print('--- FAIL: TestTwo\n');
   outputOf('make-test').end();
   store.put(aTask({ id: 't1', status: 'waiting', hooks: [run('make test', { outcome: 'failed' })] }));
-  await expect.poll(shown).toEqual(['ok one --- FAIL: TestTwo Run again']);
+  await expect.poll(shown).toEqual(['ok one --- FAIL: TestTwo Rerun']);
 });
 
 test('it can run again once the task waits, and what is open follows', async () => {
   const { server, store } = await open([run('make test', { outcome: 'failed' }), run('make check', { moment: 'landing' })], {}, { [AGAIN]: { status: 'running' } });
   await press(/^make test/);
-  await press('Run again');
+  await press('Rerun');
   expect(server.sent(AGAIN)).toHaveLength(1);
   store.put(aTask({ id: 't1', status: 'in_progress', hooks: [{ ...under('make test'), id: 'second' }] }));
   await settle();
-  expect(() => control('Run again')).toThrow();
+  expect(() => control('Rerun')).toThrow();
   outputOf('second').print('ok');
   await expect.poll(shown).toEqual(['ok']);
 });
@@ -97,9 +97,9 @@ test('what cannot run again has no button, and one that was refused says why', a
   await open([run('make test'), run('make check', { moment: 'landing' })], {}, { 'GET /tasks/{id}/hooks/{run}/output': new Response(''), [AGAIN]: new Refusal(409, 'The task is not waiting.') });
   await press(/^make check/);
   await expect.poll(shown).toEqual(['No output.']);
-  expect(() => control('Run again')).toThrow();
+  expect(() => control('Rerun')).toThrow();
   await press(/^make test/);
-  await press('Run again');
+  await press('Rerun');
   expect(useToastStore().toasts.map((t) => t.message)).toEqual(['The hook was not started. The task is not waiting.']);
 });
 
@@ -109,12 +109,12 @@ test('what has run after the merge can run again once it has ended', async () =>
   const { server, store } = await open([deploy(), run('make announce', { moment: 'landed', queued: true, outcome: undefined, ended: undefined })], { status: 'done' }, { [call]: { status: 'running' } });
   expect(rows()).toEqual(['make deploy Failed', 'make announce Queued']);
   await press(/^make deploy/);
-  await press('Run again');
+  await press('Rerun');
   expect(server.sent(call)).toHaveLength(1);
   store.put(aTask({ id: 't1', status: 'done', hooks: [deploy({ outcome: undefined, ended: undefined })] }));
   await settle();
   expect(rows()).toEqual(['make deploy Running']);
-  expect(() => control('Run again')).toThrow();
+  expect(() => control('Rerun')).toThrow();
 });
 
 test('a test of an earlier version is what came of it, and cannot run again', async () => {
@@ -136,9 +136,9 @@ test('the answer of an agent is text, and those of several have who gave them', 
   await press(/^Look for leaks/);
   outputOf('Look-for-leaks', '?answer=0').print('It **leaks**.');
   outputOf('Look-for-leaks', '?answer=0').end();
-  await expect.poll(shown).toEqual(['It leaks . Run again']);
+  await expect.poll(shown).toEqual(['It leaks . Rerun']);
   expect(document.querySelector('details[open] strong')?.textContent).toBe('leaks');
   await press(/^Look twice/);
   outputOf('Look-twice', '?answer=1').print('Two.');
-  await expect.poll(() => shown()[1]).toMatch(/· Passed .*· Failed Two\. Run again/);
+  await expect.poll(() => shown()[1]).toMatch(/· Passed .*· Failed Two\. Rerun/);
 });

@@ -114,7 +114,7 @@ const reporter = computed(() => {
       <span v-for="{ id, label, icon, title, danger } in buttons.map(named)" :key="id" class="side__action">
         <button type="button" class="btn quiet" :class="{ danger }" :title="title" :disabled="actions.busy(task)" @click="actions.run(task, id)"><AppIcon :name="icon" :size="13" /> {{ label }}</button>
         <AppMenu
-          v-if="id === 'review'" :items="actions.otherReviews(task)" label="Other ways to review" icon="chevron-down" align="start" button-class="icon-btn sm"
+          v-if="id === 'review'" :items="actions.otherReviews(task)" label="Review method" icon="chevron-down" align="start" button-class="icon-btn sm"
           :disabled="actions.busy(task)" @select="actions.run(task, 'review', { review: $event })"
         />
       </span>

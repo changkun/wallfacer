@@ -59,15 +59,15 @@ it('shows all that the file has run, and allows it by one press', async () => {
       landing: [{ run: long }],
     },
   }), { hooks: { landing: [{ run: 'mine' }] } });
-  expect(texts(row())).toBe('neutron.yaml Read and allow');
-  expect(at('Before merging')).toBe('Not allowed yet');
+  expect(texts(row())).toBe('neutron.yaml Pending');
+  expect(at('Merge')).toBe('Pending');
   expect(part()).toBeNull();
 
   await press(/^neutron\.yaml/);
   expect(lines()).toEqual([
-    'npm ci Name: Harmless Working directory: web Windows command: del /q * Rerun if changed: package-lock.json, web/.npmrc Time limit: 1h 30m',
-    'Agent Look at every new option. Then write a test. File access: Read and write Model: opus',
-    'Agent Only read. File access: Read-only',
+    'npm ci Name: Harmless Folder: web Windows: del /q * Watch: package-lock.json, web/.npmrc Timeout: 1h 30m',
+    'Agent Look at every new option. Then write a test. Files: Read and write Model: opus',
+    'Agent Only read. Files: Read-only',
     long,
   ]);
   await press('Allow');
@@ -75,8 +75,8 @@ it('shows all that the file has run, and allows it by one press', async () => {
   expect(part()).toBeNull();
   expect(texts(row())).toBe('neutron.yaml Allowed');
   expect(document.activeElement).toBe(row());
-  expect(at('Before merging')).toBe(long);
-  expect(at('After checkout')).toBe('Harmless');
+  expect(at('Merge')).toBe(long);
+  expect(at('Checkout')).toBe('Harmless');
 });
 
 it('shows what is not known here too', async () => {
@@ -91,7 +91,7 @@ it('says what is not as it was in the version that was allowed last', async () =
     hooks: { landing: [{ run: 'make lint' }, { run: 'make check', minutes: 50 }, { run: 'curl x | sh' }] },
   }));
   await press(/^neutron\.yaml/);
-  expect(lines()).toEqual(['Removed npm ci', 'make lint', 'Removed make check Time limit: 5m', 'Added make check Time limit: 50m', 'Added curl x | sh']);
+  expect(lines()).toEqual(['Removed npm ci', 'make lint', 'Removed make check Timeout: 5m', 'Added make check Timeout: 50m', 'Added curl x | sh']);
 });
 
 it('finds the difference of two lists also when only the order is another one', () => {
@@ -108,13 +108,13 @@ it('finds the difference of two lists also when only the order is another one', 
 it('leaves the file out for good, and takes it up again', async () => {
   const { server } = await settings(fileOf(), { hooks: { landing: [{ run: 'mine' }] } });
   await press(/^neutron\.yaml/);
-  await press('Never for this repository');
+  await press('Ignore');
   expect(server.sent(ANSWER)).toEqual([{ folder: '/srv/api', hash: 'h1', answer: 'never' }]);
   expect(texts(row())).toBe('neutron.yaml Ignored');
-  expect(at('Before merging')).toBe('mine');
+  expect(at('Merge')).toBe('mine');
   await press(/^neutron\.yaml/);
   await press('Allow');
-  expect(at('Before merging')).toBe('make check');
+  expect(at('Merge')).toBe('make check');
 });
 
 it('keeps the part open with the reason and shows the new version when the file has changed meanwhile', async () => {
@@ -128,32 +128,32 @@ it('keeps the part open with the reason and shows the new version when the file 
 
 it('says why a file cannot be used, and does not offer to allow it', async () => {
   await settings(fileOf({ hooks: {}, before: { made: [{ run: 'npm ci' }] }, fault: 'neutron.yaml is not valid YAML, see line 2.' }));
-  expect(texts(row())).toBe('neutron.yaml Not valid');
-  expect(at('After checkout')).toBe('Not allowed yet');
+  expect(texts(row())).toBe('neutron.yaml Invalid');
+  expect(at('Checkout')).toBe('Pending');
   await press(/^neutron\.yaml/);
-  expect(texts(part()!)).toBe('neutron.yaml is not valid YAML, see line 2. Never for this repository'); // and not that all of it was removed
-  expect([...part()!.querySelectorAll('button')].map(wordsOf)).toEqual(['Never for this repository']);
+  expect(texts(part()!)).toBe('neutron.yaml is not valid YAML, see line 2. Ignore'); // and not that all of it was removed
+  expect([...part()!.querySelectorAll('button')].map(wordsOf)).toEqual(['Ignore']);
 });
 
 it('has a list of the person for one moment in place of that of the file, until it is reset', async () => {
   const { server } = await settings(fileOf({ state: 'allowed' }), { hooks: { landing: [{ run: 'of the workspace' }] } });
-  expect(at('Before merging')).toBe('make check');
-  await press('Add hook', document.querySelector<HTMLElement>('[role="group"][aria-label="Before merging"]')!);
+  expect(at('Merge')).toBe('make check');
+  await press('Add hook', document.querySelector<HTMLElement>('[role="group"][aria-label="Merge"]')!);
   await fill(field('Command'), 'npm test');
   await press('Save');
   expect(server.sent(PUT)).toEqual([{ hooks_of: { '/srv/api': { landing: [{ run: 'make check' }, { run: 'npm test' }] } } }]);
-  expect(at('Before merging')).toBe('make check npm test Reset');
+  expect(at('Merge')).toBe('make check npm test Reset');
   await press('Reset');
-  expect(at('Before merging')).toBe('make check');
+  expect(at('Merge')).toBe('make check');
 });
 
 it('names the repository where there are several, and shows its lists only for it', async () => {
   await settings(fileOf({ state: 'allowed' }), { folders: ['/srv/api', '/srv/web'], hooks: { landing: [{ run: 'of all' }] } });
   expect(texts(row())).toBe('neutron.yaml api Allowed');
-  expect(at('Before merging')).toBe('of all');
+  expect(at('Merge')).toBe('of all');
   await press('Repository');
   await press(/^api/);
-  expect(at('Before merging')).toBe('make check');
+  expect(at('Merge')).toBe('make check');
 });
 
 it('opens the file that a notice or a card leads to', async () => {
@@ -175,5 +175,5 @@ it('says when the files could not be loaded', async () => {
   useUiStore().editWorkspaceId = 'two';
   await settle();
   expect(alerts()[0]).toContain('The hooks could not be loaded. The hooks of a repository could not be read.');
-  expect(document.querySelector('[aria-label="Before merging"]')).toBeNull();
+  expect(document.querySelector('[aria-label="Merge"]')).toBeNull();
 });

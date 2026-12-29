@@ -286,7 +286,7 @@ describe('the open task', () => {
     const over = { worktree_paths: { '/srv/app': '/copy' } };
     const { server } = await open(over, { 'POST /tasks/t1/hooks': { status: 'running' }, 'GET /previews/proposals': { programs: [] } });
     await press('Review');
-    await press('Other ways to review');
+    await press('Review method');
     await press(/^Debate/);
     expect(server.sent('POST /tasks/t1/hooks')).toEqual([{ review: 'one' }, { review: 'debate' }]);
     const run: HookRun = { id: 'r1', name: 'Review', kind: 'review', moment: 'landing', of: 'review', folder: '', trees: {}, started: '2026-12-25T10:00:00Z', method: 'debate' };

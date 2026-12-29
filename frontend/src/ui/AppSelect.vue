@@ -13,6 +13,8 @@ interface Option<V> {
   label: string;
   /** A second line, such as why the option cannot be chosen. */
   hint?: string;
+  /** Its tooltip. */
+  title?: string;
   disabled?: boolean;
   /** The heading over it and those after it with the same. */
   group?: string;
@@ -122,7 +124,7 @@ watch([open, at], async () => {
           <li
             :id="`${id}-${i}`" class="app-select__opt"
             :class="{ 'is-active': i === at, 'is-disabled': option.disabled }"
-            role="option" :aria-selected="i === selected" :aria-disabled="option.disabled || undefined"
+            role="option" :title="option.title" :aria-selected="i === selected" :aria-disabled="option.disabled || undefined"
             @pointermove="at = i" @click="choose(option)"
           >
             <span class="app-select__text">

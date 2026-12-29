@@ -56,8 +56,8 @@ export function sectionsOf(file: HookFile): Section[] {
 }
 
 const NAMES: Partial<Record<keyof Hook, string>> = {
-  name: 'Name', within: 'Working directory', windows: 'Windows command', again: 'Rerun if changed', minutes: 'Time limit', changes: 'File access', model: 'Model',
-  reviewers: 'Reviewers', all: 'All must agree', rounds: 'Rounds', tokens: 'Token limit',
+  name: 'Name', within: 'Folder', windows: 'Windows', again: 'Watch', minutes: 'Timeout', changes: 'Files', model: 'Model',
+  reviewers: 'Reviewers', all: 'Unanimous', rounds: 'Rounds', tokens: 'Tokens',
 };
 function wordOf(field: keyof Hook, value: Hook[keyof Hook]): string {
   if (field === 'minutes') return minutes(Number(value));

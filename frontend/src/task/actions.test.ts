@@ -110,7 +110,7 @@ describe('doing it', () => {
     expect(others()).toEqual(['Consensus', 'Debate']);
     await run(task, 'review');
     openWorkspace('one', ['/repo'], { workspace: { ...workspace, hooks: { landing: [{ run: 'make check' }, { review: 'consensus' }] } } });
-    expect(others()).toEqual(['One reviewer', 'Debate']);
+    expect(others()).toEqual(['One', 'Debate']);
     await run(task, 'review');
     await actions.run(task, 'review', { review: 'debate' });
     openWorkspace('one', ['/repo'], { workspace: { ...workspace, hooks_of: { '/repo': { landing: [{ review: 'debate' }] } } } });

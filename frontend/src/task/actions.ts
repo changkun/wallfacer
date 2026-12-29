@@ -44,7 +44,7 @@ export const TASK_ACTIONS: Record<Exclude<TaskAction, 'done'>, Named> = {
   start: { label: 'Start', icon: 'play', title: 'Start an agent on this task' },
   stop: { label: 'Stop', icon: 'stop', title: 'End the turn and keep the changes' },
   resume: { label: 'Resume', icon: 'play', title: 'Continue the agent’s session' },
-  review: { label: 'Review', icon: 'review', title: 'Have another agent review the changes' },
+  review: { label: 'Review', icon: 'review', title: 'Agent review' },
   land: { label: 'Bypass rule…', icon: 'shipping', title: 'Merge by the workspace’s setting instead of the organization’s rule' },
   hooks: { label: 'Allow hooks…', icon: 'file', title: 'Read what the repository runs, then allow it' },
   sync: { label: 'Sync', icon: 'refresh', title: 'Rebase on the base branch' },
@@ -287,7 +287,7 @@ export function useTaskActions() {
   /** The other ways to have a task reviewed than the one that is set. */
   const otherReviews = (task: Pick<Task, 'worktree_paths'>): MenuItem<ReviewMethod>[] => REVIEWS
     .filter(({ method }) => method !== reviewOf(task) && (method !== 'debate' || config.server?.debate_supported !== false))
-    .map(({ method, label, hint }) => ({ id: method, label, hint }));
+    .map(({ method, label, title }) => ({ id: method, label, title }));
   const busy = (task: Pick<Task, 'id'>) => away.busy(task.id) || here.busy(task.id);
 
   /** Answers whether it was done. The server is told more of it, if there is more to say. */

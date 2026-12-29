@@ -57,14 +57,17 @@ export const FAILURE: Record<FailureCategory, string> = {
   unknown: 'Unknown reason',
 };
 
-/** When a hook runs, in the order of a task. */
-export const HOOK_MOMENT: Record<HookMoment, string> = { made: 'After checkout', done: 'When the agent is done', landing: 'Before merging', landed: 'After merging', released: 'After a release' };
+/** When a hook runs, in the order of a task: each in one word, and in a sentence. */
+export const HOOK_MOMENT: Record<HookMoment, string> = { made: 'Checkout', done: 'Done', landing: 'Merge', landed: 'Merged', released: 'Released' };
+export const HOOK_WHEN: Record<HookMoment, string> = {
+  made: 'After checkout', done: 'When the agent is done', landing: 'Before the merge', landed: 'After the merge', released: 'After a release',
+};
 
 /** How a run of a hook has ended. */
-export const HOOK_OUTCOME: Record<HookOutcome, string> = { passed: 'Passed', failed: 'Failed', impossible: 'Could not run', stopped: 'Stopped' };
+export const HOOK_OUTCOME: Record<HookOutcome, string> = { passed: 'Passed', failed: 'Failed', impossible: 'Error', stopped: 'Stopped' };
 
 /** How other agents review the work of a task. */
-export const REVIEW_METHOD: Record<ReviewMethod, string> = { one: 'One reviewer', consensus: 'Consensus', debate: 'Debate' };
+export const REVIEW_METHOD: Record<ReviewMethod, string> = { one: 'One', consensus: 'Consensus', debate: 'Debate' };
 
 /** What came of a problem that a reviewer has discussed with the agent that did the work. */
 export const REVIEW_FAULT_STATE: Record<ReviewFaultState, string> = { agreed: 'Accepted', disputed: 'Disputed', withdrawn: 'Withdrawn' };

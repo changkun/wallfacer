@@ -18,15 +18,15 @@ const props = defineProps<{ /** Undefined while nobody reviews the work. */ hook
 const config = useConfigStore();
 
 const OFF = 'off';
-const methods = computed(() => [{ value: OFF, label: 'Off' }, ...REVIEWS.map(({ method, label, hint }) => {
+const methods = computed(() => [{ value: OFF, label: 'Off' }, ...REVIEWS.map(({ method, label, title }) => {
   const missing = method === 'debate' && config.server?.debate_supported === false;
-  return { value: method, label, hint: missing ? 'Not available on Windows' : hint, disabled: missing };
+  return { value: method, label, title, hint: missing ? 'Not available on Windows' : undefined, disabled: missing };
 })]);
 
 /** What a debate may use at most. Without a number it is what is usual, which the field shows. */
 const LIMITS = [
   { id: 'rounds', label: 'Rounds', usual: count(1) },
-  { id: 'tokens', label: 'Token limit', usual: count(50_000) },
+  { id: 'tokens', label: 'Tokens', usual: count(50_000) },
 ] as const;
 
 const saving = useAction((hook?: Hook) => props.save(hook), { failed: 'The review was not saved.', inline: true });
@@ -58,12 +58,12 @@ async function remove(at: number) {
             <ModelField framed :model-value="model" :label="hook.review === 'one' ? 'Model' : `Reviewer ${i + 1}`" none="Automatic" @update:model-value="setReviewers(reviewers.with(i, $event))" />
             <button v-if="reviewers.length > LEAST[hook.review!]" type="button" class="icon-btn sm" :aria-label="`Remove reviewer ${i + 1}`" title="Remove" @click="remove(i)"><AppIcon name="close" :size="13" /></button>
           </li>
-          <li v-if="hook.review !== 'one' && reviewers.length < MOST"><button ref="add" type="button" class="btn quiet" @click="setReviewers([...reviewers, ''])"><AppIcon name="add" :size="13" /> Add reviewer</button></li>
+          <li v-if="hook.review !== 'one' && reviewers.length < MOST"><button ref="add" type="button" class="btn quiet" aria-label="Add reviewer" @click="setReviewers([...reviewers, ''])"><AppIcon name="add" :size="13" /> Add</button></li>
         </ul>
       </div>
       <div v-if="hook.review === 'consensus'" class="review-row__option">
-        <span class="row-title">All must agree</span>
-        <AppSwitch :on="!!hook.all" label="All must agree" hide-label :busy="saving.busy()" @change="saving.run(changed({ all: $event }))" />
+        <span class="row-title" title="Passes only when all reviewers agree">Unanimous</span>
+        <AppSwitch :on="!!hook.all" label="Unanimous" hide-label :busy="saving.busy()" @change="saving.run(changed({ all: $event }))" />
       </div>
       <template v-if="hook.review === 'debate'">
         <NumberSetting

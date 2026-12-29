@@ -33,7 +33,7 @@ const shown = () => [...document.querySelectorAll('details[open] > :not(summary)
 test('a line for each requirement ends with what the agent shows for it, which is never called passed', async () => {
   await open({ requirements: [PICTURE, TEST, OUTPUT, NONE] });
   expect(rows()).toEqual([
-    'The theme stays after a reload Screenshot', 'export keeps names with commas Test', 'One line for each week Before the last change',
+    'The theme stays after a reload Screenshot', 'export keeps names with commas Test', 'One line for each week Outdated',
     'It works with a bank account There is no test account. Not checked',
   ]);
   expect(document.querySelectorAll('[aria-label="Failed before the change, passes now"]')).toHaveLength(1);
@@ -78,7 +78,7 @@ test('the lines have their room before they are there', async () => {
 
 test('a fault that was fixed before the last change is not shown as fixed', async () => {
   await open({ requirements: [{ ...TEST, old: true }] });
-  expect(rows()).toEqual(['export keeps names with commas Before the last change']);
+  expect(rows()).toEqual(['export keeps names with commas Outdated']);
   expect(document.querySelector('[aria-label="Failed before the change, passes now"]')).toBeNull();
 });
 

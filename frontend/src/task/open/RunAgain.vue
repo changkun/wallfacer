@@ -7,5 +7,5 @@ const repeating = useAction(() => props.again(), { failed: 'The hook was not sta
 </script>
 
 <template>
-  <button type="button" class="btn quiet" :disabled="repeating.busy()" @click="repeating.run()">Run again</button>
+  <button type="button" class="btn quiet" :disabled="repeating.busy()" @click="repeating.run()">Rerun</button>
 </template>

@@ -3,7 +3,7 @@
 // press, all that it has run. Nothing of it runs before a person has read and allowed it.
 import { computed, nextTick, onMounted, ref, watch } from 'vue';
 import type { HookFile } from '../api/types.gen';
-import { HOOK_MOMENT, REVIEW_METHOD } from '../lib/labels';
+import { HOOK_MOMENT, HOOK_WHEN, REVIEW_METHOD } from '../lib/labels';
 import { useAction } from '../ui/action';
 import AppIcon from '../ui/AppIcon.vue';
 import { factsOf, HOOK_FILE, sectionsOf } from './hookFiles';
@@ -40,14 +40,14 @@ async function answer(what: 'allowed' | 'never') {
     <AppIcon name="file" :size="14" />
     <span class="mono repo-hooks__file">{{ HOOK_FILE }}</span>
     <span v-if="name" class="repo-hooks__name">{{ name }}</span>
-    <span v-if="asks" class="repo-hooks__state repo-hooks__state--asks">{{ file.fault ? 'Not valid' : 'Read and allow' }}</span>
+    <span v-if="asks" class="repo-hooks__state repo-hooks__state--asks">{{ file.fault ? 'Invalid' : 'Pending' }}</span>
     <span v-else class="repo-hooks__state">{{ file.state === 'allowed' ? 'Allowed' : 'Ignored' }}</span>
     <AppIcon :name="open ? 'chevron-down' : 'chevron-right'" :size="13" />
   </button>
   <div v-if="open" ref="part" class="row repo-hooks__part" role="group" :aria-label="`${HOOK_FILE}${name ? ` of ${name}` : ''}`">
     <p v-if="file.fault" class="repo-hooks__fault">{{ file.fault }}</p>
     <section v-for="s in sections" :key="s.moment">
-      <h4>{{ HOOK_MOMENT[s.moment] }}</h4>
+      <h4 :title="HOOK_WHEN[s.moment]">{{ HOOK_MOMENT[s.moment] }}</h4>
       <p v-if="!s.lines.length" class="repo-hooks__none">None</p>
       <ol v-else>
         <li v-for="(line, i) in s.lines" :key="i" :class="line.change && `is-${line.change}`">
@@ -61,7 +61,7 @@ async function answer(what: 'allowed' | 'never') {
     </section>
     <p v-if="answering.error.value" class="repo-hooks__fault" role="alert">{{ answering.error.value }}</p>
     <div class="repo-hooks__foot">
-      <button v-if="file.state !== 'never'" type="button" class="btn quiet" :disabled="answering.busy()" @click="answer('never')">Never for this repository</button>
+      <button v-if="file.state !== 'never'" type="button" class="btn quiet" :disabled="answering.busy()" @click="answer('never')">Ignore</button>
       <button v-if="file.state !== 'allowed' && !file.fault" type="button" class="btn" :class="{ ghost: !asks }" :disabled="answering.busy()" @click="answer('allowed')">Allow</button>
     </div>
   </div>

@@ -5,7 +5,7 @@
 import { computed, nextTick, ref, watch } from 'vue';
 import type { Workspace } from '../api/types';
 import type { FoundHook, Hook, HookFile, HookMoment } from '../api/types.gen';
-import { HOOK_MOMENT, REVIEW_METHOD } from '../lib/labels';
+import { HOOK_MOMENT, HOOK_WHEN, REVIEW_METHOD } from '../lib/labels';
 import { folderNames } from '../lib/paths';
 import { call } from '../stores/call';
 import { useAction } from '../ui/action';
@@ -30,7 +30,7 @@ watch([() => props.workspace.id, folder], () => { open.value = null; });
 watch(() => [props.workspace.id, ...props.workspace.folders].join('\n'), () => { folder.value = ''; });
 
 const places = computed(() => [
-  { value: '', label: 'All repositories' },
+  { value: '', label: 'All' },
   ...[...folderNames(props.workspace.folders)].map(([value, label]) => ({ value, label, hint: props.workspace.hooks_of[value] && 'Own hooks' })),
 ]);
 // A failure is not shown: a suggestion is a help, and nothing is missing without it.
@@ -66,7 +66,7 @@ type Row = typeof rows.value[number];
 const review = computed(() => {
   const { brought, own, place, list, review: hook } = rows.value.find((row) => row.moment === 'landing')!;
   const fixed = !!brought && !!reviewIn(file.value?.hooks.landing ?? []);
-  if (fixed || (brought === 'asks' && folder.value)) return { shown: brought === 'asks' ? 'Not allowed yet' : REVIEW_METHOD[hook!.review!], brought };
+  if (fixed || (brought === 'asks' && folder.value)) return { shown: brought === 'asks' ? 'Pending' : REVIEW_METHOD[hook!.review!], brought };
   // The hooks of a file stay in the file as long as the review can be the one of the workspace.
   const to = own ? place : folder.value;
   return { hook, save: (changed?: Hook) => props.save(withList(props.workspace, to, 'landing', withReview(to ? list : props.workspace.hooks.landing ?? [], changed))) };
@@ -106,9 +106,9 @@ const resetting = useAction(async ({ place, moment }: Row) => {
       </div>
       <template v-for="row in rows" :key="row.moment">
         <div class="row hooks-row" role="group" :aria-label="HOOK_MOMENT[row.moment]">
-          <span class="row-title hooks-row__name">{{ HOOK_MOMENT[row.moment] }}</span>
+          <span class="row-title hooks-row__name" :title="HOOK_WHEN[row.moment]">{{ HOOK_MOMENT[row.moment] }}</span>
           <div class="hooks-row__list" :class="{ 'hooks-row__list--set': row.list.length || row.own || row.brought }">
-            <span v-if="row.brought === 'asks'" class="hooks-row__none">Not allowed yet</span>
+            <span v-if="row.brought === 'asks'" class="hooks-row__none">Pending</span>
             <template v-else-if="row.brought">
               <span v-for="(hook, at) in row.list" :key="at" class="hook hook--brought" :class="{ mono: !hook.name && !isInstruction(hook) }" :title="`${HOOK_FILE}: ${hook.run || hook.ask}`"><AppIcon name="file" :size="12" />{{ labelOf(hook) }}</span>
             </template>
