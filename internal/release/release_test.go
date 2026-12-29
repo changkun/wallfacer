@@ -5,6 +5,7 @@ package release_test
 
 import (
 	"errors"
+	"fmt"
 	"maps"
 	"os"
 	"os/exec"
@@ -40,6 +41,23 @@ func (r repo) commit(subject string) string {
 	r.t.Helper()
 	r.git("commit", "-q", "--allow-empty", "-m", subject)
 	return r.git("rev-parse", "HEAD")
+}
+
+// many makes n empty commits at once.
+func (r repo) many(n int) {
+	r.t.Helper()
+	var stream strings.Builder
+	for i := range n {
+		fmt.Fprintf(&stream, "commit refs/heads/main\ncommitter a <a@example.com> now\ndata <<E\nfix: %d\nE\n", i)
+		if i == 0 {
+			stream.WriteString("from refs/heads/main^0\n")
+		}
+	}
+	cmd := exec.CommandContext(r.t.Context(), "git", "-C", r.dir, "fast-import", "--quiet", "--date-format=now")
+	cmd.Stdin = strings.NewReader(stream.String())
+	if out, err := cmd.CombinedOutput(); err != nil {
+		r.t.Fatalf("make %d commits: %v\n%s", n, err, out)
+	}
 }
 
 // withRemote gives r a remote that has its branch main.
