@@ -5,7 +5,6 @@ package shipping
 
 import (
 	"slices"
-	"strings"
 	"time"
 
 	"latere.ai/x/wallfacer/internal/record"
@@ -13,33 +12,35 @@ import (
 	"latere.ai/x/wallfacer/internal/shipping/shipchoice"
 )
 
-// DueRelease returns the commit and the version of the release that is to be made now without a
-// person, or empty strings when none is. The time of the last one is that of the newest tag. So
+// DueRelease returns the commit that is to be released now without a person, or "" when none
+// is, with the version and the notes that a person would begin with. The time of the last one is that of the newest tag. So
 // a computer that slept for a week makes one release, and one that a person has made counts.
 //
 // How the first version looks is for a person to choose. A branch that fails has nothing for
 // its users, also when an older commit has passed, and neither has one of which the host does
 // not say whether it does.
-func (s Source) DueRelease(by shipchoice.Alone, work []Work, now time.Time) (commit, version string) {
-	if !s.Tags || s.Unread || s.ByOwners != "" || s.Known.Err != nil || len(s.History.Releases) == 0 || len(s.History.Next) == 0 {
-		return "", ""
+func (s Source) DueRelease(by shipchoice.Alone, work []Work, now time.Time) (commit string, draft ReleaseDraft) {
+	if !s.Tags || s.Unread || s.ByOwners != "" || s.Known.Err != nil || len(s.History.Releases) == 0 {
+		return "", ReleaseDraft{}
 	}
 	if _, fails := Failing(s.Known.State.Commits); fails || !by.IsDue(s.History.Releases[0].At, now) {
-		return "", ""
+		return "", ReleaseDraft{}
 	}
-	commit = releasable(s, s.changes(work))
+	waiting, _ := s.changes(work)
+	commit = releasable(s, waiting)
 	isNew := func(c release.Commit) bool { return c.At.After(by.Since) }
 	if commit == "" || by.Rhythm == shipchoice.RhythmMerge && !slices.ContainsFunc(s.waitingUpTo(commit), isNew) {
-		return "", ""
+		return "", ReleaseDraft{}
 	}
-	return commit, s.History.Next[0]
+	return commit, s.draft(releasedWith(waiting, commit))
 }
 
-// changes returns what waits for a release, the newest first.
-func (s Source) changes(work []Work) []Change {
+// changes returns what waits for a release, the newest first. When that is not all, next is the
+// commit that the rest begins with.
+func (s Source) changes(work []Work) (waiting []Change, next string) {
 	mine := inFolder(work, s.Folder)
-	came, _ := record.Changes(s.History.Waiting, s.History.WaitingTotal <= len(s.History.Waiting), landings(mine))
-	return named(came, mine, s.Known.State.Commits)
+	came, next := record.Changes(s.History.Waiting, s.History.WaitingTotal <= len(s.History.Waiting), landings(mine))
+	return named(came, mine, s.Known.State.Commits), next
 }
 
 // waitingUpTo returns what a release of a commit has: it, and all below it that waits.
@@ -66,19 +67,4 @@ func (s Source) failedRelease() *FailedRelease {
 		return nil
 	}
 	return f
-}
-
-// Notes returns the text of a release of a commit that nobody has written one for: a line for
-// each piece of work, the newest first. The dialog of the console begins with the same
-// (frontend/src/shipping/release.ts).
-func (s Source) Notes(commit string, work []Work) string {
-	in := s.changes(work)
-	in = in[max(slices.IndexFunc(in, func(c Change) bool { return c.CameWith == commit }), 0):]
-	var lines []string
-	for _, c := range in {
-		if line := "- " + c.Title; !slices.Contains(lines, line) {
-			lines = append(lines, line)
-		}
-	}
-	return strings.Join(lines, "\n")
 }

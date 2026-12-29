@@ -51,6 +51,20 @@ func (v Version) Next() []Version {
 	}
 }
 
+// After returns the version that follows v by what came since: with the first number raised when
+// others have to follow it, the middle one for a feature, and the last one for everything else.
+// While the first number is 0, the middle one stands for what others have to follow as well.
+func (v Version) After(breaks, isNew bool) Version {
+	next := v.Next()
+	switch {
+	case breaks && v.Major > 0:
+		return next[2]
+	case breaks || isNew:
+		return next[1]
+	}
+	return next[0]
+}
+
 func compare(a, b Version) int {
 	return cmp.Or(cmp.Compare(a.Major, b.Major), cmp.Compare(a.Minor, b.Minor), cmp.Compare(a.Patch, b.Patch))
 }

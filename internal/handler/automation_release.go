@@ -126,11 +126,11 @@ func (b *Board) releaseWhatIsDue(ctx context.Context, source shipping.Source, ch
 }
 
 // dueIn returns the release that is due in a repository and has not failed before.
-func (b *Board) dueIn(ctx context.Context, source shipping.Source, last automation.Attempt) (commit, version string) {
-	if commit, version = source.DueRelease(b.releasesAlone(), workOf(b.store.ListTasks(ctx, true)), time.Now()); last.HasFailedAt(commit) {
-		return "", ""
+func (b *Board) dueIn(ctx context.Context, source shipping.Source, last automation.Attempt) (commit string, draft shipping.ReleaseDraft) {
+	if commit, draft = source.DueRelease(b.releasesAlone(), workOf(b.store.ListTasks(ctx, true)), time.Now()); last.HasFailedAt(commit) {
+		return "", shipping.ReleaseDraft{}
 	}
-	return commit, version
+	return commit, draft
 }
 
 // releaseNow makes the release that is due, once it has what others have released a moment ago
@@ -149,11 +149,11 @@ func (b *Board) releaseNow(ctx context.Context, folder string, choice shipchoice
 		defer letLand()
 	}
 	source := b.shippingOf(ctx, folder, choice)
-	commit, version := b.dueIn(ctx, source, last)
+	commit, draft := b.dueIn(ctx, source, last)
 	if commit == "" || choice.Command != "" && !source.IsNewest(commit) { // it works on the newest
 		return nil
 	}
-	try := automation.Attempt{Commit: commit, Version: version, At: time.Now()}
+	try := automation.Attempt{Commit: commit, Version: draft.Version, At: time.Now()}
 	if refused := b.letHooks(ctx, folder, commit); refused != nil {
 		if last.Held && last.Commit == commit {
 			return nil // the person knows
@@ -164,7 +164,7 @@ func (b *Board) releaseNow(ctx context.Context, folder string, choice shipchoice
 	if err := b.book.Try(folder, try); err != nil {
 		return notNoted(err)
 	}
-	return b.releaseAlone(ctx, source, choice, release.Order{Dir: folder, Branch: source.Branch, Commit: commit, Tag: version})
+	return b.releaseAlone(ctx, source, choice, release.Order{Dir: folder, Branch: source.Branch, Commit: commit, Tag: draft.Version}, draft.Notes)
 }
 
 // notNoted is that the book cannot be written, or nil. Without it a release could be made twice.
@@ -176,10 +176,10 @@ func notNoted(err error) *refusal {
 }
 
 // releaseAlone makes a release that is noted as tried, and notes what has become of it.
-func (b *Board) releaseAlone(ctx context.Context, source shipping.Source, choice shipchoice.Shipping, order release.Order) *refusal {
+func (b *Board) releaseAlone(ctx context.Context, source shipping.Source, choice shipchoice.Shipping, order release.Order, notes string) *refusal {
 	ctx, cancel := context.WithTimeout(ctx, releaseLimit)
 	defer cancel()
-	_, refused := b.makeRelease(ctx, order, choice.Command, source.Notes(order.Commit, workOf(b.store.ListTasks(ctx, true))))
+	_, refused := b.makeRelease(ctx, order, choice.Command, notes)
 	switch {
 	case refused == nil:
 		return notNoted(b.book.Made(order.Dir))

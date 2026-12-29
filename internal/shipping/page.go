@@ -331,8 +331,7 @@ func repository(s Source, work []Work) Repository {
 	if len(commits) > 0 {
 		r.Checks = commits[0].Checks.State
 	}
-	waiting, next := record.Changes(s.History.Waiting, s.History.WaitingTotal <= len(s.History.Waiting), landings(work))
-	r.Waiting, r.WaitingNext = named(waiting, work, commits), next
+	r.Waiting, r.WaitingNext = s.changes(work)
 	r.Failure = failureNote(s, work)
 	r.Releasable, r.FailedRelease = releasable(s, r.Waiting), s.failedRelease()
 	for _, rel := range s.History.Releases {

@@ -107,6 +107,7 @@ import type {
   PullReadingAnswer,
   PullReviews,
   PullToReview,
+  ReleaseDraft,
   ReleaseResult,
   ReleaseRhythm,
   ReleasedHooks,
@@ -1123,6 +1124,10 @@ export interface Routes {
   /** End a preview with everything that it started. */
   'DELETE /previews/{of}': {
     answer: Saved;
+  };
+  /** What a release of a commit begins with: the version that follows from its changes, and a line of notes for each piece of work. A release without a person has the same. */
+  'GET /shipping/release': {
+    answer: ReleaseDraft;
   };
   /** Make a release of a commit with a tag, or with the command of the repository. The answer comes when it is made. */
   'POST /shipping/release': {
