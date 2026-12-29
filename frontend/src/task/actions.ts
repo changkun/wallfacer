@@ -238,7 +238,7 @@ export function useTaskActions() {
   }
 
   const shown = (task: Task, body: BodyOf<'PATCH /tasks/{id}'>) => tasks.send(task.id, call('PATCH /tasks/{id}', { id: task.id, body }));
-  const perform = async (task: Task, what: TaskAction, said: Said): Promise<unknown> => {
+  const perform = async (task: Task, what: Exclude<TaskAction, 'run-now' | 'pause' | 'unpause'>, said: Said): Promise<unknown> => {
     switch (what) {
       case 'plan': return router.push({ path: '/plan', query: { task: task.id } });
       case 'edit':
