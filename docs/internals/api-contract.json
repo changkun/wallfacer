@@ -1,6 +1,6 @@
 {
   "generated_from": "internal/apicontract/routes.go",
-  "route_count": 298,
+  "route_count": 299,
   "routes": [
     {
       "method": "GET",
@@ -1355,6 +1355,15 @@
         "previews"
       ],
       "key_in_url": true
+    },
+    {
+      "method": "GET",
+      "pattern": "/api/o/{org}/w/{workspace}/shipping/release",
+      "name": "GetReleaseDraft",
+      "description": "What a release of a commit begins with: the version that follows from its changes, and a line of notes for each piece of work. A release without a person has the same.",
+      "tags": [
+        "shipping"
+      ]
     },
     {
       "method": "POST",

@@ -19,7 +19,7 @@ const opened = reactive(new Set<string>());
 
 <template>
   <ul class="checks" :class="{ 'checks--plain': plain }" :aria-label="label">
-    <li v-for="c in checks" :key="c.key">
+    <li v-for="c in checks" :key="c.key" :class="{ 'checks__named': c.step }">
       <component :is="c.opens ? 'details' : 'div'" @toggle="opened.add(c.key)">
         <component :is="c.opens ? 'summary' : 'div'" class="check" :class="{ 'check--text': c.text }">
           <AppIcon v-if="c.opens" class="check__opens" name="chevron-right" :size="12" />
@@ -38,6 +38,7 @@ const opened = reactive(new Set<string>());
         </component>
         <div v-if="c.opens && opened.has(c.key)" class="check__shown"><component :is="c.opens.is" v-bind="c.opens.props" /></div>
       </component>
+      <component :is="c.below.is" v-if="c.below" class="check__below" v-bind="c.below.props" />
       <div v-if="$slots.step" class="check__step"><slot name="step" :check="c" /></div>
     </li>
   </ul>
@@ -141,6 +142,9 @@ details[open] > .check .check__rest {
 .check__shown {
   padding: 4px 8px 14px 26px;
 }
+.check__below {
+  padding: 0 8px 10px 26px;
+}
 /* A button is no part of what a press opens, so it lies over the end of the line. */
 .check__step {
   position: absolute;
@@ -153,9 +157,16 @@ details[open] > .check .check__rest {
 li:has(> .check__step > button) .check {
   padding-right: 68px;
 }
+/* Its button has two words. */
+.checks > .checks__named .check {
+  padding-right: 100px;
+}
 @media (max-width: 860px) {
   li:has(> .check__step > button) .check {
     padding-right: 80px;
+  }
+  .checks > .checks__named .check {
+    padding-right: 116px;
   }
 }
 </style>

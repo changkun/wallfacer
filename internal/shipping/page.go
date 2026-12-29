@@ -331,8 +331,7 @@ func repository(s Source, work []Work) Repository {
 	if len(commits) > 0 {
 		r.Checks = commits[0].Checks.State
 	}
-	waiting, next := record.Changes(s.History.Waiting, s.History.WaitingTotal <= len(s.History.Waiting), landings(work))
-	r.Waiting, r.WaitingNext = named(waiting, work, commits), next
+	r.Waiting, r.WaitingNext = s.changes(work)
 	r.Failure = failureNote(s, work)
 	r.Releasable, r.FailedRelease = releasable(s, r.Waiting), s.failedRelease()
 	for _, rel := range s.History.Releases {
@@ -397,15 +396,19 @@ func landings(work []Work) []record.Landing {
 }
 
 // named gives changes the task that made each, and its title. A task of another computer is
-// known by the record in its commit only.
+// known by the record in its commit only. What no task has made says what it does without the
+// word for its kind.
 func named(came []record.Change, work []Work, checked []github.Commit) []Change {
 	list := make([]Change, 0, len(came))
 	for _, c := range came {
 		change := Change{Change: c, Checks: checksOf(checked, c.CameWith)}
 		if i := slices.IndexFunc(work, func(w Work) bool { return w.Tip == c.Commit }); i >= 0 {
 			change.Task, change.Title = &work[i].Task, work[i].Task.Title
-		} else if len(c.Entries) == 1 && c.Entries[0].Title != "" {
-			change.Title = c.Entries[0].Title
+		} else {
+			if len(c.Entries) == 1 && c.Entries[0].Title != "" {
+				change.Title = c.Entries[0].Title
+			}
+			change.Title = release.Sentence(change.Title)
 		}
 		list = append(list, change)
 	}

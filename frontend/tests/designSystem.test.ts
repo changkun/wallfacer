@@ -398,6 +398,7 @@ describe('what a component may set by itself', () => {
       'HookForm.vue .field.mono',
       'LinesField.vue .lines-field > .field',
       'LostComments.vue .lost pre',
+      'MergeStop.vue .stop__output pre',
       'OverviewTab.vue .overview__problem',
       'ProblemCard.vue .problem__code',
       'ProgramCommands.vue .programs code',
@@ -411,7 +412,6 @@ describe('what a component may set by itself', () => {
       'StepDetail.vue .detail__line',
       'StepRow.vue .step__line > code',
       'StoryLine.vue .happened__printed',
-      'TaskLanding.vue .landing pre',
       'TaskPrompt.vue .prompt__raw',
       'WorkLine.vue code',
       'WorkspaceHooks.vue .hook.mono, .hook-offer',
@@ -441,7 +441,7 @@ describe('what a component may set by itself', () => {
       'CodeToEnter.vue .code-to-enter',
       'ConnectPage.vue h1',
       'ConversationView.vue .talk__title',
-      'FirstRunPage.vue .first-run h1, .first-run h2',
+      'FirstRunPage.vue .first-run h1',
       'NameFields.vue .name-fields .name-fields__name',
       'NarrowPage.vue h1',
       'NextSteps.vue h1',
@@ -475,6 +475,10 @@ describe('what a component may set by itself', () => {
 
   it('a sheet is not cut at its round corners, where a browser would lose the fade of the field at its foot', () => {
     expect(rules.filter(({ at }) => at === 'AppDialog.vue .is-sheet').map(({ does }) => does).join()).toContain('overflow: visible;');
+  });
+
+  it('an entry of the week with one line keeps the beginning of its name, however narrow it is', () => {
+    expect(rules.find(({ at }) => at === 'WeekView.vue .week__title--one')!.does).toMatch(/text-overflow: ellipsis;\s+white-space: nowrap;/);
   });
 
   it('two lines of the options of a task leave each other the room of a finger, and its schedule has rows for one', () => {

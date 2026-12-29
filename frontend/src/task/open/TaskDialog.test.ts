@@ -64,7 +64,7 @@ describe('the open task', () => {
     await open({ landing: { accepted_at: '', stop } });
     expect(says()).toContain('Push rejected');
     expect(says()).toContain(stop.text);
-    expect(document.querySelector('.landing pre')!.textContent).toBe(stop.detail);
+    expect(says()).toContain(stop.detail);
   });
 
   it('names its branch once it is at the host, where git finds it', async () => {
@@ -284,11 +284,11 @@ describe('the open task', () => {
   it('has a dark button to merge only when nothing is open', async () => {
     const run: HookRun = { id: 'r1', name: 'make test', kind: 'command', moment: 'done', of: 'make test', folder: '', trees: {}, started: '2026-12-25T10:00:00Z', ended: '2026-12-25T10:01:00Z', outcome: 'failed' };
     await open({ session_id: 's', hooks: [run] });
-    const becomes = async (over: Partial<TaskRecord>) => { useTaskStore().put(aTask({ status: 'waiting', session_id: 's', turns: 1, ...over })); await settle(); return [main(), actions().includes('Merge')]; };
-    expect([main(), actions()]).toEqual(['', ['Resume', 'Merge']]);
-    expect(await becomes({ hooks: [{ ...run, outcome: 'passed' }] })).toEqual(['Merge', true]);
-    expect(await becomes({ result: 'Shall I also change the docs?' })).toEqual(['', true]);
-    expect(await becomes({ evidence: { not_checked: 1 } })).toEqual(['', true]);
+    const becomes = async (over: Partial<TaskRecord>) => { useTaskStore().put(aTask({ status: 'waiting', session_id: 's', turns: 1, ...over })); await settle(); return [main(), actions()]; };
+    expect([main(), actions()]).toEqual(['', ['Resume']]);
+    expect(await becomes({ hooks: [{ ...run, outcome: 'passed' }] })).toEqual(['Merge', ['Resume', 'Merge']]);
+    expect(await becomes({ result: 'Shall I also change the docs?' })).toEqual(['', ['Resume']]);
+    expect(await becomes({ evidence: { not_checked: 1 } })).toEqual(['', ['Resume']]);
   });
 
   it('starts a review, or one of another kind, and says that it runs', async () => {
@@ -593,8 +593,9 @@ describe('messages of other tasks', () => {
 
   it('wait for the person after some turns', async () => {
     await open({ inbox: [question], alone: 5 }, {}, 'overview');
-    expect(unread()).toContain('Paused after 5 turns. Sent with your next message.');
-    expect(document.querySelector('.open-task__notes')!.textContent).toBe('Paused after 5 turns');
+    expect(unread()).toContain('Sent with your next message.');
+    expect(says().split('Paused after 5 turns')).toHaveLength(2);
+    expect(control('Resume', document.querySelector('[aria-label="Open"]')!)).toBeTruthy();
   });
 
   it('say whom the task waits for', async () => {

@@ -84,7 +84,7 @@ The host watcher does by itself what a person does with "Fix" on the shipping pa
 
 ### Releases Without a Person
 
-`makeReleases` in `internal/handler/automation_release.go` makes the release that is due, with the version that the dialog proposes first and through the same function (`makeRelease`). The switch `release` is `off`, `merge`, `day` or `week`, and is stored with the time of the choice (`shipchoice.Alone`).
+`makeReleases` in `internal/handler/automation_release.go` makes the release that is due. The version and the notes are those that the dialog begins with ([`Source.Draft`](shipping.md#what-is-not-released)), and it is made by the same function (`makeRelease`). The switch `release` is `off`, `merge`, `day` or `week`, and is stored with the time of the choice (`shipchoice.Alone`).
 
 - **What is due follows from git** (`shipping.Source.DueRelease`): the last release is the newest version tag, and what waits are the commits after it. There is no clock of ours, so a computer that slept for a week makes one release, one that somebody else has made counts, and a restart changes nothing.
 - **A choice releases nothing at once.** `merge` counts from commits that are newer than the choice, and `day` and `week` from the choice when the last release is older.

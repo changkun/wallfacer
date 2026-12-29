@@ -75,15 +75,20 @@ Then follow what is open, one line for the rest of the checks, and closed the pr
 the details. A long result is cut at half of the window, because what is open must be
 seen without scrolling past the text; **More** opens it.
 
-**Open** has a line for each thing that a person decides or the agent puts right: a question,
-a failed check, each problem of a review by itself, a requirement without proof. The question is taken out of the result
-above it (`question.ts`), so that it stands there once. Each line has one button: **Fix** sends the agent exactly
-this line, **Reply** leads to the field, **Rerun** repeats a check that could not run. The
-report of a check is in the inbox of the task already and goes to the agent with the next message, so the text of Fix
-is short.
+**Open** has a line for each thing that a person decides or the agent puts right: a merge that was
+stopped, a pause after the turns without a person, a question (these three are in `toSettle.ts`), a failed check,
+each problem of a review by itself, a requirement without proof. The question is taken out of the result above it
+(`question.ts`), so that it stands there once. Each line has one button: **Fix** sends the agent exactly this line,
+**Reply** leads to the field, **Rerun** repeats a check that could not run, **Retry merge** tries the merge again
+(**Retry** where the work goes into a pull request), and **Resume** ends a pause. Below a stopped merge are the output
+of git and the files that Wallfacer can commit. The report of a check is in the inbox of the task already and goes to the agent with the next message,
+so the text of Fix is short.
 
-**Merge is the main step only when nothing is open** (`leavesOpen` in `task/notes.ts`). It can be pressed all the
-same, because a check can be wrong. A stop on the way to the branch leaves it the main step: pressing it again is what helps.
+**Merge is the main step only when nothing is open.** One function decides that, `leavesOpen` in `task/notes.ts`, and
+every screen that offers a main step asks it through `useTaskActions().main`: the card, the page, the start page and
+the plan. So they never disagree (`board/merging.test.ts` has each case on the card and on the page). Merge can be
+pressed all the same, because a check can be wrong: it is in the menu then, on the card and on the page. What an open
+pull request says does not count, because to accept the work is what brings that up to date.
 
 - The lines come from several sources: the requirements with what the agent has
   shown (`requirementChecks.ts`) and the hooks with the reviews (`hookChecks.ts`). A source gives

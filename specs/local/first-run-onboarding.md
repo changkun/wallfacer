@@ -14,7 +14,7 @@ affects:
   - docs/guide/getting-started.md
 effort: large
 created: 2026-06-28
-updated: 2026-12-27
+updated: 2026-12-29
 author: changkun
 dispatched_task_id: null
 ---
@@ -38,16 +38,17 @@ never seen, and what an agent says in a chat stays there: to have it done, they 
 - The person knows their project and does not know Wallfacer. Often they have no idea what to ask.
 - The first answer decides. It has to be right, about *this* project, and short enough to be read.
 - An answer needs an account for a model. When none is ready, that comes before everything else.
-- What is offered must cost nothing until it is pressed, so it is found out without an agent.
+- What is offered must cost nothing until it is pressed, so it is found out without an agent. A press that starts one says so.
 - What helps a new person must help on every other day as well. There is no tour, no list to tick off, and nothing that is
   shown once.
 
 ## The way
 
-1. **The folder.** One question, as before. The folder that Wallfacer was started in is offered by its name when it is
-   a repository, so that the first press can be the only one.
-2. **The chat.** The new workspace opens there. It asks what to work on, and offers up to four *starts* that fit this
-   project.
+1. **The folder.** The first page has the name of the product and the repository that Wallfacer was started in, with its
+   branch. One button opens it, and a line says what comes then: an agent looks through it and proposes three tasks. So the first
+   press can be the only one. There are no pages to choose from before there is a workspace.
+2. **The chat.** The new workspace opens there, and the agent is at work on `/next`. After another folder, without code or without
+   a model it asks what to work on, and offers up to four *starts* that fit this project.
 3. **The answer.** The agent reads the project; its steps are seen while it does. At the end of the answer stand tasks that it
    proposes.
 4. **The task.** A press on **Start** has it done, in a working copy of its own. The row in the chat shows how far it is, and

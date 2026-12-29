@@ -2801,6 +2801,16 @@ export interface RecordEntry {
 /** Only is what the changes on a page have in common. */
 export type RecordOnly = 'automation' | 'except' | 'unsaid' | 'untested';
 
+/**
+ * A ReleaseDraft is what a release of a commit begins with. A person can change it, and a
+ * release without one is made with it.
+ */
+export interface ReleaseDraft {
+  /** Version is empty before the first release, because nothing says yet how one looks here. */
+  version: string;
+  notes: string;
+}
+
 /** A ReleaseResult is a release that was made. */
 export interface ReleaseResult {
   tag: string;
@@ -3968,6 +3978,15 @@ export interface Spending {
   unpriced: number;
 }
 
+/** startedIn is the repository in which the person started the server. */
+export interface StartedIn {
+  folder: string;
+  /** the one that is checked out */
+  branch?: string;
+  /** whether there is code, so that an agent has something to look through */
+  code: boolean;
+}
+
 /**
  * StatsResponse is the JSON body returned by GET …/stats. The rows of
  * ByStatus, ByActivity, ByWorkspace and ByOutcome each add up to the totals;
@@ -4928,8 +4947,8 @@ export interface WorkspaceList {
   workspaces: Workspace[];
   /** whether POST /api/workspaces/pick-folder can open a window */
   folder_window: boolean;
-  /** the repository in which the person started the server */
-  started_in?: string;
+  /** not there once one of the workspaces has it */
+  started_in?: StartedIn;
 }
 
 /**

@@ -1,59 +1,65 @@
 <script setup lang="ts">
-// Stands in for a page that needs a workspace while none is open: the first
-// time, and after the open one was deleted.
-import { computed } from 'vue';
-import { useRouter } from 'vue-router';
-import { useAction } from '../ui/action';
-import { workspaceSettings } from '../lib/links';
-import { shortPath } from '../lib/workspaceName';
+// Stands in for a page that needs a workspace while none is open: the first time, and after the
+// open one was deleted. It proposes the repository in which the server was started, and any
+// other folder is one step further. On a phone the folders are on another computer, so what that
+// has open already comes first there.
+import { computed, nextTick, ref } from 'vue';
+import { PRODUCT } from '../lib/product';
+import { PHONE, useMedia } from '../lib/useSize';
 import { useWorkspacesStore } from '../stores/workspaces';
 import AppIcon from '../ui/AppIcon.vue';
 import { usePageHeading } from '../ui/bar';
+import BrandMark from '../ui/BrandMark.vue';
 import FolderChooser from './FolderChooser.vue';
+import FoundFolder from './FoundFolder.vue';
+import RecentWorkspaces from './RecentWorkspaces.vue';
 import WorkspacesProblem from './WorkspacesProblem.vue';
 import { useOpenFolder } from './openFolder';
+import { useFolderChoice } from './useFolderChoice';
 
 usePageHeading(() => true);
-const router = useRouter();
+const phone = useMedia(PHONE);
 const workspaces = useWorkspacesStore();
 const openFolder = useOpenFolder();
-/** The folder that Wallfacer was started in, unless it is among the workspaces. */
-const here = computed(() => (workspaces.workspaces.some((w) => w.folders.includes(workspaces.startedIn)) ? '' : workspaces.startedIn));
-const openingHere = useAction(() => openFolder(here.value), { failed: 'The folder was not opened.' });
-const opening = useAction((id: string) => workspaces.activate(id), { failed: 'The workspace was not opened.' });
+const found = computed(() => workspaces.startedIn);
 
-function open(id: string, folders: string[]) {
-  if (folders.length) void opening.run(id);
-  else void router.push(workspaceSettings('workspace', id));
+const failed = 'The folder was not opened.';
+const { choose, busy, error } = useFolderChoice((path) => openFolder(path), failed);
+/** Whether another folder can be entered. */
+const other = ref(false);
+const chooser = ref<InstanceType<typeof FolderChooser> | null>(null);
+async function enter() {
+  other.value = true;
+  await nextTick();
+  chooser.value?.focus();
+}
+/** Without a folder that was found this is the main button: the window of the system, or the path where there is none. */
+async function browse() {
+  await choose();
+  if (!workspaces.folderWindow) await enter();
 }
 </script>
 
 <template>
   <main class="first-run">
-    <h1>Get started</h1>
-    <button v-if="here" type="button" class="btn lg first-run-here" :disabled="openingHere.busy()" :title="here" @click="openingHere.run()">
-      <AppIcon name="folder" :size="16" /><span>Open{{ ' ' }}</span><span class="path-line">{{ shortPath(here) }}</span>
-    </button>
-    <FolderChooser :primary="!here" :label="here ? 'Browse…' : 'Open folder…'" verb="Open" failed="The folder was not opened." :use="openFolder" />
-
+    <header class="first-run__product">
+      <BrandMark :size="44" />
+      <h1>{{ PRODUCT }}</h1>
+    </header>
     <WorkspacesProblem />
-    <template v-if="workspaces.workspaces.length">
-      <h2>Recent</h2>
-      <div class="card">
-        <div class="rows">
-          <button
-            v-for="w in workspaces.workspaces" :key="w.id" type="button" class="row clickable first-run-row"
-            :disabled="opening.busy()" :title="w.folders.join('\n')" @click="open(w.id, w.folders)"
-          >
-            <span class="row-main">
-              <span class="row-title">{{ workspaces.partsOf(w.id).label }}</span>
-              <span v-for="path in w.folders" :key="path" class="row-help path-line">{{ shortPath(path) }}</span>
-              <span v-if="!w.folders.length" class="row-help">No folder</span>
-            </span>
-          </button>
-        </div>
-      </div>
-    </template>
+    <RecentWorkspaces v-if="phone" />
+    <FoundFolder v-if="found" :found="found" />
+    <div v-else class="first-run__open">
+      <button type="button" class="btn lg" :disabled="busy()" @click="browse"><AppIcon name="folder" :size="16" /> Open folder…</button>
+      <p v-if="error" class="first-run__wrong" role="alert">{{ error }}</p>
+    </div>
+    <div v-if="found || workspaces.folderWindow || other" class="first-run__other">
+      <button v-if="found || workspaces.folderWindow" type="button" class="btn quiet" :aria-expanded="other" @click="other ? (other = false) : enter()">
+        <AppIcon :name="other ? 'chevron-down' : 'chevron-right'" :size="12" /> {{ found ? 'Other folder' : 'Enter path' }}
+      </button>
+      <FolderChooser v-if="other" ref="chooser" :label="found ? 'Browse…' : undefined" verb="Open" :failed="failed" :use="(path) => openFolder(path)" />
+    </div>
+    <RecentWorkspaces v-if="!phone" />
   </main>
 </template>
 
@@ -61,37 +67,41 @@ function open(id: string, folders: string[]) {
 .first-run {
   display: flex;
   flex-direction: column;
-  gap: 14px;
-  width: min(640px, 100%);
+  gap: 20px;
+  width: min(520px, 100%);
   margin: 0 auto;
-  padding: clamp(24px, 12vh, 120px) 20px 40px;
+  padding: clamp(32px, 14vh, 140px) 20px calc(40px + var(--foot-room));
 }
-.first-run h1,
-.first-run h2 {
+.first-run__product {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 10px;
+  margin-bottom: 8px;
+}
+.first-run h1 {
   margin: 0;
   font-size: var(--fs-xl);
   font-weight: var(--fw-strong);
   letter-spacing: var(--ls-title);
 }
-.first-run h2 {
-  margin-top: 14px;
-  font-size: var(--fs-lg);
+.first-run__open {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 10px;
 }
-.first-run p {
-  margin: 0;
-  line-height: 1.5;
-  color: var(--ink-2);
+.first-run__other {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 12px;
 }
-.first-run-here {
-  align-self: flex-start;
-  max-width: 100%;
-}
-.first-run-row {
+.first-run__other > .folder-chooser {
   width: 100%;
-  border-width: 1px 0 0;
-  background: none;
-  color: var(--ink);
-  font: inherit;
-  text-align: left;
+}
+.first-run__wrong {
+  margin: 0;
+  color: var(--err-ink);
 }
 </style>

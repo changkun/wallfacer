@@ -21,8 +21,8 @@ const waiting = (changes: ShippingChange[], over: Partial<Repository> = {}) => a
 test('a change has a word for what it lacks, and a mark for checks that have not passed', async () => {
   await openShipping(waiting([
     change('Two at once', 1, { pull: 9, checks: 'failed', entries: [entry(), entry({ task: '22222222', tested: '' })] }),
-    change('fix(cli): count the empty lines', 2, { checks: 'running', entries: [], author: 'Bob' }),
-    change('feat!: sessions end', 3, { checks: 'passed', commits: 7, breaking: true, entries: [entry({ by: 'automation' })] }),
+    change('Count the empty lines', 2, { checks: 'running', entries: [], author: 'Bob' }),
+    change('Sessions end', 3, { checks: 'passed', commits: 7, breaking: true, entries: [entry({ by: 'automation' })] }),
     change('ops: move the disk', 4, { entries: [entry({ except: ['not by a pull request'] })] }),
     change('Months', 5),
   ]));

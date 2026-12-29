@@ -5,19 +5,18 @@ import type { Message, Task } from '../../api/types';
 import { filesOf } from '../../attachments/files';
 import { isReviewing } from '../../hooks/review';
 import { taskLink } from '../../lib/links';
-import { useOpenWorkspaceStore } from '../../stores/openWorkspace';
 import { useAction } from '../../ui/action';
 import MessageQueue, { type QueuedMessage } from '../../ui/MessageQueue.vue';
+import { useTaskActions } from '../actions';
 import { isRefused, isStopping } from '../notes';
-import { isAsked, pause, senderName, unreadOf } from '../messages';
+import { isAsked, senderName, unreadOf } from '../messages';
 import { useReplyStore } from './reply';
 
 const props = defineProps<{ task: Task }>();
 /** A message is back in the field, to be changed. */
 const emit = defineEmits<{ edit: [] }>();
 const replies = useReplyStore();
-
-const workspace = useOpenWorkspaceStore();
+const actions = useTaskActions();
 
 function queued({ id, text, files, from, asks, answers, comments }: Message): QueuedMessage {
   if (from.kind === 'person') return { id, text, comments: comments?.length, files: filesOf(`/tasks/${props.task.id}`, files) };
@@ -36,9 +35,7 @@ const why = computed(() => {
     case 'in_progress': return isStopping(task) ? 'Sent with your next message.' : isReviewing(task) ? 'Sent after the review.' : 'Sent after this turn.';
     case 'committing': return 'Sent after the merge.';
   }
-  const paused = pause(task, workspace.state?.workspace.turns_alone ?? 0);
-  if (paused) return `${paused}. Sent with your next message.`;
-  return isAsked(task) ? 'Sent when another task ends.' : 'Sent with your next message.';
+  return isAsked(task) && !actions.pauseOf(task) ? 'Sent when another task ends.' : 'Sent with your next message.';
 });
 
 const taking = useAction(async (id: string, edit: boolean) => {

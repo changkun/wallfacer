@@ -9,10 +9,23 @@ import { useToastStore } from '../ui/toast';
 import { aWorkspace, openWorkspace, Refusal, serve, settle, show, stores } from '../../tests/page';
 import { underRules } from '../../tests/rules';
 import { aTask, onGitHub } from '../../tests/task';
-import { actionsFor, mainActionFor, useTaskActions, type TaskAction } from './actions';
+import { useTaskActions, type TaskAction } from './actions';
+
+let actions: ReturnType<typeof useTaskActions>;
+let tasks: ReturnType<typeof useTaskStore>;
+let dialog: ReturnType<typeof useDialogStore>;
+let router: Awaited<ReturnType<typeof show>>['router'];
+const toasts = () => useToastStore().toasts.map((t) => `${t.kind}: ${t.message}`);
+
+beforeEach(async () => {
+  const pinia = stores();
+  tasks = useTaskStore();
+  dialog = useDialogStore();
+  ({ router } = await show(defineComponent({ setup() { actions = useTaskActions(); return () => h('div'); } }), { pinia }));
+});
 
 const copy = { worktree_paths: { '/repo': '/tmp/copy' } };
-const offered = (over: Partial<Task>) => actionsFor(aTask(over)).join(' ');
+const offered = (over: Partial<Task>) => actions.offered(aTask(over)).join(' ');
 
 const aLanding = { at: '2026-12-25T10:00:00Z', commits: { '/code/tally': 'c1' } };
 
@@ -24,10 +37,10 @@ describe('what a task offers', () => {
     expect(offered({ status: 'in_progress', failure_category: 'stopped', ...copy })).toBe('cancel delete');
     expect(offered({ status: 'committing', ...copy })).toBe('take-out');
     expect(offered({ status: 'committing', landing: { accepted_at: '', step: 'publish' }, ...copy })).toBe('');
-    expect(offered({ status: 'waiting', session_id: 's', ...copy })).toBe('done land resume review sync cancel delete');
-    expect(offered({ status: 'waiting' })).toBe('done land cancel delete');
+    expect(offered({ status: 'waiting', session_id: 's', ...copy })).toBe('done resume review sync cancel delete');
+    expect(offered({ status: 'waiting' })).toBe('done cancel delete');
     expect(offered({ ...onGitHub(7), session_id: 's', ...copy })).toBe('resume review sync cancel delete');
-    expect(offered({ ...onGitHub(7), landing: { accepted_at: '', on_host: true, stop: { problem: 'closed', text: '' } } })).toBe('done land cancel delete');
+    expect(offered({ ...onGitHub(7), landing: { accepted_at: '', on_host: true, stop: { problem: 'closed', text: '' } } })).toBe('done cancel delete');
     expect(offered({ status: 'failed', session_id: 's', ...copy })).toBe('resume retry to-backlog sync cancel delete');
     expect(offered({ status: 'failed' })).toBe('retry to-backlog cancel delete');
     expect(offered({ status: 'done', session_id: 's' })).toBe('archive retry to-backlog delete');
@@ -35,36 +48,37 @@ describe('what a task offers', () => {
     expect(offered({ status: 'cancelled', commit_hashes: { '/repo': 'c1' } })).toBe('retry to-backlog archive delete');
     // It was done, went on and was given up then.
     expect(offered({ status: 'cancelled', merges: [aLanding] })).toBe('retry to-backlog archive take-back delete');
-    expect(offered({ status: 'waiting', merges: [aLanding] })).toBe('done land cancel delete');
+    expect(offered({ status: 'waiting', merges: [aLanding] })).toBe('done cancel delete');
     expect(offered({ status: 'done', archived: true })).toBe('unarchive delete');
     expect(offered({ kind: 'routine', routine_enabled: true })).toBe('run-now pause edit top delete');
     expect(offered({ kind: 'routine' })).toBe('run-now unpause edit top delete');
-    expect(actionsFor({ ...aTask({ status: 'done' }), deleted_at: '2026-12-25T10:00:00Z' })).toEqual(['restore']);
+    expect(actions.offered({ ...aTask({ status: 'done' }), deleted_at: '2026-12-25T10:00:00Z' })).toEqual(['restore']);
   });
 
   it('goes on first of all where its agent was ended in the middle of the work', () => {
     const waits = { status: 'waiting', session_id: 's', failure_category: 'silent' } as const;
-    expect(offered(waits)).toBe('resume done land cancel delete');
-    expect(mainActionFor(aTask({ ...waits, session_id: null }))).toBe('done');
+    expect(offered(waits)).toBe('resume done cancel delete');
+    // Without a conversation to go on with, it is still not finished.
+    expect(actions.main(aTask({ ...waits, session_id: null }))).toBeNull();
     // It stopped at a limit of an earlier version.
-    expect(offered({ ...waits, failure_category: 'budget_exceeded' })).toBe('resume done land cancel delete');
+    expect(offered({ ...waits, failure_category: 'budget_exceeded' })).toBe('resume done cancel delete');
     expect(offered({ ...waits, status: 'failed', failure_category: 'timeout' })).toBe('resume retry to-backlog cancel delete');
-    expect(mainActionFor(aTask({ ...waits, failure_category: 'stopped' }))).toBe('resume');
+    expect(actions.main(aTask({ ...waits, failure_category: 'stopped' }))).toBe('resume');
     // The work was there before the review that was stopped.
     const steps = [{ agent: 'impl', turn: 1, started: '' }, { agent: 'hook-review', turn: 2, started: '' }];
-    expect(mainActionFor(aTask({ ...waits, failure_category: 'stopped', steps }))).toBe('done');
+    expect(actions.main(aTask({ ...waits, failure_category: 'stopped', steps }))).toBe('done');
   });
 
   it('has no step before the others for work that was refused, until the agent has gone on with it', () => {
     const run = (over: Partial<HookRun>) => ({ id: 'r', name: 'make test', kind: 'command', moment: 'done', of: 'make test', folder: '', trees: {}, started: '', ended: '2026-12-29T10:00:00Z', outcome: 'failed', ...over }) as HookRun;
     const waits = (hook: Partial<HookRun>, over: Partial<Task> = {}): Partial<Task> => ({ status: 'waiting', session_id: 's', hooks: [run({ outcome: 'passed' }), run(hook)], ...over });
-    const main = (over: Partial<Task>) => mainActionFor(aTask(over));
+    const main = (over: Partial<Task>) => actions.main(aTask(over));
     const LANDING = { moment: 'landing' } as const;
     for (const hook of [{}, LANDING, { ...LANDING, kind: 'review' } as const]) {
       expect(main(waits(hook))).toBeNull();
-      expect(offered(waits(hook))).toBe('resume done land cancel delete');
+      expect(offered(waits(hook))).toBe('resume done cancel delete');
     }
-    expect(offered(waits({}, { session_id: null }))).toBe('done land cancel delete');
+    expect(offered(waits({}, { session_id: null }))).toBe('done cancel delete');
     for (const hook of [{ outcome: 'passed' }, { outcome: 'stopped' }, { moment: 'made' }] as const) expect(main(waits(hook))).toBe('done');
     const steps = [{ agent: 'impl', turn: 2, started: '2026-12-29T11:00:00Z', outcome: 'done' as const }];
     for (const hook of [LANDING, { ...LANDING, kind: 'review' } as const]) expect(main(waits(hook, { steps }))).toBe('done');
@@ -78,16 +92,16 @@ describe('what a task offers', () => {
       { hooks: [{ id: 'r', name: 'make lint', kind: 'command', moment: 'done', of: 'make lint', folder: '', trees: {}, started: '', outcome: 'impossible' }] },
     ];
     for (const over of open) {
-      expect(mainActionFor(waits(over))).toBeNull();
-      expect(actionsFor(waits(over))[0]).toBe('done');
+      expect(actions.main(waits(over))).toBeNull();
+      expect(actions.offered(waits(over))[0]).toBe('done');
     }
-    expect(mainActionFor(waits({ evidence: { shown: 5 }, result: 'Is it fast?\n\nIt takes 40 ms.' }))).toBe('done');
-    expect(mainActionFor(waits({ ...open[2], asked: [{ id: 'm', task: 't2', asked: '' }] }))).toBe('done'); // it has asked another task
-    expect(mainActionFor(waits({ ...open[2], failure_category: 'timeout' }))).toBe('resume');
+    expect(actions.main(waits({ evidence: { shown: 5 }, result: 'Is it fast?\n\nIt takes 40 ms.' }))).toBe('done');
+    expect(actions.main(waits({ ...open[2], asked: [{ id: 'm', task: 't2', asked: '' }] }))).toBe('done'); // it has asked another task
+    expect(actions.main(waits({ ...open[2], failure_category: 'timeout' }))).toBe('resume');
   });
 
   it('has one step that moves it forward, and none once it is over', () => {
-    const main = (over: Partial<Task>) => mainActionFor(aTask(over));
+    const main = (over: Partial<Task>) => actions.main(aTask(over));
     expect(main({ status: 'backlog' })).toBe('start');
     expect(main({ status: 'waiting' })).toBe('done');
     expect(main({ status: 'failed', session_id: 's' })).toBe('resume');
@@ -99,30 +113,17 @@ describe('what a task offers', () => {
 });
 
 it('has the hooks that a task waits for read first, and nothing judged before its agent has begun', () => {
-  const held = (moment: 'made' | 'landing', more: Partial<Task> = {}) => actionsFor(aTask({ status: 'waiting', held_hooks: { moment, folder: '/srv/app' }, ...more })).join(' ');
+  const held = (moment: 'made' | 'landing', more: Partial<Task> = {}) => actions.offered(aTask({ status: 'waiting', held_hooks: { moment, folder: '/srv/app' }, ...more })).join(' ');
   expect(held('made')).toBe('hooks cancel delete');
-  expect(held('landing', { session_id: 's' })).toBe('hooks done land resume cancel delete');
+  expect(held('landing', { session_id: 's' })).toBe('hooks done resume cancel delete');
 });
 
 it('has the hooks for after a merge read first', () => {
   const held = aTask({ status: 'done', held_hooks: { moment: 'landed', folder: '/srv/app' } });
-  expect([actionsFor(held)[0], mainActionFor(held), actionsFor(aTask({ status: 'done' }))[0]]).toEqual(['hooks', 'hooks', 'archive']);
+  expect([actions.offered(held)[0], actions.main(held), actions.offered(aTask({ status: 'done' }))[0]]).toEqual(['hooks', 'hooks', 'archive']);
 });
 
 describe('doing it', () => {
-  let actions: ReturnType<typeof useTaskActions>;
-  let tasks: ReturnType<typeof useTaskStore>;
-  let dialog: ReturnType<typeof useDialogStore>;
-  let router: Awaited<ReturnType<typeof show>>['router'];
-  const toasts = () => useToastStore().toasts.map((t) => `${t.kind}: ${t.message}`);
-
-  beforeEach(async () => {
-    const pinia = stores();
-    tasks = useTaskStore();
-    dialog = useDialogStore();
-    ({ router } = await show(defineComponent({ setup() { actions = useTaskActions(); return () => h('div'); } }), { pinia }));
-  });
-
   /** Runs it, and answers the question that comes, if any. */
   async function run(task: Task, what: TaskAction, answer?: boolean, typed?: string) {
     const running = actions.run(task, what);

@@ -110,6 +110,7 @@ test('a decision can be changed, and what is kept can be edited', async () => {
   await press(/^It never ends/);
   await press('Keep', card(ENDLESS));
   await press(/^It never ends/);
+  expect(wordsOf(card(ENDLESS)).split(ENDLESS)).toHaveLength(2); // its title stands there once
   await press('Edit comment', card(ENDLESS));
   await fill(field('Comment on a.go:8'), 'Please count the tries.');
   await press('OK');

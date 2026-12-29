@@ -70,7 +70,7 @@ func (b *Board) whatIsThere(ctx context.Context) agentsession.Folders {
 	defer cancel()
 	var there agentsession.Folders
 	for _, folder := range b.Folders() {
-		there.Code = there.Code || slices.ContainsFunc(filesIn(folder, constants.MaxFileListSize), isCode)
+		there.Code = there.Code || hasCode(folder)
 		changed, err := gitcommit.Changed(ctx, folder)
 		if err != nil {
 			slog.Info("chat: what is not committed is not known", "folder", folder, "err", err)
@@ -81,6 +81,11 @@ func (b *Board) whatIsThere(ctx context.Context) agentsession.Folders {
 		there.Chatted = chats.Used()
 	}
 	return there
+}
+
+// hasCode reports whether a folder has a file of a program.
+func hasCode(folder string) bool {
+	return slices.ContainsFunc(filesIn(folder, constants.MaxFileListSize), isCode)
 }
 
 // isCode tells a file of a program from what a new repository has: a readme, a licence, and

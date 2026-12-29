@@ -47,6 +47,8 @@ The record of a workspace has three limits: `max_parallel` and `max_checks`, see
 
 The path comes from the folder window of the system (`POST /api/workspaces/pick-folder`) or from the user. `folderWindow` in `internal/edge/folderpicker.go` knows where there is no such window, and `folder_window` in the answer of `GET /api/workspaces` tells the console. In the console, `shell/useFolderChoice.ts` does this for the menu, the first page and the settings of a workspace.
 
+The repository in which the person started the server is proposed on the first page, until a workspace has it. `started_in` in the same answer has its folder, the branch that is checked out, and whether there is a file of a program in it. The last two are only looked up while it is proposed.
+
 ### Changing and Deleting
 
 Changing the folders of an open workspace does not reopen it. `Board.Folders` and the runner ask the manager each time, so tasks that start later and the next message of a chat get the new folders. Tasks that have a working copy keep it.

@@ -125,6 +125,20 @@ func TestAutomation_ReleasesWhatHasPassed(t *testing.T) {
 	f.wantTags(t, "v0.1.1", "v0.1.0")
 }
 
+// It is the release that the dialog begins with.
+func TestAutomation_ReleasesTheVersionOfWhatCame(t *testing.T) {
+	t.Parallel()
+	f := newReleases(t, byTag)
+	f.commitAs(t, "test: count the lines")
+	commit := f.commitAs(t, "feat: sort by date")
+	f.checks[commit] = "SUCCESS"
+	f.lookForReleases(t)
+	f.wantTags(t, "v0.2.0", "v0.1.0")
+	if got := git(t, f.origin, "tag", "--list", "v0.2.0", "--format=%(contents)"); strings.TrimSpace(got) != "- Sort by date" {
+		t.Errorf("the notes are %q", got)
+	}
+}
+
 // What kept a commit from being released is for the person, also after a restart.
 func TestAutomation_TriesAReleaseOnce(t *testing.T) {
 	t.Parallel()

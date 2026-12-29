@@ -127,7 +127,7 @@ export function useTaskCard(props: TaskCardProps) {
   const spent = computed(() => (board.large && props.task.usage.cost_usd ? cost(props.task.usage.cost_usd) : ''));
 
   const main = computed(() => {
-    const { step } = facts.value;
+    const step = actions.main(props.task);
     return step && { id: step, ...actions.named(props.task, step) };
   });
   const offered = steady(() => actions.offered(props.task));

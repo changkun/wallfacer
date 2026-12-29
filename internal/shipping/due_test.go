@@ -67,8 +67,8 @@ func TestDueRelease(t *testing.T) {
 			if c.but != nil {
 				c.but(&s)
 			}
-			commit, version := s.DueRelease(shipchoice.Alone{Rhythm: c.when, Since: c.since}, nil, now)
-			if got := commit + " " + version; got != c.want && (commit != "" || c.want != "") {
+			commit, draft := s.DueRelease(shipchoice.Alone{Rhythm: c.when, Since: c.since}, nil, now)
+			if got := commit + " " + draft.Version; got != c.want && (commit != "" || c.want != "") {
 				t.Errorf("%q is due, want %q", got, c.want)
 			}
 		})

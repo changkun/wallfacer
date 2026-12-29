@@ -47,7 +47,7 @@ Below its title a card has what you need to know in its state:
 
 The model, the project, a tag or the person is there only if it differs between your tasks. Point at the title to see when the task was created or changed. **View** has [larger cards](#showing-the-board-your-way) with more on them.
 
-A waiting task with a failed check, a requirement that is not checked or a question has no **Merge** button on its card. Open the task and deal with that first. To merge it all the same, use the menu **⋯**.
+A waiting task has no **Merge** button on its card while something is [open](#what-is-open), such as a failed check, a question or a merge that was stopped. Open the task and deal with that first. To merge it all the same, use the menu **⋯**.
 
 If Wallfacer cannot read the file of a task, for example because the computer lost its power while the file was written, a line above the columns says so and names the folder of the task. The other tasks are not affected. A [backup](backup.md) may have the missing one. The line goes away when the folder is moved elsewhere and Wallfacer is started again.
 
@@ -171,14 +171,14 @@ How work is merged is a choice of the workspace: on this computer only, by a pus
 Work that waits to be merged is not lost and does not fail. If it cannot be merged, the others go on, and:
 
 - **After a conflict or a failed check**, the agent of the task gets a message about it and goes on. The task is merged afterwards, in its old place. After three attempts it waits for you.
-- **When you have to decide**, the task waits, and says why on its card and in full when you open it. Do what it says, then press **Merge** again.
+- **When you have to decide**, the task waits, and says why on its card and in full when you open it. Do what it says, then press **Retry merge** beside the reason. Where work goes into a pull request, the button is **Retry**.
 
 | The card says | What you can do |
 |---|---|
-| **No commit message** | No agent could write one. **Merge** asks you for it. |
+| **No commit message** | No agent could write one. **Retry merge** asks you for it. |
 | **Uncommitted changes** | You have uncommitted changes in a file that the work changes too. Select **Commit** in the task to commit the files that it names, and to merge the work after that. You can also commit or stash them yourself. Wallfacer changes nothing in them. |
 | **Push rejected** | The remote does not take the push, for example because the branch is protected. If it takes pull requests only, choose them under [Shipping](shipping.md#setup). |
-| **Pull request closed** | Someone closed it without merging. **Create pull request** opens another one. |
+| **Pull request closed** | Someone closed it without merging. **Retry** opens another one. |
 | **Needs review** | The work changes files that a person has to look at, by your [settings](shipping.md#setup) or a [rule of your organization](rules.md). Look at them under **Changes**, then merge. |
 | **Needs agent review** | Your organization wants a review by an agent first. |
 | **Check failed** | The agent could not make a [hook](workspaces.md#hooks) or a [review](workspaces.md#review) pass, or it could not run. Look at it in the task. |
@@ -257,13 +257,15 @@ Below that are the [checks](#checks) in one line, the **Prompt** and the **Detai
 
 ### What is open
 
-While a task waits, **Open** lists what is left, one line each: a question of the agent, a check that failed, a problem that a review found, a requirement that was not checked.
+While a task waits, **Open** lists what is left, one line each: a merge that was stopped, a question of the agent, a check that failed, a problem that a review found, a requirement that was not checked.
 
 - **Fix** sends this one line to the agent, which goes on with it. **Fix all** sends all of them.
 - **Reply** at a question leads to the field for your answer.
 - **Rerun** runs a check again that could not run.
+- **Retry merge** merges again after the merge was stopped. See [Merging](#merging).
+- **Resume** lets an agent go on that was paused after its [turns without you](#messages-between-tasks).
 
-**Merge** is the main button only when nothing is open. Until then it is among the other actions, and you can still use it.
+**Merge** is the main button only when nothing is open. Until then it is in the menu **⋯**, as on the card, and you can still use it.
 
 ### Checks
 
@@ -318,7 +320,7 @@ Agents that work at the same time know of each other. Each one can read which ta
 
 Messages stand under **Activity** on both tasks, each with a link to the other one.
 
-So that two agents do not talk without end, a task goes on by itself at most five times in a row. Then its card says "Paused after 5 turns". Write to the agent, and it goes on and reads what has come in. Another number can be set [for the workspace](workspaces.md#in-the-file).
+So that two agents do not talk without end, a task goes on by itself at most five times in a row. Then its card says "Paused after 5 turns". Press **Resume** in the task or write to the agent, and it goes on and reads what has come in. Another number can be set [for the workspace](workspaces.md#in-the-file).
 
 ### Commits
 

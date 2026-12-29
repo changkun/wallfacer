@@ -7,16 +7,18 @@ import type { ReviewMethod } from '../../api/types.gen';
 import AppIcon from '../../ui/AppIcon.vue';
 import AppMenu, { type MenuItem } from '../../ui/AppMenu.vue';
 import AtFoot from '../../ui/AtFoot.vue';
-import { RARE, mainActionFor, useTaskActions, type TaskAction } from '../actions';
+import { RARE, useTaskActions, type TaskAction } from '../actions';
 import { useOpenPull } from './openPull';
 import { useReplyStore } from './reply';
 
 const props = defineProps<{ task: TaskRecord; /** All of them are in one menu. */ folded?: boolean }>();
 
 const actions = useTaskActions();
-const main = computed(() => mainActionFor(props.task));
+const main = computed(() => actions.main(props.task));
 const offered = computed(() => actions.offered(props.task));
-const frequent = computed(() => offered.value.filter((a) => a !== main.value && !RARE.has(a)));
+/** To resume what is paused has its button beside the reason, among what is open. */
+const isBelow = (a: TaskAction) => a === 'resume' && !!actions.pauseOf(props.task);
+const frequent = computed(() => offered.value.filter((a) => a !== main.value && !RARE.has(a) && !isBelow(a)));
 // Alone, they need no menu.
 const buttons = computed(() => (props.folded ? [] : main.value || frequent.value.length ? frequent.value : offered.value));
 const named = (id: TaskAction) => ({ id, ...actions.named(props.task, id) });

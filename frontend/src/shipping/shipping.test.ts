@@ -1,6 +1,6 @@
 import { expect, test, vi } from 'vitest';
-import { alerts, control, FakeStream, field, fill, press, Refusal, settle, textIn, textsIn, wordsOf } from '../../tests/page';
-import type { CheckState, HookRun, ShippingChange, ShippingChanges } from '../api/types.gen';
+import { alerts, control, FakeStream, field, fill, later, press, Refusal, settle, textIn, textsIn, wordsOf, type Said } from '../../tests/page';
+import type { CheckState, HookRun, ShippingChanges } from '../api/types.gen';
 import type { Coming } from './facts';
 import { aChange, aPage, aPull, aRepository, commit, minutesAgo, openShipping as open, pressLine, work } from '../../tests/shipping';
 import { choose } from '../../tests/projects';
@@ -337,7 +337,7 @@ test('the page is asked again while it is seen, and when a task moves on', async
 test('a release has the newest commit that passed and the next version', async () => {
   const server = await open(aPage(), { 'POST /shipping/release': { tag: 'v0.8.0', output: '' } });
   await press('Release…');
-  expect(textIn(field('Notes'))).toBe('- fix a typo\n- Smaller menus');
+  expect(textIn(field('Notes'))).toBe('- Fix a typo\n- Smaller menus');
   await press('v0.8.0');
   await fill(field('Notes'), 'Menus are smaller.');
   await press('Release v0.8.0');
@@ -348,48 +348,53 @@ test('a release has the newest commit that passed and the next version', async (
   expect(part('Releases')).toBeTruthy();
 });
 
-test('the version follows from what the changes are, until the person chooses another', async () => {
-  const version = () => wordsOf(document.querySelector('[aria-label="Version"] [aria-pressed="true"]')!);
-  const proposed = async (next: string[], ...changes: ShippingChange[]) => {
-    document.body.innerHTML = '';
-    await open(aPage({ repositories: [aRepository({ next, waiting: changes, releasable: changes[0]!.commit })] }));
-    await press('Release…');
-    return version();
+test('a release begins with the version and the notes of its commit, and what the person has changed stays', async () => {
+  const drafts: Record<string, Said<'GET /shipping/release'>> = {
+    [commit(2)]: { version: 'v0.8.0', notes: '- Sort by date\n- Smaller menus' }, [commit(1)]: { version: 'v0.7.1', notes: '- Smaller menus' },
   };
-  const fix = aChange('fix: count the empty lines', 1, { kind: 'fix', checks: 'passed' });
-  const feature = aChange('feat: sort by date', 2, { kind: 'feat', checks: 'passed' });
-  const breaking = aChange('fix!: drop the old format', 3, { kind: 'fix', breaking: true, checks: 'passed' });
-  const early = ['v0.7.1', 'v0.8.0', 'v1.0.0'];
-  const late = ['v2.7.1', 'v2.8.0', 'v3.0.0'];
-  expect(await proposed(early, fix)).toBe('v0.7.1');
-  expect(await proposed(early, breaking, fix)).toBe('v0.8.0');
-  expect(await proposed(late, breaking, feature)).toBe('v3.0.0');
-  expect(await proposed(late, feature, fix)).toBe('v2.8.0');
-  // An older commit is without the feature.
+  const server = await open(aPage(), {
+    'GET /shipping/release': (_: unknown, url: URL) => drafts[url.searchParams.get('commit')!]!, 'POST /shipping/release': { tag: 'v1.0.0', output: '' },
+  });
+  const begins = () => [wordsOf(document.querySelector('[aria-label="Version"] [aria-pressed="true"]')!), textIn(field('Notes'))];
+  await press('Release…');
+  expect(begins()).toEqual(['v0.8.0', '- Sort by date\n- Smaller menus']);
   await choose('Commit', /^1111111/);
-  expect(version()).toBe('v2.7.1');
-  await press('v3.0.0');
+  expect(begins()).toEqual(['v0.7.1', '- Smaller menus']);
+  await press('v1.0.0');
+  await fill(field('Notes'), 'The menus take less room.');
   await choose('Commit', /^2222222/);
-  expect(version()).toBe('v3.0.0');
+  expect(begins()).toEqual(['v1.0.0', 'The menus take less room.']);
+  await press('Release v1.0.0');
+  expect(server.sent('POST /shipping/release')).toMatchObject([{ commit: commit(2), version: 'v1.0.0', notes: 'The menus take less room.' }]);
 });
 
-test('the notes have what the tasks brought and what concerns the users, and no count', async () => {
-  const changes = [
-    aChange('chore: update the Go toolchain', 5, { kind: 'chore', checks: 'passed' }),
-    aChange('Sign in with a device code', 4, { kind: 'chore', task: { id: 't1', title: 'Sign in with a device code' } }),
-    aChange('fix(cli): count the empty lines', 3, { kind: 'fix' }),
-    aChange('Sign in with a device code', 2, { kind: 'feat', task: { id: 't1', title: 'Sign in with a device code' } }),
-  ];
-  const notes = async (waiting: ShippingChange[], over: Parameters<typeof aRepository>[0] = {}) => {
+test('another commit is not released with the version and the notes of the one before', async () => {
+  const first = later<Said<'GET /shipping/release'>>();
+  let older = () => first.answer;
+  await open(aPage(), {
+    'GET /shipping/release': (_: unknown, url: URL) => (url.searchParams.get('commit') === commit(2) ? { version: 'v0.8.0', notes: '- Sort by date' } : older()),
+  });
+  const release = () => [...document.querySelectorAll<HTMLButtonElement>('[role="dialog"] button')].at(-1)!;
+  await press('Release…');
+  expect([wordsOf(release()), release().disabled]).toEqual(['Release v0.8.0', false]);
+  await choose('Commit', /^1111111/);
+  expect(release().disabled).toBe(true);
+  first.give(new Refusal(500, 'The changes of this repository could not be read.'));
+  await settle();
+  expect(alerts().join()).toContain('The version and the notes could not be loaded. The changes of this repository could not be read.');
+  expect(release().disabled).toBe(true);
+  older = async () => ({ version: 'v0.7.1', notes: '- Smaller menus' });
+  await press('Retry');
+  expect([wordsOf(release()), release().disabled, textIn(field('Notes'))]).toEqual(['Release v0.7.1', false, '- Smaller menus']);
+});
+
+test('a release says when it has more changes than its notes', async () => {
+  for (const [waiting_next, more] of [['', false], [commit(9), true]] as const) {
     document.body.innerHTML = '';
-    await open(aPage({ repositories: [aRepository({ waiting, waiting_total: 144, releasable: commit(5), ...over })] }));
+    await open(aPage({ repositories: [aRepository({ waiting_next })] }));
     await press('Release…');
-    return textIn(field('Notes'));
-  };
-  expect(await notes(changes)).toBe('- Sign in with a device code\n- Count the empty lines');
-  expect(document.body.textContent).not.toContain('Older changes are not listed.');
-  expect(await notes(changes.slice(0, 1), { waiting_next: commit(9) })).toBe('- Update the Go toolchain');
-  expect(document.body.textContent).toContain('Older changes are not listed.');
+    expect(document.body.textContent!.includes('Older changes are not listed.')).toBe(more);
+  }
 });
 
 test('a release that a rule leaves to the owners needs a reason', async () => {
@@ -410,12 +415,10 @@ test('nobody but an owner releases where the rule has no exception', async () =>
   expect([button.disabled, button.title]).toEqual([true, 'Only owners of your organization can release.']);
 });
 
-test('an older commit can be released, and its notes follow', async () => {
-  const server = await open(aPage(), { 'POST /shipping/release': { tag: 'v0.7.1', output: '' } });
+test('an older commit can be released, with a version of another form', async () => {
+  const server = await open(aPage(), { 'POST /shipping/release': { tag: '2026.12', output: '' } });
   await press('Release…');
-  await press('Commit');
-  await press(/^11111111/);
-  expect(textIn(field('Notes'))).toBe('- Smaller menus');
+  await choose('Commit', /^1111111/);
   await press('Another');
   expect((control(/^Release ?$/, document.querySelector('[role="dialog"]')!) as HTMLButtonElement).disabled).toBe(true);
   await fill(field('Another version'), '2026.12');
@@ -505,7 +508,9 @@ test('nothing can be released while no commit has passed', async () => {
 });
 
 test('the first release is named by the person', async () => {
-  const server = await open(aPage({ repositories: [aRepository({ releases: [], next: [] })] }), { 'POST /shipping/release': { tag: 'v0.1.0', output: '' } });
+  const server = await open(aPage({ repositories: [aRepository({ releases: [], next: [] })] }), {
+    'GET /shipping/release': { version: '', notes: '- Smaller menus' }, 'POST /shipping/release': { tag: 'v0.1.0', output: '' },
+  });
   await press('Release…');
   await fill(field('Version'), 'v0.1.0');
   await press('Release v0.1.0');

@@ -12,7 +12,7 @@ import AppIcon from '../../ui/AppIcon.vue';
 import LoadState from '../../ui/LoadState.vue';
 import { keepFresh } from '../../ui/keepFresh';
 import { useResource } from '../../ui/resource';
-import { TASK_ACTIONS, actionsFor, useTaskActions } from '../actions';
+import { TASK_ACTIONS, useTaskActions } from '../actions';
 import { takesMessages } from '../messages';
 import { commentOn, fileKey, parseDiff, placeIn, placeOf, type DiffFile, type DiffLine } from './diff';
 import DiffFileView from './DiffFileView.vue';
@@ -78,7 +78,7 @@ function comment(file: DiffFile, line: DiffLine) {
 </script>
 
 <template>
-  <div v-if="behind.length && actionsFor(task).includes('sync')" class="changes__behind">
+  <div v-if="behind.length && actions.offered(task).includes('sync')" class="changes__behind">
     <AppIcon name="warning" /> <span>{{ behindText }}</span>
     <button type="button" class="btn quiet" :title="TASK_ACTIONS.sync.title" :disabled="actions.busy(task)" @click="actions.run(task, 'sync')"><AppIcon name="refresh" :size="12" /> Sync</button>
   </div>

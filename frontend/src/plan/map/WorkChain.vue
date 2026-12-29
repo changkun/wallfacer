@@ -7,8 +7,9 @@ import { taskLink } from '../../lib/links';
 import type { Tone } from '../../lib/labels';
 import { useNow } from '../../lib/useNow';
 import { useSpecStore } from '../../stores/specs';
+import { useOpenWorkspaceStore } from '../../stores/openWorkspace';
 import { useTaskStore } from '../../stores/tasks';
-import { mainActionFor, useTaskActions } from '../../task/actions';
+import { useTaskActions } from '../../task/actions';
 import { reasonOf } from '../../task/now';
 import StateGlyph from '../../ui/StateGlyph.vue';
 import { urgency } from '../next';
@@ -28,6 +29,7 @@ const emit = defineEmits<{ select: [id: string] }>();
 
 const specs = useSpecStore();
 const tasks = useTaskStore();
+const workspace = useOpenWorkspaceStore();
 const now = useNow();
 const link = useSpecLink();
 const taskActions = useTaskActions();
@@ -51,8 +53,8 @@ function ofTask(at: Link): Row {
   const task = tasks.find(at.node.ref);
   const held = blockedBy(at);
   if (held || !task) return { reason: held || at.node.state.label };
-  const why = at.node.part === 'waiting' ? reasonOf(task, now.value) : undefined;
-  const what = mainActionFor(task);
+  const why = at.node.part === 'waiting' ? reasonOf(task, now.value, workspace.state?.workspace.turns_alone ?? 0) : undefined;
+  const what = taskActions.main(task);
   const named = what && taskActions.named(task, what);
   return {
     reason: why?.text ?? at.node.state.label, tone: why?.tone,

@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it } from 'vitest';
-import { nextTick } from 'vue';
+import { nextTick, ref } from 'vue';
 import { RouterView } from 'vue-router';
 import type { Task } from '../api/types';
 import BoardPage from '../board/BoardPage.vue';
@@ -57,7 +57,7 @@ describe('the rail', () => {
       aTask({ id: 'asks', status: 'waiting', asked: [{ kind: 'task', id: 'a' }] as never }), aTask({ id: 'plan', status: 'failed', kind: 'routine' }),
     ]);
     windowIs(390);
-    const Frame = { components: { AppRail, BottomBar }, setup: usePageTitle, template: '<AppRail :collapsed="true" /><BottomBar />' };
+    const Frame = { components: { AppRail, BottomBar }, setup: () => usePageTitle(ref(false)), template: '<AppRail :collapsed="true" /><BottomBar />' };
     await show(Frame, { pinia, at: '/plan' });
     const board = [...document.querySelectorAll('a[href="/board"]')];
     expect(board.map((a) => [a.getAttribute('aria-label'), a.querySelector('.page-sign')!.textContent])).toEqual([['Board, 1 waiting, 1 failed', '2'], ['Board, 1 waiting, 1 failed', '2']]);

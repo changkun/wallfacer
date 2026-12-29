@@ -141,6 +141,15 @@ func (f *shippingFixture) commit(t *testing.T, name string) string {
 	return testrepo.Tip(t, f.repo, "HEAD")
 }
 
+// commitAs pushes a commit with this message.
+func (f *shippingFixture) commitAs(t *testing.T, message string) string {
+	t.Helper()
+	setIdentity(t, f.repo)
+	git(t, f.repo, "commit", "-q", "--allow-empty", "-m", message)
+	git(t, f.repo, "push", "-q", "origin", "main")
+	return testrepo.Tip(t, f.repo, "HEAD")
+}
+
 func (f *shippingFixture) page(t *testing.T) shipping.Page {
 	t.Helper()
 	rec := f.do(http.MethodGet, "/shipping", "")
@@ -258,6 +267,9 @@ func TestShippingPage_TasksOfAnotherPersonAreHidden(t *testing.T) {
 				t.Errorf("%s sees %+v", person, seen)
 			}
 		}
+		if draft := f.draft(t, testrepo.Tip(t, f.repo, "HEAD")); draft.Notes != "- "+want {
+			t.Errorf("%s begins a release with the notes %q", person, draft.Notes)
+		}
 	}
 }
 
@@ -352,6 +364,40 @@ func (f *shippingFixture) release(t *testing.T, commit, version, notes string) s
 			Code string `json:"code"`
 		} `json:"error"`
 	}](t, rec).Error.Code
+}
+
+// draft asks for what a release of a commit begins with.
+func (f *shippingFixture) draft(t *testing.T, commit string) shipping.ReleaseDraft {
+	t.Helper()
+	rec := f.do(http.MethodGet, "/shipping/release?"+url.Values{"folder": {f.repo}, "commit": {commit}}.Encode(), "")
+	wantReply(t, rec, http.StatusOK, "")
+	return decode[shipping.ReleaseDraft](t, rec)
+}
+
+func TestRelease_BeginsWithWhatCame(t *testing.T) {
+	t.Parallel()
+	f := newShippingFixture(t, byTag)
+	released := testrepo.Tip(t, f.repo, "HEAD")
+	git(t, f.repo, "tag", "v1.4.2")
+	fixed := f.commitAs(t, "fix: count the empty lines")
+	added := f.commitAs(t, "feat: sort by date")
+	for commit, want := range map[string]shipping.ReleaseDraft{
+		fixed: {Version: "v1.4.3", Notes: "- Count the empty lines"},
+		added: {Version: "v1.5.0", Notes: "- Sort by date\n- Count the empty lines"},
+	} {
+		if got := f.draft(t, commit); got != want {
+			t.Errorf("a release of %s begins with %+v, want %+v", commit[:8], got, want)
+		}
+	}
+	for _, c := range []struct{ folder, commit, want string }{
+		{f.repo, released, "release_commit_not_waiting"},
+		{"/elsewhere", added, "git_folder_not_in_workspace"},
+	} {
+		rec := f.do(http.MethodGet, "/shipping/release?"+url.Values{"folder": {c.folder}, "commit": {c.commit}}.Encode(), "")
+		if rec.Code == http.StatusOK || !strings.Contains(rec.Body.String(), c.want) {
+			t.Errorf("%s in %s: %d %s, want %s", c.commit[:8], c.folder, rec.Code, rec.Body, c.want)
+		}
+	}
 }
 
 func TestRelease_ATagWithItsNotes(t *testing.T) {

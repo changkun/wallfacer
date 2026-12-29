@@ -20,6 +20,8 @@ var (
 		"This repository has no such release.")
 	failReleasesUnread = newFailure(http.StatusInternalServerError, "releases_not_read",
 		"The releases of this repository could not be read. See the server log.")
+	failReleaseCommitGone = newFailure(http.StatusConflict, "release_commit_not_waiting",
+		"This commit is released already, or is not on the branch any more. Close this window and choose again.")
 	failChangesUnread = newFailure(http.StatusInternalServerError, "shipping_changes_not_read",
 		"The commits of this repository could not be read. See the server log.")
 )
@@ -65,5 +67,24 @@ func (b *Board) GetShippingReleases(w http.ResponseWriter, r *http.Request) {
 		fail(w, r, failReleasesUnread, err)
 	default:
 		reply.JSON(w, http.StatusOK, releases)
+	}
+}
+
+// GetReleaseDraft answers with the version and the notes that a release of a commit begins with.
+func (b *Board) GetReleaseDraft(w http.ResponseWriter, r *http.Request) {
+	ask := r.URL.Query()
+	folder := ask.Get("folder")
+	if !b.requireGitFolder(w, r, folder) {
+		return
+	}
+	source := b.shippingOf(r.Context(), folder, b.record().ShippingFor(folder))
+	draft, err := source.Draft(ask.Get("commit"), workOf(b.store.TasksForPrincipal(r.Context(), principalFromRequest(r), true)))
+	switch {
+	case source.Unread: // the log has the cause
+		fail(w, r, failChangesUnread, nil)
+	case err != nil:
+		fail(w, r, failReleaseCommitGone, err)
+	default:
+		reply.JSON(w, http.StatusOK, draft)
 	}
 }

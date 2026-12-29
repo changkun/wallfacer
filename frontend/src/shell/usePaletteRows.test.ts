@@ -5,6 +5,7 @@ import { useUiStore } from '../stores/ui';
 import { useWorkspacesStore } from '../stores/workspaces';
 import { alerts, fill, key, press, Refusal, settle } from '../../tests/page';
 import { TASKS, chat, event, field, groups, look, menu, note, openSearch, rowOf, says, selected, task } from '../../tests/search';
+import { toTask } from '../../tests/task';
 
 const state = (title: string) => rowOf(title).querySelector('[role="img"]')?.getAttribute('aria-label');
 const said = () => document.querySelector('[role="dialog"] [role="status"]');
@@ -32,10 +33,12 @@ describe('the search before anything is typed', () => {
     const hooks = [{ id: 'h', name: 'Every command is documented', moment: 'done', outcome: 'failed', ended: '2026-09-05T10:00:00Z' }] as never;
     await openSearch({ tasks: [
       ...TASKS, task('cccccccc', 'Sum the hours', 'failed', 6, { failure_category: 'timeout' }), task('ffffffff', 'Document it', 'waiting', 5, { hooks }),
+      task('eeeeeeee', 'Rename it', 'waiting', 4, { alone: 5, inbox: [toTask('m1', 'Is it Find now?', { from: { kind: 'task', task: 't2' }, asks: true })] }),
       task('dddddddd', 'Sign out', 'in_progress', 1, { started_at: new Date(Date.now() - 150_000).toISOString() }),
     ], busy: 'one' });
     expect([state('Fix the rail'), says('Fix the rail')]).toEqual(['Waiting', expect.stringMatching(/^Fix the rail · Ready to review · \S/)]);
     expect(says('Document it')).toContain('· “Every command is documented” failed ·');
+    expect(says('Rename it')).toContain('· Paused after 5 turns ·');
     expect([state('Sum the hours'), says('Sum the hours')]).toEqual(['Failed', expect.stringContaining('· Timed out ·')]);
     expect([state('Sign out'), says('Sign out')]).toEqual(['Running', expect.stringMatching(/ · 2m 3\ds$/)]);
     expect([state('Names of the parts'), says('Names of the parts')]).toEqual(['Running', 'Names of the parts · Answering']);
