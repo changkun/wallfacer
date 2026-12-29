@@ -68,7 +68,7 @@ describe('writing a message', () => {
     await page();
     expect(control(/^Model:/).title).toBe('Model: Claude, the default');
     await press(/^Model:/);
-    await press('Older versions');
+    await press('Older');
     await press('Opus 4.6');
     expect(control(/^Model:/).title).toBe('Model: Opus 4.6');
     for (const text of ['Hello', 'And more']) {

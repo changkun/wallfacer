@@ -67,12 +67,12 @@ it('has a model for each kind of work, which is saved at once', async () => {
   expect(control(/^Default model/).title).toContain('First connected account');
   expect(control(/^Model for tests/).title).toContain('GPT-5');
   await press(/^Default model/);
-  await press('Older versions');
+  await press('Older');
   await press('Opus 4.6');
   await press(/^Model for tests/);
   await press('Same as the task');
   await press(/^Model for titles/);
-  await press('Older versions');
+  await press('Older');
   await fill(fieldNamed('Search or enter a model'), 'claude/a-model-of-mine');
   await key(fieldNamed('Search or enter a model'), 'Enter');
   expect(saved()).toEqual([{ model: 'claude-opus-4-6' }, { test_model: '' }, { small_model: 'claude/a-model-of-mine' }]);
