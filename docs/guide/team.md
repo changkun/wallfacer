@@ -45,7 +45,7 @@ A card that says **Only on this computer** has not reached the server. This is n
 
 ### Handing a task over
 
-**Hand over…** in an open task gives it to somebody, or to whoever wants it. If its agent works, it stops. What it has done is committed and pushed to a branch, `task/…`, at the host. Whoever takes the task gets the commits, the pull request if there is one, and what the team has said about it. Their agent is told that somebody has begun.
+**Assign…** in an open task gives it to somebody, or to whoever wants it. If its agent works, it stops. What it has done is committed and pushed to a branch, `task/…`, at the host. Whoever takes the task gets the commits, the pull request if there is one, and what the team has said about it. Their agent is told that somebody has begun.
 
 What you and the agent have said to each other stays on your computer, and so do files that git ignores. Work that is being merged cannot be handed over.
 
@@ -57,7 +57,7 @@ Every task has a field for messages, which all who see the board can read. In a 
 
 You are told, if [Tasks waiting for you](configuration.md#notifications) is on, when somebody writes about a task that is yours or that you wrote, when somebody asks you to take one, and when one that you wrote is finished.
 
-Agents do not get these messages. **Quote to agent** puts one into the field for your next message to the agent, where you can change it before you send it.
+Agents do not get these messages. **Quote** puts one into the field for your next message to the agent, where you can change it before you send it.
 
 ## Projects and notes
 

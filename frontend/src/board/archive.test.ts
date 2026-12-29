@@ -26,10 +26,10 @@ describe('the archive', () => {
       ? { tasks: [old(2)], next: '', total: 2 } : { tasks: [old(1)], next: 'p1', total: 2 }));
     await show(ArchivedTasks, { pinia });
     expect(server.asked()).toEqual([]);
-    await press('Archived tasks');
+    await press('Archived');
     await later(() => expect(says()).toContain('Old 1'));
-    expect(says()).toContain('Archived tasks · 2');
-    await press('Show more (1 task left)');
+    expect(says()).toContain('Archived · 2');
+    await press('More');
     expect(says()).toMatch(/Old 1.*Old 2/);
     expect(server.asked()).toEqual([{ limit: '25' }, { limit: '25', before: 'p1' }]);
   });
@@ -39,7 +39,7 @@ describe('the archive', () => {
     let answer!: (page: TaskPage) => void;
     opened(() => new Promise((resolve) => { answer = resolve; }));
     await show(ArchivedTasks, { pinia });
-    await press('Archived tasks');
+    await press('Archived');
     await later(() => expect(answer).toBeTruthy());
     openWorkspace('two');
     await settle();
@@ -51,7 +51,7 @@ describe('the archive', () => {
   it('follows the filter of the board and the tasks that enter it', async () => {
     const server = opened({ tasks: [], next: '', total: 0 });
     await show(ArchivedTasks, { pinia });
-    await press('Archived tasks');
+    await press('Archived');
     await later(() => expect(says()).toContain('No archived tasks.'));
     useBoardStore().filter = '#ui';
     await later(() => expect(server.asked().at(-1)).toEqual({ limit: '25', q: '#ui' }));
@@ -65,7 +65,7 @@ describe('the archive', () => {
     let up = false;
     opened(() => (up ? { tasks: [old(1)], next: '', total: 1 } : new Refusal(500, 'The disk is full.')));
     await show(ArchivedTasks, { pinia });
-    await press('Archived tasks');
+    await press('Archived');
     await later(() => expect(alerts().join()).toContain('Archived tasks could not be loaded. The disk is full.'));
     up = true;
     await press('Try again');
@@ -77,7 +77,7 @@ describe('the archive', () => {
     opened(() => (up ? { tasks: [old(1)], next: '', total: 1 } : gone()));
     await show(ArchivedTasks, { pinia });
     await connection('away');
-    await press('Archived tasks');
+    await press('Archived');
     await later(() => expect(document.querySelector('[role="status"][aria-label="Loading"]')).not.toBeNull());
     expect(says()).not.toContain('could not be loaded');
     expect(alerts()).toEqual([]);
