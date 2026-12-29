@@ -145,7 +145,7 @@ onBeforeUnmount(() => clearTimeout(calm));
 </script>
 
 <template>
-  <article class="task-card" :class="{ 'task-card--fresh': fresh, 'task-card--over': over }" :data-task="task.id" @keydown="onKeydown">
+  <article class="task-card" :class="{ 'task-card--fresh': fresh, 'task-card--over': over }" :data-task="task.id" :data-keeps-focus="task.id" @keydown="onKeydown">
     <div class="task-card__head">
       <RouterLink class="task-card__link" :to="taskLink(task.id)" :title="name" draggable="false" data-card-link>
         <span v-if="naming" class="task-card__naming"><AppIcon name="spinner" :size="12" /> Finding a title…</span>

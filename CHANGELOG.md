@@ -153,6 +153,10 @@ Before you update:
   all of it again. The mouse wheel now moves it, as it moves the map of Plan; with **Ctrl** or
   **⌘** the wheel changes its size.
 
+- **With the keyboard you stay where you are.** After an action, the focus was lost: at the button
+  that you had pressed, at the card of a task that went to another column, and after a question
+  that an entry of a menu had asked. It comes back now, and follows the card.
+
 - **The terminal changes its size with a finger**, and with the arrow keys once its edge has the
   focus. A finger can also move it to another side.
 

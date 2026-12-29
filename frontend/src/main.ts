@@ -22,6 +22,7 @@ import './styles/docs.css';
 import './styles/syntax.css';
 import './styles/scroll-fade.css';
 import { vScrollFade } from './lib/scrollFade';
+import { keepFocus } from './ui/keptFocus';
 
 async function start() {
   const onServer = window.__WALLFACER__?.server;
@@ -34,5 +35,6 @@ async function start() {
   // go on from there to the board.
   await router.isReady();
   app.mount('#app');
+  keepFocus();
 }
 void start();

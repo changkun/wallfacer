@@ -14,6 +14,7 @@
 // The page's own shortcuts rest while a layer is open; see shortcuts.ts.
 import { nextTick, onBeforeUnmount, shallowReactive, watch, type Ref } from 'vue';
 import { isComposing } from './composing';
+import { focusPlace, giveFocusBack, type FocusPlace } from './keptFocus';
 
 interface Layer {
   panel: Ref<HTMLElement | null>;
@@ -21,7 +22,10 @@ interface Layer {
   anchor?: Ref<HTMLElement | null>;
   modal: boolean;
   dialog?: boolean;
+  open: () => boolean;
   close: () => void;
+  /** Where the focus was before. */
+  cameFrom: FocusPlace | null;
 }
 
 export interface LayerOptions {
@@ -113,11 +117,13 @@ function remove(layer: Layer) {
 
 /** Makes panel a layer for as long as open() is true and the component lives. */
 export function useLayer(panel: Ref<HTMLElement | null>, open: () => boolean, options: LayerOptions) {
-  const layer: Layer = { panel, anchor: options.anchor, modal: options.modal, dialog: options.dialog, close: options.close };
-  let cameFrom: HTMLElement | null = null;
+  const layer: Layer = { panel, anchor: options.anchor, modal: options.modal, dialog: options.dialog, open, close: options.close, cameFrom: null };
 
   async function enter() {
-    cameFrom = document.activeElement as HTMLElement | null;
+    // An entry of a menu that opens a dialog closes the menu in the same moment, and is gone
+    // when the dialog closes.
+    const closing = stack.find((l) => !l.open() && l.panel.value?.contains(document.activeElement));
+    layer.cameFrom = closing ? closing.cameFrom : focusPlace();
     push(layer);
     await nextTick();
     const root = panel.value;
@@ -131,8 +137,8 @@ export function useLayer(panel: Ref<HTMLElement | null>, open: () => boolean, op
     // Only when the focus would be lost: a press elsewhere has already moved it.
     const active = document.activeElement;
     const lost = !active || active === document.body || !!panel.value?.contains(active);
-    if (lost && cameFrom?.isConnected) cameFrom.focus();
-    cameFrom = null;
+    if (lost && layer.cameFrom) giveFocusBack(layer.cameFrom);
+    layer.cameFrom = null;
   }
 
   // Before the DOM changes, so that leave() still sees the focus in the panel.

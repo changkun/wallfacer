@@ -3,6 +3,7 @@
 // window, not a dialog.
 import { computed, nextTick, ref, watch } from 'vue';
 import AppIcon from '../ui/AppIcon.vue';
+import { focusPlace, giveFocusBack, type FocusPlace } from '../ui/keptFocus';
 import { layerOpen } from '../ui/layers';
 import { useToastStore } from '../ui/toast';
 import { reason } from '../ui/action';
@@ -28,15 +29,15 @@ const visible = computed(() => chatWindow.open && !chatWindow.pageHasChat);
 
 // Opened by a press or a key, the window takes the focus and gives it back.
 const talk = ref<InstanceType<typeof ConversationView> | null>(null);
-let cameFrom: Element | null = null;
+let cameFrom: FocusPlace | null = null;
 watch(visible, async (on) => {
   if (!on) {
-    if (cameFrom instanceof HTMLElement && cameFrom.isConnected) cameFrom.focus();
+    if (cameFrom) giveFocusBack(cameFrom);
     cameFrom = null;
     return;
   }
-  cameFrom = document.activeElement;
-  if (!cameFrom || cameFrom === document.body) return;
+  cameFrom = focusPlace();
+  if (!cameFrom) return;
   await nextTick();
   talk.value?.focus();
 }, { immediate: true, flush: 'post' });

@@ -106,6 +106,18 @@ describe('layers', () => {
     expect(document.activeElement?.id).toBe('opener');
   });
 
+  it('gives the focus back to where a menu got it when an entry of the menu opened the dialog', async () => {
+    open.menu = true;
+    await settle();
+    expect(document.activeElement?.id).toBe('menu-1');
+    Object.assign(open, { menu: false, question: true });
+    await settle();
+    expect(document.activeElement?.id).toBe('question-1');
+    press('Escape');
+    await settle();
+    expect(document.activeElement?.id).toBe('opener');
+  });
+
   it('closes a menu on a press outside it, and not the dialog under it', async () => {
     open.task = true;
     await settle();
