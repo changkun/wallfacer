@@ -408,6 +408,51 @@ label:has(> :is([type='checkbox'], [type='radio'])) {
   --between: var(--gap-inline);
 }
 
+/* ---- segmented control: a track, and a thumb under the one that is on ---- */
+.seg {
+  display: inline-flex;
+  align-items: center;
+  gap: 1px;
+  padding: 2px;
+  border-radius: var(--r-sm);
+  background: var(--bg-active);
+}
+.seg-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 24px;
+  padding: 0 10px;
+  border: none;
+  border-radius: var(--r-xs);
+  background: transparent;
+  color: var(--ink-3);
+  font-size: var(--fs-sm);
+  font-weight: var(--fw-medium);
+  cursor: pointer;
+  --between: 1px;
+  transition:
+    background var(--dur-hover),
+    color var(--dur-hover);
+}
+.seg-btn:hover {
+  color: var(--ink);
+}
+.seg-btn.on {
+  color: var(--ink);
+}
+.seg.compact .seg-btn {
+  height: 20px;
+  padding: 0 8px;
+  font-size: var(--fs-xs);
+}
+/* The track is as high as a small button. */
+@media (max-width: 860px) {
+  .seg .seg-btn.seg-btn {
+    height: calc(var(--h-control-sm) - 4px);
+  }
+}
+
 /* ---- a list on the page itself, in a menu or in a sheet ----
    One line, one height and one gap after the mark, whatever is in the list. Nothing frames
    it and nothing stands between its rows. Their words are on the edge of the text around
@@ -485,51 +530,6 @@ label:has(> :is([type='checkbox'], [type='radio'])) {
   padding-block: calc((var(--h-control) - 1.5em) / 2);
   color: var(--ink-3);
   line-height: 1.5;
-}
-
-/* ---- segmented control: a track, and a thumb under the one that is on ---- */
-.seg {
-  display: inline-flex;
-  align-items: center;
-  gap: 1px;
-  padding: 2px;
-  border-radius: var(--r-sm);
-  background: var(--bg-active);
-}
-.seg-btn {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  height: 24px;
-  padding: 0 10px;
-  border: none;
-  border-radius: var(--r-xs);
-  background: transparent;
-  color: var(--ink-3);
-  font-size: var(--fs-sm);
-  font-weight: var(--fw-medium);
-  cursor: pointer;
-  --between: 1px;
-  transition:
-    background var(--dur-hover),
-    color var(--dur-hover);
-}
-.seg-btn:hover {
-  color: var(--ink);
-}
-.seg-btn.on {
-  color: var(--ink);
-}
-.seg.compact .seg-btn {
-  height: 20px;
-  padding: 0 8px;
-  font-size: var(--fs-xs);
-}
-/* The track is as high as a small button. */
-@media (max-width: 860px) {
-  .seg .seg-btn.seg-btn {
-    height: calc(var(--h-control-sm) - 4px);
-  }
 }
 
 /* ---- fields ---- */
