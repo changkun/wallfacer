@@ -149,7 +149,7 @@ async function release() {
   padding: 8px 10px;
   overflow: auto;
   border-radius: var(--r-sm);
-  background: var(--bg-sunk);
+  background: var(--tint-neutral);
   color: var(--ink-2);
   font: var(--fs-sm) / 1.5 var(--font-mono);
   white-space: pre-wrap;

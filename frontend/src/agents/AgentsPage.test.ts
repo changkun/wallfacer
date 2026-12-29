@@ -1,4 +1,5 @@
 import { beforeEach, expect, test } from 'vitest';
+import { atFoot, fieldAtFoot, withFoot } from '../../tests/foot';
 import { settingsWith } from '../../tests/models';
 import { alerts, aWorkspace, connection, control, field, fill, openWorkspace, press, Refusal, serve, settle, show, stores, textIn, textsIn, windowIs, wordsOf, type Answers } from '../../tests/page';
 import { aTask } from '../../tests/task';
@@ -228,6 +229,19 @@ test('what was written for a new agent is not left without a question', async ()
   await press('Blank agent');
   await press('Agents');
   await answer(false);
+  expect(textIn(field('Instructions'))).toBe('finds missing checks');
+});
+
+test('on a phone the purpose of a new agent is written at the foot', async () => {
+  windowIs(390);
+  const server = serve({ 'GET /api/agents': AGENTS, 'GET /api/flows': [IMPLEMENT], 'GET /api/definitions/problems': [], 'POST /agents/draft': new Refusal(503, 'No agent is set up.') });
+  await show(withFoot(AgentsPage), { pinia, at: '/agents/new/agent' });
+  expect(fieldAtFoot()).toBe(field('Purpose'));
+  await fill(field('Purpose'), 'finds missing checks');
+  await press('Generate');
+  expect(server.sent('POST /agents/draft')).toEqual([{ purpose: 'finds missing checks' }]);
+  expect(atFoot()[0].textContent).toContain('No agent is set up.');
+  await press('Blank agent');
   expect(textIn(field('Instructions'))).toBe('finds missing checks');
 });
 

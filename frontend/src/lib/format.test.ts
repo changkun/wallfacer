@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { ago, amount, bytes, cost, count, daily, date, dateTime, dayName, duration, elapsed, every, minutes, nearTime, percent, playTime, plural, sinceTime, time, tokens, until } from './format';
+import { ago, amount, bytes, capital, cost, count, daily, date, dateTime, dayName, duration, elapsed, every, minutes, nearTime, percent, playTime, plural, sinceTime, time, tokens, until } from './format';
 import { zoneHere } from './days';
 
 const S = 1000, M = 60 * S, H = 60 * M, D = 24 * H;
@@ -92,5 +92,9 @@ describe('format', () => {
 
   it('writes an amount that was set without empty cents', () => {
     expect([5, 2.5, 1200].map(amount)).toEqual(['$5', '$2.50', '$1,200']);
+  });
+
+  it('begins a line with a capital letter', () => {
+    expect(['every hour', 'GitHub', ''].map(capital)).toEqual(['Every hour', 'GitHub', '']);
   });
 });

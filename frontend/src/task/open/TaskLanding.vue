@@ -45,7 +45,7 @@ const held = computed(() => heldFolders(props.task));
   padding: 8px 10px;
   overflow: auto;
   border-radius: var(--r-sm);
-  background: var(--bg-sunk);
+  background: var(--tint-neutral);
   font: var(--fs-10) / 1.55 var(--font-mono);
   white-space: pre-wrap;
   overflow-wrap: anywhere;

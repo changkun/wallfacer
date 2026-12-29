@@ -53,15 +53,15 @@ async function takeDown() {
 
 <template>
   <label class="row">
-    <span class="row-main"><span class="row-title">Board name</span></span>
+    <span class="row-main"><span class="row-title">Name</span></span>
     <span class="row-end board-rows__field">
-      <input v-if="decides" v-model="name" class="field" type="text" autocomplete="off" :disabled="changing.busy('name')" @change="rename" @keydown.enter.prevent="rename">
+      <input v-if="decides" v-model="name" class="field" type="text" aria-label="Board name" autocomplete="off" :disabled="changing.busy('name')" @change="rename" @keydown.enter.prevent="rename">
       <template v-else>{{ view.board.name }}</template>
     </span>
   </label>
   <div class="row">
     <span class="row-main">
-      <span class="row-title">Board owner</span>
+      <span class="row-title">Owner</span>
       <span v-if="isFree" class="row-help">{{ owner }} left the organization. Any member can take over.</span>
     </span>
     <span class="row-end">
@@ -81,9 +81,11 @@ async function takeDown() {
       </ul>
     </span>
   </div>
-  <div v-if="decides" class="row">
-    <span class="row-main"><span class="row-title">Delete board</span></span>
-    <span class="row-end"><button type="button" class="btn ghost danger" :disabled="taking.busy()" @click="takeDown">Delete…</button></span>
+  <div v-if="decides || $slots.default" class="row">
+    <span class="row-end">
+      <slot />
+      <button v-if="decides" type="button" class="btn ghost danger" :disabled="taking.busy()" @click="takeDown">Delete…</button>
+    </span>
   </div>
 </template>
 

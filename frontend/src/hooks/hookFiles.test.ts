@@ -65,7 +65,7 @@ it('shows all that the file has run, and allows it by one press', async () => {
   await press(/^neutron\.yaml/);
   expect(lines()).toEqual([
     'npm ci Name: Harmless Working directory: web Windows command: del /q * Watched files: package-lock.json, web/.npmrc Time limit: 1h 30m',
-    'Agent Look at every new option. Then write a test. File access: Read and write Model: opus',
+    'Agent Look at every new option. Then write a test. File access: Write Model: opus',
     'Agent Only read. File access: Read-only',
     long,
   ]);
@@ -187,6 +187,6 @@ it('says when the files could not be loaded, and has them after another try', as
   expect(alerts()[0]).toContain('The hooks could not be loaded. The hooks of a repository could not be read.');
   expect(document.querySelector('[aria-label="Before merging"]')).toBeNull();
   server.answers({ 'GET /hooks': { files: [fileOf()] } });
-  await press('Try again');
+  await press('Retry');
   expect(texts(row())).toBe('neutron.yaml Allow…');
 });
