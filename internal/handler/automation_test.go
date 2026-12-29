@@ -295,7 +295,7 @@ func TestAutomation_TestsWorkThatIsUpToDate(t *testing.T) {
 	a.switchOn(t, "autotest")
 
 	run, _ := a.r.run(want)
-	for _, text := range []string{"add a parser", "parser added", "numbers are read", "+package parser"} {
+	for _, text := range []string{"add a parser", "parser added", "numbers are read", "git diff --stat"} {
 		if !strings.Contains(run.prompt, text) {
 			t.Errorf("the test prompt lacks %q", text)
 		}

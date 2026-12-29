@@ -193,7 +193,7 @@ const ExplorerMaxPictureSize int64 = 20 << 20
 const DefaultMaxTurnOutputBytes = 8 * 1024 * 1024 // 8 MB
 
 // MaxDiffBytes is the maximum number of bytes to include from the git diff in
-// the test prompt.
+// the prompts of a review.
 const MaxDiffBytes = 16000
 
 // DefaultTurnsAlone is how many turns in a row a task takes on messages alone

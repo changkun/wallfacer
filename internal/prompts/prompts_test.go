@@ -386,27 +386,27 @@ func TestPromptRegistry_SpecOverridable(t *testing.T) {
 // TestTestVerification_Sections: a section of the prompt is there when there is
 // something to say in it.
 func TestTestVerification_Sections(t *testing.T) {
-	const task, diff = "build a widget", "+func Widget() {}\n-old code"
+	const task, changes = "build a widget", "`git diff 3f2a1bc` shows them"
 	for name, tc := range map[string]struct {
 		data            prompts.TestData
 		wants, wantsNot []string
 	}{
 		"the task alone": {
 			prompts.TestData{OriginalPrompt: task},
-			[]string{task, "Do not modify", "git diff"},
-			[]string{"Acceptance Criteria", "Implementation Summary", "Changes Made"},
+			[]string{task, "Do not modify", "git log"},
+			[]string{"# Acceptance criteria", "# What the agent reported"},
 		},
 		"criteria": {
 			prompts.TestData{OriginalPrompt: task, Criteria: "must render in 100ms"},
-			[]string{task, "Acceptance Criteria", "must render in 100ms"}, nil,
+			[]string{task, "# Acceptance criteria", "must render in 100ms"}, nil,
 		},
 		"what the agent reported": {
 			prompts.TestData{OriginalPrompt: task, ImplResult: "I added widget.go"},
-			[]string{"Implementation Summary", "I added widget.go"}, nil,
+			[]string{"# What the agent reported", "I added widget.go"}, nil,
 		},
 		"the changes": {
-			prompts.TestData{OriginalPrompt: task, Diff: diff},
-			[]string{"Changes Made", diff, "The diff above is the change set"}, nil,
+			prompts.TestData{OriginalPrompt: task, Changes: changes},
+			[]string{changes}, []string{"git log"},
 		},
 	} {
 		got := prompts.NewManager(t.TempDir()).TestVerification(tc.data)

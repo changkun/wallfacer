@@ -111,7 +111,7 @@ func TestEdge_WhatDidNotPassIsTold(t *testing.T) {
 func TestEdge_ImplementAndCheck(t *testing.T) {
 	t.Parallel()
 	b := newBench(t, []string{runner.NewRepo(t)}, among(
-		rule{Match: "test verification agent", Replies: []reply{says("It does not build.\n**FAIL**"), says("It works.\n**PASS**")}},
+		rule{Match: testPrompt, Replies: []reply{says("It does not build.\n**FAIL**"), says("It works.\n**PASS**")}},
 		rule{Match: "do the work", Replies: []reply{says("did it")}},
 		rule{Match: "It does not build", Replies: []reply{says("repaired it")}},
 	))
@@ -122,7 +122,7 @@ func TestEdge_ImplementAndCheck(t *testing.T) {
 	if got := b.worked(task); got != "impl done, test not_passed, impl done < test, test passed" {
 		t.Errorf("worked: %s", got)
 	}
-	tests := b.launchedWith("test verification agent")
+	tests := b.launchedWith(testPrompt)
 	for i, told := range tests {
 		if strings.Contains(told, "--resume") || !strings.Contains(told, []string{"did it", "repaired it"}[i]) {
 			t.Errorf("test %d was told %q", i+1, told)
@@ -146,7 +146,7 @@ func TestEdge_AVerdictIsAboutTheFiles(t *testing.T) {
 			later := says("looked at it")
 			later.Files = tc.files
 			b := newBench(t, []string{runner.NewRepo(t)}, among(
-				rule{Match: "test verification agent", Replies: []reply{says("PASS")}},
+				rule{Match: testPrompt, Replies: []reply{says("PASS")}},
 				rule{Match: checker, Replies: []reply{later}},
 				rule{Match: writer, Replies: []reply{says("wrote it")}},
 			), crewOf(t, "  - agent_slug: writer\n  - agent_slug: test\n  - agent_slug: checker\n"))

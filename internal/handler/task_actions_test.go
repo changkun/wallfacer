@@ -6,9 +6,9 @@ package handler_test
 import (
 	"context"
 	"errors"
+	"fmt"
 	"net/http"
 	"os"
-	"path/filepath"
 	"strings"
 	"testing"
 	"time"
@@ -26,6 +26,7 @@ func TestTaskAction_TestPromptDescribesTheWork(t *testing.T) {
 	t.Parallel()
 	repo := newRepo(t)
 	wt := addWorktree(t, repo, "task/a")
+	base := git(t, repo, "rev-parse", "HEAD")
 	commitFile(t, wt, "parser.go", "package parser\n")
 
 	a := newAPI(t)
@@ -44,28 +45,28 @@ func TestTaskAction_TestPromptDescribesTheWork(t *testing.T) {
 	}
 
 	got := prompt("")
-	for _, want := range []string{"add a parser", "parser added", "numbers are read", "+package parser"} {
+	for _, want := range []string{"add a parser", "parser added", "numbers are read", "git diff --stat " + base} {
 		if !strings.Contains(got, want) {
 			t.Errorf("the prompt lacks %q", want)
 		}
+	}
+	if strings.Contains(got, "package parser") {
+		t.Error("the prompt has the change itself")
 	}
 	got = prompt(`{"criteria":"signs are read"}`)
 	if !strings.Contains(got, "signs are read") || strings.Contains(got, "numbers are read") {
 		t.Error("criteria of the request do not replace those of the task")
 	}
 
-	// With several repositories each diff is named after its own, and a long
-	// diff is cut.
+	// With several repositories each has commands of its own.
 	other := newRepo(t)
 	otherWT := addWorktree(t, other, "task/b")
-	commitFile(t, otherWT, "big.txt", strings.Repeat("0123456789\n", 3000))
-	must(t, a.s.UpdateTaskWorktrees(t.Context(), id, map[string]string{repo: wt, other: otherWT, t.TempDir(): t.TempDir()}, "task/a"))
+	must(t, a.s.UpdateTaskWorktrees(t.Context(), id, map[string]string{repo: wt, other: otherWT}, "task/a"))
 	got = prompt("")
-	if !strings.Contains(got, "# "+filepath.Base(other)+"\n") {
-		t.Error("the diff does not name the repository")
-	}
-	if !strings.Contains(got, "(diff truncated)") {
-		t.Error("the long diff is not marked as cut")
+	for _, dir := range []string{wt, otherWT} {
+		if !strings.Contains(got, fmt.Sprintf("git -C %q diff", dir)) {
+			t.Errorf("the prompt does not say how the changes in %s are seen", dir)
+		}
 	}
 	if !a.hasEvent(t, id, store.EventTypeSystem, "A test of the work was started.") {
 		t.Error("the start of the test run is not recorded")

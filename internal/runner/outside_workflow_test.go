@@ -7,7 +7,9 @@ import (
 	"context"
 	"fmt"
 	"os"
+	"os/exec"
 	"path/filepath"
+	"regexp"
 	"slices"
 	"strings"
 	"testing"
@@ -366,13 +368,50 @@ func TestEdge_WorkflowLikeImplement(t *testing.T) {
 		t.Fatalf("status %s, result %q, %d turns, want it to wait after two", task.Status, text(task.Result), task.Turns)
 	}
 	got := strings.Join(b.taskLaunches()[1].Args, " ")
-	for _, want := range []string{"test verification agent", task.Prompt, "it compiles", "wrote it"} {
+	for _, want := range []string{testPrompt, task.Prompt, "it compiles", "wrote it"} {
 		if !strings.Contains(got, want) {
 			t.Errorf("the tester was not told %q: %q", want, got)
 		}
 	}
 	if o, err := b.store.GetOversight(task.ID); err != nil || o.Status != store.OversightStatusReady {
 		t.Errorf("summary %+v, error %v, want it ready", o, err)
+	}
+}
+
+// TestEdge_ATesterSeesTheWholeWork checks that a tester is told commands that show all that the
+// agent before it has changed, whatever its length, and that the change is not in the prompt.
+func TestEdge_ATesterSeesTheWholeWork(t *testing.T) {
+	t.Parallel()
+	for name, folders := range map[string]int{"one folder": 1, "two folders": 2} {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+			var repos []string
+			for range folders {
+				repos = append(repos, runner.NewRepo(t))
+			}
+			wrote := says("wrote it")
+			wrote.Files = map[string]string{"README.md": strings.Repeat("a line of the change\n", 2000), "new.txt": "x"}
+			b := newBench(t, repos, crewRules(wrote, says("**PASS**")), crewOf(t, "  - agent_slug: impl\n  - agent_slug: test\n"))
+			b.run(b.addCrewTask(store.TaskCreateOptions{}))
+			tester := b.taskLaunches()[1]
+			prompt := strings.Join(tester.Args, " ")
+			if strings.Contains(prompt, "a line of the change") {
+				t.Error("the change stands in the prompt")
+			}
+			shown := ""
+			commands := regexp.MustCompile("`(git [^`]+)`").FindAllStringSubmatch(prompt, -1)
+			for _, command := range commands {
+				line := strings.Replace(command[1], "<file>", "README.md", 1)
+				out, err := exec.Command("sh", "-c", "cd '"+tester.Dir+"' && "+line).CombinedOutput()
+				if err != nil {
+					t.Errorf("%s: %v: %s", line, err, out)
+				}
+				shown += string(out)
+			}
+			if n := strings.Count(shown, "+a line of the change"); n != 2000 || !strings.Contains(shown, "new.txt") || len(commands) != 3*folders {
+				t.Errorf("%d commands show %d changed lines: %.300s", len(commands), n, shown)
+			}
+		})
 	}
 }
 

@@ -196,6 +196,7 @@ func always(replies ...reply) []rule { return []rule{{Match: "", Replies: replie
 // Phrases by which a rule tells the prompts of the roles apart.
 const (
 	oversightPrompt = "Summarize what a coding agent did"
+	testPrompt      = "Judge whether the work on a task"
 	commitPrompt    = "Write a git commit message"
 	conflictPrompt  = "needs to be rebased onto"
 	titlePrompt     = "word title that captures"

@@ -65,3 +65,15 @@ func TestOverridesNeedAKnownNameAndADirectory(t *testing.T) {
 		}
 	}
 }
+
+// TestOverrideOfAnEarlierVersion covers a test prompt that a person wrote when the changes
+// themselves stood in it.
+func TestOverrideOfAnEarlierVersion(t *testing.T) {
+	m := NewManager(t.TempDir())
+	if err := m.WriteOverride("test_verification", `Test {{.OriginalPrompt}}.{{if .Diff}} The changes: {{.Diff}}{{end}}`); err != nil {
+		t.Fatal(err)
+	}
+	if got, want := m.TestVerification(TestData{OriginalPrompt: "it", Changes: "run git diff"}), "Test it. The changes: run git diff"; got != want {
+		t.Errorf("rendered override = %q, want %q", got, want)
+	}
+}

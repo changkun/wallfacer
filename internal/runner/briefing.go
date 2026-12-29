@@ -39,7 +39,7 @@ func (x *taskRun) tell(w *worker, step flow.Step, in flow.Input) (prompt, fresh 
 	}
 	if w.role.Slug == agents.Testing.Slug {
 		about.all = x.r.promptsMgr.TestVerification(prompts.TestData{
-			OriginalPrompt: about.all, Criteria: strings.TrimSpace(x.task.Criteria), ImplResult: x.report(in.Answers),
+			OriginalPrompt: about.all, Criteria: strings.TrimSpace(x.task.Criteria), ImplResult: x.report(in.Answers), Changes: x.sayChanges(),
 		})
 		if len(in.Returned) == 0 {
 			w.talk = store.Conversation{} // it begins anew each time, see keepTalk
@@ -76,6 +76,15 @@ func (x *taskRun) tell(w *worker, step flow.Step, in flow.Input) (prompt, fresh 
 
 const howToJudge = "Judge whether the work is good enough to stay as it is. When it is not, say what has to change. " +
 	"End your answer with a line that says only PASS or FAIL. An answer without such a line counts as FAIL."
+
+// sayChanges is SayChanges for the task as it is now: a run can begin before there are folders.
+func (x *taskRun) sayChanges() string {
+	task, err := x.read()
+	if err != nil {
+		task = x.task
+	}
+	return SayChanges(x.r.shutdownCtx, task)
+}
 
 // titleOf returns the name of an agent, in quotes.
 func (x *taskRun) titleOf(slug string) string {

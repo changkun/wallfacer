@@ -8,6 +8,7 @@ import (
 	"net/http"
 	"os"
 	"path/filepath"
+	"regexp"
 	"strings"
 	"sync/atomic"
 	"testing"
@@ -37,6 +38,24 @@ func changedWorktree(t *testing.T, repo string) string {
 // allChanges are the lines of the diff of a changedWorktree.
 var allChanges = []string{
 	"+committed line", "+edited line", "-to be deleted", "+untracked line", "+line in a file with another name",
+}
+
+// checkTester runs what the prompt of a test names and checks that it shows the changes of a
+// changedWorktree. A new file is named there, and the agent reads it.
+func checkTester(t *testing.T, prompt, worktree string) {
+	t.Helper()
+	shown := ""
+	for _, command := range regexp.MustCompile("`git ([^`]+)`").FindAllStringSubmatch(prompt, -1) {
+		shown += git(t, worktree, strings.Fields(strings.ReplaceAll(command[1], " -- <file>", ""))...) + "\n"
+	}
+	for _, want := range []string{"+committed line", "+edited line", "-to be deleted", "?? new.txt"} {
+		if !strings.Contains(shown, want) {
+			t.Errorf("the tester does not see %q in\n%s", want, shown)
+		}
+	}
+	if strings.Contains(shown, "moves on") {
+		t.Errorf("the tester sees a change of the default branch in\n%s", shown)
+	}
 }
 
 // Whoever looks at the work of a task sees the same: what it changed since it
@@ -93,7 +112,7 @@ func TestTaskDiff_IsTheSameForEveryReader(t *testing.T) {
 
 	wantReply(t, a.post(id, "/test", ""), http.StatusOK, "testing")
 	run, _ := a.r.run(id)
-	check("the test agent", run.prompt)
+	checkTester(t, run.prompt, wt)
 
 	if got := git(t, wt, "status", "--porcelain"); got != status {
 		t.Errorf("looking at the work changed it:\n%s\nwant\n%s", got, status)
@@ -112,7 +131,6 @@ func putAway(t *testing.T, repo string) string {
 	return c.Dir
 }
 
-// The automatic test gets the same diff as one that a person starts.
 func TestTaskDiff_NamesFilesTheSameWithAnyGitSettings(t *testing.T) {
 	t.Parallel()
 	repo := newRepo(t)
@@ -136,21 +154,19 @@ func TestTaskDiff_NamesFilesTheSameWithAnyGitSettings(t *testing.T) {
 	names("while the files are away", a.seedWith(t, store.TaskStatusWaiting, "sess-2", repo, putAway(t, repo)), "committed.txt", "new.txt")
 }
 
+// The automatic test sees the same as one that a person starts.
 func TestTaskDiff_AutomaticTestSeesUncommittedWork(t *testing.T) {
 	t.Parallel()
 	repo := newRepo(t)
 	a := newAPI(t, repo)
-	id := a.seedWith(t, store.TaskStatusWaiting, "sess-1", repo, changedWorktree(t, repo))
+	wt := changedWorktree(t, repo)
+	id := a.seedWith(t, store.TaskStatusWaiting, "sess-1", repo, wt)
 	a.switchOn(t, "autotest")
 	run, ok := a.r.run(id)
 	if !ok {
 		t.Fatal("no test agent started")
 	}
-	for _, want := range allChanges {
-		if !strings.Contains(run.prompt, want) {
-			t.Errorf("the prompt lacks %q", want)
-		}
-	}
+	checkTester(t, run.prompt, wt)
 }
 
 // A diff that cannot be made is not an empty one: nothing is judged by it.

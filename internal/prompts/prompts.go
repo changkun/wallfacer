@@ -401,7 +401,10 @@ type TestData struct {
 	OriginalPrompt string
 	Criteria       string // optional
 	ImplResult     string // optional
-	Diff           string // optional
+	Changes        string // how the agent sees them
+	// Diff is Changes for the templates that people wrote when the changes themselves stood in
+	// the prompt. It is set by [Manager.TestVerification].
+	Diff string
 }
 
 // --- Manager methods ---
@@ -447,8 +450,11 @@ func (m *Manager) Agent(d AgentData) string { return m.render("agent.tmpl", d) }
 // ConflictResolution renders the rebase conflict resolution prompt.
 func (m *Manager) ConflictResolution(d ConflictData) string { return m.render("conflict.tmpl", d) }
 
-// TestVerification renders the test verification agent prompt.
-func (m *Manager) TestVerification(d TestData) string { return m.render("test.tmpl", d) }
+// TestVerification renders the prompt that has the work on a task judged.
+func (m *Manager) TestVerification(d TestData) string {
+	d.Diff = d.Changes
+	return m.render("test.tmpl", d)
+}
 
 // Spec renders the spec-mode agent system prompt.
 func (m *Manager) Spec() string { return m.render("spec.tmpl", nil) }

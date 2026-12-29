@@ -167,8 +167,8 @@ func readPatches(ctx context.Context, s *store.Store, task *store.Task) (*store.
 	}
 }
 
-// taskDiffForAgent returns the changes of a task for a prompt, cut to the length
-// a prompt has room for.
+// taskDiffForAgent returns the changes of a task for the prompts of a review, cut to the
+// length that they have room for.
 func taskDiffForAgent(ctx context.Context, task *store.Task) (string, error) {
 	patches, err := taskPatches(ctx, task)
 	if err != nil {
