@@ -68,13 +68,15 @@ const tipAt = computed(() => {
       <div class="chart-days" aria-hidden="true">
         <span v-for="(b, i) in bars" :key="b.label" :class="{ 'chart-days__second': ((bars.length - 1 - i) / labelled) % 2 === 1 }"><template v-if="(bars.length - 1 - i) % labelled === 0">{{ b.label.split(/,| to /)[0] }}</template></span>
       </div>
-      <table class="chart-table">
-        <caption>{{ title }}</caption>
-        <thead><tr><th scope="col">Day</th><th scope="col">{{ unit }}</th><th v-for="p in parts" :key="p.name" scope="col">{{ p.name }}</th></tr></thead>
-        <tbody>
-          <tr v-for="b in bars" :key="b.label"><th scope="row">{{ b.label }}</th><td>{{ format(b.value) }}</td><td v-for="(p, i) in parts" :key="p.name">{{ format(b.parts[i]) }}</td></tr>
-        </tbody>
-      </table>
+      <div class="chart-table">
+        <table>
+          <caption>{{ title }}</caption>
+          <thead><tr><th scope="col">Day</th><th scope="col">{{ unit }}</th><th v-for="p in parts" :key="p.name" scope="col">{{ p.name }}</th></tr></thead>
+          <tbody>
+            <tr v-for="b in bars" :key="b.label"><th scope="row">{{ b.label }}</th><td>{{ format(b.value) }}</td><td v-for="(p, i) in parts" :key="p.name">{{ format(b.parts[i]) }}</td></tr>
+          </tbody>
+        </table>
+      </div>
     </div>
   </section>
 </template>
@@ -202,6 +204,7 @@ const tipAt = computed(() => {
     visibility: hidden;
   }
 }
+/* For who cannot see the bars. A table is never narrower than its text, the box around it is. */
 .chart-table {
   position: absolute;
   width: 1px;

@@ -93,8 +93,10 @@ const openFile = (file: Inside) => router.push(fileLink(file.path));
         {{ problem.text }}
         <code v-if="problem.detail">{{ problem.detail }}</code>
       </div>
-      <RouterLink v-if="problem.settings" class="btn quiet" :to="{ path: '/settings', query: { tab: 'models' } }">Settings</RouterLink>
-      <button v-if="canRetry" type="button" class="btn quiet" @click="emit('retry')">Retry</button>
+      <span v-if="problem.settings || canRetry" class="answer__ways">
+        <RouterLink v-if="problem.settings" class="btn quiet" :to="{ path: '/settings', query: { tab: 'models' } }">Settings</RouterLink>
+        <button v-if="canRetry" type="button" class="btn quiet" @click="emit('retry')">Retry</button>
+      </span>
     </div>
 
     <footer v-if="otherModel || undone || canUndo" class="answer__foot">
@@ -179,9 +181,9 @@ const openFile = (file: Inside) => router.push(fileLink(file.path));
   font: 11.5px / 1.5 var(--font-mono);
   color: var(--ink-2);
 }
-/* Where there is no room beside the text, the first button begins the line below it. */
+/* Where there is no room beside the text, the buttons go below it together. */
 @media (max-width: 600px) {
-  .answer__why + .btn {
+  .answer__ways {
     margin-left: calc(-1 * var(--beside));
   }
 }

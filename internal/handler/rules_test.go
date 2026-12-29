@@ -167,11 +167,13 @@ func TestRules_WhatStartsWithoutASwitch(t *testing.T) {
 
 // TestRules_ARoutineGoesOn when the rule against it is gone, although no task has changed.
 func TestRules_ARoutineGoesOn(t *testing.T) {
-	waits(t, func(t *testing.T, a *api, _ func() []notice.Notice) {
+	var team *aTeam
+	waitsUnder(t, func(t *testing.T, a *api) {
 		folder := a.folders(t)[0]
 		testrepo.Init(t, folder)
 		testrepo.AtHost(t, folder, "git@github.com:acme/tally.git", true)
-		team := a.follows(t, folder)
+		team = a.follows(t, folder)
+	}, func(t *testing.T, a *api, _ func() []notice.Notice) {
 		routine, err := a.s.CreateTaskWithOptions(t.Context(), store.TaskCreateOptions{Prompt: "each hour", Kind: store.TaskKindRoutine, RoutineIntervalSeconds: 3600, RoutineEnabled: true})
 		must(t, err)
 		for _, alone := range []rules.Alone{"", rules.AloneNothing, rules.AloneStart} {
@@ -210,11 +212,13 @@ func TestRules_WhatNeedsThePerson(t *testing.T) {
 		},
 	} {
 		t.Run(name, func(t *testing.T) {
-			waits(t, func(t *testing.T, a *api, told func() []notice.Notice) {
+			waitsUnder(t, func(t *testing.T, a *api) {
 				folder := a.folders(t)[0]
 				testrepo.Init(t, folder)
 				testrepo.AtHost(t, folder, "git@github.com:acme/tally.git", true)
 				a.follows(t, folder).says(t, tc.rules)
+			}, func(t *testing.T, a *api, told func() []notice.Notice) {
+				folder := a.folders(t)[0]
 				id := a.seedWith(t, tc.status, "sess-1", folder, addWorktree(t, folder, "task/x"))
 				must(t, tc.becomes(t.Context(), a.s, id))
 				time.Sleep(aMoment)
