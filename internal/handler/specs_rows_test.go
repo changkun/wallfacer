@@ -47,9 +47,11 @@ func TestSpecRows_FollowTheButtons(t *testing.T) {
 		{"unstale", specInStatus(spec.StatusStale), "Stale", "Drafted"},
 		{"force-complete", specInStatus(spec.StatusTesting), "Testing", "**Complete**"},
 		{"migrate", "# A document\n", "(status unset)", "Drafted"},
+		{"stale", specInStatus(spec.StatusValidated), "Drafted", "Stale"}, // the row was not kept up to date
+		{"stale", specInStatus(spec.StatusValidated), "Validated in part", "Validated in part"},
 		{"dismiss-stale", specInStatus(spec.StatusComplete), "`complete`", "`complete`"},
 	} {
-		t.Run(tc.action, func(t *testing.T) {
+		t.Run(tc.action+" of "+tc.cell, func(t *testing.T) {
 			t.Parallel()
 			f := newSpecRepo(t)
 			f.commitSpecTexts(t, map[string]string{

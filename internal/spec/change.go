@@ -193,7 +193,7 @@ func textsBelowSpecs(folder string) ([]string, error) {
 func (c Change) in(texts map[string]string) (map[string]string, error) {
 	var errs []error
 	next := maps.Clone(texts)
-	statuses := map[string]restatement{}
+	statuses := map[string]Status{}
 	for _, t := range c.turns {
 		text, ok := next[t.rel()]
 		if !ok {
@@ -206,8 +206,8 @@ func (c Change) in(texts map[string]string) (map[string]string, error) {
 			continue
 		}
 		next[t.rel()] = changed
-		if from, to := statusIn(texts[t.rel()]), statusIn(changed); from != to {
-			statuses[t.Path] = restatement{from, to}
+		if status := statusIn(changed); status != statusIn(texts[t.rel()]) {
+			statuses[t.Path] = status
 		}
 	}
 	if len(c.moved) > 0 {

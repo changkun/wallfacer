@@ -308,16 +308,13 @@ func ensureTrailingNewline(s string) string {
 	return s + "\n"
 }
 
-// A restatement is the status that a spec had and the one that it has now.
-type restatement struct{ from, to Status }
-
-// restateRows gives the specs their new status in the tables of the roadmap that have a column
-// Status. As for the check of the specs, a row is about the first spec that it links to, and that
-// link is before the status. A cell that says something else than the old status was written by
-// somebody who meant it, and stays. The statuses are by the path of the spec.
-func restateRows(content string, statuses map[string]restatement) string {
+// restateRows gives specs, which are named by their path, their status in the tables of the
+// roadmap that have a column Status. As for the check of the specs, a row is about the first spec
+// that it links to, and that link is before the status. A cell with more than the name of a status
+// was written by somebody who meant it, and stays.
+func restateRows(content string, statuses map[string]Status) string {
 	lines := strings.Split(content, "\n")
-	inTable, status := false, -1
+	inTable, column := false, -1
 	for i, line := range lines {
 		cells := strings.Split(line, "|")
 		switch isRow := strings.HasPrefix(strings.TrimSpace(line), "|"); {
@@ -325,10 +322,10 @@ func restateRows(content string, statuses map[string]restatement) string {
 			inTable = false
 		case !inTable:
 			inTable = true
-			status = slices.IndexFunc(cells, func(cell string) bool { return strings.EqualFold(strings.TrimSpace(cell), "status") })
-		case status >= 0 && status < len(cells):
-			if r, ok := statuses[specOfRow(cells[:status])]; ok {
-				cells[status] = r.in(cells[status])
+			column = slices.IndexFunc(cells, func(cell string) bool { return strings.EqualFold(strings.TrimSpace(cell), "status") })
+		case column >= 0 && column < len(cells):
+			if status, ok := statuses[specOfRow(cells[:column])]; ok && isStatusCell(cells[column]) {
+				cells[column] = strings.Replace(cells[column], strings.TrimSpace(cells[column]), statusDisplay(status), 1)
 				lines[i] = strings.Join(cells, "|")
 			}
 		}
@@ -346,12 +343,11 @@ func specOfRow(cells []string) string {
 	return ""
 }
 
-// in returns the cell with the new status of the spec, if it has the old one.
-func (r restatement) in(cell string) string {
-	plain := func(s string) string { return strings.Trim(s, "*_`") }
-	said := strings.TrimSpace(cell)
-	if !strings.EqualFold(plain(said), plain(statusDisplay(r.from))) {
-		return cell
-	}
-	return strings.Replace(cell, said, statusDisplay(r.to), 1)
+// isStatusCell reports whether a cell says the name of a status, or that there is none, and
+// nothing more.
+func isStatusCell(cell string) bool {
+	plain := func(s string) string { return strings.Trim(strings.TrimSpace(s), "*_`") }
+	return slices.ContainsFunc(append(ValidStatuses(), ""), func(s Status) bool {
+		return strings.EqualFold(plain(cell), plain(statusDisplay(s)))
+	})
 }
