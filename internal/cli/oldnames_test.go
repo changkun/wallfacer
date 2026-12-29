@@ -21,6 +21,7 @@ import (
 
 	"latere.ai/x/wallfacer/internal/edge/edgetest"
 	"latere.ai/x/wallfacer/internal/pkg/folderlock"
+	"latere.ai/x/wallfacer/internal/pkg/jsonopt"
 	"latere.ai/x/wallfacer/internal/product"
 	"latere.ai/x/wallfacer/internal/testenv/testrepo"
 )
@@ -152,7 +153,7 @@ func (h earlierHome) hasAll(t *testing.T, s *liveServer, config string) {
 	} {
 		resp, body := s.do(t, http.MethodGet, path, "")
 		for _, want := range wants {
-			if raw, err := json.Marshal(want); err != nil || resp.StatusCode != http.StatusOK || !strings.Contains(body, strings.Trim(string(raw), `"`)) && !strings.Contains(body, want) {
+			if raw, err := json.Marshal(want, jsonopt.Write); err != nil || resp.StatusCode != http.StatusOK || !strings.Contains(body, strings.Trim(string(raw), `"`)) && !strings.Contains(body, want) {
 				t.Errorf("GET %s = %d %s, want it to have %s", path, resp.StatusCode, body, want)
 			}
 		}
