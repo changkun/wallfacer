@@ -5,12 +5,23 @@
 #   curl -fsSL https://raw.githubusercontent.com/changkun/wallfacer/main/install.sh | sh
 #
 # Environment variables:
-#   WALLFACER_INSTALL_DIR  — where to place the binary (default: /usr/local/bin or ~/.local/bin)
-#   WALLFACER_VERSION      — version to install (default: latest)
+#   NEUTRON_INSTALL_DIR  — where to place the binary (default: /usr/local/bin or ~/.local/bin)
+#   NEUTRON_VERSION      — version to install (default: latest)
+#
+# Neutron was called Wallfacer up to v0.8.0. WALLFACER_INSTALL_DIR and WALLFACER_VERSION go on
+# working.
 
 set -e
 
 REPO="changkun/wallfacer"
+VERSION="${NEUTRON_VERSION:-${WALLFACER_VERSION:-latest}}"
+INSTALL_DIR="${NEUTRON_INSTALL_DIR:-$WALLFACER_INSTALL_DIR}"
+
+# is_ours reports whether a file is this program, under either name. The network service of
+# OpenStack has a command called neutron as well.
+is_ours() {
+  LC_ALL=C grep -q -e 'latere\.ai/x/wallfacer' -e 'changkun\.de/wallfacer' "$1" 2>/dev/null
+}
 
 # --- Detect OS ---
 OS="$(uname -s)"
@@ -37,20 +48,13 @@ case "$ARCH" in
     ;;
 esac
 
-# --- Determine version ---
-if [ -n "$WALLFACER_VERSION" ]; then
-  VERSION="$WALLFACER_VERSION"
-else
-  VERSION="latest"
-fi
-
 # --- Determine install directory ---
-if [ -n "$WALLFACER_INSTALL_DIR" ]; then
-  INSTALL_DIR="$WALLFACER_INSTALL_DIR"
-elif [ -w /usr/local/bin ]; then
-  INSTALL_DIR="/usr/local/bin"
-else
-  INSTALL_DIR="$HOME/.local/bin"
+if [ -z "$INSTALL_DIR" ]; then
+  if [ -w /usr/local/bin ]; then
+    INSTALL_DIR="/usr/local/bin"
+  else
+    INSTALL_DIR="$HOME/.local/bin"
+  fi
 fi
 
 # --- Windows constraints ---
@@ -64,11 +68,10 @@ if [ "$OS" = "windows" ]; then
 fi
 
 # --- Resolve version ---
-BINARY="wallfacer-${OS}-${ARCH}${EXT}"
 if [ "$VERSION" = "latest" ]; then
   # GitHub leads this address to the page of the newest release, which names its tag.
   # Its API would say the same, but refuses after 60 requests an hour from one network.
-  # A pre-release is installed only when WALLFACER_VERSION names it.
+  # A pre-release is installed only when NEUTRON_VERSION names it.
   LATEST="https://github.com/${REPO}/releases/latest"
   if command -v curl >/dev/null 2>&1; then
     PAGE="$(curl -fsSLI -o /dev/null -w '%{url_effective}' "$LATEST")"
@@ -82,17 +85,30 @@ if [ "$VERSION" = "latest" ]; then
     */releases/tag/?*) VERSION="${PAGE##*/releases/tag/}" ;;
     *)
       echo "Error: could not determine latest release version." >&2
-      echo "Set WALLFACER_VERSION to install a certain one, such as WALLFACER_VERSION=v0.8.0." >&2
+      echo "Set NEUTRON_VERSION to install a certain one, such as NEUTRON_VERSION=v0.8.0." >&2
       exit 1
       ;;
   esac
   echo "Resolved latest version: ${VERSION}"
 fi
 
-# --- Build download URL ---
-URL="https://github.com/${REPO}/releases/download/${VERSION}/${BINARY}"
+# --- Determine the name ---
+# A release up to v0.8.0 has its files under the old name, and calls itself by it.
+case "$VERSION" in
+  v0.[0-7].*|v0.8.0|v0.8.0-*) NAME="wallfacer" ;;
+  *) NAME="neutron" ;;
+esac
+PROGRAM="$INSTALL_DIR/$NAME$EXT"
+if [ -e "$PROGRAM" ] && ! is_ours "$PROGRAM"; then
+  echo "Error: $PROGRAM is another program, and was not replaced." >&2
+  echo "Set NEUTRON_INSTALL_DIR to install into another folder." >&2
+  exit 1
+fi
 
-echo "Downloading wallfacer (${OS}/${ARCH})..."
+# --- Build download URL ---
+URL="https://github.com/${REPO}/releases/download/${VERSION}/${NAME}-${OS}-${ARCH}${EXT}"
+
+echo "Downloading ${NAME} (${OS}/${ARCH})..."
 echo "  ${URL}"
 
 # --- Download ---
@@ -111,11 +127,27 @@ fi
 # --- Install ---
 mkdir -p "$INSTALL_DIR"
 chmod +x "$TMPFILE"
-mv "$TMPFILE" "$INSTALL_DIR/wallfacer${EXT}"
+mv "$TMPFILE" "$PROGRAM"
 trap - EXIT
 
 echo ""
-echo "Installed wallfacer to ${INSTALL_DIR}/wallfacer${EXT}"
+echo "Installed ${NAME} to ${PROGRAM}"
+
+# --- Keep the old command ---
+# Scripts, aliases and habits go on: who has the old command gets the new program under it.
+OLD="$INSTALL_DIR/wallfacer$EXT"
+KEPT=""
+if [ "$NAME" = "neutron" ] && [ -e "$OLD" ] && is_ours "$OLD"; then
+  case "$OS" in
+    windows) cp "$PROGRAM" "$OLD" && KEPT=1 ;;
+    *) ln -sf "$NAME" "$OLD" && KEPT=1 ;;
+  esac
+  if [ -n "$KEPT" ]; then
+    echo "The command wallfacer starts it as well."
+  else
+    echo "Note: ${OLD} is still the earlier version. Delete it." >&2
+  fi
+fi
 
 # --- Check PATH ---
 case ":$PATH:" in
@@ -130,5 +162,5 @@ esac
 
 echo ""
 echo "Get started:"
-echo "  wallfacer run       opens the console in your browser"
-echo "  wallfacer doctor    checks the setup if something does not work"
+echo "  ${NAME} run       opens the console in your browser"
+echo "  ${NAME} doctor    checks the setup if something does not work"
