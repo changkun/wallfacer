@@ -28,12 +28,15 @@ func (r *Runner) hooksFor(ctx context.Context, h home, task *store.Task, folder 
 }
 
 // hookFileFor returns the version of the file that counts for the work of a task: at Made the
-// one that the work begins on, then the one of the branch that it goes onto, and at Landed the
-// one that is there with the work. When that branch is gone, Done has the one of Made. It is never the one of the working copy, because an agent
-// can write there. A folder that is in no repository has the one of the person.
+// one that the work begins on, at Done that of [Runner.hookFileToJudge], at Landing the one of the
+// branch that it goes onto, and at Landed the one that is there with the work. It is never the one
+// of the working copy, because an agent can write there. A folder that is in no repository has the
+// one of the person. At Landing the error is a [*gitbranch.Gone] when the branch is gone.
 func (r *Runner) hookFileFor(ctx context.Context, h home, task *store.Task, folder string, at hooks.Moment) (*hookfile.File, error) {
 	commit, err := "", error(nil)
 	switch {
+	case at == hooks.Done:
+		return r.hookFileToJudge(ctx, h, task, folder)
 	case isPlain(workcopy.Copy{Folder: folder, Dir: task.WorktreePaths[folder]}):
 	case at == hooks.Made:
 		commit, err = WorkBegins(ctx, task, folder)
@@ -45,15 +48,22 @@ func (r *Runner) hookFileFor(ctx context.Context, h home, task *store.Task, fold
 		}
 	default:
 		commit, err = r.tipFor(ctx, h, task, folder)
-		if _, gone := errors.AsType[*gitbranch.Gone](err); gone && at == hooks.Done {
-			// The work can be finished and looked at without its branch. The merge says that it is gone.
-			commit, err = WorkBegins(ctx, task, folder)
-		}
 	}
 	if err != nil {
 		return nil, err
 	}
 	return hookfile.Read(ctx, folder, commit)
+}
+
+// hookFileToJudge returns the version of the file that counts for work that is checked or reviewed
+// and not merged: the one of Landing, or the one of Made when the branch is gone. The work can be
+// finished and judged without its branch, and the merge says that it is gone.
+func (r *Runner) hookFileToJudge(ctx context.Context, h home, task *store.Task, folder string) (*hookfile.File, error) {
+	file, err := r.hookFileFor(ctx, h, task, folder, hooks.Landing)
+	if _, gone := errors.AsType[*gitbranch.Gone](err); gone {
+		return r.hookFileFor(ctx, h, task, folder, hooks.Made)
+	}
+	return file, err
 }
 
 // tipFor returns the commit that the work of a task in a folder would be put on if it landed
