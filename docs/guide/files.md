@@ -18,6 +18,8 @@ The open files have their tabs in the bar, and **Save** is at its right. A file 
 
 **Save**, or `⌘S` (`Ctrl+S`), writes the file. In a git repository each save also makes a commit. When an agent has changed the file while you were writing, nothing is overwritten: **Compare** shows the differences between both texts, **Reload** takes the one on disk, and **Overwrite** keeps yours. A file that you have not changed follows the disk.
 
+A Markdown file is shown as it looks, with its links and pictures. **Source** shows its text, where you change it and comment on it. On a phone, both are in the menu of the bar.
+
 The editor takes text files up to 2 MiB. A picture is shown, up to 20 MiB, and is not changed here.
 
 ## New files and folders

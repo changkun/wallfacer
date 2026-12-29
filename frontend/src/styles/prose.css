@@ -168,6 +168,9 @@
   font-size: var(--fs-lg);
   line-height: 1.7;
 }
+.prose-content.is-file h1 {
+  font-size: 24px;
+}
 .prose-content.is-file h2 {
   margin: 28px 0 10px;
   font-size: 20px;

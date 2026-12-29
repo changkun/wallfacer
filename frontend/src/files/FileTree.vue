@@ -129,7 +129,7 @@ function onKey(e: KeyboardEvent, row: FileRow) {
       </div>
       <div
         v-else class="file-row" :class="{ 'file-row--root': row.level === 1, on: row === shownRow }" :style="{ '--level': row.level - 1 }"
-        role="treeitem" :data-row="row.id" :title="row.path" :tabindex="row === reached ? 0 : -1"
+        role="treeitem" :aria-label="row.name" :data-row="row.id" :title="row.path" :tabindex="row === reached ? 0 : -1"
         :aria-level="row.level" :aria-posinset="row.place" :aria-setsize="row.of"
         :aria-expanded="row.isFolder ? row.open : undefined" :aria-selected="row === shownRow"
         @click="choose(row)" @dblclick="!row.isFolder && choose(row, { keep: true, focus: true })" @keydown="onKey($event, row)"

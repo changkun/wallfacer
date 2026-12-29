@@ -336,8 +336,20 @@ async function comment(page) {
   await file.getByRole('button', { name: 'Comment on line 28' }).last().click();
   await file.getByRole('textbox').fill('`tally help` has to name this command too.');
 }
+// On a phone it is in the menu.
+const showSource = async (page) => {
+  if (page.viewportSize().width > 600) return press('Source')(page);
+  await press(/^More for/)(page);
+  return page.getByRole('menuitemcheckbox', { name: 'Source' }).click();
+};
 const row = (name) => (page) => page.getByRole('treeitem', { name, exact: true }).first().click();
 const openFile = steps(row('docs'), row('usage.md'));
+/** The menu of a row is there for the pointer, or on a screen for fingers. */
+const inRow = (name, command) => async (page) => {
+  await page.getByRole('treeitem', { name, exact: true }).first().hover();
+  await press(`More for “${name}”`)(page);
+  if (command) await item(command)(page);
+};
 /** Writes into the open file, and into the same file on disk. */
 async function changeBoth(page) {
   await page.locator('.cm-content').click();
@@ -425,12 +437,6 @@ const allFiles = async (page) => {
 // A page of several files gets each of them, whatever way the browser asks for
 // it in, and leads to its second page.
 const openPage = press(/^The month in hours/);
-// On a phone it is in the menu.
-const showSource = async (page) => {
-  if (page.viewportSize().width > 600) return press('Source')(page);
-  await press(/^More for/)(page);
-  return page.getByRole('menuitemcheckbox', { name: 'Source' }).click();
-};
 const pageOfParts = async (page) => {
   const frame = page.frameLocator('iframe');
   await frame.getByText('Work on 19 of 22 days.').waitFor();
@@ -460,11 +466,16 @@ export const SCENES = {
   'files-picture': { at: '/files?file=web/logo.png', before: asPicture },
   'files-found': { at: '/files', open: (page) => page.getByRole('textbox', { name: 'Find a file' }).fill('back') },
   'file-open': { at: '/files', open: openFile },
-  'files-edited': { at: '/files', open: steps(openFile, writeIn, allFiles, openBackup, writeIn) },
+  'file-readme': { at: '/files', open: row('README.md') },
+  'file-source': { at: '/files', open: steps(openFile, showSource) },
+  'file-menu': { at: '/files', open: inRow('docs') },
+  'file-new': { at: '/files', open: steps(inRow('docs', 'New file'), (page) => page.getByRole('textbox', { name: 'File name' }).fill('usage.md'), keys('Enter')) },
+  'file-delete': { at: '/files', open: inRow('docs', 'Delete') },
+  'files-edited': { at: '/files', open: steps(openFile, showSource, writeIn, allFiles, openBackup, writeIn) },
   'file-comments': { at: '/files', before: withComments, open: steps(openBackup, press('Show 1 comment on line 24')) },
   'file-comment': { at: '/files', before: withComments, open: steps(openBackup, press('Comment on line 12'), (page) => page.getByRole('textbox', { name: 'Comment on line 12' }).fill('Why not next to the entries?')) },
   'file-comments-list': { at: '/files', before: withComments, open: press(/^Comments/) },
-  'file-changed': { at: '/files', open: steps(openFile, changeBoth) },
+  'file-changed': { at: '/files', open: steps(openFile, showSource, changeBoth) },
   'new-task': { at: '/board', open: steps(keys('n'), press(/^More options/)) },
   'new-task-workflow': { at: '/board', open: steps(keys('n'), choose('Workflow')) },
   'new-task-files': { at: '/board', open: steps(keys('n'), (page) => page.getByRole('textbox', { name: 'Prompt' }).fill('The export leaves out the last day. See the picture.'), attach) },

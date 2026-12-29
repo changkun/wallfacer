@@ -85,7 +85,7 @@ it('makes a file in a folder, and opens it', async () => {
 });
 
 it('makes a file from the bar in the folder that the person is in', async () => {
-  const { server } = await open();
+  const { server } = await open('/files?file=/w/app/src/cart.ts');
   const make = async (name: string) => {
     await press('New file');
     await fill(field('File name'), name);
@@ -94,9 +94,9 @@ it('makes a file from the bar in the folder that the person is in', async () => 
   await make('a.ts');
   await choose('index.ts');
   await make('b.ts');
-  await choose('src');
+  await choose('app');
   await make('c.ts');
-  expect((server.sent('POST /explorer/entry') as Made[]).map((m) => `${m.folder}/${m.name}`)).toEqual(['/w/app/a.ts', '/w/lib/b.ts', '/w/app/src/c.ts']);
+  expect((server.sent('POST /explorer/entry') as Made[]).map((m) => `${m.folder}/${m.name}`)).toEqual(['/w/app/src/a.ts', '/w/lib/b.ts', '/w/app/c.ts']);
 });
 
 it('makes a folder, says why a name is refused, and makes nothing without one', async () => {
@@ -148,9 +148,13 @@ it('chooses the name of a file without its ending, by the key that other lists h
   await key(name, 'Escape');
   await key(row('lib'), 'F2');
   expect(() => field('New name')).toThrow();
+  // A key on the button is for its menu, and not for the row.
   await point('lib');
-  await press('More for “lib”');
+  await key(control('More for “lib”'), 'Enter');
+  expect(row('lib').getAttribute('aria-expanded')).toBe('true');
+  await key(control('More for “lib”'), 'ArrowDown');
   expect(commands()).toEqual(['New file', 'New folder']);
+  expect(wordsOf(document.activeElement!)).toBe('New file');
 });
 
 it('deletes a file once the person knows that it is gone then, with what is not saved in it', async () => {
