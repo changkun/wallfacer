@@ -1,6 +1,8 @@
 // SPDX-FileCopyrightText: 2026 Changkun Ou
 // SPDX-License-Identifier: MIT
 
+//go:build !windows
+
 package executor
 
 import (
