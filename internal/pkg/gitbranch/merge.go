@@ -11,6 +11,7 @@ import (
 	"latere.ai/x/pkg/cmdexec"
 
 	"latere.ai/x/wallfacer/internal/pkg/gitref"
+	"latere.ai/x/wallfacer/internal/pkg/gitrun"
 	"latere.ai/x/wallfacer/internal/workcopy"
 )
 
@@ -48,7 +49,7 @@ func OnlyMerged(ctx context.Context, dir, head, before, commit, after string) (b
 		return false, err
 	}
 	merged, err := cmdexec.Git(dir, "merge-tree", "--write-tree", strings.TrimSpace(was), commit).WithContext(ctx).Output()
-	if saidNo(err) {
+	if gitrun.SaidNo(err) {
 		return false, nil // there are conflicts
 	}
 	if err != nil {

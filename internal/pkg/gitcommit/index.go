@@ -16,6 +16,7 @@ import (
 	"strings"
 
 	"latere.ai/x/wallfacer/internal/pkg/gitref"
+	"latere.ai/x/wallfacer/internal/pkg/gitrun"
 	"latere.ai/x/wallfacer/internal/pkg/gittree"
 	"latere.ai/x/wallfacer/internal/pkg/wholefile"
 )
@@ -73,7 +74,7 @@ func (r repo) indexes(ctx context.Context, folder string) (committed, next index
 // whatever the settings leave out of what git shows.
 func (x index) hasStaged(ctx context.Context) (bool, error) {
 	_, err := x.git(ctx, "", "diff", "--cached", "--quiet", "--no-relative", "--ignore-submodules=none")
-	if exit, ok := errors.AsType[*exec.ExitError](err); ok && exit.ExitCode() == 1 {
+	if gitrun.SaidNo(err) {
 		return true, nil
 	}
 	return false, err

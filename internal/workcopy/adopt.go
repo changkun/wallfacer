@@ -15,6 +15,7 @@ import (
 
 	"latere.ai/x/wallfacer/internal/pkg/gitfolder"
 	"latere.ai/x/wallfacer/internal/pkg/gitref"
+	"latere.ai/x/wallfacer/internal/pkg/gitrun"
 )
 
 // Adopt makes a copy of a worktree of the person's repository, whose branch has work that
@@ -170,7 +171,7 @@ func (c Copy) dropBranch(ctx context.Context, branch string) error {
 		return err
 	}
 	if err := run(ctx, c.repository(), "merge-base", "--is-ancestor", at, workRef); err != nil {
-		if saidNo(err) {
+		if gitrun.SaidNo(err) {
 			return nil // somebody went on with it
 		}
 		return err
