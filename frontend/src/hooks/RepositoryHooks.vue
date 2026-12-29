@@ -39,7 +39,7 @@ async function answer(what: 'allowed' | 'never') {
 <template>
   <button ref="row" type="button" class="row clickable repo-hooks" :aria-expanded="open" @click="open = !open">
     <AppIcon name="file" :size="14" />
-    <span class="mono repo-hooks__file">{{ HOOK_FILE }}</span>
+    <span>{{ HOOK_FILE }}</span>
     <span v-if="name" class="repo-hooks__name">{{ name }}</span>
     <span v-if="asks" class="repo-hooks__state repo-hooks__state--asks">{{ file.fault ? 'Not valid' : 'Allow…' }}</span>
     <span v-else class="repo-hooks__state">{{ file.state === 'allowed' ? 'Allowed' : 'Ignored' }}</span>
@@ -73,9 +73,6 @@ async function answer(what: 'allowed' | 'never') {
   width: 100%;
   background: none;
   text-align: left;
-}
-.repo-hooks__file {
-  font-size: var(--fs-sm);
 }
 .repo-hooks__name {
   overflow: hidden;

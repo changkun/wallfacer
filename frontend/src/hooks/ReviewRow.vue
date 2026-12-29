@@ -79,6 +79,9 @@ async function remove(at: number) {
   flex: 1 0 auto;
   line-height: var(--h-control);
 }
+.review-row > :deep(.words-only) {
+  margin-right: -6px; /* its arrow ends where that of a row without options does */
+}
 .review-row__error {
   flex: 1 1 100%;
   margin: 0;
