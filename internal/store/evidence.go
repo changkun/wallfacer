@@ -46,6 +46,17 @@ func (s *Store) Evidence(id uuid.UUID) ([]evidence.Entry, error) {
 	return entries, nil
 }
 
+// countEvidence has a task that waits say what is checked of its requirements, as they are now: a
+// run can end without evidence, and the board of a team can change the text of a task that waits.
+func (s *Store) countEvidence(t *Task) {
+	shown, err := s.Evidence(t.ID)
+	if err != nil { // the count that it has is the last that is known
+		logger.Store.Warn("the evidence of a task is not counted", "task", t.ID, "error", err)
+		return
+	}
+	t.Evidence = evidence.CountOf(evidence.Carry(shown, t.Given()))
+}
+
 // EvidencePictures returns the folder with the pictures of the evidence.
 func (s *Store) EvidencePictures(id uuid.UUID) attachment.Folder {
 	return attachment.Folder(filepath.Join(s.dir, id.String(), evidenceFolder))

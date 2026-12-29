@@ -21,6 +21,8 @@ import (
 
 	"latere.ai/x/wallfacer/internal/adversarial/adversarialtest"
 	"latere.ai/x/wallfacer/internal/constants"
+	"latere.ai/x/wallfacer/internal/evidence"
+	"latere.ai/x/wallfacer/internal/notice"
 	"latere.ai/x/wallfacer/internal/store"
 	"latere.ai/x/wallfacer/internal/testenv/testrepo"
 )
@@ -348,6 +350,54 @@ func submitsFinishedWork(t *testing.T, session string) {
 			t.Errorf("a task %s is %s, want it to wait", name, got)
 		}
 	}
+}
+
+// TestAutomation_LeavesWhatWasNotCheckedToThePerson although the test has passed: the task waits,
+// it and the notice say why, and only the person can accept it.
+func TestAutomation_LeavesWhatWasNotCheckedToThePerson(t *testing.T) {
+	shown := evidence.Entry{Given: 1, Says: "It parses", By: evidence.Output, Run: "tally parse", After: "ok"}
+	waits(t, func(t *testing.T, a *api, told func() []notice.Notice) {
+		wantReply(t, a.do(http.MethodPut, "/automation", `{"autosubmit":true}`), http.StatusOK, "")
+		repo := newRepo(t)
+		for name, test := range map[string]struct {
+			criteria string
+			shows    []evidence.Entry
+			count    evidence.Count
+		}{
+			"all of it":            {"It parses", []evidence.Entry{shown}, evidence.Count{Shown: 1}},
+			"not what it found":    {"It parses", []evidence.Entry{shown, {Says: "It is fast", By: evidence.None}}, evidence.Count{Shown: 1, NotChecked: 1}},
+			"nothing of its agent": {"It parses\nIt is fast", nil, evidence.Count{NotChecked: 2}},
+		} {
+			id := a.seedWith(t, store.TaskStatusBacklog, "sess-1", repo, repo)
+			must(t, a.s.EditTask(t.Context(), id, store.TaskEdit{Criteria: &test.criteria}))
+			must(t, a.s.ForceUpdateTaskStatus(t.Context(), id, store.TaskStatusInProgress))
+			if test.shows != nil {
+				must(t, a.s.KeepEvidence(t.Context(), id, test.shows, nil))
+			}
+			must(t, a.s.UpdateTaskTestRun(t.Context(), id, false, "pass"))
+			must(t, a.s.ForceUpdateTaskStatus(t.Context(), id, store.TaskStatusWaiting))
+			time.Sleep(aMoment)
+
+			task := a.task(t, id)
+			if task.Evidence != test.count {
+				t.Errorf("%s: the task has %+v, want %+v", name, task.Evidence, test.count)
+			}
+			if test.count.NotChecked == 0 {
+				if task.Status != store.TaskStatusCommitting {
+					t.Errorf("%s: the task is %s", name, task.Status)
+				}
+				wantTold(t, told())
+				continue
+			}
+			if task.Status != store.TaskStatusWaiting {
+				t.Errorf("%s: the task is %s", name, task.Status)
+			}
+			wantTold(t, told(), notice.Notice{
+				Title: "add a parser", Text: "Some requirements were not checked. Have the agent check them, or accept the work · parser", Path: "/board?task=" + id.String(), Workspace: a.ws,
+			})
+			wantReply(t, a.post(id, "/done", ""), http.StatusOK, "ok")
+		}
+	})
 }
 
 // A test that ended without an answer says nothing about the work. No
