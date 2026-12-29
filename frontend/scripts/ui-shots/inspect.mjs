@@ -279,7 +279,8 @@ export function inspect({ foreign }) {
 
   // 7. An icon beside words stands on their line, and not on one of its own above them.
   for (const icon of all.filter((el) => el.matches('svg.app-icon'))) {
-    const around = icon.parentElement;
+    let around = icon.parentElement;
+    while (style(around).display === 'inline') around = around.parentElement;
     if (/flex|grid/.test(style(around).display)) continue;
     if (!shown(icon) || ![...around.childNodes].some((n) => n.nodeType === Node.TEXT_NODE && n.textContent.trim())) continue;
     // It can follow the last word as well as stand before the first.
@@ -363,7 +364,7 @@ export function inspect({ foreign }) {
 
   // 11. Few sizes. What matters less is paler, not smaller, so a page has the size of its text, that
   //     of its small print and that of its title. A document has its own, and a mark is no text.
-  const DOCUMENT = '.prose-content, .cm-editor, .xterm, .diff-lines, .week, svg, canvas, .chart, .avatar, .mark-tile, .page-sign, .page-tile, kbd, .topbar, .app-rail, .bottom-bar, pre, code';
+  const DOCUMENT = '.prose-content, .cm-editor, .xterm, .diff-lines, .problem__code, .week, svg, canvas, .chart, .avatar, .mark-tile, .page-sign, .page-tile, kbd, .topbar, .app-rail, .bottom-bar, pre, code';
   const sizes = new Map();
   for (const el of all) {
     if (el.closest(DOCUMENT) || !shown(el)) continue;
