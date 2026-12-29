@@ -14,12 +14,8 @@ import (
 	"latere.ai/x/wallfacer/internal/work"
 )
 
-var (
-	failHookAgain = newFailure(http.StatusConflict, "hook_not_repeatable",
-		"This check cannot run again. Reload the task to see its latest checks.")
-	failReviewMethod = newFailure(http.StatusUnprocessableEntity, "review_method_unknown",
-		"Choose how to review the work.")
-)
+var failHookAgain = newFailure(http.StatusConflict, "hook_not_repeatable",
+	"This check cannot run again. Reload the task to see its latest checks.")
 
 // ReviewTask has other agents review the work of a waiting task now, by the method that the
 // person has chosen.
@@ -31,7 +27,8 @@ func (b *Board) ReviewTask(w http.ResponseWriter, r *http.Request, id uuid.UUID)
 		return
 	}
 	if !req.Review.Known() {
-		fail(w, r, failReviewMethod, nil)
+		unknown, _ := hooks.Failure(hooks.ErrMethod)
+		fail(w, r, unknown, nil)
 		return
 	}
 	answerChecking(w, r, b.work.Review(r.Context(), id, req.Review))

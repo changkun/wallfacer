@@ -383,7 +383,7 @@ var (
 	failMany = failure.New(http.StatusUnprocessableEntity, "hooks_too_many",
 		fmt.Sprintf("No more than %d hooks can run at the same moment.", MostHooks))
 	failMethod = failure.New(http.StatusUnprocessableEntity, "review_method_unknown",
-		"There is no such review.")
+		"Choose how to review the work.")
 	failReview = failure.New(http.StatusUnprocessableEntity, "review_misplaced",
 		"Only one review can run, before the merge.")
 	failSeats = failure.New(http.StatusUnprocessableEntity, "reviewers_invalid",
