@@ -2,9 +2,8 @@
 // What the person should look at besides their events, over all their workspaces. It is
 // not there while there is nothing.
 import { computed, ref } from 'vue';
-import { api } from '../api/client';
-import type { Day } from '../api/types';
 import { ago, dateTime } from '../lib/format';
+import { call } from '../stores/call';
 import { useOpenPage } from '../stores/openPage';
 import { useWorkspacesStore } from '../stores/workspaces';
 import { useAction } from '../ui/action';
@@ -20,7 +19,7 @@ const EVERY_MS = 60_000;
 const FIRST = 3;
 
 const workspaces = useWorkspacesStore();
-const day = useResource((signal) => api<Day>('GET', '/api/day', undefined, signal));
+const day = useResource((signal) => call('GET /api/day', { signal }));
 useWhileSeen(day.reload, EVERY_MS);
 
 const groups = computed(() => ([

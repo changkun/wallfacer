@@ -33,7 +33,8 @@ var (
 //
 //ts:export EditableEvent
 type Entry struct {
-	ID       string `json:"id"`
+	// ID is in a request only for a new event in a calendar that lets others choose it.
+	ID       string `json:"id,omitzero"`
 	Calendar string `json:"calendar,omitempty"` // [OwnCalendar] when it is absent
 	UID      string `json:"uid,omitempty"`      // what a [Plan] calls it
 	// Version is the state of an event of a connected calendar. One that is in another

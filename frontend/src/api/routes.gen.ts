@@ -1670,7 +1670,8 @@ export interface Routes {
   /** Make an event, once or at a time of day again and again, here or in a connected calendar that can be written to. */
   'POST /api/schedule/events': {
     body: {
-      id: string;
+      /** ID is in a request only for a new event in a calendar that lets others choose it. */
+      id?: string;
       /** [OwnCalendar] when it is absent */
       calendar?: string;
       /** what a [Plan] calls it */
@@ -1709,7 +1710,8 @@ export interface Routes {
   /** Change an event that was made here or one of a connected calendar, unless it was changed elsewhere since it was read. */
   'PUT /api/schedule/events/{id}': {
     body: {
-      id: string;
+      /** ID is in a request only for a new event in a calendar that lets others choose it. */
+      id?: string;
       /** [OwnCalendar] when it is absent */
       calendar?: string;
       /** what a [Plan] calls it */

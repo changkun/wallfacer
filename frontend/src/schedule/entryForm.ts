@@ -4,6 +4,7 @@
 import type { Daily, EditableEvent, EventPlan } from '../api/types';
 import { addDays, dateField, dayNamedBy, timeField, withOffset, zoneHere } from '../lib/days';
 import { instant } from '../lib/format';
+import type { BodyOf } from '../stores/call';
 import { OWN } from './entries';
 import type { Steps } from './PlanSteps.vue';
 import { NO_REMINDER, usualReminder } from './reminders';
@@ -128,9 +129,12 @@ function newTimes(form: EntryForm): Pick<EditableEvent, 'start' | 'end' | 'all_d
   };
 }
 
-/** The request that makes the task or the routine. */
-export function workOf(form: EntryForm): { path: string; body: Record<string, unknown> } {
-  const common = { title: form.title.trim(), prompt: form.prompt.trim() };
-  if (form.again) return { path: '/routines', body: { ...common, ...form.workflow && { spawn_flow: form.workflow }, daily: daily(form, form.from) } };
-  return { path: '/tasks', body: { ...common, ...form.workflow && { flow: form.workflow }, scheduled_at: withOffset(at(form.day, form.from)) } };
+/** Work that is done once. */
+export function taskOf(form: EntryForm): BodyOf<'POST /tasks'> {
+  return { title: form.title.trim(), prompt: form.prompt.trim(), ...form.workflow && { flow: form.workflow }, scheduled_at: withOffset(at(form.day, form.from)) };
+}
+
+/** Work that is done again and again. */
+export function routineOf(form: EntryForm): BodyOf<'POST /routines'> {
+  return { title: form.title.trim(), prompt: form.prompt.trim(), ...form.workflow && { spawn_flow: form.workflow }, daily: daily(form, form.from) };
 }

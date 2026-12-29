@@ -1147,7 +1147,8 @@ export interface DrawingList {
  * made here, or is one of a connected calendar that can be changed.
  */
 export interface EditableEvent {
-  id: string;
+  /** ID is in a request only for a new event in a calendar that lets others choose it. */
+  id?: string;
   /** [OwnCalendar] when it is absent */
   calendar?: string;
   /** what a [Plan] calls it */

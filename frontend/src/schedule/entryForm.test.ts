@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { EditableEvent } from '../api/types';
 import { withOffset, zoneHere } from '../lib/days';
-import { emptyEntry, entryFormOf, eventOf, problemOfEntry, workOf, type EntryForm } from './entryForm';
+import { emptyEntry, entryFormOf, eventOf, problemOfEntry, routineOf, taskOf, type EntryForm } from './entryForm';
 import { NO_REMINDER } from './reminders';
 
 const at = (day: number, hour = 0, minute = 0) => new Date(2027, 0, day, hour, minute).getTime();
@@ -58,14 +58,12 @@ describe('an event', () => {
 
 describe('work', () => {
   it('that is done once is a task that starts then', () => {
-    expect(workOf(form({ kind: 'task', prompt: ' Tidy up ' }))).toEqual({
-      path: '/tasks', body: { title: 'Review', prompt: 'Tidy up', scheduled_at: withOffset(at(4, 10)) },
-    });
+    expect(taskOf(form({ kind: 'task', prompt: ' Tidy up ' }))).toEqual({ title: 'Review', prompt: 'Tidy up', scheduled_at: withOffset(at(4, 10)) });
   });
 
   it('that is done again and again is a routine', () => {
-    expect(workOf(form({ kind: 'task', prompt: 'Tidy up', again: true, days: [5], from: '16:00' }))).toEqual({
-      path: '/routines', body: { title: 'Review', prompt: 'Tidy up', daily: { at: '16:00', days: [5], zone: zoneHere() } },
+    expect(routineOf(form({ kind: 'task', prompt: 'Tidy up', again: true, days: [5], from: '16:00' }))).toEqual({
+      title: 'Review', prompt: 'Tidy up', daily: { at: '16:00', days: [5], zone: zoneHere() },
     });
   });
 });

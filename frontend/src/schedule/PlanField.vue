@@ -2,9 +2,9 @@
 // What should happen at an event. A choice is saved at once, for this event or for
 // each of its series.
 import { computed, ref } from 'vue';
-import { api } from '../api/client';
 import type { EventPlan, PlannedEvent } from '../api/types';
 import { askToNotify, notificationsRefused } from '../lib/notifications';
+import { call } from '../stores/call';
 import { useOpenWorkspaceStore } from '../stores/openWorkspace';
 import { useWorkspacesStore } from '../stores/workspaces';
 import { useAction } from '../ui/action';
@@ -34,9 +34,9 @@ const elsewhere = computed(() => (plan.value && plan.value.workspace !== workspa
 
 const saving = useAction(async (change: Partial<EventPlan>) => {
   const { calendar, uid, occurrence, all_day } = props.event;
-  await api('PUT', '/api/schedule/plan', {
+  await call('PUT /api/schedule/plan', { body: {
     ...plan.value, calendar, uid, occurrence: reach.value === 'one' ? occurrence : undefined, workspace: workspace.id, all_day, ...change,
-  });
+  } });
   emit('saved');
 }, { failed: 'What should happen was not saved.' });
 

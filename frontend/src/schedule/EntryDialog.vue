@@ -2,14 +2,14 @@
 // Puts something on the schedule or changes an event that is there. Mounted for one
 // entry at a time.
 import { computed, ref } from 'vue';
-import { api } from '../api/client';
 import type { Calendar, EditableEvent, EventPlan } from '../api/types';
 import { fileSource } from '../chat/mentions';
 import { date } from '../lib/format';
 import { taskTexts } from '../task/readyTexts';
 import { askToNotify } from '../lib/notifications';
 import { useUnsaved } from '../settings/unsaved';
-import { inWorkspace, useOpenWorkspaceStore } from '../stores/openWorkspace';
+import { call } from '../stores/call';
+import { useOpenWorkspaceStore } from '../stores/openWorkspace';
 import WorkflowField from '../task/WorkflowField.vue';
 import { useAction } from '../ui/action';
 import AppDialog from '../ui/AppDialog.vue';
@@ -21,7 +21,8 @@ import MarkdownField from '../ui/markdown/MarkdownField.vue';
 import { hint } from '../ui/shortcuts';
 import CalendarField from './CalendarField.vue';
 import { newName, saveEvent, usualCalendar } from './changes';
-import { emptyEntry, endOf, entryFormOf, eventOf, isOver, planOf, problemOfEntry, workOf, type EntryForm } from './entryForm';
+import { OWN } from './entries';
+import { emptyEntry, endOf, entryFormOf, eventOf, isOver, planOf, problemOfEntry, routineOf, taskOf, type EntryForm } from './entryForm';
 import PlanSteps from './PlanSteps.vue';
 import { NO_REMINDER, reminders, usualReminder } from './reminders';
 
@@ -61,14 +62,11 @@ const planned = (of: EntryForm) => JSON.stringify([planOf(of), of.allDay]);
 const there = ref(props.event);
 const name = newName();
 const saving = useAction(async () => {
-  if (task.value) {
-    const { path, body } = workOf(form.value);
-    return api('POST', inWorkspace(path), body);
-  }
+  if (task.value) return form.value.again ? call('POST /routines', { body: routineOf(form.value) }) : call('POST /tasks', { body: taskOf(form.value) });
   const event = eventOf(form.value, props.event && { form: before, event: props.event });
-  const { calendar, uid, occurrence } = there.value = await saveEvent(event, name, there.value);
+  const { calendar = OWN, uid = '', occurrence } = there.value = await saveEvent(event, name, there.value);
   if (over.value || (props.event && planned(form.value) === planned(before))) return;
-  await api('PUT', '/api/schedule/plan', { ...props.plan, ...planOf(form.value), calendar, uid, occurrence, workspace: workspace.id, all_day: form.value.allDay });
+  await call('PUT /api/schedule/plan', { body: { ...props.plan, ...planOf(form.value), calendar, uid, occurrence, workspace: workspace.id, all_day: form.value.allDay } });
 }, { failed: 'It was not saved.', inline: true });
 
 async function save() {
