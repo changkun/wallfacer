@@ -210,7 +210,8 @@ changed, the whole of the work was not checked. Work without a changed file has 
 
 **Kept short**: at most 12 requirements of 200 characters and 2 KB for each output. Only the last evidence is
 kept, in the data of the task. An entry that a turn has left as it was although it has changed files says "before
-the last change". The task has the numbers only (`Evidence{Shown, NotChecked, Nothing}`). It stays on this computer, because
+the last change", counts as not checked, and is asked for with what is missing. The file of the agent has `"old": true`
+there until it has checked it again. Commits of the base branch that came in without a conflict change nothing in this. The task has the numbers only (`Evidence{Shown, NotChecked, Nothing}`). It stays on this computer, because
 a picture can show anything.
 
 It is the word of the agent, and the screen does not call it more. Wallfacer vouches for its hook runs.

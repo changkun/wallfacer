@@ -140,7 +140,8 @@ func TestEdge_EvidenceInAnAnswer(t *testing.T) {
 	})
 }
 
-// TestEdge_EvidenceGetsOld has an agent change files after it has shown something.
+// TestEdge_EvidenceGetsOld has an agent change files after it has shown something. It is asked to
+// check again what it has left as it was, does so the first time, and the command prints the same.
 func TestEdge_EvidenceGetsOld(t *testing.T) {
 	t.Parallel()
 	const both = `{"requirements": [{"says": "It is dark", "by": "test", "run": "check", "after": "ok"}, {"says": "It is fast", "by": "output", "run": "time it", "after": "1 s"}]}`
@@ -148,6 +149,9 @@ func TestEdge_EvidenceGetsOld(t *testing.T) {
 		showing("dark", both, map[string]string{"theme.css": "dark"}),
 		says("I only looked."),
 		showing("darker", strings.Replace(both, "1 s", "2 s", 1), map[string]string{"theme.css": "darker"}),
+		showing("It is still dark.", strings.Replace(both, "1 s", "2 s", 1), nil),
+		showing("black", strings.Replace(both, "1 s", "3 s", 1), map[string]string{"theme.css": "black"}),
+		says("I do not know."),
 		held(showing("", "", map[string]string{"theme.css": "darkest"})),
 	}}))
 	task := b.run(b.addTask(store.TaskStatusInProgress, store.TaskCreateOptions{}))
@@ -156,17 +160,62 @@ func TestEdge_EvidenceGetsOld(t *testing.T) {
 		t.Errorf("after a turn that changed nothing, %q is stored, want %q", got, want)
 	}
 	task = b.tell(task, "darker")
-	if got, want := b.evidenceOf(task), "test: It is dark (old)\noutput: It is fast\n"; got != want {
-		t.Errorf("after a change %q is stored, want %q", got, want)
+	if asked := b.told(3); !strings.Contains(asked, asksForEvidence) || !strings.Contains(asked, "- It is dark: The files have changed since it was checked.") || strings.Contains(asked, "It is fast") {
+		t.Errorf("the agent is asked %q, want for what is old alone", asked)
+	}
+	if got, want := b.evidenceOf(task), "test: It is dark\noutput: It is fast\n"; got != want || task.Evidence != (evidence.Count{Shown: 2}) {
+		t.Errorf("after it was checked again %q is stored and counted %+v, want %q", got, task.Evidence, want)
+	}
+	task = b.tell(task, "black")
+	if got, want := b.evidenceOf(task), "test: It is dark (old)\noutput: It is fast\n"; got != want || task.Evidence != (evidence.Count{Shown: 1, NotChecked: 1}) {
+		t.Errorf("after a change %q is stored and counted %+v, want %q", got, task.Evidence, want)
+	}
+	if file := readFile(filepath.Join(b.taskDir(task), "evidence", "evidence.json")); strings.Count(file, `"old": true`) != 1 {
+		t.Errorf("the agent finds %q, want a mark at what is old", file)
 	}
 
 	b.say(task, "darkest")
-	runner.WaitUntil(t, "the agent works", func() bool { return len(b.taskLaunches()) == 4 })
+	runner.WaitUntil(t, "the agent works", func() bool { return len(b.taskLaunches()) == 7 })
 	writeFile(t, filepath.Join(task.WorktreePaths[b.cfg.Workspaces[0]], "theme.css"), "half")
 	b.StopAgents(task.ID)
 	b.settle()
 	if got, want := b.evidenceOf(task), "test: It is dark (old)\noutput: It is fast (old)\n"; got != want {
 		t.Errorf("after a turn that was stopped %q is stored, want %q", got, want)
+	}
+}
+
+// TestEdge_EvidenceOfWorkThatWasRebased has an agent bring in what others have merged. That is no
+// change of its work unless there is a conflict.
+func TestEdge_EvidenceOfWorkThatWasRebased(t *testing.T) {
+	t.Parallel()
+	for name, conflicts := range map[string]bool{"in another file": false, "in the same file too": true} {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+			repo := runner.NewRepo(t)
+			b := newBench(t, []string{repo}, nil)
+			rebases := says("It is on main now.")
+			rebases.Mute, rebases.Git = true, [][]string{{"add", "-A"}, {"commit", "-qm", "dark"}, {"rebase", "-q", "-X", "theirs", "main"}}
+			b.follow(among(rule{Match: "", Replies: []reply{showing("dark", someEvidence, map[string]string{"theme.css": "dark"}), rebases, says("I do not know.")}}))
+			task := b.run(b.addTask(store.TaskStatusInProgress, store.TaskCreateOptions{}))
+			writeFile(t, filepath.Join(repo, "other.css"), "light")
+			if conflicts {
+				writeFile(t, filepath.Join(repo, "theme.css"), "light")
+			}
+			git(t, repo, "add", "-A")
+			git(t, repo, "commit", "-qm", "light")
+
+			want, turns := evidence.Count{Shown: 1}, 2
+			if conflicts {
+				want, turns = evidence.Count{NotChecked: 1}, 3
+			}
+			task = b.tell(task, "rebase it")
+			if git(t, task.WorktreePaths[repo], "log", "-1", "--format=%s", "HEAD~1") != "light" {
+				t.Fatal("the work is not on what others have merged")
+			}
+			if n := len(b.taskLaunches()); task.Evidence != want || n != turns {
+				t.Errorf("counted %+v after %d turns, want %+v after %d", task.Evidence, n, want, turns)
+			}
+		})
 	}
 }
 
@@ -183,6 +232,11 @@ func TestEdge_EvidenceAfterACrash(t *testing.T) {
 	b.RecoverOrphanedTasks(t.Context(), b.store)
 	if got := b.evidenceOf(task); got != "output: It works (old)\n" || exists(filepath.Dir(picture)) {
 		t.Errorf("stored is %q, and the picture is in the work: %v", got, exists(picture))
+	}
+	b.follow(among(rule{Match: "", Replies: []reply{says("What was I doing?")}}))
+	b.tell(task, "go on")
+	if file := readFile(filepath.Join(b.taskDir(task), "evidence", "evidence.json")); !strings.Contains(file, `"old": true`) {
+		t.Errorf("the agent finds %q, want a mark at what is old", file)
 	}
 }
 

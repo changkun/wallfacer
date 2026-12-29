@@ -356,6 +356,8 @@ func submitsFinishedWork(t *testing.T, session string) {
 // it and the notice say why, and only the person can accept it.
 func TestAutomation_LeavesWhatWasNotCheckedToThePerson(t *testing.T) {
 	shown := evidence.Entry{Given: 1, Says: "It parses", By: evidence.Output, Run: "tally parse", After: "ok"}
+	old := shown
+	old.Old = true
 	waits(t, func(t *testing.T, a *api, told func() []notice.Notice) {
 		wantReply(t, a.do(http.MethodPut, "/automation", `{"autosubmit":true}`), http.StatusOK, "")
 		repo := newRepo(t)
@@ -366,6 +368,7 @@ func TestAutomation_LeavesWhatWasNotCheckedToThePerson(t *testing.T) {
 		}{
 			"all of it":            {"It parses", []evidence.Entry{shown}, evidence.Count{Shown: 1}},
 			"not what it found":    {"It parses", []evidence.Entry{shown, {Says: "It is fast", By: evidence.None}}, evidence.Count{Shown: 1, NotChecked: 1}},
+			"before a change":      {"It parses", []evidence.Entry{old}, evidence.Count{NotChecked: 1}},
 			"nothing of its agent": {"It parses\nIt is fast", nil, evidence.Count{NotChecked: 2}},
 			"nothing at all":       {"", nil, evidence.Count{Nothing: true}},
 		} {
