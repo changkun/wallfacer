@@ -44,7 +44,7 @@ async function choose(way: Beginning) {
 </script>
 
 <template>
-  <ValuePanel v-model:open="open" label="Schedule" icon="calendar" :text="text" :usual="begin === 'later'">
+  <ValuePanel v-model:open="open" label="Schedule" words :text="text">
     <div class="schedule-field">
       <div v-if="ways.length > 1" class="schedule-field__ways" role="group" aria-label="Start">
         <button v-for="way in ways" :key="way" type="button" :aria-pressed="begin === way" :disabled="way === 'now' && blocked" :title="way === 'now' && blocked ? 'Blocked' : undefined" @click="choose(way)">

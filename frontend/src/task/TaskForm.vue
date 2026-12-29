@@ -1,12 +1,12 @@
 <script setup lang="ts">
-// Everything that can be set for a task, for a new one and for one in the backlog. What is
-// to be done is the window; the rest is one line under it.
+// Everything that can be set for a task, for a new one and for one in the backlog: a sheet with the
+// text, under it a row for each thing that is set, and one line at the foot (styles/sheet.css).
 import { computed, ref } from 'vue';
+import { USUAL } from '../agents/definitions';
 import type { AttachedFile } from '../api/types';
 import FilesField from '../attachments/FilesField.vue';
 import { fileOf, unsent } from '../attachments/files';
 import { fileSource } from '../chat/mentions';
-import { PHONE, useMedia } from '../lib/useSize';
 import ModelField from '../models/ModelField.vue';
 import { chosenModel } from '../models/models';
 import ProjectSelect from '../projects/ProjectSelect.vue';
@@ -16,13 +16,12 @@ import { useConfigStore } from '../stores/config';
 import { useOpenWorkspaceStore } from '../stores/openWorkspace';
 import { useTaskStore } from '../stores/tasks';
 import type { MenuItem } from '../ui/AppMenu.vue';
-import AtFoot from '../ui/AtFoot.vue';
 import { isSubmit } from '../ui/shortcuts';
 import BudgetField from './BudgetField.vue';
 import DependencyPicker from './DependencyPicker.vue';
 import IssueLine from './IssueLine.vue';
 import IssuePicker from './IssuePicker.vue';
-import OptionLine from './OptionLine.vue';
+import OptionRows from './OptionRows.vue';
 import { useOptions } from './options';
 import { taskTexts } from './readyTexts';
 import RequirementsField from './RequirementsField.vue';
@@ -38,8 +37,8 @@ const props = defineProps<{
   taskId?: string;
   /** It is a routine, which always repeats. One that exists keeps its workflow and its tags. */
   routine?: boolean;
-  /** On a phone the prompt is written at the foot of the window, with what is in the slot `send`. */
-  atFoot?: boolean;
+  /** It is put on the schedule, so it has a time. */
+  timed?: boolean;
 }>();
 const emit = defineEmits<{ submit: [] }>();
 
@@ -50,7 +49,7 @@ const projects = useProjectsStore();
 const ways = computed((): Beginning[] => {
   if (props.routine) return ['repeat'];
   if (props.taskId) return ['later', 'at'];
-  return form.value.about ? ['later', 'now', 'at'] : ['later', 'now', 'at', 'repeat'];
+  return [...(props.timed ? [] : ['later', 'now'] as const), 'at', ...(form.value.about ? [] : ['repeat'] as const)];
 });
 const tasks = useTaskStore();
 const blocked = computed(() => isBlocked(form.value, tasks.find));
@@ -79,6 +78,12 @@ const chosen = computed({
   set: (model) => Object.assign(form.value, { model, harness: '' }),
 });
 const kept = computed(() => (props.routine && props.taskId ? 'This cannot be changed for a routine that exists' : undefined));
+const usual = computed(() => workspace.state?.workspace.workflow || USUAL);
+/** The one that the workspace has for new tasks is not named. */
+const workflow = computed({
+  get: () => (form.value.workflow === usual.value ? '' : form.value.workflow),
+  set: (to) => { form.value.workflow = props.taskId ? to || usual.value : to; },
+});
 const options = useOptions(() => {
   const { tags, dependsOn, criteria, minutes, cost } = form.value;
   return {
@@ -86,6 +91,7 @@ const options = useOptions(() => {
     ...(repeats.value ? {} : { blockers: dependsOn.length > 0 }),
     criteria: !!criteria,
     budget: !!(minutes || cost),
+    ...(!kept.value || workflow.value ? { workflow: !!workflow.value } : {}),
   };
 });
 
@@ -93,9 +99,16 @@ const options = useOptions(() => {
 const had = new Set(form.value.files.map((f) => f.id));
 const fileAt = (file: AttachedFile) => (props.taskId && had.has(file.id) ? fileOf(`/tasks/${props.taskId}`, file) : unsent(file));
 
-const FROM_ISSUE: MenuItem[] = [{ id: 'issue', label: 'Issue…', icon: 'issue' }];
+const ISSUE = 'issue';
 const issues = ref<InstanceType<typeof IssuePicker> | null>(null);
-const phone = useMedia(PHONE);
+const adds = computed((): MenuItem[] => [
+  ...(fromIssue.value ? [{ id: ISSUE, label: 'Issue…', icon: 'issue' } as const] : []),
+  ...options.more.map((option, i) => ({ ...option, separated: !i })),
+]);
+function add(what: string) {
+  if (what === ISSUE) issues.value?.show();
+  else options.open[what as keyof typeof options.open] = true;
+}
 const prompt = ref<InstanceType<typeof FilesField> | null>(null);
 defineExpose({
   focus: () => prompt.value?.focus(),
@@ -112,34 +125,30 @@ function onKeydown(e: KeyboardEvent) {
 </script>
 
 <template>
-  <div class="task-form" :class="{ 'task-form--foot': phone && atFoot }" @keydown="onKeydown">
-    <AtFoot v-slot="{ there }" :stays="!atFoot">
-      <slot v-if="there" name="error" />
-      <FilesField
-        ref="prompt" v-model="form.prompt" v-model:files="form.files" bare quiet :at="fileAt" :rows="there ? 3 : 6" label="Prompt" placeholder="Describe the task"
-        :sources="[fileSource, taskTexts]" :more="there && fromIssue ? FROM_ISSUE : []" @attach="issues?.show()"
-      >
-        <template v-if="there && splits" #with><SplitChoice v-model="form.split" :into="splits" /></template>
-        <template #default>
+  <div class="task-form" @keydown="onKeydown">
+    <FilesField
+      ref="prompt" v-model="form.prompt" v-model:files="form.files" sheet :at="fileAt" :rows="3" label="Prompt" placeholder="Describe the task"
+      :sources="[fileSource, taskTexts]" :more="adds" @attach="add"
+    >
+      <template #rows>
+        <OptionRows>
+          <slot name="who" />
+          <ProjectSelect v-if="projects.several && (routine || !taskId)" v-model="form.project" row />
+          <IssueLine v-if="form.about?.kind === 'issue'" v-model="form.about" />
           <IssuePicker v-if="fromIssue" ref="issues" v-model:about="form.about" v-model:prompt="form.prompt" />
-          <SplitChoice v-if="!there && splits" v-model="form.split" :into="splits" class="task-form__split" />
-          <slot v-if="there" name="send" />
-        </template>
-      </FilesField>
-    </AtFoot>
-    <IssueLine v-if="form.about?.kind === 'issue'" v-model="form.about" />
-    <RequirementsField v-if="options.shows('criteria')" v-model="form.criteria" v-model:open="options.open.criteria" :sources="[fileSource]" />
-
-    <OptionLine :options="options">
-      <slot name="who" />
-      <ProjectSelect v-if="projects.several && (routine || !taskId)" v-model="form.project" inline />
-      <WorkflowField v-model="form.workflow" inline :disabled="!!kept" :title="kept" />
-      <ModelField v-model="chosen" inline label="Model" :rules="rules.here" />
+          <SplitChoice v-if="splits" v-model="form.split" :into="splits" />
+          <RequirementsField v-if="options.shows('criteria')" v-model="form.criteria" v-model:open="options.open.criteria" :sources="[fileSource]" />
+          <WorkflowField v-if="options.shows('workflow')" v-model="workflow" v-model:open="options.open.workflow" row :disabled="!!kept" :title="kept" />
+          <TagField v-if="options.shows('tags')" v-model="form.tags" v-model:open="options.open.tags" :disabled="!!kept" :title="kept" />
+          <DependencyPicker v-if="options.shows('blockers')" v-model="form.dependsOn" v-model:open="options.open.blockers" :not="taskId" />
+          <BudgetField v-if="options.shows('budget')" v-model:minutes="form.minutes" v-model:cost="form.cost" v-model:open="options.open.budget" />
+        </OptionRows>
+        <slot name="error" />
+      </template>
+      <ModelField v-model="chosen" label="Model" :rules="rules.here" />
       <ScheduleField v-model:begin="begin" v-model:at="form.at" v-model:daily="form.daily" v-model:every="form.every" :ways="ways" :blocked="blocked" />
-      <TagField v-if="options.shows('tags')" v-model="form.tags" v-model:open="options.open.tags" :disabled="!!kept" :title="kept" />
-      <DependencyPicker v-if="options.shows('blockers')" v-model="form.dependsOn" v-model:open="options.open.blockers" :not="taskId" />
-      <BudgetField v-if="options.shows('budget')" v-model:minutes="form.minutes" v-model:cost="form.cost" v-model:open="options.open.budget" />
-    </OptionLine>
+      <slot name="send" />
+    </FilesField>
   </div>
 </template>
 

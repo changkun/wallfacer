@@ -5,16 +5,15 @@ import { PHONE, useMedia } from '../lib/useSize';
 import AppIcon from './AppIcon.vue';
 import AtFoot from './AtFoot.vue';
 import { oneThing } from './bar';
-import type { IconName } from './icons';
 
-withDefaults(defineProps<{ label: string; icon?: IconName }>(), { icon: 'add' });
+defineProps<{ label: string }>();
 defineEmits<{ press: [] }>();
 const phone = useMedia(PHONE);
 </script>
 
 <template>
   <AtFoot v-if="phone && !oneThing" as="button">
-    <button type="button" class="foot-button" :aria-label="label" :title="label" @click="$emit('press')"><AppIcon :name="icon" :size="22" /></button>
+    <button type="button" class="foot-button" :aria-label="label" :title="label" @click="$emit('press')"><AppIcon name="add" :size="22" /></button>
   </AtFoot>
   <slot v-else-if="!phone" />
 </template>

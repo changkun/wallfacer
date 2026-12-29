@@ -333,10 +333,10 @@ describe('what a component may set by itself', () => {
   });
 
   // On a phone a small control is drawn lower than a finger needs, and is pressed around it too.
-  it('buttons, tabs and segments are drawn lower than a finger needs, and pressed 40px high', () => {
+  it('buttons, tabs and segments are drawn lower than a finger needs, and pressed 44px high', () => {
     const phone = (css: string) => [...css.replace(/\/\*[\s\S]*?\*\//g, '').matchAll(/@media \(max-width: 860px\) \{([\s\S]*?\n)\}/g)].map((m) => m[1]!).join('\n');
     const tokens = Object.assign({}, ...blocks(phone(tokensCss)).map((b) => b.tokens)) as Record<string, string>;
-    expect([tokens['--h-control-sm'], tokens['--h-button'], tokens['--touch']]).toEqual(['30px', '36px', '40px']);
+    expect([tokens['--h-control-sm'], tokens['--h-button'], tokens['--touch']]).toEqual(['34px', '38px', '44px']);
 
     const css = read('src/styles/primitives.css').replace(/\/\*[\s\S]*?\*\//g, '');
     const small = ':is(.btn, .tab, .seg-btn)::after';
@@ -506,9 +506,8 @@ describe('what a component may set by itself', () => {
     expect(rules.find(({ at }) => at === 'WeekView.vue .week__title--one')!.does).toMatch(/text-overflow: ellipsis;\s+white-space: nowrap;/);
   });
 
-  it('two lines of the options of a task leave each other the room of a finger, and its schedule has rows for one', () => {
-    const onPhone = read('src/task/OptionLine.vue').split('@media (max-width: 860px) {')[1]!;
-    expect(onPhone).toMatch(/\.option-line \{\s*row-gap: calc\(var\(--touch\) - var\(--h-control-sm\)\);/);
+  it('what is set for a task has rows for a finger, and so has its schedule', () => {
+    expect(rules.find(({ at }) => at === 'sheet.css .option')!.does).toContain('min-height: var(--h-control);');
     expect(rules.find(({ at }) => at === 'ScheduleField.vue .schedule-field__ways > button')!.does).toContain('var(--touch)');
   });
 

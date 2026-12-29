@@ -14,6 +14,7 @@ import { useFootPlace } from './foot';
 import FootPlace from './FootPlace.vue';
 import { dialogUnder, isReplaced, useLayer } from './layers';
 import { vFade } from './motion';
+import { useKeyboard } from '../lib/keyboard';
 import { useMedia } from '../lib/useSize';
 
 const props = withDefaults(defineProps<{
@@ -24,6 +25,8 @@ const props = withDefaults(defineProps<{
   size?: 'small' | 'wide' | 'full';
   /** A wide one that is a sheet on a phone, and not the whole window. */
   sheet?: boolean;
+  /** One sheet on which the person writes: the field in it has the line at the foot. */
+  paper?: boolean;
   /** The content reaches the edges and scrolls by itself. */
   flush?: boolean;
   beforeClose?: () => boolean | Promise<boolean>;
@@ -36,6 +39,9 @@ const { foot, room } = useFootPlace();
 const panel = ref<HTMLElement | null>(null);
 const titleId = useId();
 const small = useMedia('(max-width: 720px)');
+/** What the keyboard of a phone covers of the sheet, whose line at the foot stands above it. */
+const { up, covers } = useKeyboard();
+const seen = computed(() => (props.paper && up.value ? { '--covered': `${covers.value}px`, '--foot-room': '0px' } : undefined));
 const isPage = computed(() => props.size === 'full' && small.value);
 
 async function close() {
@@ -53,9 +59,9 @@ defineExpose({ close });
 <template>
   <Teleport to="body">
     <!-- mousedown, not click: a text selection that ends on the backdrop is no wish to leave. -->
-    <div v-if="open" v-fade class="app-dialog modal-overlay" :class="{ 'is-replaced': replaced, 'is-second': second }" @mousedown.self="close">
+    <div v-if="open" v-fade class="app-dialog modal-overlay" :class="{ 'is-replaced': replaced, 'is-second': second }" :style="seen" @mousedown.self="close">
       <div
-        ref="panel" class="dialog" :class="[`app-dialog--${size}`, { 'is-sheet': sheet || size === 'small' }]" :style="room"
+        ref="panel" class="dialog" :class="[`app-dialog--${size}`, { 'is-sheet': sheet || size === 'small', 'is-paper': paper }]" :style="room"
         role="dialog" aria-modal="true" :aria-labelledby="titleId" tabindex="-1"
       >
         <header class="dialog-head">
@@ -71,7 +77,7 @@ defineExpose({ close });
           </div>
         </header>
         <slot name="tabs" />
-        <div class="dialog-body" :class="{ 'app-dialog__flush': flush }"><slot /></div>
+        <div class="dialog-body" :class="{ 'app-dialog__flush': flush, 'app-dialog__paper': paper }"><slot /></div>
         <footer v-if="$slots.foot" class="dialog-foot"><slot name="foot" /></footer>
         <FootPlace :of="foot" />
       </div>
@@ -119,6 +125,15 @@ defineExpose({ close });
   padding: 0;
   overflow: hidden;
 }
+.app-dialog__paper {
+  --sheet-side: 20px;
+  display: flex;
+  flex-direction: column;
+  padding: 0 var(--sheet-side);
+}
+.is-paper {
+  min-height: min(440px, 88vh);
+}
 @media (max-width: 720px) {
   .app-dialog {
     padding: 0;
@@ -137,10 +152,17 @@ defineExpose({ close });
     /* A browser that cuts at round corners draws the frost at the foot without its fade, over the last line. */
     overflow: visible;
   }
+  .app-dialog:has(> .is-paper) {
+    padding-bottom: var(--covered, 0px);
+  }
+  .is-paper {
+    min-height: min(380px, 94dvh - var(--covered, 0px));
+    max-height: calc(94dvh - var(--covered, 0px));
+  }
 }
 @media (max-width: 860px) {
   .app-dialog .dialog-foot,
-  .app-dialog .dialog-body:not(.app-dialog__flush, :has(+ .dialog-foot)) {
+  .app-dialog .dialog-body:not(.app-dialog__flush, .app-dialog__paper, :has(+ .dialog-foot)) {
     padding-bottom: calc(16px + var(--foot-room));
   }
 }

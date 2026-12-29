@@ -129,7 +129,7 @@ function decide(take: boolean) {
 .problem__title {
   margin: 0;
   color: var(--ink);
-  font-size: var(--fs-md);
+  font-size: var(--fs-base);
   font-weight: var(--fw-medium);
   line-height: 1.4;
 }

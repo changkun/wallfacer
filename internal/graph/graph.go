@@ -1,8 +1,7 @@
 // SPDX-FileCopyrightText: 2026 Changkun Ou
 // SPDX-License-Identifier: MIT
 
-// Package graph builds the graph of specs and tasks that the map of the plan draws
-// and acts on. It holds pure functions of a spec tree and the list of tasks, and
+// Package graph builds the graph of specs and tasks that the map of the plan shows. It holds pure functions of a spec tree and the list of tasks, and
 // neither reads nor changes the store.
 package graph
 
@@ -42,40 +41,20 @@ const (
 	EdgeTaskDep EdgeKind = "task_dep"
 )
 
-// Action names the inline operations the Map may offer on a node. Each one only
-// *reports* what the existing transition / task APIs already allow — the graph
-// never introduces a new lifecycle transition.
-// Action names mirror the verbs the spec-transition API (POST
-// …/specs/transition) and the task routes already accept, so the client can
-// fire a node action without translating. The graph only *reports* which are
-// legal for a node's current state; the server still enforces them.
-const (
-	ActionDispatch      = "dispatch"       // validated, undispatched leaf spec → board
-	ActionUndispatch    = "undispatch"     // dispatched spec → cancel its task + clear link
-	ActionValidate      = "validate"       // drafted spec → validated
-	ActionUnstale       = "unstale"        // stale spec → drafted/validated
-	ActionForceComplete = "force-complete" // testing spec → complete (skip the drift gate)
-	ActionUnarchive     = "unarchive"      // archived spec → drafted
-	ActionStart         = "start"          // ready (unblocked) backlog task → in_progress
-)
-
 // Node is one vertex of the unified graph.
 //
 //ts:export GraphNode
 type Node struct {
-	ID               string   `json:"id"`                  // "spec:<path>" or "task:<uuid>"; see SpecID
-	Kind             NodeKind `json:"kind"`                // spec | task
-	Label            string   `json:"label"`               // display label
-	Status           string   `json:"status"`              // spec lifecycle or task status
-	Ref              string   `json:"ref"`                 // spec path or task id, for deep-jumps + actions
-	Workspace        string   `json:"workspace,omitempty"` // the folder that the path of a spec is relative to
-	Depth            int      `json:"depth"`               // tree depth hint (specs); 0 for tasks
-	Archived         bool     `json:"archived,omitzero"`   // in the graph only because the archive was asked for
-	AvailableActions []string `json:"available_actions,omitempty"`
+	ID        string   `json:"id"`                  // "spec:<path>" or "task:<uuid>"; see SpecID
+	Kind      NodeKind `json:"kind"`                // spec | task
+	Label     string   `json:"label"`               // display label
+	Status    string   `json:"status"`              // spec lifecycle or task status
+	Ref       string   `json:"ref"`                 // spec path or task id, which its page is opened with
+	Workspace string   `json:"workspace,omitempty"` // the folder that the path of a spec is relative to
+	Archived  bool     `json:"archived,omitzero"`   // in the graph only because the archive was asked for
 }
 
-// Edge is one directed relationship; direction is prerequisite → dependent so a
-// longest-path walk follows the flow of work.
+// Edge is one directed relationship, from what comes first to what depends on it.
 //
 //ts:export GraphEdge
 type Edge struct {
@@ -88,10 +67,9 @@ type Edge struct {
 //
 //ts:export
 type Graph struct {
-	Nodes        []Node   `json:"nodes"`
-	Edges        []Edge   `json:"edges"`
-	CriticalPath []string `json:"critical_path"` // longest dependency chain of open work (node IDs)
-	Blocked      []string `json:"blocked"`       // node IDs whose prerequisites are unmet
+	Nodes   []Node   `json:"nodes"`
+	Edges   []Edge   `json:"edges"`
+	Blocked []string `json:"blocked"` // node IDs whose prerequisites are unmet
 }
 
 // SpecID returns the node ID of the spec at path. Where several folders have a
@@ -107,7 +85,7 @@ func TaskID(id string) string { return "task:" + id }
 // (matching the Map's "Show archived" toggle). Free-form doc nodes (no
 // lifecycle, no edges) are always excluded from the graph.
 func Build(specs []spec.NodeResponse, tasks []store.Task, includeArchived bool) Graph {
-	g := Graph{Nodes: []Node{}, Edges: []Edge{}, CriticalPath: []string{}, Blocked: []string{}}
+	g := Graph{Nodes: []Node{}, Edges: []Edge{}, Blocked: []string{}}
 
 	// Readiness is computed over the FULL task set, independent of which nodes
 	// are displayed: a prerequisite that is done-and-archived must still count
@@ -147,23 +125,18 @@ func Build(specs []spec.NodeResponse, tasks []store.Task, includeArchived bool) 
 		return SpecID(path)
 	}
 
-	open := map[string]bool{} // the nodes that something can still wait for
 	for _, n := range specs {
 		s := n.Spec
 		id := specID(n.Workspace, n.Path)
-		node := Node{
-			ID:               id,
-			Kind:             NodeSpec,
-			Label:            specLabel(n),
-			Status:           string(s.Status),
-			Ref:              n.Path,
-			Workspace:        n.Workspace,
-			Depth:            n.Depth,
-			Archived:         s.Status == spec.StatusArchived,
-			AvailableActions: specActions(s, n.IsLeaf),
-		}
-		g.Nodes = append(g.Nodes, node)
-		open[id] = s.Status != spec.StatusComplete && !node.Archived
+		g.Nodes = append(g.Nodes, Node{
+			ID:        id,
+			Kind:      NodeSpec,
+			Label:     specLabel(n),
+			Status:    string(s.Status),
+			Ref:       n.Path,
+			Workspace: n.Workspace,
+			Archived:  s.Status == spec.StatusArchived,
+		})
 
 		// containment: parent → each child spec present in the set.
 		for _, child := range n.Children {
@@ -190,7 +163,7 @@ func Build(specs []spec.NodeResponse, tasks []store.Task, includeArchived bool) 
 		}
 	}
 
-	// --- task nodes + task_dep edges + blocked set + start action ---
+	// --- task nodes + task_dep edges + blocked set ---
 	// Iterate the original slice (not the map) for deterministic ordering.
 	for _, t := range tasks {
 		if t.Archived && !includeArchived {
@@ -209,72 +182,19 @@ func Build(specs []spec.NodeResponse, tasks []store.Task, includeArchived bool) 
 			}
 		}
 
-		node := Node{
+		g.Nodes = append(g.Nodes, Node{
 			ID:       id,
 			Kind:     NodeTask,
 			Label:    t.Label(),
 			Status:   string(t.Status),
 			Ref:      tid,
 			Archived: t.Archived,
-		}
+		})
 		if t.Status == store.TaskStatusBacklog && blocked {
 			g.Blocked = append(g.Blocked, id)
 		}
-		// Start action: a ready (unblocked) backlog task can be promoted.
-		// A routine stays in the backlog and makes tasks of its own.
-		if t.Status == store.TaskStatusBacklog && !blocked && !t.IsRoutine() {
-			node.AvailableActions = append(node.AvailableActions, ActionStart)
-		}
-		g.Nodes = append(g.Nodes, node)
-		open[id] = !t.HasLanded() && t.Status != store.TaskStatusCancelled && !t.Archived
 	}
-
-	g.CriticalPath = criticalPath(slices.DeleteFunc(slices.Clone(g.Nodes), func(n Node) bool { return !open[n.ID] }), g.Edges)
 	return g
-}
-
-// specActions returns the coordination-flow verbs legal for a spec in its
-// current state: the forward path (validate → dispatch → run → complete) plus
-// its reversals (undispatch, unstale, unarchive). Each verb that maps to a
-// lifecycle edge is checked against the canonical spec.StatusMachine so the
-// graph never drifts from the lifecycle; dispatch/undispatch (which create or
-// cancel a task without changing the spec's own status) are gated on the
-// leaf/dispatched flags, mirroring internal/handler/specs_dispatch.go.
-//
-// Maintenance verbs (mark-stale, archive) are intentionally omitted from the
-// inline menu — they stay available via Plan and the transition API — to keep
-// the node menu focused on the pipeline flow.
-func specActions(s spec.Spec, isLeaf bool) []string {
-	can := func(to spec.Status) bool { return spec.StatusMachine.CanTransition(s.Status, to) }
-	dispatched := s.DispatchedTaskID != nil
-
-	var a []string
-	switch s.Status {
-	case spec.StatusDrafted:
-		if can(spec.StatusValidated) {
-			a = append(a, ActionValidate)
-		}
-	case spec.StatusValidated:
-		switch {
-		case dispatched:
-			a = append(a, ActionUndispatch)
-		case isLeaf:
-			a = append(a, ActionDispatch)
-		}
-	case spec.StatusTesting:
-		if can(spec.StatusComplete) {
-			a = append(a, ActionForceComplete)
-		}
-	case spec.StatusStale:
-		if can(spec.StatusValidated) || can(spec.StatusDrafted) {
-			a = append(a, ActionUnstale)
-		}
-	case spec.StatusArchived:
-		if can(spec.StatusDrafted) {
-			a = append(a, ActionUnarchive)
-		}
-	}
-	return a
 }
 
 // specLabel prefers the spec title, falling back to the path so a titleless
@@ -284,80 +204,4 @@ func specLabel(n spec.NodeResponse) string {
 		return n.Spec.Title
 	}
 	return n.Path
-}
-
-// criticalPath returns the longest directed chain (as a node-ID sequence)
-// along *dependency* edges across the combined spec+task DAG. Containment is
-// organizational, not work-ordering, so it is excluded — otherwise a spec with
-// many independent children would report a spurious chain through them. Edges
-// referencing absent nodes are ignored: nodes is without the finished ones, for
-// which nothing waits, and they take their chain apart. Cycles (which should not
-// occur in a well-formed tree) are guarded so the walk always terminates. A path
-// of fewer than two nodes is reported as empty, since a single node is not a
-// chain.
-func criticalPath(nodes []Node, edges []Edge) []string {
-	present := make(map[string]bool, len(nodes))
-	for _, n := range nodes {
-		present[n.ID] = true
-	}
-	adj := make(map[string][]string)
-	for _, e := range edges {
-		if e.Kind == EdgeContainment {
-			continue // organizational, not a work-ordering hop
-		}
-		if present[e.From] && present[e.To] {
-			adj[e.From] = append(adj[e.From], e.To)
-		}
-	}
-
-	type result struct {
-		length int
-		next   string
-	}
-	memo := make(map[string]result)
-	onStack := make(map[string]bool)
-
-	var walk func(id string) result
-	walk = func(id string) result {
-		if r, ok := memo[id]; ok {
-			return r
-		}
-		if onStack[id] {
-			return result{0, ""} // cycle guard
-		}
-		onStack[id] = true
-		best := result{0, ""}
-		for _, nx := range adj[id] {
-			r := walk(nx)
-			if r.length+1 > best.length {
-				best = result{r.length + 1, nx}
-			}
-		}
-		onStack[id] = false
-		memo[id] = best
-		return best
-	}
-
-	bestStart, bestLen := "", -1
-	for _, n := range nodes {
-		if r := walk(n.ID); r.length > bestLen {
-			bestLen, bestStart = r.length, n.ID
-		}
-	}
-	if bestStart == "" {
-		return []string{}
-	}
-	path := []string{bestStart}
-	for cur := bestStart; ; {
-		r := memo[cur]
-		if r.next == "" {
-			break
-		}
-		path = append(path, r.next)
-		cur = r.next
-	}
-	if len(path) < 2 {
-		return []string{}
-	}
-	return path
 }

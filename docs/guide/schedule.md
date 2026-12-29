@@ -26,16 +26,16 @@ To be told of this once a day, together with the number of your events, switch o
 
 ## Adding something
 
-Press **New**, enter a title and say when. The type is at the top:
+Press **New** and choose the type at the top:
 
 | Choice | What it adds |
 |---|---|
-| **Event** | Something that takes place. It can have [automations](#what-happens-at-an-event), such as a reminder, a brief before it or a task that starts when it begins. |
-| **Task** | A task on the [board](board.md) that an agent starts at that time. With **Repeat** set to **Daily** it is a [routine](routines.md), which makes a new task each time, from now on. |
+| **Event** | Something that takes place, with a title and a time. It can have [automations](#what-happens-at-an-event), such as a reminder, a brief before it or a task that starts when it begins. |
+| **Task** | A task on the [board](board.md) that an agent starts at a time. The form is that of a [new task](board.md#writing-a-task), with **Schedule** set to the time of the event. With **Repeat** there it is a [routine](routines.md), which makes a new task each time, from now on. |
 
 A task starts at its time without the switch **Start** of the [automation](automation.md), and so do the tasks of a routine. If Wallfacer was not running then, the task starts up to twelve hours late. After that it stays in the backlog, and its card says so.
 
-Everything else is in one line below, where each control shows its value: **Automation**, **Reminder**, **Repeat**, **Calendar**, and for a task its workflow. **+** adds a location or a description.
+Everything else of an event is a row under its title: **Repeat**, **Calendar**, **Reminder** and **Automation**. **+** adds a location or a description.
 
 What you add is shown on its day: the agenda goes on as far as that, and for a day that it does not reach the week opens.
 

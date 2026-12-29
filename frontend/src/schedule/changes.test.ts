@@ -52,7 +52,7 @@ test('while only the own calendar can be written to, there is none to choose', a
 test('an event goes into the calendar that was chosen, and the choice is remembered', async () => {
   const { server } = await open();
   await add('Dentist');
-  expect(chosen()).toBe('Wallfacer');
+  expect(chosen()).toBe('CalendarWallfacer');
   await press('Calendar', dialog());
   expect([...document.querySelectorAll('[role="option"]')].map(wordsOf)).toEqual(['Wallfacer Only on this computer', 'Private ana@example.com']);
   await press(/^Private/);
@@ -62,7 +62,7 @@ test('an event goes into the calendar that was chosen, and the choice is remembe
   expect(server.sent('PUT /api/schedule/plan')).toEqual([{ calendar: PRIVATE.id, uid: 'new@google.com', workspace: 'one', all_day: false, remind: 10 }]);
 
   await add('Lunch');
-  expect(chosen()).toBe('Private');
+  expect(chosen()).toBe('CalendarPrivate');
   await press('Task');
   expect(() => control('Calendar', dialog())).toThrow();
 });
@@ -75,7 +75,7 @@ test('a calendar that is not there any more is not chosen', async () => {
   document.body.replaceChildren();
   await open([], {}, [OWN, { ...PRIVATE, id: 'b/other', name: 'Other' }]);
   await press('New event');
-  expect(chosen()).toBe('Wallfacer');
+  expect(chosen()).toBe('CalendarWallfacer');
 });
 
 test('an event that the schedule does not show yet says so', async () => {

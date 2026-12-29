@@ -149,7 +149,7 @@ useSubject(() => {
 <template>
   <InBar v-if="!narrow" place="beside"><EditorTabStrip /></InBar>
   <InBar v-if="workspace.folders.length && !(narrow && asked)" place="tools">
-    <BarSearch v-if="narrow" label="Find a file" :width="240" :text="words" @clear="words = ''"><SearchField v-model="words" label="Find a file" @enter="found?.chooseFirst()" /></BarSearch>
+    <BarSearch v-if="narrow" label="Find a file" :text="words" @clear="words = ''"><SearchField v-model="words" label="Find a file" @enter="found?.chooseFirst()" /></BarSearch>
     <NewMenu :files="!narrow || !!into" @make="make" />
   </InBar>
   <div class="files under-bar">

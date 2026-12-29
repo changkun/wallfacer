@@ -65,7 +65,7 @@ label:has(> :is([type='checkbox'], [type='radio'])) {
 }
 .count {
   margin-left: auto;
-  font: var(--fw-medium) var(--fs-10) / 1 var(--font-sans);
+  font: var(--fw-medium) var(--fs-xs) / 1 var(--font-sans);
   font-variant-numeric: tabular-nums;
   color: var(--ink-3);
 }
@@ -150,6 +150,7 @@ label:has(> :is([type='checkbox'], [type='radio'])) {
 .btn.quiet.block {
   justify-content: flex-start;
   height: var(--h-control);
+  padding: 0 14px;
   gap: 8px;
   font-size: var(--fs-base);
 }
@@ -170,16 +171,6 @@ label:has(> :is([type='checkbox'], [type='radio'])) {
 }
 .btn.quiet.danger:hover {
   background: var(--tint-red);
-}
-.btn.dashed {
-  background: transparent;
-  color: var(--ink-3);
-  border: 1px dashed var(--rule-2);
-}
-.btn.dashed:hover {
-  color: var(--ink);
-  border-color: var(--ink-4);
-  background: var(--bg-hover);
 }
 .btn svg {
   flex: none;
@@ -349,7 +340,7 @@ label:has(> :is([type='checkbox'], [type='radio'])) {
   display: flex;
   align-items: center;
   gap: var(--gap-row);
-  min-height: 40px;
+  min-height: max(40px, var(--touch));
   padding: 2px 14px 3px;
   border-top: 1px solid var(--rule);
   transition: background var(--dur-hover);
@@ -393,7 +384,7 @@ label:has(> :is([type='checkbox'], [type='radio'])) {
   content: '\200E';
 }
 .row-meta {
-  font-size: var(--fs-10);
+  font-size: var(--fs-xs);
   color: var(--ink-3);
 }
 .row-help {
@@ -447,7 +438,7 @@ label:has(> :is([type='checkbox'], [type='radio'])) {
 .seg.compact .seg-btn {
   height: 20px;
   padding: 0 8px;
-  font-size: var(--fs-10);
+  font-size: var(--fs-xs);
 }
 /* The track is as high as a small button. */
 @media (max-width: 860px) {
@@ -522,7 +513,7 @@ kbd.key {
   border-radius: var(--r-xs);
   background: var(--tint-neutral);
   color: var(--ink-3);
-  font: var(--fw-medium) var(--fs-10) / 1 var(--font-sans);
+  font: var(--fw-medium) var(--fs-xs) / 1 var(--font-sans);
 }
 
 /* ---- tabs: words in a row, the open one on a fill like the row of a list ---- */

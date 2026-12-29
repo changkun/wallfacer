@@ -21,7 +21,7 @@ defineProps<{ line: string }>();
 }
 .empty-page__line {
   margin: 0;
-  font-size: var(--fs-md);
+  font-size: var(--fs-base);
   color: var(--ink-2);
 }
 .empty-page__do {

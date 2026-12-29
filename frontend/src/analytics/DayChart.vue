@@ -103,7 +103,7 @@ const tipAt = computed(() => {
   grid-template: 140px auto / auto 1fr;
   gap: 6px 10px;
   padding: 18px 24px 12px 14px;
-  font-size: var(--fs-10);
+  font-size: var(--fs-xs);
   font-variant-numeric: tabular-nums;
   color: var(--ink-3);
 }

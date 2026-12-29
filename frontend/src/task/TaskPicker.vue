@@ -1,7 +1,7 @@
 <script setup lang="ts">
 // Chooses the tasks that a task waits for: a control that says how many there are, and a
 // list of those that there are.
-import { computed, ref, type ComponentPublicInstance } from 'vue';
+import { computed, ref } from 'vue';
 import type { TaskStatus } from '../api/types';
 import { TASK_STATUS } from '../lib/labels';
 import AppIcon from '../ui/AppIcon.vue';
@@ -20,9 +20,8 @@ const emit = defineEmits<{ 'update:modelValue': [string[]] }>();
 const open = defineModel<boolean>('open', { default: false });
 
 const words = ref('');
-const trigger = ref<ComponentPublicInstance | null>(null);
-const button = computed(() => trigger.value?.$el as HTMLElement | undefined ?? null);
-const text = computed(() => (props.chosen.length ? `Blocked by ${props.chosen.length}` : 'Blocked by'));
+const trigger = ref<InstanceType<typeof SelectButton> | null>(null);
+const text = computed(() => props.chosen.map((c) => c.name).join(', '));
 
 // Work that is under way first: that is what one waits for.
 const ORDER = ['in_progress', 'committing', 'waiting', 'failed', 'backlog', 'done'];
@@ -47,10 +46,10 @@ function toggle(id: string) {
 
 <template>
   <SelectButton
-    ref="trigger" inline icon="lock" :text="text" :usual="!chosen.length" :open="open" :title="chosen.map((c) => c.name).join(', ') || undefined"
+    ref="trigger" row="Blocked by" :text="text" placeholder="None" :open="open" :aria-label="text ? `Blocked by: ${text}` : 'Blocked by'" :title="text || undefined"
     @click="open = !open" @keydown.down.prevent="open = true"
   />
-  <SearchList v-model:open="open" v-model:words="words" :anchor="button" :items="found" :chosen="modelValue" label="Find a task" placeholder="Search" list-label="Tasks" @choose="toggle($event.key)">
+  <SearchList v-model:open="open" v-model:words="words" :anchor="trigger?.anchor ?? null" :items="found" :chosen="modelValue" label="Find a task" placeholder="Search" list-label="Tasks" @choose="toggle($event.key)">
     <template #row="{ item }">
       <AppIcon name="check" :size="14" :class="{ off: !modelValue.includes(item.key) }" />
       <StateGlyph v-if="item.status" :glyph="TASK_STATUS[item.status].glyph" :label="TASK_STATUS[item.status].label" :size="14" />

@@ -30,7 +30,7 @@ defineProps<{ title: string; note?: string }>();
 }
 h3 {
   margin: 0;
-  font-size: var(--fs-md);
+  font-size: var(--fs-base);
   font-weight: var(--fw-medium);
   color: var(--ink);
 }

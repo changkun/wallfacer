@@ -73,6 +73,10 @@ the rest.
 | wide | 720 px | A new task, the trash, a workspace, the shortcuts, the prompts |
 | full | up to 1440 px | An open task |
 
+A dialog with `paper` is a sheet to write on, with the parts of `styles/sheet.css`: the text, a row
+for each value, and one line at the foot. The line stays in sight while the text scrolls, and above
+the keyboard of a phone. `--sheet-side` is the distance of all of them from the edge.
+
 On a phone a small dialog, and a wide one with `sheet`, lies at the foot of the window and is as high
 as its content, with the page in sight above. The others take the whole window.
 

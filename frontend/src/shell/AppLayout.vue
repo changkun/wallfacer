@@ -131,9 +131,8 @@ useShortcuts({
 </template>
 
 <style scoped>
-/* The rail is the desk and the content is paper on it: the shell paints the
-   deep ground, the rail sits on it with no border, and .app-main is a card
-   inset by 8px. */
+/* The rail and the page have two grounds, which alone tell them apart: no frame stands
+   around the page. */
 .app-shell {
   display: flex;
   height: 100dvh;
@@ -150,11 +149,8 @@ useShortcuts({
   flex-direction: column;
   flex: 1;
   min-width: 0;
-  margin: 8px 8px 8px 0;
   background: var(--bg);
-  border: 1px solid var(--rule);
-  border-radius: var(--r-xl);
-  /* The card clips its corners; the page scrolls inside its own column. What reaches out of it,
+  /* The page scrolls inside its own column. What reaches out of it,
      such as the blur of a bar, is no reason to move it. */
   overflow: clip;
 }
@@ -173,9 +169,6 @@ useShortcuts({
 @media (max-width: 860px) {
   .app-main {
     z-index: 0;
-    margin: 0;
-    border: 0;
-    border-radius: 0;
   }
 }
 </style>

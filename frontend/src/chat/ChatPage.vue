@@ -85,7 +85,6 @@ watch(() => chats.open, (_, before) => {
   border-right: 1px solid var(--rule);
 }
 .chat-page__list--alone {
-  --bg-sunk: var(--bg); /* it is the page, and no list beside one */
   flex: 1;
   min-width: 0;
   border-right: none;

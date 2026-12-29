@@ -1,6 +1,6 @@
 {
   "generated_from": "internal/apicontract/routes.go",
-  "route_count": 299,
+  "route_count": 298,
   "routes": [
     {
       "method": "GET",
@@ -266,15 +266,6 @@
     },
     {
       "method": "GET",
-      "pattern": "/api/o/{org}/w/{workspace}/routines",
-      "name": "ListRoutines",
-      "description": "List routine task cards with their schedules and next-run times.",
-      "tags": [
-        "routines"
-      ]
-    },
-    {
-      "method": "GET",
       "pattern": "/api/o/{org}/w/{workspace}/routines/runs",
       "name": "ListRoutineRuns",
       "description": "List the runs of all routines between two times: the first of each day, for one that runs several times a day.",
@@ -450,7 +441,7 @@
       "method": "GET",
       "pattern": "/api/o/{org}/w/{workspace}/graph",
       "name": "GetGraph",
-      "description": "Get the unified spec+task dependency graph (nodes, typed edges, critical path, blocked set) for the Map.",
+      "description": "Get the unified spec+task dependency graph (nodes, typed edges, blocked set) for the Map.",
       "tags": [
         "specs",
         "tasks"

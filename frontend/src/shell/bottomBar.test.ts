@@ -123,7 +123,7 @@ describe('the bar at the foot of a phone', () => {
     await show(AppLayout, { pinia, at: '/board' });
     expect(bar()).not.toBeNull();
     expect(() => control('Navigation')).toThrow();
-    useDockStore().openTerminal();
+    useDockStore().openPanel('terminal');
     await settle();
     expect(bar()).toBeNull();
     await press('Navigation');

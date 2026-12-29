@@ -99,7 +99,7 @@ watch(text, (value) => dialog.setPromptValue(value), { flush: 'sync' });
 }
 .confirm__message {
   margin: 0;
-  font-size: var(--fs-md);
+  font-size: var(--fs-base);
   line-height: 1.5;
   color: var(--ink-2);
   white-space: pre-wrap;

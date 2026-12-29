@@ -118,7 +118,7 @@ const resetting = useAction(async ({ place, moment }: Row) => {
             ><span>{{ labelOf(hook) }} <span v-if="hook.within && !hook.name" class="hook__place">in {{ hook.within }}</span></span></button>
             <span v-if="(row.own || row.brought) && row.brought !== 'asks' && !row.list.length" class="hooks-row__none">None</span>
             <button
-              v-for="offer in row.offers" :key="`${offer.hook.within} ${offer.hook.run}`" type="button" class="btn dashed hook-offer" :title="`Suggested by ${offer.file}`"
+              v-for="offer in row.offers" :key="`${offer.hook.within} ${offer.hook.run}`" type="button" class="btn quiet hook-offer" :title="`Suggested by ${offer.file}`"
               :aria-label="`Add ${offer.hook.run}${offer.hook.within ? ` in ${offer.hook.within}` : ''}`" :disabled="taking.busy()" @click="taking.run(offer)"
             ><AppIcon name="add" :size="12" /><span>{{ offer.hook.run }} <span v-if="offer.hook.within" class="hook__place">in {{ offer.hook.within }}</span></span></button>
             <button v-if="row.own" type="button" class="btn quiet" :disabled="resetting.busy()" @click="resetting.run(row)">Reset</button>

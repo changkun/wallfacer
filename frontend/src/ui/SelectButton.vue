@@ -1,10 +1,10 @@
 <script setup lang="ts">
-// What opens a list to choose from: the chosen value and an arrow. In a line of several, a
-// mark says what the value is of, and there is no arrow.
+// What opens a list to choose from: the chosen value and an arrow. As a row of a sheet it is
+// the name of what is set, and its value.
+import { computed, ref } from 'vue';
 import AppIcon from './AppIcon.vue';
-import type { IconName } from './icons';
 
-withDefaults(defineProps<{
+const props = withDefaults(defineProps<{
   /** The chosen value in words. */
   text?: string;
   /** Shown without one. */
@@ -14,25 +14,26 @@ withDefaults(defineProps<{
   list?: string;
   /** Without a frame, for the content of a page: words and an arrow. */
   small?: boolean;
-  /** One of several in a line under a text: a mark and the value. */
-  inline?: boolean;
-  /** The mark of one in a line. The slot "mark" takes its place. */
-  icon?: IconName;
-  /** The value is the one that holds without a choice. In a line it is grey. */
-  usual?: boolean;
+  /** The name of a row, see styles/sheet.css. */
+  row?: string;
   /** What a press opens. */
   opens?: 'listbox' | 'dialog';
-}>(), { text: undefined, placeholder: undefined, list: undefined, icon: undefined, opens: 'listbox' });
+}>(), { text: undefined, placeholder: undefined, list: undefined, row: undefined, opens: 'listbox' });
+
+const button = ref<HTMLElement | null>(null);
+const value = ref<HTMLElement | null>(null);
+/** What it opens lies at the value, which in a row does not begin where the button does. */
+defineExpose({ anchor: computed(() => (props.row ? value.value : button.value)) });
 </script>
 
 <template>
   <button
-    type="button" class="select-button" :class="{ small, inline, usual, reach: small || inline }" :role="opens === 'listbox' ? 'combobox' : undefined" :aria-haspopup="opens"
+    ref="button" type="button" class="select-button" :class="{ small, option: row, reach: small }" :role="opens === 'listbox' ? 'combobox' : undefined" :aria-haspopup="opens"
     :aria-expanded="open" :aria-controls="open ? list : undefined"
   >
-    <slot name="mark"><AppIcon v-if="icon" class="select-button__mark" :name="icon" :size="14" /></slot>
-    <span class="select-button__value" :class="{ nothing: !text }">{{ text || placeholder }}</span>
-    <AppIcon v-if="!inline" class="select-button__caret" name="chevron-down" :size="14" />
+    <span v-if="row" class="option__name">{{ row }}</span>
+    <span ref="value" class="select-button__value" :class="{ nothing: !text }">{{ text || placeholder }}</span>
+    <AppIcon v-if="!row" class="select-button__caret" name="chevron-down" :size="14" />
   </button>
 </template>
 
@@ -63,52 +64,33 @@ withDefaults(defineProps<{
   color: var(--ink-2);
   font-size: var(--fs-sm);
 }
-.select-button.inline {
-  gap: 6px;
-  width: auto;
-  max-width: 100%;
-  min-height: var(--h-control-sm);
-  padding: 1px 7px;
-  border-color: transparent;
+.select-button.option {
+  gap: 0;
+  padding: 0 8px;
+  border: none;
   background: none;
-  font-size: var(--fs-sm);
 }
-.select-button.inline.usual {
-  color: var(--ink-3);
-}
-/* A name that is still loading has its room. */
-.select-button.inline .select-button__value:empty {
-  min-width: 52px;
-}
-.select-button__mark {
-  flex-shrink: 0;
-  color: var(--ink-3);
+.select-button.option:hover,
+.select-button.option[aria-expanded='true'] {
+  background: var(--bg-hover);
 }
 .select-button:hover {
   border-color: color-mix(in srgb, var(--ink) 22%, transparent);
 }
-.select-button:is(.small, .inline):hover,
-.select-button:is(.small, .inline)[aria-expanded='true'] {
+.select-button.small:hover,
+.select-button.small[aria-expanded='true'] {
   border-color: transparent;
   background: var(--bg-hover);
   color: var(--ink);
 }
 .select-button:disabled {
-  border-color: transparent;
-  background: var(--bg-active);
-  color: var(--ink-3);
+  background: none;
+  color: var(--ink-off);
   cursor: default;
 }
-.select-button:is(.small, .inline):disabled {
-  background: none;
-  color: var(--ink-3);
-}
 @media (max-width: 860px) {
-  .select-button:not(.small, .inline) {
+  .select-button:not(.small, .option) {
     padding-inline: 12px;
-  }
-  .select-button.inline {
-    font-size: var(--fs-base);
   }
 }
 .select-button__value {

@@ -360,6 +360,28 @@ export function inspect({ foreign }) {
     }
   }
 
+  // 11. Few sizes. What matters less is paler, not smaller, so a page has the size of its text, that
+  //     of its small print and that of its title. A document has its own, and a mark is no text.
+  const DOCUMENT = '.prose-content, .cm-editor, .xterm, .diff-lines, .week, svg, canvas, .chart, .avatar, .mark-tile, .page-sign, .page-tile, kbd, .topbar, .app-rail, .bottom-bar, pre, code';
+  const sizes = new Map();
+  for (const el of all) {
+    if (el.closest(DOCUMENT) || !shown(el)) continue;
+    const text = [...el.childNodes].filter((n) => n.nodeType === Node.TEXT_NODE).map((n) => n.data.trim()).join('');
+    if (!text) continue;
+    const size = Math.round(parseFloat(style(el).fontSize) * 10) / 10;
+    sizes.set(size, sizes.get(size) ?? el);
+  }
+  if (sizes.size > 4) found.push(`a page has ${sizes.size} sizes of text: ${[...sizes].sort(([a], [b]) => a - b).map(([size, el]) => `${size}px ${describe(el)}`).join(', ')}`);
+
+  // 12. What is typed on a sheet is in a box, so that it is seen where to type, and nothing in or
+  //     beside it has a second one.
+  const sheet = document.querySelector('.sheet-bar')?.closest('[role=dialog]');
+  if (sheet && top.contains(sheet)) {
+    const framed = (el) => ['Top', 'Right', 'Bottom', 'Left'].every((side) => parseFloat(style(el)[`border${side}Width`]) > 0 && rgba(style(el)[`border${side}Color`])[3] > 0.05);
+    if (!all.some((e) => e.matches('.sheet-box') && framed(e))) say('it is not seen where to type on a sheet', sheet);
+    for (const el of all.filter((e) => !e.matches('.sheet-box') && e.matches('input:not([type=checkbox], [type=radio]), textarea, [role=textbox], [role=combobox], .field, .prompt-box, .select-button') && framed(e))) say('a value on a sheet has a frame', el);
+  }
+
   const ids = new Map();
   for (const el of document.querySelectorAll('[id]')) if (outside(el)) ids.set(el.id, (ids.get(el.id) ?? 0) + 1);
   for (const [id, n] of ids) if (n > 1) found.push(`the id “${id}” is on ${n} elements`);

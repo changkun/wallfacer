@@ -94,7 +94,7 @@ const linkOf = ({ slug }: Flow) => (aloneIn(slug) ? agentLink(aloneIn(slug)) : w
 .takes__head > h3 {
   min-width: 0;
   overflow: hidden;
-  font-size: var(--fs-md);
+  font-size: var(--fs-base);
   font-weight: var(--fw-medium);
   text-overflow: ellipsis;
   white-space: nowrap;

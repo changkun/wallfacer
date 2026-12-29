@@ -44,11 +44,14 @@ const props = withDefaults(defineProps<{
   sources?: Source[];
   /** One field of several, or a short text: smaller type and a plain frame. */
   small?: boolean;
-  /** A large field whose tools are there only once somebody wants them. */
-  quiet?: boolean;
+  /** Only the text, as the value of a row. It has no frame and no tools; their keys work. */
+  plain?: boolean;
+  /** The text of a sheet (AppDialog paper): under it what belongs to it, and at the foot of the
+      sheet one line with all that can be added, the tools, and what is in the slot. */
+  sheet?: boolean;
   /** One line with what is in the slot beside it, for a field that is not in use. */
   line?: boolean;
-  /** What else can be added at the foot of a phone, in one menu with the sources. */
+  /** What else can be added, in one menu with the sources: in a sheet and at the foot of a phone. */
   adds?: MenuItem[];
   /** Without a frame: the text is what the window around it is for, and takes the room in it. */
   bare?: boolean;
@@ -169,6 +172,11 @@ function giveUpSpeaking(e: KeyboardEvent) {
   e.preventDefault();
   e.stopPropagation();
 }
+/** Without a frame: the window around the text is there for it. */
+const isBare = computed(() => props.bare || props.sheet || props.plain);
+/** Everything that can be added is in one menu. */
+const oneMenu = computed(() => (atFoot.value || props.sheet) && more.value.length > 0);
+
 // ---- at the foot of a phone ----
 const atFoot = useIsAtFoot();
 const focused = ref(false);
@@ -183,28 +191,40 @@ function keepWriting(e: MouseEvent) {
   if (atFoot.value && focused.value && (e.target as Element).closest('button')) e.preventDefault();
 }
 // A window that is there for the text does not become smaller while something else in it is used.
-const resting = computed(() => atFoot.value && !props.bare && !focused.value && !props.modelValue && !speaker.value?.busy);
-const more = computed<MenuItem[]>(() => [...props.adds, ...props.sources.map((s) => ({ id: s.sign, label: s.name, icon: s.icon }))]);
+const resting = computed(() => atFoot.value && !isBare.value && !focused.value && !props.modelValue && !speaker.value?.busy);
+const FORMATTING = 'formatting…';
+/** What goes into the text comes first, and what else belongs to it is a group of its own. */
+const more = computed<MenuItem[]>(() => {
+  const { adds, sources, sheet } = props;
+  const own = adds.findIndex((item) => item.separated);
+  const at = own < 0 ? adds.length : own;
+  const intoText: MenuItem[] = sources.map((s) => ({ id: s.sign, label: s.name, icon: s.icon }));
+  if (sheet) intoText.push({ id: FORMATTING, label: 'Formatting', icon: 'text-style' });
+  return [...adds.slice(0, at), ...intoText, ...adds.slice(at)];
+});
 function add(id: string) {
   const source = props.sources.find((s) => s.sign === id);
-  if (source) type(source);
+  if (id === FORMATTING) showTools();
+  else if (source) type(source);
   else emit('add', id);
 }
 
 const asked = ref(false);
 // On a phone the text has the room, until somebody wants the tools.
 const onPhone = useMedia('(max-width: 768px)');
-const kept = props.quiet ? QUIET : TOOLS;
+const kept = props.sheet ? QUIET : TOOLS;
 const chosen = choices[kept];
-const wanted = computed(() => (chosen.value ? chosen.value !== 'off' : !props.quiet && !onPhone.value));
+const wanted = computed(() => (chosen.value ? chosen.value !== 'off' : !props.sheet && !onPhone.value));
 // Whoever is speaking has to see it, and how to stop.
 const oneLine = computed(() => props.line && !atFoot.value && !speaker.value?.busy);
 /** A text that is a page of its own. */
-const onTop = computed(() => props.bare && !props.quiet && !atFoot.value);
+const onTop = computed(() => props.bare && !props.sheet && !atFoot.value);
 const isSmall = computed(() => props.small && !atFoot.value);
-const tools = computed(() => !oneLine.value && !resting.value && (isSmall.value ? asked.value : wanted.value));
+/** On a phone the tools take the place of what is in the line of a sheet, so they are there only while somebody uses them. */
+const askedFor = computed(() => isSmall.value || (props.sheet && onPhone.value));
+const tools = computed(() => !props.plain && !oneLine.value && !resting.value && (askedFor.value ? asked.value : wanted.value));
 function showTools() {
-  if (isSmall.value) {
+  if (askedFor.value) {
     asked.value = !asked.value;
     return;
   }
@@ -218,7 +238,7 @@ defineExpose({ focus: () => view.focus(), element: () => view.contentDOM });
 <template>
   <div
     ref="box" class="prompt-box md-field"
-    :class="{ 'md-field--small': isSmall, 'md-field--line': oneLine, 'md-field--bare': bare && !atFoot, 'md-field--foot': atFoot, 'md-field--tall': bare && atFoot, 'md-field--writing': atFoot && !resting, 'md-field--resting': resting }"
+    :class="{ 'md-field--small': isSmall, 'md-field--line': oneLine, 'md-field--bare': isBare && !atFoot, 'md-field--sheet': sheet, 'md-field--plain': plain, 'md-field--tools': sheet && tools, 'md-field--foot': atFoot, 'md-field--tall': isBare && atFoot, 'md-field--writing': atFoot && !resting, 'md-field--resting': resting }"
     @keydown.esc.capture="giveUpSpeaking" @focusout="onFocusout" @mousedown="keepWriting"
   >
     <div v-if="onTop" class="md-field__top">
@@ -226,17 +246,20 @@ defineExpose({ focus: () => view.focus(), element: () => view.contentDOM });
       <SpeakButton v-if="dictation.listen" ref="speaker" @text="say" />
       <ToolsButton :on="tools" @press="showTools" />
     </div>
-    <FormatBar v-else-if="tools" class="md-field__tools" :on="formats" @use="use" />
-    <AppMenu v-if="atFoot && more.length" :items="more" label="Add" icon="add" align="start" button-class="icon-btn md-field__add" @select="add" />
-    <div ref="host" class="md-field__text" :style="{ '--rows': rows }" @focusin="focused = true" />
+    <FormatBar v-else-if="tools && !sheet" class="md-field__tools" :on="formats" @use="use" />
+    <AppMenu v-if="oneMenu && !sheet" :items="more" label="Add" icon="add" align="start" button-class="icon-btn md-field__add" @select="add" />
+    <div ref="host" class="md-field__text" :class="{ 'sheet-box': sheet }" :style="{ '--rows': rows }" @focusin="focused = true" />
     <div class="md-field__under"><slot name="under" /></div>
-    <div v-if="!onTop || sources.length || $slots.default" class="prompt-box__bar">
+    <div v-if="!plain && (!onTop || sources.length || $slots.default)" :class="sheet ? 'sheet-bar' : 'prompt-box__bar'">
       <template v-if="!oneLine">
-        <ToolsButton v-if="!resting && !onTop" class="md-field__format" :on="tools" @press="showTools" />
-        <template v-if="!atFoot"><button v-for="source in sources" :key="source.sign" type="button" class="icon-btn sm" :aria-label="source.name" :title="`${source.name} (${source.sign})`" @mousedown.prevent @click="type(source)"><AppIcon :name="source.icon" :size="15" /></button></template>
+        <AppMenu v-if="oneMenu && sheet" :items="more" label="Add option" icon="add" align="start" button-class="icon-btn md-field__add" @select="add" />
+        <ToolsButton v-if="!resting && !onTop && (!sheet || tools)" class="md-field__format" :on="tools" @press="showTools" />
+        <FormatBar v-if="tools && sheet" class="md-field__inline" :on="formats" @use="use" />
+        <template v-if="!oneMenu"><button v-for="source in sources" :key="source.sign" type="button" class="icon-btn sm" :aria-label="source.name" :title="`${source.name} (${source.sign})`" @mousedown.prevent @click="type(source)"><AppIcon :name="source.icon" :size="15" /></button></template>
         <slot v-if="resting && $slots.rest" name="rest" />
-        <span v-else-if="dictation.listen && !onTop" class="md-field__speak"><SpeakButton ref="speaker" @text="say" /></span>
+        <span v-else-if="dictation.listen && !onTop" :class="{ 'md-field__speak': !sheet }"><SpeakButton ref="speaker" @text="say" /></span>
       </template>
+      <span v-if="sheet" class="sheet-bar__room" />
       <slot :resting="resting" />
     </div>
     <Teleport v-for="p in parts" :key="p.id" :to="hostOf(p.id)"><slot name="part" :id="p.id" /></Teleport>
@@ -295,7 +318,7 @@ defineExpose({ focus: () => view.focus(), element: () => view.contentDOM });
   padding: 12px 0 8px;
   color: var(--ink);
   caret-color: var(--ink);
-  font-size: var(--md-size, var(--fs-md));
+  font-size: var(--md-size, var(--fs-base));
 }
 .md-field__text :deep(.cm-editor .cm-placeholder) {
   color: var(--ink-3);
@@ -352,14 +375,32 @@ defineExpose({ focus: () => view.focus(), element: () => view.contentDOM });
 .md-field--bare > .md-field__text :deep(.cm-editor .cm-content) {
   padding-top: 4px;
 }
+.md-field--plain > .md-field__text :deep(.cm-editor .cm-content) {
+  min-height: 0;
+  padding: calc((var(--h-control) - 1.5em) / 2) 0;
+}
+/* The text of a sheet has the room that nothing else takes, and the line at the foot is where the sheet ends. */
+.md-field--sheet > .md-field__text {
+  flex: 1 0 auto;
+}
+.md-field--sheet > .md-field__text :deep(.cm-editor .cm-content) {
+  padding: 10px 0;
+}
+.md-field__inline {
+  flex: none;
+}
 /* A phone enlarges the page for smaller type when the field gets the focus. */
 @media (max-width: 720px) {
   .md-field {
-    --md-size: 16px;
+    --md-size: max(16px, var(--fs-base));
   }
   /* The window scrolls: a text that scrolls inside it would leave room unused below. */
   .md-field--bare {
     --md-max: none;
+  }
+  /* The tools of the text take the line, but for the button that sends. */
+  .md-field--tools > .sheet-bar > :not(.md-field__format, .md-field__inline, .sheet-bar__room, .btn) {
+    display: none;
   }
 }
 </style>

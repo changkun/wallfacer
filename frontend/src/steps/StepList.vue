@@ -56,7 +56,7 @@ const emit = defineEmits<{ open: [file: Inside] }>();
   flex: 1;
   min-width: 0;
   padding: 10px 6px;
-  font-size: var(--fs-md);
+  font-size: var(--fs-base);
   line-height: 1.6;
   color: var(--ink);
 }

@@ -24,6 +24,7 @@ const OF_TASK = {
   blockers: { label: 'Blocked by', icon: 'lock' },
   criteria: { label: 'Requirements', icon: 'list' },
   budget: { label: 'Budget', icon: 'speed' },
+  workflow: { label: 'Workflow', icon: 'graph' },
 } as const satisfies Record<string, { label: string; icon: IconName }>;
 
 export const useOptions = (has: () => Partial<Record<keyof typeof OF_TASK, boolean>>) => optionsOf(OF_TASK, has);

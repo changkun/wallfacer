@@ -36,7 +36,7 @@ func TestWorkspaceCRUDLifecycle(t *testing.T) {
 	if err := json.Unmarshal(rec.Body.Bytes(), &created, jsonopt.Read); err != nil {
 		t.Fatalf("decode created: %v", err)
 	}
-	if created.ID == "" || created.Name != "proj" || created.Org != "local" || created.OpenedAt != "" {
+	if created.ID == "" || created.Name != "proj" || created.Org != "local" {
 		t.Fatalf("unexpected created workspace: %+v", created)
 	}
 
@@ -53,7 +53,7 @@ func TestWorkspaceCRUDLifecycle(t *testing.T) {
 		t.Fatal("list returned no workspaces")
 	}
 
-	// Open it; the answer is its state, and it comes first in the list from now on.
+	// Open it; the answer is its state.
 	arec := httptest.NewRecorder()
 	areq := httptest.NewRequest(http.MethodPost, "/api/workspaces/"+created.ID+"/open", nil)
 	areq.SetPathValue("id", created.ID)
@@ -61,7 +61,7 @@ func TestWorkspaceCRUDLifecycle(t *testing.T) {
 	if arec.Code != http.StatusOK {
 		t.Fatalf("open: got %d: %s", arec.Code, arec.Body.String())
 	}
-	if got := decodeResponse[workspaceState](t, arec).Workspace; got.ID != created.ID || got.OpenedAt == "" {
+	if got := decodeResponse[workspaceState](t, arec).Workspace; got.ID != created.ID {
 		t.Fatalf("opened %+v, want %q", got, created.ID)
 	}
 

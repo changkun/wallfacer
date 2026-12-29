@@ -60,7 +60,7 @@ const before = (entries: Entry[]) => entries.filter((e) => e.allDay || e.start <
   align-items: center;
   gap: 10px;
   padding: 2px 10px;
-  font-size: var(--fs-10);
+  font-size: var(--fs-xs);
   font-variant-numeric: tabular-nums;
   color: var(--accent);
 }

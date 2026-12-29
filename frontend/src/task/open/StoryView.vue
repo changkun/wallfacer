@@ -81,7 +81,7 @@ const times = computed(() => {
   padding: 8px 6px 14px 26px;
 }
 .story__answer :deep(.markdown-text) {
-  font-size: var(--fs-md);
+  font-size: var(--fs-base);
   line-height: 1.6;
 }
 .story__cut {

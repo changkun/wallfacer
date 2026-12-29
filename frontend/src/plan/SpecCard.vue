@@ -65,7 +65,7 @@ function onKeydown(e: KeyboardEvent) {
 }
 .spec-card__title {
   margin: 0;
-  font-size: var(--fs-md);
+  font-size: var(--fs-base);
   font-weight: var(--fw-medium);
   line-height: 1.35;
 }
@@ -96,7 +96,7 @@ function onKeydown(e: KeyboardEvent) {
   align-items: center;
   gap: 10px;
   min-width: 0;
-  font-size: var(--fs-10);
+  font-size: var(--fs-xs);
   color: var(--ink-3);
 }
 /* Without a place and without a mark there is no line for them. */

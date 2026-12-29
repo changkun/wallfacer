@@ -257,7 +257,7 @@ function activity(of: string): string {
 }
 .workspace-note {
   flex: none;
-  font-size: var(--fs-10);
+  font-size: var(--fs-xs);
   color: var(--ink-3);
 }
 .workspace-shared {

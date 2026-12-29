@@ -46,9 +46,8 @@ var (
 // but the minimum keeps the instance-task churn reasonable.
 const minRoutineIntervalMinutes = 1
 
-// RoutineResponse is the JSON shape returned by the routines API. It is
-// a deliberate subset of store.Task: only the fields the UI needs to
-// render a routine card.
+// RoutineResponse is a routine as the answers have it that make or change one. All of them
+// are in the answer of GET …/tasks.
 //
 //ts:export Routine
 type RoutineResponse struct {
@@ -129,36 +128,11 @@ func (t routineTimesRequest) check() *refusal {
 	return nil
 }
 
-// routineList has the routines of the workspace, oldest first.
-//
-//ts:export RoutineList
-type routineList struct {
-	Routines []RoutineResponse `json:"routines"`
-}
-
 // routineTriggered says that the routine runs as soon as it can.
 //
 //ts:export RoutineTriggered
 type routineTriggered struct {
 	Queued bool `json:"queued"`
-}
-
-// ListRoutines handles GET …/routines. Returns every routine card in
-// the store of the workspace, sorted by creation time so the list order
-// is stable across reloads.
-func (b *Board) ListRoutines(w http.ResponseWriter, r *http.Request) {
-	s := b.store
-	tasks := s.TasksForPrincipal(r.Context(), principalFromRequest(r), false)
-	out := make([]RoutineResponse, 0, 4)
-	for i := range tasks {
-		if tasks[i].IsRoutine() {
-			out = append(out, b.routineResponse(&tasks[i]))
-		}
-	}
-	slices.SortFunc(out, func(a, b RoutineResponse) int {
-		return a.CreatedAt.Compare(b.CreatedAt)
-	})
-	reply.JSON(w, http.StatusOK, routineList{Routines: out})
 }
 
 // routineRun is a run of a routine that is to come.

@@ -124,10 +124,18 @@ there to look at, and the line at the foot has an agent change it. Its tools com
 
 ## A new task
 
-On a phone it is a sheet at the foot, as high as its field and its options, and the board stays
-visible above. There is one button. When the task starts is one of the options (**Later**, **Now**,
-**Date**, **Repeat**), the last choice between Later and Now is kept, and the button is called
-after it: **Add** or **Start**.
+One sheet, the same on a computer and on a phone, where it lies at the foot and the board stays
+visible above. The text stands on the sheet itself, without a frame: a field in a window that has
+only this field needs none. Under it is a row for each thing that is set, its name at the left and
+its value on one line with the others. What is not set is not there. At the foot is one line: **+**
+for all that can be added, then the model as its logo, when the task starts, and the button.
+
+There is one button. The last choice between **Later** and **Now** is kept, and the button is called
+after it: **Add** or **Start**. **Clear** is in the head once something is written.
+
+Edit task, New routine, Edit routine, a task on the schedule, the task that fixes an error and the
+task of a team are the same sheet. An event is one too, with its title in the place of the text and
+rows for its values. The parts are in `styles/sheet.css`, `AppDialog paper` and `MarkdownField sheet`.
 
 ## Agents and routines
 
@@ -137,7 +145,7 @@ and what waits for them, without knowing what a workflow is. How a workflow is r
 in [Agents and workflows](../agents-and-workflows.md#the-page).
 
 A **routine** hands over the same work again and again. Its row says what that brought last time and
-when it is due next. It is written in the window of a new task, with Repeat.
+when it is due next. It is written on the sheet of a new task, with Repeat.
 
 ## Tests
 
