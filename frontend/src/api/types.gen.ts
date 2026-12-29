@@ -976,6 +976,30 @@ export interface CommentThread {
   shared?: boolean;
 }
 
+/** A Bar is the commits from its time up to that of the next bar. */
+export interface CommitBar {
+  at: string;
+  /** Commits has a number for each of the kinds of the course. */
+  commits: number[];
+}
+
+/** A Course is how many commits came when, to be drawn as bars. */
+export interface CommitCourse {
+  bars: CommitBar[];
+  /**
+   * Kinds are those that the bars count, the most frequent first. There is only one, with an
+   * empty name, where the subjects of the commits name no kinds.
+   */
+  kinds: CommitKind[];
+}
+
+/** A KindCount is how many commits are of one kind. */
+export interface CommitKind {
+  /** empty for all that are of no kind or of a rare one */
+  name: string;
+  commits: number;
+}
+
 /** A Computer is one on which a person runs Wallfacer. */
 export interface Computer {
   id: string;
@@ -3264,8 +3288,20 @@ export interface ShippingChange {
   title: string;
   /** the last one */
   commit: string;
+  /** of the last one */
+  author: string;
   at: string;
   checks?: CheckState;
+  /** Commits is how many there are, and Kind what the last one says it is, or empty. */
+  commits: number;
+  kind: string;
+}
+
+/** MoreChanges is a part of what came with a release, or of what is not released. */
+export interface ShippingChanges {
+  changes: ShippingChange[];
+  /** Next is how many commits come before the next part, or 0 after the last one. */
+  next: number;
 }
 
 /** Coming is one piece of work on its way to a branch. */
@@ -3409,6 +3445,9 @@ export interface ShippingRelease {
   tasks: number;
   /** its page on the host, or empty */
   url: string;
+  /** Commits is how many came with it, and Kinds what the newest of them were. */
+  commits: number;
+  kinds: CommitKind[];
 }
 
 /** Repository is one repository of the workspace, with its branch. */
@@ -3432,6 +3471,8 @@ export interface ShippingRepository {
   waiting_tasks: number;
   /** in commits */
   waiting_total: number;
+  /** Course is when the commits came, and before the first release what came lately. */
+  course: CommitCourse;
   /**
    * ByTag is true when a tag makes a release here. Next are the versions that can
    * follow, and none before the first release. Releasable is the commit to

@@ -105,6 +105,8 @@ type Repository struct {
 	Waiting      []Change `json:"waiting"`
 	WaitingTasks int      `json:"waiting_tasks"`
 	WaitingTotal int      `json:"waiting_total"` // in commits
+	// Course is when the commits came, and before the first release what came lately.
+	Course release.Course `json:"course"`
 	// ByTag is true when a tag makes a release here. Next are the versions that can
 	// follow, and none before the first release. Releasable is the commit to
 	// release, or empty when none has passed its checks.
@@ -192,8 +194,12 @@ type Change struct {
 	Task   *TaskName         `json:"task"`
 	Title  string            `json:"title"`
 	Commit string            `json:"commit"` // the last one
+	Author string            `json:"author"` // of the last one
 	At     time.Time         `json:"at"`
 	Checks github.CheckState `json:"checks,omitempty"`
+	// Commits is how many there are, and Kind what the last one says it is, or empty.
+	Commits int    `json:"commits"`
+	Kind    string `json:"kind"`
 }
 
 // Released is one release.
@@ -204,6 +210,9 @@ type Released struct {
 	At    time.Time `json:"at"`
 	Tasks int       `json:"tasks"`
 	URL   string    `json:"url"` // its page on the host, or empty
+	// Commits is how many came with it, and Kinds what the newest of them were.
+	Commits int                 `json:"commits"`
+	Kinds   []release.KindCount `json:"kinds"`
 }
 
 // Deployed is the last deployment to an environment. State is passed for one that
@@ -272,7 +281,7 @@ type Work struct {
 func Build(sources []Source, work []Work) Page {
 	page := Page{Repositories: []Repository{}, Coming: []Coming{}, Others: []Coming{}}
 	for _, s := range sources {
-		mine := slices.DeleteFunc(slices.Clone(work), func(w Work) bool { return w.Folder != "" && w.Folder != s.Folder })
+		mine := inFolder(work, s.Folder)
 		page.Repositories = append(page.Repositories, repository(s, mine))
 		page.coming(s, mine)
 	}
@@ -280,10 +289,15 @@ func Build(sources []Source, work []Work) Page {
 	return page
 }
 
+// inFolder keeps the work in one repository, and that which can be about any.
+func inFolder(work []Work, folder string) []Work {
+	return slices.DeleteFunc(slices.Clone(work), func(w Work) bool { return w.Folder != "" && w.Folder != folder })
+}
+
 func repository(s Source, work []Work) Repository {
 	r := Repository{
 		Folder: s.Folder, Name: s.Name, Branch: s.Branch, URL: s.URL,
-		Next: []string{}, WaitingTotal: s.History.WaitingTotal, Releases: []Released{}, Command: s.Command, Releasing: s.Releasing, ByOwners: s.ByOwners,
+		Next: []string{}, WaitingTotal: s.History.WaitingTotal, Course: courseOf(s), Releases: []Released{}, Command: s.Command, Releasing: s.Releasing, ByOwners: s.ByOwners,
 		Deployed: deployed(s.Known.State.Deployments),
 	}
 	if s.Tags {
@@ -307,12 +321,21 @@ func repository(s Source, work []Work) Repository {
 	r.Failure = failureNote(s, work)
 	r.Releasable = releasable(s)
 	for _, rel := range s.History.Releases {
-		r.Releases = append(r.Releases, Released{Tag: rel.Tag, At: rel.At, Tasks: tasksIn(changes(rel.Commits, work, nil))})
+		r.Releases = append(r.Releases, Released{
+			Tag: rel.Tag, At: rel.At, Tasks: tasksIn(changes(rel.Commits, work, nil)), Commits: rel.Total, Kinds: release.Kinds(rel.Commits),
+		})
 	}
 	if page := s.Known.State.Release; page != nil && len(r.Releases) > 0 {
 		r.Releases[0].URL = page.URL
 	}
 	return r
+}
+
+// courseOf is the course of a repository, with lists where git could not be read as well.
+func courseOf(s Source) release.Course {
+	course := s.History.Course
+	course.Bars, course.Kinds = append([]release.Bar{}, course.Bars...), append([]release.KindCount{}, course.Kinds...)
+	return course
 }
 
 // deployed keeps the newest deployment to each environment, of all with the newest
@@ -354,10 +377,14 @@ func changes(commits []release.Commit, work []Work, checked []github.Commit) []C
 	var open *Work // the task whose commits are passed at the moment
 	for _, c := range commits {
 		if open != nil && c.Hash != open.Base {
+			list[len(list)-1].Commits++
 			continue
 		}
 		open = nil
-		change := Change{Title: c.Subject, Commit: c.Hash, At: c.At, Checks: checksOf(checked, c.Hash)}
+		change := Change{
+			Title: c.Subject, Commit: c.Hash, Author: c.Author, At: c.At, Checks: checksOf(checked, c.Hash),
+			Commits: 1, Kind: release.KindOf(c.Subject),
+		}
 		if i := slices.IndexFunc(work, func(w Work) bool { return w.Tip == c.Hash }); i >= 0 {
 			change.Task, change.Title = &work[i].Task, work[i].Task.Title
 			if work[i].Base != "" {

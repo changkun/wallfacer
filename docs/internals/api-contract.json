@@ -1,6 +1,6 @@
 {
   "generated_from": "internal/apicontract/routes.go",
-  "route_count": 292,
+  "route_count": 293,
   "routes": [
     {
       "method": "GET",
@@ -1207,6 +1207,15 @@
       "pattern": "/api/o/{org}/w/{workspace}/shipping/proposals",
       "name": "GetShippingProposals",
       "description": "How the repositories of the workspace say that they ship, and the organization that sees it, where that differs from what is chosen.",
+      "tags": [
+        "shipping"
+      ]
+    },
+    {
+      "method": "GET",
+      "pattern": "/api/o/{org}/w/{workspace}/shipping/changes",
+      "name": "GetShippingChanges",
+      "description": "A part of the commits that came with a release of a repository, or without one of those that are not released, newest first and those of a task together. after is how many commits come before the part.",
       "tags": [
         "shipping"
       ]

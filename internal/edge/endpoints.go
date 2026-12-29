@@ -200,6 +200,7 @@ func (e *Edge) ownEndpoints() map[string]endpoint {
 		// credentials are on this computer.
 		"GetShipping":          {board: (*handler.Board).GetShipping},
 		"GetShippingProposals": {board: (*handler.Board).GetShippingProposals},
+		"GetShippingChanges":   {board: (*handler.Board).GetShippingChanges},
 		"GetRecord":            {board: (*handler.Board).GetRecord},
 		"GetCommit":            {board: (*handler.Board).GetCommit},
 		"GetRuleHolders":       {board: (*handler.Board).GetRuleHolders},

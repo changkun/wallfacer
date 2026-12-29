@@ -789,6 +789,11 @@ var Routes = []Route{
 		Tags:        []string{"shipping"},
 	},
 	{
+		Method: http.MethodGet, Pattern: InWorkspace + "/shipping/changes", Name: "GetShippingChanges",
+		Description: "A part of the commits that came with a release of a repository, or without one of those that are not released, newest first and those of a task together. after is how many commits come before the part.",
+		Tags:        []string{"shipping"},
+	},
+	{
 		Method: http.MethodGet, Pattern: InWorkspace + "/shipping/record", Name: "GetRecord",
 		Description: "What came onto the branch of a repository, newest first, as git keeps it: who accepted it, what had looked at it, and the release that has it. It can be only what no person accepted, what was not tested, what a rule did not count for, or what has no record.",
 		Tags:        []string{"shipping"},

@@ -8,6 +8,8 @@ import (
 	"fmt"
 	"maps"
 	"net/http"
+	"net/http/httptest"
+	"net/url"
 	"os"
 	"path/filepath"
 	"slices"
@@ -246,8 +248,11 @@ func TestShippingPage_TasksOfAnotherPersonAreHidden(t *testing.T) {
 	must(t, f.s.UpdateTaskCommitHashes(ctx, task.ID, map[string]string{f.repo: git(t, f.repo, "rev-parse", "HEAD")}))
 	for person, want := range map[string]string{"alice": "a secret plan", "bob": "init"} {
 		f.signIn(t, person, map[string]string{"alice": "acme", "bob": "globex"}[person])
-		if r := f.only(t); len(r.Waiting) != 1 || r.Waiting[0].Title != want || (r.Waiting[0].Task != nil) != (person == "alice") {
-			t.Errorf("%s sees %+v", person, r.Waiting)
+		more := decode[shipping.MoreChanges](t, f.do(http.MethodGet, "/shipping/changes?"+url.Values{"folder": {f.repo}}.Encode(), ""))
+		for _, seen := range [][]shipping.Change{f.only(t).Waiting, more.Changes} {
+			if len(seen) != 1 || seen[0].Title != want || (seen[0].Task != nil) != (person == "alice") {
+				t.Errorf("%s sees %+v", person, seen)
+			}
 		}
 	}
 }
@@ -464,4 +469,50 @@ func TestRelease_OneAtATime(t *testing.T) {
 	if got := f.release(t, commit, "v1.1.0", ""); got != "" {
 		t.Errorf("without a command: %q", got)
 	}
+}
+
+// The page has the first part of a long list, and each further one is asked for. The commits
+// of a task are together wherever the parts are divided.
+func TestShippingChanges_AreGivenInParts(t *testing.T) {
+	t.Parallel()
+	f := newShippingFixture(t, byTag)
+	setIdentity(t, f.repo)
+	git(t, f.repo, "tag", "v0.1.0")
+	commit := func(n int) (last string) {
+		for i := range n {
+			git(t, f.repo, "commit", "-q", "--allow-empty", "-m", fmt.Sprint("fix: number ", i))
+		}
+		return git(t, f.repo, "rev-parse", "HEAD")
+	}
+	commit(3)
+	before := git(t, f.repo, "rev-parse", "HEAD")
+	last := commit(10)
+	commit(95)
+	id := f.seed(t, store.TaskStatusDone, "")
+	must(t, f.s.UpdateTaskTitle(t.Context(), id, "Read numbers"))
+	must(t, f.s.UpdateTaskBaseCommitHashes(t.Context(), id, map[string]string{f.repo: before}))
+	must(t, f.s.UpdateTaskCommitHashes(t.Context(), id, map[string]string{f.repo: last}))
+
+	ask := func(release, after string) *httptest.ResponseRecorder {
+		return f.do(http.MethodGet, "/shipping/changes?"+url.Values{"folder": {f.repo}, "release": {release}, "after": {after}}.Encode(), "")
+	}
+	first := decode[shipping.MoreChanges](t, ask("", ""))
+	if n := len(first.Changes); n != 96 || first.Changes[95].Title != "Read numbers" || first.Changes[95].Commits != 10 || first.Next != 105 {
+		t.Fatalf("the first part has %d changes, the last is %+v, and the next begins after %d", n, first.Changes[n-1], first.Next)
+	}
+	if c := first.Changes[0]; c.Kind != "fix" || c.Author != git(t, f.repo, "log", "-1", "--format=%an") || c.Commits != 1 {
+		t.Errorf("the newest change is %+v", c)
+	}
+	if rest := decode[shipping.MoreChanges](t, ask("", "105")); len(rest.Changes) != 3 || rest.Changes[0].Commit != before || rest.Next != 0 {
+		t.Errorf("the rest is %+v", rest)
+	}
+	if r := f.only(t); r.WaitingTotal != 108 || r.Course.Kinds[0].Name != "fix" || r.Course.Kinds[0].Commits != 108 || r.Releases[0].Commits != 1 {
+		t.Errorf("%d wait, %+v, and %+v was released", r.WaitingTotal, r.Course.Kinds, r.Releases)
+	}
+	if released := decode[shipping.MoreChanges](t, ask("v0.1.0", "")); len(released.Changes) != 1 || released.Changes[0].Title != "init" {
+		t.Errorf("v0.1.0 has %+v", released)
+	}
+	wantReply(t, ask("v9.0.0", ""), http.StatusNotFound, "release_not_found")
+	wantReply(t, ask("", "-1"), http.StatusBadRequest, "shipping_changes_question_invalid")
+	wantReply(t, ask("", "x"), http.StatusBadRequest, "shipping_changes_question_invalid")
 }

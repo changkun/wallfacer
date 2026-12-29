@@ -19,7 +19,7 @@ import (
 )
 
 // shownReleases is how many releases the page has.
-const shownReleases = 5
+const shownReleases = 12
 
 // ErrNoBranch is returned for a repository without a commit on the branch that
 // releases are made from.
