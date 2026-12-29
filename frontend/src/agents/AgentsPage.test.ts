@@ -1,11 +1,12 @@
 import { beforeEach, expect, test } from 'vitest';
 import { settingsWith } from '../../tests/models';
-import { alerts, aWorkspace, connection, control, field, fill, openWorkspace, press, Refusal, serve, settle, show, stores, textIn, textsIn, wordsOf, type Answers } from '../../tests/page';
+import { alerts, aWorkspace, connection, control, field, fill, openWorkspace, press, Refusal, serve, settle, show, stores, textIn, textsIn, windowIs, wordsOf, type Answers } from '../../tests/page';
 import { aTask } from '../../tests/task';
 import type { Agent, Flow, FlowStep, Task } from '../api/types';
 import { useConfigStore } from '../stores/config';
 import { useTaskStore } from '../stores/tasks';
 import { useDialogStore } from '../ui/dialog';
+import PageBar from '../ui/PageBar.vue';
 import Toaster from '../ui/Toaster.vue';
 import AgentsPage from './AgentsPage.vue';
 
@@ -39,17 +40,18 @@ async function open<Call extends string>(at = '/agents', answers?: Answers<Call>
     'POST /api/flows': {}, 'PUT /api/flows/review-twice': {}, 'PUT /api/flows/team': {}, 'DELETE /api/flows/review-twice': null,
     'POST /api/agents': {}, 'PUT /api/agents/scout': {}, 'DELETE /api/agents/spare': null, 'GET /tasks/run-1/turn-usage': [],
   }, answers);
-  return { ...await show({ components: { AgentsPage, Toaster }, template: '<AgentsPage /><Toaster />' }, { pinia, at }), server };
+  return { ...await show({ components: { AgentsPage, PageBar, Toaster }, template: '<PageBar name="Agents" to="/agents" /><AgentsPage /><Toaster />' }, { pinia, at }), server };
 }
 const text = () => document.body.textContent!.replace(/\s+/g, ' ');
 const section = (name: string) => document.querySelector(`section[aria-label="${name}"]`)!;
 /** Back to all of them, and on to one. */
 async function goTo(name: RegExp) {
-  await press('All agents');
+  await press('Agents');
   if (section('Agents')) await press(name);
 }
 const drawing = () => document.querySelector('[aria-label="Workflow"]')!;
 const menu = () => document.querySelector('[role="menu"]')!;
+const canSave = () => [...document.querySelectorAll('button')].some((b) => wordsOf(b) === 'Save');
 const heading = () => textIn(field('Name'));
 const names = (body: unknown) => (body as { steps: { agent_slug: string }[] }).steps.map((s) => s.agent_slug);
 async function answer(yes: boolean) {
@@ -193,24 +195,24 @@ test('a template, a copy and an empty form are left without a question until som
   const { router } = await open();
   await press('New agent');
   await press(/^Bug hunter/, section('Templates'));
-  expect(control('Save')).toHaveProperty('disabled', false);
-  await press('All agents');
+  expect(canSave()).toBe(true);
+  await press('Agents');
   expect(useDialogStore().active).toBeNull();
   await press(/^Pathfinder/, section('Agents'));
   await press('More actions');
   await press('Duplicate', menu());
-  expect(control('Save')).toHaveProperty('disabled', false);
-  await press('All agents');
+  expect(canSave()).toBe(true);
+  await press('Agents');
   expect(useDialogStore().active).toBeNull();
   await press('New agent');
   await press('Blank agent');
-  await press('All agents');
+  await press('Agents');
   expect(router.currentRoute.value.path).toBe('/agents');
 
   await press('New agent');
   await press(/^Bug hunter/, section('Templates'));
   await fill(field('Name'), 'Bug finder');
-  await press('All agents');
+  await press('Agents');
   await answer(false);
   expect(heading()).toBe('Bug finder');
 });
@@ -219,12 +221,12 @@ test('what was written for a new agent is not left without a question', async ()
   await open('/agents/new/agent', { 'POST /agents/draft': { title: 'Edge finder', description: '', prompt_tmpl: 'Look for input.' } });
   await fill(field('Purpose'), 'finds missing checks');
   await press('Generate');
-  await press('All agents');
+  await press('Agents');
   expect(await answer(true)).toBe('This new agent will be lost.');
   await press('New agent');
   await fill(field('Purpose'), 'finds missing checks');
   await press('Blank agent');
-  await press('All agents');
+  await press('Agents');
   await answer(false);
   expect(textIn(field('Instructions'))).toBe('finds missing checks');
 });
@@ -279,25 +281,59 @@ test('a row opens its workflow, and the way back leads to all of them', async ()
   expect(textIn(field('Limit'))).toBe('4');
 });
 
+const bar = () => saysOf(document.querySelector('.topbar')!);
+test('the bar names what is open as it is saved', async () => {
+  const { router } = await open('/agents/workflow/review-twice');
+  expect(bar()).toBe('Agents Review twice');
+  await fill(field('Name'), 'Review three times');
+  expect(bar()).toBe('Agents Review twice');
+  await press('Agents');
+  await answer(true);
+  expect(bar()).toBe('Agents');
+  await router.push('/agents/new/workflow');
+  await settle();
+  expect(bar()).toBe('Agents New workflow');
+});
+
+test('a phone has the controls of what is open in the bar', async () => {
+  windowIs(390);
+  const { router } = await open('/agents/agent/scout');
+  expect(bar()).toBe('Agents Pathfinder Try');
+  await fill(field('Name'), 'Guide');
+  expect(bar()).toBe('Agents Pathfinder Save Try');
+  await press('Save');
+  for (const at of ['agent/impl', 'workflow/implement']) {
+    await router.push(`/agents/${at}`);
+    await settle();
+    expect(bar()).toMatch(/^Agents Implement(ation)? Try$/);
+    await press('More actions');
+    await press('Duplicate', menu());
+    expect(heading()).toMatch(/^Implement(ation)? \(copy\)$/);
+  }
+});
+
 test('what is gone is said to be gone', async () => {
   await open('/agents/workflow/gone');
   expect(text()).toContain('Workflow not found');
 });
 
-test('a workflow with a missing agent says so and cannot be saved with it', async () => {
-  await open('/agents/workflow/review-twice', { 'GET /api/flows': [{ ...REVIEW, steps: [step('scout', 'Pathfinder'), step('lost', '')] }] });
+test('a workflow with a missing agent is not saved with it, and the reason is there until something changes', async () => {
+  const { server } = await open('/agents/workflow/review-twice', { 'GET /api/flows': [{ ...REVIEW, steps: [step('scout', 'Pathfinder'), step('lost', '')] }] });
   expect(control(/^lost/, drawing()).textContent).toContain('Agent not found');
   await fill(field('Name'), 'Better');
-  expect(control('Save').title).toContain('The agent “lost” no longer exists.');
-  expect(control('Save')).toHaveProperty('disabled', true);
+  await press('Save');
+  expect(alerts()[0]).toBe('The workflow was not saved. The agent “lost” no longer exists. Remove it.');
+  expect(server.sent('PUT /api/flows/review-twice')).toHaveLength(0);
   await press(/^lost/, drawing());
   await press('Remove');
-  expect(control('Save')).toHaveProperty('disabled', false);
+  expect(alerts()).toEqual([]);
+  await press('Save');
+  expect(names(server.sent('PUT /api/flows/review-twice')[0])).toEqual(['scout']);
 });
 
 test('saving a workflow keeps what each step gets and what runs beside it', async () => {
   const { server } = await open('/agents/workflow/review-twice');
-  expect(control('Save')).toHaveProperty('disabled', true);
+  expect(canSave()).toBe(false);
   await fill(field('Description'), 'Two looks');
   await press('Save');
   const [body] = server.sent('PUT /api/flows/review-twice') as { description: string; steps: unknown[] }[];
@@ -307,7 +343,7 @@ test('saving a workflow keeps what each step gets and what runs beside it', asyn
     { agent_slug: 'impl', optional: true, input_from: 'scout', task_only: false, back_to: '', at_most: 0, run_in_parallel_with: ['critic'] },
     { agent_slug: 'critic', optional: false, input_from: '', task_only: false, back_to: '', at_most: 0, run_in_parallel_with: ['impl'] },
   ]);
-  expect(control('Save')).toHaveProperty('disabled', true);
+  expect(canSave()).toBe(false);
 });
 
 test('an agent can judge the work and send it back', async () => {
@@ -332,6 +368,22 @@ test('an agent that judges the work ends the run when it fails', async () => {
   expect((server.sent('PUT /api/flows/review-twice')[0] as { steps: unknown[] }).steps[1]).toMatchObject({ back_to: 'scout', optional: false });
   await press('Send back');
   expect(control('Optional').getAttribute('aria-checked')).toBe('false');
+});
+
+test('what is written while a workflow is being saved is still to be saved', async () => {
+  let done = () => {};
+  const { server } = await open('/agents/workflow/review-twice', { 'PUT /api/flows/review-twice': () => new Promise((resolve) => { done = () => resolve({}); }) });
+  await fill(field('Description'), 'Two looks');
+  await press('Save');
+  await fill(field('Description'), 'Two looks at it all');
+  done();
+  await settle();
+  expect(canSave()).toBe(true);
+  await press('Save');
+  done();
+  await settle();
+  expect(server.sent('PUT /api/flows/review-twice')[1]).toMatchObject({ description: 'Two looks at it all' });
+  expect(canSave()).toBe(false);
 });
 
 test('an agent gets the task with all answers, with one of them, or alone', async () => {
@@ -363,7 +415,8 @@ test('a workflow goes back to a fixed order for good', async () => {
 test('a new workflow is put together on the drawing and saved under a short name', async () => {
   const { server, router } = await open();
   await press('New workflow');
-  expect(control('Save').title).toBe('Enter a name.');
+  await press('Save');
+  expect(alerts()[0]).toBe('The workflow was not saved. Enter a name.');
   await fill(field('Name'), 'Scout first');
   expect(wordsOf(drawing())).toContain('Add agent');
   await press('Add agent', drawing());
@@ -407,7 +460,7 @@ test('a changed workflow is not left without a question', async () => {
   await goTo(/^Team/);
   await answer(false);
   expect(heading()).toBe('Review three times');
-  await press('All agents');
+  await press('Agents');
   await answer(true);
   expect(rowsOf('Workflows')).toContain('Review twice');
 });

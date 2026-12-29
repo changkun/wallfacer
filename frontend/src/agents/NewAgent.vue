@@ -39,21 +39,26 @@ function byHand() {
 
 <template>
   <AgentEditor v-if="start" :start="start" :written="written" :taken="taken" @saved="emit('saved', $event)" />
-  <PageFrame v-else title="New agent">
-    <h2 class="new-agent__label">Purpose</h2>
-    <MarkdownField v-model="purpose" :rows="4" label="Purpose" placeholder="Finds input that is not validated" />
-    <p v-if="writing.error.value" class="new-agent__error" role="alert">{{ writing.error.value }}</p>
-    <div class="new-agent__ways">
-      <button type="button" class="btn" :disabled="!purpose.trim() || writing.busy()" @click="writing.run()">
-        {{ writing.busy() ? 'Generating…' : 'Generate' }}
-      </button>
-      <button type="button" class="btn quiet" :disabled="writing.busy()" aria-label="Blank agent" @click="byHand">Blank</button>
+  <PageFrame v-else title="New agent" width="full">
+    <div class="new-agent">
+      <h2 class="new-agent__label">Purpose</h2>
+      <MarkdownField v-model="purpose" quiet :rows="4" label="Purpose" placeholder="Finds input that is not validated" />
+      <p v-if="writing.error.value" class="new-agent__error" role="alert">{{ writing.error.value }}</p>
+      <div class="new-agent__ways">
+        <button type="button" class="btn" :disabled="!purpose.trim() || writing.busy()" @click="writing.run()">
+          {{ writing.busy() ? 'Generating…' : 'Generate' }}
+        </button>
+        <button type="button" class="btn quiet" :disabled="writing.busy()" aria-label="Blank agent" @click="byHand">Blank</button>
+      </div>
+      <TemplateList class="new-agent__templates" />
     </div>
-    <TemplateList class="new-agent__templates" />
   </PageFrame>
 </template>
 
 <style scoped>
+.new-agent {
+  max-width: 680px;
+}
 .new-agent__label {
   margin: 0 0 6px;
   font-size: var(--fs-sm);

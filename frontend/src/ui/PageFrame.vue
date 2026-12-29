@@ -4,15 +4,15 @@
 // names the page, so there is a heading only for something else, such as the open agent;
 // without one the controls are in the bar. One that comes with what is loaded has its room
 // while the title is still the name of the page and something is said below it. On a narrow
-// screen the controls go under the heading. With "fill" the page is at least as high as the
+// screen the controls go under the heading, or with "actionsInBar" into a tight bar. With "fill" the page is at least as high as the
 // window, and the panel of its tabs takes what the heading leaves. A page whose name is
 // changed in its place has the fields for that in the slot "name". What a person has to see
 // before the heading is in "before".
 import { computed, useSlots } from 'vue';
-import { nameInBar, usePageHeading } from './bar';
+import { barIsTight, nameInBar, usePageHeading } from './bar';
 import InBar from './InBar.vue';
 
-const props = withDefaults(defineProps<{ title?: string; description?: string; width?: 'reading' | 'full'; fill?: boolean }>(), {
+const props = withDefaults(defineProps<{ title?: string; description?: string; width?: 'reading' | 'full'; fill?: boolean; actionsInBar?: boolean }>(), {
   title: '', description: '', width: 'reading',
 });
 const slots = useSlots();
@@ -33,7 +33,7 @@ usePageHeading(() => !!slots.name || !!heading.value.trim());
           <p v-if="description" class="page__about">{{ description }}</p>
         </slot>
       </div>
-      <div v-if="$slots.actions" class="page__actions"><slot name="actions" /></div>
+      <div v-if="$slots.actions" class="page__actions"><InBar place="tools" :off="!(actionsInBar && barIsTight)"><slot name="actions" /></InBar></div>
     </header>
     <InBar v-else-if="$slots.actions" place="tools"><slot name="actions" /></InBar>
     <slot />
@@ -63,7 +63,7 @@ usePageHeading(() => !!slots.name || !!heading.value.trim());
 .page__head {
   display: flex;
   flex-wrap: wrap;
-  align-items: flex-end;
+  align-items: flex-start;
   justify-content: space-between;
   gap: 12px 20px;
   margin-bottom: 18px;
@@ -90,6 +90,9 @@ usePageHeading(() => !!slots.name || !!heading.value.trim());
   flex-wrap: wrap;
   align-items: center;
   gap: 8px;
+}
+.page__actions:empty {
+  display: none;
 }
 @media (max-width: 720px) {
   .page {
