@@ -68,7 +68,7 @@ func RunServer(configDir string, args []string, vueDist, docsFS fs.FS) {
 		Awake:     awake.NewKeeper(awake.System),
 		Newer:     newer.NewLooker(newer.Releases, Version, program),
 		StartedIn: startedIn,
-		Commands:  startedWith(os.Args[0], configDir, at),
+		Commands:  startedWith(os.Args[0], fs, configDir, at),
 	}, vueDist, docsFS)
 	if there, ok := errors.AsType[*running.Elsewhere](err); ok {
 		logger.Main.Info(there.Error() + "; to run a second one beside it, give it a folder of its own with -home")

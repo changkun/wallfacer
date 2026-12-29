@@ -2294,6 +2294,8 @@ export interface OtherDevices {
    * the one that is used.
    */
   ways: DeviceWay[];
+  /** Command starts the server so that others reach it. It is absent when they can now. */
+  command?: string;
 }
 
 /** OversightPhase is a logical grouping of related agent activities within a task run. */

@@ -32,7 +32,7 @@ A device belongs to the address under which it was connected. After a change of 
 
 - **The computer lets nobody in.** macOS asks whether Wallfacer may accept connections; allow it. On Windows and Linux, allow the port in the firewall.
 - **The device is in another network**, such as a guest Wi-Fi or the mobile network. Tailscale works there.
-- **Wallfacer listens only on the computer itself**, because it was started with an address such as `-addr localhost:8080`. Start it with `-addr :8080`.
+- **Wallfacer listens only on the computer itself**, because it was started with an address such as `-addr localhost:8080`. **Settings › Devices** then shows the command to start it with instead.
 
 ## Custom address
 

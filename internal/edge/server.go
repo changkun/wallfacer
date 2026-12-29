@@ -41,6 +41,8 @@ type ServerConfig struct {
 type Commands interface {
 	// Restore puts a backup in the place of what is there. The file can be empty.
 	Restore(file string) string
+	// OnNetwork starts the server on a port that other computers reach.
+	OnNetwork(port int) string
 }
 
 // ServerComponents holds the initialized server components returned by Start.

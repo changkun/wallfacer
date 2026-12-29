@@ -6,6 +6,7 @@ package cli
 import (
 	"fmt"
 	"net/http"
+	"net/url"
 	"os"
 	"path/filepath"
 	"runtime"
@@ -138,4 +139,21 @@ func startRunWith(t *testing.T, dataDir string, args []string) *liveServer {
 	})
 	s.key = "key-1"
 	return s
+}
+
+// Who wants to use their phone gets the command that starts this server again, on its port and
+// with what else it was started with.
+func TestCommand_RunForOtherDevices(t *testing.T) {
+	ownSignIn(t)
+	mine := t.TempDir()
+	s := startRunWith(t, "", []string{"-home", mine, "-log-format", "json"})
+	var now struct{ Command string }
+	s.getJSON(t, "/api/devices", &now)
+	at, err := url.Parse(s.URL)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if want := " run -addr :" + at.Port() + " -home " + shell.Quoted(mine) + " -log-format=json -no-browser"; !strings.HasSuffix(now.Command, want) {
+		t.Errorf("the command is %q, want it to end in %q", now.Command, want)
+	}
 }

@@ -4,7 +4,11 @@
 package cli
 
 import (
+	"flag"
+	"net"
 	"path/filepath"
+	"slices"
+	"strconv"
 	"strings"
 
 	"latere.ai/x/wallfacer/internal/backup"
@@ -16,16 +20,26 @@ import (
 type started struct {
 	program string // as a terminal finds it
 	place   backup.Place
-	usual   bool // a command finds the place without a flag
+	usual   bool     // a command finds the place without a flag
+	flags   []string // of `run`, without those for the place and the address
 }
 
-// startedWith returns how the program that was called by name was started. configDir is where
-// it looks when it is told no other place.
-func startedWith(name string, configDir string, at backup.Place) started {
+// startedWith returns how the program that was called by name was started, with the flags of
+// `run` that were read. configDir is where it looks when it is told no other place.
+func startedWith(name string, run *flag.FlagSet, configDir string, at backup.Place) started {
 	s := started{program: name, place: at, usual: at == placeOf(configDir, "", "", "") && at == placeIn(usualConfigDir(), "", "")}
 	if filepath.Base(name) != name {
 		s.program = whole(name)
 	}
+	run.Visit(func(f *flag.Flag) {
+		switch value := f.Value.String(); {
+		case slices.Contains([]string{"addr", "home", "data", "env-file"}, f.Name):
+		case value == "true":
+			s.flags = append(s.flags, "-"+f.Name)
+		default:
+			s.flags = append(s.flags, "-"+f.Name+"="+value)
+		}
+	})
 	return s
 }
 
@@ -37,6 +51,11 @@ func (s started) Restore(file string) string {
 		return command + " <file>"
 	}
 	return command + " " + shell.Quoted(file)
+}
+
+// OnNetwork returns the command that starts this one so that other computers reach it.
+func (s started) OnNetwork(port int) string {
+	return s.line("run", slices.Concat([]string{"-addr", net.JoinHostPort("", strconv.Itoa(port))}, s.placeFlags(), s.flags)...)
 }
 
 // placeFlags returns the flags with which a command finds the place, whatever the variables of
