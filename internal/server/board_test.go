@@ -346,7 +346,7 @@ func TestBoard_EndsWithTheMembership(t *testing.T) {
 		if his.Load() != nil || hers.Load() != nil {
 			t.Fatal("the board ends while they may see it")
 		}
-		o.ask(ada, "DELETE", org+"/members/"+read[Profile](o.ask(bob, "GET", "/api/me", "")).ID, "").ok()
+		o.ask(ada, "DELETE", org+"/members/"+read[Profile](o.ask(bob, "GET", "/api/me/profile", "")).ID, "").ok()
 		time.Sleep(askAgain)
 		synctest.Wait()
 		if his.Load() == nil || hers.Load() != nil {

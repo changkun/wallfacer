@@ -15,12 +15,12 @@ const row = (text: string) => [...document.querySelectorAll('.row')].find((r) =>
 it('changes the name', async () => {
   let me = ADA;
   const { sent } = await open('/account', {
-    ...ACCOUNT, 'GET /api/me': () => me, 'PATCH /api/me': ({ name }: { name: string }) => { me = { ...ADA, name }; return null; },
+    ...ACCOUNT, 'GET /api/me/profile': () => me, 'PATCH /api/me/profile': ({ name }: { name: string }) => { me = { ...ADA, name }; return null; },
   });
   await press('Change');
   await fill(document.querySelector('[role="alertdialog"] input')!, 'Ada L.');
   await press('Change', document.querySelector('[role="alertdialog"]')!);
-  expect(sent('PATCH /api/me')).toEqual([{ name: 'Ada L.' }]);
+  expect(sent('PATCH /api/me/profile')).toEqual([{ name: 'Ada L.' }]);
   expect(words()).toContain('Ada L.');
 });
 
@@ -54,7 +54,7 @@ it('disconnects a computer after a question', async () => {
 it('signs out in all browsers', async () => {
   let there = true;
   const { at } = await open('/account', {
-    ...ACCOUNT, 'GET /api/me': () => (there ? ADA : new Refusal(401, 'You are not signed in.')),
+    ...ACCOUNT, 'GET /api/me/profile': () => (there ? ADA : new Refusal(401, 'You are not signed in.')),
     'DELETE /api/me/sessions': () => { there = false; return null; },
   });
   await press('Sign out in all browsers');

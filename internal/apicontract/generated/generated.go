@@ -57,9 +57,10 @@ func routes(root string) ([]tstypes.Route, error) {
 		all = append(all, tstypes.Route{Call: call, Doc: r.Description, Route: of})
 	}
 	for _, r := range serverRoutes(ofServer) {
-		if !known[r.Call] {
-			all = append(all, r)
+		if known[r.Call] {
+			return nil, fmt.Errorf("both servers have %s, and the console could not tell their answers apart", r.Call)
 		}
+		all = append(all, r)
 	}
 	return all, nil
 }

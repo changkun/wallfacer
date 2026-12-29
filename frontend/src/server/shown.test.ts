@@ -167,7 +167,7 @@ it('says when the board cannot be had, and asks again', async () => {
 
 it('leaves when the person has signed out elsewhere or is no longer a member', async () => {
   let me: unknown = ADA;
-  const { at } = await open('/o/acme', { 'GET /api/me': () => me });
+  const { at } = await open('/o/acme', { 'GET /api/me/profile': () => me });
   await begins([], [person('ada')]);
   me = { ...ADA, organizations: [ADA.organizations![1]], open: 'chess' };
   board().begin(404);
@@ -175,7 +175,7 @@ it('leaves when the person has signed out elsewhere or is no longer a member', a
   expect(words()).toContain('This organization does not exist, or you have no access to it.');
 
   me = ADA;
-  const again = await open('/o/acme', { 'GET /api/me': () => me });
+  const again = await open('/o/acme', { 'GET /api/me/profile': () => me });
   await begins([], [person('ada')]);
   me = nobody;
   board().begin(401);

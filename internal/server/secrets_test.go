@@ -62,7 +62,7 @@ func TestAddresses_WithASecretAreNotWrittenDown(t *testing.T) {
 
 	served, standsBy := traced(mux), (&door{why: errStarts}).withProbes()
 	// An organization can be called Invite.
-	for _, address := range append(addresses, "GET /api/me", "GET /api/o/invite/members") {
+	for _, address := range append(addresses, "GET /api/me/profile", "GET /api/o/invite/members") {
 		method, path, _ := strings.Cut(address, " ")
 		for _, h := range []http.Handler{served, standsBy} {
 			req := httptest.NewRequestWithContext(t.Context(), method, "http://localhost:8080"+path, nil)
@@ -75,7 +75,7 @@ func TestAddresses_WithASecretAreNotWrittenDown(t *testing.T) {
 	if strings.Contains(text, secret) {
 		t.Errorf("the log has the secret:\n%s", text)
 	}
-	for _, path := range []string{"/api/invitations/...", "/api/me", "/api/o/invite/members"} {
+	for _, path := range []string{"/api/invitations/...", "/api/me/profile", "/api/o/invite/members"} {
 		if !strings.Contains(text, "path="+path+" ") {
 			t.Errorf("the log does not name %s:\n%s", path, text)
 		}

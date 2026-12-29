@@ -188,7 +188,7 @@ func TestCoordination_NamesTheAuthors(t *testing.T) {
 	named(second, map[string]string{bobs: "bob"})
 
 	// A new name is on what was written before it, and stays when its person has left.
-	bob.ask("PATCH", "/api/me", NamePatch{Name: "Robert"}).ok()
+	bob.ask("PATCH", "/api/me/profile", NamePatch{Name: "Robert"}).ok()
 	reply := speccomment.Event{Type: coordinator.FrameSpecComment, Op: speccomment.OpReply, Repo: repo, Comment: &speccomment.Comment{ThreadID: thread, Body: "because"}}
 	first.send(reply)
 	named(first, map[string]string{adas: "ada", bobs: "Robert"})

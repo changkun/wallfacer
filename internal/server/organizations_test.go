@@ -110,7 +110,7 @@ func TestRoutes_RefuseABodyThatIsNone(t *testing.T) {
 	w := newWorld(t)
 	ada, _, org := w.found(t)
 	for _, call := range []string{
-		"PATCH /api/me", "PUT /api/me/organization", "POST /api/me/identities", "POST /api/connect/x", "POST /api/o",
+		"PATCH /api/me/profile", "PUT /api/me/organization", "POST /api/me/identities", "POST /api/connect/x", "POST /api/o",
 		"PATCH /api/o/{org}", "PATCH /api/o/{org}/members/{person}", "PUT /api/o/{org}/shipping", "PUT /api/o/{org}/rules", "POST /api/edge/join", "POST /api/edge/token",
 	} {
 		method, path, _ := strings.Cut(call, " ")
@@ -270,14 +270,14 @@ func TestOrganizations_HaveLimits(t *testing.T) {
 func TestNames(t *testing.T) {
 	w := newWorld(t)
 	ada := w.arrive(t, "ada")
-	ada.ask("PATCH", "/api/me", NamePatch{Name: " Ada  Lovelace "}).ok()
+	ada.ask("PATCH", "/api/me/profile", NamePatch{Name: " Ada  Lovelace "}).ok()
 	if me := ada.me(); me.Name != "Ada Lovelace" {
 		t.Errorf("got %+v", me)
 	}
-	ada.ask("PATCH", "/api/me", NamePatch{}).refused(http.StatusBadRequest, "name_invalid")
+	ada.ask("PATCH", "/api/me/profile", NamePatch{}).refused(http.StatusBadRequest, "name_invalid")
 	ada.ask("POST", "/api/o", NamePatch{Name: strings.Repeat("x", 81)}).refused(http.StatusBadRequest, "name_invalid")
-	ada.ask("PATCH", "/api/me", map[string]string{"title": "x"}).refused(http.StatusBadRequest, "invalid_body")
-	ada.ask("PATCH", "/api/me", NamePatch{Name: strings.Repeat("x", 100_000)}).refused(http.StatusRequestEntityTooLarge, "body_too_large")
+	ada.ask("PATCH", "/api/me/profile", map[string]string{"title": "x"}).refused(http.StatusBadRequest, "invalid_body")
+	ada.ask("PATCH", "/api/me/profile", NamePatch{Name: strings.Repeat("x", 100_000)}).refused(http.StatusRequestEntityTooLarge, "body_too_large")
 }
 
 func TestInvitations(t *testing.T) {

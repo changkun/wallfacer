@@ -211,5 +211,5 @@ func (w *world) arrive(t *testing.T, name string) *browser {
 
 func (b *browser) me() Profile {
 	b.t.Helper()
-	return read[Profile](b.ask("GET", "/api/me", nil))
+	return read[Profile](b.ask("GET", "/api/me/profile", nil))
 }

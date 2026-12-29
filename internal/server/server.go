@@ -98,8 +98,8 @@ func (s *Server) routes() map[string]http.HandlerFunc {
 		"GET /signin/{service}/callback": s.comeBack,
 		"POST /api/signout":              s.signOut,
 
-		"GET /api/me":                    s.person(s.showProfile),
-		"PATCH /api/me":                  s.person(s.rename),
+		"GET /api/me/profile":            s.person(s.showProfile),
+		"PATCH /api/me/profile":          s.person(s.rename),
 		"PUT /api/me/organization":       s.person(s.openOrganization),
 		"DELETE /api/me/sessions":        s.person(s.signOutEverywhere),
 		"GET /api/me/identities":         s.person(s.listIdentities),

@@ -21,7 +21,7 @@ import (
 func TestSignIn(t *testing.T) {
 	w := newWorld(t)
 	b := w.browser(t)
-	b.ask("GET", "/api/me", nil).refused(http.StatusUnauthorized, "sign_in_required")
+	b.ask("GET", "/api/me/profile", nil).refused(http.StatusUnauthorized, "sign_in_required")
 
 	w.company.Next(signintest.Somebody{Subject: "17", Name: "Ada", Email: "ada@example.com"})
 	if at := b.goTo("/signin/company?return=/invite/x%3Fa=b"); at.RequestURI() != "/invite/x?a=b" {
@@ -33,7 +33,7 @@ func TestSignIn(t *testing.T) {
 	}
 
 	b.ask("POST", "/api/signout", nil).ok()
-	b.ask("GET", "/api/me", nil).refused(http.StatusUnauthorized, "sign_in_required")
+	b.ask("GET", "/api/me/profile", nil).refused(http.StatusUnauthorized, "sign_in_required")
 }
 
 func TestServices_AreListedInTheirOrder(t *testing.T) {
@@ -74,7 +74,7 @@ func TestSignIn_EndsTheSessionBefore(t *testing.T) {
 	}
 	old := w.browser(t)
 	old.Jar.SetCookies(must(url.Parse(w.url)), before)
-	old.ask("GET", "/api/me", nil).refused(http.StatusUnauthorized, "sign_in_required")
+	old.ask("GET", "/api/me/profile", nil).refused(http.StatusUnauthorized, "sign_in_required")
 }
 
 func must[T any](v T, err error) T {
@@ -91,7 +91,7 @@ func TestSignIn_AnAnswerThatDoesNotBelong(t *testing.T) {
 		if at.Path != "/signin" || at.Query().Get("failed") != "over" {
 			t.Errorf("the browser ends up at %s", at)
 		}
-		b.ask("GET", "/api/me", nil).refused(http.StatusUnauthorized, "sign_in_required")
+		b.ask("GET", "/api/me/profile", nil).refused(http.StatusUnauthorized, "sign_in_required")
 	}
 
 	t.Run("a second time", func(t *testing.T) {
@@ -155,7 +155,7 @@ func TestSignIn_WhenItFails(t *testing.T) {
 			if q := at.Query(); at.Path != "/signin" || q.Get("failed") != test.reason || q.Get("return") != "/account" {
 				t.Errorf("the browser ends up at %s", at)
 			}
-			b.ask("GET", "/api/me", nil).refused(http.StatusUnauthorized, "sign_in_required")
+			b.ask("GET", "/api/me/profile", nil).refused(http.StatusUnauthorized, "sign_in_required")
 		})
 	}
 	t.Run("the service is down", func(t *testing.T) {

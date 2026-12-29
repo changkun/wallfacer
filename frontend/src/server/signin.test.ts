@@ -6,7 +6,7 @@ import { ADA, nobody, open, words } from '../../tests/server';
 const link = (name: string) => control(name).getAttribute('href');
 
 it('asks whoever is not signed in to sign in, and comes back to the page they asked for', async () => {
-  const { at } = await open('/o/acme', { 'GET /api/me': nobody });
+  const { at } = await open('/o/acme', { 'GET /api/me/profile': nobody });
   expect(at()).toBe('/signin?return=/o/acme');
   expect(link('Continue with Google')).toBe('/signin/google?return=%2Fo%2Facme');
   expect(link('Continue with Company')).toBe('/signin/company?return=%2Fo%2Facme');
@@ -14,7 +14,7 @@ it('asks whoever is not signed in to sign in, and comes back to the page they as
 
 it.each(['//evil.test/', '/\\evil.test', 'https://evil.test/', 'evil'])('does not lead to %s after the sign-in', async (address) => {
   const asked = `/signin?return=${encodeURIComponent(address)}`;
-  await open(asked, { 'GET /api/me': nobody });
+  await open(asked, { 'GET /api/me/profile': nobody });
   expect(link('Continue with Google')).toBe('/signin/google?return=%2F');
 });
 
@@ -24,23 +24,23 @@ it('goes on at once when somebody is signed in already', async () => {
 });
 
 it('says why a sign-in did not work', async () => {
-  await open('/signin?failed=declined', { 'GET /api/me': nobody });
+  await open('/signin?failed=declined', { 'GET /api/me/profile': nobody });
   expect(alerts()).toEqual(['The sign-in was cancelled.']);
 });
 
 it('has a sentence for a reason it does not know', async () => {
-  await open('/signin?failed=something_new', { 'GET /api/me': nobody });
+  await open('/signin?failed=something_new', { 'GET /api/me/profile': nobody });
   expect(alerts()[0]).toMatch(/^The sign-in did not work\./);
 });
 
 it('says that nobody can sign in where no service is set up', async () => {
-  await open('/signin', { 'GET /api/me': nobody, 'GET /api/signin': [] });
+  await open('/signin', { 'GET /api/me/profile': nobody, 'GET /api/signin': [] });
   expect(words()).toContain('This server has no way to sign in yet.');
 });
 
 it('says when the account could not be loaded, and tries again', async () => {
   let there = false;
-  const { at } = await open('/', { 'GET /api/me': () => { if (there) return ADA; throw new TypeError('fetch failed'); } });
+  const { at } = await open('/', { 'GET /api/me/profile': () => { if (there) return ADA; throw new TypeError('fetch failed'); } });
   expect(alerts()[0]).toContain('Your account could not be loaded.');
   there = true;
   await press('Try again');

@@ -98,6 +98,7 @@ import type {
   ProductionErrorDetails,
   ProductionKind,
   ProductionSource,
+  Profile,
   Project,
   ProjectList,
   ProjectSpec,
@@ -2027,12 +2028,6 @@ export interface Routes {
   'POST /api/invitations/{secret}': {
     answer: OrganizationChoice;
   };
-  'PATCH /api/me': {
-    body: {
-      name: string;
-    };
-    answer: null;
-  };
   'GET /api/me/computers': {
     answer: Computer[];
   };
@@ -2055,6 +2050,15 @@ export interface Routes {
   'PUT /api/me/organization': {
     body: {
       organization: string;
+    };
+    answer: null;
+  };
+  'GET /api/me/profile': {
+    answer: Profile;
+  };
+  'PATCH /api/me/profile': {
+    body: {
+      name: string;
     };
     answer: null;
   };

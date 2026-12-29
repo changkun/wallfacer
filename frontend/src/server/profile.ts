@@ -10,7 +10,7 @@ export const useProfileStore = defineStore('profile', () => {
   /** Null when nobody is signed in. */
   const loaded = useResource<Profile | null>(async (signal) => {
     try {
-      return await api<Profile>('GET', '/api/me', undefined, signal);
+      return await api<Profile>('GET', '/api/me/profile', undefined, signal);
     } catch (e) {
       if (signedOutBy(e)) return null;
       throw e;

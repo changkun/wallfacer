@@ -22,7 +22,7 @@ afterEach(() => { for (const app of apps) app.unmount(); apps = []; });
 export async function open(address: string, answers: Parameters<typeof serve>[0] = {}) {
   const pinia = stores();
   const server = serve({
-    'GET /api/me': ADA,
+    'GET /api/me/profile': ADA,
     'GET /api/signin': [{ id: 'google', name: 'Google' }, { id: 'company', name: 'Company' }],
     'GET /api/o/acme/boards': { boards: [] }, 'GET /api/o/chess/boards': { boards: [] },
     'GET /api/o/acme/members': [], 'GET /api/o/acme/invitations': [], 'GET /api/o/chess/members': [],

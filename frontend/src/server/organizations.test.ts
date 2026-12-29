@@ -29,7 +29,7 @@ it('goes to another organization from the menu', async () => {
 it('makes a new organization for somebody who is in none', async () => {
   let me: Profile = { ...ADA, organizations: [], open: '' };
   const { at, sent } = await open('/', {
-    'GET /api/me': () => me,
+    'GET /api/me/profile': () => me,
     'POST /api/o': () => {
       const place = { slug: 'choir', name: 'Choir', role: 'owner' as const };
       me = { ...ADA, organizations: [place], open: 'choir' };
@@ -107,7 +107,7 @@ it('lets a member leave, and nothing else', async () => {
   let me: Profile = { ...ADA, open: 'chess' };
   let answered = Promise.resolve();
   const { at } = await open('/o/chess?tab=members', {
-    'GET /api/me': () => answered.then(() => me),
+    'GET /api/me/profile': () => answered.then(() => me),
     'GET /api/o/chess/members': [{ ...MEMBERS[0], role: 'member' }, { ...MEMBERS[1], role: 'owner' }],
     'DELETE /api/o/chess/members/ada': () => { me = { ...ADA, organizations: [ADA.organizations![0]], open: 'acme' }; return null; },
   });
@@ -129,7 +129,7 @@ it('lets a member leave, and nothing else', async () => {
 it('renames the organization', async () => {
   let me = ADA;
   const { sent } = await open('/o/acme', {
-    'GET /api/me': () => me,
+    'GET /api/me/profile': () => me,
     'PATCH /api/o/acme': ({ name }: { name: string }) => { me = { ...ADA, organizations: [{ slug: 'acme', name, role: 'owner' }] }; return null; },
   });
   await press('Rename');
@@ -158,7 +158,7 @@ it('shows the link of an invitation when it is made, and until it is withdrawn',
 it('opens an invitation and joins', async () => {
   let me: Profile = { ...ADA, organizations: [] };
   const { at, sent } = await open('/invite/SECRET', {
-    'GET /api/me': () => me,
+    'GET /api/me/profile': () => me,
     'GET /api/invitations/SECRET': INVITATION,
     'POST /api/invitations/SECRET': () => { me = ADA; return { organization: 'acme' }; },
   });

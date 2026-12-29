@@ -110,7 +110,7 @@ func TestEdges_AreGone(t *testing.T) {
 func TestEdges_AreNoPerson(t *testing.T) {
 	w := newWorld(t)
 	_, bob, org := w.found(t)
-	w.join(t, bob, org).ask("GET", "/api/me", nil).refused(http.StatusUnauthorized, "sign_in_required")
+	w.join(t, bob, org).ask("GET", "/api/me/profile", nil).refused(http.StatusUnauthorized, "sign_in_required")
 }
 
 // Whoever hits upon the code of somebody else gets their computer, so nobody can

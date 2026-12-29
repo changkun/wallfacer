@@ -18,7 +18,7 @@ const { theme } = storeToRefs(prefs);
 const me = computed(() => profile.me!);
 
 const renaming = useAction(async (name: string) => {
-  await profile.ask('PATCH', '/api/me', { name });
+  await profile.ask('PATCH', '/api/me/profile', { name });
   await profile.loaded.reload();
 }, { failed: 'The name was not changed.' });
 async function rename() {
