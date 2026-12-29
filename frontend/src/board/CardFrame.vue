@@ -97,11 +97,8 @@ const notes = computed(() => (marked.value && !props.live ? props.notes.map((n, 
 .task-card--over {
   background: transparent;
 }
-/* A finger leaves the look of a mouse behind it. */
-@media (hover: hover) {
-  .task-card:hover {
-    border-color: var(--ink-4);
-  }
+.task-card:hover {
+  border-color: var(--ink-4);
 }
 .task-card:has(.task-card__link:focus-visible) {
   outline: 2px solid var(--focus-ring);
@@ -234,10 +231,8 @@ const notes = computed(() => (marked.value && !props.live ? props.notes.map((n, 
   background: none;
   contain-intrinsic-size: auto 40px;
 }
-@media (hover: hover) {
-  .task-card--row:hover {
-    background: var(--bg-hover);
-  }
+.task-card--row:hover {
+  background: var(--bg-hover);
 }
 .task-card--row:has(.task-card__link:focus-visible) {
   outline-offset: -2px;
@@ -338,6 +333,10 @@ const notes = computed(() => (marked.value && !props.live ? props.notes.map((n, 
   }
   .task-card--row :is(.task-card__size, .task-card__steps) {
     width: auto;
+  }
+  /* Its icon stands on the edge of the page. */
+  .task-card--row .task-card__steps {
+    margin-left: -10px;
   }
 }
 </style>

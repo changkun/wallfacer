@@ -26,14 +26,17 @@ describe('a new chat', () => {
       aTask({ id: 'w', title: 'Export', status: 'waiting', updated_at: '2026-03-02T10:00:00Z' }),
       aTask({ id: 'f', title: 'Hours', status: 'failed', failure_category: 'agent_error', updated_at: '2026-03-01T10:00:00Z' }),
       aTask({ id: 'c', title: 'Docs', status: 'waiting', hooks, updated_at: '2026-03-03T10:00:00Z' }),
-      aTask({ id: 'r', title: 'Sign out', status: 'in_progress' }), aTask({ id: 'b', title: 'Later', status: 'backlog' }),
+      aTask({ id: 'n', title: 'Names', status: 'waiting', result: 'I found two.\n\nWhich one do you mean?', updated_at: '2026-03-04T10:00:00Z' }),
+      aTask({ id: 'r', title: 'Sign out', status: 'in_progress', steps: [{ name: 'Write the code', started: new Date(Date.now() - 125_000).toISOString() }] as never }),
+      aTask({ id: 'b', title: 'Later', status: 'backlog' }),
       aTask({ id: 'q', title: 'Asks another task', status: 'waiting', asked: [{ kind: 'task', id: 'r' }] as never }),
     ]);
     const { router } = await show(ChatPage, { pinia, at: '/chat' });
     expect(listed('Waiting')).toEqual([
       expect.stringMatching(/^Hours Agent error · /), expect.stringMatching(/^Export Ready to review · /), expect.stringMatching(/^Docs “Every command is documented” failed · /),
+      expect.stringMatching(/^Names Which one do you mean\? · /),
     ]);
-    expect(listed('Running')).toEqual([expect.stringMatching(/^Sign out /)]);
+    expect(listed('Running')).toEqual(['Sign out Write the code 2m']);
     expect(isBefore(section('Waiting')!, section('Running')!) && isBefore(section('Running')!, field('Message'))).toBe(true);
     expect(document.body.textContent).not.toContain('What should we work on?');
     await press(/^Sign out/);

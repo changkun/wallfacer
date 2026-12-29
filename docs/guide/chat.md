@@ -10,7 +10,7 @@ A chat goes on when you leave the page, and every place shows the same messages.
 
 ## Beginning
 
-A new chat begins with your tasks: under **Waiting** those that go no further without you, the one that waits longest first, and under **Running** those that agents work on. Each that waits has the reason, and at the right the next step if there is one that fits, such as **Merge** or **Resume**. A press anywhere else on the row opens the task. The field below is for new work.
+A new chat begins with your tasks: under **Waiting** those that go no further without you, the one that waits longest first, and under **Running** those that agents work on, with what is done now. Each that waits has the reason or the question of its agent, and at the right the next step if there is one that fits, such as **Merge** or **Resume**. A press anywhere else on the row opens the task. The field below is for new work.
 
 Chat opens with this when you come back more than an hour after the last message, and on a phone each time. Before that it opens the chat that you were in.
 

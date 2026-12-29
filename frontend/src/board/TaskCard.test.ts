@@ -3,7 +3,7 @@ import { aWorkspace, control, key, openWorkspace, press, serve, settle, show, st
 import { settingsWith } from '../../tests/models';
 import { aTask, onGitHub, toTask } from '../../tests/task';
 import type { Project, Task } from '../api/types';
-import type { HookRun } from '../api/types.gen';
+import type { HookRun, LandingProblem } from '../api/types.gen';
 import { usePreviews } from '../preview/previews';
 import { useProjectsStore } from '../projects/projects';
 import { useConfigStore } from '../stores/config';
@@ -237,8 +237,10 @@ describe('a card says what matters in its state', () => {
     const failed = { id: 'h', name: 'make test', moment: 'done', outcome: 'failed', started: hoursAgo(1), ended: hoursAgo(1) } as HookRun;
     const { host } = await card({ status: 'waiting', updated_at: hoursAgo(1), result: 'The total is right now.', hooks: [failed] }, inColumn);
     expect(below(host)).toBe('“make test” failed 1h');
-    const stopped = { accepted_at: '', stop: { problem: 'in_the_way' as const, text: 'week.ts has changes.' } };
-    expect(below((await card({ status: 'waiting', updated_at: hoursAgo(1), landing: stopped }, inColumn)).host)).toBe('Uncommitted changes 1h');
+    const stopped = (problem: LandingProblem) => ({ accepted_at: '', stop: { problem, text: 'See the output.' } });
+    expect(below((await card({ status: 'waiting', updated_at: hoursAgo(1), landing: stopped('check') }, inColumn)).host)).toBe('Check failed 1h');
+    // It is not the work that is in the way here, and to merge again is what follows.
+    expect(below((await card({ status: 'waiting', updated_at: hoursAgo(1), landing: stopped('in_the_way') }, inColumn)).host)).toBe('Uncommitted changes 1h Merge');
   });
 
   it('waiting for GitHub: that alone, as the person is not waited for', async () => {

@@ -8,7 +8,7 @@ import { instant } from '../lib/format';
 import { TASK_STATUS } from '../lib/labels';
 import { isWorking } from '../lib/taskStatus';
 import { useTaskStore } from '../stores/tasks';
-import { notesOf, type Note } from './notes';
+import { notesOf, questionOf, type Note } from './notes';
 
 type Working = Pick<Task, 'status' | 'hooks' | 'steps' | 'started_at' | 'updated_at'>;
 
@@ -27,9 +27,12 @@ export function needsPerson(task: Task): boolean {
   if (task.kind === 'routine' || task.shared?.left) return false;
   return task.status === 'failed' || (task.status === 'waiting' && !task.asked?.length && !waitsForHost(task));
 }
-/** Why it does, as its card says it. Where nothing speaks against the result, there is one to look at. */
-export const reasonOf = (task: Task, now: number): Note =>
-  notesOf(task, { now, dependencies: [] }).find((n) => n.tone === 'err' || n.tone === 'warn') ?? { text: 'Ready to review', tone: 'neutral' };
+/** Why it does, as its card says it: what is asked, or what speaks against the result. Without either there is one to look at. */
+export function reasonOf(task: Task, now: number): Note {
+  const asked = questionOf(task);
+  if (asked) return { text: asked, tone: 'neutral' };
+  return notesOf(task, { now, dependencies: [] }).find((n) => n.tone === 'err' || n.tone === 'warn') ?? { text: 'Ready to review', tone: 'neutral' };
+}
 const oldestFirst = (a: Task, b: Task) => a.updated_at.localeCompare(b.updated_at);
 
 // A page can come before the one it replaces has gone, so they are counted.

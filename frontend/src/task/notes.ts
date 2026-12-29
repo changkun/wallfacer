@@ -33,8 +33,6 @@ export interface Note {
   names?: string[];
   /** It is about the requirements without proof, which a card counts. */
   proof?: boolean;
-  /** Its agent has not come to an end with the work, so there is nothing to accept yet. */
-  unfinished?: boolean;
 }
 
 export interface Around {
@@ -144,6 +142,21 @@ function hooked(task: Task, moment: 'done' | 'landed' = 'done'): Note | null {
   return note(ended('failed'), 'failed', 'err') ?? note(ended('impossible'), 'could not run', 'warn') ?? (moment === 'landed' ? note(ended('stopped'), 'was interrupted', 'warn') : null);
 }
 
+/** What its agent has asked the person at the end of its work, or ''. */
+export function questionOf(task: Task): string {
+  if (task.status !== 'waiting' || waitsForHost(task) || task.asked?.length || task.held_hooks || isCutOff(task)) return '';
+  const last = lastWords(task.result);
+  return last?.asks ? last.text : '';
+}
+
+/**
+ * Whether the work that waits for the person leaves something open: a check has not passed it or
+ * could not run, a requirement has no proof, or its agent asks something. To accept it is not the
+ * next step then.
+ */
+export const leavesOpen = (task: Task): boolean => task.status === 'waiting' && !waitsForHost(task)
+  && (task.landing?.stop?.problem === 'check' || !!questionOf(task) || [hooked(task), unchecked(task), tested(task), reviewed(task)].some((n) => n && n.tone !== 'ok'));
+
 /** The hooks of a repository that the person has to allow before the task goes on, or anything follows its merge. */
 const toAllow = ({ held_hooks: held }: Task): Note | null => (held ? { text: 'Hooks to allow', tone: 'warn', title: `From ${HOOK_FILE} of ${basename(held.folder)}` } : null);
 
@@ -179,7 +192,7 @@ function awaits({ asked }: Task): Note | null {
 
 function paused(task: Task, turnsAlone: number): Note | null {
   const text = pause(task, turnsAlone);
-  return text ? { text, tone: 'warn', title: 'Reply to continue', unfinished: true } : null;
+  return text ? { text, tone: 'warn', title: 'Reply to continue' } : null;
 }
 
 /** What somebody of the organization has written, and the person has not seen. */
@@ -210,7 +223,7 @@ export function notesOf(task: Task, { now, dependencies, way = 'merge', takenBac
     case 'waiting':
       if (task.held_hooks) notes.push(toAllow(task));
       else if (task.landing?.stop) notes.push({ text: LANDING_PROBLEM[task.landing.stop.problem] ?? LANDING_PROBLEM.other, tone: 'err', title: task.landing.stop.text });
-      if (isCutOff(task)) notes.push({ text: labelOf(FAILURE, task.failure_category, FAILURE.unknown), tone: 'warn', unfinished: true });
+      if (isCutOff(task)) notes.push({ text: labelOf(FAILURE, task.failure_category, FAILURE.unknown), tone: 'warn' });
       if (waitsForHost(task) && !pull) notes.push({ text: `Waiting for ${openPulls(task).join(' and ') || 'pull request'}`, tone: 'neutral' });
       if (look.length && !waitsForHost(task)) notes.push({ text: `${plural(look.length, 'file')} to review`, tone: 'warn', title: look.map((f) => f.path).join(', ') });
       notes.push(hooked(task), unchecked(task), awaits(task), paused(task, turnsAlone));

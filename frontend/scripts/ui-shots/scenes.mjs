@@ -25,13 +25,14 @@ const inColumn = (name) => async (page) => {
   await head.waitFor();
   if (await head.getAttribute('aria-expanded') === 'false') await head.click();
 };
-/** Does something with a task, from the menu of its card, or of the open task on a phone, whose cards have none. */
+/** Does something with a task, from the menu of its card. On a phone a card has none, and the open task has all of it. */
 const ofTask = (name, command) => async (page) => {
-  if (page.viewportSize().width > 768) await press(`More for “${name}”`)(page);
-  else {
-    await page.getByRole('link', { name }).first().click();
-    await page.getByRole('dialog').getByRole('button', { name: 'More actions' }).click();
-  }
+  if (page.viewportSize().width > 768) return steps(press(`More for “${name}”`), item(command))(page);
+  await page.getByRole('link', { name }).first().click();
+  const [itself, others] = [command, /^More/].map((one) => button(page.getByRole('dialog'), one).first());
+  await itself.or(others).first().waitFor();
+  if (await itself.isVisible()) return itself.click();
+  await others.click();
   await item(command)(page);
 };
 const chooseIn = (list, name) => async (page) => {
