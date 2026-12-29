@@ -60,12 +60,34 @@ it('gives a diagram its room before its frame has loaded', async () => {
   expect(shown()[0].style.aspectRatio.replaceAll(' ', '')).toBe('300/100');
 });
 
+it('has a quiet box in place of a diagram until it is drawn, which is as large as the diagram the next time', async () => {
+  let finish = () => {};
+  drawWith(() => new Promise((resolve) => { finish = () => resolve(aDrawing); }));
+  const { enhanceMermaid } = await import('./diagrams');
+  const text = () => {
+    const page = document.createElement('article');
+    page.innerHTML = '<div class="mermaid-block"><pre class="mermaid-src"></pre></div>';
+    page.querySelector('pre')!.textContent = SOURCE;
+    document.body.append(page);
+    return { page, room: () => page.querySelector<HTMLElement>('.mermaid-room'), source: page.querySelector('pre')!, drawing: enhanceMermaid(page) };
+  };
+  const first = text();
+  expect([first.source.hidden, !!first.room(), first.room()?.style.width]).toEqual([true, true, '']);
+  await vi.waitFor(() => { finish(); expect(first.page.querySelector('.mermaid-rendered')).not.toBeNull(); });
+  expect([first.source.hidden, first.room()]).toEqual([true, null]);
+
+  const again = text();
+  expect([again.room()?.style.width, again.room()?.style.aspectRatio.replaceAll(' ', '')]).toEqual(['300px', '300/100']);
+  await vi.waitFor(() => { finish(); expect(again.room()).toBeNull(); });
+});
+
 it('leaves the source of what is no diagram', async () => {
   drawWith(() => Promise.resolve(null));
   const said = await say(TEXT);
   expect(shown()).toEqual([]);
   expect(said.textContent).toContain('flowchart LR');
   expect(said.querySelector('.mermaid-error')).not.toBeNull();
+  expect(said.querySelector<HTMLElement>('.mermaid-src')!.hidden).toBe(false);
 });
 
 it('draws a diagram again in the colors of a new theme', async () => {

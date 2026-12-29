@@ -1019,6 +1019,7 @@ async function comesUp(page, scene, base, errors) {
   await page.waitForFunction(() => !document.querySelector('[aria-busy="true"]')).catch(() => errors.push(`something is still loading after ${PATIENCE / 1000} seconds`));
   await page.waitForTimeout(400);
   await scene.open?.(page);
+  await page.waitForFunction(() => !document.querySelector('.mermaid-drawing')).catch(() => errors.push(`a diagram is not drawn after ${PATIENCE / 1000} seconds`));
   await page.waitForTimeout(scene.settle ?? 300);
 }
 
