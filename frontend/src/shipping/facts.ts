@@ -3,6 +3,7 @@
 import type { CheckCounts, CheckState, MergeWay, ShippingComing, ShippingDeployment, ShippingPage, ShippingProblem, ShippingPull, ShippingRepository, WorkflowRun } from '../api/types.gen';
 import { duration, nth, plural } from '../lib/format';
 import { LANDING_STEP, type Glyph } from '../lib/labels';
+import { reviewLink, taskLink } from '../lib/links';
 
 export type Page = ShippingPage;
 export type Repository = ShippingRepository;
@@ -67,6 +68,10 @@ export function factOf(work: Pick<Coming, 'place' | 'step' | 'pull'>, branch: st
   if (work.place) return { dot: 'none', text: `${nth(work.place)} in line` };
   return work.pull ? ofPull(work.pull, branch) : { dot: 'none', text: '' };
 }
+
+/** The page that shows the work: its task, or the review of a pull request without one. */
+export const pageOf = ({ task, pull }: Coming, folder: string) => (task ? taskLink(task.id) : pull ? reviewLink(folder, pull.number) : undefined);
+export const nameOf = ({ task, pull }: Coming) => task?.title || pull?.title || 'Untitled';
 
 /** Whether a press can bring the pull request into its branch, and nothing else has to happen first. */
 export function mergeable(pull: ShippingPull): pull is ShippingPull & { merge: MergeWay } {

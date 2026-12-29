@@ -2,26 +2,26 @@
 // One piece of work on its way to a branch, wherever it is: in the line of this
 // wallfacer, in review, or in the merge queue of the host.
 import { computed } from 'vue';
-import { reviewLink, taskLink } from '../lib/links';
 import AgentButton from './AgentButton.vue';
 import CommitChecks from './CommitChecks.vue';
 import MergeButton from './MergeButton.vue';
 import PullReviews from './PullReviews.vue';
 import ShippingRow from './ShippingRow.vue';
 import UpdateButton from './UpdateButton.vue';
-import { factOf, mergeable, moreOf, type Coming, type Repository } from './facts';
+import { factOf, mergeable, moreOf, nameOf, pageOf, type Coming, type Repository } from './facts';
+import { brickOf } from './wall';
 
 const props = defineProps<{ work: Coming; repository: Repository; /** The workspace has several, so the row names its own. */ several: boolean }>();
 defineEmits<{ changed: [] }>();
 const fact = computed(() => factOf(props.work, props.repository.branch));
 const pull = computed(() => props.work.pull);
-const to = computed(() => (props.work.task ? taskLink(props.work.task.id) : pull.value ? reviewLink(props.repository.folder, pull.value.number) : undefined));
+const to = computed(() => pageOf(props.work, props.repository.folder));
 const text = computed(() => [props.several && props.repository.name, fact.value.text].filter(Boolean).join(' · '));
 </script>
 
 <template>
   <ShippingRow
-    :dot="fact.dot" :name="work.task?.title || pull?.title || 'Untitled'" :to="to"
+    :dot="fact.dot" :brick="brickOf({ work, repository })" :name="nameOf(work)" :to="to"
     :mark="pull ? `#${pull.number}` : ''" :mark-href="pull?.url" :fact="text" :person="pull?.author" :more="moreOf(pull)"
   >
     <RouterLink v-if="to && pull?.waits_for_me" class="btn quiet lead" :to="to">Review</RouterLink>
