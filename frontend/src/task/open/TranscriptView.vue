@@ -16,7 +16,7 @@ import AppIcon from '../../ui/AppIcon.vue';
 import AppSegments from '../../ui/AppSegments.vue';
 import { useFollowedEnd } from '../../ui/followedEnd';
 import LoadingLines from '../../ui/LoadingLines.vue';
-import { startOf } from './events';
+import { runStart, startOf } from './events';
 import { isWorking } from './live';
 import OpenSection from './OpenSection.vue';
 import { useTranscript, type View } from './transcript';
@@ -35,7 +35,10 @@ const output = useTranscript(() => props.task, view);
 const folders = computed(() => Object.values(props.task.worktree_paths ?? {}));
 const now = computed(() => {
   if (props.task.status === 'committing') return { what: 'Committing the changes' };
-  return output.now.value === NOT_BEGUN ? startOf(props.events) : output.now.value;
+  const { value: last } = output.now;
+  // Until the agent says something the output ends with the run before.
+  const before = last.since !== undefined && last.since < runStart(props.events);
+  return last === NOT_BEGUN || before ? startOf(props.events) : last;
 });
 /** Before the end nobody knows which words of an agent are its answer. */
 const rows = computed(() => (isWorking(props.task) && output.answer.value

@@ -372,6 +372,17 @@ describe('the end of the steps', () => {
     expect(line()).toContain('Starting the agent');
   });
 
+  it('says that the agent starts again, and not how long ago it finished', async () => {
+    const at = (time: string) => `2026-12-29T${time}Z`;
+    const resumed = event('state_change', { from: 'waiting', to: 'in_progress', trigger: 'feedback' }, at('10:05:00'));
+    await open(going, { 'GET /tasks/t1/events': historyOf([event('state_change', { from: 'backlog', to: 'in_progress' }, at('10:00:00')), resumed]) }, 'activity');
+    await print({ kind: 'turn', turn: 1 }, { kind: 'tool_start', tool: { name: 'Bash' }, at: Date.parse(at('10:00:09')) }, { kind: 'result', text: 'Done.', at: Date.parse(at('10:01:00')) });
+    expect(line()).toContain('Starting the agent');
+    expect(line()).not.toContain('Finishing');
+    await print({ kind: 'turn' }, { kind: 'system_init', at: Date.parse(at('10:05:02')) });
+    expect(line()).toContain('Thinking');
+  });
+
   it('leads to a page that the agent made, from the step and from its words', async () => {
     const page = '/kept/one/pages/Release plan.html';
     const { router } = await open(going, {
