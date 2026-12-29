@@ -19,12 +19,12 @@ import (
 	"unicode/utf8"
 
 	"github.com/google/uuid"
-	"latere.ai/x/pkg/cmdexec"
 
 	"latere.ai/x/wallfacer/internal/evidence"
 	"latere.ai/x/wallfacer/internal/logger"
 	"latere.ai/x/wallfacer/internal/material"
 	"latere.ai/x/wallfacer/internal/pkg/folderlist"
+	"latere.ai/x/wallfacer/internal/pkg/gitfolder"
 	"latere.ai/x/wallfacer/internal/pkg/wholefile"
 	"latere.ai/x/wallfacer/internal/prompts"
 	"latere.ai/x/wallfacer/internal/store"
@@ -103,13 +103,11 @@ func (x *taskRun) layOutEvidence(before []evidence.Entry) error {
 // ignoreEvidenceIn keeps the pictures in a working copy out of the commits that an agent makes.
 // The rule stands in the repository of the copy and not in a file of the work.
 func (r *Runner) ignoreEvidenceIn(ctx context.Context, dir string) error {
-	file, err := cmdexec.Git(dir, "rev-parse", "--git-path", "info/exclude").WithContext(ctx).Output()
+	repo, err := gitfolder.Of(ctx, dir)
 	if err != nil {
 		return err
 	}
-	if !filepath.IsAbs(file) {
-		file = filepath.Join(dir, file)
-	}
+	file := filepath.Join(repo.Common, "info", "exclude")
 	if !cwdInDir(file, r.worktreesDir) {
 		return nil // a worktree of the person's repository, whose rules are theirs
 	}
