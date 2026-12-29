@@ -66,7 +66,7 @@ const says = computed<Record<string, { text: string; count?: number; wrong?: boo
   margin: 0 auto;
   padding: 4px;
   border: 1px solid var(--rule);
-  border-radius: 18px;
+  border-radius: var(--r-float);
   box-shadow: var(--sh-pop);
   animation: fade var(--dur-in) var(--ease-fluid);
   transition: opacity var(--dur-in) var(--ease-fluid), visibility var(--dur-in);
@@ -83,7 +83,7 @@ const says = computed<Record<string, { text: string; count?: number; wrong?: boo
   justify-content: center;
   gap: 3px;
   min-width: 0;
-  border-radius: 14px;
+  border-radius: calc(var(--r-float) - 5px);
   color: var(--ink-3);
   font-size: var(--fs-10);
   font-weight: var(--fw-medium);
@@ -104,7 +104,7 @@ const says = computed<Record<string, { text: string; count?: number; wrong?: boo
   min-width: 16px;
   box-sizing: border-box;
   padding: 0 4px;
-  border-radius: var(--r-pill);
+  border-radius: var(--r-sm);
   background: var(--gold);
   color: var(--gold-fg);
   font-size: var(--fs-9);

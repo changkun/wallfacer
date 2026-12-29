@@ -45,6 +45,7 @@
   --r-sm: 6px; /* controls, rows, notes */
   --r-lg: 10px; /* cards and menus */
   --r-xl: 12px; /* dialogs and the page */
+  --r-float: 16px; /* the bar at the foot of a phone */
   --r-pill: 999px; /* switches and bars that measure something */
 
   /* Space */

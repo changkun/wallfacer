@@ -30,10 +30,10 @@
   -webkit-mask-image: linear-gradient(transparent 20px, black 52px);
   mask-image: linear-gradient(transparent 20px, black 52px);
 }
-/* One that floats, with a shape of its own. */
+/* One that floats, with the page on all sides of it. */
 .frost--float::before {
   inset: calc(-1 * var(--reach));
-  clip-path: inset(var(--reach) round var(--frost-round, 18px));
+  clip-path: inset(var(--reach) round var(--r-float));
   border-radius: 0;
 }
 @supports (backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px)) {
