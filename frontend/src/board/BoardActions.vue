@@ -27,7 +27,7 @@ useBarCommands(() => board.people.map((p, i) => ({ id: `of ${p.value}`, label: p
 <template>
   <AppSelect v-if="board.people.length && !barIsTight" v-model="board.whose" :options="board.people" aria-label="Assignee" small />
   <SearchBar />
-  <BoardDisplay />
+  <BoardDisplay v-if="!board.onPhone" />
   <AutomationMenu />
   <FootButton label="New task" @press="newTask">
     <button v-if="barIsTight || !hasBacklog" type="button" class="icon-btn" :title="`New task (${hint('newTask')})`" aria-label="New task" @click="newTask"><AppIcon name="add" /></button>

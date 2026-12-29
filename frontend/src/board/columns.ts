@@ -7,6 +7,9 @@ export type ColumnId = 'backlog' | 'progress' | 'waiting' | 'done';
 
 export const COLUMNS: Record<ColumnId, string> = { backlog: 'Backlog', progress: 'In progress', waiting: 'Waiting', done: 'Done' };
 
+/** What wants the person first, where tasks of every state stand together. */
+export const TOGETHER: readonly ColumnId[] = ['waiting', 'progress', 'backlog', 'done'];
+
 export const COLUMN_OF: Record<TaskStatus, ColumnId> = {
   backlog: 'backlog',
   in_progress: 'progress',

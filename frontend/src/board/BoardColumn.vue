@@ -1,28 +1,34 @@
 <script setup lang="ts">
 // A column of a board: its head and its cards, which are the slot. A press on the head folds it
-// into a narrow strip and opens it again. A dropped card can land in the strip.
+// into a narrow strip and opens it again. A dropped card can land in the strip. As a part of a page
+// it has no height of its own, its head stays in sight, and folded it is its head alone.
+import AppIcon from '../ui/AppIcon.vue';
 import GroupHead from '../ui/GroupHead.vue';
 import type { Group } from '../ui/groups';
 
-defineProps<{ of: Group<unknown>; filtered: boolean; folded: boolean; canFold: boolean; spent?: string }>();
+defineProps<{ of: Group<unknown>; filtered: boolean; folded: boolean; canFold: boolean; isPart?: boolean; spent?: string }>();
 const emit = defineEmits<{ fold: [] }>();
 </script>
 
 <template>
-  <section class="board-column" :class="{ 'board-column--folded': folded }" data-board-column :aria-label="of.name">
-    <template v-if="folded">
+  <section class="board-column" :class="{ 'board-column--folded': folded && !isPart, 'board-column--part': isPart }" data-board-column :aria-label="of.name">
+    <template v-if="folded && !isPart">
       <button type="button" class="board-column__strip" :title="`Expand ${of.name}`" aria-expanded="false" @click="emit('fold')"><GroupHead :of="of" :filtered="filtered" /></button>
       <slot name="strip" />
     </template>
     <div v-else class="board-column__tray">
       <header class="board-column__head frost">
-        <button v-if="canFold" type="button" class="board-column__name" :title="`Collapse ${of.name}`" aria-expanded="true" @click="emit('fold')"><GroupHead :of="of" :filtered="filtered" :spent="spent" /></button>
+        <button v-if="canFold" type="button" class="board-column__name" :title="`${folded ? 'Expand' : 'Collapse'} ${of.name}`" :aria-expanded="!folded" @click="emit('fold')">
+          <GroupHead :of="of" :filtered="filtered" :spent="spent" /><AppIcon v-if="isPart" class="board-column__turn" :name="folded ? 'chevron-right' : 'chevron-down'" :size="14" />
+        </button>
         <GroupHead v-else :of="of" :filtered="filtered" :spent="spent" />
         <span class="board-column__controls"><slot name="controls" /></span>
       </header>
-      <slot name="top" />
-      <slot />
-      <slot name="bottom" />
+      <template v-if="!folded">
+        <slot name="top" />
+        <slot />
+        <slot name="bottom" />
+      </template>
     </div>
   </section>
 </template>
@@ -111,25 +117,19 @@ const emit = defineEmits<{ fold: [] }>();
 .board-column__strip:hover {
   background: var(--bg-hover);
 }
-/* A phone has the names of the columns over them. What else is in the head concerns the
-   whole column, and is at its end. */
-@media (max-width: 768px) {
-  .board-column__tray {
-    --head: 0px;
-  }
-  .board-column__head {
-    position: static;
-    order: 1;
-    height: auto;
-    margin: 0;
-    padding: 0;
-  }
-  .board-column__head::before,
-  .board-column__head > :not(.board-column__controls) {
-    display: none;
-  }
-  .board-column__controls {
-    margin: 0 auto;
-  }
+/* The page scrolls, and not the part. */
+.board-column--part,
+.board-column--part > .board-column__tray {
+  overflow: visible;
+}
+.board-column--part > .board-column__tray {
+  --head: 40px;
+  padding: 0 0 12px;
+}
+.board-column--part .board-column__name {
+  height: var(--touch);
+}
+.board-column__turn {
+  color: var(--ink-3);
 }
 </style>

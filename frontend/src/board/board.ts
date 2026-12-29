@@ -4,6 +4,7 @@ import { defineStore } from 'pinia';
 import { computed, ref, watch } from 'vue';
 import { steady } from '../lib/steady';
 import { getStored, removeStored } from '../lib/storage';
+import { useMedia } from '../lib/useSize';
 import { ALL, useProjectsStore } from '../projects/projects';
 import { call } from '../stores/call';
 import { useTaskStore } from '../stores/tasks';
@@ -13,6 +14,7 @@ import { useDisplay } from '../stores/display';
 import { useAction } from '../ui/action';
 import type { Column } from '../ui/groups';
 import { orderAfter, type ColumnId } from './columns';
+import { ONE_COLUMN } from './folding';
 import { ordered } from './order';
 import { cardsOf, columnOf, found, onTeam, type Placed } from './placed';
 import { parseFilter, tagFilter } from './taskFilter';
@@ -52,7 +54,9 @@ export const useBoardStore = defineStore('board', () => {
   }
 
   const display = useDisplay<BoardView>('board', STANDARD);
-  const { view: shownAs } = display;
+  const onPhone = useMedia(ONE_COLUMN);
+  // What a person wants of the board on a phone is known, so nothing of it is a choice there but which finished tasks there are.
+  const shownAs = computed(() => (onPhone.value ? { ...STANDARD, finished: display.view.value.finished } : display.view.value));
   /** Whether a card says something: the person wants it, and the head of its group does not say it already. */
   const shows = (what: Property) => shownAs.value.shown.includes(what) && what !== shownAs.value.group
     && (shownAs.value.layout === 'list' || what !== shownAs.value.rows);
@@ -153,5 +157,5 @@ export const useBoardStore = defineStore('board', () => {
     filter.value = tagFilter(tag);
   }
 
-  return { filter, asked, people, whose, filtered, showAll, view: shownAs, shows, viewChanged: display.changed, change: display.change, resetView: display.reset, columns, cards, drop, canMoveUp, move, moveToTop, filterByTag };
+  return { filter, asked, people, whose, filtered, showAll, onPhone, view: shownAs, shows, viewChanged: display.changed, change: display.change, resetView: display.reset, columns, cards, drop, canMoveUp, move, moveToTop, filterByTag };
 });

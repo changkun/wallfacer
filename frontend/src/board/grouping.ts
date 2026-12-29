@@ -8,7 +8,7 @@ import { personOf, titleOf } from '../team/board';
 import { useTeamStore } from '../team/team';
 import { groupsOf as inGroups, type Column, type Group as GroupOf, type Head } from '../ui/groups';
 import { useBoardStore } from './board';
-import { COLUMNS, statusHead, type ColumnId } from './columns';
+import { COLUMNS, statusHead, TOGETHER, type ColumnId } from './columns';
 import { ordered } from './order';
 import { columnOf, type Placed } from './placed';
 import { orderTags } from './tagBadge';
@@ -18,8 +18,6 @@ export type Group = GroupOf<Placed>;
 
 const STATUSES = Object.keys(COLUMNS) as ColumnId[];
 const EVERYTHING: Head = { id: 'all', name: 'Tasks' };
-/** What wants the person first, where tasks of every state stand together. */
-const TOGETHER: ColumnId[] = ['waiting', 'progress', 'backlog', 'done'];
 
 /** The tag that a task is grouped by: its first that is a label and no priority or impact. */
 export const labelTag = (tags: readonly string[]) => orderTags(tags).find((t) => t.kind === 'label')?.rawTag ?? '';

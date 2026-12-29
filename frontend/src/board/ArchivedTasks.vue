@@ -1,11 +1,11 @@
 <script setup lang="ts">
 // What is over and not on the board: the archive, and the way to the trash. It stands below the
 // tasks that are done. The server gives the archive in pages, the latest first, and only while
-// it is open here.
+// it is open here. The slot takes what else concerns the finished tasks.
 import { computed, ref, shallowRef, watch } from 'vue';
 import type { TaskPage } from '../api/types';
 import { onReturn } from '../lib/connection';
-import { count, plural } from '../lib/format';
+import { count } from '../lib/format';
 import { getStored, setStored } from '../lib/storage';
 import { ALL, useProjectsStore } from '../projects/projects';
 import { call } from '../stores/call';
@@ -88,6 +88,7 @@ watch([open, () => workspace.id, () => board.filter.trim(), () => tasks.archiveC
         Archived<template v-if="open && page"> · {{ count(page.total) }}</template>
       </button>
       <button type="button" class="btn quiet" title="Deleted tasks" @click="ui.showTrash = true">Trash</button>
+      <slot />
     </div>
     <template v-if="open">
       <LoadState :of="archive" failed="Archived tasks could not be loaded." :is-empty="(p) => !p.tasks.length">

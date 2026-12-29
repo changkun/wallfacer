@@ -1,10 +1,9 @@
 <script setup lang="ts">
-// The tasks in columns side by side. A phone shows one at a time, and has the rows of a board that
-// is divided once more as parts of each column.
+// The tasks in columns side by side. On a phone they are the parts of one page, see useFolding:
+// what waits and what is at work as cards, and the rest with one line for each.
 import { computed, ref } from 'vue';
 import { useUiStore } from '../stores/ui';
 import AppIcon from '../ui/AppIcon.vue';
-import GroupHead from '../ui/GroupHead.vue';
 import { barIsTight } from '../ui/bar';
 import { hint } from '../ui/shortcuts';
 import ArchivedTasks from './ArchivedTasks.vue';
@@ -15,56 +14,54 @@ import BoardFrame from './BoardFrame.vue';
 import { useFolding } from './folding';
 import GroupControls from './GroupControls.vue';
 import type { Group } from './grouping';
+import NewTaskButton from './NewTaskButton.vue';
 import type { Parts } from './parts';
 import { spentOn } from './spent';
 
 const props = defineProps<{ parts: Parts }>();
 const board = useBoardStore();
 const ui = useUiStore();
-const { groups, group, rows, groupsOf } = props.parts.grouping;
+const { groups, group } = props.parts.grouping;
 const { dragged } = props.parts.dropping;
 
-const { canFold, isFolded, turn } = useFolding('wallfacer-board-folded');
-/** The ID of a group is its own only among those of the same kind. */
-const keyOf = (id: string) => `${group.value}/${id}`;
-const columns = computed(() => groups.value.map((g) => ({ ...g, folded: isFolded(keyOf(g.id)) })));
-const order = computed(() => groups.value.map((g) => g.shown.map((c) => c.id).join()).join('|'));
+// The ID of a group is its own only among those of the same kind.
+const { onPhone, columns, turn } = useFolding('wallfacer-board-folded', () => groups.value, (id) => `${group.value}/${id}`);
+const order = computed(() => columns.value.map((g) => g.shown.map((c) => c.id).join()).join('|'));
 const archiveAsked = ref(false);
 function openArchive(id: string) {
   archiveAsked.value = true;
-  turn(keyOf(id));
+  turn(id);
 }
-const partsOf = (g: Group) => (rows.value === 'none' ? [] : groupsOf(rows.value, g).filter((part) => part.all.length));
 const isStatus = (g: Group, id: string) => group.value === 'status' && g.id === id;
 /** Where no column has them, what is over is below all. */
-const hasDone = computed(() => groups.value.some((g) => isStatus(g, 'done')));
+const hasDone = computed(() => columns.value.some((g) => isStatus(g, 'done')));
 
 const frame = ref<InstanceType<typeof BoardFrame> | null>(null);
 const parts = { ...props.parts, placed: () => frame.value?.placed() };
 </script>
 
 <template>
-  <BoardFrame ref="frame" :columns="columns" :order="order">
-    <BoardColumn v-for="g in columns" :key="g.id" :of="g" :filtered="board.filtered" :folded="g.folded" :can-fold="canFold" :spent="spentOn(g.shown)" @fold="turn(keyOf(g.id))">
-      <template #controls><GroupControls :of="g" /></template>
+  <BoardFrame ref="frame" :columns="columns" :order="order" :empty="onPhone && !board.filtered ? 'No tasks yet' : ''">
+    <BoardColumn v-for="g in columns" :key="g.id" :of="g" :filtered="board.filtered" :folded="g.folded" :can-fold="g.canFold" :is-part="onPhone" :spent="spentOn(g.shown)" @fold="turn(g.id)">
+      <template v-if="!onPhone" #controls><GroupControls :of="g" /></template>
       <template v-if="isStatus(g, 'backlog') && !barIsTight" #top>
-        <button type="button" class="new-task" aria-label="New task" :title="`New task (${hint('newTask')})`" @click="ui.newTask = true"><AppIcon name="add" :size="14" /> New</button>
+        <NewTaskButton :title="`New task (${hint('newTask')})`" @press="ui.newTask = true" />
       </template>
-      <section v-for="part in partsOf(g)" :key="part.id" class="part" :aria-label="part.name">
-        <div class="part__head"><GroupHead :of="part" :filtered="board.filtered" :spent="spentOn(part.shown)" /></div>
-        <BoardCards :cards="part.shown" :head="g" :lane="part" :parts="parts" />
-      </section>
-      <BoardCards v-if="!partsOf(g).length" class="cards" :class="{ 'cards--closed': isStatus(g, 'done') }" :cards="g.shown" :head="g" :parts="parts" />
+      <BoardCards
+        class="cards" :class="{ 'cards--closed': onPhone || isStatus(g, 'done') }" :cards="g.shown" :head="g" :parts="parts"
+        :row="onPhone && (g.id === 'backlog' || g.id === 'done')"
+      />
       <template #strip>
         <!-- It lies over the strip only while a card is dragged, so that the strip can be pressed. -->
         <BoardCards class="cards cards--over" :class="{ 'cards--ready': dragged }" :cards="[]" :head="g" :parts="parts" />
         <button v-if="isStatus(g, 'backlog')" type="button" class="icon-btn strip-button" aria-label="New task" :title="`New task (${hint('newTask')})`" @click="ui.newTask = true"><AppIcon name="add" /></button>
         <button v-if="isStatus(g, 'done')" type="button" class="icon-btn strip-button" aria-label="Archived tasks" title="Archived tasks" @click="openArchive(g.id)"><AppIcon name="archive" /></button>
       </template>
-      <template v-if="isStatus(g, 'done')" #bottom><ArchivedTasks :opened="archiveAsked" /></template>
+      <template v-if="isStatus(g, 'done')" #bottom><ArchivedTasks :opened="archiveAsked" :row="onPhone"><GroupControls v-if="onPhone" :of="g" /></ArchivedTasks></template>
     </BoardColumn>
+    <ArchivedTasks v-if="onPhone && !hasDone" row />
   </BoardFrame>
-  <ArchivedTasks v-if="!hasDone" class="over" row />
+  <ArchivedTasks v-if="!onPhone && !hasDone" class="over" row />
 </template>
 
 <style scoped>
@@ -73,7 +70,7 @@ const parts = { ...props.parts, placed: () => frame.value?.placed() };
   flex: 1 0 auto;
   min-height: 48px;
 }
-/* No task is dropped there, and what is over follows the last card. */
+/* What comes next follows the last card. No task is dropped into what is done. */
 .cards--closed {
   flex: none;
   min-height: 0;
@@ -84,16 +81,6 @@ const parts = { ...props.parts, placed: () => frame.value?.placed() };
   padding: 0 var(--sp-4) calc(8px + var(--foot-room));
   overflow-y: auto;
 }
-.part + .part {
-  margin-top: 8px;
-}
-.part__head {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  height: 32px;
-  padding-left: 13px; /* the mark stands over those of the cards */
-}
 .cards--over {
   position: absolute;
   inset: 0;
@@ -102,28 +89,6 @@ const parts = { ...props.parts, placed: () => frame.value?.placed() };
 .cards--ready {
   z-index: 1;
   pointer-events: auto;
-}
-.new-task {
-  flex: none;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  gap: 6px;
-  height: 36px;
-  border: 1px dashed var(--rule-2);
-  border-radius: var(--r-lg);
-  background: none;
-  font: inherit;
-  font-size: var(--fs-base);
-  color: var(--ink-3);
-  cursor: pointer;
-  transition:
-    color var(--dur-hover),
-    border-color var(--dur-hover);
-}
-.new-task:hover {
-  border-color: var(--ink-4);
-  color: var(--ink);
 }
 .strip-button {
   flex: none;
