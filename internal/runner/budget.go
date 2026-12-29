@@ -67,7 +67,7 @@ func (u used) up() bool {
 		u.budget.Tokens > 0 && u.spent.AllInputTokens() >= u.budget.Tokens
 }
 
-// sentence tells an agent at the start of a turn how much is used.
+// sentence tells an agent how much is used before its turn.
 func (u used) sentence() string {
 	parts := partsOf(u.budget, u.time(), u.cost(), u.tokens())
 	if u.up() {
@@ -78,7 +78,9 @@ func (u used) sentence() string {
 
 // tellOfBudget adds to a prompt what the agent has to know of the budget of the task: what is used
 // when somebody has worked on it before, and what the budget is when the agent is new to
-// the task. Without a budget the prompt stays as it is. The tester hears nothing of it, because
+// the task. What is used stands last, because it is different each time: what comes before it can
+// then be read from the cache of the model, and a message keeps its first word, which can be a
+// command. Without a budget the prompt stays as it is. The tester hears nothing of it, because
 // it judges the work and does not plan it.
 func (x *taskRun) tellOfBudget(w *worker, prompt string, isNew bool, turn int) string {
 	task, err := x.read()
@@ -100,7 +102,7 @@ func (x *taskRun) tellOfBudget(w *worker, prompt string, isNew bool, turn int) s
 		about = fmt.Sprintf(`This task has a budget of about %s. It is a guide, and nothing stops you when it is used up. How much is used stands in %s, which is kept up to date while you work. Look there before you begin something large. When little is left, finish what you have begun so that it can be kept, and say what is left to do.`,
 			partsOf(task.Budget, minutes(task.Budget.Minutes), money.Dollars(task.Budget.CostUSD), count(task.Budget.Tokens)), x.r.folderOf(x.id).budget())
 	}
-	return paragraphs(soFar, prompt, about)
+	return paragraphs(prompt, about, soFar)
 }
 
 // partsOf lists those parts that have a budget.
