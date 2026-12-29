@@ -53,7 +53,6 @@ const disconnecting = useAction(async () => {
       <span class="row-main">
         <span class="row-title">Slack</span>
         <span v-if="disconnected" class="row-help" role="status">You can also <a class="link" :href="APPS" target="_blank" rel="noopener">delete the app in Slack</a></span>
-        <span v-else class="row-help">{{ connection.data.value?.ended ? 'The webhook is no longer valid' : 'After 2 minutes without activity' }}</span>
       </span>
     </span>
     <span class="row-end delivery-end">

@@ -19,9 +19,7 @@ const SEND_WITH = [
 <template>
   <SettingsCard title="Appearance" bare>
     <div class="row">
-      <span class="row-main">
-        <span class="row-title">Theme</span>
-      </span>
+      <span class="row-main"><span class="row-title">Theme</span></span>
       <AppSegments class="row-end" label="Theme" :options="THEMES" :model-value="theme" @update:model-value="prefs.setTheme" />
     </div>
     <fieldset class="row palettes">
@@ -36,14 +34,9 @@ const SEND_WITH = [
         </label>
       </div>
     </fieldset>
-  </SettingsCard>
-  <SettingsCard title="Chat">
     <div class="row">
-      <span class="row-main">
-        <span class="row-title">Send messages with</span>
-        <span class="row-help">{{ chat.sendWith === 'enter' ? `Shift+${ENTER}` : ENTER }} starts a new line</span>
-      </span>
-      <AppSegments v-model="chat.sendWith" class="row-end" label="Send messages with" :options="SEND_WITH" />
+      <span class="row-main"><span class="row-title">Send chat messages with</span></span>
+      <AppSegments v-model="chat.sendWith" class="row-end" label="Send chat messages with" :options="SEND_WITH" />
     </div>
   </SettingsCard>
 </template>

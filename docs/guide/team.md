@@ -55,7 +55,7 @@ What you and the agent have said to each other stays on your computer, and so do
 
 Every task has a field for messages, which all who see the board can read. In a task of yours it is under **Team**.
 
-You are told, if [Task needs attention](configuration.md#notifications) is on, when somebody writes about a task that is yours or that you wrote, when somebody asks you to take one, and when one that you wrote is finished.
+You are told, if [Tasks that need you](configuration.md#notifications) is on, when somebody writes about a task that is yours or that you wrote, when somebody asks you to take one, and when one that you wrote is finished.
 
 Agents do not get these messages. **Pass on to the agent** puts one into the field for your next message to the agent, where you can change it before you send it.
 

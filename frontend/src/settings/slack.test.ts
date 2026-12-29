@@ -59,11 +59,10 @@ it('disconnects, and leads to where the app can be deleted', async () => {
 it('asks for another address when the one of before has ended', async () => {
   await open({ connected: true, ended: true });
   expect(text()).toContain('Expired');
-  expect(text()).toContain('The webhook is no longer valid');
   await press('Connect…');
   await fill(field('Webhook URL'), ADDRESS);
   await press('Connect');
-  expect(text()).not.toContain('no longer valid');
+  expect(text()).not.toContain('Expired');
   expect(text()).toContain('Connected');
 });
 

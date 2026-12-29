@@ -199,7 +199,8 @@ it('sets the key that sends a chat message', async () => {
   await press('Ctrl+Enter');
   expect(control('Ctrl+Enter').getAttribute('aria-pressed')).toBe('true');
   expect(useChatPrefs().sendWith).toBe('cmd-enter');
-  expect(document.body.textContent).toContain('Enter starts a new line');
+  const rows = [...document.querySelectorAll('.row')].map(textsIn);
+  expect(rows.at(-1)).toBe('Send chat messages with Enter Ctrl+Enter');
 });
 
 it('says what runs and where, and that no agent is started while starting them fails', async () => {
@@ -283,14 +284,14 @@ describe('notifications', () => {
   it('asks the browser when the person first wants to be told of something', async () => {
     const asks = browser('granted');
     const { saved } = await open('/settings?tab=notifications');
-    expect(place('This browser')).toBe('This browser When Wallfacer is not in focus Not allowed yet Allow…');
-    await press('Task needs attention');
+    expect(place('This browser')).toBe('This browser Not allowed yet Allow…');
+    await press('Tasks that need you');
     expect(saved()).toEqual([{ notify_waiting: true }]);
-    expect(control('Task needs attention').getAttribute('aria-checked')).toBe('true');
-    expect(control('Failing checks').getAttribute('aria-checked')).toBe('false');
+    expect(control('Tasks that need you').getAttribute('aria-checked')).toBe('true');
+    expect(control('Failing checks on GitHub').getAttribute('aria-checked')).toBe('false');
     expect(asks).toHaveBeenCalledOnce();
-    expect(place('This browser')).toBe('This browser When Wallfacer is not in focus Allowed');
-    await press('Task needs attention');
+    expect(place('This browser')).toBe('This browser Allowed');
+    await press('Tasks that need you');
     expect(saved().at(-1)).toEqual({ notify_waiting: false });
   });
 
@@ -317,7 +318,7 @@ describe('notifications', () => {
     const { saved } = await open('/settings?tab=notifications');
     await press('Allow…');
     expect(place('This browser')).toBe('This browser Click the icon beside the address to allow notifications Blocked');
-    await press('Failing checks');
+    await press('Failing checks on GitHub');
     expect(saved()).toEqual([{ notify_failing: true }]);
     expect(asks).toHaveBeenCalledOnce();
   });
@@ -335,6 +336,6 @@ describe('notifications', () => {
     expect(document.body.textContent).toContain('Notify me about');
     expect(() => place('This computer')).toThrow();
     await open('/settings?tab=notifications', { 'GET /api/env': { ...ENV, shows_notices: true } });
-    expect(place('This computer')).toBe('This computer When no browser shows them On');
+    expect(place('This computer')).toBe('This computer On');
   });
 });
