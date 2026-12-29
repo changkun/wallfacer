@@ -984,6 +984,12 @@ export interface CommentThread {
    * changes of a task.
    */
   receiver?: CommentReceiver;
+  /**
+   * Task is the one that was given the comment last, or empty. What its agent did about a
+   * comment on a file of the workspace is in that file once the task is merged. It is not set
+   * for the changes of a task.
+   */
+  task?: string;
   /** Shared is set when a team has the comment. The others are only on this computer. */
   shared?: boolean;
 }

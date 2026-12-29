@@ -99,6 +99,10 @@ type commentThread struct {
 	// Receiver is who has the comment, or gets it when it is sent. There is none for the
 	// changes of a task.
 	Receiver *commentReceiver `json:"receiver,omitzero"`
+	// Task is the one that was given the comment last, or empty. What its agent did about a
+	// comment on a file of the workspace is in that file once the task is merged. It is not set
+	// for the changes of a task.
+	Task string `json:"task,omitzero"`
 	// Shared is set when a team has the comment. The others are only on this computer.
 	Shared bool `json:"shared,omitzero"`
 }
@@ -169,7 +173,7 @@ func (d discussion) answer(w http.ResponseWriter, r *http.Request) {
 			State: t.State(), Said: t.Said, Sent: t.Had(), Shared: t.Shared != "",
 		}
 		if d.receiver != nil {
-			list.Threads[i].Receiver = new(d.receiver(t.Thread))
+			list.Threads[i].Receiver, list.Threads[i].Task = new(d.receiver(t.Thread)), t.Task
 		}
 	}
 	if d.shared != nil {

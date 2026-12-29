@@ -20,6 +20,7 @@ import (
 
 type shownThread struct {
 	ID, Folder, Path, Lines, State string
+	Task                           string
 	Removed                        bool
 	From, To, Sent                 int
 	Said                           []comments.Comment

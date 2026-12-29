@@ -99,7 +99,7 @@ func TestComments_OnCode(t *testing.T) {
 	// What is said next goes to the same task, also when it did not write the lines.
 	must(t, a.s.CommentsFor(made.ID).Answer(map[string]string{get.ID: "It does."}))
 	threads = a.onFiles(t, http.MethodPost, "/"+get.ID, on{"text": "Where?"})
-	if got := threads[1]; got.State != "open" || got.Receiver.ID != made.ID.String() {
+	if got := threads[1]; got.State != "open" || got.Receiver.ID != made.ID.String() || got.Task != made.ID.String() {
 		t.Errorf("after another word, the comment is %+v", got)
 	}
 }
