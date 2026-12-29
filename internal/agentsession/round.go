@@ -23,18 +23,12 @@ import (
 // A CommitMessageGenerator writes the message of a commit in the workspace of a snapshot.
 type CommitMessageGenerator func(ctx context.Context, data prompts.CommitData) (string, error)
 
-// planCommitScopeInstruction is the hint we splice into the commit-agent
-// prompt so the generated subject carries the `(plan)` scope marker
-// natively, without post-hoc string surgery. Also re-emphasizes the
-// "no prose, no code fences" contract because some agents wrap the real
-// commit message in explanatory text otherwise — sanitizeAgentCommitMessage
-// is the second line of defense.
-const planCommitScopeInstruction = "This is a planning round commit touching only specs/. " +
-	"In the subject line's path prefix, append the scope `(plan)` before the colon, " +
-	"e.g. `specs/local/auth(plan): add OAuth breakdown`. " +
-	"Keep the body under 400 characters. " +
-	"Output the commit message and nothing else — no preamble, no explanation, " +
-	"no markdown code fences, no surrounding prose.\n\n"
+// planCommitScopeInstruction goes before the message of the person in the prompt for a commit
+// message, so that the first line has the scope `(plan)`. What the agent answers beside the
+// message is taken away by sanitizeAgentCommitMessage.
+const planCommitScopeInstruction = "This commit changes specs only. " +
+	"Write `(plan)` before the colon of the first line, as in `specs/local/auth(plan): add OAuth breakdown`, " +
+	"and keep the text below it under 400 characters.\n\n"
 
 // planSubjectScopeRe matches a scope-prefixed subject `<path>: <rest>` so we
 // can splice `(plan)` into it as a safety net when the agent ignored the

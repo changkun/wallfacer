@@ -1,19 +1,17 @@
-Write a git commit message for the following task and file changes.
-Rules:
-- Subject line format: <primary-path>: <short imperative description>
-  where <primary-path> is the common directory or file prefix of the changed files
-  (e.g. 'content/posts', 'Makefile', 'internal/runner', 'ui/js')
-- Subject line: max 72 characters, no trailing period
-- After the subject line, add a blank line followed by a description body
-- The body should briefly explain WHAT was changed and WHY (2-4 lines)
-- Wrap body lines at 72 characters
-- Output ONLY the raw commit message text, no markdown, no code fences, no explanation
-- Match the style and tone of the recent commit history shown below
+Write a git commit message for the task and the changed files below. Answer with the message alone: no explanation, no markdown and no code fence.
+
+- First line: <path>: <what the change does, as a command>. At most 72 characters, no period at the end. <path> is the folder or file that the changed files have in common, such as 'content/posts', 'Makefile' or 'ui/js'.
+- Then an empty line, and 2 to 4 lines that say briefly what was changed and why, wrapped at 72 characters. You see the names of the files and not their content, so do not guess at it.
+{{- if .RecentLog}}
+- Match the style and tone of the recent commits.
+{{- end}}
 
 Task:
 {{.Prompt}}
 
 Changed files:
-{{.DiffStat}}{{if .RecentLog}}
-Recent commits (for style reference):
+{{.DiffStat}}
+{{- if .RecentLog}}
+
+Recent commits:
 {{.RecentLog}}{{end}}
