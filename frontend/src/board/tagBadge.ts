@@ -26,7 +26,7 @@ export function classifyTag(rawTag: string): RenderedTag {
     return { rawTag, kind: 'impact', label: `impact ${rawTag.slice('impact:'.length).trim()}`, tone: '' };
   }
   if (lower.startsWith('spawned-by:')) {
-    return { rawTag, kind: 'spawned', label: 'from a routine', tone: '' };
+    return { rawTag, kind: 'spawned', label: 'routine', tone: '' };
   }
   return { rawTag, kind: 'label', label: rawTag, tone: '' };
 }

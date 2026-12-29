@@ -13,7 +13,7 @@ import { getStored, removeStored, setStored } from '../lib/storage';
 import { useAction } from '../ui/action';
 import { useOpenWorkspaceStore } from '../stores/openWorkspace';
 import { useTaskStore } from '../stores/tasks';
-import { beginningsOf, create, emptyForm, problemOf, type Beginnings, type TaskForm } from './taskForm';
+import { create, emptyForm, problemOf, startsNow, type TaskForm } from './taskForm';
 
 const DRAFT_KEY = 'wallfacer-new-task-draft';
 // Each with the workspace after it, which has the files and the repository of the issue.
@@ -66,7 +66,8 @@ export const useNewTaskStore = defineStore('newTask', () => {
   const problem = computed(() => (who.value === ME ? problemOf(form) : form.prompt.trim() ? '' : 'Describe the task.'));
   const untouched = computed(() => JSON.stringify(form) === JSON.stringify(emptyForm(projects.forNew)) && !forOthers.title && !forOthers.needs.length);
   const tasks = useTaskStore();
-  const names = computed((): Beginnings => (who.value === ME ? beginningsOf(form, tasks.find) : { add: 'Add task', start: '' }));
+  /** Whether an agent can begin with it at once. */
+  const starts = computed(() => who.value === ME && startsNow(form, tasks.find));
   /** What repeats is a routine, and is called so. */
   const routine = computed(() => who.value === ME && form.begin === 'repeat');
 
@@ -85,7 +86,7 @@ export const useNewTaskStore = defineStore('newTask', () => {
   }, {
     failed: 'The task was not added.', inline: true,
     // A task is seen on the board. A routine is in a list of its own.
-    done: (made) => (made === 'routine' ? 'Routine added.' : ''), next: () => ({ label: 'Open routines', run: () => void router.push(ROUTINES) }),
+    done: (made) => (made === 'routine' ? 'Routine added.' : ''), next: () => ({ label: 'Open', run: () => void router.push(ROUTINES) }),
   });
 
   /** Answers whether it was added. */
@@ -93,5 +94,5 @@ export const useNewTaskStore = defineStore('newTask', () => {
     return !problem.value && adding.run(start);
   }
 
-  return { form, who, forOthers, problem, untouched, routine, names, clear, add, busy: computed(() => adding.busy()), error: adding.error };
+  return { form, who, forOthers, problem, untouched, routine, starts, clear, add, busy: computed(() => adding.busy()), error: adding.error };
 });

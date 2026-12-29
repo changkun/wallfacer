@@ -49,7 +49,7 @@ async function accept() {
 </script>
 
 <template>
-  <AppDialog open size="wide" title="Review these changes" @close="emit('close')">
+  <AppDialog open size="wide" title="Review changes" @close="emit('close')">
     <LoadState :of="diff" failed="The changes could not be loaded.">
       <div class="look__files">
         <DiffFileView v-for="f in changes" :key="fileKey(f)" :file="f" />

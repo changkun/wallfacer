@@ -35,7 +35,7 @@ const said = () => [...document.querySelectorAll('.thread li')].map((li) => [
 it('shows what others say, and says that it was read once somebody can see it', async () => {
   hidden = true;
   const { server, put } = await open({ remarks: [remark('1', 'Does it read **tabs**?', { unread: true })] });
-  expect(said()).toEqual(['Bo Does it read tabs? [Quote to agent]']);
+  expect(said()).toEqual(['Bo Does it read tabs? [Quote]']);
   expect(server.sent('POST /tasks/t1/remarks/read')).toHaveLength(0);
 
   hidden = false;
@@ -44,7 +44,7 @@ it('shows what others say, and says that it was read once somebody can see it', 
   expect(server.sent('POST /tasks/t1/remarks/read')).toHaveLength(1);
   // The mark stays while the task is open.
   await put({ remarks: [remark('1', 'Does it read **tabs**?')] });
-  expect(said()[0]).toBe('Bo New Does it read tabs? [Quote to agent]');
+  expect(said()[0]).toBe('Bo New Does it read tabs? [Quote]');
 
   await put({ remarks: [remark('1', 'Does it read **tabs**?'), remark('2', 'And spaces?', { unread: true })] });
   expect(server.sent('POST /tasks/t1/remarks/read')).toHaveLength(2);
@@ -81,7 +81,7 @@ it('shows the last of many, and the rest on request', async () => {
   await open({ remarks: Array.from({ length: 12 }, (_, i) => remark(`${i}`, `Number ${i}`)) });
   expect(said()).toHaveLength(5);
   expect(said()[4]).toContain('Number 11');
-  await press('Show 7 earlier');
+  await press('7 earlier');
   expect(said()).toHaveLength(12);
   expect(document.body.textContent).not.toContain('earlier');
 });
