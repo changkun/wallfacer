@@ -58,6 +58,18 @@ func TestPermissionNone_OnlyWhenAsked(t *testing.T) {
 	}
 }
 
+// TestClaude_ThoughtsAreWritten checks that the program is asked for the text of what the agent
+// thinks, which it leaves out otherwise, and not where nobody reads it.
+func TestClaude_ThoughtsAreWritten(t *testing.T) {
+	h, _ := Lookup(Claude)
+	for permission, want := range map[Permission]bool{PermissionFull: true, PermissionReadOnly: true, PermissionNone: false} {
+		argv, _ := launch(t, h, Request{Prompt: "work", Permission: permission})
+		if got := strings.Contains(strings.Join(argv, " "), `--settings {"showThinkingSummaries":true}`); got != want {
+			t.Errorf("permission %v gets %q", permission, argv)
+		}
+	}
+}
+
 // TestPermissionReadOnly checks that an agent that only looks has none of the tools that
 // change a file.
 func TestPermissionReadOnly(t *testing.T) {

@@ -37,6 +37,9 @@ type Event struct {
 	// Turn is the number of the turn that begins, for [KindTurn]. The one that is under way has
 	// none.
 	Turn int `json:"turn,omitzero"`
+	// Tokens is an estimate of what the agent has thought so far, for [KindThinking]. An event
+	// that has it comes while the agent still thinks, and the next one replaces it.
+	Tokens int `json:"tokens,omitzero"`
 
 	// request is the program's own name for the request that Usage is of. More than one line
 	// can tell of it.
@@ -72,6 +75,30 @@ type ToolCall struct {
 	Name  string         `json:"name,omitempty"`
 	Input jsontext.Value `json:"input,omitzero"`
 	Error string         `json:"error,omitempty"` // of a use that failed
+	// Output is what the tool answered, without the middle of a long text. It comes with the
+	// end, and not every program tells of it.
+	Output string `json:"output,omitempty"`
+}
+
+// longestOutput is how much of the answer of a tool an event has, in bytes. The raw output of
+// the program has all of it.
+const longestOutput = 4000
+
+// answered returns the answer of a tool for its event. What a command prints first and last
+// says the most, so a long one lacks its middle.
+func answered(text string) string {
+	text = strings.TrimRight(text, " \t\r\n")
+	if len(text) <= longestOutput {
+		return text
+	}
+	head, tail := text[:longestOutput/2], text[len(text)-longestOutput/2:]
+	if at := strings.LastIndexByte(head, '\n'); at > 0 {
+		head = head[:at]
+	}
+	if at := strings.IndexByte(tail, '\n'); at >= 0 {
+		tail = tail[at+1:]
+	}
+	return strings.ToValidUTF8(head, "") + "\n…\n" + strings.ToValidUTF8(tail, "")
 }
 
 // On returns what the tool is used on: the command, the file, or what is searched for. It is
@@ -95,6 +122,7 @@ func (t ToolCall) On() string {
 type Usage struct {
 	InputTokens         int     `json:"input_tokens,omitzero"`
 	OutputTokens        int     `json:"output_tokens,omitzero"`
+	ThinkingTokens      int     `json:"thinking_tokens,omitzero"` // the part of OutputTokens that is thought and not said, when the program tells it
 	CacheReadTokens     int     `json:"cache_read_tokens,omitzero"`
 	CacheCreationTokens int     `json:"cache_creation_tokens,omitzero"`
 	CostUSD             float64 `json:"cost_usd,omitzero"`
@@ -102,7 +130,7 @@ type Usage struct {
 
 func (u Usage) plus(v Usage) Usage {
 	return Usage{
-		InputTokens: u.InputTokens + v.InputTokens, OutputTokens: u.OutputTokens + v.OutputTokens,
+		InputTokens: u.InputTokens + v.InputTokens, OutputTokens: u.OutputTokens + v.OutputTokens, ThinkingTokens: u.ThinkingTokens + v.ThinkingTokens,
 		CacheReadTokens: u.CacheReadTokens + v.CacheReadTokens, CacheCreationTokens: u.CacheCreationTokens + v.CacheCreationTokens,
 		CostUSD: u.CostUSD + v.CostUSD,
 	}

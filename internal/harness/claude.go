@@ -29,6 +29,10 @@ func (claudeHarness) ID() ID { return Claude }
 //	       -p <prompt> --verbose --output-format stream-json
 //	       [--model <model>] [--resume <session> [--fork-session]]
 //	       [--disallowedTools Write,Edit,…]   (Permission ReadOnly)
+//	       --settings {"showThinkingSummaries":true}
+//
+// Without that setting a thought comes without a text. A version that does not know the
+// setting leaves it alone.
 //
 // With PermissionNone it begins with -p --tools "" --strict-mcp-config, and the
 // prompt is on the input. An agent that only reads keeps the shell, with which it could
@@ -58,6 +62,9 @@ func (claudeHarness) Launch(req Request) (Command, error) {
 	if req.Permission == PermissionReadOnly {
 		argv = append(argv, "--disallowedTools", kept)
 	}
+	if req.Permission != PermissionNone { // nobody reads how a title was found
+		argv = append(argv, "--settings", `{"showThinkingSummaries":true}`)
+	}
 	return Command{Args: argv, Input: input}, nil
 }
 
@@ -67,7 +74,8 @@ type claudeLine struct {
 	Type      string `json:"type"`
 	Subtype   string `json:"subtype"`
 	SessionID string `json:"session_id"`
-	Model     string `json:"model"` // of the run, on its first line
+	Model     string `json:"model"`            // of the run, on its first line
+	Estimated int    `json:"estimated_tokens"` // of a thought that is not over
 	Message   *struct {
 		ID      string         `json:"id"`    // the same on the lines with the parts of one message
 		Model   string         `json:"model"` // that wrote the message, which may be the one of a helper
@@ -102,11 +110,14 @@ type claudeUsage struct {
 	OutputTokens             int `json:"output_tokens"`
 	CacheCreationInputTokens int `json:"cache_creation_input_tokens"`
 	CacheReadInputTokens     int `json:"cache_read_input_tokens"`
+	Details                  struct {
+		ThinkingTokens int `json:"thinking_tokens"`
+	} `json:"output_tokens_details"`
 }
 
 func (u claudeUsage) usage() Usage {
 	return Usage{
-		InputTokens: u.InputTokens, OutputTokens: u.OutputTokens,
+		InputTokens: u.InputTokens, OutputTokens: u.OutputTokens, ThinkingTokens: u.Details.ThinkingTokens,
 		CacheReadTokens: u.CacheReadInputTokens, CacheCreationTokens: u.CacheCreationInputTokens,
 	}
 }
@@ -124,8 +135,11 @@ func (claudeHarness) Events(raw []byte) []Event {
 	about := Event{SessionID: line.SessionID}
 	switch line.Type {
 	case "system":
-		if line.Subtype == "init" {
+		switch line.Subtype {
+		case "init":
 			about.Kind, about.Model = KindSystemInit, line.Model
+		case "thinking_tokens":
+			about.Kind, about.Tokens = KindThinking, line.Estimated
 		}
 		return []Event{about}
 	case "assistant", "user":
@@ -165,6 +179,8 @@ func claudeMessage(about Event, content jsontext.Value) []Event {
 			e.Kind, e.Tool = KindToolCallEnd, &ToolCall{ID: block.ToolUseID}
 			if block.IsError {
 				e.Tool.Error = cmp.Or(claudeText(block.Content), "failed")
+			} else {
+				e.Tool.Output = answered(claudeText(block.Content))
 			}
 		default:
 			continue

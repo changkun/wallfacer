@@ -73,6 +73,7 @@ func (codexHarness) Launch(req Request) (Command, error) {
 type codexUsageLine struct {
 	InputTokens              int `json:"input_tokens"`
 	OutputTokens             int `json:"output_tokens"`
+	ReasoningOutputTokens    int `json:"reasoning_output_tokens"`
 	CacheReadInputTokens     int `json:"cache_read_input_tokens"`
 	CachedInputTokens        int `json:"cached_input_tokens"`
 	CacheCreationInputTokens int `json:"cache_creation_input_tokens"`
@@ -155,7 +156,7 @@ func (l codexLine) used() *Usage {
 	used := &Usage{CostUSD: l.TotalCostUSD}
 	if u := l.Usage; u != nil {
 		used.InputTokens = max(u.InputTokens-u.CachedInputTokens, 0)
-		used.OutputTokens = u.OutputTokens
+		used.OutputTokens, used.ThinkingTokens = u.OutputTokens, u.ReasoningOutputTokens
 		used.CacheReadTokens = cmp.Or(u.CacheReadInputTokens, u.CachedInputTokens)
 		used.CacheCreationTokens = u.CacheCreationInputTokens
 	}
@@ -169,13 +170,16 @@ func (it codexItem) events(complete bool) []Event {
 	if complete {
 		kind = KindToolCallEnd
 	}
-	failed := ""
-	if complete && it.Status == "failed" {
+	failed, output := "", ""
+	switch {
+	case complete && it.Status == "failed":
 		failed = cmp.Or(messageIn(it.Error), it.AggregatedOutput, "failed")
+	case complete:
+		output = answered(it.AggregatedOutput)
 	}
 	switch it.Type {
 	case "command_execution":
-		return []Event{{Kind: kind, Tool: &ToolCall{ID: it.ID, Name: it.Type, Input: inputOf("command", bareCommand(it.Command)), Error: failed}}}
+		return []Event{{Kind: kind, Tool: &ToolCall{ID: it.ID, Name: it.Type, Input: inputOf("command", bareCommand(it.Command)), Error: failed, Output: output}}}
 	case "web_search":
 		return []Event{{Kind: kind, Tool: &ToolCall{ID: it.ID, Name: it.Type, Input: inputOf("query", it.Query), Error: failed}}}
 	case "mcp_tool_call":

@@ -151,7 +151,7 @@ func (openCodeHarness) Events(raw []byte) []Event {
 	case "tool_use":
 		e.Kind, e.Tool = KindToolCallEnd, &ToolCall{ID: part.CallID, Name: part.Tool}
 		if state := part.State; state != nil {
-			e.Tool.Input, e.Tool.Error = state.Input, state.Error
+			e.Tool.Input, e.Tool.Error, e.Tool.Output = state.Input, state.Error, answered(state.Output)
 			if state.Status == "pending" || state.Status == "running" {
 				e.Kind = KindToolCallStart
 			}

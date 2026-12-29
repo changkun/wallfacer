@@ -162,6 +162,11 @@ export interface AgentEvent {
    * none.
    */
   turn?: number;
+  /**
+   * Tokens is an estimate of what the agent has thought so far, for [KindThinking]. An event
+   * that has it comes while the agent still thinks, and the next one replaces it.
+   */
+  tokens?: number;
 }
 
 /** EventKind says what an event is. */
@@ -192,12 +197,19 @@ export interface AgentToolCall {
   input?: unknown;
   /** of a use that failed */
   error?: string;
+  /**
+   * Output is what the tool answered, without the middle of a long text. It comes with the
+   * end, and not every program tells of it.
+   */
+  output?: string;
 }
 
 /** Usage is what a run has used. InputTokens leaves out what came from the cache. */
 export interface AgentUsage {
   input_tokens?: number;
   output_tokens?: number;
+  /** the part of OutputTokens that is thought and not said, when the program tells it */
+  thinking_tokens?: number;
   cache_read_tokens?: number;
   cache_creation_tokens?: number;
   cost_usd?: number;

@@ -5,12 +5,15 @@ package harness
 
 import (
 	"bytes"
+	"encoding/json/v2"
 	"fmt"
 	"os"
 	"path/filepath"
 	"slices"
 	"strings"
 	"testing"
+
+	"latere.ai/x/wallfacer/internal/pkg/jsonopt"
 )
 
 // tell returns the events that a listener writes about an output, one short line each.
@@ -305,4 +308,71 @@ func FuzzRead(f *testing.F) {
 			}
 		}
 	})
+}
+
+// What an agent thinks, and what a tool answers, is told while it happens, and the use of tokens
+// says how many of them are thoughts.
+func TestEvents_ThoughtsAndAnswersOfTools(t *testing.T) {
+	t.Parallel()
+	long := strings.Repeat("0123456789 äöü\n", 1000)
+	line := func(v any) string {
+		raw, err := json.Marshal(v, jsonopt.Write)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return string(raw)
+	}
+	type object = map[string]any
+	for _, tt := range []struct {
+		name    string
+		program ID
+		line    string
+		want    Event
+	}{
+		{"a thought that goes on", Claude, `{"type":"system","subtype":"thinking_tokens","estimated_tokens":249,"estimated_tokens_delta":199}`,
+			Event{Kind: KindThinking, Tokens: 249}},
+		{"the answer of a tool", Claude, `{"type":"user","message":{"content":[{"type":"tool_result","tool_use_id":"t1","content":[{"type":"text","text":"ok\n\n"}]}]}}`,
+			Event{Kind: KindToolCallEnd, Tool: &ToolCall{ID: "t1", Output: "ok"}}},
+		{"one that failed", Claude, `{"type":"user","message":{"content":[{"type":"tool_result","tool_use_id":"t1","is_error":true,"content":"no"}]}}`,
+			Event{Kind: KindToolCallEnd, Tool: &ToolCall{ID: "t1", Error: "no"}}},
+		{"the end of a run", Claude, `{"type":"result","result":"Done.","usage":{"output_tokens":360,"output_tokens_details":{"thinking_tokens":157}}}`,
+			Event{Kind: KindResult, Text: "Done.", Usage: &Usage{OutputTokens: 360, ThinkingTokens: 157}}},
+		{"a command", Codex, `{"type":"item.completed","item":{"id":"1","type":"command_execution","command":"ls","aggregated_output":"a.go\n","status":"completed"}}`,
+			Event{Kind: KindToolCallEnd, Tool: &ToolCall{ID: "1", Name: "Bash", Input: []byte(`{"command":"ls"}`), Output: "a.go"}}},
+		{"the end of a turn", Codex, `{"type":"turn.completed","usage":{"output_tokens":50,"reasoning_output_tokens":20}}`,
+			Event{Kind: KindResult, StopReason: "end_turn", Usage: &Usage{OutputTokens: 50, ThinkingTokens: 20}}},
+		{"a tool", OpenCode, `{"type":"tool_use","part":{"type":"tool","tool":"bash","callID":"c","state":{"status":"completed","input":{"command":"ls"},"output":"a.go\n"}}}`,
+			Event{Kind: KindToolCallEnd, Tool: &ToolCall{ID: "c", Name: "Bash", Input: []byte(`{"command":"ls"}`), Output: "a.go"}}},
+	} {
+		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+			var written bytes.Buffer
+			l := Listen(tt.program, &written)
+			_, _ = l.Write([]byte(tt.line + "\n"))
+			var got []string
+			for e := range ReadEvents(written.Bytes()) {
+				if e.Kind != KindSystemInit {
+					got = append(got, line(e))
+				}
+			}
+			if want := []string{line(tt.want)}; !slices.Equal(got, want) {
+				t.Errorf("got %q, want %q", got, want)
+			}
+		})
+	}
+
+	// A long answer lacks its middle, at the end of a line.
+	var written bytes.Buffer
+	l := Listen(Claude, &written)
+	_, _ = l.Write([]byte(line(object{"type": "user", "message": object{"content": []object{{"type": "tool_result", "tool_use_id": "t", "content": "first\n" + long + "last"}}}}) + "\n"))
+	for e := range ReadEvents(written.Bytes()) {
+		if e.Tool == nil {
+			continue
+		}
+		lines := strings.Split(e.Tool.Output, "\n")
+		odd := slices.DeleteFunc(slices.Clone(lines), func(s string) bool { return s == "0123456789 äöü" })
+		if want := []string{"first", "…", "last"}; !slices.Equal(odd, want) || len(e.Tool.Output) > 4100 || len(lines) < 100 {
+			t.Errorf("%d bytes in %d lines, and beside the whole ones %q", len(e.Tool.Output), len(lines), odd)
+		}
+	}
 }
