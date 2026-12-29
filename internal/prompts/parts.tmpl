@@ -1,23 +1,25 @@
-Other agents can look into parts of this task at the same time, each in a copy of the files. Split it only when at least two parts can run at the same time, or when somebody who has not done the work has to look. Otherwise do it yourself. A part changes no files: that is up to you.{{if eq .Places 1}} One agent works at a time here, so parts save no time.{{else if .Places}} Up to {{.Places}} agents work at the same time here.{{end}}
+Other agents can do parts of this task at the same time, each in a copy of the files. Split it only when at least two parts can run at the same time, or when somebody who has not done the work has to look. Otherwise do it yourself. What can be merged alone is no part: name it as a task of its own in your answer.{{if eq .Places 1}} One agent works at a time here, so parts save no time.{{else if .Places}} Up to {{.Places}} agents work at the same time here.{{end}}
 
 To split it, write {{.File}}, which is outside of the repository. It looks like this:
 
 {
-  "why": "Two parts of the code read the file, and they share nothing.",
+  "why": "Import and export share only the format, so that comes first.",
   "parts": [
-    {"name": "readers", "do": "Find every place that reads the old file. Answer with path and line of each.", "reads": true, "size": "small"},
-    {"name": "limits", "do": "Find out which limits src/import.ts sets, and what happens beyond each of them.", "reads": true},
-    {"name": "gaps", "do": "Read the answers of the other two. What reads the file without a limit?", "reads": true, "after": ["readers", "limits"]}
+    {"name": "format", "do": "Write the fields of the file as types in src/format.ts. The present ones are in docs/file.md.", "done": ["Each field in docs/file.md has a type"]},
+    {"name": "old-files", "do": "Find every place that reads the old file. Answer with path and line of each.", "reads": true, "size": "small"},
+    {"name": "import", "do": "Read the file in src/import.ts with the types of src/format.ts. …", "done": ["A file of version 1 opens", "A broken file is refused with its line"], "after": ["format"]},
+    {"name": "export", "do": "…", "done": ["What was exported can be imported"], "after": ["format"]}
   ]
 }
 
 - why: one sentence for the person.
 - name: 1 to 40 of the characters a–z, 0–9 and "-".
 - do: all that its agent has to know, at most 16 KB. It knows nothing of your conversation. Name a file for longer material.
-- reads: true. The answer of its agent is the result.
-- after: the parts whose answers it needs.
-- done: what its agent has to have checked, at most 12 sentences. Optional.
+- done: what has to be true in the end, at most 12 sentences. Its agent shows how it has checked each of them.
+- after: the parts whose work it builds on.
+- reads: true when it changes no files. Its answer is the result then, and it needs no "done".
 - size: "small" for simple work, which a smaller model does.
+- review: who reviews its changes: {{.Reviews}}. Without it, one reviewer.
 {{- if .Agents}}
 - agent: who does it. Without it, an agent like you. There are:
 {{- range .Agents}}
@@ -25,8 +27,8 @@ To split it, write {{.File}}, which is outside of the repository. It looks like 
 {{- end}}
 {{- end}}
 
-One file has at most {{.Most}} parts. Then end your turn. What you have changed is committed, and every part starts from there. Do not wait for them: you are called when they have ended, when one needs you, or when the person writes. {{.State}} has all of them, and {{.Folder}}/<name>/ what each has come to.
+One file has at most {{.Most}} parts. Then end your turn. What you have changed is committed, and every part starts from there. So write first what several parts need, and do not wait for them: you are called when they have ended, when one needs you, or when the person writes. {{.State}} has all of them, and {{.Folder}}/<name>/ what each has come to.
 
 The file has only what changes: a part that it leaves out stays as it is. Write a part again to change it. Put its name into "cancel": ["<name>"] to end it. A message to a part goes to its name, as to: <name>, and answers its question too.
 
-The task is done when you end a turn without this file and no part is open. If you cannot write there, end your answer with a line that says only "{{.Mark}}" and the JSON after it.
+The task is done when you end a turn without this file and no part is open. Look at the whole then, and show how you checked it. If you cannot write there, end your answer with a line that says only "{{.Mark}}" and the JSON after it.

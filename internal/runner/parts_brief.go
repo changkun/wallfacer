@@ -22,11 +22,19 @@ import (
 // other tasks, the notes and the budget, which are for the lead to think of.
 func (x *taskRun) briefPart(given []store.Message, folder attachment.Folder) {
 	work := prompts.Default.Part(prompts.PartData{
-		Name: x.task.Part.Name, Do: x.task.Prompt, Lead: parts.NameOfLead, Mark: letterMark,
+		Name: x.task.Part.Name, Do: x.task.Prompt, Reads: x.onlyReads(), Lead: parts.NameOfLead, Mark: letterMark,
 		Task: x.leadsParts().task(), State: x.leadsParts().state(), Outbox: x.r.folderOf(x.id).outbox(),
 	})
-	x.first.news, x.first.all = promptsFor(x.task, work, "", x.sayPartSoFar(), sayMessages(given, folder), asksForAnswers(given))
+	x.first.news, x.first.all = promptsFor(x.task, work, "", x.sayPartSoFar(), sayToPart(given, folder), asksForAnswers(given))
 	x.others = x.first
+}
+
+// sayToPart is sayMessages for a part, of whose turns the lead reads the last answer and no other.
+func sayToPart(given []store.Message, folder attachment.Folder) string {
+	if len(given) == 0 {
+		return ""
+	}
+	return paragraphs(sayMessages(given, folder), "End your turn with what the lead has to know of all your work. It reads only your last answer.")
 }
 
 // leadsParts returns the folder that the agents of all parts of a task read.
@@ -66,7 +74,7 @@ func (x *taskRun) sayParts() string {
 	}
 	folder := x.r.folderOf(x.id).parts()
 	return prompts.Default.Parts(prompts.PartsData{
-		File: folder.plan(), Mark: parts.Mark, Folder: string(folder), State: folder.state(), Places: x.places(), Most: parts.Most,
+		File: folder.plan(), Mark: parts.Mark, Folder: string(folder), State: folder.state(), Places: x.places(), Most: parts.Most, Reviews: sayReviews(),
 	})
 }
 
@@ -85,5 +93,6 @@ func (x *taskRun) sayWhereParts(given []store.Message) string {
 		return ""
 	}
 	folder := x.r.folderOf(x.id).parts()
-	return fmt.Sprintf("%s has all parts of your task, and %s/<name>/ what each has come to: answer.md, and %s when it was to show something.", folder.state(), folder, evidence.FileName)
+	return fmt.Sprintf("%s has all parts of your task, and %s/<name>/ what each has come to: answer.md, %s when it was to show something, and %s when something is against its work.",
+		folder.state(), folder, evidence.FileName, againstPart)
 }

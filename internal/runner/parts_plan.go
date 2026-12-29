@@ -22,6 +22,7 @@ import (
 	"latere.ai/x/wallfacer/internal/logger"
 	"latere.ai/x/wallfacer/internal/parts"
 	"latere.ai/x/wallfacer/internal/pkg/marked"
+	"latere.ai/x/wallfacer/internal/pkg/sentence"
 	"latere.ai/x/wallfacer/internal/pkg/wholefile"
 	"latere.ai/x/wallfacer/internal/rules"
 	"latere.ai/x/wallfacer/internal/store"
@@ -107,10 +108,7 @@ func (x *taskRun) takePlan(ctx context.Context) (wrong string, err error) {
 	var plan parts.Plan
 	if found {
 		var mistakes []string
-		if plan, mistakes = parts.Take(content, x.asLead()); len(mistakes) == 0 {
-			mistakes = changing(plan)
-		}
-		if len(mistakes) > 0 {
+		if plan, mistakes = parts.Take(content, x.asLead()); len(mistakes) > 0 {
 			return x.refuse(mistakes...), nil
 		}
 	}
@@ -128,17 +126,6 @@ func (x *taskRun) takePlan(ctx context.Context) (wrong string, err error) {
 		x.r.CleanupWorktrees(part.ID, part.WorktreePaths, part.BranchName)
 	}
 	return "", nil
-}
-
-// changing refuses the parts that change files, which nothing merges yet: step 3 of
-// specs/shared/workflows-by-agents.md takes this out.
-func changing(plan parts.Plan) (mistakes []string) {
-	for _, p := range plan.Parts {
-		if !p.Reads {
-			mistakes = append(mistakes, fmt.Sprintf("%q changes files. A part can only read.", p.Name))
-		}
-	}
-	return mistakes
 }
 
 func (x *taskRun) plan() string { return x.r.folderOf(x.id).parts().plan() }
@@ -208,11 +195,39 @@ func (x *taskRun) asLead() parts.Lead {
 		binding := bindingFor(role)
 		lead.Agents = append(lead.Agents, parts.Agent{Name: step.AgentSlug, Reads: !binding.Workspace || binding.ReadsOnly})
 	}
-	lead.Methods = []string{string(hooks.OneReviewer), string(hooks.Consensus), string(hooks.Debate)}
-	if runtime.GOOS == "windows" {
-		lead.NotHere = []string{string(hooks.Debate)}
+	for _, m := range reviewsOfParts {
+		lead.Methods = append(lead.Methods, string(m.method))
+		if !m.here() {
+			lead.NotHere = append(lead.NotHere, string(m.method))
+		}
 	}
 	return lead
+}
+
+// reviewsOfParts are the methods by which the changes of a part can be reviewed, in words for the
+// lead that chooses one.
+var reviewsOfParts = []reviewOfPart{
+	{hooks.OneReviewer, "one reviewer"},
+	{hooks.Consensus, "several who do not know of each other"},
+	{hooks.Debate, "one who names faults, to which the work is defended"},
+}
+
+type reviewOfPart struct {
+	method hooks.Method
+	is     string
+}
+
+func (r reviewOfPart) here() bool { return r.method != hooks.Debate || runtime.GOOS != "windows" }
+
+// sayReviews says which methods this computer can do.
+func sayReviews() string {
+	var said []string
+	for _, m := range reviewsOfParts {
+		if m.here() {
+			said = append(said, fmt.Sprintf("%q for %s", m.method, m.is))
+		}
+	}
+	return sentence.List(said, "or")
 }
 
 // partOf returns a part as its lead has written it.

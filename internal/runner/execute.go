@@ -31,7 +31,7 @@ type taskRun struct {
 	flow   flow.Flow
 	hooks  bool         // the run is only for the hooks of work that an earlier one has done
 	again  string       // the hook that runs whatever it has come to before, see [hooks.Hook.Of]
-	review hooks.Method // how the work is reviewed, in a run for that and no other hook
+	review hooks.Method // how the work is reviewed, in a run for that and no other hook, and of a part
 	passed bool         // the work of a part is what was asked for
 
 	first, others briefing
@@ -68,6 +68,7 @@ func (r *Runner) Run(taskID uuid.UUID) {
 	for again := true; again; {
 		again = r.runOnce(t)
 	}
+	r.mergeParts(taskID) // what has passed while its agent worked
 }
 
 // RunHooks runs the hooks for the moment done on the work of a task in progress, whose agents
@@ -145,7 +146,7 @@ func (x *taskRun) work(ctx context.Context) {
 // aside from the beginning has nothing for the hooks.
 func (x *taskRun) finish(ctx context.Context, err error, aside bool) error {
 	if err = x.askForEvidence(ctx, err); x.task.IsPart() { // the hooks and the person look at the whole task
-		return x.passPart(err)
+		return x.passPart(ctx, err)
 	}
 	if !aside || !x.aside {
 		err = x.atDone(ctx, err)
@@ -401,12 +402,16 @@ func (x *taskRun) leaveCopies(next store.TaskStatus) {
 	x.r.CleanupWorktrees(x.id, task.WorktreePaths, task.BranchName)
 }
 
-// goOnWith does what follows after the work of a run ended: another turn, or the
-// landing of work that was accepted before the agent had to touch it again.
+// goOnWith does what follows after the work of a run ended: another turn, the
+// landing of work that was accepted before the agent had to touch it again, or the merge of a part.
 func (x *taskRun) goOnWith(next store.TaskStatus, err error) {
 	x.check("the end of a turn", err)
 	x.goesOn = next == store.TaskStatusInProgress && x.r.shutdownCtx.Err() == nil
-	if next == store.TaskStatusCommitting {
+	switch {
+	case next != store.TaskStatusCommitting:
+	case x.task.IsPart():
+		x.r.mergeParts(x.task.Part.Lead)
+	default:
 		x.r.Land(x.id)
 	}
 }

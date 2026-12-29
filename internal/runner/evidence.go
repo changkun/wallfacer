@@ -369,7 +369,15 @@ func (x *taskRun) hasToShow() bool {
 	if x.onlyReads() {
 		return len(s.given) > 0
 	}
-	return s.changed && s.files.differ(s.begin)
+	return s.changed && s.files.differ(s.begin) || x.hasMergedParts()
+}
+
+// hasMergedParts reports whether the work is made of that of others too, which its agent has to
+// have seen together. A run that only answers something has nothing to do with that.
+func (x *taskRun) hasMergedParts() bool {
+	return !x.aside && slices.ContainsFunc(x.store.PartsOf(x.ctx, x.id), func(t store.Task) bool {
+		return t.Status == store.TaskStatusDone && len(t.CommitHashes)+len(t.SnapshotDiffs) > 0
+	})
 }
 
 // sayUnchanged has the task say at the end of a run when nothing of its work has to be shown,

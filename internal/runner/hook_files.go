@@ -94,8 +94,7 @@ func (r *Runner) HookFiles(ctx context.Context, key, folder string, commits ...s
 		}
 		all = append(all, file)
 	}
-	waiting := h.store.ListTasksByStatus(ctx, store.TaskStatusWaiting)
-	for _, task := range append(waiting, h.store.ListTasksByStatus(ctx, store.TaskStatusDone)...) {
+	for _, task := range h.store.ListWork(ctx, store.TaskStatusWaiting, store.TaskStatusDone) {
 		if held := task.HeldHooks; held != nil && held.Folder == folder {
 			file, err := r.hookFileFor(ctx, h, &task, folder, held.Moment)
 			if err != nil {

@@ -407,13 +407,14 @@ type EvidenceData struct {
 
 // PartsData holds template variables for what the agent of a task is told that can split its work.
 type PartsData struct {
-	File   string // that it writes, as a whole path
-	Mark   string // the line before the plan at the end of an answer
-	Folder string // of the parts
-	State  string // the file with how far the parts are
-	Places int    // how many agents work at the same time in the workspace, or 0 for no limit
-	Most   int    // parts in one file
-	Agents []string
+	File    string // that it writes, as a whole path
+	Mark    string // the line before the plan at the end of an answer
+	Folder  string // of the parts
+	State   string // the file with how far the parts are
+	Places  int    // how many agents work at the same time in the workspace, or 0 for no limit
+	Most    int    // parts in one file
+	Reviews string // how the changes of a part can be reviewed
+	Agents  []string
 }
 
 // PartData holds template variables for what the agent of a part is told.
@@ -425,6 +426,7 @@ type PartData struct {
 	Outbox string // the folder for its messages
 	Lead   string // to whom they go
 	Mark   string // the line before a message at the end of an answer
+	Reads  bool   // it changes no files
 }
 
 // HookData holds template variables for the prompt that has an agent follow the instruction of a

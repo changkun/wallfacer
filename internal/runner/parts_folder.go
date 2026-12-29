@@ -7,8 +7,10 @@ import (
 	"encoding/json/jsontext"
 	"encoding/json/v2"
 	"fmt"
+	"maps"
 	"os"
 	"path/filepath"
+	"slices"
 	"time"
 
 	"latere.ai/x/wallfacer/internal/evidence"
@@ -27,7 +29,10 @@ import (
 //	state.json          the parts, how far they are and where the files of each are
 //	<name>/answer.md    what the agent of a part has ended its last turn with
 //	<name>/evidence.json what it has shown
+//	<name>/against.md   what keeps its work from being merged
 type partsFolder string
+
+const againstPart = "against.md"
 
 func (f taskFolder) parts() partsFolder { return partsFolder(filepath.Join(string(f), "parts")) }
 
@@ -48,6 +53,10 @@ func (f partsFolder) evidence(part string) string {
 	return filepath.Join(string(f), part, evidence.FileName)
 }
 
+func (f partsFolder) against(part string) string {
+	return filepath.Join(string(f), part, againstPart)
+}
+
 // partState is what the agents read about a part.
 type partState struct {
 	Name     string    `json:"name"`
@@ -58,7 +67,9 @@ type partState struct {
 	CostUSD  float64   `json:"cost_usd,omitzero"`
 	Answer   string    `json:"answer,omitempty"` // the paths of files, as in what follows
 	Evidence string    `json:"evidence,omitempty"`
-	Copies   []string  `json:"copies,omitempty"` // of the files, as long as they are not merged
+	Against  string    `json:"against,omitempty"`
+	Copies   []string  `json:"copies,omitempty"`  // of the files, as long as they are not merged
+	Commits  []string  `json:"commits,omitempty"` // the last one in each folder, once they are
 	Since    time.Time `json:"since"`
 }
 
@@ -119,8 +130,14 @@ func writePart(lead taskRecord, folder partsFolder, part *store.Task, names map[
 		}
 	}
 	if !part.Status.IsFinished() {
-		for _, dir := range part.WorktreePaths {
-			is.Copies = append(is.Copies, dir)
+		is.Copies = slices.Sorted(maps.Values(part.WorktreePaths))
+	} else {
+		is.Commits = slices.Sorted(maps.Values(part.CommitHashes))
+	}
+	if against := whatIsAgainst(part); against != "" {
+		is.Against = folder.against(is.Name)
+		if err := wholefile.Write(is.Against, []byte(against+"\n"), 0o644); err != nil {
+			return is, err
 		}
 	}
 	shown, err := lead.store.Evidence(part.ID)
@@ -140,6 +157,16 @@ func writePart(lead taskRecord, folder partsFolder, part *store.Task, names map[
 	return is, wholefile.Write(is.Evidence, content, 0o644)
 }
 
+// whatIsAgainst returns what a part has been told last about its work and has not answered to.
+func whatIsAgainst(part *store.Task) string {
+	for _, m := range part.WaitingMessages() {
+		if m.From.Kind == store.FromWallfacer && (m.About == store.AboutCheck || m.About == store.AboutConflict || m.About == store.AboutVerdict) {
+			return m.Text
+		}
+	}
+	return ""
+}
+
 // partNames returns the names of parts by their IDs.
 func partNames(all []store.Task) map[string]string {
 	names := make(map[string]string, len(all))
@@ -151,6 +178,9 @@ func partNames(all []store.Task) map[string]string {
 
 // sayState says how far a part is, in the words that a plan uses for it.
 func sayState(s *store.Store, part *store.Task) string {
+	if part.Status == store.TaskStatusCommitting {
+		return "is merged next"
+	}
 	switch stateOf(s, part) {
 	case parts.Queued:
 		return "not begun"
@@ -164,7 +194,7 @@ func sayState(s *store.Store, part *store.Task) string {
 	if part.WaitsForAnswer() {
 		return "has asked the lead something"
 	}
-	return "stands still"
+	return "blocked"
 }
 
 // stateOf returns how far a part is, as far as that decides what its lead can change.

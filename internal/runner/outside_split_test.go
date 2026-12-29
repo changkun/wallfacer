@@ -73,13 +73,16 @@ func (b *bench) wantParts(lead *store.Task, want string) {
 	}
 	if got := strings.Join(is, ", "); got != want {
 		b.t.Errorf("the parts are %q, want %q", got, want)
+		for _, p := range b.store.PartsOf(context.Background(), lead.ID) {
+			b.t.Logf("%s: %s", p.Part.Name, b.events(&p, store.EventTypeError))
+		}
 	}
 }
 
 // partState is what the agents read about a part in state.json.
 type partState struct {
-	Name, State, Answer, Evidence string
-	After, Copies                 []string
+	Name, State, Answer, Evidence, Against string
+	After, Copies, Commits                 []string
 }
 
 func (b *bench) stateOf(lead *store.Task) map[string]partState {
@@ -434,17 +437,4 @@ func TestParts_InEveryFolder(t *testing.T) {
 	if now := readFile(filepath.Join(plain, "notes.txt")); now != "old" || exists(filepath.Join(repo, "code.txt")) {
 		t.Error("the folders of the person have changed")
 	}
-}
-
-// Nothing merges the work of a part yet, so one that changes files is refused.
-func TestParts_OnlyRead(t *testing.T) {
-	t.Parallel()
-	b := newBench(t, []string{runner.NewRepo(t)}, taskRules(
-		plans("I split it.", `{"parts": [{"name": "a", "do": "write", "done": ["It works"]}, {"name": "b", "do": "write", "done": ["It works"]}]}`),
-		says("I did it myself"),
-	), splits(t))
-	lead := b.addSplitTask()
-	b.run(lead)
-	b.wantParts(lead, "")
-	wantIn(t, "the second turn", b.told(1), `- "a" changes files. A part can only read.`, `- "b" changes files.`)
 }
