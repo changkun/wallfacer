@@ -11,8 +11,10 @@ import { dateTime } from '../lib/format';
 import { newTasks } from '../lib/links';
 import { vScrollFade as vScrollfade } from '../lib/scrollFade';
 import { useNow } from '../lib/useNow';
+import { PHONE, useMedia } from '../lib/useSize';
 import { useAction } from '../ui/action';
 import AppIcon from '../ui/AppIcon.vue';
+import AtFoot from '../ui/AtFoot.vue';
 import FileList from '../ui/FileList.vue';
 import { useFollowedEnd } from '../ui/followedEnd';
 import LoadState from '../ui/LoadState.vue';
@@ -87,7 +89,8 @@ watch([scroller, content, foot], () => {
 }, { flush: 'post', immediate: true });
 onBeforeUnmount(() => sizes?.disconnect());
 
-// The field goes from the middle to the foot with the first message.
+// The field goes from the middle to the foot with the first message. On a phone it is there already.
+const phone = useMedia(PHONE);
 useGlide(scroller, 'field', () => String(empty.value));
 
 // --- Changes -------------------------------------------------------------------
@@ -142,12 +145,14 @@ defineExpose({ focus: () => composer.value?.focus() });
         <p v-else-if="talk.sent" class="talk__note talk__note--now"><AppIcon name="spinner" :size="13" /> Sending…</p>
       </div>
     </div>
-    <div ref="foot" data-field="write" class="talk__foot" :class="{ 'frost frost--foot': !empty }">
-      <div class="talk__line talk__write">
-        <WaitingList :chat="chat" @edit="composer?.focus()" />
-        <ChatComposer ref="composer" :chat="chat" @sent="follow" />
+    <AtFoot v-slot="{ there }">
+      <div ref="foot" :data-field="phone ? undefined : 'write'" class="talk__foot" :class="there ? 'talk__foot--there' : { 'frost frost--foot': !empty }">
+        <div class="talk__line talk__write">
+          <WaitingList :chat="chat" @edit="composer?.focus()" />
+          <ChatComposer ref="composer" :chat="chat" @sent="follow" />
+        </div>
       </div>
-    </div>
+    </AtFoot>
     <WorkNow v-if="empty && hasWork" class="talk__line talk__start" />
     <ChatStart
       v-else-if="empty && !about.task.value" :key="about.spec.value" class="talk__line talk__start" :spec="about.spec.value" :writing="writing"
@@ -172,6 +177,11 @@ defineExpose({ focus: () => composer.value?.focus() });
   overscroll-behavior-y: contain;
   scrollbar-gutter: stable both-edges;
   background: var(--bg);
+}
+@media (max-width: 860px) {
+  .talk {
+    padding-bottom: var(--foot-room);
+  }
 }
 /* One width for the messages, the field and what stands around it. */
 .talk__line {
@@ -205,6 +215,12 @@ defineExpose({ focus: () => composer.value?.focus() });
   flex-direction: column;
   gap: 8px;
   padding-bottom: max(var(--side), env(safe-area-inset-bottom, 0px));
+}
+.talk__foot--there {
+  position: static;
+}
+.talk__foot--there > .talk__write {
+  padding: 0;
 }
 /* In an empty chat the field stands a little above the middle. */
 .talk--empty::before {
