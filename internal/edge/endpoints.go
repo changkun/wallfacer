@@ -28,12 +28,10 @@ type endpoint struct {
 	// needsFolder refuses the request while the workspace has no folder: it makes
 	// work run in one.
 	needsFolder bool
-	// superadmin asks for a platform administrator.
-	superadmin bool
 }
 
-// guarded returns the handler behind its checks. The sign-in is asked for
-// first, then the workspace, then its folder.
+// guarded returns the handler behind its checks. The workspace is asked for first, then its
+// folder.
 func (e *Edge) guarded(p endpoint) http.Handler {
 	var next http.Handler = p.serve
 	if p.board != nil {
@@ -44,9 +42,6 @@ func (e *Edge) guarded(p endpoint) http.Handler {
 		next = e.core.InWorkspace(board)
 	}
 	next = limitBody(cmp.Or(p.bodyLimit, constants.BodyLimitDefault))(next)
-	if p.superadmin {
-		next = requireAdministrator(next)
-	}
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		// The policy of the console allows the scripts of this server. A file
 		// of the workspace is an answer of it too, and is a text or a picture.
@@ -69,7 +64,6 @@ func (e *Edge) ownEndpoints() map[string]endpoint {
 	h := e.core
 	return map[string]endpoint{
 		// Administration. A server without sign-in has nobody to tell apart.
-		"RebuildIndex": {board: (*handler.Board).RebuildIndex, superadmin: e.account.provider != nil},
 
 		// The windows and the terminal of this computer.
 		"PickFolder":       {serve: PickFolder},

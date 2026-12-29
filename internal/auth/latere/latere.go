@@ -25,8 +25,7 @@ import (
 func identityOf(id authkit.Identity) *auth.Identity {
 	return &auth.Identity{
 		Sub: id.Sub, OrgID: id.OrgID,
-		Service:       id.PrincipalType == "service",
-		Administrator: id.Has(authkit.RolePlatformAdmin),
+		Service: id.PrincipalType == "service",
 	}
 }
 

@@ -1,6 +1,6 @@
 {
   "generated_from": "internal/apicontract/routes.go",
-  "route_count": 293,
+  "route_count": 292,
   "routes": [
     {
       "method": "GET",
@@ -2043,15 +2043,6 @@
       "description": "Oversight summary for a task. ?phase=impl (default) or ?phase=test selects the implementation- or test-agent summary.",
       "tags": [
         "tasks"
-      ]
-    },
-    {
-      "method": "POST",
-      "pattern": "/api/o/{org}/w/{workspace}/rebuild-index",
-      "name": "RebuildIndex",
-      "description": "Rebuild the in-memory search index from disk; returns the number of repaired entries.",
-      "tags": [
-        "admin"
       ]
     },
     {

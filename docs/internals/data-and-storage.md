@@ -255,8 +255,6 @@ The store keeps the title, the prompt, the tags and the summary text of every ta
 
 A search has at least two characters. Each word that starts with `#` must equal a whole tag. `#"two words"` stands for a tag with a space. Every other word must occur in the title, the prompt, the tags or the summary, or be the beginning of the ID. All words must match. The answer has at most 50 tasks, the last changed first, and includes archived ones.
 
-`RebuildSearchIndex` reads the summaries from disk again. It is needed only when the files were changed by something other than the server.
-
 ## Costs
 
 The Analytics page reads two sources: the turns in `turn-usage.jsonl` and the chat rounds in `usage.jsonl`. `internal/analytics` adds them up. A cost belongs to the local day of its turn. A task that works on several folders counts under the first one.

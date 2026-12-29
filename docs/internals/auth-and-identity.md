@@ -84,8 +84,6 @@ New tasks and workspaces carry the person and the organization (`created_by`, `o
 
 To switch the organization, the server checks that the person is a member, ends the session, and returns the address of a new sign-in for that organization (`internal/edge/orgs.go`).
 
-One route refuses an anonymous caller although the server belongs to one person: rebuilding the search index needs a platform administrator. It is marked in the tables in `internal/edge/endpoints.go`.
-
 ## GitHub
 
 The connection to GitHub is apart from every sign-in. It belongs to the person at the computer, and `github.Connection` holds it. Only the edge has its routes, and those of the shipping page, which works with it.

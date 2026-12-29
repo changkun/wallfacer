@@ -126,7 +126,7 @@ A `service:<name>` actor would be a reserved `ActorSub` namespace used when wall
 
 ### Roles
 
-The platform JWT names the installation administrator as the role `platform_admin`, beside the caller's roles in the organization (`owner`, `admin`, `member`). It carries no scopes. Wallfacer's admin/editor/viewer model in the RBAC section is written to map onto **scopes**, which is the second premise above that does not fit. Defining the mapping is part of the `rbac-matrix` child spec. The one enforcement wrapper in the code is `requireAdministrator` (internal/edge/access.go), which admits `platform_admin` only.
+The platform JWT names the installation administrator as the role `platform_admin`, beside the caller's roles in the organization (`owner`, `admin`, `member`). It carries no scopes. Wallfacer's admin/editor/viewer model in the RBAC section is written to map onto **scopes**, which is the second premise above that does not fit. Defining the mapping is part of the `rbac-matrix` child spec. No code asks for a role.
 
 The minimum viable permission set wallfacer recognizes:
 
@@ -292,7 +292,7 @@ Undo is thread-scoped via git revert of the commits that carry the thread's `Pla
 
 ## RBAC: Endpoint-by-Endpoint Matrix
 
-Role gate on every route. The matrix below is the **authoritative gate definition**; deviations from it are bugs. None of it is enforced today. The one wrapper, `requireAdministrator` (internal/edge/access.go), guards `POST …/rebuild-index`.
+Role gate on every route. The matrix below is the **authoritative gate definition**; deviations from it are bugs. None of it is enforced today.
 
 A refresh has to add rows for the routes that have none here: routines, agents and flows, the whiteboard, artifacts, spec comments and coordination, the file listing, `…/tasks/{id}/move`, `…/tasks/{id}/review`, the routes that make, change and delete a workspace, and the GitHub and pull-request routes.
 
@@ -391,7 +391,6 @@ In the code: the three routes of `/api/instructions` do not exist. `AGENTS.md` i
 | Endpoint | V | E | A | Notes |
 |---|:-:|:-:|:-:|---|
 | `POST /api/auth/{provider}/*` (executor-creds OAuth) | - | - | ✓ | These write tokens into the org-shared env |
-| `POST …/rebuild-index` | - | - | ✓ | |
 | `GET /api/debug/*` | - | - | ✓ | Server internals |
 | `GET …/stats` | ✓ | ✓ | ✓ | Usage transparency |
 
@@ -408,7 +407,7 @@ The current-user lookup with the organizations of the caller (`GET /api/me`) and
 
 ### Implementation
 
-A scope-aware HTTP middleware beside `requireAdministrator` (internal/edge/access.go), applied per route where the router is built (`internal/edge/endpoints.go`). The identity is read from the validated principal in context once per request (`auth.PrincipalFromContext`). `self`-scoped routes run the role check first, then a `RequireSelf(ctx, resourceOwnerID)` that lets through when the caller is the owner (`Sub`) or holds `platform_admin`/admin-scoped. Tests hit the matrix table-driven to catch regressions.
+A scope-aware HTTP middleware, applied per route where the router is built (`internal/edge/endpoints.go`). The identity is read from the validated principal in context once per request (`auth.PrincipalFromContext`). `self`-scoped routes run the role check first, then a `RequireSelf(ctx, resourceOwnerID)` that lets through when the caller is the owner (`Sub`) or holds `platform_admin`/admin-scoped. Tests hit the matrix table-driven to catch regressions.
 
 ---
 
@@ -566,7 +565,7 @@ Sequenced to deliver value at each step and avoid a year-long landing. Each step
 
 1. **Identity plumbing through the server** - actor context carrier (`store.WithActorPrincipal`), `auth.PrincipalFromContext`, JWT/cookie → Identity resolution, anonymous fallback. **DONE** (internal/auth/, internal/store/actor.go).
 2. **Actor fields on store records + migration** - `Task.CreatedBy`/`OrgID`, `TaskEvent.ActorSub`/`ActorType`, `Principal` + `TasksForPrincipal` read filter, legacy-record handling. **DONE** for the high-traffic records (internal/store/models.go, principal.go). Remaining records (`UpdatedBy`, `Tombstone.DeletedBy`, `TaskFeedback.Author`, etc.) are pending.
-3. **Authentication wire-up** - apply auth middleware to routes; keep `WALLFACER_SERVER_API_KEY` as a coexisting fallback. **PARTIAL**: middleware and principal resolution exist, and requests for a workspace the caller cannot see are refused; no route asks for a role except the one behind `requireAdministrator`.
+3. **Authentication wire-up** - apply auth middleware to routes; keep `WALLFACER_SERVER_API_KEY` as a coexisting fallback. **PARTIAL**: middleware and principal resolution exist, and requests for a workspace the caller cannot see are refused; no route asks for a role.
 4. **RBAC middleware + matrix enforcement** - scope-aware gate wired on every mutating route per the matrix. Table-driven test on every route. **Pending.**
 5. **Service actors on automation loops** - each loop stamps `service:<name>`, reconciled with the `ActorType` values. **Pending.**
 6. **Audit log infrastructure** - backend append, `GET /api/audit`, admin-only UI tab. **Pending.**

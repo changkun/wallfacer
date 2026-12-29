@@ -2706,11 +2706,6 @@ export interface Question {
   asked: string;
 }
 
-/** rebuildIndexResponse is the JSON shape returned by POST /api/admin/rebuild-index. */
-export interface RebuildIndexResponse {
-  repaired: number;
-}
-
 /**
  * A Change is what came onto a branch in one step: a commit, the commits of one landing, or
  * a pull request.

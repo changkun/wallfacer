@@ -221,22 +221,3 @@ func openMatcher() func(*http.Request) bool {
 		return pattern == ""
 	}
 }
-
-var failNotAdministrator = failure.New(http.StatusForbidden, "administrator_required",
-	"Only an administrator of the platform can do this.")
-
-// requireAdministrator lets only an administrator of the platform through.
-func requireAdministrator(next http.Handler) http.Handler {
-	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		c, ok := auth.PrincipalFromContext(r.Context())
-		if !ok {
-			failure.SignInRequired.Answer(w, r, nil)
-			return
-		}
-		if !c.Administrator {
-			failNotAdministrator.Answer(w, r, nil)
-			return
-		}
-		next.ServeHTTP(w, r)
-	})
-}
