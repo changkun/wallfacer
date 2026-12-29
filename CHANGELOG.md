@@ -582,6 +582,10 @@ Before you update:
   when Linear cannot be reached. An open task links to its issue and says when one in Linear
   stays open, and why.
 
+- **Create tasks from issues**, in the automation of the board, puts each open issue with a label
+  that you choose into the backlog as a task, once. On GitHub the label counts when somebody who
+  belongs to the repository has set it. It is off at first.
+
 - **Settings › Linear** connects your account with a personal key. The settings of a
   workspace choose the teams whose issues it offers.
 
@@ -589,7 +593,8 @@ Before you update:
   Add **Issues: Read-only** in the settings of your app there, and allow it when GitHub asks.
   Everything else works without it.
 
-- API: `…/issues` lists the issues, with those that could not be read in `unread`.
+- API: `…/issues` lists the issues, with those that could not be read in `unread`. The automation
+  has `issues` and `issue_label`.
   `…/issues/text` has the text for a task, by `url` or by `name`. `about` of
   `PATCH …/tasks/{id}` changes what a task in the backlog is for; its `tracker` is `github` or
   `linear`. `issue_outcome` of a task is what became of its issue in Linear. `/api/linear`
