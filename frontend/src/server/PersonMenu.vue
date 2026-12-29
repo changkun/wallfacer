@@ -47,7 +47,7 @@ function select(id: string) {
     :disabled="opening.busy()" @select="select"
   >
     <PersonMark :name="profile.me.name" :picture="profile.me.picture" />
-    <span class="person-menu__name topbar__word">{{ profile.me.name }}</span>
+    <span class="person-menu__name">{{ profile.me.name }}</span>
     <AppIcon name="chevron-down" :size="12" />
   </AppMenu>
 </template>
@@ -59,5 +59,12 @@ function select(id: string) {
   text-overflow: ellipsis;
   /* The line is as high as its letters, which cuts the ends of some. */
   line-height: 1.4;
+}
+/* A tight bar shows the portrait alone. The name is still that of the button. */
+.topbar--tight .person-menu__name {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  clip-path: inset(50%);
 }
 </style>

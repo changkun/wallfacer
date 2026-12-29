@@ -92,7 +92,7 @@ export const onServer = (more = {}, team = SHOWN) => async (page) => {
   };
   // Whatever the page says of itself, before its own scripts run.
   await page.addInitScript(() => Object.defineProperty(window, '__WALLFACER__', { get: () => ({ server: true, version: '0.9.0' }), set: () => {} }));
-  await page.route(/\/api\//, (route) => {
+  await page.route((url) => url.pathname.startsWith('/api/'), (route) => {
     const answer = answers[new URL(route.request().url()).pathname];
     return answer ? route.fulfill({ json: answer }) : route.fulfill({ status: answer === null ? 401 : 404, json: { error: 'Not signed in.', code: 'signed_out' } });
   });
