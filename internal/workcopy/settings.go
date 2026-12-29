@@ -12,6 +12,8 @@ import (
 	"strings"
 
 	"latere.ai/x/pkg/cmdexec"
+
+	"latere.ai/x/wallfacer/internal/pkg/gitfolder"
 )
 
 // settingsFile is what the configuration of a copy includes: the settings of the person's
@@ -207,8 +209,8 @@ func (s setting) write(file *strings.Builder) {
 // that the person has in their folder, whatever an agent has set in the copy. Elsewhere there
 // are none, because git knows the person there.
 func Identity(ctx context.Context, dir string) []string {
-	repo, err := cmdexec.Git(dir, "rev-parse", "--absolute-git-dir").WithContext(ctx).Output()
-	settings := filepath.Join(repo, settingsFile)
+	at, err := gitfolder.Of(ctx, dir)
+	settings := filepath.Join(at.Own, settingsFile)
 	if err != nil || !there(settings) {
 		return nil
 	}

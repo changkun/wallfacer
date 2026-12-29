@@ -196,7 +196,7 @@ func (x *taskRun) prepareWorktrees() error {
 	for repo, worktree := range x.worktrees {
 		if (workcopy.Copy{Folder: repo, Dir: worktree}).State() == workcopy.Away {
 			ready = false // on purpose
-		} else if err := checkWorktree(repo, worktree); err != nil {
+		} else if err := checkWorktree(x.ctx, repo, worktree); err != nil {
 			logger.Runner.Warn("worktree needs repair", "task", x.id, "error", err)
 			ready = false
 		}
