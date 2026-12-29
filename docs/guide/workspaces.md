@@ -31,7 +31,7 @@ The gear beside a workspace in the menu opens its settings. Every change is save
 | **Name** | What the workspace is called. |
 | **Specs** | [Where the specs are](plan.md#where-specs-are): in the app, or in a folder of the repository. |
 | **Parallel tasks** | How many tasks can run at the same time. If empty, the default under Settings › Execution applies. |
-| **Parallel tests** | The same for tests. |
+| **Parallel checks** | The same for the commands of [hooks](#hooks). |
 | **Turns without you before a pause** | How many times in a row a task goes on without you, because another task has written to it or its checks have failed. Then it waits for you. The default is 5; 0 means no limit. See [Messages between tasks](board.md#messages-between-tasks). |
 | **Share notes with agents** | Whether agents in tasks and chats can read its [notes](notes.md). |
 | **Team** | To which organization the workspace belongs, sharing the board with it, and what the board is called there. It is there once the computer is [connected to a server](plan.md#connecting-to-a-server). See [Team](team.md). |
@@ -46,7 +46,7 @@ A workspace marked **No folder** has tasks of an earlier version of Wallfacer, w
 
 ## Hooks
 
-A hook runs at a certain moment of every task. It is a command, or an agent with instructions of yours.
+A hook runs at a certain moment of every task. It is a command, or an agent with instructions of yours. Before merging, it can also be a [review](#review).
 
 | Moment | When it runs | Example |
 |---|---|---|
@@ -77,7 +77,7 @@ A working copy has the files that git keeps, and nothing that git ignores, such 
 - when one of its files under **Rerun if changed** has changed, for example because the agent added a package,
 - when the working copy had to be created again.
 
-A [preview](preview.md) of a task needs the same, and starts the app when the hooks have passed. As many tasks run hooks at the same time as may run [tests](configuration.md#execution).
+A [preview](preview.md) of a task needs the same, and starts the app when the hooks have passed. How many run at the same time is [set](configuration.md#execution) under **Parallel checks**.
 
 If one fails before the agent has started, the task fails with "A hook failed" and the output. Correct the hook and press **Retry**. Later in a task, the agent gets the end of the output and repairs it. If the program is missing, or its time is over, the task fails also later. Its work stays.
 
@@ -98,6 +98,29 @@ A hook that has passed runs again only when files have changed since, also befor
 If a hook fails, the agent of the task gets the end of its output and goes on working, and after three attempts the task waits for you. If the program of a hook is missing, or its time is over, the task waits for you at once. What a hook changes in the files is not merged.
 
 An agent looks at the work before the commands run. Meanwhile other tasks are merged.
+
+### Review
+
+Other agents can review the work before it is merged. Under **Before merging**, choose who does:
+
+| Review | What happens |
+|---|---|
+| **Off** | Nobody reviews the work. This is the setting at first. |
+| **One reviewer** | An agent that did not write the change looks at it. |
+| **Consensus** | Several reviewers look at it at the same time, and none knows of the others. More than half have to pass it, or all of them with **All must agree**. |
+| **Debate** | A reviewer names problems, the agent that did the work answers, and the reviewer looks at them again. It is not available on Windows. |
+
+A reviewer gets the task, its requirements and the changes, and can read the project and run commands. What it changes is not kept. It passes the work when every requirement is met and it has found no problem.
+
+- **Options** has the model of each reviewer. Without a choice, one reviewer uses the [model for reviews](configuration.md#models). Of several, each uses another of your connected accounts, as far as there are enough, and the first one another than the agent that did the work.
+- A debate goes back and forth once, and stops at about 50,000 tokens. **Rounds** and **Token limit** change that.
+- In a workspace with several folders, a repository can have a choice of its own under **Repository**.
+
+If the work does not pass, its agent gets the problems, puts them right, and the work is reviewed again. After three attempts it waits for you. It also waits when a reviewer could not answer and its vote would have decided. **Merge** on work that did not pass a review merges it: the last word is yours.
+
+To have a waiting task reviewed before you merge it, choose **Review** in its menu. **Before merging**, the same work is not reviewed a second time. What was found is in the [checks](board.md#checks) of the task.
+
+A review costs what its agents use, and that is a part of the cost of the task. More reviewers and rounds find more and cost more.
 
 ### What a hook gets
 
@@ -141,6 +164,8 @@ hooks:
 | `changes` | **File access**: `true` lets the agent change files |
 | `model` | **Model** |
 | `minutes` | **Time limit** |
+
+A review is an entry `review: one`, `review: consensus` or `review: debate` under `landing`. It can have `reviewers`, a list of models, `all: true` for a consensus, and `rounds` and `tokens` for a debate. If the file has none, the review of the workspace stays, so nobody can switch it off with a change of the file.
 
 **You allow the file before anything in it runs.** The settings of the workspace have a line for it, with **Read and allow**. It opens to every command and instruction in the file, and marks what has changed since the version that you allowed last.
 

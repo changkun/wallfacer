@@ -81,5 +81,5 @@ Everything Wallfacer stores is in `~/.wallfacer/`: the settings and keys in `.en
 
 - [Concepts](concepts.md): how workspaces, tasks, specs and agents fit together
 - [Board](board.md): everything you can do with a task
-- [Automation](automation.md): let Wallfacer start, test and submit by itself
+- [Automation](automation.md): let Wallfacer start and merge tasks by itself
 - [Configuration](configuration.md): settings, commands and shortcuts
