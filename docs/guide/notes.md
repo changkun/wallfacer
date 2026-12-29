@@ -8,11 +8,11 @@ The list shows the notes by day, the latest first. The search looks at titles, p
 
 ## Making a note
 
-The page begins with **Record** and a field for a new note. On a phone both are at the foot of the window, **Record** as a round button beside the field:
+The page begins with a field for a new note, with **Transcript** and **Record** in it. On a phone the field is at the foot of the window:
 
 - **Record** records what is said, and an agent writes the note. It opens when the recording begins, with what is in the field. See [Recording](#recording).
 - Type, and press **Save** (Cmd+Enter, Ctrl+Enter). What you have not saved stays in the field, also when you close the tab.
-- **Transcript** makes a note from the text that another program wrote of a meeting. Paste it, choose the file, or drop the file on the page. On a phone it is the page icon in the field.
+- **Transcript** makes a note from the text that another program wrote of a meeting. Paste it, choose the file, or drop the file on the page. On a phone it is the page icon in the field, and **Record** the round button.
 
 A note without a title is called by its first sentence, and a recording by its day and time. You can give it a title when it is open; everything there is saved by itself. A note that is still empty when you leave it is deleted.
 
@@ -22,7 +22,7 @@ An open note has a second tab, **Transcript**, with who said what and when. A tr
 
 ## Recording
 
-Press **Record** at the top of the page for a new note, or on an open note. Before the first recording in each note, Wallfacer reminds you that everybody who can be heard has to agree: without that, recording is a crime in some countries. It begins with **Start**, and never by itself.
+Press **Record** in the field for a new note, or at the top of an open note. Before the first recording in each note, Wallfacer reminds you that everybody who can be heard has to agree: without that, recording is a crime in some countries. It begins with **Start**, and never by itself.
 
 You can record:
 

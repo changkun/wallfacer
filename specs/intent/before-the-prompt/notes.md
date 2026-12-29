@@ -52,13 +52,14 @@ another one now, the page shows both and the person chooses.
 ## The page
 
 **Notes** is in the navigation beside Plan. Few people manage notes; most have a meeting and
-want what came of it. So the page begins with **Record**, which is the one dark button while
+want what came of it. So the page begins with one field, in which one writes something down, and at its end
+**Record**, which is the one dark button while
 nothing is written and has a sign of its own: a dot in a ring. A microphone means speaking
-in place of typing. The field for a typed note is beside it, and below is the list by day
-with a search. On a phone both are at the foot of the window.
+in place of typing. Below is the list by day
+with a search. On a phone the field is at the foot of the window.
 
 An open note is a page to read, not a form: no frame around the text, no word that all is
-saved, and what it comes from (time, people, project) in one line under the title. The
+saved, its buttons in the bar over the page, and what it comes from (time, people, project) in one line under the title. The
 transcript and the brief are in tabs.
 
 After **Stop** nothing more has to be pressed. The note says what is going on, has the room

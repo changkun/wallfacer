@@ -2,8 +2,8 @@
 // Where a note begins: with what somebody records, writes, or has from another program. There
 // is no note before one of these is there. What is not saved yet stays in this browser.
 //
-// Recording is the first of them, and the dark button until something is written. On a phone
-// it is the round one beside the field, which takes the whole foot while somebody writes.
+// One field has all three. Recording is the dark button in it until something is written, and
+// then it is Save. At the foot of a phone only Save is there while somebody writes.
 import { computed, ref } from 'vue';
 import { useRouter } from 'vue-router';
 import { keptDrafts } from '../lib/drafts';
@@ -51,52 +51,32 @@ function onKeydown(e: KeyboardEvent) {
 
 <template>
   <AtFoot v-slot="{ there }">
-    <section class="new-note" :class="{ 'new-note--foot': there }" aria-label="New note">
+    <section aria-label="New note">
       <p v-if="saving.error.value" class="new-note__error" role="alert">{{ saving.error.value }}</p>
-      <div v-if="!there" class="new-note__record"><RecordButton :look="isWritten ? 'beside' : 'large'" :make="make" @begun="begun" /></div>
       <MarkdownField
-        v-model="text" class="new-note__field" label="New note" placeholder="Write a note…" :rows="2" :line="!focused && !isWritten"
+        v-model="text" label="New note" placeholder="Write a note…" :rows="2" :line="!focused && !isWritten"
         @keydown="onKeydown" @focusin="focused = true" @focusout="onFocusout"
       >
         <template #rest><button type="button" class="icon-btn sm" aria-label="Transcript" title="Create a note from a transcript" @click="emit('transcript')"><AppIcon name="file" :size="18" /></button></template>
-        <template #default>
+        <template #default="{ resting }">
           <button v-if="!there && !isWritten" type="button" class="btn quiet new-note__end" title="Create a note from a transcript" @click="emit('transcript')"><AppIcon name="file" :size="14" /> Transcript</button>
-          <SendButton v-if="isWritten" class="new-note__end" label="Save" :title="`Save (${hint('submit')})`" :busy="saving.busy()" @click="saving.run()" />
+          <span v-if="!there || resting" class="new-note__record" :class="{ 'new-note__end': isWritten }"><RecordButton :look="there ? 'round' : isWritten ? 'quiet' : 'field'" :make="make" @begun="begun" /></span>
+          <SendButton v-if="isWritten" :class="{ 'new-note__end': there }" label="Save" :title="`Save (${hint('submit')})`" :busy="saving.busy()" @click="saving.run()" />
         </template>
       </MarkdownField>
-      <div v-if="there" class="new-note__beside"><RecordButton look="round" :make="make" @begun="begun" /></div>
     </section>
   </AtFoot>
 </template>
 
 <style scoped>
-.new-note {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: flex-start;
-  gap: 8px;
-}
 .new-note__error {
-  flex: 0 0 100%;
-  margin: 0;
+  margin: 0 0 8px;
   color: var(--err-ink);
 }
-/* On the middle of the first line of the field. */
 .new-note__record {
-  margin-top: 2px;
-}
-.new-note__field {
-  flex: 1 1 0;
-  min-height: 40px;
+  display: flex;
 }
 .new-note__end {
   margin-left: auto;
-}
-.new-note--foot {
-  align-items: center;
-  gap: 10px;
-}
-.new-note--foot:not(:has(.md-field--resting)) > .new-note__beside {
-  display: none;
 }
 </style>
