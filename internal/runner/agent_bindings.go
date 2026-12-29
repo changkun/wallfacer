@@ -19,9 +19,11 @@ type agentBinding struct {
 	Activity store.SandboxActivity
 	// Timeout ends a single run. A role without one runs until it is done.
 	Timeout time.Duration
-	// Workspace is set for a role that works in the task's folders. The others
-	// only read their prompt.
+	// Workspace is set for a role that works in the task's folders.
 	Workspace bool
+	// OnlyAnswers is set for a role whose prompt has all that it needs. It gets no tool: the
+	// description of the tools is many times as long as such a prompt.
+	OnlyAnswers bool
 	// ReadsOnly is set for a role that changes no file. Its harness is told so, and most of
 	// them still let it run commands.
 	ReadsOnly bool
@@ -30,9 +32,9 @@ type agentBinding struct {
 }
 
 var agentBindings = map[string]agentBinding{
-	agents.Title.Slug:          {Activity: activityTitle, Timeout: constants.TitleAgentTimeout, Parse: parseTitle},
+	agents.Title.Slug:          {Activity: activityTitle, Timeout: constants.TitleAgentTimeout, OnlyAnswers: true, Parse: parseTitle},
 	agents.Oversight.Slug:      {Activity: activityOversight, Timeout: constants.OversightAgentTimeout, Parse: parseOversight},
-	agents.CommitMessage.Slug:  {Activity: activityCommitMessage, Timeout: constants.CommitMessageAgentTimeout, Parse: parseCommitMessage},
+	agents.CommitMessage.Slug:  {Activity: activityCommitMessage, Timeout: constants.CommitMessageAgentTimeout, OnlyAnswers: true, Parse: parseCommitMessage},
 	agents.Implementation.Slug: {Activity: activityImplementation, Workspace: true, Parse: plainAnswer},
 	agents.Testing.Slug:        {Activity: activityTesting, Workspace: true, Parse: plainAnswer},
 }

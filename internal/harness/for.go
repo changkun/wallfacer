@@ -112,7 +112,7 @@ func (c Choice) Named() string {
 type Need struct {
 	Works    bool // it is the work on a task, see [Abilities]
 	Turns    bool // it goes on after an answer, as a chat does
-	Toolless bool // it has text of strangers to read, so a harness that needs no tool is better
+	Toolless bool // all of it is in the prompt, so a harness that can do without any tool is better
 	Small    bool // it is little, so a small model does it when nobody has chosen one, see [Provider]
 }
 

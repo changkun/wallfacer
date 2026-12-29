@@ -5,12 +5,9 @@ package runner
 
 import (
 	"context"
-	"fmt"
-	"os"
 	"time"
 
 	"latere.ai/x/wallfacer/internal/harness"
-	"latere.ai/x/wallfacer/internal/logger"
 	"latere.ai/x/wallfacer/internal/store"
 )
 
@@ -40,17 +37,8 @@ const longestAnswer = 10 * time.Minute
 func (r *Runner) Answer(ctx context.Context, turn AnswerTurn) (Answer, error) {
 	ctx, cancel := context.WithTimeout(ctx, longestAnswer)
 	defer cancel()
-	empty, err := os.MkdirTemp(r.tmpDir, "wallfacer-answer-*")
-	if err != nil {
-		return Answer{}, fmt.Errorf("make an empty folder for the agent: %w", err)
-	}
-	defer func() {
-		if err := os.RemoveAll(empty); err != nil {
-			logger.Runner.Warn("the empty folder of an agent stays", "folder", empty, "error", err)
-		}
-	}()
 	out, err := r.ask(ctx, r.settings().ChoiceFor(turn.Activity), agentRun{
-		role: string(turn.Activity), prompt: turn.Prompt, dir: empty, anywhere: true, folders: turn.Folders, need: harness.Need{Toolless: true}, alone: true, second: turn.Second,
+		role: string(turn.Activity), prompt: turn.Prompt, folders: turn.Folders, need: harness.Need{Toolless: true}, alone: true, second: turn.Second,
 		labels: map[string]string{"wallfacer.task.activity": string(turn.Activity)},
 	})
 	if err != nil {

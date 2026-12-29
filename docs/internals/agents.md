@@ -54,7 +54,7 @@ A definition says nothing about how the runner treats it. That is in a table of 
 
 A harness without sessions gets the whole request again in place of a short follow-up.
 
-A request says in `Permission` what the agent may do: everything, only reading, or nothing (`PermissionNone`), which is for a prompt with text of strangers. Claude Code gets no tools and no MCP servers then, Pi gets `--no-tools`, and Topos is given none. Codex has only its read-only sandbox, Cursor its mode `ask` and OpenCode its agent `plan`; `Abilities.Toolless` is false for these three. Such a prompt can be long, so it goes to the program on its input and not as an argument.
+A request says in `Permission` what the agent may do: everything, only reading, or nothing (`PermissionNone`). That is for a prompt with text of strangers, and for one that has all it needs, such as the prompt for a title or a commit message: the description of the tools is many times as long as these. Such an agent starts in an empty folder, so it reads no instructions of a repository either. Claude Code gets no tools and no MCP servers then, Pi gets `--no-tools`, and Topos is given none. Codex has only its read-only sandbox, Cursor its mode `ask` and OpenCode its agent `plan`; `Abilities.Toolless` is false for these three. Such a prompt can be long, so it goes to the program on its input and not as an argument.
 
 ### One form of events
 

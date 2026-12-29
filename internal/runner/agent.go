@@ -10,6 +10,7 @@ import (
 	"fmt"
 	"io"
 	"maps"
+	"os"
 	"slices"
 	"strings"
 	"sync"
@@ -226,7 +227,7 @@ type agentRun struct {
 	fork     bool             // answers in a copy of session, which stays as it is
 	reads    bool             // changes no file
 	fresh    string           // see runAgentOpts; empty: prompt serves every harness
-	dir      string           // the folder to work in; empty for an agent that only reads its prompt
+	dir      string           // the folder to work in; one without tools gets an empty one
 	anywhere bool             // dir is only a place to be
 	folders  []string         // whose work it is about
 	computer harness.Computer // which accounts may be used
@@ -257,6 +258,14 @@ func (r *Runner) runOn(ctx context.Context, on harness.Pick, run agentRun) (*age
 	}
 	if run.breaker != nil && !run.breaker.Allow() {
 		return nil, fmt.Errorf("%s: circuit breaker open: agents could not be started several times in a row", run.role)
+	}
+	if run.need.Toolless {
+		empty, remove, err := r.emptyFolder()
+		if err != nil {
+			return nil, err
+		}
+		defer remove()
+		run.dir = empty
 	}
 	ctx, end := context.WithCancelCause(ctx)
 	defer end(nil)
@@ -330,6 +339,20 @@ func (r *Runner) runOn(ctx context.Context, on harness.Pick, run agentRun) (*age
 		logger.Runner.Warn("the agent gave its result and exited with an error", "role", run.role, "code", code, "harness", on.Harness)
 	}
 	return res, nil
+}
+
+// emptyFolder makes a folder for an agent that has all it needs in its prompt. In any other
+// one it would read the instructions for agents that lie there.
+func (r *Runner) emptyFolder() (string, func(), error) {
+	empty, err := os.MkdirTemp(r.tmpDir, "wallfacer-answer-*")
+	if err != nil {
+		return "", nil, fmt.Errorf("make an empty folder for the agent: %w", err)
+	}
+	return empty, func() {
+		if err := os.RemoveAll(empty); err != nil {
+			logger.Runner.Warn("the empty folder of an agent stays", "folder", empty, "error", err)
+		}
+	}, nil
 }
 
 // listen returns a writer to the listener that tells the shift what the agent has used.

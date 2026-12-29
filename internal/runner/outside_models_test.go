@@ -160,16 +160,18 @@ func TestEdge_NothingRunsAModel(t *testing.T) {
 
 // TestEdge_SmallThingsCostLittle checks how the agents for a title, a summary and a commit
 // message are started when nobody has chosen a model for them: on the small model of the
-// account.
+// account, and without any tool when the prompt has all that they need. The description of the
+// tools is most of what such an agent would cost.
 func TestEdge_SmallThingsCostLittle(t *testing.T) {
 	t.Parallel()
 	for name, tc := range map[string]struct {
 		settings []string
 		harness  string
 		model    string
+		toolless []string // arguments of an agent without tools
 	}{
-		"claude":              {harness: "claude", model: "haiku"},
-		"a choice counts":     {settings: []string{"WALLFACER_SMALL_MODEL=sonnet"}, harness: "claude", model: "sonnet"},
+		"claude":              {harness: "claude", model: "haiku", toolless: []string{"--tools", "", "--strict-mcp-config"}},
+		"a choice counts":     {settings: []string{"WALLFACER_SMALL_MODEL=sonnet"}, harness: "claude", model: "sonnet", toolless: []string{"--tools", "", "--strict-mcp-config"}},
 		"of the same account": {settings: []string{"WALLFACER_MODEL=openai/gpt-5"}, harness: "codex", model: "gpt-6-luna"},
 	} {
 		t.Run(name, func(t *testing.T) {
@@ -199,6 +201,12 @@ func TestEdge_SmallThingsCostLittle(t *testing.T) {
 			for _, l := range started {
 				if at := slices.Index(l.Args, "--model"); l.Harness != tc.harness || at < 0 || l.Args[at+1] != tc.model {
 					t.Errorf("%s was started with %q, want %s on %s", l.Harness, l.Args, tc.harness, tc.model)
+				}
+				if !l.Empty {
+					t.Errorf("an agent for %q got a folder with files", l.Input)
+				}
+				if at := slices.Index(l.Args, "--tools"); len(tc.toolless) > 0 && (at < 0 || !slices.Equal(l.Args[at:at+3], tc.toolless)) {
+					t.Errorf("an agent that needs no tool was started with %q", l.Args)
 				}
 			}
 		})

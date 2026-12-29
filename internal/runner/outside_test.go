@@ -47,7 +47,7 @@ type reply struct {
 	Exit   int
 }
 
-// rule holds the replies for the launches whose command line contains Match.
+// rule holds the replies for the launches whose command line or input contains Match.
 // They are used in order, each once. The first rule that matches counts.
 type rule struct {
 	Match   string
@@ -90,7 +90,7 @@ func runFakeAgent(dir string) int {
 	if err != nil {
 		return fail(err)
 	}
-	line := strings.Join(os.Args[1:], " ")
+	line := strings.Join(append(os.Args[1:], string(input)), " ")
 	i := slices.IndexFunc(rules, func(r rule) bool { return strings.Contains(line, r.Match) })
 	n := 0
 	if i >= 0 {

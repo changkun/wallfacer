@@ -76,7 +76,7 @@ func TestEdge_ATaskStaysInItsWorkspace(t *testing.T) {
 		t.Error("the workspace is still open after the last work for it")
 	}
 	for _, l := range b.taskLaunches() {
-		if !strings.Contains(strings.Join(l.Args, " "), titlePrompt) && realPath(t, l.Dir) != realPath(t, got.WorktreePaths[mine]) {
+		if !strings.Contains(l.Input, titlePrompt) && realPath(t, l.Dir) != realPath(t, got.WorktreePaths[mine]) {
 			t.Errorf("a turn ran in %s, want %s", l.Dir, got.WorktreePaths[mine])
 		}
 	}

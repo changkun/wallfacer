@@ -83,5 +83,5 @@ func choiceFor(settings envconfig.Config, role AgentRole, task *store.Task) harn
 // needOf returns what the work of a role asks of a harness.
 func needOf(role AgentRole) harness.Need {
 	binding := bindingFor(role)
-	return harness.Need{Works: binding.Workspace, Small: envconfig.IsSmall(binding.Activity)}
+	return harness.Need{Works: binding.Workspace, Toolless: binding.OnlyAnswers, Small: envconfig.IsSmall(binding.Activity)}
 }
