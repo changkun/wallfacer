@@ -93,6 +93,10 @@ type MockRunner struct {
 	FilesErr error
 	Disk     []runner.TaskFiles
 
+	// FilesStay is why the files of a task are not put away, and PutAway the tasks whose are.
+	FilesStay map[uuid.UUID]error
+	PutAway   []uuid.UUID
+
 	// MakeReadyFn answers MakeReady when it is set.
 	MakeReadyFn func(taskID uuid.UUID, repeat bool, beside io.Writer) error
 
@@ -390,8 +394,16 @@ func (m *MockRunner) MakeReady(_ context.Context, taskID uuid.UUID, repeat bool,
 	return m.MakeReadyFn(taskID, repeat, beside)
 }
 
-// PutFilesAway answers with FilesErr.
-func (m *MockRunner) PutFilesAway(context.Context, uuid.UUID) error { return m.FilesErr }
+// PutFilesAway answers with what FilesStay has for the task, or puts it into PutAway.
+func (m *MockRunner) PutFilesAway(_ context.Context, taskID uuid.UUID) error {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	if err := m.FilesStay[taskID]; err != nil {
+		return err
+	}
+	m.PutAway = append(m.PutAway, taskID)
+	return nil
+}
 
 // DiskUse answers with Disk.
 func (m *MockRunner) DiskUse(context.Context) (known []runner.TaskFiles, others int64, err error) {

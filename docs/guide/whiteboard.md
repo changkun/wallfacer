@@ -60,7 +60,7 @@ The agent gets two files: a picture, and a text with the words in the drawing an
 
 Ask for it in the chat with the drawing attached, for example: "Put a queue between the server and the database". The agent changes the drawing itself. You see the change when its answer is complete, and undo it with `Cmd+Z` or `Ctrl+Z`.
 
-Do not draw while the agent works on the same drawing: what you draw meanwhile can be lost.
+You can go on drawing meanwhile. If you did, both versions are there: the one of the agent keeps the name, and yours is a drawing beside it, for example "Sign-in 2". A notice and the chat name it.
 
 ## Saving
 
@@ -76,7 +76,7 @@ You can have a drawing open in several windows, or draw together with somebody w
 
 - New shapes of all windows stay.
 - A shape that one side has deleted goes, unless the other has changed it since.
-- When both have changed the same shape, the one that was changed more often stays.
+- When both have changed the same shape, both drawings stay. The one that was saved first keeps the name, and the other one is beside it, for example "Sign-in 2". A notice names it.
 
 Windows of the same browser show each other's changes at once. Another browser shows them when you come back to its window, or when it saves.
 

@@ -35,8 +35,22 @@ export function hasOther(shapes: readonly Shape[], known: Versions): boolean {
 export function ofBoth<L extends Shape, R extends Shape>(common: Versions, mine: readonly L[], theirs: readonly R[]): { mine: L[]; theirs: R[] } {
   const isMine = new Set(mine.map((s) => s.id));
   const untouched = (s: Shape) => common[s.id] === versionOf(s);
+  const theyChanged = new Set(theirs.filter((s) => !untouched(s)).map((s) => s.id));
   return {
-    mine: mine.filter((s) => !untouched(s)),
+    mine: mine.filter((s) => !untouched(s) && !(s.isDeleted && theyChanged.has(s.id))),
     theirs: theirs.filter((s) => isMine.has(s.id) || !untouched(s)),
   };
+}
+
+/** What Excalidraw counts, and nobody sees. */
+const COUNTED = new Set(['version', 'versionNonce', 'updated', 'index']);
+const looksOf = (shape: Shape) => JSON.stringify(Object.entries(shape).filter(([key, value]) => value !== undefined && !COUNTED.has(key)).sort(([a], [b]) => (a < b ? -1 : 1)));
+
+/** Whether both sides have changed the same shape, each in another way, so that one drawing cannot have both. */
+export function disagree(common: Versions, mine: readonly Shape[], theirs: readonly Shape[]): boolean {
+  const others = new Map(theirs.map((s) => [s.id, s]));
+  return mine.some((s) => {
+    const other = others.get(s.id);
+    return !!other && !s.isDeleted && ![versionOf(s), versionOf(other)].includes(common[s.id]!) && looksOf(s) !== looksOf(other);
+  });
 }

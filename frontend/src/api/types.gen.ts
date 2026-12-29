@@ -1058,6 +1058,11 @@ export interface Drawing {
   name: string;
   /** Changed is when something was last drawn, or when it was made. */
   changed?: string;
+  /**
+   * Beside is the ID of the drawing whose other version this one is: an agent or another
+   * window had changed that one, too.
+   */
+  beside?: string;
 }
 
 /** drawingList has the drawings of a workspace, the one that was changed last first. */
@@ -1353,6 +1358,14 @@ export interface FoundProgram {
 /** foundPrograms has the programs that the repositories of a workspace say they have. */
 export interface FoundPrograms {
   programs: FoundProgram[];
+}
+
+/** freed is what became of the files that were to be deleted. */
+export interface FreedStorage {
+  /** tasks whose files are gone until they are needed */
+  freed: number;
+  /** tasks whose files are used, or could not come back */
+  kept: number;
 }
 
 /** gitBranch is the branch a workspace folder is on after a switch. */
@@ -3997,30 +4010,11 @@ export interface StepRun {
   outcome?: StepOutcome;
 }
 
-/** storage is what the working copies of the tasks take on the disk. */
+/** storage is what the working copies of all tasks take on the disk. */
 export interface Storage {
-  /** the largest first */
-  copies: StoredCopy[];
-  /** Others is what belongs to tasks of workspaces that are not open. */
-  others: number;
-}
-
-/** storedCopy is what the working copies of one task take. */
-export interface StoredCopy {
-  task: string;
-  title: string;
-  status: TaskStatus;
-  /** its id */
-  workspace: string;
-  /** of the workspace */
-  name: string;
-  used_at: string;
   bytes: number;
-  /**
-   * Here is whether there are files that can be put away. Without them the repository of
-   * the copy is left.
-   */
-  here: boolean;
+  /** Tasks is how many tasks of the open workspaces have files that can be deleted now. */
+  tasks: number;
 }
 
 /** Suggested is what somebody proposes to others. */

@@ -29,6 +29,12 @@ export interface Note {
   check?: boolean;
   /** When the task begins, which is a part of its state. */
   start?: boolean;
+  /** The other tasks that it is about, where there is room for their names. */
+  names?: string[];
+  /** It is about the requirements without proof, which a card counts. */
+  proof?: boolean;
+  /** Its agent has not come to an end with the work, so there is nothing to accept yet. */
+  unfinished?: boolean;
 }
 
 export interface Around {
@@ -58,7 +64,7 @@ function waitsFor(dependencies: Dependency[]): Note | null {
     return { text: 'Blocker cancelled', tone: 'err', title: `Cancelled or deleted: ${never.join(', ')}` };
   }
   if (!open.length) return { text: 'Unblocked', tone: 'ok' };
-  return { start: true, text: 'Blocked', tone: 'neutral', title: open.join(', ') };
+  return { start: true, text: 'Blocked', tone: 'neutral', title: open.join(', '), names: open };
 }
 
 /** How long the server still starts a task after its date while the board starts nothing by itself (`dateLasts`). */
@@ -77,7 +83,7 @@ function starts(at: string | undefined, now: number, implement: boolean, idleBy:
 function unchecked({ evidence }: Task): Note | null {
   if (evidence?.nothing) return { text: EVIDENCE.none, tone: 'warn', check: true };
   const n = evidence?.not_checked ?? 0;
-  return n ? { text: `${n} not checked`, tone: 'warn', title: plural(n, 'requirement'), check: true } : null;
+  return n ? { text: `${n} not checked`, tone: 'warn', title: plural(n, 'requirement'), check: true, proof: true } : null;
 }
 
 /** Whether the task waits because its agent was ended in the middle of the work. A check that a person stops is not the work, which was done before. */
@@ -172,7 +178,7 @@ function awaits({ asked }: Task): Note | null {
 
 function paused(task: Task, turnsAlone: number): Note | null {
   const text = pause(task, turnsAlone);
-  return text ? { text, tone: 'warn', title: 'Reply to continue' } : null;
+  return text ? { text, tone: 'warn', title: 'Reply to continue', unfinished: true } : null;
 }
 
 /** What somebody of the organization has written, and the person has not seen. */
@@ -203,7 +209,7 @@ export function notesOf(task: Task, { now, dependencies, way = 'merge', takenBac
     case 'waiting':
       if (task.held_hooks) notes.push(toAllow(task));
       else if (task.landing?.stop) notes.push({ text: LANDING_PROBLEM[task.landing.stop.problem] ?? LANDING_PROBLEM.other, tone: 'err', title: task.landing.stop.text });
-      if (isCutOff(task)) notes.push({ text: labelOf(FAILURE, task.failure_category, FAILURE.unknown), tone: 'warn' });
+      if (isCutOff(task)) notes.push({ text: labelOf(FAILURE, task.failure_category, FAILURE.unknown), tone: 'warn', unfinished: true });
       if (waitsForHost(task) && !pull) notes.push({ text: `Waiting for ${openPulls(task).join(' and ') || 'pull request'}`, tone: 'neutral' });
       if (look.length && !waitsForHost(task)) notes.push({ text: `${plural(look.length, 'file')} to review`, tone: 'warn', title: look.map((f) => f.path).join(', ') });
       notes.push(hooked(task), unchecked(task), awaits(task), paused(task, turnsAlone));

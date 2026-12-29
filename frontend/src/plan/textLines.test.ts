@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it } from 'vitest';
-import { blockAt, blocksOf, mark, selectedLines, unmark } from './textLines';
+import { blockAt, blocksOf, mark, placeBelow, selectedLines, unmark } from './textLines';
 
 let root: HTMLElement;
 const TEXT = '<p data-source-line="1">Some <strong>bold</strong> words and <a href="b.md">a link</a>.</p>'
@@ -54,9 +54,22 @@ describe('marks', () => {
     expect(root.querySelector('mark')!.hasAttribute('data-resolved')).toBe(true);
   });
   it('leave nothing behind', () => {
-    mark(root, [on('t', 1), on('u', 6)]);
+    mark(root, [on('t', 1), on('u', 6)], { open: ['u'], buttons: true });
     unmark(root);
     expect(root.innerHTML).toBe(TEXT);
+  });
+});
+
+describe('a place below a block', () => {
+  const below = (line: number) => placeBelow(blockAt(blocksOf(root), line)!.el);
+  it('is after it, and in an item of a list before the items of that', () => {
+    expect(below(1).previousElementSibling!.tagName).toBe('P');
+    expect(below(3).nextElementSibling!.textContent).toBe('Inner');
+    expect(below(4).parentElement!.tagName).toBe('LI');
+  });
+  it('is after the whole table of a row', () => {
+    root.innerHTML = '<table data-source-line="1"><tbody><tr data-source-line="3"><td>One</td></tr></tbody></table>';
+    expect(below(3).previousElementSibling!.tagName).toBe('TABLE');
   });
 });
 
@@ -70,9 +83,14 @@ describe('a selection', () => {
   const FILE = 'Some **bold** words\nand [a link](b.md).\n- One\n  - Inner\n\n```\ncode\n```\nLast.\nIt goes on.\n\n';
   it('covers all lines of the blocks it starts and ends in', () => {
     const bold = root.querySelector('strong')!.firstChild!;
-    expect(selectedLines(root, select(bold, bold), FILE)).toMatchObject({ from: 1, to: 2, lines: 'Some **bold** words\nand [a link](b.md).', words: 'bold' });
+    expect(selectedLines(root, select(bold, bold), FILE)).toMatchObject({ from: 1, to: 2, lines: 'Some **bold** words\nand [a link](b.md).' });
     expect(selectedLines(root, select(bold, root.querySelector('li li')!.firstChild!), FILE)).toMatchObject({ from: 1, to: 4 });
     expect(selectedLines(root, select(bold, root.querySelector('p:last-child')!.firstChild!), FILE)).toMatchObject({ from: 1, to: 10 });
+  });
+  it('in what stands below a block is none', () => {
+    const place = placeBelow(blockAt(blocksOf(root), 3)!.el);
+    place.append('A comment');
+    expect(selectedLines(root, select(place.firstChild!, place.firstChild!), FILE)).toBeNull();
   });
   it('outside the text is none', () => {
     const other = document.body.appendChild(document.createElement('p'));

@@ -57,6 +57,7 @@ import type {
   FolderGit,
   FoundHooks,
   FoundPrograms,
+  FreedStorage,
   GitBranch,
   GitBranches,
   GitHubConnection,
@@ -870,6 +871,10 @@ export interface Routes {
   /** Save a drawing. If-Match names the version that it was made from. */
   'PUT /whiteboards/{id}': {
     answer: Saved;
+  };
+  /** Save another version of a drawing as one of its own. Its name is that of the drawing with a number. If-Match names the version that it goes on from. */
+  'POST /whiteboards/{id}/beside': {
+    answer: Drawing;
   };
   /** Give a drawing another name. */
   'PATCH /whiteboards/{id}': {
@@ -2006,13 +2011,13 @@ export interface Routes {
   'POST /api/backup': {
     answer: BackupSettings;
   };
-  /** What the working copies of the tasks take on the disk, the largest first. */
+  /** What the working copies of the tasks take on the disk, and how many tasks have files that can be deleted now. */
   'GET /api/storage': {
     answer: Storage;
   };
-  /** Delete the files of the working copies of a task until something needs them again. What it has changed is kept. */
-  'DELETE /api/storage/{id}': {
-    answer: Saved;
+  /** Delete the files of all working copies that nothing works with, until something needs them again. What the tasks have changed is kept. */
+  'DELETE /api/storage': {
+    answer: FreedStorage;
   };
   /** The connection to GitHub: whether an app is set, the connected account, and the code that waits for the person. */
   'GET /api/github': {

@@ -46,7 +46,7 @@ Tasks that go on because [another task has written to them](board.md#messages-be
 
 A waiting task is [merged](board.md#merging) when its agent has finished in the usual way and its working copy is free of conflicts. When the branch has moved on, the work is synced with it on its way there. What has to pass before that is set in the workspace: [hooks](workspaces.md#hooks), such as your tests, and a [review](workspaces.md#review) by other agents. Work that could not be merged and waits for you is never merged by itself.
 
-A task with a [requirement](board.md#checks) that is **Not checked**, or is **Outdated**, waits for you as well. Its card has "1 not checked". So does a task whose agent has changed files and shown nothing for it; its card has "Not checked". Merge the work yourself, or have the agent check the rest. If the agent has changed no files, there is nothing to check, and the automation goes on.
+A task with a [requirement](board.md#checks) that is **Not checked**, or is **Outdated**, waits for you as well. Its card shows how many are checked, such as "2 of 3". So does a task whose agent has changed files and shown nothing for it; its card has "Not checked". Merge the work yourself, or have the agent check the rest. If the agent has changed no files, there is nothing to check, and the automation goes on.
 
 The same is asked again before the merge if the agent had to change the work after that, for example to solve a conflict.
 

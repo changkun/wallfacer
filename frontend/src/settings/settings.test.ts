@@ -29,6 +29,8 @@ async function open<Call extends string>(at = '/settings', answers?: Answers<Cal
     'GET /api/env': () => ({ ...env }),
     'PUT /api/env': (body: Partial<EnvConfig>) => { Object.assign(env, body); },
     'GET /api/config': () => ({ ...config }),
+    'GET /api/storage': { bytes: 0, tasks: 0 },
+    'GET /api/backup': { folder: '', daily: false, making: false, restore: '' },
   }, answers);
   const pinia = stores();
   useConfigStore().server = { ...CONFIG } as unknown as ServerConfig;
@@ -155,11 +157,11 @@ it('has its pages in groups at the side, each with an address of its own', async
   const { router } = await open('/settings?tab=nothing');
   const list = document.querySelector<HTMLElement>('nav[aria-label="Settings"]')!;
   const current = () => list.querySelector('[aria-current="page"]')!.textContent;
-  expect([...list.querySelectorAll('h2')].map(wordsOf)).toEqual(['Preferences', 'app', 'Connections', 'This computer']);
+  expect([...list.querySelectorAll('h2')].map(wordsOf)).toEqual(['Preferences', 'app', 'System']);
   expect([current(), document.querySelector('h1')!.textContent], 'a name that no page has opens the first').toEqual(['Execution', 'Execution']);
-  await press('Backup', list);
-  expect(router.currentRoute.value.fullPath).toBe('/settings?tab=backup');
-  expect([current(), document.querySelector('h1')!.textContent]).toEqual(['Backup', 'Backup']);
+  await press('This computer', list);
+  expect(router.currentRoute.value.fullPath).toBe('/settings?tab=computer');
+  expect([current(), document.querySelector('h1')!.textContent]).toEqual(['This computer', 'This computer']);
 });
 
 it('has the numbers of the open workspace under its name, and asks for them again at each look', async () => {
@@ -210,6 +212,14 @@ it('begins with the list on a phone, and keeps what is typed on a page while the
   expect(field('Token').value).toBe('token-1');
 });
 
+it.each([['github', 'GitHub'], ['linear', 'Linear'], ['calendars', 'Calendars']])('leads a link to %s to its row among the connections', async (tab, name) => {
+  await open(`/settings?tab=${tab}`);
+  expect(document.querySelector('h1')!.textContent).toBe('Connections');
+  const rows = [...document.querySelectorAll('.open-row__name[aria-expanded]')].map((b) => [b.textContent, b.getAttribute('aria-expanded')]);
+  expect(rows).toHaveLength(3);
+  expect(rows.filter(([, open]) => open === 'true')).toEqual([[name, 'true']]);
+});
+
 it('changes the theme and the colors at once, in the one place that keeps them', async () => {
   await open('/settings?tab=appearance');
   const prefs = usePrefsStore();
@@ -236,30 +246,23 @@ it('sets the key that sends a chat message', async () => {
   expect(rows.at(-1)).toBe('Send Enter Ctrl+Enter');
 });
 
-it('says what runs and where, and that no agent is started while starting them fails', async () => {
+it('has storage, backups and the version on one page, and leads the addresses of earlier versions to each', async () => {
+  const seen = vi.spyOn(Element.prototype, 'scrollIntoView');
   vi.stubGlobal('__WALLFACER__', { serverApiKey: '', version: 'v1.2.3' });
-  await open('/settings?tab=about', {
-    'GET /api/debug/runtime': {
-      active_containers: 2, go_heap_alloc_bytes: 3 * 1024 * 1024, task_states: { waiting: 3, done: 2, failed: 0 },
-      container_circuit: { state: 'open', failures: 5 },
-    },
-  });
-  const text = document.body.textContent!.replace(/\s+/g, ' ');
-  expect(text).toContain('v1.2.3');
-  expect(text).toContain(window.location.origin);
-  expect(text).toContain('3 waiting, 2 done');
-  expect(text).toContain('Starting an agent failed 5 times in a row.');
-});
-
-it('names the license and the owner in a row each', async () => {
-  await open('/settings?tab=about', { 'GET /api/debug/runtime': new Refusal(500, 'No answer.') });
-  const rows = [...document.querySelectorAll('.row')].map((row) => [...row.children].map((c) => c.textContent!.trim()));
-  expect(rows).toContainEqual(['License', 'MIT']);
-  expect(rows).toContainEqual(['Copyright', '© 2026 Changkun Ou']);
+  const { router } = await open('/settings?tab=backup');
+  const cards = () => [...document.querySelectorAll('.card h2')].map((h) => h.textContent);
+  const shown = () => (seen.mock.instances.at(-1) as unknown as Element | undefined)?.querySelector('h2')?.textContent;
+  expect(document.querySelector('h1')!.textContent).toBe('This computer');
+  expect([cards(), shown()]).toEqual([['Storage', 'Backup', 'Wallfacer'], 'Backup']);
+  expect(document.body.textContent).toContain('v1.2.3');
+  await router.push('/settings?tab=about');
+  await settle();
+  expect([cards(), shown()]).toEqual([['Storage', 'Backup', 'Wallfacer'], 'Wallfacer']);
+  seen.mockRestore();
 });
 
 it('plays the logo each time it is pressed', async () => {
-  await open('/settings?tab=about', { 'GET /api/debug/runtime': new Refusal(500, 'No answer.') });
+  await open('/settings?tab=about');
   const logo = control('Play logo animation');
   for (let time = 0; time < 2; time++) {
     await press('Play logo animation');
@@ -270,11 +273,6 @@ it('plays the logo each time it is pressed', async () => {
   }
 });
 
-it('leaves out nothing silently when the state of the server cannot be read', async () => {
-  await open('/settings?tab=about', { 'GET /api/debug/runtime': new Refusal(500, 'No answer.') });
-  expect(alerts()[0]).toContain('The status could not be loaded. No answer.');
-});
-
 it('saves with the Enter key', async () => {
   const { saved } = await open();
   const input = field('Parallel checks');
@@ -282,18 +280,6 @@ it('saves with the Enter key', async () => {
   input.dispatchEvent(new Event('input', { bubbles: true }));
   await key(input, 'Enter');
   expect(saved()).toEqual([{ max_checks: 4 }]);
-});
-
-it('counts the tasks of the open workspaces as of now', async () => {
-  let waiting = 3;
-  await open('/settings?tab=about', {
-    'GET /api/debug/runtime': () => ({ active_containers: 0, go_heap_alloc_bytes: 1, task_states: { waiting }, container_circuit: { state: 'closed', failures: 0 } }),
-  });
-  expect(document.body.textContent).toContain('3 waiting');
-  waiting = 9;
-  await press('GitHub');
-  await press('About');
-  expect(document.body.textContent).toContain('9 waiting');
 });
 
 describe('notifications', () => {

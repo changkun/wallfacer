@@ -204,10 +204,12 @@ commits and what is behind are read from the repository, so the task looks the s
 
 Files that git ignores are not saved, such as installed packages. So a copy stays as it is when it
 has a repository of its own inside or an unfinished operation, and folders without git are never
-put away: what they ignore is not known. The timeline says when files were put away.
+put away: what they ignore is not known. A copy stays too when a file that git ignores seems to be
+only there: a setting, a key or a database, and not the same in the person's folder. The timeline
+says when files were put away.
 
-**Settings › Storage** lists the copies by size, with the task and when it was used last, and
-puts one away at once.
+**Settings › This computer** shows what all copies take, and puts all away at once that nothing
+uses. The person is told before that what git ignores is lost, so this does not ask about it again.
 
 ## From worktrees to copies
 

@@ -106,6 +106,10 @@ func TestConfigure_PutsAWholeFileInPlace(t *testing.T) {
 		return info
 	}
 	before := settings()
+	// Windows looks up which file it is only when it is asked, and by then another one has its name.
+	if !os.SameFile(before, before) {
+		t.Fatal("the settings are not the same file as themselves")
+	}
 	testrepo.Configure(t, dir, "remote.origin.url", "https://example.com/a.git")
 	if os.SameFile(before, settings()) {
 		t.Error("the settings were written into the file that is there")

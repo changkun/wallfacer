@@ -1,6 +1,7 @@
 // All files of the workspace by name, for finding one by a few letters of it.
 import { IN_TEXT, nameScore } from '../lib/nameScore';
 import { basename, pathIn } from '../lib/paths';
+import { placeOf } from '../lib/wordPlace';
 import { call } from '../stores/call';
 
 /** Each begins with the name of the folder of the workspace that it is in. */
@@ -11,8 +12,8 @@ export async function loadFileNames(signal?: AbortSignal): Promise<string[]> {
 /** The folder of the workspace is the same for all of its files, so only a text with a slash can mean it. */
 function fileScore(name: string, query: string): number {
   const wanted = query.trim().toLowerCase();
-  const path = (wanted.includes('/') ? name : name.slice(name.indexOf('/') + 1)).toLowerCase();
-  return Math.max(nameScore(basename(name), wanted), path.includes(wanted) ? IN_TEXT : 0);
+  const path = wanted.includes('/') ? name : name.slice(name.indexOf('/') + 1);
+  return Math.max(nameScore(basename(name), wanted), placeOf(path, wanted) >= 0 ? IN_TEXT : 0);
 }
 
 /** The files that fit a text best, by the name of each: first those that have it in their own name, then in their path. */

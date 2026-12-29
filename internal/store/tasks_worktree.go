@@ -14,6 +14,7 @@ import (
 	"github.com/google/uuid"
 
 	"latere.ai/x/wallfacer/internal/constants"
+	"latere.ai/x/wallfacer/internal/pkg/wordplace"
 )
 
 // UpdateTaskWorktrees updates the worktree paths and branch name for a task.
@@ -122,7 +123,7 @@ func findWord(t *Task, entry indexedTaskText, word string) (field, snippet strin
 		{"tags", entry.tags, strings.Join(t.Tags, " ")},
 		{"oversight", entry.oversight, entry.oversightRaw},
 	} {
-		if i := strings.Index(in.lower, word); i >= 0 {
+		if i := wordplace.Index(in.lower, word); i >= 0 {
 			return in.field, buildSnippet(in.original, i, len(word)), true
 		}
 	}

@@ -169,6 +169,10 @@ export const releaseHeld = async (browserPage) => {
 export const neverReleased = ships(
   { ...page, repositories: [{ ...repository, by_tag: false, releases: [], releases_total: 0, releasable: '', deployed: [], next: [] }] }, { ...asked, proposals: { proposals: [] } },
 );
+/** It has versions, and nobody has chosen how it makes the next one. */
+export const notSetUp = ships(
+  { ...page, coming: [], others: [], others_total: 0, repositories: [{ ...repository, by_tag: false, releasable: '', next: [] }] }, { ...asked, proposals: { proposals: [] } },
+);
 /** Nobody has said how the workspace ships, and the repository says what fits. */
 export const undecided = ships({ ...page, repositories: [{ ...repository, by_tag: false, releasable: '', next: [] }] }, { ...asked, proposals: { ...proposals, undecided: true } });
 export const mainFails = ships(failing, { ...asked, proposals: { proposals: [] } });

@@ -103,25 +103,32 @@ question, since nothing is lost.
 
 ## Shipping
 
-The heading is the answer: how many tasks and commits are not released, since
-when, and whether the checks pass. The button beside it releases, or says why it
-cannot. Where nothing is released, it says how much came onto the branch in the
-last seven days, without a button.
+*Changed on 2026-12-29:* the page had a large number of commits with a chart, and the tabs Activity
+and Setup. Somebody who opened it for the first time did not see what to look at. The number asked
+nothing of anybody, and the same commits stood in two tabs in two designs.
 
-Below it are, in this order and only if there is something:
+The page has three parts, in this order:
 
-1. What needs the person: failed checks, a pull request that can be merged, a
-   review that somebody waits for, an error in production.
-2. What will be in the release: five rows, and the rest behind one press.
-3. One line each, folded: what is on its way and needs nobody, what is released
-   and where it runs, how the released app does, the record of who accepted what,
-   and how the work ships.
+1. **What waits for the person**, each in one row with its button: a branch that fails, a pull request
+   to merge, failed checks, a review, a deployment, an error in production. On a phone a row is at
+   most 56 px high. Nothing is there when nothing waits.
+2. **What can go out**, in tasks and not in commits: "9 tasks to release", with Release. With
+   nothing to release it is one grey line with the last release, and no button. Where the way to a
+   release is not chosen, the button is "Set up…", or there is one row with what was found.
+3. **The rows**, in the tabs Unreleased and Releases, and Errors where a source is connected. A single tab
+   is not drawn.
 
-With several repositories, the heading has their sum, and the second part has one
-group for each with its own button.
+- **A change is one row everywhere**, with the same title. A release opens to the same rows.
+- **Only what is missing has a mark**: not tested, not approved, an exception. What every
+  row lacks is grey and calls nobody. The filter stands above the rows.
+- **No chart.** The kinds of the commits are the thin bar of each release.
+- **How the work ships is a setting**: two rows, Merge and Release, whose lists say what each choice does.
+  They are on the page Shipping of the settings of the workspace, and the same two rows
+  open in place of the suggestion when a person changes it.
+- **The navigation** counts what waits for the person in this page and in Board, in gold, on
+  every device. What runs is not counted.
 
-Before anybody has said how the work ships, one card asks for it, with what
-Wallfacer read from the repository as the proposed answer.
+With several repositories, the page shows one, and a row of tiles above it leads to the others.
 
 ## Files
 
@@ -173,7 +180,8 @@ folder. On a phone each folder is a page.
   its keys.
 - **An agent changes a drawing** when the person asks for it. Every chat is told where
   the drawings are. The page reads the drawing again when an answer ends, and the
-  person can undo what came.
+  person can undo what came. What a person draws is never lost: when both have
+  changed a drawing, the agent's version keeps the name and the person's is beside it.
 - **On a phone** the drawing is there to look at, as a whole. A line below it asks an
   agent for a change, with **Spec** and **Tasks** beside it. The tools come after
   **Edit**.

@@ -19,8 +19,11 @@ export const ROUTINES: RouteLocationPathRaw = { path: '/schedule', query: { tab:
 
 export const CHAT = '/chat';
 
-/** The chat that is chosen, which a narrow screen shows in place of the list. */
+/** The chat that is chosen. Without a view, a narrow screen begins with what waits and a new chat. */
 export const OPEN_CHAT: RouteLocationPathRaw = { path: CHAT, query: { view: 'chat' } };
+
+/** The list of the chats, which a narrow screen has no room for beside a chat. */
+export const ALL_CHATS: RouteLocationPathRaw = { path: CHAT, query: { view: 'all' } };
 
 /** Where a phone enters the code that the settings show. */
 export const CONNECT = '/connect';

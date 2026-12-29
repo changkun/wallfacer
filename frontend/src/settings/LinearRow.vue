@@ -1,19 +1,27 @@
 <script setup lang="ts">
 // The connection to Linear: the key of the person, then whose it is.
-import { ref } from 'vue';
+import { computed, ref } from 'vue';
 import { call } from '../stores/call';
 import { useOpenWorkspaceStore } from '../stores/openWorkspace';
 import { useAction } from '../ui/action';
 import AppIcon from '../ui/AppIcon.vue';
 import LoadState from '../ui/LoadState.vue';
+import LogoMark from '../ui/LogoMark.vue';
+import OpenRow from '../ui/OpenRow.vue';
 import { useResource } from '../ui/resource';
-import SettingsCard from '../ui/SettingsCard.vue';
 
 /** Where a person makes a key, and deletes it. */
 const KEYS = 'https://linear.app/settings/account/security';
 
+const open = defineModel<boolean>('open', { default: false });
 const workspace = useOpenWorkspaceStore();
 const connection = useResource((signal) => call('GET /api/linear', { signal }));
+const state = computed(() => {
+  const now = connection.data.value;
+  if (!now) return connection.error.value ? { look: 'state-warn', label: 'Not loaded' } : undefined;
+  if (now.ended) return { look: 'state-warn', label: 'Expired' };
+  return now.connected ? { look: 'state-ok', label: 'Connected' } : { look: 'state-neutral', label: 'Not connected' };
+});
 
 const key = ref('');
 const disconnected = ref(false);
@@ -31,30 +39,28 @@ const disconnecting = useAction(async () => {
 </script>
 
 <template>
-  <LoadState :of="connection" failed="The Linear connection could not be loaded.">
-    <template #default="{ value: now }">
-      <SettingsCard title="Account" bare>
+  <OpenRow v-model:open="open" name="Linear" :note="connection.data.value?.name">
+    <template #icon><LogoMark name="linear" plain :size="20" /></template>
+    <template #state><span v-if="state" class="state" :class="state.look">{{ state.label }}</span></template>
+    <LoadState :of="connection" failed="The Linear connection could not be loaded." :lines="1">
+      <template #default="{ value: now }">
         <div v-if="now.connected" class="row">
-          <span class="row-main"><span class="row-title">{{ now.name }}</span></span>
-          <span class="row-end">
-            <span class="state" :class="now.ended ? 'state-warn' : 'state-ok'">{{ now.ended ? 'Expired' : 'Connected' }}</span>
-            <button type="button" class="btn quiet" :disabled="disconnecting.busy()" @click="disconnecting.run()">Disconnect</button>
-          </span>
+          <span class="row-main"><span class="row-title">Account</span></span>
+          <span class="row-end"><button type="button" class="btn quiet" aria-label="Disconnect Linear" :disabled="disconnecting.busy()" @click="disconnecting.run()">Disconnect</button></span>
         </div>
-
         <form v-if="!now.connected || now.ended" class="row row-stacks" aria-label="Linear API key" @submit.prevent="connecting.run()">
           <span class="row-main">
-            <span class="row-title">Key</span>
+            <span class="row-title">API key</span>
             <span v-if="connecting.error.value" class="row-help linear-wrong" role="alert">{{ connecting.error.value }}</span>
             <span v-else-if="disconnected" class="row-help" role="status">Disconnected. <a class="link reach" :href="KEYS" target="_blank" rel="noopener">Delete key <AppIcon name="external" :size="11" /></a></span>
             <span v-else class="row-help"><a class="link reach" :href="KEYS" target="_blank" rel="noopener">Create key <AppIcon name="external" :size="11" /></a> · Read and write access</span>
           </span>
           <input v-model="key" class="row-end field" type="password" aria-label="API key" placeholder="lin_api_…" autocomplete="off" spellcheck="false">
-          <button type="submit" class="btn sm" :disabled="connecting.busy() || !key.trim()">{{ connecting.busy() ? 'Connecting…' : 'Connect' }}</button>
+          <button type="submit" class="btn quiet lead" aria-label="Connect Linear" :disabled="connecting.busy() || !key.trim()">{{ connecting.busy() ? 'Connecting…' : 'Connect' }}</button>
         </form>
-      </SettingsCard>
-    </template>
-  </LoadState>
+      </template>
+    </LoadState>
+  </OpenRow>
 </template>
 
 <style scoped>

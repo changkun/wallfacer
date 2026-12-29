@@ -19,17 +19,17 @@ vi.mock('react-dom/client', async () => (await import('../../tests/excalidraw'))
 vi.mock('@excalidraw/excalidraw/index.css', () => ({}));
 vi.mock('@excalidraw/excalidraw', async () => (await import('../../tests/excalidraw')).excalidraw);
 
-interface Kept { id: string; name: string; changed?: string; text: string }
+interface Kept { id: string; name: string; changed?: string; beside?: string; text: string }
 let pinia: ReturnType<typeof stores>;
 let router: Awaited<ReturnType<typeof show>>['router'];
 let kept: Kept[];
-let server: Pick<ReturnType<typeof serve>, 'sent' | 'answers'>;
+let server: Pick<ReturnType<typeof serve>, 'sent' | 'answers' | 'calls'>;
 
 /** A drawing, as the server holds it. */
 const has = (id: string, name: string, ...elements: Drawn[]): Kept => ({ id, name, changed: '2026-01-05T09:00:00Z', text: elements.length ? JSON.stringify({ type: 'excalidraw', elements }) : '' });
 const missing = new Refusal(404, 'This drawing is not there any more.', 'drawing_not_found');
 /** What the lists and the answers say of a drawing: all but what is drawn. */
-const named = ({ id, name, changed }: Kept) => ({ id, name, changed });
+const named = ({ id, name, changed, beside }: Kept) => ({ id, name, changed, beside });
 const asked = (url: URL) => kept.find((d) => d.id === url.pathname.split('/').at(-1));
 
 const answers = {
@@ -358,7 +358,7 @@ describe('a phone', () => {
     expect(server.sent('PUT /whiteboards/b')).toEqual([]);
   });
 
-  it('puts the drawing back when an agent has broken its file', async () => {
+  it('puts the drawing back when its file was damaged', async () => {
     const board = await start();
     await fill(fieldAtFoot()!, 'Put a queue between them');
     await press('Send', atFoot()[0]);
@@ -368,6 +368,55 @@ describe('a phone', () => {
     await quiet();
     expect(board.ids()).toEqual(['box', 'word']);
     await vi.waitFor(() => { expect(server.sent('PUT /whiteboards/b')).toMatchObject([{ elements: [{ id: 'box' }, { id: 'word' }] }]); }, 3000);
+  });
+
+  describe('while a person draws in the same drawing', () => {
+    const notice = 'Your changes to “Sign-in” are in “Sign-in 2”.';
+    const theirs = JSON.stringify({ type: 'excalidraw', elements: [shape('box', 2, { width: 300 }), shape('queue')] });
+    /** The agent has written the drawing, and the person drawn since it began. */
+    async function both() {
+      const board = await start();
+      await fill(fieldAtFoot()!, 'Put a queue between them');
+      await press('Send', atFoot()[0]);
+      await quiet();
+      server.answers({ 'GET /whiteboards/{id}': () => new Response(theirs, { headers: { ETag: '"2"' } }) });
+      return board;
+    }
+
+    it('has the drawing of the agent, and beside it that of the person', async () => {
+      const board = await both();
+      board.draw('mine');
+      server.answers({ 'POST /whiteboards/{id}/beside': () => {
+        kept.push({ ...has('c', 'Sign-in 2'), beside: 'b' });
+        return named(kept.at(-1)!);
+      } });
+      await chat.finish();
+      await quiet();
+      expect(server.sent('POST /whiteboards/b/beside')).toMatchObject([{ elements: [{ id: 'box', width: 100 }, { id: 'word' }, { id: 'mine' }] }]);
+      expect(board.ids()).toEqual(['box', 'queue']);
+      expect(server.sent('PUT /whiteboards/b')).toEqual([]);
+      expect(server.calls.find((c) => c.call.endsWith('/beside'))!.headers['If-Match']).toBe('"1"');
+      expect(document.body.textContent!.split(notice).length).toBe(2);
+      await press('Open');
+      expect(opened()).toBe('c');
+    });
+
+    it('says where the server has put that of the person, unless the chat is there to say it', async () => {
+      await both();
+      for (const [open, id] of [[true, 'c'], [false, 'd']] as const) {
+        useChatWindowStore().open = open;
+        kept.push({ ...has(id, `Sign-in ${id}`), beside: 'b' });
+        if (id === 'd') {
+          await fill(fieldAtFoot()!, 'And one more');
+          await press('Send', atFoot()[0]);
+          await quiet();
+          useChatWindowStore().open = open;
+        }
+        await chat.finish();
+        await quiet();
+        expect(document.body.textContent!.includes(`Your changes to “Sign-in” are in “Sign-in ${id}”.`)).toBe(!open);
+      }
+    });
   });
 
   it('has an agent begin an empty one', async () => {

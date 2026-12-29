@@ -1,3 +1,5 @@
+import { readFileSync } from 'node:fs';
+import { resolve } from 'node:path';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { createApp, h, nextTick, ref, type App } from 'vue';
 import AppDialog from './AppDialog.vue';
@@ -87,5 +89,18 @@ describe('AppSwitch', () => {
     await settle();
     expect(asked).toEqual([false]);
     expect(control.getAttribute('aria-checked')).toBe('true');
+  });
+
+  it('has when it happens in grey behind its name, and is pale only when it cannot be pressed', async () => {
+    const style = document.head.appendChild(document.createElement('style'));
+    // The test has no tokens, so that each one has a value here.
+    style.textContent = /<style scoped>([\s\S]*)<\/style>/.exec(readFileSync(resolve(process.cwd(), 'src/ui/AppSwitch.vue'), 'utf8'))![1]
+      .replaceAll('var(--fs-base)', '14px').replaceAll('var(--fs-sm)', '12px').replaceAll('var(--ink)', 'rgb(1, 1, 1)').replaceAll('var(--ink-3)', 'rgb(3, 3, 3)');
+    app = createApp({ render: () => [false, true].map((disabled) => h(AppSwitch, { on: true, label: 'Brief', note: 'Before', disabled })) });
+    app.mount(document.body.appendChild(document.createElement('div')));
+    const [note, track, , off] = [...document.querySelectorAll('.app-switch__note, .app-switch__track')].map((e) => getComputedStyle(e));
+    expect([note.fontSize, note.color]).toEqual(['12px', 'rgb(3, 3, 3)']);
+    expect([track.opacity || '1', off.opacity]).toEqual(['1', '0.55']);
+    style.remove();
   });
 });

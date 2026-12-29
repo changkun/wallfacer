@@ -165,6 +165,10 @@ another one, both drawings are put together and saved again (`merge.ts`):
 - A shape that only one side has is new there, or was deleted on the other side.
   The versions of the last common drawing tell which. A shape that was changed on
   one side and deleted on the other stays.
+- Where both sides have changed the same shape, each in another way, one of them would
+  be lost. The drawing of this window is saved beside the other then, as a drawing of
+  its own ("Sign-in 2"), and a notice names it. The same holds for what was drawn while
+  an agent changed the drawing.
 
 The windows of one browser tell each other of each save, and a window that comes
 into sight again reads the drawing. The server gives the drawing of the workspace

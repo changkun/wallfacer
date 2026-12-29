@@ -176,7 +176,7 @@ func TestList(t *testing.T) {
 		t.Fatal(err)
 	}
 	for query, want := range map[string][]string{
-		"": {late.ID, old.ID}, "LOGIN dora": {old.ID}, "late cold": {late.ID}, "emil": {late.ID}, "cold login": nil,
+		"": {late.ID, old.ID}, "LOGIN dora": {old.ID}, "late cold": {late.ID}, "emil": {late.ID}, "cold login": nil, "old": {old.ID},
 	} {
 		list, err := f.List(query)
 		var ids []string

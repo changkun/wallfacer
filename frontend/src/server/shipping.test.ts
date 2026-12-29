@@ -23,36 +23,34 @@ async function shipping(org: 'acme' | 'chess', first: OrganizationShipping['ship
 it('is suggested by an owner with a press, and not while it is written', async () => {
   const sent = await shipping('acme', null);
   expect(words()).toContain('Not suggested');
-  await press(/^Check/);
-  await fill(field('Command'), 'make check');
+  await fill(field('Check'), 'make check');
   expect(sent()).toEqual([]);
   await press('Suggest');
   expect(sent()).toEqual([{ shipping: byPull }]);
   expect(document.querySelector('.card-foot')!.textContent).toBe('SuggestedRemove');
 
-  await fill(field('Command'), 'make test');
+  await fill(field('Check'), 'make test');
   expect(words()).toContain('Unsaved changes');
   await press('Remove');
   expect(sent().at(-1)).toEqual({ shipping: null });
   // What was written is not lost with it.
-  expect(textIn(field('Command'))).toBe('make test');
+  expect(textIn(field('Check'))).toBe('make test');
   await press('Suggest');
   expect(sent().at(-1)).toEqual({ shipping: { ...byPull, check: 'make test' } });
 });
 
 it('says why a suggestion was not taken, and keeps what was written', async () => {
   await shipping('acme', byPull, true);
-  await press(/^Check/);
-  await fill(field('Command'), 'make test');
+  await fill(field('Check'), 'make test');
   await press('Suggest');
   expect(alerts().join()).toContain('The release command needs {version}.');
-  expect(textIn(field('Command'))).toBe('make test');
+  expect(textIn(field('Check'))).toBe('make test');
   expect(words()).toContain('Unsaved changes');
 });
 
 it('is read by a member, who cannot change it', async () => {
   await shipping('chess', byPull);
-  expect([...document.querySelectorAll('.flow__value')].map((v) => v.textContent)).toEqual(['make check', 'Pull request', 'None']);
+  expect(words()).toContain('make check → Pull request');
   expect(document.querySelector('.card input, .card button')).toBeNull();
 });
 

@@ -8,12 +8,9 @@ import { call } from '../stores/call';
 import { useAction } from '../ui/action';
 import AppIcon from '../ui/AppIcon.vue';
 
-defineSlots<{ /** Why the person cannot be asked. */ default?: () => unknown }>();
 const props = defineProps<{
   kind: 'mac' | 'google';
   title: string;
-  /** Whether the person can be asked. */
-  available: boolean;
   /** Has the person asked. failed is what is so when that did not work. */
   ask: () => Promise<unknown>;
   failed: string;
@@ -44,17 +41,14 @@ const wrong = computed(() => starting.error.value || (props.connecting?.problem 
       <span v-if="asks" class="row-help" role="status">
         {{ kind === 'mac' ? 'Allow full access in the macOS dialog.' : 'Continue in a browser on this computer and select all permissions.' }}
       </span>
-      <template v-else>
-        <span v-if="wrong" class="row-help calendar-wrong" role="alert">{{ wrong }}</span>
-        <span v-if="$slots.default" class="row-help"><slot /></span>
-      </template>
+      <span v-else-if="wrong" class="row-help calendar-wrong" role="alert">{{ wrong }}</span>
     </span>
     <span v-if="asks" class="row-end">
       <button type="button" class="btn quiet" :disabled="canceling.busy()" @click="canceling.run()">Cancel</button>
       <a v-if="connecting?.page" class="btn sm" :href="connecting.page" target="_blank" rel="noopener" aria-label="Open Google">Open <AppIcon name="external" /></a>
     </span>
-    <span v-else-if="available" class="row-end">
-      <button type="button" class="btn sm" :aria-label="label" :disabled="starting.busy()" @click="starting.run()">{{ button }}</button>
+    <span v-else class="row-end">
+      <button type="button" class="btn quiet lead" :aria-label="label" :disabled="starting.busy()" @click="starting.run()">{{ button }}</button>
     </span>
   </div>
 </template>

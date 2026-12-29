@@ -207,7 +207,8 @@ function leave() {
 .account-button > .account-mark {
   margin-left: 0;
 }
-.account-button:is(:hover, .is-here, [aria-expanded='true']) > .account-mark {
+.account-button:hover > .account-mark,
+.account-button:is(.is-here, [aria-expanded='true']) > .account-mark {
   color: var(--ink);
 }
 .account-person {

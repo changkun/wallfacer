@@ -6,8 +6,7 @@ import type { BoardTask } from '../api/types';
 import CardFrame from '../board/CardFrame.vue';
 import { COLUMN_OF, SINCE } from '../board/columns';
 import { cardTags } from '../board/tagBadge';
-import type { Property } from '../board/view';
-import { ago, dateTime, plural } from '../lib/format';
+import { dateTime, instant, plural, roughly } from '../lib/format';
 import { TASK_STATUS } from '../lib/labels';
 import { isOver } from '../lib/taskStatus';
 import { useNow } from '../lib/useNow';
@@ -25,12 +24,14 @@ const props = withDefaults(defineProps<{
   row?: boolean;
   /** It stands in the column of its state. */
   inColumn?: boolean;
-  /** Whether the person wants to see something on the cards. */
-  shows?: (what: Property) => boolean;
-}>(), { shows: () => true });
+  /** Whether something tells the cards of its board apart, see the store of the board. */
+  tells?: (what: 'project' | 'person') => boolean;
+  tellsTag?: (tag: string, of: readonly string[]) => boolean;
+}>(), { tells: () => true, tellsTag: () => true });
 const now = useNow();
-const age = computed(() => ago(props.task.since, now.value));
-const since = computed(() => `${SINCE[COLUMN_OF[props.task.status]]} ${dateTime(props.task.since)}`);
+const column = computed(() => COLUMN_OF[props.task.status]);
+const dated = computed(() => `${SINCE[column.value]} ${dateTime(props.task.since)}`);
+const waited = computed(() => (column.value === 'waiting' ? roughly(now.value - instant(props.task.since)) : ''));
 const seen = useSeenRemarksStore();
 const steps = useTeamSteps(() => props.board);
 
@@ -68,8 +69,8 @@ const notes = computed<Note[]>(() => {
     ...written.value,
   ], task.status);
 });
-const tags = computed(() => (props.shows('tags') ? cardTags(props.task.tags) : []));
-const project = computed(() => (props.shows('project') ? props.board.beside(props.task.project) : ''));
+const tags = computed(() => cardTags(props.task.tags).filter((t) => props.tellsTag(t.rawTag, props.task.tags)));
+const project = computed(() => (props.tells('project') ? props.board.beside(props.task.project) : ''));
 const offered = computed(() => {
   const allowed = stepsOf(view.value, props.task);
   return (['take', 'decline'] satisfies SentStep[]).filter((s) => allowed.includes(s));
@@ -77,8 +78,8 @@ const offered = computed(() => {
 </script>
 
 <template>
-  <CardFrame :to="board.link(task.id)" :name="task.title" :status="task.status" :row="row" :in-column="inColumn" :notes="notes" :age="shows('time') ? { text: age, title: since } : null" :data-task="`team:${task.id}`">
-    <template v-if="owner && shows('person')" #corner>
+  <CardFrame :to="board.link(task.id)" :name="task.title" :status="task.status" :row="row" :in-column="inColumn" wraps :notes="notes" :dated="dated" :waited="waited" :data-task="`team:${task.id}`">
+    <template v-if="owner && tells('person')" #corner>
       <span class="team-card__person" role="img" :aria-label="titleOf(view, owner.id)" :title="titleOf(view, owner.id)"><PersonMark :name="owner.name" :picture="owner.picture" :size="18" /></span>
     </template>
     <template v-if="task.pulls.length" #notes><PullLinks :of="task.pulls" /></template>

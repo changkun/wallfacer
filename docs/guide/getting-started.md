@@ -25,7 +25,7 @@ curl -fsSL https://raw.githubusercontent.com/changkun/wallfacer/main/install.sh 
 
 The script puts the newest release into `/usr/local/bin`, or into `~/.local/bin` when it may not write there. `WALLFACER_INSTALL_DIR` names another folder and `WALLFACER_VERSION` another release. You can also download the program from the [releases page](https://github.com/changkun/wallfacer/releases). It is a single file, with the console and this guide inside: rename it to `wallfacer` (on Windows `wallfacer.exe`), move it to a folder on your `PATH`, and on Linux and macOS make it executable with `chmod +x`.
 
-To update, stop Wallfacer, run the same command again, and start it. Your tasks and settings stay. When there is a newer version, [Settings › About](configuration.md#about) says so and shows the command for the folder in which your Wallfacer is.
+To update, stop Wallfacer, run the same command again, and start it. Your tasks and settings stay. When there is a newer version, [Settings › This computer](configuration.md#this-computer) says so and shows the command for the folder in which your Wallfacer is.
 
 ## Start
 
@@ -42,10 +42,10 @@ The console opens in the browser at `http://localhost:8080`. `-addr :9090` choos
 
 The console opens on the [chat](chat.md). Ask something about your project, or press one of the lines below the field:
 
-- **Explain this project** says what it does, draws its parts and shows where to begin.
-- **Find a bug** looks for one that is real and says how it comes to it.
-- **What should I do next?** names three things that are worth doing, with the reason.
-- **Review my changes** is there when something is not committed yet.
+- **Explain project** says what it does, draws its parts and shows where to begin.
+- **Find bug** looks for one that is real and says how it comes to it.
+- **Next steps** names three things that are worth doing, with the reason.
+- **Review changes** is there when something is not committed yet.
 
 The names of files in an answer are links. When something should be changed, the agent proposes tasks below its answer. **Start** has an agent do one, in a copy of your project, and the line then says how far it is. Press it to look at the changes.
 

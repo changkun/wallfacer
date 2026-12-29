@@ -171,7 +171,7 @@ A sync is refused while a rebase, merge, cherry-pick or revert is unfinished in 
 The files of a copy are needed only while something works with them. The repository beside them is small. So `putFilesAway` saves what is not committed as a commit below `refs/wallfacer/saved` in the copy, and deletes the files:
 
 - when the task is archived, or nothing has happened with it for 7 days (`constants.FilesStayFor`). This is looked at when a workspace is opened and once a day.
-- at once, when the user asks for it under **Settings › Storage** (`DELETE /api/storage/{id}`).
+- at once and for all tasks, when the user asks for it under **Settings › This computer** (`DELETE /api/storage`).
 
 Whatever needs the files writes them again first: a turn, a sync, a landing, handing the work over. What works with them outside of a run holds them with `UseFiles`, as a review and the start of a preview do. What only reads the work, such as the diff, the list of changed files and the count of commits behind, asks the repository, at the folder that `workcopy.At` names.
 
@@ -184,9 +184,9 @@ The files stay when they could not all be brought back or something uses them:
 | With an unfinished rebase, merge, cherry-pick or revert | The state of the operation would be lost |
 | Of a folder without git | What was left out of the copy is not known |
 
-Files that git ignores, such as installed packages, are not saved. The timeline says so.
+Files that git ignores, such as installed packages, are not saved. The timeline says so. Some of them cannot be installed again, and nobody has asked for the files of an idle task to go. So when no user has asked, a copy also stays when `Copy.OnlyHere` finds a file in it that git ignores, whose name is that of a setting, a key or a database (`.env`, `*.local`, `*.pem`, `*.sqlite` and the like), and that is not the same in the user's folder. It looks at files on their own and at the first level of ignored folders, because packages bring files of such names deeper inside.
 
-`Runner.DiskUse` adds up what each task takes, for the same page.
+`Runner.DiskUse` adds up what the copies take, for the same page.
 
 ## Repair and Removal
 

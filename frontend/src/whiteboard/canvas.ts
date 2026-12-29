@@ -25,9 +25,10 @@ export interface Canvas {
   text: () => string;
   /**
    * Adds what another window or an agent has saved; common is what both started from. What an
-   * agent did can be undone here, where nobody else can do that.
+   * agent did can be undone here, where nobody else can do that. It returns the settings that
+   * the canvas has then.
    */
-  add: (theirs: Scene, common: Versions, more: { settings: boolean; undoable: boolean }) => void;
+  add: (theirs: Scene, common: Versions, more: { settings: boolean; undoable: boolean }) => string;
   stock: Stock;
   /** Whether the console is dark, and the drawing with it. */
   dark: Readonly<Ref<boolean>>;
@@ -60,6 +61,7 @@ const PICTURE = 2400;
 /** The room that is left beside a shape. */
 const BETWEEN = 40;
 
+const settingsOf = ({ viewBackgroundColor, gridModeEnabled, gridSize, gridStep }: AppState) => JSON.stringify([viewBackgroundColor, gridModeEnabled, gridSize, gridStep]);
 const theme = () => (document.documentElement.dataset.theme === 'dark' ? 'dark' as const : 'light' as const);
 
 export async function openCanvas(host: HTMLElement, saved: Scene, drafts: Draft[], changed: () => void): Promise<Canvas> {
@@ -201,20 +203,19 @@ export async function openCanvas(host: HTMLElement, saved: Scene, drafts: Draft[
   return {
     stock, dark, put, counts, selected, drawn, picture, look, ground,
     shapes: () => api.getSceneElementsIncludingDeleted(),
-    settings: () => {
-      const { viewBackgroundColor, gridModeEnabled, gridSize, gridStep } = api.getAppState();
-      return JSON.stringify([viewBackgroundColor, gridModeEnabled, gridSize, gridStep]);
-    },
+    settings: () => settingsOf(api.getAppState()),
     text: () => serializeAsJSON(api.getSceneElements(), api.getAppState(), api.getFiles(), 'local'),
     add(theirs, common, { settings, undoable }) {
       api.addFiles(Object.values(theirs.files ?? {}) as BinaryFileData[]);
-      const color = settings && theirs.appState?.viewBackgroundColor;
+      const state = api.getAppState(); // it does not change at once
+      const color = settings ? theirs.appState?.viewBackgroundColor : undefined;
       api.updateScene({
-        elements: together(common, api.getSceneElementsIncludingDeleted(), restoreElements(theirs.elements, null, { repairBindings: true }), api.getAppState()),
+        elements: together(common, api.getSceneElementsIncludingDeleted(), restoreElements(theirs.elements, null, { repairBindings: true }), state),
         ...(color ? { appState: { viewBackgroundColor: color } } : {}),
         captureUpdate: undoable ? CaptureUpdateAction.IMMEDIATELY : CaptureUpdateAction.NEVER,
       });
       fit();
+      return settingsOf({ ...state, ...(color ? { viewBackgroundColor: color } : {}) });
     },
     paint: (color) => api.updateScene({ appState: { viewBackgroundColor: color }, captureUpdate: CaptureUpdateAction.IMMEDIATELY }),
     find: () => { api.toggleSidebar({ name: 'default', tab: 'search', force: true }); },

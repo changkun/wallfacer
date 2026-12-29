@@ -75,9 +75,9 @@ The ledger limits nothing. What it adds up is shown to the members and the owner
 
 - `record.Without` removes such a group from what an agent wrote, always. A line that merely looks like one, without `Task:` before it, stays, because a person can have written it.
 - An exception is written with a whole entry, also where the workspace keeps no record.
-- `record.Read` goes through the first parents of a branch and gives one `Change` for each landing. A merge has the entries of the commits that it brought. Nothing is stored, so what somebody rewrites in git is what the page shows.
+- `record.Read` goes through the first parents of a branch, or of the part of it that a release has, and gives one `Change` for each landing. A merge has the entries of the commits that it brought. Nothing is stored, so what somebody rewrites in git is what the page shows.
 
-The page asks the computer that shows it (`GET …/shipping/record`). Nothing of the record goes to the server.
+The rows of the page Shipping have it from the computer that shows them (`GET …/shipping`, `GET …/shipping/changes`), and mark only what is missing. Nothing of the record goes to the server.
 
 ## What the Host Holds
 

@@ -1,4 +1,6 @@
 // Entries of a list that the screen draws itself, in the text that keeps them.
+import { readFileSync } from 'node:fs';
+import { resolve } from 'node:path';
 import { EditorView } from '@codemirror/view';
 import { expect, it } from 'vitest';
 import { defineComponent, h, ref } from 'vue';
@@ -62,4 +64,12 @@ it('stay whole when the line below is taken back', async () => {
   expect(text.value).toBe('- New logo\nMine');
   expect(lines()).toEqual(['Part b', 'Mine']);
   expect(textIn(field())).toBe('- New logo\nMine');
+});
+
+it('has its own words without the spaces that the text around it keeps', async () => {
+  const style = document.head.appendChild(document.createElement('style'));
+  style.textContent = `.cm-content { white-space: pre-wrap } ${readFileSync(resolve(process.cwd(), 'src/styles/markdown-field.css'), 'utf8')}`;
+  await open();
+  expect(getComputedStyle(document.querySelector('.md-part')!).whiteSpace).toBe('normal');
+  style.remove();
 });

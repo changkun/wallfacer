@@ -63,6 +63,7 @@ func TestOwnPrompts(t *testing.T) {
 		"MY TASK a parser": {pinnedTask: task.ID.String()},
 	} {
 		turn.message, turn.store, turn.conversation = "hello", h.store, chat
+		turn.drawings = h.drawings().CopyFor("chat")
 		_, refused := h.buildPrompt(t.Context(), turn)
 		asked := turn.instructions.Before(turn.prompt)
 		if refused != nil || strings.Count(asked, want) != 1 || !strings.HasSuffix(asked, "\n\nhello") || turn.pinnedTask != "" && strings.Count(asked, "a parser") != 1 {

@@ -14,21 +14,43 @@ import CalendarPermission from './CalendarPermission.vue';
 
 const props = defineProps<{
   account: CalendarAccount;
-  /** Set while the person is asked for more in this account, and after that did not work. */
+  /** Set while the person is asked about this account, and after that did not work. */
   connecting?: CalendarConnecting;
+  /** Whether the person can be asked. */
+  canAsk: boolean;
+  /** Whether all of them are being read. */
+  syncing: boolean;
   reload: () => Promise<void>;
 }>();
+const emit = defineEmits<{ sync: [] }>();
 const dialog = useDialogStore();
 const now = useNow();
 
 const calendars = computed(() => props.account.calendars);
 /** With only one there is nothing to choose, unless it was hidden. */
 const choosable = computed(() => calendars.value.length > 1 || calendars.value.some((c) => c.hidden));
-/** Its own calendars could be written to, but nobody has allowed that. */
-const onlyRead = computed(() => calendars.value.some((c) => c.only_read));
+/** What the person can be asked about it: that it may be read again, or that events may be changed. */
+const question = computed(() => {
+  const { id, name, kind, problem } = props.account;
+  if (!props.canAsk || kind === 'address') return undefined;
+  if (kind === 'mac') return problem && { button: 'Reconnect', failed: 'The calendar was not connected.', label: `Reconnect ${name}`, ask: () => call('POST /api/calendars/mac') };
+  return calendars.value.some((c) => c.only_read)
+    ? { button: 'Allow changes…', failed: 'Access was not changed.', label: `Allow changes: ${name}`, ask: () => call('POST /api/calendars/accounts/{id}/changes', { id }) }
+    : undefined;
+});
+const asking = useAction(async () => {
+  await question.value!.ask();
+  await props.reload();
+}, { failed: () => question.value!.failed });
+const items = computed(() => [
+  { id: 'sync', label: 'Sync', icon: 'refresh' as const },
+  ...(question.value && props.account.kind === 'google' && !props.connecting ? [{ id: 'ask', label: question.value.button, icon: 'edit' as const }] : []),
+  { id: 'rename', label: 'Rename', icon: 'edit' as const },
+  { id: 'remove', label: 'Remove', icon: 'trash' as const, danger: true, separated: true },
+]);
 const about = computed(() => {
   const { kind, name, of, reading, read_at } = props.account;
-  const read = reading ? 'Syncing…' : read_at ? `Synced ${ago(read_at, now.value)}` : 'Not synced yet';
+  const read = reading || props.syncing ? 'Syncing…' : read_at ? `Synced ${ago(read_at, now.value)}` : 'Not synced yet';
   return [CALENDAR_KIND[kind] !== name && CALENDAR_KIND[kind], of !== name && of, read].filter(Boolean).join(' · ');
 });
 
@@ -47,8 +69,10 @@ const removing = useAction(async () => {
   await props.reload();
 }, { failed: 'The calendar was not removed.' });
 
-async function choose(what: 'rename' | 'remove') {
+async function choose(what: string) {
   const { name } = props.account;
+  if (what === 'sync') return emit('sync');
+  if (what === 'ask') return void asking.run();
   if (what === 'rename') {
     const typed = (await dialog.prompt({ title: 'Rename', message: 'Name', initial: name, confirmLabel: 'Rename' }))?.trim();
     if (typed && typed !== name) await renaming.run(typed);
@@ -66,36 +90,35 @@ async function choose(what: 'rename' | 'remove') {
       <span v-if="account.problem" class="row-help calendar-account__wrong">
         {{ CALENDAR_PROBLEM[account.problem.code] }} {{ account.read_at ? 'Showing events from the last sync.' : '' }}
       </span>
-      <span v-if="choosable" class="calendar-account__list" role="group" :aria-label="`Calendars of “${account.name}”`">
-        <AppSwitch
-          v-for="c in calendars" :key="c.id" :on="!c.hidden" :busy="showing.busy(c.id)"
-          :label="c.account === account.name ? c.name : `${c.name}, ${c.account}`" @change="showing.run(c.id, $event)"
-        />
-      </span>
     </span>
     <span class="row-end calendar-account__menu">
-      <AppMenu
-        :label="`More for “${account.name}”`" :disabled="renaming.busy() || removing.busy()"
-        :items="[{ id: 'rename', label: 'Rename', icon: 'edit' }, { id: 'remove', label: 'Remove', icon: 'trash', danger: true, separated: true }]" @select="choose"
-      />
+      <button v-if="question && account.kind === 'mac' && !connecting" type="button" class="btn quiet" :aria-label="question.label" :disabled="asking.busy()" @click="asking.run()">{{ question.button }}</button>
+      <AppMenu :label="`More for “${account.name}”`" :disabled="syncing || asking.busy() || renaming.busy() || removing.busy()" :items="items" @select="choose" />
     </span>
   </div>
   <CalendarPermission
-    v-if="onlyRead" kind="google" title="Read-only" available failed="Access was not changed."
-    :ask="() => call('POST /api/calendars/accounts/{id}/changes', { id: account.id })"
-    button="Allow changes…" :label="`Allow changes: ${account.name}`" :connecting="connecting" :reload="reload"
+    v-if="question && connecting" :kind="account.kind === 'mac' ? 'mac' : 'google'" :title="account.kind === 'mac' ? 'Access' : 'Changes'"
+    v-bind="question" :connecting="connecting" :reload="reload"
   />
+  <div v-if="choosable" class="rows calendar-account__list" role="group" :aria-label="`Calendars of “${account.name}”`">
+    <div v-for="c in calendars" :key="c.id" class="row">
+      <span class="row-main"><span class="row-title">{{ c.name }}</span></span>
+      <span v-if="c.account !== account.name" class="row-help">{{ c.account }}</span>
+      <AppSwitch
+        class="row-end" :on="!c.hidden" hide-label :busy="showing.busy(c.id)"
+        :label="c.account === account.name ? c.name : `${c.name}, ${c.account}`" @change="showing.run(c.id, $event)"
+      />
+    </div>
+  </div>
 </template>
 
 <style scoped>
 .calendar-account__wrong {
   color: var(--warn-ink);
 }
+/* What belongs to the account begins farther in than its name. */
 .calendar-account__list {
-  display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
-  gap: 6px 24px;
-  margin-top: 6px;
+  padding-left: 20px;
 }
 .calendar-account__menu {
   align-self: flex-start;

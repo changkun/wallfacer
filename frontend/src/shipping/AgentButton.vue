@@ -16,6 +16,12 @@ const props = defineProps<{
 }>();
 const emit = defineEmits<{ told: [] }>();
 
+const DOES = {
+  tell: 'Sends the failed checks and the review comments to the agent of the task',
+  continue: 'Starts a new task for the failed checks and the review comments',
+  repair: 'Starts a new task that repairs the branch',
+};
+
 function send() {
   if (props.to === 'repair') return call('POST /shipping/repair', { body: props.of });
   if (props.to === 'continue') return call('POST /shipping/continue', { body: props.of });
@@ -31,5 +37,5 @@ async function tell() {
 </script>
 
 <template>
-  <button type="button" class="btn" :disabled="telling.busy()" @click="tell"><slot /></button>
+  <button type="button" class="btn" :disabled="telling.busy()" :title="DOES[to]" @click="tell"><slot /></button>
 </template>

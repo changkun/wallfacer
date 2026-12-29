@@ -66,13 +66,13 @@ for what comes, and then begins with the summary. When a step is missing, such a
 that transcribes, that step is offered there.
 
 **What there is to do stands once**, in the text under **To do**. Each entry is a proposal
-with **Create** at its end, and then has the state of its task or spec in the same place. It
+with **Task** or **Spec** at its end, whichever the agent proposed, and then has the state of its task or spec in the same place. It
 was a list in the text, a second one beside it, and a third one of what was made. A press on
 an entry shows the whole prompt and the sentence from the transcript that it is about: the
 prompt comes from what strangers said, so it can be read before a task is made of it.
 **Discuss** and **Dismiss** are there too.
 
-**Create** for a spec and **Discuss** open the chat with a message that is not sent. Plan makes a
+**Spec** and **Discuss** open the chat with a message that is not sent. Plan makes a
 spec from a title and through a chat, and there is no second way beside it. The message does
 not name the note, because a spec is in the repository, which can be public. The note finds
 the spec again by its title.

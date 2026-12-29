@@ -1,11 +1,10 @@
 <script setup lang="ts">
-// The pages of the workspace as small pictures of themselves, the one that changed last first.
+// The pages that are kept for the workspace as small pictures of themselves, the one that changed last first.
 import { computed, ref } from 'vue';
-import type { PageFile } from '../api/types';
 import { ago, dateTime } from '../lib/format';
 import { useNow } from '../lib/useNow';
 import { useEditorTabsStore } from './editorTabs';
-import { usePagesStore } from './pages';
+import { isWebPage, usePagesStore } from './pages';
 
 const pages = usePagesStore();
 const tabs = useEditorTabsStore();
@@ -15,7 +14,6 @@ const now = useNow();
 const FEW = 4;
 const all = ref(false);
 const shown = computed(() => (all.value ? pages.pages : pages.pages.slice(0, FEW)));
-const facts = (page: PageFile) => [pages.repositoryOf(page), ago(page.modified, now.value)].filter(Boolean).join(' · ');
 </script>
 
 <template>
@@ -25,11 +23,11 @@ const facts = (page: PageFile) => [pages.repositoryOf(page), ago(page.modified, 
       <li v-for="page in shown" :key="pages.pathOf(page)" class="page-card">
         <!-- Only to look at: a press anywhere opens the page itself. -->
         <span class="page-card__picture" aria-hidden="true" inert>
-          <iframe v-if="pages.isWebPage(page)" :key="page.modified" :src="page.url" title="" tabindex="-1" loading="lazy" sandbox="allow-scripts" />
+          <iframe v-if="isWebPage(page.path)" :key="page.modified" :src="page.url" title="" tabindex="-1" loading="lazy" sandbox="allow-scripts" />
           <img v-else :key="page.modified" :src="page.url" alt="" loading="lazy">
         </span>
         <button type="button" class="page-card__name" :title="pages.nameOf(page)" @click="tabs.openFile(page.folder, pages.pathOf(page))">{{ pages.nameOf(page) }}</button>
-        <span class="page-card__facts" :title="dateTime(page.modified, now)">{{ facts(page) }}</span>
+        <span class="page-card__facts" :title="dateTime(page.modified, now)">{{ ago(page.modified, now) }}</span>
       </li>
     </ul>
     <button v-if="pages.pages.length > FEW" type="button" class="btn quiet" @click="all = !all">{{ all ? 'Less' : 'More' }}</button>
