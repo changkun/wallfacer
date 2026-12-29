@@ -57,12 +57,12 @@ func (b *Board) goOnAfterLandings(ctx context.Context) {
 }
 
 // runAgainAfterwards answers a request to run a hook again that ran once work was with others.
-func runAgainAfterwards(w http.ResponseWriter, r *http.Request, run store.HookRun, again func() error) {
+func runAgainAfterwards(w http.ResponseWriter, r *http.Request, run store.HookRun, again func(context.Context) error) {
 	if run.Outcome == "" { // it has not ended yet
 		fail(w, r, failHookAgain, nil)
 		return
 	}
-	err := again()
+	err := again(r.Context())
 	switch {
 	case isHeld(err):
 		fail(w, r, failHooksToAllow, err)
@@ -164,7 +164,7 @@ func (b *Board) ListReleasedHooks(w http.ResponseWriter, r *http.Request) {
 // ServeReleasedHookOutput answers with what a run after a release has printed, or follows it.
 func (b *Board) ServeReleasedHookOutput(w http.ResponseWriter, r *http.Request) {
 	run, released := r.PathValue("run"), b.store.Released()
-	b.serveRun(w, r, run, released.Runs(), func() ([]byte, error) { return released.HookOutput(run) })
+	b.serveRun(w, r, run, released.Runs(), func(context.Context) ([]byte, error) { return released.HookOutput(run) })
 }
 
 // RunReleasedHookAgain runs a hook again on the release after which it ran.
@@ -175,5 +175,5 @@ func (b *Board) RunReleasedHookAgain(w http.ResponseWriter, r *http.Request) {
 		fail(w, r, failHookAgain, nil)
 		return
 	}
-	runAgainAfterwards(w, r, runs[at], func() error { return b.runner.RunAgainAfterRelease(r.Context(), b.key, runs[at]) })
+	runAgainAfterwards(w, r, runs[at], func(ctx context.Context) error { return b.runner.RunAgainAfterRelease(ctx, b.key, runs[at]) })
 }

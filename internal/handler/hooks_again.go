@@ -4,6 +4,7 @@
 package handler
 
 import (
+	"context"
 	"errors"
 	"net/http"
 	"slices"
@@ -29,7 +30,7 @@ func (b *Board) RunHookAgain(w http.ResponseWriter, r *http.Request, id uuid.UUI
 	}
 	run := r.PathValue("run")
 	if at := slices.IndexFunc(task.Hooks, func(h store.HookRun) bool { return h.ID == run && h.Moment == hooks.Landed }); at >= 0 {
-		runAgainAfterwards(w, r, task.Hooks[at], func() error { return b.runner.RunAgainAfterLanding(r.Context(), id, task.Hooks[at]) })
+		runAgainAfterwards(w, r, task.Hooks[at], func(ctx context.Context) error { return b.runner.RunAgainAfterLanding(ctx, id, task.Hooks[at]) })
 		return
 	}
 	err = b.work.RunHook(r.Context(), id, run)
