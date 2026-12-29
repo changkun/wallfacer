@@ -104,6 +104,7 @@ test('an older error can become a task as well', async () => {
   await open(at({ older: [anError()] }), { [`GET ${FAULT}`]: { ...anError(), prompt: 'Repair it.' } });
   await production();
   await press('1 older');
+  expect(control('Fix').title).toBe('Opens a new task for it');
   await press('Fix');
   expect(textIn(field('Prompt'))).toBe('Repair it.');
 });

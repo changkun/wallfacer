@@ -218,6 +218,21 @@ test('an agent goes on with the pull request of somebody else', async () => {
   expect(useToastStore().toasts.map((t) => t.message)).toEqual(['The agent of “Newer tools” is working on it']);
 });
 
+test('Fix says who repairs it: the agent of the task, or a new task', async () => {
+  const fix = async (over: Parameters<typeof aPage>[0]) => {
+    document.body.innerHTML = '';
+    await open(aPage(over));
+    return control('Fix').title;
+  };
+  const failure = { commit: commit(3), subject: 'store: one lock', since: minutesAgo(20), tasks: [{ id: 't1', title: 'New logo' }], others: false, repair: null };
+  const failing = (over = {}) => ({ repositories: [aRepository({ failure: { ...failure, ...over } })] });
+  expect(await fix(failing())).toBe('Sends the failed checks to the agent of “New logo”');
+  expect(await fix(failing({ others: true }))).toBe('Starts a new task that repairs the branch');
+  expect(await fix({ coming: [work('Faster search', { pull: aPull({ tell: true }) })] })).toBe('Sends the failed checks and the review comments to the agent of the task');
+  expect(await fix({ others: [{ repository: 'tally', task: null, place: 0, pull: aPull({ author: 'bob', continue: true }) }], others_total: 1 }))
+    .toBe('Starts a new task for the failed checks and the review comments');
+});
+
 test('a pull request that is behind is updated by a press', async () => {
   const behind = (over = {}) => aPull({ behind: true, update: true, ...over });
   const server = await open(aPage({
