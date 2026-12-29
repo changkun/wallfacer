@@ -1,15 +1,15 @@
 <script setup lang="ts">
-// The drawing of the graph: specs as squares, tasks as circles, an arrow from
-// what comes first to what comes after. It starts with everything in sight; it
-// is moved by dragging or scrolling, zoomed with two fingers, the wheel or the
-// buttons, and walked through with the arrow keys.
+// The drawing of the graph: each spec and task as the mark of its state, with a ring around those
+// that wait for the person, and an arrow from what comes first to what comes after. It starts with
+// everything in sight; it is moved by dragging or scrolling, zoomed with two fingers, the wheel or
+// the buttons, and walked through with the arrow keys.
 import { computed, onMounted, reactive, ref, shallowRef, watch } from 'vue';
-import type { GraphEdge, GraphNode } from '../../api/types';
-import { GLYPH_COLOR } from '../../lib/labels';
+import type { GraphEdge } from '../../api/types';
+import StateGlyph from '../../ui/StateGlyph.vue';
 import { useView } from '../../ui/useView';
 import { fit, type Point } from '../../ui/view';
 import ViewTools from '../../ui/ViewTools.vue';
-import { onPath, stateOf, type Graph } from './graph';
+import type { Graph, Node } from './graph';
 import { layout } from './layout';
 import { BELOW, LINE, namesWithRoom, type WidthOf } from './names';
 import { MARGIN, neighbour, reveal } from './view';
@@ -17,8 +17,6 @@ import { MARGIN, neighbour, reveal } from './view';
 const props = defineProps<{
   graph: Graph;
   selected: string | null;
-  /** The nodes that wait for a step of the person. */
-  ready: ReadonlySet<string>;
 }>();
 const emit = defineEmits<{ select: [id: string]; open: [id: string] }>();
 
@@ -68,29 +66,23 @@ onMounted(measureText);
 
 // --- What is drawn, in points of the screen relative to view.x and view.y. ---
 
-const LIVE = new Set(['in_progress', 'committing', 'waiting']);
-const radius = computed(() => Math.max(5, Math.min(12, 10 * view.value.scale)));
+const radius = computed(() => Math.max(6, Math.min(12, 10 * view.value.scale)));
 const spot = (id: string): Point => {
   const p = at.value.get(id) ?? { x: 0, y: 0 };
   return { x: p.x * view.value.scale, y: p.y * view.value.scale };
 };
-const critical = computed(() => new Set(props.graph.critical));
 const focused = ref<string | null>(null);
 const pointed = ref<string | null>(null);
 
 const names = computed(() => {
-  const weight = (n: GraphNode) => {
+  const weight = (n: Node) => {
     if (n.id === pointed.value || n.id === props.selected || n.id === focused.value) return 0;
-    if (LIVE.has(n.status) || n.status === 'failed') return 1;
-    if (critical.value.has(n.id)) return 2;
-    return props.ready.has(n.id) ? 3 : 4;
+    return n.part === 'waiting' ? 1 : n.state.glyph === 'run' ? 2 : 3;
   };
   const nodes = [...props.graph.nodes].sort((a, b) => weight(a) - weight(b));
   return namesWithRoom(nodes.map((n) => ({ id: n.id, name: n.label, point: spot(n.id), always: weight(n) === 0 })), widthOf.value);
 });
 
-const isOnPath = computed(() => onPath(props.graph));
-const colorOf = (n: GraphNode) => GLYPH_COLOR[stateOf(n.status).glyph];
 function path({ from, to }: GraphEdge): string {
   const [a, b] = [spot(from), spot(to)];
   const way = b.x >= a.x ? 1 : -1;
@@ -119,35 +111,33 @@ function onKeydown(e: KeyboardEvent) {
 // Selected in a list beside the drawing, it may be out of sight.
 watch(() => props.selected, (id) => { if (id && at.value.has(id)) show(id); });
 
-const describe = (n: GraphNode) => `${n.kind === 'spec' ? 'Spec' : n.status === 'routine' ? 'Routine' : 'Task'} “${n.label}”, ${stateOf(n.status).label.toLowerCase()}${n.archived && n.status !== 'archived' ? ', archived' : ''}${props.graph.blocked.has(n.id) ? ', blocked' : ''}`;
+const describe = (n: Node) => `${n.kind === 'spec' ? 'Spec' : n.status === 'routine' ? 'Routine' : 'Task'} “${n.label}”, ${n.state.label.toLowerCase()}${n.archived && n.status !== 'archived' ? ', archived' : ''}${props.graph.blocked.has(n.id) ? ', blocked' : ''}${n.part === 'waiting' && n.state.glyph !== 'wait' ? ', waiting for you' : ''}`;
 </script>
 
 <template>
   <div ref="area" class="graph" @keydown="onKeydown" v-on="on">
     <svg class="graph__svg" role="group" aria-label="Specs and tasks. Use the arrow keys to move.">
       <defs>
-        <marker v-for="kind in ['plain', 'dispatch', 'chain']" :id="`graph-arrow-${kind}`" :key="kind" viewBox="0 0 8 8" refX="6" refY="4" markerWidth="7" markerHeight="7" markerUnits="userSpaceOnUse" orient="auto">
-          <path d="M0 0L8 4L0 8z" :class="`graph__head graph__head--${kind}`" />
+        <marker id="graph-arrow" viewBox="0 0 8 8" refX="6" refY="4" markerWidth="7" markerHeight="7" markerUnits="userSpaceOnUse" orient="auto">
+          <path d="M0 0L8 4L0 8z" class="graph__head" />
         </marker>
       </defs>
       <g :transform="`translate(${view.x} ${view.y})`">
         <path
           v-for="e in graph.edges" :key="`${e.kind}:${e.from}>${e.to}`" :d="path(e)"
-          class="graph__edge" :class="[`graph__edge--${e.kind}`, { 'graph__edge--chain': isOnPath(e), 'graph__edge--near': e.from === selected || e.to === selected }]"
-          :marker-end="`url(#graph-arrow-${isOnPath(e) ? 'chain' : e.kind === 'dispatch' ? 'dispatch' : 'plain'})`"
+          class="graph__edge" :class="{ 'graph__edge--part': e.kind === 'containment', 'graph__edge--near': e.from === selected || e.to === selected }" marker-end="url(#graph-arrow)"
         />
         <g
           v-for="n in graph.nodes" :key="n.id" :data-node="n.id" :transform="`translate(${spot(n.id).x} ${spot(n.id).y})`"
-          class="graph__node" :class="{ 'graph__node--on': n.id === selected, 'graph__node--blocked': graph.blocked.has(n.id), 'graph__node--ready': ready.has(n.id), 'graph__node--archived': n.archived }"
+          class="graph__node" :class="{ 'graph__node--on': n.id === selected, 'graph__node--archived': n.archived }"
           role="button" :tabindex="n.id === entry ? 0 : -1" :aria-label="describe(n)" :aria-pressed="n.id === selected"
           @click="emit('select', n.id)" @dblclick="emit('open', n.id)" @focus="onFocus(n.id, $event)" @blur="focused = null"
           @pointerenter="pointed = n.id" @pointerleave="pointed = null"
         >
           <title>{{ describe(n) }}</title>
           <circle class="graph__reach" r="18" />
-          <circle v-if="LIVE.has(n.status)" class="graph__pulse" :r="radius" :style="{ stroke: colorOf(n) }" />
-          <circle v-if="n.kind === 'task'" class="graph__mark" :r="radius" :style="{ '--state': colorOf(n) }" />
-          <rect v-else class="graph__mark" :x="-radius * 0.9" :y="-radius * 0.9" :width="radius * 1.8" :height="radius * 1.8" :rx="radius * 0.35" :style="{ '--state': colorOf(n) }" />
+          <circle class="graph__ground" :class="{ 'graph__ground--waiting': n.part === 'waiting' }" :r="radius + (n.part === 'waiting' ? 5 : 2)" />
+          <StateGlyph :glyph="n.state.glyph" :share="n.state.share" :away="n.archived" label="" :size="radius * 2" :x="-radius" :y="-radius" />
           <text v-if="names.has(n.id)" class="graph__name"><tspan v-for="(line, i) in names.get(n.id)" :key="i" x="0" :y="BELOW + i * LINE">{{ line }}</tspan></text>
         </g>
       </g>
@@ -155,7 +145,6 @@ const describe = (n: GraphNode) => `${n.kind === 'spec' ? 'Spec' : n.status === 
     <ViewTools :zoom-by="zoomBy" :show-all="showAll">
       <button v-if="moved.size" type="button" class="btn quiet" aria-label="Reset layout" title="Reset layout" @click="reset">Reset</button>
     </ViewTools>
-    <div class="graph__note"><slot /></div>
   </div>
 </template>
 
@@ -182,32 +171,16 @@ const describe = (n: GraphNode) => `${n.kind === 'spec' ? 'Spec' : n.status === 
   fill: none;
   stroke: var(--ink-4);
   stroke-width: 1.2;
-  opacity: 0.7;
 }
-.graph__edge--containment {
+.graph__edge--part {
   stroke-dasharray: 2 3;
-  opacity: 0.5;
-}
-.graph__edge--dispatch {
-  stroke: var(--run);
-}
-.graph__edge--chain {
-  stroke: var(--accent);
-  stroke-width: 2;
-  opacity: 1;
 }
 .graph__edge--near {
+  stroke: var(--ink-2);
   stroke-width: 2;
-  opacity: 1;
 }
-.graph__head--plain {
+.graph__head {
   fill: var(--ink-4);
-}
-.graph__head--dispatch {
-  fill: var(--run);
-}
-.graph__head--chain {
-  fill: var(--accent);
 }
 .graph__node {
   cursor: pointer;
@@ -216,35 +189,24 @@ const describe = (n: GraphNode) => `${n.kind === 'spec' ? 'Spec' : n.status === 
 .graph__reach {
   fill: transparent;
 }
-.graph__mark {
-  fill: var(--state);
-  stroke: var(--bg);
-  stroke-width: 2;
+.graph__node--on .graph__reach {
+  fill: var(--bg-active);
 }
-/* The archive stands apart from what is still in use: an outline without filling. */
-.graph__node--archived .graph__mark {
-  fill: var(--bg);
-  stroke: var(--state);
+/* No line shows through a mark. The ring is the one emphasis: what waits for the person. */
+.graph__ground {
+  fill: var(--bg-card);
+}
+.graph__ground--waiting {
+  stroke: var(--gold);
+  stroke-width: 2;
 }
 .graph__node--archived .graph__name {
   fill: var(--ink-3);
-}
-.graph__node--ready .graph__mark {
-  stroke: var(--ink-2);
-  stroke-width: 1.5;
-}
-.graph__node--blocked .graph__mark {
-  opacity: 0.45;
 }
 [data-keys] .graph__node:focus-visible .graph__reach {
   fill: var(--accent-soft);
   stroke: var(--accent);
   stroke-width: 1.5;
-}
-.graph__node--on .graph__mark {
-  stroke: var(--accent);
-  stroke-width: 3;
-  opacity: 1;
 }
 /* The halo keeps a name readable where lines pass behind it. */
 .graph__name {
@@ -258,28 +220,10 @@ const describe = (n: GraphNode) => `${n.kind === 'spec' ? 'Spec' : n.status === 
   text-anchor: middle;
   pointer-events: none;
 }
-.graph__node--on .graph__name,
-.graph__node:hover .graph__name {
+.graph__node--on .graph__name {
   fill: var(--ink);
 }
-.graph__pulse {
-  fill: none;
-  stroke-width: 2;
-  transform-box: fill-box;
-  transform-origin: center;
-  /* How it looks where nothing moves. */
-  transform: scale(1.5);
-  opacity: 0.5;
-  animation: spread 2s ease-out infinite;
-}
-.graph__note {
-  position: absolute;
-  left: 12px;
-  top: 14px;
-  right: 130px;
-  pointer-events: none;
-}
-.graph__note > * {
-  pointer-events: auto;
+.graph__node:hover .graph__name {
+  fill: var(--ink);
 }
 </style>

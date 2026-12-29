@@ -69,15 +69,15 @@ const fixable = computed(() => (waiting.value ? open.value.filter((c) => c.fix) 
 <template>
   <OpenSection v-if="openLines || failed.length" :title="title">
     <template #tools>
-      <button v-if="fixable.length > 1" type="button" class="btn quiet lead" title="Send all to the agent" :disabled="fixing.busy()" @click="fixing.run(fixable)">Fix all</button>
+      <button v-if="fixable.length > 1" type="button" class="btn quiet" title="Send all to the agent" :disabled="fixing.busy()" @click="fixing.run(fixable)">Fix all</button>
     </template>
     <LoadState v-for="s in failed" :key="s.failed" :of="s.of!" :failed="s.failed!" />
     <div v-if="waits && openLines" class="coming" :style="{ '--lines': openLines }"><LoadingLines :lines="openLines" /></div>
     <CheckList v-else-if="open.length" :checks="open" :label="title" :plain="ahead">
       <template #step="{ check }">
-        <button v-if="check.asks" type="button" class="btn quiet" @click="emit('reply')">Reply</button>
-        <button v-else-if="waiting && check.fix" type="button" class="btn quiet" title="Send to the agent" :disabled="fixing.busy()" @click="fixing.run([check])">Fix</button>
-        <RunAgain v-else-if="check.again" :again="check.again" />
+        <button v-if="check.asks" type="button" class="btn quiet lead" @click="emit('reply')">Reply</button>
+        <button v-else-if="waiting && check.fix" type="button" class="btn quiet lead" title="Send to the agent" :disabled="fixing.busy()" @click="fixing.run([check])">Fix</button>
+        <RunAgain v-else-if="check.again" class="lead" :again="check.again" />
       </template>
     </CheckList>
   </OpenSection>

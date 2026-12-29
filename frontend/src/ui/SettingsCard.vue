@@ -37,7 +37,7 @@ defineProps<{ title: string; /** The title only repeats the name of the page, an
 /* The words of a button that ends a line end where the lines above and below do,
    and its fill, which is seen under the pointer, goes beyond. */
 .card :deep(:is(.row, .row-end, .card-head) > .btn.quiet:last-child) {
-  margin-right: -9px;
+  margin-right: calc(-1 * var(--beside));
 }
 .settings-card__rows {
   container-type: inline-size;

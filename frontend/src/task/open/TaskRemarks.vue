@@ -56,6 +56,6 @@ function pass(s: Said) {
 
 <style scoped>
 .task-remarks__pass {
-  margin-left: -8px;
+  margin-left: calc(-1 * var(--beside));
 }
 </style>

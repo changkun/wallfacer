@@ -24,7 +24,7 @@ All pages of the guide, in the order in which to read them.
 - [Preview](preview.md). Start the app of a task and try the change before you merge it.
 - [Chat](chat.md). Talk to an agent about the project, and let it write specs and tasks.
 - [Plan](plan.md). Write specs, comment on them, and turn them into tasks.
-- [The map of the plan](plan-map.md). All specs and tasks in one graph, with what holds up what.
+- [The map of the plan](plan-map.md). All specs and tasks in their order, with what holds up what.
 - [Comments](comments.md). Comment on lines of a spec, code or a change, and an agent makes the edit.
 - [Agents and workflows](agent-graph.md). Create agents, combine them into workflows, and try them.
 - [Schedule](schedule.md). What is coming, reminders, and work that starts at a time.

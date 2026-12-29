@@ -36,7 +36,7 @@ wallfacer run
 The console opens in the browser at `http://localhost:8080`. `-addr :9090` chooses another port, and `-no-browser` opens nothing. If something does not work, `wallfacer doctor` checks the setup: a line with `[!]` names something to fix, and one with `[ ]` something optional that is missing.
 
 1. **Open the folder** the agents should work in. If you start Wallfacer in your project, the first button opens it. The folder becomes your first [workspace](workspaces.md). More folders and workspaces can follow later.
-2. **Connect your account**, unless you already use its program on this computer: then its sign-in is used. **Settings › Models** has a card for each account, where you sign in or enter an API key. It also says what is not installed yet. **Test** asks an agent a short question and says whether it works.
+2. **Connect your account**, unless you already use its program on this computer: then its sign-in is used. **Settings › Models** has a row for each account. Press it to sign in, to enter an API key, or to see how to install a program that is missing. **Test** asks an agent a short question and says whether it works.
 
 ## The first answer
 

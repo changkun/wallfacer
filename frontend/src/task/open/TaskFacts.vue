@@ -64,7 +64,7 @@ const tags = computed(() => orderTags(props.task.tags ?? []));
     <li v-if="projects.several"><ProjectOf :project="task.project" :work="{ tasks: [task.id] }" @moved="tasks.patch(task.id, { project: $event })" /></li>
     <li v-if="model" :title="modelOfTask(config.server, task)"><LogoMark :name="model.logo" plain :size="13" /> {{ model.name }}</li>
     <li v-if="workflow" :title="byAgent ? 'Agent' : 'Workflow'"><RouterLink :to="byAgent ? agentLink(byAgent) : workflowLink(workflow)">{{ definitions.data.value ? nameOf(definitions.data.value, workflow) : '' }}</RouterLink></li>
-    <li v-if="about" class="facts__long" :class="{ 'facts__warn': about.problem }" :title="about.title || undefined">
+    <li v-if="about" class="facts__long" :class="{ 'facts__warn': about.problem }" :title="about.title || about.text">
       <a v-if="about.url" :href="about.url" target="_blank" rel="noopener">{{ about.text }}</a><template v-else>{{ about.text }}</template>
     </li>
     <li v-if="spec" class="facts__long" title="Spec"><AppIcon name="plan" :size="13" /> <RouterLink :to="specLink(spec, specFolder)" :title="spec">{{ spec.split('/').at(-1)?.replace(/\.md$/, '') }}</RouterLink></li>
@@ -92,11 +92,16 @@ const tags = computed(() => orderTags(props.task.tags ?? []));
   flex: none;
   align-items: center;
   gap: 5px;
-  min-height: 24px;
+  min-height: max(24px, var(--touch));
 }
 .facts > .facts__long {
   max-width: 320px;
   overflow: hidden;
+}
+/* A finger presses the whole height of the line. Its frame stays inside, where the line ends. */
+.facts a {
+  line-height: max(24px, var(--touch));
+  outline-offset: -2px;
 }
 .facts__long > a {
   overflow: hidden;

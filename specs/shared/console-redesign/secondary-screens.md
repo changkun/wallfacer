@@ -104,15 +104,22 @@ exists they are in the line and cannot be pressed. Closing it asks before change
 
 ### Map of the plan
 
-`plan/map/MapPage.vue` is the third view of Plan (`/plan?view=map`): the search in the bar over
-the page, below it the graph at the left and a panel of 300px at the right,
-both as high as the window. The key of the states also has a box for what is archived. Below 1180px the panel goes
-under the graph. The graph is the answer of `GET /api/graph` with the generated
-types, asked for again when a task or a spec changes. `graph.ts` holds what the page makes
-of it without drawing: names, the filter, the neighbors of a node, its next step,
-what the drawing has and the key therefore names, and the name and mark of every
-state, which are those of the list. A color is that of the mark (`GLYPH_COLOR`).
-The critical path has only what is open.
+`plan/map/MapPage.vue` is the third view of Plan (`/plan?view=map`): what the person can do now
+and what follows from it. That is an order, so it is a list first (`WorkChain.vue`), and a
+drawing of it only where there is room: a phone has the list alone, a wider window has the
+drawing at the left and the list in a panel of 340px at the right, both as high as the window.
+Below 1180px the panel goes under the drawing.
+
+The data are the answer of `GET /api/graph` with the generated types, asked for again when a task
+or a spec changes. `useGraph.ts` adds what only the console knows: the state of a spec whose code
+has changed, and whether a node waits for the person, which is `urgency` for a spec and
+`needsPerson` for a task, as everywhere else. `graph.ts` gives each node one of three parts from
+it, open, waiting or done, and `chain.ts` puts the nodes in order: what runs, what waits, what can
+begin, and below each what comes after it, once all that it waits for is above it. A spec whose
+task is open is one row, that of the task. What contains what does not order anything.
+
+A row has the mark of the state, the name, one reason and one button. The reason of a task is that
+of `task/now.ts`, the step of a spec that of `plan/steps.ts`.
 
 `GraphCanvas.vue` draws it as SVG. `layout.ts` puts the nodes into layers, folds
 a long layer into columns, and puts the nodes without any link beside or below;
@@ -124,16 +131,19 @@ person has moved it. Marks and names keep their size on the screen, and
 last. The mouse, one and two fingers, and the keyboard all reach everything:
 one node is a stop for Tab, and the arrow keys go to the others.
 
-The panel has the selected node (`NodeDetails.vue`), the states as checkboxes
-with the meaning of the signs (`StateFilter.vue`), and the critical path and the
-next steps as lists (`NodeList.vue`). The hidden states are kept in the browser.
+The drawing has the mark of `StateGlyph` for a state and one emphasis, a ring in gold around what
+waits for the person. Nothing in it is half transparent: what is blocked says so in its row and
+to a screen reader.
+
+What is shown are the three parts as boxes to tick (`PartsFilter.vue`), kept in the browser
+(`parts.ts`). What is over is hidden at first, and only with it is there a box for the archive.
+Above them the panel has the selected node (`NodeDetails.vue`).
 
 What can be done with a task comes from `task/actions.ts`, and with a routine
-from `routines/schedule.ts`. For a spec the server names the actions, and
-`plan/useSpecActions.ts` asks and sends them as it does in Plan. The specs come
+from `routines/schedule.ts`. The steps of a spec are those of its page (`plan/steps.ts`), and what
+is seldom done with it is in the same menu (`plan/specMenu.ts`). The specs come
 from the spec store, kept up by the stream of `/api/specs/stream`; the graph is
-asked for again when one changes. The graph does not name the folder of a spec, so
-where two folders have the same path, the first is meant. The text of a spec is an
+asked for again when one changes. The text of a spec is an
 `AppDialog`, and a task opens as `TaskDialog` over the page. A spec that is selected
 has the focus, so the chat button of the bar opens the chat about it.
 
@@ -159,9 +169,8 @@ saved.
 A save names the version that the drawing was made from. When the server has
 another one, both drawings are put together and saved again (`merge.ts`):
 
-- Excalidraw's `reconcileElements` decides about a shape that both sides have
-  changed, by its version. One that was not changed here is taken as it comes, because an
-  agent may count the version of a shape anew.
+- A shape that was not changed here is taken as it comes, because an agent may count the
+  version of a shape anew.
 - A shape that only one side has is new there, or was deleted on the other side.
   The versions of the last common drawing tell which. A shape that was changed on
   one side and deleted on the other stays.
@@ -184,7 +193,7 @@ before the window is closed.
 Beside the name of the drawing the bar says **Saved**, **Saving…** or **Not saved**. A failed save has its
 reason above the canvas and is tried again after 2 seconds, then after longer
 times up to 30. A drawing that the server refuses is sent again only after a
-change or by **Try again**. A failed load shows the reason and no canvas, since
+change or by **Retry**. A failed load shows the reason and no canvas, since
 an empty one would invite to draw over what is there.
 
 ### Artifacts
@@ -233,7 +242,7 @@ opens `EnlargedDiagram.vue`, a dialog in which it is moved and scaled like the m
 
 ## Testing Strategy
 
-- `src/plan/map/MapPage.test.ts` drives the page: names and states, the filter,
+- `src/plan/map/MapPage.test.ts` drives the page: names and states, the order, the parts, a phone,
   every action with its questions and refusals, the keyboard. `layout.test.ts`,
   `view.test.ts` and `names.test.ts` cover the drawing without a page.
 - `src/routines/RoutineList.test.ts` drives the tab as a person does: the list

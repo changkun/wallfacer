@@ -32,7 +32,7 @@ async function onKey(e: KeyboardEvent) {
 <template>
   <div ref="list" v-marker class="palette-types" role="radiogroup" aria-label="Type" @keydown="onKey">
     <button
-      v-for="t in PALETTE_TYPES" :key="t.id" type="button" class="palette-type" role="radio"
+      v-for="t in PALETTE_TYPES" :key="t.id" type="button" class="tab palette-type" :class="{ on: t.id === chosen }" role="radio"
       :aria-checked="t.id === chosen" :tabindex="t.id === chosen ? 0 : -1" @click="chosen = t.id"
     >{{ t.label }}</button>
   </div>
@@ -43,9 +43,9 @@ async function onKey(e: KeyboardEvent) {
   display: flex;
   flex: none;
   gap: 2px;
-  /* It scrolls from edge to edge of the panel. */
-  margin-inline: calc(-1 * var(--palette-inset));
-  padding-inline: var(--palette-inset);
+  /* It scrolls from edge to edge of the panel, with room for a finger above and below. */
+  margin: -5px calc(-1 * var(--palette-inset));
+  padding: 5px var(--palette-inset);
   overflow-x: auto;
   overscroll-behavior: contain;
   scrollbar-width: none;
@@ -57,20 +57,5 @@ async function onKey(e: KeyboardEvent) {
 }
 .palette-type {
   flex: none;
-  height: var(--h-control);
-  padding: 0 8px;
-  border-radius: var(--r-sm);
-  color: var(--ink-2);
-  font-size: var(--fs-base);
-  font-weight: var(--fw-medium);
-  transition:
-    background var(--dur-hover),
-    color var(--dur-hover);
-}
-.palette-type:hover {
-  color: var(--ink);
-}
-.palette-type[aria-checked='true'] {
-  color: var(--ink);
 }
 </style>

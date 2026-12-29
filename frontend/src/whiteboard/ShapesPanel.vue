@@ -178,11 +178,6 @@ li:hover > .shapes__remove,
   margin: 16px 4px;
   color: var(--ink-3);
 }
-@media (hover: none) {
-  .shapes__remove {
-    opacity: 1;
-  }
-}
 @media (max-width: 720px) {
   .shapes {
     position: absolute;

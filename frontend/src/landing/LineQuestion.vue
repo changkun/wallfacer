@@ -41,7 +41,7 @@ const settle = useAction(async () => {
 <template>
   <div v-if="said" class="line-question">
     <p>Merging into <strong>{{ said.branch }}</strong> is paused: {{ said.why }}.</p>
-    <button type="button" class="btn quiet at-edge" :title="said.title" :disabled="settle.busy()" @click="settle.run()">{{ said.button }}</button>
+    <button type="button" class="btn quiet lead" :title="said.title" :disabled="settle.busy()" @click="settle.run()">{{ said.button }}</button>
   </div>
 </template>
 

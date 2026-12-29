@@ -33,8 +33,6 @@ export interface Note {
   names?: string[];
   /** It is about the requirements without proof, which a card counts. */
   proof?: boolean;
-  /** Its agent has not come to an end with the work, so there is nothing to accept yet. */
-  unfinished?: boolean;
 }
 
 export interface Around {
@@ -130,15 +128,16 @@ export const leavesOpen = (task: Judged & Pick<Task, 'hooks' | 'landing' | 'held
 /**
  * The commands and agents of the workspace that have not passed the work, with what a review has
  * found, or those that have not worked after the merge. A person has named them, often with a
- * sentence, so a name stands in quotation marks.
+ * sentence, so a name stands in quotation marks, but for that of a review, which is ours.
  */
 function hooked(task: Task, moment: 'done' | 'landed' = 'done'): Note | null {
   const runs = (task.hooks ?? []).filter((r) => (r.moment === moment || (moment === 'done' && r.kind === 'review')) && !isOutdated(task, r));
   const failed = runs.filter((r) => r.outcome === 'failed');
   if (failed.length === 1 && failed[0].problems) return { text: `${failed[0].name} found ${plural(failed[0].problems, 'problem')}`, tone: 'err', check: true };
+  const isReview = (name: string) => runs.some((r) => r.kind === 'review' && r.name === name);
   const ended = (outcome: HookOutcome) => [...new Set(runs.filter((r) => r.outcome === outcome).map((r) => r.name))];
   const note = (names: string[], how: string, tone: Tone): Note | null => (names.length
-    ? { text: `${names.length > 1 ? plural(names.length, moment === 'done' ? 'check' : 'hook') : `“${names[0]}”`} ${how}`, tone, title: names.length > 1 ? names.join(', ') : undefined, check: true } : null);
+    ? { text: `${names.length > 1 ? plural(names.length, moment === 'done' ? 'check' : 'hook') : isReview(names[0]) ? names[0] : `“${names[0]}”`} ${how}`, tone, title: names.length > 1 ? names.join(', ') : undefined, check: true } : null);
   // Before the merge it is the person who has stopped one.
   return note(ended('failed'), 'failed', 'err') ?? note(ended('impossible'), 'could not run', 'warn') ?? (moment === 'landed' ? note(ended('stopped'), 'was interrupted', 'warn') : null);
 }
@@ -178,7 +177,7 @@ function awaits({ asked }: Task): Note | null {
 
 function paused(task: Task, turnsAlone: number): Note | null {
   const text = pause(task, turnsAlone);
-  return text ? { text, tone: 'warn', title: 'Reply to continue', unfinished: true } : null;
+  return text ? { text, tone: 'warn', title: 'Reply to continue' } : null;
 }
 
 /** What somebody of the organization has written, and the person has not seen. */
@@ -209,7 +208,7 @@ export function notesOf(task: Task, { now, dependencies, way = 'merge', takenBac
     case 'waiting':
       if (task.held_hooks) notes.push(toAllow(task));
       else if (task.landing?.stop) notes.push({ text: LANDING_PROBLEM[task.landing.stop.problem] ?? LANDING_PROBLEM.other, tone: 'err', title: task.landing.stop.text });
-      if (isCutOff(task)) notes.push({ text: labelOf(FAILURE, task.failure_category, FAILURE.unknown), tone: 'warn', unfinished: true });
+      if (isCutOff(task)) notes.push({ text: labelOf(FAILURE, task.failure_category, FAILURE.unknown), tone: 'warn' });
       if (waitsForHost(task) && !pull) notes.push({ text: `Waiting for ${openPulls(task).join(' and ') || 'pull request'}`, tone: 'neutral' });
       if (look.length && !waitsForHost(task)) notes.push({ text: `${plural(look.length, 'file')} to review`, tone: 'warn', title: look.map((f) => f.path).join(', ') });
       notes.push(hooked(task), unchecked(task), awaits(task), paused(task, turnsAlone));

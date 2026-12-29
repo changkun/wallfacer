@@ -59,16 +59,20 @@ that could not be loaded shows an error with **Try again**.
 
 ## What comes next
 
-While the address names no spec and no prompt, the page beside the list is `NextSteps.vue`: the steps that the
-map marks as next (`nextSteps` in `map/graph.ts`), in three groups, with the button for each. A
-task that waits has no **Done** there, because whether work is good is seen in the task. In a
+While the address names no spec and no prompt, the page beside the list is `NextSteps.vue`: the specs that a
+person can go on with, each with the one button that its page has too (`steps.ts`). `urgency` in
+`next.ts` decides which these are and puts those first that are nearest to their end. Plan is
+about specs, so the tasks that wait are one row, which leads to the board. In a
 workspace without specs the same page says what a spec is and begins one in the chat; it has no
 heading then, and while there are no tasks either, there is neither a list nor the menu **View**.
 
 ## List
 
 `SpecList.vue`, from the top: the search with the status beside it, the finished specs whose code has changed, the offer
-to add missing headers, the task prompts, then the roadmaps and the specs. By folder, each
+to add missing headers, the roadmaps and the specs, and below them the task prompts. Where the list is the whole page, the search
+and the status are in the bar as on every other page, and the list begins with the row Next steps. A phone
+has a field at its foot in place of the button New: a few words, which go to a new chat with the command
+for a spec (`chat/AskField.vue`). By folder, each
 folder of the workspace has its tree, closed at first. By status, by project or without groups,
 every spec stands by itself in one list over all folders, with the groups open at first: a spec
 and the one above it can belong to two groups, and a tree torn apart would show neither.

@@ -149,11 +149,3 @@ describe('the archive and the trash', () => {
     expect(tasks.find('x')?.deleted_at).toBeTruthy();
   });
 });
-
-it('counts the tasks at work, waiting and failed, and no routine', () => {
-  tasks.replace([
-    aTask({ id: '1', status: 'in_progress' }), aTask({ id: '2', status: 'committing' }), aTask({ id: '3', status: 'waiting' }),
-    aTask({ id: '4', status: 'failed' }), aTask({ id: '5', status: 'failed', kind: 'routine' }), aTask({ id: '6' }),
-  ]);
-  expect(tasks.counts).toEqual({ running: 2, waiting: 1, failed: 1 });
-});

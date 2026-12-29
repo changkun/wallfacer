@@ -69,7 +69,7 @@ const outdated = computed(() => props.reading?.state === 'done' && props.reading
   font-weight: var(--fw-medium);
 }
 .reading > .btn.quiet {
-  margin-left: -8px;
+  margin-left: calc(-1 * var(--beside));
 }
 .reading .reading__quiet {
   display: flex;

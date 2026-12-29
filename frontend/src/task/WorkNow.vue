@@ -5,14 +5,14 @@
 import { computed } from 'vue';
 import { RouterLink } from 'vue-router';
 import type { Task } from '../api/types';
-import { ago, elapsed } from '../lib/format';
+import { ago, instant, wholeMinutes } from '../lib/format';
 import { GLYPH, TASK_STATUS } from '../lib/labels';
 import { BOARD, taskLink } from '../lib/links';
 import { useNow } from '../lib/useNow';
 import StateGlyph from '../ui/StateGlyph.vue';
 import { mainActionFor, useTaskActions } from './actions';
 import { taskName } from './dependencies';
-import { listsWork, reasonOf, useWorkNow } from './now';
+import { doingNow, listsWork, reasonOf, useWorkNow } from './now';
 
 /** So many of each are there at once; the board has all of them. */
 const MOST = 4;
@@ -28,7 +28,11 @@ function waiting(task: Task) {
   const step = mainActionFor(task);
   return { ...row(task), why: `${text} · ${ago(task.updated_at, now.value)}`, title, step: step && { id: step, ...actions.named(task, step) } };
 }
-const running = (task: Task) => ({ ...row(task), why: '', title: undefined, step: null, time: elapsed(task.started_at ?? task.updated_at, null, now.value) });
+function running(task: Task) {
+  const { text, since } = doingNow(task);
+  // Without a step that has a name it says no more than the heading.
+  return { ...row(task), why: text === GLYPH.run ? '' : text, title: undefined, step: null, time: wholeMinutes(Math.max(0, now.value - instant(since))) };
+}
 
 const first = (tasks: Task[]) => tasks.slice(0, tasks.length > MOST ? MOST - 1 : MOST);
 const groups = computed(() => [

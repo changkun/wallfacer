@@ -146,7 +146,7 @@ const press = besideControls(() => { if (props.to || props.href) row.value?.quer
   display: flex;
   flex-wrap: wrap;
   gap: 4px;
-  margin: 2px 0 0 -8px;
+  margin: 2px 0 0 calc(-1 * var(--beside));
 }
 /* The fact stands right below the name, and what can be done beside both: 50px. */
 @media (max-width: 600px) {

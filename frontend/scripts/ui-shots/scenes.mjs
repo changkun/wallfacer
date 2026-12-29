@@ -25,13 +25,14 @@ const inColumn = (name) => async (page) => {
   await head.waitFor();
   if (await head.getAttribute('aria-expanded') === 'false') await head.click();
 };
-/** Does something with a task, from the menu of its card, or of the open task on a phone, whose cards have none. */
+/** Does something with a task, from the menu of its card. On a phone a card has none, and the open task has all of it. */
 const ofTask = (name, command) => async (page) => {
-  if (page.viewportSize().width > 768) await press(`More for “${name}”`)(page);
-  else {
-    await page.getByRole('link', { name }).first().click();
-    await page.getByRole('dialog').getByRole('button', { name: 'More actions' }).click();
-  }
+  if (page.viewportSize().width > 768) return steps(press(`More for “${name}”`), item(command))(page);
+  await page.getByRole('link', { name }).first().click();
+  const [itself, others] = [command, /^More/].map((one) => button(page.getByRole('dialog'), one).first());
+  await itself.or(others).first().waitFor();
+  if (await itself.isVisible()) return itself.click();
+  await others.click();
   await item(command)(page);
 };
 const chooseIn = (list, name) => async (page) => {
@@ -504,6 +505,8 @@ const isNarrow = (page) => page.viewportSize().width <= 900;
 const row = (name) => (page) => (isNarrow(page)
   ? page.locator('.entry-row').filter({ has: page.getByText(name, { exact: true }) }).last()
   : page.getByRole('treeitem', { name, exact: true }).first()).click();
+/** The page of a commit that wrote several specs. */
+const aCommit = steps((page) => page.locator('.changes .ship-row').nth(1).click(), (page) => page.locator('.diff-file').first().waitFor());
 const openFile = steps(row('docs'), row('usage.md'));
 /** What can be done with a row is in its menu, which is there for the pointer, or in that of its page. */
 const inRow = (name, command) => async (page) => {
@@ -732,7 +735,7 @@ export const SCENES = {
   'task-review-passed': { at: task(TASK.csv, 'overview'), before: hasPassed, open: steps(proven, opened(/^Review/)) },
   'task-review-debate': { at: task(TASK.running, 'overview'), open: opened(/^app\.js:31/) },
   'task-prompt': { at: task(TASK.csv), open: steps(opened(/^Prompt/), opened(/^Details/)) },
-  'task-review-ways': { at: task(TASK.csv), open: steps(pressIfShown('Review method'), pressIfShown('Actions')) },
+  'task-review-ways': { at: task(TASK.csv), open: (page) => press(page.viewportSize().width > 860 ? 'Review method' : 'More actions')(page) },
   'task-workflow': { at: task(TASK.running, 'overview') },
   'task-workflow-activity': { at: task(TASK.running, 'activity') },
   'task-failed': { at: task(TASK.tags) },
@@ -755,7 +758,8 @@ export const SCENES = {
   'shipping-unset': { at: '/shipping', before: notSetUp },
   'shipping-setup': { at: '/shipping', before: notSetUp, open: press('Set up…') },
   'shipping-change': { at: '/shipping', before: undecided, open: press('Change') },
-  'shipping-commit': { at: '/shipping', open: steps((page) => page.locator('.changes .ship-row').nth(1).click(), (page) => page.locator('.diff-file').first().waitFor()) },
+  'shipping-commit': { at: '/shipping', open: aCommit },
+  'shipping-commit-file': { at: '/shipping', open: steps(aCommit, (page) => page.locator('.diff-file').filter({ hasText: 'New' }).first().getByRole('button').click(), (page) => page.locator('.markdown-file').waitFor()) },
   'review-new': { at: REVIEW, before: toReview },
   'review-at-work': { at: REVIEW, before: isRead },
   review: { at: REVIEW, before: wasRead },
@@ -836,7 +840,11 @@ export const SCENES = {
   'whiteboard-empty': { at: '/whiteboard?drawing=week', settle: 1500, foreign: '.excalidraw' },
   'whiteboard-drawings': { at: '/whiteboard', settle: 1500, foreign: '.excalidraw', open: press('How the parts talk') },
   'whiteboard-more': { at: '/whiteboard', settle: 1500, foreign: '.excalidraw', open: more('More for “How the parts talk”') },
-  'plan-spec-chat': { at: '/plan', open: press('New spec') },
+  // A phone has a field for it at its foot.
+  'plan-spec-chat': { at: '/plan', open: async (page) => {
+    if (page.viewportSize().width > 860) await press('New spec')(page);
+    else await page.getByRole('textbox', { name: 'Describe a feature' }).fill('Print the week as a PDF, one page for each project.');
+  } },
   'whiteboard-chat': { at: '/whiteboard', settle: 1500, foreign: '.excalidraw', open: tool('Chat', 'Chat about this') },
   'whiteboard-asked': { at: '/whiteboard', settle: 1500, foreign: '.excalidraw', open: steps(press('Spec'), (page) => page.getByRole('group', { name: 'Attached' }).waitFor()) },
   'file-chat': { at: '/files', open: steps(openPage, tool('Chat', 'Chat about this')) },
@@ -885,10 +893,12 @@ export const SCENES = {
   'routine-times': { at: '/schedule?tab=routines', open: steps(press('New routine'), press(/^Schedule/)) },
   'routine-edit': { at: '/schedule?tab=routines', open: press('Check the links of the docs') },
   'plan-map': { at: '/plan?view=map' },
-  'plan-map-task': { at: '/plan?view=map', open: node('Task “') },
-  'plan-map-routine': { at: '/plan?view=map', open: node('Routine “') },
-  'plan-map-spec': { at: '/plan?view=map', open: node('Spec “Entries on two') },
-  'plan-map-spec-text': { at: '/plan?view=map', open: steps(node('Spec “Entries on two'), press('Open')) },
+  'plan-map-done': { at: '/plan?view=map', open: async (page) => { await page.getByRole('checkbox', { name: 'Done' }).check(); } },
+  // A phone has the order alone, and a row there leads to the page of what it names.
+  'plan-map-task': { at: '/plan?view=map', open: node('Task “'), wide: true },
+  'plan-map-routine': { at: '/plan?view=map', open: node('Routine “'), wide: true },
+  'plan-map-spec': { at: '/plan?view=map', open: node('Spec “Entries on two'), wide: true },
+  'plan-map-spec-text': { at: '/plan?view=map', open: steps(node('Spec “Entries on two'), press('Open')), wide: true },
   analytics: { at: '/settings?tab=analytics' },
   'analytics-details': { at: '/settings?tab=analytics&view=details' },
   docs: { at: '/docs' },

@@ -1,67 +1,65 @@
-// The specs and tasks of the workspace and how they depend on each other, as
-// the page shows them.
-import type { Graph as Answer, GraphEdge, GraphNode, Task } from '../../api/types';
+// The specs and tasks of the workspace and how they depend on each other, as the map shows them.
+import type { Graph as Answer, GraphEdge, GraphNode } from '../../api/types';
 import { TASK_STATUS, type Glyph } from '../../lib/labels';
 import { SPEC_STATUS } from '../specStatus';
-import { actionsFor, mainActionFor, type TaskAction } from '../../task/actions';
-import { leavesOpen } from '../../task/notes';
-import { SPEC_ACTIONS } from './specActions';
 
+/** What a person can choose to see: what goes on by itself, what waits for them, and what is over. */
+export type Part = 'open' | 'waiting' | 'done';
+
+/** What a state is called and how it is marked, the same as in the list and on the board. */
+export interface State {
+  label: string;
+  glyph: Glyph;
+  share?: number;
+}
+export interface Node extends GraphNode {
+  state: State;
+  part: Part;
+}
 export interface Graph {
-  nodes: GraphNode[];
+  nodes: Node[];
   edges: GraphEdge[];
-  /** The longest chain of nodes that wait for each other, by ID. */
-  critical: string[];
   /** The nodes that wait for something open. */
   blocked: Set<string>;
 }
 
-type Find = (id: string) => Task | null | undefined;
-/** What an action is called for a task. */
-type Named = (task: Task, what: TaskAction) => { label: string };
+/** What the console knows of a node besides the answer of the server. */
+export interface Known {
+  /** Its status as every other page has it, where that is another one. */
+  status?: string;
+  /** It goes no further without the person. */
+  waits: boolean;
+}
 
-/** The answer of the server, with a name for every node and routines told apart from tasks. */
-export function graphOf(answer: Answer, find: Find): Graph {
+const STATES = new Map<string, State>([...Object.entries(SPEC_STATUS), ...Object.entries(TASK_STATUS), ['routine', { label: 'Routine', glyph: 'ready' }]]);
+const stateOf = (status: string): State => STATES.get(status) ?? { label: status, glyph: 'todo' };
+const OVER = new Set(['complete', 'done', 'cancelled', 'archived']);
+
+/** The answer of the server, with a name, a state and a part for every node. */
+export function graphOf(answer: Answer, know: (node: GraphNode) => Known): Graph {
   return {
-    nodes: answer.nodes.map((node) => ({
-      ...node,
-      label: node.label || (node.kind === 'task' ? 'Untitled task' : node.ref),
-      status: node.kind === 'task' && find(node.ref)?.kind === 'routine' ? 'routine' : node.status,
-    })),
+    nodes: answer.nodes.map((node) => {
+      const { status = node.status, waits } = know(node);
+      return {
+        ...node,
+        status,
+        label: node.label || (node.kind === 'task' ? 'Untitled task' : node.ref),
+        state: stateOf(status),
+        part: node.archived || OVER.has(status) ? 'done' : waits ? 'waiting' : 'open',
+      };
+    }),
     edges: answer.edges,
-    critical: answer.critical_path,
     blocked: new Set(answer.blocked),
   };
 }
 
-/** The part whose names have the words and whose states are not hidden. */
-export function narrowed(graph: Graph, words: string, hidden: ReadonlySet<string>): Graph {
+/** Those of the parts that are shown whose names have the words. */
+export function narrowed(graph: Graph, words: string, parts: ReadonlySet<Part>): Graph {
   const wanted = words.trim().toLowerCase();
-  const nodes = graph.nodes.filter((n) => !hidden.has(n.status) && n.label.toLowerCase().includes(wanted));
+  const nodes = graph.nodes.filter((n) => parts.has(n.part) && n.label.toLowerCase().includes(wanted));
   if (nodes.length === graph.nodes.length) return graph;
   const kept = new Set(nodes.map((n) => n.id));
-  return {
-    nodes,
-    edges: graph.edges.filter((e) => kept.has(e.from) && kept.has(e.to)),
-    critical: graph.critical.filter((id) => kept.has(id)),
-    blocked: graph.blocked,
-  };
-}
-
-/** Tells whether a line is between two that follow each other on the critical path. */
-export function onPath({ critical }: Graph): (edge: GraphEdge) => boolean {
-  const steps = new Set(critical.slice(1).map((id, i) => `${critical[i]}>${id}`));
-  return ({ from, to }) => steps.has(`${from}>${to}`);
-}
-
-/** What a drawing of the graph has: only that needs a key. */
-export function drawnIn(graph: Graph) {
-  const isOnPath = onPath(graph);
-  const lines = new Set(graph.edges.map((e) => (isOnPath(e) ? 'critical' : e.kind)));
-  return {
-    spec: graph.nodes.some((n) => n.kind === 'spec'), task: graph.nodes.some((n) => n.kind === 'task'), archived: graph.nodes.some((n) => n.archived),
-    blocks: lines.has('spec_dep') || lines.has('task_dep'), contains: lines.has('containment'), dispatched: lines.has('dispatch'), critical: lines.has('critical'),
-  };
+  return { nodes, edges: graph.edges.filter((e) => kept.has(e.from) && kept.has(e.to)), blocked: graph.blocked };
 }
 
 /** What a node waits for, what waits for it, and what it is a part of. */
@@ -78,43 +76,4 @@ export function around(graph: Graph, id: string) {
     { label: 'Spec', nodes: pick('to', ['dispatch']) },
     { label: 'Task', nodes: pick('from', ['dispatch']) },
   ].filter((group) => group.nodes.length);
-}
-
-/** What a person can do to move the node forward, in a few words, or null. */
-export function nextStep(node: GraphNode, graph: Graph, find: Find, named: Named): string | null {
-  if (node.kind === 'spec') {
-    const step = (['dispatch', 'validate'] as const).find((a) => node.available_actions?.includes(a));
-    return step ? SPEC_ACTIONS[step].label : null;
-  }
-  const task = find(node.ref);
-  if (!task || (task.status === 'backlog' && graph.blocked.has(node.id))) return null;
-  const action = leavesOpen(task) ? actionsFor(task)[0] : mainActionFor(task);
-  return action && named(task, action).label;
-}
-
-/** What a person can go on with, tasks first. */
-export function nextSteps(graph: Graph, find: Find, named: Named): { node: GraphNode; note: string }[] {
-  return graph.nodes.flatMap((node) => {
-    const note = nextStep(node, graph, find, named);
-    return note ? [{ node, note }] : [];
-  }).sort((a, b) => Number(a.node.kind === 'spec') - Number(b.node.kind === 'spec'));
-}
-
-/** What a state is called and how it is marked, the same as in the list and on the board. */
-export interface State {
-  label: string;
-  glyph: Glyph;
-  share?: number;
-}
-/** Every state a node can be in, in the order in which work goes through them. */
-const STATES = new Map<string, State>([...Object.entries(SPEC_STATUS), ...Object.entries(TASK_STATUS), ['routine', { label: 'Routine', glyph: 'ready' }]]);
-export const stateOf = (status: string): State => STATES.get(status) ?? { label: status, glyph: 'todo' };
-
-/** The states that occur, and how often. */
-export function statesIn(graph: Graph) {
-  const count = new Map<string, number>();
-  for (const { status } of graph.nodes) count.set(status, (count.get(status) ?? 0) + 1);
-  const order = [...STATES.keys()];
-  return [...count].map(([status, nodes]) => ({ status, nodes, ...stateOf(status) }))
-    .sort((a, b) => order.indexOf(a.status) - order.indexOf(b.status));
 }

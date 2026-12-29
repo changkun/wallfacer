@@ -35,7 +35,7 @@ function added(note: Note) {
     </template>
     <template #empty><p class="said__none">No transcript yet.</p></template>
   </LoadState>
-  <button v-if="note.write_up.state !== 'writing'" type="button" class="btn ghost said__add" aria-label="Add transcript" @click="adding = true">Add</button>
+  <button v-if="note.write_up.state !== 'writing'" type="button" class="btn quiet lead said__add" aria-label="Add transcript" @click="adding = true">Add</button>
   <TranscriptDialog v-if="adding" :to="note.id" @close="adding = false" @done="added" />
 </template>
 

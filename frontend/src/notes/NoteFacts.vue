@@ -61,12 +61,4 @@ const when = computed(() => {
   margin-left: auto;
   text-align: right;
 }
-@media (max-width: 720px) {
-  .note-facts__when {
-    order: -2;
-  }
-  .note-facts__saved {
-    order: -1;
-  }
-}
 </style>

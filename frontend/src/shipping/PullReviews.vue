@@ -137,7 +137,7 @@ li > .said > .said__text {
   .said > .btn {
     order: 1;
     justify-self: start;
-    margin: calc(var(--touch) / 8) 0 calc(var(--touch) / 8) -8px; /* what is pressed around it on a phone */
+    margin: calc(var(--touch) / 8) 0 calc(var(--touch) / 8) calc(-1 * var(--beside)); /* above and below: what is pressed around it on a phone */
   }
   li > .said > .btn {
     margin-left: 8px;

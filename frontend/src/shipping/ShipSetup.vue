@@ -52,6 +52,7 @@ const saving = useAction(async () => {
 }
 .ship-setup__foot {
   display: flex;
+  align-items: center;
   justify-content: flex-end;
   gap: 6px;
   padding: 8px 14px;

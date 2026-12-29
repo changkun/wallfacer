@@ -50,7 +50,7 @@ function choose(id: Entry) {
         :disabled="actions.busy(task)" @select="actions.run(task, 'review', { review: $event })"
       />
     </span>
-    <AppMenu v-if="menu.length" :items="menu" :label="folded ? 'Actions' : 'More actions'" :button-class="folded ? 'icon-btn' : 'icon-btn sm'" :disabled="actions.busy(task)" @select="choose" />
+    <AppMenu v-if="menu.length" :items="menu" label="More actions" :button-class="folded ? 'icon-btn' : 'icon-btn sm'" :disabled="actions.busy(task)" @select="choose" />
     <AtFoot v-if="first" as="step">
       <button type="button" class="btn actions__main" :class="{ ghost: replies.isBegun(task.id) }" :title="first.title" :disabled="actions.busy(task)" @click="actions.run(task, first.id)">
         <AppIcon :name="first.icon" :size="13" /> {{ first.label }}

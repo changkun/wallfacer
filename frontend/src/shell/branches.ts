@@ -4,9 +4,13 @@ import { defineStore } from 'pinia';
 import { computed, markRaw } from 'vue';
 import type { FolderGit } from '../api/types.gen';
 import { useSse } from '../lib/useSse';
+import { useShippingStore } from '../shipping/state';
 import { call } from '../stores/call';
 import { inWorkspace, useOpenWorkspaceStore } from '../stores/openWorkspace';
 import { useResource } from '../ui/resource';
+import { useWhileSeen } from '../ui/whileSeen';
+
+const EVERY_MS = 120_000;
 
 /** One in which a branch is checked out. */
 export type Repository = FolderGit & { branch: string };
@@ -27,8 +31,10 @@ export const useBranchesStore = defineStore('branches', () => {
     return steps.length ? `Commits to ${steps.join(' and ')}` : '';
   });
 
-  /** Follows them for as long as the caller is there. */
+  const { page: shipping } = useShippingStore();
+  /** Follows them, and the checks of those that work lands on, for as long as the caller is there. */
   function follow() {
+    useWhileSeen(shipping.reload, EVERY_MS);
     useSse({ url: () => inWorkspace('/git/stream'), listeners: { message: (data) => { folders.data.value = data as FolderGit[]; } } });
   }
   // Its parts are refs, which the store would take out.

@@ -119,7 +119,7 @@ const show = (task: string) => router.replace({ query: task === shown.value ? {}
       <NameFields v-model:name="draft.name" v-model:description="draft.description" placeholder="Workflow name" about="Description" />
     </template>
     <template v-if="slug" #actions>
-      <button v-if="builtin && !barIsTight" type="button" class="btn ghost" title="Built-in workflows cannot be edited" @click="emit('copy')">Duplicate</button>
+      <button v-if="builtin && !barIsTight" type="button" class="btn quiet" title="Built-in workflows cannot be edited" @click="emit('copy')">Duplicate</button>
       <BarMenu :items="menu" label="More actions" :disabled="deleting.busy() || choosing.busy()" @select="pick" />
     </template>
 

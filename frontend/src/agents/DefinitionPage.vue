@@ -33,8 +33,8 @@ function started(task: string) {
     <template v-if="$slots.name" #name><slot name="name" /></template>
     <!-- Save comes at the left of the others, so they stay where they are. -->
     <template #actions>
-      <button v-if="unsaved" type="button" class="btn" :disabled="saving" @click="emit('save')">{{ saving ? 'Saving…' : 'Save' }}</button>
-      <button v-if="workflow" type="button" class="btn ghost" :disabled="changed" :title="changed ? 'Save your changes first' : undefined" @click="trying = true">Try</button>
+      <button v-if="unsaved" type="button" class="btn sm" :disabled="saving" @click="emit('save')">{{ saving ? 'Saving…' : 'Save' }}</button>
+      <button v-if="workflow" type="button" class="btn quiet lead" :disabled="changed" :title="changed ? 'Save your changes first' : undefined" @click="trying = true">Try</button>
       <slot name="actions" />
     </template>
 

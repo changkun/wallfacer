@@ -4404,7 +4404,7 @@ export interface TaskCostEntry {
 
 /**
  * taskCounts says how many tasks of a workspace are at work and how many wait for
- * a person. A workspace without either is not mentioned.
+ * a person, which one that has failed does as well. A workspace without either is not mentioned.
  */
 export interface TaskCounts {
   /** its id */

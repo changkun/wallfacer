@@ -8,6 +8,7 @@ import { useSize } from '../lib/useSize';
 import MarkTile from '../ui/MarkTile.vue';
 import StateGlyph from '../ui/StateGlyph.vue';
 import { draw, HEIGHT, PERSON, TASK, type Box } from './drawing';
+import EndMark from './EndMark.vue';
 import { markOf } from './marks';
 import type { AgentState } from './run';
 import type { Coordination, Step } from './workflow';
@@ -58,7 +59,7 @@ function about(agent: string): string {
     <span v-for="back in drawing.backs" :key="back.from" class="drawing__back" :style="{ ...middle(back), maxWidth: `${back.room}px` }">at most {{ plural(back.atMost, 'time') }}</span>
 
     <template v-for="box in drawing.boxes" :key="box.id">
-      <div v-if="box.id === TASK || box.id === PERSON" class="node node--end" :style="place(box)">{{ box.id === TASK ? 'Task' : 'You' }}</div>
+      <div v-if="box.id === TASK || box.id === PERSON" class="node node--end" :style="place(box)"><EndMark :of="box.id === TASK ? 'task' : 'you'" /> {{ box.id === TASK ? 'Task' : 'You' }}</div>
       <div v-else class="node" :class="{ 'node--missing': !steps.get(box.id)?.name }" :style="place(box)" :title="steps.get(box.id)?.name || box.id">
         <MarkTile v-if="mark(box)" v-bind="mark(box)!" :size="30" />
         <span class="node__words" :class="{ 'node__words--beside': mark(box) }">
@@ -125,8 +126,10 @@ function about(agent: string): string {
   user-select: none;
 }
 .node--end {
+  flex-direction: column;
+  gap: 3px;
   border-color: transparent;
-  background: var(--bg-active);
+  background: none;
   color: var(--ink-2);
   font-size: var(--fs-sm);
 }

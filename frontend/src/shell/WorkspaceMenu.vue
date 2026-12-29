@@ -31,7 +31,7 @@ watch(open, (on) => {
   if (!on) return;
   void workspaces.list();
   void organizations.here.reload();
-});
+}, { immediate: true });
 watch(() => workspaces.activeId, (id, before) => {
   if (id && (before || !workspaces.workspaces.some((w) => w.id === id))) void workspaces.list();
 });

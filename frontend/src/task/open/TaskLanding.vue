@@ -18,7 +18,7 @@ const held = computed(() => heldFolders(props.task));
     <template v-if="stop">
       <MarkdownText :text="stop.text" />
       <details v-if="stop.detail">
-        <summary>Details</summary>
+        <summary>Output</summary>
         <pre tabindex="0">{{ stop.detail }}</pre>
       </details>
       <CommitChanges v-if="stop.uncommitted" :task="task" :uncommitted="stop.uncommitted" />
@@ -37,6 +37,7 @@ const held = computed(() => heldFolders(props.task));
 .landing summary {
   color: var(--ink-3);
   font-size: var(--fs-sm);
+  line-height: max(24px, var(--touch));
   cursor: pointer;
 }
 .landing pre {
