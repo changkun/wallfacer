@@ -131,7 +131,7 @@ function begin(e: MouseEvent, day: number) {
   color: var(--ink);
 }
 .week__day.today b {
-  border-radius: 11px;
+  border-radius: 50%;
   background: var(--accent);
   color: var(--bg);
 }
