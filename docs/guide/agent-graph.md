@@ -1,12 +1,12 @@
 # Agents and workflows
 
-An **agent** has instructions, a model, and a rule for what it does with files. A **workflow** says which agents work on a task, in which order, and who checks whom. Every task runs a workflow. The page **Agents** has a card for each of them. A press on a card opens it.
+An **agent** has instructions, a model, and a rule for what it does with files. A **workflow** says which agents work on a task, in which order, and who checks whom. Every task runs a workflow. The page **Agents** has all of them, and a press opens one.
 
 ![The page Agents](images/agents.png)
 
 The card of a workflow draws its steps: the agents from left to right, and you at the end. An arrow back means that an agent checks the work and can send it back. Below stand its last runs, each as [the state of its task](board.md#the-state-of-a-task).
 
-The card of an agent has an eye when it only reads files, and a pencil when it changes them. It also shows how often the agent has worked, and with what result.
+Your agents are listed below, with their last runs. **Read-only** and **No files** stand at those that may not change files.
 
 ## Your first own workflow
 
@@ -90,9 +90,9 @@ The quickest way is a template at the end of the page:
 
 A press opens a form with everything filled in. Change what you want, and press **Save**. The agent is yours then, and is not changed when the template is.
 
-To begin with nothing, press **New agent**. Write what the agent should be good at, for example "finds input that a change does not check", and press **Generate**. An agent writes the name, the description and the instructions. Read them, change what you want, and press **Save**. **Start from scratch** gives you the empty form.
+To begin with nothing, press **New agent**. Write under **Purpose** what the agent should be good at, for example "finds input that a change does not check", and press **Generate**. An agent writes the name, the description and the instructions. Read them, change what you want, and press **Save**. **Start from scratch** gives you the empty form.
 
-- **Icon** is the mark of the agent on its card and in the drawings.
+- **Icon** is the mark of the agent in the list and in the drawings.
 - **Instructions** come before the task. They can stay empty.
 - **File access** says what it does with them:
 

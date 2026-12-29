@@ -64,10 +64,13 @@ async function answer(yes: boolean) {
   return message;
 }
 
-test('workflows and the agents of the person are cards, and those that come with Wallfacer are not', async () => {
+/** What a press opens, in this part of the page. */
+const linksOf = (name: string) => [...section(name).querySelectorAll('li a')].map(wordsOf);
+
+test('all workflows and the agents of the person are there, and the agents that come with Wallfacer are not', async () => {
   await open();
   expect(cardsOf('Workflows')).toEqual(['Implement', 'Review twice', 'Team']);
-  expect(cardsOf('Your agents')).toEqual(['Pathfinder', 'Careful critic', 'Spare']);
+  expect(linksOf('Your agents')).toEqual(['Pathfinder', 'Careful critic', 'Spare']);
   expect(text()).not.toMatch(/review-twice|\bimpl\b|\bscout\b|opencode/);
 });
 
@@ -160,10 +163,18 @@ test('a copy of a workflow can be saved as it is', async () => {
   expect(server.sent('POST /api/flows')[0]).toMatchObject({ name: 'Implement (copy)' });
 });
 
+test('an agent that may not change files has a word for it', async () => {
+  await open('/agents', { 'GET /api/agents': [...AGENTS, agent('writer', 'Writer', { capabilities: ['workspace.write'] })] });
+  const row = (name: RegExp) => wordsOf(control(name, section('Your agents')).closest('li')!);
+  expect(row(/^Pathfinder/)).toContain('Read-only');
+  expect(row(/^Spare/)).toContain('No files');
+  expect(row(/^Writer/)).toBe('Writer');
+});
+
 test('a template that was used is not offered again', async () => {
   await open('/agents', { 'GET /api/agents': [...AGENTS, agent('bug-hunter', 'Bug hunter')] });
-  expect(cardsOf('Templates')).not.toContain('Bug hunter');
-  expect(cardsOf('Templates')).toContain('Reviewer');
+  expect(linksOf('Templates').join()).not.toContain('Bug hunter');
+  expect(linksOf('Templates')).toContain('Reviewer Reviews code changes');
 });
 
 test('without agents of their own a person sees where to begin', async () => {
@@ -302,6 +313,7 @@ test('a new workflow is put together on the drawing and saved under a short name
   await press('New workflow');
   expect(control('Save').title).toBe('Enter a name.');
   await fill(field('Name'), 'Scout first');
+  expect(wordsOf(drawing())).toContain('Add agent');
   await press('Add agent', drawing());
   await press(/^Pathfinder/, menu());
   // Before the first one.
@@ -313,7 +325,6 @@ test('a new workflow is put together on the drawing and saved under a short name
   expect(names(body)).toEqual(['critic', 'scout']);
   expect(router.currentRoute.value.path).toBe('/agents/workflow/scout-first');
 });
-  expect(wordsOf(drawing())).toContain('Add agent');
 
 test('the order changes with the agent that is chosen', async () => {
   const { server } = await open('/agents/workflow/review-twice');

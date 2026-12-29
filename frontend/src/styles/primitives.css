@@ -584,14 +584,6 @@ kbd.key {
 .pick__text:last-child {
   padding-bottom: 14px;
 }
-.pick__text--marked {
-  display: flex;
-  gap: 12px;
-}
-.pick__text--marked > div {
-  flex: 1;
-  min-width: 0;
-}
 .pick__text h3 {
   margin: 0;
   font-size: var(--fs-base);
@@ -617,16 +609,4 @@ kbd.key {
   padding: 8px 16px 12px;
   font-size: var(--fs-sm);
   color: var(--ink-3);
-}
-/* Below the text, beside the mark. */
-.pick__foot--marked {
-  min-height: 0;
-  padding-left: 64px;
-}
-.pick__corner {
-  position: relative; /* above the link, for its tooltips */
-  display: inline-flex;
-  align-items: center;
-  gap: 8px;
-  align-self: flex-start;
 }

@@ -11,7 +11,7 @@ import MarkdownField from '../ui/markdown/MarkdownField.vue';
 import PageFrame from '../ui/PageFrame.vue';
 import { drafted, newAgent, type AgentForm } from './agentForm';
 import AgentEditor from './AgentEditor.vue';
-import TemplateCards from './TemplateCards.vue';
+import TemplateList from './TemplateList.vue';
 import { formOfTemplate, type Template } from './templates';
 
 const props = defineProps<{ taken: ReadonlySet<string>; template?: Template }>();
@@ -40,7 +40,8 @@ function byHand() {
 <template>
   <AgentEditor v-if="start" :start="start" :written="written" :taken="taken" @saved="emit('saved', $event)" />
   <PageFrame v-else title="New agent">
-    <MarkdownField v-model="purpose" :rows="4" label="Purpose" placeholder="Describe the agent, such as: finds input that is not validated" />
+    <h2 class="new-agent__label">Purpose</h2>
+    <MarkdownField v-model="purpose" :rows="4" label="Purpose" placeholder="Finds input that is not validated" />
     <p v-if="writing.error.value" class="new-agent__error" role="alert">{{ writing.error.value }}</p>
     <div class="new-agent__ways">
       <button type="button" class="btn" :disabled="!purpose.trim() || writing.busy()" @click="writing.run()">
@@ -48,11 +49,17 @@ function byHand() {
       </button>
       <button type="button" class="btn quiet" :disabled="writing.busy()" @click="byHand">Start from scratch</button>
     </div>
-    <TemplateCards class="new-agent__templates" />
+    <TemplateList class="new-agent__templates" />
   </PageFrame>
 </template>
 
 <style scoped>
+.new-agent__label {
+  margin: 0 0 6px;
+  font-size: var(--fs-sm);
+  font-weight: var(--fw-medium);
+  color: var(--ink-2);
+}
 .new-agent__error {
   margin: 12px 0 0;
   font-size: var(--fs-base);
