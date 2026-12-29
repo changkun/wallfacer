@@ -9,6 +9,7 @@ import AppMenu, { type MenuItem } from '../../ui/AppMenu.vue';
 import AtFoot from '../../ui/AtFoot.vue';
 import { RARE, mainActionFor, useTaskActions, type TaskAction } from '../actions';
 import { useOpenPull } from './openPull';
+import { useReplyStore } from './reply';
 
 const props = defineProps<{ task: TaskRecord; /** All of them are in one menu. */ folded?: boolean }>();
 
@@ -19,6 +20,8 @@ const frequent = computed(() => offered.value.filter((a) => a !== main.value && 
 // Alone, they need no menu.
 const buttons = computed(() => (props.folded ? [] : main.value || frequent.value.length ? frequent.value : offered.value));
 const named = (id: TaskAction) => ({ id, ...actions.named(props.task, id) });
+// While something is written, Send is what the screen is for.
+const replies = useReplyStore();
 const first = computed(() => main.value && named(main.value));
 
 const { entry: pull } = useOpenPull(() => props.task);
@@ -49,7 +52,7 @@ function choose(id: Entry) {
     </span>
     <AppMenu v-if="menu.length" :items="menu" :label="folded ? 'Actions' : 'More actions'" :button-class="folded ? 'icon-btn' : 'icon-btn sm'" :disabled="actions.busy(task)" @select="choose" />
     <AtFoot v-if="first" as="step">
-      <button type="button" class="btn actions__main" :title="first.title" :disabled="actions.busy(task)" @click="actions.run(task, first.id)">
+      <button type="button" class="btn actions__main" :class="{ ghost: replies.isBegun(task.id) }" :title="first.title" :disabled="actions.busy(task)" @click="actions.run(task, first.id)">
         <AppIcon :name="first.icon" :size="13" /> {{ first.label }}
       </button>
     </AtFoot>

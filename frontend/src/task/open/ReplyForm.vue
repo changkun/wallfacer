@@ -43,7 +43,7 @@ const open = computed(() => used.value || !!text.value || files.value.length > 0
 const problem = computed(() => {
   if (!isRead.value) return 'This task was cancelled. Retry it to send messages.';
   if (field.value?.problem) return field.value.problem;
-  return text.value.trim() || files.value.length || comments.value.length ? '' : 'Enter a message.';
+  return replies.isBegun(props.task.id) ? '' : 'Enter a message.';
 });
 // Work that has landed is not changed by a message; what the agent does next lands after it.
 const placeholder = computed(() => (props.task.status === 'done' ? 'Ask for more changes' : 'Reply to the agent'));
@@ -64,7 +64,7 @@ function onKeydown(e: KeyboardEvent) {
   <div class="reply" @focusin="used = true" @keydown="onKeydown">
     <UnreadMessages :task="task" @edit="field?.focus()" />
     <FilesField ref="field" v-model="text" v-model:files="files" :of="task.id" :rows="2" :line="!open" :sources="[fileSource, answerTexts]" label="Message to the agent" :placeholder="placeholder">
-      <SendButton v-if="open || comments.length" class="reply__send" :label="verb" :disabled="!!problem" :busy="sending.busy()" :title="problem || hint('submit')" @click="send">
+      <SendButton v-if="open || !problem" class="reply__send" :label="verb" :disabled="!!problem" :busy="sending.busy()" :title="problem || hint('submit')" @click="send">
         <AppIcon name="send" :size="12" /> {{ sending.busy() ? 'Sending…' : verb }}
       </SendButton>
     </FilesField>

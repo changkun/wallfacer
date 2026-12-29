@@ -3,6 +3,7 @@ import type { TaskRecord } from '../../api/types';
 import { control, press, Refusal, serve, settle, show, stores, textsIn, type Answers } from '../../../tests/page';
 import { aTask } from '../../../tests/task';
 import { useToastStore } from '../../ui/toast';
+import { useReplyStore } from './reply';
 import TaskActions from './TaskActions.vue';
 
 const NONE = { repositories: [{ repository: 'o/r', branch: 'task/1', pull_request: null, unknown: false }], offered: true };
@@ -17,6 +18,15 @@ async function open<Call extends string = never>(answers?: Answers<Call>, task: 
   return { server, router };
 }
 const entries = () => [...document.querySelectorAll('[role="menuitem"]')].map(textsIn);
+
+test('the main step is dark until something is written, which is sent first', async () => {
+  await open();
+  const isDark = () => !control('Merge').classList.contains('ghost');
+  expect(isDark()).toBe(true);
+  useReplyStore().write('t1', 'Shorter, please');
+  await settle();
+  expect(isDark()).toBe(false);
+});
 
 test('work is accepted for a pull request', async () => {
   const { server } = await open({ 'POST /tasks/t1/done': {} });
