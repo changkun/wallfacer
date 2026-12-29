@@ -4789,6 +4789,16 @@ export interface ToldTask {
   works: boolean;
 }
 
+/** A TouchedFile is a file as a task left it: nobody has changed it since. */
+export interface TouchedFile {
+  /** as the workspace has it */
+  folder: string;
+  /** from the folder, with "/" */
+  path: string;
+  at: string;
+  task: ShippingTask;
+}
+
 /** TurnUsageRecord captures token consumption and stop reason for a single agent turn. */
 export interface TurnUsageRecord {
   turn: number;

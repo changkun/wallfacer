@@ -398,6 +398,11 @@ var Routes = []Route{
 	// --- Pages ---
 
 	{
+		Method: http.MethodGet, Pattern: InWorkspace + "/files/touched", Name: "ListTouchedFiles",
+		Description: "The files of the workspace whose newest change is the work of a task that the person can open, the newest first and at most 200. A file that was changed after the task is not among them.",
+		Tags:        []string{"files"},
+	},
+	{
 		Method: http.MethodGet, Pattern: InWorkspace + "/pages", Name: "ListPages",
 		Description: "The web pages and pictures of the workspace that a browser can show, the one that changed last first.",
 		Tags:        []string{"files"},

@@ -177,6 +177,7 @@ import type {
   TeamRules,
   TitlesStarted,
   ToldTask,
+  TouchedFile,
   TurnUsageRecord,
   WaitingComputer,
   WorkflowRuns,
@@ -692,6 +693,10 @@ export interface Routes {
   /** Have this computer leave an organization. Its workspaces stay here. */
   'DELETE /api/organizations/{organization}': {
     answer: OrganizationLeft;
+  };
+  /** The files of the workspace whose newest change is the work of a task that the person can open, the newest first and at most 200. A file that was changed after the task is not among them. */
+  'GET /files/touched': {
+    answer: TouchedFile[];
   };
   /** The web pages and pictures of the workspace that a browser can show, the one that changed last first. */
   'GET /pages': {

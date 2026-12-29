@@ -15,7 +15,7 @@ export type {
   SlackConnection, SpanResult, SpecGroup, SpecHeader, SpecIndex, SpecNode, SpecProgress, SpecRefusal,
   SpecStaleCandidate, SpecStatus, SpecTree, SpeechSettings, Storage, StoredCopy, Task, TaskCounts, TaskEvent,
   TaskEventsPage, TaskPage, TaskPromptEntry, TaskRecord, TaskStatus, TaskUsage, TeamBoardHere, TeamBoardNews,
-  TeamBoardState, TeamPerson, TeamRules, TeamWorkspace, TeamWorkspaceGone, TurnUsageRecord, WaitingChatMessage,
+  TeamBoardState, TeamPerson, TeamRules, TeamWorkspace, TeamWorkspaceGone, TouchedFile, TurnUsageRecord, WaitingChatMessage,
   Workspace, WorkspaceList, WorkspaceState,
 } from './types.gen';
 import type { BoardTaskDetail } from './types.gen';
