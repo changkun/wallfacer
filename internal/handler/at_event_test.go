@@ -158,7 +158,7 @@ func TestAtEvent_NotesAndWriteUp(t *testing.T) {
 	if n.WriteUp.State != notes.Written || !slices.Equal(n.People, []string{"Anna", "Bob"}) || !n.Proposals[0].Found {
 		t.Errorf("the note is %+v", n)
 	}
-	wantTexts(t, told(), "Planning: The note is written up, with 1 thing to decide /notes/"+n.ID)
+	wantTexts(t, told(), "Planning: The note is written up, with 1 proposal /notes/"+n.ID)
 	a.happens(t, calendar.Step{Action: calendar.WriteUp, Event: e})
 	wantTexts(t, told())
 }
@@ -187,7 +187,7 @@ func TestAtEvent_WriteUpWaitsForTheSound(t *testing.T) {
 	if n = a.readNote(t, n.ID); n.WriteUp.State != notes.Written || !strings.Contains(n.Text, "It was short.") {
 		t.Errorf("after it, the note is %+v", n)
 	}
-	wantTexts(t, told(), "Planning: The note is written up, with 1 thing to decide /notes/"+n.ID)
+	wantTexts(t, told(), "Planning: The note is written up, with 1 proposal /notes/"+n.ID)
 
 	// What is recorded later is written up as well, and the event ends without a second write-up.
 	a.record(t, n.ID, speechtest.Tone(400, time.Second))
@@ -226,7 +226,7 @@ func TestAtEvent_WriteUpOfSoundThatFails(t *testing.T) {
 	if n = a.readNote(t, n.ID); n.WriteUp.State != notes.Written {
 		t.Errorf("the write-up is %+v", n.WriteUp)
 	}
-	wantTexts(t, told(), "Planning: The note is written up, with 1 thing to decide /notes/"+n.ID)
+	wantTexts(t, told(), "Planning: The note is written up, with 1 proposal /notes/"+n.ID)
 
 	n = a.noteOf(t, second)
 	wantReply(t, a.do(http.MethodDelete, "/notes/"+n.ID+"/sound", ""), http.StatusOK, "")

@@ -982,6 +982,8 @@ export interface DayItem {
   path: string;
   /** since when */
   at: string;
+  /** Task is the one that waits, with which the console says why as it does on the board. */
+  task?: Task;
 }
 
 /** DayStat holds usage totals for a single calendar day. */

@@ -91,7 +91,10 @@ func TestDay(t *testing.T) {
 		wantItems(t, "what waits", d.Waiting,
 			"waits since yesterday:  /board?task="+waits.String()+" "+website.ws+" 2 01:00",
 			"failed today: The task failed /board?task="+failed.String()+" "+parser.ws+" 3 01:00")
-		wantItems(t, "what is to decide", d.ToDecide, "Planning: 2 things to decide /notes/"+n.ID+" "+website.ws+" 3 01:00")
+		if w := d.Waiting; len(w) != 2 || w[0].Task == nil || w[0].Task.ID != waits || w[1].Task == nil || w[1].Task.Status != store.TaskStatusFailed {
+			t.Errorf("the tasks that wait are %+v", w)
+		}
+		wantItems(t, "what is to decide", d.ToDecide, "Planning: 2 proposals /notes/"+n.ID+" "+website.ws+" 3 01:00")
 		wantItems(t, "what has landed", d.Landed, "landed yesterday:  /board?task="+landed.String()+" "+parser.ws+" 2 01:00")
 		if len(d.Unread) != 0 {
 			t.Errorf("%v could not be read", d.Unread)

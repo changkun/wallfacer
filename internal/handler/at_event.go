@@ -125,7 +125,7 @@ func writtenUp(n notes.Note) string {
 	if open == 0 {
 		return "The note is written up"
 	}
-	return "The note is written up, with " + thingsToDecide(open)
+	return "The note is written up, with " + proposals(open)
 }
 
 // startPlanned makes the task of a plan. Its date is now, so it starts as soon as there
