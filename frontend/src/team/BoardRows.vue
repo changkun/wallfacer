@@ -35,7 +35,7 @@ function rename() {
 async function handOn(to: string) {
   if (to === view.value.board.owner) return;
   const sure = await dialog.confirm({
-    title: `Transfer the board to ${titleOf(view.value, to)}?`, message: 'They can then rename and delete it, and you no longer can.', confirmLabel: 'Transfer board',
+    title: `Transfer board to ${titleOf(view.value, to)}?`, message: 'They can then rename and delete it, and you no longer can.', confirmLabel: 'Transfer',
   });
   if (sure) await changing.run({ owner: to });
 }
@@ -45,7 +45,7 @@ async function takeDown() {
   const sure = await dialog.confirm({
     title: `Delete ${view.value.board.name}?`,
     message: 'The board, its unassigned tasks and all messages are deleted for everyone. Assigned tasks stay on the computer of their assignee.',
-    confirmLabel: 'Delete board', danger: true,
+    confirmLabel: 'Delete', danger: true,
   });
   if (sure) await taking.run();
 }
@@ -75,7 +75,7 @@ async function takeDown() {
   </div>
   <div class="row">
     <span class="row-main">
-      <span class="row-title">Members who can read {{ repositories }}</span>
+      <span class="row-title" :title="`Can read ${repositories}`">Members</span>
       <ul class="board-rows__people">
         <li v-for="p in see" :key="p.id"><PersonMark :name="p.name" :picture="p.picture" :size="18" /> {{ titleOf(view, p.id) }}</li>
       </ul>
