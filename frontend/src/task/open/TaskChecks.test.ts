@@ -160,13 +160,6 @@ test('nothing is sent while the agent works, and one that could not run is run a
   expect(() => control('Fix')).toThrow();
 });
 
-test('the question of the agent stands first, with all that it says about it', async () => {
-  const result = 'It prints the week.\n\n**A question:** the running entry counts too. Shall I leave it out?\n\n- Leave it out\n- Keep it';
-  await open({ requirements: [NONE] }, { result });
-  expect(textsIn(line(/A question/))).toBe('A question: the running entry counts too. Shall I leave it out? Leave it out Keep it Reply');
-  expect(rows()).toHaveLength(2);
-});
-
 const STOP = { problem: 'refused' as const, text: 'The remote of tally does not take the push to main.', detail: 'remote: main is protected' };
 const stopped = (stop: LandingStop): Partial<TaskRecord> => ({ session_id: 's', landing: { accepted_at: '', stop } });
 

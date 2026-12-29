@@ -801,11 +801,15 @@ describe('the overview', () => {
     expect(document.querySelector('.overview__result')!.textContent).toContain('The work');
   });
 
-  it('has the question of the agent once, among what is open, and Reply leads to the field', async () => {
-    const result = 'It greets.\n\nShall I also greet the others?';
-    await open({ result }, { 'GET /tasks/t1/events': historyOf([event('output', { result })]) });
+  it('has the question of the agent once, with all that it says about it, before everything else, and Reply leads to the field', async () => {
+    const result = 'It greets.\n\n**A question:** there are others. Shall I also greet the others?\n\n- All of them\n- Nobody';
+    await open({ result, hooks: [REVIEW] }, { 'GET /tasks/t1/events': historyOf([event('output', { result })]) });
     expect(says().split('Shall I also greet')).toHaveLength(2);
     expect(wordsOf(document.querySelector('.overview__result')!)).toBe('It greets.');
+    const question = document.querySelector('[aria-label="Question"]')!;
+    expect(textsIn(question)).toBe('A question: there are others. Shall I also greet the others? All of them Nobody Reply');
+    expect(question.compareDocumentPosition(document.querySelector('h3')!) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect([...document.querySelectorAll('[aria-label="Open"] .check')].map(textsIn)).toEqual(['Review 1 problem']);
     await press('Reply');
     expect(document.querySelector('[aria-label="Message to the agent"]')!.contains(document.activeElement)).toBe(true);
   });
@@ -993,6 +997,12 @@ describe('on a phone', () => {
     expect(fieldAtFoot()).toBe(field('Message to the agent'));
     await press(/^Not this word/);
     expect(textIn(fieldAtFoot()!)).toBe('Not this word');
+  });
+
+  it('has the question of the agent without a button, since the field is at the foot already', async () => {
+    await open({ result: 'Shall I also greet the others?' });
+    expect(textsIn(document.querySelector('[aria-label="Question"]')!)).toBe('Shall I also greet the others?');
+    expect(fieldAtFoot()).toBe(field('Message to the agent'));
   });
 
   it('answers the team when somebody asks for that', async () => {

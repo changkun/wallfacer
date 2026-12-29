@@ -40,7 +40,7 @@ const textOf = (selector: string) => textsIn(document.querySelector(selector) ??
 const steps = () => [textOf('#card .task-card__step'), textOf('.actions__main')];
 /** The buttons of the page beside its main one. */
 const others = () => [...document.querySelectorAll('[aria-label="Actions"] button:not(.icon-btn, .actions__main)')].map(textsIn);
-const lines = () => [...document.querySelectorAll('[aria-label="Open"] > li')].map(textsIn);
+const lines = () => [...document.querySelectorAll('[aria-label="Question"], [aria-label="Open"] > li')].map(textsIn);
 async function inMenu(name: string) {
   await press(name);
   const entries = [...document.querySelectorAll('[role="menuitem"]')].map(textsIn);
