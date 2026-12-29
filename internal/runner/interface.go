@@ -77,7 +77,6 @@ type Interface interface {
 	// Title & oversight generation.
 	GenerateTitleBackground(taskID uuid.UUID, prompt string)
 	GenerateOversightBackground(taskID uuid.UUID)
-	GenerateBoardManifest(workspaceKey string, selfTaskID uuid.UUID, mountWorktrees bool) (*BoardManifest, error)
 
 	// Commit-message generation (task-free flavor). Used by callers that do
 	// not have a task ID in scope, e.g. the plan commit pipeline.

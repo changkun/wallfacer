@@ -13,7 +13,6 @@ import type {
   BatchTaskInput,
   BinaryFile,
   BoardFile,
-  BoardManifestResponse,
   BoardOwnerStep,
   BoardTask,
   BoardTaskDetail,
@@ -199,14 +198,6 @@ export interface Routes {
   /** Live server internals: pending goroutines, memory, task states, containers. */
   'GET /api/debug/runtime': {
     answer: RuntimeStatusResponse;
-  };
-  /** Board manifest as seen by a hypothetical new task (no self-task, no worktree mounts). */
-  'GET /debug/board': {
-    answer: BoardManifestResponse;
-  };
-  /** Board manifest as it appeared to a specific task (is_self=true, MountWorktrees applied). */
-  'GET /tasks/{id}/board': {
-    answer: BoardManifestResponse;
   };
   /** File listing for @ mention autocomplete. */
   'GET /files': {

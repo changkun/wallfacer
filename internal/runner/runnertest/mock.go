@@ -336,11 +336,6 @@ func (m *MockRunner) GenerateTitleBackground(taskID uuid.UUID, _ string) {
 // GenerateOversightBackground is a no-op in the mock.
 func (m *MockRunner) GenerateOversightBackground(_ uuid.UUID) {}
 
-// GenerateBoardManifest returns an empty manifest in the mock.
-func (m *MockRunner) GenerateBoardManifest(_ string, _ uuid.UUID, _ bool) (*runner.BoardManifest, error) {
-	return &runner.BoardManifest{}, nil
-}
-
 // Programs are the places of programs that are on this computer and that no test starts:
 // those of the harnesses, and of all of them when none is named.
 func Programs(ids ...harness.ID) harness.Binaries {

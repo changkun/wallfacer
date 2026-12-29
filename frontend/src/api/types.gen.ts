@@ -383,26 +383,6 @@ export interface BoardFile extends AttachedFile {
   missing?: boolean;
 }
 
-/**
- * BoardManifest is the JSON structure written to board.json for each agent
- * that works on a task. It shows the agent the other tasks of its project.
- */
-export interface BoardManifest {
-  generated_at: string;
-  self_task_id: string;
-  tasks: BoardTaskForAgent[];
-  /** Elsewhere are the open tasks of the other projects. */
-  other_projects?: ElsewhereTask[];
-}
-
-/** boardManifestResponse is the JSON envelope returned by the board manifest endpoints. */
-export interface BoardManifestResponse {
-  manifest: BoardManifest | null;
-  size_bytes: number;
-  /** true when indented JSON exceeds 64 KB */
-  size_warn: boolean;
-}
-
 /** A Message is what somebody says about a task. */
 export interface BoardMessage {
   text: string;
@@ -1231,13 +1211,6 @@ export interface EditableEvent {
    * keeps that way when it is changed.
    */
   other_repeat?: boolean;
-}
-
-/** ElsewhereTask is all that an agent sees of a task in another project: to whom it can write. */
-export interface ElsewhereTask {
-  short_id: string;
-  title: string;
-  project: string;
 }
 
 /**

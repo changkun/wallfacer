@@ -58,16 +58,6 @@ var Routes = []Route{
 		Description: "Live server internals: pending goroutines, memory, task states, containers.",
 		Tags:        []string{"debug"},
 	},
-	{
-		Method: http.MethodGet, Pattern: InWorkspace + "/debug/board", Name: "BoardManifest",
-		Description: "Board manifest as seen by a hypothetical new task (no self-task, no worktree mounts).",
-		Tags:        []string{"debug"},
-	},
-	{
-		Method: http.MethodGet, Pattern: InWorkspace + "/tasks/{id}/board", Name: "TaskBoardManifest",
-		Description: "Board manifest as it appeared to a specific task (is_self=true, MountWorktrees applied).",
-		Tags:        []string{"tasks", "debug"},
-	},
 
 	// --- File listing ---
 

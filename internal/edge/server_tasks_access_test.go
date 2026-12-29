@@ -76,7 +76,7 @@ func TestRoutes_TasksOfAnotherPerson(t *testing.T) {
 	routine := create(store.TaskCreateOptions{
 		Prompt: "a secret routine", CreatedBy: "alice", Kind: store.TaskKindRoutine, RoutineIntervalSeconds: 3600, RoutineEnabled: true,
 	})
-	mine := create(store.TaskCreateOptions{Prompt: "my own plan", CreatedBy: "bob"})
+	create(store.TaskCreateOptions{Prompt: "my own plan", CreatedBy: "bob"})
 
 	must(os.MkdirAll(filepath.Join(dir, "worktrees", waiting.String()), 0o755))
 	r := runner.NewRunner(s, runner.RunnerConfig{EnvFile: filepath.Join(dir, ".env"), WorktreesDir: filepath.Join(dir, "worktrees")})
@@ -101,7 +101,6 @@ func TestRoutes_TasksOfAnotherPerson(t *testing.T) {
 		"Health":              {holds: waiting.String()},
 		"GetSpanStats":        {holds: "secret_phase"},
 		"GetRuntimeStatus":    {holds: "run:" + waiting.String()[:8]},
-		"BoardManifest":       {holds: waiting.String()},
 		"GetStorage":          {holds: waiting.String()},
 		"ExplorerTaskPrompts": {holds: routine.String()},
 	}
@@ -171,11 +170,6 @@ func TestRoutes_TasksOfAnotherPerson(t *testing.T) {
 				}
 			}
 		}
-	}
-
-	// The board of a task holds what its caller may see.
-	if got := ask("bob", http.MethodGet, apicontract.InWorkspace+"/tasks/"+mine.String()+"/board", "").Body.String(); strings.Contains(got, "secret") || !strings.Contains(got, mine.String()) {
-		t.Errorf("the board of the own task is %s", got)
 	}
 
 	// Whoever is not signed in uses this computer, and the health hides nothing

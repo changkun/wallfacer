@@ -13,12 +13,9 @@ import (
 	"sync"
 	"time"
 
-	"github.com/google/uuid"
-
 	"latere.ai/x/wallfacer/internal/analytics"
 	"latere.ai/x/wallfacer/internal/logger"
 	"latere.ai/x/wallfacer/internal/reply"
-	"latere.ai/x/wallfacer/internal/runner"
 	"latere.ai/x/wallfacer/internal/store"
 
 	"latere.ai/x/wallfacer/internal/pkg/jsonopt"
@@ -112,53 +109,6 @@ func percentileIndex(n, pct int) int {
 		idx = 0
 	}
 	return idx
-}
-
-// boardManifestResponse is the JSON envelope returned by the board manifest endpoints.
-type boardManifestResponse struct {
-	Manifest  *runner.BoardManifest `json:"manifest"`
-	SizeBytes int                   `json:"size_bytes"`
-	SizeWarn  bool                  `json:"size_warn"` // true when indented JSON exceeds 64 KB
-}
-
-var failTaskBoard = newFailure(http.StatusInternalServerError, "task_board_unreadable",
-	"The board could not be read. See the server log.")
-
-// BoardManifest returns the board as a task that starts now would see it.
-func (b *Board) BoardManifest(w http.ResponseWriter, r *http.Request) {
-	b.answerBoard(w, r, uuid.Nil, false)
-}
-
-// TaskBoardManifest returns the board as the task sees it, with its own entry
-// marked and, when it is set to, with the worktrees of the others. What the
-// caller may not see is left out.
-func (b *Board) TaskBoardManifest(w http.ResponseWriter, r *http.Request, id uuid.UUID) {
-	s := b.store
-	task, err := s.GetTask(r.Context(), id)
-	if err != nil {
-		fail(w, r, failTaskNotFound, nil)
-		return
-	}
-	b.answerBoard(w, r, id, task.MountWorktrees)
-}
-
-func (b *Board) answerBoard(w http.ResponseWriter, r *http.Request, self uuid.UUID, worktrees bool) {
-	manifest, err := b.runner.GenerateBoardManifest(b.key, self, worktrees)
-	if err != nil {
-		fail(w, r, failTaskBoard, err)
-		return
-	}
-	if caller := principalFromRequest(r); caller != nil {
-		seen := b.namedTasks(r)
-		manifest.Tasks = slices.DeleteFunc(manifest.Tasks, func(t runner.BoardTask) bool { return !seen.has(t.ID) })
-	}
-	size, _ := json.Marshal(manifest, jsonopt.Write, jsonopt.Indent)
-	const maxBytes = 64 * 1024
-	reply.JSON(w, http.StatusOK, boardManifestResponse{
-		Manifest:  manifest,
-		SizeBytes: len(size),
-		SizeWarn:  len(size) > maxBytes,
-	})
 }
 
 // GetSpanStats aggregates span timing data across the tasks that the caller may see (including archived)

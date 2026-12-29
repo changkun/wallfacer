@@ -255,13 +255,11 @@ func (e *Edge) ownEndpoints() map[string]endpoint {
 func coreEndpoints(h *handler.Handler, all http.Handler, docs *handler.Docs) map[string]endpoint {
 	return map[string]endpoint{
 		// Debug & monitoring.
-		"Health":            {serve: h.Health},
-		"GetSpanStats":      {board: (*handler.Board).GetSpanStats},
-		"GetRuntimeStatus":  {serve: h.GetRuntimeStatus},
-		"GetStorage":        {serve: h.GetStorage},
-		"FreeStorage":       {serve: h.FreeStorage},
-		"BoardManifest":     {board: (*handler.Board).BoardManifest},
-		"TaskBoardManifest": {board: handler.WithTask((*handler.Board).TaskBoardManifest)},
+		"Health":           {serve: h.Health},
+		"GetSpanStats":     {board: (*handler.Board).GetSpanStats},
+		"GetRuntimeStatus": {serve: h.GetRuntimeStatus},
+		"GetStorage":       {serve: h.GetStorage},
+		"FreeStorage":      {serve: h.FreeStorage},
 
 		// File listing.
 		"GetFiles": {board: (*handler.Board).GetFiles},

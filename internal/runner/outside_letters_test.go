@@ -525,7 +525,7 @@ func TestEdge_TheBoardOfSeveralFolders(t *testing.T) {
 	if siblings := readFile(filepath.Join(b.taskDir(task), "sibling_worktrees.json")); !strings.Contains(siblings, shortID(other)) {
 		t.Errorf("the list of worktrees is %s", siblings)
 	}
-	m, err := b.GenerateBoardManifest("", task.ID, true)
+	m, err := b.BoardOf(task.ID)
 	if err != nil {
 		t.Fatal(err)
 	}

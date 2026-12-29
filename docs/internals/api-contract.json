@@ -1,6 +1,6 @@
 {
   "generated_from": "internal/apicontract/routes.go",
-  "route_count": 295,
+  "route_count": 293,
   "routes": [
     {
       "method": "GET",
@@ -26,25 +26,6 @@
       "name": "GetRuntimeStatus",
       "description": "Live server internals: pending goroutines, memory, task states, containers.",
       "tags": [
-        "debug"
-      ]
-    },
-    {
-      "method": "GET",
-      "pattern": "/api/o/{org}/w/{workspace}/debug/board",
-      "name": "BoardManifest",
-      "description": "Board manifest as seen by a hypothetical new task (no self-task, no worktree mounts).",
-      "tags": [
-        "debug"
-      ]
-    },
-    {
-      "method": "GET",
-      "pattern": "/api/o/{org}/w/{workspace}/tasks/{id}/board",
-      "name": "TaskBoardManifest",
-      "description": "Board manifest as it appeared to a specific task (is_self=true, MountWorktrees applied).",
-      "tags": [
-        "tasks",
         "debug"
       ]
     },

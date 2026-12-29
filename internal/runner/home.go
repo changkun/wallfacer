@@ -87,20 +87,6 @@ func (r *Runner) homeOf(taskID uuid.UUID) home {
 	return home{store: store.None()}
 }
 
-// homeAt returns the open workspace with this data key, or one like that of an
-// unknown task.
-func (r *Runner) homeAt(key string) home {
-	if r.workspaceManager == nil {
-		return r.fixed
-	}
-	for _, h := range r.homes() {
-		if h.key == key {
-			return h
-		}
-	}
-	return home{store: store.None()}
-}
-
 // taskStore returns the store that holds the task.
 func (r *Runner) taskStore(taskID uuid.UUID) *store.Store {
 	return r.homeOf(taskID).store
