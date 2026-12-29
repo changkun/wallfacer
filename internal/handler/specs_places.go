@@ -27,6 +27,11 @@ func (b *Board) readySpecPlaces(ctx context.Context) []spec.Place {
 	return places
 }
 
+// keepsSpecs reports whether the specs of a folder are in the app, where nobody else has them.
+func (b *Board) keepsSpecs(folder string) bool {
+	return slices.ContainsFunc(b.specPlaces(), func(p spec.Place) bool { return p.Folder == folder && p.Outside() })
+}
+
 // findSpec returns the spec of a folder with this path.
 func (b *Board) findSpec(folder, path string) (spec.File, bool) {
 	places := b.specPlaces()
