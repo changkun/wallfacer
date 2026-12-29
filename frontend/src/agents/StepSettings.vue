@@ -110,6 +110,10 @@ const canMove = (by: -1 | 1) => !!beside.value.length || !stages.value.at(by < 0
 .step > .step__of {
   padding-left: 64px;
 }
+/* The last words end where the switches do. */
+.step__tools .btn:last-child {
+  margin-right: calc(-1 * var(--beside));
+}
 @media (max-width: 720px) {
   .step > .row {
     padding-left: 14px;
