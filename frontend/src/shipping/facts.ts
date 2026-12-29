@@ -29,6 +29,9 @@ export const PROBLEM: Record<ShippingProblem, string> = {
   not_read: 'The repository could not be read.',
 };
 
+/** What the button does that gives a pull request back to the agent of its task. */
+export const TELLS = 'Sends the failed checks and the review comments to the agent';
+
 const all = (c: CheckCounts) => c.passed + c.failed + c.running + c.no_result;
 
 /** "Anna", "Anna and Bob", "Anna and 2 others" */

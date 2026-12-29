@@ -7,22 +7,20 @@ import (
 	"sync"
 	"time"
 
-	"github.com/google/uuid"
 	"latere.ai/x/pkg/circuitbreaker"
 )
 
 // watcherBreaker stops one watcher after repeated failures and lets it try again
 // after a while. The other watchers go on.
 //
-// It wraps the generic [circuitbreaker.BackoffBreaker] and adds domain-specific
-// metadata (last failure reason and task ID) for health reporting.
+// It wraps the generic [circuitbreaker.BackoffBreaker] and adds the reason of the
+// last failure for health reporting.
 type watcherBreaker struct {
 	breaker *circuitbreaker.BackoffBreaker
 	// changed is called when the watcher begins or ends a pause.
 	changed    func()
 	mu         sync.Mutex
 	lastReason string
-	lastTaskID *uuid.UUID
 }
 
 // newWatcherBreaker creates a watcherBreaker with default backoff configuration.
@@ -38,28 +36,21 @@ func (wb *watcherBreaker) isOpen() bool {
 	return wb.breaker.IsOpen()
 }
 
-// recordFailure records a failure with metadata for health reporting and
-// delegates to the underlying backoff breaker. Returns the new failure count.
-func (wb *watcherBreaker) recordFailure(taskID *uuid.UUID, reason string) int {
+// recordFailure records a failure and its reason for health reporting, and
+// delegates to the underlying backoff breaker.
+func (wb *watcherBreaker) recordFailure(reason string) {
 	wb.mu.Lock()
 	wb.lastReason = reason
-	if taskID != nil {
-		cp := *taskID
-		wb.lastTaskID = &cp
-	} else {
-		wb.lastTaskID = nil
-	}
 	wb.mu.Unlock()
-	failures := wb.breaker.RecordFailure()
+	wb.breaker.RecordFailure()
 	wb.changed()
 	// A pause ends without anybody doing anything.
 	if ends, paused := wb.breaker.RetryAt(); paused {
 		time.AfterFunc(time.Until(ends), wb.changed)
 	}
-	return failures
 }
 
-// recordSuccess resets the failure state and clears the last failure metadata.
+// recordSuccess resets the failure state and clears the reason.
 func (wb *watcherBreaker) recordSuccess() {
 	if wb.breaker.Failures() > 0 {
 		defer wb.changed()
@@ -67,7 +58,6 @@ func (wb *watcherBreaker) recordSuccess() {
 	wb.breaker.RecordSuccess()
 	wb.mu.Lock()
 	wb.lastReason = ""
-	wb.lastTaskID = nil
 	wb.mu.Unlock()
 }
 

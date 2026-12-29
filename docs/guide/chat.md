@@ -10,7 +10,7 @@ A chat goes on when you leave the page, and every place shows the same messages.
 
 ## Beginning
 
-Below the field of a new chat are your tasks: under **Waiting for you** those that go no further without you, the one that waits longest first, and under **Running** those that agents work on. A press opens one. While there are none, up to four ways to begin are there that fit your project: a review of your changes when there are some that are not committed, an explanation of the project while nobody has asked anything, a bug, what to do next, or a new spec. In a folder without code it is **Start a new project**. When the chat is about a spec, the ways fit the state of the spec. One press sends the question. **New spec** waits for your words: write what should be built, or press **×** beside **New spec** to write something else. The ways to begin are gone while there is text in the field.
+Below the field of a new chat are your tasks: under **Waiting** those that go no further without you, the one that waits longest first, and under **Running** those that agents work on. A press opens one. While there are none, up to four ways to begin are there that fit your project: a review of your changes when there are some that are not committed, an explanation of the project while nobody has asked anything, a bug, what to do next, or a new spec. In a folder without code it is **Start a new project**. When the chat is about a spec, the ways fit the state of the spec. One press sends the question. **New spec** waits for your words: write what should be built, or press **×** beside **New spec** to write something else. The ways to begin are gone while there is text in the field.
 
 Without an account that is ready there is a button instead that leads to the settings where you connect one.
 
@@ -26,7 +26,7 @@ Chats belong to their workspace. They are stored under `~/.wallfacer/agent-sessi
 
 **Enter** sends the message, **Shift+Enter** begins a new line. **Settings › Appearance** changes this to **Cmd+Enter** (**Ctrl+Enter** outside macOS). An Enter that belongs to an input method, such as one for Chinese or Japanese, does not send.
 
-The logo in the line below the text chooses the model for the next message; its tooltip names the one that is chosen. The list has the newest models of each account. A certain version, such as Opus 4.8, is behind **Older versions**, where you can also enter a name. An account that cannot be used yet stands at the end; the tooltip has the reason. If you change the model within a chat, the new one is told what was said so far. Text that you have not sent is kept for each chat, also when you leave the page or reload it.
+The logo in the line below the text chooses the model for the next message; its tooltip names the one that is chosen. The list has the newest models of each account. A certain version, such as Opus 4.8, is behind **Older**, where you can also enter a name. An account that cannot be used yet stands at the end; the tooltip has the reason. If you change the model within a chat, the new one is told what was said so far. Text that you have not sent is kept for each chat, also when you leave the page or reload it.
 
 - `@` offers the files and the [pages](files.md#pages) of the workspace and puts the one you choose into the message.
 - `/` at the beginning of a message offers the commands below that fit what the message is about.

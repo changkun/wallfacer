@@ -95,7 +95,7 @@ func (b *Board) submit(ctx context.Context, s *store.Store, id uuid.UUID) bool {
 		b.incAutoimplementPhase2Miss("auto_submitter")
 	default:
 		logger.Handler.Error("automation could not submit a task", "task", id, "error", err)
-		b.breakers["auto-submit"].recordFailure(&id, err.Error())
+		b.breakers["auto-submit"].recordFailure(err.Error())
 	}
 	return false
 }

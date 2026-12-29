@@ -11,35 +11,35 @@ export interface Shortcut {
   keys: string;
   label: string;
   /** Where it works. */
-  where: 'Everywhere' | 'Search' | 'Board' | 'Files' | 'Whiteboard' | 'Focused card' | 'Plan' | 'Writing';
+  where: 'Everywhere' | 'Search' | 'Board' | 'Files' | 'Whiteboard' | 'Card' | 'Plan' | 'Writing';
 }
 
 export const SHORTCUTS = {
-  palette: { keys: 'mod+k', label: 'Search and run commands', where: 'Everywhere' },
+  palette: { keys: 'mod+k', label: 'Search', where: 'Everywhere' },
   newTask: { keys: 'n', label: 'New task', where: 'Everywhere' },
-  terminal: { keys: 'ctrl+`', label: 'Open or close the terminal', where: 'Everywhere' },
+  terminal: { keys: 'ctrl+`', label: 'Terminal', where: 'Everywhere' },
   files: { keys: 'e', label: 'Files', where: 'Everywhere' },
-  plan: { keys: 'p', label: 'Switch between Board and Plan', where: 'Everywhere' },
-  chat: { keys: 'c', label: 'Open or close the chat', where: 'Everywhere' },
+  plan: { keys: 'p', label: 'Plan', where: 'Everywhere' },
+  chat: { keys: 'c', label: 'Chat', where: 'Everywhere' },
   settings: { keys: 'mod+,', label: 'Settings', where: 'Everywhere' },
-  help: { keys: '?', label: 'Keyboard shortcuts', where: 'Everywhere' },
-  close: { keys: 'escape', label: 'Close dialog or menu', where: 'Everywhere' },
-  searchType: { keys: 'sideways', label: 'Change the search type', where: 'Search' },
-  searchActions: { keys: 'alt+enter', label: 'More actions', where: 'Search' },
-  save: { keys: 'mod+s', label: 'Save file', where: 'Files' },
-  saveDrawing: { keys: 'mod+s', label: 'Save drawing', where: 'Whiteboard' },
-  filter: { keys: '/', label: 'Filter tasks', where: 'Board' },
-  cardOpen: { keys: 'enter', label: 'Open task', where: 'Focused card' },
-  cardMove: { keys: 'arrows', label: 'Go to the next card', where: 'Focused card' },
-  cardUp: { keys: 'alt+arrowup', label: 'Move up in the backlog', where: 'Focused card' },
-  cardDown: { keys: 'alt+arrowdown', label: 'Move down in the backlog', where: 'Focused card' },
-  cardPlan: { keys: 'p', label: 'Plan', where: 'Focused card' },
-  cardStart: { keys: 's', label: 'Start', where: 'Focused card' },
-  cardDone: { keys: 'd', label: 'Merge', where: 'Focused card' },
-  cardRetry: { keys: 'r', label: 'Resume or retry', where: 'Focused card' },
-  dispatch: { keys: 'd', label: 'Dispatch spec', where: 'Plan' },
-  breakdown: { keys: 'b', label: 'Break down spec', where: 'Plan' },
-  submit: { keys: 'mod+enter', label: 'Save or send', where: 'Writing' },
+  help: { keys: '?', label: 'Shortcuts', where: 'Everywhere' },
+  close: { keys: 'escape', label: 'Close', where: 'Everywhere' },
+  searchType: { keys: 'sideways', label: 'Type', where: 'Search' },
+  searchActions: { keys: 'alt+enter', label: 'Actions', where: 'Search' },
+  save: { keys: 'mod+s', label: 'Save', where: 'Files' },
+  saveDrawing: { keys: 'mod+s', label: 'Save', where: 'Whiteboard' },
+  filter: { keys: '/', label: 'Filter', where: 'Board' },
+  cardOpen: { keys: 'enter', label: 'Open', where: 'Card' },
+  cardMove: { keys: 'arrows', label: 'Next card', where: 'Card' },
+  cardUp: { keys: 'alt+arrowup', label: 'Move up', where: 'Card' },
+  cardDown: { keys: 'alt+arrowdown', label: 'Move down', where: 'Card' },
+  cardPlan: { keys: 'p', label: 'Plan', where: 'Card' },
+  cardStart: { keys: 's', label: 'Start', where: 'Card' },
+  cardDone: { keys: 'd', label: 'Merge', where: 'Card' },
+  cardRetry: { keys: 'r', label: 'Retry', where: 'Card' },
+  dispatch: { keys: 'd', label: 'Dispatch', where: 'Plan' },
+  breakdown: { keys: 'b', label: 'Break down', where: 'Plan' },
+  submit: { keys: 'mod+enter', label: 'Submit', where: 'Writing' },
   strong: { keys: 'mod+b', label: 'Bold', where: 'Writing' },
   em: { keys: 'mod+i', label: 'Italic', where: 'Writing' },
   strike: { keys: 'mod+shift+x', label: 'Strikethrough', where: 'Writing' },
@@ -48,7 +48,7 @@ export const SHORTCUTS = {
   numbers: { keys: 'mod+shift+7', label: 'Numbered list', where: 'Writing' },
   bullets: { keys: 'mod+shift+8', label: 'Bullets', where: 'Writing' },
   quote: { keys: 'mod+shift+9', label: 'Quote', where: 'Writing' },
-  nest: { keys: 'tab', label: 'Indent list item', where: 'Writing' },
+  nest: { keys: 'tab', label: 'Indent', where: 'Writing' },
 } as const satisfies Record<string, Shortcut>;
 
 export type ShortcutId = keyof typeof SHORTCUTS;

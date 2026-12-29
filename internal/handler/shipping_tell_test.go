@@ -15,7 +15,7 @@ import (
 	"latere.ai/x/wallfacer/internal/store"
 )
 
-// toldTask is the answer to a press on "Fix it" or "Send to the agent".
+// toldTask is the answer to a press on "Fix".
 type toldTask struct {
 	Task  shipping.TaskName `json:"task"`
 	Works bool              `json:"works"`

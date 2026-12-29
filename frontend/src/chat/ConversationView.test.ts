@@ -68,7 +68,7 @@ describe('writing a message', () => {
     await page();
     expect(control(/^Model:/).title).toBe('Model: Claude, the default');
     await press(/^Model:/);
-    await press('Older versions');
+    await press('Older');
     await press('Opus 4.6');
     expect(control(/^Model:/).title).toBe('Model: Opus 4.6');
     for (const text of ['Hello', 'And more']) {
@@ -717,5 +717,20 @@ describe('the field on a phone', () => {
     await settle();
     await press(/^Model/);
     expect(document.querySelector('[aria-label="Models"]'), 'the list stays, although it has the focus').not.toBeNull();
+  });
+
+  it('keeps the model under the finger in Safari, where a press takes the focus from the text', async () => {
+    windowIs(390);
+    serveChats([aChat('a')]);
+    await show(withFoot(ChatPage), { pinia, at: '/chat?view=chat' });
+    box().focus();
+    box().dispatchEvent(new FocusEvent('focusin', { bubbles: true }));
+    await settle();
+    if (control(/^Model/).dispatchEvent(new MouseEvent('mousedown', { bubbles: true, cancelable: true }))) {
+      box().dispatchEvent(new FocusEvent('focusout', { bubbles: true }));
+      await settle();
+    }
+    await press(/^Model/);
+    expect(document.querySelector('[aria-label="Models"]')).not.toBeNull();
   });
 });

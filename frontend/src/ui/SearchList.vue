@@ -131,6 +131,7 @@ function onKeydown(e: KeyboardEvent) {
   display: flex;
   align-items: center;
   gap: 8px;
+  min-height: var(--touch);
   padding: 6px 8px;
   border-radius: var(--r-sm);
   font-size: var(--fs-base);

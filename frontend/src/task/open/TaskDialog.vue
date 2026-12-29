@@ -177,7 +177,7 @@ const age = computed(() => {
         <div id="open-task-panel" :key="current" class="open-task__panel" role="tabpanel" :aria-labelledby="`open-task-${current}`" @click="writing = false">
           <p v-if="events.error.value" class="open-task__problem" role="alert">
             <AppIcon name="alert" /> <span>The history could not be loaded. {{ events.error.value }}</span>
-            <button type="button" class="btn quiet" :disabled="events.loading.value" @click="events.reload()">Try again</button>
+            <button type="button" class="btn quiet" :disabled="events.loading.value" @click="events.reload()">Retry</button>
           </p>
           <OverviewTab v-if="current === 'overview'" :task="task" :events="present" @write="write" />
           <StoryView v-else-if="current === 'activity' && untouched" :task="task" :story="storyOf({ task, events: history, turns: [], usage: [], working: false })" />

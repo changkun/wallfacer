@@ -335,6 +335,10 @@ label:has(> :is([type='checkbox'], [type='radio'])) {
   border-top: 1px solid var(--rule);
   transition: background var(--dur-hover);
 }
+/* What has a box of its own does not touch the lines. */
+.row:has(.btn:not(.quiet), .field, .app-select:not(.app-select--inline)) {
+  padding-block: 7px;
+}
 .rows > .row:first-child {
   border-top: none;
 }

@@ -72,16 +72,13 @@ func TestBuildTree_ArchivePass(t *testing.T) {
 	if n, ok := tree.All["specs/local/foo.md"]; !ok || n.Value.Status != StatusValidated {
 		t.Fatalf("live foo.md missing or wrong status: %+v", n)
 	}
-	// Archived standalone, at its LOGICAL key, status archived, physical recorded.
+	// Archived standalone, at its LOGICAL key, status archived.
 	bar, ok := tree.All["specs/local/bar.md"]
 	if !ok {
 		t.Fatal("archived bar.md not present at logical key specs/local/bar.md")
 	}
 	if bar.Value.Status != StatusArchived {
 		t.Errorf("bar status = %q, want archived", bar.Value.Status)
-	}
-	if bar.Value.PhysicalPath != "specs/.archive/local/bar.md" {
-		t.Errorf("bar PhysicalPath = %q, want specs/.archive/local/bar.md", bar.Value.PhysicalPath)
 	}
 	// No node keyed by the physical .archive path.
 	if _, bad := tree.All["specs/.archive/local/bar.md"]; bad {

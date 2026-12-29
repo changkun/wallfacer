@@ -18,17 +18,17 @@ Open a task that has worked and choose **Preview**. The first time in a workspac
 
 A new working copy has no installed packages. If your repository has a lock file, the command that installs them is suggested too, as a [hook](workspaces.md#hooks) that runs at **Checkout**. It then runs for every task, so agents have the packages as well.
 
-**Start** saves the suggestion and starts the app. **Edit…** lets you change it first. The start command applies to all tasks of the workspace. You can change it later in the [workspace settings](workspaces.md#changing-one) under **Start command**.
+**Start** saves the suggestion and starts the app. **Edit…** lets you change it first. The start command applies to all tasks of the workspace. You can change it later in the [workspace settings](workspaces.md#changing-one), on the page **Hooks**.
 
 The app runs from the working copy, with everything that the agent has changed. Wallfacer starts it only when you press a button. It runs with your rights on your computer, as the tests of the task do.
 
 | Field | What to enter |
 |---|---|
-| **Start command** | The command that starts the app and keeps running, for example `npm run dev` or `make run`. |
+| **Command** | What starts the app and keeps running, for example `npm run dev` or `make run`. |
 | **Folder** | The folder of the workspace, and a subfolder if the app is there. |
-| **Environment file** | A file with environment variables such as `.env`, in your own folder. The app gets the variables. They are not written into the working copy, where the agent could read them. |
+| **Environment** | A file with environment variables such as `.env`, in your own folder. The app gets the variables. They are not written into the working copy, where the agent could read them. |
 
-**Add program** adds one more, for an app that needs a server and a page. Each program then has a name.
+**+ Program** adds one more, for an app that needs a server and a page. Each program then has a name.
 
 ### The port
 
@@ -40,13 +40,13 @@ With several programs, each one also finds the others: a program named `api` is 
 
 | Control | What it does |
 |---|---|
-| **With changes**, **Without changes** | Switches between the working copy and your own folder. Each one is started separately. |
+| **Before**, **After** | Switches between your own folder and the working copy with the changes. Each one is started separately. |
 | The address | Opens the page in a new tab. |
 | **Full**, **Phone** | Shows the page as wide as there is room, or as wide as a phone. |
 | **Output** | What the program prints. It opens automatically when the app exits or has no page. |
-| **Add to message** | Puts the end of the output into your message. You can change it before you send it. |
+| **Quote** | Puts the end of the output into your message. You can change it before you send it. |
 | **Stop** | Ends the app, with everything it has started. |
-| **⋯** | **Restart**, **Edit start command…**, and **Run hooks and restart**, which runs the hooks of **Checkout** once more. |
+| **⋯** | **Restart**, **Edit command…**, and **Rerun hooks**, which runs the hooks of **Checkout** once more and then restarts. |
 
 Most development servers show a changed file at once. For others, the preview shows a note when the agent has changed files after the app started. **Restart** shows the new state.
 

@@ -47,7 +47,7 @@ function byHand() {
       <button type="button" class="btn" :disabled="!purpose.trim() || writing.busy()" @click="writing.run()">
         {{ writing.busy() ? 'Generating…' : 'Generate' }}
       </button>
-      <button type="button" class="btn quiet" :disabled="writing.busy()" @click="byHand">Start from scratch</button>
+      <button type="button" class="btn quiet" :disabled="writing.busy()" aria-label="Blank agent" @click="byHand">Blank</button>
     </div>
     <TemplateList class="new-agent__templates" />
   </PageFrame>

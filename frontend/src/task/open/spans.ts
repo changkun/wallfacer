@@ -49,9 +49,9 @@ function named({ phase, label }: SpanResult, agentOf: Around['agentOf'], inTurn:
     case 'container_run':
       // That of a review had no turn in earlier versions.
       return ['implementation', 'hook', 'test', 'testing'].includes(label) || (label === 'review' && inTurn()) ? null : { name: labelOf(ACTIVITY, label, 'Other agent'), kind: 'other' };
-    case 'worktree_setup': return { name: 'Set up the working copy', kind: 'git' };
+    case 'worktree_setup': return { name: 'Setup', kind: 'git' };
     case 'hook': return { name: label, kind: 'other' };
-    case 'worktree_cleanup': return { name: 'Remove the working copy', kind: 'git' };
+    case 'worktree_cleanup': return { name: 'Cleanup', kind: 'git' };
     default: return null; // waiting is not work, and writing the board to a file takes no time
   }
 }

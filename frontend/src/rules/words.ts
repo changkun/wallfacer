@@ -1,14 +1,11 @@
 // The rules of an organization, in words. Where one is chosen and where one is read, it is
 // called the same.
 import type { TeamRules } from '../api/types';
-import type { ModelAccount, RuleAlone, RuleLand, RuleName, RuleReview } from '../api/types.gen';
+import type { ModelAccount, RuleLand, RuleName } from '../api/types.gen';
 import { ACCOUNT } from '../lib/labels';
 
 /** What follows "Changes are merged". */
 export const LANDS: Record<RuleLand, string> = { pull: 'by pull request', pull_merged: 'by a person in a pull request', push: 'by direct push' };
-export const LOOKS: Record<RuleReview, string> = { agent: 'by an agent', person: 'by another person' };
-/** What follows "Automation may". */
-export const MAY: Record<RuleAlone, string> = { nothing: 'do nothing', start: 'start tasks' };
 
 /**
  * The rules for which a person can have a reason to do it anyway, unless an owner says that

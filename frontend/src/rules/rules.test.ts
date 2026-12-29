@@ -4,6 +4,7 @@ import { settingsWith } from '../../tests/models';
 import { joined } from '../../tests/organizations';
 import { alerts, aWorkspace, control, FakeStream, openWorkspace, press, Refusal, serve, settle, show, stores, switched, wordsOf, type Answer } from '../../tests/page';
 import { underRules } from '../../tests/rules';
+import { showSettings } from '../../tests/settings';
 import { aTask } from '../../tests/task';
 import type { Task } from '../api/types';
 import AutomationMenu from '../board/AutomationMenu.vue';
@@ -12,10 +13,8 @@ import ChatComposer from '../chat/ChatComposer.vue';
 import RoutineCard from '../board/RoutineCard.vue';
 import RoutineList from '../routines/RoutineList.vue';
 import { useLiveTasks } from '../shell/useLiveTasks';
-import WorkspaceDialog from '../shell/WorkspaceDialog.vue';
 import { useConfigStore } from '../stores/config';
 import { useTaskStore } from '../stores/tasks';
-import { useUiStore } from '../stores/ui';
 import { useWorkspacesStore } from '../stores/workspaces';
 import NewTaskDialog from '../task/NewTaskDialog.vue';
 import { useRulesStore } from './rules';
@@ -104,18 +103,16 @@ describe('a choice of the model', () => {
 
 describe('the settings of a workspace', () => {
   const settings = async (id: string, answer: Answer<'GET /rules/holders'> = { holders: {} }) => {
-    serve({ 'GET /api/organizations': joined([]), 'GET /shipping/proposals': { proposals: [] }, 'GET /rules/holders': answer });
+    serve({ 'GET /api/organizations': joined(), 'GET /rules/holders': answer });
     useWorkspacesStore().workspaces = ['one', 'two'].map((w) => aWorkspace(w, ['/srv/app', '/srv/tool']).workspace);
-    await show(WorkspaceDialog, { pinia });
-    useUiStore().editWorkspaceId = id;
-    await settle();
-    return document.querySelector('.app-dialog')!;
+    await showSettings(pinia, 'team', id);
+    return document.querySelector('main')!;
   };
 
   it('have the rules, and what they change here', async () => {
     underRules({ land: 'pull', recorded: true, firm: ['land'] }, { lands: { '/srv/app': 'pull' } });
     const dialog = await settings('one');
-    expect(dialog.textContent).toContain('Rules of Acme');
+    expect(dialog.querySelector('section[aria-label="Rules"]')).not.toBeNull();
     expect([...dialog.querySelectorAll('.rule-list li')].map(wordsOf)).toEqual([
       expect.stringMatching(/^Changes are merged by pull request \(no exceptions\) ?In app, changes are merged by pull request, overriding the Shipping setting\.$/), 'Commits record who approved the work',
     ]);
@@ -138,7 +135,7 @@ describe('the settings of a workspace', () => {
 
   it('do not have them for another workspace than the one that is open', async () => {
     underRules({ land: 'pull' });
-    expect((await settings('two')).textContent).not.toContain('Rules of Acme');
+    expect((await settings('two')).querySelector('section[aria-label="Rules"]')).toBeNull();
   });
 });
 

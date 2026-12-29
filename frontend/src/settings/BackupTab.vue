@@ -37,7 +37,7 @@ async function choose(folder: string) {
     <template #default="{ value: now }">
       <SettingsCard title="Backups">
         <template #state>
-          <button type="button" class="btn quiet" :disabled="!now.folder || now.making || making.busy()" @click="making.run()">{{ now.making ? 'Backing up…' : 'Back up now' }}</button>
+          <button type="button" class="btn quiet" :disabled="!now.folder || now.making || making.busy()" @click="making.run()">{{ now.making ? 'Backing up…' : 'Back up' }}</button>
         </template>
         <div class="row row-stacks">
           <span class="row-title backup-name">Folder</span>
@@ -48,30 +48,31 @@ async function choose(folder: string) {
           </span>
         </div>
         <div v-if="!now.folder || changing" class="row backup-folder">
-          <FolderChooser label="Choose folder…" verb="Use" example="/Volumes/Backup" failed="The folder was not saved." :use="choose" />
+          <FolderChooser label="Browse…" verb="Use" example="/Volumes/Backup" failed="The folder was not saved." :use="choose" />
         </div>
         <div class="row">
-          <span class="row-main"><span class="row-title">Daily backup</span></span>
+          <span class="row-main"><span class="row-title">Daily</span></span>
           <AppSwitch class="row-end" :on="now.daily" label="Daily backup" hide-label :disabled="!now.folder" :busy="switching.busy()" @change="switching.run($event)" />
         </div>
         <div v-if="now.fault" class="row">
           <span class="row-main">
-            <span class="row-title">Last backup failed</span>
+            <span class="row-title">Failed</span>
             <span class="row-help backup-fault">{{ BACKUP_FAULT[now.fault] }}</span>
           </span>
           <span class="row-end">{{ dateTime(now.failed_at) }}</span>
         </div>
         <div v-if="now.last" class="row">
-          <span class="row-main"><span class="row-title">Last backup</span></span>
+          <span class="row-main"><span class="row-title">Latest</span></span>
           <span class="row-end">{{ dateTime(now.last.at) }} · {{ bytes(now.last.bytes) }}</span>
         </div>
         <div class="row row-stacks">
-          <span class="row-title backup-name">Not included</span>
+          <span class="row-title backup-name">Excluded</span>
           <span class="row-end backup-value">Keys, sign-ins, repositories and unmerged changes</span>
         </div>
         <div class="row">
           <span class="row-main">
-            <span class="row-title">To restore, stop Wallfacer and run</span>
+            <span class="row-title">Restore</span>
+            <span class="row-help">Stop Wallfacer, then run</span>
             <CommandLine :command="now.restore" />
           </span>
         </div>

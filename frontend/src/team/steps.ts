@@ -9,15 +9,15 @@ import { hasLeft, holdersOf, may } from './rights';
 
 export type TeamStep = 'take' | 'decline' | 'ask' | 'call-off' | 'edit' | 'give-back' | 'take-away' | 'withdraw';
 
-export const TEAM_STEPS: Record<TeamStep, { label: string; title: string; danger?: boolean }> = {
-  take: { label: 'Take', title: 'Assign it to yourself' },
-  decline: { label: 'Decline', title: 'Leave it unassigned' },
-  ask: { label: 'Ask someone…', title: 'Ask a member to take it' },
-  'call-off': { label: 'Stop asking', title: 'Leave it unassigned' },
-  edit: { label: 'Edit', title: 'Edit the description and settings' },
-  'give-back': { label: 'Give back', title: 'Unassign it, or assign it to a teammate' },
-  'take-away': { label: 'Take over', title: 'Assign it to yourself' },
-  withdraw: { label: 'Delete', title: 'Delete it for everyone', danger: true },
+export const TEAM_STEPS: Record<TeamStep, { label: string; title?: string; danger?: boolean }> = {
+  take: { label: 'Take', title: 'Assign yourself' },
+  decline: { label: 'Decline', title: 'Stays unassigned' },
+  ask: { label: 'Ask…' },
+  'call-off': { label: 'Stop asking', title: 'Stays unassigned' },
+  edit: { label: 'Edit' },
+  'give-back': { label: 'Assign…' },
+  'take-away': { label: 'Take over', title: 'Assign yourself' },
+  withdraw: { label: 'Delete', title: 'For everyone', danger: true },
 };
 
 /** Those that the server allows, in the order in which they are offered. */
@@ -60,8 +60,8 @@ export function useTeamSteps(board: () => TeamBoard) {
       });
     }
     return step !== 'withdraw' || dialog.confirm({
-      title: 'Delete this task?', message: `“${task.title}” and its messages are deleted for everyone.`,
-      confirmLabel: 'Delete task', cancelLabel: 'Keep task', danger: true,
+      title: 'Delete task?', message: `“${task.title}” and its messages are deleted for everyone.`,
+      confirmLabel: 'Delete', danger: true,
     });
   }
 

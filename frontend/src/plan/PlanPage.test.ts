@@ -912,7 +912,7 @@ describe('a plan without specs', () => {
     expect(document.body.textContent).not.toContain('A spec describes a feature');
     expect(alerts()[0]).toContain('The specs could not be loaded. The folder cannot be read.');
     server.answers({ 'GET /specs/tree': aTree({ [WS]: [aSpec('specs/a.md', { title: 'Alpha' })] }) });
-    await press('Try again');
+    await press('Retry');
     expect(row('Alpha')).toBeTruthy();
   });
 });

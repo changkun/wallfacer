@@ -59,8 +59,8 @@ function change({ from, to, trigger }: Data): { text: string; tone: Tone } | nul
       if (trigger === 'auto_test') return { text: 'Test started by automation', tone: 'run' };
       return { text: from === 'backlog' ? `Started${by}` : `Resumed${by}`, tone: 'run' };
     case 'waiting':
-      if (from === 'committing') return trigger === 'user' ? { text: 'Removed from the queue', tone: 'neutral' } : { text: 'Not merged, waiting for you', tone: 'warn' };
-      return { text: 'Waiting for you', tone: 'warn' };
+      if (from === 'committing') return trigger === 'user' ? { text: 'Removed from the queue', tone: 'neutral' } : { text: 'Not merged', tone: 'warn' };
+      return { text: 'Waiting', tone: 'warn' };
     case 'committing': return { text: `Merge started${by}`, tone: 'run' };
     case 'done': return { text: 'Done', tone: 'ok' };
     case 'failed': return { text: 'Failed', tone: 'err' };

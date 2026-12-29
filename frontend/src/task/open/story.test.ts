@@ -42,13 +42,13 @@ const turns = [turn(1, 'Built it.', did('read', 11), did('write', 30), did('test
 
 test('what happened, what the person wrote and what the agent said stand in their order, around the steps', () => {
   expect(told(events(), turns)).toEqual([
-    'Created', 'Started', '- Turn 1: read, write, test', 'Agent: Built it.', '“Shorter”', '- Turn 2: cut', 'Agent: It is shorter.', 'Waiting for you',
+    'Created', 'Started', '- Turn 1: read, write, test', 'Agent: Built it.', '“Shorter”', '- Turn 2: cut', 'Agent: It is shorter.', 'Waiting',
   ]);
 });
 
 test('the phases of the summary are the headings of the steps that they are about', () => {
   expect(told(events(), turns, { work: summary(150, phase(11, 'Look', 1), phase(30, 'Build', 1), phase(111, 'Shorten', 2)) })).toEqual([
-    'Created', 'Started', '+ Look: read', '+ Build: write, test', 'Agent: Built it.', '“Shorter”', '+ Shorten: cut', 'Agent: It is shorter.', 'Waiting for you',
+    'Created', 'Started', '+ Look: read', '+ Build: write, test', 'Agent: Built it.', '“Shorter”', '+ Shorten: cut', 'Agent: It is shorter.', 'Waiting',
   ]);
 });
 
@@ -73,14 +73,14 @@ test('steps after the summary was written have the name of their turn', () => {
 });
 
 test('steps that no phase can claim stand under their turn: the phases of earlier versions have the time of the turn', () => {
-  expect(told(events().slice(0, 5), [turns[0]], { work: summary(70, phase(10, 'Look'), phase(10, 'Build')) }).slice(2)).toEqual(['+ Look: ', '+ Build: ', '+ Turn 1: read, write, test', 'Agent: Built it.', 'Waiting for you']);
+  expect(told(events().slice(0, 5), [turns[0]], { work: summary(70, phase(10, 'Look'), phase(10, 'Build')) }).slice(2)).toEqual(['+ Look: ', '+ Build: ', '+ Turn 1: read, write, test', 'Agent: Built it.', 'Waiting']);
 });
 
 test('a test has its own summary, and its report stands with its steps', () => {
   const tested = [...span(10, 60, 1), to(61, 'in_progress', 'waiting', 'system'), to(70, 'waiting', 'in_progress', 'auto_test'), ...testing(71, 90, 2), to(91, 'in_progress', 'waiting', 'system')];
   const all = [turn(1, 'Built it.', did('write', 11)), turn(2, 'It works.', did('try', 72))];
   const work = summary(65, phase(11, 'Build', 1));
-  expect(told(tested, all, { work })).toEqual(['+ Build: write', 'Agent: Built it.', 'Test started by automation', '- Test: try, It works.', 'Waiting for you']);
+  expect(told(tested, all, { work })).toEqual(['+ Build: write', 'Agent: Built it.', 'Test started by automation', '- Test: try, It works.', 'Waiting']);
   expect(told(tested, all, { work: summary(95, phase(11, 'Build', 1), phase(72, 'Try', 2)), tests: summary(95, phase(72, 'Start it', 2)) })[3]).toBe('+ Start it: try, It works.');
 });
 
@@ -94,7 +94,7 @@ test('what happened during a turn stands between its steps, or above the heading
 
 test('the end says why, where the agent did not finish', () => {
   const end = (status: 'waiting' | 'failed', failure_category?: 'stopped' | 'timeout') => told([...span(10, 60, 1), to(61, 'in_progress', status, 'system')], [turns[0]], { over: { status, failure_category } }).at(-1);
-  expect([end('waiting'), end('waiting', 'stopped'), end('failed', 'timeout'), end('failed')]).toEqual(['Waiting for you', 'Stopped', 'Failed: Timed out', 'Failed']);
+  expect([end('waiting'), end('waiting', 'stopped'), end('failed', 'timeout'), end('failed')]).toEqual(['Waiting', 'Stopped', 'Failed: Timed out', 'Failed']);
 });
 
 test('an error that is among the steps is not said again', () => {

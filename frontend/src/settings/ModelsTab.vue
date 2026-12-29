@@ -26,9 +26,9 @@ useUnsaved(() => unsaved.value, 'Your changes to the accounts are lost.');
 const config = useConfigStore();
 const small = computed(() => modelName(config.server, config.server?.small_model ?? ''));
 const models = computed(() => [
-  { id: 'model', label: 'Default model', none: 'First connected account' },
-  { id: 'review_model', label: 'Model for reviews', none: 'Default model' },
-  { id: 'small_model', label: 'Model for titles and summaries', none: small.value ? `Default (${small.value})` : 'Default model' },
+  { id: 'model', label: 'Default', name: 'Default model', none: 'First connected account' },
+  { id: 'review_model', label: 'Reviews', name: 'Model for reviews', none: 'Default' },
+  { id: 'small_model', label: 'Titles', name: 'Model for titles and summaries', none: small.value ? `Default (${small.value})` : 'Default' },
 ] as const);
 const STORES = [
   { value: 'file', label: 'Settings file' },
@@ -43,21 +43,21 @@ const choosing = useAction((patch: EnvChange) => save(patch), {
 <template>
   <LoadState v-slot="{ value }" :of="env" failed="The settings could not be loaded.">
     <SettingsCard title="Models" bare>
-      <div v-for="m in models" :key="m.id" class="row row-stacks">
-        <span class="row-main"><span class="row-title">{{ m.label }}</span></span>
+      <div v-for="m in models" :key="m.id" class="row">
+        <span class="row-main"><span class="row-title" :title="m.name">{{ m.label }}</span></span>
         <span class="row-end">
-          <ModelField framed :model-value="value[m.id]" :label="m.label" :none="m.none" :disabled="choosing.busy(m.id)" @update:model-value="choosing.run({ [m.id]: $event })" />
+          <ModelField framed :model-value="value[m.id]" :label="m.name" :none="m.none" :disabled="choosing.busy(m.id)" @update:model-value="choosing.run({ [m.id]: $event })" />
         </span>
       </div>
       <p v-if="choosing.error.value" class="row models__error" role="alert">{{ choosing.error.value }}</p>
     </SettingsCard>
     <AccountCard v-for="a in ACCOUNTS" :key="a.id" v-model="drafts" :of="a" :env="value" :save="save" :reload="env.reload" />
-    <SettingsCard title="Key storage" bare>
+    <SettingsCard title="Keys" bare>
       <div class="row">
-        <span class="row-main"><span class="row-title">Key storage</span></span>
+        <span class="row-main"><span class="row-title">Keys</span></span>
         <span class="row-end">
           <AppSelect
-            :model-value="value.secret_store" :options="STORES" aria-label="Key storage" :disabled="choosing.busy('secret_store')"
+            :model-value="value.secret_store" :options="STORES" aria-label="Keys" :disabled="choosing.busy('secret_store')"
             @update:model-value="choosing.run({ secret_store: $event as 'file' | 'keyring' })"
           />
         </span>

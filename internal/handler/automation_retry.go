@@ -75,7 +75,7 @@ func (b *Board) tryAutoRetry(ctx context.Context, task store.Task) {
 			return // the task changed since it was listed
 		}
 		logger.Handler.Error("auto-retry reset failed", "task", task.ID, "error", err)
-		b.breakers["auto-retry"].recordFailure(&task.ID, err.Error())
+		b.breakers["auto-retry"].recordFailure(err.Error())
 		return
 	}
 	b.incAutoimplementAction("auto_retrier", "retried")

@@ -38,11 +38,11 @@ If Wallfacer cannot read the file of a task, for example because the computer lo
 
 Press `n` or **New task** at the top of the Backlog. What you type is kept until the task is added, also when you close the dialog or reload the page.
 
-Write what the agent should do and press **Add task**. The task is then in the backlog. **Add and start** starts an agent on it at once. If as many tasks run as the limit allows, it starts when another one ends. A task with a schedule, or one that is blocked by unfinished tasks, can only be added.
+Write what the agent should do and press **Add**. The task is then in the backlog. **Start** starts an agent on it at once. If as many tasks run as the limit allows, it starts when another one ends. A task with a schedule, or one that is blocked by unfinished tasks, can only be added.
 
 `/` at the beginning of the text offers texts that are ready, such as **Fix a bug with a test**: choose one and write over the part that is selected. `@` offers the files and the [pages](files.md#pages) of the workspace. **Aa** shows the tools that format the text; see [Formatting a text](chat.md#formatting-a-text). Beside it you add [files and pictures](#files-and-pictures) and choose [an issue](#a-task-from-an-issue).
 
-When the text has several paragraphs, **Create 3 tasks, one per paragraph** makes a task of each. All of them are added, or none.
+When the text has several paragraphs, **Split into 3 tasks** makes a task of each. All of them are added, or none.
 
 The line under the text shows how the task will run. What you have changed is darker than the rest. Press a value to change it:
 
@@ -51,7 +51,7 @@ The line under the text shows how the task will run. What you have changed is da
 | Project | Where the task belongs, in a workspace with several [projects](projects.md). |
 | Workflow | The agents that work on it, or one agent alone; see [Agents and workflows](agent-graph.md). It begins with the default of the workspace. |
 | Model | The model that the agents use. It begins with the default of the workspace. |
-| Schedule | **Manually**, at a date and time, or repeatedly as a [routine](routines.md). The [schedule](schedule.md) shows what is coming. |
+| Schedule | **Manual**, **Once** at a date and time, or **Repeat** as a [routine](routines.md). The [schedule](schedule.md) shows what is coming. |
 
 **+** at the end of the line adds what most tasks do not need:
 
@@ -72,13 +72,13 @@ A task is named by the first words of its text until a title has been found for 
 
 A new task can begin with an issue: of a repository on GitHub that a folder of the workspace comes from, or of a team in Linear. This needs the [connection to GitHub](configuration.md#github) or [to Linear](configuration.md#linear). With both, the issues are in one list.
 
-Press **From issue** below the text. The list has the open issues that changed last, those that are assigned to you first. Type words, the name of an author, a number, or a name such as `ENG-123` to find one. A number or a name that is not in the list and the address of an issue work as well, also of one that is closed or in another repository or team. If the issues of one place cannot be read, the others are shown, and a line says which are missing and why. When all you have written is the address of an issue, **Import issue** puts its text in place of the address.
+Press **Issue** below the text. The list has the open issues that changed last, those that are assigned to you first. Type words, the name of an author, a number, or a name such as `ENG-123` to find one. A number or a name that is not in the list and the address of an issue work as well, also of one that is closed or in another repository or team. If the issues of one place cannot be read, the others are shown, and a line says which are missing and why. When all you have written is the address of an issue, **Import issue** puts its text in place of the address.
 
 ![The list of issues in the form of a new task](images/new-task-issues.png)
 
 The text of the issue and its newest comments are added to what you have written. Read them before you add the task: in a public repository everybody can write an issue, and in Linear a program can make one from the message of a stranger. The text goes to an agent that can change files and run commands. You can shorten the text or add to it. Pictures in an issue come as links; add one [as a file](#files-and-pictures) if the agent should see it.
 
-The issue is shown under the text. **Close when the work is merged** is on at first. While the task is in the backlog, **Edit** changes the choice, and the cross beside the issue makes the task one for no issue.
+The issue is shown under the text. **Close issue** is on at first: the issue is closed once the work is merged. While the task is in the backlog, **Edit** changes the choice, and the cross beside the issue makes the task one for no issue.
 
 For an issue on GitHub, Wallfacer writes `Closes owner/name#12` into the pull request, or into the last commit when the work is merged without one, and GitHub closes the issue once that is on the default branch of the repository. Nothing is written when the work goes to another branch, or when the issue belongs to a repository that is not in the workspace.
 
@@ -102,7 +102,7 @@ Whether an agent can look at a picture depends on its model.
 
 ## Starting a task
 
-Press **Start** on its card (▷) or **Add and start** in the form, drag it into **In progress**, or let the automation start it. Wallfacer then makes a branch and a working copy for each folder of the workspace, starts the agent in it, and shows what the agent does while it works.
+Press **Start** on its card (▷) or in the form, drag it into **In progress**, or let the automation start it. Wallfacer then makes a branch and a working copy for each folder of the workspace, starts the agent in it, and shows what the agent does while it works.
 
 A task that waits for others, or for a date, is not started by the automation before its turn. You can start it yourself; Wallfacer first asks and names what is still open. No more tasks run than the limit allows. A task that you start beyond it is queued: its card says **Starts next**, and it starts when another task ends, before the ones that the automation would start. This also holds after a restart of Wallfacer.
 
@@ -112,24 +112,24 @@ A card shows the next step as a button and the rest in its menu. The open task a
 
 | Task | Actions |
 |---|---|
-| in the backlog | **Start**, **Plan** (work on the text in a chat), **Edit**, **Move to top**, **Delete** |
-| in the backlog, starts next | **Remove from queue** in place of **Start** |
+| in the backlog | **Start**, **Plan** (work on the text in a chat), **Edit**, **To top**, **Delete** |
+| in the backlog, starts next | **Leave queue** in place of **Start** |
 | in progress | **Stop**, **Cancel**, **Delete** |
 | waiting | **Merge**, **Resume**, **Review**, **Sync**, **Cancel**, **Delete** |
-| merging | **Remove from queue** |
-| failed | **Resume**, **Retry**, **Move to backlog**, **Sync**, **Cancel**, **Delete** |
-| done | **Archive**, **Retry**, **Move to backlog**, **Delete** |
-| cancelled | **Retry**, **Move to backlog**, **Archive**, **Delete** |
+| merging | **Leave queue** |
+| failed | **Resume**, **Retry**, **To backlog**, **Sync**, **Cancel**, **Delete** |
+| done | **Archive**, **Retry**, **To backlog**, **Delete** |
+| cancelled | **Retry**, **To backlog**, **Archive**, **Delete** |
 | archived | **Unarchive**, **Delete** |
 
 - **Merge** commits the work and brings it onto its branch; see [Merging](#merging). In a workspace that ships by [pull request](shipping.md#pull-requests), the button is **Create pull request**, or **Update pull request** when one is open.
-- **Remove from queue** takes the work out of the queue again. The task waits for you as before. For a task in the backlog that starts next, it takes back the start.
+- **Leave queue** takes the work out of the queue again. The task waits for you as before. For a task in the backlog that starts next, it takes back the start.
 - **Stop** ends the turn of the agent. Its changes stay, and the task waits for you.
 - **Resume** goes on in the same session of the agent.
 - **Review** has other agents look at the changes, in the way that you choose; see [Review](workspaces.md#review).
 - **Sync** rebases the working copy on the base branch and merges nothing.
 - **Retry** starts an agent on the task again. If as many tasks run as the limit allows, it **Starts next**.
-- **Move to backlog** puts the task back without starting it, so that you can edit it first.
+- **To backlog** puts the task back without starting it, so that you can edit it first.
 - **Cancel** ends the task and throws its changes away. The history stays.
 
 **Resume** needs a session of the agent, **Review** and **Sync** a working copy; without one they are not offered.
@@ -149,13 +149,13 @@ Work that waits to be merged is not lost and does not fail. If it cannot be merg
 
 | The card says | What you can do |
 |---|---|
-| **Needs a commit message** | No agent could write one. **Merge** asks you for it. |
-| **Blocked by uncommitted changes** | You have uncommitted changes in a file that the work changes too. Select **Commit these changes** in the task to commit the files that it names, and to merge the work after that. You can also commit or stash them yourself. Wallfacer changes nothing in them. |
-| **The remote rejected the push** | The remote does not take the push, for example because the branch is protected. If it takes pull requests only, choose them under [Shipping](shipping.md#setup). |
-| **The pull request was closed** | Someone closed it without merging. **Create pull request** opens another one. |
+| **No commit message** | No agent could write one. **Merge** asks you for it. |
+| **Uncommitted changes** | You have uncommitted changes in a file that the work changes too. Select **Commit** in the task to commit the files that it names, and to merge the work after that. You can also commit or stash them yourself. Wallfacer changes nothing in them. |
+| **Push rejected** | The remote does not take the push, for example because the branch is protected. If it takes pull requests only, choose them under [Shipping](shipping.md#setup). |
+| **Pull request closed** | Someone closed it without merging. **Create pull request** opens another one. |
 | **Held by a rule** | A [rule of your organization](rules.md) stops it. Open the task to read which one. |
-| **The check failed** | The agent could not make a [hook](workspaces.md#hooks) or a [review](workspaces.md#review) pass, or it could not run. Look at it in the task. |
-| **Changed after it was approved** | The [automation](automation.md#merging) approved the work, and the agent then changed it because of a conflict or a failed check, without checking [all of it](#checks) again. Look at the changes and merge them, or have the agent check the rest. |
+| **Check failed** | The agent could not make a [hook](workspaces.md#hooks) or a [review](workspaces.md#review) pass, or it could not run. Look at it in the task. |
+| **Changed since approval** | The [automation](automation.md#merging) approved the work, and the agent then changed it because of a conflict or a failed check, without checking [all of it](#checks) again. Look at the changes and merge them, or have the agent check the rest. |
 | **Merging into main paused** | Something about the branch has to be settled first. The reason and a button are below the branch in the navigation. See [Branches](workspaces.md#branches). |
 
 ## The states of a task
@@ -196,7 +196,7 @@ stateDiagram-v2
 
 A task that is done goes on when you write to its agent. It never goes from `in_progress` to `done` directly. It always waits first, for you or for the automation that merges finished work. [Task Lifecycle](../internals/task-lifecycle.md) and [Git Worktrees](../internals/git-worktrees.md) describe what happens inside. The console calls `committing` **Merging**.
 
-An agent works for as long as its task takes. One that has printed nothing for two hours is stopped, because it hangs: the task then waits and says "The agent did not respond", what was done stays, and **Resume** lets it go on. You can end its turn yourself with [**Send now**](#writing-to-the-agent) beside a message, or stop the task with **Cancel**.
+An agent works for as long as its task takes. One that has printed nothing for two hours is stopped, because it hangs: the task then waits and says "No response", what was done stays, and **Resume** lets it go on. You can end its turn yourself with [**Send now**](#writing-to-the-agent) beside a message, or stop the task with **Cancel**.
 
 A failed task says why on its card: the working copy could not be set up or brought up to date, the agent stopped unexpectedly or reported an error, or there was no access to the model. Some of these are tried again by themselves; see [Automation](automation.md).
 
@@ -233,7 +233,7 @@ These lines have a grey mark, because they come from the agent. Wallfacer checks
 
 An agent sees your app only if it can start it. It is given the start commands of the [preview](preview.md). The pictures and outputs stay on this computer and are never part of the commit. Only the last ones are kept.
 
-A hook has its command or its name, and **Passed**, **Failed**, **Error** or **Stopped**. Its line opens to the output, also while it runs, or to what its agent has found. **Rerun** runs this hook once more while the task waits. If one has not passed, the card has it too, for example "make test failed".
+A hook has its command or its name, and **Passed**, **Failed**, **Error** or **Stopped**. Those that failed come first, and several that have passed are one line, such as "5 passed", which opens to them. The line of a hook opens to the output, also while it runs, or to what its agent has found. **Rerun** runs this hook once more while the task waits. If one has not passed, the card has it too, for example "make test failed". You can still merge the work: **Merge** is after **Resume** then, and in the **⋯** menu of the card.
 
 A [review](workspaces.md#review) says how it ended, with several reviewers for example "Passed, 2 of 3". Its line opens to the problems, also those of a reviewer whose vote was lost: the file and the line, one sentence, who found it, and what the agent answered. In the changes, a problem stands at its line.
 
@@ -262,7 +262,7 @@ A task that is done keeps its conversation. Write what else you want, and its ag
 Agents that work at the same time know of each other. Each one can read which tasks there are, what they are for, and which files they have changed. It can also write to another task of the same workspace, for example to ask whether a function will be renamed. You set nothing up for this, and it works between different models. In a workspace with several [projects](projects.md#what-agents-know-of-each-other), an agent reads the work of its own project, and of the others only which tasks there are.
 
 - **A question** is read when the present turn of the other agent ends. If that task waits for you, it goes on for the answer, as soon as there is room for one more task. The answer comes back in the same way.
-- **The task that asked** waits meanwhile. Its card says "Waiting for an answer from" and the name of the other task. The automation does not merge it until then. You can: write to it, or press **Merge**.
+- **The task that asked** waits meanwhile. Its card says "Waiting for" and the name of the other task. The automation does not merge it until then. You can: write to it, or press **Merge**.
 - **A task that is done, has failed or was cancelled** does not answer. Wallfacer says so in its place, and names the commit when the work is merged.
 - **The same file.** When two tasks at work change the same file, both agents are told. This is often enough to avoid a conflict later.
 
@@ -300,13 +300,13 @@ An `@` at the start of the filter takes you to the search too.
 | **Columns**, in a list **Groups** | What the tasks are grouped by: their status, [project](projects.md), person, tag or model. Only what this workspace has is offered. |
 | **Rows** | Divides the columns once more, across, for example into a row for each project. |
 | **Order** | **Manual**, the newest first, the last changed first, by cost, or by impact: the highest `impact:` tag first. |
-| **Finished tasks** | All, those of the past week, or none. |
+| **Finished** | All, those of the past week, or none. |
 | **Empty groups**, in a list | Shows the groups with nothing in them too. |
 | **Show** | What stands on a card: the model, the project, the tags, the person, the size of the change, the time, the cost, the spec and the text. A card says one thing about its task, which is what matters most; **All notes** shows the others too. |
 
 A task with several tags is in the group of its first one. `priority:` and `impact:` are no groups.
 
-**Manual** lets you drag the tasks of the backlog into order. **Move to top** in the menu of a card puts it before all others, also those that the filter hides. With the focus on a card, `Alt+↑` and `Alt+↓` (`Option` on a Mac) move it by one place.
+**Manual** lets you drag the tasks of the backlog into order. **To top** in the menu of a card puts it before all others, also those that the filter hides. With the focus on a card, `Alt+↑` and `Alt+↓` (`Option` on a Mac) move it by one place.
 
 You can also drag a card into another group. In a column of a project or a tag, the task gets that project or tag. In **In progress** it starts. A card cannot be dropped where this means nothing, for example into **Done** or under another model.
 
@@ -316,7 +316,7 @@ The button in the bar over the page opens the switches of the automation. Each o
 
 ## Archive and trash
 
-**Archive** takes a finished or cancelled task off the board, and **Archive all** does so for the whole column; while a filter is on, only for the tasks shown. Archived tasks stand under **Archived tasks** at the end of the Done column or of the list, and the search finds them.
+**Archive** takes a finished or cancelled task off the board, and **Archive all** does so for the whole column; while a filter is on, only for the tasks shown. Archived tasks stand under **Archived** at the end of the Done column or of the list, and the search finds them.
 
 **Delete** moves a task to the trash; the button in the bar over the page opens it. There you can restore the task until the time shown beside it, seven days unless `WALLFACER_TOMBSTONE_RETENTION_DAYS` says otherwise. The changes of a task that was not finished are not kept.
 

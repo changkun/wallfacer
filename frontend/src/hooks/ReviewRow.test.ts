@@ -2,13 +2,12 @@
 import { beforeEach, expect, it } from 'vitest';
 import type { ServerConfig } from '../api/types';
 import type { HookFile, Hooks } from '../api/types.gen';
-import WorkspaceDialog from '../shell/WorkspaceDialog.vue';
 import { useConfigStore } from '../stores/config';
-import { useUiStore } from '../stores/ui';
 import { useWorkspacesStore } from '../stores/workspaces';
 import { allReady } from '../../tests/models';
 import { joined } from '../../tests/organizations';
-import { alerts, aWorkspace, control, field, fill, openWorkspace, press, Refusal, serve, settle, show, stores, textsIn, wordsOf } from '../../tests/page';
+import { alerts, aWorkspace, control, field, fill, openWorkspace, press, Refusal, serve, stores, textsIn, wordsOf } from '../../tests/page';
+import { showSettings } from '../../tests/settings';
 
 let pinia: ReturnType<typeof stores>;
 beforeEach(() => { pinia = stores(); });
@@ -26,9 +25,7 @@ async function settings(hooks: Hooks = {}, { folders = ['/srv/api'], hooks_of = 
     'GET /api/organizations': joined([]), 'GET /hooks/proposals': { hooks: [] }, 'GET /hooks': { files }, 'GET ': () => ({ ...aWorkspace('two', folders), workspace: now }),
     [PUT]: (body: object) => refuses ?? (now = { ...now, ...body }),
   });
-  await show(WorkspaceDialog, { pinia });
-  useUiStore().editWorkspaceId = 'two';
-  await settle();
+  await showSettings(pinia, 'hooks', 'two');
   return { saved: () => sent.sent(PUT), last: () => sent.sent(PUT).at(-1) };
 }
 const row = () => document.querySelector<HTMLElement>('[role="group"][aria-label="Review"]')!;

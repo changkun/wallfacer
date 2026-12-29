@@ -93,7 +93,7 @@ describe('writing', () => {
     expect(alerts()).toEqual([expect.stringContaining('The note was not saved. The note could not be saved.')]);
     void router.push('/board');
     await pass();
-    await during(press('Keep editing'));
+    await during(press('Cancel'));
     expect(router.currentRoute.value.path).toBe(HERE);
     expect(textIn(field('Text'))).toBe('More');
     there = true;
@@ -145,7 +145,7 @@ describe('two who write', () => {
 
   it('can take the other text', async () => {
     const { note, server } = await both();
-    await during(press('Use the other'));
+    await during(press('Use other'));
     expect(textIn(field('Text'))).toBe('From the other');
     await pass(1000);
     expect(note().text).toBe('From the other');

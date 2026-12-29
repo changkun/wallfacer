@@ -528,8 +528,8 @@ func cwdInDir(cwdPath, dir string) bool {
 // watchers started during interactive Claude Code sessions before the worktree
 // directory is deleted.
 //
-// On systems without lsof, or if lsof returns an error, the function is a
-// silent no-op. The self-PID guard prevents wallfacer from killing itself.
+// On systems without lsof the function is a silent no-op, and what lsof tells
+// before it fails counts. The self-PID guard prevents wallfacer from killing itself.
 //
 // It takes no context: it runs before a worktree is deleted, on paths where
 // the caller's deadline may already have passed, and bounds its own lsof call.
@@ -543,7 +543,11 @@ func killWorktreeProcesses(dir string) {
 	// process, in field format (p<pid>, n<path>).
 	out, err := exec.CommandContext(ctx, "lsof", "-a", "-d", "cwd", "-F", "pn").Output()
 	if err != nil {
-		return
+		logger.Runner.Debug("list the programs in a worktree", "dir", dir, "error", err)
+	}
+	// lsof names a folder without the links in its path, such as /private/var for /var on a Mac.
+	if place, err := filepath.EvalSymlinks(dir); err == nil {
+		dir = place
 	}
 
 	var pids []int

@@ -46,7 +46,7 @@ test('a press on a line opens what was shown', async () => {
   await open({ requirements: [PICTURE, TEST, NONE] });
   expect(shown()).toEqual([]);
   await press(/^export keeps names/);
-  expect(shown()).toEqual(['go test ./csv Before the change --- FAIL: TestCommas Now ok csv']);
+  expect(shown()).toEqual(['go test ./csv Before --- FAIL: TestCommas After ok csv']);
   await press(/^The theme stays/);
   const picture = document.querySelector<HTMLImageElement>('details[open] a > img')!;
   expect(picture.alt).toBe(PICTURE.says);
@@ -115,7 +115,7 @@ test('one that has passed alone has its name', async () => {
 
 test('what could not be loaded is not called unchecked', async () => {
   await open({ requirements: new Refusal(500, 'The file is damaged.') });
-  expect(alerts()).toEqual(['The requirements could not be loaded. The file is damaged.Try again']);
+  expect(alerts()).toEqual(['The requirements could not be loaded. The file is damaged.Retry']);
   expect(wordsOf(document.body)).not.toContain('Not checked');
 });
 

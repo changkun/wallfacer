@@ -4,7 +4,6 @@ import type { ServerConfig, Task } from '../api/types';
 import type { HookRun } from '../api/types.gen';
 import { useConfigStore } from '../stores/config';
 import { useTaskStore } from '../stores/tasks';
-import { useUiStore } from '../stores/ui';
 import { useDialogStore } from '../ui/dialog';
 import { useToastStore } from '../ui/toast';
 import { aWorkspace, openWorkspace, Refusal, serve, settle, show, stores } from '../../tests/page';
@@ -98,13 +97,14 @@ describe('doing it', () => {
   let actions: ReturnType<typeof useTaskActions>;
   let tasks: ReturnType<typeof useTaskStore>;
   let dialog: ReturnType<typeof useDialogStore>;
+  let router: Awaited<ReturnType<typeof show>>['router'];
   const toasts = () => useToastStore().toasts.map((t) => `${t.kind}: ${t.message}`);
 
   beforeEach(async () => {
     const pinia = stores();
     tasks = useTaskStore();
     dialog = useDialogStore();
-    await show(defineComponent({ setup() { actions = useTaskActions(); return () => h('div'); } }), { pinia });
+    ({ router } = await show(defineComponent({ setup() { actions = useTaskActions(); return () => h('div'); } }), { pinia }));
   });
 
   /** Runs it, and answers the question that comes, if any. */
@@ -141,8 +141,7 @@ describe('doing it', () => {
   it('leads to the hooks that a task waits for', async () => {
     openWorkspace('one', ['/srv/app']);
     await run(aTask({ status: 'waiting', held_hooks: { moment: 'done', folder: '/srv/app' } }), 'hooks');
-    const { editWorkspaceId, hooksToRead } = useUiStore();
-    expect([editWorkspaceId, hooksToRead]).toEqual(['one', '/srv/app']);
+    expect([router.currentRoute.value.path, router.currentRoute.value.query]).toEqual(['/settings', { tab: 'hooks', repository: '/srv/app' }]);
   });
 
   it('starts a task and shows it at once', async () => {
@@ -232,7 +231,7 @@ describe('doing it', () => {
     it('goes through with the reason, for each rule that is against it', async () => {
       const server = serve({ 'POST /tasks/a/done': until('review', 'land') });
       expect(await through(aTask({ id: 'a', ...work }), 'done', 'one word', 'it is urgent')).toEqual({
-        done: true, questions: ['Bypass this rule? The rule review is against it.', 'Bypass this rule? The rule land is against it.'],
+        done: true, questions: ['Bypass rule? The rule review is against it.', 'Bypass rule? The rule land is against it.'],
       });
       expect(server.sent('POST /tasks/a/done')).toEqual([
         {}, { anyway: [{ rule: 'review', reason: 'one word' }] }, { anyway: [{ rule: 'review', reason: 'one word' }, { rule: 'land', reason: 'it is urgent' }] },
@@ -266,7 +265,7 @@ describe('doing it', () => {
       expect(land()).toBe(false);
       underRules({ land: 'pull' }, { lands: { '/code/tally': 'pull' } });
       expect(land()).toBe(true);
-      expect(await through(task, 'land', null)).toEqual({ done: false, questions: ['Bypass this rule? In Acme, changes are merged by pull request.'] });
+      expect(await through(task, 'land', null)).toEqual({ done: false, questions: ['Bypass rule? In Acme, changes are merged by pull request.'] });
       expect((await through(task, 'land', 'the site is down')).done).toBe(true);
       expect(server.sent('POST /tasks/a/done')).toEqual([{ anyway: [{ rule: 'land', reason: 'the site is down' }] }]);
     });

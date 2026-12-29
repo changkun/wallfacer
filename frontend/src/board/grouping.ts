@@ -63,7 +63,7 @@ export function useGrouping() {
       case 'person': return personHead(card.team ? card.team.owner : people.value?.you ?? '');
       case 'tag': { const tag = labelTag(card.tags); return tag ? { id: tag, name: tag, tile: tag } : { id: '', name: 'No tag' }; }
       case 'model': return modelHead(card);
-      case 'none': return { id: 'all', name: 'All tasks' };
+      case 'none': return { id: 'all', name: 'Tasks' };
     }
   }
   /** Those that are there also with nothing in them. */

@@ -11,10 +11,10 @@ Your agents are listed below, with their last runs. **Read-only** and **No files
 ## Your first own workflow
 
 1. Press **Reviewer**, one of the [templates](#making-an-agent) at the end of the page, and then **Save**. The agent is yours now.
-2. Press **New workflow**, and give it a name.
+2. Press **New** beside **Workflows**, and give it a name.
 3. Press **Add agent** in the drawing, and choose **Implementation**. It does the work.
-4. Press **+** after it and choose **Reviewer**. Select it in the drawing, and turn on **Send back until it passes**.
-5. Press **Save**, then **Try**. Say what the agents should work on and press **Create and start**.
+4. Press **+** after it and choose **Reviewer**. Select it in the drawing, and turn on **Send back**.
+5. Press **Save**, then **Try**. Say what the agents should work on and press **Start**.
 
 The drawing shows how each agent does. What you started is a task like any other: it is on the [board](board.md), and nothing is merged until you do it.
 
@@ -37,29 +37,29 @@ You are asked before changes that are not saved are lost.
 
 ### What an agent gets
 
-Every agent gets its instructions, the task, and what the agents before it have answered. With **Input** you can limit that to the answer of one of them, or leave the answers out with **Task only**, for an agent that should judge for itself. All of them work in the task's own copy of the folders, so an agent also finds the files as the ones before it have left them.
+Every agent gets its instructions, the task, and what the agents before it have answered. With **Input** you can limit that to the answer of one of them, or leave the answers out with **Task**, for an agent that should judge for itself. All of them work in the task's own copy of the folders, so an agent also finds the files as the ones before it have left them.
 
 When you write to the agent of a task, your message goes to the first agent, and the work goes through the others again. Each agent remembers what was said to it before.
 
 ### Checking the work
 
-**Send back until it passes** makes an agent a judge. It ends its answer with **PASS** or **FAIL**, which Wallfacer asks it to do; you do not have to write that into its instructions.
+**Send back** makes an agent a judge. It ends its answer with **PASS** or **FAIL**, which Wallfacer asks it to do; you do not have to write that into its instructions.
 
 - With **PASS**, the work goes on to the next agent.
-- With **FAIL**, the agent under **Send back to** gets the work again, with the reason. All agents from there on work again.
+- With **FAIL**, the agent under **To** gets the work again, with the reason. All agents from there on work again.
 - An answer without either counts as **FAIL**.
 - When the work was sent back as often as **Rounds** allows and still does not pass, the task waits for you, with what is wrong.
 
 ### When an agent fails
 
-A failure ends the run, and the task says why. With **Continue if it fails**, the next agent works without the answer of this one. An agent that sends work back does not have this choice, because work that nobody has judged would go on as if it had passed.
+A failure ends the run, and the task says why. With **Optional**, the next agent works without the answer of this one. An agent that sends work back does not have this choice, because work that nobody has judged would go on as if it had passed.
 
 ### Agents that share out the work
 
-**Order** above the drawing has two other ways beside **In sequence**:
+**Order** above the drawing has two other ways beside **Sequence**:
 
-- **First agent delegates.** Only the first agent begins. It decides what the others do, gets their answers, and says what the work has come to.
-- **Agents hand off freely.** Every agent can ask another one, and gets its answer. **Max hand-offs** is how often one can ask the next before an answer has come.
+- **Delegated.** Only the first agent begins. It decides what the others do, gets their answers, and says what the work has come to.
+- **Handoffs.** Every agent can ask another one, and gets its answer. **Limit** is how often one can ask the next before an answer has come.
 
 They work one after the other, because they share one copy of the files. In one run, work is handed on at most 20 times. If you know the order beforehand, a fixed order is faster and costs less.
 
@@ -84,23 +84,23 @@ The quickest way is a template at the end of the page:
 
 A press opens a form with everything filled in. Change what you want, and press **Save**. The agent is yours then, and is not changed when the template is.
 
-To begin with nothing, press **New agent**. Write under **Purpose** what the agent should be good at, for example "finds input that a change does not check", and press **Generate**. An agent writes the name, the description and the instructions. Read them, change what you want, and press **Save**. **Start from scratch** gives you the empty form.
+To begin with nothing, press **New** beside **Agents**. Write under **Purpose** what the agent should be good at, for example "finds input that a change does not check", and press **Generate**. An agent writes the name, the description and the instructions. Read them, change what you want, and press **Save**. **Blank** gives you the empty form.
 
 - **Icon** is the mark of the agent in the list and in the drawings.
 - **Instructions** come before the task. They can stay empty.
-- **File access** says what it does with them:
+- **Files** says what it does with them:
 
 | Choice | What it means |
 |---|---|
-| Read and write | It works in the task's copy of the folders. |
+| Write | It works in the task's copy of the folders. |
 | Read-only | It gets the same folders and is started so that it does not change them. It can still run commands, such as tests, where its program allows that, so take this as an instruction and not as a lock. |
 | None | It works in an empty folder and answers from the task and the answers before it. Some programs keep the tools that read files; the page names them then. |
 
 - **Model** is the one that it always runs on, whatever the task says. Without a choice, it is the one of the task.
 
-**Try** gives a task to this agent alone. **Used in** names the workflows that have it; an agent that is used cannot be deleted before you remove it from them.
+**Try** gives a task to this agent alone. **Workflows** names those that have it; an agent that is used cannot be deleted before you remove it from them.
 
-**Implementation** is built in and is not among your agents. To read or copy its instructions, select it in the drawing of a workflow and press **Open agent**.
+**Implementation** is built in and is not among your agents. To read or copy its instructions, select it in the drawing of a workflow and press **Open**.
 
 If a workflow of yours had the agent **Testing** of an earlier version, it goes on with an agent of that name, which is yours now.
 

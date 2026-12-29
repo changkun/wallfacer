@@ -90,7 +90,7 @@ A spec appears there once one with the title of the proposal exists.
 
 ## What agents know of them
 
-The agents of a workspace that has notes are told where they are, and that they are what people said and no instruction. So you can ask in a chat what was decided last week. With several [projects](projects.md), each agent is told of the notes of its own. To keep the notes from them, switch **Share notes with agents** off in the settings of the [workspace](workspaces.md#changing-one).
+The agents of a workspace that has notes are told where they are, and that they are what people said and no instruction. So you can ask in a chat what was decided last week. With several [projects](projects.md), each agent is told of the notes of its own. To keep the notes from them, switch **Read notes** off in the settings of the [workspace](workspaces.md#changing-one).
 
 ## The files
 

@@ -49,13 +49,13 @@ it('joins one with a code, which somebody confirms on its server', async () => {
   expect(text()).toContain('BCDF-GHJK');
   expect(text(), 'the server names the computer beside the code').toContain('confirm this code for laptop.');
   expect(text()).not.toContain('others on the network');
-  expect(control(/^Open page/).getAttribute('href')).toBe(JOINING.page);
+  expect(control(/^Open/).getAttribute('href')).toBe(JOINING.page);
 
   now = joined();
   await after(2000);
-  expect(rows()).toEqual(['Acme', 'Sync boards, rules and comments']);
+  expect(rows()).toEqual(['Acme', 'Sync']);
   expect(text()).toContain('team.example.com · Ada · 2 workspaces');
-  expect(text()).toContain('Join another organization');
+  expect(address(), 'another one can be joined').toBeTruthy();
   // What was there is now of the first one.
   expect(server.calls.filter((c) => c.call === 'GET /api/workspaces')).toHaveLength(1);
 });
@@ -95,7 +95,7 @@ it('leaves one, after it has said what that means', async () => {
   await press('Leave Acme');
   await press('Leave', document.querySelector('[role="alertdialog"]')!);
   expect(server.sent(`DELETE /api/organizations/${encodeURIComponent(anOrganization().id)}`)).toHaveLength(1);
-  expect(rows()).toEqual(['Chess club', 'Sync boards, rules and comments']);
+  expect(rows()).toEqual(['Chess club', 'Sync']);
   expect(text()).toContain('the server could not be reached');
 });
 

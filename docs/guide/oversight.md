@@ -15,7 +15,7 @@ Open the task on the [board](board.md). The tabs answer different questions:
 
 ### The activity
 
-**Activity** tells what has happened to the task, the first thing first: your messages, what the agent did and what it answered, and each start, check and merge with its time. Everything that the agent did stands under headings, which are the phases of its work. A heading has how long the phase took, and opens to what was done and to its steps. **Expand all** opens every heading. Until there is a summary, the headings are the turns of the agent.
+**Activity** tells what has happened to the task, the first thing first: your messages, what the agent did and what it answered, and each start, check and merge with its time. Everything that the agent did stands under headings, which are the phases of its work. A heading has how long the phase took, and opens to what was done and to its steps. **Expand** opens every heading. Until there is a summary, the headings are the turns of the agent.
 
 Attempts that failed before are folded at the beginning.
 
@@ -23,8 +23,8 @@ Attempts that failed before are folded at the beginning.
 
 The phases come from a summary. When an agent stops and the task waits for you, another agent reads its output and writes in a sentence or two what was done in each phase of the work.
 
-- A failed task gets no summary by itself. **Generate missing summaries** under Settings › Execution writes them for all finished, waiting and failed tasks that have none.
-- What the summarizing agent is told can be changed under Settings › Execution › **System prompts**, *Summarize a task*.
+- A failed task gets no summary by itself. **Generate** beside **Summaries**, under Settings › Execution, writes them for all finished, waiting and failed tasks that have none.
+- What the summarizing agent is told can be changed under Settings › Execution › **Prompts**, *Summary*.
 
 ![An open task](images/task-detail.png)
 
@@ -32,7 +32,7 @@ The phases come from a summary. When an agent stops and the task waits for you, 
 
 While a task runs, the last line says what the agent does at this moment, and since when. Between the words of the agent is what it did: three or more steps in a row are one line, which opens on a press. A step opens to show the command and what it printed, the change, or the file. A thought has the number of its tokens and, if the program of the agent tells it, a summary.
 
-The filter finds steps wherever they stand. **Raw output** shows what the program of the agent wrote, unchanged, and the button beside it downloads that as a file. Of each turn 8 MB are kept, and the steps say where something is missing.
+The filter finds steps wherever they stand. **Raw** shows what the program of the agent wrote, unchanged, and the button beside it downloads that as a file. Of each turn 8 MB are kept, and the steps say where something is missing.
 
 ### The changes
 

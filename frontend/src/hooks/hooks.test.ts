@@ -1,18 +1,17 @@
 // What runs by itself in the life of a task, as a person sets it for a workspace.
 import { beforeEach, expect, it } from 'vitest';
 import type { FoundHook, Hooks, ShippingWhen } from '../api/types.gen';
-import WorkspaceDialog from '../shell/WorkspaceDialog.vue';
-import { useUiStore } from '../stores/ui';
 import { useWorkspacesStore } from '../stores/workspaces';
 import { joined } from '../../tests/organizations';
-import { alerts, aWorkspace, control, field, fill, openWorkspace, press, Refusal, serve, settle, show, stores, wordsOf } from '../../tests/page';
+import { alerts, aWorkspace, control, field, fill, openWorkspace, press, Refusal, serve, stores, wordsOf } from '../../tests/page';
+import { showSettings } from '../../tests/settings';
 
 let pinia: ReturnType<typeof stores>;
 beforeEach(() => { pinia = stores(); openWorkspace(); });
 
 const PUT = 'PUT /api/workspaces/two';
 
-/** Opens the settings of a workspace with these folders and hooks, and gives what is saved in them. */
+/** Opens the hooks of a workspace with these folders and hooks, and gives what is saved in them. */
 async function settings(folders: string[], hooks: Hooks = {}, hooks_of: Record<string, Hooks> = {}, { answer, found = [], release = 'none' }: { answer?: Refusal; found?: FoundHook[]; release?: ShippingWhen } = {}) {
   const two = { ...aWorkspace('two', folders).workspace, shipping: { land: 'here' as const, release, command: '' }, hooks, hooks_of };
   useWorkspacesStore().workspaces = [two];
@@ -22,9 +21,7 @@ async function settings(folders: string[], hooks: Hooks = {}, hooks_of: Record<s
     'GET /api/organizations': joined([]), 'GET /hooks/proposals': { hooks: found }, 'GET /hooks': { files: [] }, 'GET ': () => ({ ...aWorkspace('two', folders), workspace: now }),
     [PUT]: (body: object) => answer ?? (now = { ...now, ...body }),
   });
-  await show(WorkspaceDialog, { pinia });
-  useUiStore().editWorkspaceId = 'two';
-  await settle();
+  await showSettings(pinia, 'hooks', 'two');
   return { saved: () => server.sent(PUT) };
 }
 const row = (name = 'Merge') => document.querySelector<HTMLElement>(`[role="group"][aria-label="${name}"]`)!;
@@ -210,14 +207,14 @@ it('takes an instruction for an agent once there is work to look at', async () =
   await fill(field('Instructions'), ' Simplify it.\nThe tests stay. ');
   await press('More');
   expect(() => field('Folder')).toThrow();
-  await press('Read and write');
+  await press('Write');
   await press('Save');
   const simplify = { ask: 'Simplify it.\nThe tests stay.', changes: true };
   expect(saved()).toEqual([{ hooks: { done: [simplify] } }]);
   expect(hooks('Done')).toEqual(['Simplify it.']);
 
   await press('Simplify it.');
-  expect(control('Read and write').getAttribute('aria-pressed')).toBe('true');
+  expect(control('Write').getAttribute('aria-pressed')).toBe('true');
   await press('Command');
   await fill(field('Command'), 'make test');
   await press('Save');
@@ -227,7 +224,7 @@ it('takes an instruction for an agent once there is work to look at', async () =
 it('lets an agent only read before a merge', async () => {
   const { saved } = await settings(['/srv/api'], { landing: [{ ask: 'Look for secrets.', name: 'Secrets' }] });
   await press('Secrets');
-  expect(() => control('Read and write')).toThrow();
+  expect(() => control('Write')).toThrow();
   await press('Delete');
   expect(saved()).toEqual([{ hooks: { landing: [] } }]);
 });

@@ -32,7 +32,7 @@ describe('the first list', () => {
 
   it('has the newest models, the ways to the others, and what is not set up with the reason', () => {
     expect(newestModels(settings, '').map((r) => [r.group ?? '', r.label, r.note ?? ''])).toEqual([
-      ['Claude', 'Opus', ''], ['Claude', 'Sonnet', ''], ['', 'Cursor', ''], ['', 'Other providers', ''], ['', 'Older versions', ''], ['', 'OpenAI', 'Not set up'],
+      ['Claude', 'Opus', ''], ['Claude', 'Sonnet', ''], ['', 'Cursor', ''], ['', 'Other providers', ''], ['', 'Older', ''], ['', 'OpenAI', 'Not set up'],
     ]);
     expect(newestModels(settings, '').at(-1)).toMatchObject({ disabled: true, why: expect.stringContaining('is not connected') });
   });

@@ -1,0 +1,45 @@
+<script setup lang="ts">
+// How the app of a workspace starts, for the previews of its tasks.
+import { ref } from 'vue';
+import type { Workspace } from '../../api/types';
+import type { AppProgram } from '../../api/types.gen';
+import ProgramCommands from '../../preview/ProgramCommands.vue';
+import ProgramForm from '../../preview/ProgramForm.vue';
+import SettingsCard from '../../ui/SettingsCard.vue';
+
+defineProps<{ workspace: Workspace; save: (programs: AppProgram[]) => Promise<unknown> }>();
+const changing = ref(false);
+</script>
+
+<template>
+  <ProgramForm v-if="changing" :programs="workspace.programs" :folders="workspace.folders" verb="Save" :save="save" @close="changing = false" />
+  <SettingsCard v-else title="Start command" bare>
+    <div class="row start-command">
+      <span class="row-title start-command__name">Start command</span>
+      <ProgramCommands v-if="workspace.programs.length" class="start-command__set" :programs="workspace.programs" :folders="workspace.folders" />
+      <button v-if="workspace.programs.length" type="button" class="btn quiet at-end" aria-label="Edit start command" @click="changing = true">Edit…</button>
+      <button v-else type="button" class="btn quiet at-end" aria-label="Add start command" @click="changing = true">Add…</button>
+    </div>
+  </SettingsCard>
+</template>
+
+<style scoped>
+.start-command__name {
+  flex: none;
+  margin-right: auto;
+}
+.start-command__set {
+  min-width: 0;
+}
+/* Beside its name, a command would be broken into many lines. */
+@container (max-width: 560px) {
+  .start-command {
+    flex-wrap: wrap;
+    row-gap: 4px;
+  }
+  .start-command__set {
+    flex: 1 1 100%;
+    order: 1;
+  }
+}
+</style>

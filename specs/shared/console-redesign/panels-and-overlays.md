@@ -36,7 +36,7 @@ describes.
 | Shape | Class | Used for |
 |---|---|---|
 | Popover, a lifted card near its button or at the top of the window | `.pop`; the menus and lists of `ui/` draw the same surface | Search, menus, lists of a select, notices |
-| Dialog, a card in the middle of the window | `.dialog` | Questions, forms, settings of a workspace, an open task |
+| Dialog, a card in the middle of the window | `.dialog` | Questions, forms, an open task |
 | Panel, a region at an edge of the page | `.dock-region` | Terminal |
 
 ## Popovers
@@ -70,7 +70,7 @@ the rest.
 | Size | Width | Used for |
 |---|---|---|
 | small | 440 px | Signing in with a code, the comments of a spec on a narrow screen |
-| wide | 720 px | A new task, the trash, a workspace, the shortcuts, the system prompts |
+| wide | 720 px | A new task, the trash, a workspace, the shortcuts, the prompts |
 | full | up to 1440 px | An open task |
 
 **One dialog is seen at a time.** A dialog that opens another one steps aside for it
@@ -183,7 +183,7 @@ when a folder that holds it has changed, and its version tells whether it is new
   beneath, and colors only from the tokens.
 - The browser checks (`frontend/scripts/ui-shots/`) open `search`,
   `search-type`, `search-typed`, `search-nothing`, `search-actions`, `shortcuts`,
-  `trash`, `workspaces`, `workspaces-path`, `workspace-settings`, `first-start`,
+  `trash`, `workspaces`, `workspaces-path`, `first-start`,
   `terminal`, `board-files`, `task-prompts`, `file-open` and `file-changed`.
 
 ## Decisions

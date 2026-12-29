@@ -13,7 +13,6 @@ import AppIcon from '../ui/AppIcon.vue';
 import AppSelect from '../ui/AppSelect.vue';
 import LoadState from '../ui/LoadState.vue';
 import { useResource } from '../ui/resource';
-import { useUiStore } from '../stores/ui';
 import HookForm from './HookForm.vue';
 import { fromFile, HOOK_FILE } from './hookFiles';
 import { isInstruction, labelOf, listOf, missingIn, momentsOf, ownList, reviewIn, withFound, withList, withoutList, withReview, type HooksPatch } from './hooks';
@@ -22,6 +21,8 @@ import ReviewRow from './ReviewRow.vue';
 
 const props = defineProps<{ workspace: Workspace; /** It is the one that this tab shows, whose repositories can be asked. */ asks: boolean; save: (patch: HooksPatch) => Promise<unknown> }>();
 
+/** The repository whose file is open. */
+const read = defineModel<string>('read', { default: '' });
 /** The repository whose lists are shown, or empty for those of the workspace. */
 const folder = ref('');
 /** The hook that is open, by its place in the list, which is behind the last one for a new one. */
@@ -40,7 +41,6 @@ const found = useResource(async (signal) => (props.asks ? (await call('GET /hook
 const files = useResource<HookFile[]>(async (signal) => (props.asks ? (await call('GET /hooks', { signal })).files : []), {
   reloadOn: [() => props.asks, () => props.workspace.folders.join('\n')],
 });
-const ui = useUiStore();
 const names = computed(() => (props.workspace.folders.length > 1 ? folderNames(props.workspace.folders) : null));
 /** The files are read again also when the server refuses the answer, because there is another version then. */
 const answer = (file: HookFile, what: 'allowed' | 'never') => call('PUT /hooks/trust', { body: { folder: file.folder, hash: file.hash, answer: what } }).finally(files.reload);
@@ -97,8 +97,8 @@ const resetting = useAction(async ({ place, moment }: Row) => {
   <div v-else class="card">
     <div class="rows">
       <RepositoryHooks
-        v-for="file in files.data.value" :key="file.folder" :file="file" :name="names?.get(file.folder)" :wanted="ui.hooksToRead === file.folder"
-        :answer="(what) => answer(file, what)"
+        v-for="file in files.data.value" :key="file.folder" :file="file" :name="names?.get(file.folder)"
+        :open="read === file.folder" :answer="(what) => answer(file, what)" @update:open="(is) => { read = is ? file.folder : ''; }"
       />
       <div v-if="workspace.folders.length > 1" class="row">
         <span class="row-main"><span class="row-title">Repository</span></span>

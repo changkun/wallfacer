@@ -8,10 +8,12 @@ const props = defineProps<{
   programs: readonly AppProgram[];
   /** Where a suggestion was found: the file of each program. */
   files?: readonly string[];
+  /** The folders of their workspace, when that need not be the one on screen. */
+  folders?: readonly string[];
 }>();
 const workspace = useOpenWorkspaceStore();
 /** With one folder and one program there, where it runs is clear. */
-const placed = (p: AppProgram) => workspace.folders.length > 1 || props.programs.length > 1 || !!p.within;
+const placed = (p: AppProgram) => (props.folders ?? workspace.folders).length > 1 || props.programs.length > 1 || !!p.within;
 </script>
 
 <template>

@@ -29,7 +29,7 @@ const saving = useAction(save, { failed: 'The change was not saved.' });
 /** What leaves this computer with a service is said where one is chosen. */
 const HINTS: Partial<Record<SpeechBy, string>> = { service: 'Sends each recording with the note title and the names of the participants' };
 const BY = (Object.keys(SPEECH_BY) as SpeechBy[]).map((value) => ({ value, label: SPEECH_BY[value], hint: HINTS[value] }));
-const LANGUAGES = [{ value: '', label: 'Detect automatically' }, ...languages()];
+const LANGUAGES = [{ value: '', label: 'Automatic' }, ...languages()];
 const KEEP = (Object.keys(SOUND_KEEP) as SoundKeep[]).map((value) => ({ value, label: SOUND_KEEP[value] }));
 </script>
 
@@ -46,7 +46,7 @@ const KEEP = (Object.keys(SOUND_KEEP) as SoundKeep[]).map((value) => ({ value, l
           <AppSelect class="row-end" aria-label="Language" :options="LANGUAGES" :model-value="now.language" :disabled="saving.busy()" @update:model-value="saving.run({ language: $event })" />
         </div>
         <div class="row">
-          <span class="row-main"><span class="row-title">Keep recordings</span></span>
+          <span class="row-main"><span class="row-title">Keep</span></span>
           <AppSelect class="row-end" aria-label="Keep recordings" :options="KEEP" :model-value="now.keep" :disabled="saving.busy()" @update:model-value="saving.run({ keep: $event })" />
         </div>
       </SettingsCard>

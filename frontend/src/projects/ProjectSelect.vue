@@ -5,7 +5,7 @@ import AppSelect from '../ui/AppSelect.vue';
 import { choicesOf, useProjectsStore } from './projects';
 
 const chosen = defineModel<string>({ required: true });
-defineProps<{ small?: boolean; block?: boolean; disabled?: boolean; /** One of several controls in a line. */ inline?: boolean }>();
+defineProps<{ small?: boolean; disabled?: boolean; /** One of several controls in a line. */ inline?: boolean }>();
 
 const projects = useProjectsStore();
 const options = computed(() => choicesOf(projects.all, chosen.value));
@@ -13,7 +13,7 @@ const options = computed(() => choicesOf(projects.all, chosen.value));
 
 <template>
   <AppSelect
-    v-model="chosen" :options="options" aria-label="Project" :small="small" :block="block" :disabled="disabled"
+    v-model="chosen" :options="options" aria-label="Project" :small="small" :disabled="disabled"
     :inline="inline" icon="folder" :title="inline ? 'Project' : undefined" :usual="chosen === projects.forNew"
   />
 </template>
