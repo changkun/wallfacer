@@ -73,8 +73,13 @@ it('has one model for all work, which is saved at once', async () => {
   await press(/^Default model/);
   await press('Older');
   await press('Opus 4.6');
-  expect(saved()).toEqual([{ model: 'claude-opus-4-6' }]);
   expect(control(/^Default model/).title).toContain('Opus 4.6');
+  await press(/^Default model/);
+  await press('Older');
+  await fill(fieldNamed('Search or enter a model'), 'claude/a-model-of-mine');
+  await key(fieldNamed('Search or enter a model'), 'Enter');
+  expect(control(/^Default model/).title).toContain('a-model-of-mine');
+  expect(saved()).toEqual([{ model: 'claude-opus-4-6' }, { model: 'claude/a-model-of-mine' }]);
 });
 
 it('has another model for tests and titles only where somebody has chosen one, with the way back', async () => {

@@ -14,7 +14,7 @@ import { settingsWith } from '../../tests/models';
 import { pagesOf } from '../../tests/settings';
 import SettingsPage from './SettingsPage.vue';
 
-const ENV = {
+const ENV: Partial<EnvConfig> = {
   secret_store: 'file', oauth_token: '', api_key: 'sk-a...1234', base_url: '', openai_api_key: '', openai_base_url: '', cursor_api_key: '',
   model: '', test_model: '', small_model: '', max_parallel_tasks: 7, max_agents: 0, agent_nice: 10,
   review_forks: 1, review_rounds: 3, review_cost_cap: 50000,
@@ -24,7 +24,7 @@ const CONFIG = { autoimplement: false, autotest: false, autosubmit: false, works
 
 /** A server that keeps the settings it is sent. */
 async function open<Call extends string>(at = '/settings', answers?: Answers<Call>) {
-  const env: Partial<EnvConfig> = { ...ENV };
+  const env = { ...ENV };
   const config: Partial<ServerConfig> = { ...CONFIG };
   const server = serve({
     'GET /api/env': () => ({ ...env }),
@@ -79,7 +79,7 @@ it('has the name of a setting and its value in a row', async () => {
 
 it('has what nearly nobody changes only where somebody has, with the way back', async () => {
   const agents = () => [...document.querySelectorAll('section[aria-label="Agents"] .row')].map(textsIn);
-  let env: object = { ...ENV, max_test_parallel_tasks: 4, keep_awake: 'always' };
+  let env: Partial<EnvConfig> = { ...ENV, max_test_parallel_tasks: 4, keep_awake: 'always' };
   const { saved } = await open('/settings', { 'GET /api/env': () => env });
   expect(agents()).toEqual(['Parallel tasks', 'Prompts Edit…', 'Parallel tests 4 Reset', 'Prevent sleep Always Reset']);
   env = { ...ENV, keep_awake: 'never' };
