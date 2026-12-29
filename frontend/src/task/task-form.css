@@ -7,6 +7,10 @@
   min-height: 100%;
   font-size: var(--fs-base);
 }
+/* A title is nearer to its text than the parts are to each other. */
+.task-form > .title-field {
+  margin-bottom: -8px;
+}
 .task-form__split {
   display: inline-flex;
   align-items: center;
