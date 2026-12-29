@@ -14,7 +14,6 @@ import (
 	"time"
 
 	"github.com/google/uuid"
-	"latere.ai/x/pkg/httpjson"
 
 	"latere.ai/x/wallfacer/internal/attachment"
 	"latere.ai/x/wallfacer/internal/coordinator"
@@ -62,38 +61,41 @@ var (
 		"This work is merged or about to be, so the task cannot be handed over.")
 )
 
-// failTeam answers a request for which the server of the team was asked. What that has
-// refused is told in its own words, and other is the failure when none of this is the reason.
+// failTeam answers a request for which the server of the team was asked, see [teamRefusal].
 func failTeam(w http.ResponseWriter, r *http.Request, err error, other failure) {
-	if refusal, ok := errors.AsType[*joining.Refusal](err); ok && refusal.Status < http.StatusInternalServerError {
-		httpjson.WriteError(w, refusal.Status, httpjson.Error{Code: refusal.Code, Message: refusal.Message})
-		return
+	teamRefusal(err, other).answer(w, r)
+}
+
+// teamRefusal is why something was not done for which the server of the team was asked. What that
+// has refused is told in its own words, and other is the failure when none of this is the reason.
+func teamRefusal(err error, other failure) *refusal {
+	theirs, refused := errors.AsType[*joining.Refusal](err)
+	if refused && theirs.Status < http.StatusInternalServerError {
+		return &refusal{failure: other, cause: err, theirs: theirs}
 	}
 	if key, ok := errors.AsType[*teamboards.KeyError](err); ok {
-		failWith(w, r, failTeamBoardKey, err, map[string]any{"repository": key.Repository})
-		return
+		return &refusal{failure: failTeamBoardKey, cause: err, details: map[string]any{"repository": key.Repository}}
 	}
 	_, away := errors.AsType[*joining.Away](err)
-	_, broken := errors.AsType[*joining.Refusal](err)
 	_, half := errors.AsType[*runner.Unfinished](err)
 	_, nested := errors.AsType[*runner.Nested](err)
 	switch {
 	case errors.Is(err, teamboards.ErrNoServer), errors.Is(err, joining.ErrGone):
-		fail(w, r, failNoTeam, err)
+		return &refusal{failure: failNoTeam, cause: err}
 	case errors.Is(err, teamboards.ErrOld):
-		fail(w, r, failTeamOld, err)
-	case away, broken:
-		fail(w, r, failTeamAway, err)
+		return &refusal{failure: failTeamOld, cause: err}
+	case away, refused:
+		return &refusal{failure: failTeamAway, cause: err}
 	case half:
-		fail(w, r, failHandOverHalf, err)
+		return &refusal{failure: failHandOverHalf, cause: err}
 	case nested:
-		fail(w, r, failHandOverNested, err)
+		return &refusal{failure: failHandOverNested, cause: err}
 	case errors.Is(err, work.ErrPartsOpen):
-		fail(w, r, failTaskPartsOpen, nil)
+		return &refusal{failure: failTaskPartsOpen}
 	case errors.Is(err, errAlreadyLanded):
-		fail(w, r, failHandOverLanded, err)
+		return &refusal{failure: failHandOverLanded, cause: err}
 	default:
-		fail(w, r, other, err)
+		return &refusal{failure: other, cause: err}
 	}
 }
 

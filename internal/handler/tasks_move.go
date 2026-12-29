@@ -36,15 +36,8 @@ func (b *Board) MoveTask(w http.ResponseWriter, r *http.Request, id uuid.UUID) {
 		}
 		after = &found.Task
 	}
-	switch err := b.move(r.Context(), id, after); {
-	case errors.Is(err, store.ErrMoveTask):
-		fail(w, r, failTaskNotInBacklog, nil)
-		return
-	case errors.Is(err, store.ErrMoveAfter):
-		fail(w, r, failTaskMoveAfter, nil)
-		return
-	case err != nil:
-		failTeam(w, r, err, failTaskNotSaved)
+	if refused := moveRefusal(b.move(r.Context(), id, after)); refused != nil {
+		refused.answer(w, r)
 		return
 	}
 	moved, err := s.GetTask(r.Context(), id)
@@ -53,6 +46,20 @@ func (b *Board) MoveTask(w http.ResponseWriter, r *http.Request, id uuid.UUID) {
 		return
 	}
 	reply.JSON(w, http.StatusOK, moved)
+}
+
+// moveRefusal is why a task did not get its place, and nil when it did.
+func moveRefusal(err error) *refusal {
+	switch {
+	case err == nil:
+		return nil
+	case errors.Is(err, store.ErrMoveTask):
+		return &refusal{failure: failTaskNotInBacklog}
+	case errors.Is(err, store.ErrMoveAfter):
+		return &refusal{failure: failTaskMoveAfter}
+	default:
+		return teamRefusal(err, failTaskNotSaved)
+	}
 }
 
 // move gives a task its place. That of one on the board of a team is the same for all.
