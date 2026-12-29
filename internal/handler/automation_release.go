@@ -93,7 +93,7 @@ func (b *Board) makeReleases(ctx context.Context) {
 		}
 	}
 	if refused != nil {
-		b.breakers["release"].recordFailure(nil, refused.failure.Message())
+		b.breakers["release"].recordFailure(refused.failure.Message())
 		return
 	}
 	b.breakers["release"].recordSuccess()
