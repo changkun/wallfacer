@@ -239,6 +239,34 @@ test('what the person has seen in one tab goes from the others', async () => {
   expect(said()).toMatch(/^Lunch/);
 });
 
+test('whoever was not asked yet can allow notifications when the first notice comes', async () => {
+  const asks = await browser('default', 'granted');
+  await show(Page, { pinia });
+  expect(said()).toBe('');
+  await say(NOTICE);
+  expect(said()).toContain('Get notifications in this browser?');
+  await say({ ...NOTICE, id: 'n2' });
+  expect(said().match(/Get notifications/g)).toHaveLength(1);
+  await press('Allow');
+  expect(asks).toHaveBeenCalledOnce();
+  expect(said()).not.toContain('Get notifications');
+  expect(FakeStream.held().map((s) => s.url)).toEqual(['/api/notices/stream?shows=true']);
+});
+
+test('nobody is asked again after they have closed the question or said no', async () => {
+  await browser('default');
+  await show(Page, { pinia });
+  await say({ ...NOTICE, path: '' });
+  const question = [...document.querySelectorAll('.toast')].find((t) => t.textContent!.includes('Get notifications'))!;
+  await press('Dismiss', question);
+  await say({ ...NOTICE, id: 'n2' });
+  expect(said()).not.toContain('Get notifications');
+  await browser('denied');
+  await show(Page, { pinia });
+  await say({ ...NOTICE, id: 'n3' });
+  expect(said()).not.toContain('Get notifications');
+});
+
 // It holds for as long as the page is open, so this test is the last.
 test('a browser that shows none for a page has it in the page, and the server hears so', async () => {
   vi.spyOn(document, 'hasFocus').mockReturnValue(false);

@@ -1,8 +1,9 @@
 // What the person should know now, such as that a meeting begins: as a message in
 // the page and, while they look at something else, as a notification of the browser.
+import { watch } from 'vue';
 import { useRouter } from 'vue-router';
 import type { Notice } from '../api/types';
-import { mayNotify, notify } from '../lib/notifications';
+import { askToNotify, mayAskToNotify, mayNotify, notify } from '../lib/notifications';
 import { useSse } from '../lib/useSse';
 import { useOpenPage } from '../stores/openPage';
 import { useWorkspacesStore } from '../stores/workspaces';
@@ -64,7 +65,16 @@ export function useNotices() {
       if (shown) shown.onclick = () => { window.focus(); toasts.dismiss(toast); shown.close(); open(); };
       unseen.set(id, { toast, shown });
     }
+    offer();
   }
+
+  // Whoever is told of something in the page may want to be told outside of it.
+  const asking = useAction(askToNotify, { failed: 'The browser did not ask.' });
+  let offered: number | undefined;
+  function offer() {
+    if (offered === undefined && mayAskToNotify.value) offered = toasts.pushWithAction('Get notifications in this browser?', 'Allow', () => { void asking.run(); }, { timeout: STAYS_MS });
+  }
+  watch(mayAskToNotify, () => { if (offered !== undefined) toasts.dismiss(offered); });
 
   // The computer shows it by itself, where it can, when no page says that it does.
   useSse({ url: () => `/api/notices/stream?shows=${mayNotify.value}`, always: true, listeners: { notice: (data) => { void tell(data as Notice); } } });
