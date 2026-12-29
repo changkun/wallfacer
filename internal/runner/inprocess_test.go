@@ -217,7 +217,7 @@ func TestRun_InProcess(t *testing.T) {
 				steps = append(steps, step)
 			}
 			command := "Bash echo " + tc.starts
-			want := []string{"system_init", "assistant", "tool_start " + command, "tool_end " + command, "assistant", "result"}
+			want := []string{"system_init", "used", "assistant", "tool_start " + command, "tool_end " + command, "used", "assistant", "result"}
 			if !slices.Equal(steps, want) {
 				t.Errorf("steps = %q, want %q", steps, want)
 			}
