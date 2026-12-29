@@ -16,6 +16,6 @@
 /* The words of the choices begin where the columns do. */
 .team > .team__bar {
   flex-wrap: wrap;
-  gap: 6px 0;
+  gap: 10px 0;
   margin-inline: -9px;
 }

@@ -205,7 +205,7 @@ function send(text: string) {
 <template>
   <div ref="host" class="reading" :class="{ 'has-side': wide && side }">
     <ContentsButton v-if="hasContents && !(wide && side)" :headings="headings" :current="current" :beside="wide" @go="go" @beside="beside('contents')" />
-    <InBar v-if="offersNext && !barIsTight" place="tools"><button type="button" class="btn quiet" @click="next">Next comment</button></InBar>
+    <InBar v-if="offersNext && !barIsTight" place="tools"><button type="button" class="btn quiet" aria-label="Next comment" title="Next comment" @click="next">Next</button></InBar>
 
     <!-- eslint-disable-next-line vue/no-v-html -->
     <div ref="body" class="reading__text prose-content" :class="{ 'is-file': path }" v-html="html" @click="onClick" @keydown="onKeydown" />
