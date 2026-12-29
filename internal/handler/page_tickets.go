@@ -15,7 +15,7 @@ import (
 // for a deck that stays open over a working day.
 const pageTicketLife = 12 * time.Hour
 
-// pageTickets says which folder of pages an address may read. A page
+// pageTickets says which folder an address may read. A page
 // that an agent wrote runs without the origin of the console, so the browser
 // sends neither the key nor the cookie of the session with what the page loads.
 // The address itself carries the permission instead: it is good for reading one

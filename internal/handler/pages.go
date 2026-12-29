@@ -8,9 +8,7 @@ import (
 	"net/http"
 	"net/url"
 	"os"
-	"path"
 	"path/filepath"
-	"slices"
 	"time"
 
 	"latere.ai/x/wallfacer/internal/page"
@@ -22,6 +20,8 @@ var (
 		"The pages could not be read. See the server log.")
 	failPageNotFound = newFailure(http.StatusNotFound, "page_not_found",
 		"This page does not exist or was deleted.")
+	failNoWebPage = newFailure(http.StatusBadRequest, "file_no_web_page",
+		"This file is not a web page.")
 	failPageNotDeleted = newFailure(http.StatusInternalServerError, "page_not_deleted",
 		"The page could not be deleted. See the server log.")
 )
@@ -43,7 +43,7 @@ func (b *Board) pages() page.Folder {
 //
 //ts:export PageFile
 type pageFile struct {
-	Folder   string    `json:"folder"` // of the workspace, or the one in which Wallfacer keeps pages
+	Folder   string    `json:"folder"` // the one in which Wallfacer keeps pages, or one of the workspace
 	Path     string    `json:"path"`   // from the folder on, with slashes
 	Part     bool      `json:"part"`   // whether it belongs to a page and is none itself
 	URL      string    `json:"url"`    // address to open, good for some hours: /page/<ticket>/<path>
@@ -56,46 +56,55 @@ type pageList struct {
 	Pages []pageFile `json:"pages"`
 }
 
-// ListPages lists the pages that Wallfacer keeps for the workspace and those of its
-// repositories, the one that changed last first.
+// ListPages lists the pages that Wallfacer keeps for the workspace, the one that changed last
+// first. Those of a repository are files like any other, see [Board.ExplorerPage].
 func (b *Board) ListPages(w http.ResponseWriter, r *http.Request) {
-	list, err := b.pagesIn(b.pages(), b.pages().Dir())
-	for _, repository := range b.Folders() {
-		if err != nil {
-			break
-		}
-		var more []pageFile
-		more, err = b.pagesIn(page.In(repository), repository)
-		list = append(list, more...)
-	}
+	files, err := b.pages().List()
 	if err != nil {
 		fail(w, r, failPagesUnreadable, err)
 		return
 	}
-	slices.SortStableFunc(list, func(a, b pageFile) int { return b.Modified.Compare(a.Modified) })
-	reply.JSON(w, http.StatusOK, pageList{Pages: list})
-}
-
-// pagesIn describes pages by their place in folder, which has them in it or is theirs.
-func (b *Board) pagesIn(pages page.Folder, folder string) ([]pageFile, error) {
-	files, err := pages.List()
-	if err != nil {
-		return nil, err
-	}
-	under, err := filepath.Rel(folder, pages.Dir())
-	if err != nil {
-		return nil, err
-	}
+	folder := b.pages().Dir()
 	list := make([]pageFile, len(files))
-	ticket := b.pageTickets.issue(pages.Dir(), time.Now())
 	for i, file := range files {
 		list[i] = pageFile{
-			Folder: folder, Path: path.Join(filepath.ToSlash(under), file.Path), Part: file.Part,
-			URL:  (&url.URL{Path: "/page/" + ticket + "/" + file.Path}).String(),
+			Folder: folder, Path: file.Path, Part: file.Part, URL: b.pageAddress(folder, file.Path),
 			Size: file.Size, Modified: file.Modified,
 		}
 	}
-	return list, nil
+	reply.JSON(w, http.StatusOK, pageList{Pages: list})
+}
+
+// pageAddress returns where a browser can show a file of a folder for some hours. The page there
+// can read what else is in the folder and is of a kind that pages are made of.
+func (h *Handler) pageAddress(folder, name string) string {
+	return (&url.URL{Path: "/page/" + h.pageTickets.issue(folder, time.Now()) + "/" + name}).String()
+}
+
+// ExplorerPage tells where a browser can show the web page that a file of the workspace is. The
+// address opens the folder of the file and no more of the repository: a page can come from
+// anybody, and its scripts can send away what they read.
+func (b *Board) ExplorerPage(w http.ResponseWriter, r *http.Request) {
+	path, info, refused := b.findFile(r)
+	if refused != nil {
+		refused.answer(w, r)
+		return
+	}
+	folder, name := filepath.Split(path.real)
+	if !page.IsWebPage(name) {
+		fail(w, r, failNoWebPage, nil)
+		return
+	}
+	workspace := r.URL.Query().Get("workspace")
+	within, err := filepath.Rel(workspace, path.named)
+	if err != nil {
+		fail(w, r, failFileOutside, err)
+		return
+	}
+	reply.JSON(w, http.StatusOK, pageFile{
+		Folder: workspace, Path: filepath.ToSlash(within), URL: b.pageAddress(filepath.Clean(folder), name),
+		Size: info.Size(), Modified: info.ModTime(),
+	})
 }
 
 // DeletePage deletes the page at ?path= for good, which is one that Wallfacer keeps.

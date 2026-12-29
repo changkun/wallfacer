@@ -2359,7 +2359,7 @@ export type OwnersOnly = 'never' | 'reason';
 
 /** pageFile is a web page or a picture that a browser can show. */
 export interface PageFile {
-  /** of the workspace, or the one in which Wallfacer keeps pages */
+  /** the one in which Wallfacer keeps pages, or one of the workspace */
   folder: string;
   /** from the folder on, with slashes */
   path: string;

@@ -399,7 +399,7 @@ var Routes = []Route{
 
 	{
 		Method: http.MethodGet, Pattern: InWorkspace + "/pages", Name: "ListPages",
-		Description: "The web pages and pictures of the workspace that a browser can show, the one that changed last first.",
+		Description: "The web pages and pictures that Wallfacer keeps for the workspace, the one that changed last first.",
 		Tags:        []string{"files"},
 	},
 	{
@@ -1282,6 +1282,11 @@ var Routes = []Route{
 	{
 		Method: http.MethodGet, Pattern: InWorkspace + "/explorer/file", Name: "ExplorerReadFile",
 		Description: "Read file contents from a workspace.",
+		Tags:        []string{"explorer"},
+	},
+	{
+		Method: http.MethodGet, Pattern: InWorkspace + "/explorer/page", Name: "ExplorerPage",
+		Description: "The address at which a browser shows a web page that is a file of a workspace.",
 		Tags:        []string{"explorer"},
 	},
 	{

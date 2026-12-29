@@ -92,6 +92,7 @@ import type {
   OrganizationsHere,
   OtherDevices,
   OversightResponse,
+  PageFile,
   PageList,
   Paths,
   PickedFolder,
@@ -693,7 +694,7 @@ export interface Routes {
   'DELETE /api/organizations/{organization}': {
     answer: OrganizationLeft;
   };
-  /** The web pages and pictures of the workspace that a browser can show, the one that changed last first. */
+  /** The web pages and pictures that Wallfacer keeps for the workspace, the one that changed last first. */
   'GET /pages': {
     answer: PageList;
   };
@@ -1627,6 +1628,10 @@ export interface Routes {
   /** Read file contents from a workspace. */
   'GET /explorer/file': {
     answer: BinaryFile | string;
+  };
+  /** The address at which a browser shows a web page that is a file of a workspace. */
+  'GET /explorer/page': {
+    answer: PageFile;
   };
   /** Write file contents to a workspace. */
   'PUT /explorer/file': {

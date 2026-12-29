@@ -42,20 +42,18 @@ func openPage(t *testing.T, b *Board, address string) *httptest.ResponseRecorder
 	return callRoute(t, b.ServePage, http.MethodGet, "/", "", "ticket", ticket, "path", path)
 }
 
-// TestPages_OfAWorkspace lists the pages that Wallfacer keeps beside those of every
-// repository, which released versions had in the folder artifacts, and opens them.
+// TestPages_OfAWorkspace lists the pages that Wallfacer keeps, whatever the folders of its
+// repositories are called, and opens them.
 func TestPages_OfAWorkspace(t *testing.T) {
 	t.Parallel()
-	app, lib := t.TempDir(), t.TempDir()
-	b := newStaticWorkspaceHandler(t, []string{app, lib})
+	app := t.TempDir()
+	b := newStaticWorkspaceHandler(t, []string{app})
 	if paths, _ := listPages(t, b); len(paths) != 0 {
 		t.Errorf("a new workspace has the pages %v", paths)
 	}
-	files := []string{
-		filepath.Join(app, "artifacts", "deck.html"), filepath.Join(lib, "artifacts", "month", "index.html"),
-		filepath.Join(lib, "artifacts", "month", "clock.svg"), filepath.Join(b.pages().Dir(), "Release plan.html"),
-	}
-	writeExplorerFile(t, app, "docs/manual.html", "is a file like any other")
+	kept := b.pages().Dir()
+	files := []string{filepath.Join(kept, "month", "index.html"), filepath.Join(kept, "month", "clock.svg"), filepath.Join(kept, "Release plan.html")}
+	writeExplorerFile(t, app, "artifacts/manual.html", "is a file like any other")
 	for i, at := range files {
 		writeExplorerFile(t, filepath.Dir(at), filepath.Base(at), "this is "+filepath.Base(at))
 		changed := time.Now().Add(time.Duration(i-len(files)) * time.Minute)
@@ -75,9 +73,40 @@ func TestPages_OfAWorkspace(t *testing.T) {
 		}
 		wantResponse(t, openPage(t, b, of[at].URL), http.StatusOK, "this is "+filepath.Base(at))
 	}
-	if state := decodeResponse[workspaceState](t, callRoute(t, b.GetWorkspace, http.MethodGet, "/", "")); state.Pages != of[files[3]].Folder {
-		t.Errorf("the workspace says that its pages are in %q, and the list %q", state.Pages, of[files[3]].Folder)
+	if state := decodeResponse[workspaceState](t, callRoute(t, b.GetWorkspace, http.MethodGet, "/", "")); state.Pages != of[files[2]].Folder {
+		t.Errorf("the workspace says that its pages are in %q, and the list %q", state.Pages, of[files[2]].Folder)
 	}
+}
+
+// TestExplorerPage gives an address to a web page wherever it is in a repository, which opens the
+// folder that it is in and nothing around it.
+func TestExplorerPage(t *testing.T) {
+	t.Parallel()
+	app := t.TempDir()
+	b := newStaticWorkspaceHandler(t, []string{app})
+	for path, text := range map[string]string{
+		"docs/Release notes/index.html": "the notes", "docs/Release notes/style.css": "a style", "docs/Release notes/.settings.json": "a password",
+		"docs/plan.json": "the plan", "main.go": "a program", ".hidden.html": "",
+	} {
+		writeExplorerFile(t, app, path, text)
+	}
+	ask := func(path string) *httptest.ResponseRecorder {
+		return callRoute(t, b.ExplorerPage, http.MethodGet, "/?"+url.Values{"workspace": {app}, "path": {filepath.Join(app, path)}}.Encode(), "")
+	}
+	got := decodeResponse[pageFile](t, ask("docs/Release notes/index.html"))
+	if got.Folder != app || got.Path != "docs/Release notes/index.html" || got.Size != int64(len("the notes")) || got.Modified.IsZero() {
+		t.Errorf("the page is %+v", got)
+	}
+	wantResponse(t, openPage(t, b, got.URL), http.StatusOK, "the notes")
+	beside := strings.TrimSuffix(got.URL, "index.html")
+	wantResponse(t, openPage(t, b, beside+"style.css"), http.StatusOK, "a style")
+	for _, path := range []string{"../plan.json", "docs/plan.json", ".settings.json"} {
+		wantResponse(t, openPage(t, b, beside+path), http.StatusNotFound, "")
+	}
+	for path, code := range map[string]string{"main.go": "file_no_web_page", ".hidden.html": "file_no_web_page", "../beside.html": "file_outside_workspace"} {
+		wantResponse(t, ask(path), http.StatusBadRequest, code)
+	}
+	wantResponse(t, ask("gone.html"), http.StatusNotFound, "file_not_found")
 }
 
 // TestPages_ThatCannotBeRead says so, and does not show a workspace without pages.
@@ -151,8 +180,11 @@ func TestDeletePage(t *testing.T) {
 		wantResponse(t, remove(path), http.StatusNotFound, "page_not_found")
 	}
 	wantResponse(t, remove("Release plan.html"), http.StatusNoContent, "")
-	if paths, _ := listPages(t, b); !slices.Equal(paths, []string{filepath.Join(app, "artifacts", "deck.html")}) {
-		t.Errorf("%v are left, want the one of the repository", paths)
+	if paths, _ := listPages(t, b); len(paths) != 0 {
+		t.Errorf("%v are left", paths)
+	}
+	if _, err := os.Stat(filepath.Join(app, "artifacts", "deck.html")); err != nil {
+		t.Errorf("the file of the repository: %v", err)
 	}
 }
 
@@ -192,14 +224,14 @@ func TestPageTickets(t *testing.T) {
 	t.Parallel()
 	var tickets pageTickets
 	start := time.Now()
-	first := tickets.issue("/w/a/artifacts", start)
-	if again := tickets.issue("/w/a/artifacts", start.Add(pageTicketLife/2-time.Second)); again != first {
+	first := tickets.issue("/w/a/docs", start)
+	if again := tickets.issue("/w/a/docs", start.Add(pageTicketLife/2-time.Second)); again != first {
 		t.Error("a young ticket was replaced")
 	}
-	if other := tickets.issue("/w/b/artifacts", start); other == first {
+	if other := tickets.issue("/w/b/docs", start); other == first {
 		t.Error("two folders share a ticket")
 	}
-	next := tickets.issue("/w/a/artifacts", start.Add(pageTicketLife/2))
+	next := tickets.issue("/w/a/docs", start.Add(pageTicketLife/2))
 	if next == first {
 		t.Error("an old ticket was given out again")
 	}
@@ -208,9 +240,9 @@ func TestPageTickets(t *testing.T) {
 		at           time.Duration
 		want         string
 	}{
-		{"the first one, just before its end", first, pageTicketLife - time.Second, "/w/a/artifacts"},
+		{"the first one, just before its end", first, pageTicketLife - time.Second, "/w/a/docs"},
 		{"the first one, at its end", first, pageTicketLife, ""},
-		{"the next one, at the same time", next, pageTicketLife, "/w/a/artifacts"},
+		{"the next one, at the same time", next, pageTicketLife, "/w/a/docs"},
 		{"an invented one", "deck.html", 0, ""},
 		{"none", "", 0, ""},
 	} {
@@ -218,7 +250,7 @@ func TestPageTickets(t *testing.T) {
 			t.Errorf("%s reads %q, want %q", tt.name, got, tt.want)
 		}
 	}
-	tickets.issue("/w/c/artifacts", start.Add(2*pageTicketLife))
+	tickets.issue("/w/c/docs", start.Add(2*pageTicketLife))
 	if len(tickets.open) != 1 {
 		t.Errorf("%d tickets are kept, want only the one that is valid", len(tickets.open))
 	}
