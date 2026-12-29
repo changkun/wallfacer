@@ -29,7 +29,7 @@ import (
 )
 
 // format is the number of the present form.
-const format = 2
+const format = 6
 
 // numberFile says which form a folder has. The tasks can be in another folder than the rest,
 // and in another one at each start, so they have a number of their own.
@@ -37,6 +37,8 @@ const numberFile = "format.json"
 
 type number struct {
 	Format int `json:"format"`
+	// Copies is the folder of the working copies that the tasks name. The chats have none.
+	Copies string `json:"copies,omitzero"`
 }
 
 // ErrNewer is that a later version of Neutron has used the folder.
@@ -49,25 +51,29 @@ var ErrInUse = errors.New("another Neutron uses this folder; stop it, then try a
 // is the reading of a few small files. A fault is no reason to go on: the rest of the server
 // cannot read an earlier form.
 func Run(p backup.Place) error {
-	if err := beginTasks(p); err != nil {
+	m, err := at(p)
+	if err != nil {
 		return err
 	}
-	return run(p, (*migration).parts)
+	if err := m.beginTasks(); err != nil {
+		return err
+	}
+	return m.run(m.parts())
 }
 
 // Organizations converts only which organizations this computer has joined, and the names of the
 // settings, which say where the tokens for them are. It is for the commands that read nothing
 // else.
 func Organizations(p backup.Place) error {
-	return run(p, func(m *migration) []part { return []part{m.names(), m.organizations()} })
-}
-
-func run(p backup.Place, of func(*migration) []part) error {
 	m, err := at(p)
 	if err != nil {
 		return err
 	}
-	due, err := m.due(of(m))
+	return m.run([]part{m.names(), m.organizations()})
+}
+
+func (m *migration) run(parts []part) error {
+	due, err := m.due(parts)
 	if err != nil || len(due) == 0 {
 		return err
 	}
@@ -171,36 +177,36 @@ func (m *migration) due(parts []part) ([]part, error) {
 }
 
 func isBehind(dir string) (bool, error) {
-	is, err := formOf(dir)
-	return is < format, err
+	is, err := numberOf(dir)
+	return is.Format < format, err
 }
 
-// formOf returns the number of the form that a folder has, which is 0 for one from before
-// there were numbers.
-func formOf(dir string) (int, error) {
+// numberOf returns what a folder says about its form. The number is 0 for one from before there
+// were numbers.
+func numberOf(dir string) (number, error) {
 	raw, err := wholefile.Read(filepath.Join(dir, numberFile))
 	if errors.Is(err, fs.ErrNotExist) {
-		return 0, nil
+		return number{}, nil
 	}
 	var is number
 	if err == nil {
 		err = json.Unmarshal(raw, &is, jsonopt.Read)
 	}
 	if err != nil {
-		return 0, fmt.Errorf("read which form %s has: %w", dir, err)
+		return number{}, fmt.Errorf("read which form %s has: %w", dir, err)
 	}
 	if is.Format > format {
-		return 0, fmt.Errorf("%s: %w", dir, ErrNewer)
+		return number{}, fmt.Errorf("%s: %w", dir, ErrNewer)
 	}
-	return is.Format, nil
+	return is, nil
 }
 
-func setNumber(dir string) error {
-	return wholefile.WriteJSON(filepath.Join(dir, numberFile), number{format}, 0o644)
+func setNumber(dir, copies string) error {
+	return wholefile.WriteJSON(filepath.Join(dir, numberFile), number{format, copies}, 0o644)
 }
 
 func (m *migration) convertFolder() error {
-	was, err := formOf(m.Config)
+	was, err := numberOf(m.Config)
 	if err != nil {
 		return err
 	}
@@ -211,14 +217,14 @@ func (m *migration) convertFolder() error {
 		{1, m.deleteBorrowedTokens}, {1, m.convertChats}, {1, m.convertWorkspaces},
 		{2, m.convertChecks},
 	} {
-		if step.to <= was {
+		if step.to <= was.Format {
 			continue
 		}
 		if err := step.do(); err != nil {
 			return err
 		}
 	}
-	return setNumber(m.Config)
+	return setNumber(m.Config, was.Copies)
 }
 
 // deleteBorrowedTokens deletes the tokens of GitHub that version 0.8 had from latere.ai.

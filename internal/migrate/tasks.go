@@ -22,7 +22,6 @@ import (
 	"golang.org/x/sync/errgroup"
 	"latere.ai/x/pkg/gitutil"
 
-	"latere.ai/x/wallfacer/internal/backup"
 	"latere.ai/x/wallfacer/internal/harness"
 	"latere.ai/x/wallfacer/internal/logger"
 	"latere.ai/x/wallfacer/internal/pkg/foldercopy"
@@ -40,23 +39,24 @@ func (m *migration) hasEarlierTasks() (bool, error) {
 	if isNew, err := isEmpty(m.Data); err != nil || isNew {
 		return false, err
 	}
-	return isBehind(m.Data)
+	is, err := numberOf(m.Data)
+	return is.Format < format || m.haveMoved(is.Copies), err
 }
 
 // beginTasks says of a folder for tasks that has none yet that it has the present form.
 // Nothing in it has to change, so another Neutron that uses the rest is no obstacle: one
 // can be started beside it with tasks of its own.
-func beginTasks(p backup.Place) error {
-	if _, err := os.Stat(p.Config); errors.Is(err, fs.ErrNotExist) {
+func (m *migration) beginTasks() error {
+	if _, err := os.Stat(m.Config); errors.Is(err, fs.ErrNotExist) {
 		return nil // nobody has used Neutron here
 	}
-	if isNew, err := isEmpty(p.Data); err != nil || !isNew {
+	if isNew, err := isEmpty(m.Data); err != nil || !isNew {
 		return err
 	}
-	if err := os.MkdirAll(p.Data, 0o755); err != nil {
+	if err := os.MkdirAll(m.Data, 0o755); err != nil {
 		return err
 	}
-	return setNumber(p.Data)
+	return setNumber(m.Data, m.copies())
 }
 
 // isEmpty reports whether nothing is in a folder, or it is not there. A server says that it
@@ -75,35 +75,44 @@ func (m *migration) convertData() error {
 	if err := os.MkdirAll(m.Data, 0o755); err != nil {
 		return err
 	}
-	was, err := formOf(m.Data)
+	was, err := numberOf(m.Data)
 	if err != nil {
 		return err
-	}
-	if was >= tasksForm {
-		return setNumber(m.Data)
 	}
 	tasks, err := m.tasks()
 	if err != nil {
 		return err
 	}
-	if len(tasks) > 0 {
-		logger.Main.Info("reading the tasks of an earlier version", "tasks", len(tasks))
+	// First, because the other steps look into the working copies.
+	copies, err := m.moveCopies(tasks, was.Copies)
+	if err != nil {
+		return err
 	}
-	c := &conversion{aside: m.data, branches: map[string]string{}}
-	var each errgroup.Group
-	each.SetLimit(runtime.GOMAXPROCS(0))
+	if was.Format < tasksForm {
+		if len(tasks) > 0 {
+			logger.Main.Info("reading the tasks of an earlier version", "tasks", len(tasks))
+		}
+		c := &conversion{aside: m.data, branches: map[string]string{}}
+		if err := each(tasks, c.convertTask); err != nil {
+			return err
+		}
+	}
+	return setNumber(m.Data, copies)
+}
+
+// each converts tasks, several at a time.
+func each(tasks []string, convert func(dir string) error) error {
+	var all errgroup.Group
+	all.SetLimit(runtime.GOMAXPROCS(0))
 	for _, dir := range tasks {
-		each.Go(func() error {
-			if err := c.convertTask(dir); err != nil {
+		all.Go(func() error {
+			if err := convert(dir); err != nil {
 				return fmt.Errorf("task %s: %w", filepath.Base(dir), err)
 			}
 			return nil
 		})
 	}
-	if err := each.Wait(); err != nil {
-		return err
-	}
-	return setNumber(m.Data)
+	return all.Wait()
 }
 
 // tasks returns the folders of all tasks.

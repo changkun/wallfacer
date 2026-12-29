@@ -4,11 +4,13 @@
 package product_test
 
 import (
+	"errors"
 	"os"
 	"path/filepath"
 	"runtime"
 	"strings"
 	"testing"
+	"time"
 
 	"latere.ai/x/wallfacer/internal/product"
 )
@@ -51,6 +53,7 @@ func TestFolders(t *testing.T) {
 		"an empty one":                            {there: []string{now + "/"}, inUse: now},
 		"both":                                    {there: []string{now + "/worktrees/", old + "/.env"}, inUse: now, beside: old},
 		"the present one before its first start":  {there: []string{now + "/server.json", old + "/.env"}, inUse: now, beside: old},
+		"the present one after a restore":         {there: []string{now + "/server.lock", old + "/.env"}, inUse: now, beside: old},
 		"one of another program":                  {there: []string{now + "/neutron.conf"}, inUse: now, taken: true},
 		"one of another program, and the old one": {there: []string{now + "/neutron.conf", old + "/data/"}, inUse: old, taken: true},
 		"a file of another program":               {there: []string{now}, inUse: now, taken: true},
@@ -136,5 +139,50 @@ func TestLasting(t *testing.T) {
 		if got := product.Lasting(path); got != want {
 			t.Errorf("%s is named by %s, want %s", path, got, want)
 		}
+	}
+}
+
+// Something has to be in the place of the folder, or an earlier version begins there anew.
+func TestTheNoteInThePlaceOfTheOldFolder(t *testing.T) {
+	for name, c := range map[string]struct {
+		there string // instead of the note
+		days  int
+		stays bool
+	}{
+		"new":                       {days: 1, stays: true},
+		"of no use any more":        {days: 91},
+		"a file of somebody else":   {there: "mine", days: 91, stays: true},
+		"a folder of somebody else": {there: "/", days: 91, stays: true},
+	} {
+		t.Run(name, func(t *testing.T) {
+			homeWith(t, ".neutron/.env")
+			f, err := product.UsualFolders()
+			if err != nil {
+				t.Fatal(err)
+			}
+			switch c.there {
+			case "":
+			case "/":
+				err = os.Mkdir(f.Old, 0o755)
+			default:
+				err = os.WriteFile(f.Old, []byte(c.there), 0o600)
+			}
+			then := time.Now().AddDate(0, 0, -c.days)
+			if err := errors.Join(err, f.LeaveNote(), os.Chtimes(f.Old, then, then)); err != nil {
+				t.Fatal(err)
+			}
+			if is, err := os.ReadFile(f.Old); c.there != "/" && (err != nil || c.there == "" && !strings.Contains(string(is), f.Now) || c.there != "" && string(is) != c.there) {
+				t.Errorf("the file is %q, %v", is, err)
+			}
+			if err := f.DropNote(); err != nil {
+				t.Fatal(err)
+			}
+			if _, err := os.Lstat(f.Old); (err == nil) != c.stays {
+				t.Errorf("after %d days it is there: %v", c.days, err == nil)
+			}
+			if err := f.DropNote(); err != nil {
+				t.Errorf("without one: %v", err)
+			}
+		})
 	}
 }

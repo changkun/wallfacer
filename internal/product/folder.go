@@ -10,6 +10,9 @@ import (
 	"path/filepath"
 	"slices"
 	"syscall"
+	"time"
+
+	"latere.ai/x/wallfacer/internal/pkg/folderlock"
 )
 
 const (
@@ -67,10 +70,46 @@ func (f Folders) IsTaken() bool {
 
 // isOurs goes by what a start, a restore and a connection to a server make in the folder.
 func (f Folders) isOurs() bool {
-	return slices.ContainsFunc([]string{".env", "worktrees", "server.json", "format.json", "data/format.json"}, func(name string) bool {
-		_, err := os.Lstat(filepath.Join(f.Now, filepath.FromSlash(name)))
+	return slices.ContainsFunc([]string{".env", "worktrees", folderlock.Name, "server.json"}, func(name string) bool {
+		_, err := os.Lstat(filepath.Join(f.Now, name))
 		return err == nil
 	})
+}
+
+// note is the file that is where the folder was. An earlier version cannot make its folder there
+// and ends. It would write its own form over everything, if it were led to where that is now, and
+// show an empty board, if there were nothing.
+func (f Folders) note() string {
+	return "Wallfacer is called Neutron now, and everything that was in this folder is in " + f.Now + "\n"
+}
+
+// noteStays is for how long the note is of use.
+const noteStays = 90 * 24 * time.Hour
+
+// LeaveNote writes the file, unless something is in its place.
+func (f Folders) LeaveNote() error {
+	file, err := os.OpenFile(f.Old, os.O_WRONLY|os.O_CREATE|os.O_EXCL, 0o644)
+	if errors.Is(err, fs.ErrExist) {
+		return nil
+	}
+	if err != nil {
+		return err
+	}
+	_, err = file.WriteString(f.note())
+	return errors.Join(err, file.Close())
+}
+
+// DropNote deletes the file when it was there for long enough, and nothing that somebody else
+// has put in its place.
+func (f Folders) DropNote() error {
+	info, err := os.Lstat(f.Old)
+	if err != nil || !info.Mode().IsRegular() || time.Since(info.ModTime()) < noteStays {
+		return nil
+	}
+	if is, err := os.ReadFile(f.Old); err != nil || string(is) != f.note() {
+		return err
+	}
+	return os.Remove(f.Old)
 }
 
 func isFolder(path string) bool {
