@@ -82,14 +82,11 @@ const notes = computed(() => (marked.value && !props.live ? props.notes.map((n, 
   position: relative;
   display: flex;
   flex-direction: column;
-  gap: 4px;
-  padding: 9px 12px 8px;
+  gap: 5px;
+  padding: 12px 14px;
   background: var(--bg-card);
-  border: 1px solid var(--rule);
   border-radius: var(--r-lg);
-  transition:
-    box-shadow var(--dur-hover),
-    border-color var(--dur-hover);
+  transition: background var(--dur-hover);
   /* A long column is laid out only where it is seen. */
   content-visibility: auto;
   contain-intrinsic-size: auto 92px;
@@ -98,7 +95,7 @@ const notes = computed(() => (marked.value && !props.live ? props.notes.map((n, 
   background: transparent;
 }
 .task-card:hover {
-  border-color: var(--ink-4);
+  background: color-mix(in srgb, var(--ink) 3%, var(--bg-card));
 }
 .task-card:has(.task-card__link:focus-visible) {
   outline: 2px solid var(--focus-ring);
@@ -110,9 +107,9 @@ const notes = computed(() => (marked.value && !props.live ? props.notes.map((n, 
 .task-card__title {
   margin: 0;
   padding-right: 48px; /* the corner */
-  font-size: var(--fs-md);
+  font-size: var(--fs-base);
   font-weight: var(--fw-medium);
-  line-height: 1.35;
+  line-height: 20px;
 }
 .task-card__link {
   display: -webkit-box;
@@ -137,8 +134,8 @@ const notes = computed(() => (marked.value && !props.live ? props.notes.map((n, 
 .task-card__corner {
   position: absolute;
   z-index: 1; /* above the link */
-  top: 7px;
-  right: 6px;
+  top: 10px;
+  right: 8px;
   display: flex;
   align-items: center;
   gap: 4px;
@@ -188,8 +185,8 @@ const notes = computed(() => (marked.value && !props.live ? props.notes.map((n, 
   flex-wrap: wrap;
   align-items: center;
   gap: 2px 10px;
-  min-height: 24px;
-  font-size: var(--fs-10);
+  min-height: 20px;
+  font-size: var(--fs-sm);
   line-height: 1.4;
   color: var(--ink-3);
   white-space: nowrap;

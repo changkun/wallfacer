@@ -30,7 +30,7 @@ defineProps<{ title: string; add?: { label: string; to: RouteLocationRaw } }>();
 }
 .page-section__head > h2 {
   margin: 0;
-  font-size: var(--fs-md);
+  font-size: var(--fs-base);
   font-weight: var(--fw-medium);
 }
 </style>

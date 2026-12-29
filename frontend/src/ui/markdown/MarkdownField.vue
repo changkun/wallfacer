@@ -294,7 +294,7 @@ defineExpose({ focus: () => view.focus(), element: () => view.contentDOM });
   padding: 12px 0 8px;
   color: var(--ink);
   caret-color: var(--ink);
-  font-size: var(--md-size, var(--fs-md));
+  font-size: var(--md-size, var(--fs-base));
 }
 .md-field__text :deep(.cm-editor .cm-placeholder) {
   color: var(--ink-3);

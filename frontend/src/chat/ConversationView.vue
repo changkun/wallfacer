@@ -183,7 +183,7 @@ defineExpose({ focus: () => composer.value?.focus() });
    --talk-title are the sizes of the text and of the question at the start. */
 .talk {
   --side: var(--talk-side, 16px);
-  --md-size: var(--talk-size, var(--fs-md));
+  --md-size: var(--talk-size, var(--fs-base));
   display: flex;
   flex: 1;
   flex-direction: column;

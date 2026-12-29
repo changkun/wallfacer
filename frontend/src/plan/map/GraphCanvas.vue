@@ -215,7 +215,7 @@ const describe = (n: Node) => `${n.kind === 'spec' ? 'Spec' : n.status === 'rout
   stroke-width: 3px;
   stroke-linejoin: round;
   paint-order: stroke;
-  font-size: var(--fs-10);
+  font-size: var(--fs-xs);
   font-weight: var(--fw-medium);
   text-anchor: middle;
   pointer-events: none;

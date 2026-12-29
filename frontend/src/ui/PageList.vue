@@ -96,7 +96,6 @@ const isOpen = (id: K) => !listed.value && id === props.open;
   overflow-y: auto;
   overscroll-behavior-y: contain;
   padding: calc(12px + var(--under-bar)) 8px 24px;
-  background: var(--bg-sunk);
   border-right: 1px solid var(--rule);
 }
 .page-list__names h2 {

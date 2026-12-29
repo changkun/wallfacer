@@ -103,7 +103,6 @@ async function dispatchSelected() {
   flex-direction: column;
   min-height: 0;
   padding-top: var(--under-bar);
-  background: var(--bg-sunk);
 }
 .list__head {
   display: flex;

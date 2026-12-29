@@ -58,7 +58,7 @@ const facts = (t: Task) => [ago(t.updated_at, now.value), t.usage.cost_usd && co
 }
 .runs > h2 {
   margin: 0 0 8px;
-  font-size: var(--fs-md);
+  font-size: var(--fs-base);
   font-weight: var(--fw-medium);
 }
 .runs__none {

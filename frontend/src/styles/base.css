@@ -42,7 +42,7 @@ body {
 :root[data-keys] {
   --focus-ring: var(--accent-ring);
 }
-.btn:not(.ghost, .quiet, .dashed, .danger):focus-visible {
+.btn:not(.ghost, .quiet, .danger):focus-visible {
   outline-offset: 1px;
 }
 /* Checkboxes and radio buttons, which the browser draws, are ink like a switch. */

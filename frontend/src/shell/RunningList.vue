@@ -91,7 +91,7 @@ const detail = (p: PresenceEntry) => [p.doing, p.model && modelName(config.serve
 }
 .running__doing {
   color: var(--ink-3);
-  font-size: var(--fs-10);
+  font-size: var(--fs-xs);
 }
 @media (max-width: 860px) {
   .running__row {

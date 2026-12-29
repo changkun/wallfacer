@@ -174,7 +174,7 @@ function about(agent: string): string {
 .node__state,
 .node__note {
   max-width: 100%;
-  font-size: var(--fs-10);
+  font-size: var(--fs-xs);
   line-height: 1.35;
 }
 .node__note {

@@ -28,15 +28,16 @@
   --ls-text: -0.008em;
   --ls-title: -0.014em;
 
-  /* Type scale. Body is 13px: the board is a dense four-column tool. */
-  --fs-9: 10px;
-  --fs-10: 11px;
-  --fs-sm: 12px;
-  --fs-base: 13px;
-  --fs-md: 14px;
-  --fs-lg: 15px;
-  --fs-xl: 17px;
-  --fs-2xl: 22px;
+  /* Type scale. Nearly all text has one size, and what matters less is a paler ink and
+     not a smaller letter: --fs-sm is for what stands beside or under a line, --fs-xs for
+     the signs of a key and a count. A phone is held nearer and pressed with a finger, and
+     has sizes of its own below. */
+  --fs-xs: 12px;
+  --fs-sm: 13px;
+  --fs-base: 14px;
+  --fs-lg: 16px;
+  --fs-xl: 18px;
+  --fs-2xl: 24px;
 
   /* Radii. A control has the same corners as the field beside it, and what lies
      inside a surface takes the radius of the surface less the padding between
@@ -45,7 +46,7 @@
   --r-sm: 6px; /* controls, rows, notes */
   --r-md: 8px; /* a button on a phone, which is higher */
   --r-lg: 10px; /* cards and menus */
-  --r-xl: 12px; /* dialogs and the page */
+  --r-xl: 12px; /* dialogs */
   --r-float: 16px; /* the bar at the foot of a phone */
   --r-pill: 999px; /* switches and bars that measure something */
 
@@ -74,16 +75,16 @@
      control is drawn lower than that, and is pressed around it too (primitives.css). */
   /* The first line in the head of a dialog, on which all its buttons are centered. */
   --head-line: 20px;
-  --h-control: 28px;
-  --h-control-sm: 24px;
-  --h-button: 28px;
-  --beside: 9px; /* from the edge of a small button to its words */
+  --h-control: 32px;
+  --h-control-sm: 28px;
+  --h-button: 30px;
+  --beside: 11px; /* from the edge of a small button to its words */
   --touch: 0px; /* the least height of what a finger presses, on a phone */
 
   /* Chrome geometry */
-  --rail-w: 228px;
-  --rail-w-fold: 52px;
-  --h-topbar: 46px;
+  --rail-w: 252px;
+  --rail-w-fold: 56px;
+  --h-topbar: 52px;
   /* The bar at the foot of a phone, and what is between it and the edge: the mark of the
      system, with which one goes to another app, may lie half under it. */
   --h-bottombar: 58px;
@@ -95,8 +96,8 @@
      page, a card. The steps are wide enough that the grounds alone tell them
      apart (the design-system test holds them to it). */
   --bg-deep: #e6e6e6; /* the window, with the rail on it */
-  --bg: #f8f8f8; /* the page */
-  --bg-sunk: #f1f1f1; /* side lists, which lie beside the page */
+  --bg: #f6f6f6; /* the page */
+  --bg-sunk: #f0f0f0; /* what lies under the page: a terminal, a column that is folded */
   --bg-elevated: #f5f5f5; /* the second surface in the menus of the whiteboard */
   --bg-card: #ffffff; /* cards, fields, menus, dialogs */
   --bg-hover: rgba(20, 20, 24, 0.045);
@@ -170,11 +171,17 @@
 
 @media (max-width: 860px) {
   :root {
-    --h-control: 40px;
-    --h-control-sm: 30px;
-    --h-button: 36px;
-    --beside: 13px;
-    --touch: 40px;
+    --fs-xs: 13px;
+    --fs-sm: 14px;
+    --fs-base: 16px;
+    --fs-lg: 17px;
+    --fs-xl: 20px;
+    --fs-2xl: 28px;
+    --h-control: 44px;
+    --h-control-sm: 34px;
+    --h-button: 38px;
+    --beside: 14px;
+    --touch: 44px;
   }
 }
 

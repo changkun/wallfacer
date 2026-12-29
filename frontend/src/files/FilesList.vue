@@ -41,7 +41,6 @@ const found = ref<InstanceType<typeof FoundFiles> | null>(null);
   box-sizing: border-box;
   min-height: 0;
   padding-top: var(--under-bar);
-  background: var(--bg-sunk);
 }
 /* The list goes on under the bar at the foot, or the comments do, which stay below it. */
 .files-list > :deep(:last-child) {

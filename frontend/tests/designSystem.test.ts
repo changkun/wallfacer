@@ -325,10 +325,10 @@ describe('what a component may set by itself', () => {
   });
 
   // On a phone a small control is drawn lower than a finger needs, and is pressed around it too.
-  it('buttons, tabs and segments are drawn lower than a finger needs, and pressed 40px high', () => {
+  it('buttons, tabs and segments are drawn lower than a finger needs, and pressed 44px high', () => {
     const phone = (css: string) => [...css.replace(/\/\*[\s\S]*?\*\//g, '').matchAll(/@media \(max-width: 860px\) \{([\s\S]*?\n)\}/g)].map((m) => m[1]!).join('\n');
     const tokens = Object.assign({}, ...blocks(phone(tokensCss)).map((b) => b.tokens)) as Record<string, string>;
-    expect([tokens['--h-control-sm'], tokens['--h-button'], tokens['--touch']]).toEqual(['30px', '36px', '40px']);
+    expect([tokens['--h-control-sm'], tokens['--h-button'], tokens['--touch']]).toEqual(['34px', '38px', '44px']);
 
     const css = read('src/styles/primitives.css').replace(/\/\*[\s\S]*?\*\//g, '');
     const small = ':is(.btn, .tab, .seg-btn)::after';
