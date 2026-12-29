@@ -170,7 +170,7 @@ func TestLandingHooks_InAFolderThatIsNotThere(t *testing.T) {
 	b := ships(t, here, nil, repo)
 	b.atLanding(hooks.Hook{Run: "git status", Within: "app"})
 	got := b.land(b.addWork("work.txt", "edit"))
-	wantStop(t, got, store.ProblemCheck, "`git status` could not run")
+	wantStop(t, got, store.ProblemCheck, "`git status` did not finish")
 	if outcomes(got) != "git status: impossible" || !strings.Contains(got.Landing.Stop.Detail, "app") {
 		t.Errorf("%s, %q", outcomes(got), got.Landing.Stop.Detail)
 	}
