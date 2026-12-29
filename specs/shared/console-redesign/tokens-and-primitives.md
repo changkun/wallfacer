@@ -150,7 +150,7 @@ sentence that is typed exactly as it stands.
 | | Values |
 |---|---|
 | Radius | `--r-xs` 4px inside a control and for the marks of a state, `--r-sm` 6px for controls and rows, `--r-lg` 10px for cards and menus, `--r-xl` 12px for dialogs and the page |
-| Height | `--h-control` 28px for buttons, fields, lists to choose from and tabs, `--h-control-sm` 24px for the small ones, both 40px at 860px and below; rows of the rail 28px, and 40px in the drawer; `--touch`, the least height of what is pressed, 40px at 860px and below |
+| Height | `--h-control` 28px for buttons, fields, lists to choose from and tabs, 40px at 860px and below; `--h-control-sm` 24px for small buttons and lists, 32px at 860px and below, where tabs and `.seg` have it too; rows of the rail 28px, and 40px in the drawer; `--touch`, the least height of what is pressed, 40px at 860px and below |
 | Shadow | `--sh-pop` for what floats over the page. A card has a hairline and, in light, a shadow that is barely seen (`--sh-card`) |
 
 Everything that can be pressed or typed in has the same radius and the same height,
@@ -236,6 +236,13 @@ own.
 | `.seg`, `.seg-btn` | a choice of few, side by side, drawn by `ui/AppSegments.vue` |
 | `.tabs`, `.tab` | tabs, drawn by `ui/PageTabs.vue` |
 | `.eyebrow`, `.link`, `.muted`, `.count` | text with a role |
+
+**What is seen is lower than what a finger presses.** On a phone a small button (`.sm`, `.quiet`), a
+button in the top bar, a tab and a segment are drawn 32px high and are pressed 40px high: their
+`::after` reaches over the upper and the lower edge, as `.reach` does. Beside another control it ends
+in the middle of the room between the two (`--between`, which is the gap of the line). A box that cuts
+off what stands out of it, such as a line of tabs that scrolls, is itself `--touch` high. The main
+button of a page or a dialog is drawn as high as it is pressed.
 
 A row is 40px high for a pointer and at most 46px for a finger, with its line and a control of
 40px in it. Nothing is added for the control. In a card of the settings (`ui/SettingsCard.vue`)

@@ -9,9 +9,15 @@ import { useTaskStore } from '../stores/tasks';
 import { taskName } from '../task/dependencies';
 import LoadState from '../ui/LoadState.vue';
 import RoutineRow from './RoutineRow.vue';
-import { useWorkflowOf } from './workflow';
+import { useOwnWorkflow } from './workflow';
 
-const emit = defineEmits<{ open: [Task] }>();
+const emit = defineEmits<{ open: [Task]; /** A new one that begins with a text. */ make: [prompt: string] }>();
+
+const EXAMPLES = [
+  'Review the repository for the three highest-impact improvements and create a task for each.',
+  'Check the dependencies for known vulnerabilities and update those that are affected.',
+  'Compare the documentation with the code and correct what does not match.',
+];
 
 const tasks = useTaskStore();
 const routines = computed(() => tasks.tasks.filter((t) => t.kind === 'routine').sort((a, b) => taskName(a).localeCompare(taskName(b)) || instant(a.created_at) - instant(b.created_at)));
@@ -21,23 +27,28 @@ const list = {
   loading: computed({ get: () => !tasks.loaded && !tasks.error, set: () => {} }),
   reload: tasks.refresh,
 };
-const workflowOf = useWorkflowOf();
+const workflowOf = useOwnWorkflow();
 </script>
 
 <template>
   <LoadState :of="list" failed="The routines could not be loaded." :is-empty="(all) => !all.length">
-    <ul class="card routines">
+    <ul class="card rows routines">
       <RoutineRow v-for="routine in routines" :key="routine.id" :routine="routine" :workflow="workflowOf(routine)" @open="emit('open', routine)" />
     </ul>
     <template #empty>
-      <p class="routines__none">No routines yet. A routine creates a task on a schedule, such as a dependency audit every Monday.</p>
+      <p class="routines__none">No routines yet. A routine creates a task on a schedule.</p>
+      <section aria-label="Examples">
+        <h2 class="eyebrow routines__examples">Examples</h2>
+        <ul class="card rows routines">
+          <li v-for="example in EXAMPLES" :key="example"><button type="button" class="row clickable routines__example" @click="emit('make', example)">{{ example }}</button></li>
+        </ul>
+      </section>
     </template>
   </LoadState>
 </template>
 
 <style scoped>
 .routines {
-  overflow: hidden;
   margin: 0;
   padding: 0;
   list-style: none;
@@ -47,5 +58,17 @@ const workflowOf = useWorkflowOf();
   padding: 14px 0;
   font-size: var(--fs-base);
   color: var(--ink-3);
+}
+.routines__examples {
+  margin: 8px 0 6px;
+}
+.routines__example {
+  width: 100%;
+  padding-block: 9px;
+  line-height: 1.4;
+  text-align: left;
+}
+.routines > li:first-child > .routines__example {
+  border-top: none;
 }
 </style>

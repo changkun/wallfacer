@@ -36,7 +36,8 @@ describe('what a task offers', () => {
     expect(offered({ status: 'cancelled', merges: [aLanding] })).toBe('retry to-backlog archive take-back delete');
     expect(offered({ status: 'waiting', merges: [aLanding] })).toBe('done land test cancel delete');
     expect(offered({ status: 'done', archived: true })).toBe('unarchive delete');
-    expect(offered({ kind: 'routine' })).toBe('delete');
+    expect(offered({ kind: 'routine', routine_enabled: true })).toBe('run-now pause edit top delete');
+    expect(offered({ kind: 'routine' })).toBe('run-now unpause edit top delete');
     expect(actionsFor({ ...aTask({ status: 'done' }), deleted_at: '2026-12-25T10:00:00Z' })).toEqual(['restore']);
   });
 

@@ -57,7 +57,7 @@ function waitsFor(dependencies: Dependency[]): Note | null {
     return { text: 'Blocker cancelled', tone: 'err', title: `Cancelled or deleted: ${never.join(', ')}` };
   }
   if (!open.length) return { text: 'Unblocked', tone: 'ok' };
-  return { text: 'Blocked', tone: 'warn', title: open.join(', ') };
+  return { start: true, text: 'Blocked', tone: 'neutral', title: open.join(', ') };
 }
 
 /** How long the server still starts a task after its date while the board starts nothing by itself (`dateLasts`). */
@@ -116,12 +116,15 @@ export function isOutdated(task: Task, run: HookRun): boolean {
   return (works || !!task.asked?.length || isCutOff(task)) && instant(last?.started) > instant(run.ended);
 }
 
-/** The commands and agents of the workspace that have not passed the work, or have not worked after the merge. */
+/**
+ * The commands and agents of the workspace that have not passed the work, or have not worked after
+ * the merge. A person has named them, often with a sentence, so a name stands in quotation marks.
+ */
 function hooked(task: Task, moment: 'done' | 'landed' = 'done'): Note | null {
   const runs = (task.hooks ?? []).filter((r) => r.moment === moment && !isOutdated(task, r));
   const ended = (outcome: HookOutcome) => [...new Set(runs.filter((r) => r.outcome === outcome).map((r) => r.name))];
   const note = (names: string[], how: string, tone: Tone): Note | null => (names.length
-    ? { text: `${names.length > 1 ? plural(names.length, moment === 'done' ? 'check' : 'hook') : names[0]} ${how}`, tone, title: names.length > 1 ? names.join(', ') : undefined, check: true } : null);
+    ? { text: `${names.length > 1 ? plural(names.length, moment === 'done' ? 'check' : 'hook') : `“${names[0]}”`} ${how}`, tone, title: names.length > 1 ? names.join(', ') : undefined, check: true } : null);
   // Before the merge it is the person who has stopped one.
   return note(ended('failed'), 'failed', 'err') ?? note(ended('impossible'), 'could not run', 'warn') ?? (moment === 'landed' ? note(ended('stopped'), 'was interrupted', 'warn') : null);
 }
@@ -232,7 +235,3 @@ export function underState(notes: readonly Note[], status: TaskStatus): Note[] {
   const place = (n: Note) => (isReason(n) ? 0 : ['run', 'warn', 'err'].includes(n.tone) ? 1 : 2);
   return [...notes].sort((a, b) => place(a) - place(b)).map((n) => (isReason(n) ? { ...n, tone: 'neutral' } : n));
 }
-
-/** Why a task waits for its person, in the words of the board, as far as the task alone tells. Empty while it only waits. */
-export const reasonOf = (task: Task, now: number): string =>
-  notesOf(task, { now, dependencies: [] }).find((n) => n.tone === 'err' || n.tone === 'warn')?.text ?? '';

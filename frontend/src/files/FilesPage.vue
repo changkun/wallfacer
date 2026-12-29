@@ -1,27 +1,35 @@
 <script setup lang="ts">
-// The files of the workspace: the list at the side, and beside it what is open, with one tab
-// each in the bar. The address names the file on top and the line to go to, so that any screen can lead
-// to a place in the code.
+// The files of the workspace. The address names what is open: a file, with one tab for each in
+// the bar, a folder where there is no room for the tree, or nothing, which is the page to begin
+// at. It names a line of the file too, so that any screen can lead to a place in the code.
 import { computed, onMounted, ref, watch } from 'vue';
 import { useRoute, useRouter } from 'vue-router';
 import { useSubject } from '../chat/subject';
 import { useFileComments } from '../comments/fileComments';
-import { isPath, within } from '../lib/paths';
-import { FILES } from '../lib/links';
+import { FILES, folderLink } from '../lib/links';
+import { isPath, parentOf, within } from '../lib/paths';
 import { NARROW, useMedia } from '../lib/useSize';
 import { useOpenWorkspaceStore } from '../stores/openWorkspace';
-import AppIcon from '../ui/AppIcon.vue';
-import { useOneThing } from '../ui/bar';
+import { useOneThing, type WayBack } from '../ui/bar';
+import BarSearch from '../ui/BarSearch.vue';
 import InBar from '../ui/InBar.vue';
 import PaneEdge from '../ui/PaneEdge.vue';
 import PaneRail from '../ui/PaneRail.vue';
 import { usePaneWidth } from '../ui/paneWidth';
+import SearchField from '../ui/SearchField.vue';
+import { useShortcuts } from '../ui/shortcuts';
 import { useWhileSeen } from '../ui/whileSeen';
 import { useEditorTabsStore } from './editorTabs';
 import EditorTabStrip from './EditorTabStrip.vue';
+import type { Made } from './entries';
 import FileEditor from './FileEditor.vue';
 import FilesList from './FilesList.vue';
-import { useFileTreeStore } from './fileTree';
+import FilesStart from './FilesStart.vue';
+import { entryAt, useFileTreeStore, type Entry } from './fileTree';
+import { useFolderChanges } from './folderChanges';
+import FolderPage from './FolderPage.vue';
+import FoundFiles from './FoundFiles.vue';
+import NewMenu from './NewMenu.vue';
 import { usePagesStore } from './pages';
 
 const route = useRoute();
@@ -37,51 +45,101 @@ const { list: pages } = usePagesStore();
 onMounted(() => { if (!pages.loading.value) void pages.reload(); });
 useWhileSeen(pages.reload, PAGES_EVERY_MS);
 
-const asked = computed(() => (typeof route.query.file === 'string' ? route.query.file : ''));
+// With nothing to save too, where the browser would offer to save the page.
+useShortcuts({ save: () => { void tabs.save(tabs.activeId); } });
+useFolderChanges(() => tabs.tabs.map((t) => parentOf(t.path)), tabs.lookAgain);
+
+const inAddress = (name: string) => (typeof route.query[name] === 'string' ? route.query[name] : '');
+const asked = computed(() => inAddress('file'));
 // An agent names a file from the first folder on, which is where it works.
 const named = computed(() => (asked.value ? within(asked.value, isPath(asked.value) ? workspace.openable : workspace.folders.slice(0, 1)) : null));
-/** A narrow window has room for one of them: the list, or what is open. */
+/** The folder that the address names, or null for one that is not in the workspace. */
+const folder = computed<Entry | null>(() => {
+  const path = inAddress('folder');
+  if (!path) return null;
+  const root = tree.roots.find((r) => r.path === path);
+  const at = root ? null : within(path, workspace.folders);
+  return root ?? (at && entryAt(at.folder, at.path, true));
+});
+
+/** A narrow window has no room for the tree beside the file, and shows one of them at a time. */
 const narrow = useMedia(NARROW);
-const listing = ref(!asked.value);
-const opened = computed(() => !(narrow.value && listing.value));
-useOneThing(() => (listing.value ? undefined : { label: 'All files', to: FILES }));
+/** The place in the list that the open file was found at, or null when a link has led to it. */
+const foundAt = ref<string | null>(null);
 
 tabs.restore();
 watch(() => route.query, () => {
-  // Asked for without a file, the page leads back to the list.
   if (!asked.value) {
-    listing.value = true;
-    follow();
+    foundAt.value = folder.value?.path ?? '';
+    if (folder.value && !narrow.value) showInTree(folder.value);
   }
-  if (!named.value) return;
+  if (!named.value) {
+    tabs.activeId = '';
+    return;
+  }
   const line = Number(route.query.line) || undefined;
-  listing.value = false;
   if (named.value.path === tabs.activeId && !line) return;
   tabs.openFile(named.value.folder, named.value.path, { line });
 }, { immediate: true });
 
-/**
- * The address names the file on top, also after another workspace was opened. In a narrow
- * window it names none while the list is there, which the way back leads to.
- */
+/** The address names the file on top, also after another workspace was opened. */
 function follow() {
-  if (!opened.value) return;
   const path = tabs.activeId;
   if ((named.value?.path ?? asked.value) === path) return;
-  const { file: _file, line: _line, ...others } = route.query;
-  void router[narrow.value && !asked.value ? 'push' : 'replace']({ query: path ? { ...others, file: path } : others });
+  if (!path && narrow.value && named.value) {
+    void router.replace(back.value?.to ?? FILES); // deleted or closed, and there is no other tab to see
+    return;
+  }
+  const { file: _file, line: _line, folder: _folder, ...others } = route.query;
+  void router[asked.value ? 'replace' : 'push']({ query: path ? { ...others, file: path } : others });
 }
-watch([() => tabs.activeId, () => workspace.id, opened], follow);
+watch(() => workspace.id, follow);
+// Without one on top the address may name a file that is not here, which the page says.
+watch(() => tabs.activeId, (path) => { if (path || named.value) follow(); });
 watch(() => tabs.find(tabs.activeId), (tab) => { if (tab && workspace.folders.includes(tab.workspace)) tree.reveal(tab.workspace, tab.path); }, { immediate: true });
 
-/** The name is asked for in the list, which may be hidden. */
-function makeFile() {
+function showInTree(it: Entry) {
   pane.fold(false);
-  tree.begin('file');
+  tree.reveal(it.root, `${it.path}/`);
+  tree.at = it.id;
+}
+
+// --- One thing at a time ---
+
+const START: WayBack = { label: 'All files', to: FILES };
+/** The page of a folder. The only folder of the workspace is on the page to begin at. */
+function pageOf(path: string): WayBack {
+  if (!path) return START;
+  const isOnly = tree.roots.length === 1 && path === tree.roots[0].path;
+  const root = tree.roots.find((r) => r.path === path);
+  return isOnly || (!root && !within(path, workspace.folders)) ? START : { label: root?.name ?? entryAt('', path, true).name, to: folderLink(path) };
+}
+const back = computed<WayBack | undefined>(() => {
+  if (asked.value) return pageOf(foundAt.value ?? parentOf(named.value?.path ?? ''));
+  if (!folder.value) return undefined;
+  return folder.value.path === folder.value.root ? START : pageOf(parentOf(folder.value.path));
+});
+useOneThing(() => back.value);
+const words = ref('');
+const found = ref<InstanceType<typeof FoundFiles> | null>(null);
+
+// --- Something new ---
+
+/** Where a new file goes in a narrow window: into the folder that it shows. */
+const into = computed(() => folder.value ?? (tree.roots.length === 1 ? tree.roots[0] : undefined));
+function make(what: Made) {
+  if (narrow.value) {
+    words.value = '';
+    tree.begin(what, into.value);
+    return;
+  }
+  // The name is asked for in the list, which may be hidden.
+  pane.fold(false);
+  tree.begin(what);
 }
 
 useSubject(() => {
-  const tab = opened.value ? tabs.find(tabs.activeId) : undefined;
+  const tab = tabs.find(tabs.activeId);
   if (!tab) return null;
   const text = `@${tree.placeOf(tab.workspace, tab.path)}`;
   return { kind: 'file', id: tab.path, name: tabs.labelFor(tab), give: async () => ({ text }) };
@@ -89,20 +147,25 @@ useSubject(() => {
 </script>
 
 <template>
-  <InBar v-if="opened" place="beside">
-    <EditorTabStrip />
+  <InBar v-if="!narrow" place="beside"><EditorTabStrip /></InBar>
+  <InBar v-if="workspace.folders.length && !(narrow && asked)" place="tools">
+    <BarSearch v-if="narrow" label="Find a file" :width="240" :text="words" @clear="words = ''"><SearchField v-model="words" label="Find a file" @enter="found?.chooseFirst()" /></BarSearch>
+    <NewMenu :files="!narrow || !!into" @make="make" />
   </InBar>
-  <InBar v-if="workspace.folders.length && !(narrow && opened)" place="tools">
-    <button type="button" class="btn quiet" aria-label="New file" @click="makeFile"><AppIcon name="add" :size="14" /> <span class="topbar__word">New</span></button>
-  </InBar>
-  <div class="files under-bar" :class="{ 'files--listing': listing }">
-    <FilesList v-show="!pane.folded.value" class="files__list" :style="{ '--list-width': `${pane.width.value}px` }" @chosen="listing = false" @fold="pane.fold(true)" />
-    <PaneEdge v-show="!pane.folded.value" class="files__edge" :edge="pane.edge" />
-    <PaneRail class="files__rail" :pane="pane" />
+  <div class="files under-bar">
+    <template v-if="!narrow">
+      <FilesList v-show="!pane.folded.value" class="files__list" :style="{ '--list-width': `${pane.width.value}px` }" @fold="pane.fold(true)" />
+      <PaneEdge v-show="!pane.folded.value" :edge="pane.edge" />
+      <PaneRail :pane="pane" />
+    </template>
     <main class="files__open">
-      <FileEditor v-for="tab in tabs.tabs" v-show="tabs.activeId === tab.path" :key="tab.path" :path="tab.path" :on-top="opened && tabs.activeId === tab.path" />
+      <FileEditor v-for="tab in tabs.tabs" v-show="tabs.activeId === tab.path" :key="tab.path" :path="tab.path" :on-top="tabs.activeId === tab.path" :alone="narrow" />
       <p v-if="asked && !named" class="files__none" role="alert">{{ asked }} is not in this workspace.</p>
-      <p v-else-if="!tabs.tabs.length" class="files__none">No file open.</p>
+      <template v-else-if="!tabs.activeId">
+        <FoundFiles v-if="narrow && words.trim()" ref="found" class="files__found" :words="words.trim()" @choose="tabs.openFile" />
+        <FolderPage v-else-if="narrow && folder" :key="folder.id" :of="folder" @renamed="router.replace(folderLink($event))" @gone="router.replace(back?.to ?? FILES)" />
+        <FilesStart v-else :folders="narrow" />
+      </template>
     </main>
   </div>
 </template>
@@ -128,24 +191,16 @@ useSubject(() => {
   min-height: 0;
   padding-top: var(--under-bar);
 }
+.files__found {
+  flex: 1;
+  min-height: 0;
+  padding-bottom: var(--foot-room);
+  overflow-y: auto;
+}
 .files__none {
   margin: auto;
   padding: 24px;
   color: var(--ink-3);
   text-align: center;
-}
-@media (max-width: 900px) {
-  .files__edge,
-  .files .files__rail,
-  .files:not(.files--listing) .files__list,
-  .files--listing .files__open {
-    display: none;
-  }
-  .files--listing .files__list {
-    display: flex !important;
-    width: 100%;
-    border-right: none;
-    background: var(--bg); /* it is the page, and no list beside one */
-  }
 }
 </style>

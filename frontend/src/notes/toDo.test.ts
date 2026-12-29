@@ -86,7 +86,7 @@ describe('a proposal', () => {
     server.answers({ [`POST ${P1}/task`]: () => server.change({ proposals: [aProposal({ for: 'Bob', task: 't1' }), aProposal({ id: 'p2', title: 'New logo' })] }) });
     await press('Create task', item()!);
     expect(server.sent(`POST ${P1}/task`)).toHaveLength(1);
-    expect(lines().slice(-2)).toEqual(['Add a searchIn progress', '•New logoCreate']);
+    expect(lines().slice(-2)).toEqual(['Add a searchRunning', '•New logoCreate']);
     expect(control('Add a search', item()!).getAttribute('href')).toContain('t1');
   });
 

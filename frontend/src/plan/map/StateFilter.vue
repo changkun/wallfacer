@@ -1,14 +1,19 @@
 <script setup lang="ts">
 // What the marks and lines of the graph mean, and which states are shown.
+import { computed } from 'vue';
+import AppIcon from '../../ui/AppIcon.vue';
 import StateGlyph from '../../ui/StateGlyph.vue';
 import type { drawnIn, statesIn } from './graph';
 
-defineProps<{
+const props = defineProps<{
   states: ReturnType<typeof statesIn>;
   hidden: ReadonlySet<string>;
   /** What the graph has now. The key names nothing else. */
   drawn: ReturnType<typeof drawnIn>;
 }>();
+/** Whether what is archived is in the graph, whatever its state is. */
+const archived = defineModel<boolean>('archived', { required: true });
+const own = computed(() => props.states.filter((s) => s.status !== 'archived'));
 const emit = defineEmits<{ toggle: [status: string] }>();
 </script>
 
@@ -16,10 +21,11 @@ const emit = defineEmits<{ toggle: [status: string] }>();
   <section class="card key">
     <h2>Show</h2>
     <div class="key__states">
-      <label v-for="s in states" :key="s.status" class="key__state">
+      <label v-for="s in own" :key="s.status" class="key__state">
         <input type="checkbox" :checked="!hidden.has(s.status)" @change="emit('toggle', s.status)">
         <StateGlyph :glyph="s.glyph" :share="s.share" label="" :size="14" /> {{ s.label }} <span class="key__quiet">{{ s.nodes }}</span>
       </label>
+      <label class="key__state"><input v-model="archived" type="checkbox"><AppIcon name="archive" :size="14" /> Archived</label>
     </div>
     <ul v-if="Object.values(drawn).includes(true)" class="key__signs">
       <li v-if="drawn.spec"><svg aria-hidden="true"><rect x="8" y="2" width="10" height="10" rx="2" /></svg> spec</li>

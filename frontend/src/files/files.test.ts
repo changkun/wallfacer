@@ -33,6 +33,7 @@ function start<Call extends string>(more?: Answers<Call>) {
     },
     'GET /git/status': [{ path: '/w/app', is_git_repo: true }],
     'GET /pages': { pages: [] },
+    'GET /files/touched': [],
     'GET /comments': { threads: [] },
   }, more);
 }
@@ -213,28 +214,41 @@ describe('the editor', () => {
     await write('mine');
     disk['/w/app/a.txt'] = 'second';
     await changedOnDisk();
+    await press('Compare');
     disk['/w/app/a.txt'] = 'third';
     await press('Overwrite');
     expect(disk['/w/app/a.txt']).toBe('third');
     expect(useEditorTabsStore().tabs[0].disk!.text).toBe('third');
   });
 
-  it('asks before it takes the text from the disk instead', async () => {
+  it('takes the text from the disk instead where both are shown', async () => {
     start();
     await show(FilesPage, { pinia, at: '/files' });
     await open('a.txt');
     await write('mine');
     disk['/w/app/a.txt'] = 'theirs';
     await changedOnDisk();
+    expect(() => control('Reload')).toThrow();
+    expect(() => control('Save')).toThrow(); // it would lose the other text
+    await press('Compare');
     await press('Reload');
-    useDialogStore().dismiss();
-    await settle();
-    expect(shownText()).toBe('hello\nmine');
-    await press('Reload');
-    useDialogStore().accept();
-    await settle();
     expect(shownText()).toBe('theirs');
-    expect(said()).toBe('');
+    expect([said(), alerts(), document.querySelector('[role="dialog"]')]).toEqual(['', [], null]);
+  });
+
+  it('names the task whose change is on disk, and leads to it', async () => {
+    const changed = { folder: '/w/app', path: 'a.txt', at: '2026-01-02T10:00:00Z', task: { id: 't1', title: 'Greet in German' } };
+    let known: object[] = [];
+    start({ 'GET /files/touched': () => known });
+    const { router } = await show(FilesPage, { pinia, at: '/files' });
+    await open('a.txt');
+    await write('mine');
+    disk['/w/app/a.txt'] = 'hallo\n';
+    known = [changed];
+    await changedOnDisk();
+    expect(alerts()).toEqual(['Changed by Greet in GermanCompare']);
+    await press('Greet in German');
+    expect(router.currentRoute.value.query).toEqual({ task: 't1' });
   });
 
   it('keeps the text of a file that was deleted, and can save it again', async () => {
@@ -275,6 +289,16 @@ describe('the editor', () => {
     await settle();
     expect(said()).toContain('Not saved');
     expect(shownText()).toBe('hello\nonetwo');
+  });
+
+  it('has Save once there is something to save', async () => {
+    start({ 'PUT /explorer/file': new WithHeaders({ status: 'ok', size: 1 }, { ETag: '"new"' }) });
+    await show(FilesPage, { pinia, at: '/files' });
+    await open('a.txt');
+    expect(() => control('Save')).toThrow();
+    await write('mine');
+    await press('Save');
+    expect(() => control('Save')).toThrow();
   });
 
   it('keeps the browser from offering to save the page', async () => {
@@ -328,7 +352,7 @@ describe('the tabs', () => {
     await press('Close z.txt');
     await press('Close a.txt');
     expect(tabNames()).toEqual([]);
-    expect(document.body.textContent).toContain('No file open.');
+    expect(document.body.textContent).toContain('What agents make and change appears here.');
   });
 
   it('puts the folder before the name of two files that have the same', async () => {
@@ -351,6 +375,8 @@ describe('the tabs', () => {
     document.body.innerHTML = '';
     await show(FilesPage, { pinia, at: '/files' });
     expect(tabNames()).toEqual(['a.txt']);
+    expect(document.querySelector('.cm-editor')).toBeNull();
+    await press('a.txt');
     expect(shownText()).toBe('hello\n');
   });
 
@@ -378,6 +404,7 @@ describe('the tabs', () => {
     expect(leaving.defaultPrevented).toBe(true);
     openWorkspace('one', ['/w/app']);
     await settle();
+    await press(/^a\.txt/);
     expect(shownText()).toBe('hello\nmine');
   });
 });

@@ -3,11 +3,12 @@
 // something else moves the focus, the address follows that.
 import { computed, onMounted, watch } from 'vue';
 import { useRoute, useRouter } from 'vue-router';
-import { MAP, PLAN, promptLink, specLink, SPECS } from '../lib/links';
+import { COLUMNS, MAP, PLAN, promptLink, specLink, SPECS } from '../lib/links';
 import { useSpecStore } from '../stores/specs';
 import { useTaskStore } from '../stores/tasks';
 import { taskName } from '../task/dependencies';
 import { useSpecLink } from './useSpecLink';
+import type { PlanView } from './view';
 
 const text = (value: unknown) => (typeof value === 'string' ? value : '');
 
@@ -29,15 +30,16 @@ const linkedBefore = (hash: string) => /^#(?:plan|spec)\/(.+)$/.exec(hash)?.[1];
  * view that the person chose last, in place of itself: Back then leads to what was seen before. As
  * the list, the plan is found as it was left.
  */
-export function useWholeAddress(chosen: () => 'list' | 'map') {
+export function useWholeAddress(chosen: () => PlanView['layout']) {
   const route = useRoute();
   const router = useRouter();
   const focused = useFocusedLink();
+  const link = { list: undefined, columns: COLUMNS, map: MAP };
   const names = () => route.path !== PLAN || !!(route.query.spec || route.query.task || route.query.view);
   let left: ReturnType<typeof focused> | undefined = focused();
   watch(() => route.fullPath, () => {
     const old = linkedBefore(route.hash);
-    if (!names()) void router.replace(old ? specLink(decodeURIComponent(old)) : chosen() === 'map' ? MAP : left ?? SPECS);
+    if (!names()) void router.replace(old ? specLink(decodeURIComponent(old)) : link[chosen()] ?? left ?? SPECS);
     left = undefined;
   }, { immediate: true });
 }

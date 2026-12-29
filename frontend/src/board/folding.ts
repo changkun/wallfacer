@@ -1,16 +1,27 @@
-// Which columns of a board are folded into narrow strips. Only a person folds a column, never the
-// board, so nothing moves while they look at it; the browser keeps their choice. A phone shows
-// one column at a time, which has its whole width.
+// How the columns of a board stand. In a wide window they are side by side, and a person folds one
+// into a narrow strip, which their browser keeps; the board never folds one, so nothing moves while
+// they look at it. A phone has one page with a part for each column that has a task. What wants the
+// person comes first, and what is done is one line there until they open it.
 import { computed } from 'vue';
 import { useMedia } from '../lib/useSize';
-import { useTurned } from '../ui/groups';
+import { useTurned, type Group } from '../ui/groups';
+import { TOGETHER } from './columns';
 
-/** A phone, on which the board is one column with the names of all above it (BoardFrame). */
+/** A phone, where the columns have no room beside each other. */
 export const ONE_COLUMN = '(max-width: 768px)';
 
-export function useFolding(key: string) {
+/** keyOf tells the columns of one kind from those of another, for what the browser keeps. */
+export function useFolding<G extends Group<unknown>>(key: string, all: () => G[], keyOf: (id: string) => string = (id) => id) {
   const onPhone = useMedia(ONE_COLUMN);
-  const { turned, turn } = useTurned(key);
-  const canFold = computed(() => !onPhone.value);
-  return { canFold, isFolded: (id: string) => canFold.value && turned.value.has(id), turn };
+  const folded = useTurned(key);
+  const opened = useTurned();
+  const isClosed = (id: string) => id === 'done' && !opened.turned.value.has(id);
+  const parts = () => TOGETHER.flatMap((id) => all().filter((c) => c.id === id && c.shown.length))
+    .map((c) => ({ ...c, canFold: c.id === 'done', folded: isClosed(c.id) }));
+  const beside = () => all().map((c) => ({ ...c, canFold: true, folded: folded.turned.value.has(keyOf(c.id)) }));
+  return {
+    onPhone,
+    columns: computed(() => (onPhone.value ? parts() : beside())),
+    turn: (id: string) => { if (onPhone.value) opened.turn(id); else folded.turn(keyOf(id)); },
+  };
 }

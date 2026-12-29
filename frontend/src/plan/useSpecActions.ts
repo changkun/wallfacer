@@ -1,13 +1,13 @@
 // What a person can do with the spec that is open. The server decides whether
 // it is allowed, writes the file and commits it.
-import { withNames } from '../api/client';
+import { ApiError, withNames } from '../api/client';
 import { useChatWindowStore } from '../chat/chatWindow';
 import { plural } from '../lib/format';
 import { call } from '../stores/call';
 import { useSpecStore, type Spec } from '../stores/specs';
-import { useAction } from '../ui/action';
+import { reason, useAction } from '../ui/action';
 import { useDialogStore } from '../ui/dialog';
-import { listed, useDispatch } from './dispatch';
+import { aboutSpec, listed, useDispatch } from './dispatch';
 import { nameOf } from './specStatus';
 import { below } from './tree';
 
@@ -18,6 +18,8 @@ export async function transition(verb: Verb, spec: Pick<Spec, 'path' | 'workspac
   try {
     await call('POST /specs/transition', { body: { action: verb, workspace: spec.workspace, path: spec.path } });
   } catch (e) {
+    const other = e instanceof ApiError ? e.details.spec_path : undefined;
+    if (typeof other === 'string' && other !== spec.path) throw new Error(aboutSpec(other, spec.workspace, reason(e)));
     throw withNames(e, 'missing');
   }
   await useSpecStore().fetchTree();
@@ -31,16 +33,19 @@ export function useSpecActions() {
 
   const simple = (verb: Verb, failed: string, done?: string) => useAction((spec: Spec) => transition(verb, spec), { failed, done });
   const validate = simple('validate', 'The spec was not validated.');
-  const reopen = simple('unstale', 'The spec was not reopened.');
+  // A complete spec is outdated in between: there is no other way back to a draft.
+  const reopen = useAction(async (spec: Spec) => {
+    if (spec.spec.status === 'complete') await transition('stale', spec);
+    await transition('unstale', spec);
+    await specs.findStale();
+  }, { failed: 'The spec was not reopened.' });
   const addHeader = simple('migrate', 'The spec header was not added.', 'Header added. The spec is a draft.');
   const complete = simple('force-complete', 'The spec was not marked as complete.');
 
-  const answerStale = (verb: 'stale' | 'dismiss-stale', failed: string) => useAction(async (spec: Spec) => {
-    await transition(verb, spec);
+  const keepAsIs = useAction(async (spec: Spec) => {
+    await transition('dismiss-stale', spec);
     await specs.findStale();
-  }, { failed });
-  const markStale = answerStale('stale', 'The spec was not marked as stale.');
-  const keepAsIs = answerStale('dismiss-stale', 'The spec was not updated.');
+  }, { failed: 'The spec was not updated.' });
 
   const archive = useAction((spec: Spec) => transition('archive', spec), {
     failed: 'The spec was not archived.',
@@ -49,7 +54,7 @@ export function useSpecActions() {
   });
   const unarchive = useAction((spec: Spec) => transition('unarchive', spec), {
     failed: 'The spec was not unarchived.',
-    done: (_result, spec) => `“${nameOf(spec)}” is a draft again.`,
+    done: (_result, spec) => `“${nameOf(spec)}” was unarchived.`,
     undo: (_result, spec) => transition('archive', spec),
   });
 
@@ -58,14 +63,13 @@ export function useSpecActions() {
     await specs.fetchTree();
   }, { failed: 'The spec was not undispatched.' });
 
-  const all = [validate, reopen, addHeader, complete, markStale, keepAsIs, archive, unarchive, undispatch];
+  const all = [validate, reopen, addHeader, complete, keepAsIs, archive, unarchive, undispatch];
 
   return {
     busy: () => dispatching.busy() || all.some((a) => a.busy()),
     validate: validate.run,
     reopen: reopen.run,
     addHeader: addHeader.run,
-    markStale: markStale.run,
     keepAsIs: keepAsIs.run,
     unarchive: unarchive.run,
     dispatch: (spec: Spec) => dispatching.dispatch([spec]),

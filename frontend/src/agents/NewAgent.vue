@@ -43,25 +43,27 @@ function byHand() {
 
 <template>
   <AgentEditor v-if="start" :start="start" :written="written" :taken="taken" @saved="emit('saved', $event)" />
-  <PageFrame v-else title="New agent">
-    <AtFoot>
-      <h2 v-if="!phone" class="new-agent__label">Purpose</h2>
-      <p v-if="writing.error.value" class="new-agent__error" role="alert">{{ writing.error.value }}</p>
-      <MarkdownField v-model="purpose" :rows="4" label="Purpose" :placeholder="phone ? 'Purpose of the agent' : 'Finds input that is not validated'">
-        <SendButton v-if="phone" label="Generate" title="Generate" :disabled="!purpose.trim()" :busy="writing.busy()" @click="writing.run()" />
-      </MarkdownField>
-    </AtFoot>
-    <div class="new-agent__ways">
-      <button v-if="!phone" type="button" class="btn" :disabled="!purpose.trim() || writing.busy()" @click="writing.run()">
+  <PageFrame v-else title="New agent" width="full">
+    <div class="new-agent">
+      <AtFoot>
+        <h2 v-if="!phone" class="new-agent__label">Purpose</h2>
+        <p v-if="writing.error.value" class="new-agent__error" role="alert">{{ writing.error.value }}</p>
+        <MarkdownField v-model="purpose" quiet :rows="4" label="Purpose" :placeholder="phone ? 'Purpose of the agent' : 'Finds input that is not validated'">
+          <SendButton v-if="phone" label="Generate" title="Generate" :disabled="!purpose.trim()" :busy="writing.busy()" @click="writing.run()" />
+        </MarkdownField>
+      </AtFoot>
+      <button v-if="!phone" type="button" class="btn new-agent__write" :disabled="!purpose.trim() || writing.busy()" @click="writing.run()">
         {{ writing.busy() ? 'Generating…' : 'Generate' }}
       </button>
-      <button type="button" class="btn quiet" :disabled="writing.busy()" aria-label="Blank agent" @click="byHand">Blank</button>
+      <TemplateList class="new-agent__templates" :disabled="writing.busy()" @blank="byHand" />
     </div>
-    <TemplateList class="new-agent__templates" />
   </PageFrame>
 </template>
 
 <style scoped>
+.new-agent {
+  max-width: 680px;
+}
 .new-agent__label {
   margin: 0 0 6px;
   font-size: var(--fs-sm);
@@ -73,13 +75,10 @@ function byHand() {
   font-size: var(--fs-base);
   color: var(--err-ink);
 }
-.new-agent__templates {
-  margin-top: 36px;
-}
-.new-agent__ways {
-  display: flex;
-  align-items: center;
-  gap: 8px;
+.new-agent__write {
   margin-top: 12px;
+}
+.new-agent__write + .new-agent__templates {
+  margin-top: 36px;
 }
 </style>

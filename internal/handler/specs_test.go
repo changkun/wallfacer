@@ -77,7 +77,6 @@ func TestSpecTransition_RefusedFromTheStatus(t *testing.T) {
 		code   string
 	}{
 		{"migrate", spec.StatusValidated, "spec_has_header"},
-		{"archive", spec.StatusValidated, "spec_status_not_allowed"}, // it has to be complete or stale first
 		{"archive", spec.StatusArchived, "spec_status_not_allowed"},
 		{"unarchive", spec.StatusComplete, "spec_status_not_allowed"},
 		{"validate", spec.StatusComplete, "spec_status_not_allowed"},

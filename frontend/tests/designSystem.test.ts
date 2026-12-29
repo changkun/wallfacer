@@ -81,6 +81,8 @@ function blocks(css: string): Block[] {
   }
   return out;
 }
+/** The rules of a stylesheet without comments: what each is on, and what it does. */
+const blocksOf = (css: string) => [...css.replace(/\/\*[\s\S]*?\*\//g, '').matchAll(/([^{}]+)\{([^{}]*)\}/g)].map(([, on, does]) => ({ on: on!.trim(), does: does! }));
 const tokensCss = read('src/styles/tokens.css');
 const palettesCss = read('src/styles/palettes.css');
 const defaultLight = blocks(tokensCss).find((b) => b.selector.startsWith(':root'))!;
@@ -312,6 +314,31 @@ describe('what a component may set by itself', () => {
     expect([...css.matchAll(/\.row:has\([^{]*\{/g)].map(([on]) => on)).toEqual([]);
   });
 
+  // On a phone a small control is drawn lower than a finger needs, and is pressed around it too.
+  it('small buttons, tabs and segments are drawn 32px high for a finger, and pressed 40px high', () => {
+    const phone = (css: string) => [...css.replace(/\/\*[\s\S]*?\*\//g, '').matchAll(/@media \(max-width: 860px\) \{([\s\S]*?\n)\}/g)].map((m) => m[1]!).join('\n');
+    const tokens = Object.assign({}, ...blocks(phone(tokensCss)).map((b) => b.tokens)) as Record<string, string>;
+    expect([tokens['--h-control-sm'], tokens['--touch']]).toEqual(['32px', '40px']);
+
+    const css = read('src/styles/primitives.css').replace(/\/\*[\s\S]*?\*\//g, '');
+    const small = ':is(.btn:is(.sm, .quiet), .topbar .btn, .tab, .seg-btn)::after';
+    const area = css.split('}').find((rule) => rule.includes(small))!;
+    expect(area).toContain('height: max(100%, var(--touch))');
+    expect(area).toContain('width: max(100% + var(--between, 0px), var(--least, 0px))');
+    expect(phone(css).split('}').find((rule) => rule.includes(small))).toContain("content: ''");
+
+    // Drawn as high as that: what sets another height on a phone would bring the blocks back.
+    const drawn = ([['primitives.css', '.tab'], ['topbar.css', '.topbar .btn:not(.sm)']] as const).map(([file, on]) =>
+      blocksOf(phone(read(`src/styles/${file}`))).find((r) => r.on === on)?.does);
+    expect(drawn.map((does) => /(?<!-)height: ([^;]+)/.exec(does ?? '')?.[1])).toEqual(['var(--h-control-sm)', 'var(--h-control-sm)']);
+    // A segment and the padding of its track, above and below.
+    expect(blocksOf(phone(css)).find((r) => r.on === '.seg .seg-btn.seg-btn')?.does).toContain('height: calc(var(--h-control-sm) - 4px)');
+    expect(blocksOf(css).find((r) => r.on === '.seg')?.does).toContain('padding: 2px');
+
+    // A line of tabs that scrolls cuts off what stands out of it.
+    expect(blocksOf(read('src/ui/PageTabs.vue').split('<style scoped>')[1]!).find((r) => r.on === '.page-tabs')?.does).toContain('min-height: var(--touch)');
+  });
+
   // The rules that name a token, as "file selector".
   const where = (token: string) => [...walk(resolve(root, 'src'), '.vue'), ...walk(resolve(root, 'src'), '.css')].map(rel).flatMap((file) => {
     const whole = read(file);
@@ -322,7 +349,7 @@ describe('what a component may set by itself', () => {
   it('a side list has the ground beside the page, and nothing that lies on a card or in a text', () => {
     const beside = [
       /^(BoardColumn|ChatList|FilesList|PageList|PaneRail|SpecList)\.vue /, /^dock\.css /, /^tokens\.css /,
-      /^(excalidraw\.css|DisplayMenu\.vue|WeekView\.vue) /, // left as they were
+      /^(excalidraw\.css|WeekView\.vue) /, // left as they were
     ];
     expect(where('--bg-sunk').filter((at) => !beside.some((b) => b.test(at)))).toEqual([]);
   });
@@ -389,7 +416,7 @@ describe('what a component may set by itself', () => {
     expect(rules.filter(({ does }) => /font-weight:\s*([5-9]\d\d|bold)|font:\s*([5-9]\d\d|bold)\b/.test(does)).map(({ at }) => at)).toEqual([]);
   });
 
-  it('only the title of a page or a dialog is strong, a number in its place, and what is set as prose', () => {
+  it('only the title of a page or a dialog is strong, and what is set as prose', () => {
     const strong = where('--fw-strong').filter((at) => !at.startsWith('prose.css'));
     expect(strong).toEqual([
       'CodeToEnter.vue .code-to-enter',
@@ -401,7 +428,7 @@ describe('what a component may set by itself', () => {
       'NextSteps.vue h1',
       'OpenNote.vue .note__title',
       'PageFrame.vue .page__title',
-      'StandingHead.vue .standing__figure',
+      'StandingHead.vue .standing',
       'UnknownPage.vue h1',
       'markdown-field.css .md-h1, .md-h2, .md-h3, .md-h4, .md-h5, .md-h6',
       'markdown-field.css .md-strong',

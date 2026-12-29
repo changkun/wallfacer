@@ -26,8 +26,8 @@ import (
 var ErrNotFound = errors.New("there is no such page")
 
 // types are the files that a page can be made of. Anything else, such as source code, an
-// archive or a program, is not served, so that nobody reads a repository through the folder
-// of its pages, and no browser has to guess what it gets.
+// archive or a program, is not served: a page reads what is beside it, which in a repository is
+// more than the page, and no browser has to guess what it gets.
 var types = map[string]string{
 	".html":        "text/html; charset=utf-8",
 	".htm":         "text/html; charset=utf-8",
@@ -53,15 +53,23 @@ var types = map[string]string{
 	".webmanifest": "application/manifest+json",
 }
 
-// TypeOf returns the content type of a file by its name, and "" for one that is not served.
-func TypeOf(name string) string { return types[strings.ToLower(path.Ext(name))] }
+// TypeOf returns the content type of a file by its path, with slashes, and "" for one that is not
+// served. Nothing hidden is: it has the settings of programs, and some hold a password.
+func TypeOf(name string) string {
+	if slices.ContainsFunc(strings.Split(name, "/"), func(part string) bool { return strings.HasPrefix(part, ".") }) {
+		return ""
+	}
+	return types[strings.ToLower(path.Ext(name))]
+}
 
-func isWebPage(name string) bool { return strings.HasPrefix(TypeOf(name), "text/html") }
+// IsWebPage reports whether a file is one that a browser shows as a page, by its name.
+func IsWebPage(name string) bool { return strings.HasPrefix(TypeOf(name), "text/html") }
+
 func isPicture(name string) bool { return strings.HasPrefix(TypeOf(name), "image/") }
 
 // isFront reports whether a page is the one that a folder begins with.
 func isFront(name string) bool {
-	return isWebPage(name) && strings.EqualFold(strings.TrimSuffix(path.Base(name), path.Ext(name)), "index")
+	return IsWebPage(name) && strings.EqualFold(strings.TrimSuffix(path.Base(name), path.Ext(name)), "index")
 }
 
 // A Folder has pages, and the files that they are made of.
@@ -70,10 +78,6 @@ type Folder struct{ dir string }
 // Of returns the pages that Wallfacer keeps for the workspace whose data are in the folder
 // data.
 func Of(data string) Folder { return Folder{filepath.Join(data, "pages")} }
-
-// In returns the pages of a repository. They are in the folder that people were told to have
-// them written into before Wallfacer kept any.
-func In(repository string) Folder { return Folder{filepath.Join(repository, "artifacts")} }
 
 // Dir is where the pages are, as a whole path: an agent works in another folder than this
 // program. The folder need not exist.
@@ -113,8 +117,8 @@ type File struct {
 	Part bool
 }
 
-// List returns the web pages and the pictures, the one that changed last first. Hidden
-// folders and packages that were installed are left out.
+// List returns the web pages and the pictures, the one that changed last first. What is hidden
+// and packages that were installed are left out.
 func (f Folder) List() ([]File, error) {
 	files := []File{}
 	there, err := folderlist.IsThere(f.dir)
@@ -135,7 +139,7 @@ func (f Folder) List() ([]File, error) {
 				return filepath.SkipDir
 			}
 			return nil
-		case !isWebPage(d.Name()) && !isPicture(d.Name()):
+		case !IsWebPage(d.Name()) && !isPicture(d.Name()):
 			return nil
 		}
 		info, err := d.Info()
@@ -157,7 +161,7 @@ func markParts(files []File) {
 	hasPage, hasFront := map[string]bool{}, map[string]bool{}
 	for _, file := range files {
 		in := path.Dir(file.Path)
-		hasPage[in] = hasPage[in] || isWebPage(file.Path)
+		hasPage[in] = hasPage[in] || IsWebPage(file.Path)
 		hasFront[in] = hasFront[in] || isFront(file.Path)
 	}
 	for i := range files {

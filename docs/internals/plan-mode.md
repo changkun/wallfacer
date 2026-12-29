@@ -92,6 +92,7 @@ stateDiagram-v2
     drafted --> archived
     validated --> testing
     validated --> stale
+    validated --> archived
     testing --> complete
     testing --> stale
     testing --> archived
@@ -107,7 +108,7 @@ stateDiagram-v2
 |---|---|
 | vague | drafted, archived |
 | drafted | validated, stale, archived |
-| validated | testing, stale |
+| validated | testing, stale, archived |
 | testing | complete, stale, archived |
 | complete | stale, archived |
 | stale | drafted, validated, archived |
@@ -157,13 +158,13 @@ A section `## Outcome` in the spec says how it was judged. Everything is in one 
 
 A spec is stale when what it describes may have changed. `SpreadStale` marks the specs that name the changed one in `depends_on`, and those whose `affects` overlap with its own. It goes one step along the chain and leaves archived specs alone.
 
-The console can also ask for complete specs that are out of date without a task. These are the ones with a commit to a file in `affects` on a later day than `updated`. Dismissing a finding sets `updated` to today.
+The console can also ask for complete specs that are out of date without a task. These are the ones with a commit to a file in `affects` on a later day than `updated`. Dismissing a finding sets `updated` to today. What has changed in these files is the diff from the last commit before that later day to `HEAD` (`File.ChangesSince`); it is asked for one spec at a time, when a person opens it.
 
 ## Archive
 
 `File.Archive` moves a spec and everything below it to `specs/.archive/` in one commit. It is refused while a task of one of them is open. `Unarchive` looks for that commit. It moves back what the commit archived and is still in the archive, and reads the status and the date that each spec had from the commit before. It does not revert the commit: that would have a conflict as soon as one of its files changed, and only the draft of one spec could come back. If the commit is not found, the spec comes back as a draft.
 
-Both change the links that the move would break, in the same commit (`links`): those in the Markdown files below `specs/` that lead to a moved file, and those that stand in one. A link that led nowhere before stays as it is, and so does what is in code. `depends_on` is not changed, because it names a spec by the path that it keeps. Links from outside `specs/` are not changed either.
+Both change the links that the move would break, in the same commit (`links`): those that lead to a moved file, in all Markdown files of the workspace folder, and those that stand in one. Outside of the specs, `git ls-files` says which files these are, so nothing that git ignores is read, and in a folder without git only the specs follow. A link that led nowhere before stays as it is, and so does what is in code. `depends_on` is not changed, because it names a spec by the path that it keeps.
 
 An undo in the chat reverts a commit, and keeps edits that the user has not committed. If they do not fit on top of it, the revert stays, the edits are kept in git's stash, and the answer is 409 with this information.
 
@@ -255,4 +256,4 @@ While such a turn runs, the task is locked: it cannot be started or edited. When
 
 ## Where It Is in the Console
 
-`frontend/src/plan` is the page with the list, the open spec and its comments, and `frontend/src/chat` the conversation, which the Plan page also uses. `useSpecRows.ts` decides which rows the list has, from the filter, the groups, the order and what is folded; `tree.ts` makes them, as the tree of a folder or in groups. How a person has the page shown is `plan/view.ts`. What it has in common with the board is in one place for both: the choice in the browser (`stores/display.ts`, one key for each page, with only what differs from the usual view), the menu (`ui/DisplayMenu.vue`), and the groups with their heads and what is folded of them (`ui/groups.ts`, `ui/GroupHead.vue`). `frontend/src/plan/map` draws specs and tasks as one graph from `GET …/graph`, which `internal/graph` computes on the server.
+`frontend/src/plan` is the page with the list, the columns by status (`SpecColumns.vue`), the open spec and its comments, and `frontend/src/chat` the conversation, which the Plan page also uses. `useSpecRows.ts` decides which rows the list has, from the filter, the groups, the order and what is folded; `tree.ts` makes them, as the tree of a folder or in groups. How a person has the page shown is `plan/view.ts`. What it has in common with the board is in one place for both: the choice in the browser (`stores/display.ts`, one key for each page, with only what differs from the usual view), the menu with its drawings (`ui/ViewMenu.vue`, `ui/ViewDrawing.vue`), and the groups with their heads and what is folded of them (`ui/groups.ts`, `ui/GroupHead.vue`). `frontend/src/plan/map` draws specs and tasks as one graph from `GET …/graph`, which `internal/graph` computes on the server.

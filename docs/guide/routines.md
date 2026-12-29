@@ -6,10 +6,11 @@ A routine makes the same task again and again, for example an audit of the depen
 
 ## Making a routine
 
-Open the [Schedule](schedule.md), choose the tab **Routines** and press **New**. The form is that of a task:
+Open the [Schedule](schedule.md), choose the tab **Routines** and press **New**. The window is that of a [new task](board.md#writing-a-task), with **Repeat** already chosen. You can also press **New task** anywhere and choose **Repeat** there.
 
-- **The name** is what the routine and its tasks are called. Without one, they go by the first line of the prompt.
-- **The prompt** is what every task should do. A task knows nothing of the runs before it, so the prompt has to say everything. Every task also gets the [files](board.md#files-and-pictures) that you add.
+The **prompt** is what every task should do. A task knows nothing of the runs before it, so the prompt has to say everything. Every task also gets the [files](board.md#files-and-pictures) that you add. The routine and its tasks are called after the first line of the prompt, until you give the routine a name.
+
+While you have no routines, the tab shows a few examples. A press opens the window with the text of one, which you can change.
 
 The line under the prompt shows the rest. Press a value to change it:
 
@@ -21,24 +22,20 @@ The line under the prompt shows the rest. Press a value to change it:
 
 **+** adds tags, [requirements](board.md#writing-a-task) and a [budget](board.md#writing-a-task). Every task of the routine gets them.
 
-**Example** fills in a prompt that asks for the three most useful improvements of the repository, with a task for each.
-
-A routine can also be made with **New task** on the board, by choosing **Repeat** as its schedule, and with **New** on the schedule.
-
 A new routine is switched on. It runs every day at 9 unless you change that. With an interval, its first run is one interval after it was made.
 
 The time is that of the place where you were when you chose it, and stays so while you travel. When the clocks change, it still runs at 9.
 
 ## Changing and pausing it
 
-The list shows when each routine runs, when it runs next and ran last, and which workflow its tasks run.
+The list shows for each routine what its last run brought, when it runs, and when that is the next time. "1 task, waiting" is a task that waits for you, and "No changes" one that ended without changing a file; a press on it opens the task. The workflow is named only when it is not the default of the workspace.
 
 - A press on a routine opens its prompt, its name, when it runs, its budget and its last runs. A press on a run opens its task. Tasks that exist already keep what they were given. The workflow and the tags of a routine stay as they are; make a new routine to change them.
 - The switch pauses it, and switches it on again.
 - **Run**, in the menu at the end of the row, makes a task at once, which **Open task** in the notice opens. With an interval, the next run is then one interval later. A time of day stays as it is.
 - **Delete**, in the same menu, moves the routine to the trash of the board, from which it can be restored. Its tasks stay.
 
-The card of a routine on the board says when it runs next. It has the switch and **Run now** too, and an interval can be changed there. Changes show in both places.
+The card of a routine on the board says when it runs next. Its menu ⋯ has **Run**, **Pause** or **Resume**, **Edit** and **Delete**; on a phone, open the routine to find them. Changes show in both places.
 
 ## When it runs
 

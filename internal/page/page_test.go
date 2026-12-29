@@ -64,7 +64,7 @@ func TestList(t *testing.T) {
 		{"a folder that begins with an index", []string{"month/index.html", "month/days.html", "month/img/clock.svg", "month/more/index.html"}, []string{"+month/more/index.html", "+month/img/clock.svg", "+month/days.html", "month/index.html"}},
 		{"a folder without an index", []string{"month/days.html", "month/hours.html", "month/clock.svg"}, []string{"+month/clock.svg", "month/hours.html", "month/days.html"}},
 		{"a folder of pictures", []string{"screens/a.png", "screens/b.png"}, []string{"screens/b.png", "screens/a.png"}},
-		{"hidden folders and packages", []string{".cache/a.html", "node_modules/b.html", "a.html"}, []string{"a.html"}},
+		{"what is hidden, and packages", []string{".cache/a.html", "node_modules/b.html", ".c.html", "a.html"}, []string{"a.html"}},
 	} {
 		t.Run(tt.name, func(t *testing.T) {
 			t.Parallel()
@@ -167,16 +167,5 @@ func TestLockedFolder(t *testing.T) {
 	}
 	if got := listed(t, f); !slices.Equal(got, want) {
 		t.Errorf("after that got %v, want %v", got, want)
-	}
-}
-
-// TestIn finds the pages that agents have written into a repository.
-func TestIn(t *testing.T) {
-	t.Parallel()
-	repository := t.TempDir()
-	f := page.In(repository)
-	write(t, f, "plan.html")
-	if got := listed(t, f); !slices.Equal(got, []string{"plan.html"}) || f.Dir() != filepath.Join(repository, "artifacts") {
-		t.Errorf("%v in %s", got, f.Dir())
 	}
 }

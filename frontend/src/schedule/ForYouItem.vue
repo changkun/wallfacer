@@ -7,7 +7,7 @@ import type { Day } from '../api/types';
 import { ago, dateTime } from '../lib/format';
 import { useOpenPage } from '../stores/openPage';
 import { useWorkspacesStore } from '../stores/workspaces';
-import { reasonOf } from '../task/notes';
+import { reasonOf } from '../task/now';
 import { useAction } from '../ui/action';
 import AppIcon from '../ui/AppIcon.vue';
 import StateGlyph from '../ui/StateGlyph.vue';
@@ -16,7 +16,7 @@ import type { Kind } from './useForYou';
 const props = defineProps<{ item: Day['waiting'][number]; kind: Kind; now: number; /** On one line. */ short: boolean }>();
 const workspaces = useWorkspacesStore();
 const failed = computed(() => props.kind.id === 'waiting' && props.item.task?.status === 'failed');
-const reason = computed(() => (props.item.task && reasonOf(props.item.task, props.now)) || props.item.text);
+const reason = computed(() => (props.item.task ? reasonOf(props.item.task, props.now).text : props.item.text));
 const workspace = computed(() => (workspaces.workspaces.length > 1 ? workspaces.nameOf(props.item.workspace) : ''));
 const facts = computed(() => [reason.value, workspace.value].filter(Boolean).join(' · '));
 
