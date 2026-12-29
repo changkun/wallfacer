@@ -44,13 +44,13 @@ A workspace that says **needs a folder** has tasks of an earlier version of Wall
 
 ## Branches
 
-Under the name of the workspace, each git repository has a row with its branch and with how many commits it is ahead of the remote (↑) or behind it (↓). What evens it out stands beside it:
+Under the name of the workspace, each git repository has a row with its branch. While there is something to do, buttons with the number of commits stand below it:
 
 | Button | What it does |
 |---|---|
-| **Pull** | Gets the commits of the remote branch and puts yours on top. |
+| **Pull** | Gets the new commits of the remote branch and puts yours on top. |
 | **Push** | Sends your commits to the remote branch. |
-| **Rebase** | Puts the commits of your branch on top of the newest main branch. |
+| **Rebase** | Puts the commits of your branch on top of the newest main branch. It is there while the main branch has commits that yours does not have. |
 
 A press on the branch opens the list of branches. You can switch to one, type a new name to create one, or open the folder in the file manager.
 

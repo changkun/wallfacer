@@ -26,7 +26,9 @@ When an agent stops and the task waits for you, another agent reads its output a
 
 ### The steps
 
-While a task runs, its steps appear as they happen: what the agent thinks and says, the tools it calls, and their results. The filter above them narrows the list. **Raw output** shows what the program of the agent wrote, unchanged, and **Log** saves it as a file. Of each turn 8 MB are kept, and the steps say where something is missing.
+While a task runs, the last line says what the agent does at this moment, and since when. Above it is what it has said, and between its words what it did: three or more steps in a row are one line, which opens on a press. A step opens to show the command and what it printed, the change, or the file. A thought has the number of its tokens and, if the program of the agent tells it, a summary.
+
+The filter above the steps narrows the list. **Raw output** shows what the program of the agent wrote, unchanged, and **Log** saves it as a file. Of each turn 8 MB are kept, and the steps say where something is missing.
 
 ### The changes
 

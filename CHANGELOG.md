@@ -62,9 +62,13 @@ Before you update:
   terminal until you do, or until you press **Remove**. That of OpenAI is gone after the first
   start, also when your keys are in the keyring of the computer.
 
-- **The card of an account says what is used**: your sign-in, the token or key that you entered,
-  or a key from your terminal. **Remove** takes a saved token or key away. A saved API key counts
-  before your sign-in, so remove it to use the sign-in.
+- **The card of an account says at its top whether it works**: Connected, Not working, Not
+  tested or Not connected. Below is what is used: your sign-in, with the account and the plan where
+  the program tells them, the token or key that you entered, or a key from your terminal. A new
+  sign-in and a new key are tested by themselves, and what is wrong is said there.
+
+- The fields for a key are folded away under **Use an API key instead**. **Remove** takes a saved
+  token or key away. A saved API key counts before your sign-in, so remove it to use the sign-in.
 
 - **A key that was exported in the terminal no longer counts before your sign-in.** Until now runs
   were paid with it, or failed with "Invalid API key" when it was not valid. To go on with this
@@ -167,6 +171,17 @@ Before you update:
 
 ### Easier to see and to press
 
+- **Commits to pull or to push are a colored button** with their number, under the name of the
+  workspace, also in the narrow sidebar. It is only there while there is something to do. Before,
+  it was grey text beside a small arrow. **Rebase** is offered only while the main branch has
+  commits that yours lacks.
+
+- **The frame around a control is there for the keyboard only.** It also came around a tab, a card
+  or a whole conversation that you had pressed with the mouse, as soon as you pressed any key, and
+  a part of it was often cut off.
+
+- An icon beside words stands on their line. Some stood above it.
+
 - **A commit opens on one press**, on the Shipping page and in its record: what it does to the
   files, who accepted it, its task and its checks.
 
@@ -258,6 +273,32 @@ Before you update:
   changes** brings them back.
 
 - API: `GET …/agent/starts` has the ways to begin that fit the folders.
+
+### Watching an agent
+
+- **An open task and a chat say what the agent does at this moment**, from the first second: setting
+  up the working copy, thinking, which command runs, and since when. Under the steps of a task that
+  has ended is how it ended, and how long that took. Until now a task said "The agent is at work…"
+  all the time.
+
+- **What the agent says can be read.** Its words have the size of text, and three or more steps
+  between them are one line, such as "9 steps, Bash ×8, Read, 1 failed, 5m 38s". Press it to see
+  them.
+
+- **You see that an agent thinks, how much, and what about**, where its program tells it.
+
+- **A step opens as what it is**: a command with what it printed, a change line by line, a file in
+  colors, a list of what is to do. Before, it was the data that the tool was called with, and what
+  came of it was not there. An error is at the step that had it.
+
+- **An open task has one field for messages**, at the bottom, at the same place on every tab. There
+  was one on Overview, another one on Changes and a third in the preview.
+
+- **The timeline of a task has one row for its landing**, "Commit and merge" or "Commit and push".
+  There were five rows "Commit" for the parts of it.
+
+- **An answer in a chat is over when the agent has ended.** In a new chat it went on for some
+  seconds more, until the chat had its title.
 
 ### Models
 
