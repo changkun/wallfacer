@@ -24,7 +24,7 @@ function open(folder: string, path: string) {
   <aside class="files-list" aria-label="Files">
     <div class="files-list__head">
       <SearchField v-model="words" label="Find a file" @enter="found?.chooseFirst()" />
-      <button type="button" class="icon-btn sm files-list__fold" title="Hide the list" aria-label="Hide the list" @click="emit('fold')"><AppIcon name="chevron-left" :size="15" /></button>
+      <button type="button" class="icon-btn sm files-list__fold" title="Hide list" aria-label="Hide list" @click="emit('fold')"><AppIcon name="chevron-left" :size="15" /></button>
     </div>
     <div class="files-list__body">
       <FoundFiles v-if="words.trim()" ref="found" :words="words.trim()" @choose="open" />

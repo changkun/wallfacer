@@ -51,7 +51,7 @@ async function open<Call extends string>(folders: Record<string, SpecNode[]>, at
     'GET /shipping': aPage({ repositories: [] }),
   }, more);
   openWorkspace('one', Object.keys(folders));
-  useTaskStore().tasks = [];
+  useTaskStore().replace([]);
   return show(Page, { pinia, at });
 }
 const page = () => document.querySelector('[data-plan-pane]')!;
@@ -520,7 +520,7 @@ describe('the list', () => {
     expect(localStorage.getItem('wallfacer-spec-tree-collapsed')).toBe('1');
     await press('Show list');
     expect(localStorage.getItem('wallfacer-spec-tree-collapsed')).toBe('0');
-    await press('Hide the list');
+    await press('Hide list');
     expect(control('Show list')).toBeTruthy();
   });
 
@@ -824,11 +824,36 @@ describe('finished specs whose code has changed', () => {
 describe('a plan without specs', () => {
   it('says what a spec is, and begins one in the chat', async () => {
     await open({ [WS]: [] });
-    expect(text()).toContain('A spec describes a feature');
-    expect(document.body.textContent).toContain('No specs yet.');
-    await press('New spec', page());
+    expect(wordsOf(page())).toBe('A spec describes a feature for agents to build.New spec');
+    await press('New spec');
     expect(useChatWindowStore().open).toBe(true);
     expect(useChatWindowStore().begun).toEqual({ text: '/create ' });
+  });
+
+  it('has no list, no search and no menu while there are no tasks either, also where the map was chosen', async () => {
+    localStorage.setItem('wallfacer-display:plan', '{"layout":"map"}');
+    await open({ [WS]: [] });
+    expect([...document.querySelectorAll('button, input, a')].map(wordsOf)).toEqual(['New spec']);
+    expect(document.querySelector('aside')).toBeNull();
+    // Its first spec brings all of them.
+    server.answers({ 'GET /specs/tree': aTree({ [WS]: [aSpec('specs/a.md', { title: 'Alpha' })] }) });
+    await useSpecStore().fetchTree();
+    await settle();
+    await press('Display');
+    await press('List');
+    expect(row('Alpha')).toBeTruthy();
+  });
+
+  it('has the tasks, in the map and as prompts, where there are some', async () => {
+    await open({ [WS]: [] });
+    useTaskStore().tasks = [aTask({ id: 't1' })];
+    await settle();
+    control(/^Task prompts/);
+    expect(() => field('Find a spec')).toThrow();
+    await press('Display');
+    await press('Map');
+    await press('New spec');
+    expect(useChatWindowStore().open).toBe(true);
   });
 
   it('is not what a failed request shows', async () => {

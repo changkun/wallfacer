@@ -18,8 +18,7 @@ import { SPEC_ACTIONS, specActionsOf, useSpecSteps } from './map/specActions';
 import { useGraph } from './map/useGraph';
 import { useSpecLink } from './useSpecLink';
 
-defineProps<{ withoutSpecs: boolean }>();
-usePageHeading(() => true);
+const props = defineProps<{ withoutSpecs: boolean }>();
 
 const FEW = 6;
 const chat = useChatWindowStore();
@@ -54,11 +53,14 @@ const groups = computed(() => {
   ].filter((g) => g.steps.length);
 });
 const all = reactive(new Set<string>());
+/** With nothing to go on with, a workspace without specs has only how to begin. */
+const headed = computed(() => !props.withoutSpecs || groups.value.length > 0);
+usePageHeading(() => headed.value);
 </script>
 
 <template>
   <main class="next">
-    <h1>Next steps</h1>
+    <h1 v-if="headed">Next steps</h1>
     <LoadState :of="answer" failed="The next steps could not be loaded." :is-empty="() => !groups.length && !withoutSpecs">
       <template #empty>
         <p class="next__none">Nothing to do. <RouterLink class="link" :to="CHAT">Plan in the chat</RouterLink></p>
@@ -76,7 +78,7 @@ const all = reactive(new Set<string>());
         <button v-if="steps.length > FEW && !all.has(name)" type="button" class="btn quiet next__more" @click="all.add(name)">Show {{ plural(steps.length - FEW, 'more', 'more') }}</button>
       </section>
       <div v-if="withoutSpecs" class="next__first">
-        <p>A spec describes a feature. Agents turn it into tasks.</p>
+        <p>A spec describes a feature for agents to build.</p>
         <button type="button" class="btn" @click="chat.begin({ text: NEW_SPEC })">New spec</button>
       </div>
     </LoadState>
