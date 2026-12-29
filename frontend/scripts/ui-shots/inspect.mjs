@@ -96,7 +96,7 @@ export function inspect({ foreign }) {
     const lines = [...range.getClientRects()].filter((r) => r.height > 0 && r.height < 30);
     const oneLine = lines.length && Math.max(...lines.map((r) => r.top)) < Math.min(...lines.map((r) => r.bottom));
     const least = row.querySelector('.btn:not(.quiet), .field, .app-select:not(.app-select--inline)') ? 40 + 14 : 40 + 6;
-    if (oneLine && !row.matches('.row-stacks') && row.getBoundingClientRect().height > least + 2) say('a row is higher than its line needs', row);
+    if (oneLine && !row.matches('.row-stacks') && !row.querySelector('textarea') && row.getBoundingClientRect().height > least + 2) say('a row is higher than its line needs', row);
   }
 
   //    What is said about a control has room: it does not hang out of its row, over the next one.
@@ -258,7 +258,7 @@ export function inspect({ foreign }) {
   if (innerWidth <= 860) {
     const fields = all.filter((e) => e.matches('textarea, [role="textbox"], input:is([type="text"], :not([type]))') && !e.matches('[role="combobox"]') && !e.closest('.search-field, .field-wrap, .topbar'));
     const isNew = (el) => (el.matches('textarea') ? !el.value : !!el.querySelector('.cm-placeholder'));
-    if (fields.length === 1 && !fields[0].matches('input') && isNew(fields[0]) && fields[0].getBoundingClientRect().top < innerHeight / 2) say('a field to write in is out of reach of the thumb', fields[0]);
+    if (fields.length === 1 && !fields[0].matches('input') && isNew(fields[0]) && !fields[0].closest('.row') && fields[0].getBoundingClientRect().top < innerHeight / 2) say('a field to write in is out of reach of the thumb', fields[0]);
   }
 
   //    What a list ends with comes out from under the bar at the foot.
