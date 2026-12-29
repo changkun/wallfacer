@@ -165,5 +165,8 @@ const proposal = (id: string) => props.note.proposals.find((p) => p.id === id);
   .note__title {
     flex: 1 0 100%;
   }
+  .note__title + :deep(.btn.quiet:not(.lead)) {
+    margin-left: calc(-1 * var(--beside));
+  }
 }
 </style>

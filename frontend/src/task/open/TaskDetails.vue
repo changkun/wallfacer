@@ -111,6 +111,7 @@ const more = computed(() => {
   display: grid;
   grid-template-columns: auto 1fr;
   gap: 0 20px;
+  align-items: baseline;
   margin: 0;
 }
 dt,
@@ -147,5 +148,14 @@ dd {
 .details__copy > button {
   flex: none;
   margin: -4px 0;
+}
+@media (max-width: 860px) {
+  dd:has(a) {
+    padding: 0;
+  }
+  dd :deep(a) {
+    display: block;
+    padding: calc((var(--touch) - 1lh) / 2) 0;
+  }
 }
 </style>

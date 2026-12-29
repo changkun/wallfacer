@@ -15,7 +15,7 @@ const output = computed(() => inWorkspace(`${props.at}/${props.run.id}/output`))
 <template>
   <FollowedOutput v-if="run.kind === 'command'" :path="output" :run="run.id" :of="run.name" :ended="!!run.outcome" />
   <HookAnswers v-else :run="run" :output="output" />
-  <RunAgain v-if="again" class="again" :again="again" />
+  <RunAgain v-if="again" class="again at-edge" :again="again" />
 </template>
 
 <style scoped>

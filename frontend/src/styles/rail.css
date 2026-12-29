@@ -121,6 +121,11 @@
   top: 1px;
   left: calc(50% + 4px);
 }
+/* A number grows to the left. Beyond the edge of the entry it would let the pages scroll sideways. */
+.app-rail--fold .page-sign--count {
+  right: 0;
+  left: auto;
+}
 /* what runs: it stays in sight above the account, and scrolls when much runs at once */
 .app-rail > .running {
   max-height: min(224px, 24vh);

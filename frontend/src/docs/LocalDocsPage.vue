@@ -135,7 +135,7 @@ onMounted(watchThemeReinit);
     </template>
     <template #default="{ listed }"><PageFrame :title="listed ? '' : title">
       <template v-if="contents.length && narrow && !listed" #actions>
-        <AppMenu label="Contents" button-class="btn quiet" :items="contents.map((h) => ({ id: h.id, label: h.text }))" @select="goTo">
+        <AppMenu label="Contents" button-class="btn quiet at-edge" :items="contents.map((h) => ({ id: h.id, label: h.text }))" @select="goTo">
           Contents <AppIcon name="chevron-down" :size="12" />
         </AppMenu>
       </template>
