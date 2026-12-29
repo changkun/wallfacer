@@ -5,6 +5,7 @@ package store
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"slices"
 	"time"
@@ -12,6 +13,7 @@ import (
 	"github.com/google/uuid"
 
 	"latere.ai/x/wallfacer/internal/hooks"
+	"latere.ai/x/wallfacer/internal/parts"
 )
 
 // A Part is what a task of the kind TaskKindPart has besides. The agent of another task, the
@@ -65,12 +67,30 @@ type PartsCount struct {
 // Open is how many parts are not over.
 func (c PartsCount) Open() int { return c.All - c.Done }
 
+// WaitsForParts reports whether the task stands still while its parts go on. Its work is not
+// finished then, and its person has nothing to do.
+func (t *Task) WaitsForParts() bool {
+	return t.Status == TaskStatusWaiting && !t.IsStopped() && t.Parts.Going > 0
+}
+
 // IsPart reports whether the task is a piece of the work of another one.
 func (t *Task) IsPart() bool { return t.Kind == TaskKindPart && t.Part != nil }
 
 // isOf reports whether a task is a part of this lead that counts.
 func (t *Task) isOf(lead uuid.UUID) bool {
 	return t.IsPart() && t.Part.Lead == lead && !t.Part.Dropped
+}
+
+// asSenderTo returns the task as the sender of a message to another one.
+func (t *Task) asSenderTo(other *Task) Sender {
+	s := Sender{Kind: FromTask, Task: t.ID, Name: t.Label()}
+	switch {
+	case t.isOf(other.ID):
+		s.Part = t.Part.Name
+	case other.isOf(t.ID):
+		s.Part = parts.NameOfLead
+	}
+	return s
 }
 
 // PartsOf returns the parts of a task in the order in which they were added.
@@ -83,7 +103,29 @@ func (s *Store) ListWork(_ context.Context, statuses ...TaskStatus) []Task {
 	return s.list(func(t *Task) bool { return len(statuses) == 0 || slices.Contains(statuses, t.Status) })
 }
 
-// partsIn returns all parts of a task that are in a map, also those that do not count any more.
+// ReadyParts returns the parts that wait for nothing but room, those of the oldest first.
+func (s *Store) ReadyParts(_ context.Context) []Task {
+	s.mu.RLock()
+	defer s.mu.RUnlock()
+	ready := s.listLocked(func(t *Task) bool { return s.canBegin(t) })
+	slices.SortStableFunc(ready, func(a, b Task) int { return a.CreatedAt.Compare(b.CreatedAt) })
+	return ready
+}
+
+// CanBegin reports whether a task is one of the [Store.ReadyParts].
+func (s *Store) CanBegin(part *Task) bool {
+	s.mu.RLock()
+	defer s.mu.RUnlock()
+	return s.canBegin(part)
+}
+
+// canBegin is CanBegin for a caller that holds s.mu.
+func (s *Store) canBegin(t *Task) bool {
+	return t.IsPart() && t.Status == TaskStatusBacklog && !t.IsStopped() && s.isFree(t)
+}
+
+// partsIn returns all parts of a task that are in a map, also those that do not count any more,
+// in the order in which they were added.
 func partsIn(tasks map[uuid.UUID]*Task, lead uuid.UUID) []*Task {
 	var parts []*Task
 	for _, t := range tasks {
@@ -91,11 +133,30 @@ func partsIn(tasks map[uuid.UUID]*Task, lead uuid.UUID) []*Task {
 			parts = append(parts, t)
 		}
 	}
+	slices.SortFunc(parts, func(a, b *Task) int { return a.Position - b.Position })
 	return parts
 }
 
-// dropParts leaves the parts of a task behind that begins again without what was done before.
-func (s *Store) dropParts(ctx context.Context, lead uuid.UUID) error {
+// stopParts has the parts of a task stand still that go on, until its agent goes on with them.
+func (s *Store) stopParts(ctx context.Context, lead uuid.UUID) error {
+	for _, part := range s.PartsOf(ctx, lead) {
+		err := s.mutateTask(part.ID, func(t *Task) error {
+			if !s.goes(t) || t.Status == TaskStatusCommitting {
+				return errAsleep
+			}
+			t.FailureCategory = FailureCategoryStopped
+			return nil
+		})
+		if err != nil && !errors.Is(err, errAsleep) {
+			return fmt.Errorf("stop the part %q: %w", part.Part.Name, err)
+		}
+	}
+	return nil
+}
+
+// DropParts leaves the parts of a task behind that begins again without what was done before. The
+// caller ends their agents.
+func (s *Store) DropParts(ctx context.Context, lead uuid.UUID) error {
 	for _, part := range s.PartsOf(ctx, lead) {
 		if err := s.setStatus(part.ID, func(t *Task) error {
 			if !t.Status.IsFinished() {
@@ -110,24 +171,40 @@ func (s *Store) dropParts(ctx context.Context, lead uuid.UUID) error {
 	return nil
 }
 
-// goes reports whether a part goes on without a word from its lead.
+// goes reports whether a part goes on without a word from its lead. The caller holds s.mu.
 func (s *Store) goes(t *Task) bool {
 	switch t.Status {
 	case TaskStatusInProgress, TaskStatusCommitting:
 		return true
 	case TaskStatusBacklog:
-		return !t.IsStopped() && s.isFree(t)
+		return s.canBegin(t)
+	case TaskStatusFailed:
+		return t.IsAsked(0) || !t.IsStopped() && IsAutoRetryEligible(*t, t.FailureCategory)
 	default:
-		return false
+		return t.IsAsked(0) || t.HasNews()
 	}
 }
 
+// Goes reports whether a part goes on without a word from its lead.
+func (s *Store) Goes(part *Task) bool {
+	s.mu.RLock()
+	defer s.mu.RUnlock()
+	return s.goes(part)
+}
+
 // isFree reports whether everything that a part comes after is done. The caller holds s.mu.
-func (s *Store) isFree(t *Task) bool {
-	return !slices.ContainsFunc(t.DependsOn, func(id string) bool {
-		before, err := uuid.Parse(id)
-		return err != nil || s.tasks[before] == nil || s.tasks[before].Status != TaskStatusDone
-	})
+func (s *Store) isFree(t *Task) bool { return len(s.unfinishedBefore(t)) == 0 }
+
+// unfinishedBefore returns the parts that one comes after and that are not done, with nil for one
+// that is not there. The caller holds s.mu.
+func (s *Store) unfinishedBefore(t *Task) (before []*Task) {
+	for _, id := range t.DependsOn {
+		is, err := uuid.Parse(id)
+		if part := s.tasks[is]; err != nil || part == nil || part.Status != TaskStatusDone {
+			before = append(before, part)
+		}
+	}
+	return before
 }
 
 // countParts counts the parts of a task. The caller holds s.mu.
@@ -159,20 +236,19 @@ func (s *Store) leadOf(part *Task) *Task {
 	return s.tasks[part.Part.Lead]
 }
 
-// recount puts the count of the parts on their lead after one of them has changed, and tells the
-// subscribers when it is another one. It is not saved, because it is counted when the store is
-// opened. The caller holds s.mu for writing.
+// recount puts the count of the parts on their lead after one of them has changed, with what the
+// lead hears of them, and tells the subscribers when either is another one. It is not saved,
+// because it is found anew when the store is opened. The caller holds s.mu for writing.
 func (s *Store) recount(part *Task) {
 	lead := s.leadOf(part)
 	if lead == nil {
 		return
 	}
-	count := s.countParts(lead.ID)
-	if count == lead.Parts {
+	next := deepCloneTask(lead)
+	next.Parts = s.countParts(lead.ID)
+	if called := s.call(&next); !called && next.Parts == lead.Parts {
 		return
 	}
-	next := deepCloneTask(lead)
-	next.Parts = count
 	s.tasks[lead.ID] = &next
 	s.notify(&next, false)
 }

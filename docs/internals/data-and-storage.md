@@ -99,6 +99,16 @@ A person works with the task and not with its parts, so a list that nobody thoug
 
 The lead does not list its parts. It has `Parts`, how many there are, how many are done and go on, and what all of them have used. The store counts them anew with each change of a part and when it is opened, and does not save the number. `Plan` has each time that the lead has split its work or changed how, with its reason.
 
+**The store calls the lead.** Whenever a part or its lead changes, `call` (`internal/store/parts_call.go`) puts a message about `parts` into the inbox of the lead, brings one up to date that its agent has not read, or takes it back. The message has a line for each part that is over or stands still and of which the lead has not heard; `Told` has the names of that news. A lead gets it when a part cannot go on without it, and when none goes on. It gets one that names what is left when it has ended its turn although parts are open of which none goes on. When it leaves those as they are again, the task needs its person.
+
+| Function | What it says of a part |
+|---|---|
+| `goes` | It goes on without a word from its lead: it is at work, is merged, can begin, is tried again after a failure, or a message waits for it. `Parts.Going` counts these, and `Task.WaitsForParts` is a lead that waits while there are any |
+| `canBegin` | It waits for nothing but room |
+| `stands` | It does not go on until the lead does something about it |
+
+What a lead writes to a part has it go on, also when the part has failed or was stopped, and is no turn that counts as one without a person: that of the lead does. `SplitWork` is one change of the plan. It adds parts, changes those that are not over, cancels others, and keeps the change in `Plan`.
+
 A part shares what becomes of its lead: deleting, restoring and cancelling the task does the same to its parts, and they are archived with it without a mark of their own. When a task begins again from nothing, its parts are cancelled and `Dropped`. They count for the costs only.
 
 ### Activities

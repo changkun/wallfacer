@@ -147,6 +147,7 @@ func NewStore(backend StorageBackend) (*Store, error) {
 	for _, t := range s.tasks {
 		if lead := s.leadOf(t); lead != nil {
 			lead.Parts = s.countParts(lead.ID)
+			s.call(lead)
 		}
 	}
 
@@ -349,6 +350,7 @@ func (s *Store) replaceLocked(id uuid.UUID, fn func(t *Task) error) (*Task, erro
 	if standsAnew(current, &next) {
 		s.countEvidence(&next)
 	}
+	s.call(&next)
 	if err := s.saveTask(&next); err != nil {
 		return nil, err
 	}

@@ -163,8 +163,8 @@ func (s *Store) buildAndSaveSummary(task Task) {
 		DurationSeconds:          duration,
 		ExecutionDurationSeconds: execDuration,
 		TotalTurns:               task.Turns,
-		TotalCostUSD:             task.Usage.CostUSD,
-		ByActivity:               task.UsageBreakdown,
+		TotalCostUSD:             task.Spent().CostUSD,
+		ByActivity:               s.spentByActivity(&task),
 		PhaseCount:               phaseCount,
 		FailureCategory:          task.FailureCategory,
 	}
@@ -377,7 +377,7 @@ func (s *Store) UpdateTaskEnvironment(_ context.Context, id uuid.UUID, env Execu
 // makes the next run begin without the session, the worktree and the parts of the last.
 func (s *Store) ResetTaskForRetry(ctx context.Context, id uuid.UUID, newPrompt string, freshStart bool) error {
 	if freshStart {
-		if err := s.dropParts(ctx, id); err != nil {
+		if err := s.DropParts(ctx, id); err != nil {
 			return err
 		}
 	}
@@ -465,7 +465,12 @@ func (t *Task) startOver(newPrompt string, freshStart bool) {
 	t.CommitHashes = nil
 	t.BaseCommitHashes = nil
 	// What people said is still to be read; the rest was about the work that is
-	// given up.
+	// given up. What has become of the parts is told again.
+	for _, m := range t.Inbox {
+		if m.About == AboutParts {
+			t.untell(m)
+		}
+	}
 	t.Inbox = slices.DeleteFunc(t.Inbox, func(m Message) bool { return !m.waits() || m.From.Kind == FromWallfacer })
 	t.Asked = nil
 	t.HookRounds, t.Alone = 0, 0
