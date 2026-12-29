@@ -197,15 +197,21 @@ before you merge it.
 
 ### Automation
 
-- **Issues and Errors are new switches.** They put issues with a label that you choose, and new
-  errors of the released app, into the backlog. Both are off at first.
+- **Issues, Errors and Release are new switches.** Issues makes a task of each open issue with
+  a label that you choose, at most 20 at a time, and Errors of each new error in production, at
+  most ten a day. Release makes a release with each merge, daily or weekly, once the checks
+  have passed.
 
-- **Catch up is gone**, because a merge brings the work up to date by itself. **Sync** on a
-  task does it at any time.
+- **Fix takes the place of Repair and Revise.** It sends the agent failed checks, conflicts and
+  reviews on GitHub, and stops when the agent has had its turns without you.
 
-- **Some work waits for you**: work with a requirement that was not checked, and changes to
-  files that you have named, such as `migrations/`, on the page **Shipping** of the settings of
-  the workspace.
+- **Merge brings the work up to date first**, so **Catch up** is gone; **Sync** on a task
+  stays. It leaves work to you that has something not checked, or that changes files which you
+  have named on the page **Shipping** of the settings of the workspace, such as `migrations/`.
+
+- **A switch is shown only when it can do something**, such as **Fix** with a repository on
+  GitHub. See
+  [Automation](https://github.com/changkun/wallfacer/blob/main/docs/guide/automation.md).
 
 ### Watching an agent
 
