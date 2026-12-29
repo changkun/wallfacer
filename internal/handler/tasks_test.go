@@ -893,6 +893,7 @@ func TestTryAutoPromote_ResumesFailedTestFeedbackWhenAutoimplementEnabled(t *tes
 		WorktreesDir: t.TempDir(),
 		Workspaces:   []string{repo},
 		Binaries:     harness.Binaries{harness.Claude: cmdPath, harness.Codex: cmdPath},
+		AgentNice:    -1, // macOS gives a program in the background no time while the other tests need all of it
 	})
 	t.Cleanup(r.Shutdown)
 
