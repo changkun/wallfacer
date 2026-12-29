@@ -339,7 +339,14 @@ Before you update:
   The merge of a task is one row in Activity; there were five rows "Commit" for the parts of it.
 
 - **A card of the board says one thing about its task**, which is what matters most. The open task
-  has the rest.
+  has the rest. A card also says when the agent resolves a conflict, and with which branch.
+
+- **The result of a task is what the agent did for it.** After a conflict or a rebase, the report on
+  that took its place.
+
+- **When an agent breaks down, the task says so in one sentence**, with the output beside it.
+
+- **An open task stays on the tab that you read** when its state changes.
 
 - **Code in an answer has the colors of its language**, and the name of a page that the agent has made
   opens it. **@** offers your pages too.
@@ -803,6 +810,10 @@ Before you update:
   settings of the workspace commits them to the folder that you choose. A repository that has
   `specs/` stays as it is, and one that keeps such texts elsewhere, in `docs/specs` for example,
   can use that folder.
+
+- **What a chat changed in specs that are in the app can be undone**, and a backup has them. Comments
+  on them stay on your computer. When you delete a workspace, those that no other workspace has are
+  deleted too; Neutron asks first and says how many.
 
 - **`/dispatch`, `/status` and `/validate` in a chat work at once**, cost nothing, and link to the new
   task. An agent was asked to do it, and it often could not.
