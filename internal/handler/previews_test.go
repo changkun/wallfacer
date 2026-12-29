@@ -5,6 +5,7 @@ package handler_test
 
 import (
 	"encoding/json/v2"
+	"fmt"
 	"io"
 	"net/http"
 	"os"
@@ -65,7 +66,7 @@ func TestProgramsOfAWorkspace(t *testing.T) {
 	t.Parallel()
 	a := newManagedAPI(t, t.TempDir())
 	folder := a.folders(t)[0]
-	web := preview.Program{Name: "web", Folder: folder, Within: "frontend", Prepare: "npm ci", Start: "npm run dev", Variables: ".env.local"}
+	web := preview.Program{Name: "web", Folder: folder, Within: "frontend", Start: "npm run dev", Variables: ".env.local"}
 	if got := a.savePrograms(t, web); !slices.Equal(got, []preview.Program{web}) {
 		t.Errorf("saved %+v, want %+v", got, web)
 	}
@@ -134,8 +135,7 @@ func TestPreviewOfATask(t *testing.T) {
 		t.Errorf("the page is that of %s, want the copy %s", got, dir)
 	}
 
-	// The folder of the person beside it. What prepares a copy does not run there.
-	a.savePrograms(t, preview.Program{Name: "web", Folder: folder, Prepare: previewtest.App("exit", "1"), Start: previewtest.App("page")})
+	// The folder of the person beside it.
 	wantReply(t, a.do(http.MethodPost, "/previews/folder", `{}`), http.StatusAccepted, "")
 	now = c.until(t, "the page of the folder", runs(preview.Folder))
 	if len(now) != 2 {
@@ -169,6 +169,36 @@ func TestPreviewOfATask(t *testing.T) {
 	must(t, os.RemoveAll(dir))
 	wantReply(t, a.do(http.MethodPost, at, `{}`), http.StatusConflict, "preview_without_copy")
 	wantReply(t, a.do(http.MethodPost, "/previews/"+uuid.NewString(), `{}`), http.StatusNotFound, "task_not_found")
+}
+
+// The hooks make a working copy ready, and are repeated when the person asks for it. Nothing
+// runs in the folder of the person, who may be using what is installed there.
+func TestPreviewMakesTheCopyReady(t *testing.T) {
+	t.Parallel()
+	a := newManagedAPI(t, t.TempDir())
+	folder := a.folders(t)[0]
+	id, _ := a.withCopy(t, folder, "Export as CSV")
+	made := make(chan string, 1)
+	a.r.MakeReadyFn = func(task uuid.UUID, repeat bool, beside io.Writer) error {
+		made <- fmt.Sprintf("%s %t", task, repeat)
+		_, err := fmt.Fprintln(beside, "added 12 packages")
+		return err
+	}
+	a.savePrograms(t, preview.Program{Name: "web", Folder: folder, Start: previewtest.App("silent")})
+	for body, repeats := range map[string]string{`{}`: "false", `{"prepare": true}`: "true"} {
+		wantReply(t, a.do(http.MethodPost, "/previews/"+id.String(), body), http.StatusAccepted, "")
+		if got := <-made; got != id.String()+" "+repeats {
+			t.Errorf("after %s: %s", body, got)
+		}
+	}
+	a.savePrograms(t, preview.Program{Name: "web", Folder: folder, Start: previewtest.App("exit", "0")})
+	for of, want := range map[string]string{id.String(): "added 12 packages\n$ ", preview.Folder: "$ "} {
+		wantReply(t, a.do(http.MethodPost, "/previews/"+of, `{}`), http.StatusAccepted, "")
+		if rec := a.do(http.MethodGet, "/previews/"+of+"/output?program=web", ""); !strings.HasPrefix(rec.Body.String(), want) {
+			t.Errorf("the output of %s is %q, want %q at its beginning", of, rec.Body, want)
+		}
+		wantReply(t, a.do(http.MethodDelete, "/previews/"+of, ""), http.StatusOK, "")
+	}
 }
 
 func TestPreviewOutput(t *testing.T) {

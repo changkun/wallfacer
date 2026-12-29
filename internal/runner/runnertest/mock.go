@@ -7,6 +7,7 @@ package runnertest
 
 import (
 	"context"
+	"io"
 	"os"
 	"slices"
 	"sync"
@@ -87,6 +88,9 @@ type MockRunner struct {
 	// answers.
 	FilesErr error
 	Disk     []runner.TaskFiles
+
+	// MakeReadyFn answers MakeReady when it is set.
+	MakeReadyFn func(taskID uuid.UUID, repeat bool, beside io.Writer) error
 
 	// Questions has what Question answers, by folder.
 	Questions map[string]*runner.Question
@@ -259,6 +263,14 @@ func (m *MockRunner) UseFiles(task *store.Task) (release func(), err error) {
 	folder := task.ID.String()
 	m.setHeld(folder, 1)
 	return sync.OnceFunc(func() { m.setHeld(folder, -1) }), nil
+}
+
+// MakeReady is MakeReadyFn, or finds that everything is ready.
+func (m *MockRunner) MakeReady(_ context.Context, taskID uuid.UUID, repeat bool, beside io.Writer) error {
+	if m.MakeReadyFn == nil {
+		return nil
+	}
+	return m.MakeReadyFn(taskID, repeat, beside)
 }
 
 // PutFilesAway answers with FilesErr.

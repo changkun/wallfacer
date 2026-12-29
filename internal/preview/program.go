@@ -28,9 +28,7 @@ type Program struct {
 	// program runs, with slashes, or empty.
 	Folder string `json:"folder"`
 	Within string `json:"within"`
-	// Prepare runs before the first start in each copy of the folder, or is empty.
-	Prepare string `json:"prepare"`
-	Start   string `json:"start"`
+	Start  string `json:"start"`
 	// Variables is a file with variables for the program, or empty. A path that is not
 	// complete begins where the program runs, in the folder of the person.
 	Variables string `json:"variables"`
@@ -66,7 +64,7 @@ func Tidy(programs []Program) ([]Program, error) {
 	}
 	tidy := make([]Program, 0, len(programs))
 	for at, p := range programs {
-		p.Name, p.Prepare, p.Start = strings.TrimSpace(p.Name), strings.TrimSpace(p.Prepare), strings.TrimSpace(p.Start)
+		p.Name, p.Start = strings.TrimSpace(p.Name), strings.TrimSpace(p.Start)
 		p.Variables = strings.TrimSpace(p.Variables)
 		p.Within = path.Clean(filepath.ToSlash(strings.TrimSpace(p.Within)))
 		var wrong error

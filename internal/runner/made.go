@@ -151,6 +151,7 @@ func (m making) exec(ctx context.Context, task *store.Task, folder string, hook 
 		logger.Runner.Warn("a hook does not hear where the work begins", "task", m.id, "folder", folder, "error", err)
 	}
 	on := hooks.Work{Task: m.id.String(), Moment: hooks.Made, Folder: folder, Copy: copied, Base: base}
+	_, _ = fmt.Fprintf(m.beside, "$ %s\n", hook.Line()) // whoever reads along can have gone
 	limited, cancel := context.WithTimeout(ctx, hook.Limit(hooks.Made))
 	defer cancel()
 	end, err := m.execHook(limited, hook, on, runOf(hook, on, before), m.beside)

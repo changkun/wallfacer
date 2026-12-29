@@ -315,6 +315,7 @@ func TestMakeReady(t *testing.T) {
 	b := ships(t, here, nil, repo)
 	b.atMade(hooks.Hook{Run: command + " install"})
 	task, wt := b.addWorktreeTask(store.TaskStatusWaiting)
+	all := "$ " + command + " install\npackages"
 	ready := func(repeat bool, want string) error {
 		t.Helper()
 		var printed strings.Builder
@@ -324,13 +325,13 @@ func TestMakeReady(t *testing.T) {
 		}
 		return err
 	}
-	if err := ready(false, "packages"); err != nil {
+	if err := ready(false, all); err != nil {
 		t.Fatal(err)
 	}
 	if err := ready(false, ""); err != nil {
 		t.Fatal(err)
 	}
-	if err := ready(true, "packages"); err != nil {
+	if err := ready(true, all); err != nil {
 		t.Fatal(err)
 	}
 	// Somebody can edit the files meanwhile, so nothing is taken back.
@@ -340,10 +341,10 @@ func TestMakeReady(t *testing.T) {
 	if err := os.WriteFile(filepath.Join(repo, "broken"), nil, 0o600); err != nil {
 		t.Fatal(err)
 	}
-	if err := ready(true, "packages"); err == nil || !strings.Contains(err.Error(), "failed") {
+	if err := ready(true, all); err == nil || !strings.Contains(err.Error(), "failed") {
 		t.Errorf("a hook that fails is %v", err)
 	}
-	if ready(false, "packages") == nil {
+	if ready(false, all) == nil {
 		t.Error("the copy counts as ready after a hook has failed in it")
 	}
 }

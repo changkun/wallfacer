@@ -42,9 +42,6 @@ func (p *Previews) newPreview(key Key, app App) (_ *preview, run func(before *pr
 	v := &preview{key: key, label: app.Label, started: time.Now(), stop: stop, ended: make(chan struct{})}
 	for _, place := range app.Programs {
 		prog := &program{Place: place, log: livelog.Tail(outputKept), state: ProgramState{Name: place.Name, Phase: Starting}}
-		if place.Prepare != "" && app.Prepare != PrepareNever {
-			prog.state.Phase = Preparing
-		}
 		prog.out = ansi.NewPlainWriter(io.MultiWriter(prog.log, &prog.printed))
 		v.programs = append(v.programs, prog)
 	}
@@ -57,21 +54,15 @@ func (p *Previews) newPreview(key Key, app App) (_ *preview, run func(before *pr
 		ctx, release := context.WithTimeoutCause(ctx, longest, errTime)
 		defer release()
 		p.takePorts(ctx, v, before)
-		p.prepare(ctx, v, app.Prepare)
+		if !p.prepare(ctx, v, app.Prepare) {
+			return
+		}
 		var all sync.WaitGroup
 		for _, prog := range v.programs {
-			if p.phaseOf(prog) != Ended {
-				all.Go(func() { p.serve(ctx, v, prog) })
-			}
+			all.Go(func() { p.serve(ctx, v, prog) })
 		}
 		all.Wait()
 	}
-}
-
-func (p *Previews) phaseOf(prog *program) Phase {
-	p.mu.Lock()
-	defer p.mu.Unlock()
-	return prog.state.Phase
 }
 
 // change changes the state of a program and says so.
@@ -114,35 +105,41 @@ func (p *Previews) takePorts(ctx context.Context, v, before *preview) {
 	}
 }
 
-// prepare runs the commands before the first start, one after the other: two programs can
-// share a folder and what is installed there.
-func (p *Previews) prepare(ctx context.Context, v *preview, how Preparation) {
-	if how == PrepareNever {
-		return
+// prepare has the folders of an app made ready, and reports whether its programs can start.
+// They share what is prepared, so each of them shows it.
+func (p *Previews) prepare(ctx context.Context, v *preview, ready func(context.Context, io.Writer) error) bool {
+	if ready == nil {
+		return true
 	}
-	if how == PrepareAgain {
-		p.mu.Lock()
-		for _, prog := range v.programs {
-			delete(p.prepared, preparation{prog.dir, prog.Prepare})
-		}
-		p.mu.Unlock()
+	err := ready(ctx, preparing{p, v})
+	if err == nil {
+		return true
+	}
+	if ctx.Err() != nil {
+		err = context.Cause(ctx)
 	}
 	for _, prog := range v.programs {
-		this := preparation{prog.dir, prog.Prepare}
-		p.mu.Lock()
-		done := p.prepared[this]
-		p.mu.Unlock()
-		if done || prog.Prepare == "" {
-			continue
+		if ctx.Err() == nil {
+			_, _ = fmt.Fprintf(prog.log, "%v\n", err) // a log takes everything
 		}
-		if err := prog.command(ctx, v, prog.Prepare); err != nil {
-			p.finish(prog, err)
-			continue
-		}
-		p.mu.Lock()
-		p.prepared[this] = true
-		p.mu.Unlock()
+		p.finish(prog, err, EndedPreparing)
 	}
+	return false
+}
+
+// preparing takes what is printed while an app is prepared. Most of the time everything is
+// there already and nothing is.
+type preparing struct {
+	previews *Previews
+	of       *preview
+}
+
+func (w preparing) Write(text []byte) (int, error) {
+	for _, prog := range w.of.programs {
+		w.previews.change(prog, func(s *ProgramState) { s.Phase = Preparing })
+		_, _ = prog.log.Write(text) // a log takes everything
+	}
+	return len(text), nil
 }
 
 // serve runs a program until it ends.
@@ -154,7 +151,7 @@ func (p *Previews) serve(ctx context.Context, v *preview, prog *program) {
 	err := prog.command(ctx, v, prog.Start)
 	enough()
 	search.Wait()
-	p.finish(prog, err)
+	p.finish(prog, err, EndedItself)
 }
 
 // command runs a line of a program, and writes it before its output.
@@ -196,11 +193,11 @@ func (v *preview) environment(prog *program) ([]string, error) {
 	return env, nil
 }
 
-// finish notes how a program ended, which is with err.
-func (p *Previews) finish(prog *program, err error) {
+// finish notes how a program ended, which is with err, and why when that is a command that has
+// run to its end.
+func (p *Previews) finish(prog *program, err error, why End) {
 	exit, exited := errors.AsType[*exec.ExitError](err)
 	p.change(prog, func(s *ProgramState) {
-		preparing := s.Phase == Preparing
 		s.Phase, s.Address, s.Framed = Ended, "", false
 		switch {
 		case errors.Is(err, errTime):
@@ -208,14 +205,14 @@ func (p *Previews) finish(prog *program, err error) {
 		case errors.Is(err, errStopped):
 			// Nobody sees it any more.
 		case err == nil || errors.Is(err, exec.ErrWaitDelay):
-			s.End, s.Code = EndedItself, new(0)
+			s.End, s.Code = why, new(0)
 		case !exited:
 			s.End = EndedNotStarted
-			_, _ = fmt.Fprintf(prog.log, "%v\n", err)
-		case preparing:
-			s.End, s.Code = EndedPreparing, new(exit.ExitCode())
+			if why != EndedPreparing {
+				_, _ = fmt.Fprintf(prog.log, "%v\n", err)
+			}
 		default:
-			s.End, s.Code = EndedItself, new(exit.ExitCode())
+			s.End, s.Code = why, new(exit.ExitCode())
 		}
 	})
 	prog.log.Close()

@@ -844,6 +844,11 @@ var Routes = []Route{
 		Tags:        []string{"production"},
 	},
 	{
+		Method: http.MethodGet, Pattern: InWorkspace + "/hooks/proposals", Name: "FindHooks",
+		Description: "The hooks that the files of the workspace call for, such as the installation of the packages. None runs before it is saved with the workspace.",
+		Tags:        []string{"workspaces"},
+	},
+	{
 		Method: http.MethodGet, Pattern: InWorkspace + "/previews/proposals", Name: "FindPrograms",
 		Description: "The programs that the repositories of the workspace say they have. None runs before it is saved with the workspace and started.",
 		Tags:        []string{"previews"},
