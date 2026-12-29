@@ -2,10 +2,10 @@
 // always one, which has no ID, and while there is no other, no screen speaks of projects.
 import { defineStore } from 'pinia';
 import { computed, ref, watch } from 'vue';
-import { api } from '../api/client';
 import type { Project, SpecNode } from '../api/types';
 import { getStored, removeStored, setStored } from '../lib/storage';
-import { inWorkspace, useOpenWorkspaceStore } from '../stores/openWorkspace';
+import { call, type BodyOf } from '../stores/call';
+import { useOpenWorkspaceStore } from '../stores/openWorkspace';
 
 export const FIRST = '';
 export const ALL = '*';
@@ -22,7 +22,7 @@ export const choicesOf = (projects: readonly Pick<Project, 'id' | 'name' | 'clos
   projects.filter((p) => !p.closed || p.id === chosen).map((p) => ({ value: p.id, label: p.name }));
 
 /** What can be moved to another project. A spec goes with those below it. */
-export interface Work { tasks?: string[]; chats?: string[]; notes?: string[]; specs?: { folder: string; path: string }[] }
+export type Work = BodyOf<'POST /projects/{project}/work'>;
 
 export const specsOf = ({ workspace, path }: Pick<SpecNode, 'path'> & { workspace: string }): Work => ({ specs: [{ folder: workspace, path }] });
 
@@ -35,7 +35,8 @@ function known(workspace: string): Project[] {
   }
 }
 
-const at = (id: string) => inWorkspace(`/projects/${encodeURIComponent(id || 'first')}`);
+/** What an address calls a project. The first one has no ID. */
+const named = (id: string) => id || 'first';
 
 export const useProjectsStore = defineStore('projects', () => {
   const workspace = useOpenWorkspaceStore();
@@ -88,18 +89,18 @@ export const useProjectsStore = defineStore('projects', () => {
     const i = all.value.findIndex((p) => p.id === project.id);
     tell(i < 0 ? [...all.value, project] : all.value.with(i, project));
   }
-  async function create(project: { name: string; goal: string }) {
-    const made = await api<Project>('POST', inWorkspace('/projects'), project);
+  async function create(project: BodyOf<'POST /projects'>) {
+    const made = await call('POST /projects', { body: project });
     put(made);
     show(made.id);
   }
-  async function change(id: string, to: { name?: string; goal?: string; closed?: boolean }) {
-    put(await api<Project>('PATCH', at(id), to));
+  async function change(id: string, to: BodyOf<'PATCH /projects/{project}'>) {
+    put(await call('PATCH /projects/{project}', { project: named(id), body: to }));
     if (to.closed && view.value === id) show(ALL);
   }
   /** Has another member of the team lead a project. */
-  const handOn = (id: string, person: string) => api('POST', `${at(id)}/lead`, { person });
-  const take = (id: string, work: Work) => api('POST', `${at(id)}/work`, work);
+  const handOn = (id: string, person: string) => call('POST /projects/{project}/lead', { project: named(id), body: { person } });
+  const take = (id: string, work: Work) => call('POST /projects/{project}/work', { project: named(id), body: work });
 
   return { all, open, closed, several, find, view, choices, show, shown, shows, forNew, nameOf, nameBeside, editing, tell, create, change, handOn, take };
 });
