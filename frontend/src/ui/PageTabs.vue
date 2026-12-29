@@ -1,7 +1,7 @@
 <script setup lang="ts" generic="K extends string">
 // The tabs of a page and what the open one holds. The address names the open
 // tab, so a link can lead to it and a reload stays on it. Those of a whole page
-// are in the bar beside its name.
+// are in the bar beside its name. One alone is no choice and is not drawn.
 import { computed, nextTick, onMounted, ref, watch } from 'vue';
 import { useRoute, useRouter } from 'vue-router';
 import InBar from './InBar.vue';
@@ -49,7 +49,7 @@ async function onKey(e: KeyboardEvent) {
 </script>
 
 <template>
-  <InBar place="beside" :off="!ofPage">
+  <InBar v-if="tabs.length > 1" place="beside" :off="!ofPage">
     <div ref="list" v-marker class="tabs page-tabs" :class="{ 'page-tabs--bar': ofPage }" role="tablist" :aria-label="label" @keydown="onKey">
       <button
         v-for="t in tabs" :key="t.id" type="button" class="tab" :class="{ on: t.id === open.id }" role="tab"

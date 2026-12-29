@@ -41,8 +41,7 @@
 }
 .app-rail--fold .rail-eyebrow,
 .app-rail--fold .nav-label,
-.app-rail--fold .nav-key,
-.app-rail--fold .nav-count {
+.app-rail--fold .nav-key {
   display: none;
 }
 
@@ -111,8 +110,21 @@
   overflow: hidden;
   text-overflow: ellipsis;
 }
+/* What waits for the person, as in the bar at the foot of a phone. */
 .nav-count {
+  flex: none;
+  box-sizing: border-box;
+  min-width: 16px;
   margin-left: auto;
+  padding: 0 4px;
+  border-radius: var(--r-sm);
+  background: var(--gold);
+  color: var(--gold-fg);
+  font-size: var(--fs-10);
+  font-weight: var(--fw-medium);
+  font-variant-numeric: tabular-nums;
+  line-height: 16px;
+  text-align: center;
 }
 .nav-key {
   flex: none;
@@ -127,18 +139,24 @@
   background: var(--accent);
   flex: none;
 }
-.nav-dot--err {
-  background: var(--err);
-}
 .app-rail--fold .nav-btn {
   justify-content: center;
   padding: 0;
 }
-.app-rail--fold .nav-dot {
+.app-rail--fold :is(.nav-dot, .nav-count) {
   position: absolute;
   top: 6px;
   right: 8px;
   margin: 0;
+}
+/* It has no room for the number, which stays in the tooltip. */
+.app-rail--fold .nav-count {
+  width: 6px;
+  min-width: 0;
+  height: 6px;
+  padding: 0;
+  border-radius: 50%;
+  font-size: 0;
 }
 
 /* who is at work */

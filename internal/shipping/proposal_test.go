@@ -44,7 +44,21 @@ func TestARepositoryProposesHowItShips(t *testing.T) {
 		want     shipchoice.Shipping
 		reasons  []shipping.Reason
 	}{
-		"nothing is found": {workflow: "on: [push, pull_request]\n", history: released, chosen: here, want: here},
+		"nothing is found": {workflow: "on: [push, pull_request]\n", chosen: here, want: here},
+		"version tags that start nothing": {
+			workflow: "on: [push, pull_request]\n", history: released, chosen: here,
+			want:    shipchoice.Shipping{Land: here.Land, Release: shipchoice.ReleaseTag},
+			reasons: []shipping.Reason{shipping.BecauseTags},
+		},
+		"version tags where each commit is deployed": {
+			history: released, known: branchOf(github.Rules{}, 3), chosen: here,
+			want:    shipchoice.Shipping{Land: here.Land, Release: shipchoice.ReleaseLanding},
+			reasons: []shipping.Reason{shipping.BecauseDeploys},
+		},
+		"version tags, and a release with every merge was chosen": {
+			history: released,
+			chosen:  shipchoice.Shipping{Land: here.Land, Release: shipchoice.ReleaseLanding}, want: shipchoice.Shipping{Land: here.Land, Release: shipchoice.ReleaseLanding},
+		},
 		"a tag, and pull requests only": {
 			workflow: byTag, history: released, known: branchOf(github.Rules{Pull: true}, 0), chosen: here,
 			want:    shipchoice.Shipping{Land: shipchoice.LandPull, Release: shipchoice.ReleaseTag},
@@ -58,7 +72,9 @@ func TestARepositoryProposesHowItShips(t *testing.T) {
 		"few are deployed":        {known: branchOf(github.Rules{}, 2), chosen: here, want: here},
 		"a workflow, never a tag": {workflow: byTag, chosen: here, want: here},
 		"a workflow that is broken": {
-			workflow: "on: {push: [", history: released, chosen: here, want: here,
+			workflow: "on: {push: [", history: released, chosen: here,
+			want:    shipchoice.Shipping{Land: here.Land, Release: shipchoice.ReleaseTag},
+			reasons: []shipping.Reason{shipping.BecauseTags},
 		},
 	} {
 		t.Run(name, func(t *testing.T) {

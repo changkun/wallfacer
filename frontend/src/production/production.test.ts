@@ -1,8 +1,11 @@
 // What is wrong with the released app, as a person sees it on the page Shipping.
+import { getActivePinia } from 'pinia';
 import { afterEach, expect, test, vi } from 'vitest';
 import { useWaitingErrors } from './waiting';
 import type { ErrorNote, Source, State } from './production';
 import { alerts, control, field, fill, openWorkspace, press, Refusal, settle, textIn, together, wordsOf, type Answers, type Said } from '../../tests/page';
+import { joined } from '../../tests/organizations';
+import { showSettings } from '../../tests/settings';
 import { aPage, minutesAgo, openShipping, pressLine } from '../../tests/shipping';
 
 afterEach(() => { vi.useRealTimers(); });
@@ -20,7 +23,7 @@ const at = (over: Partial<State> = {}): State => ({ sources: [{ source: sentry, 
 /** Opens the page. What the server says of production from then on can be changed. */
 async function open<Call extends string>(state: State, answers?: Answers<Call>) {
   const says = { state };
-  const server = await openShipping(aPage(), together({ 'GET /production': () => says.state }, answers));
+  const server = await openShipping(aPage(), together({ 'GET /production': () => says.state, 'GET /api/organizations': joined([]), 'GET /hooks': { files: [] } }, answers));
   return { ...server, says };
 }
 /** What stands in a part of the page, by its name. */
@@ -30,6 +33,11 @@ function on(part: string): string {
   return wordsOf(found);
 }
 const production = () => press('Errors');
+/** Goes to the page of the settings that the link Setup leads to. */
+async function settings() {
+  document.body.innerHTML = '';
+  await showSettings(getActivePinia()!, 'shipping');
+}
 /** The names of the buttons that can be seen. */
 const buttons = () => [...document.querySelectorAll('button')].map(wordsOf);
 const FAULT = '/production/sources/s1/errors/71';
@@ -96,6 +104,7 @@ test('an older error can become a task as well', async () => {
   await open(at({ older: [anError()] }), { [`GET ${FAULT}`]: { ...anError(), prompt: 'Repair it.' } });
   await production();
   await press('1 older');
+  expect(control('Fix').title).toBe('Opens a new task for it');
   await press('Fix');
   expect(textIn(field('Prompt'))).toBe('Repair it.');
 });
@@ -187,10 +196,10 @@ test('the errors of one workspace are not shown in another', async () => {
   expect(document.body.textContent).not.toContain('TypeError: total is undefined');
 });
 
-test('a source is connected from the page', async () => {
+test('a source is connected in the settings', async () => {
   let answer: Said<'POST /production/sources'> = new Refusal(502, 'The key was refused.');
   const server = await open({ sources: [], errors: [], older: [] }, { 'POST /production/sources': () => answer });
-  await press('Setup');
+  await settings();
   await press('Set up…');
   await press('Sentry');
   await fill(field('Organization'), ' acme ');
@@ -207,7 +216,7 @@ test('a source is connected from the page', async () => {
 
 test('a command that fails says what it printed', async () => {
   await open({ sources: [], errors: [], older: [] }, { 'POST /production/sources': new Refusal(502, 'The command failed.', 'production_command_failed', { said: 'no such host' }) });
-  await press('Setup');
+  await settings();
   await press('Set up…');
   await press('Command');
   await fill(field('Command'), './errors.sh');
@@ -225,7 +234,7 @@ test('a source is removed after a question', async () => {
   server.says.state = { sources: [], errors: [], older: [] };
   await press('Remove');
   expect(server.sent('DELETE /production/sources/c1')).toHaveLength(1);
-  expect(() => control('Errors')).toThrow(); // it is connected in the tab Setup again
+  expect(() => control('Errors')).toThrow(); // it is connected in the settings again
 });
 
 test('a new error is on the page without a press', async () => {

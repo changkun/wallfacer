@@ -4,8 +4,8 @@
 // because others are asked to follow it.
 import { computed, ref } from 'vue';
 import type { SuggestedShipping } from '../api/types.gen';
-import { same } from '../shipping/choices';
-import ShipFlow from '../shipping/ShipFlow.vue';
+import { same, wayOf } from '../shipping/choices';
+import ShipSettings from '../shipping/ShipSettings.vue';
 import LoadState from '../ui/LoadState.vue';
 import SettingsCard from '../ui/SettingsCard.vue';
 import { useAction } from '../ui/action';
@@ -36,18 +36,14 @@ const proposing = useAction(async (shipping: SuggestedShipping | null) => {
   <SettingsCard title="Setup">
     <LoadState :of="answer" :lines="1" failed="The setup could not be loaded.">
       <template v-if="owner">
-        <div class="row">
-          <div class="row-main">
-            <ShipFlow :shipping="written" :check="written.check" :of="organization" proposed @change="draft = { ...written, ...$event }" @check="draft = { ...written, check: $event }" />
-          </div>
-        </div>
+        <ShipSettings :shipping="written" :check="written.check" :of="organization" proposed @change="draft = { ...written, ...$event }" @check="draft = { ...written, check: $event }" />
         <p class="row row-help about">
           Members see this on the Shipping page of workspaces with a team board, and choose whether to use it.
         </p>
       </template>
       <div v-else-if="proposed" class="row">
         <div class="row-main">
-          <ShipFlow :shipping="proposed" :check="proposed.check || undefined" :of="organization" fixed />
+          <span class="row-title">{{ wayOf({ shipping: proposed, check: proposed.check }) }}</span>
           <span class="row-help">Available on the Shipping page of workspaces with a team board.</span>
         </div>
       </div>

@@ -50,9 +50,10 @@ From top to bottom:
   how far it is ahead of the remote or behind it, with the step that evens it
   out.
 - **Search**.
-- **The way of the work**, in its order: Chat, Plan, Board, Shipping. Board has the
-  number of tasks that wait or have failed, as at the foot of a phone, over all of the
-  workspace and without regard to the filter.
+- **The way of the work**, in its order: Chat, Plan, Board, Shipping. Board and
+  Shipping have the number of what waits for the person there, in gold, as in the bar at the
+  foot of a phone (`shell/waits.ts`). What runs is not counted: it asks nothing. The number is over
+  all of the workspace and without regard to the filter.
 - **What is at hand** along it: Schedule, Notes, Artifacts, Whiteboard, Agents. No
   group has a heading; the order and the gap say enough.
 - Who is working, and the step they are at. A page that lists the tasks at work, the board
@@ -70,8 +71,8 @@ Below 860 px the rail is a drawer, which **More** at the foot of the window open
 
 Below 860 px `BottomBar.vue` floats over the end of the page: Chat, Board, Plan, Shipping
 (`PHONE_PAGES` in `nav.ts`) and **More**. More is marked while a page is open that is in the
-drawer only. The board has the number of tasks that wait or have failed, in gold; new tasks and
-new errors in production are a dot. The top bar has no menu button then, so the navigation is
+drawer only. Board and Shipping have the number of what waits for the person, in gold; new
+tasks are a dot. The top bar has no menu button then, so the navigation is
 there once.
 
 **It steps aside for one thing.** A page that shows a single thing calls

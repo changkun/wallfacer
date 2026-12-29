@@ -12,7 +12,6 @@ import { vMarker } from '../ui/motion';
 import { hint } from '../ui/shortcuts';
 import { useChatStore } from '../chat/chats';
 import { logoOf, modelName } from '../models/models';
-import { useWaitingErrors } from '../production/waiting';
 import { useAuthStore } from '../stores/auth';
 import { useConfigStore } from '../stores/config';
 import { useOpenWorkspaceStore } from '../stores/openWorkspace';
@@ -27,6 +26,7 @@ import { SHELF_PAGES, WAY_PAGES, pageOf } from './nav';
 import { workIsListed } from '../task/now';
 import { derivePresence, type PresenceEntry } from './presence';
 import { useNewTasks } from './useNewTasks';
+import { useWaits } from './waits';
 
 const props = defineProps<{ collapsed: boolean }>();
 const emit = defineEmits<{ toggle: [] }>();
@@ -41,12 +41,7 @@ const prefs = usePrefsStore();
 
 const page = computed(() => pageOf(route)?.id);
 const hasNewTasks = useNewTasks();
-const errors = useWaitingErrors();
-/** What needs the person, as in the bar at the foot of a phone. What runs is named below. */
-const boardCount = computed(() => {
-  const { waiting, failed } = tasks.counts;
-  return { total: waiting + failed, text: `${waiting} waiting, ${failed} failed` };
-});
+const waits = useWaits();
 const chats = useChatStore();
 const folded = computed(() => props.collapsed && !ui.railOpen);
 const presence = computed(() => derivePresence({
@@ -91,11 +86,8 @@ watch(() => route.fullPath, closeDrawer);
       </div>
       <div class="rail-group">
         <RailLink v-for="item in WAY_PAGES" :key="item.id" :item="item" :current="page === item.id" :folded="folded">
-          <template v-if="item.id === 'board'">
-            <span v-if="boardCount.total > 0" class="count nav-count" :title="boardCount.text" :aria-label="boardCount.text">{{ boardCount.total }}</span>
-            <span v-else-if="hasNewTasks" class="nav-dot" title="New tasks" aria-label="New tasks" />
-          </template>
-          <span v-if="item.id === 'shipping' && errors.words" class="nav-dot nav-dot--err" :title="errors.words" :aria-label="errors.words" />
+          <span v-if="waits[item.id]" class="nav-count" :title="waits[item.id]!.text" :aria-label="waits[item.id]!.text">{{ waits[item.id]!.count }}</span>
+          <span v-else-if="item.id === 'board' && hasNewTasks" class="nav-dot" title="New tasks" aria-label="New tasks" />
         </RailLink>
       </div>
       <div class="rail-group">
