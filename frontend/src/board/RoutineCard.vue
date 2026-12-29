@@ -58,8 +58,8 @@ function onKeydown(e: KeyboardEvent) {
   >
     <MarkedText :text="name" :words="board.asked.words" />
     <template #corner>
-      <LogoMark v-if="model" :name="model.logo" :label="model.name" :size="15" />
       <AppMenu v-if="!board.onPhone" :items="menu" :label="`More for “${name}”`" button-class="icon-btn sm" :disabled="actions.busy(task)" @select="actions.run(task, $event)" />
+      <LogoMark v-if="model" :name="model.logo" :label="model.name" :size="15" />
     </template>
     <template v-if="project" #facts><span class="task-card__named" :title="`Project ${project}`"><MarkTile :name="project" :size="14" /> {{ project }}</span></template>
   </CardFrame>

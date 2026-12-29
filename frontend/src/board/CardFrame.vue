@@ -106,7 +106,7 @@ const notes = computed(() => (marked.value && !props.live ? props.notes.map((n, 
 }
 .task-card__title {
   margin: 0;
-  padding-right: 48px; /* the corner */
+  padding-right: 52px; /* the corner */
   font-size: var(--fs-base);
   font-weight: var(--fw-medium);
   line-height: 20px;
@@ -135,11 +135,17 @@ const notes = computed(() => (marked.value && !props.live ? props.notes.map((n, 
   position: absolute;
   z-index: 1; /* above the link */
   top: 10px;
-  right: 8px;
+  right: 14px;
   display: flex;
   align-items: center;
   gap: 4px;
   height: 24px;
+}
+/* What else can be done with a card is there for whoever is at it, and keeps its place. */
+@media (hover: hover) {
+  .task-card:not(:hover, :focus-within) .task-card__corner > :deep(.icon-btn:not([aria-expanded='true'])) {
+    opacity: 0;
+  }
 }
 .task-card__state {
   display: flex;
@@ -206,13 +212,19 @@ const notes = computed(() => (marked.value && !props.live ? props.notes.map((n, 
   gap: 10px;
 }
 .task-card__facts:empty,
-.task-card__size:empty {
+.task-card__size:empty,
+.task-card:not(.task-card--row) .task-card__steps:empty {
   display: none;
 }
 .task-card__steps {
   display: inline-flex;
   align-items: center;
   gap: 2px;
+}
+/* The times of a column stand under each other, and the next step is the last thing. */
+.task-card__waited,
+.task-card__steps:first-child,
+.task-card__size:empty + .task-card__steps {
   margin-left: auto;
 }
 
