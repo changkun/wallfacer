@@ -169,3 +169,14 @@ A variable that a template had in an earlier version keeps its meaning, because 
 An agent pays for its whole prompt, again with every request that it makes, and seldom needs all of a long text. So a prompt has no long material, such as the record of a task or a diff. `internal/material` decides it for all prompts: `Folder.Tell` returns the text itself when it has at most 4,000 characters, and otherwise writes it into a file and returns the sentence that names the folder, the file, its size and, where there is one, its time. The agent then starts in that folder and has only the tools that read (`agentRun.readFrom`, `PermissionLook`); without a file it gets no tool at all. The folder is removed when the agent has ended.
 
 An agent that works in the folder of a task gets no copy of its changes. `runner.SayChanges` names the commit at which they begin and the git commands that show them, for each folder of the task.
+
+Three prompts have their long material in them. The transcript of a meeting (`note.tmpl`) and what a brief is written from (`brief.tmpl`) are needed whole for one answer, so a file would only add requests; a transcript that is too long is written up in parts. A pull request comes from people whom nobody has checked, so its reviewer has no tool at all: it gets a part of the change and asks for the rest (`pull.tmpl`). All of it is marked as data.
+
+### The Cache of a Model
+
+A model reads the beginning of a request from its cache as far as it is the same as before: first the tools, then the system prompt, then the conversation. To write there can cost twenty times as much as to read. These rules keep the beginning the same:
+
+- A session keeps its model, its tools and its command line from turn to turn. A tool that an agent must not use in a copy of its session is refused by a rule and stays in the list (`claudeHarness.Launch`).
+- Nothing is added to the system prompt. What an agent is told stands in its messages, so a change in it costs only the new message.
+- An agent of a chat is told each instruction once in a session (`agentsession.Instructions`). What changes, such as what is used of a budget, stands at the end of a message.
+- An agent that only answers has no tools and runs on the small model of its account. The list of tools of an agent that works is many times longer than such a prompt.
