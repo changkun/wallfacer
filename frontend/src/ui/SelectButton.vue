@@ -27,7 +27,7 @@ withDefaults(defineProps<{
 
 <template>
   <button
-    type="button" class="select-button" :class="{ small, inline, usual }" :role="opens === 'listbox' ? 'combobox' : undefined" :aria-haspopup="opens"
+    type="button" class="select-button" :class="{ small, inline, usual, reach: small || inline }" :role="opens === 'listbox' ? 'combobox' : undefined" :aria-haspopup="opens"
     :aria-expanded="open" :aria-controls="open ? list : undefined"
   >
     <slot name="mark"><AppIcon v-if="icon" class="select-button__mark" :name="icon" :size="14" /></slot>
@@ -104,7 +104,6 @@ withDefaults(defineProps<{
 }
 @media (max-width: 720px) {
   .select-button.inline {
-    min-height: 40px;
     font-size: var(--fs-base);
   }
 }

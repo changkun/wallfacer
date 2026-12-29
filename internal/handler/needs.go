@@ -31,8 +31,8 @@ type need struct {
 	stop
 	about string
 	task  *store.Task // whose state is why; nil where something else is
-	path  string    // the page of the console on which they see it
-	from  time.Time // since when the work stands like this
+	path  string      // the page of the console on which they see it
+	from  time.Time   // since when the work stands like this
 
 	since time.Time // since when it is known here
 	told  bool

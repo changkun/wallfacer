@@ -95,7 +95,7 @@ export function inspect({ foreign }) {
     const range = document.createRange(); range.selectNodeContents(row);
     const lines = [...range.getClientRects()].filter((r) => r.height > 0 && r.height < 30);
     const oneLine = lines.length && Math.max(...lines.map((r) => r.top)) < Math.min(...lines.map((r) => r.bottom));
-    const least = row.querySelector('.btn:not(.quiet), .field, .app-select:not(.app-select--inline)') ? 40 + 14 : 40 + 6;
+    const least = row.querySelector('.btn:not(.quiet, .sm), .field, .app-select:not(.app-select--inline)') ? 40 + 14 : 40 + 6;
     if (oneLine && !row.matches('.row-stacks') && !row.querySelector('textarea') && row.getBoundingClientRect().height > least + 2) say('a row is higher than its line needs', row);
   }
 

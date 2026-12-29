@@ -222,11 +222,18 @@ const age = computed(() => {
 .open-task__tabs > .tab {
   flex: none;
 }
+/* What is pressed around a tab is not cut off. */
+@media (max-width: 860px) {
+  .open-task__tabs {
+    padding-block: 4px;
+  }
+}
 @media (max-width: 480px) {
   .open-task__tabs {
     gap: 0;
   }
   .open-task__tabs > .tab {
+    --between: 0px;
     padding: 0 8px;
   }
 }

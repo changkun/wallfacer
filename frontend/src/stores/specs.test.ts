@@ -94,12 +94,14 @@ describe('loading the specs', () => {
 
 describe('specs that may be stale', () => {
   it('leaves out a path that two folders have, because the server does not say which one it means', async () => {
+    const done = (...of: Parameters<typeof node>) => { const it = node(...of); return { ...it, spec: { ...it.spec, status: 'complete' as const } }; };
     specs.applyTree(answer(
-      { workspace: '/a', nodes: [node('/a', 'specs/same.md', 'A'), node('/a', 'specs/one.md', 'One')] },
-      { workspace: '/b', nodes: [node('/b', 'specs/same.md', 'B')] },
+      { workspace: '/a', nodes: [done('/a', 'specs/same.md', 'A'), done('/a', 'specs/one.md', 'One')] },
+      { workspace: '/b', nodes: [done('/b', 'specs/same.md', 'B')] },
     ));
     serve({ 'GET /specs/stale-candidates': { candidates: ['specs/same.md', 'specs/one.md'].map((path) => ({ path, files: ['x.go'], reason: 'r' })) } });
     await specs.findStale();
-    expect(specs.tree.filter((n) => specs.staleOf(n)).map((n) => n.spec.title)).toEqual(['One']);
+    expect(specs.tree.filter((n) => specs.changesOf(n)).map((n) => n.spec.title)).toEqual(['One']);
+    expect(specs.tree.map((n) => [n.spec.title, n.state])).toEqual([['A', 'complete'], ['One', 'stale'], ['B', 'complete']]);
   });
 });

@@ -38,9 +38,11 @@ const NOTES = [
 
 ## To do
 
+- Jonas: Show the running project in the prompt of the shell
+- Entries that are there twice
 - Report of the month
-- Show the running project in the prompt of the shell
-- Entries on two computers
+- Export the week as CSV
+- Ines: Test with two laptops
 
 ## My notes
 

@@ -106,11 +106,20 @@ list without the state. Archived specs are not there: they are a status of the l
 
 ## Page of a spec
 
-`SpecPage.vue`: the title with the actions; the facts (`SpecFacts.vue`); what a
-person should know first (`SpecNotices.vue`); the text. One action is filled, the
-one that `next.ts` names as the next step, and the sentence beside "Next" says
-the same in words. A name is shown wherever there is one: the title of a
-dependency, the title and state of the task.
+`SpecPage.vue`: a spec is a text, and it begins at once. Above it are the title and one
+line with the status, what speaks against going on, the button for the next step
+(`next.ts` names it, and a second one where the question has two answers), and **More**. That
+opens the facts (`SpecFacts.vue`): the file, the task, the pull request, what the spec
+depends on and affects. A name is shown wherever there is one: the title of a
+dependency, the title and state of the task. On a phone the next step is at the foot of the
+page (`ui/AtFoot.vue`). What is needed less often is in the menu of the bar
+(`SpecMenu.vue`): break down, undispatch, unlink, reopen, archive.
+
+A complete spec whose files have changed is outdated, like one with the status `stale`.
+Every spec in the store has its status as it is shown (`state` in `stores/specs.ts`), so the
+list, its groups and filter, the columns and the page have one word and one mark for both. Nobody has to agree first: Reopen makes either a draft again. "Code changed" opens
+what has changed (`SpecChanges.vue`): the patch of the files in `affects` between the last
+commit before the check counts, the end of the day of the last update, and `HEAD`.
 
 An action that reaches further than this spec asks first and names what it
 reaches: archiving with specs below, undispatching a task that runs, breaking
