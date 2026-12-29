@@ -140,7 +140,7 @@ export const en: Text = {
   facts: {
     title: 'Your code, your computer, your costs',
     rows: [
-      { name: 'Your code', text: 'Each task works in a git worktree, a second copy of the project with its own branch. Your own files stay as they are until you accept a result.' },
+      { name: 'Your code', text: 'Each task works in a second copy of the project with its own branch. Your own files stay as they are until you accept a result.' },
       { name: 'Your computer', text: 'Wallfacer is a single program on your computer. It keeps tasks and history in a folder of your home directory. You need no Wallfacer account.' },
       { name: 'Your models', text: 'Use the accounts you have: Claude, OpenAI, Cursor, another provider, or models on your own computer. You choose a model for everything, or another one for a single task. Agents run with the rights of your user account.' },
       { name: 'Your costs', text: 'Every task shows what it has cost, if its agent reports it. You can limit the time of a run, and the dollars or input tokens of a task.' },
@@ -255,7 +255,7 @@ export const zh: Text = {
   facts: {
     title: '你的代码、电脑和花费',
     rows: [
-      { name: '代码', text: '每个任务都在独立的 git worktree 中进行，也就是项目的另一份副本，有自己的分支。验收结果之前，你自己的文件不会变。' },
+      { name: '代码', text: '每个任务都在项目的另一份副本中进行，有自己的分支。验收结果之前，你自己的文件不会变。' },
       { name: '电脑', text: 'Wallfacer 是在你电脑上运行的单个程序，任务和历史保存在用户目录下的一个文件夹里，不需要注册 Wallfacer 账号。' },
       { name: '模型', text: '使用你已有的账号：Claude、OpenAI、Cursor、其他服务商，或者你电脑上的模型。可以为所有任务选一个模型，也可以为单个任务另选。agent 以你的用户权限运行。' },
       { name: '花费', text: '每个任务都显示已经花了多少钱，前提是所用的 agent 会报告花费。可以限制每次运行的时间，以及每个任务的金额或输入 token。' },
