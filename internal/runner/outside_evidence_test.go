@@ -355,7 +355,7 @@ func TestLanding_AsksAgainWhatWasChecked(t *testing.T) {
 				wantDone(t, got)
 				return
 			}
-			wantStop(t, got, store.ProblemChanged, "has not checked all of it again")
+			wantStop(t, got, store.ProblemChanged, "has not checked all of it again. Have it check the rest, or select Merge again.")
 			if on := git(t, repo, "rev-parse", "main"); on != before {
 				t.Errorf("main is at %s, want nothing of the work there", on)
 			}
