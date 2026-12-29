@@ -1,6 +1,6 @@
-All four criteria hold.
+All four requirements hold.
 
-| Criterion | How it was checked |
+| Requirement | How it was checked |
 | --- | --- |
 | Five seconds longer | `TestPollTokenSlowsDown` waits 5, 10 and 15 seconds |
 | Expired code | `TestPollTokenAfterTheCodeExpired`, and by hand with a server that refuses |
