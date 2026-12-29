@@ -1,5 +1,5 @@
 <script setup lang="ts">
-// Finished specs whose code has changed since: how many there are, in one row that shows only
+// The specs whose code has changed since: how many there are, in one row that shows only
 // them in the list. It looks when the plan opens, and again while somebody looks at it.
 import { computed, onMounted, ref, watch } from 'vue';
 import { onReturn, useConnection } from '../lib/connection';
@@ -37,7 +37,9 @@ useWhileSeen(check, EVERY_MS);
 watch(() => workspace.foldersKey, check);
 onReturn(() => { if (failed.value) void check(); });
 
-const found = computed(() => specs.stale.length);
+const found = computed(() => specs.tree.filter(specs.isOutdated).length);
+/** Those that are taken for complete until somebody answers. */
+const unanswered = computed(() => specs.stale.length);
 watch(found, (n) => { if (!n) only.value = false; });
 
 const keepAll = useAction(async () => {
@@ -46,7 +48,7 @@ const keepAll = useAction(async () => {
 }, { failed: 'The specs were not updated.' });
 async function ask() {
   const ok = await dialog.confirm({
-    title: `Dismiss ${plural(found.value, 'outdated spec')}?`,
+    title: `Dismiss ${plural(unanswered.value, 'outdated spec')}?`,
     message: 'They are marked as up to date. Today becomes their last change.',
     confirmLabel: 'Dismiss',
   });
@@ -62,7 +64,7 @@ async function ask() {
       <span class="outdated__text">{{ plural(found, 'outdated spec') }}</span>
       <AppIcon :name="only ? 'close' : 'chevron-right'" :size="13" />
     </button>
-    <button v-if="only" type="button" class="btn quiet" title="Mark as up to date" :disabled="keepAll.busy()" @click="ask">Dismiss</button>
+    <button v-if="only && unanswered" type="button" class="btn quiet" title="Mark as up to date" :disabled="keepAll.busy()" @click="ask">Dismiss</button>
   </div>
 </template>
 

@@ -325,6 +325,11 @@ var Routes = []Route{
 		Tags:        []string{"specs"},
 	},
 	{
+		Method: http.MethodGet, Pattern: InWorkspace + "/specs/changes", Name: "SpecChanges",
+		Description: "What has changed in the files that a spec affects since the spec was last updated, as one patch. Query: path, and workspace for the folder that it is relative to.",
+		Tags:        []string{"specs"},
+	},
+	{
 		Method: http.MethodPost, Pattern: InWorkspace + "/specs/dismiss-stale-candidates", Name: "DismissAllStaleCandidates",
 		Description: "Bulk-dismiss every stale candidate by bumping its updated timestamp (status unchanged), one commit per workspace. Returns {dismissed:N}.",
 		Tags:        []string{"specs"},
@@ -397,6 +402,11 @@ var Routes = []Route{
 
 	// --- Pages ---
 
+	{
+		Method: http.MethodGet, Pattern: InWorkspace + "/files/touched", Name: "ListTouchedFiles",
+		Description: "The files of the workspace whose newest change is the work of a task that the person can open, the newest first and at most 200. A file that was changed after the task is not among them.",
+		Tags:        []string{"files"},
+	},
 	{
 		Method: http.MethodGet, Pattern: InWorkspace + "/pages", Name: "ListPages",
 		Description: "The web pages and pictures that Wallfacer keeps for the workspace, the one that changed last first.",
@@ -762,12 +772,12 @@ var Routes = []Route{
 	},
 	{
 		Method: http.MethodGet, Pattern: InWorkspace + "/shipping/changes", Name: "GetShippingChanges",
-		Description: "A part of the commits that came with a release of a repository, or without one of those that are not released, newest first and those of a task together. after is how many commits come before the part.",
+		Description: "A part of what came with a release of a repository, or without one of what is not released, newest first and the commits of a task together: who accepted it and what had looked at it. from is the commit that the part begins with. It can be only what no person accepted, what was not tested, what a rule did not count for, or what has no record.",
 		Tags:        []string{"shipping"},
 	},
 	{
-		Method: http.MethodGet, Pattern: InWorkspace + "/shipping/record", Name: "GetRecord",
-		Description: "What came onto the branch of a repository, newest first, as git keeps it: who accepted it, what had looked at it, and the release that has it. It can be only what no person accepted, what was not tested, what a rule did not count for, or what has no record.",
+		Method: http.MethodGet, Pattern: InWorkspace + "/shipping/releases", Name: "GetShippingReleases",
+		Description: "The releases of a repository that came before the one with the tag before, newest first.",
 		Tags:        []string{"shipping"},
 	},
 	{

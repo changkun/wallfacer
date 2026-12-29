@@ -1,19 +1,24 @@
 <script setup lang="ts">
-// Some days of the week: a column for each, with the hours from top to bottom. All
+// Some days of the week, or one: a column for each, with the hours from top to bottom. All
 // of it is in sight: the hours are those in which something takes place, and share
 // the height that there is. A press on a free hour begins a new entry there.
+//
+// An event has a grey ground and the color of its calendar as a dot. What only begins, as a
+// run of a routine, is a mark at the edge of its day.
 import { computed, ref } from 'vue';
 import { addDays, startOfDay } from '../lib/days';
 import { time, weekday } from '../lib/format';
 import { useSize } from '../lib/useSize';
-import AppIcon from '../ui/AppIcon.vue';
-import { clock, coversDay, hoursOf, onDay, placed, type Entry } from './entries';
+import { clock, coversDay, hoursOf, marksOf, onDay, placed, type Entry } from './entries';
+import WeekMark from './WeekMark.vue';
 
 const props = defineProps<{ entries: Entry[]; from: number; span: number; now: number; chosen: string }>();
 const emit = defineEmits<{ open: [Entry, HTMLElement]; begin: [at: number] }>();
 
 /** The height of a line of text, below which no entry goes. */
 const LINE = 18;
+/** What a mark takes, with the space to the next one. */
+const MARK = 22;
 /** Where the browser says no height, as in a test. */
 const USUAL_HOUR = 44;
 /** More than so many whole days on one day are folded. */
@@ -23,7 +28,8 @@ const today = computed(() => startOfDay(props.now));
 const days = computed(() => Array.from({ length: props.span }, (_, i) => {
   const day = addDays(props.from, i);
   const all = onDay(props.entries, day);
-  return { day, whole: all.filter((e) => coversDay(e, day)), timed: all.filter((e) => !coversDay(e, day)) };
+  const [whole, timed] = [all.filter((e) => coversDay(e, day)), all.filter((e) => !coversDay(e, day))];
+  return { day, whole: whole.filter((e) => !e.task), often: whole.filter((e) => e.task), timed };
 }));
 const hours = computed(() => hoursOf(days.value, days.value.some((d) => d.day === today.value) ? props.now : undefined));
 const count = computed(() => hours.value[1] - hours.value[0]);
@@ -31,7 +37,13 @@ const count = computed(() => hours.value[1] - hours.value[0]);
 const grid = ref<HTMLElement | null>(null);
 const size = useSize(grid);
 const hourHeight = computed(() => size.height / count.value || USUAL_HOUR);
-const columns = computed(() => days.value.map(({ day, timed }) => ({ day, timed: placed(timed, day, LINE / hourHeight.value, hours.value[1]) })));
+const columns = computed(() => days.value.map(({ day, timed }) => ({
+  day,
+  events: placed(timed.filter((e) => !e.task), day, LINE / hourHeight.value, hours.value[1]),
+  marks: marksOf(timed.filter((e) => e.task), day, MARK / hourHeight.value),
+})));
+/** How many lines of text an entry has room for. */
+const linesIn = (p: { from: number; to: number }) => Math.floor(((p.to - p.from) * hourHeight.value) / LINE);
 
 const label = (hour: number) => time(new Date(props.from).setHours(hour, 0, 0, 0));
 const share = (n: number) => `${(n / count.value) * 100}%`;
@@ -53,15 +65,15 @@ function begin(e: MouseEvent, day: number) {
 </script>
 
 <template>
-  <div class="week" :style="{ '--days': span, '--hours': count }">
-    <div class="week__head">
+  <div class="week" :class="{ 'week--one': span === 1 }" :style="{ '--days': span, '--hours': count }">
+    <div v-if="span > 1 || days[0].whole.length || days[0].often.length" class="week__head">
       <span />
-      <div v-for="{ day, whole } in days" :key="day" class="week__day" :class="{ today: day === today }">
-        <span class="week__name">{{ weekday(new Date(day).getDay()) }} <b>{{ new Date(day).getDate() }}</b></span>
-        <button
-          v-for="e in shownOf(whole)" :key="e.key" type="button" class="week__whole" :class="{ chosen: e.key === chosen, task: e.task }" :style="{ '--of': e.color }"
-          :title="e.title" @click="press($event, e)"
-        ><AppIcon v-if="e.task" name="routines" :size="11" /> {{ e.title }}</button>
+      <div v-for="{ day, whole, often } in days" :key="day" class="week__day" :class="{ today: day === today }">
+        <div v-if="span > 1 || often.length" class="week__line">
+          <span v-if="span > 1" class="week__name">{{ weekday(new Date(day).getDay()) }} <b>{{ new Date(day).getDate() }}</b></span>
+          <WeekMark v-if="often.length" :entries="often" @open="(entry, el) => emit('open', entry, el)" />
+        </div>
+        <button v-for="e in shownOf(whole)" :key="e.key" type="button" class="week__whole" :class="{ chosen: e.key === chosen }" :style="{ '--of': e.color }" :title="e.title" @click="press($event, e)">{{ e.title }}</button>
         <button v-if="whole.length > MOST_WHOLE" type="button" class="week__fold" :class="{ chosen: isFolded(whole) }" :aria-expanded="unfolded" @click="unfolded = !unfolded">
           {{ unfolded ? 'Show fewer' : `${whole.length - MOST_WHOLE + 1} more` }}
         </button>
@@ -69,20 +81,24 @@ function begin(e: MouseEvent, day: number) {
     </div>
     <div ref="grid" class="week__hours">
       <div class="week__clock" aria-hidden="true"><span v-for="i in count" :key="i" :style="at(hours[0] + i - 1)">{{ label(hours[0] + i - 1) }}</span></div>
-      <div v-for="{ day, timed } in columns" :key="day" class="week__column" @click="begin($event, day)">
+      <div v-for="{ day, events, marks } in columns" :key="day" class="week__column" :style="{ '--edge': marks.length ? `${MARK}px` : '0px' }" @click="begin($event, day)">
         <!-- Under the entries, whose names it would cross out. Its dot is over them. -->
         <span v-if="day === today" class="week__now" :style="at(clock(now))" aria-hidden="true" />
         <button
-          v-for="p in timed" :key="p.entry.key" type="button" class="week__entry" :class="{ chosen: p.entry.key === chosen, over: p.entry.end <= now, task: p.entry.task }"
+          v-for="p in events" :key="p.entry.key" type="button" class="week__entry" :class="{ chosen: p.entry.key === chosen, over: p.entry.end <= now }"
           :style="{
             '--of': p.entry.color, ...at(p.from), height: `calc(${share(p.to - p.from)} - 1px)`,
-            left: `${(p.column / p.columns) * 100}%`, width: `calc(${100 / p.columns}% - 2px)`,
+            left: `calc((100% - var(--edge)) * ${p.column / p.columns})`, width: `calc((100% - var(--edge)) / ${p.columns} - 2px)`,
           }"
           :title="`${time(p.entry.start)} ${p.entry.title}`" @click="press($event, p.entry)"
         >
-          <span class="week__title"><AppIcon v-if="p.entry.task" :name="p.entry.task.kind === 'routine' ? 'routines' : 'play'" :size="11" /> {{ p.entry.title }}</span>
-          <span v-if="(p.to - p.from) * hourHeight >= 2 * LINE" class="week__time">{{ time(p.entry.start) }}</span>
+          <span class="week__title" :style="{ '--lines': Math.max(1, linesIn(p) - 1) }">{{ p.entry.title }}</span>
+          <span v-if="linesIn(p) >= 2" class="week__time">{{ time(p.entry.start) }}</span>
         </button>
+        <WeekMark
+          v-for="m in marks" :key="m.from" class="week__mark" :entries="m.entries" :over="m.entries.every((e) => e.end <= now)" :style="{ '--at': share(m.from - hours[0]) }"
+          @open="(entry, el) => emit('open', entry, el)"
+        />
         <span v-if="day === today" class="week__dot" :style="at(clock(now))" aria-hidden="true" />
       </div>
     </div>
@@ -114,6 +130,14 @@ function begin(e: MouseEvent, day: number) {
   min-width: 0;
   padding: 6px 3px 4px;
 }
+.week--one :is(.week__head, .week__hours) {
+  grid-template-columns: 58px minmax(0, 1fr);
+}
+.week__line {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
 .week__name {
   padding: 0 5px;
   font-size: var(--fs-sm);
@@ -143,13 +167,25 @@ function begin(e: MouseEvent, day: number) {
   padding: 0 5px;
   border: none;
   border-radius: var(--r-sm);
-  background: color-mix(in srgb, var(--of) 20%, var(--bg-card));
+  background: color-mix(in srgb, var(--ink) 8%, var(--bg-card));
   color: var(--ink);
   font: inherit;
   font-size: var(--fs-sm);
   line-height: 17px;
   text-align: left;
   cursor: pointer;
+}
+/* The calendar it is in. */
+.week__whole::before,
+.week__title::before {
+  content: '';
+  display: inline-block;
+  width: 7px;
+  height: 7px;
+  margin-right: 5px;
+  border-radius: 50%;
+  background: var(--of);
+  vertical-align: 1px;
 }
 .week__fold {
   background: none;
@@ -193,31 +229,42 @@ function begin(e: MouseEvent, day: number) {
   display: flex;
   flex-direction: column;
 }
-:is(.week__entry, .week__whole).task {
-  background: var(--bg-sunk);
-}
 .week__entry.over {
-  background: color-mix(in srgb, var(--of) 9%, var(--bg-card));
-  color: var(--ink-2);
+  background: color-mix(in srgb, var(--ink) 4%, var(--bg-card));
+  color: var(--ink-3);
 }
-:is(.week__entry, .week__whole):is(:hover, .chosen) {
-  background: color-mix(in srgb, var(--of) 34%, var(--bg-card));
+:is(.week__entry, .week__whole):hover {
+  background: color-mix(in srgb, var(--ink) 13%, var(--bg-card));
   color: var(--ink);
 }
-:is(.week__entry, .week__whole).task:is(:hover, .chosen) {
-  background: color-mix(in srgb, var(--ink) 11%, var(--bg-card));
+:is(.week__entry, .week__whole).chosen {
+  background: color-mix(in srgb, var(--ink) 18%, var(--bg-card));
+  color: var(--ink);
 }
-.week__title,
-.week__time,
-.week__whole {
+.week__whole,
+.week__time {
   flex: none;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
+/* A name goes on in the lines that its entry has. */
+.week__title {
+  display: -webkit-box;
+  flex: none;
+  overflow: hidden;
+  overflow-wrap: break-word;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: var(--lines);
+}
 .week__time {
   font-size: var(--fs-10);
   line-height: 14px;
+}
+.week__mark {
+  position: absolute;
+  top: clamp(0px, var(--at) - 10px, 100% - 20px);
+  right: 1px;
 }
 .week__now {
   position: absolute;

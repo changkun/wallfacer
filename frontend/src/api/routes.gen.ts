@@ -106,7 +106,6 @@ import type {
   PullReadingAnswer,
   PullReviews,
   PullToReview,
-  RecordPage,
   ReleaseResult,
   ReleasedHooks,
   ReviewStarted,
@@ -131,12 +130,14 @@ import type {
   ShippingChanges,
   ShippingPage,
   ShippingProposals,
+  ShippingReleases,
   SignInAddress,
   SignInIdentity,
   SignInService,
   SlackConnection,
   SoundKeep,
   SpanStatsResponse,
+  SpecChanges,
   SpecDispatchResult,
   SpecStaleCandidates,
   SpecStaleDismissed,
@@ -178,6 +179,7 @@ import type {
   TeamRules,
   TitlesStarted,
   ToldTask,
+  TouchedFile,
   TurnUsageRecord,
   WaitingComputer,
   WorkflowRuns,
@@ -601,6 +603,10 @@ export interface Routes {
   'GET /specs/stale-candidates': {
     answer: SpecStaleCandidates;
   };
+  /** What has changed in the files that a spec affects since the spec was last updated, as one patch. Query: path, and workspace for the folder that it is relative to. */
+  'GET /specs/changes': {
+    answer: SpecChanges;
+  };
   /** Bulk-dismiss every stale candidate by bumping its updated timestamp (status unchanged), one commit per workspace. Returns {dismissed:N}. */
   'POST /specs/dismiss-stale-candidates': {
     answer: SpecStaleDismissed;
@@ -693,6 +699,10 @@ export interface Routes {
   /** Have this computer leave an organization. Its workspaces stay here. */
   'DELETE /api/organizations/{organization}': {
     answer: OrganizationLeft;
+  };
+  /** The files of the workspace whose newest change is the work of a task that the person can open, the newest first and at most 200. A file that was changed after the task is not among them. */
+  'GET /files/touched': {
+    answer: TouchedFile[];
   };
   /** The web pages and pictures that Wallfacer keeps for the workspace, the one that changed last first. */
   'GET /pages': {
@@ -1026,13 +1036,13 @@ export interface Routes {
   'GET /shipping/proposals': {
     answer: ShippingProposals;
   };
-  /** A part of the commits that came with a release of a repository, or without one of those that are not released, newest first and those of a task together. after is how many commits come before the part. */
+  /** A part of what came with a release of a repository, or without one of what is not released, newest first and the commits of a task together: who accepted it and what had looked at it. from is the commit that the part begins with. It can be only what no person accepted, what was not tested, what a rule did not count for, or what has no record. */
   'GET /shipping/changes': {
     answer: ShippingChanges;
   };
-  /** What came onto the branch of a repository, newest first, as git keeps it: who accepted it, what had looked at it, and the release that has it. It can be only what no person accepted, what was not tested, what a rule did not count for, or what has no record. */
-  'GET /shipping/record': {
-    answer: RecordPage;
+  /** The releases of a repository that came before the one with the tag before, newest first. */
+  'GET /shipping/releases': {
+    answer: ShippingReleases;
   };
   /** The change that ended with a commit of a repository: its message, who accepted it, what had looked at it, and its patch. */
   'GET /shipping/commit': {

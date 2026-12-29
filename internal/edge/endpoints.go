@@ -192,7 +192,7 @@ func (e *Edge) ownEndpoints() map[string]endpoint {
 		"GetShipping":          {board: (*handler.Board).GetShipping},
 		"GetShippingProposals": {board: (*handler.Board).GetShippingProposals},
 		"GetShippingChanges":   {board: (*handler.Board).GetShippingChanges},
-		"GetRecord":            {board: (*handler.Board).GetRecord},
+		"GetShippingReleases":  {board: (*handler.Board).GetShippingReleases},
 		"GetCommit":            {board: (*handler.Board).GetCommit},
 		"GetRuleHolders":       {board: (*handler.Board).GetRuleHolders},
 		"FindHooks":            {board: (*handler.Board).FindHooks, needsFolder: true},
@@ -279,6 +279,7 @@ func coreEndpoints(h *handler.Handler, all http.Handler, docs *handler.Docs) map
 		"GetGraph":                  {board: (*handler.Board).GetGraph},
 		"SpecTransition":            {board: (*handler.Board).SpecTransition},
 		"StaleCandidates":           {board: (*handler.Board).StaleCandidates},
+		"SpecChanges":               {board: (*handler.Board).SpecChanges},
 		"DismissAllStaleCandidates": {board: (*handler.Board).DismissAllStaleCandidates},
 
 		// Comments on files.
@@ -312,6 +313,8 @@ func coreEndpoints(h *handler.Handler, all http.Handler, docs *handler.Docs) map
 		"UpdateRoutine":         {board: (*handler.Board).UpdateRoutine},
 		"UpdateRoutineSchedule": {board: (*handler.Board).UpdateRoutineSchedule},
 		"TriggerRoutine":        {board: (*handler.Board).TriggerRoutine, needsFolder: true},
+
+		"ListTouchedFiles": {board: (*handler.Board).ListTouchedFiles},
 
 		// Pages. Their files are not in the contract, see mountPages.
 		"ListPages":  {board: (*handler.Board).ListPages},

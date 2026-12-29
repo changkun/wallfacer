@@ -21,7 +21,7 @@ export interface PresenceEntry {
 
 type Working = Pick<Task, 'id' | 'title' | 'prompt' | 'status' | 'is_test_run' | 'sandbox' | 'model_override' | 'environment'>;
 
-const doing = (task: Working) => (task.status === 'committing' ? TASK_STATUS.committing.label : task.is_test_run ? 'Testing' : 'Implementing');
+const doing = (task: Working) => (task.is_test_run ? 'Testing' : TASK_STATUS[task.status].label);
 
 export function derivePresence({ tasks, chat, me, settings }: {
   tasks: Working[];

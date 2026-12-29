@@ -158,7 +158,7 @@ A section `## Outcome` in the spec says how it was judged. Everything is in one 
 
 A spec is stale when what it describes may have changed. `SpreadStale` marks the specs that name the changed one in `depends_on`, and those whose `affects` overlap with its own. It goes one step along the chain and leaves archived specs alone.
 
-The console can also ask for complete specs that are out of date without a task. These are the ones with a commit to a file in `affects` on a later day than `updated`. Dismissing a finding sets `updated` to today.
+The console can also ask for complete specs that are out of date without a task. These are the ones with a commit to a file in `affects` on a later day than `updated`. Dismissing a finding sets `updated` to today. What has changed in these files is the diff from the last commit before that later day to `HEAD` (`File.ChangesSince`); it is asked for one spec at a time, when a person opens it.
 
 ## Archive
 
@@ -256,4 +256,4 @@ While such a turn runs, the task is locked: it cannot be started or edited. When
 
 ## Where It Is in the Console
 
-`frontend/src/plan` is the page with the list, the open spec and its comments, and `frontend/src/chat` the conversation, which the Plan page also uses. `useSpecRows.ts` decides which rows the list has, from the filter, the groups, the order and what is folded; `tree.ts` makes them, as the tree of a folder or in groups. How a person has the page shown is `plan/view.ts`. What it has in common with the board is in one place for both: the choice in the browser (`stores/display.ts`, one key for each page, with only what differs from the usual view), the menu (`ui/DisplayMenu.vue`), and the groups with their heads and what is folded of them (`ui/groups.ts`, `ui/GroupHead.vue`). `frontend/src/plan/map` draws specs and tasks as one graph from `GET …/graph`, which `internal/graph` computes on the server.
+`frontend/src/plan` is the page with the list, the columns by status (`SpecColumns.vue`), the open spec and its comments, and `frontend/src/chat` the conversation, which the Plan page also uses. `useSpecRows.ts` decides which rows the list has, from the filter, the groups, the order and what is folded; `tree.ts` makes them, as the tree of a folder or in groups. How a person has the page shown is `plan/view.ts`. What it has in common with the board is in one place for both: the choice in the browser (`stores/display.ts`, one key for each page, with only what differs from the usual view), the menu with its drawings (`ui/ViewMenu.vue`, `ui/ViewDrawing.vue`), and the groups with their heads and what is folded of them (`ui/groups.ts`, `ui/GroupHead.vue`). `frontend/src/plan/map` draws specs and tasks as one graph from `GET …/graph`, which `internal/graph` computes on the server.

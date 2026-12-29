@@ -1,11 +1,12 @@
 import { EditorView } from '@codemirror/view';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import type { Component } from 'vue';
+import { h, type Component } from 'vue';
 import type { CommentThread } from '../api/types.gen';
 import { aThread, commentsOnFiles, said } from '../../tests/comments';
 import { atFoot, fieldAtFoot, withFoot } from '../../tests/foot';
 import { aTask } from '../../tests/task';
 import { control, FakeStream, field, fill, openWorkspace, press, serve, settle, show, stores, textsIn, windowIs } from '../../tests/page';
+import Topbar from '../shell/Topbar.vue';
 import { useOpenWorkspaceStore } from '../stores/openWorkspace';
 import { useTaskStore } from '../stores/tasks';
 import { useEditorTabsStore } from './editorTabs';
@@ -36,13 +37,22 @@ async function open(name = 'cart.go', shown: Component = FilesPage) {
   });
   openWorkspace('one', ['/w/app']);
   const page = await show(shown, { pinia, at: '/files' });
-  if (name) {
+  if (name && !matchMedia('(max-width: 900px)').matches) {
     [...document.querySelectorAll<HTMLElement>('[role="treeitem"]')].find((r) => r.textContent!.trim() === name)!.click();
     await settle();
+  } else if (name) {
+    await press(name);
   }
   return page;
 }
-const editor = () => EditorView.findFromDOM(document.querySelector('.cm-editor')!)!;
+const onPhone = { render: () => [h(Topbar), h(withFoot(FilesPage))] };
+/** On a phone, where nothing is beside the lines: from the menu, for the line of the caret. */
+async function commentOn(line: number) {
+  editor().dispatch({ selection: { anchor: editor().state.doc.line(line).from } });
+  await press('More actions');
+  await press('Comment', document.querySelector('[role="menu"]')!);
+}
+const editor = () => EditorView.findFromDOM(document.querySelector('.code-editor .cm-editor')!)!;
 const signs = () => [...document.querySelectorAll('.cm-comments button.is-sign')].map((el) => el.getAttribute('aria-label'));
 const cards = () => [...document.querySelectorAll<HTMLElement>('article')];
 const changed = async () => { FakeStream.of('/comments/stream').send('comments', {}); await settle(); };
@@ -203,28 +213,28 @@ describe('the comments below the files', () => {
 
 it('is written at the foot of a phone, under the name of its line', async () => {
   windowIs(390);
-  await open('cart.go', withFoot(FilesPage));
-  await press('Comment on line 3');
+  await open('cart.go', onPhone);
+  await commentOn(3);
   expect(fieldAtFoot()).toBe(field('Comment on line 3'));
   await fill(field('Comment on line 3'), 'Give it a name.');
-  await press('Comment');
+  await press('Comment', atFoot()[0]);
   expect(server.sent('POST /comments')).toMatchObject([{ from: 3, text: 'Give it a name.' }]);
-  await press('Comment on line 4');
+  await commentOn(4);
   await press('Cancel');
-  expect(fieldAtFoot()).toBeNull();
+  expect(fieldAtFoot()!.getAttribute('aria-label')).toBe('Ask about this file');
 });
 
 it('has what is written about a file sent from the foot of a phone, and shows the line above it', async () => {
   windowIs(390);
   const shown = vi.spyOn(Element.prototype, 'scrollIntoView');
-  await open('cart.go', withFoot(FilesPage));
-  await press('Comment on line 3');
+  await open('cart.go', onPhone);
+  await commentOn(3);
   expect(shown.mock.contexts.some((el) => (el as Element).closest('.cm-editor'))).toBe(true);
   await fill(field('Comment on line 3'), 'Give it a name.');
-  await press('Comment');
+  await press('Comment', atFoot()[0]);
   threads[0].receiver = { kind: 'task', id: '', name: '' };
   await changed();
-  expect(atFoot()).toHaveLength(1);
-  await press('Send 1 comment', atFoot()[0]);
+  const [step] = atFoot().filter((el) => !el.contains(fieldAtFoot()));
+  await press('Send 1 comment', step);
   expect(server.sent('POST /comments/send')).toHaveLength(1);
 });

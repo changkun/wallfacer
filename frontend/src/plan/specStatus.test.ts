@@ -3,7 +3,7 @@ import type { Spec } from '../stores/specs';
 import { statusOf } from './specStatus';
 
 describe('the colour of a status', () => {
-  it.each([['validated', 'run'], ['testing', 'warn'], ['complete', 'ok'], ['stale', 'err'], ['archived', 'neutral'], ['from tomorrow', 'neutral'], [undefined, 'neutral']])('%s is %s', (status, tone) => {
+  it.each([['validated', 'run'], ['testing', 'warn'], ['complete', 'ok'], ['stale', 'warn'], ['archived', 'neutral'], ['from tomorrow', 'neutral'], [undefined, 'neutral']])('%s is %s', (status, tone) => {
     expect(statusOf({ spec: { status } } as Spec).tone).toBe(tone);
   });
 });

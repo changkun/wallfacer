@@ -139,39 +139,54 @@ such as tests, where its program lets it. That is no wall, and the guide says so
 
 ## The page
 
-A list at the left has the workflows, the agents, and the agents for every task. What is
-selected is at the right and in the address (`/agents/workflow/<short name>`,
-`/agents/agent/<short name>`, `/agents/new/…`). A page takes the place of the dialog of an agent,
-because trying one needs room and a dialog opens no dialog.
+`/agents` answers one question: who does my work? What is selected there opens as a page of its own
+(`/agents/workflow/<short name>`, `/agents/agent/<short name>`, `/agents/new/…`), whose name the bar
+has with the way back. A page takes the place of the dialog of an agent, because trying one needs
+room and a dialog opens no dialog.
 
-**A workflow** has its name, its drawing, and its runs.
+**The overview** begins with the workflow that takes new tasks, drawn as a relay with names: Task,
+each agent, You (`Relay.vue`). Beside each agent stands the task that it has now, and beside *You*
+the one that waits for the person. It is a line from left to right where every place has 150px, and
+a list otherwise. The other workflows are rows with their marks in a line (`RelayLine.vue`), and
+under them are all agents that a workflow can have, those of Wallfacer too, each with its last runs
+as marks. The runs of an agent are counted by one function, alone and in workflows
+(`usage.ts`). The templates are on the page of a new agent.
 
-- The drawing shows the task, the agents in their order, the person at the end, and an arrow
-  back with "at most 3 times". An agent that works, has ended, failed or sent work back says
-  so in its box, with its turns, time and cost.
-- **Runs** lists the tasks that ran with it, the newest first. A press puts one on the drawing
-  and names the task, with the way to it.
-- **Try it** asks what the agents should work on, makes a task of it and starts it. The drawing
+`legsOf` in `workflow.ts` turns the steps into the legs of the relay for all of these. A leg can be
+`handedOut`: its agents get parts of the work from the one before, as with the order Delegated. A
+step whose parts an agent makes up during the run
+([Workflows That Agents Make](workflows-by-agents.md)) is such a leg.
+
+**A workflow** has its name, its steps, and its runs.
+
+- The steps are a list from top to bottom, between the task and the person (`WorkflowSteps.vue`).
+  Agents that work at the same time share a row, and a way back is a line in grey: "Back to
+  Implementation, at most 3 times".
+- Where there is room, a drawing above is the picture of the list. An agent that works, has ended,
+  failed or sent work back says so in its box, with its turns, time and cost. Nothing on it can be
+  pressed. A phone has the list only, and there the rows say how the agents did.
+- **Runs** lists the tasks that ran with it, the newest first. A press puts one on the drawing. On a
+  phone it opens the task.
+- **Try** asks what the agents should work on, makes a task of it and starts it. The drawing
   follows. It is a task like any other: it is on the board, it changes nothing until somebody
   accepts it, and it can be deleted.
-- **Use as the default** makes it the one of the workspace, which the list marks with the word
-  *Default*. A task that names no workflow gets
-  it when it is made, so work that is planned does not change with the choice.
+- **Default** in the menu makes it the one of the workspace. A task that names no workflow gets it
+  when it is made, so work that is planned does not change with the choice.
 
-**Editing** happens in the drawing. **+** stands before, between and after the agents and
-offers those that are not in it. A press on an agent selects it, and what can be said about it
-stands under the drawing: whether it works beside the one before, which answers it gets, to
-whom it sends work back and how often, whether the run goes on when it fails, one place earlier
-or later, and out. The place under the drawing is there from the beginning, so nothing moves.
+**Editing** happens in the list. **+** stands between any two rows and offers the agents that are
+not in the workflow. A press on a row opens its settings in it, one row at a time
+(`StepSettings.vue`): which answers it gets, whether it works beside the one before, to whom it
+sends work back and how often, whether the run goes on when it fails, one place earlier or later,
+and out. **Save** is there once something has changed; its place is kept.
 
 **An agent** has what it does, its instructions, its model and its files, the workflows that
-use it, and **Try it**, which works as above. **New agent** first asks what the agent should be
-good at. An agent writes the draft from that, with a name and instructions; the person changes
+use it, and **Try**, which works as above. **New agent** first asks what the agent should be
+good at, and has the templates below. An agent writes the draft from that, with a name and instructions; the person changes
 it and saves it. Filling in the form by hand is one press away.
 
 **A task** can have its workflow chosen until it begins, also after it was made. The choice
 lists the workflows and, under them, the agents, and begins with the default. A task whose workflow has several agents shows
-the same drawing as the page, and names the agent in place of "Turn 3" where it lists turns.
+the same drawing as the page of the workflow, and names the agent in place of "Turn 3" where it lists turns.
 
 ## Order of the work
 
@@ -193,12 +208,15 @@ the same drawing as the page, and names the agent in place of "Turn 3" where it 
   would wave everything through.
 - **A try is a task.** A hidden run would need its own list, its own way to be deleted, and its
   own rules about files, and would show less.
-- **The drawing is the editor.** A list beside a drawing says everything twice.
+- **The list is the editor, the drawing its picture.** At first the drawing was the editor, and people
+  did not see that a press on it changed something further down, on a phone out of sight. A list
+  is read in one direction, fits on a phone, and has the settings where the finger is. The drawing
+  stays because a way back and work side by side are seen faster than read.
 - **The drawing arranges itself.** The place of an agent says when it works, so a person cannot
   drag it somewhere else. An agent that judges stands last among those that work at the same time,
   so that its way back crosses no other.
-- **The way of working is a sentence above the drawing** and not a setting under it, because it
-  changes what the drawing means.
+- **The order stands above the steps** and is no setting of one of them, because it changes what all
+  of them mean.
 - **The way of a judge back to a stage, not to one agent of it.** All agents from there run again,
   since each of them may build on what the first one changes.
 

@@ -1,5 +1,5 @@
 // What the layouts of the board share, made once by the board and handed down.
-import type { Facts } from './facts';
+import type { Facts } from './branchFacts';
 import type { useDropping } from './dropping';
 import type { useGrouping } from './grouping';
 

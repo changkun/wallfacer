@@ -30,7 +30,7 @@ var (
 	failSpecArchived = newFailure(http.StatusUnprocessableEntity, "spec_archived",
 		"This spec is archived. Unarchive it first.")
 	failSpecComplete = newFailure(http.StatusUnprocessableEntity, "spec_complete",
-		"This spec is already complete. Mark it as stale to build it again.")
+		"This spec is already complete. Reopen it to build it again.")
 	failSpecNotValidated = newFailure(http.StatusUnprocessableEntity, "spec_not_validated",
 		"This spec is not validated. Validate it first.")
 	failSpecDispatched = newFailure(http.StatusUnprocessableEntity, "spec_already_dispatched",

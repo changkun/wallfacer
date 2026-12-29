@@ -114,7 +114,7 @@ A card shows the next step as a button and the rest in its menu. The open task a
 |---|---|
 | in the backlog | **Start**, **Plan** (work on the text in a chat), **Edit**, **To top**, **Delete** |
 | in the backlog, starts next | **Leave queue** in place of **Start** |
-| in progress | **Stop**, **Cancel**, **Delete** |
+| running | **Stop**, **Cancel**, **Delete** |
 | waiting | **Merge**, **Resume**, **Test**, **Review**, **Sync**, **Cancel**, **Delete** |
 | merging | **Leave queue** |
 | failed | **Resume**, **Retry**, **To backlog**, **Sync**, **Cancel**, **Delete** |
@@ -238,7 +238,7 @@ These lines have a grey mark, because they come from the agent. Wallfacer checks
 
 An agent sees your app only if it can start it. It is given the start commands of the [preview](preview.md). The pictures and outputs stay on this computer and are never part of the commit. Only the last ones are kept.
 
-A hook has its command or its name, and **Passed**, **Failed**, **Could not run** or **Stopped**. Its line opens to the output, also while it runs, or to what its agent has found. **Run again** runs this hook once more while the task waits. If one has not passed, the card has it too, for example "make test failed".
+A hook has its command or its name, and **Passed**, **Failed**, **Could not run** or **Stopped**. Its line opens to the output, also while it runs, or to what its agent has found. **Run again** runs this hook once more while the task waits. If one has not passed, the card has it too, for example **“make test” failed**.
 
 ### Writing to the agent
 
@@ -295,27 +295,33 @@ Once the work is on its way, the task shows how far it is: its pull request with
 
 The field in the bar over the page filters the board while you type; `/` takes you to it, and Escape clears it. Every word has to be in the title, the text or the tags, or begin the ID of the task. `#bug` shows the tasks with that tag, `#"needs review"` is a tag with a space in it. A press on a tag of a card does the same.
 
-**Cmd+K** (Ctrl+K) opens the search. Before you type, it shows the tasks that wait for you or have failed, what is running, what was changed last, and a few actions such as **New task**. Type a few letters to find tasks, chats, specs, [files](files.md), routines, [agents and workflows](agent-graph.md), [notes](notes.md), [events](schedule.md), docs, pages, commands and other workspaces. Archived tasks, the summaries of their work and the text of the docs are searched too.
+**Cmd+K** (Ctrl+K) opens the search. Before you type, it shows the tasks that wait for you, each with the reason, what is running, what was changed last, and a few actions such as **New task**. Type a few letters to find tasks, chats, specs, [files](files.md), routines, [agents and workflows](agent-graph.md), [notes](notes.md), [events](schedule.md), docs, pages, commands and other workspaces. Archived tasks, the summaries of their work and the text of the docs are searched too. What contains your words comes first, with the words marked; from four letters on, a name that only has them in order is found as well, further down.
 
 Notes are found by their title, their people and all of their text, events by their title, place and people. An event opens in its week. Those to come are listed first, then the past ones. A series is found once, with its next event. Your own events are found from a year back to a year ahead, those of a connected calendar up to 60 days ahead. A calendar that you have hidden is left out.
 
-Choose a type below the field, such as **Specs**, to see only that. The left and right arrow keys change the type as well, once the cursor is at the end or the start of your text. The up and down arrows choose a row and Enter opens it. **Alt+Enter** or the **…** button opens the other actions of a row; for a task they are the same as on its card.
+Choose a type below the field, such as **Specs**, to see only that. The left and right arrow keys change the type as well, once the cursor is at the end or the start of your text. The up and down arrows choose a row and Enter opens it. **Alt+Enter** or the **…** button opens the other actions of a row; for a task they are the same as on its card. On a phone the field is at the foot, the types come once you type, and a row only opens what it names.
 
 An `@` at the start of the filter takes you to the search too.
 
 ## Showing the board your way
 
-**Display**, the button with the sliders in the top bar, changes how the tasks are shown. Each choice applies at once and changes no task. It is kept in this browser, for you alone, and **Reset** brings the usual view back. A dot on the button says that the view is not the usual one.
+**View**, in the top bar, changes how the tasks are arranged. It shows each arrangement as a small drawing of your board: every block is a task, in the color of its status. A press changes the board at once and changes no task. Your choice is kept in this browser, for you alone.
+
+| Arrangement | What it is |
+|---|---|
+| **Columns** | Cards in a column for each group, at first for each status. |
+| **List** | One line for each task, under the heads of the groups. |
+| **Lanes** | A column for each status, and across them a lane for each group, for example for each project. It is offered when there is something to group by. |
 
 | Choice | What it does |
 |---|---|
-| **List** or **Board** | One line for each task under the heads of their groups, or cards in columns. |
-| **Columns**, in a list **Groups** | What the tasks are grouped by: their status, [project](projects.md), person, tag or model. Only what this workspace has is offered. |
-| **Rows** | Divides the columns once more, across, for example into a row for each project. |
-| **Order** | **Manual**, the newest first, the last changed first, by cost, or by impact: the highest `impact:` tag first. |
-| **Finished** | All, those of the past week, or none. |
-| **Empty groups**, in a list | Shows the groups with nothing in them too. |
-| **Show** | What stands on a card: the model, the project, the tags, the person, the size of the change, the time, the cost, the spec and the text. A card says one thing about its task, which is what matters most; **All notes** shows the others too. |
+| **Group** | What the tasks are grouped by: their status, [project](projects.md), person, tag or model. Only what divides your tasks is offered. A list can also have no groups. |
+| **Order** | **Manual**, or first those created last, changed last, with the highest cost, or with the highest `impact:` tag. |
+| **Cards** | **Small**, or **Large** with the text, the spec, the cost and all notes about the task. |
+
+The menu **…** of **Done** has which finished tasks are shown: **All**, those of the past **Week**, or **None**. While some are not shown, the head of the column has their number; press it to see them again.
+
+On a phone the board has one arrangement and no menu **View**.
 
 A task with several tags is in the group of its first one. `priority:` and `impact:` are no groups.
 
@@ -329,7 +335,7 @@ The button in the bar over the page opens the switches of the automation. Each o
 
 ## Archive and trash
 
-**Archive** takes a finished or cancelled task off the board, and **Archive all** does so for the whole column; while a filter is on, only for the tasks shown. Archived tasks stand under **Archived** at the end of the Done column or of the list, and the search finds them.
+**Archive** takes a finished or cancelled task off the board. In the menu **…** of **Done** it does so for the whole column, but only for the tasks that are shown. Archived tasks stand under **Archived** at the end of the Done column or of the list, and the search finds them.
 
 **Delete** moves a task to the trash; the button in the bar over the page opens it. There you can restore the task until the time shown beside it, seven days unless `WALLFACER_TOMBSTONE_RETENTION_DAYS` says otherwise. The changes of a task that was not finished are not kept.
 

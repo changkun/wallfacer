@@ -39,8 +39,12 @@ var (
 )
 
 // SetSpeech gives the handler what the person chose to write down what is said. Without
-// it, sound is kept as it is.
-func (h *Handler) SetSpeech(c *speech.Choice) { h.speech = c }
+// it, sound is kept as it is. What was recorded before anything was chosen is written down
+// as soon as something is.
+func (h *Handler) SetSpeech(c *speech.Choice) {
+	h.speech = c
+	c.OnChange(func() { h.eachBoard((*Board).hearKept) })
+}
 
 // speechChosen reports whether something is chosen that writes down what is said.
 func (h *Handler) speechChosen() bool {
@@ -215,6 +219,29 @@ func (b *Board) resumeSound() {
 		b.followRecording(id)
 	}
 	for _, id := range waiting {
+		b.hear(id)
+	}
+	b.hearKept()
+}
+
+// hearKept has the sound written down that was only kept because nothing was set up for
+// it, once something is.
+func (b *Board) hearKept() {
+	if b.speech == nil {
+		return
+	}
+	if _, _, err := b.speech.Listener(); err != nil {
+		return // the settings say why
+	}
+	ids, err := b.Notes().Unheard()
+	if err != nil {
+		logger.Handler.Warn("recordings that were kept are not written down", "workspace", b.id, "error", err)
+	}
+	for _, id := range ids {
+		if _, err := b.Notes().HearAgain(id); err != nil {
+			logger.Handler.Warn("a recording that was kept is not written down", "workspace", b.id, "note", id, "error", err)
+			continue
+		}
 		b.hear(id)
 	}
 }

@@ -46,6 +46,9 @@ func (d *Docs) search(query string) []docSearchHit {
 	for _, tree := range docTrees {
 		dir := "docs/" + tree.category
 		for _, name := range d.pages(dir) {
+			if tree.sections && name == tree.index {
+				continue // it repeats what the pages are about
+			}
 			data, err := fs.ReadFile(d.files, dir+"/"+name+".md")
 			if err != nil {
 				continue

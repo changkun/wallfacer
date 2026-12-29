@@ -19,9 +19,11 @@ export const useDefinitions = () => useResource(async (signal): Promise<Definiti
   return { agents, flows };
 });
 
-/** What a workflow is called, or its short name when it is gone. */
-export function nameOf(all: Definitions | undefined, workflow: string): string {
-  const agent = aloneIn(workflow);
-  const found = agent ? all?.agents.find((a) => a.slug === agent)?.title : all?.flows.find((f) => f.slug === workflow)?.name;
-  return found || agent || workflow;
+/** The workflow with that short name, which can be one agent that works alone. */
+export function flowOf({ agents, flows }: Definitions, workflow: string): Flow | undefined {
+  const agent = agents.find((a) => a.slug === aloneIn(workflow));
+  return agent ? { slug: workflow, name: agent.title, builtin: true, steps: [{ agent_slug: agent.slug, agent_name: agent.title }] } : flows.find((f) => f.slug === workflow);
 }
+
+/** What a workflow is called, or its short name when it is gone. */
+export const nameOf = (all: Definitions | undefined, workflow: string): string => (all && flowOf(all, workflow)?.name) || aloneIn(workflow) || workflow;

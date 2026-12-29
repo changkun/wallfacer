@@ -135,7 +135,7 @@ Whoever changes files in a workflow shows how the work was checked, each agent f
 
 `Task.Steps` has a `StepRun` for each turn in the present attempt: the agent, the number of the turn, when it began and ended, how it ended, and who gave it the work. It is written when a turn begins and when it ends, so a screen that shows the task follows the run. A task keeps the last 200. Time and cost are in the records that every turn has, by its number.
 
-The console draws a workflow from its definition and puts these entries on it (`frontend/src/agents/run.ts`).
+The console shows a workflow from its definition, as a list and as a drawing, and puts these entries on it (`frontend/src/agents/run.ts`).
 
 ## An agent inside the server
 

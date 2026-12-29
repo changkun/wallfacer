@@ -115,6 +115,16 @@ describe('the chat window', () => {
     expect(store.outbox).toEqual([]);
   });
 
+  it('begins a chat of its own with a question about what a page shows', async () => {
+    const server = serveChats([aChat('a')]);
+    await show(ChatWindow, { pinia });
+    useChatWindowStore().ask({ text: 'What does it do?', files: [] });
+    await settle();
+    const [{ thread, message }] = server.posted();
+    expect([message, thread === 'a']).toEqual(['What does it do?', false]);
+    expect(useChatStore().open).toBe(thread);
+  });
+
   it('says it about the spec on the page, in a chat of this spec', async () => {
     const server = serveChats([aChat('a', 'Rail'), aChat('b', 'Docs')]);
     useSpecStore().focusedSpecPath = 'specs/x.md';

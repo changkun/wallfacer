@@ -5,12 +5,16 @@ import type { Task } from '../api/types';
 import { waitsForHost } from '../landing/line';
 import { isWorking } from '../lib/taskStatus';
 import { useTaskStore } from '../stores/tasks';
+import { notesOf, type Note } from './notes';
 
 /** Whether a task goes no further before the person has done something. One that waits for another task or for GitHub goes on by itself. */
-function needsPerson(task: Task): boolean {
+export function needsPerson(task: Task): boolean {
   if (task.shared?.left) return false;
   return task.status === 'failed' || (task.status === 'waiting' && !task.asked?.length && !waitsForHost(task));
 }
+/** Why it does, as its card says it. Where nothing speaks against the result, there is one to look at. */
+export const reasonOf = (task: Task, now: number): Note =>
+  notesOf(task, { now, dependencies: [] }).find((n) => n.tone === 'err' || n.tone === 'warn') ?? { text: 'Ready to review', tone: 'neutral' };
 const oldestFirst = (a: Task, b: Task) => a.updated_at.localeCompare(b.updated_at);
 
 /** Whether a page lists them now, and the sidebar need not name those at work a second time. */

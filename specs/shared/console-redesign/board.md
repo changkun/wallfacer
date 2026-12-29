@@ -34,12 +34,34 @@ the order of the backlog. A workspace without a task shows the four columns, wit
 in the first one, and above them the board that the team has for the same repository
 (`TeamOffer.vue`).
 
+## View
+
+`BoardViewMenu.vue` offers three arrangements in the menu **View** (`ui/ViewMenu.vue`): **Columns**,
+one for each group; **List**; and **Lanes**, the states as columns with a lane across them for each
+group. Each is a small drawing (`ui/ViewDrawing.vue`) with a block for each task that the filter
+leaves, in the color of its state, at the place where the arrangement puts it. A press changes the
+page behind the menu at once. The drawings are one group of radio buttons: Tab reaches the chosen
+one, and the arrows choose.
+
+Below them are **Group**, **Order** and, where there are cards, **Cards**: Small, or Large with
+the text, the cost, the spec and all notes. A group is offered when it divides the tasks of this
+moment, and stays offered while it is chosen. `grouping.ts` decides what is shown: without anything
+that divides the tasks there are no lanes, neither in the menu nor on the page, and a list without
+groups becomes columns by status, since one column would be a list. The lanes and the columns each
+keep their own group, so that a look at the lanes changes nothing of the columns. In a list, a
+group with nothing in it goes; a column stays.
+
+The browser keeps what differs from the usual view (`stores/display.ts`), and what is no choice
+any more counts as not chosen. What was kept before there were lanes is taken over once in
+`convert.ts`.
+
 ## Columns
 
-A header has the dot of the column's color, the name, the count, and at most two
-controls: the order of the backlog; how many tasks may run; what the finished
-tasks have cost, and **Archive all**. While a filter is on, the count is "shown
-of all" and the button archives the tasks shown.
+A header has the dot of the column's color, the name, the count, and what concerns the whole state
+(`GroupControls.vue`): how many tasks may run; and for Done a menu with which finished tasks are
+shown, All, Week or None, and **Archive**. While some are not shown, the header says how many, and a
+press brings them back. While a filter is on, the count is "shown of all". **Archive** takes the
+tasks that are shown, and says so when these are not all.
 
 Dragging does two things. Inside the backlog it changes the order. From the
 backlog into In progress it starts the task, and the card stays where it was
@@ -49,8 +71,8 @@ within the backlog, since the place would mean nothing.
 Under Done stands the archive (`ArchivedTasks.vue`), closed at first and loaded
 in pages, so its size never slows the board down.
 
-Below the width of four columns they stand side by side and snap. A phone shows one at a time,
-and has the rows of a board as parts of each column.
+Below the width of four columns they stand side by side and snap. A phone shows one at a time. It
+has no menu **View**, and the columns by status whatever was chosen in a wide window.
 The names of all of them, with their numbers, are above it (`BoardFrame.vue`): a press brings a
 column into view, and the one in view is marked. A column does not repeat its name there, and
 what can be done with all of its cards stands at its end. The bar keeps the filter, and **New task** is
@@ -118,6 +140,10 @@ sees and what the server is sent. The scene `board` in
   in a card at the top of the backlog. The form needs the width, and the board
   behind it does not move.
 - Failed tasks stand in Waiting. Both need a person.
+- The arrangements are drawn from the real tasks. A symbol of columns says nothing about one's own
+  board, and the drawing shows what a group would do before it is chosen.
+- What a card shows is not ticked in a menu. Two sizes are a choice between whole cards.
+- Which finished tasks are shown is chosen where they are, and not among what concerns all tasks.
 - The archive is a part of the Done column and not a filter over it, so archived
   tasks are never mixed with current ones.
 - One filled button per card. Two of them would make the person decide what the

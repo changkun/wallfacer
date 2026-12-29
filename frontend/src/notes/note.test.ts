@@ -3,6 +3,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { nextTick } from 'vue';
 import { aNote, NotesWithQuestions } from '../../tests/notes';
 import { alerts, control, field, fill, openWorkspace, press, Refusal, serve, show, stores, textIn, wordsOf, type Answers } from '../../tests/page';
+import { aBrowserWithSound } from '../../tests/sound';
 import { useToastStore } from '../ui/toast';
 import type { NoteTranscript } from '../api/types.gen';
 import type { Note } from './server';
@@ -70,14 +71,14 @@ describe('leaving', () => {
 });
 
 describe('writing', () => {
-  it('saves by itself after a pause, and says so', async () => {
+  it('saves by itself after a pause, and says so only while it does', async () => {
     const { server, note } = await open();
     await write('Ship it on Mon');
     expect(says()).toContain('Saving…');
     await write('Ship it on Monday. ');
     await pass(1000);
     expect(server.sent(`PUT ${HERE}`)).toEqual([{ title: 'Planning', text: 'Ship it on Monday. ', version: 'v1' }]);
-    expect(says()).toContain('Saved');
+    expect(says()).not.toMatch(/Sav/);
     // The space at the end stays while somebody writes, although the file does not have it.
     expect(textIn(field('Text'))).toBe('Ship it on Monday. ');
     await during(fill(field('Title'), 'Plan'));
@@ -189,8 +190,11 @@ describe('writing up', () => {
 
   it('says that it waits for the recording, and follows what comes of that', async () => {
     const { store } = await open({ text: 'Typed', sound: { state: 'listening', done: 0.5 }, write_up: { state: 'planned' } });
-    expect(says()).toContain('Summary after transcription');
+    expect(says()).toContain('Transcribing: 50%.');
     expect(() => control('Summarize')).toThrow();
+    // What comes has its room above what was typed.
+    const coming = document.querySelector('[aria-label="Loading"]')!;
+    expect(coming.compareDocumentPosition(field('Text')) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
     // The sound is done a moment before the agent begins.
     store({ sound: { state: '' }, transcript: true });
     await pass(4000);
@@ -202,18 +206,21 @@ describe('writing up', () => {
   it('says why it failed and starts again', async () => {
     const { server } = await open({ write_up: { state: 'failed', problem: 'limit' } }, { [`POST ${HERE}/write-up`]: new Refusal(409, 'This note is already being summarized.', 'note_being_written_up') });
     expect(alerts()).toEqual(['The note was not summarized. The agent is at its usage limit. Try again later.']);
-    // It is in the line of the date, which is there anyway, so that it moves no text.
-    expect(document.querySelector('.note__when')!.textContent).toContain('The note was not summarized.');
-    await during(press('Summarize'));
+    expect(() => control('Summarize')).toThrow();
+    await during(press('Retry'));
     expect(server.sent(`POST ${HERE}/write-up`)).toHaveLength(1);
     expect(alerts().at(-1)).toBe('The note was not summarized. This note is already being summarized.');
   });
 
-  it('is not offered for a note with nothing in it', async () => {
+  it('is offered once there is something in the note, and until then Record is the one thing to do', async () => {
+    aBrowserWithSound();
     await open({ text: '' });
-    expect((control('Summarize') as HTMLButtonElement).disabled).toBe(true);
+    const isMain = () => !control('Record').classList.contains('quiet');
+    expect(isMain()).toBe(true);
+    expect(() => control('Summarize')).toThrow();
     await write('A thought');
-    expect((control('Summarize') as HTMLButtonElement).disabled).toBe(false);
+    expect(control('Summarize')).toBeTruthy();
+    expect(isMain()).toBe(false);
   });
 });
 
