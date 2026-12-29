@@ -51,8 +51,7 @@ Before you update:
   is a newer version. You can switch off both; see "Settings".
 - If you are signed in to the console with a latere.ai account, sign in once more after the
   update.
-- Scripts that use the API: the entries that begin with "API" say what is new and what is
-  gone.
+- Scripts that use the API: see "API".
 
 ### Signing in to Claude and OpenAI
 
@@ -78,9 +77,6 @@ Before you update:
 - **The API key of OpenAI and an address of your own reach Codex.** They did not before.
 
 - The list of the models of OpenAI is that of today.
-
-- API: `POST /api/auth/openai/start` signs in to OpenAI, where the address had `codex`. It returns
-  no `authorize_url` any more. `GET /api/auth/{account}/status` says with what an account is used.
 
 ### One Wallfacer for each folder
 
@@ -189,11 +185,6 @@ Before you update:
   databases, people, documents, the steps of a process, the parts of a screen. Press one or
   drag it to its place. You can keep shapes of your own there, in this browser, and add
   libraries of Excalidraw.
-
-- API: `…/whiteboards` has the drawings of a workspace, in place of `…/whiteboard`, which had
-  one. `…/pages` has the pages, in place of `…/artifacts`. `GET …/files/touched` has the files
-  that tasks changed last, and `GET …/explorer/page` the address of a web page in a repository.
-  The list of notes has `name` in place of `title`.
 
 - **An agent makes a spec or tasks of a drawing**: press **Spec** or **Tasks** above it. For a
   question of your own, press the chat button. The agent gets the picture and the words in it,
@@ -307,11 +298,6 @@ Before you update:
 
 - The drawing arranges itself, so agents can no longer be dragged. A phone has only the list.
 
-- API: `flow` of a task also takes `agent/` with the name of an agent, for one alone, and
-  `PATCH …/tasks/{id}` changes it while the task is in the backlog. `workflow` of a workspace is
-  the one for new tasks. A step has `back_to` and `at_most`. A workflow with `agentic` is refused.
-  A task has `steps` in place of `trace`, and `…/tasks/{id}/trace` is gone.
-
 ### The first minutes
 
 - **The first time, Wallfacer opens on the chat**, and later on the page that you left. An
@@ -334,8 +320,6 @@ Before you update:
 - **`/condense`**, in a chat or in the field of a new task, writes what is worth keeping of
   archived specs into `specs/ideas.md` and deletes their files. In a chat, **Undo the
   changes** brings them back.
-
-- API: `GET …/agent/starts` has the ways to begin that fit the folders.
 
 ### Checking the work
 
@@ -370,10 +354,6 @@ Before you update:
 
 - **Everything that was checked is one list at the task**: the requirements, the hooks, the test and
   the review. A line opens to the output or to what was found.
-
-- API: `GET …/tasks/{id}/evidence` has what was shown, and `…/hooks/{run}/output` what a hook
-  printed. `GET …/specs/changes` has what has changed in the code of a spec, and `…/stats` the
-  cost by what became of the work.
 
 ### Watching an agent
 
@@ -469,16 +449,6 @@ Before you update:
 - `CLAUDE_DEFAULT_MODEL` and `CODEX_DEFAULT_MODEL` still say which model stands for an account
   when none is chosen, but only in `~/.wallfacer/.env`: they have no field in the settings.
 
-- API: `GET /api/config` has `models`, the accounts with their models, and `model` in place
-  of `sandboxes`, `sandbox_usable`, `sandbox_reasons`, `default_sandbox`, `default_model`
-  and the other fields about harnesses. `/api/env` has `model`, `test_model` and
-  `small_model` in place of `default_model`, `codex_default_model`, `default_sandbox` and
-  their like, and `POST /api/env/test` takes an `account`. A message to `…/agent/messages`
-  and an agent take `model`. `GET …/tasks/{id}/logs?format=events` has what an agent did in
-  one form for every program, in place of `format=normalized`, and so has `events` of an
-  answer in a chat, in place of `raw_output`. A review names its `author` and `critics`,
-  which were `proposer_model` and `critic_models`.
-
 ### Budgets in place of limits
 
 - **No task is stopped any more because of its time, cost or tokens.** A task had 60 minutes
@@ -500,11 +470,6 @@ Before you update:
 
 - A task that had stopped at a limit goes on with **Resume**. **Raise the limit** is gone.
 
-- API: tasks and routines have `budget`, with `minutes`, `cost_usd` and `tokens`, in place of
-  `timeout`, `max_cost_usd` and `max_input_tokens`. A request with one of the old names is
-  refused. `worked_ms` of a task is how long agents have worked on it.
-  `failure_category` can be `silent`.
-
 ### Projects
 
 - **A workspace can have projects**, one for each goal. The board, the plan, the chat and the
@@ -517,13 +482,6 @@ Before you update:
 
 - What comes from a chat, a note, a spec or a routine is in the same project. A task, a chat, a
   note or a spec can be moved to another one, where it is open.
-
-- API: `GET` and `POST …/projects`, `PATCH …/projects/{project}` and
-  `POST …/projects/{project}/work`. Tasks, routines, chats and notes have `project`, and
-  `GET …/tasks/archived` takes it. The stream of tasks has the event `projects`.
-  `POST …/notes/{note}/share` shares a note with the team, and `DELETE` takes it back.
-
-- API: `POST …/projects/{project}/lead` leaves a project to somebody else on a shared board.
 
 ### Comments
 
@@ -562,11 +520,6 @@ Before you update:
   chat has all of it. Threads that are too long already are shortened when they are sent, and the
   server keeps the whole text.
 
-- API: `…/comments` has the comments on specs and code, and `…/tasks/{id}/comments` those on
-  the changes of a task, both with `POST`, `PATCH` and, for the first, `/send` and `/stream`.
-  `…/spec-comments` is gone. In `POST …/tasks/{id}/feedback`, `comments` has the IDs of the
-  comments that go with the message.
-
 ### Preview
 
 - A task has the tab **Preview**. It starts your app from the working copy of the task and
@@ -580,10 +533,6 @@ Before you update:
 
 - When the app ends or prints an error, **Tell the agent** puts the output into your next
   message.
-
-- API: `…/previews/{of}` starts and stops a preview, `…/previews/{of}/output` has what it
-  prints, `…/previews/proposals` how the repositories say that they start, and `programs`
-  of `PUT /api/workspaces/{id}` is the choice of the workspace.
 
 ### Reviews of other people's pull requests
 
@@ -602,9 +551,6 @@ Before you update:
 - What GitHub gives as the reason for a refusal is shown, such as "No commits between main
   and work" in place of "Validation Failed".
 
-- API: `GET …/shipping/review` has a pull request to review, and `POST` posts the review.
-  `…/shipping/review/reading` has agents read it, and what they found.
-
 ### Production
 
 - The Shipping page shows what is wrong with the released app. Connect the address of
@@ -619,9 +565,6 @@ Before you update:
 
 - You can be told of new errors and when an address is down. This is off until you switch it on
   in **Settings**, **Notifications**.
-
-- API: `…/production` has the sources and the errors, and `about` of `POST …/tasks` names the
-  error that a task is for.
 
 ### Issues
 
@@ -646,24 +589,12 @@ Before you update:
   Add **Issues: Read-only** in the settings of your app there, and allow it when GitHub asks.
   Everything else works without it.
 
-- API: `…/issues` lists the issues, with those that could not be read in `unread`. The automation
-  has `issues` and `issue_label`.
-  `…/issues/text` has the text for a task, by `url` or by `name`. `about` of
-  `PATCH …/tasks/{id}` changes what a task in the backlog is for; its `tracker` is `github` or
-  `linear`. `issue_outcome` of a task is what became of its issue in Linear. `/api/linear`
-  has the connection, and `linear_teams` of a workspace its teams. The state of a workspace
-  has the addresses of its repositories in `github`, in place of `on_github`.
-
 ### Files for an agent
 
 - You can give an agent files: drop them on the text, paste a screenshot into it, or
   choose them. This works for a new task, one in the backlog, a routine, a message to the
   agent and a chat. The files are kept with the task and not in your project, so they do
   not get into a commit. Up to 20 go with one text, each of up to 25 MB.
-
-- API: `POST …/attachments?name=` keeps a file until it is sent, for up to seven days. The
-  requests that create or change a task or a routine, and those that send a message, take
-  the IDs in `files`.
 
 ### The record
 
@@ -678,11 +609,6 @@ Before you update:
 - **A person looks at the changes in files that you name**, such as `migrations/`, under
   **Review** in **Settings › Shipping**. The automation does not merge work that changes one of
   them, and you see these changes before you merge it.
-
-- API: `…/shipping/changes`, `…/shipping/releases` and `…/shipping/commit` have the changes,
-  the releases and one change with its record, `…/tasks/to-look-at` the tasks that wait for a
-  look, and `…/rules/holders` who else holds the rules. `POST …/tasks/{id}/done` takes
-  `looked_at` and `anyway`. A task has `exceptions`, and its `landing` has `looked_at`.
 
 ### One board for a team
 
@@ -724,10 +650,6 @@ Before you update:
 
 - Sharing takes the place of **Show it to …**. A workspace that you show stays shown until
   you share it or press **Stop showing it**.
-
-- API: `/api/team/boards` lists the boards that you can open, and `POST …/team` shares the one
-  of a workspace. `POST …/tasks/{id}/seen` says that you have read a text that somebody
-  changed.
 
 ### Who sees what in a team
 
@@ -790,11 +712,6 @@ Before you update:
 
 - `wallfacer auth logout --server <address>` leaves the organizations at that server. Without
   the address, `logout` leaves all of them. Until now, `--server` took no address.
-
-- API: `/api/organizations` has the organizations and the switch for their connections, in place
-  of `/api/coordination/status` and `/api/coordination/opt-in`. A workspace has `organization`.
-  `POST /api/workspaces` and `/api/workspaces/open` take it, and with several organizations a new
-  workspace is refused without it.
 
 ### Rules for a team
 
@@ -985,13 +902,6 @@ Before you update:
 - A board with many tasks needs far less of the browser: a card is drawn again only when
   something on it has changed.
 
-- API: `PATCH …/tasks/{id}` takes `was`, the `prompt` and the `criteria` that a new text was
-  written for. If the task has another text by now, nothing is changed, and the answer is 409 with
-  the code `task_text_changed` and the present text in `details`.
-
-- API: the stream of tasks has the event `workspace` with the state of the workspace, at the
-  start and after each change.
-
 ### Schedule
 
 - **The week is in sight as a whole.** It scrolls neither sideways nor up and down inside its
@@ -1034,8 +944,6 @@ Before you update:
 - A reminder says how soon the event is, such as "In 10 minutes", without a time in another format
   than the page.
 
-- API: `GET …/routines/runs?from=…&to=…` has the runs of the routines.
-
 ### Search
 
 - **`Cmd+K` says why a task waits**, for each that waits for you, and how long the others have
@@ -1054,8 +962,6 @@ Before you update:
 
 - A file that was just made is found at once, also with **@**.
 
-- API: `GET /api/schedule/search?q=` finds events.
-
 ### Backup
 
 - `wallfacer backup` saves your tasks, notes, chats and settings in one file, also while
@@ -1066,8 +972,6 @@ Before you update:
 
 - Keys, repositories and the changes of tasks that are not merged are not in a backup.
   `wallfacer backup --with-secrets` adds the keys. The guide has a page about it.
-
-- API: `/api/backup` has the folder, how the last backups went, and makes one.
 
 ### Running a server
 
@@ -1159,14 +1063,6 @@ Before you update:
 - **Continue in a task** puts what it adds into the pull request of somebody else also when the
   workspace uses no pull requests. There the work was merged past it.
 
-- API: `POST …/tasks/{id}/done` takes `pull_request`, in place of `POST …/tasks/{id}/pr`, which is
-  gone. `GET …/tasks/{id}/pr` says with `offered` whether that is possible, and `branch_on_github`
-  is gone.
-
-- API: `GET /api/storage` says what the copies take, and `DELETE /api/storage` deletes their
-  files. The code `git_tasks_depend` is gone; `git_work_lands` says that work is being merged
-  in the repository.
-
 ### On a phone
 
 - **Open your board on a phone.** **Settings › Devices** shows a code for the camera of the phone,
@@ -1227,57 +1123,6 @@ Before you update:
 - `WALLFACER_ARCHIVED_TASKS_PER_PAGE` is gone, and with it `archived_tasks_per_page` of
   `/api/env`. It had no effect. `WALLFACER_REFINE_SESSIONS_LIMIT` is gone as well.
 
-### The first start after this update
-
-- **What earlier versions have stored is converted once**, the first time you start this
-  version: tasks, chats, drawings, workspaces and settings. Until now old files were read in their old
-  form each time. The files that changed are kept in `~/.wallfacer/before-migration-…`, and
-  the guide says [how to go back](https://github.com/changkun/wallfacer/blob/main/docs/guide/configuration.md#after-an-update).
-
-- **Stop Wallfacer before you start this version for the first time.** An earlier one that
-  goes on would write its old form over what was converted. This version does not start while
-  it finds one at its address, by default `:8080`. One at another address is not noticed.
-
-- **An earlier version cannot go on with tasks that have begun.** The first start converts the
-  working copies of all your workspaces, with what is not committed in them. The files from
-  before are not kept for these. So settle such tasks before the update if you may want to go
-  back.
-
-- **Settings that named a program name a model now.** `WALLFACER_DEFAULT_SANDBOX` and
-  `WALLFACER_SANDBOX_IMPLEMENTATION` become `WALLFACER_MODEL`, `WALLFACER_SANDBOX_TESTING`
-  becomes `WALLFACER_TEST_MODEL`, and the ones for titles, summaries and commit messages
-  become one `WALLFACER_SMALL_MODEL`, with `CLAUDE_TITLE_MODEL` or `CODEX_TITLE_MODEL`. The
-  program for the work counts before the default one, and one for titles before those for
-  summaries and commit messages. `pi` and `opencode` become the account `others`, which takes
-  OpenCode when it is installed. Look at **Settings › Models** if you had chosen one of these.
-
-- `WALLFACER_PLANNING_WINDOW_DAYS` is `WALLFACER_AGENT_SESSION_WINDOW_DAYS`. Old names that are
-  written into the env file later are converted at the next start.
-
-- API: a new routine no longer takes `spawn_kind`. A task no longer has `model`, `lineage`,
-  `schema_version`, `refine_sessions` and `current_refinement`; the model that was chosen for
-  it is `model_override`.
-
-- API: a list without entries is `[]` in every answer and every stream. Some were `null`.
-
-- API: the archived tasks are at `GET …/tasks/archived`, in place of `GET …/tasks?archived=true`.
-  `GET …/tasks/{id}/events` answers in one form: an object with `events`, also without a query,
-  where it was a plain list.
-
-- API: these addresses are gone, because nothing used them: `…/agent` (`GET`, `POST` and `DELETE`),
-  `…/agent/tool/update_task_prompt`, `…/debug/board`, `…/tasks/{id}/board`,
-  `…/tasks/{id}/outputs/{filename}`, `…/rebuild-index`, `/api/auth/orgs`, `/api/github/pulls` and
-  `/api/github/comments`. `…/usage` is gone too, use `…/stats`. The output of a turn is at `…/logs`,
-  and a person's organizations are in `/api/me`. Restart the server to build the search index
-  anew. A task has no `truncated_turns` and `last_fetch_error` any more.
-
-- API: on the server of a team, what an account shows is at `/api/me/profile`, in place of
-  `/api/me`.
-
-- API: `PATCH /api/auth/me` is gone, use `POST /api/me/switch-org`. `POST …/git/open-folder`
-  takes `workspace` and not `path`. A message to an agent is the event `message`, also in
-  older tasks, where it was `feedback`.
-
 ### Fixed
 
 - **A diagram that an agent draws loads nothing from other websites** when it is in a chat, a
@@ -1334,10 +1179,6 @@ Before you update:
 - Chats about a task go to the archive whenever it is cancelled, also by its spec, by an undo or
   by its routine, and come back when it begins again.
 
-- API: tasks that start when their specs are dispatched, with `run`, keep to the limit of parallel
-  tasks. Those without a place stay in the backlog, and `errors` lists them with the code
-  `parallel_limit`.
-
 - A remote is asked once for all waiting tasks and not once for each. One that does not answer
   no longer holds up the end of Wallfacer.
 
@@ -1391,11 +1232,6 @@ Before you update:
   when you open them. In a task, a button shows 200 earlier ones at a time, and the page stays
   where you read; it added all at once.
 
-- API: with `format=events`, `…/tasks/{id}/logs` has a line of the kind `turn` before each turn.
-  `after` leaves out the turns up to that number, and `last` gives about so many bytes from the
-  end; both also work without `format=events`. `from` in `…/agent/messages` is the time of a
-  message and gives the messages from that one on, or all when none has this time.
-
 - **Agents no longer get the secrets of Wallfacer itself**: the key of the server, the secret of
   the sign-in and the key of the session, when these are in the settings file or the
   environment. They still get your other variables, except a key for Claude or Codex that is not
@@ -1412,8 +1248,6 @@ Before you update:
 - Connections that send nothing are closed after 10 seconds, and those without a new request
   after 2 minutes. Invented HTTP methods no longer fill the metrics; they are counted under
   `other`.
-
-- API: `/logout` takes only `POST`, and answers with the address to go to next.
 
 - A switch of the **automation** on the board can be pressed again. In v0.8.0 the switch did
   change, but the page said that it had not, and then showed an empty board until it was
@@ -1477,6 +1311,96 @@ Before you update:
 
 - **The website has the colors of the console** and says in plain words what the app does. On a
   phone the parts of the console open one by one.
+
+### The first start after this update
+
+- **What earlier versions have stored is converted once**: tasks, chats, drawings, workspaces
+  and settings. The files that change are kept in `~/.wallfacer/before-migration-…`, except the
+  working copies of tasks. See
+  [After an update](https://github.com/changkun/wallfacer/blob/main/docs/guide/configuration.md#after-an-update).
+
+- **Wallfacer does not start while an earlier version runs at its address**, by default
+  `:8080`. One at another address is not noticed, so stop it yourself.
+
+- **Settings that named a harness name a model now.** `pi` and `opencode` become the account
+  `others`, which takes OpenCode when it is installed. An old name that you write into `.env`
+  later is converted at the next start.
+
+| Before | Now |
+|---|---|
+| `WALLFACER_DEFAULT_SANDBOX`, `WALLFACER_SANDBOX_IMPLEMENTATION` | `WALLFACER_MODEL` |
+| `WALLFACER_SANDBOX_TESTING` | `WALLFACER_TEST_MODEL` |
+| `WALLFACER_SANDBOX_TITLE`, `WALLFACER_SANDBOX_OVERSIGHT`, `WALLFACER_SANDBOX_COMMIT_MESSAGE`, `CLAUDE_TITLE_MODEL`, `CODEX_TITLE_MODEL` | `WALLFACER_SMALL_MODEL` |
+| `WALLFACER_PLANNING_WINDOW_DAYS` | `WALLFACER_AGENT_SESSION_WINDOW_DAYS` |
+| `WALLFACER_OVERSIGHT_INTERVAL`, `WALLFACER_ARCHIVED_TASKS_PER_PAGE`, `WALLFACER_REFINE_SESSIONS_LIMIT` | Nothing; these settings are gone |
+
+### API
+
+All addresses are in
+[`api-contract.json`](https://github.com/changkun/wallfacer/blob/main/docs/internals/api-contract.json).
+Below, `…` stands for `/api/o/{org}/w/{workspace}`.
+
+| Gone | Use |
+|---|---|
+| `…/spec-comments` | `…/comments` |
+| `…/whiteboard` | `…/whiteboards` |
+| `…/artifacts` | `…/pages` |
+| `…/usage` | `…/stats` |
+| `…/tasks?archived=true` | `…/tasks/archived` |
+| `POST …/tasks/{id}/pr` | `POST …/tasks/{id}/done` with `pull_request` |
+| `…/tasks/{id}/trace` | `steps` of the task |
+| `…/tasks/{id}/outputs/{filename}` | `…/tasks/{id}/logs` |
+| `/api/coordination/status`, `/api/coordination/opt-in` | `/api/organizations` |
+| `/api/auth/codex/…` | `/api/auth/openai/…`; `start` returns no `authorize_url` for any account |
+| `/api/auth/orgs` | `/api/me` |
+| `PATCH /api/auth/me` | `POST /api/me/switch-org` |
+| `GET /logout` | `POST /logout`, which returns the next address in `redirect` |
+| `/api/me` on the server of a team, for what an account shows | `/api/me/profile` |
+| `…/rebuild-index` | A restart |
+| `…/agent` itself, `…/agent/tool/update_task_prompt`, `…/debug/board`, `…/tasks/{id}/board`, `/api/github/pulls`, `/api/github/comments` | Nothing |
+
+These fields have changed:
+
+| Where | Gone | Now |
+|---|---|---|
+| Tasks and routines | `timeout`, `max_cost_usd`, `max_input_tokens` | `budget` with `minutes`, `cost_usd` and `tokens`; a request with an old name is refused |
+| Tasks | `model` | `model_override` |
+| Tasks | `lineage`, `schema_version`, `refine_sessions`, `current_refinement`, `truncated_turns`, `last_fetch_error`, `last_fetch_error_at`, `pending_test_feedback` | Nothing |
+| Events of a task | `feedback` | `message`, also in older tasks |
+| Pull request of a task | `branch_on_github` | `offered` |
+| Routines | `spawn_kind` | Nothing |
+| Workflows | `agentic` | Nothing; a workflow with it is refused |
+| Automation | `autosync` | Nothing |
+| Automation | `revise` | `repair` |
+| Messages to a chat | `harness` | `model` |
+| Answers in a chat | `raw_output` | `events` |
+| Reviews | `proposer_model`, `critic_models` | `author`, `critics` |
+| Shipping of a workspace | `check` | `hooks` of the workspace |
+| List of notes | `title` | `name` |
+| State of a workspace | `on_github` | `github` |
+| State of a workspace | `payload_limits` | Nothing |
+| `/api/config` | `default_model`, `default_sandbox`, `sandboxes` and the other fields about harnesses | `model`, `small_model`, `models` |
+| `/api/env` | `default_model`, `title_model`, `codex_default_model`, `codex_title_model`, `default_sandbox`, `sandbox_by_activity` | `model`, `test_model`, `small_model` |
+| `/api/env` | `oversight_interval`, `archived_tasks_per_page` | Nothing |
+| `POST /api/env/test` | `sandbox` | `account` |
+| `…/git/open-folder` | `path` | `workspace` |
+| `…/tasks/{id}/logs` | `format=normalized` | `format=events` |
+
+- **A list without entries is `[]`** in every answer and stream; some were `null`.
+  `GET …/tasks/{id}/events` always answers with an object that has `events`.
+
+- **A new workspace needs `organization`** when the computer has joined several.
+
+- **There are new codes.** `task_changed` is for a task that has changed meanwhile, and
+  `task_text_changed` for a `was` in `PATCH …/tasks/{id}` that is no longer its text.
+  `git_work_lands` takes the place of `git_tasks_depend`, and `failure_category` can be
+  `silent`.
+
+- **Specs that are dispatched with `run` keep to the limit of parallel tasks.** Those without a
+  place stay in the backlog, and `errors` lists them with `parallel_limit`.
+
+- **`…/tasks/{id}/logs` takes `after` and `last`, and `…/agent/messages` takes `from`**, to
+  load only a part. The stream of tasks also has the events `projects` and `workspace`.
 
 ## v0.8.0 - 2026-12-27
 
