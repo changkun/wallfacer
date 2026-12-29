@@ -1,6 +1,7 @@
 <script setup lang="ts">
-// One account: whether agents can use its models, signing in to it, a test that asks an agent a
-// short question, and the keys that can be used in the place of a sign-in.
+// One account: with what its agents get in and whether they can use its models. Behind it are
+// signing in, a test that asks an agent a short question, and the keys that can be used in the
+// place of a sign-in.
 import { computed, ref } from 'vue';
 import type { AccountTestResponse, EnvConfig } from '../api/types';
 import AccountLogo from '../models/AccountLogo.vue';
@@ -10,17 +11,18 @@ import { Dropped, useAction } from '../ui/action';
 import AppIcon from '../ui/AppIcon.vue';
 import CommandLine from '../ui/CommandLine.vue';
 import { useDialogStore } from '../ui/dialog';
-import SettingsCard from '../ui/SettingsCard.vue';
+import OpenRow from '../ui/OpenRow.vue';
 import AccountAccess from './AccountAccess.vue';
 import AccountFields from './AccountFields.vue';
 import { changeOf, problemOf, type AccountField, type AccountSettings, type Drafts } from './accountFields';
 import { useAccountSignIn } from './accountSignIn';
-import { ACCOUNT_STATE, stateOf, type Access } from './accountState';
+import { ACCOUNT_STATE, stateOf, usedBy, type Access } from './accountState';
 import type { EnvChange } from './env';
 
 const props = defineProps<{ of: AccountSettings; env: EnvConfig; save: (change: EnvChange) => Promise<unknown>; reload: () => Promise<unknown> }>();
 const drafts = defineModel<Drafts>({ required: true });
 
+const open = ref(false);
 const config = useConfigStore();
 const dialog = useDialogStore();
 const account = computed(() => config.server?.models?.find((a) => a.account === props.of.id));
@@ -51,10 +53,11 @@ const access = computed<Access | undefined>(() => {
   return is.value?.by === 'shell' && !account.value?.ready ? 'none' : is.value?.by;
 });
 const looking = useAction(async () => { await Promise.all([config.load(), signingIn?.access.reload()]); }, { failed: 'The check did not run.', inline: true });
-const state = computed(() => ACCOUNT_STATE[looking.busy() ? 'checking' : stateOf({
+const state = computed(() => ACCOUNT_STATE[looking.busy() ? 'checking' : changed.value && !open.value ? 'not_saved' : stateOf({
   account: account.value, access: access.value, elsewhere: elsewhere.value,
   signingIn: is.value?.state === 'waiting', testing: testing.busy() || saving.busy(), asking: !!signingIn && !is.value && !signingIn.access.error.value,
 })]);
+const uses = computed(() => usedBy({ of: props.of, access: access.value, elsewhere: elsewhere.value, is: is.value, works: !!account.value?.checked?.works }));
 
 /** What a test found of something that is typed and not saved. It holds for what was in the fields when it ran. */
 const tried = ref<{ typed: string; result: AccountTestResponse } | null>(null);
@@ -95,7 +98,7 @@ const removing = useAction(async (f: AccountField) => {
 </script>
 
 <template>
-  <SettingsCard :title="name">
+  <OpenRow v-model:open="open" :name="name" :note="install ? '' : uses.title">
     <template #icon><AccountLogo :account="of.id" /></template>
     <template #state><span class="state account-state" :class="state.look" role="status">{{ state.label }}</span></template>
 
@@ -109,11 +112,11 @@ const removing = useAction(async (f: AccountField) => {
       <span class="row-end"><button type="button" class="btn quiet" :aria-label="`Check for ${install.name}`" :disabled="looking.busy()" @click="looking.run()">Check</button></span>
     </div>
     <AccountAccess
-      v-else :of="of" :name="name" :access="access" :elsewhere="elsewhere" :signing-in="signingIn" :checked="account?.checked" :testing="testing" :changed="changed"
+      v-else :name="name" :help="uses.help" :access="access" :elsewhere="elsewhere" :signing-in="signingIn" :checked="account?.checked" :testing="testing" :changed="changed"
     />
     <AccountFields v-if="of.fields.length" v-model="drafts" :of="of" :env="env" :problem="problem" :removing="removing" />
 
-    <template v-if="changed" #foot>
+    <footer v-if="changed" class="card-foot">
       <button type="button" class="btn quiet at-edge" :aria-label="`Test ${name}`" :disabled="trying.busy() || saving.busy() || wrong" @click="trying.run()">Test</button>
       <div class="account-result">
         <span v-if="trying.busy()" class="state state-run pulse" role="status">Testing…</span>
@@ -124,8 +127,8 @@ const removing = useAction(async (f: AccountField) => {
       </div>
       <button type="button" class="btn quiet" :aria-label="`Discard the changes to ${name}`" :disabled="saving.busy()" @click="discard">Discard</button>
       <button type="button" class="btn sm" :aria-label="`Save ${name}`" :disabled="saving.busy() || wrong" @click="saving.run()">{{ saving.busy() ? 'Saving…' : 'Save' }}</button>
-    </template>
-  </SettingsCard>
+    </footer>
+  </OpenRow>
 </template>
 
 <style scoped>

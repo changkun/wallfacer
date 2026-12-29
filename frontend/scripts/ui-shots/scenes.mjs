@@ -794,9 +794,10 @@ export const SCENES = {
   'settings-models-failed': {
     at: '/settings?tab=models',
     before: accounts(MARA, { by: 'shell' }, { claude: { works: false, answer: 'OAuth token has expired. Please obtain a new token or refresh your existing token.' }, others: { works: false, answer: 'The agent did not respond within 3 min. Check its sign-in and the network, then try again.' } }),
+    open: press('Claude'),
   },
-  'settings-models-none': { at: '/settings?tab=models', before: accounts(), open: press('API key') },
-  'settings-models-signing-in': { at: '/settings?tab=models', before: accounts({ state: 'waiting', by: undefined }) },
+  'settings-models-none': { at: '/settings?tab=models', before: accounts(), open: press('Claude') },
+  'settings-models-signing-in': { at: '/settings?tab=models', before: accounts({ state: 'waiting', by: undefined }), open: press('Claude') },
   'settings-appearance': { at: '/settings?tab=appearance' },
   'settings-notifications': { at: '/settings?tab=notifications', open: (page) => page.getByRole('switch', { name: 'Daily summary' }).click() },
   'settings-notifications-ask': { at: '/settings?tab=notifications', notifications: 'default', before: answers('**/api/env', { shows_notices: true }), open: press('Connect…') },

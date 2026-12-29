@@ -1,10 +1,10 @@
-// Whether agents can use an account, as its card says it in one word, and with what they get in.
+// Whether agents can use an account, as its row has it in one word, and with what they get in.
 import type { AccountModels, AccountSignIn } from '../api/types.gen';
 import { PLAN } from '../lib/labels';
 import type { AccountSettings } from './accountFields';
 
 export type AccountState =
-  'connected' | 'testing' | 'not_working' | 'signing_in' | 'not_connected' | 'not_installed' | 'not_tested' | 'checking';
+  'connected' | 'testing' | 'not_working' | 'signing_in' | 'not_connected' | 'not_installed' | 'not_tested' | 'checking' | 'not_saved';
 
 export const ACCOUNT_STATE: Record<AccountState, { label: string; look?: string }> = {
   connected: { label: 'Connected', look: 'state-ok' },
@@ -15,6 +15,7 @@ export const ACCOUNT_STATE: Record<AccountState, { label: string; look?: string 
   not_installed: { label: 'Not installed' },
   not_tested: { label: 'Not tested' },
   checking: { label: 'Checking…', look: 'pulse is-soon' },
+  not_saved: { label: 'Not saved', look: 'state-warn' },
 };
 
 /** What the agents of an account get in with. "program" is a sign-in that only its program knows of. */
@@ -45,7 +46,7 @@ export function stateOf({ account, access, elsewhere, signingIn, testing, asking
   return !access && account?.ready === false ? 'not_connected' : 'not_tested';
 }
 
-/** The line about what is used, and one that says what to do about it. A program that works needs no word about how to sign in to it. */
+/** What is used, and what to do about it. A program that works needs no word about how to sign in to it. */
 export function usedBy({ of, access, elsewhere, is, works }: {
   of: AccountSettings; access?: Access; elsewhere: boolean; is?: AccountSignIn; works: boolean;
 }): { title: string; help?: string } {
@@ -55,7 +56,7 @@ export function usedBy({ of, access, elsewhere, is, works }: {
     case 'key': return { title: 'Saved key', help: is?.signed_in ? 'Remove it to use your sign-in' : '' };
     case 'shell': return { title: 'Environment key' };
     case 'command': return { title: `${of.signIn?.program} key`, help: 'Takes precedence over a sign-in' };
-    case 'none': return { title: elsewhere ? 'No key' : 'Signed out' };
+    case 'none': return { title: elsewhere ? 'No key' : '' };
     case 'program': return { title: of.program!.title, help: works ? '' : of.program!.begin };
     default: return { title: '' };
   }

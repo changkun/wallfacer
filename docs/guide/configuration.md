@@ -29,21 +29,22 @@ The list of models has the usual ones of each account. The model of an account c
 
 #### Accounts
 
-Each account has a card. The word at the right of its name says whether your agents can use it:
+Each account has a row with what your agents use, such as who is signed in. The word at its end tells whether they can use it:
 
 | Word | What it means |
 |---|---|
 | **Connected** | The last test worked, or you are signed in and no test has failed since |
-| **Not working** | The last test failed; the card shows the reason |
+| **Not working** | The last test failed; the reason is behind the row |
 | **Not tested** | There is a key or a sign-in of a program, and it has not been tested yet |
 | **Not connected** | Nobody is signed in and there is no key |
 | **Not installed** | The program that runs the models is not on this computer |
+| **Not saved** | You have changed something behind the row and not saved it |
 
-While you sign in or a test runs, it says so there as well. Below it is what the agents use, such as who is signed in, and when that was last tested.
+While you sign in or a test runs, it says so there as well. A press on the row opens the rest: when the account was last tested, **Test**, **Sign in** and the fields for a key.
 
 **Test** asks an agent a short question and shows whether it answers. It runs like a task and leaves no card on the board. After you have signed in or saved a key, the test runs by itself. The result is kept until Wallfacer ends, or until the settings or the sign-in of the account change.
 
-Keys and the base URL are under **API key**. **Save** and **Discard** appear once something is changed, and **Test** then uses what you have entered, before it is saved.
+**Save** and **Discard** appear once something is changed, and **Test** then uses what you have entered, before it is saved.
 
 | Account | Sign in | In place of that |
 |---|---|---|
@@ -52,12 +53,12 @@ Keys and the base URL are under **API key**. **Save** and **Discard** appear onc
 | **Cursor** | `cursor-agent login` in a terminal | An API key |
 | **Other providers** | In a terminal; see [below](#other-providers) | |
 
-**Sign in** starts Claude Code or Codex, which opens the page of the provider in the browser of this computer. The program keeps the sign-in and renews it, so it is the same one that you have in a terminal. If no page opens, run the command that the card shows.
+**Sign in** starts Claude Code or Codex, which opens the page of the provider in the browser of this computer. The program keeps the sign-in and renews it, so it is the same one that you have in a terminal. If no page opens, run the command that is shown there.
 
 If there is more than one way to get in, the first of these counts:
 
-1. the token of the card,
-2. the API key of the card,
+1. the saved token,
+2. the saved API key,
 3. the sign-in of the program, or a command that prints a key in its own settings (`apiKeyHelper` of Claude Code),
 4. a key in the environment of the terminal where Wallfacer was started, such as `ANTHROPIC_API_KEY`.
 
@@ -65,7 +66,7 @@ With the base URL of another server, only a key counts. Signing in to Claude tak
 
 A saved key is shown only in part. An empty key field keeps it; an empty base URL goes back to that of the provider.
 
-Wallfacer runs the models of an account through a program on this computer, such as Claude Code for those of Claude. The card says how to install one that is missing. Once it is there, press **Check**; a restart is not needed. When Claude is at its usage limit and the account of OpenAI is ready, that one takes over the work, and the task says so.
+Wallfacer runs the models of an account through a program on this computer, such as Claude Code for those of Claude. Behind the row is how to install one that is missing. Once it is there, press **Check**; a restart is not needed. When Claude is at its usage limit and the account of OpenAI is ready, that one takes over the work, and the task says so.
 
 Agents run with all the permissions of your user account. Run Wallfacer only on machines you trust.
 
