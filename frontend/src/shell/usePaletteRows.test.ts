@@ -145,7 +145,7 @@ describe('the search for a text', () => {
   });
 
   it.each([
-    ['nightly', 'Nightly audit', '/board?task=eeeeeeee'], ['names of', 'Names of the parts', '/chat'], ['alpha', 'Alpha', '/plan?spec=specs/a.md'],
+    ['nightly', 'Nightly audit', '/board?task=eeeeeeee'], ['names of', 'Names of the parts', '/chat?view=chat'], ['alpha', 'Alpha', '/plan?spec=specs/a.md'],
     ['style.css', 'style.css', '/files?file=/srv/app/style.css'], ['map of the plan', 'The map of the plan', '/docs/guide/plan-map'],
     ['comes first', 'Careful change', '/agents/workflow/careful'], ['planner', 'Planner', '/agents/agent/planner'],
   ])('for “%s” opens %s where it lives', async (text, title, address) => {

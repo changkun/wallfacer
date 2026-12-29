@@ -10,6 +10,7 @@ import { useConfigStore } from '../stores/config';
 import { useAction } from '../ui/action';
 import AppIcon from '../ui/AppIcon.vue';
 import AppMenu, { type MenuItem } from '../ui/AppMenu.vue';
+import BarMenu from '../ui/BarMenu.vue';
 import { useDialogStore } from '../ui/dialog';
 import LogoMark from '../ui/LogoMark.vue';
 import RenameField from '../ui/RenameField.vue';
@@ -96,7 +97,7 @@ async function renamed() {
         <span v-if="used.answers" :title="usedLong">{{ cost(used.cost) }}</span>
       </span>
       <ProjectOf v-if="movable" class="title__project" :project="chats.find(chat)?.project" :work="{ chats: [chat] }" @moved="chats.list.reload()" />
-      <AppMenu :items="actions" :label="`More for “${name}”`" button-class="icon-btn sm" @select="act" />
+      <component :is="switcher ? AppMenu : BarMenu" :items="actions" :label="`More for “${name}”`" button-class="icon-btn sm" @select="act" />
     </template>
   </div>
 </template>

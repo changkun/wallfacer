@@ -5,7 +5,7 @@ import { computed, reactive } from 'vue';
 import type { GraphNode } from '../api/types';
 import { useChatWindowStore } from '../chat/chatWindow';
 import { plural } from '../lib/format';
-import { CHAT, taskLink } from '../lib/links';
+import { OPEN_CHAT, taskLink } from '../lib/links';
 import { useSpecStore } from '../stores/specs';
 import { useTaskStore } from '../stores/tasks';
 import { mainActionFor, TASK_ACTIONS, useTaskActions } from '../task/actions';
@@ -60,7 +60,7 @@ const all = reactive(new Set<string>());
     <h1>Next</h1>
     <LoadState :of="answer" failed="What comes next could not be loaded." :is-empty="() => !groups.length && !withoutSpecs">
       <template #empty>
-        <p class="next__none">Nothing is left to do here. <RouterLink class="link" :to="CHAT">Say in the chat</RouterLink> what you want next.</p>
+        <p class="next__none">Nothing is left to do here. <RouterLink class="link" :to="OPEN_CHAT">Say in the chat</RouterLink> what you want next.</p>
       </template>
       <section v-for="{ name, steps } in groups" :key="name" :aria-label="name">
         <h2>{{ name }}</h2>
@@ -109,7 +109,7 @@ ul {
   display: flex;
   align-items: center;
   gap: 10px;
-  min-height: 36px;
+  min-height: max(36px, var(--touch));
   margin: 0 -10px;
   padding: 0 4px 0 10px;
   border-radius: var(--r-sm);

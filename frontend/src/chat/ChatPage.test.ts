@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { h, nextTick } from 'vue';
 import { aChat, serveChats } from '../../tests/chat';
-import { control, key, press, show, stores, windowIs, wordsOf } from '../../tests/page';
+import { key, press, settle, show, stores, windowIs, wordsOf } from '../../tests/page';
 import Topbar from '../shell/Topbar.vue';
 import ChatPage from './ChatPage.vue';
 
@@ -41,24 +41,46 @@ describe('the list beside the chat', () => {
     expect(edge().getAttribute('aria-valuenow')).toBe('248');
   });
 
-  it('lies over the chat on a narrow screen and closes after a choice', async () => {
+  it('takes turns with the chat on a narrow screen, and the way back leads to it', async () => {
     windowIs(390);
-    await show(ChatPage, { pinia });
-    expect(list()).toBeNull();
-    await press('Show the chats');
+    const { router } = await show({ render: () => [h(Topbar), h(ChatPage)] }, { pinia, at: '/chat' });
+    const talk = () => document.querySelector('section[aria-label="Chat"]');
+    expect([!!list(), !!talk()]).toEqual([true, false]);
+    expect(document.querySelector('.topbar__name')!.textContent).toBe('Chat');
     await press('Docs');
-    expect(list()).toBeNull();
+    expect([!!list(), !!talk()]).toEqual([false, true]);
     expect(document.querySelector('.title__name')!.textContent).toBe('Docs');
-    await press('Show the chats');
-    await key(document.activeElement!, 'Escape');
+    await press('All chats');
+    expect([!!list(), !!talk()]).toEqual([true, false]);
+    await press('New chat');
+    expect([!!list(), !!talk()]).toEqual([false, true]);
+    router.back();
+    await settle();
+    expect(list()).toBeTruthy();
+  });
+
+  it('comes back on a narrow screen when the open chat is archived', async () => {
+    windowIs(390);
+    await show({ render: () => [h(Topbar), h(ChatPage)] }, { pinia, at: '/chat' });
+    await press('Docs');
+    await press('More actions');
+    await press('Archive');
+    expect(list()).toBeTruthy();
+  });
+
+  it('offers a first chat on a narrow screen', async () => {
+    windowIs(390);
+    serveChats([]);
+    await show(ChatPage, { pinia, at: '/chat' });
+    expect(wordsOf(list()!.querySelector('.empty-page')!)).toBe('No chats yetNew chat');
+    await press('New chat', list()!);
     expect(list()).toBeNull();
-    expect(control('Show the chats')).toBeTruthy();
   });
 
   it('leaves the bar a word for the chat on a phone, also before it has a name', async () => {
     windowIs(390);
     serveChats([]);
-    await show({ render: () => [h(Topbar), h(ChatPage)] }, { pinia, at: '/chat' });
+    await show({ render: () => [h(Topbar), h(ChatPage)] }, { pinia, at: '/chat?view=chat' });
     expect(wordsOf(document.querySelector('header')!)).toContain('New chat');
   });
 });

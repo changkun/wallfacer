@@ -17,6 +17,9 @@ export function newTasks(ids: string[]): { label: string; to: RouteLocationPathR
 
 export const CHAT = '/chat';
 
+/** The chat that is chosen, which a narrow screen shows in place of the list. */
+export const OPEN_CHAT: RouteLocationPathRaw = { path: CHAT, query: { view: 'chat' } };
+
 /** Where a phone enters the code that the settings show. */
 export const CONNECT = '/connect';
 
