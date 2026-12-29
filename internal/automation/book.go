@@ -6,7 +6,6 @@
 package automation
 
 import (
-	"maps"
 	"path/filepath"
 	"strings"
 	"time"
@@ -24,6 +23,10 @@ type pages struct {
 	Taken map[string]time.Time `json:"taken,omitempty"`
 	// Waited is when the person was told that there are more errors than tasks for them.
 	Waited time.Time `json:"waited,omitzero"`
+	// Attempts has the last release of each folder that was tried without a person, and
+	// Released the versions that were made so, the newest last.
+	Attempts map[string]Attempt  `json:"attempts,omitempty"`
+	Released map[string][]string `json:"released,omitempty"`
 }
 
 // Open returns the book of the workspace whose data is in the folder data.
@@ -51,9 +54,7 @@ func (b *Book) Taken() (map[string]time.Time, error) {
 // Take notes that a task was made for this.
 func (b *Book) Take(about store.About, now time.Time) error {
 	return b.kept.Change(func(p pages) (pages, error) {
-		taken := map[string]time.Time{NameOf(about): now}
-		maps.Copy(taken, p.Taken)
-		p.Taken = taken
+		p.Taken = with(p.Taken, NameOf(about), now)
 		return p, nil
 	})
 }

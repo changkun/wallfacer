@@ -314,9 +314,14 @@ describe('what a component may set by itself', () => {
     expect([...css.matchAll(/\.row:has\([^{]*\{/g)].map(([on]) => on)).toEqual([]);
   });
 
-  it('a step and the file in it are as high as a finger on a phone', () => {
-    const css = read('src/steps/StepRow.vue');
-    for (const pressed of ['summary\\.step__line', '\\.step__file']) expect(css, pressed).toMatch(new RegExp(`\\n${pressed} \\{[^}]*min-height: [^;]*var\\(--touch\\)`));
+  it('a row to press that is no button is as high as a finger on a phone', () => {
+    const pressed = [
+      ['steps/StepRow', 'summary.step__line'], ['steps/StepRow', '.step__file'], ['steps/StepChain', 'summary'], ['chat/AnswerView', '.answer__work > summary'],
+      ['shell/AccountMenu', '.account-row'], ['shell/BranchMenu', '.branch-item'], ['shell/WorkspaceList', '.workspace-pick'],
+    ];
+    const low = pressed.filter(([file, on]) =>
+      !blocksOf(read(`src/${file}.vue`).split('<style scoped>')[1]!).some((r) => r.on === on && /min-height: [^;]*var\(--touch\)/.test(r.does)));
+    expect(low).toEqual([]);
   });
 
   // On a phone a small control is drawn lower than a finger needs, and is pressed around it too.
@@ -381,12 +386,11 @@ describe('what a component may set by itself', () => {
       'AnswerView.vue .answer__why > code',
       'CheckLog.vue .check-log pre',
       'DiffFileView.vue .diff-lines',
-      'FaultShown.vue pre',
       'FollowedOutput.vue .output pre',
       'HookForm.vue .field.mono',
       'LinesField.vue .lines-field > .field',
       'LostComments.vue .lost pre',
-      'OverviewTab.vue .overview__raw, .overview__problem',
+      'OverviewTab.vue .overview__problem',
       'ProgramCommands.vue .programs code',
       'ProgramForm.vue .field.mono',
       'ProgramOffer.vue .offer__row code',
@@ -399,6 +403,7 @@ describe('what a component may set by itself', () => {
       'StepRow.vue .step__line > code',
       'StoryLine.vue .happened__printed',
       'TaskLanding.vue .landing pre',
+      'TaskPrompt.vue .prompt__raw',
       'WorkLine.vue code',
       'WorkspaceHooks.vue .hook.mono, .hook-offer',
       'base.css code, pre, samp',

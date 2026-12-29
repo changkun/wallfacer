@@ -99,12 +99,19 @@ const isAside = (message: Data) => startsAside(message) || message.about === 'fi
 /** A turn of an agent, as the events tell it. */
 export interface TurnSpan { number: number; test: boolean; /** The entry that begins it. */ id: number; at: number; end?: number; endId?: number }
 
+/** The turns in the order in which they began. An agent that is asked again before the task changes its state, such as in a debate, goes on with its turn. */
 export function turnsIn(events: TaskEvent[], steps: Steps = []): TurnSpan[] {
   const turns: TurnSpan[] = [];
+  let first = 0; // of those since the task has changed its state
   for (const e of events) {
+    if (e.event_type === 'state_change') first = turns.length;
     const { phase, label } = data(e);
     if (phase !== 'agent_turn') continue;
-    if (e.event_type === 'span_start') turns.push({ number: turnIn(label), test: isTest(label, steps), id: e.id, at: instant(e.created_at) });
+    if (e.event_type === 'span_start') {
+      const begun = turns.slice(first).find((t) => t.number === turnIn(label));
+      if (begun) begun.end = begun.endId = undefined;
+      else turns.push({ number: turnIn(label), test: isTest(label, steps), id: e.id, at: instant(e.created_at) });
+    }
     const ended = e.event_type === 'span_end' && turns.findLast((t) => t.number === turnIn(label));
     if (ended) [ended.end, ended.endId] = [instant(e.created_at), e.id];
   }
@@ -130,8 +137,8 @@ export function answersOf(events: TaskEvent[], steps: Steps = []): Answer[] {
 /** What the agent has said last about the work itself. */
 export const resultOf = (events: TaskEvent[], steps?: Steps): Answer | undefined => answersOf(events, steps).findLast((a) => !a.test && !a.aside);
 
-/** What Wallfacer itself has told the agent. */
-const TOLD: Record<MessageTopic, string> = {
+/** What Wallfacer itself has told the agent, and the report of a test in the history of older tasks. */
+const TOLD: Record<MessageTopic | 'test', string> = {
   test: 'Test report sent to the agent',
   conflict: 'Agent asked to resolve a conflict',
   check: 'Failed check sent to the agent',
@@ -149,7 +156,7 @@ function received({ from, about, asks, answers }: Data): Pick<Entry, 'text' | 't
   const task = taskOf(sender);
   if (task) return { task, text: asks ? 'Question from' : answers ? 'Answer from' : 'Message from' };
   if (sender.kind !== 'wallfacer') return { text: 'Message to the agent', person: true };
-  return { text: TOLD[text(about) as MessageTopic] ?? 'Message from Wallfacer' };
+  return { text: TOLD[text(about) as keyof typeof TOLD] ?? 'Message from Wallfacer' };
 }
 
 /** What the agent has written to another task. */
@@ -233,13 +240,13 @@ export function entriesOf(events: TaskEvent[]): Entry[] {
 export const stateStart = (events: TaskEvent[]): number => instant(events.findLast((e) => e.event_type === 'state_change')?.created_at);
 
 /** When the agent began what it is doing now, or NaN. */
-export function runStart(events: TaskEvent[]): number {
+function runStart(events: TaskEvent[]): number {
   const start = events.findLast((e) => e.event_type === 'state_change' && data(e).to === 'in_progress');
   return instant(start?.created_at);
 }
 
 /** What goes on before the agent of a run has said anything. */
-export function startOf(events: TaskEvent[]): Now {
+function startOf(events: TaskEvent[]): Now {
   const began = events.findLastIndex((e) => e.event_type === 'state_change' && data(e).to === 'in_progress');
   if (began < 0) return NOT_BEGUN;
   const span = events.slice(began).findLast((e) => (e.event_type === 'span_start' || e.event_type === 'span_end') && ['worktree_setup', 'hook'].includes(text(data(e).phase)));
@@ -248,6 +255,13 @@ export function startOf(events: TaskEvent[]): Now {
     return { what: phase === 'hook' ? `Running ${text(label)}` : 'Setting up the working copy', since: instant(span.created_at) };
   }
   return { ...NOT_BEGUN, since: instant((span ?? events[began]).created_at) };
+}
+
+/** What a task at work is at. Until its agent says something the output ends with the run before. */
+export function nowOf({ status }: Pick<Task, 'status'>, events: TaskEvent[], last: Now): Now {
+  if (status === 'committing') return { what: 'Committing the changes' };
+  const before = last.since !== undefined && last.since < runStart(events);
+  return last === NOT_BEGUN || before ? startOf(events) : last;
 }
 
 /** When an agent stopped the last time, or NaN. */

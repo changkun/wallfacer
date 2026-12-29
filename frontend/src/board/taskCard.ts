@@ -135,7 +135,7 @@ export function useTaskCard(props: TaskCardProps) {
   const menu = computed(() => actions.menu(props.task, offered.value.filter((a) => a !== main.value?.id)));
 
   const KEYS: [ShortcutId, TaskAction[]][] = [
-    ['cardStart', ['start']], ['cardPlan', ['plan']], ['cardDone', ['done']], ['cardTest', ['test']], ['cardRetry', ['resume', 'retry']],
+    ['cardStart', ['start']], ['cardPlan', ['plan']], ['cardDone', ['done']], ['cardRetry', ['resume', 'retry']],
   ];
   function onKeydown(e: KeyboardEvent) {
     const link = e.target as HTMLElement;

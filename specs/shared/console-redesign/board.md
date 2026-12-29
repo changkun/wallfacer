@@ -107,10 +107,10 @@ when the tasks have more than one, the project when there are several, a tag unl
 What the columns are made of is not repeated on their cards. The age is in the tooltip of the card.
 The state is not written on it, because the column says it.
 
-The step that moves the task forward is a button. A waiting task with something open, that is an
-error, a check that has not passed, a requirement without proof or a question, has none for the
-merge: it is in the menu then. A wait for GitHub or for another task shows that alone, as the person is
-not waited for.
+The step that moves the task forward is a button. A waiting task that leaves something open
+(`leavesOpen` in `task/notes.ts`) has none for the merge: a check has not passed, a requirement has
+no proof, or the agent asks something. The merge is in the menu then. A wait for GitHub or for
+another task shows that alone, as the person is not waited for.
 
 The line below the title has the same height whatever it says, so a card at work does not move the
 others. Large cards have all notes, the text, the spec, the cost and how far the base branch has gone

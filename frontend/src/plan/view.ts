@@ -34,3 +34,4 @@ export const STATUSES: Record<StatusFilter, string> = {
 };
 
 export const VALUES: Values<PlanView> = { layout: valuesIn(LAYOUTS), group: valuesIn(GROUPS), order: valuesIn(ORDERS), status: valuesIn(STATUSES), archived: [false, true] };
+

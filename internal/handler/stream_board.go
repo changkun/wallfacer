@@ -153,7 +153,7 @@ func (s *boardStream) sendProjects(ctx context.Context) error {
 }
 
 // taskCounts says how many tasks of a workspace are at work and how many wait for
-// a person. A workspace without either is not mentioned.
+// a person, which one that has failed does as well. A workspace without either is not mentioned.
 //
 //ts:export TaskCounts
 type taskCounts struct {
@@ -181,7 +181,7 @@ func (h *Handler) taskCounts(viewer *store.Principal) []taskCounts {
 		c := taskCounts{
 			Workspace:  open.WorkspaceID,
 			InProgress: open.Store.CountForPrincipal(viewer, store.TaskStatusInProgress, store.TaskStatusCommitting),
-			Waiting:    open.Store.CountForPrincipal(viewer, store.TaskStatusWaiting),
+			Waiting:    open.Store.CountForPrincipal(viewer, store.TaskStatusWaiting, store.TaskStatusFailed),
 		}
 		if c.InProgress+c.Waiting > 0 {
 			counts = append(counts, c)

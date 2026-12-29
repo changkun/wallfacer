@@ -23,6 +23,7 @@ import { useUiStore } from '../stores/ui';
 import DeviceSignInModal from './DeviceSignInModal.vue';
 import { nameOf, standing } from './account';
 import { MENU_PAGES, pageOf } from './nav';
+import PageSign from './PageSign.vue';
 import { useSignIn } from './useSignIn';
 
 defineProps<{ collapsed: boolean }>();
@@ -100,7 +101,7 @@ function leave() {
       <span class="account-title">{{ me ? title : 'Settings' }}</span>
       <span v-if="me" class="account-line">{{ line }}</span>
     </template>
-    <span v-if="newer" class="nav-dot account-news" :title="news" />
+    <PageSign v-if="newer" class="account-news" :sign="{ text: news }" />
     <AppIcon v-if="!collapsed" name="chevron-up" :size="12" />
   </button>
 
@@ -166,7 +167,7 @@ function leave() {
   align-items: center;
   gap: 8px;
   width: 100%;
-  min-height: 28px;
+  min-height: max(28px, var(--touch));
   padding: 0 8px;
   border: none;
   border-radius: var(--r-sm);
@@ -203,6 +204,7 @@ function leave() {
 .account-button--fold > .account-news {
   top: 2px;
   right: 2px;
+  left: auto;
 }
 .account-button > .account-mark {
   margin-left: 0;
@@ -257,7 +259,7 @@ function leave() {
   align-items: center;
   gap: 10px;
   width: 100%;
-  min-height: 34px;
+  min-height: max(34px, var(--touch));
   padding: 0 8px;
   border: none;
   border-radius: var(--r-sm);
@@ -297,9 +299,6 @@ function leave() {
   flex: none;
 }
 @media (max-width: 860px) {
-  .account-button {
-    min-height: 40px;
-  }
   kbd {
     display: none;
   }

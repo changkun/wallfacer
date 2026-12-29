@@ -2,7 +2,6 @@
 // How tasks run: what Wallfacer does by itself, how much at a time, whether the
 // computer stays awake for it, and the instructions it gives its agents.
 import { computed } from 'vue';
-import type { EnvConfig } from '../api/types';
 import AutomationSwitches from '../board/AutomationSwitches.vue';
 import { useAction } from '../ui/action';
 import AppSwitch from '../ui/AppSwitch.vue';
@@ -25,15 +24,7 @@ const whose = computed(() => (workspaces.workspaces.length > 1 ? `Workspace ${wo
 const ui = useUiStore();
 const { env, save } = useEnv();
 
-interface NumberRow { id: keyof EnvConfig; label: string; name?: string; min: number }
-const TASKS: NumberRow = { id: 'max_parallel_tasks', label: 'Parallel tasks', name: 'Parallel tasks per workspace', min: 1 };
-const REVIEW: NumberRow[] = [
-  { id: 'review_forks', label: 'Critics', min: 1 },
-  { id: 'review_rounds', label: 'Rounds', name: 'Maximum rounds', min: 1 },
-  { id: 'review_cost_cap', label: 'Tokens', name: 'Maximum tokens', min: 1 },
-];
 const keeping = useAction((on: boolean) => save({ keep_awake: on }), { failed: 'The setting was not saved.' });
-const saveNumber = (row: NumberRow) => (n: number) => save({ [row.id]: n });
 
 async function titles(limit: number) {
   const { queued, total_without_title: lacking } = await call('POST /tasks/generate-titles', { body: { limit } });
@@ -53,7 +44,7 @@ async function summaries(limit: number) {
   <LoadState :of="env" failed="The settings could not be loaded.">
     <template #default="{ value }">
       <SettingsCard title="Agents">
-        <NumberSetting v-bind="TASKS" :value="value.max_parallel_tasks" :save="saveNumber(TASKS)" />
+        <NumberSetting label="Parallel tasks" name="Parallel tasks per workspace" :min="1" :value="value.max_parallel_tasks" :save="(n) => save({ max_parallel_tasks: n })" />
         <div class="row">
           <span class="row-main"><span class="row-title">Prompts</span></span>
           <span class="row-end"><button type="button" class="btn quiet" aria-label="Edit prompts" @click="ui.showSystemPrompts = true">Edit…</button></span>
@@ -63,12 +54,9 @@ async function summaries(limit: number) {
           <AppSwitch class="row-end" :on="value.keep_awake" label="Prevent sleep" hide-label :busy="keeping.busy()" @change="keeping.run($event)" />
         </div>
         <ChangedSetting
-          v-if="value.max_test_parallel_tasks" label="Parallel tests" :value="count(value.max_test_parallel_tasks)" title="Parallel tests per workspace"
-          :reset="() => save({ max_test_parallel_tasks: 0 })"
+          v-if="value.max_checks" label="Parallel checks" :value="count(value.max_checks)" title="Commands of hooks at the same time, per workspace"
+          :reset="() => save({ max_checks: 0 })"
         />
-      </SettingsCard>
-      <SettingsCard title="Review">
-        <NumberSetting v-for="row in REVIEW" :key="row.id" v-bind="row" :value="Number(value[row.id])" :save="saveNumber(row)" />
       </SettingsCard>
     </template>
   </LoadState>

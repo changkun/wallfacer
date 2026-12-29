@@ -26,7 +26,7 @@ function choose(to: string) {
 </script>
 
 <template>
-  <button ref="button" type="button" class="mark-field" aria-label="Icon" title="Change the icon" :aria-expanded="open" @click="open = !open"><MarkTile v-bind="markOf({ icon }, name || 'Agent')" :size="44" /></button>
+  <button ref="button" type="button" class="mark-field" aria-label="Icon" title="Change the icon" aria-haspopup="true" :aria-expanded="open" @click="open = !open"><MarkTile v-bind="markOf({ icon }, name || 'Agent')" :size="44" /><AppIcon name="chevron-down" :size="13" /></button>
   <Teleport to="body">
     <div v-if="open" ref="panel" class="mark-field__icons" role="group" aria-label="Icons" :style="style">
       <button type="button" class="icon-btn" :class="{ on: !drawn }" aria-label="First letter of the name" title="First letter of the name" :aria-pressed="!drawn" @click="choose('')">{{ (name.trim() || 'A').slice(0, 1).toUpperCase() }}</button>
@@ -37,15 +37,18 @@ function choose(to: string) {
 
 <style scoped>
 .mark-field {
-  display: block;
+  display: flex;
+  align-items: center;
+  gap: 4px;
   padding: 0;
   border: none;
   border-radius: var(--r-lg);
   background: none;
+  color: var(--ink-3);
   cursor: pointer;
 }
 .mark-field:hover {
-  opacity: 0.88;
+  color: var(--ink);
 }
 .mark-field__icons {
   z-index: var(--z-layer);

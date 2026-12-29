@@ -15,6 +15,7 @@ import { enlarged } from '../ui/diagram/enlarged';
 import { useToastStore } from '../ui/toast';
 import { aDrawing } from '../../tests/diagrams';
 import { aWorkspace, FakeSocket, FakeStream, later, openWorkspace, Refusal, serve, settle, show, stores, wordsOf, type Answers } from '../../tests/page';
+import { aTask } from '../../tests/task';
 import AppLayout from './AppLayout.vue';
 import { useLiveTasks } from './useLiveTasks';
 import { usePageTitle } from './usePageTitle';
@@ -251,11 +252,11 @@ describe('the address', () => {
   });
 });
 
-it('the title counts the running tasks and names the page and the workspace', async () => {
+it('the title counts the tasks that wait for the person, and names the page and the workspace', async () => {
   openWorkspace();
   await use(usePageTitle, '/schedule');
   expect(document.title).toBe('Schedule · app · Wallfacer');
-  useTaskStore().replace([task, { ...task, id: 'b' }]);
+  useTaskStore().replace([aTask({ id: 'a', status: 'in_progress' }), aTask({ id: 'b', status: 'waiting' }), aTask({ id: 'c', status: 'failed' })]);
   await settle();
   expect(document.title).toBe('(2) Schedule · app · Wallfacer');
 });

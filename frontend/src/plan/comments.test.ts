@@ -158,6 +158,15 @@ describe('a comment', () => {
     await press('Resolved');
     expect(card()).toBeUndefined();
   });
+  it('those that are resolved come back beside the text each time the column was closed', async () => {
+    threads = [onCart('c1', 'resolved')];
+    await open();
+    for (let i = 0; i < 2; i += 1) {
+      await press('1 resolved');
+      expect(card().textContent).toContain('Resolved');
+      await press('Hide this column');
+    }
+  });
   it('that lost its lines is below the text, also when its spec is gone', async () => {
     threads = [onCart('c1', 'answered', { from: 0, to: 0, lines: 'the old words' }), onCart('c2', 'open', { path: 'specs/gone.md', from: 0, to: 0 }), onCart('c3', 'open', { path: 'specs/b.md', from: 0, to: 0 })];
     await open();
@@ -333,7 +342,9 @@ describe('without room beside the text', () => {
     threads = [onCart('c1', 'resolved')];
     await open({ wide: false });
     expect(document.querySelector('mark')).toBeNull();
+    expect(control('1 resolved').getAttribute('aria-expanded')).toBe('false');
     await press('1 resolved');
+    expect(control('1 resolved').getAttribute('aria-expanded')).toBe('true');
     expect(above(card())).toContain('The cart is emptied.');
     expect(card().textContent).toContain('Reopen');
     await press('1 resolved');

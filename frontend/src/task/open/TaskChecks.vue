@@ -1,34 +1,94 @@
 <script setup lang="ts">
-// Whether the work holds: a line for each thing that was checked, from all who check something.
-import { computed } from 'vue';
-import type { TaskEvent, TaskRecord } from '../../api/types';
+// Whether the work holds, from all who check something. What is open is a line each, with one
+// button that has it put right; everything else is one line that opens.
+import { computed, markRaw } from 'vue';
+import type { TaskRecord } from '../../api/types';
+import { call } from '../../stores/call';
+import { useAction } from '../../ui/action';
+import LoadingLines from '../../ui/LoadingLines.vue';
 import LoadState from '../../ui/LoadState.vue';
+import { questionOf } from '../notes';
 import CheckList from './CheckList.vue';
+import { isOpen, toFix, type Check, type Standing } from './checks';
 import { useHookChecks } from './hookChecks';
 import OpenSection from './OpenSection.vue';
+import { askedIn } from './question';
 import { useRequirementChecks } from './requirementChecks';
-import { useReviewCheck } from './reviewCheck';
-import { useTestCheck } from './testCheck';
+import RunAgain from './RunAgain.vue';
 
-const props = defineProps<{ task: TaskRecord; events: TaskEvent[] }>();
+const props = defineProps<{ task: TaskRecord }>();
+/** The person answers the question of the agent. */
+const emit = defineEmits<{ reply: [] }>();
 
 const task = () => props.task;
-const sources = [useRequirementChecks(task), useHookChecks(task), useTestCheck(task, () => props.events), useReviewCheck(task)];
+const sources = [useRequirementChecks(task), useHookChecks(task)];
 
 /** Nothing can be checked yet, so there are the requirements alone. */
 const ahead = computed(() => props.task.status === 'backlog');
-const title = computed(() => (ahead.value ? 'Requirements' : 'Checks'));
-const checks = computed(() => sources.flatMap((s) => s.checks.value));
-/** What is loaded and has a place until then, or could not be loaded. */
-const missing = computed(() => sources.flatMap(({ of, failed = '', room = () => 0 }) => {
-  const lines = of && of.data.value === undefined ? room() : 0;
-  return of && (lines || of.error.value) ? [{ of, failed, lines }] : [];
-}));
+const waiting = computed(() => props.task.status === 'waiting');
+const title = computed(() => (ahead.value ? 'Requirements' : waiting.value ? 'Open' : 'Checks'));
+
+const ORDER: Standing[] = ['failed', 'unclear', 'running'];
+const all = computed(() => sources.flatMap((s) => s.checks.value));
+const open = computed((): Check[] => {
+  if (ahead.value) return all.value;
+  const name = questionOf(props.task);
+  return [
+    ...(name ? [{ key: 'question', name, text: askedIn(props.task.result)?.question, standing: 'unclear' as const, word: '', asks: true }] : []),
+    ...all.value.filter(isOpen).sort((a, b) => ORDER.indexOf(a.standing!) - ORDER.indexOf(b.standing!)),
+  ];
+});
+
+const COUNTED: Partial<Record<Standing, string>> = { passed: 'passed', shown: 'proven' };
+const list = markRaw(CheckList);
+/** What needs nobody: what has passed, what the agent has proven, and what is not looked at now. */
+const rest = computed((): Check[] => {
+  if (ahead.value) return [];
+  const left = all.value.filter((c) => !isOpen(c)).sort((a, b) => Number(b.standing === 'passed') - Number(a.standing === 'passed'));
+  // One alone says more by its name, in the same room. Its word says how it stands.
+  if (left.length < 2) return left.map((c) => ({ ...c, standing: undefined }));
+  const count = new Map<string, number>();
+  for (const { standing, word } of left) {
+    const what = COUNTED[standing!] ?? word.toLowerCase();
+    count.set(what, (count.get(what) ?? 0) + 1);
+  }
+  return [{ key: 'rest', name: [...count].map(([what, n]) => `${n} ${what}`).join(', '), word: '', opens: { is: list, props: { checks: left, label: 'Checks' } } }];
+});
+
+const failed = computed(() => sources.filter((s) => s.failed && s.of?.error.value));
+/** What is still to come and has its room until then. The lines that are there wait for it, which would move them. */
+const coming = computed(() => sources.flatMap(({ of, room }) => (room && of?.data.value === undefined && !of?.error.value ? [room()] : [])));
+const waits = computed(() => coming.value.some((r) => r.open || r.rest));
+const openLines = computed(() => open.value.length + coming.value.reduce((n, r) => n + r.open + (ahead.value ? r.rest : 0), 0));
+const hasRest = computed(() => !ahead.value && (rest.value.length > 0 || coming.value.some((r) => r.rest)));
+
+const fixing = useAction((checks: readonly Check[]) => call('POST /tasks/{id}/feedback', { id: props.task.id, body: { message: toFix(checks) } }), { failed: 'The message was not sent.' });
+const fixable = computed(() => (waiting.value ? open.value.filter((c) => c.fix) : []));
 </script>
 
 <template>
-  <OpenSection v-if="checks.length || missing.length" :title="title">
-    <div v-for="m in missing" :key="m.failed" :style="{ minHeight: `${m.lines * 37}px` }"><LoadState :of="m.of" :failed="m.failed" :lines="m.lines" /></div>
-    <CheckList v-if="checks.length" :checks="checks" :label="title" :plain="ahead" />
+  <OpenSection v-if="openLines || failed.length" :title="title">
+    <template #tools>
+      <button v-if="fixable.length > 1" type="button" class="btn quiet" title="Send all to the agent" :disabled="fixing.busy()" @click="fixing.run(fixable)">Fix all</button>
+    </template>
+    <LoadState v-for="s in failed" :key="s.failed" :of="s.of!" :failed="s.failed!" />
+    <div v-if="waits && openLines" class="coming" :style="{ '--lines': openLines }"><LoadingLines :lines="openLines" /></div>
+    <CheckList v-else-if="open.length" :checks="open" :label="title" :plain="ahead">
+      <template #step="{ check }">
+        <button v-if="check.asks" type="button" class="btn quiet lead" @click="emit('reply')">Reply</button>
+        <button v-else-if="waiting && check.fix" type="button" class="btn quiet lead" title="Send to the agent" :disabled="fixing.busy()" @click="fixing.run([check])">Fix</button>
+        <RunAgain v-else-if="check.again" class="lead" :again="check.again" />
+      </template>
+    </CheckList>
   </OpenSection>
+  <div v-if="waits && hasRest" class="folded coming"><LoadingLines :lines="1" /></div>
+  <CheckList v-else-if="hasRest" class="folded" :checks="rest" label="Checked" />
 </template>
+
+<style scoped>
+/* As high as the lines will be, with what is between them. */
+.coming {
+  min-height: calc(var(--lines, 1) * (max(36px, var(--touch)) + 1px));
+  overflow: hidden;
+}
+</style>

@@ -2,7 +2,7 @@
 
 An organization can say what it requires of the work in its repositories: how work is merged, who looks at it before, what agents may do alone, and whose models may read the code. An owner writes the rules once, and they hold on the computers of all members.
 
-This needs a [server](plan.md#running-a-server) of your team, and computers that are [connected](plan.md#connecting-to-a-server) to it. Two of the rules are also useful to one person without a server: [changes that a person always looks at](automation.md#files-that-a-person-always-looks-at) and [the record](shipping.md#who-approved-a-change).
+This needs a [server](plan.md#running-a-server) of your team, and computers that are [connected](plan.md#connecting-to-a-server) to it. Two of the rules are also useful to one person without a server: [changes that a person always looks at](automation.md#files-that-need-your-review) and [the record](shipping.md#who-approved-a-change).
 
 ## Writing the rules
 
@@ -15,11 +15,11 @@ Open the page of your organization on the server, then **Rules**. Only owners ca
 | Rule | Choices |
 |---|---|
 | **Merge** | **Pull request**, **By person** in a pull request, or **Push** |
-| **Review** | **Agent**, which is the [review](automation.md#how-a-review-works), or **Person**, somebody else who approves the pull request on GitHub, before the merge |
+| **Review** | **Agent**, which is the [review](workspaces.md#review), or **Person**, somebody else who approves the pull request on GitHub, before the merge |
 | **Files** | A person reviews changes in these files and folders, such as `migrations/` or `*.sql` |
 | **Release** | **Owners** alone. It is about releases with a tag |
 | **Approval** | On or off: whether commits record who approved the work. See [Who approved a change](shipping.md#who-approved-a-change) |
-| **Automation** | **Off**, **Start** for starting tasks, or **No merge** for everything except merging |
+| **Automation** | **Off**, or **Start** for starting tasks and nothing else |
 | **Models** | Claude, OpenAI, Cursor, other providers |
 
 ## Where they hold
@@ -30,7 +30,7 @@ The page **Team** in the [settings of a workspace](workspaces.md#changing-one) l
 
 - **Merge** takes the place of what the workspace has chosen. Your choice is kept, and counts again when the rule is gone. Work that is merged only on your computer still is, since nobody else gets it. A branch other than the main one is not affected.
 - **Another person** is somebody who approves the pull request on GitHub. Until then, Wallfacer does not merge it.
-- **An agent** has to have looked at the work as it is now. What it found is for you to judge.
+- **Agent** means that agents review the work before it is merged, in the way that the workspace has chosen, or one of them when the review is **Off** there. What it found is for you to judge.
 - **Automation** is about the [automation](automation.md) and about [routines](routines.md). A switch that a rule stops says so.
 - **Models**: a task that has chosen another one runs on one that is allowed, and says so. If none of those is connected, no agent starts.
 - **Money** is not limited by a rule. A task can have a [budget](board.md#writing-a-task), and owners see [what members spend](#what-members-spend).

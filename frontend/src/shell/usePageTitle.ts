@@ -1,18 +1,17 @@
 import { computed } from 'vue';
 import { useHead } from '@unhead/vue';
 import { useRoute } from 'vue-router';
-import { useTaskStore } from '../stores/tasks';
 import { useWorkspacesStore } from '../stores/workspaces';
+import { useWorkNow } from '../task/now';
 import { pageOf } from './nav';
 
-/** Titles the browser's tab with the running tasks, the page and the workspace: "(2) Schedule · demo · Wallfacer". */
+/** Titles the browser's tab with the number of the tasks that wait for the person, the page and the workspace: "(2) Schedule · demo · Wallfacer". */
 export function usePageTitle() {
   const route = useRoute();
-  const tasks = useTaskStore();
+  const { needs } = useWorkNow();
   const workspaces = useWorkspacesStore();
   useHead(computed(() => {
-    const running = tasks.counts.running;
     const names = [pageOf(route)?.label, workspaces.activeName, 'Wallfacer'].filter(Boolean).join(' · ');
-    return { title: running > 0 ? `(${running}) ${names}` : names };
+    return { title: needs.value.length ? `(${needs.value.length}) ${names}` : names };
   }));
 }

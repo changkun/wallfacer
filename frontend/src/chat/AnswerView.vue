@@ -127,6 +127,7 @@ const openFile = (file: Inside) => router.push(fileLink(file.path));
   list-style: none;
 }
 .answer__work > summary {
+  min-height: var(--touch);
   cursor: pointer;
 }
 .answer__work > summary::-webkit-details-marker {

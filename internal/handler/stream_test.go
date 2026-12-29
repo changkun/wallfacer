@@ -5,7 +5,6 @@ package handler
 
 import (
 	"context"
-	"errors"
 	"net/http"
 	"net/http/httptest"
 	"os"
@@ -44,16 +43,10 @@ func TestStreamLogs_StoredTurns(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	if err := errors.Join(f.store.UpdateTaskTurns(t.Context(), id, 2), f.store.UpdateTaskTestRun(t.Context(), id, true, "")); err != nil {
-		t.Fatal(err)
-	}
 	logs := func(w http.ResponseWriter, r *http.Request) { f.h.StreamLogs(w, r, id) }
 	for _, tc := range []struct{ target, want string }{
 		{"/logs", "one\ntwo\nthree\n"},
-		{"/logs?phase=impl", "one\ntwo\n"},
-		{"/logs?phase=test", "three\n"},
 		{"/logs?after=1", "two\nthree\n"},
-		{"/logs?after=1&phase=test", "three\n"},
 		{"/logs?after=5", "(no output saved for this task)\n"},
 		{"/logs?last=1000", "one\ntwo\nthree\n"},
 	} {
@@ -170,70 +163,6 @@ func TestStreamLogs_UnknownTask(t *testing.T) {
 	h.StreamLogs(w, req, uuid.New())
 	if w.Code != http.StatusNotFound {
 		t.Errorf("expected 404 for unknown task, got %d", w.Code)
-	}
-}
-
-// TestStreamLogs_PhaseImplQueryParam sends all turns with ?phase=impl
-// when the task was never tested.
-func TestStreamLogs_PhaseImplQueryParam(t *testing.T) {
-	t.Parallel()
-	h := newTestHandler(t)
-	ctx := context.Background()
-	task, _ := h.store.CreateTaskWithOptions(ctx, store.TaskCreateOptions{Prompt: "impl phase test"})
-	_ = h.store.ForceUpdateTaskStatus(ctx, task.ID, store.TaskStatusDone)
-
-	outputsDir := filepath.Join(h.store.DataDir(), task.ID.String(), "outputs")
-	_ = os.MkdirAll(outputsDir, 0755)
-
-	_ = os.WriteFile(filepath.Join(outputsDir, "turn-0001.json"), []byte(`{"turn":1}`), 0644)
-
-	_ = os.WriteFile(filepath.Join(outputsDir, "turn-0002.json"), []byte(`{"turn":2}`), 0644)
-
-	req := httptest.NewRequest(http.MethodGet, "/api/tasks/"+task.ID.String()+"/logs?phase=impl", nil)
-	w := httptest.NewRecorder()
-	h.StreamLogs(w, req, task.ID)
-
-	if w.Code != http.StatusOK {
-		t.Errorf("expected 200 for impl phase with turn files, got %d", w.Code)
-	}
-	body := w.Body.String()
-	if !strings.Contains(body, `"turn":1`) {
-		t.Error("expected turn 1 in impl phase output")
-	}
-	if !strings.Contains(body, `"turn":2`) {
-		t.Error("expected turn 2 in impl phase output")
-	}
-}
-
-// TestStreamLogs_PhaseTestQueryParam sends all turns with ?phase=test
-// when no turn is known as the start of the test.
-func TestStreamLogs_PhaseTestQueryParam(t *testing.T) {
-	t.Parallel()
-	h := newTestHandler(t)
-	ctx := context.Background()
-	task, _ := h.store.CreateTaskWithOptions(ctx, store.TaskCreateOptions{Prompt: "test phase test"})
-	_ = h.store.ForceUpdateTaskStatus(ctx, task.ID, store.TaskStatusDone)
-
-	outputsDir := filepath.Join(h.store.DataDir(), task.ID.String(), "outputs")
-	_ = os.MkdirAll(outputsDir, 0755)
-
-	_ = os.WriteFile(filepath.Join(outputsDir, "turn-0001.json"), []byte(`{"turn":1}`), 0644)
-
-	_ = os.WriteFile(filepath.Join(outputsDir, "turn-0002.json"), []byte(`{"turn":2}`), 0644)
-
-	req := httptest.NewRequest(http.MethodGet, "/api/tasks/"+task.ID.String()+"/logs?phase=test", nil)
-	w := httptest.NewRecorder()
-	h.StreamLogs(w, req, task.ID)
-
-	if w.Code != http.StatusOK {
-		t.Errorf("expected 200 for test phase with turn files, got %d", w.Code)
-	}
-	body := w.Body.String()
-	if !strings.Contains(body, `"turn":1`) {
-		t.Error("expected turn 1 in test phase output (fromTurn=0 means no lower bound)")
-	}
-	if !strings.Contains(body, `"turn":2`) {
-		t.Error("expected turn 2 in test phase output")
 	}
 }
 

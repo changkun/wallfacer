@@ -51,13 +51,14 @@ From top to bottom:
   out.
 - **Search**.
 - **The way of the work**, in its order: Chat, Plan, Board, Shipping. Board and
-  Shipping have the number of what waits for the person there, in gold, as in the bar at the
-  foot of a phone (`shell/waits.ts`). What runs is not counted: it asks nothing. The number is over
-  all of the workspace and without regard to the filter.
+  Shipping have the number of what waits for the person there, in gold (below).
 - **What is at hand** along it: Schedule, Notes, Artifacts, Whiteboard, Agents. No
   group has a heading; the order and the gap say enough.
-- Who is working, and the step they are at. A page that lists the tasks at work, the board
-  or an empty chat, calls `listsWork` (`task/now.ts`), and they are not named here meanwhile.
+- **What runs**: the tasks at work and the chat in which an agent answers. The heading
+  says that they run, so a row has a second line only for more than that: the step they
+  are at, or "Merging". A page that lists the tasks at work, the board or an empty chat, calls
+  `listsWork` (`task/now.ts`), and they are not named here meanwhile. Who is signed in is
+  named once, at the foot.
 - **The menu at the foot** (`AccountMenu.vue`): Settings, Analytics with
   what was spent lately, Docs, the shortcuts, the theme, and the account with its organizations where the server has a sign-in. It is there
   without one, too. It is marked while one of its pages is on screen.
@@ -67,12 +68,19 @@ name in the bar, the title of the browser tab and the search.
 
 Below 860 px the rail is a drawer, which **More** at the foot of the window opens.
 
+**A number at a page is what waits for the person**, on every device. `usePageSigns`
+(`shell/pageSigns.ts`) has it for the rail, folded or not, and for the bar of a phone,
+`PageSign.vue` draws it, and the title of the browser tab begins with it. It comes from
+`needsPerson` (`task/now.ts`), like the lists of Chat and of the search, so it is as many as
+are listed there, over all of the workspace and without regard to the filter. That of Shipping
+has the errors in production too. What runs is not counted: it asks nothing. A dot is something
+new without a number: tasks that have come up.
+
 ## The bar at the foot of a phone
 
 Below 860 px `BottomBar.vue` floats over the end of the page: Chat, Board, Plan, Shipping
 (`PHONE_PAGES` in `nav.ts`) and **More**. More is marked while a page is open that is in the
-drawer only. Board and Shipping have the number of what waits for the person, in gold; new
-tasks are a dot. The top bar has no menu button then, so the navigation is
+drawer only. The numbers and dots are those of the rail. The top bar has no menu button then, so the navigation is
 there once.
 
 **It steps aside for one thing.** A page that shows a single thing calls
@@ -196,7 +204,8 @@ panel opens. Archived chats are not listed, because the server opens none.
 with the text, one that has it at the start of a word, one that has it anywhere, one
 that has all its words, a thing that has the words in its text, and last a name that
 has only the letters in order. That last one counts from four letters on: two or
-three are in order in almost every name.
+three are in order in almost every name. For the same reason a word with up to three
+letters counts only where a word begins (`lib/wordPlace.ts`), for finding and for marking.
 
 **Rows.** A row has an icon, the name and a short context: the state and the age
 of a task, the path of a spec, the section of a page of the docs. A task has the

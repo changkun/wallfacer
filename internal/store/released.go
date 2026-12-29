@@ -156,6 +156,9 @@ func endRun(all []HookRun, run string, end HookEnd) error {
 	if end.Trees != nil {
 		r.Trees = end.Trees
 	}
+	if end.Verdict != nil {
+		r.Problems = end.Verdict.Problems()
+	}
 	return nil
 }
 

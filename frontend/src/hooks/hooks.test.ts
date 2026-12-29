@@ -99,7 +99,7 @@ it('gives a repository a list of its own, which can be empty, and takes it away 
   expect(saved().at(-1)).toEqual({ hooks_of: { '/srv/web': { landing: [{ run: 'npm test' }] } } });
   await press('Repository');
   expect(wordsOf(control(/^web/))).toContain('Own hooks');
-  await press('All repositories');
+  await press('All');
   expect(hooks()).toEqual(['make check']);
 
   await choose('web');
@@ -137,14 +137,14 @@ it('has the hooks for after a merge, whose commands can read secrets', async () 
   await add('After merging');
   await fill(field('Command'), './deploy.sh');
   await press('More options');
-  await fill(field('Environment file'), '~/deploy.env');
+  await fill(field('Environment'), '~/deploy.env');
   await press('Save');
   const deploy = { run: './deploy.sh', variables: '~/deploy.env' };
   expect(saved()).toEqual([{ hooks: { landing: [{ run: 'make check' }], landed: [deploy] } }]);
 
   await press('make check');
   await press('More options');
-  expect(() => field('Environment file')).toThrow(); // an agent would see them
+  expect(() => field('Environment')).toThrow(); // an agent would see them
 });
 
 it('has a new task follow a merge, which has the limits of a task', async () => {

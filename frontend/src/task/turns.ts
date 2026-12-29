@@ -6,17 +6,21 @@ import { instant } from '../lib/format';
 /** What else is used for a task, such as its title, is no turn. */
 const IN_TURNS = ['implementation', 'hook', 'test', 'testing'];
 
-/** What each turn cost, in dollars. since is when the present attempt began; an earlier one has turns with the same numbers. */
-export function costOfTurns(usage: readonly TurnUsageRecord[], since: number): Map<number, number> {
+/** Whether a step is the work of an agent of a hook, which the server names after it. */
+export const isOfHook = (step: Pick<StepRun, 'agent'>) => step.agent.startsWith('hook-');
+
+/**
+ * What each turn cost, in dollars. since is when the present attempt began; an earlier one has turns with the same numbers.
+ * A reviewer has a turn of its own, and in earlier versions had none.
+ */
+export function costOfTurns(usage: readonly TurnUsageRecord[], since: number, steps: TaskRecord['steps'] = []): Map<number, number> {
+  const isTurn = (u: TurnUsageRecord) => !u.sub_agent || IN_TURNS.includes(u.sub_agent) || (u.sub_agent === 'review' && steps.some((s) => s.turn === u.turn && isOfHook(s)));
   const all = new Map<number, number>();
   for (const u of usage) {
-    if (instant(u.timestamp) >= since && (!u.sub_agent || IN_TURNS.includes(u.sub_agent))) all.set(u.turn, (all.get(u.turn) ?? 0) + u.cost_usd);
+    if (instant(u.timestamp) >= since && isTurn(u)) all.set(u.turn, (all.get(u.turn) ?? 0) + u.cost_usd);
   }
   return all;
 }
-
-/** Whether a step is the work of an agent of a hook, which the server names after it. */
-export const isOfHook = (step: Pick<StepRun, 'agent'>) => step.agent.startsWith('hook-');
 
 /** The name of the agent in a turn, where more than one has worked on the task; else ''. Hooks do not count, but have their name. */
 export function agentOfTurn(task: Pick<TaskRecord, 'steps'>, turn: number): string {

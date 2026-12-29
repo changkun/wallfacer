@@ -65,46 +65,30 @@ func TestRecord_SaysWhoAcceptedAndWhatHadLooked(t *testing.T) {
 	for name, c := range map[string]struct {
 		ships shipchoice.Shipping
 		hooks []hooks.Hook
-		looks func(*testing.T, *bench, *store.Task)
+		votes []reply
 		by    store.Trigger
 		says  string
 	}{
 		"by a person": {ships: here, by: store.TriggerUser, says: "Accepted-by: {me}"},
 		"by the automation, tested and reviewed": {
-			ships: push, hooks: []hooks.Hook{{Run: "git status"}, {Run: check, Name: "All"}}, by: store.TriggerAutoSubmit,
-			looks: func(t *testing.T, b *bench, task *store.Task) {
-				if err := b.store.UpdateTaskTestRun(t.Context(), task.ID, false, "pass"); err != nil {
-					t.Fatal(err)
-				}
-				if err := b.store.UpdateTaskReview(t.Context(), b.task(task), 0, "", ""); err != nil {
-					t.Fatal(err)
-				}
-			},
-			says: "Accepted-by: automation\nTested: by an agent, `git status`, `" + check + "`\nReviewed: by agents, no findings",
+			ships: push, hooks: []hooks.Hook{{Run: "git status"}, {Run: check, Name: "All"}, one}, votes: []reply{says(passes)}, by: store.TriggerAutoSubmit,
+			says: "Accepted-by: automation\nTested: `git status`, `" + check + "`\nReviewed: by an agent, passed",
 		},
-		"with what the review has found": {
-			ships: push, by: store.TriggerUser,
-			looks: func(t *testing.T, b *bench, task *store.Task) {
-				if err := b.store.UpdateTaskReview(t.Context(), b.task(task), 2, "it counts twice", ""); err != nil {
-					t.Fatal(err)
-				}
-			},
-			says: "Accepted-by: {me}\nReviewed: by agents, 2 findings",
+		"with a vote that was lost": {
+			ships: push, hooks: []hooks.Hook{{Review: hooks.Consensus, Reviewers: []string{"opus", "opus", "opus"}}}, votes: []reply{says(passes), says(fails), says(passes)}, by: store.TriggerUser,
+			says: "Accepted-by: {me}\nReviewed: by 3 agents, 2 of 3 passed",
 		},
 	} {
 		t.Run(name, func(t *testing.T) {
 			t.Parallel()
 			repo := runner.NewRepo(t)
 			testrepo.Publish(t, repo)
-			b := serverIn(t, recorded(t, c.ships, repo), nil)
+			b := serverIn(t, recorded(t, c.ships, repo), among(reviewers(c.votes...)))
 			b.atLanding(c.hooks...)
 			task := b.addWork("work.txt", "work")
 			wt := task.WorktreePaths[repo]
 			git(t, wt, "commit", "-q", "--amend", "-m", "The first half"+forged)
 			commit(t, wt, "more.txt", "more")
-			if c.looks != nil {
-				c.looks(t, b, task)
-			}
 			if err := b.store.Accept(t.Context(), task.ID, store.Acceptance{By: c.by}); err != nil {
 				t.Fatal(err)
 			}

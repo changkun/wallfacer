@@ -39,7 +39,6 @@
   justify-items: center;
   gap: 4px;
 }
-.app-rail--fold .rail-eyebrow,
 .app-rail--fold .nav-label,
 .app-rail--fold .nav-key {
   display: none;
@@ -60,9 +59,6 @@
   display: flex;
   flex-direction: column;
   gap: 1px;
-}
-.rail-eyebrow {
-  padding: 0 8px 5px;
 }
 .nav-btn {
   display: flex;
@@ -110,109 +106,26 @@
   overflow: hidden;
   text-overflow: ellipsis;
 }
-/* What waits for the person, as in the bar at the foot of a phone. */
-.nav-count {
-  flex: none;
-  box-sizing: border-box;
-  min-width: 16px;
-  margin-left: auto;
-  padding: 0 4px;
-  border-radius: var(--r-sm);
-  background: var(--gold);
-  color: var(--gold-fg);
-  font-size: var(--fs-10);
-  font-weight: var(--fw-medium);
-  font-variant-numeric: tabular-nums;
-  line-height: 16px;
-  text-align: center;
-}
 .nav-key {
   flex: none;
   font-size: var(--fs-10);
   color: var(--ink-3);
 }
-.nav-dot {
-  margin-left: auto;
-  width: 6px;
-  height: 6px;
-  border-radius: 50%;
-  background: var(--accent);
-  flex: none;
-}
 .app-rail--fold .nav-btn {
   justify-content: center;
   padding: 0;
 }
-.app-rail--fold :is(.nav-dot, .nav-count) {
+/* At the upper right of the icon, as in the bar of a phone. */
+.app-rail--fold .page-sign {
   position: absolute;
-  top: 6px;
-  right: 8px;
-  margin: 0;
+  top: 1px;
+  left: calc(50% + 4px);
 }
-/* It has no room for the number, which stays in the tooltip. */
-.app-rail--fold .nav-count {
-  width: 6px;
-  min-width: 0;
-  height: 6px;
-  padding: 0;
-  border-radius: 50%;
-  font-size: 0;
-}
-
-/* who is at work */
-/* It stays in sight above the account, and scrolls when many work at once. */
-.rail-presence {
-  display: flex;
-  flex: none;
-  flex-direction: column;
-  gap: 2px;
+/* what runs: it stays in sight above the account, and scrolls when much runs at once */
+.app-rail > .running {
   max-height: min(224px, 24vh);
   overflow-y: auto;
   overscroll-behavior-y: contain;
-}
-.rail-presence-item {
-  display: flex;
-  flex: none;
-  align-items: flex-start;
-  gap: 8px;
-  min-width: 0;
-  padding: 4px 8px;
-  border-radius: var(--r-sm);
-  color: var(--ink-2);
-  font-size: var(--fs-sm);
-  line-height: 1.35;
-  text-decoration: none;
-}
-a.rail-presence-item:hover {
-  background: var(--bg-hover);
-  color: var(--ink);
-}
-.rail-presence-glyph {
-  margin-top: 1px;
-}
-.rail-presence-logo {
-  margin: 2px 0 0 auto;
-}
-.rail-presence-text {
-  min-width: 0;
-}
-.rail-presence-name,
-.rail-presence-doing {
-  display: block;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-.rail-presence-doing {
-  color: var(--ink-3);
-  font-size: var(--fs-10);
-}
-.app-rail--fold .rail-presence-item {
-  justify-content: center;
-  padding: 8px 0;
-}
-.app-rail--fold :is(.rail-presence-text, .rail-presence-logo) {
-  display: none;
 }
 
 /* foot */

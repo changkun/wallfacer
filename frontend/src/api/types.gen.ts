@@ -269,9 +269,7 @@ export interface AttachedFile {
  */
 export interface AutomationSwitches {
   autoimplement: boolean;
-  autotest: boolean;
   autosubmit: boolean;
-  review: boolean;
   /**
    * Repair sends the agent what the host says about its work: checks that fail, conflicts,
    * and reviews of people who may write to the repository.
@@ -283,6 +281,8 @@ export interface AutomationSwitches {
   issues: boolean;
   /** kept while the switch is off */
   issue_label: string;
+  /** Release is when releases are made of what has passed its checks. */
+  release: ReleaseRhythm;
 }
 
 /** A Fault is why there is no backup. */
@@ -337,8 +337,6 @@ export interface BatchTaskInput {
   model?: string;
   sandbox?: HarnessID;
   sandbox_by_activity?: Record<string, HarnessID>;
-  custom_pass_patterns?: string[];
-  custom_fail_patterns?: string[];
   /** Ref is a name for the task within the batch, for others to depend on. */
   ref?: string;
   /** DependsOnRefs holds references of the batch and IDs of existing tasks. */
@@ -1133,18 +1131,15 @@ export interface EnvConfig {
   cursor_api_key: string;
   /** for work, as [harness.AccountOf] reads it; empty: the first account that is ready */
   model: string;
-  /** for tests; empty: what the task runs on */
-  test_model: string;
+  /** for reviews; empty: the default model */
+  review_model: string;
   /** for titles, summaries and commit messages; empty: [harness.Computer.Small] */
   small_model: string;
   max_parallel_tasks: number;
-  /** absent while it is the default */
-  max_test_parallel_tasks?: number;
+  /** of hooks, at the same time; absent while it is the default */
+  max_checks?: number;
   max_agents: number;
   agent_nice: number;
-  review_forks: number;
-  review_rounds: number;
-  review_cost_cap: number;
   /** whether the computer is kept awake now */
   keep_awake: boolean;
   /** whether wallfacer looks for a newer release of itself */
@@ -1254,6 +1249,14 @@ export interface ExecutionEnvironment {
    */
   chosen?: AgentChoice;
   recorded_at: string;
+}
+
+/** FailedRelease is a release that was not made, with the reason in a sentence. */
+export interface FailedRelease {
+  commit: string;
+  version: string;
+  at: string;
+  reason: string;
 }
 
 /** FailureCategory identifies the root cause of a task failure. */
@@ -1515,11 +1518,29 @@ export interface HeldHooks {
   folder: string;
 }
 
-/** Hook is what happens at a moment: a command runs, or an agent follows an instruction. */
+/**
+ * Hook is what happens at a moment: a command runs, an agent follows an instruction, or other
+ * agents review the work.
+ */
 export interface Hook {
   run?: string;
   /** Ask is an instruction for an agent. Then there is no command. */
   ask?: string;
+  /** Review is how the work is reviewed. It is for [Landing] alone, once in a list. */
+  review?: ReviewMethod;
+  /**
+   * Reviewers has the model of each reviewer. Without a model one runs on what the settings
+   * have for reviews, or on another provider when there are several. Without any reviewers
+   * there are as many as is usual for the method.
+   */
+  reviewers?: string[];
+  /** All has a consensus pass only when all reviewers pass the work, and not most of them. */
+  all?: boolean;
+  /**
+   * Rounds is how often a debate goes from a reviewer to the agent and back at most. 0 is
+   * what is usual.
+   */
+  rounds?: number;
   /**
    * Changes lets the agent change files. It is for an instruction, and not possible at
    * [Landing]: nobody has seen what is about to be published then.
@@ -1588,7 +1609,7 @@ export interface HookFiles {
 }
 
 /** Kind is what a hook is, and so who does it. */
-export type HookKind = 'command' | 'instruction';
+export type HookKind = 'command' | 'instruction' | 'review';
 
 /** Moment is a point in the life of a task at which hooks run. */
 export type HookMoment = 'done' | 'landed' | 'landing' | 'made' | 'released';
@@ -1612,6 +1633,15 @@ export interface HookRun {
    * it ran on, with what it has changed in them when that stays.
    */
   trees: Record<string, string>;
+  /** Method is how the work was reviewed, for a review. */
+  method?: ReviewMethod;
+  /**
+   * Since counts the commits of others that reviewed work was put on afterwards, so that nobody
+   * has reviewed the two together.
+   */
+  since?: number;
+  /** Problems is what stands against reviewed work, see [review.Verdict.Problems]. */
+  problems?: number;
   /**
    * Answers are those of the agents that work in the run, which a command has none of. The
    * output of each is its answer.
@@ -1957,7 +1987,7 @@ export interface Message {
 }
 
 /** MessageTopic is what a message of Wallfacer is about. */
-export type MessageTopic = 'check' | 'conflict' | 'files' | 'handover' | 'test' | 'verdict';
+export type MessageTopic = 'check' | 'conflict' | 'files' | 'handover' | 'verdict';
 
 /**
  * ID is whose models an agent uses, and so whom the person pays for it. A person chooses
@@ -2780,6 +2810,9 @@ export interface ReleaseResult {
   problem?: string;
 }
 
+/** A Rhythm says when releases are made without a person. */
+export type ReleaseRhythm = 'day' | 'merge' | 'off' | 'week';
+
 /** releasedHooks has the runs of the hooks after the releases of a repository, the oldest first. */
 export interface ReleasedHooks {
   runs: HookRun[];
@@ -2859,6 +2892,20 @@ export interface ReviewComment {
   url: string;
 }
 
+/** Fault is something that a reviewer has against the work, in one sentence. */
+export interface ReviewFault {
+  /** from the folder in which the agents of the task start */
+  file?: string;
+  line?: number;
+  says: string;
+  /** Answer is what the agent that did the work has said to it. */
+  answer?: string;
+  state?: ReviewFaultState;
+}
+
+/** State is what came of a fault that was talked about. */
+export type ReviewFaultState = 'agreed' | 'disputed' | 'withdrawn';
+
 /** A Finding is a fault that a change brings. */
 export interface ReviewFinding {
   /** in the repository */
@@ -2873,43 +2920,8 @@ export interface ReviewFinding {
   text: string;
 }
 
-/** reviewFork is one critic fork's ordered rounds. */
-export interface ReviewFork {
-  index: number;
-  rounds: ReviewRound[];
-}
-
-/** ReviewOutcome is what a review of a task's work came to. */
-export type ReviewOutcome = 'attacks' | 'clean' | 'unfinished';
-
-/** reviewRound is one proposer-or-critic turn in a fork's debate. */
-export interface ReviewRound {
-  round: number;
-  /** "critic" | "proposer" */
-  role: string;
-  /** round markdown */
-  body: string;
-  ts: string;
-}
-
-/**
- * reviewRunConfig describes how this task's review run is configured (what the
- * trigger actually does): critic fork count, per-fork round cap, token budget,
- * and which accounts take part.
- */
-export interface ReviewRunConfig {
-  forks: number;
-  max_rounds: number;
-  cost_cap: number;
-  author: string;
-  /** in turns */
-  critics: string[];
-}
-
-/** reviewStarted names the folder that the review writes to. */
-export interface ReviewStarted extends StatusAnswer {
-  state_dir: string;
-}
+/** Method is how other agents review work. */
+export type ReviewMethod = 'consensus' | 'debate' | 'one';
 
 /**
  * ReviewState is what the reviews say together. It is empty when no review is
@@ -2917,35 +2929,30 @@ export interface ReviewStarted extends StatusAnswer {
  */
 export type ReviewState = 'approved' | 'changes_requested' | 'needed';
 
-/** reviewOutcome is the terminal result of a finished run, from end.json. */
-export interface ReviewTally {
-  /** steady-state, max-turn, cost-cap, malformed-output or interrupted */
-  termination: string;
-  /** distinct attacks raised */
-  total_attacks: number;
-  /** open/conceded/rebutted/... */
-  by_status: Record<string, number>;
-  wall_seconds: number;
-  tokens: number;
-}
-
-/**
- * reviewTranscriptResp is the GET …/tasks/{id}/review/transcript body.
- * SessionID is empty when the task had no review. Truncated is set when the
- * transcript could not be read to its end: Forks then holds the rounds read
- * before the failure and later rounds are missing.
- */
-export interface ReviewTranscript {
-  session_id: string;
-  running: boolean;
-  config?: ReviewRunConfig;
-  outcome?: ReviewTally;
-  forks: ReviewFork[];
-  truncated?: boolean;
-}
-
 /** A Verdict is what a review decides. */
 export type ReviewVerdict = 'approve' | 'changes' | 'comment';
+
+/** Vote is what one reviewer has found. */
+export interface ReviewVote {
+  model?: string;
+  /**
+   * Outcome is that the work passes or fails, or that it is not possible to say, because the
+   * reviewer gave no answer.
+   */
+  outcome: HookOutcome;
+  /** Says is why, for a vote that has nothing else to show for it. */
+  says?: string;
+  requirements?: ReviewedRequirement[];
+  faults?: ReviewFault[];
+}
+
+/** Requirement is whether one is met. */
+export interface ReviewedRequirement {
+  says: string;
+  met: boolean;
+  /** it is not met */
+  why?: string;
+}
 
 /** A Role is what a member may do. */
 export type Role = 'member' | 'owner';
@@ -2976,8 +2983,6 @@ export interface Routine {
   /** empty for the default */
   sandbox: HarnessID;
   sandbox_by_activity?: Record<string, HarnessID>;
-  custom_pass_patterns?: string[];
-  custom_fail_patterns?: string[];
   /** that of its tasks as well */
   project?: string;
   tags?: string[];
@@ -3026,7 +3031,7 @@ export interface RoutineTriggered {
  * Alone is what the automation may do without a person. Each value allows what those
  * before it do.
  */
-export type RuleAlone = 'judge' | 'nothing' | 'start';
+export type RuleAlone = 'nothing' | 'start';
 
 /** An Exception is a rule that does not count for a task, because a person has said so. */
 export interface RuleException {
@@ -3111,8 +3116,8 @@ export interface RuntimeStatusResponse {
 /**
  * SandboxActivity identifies which phase of a task a run of an agent belongs to.
  * The routing constants (Implementation through AgentSession) are used for
- * sandbox-per-activity configuration. Test, OversightTest, Review and Note are
- * usage-attribution-only values that appear in UsageBreakdown and turn logs.
+ * sandbox-per-activity configuration. Review and Note are usage-attribution-only
+ * values that appear in UsageBreakdown and turn logs.
  */
 export type SandboxActivity = 'agent-draft' | 'agent-session' | 'commit_message' | 'hook' | 'implementation' | 'note' | 'oversight' | 'oversight-test' | 'pull-review' | 'refinement' | 'review' | 'test' | 'testing' | 'title';
 
@@ -3156,8 +3161,8 @@ export interface ServerSettings {
   models: AccountModels[];
   /** of an agent for which nobody has chosen one, or its account */
   model: string;
-  /** whether reviews run on this computer; not on Windows */
-  review_supported: boolean;
+  /** whether agents can debate the work here; not on Windows */
+  debate_supported: boolean;
   terminal_enabled: boolean;
   agent_session_window_days: number;
   /** whether something is chosen that writes down what is said */
@@ -3505,6 +3510,8 @@ export interface ShippingRelease {
   /** Commits is how many came with it, and Kinds what the newest of them were. */
   commits: number;
   kinds: CommitKind[];
+  /** Automatic is true when it was made without a person. */
+  automatic?: boolean;
 }
 
 /** MoreReleases are releases that the page does not have, the newest first. */
@@ -3556,6 +3563,8 @@ export interface ShippingRepository {
   command: string;
   /** Releasing is true while a release is being made. */
   releasing: boolean;
+  /** FailedRelease is the last one that was to be made without a person and was not, or null. */
+  failed_release: FailedRelease | null;
   /**
    * ByOwners is set when a rule leaves releases to the owners of the organization and the
    * person is none.
@@ -4200,21 +4209,6 @@ export interface Task {
    * A task that is done can go on, and then it lands again.
    */
   merges?: Merge[];
-  /** Test verification fields. */
-  is_test_run?: boolean;
-  /** "pass", "fail", "unknown" (the test gave no answer), or "" (not yet tested) */
-  last_test_result?: string;
-  /** turn count when the test run started (implementation turn boundary) */
-  test_run_start_turn?: number;
-  /** Tested is, by folder, what the test has seen of the target. */
-  tested?: Record<string, Tested>;
-  /**
-   * CustomPassPatterns are user-supplied regex patterns applied to test output
-   * before its verdict line is read. A match on any pattern returns "pass".
-   */
-  custom_pass_patterns?: string[];
-  /** CustomFailPatterns are checked first; a match returns "fail" immediately. */
-  custom_fail_patterns?: string[];
   /**
    * Kind identifies the execution mode (e.g. TaskKindTask, TaskKindRoutine).
    * Empty is a standard implementation task.
@@ -4301,12 +4295,6 @@ export interface Task {
    */
   auto_retry_count?: number;
   /**
-   * TestFailCount tracks the number of consecutive test failures for this task.
-   * Used to cap the auto-resume cycle and prevent infinite test-fail loops.
-   * Reset when the user manually provides feedback or when a test passes.
-   */
-  test_fail_count?: number;
-  /**
    * RoutineIntervalSeconds is the fixed interval between scheduled fires.
    * Zero means the routine is paused. Must be >= 60 when set via the API.
    * A routine has either an interval or a RoutineDaily.
@@ -4340,24 +4328,6 @@ export interface Task {
    * of the workspace.
    */
   routine_spawn_flow?: string;
-  /**
-   * ReviewOutcome is what the last review of the task's work came to; empty
-   * when none has ended since the work last changed.
-   */
-  review_outcome?: ReviewOutcome;
-  /**
-   * ReviewReason says why a review is not finished, in a sentence for the
-   * person who reads the task.
-   */
-  review_reason?: string;
-  /**
-   * ReviewUnresolved is the number of attacks that stand. It is absent unless
-   * the outcome is clean or attacks.
-   */
-  review_unresolved?: number;
-  /** ReviewHeadline is the claim of the most disputed attack that stands. */
-  review_headline?: string;
-  review_session_dir?: string;
 }
 
 /**
@@ -4420,7 +4390,7 @@ export interface TaskCostEntry {
 
 /**
  * taskCounts says how many tasks of a workspace are at work and how many wait for
- * a person. A workspace without either is not mentioned.
+ * a person, which one that has failed does as well. A workspace without either is not mentioned.
  */
 export interface TaskCounts {
   /** its id */
@@ -4604,7 +4574,6 @@ export interface TaskSummary {
   total_turns: number;
   total_cost_usd: number;
   by_activity: Record<string, TaskUsage>;
-  test_result: string;
   phase_count: number;
   failure_category?: FailureCategory;
 }
@@ -4745,17 +4714,6 @@ export interface TeamWorkspaceGone {
   id: string;
 }
 
-/** Tested is what the test of a task has seen of the target in one folder. */
-export interface Tested {
-  /** On is the commit of the target that the tested work was built on. */
-  on: string;
-  /**
-   * Since counts the commits of others that the work was put on afterwards, so
-   * that no test has seen the two together.
-   */
-  since?: number;
-}
-
 /** A Comment is what somebody says in a thread. */
 export interface ThreadComment {
   id: string;
@@ -4878,6 +4836,13 @@ export interface WatcherHealth {
   last_reason?: string;
 }
 
+/** Verdict is what a review has come to. */
+export interface WorkVerdict {
+  outcome: HookOutcome;
+  /** one for each reviewer */
+  votes: ReviewVote[];
+}
+
 /** A Run is one run of a workflow in Actions. */
 export interface WorkflowRun {
   name: string;
@@ -4900,7 +4865,7 @@ export interface Workspace {
   folders: string[];
   dormant: boolean;
   max_parallel?: number;
-  max_test_parallel?: number;
+  max_checks?: number;
   max_turns_alone?: number;
   /**
    * TurnsAlone is the limit that counts: the default when the workspace has none

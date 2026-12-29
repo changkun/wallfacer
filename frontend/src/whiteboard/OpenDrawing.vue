@@ -8,6 +8,7 @@ import { useChatStore } from '../chat/chats';
 import { useChatWindowStore } from '../chat/chatWindow';
 import { useSubject, useSubjectStore } from '../chat/subject';
 import { onReturn, useConnection } from '../lib/connection';
+import { download } from '../lib/download';
 import { instant, plural } from '../lib/format';
 import { getStored, setStored } from '../lib/storage';
 import { PHONE, useMedia } from '../lib/useSize';
@@ -82,10 +83,9 @@ function ask(what: Request, selection: boolean) {
   chat.begin({ text: beginning(what, props.drawing.name, selection) });
 }
 
-function download() {
+function saveFile() {
   const address = URL.createObjectURL(new Blob([canvas.value!.text()], { type: 'application/json' }));
-  const link = Object.assign(document.createElement('a'), { href: address, download: `${props.drawing.name}.excalidraw` });
-  link.click();
+  download(address, `${props.drawing.name}.excalidraw`);
   URL.revokeObjectURL(address);
 }
 
@@ -111,7 +111,7 @@ function act(what: Act) {
   else if (what === 'background') choosesGround.value = true;
   else if (what === 'find') canvas.value?.find();
   else if (what === 'picture') canvas.value?.savePicture();
-  else if (what === 'download') download();
+  else if (what === 'download') saveFile();
   else if (what === 'clear') void clear();
   else void remove();
 }

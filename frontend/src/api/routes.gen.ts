@@ -108,9 +108,9 @@ import type {
   PullReviews,
   PullToReview,
   ReleaseResult,
+  ReleaseRhythm,
   ReleasedHooks,
-  ReviewStarted,
-  ReviewTranscript,
+  ReviewMethod,
   ReviewVerdict,
   Role,
   Routine,
@@ -183,6 +183,7 @@ import type {
   TouchedFile,
   TurnUsageRecord,
   WaitingComputer,
+  WorkVerdict,
   WorkflowRuns,
   Workspace,
   WorkspaceList,
@@ -249,7 +250,7 @@ export interface Routes {
        * distinguishable from an absent key (leave the override unchanged).
        */
       max_parallel?: unknown;
-      max_test_parallel?: unknown;
+      max_checks?: unknown;
       max_turns_alone?: unknown;
       /**
        * ShippingOf replaces the choices of all repositories that differ, and so do HooksOf and
@@ -299,17 +300,16 @@ export interface Routes {
   'GET ': {
     answer: WorkspaceState;
   };
-  /** Set the automation switches of a workspace that the body has (autoimplement, autotest, autosubmit, review, repair, errors, issues with issue_label). */
+  /** Set the automation switches of a workspace that the body has (issues with issue_label, errors, autoimplement, repair, autosubmit, release). */
   'PUT /automation': {
     body: {
       autoimplement?: boolean | null;
-      autotest?: boolean | null;
       autosubmit?: boolean | null;
-      review?: boolean | null;
       repair?: boolean | null;
       errors?: boolean | null;
       issues?: boolean | null;
       issue_label?: string | null;
+      release?: ReleaseRhythm | null;
     };
     answer: AutomationSwitches;
   };
@@ -453,8 +453,6 @@ export interface Routes {
       model?: string | null;
       sandbox?: HarnessID | null;
       sandbox_by_activity?: Record<string, HarnessID> | null;
-      custom_pass_patterns?: string[];
-      custom_fail_patterns?: string[];
       interval_minutes?: number | null;
       daily?: Daily | null;
       title?: string;
@@ -476,8 +474,6 @@ export interface Routes {
       model?: string | null;
       sandbox?: HarnessID | null;
       sandbox_by_activity?: Record<string, HarnessID> | null;
-      custom_pass_patterns?: string[];
-      custom_fail_patterns?: string[];
       title?: string | null;
       prompt?: string | null;
       /** all that its tasks are to get */
@@ -808,15 +804,12 @@ export interface Routes {
       openai_base_url?: string | null;
       cursor_api_key?: string | null;
       model?: string | null;
-      test_model?: string | null;
+      review_model?: string | null;
       small_model?: string | null;
       max_parallel_tasks?: number | null;
-      max_test_parallel_tasks?: number | null;
+      max_checks?: number | null;
       max_agents?: number | null;
       agent_nice?: number | null;
-      review_forks?: number | null;
-      review_rounds?: number | null;
-      review_cost_cap?: number | null;
       terminal_enabled?: boolean | null;
       keep_awake?: boolean | null;
       look_for_updates?: boolean | null;
@@ -1344,8 +1337,6 @@ export interface Routes {
       model?: string | null;
       sandbox?: HarnessID | null;
       sandbox_by_activity?: Record<string, HarnessID> | null;
-      custom_pass_patterns?: string[];
-      custom_fail_patterns?: string[];
       /** what the task is for, or null */
       about?: TaskAbout | null;
       /** where it was proposed, or null */
@@ -1442,8 +1433,6 @@ export interface Routes {
       model?: string | null;
       sandbox?: HarnessID | null;
       sandbox_by_activity?: Record<string, HarnessID> | null;
-      custom_pass_patterns?: string[];
-      custom_fail_patterns?: string[];
       prompt?: string | null;
       /** all that the task is to have */
       files?: string[] | null;
@@ -1589,24 +1578,20 @@ export interface Routes {
   'POST /tasks/{id}/sync': {
     answer: StatusAnswer;
   };
-  /** Trigger the test agent for a task. */
-  'POST /tasks/{id}/test': {
-    body?: {
-      criteria?: string;
+  /** Has other agents review the work of a waiting task by the method in the body. */
+  'POST /tasks/{id}/hooks': {
+    body: {
+      review: ReviewMethod;
     };
     answer: StatusAnswer;
   };
-  /** Runs a hook of a task again: of a waiting one, if it ran when the agent was done, or else if it ran after the work had landed. */
+  /** Runs a hook of a task again: of a waiting one, if it ran when the agent was done or is its review, or else if it ran after the work had landed. */
   'POST /tasks/{id}/hooks/{run}/again': {
     answer: StatusAnswer;
   };
-  /** Trigger adversarial review verification for a task. */
-  'POST /tasks/{id}/review': {
-    answer: ReviewStarted;
-  };
-  /** Read the review verification trajectory (per-fork, per-round transcripts). */
-  'GET /tasks/{id}/review/transcript': {
-    answer: ReviewTranscript;
+  /** What a review of a task has found: the vote of each reviewer, and the faults. */
+  'GET /tasks/{id}/hooks/{run}/verdict': {
+    answer: WorkVerdict;
   };
   /** Read preserved task commits and patches across feedback turns and retries. */
   'GET /tasks/{id}/commits': {
@@ -1632,7 +1617,7 @@ export interface Routes {
   'GET /tasks/{id}/spans': {
     answer: TaskSpans;
   };
-  /** Oversight summary for a task. ?phase=impl (default) or ?phase=test selects the implementation- or test-agent summary. */
+  /** Oversight summary for a task. ?phase=test selects the one of the tests that agents of their own ran in earlier versions. */
   'GET /tasks/{id}/oversight': {
     answer: TaskOversight;
   };

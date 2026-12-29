@@ -12,27 +12,24 @@ import (
 )
 
 type settings struct {
-	APIKey        string `json:"api_key"`
-	OAuthToken    string `json:"oauth_token"`
-	OpenAIAPIKey  string `json:"openai_api_key"`
-	Model         string `json:"model"`
-	MaxAgents     int    `json:"max_agents"`
-	AgentNice     int    `json:"agent_nice"`
-	ReviewForks   int    `json:"review_forks"`
-	ReviewRounds  int    `json:"review_rounds"`
-	ReviewCostCap int    `json:"review_cost_cap"`
+	APIKey       string `json:"api_key"`
+	OAuthToken   string `json:"oauth_token"`
+	OpenAIAPIKey string `json:"openai_api_key"`
+	Model        string `json:"model"`
+	MaxAgents    int    `json:"max_agents"`
+	AgentNice    int    `json:"agent_nice"`
 }
 
-// The settings have the number of tests that run at once only where it is not the usual one,
+// The settings have the number of checks that run at once only where it is not the usual one,
 // and 0 brings that back.
-func TestSettings_AnotherNumberOfTests(t *testing.T) {
+func TestSettings_AnotherNumberOfChecks(t *testing.T) {
 	t.Parallel()
 	a := newAPI(t)
 	for _, step := range []struct{ sent, stored string }{{"", ""}, {"4", "4"}, {"0", ""}, {"2", ""}} {
 		if step.sent != "" {
-			wantReply(t, a.do(http.MethodPut, "/api/env", `{"max_test_parallel_tasks":`+step.sent+`}`), http.StatusNoContent, "")
+			wantReply(t, a.do(http.MethodPut, "/api/env", `{"max_checks":`+step.sent+`}`), http.StatusNoContent, "")
 		}
-		got := decode[map[string]jsontext.Value](t, a.do(http.MethodGet, "/api/env", ""))["max_test_parallel_tasks"]
+		got := decode[map[string]jsontext.Value](t, a.do(http.MethodGet, "/api/env", ""))["max_checks"]
 		if string(got) != step.stored {
 			t.Errorf("after %q the settings have %q, want %q", step.sent, got, step.stored)
 		}
@@ -47,13 +44,10 @@ func TestSettings_NumbersOutOfRangeAreRefused(t *testing.T) {
 		good, bad []string
 		limits    string
 	}{
-		"max_parallel_tasks":      {[]string{"1", "20"}, []string{"0", "-1", "2.7"}, `"min":1`},
-		"max_test_parallel_tasks": {[]string{"1", "3"}, []string{"-1", "1.5"}, `"min":0`},
-		"max_agents":              {[]string{"0", "7"}, []string{"-3"}, `"min":0`},
-		"agent_nice":              {[]string{"-1", "5", "19"}, []string{"-9", "40"}, `"max":19`},
-		"review_forks":            {[]string{"1", "2"}, []string{"0"}, `"min":1`},
-		"review_rounds":           {[]string{"1", "5"}, []string{"-1"}, `"min":1`},
-		"review_cost_cap":         {[]string{"1", "5000"}, []string{"0", "1e12"}, `"min":1`},
+		"max_parallel_tasks": {[]string{"1", "20"}, []string{"0", "-1", "2.7"}, `"min":1`},
+		"max_checks":         {[]string{"1", "3"}, []string{"-1", "1.5"}, `"min":0`},
+		"max_agents":         {[]string{"0", "7"}, []string{"-3"}, `"min":0`},
+		"agent_nice":         {[]string{"-1", "5", "19"}, []string{"-9", "40"}, `"max":19`},
 	} {
 		t.Run(field, func(t *testing.T) {
 			a := newAPI(t)

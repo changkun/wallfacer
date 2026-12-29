@@ -95,7 +95,7 @@ func TestModels_AreChosenInTheSettings(t *testing.T) {
 	t.Parallel()
 	type chosen struct {
 		Model string `json:"model"`
-		Test  string `json:"test_model"`
+		Test  string `json:"review_model"`
 		Small string `json:"small_model"`
 	}
 	a := newAPI(t)
@@ -104,7 +104,7 @@ func TestModels_AreChosenInTheSettings(t *testing.T) {
 	if got, want := settings(), (chosen{"openai", "", "claude"}); got != want {
 		t.Errorf("settings of the file = %+v, want %+v", got, want)
 	}
-	wantReply(t, a.do(http.MethodPut, "/api/env", `{"model":" opus ","test_model":"gpt-5"}`), http.StatusNoContent, "")
+	wantReply(t, a.do(http.MethodPut, "/api/env", `{"model":" opus ","review_model":"gpt-5"}`), http.StatusNoContent, "")
 	if got, want := settings(), (chosen{"opus", "gpt-5", "claude"}); got != want {
 		t.Errorf("settings = %+v, want %+v", got, want)
 	}

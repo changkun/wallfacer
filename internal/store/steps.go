@@ -102,11 +102,3 @@ func (s *Store) KeepConversation(_ context.Context, id uuid.UUID, agent string, 
 		return nil
 	})
 }
-
-// SetTestResult stores what a test in the workflow of a task has found.
-func (s *Store) SetTestResult(_ context.Context, id uuid.UUID, verdict string) error {
-	return s.mutateTask(id, func(t *Task) error {
-		t.LastTestResult = verdict
-		return nil
-	})
-}

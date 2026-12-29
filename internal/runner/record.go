@@ -82,10 +82,6 @@ func (t taskRecord) filesUnchanged(is bool) {
 	t.check("whether files have changed", t.store.SetUnchanged(t.ctx, t.id, is))
 }
 
-func (t taskRecord) setTestResult(verdict string) {
-	t.check("the verdict of a test", t.store.SetTestResult(t.ctx, t.id, verdict))
-}
-
 // setSession stores the conversation, for a turn whose answer is not the result.
 func (t taskRecord) setSession(session string, turns int) {
 	t.check("the session", t.store.UpdateTaskSession(t.ctx, t.id, session, turns))
@@ -93,11 +89,6 @@ func (t taskRecord) setSession(session string, turns int) {
 
 func (t taskRecord) setEnvironment(env store.ExecutionEnvironment) {
 	t.check("the environment", t.store.UpdateTaskEnvironment(t.ctx, t.id, env))
-}
-
-// workChanged stores that nobody has judged the work as it is now.
-func (t taskRecord) workChanged() {
-	t.check("that the work has changed", t.store.WorkChanged(t.ctx, t.id))
 }
 
 // hooksPassed stores that no hook has anything against the work.
@@ -137,17 +128,6 @@ func (t taskRecord) span(phase, label string) (end func()) {
 // landedIn stores what a folder has got of the work.
 func (t taskRecord) landedIn(folder string, got store.LandedCommits) error {
 	return t.store.LandedIn(t.ctx, t.id, folder, got)
-}
-
-// testedOn stores what the work is built on that a test is about to see, by
-// repository.
-func (t taskRecord) testedOn(on map[string]string) {
-	t.check("what the test sees", t.store.SetTestedOn(t.ctx, t.id, on))
-}
-
-// endTest forgets a test and its verdict.
-func (t taskRecord) endTest() {
-	t.check("the end of a test", t.store.UpdateTaskTestRun(t.ctx, t.id, false, ""))
 }
 
 // failsFor stores why the task cannot go on.

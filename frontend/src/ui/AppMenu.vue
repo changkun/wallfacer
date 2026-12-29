@@ -15,6 +15,8 @@ export interface MenuItem<Id extends string = string> {
   mark?: { name: string; icon?: IconName; hue?: string };
   /** A second line: what it does, or why it cannot be used now. */
   hint?: string;
+  /** Its tooltip. */
+  title?: string;
   danger?: boolean;
   disabled?: boolean;
   /** Draws a check mark in front; for a command that switches something. */
@@ -107,7 +109,7 @@ function typeahead(key: string, all: HTMLElement[], at: number): HTMLElement | u
           <button
             type="button" class="app-menu__item" :class="{ 'app-menu__item--danger': item.danger }"
             :role="item.checked === undefined ? 'menuitem' : 'menuitemcheckbox'" :aria-checked="item.checked"
-            :aria-disabled="item.disabled || undefined" tabindex="-1" @click.stop="choose(item)"
+            :aria-disabled="item.disabled || undefined" tabindex="-1" :title="item.title" @click.stop="choose(item)"
           >
             <AppIcon v-if="item.checked !== undefined" name="check" :size="14" :class="{ 'app-menu__off': !item.checked }" />
             <MarkTile v-else-if="item.mark" v-bind="item.mark" :size="18" />

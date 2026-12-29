@@ -16,6 +16,7 @@ import (
 	"slices"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"time"
 
 	"github.com/google/uuid"
@@ -31,7 +32,7 @@ import (
 
 const taskFile = "task.json"
 
-// tasksForm is the form since which a task is stored as it is now.
+// tasksForm is the first form of a task with a number.
 const tasksForm = 1
 
 func (m *migration) hasEarlierTasks() (bool, error) {
@@ -51,7 +52,7 @@ func (m *migration) convertData() error {
 	if err != nil {
 		return err
 	}
-	if was >= tasksForm {
+	if was >= reviewsForm { // the last step that changes tasks
 		return setNumber(m.Data)
 	}
 	tasks, err := m.tasks()
@@ -66,7 +67,14 @@ func (m *migration) convertData() error {
 	each.SetLimit(runtime.GOMAXPROCS(0))
 	for _, dir := range tasks {
 		each.Go(func() error {
-			if err := c.convertTask(dir); err != nil {
+			var err error
+			if was < tasksForm {
+				err = c.convertTask(dir)
+			}
+			if err == nil {
+				err = c.convertReviews(dir)
+			}
+			if err != nil {
 				return fmt.Errorf("task %s: %w", filepath.Base(dir), err)
 			}
 			return nil
@@ -74,6 +82,11 @@ func (m *migration) convertData() error {
 	}
 	if err := each.Wait(); err != nil {
 		return err
+	}
+	if c.tests.Load() {
+		if err := m.keepTester(); err != nil {
+			return err
+		}
 	}
 	return setNumber(m.Data)
 }
@@ -105,6 +118,8 @@ type conversion struct {
 
 	mu       sync.Mutex
 	branches map[string]string // that repositories have checked out
+
+	tests atomic.Bool // a task has the agent that tested work, and no other
 }
 
 func (c *conversion) convertTask(dir string) error {

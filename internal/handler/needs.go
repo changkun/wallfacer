@@ -187,6 +187,7 @@ func (b *Board) needsNow(ctx context.Context, who *store.Principal) map[string]*
 		}
 	}
 	maps.Copy(needs, b.failedAfterwards(tasks))
+	maps.Copy(needs, b.failedReleases())
 	maps.Copy(needs, b.hooksToAllow(held))
 	maps.Copy(needs, b.asksOfTeam())
 	if lands.IsZero() {
@@ -229,14 +230,14 @@ func (b *Board) whyItNeedsPerson(ctx context.Context, t *store.Task) stop {
 	if t.IsPaused(b.record().TurnsAlone()) {
 		return stop{why: fmt.Sprintf("The task had %d turns without you", t.Alone), do: "Send it a message to continue"}
 	}
-	if t.Status != store.TaskStatusWaiting || t.WaitsForHost() || t.WaitsForAnswer() || b.may(rules.Start) && t.IsAsked(b.record().TurnsAlone()) || b.isJudged(t) {
+	if t.Status != store.TaskStatusWaiting || t.WaitsForHost() || t.WaitsForAnswer() || b.may(rules.Start) && t.IsAsked(b.record().TurnsAlone()) {
 		return stop{}
 	}
 	if t.HeldHooks != nil {
 		return stop{why: "The hooks of " + filepath.Base(t.HeldHooks.Folder) + " are not allowed yet"}
 	}
 	hook, held := t.NotPassed()
-	switch ready, _ := b.readyToSubmit(t); {
+	switch ready := b.readyToSubmit(t); {
 	case t.FailureCategory == store.FailureCategorySilent:
 		return stop{why: "The agent did not respond and was stopped", do: "Send it a message to continue"}
 	case t.IsStopped():
@@ -245,8 +246,6 @@ func (b *Board) whyItNeedsPerson(ctx context.Context, t *store.Task) stop {
 		return stop{why: "“" + hook.Name + "” failed", do: "Have the agent fix it, or accept the work"}
 	case held:
 		return stop{why: "“" + hook.Name + "” could not run", do: "Run it again, or review the work yourself"}
-	case ready && b.lacksReview(t, true):
-		return stop{why: "The work is not reviewed yet", do: "Have it reviewed"}
 	case ready && t.Evidence.Nothing:
 		return stop{why: "The changes were not checked", do: "Have the agent check them, or merge the work"}
 	case ready && t.Evidence.NotChecked > 0:
@@ -257,27 +256,12 @@ func (b *Board) whyItNeedsPerson(ctx context.Context, t *store.Task) stop {
 		return stop{why: "The work is ready, but was not merged automatically", do: "Review and merge it", after: endsByItself}
 	case t.Landing != nil && t.Landing.Stop != nil:
 		return stop{why: t.Landing.Stop.Text}
-	case t.ReviewOutcome == store.ReviewAttacks:
-		return stop{why: "The review found problems", do: "Have the agent fix them, or merge the work"}
-	case t.ReviewOutcome == store.ReviewUnfinished:
-		return stop{why: "The review did not finish", do: "Review it again, or review the work yourself"}
-	case t.LastTestResult == "fail":
-		return stop{why: "The test did not pass", do: "Have the agent fix it, or merge the work"}
 	}
 	return answered
 }
 
 // answered is the usual stop: the agent is done with its turn, and nothing is wrong.
 var answered = stop{why: "Waiting for you", do: "Read the agent's answer"}
-
-// isJudged reports whether the work of a waiting task is being tested or reviewed by
-// itself, or will be as soon as there is room.
-func (b *Board) isJudged(t *store.Task) bool {
-	if b.reviewSupersedesTest(t) {
-		return b.isReviewRunning(t.ID) || t.ReviewOutcome == "" && !t.IsOnHost() && !isLeftToPerson(t) && !b.breakers["auto-review"].isOpen()
-	}
-	return b.isReviewRunning(t.ID) || b.AutotestEnabled() && b.needsTest(t) && !b.breakers["auto-test"].isOpen()
-}
 
 // followsFailures reports whether the person wants to know when a branch fails.
 func (b *Board) followsFailures() bool { return b.crier != nil && b.wishes.Get().failing }
@@ -299,7 +283,7 @@ func (b *Board) tellOfFailure(ctx context.Context, folder string, broken brokenB
 		return
 	}
 	about := fmt.Sprintf("%s fails in %s", broken.source.Branch, broken.source.Name)
-	b.crier(ctx, b.noticeAbout(about, "Since “"+broken.note.Subject+"”", "/shipping"))
+	b.crier(ctx, b.noticeAbout(about, "Since “"+broken.note.Subject+"”", pathOfShipping))
 }
 
 // hasJustLanded reports whether the checks of the work of a task may still run on

@@ -22,6 +22,7 @@ import (
 	"latere.ai/x/wallfacer/internal/github"
 	"latere.ai/x/wallfacer/internal/harness"
 	"latere.ai/x/wallfacer/internal/hookfile"
+	"latere.ai/x/wallfacer/internal/hooks"
 	"latere.ai/x/wallfacer/internal/look"
 	"latere.ai/x/wallfacer/internal/pkg/livelog"
 	"latere.ai/x/wallfacer/internal/preview"
@@ -47,6 +48,7 @@ type MockRunner struct {
 
 	// Recorded call arguments (mutex-protected for race-safety).
 	RunBackgroundCalls    []uuid.UUID
+	Reviews               []hooks.Method
 	StopAgentsCalls       []uuid.UUID
 	CleanupWorktreesCalls []uuid.UUID
 	GenerateTitleCalls    []uuid.UUID
@@ -131,9 +133,6 @@ type MockRunner struct {
 	// AnswerFn answers Answer when it is set.
 	AnswerFn func(ctx context.Context, turn runner.AnswerTurn) (runner.Answer, error)
 
-	// ReviewFn answers Review when it is set.
-	ReviewFn func(ctx context.Context, turn runner.ReviewTurn) (runner.ReviewAnswer, error)
-
 	// GenerateAgentSessionTitleFn lets tests stub the task-free agent-session
 	// thread title generation. When nil, the method returns ("", nil).
 	GenerateAgentSessionTitleFn func(ctx context.Context, firstUserMessage string) (string, error)
@@ -163,11 +162,16 @@ func (m *MockRunner) RunBackground(taskID uuid.UUID) {
 	m.mu.Unlock()
 }
 
-// TestBackground records the test as a run, too.
-func (m *MockRunner) TestBackground(taskID uuid.UUID, _ string) { m.RunBackground(taskID) }
-
 // HooksBackground records the hooks as a run, too.
 func (m *MockRunner) HooksBackground(taskID uuid.UUID, _ string) { m.RunBackground(taskID) }
+
+// ReviewBackground records the review as a run, too.
+func (m *MockRunner) ReviewBackground(taskID uuid.UUID, method hooks.Method) {
+	m.mu.Lock()
+	m.Reviews = append(m.Reviews, method)
+	m.mu.Unlock()
+	m.RunBackground(taskID)
+}
 
 // HookFiles returns the Files of a folder, and the FilesAt the commits.
 func (m *MockRunner) HookFiles(_ context.Context, _, folder string, commits ...string) ([]*hookfile.File, error) {
@@ -546,15 +550,6 @@ func (m *MockRunner) AssessDrift(ctx context.Context, folder, specBody string, a
 		return m.AssessDriftFn(ctx, specBody, affects, changedFiles, diff)
 	}
 	return spec.DriftVerdict{}, nil
-}
-
-// Review delegates to ReviewFn when set; otherwise nobody says anything.
-func (m *MockRunner) Review(ctx context.Context, turn runner.ReviewTurn) (runner.ReviewAnswer, error) {
-	m.reads(turn.Folders...)
-	if m.ReviewFn != nil {
-		return m.ReviewFn(ctx, turn)
-	}
-	return runner.ReviewAnswer{}, nil
 }
 
 // CheckAccount delegates to CheckAccountFn when set; otherwise every account works.

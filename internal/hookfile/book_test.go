@@ -8,6 +8,7 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"slices"
 	"testing"
 
 	"latere.ai/x/wallfacer/internal/hookfile"
@@ -171,4 +172,50 @@ func TestBook_At(t *testing.T) {
 	check("a refused file", w, f, f.Folder, "made:ws done:ws landing:ws ", false)
 	must(t, b.Refuse(broken.Folder))
 	check("one that cannot be used, refused", w, broken, broken.Folder, "made:ws done:ws landing:ws ", false)
+}
+
+// Whoever can write to a repository cannot switch the review of the workspace off. Its person can.
+func TestBook_At_TheReviewStays(t *testing.T) {
+	t.Parallel()
+	b := open(t, t.TempDir())
+	review := hooks.Hook{Review: hooks.Consensus, All: true}
+	w := workspace.Workspace{Hooks: hooks.Hooks{hooks.Landing: {{Run: "ws"}, review}}}
+	ran := func(w workspace.Workspace, f *hookfile.File) (list []string) {
+		t.Helper()
+		all, err := b.At(w, f.Folder, f, hooks.Landing)
+		must(t, err)
+		for _, h := range all {
+			list = append(list, h.Run+string(h.Review))
+		}
+		return list
+	}
+	for text, want := range map[string][]string{
+		"hooks: {landing: [{run: file}]}": {"file", "consensus"},
+		"hooks: {landing: []}":            {"consensus"},
+		"hooks: {landing: [{review: debate, rounds: 2, reviewers: [opus]}, {run: file}]}": {"debate", "file"},
+		"hooks: {done: []}": {"ws", "consensus"},
+	} {
+		f := of(t, text)
+		if len(f.Hooks[hooks.Landing]) > 0 {
+			if _, err := b.At(w, f.Folder, f, hooks.Landing); err == nil {
+				t.Errorf("%s runs before it was allowed", text)
+			}
+		}
+		must(t, b.Allow(f))
+		for range 2 { // the list of the file stays as it is
+			if got := ran(w, f); !slices.Equal(got, want) {
+				t.Errorf("%s runs %q, want %q", text, got, want)
+			}
+		}
+		if got := ran(workspace.Workspace{Hooks: w.Hooks, HooksOf: map[string]hooks.Hooks{f.Folder: {hooks.Landing: {}}}}, f); len(got) != 0 {
+			t.Errorf("%s: %q runs although the person has switched it off", text, got)
+		}
+	}
+	f := of(t, "hooks: {landing: [{review: debate, rounds: 2, reviewers: [opus]}]}")
+	if h := f.Hooks[hooks.Landing]; f.Fault != "" || len(h) != 1 || h[0].Rounds != 2 || !slices.Equal(h[0].Reviewers, []string{"opus"}) {
+		t.Errorf("the file is read as %+v, %s", h, f.Fault)
+	}
+	if f := of(t, "hooks: {done: [{review: one}]}"); f.Fault != "neutron.yaml, done, hook 1: Only one review can run, before the merge." {
+		t.Errorf("a review at another moment: %q", f.Fault)
+	}
 }

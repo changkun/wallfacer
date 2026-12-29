@@ -169,7 +169,7 @@ it('sets and edits the start command', async () => {
 });
 
 it('has what nearly nobody changes only where somebody has, with the way back', async () => {
-  let now: Workspace = { ...two, max_test_parallel: 1, max_turns_alone: 0, notes_hidden: true };
+  let now: Workspace = { ...two, max_checks: 1, max_turns_alone: 0, notes_hidden: true };
   useWorkspacesStore().workspaces = [{ ...one }, now];
   const { server } = await settings('workspace', {
     'PUT /api/workspaces/two': (body: Record<string, unknown>) => {
@@ -177,9 +177,9 @@ it('has what nearly nobody changes only where somebody has, with the way back', 
       return now = Object.fromEntries(all) as unknown as Workspace;
     },
   });
-  expect(agents()).toEqual(['Parallel tasks', 'Parallel tests 1 Reset', 'Unattended turns No limit Reset', 'Read notes Off Reset']);
-  for (const name of ['Parallel tests', 'Unattended turns', 'Read notes']) await press(`Reset ${name}`);
-  expect(server.sent('PUT /api/workspaces/two')).toEqual([{ max_test_parallel: null }, { max_turns_alone: null }, { notes_hidden: false }]);
+  expect(agents()).toEqual(['Parallel tasks', 'Parallel checks 1 Reset', 'Unattended turns No limit Reset', 'Read notes Off Reset']);
+  for (const name of ['Parallel checks', 'Unattended turns', 'Read notes']) await press(`Reset ${name}`);
+  expect(server.sent('PUT /api/workspaces/two')).toEqual([{ max_checks: null }, { max_turns_alone: null }, { notes_hidden: false }]);
   expect(agents()).toEqual(['Parallel tasks']);
 });
 

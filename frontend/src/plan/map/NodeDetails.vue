@@ -2,11 +2,11 @@
 // The selected spec or task: its state, what it depends on, and what can be
 // done with it. Mounted for one node at a time.
 import { computed } from 'vue';
-import type { GraphNode, TaskRecord } from '../../api/types';
+import type { TaskRecord } from '../../api/types';
 import { useNow } from '../../lib/useNow';
 import { nextRun, timesText, useRoutineActions } from '../../routines/schedule';
 import { useRulesStore } from '../../rules/rules';
-import type { Spec } from '../../stores/specs';
+import { useSpecStore, type Spec } from '../../stores/specs';
 import { useTaskStore } from '../../stores/tasks';
 import { mainActionFor, useTaskActions, type TaskAction } from '../../task/actions';
 import { loadPulls } from '../../task/pull';
@@ -15,27 +15,31 @@ import AppMenu from '../../ui/AppMenu.vue';
 import AppSwitch from '../../ui/AppSwitch.vue';
 import StateGlyph from '../../ui/StateGlyph.vue';
 import { useResource } from '../../ui/resource';
-import { around, stateOf, type Graph } from './graph';
-import { SPEC_ACTIONS, specActionsOf, useSpecSteps } from './specActions';
+import ChangedCode from '../ChangedCode.vue';
+import { specMenu } from '../specMenu';
+import { useSpecSteps } from '../steps';
+import { around, type Graph, type Node } from './graph';
 
 const props = defineProps<{
-  node: GraphNode;
+  node: Node;
   graph: Graph;
   /** The spec of the node, once the specs are loaded. */
   spec?: Spec;
 }>();
-const emit = defineEmits<{ select: [id: string]; open: []; plan: []; changed: [] }>();
+const emit = defineEmits<{ select: [id: string]; open: []; changed: [] }>();
 
 const tasks = useTaskStore();
 const now = useNow();
 const rules = useRulesStore();
-const state = computed(() => stateOf(props.node.status));
 const links = computed(() => around(props.graph, props.node.id));
 /** What it waits for is named below, unless it is not in the graph. */
 const blockers = computed(() => links.value.some((group) => group.label === 'Blocked by'));
 
-const steps = useSpecSteps();
-const specActions = computed(() => (props.node.kind === 'spec' ? specActionsOf(props.node) : []));
+const specs = useSpecStore();
+const { actions, steps, nextOf } = useSpecSteps();
+const next = computed(() => (props.spec ? nextOf(props.spec) : null));
+const changed = computed(() => (props.spec ? specs.changesOf(props.spec) : undefined));
+const more = computed(() => specMenu(props.spec!, tasks.find(props.spec!.spec.dispatched_task_id ?? ''), actions));
 
 // Archived tasks are in the graph and not among those of the board.
 const task = computed<TaskRecord | null>(() => (props.node.kind === 'task' ? tasks.find(props.node.ref) ?? null : null));
@@ -60,10 +64,12 @@ const shownPulls = computed(() => (pulls.data.value?.some((of) => of.pull_reques
 
 <template>
   <section class="card node">
-    <p class="node__state"><StateGlyph :glyph="state.glyph" :share="state.share" label="" :size="14" /> {{ node.kind === 'spec' ? 'Spec' : node.status === 'routine' ? 'Routine' : 'Task' }}<template v-if="node.status !== 'routine'"> · {{ state.label }}</template><template v-if="node.archived && node.status !== 'archived'">, archived</template></p>
+    <p class="node__state"><StateGlyph :glyph="node.state.glyph" :share="node.state.share" :away="node.archived" label="" :size="14" /> {{ node.kind === 'spec' ? 'Spec' : node.status === 'routine' ? 'Routine' : 'Task' }}<template v-if="node.status !== 'routine'"> · {{ node.state.label }}</template><template v-if="node.archived && node.status !== 'archived'">, archived</template></p>
     <h2 class="node__name">{{ node.label }}</h2>
     <p v-if="task && node.status === 'routine'" class="node__quiet">{{ timesText(task) }}. {{ nextRun(task, now, rules.against('autoimplement')) }}.</p>
     <p v-else-if="graph.blocked.has(node.id) && !blockers" class="node__quiet">Blocked by unfinished work.</p>
+    <p v-if="next?.reason" class="node__quiet">{{ next.reason }}</p>
+    <p v-if="spec && changed" class="node__changed"><ChangedCode :spec="spec" :of="changed" /></p>
     <p v-for="of in shownPulls" :key="of.repository" class="node__quiet">
       <template v-if="of.pull_request">
         <a class="link" :href="of.pull_request.html_url" target="_blank" rel="noopener">Pull request #{{ of.pull_request.number }} <AppIcon name="external" :size="11" /></a>
@@ -75,11 +81,12 @@ const shownPulls = computed(() => (pulls.data.value?.some((of) => of.pull_reques
 
     <div class="node__actions">
       <template v-if="node.kind === 'spec'">
-        <button
-          v-for="(a, i) in specActions" :key="a" type="button" class="btn" :class="i === 0 && (a === 'dispatch' || a === 'validate') ? 'sm' : 'quiet'"
-          :title="SPEC_ACTIONS[a].about" :disabled="!spec || steps.busy()" @click="steps.run(spec!, a)"
-        >{{ SPEC_ACTIONS[a].label }}</button>
+        <template v-if="spec">
+          <button v-if="next?.step" type="button" class="btn sm" :title="steps[next.step].hint" :disabled="actions.busy()" @click="steps[next.step].run(spec)">{{ steps[next.step].label }}</button>
+          <button v-if="next?.other" type="button" class="btn quiet lead" :title="steps[next.other].hint" :disabled="actions.busy()" @click="steps[next.other].run(spec)">{{ steps[next.other].label }}</button>
+        </template>
         <button type="button" class="btn quiet" @click="emit('open')">Open</button>
+        <AppMenu v-if="spec && more.items.length" :items="more.items" label="More actions" button-class="icon-btn sm" :disabled="actions.busy()" @select="more.run" />
       </template>
       <template v-else-if="task">
         <button v-if="main" type="button" class="btn sm" :title="main.title" :disabled="taskActions.busy(task)" @click="act(main.id)">{{ main.label }}</button>
@@ -97,7 +104,7 @@ const shownPulls = computed(() => (pulls.data.value?.some((of) => of.pull_reques
         <dt>{{ group.label }}</dt>
         <dd v-for="n in group.nodes" :key="n.id">
           <button type="button" class="node__link" @click="emit('select', n.id)">
-            <StateGlyph :glyph="stateOf(n.status).glyph" :share="stateOf(n.status).share" :label="stateOf(n.status).label" :size="14" />
+            <StateGlyph :glyph="n.state.glyph" :share="n.state.share" :away="n.archived" :label="n.state.label" :size="14" />
             <span class="node__link-name">{{ n.label }}</span>
           </button>
         </dd>
@@ -132,6 +139,10 @@ const shownPulls = computed(() => (pulls.data.value?.some((of) => of.pull_reques
 }
 p.node__quiet {
   margin-top: 4px;
+}
+/* Its words are on the edge of those above it. */
+.node__changed {
+  margin: 4px 0 0 calc(-1 * var(--beside));
 }
 .node__actions {
   display: flex;

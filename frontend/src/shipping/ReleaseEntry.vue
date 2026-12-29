@@ -32,7 +32,7 @@ const started = computed(() => worst(hooksFact(props.hooks), runsFact(props.runs
       <span class="release__mark"><AppIcon name="tag" :size="14" /></span>
       <button type="button" class="release__tag" :aria-expanded="open" @click="toggle">{{ release.tag }}</button>
       <StateGlyph v-if="started" :glyph="GLYPH_OF[started.dot]" :label="started.text" />
-      <span class="release__size">{{ release.tasks ? plural(release.tasks, 'task') : plural(release.commits, 'commit') }}</span>
+      <span class="release__size">{{ release.tasks ? plural(release.tasks, 'task') : plural(release.commits, 'commit') }}<template v-if="release.automatic">, automatic</template></span>
       <KindBar class="release__kinds" :kinds="release.kinds" :hue-of="hueOf" :share="share" />
       <a v-if="release.url" class="icon-btn sm release__host" :href="release.url" target="_blank" rel="noopener" :aria-label="`${release.tag} on GitHub`"><LogoMark name="github" plain :size="15" /></a>
       <time class="release__when" :title="dateTime(release.at, now)">{{ date(release.at, now) }}</time>

@@ -34,7 +34,7 @@ if (code.value) {
         v-model="code" class="field connect-page__code" type="text" aria-label="Code" aria-describedby="connect-how" placeholder="ABCD-EFGH"
         autocapitalize="characters" autocomplete="one-time-code" spellcheck="false" enterkeyhint="go"
       >
-      <button type="submit" class="btn" :disabled="connecting.busy() || !code.trim()">{{ connecting.busy() ? 'Connecting…' : 'Connect' }}</button>
+      <button type="submit" class="btn lg" :disabled="connecting.busy() || !code.trim()">{{ connecting.busy() ? 'Connecting…' : 'Connect' }}</button>
     </form>
     <p class="connect-page__wrong"><span v-if="connecting.error.value" role="alert">{{ connecting.error.value }}</span></p>
   </main>
@@ -75,10 +75,6 @@ p {
   font-size: 20px;
   text-align: center;
   text-transform: uppercase;
-}
-.connect-page__form .btn {
-  justify-content: center;
-  height: 40px;
 }
 /* What went wrong has its room before. */
 .connect-page__wrong {

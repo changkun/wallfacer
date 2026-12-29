@@ -73,6 +73,8 @@ const shown = computed(() => !to.value || props.as !== 'field' || fieldOf(foot!)
 }
 .at-foot--step > :deep(.btn) {
   width: 100%;
+}
+.at-foot--step :deep(.btn:not(.sm, .quiet)) {
   height: 44px;
 }
 .at-foot:not(.at-foot--there) {

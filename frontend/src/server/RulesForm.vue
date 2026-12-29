@@ -21,7 +21,7 @@ const choices = <T extends string>(names: Record<T, string>, needs: Partial<Reco
 ];
 const LANDS: Record<RuleLand, string> = { pull: 'Pull request', pull_merged: 'By person', push: 'Push' };
 const LOOKS: Record<RuleReview, string> = { agent: 'Agent', person: 'Person' };
-const MAY: Record<RuleAlone, string> = { nothing: 'Off', start: 'Start', judge: 'No merge' };
+const MAY: Record<RuleAlone, string> = { nothing: 'Off', start: 'Start' };
 // Another person sees the change at the host, where there is one to see only with a pull request.
 const lands = () => choices<RuleLand>(LANDS, { push: props.rules.review === 'person' ? 'Another person can only review pull requests' : '' }, { pull_merged: 'In a pull request' });
 const looks = () => choices<RuleReview>(LOOKS, { person: props.rules.land === 'push' ? 'Requires a pull request' : '' });
@@ -30,8 +30,7 @@ const RELEASERS = choices({ owners: 'Owners' });
 const ALONE: Record<RuleAlone | '', string> = {
   '': 'Each workspace uses its own settings.',
   nothing: 'No task starts automatically, including scheduled tasks and routines.',
-  start: 'Starts tasks from the backlog, the schedule and routines, and fixes failures. People test, review and merge.',
-  judge: 'Starts, tests, reviews and syncs tasks. People merge.',
+  start: 'Starts tasks from the backlog, the schedule and routines, and fixes failures. People merge.',
 };
 
 const ACCOUNTS = Object.keys(ACCOUNT) as ModelAccount[];

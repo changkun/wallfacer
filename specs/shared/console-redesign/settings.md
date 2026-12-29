@@ -96,8 +96,8 @@ store.
 A setting that nearly nobody changes is not on a page. Its value is the default, and the
 settings file or the record of the workspace can have another. While one of them has,
 `ChangedSetting.vue` is its row: the name, the value in grey, and **Reset**. So what somebody has
-set before still counts, can be seen, and can be taken back. These are the tests at the same
-time, the models for tests and for titles, the search for a newer version, how long
+set before still counts, can be seen, and can be taken back. These are the checks at the same
+time, the models for reviews and for titles, the search for a newer version, how long
 recordings are kept, and for a workspace the unattended turns and whether agents read the
 notes.
 
@@ -105,9 +105,10 @@ When the settings cannot be loaded, the page says so and shows no values.
 
 ## Execution
 
-Automation (the switches of the board), Agents (tasks at the same time, the system prompts, and whether the computer stays awake),
-Review (critics, rounds, tokens), and the two actions for older tasks, which write missing
-titles and summaries.
+Automation (the switches of the board), Agents (tasks at the same time, the system prompts, and
+whether the computer stays awake), and the two actions for older tasks, which write missing
+titles and summaries. How work is reviewed, and by which models, is set for each workspace with
+its [hooks](../task-hooks.md).
 
 The number of tasks for one workspace is on its page, to which the board leads.
 

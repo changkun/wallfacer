@@ -3,17 +3,19 @@
 import { RouterLink } from 'vue-router';
 import AppIcon from '../ui/AppIcon.vue';
 import type { NavItem } from './nav';
+import { spoken, type PageSign as Sign } from './pageSigns';
+import PageSign from './PageSign.vue';
 
-defineProps<{ item: NavItem; current: boolean; folded: boolean }>();
+defineProps<{ item: NavItem; current: boolean; folded: boolean; sign?: Sign }>();
 </script>
 
 <template>
   <RouterLink
     :to="item.to" class="nav-btn" :class="{ active: current }" :aria-current="current ? 'page' : undefined"
-    :title="folded ? item.label : undefined" :data-nav="item.id"
+    :title="folded ? item.label : undefined" :aria-label="spoken(item.label, sign)" :data-nav="item.id"
   >
     <span class="nav-ico"><AppIcon :name="item.icon" /></span>
     <span class="nav-label">{{ item.label }}</span>
-    <slot />
+    <PageSign v-if="sign" :sign="sign" />
   </RouterLink>
 </template>

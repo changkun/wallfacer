@@ -1,6 +1,5 @@
 <script setup lang="ts">
-// How far the accepted work of the task is, in each of its repositories. Before
-// that, it can be accepted for a pull request.
+// How far the accepted work of the task is, in each of its repositories.
 import { computed } from 'vue';
 import type { TaskRecord } from '../../api/types';
 import type { TaskShipping } from '../../api/types.gen';
@@ -10,7 +9,7 @@ import { call } from '../../stores/call';
 import LoadState from '../../ui/LoadState.vue';
 import { useResource } from '../../ui/resource';
 import { taskName } from '../dependencies';
-import OpenPull from './OpenPull.vue';
+import OpenSection from './OpenSection.vue';
 
 const props = defineProps<{ task: TaskRecord }>();
 
@@ -22,32 +21,18 @@ const shipping = useResource<TaskShipping>(async (signal) => {
 const ways = computed(() => shipping.data.value?.ways ?? []);
 useWhileSeen(() => { if (ways.value.some((w) => w.pull || w.stages.some((s) => s.state === 'runs'))) void shipping.reload(); }, EVERY_MS);
 
+/** Work that has landed is somewhere, which has its room until it is known where. */
+const comes = computed(() => props.task.status === 'done' && !!props.task.branch_name && !!props.task.merges?.length && shipping.loading.value && !shipping.data.value);
+
 // What the agent said last is an answer to what it was sent only when it is done.
 const answer = computed(() => (props.task.status === 'waiting' ? props.task.result ?? '' : ''));
 </script>
 
 <template>
-  <section v-if="ways.length || shipping.error.value">
-    <LoadState :of="shipping" :lines="2" failed="The shipping status could not be loaded.">
-      <template #default>
-        <div v-for="way in ways" :key="way.folder" class="shipping">
-          <h3>{{ ways.length > 1 ? `Shipping ${way.repository}` : 'Shipping' }}</h3>
-          <WorkWay :way="way" :task="{ id: task.id, title: taskName(task) }" :answer="answer" @changed="shipping.reload()" />
-        </div>
-      </template>
-    </LoadState>
-  </section>
-  <OpenPull v-if="shipping.data.value && !ways.some((w) => w.pull || w.commit)" :task="task" />
+  <OpenSection v-if="comes || shipping.error.value" title="Shipping">
+    <LoadState :of="shipping" :lines="2" failed="The shipping status could not be loaded." />
+  </OpenSection>
+  <OpenSection v-for="way in ways" :key="way.folder" :title="ways.length > 1 ? `Shipping ${way.repository}` : 'Shipping'">
+    <WorkWay :way="way" :task="{ id: task.id, title: taskName(task) }" :answer="answer" @changed="shipping.reload()" />
+  </OpenSection>
 </template>
-
-<style scoped>
-.shipping + .shipping {
-  margin-top: 20px;
-}
-h3 {
-  margin: 0 0 4px;
-  color: var(--ink-3);
-  font-size: var(--fs-sm);
-  font-weight: var(--fw-medium);
-}
-</style>

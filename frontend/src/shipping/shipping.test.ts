@@ -80,6 +80,20 @@ test('the page begins with how much is ready to release, in tasks, and the work 
   expect(control('tally on GitHub').getAttribute('href')).toBe('https://github.example/octo/tally');
 });
 
+test('a release that was not made by itself has its reason, and the next one is marked', async () => {
+  const failed = { commit: commit(2), version: 'v0.7.1', at: minutesAgo(5), reason: 'The remote repository did not take the tag, so nothing was released.' };
+  const [last] = aRepository().releases;
+  await open(aPage({ repositories: [
+    aRepository({ folder: '/code/site', name: 'site' }),
+    aRepository({ failed_release: failed, releases: [{ ...last!, automatic: true }, { ...last!, tag: 'v0.6.0' }] }),
+  ] }));
+  expect(textsIn(part('Waiting'))).toBe('v0.7.1 of tally was not released The remote repository did not take the tag, so nothing was released.');
+  expect(heading(), 'the page opens with it').toBe('6 commits since v0.7.0');
+  expect(control('tally on GitHub')).toBeTruthy();
+  await tab('Releases');
+  expect([...part('Releases').querySelectorAll('.release__size')].map(wordsOf)).toEqual(['40 commits, 31 tasks, automatic', '40 commits, 31 tasks']);
+});
+
 test('the heading fits what there is to release', async () => {
   const shown = async (over: Parameters<typeof aRepository>[0]) => {
     document.body.innerHTML = '';
@@ -454,10 +468,10 @@ test('a version has what ran after it here, which can run again', async () => {
   await press(/^npm publish/, part('Hooks'));
   FakeStream.of('/shipping/hooks/1/output').print('no access');
   await expect.poll(() => textsIn(part('Hooks'))).toContain('no access');
-  await press('Run again');
+  await press('Rerun');
   expect(server.sent(AGAIN)).toHaveLength(1);
   expect(checks()).toEqual(['npm publish Running']);
-  expect(() => control('Run again')).toThrow();
+  expect(() => control('Rerun')).toThrow();
 });
 
 test('what runs after a release is followed until it has ended', async () => {

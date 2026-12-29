@@ -37,7 +37,6 @@ export const SHORTCUTS = {
   cardStart: { keys: 's', label: 'Start', where: 'Card' },
   cardDone: { keys: 'd', label: 'Merge', where: 'Card' },
   cardRetry: { keys: 'r', label: 'Retry', where: 'Card' },
-  cardTest: { keys: 't', label: 'Test', where: 'Card' },
   dispatch: { keys: 'd', label: 'Dispatch', where: 'Plan' },
   breakdown: { keys: 'b', label: 'Break down', where: 'Plan' },
   submit: { keys: 'mod+enter', label: 'Submit', where: 'Writing' },

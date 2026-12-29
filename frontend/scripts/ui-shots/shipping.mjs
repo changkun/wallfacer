@@ -55,7 +55,7 @@ const out = [
 ];
 
 const repository = {
-  folder, name: 'tally', branch: 'main', url: HOST, known_at: ago(1), checks: 'passed', failure: null,
+  folder, name: 'tally', branch: 'main', url: HOST, known_at: ago(1), checks: 'passed', failure: null, failed_release: null,
   ...waits(waiting), by_tag: true, releasing: false, next: ['v0.4.1', 'v0.5.0', 'v1.0.0'], releasable: sha('37f0b815'), command: '',
   deployed: [
     { environment: 'preview', commit: sha('37f0b815'), at: ago(80), url: 'https://preview.tally.example', state: 'passed', waits: false },

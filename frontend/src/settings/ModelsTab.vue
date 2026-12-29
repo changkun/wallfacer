@@ -26,7 +26,7 @@ useUnsaved(() => unsaved.value, 'Your changes to the accounts are lost.');
 
 const config = useConfigStore();
 const OTHERS = [
-  { id: 'test_model', label: 'Tests', about: 'By default the model of the task' },
+  { id: 'review_model', label: 'Reviews', about: 'For a single reviewer, or the first of several. By default the default model' },
   { id: 'small_model', label: 'Titles', about: 'Titles, summaries and commit messages. By default a small model of the same account' },
 ] as const;
 const STORES = [

@@ -54,7 +54,7 @@ summary {
   display: flex;
   align-items: center;
   gap: 8px;
-  min-height: 26px;
+  min-height: max(26px, var(--touch));
   padding: 0 6px;
   border-radius: var(--r-sm);
   color: var(--ink-3);

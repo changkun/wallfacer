@@ -8,7 +8,7 @@ import ModelsTab from './ModelsTab.vue';
 
 const ENV = {
   secret_store: 'file', oauth_token: '', api_key: 'sk-a...1234', base_url: '', openai_api_key: '', openai_base_url: '', cursor_api_key: '',
-  model: '', test_model: '', small_model: '',
+  model: '', review_model: '', small_model: '',
 };
 
 const SIGNED_IN: AccountSignIn = { state: 'none', by: 'sign_in', signed_in: true, command: 'claude auth login' };
@@ -82,13 +82,13 @@ it('has one model for all work, which is saved at once', async () => {
   expect(saved()).toEqual([{ model: 'claude-opus-4-6' }, { model: 'claude/a-model-of-mine' }]);
 });
 
-it('has another model for tests and titles only where somebody has chosen one, with the way back', async () => {
-  const { saved } = await open({}, { test_model: 'gpt-5', small_model: 'claude/a-model-of-mine' });
+it('has another model for reviews and titles only where somebody has chosen one, with the way back', async () => {
+  const { saved } = await open({}, { review_model: 'gpt-5', small_model: 'claude/a-model-of-mine' });
   const rows = () => [...document.querySelectorAll('section[aria-label="Models"] .row')].map(textsIn);
-  expect(rows()).toEqual(['Default First connected account', 'Tests GPT-5 Reset', 'Titles a-model-of-mine Reset']);
-  await press('Reset Tests');
+  expect(rows()).toEqual(['Default First connected account', 'Reviews GPT-5 Reset', 'Titles a-model-of-mine Reset']);
+  await press('Reset Reviews');
   await press('Reset Titles');
-  expect(saved()).toEqual([{ test_model: '' }, { small_model: '' }]);
+  expect(saved()).toEqual([{ review_model: '' }, { small_model: '' }]);
   expect(rows()).toEqual(['Default First connected account']);
 });
 

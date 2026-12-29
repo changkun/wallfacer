@@ -19,14 +19,6 @@ var builtins = []Flow{
 		Description: "One agent",
 		Steps:       []Step{{AgentSlug: agents.Implementation.Slug}},
 	},
-	{
-		Slug: "implement-and-check", Name: "Implement and check",
-		Description: "A second agent tests until it passes",
-		Steps: []Step{
-			{AgentSlug: agents.Implementation.Slug},
-			{AgentSlug: agents.Testing.Slug, BackTo: agents.Implementation.Slug, AtMost: usualRounds},
-		},
-	},
 }
 
 // ofAgent begins the name of the flow in which one agent works alone.

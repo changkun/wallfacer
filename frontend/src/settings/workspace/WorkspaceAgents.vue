@@ -26,7 +26,7 @@ const limit = (n: number) => (n ? count(n) : 'No limit');
       label="Parallel tasks" :value="workspace.max_parallel" :min="0" zero="No limit" :fallback="usual"
       :save="(n) => save({ max_parallel: n })" :clear="() => save({ max_parallel: null })"
     />
-    <ChangedSetting v-if="workspace.max_test_parallel !== undefined" label="Parallel tests" :value="limit(workspace.max_test_parallel)" :reset="() => save({ max_test_parallel: null })" />
+    <ChangedSetting v-if="workspace.max_checks !== undefined" label="Parallel checks" :value="limit(workspace.max_checks)" :reset="() => save({ max_checks: null })" />
     <ChangedSetting
       v-if="workspace.max_turns_alone !== undefined" label="Unattended turns" title="Turns in a row before a task waits for you" :value="limit(workspace.max_turns_alone)"
       :reset="() => save({ max_turns_alone: null })"

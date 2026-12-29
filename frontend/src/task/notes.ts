@@ -1,5 +1,5 @@
 // What a card says about its task beyond the column it stands in: why it waits,
-// what came of a test, what went wrong. Each is a few words with a tone; the
+// what came of its checks, what went wrong. Each is a few words with a tone; the
 // details are in the tooltip and in the open task.
 import type { Task, TaskStatus, TaskUsage } from '../api/types';
 import type { HookOutcome, HookRun, LookFile, SenderKind } from '../api/types.gen';
@@ -12,6 +12,7 @@ import { EVIDENCE, FAILURE, LANDING_PROBLEM, labelOf, TASK_STATUS, type Tone } f
 import { isOver } from '../lib/taskStatus';
 import type { TaskPull } from '../shipping/state';
 import type { Dependency } from './dependencies';
+import { lastWords } from './lastWords';
 import { pause, senderName, unreadOf } from './messages';
 import { isOfHook } from './turns';
 
@@ -24,7 +25,7 @@ export interface Note {
   text: string;
   tone: Tone;
   title?: string;
-  /** What a test, a review or the host of the code has said about the work. */
+  /** What a check, a review or the host of the code has said about the work. */
   check?: boolean;
   /** When the task begins, which is a part of its state. */
   start?: boolean;
@@ -32,8 +33,6 @@ export interface Note {
   names?: string[];
   /** It is about the requirements without proof, which a card counts. */
   proof?: boolean;
-  /** Its agent has not come to an end with the work, so there is nothing to accept yet. */
-  unfinished?: boolean;
 }
 
 export interface Around {
@@ -78,28 +77,6 @@ function starts(at: string | undefined, now: number, implement: boolean, idleBy:
   return { start: true, text: 'Missed start', tone: 'warn', title: `Scheduled for ${dateTime(ms, now)}, while Wallfacer was not running` };
 }
 
-/** How many commits of others the work was put on after its test, so that no test has seen the two together. */
-export const sinceTest = (task: Pick<Task, 'tested'>): number => Object.values(task.tested ?? {}).reduce((n, { since = 0 }) => n + since, 0);
-
-function tested(task: Task): Note | null {
-  const since = sinceTest(task);
-  switch (task.last_test_result) {
-    case 'pass': return { text: since ? `Test passed, ${plural(since, 'commit')} since` : 'Test passed', tone: 'ok' };
-    case 'fail': return { text: 'Test failed', tone: 'err' };
-    case 'unknown': return { text: 'Test inconclusive', tone: 'warn' };
-    default: return null;
-  }
-}
-
-function reviewed(task: Task): Note | null {
-  switch (task.review_outcome) {
-    case 'clean': return { text: 'Review passed', tone: 'ok' };
-    case 'attacks': return { text: `Review found ${plural(task.review_unresolved ?? 0, 'problem')}`, tone: 'err', title: task.review_headline };
-    case 'unfinished': return { text: 'Review incomplete', tone: 'warn', title: task.review_reason };
-    default: return null;
-  }
-}
-
 /** The requirements for which its agent shows nothing, or that it shows nothing at all for its changes. */
 function unchecked({ evidence }: Task): Note | null {
   if (evidence?.nothing) return { text: EVIDENCE.none, tone: 'warn', check: true };
@@ -107,33 +84,78 @@ function unchecked({ evidence }: Task): Note | null {
   return n ? { text: `${n} not checked`, tone: 'warn', title: plural(n, 'requirement'), check: true, proof: true } : null;
 }
 
-/** Whether the task waits because its agent was ended in the middle of the work. A test that a person stops is not the work, which was done before. */
-export const isCutOff = (task: Pick<Task, 'status' | 'failure_category' | 'last_test_result'>): boolean =>
-  task.status === 'waiting' && !!task.failure_category && !(task.failure_category === 'stopped' && task.last_test_result);
+/** Whether the task waits because its agent was ended in the middle of the work. A check that a person stops is not the work, which was done before. */
+export const isCutOff = (task: Pick<Task, 'status' | 'failure_category' | 'steps'>): boolean => {
+  const last = task.steps?.at(-1);
+  return task.status === 'waiting' && !!task.failure_category && !(task.failure_category === 'stopped' && last && isOfHook(last));
+};
+
+type Judged = Pick<Task, 'status' | 'failure_category' | 'steps' | 'asked'>;
 
 /**
  * Whether an agent has gone on with the work since a hook has judged it. Once its turn is over the
- * hooks have looked again, unless it was stopped or asks something.
+ * hooks have looked again, unless it was stopped or asks something. A review and the hooks before
+ * the merge look again only when the work is accepted, a review also when a person wants it.
  */
-export function isOutdated(task: Task, run: HookRun): boolean {
-  if (run.moment !== 'done') return false;
+export function isOutdated(task: Judged, run: HookRun): boolean {
   const last = task.steps?.findLast((s) => !isOfHook(s));
-  const works = task.status === 'in_progress' && !task.is_test_run && !last?.outcome;
-  return (works || !!task.asked?.length || isCutOff(task)) && instant(last?.started) > instant(run.ended);
+  const since = instant(last?.started) > instant(run.ended);
+  if (run.kind === 'review' || run.moment === 'landing') return since;
+  const works = task.status === 'in_progress' && !last?.outcome;
+  return run.moment === 'done' && since && (works || !!task.asked?.length || isCutOff(task));
+}
+
+const ended = (task: Judged & Pick<Task, 'hooks'>, outcome: HookOutcome) => !!task.hooks?.some((r) => r.outcome === outcome && (r.moment === 'done' || r.moment === 'landing') && !isOutdated(task, r));
+
+/** Whether a hook or a review has refused the work that waits for the person, as it is now. */
+export const isRefused = (task: Judged & Pick<Task, 'hooks' | 'landing'>): boolean => task.status === 'waiting' && !waitsForHost(task) && ended(task, 'failed');
+
+/** What its agent has asked the person at the end of its work, or ''. */
+export function questionOf(task: Judged & Pick<Task, 'landing' | 'held_hooks' | 'result'>): string {
+  if (task.status !== 'waiting' || waitsForHost(task) || task.asked?.length || task.held_hooks || isCutOff(task)) return '';
+  const last = lastWords(task.result);
+  return last?.asks ? last.text : '';
 }
 
 /**
- * The commands and agents of the workspace that have not passed the work, or have not worked after
- * the merge. A person has named them, often with a sentence, so a name stands in quotation marks.
+ * Whether the work that waits for the person leaves something open: a hook or a review has not
+ * passed it or could not run, a requirement has no proof, or its agent asks something. To
+ * accept it is not the next step then.
+ */
+export const leavesOpen = (task: Judged & Pick<Task, 'hooks' | 'landing' | 'held_hooks' | 'evidence' | 'result'>): boolean => isRefused(task)
+  || (task.status === 'waiting' && !waitsForHost(task) && (ended(task, 'impossible') || !!task.evidence?.nothing || !!task.evidence?.not_checked || !!questionOf(task)));
+
+/**
+ * The commands and agents of the workspace that have not passed the work, with what a review has
+ * found, or those that have not worked after the merge. A person has named them, often with a
+ * sentence, so a name stands in quotation marks, but for that of a review, which is ours.
  */
 function hooked(task: Task, moment: 'done' | 'landed' = 'done'): Note | null {
-  const runs = (task.hooks ?? []).filter((r) => r.moment === moment && !isOutdated(task, r));
+  const runs = (task.hooks ?? []).filter((r) => (r.moment === moment || (moment === 'done' && r.kind === 'review')) && !isOutdated(task, r));
+  const failed = runs.filter((r) => r.outcome === 'failed');
+  if (failed.length === 1 && failed[0].problems) return { text: `${failed[0].name} found ${plural(failed[0].problems, 'problem')}`, tone: 'err', check: true };
+  const isReview = (name: string) => runs.some((r) => r.kind === 'review' && r.name === name);
   const ended = (outcome: HookOutcome) => [...new Set(runs.filter((r) => r.outcome === outcome).map((r) => r.name))];
   const note = (names: string[], how: string, tone: Tone): Note | null => (names.length
-    ? { text: `${names.length > 1 ? plural(names.length, moment === 'done' ? 'check' : 'hook') : `“${names[0]}”`} ${how}`, tone, title: names.length > 1 ? names.join(', ') : undefined, check: true } : null);
+    ? { text: `${names.length > 1 ? plural(names.length, moment === 'done' ? 'check' : 'hook') : isReview(names[0]) ? names[0] : `“${names[0]}”`} ${how}`, tone, title: names.length > 1 ? names.join(', ') : undefined, check: true } : null);
   // Before the merge it is the person who has stopped one.
   return note(ended('failed'), 'failed', 'err') ?? note(ended('impossible'), 'could not run', 'warn') ?? (moment === 'landed' ? note(ended('stopped'), 'was interrupted', 'warn') : null);
 }
+
+/** What its agent has asked the person at the end of its work, or ''. */
+export function questionOf(task: Task): string {
+  if (task.status !== 'waiting' || waitsForHost(task) || task.asked?.length || task.held_hooks || isCutOff(task)) return '';
+  const last = lastWords(task.result);
+  return last?.asks ? last.text : '';
+}
+
+/**
+ * Whether the work that waits for the person leaves something open: a check has not passed it or
+ * could not run, a requirement has no proof, or its agent asks something. To accept it is not the
+ * next step then.
+ */
+export const leavesOpen = (task: Task): boolean => task.status === 'waiting' && !waitsForHost(task)
+  && (task.landing?.stop?.problem === 'check' || !!questionOf(task) || [hooked(task), unchecked(task), tested(task), reviewed(task)].some((n) => n && n.tone !== 'ok'));
 
 /** The hooks of a repository that the person has to allow before the task goes on, or anything follows its merge. */
 const toAllow = ({ held_hooks: held }: Task): Note | null => (held ? { text: 'Hooks to allow', tone: 'warn', title: `From ${HOOK_FILE} of ${basename(held.folder)}` } : null);
@@ -170,7 +192,7 @@ function awaits({ asked }: Task): Note | null {
 
 function paused(task: Task, turnsAlone: number): Note | null {
   const text = pause(task, turnsAlone);
-  return text ? { text, tone: 'warn', title: 'Reply to continue', unfinished: true } : null;
+  return text ? { text, tone: 'warn', title: 'Reply to continue' } : null;
 }
 
 /** What somebody of the organization has written, and the person has not seen. */
@@ -192,7 +214,6 @@ export function notesOf(task: Task, { now, dependencies, way = 'merge', takenBac
       break;
     case 'in_progress':
       if (isStopping(task)) notes.push({ text: 'Stopping', tone: 'run' });
-      else if (task.is_test_run) notes.push({ text: 'Testing', tone: 'run' });
       else if (resolvesConflict(task)) notes.push(conflict(task));
       else if (task.landing) notes.push({ text: AFTERWARDS[way], tone: 'run' });
       break;
@@ -202,7 +223,7 @@ export function notesOf(task: Task, { now, dependencies, way = 'merge', takenBac
     case 'waiting':
       if (task.held_hooks) notes.push(toAllow(task));
       else if (task.landing?.stop) notes.push({ text: LANDING_PROBLEM[task.landing.stop.problem] ?? LANDING_PROBLEM.other, tone: 'err', title: task.landing.stop.text });
-      if (isCutOff(task)) notes.push({ text: labelOf(FAILURE, task.failure_category, FAILURE.unknown), tone: 'warn', unfinished: true });
+      if (isCutOff(task)) notes.push({ text: labelOf(FAILURE, task.failure_category, FAILURE.unknown), tone: 'warn' });
       if (waitsForHost(task) && !pull) notes.push({ text: `Waiting for ${openPulls(task).join(' and ') || 'pull request'}`, tone: 'neutral' });
       if (look.length && !waitsForHost(task)) notes.push({ text: `${plural(look.length, 'file')} to review`, tone: 'warn', title: look.map((f) => f.path).join(', ') });
       notes.push(hooked(task), unchecked(task), awaits(task), paused(task, turnsAlone));
@@ -215,7 +236,6 @@ export function notesOf(task: Task, { now, dependencies, way = 'merge', takenBac
       notes.push({ text: 'Cancelled', tone: 'pub' });
       break;
   }
-  if (task.status !== 'backlog' && task.status !== 'in_progress') notes.push(...[tested(task), reviewed(task)].map((n) => n && { ...n, check: true }));
   notes.push(...unread(task));
   if (pull) {
     const { dot, text } = pull.fact;
@@ -226,9 +246,11 @@ export function notesOf(task: Task, { now, dependencies, way = 'merge', takenBac
 
 /**
  * Those that stand beside the state in the open task: what goes on, and what needs the
- * person. What was checked and what waits by itself have their places below.
+ * person. What was checked, what waits by itself and why the task has failed have their places
+ * below.
  */
-export const besideState = (notes: readonly Note[]): Note[] => notes.filter((n) => n.start || (!n.check && ['run', 'warn', 'err'].includes(n.tone)));
+export const besideState = (notes: readonly Note[], status: TaskStatus): Note[] => notes
+  .filter((n) => n.start || (!n.check && ['run', 'warn', status !== 'failed' && 'err'].includes(n.tone)));
 
 /**
  * The notes as they stand on a card, where the state of the task is said already, by its
