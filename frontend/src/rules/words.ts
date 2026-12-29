@@ -5,7 +5,7 @@ import type { ModelAccount, RuleAlone, RuleLand, RuleName, RuleReview } from '..
 import { ACCOUNT } from '../lib/labels';
 
 /** What follows "Work lands". */
-export const LANDS: Record<RuleLand, string> = { pull: 'with a pull request', pull_merged: 'with a pull request merged by a person', push: 'with a direct push' };
+export const LANDS: Record<RuleLand, string> = { pull: 'by a pull request', pull_merged: 'by a pull request that a person merges', push: 'by a direct push' };
 export const LOOKS: Record<RuleReview, string> = { agent: 'by an agent', person: 'by another person' };
 /** What follows "Automation may". */
 export const MAY: Record<RuleAlone, string> = { nothing: 'do nothing', start: 'start tasks', judge: 'do everything except accept work' };

@@ -36,7 +36,7 @@ it('are written by an owner, and hold with a press', async () => {
   expect(document.body.textContent).not.toContain('Save rules');
   await fill(field('Apply to'), 'github.com/acme/*\n\n  github.com/acme-labs/tool ');
   await fill(field('Except'), 'github.com/acme/playground');
-  await choose('Work lands', 'With a pull request merged by a person');
+  await choose('Work lands', 'By a pull request that a person merges');
   await choose('Review before landing', 'By an agent');
   await choose('Automation may', 'Start tasks');
   await fill(field('Files a person must review'), 'migrations/');
@@ -83,10 +83,10 @@ it('cannot ask for another person where there is no pull request to look at', as
   expect(other().getAttribute('aria-disabled')).toBe('true');
   expect(other().textContent).toContain('Requires a pull request');
   await press('By an agent', document.querySelector('[role=listbox]')!);
-  await choose('Work lands', 'With a pull request');
+  await choose('Work lands', 'By a pull request');
   await choose('Review before landing', 'By another person');
   await press('Work lands');
-  expect(control(/^With a direct push/, document.querySelector('[role=listbox]')!).getAttribute('aria-disabled')).toBe('true');
+  expect(control(/^By a direct push/, document.querySelector('[role=listbox]')!).getAttribute('aria-disabled')).toBe('true');
 });
 
 it('are kept as they were written when the server does not take them, and can be discarded', async () => {
@@ -118,7 +118,7 @@ it('are read by a member, who cannot change them, with their own computers', asy
   const card = document.querySelector('[aria-label="Rules"]')!;
   expect(words()).toContain('Set by an owner for github.com/acme/*, except github.com/acme/playground.');
   expect([...card.querySelectorAll('li')].map(wordsOf)).toEqual([
-    'Work lands with a pull request merged by a person', 'Another person approves work before it lands', 'A person reviews changes in migrations/ or *.sql', 'No automation',
+    'Work lands by a pull request that a person merges', 'Another person approves work before it lands', 'A person reviews changes in migrations/ or *.sql', 'No automation',
     'Only models from Claude and other providers', 'Only owners can release (no exceptions)', 'Commits record who accepted the work',
   ]);
   expect(card.querySelector('input, button, textarea')).toBeNull();

@@ -146,7 +146,7 @@ func TestAccount_AsksTheAgent(t *testing.T) {
 		{"not signed in", runner.AccountCheck{}, errors.New("Invalid API key"), []string{`"works":false`, "Invalid API key"}},
 		{"not installed", runner.AccountCheck{}, fmt.Errorf("launch agent: %w", &harness.NotInstalledError{Program: harness.Program{Command: "claude", Setting: "WALLFACER_HOST_CLAUDE_BINARY"}}),
 			[]string{`"works":false`, "The command claude was not found. Install it, or set WALLFACER_HOST_CLAUDE_BINARY"}},
-		{"too slow", runner.AccountCheck{}, context.DeadlineExceeded, []string{`"works":false`, "no answer within 2 min"}},
+		{"too slow", runner.AccountCheck{}, context.DeadlineExceeded, []string{`"works":false`, "did not respond within 2 min"}},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			a.r.CheckAccountFn = func(_ context.Context, id account.ID, envFile, prompt string) (runner.AccountCheck, error) {

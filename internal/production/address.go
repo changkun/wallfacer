@@ -105,12 +105,12 @@ func (a *address) ask(ctx context.Context) (wrong string, err error) {
 		if _, lookup := errors.AsType[*net.DNSError](err); lookup {
 			return "", problem(NoAnswer, "%w", err)
 		}
-		return "It does not answer from this computer: " + reason(err), nil
+		return "Not reachable from this computer: " + reason(err), nil
 	}
 	_, _ = io.Copy(io.Discard, io.LimitReader(resp.Body, 64<<10)) // what it says does not matter
 	_ = resp.Body.Close()
 	if resp.StatusCode >= http.StatusBadRequest {
-		return fmt.Sprintf("It answers with %d %s", resp.StatusCode, http.StatusText(resp.StatusCode)), nil
+		return fmt.Sprintf("Returned %d %s", resp.StatusCode, http.StatusText(resp.StatusCode)), nil
 	}
 	return "", nil
 }
@@ -118,7 +118,7 @@ func (a *address) ask(ctx context.Context) (wrong string, err error) {
 // reason is the last part of an error, without the address, which stands beside it.
 func reason(err error) string {
 	if timeout, ok := errors.AsType[net.Error](err); ok && timeout.Timeout() {
-		return "no answer within 10 seconds"
+		return "no response within 10 seconds"
 	}
 	if u, ok := errors.AsType[*url.Error](err); ok {
 		err = u.Err

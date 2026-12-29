@@ -143,10 +143,10 @@ test('an error can be put aside, and is among the older ones', async () => {
 test('an address that is down comes before everything else', async () => {
   await open(at({
     sources: [{ source: address, known_at: minutesAgo(1), said: '' }],
-    errors: [anError({ source: 'a1', tasks: [report], fault: { id: 'down-1', title: 'It answers with 502 Bad Gateway', first: minutesAgo(10), url: 'https://tally.example/' } })],
+    errors: [anError({ source: 'a1', tasks: [report], fault: { id: 'down-1', title: 'Returned 502 Bad Gateway', first: minutesAgo(10), url: 'https://tally.example/' } })],
   }));
   const text = on('tally.example is down');
-  expect(text).toContain('It answers with 502 Bad Gateway');
+  expect(text).toContain('Returned 502 Bad Gateway');
   expect(text).toContain('possibly since v0.8.0');
   expect(control('Take back')).toBeTruthy();
   expect(control('Fix it')).toBeTruthy();
@@ -156,7 +156,7 @@ test('says that all is well, and which source does not answer', async () => {
   await open(at({ sources: [{ source: address, known_at: minutesAgo(1), said: '' }, { source: sentry, known_at: minutesAgo(120), problem: 'refused', said: '' }] }));
   await production();
   expect(on('Errors')).toContain('tally.example is up.');
-  expect(on('Errors')).toContain('Sentry, acme: The key is no longer valid. Showing data from 2h ago.');
+  expect(on('Errors')).toContain('Sentry, acme: The auth token is no longer valid. Showing data from 2h ago.');
 });
 
 test('does not say that an address answers when nobody knows', async () => {

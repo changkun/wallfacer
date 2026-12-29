@@ -138,7 +138,7 @@ func TestAnAddressIsDownAfterTwoMisses(t *testing.T) {
 		t.Errorf("after one miss: %+v", s.Faults)
 	}
 	s := o.now(t)
-	if got := titles(s.Faults); !slices.Equal(got, []string{"It answers with 503 Service Unavailable"}) || !s.Faults[0].New {
+	if got := titles(s.Faults); !slices.Equal(got, []string{"Returned 503 Service Unavailable"}) || !s.Faults[0].New {
 		t.Fatalf("after two: %+v", s.Faults)
 	}
 	first := s.Faults[0].ID
@@ -159,7 +159,7 @@ func TestAnAddressIsDownAfterTwoMisses(t *testing.T) {
 	}
 	app.Close()
 	o.now(t)
-	if s = o.now(t); len(s.Faults) != 1 || !strings.HasPrefix(s.Faults[0].Title, "It does not answer from this computer: ") || strings.Contains(s.Faults[0].Title, app.URL) {
+	if s = o.now(t); len(s.Faults) != 1 || !strings.HasPrefix(s.Faults[0].Title, "Not reachable from this computer: ") || strings.Contains(s.Faults[0].Title, app.URL) {
 		t.Errorf("when nothing listens: %+v", s.Faults)
 	}
 }

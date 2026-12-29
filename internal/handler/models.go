@@ -171,7 +171,7 @@ func (h *Handler) TestAccount(w http.ResponseWriter, r *http.Request) {
 	case errors.As(err, &missing):
 		resp.Answer = fmt.Sprintf("The command %s was not found. Install it, or set %s to its path, then try again.", missing.Program.Command, missing.Program.Setting)
 	case err != nil && (errors.Is(err, context.DeadlineExceeded) || ctx.Err() != nil):
-		resp.Answer = fmt.Sprintf("The agent gave no answer within %d min. Check its sign-in and the network, then try again.", minutes)
+		resp.Answer = fmt.Sprintf("The agent did not respond within %d min. Check its sign-in and the network, then try again.", minutes)
 	case err != nil:
 		resp.Answer = err.Error()
 	}

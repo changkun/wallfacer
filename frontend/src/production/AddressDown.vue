@@ -20,7 +20,7 @@ const culprit = computed(() => culpritOf(props.note));
 </script>
 
 <template>
-  <BrokenRow :title="`${nameOf(source)} is down since ${since}`" :label="`${nameOf(source)} is down`">
+  <BrokenRow :title="`${nameOf(source)} has been down since ${since}`" :label="`${nameOf(source)} is down`">
     <p>{{ note.fault.title }}<template v-if="note.since"> · possibly {{ originOf(note) }}</template></p>
     <p v-if="note.repair">Fix: <RouterLink :to="taskLink(note.repair.task.id)">{{ note.repair.task.title }}</RouterLink></p>
     <template #actions>

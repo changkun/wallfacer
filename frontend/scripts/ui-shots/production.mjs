@@ -30,7 +30,7 @@ const older = [
   error('3920', 'Notification permission was denied', { count: 212, people: 90, first: ago(60 * DAY), release: '' }, { since: null }),
   error('4101', 'ResizeObserver loop limit exceeded', { count: 18, people: 11 }, { aside: true }),
 ];
-const down = { ...error('down-1', 'https://tally.example/health does not answer from this computer', { at: [], first: ago(6), last: ago(1), release: '', url: address.address }, { tasks: [thePage, theCopies] }), source: address.id };
+const down = { ...error('down-1', 'Not reachable from this computer: no response within 10 seconds', { at: [], first: ago(6), last: ago(1), release: '', url: address.address }, { tasks: [thePage, theCopies] }), source: address.id };
 
 const PROMPT = `The users of this project have an error in the released version. Find the reason and repair it.
 

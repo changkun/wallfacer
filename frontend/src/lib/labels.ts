@@ -138,9 +138,9 @@ export const PRODUCTION_KIND: Record<ProductionKind, string> = { address: 'URL',
 
 /** Why a source of errors in production could not be read. */
 export const PRODUCTION_PROBLEM: Record<ProductionProblem, string> = {
-  no_answer: 'It cannot be reached from this computer.',
-  refused: 'The key is no longer valid.',
-  not_found: 'The organization or project was not found, or the key has no access to it.',
+  no_answer: 'Not reachable from this computer.',
+  refused: 'The auth token is no longer valid.',
+  not_found: 'The organization or project was not found, or the auth token has no access to it.',
   limited: 'Rate limit reached. Try again later.',
   not_read: 'The response is not a list of errors.',
   failed: 'The command failed.',

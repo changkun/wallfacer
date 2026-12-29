@@ -14,7 +14,7 @@ Open the page of your organization on the server, then **Rules**. Only owners ca
 
 | Rule | Choices |
 |---|---|
-| **Work lands** | With a pull request, with a pull request merged by a person, or with a direct push |
+| **Work lands** | By a pull request, by a pull request that a person merges, or by a direct push |
 | **Review before landing** | By an agent, which is the [review](automation.md#how-a-review-works), or by another person, who approves the pull request on GitHub |
 | **Files a person must review** | Files and folders, such as `migrations/` or `*.sql` |
 | **Only owners can release** | On or off. It is about releases with a tag |

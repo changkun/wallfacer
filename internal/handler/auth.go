@@ -90,7 +90,7 @@ func (h *Handler) SignInStatus(w http.ResponseWriter, r *http.Request) {
 	is := accountSignIn{State: state, Command: program.Program().Command + " " + strings.Join(login.Start, " ")}
 	switch {
 	case errors.Is(failed, programlogin.ErrTooLate):
-		is.Why = "Nobody has signed in within 10 minutes."
+		is.Why = "The sign-in timed out after 10 minutes."
 	case failed != nil:
 		is.Why = "The sign-in was not completed."
 	}

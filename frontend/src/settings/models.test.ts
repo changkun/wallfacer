@@ -366,10 +366,10 @@ it('ends a sign-in that the person does not go on with', async () => {
 
 it('says why a sign-in did not work', async () => {
   await open({
-    'GET /api/auth/claude/status': { state: 'failed', why: 'Nobody has signed in within 10 minutes.', by: 'none', command: 'claude auth login' },
+    'GET /api/auth/claude/status': { state: 'failed', why: 'The sign-in timed out after 10 minutes.', by: 'none', command: 'claude auth login' },
     'POST /api/auth/openai/start': new Refusal(409, 'The program that signs in is not installed.'),
   });
-  expect(alerts()).toEqual(['Nobody has signed in within 10 minutes. Try again.']);
+  expect(alerts()).toEqual(['The sign-in timed out after 10 minutes. Try again.']);
   await press('Sign in again', card('OpenAI'));
   expect(alerts()).toContain('The sign-in did not start. The program that signs in is not installed.');
 });
