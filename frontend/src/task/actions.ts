@@ -24,7 +24,7 @@ import { isCutOff, isStopping } from './notes';
 import { landedIn, takenBackBy } from './takeBack';
 
 export type TaskAction =
-  | 'plan' | 'edit' | 'start' | 'stop' | 'resume' | 'test' | 'review' | 'done' | 'land' | 'sync' | 'retry' | 'archive' | 'unarchive' | 'cancel' | 'delete'
+  | 'plan' | 'edit' | 'start' | 'stop' | 'resume' | 'test' | 'review' | 'done' | 'land' | 'sync' | 'retry' | 'to-backlog' | 'archive' | 'unarchive' | 'cancel' | 'delete'
   | 'restore' | 'take-out' | 'take-back' | 'hand-over' | 'top';
 
 /** What the person has said about an action before it is done. */
@@ -41,7 +41,8 @@ export const TASK_ACTIONS: Record<TaskAction, { label: string; icon: IconName; t
   done: { label: 'Accept', icon: 'check', title: 'Accept the work and merge it' },
   land: { label: 'Bypass rule…', icon: 'shipping', title: 'Accept, and merge by the workspace’s setting instead of the organization’s rule' },
   sync: { label: 'Sync', icon: 'refresh', title: 'Rebase on the base branch' },
-  retry: { label: 'Retry', icon: 'restore', title: 'Move it back to the backlog' },
+  retry: { label: 'Retry', icon: 'restore', title: 'Start an agent on it again' },
+  'to-backlog': { label: 'Move to backlog', icon: 'back', title: 'Edit it before it starts again' },
   archive: { label: 'Archive', icon: 'archive', title: 'Move it to the archive' },
   unarchive: { label: 'Unarchive', icon: 'restore', title: 'Move it back to the board' },
   restore: { label: 'Restore', icon: 'restore', title: 'Restore it from the trash' },
@@ -82,9 +83,9 @@ export function actionsFor(task: State): TaskAction[] {
     in_progress: [!isStopping(task) && 'stop', team, 'cancel', 'delete'],
     committing: [canLeave(task) && 'take-out'],
     waiting: [!waitsForHost(task) && 'done', !waitsForHost(task) && 'land', resume, 'test', !!task.session_id && 'review', copy && 'sync', team, 'cancel', 'delete'],
-    failed: [resume, 'retry', copy && 'sync', team, 'cancel', 'delete'],
-    done: ['archive', undo, 'retry', 'delete'],
-    cancelled: ['retry', 'archive', undo, 'delete'],
+    failed: [resume, 'retry', 'to-backlog', copy && 'sync', team, 'cancel', 'delete'],
+    done: ['archive', undo, 'retry', 'to-backlog', 'delete'],
+    cancelled: ['retry', 'to-backlog', 'archive', undo, 'delete'],
   };
   const main = mainActionFor(task);
   const all = offered[task.status].filter((a) => a !== false);
@@ -95,7 +96,7 @@ export function actionsFor(task: State): TaskAction[] {
 export const STEPS: ReadonlySet<TaskAction> = new Set<TaskAction>(['plan', 'start', 'resume', 'test', 'done', 'retry']);
 
 /** The rare ones and those that destroy something, which an open task keeps in its menu. */
-export const RARE: ReadonlySet<TaskAction> = new Set<TaskAction>(['top', 'sync', 'land', 'hand-over', 'take-back', 'cancel', 'delete']);
+export const RARE: ReadonlySet<TaskAction> = new Set<TaskAction>(['top', 'to-backlog', 'sync', 'land', 'hand-over', 'take-back', 'cancel', 'delete']);
 
 export const menuOf = (ids: readonly TaskAction[]): MenuItem<TaskAction>[] => ids.map((id, i) => ({
   id, label: TASK_ACTIONS[id].label, icon: TASK_ACTIONS[id].icon, danger: TASK_ACTIONS[id].danger,
@@ -137,7 +138,7 @@ export function useTaskActions() {
   async function ask(task: Task, what: TaskAction): Promise<Said | null> {
     const agreed = async (question: Parameters<typeof dialog.confirm>[0]) => (await dialog.confirm(question) ? {} : null);
     switch (what) {
-      case 'start': {
+      case 'start': case 'retry': {
         // One that cannot be looked up counts as open, and the person decides.
         await Promise.all((task.depends_on ?? []).map((id) => tasks.load(id).catch(() => null)));
         const open = waitsFor(task).filter((d) => d.state !== 'done');
@@ -216,8 +217,9 @@ export function useTaskActions() {
         ui.handOverTaskId = task.id;
         return undefined;
       case 'restore': return shown(task, { deleted: false });
-      case 'start': return shown(task, { status: 'in_progress' });
-      case 'retry': return shown(task, { status: 'backlog' });
+      // One that is over goes back to the backlog, and starts from there.
+      case 'start': case 'retry': return shown(task, { status: 'in_progress' });
+      case 'to-backlog': return shown(task, { status: 'backlog' });
       case 'cancel': return shown(task, { status: 'cancelled' });
       case 'archive': return shown(task, { archived: true });
       case 'unarchive': return shown(task, { archived: false });
@@ -239,7 +241,10 @@ export function useTaskActions() {
       default: return call(`POST /tasks/{id}/${what}`, { id: task.id });
     }
   };
-  const options = { failed: 'The task was not changed.', key: (task: Task) => task.id };
+  const options = {
+    failed: (_: Task, what: TaskAction) => (what === 'start' || what === 'retry' ? 'The task was not started.' : 'The task was not changed.'),
+    key: (task: Task) => task.id,
+  };
   // What takes the task out of sight says where it went, and can be taken back.
   const away = useAction(perform, {
     ...options,

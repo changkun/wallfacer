@@ -101,9 +101,9 @@ A card shows the next step as a button and the rest in its menu. The open task a
 | in progress | **Stop**, **Cancel**, **Delete** |
 | waiting | **Accept**, **Resume**, **Test**, **Review**, **Sync**, **Cancel**, **Delete** |
 | merging | **Remove from queue** |
-| failed | **Resume**, **Retry**, **Sync**, **Cancel**, **Delete** |
-| done | **Archive**, **Retry**, **Delete** |
-| cancelled | **Retry**, **Archive**, **Delete** |
+| failed | **Resume**, **Retry**, **Move to backlog**, **Sync**, **Cancel**, **Delete** |
+| done | **Archive**, **Retry**, **Move to backlog**, **Delete** |
+| cancelled | **Retry**, **Move to backlog**, **Archive**, **Delete** |
 | archived | **Unarchive**, **Delete** |
 
 - **Accept** accepts the work, so that it goes onto its branch; see [Merging](#merging).
@@ -113,7 +113,8 @@ A card shows the next step as a button and the rest in its menu. The open task a
 - **Test** lets another agent check the result. You can say what it should look at.
 - **Review** lets agents argue about the result; see [below](#test-and-review).
 - **Sync** rebases the working copy on the base branch and merges nothing.
-- **Retry** puts the task back in the backlog.
+- **Retry** starts an agent on the task again. If as many tasks run as the limit allows, it goes to the backlog.
+- **Move to backlog** puts the task back without starting it, so that you can edit it first.
 - **Cancel** ends the task and throws its changes away. The history stays.
 
 **Resume** and **Review** need a session of the agent, **Sync** a working copy; without one they are not offered.
