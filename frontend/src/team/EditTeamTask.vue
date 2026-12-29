@@ -3,7 +3,6 @@
 // somebody else has changed it meanwhile, their text is shown before it is replaced.
 import { computed, ref } from 'vue';
 import type { BoardTaskDetail, BoardText } from '../api/types';
-import { PHONE, useMedia } from '../lib/useSize';
 import { useAction } from '../ui/action';
 import AppDialog from '../ui/AppDialog.vue';
 import { useDialogStore } from '../ui/dialog';
@@ -19,7 +18,6 @@ const props = defineProps<{
 }>();
 const emit = defineEmits<{ close: [] }>();
 const dialog = useDialogStore();
-const phone = useMedia(PHONE);
 
 const copyOf = ({ title, text, criteria, project, tags, needs, files }: BoardText): BoardText => (
   { title, text, criteria, project, tags: [...tags], needs: [...needs], files: [...files] });
@@ -44,19 +42,15 @@ const mayLeave = () => !changed.value || dialog.discard('Your changes to this ta
 </script>
 
 <template>
-  <AppDialog open title="Edit task" size="wide" sheet :before-close="mayLeave" :initial-focus="() => fields?.element()" @close="emit('close')">
+  <AppDialog open title="Edit task" size="wide" sheet paper :before-close="mayLeave" :initial-focus="() => fields?.element()" @close="emit('close')">
     <div v-if="overtaken" class="edit-team-task__theirs" role="status">
       <strong>{{ titleOf(board.view, task.changed_by) }} changed this task while you were editing.</strong> Saving overwrites this version:
       <MarkdownText class="edit-team-task__text" :text="task.wrote.text" />
     </div>
-    <TeamTaskFields ref="fields" v-model="form" :board="board" :task-id="task.id" at-foot @submit="save">
-      <template #error><p class="edit-team-task__error" role="alert">{{ saving.error.value }}</p></template>
+    <TeamTaskFields ref="fields" v-model="form" :board="board" :task-id="task.id" @submit="save">
+      <template #error><p class="sheet-error" role="alert">{{ saving.error.value }}</p></template>
       <template #send><SubmitButton :problem="problem" :disabled="!changed || saving.busy()" @click="save">{{ button }}</SubmitButton></template>
     </TeamTaskFields>
-    <template v-if="!phone" #foot>
-      <p v-if="saving.error.value" class="edit-team-task__error" role="alert">{{ saving.error.value }}</p>
-      <SubmitButton :problem="problem" :disabled="!changed || saving.busy()" @click="save">{{ button }}</SubmitButton>
-    </template>
   </AppDialog>
 </template>
 
@@ -71,10 +65,5 @@ const mayLeave = () => !changed.value || dialog.discard('Your changes to this ta
   max-height: 200px;
   margin-top: 6px;
   overflow-y: auto;
-}
-.edit-team-task__error {
-  flex: 1;
-  margin: 0;
-  color: var(--err-ink);
 }
 </style>

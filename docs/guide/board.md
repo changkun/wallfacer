@@ -57,18 +57,11 @@ Press `n` or **New task** at the top of the Backlog. What you type is kept until
 
 Write what the agent should do and press **Add**, or Cmd+Enter (Ctrl+Enter). The task is then in the backlog. When you have chosen **Now** as its schedule, the button is called **Start**, and an agent begins with the task at once.
 
-`/` at the beginning of the text offers texts that are ready, such as **Fix a bug with a test**: choose one and write over the part that is selected. `@` offers the files and the [pages](files.md#pages) of the workspace. **Aa** shows the tools that format the text; see [Formatting a text](chat.md#formatting-a-text). Beside it you add [files and pictures](#files-and-pictures) and choose [an issue](#a-task-from-an-issue).
+`/` at the beginning of the text offers texts that are ready, such as **Fix a bug with a test**: choose one and write over the part that is selected. `@` offers the files and the [pages](files.md#pages) of the workspace. **+** at the foot of the window has both as well, [files and pictures](#files-and-pictures), [an issue](#a-task-from-an-issue), and the tools that [format the text](chat.md#formatting-a-text).
 
-When the text has several paragraphs, **Split into 3 tasks** makes a task of each. All of them are added, or none.
+When the text has several paragraphs, the switch **Split** makes a task of each. All of them are added, or none.
 
-The line under the text shows how the task will run. What you have changed is darker than the rest. Press a value to change it:
-
-| Value | What it does |
-|---|---|
-| Project | Where the task belongs, in a workspace with several [projects](projects.md). |
-| Workflow | The agents that work on it, or one agent alone; see [Agents and workflows](agent-graph.md). It begins with the default of the workspace. |
-| Model | The model that the agents use. It begins with the default of the workspace. |
-| Schedule | When an agent begins with it. |
+Beside the button are the model that the agents use, shown by its logo, and when an agent begins. The model is the default of the workspace until you choose another one.
 
 | Schedule | When an agent begins |
 |---|---|
@@ -79,7 +72,7 @@ The line under the text shows how the task will run. What you have changed is da
 
 Your browser keeps your last choice between **Later** and **Now** for the next task.
 
-**+** at the end of the line adds what most tasks do not need:
+**+** adds what most tasks do not need. What is set stands under the text, a row for each; press a row to change it:
 
 | Option | What it does |
 |---|---|
@@ -87,6 +80,9 @@ Your browser keeps your last choice between **Later** and **Now** for the next t
 | **Blocked by** | Tasks whose work has to be merged first. |
 | **Requirements** | What has to be true when the task is done. |
 | **Budget** | How much time and money you think the task may take. |
+| **Workflow** | The agents that work on it, or one agent alone; see [Agents and workflows](agent-graph.md). Without one, the task has the default of the workspace. |
+
+In a workspace with several [projects](projects.md), the first row is the project to which the task belongs.
 
 **Requirements** are what has to be true when the task is done, one per line. The agent has to show how it checked each of them; see [Checks](#checks). Reviewers go by them too. You can leave the field empty: the agent then lists what your text asks for.
 
@@ -98,13 +94,13 @@ A task is named by the first words of its text until a title has been found for 
 
 A new task can begin with an issue: of a repository on GitHub that a folder of the workspace comes from, or of a team in Linear. This needs the [connection to GitHub](configuration.md#github) or [to Linear](configuration.md#linear). With both, the issues are in one list. Where the list finds nothing, it leads to the connection that is missing.
 
-Press **Issue** below the text. The list has the open issues that changed last, those that are assigned to you first. Type words, the name of an author, a number, or a name such as `ENG-123` to find one. A number or a name that is not in the list and the address of an issue work as well, also of one that is closed or in another repository or team. If the issues of one place cannot be read, the others are shown, and a line says which are missing and why. When all you have written is the address of an issue, **Import issue** puts its text in place of the address.
+Press **+** and **Issue**. The list has the open issues that changed last, those that are assigned to you first. Type words, the name of an author, a number, or a name such as `ENG-123` to find one. A number or a name that is not in the list and the address of an issue work as well, also of one that is closed or in another repository or team. If the issues of one place cannot be read, the others are shown, and a line says which are missing and why. When all you have written is the address of an issue, **Import issue** puts its text in place of the address.
 
 ![The list of issues in the form of a new task](images/new-task-issues.png)
 
 The text of the issue and its newest comments are added to what you have written. Read them before you add the task: in a public repository everybody can write an issue, and in Linear a program can make one from the message of a stranger. The text goes to an agent that can change files and run commands. You can shorten the text or add to it. Pictures in an issue come as links; add one [as a file](#files-and-pictures) if the agent should see it.
 
-The issue is shown under the text. **Close issue** is on at first: the issue is closed once the work is merged. While the task is in the backlog, **Edit** changes the choice, and the cross beside the issue makes the task one for no issue.
+The issue is shown under the text. **Close** is on at first: the issue is closed once the work is merged. While the task is in the backlog, **Edit** changes the choice, and the cross beside the issue makes the task one for no issue.
 
 For an issue on GitHub, Wallfacer writes `Closes owner/name#12` into the pull request, or into the last commit when the work is merged without one, and GitHub closes the issue once that is on the default branch of the repository. Nothing is written when the work goes to another branch, or when the issue belongs to a repository that is not in the workspace.
 
@@ -116,7 +112,7 @@ An issue for which there is a task already says **Already a task** in the list. 
 
 ### Files and pictures
 
-Show the agent what you mean: a screenshot of what is wrong, a drawing, a log or a PDF. Drop files on the text, paste a picture into it, or press the paper clip below it. This works for a task, a [routine](routines.md), a [message to an agent](#writing-to-the-agent) and a message in a [chat](chat.md).
+Show the agent what you mean: a screenshot of what is wrong, a drawing, a log or a PDF. Drop files on the text, paste a picture into it, or press the paper clip below it. In the form of a task it is **Files** under **+**. This works for a task, a [routine](routines.md), a [message to an agent](#writing-to-the-agent) and a message in a [chat](chat.md).
 
 The files are listed under the text, pictures with a small view. A press on one opens it, and the cross takes it away again. Up to 20 files go with one text, each of up to 25 MB; a folder cannot be added.
 

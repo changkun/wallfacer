@@ -8,14 +8,16 @@ import AppSelect from '../ui/AppSelect.vue';
 
 /** Its short name, or '' for the one that the workspace has for new tasks. */
 const workflow = defineModel<string>({ required: true });
-defineProps<{ /** One of several controls in a line. */ inline?: boolean; disabled?: boolean; title?: string }>();
+/** Its list. */
+const open = defineModel<boolean>('open', { default: false });
+defineProps<{ /** A row of a sheet. */ row?: boolean; disabled?: boolean; title?: string }>();
 
 const workspace = useOpenWorkspaceStore();
 const all = useDefinitions();
 const usual = computed(() => workspace.state?.workspace.workflow || USUAL);
 const chosen = computed({
   get: () => workflow.value || usual.value,
-  set: (to) => { workflow.value = to; },
+  set: (to) => { workflow.value = to === usual.value ? '' : to; },
 });
 const options = computed(() => {
   const listed = [
@@ -28,10 +30,10 @@ const options = computed(() => {
 
 <template>
   <AppSelect
-    v-model="chosen" :options="options" aria-label="Workflow" :placeholder="inline ? '' : undefined" :block="!inline" :disabled="disabled"
-    :inline="inline" icon="graph" :title="title ?? (inline ? 'Workflow' : undefined)" :usual="chosen === usual"
+    v-model="chosen" v-model:open="open" :options="options" aria-label="Workflow" :placeholder="row ? '' : undefined" :block="!row" :row="row"
+    :disabled="disabled" :title="title"
   />
-  <p v-if="all.error.value" class="workflow-field__error" role="alert">
+  <p v-if="all.error.value" :class="row ? 'sheet-error' : 'workflow-field__error'" role="alert">
     The workflows could not be loaded. {{ all.error.value }}
     <button type="button" class="btn quiet" :disabled="all.loading.value" @click="all.reload()">Retry</button>
   </p>

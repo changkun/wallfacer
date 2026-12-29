@@ -1,5 +1,5 @@
 <script setup lang="ts">
-// The issue that a new task is for.
+// The issue that a new task is for: a row of its sheet.
 import { computed } from 'vue';
 import type { TaskAbout } from '../api/types.gen';
 import { useOpenWorkspaceStore } from '../stores/openWorkspace';
@@ -21,31 +21,22 @@ const closes = computed({
 </script>
 
 <template>
-  <div v-if="about" class="issue-line">
-    <AppIcon name="issue" :size="14" />
+  <div v-if="about" class="option">
+    <span class="option__name" aria-hidden="true">Issue</span>
     <a class="issue-line__issue" :href="about.url" target="_blank" rel="noopener" :title="about.title"><span>{{ issueName(about, places) }}</span> {{ about.title }}</a>
-    <label v-if="closing" class="issue-line__closes" :title="closing"><input v-model="closes" type="checkbox"> Close issue</label>
-    <button type="button" class="icon-btn sm" aria-label="Remove issue" title="Remove issue" @click="about = null"><AppIcon name="close" :size="12" /></button>
+    <label v-if="closing" class="issue-line__closes" :title="closing"><input v-model="closes" type="checkbox" aria-label="Close issue"> Close</label>
+    <button type="button" class="icon-btn sm" aria-label="Remove issue" title="Remove issue" @click="about = null"><AppIcon name="close" :size="14" /></button>
   </div>
 </template>
 
 <style scoped>
-.issue-line {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 4px 8px;
-  margin-top: -6px;
-  font-size: var(--fs-sm);
-  color: var(--ink-3);
-}
 .issue-line__issue {
-  flex: 1 1 180px;
+  flex: 1;
   min-width: 0;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
-  line-height: max(18px, var(--touch));
+  line-height: max(20px, var(--touch));
   color: var(--ink);
   text-decoration: none;
 }
@@ -59,6 +50,8 @@ const closes = computed({
   display: inline-flex;
   align-items: center;
   gap: 6px;
+  margin: 0 8px;
+  min-height: var(--touch);
   color: var(--ink-2);
   cursor: pointer;
 }

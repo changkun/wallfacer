@@ -6,7 +6,7 @@ A routine makes the same task again and again, for example an audit of the depen
 
 ## Making a routine
 
-Open the [Schedule](schedule.md), choose the tab **Routines** and press **New**. The window is that of a [new task](board.md#writing-a-task), with **Repeat** already chosen. You can also press **New task** anywhere and choose **Repeat** there.
+Open the [Schedule](schedule.md), choose the tab **Routines** and press **New**. The window is that of a [new task](board.md#writing-a-task), with **Repeat** already chosen. You can also press **New task** anywhere and choose **Repeat** there, or add a [task on the schedule](schedule.md#adding-something) that repeats: the form is the same.
 
 The **prompt** is what every task should do. A task knows nothing of the runs before it, so the prompt has to say everything. Every task also gets the [files](board.md#files-and-pictures) that you add. The routine and its tasks are called after the first line of the prompt, until you give the routine a name.
 

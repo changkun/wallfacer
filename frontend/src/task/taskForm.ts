@@ -2,7 +2,7 @@
 // come of it. The same form makes a task, several at once or a routine, and
 // changes a task that is still in the backlog.
 import type { AttachedFile, Daily, Task } from '../api/types';
-import type { BatchTaskInput, HarnessID, TaskAbout } from '../api/types.gen';
+import type { BatchTaskInput, HarnessID, Routine, TaskAbout } from '../api/types.gen';
 import { USUAL } from '../agents/definitions';
 import { idsOf } from '../attachments/files';
 import { momentField, zoneHere } from '../lib/days';
@@ -127,9 +127,9 @@ function values(form: TaskForm) {
 export const timesOf = ({ daily, every }: Pick<TaskForm, 'daily' | 'every'>) => (daily ? { daily } : { interval_minutes: every });
 
 /** What makes a routine. What was left empty is not in it. */
-export function routineOf(form: TaskForm, title = ''): BodyOf<'POST /routines'> {
+function routineOf(form: TaskForm): BodyOf<'POST /routines'> {
   const { prompt, flow, files, criteria, tags, model, sandbox, budget } = values(form);
-  return { prompt, ...given({ title: title.trim(), project: form.project, files, criteria, tags, model, sandbox, budget, spawn_flow: flow }), ...timesOf(form) };
+  return { prompt, ...given({ project: form.project, files, criteria, tags, model, sandbox, budget, spawn_flow: flow }), ...timesOf(form) };
 }
 
 function taskOf(form: TaskForm): BodyOf<'POST /tasks'> & BatchTaskInput {
@@ -138,16 +138,14 @@ function taskOf(form: TaskForm): BodyOf<'POST /tasks'> & BatchTaskInput {
   return { prompt, ...given({ ...rest, project: form.project, about, title: about?.kind === 'issue' ? about.title : '' }) };
 }
 
-/** Makes what the form describes: a routine, a task, or one for each paragraph. With start, agents begin with the tasks, now or when there is room. */
-export async function create(form: TaskForm, start = false): Promise<void> {
-  if (form.begin === 'repeat') {
-    await call('POST /routines', { body: routineOf(form) });
-    return;
-  }
+/** Makes what the form describes: a routine, a task, or one for each paragraph. With start, agents begin with the tasks, now or when there is room. Answers the routine, if it is one. */
+export async function create(form: TaskForm, start = false): Promise<Routine | null> {
+  if (form.begin === 'repeat') return call('POST /routines', { body: routineOf(form) });
   const task = taskOf(form);
   const prompts = form.split ? paragraphs(form.prompt) : [];
   if (prompts.length < 2) await call('POST /tasks', { body: { ...task, ...(start && { start }) } });
   else await call('POST /tasks/batch', { body: { tasks: prompts.map((prompt) => ({ ...task, prompt })), ...(start && { start }) } });
+  return null;
 }
 
 /** What the person has changed since the form was filled, for the server to change. */
