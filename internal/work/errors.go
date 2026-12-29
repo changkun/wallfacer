@@ -14,6 +14,9 @@ var (
 	// ErrChanged is returned for a task that is not as it was when it was looked at, for which
 	// a condition does not hold any more, or that somebody else is changing.
 	ErrChanged = errors.New("the task has changed in the meantime")
+	// ErrPartsOpen is returned for a task whose work is not finished, because others still do a
+	// part of it.
+	ErrPartsOpen = errors.New("parts of the task are not finished")
 	// ErrNoAgents is returned while no agent can be started, for whoever is not a person.
 	ErrNoAgents = errors.New("agents cannot be started at present")
 	// ErrNotRepeatable is returned for a run of a hook that the task has not, or that was at a
@@ -43,5 +46,5 @@ func lacksRoom(err error) bool {
 // went wrong then, and who works by itself looks again later.
 func IsRefusal(err error) bool {
 	_, wrong := errors.AsType[*StatusError](err)
-	return wrong || lacksRoom(err) || errors.Is(err, ErrChanged) || errors.Is(err, store.ErrTaskNotFound) || errors.Is(err, store.ErrNoAutoRetryLeft)
+	return wrong || lacksRoom(err) || errors.Is(err, ErrChanged) || errors.Is(err, ErrPartsOpen) || errors.Is(err, store.ErrTaskNotFound) || errors.Is(err, store.ErrNoAutoRetryLeft)
 }
