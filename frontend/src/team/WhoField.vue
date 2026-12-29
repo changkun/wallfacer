@@ -10,8 +10,8 @@ const who = defineModel<string>({ required: true });
 
 <template>
   <div class="who">
-    <span class="who__label">Who does it</span>
-    <AppSelect v-model="who" :options="whoChoices(board.view, board.here)" aria-label="Who does it" small />
+    <span class="who__label">Assignee</span>
+    <AppSelect v-model="who" :options="whoChoices(board.view, board.here)" aria-label="Assignee" small />
   </div>
 </template>
 

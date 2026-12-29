@@ -23,7 +23,7 @@ const props = defineProps<{
 const emit = defineEmits<{ submit: [] }>();
 
 const others = computed(() => props.board.view.tasks.filter((t) => t.id !== props.taskId).map((t) => ({ id: t.id, name: t.title, status: t.status })));
-const needed = computed(() => text.value.needs.map((id) => ({ id, name: others.value.find((t) => t.id === id)?.name ?? 'A task that is not on the board any more' })));
+const needed = computed(() => text.value.needs.map((id) => ({ id, name: others.value.find((t) => t.id === id)?.name ?? 'Deleted task' })));
 
 const field = ref<InstanceType<typeof FilesField> | null>(null);
 defineExpose({ element: () => field.value?.element(), problem: computed(() => problemOf(text.value) || field.value?.problem || '') });
@@ -37,19 +37,19 @@ function onKeydown(e: KeyboardEvent) {
 
 <template>
   <div class="team-fields" @keydown="onKeydown">
-    <FilesField ref="field" v-model="text.text" v-model:files="text.files" :at="(file) => fileOn(board, file)" :keep="board.keep" :rows="6" label="What is to be done" placeholder="Describe the task" :sources="[taskTexts]" />
+    <FilesField ref="field" v-model="text.text" v-model:files="text.files" :at="(file) => fileOn(board, file)" :keep="board.keep" :rows="6" label="Description" placeholder="Describe the task" :sources="[taskTexts]" />
     <label class="team-fields__cell">
       <span>Title</span>
-      <input v-model="text.title" type="text" class="field" placeholder="The first line of the text" autocomplete="off">
+      <input v-model="text.title" type="text" class="field" placeholder="First line of the description" autocomplete="off">
     </label>
     <div class="team-fields__cell">
-      <span>What a test should check</span>
-      <MarkdownField v-model="text.criteria" :rows="2" small label="What a test should check" placeholder="All unit tests pass" />
+      <span>Acceptance criteria</span>
+      <MarkdownField v-model="text.criteria" :rows="2" small label="Acceptance criteria" placeholder="All unit tests pass" />
     </div>
     <div class="team-fields__grid">
       <div v-if="board.projects.length > 1" class="team-fields__cell"><span>Project</span><AppSelect v-model="text.project" :options="choicesOf(board.projects, text.project)" aria-label="Project" block /></div>
       <div class="team-fields__cell"><span>Tags</span><TagField v-model="text.tags" /></div>
-      <div class="team-fields__cell"><span>Waits for</span><TaskPicker v-model="text.needs" :chosen="needed" :tasks="others" /></div>
+      <div class="team-fields__cell"><span>Blocked by</span><TaskPicker v-model="text.needs" :chosen="needed" :tasks="others" /></div>
     </div>
   </div>
 </template>

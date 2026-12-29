@@ -9,14 +9,14 @@ import { hasLeft, holdersOf, may } from './rights';
 export type TeamStep = 'take' | 'decline' | 'ask' | 'call-off' | 'edit' | 'give-back' | 'take-away' | 'withdraw';
 
 export const TEAM_STEPS: Record<TeamStep, { label: string; title: string; danger?: boolean }> = {
-  take: { label: 'Take', title: 'It is yours then, and your agent can work on it' },
-  decline: { label: 'Decline', title: 'It stays there for somebody else' },
-  ask: { label: 'Ask somebody…', title: 'Leave it to somebody, if they want it' },
-  'call-off': { label: 'Stop asking', title: 'It stays there for whoever wants it' },
-  edit: { label: 'Edit', title: 'Change what is to be done' },
-  'give-back': { label: 'Give back', title: 'Leave it to whoever wants it' },
-  'take-away': { label: 'Take over', title: 'Take it from whoever has it' },
-  withdraw: { label: 'Withdraw', title: 'Take it off the board', danger: true },
+  take: { label: 'Take', title: 'Assign it to yourself' },
+  decline: { label: 'Decline', title: 'Leave it unassigned' },
+  ask: { label: 'Ask someone…', title: 'Ask a member to take it' },
+  'call-off': { label: 'Stop asking', title: 'Leave it unassigned' },
+  edit: { label: 'Edit', title: 'Edit the description and settings' },
+  'give-back': { label: 'Give back', title: 'Unassign it, or assign it to a teammate' },
+  'take-away': { label: 'Take over', title: 'Assign it to yourself' },
+  withdraw: { label: 'Delete', title: 'Delete it for everyone', danger: true },
 };
 
 /** Those that the server allows, in the order in which they are offered. */
@@ -53,14 +53,14 @@ export function useTeamSteps(board: () => TeamBoard) {
     if (step === 'take-away') {
       const [name, theirs] = [titleOf(view, task.owner), nameOf(view, task.owner)];
       return dialog.confirm({
-        title: `Take it from ${theirs}?`,
-        message: `“${task.title}” is yours then. When an agent of ${theirs} works on it, that stops. ${name} keeps what it has done so far, and you begin anew.`,
+        title: `Take over from ${theirs}?`,
+        message: `“${task.title}” is assigned to you, and you start from the beginning. The agent of ${theirs} stops. ${name} keeps the work so far.`,
         confirmLabel: 'Take over', danger: true,
       });
     }
     return step !== 'withdraw' || dialog.confirm({
-      title: 'Withdraw this task?', message: `“${task.title}” goes from the board for everybody, with all that was said about it.`,
-      confirmLabel: 'Withdraw', cancelLabel: 'Keep', danger: true,
+      title: 'Delete this task?', message: `“${task.title}” and its messages are deleted for everyone.`,
+      confirmLabel: 'Delete task', cancelLabel: 'Keep task', danger: true,
     });
   }
 
@@ -75,7 +75,7 @@ export function useTeamSteps(board: () => TeamBoard) {
       case 'ask': return ask.handOn(task.id, { do: 'ask', to });
       case 'withdraw': return ask.withdraw(task.id);
     }
-  }, { failed: 'Nothing was changed.', key: (task) => task.id });
+  }, { failed: 'The task was not changed.', key: (task) => task.id });
 
   /** Answers whether it was done. */
   const run = async (task: BoardTask, step: SentStep, to?: string) => await agreed(task, step) && doing.run(task, step, to);

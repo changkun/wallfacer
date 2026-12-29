@@ -7,14 +7,14 @@ import { useDialogStore } from '../ui/dialog';
 export function useLeavingBoard() {
   const workspaces = useWorkspacesStore();
   const dialog = useDialogStore();
-  const leaving = useAction(async () => { await workspaces.put(await call('POST /team/leave')); }, { failed: 'The workspace still shows the board of the team.' });
+  const leaving = useAction(async () => { await workspaces.put(await call('POST /team/leave')); }, { failed: 'Leaving the board failed.' });
 
   /** While the person sees the board, others lose something by it. */
   async function leave(seen: boolean) {
     const sure = !seen || await dialog.confirm({
-      title: 'Show only your own tasks here?',
-      message: 'Your open tasks stay in this workspace with all that was done. On the board of the team they are there for whoever wants them, without your changes.',
-      confirmLabel: 'Show only mine',
+      title: 'Leave the team board?',
+      message: 'Your open tasks stay in this workspace with their changes. On the board they become unassigned, without your changes.',
+      confirmLabel: 'Leave board',
     });
     if (sure) await leaving.run();
   }

@@ -26,8 +26,8 @@ const { leave, busy: leaving } = useLeavingBoard();
 const organization = computed(() => organizations.of(props.workspace.organization));
 const owners = computed(() => [...organizations.list, ONLY_YOU].map((o) => ({ value: o.id, label: o.name })));
 const consequence = computed(() => {
-  if (props.workspace.team_board) return 'Fixed while it shows a board of the team.';
-  return organization.value ? 'Its rules hold here, and its members see what is said about specs.' : 'Nobody else sees anything of it.';
+  if (props.workspace.team_board) return 'Cannot be changed while a team board is open.';
+  return organization.value ? 'Its rules apply here, and its members see comments on specs.' : 'Only you can see this workspace.';
 });
 const board = computed(() => (props.open && props.workspace.team_board ? team.board : null));
 
@@ -35,9 +35,9 @@ const sharing = useAction(async () => { await workspaces.put(await call('POST /t
 async function share({ name, server }: { name: string; server: string }) {
   const sure = await dialog.confirm({
     title: `Share this board with ${name}?`,
-    message: `Members who can read all of its repositories see the open tasks, write new ones and take those that nobody has. For that, the text of the tasks, the files that go with it and what is said about them are stored on ${server}. `
-      + 'Code, changes, notes and what agents say stay on this computer. So do the tasks that are finished.',
-    confirmLabel: 'Share the board',
+    message: `Members who can read all of its repositories can see open tasks, add tasks and take unassigned ones. Task texts, attached files and messages are stored on ${server}. `
+      + 'Code, notes, agent conversations and finished tasks stay on this computer.',
+    confirmLabel: 'Share board',
   });
   if (sure) await sharing.run();
 }
@@ -50,12 +50,12 @@ const down = (now: Workspace | null) => now && workspaces.put(now);
     <div class="card"><div class="rows">
       <div v-if="organizations.list.length" class="row">
         <span class="row-main">
-          <span class="row-title">Belongs to</span>
+          <span class="row-title">Owner</span>
           <span class="row-help">{{ consequence }}</span>
         </span>
         <span class="row-end">
           <AppSelect
-            :model-value="workspace.organization" :options="owners" aria-label="Belongs to" :disabled="!!workspace.team_board || busy('organization')"
+            :model-value="workspace.organization" :options="owners" aria-label="Owner" :disabled="!!workspace.team_board || busy('organization')"
             @update:model-value="emit('save', { organization: $event })"
           />
         </span>
@@ -64,27 +64,27 @@ const down = (now: Workspace | null) => now && workspaces.put(now);
         <BoardRows v-if="board" :board="board" @down="down" />
         <div class="row">
           <span class="row-main">
-            <span class="row-title">{{ board ? 'Show only your own tasks here' : 'It shows a board of the team' }}</span>
-            <span class="row-help">{{ !open ? 'Open the workspace to change that.' : board ? 'The others keep the board, and what you have open goes back to them.' : 'The board is not there at the moment.' }}</span>
+            <span class="row-title">{{ board ? 'Leave team board' : 'Team board' }}</span>
+            <span class="row-help">{{ !open ? 'Open the workspace to leave the board.' : board ? 'Your open tasks become unassigned on the board.' : 'The board is not available.' }}</span>
           </span>
-          <span v-if="open" class="row-end"><button type="button" class="btn ghost" :disabled="leaving()" @click="leave(!!board)">Show only mine{{ board ? '…' : '' }}</button></span>
+          <span v-if="open" class="row-end"><button type="button" class="btn ghost" :disabled="leaving()" @click="leave(!!board)">Leave{{ board ? '…' : '' }}</button></span>
         </div>
       </template>
-      <LoadState v-else :of="organizations.here" :lines="1" failed="Whether you can share this board could not be loaded.">
+      <LoadState v-else :of="organizations.here" :lines="1" failed="The team settings could not be loaded.">
         <div v-if="organization" class="row">
           <span class="row-main">
             <span class="row-title">Share this board with {{ organization.name }}</span>
-            <span class="row-help">One board for all who can read its repositories: everybody writes tasks, takes them, and sees who does what. The agents of each work on their own computer.</span>
+            <span class="row-help">Everyone who can read its repositories can add and take tasks. Agents run on each member's own computer.</span>
             <span v-if="sharing.error.value" class="row-help team-settings__problem" role="alert">{{ sharing.error.value }}</span>
           </span>
           <span class="row-end"><button type="button" class="btn ghost" :disabled="!open || sharing.busy()" :title="open ? undefined : 'Open the workspace first'" @click="share(organization)">{{ sharing.busy() ? 'Sharing…' : 'Share…' }}</button></span>
         </div>
         <div v-if="organization && workspace.shown" class="row">
           <span class="row-main">
-            <span class="row-title">{{ organization.name }} sees it without sharing it</span>
-            <span class="row-help">Members who can read its repositories see the title and the state of each task, and cannot change anything.</span>
+            <span class="row-title">Visible to {{ organization.name }}</span>
+            <span class="row-help">Members who can read its repositories can see task titles and states.</span>
           </span>
-          <span class="row-end"><button type="button" class="btn ghost" :disabled="busy('shown')" @click="emit('save', { shown: false })">Stop showing it</button></span>
+          <span class="row-end"><button type="button" class="btn ghost" :disabled="busy('shown')" @click="emit('save', { shown: false })">Hide</button></span>
         </div>
       </LoadState>
     </div></div>

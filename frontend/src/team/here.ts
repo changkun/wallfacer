@@ -21,7 +21,7 @@ export function filesHere({ id, files, shared }: Task): ListedFile[] {
   const here = filesOf(`/tasks/${id}`, files);
   if (!shared || shared.left) return here;
   return [
-    ...here.map((f) => (shared.files?.[f.id] === false ? { ...f, note: { text: 'Only on this computer', title: 'The others do not have this file, because the server of the team did not take it' } } : f)),
+    ...here.map((f) => (shared.files?.[f.id] === false ? { ...f, note: { text: 'Only on this computer', title: 'The team server did not accept this file' } } : f)),
     ...(shared.absent ?? []).map(missingFile),
   ];
 }
@@ -31,10 +31,10 @@ export function teamNotes(task: Task, team: ReturnType<typeof useTeamStore>, now
   const { shared } = task;
   if (shared?.left) {
     const who = whoHas(task, team);
-    return [{ text: who ? `${who} has it now` : 'Not yours any more', tone: 'warn', title: 'What was done here stays until you delete it' }];
+    return [{ text: who ? `Taken over by ${who}` : 'No longer yours', tone: 'warn', title: 'Your work stays here until you delete it' }];
   }
   if (!team.board) return [];
-  if (shared?.changed_by) return [{ text: `${titleOf(team.board.view, shared.changed_by)} has changed the text`, tone: 'warn', title: 'The automation waits until you have read it' }];
+  if (shared?.changed_by) return [{ text: `Edited by ${titleOf(team.board.view, shared.changed_by)}`, tone: 'warn', title: 'Automation is paused until you mark it as read' }];
   if (shared || task.kind === 'routine' || isOver(task) || team.state !== 'here' || now - instant(task.created_at) < ON_ITS_WAY) return [];
-  return [{ text: 'Only on this computer', tone: 'warn', title: 'The others do not see it yet. The server log has the reason' }];
+  return [{ text: 'Only on this computer', tone: 'warn', title: 'Not on the team board yet. See the server log.' }];
 }

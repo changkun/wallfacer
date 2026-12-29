@@ -31,28 +31,28 @@ const overtaken = computed(() => props.task.version !== version && props.task.ch
 
 const saving = useAction(
   () => props.board.ask.rewrite(props.task.id, { ...form.value, version: props.task.version }),
-  { failed: 'The task was not changed.', inline: true },
+  { failed: 'The task was not saved.', inline: true },
 );
 async function save() {
   if (problem.value) return;
   if (!changed.value || await saving.run()) emit('close');
 }
 const mayLeave = () => !changed.value || dialog.confirm({
-  title: 'Leave without saving?', message: 'The changes to this task are lost.', confirmLabel: 'Leave', cancelLabel: 'Go on writing', danger: true,
+  title: 'Discard changes?', message: 'Your changes to this task are not saved.', confirmLabel: 'Discard', cancelLabel: 'Keep editing', danger: true,
 });
 </script>
 
 <template>
-  <AppDialog open title="Edit the task" size="wide" :before-close="mayLeave" :initial-focus="() => fields?.element()" @close="emit('close')">
+  <AppDialog open title="Edit task" size="wide" :before-close="mayLeave" :initial-focus="() => fields?.element()" @close="emit('close')">
     <div v-if="overtaken" class="edit-team-task__theirs" role="status">
-      <strong>{{ titleOf(board.view, task.changed_by) }} has changed this task in the meantime.</strong> Take over what you need: yours replaces it.
+      <strong>{{ titleOf(board.view, task.changed_by) }} changed this task while you were editing.</strong> Saving overwrites this version:
       <MarkdownText class="edit-team-task__text" :text="task.wrote.text" />
     </div>
     <TeamTaskFields ref="fields" v-model="form" :board="board" :task-id="task.id" @submit="save" />
     <template #foot>
       <p v-if="saving.error.value" class="edit-team-task__error" role="alert">{{ saving.error.value }}</p>
       <button type="button" class="btn" :disabled="!!problem || !changed || saving.busy()" :title="problem || hint('submit')" @click="save">
-        {{ saving.busy() ? 'Saving…' : overtaken ? 'Replace theirs' : 'Save' }}
+        {{ saving.busy() ? 'Saving…' : overtaken ? 'Overwrite' : 'Save' }}
       </button>
     </template>
   </AppDialog>

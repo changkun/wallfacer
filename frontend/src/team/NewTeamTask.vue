@@ -21,7 +21,7 @@ const problem = computed(() => fields.value?.problem ?? '');
 const adding = useAction(async () => {
   await writeTask(props.board, draft.value.text, draft.value.who);
   drafts.clear(props.board.view.board.id);
-}, { failed: 'Nothing was added.', inline: true });
+}, { failed: 'The task was not added.', inline: true });
 async function add() {
   if (!problem.value && await adding.run()) emit('close');
 }
@@ -35,7 +35,7 @@ async function add() {
     </div>
     <template #foot>
       <p class="new-team-task__error" role="alert">{{ adding.error.value }}</p>
-      <button type="button" class="btn" :disabled="!!problem || adding.busy()" :title="problem || hint('submit')" @click="add">{{ adding.busy() ? 'Adding…' : 'Add the task' }}</button>
+      <button type="button" class="btn" :disabled="!!problem || adding.busy()" :title="problem || hint('submit')" @click="add">{{ adding.busy() ? 'Adding…' : 'Add task' }}</button>
     </template>
   </AppDialog>
 </template>

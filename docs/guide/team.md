@@ -23,21 +23,21 @@ A new board is there for the others within moments. A repository that you add to
 
 ## Tasks of the team
 
-A task has somebody who wrote it, and somebody who does it, or nobody yet. The card says both. In a new task, **Who does it** decides:
+The card of a task shows who wrote it and who does it. In a new task, **Assignee** decides:
 
 | Choice | What happens |
 |---|---|
 | **Me** | It is yours, and your agent can start |
-| **Whoever takes it** | It is on the board, and anybody can press **Take** |
+| **Unassigned** | It is on the board, and anybody can press **Take** |
 | A member | They are asked, and can **Take** or **Decline** it |
 
-A task that you take comes to your computer and is there like any other: start it, look at the changes, press **Done**. Others see its column, since when it is there, that it needs you, and its pull requests. **Everybody**, at the top, narrows the board to one person, or to the tasks that nobody has.
+A task that you take comes to your computer and is there like any other: start it, look at the changes, press **Done**. Others see its column, since when it is there, that it needs you, and its pull requests. **Everyone**, at the top, narrows the board to one person, or to the tasks that nobody has.
 
 - **Automation** starts only tasks that are yours.
-- **The text** can be changed by everybody while the task is in the backlog, and always by whoever does it. When somebody changes the text of a task of yours, the card says who, and the automation waits until you press **I have read it**. Read it: your agent does what it says, with your rights.
+- **The text** can be changed by everybody while the task is in the backlog, and always by whoever does it. When somebody changes the text of a task of yours, the card says who, and the automation waits until you press **Mark as read**. Read it: your agent does what it says, with your rights.
 - **The order of the backlog** is the same for all. Drag a card to change it.
 - **A task can wait** for one of somebody else. It starts when that one is done. A task of your own can wait only for tasks that are on your computer.
-- **Withdraw** takes a task off the board, while nobody has it.
+- **Delete** takes a task off the board for everyone, while it is in the backlog.
 - **Finished tasks** leave the board after seven days. They stay on the computer that did them.
 - **Files and pictures** go with the text of a task. The others see them, and the agent of whoever takes the task gets them. This does not include files that you send to your agent in a message. A board can have 1 GB of files. One for which there is no room stays on your computer, and the open task says so.
 
@@ -93,10 +93,10 @@ Everybody who sees the board can write tasks, change them in the backlog, take o
 |---|---|
 | Start, stop and answer the agent of a task, hand the task over | Whoever has the task |
 | Take a task from somebody | The lead of its project, the owner of the board |
-| Withdraw a task | Whoever wrote it, the lead of its project, the owner of the board |
+| Delete a task | Whoever wrote it, the lead of its project, the owner of the board |
 | Stop sharing a note | Whoever shared it, the lead of its project, the owner of the board |
 | Change the name and the goal of a project, close it, say who leads it | Its lead, the owner of the board |
-| Change the name and the owner of the board, take it down | The owner of the board |
+| Change the name and the owner of the board, delete it | The owner of the board |
 
 Whoever has left the organization, or cannot read the code at the host any more, holds nothing on the board. Anybody can take their tasks. The owner of the board leads their projects. When it is the owner of the board who has left, anybody can take the board over in its settings. A computer that is switched off changes none of this.
 
@@ -126,10 +126,10 @@ The page of the organization on the server has the same boards, under **Board**.
 
 ## Its name and its end
 
-The settings of the workspace have, under **Team**, the name of the board, its owner and who sees it. Whoever shared the board is its owner, and can give it to somebody else. If the owner has left, anybody can press **Take it over**.
+The settings of the workspace have, under **Team**, the name of the board, its owner and who sees it. Whoever shared the board is its owner, and can give it to somebody else. If the owner has left, anybody can press **Take over**.
 
-- **Show only mine…** ends it for your workspace. Your open tasks stay with all that was done, and are yours alone. On the board they are there for whoever wants them, without your changes.
-- **Take it down…** ends it for everybody. Tasks that nobody works on are gone, with what was said about them. Each member keeps the tasks that they work on. Only the owner of the board can do this.
+- **Leave…** ends it for your workspace. Your open tasks stay with all that was done, and are yours alone. On the board they become unassigned, without your changes.
+- **Delete…** deletes the board for everybody. Tasks that nobody works on are gone, with what was said about them. Each member keeps the tasks that they work on. Only the owner of the board can do this.
 
 In both cases the notes that others have shared are gone from your computer, and your own stay.
 
@@ -137,12 +137,12 @@ In both cases the notes that others have shared are gone from your computer, and
 
 A computer can join several [organizations](plan.md#connecting-to-a-server), also at different servers: for example the one of your company, and one of an open source project. You work for all of them at the same time, without switching.
 
-**Each workspace belongs to one organization, or only to you.** **Belongs to**, under **Team** in its settings, says to which. It decides who can share its board and who sees the comments on its specs.
+**Each workspace belongs to one organization, or only to you.** **Owner**, under **Team** in its settings, shows which one. It decides who can share its board and who sees the comments on its specs.
 
 - What you have is of the first organization that you join. If you join a second one, that stays so.
 - With two or more, Wallfacer asks **Choose an owner** when you open a new folder.
 - The menu of workspaces then has a group for each organization, and **Only you** for the rest.
-- While a workspace shows a board of the team, it cannot be given to another organization. Press **Show only mine…** first.
+- While a workspace shows a board of the team, it cannot be given to another organization. Press **Leave…** first.
 
 A server is told only of the workspaces of its organization. It does not learn the repositories of another one, or of what is only yours. If a repository is in workspaces of two organizations, both servers know of it, and the comments that you write go to the organization of the workspace in which you write them.
 
@@ -154,4 +154,4 @@ A server is told only of the workspaces of its organization. It does not learn t
 
 ## Workspaces that you show
 
-Before there were boards of a team, a workspace could be shown to the others: they saw the titles and the state of its tasks, and could write about one. If you show one, this goes on. **Share…** takes its place, and **Stop showing it** ends it. No other workspace can be shown.
+Before there were boards of a team, a workspace could be shown to the others: they saw the titles and the state of its tasks, and could write about one. If you show one, this goes on. **Share…** takes its place, and **Hide** ends it. No other workspace can be shown.

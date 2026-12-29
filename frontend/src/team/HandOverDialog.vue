@@ -15,7 +15,7 @@ const emit = defineEmits<{ close: [] }>();
 const team = useTeamStore();
 
 const to = ref(ANYBODY);
-const choices = computed(() => [{ value: ANYBODY, label: 'Whoever takes it' }, ...team.board ? othersOf(team.board.view) : []]);
+const choices = computed(() => [{ value: ANYBODY, label: 'Unassigned' }, ...team.board ? othersOf(team.board.view) : []]);
 const giving = useAction(
   () => team.board!.ask.handOn(props.task.shared!.id, { do: 'give_back', to: to.value || undefined }),
   { failed: 'The task was not handed over.', inline: true },
@@ -26,14 +26,14 @@ async function give() {
 </script>
 
 <template>
-  <AppDialog open title="Hand over this task" :description="taskName(task)" @close="emit('close')">
+  <AppDialog open title="Hand over task" :description="taskName(task)" @close="emit('close')">
     <div class="hand-over">
       <label class="hand-over__who">
-        <span>Who goes on with it</span>
-        <AppSelect v-model="to" :options="choices" aria-label="Who goes on with it" />
+        <span>New assignee</span>
+        <AppSelect v-model="to" :options="choices" aria-label="New assignee" />
       </label>
-      <p v-if="hasWork(task)">Its agent stops, and its work so far goes along on a branch. What you and the agent said stays here.</p>
-      <p v-if="!team.board" class="hand-over__error" role="alert">The board of the team is not there at the moment.</p>
+      <p v-if="hasWork(task)">The agent stops, and its work so far is shared as a branch. The conversation stays on this computer.</p>
+      <p v-if="!team.board" class="hand-over__error" role="alert">The team board is not available.</p>
       <p v-else-if="giving.error.value" class="hand-over__error" role="alert">{{ giving.error.value }}</p>
     </div>
     <template #foot>

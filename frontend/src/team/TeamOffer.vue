@@ -15,8 +15,8 @@ const complete = computed(() => boards.value.filter((b) => !b.missing.length));
 <template>
   <div v-for="b in complete" :key="b.id" class="team-news">
     <AppIcon name="team" :size="14" />
-    <p>{{ organizations.of(b.organization)?.name ?? 'Your team' }} has the board <strong>{{ b.name }}</strong> for {{ b.repositories.map(shortRepository).join(' and ') }}.</p>
-    <button type="button" class="btn quiet lead" :disabled="busy()" @click="open(b)">Open it</button>
+    <p>{{ organizations.of(b.organization)?.name ?? 'Your team' }} shares the board <strong>{{ b.name }}</strong> for {{ b.repositories.map(shortRepository).join(' and ') }}.</p>
+    <button type="button" class="btn quiet lead" :disabled="busy()" @click="open(b)">Open board</button>
   </div>
 </template>
 

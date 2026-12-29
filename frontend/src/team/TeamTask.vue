@@ -40,9 +40,9 @@ const task = computed(() => card.value ?? detail.data.value);
 
 const status = computed(() => task.value && TASK_STATUS[task.value.status]);
 const people = computed(() => [
-  { what: 'Who does it', id: task.value?.owner ?? '' },
-  { what: 'Wrote it', id: task.value?.reporter ?? '' },
-  ...(task.value?.asked ? [{ what: 'Was asked', id: task.value.asked }] : []),
+  { what: 'Assignee', id: task.value?.owner ?? '' },
+  { what: 'Created by', id: task.value?.reporter ?? '' },
+  ...(task.value?.asked ? [{ what: 'Asked', id: task.value.asked }] : []),
 ]);
 const project = computed(() => (props.board.projects.length > 1 && task.value ? props.board.projects.find((p) => p.id === task.value!.project)?.name : undefined));
 const waits = computed(() => (card.value ? needsOf(view.value, card.value) : []));
@@ -64,12 +64,12 @@ const fresh = useFresh(
   () => seen.see(props.id, messages.value.at(-1)?.at),
 );
 const said = computed(() => historyOf({ entries: entries.value }, view.value, (e) => fresh.value.has(e.id)));
-const readers = computed(() => `Everybody who sees this board reads it.${task.value?.owner ? ` The agent does not, unless ${nameOf(view.value, task.value.owner)} passes it on.` : ''}`);
+const readers = computed(() => `Visible to everyone on this board.${task.value?.owner ? ` The agent sees it only if ${nameOf(view.value, task.value.owner)} forwards it.` : ''}`);
 const send = (text: string) => props.board.ask.say(props.id, text);
 </script>
 
 <template>
-  <AppDialog open :title="task?.title ?? 'A task'" size="wide" @close="emit('close')">
+  <AppDialog open :title="task?.title ?? 'Task'" size="wide" @close="emit('close')">
     <template v-if="task && status" #above-title>
       <div class="team-task__state">
         <span class="state" :class="`state-${status.tone}`">{{ status.label }}</span>
@@ -83,36 +83,36 @@ const send = (text: string) => props.board.ask.say(props.id, text);
           <div v-for="p in people" :key="p.what">
             <dt>{{ p.what }}</dt>
             <dd v-if="p.id"><PersonMark :name="personOf(view, p.id)?.name ?? '?'" :picture="personOf(view, p.id)?.picture" :size="16" /> {{ titleOf(view, p.id) }}</dd>
-            <dd v-else>Nobody yet</dd>
+            <dd v-else>Unassigned</dd>
           </div>
           <div v-if="project"><dt>Project</dt><dd>{{ project }}</dd></div>
-          <div v-if="waits.length"><dt>Waits for</dt><dd><RouterLink v-for="t in waits" :key="t.id" class="link" :to="board.link(t.id)">{{ t.title }}</RouterLink></dd></div>
+          <div v-if="waits.length"><dt>Blocked by</dt><dd><RouterLink v-for="t in waits" :key="t.id" class="link" :to="board.link(t.id)">{{ t.title }}</RouterLink></dd></div>
           <div v-if="value.pulls.length">
             <dt>{{ value.pulls.length === 1 ? 'Pull request' : 'Pull requests' }}</dt>
             <dd><a v-for="address in value.pulls" :key="address" class="link" :href="address" target="_blank" rel="noopener noreferrer" :title="address">{{ pullName(address) }}</a></dd>
           </div>
           <div v-if="value.tags.length"><dt>Tags</dt><dd>{{ orderTags(value.tags).map((t) => t.label).join(', ') }}</dd></div>
           <div v-for="w in value.has_work ? value.work : []" :key="w.repository">
-            <dt>Begun in {{ w.repository.split('/').at(-1) }}</dt><dd :title="w.commit">{{ w.branch }}</dd>
+            <dt>Branch in {{ w.repository.split('/').at(-1) }}</dt><dd :title="w.commit">{{ w.branch }}</dd>
           </div>
         </dl>
-        <OpenSection title="What is to be done">
+        <OpenSection title="Description">
           <div class="card team-task__text"><MarkdownText :text="value.wrote.text" /></div>
-          <FileList label="Files that came with the text" :files="value.wrote.files.map((f) => fileOn(board, f))" />
+          <FileList label="Attachments" :files="value.wrote.files.map((f) => fileOn(board, f))" />
         </OpenSection>
-        <OpenSection v-if="value.wrote.criteria" title="What a test should check">
+        <OpenSection v-if="value.wrote.criteria" title="Acceptance criteria">
           <div class="card team-task__text"><MarkdownText :text="value.wrote.criteria" /></div>
         </OpenSection>
-        <OpenSection title="What happened">
-          <RemarkThread :task="id" :said="said" :readers="readers" :send="send" label="Message to the team" placeholder="Write to the others about this task" />
+        <OpenSection title="Activity">
+          <RemarkThread :task="id" :said="said" :readers="readers" :send="send" label="Message to the team" placeholder="Message the team" />
         </OpenSection>
       </div>
     </LoadState>
     <template v-if="card && offered.length" #foot>
       <button v-if="offered.includes('edit')" type="button" class="btn ghost team-task__first" :disabled="!detail.data.value" @click="editing = true">{{ TEAM_STEPS.edit.label }}</button>
-      <AppMenu v-if="offered.includes('ask')" :items="others" label="Whom to ask" button-class="btn ghost" :disabled="steps.busy(card)" @select="run('ask', $event)">{{ TEAM_STEPS.ask.label }}</AppMenu>
+      <AppMenu v-if="offered.includes('ask')" :items="others" label="Ask a member" button-class="btn ghost" :disabled="steps.busy(card)" @select="run('ask', $event)">{{ TEAM_STEPS.ask.label }}</AppMenu>
       <AppMenu
-        v-if="offered.includes('give-back')" :items="[{ id: '', label: 'Whoever wants it' }, ...others]" label="Who goes on with it" button-class="btn ghost" :disabled="steps.busy(card)"
+        v-if="offered.includes('give-back')" :items="[{ id: '', label: 'Unassigned' }, ...others]" label="New assignee" button-class="btn ghost" :disabled="steps.busy(card)"
         @select="run('give-back', $event || undefined)"
       >{{ TEAM_STEPS['give-back'].label }}…</AppMenu>
       <button

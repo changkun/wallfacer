@@ -12,12 +12,12 @@ const { leave, busy } = useLeavingBoard();
   <div v-if="team.state && team.state !== 'here'" class="team-standing">
     <div class="team-news" role="status">
       <AppIcon name="team" :size="14" />
-      <p v-if="team.state === 'asking'">The server of your team is asked for the board. This computer first shows that you can read its repositories.</p>
-      <p v-else-if="team.state === 'away'"><strong>The server of your team does not answer.</strong> You see what it said last. Your own tasks go on.</p>
+      <p v-if="team.state === 'asking'">Loading the team board…</p>
+      <p v-else-if="team.state === 'away'"><strong>The team server is not responding.</strong> The board may be out of date. Your own tasks keep running.</p>
       <template v-else>
-        <p v-if="team.state === 'gone'"><strong>{{ team.name ? `The board ${team.name}` : 'The board of the team' }} is not there any more.</strong> It was taken down, or you cannot read one of its repositories now. Your own tasks are still here.</p>
-        <p v-else><strong>This computer is not connected with the server of this board.</strong> Your own tasks are still here.</p>
-        <button type="button" class="btn quiet lead" :disabled="busy()" @click="leave(false)">Keep them as mine</button>
+        <p v-if="team.state === 'gone'"><strong>{{ team.name ? `The board ${team.name}` : 'The team board' }} is no longer available.</strong> It was deleted, or you lost access to one of its repositories. Your own tasks are still here.</p>
+        <p v-else><strong>This computer is not connected to the server of this board.</strong> Your own tasks are still here.</p>
+        <button type="button" class="btn quiet lead" :disabled="busy()" @click="leave(false)">Leave board</button>
       </template>
     </div>
   </div>

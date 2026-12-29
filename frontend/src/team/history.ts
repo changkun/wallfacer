@@ -8,15 +8,15 @@ type Entry = BoardTaskDetail['entries'][number];
 /** What somebody did, behind their name. before is what had happened until then. */
 function did({ what, other = '', person }: Entry, before: Entry[], view: SharedBoardView): string {
   switch (what) {
-    case 'wrote': return 'wrote it';
-    case 'changed': return 'changed the text';
-    case 'took': return other ? `took it from ${nameOf(view, other)}` : 'took it';
+    case 'wrote': return 'created the task';
+    case 'changed': return 'edited the task';
+    case 'took': return other ? `took over from ${nameOf(view, other)}` : 'took the task';
     case 'asked': return `asked ${nameOf(view, other)} to take it`;
-    case 'declined': return before.findLast((e) => e.what === 'asked')?.other === person ? 'declined' : 'asked no more';
-    case 'gave_back': return 'gave it back';
-    case 'started': return 'started the work';
-    case 'finished': return 'finished it';
-    case 'called_off': return 'cancelled it';
+    case 'declined': return before.findLast((e) => e.what === 'asked')?.other === person ? 'declined' : 'withdrew the request';
+    case 'gave_back': return 'gave the task back';
+    case 'started': return 'started work';
+    case 'finished': return 'finished the task';
+    case 'called_off': return 'cancelled the task';
     default: return '';
   }
 }

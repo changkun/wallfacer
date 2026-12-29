@@ -14,21 +14,21 @@ import { teamTaskLink, useTeamStore } from './team';
 const props = defineProps<{ task: Task }>();
 const team = useTeamStore();
 
-const by = computed(() => (props.task.shared?.changed_by && team.board ? titleOf(team.board.view, props.task.shared.changed_by) : 'Somebody'));
+const by = computed(() => (props.task.shared?.changed_by && team.board ? titleOf(team.board.view, props.task.shared.changed_by) : 'Someone'));
 const who = computed(() => whoHas(props.task, team));
-const seeing = useAction(() => call('POST /tasks/{id}/seen', { id: props.task.id }), { failed: 'It still counts as unread.' });
+const seeing = useAction(() => call('POST /tasks/{id}/seen', { id: props.task.id }), { failed: 'The change was not marked as read.' });
 </script>
 
 <template>
   <div v-if="task.shared?.left" class="team-news" role="status">
     <AppIcon name="team" :size="14" />
-    <p><strong>{{ who ? `${who} has this task now.` : 'This task is not yours any more.' }}</strong> No agent goes on with it here. What was done here stays until you delete it.</p>
-    <RouterLink v-if="team.find(task.shared.id)" class="btn quiet" :to="teamTaskLink(task.shared.id)">Open theirs</RouterLink>
+    <p><strong>{{ who ? `${who} took over this task.` : 'This task is no longer assigned to you.' }}</strong> Your work stays here until you delete it.</p>
+    <RouterLink v-if="team.find(task.shared.id)" class="btn quiet" :to="teamTaskLink(task.shared.id)">Open on team board</RouterLink>
   </div>
   <div v-else-if="task.shared?.changed_by" class="team-news" role="status">
     <AppIcon name="team" :size="14" />
-    <p><strong>{{ by }} has changed the text.</strong> The automation waits until you have read it.</p>
-    <button type="button" class="btn quiet lead" :disabled="seeing.busy()" @click="seeing.run()">I have read it</button>
+    <p><strong>{{ by }} edited this task.</strong> Automation is paused until you mark it as read.</p>
+    <button type="button" class="btn quiet lead" :disabled="seeing.busy()" @click="seeing.run()">Mark as read</button>
   </div>
 </template>
 

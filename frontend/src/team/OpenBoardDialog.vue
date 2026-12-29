@@ -35,20 +35,20 @@ async function use(path: string) {
 <template>
   <AppDialog
     :open="!!board" :title="`Open ${board?.name ?? 'the board'}`" @close="close"
-    :description="missing.length === 1 ? 'Choose the folder that has its repository on this computer.' : 'Choose the folders that have its repositories on this computer.'"
+    :description="missing.length === 1 ? 'Choose the folder of its repository on this computer.' : 'Choose the folders of its repositories on this computer.'"
   >
     <div v-if="board" class="open-board">
-      <ul aria-label="Repositories that are not in a workspace here">
+      <ul aria-label="Missing repositories">
         <li v-for="repository in missing" :key="repository"><AppIcon name="branch" :size="14" /> {{ shortRepository(repository) }}</li>
       </ul>
-      <ul v-if="folders.length" aria-label="Folders that you have chosen">
+      <ul v-if="folders.length" aria-label="Chosen folders">
         <li v-for="path in folders" :key="path">
           <AppIcon name="folder" :size="14" /> <span class="path-line">{{ shortPath(path) }}</span>
           <button type="button" class="icon-btn sm" :aria-label="`Remove ${path}`" @click="folders = folders.filter((f) => f !== path)"><AppIcon name="close" :size="13" /></button>
         </li>
       </ul>
       <p v-if="opening.error.value" class="open-board__error" role="alert">{{ opening.error.value }}</p>
-      <FolderChooser :label="folders.length ? 'Choose the next folder…' : 'Choose a folder…'" verb="Use" failed="The folder was not taken." :use="use" />
+      <FolderChooser :label="folders.length ? 'Choose next folder…' : 'Choose folder…'" verb="Use" failed="The folder was not added." :use="use" />
     </div>
   </AppDialog>
 </template>

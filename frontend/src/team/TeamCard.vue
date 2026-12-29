@@ -51,7 +51,7 @@ const written = computed<Note[]>(() => {
 /** Where a task of the person is, since it is not here. */
 const place = computed<Note[]>(() => {
   if (!mine.value || !props.board.here || isOver(props.task)) return [];
-  return [props.task.carried === 'elsewhere' ? { text: 'On another computer of yours', tone: 'neutral' } : { text: 'Is on its way to this computer', tone: 'neutral' }];
+  return [props.task.carried === 'elsewhere' ? { text: 'On another computer', tone: 'neutral' } : { text: 'Syncing to this computer', tone: 'neutral' }];
 });
 // The column says the usual, and the card what is different.
 const notes = computed<Note[]>(() => {
@@ -59,12 +59,12 @@ const notes = computed<Note[]>(() => {
   const { label, tone } = TASK_STATUS[task.status];
   const waits = task.status === 'backlog' ? needsOf(view.value, task) : [];
   return underState([
-    ...(task.asked === view.value.you ? [{ text: `${titleOf(view.value, task.asked_by)} asks you to take it`, tone: 'warn' as const }]
-      : task.asked ? [{ text: `${titleOf(view.value, task.asked)} was asked`, tone: 'neutral' as const }] : []),
+    ...(task.asked === view.value.you ? [{ text: `${titleOf(view.value, task.asked_by)} asked you`, tone: 'warn' as const }]
+      : task.asked ? [{ text: `Asked ${nameOf(view.value, task.asked)}`, tone: 'neutral' as const }] : []),
     ...(['committing', 'failed', 'cancelled'].includes(task.status) ? [{ text: label, tone }] : []),
     ...(task.needs_person ? [{ text: `Needs ${nameOf(view.value, task.owner)}`, tone: 'warn' as const }] : []),
-    ...(waits.length ? [{ text: `Waits for ${plural(waits.length, 'task')}`, tone: 'warn' as const, title: `Not done: ${waits.map((t) => t.title).join(', ')}` }] : []),
-    ...(task.has_work ? [{ text: 'Work has begun', tone: 'neutral' as const, title: 'Whoever takes it goes on with the commits that are there' }] : []),
+    ...(waits.length ? [{ text: `Blocked by ${plural(waits.length, 'task')}`, tone: 'warn' as const, title: waits.map((t) => t.title).join(', ') }] : []),
+    ...(task.has_work ? [{ text: 'Work started', tone: 'neutral' as const, title: 'Includes earlier commits' }] : []),
     ...place.value,
     ...written.value,
   ], task.status);
@@ -95,8 +95,8 @@ const offered = computed(() => {
     <div class="task-card__foot">
       <span v-if="project" class="task-card__named" :title="`Project ${project}`"><MarkTile :name="project" :size="14" /> {{ project }}</span>
       <span v-for="t in tags" :key="t.rawTag" class="task-card__tag" :class="t.tone && `task-card__tag--${t.tone}`">{{ t.label }}</span>
-      <span v-if="!owner">Nobody has it</span>
-      <span v-if="task.reporter !== task.owner" class="team-card__from" :title="`${titleOf(view, task.reporter)} wrote it`">from {{ nameOf(view, task.reporter) }}</span>
+      <span v-if="!owner">Unassigned</span>
+      <span v-if="task.reporter !== task.owner" class="team-card__from" :title="`Created by ${titleOf(view, task.reporter)}`">from {{ nameOf(view, task.reporter) }}</span>
       <time v-if="!marked && shows('time')" class="task-card__age" :title="since">{{ age }}</time>
       <span v-if="offered.length" class="team-card__steps">
         <button
