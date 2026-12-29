@@ -50,6 +50,7 @@ A task stores for each repository the commits before and at the end of its work 
 - A task is **released** by the first tag that has its commit.
 - It is **deployed** to an environment when the last deployment there has its commit.
 - A branch **fails because of** the tasks with a commit after the last one that passed, up to the first that failed (`shipping.Failing`). A commit whose checks have no result is among the suspects.
+- A file was **changed by** the task whose commit is the newest one of that file (`shipping.Touched`, `GET …/files/touched`), among the last 300 commits. One that somebody changed after the task, or that has changes without a commit, has no task, so no task answers for the work of another.
 
 ## What the Watcher Does
 

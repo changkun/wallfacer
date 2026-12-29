@@ -66,7 +66,7 @@ describe('the rail', () => {
 
   it('says what an agent does only when it is more than that it runs, which is the name of the list', async () => {
     useConfigStore().server = settingsWith();
-    useTaskStore().replace([aTask({ id: 'a', title: 'Greet', status: 'in_progress' }), aTask({ id: 'b', title: 'Wave', status: 'in_progress', is_test_run: true }), aTask({ id: 'c', title: 'Sing', status: 'committing' })]);
+    useTaskStore().replace([aTask({ id: 'a', title: 'Greet', status: 'in_progress' }), aTask({ id: 'b', title: 'Wave', status: 'in_progress' }), aTask({ id: 'c', title: 'Sing', status: 'committing' })]);
     await rail({ collapsed: false }, '/plan');
     expect(textsIn(document.querySelector('[role="group"][aria-label="Running"]')!)).toBe('Running Greet Wave Testing Sing Merging');
   });
