@@ -59,7 +59,7 @@ async function summaries(limit: number) {
       <SettingsCard title="Agents">
         <div class="row">
           <span class="row-main"><span class="row-title">Prompts</span></span>
-          <span class="row-end"><button type="button" class="btn quiet at-end" aria-label="Edit prompts" @click="ui.showSystemPrompts = true">Edit…</button></span>
+          <span class="row-end"><button type="button" class="btn quiet" aria-label="Edit prompts" @click="ui.showSystemPrompts = true">Edit…</button></span>
         </div>
         <div class="row">
           <span class="row-main"><span class="row-title">Prevent sleep</span></span>

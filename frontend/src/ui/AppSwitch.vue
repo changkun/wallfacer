@@ -34,7 +34,7 @@ const emit = defineEmits<{ change: [boolean] }>();
   .app-switch {
     min-width: 40px;
     min-height: 40px;
-    justify-content: center;
+    justify-content: end; /* it ends where the other controls of a page end */
   }
 }
 .app-switch:disabled {

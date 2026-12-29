@@ -106,7 +106,7 @@ const removing = useAction(async (f: AccountField) => {
         <a v-if="install.page" class="row-title link account-page" :href="install.page" target="_blank" rel="noopener">Install {{ install.name }} <AppIcon name="external" :size="12" /></a>
         <span v-if="looking.error.value" class="row-help account-wrong" role="alert">{{ looking.error.value }}</span>
       </span>
-      <span class="row-end"><button type="button" class="btn quiet at-end" :aria-label="`Check for ${install.name}`" :disabled="looking.busy()" @click="looking.run()">Check</button></span>
+      <span class="row-end"><button type="button" class="btn quiet" :aria-label="`Check for ${install.name}`" :disabled="looking.busy()" @click="looking.run()">Check</button></span>
     </div>
     <AccountAccess
       v-else :of="of" :name="name" :access="access" :elsewhere="elsewhere" :signing-in="signingIn" :checked="account?.checked" :testing="testing" :changed="changed"

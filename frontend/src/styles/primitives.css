@@ -125,10 +125,6 @@ label:has(> :is([type='checkbox'], [type='radio'])) {
 .btn.quiet.at-edge {
   margin-left: -8px;
 }
-/* And where it ends one, below something that ends at the same edge. */
-.btn.quiet.at-end {
-  margin-right: -9px;
-}
 /* A line of a list that begins something new. */
 .btn.quiet.block {
   justify-content: flex-start;
@@ -282,7 +278,9 @@ label:has(> :is([type='checkbox'], [type='radio'])) {
 .state-err { --tone: var(--err); }
 .state-pub { --tone: var(--purple); }
 
-/* ---- cards and rows ---- */
+/* ---- cards and rows ----
+   A row, a head and a foot are as high as each other: with its line and a control of
+   40px for a finger, each fits into 46px, and with a pointer each has 40. */
 .card {
   background: var(--bg-card);
   border: 1px solid var(--rule);
@@ -293,14 +291,16 @@ label:has(> :is([type='checkbox'], [type='radio'])) {
   display: flex;
   align-items: center;
   gap: 8px;
-  padding: 11px 14px;
+  min-height: 40px;
+  padding: 3px 14px 2px;
   border-bottom: 1px solid var(--rule);
 }
 .card-foot {
   display: flex;
   align-items: center;
   gap: 8px;
-  padding: 11px 14px;
+  min-height: 40px;
+  padding: 2px 14px 3px;
   border-top: 1px solid var(--rule);
 }
 .rows {
@@ -312,13 +312,9 @@ label:has(> :is([type='checkbox'], [type='radio'])) {
   align-items: center;
   gap: var(--gap-row);
   min-height: 40px;
-  padding: 3px 14px; /* a finger's 40px and one line of text fit into 46px */
+  padding: 2px 14px 3px;
   border-top: 1px solid var(--rule);
   transition: background var(--dur-hover);
-}
-/* What has a box of its own does not touch the lines. */
-.row:has(.btn:not(.quiet), .field, .app-select:not(.app-select--inline)) {
-  padding-block: 7px;
 }
 .rows > .row:first-child {
   border-top: none;
