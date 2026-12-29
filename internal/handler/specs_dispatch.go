@@ -4,7 +4,6 @@
 package handler
 
 import (
-	"cmp"
 	"context"
 	"errors"
 	"fmt"
@@ -120,8 +119,11 @@ func (b *Board) dispatchSpecs(w http.ResponseWriter, r *http.Request, folders []
 	for i, task := range tasks {
 		dispatched[i] = specTask{SpecPath: task.SpecSourcePath, TaskID: task.ID.String()}
 		if req.Run && task.Status == store.TaskStatusBacklog {
-			why := cmp.Or(err, errors.New("there is no room for one more"))
-			refused = append(refused, newSpecError(task.SpecSourcePath, &refusal{failure: failSpecTaskNotStarted, cause: why}))
+			why := &refusal{failure: failParallelLimit}
+			if err != nil {
+				why = &refusal{failure: failSpecTaskNotStarted, cause: err}
+			}
+			refused = append(refused, newSpecError(task.SpecSourcePath, why))
 		}
 	}
 	reply.JSON(w, http.StatusCreated, dispatchResponse{Dispatched: dispatched, Errors: refused})

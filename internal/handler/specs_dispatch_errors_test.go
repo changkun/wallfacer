@@ -151,8 +151,8 @@ func TestDispatchRoute_RunStartsNoMoreThanThereIsRoomFor(t *testing.T) {
 	writeTestSpec(t, f.ws, "specs/local/a.md", testSpecValidated)
 	writeTestSpec(t, f.ws, "specs/local/b.md", testSpecValidated)
 	resp := f.dispatch(t, true, "specs/local/a.md", "specs/local/b.md")
-	if len(resp.Dispatched) != 2 || len(resp.Errors) != 1 || resp.Errors[0].Code != "spec_task_not_started" {
-		t.Errorf("the answer is %+v, want two tasks, one of which is not started", resp)
+	if len(resp.Dispatched) != 2 || len(resp.Errors) != 1 || resp.Errors[0].Code != "parallel_limit" {
+		t.Errorf("the answer is %+v, want two tasks, one of which has no place", resp)
 	}
 	if calls := f.runner.RunCalls(); len(calls) != 1 || f.store.CountRegularInProgress() != 1 {
 		t.Errorf("%d agents work on %d tasks, and the workspace has one place", len(calls), f.store.CountRegularInProgress())
