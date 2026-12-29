@@ -34,7 +34,6 @@ All switches are off at first, are stored with the workspace, and are changed wi
 - **A watcher never misses work for good.** Most wake up when the store changes and also at a fixed interval, because a change can be missed and because dates and commits on a remote do not change the store. The intervals are in `internal/constants`: 60 seconds for auto-promote, auto-retry and needs, 30 for auto-test, auto-submit and auto-review, 60 for issues and 2 minutes for host, which have nothing in the store to wake them: a branch is pushed, and a pull request merged, somewhere else.
 - **A closed board has no pass under way.** A pass that a request has started (`startPasses`) ends with the board, which is no failure.
 - **Work behind its branch is accepted.** Nothing brings waiting work up to date by itself, because that would change a diff that somebody has read. The [line of merges](git-worktrees.md#commit-pipeline) syncs it and runs the hooks on the result, so auto-submit only looks for conflicts that nobody has solved.
-
 - **Work that a hook has not passed is left alone.** `isLeftToPerson` keeps auto-test, auto-review and auto-submit from a task whose agent was cut off, or whose [hooks](hooks.md#when-the-agent-is-done) have failed three times or could not run.
 
 ### Starting Tasks
@@ -101,7 +100,7 @@ Auto-submit commits a waiting task when one of these holds:
 - Its test is `pass`.
 - It was never tested, its agent ended normally, and auto-test is off.
 
-In addition, the working copies must exist. Those of repositories with a remote must be level with their target branch and free of conflicts, and no fetch may have failed in the last five minutes, because the comparison would be out of date.
+In addition, the working copies must exist and be free of conflicts. How far they are behind their branch does not count, see [What Always Holds](#what-always-holds).
 
 Work that has something not checked, or not since the files have [changed](task-lifecycle.md#evidence), is never accepted by automation (`Evidence.LacksSomething`), whatever a test or a review has found, and also when both are off. Only a person can. The number is right for every task that waits: the store counts anew when a task begins to wait, when the text of one that waits is changed, and when a task of an earlier version is loaded (`countEvidence`). So a requirement counts as not checked also when no agent has handed in any [evidence](task-lifecycle.md#evidence). When there is no requirement either, neither given nor listed by the agent, the task has `Evidence.Nothing`, and waits too.
 

@@ -5,6 +5,7 @@ package handler_test
 
 import (
 	"context"
+	"errors"
 	"net/http"
 	"os"
 	"path/filepath"
