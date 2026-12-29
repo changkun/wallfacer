@@ -309,6 +309,10 @@ Before you update:
   in the settings of the workspace. The one command under **Shipping** and the one that prepared
   an app for its preview are kept as hooks.
 
+- **A repository can bring its hooks in a file `neutron.yaml`**, so that everybody who works on it
+  has the same ones. Nothing of it runs before you have read and allowed it on your computer, and
+  a file that has changed asks again. A change of this file is never merged without you.
+
 - **Everything that was checked is one list at the task**: the requirements, the hooks, the test and
   the review. A line opens to the output or to what was found.
 
@@ -794,10 +798,16 @@ Before you update:
   Blocked by, Requirements, Assignee, Default model, Summarize. An error says what happened
   and what to do.
 
-- **A setting is a name and its value**, without a line that explains it. The switches of the
-  automation are named after what they do: **Implement** is **Start tasks from the backlog**,
-  **Submit** is **Merge finished work**, and **Catch up** is **Sync waiting tasks with the base
-  branch**.
+- **A setting is a name and its value**, without a line that explains it.
+
+- **The automation has fewer switches, named after what they do.** **Implement** is **Start tasks**
+  and **Submit** is **Merge finished work**. **Fix failed checks** takes the place of **Repair** and
+  **Revise**, and is there once GitHub is connected; an agent that cannot repair the checks waits
+  for you after the turns that your workspace allows without you. **Catch up** is gone, because a
+  merge brings the work up to date by itself; **Sync** at a task does it at any time.
+
+- **A task is summarized when it stops**, and no longer every few minutes while it works. The setting
+  for that and `WALLFACER_OVERSIGHT_INTERVAL` are gone; **Activity** shows the work as it happens.
 
 - What a chat has cost stands in its heading, and no longer below each answer.
 
@@ -996,6 +1006,9 @@ Before you update:
 
 ### Windows
 
+- **Tasks begin, are merged and are shown faster**, because Wallfacer starts about half as many git
+  processes. Each takes much longer on Windows than elsewhere.
+
 - The terminal works on Windows, from Windows 10 1809. It opens PowerShell, or the
   shell that the environment variable `SHELL` names.
 
@@ -1127,6 +1140,11 @@ Before you update:
 - API: the archived tasks are at `GET …/tasks/archived`, in place of `GET …/tasks?archived=true`.
   `GET …/tasks/{id}/events` answers in one form: an object with `events`, also without a query,
   where it was a plain list.
+
+- API: these addresses are gone, because nothing used them: `…/agent` (`GET`, `POST` and `DELETE`),
+  `…/agent/tool/update_task_prompt`, `…/debug/board`, `…/tasks/{id}/board`,
+  `…/tasks/{id}/outputs/{filename}`, `/api/auth/orgs`, `/api/github/pulls` and
+  `/api/github/comments`. `…/usage` is gone too, use `…/stats`. A task has no `truncated_turns` and `last_fetch_error` any more.
 
 - API: on the server of a team, what an account shows is at `/api/me/profile`, in place of
   `/api/me`.
