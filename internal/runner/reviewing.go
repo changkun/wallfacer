@@ -174,7 +174,7 @@ func (v *reviewers) judge(ctx context.Context, hook hooks.Hook, run store.HookRu
 		found, err = judge(ctx, hook, v.work(ctx), v)
 	}
 	if errors.Is(ctx.Err(), context.Canceled) {
-		return hookEnd{store.HookEnd{Outcome: hooks.Stopped, Answers: run.Answers}, errStopped}
+		return hookEnd{Outcome: hooks.Stopped, Answers: run.Answers, err: errStopped}
 	}
 	if err != nil {
 		found = review.Verdict{Outcome: hooks.Impossible}

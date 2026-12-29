@@ -580,12 +580,12 @@ func TestLine_TheCheck(t *testing.T) {
 	repo := runner.NewRepo(t)
 	check := testrepo.Command(t, repo, "echo x > made.txt; echo changed > README.md; test -e other.txt && test -e fixed.txt || { echo 'fixed.txt is missing'; exit 1; }")
 	b := ships(t, here,
-		taskRules(reply{Files: map[string]string{"fixed.txt": "yes"}, Git: [][]string{{"add", "fixed.txt"}, {"commit", "-m", "fix it"}}, Stdout: says("fixed").Stdout}), repo).checked(check)
+		taskRules(commits("fixed.txt", "yes")), repo).checked(check)
 	task, wt := b.addWorktreeTask(store.TaskStatusWaiting)
 	commit(t, wt, "work.txt", "edit")
 	commit(t, repo, "other.txt", "meanwhile")
 	wantDone(t, b.land(task))
-	if got := strings.Join(history(t, repo, "main"), ","); got != "start,change other.txt,change work.txt,fix it" {
+	if got := strings.Join(history(t, repo, "main"), ","); got != "start,change other.txt,change work.txt,change fixed.txt" {
 		t.Errorf("main has %s", got)
 	}
 	if git(t, repo, "status", "--porcelain") != "" || exists(filepath.Join(repo, "made.txt")) || readFile(filepath.Join(repo, "README.md")) != "start\n" {
@@ -618,13 +618,37 @@ func TestLine_TheWayIsThatOfTheBeginning(t *testing.T) {
 func TestLine_ACheckThatNeverPasses(t *testing.T) {
 	t.Parallel()
 	repo := runner.NewRepo(t)
-	b := ships(t, here, taskRules(says("no idea"), says("no idea"), says("no idea")), repo).
+	b := ships(t, here, taskRules(commits("a.txt", "yes"), commits("b.txt", "yes"), commits("c.txt", "yes")), repo).
 		checked(testrepo.Command(t, repo, "echo 'fixed.txt is missing'; exit 1"))
 	got := b.land(b.addWork("work.txt", "edit"))
 	wantStop(t, got, store.ProblemCheck, "The agent tried 3 times.")
 	if said := strings.TrimSpace(got.Landing.Stop.Detail); said != "fixed.txt is missing" {
 		t.Errorf("the person is told %q, want what the command said", said)
 	}
+}
+
+// TestLine_ACheckThatFailsForAnotherReason has an agent that finds that its work is not the reason, and
+// changes nothing. Neither it nor the next press of the person has it look for the reason again.
+func TestLine_ACheckThatFailsForAnotherReason(t *testing.T) {
+	t.Parallel()
+	repo := runner.NewRepo(t)
+	b := ships(t, here, taskRules(says("The server does not answer."), commits("fixed.txt", "yes")), repo).
+		checked(testrepo.Command(t, repo, "test -e fixed.txt || { echo 'connection refused'; exit 1; }"))
+	task := b.addWork("work.txt", "edit")
+	for range 2 {
+		got := b.land(task)
+		wantStop(t, got, store.ProblemCheck, "Nothing has changed since it failed before.")
+		if said := strings.TrimSpace(got.Landing.Stop.Detail); said != "connection refused" {
+			t.Errorf("the person is told %q, want what the command said", said)
+		}
+		if n := len(b.taskLaunches()); n != 1 {
+			t.Fatalf("the agent had %d turns, want one", n)
+		}
+	}
+	// What somebody changes afterwards is looked at anew.
+	b.tell(task, "Put it right.")
+	runner.WaitUntil(t, "the agent has ended", func() bool { return b.task(task).Status == store.TaskStatusWaiting })
+	wantDone(t, b.land(task))
 }
 
 // TestLine_ACheckThatCannotRun is nothing that an agent could mend.

@@ -166,7 +166,7 @@ How work is merged is a choice of the workspace: on this computer only, by a pus
 
 Work that waits to be merged is not lost and does not fail. If it cannot be merged, the others go on, and:
 
-- **After a conflict or a failed check**, the agent of the task gets a message about it and goes on. The task is merged afterwards, in its old place. After three attempts it waits for you.
+- **After a conflict or a failed check**, the agent of the task gets a message about it and goes on. The task is merged afterwards, in its old place. After three attempts, or when the agent finds nothing to change, it waits for you.
 - **When you have to decide**, the task waits, and says why on its card and in full when you open it. Do what it says, then press **Retry merge** beside the reason. Where work goes into a pull request, the button is **Retry**.
 
 | The card says | What you can do |
@@ -177,7 +177,7 @@ Work that waits to be merged is not lost and does not fail. If it cannot be merg
 | **Pull request closed** | Someone closed it without merging. **Retry** opens another one. |
 | **Needs review** | The work changes files that a person has to look at, by your [settings](shipping.md#setup) or a [rule of your organization](rules.md). Look at them under **Changes**, then merge. |
 | **Needs agent review** | Your organization wants a review by an agent first. |
-| **Check failed** | The agent could not make a [hook](workspaces.md#hooks) or a [review](workspaces.md#review) pass, or it could not run. Look at it in the task. |
+| **Check failed** | The agent could not make a [hook](workspaces.md#hooks) or a [review](workspaces.md#review) pass, or it could not run. **Output** in the task has what it printed. When the reason is gone, press **Retry merge**; **Fix** has the agent try again. |
 | **Changed since approval** | The [automation](automation.md#merge) approved the work, and the agent then changed it because of a conflict or a failed check, without checking [all of it](#checks) again. Look at the changes and merge them, or have the agent check the rest. |
 
 When a task stays in the queue because of the branch itself, the reason is below the branch in the navigation. See [Branches](workspaces.md#branches).

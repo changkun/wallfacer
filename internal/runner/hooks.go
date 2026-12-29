@@ -13,6 +13,7 @@ import (
 	"path/filepath"
 	"regexp"
 	"strings"
+	"time"
 
 	"latere.ai/x/wallfacer/internal/constants"
 	"latere.ai/x/wallfacer/internal/hooks"
@@ -26,6 +27,8 @@ import (
 type hookEnd struct {
 	store.HookEnd
 	err error // why it has not passed
+	// before is when it has failed on the same files the last time, or zero.
+	before time.Time
 }
 
 // output is what a command has printed, or what an agent has answered.
@@ -53,13 +56,28 @@ func (r *Runner) runHook(ctx context.Context, t taskRecord, hook hooks.Hook, on 
 	if task.HasPassed(run) {
 		return hookEnd{Outcome: hooks.Passed}, nil
 	}
-	return r.keepHook(t, run, func(live io.Writer) hookEnd { return execHook(ctx, hook, on, live) })
+	end, err := r.keepHook(t, run, func(live io.Writer) hookEnd { return execHook(ctx, hook, on, live) })
+	end.before = failedBefore(task, run)
+	return end, err
 }
+
+// failedBefore returns when a hook has failed on the same files the last time, or zero.
+func failedBefore(task *store.Task, run store.HookRun) time.Time {
+	if last, ran := task.HookOn(run); ran && last.Outcome == hooks.Failed {
+		return last.Ended
+	}
+	return time.Time{}
+}
+
+// findOutWhy is what an agent is asked when a hook has failed. Without the second half it changes
+// good work until it is told that it may stop.
+const findOutWhy = "Find out why. If it is because of your work, change it so that it passes. " +
+	"If it is because of something else, such as a server that does not answer, change nothing, and say what it is."
 
 func execHook(ctx context.Context, hook hooks.Hook, on hooks.Work, live io.Writer) hookEnd {
 	var printed hooks.Output
 	how, err := hook.Exec(ctx, on, io.MultiWriter(&printed, live))
-	return hookEnd{store.HookEnd{Outcome: how, Outputs: []string{printed.String()}}, err}
+	return hookEnd{Outcome: how, Outputs: []string{printed.String()}, err: err}
 }
 
 // keepHook stores that a hook runs, has do run it, and stores what it has come to. What do

@@ -117,8 +117,11 @@ func TestDone_AfterThreeRoundsThePersonIsAsked(t *testing.T) {
 	t.Parallel()
 	repo := runner.NewRepo(t)
 	command, ran := tracing(t, repo, "echo not yet; exit 1")
-	try := edits("tried", "work.txt", "a try")
-	b := whenDone(t, []hooks.Hook{{Run: command + " unit"}}, nil, slices.Repeat([]reply{try}, 6), repo)
+	var tries []reply
+	for _, n := range []string{"1", "2", "3", "4", "5", "6"} {
+		tries = append(tries, edits("tried", "work.txt", "try "+n))
+	}
+	b := whenDone(t, []hooks.Hook{{Run: command + " unit"}}, nil, tries, repo)
 	task := b.run(b.begin())
 	want := func(turns int) {
 		t.Helper()
@@ -138,6 +141,27 @@ func TestDone_AfterThreeRoundsThePersonIsAsked(t *testing.T) {
 	}
 	wantWaits(t, task, command+" unit: failed")
 	want(6)
+}
+
+// An agent that changes nothing after it was told of a failure has found another reason than its work.
+// It is not asked a second time.
+func TestDone_WhatIsNotBecauseOfTheWorkIsForThePerson(t *testing.T) {
+	t.Parallel()
+	repo := runner.NewRepo(t)
+	command, ran := tracing(t, repo, "test -e $1.txt || { echo connection refused; exit 1; }")
+	b := whenDone(t, []hooks.Hook{{Run: command + " unit"}}, nil, []reply{
+		edits("done", "work.txt", "work"), says("The server does not answer."), edits("another way", "unit.txt", "yes"),
+	}, repo)
+	task := b.run(b.begin())
+	wantWaits(t, task, command+" unit: failed")
+	// It ran once more, because the agent can have put right what is not among the files.
+	if n := len(b.taskLaunches()); n != 2 || ran() != "unit,unit" {
+		t.Errorf("%d turns, and the hooks ran as %s", n, ran())
+	}
+	if told := b.told(1); !strings.Contains(told, "change nothing, and say what it is") {
+		t.Errorf("the agent is told %q, want that it may leave its work as it is", told)
+	}
+	wantWaits(t, b.tell(task, "Do without the server."), command+" unit: passed")
 }
 
 // A command that is not there says nothing about the work. The person hears of it and not the

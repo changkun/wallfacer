@@ -115,7 +115,7 @@ func (m making) have(ctx context.Context, task *store.Task, folder string, hook 
 	}
 	seen, err := hook.Seen(copied)
 	if err != nil {
-		return &notReady{hook: hook, folder: folder, hookEnd: hookEnd{store.HookEnd{Outcome: hooks.Impossible}, err}}
+		return &notReady{hook: hook, folder: folder, Outcome: hooks.Impossible, err: err}
 	}
 	if before, known := had[hook.Of()]; known && before == seen && !m.repeat {
 		return nil
@@ -254,8 +254,8 @@ func (x *taskRun) makeReady(ctx context.Context) bool {
 
 // sayNotReady is what the agent hears of a hook that fails since it has worked.
 func (x *taskRun) sayNotReady(failed *notReady) string {
-	return fmt.Sprintf("`%s` gets the working copy of %s ready to work in, and it fails now (%v). Find out why, and change your work so that it passes. %s",
-		failed.hook.Line(), filepath.Base(failed.folder), failed.err, x.r.folderOf(x.id).howToRepeat(failed.hook, failed.output()))
+	return fmt.Sprintf("`%s` gets the working copy of %s ready to work in, and it fails now (%v). %s %s",
+		failed.hook.Line(), filepath.Base(failed.folder), failed.err, findOutWhy, x.r.folderOf(x.id).howToRepeat(failed.hook, failed.output()))
 }
 
 // whileJoined does something that is stopped with the agents of the task.

@@ -45,7 +45,7 @@ func TestLandingHooks_RunInTheirOrder(t *testing.T) {
 	t.Parallel()
 	repo := runner.NewRepo(t)
 	command, ran := tracing(t, repo, "test $1 != unit || test -e fixed.txt")
-	b := ships(t, here, taskRules(reply{Files: map[string]string{"fixed.txt": "yes"}, Git: [][]string{{"add", "fixed.txt"}, {"commit", "-m", "fix it"}}, Stdout: says("fixed").Stdout}), repo)
+	b := ships(t, here, taskRules(commits("fixed.txt", "yes")), repo)
 	b.atLanding(hooks.Hook{Run: command + " lint"}, hooks.Hook{Run: command + " unit", Name: "Unit tests"}, hooks.Hook{Run: command + " all"})
 
 	got := b.land(b.addWork("work.txt", "edit"))
@@ -64,10 +64,10 @@ func TestLandingHooks_WhatTheAgentHears(t *testing.T) {
 	t.Parallel()
 	repo := runner.NewRepo(t)
 	command := testrepo.Command(t, repo, `echo the first line; i=0; while [ $i -lt 2000 ]; do echo in between; i=$((i+1)); done; echo fixed.txt is missing; exit 3`)
-	b := ships(t, here, taskRules(says("no idea"), says("no idea"), says("no idea")), repo)
+	b := ships(t, here, taskRules(says("no idea")), repo)
 	b.atLanding(hooks.Hook{Run: command, Name: "Unit tests", Within: "app"})
 	got := b.land(b.addWork(filepath.Join("app", "work.txt"), "edit"))
-	wantStop(t, got, store.ProblemCheck, "3 times")
+	wantStop(t, got, store.ProblemCheck, "`"+command+"` fails")
 
 	told := strings.Join(b.taskLaunches()[0].Args, " ")
 	for _, want := range []string{"`" + command + "` fails", "exit status 3", "in the folder `app`", "fixed.txt is missing"} {

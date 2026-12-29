@@ -338,7 +338,7 @@ func (r *Runner) doAfter(ctx context.Context, h home, task string, on published,
 		if i == 0 {
 			dir, remove, noCopy = r.copyForAfter(ctx, on)
 		}
-		end := hookEnd{store.HookEnd{Outcome: hooks.Impossible}, noCopy}
+		end := hookEnd{Outcome: hooks.Impossible, err: noCopy}
 		if noCopy == nil {
 			end = r.execAfter(ctx, hook, runs[i].ID, hooks.Work{
 				Task: task, Moment: on.at, Folder: on.folder, Copy: dir, Base: on.base, Commit: on.commit, Version: on.version,

@@ -73,7 +73,7 @@ func (i *instruction) follow(ctx context.Context, live io.Writer) hookEnd {
 		answer.Model = cmp.Or(out.Model, answer.Model)
 	}
 	_, _ = io.WriteString(live, said) // a reader that misses it finds it with the run
-	return hookEnd{store.HookEnd{Outcome: how, Outputs: []string{said}, Answers: []store.HookAnswer{answer}}, err}
+	return hookEnd{Outcome: how, Outputs: []string{said}, Answers: []store.HookAnswer{answer}, err: err}
 }
 
 var (

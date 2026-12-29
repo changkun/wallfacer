@@ -85,8 +85,10 @@ func (r *Runner) hasWork(ctx context.Context, task *store.Task, folder string) b
 // verdict is what the hooks have come to on work that was done. As an error it says what keeps
 // the work from being ready.
 type verdict struct {
-	failures []string // that nobody has heard of, in words for the agent
-	open     bool     // a hook has not passed, and nothing new is known about it
+	failures []string // in words for the agent
+	// unchanged is how many of them the agent was told of before, and has left the files as they were.
+	unchanged int
+	open      bool // a hook has not passed, and nothing new is known about it
 }
 
 // holds reports whether the work is not ready.
@@ -237,6 +239,9 @@ func (x *taskRun) judge(ctx context.Context, all []due) (*verdict, error) {
 			return &verdict{open: true}, nil // the person takes over, whatever has failed before
 		case end.Outcome == hooks.Failed && end.err != nil:
 			v.failures = append(v.failures, x.sayFailure(d, end))
+			if x.wasTold() && !end.before.IsZero() {
+				v.unchanged++
+			}
 		case end.Outcome != hooks.Passed:
 			v.open = true
 		}
@@ -268,10 +273,14 @@ func (x *taskRun) runDue(ctx context.Context, d due) (hookEnd, error) {
 	if how, known := x.knows(task, run); known {
 		return hookEnd{Outcome: how}, nil
 	}
+	var end hookEnd
 	if d.Kind() == hooks.Instruction {
-		return x.ask(ctx, task, d.Hook, run)
+		end, err = x.ask(ctx, task, d.Hook, run)
+	} else {
+		end, err = x.command(ctx, task, d, run)
 	}
-	return x.command(ctx, task, d, run)
+	end.before = failedBefore(task, run)
+	return end, err
 }
 
 // knows returns what a hook has come to on the same files before. One that has failed runs again
@@ -395,6 +404,10 @@ func (x *taskRun) hooksFailed(v *verdict) {
 		x.wait()
 		return
 	}
-	report := paragraphs(append([]string{"Your work was checked, and it does not pass. Find out why, and change it so that it does."}, v.failures...)...)
-	x.waitAfter(x.store.EndHooksFailed(x.ctx, x.id, report, constants.MaxHookRounds))
+	report := paragraphs(append([]string{"Your work was checked, and it does not pass. " + findOutWhy}, v.failures...)...)
+	most := constants.MaxHookRounds
+	if v.unchanged == len(v.failures) {
+		most = 1 // it has found nothing to change, and does not the next time
+	}
+	x.waitAfter(x.store.EndHooksFailed(x.ctx, x.id, report, most))
 }

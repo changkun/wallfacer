@@ -575,7 +575,7 @@ func TestPull_Wanted(t *testing.T) {
 func TestPull_WantedOutlivesAStop(t *testing.T) {
 	t.Parallel()
 	repo := runner.NewRepo(t)
-	b, h := onHost(t, push, taskRules(says("no idea"), says("no idea"), says("no idea"), says("I see")), repo)
+	b, h := onHost(t, push, taskRules(says("no idea"), says("I see")), repo)
 	b.checked(testrepo.Command(t, repo, "test ! -e broken.txt"))
 	before := testrepo.Tip(t, h.origins[repo], "main")
 	task := b.addWork("work.txt", "work")
@@ -585,7 +585,7 @@ func TestPull_WantedOutlivesAStop(t *testing.T) {
 
 	commit(t, copied, "broken.txt", "broken")
 	got = b.land(got)
-	wantStop(t, got, store.ProblemCheck, "3 times")
+	wantStop(t, got, store.ProblemCheck, "Nothing has changed")
 	got = b.tell(got, "why does it fail?")
 	if got.Landing != nil {
 		t.Fatalf("the work is still accepted: %+v", got.Landing)

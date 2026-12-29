@@ -96,6 +96,8 @@ type (
 		detail string // what git or the command said, for the person
 		// looked is set when a person has to see the result before it lands.
 		looked bool
+		// before is when the same files had the same problem the last time, or zero.
+		before time.Time
 	}
 	// toPerson is a problem that a person decides about.
 	toPerson struct{ store.LandingStop }
@@ -167,7 +169,9 @@ func (l *landing) settle(task *store.Task, err error) (after func()) {
 	case errors.Is(err, store.ErrNotLanding), errors.Is(err, store.ErrTaskNotFound):
 		return nil
 	case isAgent:
-		if task.Landing.Returned < constants.MaxLandingReturns {
+		// An agent that has changed nothing has found nothing to change, and does not the next time.
+		unchanged := !agent.before.IsZero() && (task.Landing.Returned > 0 || agent.before.Before(l.accepted))
+		if !unchanged && task.Landing.Returned < constants.MaxLandingReturns {
 			l.note(agent.note)
 			l.check("that the agent goes on", l.store.ReturnToAgent(l.taskRecord.ctx, l.id, agent.Message, !agent.looked))
 			return func() { l.r.RunBackground(l.id) }
@@ -176,9 +180,11 @@ func (l *landing) settle(task *store.Task, err error) (after func()) {
 		if agent.About == store.AboutCheck {
 			problem = store.ProblemCheck
 		}
-		person = &toPerson{store.LandingStop{
-			Problem: problem, Text: fmt.Sprintf("%s The agent tried %d times.", agent.note, task.Landing.Returned), Detail: agent.detail,
-		}}
+		tried := fmt.Sprintf("The agent tried %d times.", task.Landing.Returned)
+		if unchanged {
+			tried = "Nothing has changed since it failed before."
+		}
+		person = &toPerson{store.LandingStop{Problem: problem, Text: agent.note + " " + tried, Detail: agent.detail}}
 		l.stop(person.LandingStop)
 	case isPerson:
 		l.stop(person.LandingStop)
@@ -770,10 +776,11 @@ func (l *landing) judge(p *share, hook hooks.Hook, end hookEnd) error {
 	}
 	return &toAgent{
 		From: store.Sender{Kind: store.FromWallfacer}, About: store.AboutCheck,
-		Text: fmt.Sprintf("Your work was accepted and put onto %s, and `%s` fails on the result (%v). Find out why, and change your work so that it passes. %s",
-			onto, line, end.err, l.r.folderOf(l.id).howToRepeat(hook, end.output())),
+		Text: fmt.Sprintf("Your work was accepted and put onto %s, and `%s` fails on the result (%v). %s %s",
+			onto, line, end.err, findOutWhy, l.r.folderOf(l.id).howToRepeat(hook, end.output())),
 		note:   fmt.Sprintf("`%s` fails with the work on %s.", line, onto),
 		detail: lastPart(end.output(), constants.HookOutputLimit),
+		before: end.before,
 	}
 }
 

@@ -109,7 +109,7 @@ A hook that has passed runs again only when files have changed since, also befor
 
 ### Before merging
 
-If a hook fails, the agent of the task gets the end of its output and goes on working, and after three attempts the task waits for you. If the program of a hook is missing, or its time is over, the task waits for you at once. What a hook changes in the files is not merged.
+If a hook fails, the agent of the task gets the end of its output and goes on working, and after three attempts the task waits for you. It waits for you at once if the program of a hook is missing, if its time is over, or if the agent finds nothing to change, for example because a server does not answer. What a hook changes in the files is not merged.
 
 An agent looks at the work before the commands run. Meanwhile other tasks are merged.
 
