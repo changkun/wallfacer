@@ -55,6 +55,26 @@ func (w *Work) Test(ctx context.Context, seen *store.Task, by store.Trigger, pro
 	})
 }
 
+// Check runs the hooks again that ran when the agents of a waiting task were done. What follows
+// from them is the same as after a turn, and how often they have failed counts from here.
+func (w *Work) Check(ctx context.Context, id uuid.UUID) error {
+	return w.alone(func(h held) error {
+		seen, err := h.task(ctx, id)
+		if err != nil {
+			return err
+		}
+		if seen.Status != store.TaskStatusWaiting {
+			return &StatusError{seen.Status}
+		}
+		if err := h.w.ws.Tasks.CheckAgain(ctx, id); err != nil {
+			return err
+		}
+		h.left(ctx, seen, store.TaskStatusInProgress, store.TriggerUser)
+		h.w.server.agents.HooksBackground(id, true)
+		return nil
+	})
+}
+
 func (h held) beginTest(ctx context.Context, id uuid.UUID) error {
 	if err := h.w.ws.Tasks.UpdateTaskTestRun(ctx, id, true, ""); err != nil {
 		return err

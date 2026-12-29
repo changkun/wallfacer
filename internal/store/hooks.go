@@ -220,6 +220,19 @@ func (s *Store) EndHooksFailed(ctx context.Context, id uuid.UUID, report string,
 	})
 }
 
+// CheckAgain puts a task that waits to work on its hooks alone. A person wants it, so how often
+// they have failed counts from here.
+func (s *Store) CheckAgain(_ context.Context, id uuid.UUID) error {
+	return s.setStatus(id, func(t *Task) error {
+		if err := TaskMachine.Validate(t.Status, TaskStatusInProgress); err != nil {
+			return err
+		}
+		t.HookRounds = 0
+		t.enter(TaskStatusInProgress)
+		return nil
+	})
+}
+
 // HooksPassed stores that nothing is left of what hooks had against the work when it was done.
 func (s *Store) HooksPassed(_ context.Context, id uuid.UUID) error {
 	return s.mutateTask(id, func(t *Task) error {

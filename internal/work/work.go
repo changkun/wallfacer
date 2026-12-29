@@ -30,6 +30,9 @@ import (
 type Agents interface {
 	RunBackground(task uuid.UUID)
 	TestBackground(task uuid.UUID, prompt string)
+	// HooksBackground runs the hooks of work that is done, with anew also when it is known what
+	// they come to.
+	HooksBackground(task uuid.UUID, anew bool)
 	// SyncWorktreesBackground puts the task back to a status when it is done, and calls ended
 	// after that.
 	SyncWorktreesBackground(task uuid.UUID, back store.TaskStatus, ended ...func())

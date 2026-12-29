@@ -1592,10 +1592,22 @@ export interface HealthResponse {
   uptime_seconds: number;
 }
 
-/** Hook is a command that runs at a moment. */
+/** Hook is what happens at a moment: a command runs, or an agent follows an instruction. */
 export interface Hook {
-  run: string;
-  /** Name is for the person. Without one a hook is called by its command. */
+  run?: string;
+  /** Ask is an instruction for an agent. Then there is no command. */
+  ask?: string;
+  /**
+   * Changes lets the agent change files. It is for an instruction, and not possible at
+   * [Landing]: nobody has seen what is about to be published then.
+   */
+  changes?: boolean;
+  /** Model is what the agent of an instruction runs on. Empty is that of the task. */
+  model?: string;
+  /**
+   * Name is for the person. Without one a hook is called by its command, or by the beginning
+   * of its instruction.
+   */
   name?: string;
   /**
    * Within is the folder below the repository in which the command runs, with slashes, or
@@ -1608,8 +1620,20 @@ export interface Hook {
   minutes?: number;
 }
 
+/** HookAnswer is the part of one agent in a run. */
+export interface HookAnswer {
+  /** of the task, in which it works */
+  turn: number;
+  /** Model is what it has run on, once it has ended. */
+  model?: string;
+  outcome?: HookOutcome;
+}
+
+/** Kind is what a hook is, and so who does it. */
+export type HookKind = 'command' | 'instruction';
+
 /** Moment is a point in the life of a task at which hooks run. */
-export type HookMoment = 'landing';
+export type HookMoment = 'done' | 'landing';
 
 /** Outcome is how a run of a hook has ended. */
 export type HookOutcome = 'failed' | 'impossible' | 'passed' | 'stopped';
@@ -1619,12 +1643,22 @@ export interface HookRun {
   id: string;
   /** what the hook was called at that time */
   name: string;
+  kind: HookKind;
   moment: HookMoment;
   /** what ran, see [hooks.Hook.Of] */
   of: string;
+  /** empty when it is about all of the work */
   folder: string;
-  /** Trees are the files that it ran on, as the tree of git, by folder. */
+  /**
+   * Trees are the files that the outcome is about, as the tree of git, by folder: those that
+   * it ran on, with what it has changed in them when that stays.
+   */
   trees: Record<string, string>;
+  /**
+   * Answers are those of the agents that work in the run, which a command has none of. The
+   * output of each is its answer.
+   */
+  answers?: HookAnswer[];
   started: string;
   ended?: string;
   /** Outcome is empty while the hook runs. */
@@ -3161,7 +3195,7 @@ export interface RuntimeStatusResponse {
  * sandbox-per-activity configuration. Test, OversightTest, Review and Note are
  * usage-attribution-only values that appear in UsageBreakdown and turn logs.
  */
-export type SandboxActivity = 'agent-draft' | 'agent-session' | 'commit_message' | 'implementation' | 'note' | 'oversight' | 'oversight-test' | 'pull-review' | 'refinement' | 'review' | 'test' | 'testing' | 'title';
+export type SandboxActivity = 'agent-draft' | 'agent-session' | 'commit_message' | 'hook' | 'implementation' | 'note' | 'oversight' | 'oversight-test' | 'pull-review' | 'refinement' | 'review' | 'test' | 'testing' | 'title';
 
 /**
  * savedResponse answers a request that stored something and has nothing else to
@@ -4143,6 +4177,11 @@ export interface Task {
   steps?: StepRun[];
   /** Hooks are the last run of each hook in each folder, the last one last, see [HookRun]. */
   hooks?: HookRun[];
+  /**
+   * HookRounds is how many times in a row the agent was done and hooks failed on its work,
+   * without a word from the person.
+   */
+  hook_rounds?: number;
   /**
    * Conversations are, by the short name of an agent, where it goes on. SessionID is the one
    * of the agent that has changed the files last.

@@ -153,3 +153,22 @@ func TestSync_SaysThatATaskIsAtWork(t *testing.T) {
 	b.agents.heard()
 	b.refused(b.sync(seen), &work.StatusError{Status: store.TaskStatusInProgress})
 }
+
+func TestCheck_RunsTheHooksAgain(t *testing.T) {
+	t.Parallel()
+	b := newBench(t)
+	id := b.task(store.TaskStatusWaiting)
+	must(t, b.tasks.ForceUpdateTaskStatus(t.Context(), id, store.TaskStatusInProgress))
+	for range 2 {
+		_, err := b.tasks.EndHooksFailed(t.Context(), id, "It fails.", 5)
+		must(t, err)
+	}
+	b.refused(b.Check(t.Context(), id), &work.StatusError{Status: store.TaskStatusInProgress})
+	must(t, b.tasks.ForceUpdateTaskStatus(t.Context(), id, store.TaskStatusWaiting))
+	b.agents.heard()
+	must(t, b.Check(t.Context(), id))
+	b.heard("waiting to in_progress by user", "hooks, anew: true")
+	if task := b.now(id); task.Status != store.TaskStatusInProgress || task.HookRounds != 0 {
+		t.Errorf("the task is %s after %d rounds, want the count to begin again", task.Status, task.HookRounds)
+	}
+}

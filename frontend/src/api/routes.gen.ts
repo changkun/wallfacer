@@ -66,6 +66,7 @@ import type {
   Graph,
   HarnessID,
   HealthResponse,
+  HookMoment,
   Hooks,
   Invitation,
   IssueList,
@@ -1557,6 +1558,13 @@ export interface Routes {
   'POST /tasks/{id}/test': {
     body?: {
       criteria?: string;
+    };
+    answer: StatusAnswer;
+  };
+  /** Runs the hooks of a waiting task again that ran when its agent was done. */
+  'POST /tasks/{id}/hooks': {
+    body: {
+      moment: HookMoment;
     };
     answer: StatusAnswer;
   };

@@ -442,6 +442,7 @@ func coreEndpoints(h *handler.Handler, all http.Handler, docs *handler.Docs) map
 		"ResumeTask":        {board: handler.WithTask((*handler.Board).ResumeTask), needsFolder: true},
 		"SyncTask":          {board: handler.WithTask((*handler.Board).SyncTask), needsFolder: true},
 		"TestTask":          {board: handler.WithTask((*handler.Board).TestTask), needsFolder: true},
+		"RunHooks":          {board: handler.WithTask((*handler.Board).RunHooks), needsFolder: true},
 		"ReviewTask":        {board: handler.WithTask((*handler.Board).ReviewTask), needsFolder: true},
 		"ReviewTranscript":  {board: handler.WithTask((*handler.Board).ReviewTranscript)},
 

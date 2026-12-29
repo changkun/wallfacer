@@ -1207,6 +1207,11 @@ var Routes = []Route{
 		Tags:        []string{"tasks"},
 	},
 	{
+		Method: http.MethodPost, Pattern: InWorkspace + "/tasks/{id}/hooks", Name: "RunHooks",
+		Description: "Runs the hooks of a waiting task again that ran when its agent was done.",
+		Tags:        []string{"tasks"},
+	},
+	{
 		Method: http.MethodPost, Pattern: InWorkspace + "/tasks/{id}/review", Name: "ReviewTask",
 		Description: "Trigger adversarial review verification for a task.",
 		Tags:        []string{"tasks"},
@@ -1251,7 +1256,7 @@ var Routes = []Route{
 	},
 	{
 		Method: http.MethodGet, Pattern: InWorkspace + "/tasks/{id}/hooks/{run}/output", Name: "ServeHookOutput",
-		Description: "What a run of a hook has printed, as text, once it has ended.",
+		Description: "What a run of a hook has printed, as text. While it runs, it is followed. With ?answer= it is what one of several agents has answered.",
 		Tags:        []string{"tasks"},
 	},
 	{

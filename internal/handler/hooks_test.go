@@ -9,6 +9,7 @@ import (
 	"testing"
 
 	"latere.ai/x/wallfacer/internal/hooks"
+	"latere.ai/x/wallfacer/internal/pkg/livelog"
 	"latere.ai/x/wallfacer/internal/store"
 )
 
@@ -69,6 +70,47 @@ func TestHookOutput_OfARunThatHasEnded(t *testing.T) {
 	if kind := rec.Header().Get("Content-Type"); kind != "text/plain; charset=utf-8" {
 		t.Errorf("the output of a command is sent as %q", kind)
 	}
+	wantReply(t, a.get(id, at+"?answer=1"), http.StatusNotFound, `"code":"hook_output_not_found"`)
+	wantReply(t, a.get(id, at+"?answer=all"), http.StatusNotFound, `"code":"hook_output_not_found"`)
 	wantReply(t, a.get(id, "/hooks/..%2f..%2ftask/output"), http.StatusNotFound, `"code":"hook_output_not_found"`)
 	wantReply(t, a.get(a.seed(t, store.TaskStatusBacklog, ""), at), http.StatusNotFound, `"code":"hook_output_not_found"`)
+}
+
+// Several agents can answer in one run, each with an output of its own.
+func TestHookOutput_OfEachAgent(t *testing.T) {
+	t.Parallel()
+	a := newManagedAPI(t, t.TempDir())
+	id := a.seed(t, store.TaskStatusWaiting, "")
+	run, err := a.s.BeginHook(t.Context(), id, store.HookRun{Name: "Names", Kind: hooks.Instruction, Moment: hooks.Done, Of: "a"})
+	must(t, err)
+	must(t, a.s.EndHook(t.Context(), id, run, store.HookEnd{Outcome: hooks.Passed, Outputs: []string{"the first", "the second"}, Answers: []store.HookAnswer{{Turn: 2}, {Turn: 3}}}))
+	wantReply(t, a.get(id, "/hooks/"+run+"/output?answer=1"), http.StatusOK, "the second")
+	wantReply(t, a.get(id, "/hooks/"+run+"/output"), http.StatusOK, "the first")
+}
+
+// While a hook runs, its output is sent as it comes, and only to who asks for it with its task.
+func TestHookOutput_OfARunUnderWay(t *testing.T) {
+	t.Parallel()
+	a := newManagedAPI(t, t.TempDir())
+	id := a.seed(t, store.TaskStatusInProgress, "")
+	run, err := a.s.BeginHook(t.Context(), id, store.HookRun{Name: "make check", Moment: hooks.Done, Of: "a", Folder: "/repo"})
+	must(t, err)
+	a.r.HookLive = livelog.Tail(100)
+	_, err = a.r.HookLive.Write([]byte("compiles\n"))
+	must(t, err)
+	a.r.HookLive.Close()
+	wantReply(t, a.get(id, "/hooks/"+run+"/output"), http.StatusOK, "compiles")
+	wantReply(t, a.get(a.seed(t, store.TaskStatusInProgress, ""), "/hooks/"+run+"/output"), http.StatusNotFound, `"code":"hook_output_not_found"`)
+}
+
+func TestRunHooks_OnlyOfWorkThatWaits(t *testing.T) {
+	t.Parallel()
+	a := newManagedAPI(t, t.TempDir())
+	id := a.seed(t, store.TaskStatusWaiting, "")
+	wantReply(t, a.post(id, "/hooks", `{"moment":"landing"}`), http.StatusUnprocessableEntity, `"code":"hook_moment_not_repeatable"`)
+	wantReply(t, a.post(id, "/hooks", `{"moment":"done"}`), http.StatusOK, `"running"`)
+	if task, err := a.s.GetTask(t.Context(), id); err != nil || task.Status != store.TaskStatusInProgress || len(a.r.RunBackgroundCalls) != 1 {
+		t.Errorf("the task is %s with %d runs, %v", task.Status, len(a.r.RunBackgroundCalls), err)
+	}
+	wantReply(t, a.post(id, "/hooks", `{"moment":"done"}`), http.StatusConflict, `"code":"task_not_waiting"`)
 }
