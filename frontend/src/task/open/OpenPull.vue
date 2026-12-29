@@ -45,7 +45,7 @@ const { run, busy } = useTaskActions();
 <style scoped>
 /* The words of the button stand on the edge of the text below. */
 .pull > .btn {
-  margin-left: -8px;
+  margin-left: calc(-1 * var(--beside));
 }
 .pull__quiet {
   margin: 0;

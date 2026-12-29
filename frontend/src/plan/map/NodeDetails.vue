@@ -142,7 +142,7 @@ p.node__quiet {
 }
 /* Its words are on the edge of those above it. */
 .node__changed {
-  margin: 4px 0 0 -8px;
+  margin: 4px 0 0 calc(-1 * var(--beside));
 }
 .node__actions {
   display: flex;

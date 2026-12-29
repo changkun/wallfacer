@@ -10,6 +10,7 @@ import { addDays, startOfDay } from '../lib/days';
 import { time, weekday } from '../lib/format';
 import { useSize } from '../lib/useSize';
 import { clock, coversDay, hoursOf, marksOf, onDay, placed, type Entry } from './entries';
+import AppIcon from '../ui/AppIcon.vue';
 import WeekMark from './WeekMark.vue';
 
 const props = defineProps<{ entries: Entry[]; from: number; span: number; now: number; chosen: string }>();
@@ -17,8 +18,8 @@ const emit = defineEmits<{ open: [Entry, HTMLElement]; begin: [at: number] }>();
 
 /** The height of a line of text, below which no entry goes. */
 const LINE = 18;
-/** What a mark takes, with the space to the next one. */
-const MARK = 22;
+/** The height of a mark, with the space to the next one. */
+const MARK = 26;
 /** Where the browser says no height, as in a test. */
 const USUAL_HOUR = 44;
 /** More than so many whole days on one day are folded. */
@@ -75,17 +76,17 @@ function begin(e: MouseEvent, day: number) {
         </div>
         <button v-for="e in shownOf(whole)" :key="e.key" type="button" class="week__whole" :class="{ chosen: e.key === chosen }" :style="{ '--of': e.color }" :title="e.title" @click="press($event, e)">{{ e.title }}</button>
         <button v-if="whole.length > MOST_WHOLE" type="button" class="week__fold" :class="{ chosen: isFolded(whole) }" :aria-expanded="unfolded" @click="unfolded = !unfolded">
-          {{ unfolded ? 'Show fewer' : `${whole.length - MOST_WHOLE + 1} more` }}
+          {{ unfolded ? 'Show fewer' : `${whole.length - MOST_WHOLE + 1} more` }} <AppIcon :name="unfolded ? 'chevron-down' : 'chevron-right'" :size="11" />
         </button>
       </div>
     </div>
     <div ref="grid" class="week__hours">
       <div class="week__clock" aria-hidden="true"><span v-for="i in count" :key="i" :style="at(hours[0] + i - 1)">{{ label(hours[0] + i - 1) }}</span></div>
-      <div v-for="{ day, events, marks } in columns" :key="day" class="week__column" :style="{ '--edge': marks.length ? `${MARK}px` : '0px' }" @click="begin($event, day)">
+      <div v-for="{ day, events, marks } in columns" :key="day" class="week__column" :style="{ '--edge': marks.length ? 'var(--mark)' : '0px' }" @click="begin($event, day)">
         <!-- Under the entries, whose names it would cross out. Its dot is over them. -->
         <span v-if="day === today" class="week__now" :style="at(clock(now))" aria-hidden="true" />
         <button
-          v-for="p in events" :key="p.entry.key" type="button" class="week__entry" :class="{ chosen: p.entry.key === chosen, over: p.entry.end <= now }"
+          v-for="p in events" :key="p.entry.key" type="button" class="week__entry" :class="{ chosen: p.entry.key === chosen, over: p.entry.end <= now, low: linesIn(p) < 2 }"
           :style="{
             '--of': p.entry.color, ...at(p.from), height: `calc(${share(p.to - p.from)} - 1px)`,
             left: `calc((100% - var(--edge)) * ${p.column / p.columns})`, width: `calc((100% - var(--edge)) / ${p.columns} - 2px)`,
@@ -107,6 +108,7 @@ function begin(e: MouseEvent, day: number) {
 
 <style scoped>
 .week {
+  --mark: 26px; /* what one takes from the width of its day */
   flex: 1 0 auto;
   display: flex;
   flex-direction: column;
@@ -191,9 +193,11 @@ function begin(e: MouseEvent, day: number) {
   background: none;
   color: var(--ink-3);
 }
+.week__fold:hover {
+  background: var(--bg-hover);
+}
 .week__fold:hover,
 .week__fold.chosen {
-  background: var(--bg-hover);
   color: var(--ink);
 }
 .week__hours {
@@ -230,6 +234,10 @@ function begin(e: MouseEvent, day: number) {
   display: flex;
   flex-direction: column;
 }
+/* Its one line is in the middle. */
+.week__entry.low {
+  justify-content: center;
+}
 .week__entry.over {
   background: color-mix(in srgb, var(--ink) 4%, var(--bg-card));
   color: var(--ink-3);
@@ -264,7 +272,7 @@ function begin(e: MouseEvent, day: number) {
 }
 .week__mark {
   position: absolute;
-  top: clamp(0px, var(--at) - 10px, 100% - 20px);
+  top: clamp(0px, var(--at) - 12px, 100% - 24px);
   right: 1px;
 }
 .week__now {
@@ -285,5 +293,15 @@ function begin(e: MouseEvent, day: number) {
   border-radius: 50%;
   background: var(--accent);
   pointer-events: none;
+}
+/* For a finger. */
+@media (max-width: 860px) {
+  .week {
+    --mark: 36px;
+  }
+  .week__whole,
+  .week__fold {
+    padding-block: 5px;
+  }
 }
 </style>

@@ -31,7 +31,8 @@ const emit = defineEmits<{ change: [Note] }>();
 
 const typed = useNoteText(toRef(props, 'note'), (note) => emit('change', note));
 const { title, text, other, error } = typed;
-const something = computed(() => !!text.value.trim() || props.note.transcript || !!props.note.sound?.state);
+const readable = computed(() => !!text.value.trim() || props.note.transcript);
+const something = computed(() => readable.value || !!props.note.sound?.state);
 
 useSubject(() => {
   const { id, name, empty } = props.note;
@@ -70,7 +71,11 @@ const notSummarized = computed(() => {
 });
 /** An agent reads the recording first, and then writes. */
 const listening = computed(() => ['waiting', 'listening'].includes(props.note.sound?.state ?? ''));
-const summarizing = computed(() => ['writing', 'planned'].includes(props.note.write_up.state));
+/** One that is planned waits for the recording, which can take until somebody has set something up. */
+const summarizing = computed(() => {
+  const { write_up: { state }, sound } = props.note;
+  return state === 'writing' || (state === 'planned' && (!sound?.state || (sound.state === 'kept' && !sound.problem)));
+});
 const isWritten = computed(() => props.note.write_up.state === 'done');
 
 /** An entry has for whom it is in front, as the agent wrote it. */
@@ -81,7 +86,7 @@ const proposal = (id: string) => props.note.proposals.find((p) => p.id === id);
 <template>
   <header class="note__head">
     <input v-model="title" class="note__title" type="text" :placeholder="note.text ? 'Title' : note.name" aria-label="Title" autocomplete="off">
-    <button v-if="!copy && something && !isWritten && !summarizing && !notSummarized" type="button" class="btn ghost" title="Add a summary and propose tasks" :disabled="writing.busy()" @click="writing.run()"><AppIcon name="text-style" :size="14" /> Summarize</button>
+    <button v-if="!copy && readable && !isWritten && !listening && !summarizing && !notSummarized" type="button" class="btn quiet lead" title="Add a summary and propose tasks" :disabled="writing.busy()" @click="writing.run()"><AppIcon name="text-style" :size="14" /> Summarize</button>
     <RecordButton v-if="!copy" :note="note" :look="something ? 'quiet' : 'main'" />
     <NoteMenu :note="note" :save="typed.save" @change="emit('change', $event)" @gone="typed.drop()" />
   </header>
@@ -93,7 +98,7 @@ const proposal = (id: string) => props.note.proposals.find((p) => p.id === id);
   <NoteLine v-if="summarizing && !listening"><p role="status"><AppIcon name="spinner" :size="13" /> Summarizing…</p></NoteLine>
   <NoteLine v-else-if="notSummarized && !copy">
     <p role="alert">{{ notSummarized }}</p>
-    <button type="button" class="btn sm" :disabled="!something || writing.busy()" @click="writing.run()">Retry</button>
+    <button type="button" class="btn sm" :disabled="!readable || writing.busy()" @click="writing.run()">Retry</button>
   </NoteLine>
 
   <div class="note__main">
