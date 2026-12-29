@@ -197,8 +197,8 @@ func TestLandingHooks_AnAgentLooksFirst(t *testing.T) {
 	second := b.addWork("second.txt", "edit")
 	b.accept(second)
 	runner.WaitUntil(t, "the second has landed", func() bool { return b.task(second).Status == store.TaskStatusDone })
-	if exists(filepath.Join(repo, "work.txt")) {
-		t.Error("the first has landed before the agent has answered")
+	if got := b.task(first); outcomes(got) != "Names: " {
+		t.Errorf("the second has landed after %s, want it to pass the first while its agent looks", outcomes(got))
 	}
 	b.atLanding(hooks.Hook{Ask: "Look at the names.", Name: "Names"}, hooks.Hook{Run: "git status", Name: "Status"})
 	b.release()
@@ -214,5 +214,25 @@ func TestLandingHooks_AnAgentLooksFirst(t *testing.T) {
 	}
 	if !exists(filepath.Join(repo, "work.txt")) || !exists(filepath.Join(repo, "renamed.txt")) || exists(filepath.Join(repo, "mine.txt")) {
 		t.Error("the repository has not the work alone")
+	}
+}
+
+// Work that an agent has passed when it was done is not looked at again before it lands. A second
+// look would get no answer here, and the work would not land.
+func TestLandingHooks_AnAgentLooksOnce(t *testing.T) {
+	t.Parallel()
+	repo := runner.NewRepo(t)
+	names := hooks.Hook{Ask: "Look at the names.", Name: "Names"}
+	b := ships(t, here, among(rule{Match: hookPrompt, Replies: []reply{says("PASS")}}, rule{Replies: []reply{edits("done", "work.txt", "new")}}), repo)
+	b.set(func(w *workspace.Workspace) { w.Hooks = hooks.Hooks{hooks.Done: {names}, hooks.Landing: {names}} })
+	task := b.run(b.begin())
+	wantWaits(t, task, "Names: passed")
+
+	b.accept(task)
+	b.settle()
+	got := b.task(task)
+	wantDone(t, got)
+	if outcomes(got) != "Names: passed" {
+		t.Errorf("the runs are %s", outcomes(got))
 	}
 }
