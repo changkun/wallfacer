@@ -40,7 +40,7 @@ function discard() {
 <template>
   <SettingsCard title="GitHub app">
     <template #state><a class="btn quiet" :href="form" target="_blank" rel="noopener" aria-label="Create a GitHub app">Create <AppIcon name="external" /></a></template>
-    <label v-for="f in FIELDS" :key="f.id" class="row row-stacks">
+    <label v-for="f in FIELDS" :key="f.id" class="row row-field">
       <span class="row-main">
         <span class="row-title" :title="f.about">{{ f.label }}</span>
         <span v-if="f.id === 'client_id'" class="row-help">{{ FLOW }}</span>

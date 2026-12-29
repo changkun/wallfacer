@@ -41,8 +41,8 @@ function onDrag(e: DragEvent, shape: Ready) {
 
 const selected = computed(() => props.canvas.counts.value.selected);
 const actions = computed<MenuItem<'keep' | 'file'>[]>(() => [
-  { id: 'keep', label: 'Save selection as shape', icon: 'add', disabled: !selected.value, hint: selected.value ? undefined : 'Select something first' },
-  { id: 'file', label: 'Import Excalidraw library…', icon: 'file', hint: '.excalidrawlib file' },
+  { id: 'keep', label: 'Save selection', icon: 'add', disabled: !selected.value, hint: selected.value ? undefined : 'Select something first' },
+  { id: 'file', label: 'Import…', icon: 'file', hint: '.excalidrawlib file' },
 ]);
 const file = ref<HTMLInputElement | null>(null);
 const keeping = useAction(() => stock.keep(props.canvas.drawn(props.canvas.selected())), { failed: 'The shape was not saved.' });

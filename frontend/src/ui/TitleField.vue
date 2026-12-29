@@ -24,7 +24,7 @@ const title = defineModel<string>({ required: true });
   outline: none;
 }
 .title-field::placeholder {
-  color: var(--ink-4);
+  color: var(--ink-3);
 }
 @media (max-width: 720px) {
   .title-field {
