@@ -29,7 +29,7 @@ func (r *Runner) hooksFor(ctx context.Context, h home, task *store.Task, folder 
 
 // hookFileFor returns the version of the file that counts for the work of a task: at Made the
 // one that the work begins on, then the one of the branch that it goes onto, and at Landed the
-// one that is there with the work. It is never the one of the working copy, because an agent
+// one that is there with the work. When that branch is gone, Done has the one of Made. It is never the one of the working copy, because an agent
 // can write there. A folder that is in no repository has the one of the person.
 func (r *Runner) hookFileFor(ctx context.Context, h home, task *store.Task, folder string, at hooks.Moment) (*hookfile.File, error) {
 	commit, err := "", error(nil)
@@ -45,6 +45,10 @@ func (r *Runner) hookFileFor(ctx context.Context, h home, task *store.Task, fold
 		}
 	default:
 		commit, err = r.tipFor(ctx, h, task, folder)
+		if _, gone := errors.AsType[*gitbranch.Gone](err); gone && at == hooks.Done {
+			// The work can be finished and looked at without its branch. The merge says that it is gone.
+			commit, err = WorkBegins(ctx, task, folder)
+		}
 	}
 	if err != nil {
 		return nil, err
