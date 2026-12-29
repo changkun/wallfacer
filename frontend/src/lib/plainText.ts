@@ -16,8 +16,8 @@ const MARKS: Rule[] = [
   [/(\*\*|__|~~)(?=\S)([\s\S]*?\S)\1/g, '$2'],
   [/(^|[\s(])([*_])(?=\S)([^*_\n]*?\S)\2(?=[\s).,;:!?]|$)/gm, '$1$3'],
 ];
-/** Stands for a piece of code meanwhile, whose signs mean themselves: `__init__.py`. */
-const CODE = '\uE000';
+/** Stands for a piece of code meanwhile, whose signs mean themselves: `__init__.py`. Callers hide other things as characters from U+E000 on. */
+const CODE = '\uF8FF';
 
 export function plainText(markdown: string | null | undefined): string {
   let text = markdown ?? '';
