@@ -435,7 +435,7 @@ func TestAutomation_LeavesWhatWasNotCheckedToThePerson(t *testing.T) {
 				t.Errorf("%s: the task is %s", name, task.Status)
 			}
 			wantTold(t, told(), notice.Notice{
-				Title: "add a parser", Text: "Some requirements were not checked. Have the agent check them, or accept the work · parser", Path: "/board?task=" + id.String(), Workspace: a.ws,
+				Title: "add a parser", Text: "Some requirements were not checked. Have the agent check them, or merge the work · parser", Path: "/board?task=" + id.String(), Workspace: a.ws,
 			})
 			wantReply(t, a.post(id, "/done", ""), http.StatusOK, "ok")
 		}
