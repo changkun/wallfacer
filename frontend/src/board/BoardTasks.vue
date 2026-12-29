@@ -13,7 +13,7 @@ import BoardLanes from './BoardLanes.vue';
 import BoardList from './BoardList.vue';
 import { useDropping } from './dropping';
 import { ONE_COLUMN } from './folding';
-import { useBranchFacts } from './facts';
+import { useBranchFacts } from './branchFacts';
 import { useGrouping } from './grouping';
 import type { Parts } from './parts';
 
