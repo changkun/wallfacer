@@ -280,7 +280,7 @@ export function inspect({ foreign }) {
   // 7. An icon beside words stands on their line, and not on one of its own above them.
   for (const icon of all.filter((el) => el.matches('svg.app-icon'))) {
     let around = icon.parentElement;
-    while (style(around).display === 'inline') around = around.parentElement;
+    while (/^inline(-block)?$/.test(style(around).display)) around = around.parentElement;
     if (/flex|grid/.test(style(around).display)) continue;
     if (!shown(icon) || ![...around.childNodes].some((n) => n.nodeType === Node.TEXT_NODE && n.textContent.trim())) continue;
     // It can follow the last word as well as stand before the first.
