@@ -3,8 +3,6 @@
 // tasks, and for each folder its roadmap and its specs.
 import { computed, ref, watch } from 'vue';
 import { RouterLink, useRouter } from 'vue-router';
-import type { SpecStatus } from '../api/types';
-import { useChatWindowStore } from '../chat/chatWindow';
 import { plural } from '../lib/format';
 import { folderNames } from '../lib/paths';
 import { NEXT } from '../lib/links';
@@ -13,13 +11,11 @@ import ProjectInBar from '../projects/ProjectInBar.vue';
 import { useProjectsStore } from '../projects/projects';
 import { useSpecStore, type Spec, type SpecFolder } from '../stores/specs';
 import AppIcon from '../ui/AppIcon.vue';
-import AppSelect from '../ui/AppSelect.vue';
-import InBar from '../ui/InBar.vue';
 import SearchField from '../ui/SearchField.vue';
 import { useDispatch } from './dispatch';
+import { usePlanDisplay } from './display';
 import MissingHeaders from './MissingHeaders.vue';
 import SpecTree from './SpecTree.vue';
-import { SPEC_STATUS } from './specStatus';
 import OutdatedSpecs from './OutdatedSpecs.vue';
 import TaskPrompts from './TaskPrompts.vue';
 import { between, nothingFor, rowsOf, wayTo, type TreeFilter, type TreeRow } from './tree';
@@ -27,30 +23,18 @@ import { useSpecLink } from './useSpecLink';
 
 const emit = defineEmits<{ fold: [] }>();
 
-const STATUS_KEY = 'wallfacer-spec-filter';
 const OPEN_KEY = 'wallfacer-spec-expanded';
-const OPTIONS: { value: TreeFilter['status']; label: string }[] = [
-  { value: 'all', label: 'All specs' },
-  { value: 'open', label: 'Open' },
-  ...(Object.keys(SPEC_STATUS) as SpecStatus[]).map((value) => ({ value, label: SPEC_STATUS[value].label })),
-];
 
 const router = useRouter();
 const specs = useSpecStore();
 const projects = useProjectsStore();
-const chat = useChatWindowStore();
+const { view } = usePlanDisplay();
 
-function storedStatus(): TreeFilter['status'] {
-  const kept = getStored(STATUS_KEY);
-  return OPTIONS.find((o) => o.value === kept)?.value ?? 'all';
-}
 function storedOpen(): Set<string> {
   try { return new Set(JSON.parse(getStored(OPEN_KEY) ?? '[]') as string[]); } catch { return new Set(); }
 }
-const status = ref(storedStatus());
 const text = ref('');
 const opened = ref(storedOpen());
-watch(status, (value) => setStored(STATUS_KEY, value));
 watch(opened, (keys) => setStored(OPEN_KEY, JSON.stringify([...keys])));
 
 const several = computed(() => specs.folders.length > 1);
@@ -58,10 +42,10 @@ const folderName = computed(() => folderNames(specs.folders.map((f) => f.workspa
 const prefix = (folder: string) => (several.value ? folder : '');
 /** Only the finished specs whose code has changed since are shown, whatever status was chosen. */
 const outdated = ref(false);
-watch(status, () => { outdated.value = false; });
+watch([() => view.value.status, () => view.value.archived], () => { outdated.value = false; });
 const filter = computed<TreeFilter>(() => ({
-  text: text.value, shows: projects.shows,
-  ...(outdated.value ? { status: 'all', only: (spec) => !!specs.staleOf(spec) } : { status: status.value }),
+  text: text.value, shows: projects.shows, status: view.value.status, archived: view.value.archived,
+  ...(outdated.value && { status: 'all', archived: false, only: (spec) => !!specs.staleOf(spec) }),
 }));
 const lists = computed(() => specs.folders.map((folder) => ({ folder, rows: rowsOf(folder, filter.value, opened.value, prefix(folder.workspace)) })));
 const nothing = computed(() => specs.tree.length > 0 && lists.value.every((l) => !l.rows.length));
@@ -108,14 +92,10 @@ async function dispatchSelected() {
 
 <template>
   <aside class="list" aria-label="Specs">
-    <InBar place="tools">
-      <button type="button" class="btn quiet" aria-label="Write a spec" @click="chat.begin({ text: '/create ' })"><AppIcon name="add" :size="14" /> <span class="topbar__word">Write a spec</span></button>
-    </InBar>
     <div class="list__head">
       <ProjectInBar />
       <div class="list__line">
         <SearchField v-model="text" label="Find a spec" />
-        <AppSelect v-model="status" class="list__status" small :options="OPTIONS" aria-label="Which specs are shown" />
         <button type="button" class="icon-btn sm list__fold" title="Hide the list" aria-label="Hide the list" @click="emit('fold')"><AppIcon name="chevron-left" :size="15" /></button>
       </div>
       <RouterLink class="list__next" :to="NEXT">What comes next <AppIcon name="chevron-right" :size="13" /></RouterLink>
@@ -166,10 +146,6 @@ async function dispatchSelected() {
   display: flex;
   align-items: center;
   gap: 6px;
-}
-.list__status {
-  flex: none;
-  max-width: 45%;
 }
 .list__body {
   flex: 1;

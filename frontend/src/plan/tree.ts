@@ -1,12 +1,13 @@
 // The list of the specs of a folder: which rows it has for a filter, and what
 // is open in it.
-import type { SpecStatus } from '../api/types';
 import type { Spec, SpecFolder } from '../stores/specs';
 import { nameOf, SPEC_STATUS } from './specStatus';
+import type { StatusFilter } from './view';
 
 export interface TreeFilter {
-  /** "all" is without the archived ones, which are asked for by their status, and "open" also without the complete ones. */
-  status: 'all' | 'open' | SpecStatus;
+  status: StatusFilter;
+  /** Whether the archived ones are there too, whatever status was chosen. */
+  archived: boolean;
   text: string;
   /** Whether the specs of a project are shown at all. Nothing is opened because of it. */
   shows: (project?: string) => boolean;
@@ -33,9 +34,13 @@ const narrows = (filter: TreeFilter) => filter.status !== 'all' || filter.text.t
 function lets(filter: TreeFilter, spec: Spec): boolean {
   if (!filter.shows(spec.project) || (filter.only && !filter.only(spec))) return false;
   const { status, doc } = spec.spec;
-  if (status === 'archived' && filter.status !== 'archived') return false;
-  if (filter.status === 'open' && (doc || status === 'complete')) return false;
-  if (filter.status !== 'all' && filter.status !== 'open' && (doc || status !== filter.status)) return false;
+  if (isArchived(spec)) {
+    if (!filter.archived) return false;
+  } else if (filter.status === 'open') {
+    if (doc || status === 'complete') return false;
+  } else if (filter.status !== 'all' && (doc || status !== filter.status)) {
+    return false;
+  }
   const words = filter.text.trim().toLowerCase();
   return !words || nameOf(spec).toLowerCase().includes(words) || spec.path.toLowerCase().includes(words);
 }

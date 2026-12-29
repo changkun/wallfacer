@@ -8,11 +8,13 @@ import { DOCK_LAYOUT_KEY } from './terminal/types';
 
 /** Names the form of what is kept. */
 const FORMAT_KEY = 'wallfacer-format';
-const FORMAT = '2';
+const FORMAT = '3';
 
 const CHAT = 'wallfacer-chat:';
 const PANEL_HEIGHT = 'wallfacer-panel-height';
-const SPEC_FILTER = 'wallfacer-spec-filter';
+const PLAN_LAYOUT = 'wallfacer-plan-view';
+const PLAN_FILTER = 'wallfacer-spec-filter';
+const PLAN = 'wallfacer-display:plan';
 const DRAFT = 'wallfacer-whiteboard-draft:';
 
 /** Messages waited in the browser before the server had them; `at` is when one was sent. */
@@ -47,11 +49,23 @@ function nameDrafts() {
   }
 }
 
+/** The plan kept its layout and which specs it lists apart. The archived ones were one of the states. */
+function joinChoicesOfPlan() {
+  const [layout, status] = [getStored(PLAN_LAYOUT), getStored(PLAN_FILTER)];
+  const chosen = {
+    ...(layout === 'map' && { layout }),
+    ...(status === 'archived' ? { archived: true } : status && status !== 'all' && { status: status === 'incomplete' ? 'open' : status }),
+  };
+  if (Object.keys(chosen).length) setStored(PLAN, JSON.stringify(chosen));
+  removeStored(PLAN_LAYOUT);
+  removeStored(PLAN_FILTER);
+}
+
 export function convertKept() {
   if (getStored(FORMAT_KEY) === FORMAT) return;
   for (const key of storedKeys(CHAT)) takeBackWaiting(key.slice(CHAT.length));
   takeOverHeight();
-  if (getStored(SPEC_FILTER) === 'incomplete') setStored(SPEC_FILTER, 'open');
+  joinChoicesOfPlan();
   nameDrafts();
   setStored(FORMAT_KEY, FORMAT);
 }

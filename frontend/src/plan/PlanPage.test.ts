@@ -64,6 +64,12 @@ const row = (name: string) => {
   return found;
 };
 const dialog = () => document.querySelector('[role="dialog"], [role="alertdialog"]')!;
+/** Chooses one of the values of a line of the menu Display. */
+async function choose(line: string, option: string) {
+  document.querySelector<HTMLElement>(`[role="combobox"][aria-label="${line}"]`)!.click();
+  await settle();
+  await press(option, document.querySelector('[role="listbox"]')!);
+}
 
 describe('the address and what is open', () => {
   it('a row opens its spec and puts it in the address', async () => {
@@ -421,13 +427,16 @@ describe('the list', () => {
     expect(rows().length).toBe(3);
   });
 
-  it('shows archived specs when their status is chosen', async () => {
+  it('shows the specs of one status, and the archived ones, as the person chooses', async () => {
     await open(several);
-    expect(() => row('Delta')).toThrow();
-    await press('Which specs are shown');
+    expect(names()).toEqual(['Alpha', 'Beta', 'Gamma']);
+    await press('Display');
+    await choose('Status', 'Complete');
+    expect(names()).toEqual(['Beta']);
     await press('Archived');
-    expect(row('Delta')).toBeTruthy();
-    expect(() => row('Alpha')).toThrow();
+    expect(names()).toEqual(['Beta', 'Delta']);
+    await press('Reset');
+    expect(names()).toEqual(['Alpha', 'Beta', 'Gamma']);
   });
 
   it('is walked with the arrow keys, and Space selects', async () => {
@@ -455,7 +464,7 @@ describe('the list', () => {
 
   it('stays when all specs are archived, so that they can be brought back', async () => {
     await open({ [WS]: [aSpec('specs/a.md', { title: 'Alpha', status: 'archived' })] });
-    await press('Which specs are shown');
+    await press('Display');
     await press('Archived');
     expect(row('Alpha')).toBeTruthy();
   });
@@ -506,22 +515,30 @@ describe('the list', () => {
 
 describe('the two views', () => {
   const PLAN = { [WS]: [aSpec('specs/a.md', { title: 'Alpha' })] };
-  const view = () => document.querySelector('[role="radiogroup"], .seg')!;
   const isMap = () => !!document.querySelector('main[aria-label="Map of the plan"]');
 
-  it('are one press apart, and the one that was chosen stays', async () => {
+  it('are chosen in Display, and the one that was chosen stays', async () => {
     const { router } = await open(PLAN);
-    await press('Map', view());
+    await press('Display');
+    await press('Map');
     expect([isMap(), router.currentRoute.value.fullPath]).toEqual([true, '/plan?view=map']);
     await router.push('/plan');
     await settle();
     expect(isMap()).toBe(true);
-    await press('List', view());
+    await press('List');
     expect([isMap(), router.currentRoute.value.fullPath]).toEqual([false, '/plan']);
   });
 
+  it('are the usual one again after a reset', async () => {
+    const { router } = await open(PLAN, '/plan?view=map');
+    await press('Display');
+    await press('Archived');
+    await press('Reset');
+    expect([isMap(), router.currentRoute.value.fullPath, localStorage.getItem('wallfacer-display:plan')]).toEqual([false, '/plan', null]);
+  });
+
   it('a link to a spec opens it in the list, whichever was chosen', async () => {
-    localStorage.setItem('wallfacer-plan-view', 'map');
+    localStorage.setItem('wallfacer-display:plan', '{"layout":"map"}');
     await open(PLAN, '/plan?spec=specs/a.md');
     expect(isMap()).toBe(false);
     expect(heading()).toBe('Alpha');
@@ -614,7 +631,7 @@ describe('finished specs whose code has changed', () => {
   const folder = { [WS]: ['a', 'b', 'c'].map((n) => aSpec(`specs/${n}.md`, { title: `Spec ${n}`, status: n === 'c' ? 'drafted' : 'complete' })) };
   const both = { candidates: ['a', 'b'].map((n) => ({ path: `specs/${n}.md`, files: ['src/cart.ts'] })) };
   const only = () => control(/^2 finished specs/);
-  beforeEach(() => { localStorage.setItem('wallfacer-spec-filter', 'drafted'); });
+  beforeEach(() => { localStorage.setItem('wallfacer-display:plan', '{"status":"drafted"}'); });
 
   it('are one row, which shows only them and then all again', async () => {
     await open(folder, '/plan', { 'GET /specs/stale-candidates': both });

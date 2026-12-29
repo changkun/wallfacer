@@ -70,18 +70,18 @@ test('a state is hidden and shown by its box', async () => {
   expect(document.body.textContent).toContain('hidden: drafted, done.');
 });
 
-test('on a phone the archived ones are shown from the menu of the map', async () => {
+test('the archived ones are shown from Display, on a phone too', async () => {
   windowIs(390);
   const asked: string[] = [];
   await open({ 'GET /graph': (_: unknown, url: URL) => { asked.push(url.search); return GRAPH; } }, undefined, Topbar);
-  await press('More for the map', document.querySelector('header')!);
-  await press('Show archived', document.querySelector('[role="menu"]')!);
+  await press('Display', document.querySelector('header')!);
+  await press('Archived');
   expect(asked.at(-1)).toContain('archived');
 });
 
 test('a search without a result says so', async () => {
   await open();
-  await fill(field('Find by name'), 'zebra');
+  await fill(field('Find a spec or task'), 'zebra');
   expect(drawn()).toEqual([]);
   expect(document.body.textContent).toContain('Nothing that is shown has “zebra” in its name.');
   await press('Clear');

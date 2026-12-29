@@ -4,7 +4,7 @@ import { aSpec, aTree } from '../../tests/specs';
 import { useSpecStore } from '../stores/specs';
 import { below, between, nothingFor, rowsOf, wayTo, type TreeFilter } from './tree';
 
-const all: TreeFilter = { status: 'all', text: '', shows: () => true };
+const all: TreeFilter = { status: 'all', archived: false, text: '', shows: () => true };
 const everything = new Set(['__track__local', '__track__cloud', '__track__other', 'specs/local/big.md', 'specs/local/big/two.md']);
 
 function folder() {
@@ -37,8 +37,9 @@ describe('the list of specs', () => {
     expect(labels(rowsOf(folder(), { ...all, text: 'cloud/' }, new Set()))).toEqual(['cloud 1', '  Done']);
   });
 
-  it('finds archived specs when their status is asked for', () => {
-    expect(labels(rowsOf(folder(), { ...all, status: 'archived' }, new Set()))).toEqual(['local 1', '  Big', '    Two', '      Deep', 'cloud 1', '  Old']);
+  it('has the archived specs too when they are wanted, beside those of any status', () => {
+    expect(labels(rowsOf(folder(), { ...all, archived: true }, new Set()))).toEqual(['local 4', 'cloud 2', 'Other 1']);
+    expect(labels(rowsOf(folder(), { ...all, status: 'testing', archived: true }, new Set()))).toEqual(['local 2', '  Big', '    One', '    Two', '      Deep', 'cloud 1', '  Old']);
   });
 
   it('counts neither documents nor finished specs as open', () => {
