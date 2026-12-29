@@ -157,6 +157,7 @@ p.node__quiet {
   align-items: center;
   gap: 7px;
   width: calc(100% + 12px);
+  min-height: var(--touch);
   margin: 0 -6px;
   padding: 4px 6px;
   border: none;

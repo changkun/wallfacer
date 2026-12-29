@@ -78,7 +78,7 @@ async function ask() {
   align-items: center;
   gap: 9px;
   width: 100%;
-  min-height: 34px;
+  min-height: max(34px, var(--touch));
   padding: 0 10px;
   border: 1px solid var(--rule-2);
   border-radius: var(--r-sm);
