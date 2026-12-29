@@ -6,7 +6,7 @@
     // Run by scripts/ui-test.sh and `make film`, not by the page.
     "scripts/**/*.mjs"
   ],
-  "project": ["src/**/*.{ts,vue}!", "!src/**/*.test.ts!", "tests/**/*.ts", "scripts/**/*.mjs"],
+  "project": ["src/**/*.{ts,vue}!", "!src/**/*.test.ts!", "tests/**/*.ts", "scripts/**/*.{mjs,ts}"],
   // Installed by scripts/ui-test.sh from scripts/ui-shots/package.json, because it is large
   // and only that test needs it.
   "ignoreDependencies": ["playwright"],
