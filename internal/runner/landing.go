@@ -659,7 +659,7 @@ func (l *landing) runHook(ctx context.Context, p *part, hook hooks.Hook) error {
 			return err
 		}
 	}
-	end, err := l.taskRecord.runHook(ctx, hook, hooks.Work{
+	end, err := l.r.runHook(ctx, l.taskRecord, hook, hooks.Work{
 		Task: l.id.String(), Moment: hooks.Landing, Folder: p.folder, Copy: p.worktree, Base: base, Commit: p.tip,
 	})
 	// All of the work is committed, so what the command has left is not part of it.
@@ -667,13 +667,13 @@ func (l *landing) runHook(ctx context.Context, p *part, hook hooks.Hook) error {
 		return err
 	}
 	line := hook.Line()
-	switch end.how {
+	switch end.Outcome {
 	case hooks.Passed:
 		return nil
 	case hooks.Stopped:
 		return end.err
 	case hooks.Impossible:
-		return forPerson(store.ProblemCheck, end.err, "The check `%s` did not finish in %s.", line, p.name())
+		return forPerson(store.ProblemCheck, end.err, "%s", notPossible(hook, end.err))
 	}
 	onto := p.name()
 	if !p.plain {
@@ -682,9 +682,9 @@ func (l *landing) runHook(ctx context.Context, p *part, hook hooks.Hook) error {
 	return &toAgent{
 		From: store.Sender{Kind: store.FromWallfacer}, About: store.AboutCheck,
 		Text: fmt.Sprintf("Your work was accepted and put onto %s, and `%s` fails on the result (%v). Find out why, and change your work so that it passes. %s",
-			onto, line, end.err, l.r.folderOf(l.id).howToRepeat(hook, end.output)),
+			onto, line, end.err, l.r.folderOf(l.id).howToRepeat(hook, end.output())),
 		note:   fmt.Sprintf("`%s` fails with the work on %s.", line, onto),
-		detail: lastPart(end.output, constants.LandingOutputLimit),
+		detail: lastPart(end.output(), constants.HookOutputLimit),
 	}
 }
 

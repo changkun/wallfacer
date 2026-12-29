@@ -416,6 +416,19 @@ type EvidenceData struct {
 	Given       string // the requirements that it gets, or where they are; optional
 }
 
+// HookData holds template variables for the prompt that has an agent follow the instruction of a
+// hook.
+type HookData struct {
+	Ask      string
+	Changes  bool   // the agent may change files
+	Judge    string // how it says what it has come to
+	Task     string
+	Criteria string // optional
+	Report   string // of the agent that did the work, optional
+	Evidence string // the file with what this agent shows, optional
+	Diff     string // how the agent sees the changes
+}
+
 // --- Manager methods ---
 
 // TaskPromptRefine renders the task-mode spec-mode agent system prompt.
@@ -456,6 +469,9 @@ func (m *Manager) Brief(d BriefData) string { return m.render("brief.tmpl", d) }
 // Evidence renders what an agent that changes files is told about the evidence that it hands in.
 // What differs from task to task stands at its end.
 func (m *Manager) Evidence(d EvidenceData) string { return m.render("evidence.tmpl", d) }
+
+// Hook renders the prompt that has an agent follow the instruction of a hook.
+func (m *Manager) Hook(d HookData) string { return m.render("hook.tmpl", d) }
 
 // Agent renders the prompt that has a new agent described.
 func (m *Manager) Agent(d AgentData) string { return m.render("agent.tmpl", d) }

@@ -22,7 +22,12 @@ func tracing(t *testing.T, repo, script string) (command string, ran func() stri
 	t.Helper()
 	file := filepath.Join(t.TempDir(), "ran")
 	return testrepo.Command(t, repo, "echo $1 >> '"+filepath.ToSlash(file)+"'; "+script),
-		func() string { return strings.Join(strings.Fields(readFile(file)), ",") }
+		func() string {
+			if !exists(file) {
+				return ""
+			}
+			return strings.Join(strings.Fields(readFile(file)), ",")
+		}
 }
 
 // outcomes are the runs of a task, each as its name and how it has ended.

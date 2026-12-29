@@ -103,6 +103,7 @@ type Runner struct {
 	line             line                             // the accepted work and its turn to land
 	changed          changedFiles                     // what the tasks have changed
 	working          workingAgents                    // the agents that work on a task right now
+	hooking          hooking                          // the hooks that run right now
 	oversightMu      syncmap.Map[string, *sync.Mutex] // per-task mutex for serializing oversight generation
 	launchCB         *circuitbreaker.Breaker          // circuit breaker for launches of task agents
 	backend          executor.Backend                 // starts the agents
@@ -229,6 +230,11 @@ func (r *Runner) RunBackground(taskID uuid.UUID) {
 // TestBackground starts the test of a task and returns at once. See [Runner.Test].
 func (r *Runner) TestBackground(taskID uuid.UUID, prompt string) {
 	r.taskBackground("run", taskID, func() { r.Test(taskID, prompt) })
+}
+
+// HooksBackground runs the hooks of finished work and returns at once. See [Runner.RunHooks].
+func (r *Runner) HooksBackground(taskID uuid.UUID, anew bool) {
+	r.taskBackground("run", taskID, func() { r.RunHooks(taskID, anew) })
 }
 
 // taskBackground runs fn for a task on a goroutine that Shutdown waits for,
