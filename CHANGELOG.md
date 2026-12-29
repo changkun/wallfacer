@@ -196,6 +196,9 @@ before you merge it.
 
 - **A task that you start while there is no room starts next.** The start was refused before.
 
+- **Three tasks run at the same time in a workspace**, unless you have set another number under
+  **Settings › Execution**. It was one.
+
 - **Uncommitted changes that are in the way of a merge can be committed in the task.**
   **Commit** takes only the files that it names.
 
