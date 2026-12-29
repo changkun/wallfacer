@@ -4,9 +4,10 @@
 import { computed, nextTick, ref, watch } from 'vue';
 import type { RouteLocationRaw } from 'vue-router';
 import { plural } from '../../lib/format';
-import AppIcon from '../../ui/AppIcon.vue';
-import { placeOf, type DiffFile, type DiffLine } from './diff';
 import { highlightLines } from '../../lib/highlight';
+import AppIcon from '../../ui/AppIcon.vue';
+import ChangeSize from '../../ui/ChangeSize.vue';
+import { placeOf, type DiffFile, type DiffLine } from './diff';
 
 const props = defineProps<{
   file: DiffFile;
@@ -28,11 +29,10 @@ const open = ref(props.file.lines.length <= LONG);
 const root = ref<HTMLElement | null>(null);
 
 // Colours take time on a long file, and are not needed while it is closed.
-/** The lines between the changes are no code. */
-const codeOf = ({ kind, text }: DiffLine) => (kind === 'hunk' || kind === 'note' ? '' : text);
-const colours = computed(() => (open.value ? highlightLines(props.file.lines.map(codeOf), props.file.path) : null));
+const isCode = ({ kind }: DiffLine) => kind !== 'cut' && kind !== 'note';
+const colours = computed(() => (open.value ? highlightLines(props.file.lines.map((l) => (isCode(l) ? l.text : '')), props.file.path) : null));
 const place = (line: DiffLine) => placeOf(props.file, line);
-const has = (line: DiffLine) => !!props.below?.size && line.kind !== 'hunk' && line.kind !== 'note' && props.below.has(place(line));
+const has = (line: DiffLine) => !!props.below?.size && isCode(line) && props.below.has(place(line));
 const count = computed(() => props.file.lines.filter(has).length);
 
 const what = computed(() => ({ added: 'New', deleted: 'Deleted', moved: `Moved from ${props.file.from}`, changed: '' }[props.file.change]));
@@ -56,15 +56,14 @@ watch(() => props.target, async (at) => {
       </button>
       <span v-if="what" class="diff-file__quiet">{{ what }}</span>
       <span v-if="count" class="diff-file__quiet">{{ plural(count, 'comment') }}</span>
-      <span class="diff-file__sums"><span v-if="file.adds" class="is-add">+{{ file.adds }}</span> <span v-if="file.dels" class="is-del">−{{ file.dels }}</span></span>
+      <ChangeSize v-if="file.adds || file.dels" :added="file.adds" :removed="file.dels" />
       <RouterLink v-if="whole" class="icon-btn sm" :to="whole" title="Open file" aria-label="Open file"><AppIcon name="file" :size="13" /></RouterLink>
     </header>
-    <p v-if="!open && file.lines.length > LONG" class="diff-file__quiet diff-file__long">{{ plural(file.lines.length, 'line') }}</p>
-    <p v-else-if="open && !file.lines.length" class="diff-file__quiet diff-file__long">{{ why }}</p>
+    <p v-if="open && !file.lines.length" class="diff-file__quiet diff-file__why">{{ why }}</p>
     <div v-if="open && file.lines.length" class="diff-lines" :class="{ 'diff-lines--open': commentable }">
       <template v-for="(line, i) in file.lines" :key="i">
-        <div v-if="line.kind === 'hunk'" class="diff-line is-hunk"><span class="diff-line__code">{{ line.text }}</span></div>
-        <div v-else-if="line.kind === 'note'" class="diff-line is-hunk"><span class="diff-line__code">{{ line.text }}</span></div>
+        <template v-if="line.kind === 'cut'"><div v-if="i || line.text" class="diff-cut" role="separator" :aria-label="line.text || undefined">{{ line.text }}</div></template>
+        <p v-else-if="line.kind === 'note'" class="diff-note">{{ line.text }}</p>
         <template v-else>
           <div class="diff-line" :class="[`is-${line.kind}`, { 'is-target': target === place(line) }]" :data-line="i">
             <span class="diff-line__no">{{ line.oldLine }}</span>
@@ -120,6 +119,15 @@ watch(() => props.target, async (at) => {
   text-align: left;
   cursor: pointer;
 }
+/* The whole row opens the file; what else can be pressed lies over it. */
+.diff-file__name::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+}
+.diff-file > header > a {
+  position: relative;
+}
 .diff-file__name > svg {
   flex: none;
   color: var(--ink-4);
@@ -133,21 +141,13 @@ watch(() => props.target, async (at) => {
   text-overflow: ellipsis;
   white-space: nowrap;
 }
-.diff-file__long {
+.diff-file__why {
   max-width: none;
   margin: 0;
   padding: 8px 14px;
 }
-.diff-file__sums {
-  flex: none;
-  font: var(--fw-medium) var(--fs-10) / 1.4 var(--font-sans);
-  font-variant-numeric: tabular-nums;
-}
 .is-add { --side: var(--ok); --side-ink: var(--ok-ink); }
 .is-del { --side: var(--err); --side-ink: var(--err-ink); }
-.diff-file__sums > span {
-  color: var(--side-ink);
-}
 .diff-lines {
   --margin: 0px;
   padding: 4px 0;
@@ -168,11 +168,26 @@ watch(() => props.target, async (at) => {
 .diff-line.is-del {
   background: color-mix(in srgb, var(--side) 9%, transparent);
 }
-.diff-line.is-hunk {
-  grid-template-columns: 1fr;
-  margin: 4px 0;
-  padding: 2px 14px;
-  background: var(--bg-sunk);
+/* Lines are left out here: a thin line, with the function in which the next ones are. */
+.diff-cut {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin: 6px 14px;
+  overflow-wrap: anywhere;
+  color: var(--ink-3);
+  user-select: none;
+}
+.diff-cut::after {
+  content: "";
+  flex: 1;
+  min-width: 24px;
+  height: 1px;
+  background: var(--rule);
+}
+.diff-note {
+  margin: 4px 14px;
+  font-family: var(--font-sans);
   color: var(--ink-3);
 }
 .diff-line.is-target {
@@ -195,9 +210,6 @@ watch(() => props.target, async (at) => {
   white-space: pre-wrap;
   overflow-wrap: anywhere;
   background: none;
-}
-.diff-line.is-hunk > .diff-line__code {
-  padding: 0;
 }
 /* The sign is no part of the code, so that copying leaves it out. */
 .diff-line.is-add > .diff-line__code::before,
@@ -266,7 +278,7 @@ watch(() => props.target, async (at) => {
 /* On a phone it would be a second bar below that of the page. */
 @media (max-width: 860px) {
   .diff-file > header {
-    position: static;
+    position: relative;
   }
 }
 </style>

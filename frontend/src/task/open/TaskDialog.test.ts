@@ -610,6 +610,19 @@ describe('the changes', () => {
     expect(server.sent('POST /tasks/t1/feedback')).toEqual([{ message: '', comments: ['c1'] }]);
   });
 
+  it('are cut by a thin line, with the name of the function where there is one', async () => {
+    const diff = [
+      'diff --git a/a.go b/a.go', '--- a/a.go', '+++ b/a.go', '@@ -1 +1 @@', '-a', '+b', '@@ -20 +20 @@ func (s *Server) report(w http.ResponseWriter) {', '-c', '+d',
+      '@@ -40 +40 @@', '-e', '+f', '\\ No newline at end of file', '',
+    ].join('\n');
+    await open({}, { ...changed(), 'GET /tasks/t1/diff': { diff, behind_counts: {} } }, 'changes');
+    const cuts = [...document.querySelectorAll('[role="separator"]')];
+    expect(cuts.map((c) => [c.getAttribute('aria-label'), c.textContent, c.previousElementSibling!.textContent!.trim().at(-1)])).toEqual([['report', 'report', 'b'], [null, '', 'd']]);
+    expect(says()).not.toContain('@@');
+    expect(says()).toContain('No newline at end of file');
+    expect(document.querySelector('.diff-file [role="img"]')!.getAttribute('aria-label')).toBe('3 lines added, 3 removed');
+  });
+
   it('do not make the field larger under the hands of whoever writes a comment', async () => {
     await open({}, changed(), 'changes');
     const list = () => document.querySelector('[aria-label="Attached comments"]');

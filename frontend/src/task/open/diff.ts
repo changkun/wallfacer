@@ -1,11 +1,13 @@
 // Reads what a task changed, one patch over all its repositories, into files
 // and lines. The server puts "=== name ===" before the patch of each repository.
+import { definitionIn } from './definition';
 
-export type LineKind = 'add' | 'del' | 'ctx' | 'hunk' | 'note';
+/** A cut is where lines of the file are left out. */
+export type LineKind = 'add' | 'del' | 'ctx' | 'cut' | 'note';
 
 export interface DiffLine {
   kind: LineKind;
-  /** The code without the sign in front of it. */
+  /** The code without the sign in front of it; of a cut, the name of the function after it, or ''. */
   text: string;
   /** Counted from 1; null on the side where the line does not exist. */
   oldLine: number | null;
@@ -25,7 +27,7 @@ export interface DiffFile {
 }
 
 const REPOSITORY = /^=== (.+) ===$/;
-const HUNK = /^@@ -(\d+)(?:,(\d+))? \+(\d+)(?:,(\d+))? @@/;
+const HUNK = /^@@ -(\d+)(?:,(\d+))? \+(\d+)(?:,(\d+))? @@ ?(.*)/;
 
 /** Git writes a path with unusual characters in quotes, its bytes as octal numbers. */
 function unquoted(path: string): string {
@@ -85,7 +87,7 @@ export function parseDiff(patch: string): DiffFile[] {
       if (hunk) {
         [oldLine, newLine] = [Number(hunk[1]), Number(hunk[3])];
         [oldLeft, newLeft] = [Number(hunk[2] ?? 1), Number(hunk[4] ?? 1)];
-        file.lines.push({ kind: 'hunk', text: line, oldLine: null, newLine: null });
+        file.lines.push({ kind: 'cut', text: definitionIn(hunk[5]!, file.path), oldLine: null, newLine: null });
       } else if (line.startsWith('\\')) file.lines.push({ kind: 'note', text: 'No newline at end of file', oldLine: null, newLine: null });
       else if (line.startsWith('new file')) file.change = 'added';
       else if (line.startsWith('deleted file')) file.change = 'deleted';
