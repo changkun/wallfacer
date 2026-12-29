@@ -3,6 +3,7 @@
 import { useRouter } from 'vue-router';
 import type { Daily, Task } from '../api/types';
 import { ago, capital, daily, every, instant, until } from '../lib/format';
+import { TASK_STATUS } from '../lib/labels';
 import { BOARD, taskLink } from '../lib/links';
 import { call } from '../stores/call';
 import { useTaskStore } from '../stores/tasks';
@@ -37,6 +38,9 @@ export function nextRun(routine: Pick<Task, 'routine_enabled' | 'routine_next_ru
   return at > now ? `Next run ${until(at, now)}` : 'Running now';
 }
 
+/** When it runs, and when that is the next time, in one line. */
+export const whenText = (routine: Parameters<typeof timesText>[0] & Parameters<typeof nextRun>[0], now: number, idleBy: string) => `${timesText(routine)} · ${nextRun(routine, now, idleBy)}`;
+
 export function lastRun(routine: Pick<Task, 'routine_last_fired_at'>, now: number): string {
   const when = ago(routine.routine_last_fired_at, now);
   return when ? `Last run ${when}` : 'Has not run yet';
@@ -44,6 +48,14 @@ export function lastRun(routine: Pick<Task, 'routine_last_fired_at'>, now: numbe
 
 /** The tasks that a routine has made. */
 export const runsOf = (tasks: readonly Task[], routine: Pick<Task, 'id'>) => tasks.filter((t) => t.tags?.includes(`spawned-by:${routine.id}`));
+
+/** What came of its last run: the task, and how it is with it in words. */
+export function broughtBy(tasks: readonly Task[], routine: Pick<Task, 'id'>): { task: Task; words: string } | undefined {
+  const task = runsOf(tasks, routine).toSorted((a, b) => instant(b.created_at) - instant(a.created_at))[0];
+  if (!task) return undefined;
+  const nothing = task.unchanged && (task.status === 'waiting' || task.status === 'done');
+  return { task, words: nothing ? 'No changes' : `1 task, ${TASK_STATUS[task.status].label.toLowerCase()}` };
+}
 
 export function useRoutineActions(changed?: () => unknown) {
   const key = (routine: Pick<Task, 'id'>) => routine.id;

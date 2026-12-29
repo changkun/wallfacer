@@ -9,7 +9,7 @@ import { useTaskStore } from '../stores/tasks';
 import { taskName } from '../task/dependencies';
 import LoadState from '../ui/LoadState.vue';
 import RoutineRow from './RoutineRow.vue';
-import { useWorkflowOf } from './workflow';
+import { useOwnWorkflow } from './workflow';
 
 const emit = defineEmits<{ open: [Task] }>();
 
@@ -21,12 +21,12 @@ const list = {
   loading: computed({ get: () => !tasks.loaded && !tasks.error, set: () => {} }),
   reload: tasks.refresh,
 };
-const workflowOf = useWorkflowOf();
+const workflowOf = useOwnWorkflow();
 </script>
 
 <template>
   <LoadState :of="list" failed="The routines could not be loaded." :is-empty="(all) => !all.length">
-    <ul class="card routines">
+    <ul class="card rows routines">
       <RoutineRow v-for="routine in routines" :key="routine.id" :routine="routine" :workflow="workflowOf(routine)" @open="emit('open', routine)" />
     </ul>
     <template #empty>
@@ -37,7 +37,6 @@ const workflowOf = useWorkflowOf();
 
 <style scoped>
 .routines {
-  overflow: hidden;
   margin: 0;
   padding: 0;
   list-style: none;

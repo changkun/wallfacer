@@ -1,5 +1,5 @@
 import { beforeEach, expect, test } from 'vitest';
-import { alerts, control, field, fill, press, Refusal, serve, settle, show, stores, textIn, windowIs, type Answers } from '../../tests/page';
+import { alerts, control, field, fill, openWorkspace, press, Refusal, serve, settle, show, stores, textIn, textsIn, windowIs, type Answers } from '../../tests/page';
 import { atFoot, fieldAtFoot } from '../../tests/foot';
 import { aTask } from '../../tests/task';
 import type { Task } from '../api/types';
@@ -16,6 +16,7 @@ const aRoutine = (over: Partial<Task> = {}) => aTask({
   id: 'r1', kind: 'routine', title: 'Weekly cleanup', prompt: 'Remove what nobody uses.', routine_interval_seconds: 3600,
   routine_enabled: true, routine_spawn_flow: 'careful', routine_next_run: inMinutes(60), ...over,
 });
+const aRun = (id: string, over: Partial<Task> = {}) => aTask({ id, title: 'Weekly cleanup', status: 'done', tags: ['spawned-by:r1'], ...over });
 const NO_EVENTS = { calendars: [], events: [], problems: [] };
 const WORKFLOWS = [{ slug: 'implement', name: 'Implement', steps: [] }, { slug: 'careful', name: 'Careful work', steps: [] }];
 
@@ -36,15 +37,36 @@ async function open<Call extends string>(routines: Task[], answers?: Answers<Cal
 const panel = () => document.querySelector('[role="dialog"][aria-label="Schedule"]')!;
 const row = (name: string) => [...document.querySelectorAll('li')].find((el) => el.textContent!.includes(name))!;
 
-test('a routine shows its name, its workflow, and when it runs', async () => {
-  await open([aRoutine(), aRoutine({ id: 'r2', title: '', prompt: 'Sum up the week\nfor everybody', routine_enabled: false }), aTask({ title: 'An ordinary task' })]);
-  expect(row('Weekly cleanup').textContent).toContain('Next run in 1h');
-  expect(row('Weekly cleanup').textContent).toContain('Careful work');
-  expect(row('Sum up the week').textContent).toContain('Paused');
-  expect(row('Sum up the week').textContent).not.toContain('for everybody');
+test('a routine shows its name and when it runs, and its workflow where it is not the one of new tasks', async () => {
+  openWorkspace('w1', ['/work/api']);
+  await open([
+    aRoutine(), aRoutine({ id: 'r2', title: '', prompt: 'Sum up the week\nfor everybody', routine_enabled: false, routine_spawn_flow: 'implement' }),
+    aRoutine({ id: 'r3', title: 'Nightly', routine_spawn_flow: '' }), aTask({ title: 'An ordinary task' }),
+  ]);
+  expect(textsIn(row('Weekly cleanup'))).toBe('Weekly cleanup Careful work Has not run yet Every hour · Next run in 1h');
+  expect(textsIn(row('Sum up the week'))).toBe('Sum up the week Has not run yet Every hour · Paused');
+  expect(textsIn(row('Nightly'))).toBe('Nightly Has not run yet Every hour · Next run in 1h');
   expect(row('An ordinary task')).toBeUndefined();
 });
 
+test('a routine shows what its last run brought, which leads to the task', async () => {
+  const { tasks, router } = await open([
+    aRoutine({ routine_last_fired_at: inMinutes(-30) }), aRun('t1', { status: 'waiting', created_at: inMinutes(-30) }), aRun('t2', { created_at: inMinutes(-90) }), aRun('t3', { created_at: inMinutes(-5), tags: ['spawned-by:r2'] }),
+  ]);
+  const brought = () => textsIn(document.querySelector('.routine__last')!);
+  expect(brought()).toBe('1 task, waiting');
+  expect(document.querySelector<HTMLElement>('.routine__last')!.title).toBe('Last run 29m ago');
+  tasks.put(aRun('t1', { status: 'waiting', unchanged: true, created_at: inMinutes(-30) }));
+  await settle();
+  expect(brought()).toBe('No changes');
+  // One that failed can have changed nothing too, which is not what there is to know.
+  tasks.put(aRun('t1', { status: 'failed', unchanged: true, created_at: inMinutes(-30) }));
+  await settle();
+  expect(brought()).toBe('1 task, failed');
+  await press('1 task, failed');
+  expect(document.querySelector('[role="dialog"]')).toBeNull();
+  expect(router.currentRoute.value.query.task).toBe('t1');
+});
 test('routines are in the order of their names, and stay there when one is paused', async () => {
   const { tasks } = await open([
     aRoutine({ id: 'r2', title: 'Weekly report', created_at: '2026-01-01T00:00:00Z' }),
@@ -88,7 +110,6 @@ test('the switch pauses a routine and Run makes its task', async () => {
   expect(document.querySelector('[role="dialog"]')).toBeNull();
 });
 
-const aRun = (id: string, over: Partial<Task> = {}) => aTask({ id, title: 'Weekly cleanup', status: 'done', tags: ['spawned-by:r1'], ...over });
 test('a routine has its last runs, and each leads to its task', async () => {
   const { tasks } = await open([aRoutine(), aRun('t1', { created_at: inMinutes(-90) }), aRun('t2', { status: 'failed', created_at: inMinutes(-30) }), aRun('t3', { tags: ['spawned-by:r2'] })]);
   await press('Weekly cleanup');
@@ -118,7 +139,7 @@ test('the notice of a run leads to its task', async () => {
 
 test('a press anywhere on a routine opens it', async () => {
   await open([aRoutine()]);
-  row('Weekly cleanup').querySelector('p')!.click();
+  row('Weekly cleanup').querySelector<HTMLElement>('.routine__when')!.click();
   await settle();
   expect(document.querySelector('[role="dialog"]')!.textContent).toContain('Edit routine');
 });
