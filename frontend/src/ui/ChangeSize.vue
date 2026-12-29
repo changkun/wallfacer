@@ -55,7 +55,7 @@ const says = computed(() => `${plural(props.added, 'line')} added, ${count(props
 .size__numbers {
   display: inline-flex;
   gap: 5px;
-  font-size: var(--fs-xs);
+  font-size: var(--fs-sm);
   font-variant-numeric: tabular-nums;
   color: var(--ink-3);
 }
