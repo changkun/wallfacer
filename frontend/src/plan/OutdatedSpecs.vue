@@ -10,7 +10,9 @@ import { useSpecStore } from '../stores/specs';
 import { reason, useAction } from '../ui/action';
 import AppIcon from '../ui/AppIcon.vue';
 import { useDialogStore } from '../ui/dialog';
+import StateGlyph from '../ui/StateGlyph.vue';
 import { useWhileSeen } from '../ui/whileSeen';
+import { SPEC_STATUS } from './specStatus';
 
 /** The list shows only them. */
 const only = defineModel<boolean>({ required: true });
@@ -60,7 +62,7 @@ async function ask() {
   <p v-if="failed && !connection.offline" class="outdated__failed" role="alert">{{ failed }}</p>
   <div v-else-if="found" class="outdated">
     <button type="button" class="outdated__row" title="The code has changed since" :aria-pressed="only" @click="only = !only">
-      <span class="outdated__dot" aria-hidden="true" />
+      <StateGlyph :glyph="SPEC_STATUS.stale.glyph" label="" :size="14" />
       <span class="outdated__text">{{ plural(found, 'outdated spec') }}</span>
       <AppIcon :name="only ? 'close' : 'chevron-right'" :size="13" />
     </button>
@@ -80,26 +82,21 @@ async function ask() {
   align-items: center;
   gap: 9px;
   width: 100%;
-  min-height: max(34px, var(--touch));
-  padding: 0 10px;
-  border: 1px solid var(--rule-2);
+  min-height: max(30px, var(--touch));
+  padding: 0 8px;
+  border: none;
   border-radius: var(--r-sm);
-  background: var(--bg-card);
+  background: none;
   color: var(--ink-3);
   font: inherit;
   text-align: left;
   cursor: pointer;
 }
-.outdated__row:hover,
-.outdated__row[aria-pressed='true'] {
-  border-color: var(--ink-4);
+.outdated__row:hover {
+  background: var(--bg-hover);
 }
-.outdated__dot {
-  flex: none;
-  width: 7px;
-  height: 7px;
-  border-radius: 50%;
-  background: var(--warn);
+.outdated__row[aria-pressed='true'] {
+  background: var(--bg-active);
 }
 .outdated__text {
   flex: 1;

@@ -1,17 +1,20 @@
 <script setup lang="ts">
 // The plan's own controls in the bar, the same in all layouts, so that none of them moves
-// when another is chosen. The list has its search over the specs, the others have it here.
+// when another is chosen. A list beside a spec has its search over it, all others have it here.
 import { computed } from 'vue';
+import AskField from '../chat/AskField.vue';
 import { useChatWindowStore } from '../chat/chatWindow';
 import { NEW_SPEC } from '../chat/commands';
+import { PHONE, useMedia } from '../lib/useSize';
 import { useSpecStore } from '../stores/specs';
 import AppIcon from '../ui/AppIcon.vue';
+import { oneThing } from '../ui/bar';
 import BarSearch from '../ui/BarSearch.vue';
-import FootButton from '../ui/FootButton.vue';
 import InBar from '../ui/InBar.vue';
 import SearchField from '../ui/SearchField.vue';
 import PlanViewMenu from './PlanViewMenu.vue';
-import type { PlanView } from './view';
+import StatusFilter from './StatusFilter.vue';
+import { ONE_PANE, type PlanView } from './view';
 
 const props = defineProps<{
   layout: PlanView['layout'];
@@ -22,6 +25,10 @@ const props = defineProps<{
 const words = defineModel<string>('words', { required: true });
 const chat = useChatWindowStore();
 const specs = useSpecStore();
+const phone = useMedia(PHONE);
+const onePane = useMedia(ONE_PANE);
+/** The list is the page. Beside a spec it has its search over it. */
+const listed = computed(() => props.layout === 'list' && onePane.value && !oneThing.value && !specs.none);
 const find = computed(() => (props.layout === 'map' ? 'Find a spec or task' : 'Find a spec'));
 const begin = () => chat.begin({ text: NEW_SPEC });
 /** Without specs, the page beside the list has the button for the first one. */
@@ -30,10 +37,10 @@ const onPage = computed(() => specs.none && props.layout === 'list' && !specs.fo
 
 <template>
   <InBar place="tools">
-    <BarSearch v-if="layout !== 'list'" :label="find" :width="200" :text="words" @clear="words = ''"><SearchField v-model="words" :label="find" /></BarSearch>
+    <BarSearch v-if="layout !== 'list' || listed" :label="find" :width="200" :text="words" @clear="words = ''"><SearchField v-model="words" :label="find" /></BarSearch>
+    <StatusFilter v-if="listed" />
     <PlanViewMenu v-if="!nothing" :words="words" />
-    <FootButton v-if="!onPage" label="New spec" @press="begin">
-      <button type="button" class="btn quiet" aria-label="New spec" @click="begin"><AppIcon name="add" :size="14" /> <span class="topbar__word">New</span></button>
-    </FootButton>
+    <button v-if="!phone && !onPage" type="button" class="btn quiet" aria-label="New spec" @click="begin"><AppIcon name="add" :size="14" /> <span class="topbar__word">New</span></button>
   </InBar>
+  <AskField v-if="!oneThing" label="Describe a feature" :also="(words) => NEW_SPEC + words" />
 </template>

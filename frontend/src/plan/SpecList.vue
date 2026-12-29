@@ -3,24 +3,23 @@
 // tasks, and for each folder its roadmap and its specs.
 import { computed, ref } from 'vue';
 import { RouterLink, useRouter } from 'vue-router';
-import { choicesIn } from '../lib/display';
 import { folderNames } from '../lib/paths';
 import { NEXT } from '../lib/links';
+import { useMedia } from '../lib/useSize';
 import ProjectInBar from '../projects/ProjectInBar.vue';
 import { useSpecStore, type Spec, type SpecFolder } from '../stores/specs';
 import AppIcon from '../ui/AppIcon.vue';
-import AppSelect from '../ui/AppSelect.vue';
 import SearchField from '../ui/SearchField.vue';
 import { useDispatch } from './dispatch';
-import { usePlanDisplay } from './display';
 import MissingHeaders from './MissingHeaders.vue';
 import SpecTree from './SpecTree.vue';
 import OutdatedSpecs from './OutdatedSpecs.vue';
+import StatusFilter from './StatusFilter.vue';
 import TaskPrompts from './TaskPrompts.vue';
 import { between, nothingFor, type TreeRow } from './tree';
 import { useSpecLink } from './useSpecLink';
 import { useSpecRows, type Section } from './useSpecRows';
-import { STATUSES } from './view';
+import { ONE_PANE } from './view';
 
 /** What is looked for. */
 const text = defineModel<string>('words', { required: true });
@@ -28,7 +27,7 @@ const emit = defineEmits<{ fold: [] }>();
 
 const router = useRouter();
 const specs = useSpecStore();
-const { view, change } = usePlanDisplay();
+const onePane = useMedia(ONE_PANE);
 
 const outdated = ref(false);
 const { several, sections, marks, filter, current, keyOf, turn } = useSpecRows(text, outdated);
@@ -63,18 +62,17 @@ async function dispatchSelected() {
   <aside class="list" aria-label="Specs">
     <ProjectInBar />
     <div v-if="!specs.none" class="list__head">
-      <div class="list__line">
+      <div v-if="!onePane" class="list__line">
         <SearchField v-model="text" label="Find a spec" />
-        <AppSelect :model-value="view.status" :options="choicesIn(STATUSES)" aria-label="Status" title="Status" small @update:model-value="change({ status: $event })" />
+        <StatusFilter />
         <button type="button" class="icon-btn sm list__fold" title="Hide list" aria-label="Hide list" @click="emit('fold')"><AppIcon name="chevron-left" :size="15" /></button>
       </div>
-      <RouterLink class="list__next" :to="NEXT">Next steps <AppIcon name="chevron-right" :size="13" /></RouterLink>
+      <RouterLink v-else class="list__next" :to="NEXT">Next steps <AppIcon name="chevron-right" :size="13" /></RouterLink>
       <OutdatedSpecs v-model="outdated" />
       <MissingHeaders />
     </div>
 
     <div class="list__body">
-      <TaskPrompts />
       <section v-for="section in sections" :key="nameOf(section)" class="list__folder">
         <h2 v-if="nameOf(section)" :title="section.folders[0].workspace"><AppIcon name="folder" :size="13" /> {{ nameOf(section) }}</h2>
         <template v-for="folder in section.folders" :key="folder.workspace">
@@ -90,6 +88,7 @@ async function dispatchSelected() {
       </section>
       <p v-if="specs.loaded && !specs.none && !specs.tree.length" class="list__none">No specs yet.</p>
       <p v-else-if="nothing" class="list__none">{{ nothingFor(filter) }}</p>
+      <TaskPrompts />
     </div>
 
     <div v-if="selected.length" class="list__foot">
@@ -170,9 +169,6 @@ async function dispatchSelected() {
   font-size: var(--fs-sm);
   font-weight: 400;
 }
-.list__next {
-  display: none;
-}
 .list__none {
   margin: 0;
   padding: 10px 8px;
@@ -193,28 +189,31 @@ async function dispatchSelected() {
     min-height: max(36px, var(--touch));
   }
 }
-/* One pane at a time: the list is the page then, and is not hidden. */
+.list__next {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  min-height: 40px;
+  padding: 0 8px;
+  border-radius: var(--r-sm);
+  color: var(--ink);
+  font-weight: var(--fw-medium);
+  text-decoration: none;
+}
+.list__next:hover {
+  background: var(--bg-hover);
+}
+.list__next svg {
+  color: var(--ink-3);
+}
+/* The list is the page. */
 @media (max-width: 900px) {
-  .list__fold {
-    display: none;
+  .list {
+    background: none;
   }
-  /* On a wide screen it stands beside the list. */
-  .list__next {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    min-height: 40px;
-    padding: 0 10px;
-    border: 1px solid var(--rule-2);
-    border-radius: var(--r-sm);
-    background: var(--bg-card);
-    color: var(--ink);
-    font-size: var(--fs-base);
-    font-weight: var(--fw-medium);
-    text-decoration: none;
-  }
-  .list__next svg {
-    color: var(--ink-3);
+  .list__head {
+    gap: 0;
+    padding: 4px 8px;
   }
 }
 </style>

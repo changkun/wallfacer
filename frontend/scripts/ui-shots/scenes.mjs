@@ -789,7 +789,11 @@ export const SCENES = {
   'whiteboard-empty': { at: '/whiteboard?drawing=week', settle: 1500, foreign: '.excalidraw' },
   'whiteboard-drawings': { at: '/whiteboard', settle: 1500, foreign: '.excalidraw', open: press('How the parts talk') },
   'whiteboard-more': { at: '/whiteboard', settle: 1500, foreign: '.excalidraw', open: more('More for “How the parts talk”') },
-  'plan-spec-chat': { at: '/plan', open: press('New spec') },
+  // A phone has a field for it at its foot.
+  'plan-spec-chat': { at: '/plan', open: async (page) => {
+    if (page.viewportSize().width > 860) await press('New spec')(page);
+    else await page.getByRole('textbox', { name: 'Describe a feature' }).fill('Print the week as a PDF, one page for each project.');
+  } },
   'whiteboard-chat': { at: '/whiteboard', settle: 1500, foreign: '.excalidraw', open: tool('Chat', 'Chat about this') },
   'whiteboard-asked': { at: '/whiteboard', settle: 1500, foreign: '.excalidraw', open: steps(more('More for “How the parts talk”'), (page) => page.getByRole('menuitem', { name: 'Create spec' }).click(), (page) => page.getByRole('group', { name: 'Attached' }).waitFor()) },
   'file-chat': { at: '/files', open: steps(openPage, tool('Chat', 'Chat about this')) },

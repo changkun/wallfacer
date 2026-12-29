@@ -74,8 +74,9 @@ const status = (entry: TaskPromptEntry) => TASK_STATUS[entry.status as TaskStatu
 
 <style scoped>
 .prompts {
-  padding-bottom: 8px;
-  border-bottom: 1px solid var(--rule);
+  margin-top: 12px;
+  padding-top: 8px;
+  border-top: 1px solid var(--rule);
 }
 .prompts__head,
 .prompts__item {

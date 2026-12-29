@@ -1,85 +1,73 @@
 <script setup lang="ts">
-// What the plan shows while no spec is open: what a person can go on with, each with the step
-// itself. A row opens what it names.
-import { computed, reactive } from 'vue';
-import type { GraphNode } from '../api/types';
+// What the plan shows while no spec is open: the specs that a person can go on with, each with the
+// step itself. A row opens its spec. Tasks are on the board, so those that wait are one row to it.
+import { computed, ref } from 'vue';
 import { useChatWindowStore } from '../chat/chatWindow';
 import { NEW_SPEC } from '../chat/commands';
-import { OPEN_CHAT, taskLink } from '../lib/links';
-import { useSpecStore } from '../stores/specs';
+import { plural } from '../lib/format';
+import { BOARD, OPEN_CHAT } from '../lib/links';
+import { PHONE, useMedia } from '../lib/useSize';
+import { useProjectsStore } from '../projects/projects';
+import { useSpecStore, type Spec } from '../stores/specs';
 import { useTaskStore } from '../stores/tasks';
-import { mainActionFor, useTaskActions } from '../task/actions';
+import { useWorkNow } from '../task/now';
+import AppIcon from '../ui/AppIcon.vue';
 import { usePageHeading } from '../ui/bar';
-import LoadState from '../ui/LoadState.vue';
 import StateGlyph from '../ui/StateGlyph.vue';
-import { nextSteps, stateOf } from './map/graph';
-import { SPEC_ACTIONS, specActionsOf, useSpecSteps } from './map/specActions';
-import { useGraph } from './map/useGraph';
+import { urgency } from './next';
+import { nameOf, statusOf } from './specStatus';
+import { useSpecSteps } from './steps';
+import { isArchived } from './tree';
 import { useSpecLink } from './useSpecLink';
+import { ONE_PANE } from './view';
 
 const props = defineProps<{ withoutSpecs: boolean }>();
 
 const FEW = 6;
 const chat = useChatWindowStore();
+const projects = useProjectsStore();
 const specs = useSpecStore();
 const tasks = useTaskStore();
+const work = useWorkNow();
 const link = useSpecLink();
-const taskActions = useTaskActions();
-const specSteps = useSpecSteps();
-const { answer, graph } = useGraph();
+const { actions, steps, nextOf } = useSpecSteps();
+const phone = useMedia(PHONE);
+const onePane = useMedia(ONE_PANE);
 
-interface Step { node: GraphNode; to: ReturnType<typeof taskLink>; label?: string; run?: () => void }
+const rows = computed(() => specs.tree.filter((spec) => projects.shows(spec.project) && !isArchived(spec)).flatMap((spec: Spec) => {
+  const next = nextOf(spec);
+  const rank = urgency(spec, next);
+  return rank === undefined ? [] : [{ spec, rank, step: steps[next!.step!] }];
+}).sort((a, b) => a.rank - b.rank));
+const all = ref(false);
+const waiting = computed(() => work.needs.value.filter((task) => projects.shows(task.project)).length);
 
-function stepOf(node: GraphNode): Step {
-  if (node.kind === 'spec') {
-    const spec = specs.find(node.ref, node.workspace);
-    const what = specActionsOf(node)[0];
-    return { node, to: link(node.ref, node.workspace), ...(spec && { label: SPEC_ACTIONS[what].label, run: () => { void specSteps.run(spec, what); } }) };
-  }
-  const task = tasks.find(node.ref)!;
-  const what = mainActionFor(task)!;
-  // Whether work is good is seen in the task, and is not decided from a list.
-  return { node, to: taskLink(task.id), ...(what !== 'done' && { label: taskActions.named(task, what).label, run: () => { void taskActions.run(task, what); } }) };
-}
-
-const groups = computed(() => {
-  const steps = nextSteps(graph.value, tasks.find, taskActions.named).map(({ node }) => stepOf(node));
-  const ready = ({ node }: Step) => node.kind === 'task' && node.status === 'backlog';
-  return [
-    { name: 'Waiting', steps: steps.filter((s) => s.node.kind === 'task' && !ready(s)) },
-    { name: 'Ready', steps: steps.filter(ready) },
-    { name: 'Specs', steps: steps.filter((s) => s.node.kind === 'spec') },
-  ].filter((g) => g.steps.length);
-});
-const all = reactive(new Set<string>());
 /** With nothing to go on with, a workspace without specs has only how to begin. */
-const headed = computed(() => !props.withoutSpecs || groups.value.length > 0);
-usePageHeading(() => headed.value);
+const headed = computed(() => !props.withoutSpecs || waiting.value > 0);
+usePageHeading(() => headed.value && onePane.value);
 </script>
 
 <template>
-  <main class="next">
-    <h1 v-if="headed">Next steps</h1>
-    <LoadState :of="answer" failed="The next steps could not be loaded." :is-empty="() => !groups.length && !withoutSpecs">
-      <template #empty>
-        <p class="next__none">Nothing to do. <RouterLink class="link" :to="OPEN_CHAT">Open chat</RouterLink></p>
-      </template>
-      <section v-for="{ name, steps } in groups" :key="name" :aria-label="name">
-        <h2>{{ name }}</h2>
-        <ul>
-          <li v-for="{ node, to, label, run } in all.has(name) ? steps : steps.slice(0, FEW)" :key="node.id" class="next__row">
-            <StateGlyph :glyph="stateOf(node.status).glyph" :share="stateOf(node.status).share" :label="stateOf(node.status).label" />
-            <RouterLink class="next__name" :to="to">{{ node.label }}</RouterLink>
-            <span class="next__step"><button v-if="label" type="button" class="btn quiet" :disabled="taskActions.busy({ id: node.ref }) || specSteps.busy()" @click="run?.()">{{ label }}</button></span>
-          </li>
-        </ul>
-        <button v-if="steps.length > FEW && !all.has(name)" type="button" class="btn quiet next__more" @click="all.add(name)">More</button>
-      </section>
-      <div v-if="withoutSpecs" class="next__first">
-        <p>A spec describes a feature for agents to build.</p>
-        <button type="button" class="btn" aria-label="New spec" @click="chat.begin({ text: NEW_SPEC })">New</button>
-      </div>
-    </LoadState>
+  <main class="next" aria-label="Next steps">
+    <component :is="onePane ? 'h1' : 'h2'" v-if="headed">Next steps</component>
+    <ul v-if="rows.length">
+      <li v-for="{ spec, step } in all ? rows : rows.slice(0, FEW)" :key="`${spec.workspace}\n${spec.path}`" class="next__row">
+        <StateGlyph :glyph="statusOf(spec).glyph" :share="statusOf(spec).share" :label="statusOf(spec).label" />
+        <RouterLink class="next__name" :to="link(spec.path, spec.workspace)">{{ nameOf(spec) }}</RouterLink>
+        <button type="button" class="btn quiet next__step" :title="step.hint" :disabled="actions.busy()" @click="step.run(spec)">{{ step.label }}</button>
+      </li>
+    </ul>
+    <button v-if="rows.length > FEW && !all" type="button" class="btn quiet next__more" @click="all = true">More</button>
+    <div v-if="waiting" class="next__row next__board">
+      <StateGlyph glyph="wait" label="" />
+      <RouterLink class="next__name" :to="BOARD">{{ plural(waiting, 'waiting task') }}</RouterLink>
+      <AppIcon name="chevron-right" :size="13" />
+    </div>
+    <p v-if="!rows.length && !waiting && !withoutSpecs && tasks.loaded" class="next__none">Nothing to do. <RouterLink class="link" :to="OPEN_CHAT">Open chat</RouterLink></p>
+    <div v-if="withoutSpecs" class="next__first">
+      <p>A spec describes a feature for agents to build.</p>
+      <button v-if="!phone" type="button" class="btn" aria-label="New spec" @click="chat.begin({ text: NEW_SPEC })">New</button>
+    </div>
   </main>
 </template>
 
@@ -88,17 +76,11 @@ usePageHeading(() => headed.value);
   max-width: 760px;
   padding: 24px 28px 40px;
 }
-h1 {
-  margin: 0;
-  font-size: var(--fs-2xl);
-  font-weight: var(--fw-strong);
-  letter-spacing: var(--ls-title);
-}
+h1,
 h2 {
-  margin: 20px 0 2px;
-  font-size: var(--fs-sm);
+  margin: 0 0 6px;
+  font-size: var(--fs-base);
   font-weight: var(--fw-medium);
-  color: var(--ink-3);
 }
 ul {
   margin: 0;
@@ -142,9 +124,14 @@ ul {
 }
 .next__step {
   position: relative;
-  display: flex;
-  justify-content: flex-end;
-  width: 76px;
+}
+/* Its row ends in a sign where the others end in a button. */
+.next__board {
+  margin-top: 8px;
+  padding-right: 13px;
+}
+.next__board svg:last-child {
+  color: var(--ink-3);
 }
 .next__more {
   margin-left: 7px;
@@ -161,5 +148,15 @@ ul {
 .next__none {
   margin: 12px 0 0;
   color: var(--ink-3);
+}
+@media (max-width: 900px) {
+  .next {
+    padding: 14px 18px 24px;
+  }
+  h1 {
+    font-size: var(--fs-2xl);
+    font-weight: var(--fw-strong);
+    letter-spacing: var(--ls-title);
+  }
 }
 </style>
