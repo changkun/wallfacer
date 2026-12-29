@@ -70,6 +70,8 @@ func (b *Board) ListHookFiles(w http.ResponseWriter, r *http.Request) {
 			fail(w, r, failHookFiles, err)
 			return
 		}
+		// The workspace decides about a repository whose file has nothing that runs.
+		all = slices.DeleteFunc(all, func(f *hookfile.File) bool { return f.Fault == "" && len(f.Hooks) == 0 })
 		if len(all) == 0 {
 			continue
 		}

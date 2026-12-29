@@ -52,15 +52,20 @@ func (a *api) hooksBecome(t *testing.T, content string) *hookfile.File {
 
 func (a *api) hookFile(t *testing.T) fileReply {
 	t.Helper()
-	rec := a.do(http.MethodGet, "/hooks", "")
-	wantReply(t, rec, http.StatusOK, "")
-	files := decode[struct {
-		Files []fileReply `json:"files"`
-	}](t, rec).Files
+	files := a.hookFiles(t)
 	if len(files) != 1 {
 		t.Fatalf("there are %d files: %+v", len(files), files)
 	}
 	return files[0]
+}
+
+func (a *api) hookFiles(t *testing.T) []fileReply {
+	t.Helper()
+	rec := a.do(http.MethodGet, "/hooks", "")
+	wantReply(t, rec, http.StatusOK, "")
+	return decode[struct {
+		Files []fileReply `json:"files"`
+	}](t, rec).Files
 }
 
 func (a *api) answerHooks(t *testing.T, file *hookfile.File, answer hookfile.State, status int, says string) {
@@ -121,6 +126,20 @@ func TestHookFiles_TheVersionThatAsks(t *testing.T) {
 		if got := a.hookFile(t); firstOf(got.Hooks) != c.shown {
 			t.Errorf("shown is %s, want %s", firstOf(got.Hooks), c.shown)
 		}
+	}
+}
+
+// There is nothing to ask about a file in which no hook and no moment is named.
+func TestHookFiles_WithoutHooks(t *testing.T) {
+	t.Parallel()
+	a := newManagedAPI(t, t.TempDir())
+	a.bringHooks(t, "hooks: {}")
+	if got := a.hookFiles(t); len(got) != 0 {
+		t.Errorf("a file without hooks is shown: %+v", got)
+	}
+	a.hooksBecome(t, "hooks: {made: []}")
+	if got := a.hookFile(t); got.State != hookfile.Asks {
+		t.Errorf("one that has nothing run after checkout: %+v", got)
 	}
 }
 
