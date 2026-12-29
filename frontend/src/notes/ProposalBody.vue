@@ -9,6 +9,7 @@ import { useTaskStore } from '../stores/tasks';
 import { taskName } from '../task/dependencies';
 import AppIcon from '../ui/AppIcon.vue';
 import MarkdownText from '../ui/MarkdownText.vue';
+import CreateButton from './CreateButton.vue';
 import type { Proposal } from './server';
 
 const props = defineProps<{ proposal: Proposal; busy: boolean }>();
@@ -38,7 +39,7 @@ const other = computed(() => (props.proposal.kind === 'spec' ? 'task' as const :
     <p v-if="workspace.state?.automation.autoimplement && proposal.kind === 'task'">The task may start automatically</p>
     <div class="proposal__actions">
       <button type="button" class="btn quiet" @click="$emit('discuss')">Discuss</button>
-      <button type="button" class="btn quiet" :disabled="busy" @click="$emit('create', other)">Create {{ other }}</button>
+      <CreateButton :kind="other" :disabled="busy" @click="$emit('create', other)" />
       <button type="button" class="btn quiet" :disabled="busy" @click="$emit('dismiss')">Dismiss</button>
     </div>
   </div>
