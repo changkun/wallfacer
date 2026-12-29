@@ -2999,7 +2999,7 @@ export interface RoutineTriggered {
  * Alone is what the automation may do without a person. Each value allows what those
  * before it do.
  */
-export type RuleAlone = 'judge' | 'nothing' | 'start';
+export type RuleAlone = 'nothing' | 'start';
 
 /** An Exception is a rule that does not count for a task, because a person has said so. */
 export interface RuleException {
