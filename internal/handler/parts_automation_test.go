@@ -47,7 +47,7 @@ func TestParts_BeginAndCallTheirLead(t *testing.T) {
 	a.ends(t, second, store.TaskStatusDone)
 	a.reaches(t, last, store.TaskStatusInProgress)
 	a.ends(t, last, store.TaskStatusDone)
-	a.reaches(t, lead, store.TaskStatusInProgress)
+	waittest.For(t, waitLimit, func() bool { _, ran := a.r.run(lead); return ran })
 	if run, _ := a.r.run(lead); run.session != "lead" || !strings.Contains(run.prompt, "- first is done.\n- second is done.\n- last is done.") {
 		t.Errorf("the lead goes on with %+v, want what has become of its parts", run)
 	}
@@ -56,9 +56,10 @@ func TestParts_BeginAndCallTheirLead(t *testing.T) {
 // A part whose failure passes begins again by itself.
 func TestParts_AreTriedAgain(t *testing.T) {
 	t.Parallel()
-	a := newTalkingAPI(t, `{}`)
+	a := newManagedAPI(t, t.TempDir())
 	lead := a.seed(t, store.TaskStatusWaiting, "lead")
 	part := a.seedPart(t, lead, "part", store.TaskStatusInProgress)
+	a.automate(t)
 	must(t, a.s.SetTaskFailureCategory(t.Context(), part, store.FailureCategoryContainerCrash))
 	a.ends(t, part, store.TaskStatusFailed)
 	a.reaches(t, part, store.TaskStatusInProgress)
@@ -160,14 +161,17 @@ func TestNeeds_ATaskWithParts(t *testing.T) {
 				lead := a.seed(t, store.TaskStatusInProgress, "lead")
 				part := a.seedPart(t, lead, "part", store.TaskStatusBacklog)
 				if test.part != store.TaskStatusBacklog {
+					time.Sleep(aMoment) // it has begun by itself
 					a.ends(t, part, test.part)
 				}
 				_, err := a.s.GiveMessages(t.Context(), lead, 2)
 				must(t, err)
 				a.ends(t, lead, store.TaskStatusWaiting)
 				if test.why != "" { // it is called once more, and does nothing about it
+					time.Sleep(aMoment)
 					_, err := a.s.GiveMessages(t.Context(), lead, 3)
 					must(t, err)
+					a.ends(t, lead, store.TaskStatusWaiting)
 				}
 				time.Sleep(aMoment)
 				if test.why == "" {

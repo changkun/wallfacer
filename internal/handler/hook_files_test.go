@@ -173,11 +173,16 @@ func TestHookFiles_ATaskGoesOnAfterTheAnswer(t *testing.T) {
 // A part of a task waits for the answer too, when its lead has changed the file. The person is told
 // so by the name of the task, and the lead is not called for it.
 func TestHookFiles_APartGoesOnAfterTheAnswer(t *testing.T) {
-	waits(t, func(t *testing.T, a *api, told func() []notice.Notice) {
+	t.Parallel()
+	synctest.Test(t, func(t *testing.T) {
+		a := newManagedAPI(t, t.TempDir())
+		told := a.listens(t, `{"notify_waiting":true}`)
 		_, file := a.bringHooks(t, "hooks: {made: [{run: make}]}")
 		lead := a.seed(t, store.TaskStatusWaiting, "sess-1")
 		part := a.seedPart(t, lead, "import", store.TaskStatusInProgress)
 		a.r.HoldHooks(map[uuid.UUID]bool{part: true}, nil)
+		a.automate(t)
+		time.Sleep(aMoment) // the person is told of what comes after that
 		_, err := a.s.HoldForHooks(t.Context(), part, store.HeldHooks{Moment: hooks.Made, Folder: file.Folder})
 		must(t, err)
 		time.Sleep(time.Hour)
