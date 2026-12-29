@@ -16,7 +16,7 @@ Open a task that has worked and choose **Preview**. The first time in a workspac
 | `manage.py`, `bin/rails` | the server of Django or of Rails |
 | `index.html` | a small server for the files |
 
-A new working copy has no installed packages. If your repository has a lock file, the command that installs them is suggested too, as a [hook](workspaces.md#hooks) that runs **After checkout**. It then runs for every task, so agents have the packages as well.
+A new working copy has no installed packages. If your repository has a lock file, the command that installs them is suggested too, as a [hook](workspaces.md#hooks) that runs at **Checkout**. It then runs for every task, so agents have the packages as well.
 
 **Start** saves the suggestion and starts the app. **Edit…** lets you change it first. The start command applies to all tasks of the workspace. You can change it later in the [workspace settings](workspaces.md#changing-one) under **Start command**.
 
@@ -46,7 +46,7 @@ With several programs, each one also finds the others: a program named `api` is 
 | **Output** | What the program prints. It opens automatically when the app exits or has no page. |
 | **Add to message** | Puts the end of the output into your message. You can change it before you send it. |
 | **Stop** | Ends the app, with everything it has started. |
-| **⋯** | **Restart**, **Edit start command…**, and **Run hooks and restart**, which runs the hooks of **After checkout** once more. |
+| **⋯** | **Restart**, **Edit start command…**, and **Run hooks and restart**, which runs the hooks of **Checkout** once more. |
 
 Most development servers show a changed file at once. For others, the preview shows a note when the agent has changed files after the app started. **Restart** shows the new state.
 
@@ -66,7 +66,7 @@ If the app exits by itself, the preview keeps its output until you restart or cl
 - **Cookies are shared** by all pages of `localhost`. When you sign in to the app in one preview, you may be signed in or out in another one.
 - **A page can refuse to be shown inside another page.** The preview then offers a tab for it.
 - **On another computer** the page cannot be shown, because it is at the `localhost` of the computer that runs Wallfacer. You see the output there.
-- **A database** or another service that the app needs is not started for you. You can start it with a hook that runs **After checkout**, for example `docker compose up -d db`. Wallfacer does not stop it.
+- **A database** or another service that the app needs is not started for you. You can start it with a hook that runs at **Checkout**, for example `docker compose up -d db`. Wallfacer does not stop it.
 
 ## See also
 
