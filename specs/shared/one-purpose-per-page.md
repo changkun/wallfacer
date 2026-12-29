@@ -164,13 +164,19 @@ folder. On a phone each folder is a page.
   adds to the library of the drawing program stands above them, in the same
   panel, and the button for its own library goes.
 - **The chat button of the bar** opens the chat with the drawing attached, for any
-  question. "Write a spec" and "Propose tasks" in the menu of the drawing begin the
-  message too. When the person sends it, the agent gets two files: a picture of the
+  question. **Spec** and **Tasks** beside it begin the message too. When the person sends it, the agent gets two files: a picture of the
   drawing, or of what is selected, and an outline in words with its texts and what its
   arrows connect, so that an agent whose model reads no pictures has them too.
-- The menu of the drawing program keeps what works here. Opening and saving
-  files is in the menu of the page, because a file becomes a drawing of its own;
-  a picture is saved from the menu of the drawing program.
+- **One menu**, that of the page. What the menu of the drawing program had is in
+  it: finding a text, the color behind the drawing, a picture, an empty sheet. The
+  sheet has no words of welcome and no hints; the help of the drawing program lists
+  its keys.
+- **An agent changes a drawing** when the person asks for it. Every chat is told where
+  the drawings are. The page reads the drawing again when an answer ends, and the
+  person can undo what came.
+- **On a phone** the drawing is there to look at, as a whole. A line below it asks an
+  agent for a change, with **Spec** and **Tasks** beside it. The tools come after
+  **Edit**.
 
 ## Agents
 

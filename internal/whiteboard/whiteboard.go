@@ -69,6 +69,36 @@ type Folder struct{ dir string }
 // Of returns the drawings of the workspace whose data are in the folder data.
 func Of(data string) Folder { return Folder{filepath.Join(data, "whiteboards")} }
 
+// Dir is where the drawings are, as a whole path: an agent works in another folder than this
+// program. The folder need not exist.
+func (f Folder) Dir() string {
+	dir, err := filepath.Abs(f.dir)
+	if err != nil {
+		logger.Store.Warn("the folder of the drawings has no whole path", "folder", f.dir, "error", err)
+		return f.dir
+	}
+	return dir
+}
+
+// Make makes the folder. A program with a sandbox lets its agent write only into one that is
+// there.
+func (f Folder) Make() error {
+	if err := os.MkdirAll(f.dir, 0o755); err != nil {
+		return fmt.Errorf("make the folder of the drawings: %w", err)
+	}
+	return nil
+}
+
+// Tell says to an agent how it changes what the person draws. The person gets a picture of a
+// drawing and never the file, so the console asks for a change by the name.
+func (f Folder) Tell() string {
+	return fmt.Sprintf("The person draws on a whiteboard. Its drawings are in %s, each in a folder with %s, a file of Excalidraw in JSON, and %s, which has its name; while the folder is empty, the only one belongs into the folder `%s`. "+
+		"Change this file only when the person asks you to change or to make a drawing. Keep every element that need not change as it is, and count up the `version` of each one that you change. "+
+		"A text in a shape is an element of its own: its `containerId` names the shape, whose `boundElements` names it, and so do the ends of an arrow with `startBinding` and `endBinding`. "+
+		"Make sure that the file is valid JSON at the end. The person sees the change when you have answered, so do not describe the file.",
+		f.Dir(), sceneFile, aboutFile, First)
+}
+
 // changing makes looking for a free name and taking it one step.
 var changing sync.Mutex
 

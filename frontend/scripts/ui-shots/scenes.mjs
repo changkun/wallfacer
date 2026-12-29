@@ -55,6 +55,12 @@ const adds = (name, inMenu) => async (page) => {
 /** Opens what else can be done with what the page shows. */
 const more = (name) => (page) => press(page.viewportSize().width > 600 ? name : 'More actions')(page);
 
+/** A command for the open drawing. */
+const ofDrawing = (name) => async (page) => {
+  await more('More for “How the parts talk”')(page);
+  await page.locator('[role^="menuitem"]').filter({ hasText: name }).first().click();
+};
+
 /** Runs a routine, of which a notice tells. The chat window can lie over its button. */
 const notice = async (page) => {
   await button(page, 'Run now').first().dispatchEvent('click');
@@ -801,13 +807,15 @@ export const SCENES = {
   },
   'note-speaking': { at: '/notes', before: speaks, open: steps(openNote(/^Ideas for/), press('Dictate'), (page) => button(page, 'Stop dictation').waitFor()) },
   whiteboard: { at: '/whiteboard', settle: 1500, foreign: '.excalidraw' },
-  'whiteboard-shapes': { at: '/whiteboard', settle: 1500, foreign: '.excalidraw', open: tool('Shapes') },
+  'whiteboard-shapes': { at: '/whiteboard', settle: 1500, foreign: '.excalidraw', open: ofDrawing('Shapes') },
+  'whiteboard-background': { at: '/whiteboard', settle: 1500, foreign: '.excalidraw', open: ofDrawing('Background') },
+  'whiteboard-edit': { at: '/whiteboard', settle: 1500, foreign: '.excalidraw', open: pressIfShown('Edit') },
   'whiteboard-empty': { at: '/whiteboard?drawing=week', settle: 1500, foreign: '.excalidraw' },
   'whiteboard-drawings': { at: '/whiteboard', settle: 1500, foreign: '.excalidraw', open: press('How the parts talk') },
   'whiteboard-more': { at: '/whiteboard', settle: 1500, foreign: '.excalidraw', open: more('More for “How the parts talk”') },
   'plan-spec-chat': { at: '/plan', open: press('New spec') },
   'whiteboard-chat': { at: '/whiteboard', settle: 1500, foreign: '.excalidraw', open: tool('Chat', 'Chat about this') },
-  'whiteboard-asked': { at: '/whiteboard', settle: 1500, foreign: '.excalidraw', open: steps(more('More for “How the parts talk”'), (page) => page.getByRole('menuitem', { name: 'Create spec' }).click(), (page) => page.getByRole('group', { name: 'Attached' }).waitFor()) },
+  'whiteboard-asked': { at: '/whiteboard', settle: 1500, foreign: '.excalidraw', open: steps(press('Spec'), (page) => page.getByRole('group', { name: 'Attached' }).waitFor()) },
   'file-chat': { at: '/files', open: steps(openPage, tool('Chat', 'Chat about this')) },
   'file-page': { at: '/files', open: openPage },
   'file-page-of-parts': { at: '/files', open: steps(openPage, pageOfParts) },

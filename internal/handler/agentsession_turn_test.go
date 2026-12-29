@@ -36,6 +36,7 @@ import (
 	"latere.ai/x/wallfacer/internal/store/storetest"
 	"latere.ai/x/wallfacer/internal/testenv/testrepo"
 	"latere.ai/x/wallfacer/internal/testenv/testwait"
+	"latere.ai/x/wallfacer/internal/whiteboard"
 	"latere.ai/x/wallfacer/internal/workspace"
 	"latere.ai/x/wallfacer/internal/workspace/workspacetest"
 )
@@ -463,12 +464,39 @@ func TestAgentTurn_WritesAPage(t *testing.T) {
 		if told := strings.Count(asked.Prompt, f.h.pages().Tell()); told != 1-i {
 			t.Errorf("message %d says %d times where pages go: %q", i+1, told, asked.Prompt)
 		}
-		if !slices.Equal(asked.Writable, []string{f.h.pages().Dir()}) {
-			t.Errorf("message %d may be answered with files in %v, want those of the pages", i+1, asked.Writable)
+		if !slices.Equal(asked.Writable, []string{f.h.pages().Dir(), f.h.drawings().Dir()}) {
+			t.Errorf("message %d may be answered with files in %v, want those of the pages and the drawings", i+1, asked.Writable)
 		}
 	}
 	if paths, _ := listPages(t, f.h); len(paths) != 1 {
 		t.Errorf("the workspace has the pages %v, want the one of the agent", paths)
+	}
+}
+
+// TestAgentTurn_ChangesADrawing tells the agent of a chat once where the drawings are, and gives
+// the console what it wrote there.
+func TestAgentTurn_ChangesADrawing(t *testing.T) {
+	t.Parallel()
+	const drawn = `{"type":"excalidraw","elements":[{"id":"queue","type":"rectangle"}]}`
+	var f *turnFixture
+	f = newTurnFixture(t, []string{withSpecs(t, t.TempDir())},
+		scriptedTurn{stdout: agentReply("s1", "There is a queue now."), onLaunch: func() {
+			file := filepath.Join(f.h.drawings().Dir(), whiteboard.First, "drawing.excalidraw")
+			if err := errors.Join(os.Mkdir(filepath.Dir(file), 0o755), os.WriteFile(file, []byte(drawn), 0o644)); err != nil {
+				t.Error(err)
+			}
+		}},
+		scriptedTurn{stdout: agentReply("s1", "Done.")},
+	)
+	f.sendAccepted(t, map[string]any{"message": "Draw a queue"})
+	f.sendAccepted(t, map[string]any{"message": "larger"})
+	for i, asked := range f.agent.launches() {
+		if told := strings.Count(asked.Prompt, f.h.drawings().Tell()); told != 1-i {
+			t.Errorf("message %d says %d times where drawings are: %q", i+1, told, asked.Prompt)
+		}
+	}
+	if got := getDrawing(t, f.h, whiteboard.First).Body.String(); got != drawn {
+		t.Errorf("the drawing is %q, want what the agent drew", got)
 	}
 }
 

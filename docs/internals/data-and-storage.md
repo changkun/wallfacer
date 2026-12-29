@@ -166,6 +166,8 @@ The numbers start again each time the store is opened. `OpenID` identifies one o
 
 - **A workspace always has a drawing.** While the folder is empty, the list answers with one whose ID is `first` and that has no file. The first save writes it.
 - **A save names the version that it started from** with `If-Match`, the `ETag` of the answer before. When another one was saved since, it gets 409 `drawing_changed`. The console then reads the drawing, joins both by shape (`frontend/src/whiteboard/merge.ts`) and saves again. The server does not look into a drawing.
+- **An agent is told where the drawings are** by `Folder.Tell`, in chats and not in tasks, and gets the folder in `Request.Writable`. The console reads the open drawing again when an answer ends. It takes the shapes that nobody has changed in this window as they come, since an agent may count their versions anew, and it can undo them. A file that is no drawing any more is replaced by what the window shows.
+- **An agent can lose what is drawn while it works.** It reads the file, thinks, and writes the whole of it. A shape that was saved in between is missing then, and the console takes that for a deletion.
 - **What a browser keeps** is a draft of what is not saved yet, by the address of the drawing, and the shapes that a person has added.
 
 ## Pages

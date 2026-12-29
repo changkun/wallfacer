@@ -142,11 +142,14 @@ has the focus, so the chat button of the bar opens the chat about it.
 *Since then a workspace has several drawings, each with a name, see
 [One purpose per page](../one-purpose-per-page.md).*
 
-Each workspace has one drawing, and each drawing a canvas of its own
-(`WhiteboardCanvas.vue`), so nothing of one can reach the other. `canvas.ts` puts
+Each drawing has a canvas of its own (`OpenDrawing.vue`), so nothing of one can reach
+the other. `canvas.ts` puts
 Excalidraw, a React component, into one element of the page and loads it when the
 whiteboard is opened. `excalidraw.css` gives it the colors and letters of the
-console. Its library belongs to the browser and is shared by its windows.
+console, and hides its menu and its hints: the menu of the page has the same commands
+(`DrawingBar.vue`). On a phone the canvas is in the view mode of Excalidraw until the
+person presses **Edit**, and the drawing is fitted into it whenever its size or the drawing
+changes. Its library belongs to the browser and is shared by its windows.
 
 `drawing.ts` keeps the drawing and the server the same. It saves a second after
 the last change, and every ten seconds during long work. Excalidraw also reports
@@ -156,8 +159,9 @@ saved.
 A save names the version that the drawing was made from. When the server has
 another one, both drawings are put together and saved again (`merge.ts`):
 
-- Excalidraw's `reconcileElements` decides about a shape that both sides have, by
-  its version.
+- Excalidraw's `reconcileElements` decides about a shape that both sides have
+  changed, by its version. One that was not changed here is taken as it comes, because an
+  agent may count the version of a shape anew.
 - A shape that only one side has is new there, or was deleted on the other side.
   The versions of the last common drawing tell which. A shape that was changed on
   one side and deleted on the other stays.

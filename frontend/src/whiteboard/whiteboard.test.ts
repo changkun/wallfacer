@@ -3,7 +3,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { defineComponent, h, ref } from 'vue';
 import { Board, shape } from '../../tests/excalidraw';
 import { alerts, connection, control, gone, key, openWorkspace, press, Refusal, serve, settle, show, stores, WithHeaders } from '../../tests/page';
-import { hasOther, versionsOf, withoutDeleted, type Shape } from './merge';
+import { hasOther, ofBoth, versionsOf, type Shape } from './merge';
 import WhiteboardPage from './WhiteboardPage.vue';
 
 vi.mock('react', async () => (await import('../../tests/excalidraw')).react);
@@ -108,6 +108,24 @@ describe('a drawing', () => {
     const board = await start();
     for (let i = 0; i < 24; i++) { board.draw('c'); await wait(500); }
     expect(saves()).toBe(1);
+  });
+
+  it('puts what is on the screen in place of a file that was broken meanwhile', async () => {
+    const board = await start();
+    boards.one = '{"elements": [';
+    board.draw('c');
+    await wait(1000);
+    expect(stored()).toEqual(['a', 'b', 'c']);
+    expect(alerts()).toEqual([]);
+  });
+
+  it('says so when its file was broken before it was opened', async () => {
+    boards.one = '{"elements": [';
+    shown.value = true;
+    await show(Page, { pinia, at: '/whiteboard' });
+    await vi.waitFor(() => { if (!alerts().length) throw new Error('not yet'); });
+    expect(alerts()).toEqual(['The drawing could not be loaded. Its file is damaged.Retry']);
+    expect(saves()).toBe(0);
   });
 
   it('keeps what two windows have drawn, and what each has erased', async () => {
@@ -281,7 +299,7 @@ describe('two versions of a drawing', () => {
   const common = versionsOf([shape('a'), shape('b'), shape('c')]);
   const ids = (shapes: Shape[]) => shapes.map((s) => s.id);
   it('lose what either side has deleted, and keep what is new or was changed', () => {
-    const left = withoutDeleted(common, [shape('a'), shape('b', 2), shape('mine')], [shape('c'), shape('theirs')]);
+    const left = ofBoth(common, [shape('a'), shape('b', 2), shape('mine')], [shape('c'), shape('theirs')]);
     expect(ids(left.mine)).toEqual(['b', 'mine']);
     expect(ids(left.theirs)).toEqual(['theirs']);
   });
