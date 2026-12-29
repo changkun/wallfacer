@@ -5188,6 +5188,11 @@ export interface WorkspaceState {
   automation: AutomationSwitches;
   /** GitHub has the pages of its repositories there. */
   github: string[];
+  /**
+   * Local are the folders without a remote: their work is merged on this computer, whatever is
+   * chosen for the workspace.
+   */
+  local: string[];
   /** Linear is whether the person has connected it, also when Linear no longer accepts that. */
   linear: boolean;
   watcher_health: WatcherHealth[];
