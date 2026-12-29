@@ -66,9 +66,6 @@ func TestReadRequest_WhatTheHistoryDoesNotKnow(t *testing.T) {
 		wantReply(t, a.get(id, "/events?"+query), http.StatusBadRequest, `"code":"task_history_query_invalid"`)
 		wantReply(t, a.get(id, "/events?"+query), http.StatusBadRequest, `"field":"`+field+`"`)
 	}
-	wantReply(t, a.get(id, "/outputs/turn-0009.json"), http.StatusNotFound, `"code":"task_output_not_found"`)
-	wantReply(t, a.get(id, "/outputs/..%2f..%2ftask.json"), http.StatusBadRequest, `"code":"task_output_name_invalid"`)
-	wantReply(t, a.get(id, "/outputs/a..json"), http.StatusBadRequest, `"code":"task_output_name_invalid"`)
 }
 
 // The transcript keeps what can be read, and never leaves the folder of the

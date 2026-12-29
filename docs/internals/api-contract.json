@@ -1,6 +1,6 @@
 {
   "generated_from": "internal/apicontract/routes.go",
-  "route_count": 290,
+  "route_count": 288,
   "routes": [
     {
       "method": "GET",
@@ -1543,15 +1543,6 @@
     },
     {
       "method": "GET",
-      "pattern": "/api/o/{org}/w/{workspace}/usage",
-      "name": "GetUsageStats",
-      "description": "Aggregated token and cost usage statistics.",
-      "tags": [
-        "stats"
-      ]
-    },
-    {
-      "method": "GET",
       "pattern": "/api/o/{org}/w/{workspace}/stats",
       "name": "GetStats",
       "description": "Task status and workspace cost statistics. Optional ?workspace=\u003crepo-root-path\u003e restricts aggregation to tasks for that workspace (400 if no tasks match).",
@@ -1967,16 +1958,6 @@
       "pattern": "/api/o/{org}/w/{workspace}/tasks/{id}/logs",
       "name": "StreamLogs",
       "description": "Transcript of a task as text: the saved turns, then the running one live.",
-      "tags": [
-        "tasks"
-      ],
-      "key_in_url": true
-    },
-    {
-      "method": "GET",
-      "pattern": "/api/o/{org}/w/{workspace}/tasks/{id}/outputs/{filename}",
-      "name": "ServeOutput",
-      "description": "Raw Claude Code output file for a single agent turn.",
       "tags": [
         "tasks"
       ],

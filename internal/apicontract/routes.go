@@ -9,7 +9,7 @@ import "net/http"
 type Route struct {
 	// Method is the HTTP verb: GET, POST, PUT, PATCH, or DELETE.
 	Method string
-	// Pattern is the URL pattern accepted by http.ServeMux (may contain {id}, {filename}).
+	// Pattern is the URL pattern accepted by http.ServeMux (may contain {id}).
 	Pattern string
 	// Name is the name of the handler method in internal/handler (e.g.
 	// "ListTasks") and unique.
@@ -966,11 +966,6 @@ var Routes = []Route{
 	// --- Usage & statistics ---
 
 	{
-		Method: http.MethodGet, Pattern: InWorkspace + "/usage", Name: "GetUsageStats",
-		Description: "Aggregated token and cost usage statistics.",
-		Tags:        []string{"stats"},
-	},
-	{
 		Method: http.MethodGet, Pattern: InWorkspace + "/stats", Name: "GetStats",
 		Description: "Task status and workspace cost statistics. Optional ?workspace=<repo-root-path> restricts aggregation to tasks for that workspace (400 if no tasks match).",
 		Tags:        []string{"stats"},
@@ -1207,12 +1202,6 @@ var Routes = []Route{
 	{
 		Method: http.MethodGet, Pattern: InWorkspace + "/tasks/{id}/logs", Name: "StreamLogs",
 		Description: "Transcript of a task as text: the saved turns, then the running one live.",
-		Tags:        []string{"tasks"},
-		KeyInURL:    true,
-	},
-	{
-		Method: http.MethodGet, Pattern: InWorkspace + "/tasks/{id}/outputs/{filename}", Name: "ServeOutput",
-		Description: "Raw Claude Code output file for a single agent turn.",
 		Tags:        []string{"tasks"},
 		KeyInURL:    true,
 	},

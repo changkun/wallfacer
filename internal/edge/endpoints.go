@@ -8,8 +8,6 @@ import (
 	"maps"
 	"net/http"
 
-	"github.com/google/uuid"
-
 	"latere.ai/x/wallfacer/internal/attachment"
 	"latere.ai/x/wallfacer/internal/constants"
 	"latere.ai/x/wallfacer/internal/handler"
@@ -393,8 +391,7 @@ func coreEndpoints(h *handler.Handler, all http.Handler, docs *handler.Docs) map
 		"GitCreateBranch":    {board: (*handler.Board).GitCreateBranch},
 
 		// Usage & statistics.
-		"GetUsageStats": {board: (*handler.Board).GetUsageStats},
-		"GetStats":      {board: (*handler.Board).GetStats},
+		"GetStats": {board: (*handler.Board).GetStats},
 
 		// All tasks.
 		"ListTasks":                {board: (*handler.Board).ListTasks},
@@ -443,10 +440,6 @@ func coreEndpoints(h *handler.Handler, all http.Handler, docs *handler.Docs) map
 		"TaskDiff":     {board: handler.WithTask((*handler.Board).TaskDiff)},
 		"StreamLogs":   {board: handler.WithTask((*handler.Board).StreamLogs)},
 		"GetTurnUsage": {board: handler.WithTask((*handler.Board).GetTurnUsage)},
-
-		"ServeOutput": {board: handler.WithTask(func(b *handler.Board, w http.ResponseWriter, r *http.Request, id uuid.UUID) {
-			b.ServeOutput(w, r, id, r.PathValue("filename"))
-		})},
 
 		"ServeHookOutput": {board: handler.WithTask((*handler.Board).ServeHookOutput)},
 

@@ -180,7 +180,7 @@ func TestRoutes_TaskOfAnotherPerson(t *testing.T) {
 		if req.want == "" && route.Name != "StreamAgentMessages" {
 			req.want = noTask
 		}
-		target := strings.NewReplacer("{id}", id, "{filename}", "turn-0001.json").Replace(route.Pattern) + req.query
+		target := strings.ReplaceAll(route.Pattern, "{id}", id) + req.query
 		w := ask("bob", route.Method, target, req.body)
 		got := w.Body.String()
 		if !strings.Contains(got, req.want) || strings.Contains(got, "secret") || (req.want == "" && w.Code != http.StatusNoContent) {

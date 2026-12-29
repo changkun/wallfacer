@@ -96,7 +96,6 @@ func TestRoutes_TasksOfAnotherPerson(t *testing.T) {
 		"ListRoutines":        {holds: routine.String()},
 		"ListRoutineRuns":     {query: "?" + today.Encode(), holds: routine.String()},
 		"GetGraph":            {holds: waiting.String()},
-		"GetUsageStats":       {query: "?days=0", holds: "4711"},
 		"GetStats":            {query: "?days=0", holds: done.String()},
 		"Health":              {holds: waiting.String()},
 		"GetSpanStats":        {holds: "secret_phase"},

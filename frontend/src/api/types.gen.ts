@@ -4838,19 +4838,6 @@ export interface UnreadIssues {
   message: string;
 }
 
-/**
- * usageResponse is the JSON body returned by GET …/usage. The rows of
- * ByStatus and of BySubAgent add up to Total; "unattributed" is the row for what
- * no status or no sub-agent accounts for.
- */
-export interface UsageResponse {
-  total: TaskUsage;
-  by_status: Record<string, TaskUsage>;
-  by_sub_agent: Record<string, TaskUsage>;
-  task_count: number;
-  period_days: number;
-}
-
 /** UsageStat holds aggregated token/cost data for a single bucket. */
 export interface UsageStat {
   cost_usd: number;

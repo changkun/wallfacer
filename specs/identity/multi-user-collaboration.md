@@ -393,7 +393,7 @@ In the code: the three routes of `/api/instructions` do not exist. `AGENTS.md` i
 | `POST /api/auth/{provider}/*` (executor-creds OAuth) | - | - | ✓ | These write tokens into the org-shared env |
 | `POST …/rebuild-index` | - | - | ✓ | |
 | `GET /api/debug/*` | - | - | ✓ | Server internals |
-| `GET …/stats`, `GET …/usage` | ✓ | ✓ | ✓ | Usage transparency |
+| `GET …/stats` | ✓ | ✓ | ✓ | Usage transparency |
 
 ### New endpoints this spec adds
 

@@ -174,7 +174,6 @@ import type {
   TitlesStarted,
   ToldTask,
   TurnUsageRecord,
-  UsageResponse,
   WaitingComputer,
   WorkflowRuns,
   Workspace,
@@ -1252,10 +1251,6 @@ export interface Routes {
     };
     answer: Record<string, string>;
   };
-  /** Aggregated token and cost usage statistics. */
-  'GET /usage': {
-    answer: UsageResponse;
-  };
   /** Task status and workspace cost statistics. Optional ?workspace=<repo-root-path> restricts aggregation to tasks for that workspace (400 if no tasks match). */
   'GET /stats': {
     answer: StatsResponse;
@@ -2256,7 +2251,6 @@ export type OtherRoute = never
   | 'GET /tasks/stream'
   | 'GET /tasks/{id}/evidence/{file}'
   | 'GET /tasks/{id}/logs'
-  | 'GET /tasks/{id}/outputs/{filename}'
   | 'GET /tasks/{id}/hooks/{run}/output'
   | 'GET /explorer/stream'
   | 'GET /explorer/file/stream'
