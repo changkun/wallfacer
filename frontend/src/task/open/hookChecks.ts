@@ -37,8 +37,10 @@ function standingOf(task: TaskRecord, run: HookRun): Pick<Check, 'standing' | 'w
 /** What the line opens: what was printed or said, which an agent has only once it has ended. */
 const isTold = ({ kind, outcome, answers }: HookRun) => kind === 'command' || (kind === 'review' ? !!outcome && outcome !== 'stopped' : !!answers?.length);
 
+/** What a test of an earlier version is called, of which only the outcome was kept. */
+const FORMER_TEST = 'test';
 /** Whether the hook can run again now. */
-const repeats = (task: TaskRecord, { moment, kind }: HookRun) => task.status === 'waiting' && (moment === 'done' || kind === 'review');
+const repeats = (task: TaskRecord, { moment, kind, of }: HookRun) => task.status === 'waiting' && (kind === 'review' || (moment === 'done' && of !== FORMER_TEST));
 
 export function useHookChecks(task: () => TaskRecord): CheckSource {
   const workspace = useOpenWorkspaceStore();

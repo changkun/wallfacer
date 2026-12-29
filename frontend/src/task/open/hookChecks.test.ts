@@ -103,6 +103,14 @@ test('what cannot run again has no button, and one that was refused says why', a
   expect(useToastStore().toasts.map((t) => t.message)).toEqual(['The check was not started. The task is not waiting.']);
 });
 
+test('a test of an earlier version is what came of it, and cannot run again', async () => {
+  await open([run('Test', { of: 'test', kind: 'instruction', outcome: 'failed', answers: [{ turn: 1, outcome: 'failed' }] })]);
+  expect(rows()).toEqual(['Test Failed']);
+  await press(/^Test/);
+  outputOf('Test', '?answer=0').print('The report of the agent is in the history of the task.');
+  await expect.poll(shown).toEqual(['The report of the agent is in the history of the task.']);
+});
+
 test('the answer of an agent is text, and those of several have who gave them', async () => {
   const ask = { kind: 'instruction', outcome: 'failed' } as const;
   await open([
