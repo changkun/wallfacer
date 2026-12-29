@@ -66,8 +66,8 @@ export function inspect({ foreign }) {
   }
 
   //    Nor does a list or a menu by the few pixels that its content is too wide.
-  //    A table is as wide as its text wants.
-  for (const el of all.filter((e) => !e.matches('table'))) {
+  //    A table is as wide as its text wants, and code as its longest line.
+  for (const el of all.filter((e) => !e.matches('table, .cm-scroller'))) {
     const over = el.scrollWidth - el.clientWidth;
     if (/auto|scroll/.test(style(el).overflowX) && over > 1 && over < 24 && el.clientWidth > 1) say('the content is a little too wide', el, `(${over}px)`);
   }
