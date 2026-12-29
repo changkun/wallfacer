@@ -3,7 +3,7 @@
 // press, all that it has run. Nothing of it runs before a person has read and allowed it.
 import { computed, nextTick, onMounted, ref, watch } from 'vue';
 import type { HookFile } from '../api/types.gen';
-import { HOOK_MOMENT } from '../lib/labels';
+import { HOOK_MOMENT, REVIEW_METHOD } from '../lib/labels';
 import { useAction } from '../ui/action';
 import AppIcon from '../ui/AppIcon.vue';
 import { factsOf, HOOK_FILE, sectionsOf } from './hookFiles';
@@ -54,6 +54,7 @@ async function answer(what: 'allowed' | 'never') {
           <span v-if="line.change" class="repo-hooks__sign" role="img" :aria-label="line.change === 'added' ? 'Added' : 'Removed'"><AppIcon :name="line.change === 'added' ? 'add' : 'minus'" :size="12" /></span>
           <code v-if="line.hook.run">{{ line.hook.run }}</code>
           <span v-else-if="line.hook.ask" class="repo-hooks__ask"><span role="img" aria-label="Agent"><AppIcon name="robot" :size="13" /></span>{{ line.hook.ask }}</span>
+          <span v-else-if="line.hook.review" class="repo-hooks__ask"><span role="img" aria-label="Review"><AppIcon name="review" :size="13" /></span>{{ REVIEW_METHOD[line.hook.review] }}</span>
           <span class="repo-hooks__facts"><span v-for="f in factsOf(line.hook)" :key="f.name">{{ f.name }}: {{ f.value }}</span></span>
         </li>
       </ol>

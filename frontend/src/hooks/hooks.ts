@@ -21,6 +21,12 @@ export const ownList = (workspace: Workspace, folder: string, moment: HookMoment
 /** What runs in a repository at a moment, or in all of them without one. */
 export const listOf = (workspace: Workspace, folder: string, moment: HookMoment): Hook[] => ownList(workspace, folder, moment) ?? workspace.hooks[moment] ?? [];
 
+/** The review in a list of hooks, which a person sets apart from the others. */
+export const reviewIn = (list: readonly Hook[]): Hook | undefined => list.find((hook) => hook.review);
+
+/** A list with this review and no other. It comes last, because it takes the longest. */
+export const withReview = (list: readonly Hook[], review?: Hook): Hook[] => [...list.filter((hook) => !hook.review), ...(review ? [review] : [])];
+
 /** What to save so that a list counts for a repository, or for the workspace without one. */
 export function withList(workspace: Workspace, folder: string, moment: HookMoment, list: Hook[]): HooksPatch {
   if (!folder) return { hooks: { ...workspace.hooks, [moment]: list } };

@@ -57,12 +57,16 @@ export function sectionsOf(file: HookFile): Section[] {
 
 const NAMES: Partial<Record<keyof Hook, string>> = {
   name: 'Name', within: 'Working directory', windows: 'Windows command', again: 'Rerun if changed', minutes: 'Time limit', changes: 'File access', model: 'Model',
+  reviewers: 'Reviewers', all: 'All must agree', rounds: 'Rounds', tokens: 'Token limit',
 };
+function wordOf(field: keyof Hook, value: Hook[keyof Hook]): string {
+  if (field === 'minutes') return minutes(Number(value));
+  if (field === 'changes') return FILES.find((f) => f.value === (value ? 'change' : 'read'))!.label;
+  if (value === true) return 'Yes';
+  return Array.isArray(value) ? value.map((one) => one || 'Automatic').join(', ') : String(value);
+}
 /** All that a hook has beside its command. Nothing is left out, also not what this console does not know. */
 export function factsOf(hook: Hook): { name: string; value: string }[] {
-  const { run: _run, ask, ...others } = hook;
-  return Object.entries({ ...ask && { changes: false }, ...others }).map(([field, value]) => ({
-    name: NAMES[field as keyof Hook] ?? field,
-    value: field === 'minutes' ? minutes(Number(value)) : field === 'changes' ? FILES.find((f) => f.value === (value ? 'change' : 'read'))!.label : Array.isArray(value) ? value.join(', ') : String(value),
-  }));
+  const { run: _run, ask, review: _review, ...others } = hook;
+  return Object.entries({ ...ask && { changes: false }, ...others }).map(([field, value]) => ({ name: NAMES[field as keyof Hook] ?? field, value: wordOf(field as keyof Hook, value) }));
 }

@@ -1,7 +1,7 @@
 // The words the console shows for the values the server sends. A screen never
 // prints a value itself. Each table must name every value of its type, so the
 // type check fails when the server gains one.
-import type { Answer, AnswerProblem, BackupFault, CalendarKind, CalendarProblemCode, CommentState, EventFixed, EvidenceKind, FailureCategory, HookMoment, HookOutcome, LandingProblem, LandingStep, ModelAccount, PreviewEnd, PreviewPhase, ProductionKind, ProductionProblem, Role, SandboxActivity, SignInFailure, SoundKeep, SpeechBy, SpeechProblem, StepOutcome, TaskStatus } from '../api/types.gen';
+import type { Answer, AnswerProblem, BackupFault, CalendarKind, CalendarProblemCode, CommentState, EventFixed, EvidenceKind, FailureCategory, HookMoment, HookOutcome, LandingProblem, LandingStep, ModelAccount, PreviewEnd, PreviewPhase, ProductionKind, ProductionProblem, ReviewFaultState, ReviewMethod, Role, SandboxActivity, SignInFailure, SoundKeep, SpeechBy, SpeechProblem, StepOutcome, TaskStatus } from '../api/types.gen';
 
 export type Tone = 'neutral' | 'run' | 'warn' | 'ok' | 'err' | 'pub';
 
@@ -62,6 +62,12 @@ export const HOOK_MOMENT: Record<HookMoment, string> = { made: 'After checkout',
 
 /** How a run of a hook has ended. */
 export const HOOK_OUTCOME: Record<HookOutcome, string> = { passed: 'Passed', failed: 'Failed', impossible: 'Could not run', stopped: 'Stopped' };
+
+/** How other agents review the work of a task. */
+export const REVIEW_METHOD: Record<ReviewMethod, string> = { one: 'One reviewer', consensus: 'Consensus', debate: 'Debate' };
+
+/** What came of a problem that a reviewer has discussed with the agent that did the work. */
+export const REVIEW_FAULT_STATE: Record<ReviewFaultState, string> = { agreed: 'Accepted', disputed: 'Disputed', withdrawn: 'Withdrawn' };
 
 /** What is done with accepted work until it is on its branch. */
 export const LANDING_STEP: Record<LandingStep, string> = {

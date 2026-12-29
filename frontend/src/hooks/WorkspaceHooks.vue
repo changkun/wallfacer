@@ -5,7 +5,7 @@
 import { computed, nextTick, ref, watch } from 'vue';
 import type { Workspace } from '../api/types';
 import type { FoundHook, Hook, HookFile, HookMoment } from '../api/types.gen';
-import { HOOK_MOMENT } from '../lib/labels';
+import { HOOK_MOMENT, REVIEW_METHOD } from '../lib/labels';
 import { folderNames } from '../lib/paths';
 import { call } from '../stores/call';
 import { useAction } from '../ui/action';
@@ -16,8 +16,9 @@ import { useResource } from '../ui/resource';
 import { useUiStore } from '../stores/ui';
 import HookForm from './HookForm.vue';
 import { fromFile, HOOK_FILE } from './hookFiles';
-import { isInstruction, labelOf, listOf, missingIn, ownList, withFound, withList, withoutList, type HooksPatch } from './hooks';
+import { isInstruction, labelOf, listOf, missingIn, ownList, reviewIn, withFound, withList, withoutList, withReview, type HooksPatch } from './hooks';
 import RepositoryHooks from './RepositoryHooks.vue';
+import ReviewRow from './ReviewRow.vue';
 
 const props = defineProps<{ workspace: Workspace; /** It is the one that this tab shows, whose repositories can be asked. */ asks: boolean; save: (patch: HooksPatch) => Promise<unknown> }>();
 
@@ -47,18 +48,30 @@ const answer = (file: HookFile, what: 'allowed' | 'never') => call('PUT /hooks/t
 /** The repository that the lists shown are for, if it is only one. */
 const only = computed(() => folder.value || (props.workspace.folders.length === 1 ? props.workspace.folders[0] : ''));
 const offers = computed(() => missingIn(props.workspace, found.data.value ?? []).filter((f) => f.folder === only.value));
+const file = computed(() => files.data.value?.find((f) => f.folder === only.value));
 const rows = computed(() => MOMENTS.map((moment) => {
-  const brought = fromFile(props.workspace, files.data.value?.find((f) => f.folder === only.value), moment);
+  const brought = fromFile(props.workspace, file.value, moment);
   // Beside a file, a list of the person is for that repository, also when there is only one.
   const place = brought || ownList(props.workspace, only.value, moment) ? only.value : folder.value;
   const own = ownList(props.workspace, place, moment);
   const list = brought === 'asks' ? [] : brought ?? listOf(props.workspace, place, moment);
   return {
-    moment, place, brought, own, follows: !!folder.value && !own, list,
+    moment, place, brought, own, follows: !!folder.value && !own, list: withReview(list),
+    // A file without a review leaves that to the workspace.
+    review: reviewIn(list) ?? (brought ? reviewIn(props.workspace.hooks[moment] ?? []) : undefined),
     offers: brought ? [] : offers.value.filter((f) => f.moment === moment),
   };
 }));
 type Row = typeof rows.value[number];
+/** The review before the work is merged. Where the file of the repository has it, or may have it, it is only shown. */
+const review = computed(() => {
+  const { brought, own, place, list, review: hook } = rows.value.find((row) => row.moment === 'landing')!;
+  const fixed = !!brought && !!reviewIn(file.value?.hooks.landing ?? []);
+  if (fixed || (brought === 'asks' && folder.value)) return { shown: brought === 'asks' ? 'Not allowed yet' : REVIEW_METHOD[hook!.review!], brought };
+  // The hooks of a file stay in the file as long as the review can be the one of the workspace.
+  const to = own ? place : folder.value;
+  return { hook, save: (changed?: Hook) => props.save(withList(props.workspace, to, 'landing', withReview(to ? list : props.workspace.hooks.landing ?? [], changed))) };
+});
 
 let opener: HTMLElement | null = null;
 function toggle(event: Event, moment: HookMoment, at: number) {
@@ -71,7 +84,7 @@ async function close() {
   if (opener?.isConnected) opener.focus();
 }
 
-const saveList = (row: Row, list: Hook[]) => props.save(withList(props.workspace, row.place, row.moment, list));
+const saveList = (row: Row, list: Hook[]) => props.save(withList(props.workspace, row.place, row.moment, withReview(list, row.review)));
 const taking = useAction((offer: FoundHook) => props.save(withFound(props.workspace, [offer])), { failed: 'The hook was not saved.' });
 const replaced = (row: Row, at: number, ...by: Hook[]) => [...row.list.slice(0, at), ...by, ...row.list.slice(at + 1)];
 const resetting = useAction(async ({ place, moment }: Row) => {
@@ -115,6 +128,12 @@ const resetting = useAction(async ({ place, moment }: Row) => {
           v-if="open?.moment === row.moment" :key="open.at" class="hooks-row__form" :moment="row.moment" :hook="row.list[open.at]"
           :save="(hook) => saveList(row, replaced(row, open!.at, hook))" :remove="() => saveList(row, replaced(row, open!.at))" @close="close"
         />
+      </div>
+      <ReviewRow v-if="review.save" :key="`${workspace.id} ${folder}`" :hook="review.hook" :save="review.save" />
+      <div v-else class="row hooks-row" role="group" aria-label="Review">
+        <span class="row-title hooks-row__name">Review</span>
+        <span v-if="review.brought === 'asks'" class="hooks-row__none">{{ review.shown }}</span>
+        <span v-else class="hook hook--brought" :title="HOOK_FILE"><AppIcon name="file" :size="12" />{{ review.shown }}</span>
       </div>
     </div>
   </div>
