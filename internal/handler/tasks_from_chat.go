@@ -6,14 +6,13 @@ package handler
 import (
 	"context"
 	"fmt"
-	"maps"
 	"net/http"
 	"slices"
 	"strings"
 
+	"latere.ai/x/wallfacer/internal/mention"
 	"latere.ai/x/wallfacer/internal/store"
 	"latere.ai/x/wallfacer/internal/work"
-	"latere.ai/x/wallfacer/internal/workcopy"
 )
 
 var failTaskFromChat = newFailure(http.StatusBadRequest, "task_chat_invalid",
@@ -73,19 +72,7 @@ func (b *Board) tellOfTasks(ctx context.Context, chat string) string {
 	var said strings.Builder
 	said.WriteString("The person has made these tasks of what you proposed in this chat. This is how they are now:\n")
 	for _, t := range tasks {
-		fmt.Fprintf(&said, "\n- %q: %s", t.Title, t.Status)
-		// Where its work is, for an agent that is asked about it.
-		where := t.CommitHashes
-		if len(where) == 0 {
-			where = t.WorktreePaths
-		}
-		for _, folder := range slices.Sorted(maps.Keys(where)) {
-			if len(t.CommitHashes) > 0 {
-				fmt.Fprintf(&said, ", merged in %s as %s", folder, where[folder])
-			} else if dir := where[folder]; workcopy.At(dir) == dir {
-				fmt.Fprintf(&said, ", works in %s", dir)
-			}
-		}
+		fmt.Fprintf(&said, "\n- %q: %s", t.Title, mention.Standing(&t))
 	}
 	return said.String()
 }
