@@ -2,8 +2,8 @@
 // Another tab may show another one. To go to one, see stores/workspaces.ts.
 import { defineStore } from 'pinia';
 import { computed, ref } from 'vue';
-import { api } from '../api/client';
 import type { WorkspaceState } from '../api/types';
+import { call } from './call';
 
 export const useOpenWorkspaceStore = defineStore('openWorkspace', () => {
   /** What the server says about it, apart from its tasks. Null while none is open. */
@@ -19,7 +19,7 @@ export const useOpenWorkspaceStore = defineStore('openWorkspace', () => {
     const [mine, here] = [++asked, id.value];
     if (!here) return;
     try {
-      const got = await api<WorkspaceState>('GET', inWorkspace(''));
+      const got = await call('GET ');
       // A later request, or another workspace opened meanwhile, knows better.
       if (mine === asked && here === id.value) state.value = got;
     } catch {

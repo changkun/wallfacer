@@ -3,11 +3,12 @@
 // has become of it, and kept in step from then on.
 import { defineStore } from 'pinia';
 import { computed, ref, watch } from 'vue';
-import { api, ApiError } from '../api/client';
+import { ApiError } from '../api/client';
 import type { Task, TaskRecord } from '../api/types';
 import { byTakenBack } from '../task/takeBack';
 import { reason } from '../ui/action';
-import { inWorkspace, useOpenWorkspaceStore } from './openWorkspace';
+import { call } from './call';
+import { useOpenWorkspaceStore } from './openWorkspace';
 
 export const useTaskStore = defineStore('tasks', () => {
   /** Every task that is not archived. */
@@ -97,7 +98,7 @@ export const useTaskStore = defineStore('tasks', () => {
     const current = () => mine === lastRefresh && here === workspace;
     let list: Task[];
     try {
-      list = await api<Task[] | null>('GET', inWorkspace('/tasks')) ?? [];
+      list = await call('GET /tasks');
     } catch (e) {
       if (current()) error.value = reason(e);
       return;
@@ -132,7 +133,7 @@ export const useTaskStore = defineStore('tasks', () => {
     const [asked, here] = [change, workspace];
     let task: TaskRecord | null = null;
     try {
-      task = await api<TaskRecord>('GET', inWorkspace(`/tasks/${encodeURIComponent(id)}`));
+      task = await call('GET /tasks/{id}', { id });
     } catch (e) {
       if (!(e instanceof ApiError && e.status === 404)) throw e;
     }

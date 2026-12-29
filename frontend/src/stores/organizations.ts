@@ -2,9 +2,9 @@
 // workspace names the one that it belongs to by its ID, or none when it is its person's alone.
 import { defineStore } from 'pinia';
 import { computed, markRaw, onScopeDispose, watch } from 'vue';
-import { api } from '../api/client';
 import type { OrganizationHere, OrganizationsHere } from '../api/types';
 import { useResource } from '../ui/resource';
+import { call } from './call';
 import { useOpenWorkspaceStore } from './openWorkspace';
 import { useWorkspacesStore } from './workspaces';
 
@@ -12,7 +12,7 @@ import { useWorkspacesStore } from './workspaces';
 export const ONLY_YOU = { id: '', name: 'Only you' };
 
 export const useOrganizationsStore = defineStore('organizations', () => {
-  const here = markRaw(useResource((signal) => api<OrganizationsHere>('GET', '/api/organizations', undefined, signal)));
+  const here = markRaw(useResource((signal) => call('GET /api/organizations', { signal })));
   const list = computed<OrganizationHere[]>(() => here.data.value?.organizations ?? []);
   /** The organization with this ID, or undefined for the person alone. */
   const of = (id: string | undefined) => (id ? list.value.find((o) => o.id === id) : undefined);
@@ -28,18 +28,18 @@ export const useOrganizationsStore = defineStore('organizations', () => {
     void useOpenWorkspaceStore().load();
   });
 
-  async function change(method: 'POST' | 'PUT' | 'DELETE', path: string, body?: unknown) {
-    await api(method, path, body);
+  async function changed(change: Promise<unknown>) {
+    await change;
     await here.reload();
   }
   /** Asks a server for the code under which this computer can join. */
-  const join = (server: string) => change('POST', '/api/organizations', { server });
-  const stopJoining = () => change('DELETE', '/api/organizations/joining');
+  const join = (server: string) => changed(call('POST /api/organizations', { body: { server } }));
+  const stopJoining = () => changed(call('DELETE /api/organizations/joining'));
   /** Has this computer connect to all of them, or to none. */
-  const connect = (on: boolean) => change('PUT', '/api/organizations', { on });
+  const connect = (on: boolean) => changed(call('PUT /api/organizations', { body: { on } }));
   /** Leaves one, and says whether its server knows that. */
   async function leave(id: string): Promise<boolean> {
-    const { told } = await api<{ told: boolean }>('DELETE', `/api/organizations/${encodeURIComponent(id)}`);
+    const { told } = await call('DELETE /api/organizations/{organization}', { organization: id });
     await here.reload();
     return told;
   }

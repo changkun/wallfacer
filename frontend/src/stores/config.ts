@@ -3,8 +3,8 @@
 // stores/openWorkspace.ts.
 import { defineStore } from 'pinia';
 import { ref } from 'vue';
-import { api } from '../api/client';
 import type { ServerConfig } from '../api/types';
+import { call } from './call';
 
 export const useConfigStore = defineStore('config', () => {
   /** Null until the server has answered once. */
@@ -14,7 +14,7 @@ export const useConfigStore = defineStore('config', () => {
   async function load(): Promise<void> {
     const mine = ++asked;
     try {
-      const got = await api<ServerConfig>('GET', '/api/config');
+      const got = await call('GET /api/config');
       if (mine === asked) server.value = got;
     } catch {
       // The banner over the page says that the server does not answer.

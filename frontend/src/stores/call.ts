@@ -28,10 +28,10 @@ export type Asked<R extends Route> = object extends Given<R> ? [Given<R>?] : [Gi
 
 /** Asks the server. A refusal, or no answer at all, throws an ApiError. */
 export async function call<R extends Route>(route: R, ...[given]: Asked<R>): Promise<AnswerOf<R>> {
-  const { body, query, signal, within = here(), ...parts } = (given ?? {}) as { body?: unknown; query?: Query; signal?: AbortSignal; within?: string } & Record<string, string | number>;
+  const { body, query, signal, within, ...parts } = (given ?? {}) as { body?: unknown; query?: Query; signal?: AbortSignal; within?: string } & Record<string, string | number>;
   const [method, pattern] = route.split(' ');
   const path = pattern.replace(/\{(\w+)\}/g, (_, name: string) => encodeURIComponent(parts[name]));
-  return api<AnswerOf<R>>(method, (path.startsWith('/api/') ? path : within + path) + asked(query), body, signal);
+  return api<AnswerOf<R>>(method, (path.startsWith('/api/') ? path : (within ?? here()) + path) + asked(query), body, signal);
 }
 
 /** A query as it stands in an address. What is undefined is left out. */

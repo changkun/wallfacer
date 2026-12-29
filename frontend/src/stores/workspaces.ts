@@ -2,14 +2,15 @@
 import { defineStore } from 'pinia';
 import { ref, computed, watch } from 'vue';
 
-import { api, ApiError } from '../api/client';
+import { ApiError } from '../api/client';
+import { call } from './call';
 import { useOpenWorkspaceStore } from './openWorkspace';
 import { useTaskStore } from './tasks';
 import { useUiStore } from './ui';
 import { onReturn } from '../lib/connection';
 import { workspaceLabel, workspaceNames } from '../lib/workspaceName';
-import type { TaskCounts, Workspace, WorkspaceList, WorkspaceState } from '../api/types';
-import type { AppProgram, PickedFolder, Shipping } from '../api/types.gen';
+import type { TaskCounts, Workspace, WorkspaceState } from '../api/types';
+import type { AppProgram, Shipping } from '../api/types.gen';
 
 export const useWorkspacesStore = defineStore('workspaces', () => {
   const opened = useOpenWorkspaceStore();
@@ -56,8 +57,8 @@ export const useWorkspacesStore = defineStore('workspaces', () => {
     loading.value = true;
     error.value = null;
     try {
-      const resp = await api<WorkspaceList>('GET', '/api/workspaces');
-      workspaces.value = resp.workspaces ?? [];
+      const resp = await call('GET /api/workspaces');
+      workspaces.value = resp.workspaces;
       folderWindow.value = resp.folder_window;
       startedIn.value = resp.started_in ?? '';
       loaded.value = true;
@@ -80,7 +81,7 @@ export const useWorkspacesStore = defineStore('workspaces', () => {
   // window, folderWindow says so afterwards.
   async function pickFolder(): Promise<string> {
     try {
-      return (await api<PickedFolder>('POST', '/api/workspaces/pick-folder')).path ?? '';
+      return (await call('POST /api/workspaces/pick-folder')).path ?? '';
     } catch (e) {
       if (!(e instanceof ApiError && e.code === 'folder_picker_unavailable')) throw e;
       folderWindow.value = false;
@@ -111,7 +112,7 @@ export const useWorkspacesStore = defineStore('workspaces', () => {
     },
   ): Promise<Workspace> {
     error.value = null;
-    return put(await api<Workspace>('PUT', `/api/workspaces/${id}`, patch));
+    return put(await call('PUT /api/workspaces/{id}', { id, body: patch }));
   }
 
   /** Takes over what the server says about a workspace, which can be a new one. */
@@ -126,7 +127,7 @@ export const useWorkspacesStore = defineStore('workspaces', () => {
   /** Deletes a workspace with all that it has done. When it is the open one, the next takes its place. */
   async function remove(id: string): Promise<void> {
     error.value = null;
-    await api('DELETE', `/api/workspaces/${id}`);
+    await call('DELETE /api/workspaces/{id}', { id });
     workspaces.value = workspaces.value.filter(w => w.id !== id);
     if (isActive(id)) await openNext();
   }
@@ -142,22 +143,22 @@ export const useWorkspacesStore = defineStore('workspaces', () => {
     }
   }
 
-  const activate = (id: string) => open(`/api/workspaces/${id}/open`);
+  const activate = (id: string) => open(() => call('POST /api/workspaces/{id}/open', { id }));
 
   /**
    * Opens the workspace of a folder. The server knows whether there is one, and makes it if not.
    * It refuses that without the organization, when there are several that it could belong to.
    */
-  const openFolder = (path: string, organization?: string) => open('/api/workspaces/open', { path, ...(organization === undefined ? {} : { organization }) });
+  const openFolder = (path: string, organization?: string) => open(() => call('POST /api/workspaces/open', { body: { path, organization } }));
 
   // The page is covered for the whole way, or it would show the new name over
   // the old content.
-  async function open(call: string, body?: unknown): Promise<void> {
+  async function open(ask: () => Promise<WorkspaceState>): Promise<void> {
     error.value = null;
     const ui = useUiStore();
     ui.switchingWorkspace = true;
     try {
-      opened.state = await api<WorkspaceState>('POST', call, body);
+      opened.state = await ask();
       await useTaskStore().refresh();
     } finally {
       ui.switchingWorkspace = false;

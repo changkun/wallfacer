@@ -4,8 +4,9 @@
 // that starts anew.
 import { defineStore } from 'pinia';
 import { ref } from 'vue';
-import { api, ApiError } from '../api/client';
-import type { Account, SessionChange } from '../api/types';
+import { ApiError } from '../api/client';
+import type { Account } from '../api/types';
+import { call } from './call';
 
 export const useAuthStore = defineStore('auth', () => {
   /** Null while nobody is signed in, or nobody was asked for yet. */
@@ -16,7 +17,7 @@ export const useAuthStore = defineStore('auth', () => {
   async function fetchMe(): Promise<void> {
     try {
       // The answer is empty without a session.
-      me.value = await api<Account | null>('GET', '/api/me');
+      me.value = await call('GET /api/me');
     } catch (e) {
       // Any other failure says nothing about the session, and the banner over
       // the page says that the server does not answer.
@@ -32,7 +33,7 @@ export const useAuthStore = defineStore('auth', () => {
 
   /** Signs out here and, on the page that it leads to, at latere.ai. */
   async function logout(): Promise<void> {
-    window.location.href = (await api<SessionChange>('POST', '/logout')).redirect;
+    window.location.href = (await call('POST /logout')).redirect;
   }
 
   /**
@@ -46,7 +47,7 @@ export const useAuthStore = defineStore('auth', () => {
   /** The address that signs in to an organization. */
   async function signInTo(id: string): Promise<string> {
     try {
-      return (await api<SessionChange>('POST', '/api/me/switch-org', { org_id: id })).redirect;
+      return (await call('POST /api/me/switch-org', { body: { org_id: id } })).redirect;
     } catch (e) {
       // Without a session there is none to end first.
       if (e instanceof ApiError && e.status === 401) return `/login?org_id=${encodeURIComponent(id)}`;

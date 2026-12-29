@@ -4,12 +4,12 @@
 // both.
 import { defineStore } from 'pinia';
 import { computed, ref, watch } from 'vue';
-import { api } from '../api/client';
-import type { SpecGroup, SpecHeader, SpecIndex, SpecNode, SpecProgress, SpecStaleCandidate, SpecStaleCandidates, SpecTree } from '../api/types';
+import type { SpecGroup, SpecHeader, SpecIndex, SpecNode, SpecProgress, SpecStaleCandidate, SpecTree } from '../api/types';
 import { onReturn } from '../lib/connection';
 import { reason } from '../ui/action';
 import { useToastStore } from '../ui/toast';
-import { inWorkspace, useOpenWorkspaceStore } from './openWorkspace';
+import { call } from './call';
+import { useOpenWorkspaceStore } from './openWorkspace';
 
 /** A spec of the tree, with the lists that the server leaves out when they are empty. */
 export type Spec = SpecNode & { workspace: string; spec: SpecHeader; children: string[] };
@@ -84,7 +84,7 @@ export const useSpecStore = defineStore('specs', () => {
     const mine = ++asked;
     loading.value = true;
     try {
-      const answer = await api<SpecTree>('GET', inWorkspace('/specs/tree'));
+      const answer = await call('GET /specs/tree');
       if (mine === asked) applyTree(answer);
     } catch (e) {
       if (mine === asked) error.value = reason(e);
@@ -123,7 +123,7 @@ export const useSpecStore = defineStore('specs', () => {
   }
   async function findStale() {
     const mine = ++askedStale;
-    const { candidates } = await api<SpecStaleCandidates>('GET', inWorkspace('/specs/stale-candidates'));
+    const { candidates } = await call('GET /specs/stale-candidates');
     if (mine === askedStale) stale.value = candidates;
   }
 
