@@ -18,7 +18,7 @@ func (b *Board) automationRows(ctx context.Context) []string {
 		rows = append(rows, "review")
 	}
 	if b.isOnGitHub(ctx) {
-		rows = append(rows, "repair", "revise")
+		rows = append(rows, "repair")
 	}
 	return rows
 }

@@ -53,10 +53,7 @@ type Board struct {
 	autotest      atomic.Bool
 	autosubmit    atomic.Bool
 	reviewEnabled atomic.Bool
-	// repairs and revises are the switches for what the host says: checks that
-	// fail, and reviews.
-	repairs atomic.Bool
-	revises atomic.Bool
+	repairs       atomic.Bool // the switch for what the host says: checks that fail, and reviews
 
 	// reviewInFlight tracks tasks with an review run currently executing, so a
 	// task that takes minutes to verify is not re-launched on every watcher
@@ -224,7 +221,7 @@ func (b *Board) automate() {
 // counts too while the person wants to know whether the branch fails, or its issue is still
 // to be closed. Work in the background is a use of the board and no matter of this.
 func (b *Board) busy() bool {
-	if b.AutoimplementEnabled() || b.AutotestEnabled() || b.AutosubmitEnabled() || b.ReviewEnabled() || b.repairsItself() || b.revisesItself() {
+	if b.AutoimplementEnabled() || b.AutotestEnabled() || b.AutosubmitEnabled() || b.ReviewEnabled() || b.repairsItself() {
 		return true
 	}
 	// It would be opened again at the next look.
@@ -263,7 +260,6 @@ func (b *Board) restoreSwitches() {
 	b.autosubmit.Store(value(stored.Autosubmit))
 	b.reviewEnabled.Store(value(stored.Review))
 	b.repairs.Store(value(stored.Repair))
-	b.revises.Store(value(stored.Revise))
 }
 
 // record returns what is stored about the workspace, and an empty record when it
@@ -282,7 +278,7 @@ func (b *Board) record() workspace.Workspace {
 // actOf has what Wallfacer does by itself while a switch is on, by its name in
 // AutomationSwitches.
 var actOf = map[string]rules.Act{
-	"autoimplement": rules.Start, "repair": rules.Start, "revise": rules.Start,
+	"autoimplement": rules.Start, "repair": rules.Start,
 	"autotest": rules.Judge, "review": rules.Judge,
 	"autosubmit": rules.Accept,
 }

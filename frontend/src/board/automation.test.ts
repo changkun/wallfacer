@@ -7,7 +7,7 @@ import { control, openWorkspace, press, Refusal, serve, settle, show, stores } f
 import AutomationMenu from './AutomationMenu.vue';
 
 const on = (...which: (keyof AutomationSwitches)[]) => {
-  const automation = { autoimplement: false, autotest: false, review: false, autosubmit: false, repair: false, revise: false };
+  const automation = { autoimplement: false, autotest: false, review: false, autosubmit: false, repair: false };
   for (const id of which) automation[id] = true;
   return { automation };
 };
@@ -97,16 +97,16 @@ describe('the automation', () => {
     expect(switches()).toEqual(LOCAL.filter((name) => name !== 'Review each result'));
   });
 
-  it('has a switch for the checks and one for the reviews of a repository on GitHub', async () => {
-    openWorkspace('one', ['/srv/app'], { ...on('repair'), automation_rows: ['autoimplement', 'autotest', 'autosubmit', 'review', 'repair', 'revise'] });
-    const server = serve({ 'PUT /automation': nowOn('repair', 'revise') });
+  it('has one switch for what GitHub says of the work', async () => {
+    openWorkspace('one', ['/srv/app'], { ...on('repair'), automation_rows: ['autoimplement', 'autotest', 'autosubmit', 'review', 'repair'] });
+    const server = serve({ 'PUT /automation': nowOn() });
     await show(AutomationMenu, { pinia });
     await press('Automation: on');
-    expect(switches()).toEqual([...LOCAL, 'Send failed GitHub checks to the agent', 'Send GitHub reviews to the agent']);
-    expect(control('Send failed GitHub checks to the agent').getAttribute('aria-checked')).toBe('true');
-    await press('Send GitHub reviews to the agent');
-    expect(server.sent('PUT /automation')).toEqual([{ revise: true }]);
-    expect(control('Send GitHub reviews to the agent').getAttribute('aria-checked')).toBe('true');
+    expect(switches()).toEqual([...LOCAL, 'Fix failed checks']);
+    expect(control('Fix failed checks').getAttribute('aria-checked')).toBe('true');
+    await press('Fix failed checks');
+    expect(server.sent('PUT /automation')).toEqual([{ repair: false }]);
+    expect(control('Fix failed checks').getAttribute('aria-checked')).toBe('false');
   });
 
   it('leaves the switch as it was when the server refuses, and says so', async () => {

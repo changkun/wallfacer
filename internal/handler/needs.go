@@ -219,6 +219,9 @@ func (b *Board) whyItNeedsPerson(ctx context.Context, t *store.Task) stop {
 		}
 		return stop{why: "The task failed", do: "See why, then retry it"}
 	}
+	if t.IsPaused(b.record().TurnsAlone()) {
+		return stop{why: fmt.Sprintf("The task had %d turns without you", t.Alone), do: "Send it a message to continue"}
+	}
 	if t.Status != store.TaskStatusWaiting || t.WaitsForHost() || t.WaitsForAnswer() || b.may(rules.Start) && t.IsAsked(b.record().TurnsAlone()) || b.isJudged(t) {
 		return stop{}
 	}

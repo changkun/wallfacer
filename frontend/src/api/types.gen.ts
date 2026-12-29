@@ -288,11 +288,10 @@ export interface AutomationSwitches {
   autosubmit: boolean;
   review: boolean;
   /**
-   * Repair and Revise send the agent what the host says about its work: checks
-   * that fail, and reviews.
+   * Repair sends the agent what the host says about its work: checks that fail, conflicts,
+   * and reviews of people who may write to the repository.
    */
   repair: boolean;
-  revise: boolean;
 }
 
 /** A Fault is why there is no backup. */

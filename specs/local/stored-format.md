@@ -83,6 +83,7 @@ only converted from the form that it has.
 | 1 | everything in the table below |
 | 2 | `check` of the shipping of a workspace became a [hook](../shared/task-hooks.md) before work lands, and that of a folder one of its own. A folder whose check was that of the workspace follows it. The tasks are as in 1 |
 | 3 | `prepare` of the programs of a workspace became a [hook](../shared/task-hooks.md) of each new working copy, once if several programs had it. With several folders it belongs to the folder of its program. The tasks are as in 1 |
+| 4 | the [switches](../shared/automation.md) `repair` and `revise` of a workspace became `repair`, which is on if one of them was, and `autosync` went. The tasks are as in 1 |
 
 ## What is converted
 

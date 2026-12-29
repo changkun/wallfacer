@@ -92,10 +92,9 @@ type automationSwitches struct {
 	Autotest      bool `json:"autotest"`
 	Autosubmit    bool `json:"autosubmit"`
 	Review        bool `json:"review"`
-	// Repair and Revise send the agent what the host says about its work: checks
-	// that fail, and reviews.
+	// Repair sends the agent what the host says about its work: checks that fail, conflicts,
+	// and reviews of people who may write to the repository.
 	Repair bool `json:"repair"`
-	Revise bool `json:"revise"`
 }
 
 func (b *Board) automationSwitches() automationSwitches {
@@ -105,7 +104,6 @@ func (b *Board) automationSwitches() automationSwitches {
 		Autosubmit:    b.autosubmit.Load(),
 		Review:        b.reviewChosen(),
 		Repair:        b.repairs.Load(),
-		Revise:        b.revises.Load(),
 	}
 }
 
@@ -118,7 +116,6 @@ func (b *Board) UpdateAutomation(w http.ResponseWriter, r *http.Request) {
 		Autosubmit    *bool `json:"autosubmit"`
 		Review        *bool `json:"review"`
 		Repair        *bool `json:"repair"`
-		Revise        *bool `json:"revise"`
 	}](w, r)
 	if !ok {
 		return
@@ -140,7 +137,6 @@ func (b *Board) UpdateAutomation(w http.ResponseWriter, r *http.Request) {
 		{req.Autosubmit, b.SetAutosubmit, b.tryAutoSubmit},
 		{req.Review, b.SetReview, b.tryAutoReview},
 		{req.Repair, b.repairs.Store, b.lookAtHost},
-		{req.Revise, b.revises.Store, b.lookAtHost},
 	} {
 		if sw.wanted == nil {
 			continue
@@ -154,7 +150,7 @@ func (b *Board) UpdateAutomation(w http.ResponseWriter, r *http.Request) {
 	b.keepSwitches(r.Context(), workspace.Switches{
 		Autoimplement: req.Autoimplement, Autotest: req.Autotest,
 		Autosubmit: req.Autosubmit, Review: req.Review,
-		Repair: req.Repair, Revise: req.Revise,
+		Repair: req.Repair,
 	})
 	reply.JSON(w, http.StatusOK, b.automationSwitches())
 }

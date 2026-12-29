@@ -9,8 +9,7 @@ export const AUTOMATION = [
   { id: 'autotest', label: 'Test each result', watcher: 'auto-test' },
   { id: 'review', label: 'Review each result', watcher: 'auto-review' },
   { id: 'autosubmit', label: 'Merge finished work', watcher: 'auto-submit' },
-  { id: 'repair', label: 'Send failed GitHub checks to the agent', watcher: 'host' },
-  { id: 'revise', label: 'Send GitHub reviews to the agent', watcher: 'host' },
+  { id: 'repair', label: 'Fix failed checks', watcher: 'host' },
 ] as const;
 export type Automation = typeof AUTOMATION[number]['id'];
 

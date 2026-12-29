@@ -57,7 +57,6 @@ type Workspace struct {
 	Autosubmit    *bool `json:"autosubmit,omitzero"`
 	Review        *bool `json:"review,omitzero"`
 	Repair        *bool `json:"repair,omitzero"`
-	Revise        *bool `json:"revise,omitzero"`
 
 	// Shipping is how the work of all repositories gets to its users, and
 	// ShippingOf has the choices of those that differ, by folder. ShippingFor says

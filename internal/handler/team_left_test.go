@@ -109,7 +109,7 @@ func TestAutomation_TellsNoTaskOfOthers(t *testing.T) {
 	f := newShippingFixture(t, byTag)
 	id := f.pullOfTask(t, map[string]any{"authorCanPushToRepository": true})
 	f.leaves(t, id)
-	f.switchOn(t, "repair", "revise")
+	f.switchOn(t, "repair")
 	if task := f.taskNow(t, id); len(task.Inbox) != 0 || task.Status != store.TaskStatusWaiting {
 		t.Errorf("the task is %s and told %+v", task.Status, task.Inbox)
 	}

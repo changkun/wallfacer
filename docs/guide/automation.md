@@ -12,8 +12,7 @@ The button with the bolt in the bar over the [board](board.md) opens its switche
 | **Test each result** | An agent checks what another one did. |
 | **Review each result** | Agents argue about it, in place of the test. |
 | **Merge finished work** | Merges the work of finished tasks, or opens their pull requests. When results are tested or reviewed, only those that passed. |
-| **Send failed GitHub checks to the agent** | With a repository on GitHub. Conflicts of a pull request are sent too. |
-| **Send GitHub reviews to the agent** | With a repository on GitHub. Only reviews of people who may write to it. |
+| **Fix failed checks** | With a repository on GitHub: sends the agent what failed, conflicts of its pull request, and reviews of people who may write to the repository. |
 
 Each workspace follows its own switches, also while you look at another one or at none, and again after a restart of the server. Look at the numbers in the menu of the [workspaces](workspaces.md) to see where something runs or waits for you.
 
@@ -55,11 +54,12 @@ A task that changes one of them is tested and reviewed as usual, but not merged 
 
 An [organization](rules.md) can name such files too. Those of both count.
 
-### Failed checks and reviews on GitHub
+### Fixing failed checks
 
-Both need the [connection to GitHub](configuration.md#github), and look every two minutes. **Send failed GitHub checks to the agent** sends it the checks that failed in its pull request and a conflict with the branch. When the branch itself fails because of tasks, it does what **Fix it** on the page [Shipping](shipping.md#when-the-branch-fails) does. **Send GitHub reviews to the agent** sends it the reviews that ask for something.
+This needs the [connection to GitHub](configuration.md#github), and looks every two minutes. The agent of a task gets the checks that failed in its pull request, a conflict with the branch, and the reviews that ask for something. When the branch itself fails because of tasks, the switch does what **Fix it** on the page [Shipping](shipping.md#when-the-branch-fails) does.
 
-- Everything is sent once. If the first repair did not help, the next step is yours.
+- Everything is sent once. If the branch still fails after a repair, the next step is yours.
+- An agent that has had its [turns without you](board.md#messages-between-tasks) stops, and its card has "Paused after 5 turns". What failed then waits for your next message.
 - Reviews of people who may not write to the repository are never sent by themselves, because their text could tell the agent to do anything. Read them, then press **Send to agent**.
 - Once you have created the pull request, what the agent changes goes into the same pull request by itself. Before that it waits for you, as always.
 

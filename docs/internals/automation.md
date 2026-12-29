@@ -17,7 +17,7 @@ A **watcher** is a loop that looks at the board and acts on what it finds. Every
 | auto-test | Waiting tasks without a verdict | Starts a [test](task-lifecycle.md#test-verification) | `autotest` |
 | auto-review | Waiting tasks with a session and without an outcome | Starts a [review](#review) | `review` |
 | auto-submit | Waiting tasks that were found good | Commits them | `autosubmit` |
-| host | What GitHub says about the branches and pull requests of the tasks | Sends it to their agents, see [What the Host Says](#what-the-host-says) | `repair`, `revise` |
+| host | What GitHub says about the branches and pull requests of the tasks | Sends it to their agents, see [What the Host Says](#what-the-host-says) | `repair` |
 | issues | Tasks whose work has landed and whose issue is still open | Closes the issue, see [A Task for an Issue](shipping.md#a-task-for-an-issue) | None, always on |
 | needs | Tasks and landings that go no further without the person | Tells the person, see [Telling the Person](#telling-the-person) | `WALLFACER_NOTIFY_WAITING` |
 
@@ -57,13 +57,14 @@ A task whose agent waits for an answer is not finished. The watchers for tests, 
 
 ### What the Host Says
 
-The host watcher does by itself what a person does with "Fix it" and "Send to agent" on the shipping page, through the same functions (`repair` and `tellOf` in `internal/handler/shipping_tell.go`). `repair` is the switch for checks that failed and for conflicts, `revise` the one for reviews.
+The host watcher does by itself what a person does with "Fix it" and "Send to agent" on the shipping page, through the same functions (`repair` and `tellOf` in `internal/handler/shipping_tell.go`). `repair` is the switch for all of it: checks that failed, conflicts, and reviews.
 
 - **Each piece of news is sent once.** Its name, such as `checks:<commit>` or `review:<id>`, is stored in the `told` list of the task together with the message, so neither a restart nor a press sends it again.
 - **A review by somebody who may not write to the repository is never sent.** Its text could tell the agent to do anything. The person can send it with a press.
 - **A branch is repaired only when a task can be the reason**, and once for each failure. If the repair does not help, or the commits are all by people, "Fix it" is left to the person.
+- **A repair that does not help has an end.** Each push of the agent has checks of its own, which are news again. A turn that no person has asked for counts in `Task.Alone`, like one that another task has started, and after the [turns without a person](task-lifecycle.md#messages-between-tasks) the message stays in the mailbox. The task then needs its person.
 - **A task that failed, or whose agent was ended in the middle of its work, does not go on.** The message waits in its mailbox.
-- **Work in pull requests is followed also with both switches off**, because it was accepted; see [What the Watcher Does](shipping.md#what-the-watcher-does).
+- **Work in pull requests is followed also with the switch off**, because it was accepted; see [What the Watcher Does](shipping.md#what-the-watcher-does).
 - **A message to a waiting task needs no free place**, as when a person sends it. A new task for a repair needs one, and waits in the backlog without it.
 
 ### Telling the Person

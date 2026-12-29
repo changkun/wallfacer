@@ -136,14 +136,16 @@ func (b *Board) repair(ctx context.Context, broken brokenBranch, by store.Sender
 // send gives the agent of a task a letter. When a person has pressed for it, the
 // message counts as theirs, and a task that failed goes on as well. Otherwise the letter
 // waits there for the person, as it does when the agent was ended in the middle of its
-// work. It reports whether the agent goes to work.
+// work, or has had its turns without them: a repair that fails has news of its own, and
+// nothing else would end that. It reports whether the agent goes to work.
 func (b *Board) send(ctx context.Context, id uuid.UUID, letter shipping.Letter, by store.SenderKind) (works bool, err error) {
 	works, err = b.work.Tell(ctx, id, work.Word{From: store.Sender{Kind: by}, Text: letter.Text, News: letter.News})
 	if err != nil || works || by == store.FromPerson {
 		return works, err
 	}
+	turns := b.record().TurnsAlone()
 	err = b.work.GoOn(ctx, id, "", func(t *store.Task) bool {
-		return t.Status == store.TaskStatusWaiting && !t.IsCutOff()
+		return t.Status == store.TaskStatusWaiting && !t.IsCutOff() && t.MayGoOnAlone(turns)
 	})
 	if work.IsRefusal(err) {
 		return false, nil
