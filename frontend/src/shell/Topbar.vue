@@ -41,7 +41,7 @@ const commands = computed<BarCommand[]>(() => [
   <!-- Below a page the name is the way back to it. -->
   <PageBar :name="page?.label" :to="page && page.to !== route.path ? page.to : undefined" :commands="commands">
     <template #before>
-      <button v-if="alone" type="button" class="icon-btn" title="Navigation" aria-label="Navigation" :aria-expanded="ui.railOpen" @click="ui.railOpen = true"><AppIcon name="menu" /></button>
+      <button v-if="alone" type="button" class="icon-btn" title="Navigation" aria-label="Navigation" aria-haspopup="dialog" :aria-expanded="ui.showMore" @click="ui.showMore = true"><AppIcon name="menu" /></button>
     </template>
     <RecordingMark />
     <template v-if="!barIsTight">

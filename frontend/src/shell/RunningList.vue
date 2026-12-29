@@ -93,6 +93,17 @@ const detail = (p: PresenceEntry) => [p.doing, p.model && modelName(config.serve
   color: var(--ink-3);
   font-size: var(--fs-10);
 }
+@media (max-width: 860px) {
+  .running__row {
+    align-items: center;
+    min-height: var(--touch);
+    font-size: var(--fs-base);
+  }
+  .running__glyph,
+  .running__logo {
+    margin-block: 0;
+  }
+}
 .running--folded > .running__row {
   justify-content: center;
   padding: 8px 0;
