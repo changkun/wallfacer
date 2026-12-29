@@ -28,15 +28,15 @@ func (b *Board) StartAutoTester(ctx context.Context) {
 // tryAutoTest tests the work of waiting tasks that has no verdict and is up to
 // date. Tests have a limit of their own and do not take the place of tasks.
 //
-// Git is asked before promoteMu is taken, and each task is looked at again
-// under the lock.
+// Git is asked before promoteMu is taken. A task that has changed since then is left
+// for the next pass, because the prompt of the test is about the work as it was.
 func (b *Board) tryAutoTest(ctx context.Context) {
 	if !b.AutotestEnabled() || b.breakers["auto-test"].isOpen() {
 		return
 	}
 	s := b.store
 	prompts := map[uuid.UUID]string{}
-	var untested []uuid.UUID
+	var untested []store.Task
 	for _, t := range s.ListTasksByStatus(ctx, store.TaskStatusWaiting) {
 		if !b.needsTest(&t) || !b.upToDate(ctx, &t) {
 			continue
@@ -47,7 +47,7 @@ func (b *Board) tryAutoTest(ctx context.Context) {
 			continue
 		}
 		prompts[t.ID] = prompt
-		untested = append(untested, t.ID)
+		untested = append(untested, t)
 	}
 	if len(untested) == 0 {
 		return
@@ -56,17 +56,17 @@ func (b *Board) tryAutoTest(ctx context.Context) {
 	promoteMu.Lock()
 	defer promoteMu.Unlock()
 	started := 0
-	for _, id := range untested {
+	for _, t := range untested {
 		if s.CountTestsInProgress() >= b.maxTestConcurrentTasks() || !b.serverHasRoom() {
 			b.incAutoimplementAction("auto_tester", "skipped_capacity")
 			break
 		}
-		if t, err := s.GetTask(ctx, id); err != nil || !b.needsTest(t) {
+		if b.unchanged(ctx, &t) != nil {
 			continue
 		}
-		if err := b.startTest(ctx, s, id, prompts[id], store.TriggerAutoTest); err != nil {
-			logger.Handler.Error("automation could not start a test", "task", id, "error", err)
-			b.breakers["auto-test"].recordFailure(&id, err.Error())
+		if err := b.startTest(ctx, s, t.ID, prompts[t.ID], store.TriggerAutoTest); err != nil {
+			logger.Handler.Error("automation could not start a test", "task", t.ID, "error", err)
+			b.breakers["auto-test"].recordFailure(&t.ID, err.Error())
 			continue
 		}
 		b.incAutoimplementAction("auto_tester", "tested")

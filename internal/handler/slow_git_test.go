@@ -10,6 +10,7 @@ import (
 	"os/exec"
 	"path/filepath"
 	"runtime"
+	"strings"
 	"sync"
 	"testing"
 
@@ -111,5 +112,37 @@ func TestSlowGit_SaysNothingAboutATaskThatChanged(t *testing.T) {
 			}
 			wantReply(t, a.post(id, path, ""), http.StatusOK, "")
 		})
+	}
+}
+
+// decidesSlowly has git take its time with a pass of an automation over a waiting task. Goes on
+// lets git answer, and returns when the pass has ended.
+func decidesSlowly(t *testing.T, a *api, g *slowGit, automation string) (goesOn func()) {
+	t.Helper()
+	var asks sync.WaitGroup
+	t.Cleanup(func() { g.release(); asks.Wait() })
+	g.hold()
+	asks.Go(func() { a.do(http.MethodPut, "/automation", `{"`+automation+`":true}`) })
+	waittest.For(t, waitLimit, g.held)
+	return func() {
+		g.release()
+		asks.Wait()
+		a.settle(t)
+	}
+}
+
+// Work that has changed while git was asked about it is not tested by what it was.
+func TestAutomation_TestsNoWorkThatChangedMeanwhile(t *testing.T) {
+	g, a, repo := newSlowGit(t), newAPI(t), newRepo(t)
+	id := a.seedWith(t, store.TaskStatusWaiting, "sess-1", repo, addWorktree(t, repo, "task/a"))
+	goesOn := decidesSlowly(t, a, g, "autotest")
+	must(t, a.s.UpdateTaskResult(t.Context(), id, "other work", "sess-1", "end_turn", 2))
+	goesOn()
+	if _, tested := a.r.run(id); tested {
+		t.Fatal("the work was tested by what it was before")
+	}
+	a.switchOn(t, "autotest")
+	if run, _ := a.r.run(id); !strings.Contains(run.prompt, "other work") {
+		t.Error("the next pass does not test the work as it is")
 	}
 }
