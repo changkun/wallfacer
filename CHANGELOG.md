@@ -32,8 +32,9 @@ Before you update:
 - **The first start converts the working copies of all tasks**, and v0.8.0 cannot go on with them
   afterwards. If you may want to go back, first finish the tasks that have begun, also those that
   failed, or cancel the ones whose changes you do not need.
-- **The first start also deletes the files of tasks that have not changed for 7 days.** Their
-  changes stay, but what git ignores is lost. If a `.env` file or a local database is only there,
+- **The first start also deletes the files of tasks that have not changed for 7 days**, such as
+  installed packages. Their changes stay. So do the files of a copy with a `.env` file, a key
+  or a database that your folder does not have. If git ignores something else that you need,
   copy it out of `~/.wallfacer/worktrees` first; see "Working copies of tasks".
 - If you made agents of your own before v0.7.0, or wrote their files yourself, look at **Files of
   the task** in each. One that only reads is now started so that it changes no files; see "Agents
@@ -62,13 +63,13 @@ Before you update:
   terminal until you do, or until you press **Remove**. That of OpenAI is gone after the first
   start, also when your keys are in the keyring of the computer.
 
-- **The card of an account says at its top whether it works**: Connected, Not working, Not
-  tested or Not connected. Below is what is used: your sign-in, with the account and the plan where
-  the program tells them, the token or key that you entered, or a key from your terminal. A new
-  sign-in and a new key are tested by themselves, and what is wrong is said there.
+- **Each account is one row that says whether it works**: Connected, Not working, Not tested or
+  Not connected, and what is used, such as who is signed in. A press opens the rest: the reason
+  when it does not work, **Sign in**, **Test** and the fields for a key. A new sign-in and a
+  new key are tested by themselves.
 
-- The fields for a key are folded away under **API key**. **Remove** takes a saved
-  token or key away. A saved API key counts before your sign-in, so remove it to use the sign-in.
+- **Remove** takes a saved token or key away. A saved API key counts before your sign-in, so
+  remove it to use the sign-in.
 
 - **A key that was exported in the terminal no longer counts before your sign-in.** Until now runs
   were paid with it, or failed with "Invalid API key" when it was not valid. To go on with this
@@ -111,83 +112,122 @@ Before you update:
 - **The navigation has two groups**: the way of the work, Chat, Plan, Board and Shipping, and
   what is at hand along it, Schedule, Notes, Files, Whiteboard and Agents.
 
-- **Mission Control is a view of Plan.** **Display** in Plan switches between **List** and
-  **Map**, and Plan opens with the one that you chose last. The map does all that Mission
-  Control did, and its old address leads there.
+- **Mission Control is a view of Plan.** **View** in Plan offers the **List**, **Columns** by
+  status and the **Map**, and Plan opens with the one that you chose last. The map does all
+  that Mission Control did, and its old address leads there. A phone has the list and the map.
 
-- **Display in Plan** changes how the specs are shown, as it does on the board: by folder, status
-  or project, in the order you choose, only the open ones, and what stands at the end of a row.
+- **View shows each arrangement as a small drawing of your own specs**, as it does on the board
+  with your tasks. The list is grouped by folder, status or project, in the order that you
+  choose. The menu beside the search lists only the open specs, or those with one status.
 
 - **Plan shows what comes next** while no spec is open: tasks that wait for you, tasks that can
-  start, and specs to go on with. Most have a button for the step; work that you have to look at
-  first opens when you press its name. On a phone, **What comes next** above the list leads there.
+  start, and specs to go on with. Most have a button for the step; work that you have to look
+  at first opens when you press its name. On a phone, **Next steps** above the list leads
+  there.
 
-- **Finished specs whose code has changed since** are one row above the list. Press it to see
-  only them. **Mark as up to date** confirms all of them at once; it was called **Dismiss
-  all**.
+- **A finished spec whose code has changed since is Outdated**, everywhere with this one word.
+  **Code changed** on its page shows what is different, **Reopen** makes it a draft again, and
+  **Dismiss** confirms that it still describes the code. One row above the list shows only such
+  specs, and **Dismiss** there confirms all of them; it was called **Dismiss all**.
+
+- **The page of a spec begins with one line**: its status, what speaks against going on, and
+  the next step. The text follows. What else is known of it is under **More**, and what is done
+  rarely is in the menu **⋯**.
 
 - **An empty board shows its four columns**, and **New task** in the backlog. It no longer
-  looks like the chat. A workspace without specs shows the plan too, and **New spec**
-  begins one in the chat.
+  looks like the chat. A workspace without specs shows the plan too, and **New** begins a spec
+  in the chat.
 
-- **Notes begins with a field**: write a thought and save it, press **Record**, or add a
-  **Transcript**. There is no empty note to make first, and what you have not saved stays in
-  the field.
+- **Notes begins with Record and a field.** Press **Record**, write a thought and save it, or
+  add a **Transcript**. There is no empty note to make first, and what you have not saved stays
+  in the field.
+
+- **A recording becomes a note without another press.** After **Stop**, what was said is
+  transcribed, and then an agent writes the summary. While no transcription is chosen, the
+  recording is kept, and both follow once it is.
+
+- **What there is to do stands in the note.** Each entry has **Task** or **Spec** at its end,
+  and then the state of what was made of it. A press on the entry shows its prompt and the
+  sentence it is from. The list beside the text is gone.
 
 - **Every note has a name.** Without a title, it is its first sentence, and a recording is
   called by its day and time. A note that is still empty when you leave it is deleted.
 
-- **Shipping begins with what waits for you and with how much is not released.** Where a tag
-  makes a release, **Release** is beside it. A repository without releases shows what came in
-  during the last 7 days. The releases, the activity, the errors of the released app and the setup
-  are in tabs.
+- **Shipping begins with what waits for you, and then with what you can release**, such as "9
+  tasks to release" with **Release…** beside it. The changes, the releases and the errors of
+  the released app are in tabs below. A row stands for one task, pull request or commit, looks
+  the same everywhere, and says only what is missing.
 
-- **Files is a page.** It has the files of the workspace, with a field that finds them by name,
-  and the open files beside them. They stood beside the board until now, behind a small button.
-  New are the comments on code. A place such as `main.go:12` in an answer, a file in the changes of a
-  commit, and a file that a spec is behind open there, the address names the file, and the
-  search finds files too. A picture is shown as one, and a Markdown file as it reads, with
-  **Source** beside it.
+- **The version and the notes of a release are proposed.** A breaking change raises the first
+  number, a feature the middle one, and everything else the last, if your commit messages say
+  what they are. The notes have one line for each task, and one for each fix or feature that no
+  task made. You can change both.
+
+- **Files is a page.** It begins with what agents have made and with the files that tasks
+  changed last, each below its task. Beside it are the folders of the workspace and a field
+  that finds a file by its name. Files stood beside the board until now, behind a small button.
+  A place such as `main.go:12` in an answer, a file in the changes of a commit, and a file that
+  a spec is behind open there, and the address names the file. New are the comments on code. A
+  picture is shown as one, and a Markdown file as it reads, with **Source** for its text.
 
 - **Files and folders are made, renamed and deleted in the list**, in the menu of a row or with a
   right click. F2 renames and Delete deletes.
 
-- **Artifacts is a part of Files, and is called Pages.** Pages that agents make for you, such as
-  slides, a report or a chart, stand above the list, and **New page** begins a request for one in
-  the chat. Old addresses lead there. Wallfacer keeps new pages for each workspace, so that they
-  are no files of your repository. You can download and delete them. Those in a folder `artifacts`
-  are still shown.
+- **Artifacts is a part of Files, and is called Pages.** Pages that agents make for you, such
+  as slides, a report or a chart, are the first thing there. **New** › **Page** begins a
+  request for one in the chat, and old addresses lead there. Wallfacer keeps new pages for each
+  workspace, so that they are no files of your repository. You can download and delete them.
+
+- **Any web page of a repository opens as a page**, wherever its `.html` file is, also those in
+  a folder `artifacts`. **Source** shows its text.
 
 - **A workspace has several drawings.** The name above the drawing leads to the others and to
   **New**, and beside it you see when it was saved. A drawing can be downloaded as a
   file, and a file of Excalidraw opened. Your drawing from before is the first one.
 
-- **Shapes** has symbols for the whiteboard that are ready: servers, databases, people,
-  documents, the steps of a process, the parts of a screen. Press one or drag it to its place.
-  You can keep shapes of your own there, in this browser, and add libraries of Excalidraw.
+- **Shapes**, in the menu **⋯**, has symbols for the whiteboard that are ready: servers,
+  databases, people, documents, the steps of a process, the parts of a screen. Press one or
+  drag it to its place. You can keep shapes of your own there, in this browser, and add
+  libraries of Excalidraw.
 
 - API: `…/whiteboards` has the drawings of a workspace, in place of `…/whiteboard`, which had
-  one. The list of notes has `name` in place of `title`.
+  one. `…/pages` has the pages, in place of `…/artifacts`. `GET …/files/touched` has the files
+  that tasks changed last, and `GET …/explorer/page` the address of a web page in a repository.
+  The list of notes has `name` in place of `title`.
 
-- **Ask an agent** gives a drawing, or what is selected in it, to a chat, to write a spec, to
-  propose tasks, or for a question of your own. The agent gets the picture and the words in it.
+- **An agent makes a spec or tasks of a drawing**: press **Spec** or **Tasks** above it. For a
+  question of your own, press the chat button. The agent gets the picture and the words in it,
+  or only what you have selected.
+
+- **An agent can draw.** Ask for a change in the chat, or on a phone in the field below the
+  drawing. What you draw meanwhile is not lost: when both have changed the drawing, yours is
+  kept beside it as one of its own. The same holds for two windows that change the same shape.
 
 - **Each page has one bar**, with its name, what is open and its tools. The chat button there takes
   the open drawing, file or note along.
 
-- **Shipping asks once how your work reaches the people who use it**, with an answer that fits
-  your repository and that you can change before you take it.
+- **How work ships is two choices, Merge and Release**, on the page **Shipping** of the
+  settings of the workspace. The first time, the Shipping page suggests what fits your
+  repository, and you can change it before you take it.
+
+- **Analytics begins with what the money brought**: what was spent for how many tasks, and how
+  many of these were merged, wait, failed or were cancelled. The tasks that cost the most
+  without a result are named. Tokens, tables and times are under **Details**.
 
 ### Easier to see and to press
 
 - **Buttons, menus and headings are one or two words**, and rows are lower. What a word leaves
-  open is in its tooltip.
-
+  open is in its tooltip. On a phone a button is drawn smaller than the place where you can
+  press it, and nothing stays grey after a press.
 
 - **Commits to pull or to push are a colored button** with their number, under the name of the
   workspace, also in the narrow sidebar. It is only there while there is something to do. Before,
   it was grey text beside a small arrow. **Rebase** is offered only while the main branch has
   commits that yours lacks.
+
+- **New commits of a remote are counted without a press.** While you look at Wallfacer, it asks
+  the remote of each repository every three minutes, whatever host it is on. It never asks for
+  a password. On a phone, a dot at **More** tells of them.
 
 - **The frame around a control is there for the keyboard only.** It also came around a tab, a card
   or a whole conversation that you had pressed with the mouse, as soon as you pressed any key, and
@@ -195,8 +235,9 @@ Before you update:
 
 - An icon beside words stands on their line. Some stood above it.
 
-- **A commit opens on one press**, on the Shipping page and in its record: what it does to the
-  files, who merged it, its task and its checks.
+- **A press on a row of the Shipping page opens its page**: a commit with what it does to the
+  files, who approved it, its task and its checks, a task, or a pull request. Only the arrow at
+  the end unfolds the row.
 
 - The search and the chat window have the text size of the rest of the console.
 
@@ -216,18 +257,20 @@ Before you update:
 
 ### Agents and workflows
 
-- **A workflow is built on its drawing.** Until now it was called a fleet. **+** puts an agent in
-  where you press it, and a press on an agent shows what you can set, such as whether it also gets
-  the answers of the agents before it. **Try** starts a task
-  with the workflow and shows on the drawing how each agent does, with its time and cost. Below
-  are the tasks that it has worked on. Most tasks from before the update are not among them.
+- **A workflow is a list of its steps**, from the task to you. Until now it was called a fleet.
+  **+** puts an agent in between two steps, and a press on a step shows what you can set, such
+  as whether it also gets the answers of the agents before it. On a computer a drawing above
+  shows the same. **Try** starts a task with the workflow and shows on the drawing how each
+  agent does, with its time and cost. The page lists the tasks that it has worked on. Most
+  tasks from before the update are not among them.
 
 - **An agent can check the work and send it back** to an earlier one, up to 10 times. The new
   workflow **Implement and check** does that: a second agent tests the work and sends it back until
   it holds, at most 3 times. After that the task waits for you.
 
-- **Say what an agent should be good at, and get a draft of it.** An agent writes the name, the
-  description and the instructions, and you change what you want before you save it.
+- **A new agent begins with a template**, such as **Reviewer**, **Bug hunter** or **Docs
+  writer**, or with a sentence about what it should be good at. An agent then writes the name,
+  the description and the instructions, and you change what you want before you save it.
 
 - **One agent can work on a task alone.** The field **Workflow** of tasks, routines and entries of
   the schedule offers the workflows and, below them, each agent.
@@ -238,8 +281,9 @@ Before you update:
 - **A task with several agents shows the drawing on its page**, and its timeline names the agent of
   each turn.
 
-- **The page Agents has a card with its drawing for each workflow**, a list of your agents, and
-  templates to begin from. An agent can have an icon.
+- **The page Agents begins with who has the work**: the workflow that takes new tasks, and
+  beside each agent the task that it works on now. The other workflows and all agents are rows
+  below, each with how its last run ended. An agent can have an icon.
 
 - **What the drawing shows is what runs.** In a fixed order, every agent gets the task and the
   answers of all agents before it, unless you limit that. Until now it got only the task, or one
@@ -261,7 +305,7 @@ Before you update:
   nothing. Where agents share out the work, they no longer take part. Your files stay as they
   are; such a step in them is not read.
 
-- The drawing arranges itself, so agents can no longer be dragged.
+- The drawing arranges itself, so agents can no longer be dragged. A phone has only the list.
 
 - API: `flow` of a task also takes `agent/` with the name of an agent, for one alone, and
   `PATCH …/tasks/{id}` changes it while the task is in the backlog. `workflow` of a workspace is
@@ -302,7 +346,8 @@ Before you update:
   something is there, not that it is right.
 
 - **Automation leaves work to you when a requirement was not checked**, also when a test has
-  passed. The card says how many. You can merge it all the same, or tell the agent what is missing.
+  passed. The card says how many are checked, such as "2 of 3". You can merge it all the same,
+  or tell the agent what is missing.
 
 - **Hooks run at three moments of every task**: **After checkout**, such as `npm ci`, before the
   agent starts; **Agent done**, such as `make test`; and **Before merging**, such as
@@ -326,7 +371,9 @@ Before you update:
 - **Everything that was checked is one list at the task**: the requirements, the hooks, the test and
   the review. A line opens to the output or to what was found.
 
-- API: `GET …/tasks/{id}/evidence` has what was shown, and `…/hooks/{run}/output` what a hook printed.
+- API: `GET …/tasks/{id}/evidence` has what was shown, and `…/hooks/{run}/output` what a hook
+  printed. `GET …/specs/changes` has what has changed in the code of a spec, and `…/stats` the
+  cost by what became of the work.
 
 ### Watching an agent
 
@@ -352,8 +399,10 @@ Before you update:
   asked for, **Activity** with all that has happened, and **Changes**. Preview comes with changes.
   The merge of a task is one row in Activity; there were five rows "Commit" for the parts of it.
 
-- **A card of the board says one thing about its task**, which is what matters most. The open task
-  has the rest. A card also says when the agent resolves a conflict, and with which branch.
+- **A card shows what matters in its state**: in the backlog what blocks the task or when it
+  starts, in progress what the agent does now, in waiting its question, the last sentence of
+  its answer or what has failed, and when it is done the size of the change and the branch. The
+  model, the project and a tag are there only where they differ between your tasks.
 
 - **The result of a task is what the agent did for it.** After a conflict or a rebase, the report on
   that took its place.
@@ -378,10 +427,10 @@ Before you update:
   Tasks, chats and agents have one field for it, in place of a harness and a model. The
   list has the models of your accounts, and any other can be entered by its name.
 
-- **Settings** has the page **Models** in place of **Harness**: a model for work, one for
-  tests and one for small things such as titles, and a card for each account. A card says
-  what is missing before the account can be used, with the command that installs it.
-  Your earlier settings become the new ones; see "The first start after this update".
+- **Settings** has the page **Models** in place of **Harness**: a model for work, one for tests
+  and one for small things such as titles, and a row for each account. The row says what is
+  missing before the account can be used, and opens to the command that installs it. Your
+  earlier settings become the new ones; see "The first start after this update".
 
 - One account is enough, whichever it is. Claude Code had to be installed even if you
   used another one. `wallfacer doctor` lists the accounts, and what is missing for each.
@@ -561,10 +610,9 @@ Before you update:
 - The Shipping page shows what is wrong with the released app. Connect the address of
   the app, a Sentry organization, or a command that prints the errors.
 
-- An error names the release that it came with, and the task that probably caused it.
-  **Fix it** opens the form for a new task with what is known, and **Take back** undoes the
-  task. Afterwards the row says whether the repair is released, and whether the error is
-  gone.
+- An error names the release that it came with, and the task that probably caused it. **Fix**
+  opens the form for a new task with what is known, and **Revert** undoes the task. Afterwards
+  the row says whether the repair is released, and whether the error is gone.
 
 - **Errors**, in the automation of the board, puts each new error into the
   backlog as a task, at most ten in 24 hours. It is off at first.
@@ -591,8 +639,8 @@ Before you update:
   that you choose into the backlog as a task, once. On GitHub the label counts when somebody who
   belongs to the repository has set it. It is off at first.
 
-- **Settings › Linear** connects your account with a personal key. The settings of a
-  workspace choose the teams whose issues it offers.
+- **Settings › Connections** connects your account in Linear with a personal key. The settings
+  of a workspace choose the teams whose issues it offers.
 
 - For issues on GitHub, the app that connects Wallfacer to GitHub needs one more permission.
   Add **Issues: Read-only** in the settings of your app there, and allow it when GitHub asks.
@@ -622,17 +670,19 @@ Before you update:
 - Commits can say who approved the work, and what had tested and reviewed it. Switch on
   **Approval** in **Settings › Shipping**. This needs no server.
 
-- **Activity**, on the Shipping page, lists each change on the branch, who approved it, what had
-  checked it, and the release that has it. It can be narrowed to what no person approved, was not
-  tested, has an exception, or is not recorded.
+- **On the Shipping page, a change that nobody tested or approved says so.** Its page has who
+  approved it, what had checked it, and the release that has it. A filter above the rows shows
+  what the automation approved, what was not tested, what has an exception, or what is not
+  recorded.
 
 - **A person looks at the changes in files that you name**, such as `migrations/`, under
   **Review** in **Settings › Shipping**. The automation does not merge work that changes one of
   them, and you see these changes before you merge it.
 
-- API: `…/shipping/record` has the record, `…/tasks/to-look-at` the tasks that wait for a look,
-  and `…/rules/holders` who else holds the rules. `POST …/tasks/{id}/done` takes `looked_at` and
-  `anyway`. A task has `exceptions`, and its `landing` has `looked_at`.
+- API: `…/shipping/changes`, `…/shipping/releases` and `…/shipping/commit` have the changes,
+  the releases and one change with its record, `…/tasks/to-look-at` the tasks that wait for a
+  look, and `…/rules/holders` who else holds the rules. `POST …/tasks/{id}/done` takes
+  `looked_at` and `anyway`. A task has `exceptions`, and its `landing` has `looked_at`.
 
 ### One board for a team
 
@@ -776,8 +826,11 @@ Before you update:
 - **The logo is new**: a letter n with a golden ball in its door, dark on light pages and light on
   dark ones, also in the tab of the browser and on the home screen of a phone.
 
-- **A new chat shows your work.** Below the message field are the tasks that need you and those
-  that agents work on, and a press opens one.
+- **A new chat begins with what waits for you**, each task with the reason and its next step,
+  and then with those that agents work on. The field for new work is below. Chat opens with
+  this after an hour without a message, and on a phone each time.
+
+- **The list of chats says what came of each**, such as "2 tasks, 1 waiting".
 
 - **Fewer colors to choose from, and better ones.** **Graphite**, the usual one, has clear greys.
   **Midnight** has a dark blue sidebar and **Wine** a dark red one. Paper, Amber, Rose and Copper
@@ -798,9 +851,6 @@ Before you update:
   task under **More**, and what is done rarely is in the menu **⋯**.
 
 - **A state is one small round mark**, the same on every page, in place of a filled badge.
-
-- A card on the board shows its state, its tags, its model, the size of its change and since when
-  it waits. The budget is on the card only once it is used up.
 
 - **One dialog is seen at a time.** One that opens another steps aside for it, and a question is
   asked inside the dialog that it belongs to. The cross and Escape close a dialog; a second
@@ -858,8 +908,8 @@ Before you update:
 - **New spec asks what should be built.** You no longer see or type a command for it, the spec
   opens beside the chat, and it is **Drafted** once the agent has written its text.
 
-- **`/` in a chat offers only the commands that fit the spec.** A complete spec can be marked as
-  stale on its page.
+- **`/` in a chat offers only the commands that fit the spec.** A complete spec can be opened
+  again as a draft on its page.
 
 - Over a spec, the chat window opens with the last chat about this spec. A message that you have
   begun stays about the spec that you began it for.
@@ -875,19 +925,22 @@ Before you update:
 - **The critical path of the map has only open work.** It counted what is complete, done, cancelled
   or archived too, so the longest chain could be one that nobody waits for.
 
-- **Links to a spec still lead to it after you archive it** or bring it back, and the list of specs
-  in `specs/README.md` says its new status. They led nowhere, and the list kept the old status.
+- **Links to a spec still lead to it after you archive it** or bring it back, in every Markdown
+  file of the repository, and the list of specs in `specs/README.md` says its new status. They
+  led nowhere, and the list kept the old status.
 
 - **A button that changes a spec commits only that change**, and pushes it where the workspace
   pushes its work. What you had edited yourself went into the same commit.
 
-- Archived specs are found with the status **Archived**. The switch for them is gone.
+- Archived specs are found with the status **Archived**. The switch for them is gone. A
+  validated spec can be archived too, without marking it as stale first.
 
 ### The board
 
-- **A new task is a text and one line.** The line shows how the task will run, such as its workflow,
-  its model and its schedule, and a press on a value changes it. **Start** starts it at
-  once. The form had eight fields, one below the other.
+- **A new task is a text, one line and one button.** The line shows how the task will run, such
+  as its workflow and its model, and a press on a value changes it. **Schedule** says when it
+  starts: **Later**, **Now**, at a **Date**, or again and again with **Repeat**. The button is
+  **Start** for now and **Add** otherwise. The form had eight fields, one below the other.
 
 - **Stop ends the turn of an agent and keeps its changes.** The task waits for you, and you can
   write to the agent or merge what there is. Until now an agent at work could only be cancelled,
@@ -898,8 +951,12 @@ Before you update:
 - **The button on finished work says what happens**: **Merge**, **Create pull request** or **Update
   pull request**, by how your workspace ships.
 
-- **The board is a list or has columns**, as you like. **Display** in the bar groups the tasks by
-  status, project, person, tag or model, orders them, and chooses what a card shows.
+- **The board has columns, a list or lanes**, as you like. **View** in the bar shows each as a
+  small drawing of your own tasks. It groups them by status, project, person, tag or model,
+  orders them, and makes the cards small or large.
+
+- **What is over is in one place.** The menu of **Done** says which finished tasks are shown,
+  and **Archived** and **Trash** are right below the last one.
 
 - **The backlog has an order without dragging.** **To top** in the menu of a task puts
   it before all others, also those that the filter hides. With the focus on a card, **Alt** and
@@ -937,14 +994,22 @@ Before you update:
 
 ### Schedule
 
-- **The week is in sight as a whole.** It scrolls neither sideways nor up and down inside
-  its frame. It has the hours from 8:00 to 20:00, or more when something is earlier or
-  later, and they share the height of the window. The names of whole days no longer push
-  the columns apart. On a phone the week shows three days. An event opens beside the place
-  that you pressed, over the week, and no day moves or shrinks for it.
+- **The week is in sight as a whole.** It scrolls neither sideways nor up and down inside its
+  frame. It has the hours from 8:00 to 20:00, or more when something is earlier or later, and
+  they share the height of the window. The names of whole days no longer push the columns
+  apart. An event opens beside the place that you pressed, over the week, and no day moves or
+  shrinks for it.
 
-- **The week shows every run of a routine.** It showed only the next one, which the agenda still
-  does.
+- **On a phone the schedule is an agenda first**, with the start and the full name of each
+  event, and above it what waits for you. The week shows its seven days in one line and the
+  chosen one below. An open event is a sheet at the foot, where **Join** and **Note** come
+  first.
+
+- **A new event is a title, a time and one line**, in which each option shows its value. **+**
+  adds a location and a description.
+
+- **The week shows every run of a routine**, as a small icon at the edge of its day. It showed
+  only the next one, which the agenda still does.
 
 - **Show more** in the agenda goes on with the next day that has something. The button
   **Show two more weeks** did nothing that could be seen when those weeks were empty. At the
@@ -954,8 +1019,9 @@ Before you update:
   the next day, and nothing showed it. After you save, the page goes to the day of the new event
   and opens it there.
 
-- **A routine shows its last runs** in its window, and each opens its task. A new task that repeats
-  is called a routine.
+- **The list of routines says what the last run brought**, and a press on it opens the task. A
+  routine shows its last runs in its window. A new routine is written in the window of a new
+  task, with **Repeat** chosen, and the list offers examples while it is empty.
 
 - **An event shows the task that it started**, and the task links to the event.
 
@@ -971,6 +1037,12 @@ Before you update:
 - API: `GET …/routines/runs?from=…&to=…` has the runs of the routines.
 
 ### Search
+
+- **`Cmd+K` says why a task waits**, for each that waits for you, and how long the others have
+  been running.
+
+- What has your words comes first. Up to three letters are found only where a word begins, so
+  "re" no longer finds "there".
 
 - `Cmd+K` finds notes and events as well: notes by their title, people and text, events
   by their title, place and people. An event opens in its week.
@@ -989,7 +1061,7 @@ Before you update:
 - `wallfacer backup` saves your tasks, notes, chats and settings in one file, also while
   Wallfacer runs. `wallfacer restore` puts it back and moves aside what was there.
 
-- **Settings** has the page **Backup**: choose a folder, press **Back up**, or have a
+- **Settings › This computer** has the backups: choose a folder, press **Back up**, or have a
   backup made each day. The last seven daily ones stay, and you are told when one fails.
 
 - Keys, repositories and the changes of tasks that are not merged are not in a backup.
@@ -1062,12 +1134,14 @@ Before you update:
   and the task is done when it is merged. Until now you had to push the branch yourself from the
   folder of the project, where it is no more.
 
-- **Files that nobody needs are deleted.** When a task has not changed for 7 days, the files of its
-  copy go. Its changes stay, also those that are not committed, and the files are written again
-  when the task goes on. What git ignores does not come back, such as installed packages, a
-  `.env` file or a local database. This cannot be switched off. The files stay while an agent,
-  a review or a preview works with them, and in a folder without git. **Settings › Storage**
-  shows what each task takes, and **Free space** does the same at once.
+- **Files that nobody needs are deleted.** When a task has not changed for 7 days, the files of
+  its copy go. Its changes stay, also those that are not committed, and the files are written
+  again when the task goes on. What git ignores does not come back, such as installed packages.
+  This cannot be switched off. The files stay while an agent, a review or a preview works with
+  them, in a folder without git, and when the copy has a `.env` file, a key or a database that
+  your folder does not have. **Settings › This computer** shows what all copies take, and
+  **Free space** deletes the files of all that are not in use at once, also those with such a
+  file.
 
 - Two folders of a workspace in one repository share one copy. Each had its own, and the
   commit of the second undid the work of the first. A task that began before the update still
@@ -1089,8 +1163,9 @@ Before you update:
   gone. `GET …/tasks/{id}/pr` says with `offered` whether that is possible, and `branch_on_github`
   is gone.
 
-- API: `GET /api/storage` and `DELETE /api/storage/{id}`. The code `git_tasks_depend` is gone;
-  `git_work_lands` says that work is being merged in the repository.
+- API: `GET /api/storage` says what the copies take, and `DELETE /api/storage` deletes their
+  files. The code `git_tasks_depend` is gone; `git_work_lands` says that work is being merged
+  in the repository.
 
 ### On a phone
 
@@ -1100,6 +1175,16 @@ Before you update:
 
 - **Chat, Board, Plan and Shipping are one press away**, in a bar at the bottom. **More** has the
   other pages.
+
+- **The board is one page on a phone** that begins with what waits. Then come the running
+  tasks, the backlog as lines, and the finished tasks, which open with a press.
+
+- **A new task, an open event and other forms are sheets at the foot**, with the page in sight
+  above them. Settings and Docs begin with the list of their pages, and changes with the list
+  of the files.
+
+- **A comment opens below its line** on a phone, and **Next comment** leads through all of
+  them.
 
 - **What you write in is at the bottom, above the keyboard**: the field of a chat, of a note, of a
   comment, of a new agent and of a task, and beside it the main button of what is open.
@@ -1112,6 +1197,9 @@ Before you update:
 - **The pages of Settings are a list at the side**, in three groups, in place of a row of
   tabs. In a narrow window they are in a list to choose from. Links to a page of the
   settings go on working, and what you typed on one is still there after a look at another.
+
+- **GitHub, Linear and the calendars are one page, Connections**, with a row for each.
+  **Storage, Backup and About are one page, This computer.** Old links lead there.
 
 - **The settings of a workspace are pages of Settings**, in a group with its name, in place of a
   long window over the board. Each page has an address of its own, and a notice about a hook
@@ -1130,12 +1218,11 @@ Before you update:
   off under **Prevent sleep** in **Settings › Execution**, or with
   `WALLFACER_KEEP_AWAKE=false` in `~/.wallfacer/.env`. On Linux it needs GNOME or systemd.
 
-- **Wallfacer says when there is a newer version.** **Settings › About** names it, with a link
-  to what is new and, on macOS and Linux, the command that installs it. The menu at the bottom
-  of the navigation has a dot. For this, Wallfacer asks GitHub when it starts and then once a
-  day which version is the newest. It sends nothing about you, your computer or your version.
-  Switch it off under **Updates** on the same page, or with
-  `WALLFACER_LOOK_FOR_UPDATES=false` in `~/.wallfacer/.env`.
+- **Wallfacer says when there is a newer version.** **Settings › This computer** names it, with
+  a link to what is new and, on macOS and Linux, the command that installs it. The menu at the
+  bottom of the navigation has a dot. For this, Wallfacer asks GitHub when it starts and then
+  once a day which version is the newest. It sends nothing about you, your computer or your
+  version. Switch it off with `WALLFACER_LOOK_FOR_UPDATES=false` in `~/.wallfacer/.env`.
 
 - `WALLFACER_ARCHIVED_TASKS_PER_PAGE` is gone, and with it `archived_tasks_per_page` of
   `/api/env`. It had no effect. `WALLFACER_REFINE_SESSIONS_LIMIT` is gone as well.
@@ -1373,7 +1460,8 @@ Before you update:
 - A transcription service without a URL is called that. The settings showed "Transcription is
   off." under the service that was on.
 
-- **Settings › GitHub** names one way to connect, and no longer two that contradict each other.
+- The connection to GitHub names one way to connect, and no longer two that contradict each
+  other.
 
 - Long lines of Markdown and plain text wrap in the editor of a file.
 

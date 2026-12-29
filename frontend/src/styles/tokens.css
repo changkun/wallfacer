@@ -77,6 +77,7 @@
   --h-control: 28px;
   --h-control-sm: 24px;
   --h-button: 28px;
+  --beside: 9px; /* from the edge of a small button to its words */
   --touch: 0px; /* the least height of what a finger presses, on a phone */
 
   /* Chrome geometry */
@@ -172,6 +173,7 @@
     --h-control: 40px;
     --h-control-sm: 30px;
     --h-button: 36px;
+    --beside: 13px;
     --touch: 40px;
   }
 }
