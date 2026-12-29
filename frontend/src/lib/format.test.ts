@@ -42,6 +42,7 @@ describe('format', () => {
   it('measures to the end, or to now', () => {
     expect(elapsed(before(5 * M), before(2 * M), now)).toBe('3m');
     expect(elapsed(before(5 * M), null, now)).toBe('5m');
+    expect([elapsed(before(999), null, now), elapsed(before(-S), null, now), elapsed(before(S), null, now)]).toEqual(['', '', '1s']);
   });
 
   it('writes a moment in English with the system\'s clock', () => {

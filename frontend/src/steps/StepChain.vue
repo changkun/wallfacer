@@ -16,7 +16,7 @@ const thought = computed(() => props.rows.reduce((sum, r) => sum + (r.tokens ?? 
 const took = computed(() => {
   const from = props.rows[0].from;
   const to = props.rows.at(-1)!.to;
-  return from && to && to - from >= 1000 ? elapsed(from, to, to) : '';
+  return from && to ? elapsed(from, to, to) : '';
 });
 
 /** They are drawn when somebody looks, and no more than this at a time. */

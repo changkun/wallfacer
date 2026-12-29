@@ -32,10 +32,9 @@ const parts = computed(() => partsOf(props.row));
 /** What another agent did that this step has started. */
 const helped = computed(() => props.row.within ?? []);
 const helps = computed(() => (props.row.running ? helped.value.findLast((r) => r.running) : undefined));
-/** A step that took less than a second needs no time. */
 const took = computed(() => {
   const { from, to } = props.row;
-  return from && to && to - from >= 1000 ? elapsed(from, to, to) : '';
+  return from && to ? elapsed(from, to, to) : '';
 });
 
 /** What is in it is drawn when somebody looks. */

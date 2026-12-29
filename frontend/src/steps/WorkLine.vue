@@ -12,10 +12,7 @@ import type { Now } from './events';
 const props = defineProps<{ now: Now; /** Tokens, up to the last request to the model. */ used: number; /** The folders the agent works in. */ folders: string[] }>();
 const workspace = useOpenWorkspaceStore();
 const clock = useNow();
-const time = computed(() => {
-  const { since } = props.now;
-  return since && clock.value - since >= 1000 ? elapsed(since, null, clock.value) : '';
-});
+const time = computed(() => (props.now.since ? elapsed(props.now.since, null, clock.value) : ''));
 /** A thought is counted while it goes on, before the request that it is a part of has told. */
 const soFar = computed(() => props.used + (props.now.row?.tokens ?? 0));
 /** Which command or file it is exactly, where the line says it in other words. */

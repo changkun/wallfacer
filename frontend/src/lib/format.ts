@@ -66,12 +66,12 @@ export function until(at: Instant, now: number): string {
   return left < SECOND ? 'now' : `in ${duration(Math.floor(left / step) * step)}`;
 }
 
-/** The time between two events; up to now while the second has not happened. */
+/** The time between two events; up to now while the second has not happened. Less than a second is not told. */
 export function elapsed(from: Instant, to: Instant, now: number): string {
   const start = instant(from);
   const end = instant(to);
-  if (Number.isNaN(start)) return '';
-  return duration(Math.max(0, Math.floor(((Number.isNaN(end) ? now : end) - start) / SECOND) * SECOND));
+  const seconds = Math.floor(((Number.isNaN(end) ? now : end) - start) / SECOND);
+  return seconds > 0 ? duration(seconds * SECOND) : '';
 }
 
 function hourCycle(): 'h12' | 'h23' {
