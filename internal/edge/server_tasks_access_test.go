@@ -130,7 +130,7 @@ func TestRoutes_TasksOfAnotherPerson(t *testing.T) {
 		"GetSpecTree", "SpecTreeStream", "StaleCandidates", "StreamComments", "ListOrganizations",
 		"ListProjects", "ListNotes", "GetNote", "GetNoteTranscript", "PlayNoteSound", "ListPages", "ServePage", "ListDocs", "GetDoc", "SearchDocs", "ServeDocAsset",
 		"HandleTerminalWS", "GetAgentCommands", "GetChatStarts",
-		"GetRecord", // which has what git says to whoever has the repository
+		"GetShippingReleases", // which counts them only
 		"FindHooks", "ListHookFiles", "FindPrograms", "GetIssueText", "GetShippingProposals", "GetRuleHolders", "ReleaseRuns", "ListReleasedHooks", "ServeReleasedHookOutput", "ShippingChecks", "ShippingCheckLog", "ShippingReviews", "PullToReview", "PullReading",
 		"GetEnvConfig", "ListSystemPrompts", "GetSystemPrompt", "ListDrawings", "GetDrawing",
 		"GitStatus", "GitStatusStream", "GitBranches", "GetLineQuestions",

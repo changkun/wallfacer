@@ -16,7 +16,7 @@ export const aPull = (over: Partial<Pull> = {}): Pull => ({
   reviews: 0, tell: false, update: false, continue: false, ...over,
 });
 export const work = (title: string, over: Partial<Coming> = {}): Coming => ({ repository: 'tally', task: { id: title, title }, place: 0, pull: null, ...over });
-export const aChange = (title: string, n: number, over: Partial<ShippingChange> = {}): ShippingChange => ({ task: null, title, commit: commit(n), at: minutesAgo(10), author: 'Anna Berg', commits: 1, kind: '', ...over });
+export const aChange = (title: string, n: number, over: Partial<ShippingChange> = {}): ShippingChange => ({ task: null, title, commit: commit(n), came_with: commit(n), at: minutesAgo(10), author: 'Anna Berg', commits: 1, pull: 0, kind: '', breaking: false, entries: [], ...over });
 export const aRepository = (over: Partial<Repository> = {}): Repository => ({
   folder: '/code/tally', name: 'tally', branch: 'main', url: 'https://github.example/octo/tally', known_at: minutesAgo(1), checks: 'passed', failure: null,
   waiting: [
@@ -24,8 +24,8 @@ export const aRepository = (over: Partial<Repository> = {}): Repository => ({
     aChange('fix a typo', 2, { at: minutesAgo(180), checks: 'passed' }),
     aChange('Smaller menus', 1, { task: { id: 't2', title: 'Smaller menus' }, commits: 4, at: minutesAgo(200), checks: 'passed' }),
   ],
-  waiting_total: 6, course: { bars: [], kinds: [] }, by_tag: true, releasing: false, next: ['v0.7.1', 'v0.8.0', 'v1.0.0'], releasable: commit(2), deployed: [],
-  releases: [{ tag: 'v0.7.0', at: '2026-10-02T10:00:00Z', tasks: 31, url: '', commits: 40, kinds: [] }], command: '', ...over,
+  waiting_next: '', waiting_total: 6, by_tag: true, releasing: false, next: ['v0.7.1', 'v0.8.0', 'v1.0.0'], releasable: commit(2), deployed: [],
+  releases: [{ tag: 'v0.7.0', at: '2026-10-02T10:00:00Z', tasks: 31, url: '', commits: 40, kinds: [] }], releases_total: 1, command: '', ...over,
 });
 export const aPage = (over: Partial<Page> = {}): Page => ({ repositories: [aRepository()], coming: [], others: [], others_total: 0, ...over });
 

@@ -1170,16 +1170,16 @@
       "method": "GET",
       "pattern": "/api/o/{org}/w/{workspace}/shipping/changes",
       "name": "GetShippingChanges",
-      "description": "A part of the commits that came with a release of a repository, or without one of those that are not released, newest first and those of a task together. after is how many commits come before the part.",
+      "description": "A part of what came with a release of a repository, or without one of what is not released, newest first and the commits of a task together: who accepted it and what had looked at it. from is the commit that the part begins with. It can be only what no person accepted, what was not tested, what a rule did not count for, or what has no record.",
       "tags": [
         "shipping"
       ]
     },
     {
       "method": "GET",
-      "pattern": "/api/o/{org}/w/{workspace}/shipping/record",
-      "name": "GetRecord",
-      "description": "What came onto the branch of a repository, newest first, as git keeps it: who accepted it, what had looked at it, and the release that has it. It can be only what no person accepted, what was not tested, what a rule did not count for, or what has no record.",
+      "pattern": "/api/o/{org}/w/{workspace}/shipping/releases",
+      "name": "GetShippingReleases",
+      "description": "The releases of a repository that came before the one with the tag before, newest first.",
       "tags": [
         "shipping"
       ]

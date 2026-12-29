@@ -124,8 +124,5 @@ export function hookFileLink(folder: string): RouteLocationPathRaw {
   return { path: '/settings', query: { tab: 'hooks', repository: folder } };
 }
 
-/** The switch that has commits say who approved them, on its page. */
-export const RECORD_APPROVAL: RouteLocationPathRaw = { ...workspaceSettings('shipping'), hash: '#record-approval' };
-
 /** Where the person chooses what writes down what is said. */
 export const SETTINGS_RECORDING: RouteLocationPathRaw = { path: '/settings', query: { tab: 'recording' } };

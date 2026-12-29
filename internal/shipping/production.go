@@ -12,6 +12,7 @@ import (
 	"time"
 
 	"latere.ai/x/wallfacer/internal/production"
+	"latere.ai/x/wallfacer/internal/record"
 	"latere.ai/x/wallfacer/internal/release"
 	"latere.ai/x/wallfacer/internal/store"
 )
@@ -120,15 +121,10 @@ func versionsOf(s Source, work []Work) []version {
 		}
 		return all
 	}
-	commits := s.commits()
-	landed := changes(commits, work, nil)
-	for i, c := range landed {
-		from := slices.IndexFunc(commits, func(k release.Commit) bool { return k.Hash == c.Commit })
-		to := len(commits)
-		if i+1 < len(landed) {
-			to = slices.IndexFunc(commits, func(k release.Commit) bool { return k.Hash == landed[i+1].Commit })
-		}
-		all = append(all, version{Repository: s.Name, Landing: c.Title, at: c.At, commits: hashes(commits[from:to])})
+	came, _ := record.Changes(s.commits(), true, landings(work))
+	for _, c := range named(came, work, nil) {
+		// A merge is on the branch as well, and can be the commit that was deployed.
+		all = append(all, version{Repository: s.Name, Landing: c.Title, at: c.At, commits: append(slices.Clone(c.Hashes), c.CameWith)})
 	}
 	return all
 }

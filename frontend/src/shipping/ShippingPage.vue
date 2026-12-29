@@ -15,8 +15,6 @@ import LogoMark from '../ui/LogoMark.vue';
 import PageFrame from '../ui/PageFrame.vue';
 import PageTabs from '../ui/PageTabs.vue';
 import { useWhileSeen } from '../ui/whileSeen';
-import AboveCommits from './AboveCommits.vue';
-import ActivityTab from './ActivityTab.vue';
 import { releases } from './answer';
 import { found, type Patch } from './choices';
 import type { Page, Repository } from './facts';
@@ -69,14 +67,12 @@ function change(patch: Patch) {
 
 const sources = computed(() => production.data.value?.sources.length ?? 0);
 const choosingSources = ref(false);
-type Tab = 'unreleased' | 'releases' | 'activity' | 'errors' | 'setup';
+type Tab = 'unreleased' | 'releases' | 'errors' | 'setup';
 const show = (tab: Tab) => router.replace({ query: { ...route.query, tab } });
-const isComing = (r: Repository) => onItsWay(page.data.value!, production.data.value, r.folder).any;
-const isWaiting = (r: Repository) => r.waiting.length > 0 || isComing(r) || !!r.problem;
+const isWaiting = (r: Repository) => r.waiting.length > 0 || !!r.problem || onItsWay(page.data.value!, production.data.value, r.folder).any;
 const tabsOf = (r: Repository) => [
-  ...(releases(r) && isWaiting(r) ? [{ id: 'unreleased', label: 'Unreleased' } as const] : []),
+  ...(!releases(r) || isWaiting(r) ? [{ id: 'unreleased', label: releases(r) ? 'Unreleased' : 'Commits' } as const] : []),
   ...(r.releases.length || r.deployed.length ? [{ id: 'releases', label: 'Releases' } as const] : []),
-  { id: 'activity', label: 'Activity' } as const,
   ...(sources.value || production.error.value ? [{ id: 'errors', label: 'Errors' } as const] : []),
   { id: 'setup', label: 'Setup' } as const,
 ];
@@ -113,10 +109,6 @@ const nothing = (all: Page) => !all.repositories.length;
           <PageTabs v-slot="{ tab }" label="Shipping" :tabs="tabsOf(repository)" of-page>
             <UnreleasedTab v-if="tab === 'unreleased'" :page="value" :production="production.data.value" :repository="repository" @changed="page.reload()" @errors-changed="production.reload()" />
             <ReleasesTab v-else-if="tab === 'releases'" :repository="repository" />
-            <template v-else-if="tab === 'activity'">
-              <AboveCommits v-if="!releases(repository)" :page="value" :production="production.data.value" :repository="repository" @changed="page.reload()" @errors-changed="production.reload()" />
-              <ActivityTab :repository="repository" :heading="!releases(repository) && isComing(repository) ? 'Commits' : ''" />
-            </template>
             <LoadState v-else-if="tab === 'errors'" :of="production" failed="The errors could not be loaded.">
               <template #default="{ value: state }"><ErrorsTab :state="state" @sources="choosingSources = true" @changed="production.reload()" /></template>
             </LoadState>

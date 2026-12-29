@@ -16,9 +16,8 @@ const props = defineProps<{
   dot?: Dot; state?: string; name: string; to?: RouteLocationRaw; href?: string;
   /** When it was, at the end of the line. */
   mark?: string;
-  /** The kind of a commit, as a color that the drawing above the list explains. */ hue?: string; kind?: string;
-  person?: string;
-  fact?: string; hint?: string; /** What the line has below it, as in "Checks". Without it there is nothing to open. */ more?: string;
+  person?: string; /** What is known of the person, in place of the name. */ who?: string;
+  fact?: string; /** The fact calls for a look. */ lacks?: boolean; hint?: string; /** What the line has below it, as in "Checks". Without it there is nothing to open. */ more?: string;
 }>();
 const open = defineModel<boolean>('open', { default: false });
 const toggle = () => { open.value = !open.value; };
@@ -30,15 +29,14 @@ const press = besideControls(() => { if (props.to || props.href) row.value?.quer
   <li ref="row" class="ship-row" :class="{ 'ship-row--open': open && more, 'ship-row--opens': more || to || href }" @click="press">
     <StateGlyph v-if="dot" class="ship-row__glyph" :glyph="GLYPH_OF[dot]" :label="state ?? ''" />
     <span class="ship-row__text">
-      <i v-if="hue" class="ship-row__kind" :style="{ background: hue }" :title="kind" />
       <RouterLink v-if="to" class="ship-row__name" :to="to" :title="name">{{ name }}</RouterLink>
       <a v-else-if="href" class="ship-row__name" :href="href" target="_blank" rel="noopener" :title="name">{{ name }}</a>
       <span v-else class="ship-row__name" :title="name">{{ name }}</span>
-      <span v-if="fact" class="ship-row__fact" :title="hint">{{ fact }}</span>
+      <span v-if="fact" class="ship-row__fact" :class="{ 'ship-row__fact--lacks': lacks }" :title="hint">{{ fact }}</span>
     </span>
     <span v-if="$slots.default" class="ship-row__action"><slot /></span>
     <span v-if="person || mark" class="ship-row__end">
-      <span v-if="person" :title="person"><PersonMark :name="person" :size="18" /></span>
+      <span v-if="person" :title="who ?? person"><PersonMark :name="person" :size="18" /></span>
       <span class="ship-row__mark" :title="hint">{{ mark }}</span>
     </span>
     <button v-if="more" type="button" class="icon-btn ship-row__arrow" :title="more" :aria-label="`${more} of ${name}`" :aria-expanded="open" @click="toggle"><AppIcon name="chevron-down" :size="14" /></button>
@@ -77,12 +75,6 @@ const press = besideControls(() => { if (props.to || props.href) row.value?.quer
   gap: 10px;
   min-width: 0;
 }
-.ship-row__kind {
-  flex: none;
-  width: 8px;
-  height: 8px;
-  border-radius: var(--r-xs);
-}
 .ship-row__name {
   overflow: hidden;
   color: var(--ink);
@@ -116,6 +108,9 @@ const press = besideControls(() => { if (props.to || props.href) row.value?.quer
   color: var(--ink-3);
   text-overflow: ellipsis;
   white-space: nowrap;
+}
+.ship-row__fact--lacks {
+  color: var(--warn-ink);
 }
 .ship-row__action {
   grid-column: 3;

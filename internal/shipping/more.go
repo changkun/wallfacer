@@ -4,8 +4,11 @@
 package shipping
 
 import (
+	"cmp"
 	"context"
+	"errors"
 
+	"latere.ai/x/wallfacer/internal/record"
 	"latere.ai/x/wallfacer/internal/release"
 )
 
@@ -14,45 +17,60 @@ import (
 //ts:export ShippingChanges
 type MoreChanges struct {
 	Changes []Change `json:"changes"`
-	// Next is how many commits come before the next part, or 0 after the last one.
-	Next int `json:"next"`
+	// Next is the commit that the next part begins with, or empty after the last one.
+	Next string `json:"next"`
 }
 
-const (
-	// commitsAtOnce is how many commits a part has, or more where those of a task end later.
-	commitsAtOnce = 100
-	// commitsInTask is how many commits of one task are looked for past the end of a part.
-	commitsInTask = 500
-)
+// A Question asks for a part of the changes of a repository.
+type Question struct {
+	Release string // the tag of one, or empty for what is not released
+	From    string // the commit that the part begins with, or empty for the newest one
+	Only    record.Only
+}
 
-// Changes returns the changes of a release of the repository in folder, or without a tag
-// those that are not released, that begin after the first so many commits.
-func Changes(ctx context.Context, folder, tag string, after int, work []Work) (MoreChanges, error) {
+// Changes returns a part of the changes of the repository in folder. A repository whose branch
+// has no commit has none.
+func Changes(ctx context.Context, folder string, q Question, work []Work) (MoreChanges, error) {
 	newest, err := Newest(ctx, folder)
+	if errors.Is(err, ErrNoBranch) {
+		return MoreChanges{Changes: []Change{}}, nil
+	} else if err != nil {
+		return MoreChanges{}, err
+	}
+	revs, err := release.Range(ctx, folder, newest, q.Release)
 	if err != nil {
 		return MoreChanges{}, err
 	}
-	// All are read from the first one, because a task whose commits lie across the border of
-	// two parts is only found by its last commit.
-	most := after + commitsAtOnce + commitsInTask
-	commits, err := release.Commits(ctx, folder, newest, tag, most)
+	mine := inFolder(work, folder)
+	page, err := record.Read(ctx, folder, record.Question{From: cmp.Or(q.From, revs[0]), Without: revs[1:], Only: q.Only, Landings: landings(mine)})
 	if err != nil {
 		return MoreChanges{}, err
 	}
-	more := MoreChanges{Changes: []Change{}}
-	passed := 0
-	for _, c := range changes(commits, inFolder(work, folder), nil) {
-		if passed >= after+commitsAtOnce {
-			more.Next = passed
-			return more, nil
-		}
-		if passed >= after {
-			more.Changes = append(more.Changes, c)
-		}
-		passed += c.Commits
+	return MoreChanges{Changes: named(page.Changes, mine, nil), Next: page.Next}, nil
+}
+
+// MoreReleases are releases that the page does not have, the newest first.
+//
+//ts:export ShippingReleases
+type MoreReleases struct {
+	Releases []Released `json:"releases"`
+}
+
+// OlderReleases returns the releases of the repository in folder that came before the one of a
+// tag, as many as the page has.
+func OlderReleases(ctx context.Context, folder, tag string, work []Work) (MoreReleases, error) {
+	more := MoreReleases{Releases: []Released{}}
+	branch, err := Newest(ctx, folder)
+	if err != nil {
+		return more, err
 	}
-	if len(commits) == most {
-		more.Next = passed
+	list, err := release.Older(ctx, folder, branch, tag, shownReleases)
+	if err != nil {
+		return more, err
+	}
+	mine := inFolder(work, folder)
+	for _, r := range list {
+		more.Releases = append(more.Releases, released(r, mine))
 	}
 	return more, nil
 }

@@ -6,6 +6,7 @@ package release_test
 import (
 	"errors"
 	"fmt"
+	"slices"
 	"testing"
 	"time"
 
@@ -60,25 +61,20 @@ func TestRareKindsAreCountedTogether(t *testing.T) {
 	}
 }
 
-func TestTheCourseHasEachCommitInTheBarOfItsTime(t *testing.T) {
-	now := time.Date(2026, 6, 17, 15, 30, 0, 0, time.Local)
-	list := append(some(now.Add(-time.Hour), map[string]int{"fix": 2, "feat": 1}), some(now.AddDate(0, 0, -400), map[string]int{"fix": 1})...)
-	course := release.CourseOf(list, now.AddDate(0, 0, -20), now, true)
-	first, last := course.Bars[0], course.Bars[len(course.Bars)-1]
-	if len(course.Bars) != 21 || fmt.Sprint(first.Commits, last.Commits) != "[1 0] [2 1]" || !last.At.Equal(time.Date(2026, 6, 17, 0, 0, 0, 0, time.Local)) {
-		t.Errorf("%d days from %+v to %+v", len(course.Bars), first, last)
-	}
-	// Without a release only what came in that time counts.
-	if recent := release.CourseOf(list, now.AddDate(0, 0, -20), now, false); fmt.Sprint(recent.Kinds) != "[{fix 2} {feat 1}]" {
-		t.Errorf("lately came %v", recent.Kinds)
-	}
-	for since, most := range map[time.Duration]int{time.Minute: 2, 30 * time.Hour: 32, 8 * 24 * time.Hour: 34, 300 * 24 * time.Hour: 45, 3 * 365 * 24 * time.Hour: 38, 20 * 365 * 24 * time.Hour: 22} {
-		if n := len(release.CourseOf(nil, now.Add(-since), now, true).Bars); n < 1 || n > most {
-			t.Errorf("%v are drawn with %d bars", since, n)
+func TestACommitThatBreaksSaysSo(t *testing.T) {
+	for _, c := range []struct {
+		subject, body string
+		want          bool
+	}{
+		{"feat!: tokens expire", "", true},
+		{"fix(api)!: the port is a number", "", true},
+		{"feat: tokens expire", "A line.\n\nBREAKING CHANGE: sign in again.", true},
+		{"feat: tokens expire", "No breaking change: old ones stay.", false},
+		{"It works!: at last", "", false},
+	} {
+		if got := (release.Commit{Subject: c.subject, Body: c.body}).Breaks(); got != c.want {
+			t.Errorf("%q breaks: %v", c.subject, got)
 		}
-	}
-	if early := release.CourseOf(list, now.Add(time.Hour*2), now, true); len(early.Bars) != 0 {
-		t.Errorf("a release of tomorrow has the bars %+v", early.Bars)
 	}
 }
 
@@ -87,25 +83,99 @@ func TestTheNumberOfCommitsIsTrueWhereTheListIsCut(t *testing.T) {
 	r.git("tag", "v0.1.0")
 	r.many(501)
 	h := r.read(1)
-	if len(h.Waiting) != 500 || h.WaitingTotal != 501 || h.Course.Kinds[0].Commits != 501 {
-		t.Errorf("%d of %d wait, and %+v are drawn", len(h.Waiting), h.WaitingTotal, h.Course.Kinds)
+	if len(h.Waiting) != 500 || h.WaitingTotal != 501 {
+		t.Errorf("%d of %d wait", len(h.Waiting), h.WaitingTotal)
 	}
 	r.git("tag", "v0.2.0")
 	if rel := r.read(1).Releases[0]; len(rel.Commits) != 500 || rel.Total != 501 {
 		t.Errorf("%s has %d of %d commits", rel.Tag, len(rel.Commits), rel.Total)
 	}
-	of := func(tag string, n int) int {
+	of := func(tag string) int {
 		t.Helper()
-		list, err := release.Commits(t.Context(), r.dir, "main", tag, n)
+		revs, err := release.Range(t.Context(), r.dir, "main", tag)
+		if err != nil {
+			t.Fatal(err)
+		}
+		list, err := release.Log(t.Context(), r.dir, 1000, revs...)
 		if err != nil {
 			t.Fatal(err)
 		}
 		return len(list)
 	}
-	if got := fmt.Sprint(of("v0.2.0", 1000), of("v0.1.0", 1000), of("", 1000)); got != "501 1 0" {
+	if got := fmt.Sprint(of("v0.2.0"), of("v0.1.0"), of("")); got != "501 1 0" {
 		t.Errorf("v0.2.0, v0.1.0 and the branch have %s", got)
 	}
-	if _, err := release.Commits(t.Context(), r.dir, "main", "v9.0.0", 1); !errors.Is(err, release.ErrNoRelease) {
+	if _, err := release.Range(t.Context(), r.dir, "main", "v9.0.0"); !errors.Is(err, release.ErrNoRelease) {
 		t.Errorf("a release that is not there: %v", err)
+	}
+}
+
+func TestReleasesGoOnWhereTheHistoryEnds(t *testing.T) {
+	r := newRepo(t)
+	r.git("tag", "v0.1.0")
+	for _, tag := range []string{"v0.2.0", "v0.3.0", "v0.4.0"} {
+		r.commit("for " + tag)
+		r.git("tag", tag)
+	}
+	h, err := release.Read(t.Context(), r.dir, "main", 1)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(h.Releases) != 1 || h.ReleasesTotal != 4 {
+		t.Errorf("%d of %d releases are there", len(h.Releases), h.ReleasesTotal)
+	}
+	older := func(tag string) (tags []string) {
+		t.Helper()
+		list, err := release.Older(t.Context(), r.dir, "main", tag, 2)
+		if err != nil {
+			t.Fatal(err)
+		}
+		for _, r := range list {
+			tags = append(tags, r.Tag+" "+r.Commits[0].Subject)
+		}
+		return tags
+	}
+	if got := older("v0.4.0"); !slices.Equal(got, []string{"v0.3.0 for v0.3.0", "v0.2.0 for v0.2.0"}) {
+		t.Errorf("before v0.4.0 came %q", got)
+	}
+	if got := append(older("v0.2.0"), older("v0.1.0")...); !slices.Equal(got, []string{"v0.1.0 init"}) {
+		t.Errorf("the first one is %q", got)
+	}
+	if _, err := release.Older(t.Context(), r.dir, "main", "v9.0.0", 2); !errors.Is(err, release.ErrNoRelease) {
+		t.Errorf("before a release that is not there: %v", err)
+	}
+}
+
+// What a merge has brought is listed with it, whenever it was written, and a list that is cut
+// begins the same way.
+func TestLogKeepsWhatAMergeBroughtTogether(t *testing.T) {
+	r := newRepo(t)
+	r.git("checkout", "-q", "-b", "side")
+	r.commit("side 1")
+	r.commit("side 2")
+	r.git("checkout", "-q", "main")
+	r.commit("main 1")
+	r.commit("main 2")
+	r.git("merge", "-q", "--no-ff", "-m", "both", "side")
+	r.commit("main 3\n\nIt has a text.")
+	log := func(most int) (subjects []string) {
+		t.Helper()
+		list, err := release.Log(t.Context(), r.dir, most, "main")
+		if err != nil {
+			t.Fatal(err)
+		}
+		if list[0].Body != "It has a text." || len(list[1].Parents) != 2 {
+			t.Errorf("the list begins with %+v", list[:2])
+		}
+		for _, c := range list {
+			subjects = append(subjects, c.Subject)
+		}
+		return subjects
+	}
+	all := []string{"main 3", "both", "side 2", "side 1", "main 2", "main 1", "init"}
+	for _, most := range []int{100, 7, 4, 3} {
+		if got := log(most); !slices.Equal(got, all[:min(most, 7)]) {
+			t.Errorf("the first %d are %q", most, got)
+		}
 	}
 }
