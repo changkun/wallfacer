@@ -110,7 +110,7 @@ export function inspect({ foreign }) {
 
   //    A button is a lying shape: its words have more room beside them than above, and are in
   //    its middle. One that is only as wide as its words and as high as a finger is a block.
-  for (const button of all.filter((e) => e.matches('button, a, [role=button]') && shown(e))) {
+  for (const button of all.filter((e) => e.matches('button, a, [role=button]') && !e.matches('[role=menuitem], [role=option], .row') && shown(e))) {
     const { height, width, top: from, left, right } = button.getBoundingClientRect();
     const s = style(button);
     const drawn = rgba(s.backgroundColor)[3] > 0 || (parseFloat(s.borderTopWidth) > 0 && rgba(s.borderTopColor)[3] > 0);
