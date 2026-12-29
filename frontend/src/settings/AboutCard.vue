@@ -24,7 +24,7 @@ const known = computed(() => !!config.server || !!env.error.value);
 
 <template>
   <SettingsCard title="Wallfacer">
-    <template #icon><BrandMark :size="28" /></template>
+    <template #icon><BrandMark :size="20" /></template>
     <div class="row"><span class="row-title">Version</span><span class="row-end">{{ version || 'Development build' }}</span></div>
     <template v-if="known">
       <div v-if="newer" class="row">
@@ -55,9 +55,6 @@ const known = computed(() => !!config.server || !!env.error.value);
 </template>
 
 <style scoped>
-.row-end {
-  font-size: var(--fs-base);
-}
 .about-newer {
   display: flex;
   flex-wrap: wrap;

@@ -123,4 +123,13 @@ async function choose(what: string) {
 .calendar-account__menu {
   align-self: flex-start;
 }
+/* Below a long text the button begins on its left edge, and the menu keeps its place. */
+@container (max-width: 560px) {
+  .row-stacks > .calendar-account__menu {
+    align-self: stretch;
+  }
+  .row-stacks > .calendar-account__menu > :deep(.icon-btn) {
+    margin-left: auto;
+  }
+}
 </style>
