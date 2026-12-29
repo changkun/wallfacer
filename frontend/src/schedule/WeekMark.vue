@@ -19,32 +19,20 @@ const choose = (key: string) => emit('open', props.entries.find((e) => e.key ===
 
 <template>
   <span class="week-mark" :class="{ over }" :title="entries.map(label).join('\n')">
-    <button v-if="entries.length === 1" type="button" class="reach week-mark__button" :aria-label="label(entries[0])" @click="emit('open', entries[0], $event.currentTarget as HTMLElement)">
+    <button v-if="entries.length === 1" type="button" class="icon-btn sm" :aria-label="label(entries[0])" @click="emit('open', entries[0], $event.currentTarget as HTMLElement)">
       <AppIcon :name="icon(entries[0])" :size="13" />
     </button>
-    <AppMenu v-else :items="items" :label="`${entries.length} runs`" icon="routines" button-class="reach week-mark__button" @select="choose" />
+    <AppMenu v-else :items="items" :label="`${entries.length} runs`" icon="routines" button-class="icon-btn sm" @select="choose" />
   </span>
 </template>
 
 <style scoped>
 .week-mark {
-  display: block;
-  width: 20px;
-  height: 20px;
+  display: flex;
+  align-items: center;
+  height: 24px;
 }
-.week-mark :deep(.week-mark__button) {
-  display: grid;
-  place-items: center;
-  width: 20px;
-  height: 20px;
-  border-radius: var(--r-xs);
-  color: var(--ink-2);
-}
-.week-mark :deep(.week-mark__button:hover) {
-  background: var(--bg-hover);
-  color: var(--ink);
-}
-.week-mark.over :deep(.week-mark__button) {
+.week-mark.over :deep(.icon-btn) {
   color: var(--ink-4);
 }
 .week-mark :deep(svg) {

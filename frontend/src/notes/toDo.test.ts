@@ -50,7 +50,7 @@ it('says which event the note comes from, and who was there', async () => {
 
 it('stands once, in the text: each entry names at its end what it can become', async () => {
   await open({ text: WRITTEN, proposals: [aProposal({ for: 'Bob' }), aProposal({ id: 'p2', title: 'New logo', kind: 'spec' })] });
-  expect(lines()).toEqual(['Summary', 'We ship.', 'To do', '•Add a search For Bob Task', '•New logo Spec']);
+  expect(lines()).toEqual(['Summary', 'We ship.', 'To do', 'Add a search For Bob Task', 'New logo Spec']);
   expect(document.body.textContent!.split('New logo')).toHaveLength(2);
   expect(control('Create task', item()!)).toBeTruthy();
   expect(control('Create spec', item('New logo')!)).toBeTruthy();
@@ -70,7 +70,7 @@ describe('a proposal', () => {
     expect(says()).toMatch(/Task.*Discuss ?Spec ?Dismiss$/);
     expect(says()).not.toContain('not found');
     await unfold();
-    expect(says()).toBe('•Add a search For Bob Task');
+    expect(says()).toBe('Add a search For Bob Task');
   });
 
   it('says when its sentence was not found, and that something like it is there', async () => {
@@ -88,7 +88,7 @@ describe('a proposal', () => {
     server.answers({ [`POST ${P1}/task`]: () => server.change({ proposals: [aProposal({ for: 'Bob', task: 't1' }), aProposal({ id: 'p2', title: 'New logo' })] }) });
     await press('Create task', item()!);
     expect(server.sent(`POST ${P1}/task`)).toHaveLength(1);
-    expect(lines().slice(-2)).toEqual(['Add a searchRunning', '•New logo Task']);
+    expect(lines().slice(-2)).toEqual(['Add a searchRunning', 'New logo Task']);
     expect(control('Add a search', item()!).getAttribute('href')).toContain('t1');
   });
 

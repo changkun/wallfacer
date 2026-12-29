@@ -111,7 +111,7 @@ const canMove = (by: -1 | 1) => !!beside.value.length || !stages.value.at(by < 0
   padding-left: 64px;
 }
 .step__tools .btn {
-  margin-right: -9px;
+  margin-right: calc(-1 * var(--beside));
 }
 @media (max-width: 720px) {
   .step > .row {

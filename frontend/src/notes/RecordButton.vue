@@ -10,12 +10,13 @@ import AppIcon from '../ui/AppIcon.vue';
 import RecordDialog from './RecordDialog.vue';
 import { deleteNote, type Note } from './server';
 
+const LOOKS = { main: 'btn', quiet: 'btn quiet', large: 'btn lg', beside: 'btn lg ghost', round: 'icon-btn solid record-round' } as const;
 const props = withDefaults(defineProps<{
   note?: Note;
   /** Makes the note when there is none. */
   make?: () => Promise<Note>;
-  /** The one thing to do here, one of several, or the round button at the foot of a phone. */
-  look?: 'main' | 'quiet' | 'round';
+  /** The one thing to do here or one of several, both also as large as a field beside it, or the round button at the foot of a phone. */
+  look?: keyof typeof LOOKS;
 }>(), { note: undefined, make: undefined, look: 'quiet' });
 const emit = defineEmits<{ begun: [Note] }>();
 const recorder = useRecorder();
@@ -49,7 +50,7 @@ function close() {
 
 <template>
   <button
-    v-if="canRecord() && !note?.broken && note?.sound?.state !== 'recording'" type="button" :class="look === 'round' ? 'record-round' : ['btn', look === 'quiet' && 'quiet']"
+    v-if="canRecord() && !note?.broken && note?.sound?.state !== 'recording'" type="button" :class="LOOKS[look]"
     :aria-label="look === 'round' ? 'Record' : undefined" :disabled="recorder.state !== 'idle'"
     :title="recorder.note ? 'Another note is being recorded.' : undefined" @click="press"
   ><AppIcon name="record" :size="look === 'round' ? 30 : 15" /><template v-if="look !== 'round'"> Record</template></button>
@@ -58,17 +59,12 @@ function close() {
 
 <style scoped>
 .record-round {
-  display: grid;
-  place-items: center;
   width: 56px;
   height: 56px;
   border-radius: 50%;
-  background: var(--ink);
-  color: var(--bg);
   box-shadow: var(--sh-pop);
 }
 .record-round:disabled {
-  opacity: 0.4;
   box-shadow: none;
 }
 </style>

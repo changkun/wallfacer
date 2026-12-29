@@ -5,6 +5,7 @@
 import { computed, ref } from 'vue';
 import { RouterLink } from 'vue-router';
 import { useAction } from '../ui/action';
+import AppIcon from '../ui/AppIcon.vue';
 import StateGlyph from '../ui/StateGlyph.vue';
 import CreateButton from './CreateButton.vue';
 import { useDraft } from './draft';
@@ -29,7 +30,7 @@ const create = (kind: 'task' | 'spec') => (kind === 'spec' ? draft.askForSpec(pr
 <template>
   <div class="to-do" :class="{ 'to-do--dismissed': proposal.dismissed }" role="group" :aria-label="proposal.title">
     <div class="to-do__row">
-      <span class="to-do__mark"><StateGlyph v-if="made?.glyph" :glyph="made.glyph" label="" :size="14" /><template v-else>•</template></span>
+      <span class="to-do__mark"><StateGlyph v-if="made?.glyph" :glyph="made.glyph" label="" :size="14" /><template v-else-if="made || proposal.dismissed">•</template><AppIcon v-else :name="open ? 'chevron-down' : 'chevron-right'" :size="13" /></span>
       <template v-if="proposal.dismissed">
         <s class="to-do__name">{{ proposal.title }}</s>
         <button type="button" class="btn quiet" :disabled="busy" @click="dismissing.run(false)">Restore</button>
@@ -101,7 +102,12 @@ const create = (kind: 'task' | 'spec') => (kind === 'spec' ? draft.askForSpec(pr
 .to-do__far {
   flex: none;
   max-width: 45%;
-  padding-right: 11px;
+  padding-right: 9px; /* ends where the words of a button do */
+}
+@media (max-width: 860px) {
+  .to-do__far {
+    padding-right: 13px;
+  }
 }
 .to-do--dismissed > .to-do__row > .to-do__name {
   color: var(--ink-3);
