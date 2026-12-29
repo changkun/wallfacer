@@ -47,7 +47,7 @@ const tasks = computed(() => (Object.keys(TASK_STATUS) as TaskStatus[])
           <span class="row-main">
             <span class="about-newer">
               {{ newer.version }} is available
-              <a class="link" :href="newer.page" target="_blank" rel="noopener noreferrer">What's new <AppIcon name="external" :size="12" /></a>
+              <a class="link reach" :href="newer.page" target="_blank" rel="noopener noreferrer">What's new <AppIcon name="external" :size="12" /></a>
             </span>
             <template v-if="newer.command">
               <span class="row-help">Stop Wallfacer, run this command, then start it again.</span>
@@ -67,12 +67,12 @@ const tasks = computed(() => (Object.keys(TASK_STATUS) as TaskStatus[])
     <div class="row"><span class="row-title">Address</span><span class="row-end">{{ address }}</span></div>
     <div class="row">
       <span class="row-title">Source</span>
-      <a class="row-end link" href="https://github.com/changkun/wallfacer" target="_blank" rel="noopener noreferrer">github.com/changkun/wallfacer <AppIcon name="external" /></a>
+      <a class="row-end link reach" href="https://github.com/changkun/wallfacer" target="_blank" rel="noopener noreferrer">github.com/changkun/wallfacer <AppIcon name="external" /></a>
     </div>
     <div class="row"><span class="row-title">License</span><span class="row-end">MIT</span></div>
     <div class="row">
       <span class="row-title">Copyright</span>
-      <span class="row-end about-owner">© 2026 <a href="https://changkun.de" target="_blank" rel="noopener noreferrer" class="link">Changkun Ou</a></span>
+      <span class="row-end about-owner">© 2026 <a href="https://changkun.de" target="_blank" rel="noopener noreferrer" class="link reach">Changkun Ou</a></span>
     </div>
   </SettingsCard>
   <SettingsCard title="Status">
