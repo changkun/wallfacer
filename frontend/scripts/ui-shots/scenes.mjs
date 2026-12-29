@@ -306,8 +306,13 @@ const standsStill = async (page) => {
   await page.route('**/git/line-questions', (route) => route.fulfill({ json: { questions: [{ folder, branch: 'main', here: 2, remote: 5 }] } }));
 };
 const didNotLand = changed({
-  [TASK.csv]: () => ({ landing: { accepted_at: now(), stop: { problem: 'in_the_way', text: 'main in tally cannot be updated because of your uncommitted changes in `internal/cli/cli.go`. Resolve that, then accept the work again.' } } }),
+  [TASK.csv]: (folder) => ({ landing: { accepted_at: now(), stop: {
+    problem: 'in_the_way', text: 'main in tally cannot be updated because of your uncommitted changes in internal/cli/cli.go. Commit or stash them, then select Merge again.',
+    uncommitted: [{ folder, files: ['internal/cli/cli.go'] }],
+  } } }),
 });
+/** A task that its person has started while another one runs. */
+const startsNext = changed({ [TASK.signInPage]: () => ({ queued_at: now() }) });
 const lands = (page) => page.getByText('is paused:').first().waitFor({ state: 'attached' });
 
 // Two tasks write to each other: one waits for an answer, the other has been asked
@@ -435,6 +440,7 @@ const withComments = givenComments('**/comments', { people: { bo: { name: 'Bo Li
   thread('s3', SPEC, 0, 'open', { receiver: toChat, lines: '- Signing in with a password.', said: [said('d', 'Why is this out of scope?')] }),
   thread('c1', BACKUP, 24, 'open', { receiver: toTask, said: [said('e', 'Name the file after the day, so that they sort.')] }),
   thread('c2', BACKUP, 31, 'given', { receiver: toTask, said: [said('f', 'Close the file before it is renamed.')] }),
+  thread('c3', BACKUP, 24, 'answered', { receiver: toTask, task: TASK.csv, said: [said('g', 'Say what happens when there are two on one day.'), said('h', 'Added that the later one replaces the first.', { agent: true })] }),
 ] });
 const openMark = (page) => page.locator('mark').nth(1).click();
 const openBackup = steps(row('internal'), row('entries'), row('backup.go'));
@@ -533,6 +539,7 @@ export const SCENES = {
   'task-review-unfinished': { at: task(TASK.running, 'verification') },
   'task-failed': { at: task(TASK.tags) },
   'task-backlog': { at: task(TASK.signInPage) },
+  'task-starts-next': { at: task(TASK.signInPage), before: startsNext, open: (page) => page.getByText('Starts next').first().waitFor() },
 
   shipping: { at: '/shipping', before: onItsWay },
   'shipping-reviews': { at: '/shipping', before: onItsWay, open: steps(press(/^Reviews and checks of Export/), press('Log'), (page) => page.getByText('want Monday').waitFor()) },
@@ -702,6 +709,7 @@ export const SCENES = {
   'settings-calendars': { at: '/settings?tab=calendars', before: answers('**/api/calendars', CALENDARS) },
   'settings-recording': { at: '/settings?tab=recording' },
   'settings-recording-program': { at: '/settings?tab=recording', before: steps(speaks, answers('**/api/speech', SPEECH)) },
+  'settings-recording-no-url': { at: '/settings?tab=recording', before: steps(speaks, answers('**/api/speech', { by: 'service', problem: 'no_address' })) },
   'settings-recording-service': {
     at: '/settings?tab=recording', before: steps(speaks, answers('**/api/speech', { by: 'service', problem: undefined, service: { address: 'https://speech.example.com', model: 'whisper-large', has_key: true } })),
   },
