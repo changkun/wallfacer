@@ -52,6 +52,33 @@ func (r repo) copyOfIndex(file string) (index, error) {
 	return index{repo: r, file: file}, nil
 }
 
+// indexes returns the index that is to be committed, which is that of the last commit, and the
+// next one of the user, which has what is staged. Where nothing is, both are one.
+func (r repo) indexes(ctx context.Context, folder string) (committed, next index, err error) {
+	next, err = r.copyOfIndex(filepath.Join(folder, "next"))
+	if err != nil {
+		return index{}, index{}, err
+	}
+	if staged, err := next.hasStaged(ctx); err != nil || !staged {
+		return next, next, err
+	}
+	committed, err = r.copyOfIndex(filepath.Join(folder, "committed"))
+	if err == nil {
+		err = committed.toHead(ctx)
+	}
+	return committed, next, err
+}
+
+// hasStaged reports whether the index differs from the last commit anywhere in the repository,
+// whatever the settings leave out of what git shows.
+func (x index) hasStaged(ctx context.Context) (bool, error) {
+	_, err := x.git(ctx, "", "diff", "--cached", "--quiet", "--no-relative", "--ignore-submodules=none")
+	if exit, ok := errors.AsType[*exec.ExitError](err); ok && exit.ExitCode() == 1 {
+		return true, nil
+	}
+	return false, err
+}
+
 // toHead makes the index that of the last commit.
 func (x index) toHead(ctx context.Context) error {
 	head, err := gitref.Tip(ctx, x.gitDir, "HEAD")
@@ -93,10 +120,14 @@ func (r repo) lockIndex() (unlock func(), err error) {
 	return func() { _ = os.Remove(lock) }, nil // the next git names the file and says what to do
 }
 
+// refresh puts the times of the files into the index. Without those that an edit has changed, git
+// reads them once more, so it does no harm when this fails.
+func (x index) refresh(ctx context.Context) {
+	_, _ = x.git(ctx, "", "update-index", "-q", "--refresh")
+}
+
 // replaceIndex gives the user another index. The caller holds the lock of it.
-func (r repo) replaceIndex(ctx context.Context, next index) error {
-	// Without the times of the files that an edit has changed, git reads them once more.
-	_, _ = next.git(ctx, "", "update-index", "-q", "--refresh")
+func (r repo) replaceIndex(next index) error {
 	info, err := os.Stat(next.file)
 	if errors.Is(err, fs.ErrNotExist) { // the user has none, and there is nothing to put in it
 		return nil

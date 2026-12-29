@@ -232,21 +232,18 @@ func (r repo) commit(ctx context.Context, message string, paths []string, edit E
 	}
 	defer func() { _ = os.RemoveAll(tmp) }() // a leftover in the temporary folder harms nobody
 
-	// Both have the change: the index that is committed on top of the last commit, and the next
-	// one of the user on top of what is staged. The edit comes first, because a file that is taken
-	// from the disk has it already, and an edit can depend on what a text was before.
-	committed, err := r.copyOfIndex(filepath.Join(tmp, "committed"))
-	if err == nil {
-		err = committed.toHead(ctx)
-	}
+	// Both have the change. The edit comes first, because a file that is taken from the disk has it
+	// already, and an edit can depend on what a text was before.
+	committed, next, err := r.indexes(ctx, tmp)
 	if err != nil {
 		return nil, err
 	}
-	next, err := r.copyOfIndex(filepath.Join(tmp, "next"))
-	if err != nil {
-		return nil, err
+	apart := committed.file != next.file
+	all := []index{committed}
+	if apart {
+		all = append(all, next)
 	}
-	for _, x := range []index{committed, next} {
+	for _, x := range all {
 		if err := errors.Join(x.make(ctx, edit), x.take(ctx, files)); err != nil {
 			return nil, err
 		}
@@ -259,7 +256,8 @@ func (r repo) commit(ctx context.Context, message string, paths []string, edit E
 		return nil, nil
 	}
 	if len(changed) == 0 { // the edit is to files that the user has staged and not committed yet
-		return nil, r.replaceIndex(ctx, next)
+		next.refresh(ctx)
+		return nil, r.replaceIndex(next)
 	}
 	// The identity of the host is set on the command line because an agent can
 	// write another one into the repository's configuration.
@@ -267,7 +265,10 @@ func (r repo) commit(ctx context.Context, message string, paths []string, edit E
 	if _, err := committed.git(ctx, "", append([]string{"commit", "--quiet", "-m", message}, flags...)...); err != nil {
 		return nil, err
 	}
-	if err := r.replaceIndex(ctx, next); err != nil {
+	if apart { // git has done it for the one that it has committed
+		next.refresh(ctx)
+	}
+	if err := r.replaceIndex(next); err != nil {
 		return changed, fmt.Errorf("the commit is made, but the index does not have it: %w", err)
 	}
 	return changed, nil
