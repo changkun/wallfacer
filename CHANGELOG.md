@@ -318,6 +318,114 @@ Before you update:
   second undid the work of the first. A task that began before the update still has two, so
   look closely at the result when you merge it.
 
+### Plan and specs
+
+- **View shows the specs as a list, in columns by status, or as the map** that was Mission
+  Control. While no spec is open, the page has the next steps: tasks that wait for you or can
+  start, and specs to go on with.
+
+- **A finished spec whose code has changed is called Outdated**, and no longer stale. **Code
+  changed** shows what is different, **Reopen** makes it a draft, and **Dismiss** confirms that
+  it is still right.
+
+- **Specs no longer need a folder in your repository.** Without `specs/` they are kept in the
+  app, and **Move…** in the settings of the workspace commits them to a folder of your choice.
+  Repositories that have `specs/` stay as they are, and Wallfacer no longer creates
+  `specs/README.md`.
+
+- **`/dispatch`, `/status` and `/validate` work at once and cost nothing.** `/create` names a
+  spec after the first sentence of your text.
+
+- **`/condense` clears the archive.** It keeps the ideas of archived specs in `specs/ideas.md`
+  and deletes their files, and **Undo** brings them back.
+
+- **A spec that depends on a missing file is not dispatched.** Its task started without waiting
+  before.
+
+### Chat and search
+
+- **Chat begins with what waits for you**, each task with the reason and its next step.
+
+- **An empty chat has ways to begin** that fit your project. They are also commands:
+  `/explain`, `/find-bug`, `/next`, `/review` and `/begin`.
+
+- **An answer can propose tasks.** **Start** below it makes one and starts it, and the line
+  then shows its state.
+
+- **`Cmd+K` also finds notes, events, files, agents and workflows.** It begins with the tasks
+  that wait for you.
+
+### Agents and workflows
+
+- **The page Agents begins with who has the work**: the workflow for new tasks, and beside each
+  agent the task that it works on. **Default** in the menu of a workflow makes it the one for
+  new tasks.
+
+- **A workflow is a list of steps** from the task to you. **+** adds an agent between two of
+  them, and **Try** starts a task and shows how each agent does. See
+  [Agents and workflows](https://github.com/changkun/wallfacer/blob/main/docs/guide/agent-graph.md).
+
+- **An agent can send the work back** to an earlier one, up to 10 times. In the new workflow
+  **Implement and check** a second agent tests the work until it passes, at most 3 times.
+
+- **A new agent begins with a template**, or with a sentence about what it should be good at,
+  from which an agent writes the rest.
+
+- **Every agent gets the task and the answers of all agents before it**, unless you limit that.
+  Before, it got the task or one answer.
+
+- **Agents that share out the work wait for your review**, like all others. Before, they needed
+  an API key for Claude, and their work was merged at once.
+
+- **Title, Oversight and Commit message are no longer steps.** They still work for every task.
+  Such a step in your files is not read, and your files stay as they are.
+
+### Projects
+
+- **A workspace can have several projects**, one for each goal. The board, the plan, the chat
+  and the notes show one of them or all. **New project…** is in the menu of workspaces, and
+  without one nothing changes.
+
+- **The agents of a project know its goal, tasks, specs and notes.** Of other projects they
+  know only which tasks are open. See
+  [Projects](https://github.com/changkun/wallfacer/blob/main/docs/guide/projects.md).
+
+### Files, pages and whiteboard
+
+- **Files is a page of its own** and no longer opens beside the board. Files and folders can be
+  made, renamed and deleted there. A place such as `main.go:12` in an answer opens the file at
+  this line.
+
+- **Artifacts are called Pages and are part of Files.** Wallfacer keeps new ones for each
+  workspace, so they are no files of your repository. Those in a folder `artifacts` still open,
+  as does any other `.html` file.
+
+- **An agent can draw on the whiteboard.** Ask for a change in the chat with the drawing
+  attached.
+
+- **Spec and Tasks give a drawing to an agent.** It gets the picture, the words in it and what
+  its arrows connect.
+
+- **A workspace can have several drawings**, and each can be downloaded and opened as a file of
+  Excalidraw. Your drawing from before is the first one.
+
+### Notes and schedule
+
+- **A recording becomes a note by itself.** After **Stop**, it is transcribed and summarized
+  without another press.
+
+- **What there is to do is in the note.** **Task** or **Spec** at the end of an entry makes one
+  of it, and the entry then shows its state.
+
+- **Every note has a name.** Without a title it is the first sentence, or the time of a
+  recording. A note that is still empty when you leave it is deleted.
+
+- **The week fits the window without scrolling**, and shows every run of a routine as a small
+  icon. An event shows the task that it started.
+
+- **A routine is written in the window of a new task**, with **Repeat**. The list of routines
+  shows what the last run brought, and has **Run**, **Pause** and **Edit** in a menu.
+
 ### One Wallfacer for each folder
 
 - **When Wallfacer runs already, `wallfacer run` opens it** in the browser and says where it is.
@@ -342,108 +450,6 @@ Before you update:
   The sign-ins to Claude, OpenAI and latere.ai are shared. The variable for it is
   `WALLFACER_HOME`. `status`, `doctor`, `auth`, `backup` and `restore` have the flag too; `status`
   needs the address with `-addr` as well. `-data` moves only the tasks and notes, as before.
-
-### Fewer pages, each with one purpose
-
-- **The navigation has two groups**: the way of the work, Chat, Plan, Board and Shipping, and
-  what is at hand along it, Schedule, Notes, Files, Whiteboard and Agents.
-
-- **Mission Control is a view of Plan.** **View** in Plan offers the **List**, **Columns** by
-  status and the **Map**, and Plan opens with the one that you chose last. The map does all
-  that Mission Control did, and its old address leads there. A phone has the list and the map.
-
-- **View shows each arrangement as a small drawing of your own specs**, as it does on the board
-  with your tasks. The list is grouped by folder, status or project, in the order that you
-  choose. The menu beside the search lists only the open specs, or those with one status.
-
-- **Plan shows what comes next** while no spec is open: tasks that wait for you, tasks that can
-  start, and specs to go on with. Most have a button for the step; work that you have to look
-  at first opens when you press its name. On a phone, **Next steps** above the list leads
-  there.
-
-- **A finished spec whose code has changed since is Outdated**, everywhere with this one word.
-  **Code changed** on its page shows what is different, **Reopen** makes it a draft again, and
-  **Dismiss** confirms that it still describes the code. One row above the list shows only such
-  specs, and **Dismiss** there confirms all of them; it was called **Dismiss all**.
-
-- **The page of a spec begins with one line**: its status, what speaks against going on, and
-  the next step. The text follows. What else is known of it is under **More**, and what is done
-  rarely is in the menu **⋯**.
-
-- **An empty board shows its four columns**, and **New task** in the backlog. It no longer
-  looks like the chat. A workspace without specs shows the plan too, and **New** begins a spec
-  in the chat.
-
-- **Notes begins with Record and a field.** Press **Record**, write a thought and save it, or
-  add a **Transcript**. There is no empty note to make first, and what you have not saved stays
-  in the field.
-
-- **A recording becomes a note without another press.** After **Stop**, what was said is
-  transcribed, and then an agent writes the summary. While no transcription is chosen, the
-  recording is kept, and both follow once it is.
-
-- **What there is to do stands in the note.** Each entry has **Task** or **Spec** at its end,
-  and then the state of what was made of it. A press on the entry shows its prompt and the
-  sentence it is from. The list beside the text is gone.
-
-- **Every note has a name.** Without a title, it is its first sentence, and a recording is
-  called by its day and time. A note that is still empty when you leave it is deleted.
-
-- **Shipping begins with what waits for you, and then with what you can release**, such as "9
-  tasks to release" with **Release…** beside it. The changes, the releases and the errors of
-  the released app are in tabs below. A row stands for one task, pull request or commit, looks
-  the same everywhere, and says only what is missing.
-
-- **The version and the notes of a release are proposed.** A breaking change raises the first
-  number, a feature the middle one, and everything else the last, if your commit messages say
-  what they are. The notes have one line for each task, and one for each fix or feature that no
-  task made. You can change both.
-
-- **Files is a page.** It begins with what agents have made and with the files that tasks
-  changed last, each below its task. Beside it are the folders of the workspace and a field
-  that finds a file by its name. Files stood beside the board until now, behind a small button.
-  A place such as `main.go:12` in an answer, a file in the changes of a commit, and a file that
-  a spec is behind open there, and the address names the file. New are the comments on code. A
-  picture is shown as one, and a Markdown file as it reads, with **Source** for its text.
-
-- **Files and folders are made, renamed and deleted in the list**, in the menu of a row or with a
-  right click. F2 renames and Delete deletes.
-
-- **Artifacts is a part of Files, and is called Pages.** Pages that agents make for you, such
-  as slides, a report or a chart, are the first thing there. **New** › **Page** begins a
-  request for one in the chat, and old addresses lead there. Wallfacer keeps new pages for each
-  workspace, so that they are no files of your repository. You can download and delete them.
-
-- **Any web page of a repository opens as a page**, wherever its `.html` file is, also those in
-  a folder `artifacts`. **Source** shows its text.
-
-- **A workspace has several drawings.** The name above the drawing leads to the others and to
-  **New**, and beside it you see when it was saved. A drawing can be downloaded as a
-  file, and a file of Excalidraw opened. Your drawing from before is the first one.
-
-- **Shapes**, in the menu **⋯**, has symbols for the whiteboard that are ready: servers,
-  databases, people, documents, the steps of a process, the parts of a screen. Press one or
-  drag it to its place. You can keep shapes of your own there, in this browser, and add
-  libraries of Excalidraw.
-
-- **An agent makes a spec or tasks of a drawing**: press **Spec** or **Tasks** above it. For a
-  question of your own, press the chat button. The agent gets the picture and the words in it,
-  or only what you have selected.
-
-- **An agent can draw.** Ask for a change in the chat, or on a phone in the field below the
-  drawing. What you draw meanwhile is not lost: when both have changed the drawing, yours is
-  kept beside it as one of its own. The same holds for two windows that change the same shape.
-
-- **Each page has one bar**, with its name, what is open and its tools. The chat button there takes
-  the open drawing, file or note along.
-
-- **How work ships is two choices, Merge and Release**, on the page **Shipping** of the
-  settings of the workspace. The first time, the Shipping page suggests what fits your
-  repository, and you can change it before you take it.
-
-- **Analytics begins with what the money brought**: what was spent for how many tasks, and how
-  many of these were merged, wait, failed or were cancelled. The tasks that cost the most
-  without a result are named. Tokens, tables and times are under **Details**.
 
 ### Easier to see and to press
 
@@ -485,94 +491,6 @@ Before you update:
 
 - **The terminal changes its size with a finger**, and with the arrow keys once its edge has the
   focus. A finger can also move it to another side.
-
-### Agents and workflows
-
-- **A workflow is a list of its steps**, from the task to you. Until now it was called a fleet.
-  **+** puts an agent in between two steps, and a press on a step shows what you can set, such
-  as whether it also gets the answers of the agents before it. On a computer a drawing above
-  shows the same. **Try** starts a task with the workflow and shows on the drawing how each
-  agent does, with its time and cost. The page lists the tasks that it has worked on. Most
-  tasks from before the update are not among them.
-
-- **An agent can check the work and send it back** to an earlier one, up to 10 times. The new
-  workflow **Implement and check** does that: a second agent tests the work and sends it back until
-  it holds, at most 3 times. After that the task waits for you.
-
-- **A new agent begins with a template**, such as **Reviewer**, **Bug hunter** or **Docs
-  writer**, or with a sentence about what it should be good at. An agent then writes the name,
-  the description and the instructions, and you change what you want before you save it.
-
-- **One agent can work on a task alone.** The field **Workflow** of tasks, routines and entries of
-  the schedule offers the workflows and, below them, each agent.
-
-- **A workspace has a workflow for its new tasks.** Choose **Default** in the menu of a
-  workflow. A task in the backlog can be given another one with **Edit**.
-
-- **A task with several agents shows the drawing on its page**, and its timeline names the agent of
-  each turn.
-
-- **The page Agents begins with who has the work**: the workflow that takes new tasks, and
-  beside each agent the task that it works on now. The other workflows and all agents are rows
-  below, each with how its last run ended. An agent can have an icon.
-
-- **What the drawing shows is what runs.** In a fixed order, every agent gets the task and the
-  answers of all agents before it, unless you limit that. Until now it got only the task, or one
-  answer in its place. When the work comes back to an agent, it remembers what was said; on Codex it
-  is told again, and **Testing** always looks afresh. Each works on the model that you chose for it.
-  **Implement** has one agent, because that is what it always ran.
-
-- **Workflows in which agents share out the work run like all others**, with your sign-in and the
-  model of each agent. They needed an API key for Claude, ran on one model, and had no web search.
-  What they do waits for your review, where it was merged at once. It has steps and a summary, can
-  be tested, and goes on when you write to it. The agents work one after the other, as before.
-
-- **An agent that only reads the files is started so that it does not change them.** Until now it
-  could. This is no lock: on Claude it can still change a file with a command. Agents that you
-  made in the console of v0.7.0 or v0.8.0 change files as before. If an older one is meant to
-  write, choose **Read and write** under **File access**.
-
-- Title, Oversight and Commit message are no longer steps of a workflow. In a fixed order they did
-  nothing. Where agents share out the work, they no longer take part. Your files stay as they
-  are; such a step in them is not read.
-
-- The drawing arranges itself, so agents can no longer be dragged. A phone has only the list.
-
-### The first minutes
-
-- **The first time, Wallfacer opens on the chat**, and later on the page that you left. An
-  empty chat has ways to begin that fit your project: **Explain this project** until the
-  first chat, **Find a bug**, **What should I do next?**, **Review my changes** when some
-  are not committed, or **Start a new project** in an empty folder. One press sends the
-  question. They are also commands: `/explain`, `/find-bug`, `/next`, `/review`, `/begin`.
-
-- **An answer proposes tasks.** **Start** below the answer makes the task and starts it. The
-  line then shows how far it is and opens the task. The agent of the chat knows what became
-  of its tasks.
-
-- If you start Wallfacer in a git repository, the first page offers that folder.
-
-- **`/` in the field of a task offers texts that are ready**: `/fix`, `/test`, `/simplify`,
-  `/update`, `/docs` and `/speed` for a new task, and `/test`, `/explain`, `/smaller` and
-  `/undo` for an answer. The text is put into the field, and you write over the part that is
-  selected.
-
-- **`/condense`**, in a chat or in the field of a new task, writes what is worth keeping of
-  archived specs into `specs/ideas.md` and deletes their files. In a chat, **Undo the
-  changes** brings them back.
-
-### Projects
-
-- **A workspace can have projects**, one for each goal. The board, the plan, the chat and the
-  notes show one of them or all. **New project…** is in the menu of workspaces. If you make
-  none, nothing changes.
-
-- **The agents of a project know what belongs to it**: what should come out of it, its tasks,
-  specs and notes. Of the other projects they read only which tasks are open. They can still
-  write to these, and are told when both change the same file.
-
-- What comes from a chat, a note, a spec or a routine is in the same project. A task, a chat, a
-  note or a spec can be moved to another one, where it is open.
 
 ### A plainer console
 
@@ -635,118 +553,6 @@ Before you update:
 - What a chat has cost stands in its heading, and no longer below each answer.
 
 - The lower parts of letters such as g and y are no longer cut off in titles and on buttons.
-
-### Specs
-
-- **Specs no longer need a folder in your repository.** In a repository without `specs/`, they are
-  in the app: planning leaves no files and no commits there. **Move…** in the
-  settings of the workspace commits them to the folder that you choose. A repository that has
-  `specs/` stays as it is, and one that keeps such texts elsewhere, in `docs/specs` for example,
-  can use that folder.
-
-- **What a chat changed in specs that are in the app can be undone**, and a backup has them. Comments
-  on them stay on your computer. When you delete a workspace, those that no other workspace has are
-  deleted too; Wallfacer asks first and says how many.
-
-- **`/dispatch`, `/status` and `/validate` in a chat work at once**, cost nothing, and link to the new
-  task. An agent was asked to do it, and it often could not.
-
-- **`/wrapup` completes the spec.** An agent writes what came of it, Wallfacer sets the status and the
-  row in `specs/README.md`, and **Undo the changes** takes back all of it.
-
-- **`/create` puts a new spec where your open specs are**, in any folder of the workspace, and
-  names it after the first sentence of what you write. The whole text became its title and the
-  name of its file.
-
-- **New spec asks what should be built.** You no longer see or type a command for it, the spec
-  opens beside the chat, and it is **Drafted** once the agent has written its text.
-
-- **`/` in a chat offers only the commands that fit the spec.** A complete spec can be opened
-  again as a draft on its page.
-
-- Over a spec, the chat window opens with the last chat about this spec. A message that you have
-  begun stays about the spec that you began it for.
-
-- **A spec that depends on a file that does not exist is not dispatched**, and you see which one.
-  Its task started without waiting.
-
-- **Wallfacer no longer creates `specs/README.md`.** If you have one, it is kept up to date.
-
-- A task from a spec has the title of the spec, and no longer the tags `spec-dispatched` and the
-  name of its folder.
-
-- **The critical path of the map has only open work.** It counted what is complete, done, cancelled
-  or archived too, so the longest chain could be one that nobody waits for.
-
-- **Links to a spec still lead to it after you archive it** or bring it back, in every Markdown
-  file of the repository, and the list of specs in `specs/README.md` says its new status. They
-  led nowhere, and the list kept the old status.
-
-- **A button that changes a spec commits only that change**, and pushes it where the workspace
-  pushes its work. What you had edited yourself went into the same commit.
-
-- Archived specs are found with the status **Archived**. The switch for them is gone. A
-  validated spec can be archived too, without marking it as stale first.
-
-### Schedule
-
-- **The week is in sight as a whole.** It scrolls neither sideways nor up and down inside its
-  frame. It has the hours from 8:00 to 20:00, or more when something is earlier or later, and
-  they share the height of the window. The names of whole days no longer push the columns
-  apart. An event opens beside the place that you pressed, over the week, and no day moves or
-  shrinks for it.
-
-- **On a phone the schedule is an agenda first**, with the start and the full name of each
-  event, and above it what waits for you. The week shows its seven days in one line and the
-  chosen one below. An open event is a sheet at the foot, where **Join** and **Note** come
-  first.
-
-- **A new event is a title, a time and one line**, in which each option shows its value. **+**
-  adds a location and a description.
-
-- **The week shows every run of a routine**, as a small icon at the edge of its day. It showed
-  only the next one, which the agenda still does.
-
-- **Show more** in the agenda goes on with the next day that has something. The button
-  **Show two more weeks** did nothing that could be seen when those weeks were empty. At the
-  end the agenda says until when nothing else is planned.
-
-- **A new event keeps its length when you move its start.** An end before the start became one on
-  the next day, and nothing showed it. After you save, the page goes to the day of the new event
-  and opens it there.
-
-- **The list of routines says what the last run brought**, and a press on it opens the task. A
-  routine shows its last runs in its window. A new routine is written in the window of a new
-  task, with **Repeat** chosen, and the list offers examples while it is empty.
-
-- **An event shows the task that it started**, and the task links to the event.
-
-- An event of the agenda opens beside its row, and the list stays where it is.
-
-- To close a new entry in which nothing was written no longer asks whether to discard it.
-
-- The line of the present time no longer crosses out the title of an event.
-
-- A reminder says how soon the event is, such as "In 10 minutes", without a time in another format
-  than the page.
-
-### Search
-
-- **`Cmd+K` says why a task waits**, for each that waits for you, and how long the others have
-  been running.
-
-- What has your words comes first. Up to three letters are found only where a word begins, so
-  "re" no longer finds "there".
-
-- `Cmd+K` finds notes and events as well: notes by their title, people and text, events
-  by their title, place and people. An event opens in its week.
-
-- It finds agents and workflows, by their name and by what they are for.
-
-- Enter runs the command whose name you typed. The documentation comes last, and what it finds
-  there is plain text, without Markdown.
-
-- A file that was just made is found at once, also with **@**.
 
 ### Backup
 
