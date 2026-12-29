@@ -81,10 +81,10 @@ func keyOf(dir string, args []string, given ...string) string {
 // in the same repository, given the same.
 func ask(ctx context.Context, dir string, args []string, given ...string) (answer string, asked bool, err error) {
 	key := keyOf(dir, args, given...)
-	if known, ok := remembered(key); ok {
+	keeps := isFinal(dir) // before git looks, in case that more is fetched meanwhile
+	if known, ok := remembered(key); ok && keeps {
 		return known, false, nil
 	}
-	whole := hasWholeHistory(dir) // before git looks, in case that more is fetched meanwhile
 	out, err := cmdexec.Git(dir, args...).WithContext(ctx).OutputBytes()
 	if gitrun.SaidNo(ctx, err) {
 		out, err = nil, nil
@@ -92,7 +92,7 @@ func ask(ctx context.Context, dir string, args []string, given ...string) (answe
 	if err != nil {
 		return "", true, err
 	}
-	if whole {
+	if keeps {
 		remember(key, string(out))
 	}
 	return string(out), true, nil
@@ -131,13 +131,13 @@ func forget(key string) {
 	}
 }
 
-// hasWholeHistory reports whether the history in a repository cannot become longer at its
-// beginning. In one that was cloned with a limit a commit can get its parents later.
-func hasWholeHistory(dir string) bool {
+// isFinal reports whether git reads the commits of a repository as they are for good. In one that was
+// cloned with a limit a commit can get its parents later, and a person can have git read another one
+// in the place of a commit.
+func isFinal(dir string) bool {
 	repo, ok := gitfolder.Beside(dir)
-	if !ok {
-		return false
-	}
-	_, err := os.Stat(filepath.Join(repo.Common, "shallow"))
-	return errors.Is(err, fs.ErrNotExist)
+	return ok && !slices.ContainsFunc([]string{"shallow", "info/grafts", "refs/replace"}, func(name string) bool {
+		_, err := os.Stat(filepath.Join(repo.Common, name))
+		return !errors.Is(err, fs.ErrNotExist)
+	})
 }
