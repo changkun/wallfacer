@@ -96,12 +96,14 @@ it('says how to get the program, and why a path is not taken', async () => {
 });
 
 it('saves a service, and never shows its key', async () => {
-  const { server } = await open({ by: 'service' });
+  const { server } = await open({ by: 'service', problem: 'no_address' });
+  expect(document.body.textContent).not.toMatch(/Test|Transcription is off/);
   await fill(field('API base URL'), ' https://speech.example.com ');
   await fill(field('Model'), 'm');
   await fill(field('API key'), 'sk-1');
   await press('Save');
   expect(server.sent('PUT /api/speech/service')).toEqual([{ address: 'https://speech.example.com', model: 'm', key: 'sk-1' }]);
+  expect((control('Record') as HTMLButtonElement).disabled).toBe(false);
   expect(textIn(field('API key'))).toBe('');
   expect(field('API key').getAttribute('placeholder')).toBe('Saved');
   await fill(field('Model'), 'm2');

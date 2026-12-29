@@ -54,7 +54,7 @@ async function choose(by: SpeechBy) {
       </SettingsCard>
       <SpeechProgram v-if="now.by === 'program'" :program="now.program" :save="save" />
       <SpeechService v-if="now.by === 'service'" :service="now.service" :changed="changed" />
-      <SpeechTry v-if="now.by !== 'nobody'" :problem="now.problem" />
+      <SpeechTry v-if="now.by !== 'nobody' && now.problem !== 'no_address'" :problem="now.problem" />
 
       <SettingsCard title="Recordings">
         <div class="row">

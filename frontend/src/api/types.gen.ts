@@ -3877,7 +3877,7 @@ export interface SpeechModel {
 }
 
 /** A Problem is why nothing was written down. */
-export type SpeechProblem = 'failed' | 'limited' | 'no_model' | 'no_program' | 'nobody' | 'not_there' | 'refused' | 'silent' | 'too_long' | 'unfit' | 'unreachable';
+export type SpeechProblem = 'failed' | 'limited' | 'no_address' | 'no_model' | 'no_program' | 'nobody' | 'not_there' | 'refused' | 'silent' | 'too_long' | 'unfit' | 'unreachable';
 
 /** speechProgram is whisper-cli on this computer. */
 export interface SpeechProgram {
