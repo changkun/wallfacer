@@ -64,6 +64,7 @@ before you merge it.
 | **Send to the agent**, **Continue in a task**, **Fix it** in Shipping | **Fix** |
 | **In progress** on a task | **Running**; the column keeps its name |
 | Fleet, harness | Workflow, model |
+| Settings › Appearance | Settings › **General** |
 | Mission Control | **Map**, in the menu **View** of Plan |
 | Artifacts | **Pages**, in Files |
 | **Write up** in Notes | **Summarize** |
@@ -133,12 +134,12 @@ before you merge it.
   steps and costs work with every account, and `wallfacer doctor` lists what is missing for
   each account.
 
-- **Settings › Models takes the place of Harness.** It has a model for work, one for reviews
-  and one for titles, and a row for each account with **Sign in**, **Test** and the fields for
-  a key.
+- **Settings › Models takes the place of Harness.** It has the default model, and a row for
+  each account with **Sign in**, **Test** and the fields for a key. Other models for reviews
+  and titles are set in `~/.wallfacer/.env`, and shown here once they are.
 
 - **Titles, summaries and commit messages cost much less.** They run on the small model of your
-  account, unless you choose another one.
+  account, unless you set another one.
 
 - **A sign-in lasts.** **Sign in** starts Claude Code or Codex, which keep it and renew it.
   Until now it ended within hours.
@@ -423,7 +424,7 @@ before you merge it.
   pages and the files that tasks changed last. Files and folders can be made, renamed and
   deleted there.
 
-- **When a task changes a file that you are writing in, it is named** beside **Compare**.
+- **When a task changes a file that you are writing in, the page names that task.**
 
 - **Artifacts are called Pages and are part of Files.** Wallfacer keeps new ones for each
   workspace, so they are no files of your repository. Those in a folder `artifacts` still open,
@@ -471,18 +472,21 @@ before you merge it.
 
 ### Settings
 
-- **The pages of Settings are a list at the side**, with those of the workspace in a group with
-  its name. **Connections** has GitHub, Linear and the calendars, and **This computer** the
-  storage, the backup and the version.
+- **The settings of a workspace are pages of Settings**, in a group with its name that also has
+  **Analytics**. **Connections** has GitHub, Linear and the calendars, and **This computer**
+  the storage, the backup and the version.
 
-- **Analytics is a page of Settings** and shows what became of the tasks and what they cost.
+- **What nearly nobody changes is shown only where it was changed.** **Tests at the same
+  time**, **Turns without you** and **Agents know the notes** are set in
+  [`workspaces.json`](https://github.com/changkun/wallfacer/blob/main/docs/guide/workspaces.md#in-the-file),
+  and **Keep the sound** in `recording.json`.
 
 - **Notifications come from your browser**, and a press opens the task. While you are away they
   can go to your own **Slack**; connect it under **Settings › Notifications**.
 
-- **The computer stays awake while Wallfacer runs.** The screen can still turn off, and a
-  laptop that you close still sleeps. Switch it off under **Prevent sleep** in **Settings ›
-  Execution**, or with `WALLFACER_KEEP_AWAKE=false` in `~/.wallfacer/.env`.
+- **The computer stays awake while Wallfacer runs.** A laptop that you close still sleeps.
+  Switch it off with **Prevent sleep** in **Settings › Execution**, or with
+  `WALLFACER_KEEP_AWAKE=false` in `~/.wallfacer/.env`.
 
 - **Wallfacer shows when there is a newer version**, with the command that installs it. For
   this it asks GitHub once a day and sends nothing about you.
@@ -676,10 +680,10 @@ These fields have changed:
 | List of notes | `title` | `name` |
 | State of a workspace | `on_github` | `github` |
 | State of a workspace | `payload_limits` | Nothing |
-| `/api/config` | `default_model`, `default_sandbox`, `sandboxes` and the other fields about harnesses | `model`, `small_model`, `models` |
+| `/api/config` | `default_model`, `default_sandbox`, `sandboxes` and the other fields about harnesses | `model`, `models` |
 | `/api/config` | `review_supported` | `debate_supported` |
 | `/api/env` | `default_model`, `title_model`, `codex_default_model`, `codex_title_model`, `default_sandbox`, `sandbox_by_activity` | `model`, `review_model`, `small_model` |
-| `/api/env` | `max_test_parallel_tasks` | `max_checks` |
+| `/api/env` | `max_test_parallel_tasks` | `max_checks`, which is absent while it is the default; 0 resets it |
 | `/api/env` | `review_forks`, `review_rounds`, `review_cost_cap`, `oversight_interval`, `archived_tasks_per_page` | Nothing |
 | `POST /api/env/test` | `sandbox` | `account` |
 | `…/git/open-folder` | `path` | `workspace` |
