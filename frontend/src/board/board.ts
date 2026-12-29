@@ -5,8 +5,10 @@ import { computed, ref, watch } from 'vue';
 import { steady } from '../lib/steady';
 import { getStored, removeStored } from '../lib/storage';
 import { useMedia } from '../lib/useSize';
+import { modelOfTask } from '../models/models';
 import { ALL, useProjectsStore } from '../projects/projects';
 import { call } from '../stores/call';
+import { useConfigStore } from '../stores/config';
 import { useTaskStore } from '../stores/tasks';
 import { EVERYBODY, isOf, whoseChoices } from '../team/board';
 import { useTeamStore } from '../team/team';
@@ -14,11 +16,13 @@ import { useDisplay } from '../stores/display';
 import { useAction } from '../ui/action';
 import type { Column } from '../ui/groups';
 import { orderAfter, type ColumnId } from './columns';
+import { differ } from './facts';
 import { ONE_COLUMN } from './folding';
 import { ordered } from './order';
 import { cardsOf, columnOf, found, onTeam, type Placed } from './placed';
+import { labelTag } from './tagBadge';
 import { parseFilter, tagFilter } from './taskFilter';
-import { SAYS, STANDARD, VALUES, type BoardView, type Property } from './view';
+import { STANDARD, VALUES, type BoardView, type GroupBy } from './view';
 
 // The person can go on with their own, so these come first.
 const byPlace = (a: Placed, b: Placed) => Number(!!a.team) - Number(!!b.team) || a.place - b.place || a.made - b.made;
@@ -33,6 +37,7 @@ export const useBoardStore = defineStore('board', () => {
   const tasks = useTaskStore();
   const team = useTeamStore();
   const projects = useProjectsStore();
+  const config = useConfigStore();
   const view = computed(() => team.board?.view);
 
   const filter = ref('');
@@ -57,11 +62,8 @@ export const useBoardStore = defineStore('board', () => {
   const onPhone = useMedia(ONE_COLUMN);
   // What a person wants of the board on a phone is known, so nothing of it is a choice there.
   const shownAs = computed(() => (onPhone.value ? STANDARD : chosen.value));
-  /** Whether a card says something: there is room for it, and the head of its group does not say it already. */
-  function shows(what: Property): boolean {
-    const { layout, group, lanes, cards } = shownAs.value;
-    return SAYS[layout === 'list' ? 'small' : cards].includes(what) && what !== (layout === 'lanes' ? lanes : group);
-  }
+  /** A line has no room for more. */
+  const large = computed(() => shownAs.value.cards === 'large' && shownAs.value.layout !== 'list');
   // The order of the backlog was a choice of its own before there were others.
   if (getStored(EARLIER_ORDER) === 'impact') change({ order: 'impact' });
   removeStored(EARLIER_ORDER);
@@ -105,6 +107,18 @@ export const useBoardStore = defineStore('board', () => {
 
   /** All that the board can show, whatever the filter leaves. */
   const cards = computed(() => Object.values(columns.value).flatMap((c) => c.all));
+
+  /** Whether the head over a card says something of it. */
+  const inHead = (what: GroupBy) => what === (shownAs.value.layout === 'lanes' ? shownAs.value.lanes : shownAs.value.group);
+  // Every card asks for it, so it is worked out once.
+  const several = steady(() => ({
+    model: differ(cards.value.flatMap((c) => c.task ?? []), (t) => modelOfTask(config.server, t)),
+    project: differ(cards.value, (c) => (c.task ?? c.team).project ?? ''),
+    tags: cards.value.length > 1 ? cards.value[0].tags.filter((tag) => cards.value.every((c) => c.tags.includes(tag))) : [],
+  }));
+  /** Whether a card says something: it tells the cards of the board apart, and its head does not say it already. */
+  const tells = (what: 'model' | 'project' | 'person') => (what === 'person' ? !!view.value : several.value[what]) && !inHead(what);
+  const tellsTag = (tag: string, of: readonly string[]) => !several.value.tags.includes(tag) && !(inHead('tag') && tag === labelTag(of));
 
   const moving = useAction(async (_id: string, move: () => Promise<unknown>) => {
     try {
@@ -162,5 +176,5 @@ export const useBoardStore = defineStore('board', () => {
     filter.value = tagFilter(tag);
   }
 
-  return { filter, asked, people, whose, filtered, showAll, onPhone, view: shownAs, shows, change, columns, hidden, cards, drop, canMoveUp, move, moveToTop, filterByTag };
+  return { filter, asked, people, whose, filtered, showAll, onPhone, view: shownAs, large, tells, tellsTag, change, columns, hidden, cards, drop, canMoveUp, move, moveToTop, filterByTag };
 });

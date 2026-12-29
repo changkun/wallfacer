@@ -17,11 +17,20 @@ const press = (name) => (page) => button(page, name).first().click();
 const opened = (name) => (page) => page.locator('summary').filter({ hasText: new RegExp(name.source.replace(/^\^/, '^\\s*')) }).first().click();
 /** For a button that a narrow screen does without. */
 const pressIfShown = (name) => async (page) => { if (await button(page, name).first().isVisible()) await press(name)(page); };
-/** Shows a column of the board on a phone. A wide board has them all, and a press on a name there folds one. */
+/** Opens a part of the board that is closed at first on a phone. In a wide window a press would fold it. */
 const inColumn = (name) => async (page) => {
-  const tab = page.locator('button.tab').filter({ hasText: name });
-  await button(page, new RegExp(`^${name}`)).first().waitFor();
-  if (await tab.isVisible()) await tab.click();
+  const head = button(page, new RegExp(`^${name}`)).first();
+  await head.waitFor();
+  if (await head.getAttribute('aria-expanded') === 'false') await head.click();
+};
+/** Does something with a task, from the menu of its card, or of the open task on a phone, whose cards have none. */
+const ofTask = (name, command) => async (page) => {
+  if (page.viewportSize().width > 768) await press(`More for “${name}”`)(page);
+  else {
+    await page.getByRole('link', { name }).first().click();
+    await page.getByRole('dialog').getByRole('button', { name: 'More actions' }).click();
+  }
+  await item(command)(page);
 };
 const chooseIn = (list, name) => async (page) => {
   await page.getByLabel(list, { exact: true }).last().click();
@@ -57,7 +66,8 @@ const more = (name) => (page) => press(page.viewportSize().width > 600 ? name : 
 
 /** Runs a routine, of which a notice tells. The chat window can lie over its button. */
 const notice = async (page) => {
-  await button(page, 'Run now').first().dispatchEvent('click');
+  await button(page, 'More for “Check the links of the docs”').dispatchEvent('click');
+  await item('Run')(page);
   await page.locator('[data-toast]').waitFor();
 };
 
@@ -652,17 +662,17 @@ export const SCENES = {
   'new-task-schedule': { at: '/board', open: steps(keys('n'), press(/^Schedule/), press('Date')) },
   'new-task-full': { at: '/board', open: steps(keys('n'), writeTask) },
   'new-task-several': { at: '/board', open: steps(keys('n'), describe('Show the hours of each day.\n\nWrite a test for the export.\n\nSay in the README how to go back to an earlier copy.')) },
-  'edit-task': { at: '/board', open: steps(press('More for “Report of the month”'), item('Edit')) },
+  'edit-task': { at: '/board', open: ofTask('Report of the month', 'Edit') },
   'new-task-team': { at: '/board', before: inTeam(null), open: steps(keys('n'), chooseAssignee) },
   'new-task-others': { at: '/board', before: inTeam(null), open: steps(keys('n'), chooseAssignee, (page) => page.getByRole('option', { name: /^Bo/ }).click(), (page) => page.getByRole('textbox', { name: 'Description' }).fill('The totals differ from the report by a cent. Round each line first.')) },
   'new-task-workflow': { at: '/board', open: steps(keys('n'), choose('Workflow')) },
   'new-task-files': { at: '/board', open: steps(keys('n'), describe('The export leaves out the last day. See the picture.'), attach) },
   'new-task-issues': { at: '/board', before: onGitHub, open: steps(keys('n'), adds('From issue', 'Issue…'), (page) => page.getByRole('option').first().waitFor()) },
   'new-task-issue': { at: '/board', before: onGitHub, open: steps(keys('n'), adds('From issue', 'Issue…'), (page) => page.getByRole('option', { name: /#41/ }).click(), (page) => page.getByRole('link', { name: /^#41/ }).waitFor()) },
-  trash: { at: '/board', open: tool('Trash') },
+  trash: { at: '/board', open: press('Trash') },
   archive: { at: '/board', open: steps(press(/^Archived/), (page) => button(page, /^Archived/).scrollIntoViewIfNeeded()) },
-  'card-menu': { at: '/board', open: press('More for “Report of the month”') },
-  'task-text-changed': { at: '/board', before: hasOtherText, open: steps(press('More for “Report of the month”'), item('Edit'), writeOver), refused: 409 },
+  'card-menu': { at: '/board', open: press('More for “Report of the month”'), wide: true },
+  'task-text-changed': { at: '/board', before: hasOtherText, open: steps(ofTask('Report of the month', 'Edit'), writeOver), refused: 409 },
   automation: { at: '/board', open: tool(/^Automation/) },
   'automation-issues': { at: '/board', before: everySwitch, open: tool(/^Automation/) },
   'automation-stopped': { at: '/board', before: rests, open: steps(tool(/^Automation/), (page) => page.getByText('Stopped by an error').click()) },
@@ -919,7 +929,7 @@ export const SCENES = {
   'search-actions': { at: '/board', open: steps(search, keys('Alt+Enter')) },
   shortcuts: { at: '/board', open: keys('?') },
   'chat-window': { at: '/board', open: press('Chat'), wide: true },
-  notice: { at: '/board', before: (page) => page.route('**/routines/*/trigger', (route) => route.fulfill({ json: {} })), open: steps(pressIfShown('Chat'), notice) },
+  notice: { at: '/schedule?tab=routines', before: (page) => page.route('**/routines/*/trigger', (route) => route.fulfill({ json: {} })), open: steps(pressIfShown('Chat'), notice) },
   terminal: { at: '/board', open: tool('Terminal'), settle: 800, foreign: '.xterm' },
   workspaces: { at: '/board', open: press(/^Workspace:/), wide: true },
   'workspaces-of-two': { at: '/board', before: inTwo, open: press(/^Workspace:/), wide: true },
@@ -950,7 +960,7 @@ export const SCENES = {
   'workspace-linear-teams': { at: '/settings?tab=linear-teams', before: onGitHub },
   'board-hooks-after': { at: '/board', before: afterMerging, open: steps(inColumn('Done'), (page) => page.getByText('Deploy failed').first().waitFor()) },
   'task-hooks-after': { at: task(TASK.signIn), before: afterMerging, open: (page) => page.getByText('Deploy', { exact: true }).first().waitFor() },
-  'board-hooks-to-allow': { at: '/board', before: bringsHooks(), open: steps(inColumn('Waiting'), (page) => page.getByText('Hooks to allow').first().waitFor()) },
+  'board-hooks-to-allow': { at: '/board', before: bringsHooks(), open: (page) => page.getByText('Hooks to allow').first().waitFor() },
   'workspaces-path': {
     at: '/board', before: answers('**/api/workspaces', { folder_window: false }), wide: true,
     open: steps(press(/^Workspace:/), (page) => page.getByRole('combobox', { name: 'Search or enter a folder path' }).fill('~/projects/tally')),

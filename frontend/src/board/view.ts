@@ -4,8 +4,6 @@ import { valuesIn, type Values, type View } from '../lib/display';
 export type GroupBy = 'status' | 'project' | 'person' | 'tag' | 'model' | 'none';
 export type OrderBy = 'hand' | 'newest' | 'changed' | 'cost' | 'impact';
 export type Finished = 'all' | 'week' | 'none';
-/** What a card can say beside its title. */
-export type Property = 'model' | 'project' | 'tags' | 'person' | 'size' | 'time' | 'cost' | 'spec' | 'text' | 'notes';
 
 export interface BoardView extends View {
   layout: 'columns' | 'list' | 'lanes';
@@ -14,6 +12,7 @@ export interface BoardView extends View {
   /** What the lanes are, whose columns are the states. */
   lanes: GroupBy;
   order: OrderBy;
+  /** Large ones have the text, the spec, the cost and all notes too, see facts.ts. */
   cards: 'small' | 'large';
   finished: Finished;
 }
@@ -29,6 +28,3 @@ export const FINISHED: Record<Finished, string> = { all: 'All', week: 'Week', no
 export const VALUES: Values<BoardView> = {
   layout: valuesIn(LAYOUTS), group: valuesIn(GROUPS), lanes: valuesIn(GROUPS), order: valuesIn(ORDERS), cards: valuesIn(CARDS), finished: valuesIn(FINISHED),
 };
-
-const SMALL: Property[] = ['model', 'project', 'tags', 'person', 'size', 'time'];
-export const SAYS: Record<BoardView['cards'], Property[]> = { small: SMALL, large: [...SMALL, 'cost', 'spec', 'text', 'notes'] };
