@@ -22,9 +22,9 @@ func TestShipping_BelongsToOneOrganization(t *testing.T) {
 				t.Errorf("%s ships %+v, %v, want %+v", slug, got, said, want)
 			}
 		}
-		first := shipchoice.Suggested{Shipping: shipchoice.Shipping{Land: shipchoice.LandPush, Release: shipchoice.ReleaseTag, Command: "make release V={version}"}}
+		first := shipchoice.Suggested{Land: shipchoice.LandPush, Release: shipchoice.ReleaseTag, Command: "make release V={version}"}
 		ok(t, d.SetShipping(t.Context(), ada.ID, slug, &first))
-		second := shipchoice.Suggested{Shipping: shipchoice.Shipping{Land: shipchoice.LandPullAuto, Release: shipchoice.ReleaseLanding}, Check: "make check"}
+		second := shipchoice.Suggested{Land: shipchoice.LandPullAuto, Release: shipchoice.ReleaseLanding, Check: "make check"}
 		ok(t, d.SetShipping(t.Context(), ada.ID, slug, &second))
 		ok(t, d.RenameOrganization(t.Context(), ada.ID, slug, "Another Name"))
 		reads(bob.ID, slug, second)

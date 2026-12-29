@@ -382,7 +382,7 @@ func TestShippingProposals_OfTheOrganization(t *testing.T) {
 			wantReply(t, a.do(http.MethodPut, "/api/workspaces/"+a.ws, `{"`+what+`":`+s+`}`), http.StatusOK, `"`+what+`":`+s)
 		}
 		const none = `{"proposals":[]}`
-		way := shipchoice.Suggested{Shipping: shipchoice.Shipping{Land: shipchoice.LandPull, Release: shipchoice.ReleaseTag, Command: "make release V={version}"}}
+		way := shipchoice.Suggested{Land: shipchoice.LandPull, Release: shipchoice.ReleaseTag, Command: "make release V={version}"}
 		others.ships = func(context.Context) (shipchoice.Suggested, bool, error) { return way, true, nil }
 		proposals(`{"proposals":[],"undecided":true}`) // the organization does not see this workspace
 		a.show(t, "true")

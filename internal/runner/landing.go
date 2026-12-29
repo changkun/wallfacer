@@ -412,8 +412,6 @@ func (l *landing) bring(task *store.Task, parts []*part) error {
 	return nil
 }
 
-func (l *landing) shipping(p *part) shipchoice.Shipping { return l.r.shippingFor(l.home, p.folder) }
-
 // hooks returns what runs before the work of a part is published.
 func (l *landing) hooks(p *part) []hooks.Hook {
 	return l.r.choicesOf(l.home).HooksAt(p.folder, hooks.Landing)
