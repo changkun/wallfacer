@@ -201,6 +201,20 @@ describe('writing a message', () => {
     expect(document.querySelector('nav')!.textContent).toContain('New spec: Limits for each person');
   });
 
+  it('makes the chat one about the new spec, which it does not name twice', async () => {
+    serveChats([aChat('a')], {
+      'GET /specs/tree': specTree(aSpec('specs/limits.md', { title: 'Limits' })),
+      'GET /agent/messages': [message('user', '/create Limits', { focused_spec: 'specs/limits.md' })],
+    });
+    await page();
+    await write('/create Limits');
+    await press('Send');
+    expect(useChatStore().kept('a').spec).toBe('specs/limits.md');
+    expect(log()).toContain('New spec: Limits');
+    expect(log()).not.toContain('Context');
+    expect(attached()).toEqual(['Limits']);
+  });
+
   it('has its label again when it was refused', async () => {
     serveChats([aChat('a')], { 'POST /agent/messages': new Refusal(500, 'The disk is full.') });
     await page();

@@ -25,7 +25,7 @@ import AnswerView from './AnswerView.vue';
 import ChatComposer from './ChatComposer.vue';
 import { useChatStore } from './chats';
 import ChatStart from './ChatStart.vue';
-import { useCommands } from './commands';
+import { isNewSpec, useCommands } from './commands';
 import { entriesOf, lastChange, type Entry } from './entries';
 import { useChatPrefs } from './prefs';
 import { proposes, useProposed } from './proposals';
@@ -120,7 +120,7 @@ defineExpose({ focus: () => composer.value?.focus() });
               {{ entry.text }} <RouterLink v-if="entry.tasks.length" class="link" :to="newTasks(entry.tasks).to">{{ newTasks(entry.tasks).label }}</RouterLink>
             </p>
             <div v-else-if="entry.who === 'person'" class="talk__said">
-              <span v-if="entry.spec" class="talk__about">Context: {{ nameOf(entry.spec) }}</span>
+              <span v-if="entry.spec && !isNewSpec(entry.text)" class="talk__about">Context: {{ nameOf(entry.spec) }}</span>
               <MarkdownText v-if="entry.text" typed class="talk__message" :title="dateTime(entry.at, now)" :text="commands.said(entry.text)" />
               <FileList class="talk__files" label="Attachments" :files="filesOf(chatFiles(chat), entry.files)" />
             </div>

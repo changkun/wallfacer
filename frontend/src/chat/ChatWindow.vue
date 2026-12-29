@@ -26,7 +26,7 @@ const prefs = useChatPrefs();
 const toasts = useToastStore();
 const chatWindow = useChatWindowStore();
 const { style, drag, movable } = useWindowFrame();
-const { key, choose, forSaying } = useWindowChat();
+const { key, choose, onOpened, forSaying } = useWindowChat();
 const visible = computed(() => chatWindow.open && !chatWindow.pageHasChat);
 
 // Opened by a press or a key, the window takes the focus and gives it back.
@@ -49,8 +49,15 @@ function onEscape(e: KeyboardEvent) {
   chatWindow.show(false);
 }
 
-// Another screen has something to say. Which chat it belongs in is known once the list is there.
-watch([() => chatWindow.outbox.length, () => !!chats.list.data.value || !!chats.list.error.value], async ([waiting, ready]) => {
+// Which chat belongs to what is known once the list is there.
+const listed = computed(() => !!chats.list.data.value || !!chats.list.error.value);
+watch([() => chatWindow.opened, listed], ([opened, ready]) => {
+  if (!opened || !ready) return;
+  chatWindow.opened = false;
+  onOpened();
+}, { immediate: true });
+// Another screen has something to say.
+watch([() => chatWindow.outbox.length, listed], async ([waiting, ready]) => {
   if (!waiting || !ready) return;
   for (const text of chatWindow.outbox.splice(0)) {
     const { key: to, spec } = forSaying();

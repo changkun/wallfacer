@@ -3,7 +3,7 @@
 In a chat you talk with an agent that reads the code of the workspace, answers questions, writes specs and takes them through their life. The same chats are in three places:
 
 - the **Chat** page, with the list of all chats of the workspace;
-- the **chat window** over every other page: the chat button in the bar or the key `c` opens and closes it;
+- the **chat window** over every other page: the chat button in the bar or the key `c` opens and closes it. Over a spec it opens with the last chat about this spec, or a new one;
 - the start page of [Plan](plan.md), while the workspace has no specs.
 
 A chat goes on when you leave the page, and every place shows the same messages.
@@ -55,7 +55,7 @@ The agent gets the text in Markdown, exactly as it was typed. Tasks, replies, co
 
 What the message is about stands below the text. When nothing is there, it is the workspace as a whole.
 
-- **A spec**: the commands work on it. On Plan it is the spec that is open there, or selected in the map; elsewhere it is the one the chat was about last. To choose another one, press the paper clip and **Spec…**.
+- **A spec**: the commands work on it. On Plan it is the spec that is open there, or selected in the map; elsewhere it is the one the chat was about last. To choose another one, press the paper clip and **Spec…**. A message that you have begun stays about the same spec, also when you open another one.
 - **Prompt of a task**: a chat that belongs to a task. Open the prompt of a task on Plan and then the chat window; the chat is made with your first message. The agent can answer a question about the prompt, and the prompt changes only when the agent proposes a new one.
 
 A chat about the prompt of a task cannot be about a spec as well.

@@ -1,7 +1,7 @@
 // What a message is about: a spec, the prompt of a task, or the workspace as a
 // whole. On Plan it is what has the focus there; in
-// other places it is what the chat was about last. The person can choose
-// another spec, and always sees which one it is.
+// other places it is what the chat was about last. A message that is begun stays about
+// the same. The person can choose another spec, and always sees which one it is.
 import { defineStore } from 'pinia';
 import { computed, reactive, ref, watch, type ComputedRef } from 'vue';
 import { useRoute } from 'vue-router';
@@ -57,16 +57,26 @@ export function useWindowChat() {
     chats.choose(to);
   }
 
-  /** Shows the chat for what another screen wants said: the last one about the same spec, or a new one. */
+  /** Shows the chat about what the page has: the open one, else the last one about the same spec, else a new one. */
+  function showAbout(spec: string): string {
+    const about = newestFirst(chats.chats).filter((c) => c.mode !== 'task').map((c) => c.id);
+    const fit = spec ? about.filter((id) => (chats.kept(id).writtenFor ?? chats.kept(id).spec) === spec) : about;
+    const to = fit.includes(chats.open) ? chats.open : (spec && fit[0]) || NEW;
+    if (to !== chats.open) choose(to);
+    return to;
+  }
+  /** The person has opened the window, over what the page shows. */
+  function onOpened() {
+    choice.left = '';
+    if (key.value === chats.open && focus.spec.value) showAbout(focus.spec.value);
+  }
+  /** Shows the chat for what another screen wants said. */
   function forSaying(): { key: string; spec: string } {
     if (key.value !== chats.open) return { key: key.value, spec: '' };
     const spec = focus.spec.value;
-    const about = newestFirst(chats.chats).filter((c) => c.mode !== 'task');
-    const to = spec ? about.find((c) => chats.kept(c.id).spec === spec)?.id ?? NEW : about.some((c) => c.id === chats.open) ? chats.open : NEW;
-    if (to !== chats.open) choose(to);
-    return { key: to, spec };
+    return { key: showAbout(spec), spec };
   }
-  return { key, choose, forSaying };
+  return { key, choose, onOpened, forSaying };
 }
 
 export interface SpecChoice { /** Its path. */ key: string; name: string }
@@ -113,7 +123,8 @@ export function useAbout(key: () => string): About {
     if (taskId.value) return '';
     const chosen = choice.chosen.get(key());
     if (chosen !== undefined) return chosen;
-    const { spec: kept } = chats.kept(key());
+    const { spec: kept, writtenFor } = chats.kept(key());
+    if (writtenFor !== null) return writtenFor;
     const asked = chats.known(key())?.history.data.value?.findLast((m) => m.role === 'user');
     const last = asked && !chats.waiting(key()).length ? asked.focused_spec ?? '' : kept;
     // One that has been deleted since is not chosen by itself.

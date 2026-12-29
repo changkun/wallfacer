@@ -1,8 +1,9 @@
 import { beforeEach, describe, expect, it } from 'vitest';
 import { nextTick, ref } from 'vue';
-import { aChat, serveChats } from '../../tests/chat';
+import { aChat, serveChats, specTree } from '../../tests/chat';
 import { settingsWith } from '../../tests/models';
-import { alerts, control, field, fill, key, press, Refusal, settle, show, stores, textIn } from '../../tests/page';
+import { alerts, control, field, fill, key, press, Refusal, settle, show, stores, textIn, wordsOf } from '../../tests/page';
+import { aSpec } from '../../tests/specs';
 import { aTask } from '../../tests/task';
 import type { ChatSession } from '../api/types';
 import { useConfigStore } from '../stores/config';
@@ -114,6 +115,50 @@ describe('the chat window', () => {
     await settle();
     expect(server.posted()).toMatchObject([{ thread: 'b', message: '/break-down', focused_spec: 'specs/x.md' }]);
     expect(useChatStore().open).toBe('b');
+  });
+
+  it('shows the chat about the spec on the page when it is opened there', async () => {
+    serveChats([aChat('a', 'Rail'), aChat('b', 'Docs'), aChat('c', 'Older docs')]);
+    const { focusSpec } = useSpecStore();
+    const chats = useChatStore();
+    for (const id of ['b', 'c']) chats.keep(id, { spec: 'specs/x.md' });
+    const reopen = async () => {
+      const store = useChatWindowStore();
+      if (store.open) store.toggle();
+      store.toggle();
+      await settle();
+      return chats.open;
+    };
+    focusSpec('specs/x.md');
+    const { router } = await show(ChatWindow, { pinia, at: '/plan' });
+    expect(await reopen()).toBe('b');
+    // One about it that is open already stays, and one without a chat begins one.
+    chats.choose('c');
+    expect(await reopen()).toBe('c');
+    focusSpec('specs/y.md');
+    expect(await reopen()).toBe('new');
+    // On another page it is the chat that was open last.
+    chats.choose('a');
+    await router.push('/board');
+    expect(await reopen()).toBe('a');
+  });
+
+  it('keeps a message that is begun about what it was begun for', async () => {
+    const server = serveChats([aChat('a', 'Rail')], { 'GET /specs/tree': specTree(aSpec('specs/x.md', { title: 'Limits' }), aSpec('specs/y.md', { title: 'Export' })) });
+    const { focusSpec } = useSpecStore();
+    focusSpec('specs/x.md');
+    useChatWindowStore().show();
+    await show(ChatWindow, { pinia, at: '/plan' });
+    const about = () => wordsOf(document.querySelector('[aria-label="Attached"]')!);
+    expect(about()).toBe('Limits');
+    await fill(box(), 'Is this enough?');
+    focusSpec('specs/y.md');
+    await settle();
+    expect(about()).toBe('Limits');
+    expect(JSON.parse(localStorage.getItem('wallfacer-chat:a')!).writtenFor).toBe('specs/x.md');
+    await press('Send');
+    expect(server.posted()).toMatchObject([{ thread: 'a', focused_spec: 'specs/x.md' }]);
+    expect(about()).toBe('Export');
   });
 
   it('begins a chat for a spec that has none', async () => {

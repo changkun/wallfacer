@@ -44,6 +44,11 @@ const files = computed({
   get: () => chats.kept(props.chat).files,
   set: (to) => chats.keep(props.chat, { files: to }),
 });
+// What is written stays about the same, whatever the page shows meanwhile.
+const written = computed(() => !!message.value.trim() || files.value.length > 0);
+watch([() => props.chat, written], () => {
+  chats.keep(props.chat, { writtenFor: written.value ? about.spec.value : null });
+}, { immediate: true });
 const answering = computed(() => chats.isAnswering(props.chat));
 
 // --- What "/" and "@" offer ----------------------------------------------------
@@ -90,8 +95,9 @@ async function complete(key: string, message: Begun, attached: Subject | null) {
   }
 }
 const sending = useAction(async (key: string, said: string, given: AttachedFile[], attached: Subject | null = null) => {
-  const { spec } = about;
-  const out = { ...await complete(key, { text: said, files: given }, attached), model: prefs.model, spec: isNewSpec(said) ? '' : spec.value };
+  // Read now: with the field empty the next message is about what the page shows.
+  const spec = isNewSpec(said) ? '' : about.spec.value;
+  const out = { ...await complete(key, { text: said, files: given }, attached), model: prefs.model, spec };
   emit('sent');
   about.moved(key, await chats.send(key, out));
 }, { failed: 'The message was not sent.', inline: true, key: (key) => key });
