@@ -7,14 +7,14 @@ import (
 	"errors"
 	"os"
 	"path/filepath"
-	"sync"
+	"slices"
 	"testing"
 	"time"
 
 	"github.com/google/uuid"
 )
 
-func TestTaskCommitHistoryRoundTripAndConcurrentDeduplication(t *testing.T) {
+func TestTaskCommitHistoryRoundTrip(t *testing.T) {
 	s := newTestStore(t)
 	task, err := s.CreateTaskWithOptions(bg(), TaskCreateOptions{Prompt: "history"})
 	if err != nil {
@@ -24,32 +24,19 @@ func TestTaskCommitHistoryRoundTripAndConcurrentDeduplication(t *testing.T) {
 	if err != nil || initial == nil || len(initial) != 0 {
 		t.Fatal("empty history must be an empty array")
 	}
-	a := TaskCommit{Repository: "/repo-a", Hash: "123", Subject: "first", Patch: "+first", Turn: 1, Attempt: 1}
-	if err := s.AppendTaskCommits(task.ID, []TaskCommit{a}); err != nil {
-		t.Fatal(err)
+	a := TaskCommit{Repository: "/repo-a", Hash: "123", Subject: "first", Patch: "+first", Turn: 1, Attempt: 1, Landing: 2}
+	for _, commits := range [][]TaskCommit{{a, {Hash: "456"}}, {a}} {
+		if err := s.SaveTaskCommits(task.ID, commits); err != nil {
+			t.Fatal(err)
+		}
 	}
-	changed := a
-	changed.Turn = 9
-	changed.Patch = "wrong"
-	b := a
-	b.Repository = "/repo-b"
-	var wg sync.WaitGroup
-	for range 3 {
-		wg.Go(func() {
-			if err := s.AppendTaskCommits(task.ID, []TaskCommit{changed, b}); err != nil {
-				t.Error(err)
-			}
-		})
-	}
-	wg.Wait()
-	got, err := s.GetTaskCommits(task.ID)
-	if err != nil || len(got) != 2 || got[0].Patch != a.Patch || got[0].Turn != 1 {
-		t.Fatal("first observations were lost or repositories collapsed")
+	if got, err := s.GetTaskCommits(task.ID); err != nil || !slices.Equal(got, []TaskCommit{a}) {
+		t.Fatalf("read %+v, %v, want what was saved last", got, err)
 	}
 	if _, err := s.GetTaskCommits(uuid.New()); err == nil {
 		t.Fatal("missing task accepted")
 	}
-	if err := s.AppendTaskCommits(uuid.New(), []TaskCommit{a}); err == nil {
+	if err := s.SaveTaskCommits(uuid.New(), []TaskCommit{a}); err == nil {
 		t.Fatal("write for missing task accepted")
 	}
 }
@@ -77,18 +64,15 @@ func TestTaskCommitHistoryFailures(t *testing.T) {
 	}
 	base := s.backend
 	s.backend = failingHistoryBackend{StorageBackend: base}
-	if err := s.AppendTaskCommits(task.ID, []TaskCommit{{Hash: "123"}}); err == nil {
+	if err := s.SaveTaskCommits(task.ID, []TaskCommit{{Hash: "123"}}); err == nil {
 		t.Fatal("write failure ignored")
 	}
 	s.backend = failingHistoryBackend{StorageBackend: base, failRead: true}
 	if _, err := s.GetTaskCommits(task.ID); err == nil {
 		t.Fatal("read failure ignored")
 	}
-	if err := s.AppendTaskCommits(task.ID, []TaskCommit{{Hash: "123"}}); err == nil {
-		t.Fatal("update ignored read failure")
-	}
 	s.backend = base
-	if err := s.AppendTaskCommits(task.ID, []TaskCommit{{AuthoredAt: time.Date(10000, 1, 1, 0, 0, 0, 0, time.UTC)}}); err == nil {
+	if err := s.SaveTaskCommits(task.ID, []TaskCommit{{AuthoredAt: time.Date(10000, 1, 1, 0, 0, 0, 0, time.UTC)}}); err == nil {
 		t.Fatal("invalid date accepted")
 	}
 	path := filepath.Join(s.DataDir(), task.ID.String(), "commit-history.json")

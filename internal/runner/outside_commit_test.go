@@ -63,7 +63,7 @@ func TestEdge_CommitMergesTheWork(t *testing.T) {
 	if task.CommitHashes[repo] != head || task.BaseCommitHashes[repo] != base {
 		t.Errorf("stored hashes %v on %v, want %s on %s", task.CommitHashes, task.BaseCommitHashes, head, base)
 	}
-	if saved, err := b.store.GetTaskCommits(task.ID); err != nil || len(saved) != 1 || saved[0].Subject != "sum: add the operand" || !strings.Contains(saved[0].Patch, "+edit") {
+	if saved, err := b.store.GetTaskCommits(task.ID); err != nil || len(saved) != 1 || saved[0].Hash != head || saved[0].Subject != "sum: add the operand" || !strings.Contains(saved[0].Patch, "+edit") {
 		t.Errorf("stored commits = %+v, %v, want the one with its patch", saved, err)
 	}
 	if exists(wt) || git(t, repo, "branch", "--list", task.BranchName) != "" {

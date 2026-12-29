@@ -100,7 +100,7 @@ These types are in `internal/store/models.go` too, except where noted.
 |---|---|---|
 | `TurnUsageRecord` | `turn-usage.jsonl` | after each turn |
 | `TaskOversight` | `oversight.json`, `oversight-test.json` | when a summary is requested, ready or failed (its `Status` says which) |
-| `TaskCommit` (`commit_history.go`) | `commit-history.json` | when a commit is first seen, so that its patch survives a rebase or the removal of the working copy |
+| `TaskCommit` (`commit_history.go`) | `commit-history.json` | after each turn, and before the work reaches its target, so that the patches survive the removal of the working copy. A commit that a rebase or an amend has written anew takes the place of the earlier one |
 | `TaskSummary` | `summary.json` | when the task becomes done, before anybody hears of it |
 | `Tombstone` | `tombstone.json` | when the task is deleted |
 

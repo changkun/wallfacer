@@ -384,6 +384,9 @@ func (l *landing) bring(task *store.Task, parts []*part) error {
 	if err := l.canPublish(parts); err != nil {
 		return err
 	}
+	if err := l.r.captureTaskCommits(l.ctx, l.id, task.Turns); err != nil { // as the targets get them
+		return err
+	}
 	for _, p := range parts {
 		if err := l.step(store.StepPublish, constants.LandingStepTimeout, func(ctx context.Context) error {
 			return l.publish(ctx, p)

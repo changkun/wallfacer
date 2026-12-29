@@ -4327,9 +4327,8 @@ export interface TaskAbout {
 export type TaskAboutKind = 'error' | 'issue';
 
 /**
- * TaskCommit preserves a commit as first observed, before an agent amend,
- * task rebase, or snapshot cleanup can make its object unreachable.
- * Patches live in task blobs, never in the board's Task payload.
+ * TaskCommit is a commit of a task with its patch, which stays when the working copy and with
+ * it the commit itself is gone. Patches live in task blobs, never in the board's Task payload.
  */
 export interface TaskCommit {
   repository: string;
@@ -4338,6 +4337,8 @@ export interface TaskCommit {
   author: string;
   authored_at: string;
   attempt: number;
+  /** Landing is how often work of the task had landed before. */
+  landing?: number;
   turn: number;
   patch: string;
   patch_truncated?: boolean;
