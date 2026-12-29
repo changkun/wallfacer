@@ -2762,11 +2762,6 @@ export interface RecordChange {
   commits: number;
   /** the number of the pull request, or 0 */
   pull: number;
-  /**
-   * Kind is what the commits say they are: a feature when one of them is, or else what the
-   * last one says. Breaking is true when one of them says that others have to follow.
-   */
-  kind: string;
   breaking: boolean;
   /**
    * Entries has one record for each task in it, and is empty when nobody says who
@@ -3307,11 +3302,6 @@ export interface ShippedChange {
   commits: number;
   /** the number of the pull request, or 0 */
   pull: number;
-  /**
-   * Kind is what the commits say they are: a feature when one of them is, or else what the
-   * last one says. Breaking is true when one of them says that others have to follow.
-   */
-  kind: string;
   breaking: boolean;
   /**
    * Entries has one record for each task in it, and is empty when nobody says who
@@ -4868,7 +4858,6 @@ export interface Workspace {
   org: string;
   name: string;
   folders: string[];
-  dormant: boolean;
   max_parallel?: number;
   max_checks?: number;
   max_turns_alone?: number;
@@ -4879,8 +4868,6 @@ export interface Workspace {
   turns_alone: number;
   /** Workflow is the slug of the one that a new task runs when nothing else is said for it. */
   workflow: string;
-  /** when somebody went to it last, in RFC3339 */
-  opened_at?: string;
   /**
    * Shipping is how the work of all repositories gets to its users. ShippingOf
    * has the choices of those that differ, by folder.

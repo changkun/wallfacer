@@ -106,9 +106,8 @@ func TestWorkspaceRequest_OpenFolder(t *testing.T) {
 	}
 	type registry struct {
 		Workspaces []struct {
-			ID       string `json:"id"`
-			Name     string `json:"name"`
-			OpenedAt string `json:"opened_at"`
+			ID   string `json:"id"`
+			Name string `json:"name"`
 		} `json:"workspaces"`
 	}
 
@@ -142,10 +141,10 @@ func TestWorkspaceRequest_OpenFolder(t *testing.T) {
 	if len(list) != 3 {
 		t.Fatalf("workspaces = %+v, want the first, the project and another", list)
 	}
-	if got := list[0]; got.ID != first.ID || got.Name != "project" || got.OpenedAt == "" {
+	if got := list[0]; got.ID != first.ID || got.Name != "project" {
 		t.Errorf("first in the list = %+v, want the project that was opened last", got)
 	}
-	if got := list[2]; got.Name != "another" || got.OpenedAt != "" {
+	if got := list[2]; got.Name != "another" {
 		t.Errorf("last in the list = %+v, want the one that was never opened", got)
 	}
 }

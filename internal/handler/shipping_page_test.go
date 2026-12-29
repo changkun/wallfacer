@@ -550,7 +550,7 @@ func TestShippingChanges_AreGivenInParts(t *testing.T) {
 	if n := len(first.Changes); n != 100 || first.Changes[99].Title != "Read numbers" || first.Changes[99].Commits != 10 || first.Next != before {
 		t.Fatalf("the first part has %d changes, the last is %+v, and the next begins with %q", n, first.Changes[n-1], first.Next)
 	}
-	if c := first.Changes[0]; c.Kind != "fix" || c.Author != git(t, f.repo, "log", "-1", "--format=%an") || c.Commits != 1 {
+	if c := first.Changes[0]; c.Author != git(t, f.repo, "log", "-1", "--format=%an") || c.Commits != 1 {
 		t.Errorf("the newest change is %+v", c)
 	}
 	if rest := decode[shipping.MoreChanges](t, ask("", before)); len(rest.Changes) != 3 || rest.Changes[0].Commit != before || rest.Next != "" {

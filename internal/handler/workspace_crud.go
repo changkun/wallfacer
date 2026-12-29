@@ -152,7 +152,6 @@ type workspaceDTO struct {
 	Org           string   `json:"org"` // what its address names as the organization
 	Name          string   `json:"name"`
 	Folders       []string `json:"folders"`
-	Dormant       bool     `json:"dormant"`
 	MaxParallel   *int     `json:"max_parallel,omitzero"`
 	MaxChecks     *int     `json:"max_checks,omitzero"`
 	MaxTurnsAlone *int     `json:"max_turns_alone,omitzero"`
@@ -161,7 +160,6 @@ type workspaceDTO struct {
 	TurnsAlone int `json:"turns_alone"`
 	// Workflow is the slug of the one that a new task runs when nothing else is said for it.
 	Workflow string `json:"workflow"`
-	OpenedAt string `json:"opened_at,omitzero"` // when somebody went to it last, in RFC3339
 	// Shipping is how the work of all repositories gets to its users. ShippingOf
 	// has the choices of those that differ, by folder.
 	Shipping   shipchoice.Shipping            `json:"shipping"`
@@ -217,13 +215,11 @@ func (h *Handler) workspaceDTO(r *http.Request, ws workspace.Workspace) workspac
 		Org:           orgOf(h.caller(r)),
 		Name:          ws.Name,
 		Folders:       append([]string{}, ws.Folders...), // [] and not null for one without folders
-		Dormant:       ws.Dormant,
 		MaxParallel:   ws.MaxParallel,
 		MaxChecks:     ws.MaxChecks,
 		MaxTurnsAlone: ws.MaxTurnsAlone,
 		TurnsAlone:    ws.TurnsAlone(),
 		Workflow:      usual,
-		OpenedAt:      ws.OpenedAt,
 		Shipping:      ws.ShippingFor(""), // no folder has this name, so it has no choice of its own
 		ShippingOf:    of,
 		Hooks:         ws.Hooks,
