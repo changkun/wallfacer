@@ -104,3 +104,30 @@ func TestEdge_BehindTheRemote(t *testing.T) {
 		t.Errorf("the task has %d commits (%v), want its own", len(commits), err)
 	}
 }
+
+// TestEdge_WorkWhoseTargetIsGone has a person delete the branch that a task works for, while the
+// task still has something to do. Its agent goes on, its work can be tested, and its commits are
+// those since it has begun.
+func TestEdge_WorkWhoseTargetIsGone(t *testing.T) {
+	t.Parallel()
+	repo := runner.NewRepo(t)
+	git(t, repo, "switch", "-q", "-c", "feature")
+	b := newBench(t, []string{repo}, among(rule{Match: "make it better", Replies: []reply{says("better")}}, rule{Match: "", Replies: []reply{says("It works.\n\nPASS")}}))
+	task, wt := b.addWorktreeTask(store.TaskStatusWaiting)
+	commit(t, wt, "work.txt", "work")
+	git(t, repo, "switch", "-q", "main")
+	git(t, repo, "branch", "-q", "-D", "feature")
+	if got := b.tell(task, "make it better"); got.Status != store.TaskStatusWaiting || text(got.Result) != "better" {
+		t.Errorf("the task is %s with %q: %s", got.Status, text(got.Result), b.events(task, store.EventTypeError))
+	}
+	b.again(task)
+	if err := b.store.UpdateTaskTestRun(t.Context(), task.ID, true, ""); err != nil {
+		t.Fatal(err)
+	}
+	if got := b.test(task, "does it work?"); got.LastTestResult != "pass" {
+		t.Errorf("the verdict is %q, and the task is %s", got.LastTestResult, got.Status)
+	}
+	if commits, err := runner.TaskCommits(t.Context(), b.store, task.ID); len(commits) != 1 || err != nil {
+		t.Errorf("the task has %+v (%v), want its commit", commits, err)
+	}
+}
