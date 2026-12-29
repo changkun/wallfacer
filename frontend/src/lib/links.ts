@@ -137,3 +137,12 @@ export function hookFileLink(folder: string): RouteLocationPathRaw {
 
 /** Where the person chooses what writes down what is said. */
 export const SETTINGS_RECORDING: RouteLocationPathRaw = { path: '/settings', query: { tab: 'recording' } };
+
+export const INBOX = '/inbox';
+export const PROJECTS = '/projects';
+
+/** What stands for the first project of a workspace in an address, because its ID is empty. */
+const FIRST = 'first';
+export const projectLink = (id: string, chat?: string) => ({ path: `${PROJECTS}/${id || FIRST}`, ...(chat && { query: { chat } }) });
+/** The project that an address is about. */
+export const projectIn = (param: string) => (param === FIRST ? '' : param);
