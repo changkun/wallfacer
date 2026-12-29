@@ -67,7 +67,7 @@ function drop(e: DragEvent) {
     @dragover.prevent="over = true" @dragleave.self="over = false" @drop.prevent="drop"
   >
     <template #actions><BarSearch label="Search notes" :width="240" :text="search" @clear="search = ''"><SearchField v-model="search" label="Search notes" title="Search titles, people and transcripts" /></BarSearch></template>
-    <ProjectInBar class="notes__project" />
+    <ProjectInBar />
     <NewNote @saved="list.reload" @transcript="paste()" />
     <LoadState :of="list" failed="The notes could not be loaded." :is-empty="() => !days.length">
       <template #default>
@@ -92,9 +92,6 @@ function drop(e: DragEvent) {
 .notes--over {
   outline: 1.5px dashed var(--ink-4);
   outline-offset: -8px;
-}
-.notes__project {
-  margin: 0 0 8px -8px;
 }
 .notes__day {
   margin-top: 20px;
