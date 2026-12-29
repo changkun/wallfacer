@@ -66,7 +66,7 @@ it('is one line until somebody writes, with what can be added behind one button'
   expect(added.value).toBe('files');
   await fill(field('Reply'), 'More of it');
   await settle();
-  expect(names()).toEqual(['Insert', 'Send']);
+  expect(names()).toEqual(['Insert', 'Formatting', 'Send']);
   await press('Send');
   expect(sent.value).toBe('More of it');
 });

@@ -39,13 +39,13 @@ beforeEach(() => {
 const issueItem = () => [...document.querySelectorAll('[role^="menuitem"]')].find((item) => wordsOf(item) === 'Issue…');
 /** Begins with an issue, which is one of what a new task can have. */
 async function fromIssue() {
-  await press('Add option');
+  await press('Insert');
   await press('Issue…');
 }
 async function offersIssues() {
-  await press('Add option');
+  await press('Insert');
   const there = !!issueItem();
-  await press('Add option');
+  await press('Insert');
   return there;
 }
 const says = () => document.body.textContent!.replace(/\s+/g, ' ');

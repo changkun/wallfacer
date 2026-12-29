@@ -287,6 +287,11 @@ label:has(> :is([type='checkbox'], [type='radio'])) {
   background: var(--ink-off) !important;
   color: var(--bg) !important;
 }
+/* In the corner of a field it is only a word, until there is something to send. */
+:is(.prompt-box, .prompt-box__bar) > .btn:disabled {
+  background: none !important;
+  color: var(--ink-3) !important;
+}
 .btn:is(.ghost, .lead, .dashed, .danger:not(.quiet)):disabled {
   border-color: var(--rule) !important;
 }

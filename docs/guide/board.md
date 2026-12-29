@@ -57,11 +57,11 @@ Press `n` or **New task** at the top of the Backlog. What you type is kept until
 
 Write what the agent should do and press **Add**, or Cmd+Enter (Ctrl+Enter). The task is then in the backlog. When you have chosen **Now** as its schedule, the button is called **Start**, and an agent begins with the task at once.
 
-`/` at the beginning of the text offers texts that are ready, such as **Fix a bug with a test**: choose one and write over the part that is selected. `@` offers the files and the [pages](files.md#pages) of the workspace. **+** at the foot of the window has both as well, [files and pictures](#files-and-pictures), [an issue](#a-task-from-an-issue), and the tools that [format the text](chat.md#formatting-a-text).
+`/` at the beginning of the text offers texts that are ready, such as **Fix a bug with a test**: choose one and write over the part that is selected. `@` offers the files and the [pages](files.md#pages) of the workspace. The buttons below the text do the same: **+** has the ready texts, [files and pictures](#files-and-pictures) and [an issue](#a-task-from-an-issue), **@** the files and pages, and **Aa** shows the tools that [format the text](chat.md#formatting-a-text).
 
 When the text has several paragraphs, the switch **Split** makes a task of each. All of them are added, or none.
 
-Beside the button are the model that the agents use, shown by its logo, and when an agent begins. The model is the default of the workspace until you choose another one.
+Under the text are the model that the agents use, shown by its logo, and when an agent begins. The model is the default of the workspace until you choose another one.
 
 | Schedule | When an agent begins |
 |---|---|
@@ -72,7 +72,7 @@ Beside the button are the model that the agents use, shown by its logo, and when
 
 Your browser keeps your last choice between **Later** and **Now** for the next task.
 
-**+** adds what most tasks do not need. What is set stands under the text, a row for each; press a row to change it:
+**+** also adds what most tasks do not need. What is set stands under the text, a row for each; press a row to change it. On a phone the text is at the foot of the window, and all of this is above it:
 
 | Option | What it does |
 |---|---|
@@ -100,7 +100,7 @@ Press **+** and **Issue**. The list has the open issues that changed last, those
 
 The text of the issue and its newest comments are added to what you have written. Read them before you add the task: in a public repository everybody can write an issue, and in Linear a program can make one from the message of a stranger. The text goes to an agent that can change files and run commands. You can shorten the text or add to it. Pictures in an issue come as links; add one [as a file](#files-and-pictures) if the agent should see it.
 
-The issue is shown under the text. **Close** is on at first: the issue is closed once the work is merged. While the task is in the backlog, **Edit** changes the choice, and the cross beside the issue makes the task one for no issue.
+The issue is shown in a row of its own. **Close** is on at first: the issue is closed once the work is merged. While the task is in the backlog, **Edit** changes the choice, and the cross beside the issue makes the task one for no issue.
 
 For an issue on GitHub, Wallfacer writes `Closes owner/name#12` into the pull request, or into the last commit when the work is merged without one, and GitHub closes the issue once that is on the default branch of the repository. Nothing is written when the work goes to another branch, or when the issue belongs to a repository that is not in the workspace.
 

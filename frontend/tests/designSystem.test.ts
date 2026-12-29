@@ -421,6 +421,7 @@ describe('what a component may set by itself', () => {
     expect(grounds).toEqual([
       [':is(.btn, .icon-btn):disabled', 'none !important'],
       [':is(.btn:not(.ghost, .quiet, .dashed, .danger), .icon-btn.solid):disabled', 'var(--ink-off) !important'],
+      [':is(.prompt-box, .prompt-box__bar) > .btn:disabled', 'none !important'],
     ]);
   });
 
@@ -476,7 +477,6 @@ describe('what a component may set by itself', () => {
     expect(strong).toEqual([
       'CodeToEnter.vue .code-to-enter',
       'ConnectPage.vue h1',
-      'ConversationView.vue .talk__title',
       'FirstRunPage.vue .first-run h1',
       'NameFields.vue .name-fields .name-fields__name',
       'NarrowPage.vue h1',
@@ -504,8 +504,8 @@ describe('what a component may set by itself', () => {
   });
 
   // With a width of nothing the bar stayed in the line of the text and under it, so Save of a new note could not be pressed.
-  it('the bar of a field at the foot has a width of its own, which puts it below the text', () => {
-    expect(rules.find(({ at }) => at === 'foot-field.css .md-field--writing > .prompt-box__bar')!.does).toMatch(/flex: 1 1 \d{2,}px;/);
+  it('the bar of a narrow field has a width of its own, which puts it below the text', () => {
+    expect(rules.find(({ at }) => at === 'field-shape.css .md-field--stacked:not(.md-field--bare) > .prompt-box__bar')!.does).toMatch(/flex: 1 1 \d{2,}px;/);
   });
 
   it('a sheet is not cut at its round corners, where a browser would lose the fade of the field at its foot', () => {

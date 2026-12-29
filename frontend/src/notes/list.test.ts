@@ -93,7 +93,7 @@ it('makes a note of what is written at the top, and stays there', async () => {
 it('has one dark button: Record, and Save once something is written', async () => {
   aBrowserWithSound();
   await open({ 'GET /notes': { notes: [] } });
-  const dark = () => [...document.querySelectorAll<HTMLElement>('.btn:not(.quiet, .ghost), .solid')].map(wordsOf);
+  const dark = () => [...document.querySelectorAll<HTMLElement>('.btn:not(.quiet, .ghost), .solid')].map((b) => b.getAttribute('aria-label') ?? wordsOf(b));
   expect(dark()).toEqual(['Record']);
   await fill(field('New note'), 'Ship it');
   expect(dark()).toEqual(['Save']);

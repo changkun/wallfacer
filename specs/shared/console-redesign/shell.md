@@ -125,7 +125,9 @@ its content where the page has it.
 The place sets `--foot-room` to its own height, so what is behind it ends above it. At rest a
 field is one line: **+**, its placeholder and the microphone
 ([Text fields](text-fields.md#the-shape)). It grows to 40% of what is seen. A
-text that is a page of its own, such as a note, a file or a routine, stays in the page (`stays`). `inspect.mjs` fails on a field for something new in the upper half.
+text that is a page of its own, such as a note or a file, stays in the page (`stays`). A sheet needs
+no place for its field, because it lies at the foot itself ([a new
+task](agents-move-the-work.md#a-new-task)). `inspect.mjs` fails on a field for something new in the upper half.
 
 **A search or a filter is no field in a tight bar** but an icon that opens one over the bar
 (`BarSearch.vue`). Where the bar has room it is a word among the other tools, without a frame, and
