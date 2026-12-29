@@ -7,6 +7,7 @@ import { aTask } from '../../tests/task';
 import Topbar from '../shell/Topbar.vue';
 import { useTaskStore } from '../stores/tasks';
 import { useUiStore } from '../stores/ui';
+import { useBoardStore } from './board';
 import BoardPage from './BoardPage.vue';
 
 const Page = { components: { BoardPage, Topbar }, template: '<Topbar /><BoardPage />' };
@@ -32,6 +33,16 @@ describe('the board on a phone', () => {
     expect(names().compareDocumentPosition(document.querySelector('section[aria-label="Backlog"]')!)).toBe(Node.DOCUMENT_POSITION_FOLLOWING);
     await press(/^Waiting/, names());
     expect((brought.mock.contexts[0] as HTMLElement).getAttribute('aria-label')).toBe('Waiting');
+  });
+
+  it('has the rows of a board as parts of the column in view', async () => {
+    useBoardStore().change({ group: 'status', rows: 'tag' });
+    useTaskStore().replace([{ id: 'a', tags: ['web'] }, { id: 'b', tags: ['cli'] }, { id: 'c', status: 'waiting', tags: ['web'] }].map((t) => aTask({ title: t.id, ...t } as Partial<Task>)));
+    await show(Page, { pinia, at: '/board' });
+    expect([...names().children].map((b) => b.textContent)).toEqual(['Backlog2', 'In progress0', 'Waiting1', 'Done0']);
+    const parts = (column: string) => [...document.querySelectorAll(`section[aria-label="${column}"] section`)].map((s) => [s.getAttribute('aria-label'), s.querySelectorAll('.task-card').length]);
+    expect(parts('Backlog')).toEqual([['cli', 1], ['web', 1]]);
+    expect(parts('Waiting')).toEqual([['web', 1]]);
   });
 
   it('marks the name of the column to which a finger went', async () => {

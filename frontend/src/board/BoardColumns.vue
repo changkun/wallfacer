@@ -1,8 +1,10 @@
 <script setup lang="ts">
-// The tasks in columns side by side.
+// The tasks in columns side by side. A phone shows one at a time, and has the rows of a board that
+// is divided once more as parts of each column.
 import { computed, ref } from 'vue';
 import { useUiStore } from '../stores/ui';
 import AppIcon from '../ui/AppIcon.vue';
+import GroupHead from '../ui/GroupHead.vue';
 import { barIsTight } from '../ui/bar';
 import { hint } from '../ui/shortcuts';
 import ArchivedTasks from './ArchivedTasks.vue';
@@ -19,7 +21,7 @@ import { spentOn } from './spent';
 const props = defineProps<{ parts: Parts }>();
 const board = useBoardStore();
 const ui = useUiStore();
-const { groups, group } = props.parts.grouping;
+const { groups, group, rows, groupsOf } = props.parts.grouping;
 const { dragged } = props.parts.dropping;
 
 const { canFold, isFolded, turn } = useFolding('wallfacer-board-folded');
@@ -32,6 +34,7 @@ function openArchive(id: string) {
   archiveAsked.value = true;
   turn(keyOf(id));
 }
+const partsOf = (g: Group) => (rows.value === 'none' ? [] : groupsOf(rows.value, g).filter((part) => part.all.length));
 const isStatus = (g: Group, id: string) => group.value === 'status' && g.id === id;
 
 const frame = ref<InstanceType<typeof BoardFrame> | null>(null);
@@ -45,7 +48,11 @@ const parts = { ...props.parts, placed: () => frame.value?.placed() };
       <template v-if="isStatus(g, 'backlog') && !barIsTight" #top>
         <button type="button" class="new-task" :title="`New task (${hint('newTask')})`" @click="ui.newTask = true"><AppIcon name="add" :size="14" /> New task</button>
       </template>
-      <BoardCards class="cards" :cards="g.shown" :head="g" :parts="parts" />
+      <section v-for="part in partsOf(g)" :key="part.id" class="part" :aria-label="part.name">
+        <div class="part__head"><GroupHead :of="part" :filtered="board.filtered" :spent="spentOn(part.shown)" /></div>
+        <BoardCards :cards="part.shown" :head="g" :lane="part" :parts="parts" />
+      </section>
+      <BoardCards v-if="!partsOf(g).length" class="cards" :cards="g.shown" :head="g" :parts="parts" />
       <template #strip>
         <!-- It lies over the strip only while a card is dragged, so that the strip can be pressed. -->
         <BoardCards class="cards cards--over" :class="{ 'cards--ready': dragged }" :cards="[]" :head="g" :parts="parts" />
@@ -62,6 +69,16 @@ const parts = { ...props.parts, placed: () => frame.value?.placed() };
 .cards {
   flex: 1 0 auto;
   min-height: 48px;
+}
+.part + .part {
+  margin-top: 8px;
+}
+.part__head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  height: 32px;
+  padding-left: 13px; /* the mark stands over those of the cards */
 }
 .cards--over {
   position: absolute;
