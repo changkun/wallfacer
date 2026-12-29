@@ -91,7 +91,7 @@
   --bg-deep: #e6e6e6; /* the window, with the rail on it */
   --bg: #f8f8f8; /* the page */
   --bg-sunk: #f1f1f1; /* side lists, which lie beside the page */
-  --bg-elevated: #f5f5f5; /* the head of a table */
+  --bg-elevated: #f5f5f5; /* the second surface in the menus of the whiteboard */
   --bg-card: #ffffff; /* cards, fields, menus, dialogs */
   --bg-hover: rgba(20, 20, 24, 0.045);
   --bg-active: rgba(20, 20, 24, 0.075);
