@@ -271,14 +271,12 @@ export interface AutomationSwitches {
   autoimplement: boolean;
   autotest: boolean;
   autosubmit: boolean;
-  autosync: boolean;
   review: boolean;
   /**
-   * Repair and Revise send the agent what the host says about its work: checks
-   * that fail, and reviews.
+   * Repair sends the agent what the host says about its work: checks that fail, conflicts,
+   * and reviews of people who may write to the repository.
    */
   repair: boolean;
-  revise: boolean;
 }
 
 /** A Fault is why there is no backup. */
@@ -1148,7 +1146,6 @@ export interface EnvConfig {
   review_forks: number;
   review_rounds: number;
   review_cost_cap: number;
-  oversight_interval: number;
   /** whether the computer is kept awake now */
   keep_awake: boolean;
   /** whether wallfacer looks for a newer release of itself */
@@ -4284,10 +4281,6 @@ export interface Task {
    * Reset when the user manually provides feedback or when a test passes.
    */
   test_fail_count?: number;
-  /** LastFetchError is the most recent git fetch error message, cleared on success. */
-  last_fetch_error?: string;
-  /** LastFetchErrorAt is when the last fetch failure was recorded. */
-  last_fetch_error_at?: string;
   /**
    * RoutineIntervalSeconds is the fixed interval between scheduled fires.
    * Zero means the routine is paused. Must be >= 60 when set via the API.
@@ -4948,6 +4941,8 @@ export interface WorkspaceState {
   /** how many of its tasks run at once, 0 for any number */
   parallel_limit: number;
   automation: AutomationSwitches;
+  /** AutomationRows has the switches of these that can do something here, by their names. */
+  automation_rows: string[];
   /** GitHub has the pages of its repositories there. */
   github: string[];
   /**

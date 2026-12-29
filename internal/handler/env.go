@@ -129,7 +129,6 @@ type envConfigResponse struct {
 	ReviewForks          int               `json:"review_forks"`
 	ReviewRounds         int               `json:"review_rounds"`
 	ReviewCostCap        int               `json:"review_cost_cap"`
-	OversightInterval    int               `json:"oversight_interval"`
 	KeepAwake            bool              `json:"keep_awake"`        // whether the computer is kept awake now
 	LookForUpdates       bool              `json:"look_for_updates"`  // whether wallfacer looks for a newer release of itself
 	NotifyWaiting        bool              `json:"notify_waiting"`    // tells the person when a task waits for them
@@ -190,7 +189,6 @@ func (h *Handler) GetEnvConfig(w http.ResponseWriter, r *http.Request) {
 		ReviewForks:          reviewForks,
 		ReviewRounds:         reviewRounds,
 		ReviewCostCap:        reviewCap,
-		OversightInterval:    cfg.OversightInterval,
 		KeepAwake:            h.host.Awake(),
 		LookForUpdates:       cfg.LookForUpdates,
 		NotifyWaiting:        cfg.NotifyWaiting,
@@ -229,7 +227,6 @@ func (h *Handler) UpdateEnvConfig(w http.ResponseWriter, r *http.Request) {
 		ReviewForks          *float64           `json:"review_forks"`
 		ReviewRounds         *float64           `json:"review_rounds"`
 		ReviewCostCap        *float64           `json:"review_cost_cap"`
-		OversightInterval    *float64           `json:"oversight_interval"`
 		TerminalEnabled      *bool              `json:"terminal_enabled"`
 		KeepAwake            *bool              `json:"keep_awake"`
 		LookForUpdates       *bool              `json:"look_for_updates"`
@@ -280,7 +277,6 @@ func (h *Handler) UpdateEnvConfig(w http.ResponseWriter, r *http.Request) {
 		{"review_forks", req.ReviewForks, 1, noMaximum, &updates.ReviewForks},
 		{"review_rounds", req.ReviewRounds, 1, noMaximum, &updates.ReviewRounds},
 		{"review_cost_cap", req.ReviewCostCap, 1, noMaximum, &updates.ReviewCostCap},
-		{"oversight_interval", req.OversightInterval, 0, 120, &updates.OversightInterval}, // minutes; 0 turns it off
 	} {
 		if !n.store() {
 			failWith(w, r, failSettingsNumber, nil, n.limits())

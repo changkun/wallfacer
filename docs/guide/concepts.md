@@ -57,7 +57,7 @@ At first, nothing does: you start each task and decide on each result. Seven swi
 | With | Wallfacer | You |
 |---|---|---|
 | nothing on | waits for you | start, check, merge, push |
-| **Start tasks from the backlog** | starts tasks when there is room | check, merge, push |
+| **Start tasks** | starts tasks when there is room | check, merge, push |
 | and **Test each result** | also tests each result | look at what passed, merge, push |
 | and **Merge finished work** | also merges what passed | push, and look at what failed |
 | all of them | does everything up to the pushed commit | write tasks and specs |

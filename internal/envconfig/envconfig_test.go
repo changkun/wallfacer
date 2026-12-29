@@ -271,24 +271,6 @@ func TestUpdateCursorAPIKey(t *testing.T) {
 	}
 }
 
-// ---------------------------------------------------------------------------
-// OversightInterval
-// ---------------------------------------------------------------------------
-
-// TestParseOversightIntervalInvalid verifies that a non-numeric value is silently ignored (defaults to 0).
-func TestParseOversightIntervalInvalid(t *testing.T) {
-	content := "WALLFACER_OVERSIGHT_INTERVAL=notanumber\n"
-	path := writeEnvFile(t, content)
-	cfg, err := envconfig.Parse(path)
-	if err != nil {
-		t.Fatalf("Parse: %v", err)
-	}
-	// Invalid value: should remain zero (default).
-	if cfg.OversightInterval != 0 {
-		t.Errorf("OversightInterval = %d; want 0 for invalid value", cfg.OversightInterval)
-	}
-}
-
 // TestUpdateMaxTestParallelTasks verifies that max test parallel can be set via Update.
 func TestUpdateMaxTestParallelTasks(t *testing.T) {
 	content := "CLAUDE_CODE_OAUTH_TOKEN=tok\n"
@@ -305,25 +287,6 @@ func TestUpdateMaxTestParallelTasks(t *testing.T) {
 	}
 	if cfg.MaxTestParallelTasks != 4 {
 		t.Errorf("MaxTestParallelTasks = %d; want 4 after update", cfg.MaxTestParallelTasks)
-	}
-}
-
-// TestUpdateOversightInterval verifies that the oversight interval can be set via Update.
-func TestUpdateOversightInterval(t *testing.T) {
-	content := "CLAUDE_CODE_OAUTH_TOKEN=tok\n"
-	path := writeEnvFile(t, content)
-
-	v := "15"
-	if err := envconfig.Update(path, envconfig.Updates{OversightInterval: &v}); err != nil {
-		t.Fatalf("Update: %v", err)
-	}
-
-	cfg, err := envconfig.Parse(path)
-	if err != nil {
-		t.Fatalf("Parse after update: %v", err)
-	}
-	if cfg.OversightInterval != 15 {
-		t.Errorf("OversightInterval = %d; want 15", cfg.OversightInterval)
 	}
 }
 

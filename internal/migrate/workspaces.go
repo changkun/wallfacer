@@ -78,6 +78,8 @@ type earlierWorkspace struct {
 	Programs []map[string]jsontext.Value            `json:"programs"`
 	Hooks    map[string][]jsontext.Value            `json:"hooks"`
 	HooksOf  map[string]map[string][]jsontext.Value `json:"hooks_of"`
+	// Revise was the switch for what reviewers write, beside the one for checks that fail.
+	Revise bool `json:"revise"`
 }
 
 func readWorkspaces(raw []byte, change func(*record, earlierWorkspace)) ([]*record, error) {
@@ -347,6 +349,21 @@ func withMade(all map[string][]jsontext.Value, made []map[string]string) map[str
 		with[moment] = list
 	}
 	return with
+}
+
+// convertSwitches makes one switch of the two for what the host says, which is on if one of them
+// was, and takes out the one that kept waiting work up to date.
+func (m *migration) convertSwitches() error {
+	err := m.changeWorkspaces(func(w *record, was earlierWorkspace) {
+		if was.Revise {
+			w.set("repair", true)
+		}
+		w.drop("revise", "autosync")
+	})
+	if errors.Is(err, fs.ErrNotExist) {
+		return nil
+	}
+	return err
 }
 
 // pushEach has the workspaces push whose owner has not chosen how work lands.

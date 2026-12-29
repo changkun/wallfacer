@@ -295,16 +295,14 @@ export interface Routes {
   'GET ': {
     answer: WorkspaceState;
   };
-  /** Set the automation switches of a workspace that the body has (autoimplement, autotest, autosubmit, autosync, review, repair, revise). */
+  /** Set the automation switches of a workspace that the body has (autoimplement, autotest, autosubmit, review, repair). */
   'PUT /automation': {
     body: {
       autoimplement?: boolean | null;
       autotest?: boolean | null;
       autosubmit?: boolean | null;
-      autosync?: boolean | null;
       review?: boolean | null;
       repair?: boolean | null;
-      revise?: boolean | null;
     };
     answer: AutomationSwitches;
   };
@@ -804,7 +802,6 @@ export interface Routes {
       review_forks?: number | null;
       review_rounds?: number | null;
       review_cost_cap?: number | null;
-      oversight_interval?: number | null;
       terminal_enabled?: boolean | null;
       keep_awake?: boolean | null;
       look_for_updates?: boolean | null;

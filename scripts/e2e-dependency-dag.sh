@@ -107,10 +107,9 @@ step "enabling automation"
 api PUT "$WS/automation" -d '{
     "autoimplement": true,
     "autotest": true,
-    "autosubmit": true,
-    "autosync": true
+    "autosubmit": true
 }' >/dev/null
-pass "autoimplement, autotest, autosubmit, autosync enabled"
+pass "autoimplement, autotest, autosubmit enabled"
 
 # --- Create task DAG ---
 section "create tasks"

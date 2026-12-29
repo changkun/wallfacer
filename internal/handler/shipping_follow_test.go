@@ -177,7 +177,6 @@ func TestPulls_AreFollowedWhileNobodyIsTold(t *testing.T) {
 func TestPulls_AutomationLeavesTheirWorkAlone(t *testing.T) {
 	t.Parallel()
 	for toggle, first := range map[string]func(*testing.T, *shippingFixture, uuid.UUID){
-		"autosync":      func(t *testing.T, f *shippingFixture, _ uuid.UUID) { f.commit(t, "new.txt") },
 		"autoimplement": func(t *testing.T, f *shippingFixture, id uuid.UUID) { f.failTests(t, id, "signs are not read", 1) },
 		"autotest":      func(*testing.T, *shippingFixture, uuid.UUID) {},
 		"review":        func(*testing.T, *shippingFixture, uuid.UUID) {},
@@ -194,9 +193,9 @@ func TestPulls_AutomationLeavesTheirWorkAlone(t *testing.T) {
 				before := f.taskNow(t, id)
 				f.switchOn(t, toggle)
 				task := f.taskNow(t, id)
-				changed := task.Status != before.Status || task.ReviewOutcome != before.ReviewOutcome || f.r.wasSynced(id) || f.r.started() != 0
+				changed := task.Status != before.Status || task.ReviewOutcome != before.ReviewOutcome || f.r.started() != 0
 				if changed == accepted {
-					t.Errorf("the task is %s, reviewed %q, synced %v, with %d runs", task.Status, task.ReviewOutcome, f.r.wasSynced(id), f.r.started())
+					t.Errorf("the task is %s, reviewed %q, with %d runs", task.Status, task.ReviewOutcome, f.r.started())
 				}
 			})
 		}
