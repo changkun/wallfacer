@@ -33,7 +33,7 @@ function choose(id: string) {
   <div v-if="choices.length > 1" class="calendar-field">
     <span class="calendar-field__label">Calendar</span>
     <AppSelect :model-value="calendar" :options="choices" aria-label="Calendar" small @update:model-value="choose" />
-    <p v-if="later" class="calendar-field__note">The schedule shows it from {{ READ_AHEAD }} days before.</p>
+    <p v-if="later" class="calendar-field__note">Appears here {{ READ_AHEAD }} days before.</p>
   </div>
 </template>
 

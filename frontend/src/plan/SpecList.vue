@@ -109,16 +109,16 @@ async function dispatchSelected() {
 <template>
   <aside class="list" aria-label="Specs">
     <InBar place="tools">
-      <button type="button" class="btn quiet" aria-label="Write a spec" @click="chat.begin({ text: '/create ' })"><AppIcon name="add" :size="14" /> <span class="topbar__word">Write a spec</span></button>
+      <button type="button" class="btn quiet" aria-label="New spec" @click="chat.begin({ text: '/create ' })"><AppIcon name="add" :size="14" /> <span class="topbar__word">New spec</span></button>
     </InBar>
     <div class="list__head">
       <ProjectInBar />
       <div class="list__line">
         <SearchField v-model="text" label="Find a spec" />
-        <AppSelect v-model="status" class="list__status" small :options="OPTIONS" aria-label="Which specs are shown" />
+        <AppSelect v-model="status" class="list__status" small :options="OPTIONS" aria-label="Filter specs" />
         <button type="button" class="icon-btn sm list__fold" title="Hide the list" aria-label="Hide the list" @click="emit('fold')"><AppIcon name="chevron-left" :size="15" /></button>
       </div>
-      <RouterLink class="list__next" :to="NEXT">What comes next <AppIcon name="chevron-right" :size="13" /></RouterLink>
+      <RouterLink class="list__next" :to="NEXT">Next steps <AppIcon name="chevron-right" :size="13" /></RouterLink>
       <OutdatedSpecs v-model="outdated" />
       <MissingHeaders />
     </div>

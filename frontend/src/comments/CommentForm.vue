@@ -26,7 +26,7 @@ onMounted(async () => {
   if (props.focus) field.value?.focus();
 });
 
-const action = useAction(async () => props.send(text.value.trim()), { failed: 'This was not saved.', inline: true });
+const action = useAction(async () => props.send(text.value.trim()), { failed: 'The comment was not saved.', inline: true });
 async function submit() {
   if (text.value.trim() && await action.run()) emit('sent');
 }

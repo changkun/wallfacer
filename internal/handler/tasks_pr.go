@@ -20,7 +20,7 @@ import (
 )
 
 var failTaskNotOnGitHub = newFailure(http.StatusConflict, "task_not_on_github",
-	"The task has no branch in a repository on GitHub, so it can have no pull request.")
+	"This task has no branch on GitHub, so it cannot have a pull request.")
 
 // taskPullRequests answers for the branches of a task.
 //

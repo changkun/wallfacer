@@ -39,7 +39,7 @@ function onKeydown(e: KeyboardEvent) {
 <template>
   <div
     ref="area" class="movable-diagram" tabindex="0" role="group"
-    aria-label="The arrow keys move the diagram, plus and minus change its size." @keydown="onKeydown" v-on="on"
+    aria-label="Diagram. Arrow keys move it, plus and minus zoom." @keydown="onKeydown" v-on="on"
   >
     <DiagramFrame :shown="shown" :style="place" />
     <ViewTools :zoom-by="zoomBy" :show-all="showAll" />

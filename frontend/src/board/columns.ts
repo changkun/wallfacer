@@ -18,7 +18,7 @@ export const COLUMN_OF: Record<TaskStatus, ColumnId> = {
 };
 
 /** What has happened at the time that a card shows. */
-export const SINCE: Record<ColumnId, string> = { backlog: 'Created', progress: 'Started', waiting: 'Last changed', done: 'Last changed' };
+export const SINCE: Record<ColumnId, string> = { backlog: 'Created', progress: 'Started', waiting: 'Updated', done: 'Updated' };
 
 /** What stands over a column, or over a group of a list. */
 export interface Head {

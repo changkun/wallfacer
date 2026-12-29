@@ -186,10 +186,10 @@ export function createEventReader(onEvent?: (event: AgentEvent) => void): EventR
         if (event.tool) readTool(event.kind, event.tool, event.at);
         break;
       case 'error': {
-        const problem = text.trim() || event.subtype || 'The agent failed without saying why.';
+        const problem = text.trim() || event.subtype || 'The agent failed without an error message.';
         // Some agents report what went wrong when it does, and again when they end.
         const before = rows.at(-1);
-        if (said.trim() || before?.kind !== 'problem' || before.error !== problem) add({ kind: 'problem', label: 'Problem', error: problem });
+        if (said.trim() || before?.kind !== 'problem' || before.error !== problem) add({ kind: 'problem', label: 'Error', error: problem });
         endAll(event.at);
         break;
       }

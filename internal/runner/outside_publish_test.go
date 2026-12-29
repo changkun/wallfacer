@@ -83,7 +83,7 @@ func TestPublish_ThePersonsFolder(t *testing.T) {
 	if readFile(filepath.Join(repo, "README.md")) != "my side \r\n\x00" || git(t, repo, "rev-parse", "main") != before || git(t, repo, "stash", "list") != "" {
 		t.Error("the folder of the person is not as it was")
 	}
-	if notes := b.events(task, store.EventTypeSystem); !strings.Contains(notes, "stays where it was, because of your uncommitted changes in README.md") {
+	if notes := b.events(task, store.EventTypeSystem); !strings.Contains(notes, "was not updated because of your uncommitted changes in README.md") {
 		t.Errorf("the timeline does not say what became of the branch here:\n%s", notes)
 	}
 }
@@ -107,7 +107,7 @@ func TestPublish_TheRemoteMoves(t *testing.T) {
 				wantBoth(t, origin, repo, "theirs", "change work.txt")
 				return
 			}
-			wantStop(t, got, store.ProblemOther, "3 times in a row")
+			wantStop(t, got, store.ProblemOther, "changed 3 times during the merge")
 			if on := strings.Join(history(t, origin, "main"), ","); on != "start,theirs,theirs,theirs" {
 				t.Errorf("the remote has %s", on)
 			}

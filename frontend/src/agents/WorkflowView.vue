@@ -68,11 +68,8 @@ function add(agent: string, at: number) {
   chosen.value = agent;
 }
 
-/** They end the sentence "The agents work …". */
-const WAYS: { value: Coordination; label: string; hint: string }[] = [
-  { value: 'sequence', label: 'in the order of the drawing', hint: 'One after the other, or some at the same time' },
-  { value: 'lead', label: 'as the first one hands it out', hint: 'It gets the answers, and says what the work has come to' },
-  { value: 'mesh', label: 'and hand it on to each other', hint: 'Each one can ask another, and gets its answer' },
+const WAYS: { value: Coordination; label: string }[] = [
+  { value: 'sequence', label: 'In sequence' }, { value: 'lead', label: 'The first one hands out the work' }, { value: 'mesh', label: 'They hand it to each other' },
 ];
 
 const problem = computed(() => problemOf(draft.value));
@@ -83,23 +80,23 @@ const saving = useAction(async () => {
   before.value = text(draft.value);
   emit('saved', to);
 }, { failed: 'The workflow was not saved.', inline: true });
-useUnsaved(() => changed.value, 'What you changed in this workflow is lost.');
+useUnsaved(() => changed.value, 'Your changes to this workflow will be lost.');
 
 const deleting = useAction(() => call('DELETE /api/flows/{slug}', { slug }), { failed: 'The workflow was not deleted.' });
 async function remove() {
   const sure = await dialog.confirm({
-    title: 'Delete this workflow?', message: `“${props.start.name}” is deleted for good. In tasks and routines that use it, one agent does the work from then on.`,
+    title: 'Delete this workflow?', message: `“${props.start.name}” will be permanently deleted. Tasks and routines that use it will run with a single agent.`,
     confirmLabel: 'Delete', danger: true,
   });
   if (!sure || !await deleting.run()) return;
   before.value = text(draft.value);
   emit('deleted');
 }
-const choosing = useAction((on: boolean) => workspaces.update(workspace.id, { workflow: on ? slug : '' }), { failed: 'Nothing was changed.' });
+const choosing = useAction((on: boolean) => workspaces.update(workspace.id, { workflow: on ? slug : '' }), { failed: 'The default was not changed.' });
 
 const MENU = {
-  usual: { id: 'usual', label: 'Use as the default', hint: 'For new tasks for which nothing else is chosen' },
-  copy: { id: 'copy', label: 'Make a copy', icon: 'copy' },
+  usual: { id: 'usual', label: 'Use as default', hint: 'For new tasks' },
+  copy: { id: 'copy', label: 'Duplicate', icon: 'copy' },
   delete: { id: 'delete', label: 'Delete', icon: 'trash', danger: true, separated: true },
 } as const;
 const menu = computed(() => [{ ...MENU.usual, checked: !!props.usual }, ...props.builtin ? [] : [MENU.copy, MENU.delete]]);
@@ -127,27 +124,26 @@ function started(task: string) {
 <template>
   <PageFrame :title="start.name" :description="start.description" width="full">
     <template v-if="!builtin" #name>
-      <NameFields v-model:name="draft.name" v-model:description="draft.description" placeholder="Name of the workflow" about="What it is for" />
+      <NameFields v-model:name="draft.name" v-model:description="draft.description" placeholder="Workflow name" about="Description" />
     </template>
     <template #actions>
-      <button v-if="builtin" type="button" class="btn ghost" title="A copy can be changed" @click="emit('copy')">Make a copy</button>
-      <button v-if="slug" type="button" class="btn ghost" :disabled="changed" :title="changed ? 'Save the changes first' : undefined" @click="trying = true">Try it</button>
+      <button v-if="builtin" type="button" class="btn ghost" title="Built-in workflows cannot be edited" @click="emit('copy')">Duplicate</button>
+      <button v-if="slug" type="button" class="btn ghost" :disabled="changed" :title="changed ? 'Save your changes first' : undefined" @click="trying = true">Try</button>
       <button v-if="!builtin" type="button" class="btn" :disabled="!!problem || !changed || saving.busy()" :title="problem" @click="saving.run()">{{ saving.busy() ? 'Saving…' : 'Save' }}</button>
-      <AppMenu v-if="slug" :items="menu" label="More for the workflow" :disabled="deleting.busy() || choosing.busy()" @select="pick" />
+      <AppMenu v-if="slug" :items="menu" label="More actions" :disabled="deleting.busy() || choosing.busy()" @select="pick" />
     </template>
 
     <p v-if="saving.error.value" class="workflow__error" role="alert">{{ saving.error.value }}</p>
     <div v-if="!builtin" class="workflow__how">
-      <span>The agents work</span>
-      <AppSelect v-model="draft.how" :options="WAYS" aria-label="How the agents share the work" small />
-      <label v-if="draft.how === 'mesh'">up to <input v-model.number="draft.depth" type="number" class="field" min="1" step="1" aria-label="How often in a row"> times in a row</label>
+      <div class="workflow__of"><span>Order</span> <AppSelect v-model="draft.how" :options="WAYS" aria-label="Order" /></div>
+      <label v-if="draft.how === 'mesh'" class="workflow__of"><span>Hand-offs in a row</span> <input v-model.number="draft.depth" type="number" class="field" min="1" step="1"></label>
     </div>
     <WorkflowDrawing
       class="workflow__drawing" :stages="draft.stages" :how="draft.how" :offered="offered" :selected="step?.agent ?? ''" :agents="bySlug" :states="states"
       @select="chosen = $event" @add="add"
     />
     <StepSettings v-if="step" v-model="draft.stages" :step="step" :agent="bySlug.get(step.agent)" :how="draft.how" :builtin="builtin" />
-    <p v-else class="workflow__empty">Press + to put in the first agent.</p>
+    <p v-else class="workflow__empty">Press + to add an agent.</p>
     <WorkflowRuns v-if="slug" :workflow="slug" :shown="shown" @show="show" />
     <TryDialog v-if="trying" :workflow="slug" :name="start.name" @close="trying = false" @started="started" />
   </PageFrame>
@@ -165,15 +161,16 @@ function started(task: string) {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 0 4px;
-  min-height: 28px;
+  gap: 8px 20px;
   font-size: var(--fs-base);
-  color: var(--ink-2);
 }
-.workflow__how .field {
-  display: inline-block;
-  width: 56px;
-  min-height: 24px;
+.workflow__of {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.workflow__of > .field {
+  width: 64px;
 }
 .workflow__drawing {
   margin: 12px 0 24px;

@@ -220,13 +220,13 @@ describe('the text', () => {
   it('says what is wrong when the file is gone', async () => {
     files[`${WS}/specs/gone.md`] = new Refusal(404, 'This file or folder no longer exists. Reload the list.', 'file_not_found');
     await open({ [WS]: [aSpec('specs/a.md')] }, '/plan?spec=specs/gone.md');
-    expect(alerts()[0]).toContain('The spec could not be opened. There is no file at this path.');
+    expect(alerts()[0]).toContain('The spec could not be opened. File not found.');
     expect(alerts()[0]).not.toContain('list of files');
   });
 
   it('a file that is no text says so', async () => {
     await open({ [WS]: [] }, '/plan?spec=specs/wide.md', { 'GET /explorer/file': notText(2048) });
-    expect(alerts()[0]).toContain('The spec could not be opened. The file is not text in UTF-8.');
+    expect(alerts()[0]).toContain('The spec could not be opened. This is not a text file.');
     expect(text()).not.toContain('object');
   });
 
@@ -239,7 +239,7 @@ describe('the text', () => {
   it('shows a file whose header the server cannot read, and says so', async () => {
     files[`${WS}/specs/bad.md`] = '---\ntitle: a: [b\n---\n\ntext\n';
     await open({ [WS]: [aSpec('specs/a.md')] }, '/plan?spec=specs/bad.md');
-    expect(alerts()[0]).toContain('The header of this spec cannot be read');
+    expect(alerts()[0]).toContain('This spec has an invalid header');
     expect(() => control(/^Comments/)).toThrow(); // its lines are not those of the file
     expect(text()).toContain('title: a: [b');
   });
@@ -259,7 +259,7 @@ describe('what comes next', () => {
 
   it('says what a vague one lacks, and leaves the chat to the button of the bar', async () => {
     await open(one({ status: 'vague' }), at);
-    expect(document.querySelector('.notice')!.textContent).toBe('Say what should happen and how to tell that it is done.');
+    expect(document.querySelector('.notice')!.textContent).toBe('Describe what to build and how to test it.');
     expect(() => control(/chat/i)).toThrow();
   });
 
@@ -278,9 +278,9 @@ describe('what comes next', () => {
     await open({
       [WS]: [aSpec('specs/a.md', { title: 'Alpha', status: 'validated', depends_on: ['specs/b.md'] }, { dispatchable: true, blocked_by: ['specs/b.md'] }), aSpec('specs/b.md', { title: 'Beta' })],
     }, at, { [TRANSITION]: { dispatched: [{ spec_path: 'specs/a.md', task_id: 't9' }], errors: [] } });
-    expect(text()).toContain('“Beta” should come first');
+    expect(text()).toContain('Depends on “Beta”');
     await press('Dispatch');
-    expect(dialog().textContent).toContain('“Beta” has to come first');
+    expect(dialog().textContent).toContain('It depends on “Beta”');
     await press('Dispatch anyway');
     expect(server.sent(TRANSITION)).toEqual([{ action: 'dispatch', workspace: WS, paths: ['specs/a.md'], run: false }]);
   });
@@ -303,8 +303,8 @@ describe('what comes next', () => {
     await settle();
     expect(control('Build it').getAttribute('href')).toBe('/board?task=t1');
     await press('Undispatch');
-    expect(dialog().textContent).toContain('Its task is cancelled');
-    await press('Cancel the task');
+    expect(dialog().textContent).toContain('This cancels its task');
+    await press('Cancel task');
     expect(server.sent(TRANSITION)).toEqual([{ action: 'undispatch', workspace: WS, paths: ['specs/a.md'] }]);
   });
 
@@ -329,9 +329,9 @@ describe('what comes next', () => {
 
   it('a link to a deleted task can be cleared', async () => {
     await open(one({ status: 'validated', dispatched_task_id: 'gone' }), at, { 'GET /tasks/gone': new Refusal(404, 'no', 'not_found'), [TRANSITION]: {} });
-    expect(text()).toContain('The linked task no longer exists.');
+    expect(text()).toContain('Deleted');
     expect(document.body.textContent).not.toContain('gone');
-    await press('Clear the link');
+    await press('Remove link');
     expect(server.sent(TRANSITION)).toEqual([{ action: 'undispatch', workspace: WS, paths: ['specs/a.md'] }]);
   });
 
@@ -358,7 +358,7 @@ describe('what comes next', () => {
       aSpec('specs/a/b.md', { title: 'Beta', status: 'complete' }, { depth: 1 }),
     ] }, at, { [TRANSITION]: {} });
     await press('Archive');
-    expect(dialog().textContent).toContain('“Beta” is archived with it');
+    expect(dialog().textContent).toContain('This also archives “Beta”');
     expect(server.sent(TRANSITION)).toEqual([]);
   });
 
@@ -417,14 +417,14 @@ describe('the list', () => {
     await fill(field, 'nothing like it');
     expect(rows()).toEqual([]);
     expect(document.querySelector('aside')!.textContent).toMatch(/No spec/);
-    await press('Clear the search');
+    await press('Clear search');
     expect(rows().length).toBe(3);
   });
 
   it('shows archived specs when their status is chosen', async () => {
     await open(several);
     expect(() => row('Delta')).toThrow();
-    await press('Which specs are shown');
+    await press('Filter specs');
     await press('Archived');
     expect(row('Delta')).toBeTruthy();
     expect(() => row('Alpha')).toThrow();
@@ -455,7 +455,7 @@ describe('the list', () => {
 
   it('stays when all specs are archived, so that they can be brought back', async () => {
     await open({ [WS]: [aSpec('specs/a.md', { title: 'Alpha', status: 'archived' })] });
-    await press('Which specs are shown');
+    await press('Filter specs');
     await press('Archived');
     expect(row('Alpha')).toBeTruthy();
   });
@@ -490,10 +490,10 @@ describe('the list', () => {
     expect(edge.getAttribute('aria-valuenow')).toBe('220');
     await drag(-150);
     expect(localStorage.getItem('wallfacer-spec-tree-collapsed')).toBe('1');
-    await press('Show the list');
+    await press('Show list');
     expect(localStorage.getItem('wallfacer-spec-tree-collapsed')).toBe('0');
     await press('Hide the list');
-    expect(control('Show the list')).toBeTruthy();
+    expect(control('Show list')).toBeTruthy();
   });
 
   it('follows the tree that the server streams', async () => {
@@ -556,25 +556,25 @@ describe('what comes next', () => {
 
   it('is what the page shows while no spec is open, and leaves out what cannot go on', async () => {
     await start();
-    expect(heading()).toBe('Next');
-    expect(group('Waits for you')).toEqual(['Sum the hoursWaiting']);
-    expect(group('Can start now')).toEqual(['Export as a fileBacklogStart']);
-    expect(group('Specs to go on with')).toEqual(['AlphaDraftedValidate']);
+    expect(heading()).toBe('Next steps');
+    expect(group('Waiting for you')).toEqual(['Sum the hoursWaiting']);
+    expect(group('Ready to start')).toEqual(['Export as a fileBacklogStart']);
+    expect(group('Specs in progress')).toEqual(['AlphaDraftedValidate']);
   });
 
   it('takes the place of the list on a narrow screen', async () => {
     const { host, router } = await start();
     const side = () => (host.querySelector('.plan')!.classList.contains('has-page') ? 'page' : 'list');
     expect(side()).toBe('list');
-    await press('What comes next');
-    expect([side(), heading()]).toEqual(['page', 'Next']);
+    await press('Next steps');
+    expect([side(), heading()]).toEqual(['page', 'Next steps']);
     await press('All specs');
     expect(side()).toBe('list');
 
     await router.push('/plan?spec=specs/a.md');
     await settle();
-    await press('What comes next');
-    expect([side(), heading()]).toEqual(['page', 'Next']);
+    await press('Next steps');
+    expect([side(), heading()]).toEqual(['page', 'Next steps']);
   });
 
   it('takes the step from the row', async () => {
@@ -598,28 +598,28 @@ describe('what comes next', () => {
   it('shows six of many, and the others on a press', async () => {
     const many = Array.from({ length: 9 }, (_, i) => ref({ kind: 'spec', ref: `specs/${i}.md`, label: `Spec ${i}`, status: 'drafted', available_actions: ['validate'] }));
     await start({ 'GET /graph': { ...GRAPH, nodes: many } });
-    expect(group('Specs to go on with')).toHaveLength(6);
+    expect(group('Specs in progress')).toHaveLength(6);
     await press('Show 3 more');
-    expect(group('Specs to go on with')).toHaveLength(9);
+    expect(group('Specs in progress')).toHaveLength(9);
   });
 
   it('says so when nothing is left to do', async () => {
     await start({ 'GET /graph': { ...GRAPH, nodes: [] } });
-    expect(text()).toContain('Nothing is left to do here.');
-    expect(control('Say in the chat').getAttribute('href')).toBe('/chat');
+    expect(text()).toContain('Nothing to do.');
+    expect(control('Plan in the chat').getAttribute('href')).toBe('/chat');
   });
 });
 
 describe('finished specs whose code has changed', () => {
   const folder = { [WS]: ['a', 'b', 'c'].map((n) => aSpec(`specs/${n}.md`, { title: `Spec ${n}`, status: n === 'c' ? 'drafted' : 'complete' })) };
   const both = { candidates: ['a', 'b'].map((n) => ({ path: `specs/${n}.md`, files: ['src/cart.ts'] })) };
-  const only = () => control(/^2 finished specs/);
+  const only = () => control(/^2 outdated specs/);
   beforeEach(() => { localStorage.setItem('wallfacer-spec-filter', 'drafted'); });
 
   it('are one row, which shows only them and then all again', async () => {
     await open(folder, '/plan', { 'GET /specs/stale-candidates': both });
     expect(names()).toEqual(['Spec c']);
-    expect(() => control('They are still right')).toThrow();
+    expect(() => control('Mark as up to date')).toThrow();
     only().click();
     await settle();
     expect(names()).toEqual(['Spec a', 'Spec b']);
@@ -633,9 +633,9 @@ describe('finished specs whose code has changed', () => {
     await open(folder, '/plan', { 'GET /specs/stale-candidates': () => found, 'POST /specs/dismiss-stale-candidates': () => { found = { candidates: [] }; return { dismissed: 2 }; } });
     only().click();
     await settle();
-    await press('They are still right');
+    await press('Mark as up to date');
     expect(server.sent('POST /specs/dismiss-stale-candidates')).toEqual([]);
-    await press('They are still right', dialog());
+    await press('Mark as up to date', dialog());
     expect(server.sent('POST /specs/dismiss-stale-candidates')).toHaveLength(1);
     expect(only).toThrow();
     // The list goes back to what it showed before.
@@ -649,23 +649,23 @@ describe('finished specs whose code has changed', () => {
     answer = new Refusal(500, 'The history cannot be read.');
     document.dispatchEvent(new Event('visibilitychange'));
     await settle();
-    expect(alerts()).toEqual(['The specs were not compared with the code. The history cannot be read.']);
+    expect(alerts()).toEqual(['The specs could not be compared with the code. The history cannot be read.']);
   });
 });
 
 describe('a plan without specs', () => {
   it('says what a spec is, and begins one in the chat', async () => {
     await open({ [WS]: [] });
-    expect(text()).toContain('A spec says what should happen');
+    expect(text()).toContain('A spec describes a feature');
     expect(document.body.textContent).toContain('No specs yet.');
-    await press('Write a spec', page());
+    await press('New spec', page());
     expect(useChatWindowStore().open).toBe(true);
     expect(useChatWindowStore().begun).toEqual({ text: '/create ' });
   });
 
   it('is not what a failed request shows', async () => {
     await open({ [WS]: [] }, '/plan', { 'GET /specs/tree': new Refusal(500, 'The folder cannot be read.') });
-    expect(document.body.textContent).not.toContain('A spec says what should happen');
+    expect(document.body.textContent).not.toContain('A spec describes a feature');
     expect(alerts()[0]).toContain('The specs could not be loaded. The folder cannot be read.');
     server.answers({ 'GET /specs/tree': aTree({ [WS]: [aSpec('specs/a.md', { title: 'Alpha' })] }) });
     await press('Try again');

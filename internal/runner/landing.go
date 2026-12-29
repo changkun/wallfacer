@@ -170,7 +170,7 @@ func (l *landing) settle(task *store.Task, err error) (after func()) {
 			problem = store.ProblemCheck
 		}
 		person = &toPerson{store.LandingStop{
-			Problem: problem, Text: fmt.Sprintf("%s The agent has tried %d times.", agent.note, task.Landing.Returned), Detail: agent.detail,
+			Problem: problem, Text: fmt.Sprintf("%s The agent tried %d times.", agent.note, task.Landing.Returned), Detail: agent.detail,
 		}}
 		l.stop(person.LandingStop)
 	case isPerson:
@@ -310,7 +310,7 @@ func (l *landing) parts(task *store.Task) ([]*part, error) {
 }
 
 func (p *part) hasNoTarget() error {
-	return forPerson(store.ProblemLost, nil, "%s has no branch %s any more, which this work belongs on.", p.name(), p.target)
+	return forPerson(store.ProblemLost, nil, "The branch %[2]s no longer exists in %[1]s.", p.name(), p.target)
 }
 
 // isThere reports whether a target, which is at the commit here, has the recorded
@@ -340,7 +340,7 @@ func (l *landing) bringAll(task *store.Task, parts []*part) error {
 			return err
 		}
 		if try == constants.MaxLandingTries {
-			return forPerson(store.ProblemOther, nil, "Others were faster %d times in a row. Accept the work again.", try)
+			return forPerson(store.ProblemOther, nil, "The branch changed %d times during the merge. Accept the work again.", try)
 		}
 	}
 }
@@ -630,7 +630,7 @@ func (l *landing) compareCopy(ctx context.Context, p *part) error {
 		From: store.Sender{Kind: store.FromWallfacer}, About: store.AboutConflict,
 		Text: fmt.Sprintf("Somebody has changed files in %s that you have changed as well. Bring both changes together in your files. "+
 			"Do not change anything below `.git`. Their version of each file, relative to %s:\n\n%s", p.folder, p.worktree, list.String()),
-		note:   fmt.Sprintf("Files in %s were changed by somebody else as well: %s. The agent brings both together; look at the result and accept it again.", p.name(), few(p.changes.Clash)),
+		note:   fmt.Sprintf("Files in %s were also changed by someone else: %s. The agent merges both. Check the result, then accept it again.", p.name(), few(p.changes.Clash)),
 		looked: true,
 	}
 }
@@ -646,7 +646,7 @@ func (l *landing) runCheck(ctx context.Context, p *part, line string) error {
 		return err
 	}
 	if ctx.Err() != nil || cannotRun(err) {
-		return forPerson(store.ProblemCheck, err, "The check `%s` could not run to its end in %s.", line, p.name())
+		return forPerson(store.ProblemCheck, err, "The check `%s` did not finish in %s.", line, p.name())
 	}
 	onto := p.name()
 	if !p.plain {
@@ -740,9 +740,9 @@ func (l *landing) send(ctx context.Context, p *part, onto string) error {
 	case isRefusal && refused.Moved:
 		return errMoved
 	case isRefusal:
-		text := fmt.Sprintf("The remote of %s does not take the push to %s.", p.name(), onto)
+		text := fmt.Sprintf("The remote of %s rejected the push to %s.", p.name(), onto)
 		if _, known := l.r.repoOnHost(p.folder); known && onto == p.target {
-			text += " If it only takes pull requests, choose them in the settings of the workspace and accept the work again."
+			text += " If it requires pull requests, choose them in the workspace settings and accept the work again."
 		}
 		return forPerson(store.ProblemRefused, errors.New(refused.Output), "%s", text)
 	case ctx.Err() != nil:
@@ -794,7 +794,7 @@ func (l *landing) moveHere(ctx context.Context, p *part) error {
 // it is: others may talk about it there.
 func (l *landing) leavePull(p *part) {
 	if p.pull.IsOpen() {
-		l.note(fmt.Sprintf("The work is on %s without the pull request #%d of %s. Close it on GitHub if it is still open.", p.target, p.pull.Number, p.name()))
+		l.note(fmt.Sprintf("The work is on %s, but the pull request #%d of %s was not merged. Close it on GitHub if it is still open.", p.target, p.pull.Number, p.name()))
 	}
 }
 
@@ -823,11 +823,11 @@ func (l *landing) follow(ctx context.Context, p *part) {
 	switch {
 	case err == nil:
 	case isBlocked:
-		l.note(fmt.Sprintf("%s in %s stays where it was, because of %s.", p.target, p.name(), whatIsInTheWay(blocked)))
+		l.note(fmt.Sprintf("%s in %s was not updated because of %s.", p.target, p.name(), whatIsInTheWay(blocked)))
 	case errors.Is(err, gitbranch.ErrMoved):
-		l.note(fmt.Sprintf("%s in %s has got other commits meanwhile and stays where it is.", p.target, p.name()))
+		l.note(fmt.Sprintf("%s in %s has new commits and was not updated.", p.target, p.name()))
 	default:
-		l.note(fmt.Sprintf("%s in %s stays where it was: %v", p.target, p.name(), err))
+		l.note(fmt.Sprintf("%s in %s was not updated: %v", p.target, p.name(), err))
 	}
 }
 
@@ -844,7 +844,7 @@ func (l *landing) inTheWay(p *part, err error) error {
 	if len(blocked.Files) == 0 && blocked.Said != "" {
 		detail = errors.New(blocked.Said)
 	}
-	return forPerson(store.ProblemInTheWay, detail, "%s of %s cannot move, because of %s. Clear that, then accept the work again.",
+	return forPerson(store.ProblemInTheWay, detail, "%s in %s cannot be updated because of %s. Resolve that, then accept the work again.",
 		p.target, p.name(), whatIsInTheWay(blocked))
 }
 

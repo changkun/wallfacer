@@ -114,7 +114,7 @@ defineExpose({
   focus: () => field.value?.focus(),
   element: () => field.value?.element(),
   /** Why the text cannot be sent yet, or ''. */
-  problem: computed(() => (coming.value.length ? 'A file is still being added.' : '')),
+  problem: computed(() => (coming.value.length ? 'A file is still uploading.' : '')),
 });
 </script>
 
@@ -123,9 +123,9 @@ defineExpose({
     <MarkdownField ref="field" v-model="text" :label="label" :placeholder="placeholder" :rows="rows" :sources="sources" :line="line" @keydown="emit('keydown', $event)">
       <template #under>
         <slot name="with" />
-        <FileList class="files-field__list" label="Files that go with the text" removable :files="files.map(at)" :coming="coming.map((c) => c.file.name)" @remove="remove" />
+        <FileList class="files-field__list" label="Files to attach" removable :files="files.map(at)" :coming="coming.map((c) => c.file.name)" @remove="remove" />
       </template>
-      <button v-if="!line" type="button" class="icon-btn sm" aria-label="Add files" title="Add files. They can be dropped or pasted here as well." @mousedown.prevent @click="chooser?.click()"><AppIcon name="attach" :size="15" /></button>
+      <button v-if="!line" type="button" class="icon-btn sm" aria-label="Attach files" title="Attach files. You can also drop or paste them." @mousedown.prevent @click="chooser?.click()"><AppIcon name="attach" :size="15" /></button>
       <input ref="chooser" type="file" multiple hidden aria-label="Files to add" @change="onChosen">
       <slot />
     </MarkdownField>

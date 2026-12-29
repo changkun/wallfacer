@@ -36,7 +36,7 @@ const making = useAction(async (start: boolean) => {
   await nextTick();
   row.value?.querySelector('a')?.focus(); // the button that was pressed is gone
   if (start && task.status === 'backlog') await run(task, 'start');
-}, { failed: 'The task was not made.' });
+}, { failed: 'The task was not created.' });
 const status = computed(() => props.made && TASK_STATUS[props.made.status]);
 </script>
 
@@ -53,7 +53,7 @@ const status = computed(() => props.made && TASK_STATUS[props.made.status]);
         <AppIcon class="proposed__fold" name="chevron-right" :size="14" />
         <span class="proposed__title">{{ task.title }}</span>
         <span class="proposed__do">
-          <button type="button" class="btn quiet" :disabled="!known || making.busy()" @click.prevent="making.run(false)">Add to the board</button>
+          <button type="button" class="btn quiet" :disabled="!known || making.busy()" @click.prevent="making.run(false)">Add to board</button>
           <button type="button" class="btn sm" :disabled="!known || making.busy()" @click.prevent="making.run(true)">Start</button>
         </span>
       </summary>

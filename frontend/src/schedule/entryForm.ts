@@ -90,12 +90,12 @@ const daily = (form: EntryForm, time: string): Daily => ({ at: time, days: form.
 /** Why the form cannot be sent yet, or ''. */
 export function problemOfEntry(form: EntryForm, now: number): string {
   const task = form.kind === 'task';
-  if (!form.title.trim()) return 'Write what it is.';
-  if (!form.day || (!form.allDay && !form.from) || (!task && !form.allDay && !form.to)) return 'Choose the day and the time.';
-  if (task ? !form.prompt.trim() : !isOver(form, now) && form.steps.task?.trim() === '') return 'Write what the agent should do.';
-  if (task && !form.again && at(form.day, form.from) < now) return 'Choose a time that is still to come.';
-  if (!task && form.allDay && !form.again && form.lastDay < form.day) return 'The last day is before the first.';
-  if (!task && form.again && form.until && form.until < form.day) return 'It ends before it begins.';
+  if (!form.title.trim()) return 'Enter a title.';
+  if (!form.day || (!form.allDay && !form.from) || (!task && !form.allDay && !form.to)) return 'Choose a date and time.';
+  if (task ? !form.prompt.trim() : !isOver(form, now) && form.steps.task?.trim() === '') return 'Describe the task.';
+  if (task && !form.again && at(form.day, form.from) < now) return 'Choose a time in the future.';
+  if (!task && form.allDay && !form.again && form.lastDay < form.day) return 'The end date is before the start date.';
+  if (!task && form.again && form.until && form.until < form.day) return 'The end is before the start.';
   return '';
 }
 

@@ -11,10 +11,10 @@ The button with the bolt in the bar over the [board](board.md) opens its switche
 | **Implement** | Starts tasks from the backlog when there is room. |
 | **Test** | Lets an agent test each result. |
 | **Review** | Lets agents argue about each result. |
-| **Submit** | Accepts finished tasks, so that their work is merged. With **Test** or **Review** on, only those that passed. |
-| **Catch up** | Rebases waiting tasks on the base branch. |
-| **Repair** | Sends an agent the checks that failed on GitHub, and conflicts of a pull request. |
-| **Revise** | Sends an agent what the reviews on GitHub ask for. |
+| **Accept** | Accepts finished tasks, so that their work is merged. With **Test** or **Review** on, only those that passed. |
+| **Sync** | Rebases waiting tasks on the base branch. |
+| **Fix checks** | Sends an agent the checks that failed on GitHub, and conflicts of a pull request. |
+| **Address reviews** | Sends an agent what the reviews on GitHub ask for. |
 
 Each workspace follows its own switches, also while you look at another one or at none, and again after a restart of the server. Look at the numbers in the menu of the [workspaces](workspaces.md) to see where something runs or waits for you.
 
@@ -42,7 +42,7 @@ Every waiting task that has not been tested gets a test, once its working copy i
 
 Every waiting task with a session of its agent gets a review, two at the same time at most. The review takes the place of the test for these tasks; one without a session is tested instead, if **Test** is on. See [How a review works](#how-a-review-works). Reviews do not run on Windows yet, so **Review** cannot be switched on there.
 
-### Submit
+### Accept
 
 A waiting task is accepted, so that it is [merged](board.md#merging), when it passed its test, or its review if **Review** is on. When neither is on, it is enough that the agent finished in the usual way. In every case the working copy has to be up to date with the base branch and free of conflicts. A task whose test failed is never accepted, and neither is one whose work could not be merged and waits for you.
 
@@ -50,20 +50,20 @@ A waiting task is accepted, so that it is [merged](board.md#merging), when it pa
 
 Some changes should never be merged without you, such as those to a database. Enter their files under **Files a person must review**, in the settings of the workspace, one path in each line as in a `.gitignore` file: `migrations/`, `*.sql`.
 
-A task that changes one of them is tested and reviewed as usual, but not accepted by itself. Its card says how many files wait for you. When you press **Done**, you see these changes first and say that you have looked at them. If the work has to be changed before it is merged, for example after a conflict, you are asked again.
+A task that changes one of them is tested and reviewed as usual, but not accepted by itself. Its card says how many files wait for you. When you press **Accept**, you see these changes first and say that you have looked at them. If the work has to be changed before it is merged, for example after a conflict, you are asked again.
 
 An [organization](rules.md) can name such files too. Those of both count.
 
-### Catch up
+### Sync
 
-Every 30 seconds, waiting tasks that are behind the base branch are rebased on it, just as **Sync** does it. No agent runs for this, and it needs no free place. If the remote repository cannot be reached, the task says so and the rebase is tried again later. A repository without a remote named `origin` is left as it is; use **Sync** on the task there.
+Every 30 seconds, waiting tasks that are behind the base branch are rebased on it, just as **Sync** on a task does it. No agent runs for this, and it needs no free place. If the remote repository cannot be reached, the task says so and the rebase is tried again later. A repository without a remote named `origin` is left as it is; use **Sync** on the task there.
 
-### Repair and Revise
+### Fix checks and Address reviews
 
-Both need the [connection to GitHub](configuration.md#github), and look every two minutes. **Repair** sends the agent of a task the checks that failed in its pull request and a conflict with the branch. When the branch itself fails because of tasks, it does what **Fix it** on the page [Shipping](shipping.md#when-the-branch-fails) does. **Revise** sends the agent the reviews that ask for something.
+Both need the [connection to GitHub](configuration.md#github), and look every two minutes. **Fix checks** sends the agent of a task the checks that failed in its pull request and a conflict with the branch. When the branch itself fails because of tasks, it does what **Fix it** on the page [Shipping](shipping.md#when-the-branch-fails) does. **Address reviews** sends the agent the reviews that ask for something.
 
 - Everything is sent once. If the first repair did not help, the next step is yours.
-- Reviews of people who may not write to the repository are never sent by themselves, because their text could tell the agent to do anything. Read them, then press **Send to the agent**.
+- Reviews of people who may not write to the repository are never sent by themselves, because their text could tell the agent to do anything. Read them, then press **Send to agent**.
 - Once you have accepted the work, what the agent changes goes into the same pull request by itself. Before that it waits for you, as always.
 
 ## What the switches leave alone
@@ -80,8 +80,8 @@ One agent defends the change, and one or more critics attack it over several rou
 
 - The defender is the agent that wrote the change. It knows what it was asked and what it did, and it cannot edit anything during the review.
 - The critics use the account that did the work. If that is Claude and OpenAI is ready as well, every second critic uses OpenAI.
-- A review in which nothing stays open lets the task be submitted. If something stays open, the task waits for you: close it yourself, or write to the agent, which discards the verdict and leads to a new review. When you write while a review runs, that review does not count either, and the changed work is reviewed once it has ended.
-- A review that ends early, because its tokens are used up or an agent failed, is **not finished**. It submits nothing and is not repeated by itself. Start it again on the task.
+- A review in which nothing stays open lets the task be accepted. If something stays open, the task waits for you: close it yourself, or write to the agent, which discards the verdict and leads to a new review. When you write while a review runs, that review does not count either, and the changed work is reviewed once it has ended.
+- A review that ends early, because its tokens are used up or an agent failed, is **incomplete**. It accepts nothing and is not repeated by itself. Start it again on the task.
 - The tab **Verification** of the task shows the verdict and what was said. The cost is part of the cost of the task.
 
 Settings › Execution has three numbers for it, which the environment can set too:
@@ -101,7 +101,7 @@ Some failures pass by themselves. Such a task is started again by itself, whethe
 | What the card says | Kind | Tried again |
 |---|---|---|
 | The agent stopped unexpectedly | `container_crash` | twice |
-| Could not update from the base branch | `sync_error` | twice |
+| Sync with the base branch failed | `sync_error` | twice |
 | The working copy could not be set up | `worktree_setup` | once |
 | The changes could not be committed | `commit_error` | no |
 | The agent did not respond | `silent` | no; the task waits for you |
@@ -109,7 +109,7 @@ Some failures pass by themselves. Such a task is started again by itself, whethe
 | No access to the model | `model_credential_missing` | no |
 | Unknown reason | `unknown` | no |
 
-**Run again** gives the task all its tries back. If agents keep stopping unexpectedly, `wallfacer doctor` checks the accounts and the programs that run their models. A task whose agent reported an error usually needs a clearer text or a smaller scope.
+**Retry** gives the task all its tries back. If agents keep stopping unexpectedly, `wallfacer doctor` checks the accounts and the programs that run their models. A task whose agent reported an error usually needs a clearer text or a smaller scope.
 
 ## What stops the automation
 

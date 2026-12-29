@@ -64,7 +64,7 @@ const restoring = useAction(async (name: string) => {
 const lost = 'The changes to this prompt are lost.';
 useUnsaved(() => draft.value !== null, lost);
 const mayLeave = () => draft.value === null || dialog.confirm({
-  title: 'Leave without saving?', message: lost, confirmLabel: 'Leave', cancelLabel: 'Keep editing', danger: true,
+  title: 'Discard changes?', message: lost, confirmLabel: 'Discard', cancelLabel: 'Keep editing', danger: true,
 });
 async function choose(name: string) {
   if (!(await mayLeave())) return;

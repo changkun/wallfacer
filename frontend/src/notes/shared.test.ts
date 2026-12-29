@@ -22,7 +22,7 @@ const news = (more: Partial<Omit<SharedBoardView, 'board'>> = {}) => useTeamStor
 
 /** What the menu of the note has, which is open afterwards. */
 async function choices(): Promise<string[]> {
-  await press('More for this note');
+  await press('More actions');
   return [...document.querySelectorAll<HTMLElement>('[role="menuitem"]')].map(wordsOf);
 }
 
@@ -46,12 +46,12 @@ it('is shared when its author says so, and not without a team', async () => {
   const { server } = await open({ transcript: true });
   expect(side()).toBeNull();
   expect(saved()).toBe('Saved');
-  expect(await choices()).toEqual(['Share with the team Without its recording and transcript', 'Delete note']);
-  await press(/^Share with the team/);
+  expect(await choices()).toEqual(['Share with team Without its recording and transcript', 'Delete note']);
+  await press(/^Share with team/);
   expect(server.sent(`POST ${HERE}/share`)).toHaveLength(1);
-  expect(side()).toBe('SharedYou shared it with App');
-  expect(saved()).toBe('Saved for all');
-  expect(toasts()).toEqual(['The note is shared with the team.']);
+  expect(side()).toBe('SharedYou shared this with App');
+  expect(saved()).toBe('Saved');
+  expect(toasts()).toEqual(['Note shared with the team.']);
   expect(await choices()).toEqual(['Stop sharing', 'Delete note']);
 });
 
@@ -65,7 +65,7 @@ it('saves what was typed before it is shared', async () => {
   const { server } = await open({}, { [`PUT ${HERE}`]: (body: { title: string; text: string }) => { typed.push(body.title); return aNote({ ...body, version: 'v2' }); } });
   await fill(field('Title'), 'Planning again');
   await choices();
-  await press(/^Share with the team/);
+  await press(/^Share with team/);
   expect(typed).toEqual(['Planning again']);
   const calls = server.calls.map((c) => c.call);
   expect(calls.indexOf(`PUT ${HERE}`)).toBeLessThan(calls.indexOf(`POST ${HERE}/share`));
@@ -74,7 +74,7 @@ it('saves what was typed before it is shared', async () => {
 it('says why it is not shared', async () => {
   await open({}, { [`POST ${HERE}/share`]: new Refusal(503, 'The team server is not responding.', 'team_server_unavailable') });
   await choices();
-  await press(/^Share with the team/);
+  await press(/^Share with team/);
   expect(toasts()).toEqual([expect.stringContaining('The team server is not responding.')]);
   expect(side()).toBeNull();
 });
@@ -92,8 +92,8 @@ it('says before it is deleted that the team loses it, too', async () => {
   const { server, router } = await open({ shared: mine, sent: true });
   await choices();
   await press('Delete note');
-  expect(says()).toContain('and the team loses it, too');
-  await press('Delete the note');
+  expect(says()).toContain('permanently deleted, also for the team');
+  await press('Delete');
   expect(server.sent(`DELETE ${HERE}`)).toHaveLength(1);
   expect(router.currentRoute.value.path).toBe('/notes');
 });
@@ -101,10 +101,10 @@ it('says before it is deleted that the team loses it, too', async () => {
 describe('one of somebody else', () => {
   it('can be written in, and the rest is up to them', async () => {
     await open({ shared: bos, sent: true });
-    expect(side()).toBe('SharedBo shared it with App');
+    expect(side()).toBe('SharedBo shared this with App');
     expect(textIn(field('Text'))).toBe('Ship it.');
     const names = [...document.querySelectorAll('main button, main [role="tab"]')].map((b) => b.getAttribute('aria-label') ?? b.textContent!.trim());
-    for (const name of ['Write up', 'Record', 'Transcript', 'More for this note']) expect(names).not.toContain(name);
+    for (const name of ['Summarize', 'Record', 'Transcript', 'More actions']) expect(names).not.toContain(name);
   });
 
   it('can be taken off the board by the lead of its project', async () => {
@@ -112,7 +112,7 @@ describe('one of somebody else', () => {
     await open({ shared: bos, sent: true, project: 'p1' });
     news({ projects: [{ ...reports, lead: 'bo' }] });
     await settle();
-    expect(document.querySelector('[aria-label="More for this note"]')).toBeNull();
+    expect(document.querySelector('[aria-label="More actions"]')).toBeNull();
     news({ projects: [reports] });
     await settle();
     expect(await choices()).toEqual(['Stop sharing']);
@@ -128,7 +128,7 @@ describe('one of somebody else', () => {
 
   it('stays when it is the person’s own, from another computer', async () => {
     const { router } = await open({ shared: { ...mine, from: 'ada' }, sent: true });
-    expect(side()).toBe('SharedYou shared it with App');
+    expect(side()).toBe('SharedYou shared this with App');
     expect(await choices()).toEqual(['Stop sharing']);
     await press('Stop sharing');
     expect(router.currentRoute.value.path).toBe(HERE);
@@ -137,11 +137,11 @@ describe('one of somebody else', () => {
 
 it('is read again when somebody has written in it, and says whether the others have the text', async () => {
   const { has } = await open({ shared: mine });
-  expect(saved()).toBe('Saved here');
+  expect(saved()).toBe('Saved locally');
   has.now = { ...has.now, sent: true };
   news({ notes_at: 2, revision: 2 });
   await settle();
-  expect(saved()).toBe('Saved for all');
+  expect(saved()).toBe('Saved');
   has.now = { ...has.now, text: 'Ship it on Monday.', version: 'v2' };
   news({ notes_at: 3, revision: 3 });
   await settle();
@@ -150,8 +150,8 @@ it('is read again when somebody has written in it, and says whether the others h
 
 it('says where the text is that was written at the same time', async () => {
   const { router } = await open({ shared: { ...bos, kept: 'my-version' }, sent: true }, { 'GET /notes/my-version': aNote({ id: 'my-version', title: 'Planning (my version)' }) });
-  expect(side()).toContain('Somebody else changed it at the same time as you.');
-  await press('a note of its own');
+  expect(side()).toContain('Someone else edited it at the same time.');
+  await press('a separate note');
   expect(router.currentRoute.value.path).toBe('/notes/my-version');
 });
 

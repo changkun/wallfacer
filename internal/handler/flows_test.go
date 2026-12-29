@@ -27,6 +27,12 @@ func TestCreateFlow_KeepsAllOfIt(t *testing.T) {
 				{AgentSlug: "test", AgentName: "Testing", Optional: true, InputFrom: "impl", BackTo: "impl", AtMost: 2},
 			}},
 		},
+		"the task alone": {
+			`{"slug":"fresh","name":"Fresh","steps":[{"agent_slug":"impl"},{"agent_slug":"test","task_only":true}]}`,
+			FlowResponse{Slug: "fresh", Name: "Fresh", Steps: []StepResponse{
+				{AgentSlug: "impl", AgentName: "Implementation"}, {AgentSlug: "test", AgentName: "Testing", TaskOnly: true},
+			}},
+		},
 		"handing on": {
 			`{"slug":"mesh","name":"Mesh","dynamic":true,"topology":"mesh","max_handoff_depth":4,"steps":[{"agent_slug":"impl"},{"agent_slug":"test"}]}`,
 			FlowResponse{Slug: "mesh", Name: "Mesh", Dynamic: true, Topology: "mesh", MaxHandoffDepth: 4, Steps: []StepResponse{

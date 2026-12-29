@@ -37,16 +37,16 @@ describe('the automation', () => {
     underRules({ alone: 'start' }, { idle: ['autosubmit', 'autosync', 'autotest', 'review'] });
     await show(AutomationMenu, { pinia });
     await press('Automation: on');
-    const submit = control('Submit') as HTMLButtonElement;
+    const submit = control('Accept') as HTMLButtonElement;
     expect([submit.disabled, submit.getAttribute('aria-checked')]).toEqual([true, 'false']);
-    expect(submit.closest('li')!.textContent).toContain('Off by a rule of Acme');
+    expect(submit.closest('li')!.textContent).toContain('Turned off by Acme');
     const implement = control('Implement') as HTMLButtonElement;
     expect([implement.disabled, implement.getAttribute('aria-checked')]).toEqual([false, 'true']);
 
     // It is what the person has chosen that comes back.
     useRulesStore().here = null;
     await settle();
-    expect(control('Submit').getAttribute('aria-checked')).toBe('true');
+    expect(control('Accept').getAttribute('aria-checked')).toBe('true');
   });
 
   it('is off on its button when rules hold all of it back', async () => {
@@ -67,7 +67,7 @@ describe('a card', () => {
     const later = { status: 'backlog' as const, scheduled_at: tomorrow() };
     expect((await notes(later))[0][0]).toMatch(/^Starts /);
     underRules({ alone: 'nothing' }, { idle: ['autoimplement'] });
-    expect(await notes(later)).toEqual([['Waits for you to start it', expect.stringContaining('a rule of Acme')]]);
+    expect(await notes(later)).toEqual([['Needs a manual start', 'Acme does not allow automatic starts']]);
   });
 });
 
@@ -77,7 +77,7 @@ it('a routine says that it does not run by itself, in the list and on the board'
   useTaskStore().replace([task]);
   const inTheList = await show(RoutineList, { pinia });
   const onTheBoard = await show(RoutineCard, { pinia, props: { task } });
-  const both = () => [inTheList, onTheBoard].map(({ host }) => host.textContent!.includes('Runs only by hand, by a rule of Acme'));
+  const both = () => [inTheList, onTheBoard].map(({ host }) => host.textContent!.includes('Manual only: Acme does not allow automatic runs'));
   expect(both()).toEqual([false, false]);
   underRules({ alone: 'nothing' }, { idle: ['autoimplement'] });
   await settle();

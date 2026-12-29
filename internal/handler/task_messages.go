@@ -19,13 +19,13 @@ import (
 
 var (
 	failMessageEmpty = newFailure(http.StatusBadRequest, "task_feedback_empty",
-		"The message is empty. Write what the agent should do next.")
+		"Enter a message.")
 	failTaskReadsNothing = newFailure(http.StatusConflict, "task_reads_no_messages",
-		"No agent reads messages to this task. Retry the task if it was cancelled, or create another one.")
+		"This task does not accept messages. Retry it, or create another task.")
 	failMessageGone = newFailure(http.StatusConflict, "task_message_gone",
-		"The agent has this message already, or it was taken back.")
+		"This message was already sent or deleted.")
 	failTaskNotRunning = newFailure(http.StatusConflict, "task_not_running",
-		"This works only while the agent works. Look at the present state of the task.")
+		"This is only possible while the agent is working.")
 )
 
 // SubmitFeedback gives a task a message of its person. A task that stands still

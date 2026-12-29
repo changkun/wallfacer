@@ -26,21 +26,21 @@ import (
 
 var (
 	failChatMessageEmpty = newFailure(http.StatusBadRequest, "chat_message_empty",
-		"The message is empty. Write something first.")
+		"Enter a message.")
 	failChatTwoSubjects = newFailure(http.StatusUnprocessableEntity, "chat_two_subjects",
-		"A message can be about a spec or about a task, but not about both.")
+		"Choose either a spec or a task as the context.")
 	failChatModel = newFailure(http.StatusBadRequest, "chat_model_unusable",
-		"The model chosen for the chat is not ready. Connect its account in Settings › Models, then try again.")
+		"The model of this chat is not connected. Connect it in Settings › Models.")
 	failChatAboutTask = newFailure(http.StatusConflict, "chat_about_task",
 		"This chat is about a task. Start a new chat to work on specs.")
 	failChatAboutSpecs = newFailure(http.StatusConflict, "chat_about_specs",
 		"This chat is about specs. Start a new chat to work on a task.")
 	failChatCommandOnSpec = newFailure(http.StatusUnprocessableEntity, "chat_command_on_spec",
-		"This command works on a spec. Choose one under “About” and send it again, or write one with /create.")
+		"This command needs a spec. Choose one under “Context”, or create one with /create.")
 	failChatSpecWithoutTitle = newFailure(http.StatusBadRequest, "chat_spec_without_title",
-		"The new spec needs a title with at least one letter or digit. Write it after the command.")
+		"Enter a title for the spec after the command.")
 	failChatSpecCommand = newFailure(http.StatusBadRequest, "chat_spec_command_invalid",
-		"The command does not describe a spec that can be created. Check its path, status and effort.")
+		"The spec could not be created. Check its path, status and effort.")
 )
 
 type sendMessageRequest struct {

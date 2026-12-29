@@ -1392,6 +1392,7 @@ export interface FlowStep {
   agent_name?: string;
   optional?: boolean;
   input_from?: string;
+  task_only?: boolean;
   run_in_parallel_with?: string[];
   back_to?: string;
   at_most?: number;
@@ -1401,6 +1402,7 @@ export interface FlowStepWriteInput {
   agent_slug: string;
   optional: boolean;
   input_from: string;
+  task_only: boolean;
   run_in_parallel_with: string[];
   back_to: string;
   at_most: number;

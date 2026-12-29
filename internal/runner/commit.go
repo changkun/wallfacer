@@ -53,10 +53,10 @@ func (l *landing) commit(ctx context.Context, task *store.Task, parts []*part) e
 	}
 	err := l.r.commitWorktrees(ctx, task, worktrees, task.Landing.Message)
 	if errors.Is(err, errNoMessage) {
-		return forPerson(store.ProblemMessage, err, "The agent could not write a commit message. Write one, then accept the work again.")
+		return forPerson(store.ProblemMessage, err, "No commit message could be generated. Write one, then accept the work again.")
 	}
 	if refused, ok := errors.AsType[*commitRefused](err); ok {
-		return forPerson(store.ProblemCommit, refused.err, "Git does not take the commit in %s.", filepath.Base(refused.repo))
+		return forPerson(store.ProblemCommit, refused.err, "Git rejected the commit in %s.", filepath.Base(refused.repo))
 	}
 	if err != nil {
 		return err

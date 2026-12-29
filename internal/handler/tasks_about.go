@@ -19,7 +19,7 @@ import (
 )
 
 var failTaskAbout = newFailure(http.StatusUnprocessableEntity, "task_about_invalid",
-	"The task does not say what it is for in a way that Wallfacer can find it again.")
+	"The item that this task was created from is not valid.")
 
 // longestTitle is how much of the title of an error or an issue is kept with its task, in
 // characters.

@@ -33,7 +33,7 @@ const emit = defineEmits<{ edit: [id: string]; cancel: [id: string] }>();
 </script>
 
 <template>
-  <section v-if="messages.length" class="queue" aria-label="Messages that wait">
+  <section v-if="messages.length" class="queue" aria-label="Queued messages">
     <header class="queue__head">
       <AppIcon name="pause" :size="12" /> <span role="status">{{ why }}</span>
       <slot name="action" />
@@ -45,11 +45,11 @@ const emit = defineEmits<{ edit: [id: string]; cancel: [id: string] }>();
           <MarkdownText v-if="item.text" typed :text="item.text" />
           <span v-if="item.comments" class="queue__note">{{ item.text ? 'With ' : '' }}{{ plural(item.comments, 'comment') }}</span>
           <span v-if="item.refused" class="queue__refused" role="alert">{{ item.refused }}</span>
-          <FileList v-if="item.files" class="queue__files" label="Files that go with the message" :files="item.files" />
+          <FileList v-if="item.files" class="queue__files" label="Attachments" :files="item.files" />
         </div>
         <template v-if="!item.fixed">
-          <button v-if="item.text || item.files?.length" type="button" class="icon-btn sm" aria-label="Edit the message" title="Back into the field, to change it" :disabled="busy(item.id)" @click="emit('edit', item.id)"><AppIcon name="edit" :size="13" /></button>
-          <button type="button" class="btn quiet" aria-label="Cancel the message" :disabled="busy(item.id)" @click="emit('cancel', item.id)">Cancel</button>
+          <button v-if="item.text || item.files?.length" type="button" class="icon-btn sm" aria-label="Edit message" title="Edit" :disabled="busy(item.id)" @click="emit('edit', item.id)"><AppIcon name="edit" :size="13" /></button>
+          <button type="button" class="btn quiet" aria-label="Remove message" :disabled="busy(item.id)" @click="emit('cancel', item.id)">Remove</button>
         </template>
       </li>
     </ul>

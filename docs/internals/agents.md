@@ -93,7 +93,7 @@ A new account is an entry in `providers` too. The console gets the accounts and 
 
 Steps run in the order of the list. Those that name each other in `run_in_parallel_with` form one stage and run at the same time.
 
-- A step gets the task and the answers of all steps before it, each under the name of its agent. `input_from` limits them to one.
+- A step gets the task and the answers of all steps before it, each under the name of its agent. `input_from` limits them to one, and `task_only` leaves them all out.
 - A step that fails ends the run and stops the others of its stage, unless it is `optional`. An agent that was silent for too long, a stop by a person and the end of the server end the run in any case (`flow.ErrEnd`).
 - New commits are recorded after each turn.
 - The answer of the last step that has one is the result of the task.

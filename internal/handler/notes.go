@@ -18,22 +18,22 @@ var (
 	failNoteNotFound = newFailure(http.StatusNotFound, "note_not_found",
 		"This note does not exist or was deleted.")
 	failNoteChanged = newFailure(http.StatusConflict, "note_changed",
-		"The note was changed somewhere else since you opened it.")
+		"This note has changed since you opened it.")
 	failNoteRecord = newFailure(http.StatusConflict, "note_record_unreadable",
-		"The file note.json of this note has a mistake, so nothing but its text can be saved. Correct the file, or delete it.")
+		"The file note.json of this note is not valid, so only the text can be saved. Fix or delete the file.")
 	failNotesUnreadable = newFailure(http.StatusInternalServerError, "notes_unreadable",
-		"The notes could not be read. The server log has the reason.")
+		"The notes could not be read. See the server log.")
 	failNoteNotSaved = newFailure(http.StatusInternalServerError, "note_not_saved",
-		"The note could not be saved. Check the free space on the disk, then try again.")
+		"The note could not be saved. Check the free disk space and try again.")
 	failNoteNotDeleted = newFailure(http.StatusInternalServerError, "note_not_deleted",
-		"The note could not be deleted. The server log has the reason.")
+		"The note could not be deleted. See the server log.")
 
 	failTranscriptTooLong = newFailure(http.StatusUnprocessableEntity, "transcript_too_long",
-		"This transcript has more than 2 MB of text. Divide it into several notes.")
+		"This transcript is larger than 2 MB. Split it into several notes.")
 	failTranscriptNotText = newFailure(http.StatusUnprocessableEntity, "transcript_not_text",
-		"This is not a text. A transcript can be plain text, or a file that ends in .vtt or .srt.")
+		"This is not a transcript. Use plain text, .vtt or .srt.")
 	failTranscriptEmpty = newFailure(http.StatusUnprocessableEntity, "transcript_empty",
-		"Nobody says anything in this transcript.")
+		"This transcript is empty.")
 )
 
 // Notes returns the notes of the workspace.

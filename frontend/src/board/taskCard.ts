@@ -88,7 +88,7 @@ export function useTaskCard(props: TaskCardProps) {
   const reporter = computed(() => {
     const view = team.board?.view;
     const wrote = props.task.shared && team.find(props.task.shared.id)?.reporter;
-    return view && wrote && wrote !== view.you ? { name: nameOf(view, wrote), title: `${titleOf(view, wrote)} wrote it` } : null;
+    return view && wrote && wrote !== view.you ? { name: nameOf(view, wrote), title: `Created by ${titleOf(view, wrote)}` } : null;
   });
 
   const running = computed(() => previews.of(props.task.id));

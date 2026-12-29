@@ -18,7 +18,7 @@ const { choices, group } = useGrouping();
 </script>
 
 <template>
-  <AppSelect v-if="board.people.length" v-model="board.whose" :options="board.people" aria-label="Whose tasks" small />
+  <AppSelect v-if="board.people.length" v-model="board.whose" :options="board.people" aria-label="Assignee" small />
   <SearchBar class="board-search topbar__yields" />
   <DisplayMenu
     :view="board.view" :changed="board.viewChanged" :groups="choices" :orders="ORDERS" :properties="PROPERTIES" finished="Finished tasks"

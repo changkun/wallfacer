@@ -91,7 +91,7 @@ describe('a comment', () => {
   it('goes to the chat about the spec, or to a new one', async () => {
     threads[0].receiver = { kind: 'chat', id: 's1', name: 'Alpha' };
     await open();
-    await press('Who gets the comments');
+    await press('Send to');
     await press('a new chat');
     await press('Send 1 comment');
     expect(server.sent('POST /comments/send')).toEqual([{ threads: ['c1'], new: true }]);
@@ -112,12 +112,12 @@ describe('a comment', () => {
     await settle();
     expect(document.querySelector('mark')!.classList.contains('is-open')).toBe(true);
     expect(card().textContent).toContain('Ten entries.');
-    await press('Answer', card());
-    await fill(field('Answer', card()), 'Make it twenty.');
-    await press('Comment', card());
+    await press('Reply', card());
+    await fill(field('Reply', card()), 'Make it twenty.');
+    await press('Reply', card());
     expect(server.sent('POST /comments/c1')).toEqual([{ text: 'Make it twenty.' }]);
     expect(card().textContent).toContain('Not sent');
-    await press('Fold the comment');
+    await press('Collapse');
     expect(card().textContent).not.toContain('Ten entries.');
   });
   it('keeps an answer that was not sent, and says why', async () => {
@@ -125,11 +125,11 @@ describe('a comment', () => {
     await open();
     server.answers({ 'POST /comments/c1': new Refusal(502, 'The server did not take the comment.') });
     await unfold();
-    await press('Answer', card());
-    await fill(field('Answer', card()), 'My answer');
-    await press('Comment', card());
-    expect(alerts()[0]).toBe('This was not saved. The server did not take the comment.');
-    expect(textIn(field('Answer', card()))).toBe('My answer');
+    await press('Reply', card());
+    await fill(field('Reply', card()), 'My answer');
+    await press('Reply', card());
+    expect(alerts()[0]).toBe('The comment was not saved. The server did not take the comment.');
+    expect(textIn(field('Reply', card()))).toBe('My answer');
   });
   it('is resolved, and comes back when resolved ones are shown', async () => {
     threads = [onCart('c1', 'answered')];
@@ -144,7 +144,7 @@ describe('a comment', () => {
   it('that lost its lines is below the text, also when its spec is gone', async () => {
     threads = [onCart('c1', 'answered', { from: 0, to: 0, lines: 'the old words' }), onCart('c2', 'open', { path: 'specs/gone.md', from: 0, to: 0 }), onCart('c3', 'open', { path: 'specs/b.md', from: 0, to: 0 })];
     await open();
-    const lost = document.querySelector('[aria-label="Comments on lines that are not there any more"]')!;
+    const lost = document.querySelector('[aria-label="Comments on removed lines"]')!;
     expect(lost.textContent).toContain('the old words');
     expect(lost.textContent).toContain('specs/gone.md');
     expect(lost.querySelectorAll('article')).toHaveLength(2);
@@ -177,11 +177,11 @@ describe('the comments of a team', () => {
     control('Send 1 comment');
     await unfold();
     expect(() => control('Edit comment', card())).toThrow();
-    await press('Send to the agent', card());
+    await press('Send to agent', card());
     expect(server.sent('POST /comments/send')).toEqual([{ threads: ['c1'], new: false }]);
     control('Send 1 comment');
     await unfold(cards()[1]);
-    expect(() => control('Send to the agent')).toThrow();
+    expect(() => control('Send to agent')).toThrow();
   });
   it('are apart from those that are only here', async () => {
     threads = [teams('c1'), onCart('c2', 'open', { from: 10, to: 10 })];
@@ -195,7 +195,7 @@ describe('the comments of a team', () => {
     await open({ auth: true });
     useAuthStore().$patch({ me: null, loaded: true } as never);
     await settle();
-    expect(text()).toContain('Sign in to see what your team says about specs.');
+    expect(text()).toContain('Sign in to share comments with your team.');
     expect(card().textContent).toContain('Words of c1');
   });
   it('need no sign-in on a computer that is connected to a server', async () => {
@@ -207,18 +207,18 @@ describe('the comments of a team', () => {
     now = joined([], { on: false, comments: 'off' });
     await open();
     server.answers({ 'PUT /api/organizations': () => (now = joined([], { comments: 'connected' })) });
-    expect(text()).toContain('Only you see your comments. Shared, everybody in your organization who works on this repository sees those on specs.');
+    expect(text()).toContain('Comments are private. Share those on specs with your organization?');
     await press('Share comments');
     expect(server.sent('PUT /api/organizations')).toEqual([{ on: true }]);
-    expect(text()).not.toContain('Only you see');
+    expect(text()).not.toContain('Comments are private');
   });
   it('do not go to the organization while the connection to it is off', async () => {
     now = joined([anOrganization({ state: 'off' })], { on: false });
     await open({ of: anOrganization().id });
     server.answers({ 'PUT /api/organizations': () => (now = joined()) });
-    expect(text()).toContain('The connection to Acme is off, so only you see your comments.');
-    await press('Turn it on');
-    expect(text()).not.toContain('only you see');
+    expect(text()).toContain('Comments are private while Acme is disconnected.');
+    await press('Connect');
+    expect(text()).not.toContain('Comments are private');
   });
   it('are nobody else’s in a workspace that belongs to none', async () => {
     now = joined();
@@ -236,14 +236,14 @@ describe('the comments of a team', () => {
   it('say why those on a repository are not here', async () => {
     unreadable = ['github.com/acme/shop'];
     await open();
-    expect(text()).toContain('Comments on github.com/acme/shop are not here, because the host does not let you read it');
+    expect(text()).toContain('Comments on github.com/acme/shop could not be loaded: no read access to the repository.');
     unreadable = [];
     await changed();
-    expect(text()).not.toContain('are not here');
+    expect(text()).not.toContain('no read access');
   });
   it.each([
-    ['refused', '', 'the comment server refuses your sign-in'], ['connecting', '', 'Connecting to the comment server…'],
-    ['refused', anOrganization().id, 'the server no longer knows this computer'], ['signed-out', anOrganization().id, 'Join the organization again'],
+    ['refused', '', 'the comment server rejected your sign-in'], ['connecting', '', 'Connecting to the comment server…'],
+    ['refused', anOrganization().id, 'this computer was removed'], ['signed-out', anOrganization().id, 'Join the organization again'],
   ] as const)('do not come while the connection is %s', async (state, of, words) => {
     now = of ? joined([anOrganization({ state })]) : joined([], { comments: state });
     await open({ of });

@@ -57,7 +57,7 @@ async function deleted() {
 <template>
   <div class="agents">
     <InBar v-if="asked.what" place="beside"><RouterLink class="btn quiet" :to="AGENTS" aria-label="All agents and workflows"><AppIcon name="chevron-left" :size="14" /> All</RouterLink></InBar>
-    <div v-if="problems.error.value" class="agents__problems"><LoadState :of="problems" failed="Whether every file of an agent or a workflow could be used is not known." /></div>
+    <div v-if="problems.error.value" class="agents__problems"><LoadState :of="problems" failed="The agent and workflow files could not be checked." /></div>
     <DefinitionProblems v-else-if="problems.data.value?.length" class="agents__problems" :problems="problems.data.value" :busy="all.loading.value || problems.loading.value" @again="reload" />
 
     <div v-if="!all.data.value" class="agents__problems"><LoadState :of="all" failed="The agents and workflows could not be loaded." :lines="8" /></div>
@@ -72,7 +72,7 @@ async function deleted() {
       @saved="saved('agent', $event)" @copy="router.push(newLink('agent', agent.slug))" @deleted="deleted"
     />
     <NewAgent v-else-if="asked.what === 'agent' && !named" :key="`${open} ${from}`" :template="template" :taken="taken.agent.value" @saved="saved('agent', $event)" />
-    <PageFrame v-else :title="asked.what === 'agent' ? 'This agent is gone' : 'This workflow is gone'" description="Its file has been deleted or renamed." />
+    <PageFrame v-else :title="asked.what === 'agent' ? 'Agent not found' : 'Workflow not found'" description="Its file was deleted or renamed." />
   </div>
 </template>
 

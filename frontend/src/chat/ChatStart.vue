@@ -38,10 +38,10 @@ function press({ command }: ChatStart) {
 <template>
   <div class="start">
     <p v-if="!ready" class="start__model">
-      Agents need a model.
-      <RouterLink class="btn sm" :to="{ path: '/settings', query: { tab: 'models' } }">Connect one</RouterLink>
+      No model connected.
+      <RouterLink class="btn sm" :to="{ path: '/settings', query: { tab: 'models' } }">Connect model</RouterLink>
     </p>
-    <LoadState v-else :of="starts" :lines="3" failed="What fits here could not be found out." #="{ value }">
+    <LoadState v-else :of="starts" :lines="3" failed="The suggestions could not be loaded." #="{ value }">
       <button v-for="start in value" :key="start.command.name" type="button" class="btn quiet block" @click="press(start)">
         <AppIcon :name="ICON[start.command.name] ?? 'chat'" :size="14" /> {{ start.command.label }}
         <span v-if="start.files" class="start__files">{{ plural(start.files, 'file') }}</span>

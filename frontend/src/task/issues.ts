@@ -61,9 +61,9 @@ function choiceAt(address: string, title: string, places: Places): Choice {
 /** The issues that a word names by a number, which can be one in each repository, or by a name such as ENG-123. */
 function choicesNamed(word: string, places: Places): Choice[] {
   const number = /^#?([1-9]\d*)$/.exec(word)?.[1];
-  if (number) return places.pages.map((page) => choiceAt(`${page}/issues/${number}`, 'By its number', places));
+  if (number) return places.pages.map((page) => choiceAt(`${page}/issues/${number}`, 'By number', places));
   const name = word.toUpperCase();
-  return places.linear && /^\w*[A-Z]\w*-[1-9]\d*$/.test(name) ? [{ key: name, name, title: 'By its name' }] : [];
+  return places.linear && /^\w*[A-Z]\w*-[1-9]\d*$/.test(name) ? [{ key: name, name, title: 'By name' }] : [];
 }
 
 /** The issues that the words are about, and those that they name by an address, a number or a name. */
@@ -71,7 +71,7 @@ export function choices(issues: IssueNote[], words: string, places: Places): Cho
   // Linear adds words to the address of a page, so its issues are asked for by their names.
   const listed = issues.map((note) => ({ key: note.tracker === 'linear' ? note.id : note.url, name: issueName(note, places), title: note.title, note }));
   const address = addressIn(words, places);
-  if (address) return [listed.find((c) => `${c.note.url}/`.toLowerCase().startsWith(`${address}/`.toLowerCase())) ?? choiceAt(address, 'By its address', places)];
+  if (address) return [listed.find((c) => `${c.note.url}/`.toLowerCase().startsWith(`${address}/`.toLowerCase())) ?? choiceAt(address, 'By link', places)];
 
   const exact = choicesNamed(words.trim(), places).map((named) => listed.find((c) => c.key === named.key) ?? named);
   const wanted = words.toLowerCase().split(/\s+/).filter(Boolean);
@@ -84,5 +84,5 @@ export function choices(issues: IssueNote[], words: string, places: Places): Cho
 
 /** What is missing in a list, and why. */
 export function missing({ tracker, sources, message }: UnreadIssues): string {
-  return `Those ${sources.length ? `of ${sources.join(', ')}` : tracker === 'linear' ? 'in Linear' : 'on GitHub'} are missing. ${message}`;
+  return `Issues from ${sources.length ? sources.join(', ') : tracker === 'linear' ? 'Linear' : 'GitHub'} could not be loaded. ${message}`;
 }

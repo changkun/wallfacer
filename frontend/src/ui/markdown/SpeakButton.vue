@@ -9,8 +9,8 @@ import { useDictation } from '../dictation';
 const emit = defineEmits<{ text: [string] }>();
 const { state, seconds, press, drop } = useDictation((text) => emit('text', text));
 
-const LABEL = { off: 'Speak', asking: 'Waiting for the microphone', listening: 'Stop and write it down', writing: 'Writing down what you said' };
-const TITLE = { ...LABEL, off: 'Speak in place of typing', listening: 'Stop and write it down (Escape gives up)' };
+const LABEL = { off: 'Dictate', asking: 'Waiting for the microphone', listening: 'Stop dictation', writing: 'Transcribing…' };
+const TITLE = { ...LABEL, listening: 'Stop (Esc cancels)' };
 const label = computed(() => LABEL[state.value]);
 
 defineExpose({

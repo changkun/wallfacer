@@ -14,9 +14,9 @@ onMounted(() => { if (!specs.tree.length) void specs.fetchTree(); });
 </script>
 
 <template>
-  <div v-if="task" class="about"><span class="about__word">About</span> <span class="about__name" :title="task">the prompt of “{{ task }}”</span></div>
+  <div v-if="task" class="about"><span class="about__word">Context</span> <span class="about__name" :title="task">Prompt of “{{ task }}”</span></div>
   <div v-else-if="!spec && choices.length > 1" class="about">
-    <span class="about__word">About</span> <AppSelect small class="about__spec" :model-value="spec" :options="choices" aria-label="What the message is about" @update:model-value="choose" />
+    <span class="about__word">Context</span> <AppSelect small class="about__spec" :model-value="spec" :options="choices" aria-label="Context of the message" @update:model-value="choose" />
   </div>
 </template>
 

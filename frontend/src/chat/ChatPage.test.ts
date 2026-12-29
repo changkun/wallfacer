@@ -37,7 +37,7 @@ describe('the list beside the chat', () => {
     await show(ChatPage, { pinia });
     await drag(248, 60);
     expect(list()).toBeNull();
-    await press('Show the chats');
+    await press('Show chats');
     expect(edge().getAttribute('aria-valuenow')).toBe('248');
   });
 
@@ -45,14 +45,14 @@ describe('the list beside the chat', () => {
     windowIs(390);
     await show(ChatPage, { pinia });
     expect(list()).toBeNull();
-    await press('Show the chats');
+    await press('Show chats');
     await press('Docs');
     expect(list()).toBeNull();
     expect(document.querySelector('.title__name')!.textContent).toBe('Docs');
-    await press('Show the chats');
+    await press('Show chats');
     await key(document.activeElement!, 'Escape');
     expect(list()).toBeNull();
-    expect(control('Show the chats')).toBeTruthy();
+    expect(control('Show chats')).toBeTruthy();
   });
 
   it('leaves the bar a word for the chat on a phone, also before it has a name', async () => {

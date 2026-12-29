@@ -159,8 +159,11 @@ func (r *run) stage(ctx context.Context, stage []Step, back []Answer) ([]Outcome
 }
 
 // before returns what a step gets of those before it: all that they have answered, or the
-// answer of the one that it names.
+// answer of the one that it names, unless it gets the task alone.
 func (r *run) before(step Step) []Answer {
+	if step.TaskOnly {
+		return nil
+	}
 	var out []Answer
 	for _, s := range r.flow.Steps {
 		if text := r.answers[s.AgentSlug]; text != "" && s.AgentSlug != step.AgentSlug && (step.InputFrom == "" || step.InputFrom == s.AgentSlug) {

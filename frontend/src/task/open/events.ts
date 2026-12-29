@@ -42,31 +42,31 @@ function change({ from, to, trigger }: Data): { text: string; tone: Tone } | nul
   const by = BY_ITSELF[text(trigger)] ? ' by automation' : '';
   switch (to) {
     case 'in_progress':
-      if (trigger === 'sync') return { text: 'The working copy is being brought up to date', tone: 'run' };
+      if (trigger === 'sync') return { text: 'Syncing with the base branch', tone: 'run' };
       if (from === 'committing') return { text: 'Not merged yet, the agent continues', tone: 'run' };
-      if (trigger === 'feedback') return { text: 'Work went on with the message', tone: 'run' };
-      if (trigger === 'auto_test') return { text: 'A test was started by automation', tone: 'run' };
-      return { text: from === 'backlog' ? `Started${by}` : `Work went on${by && ', started by automation'}`, tone: 'run' };
+      if (trigger === 'feedback') return { text: 'Resumed with a message', tone: 'run' };
+      if (trigger === 'auto_test') return { text: 'Test started by automation', tone: 'run' };
+      return { text: from === 'backlog' ? `Started${by}` : `Resumed${by}`, tone: 'run' };
     case 'waiting':
       if (from === 'committing') return trigger === 'user' ? { text: 'Removed from the queue', tone: 'neutral' } : { text: 'Not merged, waiting for you', tone: 'warn' };
-      return { text: trigger === 'sync' ? 'Waits for you again' : 'The agent stopped and the task waits for you', tone: 'warn' };
+      return { text: 'Waiting for you', tone: 'warn' };
     case 'committing': return { text: `Accepted${by}`, tone: 'run' };
     case 'done': return { text: 'Done', tone: 'ok' };
     case 'failed': return { text: 'Failed', tone: 'err' };
     case 'cancelled': return { text: 'Cancelled', tone: 'pub' };
     case 'backlog':
       if (!from) return { text: 'Created', tone: 'neutral' };
-      return { text: trigger === 'auto_retry' ? 'Put back in the backlog by automation, to try again' : 'Put back in the backlog', tone: 'neutral' };
+      return { text: `Moved back to the backlog${by}`, tone: 'neutral' };
     default: return null;
   }
 }
 
 const ROUTINE: Record<string, string> = {
-  'routine:created': 'The routine was created',
-  'routine:fired': 'The routine started a task',
-  'routine:triggered': 'The routine was run by hand',
-  'routine:schedule_updated': 'The schedule was changed',
-  'routine:auto_disabled': 'The routine was paused, because its task was cancelled',
+  'routine:created': 'Routine created',
+  'routine:fired': 'Task started',
+  'routine:triggered': 'Run manually',
+  'routine:schedule_updated': 'Schedule changed',
+  'routine:auto_disabled': 'Paused because its task was cancelled',
 };
 
 /** The span of an agent's turn names the turn, and whether it was a test. */
@@ -91,12 +91,12 @@ export function answersOf(events: TaskEvent[]): Answer[] {
 
 /** What Wallfacer itself has told the agent. */
 const TOLD: Record<MessageTopic, string> = {
-  test: 'The agent was told what the test found',
-  conflict: 'The agent was asked to resolve a conflict',
-  check: 'The agent was told that the check failed',
-  verdict: 'The agent was told why the work did not pass',
-  files: 'The agent was told which other tasks change the same files',
-  handover: 'The agent was told what somebody else has done on the task',
+  test: 'Test report sent to the agent',
+  conflict: 'Agent asked to resolve a conflict',
+  check: 'Failed check sent to the agent',
+  verdict: 'Findings sent to the agent',
+  files: 'Agent told about tasks that change the same files',
+  handover: 'Earlier work on the task sent to the agent',
 };
 
 /** The other task of a message, from which or to which it went. */
@@ -113,7 +113,7 @@ function received({ from, about, asks, answers }: Data): Pick<Entry, 'text' | 't
 
 /** What the agent has written to another task. */
 const sent = ({ to, asks, answers }: Data): Pick<Entry, 'text' | 'task'> => (
-  { task: taskOf((to ?? {}) as Partial<Sender>), text: asks ? 'The agent asked' : answers ? 'The agent answered' : 'The agent wrote to' });
+  { task: taskOf((to ?? {}) as Partial<Sender>), text: asks ? 'Question to' : answers ? 'Answer to' : 'Message to' });
 
 /** The comments that went with a message, in the words that the agent was given. */
 const asked = ({ comments }: Data) => ((comments ?? []) as Asked[]).map((c) => c.words ?? '');
@@ -138,7 +138,7 @@ export function entriesOf(events: TaskEvent[]): Entry[] {
         break;
       }
       case 'output':
-        if (!fromInside(e) && text(d.result)) add(e, tests.has(e.id) ? 'The test agent answered' : 'The agent answered', 'neutral', text(d.result));
+        if (!fromInside(e) && text(d.result)) add(e, tests.has(e.id) ? 'Test agent answered' : 'Agent answered', 'neutral', text(d.result));
         break;
       case 'message':
       case 'letter': {
@@ -149,20 +149,20 @@ export function entriesOf(events: TaskEvent[]): Entry[] {
         if (!again) add(e, said.text, 'neutral', [text(d.text), ...asked(d)].filter(Boolean).join('\n\n'), { task: said.task, files: d.files as AttachedFile[] | undefined });
         break;
       }
-      case 'error': add(e, 'A problem', 'err', text(d.error) || text(d.message)); break;
+      case 'error': add(e, 'Error', 'err', text(d.error) || text(d.message)); break;
       case 'system': {
         if (d.test_prompt) {
           // The server reports the change of the state first, and only here what it was for.
-          if (entries.at(-1)?.text === 'Work went on') entries.pop();
-          if (entries.at(-1)?.text !== 'A test was started by automation') add(e, 'A test was started', 'run');
+          if (entries.at(-1)?.text === 'Resumed') entries.pop();
+          if (entries.at(-1)?.text !== 'Test started by automation') add(e, 'Test started', 'run');
           break;
         }
         const said = ROUTINE[text(d.kind)] ?? (text(d.result) || text(d.message));
         if (said && !fromInside(e)) add(e, said);
         break;
       }
-      case 'prompt_round': add(e, 'The prompt was changed in a chat'); break;
-      case 'prompt_round_revert': add(e, 'A change of the prompt was taken back'); break;
+      case 'prompt_round': add(e, 'Prompt changed in a chat'); break;
+      case 'prompt_round_revert': add(e, 'Prompt change undone'); break;
       // Spans are drawn as the timeline, and what a program wrote to its error
       // output is part of the log.
     }

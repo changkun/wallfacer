@@ -30,7 +30,7 @@ function rows(of: Record<string, UsageStat>, row: (key: string, u: UsageStat) =>
 }
 
 export const byWork = (s: StatsResponse) => rows(s.by_activity, (key) => (key === UNATTRIBUTED
-  ? { name: 'Not recorded', about: 'Earlier versions did not record what an agent worked on.' }
+  ? { name: 'Not recorded', about: 'Not recorded by earlier versions' }
   : { name: labelOf(ACTIVITY, key) }));
 
 export const byStatus = (s: StatsResponse) => rows(s.by_status, (key) => {
@@ -39,7 +39,7 @@ export const byStatus = (s: StatsResponse) => rows(s.by_status, (key) => {
 });
 
 export const byFolder = (s: StatsResponse) => rows(s.by_workspace, (key) => (key === UNATTRIBUTED
-  ? { name: 'No folder', about: 'Chats, and tasks that have no working copy.' }
+  ? { name: 'No folder', about: 'Chats, and tasks without a working copy' }
   : { name: key.split('/').filter(Boolean).at(-1) ?? key, about: key }));
 
 export function failures(s: StatsResponse): FigureRow[] {

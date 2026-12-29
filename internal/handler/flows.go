@@ -47,35 +47,35 @@ var (
 	failFlowNotFound = newFailure(http.StatusNotFound, "flow_not_found",
 		"This workflow does not exist or was deleted.")
 	failFlowBuiltIn = newFailure(http.StatusConflict, "flow_built_in",
-		"This workflow is built in and stays as it is. Make a copy and change the copy.")
+		"Built-in workflows cannot be edited. Duplicate it and edit the copy.")
 	failFlowExists = newFailure(http.StatusConflict, "flow_exists",
-		"There is already a workflow with this short name. Choose another one.")
+		"A workflow with this short name already exists. Choose another one.")
 	failFlowFileTaken = newFailure(http.StatusConflict, "flow_file_taken",
-		"There is already a file for this workflow, and it cannot be read. Repair or delete the file, or use another name.")
+		"A file for this workflow already exists but cannot be read. Fix or delete it, or use another name.")
 	failFlowSlug = newFailure(http.StatusUnprocessableEntity, "flow_slug_invalid",
-		"The short name of a workflow has 2 to 40 lower-case letters, digits and hyphens, like build-and-test.")
+		"Use 2 to 40 lowercase letters, digits and hyphens for the short name, such as build-and-test.")
 	failFlowNameMissing = newFailure(http.StatusUnprocessableEntity, "flow_name_missing",
-		"The workflow has no name. Write one and save again.")
+		"Enter a name for the workflow.")
 	failFlowStepsMissing = newFailure(http.StatusUnprocessableEntity, "flow_steps_missing",
-		"The workflow has no steps. Add at least one agent.")
+		"Add at least one agent to the workflow.")
 	failFlowStepAgent = newFailure(http.StatusUnprocessableEntity, "flow_step_agent_unknown",
-		"A step of the workflow has no agent, or one that does not exist. Choose an agent for it.")
+		"A step has no agent, or its agent does not exist. Choose one.")
 	failFlowAgentTwice = newFailure(http.StatusUnprocessableEntity, "flow_agent_repeated",
-		"The same agent has two steps. Every step needs an agent of its own; make a copy of the agent for the second one.")
+		"An agent can be in a workflow only once. Duplicate the agent to use it again.")
 	failFlowParallel = newFailure(http.StatusUnprocessableEntity, "flow_parallel_invalid",
-		"A step runs next to a step that is not in the workflow, or next to itself. Choose another step of the workflow.")
+		"A step can only run in parallel with another step of the same workflow.")
 	failFlowBackTo = newFailure(http.StatusUnprocessableEntity, "flow_back_to_invalid",
-		"An agent can send work back only to one that comes before it. Choose another one.")
+		"Work can only be returned to an earlier agent. Choose another one.")
 	failFlowRounds = newFailure(http.StatusUnprocessableEntity, "flow_rounds_invalid",
-		"An agent can send work back between 1 and 10 times.")
+		"Work can be returned between 1 and 10 times.")
 	failFlowTopology = newFailure(http.StatusUnprocessableEntity, "flow_topology_unknown",
-		"The workflow names a way of working together that does not exist. Choose one of those listed.")
+		"This coordination mode does not exist. Choose one from the list.")
 	failFlowHandoffDepth = newFailure(http.StatusUnprocessableEntity, "flow_handoff_depth_invalid",
 		"The number of handoffs cannot be negative. Enter 0 or more.")
 	failFlowNotSaved = newFailure(http.StatusInternalServerError, "flow_not_saved",
-		"The change to the workflow could not be saved. Check its folder and the free space on the disk, then try again.")
+		"The workflow could not be saved. Check its folder and the free disk space, then try again.")
 	failFlowsNotReloaded = newFailure(http.StatusInternalServerError, "flows_not_reloaded",
-		"The change is saved, but the workflows could not be read again. Restart Wallfacer to use it.")
+		"The change is saved, but the workflows could not be reloaded. Restart Wallfacer to use it.")
 )
 
 // StepResponse is one step of a flow, with the title of its agent.
@@ -86,6 +86,7 @@ type StepResponse struct {
 	AgentName         string   `json:"agent_name,omitempty"`
 	Optional          bool     `json:"optional,omitzero"`
 	InputFrom         string   `json:"input_from,omitempty"`
+	TaskOnly          bool     `json:"task_only,omitzero"`
 	RunInParallelWith []string `json:"run_in_parallel_with,omitempty"`
 	BackTo            string   `json:"back_to,omitempty"`
 	AtMost            int      `json:"at_most,omitzero"`
@@ -117,6 +118,7 @@ func describeFlow(f flow.Flow, known *agents.Registry) FlowResponse {
 			AgentName:         agent.Title,
 			Optional:          s.Optional,
 			InputFrom:         s.InputFrom,
+			TaskOnly:          s.TaskOnly,
 			RunInParallelWith: s.RunInParallelWith,
 			BackTo:            s.BackTo,
 			AtMost:            s.AtMost,
@@ -172,6 +174,7 @@ type flowStepWriteInput struct {
 	AgentSlug         string   `json:"agent_slug"`
 	Optional          bool     `json:"optional"`
 	InputFrom         string   `json:"input_from"`
+	TaskOnly          bool     `json:"task_only"`
 	RunInParallelWith []string `json:"run_in_parallel_with"`
 	BackTo            string   `json:"back_to"`
 	AtMost            int      `json:"at_most"`

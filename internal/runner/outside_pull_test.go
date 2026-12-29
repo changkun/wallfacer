@@ -334,7 +334,7 @@ func TestPull_CommitsOfOthers(t *testing.T) {
 	if got.CommitHashes[repo] != merged || got.Pulls[repo].Head != git(t, dir, "rev-parse", "HEAD") {
 		t.Errorf("the work is %s in %+v, want %s", got.CommitHashes[repo], got.Pulls[repo], merged)
 	}
-	if notes := b.events(task, store.EventTypeSystem); readFile(filepath.Join(repo, "mine.txt")) != "not for others" || !strings.Contains(notes, "stays where it") {
+	if notes := b.events(task, store.EventTypeSystem); readFile(filepath.Join(repo, "mine.txt")) != "not for others" || !strings.Contains(notes, "was not updated") {
 		t.Errorf("the commit of the person is gone, or nobody says that main has not moved:\n%s", notes)
 	}
 }
@@ -385,7 +385,7 @@ func TestPull_ClosedAfterAnotherChoice(t *testing.T) {
 	if len(h.proposed()) != 1 {
 		t.Error("the work is in another pull request")
 	}
-	if said := b.events(got, store.EventTypeSystem); strings.Contains(said, "without the pull request") {
+	if said := b.events(got, store.EventTypeSystem); strings.Contains(said, "was not merged") {
 		t.Errorf("a closed pull request is called open: %s", said)
 	}
 }
@@ -404,7 +404,7 @@ func TestPull_LandsInAnotherWay(t *testing.T) {
 			b.choose(shipchoice.Shipping{Land: way})
 			got := b.land(task)
 			wantDone(t, got)
-			if said := b.events(got, store.EventTypeSystem); !strings.Contains(said, "without the pull request #1 of") || len(h.proposed()) != 1 {
+			if said := b.events(got, store.EventTypeSystem); !strings.Contains(said, "but the pull request #1 of") || len(h.proposed()) != 1 {
 				t.Errorf("told %q after %d pull requests", said, len(h.proposed()))
 			}
 		})
@@ -418,7 +418,7 @@ func TestPull_ARuleAgainstThePush(t *testing.T) {
 	repo := runner.NewRepo(t)
 	b, h := onHost(t, push, nil, repo)
 	inHook(t, h.origins[repo], "pre-receive", "echo 'main is protected' >&2; exit 1")
-	wantStop(t, b.land(b.addWork("work.txt", "work")), store.ProblemRefused, "If it only takes pull requests, choose them in the settings")
+	wantStop(t, b.land(b.addWork("work.txt", "work")), store.ProblemRefused, "If it requires pull requests, choose them in the workspace settings")
 }
 
 // TestPull_MergedAfterItWasClosed opens a pull request again that the task knows
@@ -734,9 +734,9 @@ func TestPull_WhatTheHostRefuses(t *testing.T) {
 		problem store.LandingProblem
 		says    string
 	}{
-		"no connection": {github.ErrNotConnected, store.ProblemHost, "Connect it in the settings"},
+		"no connection": {github.ErrNotConnected, store.ProblemHost, "Connect it in Settings › GitHub"},
 		"no access":     {github.ErrNotFound, store.ProblemHost, "Add the repository"},
-		"a rule":        {fmt.Errorf("%w: no", github.ErrRefused), store.ProblemRefused, "does not take the pull request"},
+		"a rule":        {fmt.Errorf("%w: no", github.ErrRefused), store.ProblemRefused, "rejected the pull request"},
 	} {
 		t.Run(name, func(t *testing.T) {
 			t.Parallel()

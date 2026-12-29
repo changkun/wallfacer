@@ -87,7 +87,7 @@ func TestFiles_ATaskGoesOnWithoutThem(t *testing.T) {
 			if exists(filepath.Join(wt, "installed")) {
 				t.Error("what git ignores is there again")
 			}
-			if said := b.events(task, store.EventTypeSystem); !strings.Contains(said, "deleted to free space") {
+			if said := b.events(task, store.EventTypeSystem); !strings.Contains(said, "deleted to free disk space") {
 				t.Errorf("the timeline says %s", said)
 			}
 		})
@@ -208,7 +208,7 @@ func TestFiles_CannotComeOrGo(t *testing.T) {
 	task, wt := b.addWorktreeTask(store.TaskStatusWaiting)
 	b.putAway(task, wt)
 	b.putAway(task, wt)
-	if said := b.events(task, store.EventTypeSystem); strings.Count(said, "deleted to free space") != 1 {
+	if said := b.events(task, store.EventTypeSystem); strings.Count(said, "deleted to free disk space") != 1 {
 		t.Errorf("the timeline says %s, want one deletion", said)
 	}
 	if err := b.PutFilesAway(t.Context(), uuid.New()); !errors.Is(err, store.ErrTaskNotFound) {

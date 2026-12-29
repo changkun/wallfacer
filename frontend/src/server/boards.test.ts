@@ -294,7 +294,7 @@ describe('the text of a task', () => {
     await drop(field('Description'), { files: [aFile('new.txt')] });
     expect(calls.at(-1)).toMatchObject({ call: `POST ${AT}/app/files`, query: { name: 'new.txt' } });
     await press('Remove lost.png');
-    expect(listed('Files that go with the text')).toEqual(['old.txt', 'new.txt']);
+    expect(listed('Files to attach')).toEqual(['old.txt', 'new.txt']);
     await press('Save');
     expect(sent(`PATCH ${AT}/app/tasks/parser`)).toMatchObject([{ files: [{ id: 'old' }, { id: 'f1', name: 'new.txt' }] }]);
   });
@@ -305,7 +305,7 @@ describe('the text of a task', () => {
     await press('Edit', dialog());
     await fill(field('Description'), 'Do it');
     await drop(field('Description'), { files: [aFile('new.txt')] });
-    expect(control('Save').title).toBe('A file is still being added.');
+    expect(control('Save').title).toBe('A file is still uploading.');
     arrives(new Refusal(409, 'The files on this board take up all the room there is.'));
     await settle();
     expect(alerts()).toEqual(['A file was not added. The files on this board take up all the room there is.']);

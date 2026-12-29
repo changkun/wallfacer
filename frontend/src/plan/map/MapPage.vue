@@ -73,15 +73,15 @@ const tab = ref('');
 async function open(node: GraphNode) {
   if (node.kind === 'spec') {
     openSpec.value = specOf(node) ?? null;
-    if (!openSpec.value) await dialog.alert(specs.error || 'It is not among the specs any more.', 'The spec cannot be opened');
+    if (!openSpec.value) await dialog.alert(specs.error || 'It no longer exists.', 'The spec could not be opened');
     return;
   }
   tab.value = '';
   openTaskId.value = node.ref;
   try {
-    if (!await tasks.load(node.ref)) await dialog.alert('It was deleted.', 'The task cannot be opened');
+    if (!await tasks.load(node.ref)) await dialog.alert('It was deleted.', 'The task could not be opened');
   } catch (e) {
-    await dialog.alert(reason(e), 'The task cannot be opened');
+    await dialog.alert(reason(e), 'The task could not be opened');
   }
 }
 const openById = (id: string) => { const node = graph.value.nodes.find((n) => n.id === id); if (node) void open(node); };
@@ -97,20 +97,20 @@ watch(() => workspace.foldersKey, () => { selected.value = null; });
 
 <template>
   <InBar place="tools">
-    <SearchField v-model="words" class="map__search topbar__yields" label="Find by name" />
+    <SearchField v-model="words" class="map__search topbar__yields" label="Find a spec or task" />
     <AppMenu v-if="barIsTight" :items="[{ id: 'archived', label: 'Show archived', checked: archived }]" label="More for the map" @select="archived = !archived" />
     <label v-else class="map__option"><input v-model="archived" type="checkbox"> Show archived</label>
   </InBar>
   <main class="map under-bar" aria-label="Map of the plan">
     <ProjectInBar />
 
-    <LoadState :of="answer" failed="The graph could not be loaded." :is-empty="() => !graph.nodes.length">
+    <LoadState :of="answer" failed="The map could not be loaded." :is-empty="() => !graph.nodes.length">
       <div class="map__parts">
         <div class="card map__graph">
           <GraphCanvas :graph="shown" :selected="selected" :ready="ready" @select="selected = $event" @open="openById">
             <p v-if="!shown.nodes.length" class="map__note map__note--none">
-              <template v-if="words.trim()">Nothing that is shown has “{{ words.trim() }}” in its name. <button type="button" class="btn quiet" @click="words = ''">Clear</button></template>
-              <template v-else>Every state is hidden.</template>
+              <template v-if="words.trim()">No matches for “{{ words.trim() }}”. <button type="button" class="btn quiet" @click="words = ''">Clear</button></template>
+              <template v-else>All states are hidden.</template>
             </p>
             <p v-if="hiddenNodes.length" class="map__note">
               {{ hiddenNodes.reduce((n, s) => n + s.nodes, 0) }} hidden: {{ hiddenNodes.map((s) => s.label.toLowerCase()).join(', ') }}.
@@ -124,12 +124,12 @@ watch(() => workspace.foldersKey, () => { selected.value = null; });
             @open="open(selectedNode)" @plan="plan(selectedNode.ref, selectedNode.workspace)" @changed="answer.reload()"
           />
           <StateFilter :states="states" :hidden="hidden" :archive="graph.nodes.some((n) => n.archived)" @toggle="toggle" />
-          <NodeList v-if="critical.length" title="Critical path" about="The longest chain in which each has to wait for the one before" :items="critical" :selected="selected" @select="selected = $event" />
-          <NodeList v-if="next.length" title="Next steps" about="What waits for you, tasks first" :items="next" :selected="selected" @select="selected = $event" />
+          <NodeList v-if="critical.length" title="Critical path" about="The longest chain of dependencies" :items="critical" :selected="selected" @select="selected = $event" />
+          <NodeList v-if="next.length" title="Next steps" :items="next" :selected="selected" @select="selected = $event" />
         </aside>
       </div>
       <template #empty>
-        <p class="map__hint">No specs and no tasks yet.</p>
+        <p class="map__hint">No specs or tasks yet.</p>
       </template>
     </LoadState>
 

@@ -53,6 +53,9 @@ type Step struct {
 	// InputFrom is the step before this one whose answer it gets. Empty: those of all.
 	InputFrom string
 
+	// TaskOnly leaves out the answers of the steps before it. InputFrom has no meaning then.
+	TaskOnly bool
+
 	// RunInParallelWith are steps that are done at the same time. It is enough that one of two
 	// names the other.
 	RunInParallelWith []string

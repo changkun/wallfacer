@@ -43,7 +43,7 @@ const set = <K extends keyof View<G, O, P>>(key: K, value: View<G, O, P>[K]) => 
 <template>
   <button ref="button" type="button" class="icon-btn display" :class="{ on: open }" aria-label="Display" title="Display" aria-haspopup="dialog" :aria-expanded="open" @click="open = !open">
     <AppIcon name="sliders" />
-    <span v-if="changed" class="display__changed" title="Not the usual view" />
+    <span v-if="changed" class="display__changed" title="View changed" />
   </button>
   <Teleport to="body">
     <div v-if="open" ref="panel" class="display-menu" role="dialog" aria-label="Display" tabindex="-1" :style="style">

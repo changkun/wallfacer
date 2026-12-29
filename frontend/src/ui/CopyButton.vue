@@ -20,7 +20,7 @@ async function copy() {
   try {
     await navigator.clipboard.writeText(props.text);
   } catch {
-    toasts.push('The browser does not let the page copy. Select the text and copy it yourself.', { kind: 'error' });
+    toasts.push('Copying is blocked by the browser. Select the text and copy it.', { kind: 'error' });
     return;
   }
   copied.value = true;

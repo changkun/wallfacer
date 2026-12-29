@@ -50,7 +50,7 @@ Start here for the full reading order.
 
 ### One change
 
-Write a task, start it, look at **Changes**, write to the agent until it is right, and press **Done**.
+Write a task, start it, look at **Changes**, write to the agent until it is right, and press **Accept**.
 
 ### Many changes at once
 
@@ -65,7 +65,7 @@ Put them on the board as tasks. Write a paragraph for each into one new task, an
 
 ### Changes that check themselves
 
-Say in the text, or under **More options**, how to see that the result is right. With **Test** on, an agent checks exactly that. With **Submit** on, only what passed is merged, and the rest waits for you with the report.
+Say in the text, or under **More options**, how to see that the result is right. With **Test** on, an agent checks exactly that. With **Accept** on, only what passed is merged, and the rest waits for you with the report.
 
 ### Everything by itself
 

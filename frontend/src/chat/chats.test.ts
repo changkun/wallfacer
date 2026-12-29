@@ -195,7 +195,7 @@ describe('the chats', () => {
     await chats.send('a', text('second'));
     const [second] = chats.waiting('a');
     server.state.waiting = [];
-    await expect(chats.takeBack('a', second, true)).rejects.toThrow('The agent has this message already');
+    await expect(chats.takeBack('a', second, true)).rejects.toThrow('This message was already sent');
     expect(chats.waiting('a')).toEqual([]);
     expect(chats.kept('a').text).toBe('');
   });

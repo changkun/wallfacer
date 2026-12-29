@@ -23,7 +23,7 @@ export function dependencies(task: Pick<Task, 'depends_on'>, find: Find): Depend
   return (task.depends_on ?? []).map((id) => {
     const on = find(id);
     if (on === undefined) return { id, name: `Task ${id.slice(0, 8)}`, state: 'unknown' };
-    if (on === null) return { id, name: 'A deleted task', state: 'never' };
+    if (on === null) return { id, name: 'Deleted task', state: 'never' };
     // Work that has landed stays, whatever the task does afterwards.
     const landed = on.status === 'done' || !!on.merges?.length;
     const over = on.status === 'cancelled' || !!on.deleted_at;

@@ -82,7 +82,7 @@ function comment(file: DiffFile, line: DiffLine) {
   <TaskCommits :task="task" />
   <OpenSection :title="landedBefore ? 'Changes since last merge' : 'Changed files'" :note="note">
     <LoadState :of="diff" failed="The changes could not be loaded." :is-empty="() => !files.length">
-      <template #empty><p class="changes__quiet">{{ isWorking(task) ? 'The agent has not changed anything yet.' : 'The task has not changed any file.' }}</p></template>
+      <template #empty><p class="changes__quiet">{{ isWorking(task) ? 'No changes yet.' : 'No changes.' }}</p></template>
       <template #default>
         <LostComments v-if="lost.length" :of="lost" :target="target">
           <template #default="{ of }">

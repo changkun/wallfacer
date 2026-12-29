@@ -12,14 +12,14 @@ const emit = defineEmits<{ again: [] }>();
 
 <template>
   <NoteLine v-if="note.write_up.state === 'writing'">
-    <p role="status"><AppIcon name="spinner" :size="13" /> An agent writes this note up. You can go on typing.</p>
+    <p role="status"><AppIcon name="spinner" :size="13" /> Summarizing… You can keep typing.</p>
   </NoteLine>
   <NoteLine v-else-if="note.write_up.problem">
-    <p role="alert">The note was not written up. {{ ANSWER_PROBLEM[note.write_up.problem] }}</p>
+    <p role="alert">The note was not summarized. {{ ANSWER_PROBLEM[note.write_up.problem] }}</p>
     <button type="button" class="btn quiet lead" :disabled="busy" @click="emit('again')">Try again</button>
   </NoteLine>
   <NoteLine v-else-if="note.write_up.state === 'planned'">
-    <p>An agent writes this note up as soon as the recording is written down.</p>
+    <p>The note will be summarized after the transcription.</p>
   </NoteLine>
   <NoteLine v-if="error"><p role="alert">{{ error }}</p></NoteLine>
 </template>

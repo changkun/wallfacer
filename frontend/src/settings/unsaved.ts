@@ -7,7 +7,7 @@ export function useUnsaved(unsaved: () => boolean, what: string) {
   const router = useRouter();
   const dialog = useDialogStore();
   const stop = router.beforeEach((to, from) => to.path === from.path || !unsaved() || dialog.confirm({
-    title: 'Leave without saving?', message: what, confirmLabel: 'Leave', cancelLabel: 'Stay', danger: true,
+    title: 'Discard changes?', message: what, confirmLabel: 'Discard', cancelLabel: 'Keep editing', danger: true,
   }));
   const onUnload = (e: BeforeUnloadEvent) => { if (unsaved()) e.preventDefault(); };
   onMounted(() => window.addEventListener('beforeunload', onUnload));

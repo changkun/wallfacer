@@ -27,20 +27,20 @@ const writing = useAction(async () => {
     const why = e instanceof ApiError && ANSWER_PROBLEM[e.details.problem as AnswerProblem];
     throw why ? new Error(why) : e;
   }
-}, { failed: 'The agent was not written.', inline: true });
+}, { failed: 'The agent was not generated.', inline: true });
 const byHand = () => { start.value = { ...newAgent(), prompt: purpose.value.trim() }; };
 </script>
 
 <template>
   <AgentEditor v-if="start" :start="start" :taken="taken" @saved="emit('saved', $event)" />
   <PageFrame v-else title="New agent">
-    <MarkdownField v-model="purpose" :rows="4" label="What it should be good at" placeholder="What should it be good at? For example: finds input that a change does not check" />
+    <MarkdownField v-model="purpose" :rows="4" label="Purpose" placeholder="Describe the agent, such as: finds input that is not validated" />
     <p v-if="writing.error.value" class="new-agent__error" role="alert">{{ writing.error.value }}</p>
     <div class="new-agent__ways">
       <button type="button" class="btn" :disabled="!purpose.trim() || writing.busy()" @click="writing.run()">
-        {{ writing.busy() ? 'Writing…' : 'Write it for me' }}
+        {{ writing.busy() ? 'Generating…' : 'Generate' }}
       </button>
-      <button type="button" class="btn quiet" :disabled="writing.busy()" @click="byHand">Fill it in myself</button>
+      <button type="button" class="btn quiet" :disabled="writing.busy()" @click="byHand">Start from scratch</button>
     </div>
     <TemplateCards class="new-agent__templates" />
   </PageFrame>

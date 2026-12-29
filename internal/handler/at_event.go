@@ -131,7 +131,7 @@ func (b *Board) startPlanned(ctx context.Context, s calendar.Step) error {
 		return err
 	}
 	b.insertEventOrLog(ctx, b.store, task.ID, store.EventTypeSystem, map[string]string{
-		"result": "This was planned on the schedule for “" + s.Event.Label() + "”.",
+		"result": "Created from the event “" + s.Event.Label() + "”.",
 	})
 	return nil
 }

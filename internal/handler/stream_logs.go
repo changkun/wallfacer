@@ -26,9 +26,9 @@ import (
 
 var (
 	failTaskLogUnreadable = newFailure(http.StatusInternalServerError, "task_log_unreadable",
-		"The output of this task could not be read. The server log has the reason.")
+		"The output of this task could not be loaded. See the server log.")
 	failTaskLogQuery = newFailure(http.StatusBadRequest, "task_log_query_invalid",
-		"The output of a task can be read from a turn or up to a length, and both are numbers.")
+		"The turn and the length of the output must be numbers.")
 )
 
 // logQuery is what a client wants of the output of a task.

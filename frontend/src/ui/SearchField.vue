@@ -11,7 +11,7 @@ defineEmits<{ enter: [] }>();
   <div class="search-field">
     <AppIcon name="search" :size="13" />
     <input v-model="text" type="text" :aria-label="label" :placeholder="label" autocomplete="off" spellcheck="false" @keydown.escape.prevent="text = ''" @keydown.enter.prevent="$emit('enter')">
-    <button v-if="text" type="button" title="Clear the search" aria-label="Clear the search" @click="text = ''"><AppIcon name="close" :size="12" /></button>
+    <button v-if="text" type="button" title="Clear search" aria-label="Clear search" @click="text = ''"><AppIcon name="close" :size="12" /></button>
   </div>
 </template>
 

@@ -68,7 +68,7 @@ func TestTaskAction_TestPromptDescribesTheWork(t *testing.T) {
 			t.Errorf("the prompt does not say how the changes in %s are seen", dir)
 		}
 	}
-	if !a.hasEvent(t, id, store.EventTypeSystem, "A test of the work was started.") {
+	if !a.hasEvent(t, id, store.EventTypeSystem, "Test started") {
 		t.Error("the start of the test run is not recorded")
 	}
 }

@@ -53,7 +53,7 @@ describe('the chats', () => {
     await ask('Where do we begin?');
     await server.finish();
     await press('New chat', document.querySelector('nav')!);
-    await choose('What the message is about', 'Export');
+    await choose('Context of the message', 'Export');
     await fill(field('Message'), 'Which format?');
     await press('Send');
     expect(server.sent('POST /agent/sessions')).toEqual([{ project: 'p2' }, { project: 'p1' }]);
@@ -175,9 +175,9 @@ describe('a routine', () => {
     expect(server.calls.filter((c) => c.call.startsWith('PATCH'))).toEqual([]);
 
     await press('New routine');
-    await fill(field('What the agent should do'), 'Sum up.');
+    await fill(field('Prompt'), 'Sum up.');
     await choose('Project', 'Reports');
-    await press('Add the routine');
+    await press('Add routine');
     expect(server.sent('POST /routines')).toEqual([expect.objectContaining({ project: 'p1' })]);
   });
 });

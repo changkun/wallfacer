@@ -60,13 +60,13 @@ export const useNewTaskStore = defineStore('newTask', () => {
   watch(() => form.files, (files) => store(FILES_KEY + workspace.id, files, !files.length), { flush: 'sync' });
   watch(() => form.about, (about) => store(ABOUT_KEY + workspace.id, about, !about), { flush: 'sync' });
 
-  const problem = computed(() => (who.value === ME ? problemOf(form) : form.prompt.trim() ? '' : 'Write what is to be done.'));
+  const problem = computed(() => (who.value === ME ? problemOf(form) : form.prompt.trim() ? '' : 'Describe the task.'));
   const untouched = computed(() => JSON.stringify(form) === JSON.stringify(emptyForm(projects.forNew)) && !forOthers.title && !forOthers.needs.length);
   const label = computed(() => {
-    if (who.value !== ME) return 'Add the task';
-    if (form.begin === 'repeat') return 'Add the routine';
+    if (who.value !== ME) return 'Add task';
+    if (form.begin === 'repeat') return 'Add routine';
     const n = form.split ? paragraphs(form.prompt).length : 1;
-    return n > 1 ? `Add ${n} tasks` : 'Add the task';
+    return n > 1 ? `Add ${n} tasks` : 'Add task';
   });
 
   function clear() {
@@ -78,7 +78,7 @@ export const useNewTaskStore = defineStore('newTask', () => {
     if (who.value === ME) await create(form);
     else await writeTask(team.board!, forOthers, who.value);
     clear();
-  }, { failed: 'Nothing was added.', inline: true });
+  }, { failed: 'The task was not added.', inline: true });
 
   /** Answers whether it was added. */
   async function add(): Promise<boolean> {

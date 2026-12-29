@@ -8,4 +8,4 @@ const VIEWS: { value: PlanView; label: string }[] = [{ value: 'list', label: 'Li
 const view = usePlanView();
 </script>
 
-<template><InBar place="beside"><AppSegments v-model="view" label="View of the plan" :options="VIEWS" /></InBar></template>
+<template><InBar place="beside"><AppSegments v-model="view" label="View" :options="VIEWS" /></InBar></template>

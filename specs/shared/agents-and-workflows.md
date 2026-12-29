@@ -66,7 +66,7 @@ saved and nothing else: no way to try it, and no word on where it was used.
 1. **Order.** Steps run in the order of the list. Those that name each other run at the same
    time.
 2. **What an agent gets.** Its instructions, the task, and the answers of the agents before
-   it, each under the name of the agent. `input_from` limits the answers to one.
+   it, each under the name of the agent. `input_from` limits the answers to one, `task_only` to none.
 3. **Conversations.** An agent has one conversation in a task. When the run comes to it again,
    it goes on there and is told only what is new. That is so after a message of the person,
    after work was sent back, and after a retry with the conversation kept. A program without

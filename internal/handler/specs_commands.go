@@ -139,7 +139,7 @@ func whyNotStatus(from, to spec.Status, words string) string {
 	case !slices.Contains(spec.ValidStatuses(), to):
 		return fmt.Sprintf("There is no status “%s”. %s", words, couldBecome(from))
 	case to == from:
-		return fmt.Sprintf("The spec is %s already.", to)
+		return fmt.Sprintf("The spec is already %s.", to)
 	case !spec.StatusMachine.CanTransition(from, to):
 		return couldBecome(from)
 	}
@@ -190,7 +190,7 @@ func (b *Board) checkFormInChat(_ context.Context, t *agentTurn, _ string) *agen
 		}
 	}
 	if len(errs)+len(warnings) == 0 {
-		return t.say("The form of the spec is right.")
+		return t.say("The spec is valid.")
 	}
 	slices.Sort(errs)
 	slices.Sort(warnings)

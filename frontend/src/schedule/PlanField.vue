@@ -1,5 +1,5 @@
 <script setup lang="ts">
-// What should happen at an event. A choice is saved at once, for this event or for
+// Automations at an event. A choice is saved at once, for this event or for
 // each of its series.
 import { computed, ref } from 'vue';
 import type { EventPlan, PlannedEvent } from '../api/types';
@@ -22,7 +22,7 @@ const workspaces = useWorkspacesStore();
 const plan = computed(() => props.event.plan);
 // A plan for one alone was made on purpose, so that is what is changed first.
 const reach = ref<'all' | 'one'>(plan.value?.occurrence ? 'one' : 'all');
-const REACH = [{ value: 'all', label: 'Every time' }, { value: 'one', label: 'Only this time' }] as const;
+const REACH = [{ value: 'all', label: 'All events' }, { value: 'one', label: 'This event' }] as const;
 
 const remind = computed(() => plan.value?.remind ?? NO_REMINDER);
 const choices = computed(() => {
@@ -38,7 +38,7 @@ const saving = useAction(async (change: Partial<EventPlan>) => {
     ...plan.value, calendar, uid, occurrence: reach.value === 'one' ? occurrence : undefined, workspace: workspace.id, all_day, ...change,
   } });
   emit('saved');
-}, { failed: 'What should happen was not saved.' });
+}, { failed: 'The automations were not saved.' });
 
 function setReminder(minutes: number) {
   if (minutes !== NO_REMINDER) void askToNotify();
@@ -51,18 +51,18 @@ function setSteps(change: Steps) {
 </script>
 
 <template>
-  <section class="plan-field" aria-label="What should happen">
-    <h3 class="plan-field__title">What should happen</h3>
-    <AppSegments v-if="event.occurrence" v-model="reach" label="For which of the series" :options="REACH" compact />
+  <section class="plan-field" aria-label="Automations">
+    <h3 class="plan-field__title">Automations</h3>
+    <AppSegments v-if="event.occurrence" v-model="reach" label="Apply to" :options="REACH" compact />
     <div class="plan-field__row">
-      <span>Remind me</span>
-      <AppSelect :model-value="remind" :options="choices" aria-label="When to be reminded" small :disabled="saving.busy()" @update:model-value="setReminder" />
+      <span>Reminder</span>
+      <AppSelect :model-value="remind" :options="choices" aria-label="Reminder" small :disabled="saving.busy()" @update:model-value="setReminder" />
     </div>
     <PlanSteps class="plan-field__steps" :steps="plan ?? {}" :busy="saving.busy()" @change="setSteps" />
     <p v-if="plan && notificationsRefused" class="plan-field__note">
-      This browser does not show notifications of Wallfacer. What it has to tell you is shown on this page and, while no page is open, by the computer.
+      Notifications are blocked in this browser. Allow them in the browser’s settings.
     </p>
-    <p v-if="elsewhere" class="plan-field__note">Planned in the workspace {{ elsewhere }}. A change here moves it to this one.</p>
+    <p v-if="elsewhere" class="plan-field__note">Set up in workspace {{ elsewhere }}. A change moves it to this workspace.</p>
   </section>
 </template>
 

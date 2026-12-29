@@ -97,11 +97,11 @@ func TestEdge_HowATurnEnds(t *testing.T) {
 		},
 		{
 			name: "lost session", session: "old", replies: []reply{ends("No conversation found", "", true), says("done")},
-			status: store.TaskStatusWaiting, launches: "claude claude", last: "-p do the work", event: "starts again in a new one",
+			status: store.TaskStatusWaiting, launches: "claude claude", last: "-p do the work", event: "A new one was started",
 		},
 		{
 			name: "no answer to a resume", session: "old", replies: []reply{{}, says("done")},
-			status: store.TaskStatusWaiting, launches: "claude claude", last: "-p do the work", event: "starts again in a new one",
+			status: store.TaskStatusWaiting, launches: "claude claude", last: "-p do the work", event: "A new one was started",
 		},
 		{
 			name: "crash on the way", replies: []reply{{Stdout: started, Stderr: "segfault", Exit: 3}},
@@ -122,11 +122,11 @@ func TestEdge_HowATurnEnds(t *testing.T) {
 		},
 		{
 			name: "limit on stderr", replies: []reply{{Stderr: "rate limit exceeded", Exit: 1}, codexSays("done")},
-			status: store.TaskStatusWaiting, launches: "claude codex", event: "so OpenAI takes over",
+			status: store.TaskStatusWaiting, launches: "claude codex", event: "OpenAI continues",
 		},
 		{
 			name: "limit in the result", replies: []reply{ends("rate limit exceeded", "", true), codexSays("done")},
-			status: store.TaskStatusWaiting, launches: "claude codex", event: "so OpenAI takes over",
+			status: store.TaskStatusWaiting, launches: "claude codex", event: "OpenAI continues",
 		},
 		{
 			name: "cut off beyond its cost", opts: store.TaskCreateOptions{Budget: store.Budget{CostUSD: 0.1}},

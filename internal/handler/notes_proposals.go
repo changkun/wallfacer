@@ -15,7 +15,7 @@ import (
 )
 
 var failProposalNotFound = newFailure(http.StatusNotFound, "note_proposal_not_found",
-	"The note has no such proposal any more. Reload the page.")
+	"This proposal no longer exists. Reload the page.")
 
 // AcceptProposal makes a task of a proposal and answers with the note, which names it.
 func (b *Board) AcceptProposal(w http.ResponseWriter, r *http.Request) {

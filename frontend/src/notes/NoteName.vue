@@ -17,10 +17,10 @@ const note = useResource(async (signal) => {
     throw e;
   }
 }, { forgetOn: [() => props.id] });
-const name = computed(() => note.data.value?.name ?? 'A note');
+const name = computed(() => note.data.value?.name ?? 'Note');
 </script>
 
 <template>
-  <span v-if="note.data.value === null">A note that was deleted</span>
+  <span v-if="note.data.value === null">Deleted note</span>
   <RouterLink v-else class="link" :to="noteLink(id)">{{ name }}</RouterLink>
 </template>

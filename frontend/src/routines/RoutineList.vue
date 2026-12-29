@@ -28,7 +28,7 @@ const workflowOf = useWorkflowOf();
       <RoutineRow v-for="routine in routines" :key="routine.id" :routine="routine" :workflow="workflowOf(routine)" @open="emit('open', routine)" />
     </ul>
     <template #empty>
-      <p class="routines__none">No routines yet. One makes a new task again and again, such as an audit of the dependencies each Monday.</p>
+      <p class="routines__none">No routines yet. A routine creates a task on a schedule, such as a dependency audit every Monday.</p>
     </template>
   </LoadState>
 </template>

@@ -23,13 +23,13 @@ const fresh = useFresh(() => remarks.value.filter((r) => r.unread).map((r) => r.
   call('POST /tasks/{id}/remarks/read', at).catch(() => { /* They stay unread, and are said to be read when the task is opened again. */ });
 });
 
-const nameOf = (r: { person?: string; name?: string }) => (r.person ? r.name || 'Somebody' : 'You');
+const nameOf = (r: { person?: string; name?: string }) => (r.person ? r.name || 'Someone' : 'You');
 const said = computed<Said[]>(() => remarks.value.map((r) => ({ id: r.id, name: nameOf(r), text: r.text, sent: r.sent, fresh: fresh.value.has(r.id) })));
 const ofOthers = computed(() => new Set(remarks.value.filter((r) => r.person).map((r) => r.id)));
 
 const words = computed(() => (props.task.shared
-  ? { label: 'Message to the team', placeholder: 'Write to the others about this task', readers: 'Everybody who sees this board reads it. The agent does not.', opener: 'Write to the team' }
-  : { label: 'Answer to the others', placeholder: 'Answer', readers: 'Everybody in your organization sees it. The agent does not.' }));
+  ? { label: 'Message to the team', placeholder: 'Message the team', readers: 'Visible to everyone on this board, not to the agent.', opener: 'Message the team' }
+  : { label: 'Reply to the team', placeholder: 'Reply', readers: 'Visible to your organization, not to the agent.' }));
 
 const replies = useReplyStore();
 function pass(s: Said) {
@@ -39,15 +39,15 @@ function pass(s: Said) {
 </script>
 
 <template>
-  <OpenSection :title="task.shared ? 'Team' : 'What others say'">
+  <OpenSection :title="task.shared ? 'Team' : 'Messages'">
     <RemarkThread
       v-bind="words" :task="task.id" :said="said" :send="(text) => call('POST /tasks/{id}/remarks', { ...at, body: { text } })"
     >
       <template #default="{ of }">
         <button
           v-if="ofOthers.has(of.id) && takesMessages(task)" type="button" class="btn quiet task-remarks__pass"
-          title="Puts it into your next message to the agent" @click="pass(of)"
-        >Pass on to the agent</button>
+          title="Add it to your next message to the agent" @click="pass(of)"
+        >Quote to agent</button>
       </template>
     </RemarkThread>
   </OpenSection>

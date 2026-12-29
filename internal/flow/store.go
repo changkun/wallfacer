@@ -30,6 +30,7 @@ type diskStep struct {
 	AgentSlug         string   `yaml:"agent_slug"`
 	Optional          bool     `yaml:"optional,omitempty"`
 	InputFrom         string   `yaml:"input_from,omitempty"`
+	TaskOnly          bool     `yaml:"task_only,omitempty"`
 	RunInParallelWith []string `yaml:"run_in_parallel_with,omitempty"`
 	BackTo            string   `yaml:"back_to,omitempty"`
 	AtMost            int      `yaml:"at_most,omitempty"`

@@ -19,7 +19,7 @@ import (
 )
 
 var failNoteNoEvent = newFailure(http.StatusUnprocessableEntity, "note_no_event",
-	"This note is about no event, so there is nothing to prepare.")
+	"This note is not linked to an event.")
 
 // OpenNoteOf answers with the note of an event, and makes one when there is none.
 func (b *Board) OpenNoteOf(w http.ResponseWriter, r *http.Request, e calendar.Event) {

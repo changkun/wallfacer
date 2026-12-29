@@ -12,15 +12,15 @@ const props = defineProps<{ of: Resource<SpanResult[]>; timeline: Timeline }>();
 const now = useNow();
 
 const share = (ms: number) => (props.timeline.working ? (ms / props.timeline.working) * 100 : 0);
-const took = (s: Step) => (s.broken ? 'Broken off' : duration(s.ms));
+const took = (s: Step) => (s.broken ? 'Interrupted' : duration(s.ms));
 </script>
 
 <template>
   <LoadState :of="of" failed="The timeline could not be loaded." :is-empty="() => !timeline.steps.length">
-    <template #empty><p class="timeline__quiet">No agent has worked on it yet.</p></template>
+    <template #empty><p class="timeline__quiet">No activity yet.</p></template>
     <template #default>
       <div>
-        <p v-if="timeline.working" class="timeline__quiet timeline__sum" title="Without the time in which nothing was done">{{ duration(timeline.working) }} of work</p>
+        <p v-if="timeline.working" class="timeline__quiet timeline__sum" title="Excludes waiting time">{{ duration(timeline.working) }} in total</p>
         <ol class="timeline">
           <li v-for="s in timeline.steps" :key="s.id" :class="[`is-${s.kind}`, { 'is-running': s.running }]">
             <time :title="dateTime(s.at, now)">{{ time(s.at) }}</time>
