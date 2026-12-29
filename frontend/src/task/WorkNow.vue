@@ -9,8 +9,7 @@ import { BOARD, taskLink } from '../lib/links';
 import { useNow } from '../lib/useNow';
 import StateGlyph from '../ui/StateGlyph.vue';
 import { taskName } from './dependencies';
-import { notesOf } from './notes';
-import { useWorkNow, workIsListed } from './now';
+import { reasonOf, useWorkNow, workIsListed } from './now';
 
 /** So many of each are there at once; the board has all of them. */
 const MOST = 4;
@@ -20,10 +19,9 @@ const { needs, atWork } = useWorkNow();
 workIsListed.value = true;
 onBeforeUnmount(() => { workIsListed.value = false; });
 
-const why = (task: Task) => notesOf(task, { now: now.value, dependencies: [] }).find((n) => n.tone === 'err' || n.tone === 'warn')?.text ?? 'Ready to review';
 const row = (task: Task, glyph: Glyph, says: string, time: string) => ({ id: task.id, name: taskName(task), glyph, says, time });
 const groups = computed(() => [
-  { title: 'Waiting', rows: needs.value.map((t) => row(t, t.status === 'failed' ? 'failed' : 'wait', why(t), ago(t.updated_at, now.value))) },
+  { title: 'Waiting', rows: needs.value.map((t) => row(t, t.status === 'failed' ? 'failed' : 'wait', reasonOf(t, now.value).text, ago(t.updated_at, now.value))) },
   { title: 'Running', rows: atWork.value.map((t) => row(t, 'run', '', elapsed(t.started_at ?? t.updated_at, null, now.value))) },
 ].filter((g) => g.rows.length).map((g) => ({ ...g, shown: g.rows.slice(0, g.rows.length > MOST ? MOST - 1 : MOST) })));
 </script>

@@ -171,11 +171,14 @@ flowchart LR
 ```
 
 From the top it has the field, a row of types (All, Tasks, Chats, Specs,
-Artifacts, Routines, Docs), the rows in groups, and the keys that work.
+Files, Routines, Agents, Notes, Events, Docs) and the rows in groups. There is no
+foot that names the keys: they are under Shortcuts. On a phone the field is at the
+foot, above the keyboard and under the thumb that opened it, and the types come
+with the first letter, because before it the overview is what is looked for.
 
 | Type | Nothing typed | A text |
 |---|---|---|
-| All | Needs attention: tasks that wait or have failed. Active: running tasks and the chat that answers. Recent: the tasks and chats changed last. Actions: where work begins. | A group for each type, then the actions |
+| All | Waiting: tasks that need the person (`needsPerson` in `task/now.ts`), each with why. Running: tasks and the chat that answers, with for how long. Recent: the tasks and chats changed last. Actions: where work begins. | A group for each type, then the actions |
 | One type | Its things, the newest first | What it has for the text, the best first |
 
 A group without rows is not shown, and one that shows only its first rows says
@@ -186,14 +189,21 @@ text of the docs, from two letters on; when it does not answer, the panel names
 what was not searched. The chats and the artifacts are loaded each time the
 panel opens. Archived chats are not listed, because the server opens none.
 
+**What comes first** (`lib/nameScore.ts`, `find` in `palette.ts`): a name that begins
+with the text, one that has it at the start of a word, one that has it anywhere, one
+that has all its words, a thing that has the words in its text, and last a name that
+has only the letters in order. That last one counts from four letters on: two or
+three are in order in almost every name.
+
 **Rows.** A row has an icon, the name and a short context: the state and the age
-of a task, the path of a spec, the section of a page of the docs. A dot at the
-icon stands for a state that matters now: accent when the thing needs the person,
-the color of running, the color of an error. The same state stands in words in
-the context. A match outside the name shows its place in the text on a second
-line, with the match marked. The pointer and the arrows choose a row. The chosen
-one has a button that opens it and, when it has other actions, one for their
-menu. On a phone the context stands below the name.
+of a task, the path of a spec, the section of a page of the docs. A task has the
+mark of its state in place of the icon, and the state in words in the context;
+under a heading that says the state, the context says why it has it. The words of
+the text are marked in the name, and a match outside the name shows its place on a
+second line, without the marks of Markdown. The pointer and the arrows choose a row,
+and a press anywhere on it opens it. The chosen one has a button for the menu of its
+other actions; on a phone it has none, since the opened thing has them. There the
+context stands below the name.
 
 **Keys.** The focus stays in the field.
 

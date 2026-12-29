@@ -2,21 +2,26 @@
 // is typed, and what answers the text by its type afterwards.
 import { computed, type Ref } from 'vue';
 import { useRouter } from 'vue-router';
+import type { Task } from '../api/types';
 import { useAction } from '../ui/action';
 import type { IconName } from '../ui/icons';
 import { keysOf, type ShortcutId } from '../ui/shortcuts';
-import { instant } from '../lib/format';
+import { ago, elapsed, instant } from '../lib/format';
+import { GLYPH, TASK_STATUS } from '../lib/labels';
 import { BOARD, workspaceSettings } from '../lib/links';
+import { isWorking } from '../lib/taskStatus';
+import { PHONE, useMedia } from '../lib/useSize';
 import { useChatWindowStore } from '../chat/chatWindow';
 import { NEW } from '../chat/talks';
 import { ALL, useProjectsStore } from '../projects/projects';
+import { needsPerson, reasonOf } from '../task/now';
 import { useDockStore } from '../terminal/dock';
 import { useUiStore } from '../stores/ui';
 import { useWorkspacesStore } from '../stores/workspaces';
 import { PAGES, showsProjects } from './nav';
 import { find, type PaletteRow, type PaletteSource } from './palette';
 import { useAgentSource, useChatSource, useDocSource, useEventSource, useFileSource, useNoteSource, useSpecSource } from './paletteSources';
-import { stateOf, usePaletteTasks } from './paletteTasks';
+import { usePaletteTasks } from './paletteTasks';
 import { useServerSearch } from './useServerSearch';
 
 export interface PaletteGroup {
@@ -51,6 +56,7 @@ export function usePaletteRows(text: Ref<string>, type: Ref<PaletteType>) {
   const opening = useAction((id: string) => workspaces.activate(id), { failed: 'The workspace was not opened.' });
 
   const now = Date.now();
+  const phone = useMedia(PHONE);
   const query = computed(() => text.value.trim());
   const server = useServerSearch(query, type);
   const { taskSource, routineSource, tasks, row: taskRow, changed } = usePaletteTasks(server.tasks.found, now);
@@ -91,25 +97,33 @@ export function usePaletteRows(text: Ref<string>, type: Ref<PaletteType>) {
       .map((w) => command(`workspace-${w.id}`, `Open workspace ${workspaces.nameOf(w.id)}`, 'folder', () => opening.run(w.id))),
     ...(workspaces.activeId ? [command('workspace-settings', 'Workspace settings', 'settings', () => router.push(workspaceSettings()))] : []),
     command('system-prompts', 'System prompts', 'edit', () => { ui.showSystemPrompts = true; }),
-    { ...command('shortcuts', 'Shortcuts', 'keyboard', () => { ui.showShortcuts = true; }, 'help'), also: ['Keyboard shortcuts'] },
+    ...(phone.value ? [] : [{ ...command('shortcuts', 'Shortcuts', 'keyboard', () => { ui.showShortcuts = true; }, 'help'), also: ['Keyboard shortcuts'] }]),
   ]);
 
   // --- Groups -----------------------------------------------------------------------
 
-  /** What needs the person, what goes on, and what was changed last. */
+  /**
+   * What needs the person, what goes on, and what was changed last. The heading says the state, and
+   * so a row says why a task waits, and for how long it has been running.
+   */
   function overview(): PaletteGroup[] {
     const things = [
-      ...tasks.value.map((t) => ({ at: instant(changed(t)), state: stateOf(t), row: () => taskRow(t) })),
-      ...chats.chats.value.map((c) => ({ at: instant(c.updated), state: chats.row(c).state, row: () => chats.row(c) })),
+      ...tasks.value.map((t) => ({ at: instant(changed(t)), needs: needsPerson(t), runs: isWorking(t), row: () => rowNow(t) })),
+      ...chats.chats.value.map((c) => ({ at: instant(c.updated), needs: false, runs: chats.answers(c), row: () => chats.row(c) })),
     ].sort((a, b) => (b.at || 0) - (a.at || 0));
-    const waiting = things.filter((t) => t.state === 'wait' || t.state === 'failed');
+    const waiting = things.filter((t) => t.needs);
     const first = (all: typeof things, limit: number) => all.slice(0, limit).map((t) => t.row());
     return [
-      group('Waiting', first(waiting, WAITING), waiting.length),
-      group('Active', things.filter((t) => t.state === 'run').map((t) => t.row())),
-      group('Recent', first(things.filter((t) => !waiting.includes(t) && t.state !== 'run'), RECENT)),
+      group(TASK_STATUS.waiting.label, first(waiting, WAITING), waiting.length),
+      group(GLYPH.run, things.filter((t) => t.runs).map((t) => t.row())),
+      group('Recent', first(things.filter((t) => !t.needs && !t.runs), RECENT)),
       group('Actions', beginnings.value),
     ];
+  }
+  function rowNow(task: Task): PaletteRow {
+    const row = taskRow(task);
+    if (needsPerson(task)) return { ...row, context: `${reasonOf(task, now).text} · ${ago(changed(task), now)}` };
+    return isWorking(task) ? { ...row, context: elapsed(task.started_at ?? changed(task), null, now) } : row;
   }
 
   function groupOf(source: PaletteSource, limit: number): PaletteGroup {

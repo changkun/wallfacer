@@ -21,7 +21,7 @@ const isRoutine = (task: Task) => task.kind === 'routine';
 const changed = (task: Task) => task.updated_at || task.created_at;
 
 /** The state of a task, drawn in place of an icon; a routine and an archived task keep theirs. */
-export const stateOf = (task: Task): PaletteRow['state'] => (task.archived || isRoutine(task) ? undefined : TASK_STATUS[task.status].glyph);
+const stateOf = (task: Task): PaletteRow['state'] => (task.archived || isRoutine(task) ? undefined : TASK_STATUS[task.status].glyph);
 
 /**
  * The server sends its snippet as HTML, in which only characters are escaped. It is cut out of a

@@ -1,7 +1,6 @@
 <script setup lang="ts">
-// One thing that the search has found. The row that is selected shows the
-// button that opens it and the menu with what else can be done; where there is
-// no pointer to select a row with, every row shows its menu.
+// One thing that the search has found. The row that is selected shows the menu with what else can
+// be done; on a tablet, which has no pointer to select a row with, every row does.
 import { computed } from 'vue';
 import AppIcon from '../ui/AppIcon.vue';
 import AppMenu from '../ui/AppMenu.vue';
@@ -9,7 +8,13 @@ import MarkedText from '../ui/MarkedText.vue';
 import StateGlyph from '../ui/StateGlyph.vue';
 import type { PaletteAction, PaletteRow } from './palette';
 
-const props = defineProps<{ row: PaletteRow; selected: boolean; words: string[] }>();
+const props = defineProps<{
+  row: PaletteRow;
+  selected: boolean;
+  words: string[];
+  /** It has no menu: on a phone a press opens the thing, and there is what can be done with it. */
+  bare?: boolean;
+}>();
 const emit = defineEmits<{ run: [PaletteRow | PaletteAction] }>();
 const menuOpen = defineModel<boolean>('menuOpen', { default: false });
 
@@ -28,12 +33,11 @@ const choose = (id: string) => emit('run', props.row.more!.find((m) => m.id === 
       <div v-if="row.snippet" class="palette-snippet" :title="row.snippet"><MarkedText :text="row.snippet" :words="words" /></div>
     </div>
     <span v-if="row.keys" class="palette-keys" aria-hidden="true"><kbd v-for="k in row.keys" :key="k" class="key">{{ k }}</kbd></span>
-    <div class="palette-tools" role="gridcell">
+    <div v-if="row.more?.length && !bare" class="palette-tools" role="gridcell">
       <AppMenu
-        v-if="row.more?.length" v-model:open="menuOpen" :items="row.more" :label="`More for “${row.title}”`"
+        v-model:open="menuOpen" :items="row.more" :label="`More for “${row.title}”`"
         button-class="icon-btn sm palette-more" @select="choose"
       />
-      <button type="button" class="palette-open" :aria-label="`Open “${row.title}”`" title="Open"><AppIcon name="enter" :size="13" /></button>
     </div>
   </div>
 </template>
@@ -43,7 +47,7 @@ const choose = (id: string) => emit('run', props.row.more!.find((m) => m.id === 
   display: flex;
   align-items: center;
   gap: 10px;
-  min-height: 32px;
+  min-height: max(32px, var(--touch));
   padding: 5px var(--palette-reach);
   border-radius: var(--r-sm);
   cursor: pointer;
@@ -108,16 +112,6 @@ const choose = (id: string) => emit('run', props.row.more!.find((m) => m.id === 
 .palette-tools :deep(.palette-more) {
   border-radius: var(--r-xs);
 }
-.palette-open {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  width: 22px;
-  height: 22px;
-  border-radius: var(--r-xs);
-  background: var(--ink);
-  color: var(--bg);
-}
 .palette-text :deep(mark) {
   color: var(--ink);
 }
@@ -125,13 +119,9 @@ const choose = (id: string) => emit('run', props.row.more!.find((m) => m.id === 
   .palette-tools {
     display: flex;
   }
-  .palette-open {
-    display: none;
-  }
 }
 @media (max-width: 860px) {
-  .palette-keys,
-  .palette-open {
+  .palette-keys {
     display: none;
   }
 }

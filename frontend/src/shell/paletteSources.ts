@@ -37,8 +37,9 @@ export function useChatSource(now: number) {
     store.choose(id);
     return router.push(OPEN_CHAT);
   }
+  const answers = (chat: ChatSession) => store.isAnswering(chat.id);
   const row = (chat: ChatSession): PaletteRow => {
-    const answering = store.isAnswering(chat.id);
+    const answering = answers(chat);
     return {
       id: `chat-${chat.id}`, title: store.nameOf(chat.id), icon: 'chat', state: answering ? 'run' : undefined,
       context: answering ? 'Answering' : ago(chat.updated, now), run: () => open(chat.id),
@@ -51,7 +52,7 @@ export function useChatSource(now: number) {
     loading: () => store.list.loading.value && !store.list.data.value,
     error: () => (store.list.data.value ? '' : store.list.error.value),
   };
-  return { source, chats, row, open };
+  return { source, chats, row, answers, open };
 }
 
 export function useSpecSource(): PaletteSource {

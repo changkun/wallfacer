@@ -22,19 +22,26 @@ describe('the search before anything is typed', () => {
     });
     expect(groups()).toEqual({
       Waiting: ['Sum the hours', 'Fix the rail'],
-      Active: ['Columns', 'Sign out'],
+      Running: ['Columns', 'Sign out'],
       Recent: ['Ship the sheet', 'Names of the parts'],
       Actions: ['New task', 'New chat', 'Open folder…'],
     });
   });
 
-  it('says the state of a thing in words beside its mark', async () => {
-    await openSearch({ tasks: [...TASKS, task('cccccccc', 'Sum the hours', 'failed', 6), task('dddddddd', 'Sign out', 'in_progress', 1)], busy: 'one' });
-    expect([state('Fix the rail'), says('Fix the rail')]).toEqual(['Waiting', expect.stringMatching(/^Fix the rail · Waiting · \S/)]);
-    expect([state('Sum the hours'), says('Sum the hours')]).toEqual(['Failed', expect.stringContaining('· Failed ·')]);
-    expect([state('Sign out'), says('Sign out')]).toEqual(['Running', expect.stringContaining('· Running ·')]);
+  it('says below the name of a state why a task has it, or for how long, and elsewhere the state in words', async () => {
+    const hooks = [{ id: 'h', name: 'Every command is documented', moment: 'done', outcome: 'failed', ended: '2026-09-05T10:00:00Z' }] as never;
+    await openSearch({ tasks: [
+      ...TASKS, task('cccccccc', 'Sum the hours', 'failed', 6, { failure_category: 'timeout' }), task('ffffffff', 'Document it', 'waiting', 5, { hooks }),
+      task('dddddddd', 'Sign out', 'in_progress', 1, { started_at: new Date(Date.now() - 150_000).toISOString() }),
+    ], busy: 'one' });
+    expect([state('Fix the rail'), says('Fix the rail')]).toEqual(['Waiting', expect.stringMatching(/^Fix the rail · Ready to review · \S/)]);
+    expect(says('Document it')).toContain('· “Every command is documented” failed ·');
+    expect([state('Sum the hours'), says('Sum the hours')]).toEqual(['Failed', expect.stringContaining('· Timed out ·')]);
+    expect([state('Sign out'), says('Sign out')]).toEqual(['Running', expect.stringMatching(/ · 2m 3\ds$/)]);
     expect([state('Names of the parts'), says('Names of the parts')]).toEqual(['Running', 'Names of the parts · Answering']);
     expect(state('Ship the sheet')).toBe('Not started');
+    await fill(field(), 'fix the rail');
+    expect(says('Fix the rail')).toMatch(/^Fix the rail · Waiting · \S/);
   });
 
   it('shows no group without rows, and nothing that needs a workspace while none is open', async () => {

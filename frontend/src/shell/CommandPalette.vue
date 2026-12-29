@@ -1,15 +1,17 @@
 <script setup lang="ts">
 // The search over the whole console, from the moment it is opened until it is
 // closed. The field keeps the focus: the arrows move through the rows and the
-// types while the text can still be changed.
+// types while the text can still be changed. On a phone the field is at the foot,
+// above the keyboard, and the types come with the first letter.
 import { computed, nextTick, ref, watch } from 'vue';
 import { useKeyboard } from '../lib/keyboard';
+import { PHONE, useMedia } from '../lib/useSize';
 import { isComposing } from '../ui/composing';
 import AppIcon from '../ui/AppIcon.vue';
 import { useLayer } from '../ui/layers';
 import LoadingLines from '../ui/LoadingLines.vue';
 import { vFade } from '../ui/motion';
-import { keysOf, matches } from '../ui/shortcuts';
+import { matches } from '../ui/shortcuts';
 import { useUiStore } from '../stores/ui';
 import type { PaletteRow as Row } from './palette';
 import PaletteRow from './PaletteRow.vue';
@@ -26,7 +28,7 @@ const field = ref<HTMLInputElement | null>(null);
 const list = ref<HTMLElement | null>(null);
 const types = ref<InstanceType<typeof PaletteTypes> | null>(null);
 
-// Its end is not left beneath the keyboard of a phone.
+const phone = useMedia(PHONE);
 const { covers } = useKeyboard();
 const close = () => { ui.showPalette = false; };
 useLayer(panel, () => true, { modal: true, close, initialFocus: () => field.value });
@@ -101,7 +103,7 @@ function keepFocus(e: MouseEvent) {
 <template>
   <Teleport to="body">
     <div v-fade class="modal-overlay palette" @mousedown.self="close">
-      <div ref="panel" class="pop palette-panel" role="dialog" aria-modal="true" aria-label="Search" tabindex="-1" @mousedown="keepFocus">
+      <div ref="panel" class="pop palette-panel" :class="{ 'above-keyboard': covers }" role="dialog" aria-modal="true" aria-label="Search" tabindex="-1" :style="covers ? { paddingBottom: `${covers}px` } : undefined" @mousedown="keepFocus">
         <header class="palette-head">
           <div class="palette-top">
             <input
@@ -111,14 +113,14 @@ function keepFocus(e: MouseEvent) {
             >
             <button type="button" class="icon-btn palette-close" aria-label="Close" title="Close" @click="close"><AppIcon name="close" /></button>
           </div>
-          <PaletteTypes ref="types" v-model="type" />
+          <PaletteTypes v-if="!phone || query || type !== 'all'" ref="types" v-model="type" />
         </header>
-        <div ref="list" class="palette-body" :style="covers ? { marginBottom: `${covers}px` } : undefined">
+        <div ref="list" class="palette-body">
           <div id="palette-rows" role="grid" aria-label="Results">
             <div v-for="g in groups" :key="g.title" class="palette-group" role="rowgroup" :aria-label="g.title">
               <div class="eyebrow palette-heading">{{ g.title }}<template v-if="g.of"> · {{ g.rows.length }} of {{ g.of }}</template></div>
               <PaletteRow
-                v-for="r in g.rows" :id="domId(r)" :key="r.id" :row="r" :selected="r === row" :words="words" :menu-open="menuOf === r.id"
+                v-for="r in g.rows" :id="domId(r)" :key="r.id" :row="r" :selected="r === row" :words="words" :bare="phone" :menu-open="menuOf === r.id"
                 @update:menu-open="setMenu(r, $event)" @run="run" @mousemove="point(r)"
               />
             </div>
@@ -127,11 +129,6 @@ function keepFocus(e: MouseEvent) {
           <p v-else-if="nothing" class="palette-note" role="status">{{ nothing }}</p>
           <p v-for="p in problems" :key="p" class="palette-note" role="alert">{{ p }}</p>
         </div>
-        <footer class="palette-foot" aria-hidden="true">
-          <span>Close <kbd v-for="k in keysOf('close')" :key="k" class="key">{{ k }}</kbd></span>
-          <span>Type <kbd v-for="k in keysOf('searchType')" :key="k" class="key">{{ k }}</kbd></span>
-          <span v-if="row?.more?.length">Actions <kbd v-for="k in keysOf('searchActions')" :key="k" class="key">{{ k }}</kbd></span>
-        </footer>
       </div>
     </div>
   </Teleport>
@@ -203,25 +200,6 @@ function keepFocus(e: MouseEvent) {
   padding: 8px var(--palette-reach) 0;
   color: var(--ink-3);
 }
-.palette-foot {
-  display: flex;
-  flex: none;
-  align-items: center;
-  gap: 16px;
-  height: 34px;
-  padding: 0 var(--palette-inset);
-  border-top: 1px solid var(--rule);
-  font-size: var(--fs-sm);
-  color: var(--ink-3);
-}
-.palette-foot span {
-  display: flex;
-  align-items: center;
-  gap: 4px;
-}
-.palette-foot .key:first-of-type {
-  margin-left: 4px;
-}
 @media (max-width: 860px) {
   .palette {
     padding: 0;
@@ -233,11 +211,24 @@ function keepFocus(e: MouseEvent) {
     border: none;
     border-radius: 0;
   }
-  .palette-body {
-    padding-bottom: calc(8px + env(safe-area-inset-bottom, 0px));
+  .palette-panel,
+  .palette-head {
+    flex-direction: column-reverse;
   }
-  .palette-foot {
-    display: none;
+  .palette-head {
+    display: flex;
+    padding-bottom: calc(8px + env(safe-area-inset-bottom, 0px));
+    border-top: 1px solid var(--rule);
+    border-bottom: none;
+  }
+  .above-keyboard > .palette-head {
+    padding-bottom: 8px;
+  }
+  .palette-top {
+    margin: 0;
+  }
+  .palette-body {
+    padding-top: calc(6px + env(safe-area-inset-top, 0px));
   }
 }
 </style>

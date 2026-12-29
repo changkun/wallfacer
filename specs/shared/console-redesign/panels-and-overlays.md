@@ -45,11 +45,11 @@ A popover has a hairline, the radius `--r-lg` and the shadow `--sh-pop`. What do
 not fit scrolls inside it.
 
 - **Search** (`CommandPalette.vue`, 720 px wide, at most 76% of the height of
-  the window, near its top): a field without a frame, the types, groups of rows,
-  and a foot with the keys. The chosen type and the chosen row lie on
-  `--bg-active`. The ground of a row reaches a little beyond the edge that the
-  field, the types, the headings and the foot share. On a phone the panel is
-  the window, its list ends above the keyboard, the types scroll sideways and there is no foot.
+  the window, near its top): a field without a frame, the types and groups of rows.
+  The chosen row lies on `--bg-active`. The ground of a row reaches a little beyond the
+  edge that the field, the types and the headings share. On a phone the panel is the
+  window: the rows, then the types once something is typed, then the field, which ends
+  above the keyboard.
   How it finds things is part of the [shell](shell.md).
 - **Menus and lists** (`AppMenu.vue` for commands, `AppSelect.vue` for a value):
   `ui/place.ts` puts them beside their button and keeps them inside the window.
