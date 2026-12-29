@@ -2,7 +2,7 @@
 // the other. A task is in one group. Grouping changes no task.
 import { computed } from 'vue';
 import { logoOf, modelName, modelOfTask } from '../models/models';
-import { ALL, useProjectsStore } from '../projects/projects';
+import { useProjectsStore } from '../projects/projects';
 import { useConfigStore } from '../stores/config';
 import { personOf, titleOf } from '../team/board';
 import { useTeamStore } from '../team/team';
@@ -33,7 +33,7 @@ export function useGrouping() {
   /** Those by which this workspace can be grouped now. */
   const choices = computed(() => ([
     ['status', 'Status', true],
-    ['project', 'Project', projects.several && projects.view === ALL],
+    ['project', 'Project', projects.together],
     ['person', 'Person', !!people.value],
     ['tag', 'Tag', board.cards.some((c) => labelTag(c.tags))],
     ['model', 'Model', board.cards.some((c) => c.task)],
@@ -49,7 +49,6 @@ export function useGrouping() {
     const person = view && personOf(view, id);
     return person ? { id, name: id === view.you ? 'You' : titleOf(view, id), person } : { id, name: id ? 'Somebody' : 'Nobody' };
   };
-  const projectHead = (id: string): Head => { const name = projects.find(id)?.name ?? 'Project'; return { id, name, tile: name }; };
   function modelHead({ task }: Placed): Head {
     if (!task || task.kind === 'routine') return { id: '', name: 'No model' };
     const model = modelOfTask(config.server, task);
@@ -60,7 +59,7 @@ export function useGrouping() {
     const work = card.task ?? card.team;
     switch (by) {
       case 'status': return statusHead(columnOf(card));
-      case 'project': return projectHead(work.project ?? '');
+      case 'project': return projects.headOf(work.project ?? '');
       case 'person': return personHead(card.team ? card.team.owner : people.value?.you ?? '');
       case 'tag': { const tag = labelTag(card.tags); return tag ? { id: tag, name: tag, tile: tag } : { id: '', name: 'No tag' }; }
       case 'model': return modelHead(card);
@@ -70,7 +69,7 @@ export function useGrouping() {
   /** Those that are there also with nothing in them. */
   function always(by: GroupBy): Head[] {
     if (by === 'status') return STATUSES.filter((id) => id !== 'done' || board.view.finished !== 'none').map(statusHead);
-    if (by === 'project') return projects.open.map((p) => projectHead(p.id));
+    if (by === 'project') return projects.open.map((p) => projects.headOf(p.id));
     return by === 'person' && people.value ? [personHead(people.value.you)] : [];
   }
 
