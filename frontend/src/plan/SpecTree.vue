@@ -93,7 +93,7 @@ const describe = (spec: Spec) => {
         <template v-if="row.spec">
           <input
             v-if="row.spec.dispatchable" type="checkbox" class="tree__check" tabindex="-1" :checked="selected.has(row.key)"
-            :aria-label="`Select “${row.label}” to dispatch it`" @click.stop.prevent="emit('select', row, $event.shiftKey)"
+            :aria-label="`Select “${row.label}” to dispatch it`" @click.stop="emit('select', row, $event.shiftKey)"
           >
           <span class="tree__mark" aria-hidden="true">
             <AppIcon v-if="isArchived(row.spec)" name="archive" :size="12" />

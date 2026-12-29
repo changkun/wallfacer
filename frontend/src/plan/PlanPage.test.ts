@@ -462,6 +462,16 @@ describe('the list', () => {
     expect(control('Dispatch 5 specs')).toBeTruthy();
   });
 
+  it('leaves it to the browser to mark a box that is clicked, which would take the mark back otherwise', async () => {
+    await open(several);
+    const box = row('Alpha').querySelector('input')!;
+    const click = new MouseEvent('click', { bubbles: true, cancelable: true });
+    box.dispatchEvent(click);
+    await settle();
+    expect([click.defaultPrevented, box.checked, heading()]).toEqual([false, true, 'Next']);
+    expect(control('Dispatch 1 spec')).toBeTruthy();
+  });
+
   it('stays when all specs are archived, so that they can be brought back', async () => {
     await open({ [WS]: [aSpec('specs/a.md', { title: 'Alpha', status: 'archived' })] });
     await press('Display');
