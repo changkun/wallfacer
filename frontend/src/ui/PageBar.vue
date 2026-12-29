@@ -28,7 +28,7 @@ onScopeDispose(() => {
 const { beside, tools } = places;
 const bar = ref<HTMLElement | null>(null);
 const size = useSize(bar);
-watch(() => size.width - sideEnd.value, (width) => { barWidth.value = Math.max(0, width); }, { flush: 'sync' });
+watch(() => size.width, (width) => { barWidth.value = width; }, { flush: 'sync' });
 
 const narrow = useMedia(NARROW);
 const back = computed(() => (narrow.value || wayBack.value?.over ? wayBack.value : undefined));

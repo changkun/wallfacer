@@ -10,7 +10,7 @@ export type Place = 'beside' | 'tools';
 /** Where the places are, while there is a bar. */
 export const places = { beside: shallowRef<HTMLElement | null>(null), tools: shallowRef<HTMLElement | null>(null) };
 
-/** The width of the bar in pixels, without what stands over a list at the side, and 0 while it is not known. */
+/** The width of the bar in pixels, and 0 while it is not known. */
 export const barWidth = ref(0);
 const TIGHT = 560;
 /** The bar has room for the controls of a page and not for their words, as on a phone. */
