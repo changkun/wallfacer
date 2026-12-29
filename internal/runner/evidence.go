@@ -43,14 +43,16 @@ const (
 // shows is what the agents of a run show for the requirements of the task.
 type shows struct {
 	given   []string
-	entries []evidence.Entry // as they are stored
-	begin   trees            // the files at the beginning of the run
-	files   trees            // as they were at the end of the last turn that could change them
-	maker   *worker          // who has come to an answer last, of those that change files
-	said    string           // this answer
-	missing []string         // what this agent has not handed in
-	pauses  bool             // it has asked the person something instead
-	asked   bool             // it was asked for what is missing
+	entries []evidence.Entry  // as they are stored
+	begin   trees             // the files at the beginning of the run
+	files   trees             // as they were at the end of the last turn that could change them
+	heads   map[string]string // the last commit of each working copy then
+	changed bool              // the agents of this run have changed files
+	maker   *worker           // who has come to an answer last, of those that change files
+	said    string            // this answer
+	missing []string          // what this agent has not handed in
+	pauses  bool              // it has asked the person something instead
+	asked   bool              // it was asked for what is missing
 }
 
 // openEvidence prepares the folder in which the agents show what they have checked. What was
@@ -58,13 +60,17 @@ type shows struct {
 func (x *taskRun) openEvidence(ctx context.Context) {
 	s := &x.shows
 	s.begin = readTrees(ctx, x.worktrees)
-	s.files, s.given = s.begin, x.task.Given()
+	s.files, s.heads, s.given = s.begin, readHeads(ctx, x.worktrees), x.task.Given()
 	before, err := x.store.Evidence(x.id)
 	x.check("the evidence of a task", err)
 	s.entries = evidence.Carry(before, s.given)
+	if x.task.Unchanged { // until this run has ended, nobody knows
+		x.check("that files can change", x.store.SetUnchanged(x.ctx, x.id, false))
+	}
 	if err := x.layOutEvidence(before); err != nil {
 		logger.Runner.Warn("an agent does not find its earlier evidence", "task", x.id, "error", err)
 	}
+	x.markOld() // the server can have ended before it was marked
 	for _, dir := range x.worktrees {
 		if err := x.r.ignoreEvidenceIn(ctx, dir); err != nil {
 			logger.Runner.Warn("pictures of an agent can get into its commits", "task", x.id, "worktree", dir, "error", err)
@@ -192,8 +198,8 @@ func (x *taskRun) takeEvidence(ctx context.Context, w *worker, out *agentOutput,
 	s, folder := &x.shows, x.r.folderOf(x.id).evidence()
 	x.r.movePictures(x.id, x.worktrees)
 	files := readTrees(ctx, x.worktrees)
-	changed := files.differ(s.files)
-	s.files = files
+	changed := x.haveChanged(ctx, files)
+	s.files, s.heads, s.changed = files, readHeads(ctx, x.worktrees), s.changed || changed
 	if ended {
 		out.Answer = x.partEvidence(out.Answer)
 		s.maker, s.said = w, out.Answer
@@ -205,13 +211,24 @@ func (x *taskRun) takeEvidence(ctx context.Context, w *worker, out *agentOutput,
 	case now.Question != "":
 		now = x.pause(now)
 	}
-	s.missing, s.pauses = now.Missing, now.Question != ""
 	evidence.Follow(s.entries, now.Entries, changed)
+	s.missing, s.pauses = append(now.Missing, evidence.ToRepeat(now.Entries)...), now.Question != ""
 	if len(now.Entries) == 0 || !changed && slices.Equal(now.Entries, s.entries) {
 		return
 	}
 	s.entries = now.Entries
 	x.keepEvidence(now)
+	x.markOld()
+}
+
+// wantChecked hands work to its person that only automation has accepted, when not all of it is
+// checked: its agent has changed it since, to solve a conflict or to have a hook pass.
+func wantChecked(task *store.Task) error {
+	if !task.Landing.ByAutomation || !task.Evidence.LacksSomething() {
+		return nil
+	}
+	return forPerson(store.ProblemChanged, nil, "The agent has changed files since the work was accepted automatically, and has not checked all of it again. "+
+		"Have it check the rest, or accept the work.")
 }
 
 // keepEvidence stores what was handed in, also when the run was stopped meanwhile.
@@ -288,22 +305,22 @@ func movePictures(from, to string) error {
 
 // readHanded reads what an agent has handed in.
 func readHanded(folder string, given []string) (evidence.Handed, error) {
-	root, err := os.OpenRoot(folder) // no link leads an agent's file out of it
-	if err != nil {
-		return evidence.Handed{}, err
-	}
-	defer func() { _ = root.Close() }() // it was only read
-	content, err := readIn(root, evidence.FileName, mostEvidenceFile)
+	content, err := readFileIn(folder, evidence.FileName, mostEvidenceFile)
 	if err != nil {
 		return evidence.Handed{}, err
 	}
 	return evidence.Read(content, given, func(name string) ([]byte, error) {
-		return readIn(root, filepath.Base(filepath.FromSlash(name)), evidence.MostPicture+1)
+		return readFileIn(folder, filepath.Base(filepath.FromSlash(name)), evidence.MostPicture+1)
 	})
 }
 
-// readIn returns at most the first bytes of a file.
-func readIn(root *os.Root, name string, most int64) ([]byte, error) {
+// readFileIn returns at most the first bytes of a file in a folder that an agent writes to.
+func readFileIn(folder, name string, most int64) ([]byte, error) {
+	root, err := os.OpenRoot(folder) // no link leads out of it
+	if err != nil {
+		return nil, err
+	}
+	defer func() { _ = root.Close() }() // it was only read
 	info, err := root.Lstat(name)
 	if err != nil {
 		return nil, err
@@ -342,7 +359,7 @@ func (x *taskRun) pause(handed evidence.Handed) evidence.Handed {
 // unless the run is over with the turn: the work is done, whatever comes of this.
 func (x *taskRun) askForEvidence(ctx context.Context, err error) error {
 	s := &x.shows
-	if err != nil || s.maker == nil || s.pauses || len(s.missing) == 0 || !s.files.differ(s.begin) || x.isNeeded() {
+	if err != nil || s.maker == nil || s.pauses || len(s.missing) == 0 || !s.changed || !s.files.differ(s.begin) || x.isNeeded() {
 		return err
 	}
 	s.asked = true
@@ -350,7 +367,7 @@ func (x *taskRun) askForEvidence(ctx context.Context, err error) error {
 	x.mail.handsTo(nil)
 	x.note("The agent was asked to show what it has checked.")
 	ask := fmt.Sprintf("You have changed files, and this is missing in %s:\n\n- %s\n\nCheck it now and bring the file up to date. "+
-		"Where you cannot check something, write why. Change nothing else, unless you find a fault.",
+		"Leave \"old\" out of an entry that you have checked again. Where you cannot check something, write why. Change nothing else, unless you find a fault.",
 		filepath.Join(x.r.folderOf(x.id).evidence(), evidence.FileName), strings.Join(s.missing, "\n- "))
 	last := ""
 	if s.said != "" {
@@ -364,6 +381,30 @@ func (x *taskRun) askForEvidence(ctx context.Context, err error) error {
 		logger.Runner.Warn("an agent has not shown what is missing", "task", x.id, "error", err)
 	}
 	return nil
+}
+
+// sayUnchanged has the task say at the end of a run when nothing of its work has to be shown,
+// because there is not a single changed file. Files that cannot be compared can have changed.
+func (x *taskRun) sayUnchanged(ctx context.Context) {
+	if x.r.isCancelled(x.id) { // the files are gone, or about to go
+		return
+	}
+	task, err := x.read()
+	if err != nil {
+		x.check("whether files have changed", err)
+		return
+	}
+	for folder := range task.WorktreePaths {
+		files, err := changedIn(ctx, task, folder)
+		if err != nil {
+			logger.Runner.Warn("a task does not know whether it has changed files", "task", x.id, "folder", folder, "error", err)
+			return
+		}
+		if len(files) > 0 {
+			return
+		}
+	}
+	x.check("that no file has changed", x.store.SetUnchanged(x.ctx, x.id, true))
 }
 
 // isNeeded reports whether the task goes on after this run, so that its work is not finished: it

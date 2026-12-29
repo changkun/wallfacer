@@ -141,6 +141,7 @@ Work that was accepted is not lost and does not fail. If it cannot be merged, th
 | **The pull request was closed** | Someone closed it without merging. **Accept** opens another one. |
 | **Held by a rule** | A [rule of your organization](rules.md) stops it. Open the task to read which one. |
 | **The check failed** | The agent could not make a [hook](workspaces.md#hooks) pass, or the hook could not run. Look at its output in the task. |
+| **Changed after it was accepted** | The [automation](automation.md#merging) accepted the work, and the agent then changed it because of a conflict or a failed check, without checking [all of it](#requirements) again. Look at the changes and accept them, or have the agent check the rest. |
 | **Merging into main paused** | Something about the branch has to be settled first. The reason and a button are below the branch in the navigation. See [Branches](workspaces.md#branches). |
 
 After a test passed, others may be merged before the task. Its card then says "Test passed, 2 commits since". The work can still be merged; if that is not enough for you, test it again, or add a [hook](workspaces.md#hooks) that checks each result.
@@ -214,11 +215,11 @@ An agent that has changed files shows how it checked its work. **Verification** 
 | **Test** | A command that runs a test, and what it printed. For a fault, ✕ → ✓ means that there is also what it printed before the change |
 | **Output** | Another command, and what it printed |
 | **Not checked** | Nothing. The reason is below the line if the agent has given one |
-| **Before the last change** | The agent has changed files since, and has not checked it again |
+| **Before the last change** | The agent has changed files since, and has not checked it again. It counts as not checked. What others have merged meanwhile does not matter, unless there was a conflict |
 
 Press a line to see the picture or the output.
 
-All of this comes from the agent. Wallfacer checks that something was handed in for each requirement, not that it is right. If something is missing when the agent is done, Wallfacer asks for it once. What is still missing is **Not checked**, and the card of the waiting task has "2 not checked". [Automation](automation.md#merging) never accepts such a task. You can accept it all the same, or write to the agent what it should check.
+All of this comes from the agent. Wallfacer checks that something was handed in for each requirement, not that it is right. If something is missing or from before the last change when the agent is done, Wallfacer asks for it once. What is still missing is **Not checked**, and the card of the waiting task has "2 not checked", or only "Not checked" if the agent has shown nothing at all. [Automation](automation.md#merging) never accepts such a task. You can accept it all the same, or write to the agent what it should check.
 
 An agent sees your app only if it can start it. It is given the start commands of the [preview](preview.md). The pictures and outputs stay on this computer and are never part of the commit. Only the last ones are kept.
 

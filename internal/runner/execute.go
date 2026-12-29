@@ -107,7 +107,9 @@ func (x *taskRun) work(ctx context.Context) {
 	}
 	answer, err := flow.Execute(ctx, x.flow, x.step)
 	x.settle(answer, err)
-	x.end(answer, x.askForEvidence(ctx, err))
+	err = x.askForEvidence(ctx, err)
+	x.sayUnchanged(ctx)
+	x.end(answer, err)
 }
 
 // newTaskRun reads the task and what was said to it, and records what it runs

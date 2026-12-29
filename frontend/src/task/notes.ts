@@ -5,7 +5,7 @@ import type { Task, TaskStatus, TaskUsage } from '../api/types';
 import type { LookFile } from '../api/types.gen';
 import { dateTime, instant, plural, until } from '../lib/format';
 import { openPulls, waitsForHost } from '../landing/line';
-import { FAILURE, LANDING_PROBLEM, labelOf, TASK_STATUS, type Tone } from '../lib/labels';
+import { EVIDENCE, FAILURE, LANDING_PROBLEM, labelOf, TASK_STATUS, type Tone } from '../lib/labels';
 import type { TaskPull } from '../shipping/state';
 import type { Dependency } from './dependencies';
 import { pause, senderName, unreadOf } from './messages';
@@ -85,8 +85,9 @@ function reviewed(task: Task): Note | null {
   }
 }
 
-/** The requirements for which its agent shows nothing. */
+/** The requirements for which its agent shows nothing, or that it shows nothing at all for its changes. */
 function unchecked({ evidence }: Task): Note | null {
+  if (evidence?.nothing) return { text: EVIDENCE.none, tone: 'warn', title: 'The agent has not checked its changes', check: true };
   const n = evidence?.not_checked ?? 0;
   return n ? { text: `${n} not checked`, tone: 'warn', title: `The agent has not checked ${plural(n, 'requirement')}`, check: true } : null;
 }

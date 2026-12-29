@@ -1,0 +1,107 @@
+// SPDX-FileCopyrightText: 2026 Changkun Ou
+// SPDX-License-Identifier: MIT
+
+package runner
+
+import (
+	"bytes"
+	"context"
+	"errors"
+	"io/fs"
+	"path/filepath"
+	"slices"
+
+	"latere.ai/x/wallfacer/internal/evidence"
+	"latere.ai/x/wallfacer/internal/logger"
+	"latere.ai/x/wallfacer/internal/pkg/foldercopy"
+	"latere.ai/x/wallfacer/internal/pkg/gitbranch"
+	"latere.ai/x/wallfacer/internal/pkg/gitref"
+	"latere.ai/x/wallfacer/internal/pkg/wholefile"
+	"latere.ai/x/wallfacer/internal/store"
+)
+
+// haveChanged reports whether an agent has changed files since its last turn. That commits of the
+// target have come in is no change of the work, as long as they fit.
+func (x *taskRun) haveChanged(ctx context.Context, files trees) bool {
+	s := &x.shows
+	if !files.differ(s.files) {
+		return false
+	}
+	task, err := x.read()
+	if err != nil {
+		x.check("whether files have changed", err)
+		return true
+	}
+	for folder, tree := range files {
+		if tree == s.files[folder] {
+			continue
+		}
+		only, err := onlyMerged(ctx, task, folder, s.heads[folder], s.files[folder], tree)
+		if err != nil {
+			logger.Runner.Warn("what has come into a working copy counts as a change of its agent", "task", x.id, "folder", folder, "error", err)
+		}
+		if !only {
+			return true
+		}
+	}
+	return false
+}
+
+// onlyMerged reports whether the files of a working copy have gone from one tree to another only
+// because the work is built on a later commit of its target now. head is the last commit that the
+// work had before.
+func onlyMerged(ctx context.Context, task *store.Task, folder, head, before, after string) (bool, error) {
+	worktree := task.WorktreePaths[folder]
+	if foldercopy.Is(worktree) || head == "" {
+		return false, nil
+	}
+	on, err := ForkPoint(ctx, task, folder)
+	if err != nil {
+		return false, err
+	}
+	if had, err := gitbranch.Has(ctx, worktree, head, on); err != nil || had {
+		return false, err
+	}
+	return gitbranch.OnlyMerged(ctx, worktree, head, before, on, after)
+}
+
+// readHeads returns the last commit of each working copy. One that is not known is left out.
+func readHeads(ctx context.Context, worktrees map[string]string) map[string]string {
+	heads := map[string]string{}
+	for folder, worktree := range worktrees {
+		head, err := gitref.Tip(ctx, worktree, "HEAD")
+		if err != nil {
+			logger.Runner.Warn("read the last commit of a worktree", "worktree", worktree, "error", err)
+			continue
+		}
+		heads[folder] = head
+	}
+	return heads
+}
+
+// markOld has the file of the agents say which of its entries are old, so that they take the mark
+// away from what they check again.
+func (x *taskRun) markOld() {
+	s := &x.shows
+	if !slices.ContainsFunc(s.entries, func(e evidence.Entry) bool { return e.Old }) {
+		return
+	}
+	if err := markOld(x.r.folderOf(x.id).evidence(), s.given, s.entries); err != nil {
+		logger.Runner.Warn("an agent does not see which evidence is old", "task", x.id, "error", err)
+	}
+}
+
+func markOld(folder string, given []string, entries []evidence.Entry) error {
+	content, err := readFileIn(folder, evidence.FileName, mostEvidenceFile)
+	if errors.Is(err, fs.ErrNotExist) {
+		return nil // it is written with the marks when an agent goes on
+	}
+	if err != nil {
+		return err
+	}
+	marked, err := evidence.Mark(content, given, entries)
+	if err != nil || bytes.Equal(marked, content) {
+		return err
+	}
+	return wholefile.Write(filepath.Join(folder, evidence.FileName), marked, 0o644)
+}
