@@ -59,7 +59,7 @@ const show = (id: string) => { look.value = id === 'page' ? 'page' : 'source'; }
 const asPage = computed(() => page.value && (look.value === 'page' || ['failed', 'binary'].includes(tab.value?.state ?? '')));
 const asRead = computed(() => isMarkdown.value && tab.value?.state === 'text' && look.value === 'page');
 watch(() => tab.value?.state, () => { if (isMarkdown.value && tab.value?.state === 'text' && !tab.value.text) look.value = 'source'; }, { immediate: true });
-// A line, and a place to write in, are only in the source.
+// A line is only in the source.
 watch(() => tabs.wanted, (wanted) => { if (wanted?.path === props.path) look.value = wanted.line ? 'source' : look.value; }, { immediate: true });
 watch(() => tab.value?.savedAt, () => { if (page.value) void pages.list.reload(); });
 
