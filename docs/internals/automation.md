@@ -16,6 +16,7 @@ A **watcher** is a loop that looks at the board and acts on what it finds. Every
 | routines | Routine cards | Starts a task when a routine is due | Per routine |
 | auto-submit | Waiting tasks whose work is done | Accepts it | `autosubmit` |
 | host | What GitHub says about the branches and pull requests of the tasks | Sends it to their agents, see [What the Host Says](#what-the-host-says) | `repair` |
+| production | The sources of errors | Makes tasks of new errors, see [Tasks That Make Themselves](#tasks-that-make-themselves), and tells the person | `errors` for the tasks |
 | issues | Tasks whose work has landed and whose issue is still open | Closes the issue, see [A Task for an Issue](shipping.md#a-task-for-an-issue) | None, always on |
 | needs | Tasks and landings that go no further without the person | Tells the person, see [Telling the Person](#telling-the-person) | `WALLFACER_NOTIFY_WAITING` |
 
@@ -64,6 +65,16 @@ The host watcher does by itself what a person does with "Fix it" and "Send to ag
 - **A task that failed, or whose agent was ended in the middle of its work, does not go on.** The message waits in its mailbox.
 - **Work in pull requests is followed also with the switch off**, because it was accepted; see [What the Watcher Does](shipping.md#what-the-watcher-does).
 - **A message to a waiting task needs no free place**, as when a person sends it. A new task for a repair needs one, and waits in the backlog without it.
+
+### Tasks That Make Themselves
+
+`tasksFromErrors` in `internal/handler/automation_errors.go` makes a task of each error that began after `errors_since`, the time at which the switch was switched on. The task has the text of "Fix it" (`lookInto`) and goes into the backlog, so whether it starts is the other switch.
+
+- **One task for each, ever.** The tasks of the workspace say what they are for (`About`), also archived and cancelled ones. What outlasts a deleted task is `automation.json` beside them, the `Book` of `internal/automation`. A task is made first and noted then: when the server stops in between, the next look finds the task.
+- **Ten in 24 hours** (`mostFromErrors`), counted in the book. In an outage hundreds of errors have one reason. The person is told once a day how many wait.
+- **An address that is down is not made into a task.** It often ends by itself, and mostly the reason is not in the code.
+- **Not on the board of a team**, where each computer would make a task of the same error.
+- **It is made in the name of the workspace**: `created_by` and the organization are those of its record, because no request has a person.
 
 ### Telling the Person
 

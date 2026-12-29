@@ -8,11 +8,18 @@ The button with the bolt in the bar over the [board](board.md) opens its switche
 
 | Switch | What Wallfacer does by itself |
 |---|---|
+| **Create tasks from errors** | With a [source of errors](shipping.md#in-production): puts each new error in production into the backlog. |
 | **Start tasks** | As many as may run at the same time. |
 | **Merge finished work** | Merges the work of finished tasks, or opens their pull requests. |
 | **Fix failed checks** | With a repository on GitHub: sends the agent what failed, conflicts of its pull request, and reviews of people who may write to the repository. |
 
 Each workspace follows its own switches, also while you look at another one or at none, and again after a restart of the server. Look at the numbers in the menu of the [workspaces](workspaces.md) to see where something runs or waits for you.
+
+### Creating tasks from errors
+
+A new error becomes a task in the backlog, with a link to the error. Each error gets one task, and at most ten are created in 24 hours. Errors from before you switched this on and addresses that are down stay on the page [Shipping](shipping.md#in-production).
+
+The text of an error can contain what a stranger has typed. When **Start tasks** is on too, an agent reads it before you do.
 
 ### Starting tasks
 

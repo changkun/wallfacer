@@ -17,6 +17,8 @@ import (
 	"slices"
 	"strings"
 	"time"
+
+	"latere.ai/x/wallfacer/internal/pkg/wholefile"
 )
 
 var (
@@ -63,7 +65,7 @@ func Write(file string, fill func(to io.Writer) error) (bytes int64, err error) 
 	if err := errors.Join(out.Sync(), out.Close()); err != nil {
 		return 0, fmt.Errorf("write %s: %w", file, err)
 	}
-	if err := os.Rename(out.Name(), file); err != nil {
+	if err := wholefile.Rename(out.Name(), file); err != nil {
 		return 0, fmt.Errorf("write %s: %w", file, err)
 	}
 	return bytes, nil

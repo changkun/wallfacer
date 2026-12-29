@@ -292,77 +292,6 @@ defineExpose({ focus: () => view.focus(), element: () => view.contentDOM });
 .md-field--line > .prompt-box__bar {
   padding: 0 6px 0 0;
 }
-/* At the foot of a phone the parts are in lines from the top: the tools, what comes with the
-   text, the text, and the line with the buttons, into which the text goes while nobody writes. */
-.md-field--foot {
-  flex-flow: row wrap;
-  align-items: center;
-  padding: 3px;
-  border-radius: var(--r-float);
-}
-.md-field--foot > .md-field__tools {
-  flex: 0 0 100%;
-  padding: 2px 2px 0;
-}
-.md-field--foot > .md-field__under {
-  display: block;
-  flex: 0 0 100%;
-  min-width: 0;
-}
-.md-field--foot > .md-field__text {
-  flex: 1 1 0;
-  order: 2;
-  padding-left: 4px;
-}
-.md-field--foot > :deep(.md-field__add) {
-  order: 1;
-}
-.md-field--foot > .prompt-box__bar {
-  order: 4;
-  gap: 0;
-  padding: 0;
-}
-.md-field--foot :deep(.icon-btn.sm) {
-  width: 40px;
-  margin-block: 0;
-}
-.md-field--foot > .prompt-box__bar > :deep(.send-button) {
-  order: 3;
-}
-.md-field--foot > .prompt-box__bar > .md-field__speak {
-  display: flex;
-  align-items: center;
-  order: 2;
-}
-.md-field--foot > .md-field__text :deep(.cm-editor .cm-content) {
-  min-height: 0;
-  padding: 8px 0;
-}
-.md-field--writing > .md-field__text {
-  flex-basis: 100%;
-  order: 1;
-  padding: 0 4px 0 8px;
-}
-.md-field--writing > :deep(.md-field__add) {
-  order: 3;
-}
-.md-field--writing > .prompt-box__bar {
-  flex: 1;
-  justify-content: flex-end;
-  min-width: 0;
-}
-.md-field--writing > .prompt-box__bar > .md-field__format {
-  margin-right: auto;
-}
-/* There is nothing to send yet. */
-.md-field--resting > .prompt-box__bar > :deep(.send-button:disabled) {
-  display: none;
-}
-.md-field--resting > .md-field__text :deep(.cm-editor .cm-placeholder) {
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
 /* The text and the marks of the tools begin where everything else in the window does. */
 .md-field--bare {
   --md-side: 0px;
@@ -445,3 +374,4 @@ defineExpose({ focus: () => view.focus(), element: () => view.contentDOM });
   cursor: default;
 }
 </style>
+<style scoped src="./foot-field.css"></style>

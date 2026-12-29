@@ -19,6 +19,7 @@ import (
 	"latere.ai/x/wallfacer/internal/attachment"
 	"latere.ai/x/wallfacer/internal/comments"
 	"latere.ai/x/wallfacer/internal/harness"
+	"latere.ai/x/wallfacer/internal/hooks"
 	"latere.ai/x/wallfacer/internal/logger"
 	"latere.ai/x/wallfacer/internal/pkg/jsonopt"
 	"latere.ai/x/wallfacer/internal/schedule"
@@ -82,6 +83,8 @@ type TaskCreateOptions struct {
 	TakesBack *uuid.UUID
 	// Shared ties the task to the board of a team.
 	Shared *Shared
+	// FromHook is the moment whose hook has made the task.
+	FromHook hooks.Moment
 }
 
 // Work is what a task has in its repositories, by folder.
@@ -247,6 +250,7 @@ func newTask(opts TaskCreateOptions) *Task {
 	task.Told = slices.Clone(opts.Told)
 	task.Comments = comments.Numbers(opts.Comments)
 	task.TakesBack = opts.TakesBack
+	task.FromHook = opts.FromHook
 	task.Shared = opts.Shared.clone()
 	task.BranchName, task.WorktreePaths = opts.Work.Branch, maps.Clone(opts.Work.Worktrees)
 	task.Targets, task.Pulls = maps.Clone(opts.Work.Targets), maps.Clone(opts.Work.Pulls)

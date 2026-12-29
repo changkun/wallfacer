@@ -41,7 +41,7 @@ The rounds of the chat and the write-ups of notes are counted in a separate plac
 
 The [specs in the app](plan-mode.md#specs-in-the-app) are in `~/.wallfacer/specs/`, one directory for each repository. They belong to the repository and not to a workspace.
 
-Beside the tasks, `notes/` has the [notes](notes.md) of the workspace, `files/` the [files](#files-of-a-person) that nobody has sent yet, `comments.json` the [comments](comments.md) on specs and code, `whiteboards/` the [drawings](#drawings), `pages/` the [pages](#pages), and `projects.json` the [projects](workspaces-and-config.md#projects) once there is more than the first.
+Beside the tasks, `notes/` has the [notes](notes.md) of the workspace, `files/` the [files](#files-of-a-person) that nobody has sent yet, `comments.json` the [comments](comments.md) on specs and code, `whiteboards/` the [drawings](#drawings), `pages/` the [pages](#pages), `released.json` with the folder `released` the [hooks after releases](hooks.md#once-work-is-with-others), and `projects.json` the [projects](workspaces-and-config.md#projects) once there is more than the first.
 
 ### Files of a Person
 
@@ -116,7 +116,7 @@ Two records are part of `task.json`. A `RetryRecord` keeps the prompt, the statu
 
 - **A change is on disk before anyone sees it.** `mutateTask` copies the task, lets the caller change the copy, and saves the copy. Only then does the copy replace the task in memory. When the change or the save fails, nothing has changed.
 - **Readers get copies.** `GetTask`, `ListTasks` and the others return deep copies, so a caller cannot change the store by accident. `scripts/gen-clone.go` writes the copying function. Run `go generate ./internal/store` after you change a field.
-- **A file is replaced as a whole.** The new content goes to a temporary file in the same directory, which is then renamed (`internal/pkg/wholefile`). A crash of the server leaves the earlier version intact. Windows does not replace a file that somebody reads at the moment, and nobody can read one while it is replaced. So there both are tried again for up to five seconds, which is why such a file is read with `wholefile.Read`.
+- **A file is replaced as a whole.** The new content goes to a temporary file in the same directory, which is then renamed (`internal/pkg/wholefile`). A crash of the server leaves the earlier version intact. Windows does not replace a file that somebody reads at the moment, and nobody can read one while it is replaced. So there both are tried again for up to five seconds, which is why such a file is read with `wholefile.Read`. The same holds for what is moved: `wholefile.Rename` waits until nobody has the file open, or a file in the folder. Only two places use `os.Rename`, because they have another way when the move fails: the folder of a task that is removed, and a file that another computer sends twice at the same time.
 - **What a loss of power must not take is synchronized.** The system writes a file to the disk some seconds after its rename, and one that is new can be empty after a loss of power. `wholefile.WriteSync` waits for the disk, which takes some milliseconds, and is used in three places: for `workspaces.json`, for the first `task.json` of a task, and for `compact.ndjson` before the single files of the events are removed. A later `task.json` is not waited for, because a task changes often. The usual file systems then have the version before it.
 - **A folder that is not there is empty; a file in its place is an error.** `internal/pkg/folderlist` reads it so on every system. Windows alone would call such a folder missing, and what a person has written would seem to be gone.
 - **One lock guards everything.** `Store.mu` is a read-write lock. A function given to `mutateTask` runs under it and must not call the store.
@@ -209,7 +209,7 @@ What happened to a task is a list of events that only grows. An event has a numb
 | `span_start`, `span_end` | a phase and a label that mark the beginning and end of a piece of work |
 | `prompt_round`, `prompt_round_revert` | a change of the prompt that was made in the chat, and its undoing |
 
-The trigger of a `state_change` says who or what caused it: `user`, `feedback`, `auto_promote`, `auto_retry`, `auto_test`, `auto_submit`, `sync`, `recovery` or `system`.
+The trigger of a `state_change` says who or what caused it: `user`, `feedback`, `auto_promote`, `auto_retry`, `auto_test`, `auto_submit`, `sync`, `recovery` or `system`. A task that was made by itself has `issue` or `error`, by what it is for.
 
 `ComputeSpans` pairs the beginning and end of each span, and the timeline of a task is drawn from the result. A span without an end is returned with an empty end time. When the same phase and label begin twice, the later beginning counts. The steps of a landing have the phase `commit`, and the name of the step (`store.LandingStep`) or `cleanup` as the label. The timeline shows them as one row (`frontend/src/task/open/spans.ts`).
 

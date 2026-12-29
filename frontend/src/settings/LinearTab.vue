@@ -46,7 +46,7 @@ const disconnecting = useAction(async () => {
           <span class="row-main">
             <span class="row-title">API key</span>
             <span v-if="connecting.error.value" class="row-help linear-wrong" role="alert">{{ connecting.error.value }}</span>
-            <span v-else-if="disconnected" class="row-help" role="status">Disconnected. You can also <a class="link" :href="KEYS" target="_blank" rel="noopener">delete the key in Linear</a>.</span>
+            <span v-else-if="disconnected" class="row-help" role="status">Disconnected. You can also <a class="link reach" :href="KEYS" target="_blank" rel="noopener">delete the key in Linear</a>.</span>
             <span v-else class="row-help"><a class="link" :href="KEYS" target="_blank" rel="noopener">Create a key with read and write access <AppIcon name="external" :size="11" /></a></span>
           </span>
           <input v-model="key" class="row-end field" type="password" aria-label="API key" placeholder="lin_api_…" autocomplete="off" spellcheck="false">

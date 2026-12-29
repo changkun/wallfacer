@@ -10,6 +10,8 @@ import (
 	"path/filepath"
 
 	"github.com/google/uuid"
+
+	"latere.ai/x/wallfacer/internal/pkg/wholefile"
 )
 
 // Until version 0.8 a workspace had one drawing, in a file beside its tasks. Whether there is
@@ -42,7 +44,7 @@ func (m *migration) convertDrawings() error {
 		if err := os.MkdirAll(to, 0o755); err != nil {
 			return err
 		}
-		if err := os.Rename(file, filepath.Join(to, "drawing.excalidraw")); err != nil {
+		if err := wholefile.Rename(file, filepath.Join(to, "drawing.excalidraw")); err != nil {
 			return err
 		}
 	}

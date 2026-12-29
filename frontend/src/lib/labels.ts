@@ -58,7 +58,7 @@ export const FAILURE: Record<FailureCategory, string> = {
 };
 
 /** When a hook runs, in the order of a task. */
-export const HOOK_MOMENT: Record<HookMoment, string> = { made: 'After checkout', done: 'When the agent is done', landing: 'Before merging' };
+export const HOOK_MOMENT: Record<HookMoment, string> = { made: 'After checkout', done: 'When the agent is done', landing: 'Before merging', landed: 'After merging', released: 'After a release' };
 
 /** How a run of a hook has ended. */
 export const HOOK_OUTCOME: Record<HookOutcome, string> = { passed: 'Passed', failed: 'Failed', impossible: 'Could not run', stopped: 'Stopped' };

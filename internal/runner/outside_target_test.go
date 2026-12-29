@@ -7,6 +7,7 @@ import (
 	"path/filepath"
 	"testing"
 
+	"latere.ai/x/wallfacer/internal/hooks"
 	"latere.ai/x/wallfacer/internal/runner"
 	"latere.ai/x/wallfacer/internal/shipping/shipchoice"
 	"latere.ai/x/wallfacer/internal/store"
@@ -102,5 +103,28 @@ func TestEdge_BehindTheRemote(t *testing.T) {
 	git(t, wt, "rebase", "-q", "origin/main")
 	if commits, err := runner.TaskCommits(t.Context(), b.store, task.ID); len(commits) != 1 || err != nil {
 		t.Errorf("the task has %d commits (%v), want its own", len(commits), err)
+	}
+}
+
+// TestEdge_WorkWhoseTargetIsGone has a person delete the branch that a task works for, while the
+// task still has something to do. Its agent goes on, its work can be reviewed, and its commits are
+// those since it has begun.
+func TestEdge_WorkWhoseTargetIsGone(t *testing.T) {
+	t.Parallel()
+	repo := runner.NewRepo(t)
+	git(t, repo, "switch", "-q", "-c", "feature")
+	b := newBench(t, []string{repo}, among(rule{Match: "make it better", Replies: []reply{says("better")}}, reviewers(says(passes))))
+	task, wt := b.addWorktreeTask(store.TaskStatusWaiting)
+	commit(t, wt, "work.txt", "work")
+	git(t, repo, "switch", "-q", "main")
+	git(t, repo, "branch", "-q", "-D", "feature")
+	if got := b.tell(task, "make it better"); got.Status != store.TaskStatusWaiting || text(got.Result) != "better" {
+		t.Errorf("the task is %s with %q: %s", got.Status, text(got.Result), b.events(task, store.EventTypeError))
+	}
+	if got := b.review(task, hooks.OneReviewer); outcomes(got) != "Review: passed" {
+		t.Errorf("the runs are %q, and the task is %s", outcomes(got), got.Status)
+	}
+	if commits, err := runner.TaskCommits(t.Context(), b.store, task.ID); len(commits) != 1 || err != nil {
+		t.Errorf("the task has %+v (%v), want its commit", commits, err)
 	}
 }

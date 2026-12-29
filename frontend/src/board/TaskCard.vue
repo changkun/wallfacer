@@ -19,7 +19,7 @@ import { isLong } from './step';
 import { useTaskCard, type TaskCardProps } from './taskCard';
 
 const props = defineProps<TaskCardProps>();
-const { board, actions, name, naming, notes, late, reporter, app, live, model, excerpt, tags, project, spec, size, age, spent, exceeded, main, menu, onKeydown, fresh } = useTaskCard(props);
+const { board, actions, name, naming, notes, late, reporter, app, live, model, excerpt, tags, origin, project, spec, size, age, spent, exceeded, main, menu, onKeydown, fresh } = useTaskCard(props);
 </script>
 
 <template>
@@ -47,6 +47,10 @@ const { board, actions, name, naming, notes, late, reporter, app, live, model, e
       <p class="task-card__excerpt" :class="{ 'task-card__excerpt--err': task.status === 'failed' }"><MarkedText :text="excerpt.slice(0, 400)" :words="board.asked.words" /></p>
     </template>
     <template #facts>
+      <component
+        :is="origin.url ? 'a' : 'span'" v-if="origin" class="task-card__origin" :href="origin.url || undefined" :target="origin.url ? '_blank' : undefined"
+        :rel="origin.url ? 'noopener' : undefined" :title="origin.title"
+      >{{ origin.name }}</component>
       <span v-if="project" class="task-card__named" :title="`Project ${project}`"><MarkTile :name="project" :size="14" /> {{ project }}</span>
       <button
         v-for="t in tags" :key="t.rawTag" type="button" class="task-card__tag" :class="t.tone && `task-card__tag--${t.tone}`"

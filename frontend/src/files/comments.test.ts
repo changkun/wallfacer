@@ -1,9 +1,9 @@
 import { EditorView } from '@codemirror/view';
-import { beforeEach, describe, expect, it } from 'vitest';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { Component } from 'vue';
 import type { CommentThread } from '../api/types.gen';
 import { aThread, commentsOnFiles, said } from '../../tests/comments';
-import { fieldAtFoot, withFoot } from '../../tests/foot';
+import { atFoot, fieldAtFoot, withFoot } from '../../tests/foot';
 import { aTask } from '../../tests/task';
 import { control, FakeStream, field, fill, openWorkspace, press, serve, settle, show, stores, textsIn, windowIs } from '../../tests/page';
 import { useOpenWorkspaceStore } from '../stores/openWorkspace';
@@ -212,4 +212,19 @@ it('is written at the foot of a phone, under the name of its line', async () => 
   await press('Comment on line 4');
   await press('Cancel');
   expect(fieldAtFoot()).toBeNull();
+});
+
+it('has what is written about a file sent from the foot of a phone, and shows the line above it', async () => {
+  windowIs(390);
+  const shown = vi.spyOn(Element.prototype, 'scrollIntoView');
+  await open('cart.go', withFoot(FilesPage));
+  await press('Comment on line 3');
+  expect(shown.mock.contexts.some((el) => (el as Element).closest('.cm-editor'))).toBe(true);
+  await fill(field('Comment on line 3'), 'Give it a name.');
+  await press('Comment');
+  threads[0].receiver = { kind: 'task', id: '', name: '' };
+  await changed();
+  expect(atFoot()).toHaveLength(1);
+  await press('Send 1 comment', atFoot()[0]);
+  expect(server.sent('POST /comments/send')).toHaveLength(1);
 });

@@ -6,6 +6,7 @@ package runner_test
 import (
 	"context"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -448,5 +449,52 @@ func TestRun_EndsWithItsTask(t *testing.T) {
 				t.Errorf("%d agents worked on the task, want the first alone", n)
 			}
 		})
+	}
+}
+
+// TestEdge_WhatAnAgentDoesWhileItWorks checks what a page shows of an agent that still works: the
+// steps in the words that all harnesses have in common, and nothing once it has ended.
+func TestEdge_WhatAnAgentDoesWhileItWorks(t *testing.T) {
+	t.Parallel()
+	b := newBench(t, []string{runner.NewRepo(t)}, taskRules(held(reply{Stdout: started + asked})))
+	task := b.addTask(store.TaskStatusInProgress, store.TaskCreateOptions{})
+	b.RunBackground(task.ID)
+	runner.WaitUntil(t, "the agent works", func() bool { return len(b.running()) == 1 && b.TaskEventsReader(task.ID) != nil })
+	events, seen := b.TaskEventsReader(task.ID), []byte(nil)
+	says := func(e harness.Event) bool { return e.Text == "Let me look." }
+	for !slices.ContainsFunc(slices.Collect(harness.ReadEvents(seen)), says) {
+		chunk, err := events.ReadChunk(t.Context())
+		if err != nil {
+			t.Fatalf("after %q: %v", seen, err)
+		}
+		seen = append(seen, chunk...)
+	}
+	b.release()
+	b.settle()
+	if b.TaskEventsReader(task.ID) != nil {
+		t.Error("there is something to read after the agent has ended")
+	}
+}
+
+// TestEdge_AFreshStart has a person try a task again, with the session of its agent or without:
+// a new one does not know what the last one tried.
+func TestEdge_AFreshStart(t *testing.T) {
+	t.Parallel()
+	b := newBench(t, []string{runner.NewRepo(t)}, taskRules(says("first"), says("again")))
+	for _, fresh := range []bool{true, false} {
+		b.follow(taskRules(says("first"), says("again")))
+		task := b.run(b.addTask(store.TaskStatusInProgress, store.TaskCreateOptions{}))
+		if err := b.store.UpdateTaskStatus(t.Context(), task.ID, store.TaskStatusCancelled); err != nil {
+			t.Fatal(err)
+		}
+		if err := b.store.ResetTaskForRetry(t.Context(), task.ID, "do the work", fresh); err != nil {
+			t.Fatal(err)
+		}
+		b.again(task)
+		b.run(task)
+		all := b.taskLaunches()
+		if resumes := slices.Contains(all[len(all)-1].Args, "--resume"); resumes == fresh {
+			t.Errorf("fresh %v: the agent goes on with the session: %v", fresh, resumes)
+		}
 	}
 }

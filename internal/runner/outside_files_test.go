@@ -307,6 +307,7 @@ func TestFiles_WhatTheyTake(t *testing.T) {
 	writeFile(t, filepath.Join(bigAt, "big"), strings.Repeat("x", 1<<20))
 	elsewhere := filepath.Join(filepath.Dir(filepath.Dir(bigAt)), "11111111-1111-4111-8111-111111111111")
 	writeFile(t, filepath.Join(elsewhere, "repo", "a"), "12345")
+	writeFile(t, filepath.Join(filepath.Dir(elsewhere), "of-no-task", "a"), "67")
 	take := func() (all map[string]runner.TaskFiles, others int64) {
 		known, others, err := b.DiskUse(t.Context())
 		if err != nil {
@@ -320,7 +321,7 @@ func TestFiles_WhatTheyTake(t *testing.T) {
 	}
 	all, others := take()
 	before := all[big.ID.String()]
-	if diff := before.Bytes - all[small.ID.String()].Bytes; len(all) != 2 || !before.Here || diff < 1<<20 || diff > 1<<20+4096 || others != 5 {
+	if diff := before.Bytes - all[small.ID.String()].Bytes; len(all) != 2 || !before.Here || diff < 1<<20 || diff > 1<<20+4096 || others != 7 {
 		t.Errorf("the copies take %+v, and others %d", all, others)
 	}
 	if err := os.Remove(filepath.Join(bigAt, "big")); err != nil {
@@ -330,5 +331,52 @@ func TestFiles_WhatTheyTake(t *testing.T) {
 	b.settle()
 	if all, _ = take(); all[big.ID.String()].Here || all[big.ID.String()].Bytes >= before.Bytes {
 		t.Errorf("after they are put away, the copies take %+v", all)
+	}
+}
+
+// TestFiles_OfAnIdleTaskWithWorkInside starts with a task of long ago that has a repository of its
+// own in its copy, which git would not bring back. It keeps its files, and the next one loses them.
+func TestFiles_OfAnIdleTaskWithWorkInside(t *testing.T) {
+	t.Parallel()
+	repo := runner.NewRepo(t)
+	before := newBench(t, []string{repo}, nil)
+	for range 2 {
+		before.addWorktreeTask(store.TaskStatusWaiting)
+	}
+	tasks := before.store.ListTasks(t.Context(), true) // in the order in which they are looked at
+	inside := filepath.Join(tasks[0].WorktreePaths[repo], "inside")
+	git(t, filepath.Dir(inside), "init", "-q", "inside")
+	writeFile(t, filepath.Join(inside, "a"), "a")
+	before.store.Close()
+	for i := range tasks {
+		lastUsed(t, before.data, &tasks[i], constants.FilesStayFor+time.Hour)
+	}
+	s, err := storetest.NewFileStore(t, before.data)
+	if err != nil {
+		t.Fatal(err)
+	}
+	r := runner.NewRunner(s, before.cfg)
+	t.Cleanup(r.Shutdown)
+	start(t, r.StartPuttingFilesAway)
+	testwait.Until(t, func() bool { return !exists(tasks[1].WorktreePaths[repo]) }, "the files of the other task go")
+	if !exists(filepath.Join(inside, "a")) {
+		t.Error("the repository inside is gone")
+	}
+}
+
+// TestFiles_TheBoardNamesThoseThatAreAway checks that the others still see what a task has
+// changed when its files were put away.
+func TestFiles_TheBoardNamesThoseThatAreAway(t *testing.T) {
+	t.Parallel()
+	b := newBench(t, []string{runner.NewRepo(t)}, nil)
+	task, wt := b.addWorktreeTask(store.TaskStatusWaiting)
+	halfDone(t, wt)
+	b.putAway(task, wt)
+	if err := b.store.UpdateTaskTitle(t.Context(), task.ID, "changed"); err != nil { // so that git is asked again
+		t.Fatal(err)
+	}
+	files := b.onBoard(task.ID)[task.ID.String()].Files
+	if want := []string{".gitignore", "db/new.sql", "work.txt"}; !slices.Equal(files, want) {
+		t.Errorf("the board has %q, want %q", files, want)
 	}
 }

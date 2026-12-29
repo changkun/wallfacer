@@ -32,7 +32,10 @@ export const writeTask = (board: TeamBoard, text: BoardText, who: string) =>
 /** What is being written for each board, so that closing the form loses nothing. */
 export const useTeamDraftStore = defineStore('team-drafts', () => {
   const drafts = reactive<Record<string, { text: BoardText; who: string }>>({});
-  const of = (board: string) => drafts[board] ??= { text: emptyText(), who: ANYBODY };
+  function of(board: string) {
+    drafts[board] ??= { text: emptyText(), who: ANYBODY };
+    return drafts[board]; // not what was assigned, whose changes nobody would see
+  }
   const clear = (board: string) => { delete drafts[board]; };
   return { of, clear };
 });

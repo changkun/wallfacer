@@ -45,9 +45,16 @@ type HookRun struct {
 	// output of each is its answer.
 	Answers []HookAnswer `json:"answers,omitempty"`
 	Started time.Time    `json:"started"`
-	Ended   time.Time    `json:"ended,omitzero"`
+	// Queued is set while it waits for its turn after a landing or a release. Until then it has
+	// Started when it was put there.
+	Queued bool      `json:"queued,omitzero"`
+	Ended  time.Time `json:"ended,omitzero"`
 	// Outcome is empty while the hook runs.
 	Outcome hooks.Outcome `json:"outcome,omitempty"`
+	// Commit and Version are what it runs for after the work is with others: the commit that
+	// others have, and the release.
+	Commit  string `json:"commit,omitempty"`
+	Version string `json:"version,omitempty"`
 }
 
 // HookAnswer is the part of one agent in a run.
@@ -156,15 +163,7 @@ func (s *Store) BeginHook(_ context.Context, id uuid.UUID, run HookRun) (string,
 	run.ID, run.Started = uuid.NewString(), time.Now().UTC()
 	var gone HookRun
 	err := s.mutateTask(id, func(t *Task) error {
-		if at := slices.IndexFunc(t.Hooks, run.repeats); at >= 0 {
-			gone, t.Hooks[at] = t.Hooks[at], run
-			return nil
-		}
-		if len(t.Hooks) == mostHookRuns {
-			gone = slices.MinFunc(t.Hooks, func(a, b HookRun) int { return a.Started.Compare(b.Started) })
-			t.Hooks = slices.DeleteFunc(t.Hooks, func(r HookRun) bool { return r.ID == gone.ID })
-		}
-		t.Hooks = append(t.Hooks, run)
+		gone = t.takeRun(run)
 		return nil
 	})
 	if err != nil {
@@ -176,10 +175,43 @@ func (s *Store) BeginHook(_ context.Context, id uuid.UUID, run HookRun) (string,
 	return run.ID, nil
 }
 
-func (s *Store) dropHookOutputs(id uuid.UUID, r HookRun) {
-	keys := []string{verdictKey(r.ID)}
-	for n := range r.outputs() {
-		keys = append(keys, hookKey(r.ID, n))
+// takeRun adds a run, and returns the one that is gone for it, if any.
+func (t *Task) takeRun(run HookRun) (gone HookRun) {
+	if at := slices.IndexFunc(t.Hooks, run.repeats); at >= 0 {
+		gone, t.Hooks[at] = t.Hooks[at], run
+		return gone
+	}
+	if len(t.Hooks) == mostHookRuns {
+		gone = slices.MinFunc(t.Hooks, func(a, b HookRun) int { return a.Started.Compare(b.Started) })
+		t.Hooks = withoutRuns(t.Hooks, []string{gone.ID})
+	}
+	t.Hooks = append(t.Hooks, run)
+	return gone
+}
+
+// StartHook stores that a run begins now which was stored before, see [Following].
+func (s *Store) StartHook(_ context.Context, id uuid.UUID, run string) error {
+	return s.mutateTask(id, func(t *Task) error { return startRun(t.Hooks, run) })
+}
+
+// DropHooks forgets runs that never came to run.
+func (s *Store) DropHooks(_ context.Context, id uuid.UUID, runs []string) error {
+	if len(runs) == 0 {
+		return nil
+	}
+	return s.mutateTask(id, func(t *Task) error {
+		t.Hooks = withoutRuns(t.Hooks, runs)
+		return nil
+	})
+}
+
+func (s *Store) dropHookOutputs(id uuid.UUID, gone ...HookRun) {
+	var keys []string
+	for _, r := range gone {
+		keys = append(keys, verdictKey(r.ID))
+		for n := range r.outputs() {
+			keys = append(keys, hookKey(r.ID, n))
+		}
 	}
 	for _, key := range keys {
 		if err := s.backend.DeleteBlob(id, key); err != nil && !errors.Is(err, fs.ErrNotExist) {
@@ -205,21 +237,7 @@ func (s *Store) EndHook(_ context.Context, id uuid.UUID, run string, end HookEnd
 			return fmt.Errorf("save what a review has found: %w", err)
 		}
 	}
-	return s.mutateTask(id, func(t *Task) error {
-		at := slices.IndexFunc(t.Hooks, func(r HookRun) bool { return r.ID == run })
-		if at < 0 {
-			return ErrHookRunNotFound
-		}
-		r := &t.Hooks[at]
-		r.Ended, r.Outcome, r.Answers = time.Now().UTC(), end.Outcome, end.Answers
-		if end.Trees != nil {
-			r.Trees = end.Trees
-		}
-		if end.Verdict != nil {
-			r.Problems = end.Verdict.Problems()
-		}
-		return nil
-	})
+	return s.mutateTask(id, func(t *Task) error { return endRun(t.Hooks, run, end) })
 }
 
 // KeepHooks takes the runs at a moment off the task that are not of one of these. A hook that
@@ -284,15 +302,6 @@ func (t *Task) Reviewed() (last HookRun, ran bool) {
 		}
 	}
 	return last, ran
-}
-
-// stopHooks ends the runs that the server has not seen the end of.
-func (t *Task) stopHooks() {
-	for i := range t.Hooks {
-		if t.Hooks[i].Outcome == "" {
-			t.Hooks[i].Outcome = hooks.Stopped
-		}
-	}
 }
 
 // EndHooksFailed is EndTurn for work on which hooks have failed when it was done. The report

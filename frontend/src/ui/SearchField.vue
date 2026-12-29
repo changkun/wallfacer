@@ -23,7 +23,7 @@ defineEmits<{ enter: [] }>();
   gap: 6px;
   box-sizing: border-box;
   min-width: 0;
-  height: var(--h-control);
+  height: max(var(--h-control), calc(var(--touch) + 2px));
   padding: 0 8px;
   border: 1px solid var(--rule-2);
   border-radius: var(--r-sm);

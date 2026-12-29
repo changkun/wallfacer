@@ -291,7 +291,7 @@ func movePictures(from, to string) error {
 			if !e.Type().IsRegular() {
 				continue
 			}
-			if err := os.Rename(filepath.Join(from, e.Name()), filepath.Join(to, e.Name())); err != nil {
+			if err := wholefile.Rename(filepath.Join(from, e.Name()), filepath.Join(to, e.Name())); err != nil {
 				return err
 			}
 		}

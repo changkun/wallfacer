@@ -158,6 +158,8 @@ func TestTidy(t *testing.T) {
 		{hooks.Hooks{hooks.Landing: {{Run: "a", Within: filepath.ToSlash(t.TempDir())}}}, hooks.ErrWithin, "hook_outside_repository"},
 		{hooks.Hooks{hooks.Made: {{Run: "a", Again: []string{"go.sum", "../go.sum"}}}}, hooks.ErrAgain, "hook_file_outside_repository"},
 		{hooks.Hooks{hooks.Landing: {{Run: "a", Minutes: 241}}}, hooks.ErrMinutes, "hook_minutes_invalid"},
+		{hooks.Hooks{hooks.Landing: {{Run: "a", Variables: "~/a.env"}}}, hooks.ErrEarly, "hook_variables_too_early"},
+		{hooks.Hooks{hooks.Landed: {{Run: "a", Variables: "a.env"}}}, hooks.ErrPath, "hook_variables_path_invalid"},
 		{hooks.Hooks{hooks.Landing: make([]hooks.Hook, hooks.MostHooks+1)}, hooks.ErrMany, "hooks_too_many"},
 		{hooks.Hooks{hooks.Landing: {{Review: "vote"}}}, hooks.ErrMethod, "review_method_unknown"},
 		{hooks.Hooks{hooks.Landing: {{Review: hooks.OneReviewer, Ask: "b"}}}, hooks.ErrBoth, "hook_command_and_instruction"},
@@ -186,6 +188,9 @@ func TestHook_IsKnownByWhatItDoes(t *testing.T) {
 	}
 	if below := (hooks.Hook{Run: "make check", Within: "app"}); below.Of() == check.Of() {
 		t.Error("the same command in another folder counts as the same")
+	}
+	if there := (hooks.Hook{Run: "make check", Variables: "~/live.env"}); there.Of() == check.Of() {
+		t.Error("the same command with other variables counts as the same")
 	}
 	ask := hooks.Hook{Ask: "Look for dead code."}
 	for _, other := range []hooks.Hook{{Run: "Look for dead code."}, {Ask: ask.Ask, Changes: true}, {Ask: ask.Ask, Model: "opus"}} {

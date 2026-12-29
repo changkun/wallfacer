@@ -32,6 +32,7 @@ const isNewer = computed(() => props.of.modified !== shown.value.modified);
   display: flex;
   flex-direction: column;
   min-height: 0;
+  padding-bottom: var(--foot-room);
 }
 .page-view iframe {
   flex: 1;

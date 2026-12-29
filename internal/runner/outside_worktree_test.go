@@ -4,6 +4,7 @@
 package runner_test
 
 import (
+	"os/exec"
 	"path/filepath"
 	"slices"
 	"strings"
@@ -233,5 +234,52 @@ func TestEdge_WorkspacesOfTheSameName(t *testing.T) {
 		if got := readFile(filepath.Join(task.WorktreePaths[repo], "where.txt")); got != repo {
 			t.Errorf("the worktree of %s is that of %s", repo, got)
 		}
+	}
+}
+
+// TestEdge_AServerInACopyEndsWithIt has a server that an agent or a person has started in the
+// copy of a task and forgotten. It ends when the copy goes, also when it does not listen, and
+// one that runs elsewhere stays.
+func TestEdge_AServerInACopyEndsWithIt(t *testing.T) {
+	t.Parallel()
+	if _, err := exec.LookPath("lsof"); err != nil {
+		t.Skip("nothing tells where the programs run: ", err)
+	}
+	b := newBench(t, []string{runner.NewRepo(t)}, nil)
+	task, wt := b.addWorktreeTask(store.TaskStatusCancelled)
+	serve := func(dir string) (ended chan struct{}) {
+		up := filepath.Join(t.TempDir(), "up")
+		server := exec.Command("sh", "-c", `trap "" TERM; touch "$1"; read -r _`, "sh", up)
+		server.Dir = dir
+		in, err := server.StdinPipe()
+		if err != nil {
+			t.Fatal(err)
+		}
+		if err := server.Start(); err != nil {
+			t.Fatal(err)
+		}
+		ended = make(chan struct{})
+		go func() { defer close(ended); _ = server.Wait() }()
+		t.Cleanup(func() { _ = server.Process.Kill(); _ = in.Close(); <-ended })
+		runner.WaitUntil(t, "the server runs", func() bool { return exists(up) })
+		return ended
+	}
+	inside, outside := serve(wt), serve(t.TempDir())
+	b.CleanupWorktrees(task.ID, task.WorktreePaths, task.BranchName)
+	runner.WaitUntil(t, "the server in the copy has ended", func() bool {
+		select {
+		case <-inside:
+			return true
+		default:
+			return false
+		}
+	})
+	select {
+	case <-outside:
+		t.Error("a server that has nothing to do with the task was ended")
+	default:
+	}
+	if exists(wt) {
+		t.Error("the copy is still there")
 	}
 }

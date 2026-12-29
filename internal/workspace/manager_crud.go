@@ -283,11 +283,12 @@ type Switches struct {
 	Autoimplement *bool
 	Autosubmit    *bool
 	Repair        *bool
+	ErrorsSince   *time.Time // the zero time takes it back
 }
 
 // Switches returns the stored switches of the workspace.
 func (w Workspace) Switches() Switches {
-	return Switches{w.Autoimplement, w.Autosubmit, w.Repair}
+	return Switches{w.Autoimplement, w.Autosubmit, w.Repair, w.ErrorsSince}
 }
 
 // SetSwitches stores the switches that are set in s for a workspace.
@@ -296,6 +297,9 @@ func (m *Manager) SetSwitches(id string, s Switches) error {
 		ws.Autoimplement = cmp.Or(s.Autoimplement, ws.Autoimplement)
 		ws.Autosubmit = cmp.Or(s.Autosubmit, ws.Autosubmit)
 		ws.Repair = cmp.Or(s.Repair, ws.Repair)
+		if ws.ErrorsSince = cmp.Or(s.ErrorsSince, ws.ErrorsSince); ws.ErrorsSince != nil && ws.ErrorsSince.IsZero() {
+			ws.ErrorsSince = nil
+		}
 		return nil
 	})
 	return err

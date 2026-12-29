@@ -83,7 +83,7 @@ func (b *Board) state(r *http.Request) workspaceState {
 	if limit := b.maxConcurrentTasks(); limit != unlimitedTasks {
 		state.ParallelLimit = limit
 	}
-	for _, name := range []string{"auto-promote", "auto-retry", "auto-submit", "host"} {
+	for _, name := range []string{"auto-promote", "auto-retry", "auto-submit", "host", "errors"} {
 		state.WatcherHealth = append(state.WatcherHealth, b.breakers[name].healthEntry(name))
 	}
 	return state
@@ -99,6 +99,8 @@ type automationSwitches struct {
 	// Repair sends the agent what the host says about its work: checks that fail, conflicts,
 	// and reviews of people who may write to the repository.
 	Repair bool `json:"repair"`
+	// Errors makes a task of each new error in production.
+	Errors bool `json:"errors"`
 }
 
 func (b *Board) automationSwitches() automationSwitches {
@@ -106,6 +108,7 @@ func (b *Board) automationSwitches() automationSwitches {
 		Autoimplement: b.autoimplement.Load(),
 		Autosubmit:    b.autosubmit.Load(),
 		Repair:        b.repairs.Load(),
+		Errors:        b.errorsSince.Load() != nil,
 	}
 }
 
@@ -116,6 +119,7 @@ func (b *Board) UpdateAutomation(w http.ResponseWriter, r *http.Request) {
 		Autoimplement *bool `json:"autoimplement"`
 		Autosubmit    *bool `json:"autosubmit"`
 		Repair        *bool `json:"repair"`
+		Errors        *bool `json:"errors"`
 	}](w, r)
 	if !ok {
 		return
@@ -130,6 +134,7 @@ func (b *Board) UpdateAutomation(w http.ResponseWriter, r *http.Request) {
 		{req.Autoimplement, b.SetAutoimplement, b.tryAutoPromote},
 		{req.Autosubmit, b.SetAutosubmit, b.tryAutoSubmit},
 		{req.Repair, b.repairs.Store, b.lookAtHost},
+		{req.Errors, b.setErrors, b.lookAtProduction},
 	} {
 		if sw.wanted == nil {
 			continue
@@ -140,9 +145,11 @@ func (b *Board) UpdateAutomation(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 	b.startPasses(passes...)
-	b.keepSwitches(r.Context(), workspace.Switches{
-		Autoimplement: req.Autoimplement, Autosubmit: req.Autosubmit, Repair: req.Repair,
-	})
+	set := workspace.Switches{Autoimplement: req.Autoimplement, Autosubmit: req.Autosubmit, Repair: req.Repair}
+	if req.Errors != nil {
+		set.ErrorsSince = new(value(b.errorsSince.Load()))
+	}
+	b.keepSwitches(r.Context(), set)
 	reply.JSON(w, http.StatusOK, b.automationSwitches())
 }
 
