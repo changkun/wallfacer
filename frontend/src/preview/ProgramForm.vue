@@ -125,13 +125,13 @@ fieldset > small {
   font-family: var(--font-mono);
   font-size: var(--fs-sm);
 }
-/* The fields leave it its place. */
+/* The field beside it leaves it its place. */
 .program-form__remove {
   position: absolute;
-  right: 0;
+  right: -5px;
 }
-fieldset:has(.program-form__remove) {
-  padding-right: 36px;
+fieldset:has(.program-form__remove) > label:first-of-type {
+  padding-right: 32px;
 }
 .program-form__foot {
   display: flex;

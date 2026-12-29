@@ -33,7 +33,9 @@ const changing = ref(false);
 .start-command__set {
   min-width: 0;
 }
+/* As wide as the rows, and in it the edges of their words. */
 .start-command__form {
+  max-width: none;
   padding: 4px 14px 0;
 }
 /* Beside its name, a command would be broken into many lines. */
