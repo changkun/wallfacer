@@ -1,0 +1,24 @@
+/* A place to which notifications go. What is done with it goes below it on a narrow screen. */
+.delivery-place {
+  flex: 1;
+  display: flex;
+  align-items: center;
+  gap: var(--gap-row);
+  min-width: 0;
+}
+.delivery-end {
+  flex: 0 1 auto;
+  justify-content: flex-end;
+}
+.delivery-end > :deep(.loading-lines) {
+  width: 120px;
+}
+/* Whether notifications get to a place: a glyph and its word. */
+.delivery-state {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: var(--fs-sm);
+  color: var(--ink-2);
+  white-space: nowrap;
+}

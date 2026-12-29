@@ -7,14 +7,14 @@ import { useConfigStore } from '../stores/config';
 import { usePrefsStore } from '../stores/prefs';
 import { useToastStore } from '../ui/toast';
 import { useUiStore } from '../stores/ui';
-import { alerts, control, fill, key, press, Refusal, serve, settle, show, stores, type Answers } from '../../tests/page';
+import { alerts, control, fill, key, press, Refusal, serve, settle, show, stores, textsIn, type Answers } from '../../tests/page';
 import SettingsPage from './SettingsPage.vue';
 
 const ENV = {
   secret_store: 'file', oauth_token: '', api_key: 'sk-a...1234', base_url: '', openai_api_key: '', openai_base_url: '', cursor_api_key: '',
   model: '', test_model: '', small_model: '', max_parallel_tasks: 7, max_test_parallel_tasks: 2, max_agents: 0, agent_nice: 10,
   review_forks: 1, review_rounds: 3, review_cost_cap: 50000, oversight_interval: 0,
-  keep_awake: true, look_for_updates: true, notify_waiting: false, notify_failing: false, notify_production: false, notify_day: { at: '' },
+  keep_awake: true, look_for_updates: true, notify_waiting: false, notify_failing: false, notify_production: false, notify_day: { at: '' }, shows_notices: false,
 };
 const CONFIG = { autoimplement: false, autotest: false, autosubmit: false, autosync: false, workspaces: [], models: [] };
 
@@ -253,7 +253,14 @@ it('counts the tasks of the open workspaces as of now', async () => {
 });
 
 describe('notifications', () => {
-  afterEach(() => { vi.unstubAllGlobals(); });
+  afterEach(() => { vi.unstubAllGlobals(); vi.restoreAllMocks(); });
+
+  /** What stands in the row of a place to which notifications go. */
+  function place(name: string) {
+    const row = [...document.querySelectorAll('.row')].find((r) => r.querySelector('.row-title')?.textContent === name);
+    if (!row) throw new Error(`no row ${name}`);
+    return textsIn(row);
+  }
 
   /** A browser that answers the question whether notifications may be shown. */
   function browser(answer: NotificationPermission) {
@@ -266,29 +273,29 @@ describe('notifications', () => {
   it('asks the browser when the person first wants to be told of something', async () => {
     const asks = browser('granted');
     const { saved } = await open('/settings?tab=notifications');
-    expect(document.body.textContent).toContain('Not allowed yet');
-    await press('Work needs you');
+    expect(place('This browser')).toBe('This browser When Wallfacer is not in focus Not allowed yet Allow…');
+    await press('Task needs attention');
     expect(saved()).toEqual([{ notify_waiting: true }]);
-    expect(control('Work needs you').getAttribute('aria-checked')).toBe('true');
-    expect(control('A branch fails').getAttribute('aria-checked')).toBe('false');
+    expect(control('Task needs attention').getAttribute('aria-checked')).toBe('true');
+    expect(control('Failing checks').getAttribute('aria-checked')).toBe('false');
     expect(asks).toHaveBeenCalledOnce();
-    expect(document.body.textContent).toContain('Shows them while you look at something else');
-    await press('Work needs you');
+    expect(place('This browser')).toBe('This browser When Wallfacer is not in focus Allowed');
+    await press('Task needs attention');
     expect(saved().at(-1)).toEqual({ notify_waiting: false });
   });
 
   it('tells the person of their day at the time and on the days that they choose', async () => {
     const asks = browser('granted');
     const { saved } = await open('/settings?tab=notifications');
-    await press('Your day');
+    await press('Daily summary');
     expect(asks).toHaveBeenCalledOnce();
-    const time = () => document.querySelector<HTMLInputElement>('[aria-label="When you are told of your day"]');
+    const time = () => document.querySelector<HTMLInputElement>('[aria-label="Time"]');
     expect(time()!.value).toBe('08:30');
     await fill(time()!, '07:15');
     await press('Friday');
-    await press('Your day');
+    await press('Daily summary');
     expect(time()).toBeNull();
-    await press('Your day');
+    await press('Daily summary');
     const [days, four] = [[1, 2, 3, 4, 5], [1, 2, 3, 4]];
     expect(saved()).toEqual([{ at: '08:30', days }, { at: '07:15', days }, { at: '07:15', days: four }, { at: '' }, { at: '07:15', days: four }].map((notify_day) => ({ notify_day })));
     await fill(time()!, '');
@@ -299,9 +306,25 @@ describe('notifications', () => {
     const asks = browser('denied');
     const { saved } = await open('/settings?tab=notifications');
     await press('Allow…');
-    expect(document.body.textContent).toContain('You can change that in its settings for this page.');
-    await press('A branch fails');
+    expect(place('This browser')).toBe('This browser Click the icon beside the address to allow notifications Blocked');
+    await press('Failing checks');
     expect(saved()).toEqual([{ notify_failing: true }]);
     expect(asks).toHaveBeenCalledOnce();
+  });
+
+  it('names Safari’s own settings there, which has no icon for it', async () => {
+    vi.spyOn(navigator, 'userAgent', 'get').mockReturnValue('Mozilla/5.0 (Macintosh) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/26.0 Safari/605.1.15');
+    browser('denied');
+    await open('/settings?tab=notifications');
+    await press('Allow…');
+    expect(place('This browser')).toContain('Safari › Settings › Websites › Notifications');
+  });
+
+  it('has this computer only where it shows notifications by itself', async () => {
+    await open('/settings?tab=notifications');
+    expect(document.body.textContent).toContain('Notify me about');
+    expect(() => place('This computer')).toThrow();
+    await open('/settings?tab=notifications', { 'GET /api/env': { ...ENV, shows_notices: true } });
+    expect(place('This computer')).toBe('This computer When no browser shows them On');
   });
 });

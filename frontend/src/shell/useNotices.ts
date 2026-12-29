@@ -69,7 +69,7 @@ export function useNotices() {
   }
 
   // Whoever is told of something in the page may want to be told outside of it.
-  const asking = useAction(askToNotify, { failed: 'The browser did not ask.' });
+  const asking = useAction(askToNotify, { failed: 'The browser did not ask for permission.' });
   let offered: number | undefined;
   function offer() {
     if (offered === undefined && mayAskToNotify.value) offered = toasts.pushWithAction('Get notifications in this browser?', 'Allow', () => { void asking.run(); }, { timeout: STAYS_MS });

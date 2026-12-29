@@ -1,37 +1,74 @@
 <script setup lang="ts">
-// What the person is told while they do not look, and whether this browser may
-// show it. Reminders are set at their events.
-import { onActivated } from 'vue';
+// Where the person is notified while they do not look, and about what. Reminders are set at
+// their events.
+import { computed, onActivated } from 'vue';
 import AppSwitch from '../ui/AppSwitch.vue';
+import type { IconName } from '../ui/icons';
 import LoadState from '../ui/LoadState.vue';
+import MarkTile from '../ui/MarkTile.vue';
 import SettingsCard from '../ui/SettingsCard.vue';
+import StateGlyph from '../ui/StateGlyph.vue';
 import { useAction } from '../ui/action';
-import { askToNotify, mayAskToNotify, mayNotify, notificationsRefused, readPermission } from '../lib/notifications';
+import type { Glyph } from '../lib/labels';
+import { askToNotify, howToAllow, mayAskToNotify, mayNotify, notificationsRefused, readPermission } from '../lib/notifications';
 import DayNotice from './DayNotice.vue';
 import { useEnv, type EnvChange } from './env';
-import SlackCard from './SlackCard.vue';
+import SlackRow from './SlackRow.vue';
 
 const { env, save } = useEnv();
 onActivated(() => readPermission()); // Vue ties the function to the first component that it is given for
 
 const NEEDS = [
-  { id: 'notify_waiting', label: 'Work needs you', help: 'A task waits or has failed, or accepted work cannot land' },
-  { id: 'notify_failing', label: 'A branch fails', help: 'Its checks on GitHub begin to fail' },
-  { id: 'notify_production', label: 'Something is wrong in production', help: 'The released app does not answer, or has a new error' },
-] as const;
+  { id: 'notify_waiting', label: 'Task needs attention', help: 'A task is waiting, has failed or cannot be merged', icon: 'board' },
+  { id: 'notify_failing', label: 'Failing checks', help: 'The checks of a branch fail on GitHub', icon: 'branch' },
+  { id: 'notify_production', label: 'Production problem', help: 'The app is down or has a new error', icon: 'alert' },
+] as const satisfies { id: keyof EnvChange; label: string; help: string; icon: IconName }[];
+
+const browser = computed<{ glyph: Glyph; state: string; help: string }>(() => {
+  const help = 'When Wallfacer is not in focus';
+  if (mayNotify.value) return { glyph: 'done', state: 'Allowed', help };
+  if (mayAskToNotify.value) return { glyph: 'wait', state: 'Not allowed yet', help };
+  if (notificationsRefused.value) return { glyph: 'failed', state: 'Blocked', help: howToAllow() };
+  return { glyph: 'cancelled', state: 'Not supported', help };
+});
 
 const saving = useAction(async (change: EnvChange, on: boolean) => {
   if (on) await askToNotify();
   await save(change);
 }, { failed: 'The setting was not saved.', key: (change) => Object.keys(change)[0] });
-const asking = useAction(askToNotify, { failed: 'The browser did not ask.' });
+const asking = useAction(askToNotify, { failed: 'The browser did not ask for permission.' });
 </script>
 
 <template>
+  <SettingsCard title="Delivery">
+    <div class="row" :class="{ 'row-stacks': mayAskToNotify }">
+      <span class="delivery-place">
+        <MarkTile name="This browser" icon="window" :size="28" />
+        <span class="row-main">
+          <span class="row-title">This browser</span>
+          <span class="row-help">{{ browser.help }}</span>
+        </span>
+      </span>
+      <span class="row-end delivery-end">
+        <span class="delivery-state" role="status"><StateGlyph :glyph="browser.glyph" label="" />{{ browser.state }}</span>
+        <button v-if="mayAskToNotify" type="button" class="btn sm" :disabled="asking.busy()" @click="asking.run()">Allow…</button>
+      </span>
+    </div>
+    <SlackRow />
+    <div v-if="env.data.value?.shows_notices" class="row">
+      <MarkTile name="This computer" icon="computer" :size="28" />
+      <span class="row-main">
+        <span class="row-title">This computer</span>
+        <span class="row-help">When no browser shows them</span>
+      </span>
+      <span class="row-end delivery-state"><StateGlyph glyph="done" label="" />On</span>
+    </div>
+  </SettingsCard>
   <LoadState :of="env" failed="The settings could not be loaded.">
     <template #default="{ value }">
-      <SettingsCard title="Tell me when">
+      <SettingsCard title="Notify me about">
         <div v-for="need in NEEDS" :key="need.id" class="row">
+          <MarkTile :name="need.label" :icon="need.icon" :size="28" />
           <span class="row-main">
             <span class="row-title">{{ need.label }}</span>
             <span class="row-help">{{ need.help }}</span>
@@ -42,25 +79,6 @@ const asking = useAction(askToNotify, { failed: 'The browser did not ask.' });
       </SettingsCard>
     </template>
   </LoadState>
-  <SettingsCard title="Where">
-    <div class="row">
-      <span class="row-main">
-        <span class="row-title">This browser</span>
-        <span v-if="mayNotify" class="row-help">Shows them while you look at something else</span>
-        <span v-else-if="notificationsRefused" class="row-help">Does not allow them. You can change that in its settings for this page.</span>
-        <span v-else-if="mayAskToNotify" class="row-help">Not allowed yet</span>
-        <span v-else class="row-help">Has no notifications</span>
-      </span>
-      <span v-if="mayAskToNotify" class="row-end">
-        <button type="button" class="btn quiet" :disabled="asking.busy()" @click="asking.run()">Allow…</button>
-      </span>
-    </div>
-    <div class="row">
-      <span class="row-main">
-        <span class="row-title">This computer</span>
-        <span class="row-help">Shows them when no browser does, on macOS and Linux</span>
-      </span>
-    </div>
-  </SettingsCard>
-  <SlackCard />
 </template>
+
+<style scoped src="./delivery.css"></style>

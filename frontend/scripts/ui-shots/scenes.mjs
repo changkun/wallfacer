@@ -613,7 +613,9 @@ export const SCENES = {
   'settings-models-none': { at: '/settings?tab=models', before: accounts(), open: press('Use an API key instead') },
   'settings-models-signing-in': { at: '/settings?tab=models', before: accounts({ state: 'waiting', by: undefined }) },
   'settings-appearance': { at: '/settings?tab=appearance' },
-  'settings-notifications': { at: '/settings?tab=notifications', open: (page) => page.getByRole('switch', { name: 'Your day' }).click() },
+  'settings-notifications': { at: '/settings?tab=notifications', open: (page) => page.getByRole('switch', { name: 'Daily summary' }).click() },
+  'settings-notifications-ask': { at: '/settings?tab=notifications', notifications: 'default', before: answers('**/api/env', { shows_notices: true }), open: press('Connect…') },
+  'settings-notifications-blocked': { at: '/settings?tab=notifications', notifications: 'denied' },
   'settings-notifications-slack': { at: '/settings?tab=notifications', before: answers('**/api/slack', { connected: true, ended: false }) },
   'settings-notifications-slack-ended': { at: '/settings?tab=notifications', before: answers('**/api/slack', { connected: true, ended: true }) },
   'settings-devices': { at: '/settings?tab=devices', before: devices([{ id: 'd1', name: 'iPhone', added: '2026-12-20T10:00:00Z', seen: new Date().toISOString() }]) },
@@ -718,7 +720,7 @@ export async function visit(browser, base, name, { width, height, theme = 'light
   // It runs in the frame of a page of the workspace too, which has no storage.
   await context.addInitScript((t) => { if (window === top) localStorage.setItem('wallfacer-theme', t); }, theme);
   // A browser without a window refuses notifications whatever it is told, which most people's does not.
-  await context.addInitScript(() => Object.defineProperty(Notification, 'permission', { get: () => 'granted' }));
+  await context.addInitScript((is) => Object.defineProperty(Notification, 'permission', { get: () => is }), scene.notifications ?? 'granted');
   const page = await context.newPage();
   page.setDefaultTimeout(8000);
   const errors = [];

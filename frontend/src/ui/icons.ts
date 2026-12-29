@@ -28,6 +28,7 @@ export const ICONS = {
   close: '<path d="M18 6L6 18M6 6l12 12"/>',
   code: '<path d="M16 18l6-6-6-6M8 6l-6 6 6 6"/>',
   'code-block': '<rect x="3" y="3" width="18" height="18" rx="2"/><path d="M10 9l-3 3 3 3M14 9l3 3-3 3"/>',
+  computer: '<rect x="4" y="4.5" width="16" height="11.5" rx="1.5"/><path d="M2 20h20"/>',
   contrast: '<circle cx="12" cy="12" r="9"/><path d="M12 3a9 9 0 0 1 0 18z" fill="currentColor"/>',
   copy: '<rect x="9" y="9" width="13" height="13" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/>',
   divider: '<path d="M3 12h18M7 6h10M7 18h10"/>',

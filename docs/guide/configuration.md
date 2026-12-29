@@ -99,28 +99,34 @@ To move the keys back into `.env`, choose **Settings file** while the keyring ca
 
 ### Notifications
 
-What you are told while you look at something else. All switches are off at first and hold for all workspaces; [reminders](schedule.md#reminders) are set at their events.
+Where you get notifications while you look at something else, and what about. Under **Delivery** there is:
 
-- **Work needs you**: a task waits for you or has failed, accepted work cannot land, or somebody has [written about a task](team.md#writing-about-a-task) or asks you to take one. You are not told of what [Automation](automation.md) does next by itself, such as a test or another try. Work that is ready to be accepted by itself, and a remote that does not answer, get ten minutes first.
-- **A branch fails**: the checks on GitHub begin to fail on a branch that work lands on. This needs the [connection to GitHub](#github). A branch is watched while something is going on in its workspace, and for two hours after work has landed.
-- **Something is wrong in production**: a new error at one of the [sources](shipping.md#in-production) of a workspace, or an address that is down. A workspace with sources is watched also while you do not have it open.
-- **Your day**: how many events you have today, what [waits for you](schedule.md#what-else-needs-you), what there is to decide and what has landed since yesterday. Choose the time and the days of the week. It comes once a day, up to four hours late if Wallfacer was not running, and not at all when there is nothing.
+- **This browser**: press **Allow…** and then allow them in the question of the browser. If it says **Blocked**, the browser refuses them for this address, and only you can change that there: with the icon beside the address, or in Safari in its settings, under **Websites**. A press on a notification opens what it is about. You do not get one while you look at that very page, and one is enough for several tabs. If you have not been asked yet, the first message in the page has a button **Allow** too.
+- **Slack**: for when you are [away from the computer](#slack-while-you-are-away).
+- **This computer**: only on Linux with the program `notify-send`, which shows them when no browser does. On macOS and Windows a notification that no browser shows waits for the next page that you open, for up to an hour.
+
+If the browser may show them and none appears, look at the notification settings of the operating system: it can block the browser as a whole.
+
+The switches under **Notify me about** are off at first and hold for all workspaces; [reminders](schedule.md#reminders) are set at their events.
+
+- **Task needs attention**: a task waits for you or has failed, accepted work cannot land, or somebody has [written about a task](team.md#writing-about-a-task) or asks you to take one. You are not told of what [Automation](automation.md) does next by itself, such as a test or another try. Work that is ready to be accepted by itself, and a remote that does not answer, get ten minutes first.
+- **Failing checks**: the checks on GitHub begin to fail on a branch that work lands on. This needs the [connection to GitHub](#github). A branch is watched while something is going on in its workspace, and for two hours after work has landed.
+- **Production problem**: a new error at one of the [sources](shipping.md#in-production) of a workspace, or an address that is down. A workspace with sources is watched also while you do not have it open.
+- **Daily summary**: how many events you have today, what [waits for you](schedule.md#what-else-needs-you), what there is to decide and what has landed since yesterday. Choose the time and the days of the week. It comes once a day, up to four hours late if Wallfacer was not running, and not at all when there is nothing.
 
 You are told of each thing once. Several that come together are one notification, and what was there before you switched it on is none.
-
-**Where** says whether this browser may show notifications. While no page of Wallfacer may, Linux shows them by itself. On macOS and Windows they wait for the next page that you open, for up to an hour.
 
 #### Slack, while you are away
 
 Slack brings a notification to your phone when you are not at the computer. It gets one when nobody has used Wallfacer for two minutes, and none that you have seen here: once you use the page again, what waits is not sent. Notifications that come together are one message.
 
-1. Press **Make the app in Slack**, choose your Slack there and press **Create**. The app belongs to you, and the only thing it can do is write to the place that you choose.
+1. Press **Connect…** and **Create Slack app**, choose your Slack there and press **Create**. The app belongs to you, and the only thing it can do is write to the place that you choose.
 2. In the app, open **Incoming Webhooks** and switch on **Activate Incoming Webhooks**, if it is off. Press **Add New Webhook to Workspace**, choose your own name and press **Allow**. An administrator of your Slack may have to approve the app.
 3. Copy the address under **Webhook URLs for Your Workspace**, enter it here and press **Connect**. A first message arrives at once.
 
 Slack then has the title and the text of each notification, such as the title of a task, of an event or of an error. When a [phone](other-devices.md#links-in-slack) is connected, it also has a link to the page. It gets nothing before you connect it, and never code or the answer of an agent. In a channel, everybody there reads it. If a message in Slack does not reach your phone, look at the notification settings of Slack.
 
-The address is a secret, because whoever has it can write to that place. It is kept where the [API keys](#where-keys-are-kept) are, in the keyring or in the file `slack.secret`. **Disconnect** deletes it from this computer; the app stays in Slack until you delete it there. If Slack no longer takes the messages, for example because the app was removed, you are told here, and the page says **Ended**.
+The address is a secret, because whoever has it can write to that place. It is kept where the [API keys](#where-keys-are-kept) are, in the keyring or in the file `slack.secret`. **Disconnect** deletes it from this computer; the app stays in Slack until you delete it there. If Slack no longer takes the messages, for example because the app was removed, you are told here, and the page says **Expired**.
 
 ### Analytics
 

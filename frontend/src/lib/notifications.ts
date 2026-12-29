@@ -36,6 +36,12 @@ export async function askToNotify() {
   readPermission();
 }
 
+/** Where the person takes back that they have refused, in this browser. */
+export function howToAllow(): string {
+  const safari = /^((?!chrom|android).)*safari/i.test(navigator.userAgent);
+  return safari ? 'Allow this site in Safari › Settings › Websites › Notifications' : 'Click the icon beside the address to allow notifications';
+}
+
 /**
  * Shows a notification, or returns null where the browser shows none. Those with one id
  * are one, whichever tab they are from.

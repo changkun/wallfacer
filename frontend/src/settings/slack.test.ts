@@ -1,7 +1,7 @@
 import { expect, it } from 'vitest';
 import type { SlackConnection } from '../api/types';
 import { alerts, control, field, fill, press, Refusal, serve, show, stores, type Answers } from '../../tests/page';
-import SlackCard from './SlackCard.vue';
+import SlackRow from './SlackRow.vue';
 
 const NOWHERE: SlackConnection = { connected: false, ended: false };
 const THERE: SlackConnection = { connected: true, ended: false };
@@ -14,14 +14,16 @@ async function open<Call extends string>(first: SlackConnection | Refusal, answe
     'PUT /api/slack': () => (slack.is = THERE),
     'DELETE /api/slack': () => { slack.is = NOWHERE; },
   }, answers);
-  await show(SlackCard, { pinia: stores() });
+  await show(SlackRow, { pinia: stores() });
   return server;
 }
 const text = () => document.body.textContent!.replace(/\s+/g, ' ');
 
 it('leads to an app that may only post, and connects with its address', async () => {
   const server = await open(NOWHERE);
-  const made = new URL(control(/Make the app in Slack/).getAttribute('href')!);
+  expect(document.querySelector('form')).toBeNull();
+  await press('Connect…');
+  const made = new URL(control(/Create Slack app/).getAttribute('href')!);
   expect(made.origin + made.pathname).toBe('https://api.slack.com/apps');
   const app = JSON.parse(made.searchParams.get('manifest_json')!);
   expect(app.oauth_config.scopes).toEqual({ bot: ['incoming-webhook'] });
@@ -30,8 +32,8 @@ it('leads to an app that may only post, and connects with its address', async ()
   expect(app.display_information.description.length).toBeLessThanOrEqual(140);
 
   expect((control('Connect') as HTMLButtonElement).disabled).toBe(true);
-  expect((field('Webhook address') as HTMLInputElement).type).toBe('password');
-  await fill(field('Webhook address'), ` ${ADDRESS} `);
+  expect((field('Webhook URL') as HTMLInputElement).type).toBe('password');
+  await fill(field('Webhook URL'), ` ${ADDRESS} `);
   await press('Connect');
   expect(server.sent('PUT /api/slack')).toEqual([{ address: ADDRESS }]);
   expect(text()).toContain('Connected');
@@ -40,30 +42,33 @@ it('leads to an app that may only post, and connects with its address', async ()
 
 it('keeps what was typed when Slack does not take it', async () => {
   await open(NOWHERE, { 'PUT /api/slack': new Refusal(422, 'Slack does not know this address.') });
-  await fill(field('Webhook address'), ADDRESS);
+  await press('Connect…');
+  await fill(field('Webhook URL'), ADDRESS);
   await press('Connect');
-  expect(alerts()).toEqual(['Slack is not connected. Slack does not know this address.']);
-  expect((field('Webhook address') as HTMLInputElement).value).toBe(ADDRESS);
+  expect(alerts()).toEqual(['Slack was not connected. Slack does not know this address.']);
+  expect((field('Webhook URL') as HTMLInputElement).value).toBe(ADDRESS);
 });
 
 it('disconnects, and leads to where the app can be deleted', async () => {
   await open(THERE);
   await press('Disconnect');
   expect(text()).toContain('Not connected');
-  expect(control('Delete the app in Slack').getAttribute('href')).toBe('https://api.slack.com/apps');
+  expect(control('delete the app in Slack').getAttribute('href')).toBe('https://api.slack.com/apps');
 });
 
 it('asks for another address when the one of before has ended', async () => {
   await open({ connected: true, ended: true });
-  expect(text()).toContain('Slack no longer takes messages at this address');
-  await fill(field('Webhook address'), ADDRESS);
+  expect(text()).toContain('Expired');
+  expect(text()).toContain('The webhook is no longer valid');
+  await press('Connect…');
+  await fill(field('Webhook URL'), ADDRESS);
   await press('Connect');
-  expect(text()).not.toContain('no longer takes');
+  expect(text()).not.toContain('no longer valid');
   expect(text()).toContain('Connected');
 });
 
 it('does not say "not connected" when the connection could not be read', async () => {
   await open(new Refusal(500, 'The keyring is locked.'));
-  expect(alerts()[0]).toContain('The connection to Slack could not be read. The keyring is locked.');
+  expect(alerts()[0]).toContain('The Slack connection could not be loaded. The keyring is locked.');
   expect(text()).not.toMatch(/not connected/i);
 });
