@@ -6,21 +6,22 @@ import { useRouter } from 'vue-router';
 import { aloneIn } from '../../agents/definitions';
 import { withAuthToken } from '../../api/client';
 import type { SpanResult, TaskEvent, TaskRecord, TurnUsageRecord } from '../../api/types';
+import { download } from '../../lib/download';
 import { count, plural } from '../../lib/format';
 import { fileLink } from '../../lib/links';
 import { inWorkspace } from '../../stores/openWorkspace';
-import { NOT_BEGUN } from '../../steps/events';
 import { linesOf } from '../../steps/lines';
 import StepList from '../../steps/StepList.vue';
 import { wordsOf } from '../../steps/use';
 import WorkLine from '../../steps/WorkLine.vue';
 import AppIcon from '../../ui/AppIcon.vue';
+import AppMenu, { type MenuItem } from '../../ui/AppMenu.vue';
 import AppSegments from '../../ui/AppSegments.vue';
 import { useFollowedEnd } from '../../ui/followedEnd';
 import LoadingLines from '../../ui/LoadingLines.vue';
 import type { Resource } from '../../ui/resource';
 import EarlierAttempts from './EarlierAttempts.vue';
-import { presentOf, runStart, startOf } from './events';
+import { nowOf, presentOf } from './events';
 import { isWorking } from '../../lib/taskStatus';
 import type { Timeline } from './spans';
 import { stepsIn, storyOf } from './story';
@@ -34,7 +35,7 @@ import { useTranscript, type View } from './transcript';
 const props = defineProps<{ task: TaskRecord; events: Resource<TaskEvent[]>; usage: TurnUsageRecord[]; spans: Resource<SpanResult[]>; timeline: Timeline }>();
 const router = useRouter();
 
-const VIEWS = [{ value: 'steps', label: 'Steps' }, { value: 'timeline', label: 'Timeline' }, { value: 'raw', label: 'Raw' }] as const;
+const VIEWS: { value: View; label: string }[] = [{ value: 'steps', label: 'Steps' }, { value: 'timeline', label: 'Timeline' }];
 const view = ref<View>('steps');
 const output = useTranscript(() => props.task, view);
 const work = useSummary(() => props.task, 'work');
@@ -56,13 +57,7 @@ const several = computed(() => !!props.task.flow_id && !aloneIn(props.task.flow_
 
 /** The agents of a task work in copies of the folders. */
 const folders = computed(() => Object.values(props.task.worktree_paths ?? {}));
-const now = computed(() => {
-  if (props.task.status === 'committing') return { what: 'Committing the changes' };
-  const { value: last } = output.now;
-  // Until the agent says something the output ends with the run before.
-  const before = last.since !== undefined && last.since < runStart(present.value);
-  return last === NOT_BEGUN || before ? startOf(present.value) : last;
-});
+const now = computed(() => nowOf(props.task, present.value, output.now.value));
 
 const sections = computed(() => story.value.filter((s) => s.kind === 'section').length);
 const all = ref<boolean>();
@@ -71,6 +66,35 @@ const words = ref('');
 const asked = computed(() => words.value.trim().toLowerCase());
 /** The steps that have the words, wherever they stand. */
 const found = computed(() => (asked.value ? linesOf(steps.value, { fold: false }).filter((l) => wordsOf(l.rows[0]).includes(asked.value)) : []));
+
+/** What is needed now and then. */
+const tools = computed((): MenuItem<Tool>[] => {
+  const isSteps = view.value === 'steps';
+  const items: (MenuItem<Tool> | false)[] = [
+    isSteps && steps.value.length > 5 && { id: 'filter', label: 'Filter', icon: 'search' },
+    isSteps && sections.value > 1 && !asked.value && { id: 'fold', label: all.value ? 'Collapse' : 'Expand', icon: 'chevron-down' },
+    { id: 'raw', label: 'Raw', icon: 'text', checked: view.value === 'raw' },
+    { id: 'log', label: 'Download log', icon: 'download' },
+  ];
+  return items.filter((item) => !!item);
+});
+type Tool = 'filter' | 'fold' | 'raw' | 'log';
+const filters = ref(false);
+const filter = ref<HTMLInputElement | null>(null);
+async function choose(tool: Tool) {
+  if (tool === 'raw') view.value = view.value === 'raw' ? 'steps' : 'raw';
+  else if (tool === 'fold') all.value = !all.value;
+  else if (tool === 'log') download(withAuthToken(inWorkspace(`/tasks/${props.task.id}/logs`)), `task-${props.task.id.slice(0, 8)}.log`);
+  else {
+    filters.value = true;
+    await nextTick();
+    filter.value?.focus();
+  }
+}
+function stopFiltering() {
+  filters.value = false;
+  words.value = '';
+}
 
 // Someone who reads the end of it goes on reading the end of it; someone who has gone back to an
 // earlier step stays there.
@@ -97,11 +121,13 @@ async function above(more: () => void) {
 <template>
   <div ref="host" class="activity">
     <header class="activity__head">
-      <input v-if="view === 'steps' && steps.length > 5" v-model="words" type="search" class="field activity__filter" placeholder="Filter" aria-label="Filter steps">
+      <AppSegments v-model="view" label="View" :options="VIEWS" />
       <span class="activity__tools">
-        <button v-if="view === 'steps' && sections > 1 && !asked" type="button" class="btn quiet" @click="all = !all">{{ all ? 'Collapse' : 'Expand' }}</button>
-        <AppSegments v-model="view" label="View" :options="VIEWS" />
-        <a class="icon-btn" :href="withAuthToken(inWorkspace(`/tasks/${task.id}/logs`))" :download="`task-${task.id.slice(0, 8)}.log`" title="Download log" aria-label="Download log"><AppIcon name="download" :size="14" /></a>
+        <input
+          v-if="filters && view === 'steps'" ref="filter" v-model="words" type="search" class="field activity__filter" placeholder="Filter" aria-label="Filter steps"
+          @blur="words.trim() || stopFiltering()" @keydown.esc.stop="stopFiltering"
+        >
+        <AppMenu :items="tools" label="More" button-class="icon-btn sm" @select="choose" />
       </span>
     </header>
 

@@ -116,6 +116,8 @@ function worthTelling(all: (Entry | Block)[], task: TaskRecord): (Entry | Block)
     const next = all[i + 1];
     const near = [all[i - 1], next].filter((n) => n && !isBlock(n)) as Entry[];
     const last = !all.slice(i + 1).some((n) => isBlock(n) || n.state);
+    // Both at the same minute as a rule. Where it comes from is said all the same.
+    if (x.text === 'Created' && next && !isBlock(next) && next.text.startsWith('Started')) return [];
     if (x.text === 'Resumed with a message' && near.some((n) => n.person)) return [];
     if (x.text === 'Waiting' && !last) return [];
     if (x.tone === 'err' && isBlock(all[i - 1]) && (all[i - 1] as Block).rows.some((r) => r.error && [x.text, x.body].includes(r.error))) return [];
