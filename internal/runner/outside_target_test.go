@@ -179,3 +179,25 @@ func TestEdge_AReviewWhoseTargetIsGone(t *testing.T) {
 		})
 	}
 }
+
+// TestEdge_AnotherHistoryWhoseTargetIsGone reviews work that an agent has put on a history of its
+// own, so that nothing of the commit that it was begun from is in it.
+func TestEdge_AnotherHistoryWhoseTargetIsGone(t *testing.T) {
+	t.Parallel()
+	repo := runner.NewRepo(t)
+	git(t, repo, "switch", "-q", "-c", "feature")
+	begun := testrepo.Tip(t, repo, "feature")
+	b := ships(t, here, among(reviewers(says(passes))), repo)
+	task, wt := b.addWorktreeTask(store.TaskStatusWaiting)
+	git(t, wt, "switch", "-q", "--orphan", "anew")
+	commit(t, wt, "work.txt", "work")
+	git(t, wt, "branch", "-q", "-M", "anew", task.BranchName)
+	git(t, repo, "switch", "-q", "main")
+	git(t, repo, "branch", "-q", "-D", "feature")
+	if got := b.review(task, hooks.OneReviewer); outcomes(got) != "Review: passed" {
+		t.Fatalf("the runs are %q, and the task is %s: %s", outcomes(got), got.Status, b.events(got, store.EventTypeError))
+	}
+	if told := b.told(0); !strings.Contains(told, "diff --stat "+begun) {
+		t.Errorf("the reviewer is not told to compare the work with %s:\n%s", begun, told)
+	}
+}
