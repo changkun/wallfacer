@@ -80,9 +80,10 @@ func (c Copy) borrow(ctx context.Context, branch, start, commit string, more fun
 }
 
 // lend makes a repository at repo that has the objects, the settings and the refs of theirs. It
-// is on a branch that is not there yet; on that of git's choice, theirs of this name would be missing.
+// is on the branch of the work from the beginning: a new repository is on the one that the
+// settings of the person name, often main, which would then count as the work and not be theirs.
 func (t theirs) lend(ctx context.Context, repo, branch string) error {
-	if err := run(ctx, filepath.Dir(repo), "init", "-q", "--bare", "--template=", "--object-format="+t.format, "--initial-branch="+branch, repo); err != nil {
+	if err := run(ctx, filepath.Dir(repo), "init", "-q", "--bare", "--template=", "--initial-branch="+branch, "--object-format="+t.format, repo); err != nil {
 		return err
 	}
 	info := filepath.Join(repo, "info")

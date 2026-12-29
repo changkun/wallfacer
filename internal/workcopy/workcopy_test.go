@@ -116,6 +116,17 @@ func TestCopy_SharesNothingWithTheFolder(t *testing.T) {
 	git(t, folder, "checkout", "-q", "main")
 }
 
+// A new repository is on the branch that the settings of the person name, which is one of theirs.
+func TestCopy_HasTheBranchThatNewRepositoriesBeginOn(t *testing.T) {
+	folder := aFolder(t)
+	settings := t.TempDir()
+	write(t, settings, "config", "[init]\n\tdefaultBranch = main\n")
+	t.Setenv("GIT_CONFIG_GLOBAL", filepath.Join(settings, "config"))
+	c := aCopy(t, folder, "one")
+	same(t, "main", git(t, c.Dir, "rev-parse", "main"), git(t, folder, "rev-parse", "main"))
+	same(t, "the branch", git(t, c.Dir, "symbolic-ref", "HEAD"), "refs/heads/task/one")
+}
+
 func TestCopy_KeepsItsWorkWhenThePersonRemovesWhatItBuildsOn(t *testing.T) {
 	folder := aFolder(t)
 	base := commit(t, folder, "b.txt", "b\n")
