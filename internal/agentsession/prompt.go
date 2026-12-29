@@ -8,6 +8,7 @@ import (
 	"log/slog"
 	"path/filepath"
 
+	"latere.ai/x/wallfacer/internal/page"
 	"latere.ai/x/wallfacer/internal/prompts"
 	"latere.ai/x/wallfacer/internal/spec"
 )
@@ -60,20 +61,21 @@ var chatInstructions string
 // AssemblePrompt layers the per-turn system prompts on top of
 // the (already user-message-shaped) base. Final layout:
 //
-//	[spec_system][chatInstructions][archivedSpecGuard][base]
+//	[spec_system][chatInstructions][pages][archivedSpecGuard][base]
 //
 // archivedSpecGuard sits closest to the base because its rail
 // ("don't write to this archived spec") is most relevant the moment
 // the model reads the user's request. The spec_system prompt wraps
 // the whole turn from the outside. Empty layers are skipped, so there is
 // no guard for an unfocused or non-archived spec.
-// templates has the prompt files of the person, where there are any.
-func AssemblePrompt(templates *prompts.Manager, workspaces []string, focusedSpec, base string) string {
+// templates has the prompt files of the person, where there are any, and pages
+// says where the agent writes what the person wants to look at.
+func AssemblePrompt(templates *prompts.Manager, workspaces []string, pages page.Folder, focusedSpec, base string) string {
 	out := base
 	if guard := archivedSpecGuard(workspaces, focusedSpec); guard != "" {
 		out = guard + out
 	}
-	out = chatInstructions + "\n" + out
+	out = chatInstructions + "\n" + pages.Tell() + "\n\n" + out
 	if prefix := selectSpecSystemPrompt(templates, workspaces); prefix != "" {
 		out = prefix + "\n\n" + out
 	}

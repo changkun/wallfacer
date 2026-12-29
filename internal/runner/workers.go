@@ -15,6 +15,7 @@ import (
 	"latere.ai/x/wallfacer/internal/flow"
 	"latere.ai/x/wallfacer/internal/harness"
 	"latere.ai/x/wallfacer/internal/logger"
+	"latere.ai/x/wallfacer/internal/page"
 	"latere.ai/x/wallfacer/internal/store"
 )
 
@@ -309,14 +310,21 @@ func (x *taskRun) looksAgain(ctx context.Context, w *worker) {
 }
 
 // connect tells an agent where the other tasks are described and, unless it tests,
-// where it writes to them.
+// where it writes to them, and lets it write pages for the person.
 func (x *taskRun) connect(opts *runAgentOpts) {
 	defer x.span("board_context", "board_context_"+strconv.Itoa(x.turns))()
 	folder := x.r.folderOf(x.id)
 	opts.Env = boardEnv(folder, x.writeBoard())
 	if x.mail != nil {
-		opts.Env["WALLFACER_TASK_DIR"], opts.Writable = string(folder), string(folder)
+		opts.Env["WALLFACER_TASK_DIR"] = string(folder)
+		opts.Writable = append(opts.Writable, string(folder))
 	}
+	pages := page.Of(x.store.DataDir())
+	if err := pages.Make(); err != nil {
+		logger.Runner.Warn("the agent may be unable to write a page", "task", x.id, "error", err)
+		return
+	}
+	opts.Writable = append(opts.Writable, pages.Dir())
 }
 
 // writeBoard writes the tasks of the workspace as they are now into the folder of

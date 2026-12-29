@@ -291,6 +291,7 @@ func (b *Board) startTurn(ctx context.Context, chats *agentsession.Manager, turn
 		store:        b.store,
 		threads:      chats,
 		workspaces:   b.Folders(),
+		pages:        b.pages(),
 		usageKey:     b.key,
 		lands: func(ctx context.Context, folder string) shipchoice.Land {
 			return b.landsFromHere(ctx, folder, b.record().ShippingFor(folder).Land)
@@ -427,7 +428,7 @@ func (h *Handler) buildPrompt(ctx context.Context, t *agentTurn) (notice *agents
 		}
 	}
 	if t.pinnedTask == "" {
-		t.prompt = agentsession.AssemblePrompt(h.runner.Prompts(), t.workspaces, t.focusedSpec, t.prompt)
+		t.prompt = agentsession.AssemblePrompt(h.runner.Prompts(), t.workspaces, t.pages, t.focusedSpec, t.prompt)
 	} else if about := taskInstructions(ctx, h.runner.Prompts(), t.store, t.pinnedTask); about != "" {
 		t.prompt = about + "\n\n" + t.prompt
 	}

@@ -8,6 +8,7 @@ import (
 	"strings"
 	"testing"
 
+	"latere.ai/x/wallfacer/internal/page"
 	"latere.ai/x/wallfacer/internal/prompts"
 	"latere.ai/x/wallfacer/internal/spec/spectest"
 )
@@ -58,7 +59,7 @@ func TestAssemblePrompt_PrependsEmptyVariant(t *testing.T) {
 	ws := t.TempDir()
 	base := "USER MESSAGE"
 
-	got := AssemblePrompt(prompts.Default, []string{ws}, "", base)
+	got := AssemblePrompt(prompts.Default, []string{ws}, page.Of(ws), "", base)
 
 	if !strings.HasSuffix(got, base) {
 		t.Errorf("user message must remain as the suffix; got: %q", got)
@@ -66,8 +67,6 @@ func TestAssemblePrompt_PrependsEmptyVariant(t *testing.T) {
 	if !strings.Contains(got, "/spec-new") {
 		t.Errorf("empty-variant prompt must mention /spec-new; got: %q", got)
 	}
-	// No focused-archived spec → archivedSpecGuard contributes nothing,
-	// so the prompt is just [spec_system_empty][\n\n][base].
 	if !strings.HasPrefix(got, prompts.Default.SpecSystemEmpty()) {
 		t.Errorf("spec_system_empty must wrap the turn from the outside; got prefix: %q", got[:min(120, len(got))])
 	}
@@ -81,7 +80,7 @@ func TestAssemblePrompt_PrependsNonemptyVariant(t *testing.T) {
 	spectest.Write(t, ws, "specs/local/live.md", spectest.Validated)
 	base := "USER MESSAGE"
 
-	got := AssemblePrompt(prompts.Default, []string{ws}, "", base)
+	got := AssemblePrompt(prompts.Default, []string{ws}, page.Of(ws), "", base)
 
 	if !strings.HasSuffix(got, base) {
 		t.Errorf("user message must remain as the suffix; got: %q", got)
@@ -107,7 +106,7 @@ func TestAssemblePrompt_GuardSitsBetween(t *testing.T) {
 	spectest.Write(t, ws, "specs/local/dead.md", testSpecArchived)
 	base := "USER MESSAGE"
 
-	got := AssemblePrompt(prompts.Default, []string{ws}, "specs/local/dead.md", base)
+	got := AssemblePrompt(prompts.Default, []string{ws}, page.Of(ws), "specs/local/dead.md", base)
 
 	systemIdx := strings.Index(got, prompts.Default.SpecSystemEmpty())
 	guardIdx := strings.Index(got, "This spec is archived")

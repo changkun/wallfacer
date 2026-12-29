@@ -10,6 +10,7 @@ import (
 
 	"latere.ai/x/wallfacer/internal/agents"
 	"latere.ai/x/wallfacer/internal/flow"
+	"latere.ai/x/wallfacer/internal/page"
 	"latere.ai/x/wallfacer/internal/prompts"
 	"latere.ai/x/wallfacer/internal/store"
 )
@@ -23,7 +24,7 @@ type briefing struct{ news, all string }
 // answers.
 func (x *taskRun) brief(given []store.Message) {
 	task, folder := x.task, x.store.FilesOf(x.id)
-	beside := paragraphs(x.store.Projects().Tell(task.Project), x.r.tellOfOthers(x.taskRecord), x.r.tellOfNotes(x.taskRecord, task))
+	beside := paragraphs(page.Of(x.store.DataDir()).Tell(), x.store.Projects().Tell(task.Project), x.r.tellOfOthers(x.taskRecord), x.r.tellOfNotes(x.taskRecord, task))
 	x.first.news, x.first.all = promptsFor(task, folder, beside, given)
 	said := sayMessages(slices.DeleteFunc(slices.Clone(given), func(m store.Message) bool { return m.From.Kind == store.FromTask }), folder)
 	x.others = briefing{news: said, all: paragraphs(folder.Tell(task.Prompt, task.Files), beside, said)}

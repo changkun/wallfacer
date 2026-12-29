@@ -145,7 +145,8 @@ func TestEdge_WithoutABudget(t *testing.T) {
 	task := b.run(b.addTask(store.TaskStatusInProgress, store.TaskCreateOptions{}))
 	b.tell(task, "go on")
 	for n := range 2 {
-		if told := b.told(n); strings.Contains(strings.ToLower(told), "budget") {
+		// The folders of this test have its name.
+		if told := strings.ReplaceAll(b.told(n), t.Name(), ""); strings.Contains(strings.ToLower(told), "budget") {
 			t.Errorf("turn %d is told %q, want nothing of a budget", n+1, told)
 		}
 	}

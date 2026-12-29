@@ -53,8 +53,8 @@ type runAgentOpts struct {
 	Scratch string
 	// Env is passed to the agent.
 	Env map[string]string
-	// Writable is a folder outside of the worktrees that the agent writes into.
-	Writable string
+	// Writable are the folders outside of the worktrees that the agent writes into.
+	Writable []string
 	// Live gets the output while the agent prints it, and Events what it does.
 	Live, Events io.Writer
 	// Launched is called with every process that is started.
@@ -107,9 +107,7 @@ func (r *Runner) runAgent(ctx context.Context, role AgentRole, task *store.Task,
 		launched: opts.Launched,
 		breaker:  opts.Breaker,
 		reads:    binding.ReadsOnly,
-	}
-	if opts.Writable != "" {
-		run.writable = []string{opts.Writable}
+		writable: opts.Writable,
 	}
 	if opts.Fresh != "" {
 		run.fresh = preamble + opts.Fresh

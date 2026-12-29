@@ -19,6 +19,7 @@ import (
 	"latere.ai/x/wallfacer/internal/attachment"
 	"latere.ai/x/wallfacer/internal/comments"
 	"latere.ai/x/wallfacer/internal/harness"
+	"latere.ai/x/wallfacer/internal/page"
 	"latere.ai/x/wallfacer/internal/prompts"
 	"latere.ai/x/wallfacer/internal/shipping/shipchoice"
 	"latere.ai/x/wallfacer/internal/store"
@@ -50,6 +51,7 @@ type agentTurn struct {
 	store      *store.Store
 	threads    *agentsession.Manager
 	workspaces []string
+	pages      page.Folder
 	usageKey   string // storage key of the group, which outlives a change of its folders
 	// lands says how the branch of a folder gets to others, as it is chosen now.
 	lands   func(ctx context.Context, folder string) shipchoice.Land
@@ -138,8 +140,13 @@ func (t agentTurn) storeFailure(reply *agentsession.Reply) {
 func (t agentTurn) ask(ctx context.Context, prompt, resume string) *agentsession.Reply {
 	asked := harness.Request{Prompt: prompt, Model: t.on.Model, SessionID: resume, Permission: harness.PermissionFull}
 	if t.pinnedTask != "" {
-		// The chat is about the prompt of the task, so the agent has no file to edit.
+		// The chat is about the prompt of the task, so the agent has no file to edit
+		// and no page to write.
 		asked.Permission = harness.PermissionReadOnly
+	} else if err := t.pages.Make(); err != nil {
+		slog.Warn("agent turn: the agent may be unable to write a page", "thread", t.threadID, "err", err)
+	} else {
+		asked.Writable = []string{t.pages.Dir()}
 	}
 	reply, err := t.Run(ctx, t.on.Harness, asked)
 	switch {

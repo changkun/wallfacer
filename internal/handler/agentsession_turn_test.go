@@ -405,6 +405,39 @@ func TestAgentTurn_FocusedSpecPinsTheThread(t *testing.T) {
 	wantResponse(t, rec, http.StatusConflict, "chat_about_specs")
 }
 
+// TestAgentTurn_WritesAPage tells the agent of a chat in every message, at the same
+// place, where a page for the person goes, and gives it a folder that is there and
+// that a sandbox lets it write into.
+func TestAgentTurn_WritesAPage(t *testing.T) {
+	t.Parallel()
+	var f *turnFixture
+	write := func() {
+		if err := os.WriteFile(filepath.Join(f.h.pages().Dir(), "Release plan.html"), nil, 0o644); err != nil {
+			t.Error(err)
+		}
+	}
+	f = newTurnFixture(t, []string{t.TempDir()},
+		scriptedTurn{stdout: agentReply("s1", "It is there."), onLaunch: write},
+		scriptedTurn{stdout: agentReply("s1", "Shorter now.")},
+	)
+	f.sendAccepted(t, map[string]any{"message": "Make a web page that shows the plan"})
+	f.sendAccepted(t, map[string]any{"message": "shorter"})
+
+	var before []string
+	for i, asked := range f.agent.launches() {
+		start, _, told := strings.Cut(asked.Prompt, f.h.pages().Tell())
+		if before = append(before, start); !told || start != before[0] {
+			t.Errorf("message %d is %q, want where pages go after the same words as before", i+1, asked.Prompt)
+		}
+		if !slices.Equal(asked.Writable, []string{f.h.pages().Dir()}) {
+			t.Errorf("message %d may be answered with files in %v, want those of the pages", i+1, asked.Writable)
+		}
+	}
+	if paths, _ := listPages(t, f.h); len(paths) != 1 {
+		t.Errorf("the workspace has the pages %v, want the one of the agent", paths)
+	}
+}
+
 // TestAgentTurn_CreateCommandScaffoldsTheSpec expands /create on the server:
 // the spec file exists before the agent runs, and the agent is told which file
 // to fill rather than given the scaffolding directive.
@@ -714,7 +747,7 @@ func TestAgentTurn_TaskModeRewritesTheTaskPrompt(t *testing.T) {
 
 	for i, prev := range []string{"rough idea", "Better prompt."} {
 		cmd := f.agent.launches()[i]
-		if cmd.Permission != harness.PermissionReadOnly {
+		if cmd.Permission != harness.PermissionReadOnly || len(cmd.Writable) != 0 || strings.Contains(cmd.Prompt, f.h.pages().Dir()) {
 			t.Errorf("turn %d may edit files", i+1)
 		}
 		prompt := cmd.Prompt
