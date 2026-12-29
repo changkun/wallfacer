@@ -69,9 +69,13 @@ func TestListFlows_BuiltIn(t *testing.T) {
 		if !f.Builtin || f.Name == "" || f.Description == "" {
 			t.Errorf("%+v is not a workflow of the program that says what it does", f)
 		}
+		if f.Dynamic != (f.Slug == "implement-in-parts") {
+			t.Errorf("the agent of %s can have others do parts of the work: %v", f.Name, f.Dynamic)
+		}
 		steps[f.Slug] = f.Steps
 	}
-	want := map[string][]StepResponse{"implement": {{AgentSlug: "impl", AgentName: "Implementation"}}}
+	alone := []StepResponse{{AgentSlug: "impl", AgentName: "Implementation"}}
+	want := map[string][]StepResponse{"implement": alone, "implement-in-parts": alone}
 	if !reflect.DeepEqual(steps, want) {
 		t.Errorf("steps %+v, want %+v", steps, want)
 	}
