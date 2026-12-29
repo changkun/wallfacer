@@ -8,7 +8,6 @@ import { useConfigStore } from '../stores/config';
 import { useTaskStore } from '../stores/tasks';
 import { useToastStore } from '../ui/toast';
 import ConfirmDialog from '../ui/ConfirmDialog.vue';
-import { useToastStore } from '../ui/toast';
 import EditTaskDialog from './EditTaskDialog.vue';
 import NewTaskDialog from './NewTaskDialog.vue';
 import { useNewTaskStore } from './newTask';
