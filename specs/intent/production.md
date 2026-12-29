@@ -144,8 +144,9 @@ because of another one. When no place does, the tasks of the release are listed.
 
 ## On the page
 
-**In production** stands on top of the Shipping page, because it is what users have now. With
-nothing connected there is one line at the end of the page instead, with **Show errors of the released app…**.
+*Changed on 2026-12-29:* a new error is a row at the top of the Shipping page, with everything else that
+waits for the person. The others are in its tab **Errors**. A source is connected on the page Shipping of the settings of the
+workspace, in the row **Errors**. Before, they had a part of their own:
 
 ```
 In production  asked 1m ago                                          Sources…
@@ -183,8 +184,8 @@ page can say how it goes on:
 - **Notices** get a fourth kind, off at first like the others: an address that is down, and
   new errors. Several at once are one notice, and each is told once. What is new while they are off is no
   news later.
-- **The dot** beside Shipping is there while a new error waits for the person: no task is for it, and it
-  was not put aside. Nothing has to be marked as read. The number comes with the stream of the tasks.
+- **The number** beside Shipping counts a new error with everything else that waits for the person there: no
+  task is for it, and it was not put aside. Nothing has to be marked as read. It comes with the stream of the tasks.
 - **The day** has the same errors.
 - **The automation** makes a task of each new error when the person has switched that on, see
   [What Runs by Itself](../shared/automation.md#tasks-from-errors). An address that is down stays with the person.
