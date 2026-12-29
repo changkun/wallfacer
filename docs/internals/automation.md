@@ -150,7 +150,7 @@ Cancelling a routine cancels its unfinished tasks. Cancelling its last unfinishe
 - **It sends nothing but the name of the program.** Its HTTP client is one of its own, because the usual one puts the headers of a trace into each request.
 - **A program without a version never asks.** So a development build does not, and neither does a server in a test.
 - **An answer that fails is logged once** and asked for again a day later. A release that is already known stays known.
-- **The command for the update names the folder of the program**, unless `install.sh` takes that one by itself. There is none on Windows, and none for a program that is not called `neutron`, because the script would put a second one beside it.
+- **The command for the update names the folder of the program**, unless `install.sh` takes that one by itself. There is none on Windows, and none for a program that is called neither `neutron` nor, as up to v0.8.0, `wallfacer`, because the script would put a second one beside it. For one with the earlier name it does so and makes that name a link.
 
 `GET /api/config` has the release as `newer`. The console reads its configuration when it opens, when the server is back, after a change of the settings, when somebody comes back to its window, and once an hour while they look at it.
 

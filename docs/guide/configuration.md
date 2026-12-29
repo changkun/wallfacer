@@ -213,7 +213,7 @@ Saves your tasks, notes, chats and settings in one file, when you press **Back u
 
 The version, the address of this server, the source and the license; and, as of now, how many agents run, the tasks of the workspace by status and the memory of the server. When starting agents keeps failing, it says so.
 
-When there is a newer version, the page names it, with a link to what is new and the command that installs it. The menu at the bottom of the navigation then has a dot and the row **Update to** with the version, which opens this page. Stop Neutron, run the command, and start Neutron again. On Windows, and when the program has another name than `neutron`, there is only the link: download the new version from that page and put it in the place of the old one.
+When there is a newer version, the page names it, with a link to what is new and the command that installs it. The menu at the bottom of the navigation then has a dot and the row **Update to** with the version, which opens this page. Stop Neutron, run the command, and start Neutron again. On Windows, and when you have given the program a name of your own, there is only the link: download the new version from that page and put it in the place of the old one.
 
 - **Check for updates daily**: Neutron asks GitHub when it starts and then once a day which version is the newest. It sends nothing about you, your computer or the version that you have. While this is off, it does not ask, and no newer version is shown. It is on unless you switch it off; `WALLFACER_LOOK_FOR_UPDATES`. A development build never asks.
 
