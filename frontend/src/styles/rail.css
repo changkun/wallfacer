@@ -131,4 +131,5 @@
 /* foot */
 .rail-foot {
   flex: none;
+  margin-top: auto;
 }

@@ -975,7 +975,14 @@ export const SCENES = {
     open: steps(press(/^Workspace:/), (page) => page.getByRole('combobox', { name: 'Search or enter a folder path' }).fill('~/projects/tally')),
   },
   'first-start': {
-    at: '/board', before: answers('**/api/workspaces', { workspaces: [] }),
+    at: '/board', before: answers('**/api/workspaces', { workspaces: [], started_in: { folder: '/Users/mara/projects/tally', branch: 'main', code: true } }),
+  },
+  'first-start-other': {
+    at: '/board', before: answers('**/api/workspaces', { workspaces: [], started_in: { folder: '/Users/mara/projects/tally', branch: 'main', code: true } }),
+    open: press('Other folder'),
+  },
+  'first-start-nothing': {
+    at: '/board', before: answers('**/api/workspaces', { workspaces: [], started_in: null }),
   },
   account: { at: '/board', open: press(/^Settings and docs/), wide: true },
   folded: { at: '/board', open: press('Collapse navigation'), wide: true },

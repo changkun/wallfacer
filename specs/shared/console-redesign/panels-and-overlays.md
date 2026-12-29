@@ -201,7 +201,8 @@ when a folder that holds it has changed, and its version tells whether it is new
   beneath, and colors only from the tokens.
 - The browser checks (`frontend/scripts/ui-shots/`) open `search`,
   `search-type`, `search-typed`, `search-nothing`, `search-actions`, `shortcuts`,
-  `trash`, `workspaces`, `workspaces-path`, `first-start`,
+  `trash`, `workspaces`, `workspaces-path`, `first-start`, `first-start-other`,
+  `first-start-nothing`,
   `terminal`, `board-files`, `task-prompts`, `file-open` and `file-changed`.
 
 ## Decisions

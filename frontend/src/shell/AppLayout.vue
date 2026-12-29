@@ -40,6 +40,7 @@ import { usePageTitle } from './usePageTitle';
 import { useLiveTasks } from './useLiveTasks';
 import { useNotices } from './useNotices';
 import { useWorkspaceAddress } from './useWorkspaceAddress';
+import { useWorkspaceGate } from './useWorkspaceGate';
 
 const FOLDED_KEY = 'wallfacer-sidebar-collapsed';
 
@@ -59,16 +60,26 @@ useNotices();
 useAccount();
 offerDictation();
 const ready = useWorkspaceAddress();
-usePageTitle();
+/** No workspace is open, and none will be by itself. */
+const none = computed(() => ready.value && !workspaces.activeId);
+const pageNeedsOne = useWorkspaceGate();
+/** The first page is in the place of the one that the address names. */
+const first = computed(() => ready.value && pageNeedsOne.value);
+usePageTitle(first);
 usePageLoading();
 
 onMounted(() => {
   if (!config.server) void config.load();
   void workspaces.list();
 });
+// The one opened last comes first in the list, and a new one is not in it yet.
+watch(() => workspaces.activeId, (id, before) => {
+  if (id && (before || !workspaces.workspaces.some((w) => w.id === id))) void workspaces.list();
+});
 
-// A person writes in it, and a panel at the foot has no room for the bar of a phone.
-useOneThing(() => dock.terminalOpen);
+// A person writes in the terminal, and a panel at the foot has no room for the bar of a phone.
+// Without a workspace all of the bar would lead to the first page.
+useOneThing(() => dock.terminalOpen || none.value);
 
 // Once opened, the window stays: an answer goes on while it is out of sight.
 const chatShown = computed(() => workspaces.activeId !== '' && chat.open && !chat.pageHasChat);
@@ -92,9 +103,9 @@ useShortcuts({
 
 <template>
   <div class="app-shell">
-    <AppRail v-if="!phone" :collapsed="folded" @toggle="folded = !folded" />
+    <AppRail v-if="!phone" :collapsed="folded" :no-workspace="none" @toggle="folded = !folded" />
     <div class="app-main" :aria-busy="ui.switchingWorkspace || !ready || undefined">
-      <Topbar />
+      <Topbar v-if="phone || !first" :unnamed="first" />
       <OfflineBar />
       <RecordingWarning />
       <DockWorkspace><slot v-if="ready" /></DockWorkspace>

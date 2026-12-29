@@ -35,12 +35,12 @@ wallfacer run
 
 The console opens in the browser at `http://localhost:8080`. `-addr :9090` chooses another port, and `-no-browser` opens nothing. If something does not work, `wallfacer doctor` checks the setup: a line with `[!]` names something to fix, and one with `[ ]` something optional that is missing.
 
-1. **Open the folder** the agents should work in. If you start Wallfacer in your project, the first button opens it. The folder becomes your first [workspace](workspaces.md). More folders and workspaces can follow later.
+1. **Open the folder** the agents should work in. If you start Wallfacer in your project, the first page shows it with its branch, and **Open** opens it. If your account is connected already, an agent then looks through the project and proposes three tasks in the [chat](chat.md). **Other folder** opens another one, and no agent starts. The folder becomes your first [workspace](workspaces.md). More folders and workspaces can follow later.
 2. **Connect your account**, unless you already use its program on this computer: then its sign-in is used. **Settings › Models** has a card for each account, where you sign in or enter an API key. It also says what is not installed yet. **Test** asks an agent a short question and says whether it works.
 
 ## The first answer
 
-The console opens on the [chat](chat.md). Ask something about your project, or press one of the lines below the field:
+The console opens on the chat. Ask something about your project, or press one of the lines below the field:
 
 - **Explain project** says what it does, draws its parts and shows where to begin.
 - **Find bug** looks for one that is real and says how it comes to it.

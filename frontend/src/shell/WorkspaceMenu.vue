@@ -25,18 +25,15 @@ const close = () => { open.value = false; };
 const style = usePlace(button, panel, () => open.value, { matchWidth: true });
 useLayer(panel, () => open.value, { modal: false, anchor: button, close });
 
-// Another window may have added, renamed or deleted one, and the one opened last
-// comes first.
+// Another window may have added, renamed or deleted one.
 watch(open, (on) => {
   if (!on) return;
   void workspaces.list();
   void organizations.here.reload();
 }, { immediate: true });
-watch(() => workspaces.activeId, (id, before) => {
-  if (id && (before || !workspaces.workspaces.some((w) => w.id === id))) void workspaces.list();
-});
 
-const name = computed(() => workspaces.activeName || 'No workspace');
+/** Until it is known which one the tab opens, it has the name of the menu. */
+const name = computed(() => workspaces.activeName || 'Workspaces');
 // Beside the name there is no room for where it is, or whose.
 const label = computed(() => workspaces.partsOf(workspaces.activeId).label || name.value);
 const shared = computed(() => !!workspaces.workspaces.find((w) => w.id === workspaces.activeId)?.team_board);
@@ -45,7 +42,7 @@ const shared = computed(() => !!workspaces.workspaces.find((w) => w.id === works
 <template>
   <button
     ref="button" type="button" class="workspace-button" :class="{ 'workspace-button--fold': collapsed }"
-    :title="name" :aria-label="`Workspace: ${name}`"
+    :title="name" :aria-label="workspaces.activeName ? `Workspace: ${name}` : name"
     aria-haspopup="dialog" :aria-expanded="open" @click="open = !open"
   >
     <MarkTile :name="label" />

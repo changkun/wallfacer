@@ -3963,6 +3963,15 @@ export interface Spending {
   unpriced: number;
 }
 
+/** startedIn is the repository in which the person started the server. */
+export interface StartedIn {
+  folder: string;
+  /** the one that is checked out */
+  branch?: string;
+  /** whether there is code, so that an agent has something to look through */
+  code: boolean;
+}
+
 /**
  * StatsResponse is the JSON body returned by GET …/stats. The rows of
  * ByStatus, ByActivity, ByWorkspace and ByOutcome each add up to the totals;
@@ -4424,7 +4433,7 @@ export interface TaskCostEntry {
 
 /**
  * taskCounts says how many tasks of a workspace are at work and how many wait for
- * a person. A workspace without either is not mentioned.
+ * a person, which one that has failed does as well. A workspace without either is not mentioned.
  */
 export interface TaskCounts {
   /** its id */
@@ -4967,8 +4976,8 @@ export interface WorkspaceList {
   workspaces: Workspace[];
   /** whether POST /api/workspaces/pick-folder can open a window */
   folder_window: boolean;
-  /** the repository in which the person started the server */
-  started_in?: string;
+  /** not there once one of the workspaces has it */
+  started_in?: StartedIn;
 }
 
 /**
