@@ -127,9 +127,9 @@ function values(form: TaskForm) {
 export const timesOf = ({ daily, every }: Pick<TaskForm, 'daily' | 'every'>) => (daily ? { daily } : { interval_minutes: every });
 
 /** What makes a routine. What was left empty is not in it. */
-export function routineOf(form: TaskForm, title = ''): BodyOf<'POST /routines'> {
+function routineOf(form: TaskForm): BodyOf<'POST /routines'> {
   const { prompt, flow, files, criteria, tags, model, sandbox, budget } = values(form);
-  return { prompt, ...given({ title: title.trim(), project: form.project, files, criteria, tags, model, sandbox, budget, spawn_flow: flow }), ...timesOf(form) };
+  return { prompt, ...given({ project: form.project, files, criteria, tags, model, sandbox, budget, spawn_flow: flow }), ...timesOf(form) };
 }
 
 function taskOf(form: TaskForm): BodyOf<'POST /tasks'> & BatchTaskInput {
