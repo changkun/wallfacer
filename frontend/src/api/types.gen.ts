@@ -164,8 +164,8 @@ export interface AgentEvent {
   code?: string;
   detail?: string;
   /**
-   * Turn is the number of the turn that begins, for [KindTurn]. The one that is under way has
-   * none.
+   * Turn is the number of the turn that the next events are of, for [KindTurn]. Without one, what
+   * follows is of agents that work now.
    */
   turn?: number;
   /**
