@@ -31,9 +31,9 @@ import (
 	"latere.ai/x/wallfacer/internal/workspace/workspacetest"
 )
 
-// TestLoggingMiddleware_Sound checks that a recording, which sends something every few
-// seconds, does not fill the log, and that what fails is in it.
-func TestLoggingMiddleware_Sound(t *testing.T) {
+// TestLoggingMiddleware_LogsWhatFails checks that a console that is open does not fill the
+// log, and that what fails is in it.
+func TestLoggingMiddleware_LogsWhatFails(t *testing.T) {
 	var log bytes.Buffer
 	before := logger.Handler
 	logger.Handler = slog.New(slog.NewTextHandler(&log, nil)) // from "info" on
@@ -43,10 +43,10 @@ func TestLoggingMiddleware_Sound(t *testing.T) {
 			w.WriteHeader(http.StatusBadRequest)
 		}
 	}), metrics.NewRegistry())
-	for _, query := range []string{"?at=0", "?at=80000", ""} {
-		h.ServeHTTP(httptest.NewRecorder(), httptest.NewRequest(http.MethodPut, "/api/o/local/w/1/notes/n/sound/me"+query, nil))
+	for _, path := range []string{"/", "/api/config?at=0", "/api/config", "/page/ticket/"} {
+		h.ServeHTTP(httptest.NewRecorder(), httptest.NewRequest(http.MethodGet, path, nil))
 	}
-	if lines := strings.Count(log.String(), "\n"); lines != 1 || !strings.Contains(log.String(), "status=400") {
+	if lines := strings.Count(log.String(), "\n"); lines != 1 || !strings.Contains(log.String(), `msg="GET /api/config" status=400`) {
 		t.Errorf("the log has %s", log.String())
 	}
 }

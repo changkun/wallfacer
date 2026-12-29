@@ -70,13 +70,13 @@ func TestNeeds_WhyATaskWaits(t *testing.T) {
 		"failed": {status: store.TaskStatusFailed, why: "The task failed. See why, then retry it"},
 		"runs":   {status: store.TaskStatusInProgress},
 		"done":   {status: store.TaskStatusDone},
-		"test did not pass": {status: store.TaskStatusWaiting, why: "The test did not pass. Have the agent fix it, or accept the work", becomes: func(ctx context.Context, s *store.Store, id uuid.UUID) error {
+		"test did not pass": {status: store.TaskStatusWaiting, why: "The test did not pass. Have the agent fix it, or merge the work", becomes: func(ctx context.Context, s *store.Store, id uuid.UUID) error {
 			return s.UpdateTaskTestRun(ctx, id, false, "fail")
 		}},
 		"the agent hung": {status: store.TaskStatusWaiting, why: "The agent did not respond and was stopped. Send it a message to continue", becomes: func(ctx context.Context, s *store.Store, id uuid.UUID) error {
 			return s.SetTaskFailureCategory(ctx, id, store.FailureCategorySilent)
 		}},
-		"review found faults": {status: store.TaskStatusWaiting, why: "The review found problems. Have the agent fix them, or accept the work", becomes: func(ctx context.Context, s *store.Store, id uuid.UUID) error {
+		"review found faults": {status: store.TaskStatusWaiting, why: "The review found problems. Have the agent fix them, or merge the work", becomes: func(ctx context.Context, s *store.Store, id uuid.UUID) error {
 			return s.UpdateTaskReview(ctx, &store.Task{ID: id}, 2, "", "")
 		}},
 		"review ended early": {status: store.TaskStatusWaiting, why: "The review did not finish. Review it again, or review the work yourself", becomes: func(ctx context.Context, s *store.Store, id uuid.UUID) error {

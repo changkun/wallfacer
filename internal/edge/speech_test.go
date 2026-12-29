@@ -75,7 +75,7 @@ func TestSpeech_Service(t *testing.T) {
 	if s := c.settings(t, http.MethodGet, "", ""); s.By != speech.ByNobody || s.Keep != speech.KeepNot || s.Problem != speech.Nobody || s.Program.Models == nil || s.Service != (speechService{}) {
 		t.Errorf("got %+v before anything is chosen", s)
 	}
-	if s := c.settings(t, http.MethodPatch, "", `{"by":"service","keep":"week"}`); s.By != speech.ByService || s.Keep != speech.KeepWeek || s.Problem != speech.Nobody {
+	if s := c.settings(t, http.MethodPatch, "", `{"by":"service","keep":"week"}`); s.By != speech.ByService || s.Keep != speech.KeepWeek || s.Problem != speech.NoAddress {
 		t.Errorf("got %+v without an address", s)
 	}
 	_, answer := c.ask(t, http.MethodPut, "/service", `{"address":"`+service.URL+`/v1","model":"m","key":"`+key+`"}`)
@@ -164,7 +164,7 @@ func TestSpeech_Dictate(t *testing.T) {
 // TestDictationFailures checks that there is an answer for each problem.
 func TestDictationFailures(t *testing.T) {
 	for _, p := range []speech.Problem{
-		speech.Nobody, speech.NoProgram, speech.NoModel, speech.Unreachable, speech.Refused, speech.NotThere,
+		speech.Nobody, speech.NoProgram, speech.NoModel, speech.NoAddress, speech.Unreachable, speech.Refused, speech.NotThere,
 		speech.Limited, speech.Unfit, speech.TookLong, speech.Silent, speech.Failed,
 	} {
 		if dictationFailures[p].Code() == "" {

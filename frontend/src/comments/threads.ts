@@ -3,7 +3,8 @@
 // with all of them, since a line can have moved meanwhile.
 import { defineStore } from 'pinia';
 import { computed, ref } from 'vue';
-import type { CommentList, CommentThread, ThreadComment } from '../api/types.gen';
+import type { CommentList, CommentThread, TaskRecord, ThreadComment } from '../api/types.gen';
+import { instant } from '../lib/format';
 import { COMMENT_STATE, TASK_STATUS } from '../lib/labels';
 import { inProject, useProjectsStore } from '../projects/projects';
 import { call, type BodyOf } from '../stores/call';
@@ -87,11 +88,19 @@ export const useThreadStore = defineStore('commentThreads', () => {
   /** How far a comment is. Without room for one more task, the one that got it has not begun. */
   function stateOf({ state, receiver }: Thread): string {
     const task = receiver?.kind === 'task' ? useTaskStore().find(receiver.id) : null;
-    return state === 'given' && task?.status === 'backlog' ? `In the ${TASK_STATUS.backlog.label.toLowerCase()}` : COMMENT_STATE[state];
+    if (state !== 'given' || task?.status !== 'backlog') return COMMENT_STATE[state];
+    return task.queued_at ? 'Starts next' : `In the ${TASK_STATUS.backlog.label.toLowerCase()}`;
+  }
+
+  /** The task in which an agent did what a comment asks for, while its work is not in the file yet. */
+  function unmergedOf({ state, task: id, said }: Thread): TaskRecord | null {
+    const task = state === 'answered' && id ? useTaskStore().find(id) : null;
+    const answered = instant(said.at(-1)?.at);
+    return task && task.status !== 'done' && !task.merges?.some((m) => instant(m.at) > answered) ? task : null;
   }
 
   return {
-    of, failed, load, authorOf, stateOf,
+    of, failed, load, authorOf, stateOf, unmergedOf,
     /** The repositories here whose comments do not come, because the person cannot read them at their host. */
     unreadable: computed(() => list('').unreadable ?? []),
     begin: (what: string, comment: NewComment) => answered(what, about(what).begin(comment)),

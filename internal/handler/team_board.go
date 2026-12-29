@@ -325,13 +325,14 @@ func (b *Board) asksOfTeam() map[string]*need {
 }
 
 // isHeldByTeam reports whether a task does not start by itself because of the board of the
-// team: it waits for that of somebody else, or the person has not seen what it says now.
+// team: it waits for that of somebody else, or the person has not seen what it says now. One
+// that they have queued does not wait for others, as when they start it.
 func (b *Board) isHeldByTeam(t *store.Task) bool {
 	if t.Shared == nil {
 		return false
 	}
 	d := b.desk.Load()
-	return t.HasLeft() || t.Shared.ChangedBy != "" || d != nil && d.WaitsForOthers(t)
+	return t.HasLeft() || t.Shared.ChangedBy != "" || t.QueuedAt == nil && d != nil && d.WaitsForOthers(t)
 }
 
 // whoChanged returns who has changed the text of a task that would start by itself, or

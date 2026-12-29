@@ -252,6 +252,9 @@ wallfacer run [flags]
 | `-env-file` | `ENV_FILE` | `.env` in that folder | Env file with credentials and runtime settings |
 | `-no-browser` | | `false` | Skip auto-opening the browser |
 | `-log-format` | `LOG_FORMAT` | `text` | Log output format: `text` or `json` |
+| `-log-level` | `LOG_LEVEL` | `info` | Least that is logged: `debug`, `info`, `warn` or `error`. `debug` includes every request to the server |
+
+Once it runs, it prints its address: `Wallfacer is running at http://localhost:8080`. If that port is in use, it takes another one.
 
 It starts without an account too. Agents can work once one is ready; see [Models](#models).
 
@@ -579,7 +582,7 @@ Which model `claude` or `openai` stands for when no certain one is chosen:
 
 ### Flags as environment variables
 
-`LOG_FORMAT`, `ADDR`, `WALLFACER_HOME`, `DATA_DIR`, and `ENV_FILE` stand for the flags `-log-format`, `-addr`, `-home`, `-data` and `-env-file` of `wallfacer run`. Every command that has the flag reads the variable too.
+`LOG_FORMAT`, `LOG_LEVEL`, `ADDR`, `WALLFACER_HOME`, `DATA_DIR`, and `ENV_FILE` stand for the flags `-log-format`, `-log-level`, `-addr`, `-home`, `-data` and `-env-file` of `wallfacer run`. Every command that has the flag reads the variable too.
 
 ## Files and locations
 

@@ -34,7 +34,6 @@ func TestStart_IsRefused(t *testing.T) {
 		set  func(*bench)
 		want error // nil when the task starts
 	}{
-		"a workspace that is full, for a person":   {by: store.TriggerUser, set: func(b *bench) { b.most = 1 }, want: &work.NoRoomError{Limit: 1}},
 		"a workspace that is full, for automation": {by: store.TriggerAutoPromote, set: func(b *bench) { b.most = 1 }, want: &work.NoRoomError{Limit: 1}},
 		"a server that is full, for automation":    {by: store.TriggerAutoPromote, set: func(b *bench) { b.agents.most = 1 }, want: &work.NoRoomError{Limit: 1}},
 		"a server that is full, for a person":      {by: store.TriggerUser, set: func(b *bench) { b.agents.most = 1 }},
@@ -75,6 +74,39 @@ func TestStart_OnlyFromTheBacklog(t *testing.T) {
 		b.refused(b.Start(t.Context(), b.task(status), store.TriggerUser, nil), &work.StatusError{Status: status})
 	}
 	b.refused(b.Start(t.Context(), uuid.New(), store.TriggerUser, nil), store.ErrTaskNotFound)
+}
+
+// A person who starts more tasks than may run has them start later. They can take that back.
+func TestStart_QueuesWhatHasNoRoom(t *testing.T) {
+	t.Parallel()
+	b := newBench(t)
+	b.most = 1
+	b.task(store.TaskStatusInProgress)
+	id := b.task(store.TaskStatusBacklog)
+	must(t, b.Unqueue(t.Context(), id)) // it is not queued yet
+	must(t, b.Start(t.Context(), id, store.TriggerUser, nil))
+	first := b.now(id)
+	if first.Status != store.TaskStatusBacklog || first.QueuedAt == nil {
+		t.Fatalf("the task is %s, queued at %v", first.Status, first.QueuedAt)
+	}
+	must(t, b.Start(t.Context(), id, store.TriggerUser, nil))
+	if again := b.now(id).QueuedAt; !again.Equal(*first.QueuedAt) {
+		t.Error("a second start took the place of the task away")
+	}
+	must(t, b.Unqueue(t.Context(), id))
+	if at := b.now(id).QueuedAt; at != nil {
+		t.Errorf("the task is still queued, at %v", at)
+	}
+	must(t, b.Start(t.Context(), id, store.TriggerUser, nil))
+	b.heard() // no agent has begun
+	b.most = 2
+	must(t, b.Start(t.Context(), id, store.TriggerAutoPromote, nil))
+	if now := b.now(id); now.Status != store.TaskStatusInProgress || now.QueuedAt != nil {
+		t.Errorf("the task is %s, queued at %v", now.Status, now.QueuedAt)
+	}
+	b.heard("backlog to in_progress by user", "runs")
+	b.wantHistory(id, "Queued. Starts when another task ends.", "Removed from the queue.", "Queued. Starts when another task ends.", "backlog to in_progress by user")
+	b.refused(b.Unqueue(t.Context(), id), &work.StatusError{Status: store.TaskStatusInProgress})
 }
 
 // One place is left on the server, and many starts come at once in two workspaces.

@@ -153,7 +153,7 @@ func TestRules_WhoLooksBefore(t *testing.T) {
 		}
 	}
 	automation := store.Acceptance{By: store.TriggerAutoSubmit}
-	const text = "Acme requires a review by an agent before the merge. Start a review, then accept the work again."
+	const text = "Acme requires a review by an agent before the merge. Start a review, then select Merge again."
 
 	team.says(rules.Rules{Review: rules.ByAgent})
 	wantStop(t, b.land(task), store.ProblemReview, text)

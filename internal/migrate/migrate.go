@@ -19,6 +19,7 @@ import (
 	"io/fs"
 	"os"
 	"path/filepath"
+	"slices"
 	"time"
 
 	"latere.ai/x/wallfacer/internal/backup"
@@ -26,6 +27,7 @@ import (
 	"latere.ai/x/wallfacer/internal/pkg/folderlock"
 	"latere.ai/x/wallfacer/internal/pkg/jsonopt"
 	"latere.ai/x/wallfacer/internal/pkg/wholefile"
+	"latere.ai/x/wallfacer/internal/running"
 )
 
 // format is the number of the present form.
@@ -49,24 +51,28 @@ var ErrInUse = errors.New("another Wallfacer uses this folder; stop it, then try
 // is the reading of a few small files. A fault is no reason to go on: the rest of the server
 // cannot read an earlier form.
 func Run(p backup.Place) error {
-	if err := beginTasks(p); err != nil {
+	m, err := at(p)
+	if err != nil {
 		return err
 	}
-	return run(p, (*migration).parts)
+	if err := m.begin(); err != nil {
+		return err
+	}
+	return m.run(m.parts())
 }
 
 // Organizations converts only which organizations this computer has joined, for the commands
 // that read nothing else.
 func Organizations(p backup.Place) error {
-	return run(p, func(m *migration) []part { return []part{m.organizations()} })
-}
-
-func run(p backup.Place, of func(*migration) []part) error {
 	m, err := at(p)
 	if err != nil {
 		return err
 	}
-	due, err := m.due(of(m))
+	return m.run([]part{m.organizations()})
+}
+
+func (m *migration) run(parts []part) error {
+	due, err := m.due(parts)
 	if err != nil || len(due) == 0 {
 		return err
 	}
@@ -130,7 +136,7 @@ type part struct {
 
 func (m *migration) parts() []part {
 	return []part{
-		{"the chats and the workspaces", func() (bool, error) { return isBehind(m.Config) }, m.convertFolder},
+		{"the chats and the workspaces", m.hasEarlierFolder, m.convertFolder},
 		{"the tasks", m.hasEarlierTasks, m.convertData},
 		// These are of the env file or beside it, which can be another one at each start. The
 		// keys are first, because they say which account the agents use.
@@ -162,6 +168,57 @@ func (m *migration) due(parts []part) ([]part, error) {
 		}
 	}
 	return due, nil
+}
+
+// begin says of each folder that holds nothing yet that it has the present form. Nothing in
+// it has to change, so another Wallfacer that uses the rest is no obstacle: one can be started
+// beside it with tasks of its own.
+func (m *migration) begin() error {
+	if _, err := os.Stat(m.Config); errors.Is(err, fs.ErrNotExist) {
+		return nil // nobody has used Wallfacer here
+	}
+	if isNew, err := m.isNew(); err != nil {
+		return err
+	} else if isNew {
+		if err := setNumber(m.Config); err != nil {
+			return err
+		}
+	}
+	if isNew, err := isEmpty(m.Data); err != nil || !isNew {
+		return err
+	}
+	if err := os.MkdirAll(m.Data, 0o755); err != nil {
+		return err
+	}
+	return setNumber(m.Data)
+}
+
+func (m *migration) hasEarlierFolder() (bool, error) {
+	if isNew, err := m.isNew(); err != nil || isNew {
+		return false, err
+	}
+	return isBehind(m.Config)
+}
+
+// isNew reports whether nobody has worked with the folder yet. The settings are converted by
+// themselves, and a person can write them before the first start.
+func (m *migration) isNew() (bool, error) {
+	if noTasks, err := isEmpty(m.Data); err != nil || !noTasks {
+		return false, err
+	}
+	return isEmpty(m.Config, m.EnvFile, m.Data)
+}
+
+// isEmpty reports whether nothing is in a folder besides some paths, or it is not there. A
+// server says that it has the folder before anything is converted, and that is no content.
+func isEmpty(dir string, besides ...string) (bool, error) {
+	entries, err := os.ReadDir(dir)
+	if errors.Is(err, fs.ErrNotExist) {
+		return true, nil
+	}
+	return !slices.ContainsFunc(entries, func(e fs.DirEntry) bool {
+		return e.Name() != running.Name && e.Name() != folderlock.Name && !slices.Contains(besides, filepath.Join(dir, e.Name()))
+	}), err
 }
 
 func isBehind(dir string) (bool, error) {

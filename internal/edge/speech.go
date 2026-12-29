@@ -39,6 +39,8 @@ var dictationFailures = map[speech.Problem]failure.Failure{
 		"The program whisper-cli was not found. Check its path in Settings › Recording."),
 	speech.NoModel: failure.New(http.StatusConflict, "dictation_no_model",
 		"The transcription model is missing. Choose one in Settings › Recording."),
+	speech.NoAddress: failure.New(http.StatusConflict, "dictation_no_address",
+		"The transcription service has no URL. Enter it in Settings › Recording."),
 	speech.Unreachable: failure.New(http.StatusBadGateway, "dictation_unreachable",
 		"The transcription service is not responding. Try again later."),
 	speech.Refused: failure.New(http.StatusUnprocessableEntity, "dictation_refused",

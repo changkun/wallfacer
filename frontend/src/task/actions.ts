@@ -25,10 +25,10 @@ import { landedIn, takenBackBy } from './takeBack';
 
 export type TaskAction =
   | 'plan' | 'edit' | 'start' | 'resume' | 'test' | 'review' | 'done' | 'land' | 'sync' | 'retry' | 'archive' | 'unarchive' | 'cancel' | 'delete'
-  | 'restore' | 'take-out' | 'take-back' | 'hand-over' | 'top';
+  | 'restore' | 'unqueue' | 'take-out' | 'take-back' | 'hand-over' | 'top';
 
 /** What the person has said about an action before it is done. */
-type Said = Excused<{ message?: string; criteria?: string; pull_request?: boolean }>;
+type Said = Excused<{ message?: string; criteria?: string; pull_request?: boolean; commit_changes?: boolean }>;
 
 export const TASK_ACTIONS: Record<TaskAction, { label: string; icon: IconName; title: string; danger?: boolean }> = {
   plan: { label: 'Plan', icon: 'plan', title: 'Edit the prompt in a chat' },
@@ -45,6 +45,7 @@ export const TASK_ACTIONS: Record<TaskAction, { label: string; icon: IconName; t
   unarchive: { label: 'Unarchive', icon: 'restore', title: 'Move it back to the board' },
   restore: { label: 'Restore', icon: 'restore', title: 'Restore it from the trash' },
   top: { label: 'Move to top', icon: 'up', title: 'Move it to the top of the backlog' },
+  unqueue: { label: 'Remove from queue', icon: 'back', title: 'Do not start it yet' },
   'take-out': { label: 'Remove from queue', icon: 'back', title: 'Do not merge it yet' },
   'take-back': { label: 'Revert', icon: 'back', title: 'Undo its changes with a new task' },
   'hand-over': { label: 'Hand over…', icon: 'team', title: 'Assign it to a teammate' },
@@ -52,7 +53,7 @@ export const TASK_ACTIONS: Record<TaskAction, { label: string; icon: IconName; t
   delete: { label: 'Delete', icon: 'trash', title: 'Move it to the trash', danger: true },
 };
 
-type State = Pick<TaskRecord, 'status' | 'archived' | 'kind' | 'session_id' | 'worktree_paths' | 'deleted_at' | 'failure_category' | 'landing' | 'commit_hashes' | 'merges' | 'shared'>;
+type State = Pick<TaskRecord, 'status' | 'archived' | 'kind' | 'session_id' | 'worktree_paths' | 'deleted_at' | 'failure_category' | 'landing' | 'commit_hashes' | 'merges' | 'shared' | 'queued_at'>;
 
 /** Whether an agent has a working copy for the task, with changes that are nowhere else. */
 export const hasWork = (task: Pick<Task, 'worktree_paths'>) => Object.keys(task.worktree_paths ?? {}).length > 0;
@@ -77,7 +78,7 @@ export function actionsFor(task: State): TaskAction[] {
   const undo = landedIn(task).length > 0 && 'take-back';
   const team = !!task.shared && 'hand-over';
   const offered: Record<TaskStatus, (TaskAction | false)[]> = {
-    backlog: ['start', 'plan', 'edit', 'top', team, 'delete'],
+    backlog: [task.queued_at ? 'unqueue' : 'start', 'plan', 'edit', 'top', team, 'delete'],
     in_progress: [team, 'cancel', 'delete'],
     committing: [canLeave(task) && 'take-out'],
     waiting: [!waitsForHost(task) && 'done', !waitsForHost(task) && 'land', resume, 'test', !!task.session_id && 'review', copy && 'sync', team, 'cancel', 'delete'],
@@ -106,7 +107,7 @@ export function mainActionFor(task: State): TaskAction | null {
   if (task.deleted_at) return 'restore';
   if (task.archived || task.kind === 'routine' || task.shared?.left) return null;
   switch (task.status) {
-    case 'backlog': return 'start';
+    case 'backlog': return task.queued_at ? null : 'start';
     case 'waiting': return isCutOff(task) && task.session_id ? 'resume' : waitsForHost(task) ? null : 'done';
     case 'failed': return task.session_id ? 'resume' : 'retry';
     default: return null;
@@ -190,7 +191,7 @@ export function useTaskActions() {
   }
 
   /** Accepts the work, or shows what the person looks at before it is accepted. */
-  async function accept(task: Task, body: Excused<{ message?: string; pull_request?: boolean }>): Promise<void> {
+  async function accept(task: Task, body: Excused<{ message?: string; pull_request?: boolean; commit_changes?: boolean }>): Promise<void> {
     await orAnyway(async (b) => {
       try {
         await call('POST /tasks/{id}/done', { id: task.id, body: b });
@@ -213,7 +214,7 @@ export function useTaskActions() {
         return undefined;
       case 'restore': return shown(task, { deleted: false });
       case 'start': return shown(task, { status: 'in_progress' });
-      case 'retry': return shown(task, { status: 'backlog' });
+      case 'retry': case 'unqueue': return shown(task, { status: 'backlog' });
       case 'cancel': return shown(task, { status: 'cancelled' });
       case 'archive': return shown(task, { archived: true });
       case 'unarchive': return shown(task, { archived: false });

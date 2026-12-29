@@ -114,12 +114,8 @@ func (b *Board) dispatchSpecs(ctx context.Context, folders, paths []string, run 
 	dispatched := make([]specTask, len(tasks))
 	for i, task := range tasks {
 		dispatched[i] = specTask{SpecPath: task.SpecSourcePath, TaskID: task.ID.String()}
-		if run && task.Status == store.TaskStatusBacklog {
-			why := &refusal{failure: failParallelLimit}
-			if err != nil {
-				why = &refusal{failure: failSpecTaskNotStarted, cause: err}
-			}
-			refused = append(refused, newSpecError(task.SpecSourcePath, why))
+		if run && task.Status == store.TaskStatusBacklog && task.QueuedAt == nil {
+			refused = append(refused, newSpecError(task.SpecSourcePath, &refusal{failure: failSpecTaskNotStarted, cause: err}))
 		}
 	}
 	return dispatchResponse{Dispatched: dispatched, Errors: refused}, nil

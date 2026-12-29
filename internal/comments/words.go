@@ -165,6 +165,11 @@ Renamed it everywhere.
 
 The person reads this beside the lines that the comment is about, so leave it out of the rest of your answer.`
 
+// HowToAnswerInTask is the same for an agent whose work the person gets later.
+const HowToAnswerInTask = HowToAnswer + `
+
+Those lines stay as they are in the person's files until your work is merged. So write what you changed, as in "Changed it to …", and not what a line says now.`
+
 var (
 	answerMark = regexp.MustCompile(`(?i)^\s*--- comment (\d+)\s*:?\s*$`)
 	otherMark  = regexp.MustCompile(`^\s*--- \w`)

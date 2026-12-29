@@ -74,8 +74,7 @@ func dayText(events []calendar.PlannedEvent, work handler.Day, now time.Time) st
 	if n := len(events); n > 0 {
 		part := counted(n, "event", "events")
 		if i := slices.IndexFunc(events, func(e calendar.PlannedEvent) bool { return !e.AllDay && !e.Start.Before(now) }); i >= 0 {
-			next := events[i].Start.Local().Format("15:04")
-			part += map[bool]string{true: " at ", false: ", the next at "}[n == 1] + next
+			part += map[bool]string{true: " at ", false: ", the next at "}[n == 1] + events[i].Clock()
 		}
 		parts = append(parts, part)
 	}
