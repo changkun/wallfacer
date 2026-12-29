@@ -11,7 +11,7 @@ import { BOARD, taskLink } from '../lib/links';
 import { useNow } from '../lib/useNow';
 import { useOpenWorkspaceStore } from '../stores/openWorkspace';
 import StateGlyph from '../ui/StateGlyph.vue';
-import { mainActionFor, useTaskActions } from './actions';
+import { useTaskActions } from './actions';
 import { taskName } from './dependencies';
 import { listsWork, reasonOf, useWorkNow } from './now';
 
@@ -27,7 +27,7 @@ listsWork();
 const row = (task: Task) => ({ task, name: taskName(task), glyph: TASK_STATUS[task.status].glyph });
 function waiting(task: Task) {
   const { text, title } = reasonOf(task, now.value, workspace.state?.workspace.turns_alone ?? 0);
-  const step = mainActionFor(task);
+  const step = actions.main(task);
   return { ...row(task), why: `${text} · ${ago(task.updated_at, now.value)}`, title, step: step && { id: step, ...actions.named(task, step) } };
 }
 const running = (task: Task) => ({ ...row(task), why: '', title: undefined, step: null, time: elapsed(task.started_at ?? task.updated_at, null, now.value) });

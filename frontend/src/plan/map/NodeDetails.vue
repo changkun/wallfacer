@@ -8,7 +8,7 @@ import { nextRun, timesText, useRoutineActions } from '../../routines/schedule';
 import { useRulesStore } from '../../rules/rules';
 import type { Spec } from '../../stores/specs';
 import { useTaskStore } from '../../stores/tasks';
-import { mainActionFor, useTaskActions, type TaskAction } from '../../task/actions';
+import { useTaskActions, type TaskAction } from '../../task/actions';
 import { loadPulls } from '../../task/pull';
 import AppIcon from '../../ui/AppIcon.vue';
 import AppMenu from '../../ui/AppMenu.vue';
@@ -42,7 +42,7 @@ const task = computed<TaskRecord | null>(() => (props.node.kind === 'task' ? tas
 if (props.node.kind === 'task') tasks.load(props.node.ref).catch(() => { /* Then nothing is offered for it. */ });
 const taskActions = useTaskActions();
 const main = computed(() => {
-  const id = task.value && mainActionFor(task.value);
+  const id = task.value && taskActions.main(task.value);
   return id && { id, ...taskActions.named(task.value!, id) };
 });
 const rest = computed(() => (task.value ? taskActions.menu(task.value, taskActions.offered(task.value).filter((a) => a !== main.value?.id)) : []));

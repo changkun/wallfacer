@@ -1,9 +1,9 @@
 import { beforeEach, describe, expect, it } from 'vitest';
 import { aChat, message, serveChats } from '../../tests/chat';
 import { settingsWith } from '../../tests/models';
-import { control, field, press, settle, show, stores, textsIn } from '../../tests/page';
+import { control, field, openWorkspace, press, settle, show, stores, textsIn } from '../../tests/page';
 import type { Task } from '../api/types';
-import { aTask } from '../../tests/task';
+import { aTask, toTask } from '../../tests/task';
 import { useConfigStore } from '../stores/config';
 import { useTaskStore } from '../stores/tasks';
 import ChatPage from './ChatPage.vue';
@@ -48,6 +48,15 @@ describe('a new chat', () => {
     await press('Resume “Hours”');
     expect(server.calls.map((c) => c.call)).toContain('POST /tasks/f/resume');
     expect(router.currentRoute.value.fullPath).toBe('/chat');
+  });
+
+  it('has no step at the row of a task that is paused, which says so', async () => {
+    openWorkspace();
+    serveChats([]);
+    useTaskStore().replace([aTask({ id: 'p', title: 'Export', status: 'waiting', session_id: 's', alone: 5, inbox: [toTask('m1', 'Is it Find now?', { from: { kind: 'task', task: 't2' }, asks: true })] })]);
+    await show(ChatPage, { pinia, at: '/chat' });
+    expect(listed('Waiting')).toEqual([expect.stringMatching(/^Export Paused after 5 turns · /)]);
+    expect(() => control(/“Export”$/)).toThrow();
   });
 
   it('shows at most four of a kind, and a way to the others', async () => {

@@ -12,7 +12,7 @@ import { plainText } from '../lib/plainText';
 import { whenText } from '../routines/schedule';
 import { useRulesStore } from '../rules/rules';
 import { useTaskStore } from '../stores/tasks';
-import { STEPS, actionsFor, useTaskActions } from '../task/actions';
+import { STEPS, useTaskActions } from '../task/actions';
 import { taskName } from '../task/dependencies';
 import { excerpt, find, type PaletteAction, type PaletteRow, type PaletteSource } from './palette';
 import type { FoundTask } from './useServerSearch';
@@ -53,7 +53,7 @@ export function usePaletteTasks(foundByServer: Ref<FoundTask[]>, now: number) {
   }
 
   function more(task: Task): PaletteAction[] {
-    const steps = actionsFor(task).filter((id) => STEPS.has(id) || id === 'sync')
+    const steps = actions.offered(task).filter((id) => STEPS.has(id) || id === 'sync')
       .map((id) => {
         const { label, icon, title } = actions.named(task, id);
         return { id, label, icon, hint: title, run: () => actions.run(task, id) };

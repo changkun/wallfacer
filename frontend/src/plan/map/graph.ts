@@ -3,8 +3,8 @@
 import type { Graph as Answer, GraphEdge, GraphNode, Task } from '../../api/types';
 import { TASK_STATUS, type Glyph } from '../../lib/labels';
 import { SPEC_STATUS } from '../specStatus';
-import { actionsFor, mainActionFor, type TaskAction } from '../../task/actions';
-import { leavesOpen } from '../../task/notes';
+import type { useTaskActions } from '../../task/actions';
+import { needsPerson } from '../../task/now';
 import { SPEC_ACTIONS } from './specActions';
 
 export interface Graph {
@@ -17,8 +17,7 @@ export interface Graph {
 }
 
 type Find = (id: string) => Task | null | undefined;
-/** What an action is called for a task. */
-type Named = (task: Task, what: TaskAction) => { label: string };
+type Actions = Pick<ReturnType<typeof useTaskActions>, 'main' | 'offered' | 'named'>;
 
 /** The answer of the server, with a name for every node and routines told apart from tasks. */
 export function graphOf(answer: Answer, find: Find): Graph {
@@ -81,21 +80,22 @@ export function around(graph: Graph, id: string) {
 }
 
 /** What a person can do to move the node forward, in a few words, or null. */
-export function nextStep(node: GraphNode, graph: Graph, find: Find, named: Named): string | null {
+export function nextStep(node: GraphNode, graph: Graph, find: Find, actions: Actions): string | null {
   if (node.kind === 'spec') {
     const step = (['dispatch', 'validate'] as const).find((a) => node.available_actions?.includes(a));
     return step ? SPEC_ACTIONS[step].label : null;
   }
   const task = find(node.ref);
   if (!task || (task.status === 'backlog' && graph.blocked.has(node.id))) return null;
-  const action = leavesOpen(task) ? actionsFor(task)[0] : mainActionFor(task);
-  return action && named(task, action).label;
+  // Work that leaves something open has no main step, and is still for the person.
+  const action = actions.main(task) ?? (needsPerson(task) ? actions.offered(task)[0] : null);
+  return action && actions.named(task, action).label;
 }
 
 /** What a person can go on with, tasks first. */
-export function nextSteps(graph: Graph, find: Find, named: Named): { node: GraphNode; note: string }[] {
+export function nextSteps(graph: Graph, find: Find, actions: Actions): { node: GraphNode; note: string }[] {
   return graph.nodes.flatMap((node) => {
-    const note = nextStep(node, graph, find, named);
+    const note = nextStep(node, graph, find, actions);
     return note ? [{ node, note }] : [];
   }).sort((a, b) => Number(a.node.kind === 'spec') - Number(b.node.kind === 'spec'));
 }

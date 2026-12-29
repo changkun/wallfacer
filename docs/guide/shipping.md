@@ -112,7 +112,7 @@ A pull request that belongs to no task opens on a page with its description and 
 
 In a workspace that does not use pull requests, you can still have one for a single task. Press **Create pull request** in the task when it waits for you, in place of **Merge**. Wallfacer pushes the branch of the task and opens the pull request, and the task is done when that is merged. Later changes go into the same one.
 
-If you close it on GitHub, **Merge** merges the work the way your workspace does.
+If you close it on GitHub, **Retry merge** merges the work the way your workspace does.
 
 ## When the branch fails
 

@@ -33,8 +33,6 @@ export interface Note {
   names?: string[];
   /** It is about the requirements without proof, which a card counts. */
   proof?: boolean;
-  /** Its agent has not come to an end with the work, so there is nothing to accept yet. */
-  unfinished?: boolean;
 }
 
 export interface Around {
@@ -120,12 +118,19 @@ export function questionOf(task: Judged & Pick<Task, 'landing' | 'held_hooks' | 
 }
 
 /**
- * Whether the work that waits for the person leaves something open: a hook or a review has not
- * passed it or could not run, a requirement has no proof, or its agent asks something. To
- * accept it is not the next step then.
+ * Whether a person has to settle something before they accept the work that waits for them: its
+ * merge was stopped, its agent was ended in the middle or has had its turns, a hook or a review
+ * has not passed it or could not run, a requirement has no proof, or its agent asks something.
+ * To accept it is not the next step then, on its card and on its page alike. What its pull
+ * request says does not count: that is about the work that is there already, and to accept what
+ * waits is what brings it up to date.
  */
-export const leavesOpen = (task: Judged & Pick<Task, 'hooks' | 'landing' | 'held_hooks' | 'evidence' | 'result'>): boolean => isRefused(task)
-  || (task.status === 'waiting' && !waitsForHost(task) && (ended(task, 'impossible') || !!task.evidence?.nothing || !!task.evidence?.not_checked || !!questionOf(task)));
+export function leavesOpen(task: Judged & Pick<Task, 'hooks' | 'landing' | 'held_hooks' | 'evidence' | 'result' | 'inbox' | 'alone'>, turnsAlone: number): boolean {
+  if (task.status !== 'waiting' || waitsForHost(task)) return false;
+  const { landing, evidence } = task;
+  return !!landing?.stop || isCutOff(task) || !!pause(task, turnsAlone) || ended(task, 'failed') || ended(task, 'impossible')
+    || !!evidence?.nothing || !!evidence?.not_checked || !!questionOf(task);
+}
 
 /**
  * The commands and agents of the workspace that have not passed the work, with what a review has
@@ -179,7 +184,7 @@ function awaits({ asked }: Task): Note | null {
 
 function paused(task: Task, turnsAlone: number): Note | null {
   const text = pause(task, turnsAlone);
-  return text ? { text, tone: 'warn', title: 'Reply to continue', unfinished: true } : null;
+  return text ? { text, tone: 'warn', title: 'Reply to continue' } : null;
 }
 
 /** What somebody of the organization has written, and the person has not seen. */
@@ -210,7 +215,7 @@ export function notesOf(task: Task, { now, dependencies, way = 'merge', takenBac
     case 'waiting':
       if (task.held_hooks) notes.push(toAllow(task));
       else if (task.landing?.stop) notes.push({ text: LANDING_PROBLEM[task.landing.stop.problem] ?? LANDING_PROBLEM.other, tone: 'err', title: task.landing.stop.text });
-      if (isCutOff(task)) notes.push({ text: labelOf(FAILURE, task.failure_category, FAILURE.unknown), tone: 'warn', unfinished: true });
+      if (isCutOff(task)) notes.push({ text: labelOf(FAILURE, task.failure_category, FAILURE.unknown), tone: 'warn' });
       if (waitsForHost(task) && !pull) notes.push({ text: `Waiting for ${openPulls(task).join(' and ') || 'pull request'}`, tone: 'neutral' });
       if (look.length && !waitsForHost(task)) notes.push({ text: `${plural(look.length, 'file')} to review`, tone: 'warn', title: look.map((f) => f.path).join(', ') });
       notes.push(hooked(task), unchecked(task), awaits(task), paused(task, turnsAlone));

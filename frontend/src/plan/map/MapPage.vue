@@ -51,8 +51,8 @@ const showAllStates = () => hide(new Set());
 const shown = computed(() => narrowed(graph.value, words.value, hidden.value));
 const hiddenNodes = computed(() => states.value.filter((s) => hidden.value.has(s.status)));
 
-const { named } = useTaskActions();
-const next = computed(() => nextSteps(graph.value, tasks.find, named));
+const taskActions = useTaskActions();
+const next = computed(() => nextSteps(graph.value, tasks.find, taskActions));
 const ready = computed(() => new Set(next.value.map((n) => n.node.id)));
 const critical = computed(() => graph.value.critical.flatMap((id) => {
   const node = graph.value.nodes.find((n) => n.id === id);
