@@ -253,7 +253,7 @@ missing without harm.
 
 | Belongs to | What |
 |---|---|
-| The organization | Workspaces, tasks, routines, chats, comments, messages, limits, agents and fleets |
+| The organization | Workspaces, tasks, routines, chats, comments, messages, limits, agents and workflows |
 | The person | Name, sessions, appearance, language |
 | The edge | Folders, credentials, processes, settings of the machine |
 

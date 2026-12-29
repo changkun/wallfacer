@@ -6,6 +6,7 @@ import { useRouter } from 'vue-router';
 import { useChatStore } from '../chat/chats';
 import { taskLink } from '../lib/links';
 import { basename } from '../lib/paths';
+import { isOver } from '../lib/taskStatus';
 import { useSpecStore } from '../stores/specs';
 import { useTaskStore } from '../stores/tasks';
 import AtFoot from '../ui/AtFoot.vue';
@@ -41,7 +42,7 @@ const unreadable = computed(() => specs.loaded && !spec.value && /^---\r?\n/.tes
 const linked = computed(() => spec.value?.spec.dispatched_task_id ?? '');
 const task = computed(() => (linked.value ? tasks.find(linked.value) : null));
 watch(linked, (id) => { if (id && tasks.find(id) === undefined) tasks.load(id).catch(() => { /* It stays unknown. */ }); }, { immediate: true });
-const unfinished = computed(() => !!task.value && !['done', 'cancelled'].includes(task.value.status));
+const unfinished = computed(() => !!task.value && !isOver(task.value));
 
 const stale = computed(() => (spec.value ? specs.staleOf(spec.value) : undefined));
 const waitsFor = computed(() => (spec.value?.blocked_by ?? []).map((path) => {

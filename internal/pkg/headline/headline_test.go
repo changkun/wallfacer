@@ -50,6 +50,19 @@ func TestTitle_Long(t *testing.T) {
 	}
 }
 
+func TestName(t *testing.T) {
+	for _, tt := range []struct{ title, text, want string }{
+		{"Parser", "Write a parser.", "Parser"},
+		{"", "## Write a parser", "Write a parser"},
+		{"", "| a | b |\n| - | - |", "| a | b |"},
+		{"", " \n", ""},
+	} {
+		if got := headline.Name(tt.title, tt.text); got != tt.want {
+			t.Errorf("Name(%q, %q) = %q, want %q", tt.title, tt.text, got, tt.want)
+		}
+	}
+}
+
 func TestSentence(t *testing.T) {
 	t.Parallel()
 	for text, want := range map[string]string{

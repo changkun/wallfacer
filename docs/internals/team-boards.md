@@ -50,7 +50,7 @@ The routes are there twice, under `/api/o/{org}/boards` for a browser and under 
 
 A workspace names its board (`team_board` in `workspaces.json`), which is one of the [organization that it belongs to](auth-and-identity.md#the-organizations-of-a-computer). While it is open it has a `desk.Desk`, and `Board.followTeam` calls `Desk.Sync` after each change of its tasks, after each notice of the server, and once a minute.
 
-**The tasks of others are not in the store.** The store has what this computer works on. The automation cannot start what is not there, and every other part of the program goes on without knowing of teams. The page gets the others by the event `team` of the stream of the workspace, and lays both together (`frontend/src/board/`). To the server, a request of the page goes through the computer (`Board.passToTeam`), which has the token.
+**The tasks of others are not in the store.** The store has what this computer works on. The automation cannot start what is not there, and every other part of the program goes on without knowing of teams. The page gets the others by the event `team` of the stream of the workspace, and lays both together (`frontend/src/board/`). To the server, a request of the page goes through the computer (`Board.askTeam`), which has the token.
 
 `Sync` compares and does not replay. It gives the same result however long there was no network, and may be broken off anywhere:
 

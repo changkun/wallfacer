@@ -21,7 +21,6 @@ import (
 	"latere.ai/x/wallfacer/internal/logger"
 	"latere.ai/x/wallfacer/internal/pkg/jsonopt"
 	"latere.ai/x/wallfacer/internal/pkg/livelog"
-	"latere.ai/x/wallfacer/internal/store"
 )
 
 var (
@@ -55,7 +54,7 @@ func (b *Board) StreamLogs(w http.ResponseWriter, r *http.Request, id uuid.UUID)
 		fail(w, r, failTaskNotFound, nil)
 		return
 	}
-	running := task.Status == store.TaskStatusInProgress || task.Status == store.TaskStatusCommitting
+	running := task.Status.IsAtWork()
 	q, wrong := readLogQuery(r.URL.Query(), task.TestRunStartTurn, running)
 	if wrong != "" {
 		failWith(w, r, failTaskLogQuery, nil, map[string]any{"field": wrong})

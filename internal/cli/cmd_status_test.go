@@ -15,30 +15,6 @@ import (
 	"latere.ai/x/pkg/httpjson"
 )
 
-// TestTruncate validates string truncation including multi-byte rune handling
-// and the ellipsis suffix behavior.
-func TestTruncate(t *testing.T) {
-	tests := []struct {
-		input string
-		n     int
-		want  string
-	}{
-		{"hello", 10, "hello"},
-		{"hello world", 5, "hello…"},
-		{"", 5, ""},
-		{"exact", 5, "exact"},
-		{"toolong", 4, "tool…"},
-		{"αβγδε", 3, "αβγ…"}, // multi-byte rune handling
-		{"αβγ", 3, "αβγ"},    // exact rune count, no ellipsis
-	}
-	for _, tc := range tests {
-		got := truncate(tc.input, tc.n)
-		if got != tc.want {
-			t.Errorf("truncate(%q, %d) = %q, want %q", tc.input, tc.n, got, tc.want)
-		}
-	}
-}
-
 // TestStatusLabel validates that known statuses return their display names and
 // unknown statuses get auto-capitalized.
 func TestStatusLabel(t *testing.T) {
@@ -130,13 +106,13 @@ func TestRunStatus(t *testing.T) {
 			t.Errorf("unexpected include_archived=%q", r.URL.Query().Get("include_archived"))
 		}
 		w.Header().Set("Content-Type", "application/json")
-		_, _ = w.Write([]byte(`[{"id":"11111111-1111-1111-1111-111111111111","title":"A","status":"done","turns":1,"usage":{"cost_usd":0.1}}]`))
+		_, _ = w.Write([]byte(`[{"id":"11111111-1111-1111-1111-111111111111","prompt":"## Add a **parser**\n\nIt reads.","status":"done","turns":1,"usage":{"cost_usd":0.1}}]`))
 	})
 
 	output := captureStdout(func() {
 		RunStatus("", []string{"--addr", ts.URL})
 	})
-	if !bytes.Contains([]byte(output), []byte("Done")) || !bytes.Contains([]byte(output), []byte("11111111")) {
+	if !bytes.Contains([]byte(output), []byte("Done")) || !bytes.Contains([]byte(output), []byte("11111111  Add a parser ")) {
 		t.Fatalf("expected board output, got: %s", output)
 	}
 	if strings.Contains(output, "\x1b") {

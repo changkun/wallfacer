@@ -106,7 +106,6 @@ import type {
   PullReadingAnswer,
   PullReviews,
   PullToReview,
-  RebuildIndexResponse,
   RecordPage,
   ReleaseResult,
   ReleasedHooks,
@@ -1618,10 +1617,6 @@ export interface Routes {
   /** Oversight summary for a task. ?phase=impl (default) or ?phase=test selects the implementation- or test-agent summary. */
   'GET /tasks/{id}/oversight': {
     answer: OversightResponse;
-  };
-  /** Rebuild the in-memory search index from disk; returns the number of repaired entries. */
-  'POST /rebuild-index': {
-    answer: RebuildIndexResponse;
   };
   /** List one level of a workspace directory. */
   'GET /explorer/tree': {

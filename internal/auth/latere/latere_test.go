@@ -147,7 +147,7 @@ func TestOptionalAuth_SaysWhatTheCallerIs(t *testing.T) {
 	}{
 		"a person":                       {nil, auth.Identity{Sub: "user-abc", OrgID: "org-1"}},
 		"an owner of the organization":   {map[string]any{"roles": []string{"owner"}}, auth.Identity{Sub: "user-abc", OrgID: "org-1"}},
-		"an administrator":               {map[string]any{"roles": []string{"platform_admin", "member"}}, auth.Identity{Sub: "user-abc", OrgID: "org-1", Administrator: true}},
+		"an administrator":               {map[string]any{"roles": []string{"platform_admin", "member"}}, auth.Identity{Sub: "user-abc", OrgID: "org-1"}},
 		"a program with its own account": {map[string]any{"principal_type": "service"}, auth.Identity{Sub: "user-abc", OrgID: "org-1", Service: true}},
 	} {
 		t.Run(name, func(t *testing.T) {
@@ -333,7 +333,7 @@ func TestAuth_ValidToken200(t *testing.T) {
 
 	capt := &claimsCapture{}
 	h := latere.Auth(v, refuse, capt.handler())
-	r := httptest.NewRequest(http.MethodGet, "/api/admin/rebuild-index", nil)
+	r := httptest.NewRequest(http.MethodGet, "/api/tasks", nil)
 	r.Header.Set("Authorization", "Bearer "+tok)
 	w := httptest.NewRecorder()
 	h.ServeHTTP(w, r)
@@ -352,7 +352,7 @@ func TestAuth_MissingTokenReturns401(t *testing.T) {
 	v := latere.BuildValidator(oidc.Config{AuthURL: srv.URL, ClientID: "my-client"}, srv.URL, "https://auth.latere.ai", "")
 
 	h := latere.Auth(v, refuse, (&claimsCapture{}).handler())
-	r := httptest.NewRequest(http.MethodGet, "/api/admin/rebuild-index", nil)
+	r := httptest.NewRequest(http.MethodGet, "/api/tasks", nil)
 	w := httptest.NewRecorder()
 	h.ServeHTTP(w, r)
 
@@ -369,7 +369,7 @@ func TestAuth_ExpiredTokenReturns401(t *testing.T) {
 	tok := signToken(t, key, defaultHeader(key), defaultPayload(time.Now().Add(-time.Hour)))
 
 	h := latere.Auth(v, refuse, (&claimsCapture{}).handler())
-	r := httptest.NewRequest(http.MethodGet, "/api/admin/rebuild-index", nil)
+	r := httptest.NewRequest(http.MethodGet, "/api/tasks", nil)
 	r.Header.Set("Authorization", "Bearer "+tok)
 	w := httptest.NewRecorder()
 	h.ServeHTTP(w, r)
@@ -389,7 +389,7 @@ func TestAuth_AudienceMismatchReturns401(t *testing.T) {
 	tok := signToken(t, key, defaultHeader(key), payload)
 
 	h := latere.Auth(v, refuse, (&claimsCapture{}).handler())
-	r := httptest.NewRequest(http.MethodGet, "/api/admin/rebuild-index", nil)
+	r := httptest.NewRequest(http.MethodGet, "/api/tasks", nil)
 	r.Header.Set("Authorization", "Bearer "+tok)
 	w := httptest.NewRecorder()
 	h.ServeHTTP(w, r)
@@ -402,7 +402,7 @@ func TestAuth_AudienceMismatchReturns401(t *testing.T) {
 func TestAuth_NilValidatorIsIdentity(t *testing.T) {
 	capt := &claimsCapture{}
 	h := latere.Auth(nil, refuse, capt.handler())
-	r := httptest.NewRequest(http.MethodGet, "/api/admin/rebuild-index", nil)
+	r := httptest.NewRequest(http.MethodGet, "/api/tasks", nil)
 	w := httptest.NewRecorder()
 	h.ServeHTTP(w, r)
 	if w.Code != http.StatusOK || capt.ok {

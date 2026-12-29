@@ -8,7 +8,7 @@ export function included(repository: Repository, commit: string) {
   return from < 0 ? [] : repository.waiting.slice(from);
 }
 
-const commitsOf = (changes: Repository['waiting']) => changes.reduce((n, c) => n + c.commits, 0);
+export const commitsOf = (changes: Repository['waiting']) => changes.reduce((n, c) => n + c.commits, 0);
 
 /** How many commits a release of that commit has. The page has only the newest of a long list. */
 export const commitsIn = (repository: Repository, commit: string) => commitsOf(included(repository, commit)) + repository.waiting_total - commitsOf(repository.waiting);

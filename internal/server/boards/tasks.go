@@ -15,6 +15,7 @@ import (
 
 	"github.com/google/uuid"
 
+	"latere.ai/x/wallfacer/internal/pkg/headline"
 	"latere.ai/x/wallfacer/internal/pkg/jsonopt"
 	"latere.ai/x/wallfacer/internal/teamboard"
 )
@@ -88,7 +89,7 @@ func (k task) seenBy(c Caller) teamboard.Task {
 		}
 	}
 	v := teamboard.Task{
-		ID: k.ID, Title: cmp.Or(k.Title, firstLine(k.Text)), Reporter: k.Reporter, Owner: k.Owner, Carried: carried, Asked: k.Asked, AskedBy: k.AskedBy,
+		ID: k.ID, Title: headline.Name(k.Title, k.Text), Reporter: k.Reporter, Owner: k.Owner, Carried: carried, Asked: k.Asked, AskedBy: k.AskedBy,
 		Project: k.Project, Tags: k.Tags, Needs: k.Needs,
 		Status: k.Status, Since: k.Since, NeedsPerson: k.NeedsPerson, Pulls: k.Pulls,
 		Position: k.Position, Version: k.Version, ChangedBy: k.ChangedBy, Messages: int(k.Messages), LastBy: k.LastBy,
@@ -101,18 +102,6 @@ func (k task) seenBy(c Caller) teamboard.Task {
 		v.Leaves = k.Leaves
 	}
 	return v
-}
-
-// longestLine is how much of its text stands for the title of a task without one.
-const longestLine = 80
-
-func firstLine(text string) string {
-	line, _, _ := strings.Cut(strings.TrimSpace(text), "\n")
-	line = strings.TrimSpace(strings.TrimLeft(line, "#"))
-	if letters := []rune(line); len(letters) > longestLine {
-		return strings.TrimSpace(string(letters[:longestLine-1])) + "…"
-	}
-	return line
 }
 
 // onTask changes a task of a board that the caller sees.

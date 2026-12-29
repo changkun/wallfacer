@@ -66,10 +66,7 @@ async function save() {
 }
 const lost = props.routine ? 'Your changes to this routine will be lost.' : 'This new routine will be lost.';
 useUnsaved(() => changed.value, lost);
-const mayLeave = () => !changed.value || dialog.confirm({
-  title: 'Discard changes?', message: lost,
-  confirmLabel: 'Discard', cancelLabel: 'Keep editing', danger: true,
-});
+const mayLeave = () => !changed.value || dialog.discard(lost);
 function useExample() {
   form.value.task.prompt = EXAMPLE;
   fields.value?.focus();

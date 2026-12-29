@@ -19,6 +19,7 @@ import (
 	"testing"
 
 	"latere.ai/x/wallfacer/internal/pkg/gitref"
+	"latere.ai/x/wallfacer/internal/pkg/wholefile"
 )
 
 // New returns a repository on the branch main with one commit, "init", of a
@@ -164,7 +165,8 @@ func Configure(t testing.TB, dir string, settings ...string) {
 		header := "[" + section + "]\n"
 		lines = append(without(lines, header, key), header, "\t"+key+" = \""+escaped.Replace(setting[1])+"\"\n")
 	}
-	must(t, os.WriteFile(file, []byte(strings.Join(lines, "")), 0o644))
+	// At once, as git writes it: a server that the test has started can read the file meanwhile.
+	must(t, wholefile.Write(file, []byte(strings.Join(lines, "")), 0o644))
 }
 
 var escaped = strings.NewReplacer(`\`, `\\`, `"`, `\"`, "\n", `\n`)

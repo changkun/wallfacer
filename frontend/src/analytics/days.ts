@@ -1,5 +1,5 @@
 // Days as the server names them, "2026-12-25": the person's own calendar days.
-// They are taken apart by hand, because Date would read them as days in UTC.
+import { dayNamedBy } from '../lib/days';
 import { date } from '../lib/format';
 
 export interface Bar {
@@ -8,10 +8,7 @@ export interface Bar {
 }
 
 /** "Dec 25" */
-export function dayName(day: string): string {
-  const [year, month, dayOfMonth] = day.split('-').map(Number);
-  return date(new Date(year, month - 1, dayOfMonth).getTime());
-}
+export const dayName = (day: string): string => date(dayNamedBy(day));
 
 // More bars than this are too thin to point at.
 const MOST = 92;

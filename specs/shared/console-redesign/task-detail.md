@@ -105,7 +105,8 @@ the task forward is the one filled button; actions that throw work away stand
 at the end and ask first.
 
 A task that has stopped at a limit offers **Raise the limit** in place of
-Resume. `LimitsDialog.vue` proposes what was spent plus the old limit, saves it
+Resume. *Since then nothing stops at a limit, see [Budgets](../../local/budgets.md), and the
+dialog is gone.* `LimitsDialog.vue` proposes what was spent plus the old limit, saves it
 and goes on in the same session. Changing the task itself is possible in the
 backlog only (`EditTaskDialog.vue`). Both dialogs hang in the frame of the
 console (`TaskDialogs.vue`), so every page can open them.
@@ -143,7 +144,7 @@ Each is plain TypeScript that reads what the server answers and is tested withou
 page. What an agent did is read by `steps/`, from events that are the same for every
 program. The chat uses it too.
 
-While an agent works, the task changes on the live stream and `live.ts` asks
+While an agent works, the task changes on the live stream and `ui/keepFresh.ts` asks
 again for what is on screen. What was loaded stays visible while it is asked for
 again. A part that cannot be loaded says so with a button to try again, and
 leaves the others alone.

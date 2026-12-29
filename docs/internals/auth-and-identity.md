@@ -84,13 +84,11 @@ New tasks and workspaces carry the person and the organization (`created_by`, `o
 
 To switch the organization, the server checks that the person is a member, ends the session, and returns the address of a new sign-in for that organization (`internal/edge/orgs.go`).
 
-One route refuses an anonymous caller although the server belongs to one person: rebuilding the search index needs a platform administrator. It is marked in the tables in `internal/edge/endpoints.go`.
-
 ## GitHub
 
 The connection to GitHub is apart from every sign-in. It belongs to the person at the computer, and `github.Connection` holds it. Only the edge has its routes, and those of the shipping page, which works with it.
 
-- **Connecting** uses GitHub's device flow. `Connect` gets a code, the person enters it on GitHub, and `Status` finds out that they did, as often as GitHub allows it to be asked. The flow needs the client ID of a GitHub App and no secret. The app comes from the settings each time it is needed (`connectGitHub` in `internal/edge/signin.go`), so a change needs no restart. A connection counts only for the app and the server that it was made with.
+- **Connecting** uses GitHub's device flow. `Connect` gets a code, the person enters it on GitHub, and `Status` finds out that they did, as often as GitHub allows it to be asked. The flow needs the client ID of a GitHub App and no secret. The app comes from the settings each time it is needed (`newGitHub` in `internal/edge/signin.go`), so a change needs no restart. A connection counts only for the app and the server that it was made with.
 - **The tokens** are valid for some hours. A request that finds them ended renews them. Each renewal ends the pair before it, so it happens once at a time, and the new pair is kept before it is used. When a second server on the same computer has renewed them, the pair that it kept is read instead.
 - **Where they are kept** is up to `envconfig.Secret`: in the system keyring or in `~/.wallfacer/github.secret`, wherever the person keeps the keys of the model providers. They are not in the settings file, because its values reach the environment of every agent.
 - **Which repository** a folder belongs to follows from its remote. `Connection.Repo` accepts only remotes on the GitHub of the connection.
@@ -171,7 +169,7 @@ Being a member of an organization gives nobody access to code, and a comment or 
 - A thread of comments also has a [key](#the-key-for-comments).
 - A workspace that is shown carries the repositories of all its folders (`SharedWork.Repositories`), or none when one of them has no address at a host. `teamBoard` shows it to its own person and to whoever can read every one of them (`internal/server/board.go`). The addresses are not sent to browsers. A task that has worked in a folder which is not in the workspace any more is not shown.
 - What a person can read is what all their computers in the organization have said. It counts for 24 hours after a computer has disconnected. The server keeps it in memory, so a restart ends that.
-- `SpecCommentList.unreadable` has the repositories that a host has refused, and the line below a spec names them. An op about one is not sent, because the coordinator would drop it without an answer.
+- `CommentList.unreadable` has the repositories that a host has refused, and the line below a spec names them. An op about one is not sent, because the coordinator would drop it without an answer.
 
 For workspaces that are shown, the server believes what an installation says. That stops what happens without intent, and a folder whose address was set to the repository of somebody else, but not a changed program. For the boards that a team shares, it asks for a [key in the repository](team-boards.md#who-may-see-a-board), and for comments as well.
 

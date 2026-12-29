@@ -6,6 +6,7 @@
 package headline
 
 import (
+	"cmp"
 	"iter"
 	"regexp"
 	"strings"
@@ -56,6 +57,13 @@ func Title(text string) string {
 		return strings.TrimRight(title, " .,;:") + "…"
 	}
 	return ""
+}
+
+// Name is what a text is called: by the title that it was given or, as long as it has none, by
+// what it begins with.
+func Name(title, text string) string {
+	first, _, _ := strings.Cut(strings.TrimSpace(text), "\n")
+	return cmp.Or(title, Title(text), sanitize.Truncate(first, longestTitle))
 }
 
 // lines yields the lines of a text that have words, without what begins an entry of a list.

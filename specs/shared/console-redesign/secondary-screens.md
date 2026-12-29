@@ -68,6 +68,9 @@ all time.
 
 ### Routines
 
+*Since then the list is a tab of the page Schedule (`routines/RoutineList.vue`), see
+[Schedule](../../intent/before-the-prompt/schedule.md).*
+
 `RoutinesPage.vue` is a `PageFrame` of reading width with one card of rows. The
 routines are the tasks of that kind in the task store, so the list follows the
 server's stream and shows a change made on the board or in another window. The
@@ -122,6 +125,9 @@ where two folders have the same path, the first is meant. The text of a spec is 
 has the focus, so the chat button of the bar opens the chat about it.
 
 ### Whiteboard
+
+*Since then a workspace has several drawings, each with a name, see
+[One purpose per page](../one-purpose-per-page.md).*
 
 Each workspace has one drawing, and each drawing a canvas of its own
 (`WhiteboardCanvas.vue`), so nothing of one can reach the other. `canvas.ts` puts

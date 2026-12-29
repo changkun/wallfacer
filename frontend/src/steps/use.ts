@@ -1,6 +1,7 @@
 // What a tool was given and what it answered, in parts that a person can read. What something is
 // follows from its shape and not from the name of the tool, because every agent has other names.
-import type { ActivityRow } from './events';
+import { capital } from '../lib/format';
+import { isText, type ActivityRow } from './events';
 
 export interface ChangedLine { sign: '+' | '-' | ' '; text: string }
 export interface Field { name: string; value: string }
@@ -15,12 +16,10 @@ export type Part =
 
 type Data = Record<string, unknown>;
 const isData = (v: unknown): v is Data => typeof v === 'object' && v !== null && !Array.isArray(v);
-const isText = (v: unknown): v is string => typeof v === 'string' && v.trim() !== '';
 
 /** "max_results" and "maxResults" are "Max results". */
 function nameOf(key: string): string {
-  const words = key.replace(/([a-z\d])([A-Z])/g, '$1 $2').replace(/[_-]+/g, ' ').trim().toLowerCase();
-  return words.charAt(0).toUpperCase() + words.slice(1);
+  return capital(key.replace(/([a-z\d])([A-Z])/g, '$1 $2').replace(/[_-]+/g, ' ').trim().toLowerCase());
 }
 
 /** All values with the way to each: "Options › Label". */

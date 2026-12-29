@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { ago, amount, bytes, cost, count, daily, date, dateTime, dayName, duration, elapsed, every, minutes, nearTime, percent, playTime, plural, time, tokens, until } from './format';
+import { ago, amount, bytes, cost, count, daily, date, dateTime, dayName, duration, elapsed, every, minutes, nearTime, percent, playTime, plural, sinceTime, time, tokens, until } from './format';
 import { zoneHere } from './days';
 
 const S = 1000, M = 60 * S, H = 60 * M, D = 24 * H;
@@ -83,6 +83,11 @@ describe('format', () => {
     const nine = time(clock(9));
     expect(['2026-12-25T09:00', '2026-12-26T09:00', '2026-12-29T09:00', '2027-01-04T09:00', ''].map((at) => nearTime(at, now)))
       .toEqual([`Today, ${nine}`, `Tomorrow, ${nine}`, `Dec 29, ${nine}`, `Jan 4, 2027, ${nine}`, '']);
+  });
+
+  it('writes since when with the day once that is a day ago', () => {
+    const [five, later] = [time(clock(9, 5)), new Date(2026, 11, 25, 9, 6).getTime()];
+    expect(['2026-12-25T09:05', '2026-12-24T09:07', '2026-12-24T09:05'].map((at) => sinceTime(at, later))).toEqual([five, time(clock(9, 7)), `Dec 24, ${five}`]);
   });
 
   it('writes an amount that was set without empty cents', () => {

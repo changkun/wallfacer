@@ -77,7 +77,7 @@ func TestStateOfARepository(t *testing.T) {
 				 "latestStatus": {"environmentUrl": "https://example.com", "logUrl": "log"}},
 				{"commitOid": "c2", "environment": "staging", "state": "WAITING", "createdAt": "2026-12-25T09:30:00Z", "latestStatus": null}
 			]},
-			"release": {"url": "https://example.com/v0.7.0", "isDraft": false}
+			"release": {"url": "https://example.com/v0.7.0"}
 		},
 		"asked": [
 			{"id": "PR_8", "number": 8, "state": "OPEN", "reviews": {"nodes": [

@@ -64,9 +64,7 @@ function choose(theirs: boolean) {
   other.value = null;
   if (!theirs) save();
 }
-const mayLeave = () => !changed.value || dialog.confirm({
-  title: 'Discard changes?', message: 'Your changes to this task are not saved.', confirmLabel: 'Discard', cancelLabel: 'Keep editing', danger: true,
-});
+const mayLeave = () => !changed.value || dialog.discard('Your changes to this task are not saved.');
 </script>
 
 <template>
