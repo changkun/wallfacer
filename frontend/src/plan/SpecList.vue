@@ -186,6 +186,11 @@ async function dispatchSelected() {
 .list__foot .btn:first-child {
   flex: 1;
 }
+@media (pointer: coarse) {
+  .list__roadmap {
+    min-height: 36px;
+  }
+}
 /* One pane at a time: the list is the page then, and is not hidden. */
 @media (max-width: 900px) {
   .list__fold {

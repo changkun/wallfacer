@@ -63,8 +63,8 @@ const status = (entry: TaskPromptEntry) => TASK_STATUS[entry.status as TaskStatu
             v-for="entry in shown" :key="entry.task_id" type="button" class="prompts__item" :class="{ 'is-current': specs.focusedTaskId === entry.task_id }"
             :aria-current="specs.focusedTaskId === entry.task_id ? 'page' : undefined" :title="`${entry.title}\n${status(entry)?.label ?? ''}`" @click="router.push(promptLink(entry.task_id))"
           >
-            <StateGlyph v-if="status(entry)" :glyph="status(entry).glyph" label="" :size="14" />
             <span class="prompts__name">{{ entry.title || 'Untitled task' }}</span>
+            <StateGlyph v-if="status(entry)" :glyph="status(entry).glyph" :label="status(entry).label" :size="14" />
           </button>
         </template>
       </LoadState>
@@ -128,10 +128,17 @@ const status = (entry: TaskPromptEntry) => TASK_STATUS[entry.status as TaskStatu
   padding-left: 26px;
 }
 .prompts__name {
+  flex: 1;
   min-width: 0;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
+}
+@media (pointer: coarse) {
+  .prompts__head,
+  .prompts__item {
+    min-height: 36px;
+  }
 }
 .prompts__none {
   margin: 0;

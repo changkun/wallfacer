@@ -159,7 +159,7 @@ describe('the address and what is open', () => {
     useTaskStore().tasks = [task];
     await settle();
     await press(/^Task prompts/);
-    await press('Tidy up');
+    await press(/^Tidy up\s*Backlog$/);
     expect(heading()).toBe('Tidy up');
     expect(page().querySelector('strong')?.textContent).toBe('unused');
     expect(server.calls.filter((c) => !c.call.startsWith('GET'))).toEqual([]);
