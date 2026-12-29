@@ -97,11 +97,11 @@ const send = (text: string) => props.board.ask.say(props.id, text);
           </div>
         </dl>
         <OpenSection title="Description">
-          <div class="card team-task__text"><MarkdownText :text="value.wrote.text" /></div>
+          <MarkdownText :text="value.wrote.text" />
           <FileList label="Attachments" :files="value.wrote.files.map((f) => fileOn(board, f))" />
         </OpenSection>
         <OpenSection v-if="value.wrote.criteria" title="Requirements">
-          <div class="card team-task__text"><MarkdownText :text="value.wrote.criteria" /></div>
+          <MarkdownText :text="value.wrote.criteria" />
         </OpenSection>
         <OpenSection title="Activity">
           <RemarkThread :task="id" :said="said" :readers="readers" :send="send" label="Message to the team" placeholder="Message the team" />
@@ -159,9 +159,6 @@ const send = (text: string) => props.board.ask.say(props.id, text);
   gap: 2px 6px;
   margin: 2px 0 0;
   overflow-wrap: anywhere;
-}
-.team-task__text {
-  padding: 12px 16px;
 }
 .team-task__first {
   margin-right: auto;

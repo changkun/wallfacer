@@ -327,15 +327,9 @@ label:has(> :is([type='checkbox'], [type='radio'])) {
 .state-err { --tone: var(--err); }
 .state-pub { --tone: var(--purple); }
 
-/* ---- cards and rows ----
+/* ---- rows ----
    A row and a foot are as high as each other: with its line and a control of 40px for a
    finger, each fits into 46px, and with a pointer each has 40. */
-.card {
-  background: var(--bg-card);
-  border: 1px solid var(--rule);
-  border-radius: var(--r-lg);
-  overflow: hidden;
-}
 .card-foot {
   display: flex;
   align-items: center;
