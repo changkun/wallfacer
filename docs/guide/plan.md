@@ -17,7 +17,7 @@ On the left is the list, on the right what is open: a spec, the roadmap of a fol
 
 In a window narrower than 900 pixels, the list and the open page take turns: **All specs** leads back to the list, and **Next steps** above the list to [what you can go on with](#what-comes-next).
 
-In a workspace without specs, **New spec** opens the chat. Write what should be built and send it. A new spec goes to the directory under `specs/` that has most open specs, in the folder of the workspace where that is. The first one goes to `specs/default/`.
+In a workspace without specs, **New spec** opens the chat. While there are no tasks either, the list and **Display** are not there. Write what should be built and send it. A new spec goes to the directory under `specs/` that has most open specs, in the folder of the workspace where that is. The first one goes to `specs/default/`.
 
 ## Showing the list your way
 
@@ -142,7 +142,7 @@ Work that was done without a task has nothing that completes its spec. Send `/wr
 
 ## Finished specs whose code has changed
 
-A complete spec says how the code was when it was built. Plan looks for those whose `affects` files have changed since, and says above the list how many there are: "3 outdated specs. Their code has changed since". Press the row to see only them, and once more to see all again.
+A complete spec says how the code was when it was built. Plan looks for those whose `affects` files have changed since, and shows above the list how many there are, such as **3 outdated specs**. Press the row to see only them, and once more to see all again.
 
 The page of such a spec names the files, and a click opens one. **Mark as stale** changes its status, and **Mark as up to date** confirms that it describes the code as it is now. While the list shows only them, the same button above the list confirms this for all.
 
