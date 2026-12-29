@@ -37,7 +37,7 @@ const says = computed(() => {
 }
 .runs__one--wait {
   height: 10px;
-  background: var(--warn-mark);
+  background: var(--warn);
 }
 .runs__one--run {
   height: 10px;
