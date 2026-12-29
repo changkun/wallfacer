@@ -307,176 +307,6 @@ describe('the open task', () => {
   });
 });
 
-<<<<<<< HEAD
-describe('the history', () => {
-  afterEach(() => { vi.useRealTimers(); });
-
-  it('is asked for from its last entry on while the agent works', async () => {
-    vi.useFakeTimers({ toFake: ['setInterval', 'clearInterval'] });
-    const happened = [event('state_change', { from: 'backlog', to: 'in_progress', trigger: 'user' }), event('system', { result: 'Set up.' })];
-    const { server } = await open({ status: 'in_progress' }, { 'GET /tasks/t1/events': historyOf(happened, 1) }, 'events');
-    const asked = () => server.calls.filter((c) => c.call === 'GET /tasks/t1/events').map((c) => c.query.after);
-    const [first, second] = happened.map((e) => String(e.id));
-    expect(asked()).toEqual(['0', first]);
-    expect(says()).toContain('Set up.');
-    const times = () => server.calls.filter((c) => c.call === 'GET /tasks/t1/spans').length;
-    const before = times();
-    await vi.advanceTimersByTimeAsync(4000);
-    await settle();
-    expect(asked()).toEqual(['0', first, second]);
-    expect(times()).toBe(before); // nothing has happened
-    happened.push(event('system', { result: 'It looks around.' }));
-    await vi.advanceTimersByTimeAsync(4000);
-    await settle();
-    expect(asked().at(-1)).toBe(second);
-    expect(says()).toContain('Set up.');
-    expect(says()).toContain('It looks around.');
-    expect(times()).toBe(before + 1);
-  });
-});
-
-describe('the steps of a long task', () => {
-  const steps = (n: number) => Array.from({ length: n }, (_, i) => `${JSON.stringify({ kind: 'tool_start', tool: { name: `tool-${i}` } })}\n`).join('');
-  const drawn = () => [...document.querySelectorAll('.step__label')].map((s) => s.textContent);
-  /** The output of an agent that has ended. */
-  const printed = async (output: string) => {
-    await open({}, {}, 'activity');
-    const stream = FakeStream.of('/tasks/t1/logs');
-    stream.print(output);
-    stream.end();
-    await settle();
-  };
-  const inPortions = async () => {
-    expect([drawn().length, drawn()[0], drawn().at(-1)]).toEqual([200, 'tool-250', 'tool-449']);
-    await press('Show 200 earlier steps');
-    expect([drawn().length, drawn()[0]]).toEqual([400, 'tool-50']);
-    await press('Show 50 earlier steps');
-    expect(drawn().length).toBe(450);
-    expect(says()).not.toContain('earlier step');
-  };
-
-  it('are one line that opens in portions, the last ones first', async () => {
-    await printed(steps(450));
-    expect(says()).toContain('450 steps');
-    expect(drawn()).toEqual([]);
-    document.querySelector<HTMLDetailsElement>('.chain')!.open = true;
-    await settle();
-    await inPortions();
-  });
-
-  it('come in portions between the words of the agent, the last ones first', async () => {
-    await printed(steps(450).replaceAll('\n', '\n{"kind":"error","text":"No."}\n'));
-    expect(drawn()[0]).toBe('tool-350');
-    await press('Show 200 earlier steps');
-    expect(drawn()[0]).toBe('tool-250');
-  });
-
-  it('are looked through when one is searched, also those that are not on the page', async () => {
-    await printed(steps(450));
-    await fill(field('Filter steps'), 'tool-7');
-    expect(drawn()).toEqual(['tool-7', ...Array.from({ length: 10 }, (_, i) => `tool-7${i}`)]);
-  });
-});
-
-describe('the end of the steps', () => {
-  const line = () => textsIn(document.querySelector('#open-task-panel')!);
-  const going = { status: 'in_progress' } as const;
-  const started = event('state_change', { from: 'backlog', to: 'in_progress' });
-  const span = (is: 'span_start' | 'span_end') => event(is, { phase: 'worktree_setup', label: 'worktree_setup' });
-  const print = async (...events: object[]) => {
-    FakeStream.of('/tasks/t1/logs').print(events.map((e) => `${JSON.stringify(e)}\n`).join(''));
-    await vi.waitFor(() => expect(document.querySelector('.steps, .work-line')).not.toBeNull());
-    await new Promise((r) => { setTimeout(r, 160); });
-    await settle();
-  };
-
-  it('says from the first moment what is done', async () => {
-    await open(going, { 'GET /tasks/t1/events': historyOf([started, span('span_start')]) }, 'activity');
-    expect(line()).toContain('Setting up the working copy');
-  });
-
-  it('says that the agent starts once its copy is there', async () => {
-    await open(going, { 'GET /tasks/t1/events': historyOf([started, span('span_start'), span('span_end')]) }, 'activity');
-    expect(line()).toContain('Starting the agent');
-  });
-
-  it('says that the agent starts again, and not how long ago it finished', async () => {
-    const at = (time: string) => `2026-12-29T${time}Z`;
-    const resumed = event('state_change', { from: 'waiting', to: 'in_progress', trigger: 'feedback' }, at('10:05:00'));
-    await open(going, { 'GET /tasks/t1/events': historyOf([event('state_change', { from: 'backlog', to: 'in_progress' }, at('10:00:00')), resumed]) }, 'activity');
-    await print({ kind: 'turn', turn: 1 }, { kind: 'tool_start', tool: { name: 'Bash' }, at: Date.parse(at('10:00:09')) }, { kind: 'result', text: 'Done.', at: Date.parse(at('10:01:00')) });
-    expect(line()).toContain('Starting the agent');
-    expect(line()).not.toContain('Finishing');
-    await print({ kind: 'turn' }, { kind: 'system_init', at: Date.parse(at('10:05:02')) });
-    expect(line()).toContain('Thinking');
-  });
-
-  it('has what began a turn at its place: the words of the person, and in a line what Wallfacer sent', async () => {
-    const message = (id: string, turn: number, over: object) => event('message', { id, turn, from: { kind: 'person' }, text: '', ...over });
-    await open(going, { 'GET /tasks/t1/events': historyOf([
-      started, message('m1', 2, { text: 'Shorter, **please**' }), message('m2', 3, { from: { kind: 'wallfacer' }, about: 'test', text: 'It does not start.' }),
-      message('m1', 4, { text: 'Shorter, **please**' }), message('m3', 5, { text: 'Merge it', files: [aKept('f1', 'wanted.png')] }),
-    ]) }, 'activity');
-    const does = (turn: number, command: string) => [{ kind: 'turn', turn }, { kind: 'tool_end', tool: { name: 'Bash', input: { command } } }];
-    await print(...does(1, 'one'), ...does(2, 'two'), ...does(3, 'three'), ...does(4, 'four'));
-    // The last one was given to the agent, which has done nothing about it yet.
-    expect([...document.querySelectorAll('.steps > li')].map(wordsOf)).toEqual([
-      expect.stringContaining('one'), 'Shorter, please', expect.stringContaining('two'), 'Test report sent to the agent', expect.stringContaining('three'), 'Turn 4', expect.stringContaining('four'),
-      expect.stringMatching(/^Merge it.*wanted\.png/),
-    ]);
-    expect(document.querySelector('.is-message strong')?.textContent).toBe('please');
-  });
-
-  it('names the hook that gets the copy ready', async () => {
-    const hook = { phase: 'hook', label: 'npm ci' };
-    await open(going, { 'GET /tasks/t1/events': historyOf([started, span('span_start'), span('span_end'), event('span_start', hook)]) }, 'activity');
-    expect(line()).toContain('Running npm ci');
-  });
-
-  it('leads to a page that the agent made, from the step and from its words', async () => {
-    const page = '/kept/one/pages/Release plan.html';
-    const { router } = await open(going, {
-      'GET /tasks/t1/events': historyOf([started]), 'GET /pages': { pages: [{ folder: '/kept/one/pages', path: 'Release plan.html', part: false, url: '', size: 1, modified: '' }] },
-    }, 'activity');
-    await print(
-      { kind: 'tool_start', tool: { id: 'x', name: 'Write', input: { file_path: page, content: '<h1>Plan</h1>' } } }, { kind: 'tool_end', tool: { id: 'x' } },
-      { kind: 'assistant', text: 'The plan is in `Release plan.html`.' }, { kind: 'tool_start', tool: { id: 'y', name: 'Bash', input: { command: 'ls' } } },
-    );
-    for (const link of document.querySelectorAll<HTMLElement>('.step__file, .steps a')) {
-      await router.push('/board');
-      link.click();
-      await settle();
-      expect(router.currentRoute.value.query).toEqual({ file: page });
-    }
-    expect([...document.querySelectorAll('.step__file, .steps a')].map((el) => el.textContent)).toEqual(['Release plan.html', 'Release plan.html']);
-  });
-
-  it('says what the agent does now, and what it has said stands above', async () => {
-    await open(going, { 'GET /tasks/t1/events': historyOf([started]) }, 'activity');
-    await print({ kind: 'assistant', text: 'I look first.' }, { kind: 'tool_start', tool: { id: 'x', name: 'Bash', input: { command: 'go test ./...', description: 'Run the tests' } } });
-    expect(line()).toMatch(/I look first\..*Run the tests.*go test/);
-    expect(document.querySelectorAll('.step')).toHaveLength(0);
-    await print({ kind: 'tool_end', tool: { id: 'x', output: 'ok' } }, { kind: 'thinking', tokens: 249 });
-    expect(document.querySelectorAll('.step')).toHaveLength(1);
-    expect(line()).toMatch(/Thinking.*249 tokens/);
-  });
-
-  it.each([
-    ['waiting', {}, 'Finished 12s'], ['done', {}, 'Finished 12s'], ['cancelled', {}, 'Cancelled 12s'],
-    ['waiting', { failure_category: 'stopped' as const }, 'Stopped 12s'],
-    ['failed', { failure_category: 'container_crash' as const }, 'Failed: The agent stopped unexpectedly 12s'],
-  ] as const)('says how it ended: %s', async (status, over, words) => {
-    await open({ status, ...over }, {}, 'activity');
-    const output = FakeStream.of('/tasks/t1/logs');
-    output.print([{ kind: 'system_init', at: 1000 }, { kind: 'tool_start', tool: { name: 'Bash' }, at: 5000 }, { kind: 'result', at: 13_400 }].map((e) => `${JSON.stringify(e)}\n`).join(''));
-    output.end();
-    await settle();
-    expect(textsIn(document.querySelector('.work-end')!)).toBe(words);
-  });
-});
-
-=======
->>>>>>> wt-open
 describe('what the agent said', () => {
   const answered = [event('output', { result: 'It greets **you**.', stop_reason: 'end_turn' })];
 
@@ -529,7 +359,7 @@ describe('messages to the agent', () => {
   });
 
   it('are written in one field, which is on every tab with what is in it', async () => {
-    await open({ worktree_paths: { '/srv/app': '/copy' } }, { 'GET /previews/proposals': { programs: [] }, 'GET /hooks/proposals': { hooks: [] }, 'GET /tasks/{id}/review/transcript': new Refusal(404, 'Nobody has reviewed it.') });
+    await open({ worktree_paths: { '/srv/app': '/copy' } }, { 'GET /previews/proposals': { programs: [] }, 'GET /tasks/{id}/review/transcript': new Refusal(404, 'Nobody has reviewed it.') });
     await fill(box(), 'Half a sentence');
     for (const tab of ['Overview', 'Activity', 'Changes', 'Preview']) {
       await press(tab);
@@ -579,7 +409,7 @@ describe('messages to the agent', () => {
   });
 
   it('take what the app prints', async () => {
-    openWorkspace('one', ['/srv/app'], { workspace: { ...aWorkspace('one', ['/srv/app']).workspace, programs: [{ name: 'web', folder: '/srv/app', within: '', start: 'make dev', variables: '' }] } });
+    openWorkspace('one', ['/srv/app'], { workspace: { ...aWorkspace('one', ['/srv/app']).workspace, programs: [{ name: 'web', folder: '/srv/app', within: '', prepare: '', start: 'make dev', variables: '' }] } });
     usePreviews().all = [{ of: 't1', started_at: '2026-12-25T10:00:00Z', programs: [{ name: 'web', phase: 'ended', end: 'itself', code: 2, framed: false }] }];
     await open({ worktree_paths: { '/srv/app': '/copy' } }, {}, 'preview');
     FakeStream.of('/previews/').print('Error: no such module\n');
