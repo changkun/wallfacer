@@ -185,6 +185,8 @@ If Wallfacer was started with [`WALLFACER_COORDINATION_URL`](#operational) and h
 
 How speech is transcribed when you [record a note](notes.md#recording) or [dictate a message](chat.md). The settings apply to all workspaces.
 
+**Transcription** says who does it:
+
 | Choice | What it means |
 |---|---|
 | **Off** | The default. Recordings are kept and can be transcribed later. Fields have no microphone. |
@@ -195,7 +197,7 @@ For **This computer**, install the program, on macOS with `brew install whisper.
 
 For **Transcription service**, enter its address, the name of a model and your key. It can be OpenAI, Groq or any other with the same interface (`/v1/audio/transcriptions`), also one that you run yourself. The address begins with `https://`; with `http://` it can only be on this computer. The key is kept where the [API keys](#key-storage) are and is not shown again. After a change of the address it has to be entered once more.
 
-**Record** under **Test** records up to 10 seconds and shows the transcription.
+**Record** beside **Test** records up to 10 seconds and shows the transcription.
 
 - **Language**: detected automatically. Choose one if everybody speaks the same language; short sentences are recognized better then.
 - **Keep recordings**: until transcribed, for 7 or 30 days, or until deleted. A change applies to new recordings. Recordings without a transcript are always kept.

@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { defineComponent, h } from 'vue';
-import { alerts, control, field, fill, press, Refusal, serve, settle, show, stores, textIn, wordsOf, type Answers } from '../../tests/page';
+import { alerts, control, field, fill, press, Refusal, serve, settle, show, stores, textIn, textsIn, wordsOf, type Answers } from '../../tests/page';
 import { aBrowserWithSound } from '../../tests/sound';
 import type { SpeechSettings } from '../api/types';
 import { offerDictation } from '../recording/dictation';
@@ -41,39 +41,34 @@ async function open<Call extends string>(first: Partial<SpeechSettings> = {}, an
   return { server, browser };
 }
 const says = () => wordsOf(document.body);
-const choices = () => [...document.querySelectorAll<HTMLInputElement>('[type="radio"]')];
-const chosen = () => choices().map((c) => c.checked);
-async function choose(i: number) {
-  choices()[i].click();
-  await settle();
-}
+/** Who transcribes, as the row says it. */
+const by = () => control('Transcription').textContent!.trim();
 async function select(name: string, option: string | RegExp) {
   await press(name);
   await press(option);
 }
 
-it('chooses nobody at first, and says what a service means before it is chosen', async () => {
+it('is off at first, and says what a service gets where one is chosen', async () => {
   const { server } = await open();
-  expect(chosen()).toEqual([true, false, false]);
+  expect([...document.querySelectorAll('.settings-tab .row')].map(textsIn)).toEqual(['Transcription Off', 'Language Detect automatically', 'Keep recordings Until transcribed']);
+  await press('Transcription');
   expect(says()).toMatch(/Transcription service.*Sends each recording with the note title and the names of the participants/);
-  expect(says()).toContain('Nothing leaves this computer.');
-  expect(says()).not.toContain('Test');
-  await choose(2);
+  await press(/^Transcription service/);
   expect(server.sent('PATCH /api/speech')).toEqual([{ by: 'service' }]);
-  expect(chosen()).toEqual([false, false, true]);
+  expect(by()).toBe('Transcription service');
   expect(useConfigStore().server!.speech).toBe(true);
 });
 
 it('shows what is chosen when a change was not saved', async () => {
   await open({}, { 'PATCH /api/speech': new Refusal(500, 'The change could not be saved.') });
-  await choose(1);
-  expect(chosen()).toEqual([true, false, false]);
+  await select('Transcription', 'This computer');
+  expect(by()).toBe('Off');
   expect(useToastStore().toasts.map((t) => t.message)).toEqual(['The change was not saved. The change could not be saved.']);
 });
 
 it('offers the models that are on this computer', async () => {
   const { server } = await open({ by: 'program', problem: 'no_model', program: { path: '', found: '/opt/homebrew/bin/whisper-cli', model: '', models: [MODEL] } });
-  expect(says()).toContain('Found at /opt/homebrew/bin/whisper-cli');
+  expect(field('Program').getAttribute('placeholder')).toBe('/opt/homebrew/bin/whisper-cli');
   expect(says()).toContain('No model is selected for whisper-cli');
   expect((control('Record') as HTMLButtonElement).disabled).toBe(true);
   expect(document.querySelector('[aria-label="Model file"]')).toBeNull();
@@ -108,7 +103,7 @@ it('saves a service, and never shows its key', async () => {
   await press('Save');
   expect(server.sent('PUT /api/speech/service').at(-1)).toEqual({ address: 'https://speech.example.com', model: 'm2' });
   await press('Remove');
-  expect(chosen()).toEqual([true, false, false]);
+  expect(by()).toBe('Off');
 });
 
 it('says why a service is not saved, and keeps what was typed', async () => {
