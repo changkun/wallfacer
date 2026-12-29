@@ -92,6 +92,7 @@ stateDiagram-v2
     drafted --> archived
     validated --> testing
     validated --> stale
+    validated --> archived
     testing --> complete
     testing --> stale
     testing --> archived
@@ -107,7 +108,7 @@ stateDiagram-v2
 |---|---|
 | vague | drafted, archived |
 | drafted | validated, stale, archived |
-| validated | testing, stale |
+| validated | testing, stale, archived |
 | testing | complete, stale, archived |
 | complete | stale, archived |
 | stale | drafted, validated, archived |

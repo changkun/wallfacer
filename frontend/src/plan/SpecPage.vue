@@ -64,7 +64,7 @@ const main = computed(() => (next.value?.step ? STEPS[next.value.step] : null));
 
 const is = (...of: string[]) => !!spec.value && !spec.value.spec.doc && of.includes(spec.value.spec.status);
 const canBreakDown = computed(() => is('drafted', 'validated'));
-const canArchive = computed(() => is('vague', 'drafted', 'complete', 'stale'));
+const canArchive = computed(() => is('vague', 'drafted', 'validated', 'testing', 'complete', 'stale'));
 useShortcuts({
   dispatch: () => { if (spec.value?.dispatchable && !actions.busy()) void actions.dispatch(spec.value); },
   breakdown: () => { if (canBreakDown.value) void actions.breakDown(spec.value!); },

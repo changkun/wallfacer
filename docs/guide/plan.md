@@ -118,7 +118,7 @@ Specs move through seven states. Only the transitions below are legal.
 |---|---|
 | `vague` | `drafted`, `archived` |
 | `drafted` | `validated`, `stale`, `archived` |
-| `validated` | `testing`, `stale` |
+| `validated` | `testing`, `stale`, `archived` |
 | `testing` | `complete`, `stale`, `archived` |
 | `complete` | `stale`, `archived` |
 | `stale` | `drafted`, `validated`, `archived` |
@@ -132,9 +132,9 @@ The page offers the steps that fit the status:
 |---|---|
 | Vague | Archive. The page says what is missing. When an agent has written the text in the chat, the spec becomes `drafted` |
 | Drafted | **Validate**, break down, archive |
-| Validated | **Dispatch**, break down |
-| Validated, with a task | **Open task**, undispatch, break down |
-| Testing | **Open task**; mark as complete when the comparison failed |
+| Validated | **Dispatch**, break down, archive |
+| Validated, with a task | **Open task**, undispatch, break down; archive when the task is finished or cancelled |
+| Testing | **Open task**; mark as complete when the comparison failed; archive |
 | Complete | Mark as stale, to build it again; archive |
 | Stale | **Reopen as draft**, archive |
 | Archived | Unarchive |

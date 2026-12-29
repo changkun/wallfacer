@@ -23,6 +23,12 @@ export function listed(names: string[]): string {
   return all.length < 2 ? all.join('') : `${all.slice(0, -1).join(', ')} and ${all.at(-1)}`;
 }
 
+/** A sentence of the server about a spec, with its title before it, or its path when the list does not have it. */
+export function aboutSpec(path: string, folder: string, sentence: string): string {
+  const spec = useSpecStore().find(path, folder);
+  return `“${spec ? nameOf(spec) : path}”: ${sentence}`;
+}
+
 export function useDispatch() {
   const router = useRouter();
   const specs = useSpecStore();
@@ -30,10 +36,6 @@ export function useDispatch() {
   const dialog = useDialogStore();
   const toasts = useToastStore();
 
-  const titleAt = (path: string, folder: string) => {
-    const spec = specs.find(path, folder);
-    return spec ? nameOf(spec) : path;
-  };
   /** The specs that become tasks: a parent stands for the leaves below it. */
   const leavesOf = (chosen: Spec[]) => [...new Set(chosen.flatMap((s) => (s.is_leaf ? [s] : below(specs.tree, s).filter((b) => b.is_leaf))))];
 
@@ -89,7 +91,7 @@ export function useDispatch() {
     }
     if (refused.length) {
       void dialog.alert(
-        refused.map((r) => `“${titleAt(r.spec_path, r.folder)}”: ${naming(r.message, r.missing)}`).join('\n'),
+        refused.map((r) => aboutSpec(r.spec_path, r.folder, naming(r.message, r.missing))).join('\n'),
         tasks.length ? `${plural(refused.length, 'spec')} ${refused.length === 1 ? 'was' : 'were'} not dispatched` : 'Nothing was dispatched',
       );
     }

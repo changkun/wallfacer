@@ -394,6 +394,28 @@ describe('what comes next', () => {
     expect(server.sent(TRANSITION)).toEqual([{ action: 'unarchive', workspace: WS, path: 'specs/a.md' }]);
   });
 
+  it.each(['vague', 'drafted', 'validated', 'testing', 'complete', 'stale'] as const)('a spec that is %s can be archived', async (status) => {
+    await open(one({ status }), at, { [TRANSITION]: {} });
+    await press('Archive');
+    expect(server.sent(TRANSITION)).toEqual([{ action: 'archive', workspace: WS, path: 'specs/a.md' }]);
+  });
+
+  it('a refusal to archive names the spec that is in the way', async () => {
+    await open({ [WS]: [
+      aSpec('specs/a.md', { title: 'Alpha', status: 'validated' }, { is_leaf: false, children: ['specs/a/b.md'] }),
+      aSpec('specs/a/b.md', { title: 'Beta', status: 'validated' }, { depth: 1 }),
+    ] }, at, { [TRANSITION]: new Refusal(409, 'A task of this spec is still open.', 'spec_task_open', { spec_path: 'specs/a/b.md' }) });
+    await press('Archive');
+    await press('Archive', dialog());
+    expect(alerts().join()).toContain('The spec was not archived. “Beta”: A task of this spec is still open.');
+  });
+
+  it('a refusal to archive the spec itself does not name it', async () => {
+    await open(one({ status: 'validated' }), at, { [TRANSITION]: new Refusal(409, 'A task of this spec is still open.', 'spec_task_open', { spec_path: 'specs/a.md' }) });
+    await press('Archive');
+    expect(alerts().join()).toContain('The spec was not archived. A task of this spec is still open.');
+  });
+
   it('archiving a spec with others under it names them', async () => {
     await open({ [WS]: [
       aSpec('specs/a.md', { title: 'Alpha', status: 'complete' }, { is_leaf: false, children: ['specs/a/b.md'] }),
