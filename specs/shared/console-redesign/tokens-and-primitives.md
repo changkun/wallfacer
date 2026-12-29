@@ -23,23 +23,29 @@ writes no color, radius or size of type of its own; it takes them from here.
 
 ## Colors
 
-`styles/tokens.css` holds the default palette, Sand, in light and dark.
-`styles/palettes.css` holds the others: Graphite, Forest, Wine and Midnight. A palette
-sets surfaces, ink, rules and the accent, and nothing else. The colors of states and
-names are the same in all of them, so that a color means the same whatever a person has
-chosen, and all else is derived.
+`styles/tokens.css` holds the default palette, Wall, in light and dark.
+`styles/palettes.css` holds the others: Midnight, Wine and Graphite. A palette
+sets surfaces, ink, rules and the accent, and nothing else. The colors of states, of
+names and of the [wall](wall.md) are the same in all of them, so that a color means the
+same whatever a person has chosen, and all else is derived.
 
-**How a color is chosen.** An earlier set tinted the whole page (cream, rose) and called
-with a pale teal; it looked cheap, and all of it was replaced. What holds since then:
+**How a color is chosen.** One set tinted the whole page (cream, rose) and called with a
+pale teal; it looked cheap. The next had a beige page beside a deep green, which is how
+several other products look. What holds since then:
 
-1. A page is a warm or a plain grey, never a pastel. A palette with a color of its own has
-   it in one place, the ground of the window with the rail on it, and there it is deep.
-2. What must not be overlooked, such as commits to push, is `--gold` with dark words on it,
+1. The colors come from the mark: the wall goes from blue through a grey violet and a rose
+   to brick red, and the person at it is a bright blue. Wall has the whole of it in the ground
+   of the window, deep enough to read on; Midnight and Wine are its two ends. The accent of
+   Wall is the blue of the person: what has it is where the person is, or what is new to them.
+   Graphite is for whoever wants none of this.
+2. A page is a plain grey, never a pastel. The color of a palette is in one place, the ground
+   of the window with the rail on it, and there it is deep.
+3. What must not be overlooked, such as commits to push, is `--gold` with dark words on it,
    at most once on a screen. It is never a pale wash of a state.
-3. There is no orange close to that of Claude, no violet blue as our own color, and no teal.
-4. A color for a glyph is clear and bright, and the same color as text is darker (`-ink`).
+4. There is no orange close to that of Claude, no violet blue as our accent, and no teal.
+5. A color for a glyph is clear and bright, and the same color as text is darker (`-ink`).
    One value for both comes out muddy.
-5. It is looked at on a real page, in light and in dark, beside others, before it is used.
+6. It is looked at on a real page, in light and in dark, beside others, before it is used.
 
 In both themes what is nearer to the person is lighter: a side list, the page, a card. Every
 palette keeps steps, so that the grounds alone tell the parts apart, without a line: at least
@@ -49,17 +55,16 @@ own is told apart by that; it wears the dark theme in light as well (`darkGround
 `stores/prefs.ts`).
 
 **Controls have no color of their own.** A button, a switch, a checkbox, a chosen
-tab and a tick are ink and grey, and in Sand and Graphite the accent is ink too. That leaves
-color for two things: five colors for what the system reports, and six for names. The
-other palettes add a hue for the accent, which is for links, the focus, what is new
-and the critical path. A choice that a browser still has stored from an earlier set
-gives Sand.
+tab and a tick are ink and grey, and in Graphite the accent is ink too. That leaves
+color for what the system reports, for names and for the accent, which is for links, the
+focus, what is new and the critical path. A choice that a browser still has stored from an
+earlier set gives Wall.
 
 The values are in the stylesheet.
 
 | Token | For |
 |---|---|
-| `--bg-deep` | the window, with the rail on it |
+| `--ground-top`, `--bg-deep`, `--ground-foot` | the window, with the rail on it, from top to bottom |
 | `--bg` | the page |
 | `--bg-sunk` | side lists, wells, code |
 | `--bg-elevated` | the head of a table |

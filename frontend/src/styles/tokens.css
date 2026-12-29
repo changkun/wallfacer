@@ -77,38 +77,41 @@
   --rail-w-fold: 52px;
   --h-topbar: 46px;
 
-  /* Surfaces, warm greys. What is nearer is lighter in both themes: the
-     rail, a side list, the page, a card. The steps are wide enough that the
-     grounds alone tell them apart (the design-system test holds them to it). */
-  --bg-deep: #ebe7dd; /* the window, with the rail on it */
-  --bg: #faf8f4; /* the page */
-  --bg-sunk: #f3f1eb; /* side lists, wells, code */
-  --bg-elevated: #f7f5f0; /* the head of a table */
+  /* Surfaces. What is nearer is lighter in both themes: the rail, a side list, the
+     page, a card. The steps are wide enough that the grounds alone tell them
+     apart (the design-system test holds them to it).
+     The window goes from the first of its three colors down to the last. Here they
+     are those of the wall in the logo, deep enough to read on. */
+  --ground-top: #1f365a;
+  --bg-deep: #39315a; /* the window, with the rail on it */
+  --ground-foot: #552a35;
+  --bg: #f9f9fb; /* the page */
+  --bg-sunk: #f1f1f5; /* side lists, wells, code */
+  --bg-elevated: #f5f5f8; /* the head of a table */
   --bg-card: #ffffff; /* cards, fields, menus, dialogs */
-  --bg-hover: rgba(80, 58, 20, 0.05);
-  --bg-active: rgba(80, 58, 20, 0.09);
+  --bg-hover: rgba(30, 32, 58, 0.045);
+  --bg-active: rgba(30, 32, 58, 0.08);
 
   /* Ink. --ink, --ink-2 and --ink-3 are for text and clear WCAG AA on every
      surface of every palette, also on the fill of an open row (the design-system
      test holds them to it).
      --ink-4 is for marks and placeholders, never for words to be read. */
-  --ink: #1d1b17;
-  --ink-2: #4d4840;
-  --ink-3: #5f594f;
-  --ink-4: #a29b8e;
+  --ink: #1a1b21;
+  --ink-2: #474954;
+  --ink-3: #585a66;
+  --ink-4: #999ba7;
 
   /* Rules */
-  --rule: rgba(70, 52, 20, 0.11);
-  --rule-2: rgba(70, 52, 20, 0.19);
+  --rule: rgba(30, 32, 58, 0.1);
+  --rule-2: rgba(30, 32, 58, 0.17);
 
-  /* Accent — ink. Sand and Graphite have none of its own hue: links are underlined,
-     and the focus and what is new are black or white. The other palettes set a
-     hue here. */
-  --accent: #1d1b17;
-  --accent-2: #4d4840;
-  --accent-soft: rgba(29, 27, 23, 0.1);
-  --accent-line: rgba(29, 27, 23, 0.3);
-  --accent-ring: rgba(29, 27, 23, 0.5);
+  /* The accent is for links, the focus and what is new. Here it is the blue of the
+     person in the logo; in Graphite it is ink. */
+  --accent: #1c62d6;
+  --accent-2: #174fae;
+  --accent-soft: rgba(28, 98, 214, 0.11);
+  --accent-line: rgba(28, 98, 214, 0.32);
+  --accent-ring: rgba(28, 98, 214, 0.5);
   --focus-ring: transparent; /* the frame of the focus, until it is moved with keys */
 
   --thumb: #ffffff; /* what slides in a switch, in both themes */
@@ -136,17 +139,26 @@
   --hue-6: #7d4a94;
   --hue-fg: #ffffff;
 
+  /* The wall of what has been built and the person at it: the colors of the logo
+     (ui/brand.svg), a little stronger, since here they are areas. */
+  --wall-1: #4f86d6;
+  --wall-2: #7d8cc0;
+  --wall-3: #ad7f9f;
+  --wall-4: #cc6466;
+  --person-1: #5aa6ff;
+  --person-2: #1f6ff0;
+
   /* Elevation — matte. A hairline separates what lies on the page; only what
      floats over it, a menu or a dialog, has a shadow. */
-  --sh-card: 0 1px 2px rgba(50, 38, 15, 0.05);
-  --sh-pop: 0 0 1px rgba(50, 38, 15, 0.22), 0 8px 28px -4px rgba(50, 38, 15, 0.18);
-  --sh-2: 0 1px 3px rgba(50, 38, 15, 0.09);
+  --sh-card: 0 1px 2px rgba(24, 26, 48, 0.05);
+  --sh-pop: 0 0 1px rgba(24, 26, 48, 0.24), 0 8px 28px -4px rgba(24, 26, 48, 0.18);
+  --sh-2: 0 1px 3px rgba(24, 26, 48, 0.09);
 
   /* How much of its own ground a bar keeps over what scrolls beneath it. */
   --frost: 72%;
 
   /* Overlay scrim behind dialogs and the command palette. Tint only, no blur. */
-  --glass-dim: rgba(40, 32, 18, 0.24);
+  --glass-dim: rgba(24, 26, 48, 0.24);
 }
 
 @media (max-width: 720px) {
@@ -187,30 +199,32 @@
   /* The controls that the browser draws, such as a checkbox, follow the theme. */
   color-scheme: dark;
 
-  /* The page is a dark warm grey rather than black. The rail around it is
-     darker and each surface on it lighter, so that depth needs no shadow. The ink
-     stays just below white. */
-  --bg-deep: #11100e;
-  --bg: #1d1c1a;
-  --bg-sunk: #171614;
-  --bg-elevated: #242220;
-  --bg-card: #2b2926;
-  --bg-hover: rgba(255, 245, 228, 0.05);
-  --bg-active: rgba(255, 245, 228, 0.09);
+  /* The page is a dark grey rather than black. The rail around it is darker and
+     each surface on it lighter, so that depth needs no shadow. The ink stays just
+     below white. */
+  --ground-top: #0f1b33;
+  --bg-deep: #17162c;
+  --ground-foot: #2b131b;
+  --bg: #1c1c20;
+  --bg-sunk: #161619;
+  --bg-elevated: #232328;
+  --bg-card: #2a2a30;
+  --bg-hover: rgba(240, 240, 255, 0.05);
+  --bg-active: rgba(240, 240, 255, 0.09);
 
-  --ink: #f0ece5;
-  --ink-2: #c1bbb0;
-  --ink-3: #aea79c;
-  --ink-4: #726c62;
+  --ink: #ededf2;
+  --ink-2: #bebec8;
+  --ink-3: #a7a7b3;
+  --ink-4: #6e6e7a;
 
-  --rule: rgba(255, 245, 228, 0.085);
-  --rule-2: rgba(255, 245, 228, 0.15);
+  --rule: rgba(240, 240, 255, 0.08);
+  --rule-2: rgba(240, 240, 255, 0.14);
 
-  --accent: #f0ece5;
-  --accent-2: #c1bbb0;
-  --accent-soft: rgba(240, 236, 229, 0.13);
-  --accent-line: rgba(240, 236, 229, 0.32);
-  --accent-ring: rgba(240, 236, 229, 0.5);
+  --accent: #76b0ff;
+  --accent-2: #a3caff;
+  --accent-soft: rgba(118, 176, 255, 0.14);
+  --accent-line: rgba(118, 176, 255, 0.34);
+  --accent-ring: rgba(118, 176, 255, 0.5);
 
   --ok: #58cb8b;
   --warn: #f3b548;

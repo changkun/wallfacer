@@ -1,19 +1,74 @@
-/* The palettes beside the default one, Sand, which tokens.css holds.
+/* The palettes beside the default one, Wall, which tokens.css holds.
 
    A palette is <html data-palette="…"> (stores/prefs.ts and the script of index.html). It sets
-   surfaces, ink, rules and the accent. The colors of states and names are the same in all of
-   them, so that a color means the same whatever a person has chosen, and what derives from
-   those tokens is derived in tokens.css; the design-system test holds the palettes to that.
+   surfaces, ink, rules and the accent. The colors of states, names and the wall are the same in
+   all of them, so that a color means the same whatever a person has chosen, and what derives
+   from those tokens is derived in tokens.css; the design-system test holds the palettes to that.
 
-   Forest, Wine and Midnight have their color in the ground of the window, with the rail on it.
-   Their page is that of Sand: a page that is tinted all over looks washed out, and takes the
-   states their contrast. That ground is dark in the light theme too, so the rail has the ink of
-   the dark theme there (`darkGround` in stores/prefs.ts). */
+   Midnight and Wine are the two ends of the wall, each alone. As in Wall, the color is in the
+   ground of the window, with the rail on it, and the page is a plain grey: a page that is tinted
+   all over looks washed out, and takes the states their contrast. That ground is dark in the
+   light theme too, so the rail has the ink of the dark theme there (`darkGround` in
+   stores/prefs.ts). */
+
+/* Midnight */
+
+[data-palette="midnight"] {
+  --ground-top: #1c3763;
+  --bg-deep: #16294a;
+  --ground-foot: #101d37;
+
+  --accent: #1f4f94;
+  --accent-2: #163b72;
+  --accent-soft: rgba(31, 79, 148, 0.11);
+  --accent-line: rgba(31, 79, 148, 0.32);
+  --accent-ring: rgba(31, 79, 148, 0.5);
+}
+
+[data-palette="midnight"][data-theme="dark"] {
+  --ground-top: #0f2040;
+  --bg-deep: #0b172c;
+  --ground-foot: #08101f;
+
+  --accent: #8ab8f3;
+  --accent-2: #afcff8;
+  --accent-soft: rgba(138, 184, 243, 0.14);
+  --accent-line: rgba(138, 184, 243, 0.34);
+  --accent-ring: rgba(138, 184, 243, 0.5);
+}
+
+/* Wine */
+
+[data-palette="wine"] {
+  --ground-top: #5b1d33;
+  --bg-deep: #4a1729;
+  --ground-foot: #37101e;
+
+  --accent: #a12a4c;
+  --accent-2: #7f1d3a;
+  --accent-soft: rgba(161, 42, 76, 0.11);
+  --accent-line: rgba(161, 42, 76, 0.32);
+  --accent-ring: rgba(161, 42, 76, 0.5);
+}
+
+[data-palette="wine"][data-theme="dark"] {
+  --ground-top: #300f1c;
+  --bg-deep: #260b15;
+  --ground-foot: #1c080f;
+
+  --accent: #f08fac;
+  --accent-2: #f5b1c5;
+  --accent-soft: rgba(240, 143, 172, 0.14);
+  --accent-line: rgba(240, 143, 172, 0.34);
+  --accent-ring: rgba(240, 143, 172, 0.5);
+}
 
 /* Graphite: greys without a tint. */
 
 [data-palette="graphite"] {
+  --ground-top: #e6e6e6;
   --bg-deep: #e6e6e6;
+  --ground-foot: #e6e6e6;
   --bg: #f8f8f8;
   --bg-sunk: #f1f1f1;
   --bg-elevated: #f5f5f5;
@@ -37,7 +92,9 @@
 }
 
 [data-palette="graphite"][data-theme="dark"] {
+  --ground-top: #0f0f0f;
   --bg-deep: #0f0f0f;
+  --ground-foot: #0f0f0f;
   --bg: #1c1c1c;
   --bg-sunk: #161616;
   --bg-elevated: #222222;
@@ -60,74 +117,8 @@
   --accent-ring: rgba(237, 237, 237, 0.5);
 }
 
-/* Forest */
-
-[data-palette="forest"] {
-  --bg-deep: #173d30;
-
-  --accent: #1a6b48;
-  --accent-2: #125236;
-  --accent-soft: rgba(26, 107, 72, 0.12);
-  --accent-line: rgba(26, 107, 72, 0.32);
-  --accent-ring: rgba(26, 107, 72, 0.5);
-}
-
-[data-palette="forest"][data-theme="dark"] {
-  --bg-deep: #0a1b15;
-
-  --accent: #83cfa3;
-  --accent-2: #a9dfbf;
-  --accent-soft: rgba(131, 207, 163, 0.14);
-  --accent-line: rgba(131, 207, 163, 0.34);
-  --accent-ring: rgba(131, 207, 163, 0.5);
-}
-
-/* Wine */
-
-[data-palette="wine"] {
-  --bg-deep: #4a1729;
-
-  --accent: #a12a4c;
-  --accent-2: #7f1d3a;
-  --accent-soft: rgba(161, 42, 76, 0.11);
-  --accent-line: rgba(161, 42, 76, 0.32);
-  --accent-ring: rgba(161, 42, 76, 0.5);
-}
-
-[data-palette="wine"][data-theme="dark"] {
-  --bg-deep: #2a0d18;
-
-  --accent: #f08fac;
-  --accent-2: #f5b1c5;
-  --accent-soft: rgba(240, 143, 172, 0.14);
-  --accent-line: rgba(240, 143, 172, 0.34);
-  --accent-ring: rgba(240, 143, 172, 0.5);
-}
-
-/* Midnight */
-
-[data-palette="midnight"] {
-  --bg-deep: #16294a;
-
-  --accent: #1f4f94;
-  --accent-2: #163b72;
-  --accent-soft: rgba(31, 79, 148, 0.11);
-  --accent-line: rgba(31, 79, 148, 0.32);
-  --accent-ring: rgba(31, 79, 148, 0.5);
-}
-
-[data-palette="midnight"][data-theme="dark"] {
-  --bg-deep: #0b172c;
-
-  --accent: #8ab8f3;
-  --accent-2: #afcff8;
-  --accent-soft: rgba(138, 184, 243, 0.14);
-  --accent-line: rgba(138, 184, 243, 0.34);
-  --accent-ring: rgba(138, 184, 243, 0.5);
-}
-
 /* On a ground that has a color of its own, grey text needs more light than on a dark grey. */
-:is([data-palette="forest"], [data-palette="wine"], [data-palette="midnight"]) .app-rail {
-  --ink-2: #dcd7cc;
-  --ink-3: #c4beb3;
+:is([data-palette="wall"], [data-palette="midnight"], [data-palette="wine"]) .app-rail {
+  --ink-2: #d5d6e1;
+  --ink-3: #bfc0ce;
 }

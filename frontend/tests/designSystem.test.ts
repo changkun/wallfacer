@@ -141,7 +141,7 @@ const STATES = ['ok', 'warn', 'run', 'err', 'purple'];
 const WASHES: Record<string, string> = { warn: 'amber', err: 'red' };
 
 describe('palettes set only what the system derives from', () => {
-  const allowed = /^--(bg(-deep|-sunk|-elevated|-card|-hover|-active)?|ink(-[234])?|rule(-2)?|accent(-2|-soft|-line|-ring)?)$/;
+  const allowed = /^--(ground-(top|foot)|bg(-deep|-sunk|-elevated|-card|-hover|-active)?|ink(-[234])?|rule(-2)?|accent(-2|-soft|-line|-ring)?)$/;
   it.each(paletteBlocks.map((b) => [b.selector, b] as const))('%s', (_sel, b) => {
     for (const k of Object.keys(b.tokens)) expect(k, `${b.selector} sets ${k}`).toMatch(allowed);
   });
@@ -180,12 +180,13 @@ describe('the rail, the page and a card are told apart at a glance', () => {
   });
 });
 
-/** A palette whose window is dark in both themes, by its selector. */
-const hasDarkGround = (selector: string) => PALETTES.some((p) => p.darkGround && selector.includes(`"${p.name}"`));
+/** A palette whose window is dark in both themes, by its selector. The default one is named "default". */
+const nameOf = (selector: string) => /"([a-z]+)"/.exec(selector)?.[1] ?? PALETTES[0].name;
+const hasDarkGround = (selector: string) => !!PALETTES.find((p) => p.name === nameOf(selector))?.darkGround;
 
 it('every palette can be chosen, and the rail knows those with a dark ground', () => {
   const styled = [...new Set(paletteBlocks.map((b) => /"([a-z]+)"/.exec(b.selector)![1]))];
-  expect(PALETTES.map((p) => p.name)).toEqual(['sand', ...styled]);
+  expect(PALETTES.map((p) => p.name)).toEqual(['wall', ...styled]);
   expect([...railInk.selector.matchAll(/"([a-z]+)"/g)].map((m) => m[1])).toEqual(PALETTES.filter((p) => p.darkGround).map((p) => p.name));
 });
 
@@ -200,9 +201,11 @@ describe('text can be read on every surface of every palette', () => {
     return '#' + [1, 3, 5].map((i) => Math.round(at(a, i) * part + at(b, i) * (1 - part)).toString(16).padStart(2, '0')).join('');
   }
 
+  /** The window goes from the first of its colors to the last. */
+  const WINDOW = ['--ground-top', '--bg-deep', '--ground-foot'];
   const on: [string, Record<string, string>, string[]][] = palettes.flatMap(([name, t]) => (hasDarkGround(name)
-    ? [[name, t, PAGE], [`${name}, the rail`, { ...resolved(defaultDark), ...railInk.tokens, '--bg-deep': t['--bg-deep'] }, ['--bg-deep']]]
-    : [[name, t, [...PAGE, '--bg-deep']]]));
+    ? [[name, t, PAGE], [`${name}, the rail`, { ...resolved(defaultDark), ...railInk.tokens, ...Object.fromEntries(WINDOW.map((k) => [k, t[k]])) }, WINDOW]]
+    : [[name, t, [...PAGE, ...WINDOW]]]));
 
   it.each(on)('%s', (_name, t, surfaces) => {
     const poor: string[] = [];
@@ -222,12 +225,12 @@ describe('text can be read on every surface of every palette', () => {
       for (const state of ['accent', ...STATES]) {
         const text = mix(t[`--${state}`], t['--ink'], share(t, `--${state}-ink`));
         check(`--${state}-ink on ${s}`, text, t[s]);
-        if (WASHES[state] && s !== '--bg-deep') check(`--${state}-ink on its wash on ${s}`, text, mix(t[`--${state}`], t[s], share(t, `--tint-${WASHES[state]}`)));
+        if (WASHES[state] && !WINDOW.includes(s)) check(`--${state}-ink on its wash on ${s}`, text, mix(t[`--${state}`], t[s], share(t, `--tint-${WASHES[state]}`)));
       }
     }
     check('--gold-fg on --gold', t['--gold-fg'], t['--gold']);
     expect(poor).toEqual([]);
-    for (const s of surfaces.filter((s) => s === '--bg' || surfaces.length === 1)) expect(contrast(t['--ink'], t[s])).toBeGreaterThanOrEqual(10);
+    for (const s of surfaces.filter((s) => s === '--bg' || surfaces === WINDOW)) expect(contrast(t['--ink'], t[s])).toBeGreaterThanOrEqual(10);
   });
 
   // What lies beneath a frosted bar is blurred: lines of text become a ground
@@ -333,6 +336,13 @@ describe('what a component may set by itself', () => {
     expect(spaced, 'only the code to type in at a sign-in is set wide').toEqual(['CodeToEnter.vue .code-to-enter']);
     const sizes = rules.filter(({ does }) => /font-size:\s*(1[1-57]|12\.5)px/.test(does)).map(({ at }) => at);
     expect(sizes, 'sizes that have a token').toEqual([]);
+  });
+
+  // It is dark in most palettes, also in the light theme, so nothing on a page can lie on it.
+  it('only the window has the ground of the window', () => {
+    for (const token of ['--ground-top', '--bg-deep', '--ground-foot']) {
+      expect(where(token).filter((at) => !/^(palettes\.css|AppearanceTab\.vue \.palette__swatch)/.test(at))).toEqual(['AppLayout.vue .app-shell']);
+    }
   });
 
   it('no control is a capsule: only switches and bars that measure something are round', () => {

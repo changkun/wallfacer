@@ -15,8 +15,8 @@
         var t = localStorage.getItem('wallfacer-theme') || 'auto';
         if (t === 'auto') t = window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';
         document.documentElement.setAttribute('data-theme', t);
-        // A name that no palette has any more shows the default one, Sand.
-        document.documentElement.setAttribute('data-palette', localStorage.getItem('wallfacer-palette') || 'sand');
+        // A name that no palette has any more shows the default one, Wall.
+        document.documentElement.setAttribute('data-palette', localStorage.getItem('wallfacer-palette') || 'wall');
       })();
     </script>
   </head>

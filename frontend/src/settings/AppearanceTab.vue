@@ -67,7 +67,7 @@ const SEND_WITH = [
 .palettes__list {
   clear: both;
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(160px, 1fr));
+  grid-template-columns: repeat(auto-fill, minmax(118px, 1fr));
   gap: 8px;
 }
 .palette {
@@ -107,7 +107,7 @@ const SEND_WITH = [
   height: 32px;
   border: 1px solid var(--rule);
   border-radius: var(--r-sm);
-  background: var(--bg-deep);
+  background: linear-gradient(var(--ground-top), var(--ground-foot));
 }
 .palette__swatch > i {
   position: absolute;

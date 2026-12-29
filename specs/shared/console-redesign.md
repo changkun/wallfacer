@@ -153,7 +153,7 @@ size that a finger can hit.
   is ink in every palette, and so is a switch that is on. The accent marks links,
   the focus and what is new. With five colors for states beside it, a colored button
   would read as a state.
-- **The accent of Sand and Graphite is ink, and no palette is orange like the earlier one.**
+- **The accent is the blue of the person in the logo, in Graphite ink, and no palette is orange like the earlier one.**
   That orange is the color of the maker of one of the harnesses, and the console
   belongs to none of them. Since a link has no color of its own then, a link in a
   text is underlined in every palette. The other palettes keep a hue for the accent.

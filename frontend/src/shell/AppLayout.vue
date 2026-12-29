@@ -117,8 +117,8 @@ useShortcuts({
 .app-shell {
   display: flex;
   height: 100dvh;
-  /* The rail lies on it with a theme of its own, whose --bg-deep would be another one. */
-  --ground: var(--bg-deep);
+  /* The rail lies on it with a theme of its own, whose colors would be others. */
+  --ground: linear-gradient(var(--ground-top), var(--bg-deep) 48%, var(--ground-foot));
   background: var(--ground);
   color: var(--ink);
   font-family: var(--font-sans);
