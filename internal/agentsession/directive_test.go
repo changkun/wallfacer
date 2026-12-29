@@ -190,31 +190,23 @@ func TestCreateRequestedSpecs(t *testing.T) {
 	}
 }
 
-// ---------------------------------------------------------------------------
-// README auto-create — readme-autocreate spec.
-// ---------------------------------------------------------------------------
-
-func TestScaffoldDirective_FirstScaffoldCreatesReadme(t *testing.T) {
-	ws := t.TempDir()
-	d := directive{
-		Path:   "specs/local/auth.md",
-		Title:  "Auth refactor",
-		Status: spec.StatusDrafted,
-		Body:   "Rework the session token storage to meet the new compliance rule. Extra paragraph describing approach.",
+// TestCreateRequestedSpecs_InTheRoadmap adds the row of a new spec where the project has a
+// roadmap, with the first sentence of its text. Where it has none, none is made.
+func TestCreateRequestedSpecs_InTheRoadmap(t *testing.T) {
+	said := []string{"/spec-new specs/local/auth.md title=\"Auth\" status=drafted\nKeep the session tokens for a day. It goes like this."}
+	with, without := t.TempDir(), t.TempDir()
+	spectest.Write(t, with, "specs/README.md", "# Plans\n")
+	for _, ws := range []string{with, without} {
+		if problems := CreateRequestedSpecs([]string{ws}, said, "", time.Now()); len(problems) != 0 {
+			t.Errorf("problems: %+v", problems)
+		}
 	}
-	if err := scaffoldDirective(ws, d, time.Now()); err != nil {
-		t.Fatalf("scaffoldDirective: %v", err)
+	const row = "| [auth.md](local/auth.md) | Drafted | Keep the session tokens for a day. |"
+	if got := spectest.Read(t, with, "specs/README.md"); !strings.HasPrefix(got, "# Plans\n") || !strings.Contains(got, row) {
+		t.Errorf("the roadmap is\n%s", got)
 	}
-	readme, err := os.ReadFile(filepath.Join(ws, "specs", "README.md"))
-	if err != nil {
-		t.Fatalf("read readme: %v", err)
-	}
-	body := string(readme)
-	if !strings.Contains(body, "## Local\n") {
-		t.Errorf("missing track heading: %s", body)
-	}
-	if !strings.Contains(body, "| [auth.md](local/auth.md) | Drafted | Rework the session token storage to meet the new compliance rule. |") {
-		t.Errorf("row missing or summary wrong: %s", body)
+	if _, err := os.Stat(filepath.Join(without, "specs", "README.md")); !os.IsNotExist(err) {
+		t.Errorf("a roadmap was made: %v", err)
 	}
 }
 

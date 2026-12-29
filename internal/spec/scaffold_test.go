@@ -173,7 +173,8 @@ func TestScaffold_ForceOverwrites(t *testing.T) {
 	if _, err := Scaffold(ScaffoldOptions{Path: path, Title: "First", Now: fixedNow}); err != nil {
 		t.Fatalf("first Scaffold: %v", err)
 	}
-	if err := EnsureReadme(".", Meta{Path: path, Status: StatusVague}); err != nil {
+	writeReadme(t, ".", "# Specs\n")
+	if err := AddToRoadmap(".", Meta{Path: path, Status: StatusVague}); err != nil {
 		t.Fatal(err)
 	}
 	if _, err := Scaffold(ScaffoldOptions{Path: path, Title: "Second", Status: StatusDrafted, Force: true, Now: fixedNow}); err != nil {

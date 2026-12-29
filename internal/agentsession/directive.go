@@ -195,7 +195,7 @@ func tokenize(s string) []string {
 var ErrSpecNotListed = errors.New("specs/README.md could not be updated")
 
 // scaffoldDirective creates the spec that d asks for in the workspace and lists
-// it in specs/README.md.
+// it in specs/README.md, when there is one.
 func scaffoldDirective(workspace string, d directive, now time.Time) error {
 	if _, err := spec.Scaffold(spec.ScaffoldOptions{
 		Folder: workspace,
@@ -208,7 +208,7 @@ func scaffoldDirective(workspace string, d directive, now time.Time) error {
 	}); err != nil {
 		return err
 	}
-	if err := spec.EnsureReadme(workspace, spec.Meta{
+	if err := spec.AddToRoadmap(workspace, spec.Meta{
 		Path:    d.Path,
 		Title:   cmp.Or(d.Title, spec.TitleFromFilename(d.Path)),
 		Status:  cmp.Or(d.Status, spec.StatusVague),

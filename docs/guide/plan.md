@@ -33,7 +33,7 @@ A press on a row opens the task or the spec.
 
 ## What a spec is
 
-A spec is a Markdown file under `specs/` with a header in YAML. The list follows the folders: the first level under `specs/` groups the specs, and a file with a folder of the same name has the specs in that folder under it. `specs/README.md`, if there is one, is the **Roadmap**, a document without a status.
+A spec is a Markdown file under `specs/` with a header in YAML. The list follows the folders: the first level under `specs/` groups the specs, and a file with a folder of the same name has the specs in that folder under it. `specs/README.md`, if there is one, is the **Roadmap**, a document without a status. A new spec gets a row in it, and the row follows the status. Wallfacer does not make this file.
 
 ```yaml
 ---

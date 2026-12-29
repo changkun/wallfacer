@@ -39,7 +39,7 @@ The path, relative to the folder of the workspace, is the name of the spec. Two 
 - The first folder below `specs/` is the track, a group for specs that belong together.
 - A folder with the same name as a spec holds its children. A spec without children is a **leaf**, and only leaves become tasks.
 - Children are in the order in which the text of the parent links to them, the others after that by name.
-- `README.md` is never a spec. `specs/README.md` is the roadmap. A new spec gets a row in it.
+- `README.md` is never a spec. `specs/README.md` is the roadmap. Where there is one, a new spec gets a row in it (`AddToRoadmap`) and every change of a status is in its row. Wallfacer does not make the file.
 - A file without a header is shown as a document without a status.
 - A file that cannot be read goes to `Tree.Errs`, and the rest of the tree stays usable.
 - Archived specs are in `specs/.archive/` and keep the path they had before as their name.
@@ -197,7 +197,7 @@ An agent proposes a task with a block of code whose info string is `task <title>
 
 ### Creating Specs
 
-The agent asks for a new spec with a line `/spec-new <path> title="…"` in its reply. `CreateRequestedSpecs` creates the file with a correct header, uses the text after the line as its content and adds the row in the roadmap. Such a line inside a code block is ignored. So every new spec has a valid header, whichever agent wrote the text.
+The agent asks for a new spec with a line `/spec-new <path> title="…"` in its reply. `CreateRequestedSpecs` creates the file with a correct header, uses the text after the line as its content and adds a row in the roadmap, if there is one. Such a line inside a code block is ignored. So every new spec has a valid header, whichever agent wrote the text.
 
 A vague spec whose text a round has written becomes `drafted` (`spec.DraftWritten`), in the commit of the round, so an undo takes both back. The outline that a new spec has is no text, and a turn that was stopped or failed changes no status.
 

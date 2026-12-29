@@ -22,7 +22,7 @@ func headings(text string) (all []string) {
 
 // A project calls the sections of its specs what it likes. This one has "Git Workflow" for
 // the directory intent.
-func TestEnsureReadme_FindsTheSectionByItsSpecs(t *testing.T) {
+func TestAddToRoadmap_FindsTheSectionByItsSpecs(t *testing.T) {
 	root := filepath.Join(repoRootDir(t), "specs")
 	entries, err := os.ReadDir(root)
 	if err != nil {
@@ -50,7 +50,7 @@ func TestEnsureReadme_FindsTheSectionByItsSpecs(t *testing.T) {
 		t.Fatal(err)
 	}
 	for _, track := range tracks {
-		if err := EnsureReadme(ws, Meta{Path: "specs/" + track + "/new.md", Status: StatusVague, Summary: "New"}); err != nil {
+		if err := AddToRoadmap(ws, Meta{Path: "specs/" + track + "/new.md", Status: StatusVague, Summary: "New"}); err != nil {
 			t.Fatal(err)
 		}
 	}
@@ -66,7 +66,7 @@ func TestEnsureReadme_FindsTheSectionByItsSpecs(t *testing.T) {
 }
 
 // A link in the last column, or in the prose of another section, makes no section of a track.
-func TestEnsureReadme_LooksAtTheSpecsOfTheTableOnly(t *testing.T) {
+func TestAddToRoadmap_LooksAtTheSpecsOfTheTableOnly(t *testing.T) {
 	ws := t.TempDir()
 	if err := os.MkdirAll(filepath.Join(ws, "specs"), 0o755); err != nil {
 		t.Fatal(err)
@@ -77,7 +77,7 @@ func TestEnsureReadme_LooksAtTheSpecsOfTheTableOnly(t *testing.T) {
 	if err := os.WriteFile(filepath.Join(ws, "specs", "README.md"), []byte(before), 0o644); err != nil {
 		t.Fatal(err)
 	}
-	if err := EnsureReadme(ws, Meta{Path: "specs/web/cart.md", Status: StatusVague, Summary: "The cart"}); err != nil {
+	if err := AddToRoadmap(ws, Meta{Path: "specs/web/cart.md", Status: StatusVague, Summary: "The cart"}); err != nil {
 		t.Fatal(err)
 	}
 	if got, want := readReadme(t, ws), before+"| [cart.md](web/cart.md) | Vague | The cart |\n"; got != want {
