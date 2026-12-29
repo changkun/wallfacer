@@ -28,7 +28,7 @@ Start here for the full reading order.
 - [Comments](comments.md). Comment on lines of a spec, code or a change, and an agent makes the edit.
 - [Agents and workflows](agent-graph.md). Create agents, combine them into workflows, and try them.
 - [Schedule](schedule.md). What is coming, reminders, and work that starts at a time.
-- [Calendars](calendars.md). Your meetings on the schedule, from Apple Calendar, Google or a calendar URL.
+- [Calendars](calendars.md). Your meetings on the schedule, from Apple Calendar, Google or an iCal URL.
 - [Routines](routines.md). Tasks that start again and again.
 - [Notes](notes.md). What was said in a meeting, and the tasks and specs that come of it.
 - [Whiteboard](whiteboard.md). Draw a design or a screen, with symbols that are ready, and give it to an agent.
