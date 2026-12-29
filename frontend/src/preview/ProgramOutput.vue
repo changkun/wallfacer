@@ -1,9 +1,10 @@
 <script setup lang="ts">
 // What a program of a preview prints. The last lines say what it does now, so they stay
 // in view until the person scrolls up.
-import { nextTick, ref, watch } from 'vue';
+import { ref, watch } from 'vue';
 import { inWorkspace } from '../stores/openWorkspace';
 import CopyButton from '../ui/CopyButton.vue';
+import { useFollowedEnd } from '../ui/followedEnd';
 import { useOutput } from './output';
 
 const props = defineProps<{ of: string; program: string; startedAt: string }>();
@@ -14,12 +15,8 @@ const { text, error } = useOutput(
   () => props.startedAt,
 );
 const box = ref<HTMLElement | null>(null);
-watch(text, async () => {
-  const el = box.value;
-  const atEnd = !el || el.scrollHeight - el.scrollTop - el.clientHeight < 24;
-  await nextTick();
-  if (atEnd && box.value) box.value.scrollTop = box.value.scrollHeight;
-});
+const end = useFollowedEnd(() => box.value);
+watch(text, end.toEnd, { flush: 'post' });
 </script>
 
 <template>

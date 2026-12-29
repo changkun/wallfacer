@@ -14,6 +14,7 @@ import { useNow } from '../lib/useNow';
 import { useAction } from '../ui/action';
 import AppIcon from '../ui/AppIcon.vue';
 import FileList from '../ui/FileList.vue';
+import { useFollowedEnd } from '../ui/followedEnd';
 import LoadState from '../ui/LoadState.vue';
 import MarkdownText from '../ui/MarkdownText.vue';
 import { useGlide } from '../ui/motion';
@@ -66,26 +67,19 @@ const proposed = useProposed(() => props.chat, () => entries.value.some((e) => e
 
 // --- Going along with what is written ----------------------------------------
 
-// A chat opens at its end and stays there, until the person scrolls back.
+// A chat opens at its end and stays there, until the person scrolls up.
 const scroller = ref<HTMLElement | null>(null);
 const content = ref<HTMLElement | null>(null);
 const foot = ref<HTMLElement | null>(null);
-let atEnd = true;
-function onScroll() {
-  const el = scroller.value;
-  if (el) atEnd = el.scrollHeight - el.scrollTop - el.clientHeight < 48;
-}
-function toEnd() {
-  if (atEnd && scroller.value) scroller.value.scrollTop = scroller.value.scrollHeight;
-}
-function follow() { atEnd = true; void nextTick(toEnd); }
+const end = useFollowedEnd(() => (empty.value ? null : scroller.value));
+const follow = () => nextTick(end.follow);
 watch([() => props.chat, () => props.visible], follow);
 // Whatever makes the content or its frame larger: a step, a diagram that is drawn, the window, a long message in the field.
 let sizes: ResizeObserver | null = null;
 watch([scroller, content, foot], () => {
   sizes?.disconnect();
   if (typeof ResizeObserver === 'undefined') return;
-  sizes = new ResizeObserver(toEnd);
+  sizes = new ResizeObserver(end.toEnd);
   for (const el of [scroller.value, content.value, foot.value]) if (el) sizes.observe(el);
 }, { flush: 'post', immediate: true });
 onBeforeUnmount(() => sizes?.disconnect());
@@ -106,7 +100,7 @@ const retrying = useAction(async (id: string, { text, files, comments }: Entry) 
   // They are open again, and go to the same chat.
   if (comments.length) await threads.send(comments);
   else await chats.send(id, { text, files, model: prefs.model, spec: lastSpec.value });
-  follow();
+  void follow();
 }, { failed: 'The message was not sent.' });
 
 const composer = ref<InstanceType<typeof ChatComposer> | null>(null);
@@ -114,7 +108,7 @@ defineExpose({ focus: () => composer.value?.focus() });
 </script>
 
 <template>
-  <div ref="scroller" v-scrollfade class="talk" :class="{ 'talk--empty': empty }" @scroll.passive="onScroll">
+  <div ref="scroller" v-scrollfade class="talk" :class="{ 'talk--empty': empty }">
     <h2 v-if="empty && start" class="talk__line talk__title">{{ start }}</h2>
     <div v-show="!empty" class="talk__log" tabindex="0" role="log" aria-label="Messages">
       <div ref="content" class="talk__line talk__content">

@@ -1,4 +1,4 @@
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi } from 'vitest';
 import { nextTick } from 'vue';
 import { aChat, message, said, serveChats, specTree, used } from '../../tests/chat';
 import { aFile, drop, keeping, listed } from '../../tests/files';
@@ -525,6 +525,32 @@ describe('the page', () => {
     expect(document.querySelector('nav[aria-label="Chats"]')!.textContent).toContain('The chats could not be loaded.');
     expect(document.querySelector('nav[aria-label="Chats"]')!.textContent).not.toContain('No chats yet');
   });
+});
+
+it('stays at its end while an answer grows, though the browser tells late of the scrolling', async () => {
+  let resized = () => {};
+  onTestFinished(() => { vi.unstubAllGlobals(); });
+  vi.stubGlobal('ResizeObserver', class {
+    constructor(tell: () => void) { resized = tell; }
+    observe() { /* The test says when. */ }
+    disconnect() { /* Nothing goes on. */ }
+  });
+  const server = serveChats([aChat('a')]);
+  server.state.messages.a = [message('user', 'Hello'), message('assistant', 'Hi.')];
+  await page();
+  const talk = document.querySelector('[role="log"]')!.parentElement!;
+  let height = 0;
+  Object.defineProperties(talk, { scrollHeight: { get: () => height }, clientHeight: { value: 100 } });
+  const grows = (to: number) => { height = to; resized(); };
+  grows(500);
+  height = 900; // the tasks of the answer
+  talk.dispatchEvent(new Event('scroll'));
+  grows(900);
+  expect(talk.scrollTop).toBe(900);
+  talk.scrollTop = 300;
+  talk.dispatchEvent(new Event('scroll'));
+  grows(1200);
+  expect(talk.scrollTop).toBe(300);
 });
 
 describe('a chat that goes on elsewhere', () => {
