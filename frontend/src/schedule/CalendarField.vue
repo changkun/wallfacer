@@ -29,10 +29,8 @@ function choose(id: string) {
 </script>
 
 <template>
-  <div>
-    <AppSelect :model-value="calendar" :options="choices" aria-label="Calendar" small @update:model-value="choose" />
-    <span v-if="later" class="calendar-field__note">Appears here {{ READ_AHEAD }} days before</span>
-  </div>
+  <AppSelect :model-value="calendar" :options="choices" aria-label="Calendar" title="Calendar" inline icon="calendar" @update:model-value="choose" />
+  <span v-if="later" class="calendar-field__note">Appears here {{ READ_AHEAD }} days before</span>
 </template>
 
 <style scoped>
