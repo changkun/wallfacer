@@ -297,3 +297,24 @@ func TestPublish_WithoutTheBranchHere(t *testing.T) {
 		t.Errorf("the branches here are %q, and the timeline says:\n%s", got, notes)
 	}
 }
+
+// TestLine_ThePersonEditsDuringTheCheck has a person save a file in a folder without git while
+// the work is checked that changes it too. It is not overwritten: the agent brings both together.
+func TestLine_ThePersonEditsDuringTheCheck(t *testing.T) {
+	t.Parallel()
+	folder := t.TempDir()
+	file, mine := filepath.Join(folder, "a.txt"), filepath.Join(t.TempDir(), "mine")
+	writeFile(t, file, "start")
+	writeFile(t, mine, "of the person")
+	b := ships(t, here, among(rule{Match: "a.txt", Replies: []reply{edits("both together", "a.txt", "of both")}}), folder).checked("cp " + mine + " " + file)
+	task, wt := b.addWorktreeTask(store.TaskStatusWaiting)
+	writeFile(t, filepath.Join(wt, "a.txt"), "of the task")
+	task = b.land(task)
+	if got := readFile(file); got != "of the person" || task.Status != store.TaskStatusWaiting || len(b.taskLaunches()) == 0 {
+		t.Fatalf("the file has %q, and the task is %s after %d agents", got, task.Status, len(b.taskLaunches()))
+	}
+	wantDone(t, b.land(task))
+	if got := readFile(file); got != "of both" {
+		t.Errorf("the file has %q, want the work of both", got)
+	}
+}
