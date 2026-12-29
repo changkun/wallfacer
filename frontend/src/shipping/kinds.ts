@@ -1,6 +1,6 @@
 // The colors of the kinds of commits, such as fixes and features. What a repository calls
 // its commits is its own matter, so a kind has its color by its place: the more frequent ones
-// of what is not released first, and the same ones wherever else the page draws them.
+// of the newest releases first.
 import type { CommitKind } from '../api/types.gen';
 import type { Repository } from './facts';
 
@@ -19,8 +19,8 @@ const ALL = 'var(--hue-1)';
 
 export type HueOfKind = (kind: string) => string;
 
-export function huesOf({ course, releases }: Pick<Repository, 'course' | 'releases'>): HueOfKind {
-  const names = [...new Set([course.kinds, ...releases.map((r) => r.kinds)].flat().map((k) => k.name).filter(Boolean))].slice(0, HUES.length);
+export function huesOf(releases: Repository['releases']): HueOfKind {
+  const names = [...new Set(releases.flatMap((r) => r.kinds).map((k) => k.name).filter(Boolean))].slice(0, HUES.length);
   if (!names.length) return () => ALL;
   return (kind) => HUES[names.indexOf(kind)] ?? REST;
 }

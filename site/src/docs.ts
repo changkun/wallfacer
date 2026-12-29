@@ -25,7 +25,7 @@ const REFERENCE = 'docs/internals/internals.md';
 export async function docPages(repo: string): Promise<DocPage[]> {
   const read = (file: string) => Bun.file(join(repo, file)).text();
   const guide = [
-    { file: GUIDE, path: 'docs/', name: 'Overview', group: '', description: 'How to use Wallfacer: the pages of the guide in the order to read them, and the usual ways to work.' },
+    { file: GUIDE, path: 'docs/', name: 'Overview', group: '', description: 'How to use Wallfacer: the pages of the guide in the order to read them.' },
     ...listed(await read(GUIDE), GUIDE, 'docs/', ''),
   ];
   const reference = [

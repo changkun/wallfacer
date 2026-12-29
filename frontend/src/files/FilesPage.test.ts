@@ -1,9 +1,8 @@
 import { EditorView } from '@codemirror/view';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { h } from 'vue';
-import { createMemoryHistory, createRouter } from 'vue-router';
+import { createMemoryHistory, createRouter, type Router } from 'vue-router';
 import type { PageFile } from '../api/types';
-import { useChatWindowStore } from '../chat/chatWindow';
 import { fileLink } from '../lib/links';
 import { routes } from '../router';
 import Topbar from '../shell/Topbar.vue';
@@ -41,6 +40,7 @@ function open<Call extends string>(address = '/files', more?: Answers<Call>) {
   const server = serve({
     'GET /pages': () => (pages instanceof Refusal ? pages : { pages }),
     'GET /files': { files: NAMES },
+    'GET /files/touched': [],
     'GET /comments': { threads: [] },
     'GET /git/status': [],
     'GET /explorer/tree': (_: never, url: URL) => inFolder(url.searchParams.get('path')!),
@@ -55,15 +55,19 @@ function open<Call extends string>(address = '/files', more?: Answers<Call>) {
 }
 const later = async () => { vi.advanceTimersByTime(5000); await settle(); };
 const frame = () => document.querySelector('iframe');
-const editor = () => EditorView.findFromDOM(document.querySelector('.cm-editor')!)!;
+const editor = () => EditorView.findFromDOM(document.querySelector('.code-editor .cm-editor')!)!;
+/** Of the text of the file, and not of a field to write in. */
+const editorThere = () => !!document.querySelector('.code-editor');
 const line = () => editor().state.doc.lineAt(editor().state.selection.main.head).number;
 const question = () => document.querySelector('[role="alertdialog"], [role="dialog"]');
 const says = () => wordsOf(document.body);
 const tab = () => document.querySelector('[role="tab"][aria-selected="true"]')?.getAttribute('title');
 const current = () => document.querySelector('[role="treeitem"][aria-selected="true"]')?.getAttribute('title');
 const found = () => [...document.querySelectorAll('[aria-label="Search results"] button')].map((b) => b.getAttribute('title'));
-const list = () => document.querySelector<HTMLElement>('section[aria-labelledby="files-pages"]')!;
-const listed = () => [...list().querySelectorAll('button[title]')].map((row) => row.getAttribute('title'));
+const cards = () => document.querySelector<HTMLElement>('section[aria-labelledby="files-pages"]');
+const listed = () => [...cards()?.querySelectorAll('button[title]') ?? []].map((card) => card.getAttribute('title'));
+/** Goes to where the page begins, by the name of the page in the bar or in the rail. */
+const toStart = async (router: Router) => { await router.push('/files'); await settle(); };
 
 describe('a file in Markdown', () => {
   const read = () => document.querySelector<HTMLElement>('.markdown-file__text')!;
@@ -153,6 +157,22 @@ describe('the address of a file', () => {
     expect(alerts()).toEqual([]);
   });
 
+  it('says so too while another file is open', async () => {
+    const { router } = await open('/files?file=README.md');
+    await router.push('/files?file=/elsewhere/a.md');
+    await settle();
+    expect(alerts()).toEqual(['/elsewhere/a.md is not in this workspace.']);
+    expect(document.querySelector('[role="tab"][aria-selected="true"]')).toBeNull();
+    expect(router.currentRoute.value.query.file).toBe('/elsewhere/a.md');
+  });
+
+  it('shows the folder of a link in the list', async () => {
+    localStorage.setItem('wallfacer-explorer-folded', '1');
+    await open('/files?folder=/w/app/src');
+    expect(document.querySelector('[role="treeitem"][tabindex="0"]')!.getAttribute('title')).toBe('/w/app/src');
+    expect(document.querySelector('.files-start')).not.toBeNull();
+  });
+
   it('says that a file is not in this workspace', async () => {
     await open('/files?file=/etc/hosts');
     expect(alerts()).toEqual(['/etc/hosts is not in this workspace.']);
@@ -202,7 +222,7 @@ async function inMenu(what: string) {
 }
 
 describe('the pages of the workspace', () => {
-  it('are listed above the files by what people call them, and open as pages', async () => {
+  it('are listed by what people call them, and open as pages', async () => {
     await open();
     expect(listed()).toEqual(['Release plan', 'deck', 'report']);
     await press(/^Release plan/);
@@ -218,11 +238,12 @@ describe('the pages of the workspace', () => {
 
   it('are named with their repository when there are several', async () => {
     await open();
-    expect(wordsOf(control(/^deck/))).toContain('app');
-    expect(wordsOf(control(/^Release plan/))).not.toContain('pages');
+    const card = (name: string) => wordsOf(control(name).closest('li')!);
+    expect(card('deck')).toContain('app');
+    expect(card('Release plan')).not.toContain('pages');
     openWorkspace('one', ['/w/app']);
     await settle();
-    expect(wordsOf(control(/^deck/))).not.toContain('app');
+    expect(card('deck')).not.toContain('app');
   });
 
   it('can be pictures that are kept, and not every picture of a repository', async () => {
@@ -253,11 +274,11 @@ describe('the pages of the workspace', () => {
   it('are a few at first', async () => {
     pages = Array.from({ length: 7 }, (_, i) => page(`${i}.html`));
     await open();
-    expect(listed()).toHaveLength(5);
+    expect(listed()).toHaveLength(4);
     await press('More');
     expect(listed()).toHaveLength(7);
     await press('Less');
-    expect(listed()).toHaveLength(5);
+    expect(listed()).toHaveLength(4);
   });
 
   it('run without the key of the server and without the rights of the console', async () => {
@@ -298,7 +319,7 @@ describe('the pages of the workspace', () => {
     await inMenu('Delete');
     expect(wordsOf(question()!)).toContain('“Release plan” will be permanently deleted.');
     await press('Cancel', question()!);
-    expect([deleted(), listed()]).toEqual([[], ['Release plan', 'deck', 'report']]);
+    expect(deleted()).toEqual([]);
     await inMenu('Delete');
     await press('Delete', question()!);
     expect(deleted()).toEqual([{ path: 'Release plan.html' }]);
@@ -311,21 +332,24 @@ describe('the pages of the workspace', () => {
 
   it('take comments at their source when they are files of a repository', async () => {
     const comments = () => document.querySelectorAll('.cm-comments button').length;
-    await open('/files?file=artifacts/deck.html&line=1');
+    const { router } = await open('/files?file=artifacts/deck.html&line=1');
     expect(comments()).toBeGreaterThan(0);
-    await press(/^Release plan/);
+    await toStart(router);
+    await press('Release plan');
     await press('Source');
     expect(editor().state.sliceDoc()).toContain('Release plan.html');
     expect(comments()).toBe(0);
   });
 
   it('stay when they could not be deleted', async () => {
-    await open('/files?file=/kept/one/pages/Release plan.html', { 'DELETE /pages': new Refusal(500, 'The disk is full.', 'page_not_deleted') });
+    const { router } = await open('/files?file=/kept/one/pages/Release plan.html', { 'DELETE /pages': new Refusal(500, 'The disk is full.', 'page_not_deleted') });
     await show(ConfirmDialog, { pinia });
     await inMenu('Delete');
     await press('Delete', question()!);
     expect(useToastStore().toasts.map((t) => t.message)).toEqual(['The page was not deleted. The disk is full.']);
-    expect([tab(), listed()[0]]).toEqual(['/kept/one/pages/Release plan.html', 'Release plan']);
+    expect(tab()).toBe('/kept/one/pages/Release plan.html');
+    await toStart(router);
+    expect(listed()[0]).toBe('Release plan');
   });
 
   it('are shown also when they are too long for the editor', async () => {
@@ -387,7 +411,6 @@ describe('the pages of the workspace', () => {
     const before = frame();
     pages = [page('new.html'), inApp('deck.html', { modified: '2026-01-02T11:00:00Z' })];
     await later();
-    expect(listed()).toEqual(['new', 'deck']);
     expect(frame()).toBe(before);
     await press('Reload');
     expect(frame()).not.toBe(before);
@@ -395,18 +418,19 @@ describe('the pages of the workspace', () => {
   });
 
   it('stay when the list cannot be loaded again', async () => {
-    await open('/files?file=artifacts/deck.html');
+    const { router } = await open('/files?file=artifacts/deck.html');
     const before = frame();
     pages = new Refusal(500, 'The disk is gone.');
     await later();
-    expect(alerts()[0]).toContain('The pages could not be loaded. The disk is gone.');
     expect(frame()).toBe(before);
+    await toStart(router);
+    expect(alerts()[0]).toContain('The pages could not be loaded. The disk is gone.');
   });
 
-  it('are a way to make one when there is none, and show the first one that comes', async () => {
+  it('come to the page while it is open', async () => {
     pages = [];
     await open();
-    expect(wordsOf(list())).toBe('Pages New');
+    expect(cards()).toBeNull();
     pages = [page('first.html')];
     await later();
     expect(listed()).toEqual(['first']);
@@ -416,13 +440,6 @@ describe('the pages of the workspace', () => {
     await open('/files?file=artifacts/gone.html');
     expect(frame()).toBeNull();
     expect(alerts()[0]).toContain('The file could not be opened.');
-  });
-
-  it('begin in the chat, with words that work in every repository', async () => {
-    await open();
-    await press('New page');
-    expect(useChatWindowStore().open).toBe(true);
-    expect(useChatWindowStore().begun?.text).toBe('Make a web page that shows ');
   });
 });
 
@@ -437,20 +454,7 @@ describe('the key of the page', () => {
 });
 
 describe('a narrow window', () => {
-  const listFirst = () => document.querySelector('.files')!.classList.contains('files--listing');
   beforeEach(() => { windowIs(390); });
-  it('shows the list or the file, and leads back to the list', async () => {
-    const { router } = await open();
-    expect(listFirst()).toBe(true);
-    await press(/^deck/);
-    expect(listFirst()).toBe(false);
-    await press('All files');
-    expect(listFirst()).toBe(true);
-    await router.push(fileLink('/w/app/README.md'));
-    await settle();
-    expect(listFirst()).toBe(false);
-  });
-
   it('has the choice between a page and its source in a menu', async () => {
     await open('/files?file=artifacts/deck.html');
     expect(() => control('Source')).toThrow();
@@ -460,16 +464,9 @@ describe('a narrow window', () => {
 
   it('has the choice between Markdown and its source in a menu', async () => {
     await open('/files?file=README.md');
-    expect(document.querySelector('.cm-editor')).toBeNull();
+    expect(editorThere()).toBe(false);
     expect(() => control(/^More for/, document.querySelector('.topbar')!)).toThrow(); // the bar has one menu
     await inMenu('Source');
     expect(editor().state.doc.toString()).toContain('README.md');
-  });
-
-  it('is at the list again when the page is asked for without a file, and the address names none', async () => {
-    const { router } = await open('/files?file=/w/app/README.md');
-    await router.push('/files');
-    await settle();
-    expect([listFirst(), router.currentRoute.value.query.file]).toEqual([true, undefined]);
   });
 });

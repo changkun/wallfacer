@@ -113,7 +113,7 @@ func (b *Board) failedAfterwards(tasks []store.Task) map[string]*need {
 	needs := map[string]*need{}
 	for _, t := range tasks {
 		if i := slices.IndexFunc(t.Hooks, wrong); i >= 0 && t.Status == store.TaskStatusDone && !t.Archived {
-			needs[t.ID.String()] = &need{about: t.Label(), stop: stopAfterwards(t.Hooks[i]), from: lastSeen(t.Hooks[i]), path: pathOfTask(&t)}
+			needs[t.ID.String()] = &need{about: t.Label(), task: &t, stop: stopAfterwards(t.Hooks[i]), from: lastSeen(t.Hooks[i]), path: pathOfTask(&t)}
 		}
 	}
 	for _, run := range released {

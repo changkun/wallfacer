@@ -31,6 +31,39 @@ func TestRun(t *testing.T) {
 	}
 }
 
+// The person has a program that shows a window for a password. Nobody has pressed anything when git
+// runs unseen, so it does not come up.
+func TestRunUnseen_AsksNobody(t *testing.T) {
+	if runtime.GOOS == "windows" {
+		t.Skip("the program that asks is written for sh")
+	}
+	repo := testrepo.New(t, "a.txt", "a\n")
+	asked := filepath.Join(t.TempDir(), "asked")
+	program := filepath.Join(t.TempDir(), "askpass")
+	if err := os.WriteFile(program, []byte("#!/bin/sh\n: > '"+asked+"'\necho secret\n"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	t.Setenv("GIT_ASKPASS", program)
+	needsPassword := []string{
+		"-c", `alias.sign-in=!printf 'protocol=https\nhost=example.com\n\n' | git credential fill`, "sign-in",
+	}
+	if out, _, err := gitrun.RunUnseen(t.Context(), repo, needsPassword...); err == nil {
+		t.Errorf("git has a password from somewhere: %q", out)
+	}
+	if _, err := os.Stat(asked); err == nil {
+		t.Error("the person was asked")
+	}
+	if out, _, err := gitrun.RunUnseen(t.Context(), repo, "-c", `alias.ssh=!echo "$SSH_ASKPASS $SSH_ASKPASS_REQUIRE"`, "ssh"); err != nil || out != "false force\n" {
+		t.Errorf("ssh is given %q, %v", out, err)
+	}
+	if _, _, err := gitrun.Run(t.Context(), repo, needsPassword...); err != nil {
+		t.Fatalf("the program is not one that git would ask: %v", err)
+	}
+	if _, err := os.Stat(asked); err != nil {
+		t.Error("a command that the person has asked for does not ask either")
+	}
+}
+
 // A git that is killed leaves its locks, and then the person cannot work in the folder.
 func TestRun_LeavesNoLockWhenItHasToEnd(t *testing.T) {
 	if runtime.GOOS == "windows" {

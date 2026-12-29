@@ -57,9 +57,9 @@ export const useEditorTabsStore = defineStore('editorTabs', () => {
   const tabs = computed(() => all.value.filter((t) => workspace.openable.includes(t.workspace)));
   const chosen = ref('');
   const find = (path: string) => tabs.value.find((t) => t.path === path);
-  /** The path of the file on top, or '' when none is open. */
+  /** The path of the file on top, or '' while the page shows none. */
   const activeId = computed<string>({
-    get: () => (find(chosen.value) ?? tabs.value[0])?.path ?? '',
+    get: () => find(chosen.value)?.path ?? '',
     set: (id) => { chosen.value = id; },
   });
   /** The file that is to have the focus when its text is there, and on which line. */
@@ -181,10 +181,10 @@ export const useEditorTabsStore = defineStore('editorTabs', () => {
 
   const discard = (tab: FileTab) => dialog.discard(`Your changes to ${basename(tab.path)} are not saved.`);
 
-  /** Takes what is on disk instead of what was written. */
-  async function reload(path: string) {
+  /** Takes what is on disk instead of what was written, which the person has seen beside each other. */
+  function reload(path: string) {
     const tab = find(path);
-    if (!tab?.disk || (edited(tab) && !(await discard(tab))) || !tab.disk) return;
+    if (!tab?.disk) return;
     Object.assign(tab, { text: tab.disk.text, saved: tab.disk.text, version: tab.disk.version, disk: null, failure: '' });
   }
 
@@ -229,14 +229,13 @@ export const useEditorTabsStore = defineStore('editorTabs', () => {
   function restore() {
     if (restored) return;
     restored = true;
-    let kept: { tabs?: Pick<FileTab, 'path' | 'workspace' | 'preview'>[]; activeId?: string };
+    let kept: { tabs?: Pick<FileTab, 'path' | 'workspace' | 'preview'>[] };
     try { kept = JSON.parse(getStored(STORAGE_KEY) ?? '{}'); } catch { return; }
     for (const t of kept.tabs ?? []) {
       if (all.value.every((open) => open.path !== t.path)) all.value.push(newTab(t.path, t.workspace, !!t.preview));
     }
-    if (kept.activeId && !chosen.value) chosen.value = kept.activeId;
   }
-  watch(() => JSON.stringify({ tabs: all.value.map(({ path, workspace, preview }) => ({ path, workspace, preview })), activeId: chosen.value }), (now) => {
+  watch(() => JSON.stringify({ tabs: all.value.map(({ path, workspace, preview }) => ({ path, workspace, preview })) }), (now) => {
     if (all.value.length) setStored(STORAGE_KEY, now);
     else removeStored(STORAGE_KEY);
   });

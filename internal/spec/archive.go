@@ -31,8 +31,10 @@ const archivePrefix = specsPrefix + archiveSegment + "/"
 
 // Is reports whether a path is the address of a text among the specs.
 func Is(path string) bool {
-	return strings.HasPrefix(path, specsPrefix) && strings.EqualFold(filepath.Ext(path), ".md")
+	return strings.HasPrefix(path, specsPrefix) && isMarkdown(path)
 }
+
+func isMarkdown(path string) bool { return strings.EqualFold(filepath.Ext(path), ".md") }
 
 // ArchivePath maps a logical spec path to its physical location under
 // specs/.archive/. A path already under .archive/, or not under specs/, is
@@ -101,7 +103,7 @@ func (f File) Archive(ctx context.Context, mayArchive func(path string, s *Spec)
 		}
 		turns = append(turns, t.with(map[string]any{"status": string(StatusArchived)}))
 	}
-	c := Change{place: f.Place, turns: turns, moved: placed(files, ArchivePath)}
+	c := f.moving(ctx, turns, placed(files, ArchivePath))
 	if err := c.write(); err != nil {
 		return err
 	}
@@ -136,7 +138,7 @@ func (f File) Unarchive(ctx context.Context) error {
 			return err
 		}
 	}
-	c := Change{place: f.Place, turns: turns, moved: placed(files, LogicalPath)}
+	c := f.moving(ctx, turns, placed(files, LogicalPath))
 	if err := c.write(); err != nil {
 		return err
 	}

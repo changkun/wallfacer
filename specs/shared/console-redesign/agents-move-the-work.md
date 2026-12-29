@@ -8,7 +8,7 @@ affects:
   - frontend/src/board/
   - frontend/src/task/
   - frontend/src/plan/
-  - frontend/src/ui/DisplayMenu.vue
+  - frontend/src/ui/ViewMenu.vue
   - frontend/src/lib/display.ts
   - frontend/src/agents/
   - frontend/src/routines/

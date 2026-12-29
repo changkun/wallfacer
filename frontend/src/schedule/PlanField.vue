@@ -56,13 +56,15 @@ function setSteps(change: Steps) {
 
 <template>
   <section class="plan-field" aria-label="Automation">
-    <h3 class="plan-field__title">Automation</h3>
-    <AppSegments v-if="event.occurrence" v-model="reach" label="Apply to" :options="REACH" compact />
+    <div class="plan-field__row">
+      <h3 class="plan-field__title">Automation</h3>
+      <AppSegments v-if="event.occurrence" v-model="reach" label="Apply to" :options="REACH" compact />
+    </div>
+    <PlanSteps class="plan-field__steps" :steps="plan ?? {}" :without-task="started && !(event.occurrence && reach === 'all')" :busy="saving.busy()" @change="setSteps" />
     <div class="plan-field__row">
       <span>Reminder</span>
       <AppSelect :model-value="remind" :options="choices" aria-label="Reminder" small :disabled="saving.busy()" @update:model-value="setReminder" />
     </div>
-    <PlanSteps class="plan-field__steps" :steps="plan ?? {}" :without-task="started && !(event.occurrence && reach === 'all')" :busy="saving.busy()" @change="setSteps" />
     <p v-if="plan?.remind !== undefined && notificationsRefused" class="plan-field__note">
       Notifications are blocked in this browser. <RouterLink class="link" to="/settings?tab=notifications">Settings</RouterLink>
     </p>

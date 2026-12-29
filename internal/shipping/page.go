@@ -12,6 +12,7 @@ import (
 	"github.com/google/uuid"
 
 	"latere.ai/x/wallfacer/internal/github"
+	"latere.ai/x/wallfacer/internal/record"
 	"latere.ai/x/wallfacer/internal/release"
 	"latere.ai/x/wallfacer/internal/store"
 )
@@ -101,18 +102,20 @@ type Repository struct {
 	// Checks is the state of the newest commit that is on the host.
 	Checks  github.CheckState `json:"checks,omitempty"`
 	Failure *FailureNote      `json:"failure"`
-	// Waiting is what came onto the branch after the newest release, newest first.
+	// Waiting is what came onto the branch after the newest release, newest first. When there is
+	// more, WaitingNext is the commit that the rest begins with.
 	Waiting      []Change `json:"waiting"`
+	WaitingNext  string   `json:"waiting_next"`
 	WaitingTotal int      `json:"waiting_total"` // in commits
-	// Course is when the commits came, and before the first release what came lately.
-	Course release.Course `json:"course"`
 	// ByTag is true when a tag makes a release here. Next are the versions that can
 	// follow, and none before the first release. Releasable is the commit to
 	// release, or empty when none has passed its checks.
-	ByTag      bool       `json:"by_tag"`
-	Next       []string   `json:"next"`
-	Releasable string     `json:"releasable"`
-	Releases   []Released `json:"releases"`
+	ByTag      bool     `json:"by_tag"`
+	Next       []string `json:"next"`
+	Releasable string   `json:"releasable"`
+	// Releases are the newest ones, and ReleasesTotal is how many there are.
+	Releases      []Released `json:"releases"`
+	ReleasesTotal int        `json:"releases_total"`
 	// Deployed has the last deployment to each environment.
 	Deployed []Deployed `json:"deployed"`
 	// Command makes the release in place of wallfacer, and is empty when it only
@@ -186,19 +189,14 @@ type FailureNote struct {
 	Repair *TaskName `json:"repair"`
 }
 
-// Change is the work of one task on the branch, or one commit that no task made.
+// Change is what came onto the branch as one thing. Its title is that of its task, where one
+// made it.
 //
 //ts:export ShippingChange
 type Change struct {
+	record.Change
 	Task   *TaskName         `json:"task"`
-	Title  string            `json:"title"`
-	Commit string            `json:"commit"` // the last one
-	Author string            `json:"author"` // of the last one
-	At     time.Time         `json:"at"`
-	Checks github.CheckState `json:"checks,omitempty"`
-	// Commits is how many there are, and Kind what the last one says it is, or empty.
-	Commits int    `json:"commits"`
-	Kind    string `json:"kind"`
+	Checks github.CheckState `json:"checks,omitempty"` // of the commit that it came with
 }
 
 // Released is one release.
@@ -296,7 +294,7 @@ func inFolder(work []Work, folder string) []Work {
 func repository(s Source, work []Work) Repository {
 	r := Repository{
 		Folder: s.Folder, Name: s.Name, Branch: s.Branch, URL: s.URL,
-		Next: []string{}, WaitingTotal: s.History.WaitingTotal, Course: courseOf(s), Releases: []Released{}, Command: s.Command, Releasing: s.Releasing, ByOwners: s.ByOwners,
+		Next: []string{}, WaitingTotal: s.History.WaitingTotal, Releases: []Released{}, ReleasesTotal: s.History.ReleasesTotal, Command: s.Command, Releasing: s.Releasing, ByOwners: s.ByOwners,
 		Deployed: deployed(s.Known.State.Deployments),
 	}
 	if s.Tags {
@@ -315,13 +313,12 @@ func repository(s Source, work []Work) Repository {
 	if len(commits) > 0 {
 		r.Checks = commits[0].Checks.State
 	}
-	r.Waiting = changes(s.History.Waiting, work, commits)
+	waiting, next := record.Changes(s.History.Waiting, s.History.WaitingTotal <= len(s.History.Waiting), landings(work))
+	r.Waiting, r.WaitingNext = named(waiting, work, commits), next
 	r.Failure = failureNote(s, work)
-	r.Releasable = releasable(s)
+	r.Releasable = releasable(s, r.Waiting)
 	for _, rel := range s.History.Releases {
-		r.Releases = append(r.Releases, Released{
-			Tag: rel.Tag, At: rel.At, Tasks: tasksIn(changes(rel.Commits, work, nil)), Commits: rel.Total, Kinds: release.Kinds(rel.Commits),
-		})
+		r.Releases = append(r.Releases, released(rel, work))
 	}
 	if page := s.Known.State.Release; page != nil && len(r.Releases) > 0 {
 		r.Releases[0].URL = page.URL
@@ -329,11 +326,9 @@ func repository(s Source, work []Work) Repository {
 	return r
 }
 
-// courseOf is the course of a repository, with lists where git could not be read as well.
-func courseOf(s Source) release.Course {
-	course := s.History.Course
-	course.Bars, course.Kinds = append([]release.Bar{}, course.Bars...), append([]release.KindCount{}, course.Kinds...)
-	return course
+func released(rel release.Release, work []Work) Released {
+	came, _ := record.Changes(rel.Commits, true, landings(work))
+	return Released{Tag: rel.Tag, At: rel.At, Tasks: tasksIn(named(came, work, nil)), Commits: rel.Total, Kinds: release.Kinds(rel.Commits)}
 }
 
 // deployed keeps the newest deployment to each environment, of all with the newest
@@ -356,38 +351,43 @@ func deployed(all []github.Deployment) []Deployed {
 	return list
 }
 
-// releasable is the newest commit that waits and whose checks passed. Where
-// nothing is checked, it is enough that the remote has it.
-func releasable(s Source) string {
-	commit := s.Sent
-	if slices.ContainsFunc(s.Known.State.Commits, func(c github.Commit) bool { return c.Checks.State != "" }) {
-		commit = Releasable(s.Known.State.Commits)
-	}
-	if !slices.ContainsFunc(s.History.Waiting, func(c release.Commit) bool { return c.Hash == commit }) {
+// releasable is the newest commit that brought something that waits, and whose checks passed.
+// Where nothing is checked, it is enough that the remote has it.
+func releasable(s Source, waiting []Change) string {
+	checked := slices.ContainsFunc(s.Known.State.Commits, func(c github.Commit) bool { return c.Checks.State != "" })
+	i := slices.IndexFunc(waiting, func(c Change) bool {
+		if checked {
+			return c.Checks == github.CheckPassed
+		}
+		return c.CameWith == s.Sent
+	})
+	if i < 0 {
 		return ""
 	}
-	return commit
+	return waiting[i].CameWith
 }
 
-// changes groups commits, newest first, by the task that made them.
-func changes(commits []release.Commit, work []Work, checked []github.Commit) []Change {
-	list := []Change{}
-	var open *Work // the task whose commits are passed at the moment
-	for _, c := range commits {
-		if open != nil && c.Hash != open.Base {
-			list[len(list)-1].Commits++
-			continue
+// landings are the commits of the work that is on the branch.
+func landings(work []Work) []record.Landing {
+	var list []record.Landing
+	for _, w := range work {
+		if w.Tip != "" {
+			list = append(list, record.Landing{Base: w.Base, Tip: w.Tip})
 		}
-		open = nil
-		change := Change{
-			Title: c.Subject, Commit: c.Hash, Author: c.Author, At: c.At, Checks: checksOf(checked, c.Hash),
-			Commits: 1, Kind: release.KindOf(c.Subject),
-		}
-		if i := slices.IndexFunc(work, func(w Work) bool { return w.Tip == c.Hash }); i >= 0 {
+	}
+	return list
+}
+
+// named gives changes the task that made each, and its title. A task of another computer is
+// known by the record in its commit only.
+func named(came []record.Change, work []Work, checked []github.Commit) []Change {
+	list := make([]Change, 0, len(came))
+	for _, c := range came {
+		change := Change{Change: c, Checks: checksOf(checked, c.CameWith)}
+		if i := slices.IndexFunc(work, func(w Work) bool { return w.Tip == c.Commit }); i >= 0 {
 			change.Task, change.Title = &work[i].Task, work[i].Task.Title
-			if work[i].Base != "" {
-				open = &work[i]
-			}
+		} else if len(c.Entries) == 1 && c.Entries[0].Title != "" {
+			change.Title = c.Entries[0].Title
 		}
 		list = append(list, change)
 	}
@@ -396,10 +396,13 @@ func changes(commits []release.Commit, work []Work, checked []github.Commit) []C
 
 // tasksIn counts the tasks that made the changes. One that landed twice is one.
 func tasksIn(changes []Change) int {
-	tasks := map[uuid.UUID]bool{}
+	tasks := map[string]bool{}
 	for _, c := range changes {
 		if c.Task != nil {
-			tasks[c.Task.ID] = true
+			tasks[record.For(c.Task.ID, "").Task] = true
+		}
+		for _, e := range c.Entries {
+			tasks[e.Task] = true
 		}
 	}
 	return len(tasks)

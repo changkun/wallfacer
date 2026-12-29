@@ -10,7 +10,6 @@ import { useTaskStore } from '../stores/tasks';
 import { useUiStore } from '../stores/ui';
 import { useBoardStore } from './board';
 import TaskCard from './TaskCard.vue';
-import { STANDARD, type Property } from './view';
 
 let pinia: ReturnType<typeof stores>;
 beforeEach(() => {
@@ -18,7 +17,7 @@ beforeEach(() => {
   useConfigStore().server = settingsWith({ model: 'gpt-5' });
 });
 const card = (over: Partial<Task>, props: Record<string, unknown> = {}) => show(TaskCard, { pinia, props: { task: aTask({ title: 'Say hello', ...over }), ...props } });
-const showAlso = (what: Property) => useBoardStore().change({ shown: [...STANDARD.shown, what] });
+const large = () => useBoardStore().change({ cards: 'large' });
 const text = (host: ParentNode, selector: string) => [...host.querySelectorAll(selector)].map((el) => el.textContent!.replace(/\s+/g, ' ').trim());
 
 describe('a card', () => {
@@ -39,7 +38,7 @@ describe('a card', () => {
   });
 
   it('shows the start of the prompt under a title, and never the first line twice', async () => {
-    showAlso('text');
+    large();
     expect(text((await card({ prompt: 'Greet **everyone**' })).host, '.task-card__excerpt')).toEqual(['Greet everyone']);
     const { host } = await card({ title: '', prompt: '# `Greet`\nand wave' });
     expect(text(host, '.task-card__link')).toEqual(['Greet']);
@@ -77,7 +76,7 @@ describe('a card', () => {
   });
 
   it('shows what the agent answered once it has', async () => {
-    showAlso('text');
+    large();
     const { host } = await card({ status: 'waiting', prompt: 'Greet', result: '## Done\n\nIt says hello.' });
     expect(text(host, '.task-card__excerpt')).toEqual(['Done It says hello.']);
   });
@@ -90,7 +89,7 @@ describe('a card', () => {
   });
 
   it('says all of it when that is asked for: why it is in its state, what needs the eye, and the rest', async () => {
-    showAlso('notes');
+    large();
     const lines = (host: ParentNode) => [...host.querySelectorAll('.task-notes > li')].map((li) => (li.querySelector('svg') ? '*' : '') + li.textContent!.trim());
     const inColumn = { inColumn: true };
     const checked = { last_test_result: 'pass', review_outcome: 'attacks', review_unresolved: 1 } as const;
@@ -149,18 +148,15 @@ describe('a card', () => {
     const { host: over } = await card({ status: 'done', worked_ms: 31.9 * 60_000, ...budgeted });
     expect(parts(over)).toEqual([]);
     expect(over.textContent).not.toContain('$5.40');
-    showAlso('cost');
+    large();
     await settle();
     expect(over.textContent).toContain('$5.40');
   });
 
-  it('shows the size of its change and its model, unless the person has put them out of sight', async () => {
+  it('shows the size of its change and its model', async () => {
     const { host } = await card({ status: 'waiting', sandbox: undefined }, { size: { added: 84, removed: 2, files: 3 } });
     const named = () => [...host.querySelectorAll('[role="img"]')].map((el) => el.getAttribute('aria-label'));
     expect(named()).toEqual(['GPT-5', 'Waiting', '84 lines added, 2 removed in 3 files']);
-    useBoardStore().change({ shown: [] });
-    await settle();
-    expect(named()).toEqual(['Waiting']);
   });
 
   it('says what its agent does now, and for how long', async () => {

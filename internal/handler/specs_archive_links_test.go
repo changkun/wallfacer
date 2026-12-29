@@ -80,6 +80,57 @@ func TestSpecArchive_LinksFollow(t *testing.T) {
 	f.wantTexts(t, "back", texts)
 }
 
+// TestSpecArchive_LinksFromTheRepository archives a spec that is linked from other texts of the
+// repository, and brings it back. The links follow in the same commit, which has nothing else that the
+// user has written there. A text that git does not know follows and stays uncommitted, and one that
+// git ignores is not touched.
+func TestSpecArchive_LinksFromTheRepository(t *testing.T) {
+	t.Parallel()
+	const path, spaced = "specs/local/p.md", "docs/a guide/Notes.MD"
+	f := newSpecRepo(t)
+	texts := map[string]string{
+		".gitignore": "/packages/\n",
+		"AGENTS.md":  "How: [the plan](specs/local/p.md#goal), `[p](specs/local/p.md)`.\n\nSecond.\n",
+		spaced:       "[p]: <../../specs/local/p.md> \"The plan\"\n",
+		"README.md":  "[docs](docs/) and [AGENTS](AGENTS.md)\n",
+		path:         specInStatus(spec.StatusValidated) + "\n[agents](../../AGENTS.md)\n",
+	}
+	f.commitSpecTexts(t, texts)
+	texts["AGENTS.md"] = strings.Replace(texts["AGENTS.md"], "Second.", editOfUser, 1)
+	texts["draft.md"] = "[p](specs/local/p.md)\n"
+	texts["packages/a/README.md"] = "[p](../../specs/local/p.md)\n"
+	for _, file := range []string{"AGENTS.md", "draft.md", "packages/a/README.md"} {
+		writeTestSpec(t, f.ws, file, texts[file])
+	}
+	const left = "M AGENTS.md\nA  notes.txt\n?? draft.md"
+
+	wantResponse(t, transitionSpec(t, f.h, "archive", path), http.StatusOK, "")
+	if got, want := gitOutput(t, f.ws, "log", "-1", "--format=%s", "--name-only", "--no-renames", "-z"),
+		path+": archive\x00\n"+strings.Join([]string{"AGENTS.md", spaced, spec.ArchivePath(path), path}, "\x00")+"\x00"; got != want {
+		t.Errorf("last commit = %q, want %q", got, want)
+	}
+	if got := gitOutput(t, f.ws, "status", "--porcelain"); got != left {
+		t.Errorf("status = %q, want what the user has written", got)
+	}
+	f.wantTexts(t, "archived", map[string]string{
+		"AGENTS.md":            "How: [the plan](specs/.archive/local/p.md#goal), `[p](specs/local/p.md)`.\n\n" + editOfUser + "\n",
+		spaced:                 "[p]: <../../specs/.archive/local/p.md> \"The plan\"\n",
+		"README.md":            texts["README.md"],
+		"draft.md":             "[p](specs/.archive/local/p.md)\n",
+		"packages/a/README.md": texts["packages/a/README.md"],
+		spec.ArchivePath(path): "\n[agents](../../../AGENTS.md)\n",
+	})
+
+	wantResponse(t, transitionSpec(t, f.h, "unarchive", path), http.StatusOK, `"status":"validated"`)
+	f.wantTexts(t, "back", texts)
+	if got := gitOutput(t, f.ws, "status", "--porcelain"); got != left {
+		t.Errorf("status = %q, want what the user has written", got)
+	}
+	if got := gitOutput(t, f.ws, "diff", "--stat", "HEAD~2", "HEAD"); got != "" {
+		t.Errorf("the two commits leave a difference: %s", got)
+	}
+}
+
 // TestSpecArchive_LinksOfNeighbors archives specs that link to each other and stand in rows next
 // to each other, and brings them back in the same order.
 func TestSpecArchive_LinksOfNeighbors(t *testing.T) {

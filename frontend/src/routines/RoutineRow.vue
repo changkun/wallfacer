@@ -10,7 +10,7 @@ import { taskLink } from '../lib/links';
 import { useProjectsStore } from '../projects/projects';
 import { useRulesStore } from '../rules/rules';
 import { useTaskStore } from '../stores/tasks';
-import { TASK_ACTIONS, useTaskActions } from '../task/actions';
+import { useTaskActions } from '../task/actions';
 import { taskName } from '../task/dependencies';
 import AppMenu from '../ui/AppMenu.vue';
 import AppSwitch from '../ui/AppSwitch.vue';
@@ -30,19 +30,16 @@ const tasks = useTaskStore();
 const rules = useRulesStore();
 const projects = useProjectsStore();
 const schedule = useRoutineActions();
-const task = useTaskActions();
+const actions = useTaskActions();
 const name = computed(() => taskName(props.routine));
 const last = computed(() => broughtBy(tasks.tasks, props.routine));
 const when = computed(() => whenText(props.routine, now.value, rules.against('autoimplement')));
 const belongs = computed(() => [props.workflow, projects.nameOf(props.routine.project)].filter(Boolean).join(' · '));
-const busy = computed(() => schedule.busy(props.routine) || task.busy(props.routine));
+const busy = computed(() => schedule.busy(props.routine) || actions.busy(props.routine));
 
 const press = besideControls(() => emit('open'));
-const MENU = [
-  { id: 'run', label: 'Run', icon: 'play' },
-  { id: 'delete', label: TASK_ACTIONS.delete.label, icon: TASK_ACTIONS.delete.icon, danger: true, separated: true },
-] as const;
-const choose = (id: typeof MENU[number]['id']) => (id === 'run' ? schedule.runNow(props.routine) : task.run(props.routine, 'delete'));
+// Its switch pauses it, and a press opens it.
+const menu = computed(() => actions.menu(props.routine, ['run-now', 'delete']));
 </script>
 
 <template>
@@ -59,7 +56,7 @@ const choose = (id: typeof MENU[number]['id']) => (id === 'run' ? schedule.runNo
       <span class="routine__when" :title="dateTime(routine.routine_next_run, now) || when">{{ when }}</span>
     </div>
     <AppSwitch :on="!!routine.routine_enabled" :label="`Runs “${name}” on schedule`" hide-label :busy="busy" @change="schedule.schedule(routine, { enabled: $event })" />
-    <AppMenu :items="[...MENU]" :label="`More for “${name}”`" button-class="icon-btn sm" :disabled="busy" @select="choose" />
+    <AppMenu :items="menu" :label="`More for “${name}”`" button-class="icon-btn sm" :disabled="busy" @select="actions.run(routine, $event)" />
   </li>
 </template>
 

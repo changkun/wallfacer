@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { h, ref } from 'vue';
-import { alerts, key, openWorkspace, press, Refusal, serve, settle, show, stores, switched } from '../../tests/page';
+import { alerts, control, key, openWorkspace, press, Refusal, serve, settle, show, stores, switched, wordsOf } from '../../tests/page';
 import { aPage, aPull, aRepository, work } from '../../tests/shipping';
 import { aTask } from '../../tests/task';
 import type { Task } from '../api/types';
@@ -27,6 +27,7 @@ const board = (tasks: Partial<Task>[], at?: string) => {
 };
 const column = (name: string) => document.querySelector<HTMLElement>(`section[aria-label="${name}"]`)!;
 const cards = (name: string) => [...column(name).querySelectorAll('[data-task]')].map((el) => el.getAttribute('data-task'));
+const controls = (name: string) => [...document.querySelectorAll('button')].filter((b) => (b.getAttribute('aria-label') ?? wordsOf(b)) === name);
 const says = () => document.body.textContent!.replace(/\s+/g, ' ');
 
 describe('the board', () => {
@@ -74,7 +75,7 @@ describe('the board', () => {
         coming: [work('w', { pull: pull(7, { ready: true }) }), work('w', { repository: 'web', pull: pull(9, { conflict: true }) })],
       }),
     });
-    useBoardStore().change({ shown: ['notes'] });
+    useBoardStore().change({ cards: 'large' });
     await board([{ id: 'w', status: 'waiting', branch_name: 'task/w' }, { id: 'v', status: 'waiting', branch_name: 'task/v' }]);
     expect(server.calls.map((c) => c.call).filter((c) => /behind|shipping/.test(c)).sort()).toEqual(['GET /shipping', 'GET /tasks/behind']);
     expect(column('Waiting').textContent).toContain('2 commits behind');
@@ -107,12 +108,35 @@ describe('the board', () => {
     expect(cards('Backlog')).toEqual(['a', 'b']);
   });
 
+  it('has the archive and the trash right below what is finished, and not in the bar', async () => {
+    serve({});
+    await board([{ id: 'a', status: 'done' }]);
+    const follows = (a: Element, b: Element) => !!(a.compareDocumentPosition(b) & Node.DOCUMENT_POSITION_FOLLOWING);
+    expect(follows(column('Done').querySelector('[data-task="a"]')!, control('Archived', column('Done')))).toBe(true);
+    await press('Trash', column('Done'));
+    expect(useUiStore().showTrash).toBe(true);
+    useUiStore().showTrash = false;
+    await settle();
+    expect(controls('Trash')).toHaveLength(1);
+  });
+
+  it('has them below all where no column is that of the finished tasks', async () => {
+    serve({});
+    await board([{ id: 'a', status: 'done', tags: ['ui'] }, { id: 'b', tags: ['cli'] }]);
+    for (const view of [{ group: 'tag' }, { group: 'status', rows: 'tag' }, { group: 'status', rows: 'none', finished: 'none' }, { layout: 'list', finished: 'all' }] as const) {
+      useBoardStore().change(view);
+      await settle();
+      expect([controls('Archived').length, controls('Trash').length], JSON.stringify(view)).toEqual([1, 1]);
+    }
+  });
+
   it('archives what is shown of the finished tasks, and can take that back', async () => {
     const server = serve({ 'POST /tasks/archive-done': { archived: ['a'] }, 'POST /tasks/unarchive': { unarchived: ['a'] } });
     await board([{ id: 'a', status: 'done', tags: ['ui'] }, { id: 'b', status: 'done' }]);
     useBoardStore().filter = '#ui';
     await settle();
-    await press('Archive shown');
+    await press('Finished tasks');
+    await press(/^Archive/, document.querySelector('[role="menu"]')!);
     expect(server.sent('POST /tasks/archive-done')).toEqual([{ ids: ['a'] }]);
     await press('Undo');
     expect(server.sent('POST /tasks/unarchive')).toEqual([{ ids: ['a'] }]);
@@ -268,22 +292,24 @@ describe('the dialogs of the board', () => {
 });
 
 describe('a workspace without a task', () => {
-  it('has one place for the first task, and no empty columns', async () => {
+  const columns = () => [...document.querySelectorAll('section[data-board-column]')].map((s) => s.getAttribute('aria-label'));
+
+  it('has its columns, and the button for the first task in the backlog', async () => {
     serve({});
     await board([]);
-    expect(document.querySelector('section[data-board-column]')).toBeNull();
-    expect(says()).toContain('No tasks yet');
-    await press('New task');
+    expect(columns()).toEqual(['Backlog', 'In progress', 'Waiting', 'Done']);
+    expect(says()).not.toContain('No tasks yet');
+    await press('New task', column('Backlog'));
     expect(useUiStore().newTask).toBe(true);
   });
 
-  it('says that nothing is there only when nothing is: finished tasks can be out of sight', async () => {
+  it('has one place for the first task in a list, and no heads over nothing', async () => {
     serve({});
-    await board([{ id: 'd', status: 'done' }]);
-    useBoardStore().change({ finished: 'none' });
-    await settle();
-    expect(says()).not.toContain('No tasks yet');
-    expect(column('Backlog')).toBeTruthy();
+    useBoardStore().change({ layout: 'list' });
+    await board([]);
+    expect(says()).toContain('No tasks yet');
+    await press('New task');
+    expect(useUiStore().newTask).toBe(true);
   });
 });
 

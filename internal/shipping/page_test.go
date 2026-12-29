@@ -18,11 +18,15 @@ import (
 
 func task(title string) shipping.TaskName { return shipping.TaskName{ID: uuid.New(), Title: title} }
 
-// commits makes commits from their hashes, the newest first.
+// commits makes a line of commits from their hashes, the newest first.
 func commits(line string) []release.Commit {
-	var list []release.Commit
-	for hash := range strings.FieldsSeq(line) {
-		list = append(list, release.Commit{Hash: hash, Subject: "subject of " + hash})
+	hashes := strings.Fields(line)
+	list := make([]release.Commit, len(hashes))
+	for i, hash := range hashes {
+		list[i] = release.Commit{Hash: hash, Subject: "subject of " + hash}
+		if i+1 < len(hashes) {
+			list[i].Parents = []string{hashes[i+1]}
+		}
 	}
 	return list
 }

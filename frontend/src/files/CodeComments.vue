@@ -13,7 +13,6 @@ import { useEditorTabsStore } from './editorTabs';
 import PanelRow from './PanelRow.vue';
 import PanelSection from './PanelSection.vue';
 
-const emit = defineEmits<{ chosen: [] }>();
 const threads = useThreadStore();
 const tabs = useEditorTabsStore();
 const workspace = useOpenWorkspaceStore();
@@ -30,7 +29,6 @@ const facts = (t: Thread) => `${basename(t.path)}:${t.to} · ${threads.stateOf(t
 function show(t: Thread) {
   const folder = t.folder || workspace.folders[0];
   tabs.openFile(folder, pathIn(folder, t.path), { line: t.to });
-  emit('chosen');
 }
 </script>
 

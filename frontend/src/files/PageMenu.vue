@@ -11,7 +11,7 @@ import { useDialogStore } from '../ui/dialog';
 import { useEditorTabsStore } from './editorTabs';
 import { usePagesStore } from './pages';
 
-const props = defineProps<{ of: PageFile; /** Commands of the screen, above those of the page. */ first?: MenuItem[] }>();
+const props = defineProps<{ of: PageFile; /** Commands of the screen, above those of the page. */ first?: MenuItem[]; /** And below them. */ last?: readonly MenuItem[] }>();
 const emit = defineEmits<{ select: [string] }>();
 const pages = usePagesStore();
 const tabs = useEditorTabsStore();
@@ -22,6 +22,7 @@ const items = computed<MenuItem[]>(() => [
   { id: 'open', label: 'Open', icon: 'external', separated: !!props.first?.length },
   { id: 'download', label: 'Download', icon: 'download' },
   ...(pages.isKept(props.of) ? [{ id: 'delete', label: 'Delete', icon: 'trash', danger: true, separated: true, disabled: deleting.busy() } as const] : []),
+  ...(props.last ?? []),
 ]);
 
 const deleting = useAction(async (page: PageFile) => {
@@ -40,7 +41,8 @@ function follow(page: PageFile, how: Partial<HTMLAnchorElement>) {
   Object.assign(document.createElement('a'), { href: page.url, ...how }).click();
 }
 function pick(id: string) {
-  if (id === 'open') follow(props.of, { target: '_blank', rel: 'noopener' });
+  if (props.last?.some((item) => item.id === id)) emit('select', id);
+  else if (id === 'open') follow(props.of, { target: '_blank', rel: 'noopener' });
   else if (id === 'download') follow(props.of, { download: basename(props.of.path) });
   else if (id === 'delete') void remove();
   else emit('select', id);
