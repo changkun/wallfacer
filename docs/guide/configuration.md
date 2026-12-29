@@ -109,10 +109,10 @@ If the browser may show them and none appears, look at the notification settings
 
 The switches under **Notify me about** are off at first and hold for all workspaces; [reminders](schedule.md#reminders) are set at their events.
 
-- **Task needs attention**: a task waits for you or has failed, accepted work cannot land, or somebody has [written about a task](team.md#writing-about-a-task) or asks you to take one. You are not told of what [Automation](automation.md) does next by itself, such as a test or another try. Work that is ready to be accepted by itself, and a remote that does not answer, get ten minutes first.
-- **Failing checks**: the checks on GitHub begin to fail on a branch that work lands on. This needs the [connection to GitHub](#github). A branch is watched while something is going on in its workspace, and for two hours after work has landed.
+- **Task needs attention**: a task waits for you or has failed, accepted work cannot be merged, or somebody has [written about a task](team.md#writing-about-a-task) or asks you to take one. You are not told of what [Automation](automation.md) does next by itself, such as a test or another try. Work that is ready to be accepted by itself, and a remote that does not answer, get ten minutes first.
+- **Failing checks**: the checks on GitHub begin to fail on a branch that work is merged into. This needs the [connection to GitHub](#github). A branch is watched while something is going on in its workspace, and for two hours after a merge.
 - **Production problem**: a new error at one of the [sources](shipping.md#in-production) of a workspace, or an address that is down. A workspace with sources is watched also while you do not have it open.
-- **Daily summary**: how many events you have today, what [waits for you](schedule.md#what-else-needs-you), what there is to decide and what has landed since yesterday. Choose the time and the days of the week. It comes once a day, up to four hours late if Wallfacer was not running, and not at all when there is nothing.
+- **Daily summary**: how many events you have today, what [waits for you](schedule.md#what-else-needs-you), what there is to decide and what was merged since yesterday. Choose the time and the days of the week. It comes once a day, up to four hours late if Wallfacer was not running, and not at all when there is nothing.
 
 You are told of each thing once. Several that come together are one notification, and what was there before you switched it on is none.
 
@@ -126,7 +126,7 @@ Slack brings a notification to your phone when you are not at the computer. It g
 
 Slack then has the title and the text of each notification, such as the title of a task, of an event or of an error. When a [phone](other-devices.md#links-in-slack) is connected, it also has a link to the page. It gets nothing before you connect it, and never code or the answer of an agent. In a channel, everybody there reads it. If a message in Slack does not reach your phone, look at the notification settings of Slack.
 
-The address is a secret, because whoever has it can write to that place. It is kept where the [API keys](#where-keys-are-kept) are, in the keyring or in the file `slack.secret`. **Disconnect** deletes it from this computer; the app stays in Slack until you delete it there. If Slack no longer takes the messages, for example because the app was removed, you are told here, and the page says **Expired**.
+The address is a secret, because whoever has it can write to that place. It is kept where the [API keys](#key-storage) are, in the keyring or in the file `slack.secret`. **Disconnect** deletes it from this computer; the app stays in Slack until you delete it there. If Slack no longer takes the messages, for example because the app was removed, you are told here, and the page says **Expired**.
 
 ### Analytics
 
@@ -158,7 +158,7 @@ Another app needs a new connection. An app that was registered before Wallfacer 
 
 Connects your account in Linear, so that a new task can begin with [an issue](board.md#a-task-from-an-issue) of your teams.
 
-1. Press **Create a key in Linear**. It opens the page of your account there where you create a personal key. Let it read and write; with a key that only reads, issues are listed and stay open when the work lands.
+1. Press **Create a key in Linear**. It opens the page of your account there where you create a personal key. Let it read and write; with a key that only reads, issues are listed and stay open when the work is merged.
 2. Enter the key and press **Connect**. Wallfacer tries the key at once and shows whose it is.
 
 Wallfacer sees the issues that you see, and what it closes carries your name. The key is kept where the [API keys](#key-storage) are, in the keyring or in the file `linear.secret`, and is not shown again. Agents do not get it. A person has one key here, so the issues are those of one workspace of Linear.

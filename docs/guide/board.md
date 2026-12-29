@@ -47,7 +47,7 @@ Press `n` or **New task** at the top of the Backlog. What you type is kept until
 | **Workflow** | The agents that work on it, or one agent alone; see [Agents and workflows](agent-graph.md). It begins with the default of the workspace. |
 | **Tags** | Words to filter by. `priority:high` and `impact:8` are shown first on the card, and the backlog can be ordered by impact. |
 | **Starts** | By hand or by the automation, at a date and time, or again and again as a [routine](routines.md). The [schedule](schedule.md) shows what is coming. |
-| **Waits for** | Tasks whose work has to land first. |
+| **Waits for** | Tasks whose work has to be merged first. |
 
 **More options** holds what a test should check, the model, and a budget.
 
@@ -65,11 +65,11 @@ Press **From an issue** below the text. The list has the open issues that change
 
 The text of the issue and its newest comments are added to what you have written. Read them before you add the task: in a public repository everybody can write an issue, and in Linear a program can make one from the message of a stranger. The text goes to an agent that can change files and run commands. You can shorten the text or add to it. Pictures in an issue come as links; add one [as a file](#files-and-pictures) if the agent should see it.
 
-The issue is shown under the text. **Close it when the work lands** is on at first. While the task is in the backlog, **Edit** changes the choice, and the cross beside the issue makes the task one for no issue.
+The issue is shown under the text. **Close when the work is merged** is on at first. While the task is in the backlog, **Edit** changes the choice, and the cross beside the issue makes the task one for no issue.
 
-For an issue on GitHub, Wallfacer writes `Closes owner/name#12` into the pull request, or into the last commit when the work lands without one, and GitHub closes the issue once that is on the default branch of the repository. Nothing is written when the work lands on another branch, or when the issue belongs to a repository that is not in the workspace.
+For an issue on GitHub, Wallfacer writes `Closes owner/name#12` into the pull request, or into the last commit when the work is merged without one, and GitHub closes the issue once that is on the default branch of the repository. Nothing is written when the work goes to another branch, or when the issue belongs to a repository that is not in the workspace.
 
-An issue in Linear is closed by Wallfacer itself, under your name, once the work is on the default branch at the remote: after a push, when the pull request is merged, or when you push what has landed on this computer. This can take a minute. The issue gets the first state of its team for what is completed. Work that lands on another branch leaves it open. When Linear cannot be reached, Wallfacer tries again until it can, also after a restart.
+An issue in Linear is closed by Wallfacer itself, under your name, once the work is on the default branch at the remote: after a push, when the pull request is merged, or when you push what was merged on this computer. This can take a minute. The issue gets the first state of its team for what is completed. Work that goes to another branch leaves it open. When Linear cannot be reached, Wallfacer tries again until it can, also after a restart.
 
 An issue for which there is a task already says **Has a task** in the list. An open task links to its issue under **Details**. For an issue in Linear it also says there that it is closed, or why it stays open. If Linear has refused, or no longer accepts your key, close the issue there yourself.
 
@@ -100,13 +100,13 @@ A card shows the next step as a button and the rest in its menu. The open task a
 | in the backlog | **Start**, **Plan** (work on the text in a chat), **Edit**, **Move to the top**, **Delete** |
 | in progress | **Cancel**, **Delete** |
 | waiting | **Done**, **Resume**, **Test**, **Review**, **Sync**, **Cancel**, **Delete** |
-| landing | **Take out** |
+| merging | **Take out** |
 | failed | **Resume**, **Run again**, **Sync**, **Cancel**, **Delete** |
 | done | **Archive**, **Run again**, **Delete** |
 | cancelled | **Run again**, **Archive**, **Delete** |
 | archived | **Unarchive**, **Delete** |
 
-- **Done** accepts the work, so that it goes onto its branch; see [Landing](#landing).
+- **Done** accepts the work, so that it goes onto its branch; see [Merging](#merging).
 - **Take out** takes the work out of the line again. The task waits for you as before.
 - **Resume** goes on in the same session of the agent.
 - **Test** lets another agent check the result. You can say what it should look at.
@@ -119,15 +119,15 @@ A card shows the next step as a button and the rest in its menu. The open task a
 
 You can also write to the agent of a task, whether it works, waits, has failed or is done; see [Writing to the agent](#writing-to-the-agent).
 
-## Landing
+## Merging
 
-Work that you accept lands on its branch: the one that was checked out in your folder when the task started. Accepted tasks for the same repository land one after the other, in the order in which you accepted them. The card says "2nd for main" while the task waits for its turn, and then what is done with it, such as "Rebasing" or "Checking".
+Work that you accept is merged into its branch: the one that was checked out in your folder when the task started. Accepted tasks for the same repository are merged one after the other, in the order in which you accepted them. The card says "2nd for main" while the task waits for its turn, and then what is done with it, such as "Rebasing" or "Checking".
 
-How work lands is a choice of the workspace: on this computer only, by a push to the remote, or by a pull request. [Shipping](shipping.md) explains them. A workspace can also have a command that must pass first, such as `make check`. It runs on the work together with everything that landed before it.
+How work is merged is a choice of the workspace: on this computer only, by a push to the remote, or by a pull request. [Shipping](shipping.md) explains them. A workspace can also have a command that must pass first, such as `make check`. It runs on the work together with everything that was merged before it.
 
-Work that was accepted is not lost and does not fail. If it cannot land, the others go on, and:
+Work that was accepted is not lost and does not fail. If it cannot be merged, the others go on, and:
 
-- **After a conflict or a failed check**, the agent of the task gets a message about it and goes on. The task lands afterwards, in its old place. After three attempts it waits for you.
+- **After a conflict or a failed check**, the agent of the task gets a message about it and goes on. The task is merged afterwards, in its old place. After three attempts it waits for you.
 - **When you have to decide**, the task waits, and says why on its card and in full when you open it. Do what it says, then press **Done** again.
 
 | The card says | What you can do |
@@ -138,9 +138,9 @@ Work that was accepted is not lost and does not fail. If it cannot land, the oth
 | **The pull request was closed** | Somebody closed it without merging. **Done** opens another one. |
 | **Held by a rule** | A [rule of your organization](rules.md) stops it. Open the task to read which one. |
 | **The check failed** | The agent could not make the check pass. Look at its output in the task. |
-| **Nothing lands on main now** | Something about the branch has to be settled first. The reason and a button are below the branch in the navigation. See [Branches](workspaces.md#branches). |
+| **Merging into main paused** | Something about the branch has to be settled first. The reason and a button are below the branch in the navigation. See [Branches](workspaces.md#branches). |
 
-After a test passed, others may land before the task does. Its card then says "Test passed, before 2 other changes came in". The work can still land; if that is not enough for you, test it again, or give the workspace a command that checks each result.
+After a test passed, others may be merged before the task. Its card then says "Test passed, before 2 other changes came in". The work can still be merged; if that is not enough for you, test it again, or give the workspace a command that checks each result.
 
 ## The states of a task
 
@@ -178,7 +178,7 @@ stateDiagram-v2
     cancelled --> backlog : retry
 ```
 
-A task that is done goes on when you write to its agent. It never goes from `in_progress` to `done` directly. It always waits first, for you, for a test, or for the automation that accepts tested work. [Task Lifecycle](../internals/task-lifecycle.md) and [Git Worktrees](../internals/git-worktrees.md) describe what happens inside. The console calls `committing` **Landing**.
+A task that is done goes on when you write to its agent. It never goes from `in_progress` to `done` directly. It always waits first, for you, for a test, or for the automation that accepts tested work. [Task Lifecycle](../internals/task-lifecycle.md) and [Git Worktrees](../internals/git-worktrees.md) describe what happens inside. The console calls `committing` **Merging**.
 
 An agent works for as long as its task takes. One that has printed nothing for two hours is stopped, because it hangs: the task then waits and says "The agent did not respond", what was done stays, and **Resume** lets it go on. You can end its turn yourself with [**Stop and read now**](#writing-to-the-agent) beside a message, or stop the task with **Cancel**.
 
@@ -210,18 +210,18 @@ You can write to the agent at any time, unless the task is cancelled. The field 
 | waits for you, or has failed | at once; the agent goes on in the same session |
 | is being worked on | after the present turn |
 | is in the backlog | with the text of the task, when it starts |
-| is landing | after the landing; if it cannot land, the agent reads the message with the reason |
-| is done | at once; see [Going on after the landing](#going-on-after-the-landing) |
+| is merging | after the merge; if it fails, the agent reads the message with the reason |
+| is done | at once; see [Going on after the merge](#going-on-after-the-merge) |
 
 Until then the message stands above the field, and the card says that there is one. You can change it with the pencil or **Cancel** it. **Stop and read now** ends the present turn, so that the agent reads it at once. A message is kept when you close the page or restart Wallfacer.
 
 When a test has failed, what it found is there as a message **From Wallfacer**. The agent reads it with your next message, or by itself when the automation is on.
 
-### Going on after the landing
+### Going on after the merge
 
-A task that is done keeps its conversation. Write what else you want, and its agent goes on in the same session, with a new working copy of the branch as it is now. When you accept the work, it lands a second time. This can be repeated.
+A task that is done keeps its conversation. Write what else you want, and its agent goes on in the same session, with a new working copy of the branch as it is now. When you accept the work, it is merged a second time. This can be repeated.
 
-The details beside the tabs list each landing. **Changes** has all commits of the task, and below them the files that have changed since it last landed. Tasks that waited for this one do not wait again. If you cancel it now, only the new changes are thrown away.
+The details beside the tabs list each merge. **Changes** has all commits of the task, and below them the files that have changed since the last one. Tasks that waited for this one do not wait again. If you cancel it now, only the new changes are thrown away.
 
 ### Messages between tasks
 
@@ -229,7 +229,7 @@ Agents that work at the same time know of each other. Each one can read which ta
 
 - **A question** is read when the present turn of the other agent ends. If that task waits for you, it goes on for the answer, as soon as there is room for one more task. The answer comes back in the same way.
 - **The task that asked** waits meanwhile. Its card says "Waits for an answer from" and the name of the other task. The automation does not test, review or accept it until then. You can: write to it, or press **Done**.
-- **A task that is done, has failed or was cancelled** does not answer. Wallfacer says so in its place, and names the commit when the work has landed.
+- **A task that is done, has failed or was cancelled** does not answer. Wallfacer says so in its place, and names the commit when the work is merged.
 - **The same file.** When two tasks at work change the same file, both agents are told. This is often enough to avoid a conflict later.
 
 Messages stand under **History** on both tasks, each with a link to the other one.

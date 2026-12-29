@@ -15,7 +15,7 @@ The card of an agent has an eye when it only reads files, and a pencil when it c
 3. Press **+** after it and choose **Testing**. Select it in the drawing, and turn on **Sends the work back when it is not good enough**.
 4. Press **Save**, then **Try it**. Say what the agents should work on and press **Start**.
 
-The drawing shows how each agent does. What you started is a task like any other: it is on the [board](board.md), and nothing lands until you accept it.
+The drawing shows how each agent does. What you started is a task like any other: it is on the [board](board.md), and nothing is merged until you accept it.
 
 ## The built-in workflows
 

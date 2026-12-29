@@ -20,7 +20,7 @@ The folder window opens on the computer where Wallfacer runs. It is not availabl
 
 A project with several folders gets the others in the settings of the workspace. You can change its name there as well. A folder can belong to several workspaces, and each of them has a board of its own.
 
-For several goals in the same folders, one workspace with several [projects](projects.md) is usually better than several workspaces: its tasks know when they change the same file, and one line of work lands on the branch.
+For several goals in the same folders, one workspace with several [projects](projects.md) is usually better than several workspaces: its tasks know when they change the same file, and one line of work goes to the branch.
 
 ## Changing one
 
@@ -54,20 +54,20 @@ Under the name of the workspace, each git repository has a row with its branch. 
 
 A press on the branch opens the list of branches. You can switch to one, type a new name to create one, or open the folder in the file manager.
 
-You can do all of this while tasks are at work, because each has a working copy of its own. Only while the work of a task lands in the same repository, you are asked to try again in a moment. A rebase that meets a conflict is undone and changes nothing.
+You can do all of this while tasks are at work, because each has a working copy of its own. Only while a task is being merged in the same repository, you are asked to try again in a moment. A rebase that meets a conflict is undone and changes nothing.
 
 When accepted work cannot go onto a branch, the reason stands below it, and the tasks for this branch wait:
 
 - **It has commits here that are not on the remote, which has others.** Wallfacer does not change your commits without asking. **Rebase my commits** puts them on top of those of the remote. You can also do it yourself in a terminal; the tasks go on by themselves then.
 - **The remote does not answer.** It is asked again every 30 seconds, or at once with **Ask again**.
 
-The list that opens with a press on the branch also names the tasks that land there, in their order.
+The list that opens with a press on the branch also names the tasks that are merged there, in their order.
 
 ## The working copy of a task
 
 When a task starts, Wallfacer makes a copy of each repository in a folder of its own under `~/.wallfacer/worktrees/`, on a branch `task/…`. The agent works there. The copy takes little space, because it uses the history of your repository. Your branches and your stash are left as they are. Files that git ignores, such as installed packages, are not in the copy; an agent installs what it needs.
 
-**Done** has the work [land](board.md#landing), and the copy is removed when it has. Until then it stays, whatever happens. Cancelling a task removes its copy with the changes. Your own uncommitted changes in the folder are left as they are.
+**Done** has the work [merged](board.md#merging), and the copy is removed then. Until then it stays, whatever happens. Cancelling a task removes its copy with the changes. Your own uncommitted changes in the folder are left as they are.
 
 After 7 days without use, or when you archive the task, the files of the copy are deleted to free space. The changes are kept, and the files are written again when the task goes on; only what git ignores has to be installed again. **Settings › Storage** shows what each task takes, and **Free space** does this at once.
 

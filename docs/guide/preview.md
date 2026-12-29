@@ -55,7 +55,7 @@ A card on the board says when the app of its task runs. A press on it opens the 
 
 What the agent starts by itself, such as a server in the background, ends with its turn. A preview goes on.
 
-A preview ends with **Stop**, when the task lands, is cancelled or deleted, after eight hours, and when Wallfacer stops. At most six run at the same time.
+A preview ends with **Stop**, when the task is merged, cancelled or deleted, after eight hours, and when Wallfacer stops. At most six run at the same time.
 
 If the app exits by itself, the preview keeps its output until you restart or close it.
 

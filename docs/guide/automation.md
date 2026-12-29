@@ -11,7 +11,7 @@ The button with the bolt in the bar over the [board](board.md) opens its switche
 | **Implement** | Starts tasks from the backlog when there is room. |
 | **Test** | Lets an agent test each result. |
 | **Review** | Lets agents argue about each result. |
-| **Submit** | Accepts finished tasks, so that their work lands. With **Test** or **Review** on, only those that passed. |
+| **Submit** | Accepts finished tasks, so that their work is merged. With **Test** or **Review** on, only those that passed. |
 | **Catch up** | Rebases waiting tasks on the base branch. |
 | **Repair** | Sends an agent the checks that failed on GitHub, and conflicts of a pull request. |
 | **Revise** | Sends an agent what the reviews on GitHub ask for. |
@@ -24,7 +24,7 @@ A task is started when all of this holds:
 
 - Fewer tasks run than the number allows, which is set under Settings › Execution and can differ for each [workspace](workspaces.md).
 - Fewer than eight tasks and tests run in all workspaces together. `WALLFACER_MAX_AGENTS` changes this number, and 0 takes it away.
-- The work of every task that it waits for has landed.
+- The work of every task that it waits for is merged.
 - Its date, if it has one, has come. A task with a date starts then without this switch as well.
 - No agent is just changing its text.
 
@@ -44,13 +44,13 @@ Every waiting task with a session of its agent gets a review, two at the same ti
 
 ### Submit
 
-A waiting task is accepted, so that it [lands](board.md#landing), when it passed its test, or its review if **Review** is on. When neither is on, it is enough that the agent finished in the usual way. In every case the working copy has to be up to date with the base branch and free of conflicts. A task whose test failed is never accepted, and neither is one whose work did not land and waits for you.
+A waiting task is accepted, so that it is [merged](board.md#merging), when it passed its test, or its review if **Review** is on. When neither is on, it is enough that the agent finished in the usual way. In every case the working copy has to be up to date with the base branch and free of conflicts. A task whose test failed is never accepted, and neither is one whose work could not be merged and waits for you.
 
 #### Files that a person always looks at
 
-Some changes should never land without you, such as those to a database. Enter their files under **Files a person must review**, in the settings of the workspace, one path in each line as in a `.gitignore` file: `migrations/`, `*.sql`.
+Some changes should never be merged without you, such as those to a database. Enter their files under **Files a person must review**, in the settings of the workspace, one path in each line as in a `.gitignore` file: `migrations/`, `*.sql`.
 
-A task that changes one of them is tested and reviewed as usual, but not accepted by itself. Its card says how many files wait for you. When you press **Done**, you see these changes first and say that you have looked at them. If the work has to be changed before it lands, for example after a conflict, you are asked again.
+A task that changes one of them is tested and reviewed as usual, but not accepted by itself. Its card says how many files wait for you. When you press **Done**, you see these changes first and say that you have looked at them. If the work has to be changed before it is merged, for example after a conflict, you are asked again.
 
 An [organization](rules.md) can name such files too. Those of both count.
 

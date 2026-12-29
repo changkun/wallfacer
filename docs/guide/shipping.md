@@ -73,7 +73,7 @@ When a repository takes pull requests only, has a merge queue, starts a workflow
 
 ### A setup for an organization
 
-On a [Wallfacer server](configuration.md#wallfacer-web), an owner can suggest a setup to all members: on the page of the organization, under **Shipping**, with the same three steps and **Suggest it**.
+On a [Wallfacer server](configuration.md#wallfacer-web), an owner can suggest a setup to all members: on the page of the organization, under **Shipping**, with the same three steps and **Suggest to members**.
 
 A member sees it in the settings and on the Shipping page of each workspace that shows a [board of the team](team.md), by the organization that the workspace belongs to. It changes nothing until they press **Use this**. Read the commands before: they run on your computer. Where the organization names no command, yours stays. When the owner suggests something else later, you are asked again.
 
@@ -110,25 +110,25 @@ A pull request that belongs to no task opens on a page with its description and 
 
 In a workspace that does not use pull requests, you can still have one for a single task. Press **Open a pull request** in the task when it waits for you. This accepts the work in place of **Done**: Wallfacer pushes the branch of the task and opens the pull request, and the task is done when that is merged. Later changes go into the same one.
 
-If you close it on GitHub, **Done** lands the work the way your workspace does.
+If you close it on GitHub, **Done** merges the work the way your workspace does.
 
 ## When the branch fails
 
 If the checks of the branch fail, the top of the Shipping page has the first commit that fails and the tasks it can come from. You can also be [told](configuration.md#notifications) when it begins.
 
-- **Fix it** has an agent repair it: the one whose task caused it, if there is only one such task, and otherwise a new one. Work goes on landing meanwhile.
-- **Take back** undoes the task that caused it. It is offered when only one can have.
+- **Fix it** has an agent repair it: the one whose task caused it, if there is only one such task, and otherwise a new one. Other work is still merged meanwhile.
+- **Revert** undoes the task that caused it. It is offered when only one can have.
 
-## Taking work back
+## Reverting a task
 
-**Take back**, in the menu of a finished task, undoes what the task has changed on its branch. It makes a new task that lands like other work, through a pull request if your workspace uses them.
+**Revert**, in the menu of a finished task, undoes what the task has changed on its branch. It makes a new task that is merged like other work, through a pull request if your workspace uses them.
 
-- If nothing that came later touches the same lines, the work is undone without an agent and lands at once.
-- Otherwise an agent brings both together, and you look at the result before it lands.
+- If nothing that came later touches the same lines, the work is undone without an agent and merged at once.
+- Otherwise an agent brings both together, and you look at the result before it is merged.
 
-If the task went on after it had landed and landed again, all of its work is undone. While it is still at work, accept or cancel that first.
+If the task went on after the merge and was merged again, all of its work is undone. While it is still at work, accept or cancel that first.
 
-Later work stays. Only files are taken back: what the change did while it was in use, such as in a database, is not. To have the work again, take back the task that took it back.
+Later work stays. Only files are reverted: what the change did while it was in use, such as in a database, is not. To have the work again, revert the task that reverted it.
 
 ## Releasing
 
@@ -136,7 +136,7 @@ Later work stays. Only files are taken back: what the change did while it was in
 
 Without a command, Wallfacer writes the notes from the titles of the tasks, which you can change, makes the tag with them and pushes it. With a command, it runs that in your folder and shows what it said if it fails.
 
-A release made by a command waits until nothing lands in the repository, and landings wait until the release is over. Only a person releases; the automation never does.
+A release made by a command waits until nothing is being merged in the repository, and merges wait until the release is over. Only a person releases; the automation never does.
 
 ## Who accepted a change
 
@@ -149,7 +149,7 @@ Tested: by an agent, `make check`
 Reviewed: by agents, 2 findings
 ```
 
-The name is the one that git has for you. **Accepted-by: automation** means that no person did. There is a line for the test and the review only if they saw the work as it landed. If you looked at [files that need you](automation.md#files-that-a-person-always-looks-at), they are named too. Agents cannot write these lines: Wallfacer removes them from what an agent has written.
+The name is the one that git has for you. **Accepted-by: automation** means that no person did. There is a line for the test and the review only if they saw the work as it was merged. If you looked at [files that need you](automation.md#files-that-a-person-always-looks-at), they are named too. Agents cannot write these lines: Wallfacer removes them from what an agent has written.
 
 It is off at first, because the lines carry the title of the task, and everybody who can read the repository sees them.
 
@@ -176,7 +176,7 @@ A new error stands at the top of the page. One that somebody repairs is in the t
 Each error names the release that it came with. If Wallfacer finds the line of code in your repository, it names the task that wrote this line as well: "Since v0.8.0, probably caused by …". Otherwise the opened row lists the tasks of that release.
 
 - **Fix it** opens the form for a new task with everything that is known about the error. Read it before you add it: a part of the text comes from the error, and that can hold what a stranger has typed.
-- **Take back** undoes the task that the error is probably from. See [Taking work back](#taking-work-back).
+- **Revert** undoes the task that the error is probably from. See [Reverting a task](#reverting-a-task).
 - **Ignore** hides the error until it happens in a newer release.
 - **Open error** leads to the error at its source.
 
@@ -186,7 +186,7 @@ Errors that began before you connected the source are counted under **older**. Y
 
 When an address is down, that stands at the top of the page until it answers again. If this computer has no network, nothing counts as down.
 
-The sources are asked every five minutes while the workspace is open, and every minute in the hour after a landing or a release. You can be [told](configuration.md#notifications) of new errors. Nothing is repaired without you.
+The sources are asked every five minutes while the workspace is open, and every minute in the hour after a merge or a release. You can be [told](configuration.md#notifications) of new errors. Nothing is repaired without you.
 
 ### A command as a source
 
@@ -221,7 +221,7 @@ An error that is not printed any more counts as gone. The command has 30 seconds
 
 ## See also
 
-- [Board](board.md#landing): what a task says while it lands
+- [Board](board.md#merging): what a task says while it is merged
 - [Rules](rules.md): what an organization can require
 - [Automation](automation.md): sending checks and reviews to the agents by themselves
 - [Git operations](../internals/git-worktrees.md): each step in detail

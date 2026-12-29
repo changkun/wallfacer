@@ -66,7 +66,7 @@ A chat about the prompt of a task cannot be about a spec as well.
 When something should be changed, the agent can propose tasks. Each is a line below the answer:
 
 - A press on the line shows what the agent of the task will be told.
-- **Start** makes the task and starts it. The agent works in a copy of your project, and you look at the result before it lands, as with every [task](board.md).
+- **Start** makes the task and starts it. The agent works in a copy of your project, and you look at the result before it is merged, as with every [task](board.md).
 - **Add to the board** puts it into the backlog.
 
 After that the line shows the state of the task, and a press opens it. The side of the task names the chat it comes from. When you go on with the chat, the agent knows what became of its tasks and can look at their changes.

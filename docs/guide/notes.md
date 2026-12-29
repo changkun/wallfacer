@@ -49,11 +49,11 @@ The sound is deleted as soon as all of it is in the transcript. You can keep it 
 
 A note can belong to an event of the [schedule](schedule.md#what-happens-at-an-event). It then has the title, the time and the people of the event, and a tab **Brief**.
 
-A brief is a page to read before you meet: what was decided and promised the last times, what became of it, and what has landed since. **Write a brief** has an agent write it, and the schedule can do that before each event. It is made from:
+A brief is a page to read before you meet: what was decided and promised the last times, what became of it, and what was merged since. **Write a brief** has an agent write it, and the schedule can do that before each event. It is made from:
 
 - up to three notes of the same series, and up to three of the last 90 days with some of the same people
 - what became of the to-dos in them
-- the work that has landed since the last of these notes, or in the last seven days
+- the work that was merged since the last of these notes, or in the last seven days
 - the tasks at work
 
 Below the text are links to the notes that it was made from. The agent gets nothing else, and the same limits as for a write-up hold.

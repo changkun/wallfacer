@@ -47,7 +47,7 @@ A card that says **Only on this computer** has not reached the server. This is n
 
 **Hand over…** in an open task gives it to somebody, or to whoever wants it. If its agent works, it stops. What it has done is committed and pushed to a branch, `task/…`, at the host. Whoever takes the task gets the commits, the pull request if there is one, and what the team has said about it. Their agent is told that somebody has begun.
 
-What you and the agent have said to each other stays on your computer, and so do files that git ignores. Work that is landing cannot be handed over.
+What you and the agent have said to each other stays on your computer, and so do files that git ignores. Work that is being merged cannot be handed over.
 
 **Take over** takes a task from somebody. The lead of its project and the owner of the board can do that, and everybody once that person [has left](#who-can-do-what). What they have done and not pushed stays on their computer, so this begins anew.
 
@@ -114,11 +114,11 @@ Whoever runs the server can read what is on it.
 
 ## What the team agrees on
 
-An owner of the organization can say how work lands, who looks at it before, and what agents may do and cost. See [Rules](rules.md).
+An owner of the organization can say how work is merged, who looks at it before, and what agents may do and cost. See [Rules](rules.md).
 
 ## Without a connection
 
-Your own tasks go on, and land. You can write new ones. The others see all of it once you are connected again. Taking and giving tasks needs the server.
+Your own tasks go on, and are merged. You can write new ones. The others see all of it once you are connected again. Taking and giving tasks needs the server.
 
 ## The board in the browser
 

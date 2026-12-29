@@ -1,6 +1,6 @@
 # Rules
 
-An organization can say what it requires of the work in its repositories: how work lands, who looks at it before, what agents may do alone, and whose models may read the code. An owner writes the rules once, and they hold on the computers of all members.
+An organization can say what it requires of the work in its repositories: how work is merged, who looks at it before, what agents may do alone, and whose models may read the code. An owner writes the rules once, and they hold on the computers of all members.
 
 This needs a [server](plan.md#running-a-server) of your team, and computers that are [connected](plan.md#connecting-to-a-server) to it. Two of the rules are also useful to one person without a server: [changes that a person always looks at](automation.md#files-that-a-person-always-looks-at) and [the record](shipping.md#who-accepted-a-change).
 
@@ -14,8 +14,8 @@ Open the page of your organization on the server, then **Rules**. Only owners ca
 
 | Rule | Choices |
 |---|---|
-| **Work lands** | By a pull request, by a pull request that a person merges, or by a direct push |
-| **Review before landing** | By an agent, which is the [review](automation.md#how-a-review-works), or by another person, who approves the pull request on GitHub |
+| **Merge** | By pull request, by a person in a pull request, or by direct push |
+| **Review before merge** | By an agent, which is the [review](automation.md#how-a-review-works), or by another person, who approves the pull request on GitHub |
 | **Files a person must review** | Files and folders, such as `migrations/` or `*.sql` |
 | **Only owners can release** | On or off. It is about releases with a tag |
 | **Record approval in commits** | On or off. See [Who accepted a change](shipping.md#who-accepted-a-change) |
@@ -24,11 +24,11 @@ Open the page of your organization on the server, then **Rules**. Only owners ca
 
 ## Where they hold
 
-A rule holds for repositories. A board with one of them follows the rules, whether the team shares it or it is yours alone, because the work lands in the same place. Your other projects are not affected, and the server learns nothing of them.
+A rule holds for repositories. A board with one of them follows the rules, whether the team shares it or it is yours alone, because the work goes to the same place. Your other projects are not affected, and the server learns nothing of them.
 
 **Rules of …**, in the settings of a workspace, lists those that hold there.
 
-- **How work lands** takes the place of what the workspace has chosen. Your choice is kept, and counts again when the rule is gone. Work that lands only on your computer still does that, since nobody else gets it. A branch other than the main one is not affected.
+- **Merge** takes the place of what the workspace has chosen. Your choice is kept, and counts again when the rule is gone. Work that is merged only on your computer still is, since nobody else gets it. A branch other than the main one is not affected.
 - **Another person** is somebody who approves the pull request on GitHub. Until then, Wallfacer does not merge it.
 - **An agent** has to have looked at the work as it is now. What it found is for you to judge.
 - **Automation may** is about the [automation](automation.md) and about [routines](routines.md). A switch that a rule stops says so.
@@ -39,23 +39,23 @@ The rules also hold while your computer has no connection, and after a restart. 
 
 ## Bypassing a rule
 
-Sometimes a rule has to wait, for example because GitHub is down. A person can bypass three of the rules: how work lands, the review by an agent, and releases. Wallfacer asks for the reason and records it in the commit:
+Sometimes a rule has to wait, for example because GitHub is down. A person can bypass three of the rules: how work is merged, the review by an agent, and releases. Wallfacer asks for the reason and records it in the commit:
 
 ```
 Accepted-by: Ada
 Exception: not by a pull request (GitHub is down)
 ```
 
-- When a rule stops something that you asked for, Wallfacer asks whether to bypass it. To land work another way, open the task and press **Land as chosen…**.
-- An exception is for one task, and ends when its work has landed. That of a release is in the text of its tag.
+- When a rule stops something that you asked for, Wallfacer asks whether to bypass it. To merge work another way, open the task and press **Bypass rule…**.
+- An exception is for one task, and ends when its work is merged. That of a release is in the text of its tag.
 - Agents and the automation cannot make one.
-- An owner can choose **No exceptions** beside a rule. If another person has to approve the work, there is no exception to the way it lands either.
+- An owner can choose **No exceptions** beside a rule. If another person has to approve the work, there is no exception to the way it is merged either.
 
 ## What keeps people from going around them
 
 Wallfacer keeps mistakes out. Somebody who pushes from a terminal is not stopped by it. What nobody must be able to do has to be forbidden on GitHub as well.
 
-In the settings of a workspace, each rule about landing, approval and releases says whether GitHub holds it too. If the settings on GitHub are unknown, GitHub did not answer the question, which happens for example without a [connection to GitHub](configuration.md#github).
+In the settings of a workspace, each rule about merging, approval and releases says whether GitHub holds it too. If the settings on GitHub are unknown, GitHub did not answer the question, which happens for example without a [connection to GitHub](configuration.md#github).
 
 On the page of the organization, **Computers** lists which computers have the current rules. A Wallfacer from before there were rules does not follow them. The list says so, and an update helps.
 

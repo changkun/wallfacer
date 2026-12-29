@@ -66,7 +66,7 @@ Specs move through seven states. Only the transitions below are legal.
 | `vague` | Initial idea, not yet fleshed out |
 | `drafted` | Written up with structure, not yet validated |
 | `validated` | Reviewed, dependencies checked, ready for dispatch |
-| `testing` | Implementation landed; the drift check is pending or in progress |
+| `testing` | Implementation merged; the drift check is pending or in progress |
 | `complete` | Implemented and verified |
 | `stale` | Overtaken by upstream changes; needs re-review |
 | `archived` | Taken out of circulation; hidden from the live tree |
@@ -231,7 +231,7 @@ git checkout "$commit^" -- specs/.archive/local/login.md
 git commit -m "Restore login.md" -- specs/.archive/local/login.md
 ```
 
-To have it done by itself, make a [routine](routines.md), type `/` in its text and choose **Condense the archived specs**. Each run is a task, so you see what is deleted before it lands.
+To have it done by itself, make a [routine](routines.md), type `/` in its text and choose **Condense the archived specs**. Each run is a task, so you see what is deleted before it is merged.
 
 In a folder without git, a deleted file is gone. There `/condense` writes down the ideas and deletes nothing, and a routine for it should not be made.
 
