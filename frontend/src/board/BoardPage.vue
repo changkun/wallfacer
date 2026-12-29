@@ -105,10 +105,12 @@ watch(openTask, (task, before) => { if (!task && before && before.id === openId.
 </template>
 
 <style scoped>
+/* Its columns end with the room for the bar at the foot, below which their cards go on. */
 .board-host {
   flex: 1;
   min-width: 0;
   min-height: 0;
+  margin-bottom: calc(-1 * var(--foot-room));
   display: flex;
   flex-direction: column;
 }

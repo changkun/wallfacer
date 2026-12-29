@@ -1,10 +1,9 @@
 <script setup lang="ts">
 // The switches of the automation, one press away from the board.
-import { computed, ref } from 'vue';
+import { computed } from 'vue';
 import { RouterLink } from 'vue-router';
 import AppIcon from '../ui/AppIcon.vue';
-import { useLayer } from '../ui/layers';
-import { usePlace } from '../ui/place';
+import { barIsTight, useBarPanel } from '../ui/bar';
 import AutomationSwitches from './AutomationSwitches.vue';
 import { useAutomation, useStopped } from './automation';
 
@@ -16,17 +15,14 @@ const says = computed(() => {
   return working.value ? 'Automation: on' : 'Automation: off';
 });
 
-const open = ref(false);
-const button = ref<HTMLElement | null>(null);
-const panel = ref<HTMLElement | null>(null);
-const close = () => { open.value = false; };
-const style = usePlace(button, panel, () => open.value, { align: 'end' });
-useLayer(panel, () => open.value, { modal: false, anchor: button, close });
+const { open, button, panel, style, close } = useBarPanel(() => ({
+  id: 'automation', label: says.value, icon: 'automation', dot: stopped.value.size ? 'warn' : undefined,
+}));
 </script>
 
 <template>
   <button
-    ref="button" type="button" class="icon-btn automation"
+    v-if="!barIsTight" ref="button" type="button" class="icon-btn automation"
     :class="{ on: open, 'automation--working': working, 'automation--stopped': stopped.size }" :title="says" :aria-label="says"
     aria-haspopup="dialog" :aria-expanded="open" @click="open = !open"
   ><AppIcon name="automation" /></button>

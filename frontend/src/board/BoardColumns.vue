@@ -3,6 +3,7 @@
 import { computed, ref } from 'vue';
 import { useUiStore } from '../stores/ui';
 import AppIcon from '../ui/AppIcon.vue';
+import { barIsTight } from '../ui/bar';
 import { hint } from '../ui/shortcuts';
 import ArchivedTasks from './ArchivedTasks.vue';
 import { useBoardStore } from './board';
@@ -39,7 +40,7 @@ const parts = { ...props.parts, placed: () => frame.value?.placed() };
   <BoardFrame ref="frame" :columns="columns" :order="order">
     <BoardColumn v-for="g in columns" :key="g.id" :of="g" :filtered="board.filtered" :folded="g.folded" :spent="spentOn(g.shown)" @open="open(g.id)">
       <template #controls><GroupControls :of="g" /></template>
-      <template v-if="isStatus(g, 'backlog')" #top>
+      <template v-if="isStatus(g, 'backlog') && !barIsTight" #top>
         <button type="button" class="new-task" :title="`New task (${hint('newTask')})`" @click="ui.newTask = true"><AppIcon name="add" :size="14" /> New task</button>
       </template>
       <BoardCards class="cards" :cards="g.shown" :head="g" :parts="parts" />

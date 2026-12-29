@@ -3,6 +3,7 @@
 import { computed, ref } from 'vue';
 import { useUiStore } from '../stores/ui';
 import AppIcon from '../ui/AppIcon.vue';
+import { barIsTight } from '../ui/bar';
 import { useGlide } from '../ui/motion';
 import { hint } from '../ui/shortcuts';
 import ArchivedTasks from './ArchivedTasks.vue';
@@ -38,7 +39,7 @@ const parts = { ...props.parts, placed: glide.placed };
           <AppIcon :name="closed.has(g.id) ? 'chevron-right' : 'chevron-down'" :size="13" /><GroupHead :of="g" :filtered="board.filtered" :spent="spentOn(g.shown)" />
         </button>
         <GroupControls :of="g" />
-        <button v-if="byStatus && g.id === 'backlog'" type="button" class="icon-btn sm" aria-label="New task" :title="`New task (${hint('newTask')})`" @click="ui.newTask = true"><AppIcon name="add" :size="14" /></button>
+        <button v-if="byStatus && g.id === 'backlog' && !barIsTight" type="button" class="icon-btn sm" aria-label="New task" :title="`New task (${hint('newTask')})`" @click="ui.newTask = true"><AppIcon name="add" :size="14" /></button>
       </header>
       <BoardCards v-if="!closed.has(g.id)" class="board-list__cards" :cards="g.shown" :head="g" :parts="parts" row />
     </section>
@@ -50,9 +51,9 @@ const parts = { ...props.parts, placed: glide.placed };
 .board-list {
   flex: 1;
   min-height: 0;
-  padding: 4px var(--sp-5) var(--sp-5);
+  padding: 4px var(--sp-5) calc(var(--sp-5) + var(--foot-room));
   overflow-y: auto;
-  scroll-padding-top: 44px;
+  scroll-padding: 44px 0 var(--foot-room);
 }
 .board-list__group,
 .board-list > :deep(.archived) {

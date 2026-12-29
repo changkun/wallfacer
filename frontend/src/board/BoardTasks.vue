@@ -48,7 +48,7 @@ const isEmpty = computed(() => !board.cards.length && !board.view.empty && board
   align-items: center;
   gap: 40px;
   min-height: 0;
-  padding: 12vh var(--sp-5) var(--sp-5);
+  padding: 12vh var(--sp-5) calc(var(--sp-5) + var(--foot-room));
   overflow-y: auto;
 }
 .board-empty__archive {

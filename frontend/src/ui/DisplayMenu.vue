@@ -1,13 +1,12 @@
 <script setup lang="ts" generic="G extends string, O extends string, P extends string">
 // The button with which a person decides how a page shows what it has, see lib/display. The
 // page says what there is to choose from; what it does not name is not offered.
-import { computed, ref } from 'vue';
+import { computed } from 'vue';
 import { toggled, type Finished, type Layout, type View } from '../lib/display';
 import AppIcon from './AppIcon.vue';
 import AppSelect from './AppSelect.vue';
 import AppSwitch from './AppSwitch.vue';
-import { useLayer } from './layers';
-import { usePlace } from './place';
+import { barIsTight, useBarPanel } from './bar';
 
 interface Choice<V extends string> { value: V; label: string; hint?: string }
 const props = defineProps<{
@@ -22,11 +21,7 @@ const props = defineProps<{
 }>();
 const emit = defineEmits<{ change: [Partial<View<G, O, P>>]; reset: [] }>();
 
-const open = ref(false);
-const button = ref<HTMLElement | null>(null);
-const panel = ref<HTMLElement | null>(null);
-const style = usePlace(button, panel, () => open.value, { align: 'end' });
-useLayer(panel, () => open.value, { modal: false, anchor: button, close: () => { open.value = false; } });
+const { open, button, panel, style } = useBarPanel(() => ({ id: 'display', label: 'Display', icon: 'sliders' }));
 
 const LAYOUTS = [{ value: 'list', label: 'List', icon: 'list' }, { value: 'board', label: 'Board', icon: 'board' }] as const satisfies { value: Layout; label: string; icon: string }[];
 const FINISHED: Choice<Finished>[] = [{ value: 'all', label: 'All' }, { value: 'week', label: 'Past week' }, { value: 'none', label: 'None' }];
@@ -41,7 +36,7 @@ const set = <K extends keyof View<G, O, P>>(key: K, value: View<G, O, P>[K]) => 
 </script>
 
 <template>
-  <button ref="button" type="button" class="icon-btn display" :class="{ on: open }" aria-label="Display" title="Display" aria-haspopup="dialog" :aria-expanded="open" @click="open = !open">
+  <button v-if="!barIsTight" ref="button" type="button" class="icon-btn display" :class="{ on: open }" aria-label="Display" title="Display" aria-haspopup="dialog" :aria-expanded="open" @click="open = !open">
     <AppIcon name="sliders" />
     <span v-if="changed" class="display__changed" title="Not the usual view" />
   </button>
@@ -162,7 +157,7 @@ const set = <K extends keyof View<G, O, P>>(key: K, value: View<G, O, P>[K]) => 
   padding: 2px 0 4px;
 }
 .display-menu__chip {
-  height: 24px;
+  height: max(24px, var(--touch));
   padding: 0 8px;
   border: 1px solid var(--rule);
   border-radius: var(--r-sm);

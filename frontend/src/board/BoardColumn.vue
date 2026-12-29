@@ -16,7 +16,7 @@ const emit = defineEmits<{ open: [] }>();
     </template>
     <div v-else class="board-column__tray">
       <header class="board-column__head frost">
-        <GroupHead :of="of" :filtered="filtered" :spent="spent" />
+        <span class="board-column__name"><GroupHead :of="of" :filtered="filtered" :spent="spent" /></span>
         <span class="board-column__controls"><slot name="controls" /></span>
       </header>
       <slot name="top" />
@@ -44,10 +44,10 @@ const emit = defineEmits<{ open: [] }>();
   gap: 8px;
   min-width: 0;
   min-height: 0;
-  padding: 0 4px 8px;
+  padding: 0 4px calc(8px + var(--foot-room));
   overflow-y: auto;
   overscroll-behavior-y: contain;
-  scroll-padding-top: var(--head);
+  scroll-padding: var(--head) 0 var(--foot-room);
 }
 /* One height for all, whatever controls stand in it. */
 .board-column__head {
@@ -63,6 +63,12 @@ const emit = defineEmits<{ open: [] }>();
   margin-bottom: -4px;
   padding: 0 2px 0 13px; /* the mark stands over those of the cards */
   white-space: nowrap;
+}
+.board-column__name {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
 }
 .board-column__controls {
   display: flex;
@@ -92,5 +98,26 @@ const emit = defineEmits<{ open: [] }>();
 }
 .board-column__strip:hover {
   background: var(--bg-hover);
+}
+/* A phone has the names of the columns over them. What else is in the head concerns the
+   whole column, and is at its end. */
+@media (max-width: 768px) {
+  .board-column__tray {
+    --head: 0px;
+  }
+  .board-column__head {
+    position: static;
+    order: 1;
+    height: auto;
+    margin: 0;
+    padding: 0;
+  }
+  .board-column__head::before,
+  .board-column__name {
+    display: none;
+  }
+  .board-column__controls {
+    margin: 0 auto;
+  }
 }
 </style>
