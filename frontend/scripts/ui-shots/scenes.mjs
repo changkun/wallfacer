@@ -470,6 +470,15 @@ const checking = changed({ [TASK.csv]: () => ({ status: 'in_progress', updated_a
 // The review of a task runs, or has passed it although one of its reviewers has something against it.
 const aReview = (more) => ({ ...aRun('Review'), kind: 'review', moment: 'landing', of: 'review', method: 'consensus', ...more });
 const underReview = changed({ [TASK.csv]: () => ({ status: 'in_progress', updated_at: now(), hooks: [aRun('make test', 'passed'), aReview({ answers: [{ turn: 3 }, { turn: 4 }, { turn: 5 }] })] }) });
+/** The agent of a task has given its work to others: one is done, one works, one waits for both. */
+const aPart = (name, position, more) => ({ kind: 'part', id: `part-${position}`, title: name, prompt: '', position, part: { lead: TASK.csv, name }, usage: {}, created_at: now(), updated_at: now(), ...more });
+const inParts = withEvents({ '/tasks/stream': {
+  parts: () => [
+    aPart('Columns of the report', 0, { status: 'done', turns: 2, worked_ms: 74_000 }), aPart('Quotes and line breaks in a field', 1, { status: 'in_progress', turns: 1, started_at: now() }),
+    aPart('Command and its help', 2, { status: 'backlog', turns: 0, depends_on: ['part-0', 'part-1'] }),
+  ],
+  snapshot: (all) => all.map((t) => (t.id === TASK.csv ? { ...t, status: 'waiting', evidence: { nothing: true }, parts: { all: 3, done: 1, going: 1, worked_ms: 90_000, usage: { cost_usd: 0.21 } } } : t)),
+} });
 const VOTES = [
   { model: 'claude-opus-5-6', outcome: 'passed' }, { model: 'gpt-5-codex', outcome: 'passed' },
   { model: 'claude-sonnet-4-5', outcome: 'failed', faults: [{ file: 'internal/cli/export.go', line: 14, says: 'An error of the disk is not shown, so half a file looks like all of it.' }] },
@@ -795,6 +804,8 @@ export const SCENES = {
   'task-check': { at: task(TASK.csv, 'overview'), open: steps(proven, opened(/^make test/), opened(/^Every command/)) },
   'task-check-runs': { at: task(TASK.csv, 'overview'), before: checking, open: (page) => page.getByRole('main').getByText('make test').first().waitFor() },
   'board-check-runs': { at: '/board', before: checking },
+  'task-parts': { at: task(TASK.csv, 'overview'), before: inParts, open: (page) => page.getByRole('main').getByText('Command and its help').first().waitFor() },
+  'board-parts': { at: '/board', before: inParts, open: (page) => page.getByText('1 of 3 parts').first().waitFor() },
   'task-review': { at: task(TASK.csv, 'overview'), open: opened(/^The hours equal/) },
   'task-review-runs': { at: task(TASK.csv, 'overview'), before: underReview, open: (page) => page.getByRole('main').getByText('Reviewing').first().waitFor() },
   'task-review-passed': { at: task(TASK.csv, 'overview'), before: hasPassed, open: steps(proven, opened(/^Review/)) },
