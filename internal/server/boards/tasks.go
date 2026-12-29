@@ -36,11 +36,11 @@ type task struct {
 	Asked    string `db:"asked"`
 	AskedBy  string `db:"asked_by"`
 
-	Status      string    `db:"status"`
-	Since       time.Time `db:"since"`
-	NeedsPerson bool      `db:"needs_person"`
-	Pulls       []string  `db:"pulls"`
-	Work        string    `db:"work"` // JSON, or empty
+	Status      teamboard.Status `db:"status"`
+	Since       time.Time        `db:"since"`
+	NeedsPerson bool             `db:"needs_person"`
+	Pulls       []string         `db:"pulls"`
+	Work        string           `db:"work"` // JSON, or empty
 
 	Position  int64     `db:"position"`
 	Version   int64     `db:"version"`

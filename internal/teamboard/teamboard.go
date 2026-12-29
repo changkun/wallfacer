@@ -102,16 +102,20 @@ type ProjectSpec struct {
 	Path       string `json:"path"`       // in the repository
 }
 
-// The states of a task that a computer can say it is in. They are those of
-// store.TaskStatus.
+// A Status is the state of a task that a computer can say it is in.
+//
+//ts:export BoardTaskStatus
+type Status string
+
+// The states, which are those of store.TaskStatus.
 const (
-	Backlog    = "backlog"
-	InProgress = "in_progress"
-	Waiting    = "waiting"
-	Committing = "committing"
-	Done       = "done"
-	Failed     = "failed"
-	Cancelled  = "cancelled"
+	Backlog    Status = "backlog"
+	InProgress Status = "in_progress"
+	Waiting    Status = "waiting"
+	Committing Status = "committing"
+	Done       Status = "done"
+	Failed     Status = "failed"
+	Cancelled  Status = "cancelled"
 )
 
 // A Task is what the card of a task says.
@@ -169,8 +173,8 @@ const (
 
 // Standing is what the computer on which a task is worked on says about it.
 type Standing struct {
-	Status      string    `json:"status"` // as store.TaskStatus has it
-	Since       time.Time `json:"since"`  // when it was written, its agent started, or it came to rest
+	Status      Status    `json:"status"`
+	Since       time.Time `json:"since"` // when it was written, its agent started, or it came to rest
 	NeedsPerson bool      `json:"needs_person"`
 	Pulls       []string  `json:"pulls"` // the addresses of its pull requests
 }

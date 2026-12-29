@@ -88,7 +88,7 @@ func (n NoteText) Cleaned() (NoteText, bool) {
 		!slices.ContainsFunc(n.People, func(name string) bool { return utf8.RuneCountInString(name) > longestName })
 }
 
-var statuses = []string{Backlog, InProgress, Waiting, Committing, Done, Failed, Cancelled}
+var statuses = []Status{Backlog, InProgress, Waiting, Committing, Done, Failed, Cancelled}
 
 // Cleaned returns how a task stands as others can be shown it, and false for a status that
 // there is not. A computer is somebody's own program, so an address could be a script.

@@ -49,7 +49,7 @@ type computer struct {
 }
 
 func (c *computer) Stands(_ context.Context, t *store.Task) teamboard.Standing {
-	stands := teamboard.Standing{Status: string(t.Status), Since: t.CreatedAt, NeedsPerson: t.Status == store.TaskStatusWaiting}
+	stands := teamboard.Standing{Status: teamboard.Status(t.Status), Since: t.CreatedAt, NeedsPerson: t.Status == store.TaskStatusWaiting}
 	for _, p := range t.Pulls {
 		stands.Pulls = append(stands.Pulls, p.URL)
 	}

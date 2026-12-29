@@ -518,8 +518,7 @@ export interface BoardTask {
   tags: string[];
   /** the IDs of the tasks that have to be done before it */
   needs: string[];
-  /** as store.TaskStatus has it */
-  status: string;
+  status: BoardTaskStatus;
   /** when it was written, its agent started, or it came to rest */
   since: string;
   needs_person: boolean;
@@ -602,6 +601,9 @@ export interface BoardTaskForAgent {
 export interface BoardTaskPlace {
   after: string;
 }
+
+/** A Status is the state of a task that a computer can say it is in. */
+export type BoardTaskStatus = 'backlog' | 'cancelled' | 'committing' | 'done' | 'failed' | 'in_progress' | 'waiting';
 
 /** Text is what a person writes of a task. */
 export interface BoardTaskText {
@@ -1882,8 +1884,7 @@ export interface NewBoardTask extends BoardTaskText {
    * any other one. To write it a second time changes nothing.
    */
   id?: string;
-  /** as store.TaskStatus has it */
-  status: string;
+  status: BoardTaskStatus;
   /** when it was written, its agent started, or it came to rest */
   since: string;
   needs_person: boolean;
@@ -3207,8 +3208,7 @@ export interface SharedTask {
   id: string;
   /** empty for one without */
   title: string;
-  /** as store.TaskStatus has it */
-  status: string;
+  status: BoardTaskStatus;
   /** NeedsPerson is set when it goes no further without the person whose task it is. */
   needs_person: boolean;
   /** when the work began, or came to rest */

@@ -56,7 +56,12 @@ type note struct {
 	Text string `+"`json:\"text\"`"+`
 }
 
+type place struct {
+	Room string `+"`json:\"room\"`"+`
+}
+
 type newNote struct {
+	*place
 	Text  string            `+"`json:\"text\"`"+`
 	Title string            `+"`json:\"title,omitzero\"`"+`
 	Files []string          `+"`json:\"files\"`"+`
@@ -117,6 +122,7 @@ export interface Routes {
   /** More at POST /notes. */
   'POST /notes': {
     body: {
+      room?: string;
       text: string;
       title?: string;
       files?: string[];

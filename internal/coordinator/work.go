@@ -7,6 +7,8 @@ import (
 	"slices"
 	"strings"
 	"time"
+
+	"latere.ai/x/wallfacer/internal/teamboard"
 )
 
 // SharedWork is what an instance shows of one workspace to the organization that it
@@ -28,9 +30,9 @@ type SharedWork struct {
 //
 //ts:export
 type SharedTask struct {
-	ID     string `json:"id"`
-	Title  string `json:"title"`  // empty for one without
-	Status string `json:"status"` // as store.TaskStatus has it
+	ID     string           `json:"id"`
+	Title  string           `json:"title"` // empty for one without
+	Status teamboard.Status `json:"status"`
 	// NeedsPerson is set when it goes no further without the person whose task it is.
 	NeedsPerson bool      `json:"needs_person"`
 	Since       time.Time `json:"since"` // when the work began, or came to rest
@@ -81,7 +83,9 @@ const (
 	LongestRemark = 2000 // letters
 )
 
-var sharedStatuses = []string{"backlog", "in_progress", "waiting", "committing", "failed", "done"}
+var sharedStatuses = []teamboard.Status{
+	teamboard.Backlog, teamboard.InProgress, teamboard.Waiting, teamboard.Committing, teamboard.Failed, teamboard.Done,
+}
 
 // Cleaned returns w with what others can be shown. An instance is somebody's own
 // program, so what it sends is checked before others see it: an address could be a

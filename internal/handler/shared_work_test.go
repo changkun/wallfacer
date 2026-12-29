@@ -21,6 +21,7 @@ import (
 	"latere.ai/x/wallfacer/internal/pkg/jsonopt"
 	"latere.ai/x/wallfacer/internal/shipping/shipchoice"
 	"latere.ai/x/wallfacer/internal/store"
+	"latere.ai/x/wallfacer/internal/teamboard"
 	"latere.ai/x/wallfacer/internal/testenv/testrepo"
 )
 
@@ -184,7 +185,7 @@ func TestSharedWork_FollowsTheTasks(t *testing.T) {
 		see := func(status store.TaskStatus, needsPerson bool) coordinator.SharedTask {
 			t.Helper()
 			w := others.one(t)
-			if len(w.Tasks) != 1 || w.Tasks[0].Status != string(status) || w.Tasks[0].NeedsPerson != needsPerson {
+			if len(w.Tasks) != 1 || w.Tasks[0].Status != teamboard.Status(status) || w.Tasks[0].NeedsPerson != needsPerson {
 				t.Fatalf("others see %+v, want one that is %s", w, status)
 			}
 			return w.Tasks[0]

@@ -306,19 +306,20 @@ func (g *generator) extended(t *goType, st *ast.StructType) (*ast.StructType, st
 func (g *generator) object(t *goType, st *ast.StructType, indent string, body bool) string {
 	var b strings.Builder
 	b.WriteString("{\n")
-	g.fields(&b, t, st, indent+"  ", body)
+	g.fields(&b, t, st, indent+"  ", body, false)
 	b.WriteString(indent + "}")
 	return b.String()
 }
 
-func (g *generator) fields(b *strings.Builder, t *goType, st *ast.StructType, indent string, body bool) {
+// fields writes those of a struct. With absent all of them can be missing.
+func (g *generator) fields(b *strings.Builder, t *goType, st *ast.StructType, indent string, body, absent bool) {
 	for _, f := range st.Fields.List {
 		name, optional := "", false
 		if f.Tag != nil {
 			tag, _ := strconv.Unquote(f.Tag.Value)
 			var opts string
 			name, opts, _ = strings.Cut(reflect.StructTag(tag).Get("json"), ",")
-			optional = strings.Contains(opts, "omitempty") || strings.Contains(opts, "omitzero")
+			optional = absent || strings.Contains(opts, "omitempty") || strings.Contains(opts, "omitzero")
 		}
 		if name == "-" {
 			continue
@@ -352,11 +353,12 @@ func (g *generator) fields(b *strings.Builder, t *goType, st *ast.StructType, in
 }
 
 // embed writes the fields of an embedded struct in place, as JSON does, for one
-// that has no interface to extend.
+// that has no interface to extend. A body can leave all of an embedded pointer out.
 func (g *generator) embed(b *strings.Builder, t *goType, f *ast.Field, indent string, body bool) {
 	if inner := g.resolve(t, embedded(f)); inner != nil && inner.spec != nil {
 		if st, ok := inner.spec.Type.(*ast.StructType); ok {
-			g.fields(b, inner, st, indent, body)
+			_, pointer := f.Type.(*ast.StarExpr)
+			g.fields(b, inner, st, indent, body, body && pointer)
 			return
 		}
 	}

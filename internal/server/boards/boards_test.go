@@ -201,7 +201,7 @@ func (b *team) take(c boards.Caller, id string) {
 	b.ok(b.own(c, id, teamboard.OwnerChange{Do: teamboard.Take}))
 }
 
-func (b *team) report(c boards.Caller, id, status string) error {
+func (b *team) report(c boards.Caller, id string, status teamboard.Status) error {
 	b.Helper()
 	return b.Report(b.Context(), c, b.board, id, teamboard.Standing{Status: status, Since: time.Now()})
 }

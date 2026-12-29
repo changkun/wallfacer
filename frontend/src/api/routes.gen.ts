@@ -20,6 +20,7 @@ import type {
   BoardOwnerStep,
   BoardTask,
   BoardTaskDetail,
+  BoardTaskStatus,
   BoardWork,
   Budget,
   CalendarEvent,
@@ -351,10 +352,9 @@ export interface Routes {
        * any other one. To write it a second time changes nothing.
        */
       id?: string;
-      /** as store.TaskStatus has it */
-      status: string;
+      status?: BoardTaskStatus;
       /** when it was written, its agent started, or it came to rest */
-      since: string;
+      since?: string;
       needs_person?: boolean;
       /** the addresses of its pull requests */
       pulls?: string[];
@@ -2120,10 +2120,9 @@ export interface Routes {
        * any other one. To write it a second time changes nothing.
        */
       id?: string;
-      /** as store.TaskStatus has it */
-      status: string;
+      status?: BoardTaskStatus;
       /** when it was written, its agent started, or it came to rest */
-      since: string;
+      since?: string;
       needs_person?: boolean;
       /** the addresses of its pull requests */
       pulls?: string[];

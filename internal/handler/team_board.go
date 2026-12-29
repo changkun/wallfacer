@@ -118,7 +118,7 @@ func (s teamSide) Changed() {
 func (b *Board) standing(ctx context.Context, t *store.Task, now time.Time) teamboard.Standing {
 	why, after := b.whyItNeedsPerson(ctx, t)
 	return teamboard.Standing{
-		Status: string(t.Status), Since: standsSince(t), Pulls: pullsOf(t),
+		Status: teamboard.Status(t.Status), Since: standsSince(t), Pulls: pullsOf(t),
 		NeedsPerson: why != "" && now.Sub(t.UpdatedAt) >= after,
 	}
 }

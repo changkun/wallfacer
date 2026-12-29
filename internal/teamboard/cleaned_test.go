@@ -137,7 +137,7 @@ func TestStanding_Cleaned(t *testing.T) {
 			t.Errorf("with another %s it is the same", name)
 		}
 	}
-	for status, over := range map[string]bool{teamboard.Done: true, teamboard.Cancelled: true, teamboard.Failed: false, teamboard.Backlog: false} {
+	for status, over := range map[teamboard.Status]bool{teamboard.Done: true, teamboard.Cancelled: true, teamboard.Failed: false, teamboard.Backlog: false} {
 		if (teamboard.Standing{Status: status}).IsOver() != over {
 			t.Errorf("%s: over is %v", status, !over)
 		}
