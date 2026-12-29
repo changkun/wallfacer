@@ -243,7 +243,7 @@ func (b *Board) failedReleases() map[string]*need {
 		if failed != nil && time.Since(failed.At) < releaseIsNews {
 			needs["release "+folder+" "+failed.Reason] = &need{
 				about: failed.Version + " of " + filepath.Base(folder) + " was not released",
-				stop:  stop{why: strings.TrimSuffix(failed.Reason, ".")}, from: failed.At, path: pathOfShipping,
+				why:   strings.TrimSuffix(failed.Reason, "."), from: failed.At, path: pathOfShipping,
 			}
 		}
 	}
