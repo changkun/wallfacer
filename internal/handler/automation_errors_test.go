@@ -17,8 +17,8 @@ import (
 	"latere.ai/x/wallfacer/internal/store"
 )
 
-// anHour is enough for the source to be asked, and too short for another day.
-const anHour = time.Hour
+// untilAsked is enough for the source to be asked, and too short for another day.
+const untilAsked = time.Hour
 
 // fromErrors returns the titles of the tasks that are for errors.
 func (a *api) fromErrors(t *testing.T) (titles []string) {
@@ -62,11 +62,11 @@ func TestAutomation_MakesATaskOfANewError(t *testing.T) {
 	t.Parallel()
 	tellsOfProduction(t, true, func(t *testing.T, a *api, folder string, told func() []notice.Notice) {
 		says(t, folder, "from before")
-		time.Sleep(anHour)
+		time.Sleep(untilAsked)
 		a.wantFromErrors(t)
 		a.takesErrors(t)
 		alsoSays(t, folder, "no memory left")
-		time.Sleep(anHour)
+		time.Sleep(untilAsked)
 		a.wantFromErrors(t, "no memory left")
 		task := a.s.ListTasks(t.Context(), true)[0]
 		if task.Status != store.TaskStatusBacklog || !strings.Contains(task.Prompt, "no memory left") || !strings.Contains(task.Prompt, "no instruction") {
@@ -79,18 +79,18 @@ func TestAutomation_MakesATaskOfANewError(t *testing.T) {
 
 		// The person does not want it. There is no other one, also after a restart.
 		must(t, a.s.CancelTask(t.Context(), task.ID))
-		time.Sleep(anHour)
+		time.Sleep(untilAsked)
 		a.wantFromErrors(t, "no memory left")
 		must(t, a.s.DeleteTask(t.Context(), task.ID, ""))
 		next := a.restart(t)
 		next.openStore(t)
 		next.automate(t)
-		time.Sleep(anHour)
+		time.Sleep(untilAsked)
 		next.wantFromErrors(t)
 
 		wantReply(t, next.do(http.MethodPut, "/automation", `{"errors":false}`), http.StatusOK, `"errors":false`)
 		says(t, folder, "no disk left")
-		time.Sleep(anHour)
+		time.Sleep(untilAsked)
 		next.wantFromErrors(t)
 	})
 }
@@ -101,7 +101,7 @@ func TestAutomation_FindsTheTaskOfAnError(t *testing.T) {
 	tellsOfProduction(t, false, func(t *testing.T, a *api, folder string, _ func() []notice.Notice) {
 		a.takesErrors(t)
 		says(t, folder, "no memory left")
-		time.Sleep(anHour)
+		time.Sleep(untilAsked)
 		a.wantFromErrors(t, "no memory left")
 		books, err := filepath.Glob(filepath.Join(a.m.DataDir, "*", "automation.json"))
 		must(t, err)
@@ -112,7 +112,7 @@ func TestAutomation_FindsTheTaskOfAnError(t *testing.T) {
 		next := a.restart(t)
 		next.openStore(t)
 		next.automate(t)
-		time.Sleep(anHour)
+		time.Sleep(untilAsked)
 		next.wantFromErrors(t, "no memory left")
 	})
 }
@@ -129,7 +129,7 @@ func TestAutomation_MakesTenTasksOfErrorsADay(t *testing.T) {
 			alsoSays(t, folder, faults[i])
 			time.Sleep(time.Second)
 		}
-		time.Sleep(anHour)
+		time.Sleep(untilAsked)
 		a.wantFromErrors(t, faults[:10]...)
 		wantTold(t, told(), notice.Notice{
 			Title: "3 new errors in production", Text: "No tasks were created for them, because the limit is 10 a day · tally", Path: "/shipping", Workspace: a.ws,

@@ -62,6 +62,9 @@ const far = computed(() => farOf(shipping.data.value?.ways ?? []));
   min-width: 120px;
   overflow-wrap: anywhere;
 }
+.link {
+  min-height: var(--touch);
+}
 .became__state {
   flex: none;
   color: var(--ink-3);

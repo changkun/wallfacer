@@ -46,6 +46,9 @@ func TestEdge_CollectionKeepsUnsavedWork(t *testing.T) {
 	keep("a file that is not in the folder", store.TaskStatusDone, func(task *store.Task) {
 		writeFile(t, filepath.Join(task.WorktreePaths[folder], "work.txt"), "work")
 	})
+	keep("a commit in the copy of a folder", store.TaskStatusDone, func(task *store.Task) {
+		commit(t, task.WorktreePaths[folder], "work.txt", "work")
+	})
 	keep("an archived failure", store.TaskStatusFailed, func(task *store.Task) {
 		commit(t, task.WorktreePaths[repo], "work.txt", "work")
 		if err := b.store.SetTaskArchived(context.Background(), task.ID, true); err != nil {
@@ -136,5 +139,24 @@ func TestEdge_NoChangeOnRecordWithoutTheChange(t *testing.T) {
 		if got := b.events(task, store.EventTypeStateChange); strings.Contains(got, string(to)) {
 			t.Errorf("events = %s, though the store refused %s", got, to)
 		}
+	}
+}
+
+// TestEdge_OneLostCopyDoesNotStopTheOthers has two tasks whose copy is damaged. Nothing is
+// left of the first one, which does not count as restored. The other one is.
+func TestEdge_OneLostCopyDoesNotStopTheOthers(t *testing.T) {
+	t.Parallel()
+	b := newBench(t, []string{runner.NewRepo(t)}, nil)
+	lost, wt := b.addWorktreeTask(store.TaskStatusInProgress) // which are looked at first
+	lose(t, wt)
+	broken, wt := b.addWorktreeTask(store.TaskStatusWaiting)
+	remove(t, filepath.Join(wt, ".git"))
+	stop := start(t, b.StartWorktreeHealthWatcher)
+	runner.WaitUntil(t, "the other copy is back", func() bool {
+		return strings.Contains(b.events(broken, store.EventTypeSystem), "has been restored")
+	})
+	stop()
+	if said := b.events(lost, store.EventTypeSystem); strings.Contains(said, "restored") {
+		t.Errorf("the task whose copy is lost says:\n%s", said)
 	}
 }

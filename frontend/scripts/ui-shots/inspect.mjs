@@ -50,8 +50,10 @@ export function inspect({ foreign }) {
   for (const other of dialogs) if (!top.contains(other) && !other.contains(top)) say('two dialogs are seen at once', other);
 
   // 1. The page never scrolls sideways.
-  const wide = document.documentElement.scrollWidth - innerWidth;
-  if (wide > 1) found.push(`the page is ${wide}px wider than the window`);
+  for (const el of [document.documentElement, document.querySelector('#app')]) {
+    const wide = (el?.scrollWidth ?? 0) - innerWidth;
+    if (wide > 1) say('the page is wider than the window', el, `(${wide}px)`);
+  }
 
   //    Nor does a list or a menu by the few pixels that its content is too wide.
   //    A table is as wide as its text wants.
@@ -71,6 +73,8 @@ export function inspect({ foreign }) {
     const by = (el.getAttribute('aria-labelledby') ?? '').split(/\s+/).map((id) => document.getElementById(id)?.textContent ?? '').join('');
     const name = [el.getAttribute('aria-label'), by, label, el.textContent, el.title, el.placeholder, el.querySelector('img')?.alt].find((t) => t?.trim());
     if (!name) say('a control without a name', el, el.outerHTML.slice(0, 120));
+    // The line around it does not make room for its padding, which lies over what is above and below.
+    if (style(el).display === 'inline' && parseFloat(style(el).paddingTop) >= 4) say('a control in a line has padding', el);
     const real = el.getBoundingClientRect();
     if (lost(el, real)) say('a control lies below the edge of a box that does not scroll', el);
     const box = shown(el);
@@ -80,7 +84,7 @@ export function inspect({ foreign }) {
     const x = (box.left + box.right) / 2, y = (box.top + box.bottom) / 2;
     const hit = document.elementFromPoint(x, y);
     const floats = hit && [hit, ...parents(hit)].some((p) => (style(p).position === 'fixed' || (style(p).position === 'absolute' && style(p).zIndex > 0 && style(p).boxShadow !== 'none')) && !p.contains(el));
-    const bar = hit && [hit, ...parents(hit)].find((p) => (p.matches('.frost') || style(p).position === 'sticky') && !p.contains(el));
+    const bar = hit && [hit, ...parents(hit)].find((p) => (p.matches('.frost, .foot-button') || style(p).position === 'sticky') && !p.contains(el));
     if (hit && !floats && !(bar && comesOut(el, bar)) && !el.contains(hit) && !hit.contains(el) && !el.labels?.[0]?.contains(hit) && !hit.closest('label')?.contains(el)) {
       say('a control is covered', el, `by ${describe(hit)}`);
     }
@@ -230,7 +234,16 @@ export function inspect({ foreign }) {
   }
 
   // 10. The frame of the page stays where it is, also when something in it is brought into view.
-  for (const p of parents(document.querySelector('.topbar') ?? document.body)) if (p.scrollLeft || p.scrollTop) say('the frame of the page was moved', p, `by ${p.scrollLeft}px, ${p.scrollTop}px`);
+  const frame = [...parents(document.querySelector('.topbar') ?? document.body), ...all.filter((e) => !e.matches('input') && !/auto|scroll/.test(style(e).overflowX) && e.scrollLeft)];
+  for (const p of frame) if (p.scrollLeft || p.scrollTop) say('the frame of the page was moved', p, `by ${p.scrollLeft}px, ${p.scrollTop}px`);
+
+  //    Where a person of a phone writes something new, the thumb reaches it. One of several fields
+  //    of a form stands where the form has it, and so does a text that is there already.
+  if (innerWidth <= 860) {
+    const fields = all.filter((e) => e.matches('textarea, [role="textbox"], input:is([type="text"], :not([type]))') && !e.matches('[role="combobox"]') && !e.closest('.search-field, .field-wrap, .topbar'));
+    const isNew = (el) => (el.matches('textarea') ? !el.value : !!el.querySelector('.cm-placeholder'));
+    if (fields.length === 1 && !fields[0].matches('input') && isNew(fields[0]) && fields[0].getBoundingClientRect().top < innerHeight / 2) say('a field to write in is out of reach of the thumb', fields[0]);
+  }
 
   //    What a list ends with comes out from under the bar at the foot.
   const foot = document.querySelector('.bottom-bar');

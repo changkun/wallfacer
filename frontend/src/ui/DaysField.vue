@@ -34,8 +34,8 @@ function toggle(day: number) {
 .days-field__day {
   flex: 1 1 0;
   min-width: 26px;
-  max-width: 34px;
-  height: 26px;
+  max-width: max(34px, var(--touch));
+  height: max(26px, var(--touch));
   padding: 0;
   border: none;
   border-radius: var(--r-sm);

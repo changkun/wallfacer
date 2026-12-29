@@ -131,6 +131,9 @@ watch(() => props.text, (text) => {
 .code-editor :deep(.cm-editor) {
   height: 100%;
 }
+.code-editor :deep(.cm-content) {
+  padding-bottom: calc(8px + var(--foot-room));
+}
 .code-editor :deep(.cm-focused) {
   outline: none;
 }

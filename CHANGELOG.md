@@ -304,6 +304,11 @@ Before you update:
   agent starts; **When the agent is done**, such as `make test`; and **Before merging**, such as
   `make check`. When one fails, the agent reads why and goes on working.
 
+- **Hooks also run after a merge and after a release**, for example to deploy or to publish. They
+  run in a new copy of what was merged, one merge after the other. Passwords and keys come from a
+  file that you name, and are hidden in the output. A failed hook leaves the task done: the card
+  names the hook, and **Run again** repeats it. Instead of a command, a new task can begin there.
+
 - **A hook is a command, or an agent with instructions of yours**, such as "Check that every new
   option is documented". A workspace can have several, and a repository can have others. They are
   in the settings of the workspace. The one command under **Shipping** and the one that prepared
@@ -1334,6 +1339,9 @@ Before you update:
 
 - Notices appear at the top of the window. At the bottom right they covered the field of the
   chat window.
+
+- **A task goes on when the branch that it works for was deleted.** Each turn ended as failed then,
+  although the agent had done its work. The merge says which branch is missing.
 
 - The first line of a commit message is its subject, also when the agent leaves out the empty
   line after it. The whole message was the subject then.

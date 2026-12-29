@@ -110,6 +110,12 @@ h2 > span {
   color: var(--ink-3);
   font-weight: 400;
 }
+/* A phone has no pointer for which a row reaches beyond its text. */
+@media (max-width: 860px) {
+  .notes__day {
+    margin-inline: -10px;
+  }
+}
 ul {
   margin: 0;
   padding: 0;

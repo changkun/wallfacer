@@ -15,6 +15,7 @@ affects:
   - internal/handler/
   - internal/prompts/
   - internal/migrate/
+  - internal/parts/
   - internal/teamboard/
   - frontend/src/agents/
   - frontend/src/board/
@@ -96,8 +97,11 @@ When its workflow has the order *First agent delegates* (`dynamic: true`, as tod
 The others are agents that it can give a part to. With no others, all parts are done by the agent of the lead.
 
 A new workflow comes with Wallfacer: **Implement in parts**, with one agent and this order. A person chooses it for a
-task or as the [usual one of the workspace](agents-and-workflows.md), so there is no new setting. *Implement* stays
-as it is until this has shown what it is worth, see [Open](#open).
+task or as the [usual one of the workspace](agents-and-workflows.md), so there is no new setting.
+
+**No other task may split its work**, and *Implement* stays as it is. This holds until the owner decides otherwise. If
+every task could, each would have about 400 more words in its prompt, and agents would split what one does faster.
+After some weeks of use, time, cost and returned parts can be compared with those of *Implement*.
 
 A task has no parts when an organization lets [nothing](../cloud/governing.md) start without a person: a part is work
 that nobody has started. The lead is not told of parts then, and does all of it itself.
@@ -138,27 +142,30 @@ and evidence.
 
 **The file has only what changes.** Parts that it leaves out stay as they are, so a forgotten line cancels nothing.
 A part that is there under its name gets the new text: one that has not begun is replaced, one at work gets it as a
-message, one that is blocked, failed or stopped goes on with it, in its copy and its conversation. The same text
-again changes nothing. A field that nobody knows is left out.
+message, one that is blocked, failed or stopped goes on with it, in its copy and its conversation. What the file
+leaves out of such a part stays too. The same text again changes nothing. A field that nobody knows is left out.
 
 A file is taken whole or not at all. Its mistakes go to the lead in one message, each with one sentence:
 
 | When | Sentence |
 |---|---|
-| No JSON | The plan could not be read: *line 4: expected a comma*. |
+| No JSON | The plan could not be read: *line 4: invalid character '{' after array element (expecting ',' or ']')*. |
 | Neither a part nor a name to cancel | The plan is empty. |
 | A first plan of one part that changes files, or whose parts all wait for each other | No two parts can run at the same time. Do it yourself, or split it so that two can. |
 | More than 20 parts | The plan has 24 parts. One file can have 20. |
 | A bad name | "Import CSV" cannot be a name. Use 1 to 40 of the characters a–z, 0–9 and "-". |
 | A name twice | Two parts have the name "import". |
-| The name of a part that is done or cancelled | "import" is done and cannot change. Add a part with another name. |
+| The name `lead`, to which parts write | "lead" is the name of the agent that splits the work. Use another one. |
+| The name of a part that is done or cancelled | "import" is done and cannot change. Add a part with another name. / "import" was cancelled and cannot change. Add a part with another name. |
+| Another `after`, `reads`, `size`, `review` or `agent` for a part that an agent has begun | "import" has begun. Only its "do" and "done" can change. |
 | No `do`, or a long one | "import" has no "do". / The "do" of "import" is longer than 16 KB. Name a file in place of its content. |
 | No `done` on a part that changes files | "import" changes files and has no "done". Add at least one requirement. |
 | Too many or long requirements | "import" has more than 12 requirements, or one longer than 200 characters. |
 | `after` or `cancel` with an unknown name | "export" comes after "fromat", and there is no such part. / "cancel" has "fromat", and there is no such part. |
-| `after` with a cancelled part | "export" comes after "format", which was cancelled. |
-| A circle | "import" and "export" wait for each other. |
+| `after` with a cancelled part, also when this file cancels it and a part that is queued comes after it | "export" comes after "format", which was cancelled. |
+| A circle | "import" and "export" wait for each other. / "import" waits for itself. |
 | `cancel` with a part that is done | "import" is done and cannot be cancelled. |
+| A name in `parts` and in `cancel` | "import" is in "parts" and in "cancel". |
 | Another `size` | The "size" of "import" can only be "small". |
 | Another `review`, or one that this computer cannot do | The "review" of "import" can be "one", "consensus" or "debate". / "debate" does not work on Windows. |
 | `review` on a part that reads | "old-files" changes nothing, so it has no "review". |
@@ -297,6 +304,10 @@ A part that changes files is done when, in this order:
    as the base of the change. A failure goes to its agent, 3 rounds at most,
 3. it is merged. A rebase without a conflict does not repeat the review.
 
+**Every part that changes files is reviewed**, also in a workspace that reviews no tasks: by one reviewer, unless the
+file names another method. This holds until the owner decides otherwise. It costs one agent that reads for each part.
+Without it nobody but its own agent has looked at a part, and the lead builds on it.
+
 | Hook | For a part | For the task |
 |---|---|---|
 | `made` | Yes, when it changes files: its agent needs the packages | Yes |
@@ -325,7 +336,7 @@ Nothing limits what a plan may cost. These counts end one that gets nowhere:
 | Count | Ends in |
 |---|---|
 | 3 failed reviews or 3 returns at the merge, of one part | Blocked, and the lead is called |
-| *Turns without you* of the workspace (5, 0 for no limit), for a part that asks again and again | The same |
+| *Turns without you before a pause* of the workspace (5, 0 for no limit), for a part that asks again and again | The same |
 | The same setting for the lead. **It begins again when a part is merged**, or a long plan that goes well would stop after five calls | The task waits: "Paused after 5 turns without you". Parts at work finish |
 | 3 files in a row that cannot be used | The task waits for the person |
 
@@ -470,7 +481,7 @@ parts, which nobody needed so far. The old orders with several agents work as to
 
 | Step | What | Size |
 |---|---|---|
-| 1. Room for it | The other name for the type `part`; the kind `part`; `ListWork`; `internal/parts` with the file and its refusals. Nobody sees anything | 20 files, 700 lines with tests |
+| 1. Room for it | The other name for the type `part`; the kind `part`; `ListWork`; `internal/parts` with the file and its refusals, which is there. Nobody sees anything | 20 files, 700 lines with tests |
 | 2. Parts that read | The file at the end of a turn, start, places, the lead asleep and called, messages, stop, restart, costs, prompts. A part that changes files is refused until step 3. Useful alone: several look for something at the same time | 25 files, 1,500 lines |
 | 3. Parts that change files | Commit of the lead, copies from its copy, evidence, review, merge, conflicts, folders without git. Needs the methods of review | 15 files, 1,200 lines |
 | 4. Screens | Card, list, the part in the dialog, activity, phone | 15 files, 700 lines |
@@ -478,15 +489,6 @@ parts, which nobody needed so far. The old orders with several agents work as to
 | 6. Save as workflow | See [Open](#open) | 8 files, 300 lines |
 
 ## Open
-
-For the owner:
-
-1. **Which tasks may split?** Recommended: those with the workflow *Implement in parts* or one with a delegating first
-   agent. After some weeks of use, compare time, cost and returned parts with *Implement*, and then decide whether every
-   task may. The other way costs each task about 400 words in its prompt, and agents that split what one would do faster.
-2. **Is every part that changes files reviewed, also in a workspace without Review?** Recommended: yes, by one
-   reviewer. Otherwise nobody but its own agent has looked at a part, and the lead builds on it. It costs one agent
-   that reads for each part. The other way is the setting of the workspace, and `review` in the file as an exception.
 
 Decided here unless somebody objects:
 
