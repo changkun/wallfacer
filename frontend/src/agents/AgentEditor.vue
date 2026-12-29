@@ -24,7 +24,7 @@ import MarkField from './MarkField.vue';
 import NameFields from './NameFields.vue';
 import { shortNameFor } from './shortName';
 import TryDialog from './TryDialog.vue';
-import { runsOf } from './usage';
+import { runsOfAgent } from './usage';
 
 const props = defineProps<{
   start: AgentForm;
@@ -123,7 +123,7 @@ const trying = ref(false);
         <p><template v-for="(f, i) in usedBy" :key="f.slug">{{ i ? ', ' : '' }}<RouterLink class="reach link" :to="workflowLink(f.slug)">{{ f.name || f.slug }}</RouterLink></template></p>
       </section>
     </div>
-    <TaskRuns v-if="slug" :runs="runsOf(tasks.tasks, alone(slug))" />
+    <TaskRuns v-if="slug" :runs="runsOfAgent(tasks.tasks, slug)" />
     <TryDialog v-if="trying" :workflow="alone(slug)" :name="agent!.title" @close="trying = false" @started="trying = false" />
   </PageFrame>
 </template>

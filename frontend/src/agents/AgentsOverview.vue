@@ -12,7 +12,7 @@ import AppIcon from '../ui/AppIcon.vue';
 import EmptyPage from '../ui/EmptyPage.vue';
 import AgentRow from './AgentRow.vue';
 import TemplateList from './TemplateList.vue';
-import { usageOf } from './usage';
+import { endsOf, endsOfAgent } from './usage';
 import WorkflowCard from './WorkflowCard.vue';
 
 const props = defineProps<{ agents: Agent[]; flows: Flow[]; usual: string }>();
@@ -24,7 +24,6 @@ const tasks = useTaskStore();
 const own = computed(() => props.agents.filter((a) => !a.builtin));
 const known = computed(() => new Map(props.agents.map((a) => [a.slug, a])));
 const taken = computed(() => new Set(own.value.map((a) => a.title)));
-const usage = computed(() => usageOf(tasks.tasks));
 const choosing = useAction((slug: string) => workspaces.update(workspace.id, { workflow: slug }), { failed: 'The default was not changed.' });
 </script>
 
@@ -37,7 +36,7 @@ const choosing = useAction((slug: string) => workspaces.update(workspace.id, { w
       </header>
       <ul class="picks__cards">
         <WorkflowCard
-          v-for="f in flows" :key="f.slug" :flow="f" :agents="known" :runs="usage.workflows.get(f.slug) ?? []" :usual="f.slug === usual" :busy="choosing.busy()"
+          v-for="f in flows" :key="f.slug" :flow="f" :agents="known" :runs="endsOf(tasks.tasks, f.slug)" :usual="f.slug === usual" :busy="choosing.busy()"
           @use="choosing.run(f.slug)"
         />
       </ul>
@@ -48,7 +47,7 @@ const choosing = useAction((slug: string) => workspaces.update(workspace.id, { w
         <RouterLink v-if="own.length" class="btn ghost" :to="newLink('agent')" aria-label="New agent"><AppIcon name="add" :size="14" /> New</RouterLink>
       </header>
       <ul v-if="own.length" class="card rows overview__agents">
-        <AgentRow v-for="a in own" :key="a.slug" :agent="a" :runs="usage.agents.get(a.slug) ?? []" />
+        <AgentRow v-for="a in own" :key="a.slug" :agent="a" :runs="endsOfAgent(tasks.tasks, a.slug)" />
       </ul>
       <EmptyPage v-else line="No agents yet"><RouterLink class="btn" :to="newLink('agent')" aria-label="New agent">New</RouterLink></EmptyPage>
     </section>

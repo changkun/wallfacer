@@ -106,6 +106,24 @@ test('a card counts the runs and says how they ended', async () => {
   expect(wordsOf(card('Agents', /^Spare/))).not.toContain('run');
 });
 
+test('the page of an agent has its runs alone and in workflows, as many as the list counts', async () => {
+  useTaskStore().replace([
+    aTask({ id: 'r1', title: 'In a workflow', status: 'done', flow_id: 'review-twice', steps: [{ agent: 'scout', turn: 1, outcome: 'done' }, { agent: 'impl', turn: 2, outcome: 'done' }] }),
+    aTask({ id: 'r2', title: 'Alone', status: 'waiting', flow_id: 'agent/scout', steps: [{ agent: 'scout', turn: 1, outcome: 'done' }] }),
+    aTask({ id: 'r3', title: 'Of others', status: 'done', flow_id: 'team', steps: [{ agent: 'critic', turn: 1, outcome: 'done' }] }),
+  ]);
+  const { router } = await open();
+  const runs = () => [...section('Runs').querySelectorAll('.runs__name')].map(wordsOf).sort();
+  expect(control(/^Pathfinder/, section('Agents')).closest('li')!.querySelector('.runs')!.getAttribute('aria-label')).toBe('The last 2 runs: 2 done');
+  await router.push('/agents/agent/scout');
+  await settle();
+  expect(runs()).toEqual(['Alone', 'In a workflow']);
+  // One that comes with Wallfacer too.
+  await router.push('/agents/agent/impl');
+  await settle();
+  expect(runs()).toEqual(['In a workflow']);
+});
+
 test('a template opens as a whole agent, and nothing is saved before the person does it', async () => {
   const { server, router } = await open();
   await press(/^Bug hunter/, section('Templates'));

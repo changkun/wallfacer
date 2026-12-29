@@ -9,7 +9,7 @@ import PageFrame from '../ui/PageFrame.vue';
 import { FILES, filesOf } from './agentForm';
 import { alone } from './definitions';
 import TryDialog from './TryDialog.vue';
-import { runsOf } from './usage';
+import { runsOfAgent } from './usage';
 
 const props = defineProps<{ agent: Agent; usedBy: Flow[] }>();
 const emit = defineEmits<{ copy: [] }>();
@@ -36,7 +36,7 @@ const trying = ref(false);
       <dd v-else>None</dd>
     </dl>
     <template v-if="!agent.every_task">
-      <TaskRuns :runs="runsOf(tasks.tasks, alone(agent.slug))" />
+      <TaskRuns :runs="runsOfAgent(tasks.tasks, agent.slug)" />
       <TryDialog v-if="trying" :workflow="alone(agent.slug)" :name="agent.title" @close="trying = false" @started="trying = false" />
     </template>
   </PageFrame>
