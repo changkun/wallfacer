@@ -20,6 +20,10 @@ svg {
 html {
   overflow: hidden;
 }
+/* What a phone held sideways has at its edges, such as its camera, is no place for a control. */
+body {
+  padding-inline: env(safe-area-inset-left, 0px) env(safe-area-inset-right, 0px);
+}
 
 /* --- The frame of the focus ---
  * One frame for every control, so that whoever moves the focus with keys can
