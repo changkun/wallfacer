@@ -80,6 +80,10 @@ func deepCloneTask(t *Task) Task {
 		fromChat := *t.FromChat
 		cp.FromChat = &fromChat
 	}
+	if t.FromEvent != nil {
+		fromEvent := *t.FromEvent
+		cp.FromEvent = &fromEvent
+	}
 	if t.About != nil {
 		about := *t.About
 		cp.About = &about

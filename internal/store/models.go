@@ -396,6 +396,10 @@ type Task struct {
 	// chat may have been deleted since.
 	FromChat *ChatOrigin `json:"from_chat,omitzero"`
 
+	// FromEvent is the event at which the task was started, or nil. The event may have been
+	// moved or deleted since.
+	FromEvent *EventOrigin `json:"from_event,omitzero"`
+
 	// About is what outside of this computer the task is for, or nil.
 	About *About `json:"about,omitzero"`
 	// IssueOutcome is what became of the issue in it after the last landing of the work, or

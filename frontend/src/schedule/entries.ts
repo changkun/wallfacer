@@ -47,6 +47,9 @@ export function eventWhen({ start, end, all_day }: Pick<PlannedEvent, 'start' | 
 /** One event of a series is told apart by its time. */
 export const eventKey = (event: Pick<PlannedEvent, 'calendar' | 'uid' | 'start'>) => [event.calendar, event.uid, instant(event.start)].join('/');
 
+/** The task that was started at an event. One that is moved starts another. */
+export const startedAt = (event: PlannedEvent, tasks: Task[]) => tasks.find((t) => t.from_event && eventKey(t.from_event) === eventKey(event));
+
 export function eventEntries({ calendars, events }: Pick<Schedule, 'calendars' | 'events'>): Entry[] {
   const colors = new Map(calendars.map((c) => [c.id, colorOf(c)]));
   return events.map((event) => ({

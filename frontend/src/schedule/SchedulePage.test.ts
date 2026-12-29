@@ -202,6 +202,34 @@ test('what happens at an event is switched on one by one, and its task is saved 
   expect(() => field('Prompt')).toThrow();
 });
 
+const taskShown = () => details().querySelector<HTMLElement>('[aria-label="Task"]');
+test('an event shows the task that was started at it, in place of what to start', async () => {
+  const plan = { calendar: 'own', uid: 'e1', workspace: 'one', task: 'Update the numbers.' };
+  const from = (event: PlannedEvent) => aTask({ id: 't1', title: 'Update the numbers', status: 'in_progress', from_event: { ...event, title: 'Review' } });
+  const begun = anEvent({ plan, start: withOffset(Date.now() - 600_000), end: withOffset(Date.now() + 3_600_000) });
+  const { router } = await open([begun, anEvent({ uid: 'e2', title: 'Other', plan: { ...plan, uid: 'e2' } })], {}, { tasks: [from(begun)] });
+  await press(/Other/);
+  expect(wordsOf(details())).toContain('Start a task at the start');
+  expect(taskShown()).toBeNull();
+  await press(/Review/);
+  expect(wordsOf(details())).toContain('Create a note at the start');
+  expect(wordsOf(details())).not.toContain('Start a task at the start');
+  expect(wordsOf(taskShown()!)).toBe('TaskIn progressUpdate the numbers');
+  await press(/Update the numbers/, details());
+  expect(router.currentRoute.value.fullPath).toBe('/board?task=t1');
+});
+
+test('one of a series shows its task, and what to start at the others', async () => {
+  const start = withOffset(Date.now() - 600_000);
+  const event = anEvent({ start, end: withOffset(Date.now() + 3_600_000), occurrence: start, plan: { calendar: 'own', uid: 'e1', workspace: 'one', task: 'Again.' } });
+  await open([event], {}, { tasks: [aTask({ id: 't1', title: 'Numbers of today', from_event: { ...event, title: 'Review' } })] });
+  await press(/Review/);
+  expect(wordsOf(details())).toContain('Numbers of today');
+  expect(wordsOf(details())).toContain('Start a task at the start');
+  await press('This event');
+  expect(wordsOf(details())).not.toContain('Start a task at the start');
+});
+
 test('the text of a task is kept when it cannot be saved', async () => {
   await open([anEvent()], { 'PUT /api/schedule/plan': new Refusal(500, 'The disk is full.') });
   await press(/Review/);

@@ -1286,6 +1286,19 @@ export interface EnvConfig {
 /** Fixed says why an event cannot be changed here. */
 export type EventFixed = 'others' | 'special';
 
+/**
+ * EventOrigin names the event of the schedule at which a task was started, as the event was
+ * then. One that is moved starts a task again, so the start is a part of the name.
+ */
+export interface EventOrigin {
+  calendar: string;
+  uid: string;
+  start: string;
+  all_day?: boolean;
+  /** empty when it has none, or when it is private */
+  title: string;
+}
+
 /** A Person takes part in an event. */
 export interface EventPerson {
   name?: string;
@@ -4199,6 +4212,11 @@ export interface Task {
    * chat may have been deleted since.
    */
   from_chat?: ChatOrigin;
+  /**
+   * FromEvent is the event at which the task was started, or nil. The event may have been
+   * moved or deleted since.
+   */
+  from_event?: EventOrigin;
   /** About is what outside of this computer the task is for, or nil. */
   about?: TaskAbout;
   /**
