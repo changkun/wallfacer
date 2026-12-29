@@ -12,6 +12,8 @@ import (
 
 	"github.com/google/uuid"
 
+	"latere.ai/x/pkg/sanitize"
+
 	"latere.ai/x/wallfacer/internal/agents"
 	"latere.ai/x/wallfacer/internal/logger"
 	"latere.ai/x/wallfacer/internal/material"
@@ -96,7 +98,7 @@ type oversightResult struct {
 func parseOversight(answer string) (any, error) {
 	phases, err := parseOversightResult(answer)
 	if err != nil {
-		return nil, fmt.Errorf("parse oversight JSON: %w (raw: %s)", err, truncate(answer, 400))
+		return nil, fmt.Errorf("parse oversight JSON: %w (raw: %s)", err, sanitize.Truncate(answer, 400))
 	}
 	return phases, nil
 }

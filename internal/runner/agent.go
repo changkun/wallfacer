@@ -19,6 +19,7 @@ import (
 	"github.com/google/uuid"
 
 	"latere.ai/x/pkg/circuitbreaker"
+	"latere.ai/x/pkg/sanitize"
 
 	"latere.ai/x/wallfacer/internal/agents"
 	"latere.ai/x/wallfacer/internal/executor"
@@ -124,7 +125,7 @@ func (r *Runner) runAgent(ctx context.Context, role AgentRole, task *store.Task,
 	if task != nil {
 		owner = task.ID
 		run.labels["wallfacer.task.id"] = task.ID.String()
-		run.labels["wallfacer.task.prompt"] = truncate(prompt, 80)
+		run.labels["wallfacer.task.prompt"] = sanitize.Truncate(prompt, 80)
 	}
 	if binding.Workspace {
 		run.dir = r.homeOf(owner).workDir(opts.Worktrees)
@@ -358,7 +359,7 @@ func (r *Runner) runOn(ctx context.Context, on harness.Pick, run agentRun) (*age
 	case stdout == "":
 		return res, fmt.Errorf("%s: %w", run.role, errEmptyOutput)
 	case !out.Read:
-		return res, fmt.Errorf("%s: parse output: no event of the agent in it (raw: %s)", run.role, truncate(stdout, 200))
+		return res, fmt.Errorf("%s: parse output: no event of the agent in it (raw: %s)", run.role, sanitize.Truncate(stdout, 200))
 	case code != 0:
 		logger.Runner.Warn("the agent gave its result and exited with an error", "role", run.role, "code", code, "harness", on.Harness)
 	}
