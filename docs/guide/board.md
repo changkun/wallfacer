@@ -28,7 +28,7 @@ The marks are the same everywhere in Wallfacer. On the board a card has none whe
 
 The header of **In progress** names how many tasks may run at the same time. The number is set for all workspaces under Settings › Execution and can differ for each workspace; see [Workspaces](workspaces.md).
 
-A column with nothing in it is a narrow strip. A press opens it, and a card can be dropped on it.
+A press on the name of a column folds it into a narrow strip, and another opens it again. A card can be dropped on the strip too. Your browser keeps which columns are folded.
 
 Point at the number in the header of a column to see what its tasks have cost.
 
@@ -299,7 +299,7 @@ An `@` at the start of the filter takes you to the search too.
 | **Rows** | Divides the columns once more, across, for example into a row for each project. |
 | **Order** | **Manual**, the newest first, the last changed first, by cost, or by impact: the highest `impact:` tag first. |
 | **Finished tasks** | All, those of the past week, or none. |
-| **Empty columns** | Gives a column with nothing in it its whole width. |
+| **Empty groups**, in a list | Shows the groups with nothing in them too. |
 | **Show** | What stands on a card: the model, the project, the tags, the person, the size of the change, the time, the cost, the spec and the text. A card says one thing about its task, which is what matters most; **All notes** shows the others too. |
 
 A task with several tags is in the group of its first one. `priority:` and `impact:` are no groups.
