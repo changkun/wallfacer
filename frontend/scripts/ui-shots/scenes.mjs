@@ -17,6 +17,12 @@ const press = (name) => (page) => button(page, name).first().click();
 const opened = (name) => (page) => page.locator('summary').filter({ hasText: new RegExp(name.source.replace(/^\^/, '^\\s*')) }).first().click();
 /** For a button that a narrow screen does without. */
 const pressIfShown = (name) => async (page) => { if (await button(page, name).first().isVisible()) await press(name)(page); };
+/** Shows a column of the board on a phone. A wide board has them all, and a press on a name there folds one. */
+const inColumn = (name) => async (page) => {
+  const tab = page.locator('button.tab').filter({ hasText: name });
+  await button(page, new RegExp(`^${name}`)).first().waitFor();
+  if (await tab.isVisible()) await tab.click();
+};
 const chooseIn = (list, name) => async (page) => {
   await page.getByLabel(list, { exact: true }).last().click();
   await page.getByRole('option', { name }).click();
@@ -873,9 +879,9 @@ export const SCENES = {
   'workspace-hooks-fault': { at: '/board', before: bringsHooks({ hooks: {}, fault: 'Line 12 of neutron.yaml has the unknown key “comand”.' }), open: steps(settingsOf, press(/^neutron\.yaml/)) },
   'workspace-hooks-after': { at: '/board', before: deploys, open: steps(settingsOf, press('Deploy')) },
   'workspace-hooks-after-task': { at: '/board', before: deploys, open: steps(settingsOf, press('Update the docs.'), press('More options')) },
-  'board-hooks-after': { at: '/board', before: afterMerging, open: steps(pressIfShown(/^Done/), (page) => page.getByText('Deploy failed').first().waitFor()) },
+  'board-hooks-after': { at: '/board', before: afterMerging, open: steps(inColumn('Done'), (page) => page.getByText('Deploy failed').first().waitFor()) },
   'task-hooks-after': { at: task(TASK.signIn), before: afterMerging, open: (page) => page.getByText('Deploy', { exact: true }).first().waitFor() },
-  'board-hooks-to-allow': { at: '/board', before: bringsHooks(), open: steps(pressIfShown(/^Waiting/), (page) => page.getByText('Hooks to allow').first().waitFor()) },
+  'board-hooks-to-allow': { at: '/board', before: bringsHooks(), open: steps(inColumn('Waiting'), (page) => page.getByText('Hooks to allow').first().waitFor()) },
   'workspace-teams': {
     at: '/board', before: onGitHub, wide: true,
     open: steps(press(/^Workspace:/), press(/^Settings of/), (page) => page.getByRole('switch', { name: 'Website' }).scrollIntoViewIfNeeded()),
