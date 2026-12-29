@@ -59,14 +59,16 @@ defineExpose({ close });
         role="dialog" aria-modal="true" :aria-labelledby="titleId" tabindex="-1"
       >
         <header class="dialog-head">
-          <button v-if="isPage" type="button" class="icon-btn app-dialog__back" aria-label="Back" title="Back" @click="close"><AppIcon name="back" /></button>
+          <div v-if="isPage" class="dialog-head__side"><button type="button" class="icon-btn" aria-label="Back" title="Back" @click="close"><AppIcon name="back" /></button></div>
           <div class="dialog-head__main">
             <slot name="above-title" />
             <h2 :id="titleId" class="dialog-title" :title="title">{{ title }}</h2>
             <p v-if="description" class="dialog-sub">{{ description }}</p>
           </div>
-          <slot name="head-actions" />
-          <button v-if="!isPage" type="button" class="icon-btn" aria-label="Close" @click="close"><AppIcon name="close" /></button>
+          <div v-if="!isPage || $slots['head-actions']" class="dialog-head__side">
+            <slot name="head-actions" />
+            <button v-if="!isPage" type="button" class="icon-btn" aria-label="Close" @click="close"><AppIcon name="close" /></button>
+          </div>
         </header>
         <slot name="tabs" />
         <div class="dialog-body" :class="{ 'app-dialog__flush': flush }"><slot /></div>
@@ -131,9 +133,6 @@ defineExpose({ close });
     max-width: none;
     border-width: 1px 0 0;
     border-radius: var(--r-xl) var(--r-xl) 0 0;
-  }
-  .dialog-head .app-dialog__back {
-    margin: -9px -6px 0 -12px;
   }
 }
 @media (max-width: 860px) {

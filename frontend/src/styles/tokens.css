@@ -70,6 +70,8 @@
 
   /* One height for buttons, fields, lists and tabs, so that whatever stands in one
      line has one upper and one lower edge. A finger needs more than a pointer. */
+  /* The first line in the head of a dialog, on which all its buttons are centered. */
+  --head-line: 20px;
   --h-control: 28px;
   --h-control-sm: 24px;
   --touch: 0px; /* the least height of what a finger presses, on a phone */
