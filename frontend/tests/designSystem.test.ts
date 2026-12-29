@@ -318,7 +318,7 @@ describe('what a component may set by itself', () => {
     const pressed = [
       ['steps/StepRow', 'summary.step__line'], ['steps/StepRow', '.step__file'], ['steps/StepChain', 'summary'], ['chat/AnswerView', '.answer__work > summary'],
       ['shell/AccountMenu', '.account-row'], ['shell/BranchMenu', '.branch-item'], ['shell/WorkspaceList', '.workspace-pick'],
-      ['preview/RunningApp', '.running__address'], ['task/open/RelatedTasks', 'li'],
+      ['preview/RunningApp', '.running__address'], ['task/open/RelatedTasks', 'li'], ['task/open/TaskDetails', 'dd :deep(a)'],
     ];
     const low = pressed.filter(([file, on]) =>
       !blocksOf(read(`src/${file}.vue`).split('<style scoped>')[1]!).some((r) => r.on === on && /(min-height|padding): [^;]*var\(--touch\)/.test(r.does)));
@@ -351,6 +351,10 @@ describe('what a component may set by itself', () => {
   });
 
   // What a finger presses is higher than the line, and would lie over the line above.
+  it('the number at a page of the folded sidebar ends with its entry, however long it is', () => {
+    const number = blocksOf(read('src/styles/rail.css')).find((r) => r.on === '.app-rail--fold .page-sign--count')?.does;
+    expect(number).toMatch(/right: 0;\s*left: auto;/);
+  });
   it('the last run of a routine lies over nothing of its name on a phone', () => {
     const wrapped = read('src/routines/RoutineRow.vue').split('@media (max-width: 720px) {')[1]!;
     const area = blocksOf(wrapped).find((r) => r.on === '.routine__last > a::after')?.does;
