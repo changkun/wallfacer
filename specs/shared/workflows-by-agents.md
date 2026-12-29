@@ -136,7 +136,7 @@ and evidence.
 | `done` | The requirements, at most 12 of 200 characters. Each is a given one in the [evidence](task-hooks.md#evidence) |
 | `after` | Parts whose work it builds on |
 | `reads` | It changes nothing, and its answer is the result |
-| `size` | `small`: the *Model for titles and summaries* of Settings, for simple work. Otherwise the model of the task |
+| `size` | `small`: the *Model for titles and summaries* of Settings, for simple work. Left out or `""`: the model of the task |
 | `review` | `one` (if left out), `consensus` or `debate` |
 | `agent` | The short name of another agent of the workflow |
 
@@ -144,6 +144,12 @@ and evidence.
 A part that is there under its name gets the new text: one that has not begun is replaced, one at work gets it as a
 message, one that is blocked, failed or stopped goes on with it, in its copy and its conversation. What the file
 leaves out of such a part stays too. The same text again changes nothing.
+
+**A part that is blocked, failed or stopped may get another `agent` or `size`**, so that work which was too much for
+one can go on with another. Cancelled and added under a new name, it would lose its copy and its history. A new agent
+begins a conversation of its own in the same copy. It is told that it takes the part over, and where the last answer,
+evidence and review are. The first one goes on in its own conversation if the part comes back to it. `after`, `reads`
+and `review` cannot change once a part has begun, and `agent` and `size` not while it works, is reviewed or merged.
 
 **A field that nobody knows is a mistake.** Left out without a word, a `depends_on` in place of `after` would start a
 part too early, and only its work would show it.
@@ -161,7 +167,8 @@ A file is taken whole or not at all. Its mistakes go to the lead in one message,
 | A name twice | Two parts have the name "import". |
 | The name `lead`, to which parts write | "lead" is the name of the agent that splits the work. Use another one. |
 | The name of a part that is done or cancelled | "import" is done and cannot change. Add a part with another name. / "import" was cancelled and cannot change. Add a part with another name. |
-| Another `after`, `reads`, `size`, `review` or `agent` for a part that an agent has begun | "import" has begun. Only its "do" and "done" can change. |
+| More than another `do` and `done` for a part at work | "import" is at work. Only its "do" and "done" can change now. |
+| Another `after`, `reads` or `review` for a part that is blocked, failed or stopped | "import" has begun. Its "after", "reads" and "review" cannot change. |
 | No `do`, or a long one | "import" has no "do". / The "do" of "import" is longer than 16 KB. Name a file in place of its content. |
 | No `done` on a part that changes files | "import" changes files and has no "done". Add at least one requirement. |
 | Too many or long requirements | "import" has more than 12 requirements, or one longer than 200 characters. |
@@ -170,7 +177,7 @@ A file is taken whole or not at all. Its mistakes go to the lead in one message,
 | A circle | "import" and "export" wait for each other. / "import" waits for itself. |
 | `cancel` with a part that is done | "import" is done and cannot be cancelled. |
 | A name in `parts` and in `cancel` | "import" is in "parts" and in "cancel". |
-| Another `size` | The "size" of "import" can only be "small". |
+| Another `size` | The "size" of "import" can only be "small", or "" for the model of the task. |
 | Another `review`, or one that this computer cannot do | The "review" of "import" can be "one", "consensus" or "debate". / "debate" does not work on Windows. |
 | `review` on a part that reads | "old-files" changes nothing, so it has no "review". |
 | An unknown `agent` | "import" has the agent "writer". There are: "implement", "reviewer". |
@@ -463,6 +470,7 @@ Through a request, with the stand-in for agents and real git. Each is broken onc
 - With one place, a plan of three parts ends.
 - Each refusal in the table, by its sentence; nothing of such a file is taken. The same by the answer (`--- plan`).
 - A forgotten part goes on. The same file twice creates nothing.
+- A part that has failed goes on with another agent, in the copy with what the first one has changed.
 - Two parts change one line: the second is told, resolves it, and both changes are in the lead's copy. After three
   returns it is blocked, and the lead's copy has nothing of it.
 - A part passes while the lead works: its work arrives after that turn, and no file changes during it.

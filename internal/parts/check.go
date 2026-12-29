@@ -132,14 +132,22 @@ func (c *check) part(e entry) {
 	c.worker(&p)
 	c.text(p)
 	c.after(p)
-	if isThere && before.State == Begun && !sameButText(p, before.Part) {
-		c.say(`%s has begun. Only its "do" and "done" can change.`, quoted(n))
+	if isThere {
+		c.begun(p, before)
 	}
 	c.plan.Parts, c.waitsFor[n] = append(c.plan.Parts, p), p.After
 }
 
-func sameButText(a, b Part) bool {
-	return a.Reads == b.Reads && a.Size == b.Size && a.Review == b.Review && a.Agent == b.Agent && slices.Equal(a.After, b.After)
+// begun looks at what cannot change in a part that has begun. Its copy was made from what was
+// there then. Who works in it can change, but not in the middle of a turn.
+func (c *check) begun(p Part, before Present) {
+	sameTask := p.Reads == before.Reads && p.Review == before.Review && slices.Equal(p.After, before.After)
+	switch {
+	case before.State == Working && !(sameTask && p.Agent == before.Agent && p.Size == before.Size):
+		c.say(`%s is at work. Only its "do" and "done" can change now.`, quoted(p.Name))
+	case before.State == Halted && !sameTask:
+		c.say(`%s has begun. Its "after", "reads" and "review" cannot change.`, quoted(p.Name))
+	}
 }
 
 func (c *check) text(p Part) {
@@ -156,7 +164,7 @@ func (c *check) text(p Part) {
 		c.say("%s has more than %d requirements, or one longer than %d characters.", quoted(p.Name), evidence.Most, evidence.MostSays)
 	}
 	if p.Size != "" && p.Size != Small {
-		c.say(`The "size" of %s can only be %q.`, quoted(p.Name), Small)
+		c.say(`The "size" of %s can only be %q, or "" for the model of the task.`, quoted(p.Name), Small)
 	}
 }
 

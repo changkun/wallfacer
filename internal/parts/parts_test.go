@@ -75,7 +75,7 @@ func TestTake(t *testing.T) {
 // What the lead leaves out of a part that is there stays as it was.
 func TestTake_APartThatIsThere(t *testing.T) {
 	t.Parallel()
-	queued, begun := part(parts.Queued, "export", "format"), part(parts.Begun, "import", "format")
+	queued, begun := part(parts.Queued, "export", "format"), part(parts.Working, "import", "format")
 	queued.Review, begun.Size = "consensus", parts.Small
 	there := lead(part(parts.Done, "format"), queued, begun, part(parts.Cancelled, "docs"))
 
@@ -100,10 +100,29 @@ func TestTake_APartThatIsThere(t *testing.T) {
 	}
 }
 
+// A part that is blocked, has failed or was stopped can go on with another agent or model.
+func TestTake_AnotherAgentForAHaltedPart(t *testing.T) {
+	t.Parallel()
+	halted := part(parts.Halted, "import", "format")
+	halted.Size = parts.Small
+	there := lead(part(parts.Done, "format"), halted)
+	want := halted.Part
+	for _, tt := range []struct{ says, agent, size string }{
+		{`"agent": "writer"`, "writer", parts.Small},
+		{`"size": ""`, "implement", ""},
+		{`"agent": "writer", "size": "", "do": "Do import", "after": ["format"], "review": "one"`, "writer", ""},
+	} {
+		want.Agent, want.Size = tt.agent, tt.size
+		if got := taken(t, plan(`"name": "import", `+tt.says), there).Parts; !reflect.DeepEqual(got, []parts.Part{want}) {
+			t.Errorf("%s:\n got %+v\nwant %+v", tt.says, got, want)
+		}
+	}
+}
+
 // A part can be cancelled when what waits for it goes as well or waits for it no more.
 func TestTake_NobodyIsLeftBehind(t *testing.T) {
 	t.Parallel()
-	there := lead(part(parts.Begun, "a"), part(parts.Queued, "b", "a"), part(parts.Begun, "c", "a"), part(parts.Queued, "d", "c"), part(parts.Cancelled, "e", "a"))
+	there := lead(part(parts.Working, "a"), part(parts.Queued, "b", "a"), part(parts.Working, "c", "a"), part(parts.Queued, "d", "c"), part(parts.Cancelled, "e", "a"))
 	if got := taken(t, `{"cancel": ["a", "b"]}`, there).Cancel; !slices.Equal(got, []string{"a", "b"}) {
 		t.Errorf("cancels %q", got)
 	}
@@ -155,9 +174,15 @@ var refusals = map[string]struct {
 	"a name three times":   {plan(changes("a"), changes("a"), changes("a")), lead(), `Two parts have the name "a".`},
 	"a part that is done":  {plan(changes("a")), lead(part(parts.Done, "a")), `"a" is done and cannot change. Add a part with another name.`},
 	"a cancelled part":     {plan(changes("a")), lead(part(parts.Cancelled, "a")), `"a" was cancelled and cannot change. Add a part with another name.`},
-	"a part at work":       {plan(`"name": "a", "agent": "writer"`), lead(part(parts.Begun, "a")), `"a" has begun. Only its "do" and "done" can change.`},
-	"a part at work that is to wait": {plan(`"name": "a", "after": ["b"]`), lead(part(parts.Begun, "a"), part(parts.Queued, "b")),
-		`"a" has begun. Only its "do" and "done" can change.`},
+	"a part at work":       {plan(`"name": "a", "agent": "writer"`), lead(part(parts.Working, "a")), `"a" is at work. Only its "do" and "done" can change now.`},
+	"the size of one":      {plan(`"name": "a", "size": "small"`), lead(part(parts.Working, "a")), `"a" is at work. Only its "do" and "done" can change now.`},
+	"a part at work that is to wait": {plan(`"name": "a", "after": ["b"]`), lead(part(parts.Working, "a"), part(parts.Queued, "b")),
+		`"a" is at work. Only its "do" and "done" can change now.`},
+	"a halted part that is to wait": {plan(`"name": "a", "after": ["b"]`), lead(part(parts.Halted, "a"), part(parts.Queued, "b")),
+		`"a" has begun. Its "after", "reads" and "review" cannot change.`},
+	"a halted part that is only to read":    {plan(`"name": "a", "reads": true`), lead(part(parts.Halted, "a")), `"a" has begun. Its "after", "reads" and "review" cannot change.`},
+	"a halted part with another review":     {plan(`"name": "a", "review": "consensus"`), lead(part(parts.Halted, "a")), `"a" has begun. Its "after", "reads" and "review" cannot change.`},
+	"a halted part for one that only reads": {plan(`"name": "a", "agent": "critic"`), lead(part(parts.Halted, "a")), `"a" changes files, and the agent "critic" only reads.`},
 
 	"no instruction":     {plan(`"name": "a", "reads": true`), lead(), `"a" has no "do".`},
 	"a long instruction": {plan(`"name": "a", "reads": true, "do": "` + strings.Repeat("x", 16<<10+1) + `"`), lead(), `The "do" of "a" is longer than 16 KB. Name a file in place of its content.`},
@@ -169,9 +194,9 @@ var refusals = map[string]struct {
 
 	"after nobody":           {plan(changes("a", "fromat"), changes("b")), lead(), `"a" comes after "fromat", and there is no such part.`},
 	"after a cancelled part": {plan(changes("a", "b")), lead(part(parts.Cancelled, "b")), `"a" comes after "b", which was cancelled.`},
-	"after one that it cancels": {`{"parts": [{` + changes("a", "b") + `}], "cancel": ["b"]}`, lead(part(parts.Begun, "b")),
+	"after one that it cancels": {`{"parts": [{` + changes("a", "b") + `}], "cancel": ["b"]}`, lead(part(parts.Working, "b")),
 		`"a" comes after "b", which was cancelled.`},
-	"one is left behind": {`{"cancel": ["b"]}`, lead(part(parts.Begun, "b"), part(parts.Queued, "a", "b")), `"a" comes after "b", which was cancelled.`},
+	"one is left behind": {`{"cancel": ["b"]}`, lead(part(parts.Working, "b"), part(parts.Queued, "a", "b")), `"a" comes after "b", which was cancelled.`},
 	"after itself":       {plan(changes("a", "a"), changes("b")), lead(), `"a" waits for itself.`},
 	"a circle":           {plan(changes("b", "a"), changes("a", "c"), changes("c", "b"), changes("d", "a")), lead(), `"b", "a" and "c" wait for each other.`},
 	"a circle with one that is there": {plan(`"name": "a", "after": ["b"]`), lead(part(parts.Queued, "a"), part(parts.Queued, "b", "a")),
@@ -183,7 +208,7 @@ var refusals = map[string]struct {
 		`"a" is done and cannot be cancelled.`},
 	"changes and cancels one": {`{"parts": [{` + changes("a") + `}], "cancel": ["a"]}`, lead(part(parts.Queued, "a")), `"a" is in "parts" and in "cancel".`},
 
-	"another size":   {plan(`"name": "a", "do": "A", "reads": true, "size": "large"`), lead(), `The "size" of "a" can only be "small".`},
+	"another size":   {plan(`"name": "a", "do": "A", "reads": true, "size": "large"`), lead(), `The "size" of "a" can only be "small", or "" for the model of the task.`},
 	"another review": {plan(changes("a")+`, "review": "two"`, changes("b")), lead(), `The "review" of "a" can be "one", "consensus" or "debate".`},
 	"a review that is not here": {plan(changes("a")+`, "review": "debate"`, changes("b")), lead(),
 		`"debate" does not work on Windows.`},
@@ -233,7 +258,7 @@ func TestTake_AllMistakesAtOnce(t *testing.T) {
 		`"a" has the agent "painter". There are: "implement", "writer", "critic".`,
 		`"a" has no "do".`,
 		`"a" changes files and has no "done". Add at least one requirement.`,
-		`The "size" of "a" can only be "small".`,
+		`The "size" of "a" can only be "small", or "" for the model of the task.`,
 		`"b" comes after "c", and there is no such part.`,
 		`"cancel" has "d", and there is no such part.`,
 	}
@@ -270,7 +295,7 @@ func FuzzTake(f *testing.F) {
 		f.Add(tt.plan)
 	}
 	f.Fuzz(func(t *testing.T, content string) {
-		for _, lead := range []parts.Lead{{}, lead(), lead(part(parts.Done, "a"), part(parts.Queued, "b", "a"), part(parts.Begun, "c"))} {
+		for _, lead := range []parts.Lead{{}, lead(), lead(part(parts.Done, "a"), part(parts.Queued, "b", "a"), part(parts.Working, "c"))} {
 			plan, mistakes := parts.Take(content, lead)
 			if (len(plan.Parts)+len(plan.Cancel) == 0) == (len(mistakes) == 0) {
 				t.Errorf("took %+v and said %q", plan, mistakes)
