@@ -12,11 +12,11 @@ export const takesMessages = (task: Pick<Task, 'status'>) => task.status !== 'ca
 /** What another task is called, or was when the message was written. */
 export const senderName = ({ task = '', name }: { task?: string; name?: string }) => name || `Task ${task.slice(0, 8)}`;
 
-/** Whether another task has asked something, or answered, and the agent has not read it. */
-export const isAsked = (task: Pick<Task, 'inbox'>) => unreadOf(task).some((m) => m.asks || m.answers);
+/** Whether the agent goes on by itself, because another task has asked something or answered. It does not once its person has stopped it. */
+export const isAsked = (task: Pick<Task, 'inbox' | 'failure_category'>) => task.failure_category !== 'stopped' && unreadOf(task).some((m) => m.asks || m.answers);
 
 /** Why the agent does not read what other tasks ask, or nothing. `most` is the limit of the workspace; 0 is none. */
-export function pause(task: Pick<Task, 'inbox' | 'status' | 'alone'>, most: number): string {
+export function pause(task: Pick<Task, 'inbox' | 'status' | 'alone' | 'failure_category'>, most: number): string {
   if (!most || task.status !== 'waiting' || (task.alone ?? 0) < most || !isAsked(task)) return '';
   return `Paused after ${plural(task.alone!, 'turn')}`;
 }

@@ -402,6 +402,7 @@ describe('the end of the steps', () => {
 
   it.each([
     ['waiting', {}, 'Finished 12s'], ['done', {}, 'Finished 12s'], ['cancelled', {}, 'Cancelled 12s'],
+    ['waiting', { failure_category: 'stopped' as const }, 'Stopped 12s'],
     ['failed', { failure_category: 'container_crash' as const }, 'Failed: The agent stopped unexpectedly 12s'],
   ] as const)('says how it ended: %s', async (status, over, words) => {
     await open({ status, ...over }, {}, 'activity');
@@ -561,6 +562,22 @@ describe('messages to the agent', () => {
     await press('Send now');
     expect(server.calls.filter((c) => c.call === 'POST /tasks/t1/stop')).toHaveLength(1);
     expect((control('Stopping…') as HTMLButtonElement).disabled).toBe(true);
+  });
+
+  it('wait for the person once they have stopped the agent, and that is no fault of the task', async () => {
+    const { server } = await open({ ...working, inbox: [toTask('m1', 'Use port 80')] }, { 'POST /tasks/t1/stop': { status: 'stopping' } }, 'overview');
+    await press('Stop');
+    expect(server.sent('POST /tasks/t1/stop')).toEqual([{ wait: true }]);
+    useTaskStore().put(aTask({ ...working, failure_category: 'stopped', inbox: [toTask('m1', 'Use port 80')] }));
+    await settle();
+    expect(says()).toContain('Stopping');
+    expect(unread()).toContain('Sent with your next message.');
+    for (const name of ['Stop', 'Send now']) expect(() => control(name)).toThrow();
+    useTaskStore().put(aTask({ status: 'waiting', session_id: 's', failure_category: 'stopped' }));
+    await settle();
+    expect(document.querySelector('.open-task__notes')!.textContent).toContain('Stopped');
+    expect(document.querySelector('.overview__problem')).toBeNull();
+    expect(control('Resume')).toBeTruthy();
   });
 
   it('of Wallfacer itself are shown with its name, and stay', async () => {

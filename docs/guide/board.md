@@ -98,7 +98,7 @@ A card shows the next step as a button and the rest in its menu. The open task a
 | Task | Actions |
 |---|---|
 | in the backlog | **Start**, **Plan** (work on the text in a chat), **Edit**, **Move to top**, **Delete** |
-| in progress | **Cancel**, **Delete** |
+| in progress | **Stop**, **Cancel**, **Delete** |
 | waiting | **Accept**, **Resume**, **Test**, **Review**, **Sync**, **Cancel**, **Delete** |
 | merging | **Remove from queue** |
 | failed | **Resume**, **Retry**, **Sync**, **Cancel**, **Delete** |
@@ -108,12 +108,13 @@ A card shows the next step as a button and the rest in its menu. The open task a
 
 - **Accept** accepts the work, so that it goes onto its branch; see [Merging](#merging).
 - **Remove from queue** takes the work out of the queue again. The task waits for you as before.
+- **Stop** ends the turn of the agent. Its changes stay, and the task waits for you.
 - **Resume** goes on in the same session of the agent.
 - **Test** lets another agent check the result. You can say what it should look at.
 - **Review** lets agents argue about the result; see [below](#test-and-review).
 - **Sync** rebases the working copy on the base branch and merges nothing.
 - **Retry** puts the task back in the backlog.
-- **Cancel** stops the agent and throws its changes away. The history stays.
+- **Cancel** ends the task and throws its changes away. The history stays.
 
 **Resume** and **Review** need a session of the agent, **Sync** a working copy; without one they are not offered.
 

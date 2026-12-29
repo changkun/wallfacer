@@ -88,6 +88,9 @@ function reviewed(task: Task): Note | null {
 /** Whether the task waits because its agent was ended in the middle of the work. */
 export const isCutOff = (task: Pick<Task, 'status' | 'failure_category'>): boolean => task.status === 'waiting' && !!task.failure_category;
 
+/** Whether a person has stopped its agent, which takes a moment to end. */
+export const isStopping = (task: Pick<Task, 'status' | 'failure_category'>): boolean => task.status === 'in_progress' && task.failure_category === 'stopped';
+
 /** The messages of people and of other tasks; Wallfacer's own are about what the card says already. */
 function unread(task: Task): Note | null {
   const messages = unreadOf(task).filter((m) => m.from.kind !== 'wallfacer').length;
@@ -120,7 +123,8 @@ export function notesOf(task: Task, { now, dependencies, takenBack, pull, look =
       notes.push(waitsFor(dependencies), starts(task.scheduled_at, now, implement, idleBy));
       break;
     case 'in_progress':
-      if (task.is_test_run) notes.push({ text: 'Testing', tone: 'run' });
+      if (isStopping(task)) notes.push({ text: 'Stopping', tone: 'neutral' });
+      else if (task.is_test_run) notes.push({ text: 'Testing', tone: 'run' });
       else if (task.landing) notes.push({ text: 'Accepted, merges after this turn', tone: 'run' });
       break;
     case 'failed':

@@ -105,6 +105,7 @@ Some failures pass by themselves. Such a task is started again by itself, whethe
 | The working copy could not be set up | `worktree_setup` | once |
 | The changes could not be committed | `commit_error` | no |
 | The agent did not respond | `silent` | no; the task waits for you |
+| Stopped | `stopped` | no; you stopped the agent, and the task waits for you |
 | The agent reported an error | `agent_error` | no |
 | No access to the model | `model_credential_missing` | no |
 | Unknown reason | `unknown` | no |

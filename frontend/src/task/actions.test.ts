@@ -18,7 +18,8 @@ const aLanding = { at: '2026-12-25T10:00:00Z', commits: { '/code/tally': 'c1' } 
 describe('what a task offers', () => {
   it('is what the server accepts in that state', () => {
     expect(offered({ status: 'backlog' })).toBe('start plan edit top delete');
-    expect(offered({ status: 'in_progress', ...copy })).toBe('cancel delete');
+    expect(offered({ status: 'in_progress', ...copy })).toBe('stop cancel delete');
+    expect(offered({ status: 'in_progress', failure_category: 'stopped', ...copy })).toBe('cancel delete');
     expect(offered({ status: 'committing', ...copy })).toBe('take-out');
     expect(offered({ status: 'committing', landing: { accepted_at: '', step: 'publish' }, ...copy })).toBe('');
     expect(offered({ status: 'waiting', session_id: 's', ...copy })).toBe('done land resume test review sync cancel delete');
@@ -45,6 +46,9 @@ describe('what a task offers', () => {
     // It stopped at a limit of an earlier version.
     expect(offered({ ...waits, failure_category: 'budget_exceeded' })).toBe('resume done land test review cancel delete');
     expect(offered({ ...waits, status: 'failed', failure_category: 'timeout' })).toBe('resume retry cancel delete');
+    expect(mainActionFor(aTask({ ...waits, failure_category: 'stopped' }))).toBe('resume');
+    // The work was there before the test that was stopped.
+    expect(mainActionFor(aTask({ ...waits, failure_category: 'stopped', last_test_result: 'unknown' }))).toBe('done');
   });
 
   it('has one step that moves it forward, and none once it is over', () => {
@@ -198,6 +202,12 @@ describe('doing it', () => {
       expect((await through(task, 'land', 'the site is down')).done).toBe(true);
       expect(server.sent('POST /tasks/a/done')).toEqual([{ anyway: [{ rule: 'land', reason: 'the site is down' }] }]);
     });
+  });
+
+  it('stops the agent, and has the task wait with its changes', async () => {
+    const server = serve({ 'POST /tasks/a/stop': { status: 'stopping' } });
+    expect(await run(aTask({ id: 'a', status: 'in_progress', ...copy }), 'stop')).toEqual({ done: true, question: undefined });
+    expect(server.sent('POST /tasks/a/stop')).toEqual([{ wait: true }]);
   });
 
   it('takes a task out of the line', async () => {

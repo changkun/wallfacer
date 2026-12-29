@@ -20,11 +20,11 @@ import { useDialogStore } from '../ui/dialog';
 import type { MenuItem } from '../ui/AppMenu.vue';
 import type { IconName } from '../ui/icons';
 import { taskName, useDependencies } from './dependencies';
-import { isCutOff } from './notes';
+import { isCutOff, isStopping } from './notes';
 import { landedIn, takenBackBy } from './takeBack';
 
 export type TaskAction =
-  | 'plan' | 'edit' | 'start' | 'resume' | 'test' | 'review' | 'done' | 'land' | 'sync' | 'retry' | 'archive' | 'unarchive' | 'cancel' | 'delete'
+  | 'plan' | 'edit' | 'start' | 'stop' | 'resume' | 'test' | 'review' | 'done' | 'land' | 'sync' | 'retry' | 'archive' | 'unarchive' | 'cancel' | 'delete'
   | 'restore' | 'take-out' | 'take-back' | 'hand-over' | 'top';
 
 /** What the person has said about an action before it is done. */
@@ -34,6 +34,7 @@ export const TASK_ACTIONS: Record<TaskAction, { label: string; icon: IconName; t
   plan: { label: 'Plan', icon: 'plan', title: 'Edit the prompt in a chat' },
   edit: { label: 'Edit', icon: 'edit', title: 'Edit the prompt and settings' },
   start: { label: 'Start', icon: 'play', title: 'Start an agent on this task' },
+  stop: { label: 'Stop', icon: 'stop', title: 'End the turn and keep the changes' },
   resume: { label: 'Resume', icon: 'play', title: 'Continue the agent’s session' },
   test: { label: 'Test', icon: 'test', title: 'Test the result with an agent' },
   review: { label: 'Review', icon: 'review', title: 'Review the result with several agents' },
@@ -48,11 +49,11 @@ export const TASK_ACTIONS: Record<TaskAction, { label: string; icon: IconName; t
   'take-out': { label: 'Remove from queue', icon: 'back', title: 'Do not merge it yet' },
   'take-back': { label: 'Revert', icon: 'back', title: 'Undo its changes with a new task' },
   'hand-over': { label: 'Hand over…', icon: 'team', title: 'Assign it to a teammate' },
-  cancel: { label: 'Cancel', icon: 'stop', title: 'Stop the work and discard its changes', danger: true },
+  cancel: { label: 'Cancel', icon: 'close', title: 'End the task and discard its changes', danger: true },
   delete: { label: 'Delete', icon: 'trash', title: 'Move it to the trash', danger: true },
 };
 
-type State = Pick<TaskRecord, 'status' | 'archived' | 'kind' | 'session_id' | 'worktree_paths' | 'deleted_at' | 'failure_category' | 'landing' | 'commit_hashes' | 'merges' | 'shared'>;
+type State = Pick<TaskRecord, 'status' | 'archived' | 'kind' | 'session_id' | 'worktree_paths' | 'deleted_at' | 'failure_category' | 'last_test_result' | 'landing' | 'commit_hashes' | 'merges' | 'shared'>;
 
 /** Whether an agent has a working copy for the task, with changes that are nowhere else. */
 export const hasWork = (task: Pick<Task, 'worktree_paths'>) => Object.keys(task.worktree_paths ?? {}).length > 0;
@@ -78,7 +79,7 @@ export function actionsFor(task: State): TaskAction[] {
   const team = !!task.shared && 'hand-over';
   const offered: Record<TaskStatus, (TaskAction | false)[]> = {
     backlog: ['start', 'plan', 'edit', 'top', team, 'delete'],
-    in_progress: [team, 'cancel', 'delete'],
+    in_progress: [!isStopping(task) && 'stop', team, 'cancel', 'delete'],
     committing: [canLeave(task) && 'take-out'],
     waiting: [!waitsForHost(task) && 'done', !waitsForHost(task) && 'land', resume, 'test', !!task.session_id && 'review', copy && 'sync', team, 'cancel', 'delete'],
     failed: [resume, 'retry', copy && 'sync', team, 'cancel', 'delete'],
@@ -101,13 +102,16 @@ export const menuOf = (ids: readonly TaskAction[]): MenuItem<TaskAction>[] => id
   separated: !!TASK_ACTIONS[id].danger && !TASK_ACTIONS[ids[i - 1]]?.danger,
 }));
 
+/** Whether its agent was ended in the middle of the work. A test that was stopped leaves the work as it was. */
+const isHalfDone = (task: State) => isCutOff(task) && !(task.failure_category === 'stopped' && task.last_test_result);
+
 /** The one that moves the task forward, which a card offers as a button. A task that is over needs none. */
 export function mainActionFor(task: State): TaskAction | null {
   if (task.deleted_at) return 'restore';
   if (task.archived || task.kind === 'routine' || task.shared?.left) return null;
   switch (task.status) {
     case 'backlog': return 'start';
-    case 'waiting': return isCutOff(task) && task.session_id ? 'resume' : waitsForHost(task) ? null : 'done';
+    case 'waiting': return isHalfDone(task) && task.session_id ? 'resume' : waitsForHost(task) ? null : 'done';
     case 'failed': return task.session_id ? 'resume' : 'retry';
     default: return null;
   }
@@ -224,6 +228,7 @@ export function useTaskActions() {
         // The board says itself why it was not moved.
         if (!await board.moveToTop(task.id)) throw new Dropped();
         return undefined;
+      case 'stop': return call('POST /tasks/{id}/stop', { id: task.id, body: { wait: true } });
       case 'done': case 'land': return accept(task, said);
       case 'take-back': {
         const made = await call('POST /tasks/{id}/take-back', { id: task.id });
