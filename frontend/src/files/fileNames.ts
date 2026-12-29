@@ -8,18 +8,15 @@ export async function loadFileNames(signal?: AbortSignal): Promise<string[]> {
 }
 
 /**
- * The files for a word: first those whose name begins with it, then those that
- * have it in the name, then in the path.
+ * What fits a word best, by the path of each: first those whose name begins with it, then those
+ * that have it in the name, then in the path.
  */
-export function bestNames(
-  files: string[],
-  query: string,
-  limit = 20,
-): string[] {
+export function bestOf<T>(all: T[], pathOf: (one: T) => string, query: string, limit = 20): T[] {
   const q = (query || '').toLowerCase();
-  const scored: { f: string; score: number }[] = [];
-  for (const f of files) {
-    const lower = f.toLowerCase();
+  const scored: { one: T; path: string; score: number }[] = [];
+  for (const one of all) {
+    const path = pathOf(one);
+    const lower = path.toLowerCase();
     const base = lower.split('/').pop() || lower;
     let score: number;
     if (!q) score = 0;
@@ -27,11 +24,13 @@ export function bestNames(
     else if (base.includes(q)) score = 2;
     else if (lower.includes(q)) score = 1;
     else continue;
-    scored.push({ f, score });
+    scored.push({ one, path, score });
   }
-  scored.sort((a, b) => (b.score - a.score) || a.f.localeCompare(b.f));
-  return scored.slice(0, limit).map((s) => s.f);
+  scored.sort((a, b) => (b.score - a.score) || a.path.localeCompare(b.path));
+  return scored.slice(0, limit).map((s) => s.one);
 }
+
+export const bestNames = (files: string[], query: string, limit?: number) => bestOf(files, (file) => file, query, limit);
 
 /** Where a file with such a name can be. Two of the folders may be called the same. */
 export function placesOf(name: string, folders: string[]): { folder: string; path: string }[] {

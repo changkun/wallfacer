@@ -28,7 +28,7 @@ Chats belong to their workspace. They are stored under `~/.wallfacer/agent-sessi
 
 The logo in the line below the text chooses the model for the next message; its tooltip names the one that is chosen. The list has the newest models of each account. A certain version, such as Opus 4.8, is behind **Older versions**, where you can also enter a name. An account that cannot be used yet stands at the end; the tooltip has the reason. If you change the model within a chat, the new one is told what was said so far. Text that you have not sent is kept for each chat, also when you leave the page or reload it.
 
-- `@` offers the files of the workspace and puts the path of the one you choose into the message.
+- `@` offers the files and the [pages](files.md#pages) of the workspace and puts the one you choose into the message.
 - `/` at the beginning of a message offers the commands below.
 - The buttons `@` and `/` below the text do the same.
 - Drop files on the text, paste a picture, or press the paper clip to give the agent files with your message; see [Files and pictures](board.md#files-and-pictures). They are deleted with the chat.

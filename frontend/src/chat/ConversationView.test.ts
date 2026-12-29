@@ -3,7 +3,7 @@ import { nextTick } from 'vue';
 import { aChat, message, said, serveChats, specTree, used } from '../../tests/chat';
 import { aFile, drop, keeping, listed } from '../../tests/files';
 import { settingsWith } from '../../tests/models';
-import { alerts, control, field, fill, key, openWorkspace, press, Refusal, settle, show, stores, textIn, type Said } from '../../tests/page';
+import { alerts, control, field, fill, key, openWorkspace, press, Refusal, settle, show, stores, textIn, wordsOf, type Said } from '../../tests/page';
 import { aSpec } from '../../tests/specs';
 import { useConfigStore } from '../stores/config';
 import { useSpecStore } from '../stores/specs';
@@ -142,6 +142,18 @@ describe('writing a message', () => {
     await write('see @tok');
     await key(box(), 'Tab');
     expect(textIn(box())).toBe('see @app/token.go ');
+  });
+
+  it('names a page that Wallfacer keeps, so that every agent finds it', async () => {
+    serveChats([aChat('a')], { 'GET /pages': { pages: [
+      { folder: '/kept/one/pages', path: 'Release plan.html', part: false, url: '', size: 1, modified: '' },
+      { folder: '/srv/app', path: 'artifacts/plan.html', part: false, url: '', size: 1, modified: '' },
+    ] } });
+    await page();
+    await write('make @pla');
+    expect([...document.querySelectorAll('[role="option"]')].map(wordsOf)).toEqual(['Release plan pages/Release plan.html']);
+    await key(box(), 'Tab');
+    expect(textIn(box())).toBe('make `Release plan.html` ');
   });
 
   it('offers the same from buttons, for who does not know the signs', async () => {

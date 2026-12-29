@@ -40,7 +40,7 @@ Press `n` or **New task** at the top of the Backlog. What you type is kept until
 
 | Field | What it does |
 |---|---|
-| The text | What the agent is asked to do. `/` at the beginning offers texts that are ready, such as **Fix a bug, with a test**: choose one and write over the part that is selected. `@` offers the files of the workspace, and the tools above the text format it; see [Formatting a text](chat.md#formatting-a-text). |
+| The text | What the agent is asked to do. `/` at the beginning offers texts that are ready, such as **Fix a bug, with a test**: choose one and write over the part that is selected. `@` offers the files and the [pages](files.md#pages) of the workspace, and the tools above the text format it; see [Formatting a text](chat.md#formatting-a-text). |
 | **From an issue** | Takes the text from an issue on GitHub or in Linear; see [A task from an issue](#a-task-from-an-issue). |
 | Files | Pictures and other files for the agent; see [Files and pictures](#files-and-pictures). |
 | **Make 3 tasks, one for each paragraph** | Is offered when the text has several paragraphs. All of the tasks are added, or none. |

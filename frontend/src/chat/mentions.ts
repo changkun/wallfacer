@@ -1,5 +1,6 @@
-// The files of the workspace, offered while a word with "@" in front is typed.
-import { bestNames, loadFileNames } from '../files/fileNames';
+// The files of the workspace and its pages, offered while a word with "@" in front is typed.
+import { bestOf, loadFileNames } from '../files/fileNames';
+import { pageName, usePagesStore } from '../files/pages';
 import { basename } from '../lib/paths';
 import type { Source, Suggestion } from '../ui/markdown/useSuggestions';
 
@@ -19,7 +20,20 @@ export function mentionQueryAt(text: string, caretPos: number): MentionQuery | n
   return { query, atIdx };
 }
 
-const suggest = (file: string): Suggestion => ({ insert: `@${file} `, label: basename(file), hint: file });
+const fileOf = (file: string): Suggestion => ({ insert: `@${file} `, label: basename(file), hint: file });
+
+/** Every agent knows the folder of the pages, and is given the name in it. That can have spaces, so it stands between marks. */
+function pageOf(name: string): Suggestion {
+  const place = name.slice(name.indexOf('/') + 1);
+  return { insert: `\`${place}\` `, label: pageName(place), hint: name };
+}
+
+/** Without them there are still the files. */
+async function pages(): Promise<Suggestion[]> {
+  const kept = usePagesStore();
+  await kept.list.reload();
+  return kept.names.map(pageOf);
+}
 
 export const fileSource: Source = {
   sign: '@',
@@ -29,7 +43,7 @@ export const fileSource: Source = {
     const word = mentionQueryAt(text, caret);
     return word && { query: word.query, from: word.atIdx };
   },
-  load: async () => (await loadFileNames()).map(suggest),
-  match: (all, query) => bestNames(all.map((s) => s.hint), query).map(suggest),
+  load: async () => (await Promise.all([pages(), loadFileNames().then((files) => files.map(fileOf))])).flat(),
+  match: (all, query) => bestOf(all, (s) => s.hint, query),
   failed: 'The files could not be loaded.',
 };
