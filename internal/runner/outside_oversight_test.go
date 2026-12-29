@@ -8,12 +8,14 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"regexp"
 	"slices"
 	"strings"
 	"testing"
 	"time"
 
 	"latere.ai/x/wallfacer/internal/harness"
+	"latere.ai/x/wallfacer/internal/hooks"
 	"latere.ai/x/wallfacer/internal/prompts"
 	"latere.ai/x/wallfacer/internal/runner"
 	"latere.ai/x/wallfacer/internal/store"
@@ -244,5 +246,32 @@ func TestEdge_ASummaryHasTheTimeOfItsTurns(t *testing.T) {
 	began, _, _ = strings.Cut(began, "]")
 	if at, err := time.Parse(time.RFC3339, began); err != nil || !now(at) {
 		t.Errorf("the turn began at %q in %q, %v; want now", began, record, err)
+	}
+}
+
+// A review is no work on the task: it is in no summary, and after it none is written again. What
+// the agent does later is.
+func TestEdge_SummaryLeavesOutReviews(t *testing.T) {
+	t.Parallel()
+	b := newBench(t, []string{runner.NewRepo(t)}, among(reviewers(says(passes), says(passes)), rule{Replies: []reply{says("The login works."), says("The logout works too.")}}))
+	turn := regexp.MustCompile(`\[Turn \d+`)
+	told := func() (summaries []string) {
+		for _, l := range b.launches() {
+			if strings.Contains(l.Input, oversightPrompt) {
+				summaries = append(summaries, strings.Join(turn.FindAllString(recordIn(l.Input), -1), " "))
+			}
+		}
+		return summaries
+	}
+
+	task := b.run(b.addTask(store.TaskStatusInProgress, store.TaskCreateOptions{}))
+	b.review(task, hooks.OneReviewer)
+	if got := told(); !slices.Equal(got, []string{"[Turn 1"}) {
+		t.Errorf("after a review the summaries tell of %q, want one of the work", got)
+	}
+	b.tell(task, "and the logout")
+	b.review(task, hooks.OneReviewer)
+	if got := told(); !slices.Equal(got, []string{"[Turn 1", "[Turn 1 [Turn 3"}) {
+		t.Errorf("after more work and another review the summaries tell of %q", got)
 	}
 }

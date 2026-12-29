@@ -599,6 +599,8 @@ type TaskOversight struct {
 	GeneratedAt time.Time        `json:"generated_at"`
 	Error       string           `json:"error,omitempty"`
 	Phases      []OversightPhase `json:"phases,omitempty"`
+	// UpTo is when the last turn began that it tells of. It has no time where nobody knows it.
+	UpTo time.Time `json:"up_to,omitzero"`
 }
 
 // EventType identifies the kind of event stored in a task's audit trail.

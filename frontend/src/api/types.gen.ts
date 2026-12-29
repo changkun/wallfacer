@@ -4521,6 +4521,8 @@ export interface TaskOversight {
   generated_at: string;
   error?: string;
   phases?: OversightPhase[];
+  /** UpTo is when the last turn began that it tells of. It has no time where nobody knows it. */
+  up_to?: string;
 }
 
 /**

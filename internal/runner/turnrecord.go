@@ -45,12 +45,23 @@ type deed struct {
 // a file that was written. What a tool answered is as long as its event has it.
 const longestInput = 2000
 
-// turnRecords returns what the agents of a task did.
+// turnRecords returns what the agents of a task did. The turns of hooks are left out: what a
+// reviewer has read and tried is not work on the task, and its verdict stands with the review.
 func (r *Runner) turnRecords(ctx context.Context, taskID uuid.UUID) ([]turnRecord, error) {
 	s := r.taskStore(taskID)
-	turns, err := s.Turns(taskID)
-	if err != nil || len(turns) == 0 {
+	task, err := s.GetTask(ctx, taskID)
+	if err != nil {
 		return nil, err
+	}
+	turns, err := s.Turns(taskID)
+	if err != nil {
+		return nil, err
+	}
+	turns = slices.DeleteFunc(turns, func(turn int) bool {
+		return slices.ContainsFunc(task.Steps, func(s store.StepRun) bool { return s.Turn == turn && s.IsOfHook() })
+	})
+	if len(turns) == 0 {
+		return nil, nil
 	}
 	events, err := s.GetEvents(ctx, taskID)
 	if err != nil {

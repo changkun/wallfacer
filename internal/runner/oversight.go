@@ -23,7 +23,8 @@ import (
 
 // GenerateOversight has an agent summarize what the task's agent did, and
 // stores the summary. The agent gets the record of the turns and groups them
-// into phases. One summary of a task is made at a time.
+// into phases. One summary of a task is made at a time, and none where the last one tells of
+// every turn, as after a review.
 func (r *Runner) GenerateOversight(taskID uuid.UUID) {
 	mu := r.oversightLock(taskID)
 	mu.Lock()
@@ -40,31 +41,31 @@ var errNothingDone = errors.New("no agent activity found")
 func (r *Runner) summarize(taskID uuid.UUID) error {
 	t := r.record(taskID)
 	save := func(o store.TaskOversight) { t.check("a summary", t.store.SaveOversight(taskID, o)) }
-
-	save(store.TaskOversight{Status: store.OversightStatusGenerating})
-	phases, err := r.summaryOf(taskID)
-	if err != nil {
+	fail := func(err error) error {
 		logger.Runner.Warn("no summary", "task", taskID, "error", err)
 		save(store.TaskOversight{Status: store.OversightStatusFailed, Error: err.Error()})
 		return err
 	}
-	save(store.TaskOversight{Status: store.OversightStatusReady, GeneratedAt: time.Now(), Phases: phases})
-	return nil
-}
 
-func (r *Runner) summaryOf(taskID uuid.UUID) ([]store.OversightPhase, error) {
 	turns, err := r.turnRecords(r.shutdownCtx, taskID)
 	if err != nil {
-		return nil, fmt.Errorf("build activity log: %w", err)
+		return fail(fmt.Errorf("build activity log: %w", err))
 	}
 	if len(turns) == 0 {
-		return nil, errNothingDone
+		return fail(errNothingDone)
 	}
+	upTo := turns[len(turns)-1].Began
+	if last, err := t.store.GetOversight(taskID); err == nil && last.Status == store.OversightStatusReady && !upTo.IsZero() && last.UpTo.Equal(upTo) {
+		return nil
+	}
+
+	save(store.TaskOversight{Status: store.OversightStatusGenerating})
 	phases, err := r.runOversightAgent(taskID, turns)
 	if err != nil {
-		return nil, fmt.Errorf("oversight agent: %w", err)
+		return fail(fmt.Errorf("oversight agent: %w", err))
 	}
-	return phases, nil
+	save(store.TaskOversight{Status: store.OversightStatusReady, GeneratedAt: time.Now(), Phases: phases, UpTo: upTo})
+	return nil
 }
 
 // oversightPhaseRaw is the JSON shape for a single phase as the agent produces it.
