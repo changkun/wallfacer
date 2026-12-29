@@ -71,4 +71,10 @@ const valueOf = (e: Event) => (e.target as HTMLInputElement).value;
     display: none;
   }
 }
+/* On the smallest phones a date and two times are cut off beside the column of the names. */
+@media (max-width: 360px) {
+  .entry-when > .option__name {
+    width: 56px;
+  }
+}
 </style>

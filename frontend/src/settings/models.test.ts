@@ -32,7 +32,7 @@ function field(harness: string, label: string) {
 }
 /** Opens the rows of accounts, or closes them. */
 const unfold = async (...names: string[]) => { for (const name of names) await press(name, card(name)); };
-/** The one word about an account, at the end of its row. */
+/** The one word about an account, at the end of its row, or nothing for one that is not used. */
 const state = (name: string) => text(card(name).querySelector('[role="status"]')!);
 const row = (name: string) => textsIn(card(name).querySelector('.row')!);
 /** The settings of a server that remembers these tests of accounts. */
@@ -43,15 +43,14 @@ const text = (el: Element) => el.textContent!.replace(/\s+/g, ' ').trim();
 
 afterEach(() => vi.useRealTimers());
 
-it('has a row for every account and says what is not installed', async () => {
+it('has a row for every account, and behind it what is not installed', async () => {
   const missing = settingsWith({ models: MODELS!.map((m) => (m.account === 'others'
     ? { ...m, ready: false, missing: 'OpenCode is not installed.', install: { name: 'OpenCode', page: 'https://opencode.ai/docs/' } }
     : m.account === 'openai' ? { ...m, install: { name: 'Codex', command: 'npm install -g @openai/codex' } }
       : m.account === 'cursor' ? { ...m, ready: false, missing: 'Cursor CLI is not at /nowhere/agent.', install: { name: 'Cursor CLI' } } : m)) });
   let config = missing;
   await open({ 'GET /api/config': () => config }, {}, missing);
-  for (const name of ['OpenAI', 'Cursor', 'Other providers']) expect(state(name)).toBe('Not installed');
-  expect(state('Claude')).not.toBe('Not installed');
+  expect(['Claude', 'OpenAI', 'Cursor', 'Other providers'].map(state)).toEqual(['Connected', '', '', '']);
   await unfold('OpenAI', 'Cursor', 'Other providers');
   expect(text(card('OpenAI'))).toContain('Install Codex');
   expect(text(card('OpenAI'))).toContain('npm install -g @openai/codex');
@@ -69,7 +68,7 @@ it('has a row for every account and says what is not installed', async () => {
 it('has one model for all work, which is saved at once', async () => {
   const { saved } = await open();
   const rows = () => [...document.querySelectorAll('section[aria-label="Models"] .row')].map(textsIn);
-  expect(rows()).toEqual(['Default First connected account']);
+  expect(rows()).toEqual(['Default First connected account', 'Key storage Settings file']);
   await press(/^Default model/);
   await press('Older');
   await press('Opus 4.6');
@@ -85,11 +84,11 @@ it('has one model for all work, which is saved at once', async () => {
 it('has another model for reviews and titles only where somebody has chosen one, with the way back', async () => {
   const { saved } = await open({}, { review_model: 'gpt-5', small_model: 'claude/a-model-of-mine' });
   const rows = () => [...document.querySelectorAll('section[aria-label="Models"] .row')].map(textsIn);
-  expect(rows()).toEqual(['Default First connected account', 'Reviews GPT-5 Reset', 'Titles a-model-of-mine Reset']);
+  expect(rows()).toEqual(['Default First connected account', 'Key storage Settings file', 'Reviews GPT-5 Reset', 'Titles a-model-of-mine Reset']);
   await press('Reset Reviews');
   await press('Reset Titles');
   expect(saved()).toEqual([{ review_model: '' }, { small_model: '' }]);
-  expect(rows()).toEqual(['Default First connected account']);
+  expect(rows()).toEqual(['Default First connected account', 'Key storage Settings file']);
 });
 
 it('sends only what was changed', async () => {
@@ -163,7 +162,7 @@ it('tests what is typed before it is saved, and says so beside it', async () => 
   expect(saved()).toEqual([]);
   // The agents still use what is saved.
   expect(state('Claude')).toBe('Connected');
-  expect(state('Cursor')).toBe('Not tested');
+  expect(state('Cursor')).toBe('');
 });
 
 it('takes the result of a test away once something else is typed', async () => {
@@ -194,11 +193,11 @@ it('keeps what is typed while the account is saved', async () => {
 
 it('saves the place of the keys at once, and keeps the stored one when that fails', async () => {
   const { saved } = await open({ 'PUT /api/env': (body: { secret_store?: string }) => (body.secret_store ? new Refusal(500, 'Unlock the keyring.') : null) });
-  await press('Keys');
+  await press('Key storage');
   await press('System keyring');
   expect(saved()).toEqual([{ secret_store: 'keyring' }]);
   expect(alerts()).toEqual(['The setting was not saved. Unlock the keyring.']);
-  expect(text(card('Accounts')).match(/Keys.*/)![0]).toBe('KeysSettings fileThe setting was not saved. Unlock the keyring.');
+  expect(control('Key storage').textContent).toContain('Settings file');
 });
 
 it('asks before the page is left with something unsaved', async () => {
@@ -220,12 +219,12 @@ it('asks before the page is left with something unsaved', async () => {
 it.each<[Partial<AccountSignIn>, string, string, string, string?]>([
   [{ by: 'sign_in', signed_in: true, email: 'mara@example.com', plan: 'max' }, 'Connected', 'mara@example.com · Max', 'Reconnect Claude'],
   [{ by: 'sign_in', signed_in: true, plan: 'a new one' }, 'Connected', 'Signed in', 'Reconnect Claude'],
-  [{ by: 'none' }, 'Not connected', '', 'Sign in with Claude'],
-  [{ by: 'token' }, 'Not tested', 'Saved token', 'Sign in with Claude', 'Signing in replaces it'],
-  [{ by: 'key', signed_in: true }, 'Not tested', 'Saved key', 'Reconnect Claude', 'Remove it to use your sign-in'],
-  [{ by: 'shell' }, 'Not tested', 'Environment key', 'Sign in with Claude'],
-  [{ by: 'command' }, 'Not tested', 'Claude Code key', 'Sign in with Claude', 'Takes precedence over a sign-in'],
-])('says in one word whether an account can be used, and with what, %o', async (is, word, uses, offers, and) => {
+  [{ by: 'none' }, '', '', 'Sign in with Claude'],
+  [{ by: 'token' }, '', 'Saved token', 'Sign in with Claude', 'Signing in replaces it'],
+  [{ by: 'key', signed_in: true }, '', 'Saved key', 'Reconnect Claude', 'Remove it to use your sign-in'],
+  [{ by: 'shell' }, '', 'Environment key', 'Sign in with Claude'],
+  [{ by: 'command' }, '', 'Claude Code key', 'Sign in with Claude', 'Takes precedence over a sign-in'],
+])('says in one word that an account is connected, and with what its agents get in, %o', async (is, word, uses, offers, and) => {
   await open({ 'GET /api/auth/claude/status': { state: 'none', command: 'claude auth login', ...is } });
   expect(state('Claude')).toBe(word);
   expect(row('Claude')).toBe(['Claude', uses, word].filter(Boolean).join(' '));
@@ -248,7 +247,7 @@ it('says what the last test has found, of every account', async () => {
 
 it.each<[string, Partial<EnvConfig>, string]>([
   // Somebody has signed out in a terminal since.
-  ['at the provider', {}, 'Not connected'],
+  ['at the provider', {}, ''],
   // Such a server can do without a key.
   ['at another address', { base_url: 'https://models.example.com' }, 'Connected'],
 ])('knows what a test is worth when nobody is signed in, %s', async (_, env, word) => {
@@ -258,7 +257,7 @@ it.each<[string, Partial<EnvConfig>, string]>([
 
 it('does not count a key of the terminal that agents cannot use', async () => {
   await open({ 'GET /api/auth/openai/status': { state: 'none', by: 'shell', command: 'codex login' } });
-  expect(row('OpenAI')).toBe('OpenAI Not connected');
+  expect(row('OpenAI')).toBe('OpenAI');
 });
 
 it('says that it is testing, and then what came of it', async () => {
@@ -282,7 +281,7 @@ it('says that a test did not run', async () => {
   await unfold('Other providers');
   await press('Test Other providers');
   expect(alerts()).toEqual(['The test did not run. The disk is full.']);
-  expect(state('Other providers')).toBe('Not tested');
+  expect(state('Other providers')).toBe('');
 });
 
 it('tests an account once its key is saved', async () => {
@@ -304,7 +303,7 @@ it('tests nothing while there is no way in', async () => {
   await unfold('Claude');
   await fill(field('Claude', 'URL'), 'https://models.example.com');
   await press('Save Claude');
-  expect(state('Claude')).toBe('Not connected');
+  expect(state('Claude')).toBe('');
   expect(server.sent('POST /api/env/test')).toEqual([]);
 });
 

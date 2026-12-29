@@ -13,7 +13,7 @@ export interface Line { from: string; to: string; kind: 'next' | 'hands' | 'any'
 export interface Back { from: string; to: string; atMost: number; path: string; x: number; y: number; room: number }
 export interface Drawing { boxes: Box[]; lines: Line[]; backs: Back[]; height: number }
 
-export const HEIGHT = 56;
+export const HEIGHT = 64;
 const WIDEST = 176;
 const NARROWEST = 104;
 /** Where columns stand side by side without an arrow, on a phone. */

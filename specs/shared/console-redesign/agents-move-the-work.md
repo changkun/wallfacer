@@ -124,24 +124,30 @@ there to look at, and the line at the foot has an agent change it. Its tools com
 
 ## A new task
 
-One sheet, the same on a computer and on a phone, where it lies at the foot and the board stays
-visible above. The text stands on the sheet itself, without a frame: a field in a window that has
-only this field needs none. Under it is a row for each thing that is set, its name at the left and
-its value on one line with the others. What is not set is not there. At the foot is one line: **+**
-for all that can be added, then the model as its logo, when the task starts, and the button.
+One sheet with one field, which is that of the chat ([Text fields](text-fields.md#the-shape)): the
+text, and in its last line **+** for all that can be added, **Aa**, `@` and the button. Without a
+frame the text could not be told from words that only stand there. Under the field are the model as
+its logo and when the task starts, then a row for each thing that is set, its name at the left and
+its value on one line with the others. A row has no frame. What is not set is not there.
+
+On a phone the sheet lies at the foot, and the board stays visible above. There it is the other way
+round: what is set stands above the field, which is the lowest thing of the sheet, within reach of
+the thumb and on the keyboard. It stays there while the rest scrolls.
 
 There is one button. The last choice between **Later** and **Now** is kept, and the button is called
 after it: **Add** or **Start**. **Clear** is in the head once something is written.
 
 Edit task, New routine, Edit routine, a task on the schedule, the task that fixes an error and the
 task of a team are the same sheet. An event is one too, with its title in the place of the text and
-rows for its values. The parts are in `styles/sheet.css`, `AppDialog paper` and `MarkdownField sheet`.
+rows for its values. The parts are in `styles/sheet.css`: `sheet`, and in it `sheet-write` for what is
+written and `options` for the rows. `inspect.mjs` fails on a sheet whose field has no frame, whose
+rows have one, and on a phone on one that has something below the field.
 
 ## Agents and routines
 
-**Agents** begins with who has the work: the workflow for new tasks as a relay, Task → Planner →
-Implementation → You, each with its mark and the task it has now. A person sees in it where work is
-and what waits for them, without knowing what a workflow is. How a workflow is read and changed is
+**Agents** begins with who has the work: the workflow for new tasks as a line, Planner →
+Implementation → Tester, and below it the tasks that are on their way, each with who has it now. A
+person sees in it where work is and what waits for them, without knowing what a workflow is. How a workflow is read and changed is
 in [Agents and workflows](../agents-and-workflows.md#the-page).
 
 A **routine** hands over the same work again and again. Its row says what that brought last time and

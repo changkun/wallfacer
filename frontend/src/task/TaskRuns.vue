@@ -32,10 +32,10 @@ const facts = (t: Task) => [ago(t.updated_at, now.value), t.usage.cost_usd && co
 </script>
 
 <template>
-  <section class="runs" :aria-label="title">
-    <h2>{{ title }}</h2>
-    <p v-if="!all.length" class="runs__none">{{ tasks.loaded ? 'No runs yet.' : '' }}</p>
-    <ul v-else class="card">
+  <section class="group runs" :aria-label="title">
+    <header class="group-head"><h2>{{ title }}</h2></header>
+    <p v-if="!all.length" class="runs__none">{{ tasks.loaded ? 'No runs yet' : '' }}</p>
+    <ul v-else class="rows">
       <li v-for="t in listed" :key="t.id" :class="{ on: t.id === shown }">
         <component
           :is="shown === undefined ? RouterLink : 'button'" v-bind="shown === undefined ? { to: taskLink(t.id) } : { type: 'button', 'aria-pressed': t.id === shown }"
@@ -48,22 +48,17 @@ const facts = (t: Task) => [ago(t.updated_at, now.value), t.usage.cost_usd && co
         <RouterLink v-if="shown !== undefined" class="icon-btn sm" :to="taskLink(t.id)" :aria-label="`Open “${taskName(t)}”`" title="Open task"><AppIcon name="forward" :size="13" /></RouterLink>
       </li>
     </ul>
-    <button v-if="listed.length < all.length" type="button" class="btn quiet at-edge" :aria-label="`All ${plural(all.length, 'run')}`" @click="every = true">All</button>
+    <button v-if="listed.length < all.length" type="button" class="btn quiet" :aria-label="`All ${plural(all.length, 'run')}`" @click="every = true">All</button>
   </section>
 </template>
 
 <style scoped>
 .runs {
-  margin-top: 28px;
-}
-.runs > h2 {
-  margin: 0 0 8px;
-  font-size: var(--fs-base);
-  font-weight: var(--fw-medium);
+  margin-top: 32px;
 }
 .runs__none {
   margin: 0;
-  font-size: var(--fs-base);
+  padding: 0 14px;
   color: var(--ink-3);
 }
 .runs > ul {
@@ -74,10 +69,7 @@ const facts = (t: Task) => [ago(t.updated_at, now.value), t.usage.cost_usd && co
 .runs > ul > li {
   display: flex;
   align-items: center;
-  padding-right: 8px;
-}
-.runs > ul > li + li {
-  border-top: 1px solid var(--rule);
+  border-radius: var(--r-sm);
 }
 .runs > ul > li:hover {
   background: var(--bg-hover);
@@ -85,14 +77,17 @@ const facts = (t: Task) => [ago(t.updated_at, now.value), t.usage.cost_usd && co
 .runs > ul > li.on {
   background: var(--bg-active);
 }
+.runs > ul > li > .icon-btn {
+  margin-right: 8px;
+}
 .runs__run {
-  min-height: var(--touch);
   flex: 1;
   display: flex;
   align-items: center;
-  gap: 12px;
+  gap: var(--gap-inline);
   min-width: 0;
-  padding: 9px 6px 9px 14px;
+  min-height: var(--h-control);
+  padding: 0 14px;
   border: none;
   background: none;
   color: var(--ink);
@@ -110,10 +105,9 @@ const facts = (t: Task) => [ago(t.updated_at, now.value), t.usage.cost_usd && co
 }
 .runs__facts {
   flex: none;
-  font-size: var(--fs-sm);
   color: var(--ink-3);
 }
 .runs > .btn {
-  margin-top: 6px;
+  margin: 4px 0 0 calc(14px - var(--beside));
 }
 </style>

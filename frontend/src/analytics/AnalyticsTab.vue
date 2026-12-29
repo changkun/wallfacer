@@ -54,7 +54,7 @@ const change = (to: { view?: string } | { days: string }) => router.replace({ qu
   <div class="analytics">
     <div class="analytics__head">
       <h2 class="analytics__sum">{{ sum }}</h2>
-      <AppSelect :model-value="days" :options="periods" aria-label="Period" @update:model-value="change({ days: String($event) })" />
+      <AppSelect small :model-value="days" :options="periods" aria-label="Period" @update:model-value="change({ days: String($event) })" />
     </div>
     <LoadState :of="spending" failed="The costs could not be loaded." :is-empty="(s) => nothing(s.figures)">
       <template #empty><NothingYet :all="days === 0" none="No spend in this period." never="Nothing was spent yet. Costs appear here once an agent has run." /></template>
@@ -65,8 +65,8 @@ const change = (to: { view?: string } | { days: string }) => router.replace({ qu
             :title="of ? 'Daily cost' : 'Daily cost, last 30 days'" unit="Cost" :format="cost" :days="outcomeDays(value)" :parts="OUTCOMES"
             none="Nothing was spent on these days."
           />
-          <section v-if="value.in_vain.length" class="card" aria-label="No result">
-            <div class="card-head"><h2 class="analytics__title">No result</h2></div>
+          <section v-if="value.in_vain.length" class="group" aria-label="No result">
+            <div class="group-head"><h2>No result</h2></div>
             <div class="rows">
               <RouterLink v-for="t in value.in_vain" :key="t.id" class="row clickable analytics__task" :to="taskLink(t.id)">
                 <span class="row-title">{{ t.title }}</span>
@@ -93,7 +93,10 @@ const change = (to: { view?: string } | { days: string }) => router.replace({ qu
 .analytics :deep(.figures-page) {
   display: flex;
   flex-direction: column;
-  gap: 14px;
+  gap: 32px;
+}
+.analytics {
+  gap: 12px;
 }
 .analytics__head {
   display: flex;
@@ -101,12 +104,10 @@ const change = (to: { view?: string } | { days: string }) => router.replace({ qu
   justify-content: space-between;
   gap: 12px;
 }
-.analytics__sum {
-  margin: 0;
-  font-size: var(--fs-xl);
-  font-weight: var(--fw-medium);
+.analytics__head > .words-only {
+  margin-right: -6px;
 }
-.analytics__title {
+.analytics__sum {
   margin: 0;
   font-size: var(--fs-base);
   font-weight: var(--fw-medium);

@@ -83,7 +83,7 @@ async function choose(what: string) {
 </script>
 
 <template>
-  <div class="row">
+  <div class="row" :class="{ 'row-stacks': account.problem }">
     <span class="row-main">
       <span class="row-title">{{ account.name }}</span>
       <span class="row-help">{{ about }}</span>
@@ -93,7 +93,7 @@ async function choose(what: string) {
     </span>
     <span class="row-end calendar-account__menu">
       <button v-if="question && account.kind === 'mac' && !connecting" type="button" class="btn quiet" :aria-label="question.label" :disabled="asking.busy()" @click="asking.run()">{{ question.button }}</button>
-      <AppMenu :label="`More for “${account.name}”`" :disabled="syncing || asking.busy() || renaming.busy() || removing.busy()" :items="items" @select="choose" />
+      <AppMenu button-class="icon-btn at-end" :label="`More for “${account.name}”`" :disabled="syncing || asking.busy() || renaming.busy() || removing.busy()" :items="items" @select="choose" />
     </span>
   </div>
   <CalendarPermission
@@ -122,5 +122,14 @@ async function choose(what: string) {
 }
 .calendar-account__menu {
   align-self: flex-start;
+}
+/* Below a long text the button begins on its left edge, and the menu keeps its place. */
+@container (max-width: 560px) {
+  .row-stacks > .calendar-account__menu {
+    align-self: stretch;
+  }
+  .row-stacks > .calendar-account__menu > :deep(.icon-btn) {
+    margin-left: auto;
+  }
 }
 </style>

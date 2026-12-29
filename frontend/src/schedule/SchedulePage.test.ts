@@ -366,7 +366,9 @@ test('a new event is a sheet with a row for each of its values, on a phone too',
   await press('New event');
   const rows = () => [...document.querySelectorAll('.option__name')].map((name) => name.textContent);
   expect(rows()).toEqual(['Date', 'Time', 'Repeat', 'Reminder', 'Automation']);
-  await press('Add option');
+  // Its button is in the field.
+  expect([...document.querySelectorAll('.sheet-write button')].map((b) => b.getAttribute('aria-label') ?? wordsOf(b as HTMLElement))).toEqual(['Insert', 'Add']);
+  await press('Insert');
   await press('Location');
   expect(rows()).toContain('Location');
   expect(document.activeElement).toBe(field('Location'));
@@ -490,7 +492,7 @@ test('a new entry is left without a question until something is written', async 
   await press('Close');
   expect(document.querySelector('[role="dialog"]')).toBeNull();
   await press('New event');
-  await press('Add option');
+  await press('Insert');
   await press('Description');
   await fill(field('Description'), 'Bring the numbers.');
   await press('Close');
@@ -613,7 +615,7 @@ test('work is put on the schedule in the form of a new task, and what an event h
   expect([dialogTitle(), textIn(field('Prompt'))]).toEqual(['New task', 'Check the links']);
   await fill(field('Prompt'), 'Look for links that are dead.');
   expect(control(/^Model/, dialog())).toBeTruthy();
-  await press('Add option');
+  await press('Insert');
   await press('Requirements');
   await fill(field('Requirements'), 'No link is dead.');
   await press('Add');

@@ -3,7 +3,6 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { BoardPerson, BoardTask, SharedBoardView } from '../api/types';
 import { aBoardTask, aDetail, anEntry, aPerson, aView, hoursAgo } from '../../tests/board';
 import { aFile, aKept, drop, keeper, listed } from '../../tests/files';
-import { atFoot, fieldAtFoot } from '../../tests/foot';
 import { alerts, control, FakeStream, field, fill, press, Refusal, settle, textIn, together, windowIs, wordsOf, type Answers } from '../../tests/page';
 import { open, words } from '../../tests/server';
 
@@ -293,6 +292,9 @@ describe('a task', () => {
   });
 });
 
+/** The field of a sheet in which the task is written, with its button. */
+const sheet = () => document.querySelector<HTMLElement>('.sheet-write')!;
+
 describe('the text of a task', () => {
   const task = aBoardTask('parser');
   const other = aBoardTask('lexer');
@@ -304,7 +306,7 @@ describe('the text of a task', () => {
     expect(textIn(field('Description'))).toBe('Do **parser**');
     expect((control('Save') as HTMLButtonElement).disabled).toBe(true);
     await fill(field('Description'), 'Do it');
-    await press('Add option');
+    await press('Insert', sheet());
     await press('Blocked by', document.querySelector('[role="menu"]')!);
     expect([...document.querySelectorAll('[role="option"]')].map(wordsOf)).toEqual(['Backloglexer']);
     await pick(/lexer$/);
@@ -340,7 +342,7 @@ describe('the text of a task', () => {
     expect(control('Save').title).toBe('A file is still uploading.');
     arrives(new Refusal(409, 'The files on this board take up all the room there is.'));
     await settle();
-    expect(alerts()).toEqual(['A file was not added. The files on this board take up all the room there is.']);
+    expect(alerts().filter(Boolean)).toEqual(['A file was not added. The files on this board take up all the room there is.']);
     expect((control('Save') as HTMLButtonElement).disabled).toBe(false);
   });
 
@@ -354,15 +356,14 @@ describe('the text of a task', () => {
     expect(textIn(field('Description'))).toBe('Do it');
   });
 
-  it('is a sheet on a phone, and saved from the field at its foot', async () => {
+  it('is a sheet on a phone, and saved from its field', async () => {
     windowIs(390);
     const { sent } = await openBoard(aView([task]), { [`GET ${AT}/app/tasks/parser`]: aDetail(task), [`PATCH ${AT}/app/tasks/parser`]: task }, at);
     await press('Edit', dialog());
     expect(dialog().classList.contains('is-sheet')).toBe(true);
-    const foot = dialog().querySelector('.foot-place__in')!;
-    expect(foot.contains(field('Description'))).toBe(true);
+    expect(sheet().contains(field('Description'))).toBe(true);
     await fill(field('Description'), 'Read tabs');
-    await press('Save', foot);
+    await press('Save', sheet());
     expect(sent(`PATCH ${AT}/app/tasks/parser`)).toMatchObject([{ text: 'Read tabs' }]);
   });
 
@@ -414,14 +415,14 @@ describe('a new task', () => {
     ]);
   });
 
-  it('is written at the foot of a phone', async () => {
+  it('is written on a sheet of a phone, and added from its field', async () => {
     windowIs(390);
     const { sent } = await openBoard(aView([]), { [`POST ${AT}/app/tasks`]: aBoardTask('new') });
     await press('New task');
     expect(dialog().classList.contains('is-sheet')).toBe(true);
-    expect(fieldAtFoot()).toBe(field('Description'));
+    expect(sheet().contains(field('Description'))).toBe(true);
     await fill(field('Description'), 'Read tabs');
-    await press('Add task', atFoot()[0]);
+    await press('Add', sheet());
     expect(sent(`POST ${AT}/app/tasks`)).toMatchObject([{ text: 'Read tabs' }]);
   });
 

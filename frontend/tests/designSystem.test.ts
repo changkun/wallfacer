@@ -309,14 +309,14 @@ describe('what a component may set by itself', () => {
     expect(lower).toEqual([]);
   });
 
-  it('a row, a head and a foot of a card fit around what a finger presses in 46px, with their line', () => {
+  it('a row and a foot fit around what a finger presses in 46px, with their line', () => {
     const css = read('src/styles/primitives.css').replace(/\/\*[\s\S]*?\*\//g, '');
     const height = (selector: string) => {
       const does = new RegExp(`\\n\\${selector} \\{([^}]*)\\}`).exec(css)![1];
       const [, top, , bottom] = /padding: (\d+)px (\d+)px(?: (\d+)px)?;/.exec(does)!;
       return 40 + Number(top) + Number(bottom ?? top) + (/border-(top|bottom): 1px/.test(does) ? 1 : 0);
     };
-    expect(['.row', '.card-head', '.card-foot'].map(height)).toEqual([46, 46, 46]);
+    expect(['.row', '.card-foot'].map(height)).toEqual([46, 46]);
     // Nothing gives a row more of its own for the control that is in it.
     expect([...css.matchAll(/\.row:has\([^{]*\{/g)].map(([on]) => on)).toEqual([]);
   });
@@ -329,8 +329,6 @@ describe('what a component may set by itself', () => {
     const low = pressed.filter(([file, on]) =>
       !blocksOf(read(`src/${file}.vue`).split('<style scoped>')[1]!).some((r) => r.on === on && /(min-height|padding): [^;]*var\(--touch\)/.test(r.does)));
     expect(low).toEqual([]);
-    // The names under each other in a workflow are links too.
-    expect(blocksOf(read('src/agents/Relay.vue').split('<style scoped>')[1]!).find((r) => r.on === '.relay:not(.relay--line) > .relay__place + .relay__place')!.does).toContain('var(--touch)');
     // The rows of lists and menus have one look, with the height of a control.
     expect(blocksOf(read('src/styles/primitives.css')).find((r) => r.on === '.list-row')!.does).toContain('min-height: var(--h-control)');
   });
@@ -423,6 +421,7 @@ describe('what a component may set by itself', () => {
     expect(grounds).toEqual([
       [':is(.btn, .icon-btn):disabled', 'none !important'],
       [':is(.btn:not(.ghost, .quiet, .dashed, .danger), .icon-btn.solid):disabled', 'var(--ink-off) !important'],
+      [':is(.prompt-box, .prompt-box__bar) > .btn:disabled', 'none !important'],
     ]);
   });
 
@@ -452,7 +451,7 @@ describe('what a component may set by itself', () => {
       'StoryLine.vue .happened__printed',
       'TaskPrompt.vue .prompt__raw',
       'WorkLine.vue code',
-      'WorkspaceHooks.vue .hook.mono, .hook-offer',
+      'WorkspaceHooks.vue .hook.mono, .btn.quiet.hook-offer',
       'base.css code, pre, samp',
       'markdown-field.css .md-code',
       'markdown-field.css .md-field .cm-line.md-block',
@@ -478,7 +477,6 @@ describe('what a component may set by itself', () => {
     expect(strong).toEqual([
       'CodeToEnter.vue .code-to-enter',
       'ConnectPage.vue h1',
-      'ConversationView.vue .talk__title',
       'FirstRunPage.vue .first-run h1',
       'NameFields.vue .name-fields .name-fields__name',
       'NarrowPage.vue h1',
@@ -506,8 +504,8 @@ describe('what a component may set by itself', () => {
   });
 
   // With a width of nothing the bar stayed in the line of the text and under it, so Save of a new note could not be pressed.
-  it('the bar of a field at the foot has a width of its own, which puts it below the text', () => {
-    expect(rules.find(({ at }) => at === 'foot-field.css .md-field--writing > .prompt-box__bar')!.does).toMatch(/flex: 1 1 \d{2,}px;/);
+  it('the bar of a narrow field has a width of its own, which puts it below the text', () => {
+    expect(rules.find(({ at }) => at === 'field-shape.css .md-field--stacked:not(.md-field--bare) > .prompt-box__bar')!.does).toMatch(/flex: 1 1 \d{2,}px;/);
   });
 
   it('a sheet is not cut at its round corners, where a browser would lose the fade of the field at its foot', () => {

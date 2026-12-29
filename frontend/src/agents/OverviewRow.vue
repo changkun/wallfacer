@@ -5,16 +5,19 @@ import { RouterLink, type RouteLocationRaw } from 'vue-router';
 import LastRun from './LastRun.vue';
 import type { Run } from './usage';
 
-defineProps<{ /** Without an address, a press is told to the list. */ to?: RouteLocationRaw; name: string; run?: Run; title?: string; disabled?: boolean }>();
+defineProps<{ /** Without an address, a press is told to the list. */ to?: RouteLocationRaw; name: string; /** A word after the name, in grey. */ note?: string; run?: Run; title?: string; disabled?: boolean }>();
 const emit = defineEmits<{ open: [] }>();
 </script>
 
 <template>
   <li class="row clickable overview-row" :title="title">
-    <slot name="mark" />
     <span class="overview-row__words">
-      <RouterLink v-if="to" class="overview-row__name" :to="to">{{ name }}</RouterLink>
-      <button v-else type="button" class="overview-row__name" :disabled="disabled" @click="emit('open')">{{ name }}</button>
+      <span class="overview-row__what">
+        <slot name="mark" />
+        <RouterLink v-if="to" class="overview-row__name" :to="to">{{ name }}</RouterLink>
+        <button v-else type="button" class="overview-row__name" :disabled="disabled" @click="emit('open')">{{ name }}</button>
+        <span v-if="note" class="overview-row__note">{{ note }}</span>
+      </span>
       <span v-if="$slots.default" class="overview-row__about"><slot /></span>
     </span>
     <LastRun v-if="run" class="row-end" :run="run" />
@@ -29,20 +32,28 @@ const emit = defineEmits<{ open: [] }>();
 .overview-row__words {
   display: flex;
   flex: 1;
-  align-items: baseline;
-  gap: 2px 12px;
+  align-items: center;
+  gap: 0 12px;
+  min-width: 0;
+  font-size: var(--fs-base);
+}
+.overview-row__what {
+  display: flex;
+  flex: 0 0 var(--overview-name);
+  align-items: center;
+  gap: var(--gap-inline);
   min-width: 0;
 }
 .overview-row__name,
 .overview-row__about {
+  min-width: 0;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
 .overview-row__name {
-  flex: 0 0 190px;
   color: inherit;
-  font-size: var(--fs-base);
+  font-size: inherit;
   text-align: left;
   text-decoration: none;
 }
@@ -59,19 +70,32 @@ const emit = defineEmits<{ open: [] }>();
   outline: 2px solid var(--focus-ring);
   outline-offset: -2px;
 }
+.overview-row__note,
+.overview-row__about {
+  color: var(--ink-3);
+}
+.overview-row__note {
+  flex: none;
+}
 .overview-row__about {
   flex: 1;
-  color: var(--ink-3);
-  font-size: var(--fs-sm);
 }
 @media (max-width: 720px) {
   .overview-row__words {
     flex-direction: column;
     align-items: stretch;
+    padding-block: 6px;
     line-height: 1.35;
   }
-  .overview-row__name {
+  .overview-row__what {
     flex: none;
+  }
+  .overview-row__about {
+    white-space: normal;
+  }
+  /* Below the name, and not below its mark of 20px. */
+  .overview-row:has(.mark-tile) .overview-row__about {
+    padding-left: calc(20px + var(--gap-inline));
   }
 }
 </style>

@@ -35,7 +35,7 @@ Press **New** and choose the type at the top:
 
 A task starts at its time without the switch **Start** of the [automation](automation.md), and so do the tasks of a routine. If Wallfacer was not running then, the task starts up to twelve hours late. After that it stays in the backlog, and its card says so.
 
-Everything else of an event is a row under its title: **Repeat**, **Calendar**, **Reminder** and **Automation**. **+** adds a location or a description.
+Everything else of an event is a row under its title, or above it on a phone: **Repeat**, **Calendar**, **Reminder** and **Automation**. **+** beside the title adds a location or a description.
 
 What you add is shown on its day: the agenda goes on as far as that, and for a day that it does not reach the week opens.
 

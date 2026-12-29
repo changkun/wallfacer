@@ -36,7 +36,7 @@ const wrong = computed(() => {
 </script>
 
 <template>
-  <div class="row">
+  <div class="row" :class="{ 'row-stacks': wrong || waiting }">
     <span class="row-main">
       <template v-if="waiting">
         <span class="row-title" role="status">Browser opened</span>
@@ -54,7 +54,7 @@ const wrong = computed(() => {
       <template v-if="signingIn && is && !elsewhere">
         <button v-if="waiting" type="button" class="btn quiet" :disabled="signingIn.cancelling.busy()" aria-label="Cancel sign-in" @click="signingIn.cancelling.run()">Cancel</button>
         <button
-          v-else type="button" class="btn" :class="nobody ? 'ghost sm' : 'quiet'" :disabled="signingIn.starting.busy() || testing.busy()"
+          v-else type="button" class="btn quiet" :class="{ lead: nobody }" :disabled="signingIn.starting.busy() || testing.busy()"
           :aria-label="is.signed_in ? `Reconnect ${name}` : `Sign in with ${name}`" @click="signingIn.starting.run()"
         >{{ is.signed_in ? 'Reconnect' : 'Sign in' }}</button>
       </template>

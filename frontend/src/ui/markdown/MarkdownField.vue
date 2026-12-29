@@ -264,7 +264,7 @@ defineExpose({
       <ToolsButton :on="tools" @press="showTools" />
     </div>
     <FormatBar v-else-if="tools" class="md-field__tools" :on="formats" @use="use" />
-    <AppMenu v-if="(!bare || atFoot) && !plain" :items="more" label="Insert" icon="add" align="start" button-class="icon-btn md-field__add" @select="add" />
+    <AppMenu v-if="(!bare || atFoot) && !plain && more.length" :items="more" label="Insert" icon="add" align="start" button-class="icon-btn md-field__add" @select="add" />
     <div ref="host" class="md-field__text" :style="{ '--rows': rows }" @focusin="focused = true" @pointerdown="onPress" />
     <div class="md-field__under"><slot name="under" /></div>
     <div v-if="!plain && (!onTop || more.length || $slots.default)" class="prompt-box__bar">
@@ -281,7 +281,7 @@ defineExpose({
     <Teleport v-for="p in parts" :key="p.id" :to="hostOf(p.id)"><slot name="part" :id="p.id" /></Teleport>
     <Teleport to="body">
       <SuggestionList v-if="open" :id="listId" ref="suggestions" v-model:at="activeIndex" :items="items" :error="error" :style="place" @choose="menu.choose" />
-      <SelectionTools v-if="selecting && !tools" ref="over" :of="selected" :on="formats" @use="use" @focusout="onFocusout" />
+      <SelectionTools v-if="selecting && !tools && !plain" ref="over" :of="selected" :on="formats" @use="use" @focusout="onFocusout" />
     </Teleport>
   </div>
 </template>
