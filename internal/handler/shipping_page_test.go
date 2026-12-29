@@ -301,7 +301,7 @@ func TestShippingProposals_FollowTheRulesOfTheBranch(t *testing.T) {
 	f.queue = map[string]any{"id": "Q"}
 	f.connect("me") // forgets what GitHub said before
 	wantReply(t, f.do(http.MethodGet, "/shipping/proposals", ""), http.StatusOK,
-		`"shipping":{"land":"pull_auto","check":"","release":"none","command":""},"reasons":["queue"]`)
+		`"shipping":{"land":"pull_auto","release":"none","command":""},"reasons":["queue"]`)
 	for _, land := range []shipchoice.Land{shipchoice.LandPullAuto, shipchoice.LandPull} { // who merges is for the person to say
 		f.choose(t, shipchoice.Shipping{Land: land, Release: shipchoice.ReleaseNone})
 		wantReply(t, f.do(http.MethodGet, "/shipping/proposals", ""), http.StatusOK, `{"proposals":[]}`)

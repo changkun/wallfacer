@@ -278,7 +278,7 @@ type HookRun struct { // in Task.Hooks: the last run of each hook in each folder
 | `GET …/hooks`, `GET …/hooks/proposals` | For each repository the list that counts, where it is from, whether it is confirmed; what its files suggest |
 | `PUT …/hooks/trust` | `{folder, hash, answer}`; 409 when the file is another one by now |
 | `POST …/tasks/{id}/hooks` | `{moment}` or `{review: true}`: run it now. In place of `…/test` and `…/review` |
-| `GET …/tasks/{id}/hooks/{run}/output` | The output; follows while it runs |
+| `GET …/tasks/{id}/hooks/{run}/output` | The output, once the run has ended; from step 3 on it follows while it runs |
 | `GET …/tasks/{id}/evidence`, `…/evidence/{file}` | The list, and a picture |
 
 Runs of `released` belong to no task. The workspace keeps the last 50, and Shipping shows them at the release.
@@ -367,7 +367,7 @@ request.
 
 | Step | What | Needs |
 |---|---|---|
-| 1. The base | `internal/hooks`, `HookRun`, output files; commands at `landing` in place of `Check`; the section *Hooks* with this row | |
+| 1. The base (done) | `internal/hooks`, `HookRun`, output files; commands at `landing` in place of `Check`; the section *Hooks* with this row | |
 | 2. `made` | In place of `Prepare`; `Again`; copies that were put away; proposals | 1 |
 | 3. `done` | Commands and instructions, rounds, the message to the agent, *Checks* in the open task and on the card | 1 |
 | 4. Evidence | Template, folder and the way for Cursor, storage, *Requirements*, the field of the form | |

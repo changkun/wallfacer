@@ -16,7 +16,7 @@
 // The work of a task that was accepted stands in a line, and lands when no
 // earlier work is on its way into one of the same repositories. A landing commits
 // in every worktree, puts the branches onto the newest commits of their targets,
-// runs the check of the workspace, publishes, and moves the branches of this
+// runs the hooks of the workspace, publishes, and moves the branches of this
 // computer. Nothing is published before all repositories are ready.
 //
 // A landing waits for no agent and no person. What stops it leaves the line, to

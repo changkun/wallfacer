@@ -1573,6 +1573,51 @@ export interface HealthResponse {
   uptime_seconds: number;
 }
 
+/** Hook is a command that runs at a moment. */
+export interface Hook {
+  run: string;
+  /** Name is for the person. Without one a hook is called by its command. */
+  name?: string;
+  /**
+   * Within is the folder below the repository in which the command runs, with slashes, or
+   * empty.
+   */
+  within?: string;
+  /** Windows is the command there, where it is another one. */
+  windows?: string;
+  /** Minutes is how long the hook may take. 0 is the usual limit. */
+  minutes?: number;
+}
+
+/** Moment is a point in the life of a task at which hooks run. */
+export type HookMoment = 'landing';
+
+/** Outcome is how a run of a hook has ended. */
+export type HookOutcome = 'failed' | 'impossible' | 'passed' | 'stopped';
+
+/** HookRun is one run of a hook for a task. */
+export interface HookRun {
+  id: string;
+  /** what the hook was called at that time */
+  name: string;
+  moment: HookMoment;
+  /** what ran, see [hooks.Hook.Of] */
+  of: string;
+  folder: string;
+  /** Trees are the files that it ran on, as the tree of git, by folder. */
+  trees: Record<string, string>;
+  started: string;
+  ended?: string;
+  /** Outcome is empty while the hook runs. */
+  outcome?: HookOutcome;
+}
+
+/**
+ * Hooks are those of each moment, in the order in which they run. A moment with an empty list
+ * has been set, to nothing.
+ */
+export type Hooks = Record<string, Hook[]>;
+
 /** An Invitation is a link that lets one person join an organization. */
 export interface Invitation {
   id: string;
@@ -2247,7 +2292,7 @@ export interface OrganizationRules {
  */
 export interface OrganizationShipping {
   /** null while no owner has said it */
-  shipping: Shipping | null;
+  shipping: SuggestedShipping | null;
 }
 
 /**
@@ -3293,8 +3338,6 @@ export interface ShippedChange {
 /** Shipping is how the work in a repository gets to its users. */
 export interface Shipping {
   land: ShippingLand;
-  /** Check is a command that has to pass before work lands, or empty. */
-  check: string;
   release: ShippingWhen;
   /**
    * Command makes the release in place of wallfacer, and is empty where a plain
@@ -3405,6 +3448,8 @@ export interface ShippingProposal {
   folder: string;
   name: string;
   shipping: Shipping;
+  /** Check is a command to run before work lands, in addition to the hooks that are there. */
+  check?: string;
   reasons: ShippingReason[];
 }
 
@@ -3991,6 +4036,15 @@ export interface StoredCopy {
   here: boolean;
 }
 
+/** Suggested is what somebody proposes to others. */
+export interface SuggestedShipping extends Shipping {
+  /**
+   * Check is a command that has to pass before work lands, or empty. Whoever takes the
+   * proposal has it as a hook.
+   */
+  check: string;
+}
+
 /** summariesStarted says for which tasks a summary is being written. */
 export interface SummariesStarted {
   queued: number;
@@ -4041,6 +4095,8 @@ export interface Task {
    * that is in progress has those that work now among them.
    */
   steps?: StepRun[];
+  /** Hooks are the last run of each hook in each folder, the last one last, see [HookRun]. */
+  hooks?: HookRun[];
   /**
    * Conversations are, by the short name of an agent, where it goes on. SessionID is the one
    * of the agent that has changed the files last.
@@ -4863,6 +4919,13 @@ export interface Workspace {
    */
   shipping: Shipping;
   shipping_of: Record<string, Shipping>;
+  /**
+   * Hooks are what runs at the moments of a task in all repositories. HooksOf has the lists
+   * of those that differ, by folder: one that is there counts in place of the one of the
+   * workspace, also when it is empty.
+   */
+  hooks: Hooks;
+  hooks_of: Record<string, Hooks>;
   /** Recorded is whether each commit says who accepted the work. */
   recorded: boolean;
   /** LookAt names the files whose changes a person looks at before work lands. */

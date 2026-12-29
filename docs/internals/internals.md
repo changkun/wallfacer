@@ -11,20 +11,21 @@ Read the first two pages in order. After that, read the page of the part you wan
 3. [Task Lifecycle](task-lifecycle.md): the states of a task, what happens in a run, and what follows when it fails or the server stops.
 4. [Data and Storage](data-and-storage.md): what is stored about a task, in which files, how long, and how the files of an earlier version are converted.
 5. [Working Copies and Git](git-worktrees.md): how a task gets its own copy of the project, and how its work is committed and merged.
-6. [Preview](preview.md): how the app of a task is started, how its page is found, and what the page may do.
-7. [Shipping and GitHub](shipping.md): how work goes through pull requests and into releases, what the server asks GitHub, and how a task begins with an issue.
-8. [Agents, Workflows and Harnesses](agents.md): how an agent program is started and read, and how the agents of a workflow follow each other.
-9. [Automation](automation.md): what the server does with tasks by itself, and what makes it stop.
-10. [Schedule](schedule.md): the events of the person, the calendars they are read from, what is planned for them, and how a reminder reaches them.
-11. [Notes](notes.md): what was said, how an agent without tools writes it up, and what becomes of it.
-12. [Plan Mode](plan-mode.md): specs, how they become tasks and are compared with the result, and how the chat works.
-13. [Comments](comments.md): how a comment stays with its lines, which agent gets it, and how the answer comes back.
-14. [Workspaces and Configuration](workspaces-and-config.md): what a workspace is, and where settings, harness and prompts come from.
-15. [API and Transport](api-and-transport.md): what a request and an answer look like, how a client follows changes, and how a route is added.
-16. [Sign-in and Identity](auth-and-identity.md): the two servers of the program, who may use each, and what an account adds.
-17. [Boards of a Team](team-boards.md): who may see a board that a team shares, how a computer keeps in step with it, and how work changes hands.
-18. [Rules and the Record](rules.md): what an organization requires, where that is held, and who accepted what.
-19. [Sandbox Proxy Identity](service-identity.md): the proxy to the model providers for agents that run elsewhere.
+6. [Hooks](hooks.md): the commands that a person has set for the moments of a task, how one runs, and what follows when it does not pass.
+7. [Preview](preview.md): how the app of a task is started, how its page is found, and what the page may do.
+8. [Shipping and GitHub](shipping.md): how work goes through pull requests and into releases, what the server asks GitHub, and how a task begins with an issue.
+9. [Agents, Workflows and Harnesses](agents.md): how an agent program is started and read, and how the agents of a workflow follow each other.
+10. [Automation](automation.md): what the server does with tasks by itself, and what makes it stop.
+11. [Schedule](schedule.md): the events of the person, the calendars they are read from, what is planned for them, and how a reminder reaches them.
+12. [Notes](notes.md): what was said, how an agent without tools writes it up, and what becomes of it.
+13. [Plan Mode](plan-mode.md): specs, how they become tasks and are compared with the result, and how the chat works.
+14. [Comments](comments.md): how a comment stays with its lines, which agent gets it, and how the answer comes back.
+15. [Workspaces and Configuration](workspaces-and-config.md): what a workspace is, and where settings, harness and prompts come from.
+16. [API and Transport](api-and-transport.md): what a request and an answer look like, how a client follows changes, and how a route is added.
+17. [Sign-in and Identity](auth-and-identity.md): the two servers of the program, who may use each, and what an account adds.
+18. [Boards of a Team](team-boards.md): who may see a board that a team shares, how a computer keeps in step with it, and how work changes hands.
+19. [Rules and the Record](rules.md): what an organization requires, where that is held, and who accepted what.
+20. [Sandbox Proxy Identity](service-identity.md): the proxy to the model providers for agents that run elsewhere.
 
 ## Keeping These Pages True
 

@@ -131,14 +131,14 @@ func (s Server) Account(ctx context.Context, token string) (account joining.Acco
 
 // Shipping returns how the organization ships that the computer with a token has joined,
 // and false when nobody proposes it anything.
-func (s Server) Shipping(ctx context.Context, token string) (shipchoice.Shipping, bool, error) {
+func (s Server) Shipping(ctx context.Context, token string) (shipchoice.Suggested, bool, error) {
 	var answer shipchoice.OfOrganization
 	err := s.Send(ctx, http.MethodGet, "/api/edge/shipping", token, nil, &answer)
 	if errors.Is(err, ErrNoSignIn) {
 		err = nil // a server from before there was such a proposal
 	}
 	if err != nil || answer.Shipping == nil {
-		return shipchoice.Shipping{}, false, err
+		return shipchoice.Suggested{}, false, err
 	}
 	// Whoever wrote to the server need not have asked it, so it is looked at here again.
 	proposal, err := answer.Shipping.Proposal()

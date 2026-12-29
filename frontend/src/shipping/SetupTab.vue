@@ -7,7 +7,7 @@ import { useAction } from '../ui/action';
 import AppIcon from '../ui/AppIcon.vue';
 import LogoMark from '../ui/LogoMark.vue';
 import SettingsCard from '../ui/SettingsCard.vue';
-import type { Offer, Patch } from './choices';
+import type { changeOf, Offer, Patch } from './choices';
 import { PROBLEM, type Repository } from './facts';
 import WorkspaceShipping from './WorkspaceShipping.vue';
 
@@ -18,7 +18,7 @@ const draft = defineModel<Patch | null>('draft', { required: true });
 const open = useOpenWorkspaceStore();
 const workspaces = useWorkspacesStore();
 const workspace = computed(() => open.state?.workspace);
-const saving = useAction((patch: Patch) => workspaces.update(open.id, patch), { failed: 'The change was not saved.' });
+const saving = useAction((change: ReturnType<typeof changeOf>) => workspaces.update(open.id, change), { failed: 'The change was not saved.' });
 
 const onGitHub = computed(() => props.repositories.filter((r) => r.url));
 const problem = computed(() => onGitHub.value.find((r) => r.problem && r.problem !== 'not_read')?.problem);

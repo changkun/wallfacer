@@ -69,13 +69,11 @@ const AutoSubmitInterval = 30 * time.Second
 // FetchErrorGracePeriod is how long after a fetch error before retrying.
 const FetchErrorGracePeriod = 5 * time.Minute
 
-// The limits on the time that one step of a landing takes. Others wait for it.
-const (
-	LandingStepTimeout  = 10 * time.Minute
-	LandingCheckTimeout = 30 * time.Minute
-)
+// LandingStepTimeout is the limit on the time that one step of a landing takes, because
+// others wait for it. A hook has a limit of its own.
+const LandingStepTimeout = 10 * time.Minute
 
-// LandingOutputLimit is how much an agent is told of what a failed check printed,
+// LandingOutputLimit is how much an agent is told of what a failed hook printed,
 // in bytes from its end.
 const LandingOutputLimit = 8 << 10
 

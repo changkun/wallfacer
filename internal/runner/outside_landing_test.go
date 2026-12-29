@@ -11,6 +11,7 @@ import (
 	"strings"
 	"testing"
 
+	"latere.ai/x/wallfacer/internal/hooks"
 	"latere.ai/x/wallfacer/internal/runner"
 	"latere.ai/x/wallfacer/internal/shipping/shipchoice"
 	"latere.ai/x/wallfacer/internal/store"
@@ -67,17 +68,38 @@ func serverIn(t *testing.T, dir string, rules []rule, configure ...func(*runner.
 func (b *bench) choose(s shipchoice.Shipping) {
 	b.t.Helper()
 	s.Release = shipchoice.ReleaseNone
+	b.set(func(w *workspace.Workspace) { w.Shipping = s })
+}
+
+// atLanding has hooks run before the work of the workspace lands.
+func (b *bench) atLanding(list ...hooks.Hook) {
+	b.t.Helper()
+	b.set(func(w *workspace.Workspace) { w.Hooks = hooks.Hooks{hooks.Landing: list} })
+}
+
+// checked is atLanding with one command.
+func (b *bench) checked(command string) *bench {
+	b.t.Helper()
+	b.atLanding(hooks.Hook{Run: command})
+	return b
+}
+
+func (b *bench) set(change func(*workspace.Workspace)) {
+	b.t.Helper()
 	mgr := b.cfg.WorkspaceManager
 	all, err := mgr.ListWorkspaces(nil)
 	if err == nil {
-		_, err = mgr.Update(all[0].ID, func(w *workspace.Workspace) error { w.Shipping = s; return nil })
+		_, err = mgr.Update(all[0].ID, func(w *workspace.Workspace) error { change(w); return nil })
 	}
 	if err != nil {
 		b.t.Fatal(err)
 	}
 }
 
-var push = shipchoice.Shipping{Land: shipchoice.LandPush}
+var (
+	here = shipchoice.Shipping{Land: shipchoice.LandHere}
+	push = shipchoice.Shipping{Land: shipchoice.LandPush}
+)
 
 // hold keeps work from landing in a repository until release.
 func (b *bench) hold(repo string) (release func()) {
@@ -295,7 +317,7 @@ func TestLine_TakingATaskOut(t *testing.T) {
 func TestLine_HoldingARepository(t *testing.T) {
 	t.Parallel()
 	repo, dir := runner.NewRepo(t), t.TempDir()
-	b := ships(t, shipchoice.Shipping{Land: shipchoice.LandHere, Check: testrepo.Command(t, repo, waitFor(dir))}, nil, repo)
+	b := ships(t, here, nil, repo).checked(testrepo.Command(t, repo, waitFor(dir)))
 	first, wt := b.addWorktreeTask(store.TaskStatusWaiting)
 	second, wt2 := b.addWorktreeTask(store.TaskStatusWaiting)
 	commit(t, wt, "first.txt", "work")
@@ -481,15 +503,15 @@ func TestLine_LostWork(t *testing.T) {
 	}
 }
 
-// TestLine_TheCheck checks the command of the workspace: it runs on the work on top
+// TestLine_TheCheck checks a hook of the workspace: it runs on the work on top
 // of what came in, what it leaves behind is no part of the work, and nothing lands
 // that does not pass. The agent is told what the command said.
 func TestLine_TheCheck(t *testing.T) {
 	t.Parallel()
 	repo := runner.NewRepo(t)
 	check := testrepo.Command(t, repo, "echo x > made.txt; echo changed > README.md; test -e other.txt && test -e fixed.txt || { echo 'fixed.txt is missing'; exit 1; }")
-	b := ships(t, shipchoice.Shipping{Land: shipchoice.LandHere, Check: check},
-		taskRules(reply{Files: map[string]string{"fixed.txt": "yes"}, Git: [][]string{{"add", "fixed.txt"}, {"commit", "-m", "fix it"}}, Stdout: says("fixed").Stdout}), repo)
+	b := ships(t, here,
+		taskRules(reply{Files: map[string]string{"fixed.txt": "yes"}, Git: [][]string{{"add", "fixed.txt"}, {"commit", "-m", "fix it"}}, Stdout: says("fixed").Stdout}), repo).checked(check)
 	task, wt := b.addWorktreeTask(store.TaskStatusWaiting)
 	commit(t, wt, "work.txt", "edit")
 	commit(t, repo, "other.txt", "meanwhile")
@@ -510,8 +532,8 @@ func TestLine_TheCheck(t *testing.T) {
 func TestLine_ACheckThatNeverPasses(t *testing.T) {
 	t.Parallel()
 	repo := runner.NewRepo(t)
-	b := ships(t, shipchoice.Shipping{Land: shipchoice.LandHere, Check: testrepo.Command(t, repo, "echo 'fixed.txt is missing'; exit 1")},
-		taskRules(says("no idea"), says("no idea"), says("no idea")), repo)
+	b := ships(t, here, taskRules(says("no idea"), says("no idea"), says("no idea")), repo).
+		checked(testrepo.Command(t, repo, "echo 'fixed.txt is missing'; exit 1"))
 	got := b.land(b.addWork("work.txt", "edit"))
 	wantStop(t, got, store.ProblemCheck, "The agent tried 3 times.")
 	if said := strings.TrimSpace(got.Landing.Stop.Detail); said != "fixed.txt is missing" {
@@ -567,7 +589,7 @@ func TestLine_ATestIsOlderThanWhatCameIn(t *testing.T) {
 func TestLine_ACheckThatCannotRun(t *testing.T) {
 	t.Parallel()
 	repo := runner.NewRepo(t)
-	b := ships(t, shipchoice.Shipping{Land: shipchoice.LandHere, Check: testrepo.Command(t, repo, "no-such-program-here")}, nil, repo)
+	b := ships(t, here, nil, repo).checked(testrepo.Command(t, repo, "no-such-program-here"))
 	task, wt := b.addWorktreeTask(store.TaskStatusWaiting)
 	commit(t, wt, "work.txt", "edit")
 	wantStop(t, b.land(task), store.ProblemCheck, "did not finish")

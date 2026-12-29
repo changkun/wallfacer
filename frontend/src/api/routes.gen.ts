@@ -65,6 +65,7 @@ import type {
   Graph,
   HarnessID,
   HealthResponse,
+  Hooks,
   Invitation,
   IssueList,
   IssueText,
@@ -148,6 +149,7 @@ import type {
   StatsResponse,
   StatusAnswer,
   Storage,
+  SuggestedShipping,
   SummariesStarted,
   SystemPrompt,
   Task,
@@ -256,9 +258,12 @@ export interface Routes {
       max_parallel?: unknown;
       max_test_parallel?: unknown;
       max_turns_alone?: unknown;
-      /** ShippingOf replaces the choices of all repositories that differ. */
+      /** ShippingOf replaces the choices of all repositories that differ, and so does HooksOf. */
       shipping?: Shipping | null;
       shipping_of?: Record<string, Shipping>;
+      /** of all moments */
+      hooks?: Hooks;
+      hooks_of?: Record<string, Hooks>;
       recorded?: boolean | null;
       /** all of them */
       look_at?: Paths;
@@ -2243,7 +2248,7 @@ export interface Routes {
   'PUT /api/o/{org}/shipping': {
     body: {
       /** null while no owner has said it */
-      shipping?: Shipping | null;
+      shipping?: SuggestedShipping | null;
     };
     answer: null;
   };
@@ -2278,6 +2283,7 @@ export type OtherRoute = never
   | 'GET /tasks/stream'
   | 'GET /tasks/{id}/logs'
   | 'GET /tasks/{id}/outputs/{filename}'
+  | 'GET /tasks/{id}/hooks/{run}/output'
   | 'GET /explorer/stream'
   | 'GET /explorer/file/stream'
   | 'GET /login'

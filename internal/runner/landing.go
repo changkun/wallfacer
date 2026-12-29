@@ -9,7 +9,6 @@ import (
 	"errors"
 	"fmt"
 	"maps"
-	"os/exec"
 	"path/filepath"
 	"slices"
 	"strings"
@@ -18,12 +17,12 @@ import (
 	"latere.ai/x/pkg/cmdexec"
 
 	"latere.ai/x/wallfacer/internal/constants"
+	"latere.ai/x/wallfacer/internal/hooks"
 	"latere.ai/x/wallfacer/internal/logger"
 	"latere.ai/x/wallfacer/internal/pkg/foldercopy"
 	"latere.ai/x/wallfacer/internal/pkg/gitbranch"
 	"latere.ai/x/wallfacer/internal/pkg/gitpatch"
 	"latere.ai/x/wallfacer/internal/pkg/gitremote"
-	"latere.ai/x/wallfacer/internal/pkg/shell"
 	"latere.ai/x/wallfacer/internal/prompts"
 	"latere.ai/x/wallfacer/internal/shipping/shipchoice"
 	"latere.ai/x/wallfacer/internal/store"
@@ -373,10 +372,11 @@ func (l *landing) bring(task *store.Task, parts []*part) error {
 		return err
 	}
 	for _, p := range parts {
-		if line := l.shipping(p).Check; line != "" && !p.empty && !p.published {
-			if err := l.step(store.StepCheck, constants.LandingCheckTimeout, func(ctx context.Context) error {
-				return l.runCheck(ctx, p, line)
-			}); err != nil {
+		if p.empty || p.published {
+			continue
+		}
+		for _, hook := range l.hooks(p) {
+			if err := l.step(store.StepCheck, hook.Limit(), func(ctx context.Context) error { return l.runHook(ctx, p, hook) }); err != nil {
 				return err
 			}
 		}
@@ -405,6 +405,21 @@ func (l *landing) bring(task *store.Task, parts []*part) error {
 }
 
 func (l *landing) shipping(p *part) shipchoice.Shipping { return l.r.shippingFor(l.home, p.folder) }
+
+// hooks returns what runs before the work of a part is published.
+func (l *landing) hooks(p *part) []hooks.Hook {
+	return l.r.choicesOf(l.home).HooksAt(p.folder, hooks.Landing)
+}
+
+// commands returns the commands of the hooks of a part. Nothing is published before they
+// have passed.
+func (l *landing) commands(p *part) []string {
+	var lines []string
+	for _, hook := range l.hooks(p) {
+		lines = append(lines, hook.Line())
+	}
+	return lines
+}
 
 // way returns how the work of a part gets to others.
 func (l *landing) way(p *part) shipchoice.Land {
@@ -635,39 +650,42 @@ func (l *landing) compareCopy(ctx context.Context, p *part) error {
 	}
 }
 
-// runCheck runs the command of the workspace on exactly what will be published.
-func (l *landing) runCheck(ctx context.Context, p *part, line string) error {
-	output, err := shell.Run(ctx, p.worktree, line)
-	// All of the work is committed, so what the command has left is not part of it.
-	if dropErr := dropChanges(context.WithoutCancel(ctx), p.worktree, p.tip); dropErr != nil {
-		return errors.Join(err, dropErr)
+// runHook runs a hook on exactly what will be published.
+func (l *landing) runHook(ctx context.Context, p *part, hook hooks.Hook) error {
+	base := p.base
+	if p.plain {
+		var err error
+		if base, err = foldercopy.FirstCommit(p.worktree); err != nil {
+			return err
+		}
 	}
-	if err == nil || l.ctx.Err() != nil {
+	end, err := l.taskRecord.runHook(ctx, hook, hooks.Work{
+		Task: l.id.String(), Moment: hooks.Landing, Folder: p.folder, Copy: p.worktree, Base: base, Commit: p.tip,
+	})
+	// All of the work is committed, so what the command has left is not part of it.
+	if err := errors.Join(err, dropChanges(context.WithoutCancel(ctx), p.worktree, p.tip)); err != nil {
 		return err
 	}
-	if ctx.Err() != nil || cannotRun(err) {
-		return forPerson(store.ProblemCheck, err, "The check `%s` did not finish in %s.", line, p.name())
+	line := hook.Line()
+	switch end.how {
+	case hooks.Passed:
+		return nil
+	case hooks.Stopped:
+		return end.err
+	case hooks.Impossible:
+		return forPerson(store.ProblemCheck, end.err, "The check `%s` did not finish in %s.", line, p.name())
 	}
 	onto := p.name()
 	if !p.plain {
 		onto = p.target + " of " + p.name()
 	}
-	said := lastPart(output, constants.LandingOutputLimit)
 	return &toAgent{
 		From: store.Sender{Kind: store.FromWallfacer}, About: store.AboutCheck,
-		Text: fmt.Sprintf("Your work was accepted and put onto %s, and `%s` fails on the result (%v). Find out why, and change your work so that it passes. "+
-			"You can run the command yourself. It ended with:\n\n```\n%s\n```", onto, line, err, said),
+		Text: fmt.Sprintf("Your work was accepted and put onto %s, and `%s` fails on the result (%v). Find out why, and change your work so that it passes. %s",
+			onto, line, end.err, l.r.folderOf(l.id).howToRepeat(hook, end.output)),
 		note:   fmt.Sprintf("`%s` fails with the work on %s.", line, onto),
-		detail: said,
+		detail: lastPart(end.output, constants.LandingOutputLimit),
 	}
-}
-
-// cannotRun reports whether a command line failed without having run, because
-// there is no such program. On Windows cmd ends the same way as a check that fails, so
-// there the agent is told what it said.
-func cannotRun(err error) bool {
-	exit, ok := errors.AsType[*exec.ExitError](err)
-	return !ok || exit.ExitCode() == 126 || exit.ExitCode() == 127
 }
 
 // lastPart returns the end of a text, from the beginning of a line.

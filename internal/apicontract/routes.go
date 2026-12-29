@@ -1239,6 +1239,11 @@ var Routes = []Route{
 		KeyInURL:    true,
 	},
 	{
+		Method: http.MethodGet, Pattern: InWorkspace + "/tasks/{id}/hooks/{run}/output", Name: "ServeHookOutput",
+		Description: "What a run of a hook has printed, as text, once it has ended.",
+		Tags:        []string{"tasks"},
+	},
+	{
 		Method: http.MethodGet, Pattern: InWorkspace + "/tasks/{id}/turn-usage", Name: "GetTurnUsage",
 		Description: "Per-turn token usage breakdown for a task.",
 		Tags:        []string{"tasks"},
