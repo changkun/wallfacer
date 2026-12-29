@@ -94,7 +94,7 @@ label:has(> :is([type='checkbox'], [type='radio'])) {
   color: var(--bg);
   font-size: var(--fs-base);
   font-weight: var(--fw-medium);
-  line-height: 18px;
+  line-height: calc(var(--fs-base) + 4px);
   text-decoration: none;
   white-space: nowrap;
   cursor: pointer;
@@ -545,7 +545,7 @@ label:has(> :is([type='checkbox'], [type='radio'])) {
   color: var(--ink);
   font: inherit;
   font-size: var(--fs-base);
-  line-height: 18px;
+  line-height: calc(var(--fs-base) + 4px);
   outline: none;
   transition:
     border-color var(--dur-hover),

@@ -84,15 +84,16 @@ const inLine = computed(() => size.width >= places.value.length * NARROWEST);
 }
 /* One below the other, a short line joins their marks. */
 .relay:not(.relay--line) > .relay__place + .relay__place {
-  margin-top: 9px;
+  --step: max(9px, var(--touch) - 24px); /* each has a link */
+  margin-top: var(--step);
 }
 .relay:not(.relay--line) > .relay__place + .relay__place::before {
   content: '';
   position: absolute;
-  top: -7px;
+  top: calc(2px - var(--step));
   left: 11.5px;
   width: 1px;
-  height: 6px;
+  height: calc(var(--step) - 3px);
   background: var(--ink-4);
 }
 .relay__holder {

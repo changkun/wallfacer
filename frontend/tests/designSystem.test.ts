@@ -329,6 +329,8 @@ describe('what a component may set by itself', () => {
     const low = pressed.filter(([file, on]) =>
       !blocksOf(read(`src/${file}.vue`).split('<style scoped>')[1]!).some((r) => r.on === on && /(min-height|padding): [^;]*var\(--touch\)/.test(r.does)));
     expect(low).toEqual([]);
+    // The names under each other in a workflow are links too.
+    expect(blocksOf(read('src/agents/Relay.vue').split('<style scoped>')[1]!).find((r) => r.on === '.relay:not(.relay--line) > .relay__place + .relay__place')!.does).toContain('var(--touch)');
     // The rows of lists and menus have one look, with the height of a control.
     expect(blocksOf(read('src/styles/primitives.css')).find((r) => r.on === '.list-row')!.does).toContain('min-height: var(--h-control)');
   });
@@ -369,6 +371,15 @@ describe('what a component may set by itself', () => {
         .map(({ on }) => `${file.split('/').at(-1)} ${on}`);
     });
     expect(own).toEqual(['WorkspaceBranches.vue .branches--folded .btn.branch-offer']); // a mark over its word, in the folded rail
+  });
+
+  // What hides its overflow cuts off the part of a "g" that is below a line as high as the letters.
+  it('a line grows with the letters of a phone', () => {
+    const [wide, phone] = read('src/styles/tokens.css').split('@media (max-width: 860px) {') as [string, string];
+    const sizeOf = (css: string, name: string) => Number(new RegExp(`${name}: (\\d+)px`).exec(css)![1]);
+    for (const css of [wide, phone]) expect(sizeOf(css, '--head-line')).toBeGreaterThanOrEqual(1.2 * sizeOf(css, '--fs-lg'));
+    const looks = blocksOf(read('src/styles/primitives.css'));
+    for (const on of ['.btn', '.field']) expect(looks.some((r) => r.on === on && r.does.includes('line-height: calc(var(--fs-base) + 4px)'))).toBe(true);
   });
 
   it('the number at a page of the folded sidebar ends with its entry, however long it is', () => {
