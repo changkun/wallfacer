@@ -19,7 +19,7 @@ import { releases } from './answer';
 import type { Repository } from './facts';
 import { NONE_FOUND, ONLY, type Change } from './record';
 
-const props = defineProps<{ repository: Repository }>();
+const props = defineProps<{ repository: Repository; /** Its name, when it is one of several parts. */ heading?: string }>();
 const now = useNow();
 const only = ref<RecordOnly | ''>('');
 
@@ -57,6 +57,7 @@ const recorded = computed(() => open.state?.workspace.recorded ?? true);
 
 <template>
   <div class="activity__head">
+    <h2 v-if="heading">{{ heading }}</h2>
     <button v-if="!recorded" type="button" class="btn quiet at-edge" @click="record">{{ RECORD }}</button>
     <AppSelect v-model="only" class="activity__only" small aria-label="Changes" :options="ONLY" />
   </div>
@@ -82,6 +83,11 @@ const recorded = computed(() => open.state?.workspace.recorded ?? true);
   margin-bottom: 10px;
   color: var(--ink-3);
   font-size: var(--fs-base);
+}
+.activity__head h2 {
+  margin: 0;
+  font-size: var(--fs-sm);
+  font-weight: var(--fw-medium);
 }
 .activity__only {
   margin-left: auto;

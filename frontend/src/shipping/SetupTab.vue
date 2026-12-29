@@ -33,7 +33,7 @@ const problem = computed(() => onGitHub.value.find((r) => r.problem && r.problem
       <div class="row-end"><RouterLink class="btn quiet" :class="{ lead: problem }" to="/settings?tab=github">{{ problem === 'not_connected' || problem === 'connection_ended' ? 'Connect…' : 'Settings' }}</RouterLink></div>
     </div>
     <div class="row">
-      <AppIcon class="setup__errors" name="warning" :size="20" />
+      <AppIcon name="bug" :size="20" />
       <div class="row-main"><span class="row-title">Error sources</span></div>
       <div class="row-end"><button type="button" class="btn quiet" @click="$emit('sources')">{{ sources ? 'Sources…' : 'Set up…' }}</button></div>
     </div>
@@ -43,8 +43,5 @@ const problem = computed(() => onGitHub.value.find((r) => r.problem && r.problem
 <style scoped>
 .setup__connections {
   margin-top: 28px;
-}
-.setup__errors {
-  color: var(--hue-5);
 }
 </style>

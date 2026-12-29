@@ -1,6 +1,7 @@
 import { expect, test, vi } from 'vitest';
 import { alerts, aWorkspace, control, field, fill, press, Refusal, settle, textIn, textsIn, wordsOf } from '../../tests/page';
 import type { CheckState, CommitCourse, ShippingChanges } from '../api/types.gen';
+import type { Coming } from './facts';
 import { aChange, aPage, aPull, aRepository, commit, minutesAgo, openShipping as open, work } from '../../tests/shipping';
 import { aTask } from '../../tests/task';
 import { useTaskStore } from '../stores/tasks';
@@ -85,9 +86,25 @@ test('the heading fits what there is to release', async () => {
   expect(await shown({ releasable: '' })).toEqual(['6 commits since v0.7.0', 'No commit after v0.7.0 has passed its checks.']);
   // Without releases there is nothing to press, and only what is new.
   expect(await shown({ ...plain, course: { bars: [], kinds: [{ name: 'fix', commits: 3 }, { name: '', commits: 9 }] } })).toEqual(['12 commits on main in 30 days']);
-  expect(tabs()).toEqual(['Commits', 'Activity', 'Setup']);
+  expect(tabs()).toEqual(['Activity', 'Setup']);
   expect(() => control('Release…')).toThrow();
   expect(await shown({ ...plain, course: NONE })).toEqual(['Nothing new on main in 30 days']);
+});
+
+test('without releases, what comes onto the branch stands above what is on it', async () => {
+  const record = { changes: [{ commit: commit(3), title: 'New logo', author: 'Kim Lee', at: minutesAgo(5), commits: 1, pull: 0, release: '', entries: [] }], next: '' };
+  const none = { by_tag: false, releases: [], next: [], problem: 'not_connected' as const, course: { bars: [], kinds: [{ name: 'fix', commits: 3 }] } };
+  const shown = async (coming: Coming[]) => {
+    document.body.innerHTML = '';
+    await open(aPage({ repositories: [aRepository(none)], coming }), { 'GET /shipping/record': record });
+    return [...document.querySelectorAll('main h2')].map(wordsOf);
+  };
+  expect(await shown([work('Quote in a reply')])).toEqual(['On the way', 'Commits']);
+  expect(control('Connect…')).toBeTruthy();
+  expect(document.querySelector('[aria-label^="Commits over time"]')).not.toBeNull();
+  expect(control('New logo')).toBeTruthy();
+  // One list alone needs no name.
+  expect(await shown([])).toEqual([]);
 });
 
 test('the number is the true one, and the commits beyond the page are loaded in parts', async () => {
