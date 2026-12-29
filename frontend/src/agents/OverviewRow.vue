@@ -1,19 +1,21 @@
 <script setup lang="ts">
-// An agent or a workflow in the list of them: its mark, its name, what is said of it, and how
-// its last run ended. A press anywhere opens it.
-import type { RouteLocationRaw } from 'vue-router';
+// An agent, a workflow or what one can begin with, in a list of them: its mark, its name, what
+// is said of it, and how its last run ended. A press anywhere opens it.
+import { RouterLink, type RouteLocationRaw } from 'vue-router';
 import LastRun from './LastRun.vue';
 import type { Run } from './usage';
 
-defineProps<{ to: RouteLocationRaw; name: string; run?: Run; title?: string }>();
+defineProps<{ /** Without an address, a press is told to the list. */ to?: RouteLocationRaw; name: string; run?: Run; title?: string; disabled?: boolean }>();
+const emit = defineEmits<{ open: [] }>();
 </script>
 
 <template>
   <li class="row clickable overview-row" :title="title">
     <slot name="mark" />
     <span class="overview-row__words">
-      <RouterLink class="overview-row__name" :to="to">{{ name }}</RouterLink>
-      <span class="overview-row__about"><slot /></span>
+      <RouterLink v-if="to" class="overview-row__name" :to="to">{{ name }}</RouterLink>
+      <button v-else type="button" class="overview-row__name" :disabled="disabled" @click="emit('open')">{{ name }}</button>
+      <span v-if="$slots.default" class="overview-row__about"><slot /></span>
     </span>
     <LastRun v-if="run" class="row-end" :run="run" />
   </li>
@@ -40,6 +42,8 @@ defineProps<{ to: RouteLocationRaw; name: string; run?: Run; title?: string }>()
 .overview-row__name {
   flex: 0 0 190px;
   color: inherit;
+  font-size: var(--fs-base);
+  text-align: left;
   text-decoration: none;
 }
 /* The link covers the row, so it is pressed anywhere. */
