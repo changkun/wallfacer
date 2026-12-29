@@ -53,6 +53,7 @@ async function onKey(e: KeyboardEvent, id: string) {
 
 <style scoped>
 .editor-tabs {
+  flex: 1; /* the width of a tab is a part of it */
   display: flex;
   align-items: center;
   gap: 2px;
