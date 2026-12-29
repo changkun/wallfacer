@@ -14,9 +14,9 @@ import (
 const (
 	// fetchEvery is how old the answer of a remote is at most while somebody looks at the console.
 	fetchEvery = 3 * time.Minute
-	// fetchAtLeast is the longest time that a remote is left alone which did not answer, or which lets
+	// longestPause is the longest time that a remote is left alone which did not answer, or which lets
 	// nobody in. The time doubles with each failure, because the next one is likely to be the same.
-	fetchAtLeast = 48 * time.Minute
+	longestPause = 48 * time.Minute
 	// fetchLook is how often it is looked for a folder whose turn has come.
 	fetchLook = 30 * time.Second
 )
@@ -74,7 +74,7 @@ func (u *upstreams) fetch(ctx context.Context, folder string) {
 	after := fetchEvery
 	if err != nil {
 		logger.Git.Debug("the remote of a folder could not be asked for new commits", "folder", folder, "error", err)
-		after = min(max(2*last.after, fetchEvery), fetchAtLeast)
+		after = min(max(2*last.after, fetchEvery), longestPause)
 	}
 	u.next[folder] = fetchTime{at: time.Now().Add(after), after: after}
 }
