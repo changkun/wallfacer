@@ -12,5 +12,5 @@ const WHOLE_DAY = [[-540, 'On the day at 9 AM'], [360, 'The day before at 6 PM']
 export const usualReminder = (allDay: boolean) => (allDay ? -540 : 10);
 
 export function reminders(allDay: boolean) {
-  return [{ value: NO_REMINDER, label: 'No reminder' }, ...(allDay ? WHOLE_DAY : TIMED).map(([value, label]) => ({ value: value as number, label }))];
+  return [{ value: NO_REMINDER, label: 'None' }, ...(allDay ? WHOLE_DAY : TIMED).map(([value, label]) => ({ value: value as number, label }))];
 }

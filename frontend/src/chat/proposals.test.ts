@@ -89,7 +89,7 @@ describe('a proposed task', () => {
 
   it('can wait on the board', async () => {
     const { server } = await open({ 'POST /tasks': made() });
-    await press('Add to board');
+    await press('Add');
     expect(row().textContent).toContain('Backlog');
     expect(server.sent('POST /tasks')).toEqual([expect.not.objectContaining({ start: true })]);
   });

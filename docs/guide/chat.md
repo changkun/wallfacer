@@ -16,7 +16,7 @@ Without an account that is ready there is a button instead that leads to the set
 
 ## Chats
 
-**New chat** begins one. It is made with its first message, so an unused one leaves nothing behind. A chat gets its name from what you asked. Its name is in the bar over the page; **Rename** and **Archive** are in the menu at the right of the bar and on the row in the list, and **Delete all messages** is in the menu.
+**New** begins one. It is made with its first message, so an unused one leaves nothing behind. A chat gets its name from what you asked. Its name is in the bar over the page; **Rename** and **Archive** are in the menu at the right of the bar and on the row in the list, and **Clear**, which deletes all messages, is in the menu.
 
 The list is ordered by the last message. A turning ring marks the chat in which the agent is answering, a dot one with an answer you have not seen. Archived chats are at the foot of the list, where they can be restored or deleted. Drag the edge of the list to change its width. On a narrow screen the list and the chat take turns; the arrow at the top left leads back to the list.
 
@@ -66,7 +66,7 @@ When something should be changed, the agent can propose tasks. Each is a line be
 
 - A press on the line shows what the agent of the task will be told.
 - **Start** makes the task and starts it. The agent works in a copy of your project, and you look at the result before it is merged, as with every [task](board.md).
-- **Add to board** puts it into the backlog.
+- **Add** puts it into the backlog.
 
 After that the line shows the state of the task, and a press opens it. The side of the task names the chat it comes from. When you go on with the chat, the agent knows what became of its tasks and can look at their changes.
 
@@ -122,13 +122,13 @@ The agent answers one message at a time in a workspace. A message that you send 
 
 If a message cannot be answered when its turn comes, for example because the task it is about was started meanwhile, it stays above the field with the reason, and the ones after it in this chat wait until you cancel or change it.
 
-If the agent cannot start or ends with an error, the chat shows the reason. **Try again** sends your last message once more, with the model that is chosen now.
+If the agent cannot start or ends with an error, the chat shows the reason. **Retry** sends your last message once more, with the model that is chosen now.
 
 Each workspace has an agent of its own. An answer goes on while you look at another workspace, and so do the messages that wait there.
 
 ## Taking a change back
 
-An answer that has changed specs, or the prompt of a task, has the button **Undo changes**. The last change of a chat can be undone first, then the one before it. For specs this makes a new commit that reverts the first one, so both stay in the history. If your own edits are in the way they are put into the git stash, and the notice says so.
+An answer that has changed specs, or the prompt of a task, has the button **Undo**. The last change of a chat can be undone first, then the one before it. For specs this makes a new commit that reverts the first one, so both stay in the history. If your own edits are in the way they are put into the git stash, and the notice says so.
 
 ## Costs
 
