@@ -10,48 +10,63 @@ committed: the commit log already holds that.
 
 ## Unreleased
 
-Wallfacer now works for a team. Several people share **one board**, each with agents on a
-computer of their own, and an organization can say what it requires of the work. You choose
-a **model** and no longer a program, and one account is enough, whichever it is. You can try
-a change in a **preview** before you merge it, write **comments** that an agent answers,
-review pull requests of others, begin a task with an issue on GitHub or in Linear, and see
-what is wrong **in production**. A workspace can have **projects**, and every screen says less.
+Wallfacer now works for a team as well as for one person, and shows more of what an agent did
+before you merge it.
 
-Before you update:
+- **Teams.** Several people share one board, each with agents on a computer of their own. An
+  organization can set rules for the work.
+- **Models.** You choose a model instead of a harness. One account is enough, whichever it is.
+- **Checks.** An agent shows how it checked each requirement, your own commands run before a
+  merge, and a preview starts the app of a task.
+- **Comments.** Write on lines of a spec, of code or of a change, and an agent answers each
+  comment.
+- **Shipping.** Begin a task with an issue from GitHub or Linear, review pull requests of
+  others, and see the errors of the released app.
+- **On a phone.** Open your board on a phone, and get notifications in Slack.
 
-- **Stop Wallfacer.** This version converts what earlier ones have stored, once, when you start
-  it for the first time. An earlier one that still runs would write its old form over it. The
-  files that change are kept as they were; see "The first start after this update".
-- **No limit stops a task any more.** If you relied on one to keep costs down, read "Budgets in
-  place of limits" first: automation and routines go on without it.
-- If you had chosen the program or the model for your agents, look at **Settings › Models**
-  after the start; see "Models".
-- If you pressed **Sign in** for Claude or OpenAI in the settings of an earlier
-  version, sign in once more under **Settings › Models**. A sign-in from the terminal, an API key
-  and a token of `claude setup-token` go on working; see "Signing in to Claude and OpenAI".
-- **The first start converts the working copies of all tasks**, and v0.8.0 cannot go on with them
-  afterwards. If you may want to go back, first finish the tasks that have begun, also those that
-  failed, or cancel the ones whose changes you do not need.
-- **The first start also deletes the files of tasks that have not changed for 7 days**, such as
-  installed packages. Their changes stay. So do the files of a copy with a `.env` file, a key
-  or a database that your folder does not have. If git ignores something else that you need,
-  copy it out of `~/.wallfacer/worktrees` first; see "Working copies of tasks".
-- If you made agents of your own before v0.7.0, or wrote their files yourself, look at **Files of
-  the task** in each. One that only reads is now started so that it changes no files; see "Agents
-  and workflows".
-- If you open the console through a proxy or a tunnel, it now asks for a code. Get one under
-  **Settings › Devices** at the computer where Wallfacer runs. If others could open it in
-  this way, make a new key as well; see "Fixed".
-- **In a team**, update the server first and then the computers of all members. Save the
-  database with `pg_dump` and stop the old server before you start the new one: v0.8.0 does
-  not start with a database that this version has changed. An updated server exchanges no
-  comments with a computer that has v0.8.0 or older, and such a computer does not follow the
-  rules of the organization.
-- The computer stays awake while Wallfacer runs, and Wallfacer asks GitHub each day whether there
-  is a newer version. You can switch off both; see "Settings".
-- If you are signed in to the console with a latere.ai account, sign in once more after the
-  update.
-- Scripts that use the API: see "API".
+### Before you update
+
+- **Stop Wallfacer.** The first start converts your tasks, chats and settings, and an earlier
+  version that still runs would write over them. See "The first start after this update".
+- **Finish or cancel the tasks that have begun, if you may want to go back.** This includes
+  tasks that failed. Their working copies are converted, and v0.8.0 cannot go on with them.
+- **Save files that git ignores.** The first start deletes the files of tasks that have not
+  changed for 7 days. Copy what you need out of `~/.wallfacer/worktrees`; "Working copies" says
+  what stays.
+- **Do not rely on limits.** Time, cost and tokens no longer stop a task, not even one that the
+  automation or a routine starts. See "Budgets in place of limits".
+- **Sign in once more** under **Settings › Models**, if you signed in to Claude or OpenAI in
+  the settings of an earlier version. A sign-in from the terminal, an API key and a token of
+  `claude setup-token` go on working.
+- **Sign in to latere.ai again**, if you use it to sign in to the console.
+- **Look at Settings › Models** after the start, if you had chosen a harness or a model.
+- **Look at Files in your own agents**, if you made them before v0.7.0 or wrote them by hand.
+  One that only reads is now started so that it changes none; choose **Write** if it should.
+- **Get a code for a proxy or a tunnel.** The console now asks for one; it is under **Settings
+  › Devices** on the computer where Wallfacer runs. If others could open your console in this
+  way, make a new key; see "Security".
+- **In a team, update the server first**, then the computers of all members. Save the database
+  with `pg_dump`, and stop the old server before you start the new one. v0.8.0 does not start
+  with a database that this version has changed, and a computer with v0.8.0 gets no comments
+  from an updated server.
+- **Two things are on at first.** The computer stays awake while Wallfacer runs, and Wallfacer
+  asks GitHub each day for a newer version. "Settings" says how to switch them off.
+- **Change scripts that use the API**; see "API".
+
+### New names
+
+| In v0.8.0 | Now |
+|---|---|
+| **Done** on a task, **Take out**, **Run again** | **Merge**, **Leave queue**, **Retry** |
+| **Take back**, **Waits for** | **Revert**, **Blocked by** |
+| **Implement**, **Submit** in the automation | **Start**, **Merge** |
+| **Repair** and **Revise** in the automation | **Fix**, on if one of them was |
+| **Send to the agent**, **Continue in a task**, **Fix it** in Shipping | **Fix** |
+| Fleet, harness | Workflow, model |
+| Mission Control | **Map**, in the menu **View** of Plan |
+| Artifacts | **Pages**, in Files |
+| **Write up** in Notes | **Summarize** |
+| **Show it to …** | **Share…** |
 
 ### Teams
 
