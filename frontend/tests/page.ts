@@ -9,7 +9,7 @@ import { createMemoryHistory, createRouter } from 'vue-router';
 import type { WorkspaceState } from '../src/api/types';
 import { useConnection } from '../src/lib/connection';
 import { inWorkspace, useOpenWorkspaceStore } from '../src/stores/openWorkspace';
-import { addressOf, Refusal, together, WithHeaders, type Answers } from './answers';
+import { addressOf, Refusal, together, WithHeaders, type Answers, type Asked } from './answers';
 
 /**
  * An address as the tests write it: /tasks for one in the workspace that the tab
@@ -70,7 +70,7 @@ export function serve<Call extends string, Other extends string = never>(usual: 
   return {
     calls,
     /** The bodies sent to one address. */
-    sent: (call: string) => calls.filter((c) => c.call === call).map((c) => c.body),
+    sent: <Call extends string>(call: Asked<Call>) => calls.filter((c) => c.call === call).map((c) => c.body),
     /** From now on the server gives these in place of what it answered to the same calls. */
     answers: <Next extends string>(next: Answers<Next>) => { Object.assign(answers, next); },
   };

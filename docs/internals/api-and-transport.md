@@ -250,12 +250,14 @@ The connection ends with its last shell. A shell belongs to the workspace in whi
 
 The console imports types from `frontend/src/api/types.ts`, which passes the generated ones on.
 
+The tests of the console answer for the server with `serve` in `frontend/tests/page.ts`, by the method and the address. `frontend/tests/answers.ts` reads from `routes.gen.ts` what the route behind an address gives, and the type check refuses any other answer, and an address that no route has. A test gives as much of an answer as it is about. An answer that is broken on purpose is a `Response`, and so is one that is not JSON. A field too many is found only in an object that is written where it is handed over, or that was declared with its type, because TypeScript looks for one nowhere else.
+
 ### Adding a Route
 
 1. Add it to `Routes` in `internal/apicontract/routes.go`. The pattern of a route about a workspace is `InWorkspace` and what follows it.
 2. Write its handler. One about a workspace is a method of `Board` in `internal/handler`, which has the tasks, chats and folders of that workspace. It is called only after the check, so it does not ask who may see the workspace. Any other is a method of `Handler`. Read the body with `decodeBody`, refuse with `fail`, answer with `reply.JSON`, open a stream with `openStream`. What only the computer of a person can do, such as a window of its system, is a method of `Edge` in `internal/edge`, or a function there that is given the board.
 3. Add it to a table in `internal/edge/endpoints.go`, under the same name, with what a request needs: `coreEndpoints`, or `ownEndpoints` for what is in `internal/edge` or needs the credentials of the person. A handler about a workspace stands in `board`, any other in `serve`. `handler.WithTask` reads the `{id}` of a task. The server does not start with a route that has no entry, with an entry that has no route, nor with a route about a workspace that its board does not answer.
-4. Run `make api-contract`. It finds the types of the body and of the answer itself. `//ts:export Name` gives a type another name in the console, and marks one that no route gives, such as that of an event in a stream.
+4. Run `make api-contract`. It finds the types of the body and of the answer itself. When an answer has changed, `make lint-js` names the screens and the tests that still count on the old one. `//ts:export Name` gives a type another name in the console, and marks one that no route gives, such as that of an event in a stream.
 5. In the console, ask with `call('METHOD /address', { … })` from `frontend/src/stores/call.ts`. The compiler knows from the address which parts and which body it needs, and what comes back. `request` in `api/client.ts` is for what is no JSON, such as a file.
 6. Test it with a request, and test each refusal by its code. `internal/edge/server_workspace_access_test.go` asks every route as somebody who may not see the workspace, and covers the new one by itself.
 

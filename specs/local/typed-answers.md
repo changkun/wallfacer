@@ -8,11 +8,12 @@ affects:
   - internal/handler/
   - scripts/gen-api-contract.go
   - frontend/src/api/
+  - frontend/tests/answers.ts
   - frontend/tests/page.ts
   - docs/internals/api-and-transport.md
 effort: large
 created: 2026-12-28
-updated: 2026-12-28
+updated: 2026-12-29
 author: changkun
 dispatched_task_id: null
 ---
@@ -117,8 +118,17 @@ const page = await call('GET /tasks/{id}/events', { id, query: { after }, signal
 
 `serve({...})` gets the same types: an answer for an address has to be one that the route gives.
 An address in a test has its parts filled in, such as `GET /tasks/t1`, so the type compares the
-parts one by one, and a part in braces takes any text. An answer that is meant to be broken is a
-`Response`, as today.
+parts one by one, and a part in braces takes any text. A test can leave the braces, for an answer
+that holds for every task. An address that no route has is an error, so the generated file also
+names the routes that give no JSON.
+
+A test gives as much of an answer as it is about: a field can be left out at any depth, but what is
+there has to be right. An answer that is meant to be broken, and one that is no JSON, is a
+`Response`.
+
+Two things are not found. A field too many in an object that is neither written in the call nor
+declared with its type, because TypeScript does not look for one there. And what is missing: a
+screen that reads a field that the test left out gets `undefined`, and the test has to notice.
 
 ## Not part of this
 
@@ -144,3 +154,5 @@ parts one by one, and a part in braces takes any text. An answer that is meant t
 - Tests of the reading on small programs: a helper that gets `w`, a type parameter, a closure, a
   status that is a failure, an answer of type `any`, two types.
 - `call` encodes the parts of an address, puts the workspace before it, and sends a body and a query.
+- `frontend/tests/answers.test.ts` has a wrong answer of each kind, marked as an error that the
+  compiler must find. One that it lets through is an error.
