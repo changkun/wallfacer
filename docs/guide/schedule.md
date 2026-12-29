@@ -10,7 +10,7 @@ It has three tabs:
 - **Week** shows seven days with their hours, from 8:00 to 20:00 or longer when something is earlier or later. On a phone it shows three days. Click a free place to add something there, and an event to open it beside its place.
 - **Routines** lists the tasks that start again and again. See [Routines](routines.md).
 
-Your events are the same in every workspace. The tasks and routines are those of the workspace that is open. A routine is on each day on which it will run, at its time. One that runs several times a day is listed once a day, as **All day**. A routine that is paused is not there.
+Your events are the same in every workspace. The tasks and routines are those of the workspace that is open. The agenda shows the next run of a routine, and the week all of them. One that runs several times a day is listed once a day, as **All day**. A routine that is paused is not there.
 
 ## What else needs you
 

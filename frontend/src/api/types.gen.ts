@@ -1073,7 +1073,7 @@ export interface DayCount {
 export interface DayItem {
   workspace: string;
   title: string;
-  /** why it is here; empty for what has landed */
+  /** why it is here; empty for what has landed, and for a task that waits as usual */
   text: string;
   /** the page of the console on which it is */
   path: string;

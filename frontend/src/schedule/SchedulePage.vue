@@ -23,7 +23,7 @@ import PageFrame from '../ui/PageFrame.vue';
 import PageTabs from '../ui/PageTabs.vue';
 import AgendaView from './AgendaView.vue';
 import { loadEvent, type Reach } from './changes';
-import { eventEntries, eventKey, OWN, runEntries, taskEntries, type Entry } from './entries';
+import { eventEntries, eventKey, nextRuns, OWN, runEntries, taskEntries, type Entry } from './entries';
 import EntryDialog from './EntryDialog.vue';
 import EventDetails from './EventDetails.vue';
 import ForYou from './ForYou.vue';
@@ -59,8 +59,10 @@ const toWeek = (day: number) => router.replace({ query: { ...route.query, event:
 const range = () => (inWeek.value ? [week.value, addDays(week.value, span.value)] : [today.value, addDays(today.value, KNOWN_DAYS)]) as [number, number];
 const schedule = useSchedule(range);
 const runs = useRuns(range);
+// A routine of every day would hide the events of the agenda.
+const shownRuns = computed(() => (inWeek.value ? runs.data.value?.runs : nextRuns(runs.data.value?.runs ?? [])) ?? []);
 const entries = computed(() => [
-  ...eventEntries(schedule.data.value ?? { calendars: [], events: [] }), ...taskEntries(tasks.tasks), ...runEntries(runs.data.value?.runs ?? [], tasks.tasks),
+  ...eventEntries(schedule.data.value ?? { calendars: [], events: [] }), ...taskEntries(tasks.tasks), ...runEntries(shownRuns.value, tasks.tasks),
 ]);
 
 const shown = ref(DAYS);

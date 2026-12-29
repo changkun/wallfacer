@@ -83,6 +83,9 @@ export function runEntries(runs: RoutineRun[], tasks: Task[]): Entry[] {
   });
 }
 
+/** The next run of each routine, from runs in the order in which they come. */
+export const nextRuns = (runs: RoutineRun[]) => runs.filter((run, i) => runs.findIndex((r) => r.routine === run.routine) === i);
+
 /** Those of a day, whole days first and then in the order in which they begin. */
 export function onDay(entries: Entry[], day: number): Entry[] {
   const next = startOfDay(addDays(day, 1));

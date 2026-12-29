@@ -4,7 +4,7 @@ import { alerts, aWorkspace, control, FakeStream, field, fill, press, Refusal, s
 import { aTask } from '../../tests/task';
 import Topbar from '../shell/Topbar.vue';
 import type { Day, EditableEvent, EventPlan, PlannedEvent, Schedule, Task } from '../api/types';
-import { addDays, dateField, startOfDay, withOffset } from '../lib/days';
+import { addDays, dateField, startOfDay, startOfWeek, withOffset } from '../lib/days';
 import { date, time } from '../lib/format';
 import { useTaskStore } from '../stores/tasks';
 import { useWorkspacesStore } from '../stores/workspaces';
@@ -68,11 +68,11 @@ test('beside the agenda is what waits for the person in any workspace, and it op
   const { server, router } = await open([], {
     'POST /api/workspaces/two/open': aWorkspace('two', ['/srv/app']),
     'GET /api/day': {
-      ...NOTHING, waiting: [anItem(), anItem({ workspace: 'two', title: 'Fix the header', text: 'Waiting for you', path: '/board?task=t2' })],
+      ...NOTHING, waiting: [anItem(), anItem({ workspace: 'two', title: 'Fix the header', text: '', path: '/board?task=t2' })],
       landed: [1, 2, 3, 4].map((n) => anItem({ title: `Change ${n}`, text: '', path: `/board?task=l${n}` })),
     } satisfies Day,
   });
-  expect(wordsOf(group('Waiting for you')!)).toMatch(/^Waiting for you 2 ?Add a search ?2h ago ?The task failed · Parser ?Fix the header ?2h ago ?Waiting for you · Website$/);
+  expect(wordsOf(group('Waiting for you')!)).toMatch(/^Waiting for you 2 ?Add a search ?2h ago ?The task failed · Parser ?Fix the header ?2h ago ?Website$/);
   expect(group('Proposals')).toBeNull();
   expect(wordsOf(group('Merged since yesterday')!)).not.toContain('Change 4');
   await press('Show all 4');
@@ -504,17 +504,25 @@ test('the agenda goes on with the next day that has something, and says when not
 });
 
 const audit = (over: Partial<Task> = {}) => aTask({ id: 'r1', kind: 'routine', title: 'Audit', routine_enabled: true, routine_daily: { at: '09:00', days: [], zone: 'UTC' }, ...over });
-test('a routine is on every day on which it runs, and follows what is changed about it', async () => {
-  const run = (day: number) => ({ routine: 'r1', at: withOffset(at(day, 9)) });
-  let runs = [run(1), run(2)];
-  const { server } = await open([], { 'GET /routines/runs': () => ({ runs }) }, { tasks: [audit()] });
-  expect(days().filter((day) => day.includes('Audit'))).toHaveLength(2);
+const run = (day: number, routine = 'r1') => ({ routine, at: withOffset(at(day, 9)) });
+test('the agenda has the next run of each routine, and follows what is changed about it', async () => {
+  let runs = [run(1), run(2), run(2, 'r2'), run(3, 'r2')];
+  const { server } = await open([], { 'GET /routines/runs': () => ({ runs }) }, { tasks: [audit(), audit({ id: 'r2', title: 'Report' })] });
+  expect(days().slice(1)).toEqual([expect.stringMatching(/^Tomorrow.*Audit$/), expect.stringMatching(/Report$/)]);
+  expect(days()[2]).not.toContain('Audit');
   const { from, to } = server.calls.find((c) => c.call === 'GET /routines/runs')!.query;
   expect([Date.parse(from), Date.parse(to)]).toEqual([today, addDays(today, 61)]);
   runs = [run(3)];
   useTaskStore().replace([audit({ routine_daily: { at: '09:00', days: [3], zone: 'UTC' } })]);
   await settle();
-  expect(days().filter((day) => day.includes('Audit'))).toHaveLength(1);
+  expect(days().filter((day) => day.includes('Audit'))).toEqual([expect.stringContaining(date(at(3, 0)))]);
+});
+
+test('the week has every run of a routine', async () => {
+  const next = addDays(startOfWeek(today), 7);
+  const runs = [0, 1, 2].map((day) => ({ routine: 'r1', at: withOffset(addDays(next, day)) }));
+  await open([], { 'GET /routines/runs': { runs } }, { at: `/schedule?tab=week&day=${dateField(next)}`, tasks: [audit()] });
+  expect(document.body.textContent!.split('Audit')).toHaveLength(runs.length + 1);
 });
 
 test('the events are there when the runs of the routines cannot be loaded', async () => {
