@@ -19,6 +19,11 @@ export function inspect({ foreign }) {
     cut({ left: 0, top: 0, right: innerWidth, bottom: innerHeight });
     return right - left > 1 && bottom - top > 1 ? { left, top, right, bottom } : null;
   }
+  /** From where to where the panes let through in which an element is scrolled. */
+  function windowOf(el) {
+    const panes = [...parents(el)].filter((p) => /auto|scroll/.test(style(p).overflowY)).map((p) => p.getBoundingClientRect());
+    return { top: Math.max(0, ...panes.map((r) => r.top)), bottom: Math.min(innerHeight, ...panes.map((r) => r.bottom)) };
+  }
   /** Whether an element begins below the edge of a box that cuts it off, and no scrolling brings it back. */
   function lost(el, { top }) {
     for (const p of parents(el)) {
@@ -200,22 +205,30 @@ export function inspect({ foreign }) {
   // 9. A finger presses everything on a phone, so what it presses is 40px high, with the room
   //    around it that belongs to it: around a name, the row that does the same. A link within a
   //    text is as high as its line, and so are the lines of a diff and what is drawn to a scale.
-  const inText = (el) => el.matches('a') && style(el).display === 'inline' && [...el.parentElement.childNodes].some((n) => n.nodeType === Node.TEXT_NODE && n.data.trim());
+  const inText = (el) => el.matches('a') && (!!el.closest('.prose-content') || (style(el).display.startsWith('inline') && [...el.parentElement.childNodes].some((n) => n.nodeType === Node.TEXT_NODE && n.data.trim())));
+  const inRow = (el) => {
+    const row = el.closest('li, .release__line, .pick, [data-task]');
+    const over = getComputedStyle(el, '::after');
+    return !!row && row.getBoundingClientRect().height >= 39.5 && (style(row).cursor === 'pointer' || (over.position === 'absolute' && over.top === '0px' && over.bottom === '0px'));
+  };
+  const LIES_OVER = '.frost, [role=menu], [role=listbox], [role=dialog]';
   if (matchMedia('(max-width: 860px)').matches) {
-    for (const el of all.filter((e) => e.matches(CONTROL) && !e.closest('.cm-editor, .xterm, .diff-lines, svg') && !inText(e))) {
+    for (const el of all.filter((e) => e.matches(CONTROL) && !e.closest('.cm-editor, .xterm, .diff-lines, .week, svg') && !inText(e) && !inRow(e))) {
       const real = el.getBoundingClientRect(), box = shown(el);
       if (real.height >= 39.5 || !box || box.bottom - box.top < real.height - 1) continue;
       const x = (box.left + box.right) / 2, y = (real.top + real.bottom) / 2;
+      const pane = windowOf(el);
       const presses = (at) => {
-        if (at < 0 || at > innerHeight) return true;
-        const hit = document.elementFromPoint(x, at);
-        if (!hit || el.contains(hit) || hit.closest('label')?.contains(el)) return !!hit;
-        const row = hit.closest('li, .release__line');
-        return style(hit).cursor === 'pointer' && !hit.closest(CONTROL) && !!row?.contains(el);
+        const hit = at > pane.top && at < pane.bottom ? document.elementFromPoint(x, at) : null;
+        // Beyond its pane, or under what lies over the page now, the rest comes with scrolling.
+        return !hit || el.contains(hit) || !!hit.closest('label')?.contains(el) || (!!hit.closest(LIES_OVER) && !hit.closest(LIES_OVER).contains(el));
       };
       if (presses(y) && (!presses(y - 19) || !presses(y + 19))) say('a finger has less than 40px to press', el, `(${Math.round(real.height)}px)`);
     }
   }
+
+  // 10. The frame of the page stays where it is, also when something in it is brought into view.
+  for (const p of parents(document.querySelector('.topbar') ?? document.body)) if (p.scrollLeft || p.scrollTop) say('the frame of the page was moved', p, `by ${p.scrollLeft}px, ${p.scrollTop}px`);
 
   //    What a list ends with comes out from under the bar at the foot.
   const foot = document.querySelector('.bottom-bar');
