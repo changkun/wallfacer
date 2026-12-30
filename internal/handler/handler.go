@@ -66,6 +66,9 @@ type Handler struct {
 	// takingIssues is held while tasks are made of issues with a label. Two workspaces can have
 	// the same repository, and one task is enough.
 	takingIssues sync.Mutex
+	// booking is held while what an agent has used gets its number. Several answers of a
+	// workspace can end at once.
+	booking sync.Mutex
 	// speech is what writes down what is said. Nil until SetSpeech.
 	speech *speech.Choice
 	// hearing is held by the one note whose sound is being written down.

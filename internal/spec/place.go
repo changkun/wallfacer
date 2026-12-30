@@ -220,23 +220,71 @@ func (p Place) addressesInGit(files []string) []string {
 	return addresses
 }
 
-// A Snapshot is the state of the specs of a place that are not committed, at one moment.
+// A Snapshot is the state of the specs of a place at one moment.
 type Snapshot struct {
 	Place
-	By    workcopy.Person // whose work it was, before an agent could set another person
-	files gitcommit.Snapshot
+	By          workcopy.Person             // whose work it was, before an agent could set another person
+	files       map[string]gitcommit.Digest // all of them, by their addresses
+	uncommitted gitcommit.Snapshot
+	unknown     error // why git did not tell what is not committed
 }
 
-// Snapshot records which specs of the place are not committed.
-func (p Place) Snapshot(ctx context.Context) (Snapshot, error) {
+// Snapshot records what is in the place, and which of it is not committed.
+func (p Place) Snapshot(ctx context.Context) Snapshot {
 	dir, specs := p.versioned()
-	files, err := gitcommit.Take(ctx, dir, specs)
-	return Snapshot{Place: p, By: p.Person(ctx), files: files}, err
+	s := Snapshot{Place: p, By: p.Person(ctx), files: p.digests()}
+	s.uncommitted, s.unknown = gitcommit.Take(ctx, dir, specs)
+	return s
 }
 
-// Written returns the files that were written since, and are not committed.
+// digests identifies the contents of all files of the place, hidden ones too. What cannot be
+// read counts as not there.
+func (p Place) digests() map[string]gitcommit.Digest {
+	all := map[string]gitcommit.Digest{}
+	_ = filepath.WalkDir(p.Dir, func(abs string, d fs.DirEntry, err error) error { // which never fails
+		if err == nil && !d.IsDir() {
+			all[p.Address(abs)] = gitcommit.DigestOf(abs)
+		}
+		return nil
+	})
+	return all
+}
+
+// Changed reports whether a file is not as it was.
+func (s Snapshot) Changed(address string) bool {
+	return s.files[address] != gitcommit.DigestOf(s.File(address))
+}
+
+// Changes returns the files that are not as they were: new, changed or gone.
+func (s Snapshot) Changes() []string {
+	var changed []string
+	now := s.digests()
+	for file, is := range now {
+		if s.files[file] != is {
+			changed = append(changed, file)
+		}
+	}
+	for file, was := range s.files {
+		if _, there := now[file]; !there && was != (gitcommit.Digest{}) {
+			changed = append(changed, file)
+		}
+	}
+	return changed
+}
+
+// Know takes a file as it is now for how it was.
+func (s Snapshot) Know(address string) {
+	s.files[address] = gitcommit.DigestOf(s.File(address))
+	s.uncommitted.Know(s.Versioned(), s.InGit(address))
+}
+
+// Written returns the files that were written since, and are not committed. It fails where git
+// could not tell what was not committed before: that could be the person's own edits.
 func (s Snapshot) Written(ctx context.Context) ([]string, error) {
-	files, err := s.files.Written(ctx, s.Versioned())
+	if s.unknown != nil {
+		return nil, s.unknown
+	}
+	files, err := s.uncommitted.Written(ctx, s.Versioned())
 	return s.addressesInGit(files), err
 }
 

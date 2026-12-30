@@ -182,15 +182,15 @@ A comment on a spec goes to the last chat about it. They are not in the reposito
 
 A chat is a conversation with an agent that works in the first folder of the workspace and can read and change files there. The agent has no working copy of its own: what it writes is in the user's folders at once. Chats are called threads in the code and are stored in `~/.wallfacer/agent-sessions/<data key>/threads/<id>/`.
 
-`Runtime` holds the agent of each open workspace. **One message is answered at a time in a workspace.** `Runtime.Begin` claims the turn before anything is read or written. The agents of different workspaces answer at the same time. An answer goes on when the page shows another workspace, and keeps its own open until it is stored.
+`Runtime` holds the turns of an open workspace. **One message is answered at a time in a chat, and all chats are answered at the same time.** `Runtime.Begin` claims the turn of a chat before anything is read or written. Stopping an answer, following it and `busy` go by the chat. `Runtime.Hold` keeps every chat from beginning a turn, for work that moves the specs under all of them. An answer goes on when the page shows another workspace, and keeps its own open until it is stored. Closing a workspace stops all of its answers.
 
 What happens with a message (`agentsession_send.go`, `agentsession_turn.go`):
 
-1. The server answers 202 with `accepted`. The reply comes on `GET …/agent/messages/stream`. While another message is being answered, the answer is `waits`, see below.
+1. The server answers 202 with `accepted`. The reply comes on `GET …/agent/messages/stream`. While another message of the chat is being answered, the answer is `waits`, see below.
 2. If the message starts with `/`, the command is replaced by its template from `internal/agentsession/commands_templates`, or it is [carried out without an agent](#commands-without-an-agent).
 3. For an archived spec, a rule is added that nothing may be written. What the agent has to know in the whole chat is not part of the message: `instructionsOf` lists it: `chat.md`, what holds for a workspace without specs or for one with specs, where the agent writes a [page](data-and-storage.md#pages) for the person and where the [drawings](data-and-storage.md#drawings) are, the folders of a workspace that has several, the goal of the project, where the notes are, and what became of the tasks that the agent proposed.
 4. The paths of the [files](data-and-storage.md#files-of-a-person) that came with the message are put at the end of the prompt. A new process of the harness runs, with the session of the chat. If the harness lost the session, or the message goes to another one because its model was changed, it is asked with all instructions and the last 20 messages in the prompt.
-5. After the reply, the specs that changed during the turn are committed, and the reply is stored.
+5. After the reply, the specs that the turn has written are committed, see [Rounds and Undo](#rounds-and-undo), and the reply is stored.
 
 An agent that goes on with its session is told only the instructions that it does not have in the same words. `ResumeInfo.Told` keeps a hash of each. A prompt that repeats them costs their tokens again with this message and, because they stay in the conversation, with every later one, and the model reads the part that did not change from its cache. They are all told again when Claude Code reports that it has shortened the conversation (`Output.Shortened`), and what came with a message that failed is told with the next one.
 
@@ -206,11 +206,11 @@ A command says in `CommandRegistry` how it is called, whether it needs a spec, a
 
 ### Commands Without an Agent
 
-An agent has no key for the server, so it cannot change the board, and a change of status by its hand would pass by the lifecycle. A command that needs this is a step of the server (`chatSteps` in `agentsession_steps.go`, the steps in `specs_commands.go`). It takes the turn of the workspace like a message, so it waits when the agent is busy.
+An agent has no key for the server, so it cannot change the board, and a change of status by its hand would pass by the lifecycle. A command that needs this is a step of the server (`chatSteps` in `agentsession_steps.go`, the steps in `specs_commands.go`). It takes the turn of its chat like a message, so it waits while the agent answers there.
 
 - A step that returns a sentence is all that happens. The sentence is stored as a message with the role `system`, for `/dispatch` with the IDs of the new tasks. No agent is asked, so no model has to be ready. `/dispatch`, `/status` and `/validate` always end so, and have no template.
 - A step that returns nothing leaves the message to the agent. `/wrapup` first checks that the spec can be finished, and `/condense` that there are archived specs.
-- `/wrapup` has a second half (`finishSpec`). The agent writes only the section `## Outcome`. When that has changed, the server makes the spec complete and restates its row after it has asked what the agent wrote (`SpecsWritten`) and before the round is committed. So the commit has all of it without an edit of the user in the roadmap, and Undo takes it back. The specs that depend on it do not become stale by this: it is what they wait for.
+- `/wrapup` has a second half (`finishSpec`). The agent writes only the section `## Outcome`. When that has changed, the server makes the spec complete and restates its row after it has decided what the agent wrote (`Writer.Settle`) and before the round is committed. So the commit has all of it without an edit of the user in the roadmap, and Undo takes it back. The specs that depend on it do not become stale by this: it is what they wait for.
 - The harness of the chat has not seen any of this. `ResumeInfo.Steps` keeps what was done until the next message tells the agent.
 
 ### Tasks Out of a Chat
@@ -221,7 +221,7 @@ An agent proposes a task with a block of code whose info string is `task <title>
 
 ### Messages That Wait
 
-`internal/agentsession/waiting.go` keeps the messages that were sent while the agent was busy, in `waiting.json` beside the list of chats, with who sent each one. `answerNext` in `agentsession_send.go` runs whenever the agent has become free and hands over the one that was sent first in the whole workspace. It also runs when a workspace is opened, so the messages survive a restart.
+`internal/agentsession/waiting.go` keeps the messages that were sent while the agent answered in their chat, in `waiting.json` beside the list of chats, with who sent each one. `answerNext` in `agentsession_send.go` runs whenever a turn has ended and hands over, in every chat where the agent is free, the message that was sent first there. It also runs when a workspace is opened, so the messages survive a restart.
 
 - A message is written to its chat when the agent gets it, and stays in the file until its reply is stored, also one that never had to wait. Both have the same id. So a message that is in both when the workspace opens was with the agent when the server ended: it is not answered twice, and its chat says that the reply was stopped (`stopReply`), as after a stop by a person.
 - A message that is refused when its turn comes stays in the list with the sentence for the person. It holds back its chat, because what comes after it may depend on it, but no other chat.
@@ -244,7 +244,20 @@ The agent works in the first folder. When the workspace has several, every chat 
 
 ### Rounds and Undo
 
-A turn that changed specs is a **round**. Its commit has the subject `<path>(plan): …` and the trailers `Plan-Round` and `Plan-Thread`. From these alone, `UndoRound` finds the newest round of a chat that was not yet undone, and reverts it in a new commit. Commits of other chats in between stay. Tasks that the round had dispatched are cancelled. If the revert has a conflict, nothing changes.
+A turn that changed specs is a **round**. Its commit has the subject `<path>(plan): …` and the trailers `Plan-Round` and `Plan-Thread`. From these alone, `Rounds.Undo` finds the newest round of a chat that was not yet undone, and reverts it in a new commit. Commits of other chats in between stay. Tasks that the round had dispatched are cancelled. If the revert has a conflict, nothing changes.
+
+The agents of several chats write in the same folders at the same time. What a turn has written is found by comparing the specs with what they were before it (`spec.Snapshot`), and that finds the files of the others too. `Writer` in `internal/agentsession/rounds.go` decides whose a file is, when the turn ends:
+
+- It belongs to the turn whose steps name it: in the input of a tool that writes, or in a patch (`harness.ToolCall.Wrote`).
+- A command that has its name counts too, but less than a tool that writes, because it may only have read the file.
+- One that no step names, as when a script wrote it, belongs to the turn that ends last.
+- What Wallfacer changes because of a round belongs to that round: a spec that it made, its row in the roadmap, a status.
+
+What becomes `drafted` and which specs a project gets follow from the same decision. What a turn has written that was stopped or failed stays in the repository without a commit, and is in no other round.
+
+Two chats that change the same file see each other's changes, like two people in one folder. What is in the file when the first of them ends is in the round of that one. Nothing keeps them apart: larger changes are tasks.
+
+`Rounds` belongs to the runtime and holds one lock for the workspace. Files are compared, committed and undone under it, one round after another. The message of a commit is written before, without the lock, because a model can take a while.
 
 ### Chats About a Task
 

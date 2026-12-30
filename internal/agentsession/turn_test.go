@@ -44,13 +44,15 @@ type backend struct {
 	executor.Backend
 	mu        sync.Mutex
 	processes []*process
+	names     []string // of the processes that were asked for
 	onLaunch  func()
 	err       error
 }
 
-func (b *backend) Launch(context.Context, executor.Spec) (executor.Handle, error) {
+func (b *backend) Launch(_ context.Context, s executor.Spec) (executor.Handle, error) {
 	b.mu.Lock()
 	defer b.mu.Unlock()
+	b.names = append(b.names, s.Name)
 	if b.onLaunch != nil {
 		b.onLaunch()
 	}
@@ -328,9 +330,12 @@ func TestStopWhileTheAgentStarts(t *testing.T) {
 	}
 }
 
+// TestStopKillsTheAgentsOfAllChats checks the names of the processes too: a backend knows a
+// process by its name.
 func TestStopKillsTheAgentsOfAllChats(t *testing.T) {
 	agents := []*process{newProcess(), newProcess()}
-	p := newStarted(t, &backend{processes: slices.Clone(agents)})
+	b := &backend{processes: slices.Clone(agents)}
+	p := newStarted(t, b)
 	var turns sync.WaitGroup
 	for _, chat := range []string{"t1", "t2"} {
 		turn := begin(t, p, chat)
@@ -346,6 +351,9 @@ func TestStopKillsTheAgentsOfAllChats(t *testing.T) {
 	}
 	p.Stop()
 	turns.Wait()
+	if len(b.names) != 2 || b.names[0] == b.names[1] {
+		t.Errorf("the processes have the names %q", b.names)
+	}
 	if p.IsRunning() {
 		t.Error("the runtime is running after Stop")
 	}

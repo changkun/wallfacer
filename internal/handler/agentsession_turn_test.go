@@ -101,6 +101,15 @@ func agentSays(text string) string {
 	return string(line) + "\n"
 }
 
+// agentUses is the use of a tool in the middle of a turn's output.
+func agentUses(tool string, input map[string]any) string {
+	line, _ := json.Marshal(map[string]any{
+		"type":    "assistant",
+		"message": map[string]any{"content": []map[string]any{{"type": "tool_use", "id": uuid.NewString(), "name": tool, "input": input}}},
+	}, jsonopt.Write)
+	return string(line) + "\n"
+}
+
 const staleSessionReply = `{"type":"result","subtype":"error","is_error":true,"session_id":"gone","result":"No conversation found with session ID gone"}` + "\n"
 
 // turnFixture is a handler whose agent session is driven by a scripted agent.
@@ -536,7 +545,7 @@ func TestAgentTurn_ChangesADrawing(t *testing.T) {
 			notes = append(notes, m.Content)
 		}
 	}
-	if want := []string{"Your changes to “Drawing 1” are in “Drawing 1 2”.", "The agent's change to “Drawing 1” cannot be opened. The drawing is as it was."}; !slices.Equal(notes, want) {
+	if want := []string{"“Drawing 1” was changed in the meantime. That version is in “Drawing 1 2”.", "The agent's change to “Drawing 1” cannot be opened. The drawing is as it was."}; !slices.Equal(notes, want) {
 		t.Errorf("the chat has the notes %q, want %q", notes, want)
 	}
 }

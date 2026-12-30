@@ -48,9 +48,9 @@ type agentTurn struct {
 	newSpec      *agentsession.NewSpec // the one that the message made
 	focusedTask  string                // task named by the message
 	pinnedTask   string                // task the thread refines, empty when it plans specs
-	specsBefore  []spec.Snapshot
+	writes       *agentsession.Writer  // tells which specs are of the turn
 	vagueBefore  map[spec.Place]spec.VagueTexts
-	takeNewSpecs func() // gives the project the specs that the turn has written
+	takeNewSpecs func(wrote isWritten) // gives the project the specs that the turn has written
 
 	// The workspace group the message was sent in. The user may switch to
 	// another one while the agent answers.
@@ -81,6 +81,7 @@ func (b *Board) answerMessage(ctx context.Context, t agentTurn) {
 	}()
 	defer t.End()
 	defer t.answered()
+	defer t.writes.Done()
 	if !b.takeStep(ctx, &t) {
 		b.askAgent(ctx, t)
 	}
@@ -123,14 +124,14 @@ func (h *Handler) askAgent(ctx context.Context, t agentTurn) {
 }
 
 // takeDrawings gives the person what the agent has drawn, and says in the chat where the
-// person finds what they have drawn meanwhile.
+// person finds what they, or the agent of another chat, have drawn meanwhile.
 func (t agentTurn) takeDrawings() {
 	taken, err := t.drawings.Take()
 	if err != nil {
 		slog.Error("agent turn: a drawing that the agent has changed is not on the whiteboard", "thread", t.threadID, "folder", t.drawings.Dir(), "err", err)
 	}
 	for _, both := range taken.Beside {
-		t.append(t.note(fmt.Sprintf("Your changes to “%s” are in “%s”.", both.Name, both.Saved)))
+		t.append(t.note(fmt.Sprintf("“%s” was changed in the meantime. That version is in “%s”.", both.Name, both.Saved)))
 	}
 	for _, name := range taken.Broken {
 		t.append(t.note(fmt.Sprintf("The agent's change to “%s” cannot be opened. The drawing is as it was.", name)))
@@ -183,7 +184,7 @@ func (t agentTurn) storeFailure(ctx context.Context, reply *agentsession.Reply) 
 // how it is in a repository.
 func (t agentTurn) keepUnfinished(ctx context.Context, said string) (round int) {
 	ctx = context.WithoutCancel(ctx)
-	for _, specs := range t.writtenSpecs(ctx) {
+	for _, specs := range t.writes.Settle(ctx, nil) {
 		if !specs.Place.Outside() {
 			continue
 		}
@@ -385,6 +386,7 @@ func (t agentTurn) changePrompt(ctx context.Context, prompt string) (int, error)
 	if err != nil {
 		return 0, err
 	}
+	defer t.Rounds().Lock()()
 	return changeTaskPrompt(ctx, t.store, id, t.threadID, prompt)
 }
 
@@ -416,18 +418,20 @@ func (h *Handler) applySpecRound(ctx context.Context, t agentTurn, said []string
 		for _, m := range problems {
 			t.append(m)
 		}
+		t.writes.Made(round.made...)
 	}
 
-	t.takeNewSpecs()
-
-	written := t.writtenSpecs(ctx) // by the agent, so before Wallfacer changes one
-	var change spec.Change
-	round.finished, change = t.finishSpec()
-	changes := t.draftSpecs()
-	if t.finishes != nil {
-		place := t.finishes.file.Place
-		changes[place] = changes[place].And(change)
-	}
+	written := t.writes.Settle(ctx, func() map[spec.Place]spec.Change {
+		t.takeNewSpecs(t.writes.Wrote)
+		var change spec.Change
+		round.finished, change = t.finishSpec()
+		changes := t.draftSpecs()
+		if t.finishes != nil {
+			place := t.finishes.file.Place
+			changes[place] = changes[place].And(change)
+		}
+		return changes
+	})
 	for _, specs := range written {
 		var generate agentsession.CommitMessageGenerator
 		if h.runner != nil {
@@ -435,7 +439,7 @@ func (h *Handler) applySpecRound(ctx context.Context, t agentTurn, said []string
 				return h.runner.GenerateCommitMessage(ctx, specs.Place.Folder, data)
 			}
 		}
-		what := agentsession.Round{Message: comments.Say(t.message, t.comments), Reply: text, Thread: t.threadID, Change: changes[specs.Place]}
+		what := agentsession.Round{Message: comments.Say(t.message, t.comments), Reply: text, Thread: t.threadID}
 		n, err := specs.Commit(ctx, what, generate)
 		if err != nil {
 			slog.Warn("planning commit failed", "workspace", specs.Place.Folder, "err", err)
@@ -454,23 +458,9 @@ func (h *Handler) applySpecRound(ctx context.Context, t agentTurn, said []string
 func (t agentTurn) draftSpecs() map[spec.Place]spec.Change {
 	changes := make(map[spec.Place]spec.Change, len(t.places))
 	for _, place := range t.places {
-		changes[place] = spec.DraftWritten(place, t.vagueBefore[place])
+		changes[place] = spec.DraftWritten(place, t.vagueBefore[place], func(path string) bool { return t.writes.Wrote(place.Folder, path) })
 	}
 	return changes
-}
-
-// writtenSpecs returns what the agent has written in each folder that git can read.
-func (t agentTurn) writtenSpecs(ctx context.Context) []agentsession.WrittenSpecs {
-	var all []agentsession.WrittenSpecs
-	for _, before := range t.specsBefore {
-		written, err := agentsession.SpecsWritten(ctx, before)
-		if err != nil {
-			slog.Warn("the round's specs will not be committed", "workspace", before.Folder, "err", err)
-			continue
-		}
-		all = append(all, written)
-	}
-	return all
 }
 
 // titleChat names a chat that has no name yet after the message that is answered now. A
@@ -541,6 +531,8 @@ func (h *Handler) bookRound(ctx context.Context, groupKey string, folders []stri
 	if groupKey == "" || h.configDir == "" {
 		return
 	}
+	h.booking.Lock()
+	defer h.booking.Unlock()
 	existing, _ := store.ReadAgentSessionUsage(h.configDir, groupKey, time.Time{})
 	round.Turn = len(existing) + 1
 	if err := store.AppendAgentSessionUsage(h.configDir, groupKey, round); err != nil {

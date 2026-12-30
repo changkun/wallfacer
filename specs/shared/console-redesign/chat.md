@@ -48,16 +48,15 @@ undone, and the spec of the last message. The server does not know these.
 
 ## Messages that wait
 
-The agent answers one message at a time in a workspace. A message that is sent
-meanwhile waits with the spec and the model of that moment. When an answer
-ends, the message that has waited longest in all chats goes out. It leaves the
-storage before it is sent, so that two tabs do not send it twice.
+Each chat has one answer at a time, and all chats of a workspace can have one at
+the same time. A message that is sent while the agent answers in its chat waits
+there with the spec and the model of that moment. The server keeps it, and
+answers it when that answer ends, also when no page is open.
 
-- The server says that the agent is busy: the message waits.
-- The server refuses a message for another reason: it is the unsent text again.
-  One that had waited stays with the reason and holds back its chat only.
-- The page is loaded while nothing runs: what waits is sent when the person says
-  so.
+- One that cannot be answered when its turn comes stays with the reason and holds
+  back its chat only.
+- One that the server refuses at once is the unsent text again.
+- The list of chats and the sidebar show every chat that is answered.
 
 ## What a message is about
 

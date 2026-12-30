@@ -72,34 +72,13 @@ const (
 	roundBodyWrap   = 72
 )
 
-// SnapshotSpecs returns the state of the uncommitted specs when a round begins. What differs
-// from it afterwards was written by the round. A place that git cannot read is left out: without
-// its state, the round could not be told from the user's own edits.
-func SnapshotSpecs(ctx context.Context, places []spec.Place) []spec.Snapshot {
-	var out []spec.Snapshot
-	for _, place := range places {
-		snapshot, err := place.Snapshot(ctx)
-		if err != nil {
-			slog.Warn("the round's specs will not be committed", "workspace", place.Folder, "err", err)
-			continue
-		}
-		out = append(out, snapshot)
-	}
-	return out
-}
-
-// SpecsWritten returns the specs that a round has written since the snapshot, as far as they are
-// there now.
-func SpecsWritten(ctx context.Context, before spec.Snapshot) (WrittenSpecs, error) {
-	files, err := before.Written(ctx)
-	return WrittenSpecs{Place: before.Place, files: files, by: before.By}, err
-}
-
-// WrittenSpecs are the files of a place that a round has written.
+// WrittenSpecs are the files of a place that a round has written, see [Writer.Settle].
 type WrittenSpecs struct {
-	Place spec.Place
-	files []string
-	by    workcopy.Person
+	Place  spec.Place
+	files  []string
+	by     workcopy.Person
+	change spec.Change // what Wallfacer has done to the specs of the place because of the round
+	writer *Writer
 }
 
 // A Round is a message of the user and the reply to it.
@@ -107,9 +86,6 @@ type Round struct {
 	Message string
 	Reply   string
 	Thread  string
-	// Change is what the server has done to the specs of the place because of the round,
-	// after it was asked what the round has written.
-	Change spec.Change
 }
 
 // Commit commits the written specs and the change of the round, with a
@@ -126,21 +102,22 @@ type Round struct {
 //
 // generate writes the subject and body, so that the voice matches the rest of
 // the git log. Without it, or when it fails or returns nothing usable, both are
-// derived from the reply and the primary path.
+// derived from the reply and the primary path. Other rounds can be committed while it does.
 //
 // It returns the number of the round, or 0 when there was nothing to commit.
 func (w WrittenSpecs) Commit(ctx context.Context, round Round, generate CommitMessageGenerator) (int, error) {
 	if len(w.files) == 0 {
 		return 0, nil
 	}
-	stale := spreadStale(ctx, w.Place, w.files)
-	n := nextPlanRound(ctx, w.Place)
+	stale := w.spreadStale(ctx)
 	generated := ""
 	if generate != nil {
 		generated = w.generateMessage(ctx, round, slices.Concat(w.files, stale.Specs()), generate)
 	}
+	defer w.writer.rounds().Lock()()
+	n := nextPlanRound(ctx, w.Place)
 	message := buildPlanCommitMessage(generated, round.Reply, primaryPlanPath(w.files), n, round.Thread)
-	committed, err := w.Place.Commit(ctx, w.by, message, w.files, round.Change.And(stale))
+	committed, err := w.Place.Commit(ctx, w.by, message, w.files, w.change.And(stale))
 	if err != nil || len(committed) == 0 {
 		return 0, err
 	}
@@ -184,19 +161,20 @@ func planDiffStat(ctx context.Context, place spec.Place, files []string) string 
 	return strings.TrimSpace(stat + "\nNew files:\n" + created)
 }
 
-// spreadStale marks the dependents of the specs in files as stale. A spec that asks for the
+// spreadStale marks the dependents of the written specs as stale. A spec that asks for the
 // same as before has no impact, and neither has a round that deletes archived specs: what it
 // changes in others is what pointed at them.
-func spreadStale(ctx context.Context, place spec.Place, files []string) (stale spec.Change) {
-	if slices.ContainsFunc(files, func(file string) bool { return deletedFromArchive(place, file) }) {
+func (w WrittenSpecs) spreadStale(ctx context.Context) (stale spec.Change) {
+	if slices.ContainsFunc(w.files, func(file string) bool { return deletedFromArchive(w.Place, file) }) {
 		return stale
 	}
-	modified := planModifiedSpecs(files)
-	sources := slices.DeleteFunc(slices.Clone(modified), func(path string) bool { return staysTheSame(ctx, place, path) })
+	modified := planModifiedSpecs(w.files)
+	sources := slices.DeleteFunc(slices.Clone(modified), func(path string) bool { return staysTheSame(ctx, w.Place, path) })
 	if len(sources) == 0 {
 		return stale
 	}
-	return spec.SpreadStale(place, func(tree *spec.Tree) []string {
+	defer w.writer.rounds().Lock()()
+	stale = spec.SpreadStale(w.Place, func(tree *spec.Tree) []string {
 		var impacted []string
 		for _, source := range sources {
 			impacted = slices.Concat(impacted, spec.DependsOnImpact(tree, source), spec.AffectsImpactFromSpec(tree, source))
@@ -204,6 +182,8 @@ func spreadStale(ctx context.Context, place spec.Place, files []string) (stale s
 		// The round itself says what the status of its own specs is.
 		return slices.DeleteFunc(impacted, func(path string) bool { return slices.Contains(modified, path) })
 	})
+	w.writer.takeAlong(w.Place.Folder, stale)
+	return stale
 }
 
 // deletedFromArchive reports whether the round deleted this file, and it was that of an

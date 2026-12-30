@@ -5,7 +5,9 @@ package agentsession
 
 import (
 	"context"
+	"errors"
 	"fmt"
+	"io/fs"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -15,29 +17,48 @@ import (
 	"testing"
 
 	"latere.ai/x/wallfacer/internal/prompts"
-	"latere.ai/x/wallfacer/internal/spec"
 	"latere.ai/x/wallfacer/internal/spec/spectest"
 )
 
-// commitRound commits every spec that is not committed as one round, like after
-// a snapshot of a clean workspace.
+// commitRound commits every spec that is not committed as one round, as if none of them had been
+// there when it began.
 func commitRound(ctx context.Context, t *testing.T, ws, message, reply string, generate CommitMessageGenerator) (int, error) {
 	t.Helper()
-	clean, err := spec.In(t.TempDir(), spec.Usual).Snapshot(ctx)
-	if err != nil {
-		t.Fatal(err)
+	specs, aside := filepath.Join(ws, "specs"), filepath.Join(t.TempDir(), "specs")
+	move := func(from, to string) {
+		t.Helper()
+		if err := os.Rename(from, to); err != nil && !errors.Is(err, fs.ErrNotExist) {
+			t.Fatal(err)
+		}
 	}
-	clean.Place = spec.In(ws, spec.Usual)
-	return commitSince(ctx, clean, Round{Message: message, Reply: reply}, generate)
+	move(specs, aside)
+	turn := writing(ctx, t, ws)
+	move(aside, specs)
+	return turn.commit(ctx, Round{Message: message, Reply: reply}, generate)
 }
 
-// commitSince commits the specs that were written since a snapshot.
-func commitSince(ctx context.Context, before spec.Snapshot, round Round, generate CommitMessageGenerator) (int, error) {
-	written, err := SpecsWritten(ctx, before)
-	if err != nil {
-		return 0, err
+// writingTurn is a turn that writes specs, on its own in the workspace.
+type writingTurn struct{ *Writer }
+
+// writing begins a turn that writes the specs of a workspace.
+func writing(ctx context.Context, t *testing.T, ws string) writingTurn {
+	t.Helper()
+	turn, free := New(Config{Folders: func() []string { return []string{ws} }}).Begin("chat")
+	if !free {
+		t.Fatal("a new runtime has a turn")
 	}
-	return written.Commit(ctx, round, generate)
+	return writingTurn{turn.Writes(ctx, spectest.In(ws))}
+}
+
+// commit ends the turn with a round of what was written since it began.
+func (w writingTurn) commit(ctx context.Context, round Round, generate CommitMessageGenerator) (n int, err error) {
+	defer w.Done()
+	for _, written := range w.Settle(ctx, nil) {
+		if n, err = written.Commit(ctx, round, generate); err != nil {
+			return n, err
+		}
+	}
+	return n, nil
 }
 
 // TestCommitRound_NamesFilesReadably tells the agent that writes the message of the commit the
@@ -514,10 +535,10 @@ func TestCommitRound_IsFromThePersonOfTheRepository(t *testing.T) {
 	}
 	name("Ada", "ada@example.com")
 
-	before := SnapshotSpecs(t.Context(), spectest.In(ws))
+	turn := writing(t.Context(), t, ws)
 	name("Claude", "claude@wallfacer.local")
 	writeSpec(t, ws, "local/auth.md", "# auth spec\n")
-	if n, err := commitSince(t.Context(), before[0], Round{Message: "add auth spec", Reply: "added auth spec"}, nil); err != nil || n != 1 {
+	if n, err := turn.commit(t.Context(), Round{Message: "add auth spec", Reply: "added auth spec"}, nil); err != nil || n != 1 {
 		t.Fatalf("round %d, %v", n, err)
 	}
 	for _, format := range []string{"--format=%an <%ae>", "--format=%cn <%ce>"} {
@@ -607,10 +628,10 @@ func TestCommitRound_LeavesTheEditsOfTheUser(t *testing.T) {
 	for _, file := range []string{"specs/b.md", "specs/README.md"} {
 		spectest.Write(t, ws, file, spectest.Read(t, ws, file)+edit)
 	}
-	before := SnapshotSpecs(t.Context(), spectest.In(ws))[0]
+	turn := writing(t.Context(), t, ws)
 
 	spectest.WriteSpec(t, ws, "a.md", "validated", "another body", nil, nil)
-	if _, err := commitSince(t.Context(), before, Round{Message: "edit A", Reply: "edited A"}, nil); err != nil {
+	if _, err := turn.commit(t.Context(), Round{Message: "edit A", Reply: "edited A"}, nil); err != nil {
 		t.Fatal(err)
 	}
 	for file, want := range map[string]string{"specs/b.md": "status: stale", "specs/README.md": "| [b](b.md) | Stale |"} {

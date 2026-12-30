@@ -57,12 +57,13 @@ func (b *Board) UndoPlanningRound(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if task, pinned := b.taskOfChat(threadID); pinned {
+		defer b.agentSession.Rounds().Lock()()
 		b.undoPromptRound(w, r, s, threadID, task)
 		return
 	}
 	places := b.specPlaces()
 	defer b.sharesSpecs(r.Context(), places)()
-	undone, err := agentsession.UndoRound(r.Context(), places, threadID)
+	undone, err := b.agentSession.Rounds().Undo(r.Context(), places, threadID)
 	stashed := errors.Is(err, gitcommit.ErrEditsStashed)
 	if err == nil || stashed {
 		b.cancelTasksOfRound(r.Context(), s, undone.Tasks)

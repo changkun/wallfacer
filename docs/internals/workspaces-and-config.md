@@ -71,7 +71,7 @@ A project is one goal in a workspace, with what is known about it. `internal/pro
 | A spec | It is a file of the repository and says nothing. The project names it in `specs`, and it stands for those below it. `OfSpec` takes the project that names the nearest one |
 
 - **What comes from something belongs to the project of that**, and to the first one when that is closed (`Board.projectAfter`). The console says `project` only for what a person begins from nothing.
-- **The specs that a chat writes** go to its project. `Board.newSpecsTo` compares the specs before and after the turn, and leaves out those below one that a project names.
+- **The specs that a chat writes** go to its project. `Board.newSpecsTo` compares the specs before and after the turn, and leaves out those that [another chat wrote](plan-mode.md#rounds-and-undo) and those below one that a project names.
 - **`POST …/projects/{project}/work` moves** tasks, chats, notes and specs. Everything is looked up before the first is changed, so a request with an unknown ID changes nothing.
 - **A project is closed only without open work**: tasks that are neither done nor cancelled, and routines that are switched on. The refusal has their number in `details.open`. The first one is never closed.
 - **On the [board of a team](team-boards.md#projects)** the projects are on the server as well, and `team-projects.json` has what both sides had last. The tasks of others count as open work.

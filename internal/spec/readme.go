@@ -134,10 +134,47 @@ func AddToRoadmap(place Place, newSpec Meta) error {
 	if err != nil {
 		return fmt.Errorf("read %s: %w", file, err)
 	}
-	return wholefile.WriteSync(file, []byte(appendToReadme(string(text), track, newSpec)), 0o644)
+	return wholefile.WriteSync(file, []byte(appendToReadme(string(text), track, renderRow(newSpec))), 0o644)
 }
 
-// appendToReadme inserts a row referencing `meta` into the existing
+// Listed returns the change that made these new specs a row each in the roadmap, as the rows are
+// now. It is made already, and is for the commit with the specs, which is to have none of the rows
+// that others have added meanwhile.
+func Listed(place Place, specs []string) Change {
+	text, err := wholefile.Read(place.File(roadmap))
+	if err != nil {
+		return Change{place: place} // a project without a roadmap
+	}
+	c := Change{place: place}
+	for _, path := range specs {
+		if row := rowOf(string(text), path); row != "" {
+			c.rows = append(c.rows, row)
+		}
+	}
+	return c
+}
+
+// rowOf returns the row of a spec in the tables of the roadmap, or "" without one.
+func rowOf(content, path string) string {
+	for line := range strings.Lines(content) {
+		if line = strings.TrimRight(line, "\r\n"); strings.HasPrefix(strings.TrimSpace(line), "|") && specOfRow(strings.Split(line, "|")) == path {
+			return line
+		}
+	}
+	return ""
+}
+
+// withRows adds the rows of specs that have none in the roadmap.
+func withRows(content string, rows []string) string {
+	for _, row := range rows {
+		if path := specOfRow(strings.Split(row, "|")); rowOf(content, path) == "" {
+			content = appendToReadme(content, Track(path), row)
+		}
+	}
+	return content
+}
+
+// appendToReadme inserts a row into the existing
 // README content, returning the new full text. The algorithm operates
 // on line ranges so custom prose outside track tables is preserved
 // exactly.
@@ -150,13 +187,13 @@ func AddToRoadmap(place Place, newSpec Meta) error {
 //     description paragraph(s).
 //   - If there is no such section, append a new one to the bottom of the
 //     file.
-func appendToReadme(content, track string, meta Meta) string {
+func appendToReadme(content, track, row string) string {
 	lines := strings.Split(content, "\n")
 	headingIdx := sectionOf(lines, track)
 
 	if headingIdx == -1 {
 		return ensureTrailingNewline(content) + "\n" +
-			renderNewTrackSection(track, meta)
+			renderNewTrackSection(track, row)
 	}
 
 	// Find the end of the track's content (next `## ` heading or EOF)
@@ -196,7 +233,7 @@ func appendToReadme(content, track string, meta Meta) string {
 			"",
 			"| Spec | Status | Delivers |",
 			"|------|--------|----------|",
-			renderRow(meta),
+			row,
 			"",
 		}
 		merged := append([]string{}, lines[:insertAt]...)
@@ -216,9 +253,8 @@ func appendToReadme(content, track string, meta Meta) string {
 		}
 		break
 	}
-	newRow := renderRow(meta)
 	merged := append([]string{}, lines[:lastRow+1]...)
-	merged = append(merged, newRow)
+	merged = append(merged, row)
 	merged = append(merged, lines[lastRow+1:]...)
 	return strings.Join(merged, "\n")
 }
@@ -244,14 +280,14 @@ func sectionOf(lines []string, track string) int {
 }
 
 // renderNewTrackSection emits a full `## <Track>` heading + table
-// block with a single row for `meta`. Used when the README lacks a
+// block with a single row. Used when the README lacks a
 // heading for the spec's track.
-func renderNewTrackSection(track string, meta Meta) string {
+func renderNewTrackSection(track, row string) string {
 	var b strings.Builder
 	b.WriteString(trackHeading(track) + "\n\n")
 	b.WriteString("| Spec | Status | Delivers |\n")
 	b.WriteString("|------|--------|----------|\n")
-	b.WriteString(renderRow(meta))
+	b.WriteString(row)
 	b.WriteString("\n")
 	return b.String()
 }

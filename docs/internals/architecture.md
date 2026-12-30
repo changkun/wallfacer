@@ -117,6 +117,7 @@ There is no pool of workers. Each run of a task, each title and each summary is 
 | `Runner.copies`, one for each task | create, repair, put away or remove its working copies |
 | `Runner.line`, by repository | land work; other work on a branch takes its turn with `HoldRepository` |
 | `Runner.oversightMu`, one for each task | write the summary of that task |
+| `agentsession.Rounds`, one for each workspace | commit or undo what a chat has written |
 
 Never wait for git or an agent while holding `Store.mu` or the lock of `work`: every board would stand still for as long. What is held under the lock of `work` is a few writes to the store, less than a millisecond on a local disk. The conditions and `Moved` that `handler` hands in are called under it, so they ask neither git nor the network, and call no method of `work`.
 

@@ -33,6 +33,8 @@ type Turn struct {
 	giveUp context.CancelFunc // ends the current run before it has a process
 	// stopped is set by whoever ended the turn before the agent did.
 	stopped bool
+	// steps are what the agent has done in all runs of the turn.
+	steps steps
 }
 
 // Begin claims a chat for a turn. It reports false, and changes nothing, while the chat has
@@ -70,6 +72,9 @@ func (t *Turn) stop() {
 	}
 }
 
+// Rounds returns the rounds of the chats of the workspace.
+func (t *Turn) Rounds() *Rounds { return &t.runtime.rounds }
+
 // Stopped reports whether the turn was interrupted, or its session stopped,
 // before the turn ended.
 func (t *Turn) Stopped() bool {
@@ -80,7 +85,9 @@ func (t *Turn) Stopped() bool {
 
 // Write adds to the live output, which is lines of events, see [harness.ReadEvents].
 func (t *Turn) Write(p []byte) (int, error) {
+	did := stepsIn(p)
 	t.runtime.mu.Lock()
+	t.steps = t.steps.and(did)
 	log := t.log
 	t.runtime.mu.Unlock()
 	return log.Write(p)

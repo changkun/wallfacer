@@ -22,7 +22,7 @@ Without an account that is ready there is a button instead that leads to the set
 
 **New** begins one. It is made with its first message, so an unused one leaves nothing behind. A chat gets its name from what you asked. Its name is in the bar over the page; **Rename** and **Archive** are in the menu at the right of the bar and, on a computer, on the row in the list, and **Clear**, which deletes all messages, is in the menu.
 
-The list is ordered by the last message. A turning ring marks the chat in which the agent is answering, a blue dot one with an answer you have not seen, and a gold one a chat that made a task which waits for you. The tooltip of a chat says what came of it, such as "2 tasks, 1 waiting". Archived chats are at the foot of the list, where they can be restored or deleted. Drag the edge of the list to change its width. On a narrow screen the list is behind the clock at the top right. The arrow at the top left leads back to the beginning.
+The list is ordered by the last message. A turning ring marks a chat in which an agent is answering, a blue dot one with an answer you have not seen, and a gold one a chat that made a task which waits for you. The tooltip of a chat says what came of it, such as "2 tasks, 1 waiting". Archived chats are at the foot of the list, where they can be restored or deleted. Drag the edge of the list to change its width. On a narrow screen the list is behind the clock at the top right. The arrow at the top left leads back to the beginning.
 
 Chats belong to their workspace. They are stored under `~/.wallfacer/agent-sessions/`, and are there again after a restart.
 
@@ -122,7 +122,7 @@ Wallfacer carries out `/validate`, `/status` and `/dispatch` itself, much as the
 
 The last line says what the agent is doing now, for how long, and how many tokens the answer has used so far. Its steps are above it: a press on a step shows its details, a press on a file name opens the file. When the answer is complete, the steps are folded into one line. **Stop** ends the answer and keeps what has arrived. You can reload the page; the answer goes on.
 
-The agent answers one message at a time in a workspace. A message that you send meanwhile, in the same chat or another one, waits above the field. It says what it waits for, and you can cancel it. The pencil puts it back into the field, where you can change it and send it again. The messages are answered in the order in which you sent them, each with the spec and the model it was sent with. The server keeps them: you can close the page, and after a restart of the server they are answered too. An answer that was being written when the server ended is not continued: the chat says that the reply was stopped, and you can ask again.
+Every chat is answered on its own, so you can write in another one meanwhile. The list and **Running** in the sidebar show all chats in which an agent is answering. A message that you send in the same chat waits above the field, and you can cancel it. The pencil puts it back into the field, where you can change it and send it again. The messages of a chat are answered in the order in which you sent them, each with the spec and the model it was sent with. The server keeps them: you can close the page, and after a restart of the server they are answered too. An answer that was being written when the server ended is not continued: the chat says that the reply was stopped, and you can ask again.
 
 If a message cannot be answered when its turn comes, for example because the task it is about was started meanwhile, it stays above the field with the reason, and the ones after it in this chat wait until you cancel or change it.
 
@@ -133,6 +133,8 @@ Each workspace has an agent of its own. An answer goes on while you look at anot
 ## Taking a change back
 
 An answer that has changed specs, or the prompt of a task, has the button **Undo**. The last change of a chat can be undone first, then the one before it. For specs this makes a new commit that reverts the first one, so both stay in the history. If your own edits are in the way they are put into the git stash, and the notice says so.
+
+Each chat has its own changes, also when several are answered at once: **Undo** in one leaves those of the others. Two chats that change the same spec at the same time see each other's text, like two people in one folder. Give them different specs, or make tasks of the work.
 
 ## Costs
 

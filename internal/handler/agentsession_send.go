@@ -316,7 +316,9 @@ func (b *Board) startTurn(ctx context.Context, chats *agentsession.Manager, turn
 		takeNewSpecs: b.newSpecsTo(project),
 		tasks:        b.tellOfTasks(ctx, message.Thread),
 	}
+	t.writes = turn.Writes(ctx, b.writtenBy(t))
 	if refused := b.prepareTurn(ctx, &t); refused != nil {
+		t.writes.Done()
 		return refused
 	}
 
@@ -333,6 +335,15 @@ func (b *Board) startTurn(ctx context.Context, chats *agentsession.Manager, turn
 		b.answerNext()
 	})
 	return nil
+}
+
+// writtenBy returns the places in which the agent of a turn writes specs. It has none for a
+// command that no agent carries out, and in a chat about a task, where it only reads.
+func (b *Board) writtenBy(t agentTurn) []spec.Place {
+	if _, pinned := b.taskOfChat(t.threadID); pinned || t.focusedTask != "" || b.commandRegistry.ByServer(t.message) {
+		return nil
+	}
+	return t.places
 }
 
 // findChatTask returns the id of the task that a chat is to be about, or the
@@ -384,7 +395,6 @@ func (b *Board) prepareTurn(ctx context.Context, t *agentTurn) *refusal {
 		Files:       t.files,
 		Comments:    t.comments,
 	}
-	t.specsBefore = agentsession.SnapshotSpecs(ctx, t.places)
 	t.vagueBefore = make(map[spec.Place]spec.VagueTexts, len(t.places))
 	for _, place := range t.places {
 		t.vagueBefore[place] = spec.ReadVague(place)
@@ -489,6 +499,7 @@ func (t *agentTurn) createNamedSpec() (notice *agentsession.Message, refused *re
 	case err != nil:
 		return nil, &refusal{failure: failChatSpecCommand, cause: err}
 	}
+	t.writes.Made(made)
 	t.prompt = specLine(t.whereIs(made.Path)) + rest
 	t.newSpec, t.focusedSpec = &made, made.Path
 	return notice, nil

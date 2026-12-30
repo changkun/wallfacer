@@ -52,6 +52,8 @@ type Runtime struct {
 	active bool    // true after Start, false after Stop
 	held   bool    // no turn begins, see Hold
 	turns  []*Turn // that have not ended, the first begun first; no two are of one chat
+
+	rounds Rounds // of its chats
 }
 
 // New creates a Runtime from the given configuration. With a ConfigDir and a Fingerprint
@@ -83,6 +85,9 @@ func (p *Runtime) Sessions() *Manager { return p.threads }
 // SessionsError returns why the chats of the workspace could not be opened. It is
 // nil when they were, and without a workspace.
 func (p *Runtime) SessionsError() error { return p.threadsErr }
+
+// Rounds returns the rounds of the chats.
+func (p *Runtime) Rounds() *Rounds { return &p.rounds }
 
 // Start marks the runtime as active. The agents are started by [Turn.Run].
 func (p *Runtime) Start() {

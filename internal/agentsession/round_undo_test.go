@@ -79,17 +79,17 @@ func TestBuildRevertSubject_MultibyteTruncation(t *testing.T) {
 	}
 }
 
-// TestUndoRound_NewestOfTwoFolders takes back the round that was committed last,
+// TestUndo_NewestOfTwoFolders takes back the round that was committed last,
 // also when the first folder has an older one with a higher number.
-func TestUndoRound_NewestOfTwoFolders(t *testing.T) {
+func TestUndo_NewestOfTwoFolders(t *testing.T) {
 	first, second := spectest.Repo(t), spectest.Repo(t)
 	at := func(when, ws, name string) {
 		t.Helper()
 		t.Setenv("GIT_COMMITTER_DATE", when)
-		snapshot := SnapshotSpecs(t.Context(), spectest.In(ws))
+		turn := writing(t.Context(), t, ws)
 		spectest.WriteSpec(t, ws, name, "validated", "Text of "+name, nil, nil)
 		round := Round{Message: "write " + name, Reply: "Wrote it.", Thread: "chat"}
-		if _, err := commitSince(t.Context(), snapshot[0], round, nil); err != nil {
+		if _, err := turn.commit(t.Context(), round, nil); err != nil {
 			t.Fatal(err)
 		}
 	}
@@ -103,12 +103,12 @@ func TestUndoRound_NewestOfTwoFolders(t *testing.T) {
 		{Workspace: first, Files: []string{"specs/b.md"}},
 		{Workspace: first, Files: []string{"specs/a.md"}},
 	} {
-		got, err := UndoRound(t.Context(), spectest.In(first, second), "chat")
+		got, err := new(Rounds).Undo(t.Context(), spectest.In(first, second), "chat")
 		if err != nil || got.Workspace != want.Workspace || !slices.Equal(got.Files, want.Files) {
 			t.Errorf("undid %v in %s (%v), want %v in %s", got.Files, got.Workspace, err, want.Files, want.Workspace)
 		}
 	}
-	if _, err := UndoRound(t.Context(), spectest.In(first, second), "chat"); !errors.Is(err, ErrNothingToUndo) {
+	if _, err := new(Rounds).Undo(t.Context(), spectest.In(first, second), "chat"); !errors.Is(err, ErrNothingToUndo) {
 		t.Errorf("error = %v, want ErrNothingToUndo", err)
 	}
 }

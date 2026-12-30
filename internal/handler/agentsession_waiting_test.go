@@ -37,38 +37,37 @@ type slowAgent struct {
 type slowAnswer struct {
 	errorSessionHandle
 	prompt string
-	said   *strings.Reader // what is left of its output
-	over   chan struct{}
-	once   sync.Once
+	out    *io.PipeReader
+	stdout *io.PipeWriter
 }
 
 func (a *slowAgent) Launch(_ context.Context, s executor.Spec) (executor.Handle, error) {
-	answer := &slowAnswer{prompt: s.Prompt, said: strings.NewReader(""), over: make(chan struct{})}
+	answer := &slowAnswer{prompt: s.Prompt}
+	answer.out, answer.stdout = io.Pipe()
 	a.mu.Lock()
 	defer a.mu.Unlock()
 	a.asked = append(a.asked, answer)
 	return answer, nil
 }
 
-func (s *slowAnswer) end() { s.once.Do(func() { close(s.over) }) }
+// uses has the agent use a tool. The server knows of it when this returns.
+func (s *slowAnswer) uses(tool string, input map[string]any) {
+	// It fails when the agent was stopped, and nobody reads it then. The second line is read once
+	// the first has been passed on.
+	_, _ = io.WriteString(s.stdout, agentUses(tool, input))
+	_, _ = io.WriteString(s.stdout, "\n")
+}
+
+func (s *slowAnswer) end() { _ = s.stdout.Close() } // which never fails
 
 // say ends the answer with a text.
 func (s *slowAnswer) say(text string) {
-	s.said = strings.NewReader(agentReply("s1", text))
+	_, _ = io.WriteString(s.stdout, agentReply("s1", text)) // as in uses
 	s.end()
 }
 
-func (s *slowAnswer) Stdout() io.ReadCloser { return io.NopCloser(s) }
-
-func (s *slowAnswer) Read(p []byte) (int, error) {
-	<-s.over
-	return s.said.Read(p)
-}
-
-func (s *slowAnswer) Kill() error {
-	s.end()
-	return nil
-}
+func (s *slowAnswer) Stdout() io.ReadCloser { return s.out }
+func (s *slowAnswer) Kill() error           { return s.stdout.Close() }
 
 // waitingChats is a server with a slow agent, whose chats outlive a restart.
 type waitingChats struct {
@@ -89,7 +88,7 @@ func newWaitingChats(t *testing.T) *waitingChats {
 	return c
 }
 
-// newWaitingChatsOf does not start it yet.
+// newWaitingChatsOf does not start it yet, so that the folder can be another one.
 func newWaitingChatsOf(t *testing.T, joins func(*Handler)) *waitingChats {
 	t.Helper()
 	s, err := storetest.NewFileStore(t, t.TempDir())
@@ -296,10 +295,10 @@ func TestWaiting_StoppedAnswer(t *testing.T) {
 	t.Parallel()
 	c := newWaitingChats(t)
 	a, b := c.chat("A", agentsession.ResumeInfo{}), c.chat("B", agentsession.ResumeInfo{})
-	c.send(a, "first", "accepted")
-	c.answers(1, "first")
 	c.send(b, "other", "accepted")
-	other := c.answers(2, "other")
+	other := c.answers(1, "other")
+	c.send(a, "first", "accepted")
+	c.answers(2, "first")
 	c.send(a, "second", "waits")
 	rec := callRoute(t, c.h.InterruptAgentMessage, http.MethodPost, "/api/agent/messages/interrupt?thread="+a, "")
 	wantResponse(t, rec, http.StatusOK, "interrupted")

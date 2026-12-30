@@ -36,6 +36,7 @@ type Change struct {
 	turns  []turn
 	moved  map[string]string // where files go, by where they are, both as addresses
 	beside []string          // what else has links to those, as paths in [Place.Versioned]
+	rows   []string          // that the roadmap gets, of new specs
 }
 
 // A turn is what becomes of the text of one spec.
@@ -112,6 +113,7 @@ func each(place Place, turns []turn) Change {
 func (c Change) And(other Change) Change {
 	c.place = cmp.Or(c.place, other.place)
 	c.turns = slices.Concat(c.turns, other.turns)
+	c.rows = slices.Concat(c.rows, other.rows)
 	return c
 }
 
@@ -126,12 +128,12 @@ func (c Change) commit(ctx context.Context, subject string) {
 // edit returns the change for a commit. A spec that is not in the last commit, or has no header
 // there, is not changed in the next one.
 func (c Change) edit() gitcommit.Edit {
-	if len(c.turns) == 0 {
+	if len(c.turns)+len(c.rows) == 0 {
 		return gitcommit.Edit{}
 	}
 	paths := append(c.place.inGit([]string{Usual}), c.beside...) // for the links in all of them
 	if len(c.moved) == 0 {
-		paths = c.place.inGit(append(c.Specs(), roadmap))
+		paths = c.place.inGit(c.Files())
 	}
 	return gitcommit.Edit{Paths: paths, Moved: c.movedInGit(), Texts: func(texts map[string]string) map[string]string {
 		after, err := c.in(texts)
@@ -158,6 +160,15 @@ func (c Change) Specs() []string {
 		paths[i] = t.at()
 	}
 	return paths
+}
+
+// Files returns the files that a change writes which moves nothing: its specs, and the roadmap with
+// their rows.
+func (c Change) Files() []string {
+	if len(c.turns)+len(c.rows) == 0 {
+		return nil
+	}
+	return append(c.Specs(), roadmap)
 }
 
 // CommitAll commits changes that moved nothing, in one commit for each place. verb says what
@@ -257,7 +268,7 @@ func (c Change) in(texts map[string]string) (map[string]string, error) {
 		}
 	}
 	if text, ok := next[c.place.InGit(roadmap)]; ok {
-		next[c.place.InGit(roadmap)] = restateRows(text, statuses)
+		next[c.place.InGit(roadmap)] = restateRows(withRows(text, c.rows), statuses)
 	}
 	different := map[string]string{}
 	for file, text := range next {

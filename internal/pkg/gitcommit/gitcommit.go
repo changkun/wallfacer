@@ -133,16 +133,28 @@ func pathsOf(changes []change) []string {
 	return paths
 }
 
+// Digest identifies the content of a file. One that is not there has the zero digest.
+type Digest [sha256.Size]byte
+
+// DigestOf reads a file for its digest. One that cannot be read counts as not there.
+func DigestOf(file string) Digest {
+	data, err := os.ReadFile(file)
+	if err != nil {
+		return Digest{}
+	}
+	return sha256.Sum256(data)
+}
+
 // Snapshot is the state of the uncommitted files below a path at one moment.
 type Snapshot struct {
 	under string
-	files map[string][sha256.Size]byte
+	files map[string]Digest
 }
 
 // Take records which files below under differ from HEAD, and their contents.
 // Outside a repository the snapshot is empty.
 func Take(ctx context.Context, dir, under string) (Snapshot, error) {
-	s := Snapshot{under: under, files: map[string][sha256.Size]byte{}}
+	s := Snapshot{under: under, files: map[string]Digest{}}
 	r, ok := open(ctx, dir)
 	if !ok {
 		return s, nil
@@ -177,14 +189,10 @@ func (s Snapshot) Written(ctx context.Context, dir string) ([]string, error) {
 	return written, nil
 }
 
-// digest identifies the content of a file. A deleted file has the zero digest.
-func digest(dir, path string) [sha256.Size]byte {
-	data, err := os.ReadFile(filepath.Join(dir, filepath.FromSlash(path)))
-	if err != nil {
-		return [sha256.Size]byte{}
-	}
-	return sha256.Sum256(data)
-}
+// Know takes a file as it is now for how it was.
+func (s Snapshot) Know(dir, path string) { s.files[path] = digest(dir, path) }
+
+func digest(dir, path string) Digest { return DigestOf(filepath.Join(dir, filepath.FromSlash(path))) }
 
 // Uncommitted returns the ones of the given files that [Files] would commit: those that have
 // changed, without the ones that git ignores.

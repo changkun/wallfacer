@@ -44,7 +44,7 @@ var addedDispatchLine = regexp.MustCompile(
 // ErrNothingToUndo is returned for a chat without a round that still applies.
 var ErrNothingToUndo = errors.New("the chat has no round to undo")
 
-// An UndoneRound is what UndoRound took back.
+// An UndoneRound is what [Rounds.Undo] took back.
 type UndoneRound struct {
 	Round     int
 	Summary   string
@@ -54,16 +54,8 @@ type UndoneRound struct {
 	Tasks []uuid.UUID
 }
 
-// UndoRound reverts the newest round of the thread that still applies, in
-// whichever of the places it is. The revert is a commit of its own with
-// the trailers of the thread, so rounds of other threads stay in place and
-// numbers keep rising.
-//
-// The error is ErrNothingToUndo, or wraps gitcommit.ErrConflict, after which
-// nothing has changed, or gitcommit.ErrEditsStashed, after which the round is
-// undone and the user's own edits are in the git stash. The workspace is set
-// with either.
-func UndoRound(ctx context.Context, places []spec.Place, thread string) (UndoneRound, error) {
+// undoRound is [Rounds.Undo] for who holds the rounds.
+func undoRound(ctx context.Context, places []spec.Place, thread string) (UndoneRound, error) {
 	var newest roundCommit
 	var place spec.Place
 	for _, p := range places {

@@ -308,19 +308,22 @@ func (b *Board) projectOfSpec(folder, path string) string {
 	return id
 }
 
-// newSpecsTo returns what gives a project the specs that are written from now on. One below a
-// spec that a project names goes along with that.
-func (b *Board) newSpecsTo(id string) func() {
+// isWritten tells of a spec, by its folder and its path, whether a turn has written it.
+type isWritten func(folder, path string) bool
+
+// newSpecsTo returns what gives a project those of the specs that are new from now on that a
+// turn has written. One below a spec that a project names goes along with that.
+func (b *Board) newSpecsTo(id string) func(wrote isWritten) {
 	if id == project.First {
-		return func() {} // it has all that no other project names
+		return func(isWritten) {} // it has all that no other project names
 	}
 	places, projects := b.specPlaces(), b.store.Projects()
 	before := specsIn(places)
-	return func() {
+	return func(wrote isWritten) {
 		all, err := projects.List()
 		var added []project.Spec
 		for s := range specsIn(places) {
-			if _, named := project.OfSpec(all, s); !named && !before[s] {
+			if _, named := project.OfSpec(all, s); !named && !before[s] && wrote(s.Folder, s.Path) {
 				added = append(added, s)
 			}
 		}

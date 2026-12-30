@@ -38,13 +38,14 @@ func ReadVague(place Place) VagueTexts {
 	return texts
 }
 
-// DraftWritten makes the vague specs of a place drafted whose text was written since before,
-// and returns that change, which is not committed. The outline of a new spec is no text.
-func DraftWritten(place Place, before VagueTexts) Change {
+// DraftWritten makes the vague specs of a place drafted whose text was written since before by
+// the one who asks, which wrote tells of a spec, and returns that change, which is not
+// committed. The outline of a new spec is no text.
+func DraftWritten(place Place, before VagueTexts, wrote func(path string) bool) Change {
 	defer changing.Lock(place.Folder)()
 	var turns []turn
 	for path, text := range ReadVague(place) {
-		if text == before[path] || headline.Sentence(text) == "" {
+		if text == before[path] || headline.Sentence(text) == "" || !wrote(path) {
 			continue
 		}
 		f := File{Place: place, Path: path, Abs: place.File(path)}
