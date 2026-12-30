@@ -8,6 +8,7 @@ import { taskLink } from '../lib/links';
 import { steady } from '../lib/steady';
 import { useNow } from '../lib/useNow';
 import { modelMark } from '../models/models';
+import ProjectTile from '../projects/ProjectTile.vue';
 import { useProjectsStore } from '../projects/projects';
 import { lastRun, nextRun, timesText } from '../routines/schedule';
 import { useRulesStore } from '../rules/rules';
@@ -18,7 +19,6 @@ import type { Note } from '../task/notes';
 import AppMenu from '../ui/AppMenu.vue';
 import LogoMark from '../ui/LogoMark.vue';
 import MarkedText from '../ui/MarkedText.vue';
-import MarkTile from '../ui/MarkTile.vue';
 import { useBoardStore } from './board';
 import { moveFocus } from './cardFocus';
 import CardFrame from './CardFrame.vue';
@@ -61,7 +61,7 @@ function onKeydown(e: KeyboardEvent) {
       <AppMenu v-if="!board.onPhone" :items="menu" :label="`More for “${name}”`" button-class="icon-btn sm" :disabled="actions.busy(task)" @select="actions.run(task, $event)" />
       <LogoMark v-if="model" :name="model.logo" :label="model.name" :size="15" />
     </template>
-    <template v-if="project" #facts><span class="task-card__named" :title="`Project ${project}`"><MarkTile :name="project" :size="14" /> {{ project }}</span></template>
+    <template v-if="project" #facts><span class="task-card__named" :title="`Project ${project}`"><ProjectTile :project="{ id: task.project!, name: project }" :size="14" /> {{ project }}</span></template>
   </CardFrame>
 </template>
 

@@ -4,6 +4,7 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { defineComponent, h } from 'vue';
 import { createWebHistory, RouterView, type RouterHistory } from 'vue-router';
 import { control, field, fill, key, openWorkspace, press, serve, settle, show, stores, textIn, wordsOf } from '../../../tests/page';
+import { withProjects } from '../../../tests/projects';
 import { aTask, historyOf } from '../../../tests/task';
 import BoardPage from '../../board/BoardPage.vue';
 import { useTaskStore } from '../../stores/tasks';
@@ -69,6 +70,22 @@ describe('the way back from an open task', () => {
     await key(document.body, 'Escape');
     await comes('/shipping');
     expect(document.body.textContent).toContain('Elsewhere');
+  });
+
+  it('names the project whose page the person came from, and the Inbox', async () => {
+    await withProjects();
+    await visit('/projects/p1?chat=c', '/board?task=a');
+    expect([wordsOf(back()), back().getAttribute('href')]).toEqual(['Reports', '/projects/p1?chat=c']);
+    await key(document.body, 'Escape');
+    await comes('/projects/p1?chat=c');
+    history.destroy();
+    document.body.replaceChildren();
+    await visit('/projects/first', '/board?task=a');
+    expect(wordsOf(back())).toBe('General');
+    history.destroy();
+    document.body.replaceChildren();
+    await visit('/inbox', '/board?task=b');
+    expect([wordsOf(back()), back().getAttribute('href')]).toEqual(['Inbox', '/inbox']);
   });
 
   it('stays the same from one task to the next, and the browser goes back one by one', async () => {

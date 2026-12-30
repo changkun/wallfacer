@@ -6,6 +6,7 @@ import { aTask } from '../../tests/task';
 import type { Task } from '../api/types';
 import { useTaskStore } from '../stores/tasks';
 import { useUiStore } from '../stores/ui';
+import RunningList from '../shell/RunningList.vue';
 import ConfirmDialog from '../ui/ConfirmDialog.vue';
 import Toaster from '../ui/Toaster.vue';
 import { useBoardStore } from './board';
@@ -48,6 +49,20 @@ describe('the board', () => {
     expect(column('Backlog').textContent).toContain('Starts next');
     await press('max 1');
     expect(router.currentRoute.value.fullPath).toBe('/settings?tab=workspace');
+  });
+
+  it('leaves what is on it out of the list Running', async () => {
+    serve({});
+    useTaskStore().replace([aTask({ id: 'a', title: 'Greet', status: 'in_progress' })]);
+    const { router } = await show({ components: { BoardPage, RunningList }, template: '<BoardPage v-if="$route.path === \'/board\'" /><RunningList />' }, { pinia, at: '/notes' });
+    const running = () => document.querySelector('[aria-label="Running"]')?.textContent ?? '';
+    expect(running()).toContain('Greet');
+    await router.push('/board');
+    await settle();
+    expect(running()).toBe('');
+    await router.push('/notes');
+    await settle();
+    expect(running()).toContain('Greet');
   });
 
   it('says which tasks are missing because they cannot be read', async () => {

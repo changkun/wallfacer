@@ -9,7 +9,7 @@ import { isWorking } from '../lib/taskStatus';
 import { usedOf } from '../task/budget';
 import { lastWords } from '../task/lastWords';
 import { questionOf, underState, type Note } from '../task/notes';
-import { doingNow, needsPerson } from '../task/now';
+import { doingNow, needsPerson, provenOf } from '../task/now';
 import { landedIn } from '../task/takeBack';
 
 /** Whether something tells these apart: there is more than one of it. */
@@ -58,11 +58,6 @@ function wordsOf(task: Task, notes: readonly Note[]): CardFacts['words'] {
   const last = lastWords(task.result);
   // How it ended says nothing where the reason why it waits is another one.
   return last && !notes.some((n) => !n.proof && (n.tone === 'err' || n.tone === 'warn')) ? { text: last.text } : null;
-}
-
-function provenOf({ status, evidence }: Task): CardFacts['proven'] {
-  const [shown, open] = [evidence?.shown ?? 0, evidence?.not_checked ?? 0];
-  return status === 'waiting' && shown + open ? { shown, of: shown + open } : null;
 }
 
 function budgetOf(task: Task): CardFacts['budget'] {

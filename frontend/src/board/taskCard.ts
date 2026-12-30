@@ -3,7 +3,7 @@
 //
 // What it says is decided in facts.ts. The button is the next step, and everything else that can
 // be done is in the menu.
-import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue';
+import { computed, onBeforeUnmount, onMounted, ref } from 'vue';
 import type { Task } from '../api/types';
 import { cost, dateTime, instant, roughly, wholeMinutes } from '../lib/format';
 import { standing, waitsForHost } from '../landing/line';
@@ -20,7 +20,7 @@ import { useOpenWorkspaceStore } from '../stores/openWorkspace';
 import { useTaskStore } from '../stores/tasks';
 import { useUiStore } from '../stores/ui';
 import { useTaskActions, type TaskAction } from '../task/actions';
-import { taskName, useDependencies } from '../task/dependencies';
+import { taskName, useDependencies, useKnownDependencies } from '../task/dependencies';
 import { nameOf, titleOf } from '../team/board';
 import { teamNotes } from '../team/here';
 import { useTeamStore } from '../team/team';
@@ -62,10 +62,7 @@ export function useTaskCard(props: TaskCardProps) {
   const name = computed(() => taskName(props.task));
   const naming = computed(() => !props.task.title && !!props.task.title_generating);
 
-  // Archived tasks are not on the board, but a task may wait for one.
-  watch(() => (props.task.status === 'backlog' ? props.task.depends_on ?? [] : []), (ids) => {
-    for (const id of ids) tasks.load(id).catch(() => { /* It stays unknown, and starting asks again. */ });
-  }, { immediate: true });
+  useKnownDependencies(() => (props.task.status === 'backlog' ? props.task.depends_on ?? [] : []));
   const takenBack = computed(() => takenBackBy(props.task, tasks.takingBack));
   const all = steady<Note[]>(() => [
     ...teamNotes(props.task, team, now.value),

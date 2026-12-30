@@ -1,10 +1,10 @@
 // What of the work the person sees first: the tasks that go no further without them, and those
 // that an agent works on.
 import { computed, onScopeDispose, ref } from 'vue';
-import type { Task } from '../api/types';
+import type { ChangeSize, Task } from '../api/types';
 import { isReviewing } from '../hooks/review';
 import { waitsForHost } from '../landing/line';
-import { instant } from '../lib/format';
+import { instant, linesOf, plural } from '../lib/format';
 import { TASK_STATUS } from '../lib/labels';
 import { isWorking } from '../lib/taskStatus';
 import { useTaskStore } from '../stores/tasks';
@@ -29,18 +29,40 @@ export function doingNow(task: Working): { text: string; since: string } {
   return { text, since: [(hook ?? step)?.started, started_at].find((at) => !Number.isNaN(instant(at))) ?? updated_at };
 }
 
-/** Whether a task goes no further before the person has done something. One that waits for another task or for GitHub goes on by itself, and a routine is a schedule and no task. */
+/** Whether a task stands still while its parts go on. One that a person has stopped goes on only by what they do. */
+export const partsGoOn = (task: Pick<Task, 'status' | 'parts' | 'failure_category'>): boolean => (
+  task.status === 'waiting' && task.failure_category !== 'stopped' && !!task.parts?.going);
+
+/** Whether a task goes no further before the person has done something. One that waits for its parts, for another task or for GitHub goes on by itself, and a routine is a schedule and no task. */
 export function needsPerson(task: Task): boolean {
-  if (task.kind === 'routine' || task.shared?.left) return false;
+  if (task.kind === 'routine' || task.shared?.left || partsGoOn(task)) return false;
   return task.status === 'failed' || (task.status === 'waiting' && !task.asked?.length && !waitsForHost(task));
 }
-/** Why it does, as its card says it: what is asked, or what speaks against the result. Without either there is one to look at. */
-export function reasonOf(task: Task, now: number, turnsAlone: number): Note {
+/** How many of the requirements of work that waits for the person are proven. */
+export function provenOf({ status, evidence }: Pick<Task, 'status' | 'evidence'>): { shown: number; of: number } | null {
+  const [shown, open] = [evidence?.shown ?? 0, evidence?.not_checked ?? 0];
+  return status === 'waiting' && shown + open ? { shown, of: shown + open } : null;
+}
+/** Why it does, as its card says it: what is asked, or what speaks against the result. Without either there is one to look at, with what is known of it. */
+export function reasonOf(task: Task, now: number, turnsAlone: number, size?: ChangeSize): Note {
   const asked = questionOf(task);
   if (asked) return { text: asked, tone: 'neutral' };
-  return notesOf(task, { now, dependencies: [], turnsAlone }).find((n) => n.tone === 'err' || n.tone === 'warn') ?? { text: 'Ready to review', tone: 'neutral' };
+  const against = notesOf(task, { now, dependencies: [], turnsAlone }).find((n) => n.tone === 'err' || n.tone === 'warn');
+  if (against) return against;
+  const proven = provenOf(task);
+  const known = [proven && `${proven.shown} of ${plural(proven.of, 'requirement')}`, size && linesOf(size)].filter(Boolean).join(' · ');
+  return { text: known || 'Ready to review', tone: 'neutral' };
 }
 const oldestFirst = (a: Task, b: Task) => a.updated_at.localeCompare(b.updated_at);
+
+export function useWorkNow() {
+  const tasks = useTaskStore();
+  return {
+    /** The one that waits longest first. */
+    needs: computed(() => tasks.tasks.filter(needsPerson).sort(oldestFirst)),
+    atWork: computed(() => tasks.tasks.filter((t) => t.kind !== 'routine' && isWorking(t)).sort(oldestFirst)),
+  };
+}
 
 // A page can come before the one it replaces has gone, so they are counted.
 const lists = ref(0);
@@ -50,13 +72,4 @@ export const workIsListed = computed(() => lists.value > 0);
 export function listsWork(): void {
   lists.value++;
   onScopeDispose(() => { lists.value--; });
-}
-
-export function useWorkNow() {
-  const tasks = useTaskStore();
-  return {
-    /** The one that waits longest first. */
-    needs: computed(() => tasks.tasks.filter(needsPerson).sort(oldestFirst)),
-    atWork: computed(() => tasks.tasks.filter((t) => t.kind !== 'routine' && isWorking(t)).sort(oldestFirst)),
-  };
 }

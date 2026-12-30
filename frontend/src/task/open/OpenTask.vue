@@ -9,7 +9,7 @@
 import { computed, shallowRef, watch } from 'vue';
 import { useRoute, useRouter, type RouteLocationRaw } from 'vue-router';
 import { taskIn, taskLink } from '../../lib/links';
-import { pageOf } from '../../shell/nav';
+import { usePlaceName } from '../../shell/placeName';
 import { useTaskStore } from '../../stores/tasks';
 import { reason } from '../../ui/action';
 import { useOneThing } from '../../ui/bar';
@@ -58,9 +58,10 @@ function leave() {
   if (from.value && from.value === before()) router.back();
   else void router.replace(from.value || below.value);
 }
-const page = computed(() => pageOf(from.value ? router.resolve(from.value) : route));
+const nameOf = usePlaceName();
+const page = computed(() => nameOf(from.value ? router.resolve(from.value) : route));
 useOneThing(() => (id.value ? {
-  label: lead.value ? taskName(lead.value) : page.value?.label ?? 'Back', to: lead.value ? taskLink(lead.value.id) : from.value || below.value, over: true, leave,
+  label: lead.value ? taskName(lead.value) : page.value ?? 'Back', to: lead.value ? taskLink(lead.value.id) : from.value || below.value, over: true, leave,
 } : undefined));
 
 watch(id, async (now) => {

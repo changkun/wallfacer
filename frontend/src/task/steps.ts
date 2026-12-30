@@ -1,0 +1,39 @@
+// What a person can do at once with a task that waits for them, wherever it is listed.
+import { computed } from 'vue';
+import type { RouteLocationRaw } from 'vue-router';
+import type { Task } from '../api/types';
+import { taskLink } from '../lib/links';
+import { hasWork, useTaskActions } from './actions';
+import { taskName } from './dependencies';
+import { questionOf } from './notes';
+
+export interface Step {
+  label: string;
+  /** What the word leaves open. */
+  title?: string;
+  /** With the name of the task, for a screen reader. */
+  spoken: string;
+  /** Where it leads. One that acts at once has run in its place, which answers whether it was done. */
+  to?: RouteLocationRaw;
+  run?: () => Promise<boolean>;
+  busy?: boolean;
+}
+
+/** The usual step is the first: an answer to a question of the agent, what moves the task forward, or a look at its changes. */
+export function useSteps(of: () => Task | undefined) {
+  const actions = useTaskActions();
+  return computed<Step[]>(() => {
+    const task = of();
+    if (!task) return [];
+    const name = `“${taskName(task)}”`;
+    if (questionOf(task)) return [{ label: 'Answer', spoken: `Answer ${name}`, to: taskLink(task.id) }];
+    const steps: Step[] = [];
+    const main = actions.main(task);
+    if (main) {
+      const { label, title } = actions.named(task, main);
+      steps.push({ label, title, spoken: `${label} ${name}`, run: () => actions.run(task, main), busy: actions.busy(task) });
+    }
+    if (hasWork(task)) steps.push({ label: 'Changes', spoken: `Changes of ${name}`, to: taskLink(task.id, 'changes') });
+    return steps;
+  });
+}

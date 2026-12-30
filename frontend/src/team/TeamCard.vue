@@ -10,8 +10,8 @@ import { dateTime, instant, plural, roughly } from '../lib/format';
 import { TASK_STATUS } from '../lib/labels';
 import { isOver } from '../lib/taskStatus';
 import { useNow } from '../lib/useNow';
+import ProjectTile from '../projects/ProjectTile.vue';
 import { underState, type Note } from '../task/notes';
-import MarkTile from '../ui/MarkTile.vue';
 import PersonMark from '../ui/PersonMark.vue';
 import { nameOf, needsOf, personOf, titleOf, type TeamBoard } from './board';
 import PullLinks from './PullLinks.vue';
@@ -84,7 +84,7 @@ const offered = computed(() => {
     </template>
     <template v-if="task.pulls.length" #notes><PullLinks :of="task.pulls" /></template>
     <template #facts>
-      <span v-if="project" class="task-card__named" :title="`Project ${project}`"><MarkTile :name="project" :size="14" /> {{ project }}</span>
+      <span v-if="project" class="task-card__named" :title="`Project ${project}`"><ProjectTile :project="{ id: task.project!, name: project }" :size="14" /> {{ project }}</span>
       <span v-for="t in tags" :key="t.rawTag" class="task-card__tag" :class="t.tone && `task-card__tag--${t.tone}`">{{ t.label }}</span>
       <span v-if="!owner">Unassigned</span>
       <span v-if="task.reporter !== task.owner" :title="`Created by ${titleOf(view, task.reporter)}`">from {{ nameOf(view, task.reporter) }}</span>

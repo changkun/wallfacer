@@ -1,4 +1,5 @@
 // What a task waits for, and what has become of it.
+import { watch } from 'vue';
 import type { Task, TaskRecord } from '../api/types';
 import { firstLine } from '../lib/plainText';
 import { useTaskStore } from '../stores/tasks';
@@ -40,4 +41,12 @@ export function useDependencies() {
     ...dependencies(task, tasks.find),
     ...team.needsFor(task.shared?.needs).map((t) => ({ id: t.id, name: t.title, state: 'open' as const, team: true })),
   ];
+}
+
+/** Has the store know the tasks that some wait for. One in the archive is not on the board, but a task may wait for it. */
+export function useKnownDependencies(ids: () => string[]) {
+  const tasks = useTaskStore();
+  watch(ids, (of) => {
+    for (const id of of) tasks.load(id).catch(() => { /* It stays unknown, and starting asks again. */ });
+  }, { immediate: true });
 }

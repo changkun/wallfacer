@@ -78,7 +78,7 @@ describe('the board on a phone', () => {
     expect(heads()).toEqual(['Waiting2', 'In progress1', 'Backlog2', 'Done1']);
     expect(cards('Backlog'), 'in the order in which they start').toEqual(['b1', 'b2']);
     await press('More actions');
-    expect(inMenu()).toEqual(['Automation: on', 'Terminal']);
+    expect(inMenu()).toEqual(['Automation: on', 'Chat', 'Terminal']);
   });
 
   it('still leads to what is over when nothing is done, and when nothing is there at all', async () => {

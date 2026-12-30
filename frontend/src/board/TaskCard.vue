@@ -7,6 +7,7 @@ import { RouterLink } from 'vue-router';
 import { plural } from '../lib/format';
 import { taskLink } from '../lib/links';
 import { standingOf } from '../preview/previews';
+import ProjectTile from '../projects/ProjectTile.vue';
 import { TASK_ACTIONS } from '../task/actions';
 import NoteLine from '../task/NoteLine.vue';
 import AppIcon from '../ui/AppIcon.vue';
@@ -14,7 +15,6 @@ import AppMenu from '../ui/AppMenu.vue';
 import ChangeSize from '../ui/ChangeSize.vue';
 import LogoMark from '../ui/LogoMark.vue';
 import MarkedText from '../ui/MarkedText.vue';
-import MarkTile from '../ui/MarkTile.vue';
 import CardFrame from './CardFrame.vue';
 import { useTaskCard, type TaskCardProps } from './taskCard';
 
@@ -57,7 +57,7 @@ const { board, actions, name, naming, facts, late, reporter, app, live, model, e
         :is="origin.url ? 'a' : 'span'" v-if="origin" class="task-card__origin" :href="origin.url || undefined" :target="origin.url ? '_blank' : undefined"
         :rel="origin.url ? 'noopener' : undefined" :title="origin.title"
       >{{ origin.name }}</component>
-      <span v-if="project" class="task-card__named" :title="`Project ${project}`"><MarkTile :name="project" :size="14" /> {{ project }}</span>
+      <span v-if="project" class="task-card__named" :title="`Project ${project}`"><ProjectTile :project="{ id: task.project!, name: project }" :size="14" /> {{ project }}</span>
       <button
         v-for="t in tags" :key="t.rawTag" type="button" class="task-card__tag" :class="t.tone && `task-card__tag--${t.tone}`"
         :title="`Filter by ${t.rawTag}`" @click="board.filterByTag(t.rawTag)"

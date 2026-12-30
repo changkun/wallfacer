@@ -10,7 +10,6 @@ import { SEARCH, withProjects } from '../../../tests/projects';
 import { aTask, historyOf, toTask } from '../../../tests/task';
 import type { TaskEvent, TaskRecord } from '../../api/types';
 import type { CommentThread, EventType, HookRun, Remark } from '../../api/types.gen';
-import { useChatStore } from '../../chat/chats';
 import { useChatPrefs } from '../../chat/prefs';
 import { usePreviews } from '../../preview/previews';
 import { useConfigStore } from '../../stores/config';
@@ -157,8 +156,7 @@ describe('the open task', () => {
     const { router } = await open({ from_chat: { chat: 'b', proposal: 'p' } }, chats);
     expect(fact('Created from')).toBe('What to do next');
     await press('What to do next');
-    expect(router.currentRoute.value.path).toBe('/chat');
-    expect(useChatStore().open).toBe('b');
+    expect(router.currentRoute.value.fullPath).toBe('/projects/first?chat=b');
   });
 
   it('says when the chat that it comes from was deleted', async () => {
