@@ -76,6 +76,13 @@ body {
   letter-spacing: var(--ls-text);
   -webkit-font-smoothing: antialiased;
 }
+/* A Chinese character has its own room around it and is not set closer. Lines break between any
+   two of them, so the last line is kept from being a single one. */
+:root:lang(zh) {
+  --ls-text: 0;
+  --ls-title: 0;
+  text-wrap-style: pretty;
+}
 /* The browser's own bold is heavier than anything the console has. */
 b,
 strong,
