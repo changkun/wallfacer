@@ -47,6 +47,9 @@ type Conversation struct {
 	// Told is a hash of what the agent was told about the evidence that it hands in. It is told
 	// again when that is something else by now.
 	Told string `json:"told,omitempty"`
+	// Named has a hash of what the agent was told of each task and spec that a text named. It is
+	// replaced as a whole and never changed.
+	Named map[string]string `json:"named,omitempty"`
 }
 
 // mostSteps is how many turns a task keeps in Steps, the last ones.

@@ -78,13 +78,16 @@ type BoardTask struct {
 const maxBoardFiles = 100
 
 // neighbours returns the tasks that the owner of a task may see, itself included.
-// A task without an owner was made while nobody was signed in.
 func neighbours(ctx context.Context, s *store.Store, self uuid.UUID, archived bool) []store.Task {
-	var owner *store.Principal
-	if t, ok := s.FindTask(ctx, nil, self); ok && (t.CreatedBy != "" || t.OrgID != "") {
-		owner = &store.Principal{Sub: t.CreatedBy, OrgID: t.OrgID}
+	return s.TasksForPrincipal(ctx, ownerOf(ctx, s, self), archived)
+}
+
+// ownerOf returns whose task it is. One without an owner was made while nobody was signed in.
+func ownerOf(ctx context.Context, s *store.Store, id uuid.UUID) *store.Principal {
+	if t, ok := s.FindTask(ctx, nil, id); ok && (t.CreatedBy != "" || t.OrgID != "") {
+		return &store.Principal{Sub: t.CreatedBy, OrgID: t.OrgID}
 	}
-	return s.TasksForPrincipal(ctx, owner, archived)
+	return nil
 }
 
 // isOpen reports whether somebody works on a task, or will, so that it reads messages.

@@ -28,6 +28,7 @@ const foldersOfWallfacer = "These folders for pages, messages and notes belong t
 // answers.
 func (x *taskRun) brief(given []store.Message) {
 	task, folder := x.task, x.store.FilesOf(x.id)
+	x.named = x.tellOfNamed(given)
 	if task.IsPart() {
 		x.briefPart(given, folder)
 		return
@@ -53,7 +54,7 @@ func (x *taskRun) tell(w *worker, step flow.Step, in flow.Input) (prompt, fresh 
 		verdict = howToJudge
 	}
 	always, again := x.sayAlways(w)
-	fresh = paragraphs(about.all, always, x.sayCrew(w), x.sayAnswers(in.Answers), now, handing, verdict)
+	fresh = paragraphs(about.all, x.named.String(), always, x.sayCrew(w), x.sayAnswers(in.Answers), now, handing, verdict)
 	w.fresh = fresh
 
 	fromOthers := slices.DeleteFunc(slices.Clone(in.Answers), func(a flow.Answer) bool { return w.knows[a.Agent] == a.Text })
@@ -64,7 +65,7 @@ func (x *taskRun) tell(w *worker, step flow.Step, in flow.Input) (prompt, fresh 
 	if w.knowsHanding {
 		handing = ""
 	}
-	if prompt = paragraphs(news, x.sayAnswers(fromOthers), now, handing); prompt == "" {
+	if prompt = paragraphs(news, x.named.Without(w.talk.Named).String(), x.sayAnswers(fromOthers), now, handing); prompt == "" {
 		prompt = goOnPrompt
 	}
 	prompt = paragraphs(prompt, again, verdict)

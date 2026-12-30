@@ -13,6 +13,7 @@ import (
 
 	"github.com/google/uuid"
 
+	"latere.ai/x/wallfacer/internal/agentsession"
 	"latere.ai/x/wallfacer/internal/flow"
 	"latere.ai/x/wallfacer/internal/hookfile"
 	"latere.ai/x/wallfacer/internal/hooks"
@@ -35,6 +36,7 @@ type taskRun struct {
 	passed bool         // the work of a part is what was asked for
 
 	first, others briefing
+	named         agentsession.Instructions // of the tasks and specs that what they are told names
 
 	given  []store.Message // to the agents, at the start of the run
 	meter  *meter          // of the agents that work

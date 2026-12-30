@@ -220,6 +220,7 @@ func (x *taskRun) startOver(w *worker, why error) {
 // changed the files last is also that of the task, in which a conflict is resolved.
 func (x *taskRun) keepTalk(w *worker, out *agentOutput) {
 	if out.SessionID != "" {
+		w.talk.Named = x.toldOfNamed(w.talk)
 		w.talk.ID, w.talk.On, w.talk.Told = out.SessionID, out.On, w.told
 	}
 	x.check("the conversation of an agent", x.store.KeepConversation(x.ctx, x.id, w.role.Slug, w.talk))

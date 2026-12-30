@@ -50,13 +50,21 @@ func (all Instructions) After(told Told) Told {
 
 // Before puts the instructions in front of a text.
 func (all Instructions) Before(text string) string {
+	if before := all.String(); before != "" {
+		return before + "\n\n" + text
+	}
+	return text
+}
+
+// String returns the instructions as an agent is told them.
+func (all Instructions) String() string {
 	var parts []string
 	for _, i := range all {
 		if i.Text != "" {
 			parts = append(parts, strings.TrimSpace(i.Text))
 		}
 	}
-	return strings.Join(append(parts, text), "\n\n")
+	return strings.Join(parts, "\n\n")
 }
 
 // words stands for the text in what is stored with a chat.
