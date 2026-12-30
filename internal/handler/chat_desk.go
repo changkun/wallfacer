@@ -29,6 +29,16 @@ func (b *Board) deskOf(chat string, of *agentsession.ConversationStore) chatDesk
 	return d
 }
 
+// rights is what the agent is told of what becomes of its changes.
+func (d chatDesk) rights(ctx context.Context) agentsession.Instruction {
+	says := "In this project, the person decides about each change that you write for the board. Never write that one is done."
+	if d.b.goesAlone(ctx, d.chat) {
+		says = "In this project, the changes that you write for the board are done when you have answered, and only `cancel` waits for the person. A new task starts when what it waits for has landed. " +
+			"Write only changes that follow from what the person wants."
+	}
+	return agentsession.Instruction{About: "changes", Text: says}
+}
+
 // tellNews is what stands before a message about the changes of earlier answers.
 func (d chatDesk) tellNews() string {
 	if d.news.Text == "" {

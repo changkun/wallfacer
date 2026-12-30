@@ -420,6 +420,11 @@ func (m *MockRunner) CleanupWorktrees(taskID uuid.UUID, _ map[string]string, _ s
 // ListProcesses returns an empty list.
 func (m *MockRunner) ListProcesses() ([]executor.Process, error) { return nil, nil }
 
+// BoardForChat names the project in place of the tasks.
+func (m *MockRunner) BoardForChat(_ context.Context, _, project string, _ *store.Principal) ([]byte, error) {
+	return []byte(`{"project":"` + project + `"}`), nil
+}
+
 // TaskLogReader returns nil in the mock (no live logs).
 func (m *MockRunner) TaskLogReader(_ uuid.UUID) *livelog.Reader { return nil }
 

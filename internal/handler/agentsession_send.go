@@ -456,7 +456,8 @@ func (h *Handler) instructionsOf(ctx context.Context, t *agentTurn) agentsession
 	if t.pinnedTask == "" {
 		about = append(agentsession.AboutSpecs(h.runner.Prompts(), t.places),
 			agentsession.Instruction{About: "pages", Text: t.pages.Tell()},
-			agentsession.Instruction{About: "drawings", Text: t.drawings.Tell()})
+			agentsession.Instruction{About: "drawings", Text: t.drawings.Tell()},
+			t.board.rights(ctx))
 	}
 	return append(about,
 		agentsession.AboutFolders(t.workspaces),

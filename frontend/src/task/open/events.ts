@@ -159,6 +159,7 @@ function received({ from, about, asks, answers }: Data): Pick<Entry, 'text' | 't
   const sender = (from ?? {}) as Partial<Sender>;
   const task = taskOf(sender);
   if (task) return { task, text: asks ? 'Question from' : answers ? 'Answer from' : 'Message from' };
+  if (sender.chat) return { text: `Message from the chat “${sender.name}”` };
   if (sender.kind !== 'wallfacer') return { text: 'Message to the agent', person: true };
   return { text: TOLD[text(about) as keyof typeof TOLD] ?? 'Message from Wallfacer' };
 }

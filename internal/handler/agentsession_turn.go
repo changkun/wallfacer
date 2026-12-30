@@ -350,6 +350,9 @@ func (h *Handler) storeAgentReply(ctx context.Context, t agentTurn, reply *agent
 		PlanRound:   round.number,
 		NewSpecs:    round.made,
 	})
+	if t.pinnedTask == "" { // else a block can be a part of the prompt
+		t.board.doAlone(ctx, changes)
+	}
 	if promptErr != nil {
 		slog.Warn("agent turn: the reply did not become the task's prompt", "task", t.pinnedTask, "err", promptErr)
 		t.append(t.note(t.explainKeptPrompt(ctx)))
