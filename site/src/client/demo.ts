@@ -10,7 +10,6 @@ const GIVEN_UP_MS = 30_000;
 
 const narrow = matchMedia('(max-width: 640px)');
 const still = matchMedia('(prefers-reduced-motion: reduce)');
-const inSight = (part: HTMLElement) => { const { top, bottom } = part.getBoundingClientRect(); return top >= 0 && bottom <= innerHeight; };
 const theme = () => (document.documentElement.dataset.theme === 'dark' ? 'dark' : 'light');
 
 export function mountDemo(): void {
@@ -20,6 +19,7 @@ export function mountDemo(): void {
   const start = find<HTMLButtonElement>('[data-start]');
   const stories = [...section.querySelectorAll<HTMLButtonElement>('[data-story]')];
   const others = [...document.querySelectorAll<HTMLElement>('.top, .bottom, main > section')].filter((part) => part !== section);
+  const bar = document.querySelector<HTMLElement>('.top')!;
   const label = start.querySelector('span')!;
   const idle = label.textContent;
   let last: Shown | undefined;
@@ -48,8 +48,8 @@ export function mountDemo(): void {
       label.textContent = label.dataset.failed!;
     }, GIVEN_UP_MS);
     if (narrow.matches) enlarge();
-    // The page moves only when a part of the window is out of sight.
-    else if (!inSight(find('.demo-window'))) section!.scrollIntoView({ behavior: still.matches ? 'auto' : 'smooth' });
+    // The page moves only when a part of the window, or of what can be done in it, is out of sight.
+    else if (section!.getBoundingClientRect().top < bar.offsetHeight || find('.demo-window').getBoundingClientRect().bottom > innerHeight) section!.scrollIntoView({ behavior: still.matches ? 'auto' : 'smooth' });
   }
   window.addEventListener('message', ({ origin, source, data }: MessageEvent<{ demo?: string } | null>) => {
     if (origin !== location.origin || !coming || source !== coming.contentWindow || data?.demo !== 'ready') return;
