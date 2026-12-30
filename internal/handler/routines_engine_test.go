@@ -11,7 +11,6 @@ import (
 	"time"
 
 	"github.com/google/uuid"
-	"latere.ai/x/pkg/routine"
 	"latere.ai/x/pkg/wait/waittest"
 
 	"latere.ai/x/wallfacer/internal/pkg/jsonopt"
@@ -24,26 +23,23 @@ import (
 	"latere.ai/x/wallfacer/internal/testenv/testwait"
 )
 
-// installRoutineEngine replaces h.routineEngine with a version that
-// uses the supplied clock and a fire callback of the caller's choosing.
-// Returns the engine so tests can Register directly for convenience.
-func installRoutineEngine(t *testing.T, h *Board, clock routine.Clock, fire routine.FireFunc) *routine.Engine {
-	eng := routine.NewEngine(t.Context(), clock, func(ctx context.Context, id uuid.UUID) {
-		if ctx.Err() == nil { // else the test has ended before the timer
-			fire(ctx, id)
+// installRoutineEngine gives the board an engine that calls run for each run.
+func installRoutineEngine(t *testing.T, h *Board, run func(context.Context, uuid.UUID)) {
+	eng := schedule.NewEngine(func(id uuid.UUID) {
+		if t.Context().Err() == nil { // else the test has ended before the timer
+			run(t.Context(), id)
 		}
 	})
 	h.routineMu.Lock()
 	h.routineEngine = eng
 	h.routineMu.Unlock()
-	return eng
 }
 
 func TestReconcileRoutines_UnregistersDeletedRoutines(t *testing.T) {
 	t.Parallel()
 	mock := &runnertest.MockRunner{}
 	h, s := newTestHandlerWithMockRunner(t, mock)
-	installRoutineEngine(t, h, nil, h.fireRoutine)
+	installRoutineEngine(t, h, h.fireRoutine)
 
 	ctx := context.Background()
 	routineTask, _ := s.CreateTaskWithOptions(ctx, store.TaskCreateOptions{
@@ -69,7 +65,7 @@ func TestFireRoutine_CreatesAndRunsInstanceTask(t *testing.T) {
 	t.Parallel()
 	mock := &runnertest.MockRunner{}
 	h, s := newTestHandlerWithMockRunner(t, mock)
-	installRoutineEngine(t, h, nil, h.fireRoutine)
+	installRoutineEngine(t, h, h.fireRoutine)
 
 	ctx := context.Background()
 	routineTask, _ := s.CreateTaskWithOptions(ctx, store.TaskCreateOptions{
@@ -149,7 +145,7 @@ func TestFireRoutine_SpawnsOrdinaryInstance(t *testing.T) {
 	t.Parallel()
 	mock := &runnertest.MockRunner{}
 	h, s := newTestHandlerWithMockRunner(t, mock)
-	installRoutineEngine(t, h, nil, h.fireRoutine)
+	installRoutineEngine(t, h, h.fireRoutine)
 
 	ctx := context.Background()
 	reports, err := s.Projects().Create("Reports", "")
@@ -197,7 +193,7 @@ func TestFireRoutine_UnknownRoutineIsNoop(t *testing.T) {
 	t.Parallel()
 	mock := &runnertest.MockRunner{}
 	h, s := newTestHandlerWithMockRunner(t, mock)
-	installRoutineEngine(t, h, nil, h.fireRoutine)
+	installRoutineEngine(t, h, h.fireRoutine)
 
 	before := s.ListTasks(context.Background(), false)
 	h.fireRoutine(context.Background(), uuid.New())
@@ -218,7 +214,7 @@ func TestReconcileRoutines_UnregistersCancelledRoutines(t *testing.T) {
 	t.Parallel()
 	mock := &runnertest.MockRunner{}
 	h, s := newTestHandlerWithMockRunner(t, mock)
-	installRoutineEngine(t, h, nil, h.fireRoutine)
+	installRoutineEngine(t, h, h.fireRoutine)
 
 	ctx := context.Background()
 	routineTask, _ := s.CreateTaskWithOptions(ctx, store.TaskCreateOptions{
@@ -258,7 +254,7 @@ func TestFireRoutine_StoppedRoutineSelfUnregisters(t *testing.T) {
 	t.Parallel()
 	mock := &runnertest.MockRunner{}
 	h, s := newTestHandlerWithMockRunner(t, mock)
-	installRoutineEngine(t, h, nil, h.fireRoutine)
+	installRoutineEngine(t, h, h.fireRoutine)
 
 	ctx := context.Background()
 	routineTask, err := s.CreateTaskWithOptions(ctx, store.TaskCreateOptions{
@@ -314,7 +310,7 @@ func TestFireRoutine_ArchivedRoutineDoesNotSpawn(t *testing.T) {
 	t.Parallel()
 	mock := &runnertest.MockRunner{}
 	h, s := newTestHandlerWithMockRunner(t, mock)
-	installRoutineEngine(t, h, nil, h.fireRoutine)
+	installRoutineEngine(t, h, h.fireRoutine)
 
 	ctx := context.Background()
 	routineTask, _ := s.CreateTaskWithOptions(ctx, store.TaskCreateOptions{
@@ -364,7 +360,7 @@ func TestReconcileRoutines_UnregistersDoneRoutines(t *testing.T) {
 	t.Parallel()
 	mock := &runnertest.MockRunner{}
 	h, s := newTestHandlerWithMockRunner(t, mock)
-	installRoutineEngine(t, h, nil, h.fireRoutine)
+	installRoutineEngine(t, h, h.fireRoutine)
 
 	ctx := context.Background()
 	routineTask, _ := s.CreateTaskWithOptions(ctx, store.TaskCreateOptions{
@@ -396,7 +392,7 @@ func TestReconcileRoutines_BacklogReregistersFailedRoutine(t *testing.T) {
 	t.Parallel()
 	mock := &runnertest.MockRunner{}
 	h, s := newTestHandlerWithMockRunner(t, mock)
-	installRoutineEngine(t, h, nil, h.fireRoutine)
+	installRoutineEngine(t, h, h.fireRoutine)
 
 	ctx := context.Background()
 	routineTask, _ := s.CreateTaskWithOptions(ctx, store.TaskCreateOptions{
@@ -432,7 +428,7 @@ func TestFireRoutine_DoneRoutineDoesNotSpawn(t *testing.T) {
 	t.Parallel()
 	mock := &runnertest.MockRunner{}
 	h, s := newTestHandlerWithMockRunner(t, mock)
-	installRoutineEngine(t, h, nil, h.fireRoutine)
+	installRoutineEngine(t, h, h.fireRoutine)
 
 	ctx := context.Background()
 	routineTask, _ := s.CreateTaskWithOptions(ctx, store.TaskCreateOptions{
@@ -460,7 +456,7 @@ func TestDueRoutineRunsWhenTheEngineLearnsOfIt(t *testing.T) {
 	t.Parallel()
 	mock := &runnertest.MockRunner{}
 	h, s := newTestHandlerWithMockRunner(t, mock)
-	installRoutineEngine(t, h, schedule.Clock{}, h.fireDueRoutine)
+	installRoutineEngine(t, h, h.fireDueRoutine)
 	ctx := t.Context()
 	now := time.Now().UTC()
 	dailyAt := func(at time.Time) *schedule.Daily {
@@ -527,7 +523,7 @@ func TestRoutines_NoneRunsWhileNothingStartsWithoutAPerson(t *testing.T) {
 		}
 	}
 	h.SetRules(book)
-	installRoutineEngine(t, h, schedule.Clock{}, h.fireDueRoutine)
+	installRoutineEngine(t, h, h.fireDueRoutine)
 	ctx := t.Context()
 	routine, err := s.CreateTaskWithOptions(ctx, store.TaskCreateOptions{Prompt: "each hour", Kind: store.TaskKindRoutine, RoutineIntervalSeconds: 3600, RoutineEnabled: true})
 	if err != nil {

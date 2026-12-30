@@ -11,8 +11,6 @@ import (
 
 	"github.com/google/uuid"
 
-	"latere.ai/x/pkg/routine"
-
 	"latere.ai/x/wallfacer/internal/attachment"
 	"latere.ai/x/wallfacer/internal/logger"
 	"latere.ai/x/wallfacer/internal/pkg/watcher"
@@ -33,7 +31,7 @@ const routineReconcileSettle = 250 * time.Millisecond
 func (b *Board) StartRoutineEngine(ctx context.Context) {
 	b.routineMu.Lock()
 	if b.routineEngine == nil {
-		b.routineEngine = routine.NewEngine(ctx, schedule.Clock{}, func(ctx context.Context, id uuid.UUID) {
+		b.routineEngine = schedule.NewEngine(func(id uuid.UUID) {
 			// The engine fires in a goroutine of its own.
 			defer b.stay()()
 			b.background.Add("routine")
@@ -53,7 +51,7 @@ func (b *Board) StartRoutineEngine(ctx context.Context) {
 
 // routineTimes says when a routine runs.
 type routineTimes interface {
-	routine.Schedule
+	schedule.Times
 	// due reports whether the time of a run has come that has not begun.
 	due(now time.Time) bool
 	// from returns the first run after now that is not before t.
@@ -85,7 +83,7 @@ type sinceLastRun struct {
 	every time.Duration
 }
 
-// Next implements [routine.Schedule].
+// Next implements [schedule.Times].
 func (s sinceLastRun) Next(now time.Time) time.Time {
 	if next := s.last.Add(s.every); next.After(now) {
 		return next
@@ -110,7 +108,7 @@ type atTimeOfDay struct {
 	daily schedule.Daily
 }
 
-// Next implements [routine.Schedule].
+// Next implements [schedule.Times].
 func (s atTimeOfDay) Next(now time.Time) time.Time { return s.daily.Next(now) }
 
 // from implements routineTimes.
@@ -211,7 +209,7 @@ func (b *Board) reconcileRoutines(ctx context.Context) {
 		seen[t.ID] = struct{}{}
 		times := b.timesOf(t)
 		if times == nil {
-			eng.Register(t.ID, routine.Disabled())
+			eng.Register(t.ID, nil)
 			continue
 		}
 		armed[t.ID] = times
@@ -282,7 +280,7 @@ func (b *Board) unregisterRoutine(id uuid.UUID) {
 	eng.Unregister(id)
 }
 
-// fireDueRoutine is the engine's FireFunc. It runs a routine whose time has come. A
+// fireDueRoutine is what the engine calls. It runs a routine whose time has come. A
 // timer that slept with the computer can come long after the time, when the run is
 // not wanted any more.
 func (b *Board) fireDueRoutine(ctx context.Context, id uuid.UUID) {

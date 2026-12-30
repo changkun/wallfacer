@@ -12,7 +12,6 @@ import (
 	"time"
 
 	"github.com/google/uuid"
-	"latere.ai/x/pkg/routine"
 
 	"latere.ai/x/wallfacer/internal/agentsession"
 	"latere.ai/x/wallfacer/internal/automation"
@@ -100,7 +99,7 @@ type Board struct {
 	// StartRoutineEngine runs at server start; guarded by routineMu so
 	// tests that reinitialize the engine don't race with reconcile calls.
 	routineMu     sync.Mutex
-	routineEngine *routine.Engine
+	routineEngine *schedule.Engine
 	// routineArmed holds the schedules given to the engine; only
 	// reconcileRoutines, which runs one at a time, uses it.
 	routineArmed map[uuid.UUID]routineTimes

@@ -155,7 +155,7 @@ A landing asks the same again of work that automation has accepted (`wantChecked
 
 A routine is a task with the kind `routine`. It never runs itself. Whenever it is due, the server creates a new task with its text and settings, tags it `spawned-by:<routine id>`, and starts it at once, without passing through the backlog. A new idea every morning, for example, is a routine whose prompt asks for ideas.
 
-The timers are in the shared package `latere.ai/x/pkg/routine`. `reconcileRoutines` in `internal/handler/routines_engine.go` compares them with the cards after every change of the store, and is the only place that sets them.
+The timers are in `schedule.Engine`. `reconcileRoutines` in `internal/handler/routines_engine.go` compares them with the cards after every change of the store, and is the only place that sets them.
 
 - A routine has an interval or a time of day (`RoutineDaily`), never both.
 - **An interval** is counted from the last run, or from the creation. The shortest is one minute. A routine that became due while the server was off runs once at the next start.

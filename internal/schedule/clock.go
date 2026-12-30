@@ -6,8 +6,6 @@ package schedule
 import (
 	"sync"
 	"time"
-
-	"latere.ai/x/pkg/routine"
 )
 
 // longestWait is how late a timer can be after the computer slept.
@@ -19,14 +17,12 @@ const longestWait = 30 * time.Second
 // and again until its time has come.
 type Clock struct{}
 
-var _ routine.Clock = Clock{}
-
 // Now returns the time that the clock shows. It has no reading of the monotonic
 // clock, with which package time would compare instead.
 func (Clock) Now() time.Time { return time.Now().Round(0) }
 
 // AfterFunc calls f in a goroutine of its own when the clock is d further than now.
-func (c Clock) AfterFunc(d time.Duration, f func()) routine.Timer {
+func (c Clock) AfterFunc(d time.Duration, f func()) *Timer {
 	return c.At(c.Now().Add(d), f)
 }
 
