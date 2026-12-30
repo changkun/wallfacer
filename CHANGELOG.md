@@ -183,8 +183,8 @@ before you merge it.
 
 ### Tasks and the board
 
-- **A new task is one text, with the model in it and the start below it**: **Later**, **Now**, at a
-  **Date**, or again and again with **Repeat**. **+** adds files, a workflow, tags,
+- **A new task is one text, with the model and the start in it**: it waits in the **Backlog**, starts
+  **Now**, at a **Date**, or again and again with **Repeat**. **+** adds files, a workflow, tags,
   requirements, a budget and what blocks the task.
 
 - **A task can begin with an issue** on GitHub or in Linear. The issue is closed when the work

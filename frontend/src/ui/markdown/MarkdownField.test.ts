@@ -253,6 +253,15 @@ describe('a field', () => {
     expect(names()).toEqual([]);
   });
 
+  it('has the sign for the files in its menu where a narrow line is full', async () => {
+    const width = vi.spyOn(HTMLElement.prototype, 'clientWidth', 'get').mockReturnValue(360);
+    await write('|', { rows: 2, crowded: true, sources: [files], adds: [{ id: 'files', label: 'Files…' }] });
+    expect(beside()).toEqual(['Insert', 'Formatting']);
+    await press('Insert');
+    expect(offers()).toEqual(['Files…', 'Name a file']);
+    width.mockRestore();
+  });
+
   it('has no menu in which there is nothing', async () => {
     await write('|', { rows: 2, sources: [files] });
     expect(beside()).toEqual(['Formatting', 'Name a file']);

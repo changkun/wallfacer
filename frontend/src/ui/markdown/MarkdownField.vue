@@ -48,6 +48,8 @@ const props = withDefaults(defineProps<{
   rows?: number;
   /** Its buttons are below the text from the beginning, but at the foot of a phone. */
   roomy?: boolean;
+  /** So much stands beside what sends that a narrow field has no room for "@", which is in the menu then. */
+  crowded?: boolean;
   /** What a word can become while it is typed, such as a file after "@". */
   sources?: Source[];
   /** One field of several in a form: as low as those. */
@@ -204,7 +206,7 @@ const isSmall = computed(() => props.small && !atFoot.value);
 
 const FORMATTING = 'formatting';
 /** With a line of their own the buttons have room for what is used while writing, and that is not in the menu then. */
-const mention = computed(() => (stacked.value ? props.sources.find((s) => s.sign === '@') : undefined));
+const mention = computed(() => (stacked.value && !(props.crowded && isNarrow.value) ? props.sources.find((s) => s.sign === '@') : undefined));
 const toText = computed<MenuItem[]>(() => [
   ...props.sources.filter((s) => s !== mention.value).map((s) => ({ id: s.sign, label: s.name, icon: s.icon })),
   ...(onTop.value || stacked.value ? [] : [{ id: FORMATTING, label: 'Formatting', icon: 'text-style' as const, checked: tools.value || undefined, separated: true }]),

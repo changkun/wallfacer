@@ -18,7 +18,8 @@ const props = withDefaults(defineProps<{
   placeholder?: string;
   rows?: number;
   sources?: Source[];
-  /** Both as in MarkdownField. */
+  /** As in MarkdownField. */
+  crowded?: boolean;
   used?: boolean;
   roomy?: boolean;
   /** What can be attached beside files. */
@@ -131,7 +132,7 @@ defineExpose({
 
 <template>
   <div class="files-field" :class="{ 'files-field--over': over }" @dragover.capture="onDragOver" @dragleave="onDragLeave" @drop.capture="onDrop" @paste.capture="onPaste">
-    <MarkdownField ref="field" v-model="text" :label="label" :placeholder="placeholder" :rows="rows" :sources="sources" :used="used" :roomy="roomy" :adds="kinds" @add="attach" @keydown="emit('keydown', $event)">
+    <MarkdownField ref="field" v-model="text" :label="label" :placeholder="placeholder" :rows="rows" :sources="sources" :used="used" :roomy="roomy" :crowded="crowded" :adds="kinds" @add="attach" @keydown="emit('keydown', $event)">
       <template #under>
         <slot name="with" />
         <FileList class="files-field__list" label="Files to attach" removable :files="files.map(at)" :coming="coming.map((c) => c.file.name)" @remove="remove" />

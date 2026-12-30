@@ -71,7 +71,7 @@ describe('a new task', () => {
     await press('Older');
     await press('Opus 4.6');
     expect(rows()).toEqual(['Requirements: It says hello', 'Tags: ui, docs', 'Budget: 45 min, $5']);
-    expect(start()).toBe('Later');
+    expect(start()).toBe('Backlog');
     expect(closed).toBe(0);
     await key(prompt(), 'Enter', { metaKey: true });
     expect(s.sent('POST /tasks')).toEqual([{ prompt: 'Greet', criteria: 'It says hello', tags: ['ui', 'docs'], budget: { minutes: 45, cost_usd: 5 }, model: 'claude-opus-4-6' }]);
@@ -82,7 +82,7 @@ describe('a new task', () => {
   it('shows only what every task has, and drops an option that stays empty', async () => {
     server();
     await open();
-    expect([rows(), start()]).toEqual([[], 'Later']);
+    expect([rows(), start()]).toEqual([[], 'Backlog']);
     await press('Insert');
     expect([...document.querySelectorAll('[role^="menuitem"]')].map(wordsOf)).toEqual(['Files…', 'Templates', 'Tags', 'Blocked by', 'Requirements', 'Budget', 'Workflow']);
     await escape();
@@ -277,7 +277,7 @@ describe('a new task', () => {
     const s = server({ 'POST /routines': {} });
     await open();
     expect(send()).toBe('Add');
-    for (const [way, name] of [['Now', 'Start'], ['Later', 'Add'], ['Now', 'Start'], ['Date', 'Add'], ['Repeat', 'Add']]) {
+    for (const [way, name] of [['Now', 'Start'], ['Backlog', 'Add'], ['Now', 'Start'], ['Date', 'Add'], ['Repeat', 'Add']]) {
       await schedule(way!);
       expect(send(), way).toBe(name);
       if (way === 'Date' || way === 'Repeat') await escape(); // out of its fields
@@ -309,10 +309,10 @@ describe('a new task', () => {
     await fill(prompt(), 'Wave');
     await key(prompt(), 'Enter', { ctrlKey: true });
     expect([start(), send()]).toEqual(['Now', 'Start']);
-    await schedule('Later');
+    await schedule('Backlog');
     await fill(prompt(), 'Bow');
     await key(prompt(), 'Enter', { ctrlKey: true });
-    expect([start(), send()]).toEqual(['Later', 'Add']);
+    expect([start(), send()]).toEqual(['Backlog', 'Add']);
     expect(s.sent('POST /tasks').map((b) => (b as { start?: boolean }).start)).toEqual([true, undefined, undefined]);
   });
 
@@ -365,7 +365,7 @@ describe('a new task', () => {
     const s = server();
     await open();
     await fill(prompt(), 'Greet');
-    await press('Schedule: Later');
+    await press('Schedule: Backlog');
     await press('Date');
     const tomorrow = `${dateField(addDays(Date.now(), 1))}T09:00`;
     expect(textIn(field('Date and time'))).toBe(tomorrow);
@@ -393,8 +393,8 @@ describe('a new task', () => {
     expect(() => control('Blocked by')).toThrow();
     await escape();
     await press(/^Schedule/);
-    await press('Later');
-    expect(start()).toBe('Later');
+    await press('Backlog');
+    expect(start()).toBe('Backlog');
     expect(() => control('Repeat')).toThrow();
     await press(/^Schedule/);
     await press('Repeat');
@@ -443,8 +443,8 @@ describe('a new task', () => {
       await open();
       expect(dialog().classList.contains('is-sheet')).toBe(true);
       expect(document.activeElement).toBe(prompt());
-      expect(parts()).toEqual(['Insert', 'Formatting', 'Mention', 'Model: Auto (Claude)', 'Add']);
-      expect(start()).toBe('Later');
+      expect(parts()).toEqual(['Insert', 'Formatting', 'Schedule: Backlog', 'Model: Auto (Claude)', 'Add']);
+      expect(start()).toBe('Backlog');
       await schedule('Now');
       expect(parts().at(-1)).toBe('Start');
       await fill(prompt(), 'Fix the rail');
@@ -503,7 +503,7 @@ describe('a new task', () => {
     await settle();
     // It would be blocked at once.
     expect(send()).toBe('Add');
-    await press('Schedule: Later');
+    await press('Schedule: Backlog');
     expect((control('Now') as HTMLButtonElement).disabled).toBe(true);
     await escape();
     options()[1].click();
@@ -540,7 +540,7 @@ describe('a task in the backlog', () => {
   it('shows what it has, and is changed in the same rows', async () => {
     const s = serve({ 'GET /api/flows': flows, 'GET /api/agents': [], 'PATCH /tasks/a': aTask(task) });
     await open();
-    expect([rows(), start()]).toEqual([['Tags: ui', 'Budget: 90 min, $2'], 'Later']);
+    expect([rows(), start()]).toEqual([['Tags: ui', 'Budget: 90 min, $2'], 'Backlog']);
     await press('Budget: 90 min, $2');
     await fill(field('Time, in minutes'), '');
     await fill(field('Cost, in US dollars'), '');

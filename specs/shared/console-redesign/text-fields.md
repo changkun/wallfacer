@@ -68,8 +68,7 @@ With a line of its own for the buttons (`stacked`) it has room for two more:
 ```
 [ Describe the task                                         ]
 [                                                           ]
-[ +  Aa  @                                       mic    Add ]
-  logo  Later
+[ +  Aa  @                    Backlog v  Auto v  mic    Add ]
 ```
 
 - **One button for all that can be added**, **+** at its left (`Insert`): files, what the
@@ -77,10 +76,11 @@ With a line of its own for the buttons (`stacked`) it has room for two more:
   the screen sets beside the text (`adds` from the first that is `separated`). Everything in the
   menu has a second way: a file is dropped, a sign is typed, a tool has a key.
 - **What is used while writing is in the line of the buttons where there is one**: **Aa** for the
-  tools of the format, and `@`. Neither is in the menu then, and a menu with nothing left, as that
+  tools of the format, and `@`. Neither is in the menu then; only the narrow field
+  of a new task, which has two values in the line, keeps `@` there (`crowded`). A menu with nothing left, as that
   of a comment, is not there.
-- **At its right it speaks and sends.** Between the two is what the agent runs on, where that is chosen
-  (the slot `beside`): the word "Auto" with an arrow, or the logo of the model. It is as high as the other
+- **At its right it speaks and sends.** Between the two is what is chosen for the text
+  (the slot `beside`): when a task starts, and what the agent runs on, as the word "Auto" with an arrow, or the logo of the model. It is as high as the other
   buttons, and at the foot of a phone it is there while somebody writes. `SendButton` is an arrow everywhere, with what a press
   does as its label. It is a grey mark until there is something to send, so a field at rest has
   no dark button. While an agent answers and nothing is written, Stop has its place. A form has

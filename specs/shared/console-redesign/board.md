@@ -132,8 +132,8 @@ lives in `newTask.ts` and in the storage of the browser until the task is added.
 `taskForm.ts` turns the form into requests: one task, one for each paragraph, or
 a routine when the task is to start again and again.
 
-There is one button. When the task starts is one of its options: Later, Now, Date or Repeat. The
-button is called after it, Start or Add, and the last choice between Later and Now is kept in the
+There is one button. When the task starts is one of its options: Backlog, Now, Date or Repeat. The
+button is called after it, Start or Add, and the last choice between Backlog and Now is kept in the
 browser.
 
 The text is the window: it has no label and no frame ([why](agents-move-the-work.md#a-new-task)).

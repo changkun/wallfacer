@@ -548,7 +548,7 @@ test('work that is done again and again is a routine, and is shown on the day of
   await fill(field('Task'), 'Look for links that are dead.');
   await press(/^Schedule/);
   // It is on the schedule, so it has a time.
-  expect(() => control('Later')).toThrow();
+  expect(() => control('Backlog')).toThrow();
   expect(() => control('Now')).toThrow();
   await press('Repeat');
   expect(dialogTitle()).toBe('New routine');

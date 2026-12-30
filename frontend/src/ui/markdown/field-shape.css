@@ -99,6 +99,13 @@
   align-items: center;
   order: 1;
 }
+.prompt-box__bar > :deep(.icon-btn) {
+  flex: none;
+}
+.prompt-box__bar > .md-field__beside {
+  flex: 0 1 auto;
+  min-width: 0;
+}
 /* Its words are as high as the marks beside them. */
 .md-field:not(.md-field--bare) > .prompt-box__bar > .md-field__beside :deep(.btn) {
   height: var(--in);
@@ -132,5 +139,10 @@
   }
   .md-field:not(.md-field--bare) > .prompt-box__bar {
     gap: 4px;
+  }
+  /* Two values and a button leave no more room between them here. */
+  .md-field:not(.md-field--bare) > .prompt-box__bar > .md-field__beside :deep(.btn) {
+    gap: 4px;
+    padding-inline: 8px;
   }
 }

@@ -12,7 +12,7 @@ In the field **Task**, describe what every task should do. A task knows nothing 
 
 While you have no routines, the tab shows a few examples. A press opens the window with the text of one, which you can change.
 
-The model is in the field **Task**, beside the button. When the routine runs stands under the field, or on a phone above it. Press one to change it:
+The model and when the routine runs are in the field **Task**, beside the button. Press one to change it:
 
 | Value | What it means |
 |---|---|

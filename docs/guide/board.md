@@ -61,16 +61,16 @@ Write what the agent should do and press **Add**, or Cmd+Enter (Ctrl+Enter). The
 
 When the text has several paragraphs, the switch **Split** makes a task of each. All of them are added, or none.
 
-**Auto**, beside the button, is the model that the agents use: the [default model](configuration.md#models) until you [choose another one](chat.md#writing-a-message), whose logo is then there. Under the text is when an agent begins.
+**Auto**, beside the button, is the model that the agents use: the [default model](configuration.md#models) until you [choose another one](chat.md#writing-a-message), whose logo is then there. Before it is when an agent begins. **Backlog** means that the task only waits there; press it to change that:
 
 | Schedule | When an agent begins |
 |---|---|
-| **Later** | When you start the task from the backlog, or the automation does. |
+| **Backlog** | When you start the task from the backlog, or the automation does. |
 | **Now** | As soon as you press **Start**. If as many tasks run as the limit allows, it begins when another one ends. A task that is blocked by unfinished tasks cannot begin now. |
 | **Date** | At a date and time. The [schedule](schedule.md) shows what is coming. |
 | **Repeat** | Again and again: the task becomes a [routine](routines.md). |
 
-Your browser keeps your last choice between **Later** and **Now** for the next task.
+Your browser keeps your last choice between **Backlog** and **Now** for the next task.
 
 **+** also adds what most tasks do not need. What is set stands under the text, a row for each; press a row to change it. On a phone the text is at the foot of the window, and all of this is above it:
 

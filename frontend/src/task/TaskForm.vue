@@ -17,7 +17,6 @@ import { useConfigStore } from '../stores/config';
 import { useOpenWorkspaceStore } from '../stores/openWorkspace';
 import { useTaskStore } from '../stores/tasks';
 import type { MenuItem } from '../ui/AppMenu.vue';
-import UnderField from '../ui/markdown/UnderField.vue';
 import { isSubmit } from '../ui/shortcuts';
 import BudgetField from './BudgetField.vue';
 import DependencyPicker from './DependencyPicker.vue';
@@ -56,7 +55,7 @@ const ways = computed((): Beginning[] => {
 });
 const tasks = useTaskStore();
 const blocked = computed(() => isBlocked(form.value, tasks.find));
-/** Now becomes Later while another task blocks it, and is Now again without that one. */
+/** Now becomes Backlog while another task blocks it, and is Now again without that one. */
 const begin = computed({
   get: () => (form.value.begin === 'now' && blocked.value ? 'later' : form.value.begin),
   set: (way) => {
@@ -132,16 +131,16 @@ function onKeydown(e: KeyboardEvent) {
     <div class="sheet-write">
       <slot name="title" />
       <FilesField
-        ref="prompt" v-model="form.prompt" v-model:files="form.files" used :at="fileAt" :rows="onPhone ? 1 : 5" label="Task" placeholder="Describe the task"
+        ref="prompt" v-model="form.prompt" v-model:files="form.files" used crowded :at="fileAt" :rows="onPhone ? 1 : 5" label="Task" placeholder="Describe the task"
         :sources="[fileSource, taskTexts]" :more="adds" @attach="add"
       >
-        <template #beside><ModelField v-model="chosen" label="Model" :rules="rules.here" /></template>
+        <template #beside>
+          <ScheduleField v-model:begin="begin" v-model:at="form.at" v-model:daily="form.daily" v-model:every="form.every" :ways="ways" :blocked="blocked" />
+          <ModelField v-model="chosen" label="Model" :rules="rules.here" />
+        </template>
         <slot name="send" />
       </FilesField>
     </div>
-    <UnderField>
-      <ScheduleField v-model:begin="begin" v-model:at="form.at" v-model:daily="form.daily" v-model:every="form.every" :ways="ways" :blocked="blocked" />
-    </UnderField>
     <slot name="error" />
     <OptionRows>
       <slot name="who" />
