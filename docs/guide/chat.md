@@ -20,9 +20,11 @@ Without an account that is ready there is a button instead that leads to the set
 
 ## Chats
 
-**New** begins one. It is made with its first message, so an unused one leaves nothing behind. A chat gets its name from what you asked. Its name is in the bar over the page; **Rename** and **Archive** are in the menu at the right of the bar and, on a computer, on the row in the list, and **Clear**, which deletes all messages, is in the menu.
+**New chat** at the top of the sidebar, or `Cmd+Shift+O` / `Ctrl+Shift+O`, begins one on every page. It belongs to no project; **New** on the page of a project begins one there. It is made with its first message, so an unused one leaves nothing behind. A chat gets its name from what you asked. Its name is in the bar over the page; **Rename** and **Archive** are in the menu at the right of the bar and, on a computer, on the row in the list, and **Clear**, which deletes all messages, is in the menu.
 
-The list is ordered by the last message. A turning ring marks the chat in which the agent is answering, a blue dot one with an answer you have not seen, and a gold one a chat that made a task which waits for you. The tooltip of a chat says what came of it, such as "2 tasks, 1 waiting". Archived chats are at the foot of the list, where they can be restored or deleted. Drag the edge of the list to change its width. On a narrow screen the list is behind the clock at the top right. The arrow at the top left leads back to the beginning.
+**Chats** in the sidebar lists the newest eight that belong to no project, and **All chats** below them leads to all of them. The menu of a row has **Rename**, **Archive**, **Clear** and the projects that the chat can move to.
+
+The list on the page of a project is ordered by the last message. A turning ring marks the chat in which the agent is answering, a blue dot one with an answer you have not seen, and a gold one a chat that made a task which waits for you. The tooltip of a chat says what came of it, such as "2 tasks, 1 waiting". Archived chats are at the foot of the list, where they can be restored or deleted. Drag the edge of the list to change its width. On a narrow screen the list is behind the clock at the top right. The arrow at the top left leads back to the beginning.
 
 Chats belong to their workspace. They are stored under `~/.wallfacer/agent-sessions/`, and are there again after a restart.
 

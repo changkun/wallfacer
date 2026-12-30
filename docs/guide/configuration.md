@@ -638,6 +638,7 @@ Press `?` for this list. Keys without `Cmd` or `Ctrl` do nothing while you write
 | Key | Action |
 |---|---|
 | `Cmd+K` / `Ctrl+K` | Search and run commands |
+| `Cmd+Shift+O` / `Ctrl+Shift+O` | New chat |
 | `Cmd+,` / `Ctrl+,` | Settings |
 | `` Ctrl+` `` | Open or close the terminal |
 | `?` | The list of keys |
