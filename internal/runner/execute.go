@@ -362,7 +362,7 @@ func (x *taskRun) end(answer string, err error) {
 
 // notPassed hands work to its person that an agent has sent back as often as it may.
 func (x *taskRun) notPassed(verdict flow.Answer) {
-	x.note(fmt.Sprintf("The work still does not pass %s, and the limit of returns is reached. Read its answer, then message the agent.", x.titleOf(verdict.Agent)))
+	x.note(fmt.Sprintf("The work still does not pass “%s”, and the limit of returns is reached. Read its answer, then message the agent.", x.nameOf(verdict.Agent)))
 	x.check("that the work does not land", x.store.GiveUpLanding(x.ctx, x.id))
 	x.waitAfter(x.store.EndNotPassed(x.ctx, x.id, x.sayNotPassed(verdict)))
 }

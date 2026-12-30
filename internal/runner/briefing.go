@@ -98,11 +98,13 @@ const howToJudge = "Judge whether the work is good enough to stay as it is. When
 	"End your answer with a line that says only PASS or FAIL. An answer without such a line counts as FAIL."
 
 // titleOf returns the name of an agent, in quotes.
-func (x *taskRun) titleOf(slug string) string {
+func (x *taskRun) titleOf(slug string) string { return fmt.Sprintf("%q", x.nameOf(slug)) }
+
+func (x *taskRun) nameOf(slug string) string {
 	if role, ok := x.r.agents.get().Get(slug); ok && role.Title != "" {
-		slug = role.Title
+		return role.Title
 	}
-	return fmt.Sprintf("%q", slug)
+	return slug
 }
 
 // sayCrew tells an agent that it is one of several. In a dynamic flow the ones that it can

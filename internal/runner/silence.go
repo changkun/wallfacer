@@ -16,6 +16,8 @@ func (e *silentError) Error() string {
 	limit := e.limit.String()
 	if hours := e.limit / time.Hour; hours > 1 && e.limit%time.Hour == 0 {
 		limit = fmt.Sprintf("%d hours", hours)
+	} else if minutes := e.limit / time.Minute; minutes > 1 && e.limit%time.Minute == 0 {
+		limit = fmt.Sprintf("%d minutes", minutes)
 	}
 	return fmt.Sprintf("The agent did not respond for %s and was stopped.", limit)
 }
