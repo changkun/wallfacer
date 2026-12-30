@@ -6,7 +6,6 @@ package shipping
 import (
 	"context"
 	"path"
-	"regexp"
 	"slices"
 	"strconv"
 	"strings"
@@ -14,6 +13,7 @@ import (
 
 	"latere.ai/x/pkg/cmdexec"
 
+	"latere.ai/x/wallfacer/internal/pkg/gitblame"
 	"latere.ai/x/wallfacer/internal/release"
 )
 
@@ -114,23 +114,19 @@ func sameFile(files []string, name string) (file string, ok bool) {
 	return file, file != ""
 }
 
-// blameLine begins what git says about each line. The rest of it is indented or has a word.
-var blameLine = regexp.MustCompile(`(?m)^([0-9a-f]{40,64}) \d+ \d+`)
-
 // blame returns the commits that wrote lines of a file, as of the commit at, or without one as
-// the file is now. A line that is not committed has a commit that does not exist. It returns
-// nothing when there are no such lines.
+// the file is now. It returns nothing when there are no such lines, or one is not committed.
 func blame(ctx context.Context, folder, file string, from, to int, at ...string) []string {
-	args := slices.Concat([]string{"blame", "--porcelain", "-L", strconv.Itoa(from) + "," + strconv.Itoa(to)}, at, []string{"--", file})
-	out, err := cmdexec.Git(folder, args...).WithContext(ctx).Output()
+	wrote, err := gitblame.Of(ctx, folder, file, append([]string{"-L", strconv.Itoa(from) + "," + strconv.Itoa(to)}, at...)...)
 	if err != nil {
+		return nil // it is only not said whose work it is
+	}
+	if slices.ContainsFunc(wrote.Lines, func(l gitblame.Lines) bool { return l.Commit == gitblame.NotCommitted }) {
 		return nil
 	}
 	var commits []string
-	for _, m := range blameLine.FindAllStringSubmatch(out, -1) {
-		if !slices.Contains(commits, m[1]) {
-			commits = append(commits, m[1])
-		}
+	for _, c := range wrote.Commits {
+		commits = append(commits, c.Hash)
 	}
 	return commits
 }
