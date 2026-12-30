@@ -405,6 +405,9 @@ before you merge it.
 
 ### Agents and workflows
 
+- **The sidebar lists every agent that runs.** Under **Running** are now also those that name a
+  task, sum up a task or a note, or review a pull request. A press opens the place of the work.
+
 - **The page Agents lists your workflows and your own agents**, with the tasks that are on
   their way. **Default** in the menu of a workflow makes it the one for new tasks.
 
@@ -603,6 +606,8 @@ before you merge it.
   before.
 
 - **A task whose merge met a conflict waits for you.** It could go back into the queue before.
+
+- **Titles and commit messages of chats count in the costs.** They were in no total before.
 
 - **The cost of a task is right after you have written to it again.** With Claude, each turn
   and each message of a chat added the cost of all before it. Costs from before the update stay
