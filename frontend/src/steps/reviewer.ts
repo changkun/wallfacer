@@ -32,22 +32,25 @@ function wordsOf({ verdict, requirements = [], faults = [] }: Verdict): string {
   return [passed ? HOOK_OUTCOME.passed : HOOK_OUTCOME.failed, ...against].join('\n');
 }
 
-/** A reviewer in a debate writes a document with a header, a topic, and a section for each fault. */
-const ROUND = /^# Critic\s+\d+\s+-\s+round\s+\d+\s+attacks[ \t]*\n+(?:aspect:[ \t]*(.*)\n*)?/m;
-const FAULT = /^##[ \t]+c\d+-\d+[ \t]+\[(.+?)\](?:[ \t]+\((re-attack|withdraw)\))?[ \t]*$/gm;
+/** A reviewer in a debate answers in lines that begin with a word: each fault, where it is and how it is seen, and later what becomes of it. */
+const NONE = /^[^\w\n]*NO FAULTS[^\w\n]*$/gm;
+const POINT = /^[^\w\n]*(?:FAULT(?: F\d+)?:|(KEEP|WITHDRAW) F\d+(?::|$))[* \t]*(.*?)\**$/gm;
 
-const roundInWords = (text: string) => text
-  .replace(ROUND, (_, topic?: string) => (/^## /m.test(text) ? '' : `No faults found${topic ? `: ${topic.trim()}` : ''}`))
-  .replace(FAULT, (_, place: string, how?: string) => `**${place}**${how === 'withdraw' ? ` ${REVIEW_FAULT_STATE.withdrawn}` : ''}`)
-  .replace(/^(claim|expected violation|reason):[ \t]*/gm, '')
-  .replace(/^reproduction:[ \t]*/gm, 'To reproduce:\n')
-  .trim();
+function roundInWords(text: string): string {
+  if (text.search(POINT) < 0) return text.replace(NONE, 'No faults found');
+  return text
+    .replace(NONE, '')
+    .replace(POINT, (_, how: string | undefined, says: string) => (how === 'WITHDRAW' ? `\n**${REVIEW_FAULT_STATE.withdrawn}** ${says}\n` : `\n**${says || 'Kept'}**\n`))
+    .replace(/^[^\w\n]*WHERE:[*` \t]*(.*?)[*` \t]*$/gm, '\n`$1`\n')
+    .replace(/^[^\w\n]*SHOWN:[* \t]*/gm, '\n')
+    .replace(/\n{3,}/g, '\n\n')
+    .trim();
+}
 
 /** Any other text stays as it is. */
 export function reviewInWords(text: string): string {
-  if (ROUND.test(text)) return roundInWords(text);
   const found = verdictIn(text);
-  if (!found) return text;
+  if (!found) return roundInWords(text);
   const before = text.slice(0, found.at).replace(/```\w*\s*$/, '').trim();
   return [before, wordsOf(found.verdict)].filter(Boolean).join('\n\n');
 }

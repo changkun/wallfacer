@@ -225,11 +225,10 @@ describe('a review', () => {
   });
 
   it('a round of a debate is what the reviewer says, without the form for the server', () => {
-    const header = '# Critic 1 - round 1 attacks\n\naspect: empty input\n';
-    expect(answered(header)).toBe('No faults found: empty input');
-    expect(answered(`I looked.\n\n${header}\n## c1-1 [a.py:28-35]\n\nclaim: It fails on "".\n\nexpected violation: An error.\n\nreproduction:\n\`\`\`\npython3 a.py\n\`\`\``))
-      .toBe('I looked.\n\n**a.py:28-35**\n\nIt fails on "".\n\nAn error.\n\nTo reproduce:\n\n```\npython3 a.py\n```');
-    expect(answered(`${header}\n## c1-1 [a.py:28-35] (withdraw)\n\nreason: The test shows it.`)).toBe('**a.py:28-35** Withdrawn\n\nThe test shows it.');
+    expect(answered('I read it.\n\nNO FAULTS')).toBe('I read it.\n\nNo faults found');
+    expect(answered(`I looked.\n\nFAULT: It fails on "".\nWHERE: a.py:28\nSHOWN: An error.\n\`\`\`\npython3 a.py\n\`\`\`\nFAULT: No test.`))
+      .toBe('I looked.\n\n**It fails on "".**\n\n`a.py:28`\n\nAn error.\n```\npython3 a.py\n```\n\n**No test.**');
+    expect(answered('**KEEP F1:** It still fails.\n- KEEP F2\nWITHDRAW F3: The test shows it.\n\nNO FAULTS')).toBe('**It still fails.**\n\n**Kept**\n\n**Withdrawn** The test shows it.');
   });
 
   it('other JSON stays as the agent wrote it', () => {
