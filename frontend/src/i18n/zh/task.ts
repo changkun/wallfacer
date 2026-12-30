@@ -102,10 +102,10 @@ export const task = {
   'Revert task?': '还原任务？',
   'A new task reverts the changes of “{0}” in {1}. Later changes are kept.': '会新建一个任务，还原“{0}”在 {1} 中的更改。之后的更改会保留。',
   'Cancel task?': '取消任务？',
-  'The agent’s changes for “{0}” will be discarded.': 'Agent 为“{0}”所做的更改会被丢弃。',
+  'The agent’s changes for “{0}” will be discarded.': 'Agent 为“{0}”所做的更改会丢失。',
   'No agent will work on “{0}”.': '不会再有 agent 处理“{0}”。',
   '“{0}” moves to the trash.': '“{0}”会移到回收站。',
-  'The agent’s changes will be discarded.': 'Agent 所做的更改会被丢弃。',
+  'The agent’s changes will be discarded.': 'Agent 所做的更改会丢失。',
   '“{0}” was moved to the trash.': '“{0}”已移到回收站。',
   'Reverting “{0}”.': '正在还原“{0}”。',
   'Later work changed the same files, so an agent is reverting “{0}”.': '之后的任务改过相同的文件，所以由 agent 还原“{0}”。',
@@ -225,7 +225,7 @@ export const task = {
   'No newline at end of file': '文件末尾没有换行',
   'Continue writing': '继续写',
   '{0} Not sent': '{0} 未发送',
-  'What should be different here?': '这里要怎么改？',
+  'What should be different here?': '这里应如何修改？',
 
   // Its checks and problems
   Checked: '已检查',

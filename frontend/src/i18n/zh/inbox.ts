@@ -25,7 +25,7 @@ export const inbox = {
   'Slack no longer takes messages': 'Slack 不再接收消息',
 
   // Why it waits
-  'Since “{0}”': '从“{0}”开始',
+  'Since “{0}”': '自“{0}”起',
   'Local and remote {0} have diverged': '本地和远程的 {0} 不一致',
   'The hooks of {0} are not allowed yet': '{0} 的钩子还没有得到允许',
   '“{0}” failed': '“{0}”失败',

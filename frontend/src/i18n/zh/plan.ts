@@ -24,7 +24,7 @@ export const plan = {
   'Build it again': '重新实现',
 
   // What comes next for it
-  'Describe what to build and how to test it.': '请写明要做什么，以及怎样测试。',
+  'Describe what to build and how to test it.': '请写明要做什么，以及如何测试。',
   'Its task was deleted.': '它的任务已删除。',
   'Depends on {0}, not complete and not dispatched.': '依赖{0}，它还没有完成，也没有派发。',
   'Check the work against the spec.': '请对照设计文档检查完成的工作。',
