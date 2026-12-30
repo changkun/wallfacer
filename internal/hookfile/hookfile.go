@@ -22,6 +22,7 @@ import (
 	"gopkg.in/yaml.v3"
 
 	"latere.ai/x/wallfacer/internal/hooks"
+	"latere.ai/x/wallfacer/internal/pkg/sentence"
 	"latere.ai/x/wallfacer/internal/pkg/unseen"
 )
 
@@ -199,9 +200,10 @@ func tidy(all hooks.Hooks) (hooks.Hooks, error) {
 	return nil, faultAt(refused.Moment, refused.At, answer.Message())
 }
 
-func faultAt(moment hooks.Moment, at int, sentence string) error {
+func faultAt(moment hooks.Moment, at int, why string) error {
+	where := fmt.Sprintf("Hook %d of “%s” in %s is not valid.", at, moment, Name)
 	if at == 0 {
-		return faultf("%s, %s: %s", Name, moment, sentence)
+		where = fmt.Sprintf("The list “%s” in %s is not valid.", moment, Name)
 	}
-	return faultf("%s, %s, hook %d: %s", Name, moment, at, sentence)
+	return fault(sentence.All(where, why))
 }

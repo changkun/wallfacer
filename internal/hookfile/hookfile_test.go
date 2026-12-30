@@ -110,11 +110,11 @@ func TestRead_WhyAFileCannotBeUsed(t *testing.T) {
 		"written as bytes":                {"hooks: {done: [{run: !!binary bWFrZQ==}]}", "Line 1 of neutron.yaml has a value that does not belong there."},
 		"no UTF-8":                        {"hooks: {}\n# \xff", "neutron.yaml is not a text in UTF-8."},
 		"too large":                       {"#" + strings.Repeat(" ", 64<<10), "neutron.yaml is larger than 64 KB."},
-		"a hook without a command":        {"hooks: {done: [{run: make}, {name: Lint}]}", "neutron.yaml, done, hook 2: Enter a command or an instruction."},
-		"a hook outside":                  {"hooks: {made: [{run: make, within: ../other}]}", "neutron.yaml, made, hook 1: The folder must be inside the repository."},
-		"an agent before there is a copy": {"hooks: {made: [{ask: Look around}]}", "neutron.yaml, made, hook 1: An agent cannot work at this moment. Enter a command."},
-		"two commands in one":             {"hooks:\n  done:\n    - run: |\n        make lint\n        make test\n", "neutron.yaml, done, hook 1: A command has to be on one line."},
-		"too many":                        {"hooks: {done: [" + strings.Repeat("{run: make},", 21) + "]}", "neutron.yaml, done: No more than 20 hooks can run at the same moment."},
+		"a hook without a command":        {"hooks: {done: [{run: make}, {name: Lint}]}", "Hook 2 of “done” in neutron.yaml is not valid. Enter a command or an instruction."},
+		"a hook outside":                  {"hooks: {made: [{run: make, within: ../other}]}", "Hook 1 of “made” in neutron.yaml is not valid. The folder must be inside the repository."},
+		"an agent before there is a copy": {"hooks: {made: [{ask: Look around}]}", "Hook 1 of “made” in neutron.yaml is not valid. An agent cannot work at this moment. Enter a command."},
+		"two commands in one":             {"hooks:\n  done:\n    - run: |\n        make lint\n        make test\n", "Hook 1 of “done” in neutron.yaml is not valid. A command has to be on one line."},
+		"too many":                        {"hooks: {done: [" + strings.Repeat("{run: make},", 21) + "]}", "The list “done” in neutron.yaml is not valid. No more than 20 hooks can run at the same moment."},
 	} {
 		if got := of(t, c.content); got.Fault != c.want || len(got.Hooks) != 0 {
 			t.Errorf("%s: got %q with %d moments", name, got.Fault, len(got.Hooks))

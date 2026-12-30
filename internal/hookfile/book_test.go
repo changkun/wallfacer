@@ -215,7 +215,7 @@ func TestBook_At_TheReviewStays(t *testing.T) {
 	if h := f.Hooks[hooks.Landing]; f.Fault != "" || len(h) != 1 || h[0].Rounds != 2 || !slices.Equal(h[0].Reviewers, []string{"opus"}) {
 		t.Errorf("the file is read as %+v, %s", h, f.Fault)
 	}
-	if f := of(t, "hooks: {done: [{review: one}]}"); f.Fault != "neutron.yaml, done, hook 1: Only one review can run, before the merge." {
+	if f := of(t, "hooks: {done: [{review: one}]}"); f.Fault != "Hook 1 of “done” in neutron.yaml is not valid. Only one review can run, before the merge." {
 		t.Errorf("a review at another moment: %q", f.Fault)
 	}
 }
