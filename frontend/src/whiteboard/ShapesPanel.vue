@@ -2,6 +2,7 @@
 // The shapes that are ready: a press puts one into the middle of the drawing,
 // and it can be drawn to its place.
 import { computed, onMounted, ref, shallowRef } from 'vue';
+import { t } from '../i18n';
 import { useMedia } from '../lib/useSize';
 import { useAction } from '../ui/action';
 import AppIcon from '../ui/AppIcon.vue';
@@ -18,15 +19,17 @@ const stock = props.canvas.stock;
 const ready = shallowRef<Group[]>([]);
 onMounted(async () => { ready.value = await stock.groups(); });
 
+/** What is over the person's own. */
+const CUSTOM = t('Custom');
 const search = ref('');
 const groups = computed(() => {
   const letters = search.value.trim().toLowerCase();
   const found = (shape: Ready) => `${shape.name} ${shape.also}`.toLowerCase().includes(letters);
-  return [{ group: 'Custom', shapes: stock.own.value }, ...ready.value]
+  return [{ group: CUSTOM, shapes: stock.own.value }, ...ready.value]
     .map(({ group, shapes }) => ({ group, shapes: letters ? shapes.filter(found) : shapes }))
     .filter(({ shapes }) => shapes.length);
 });
-const isOwn = (group: string) => group === 'Custom';
+const isOwn = (group: string) => group === CUSTOM;
 
 const coversDrawing = useMedia('(max-width: 720px)');
 function put(shape: Ready) {
@@ -41,13 +44,13 @@ function onDrag(e: DragEvent, shape: Ready) {
 
 const selected = computed(() => props.canvas.counts.value.selected);
 const actions = computed<MenuItem<'keep' | 'file'>[]>(() => [
-  { id: 'keep', label: 'Save selection', icon: 'add', disabled: !selected.value, hint: selected.value ? undefined : 'Select something first' },
-  { id: 'file', label: 'Import…', icon: 'file', hint: '.excalidrawlib file' },
+  { id: 'keep', label: t('Save selection'), icon: 'add', disabled: !selected.value, hint: selected.value ? undefined : t('Select something first') },
+  { id: 'file', label: t('Import…'), icon: 'file', hint: t('.excalidrawlib file') },
 ]);
 const file = ref<HTMLInputElement | null>(null);
-const keeping = useAction(() => stock.keep(props.canvas.drawn(props.canvas.selected())), { failed: 'The shape was not saved.' });
-const removing = useAction((shape: Ready) => stock.remove(shape.id), { failed: 'The shape was not removed.' });
-const adding = useAction((from: File) => stock.addFile(from), { failed: 'The library was not imported.' });
+const keeping = useAction(() => stock.keep(props.canvas.drawn(props.canvas.selected())), { failed: t('The shape was not saved.') });
+const removing = useAction((shape: Ready) => stock.remove(shape.id), { failed: t('The shape was not removed.') });
+const adding = useAction((from: File) => stock.addFile(from), { failed: t('The library was not imported.') });
 function act(what: 'keep' | 'file') {
   if (what === 'keep') void keeping.run();
   else file.value?.click();
@@ -76,7 +79,7 @@ function onFile() {
               <ShapePicture :shape="shape" :picture="stock.picture" :dark="canvas.dark.value" />
               <span>{{ shape.name }}</span>
             </button>
-            <button v-if="isOwn(group)" type="button" class="shapes__remove" :title="`Remove “${shape.name}”`" :aria-label="`Remove “${shape.name}”`" @click="removing.run(shape)">
+            <button v-if="isOwn(group)" type="button" class="shapes__remove" :title="t('Remove “{0}”', shape.name)" :aria-label="t('Remove “{0}”', shape.name)" @click="removing.run(shape)">
               <AppIcon name="close" :size="11" />
             </button>
           </li>

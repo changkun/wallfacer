@@ -2,13 +2,14 @@
 // with the message as a picture and in words.
 import { keepFile } from '../attachments/files';
 import type { AttachedFile } from '../api/types';
+import { t } from '../i18n';
 import type { IconName } from '../ui/icons';
 import type { Canvas } from './canvas';
 import { outline, type Drawn } from './outline';
 
 export const REQUESTS = [
-  { id: 'spec', label: 'Spec', tooltip: 'Write a spec for this drawing', icon: 'plan', text: 'Write a spec for' },
-  { id: 'tasks', label: 'Tasks', tooltip: 'Propose tasks to build this drawing', icon: 'board', text: 'Propose tasks to build' },
+  { id: 'spec', label: t('Spec'), tooltip: t('Write a spec for this drawing'), icon: 'plan', text: 'Write a spec for' },
+  { id: 'tasks', label: t('Tasks'), tooltip: t('Propose tasks to build this drawing'), icon: 'board', text: 'Propose tasks to build' },
 ] as const satisfies { id: string; label: string; tooltip: string; icon: IconName; text: string }[];
 export type Request = typeof REQUESTS[number]['id'];
 
@@ -22,9 +23,9 @@ export const toDraw = (name: string, isEmpty: boolean) => (words: string) => `${
 /** Hands a drawing to the server, or only these shapes of it. */
 export async function giveDrawing(name: string, canvas: Canvas, only?: readonly string[]): Promise<AttachedFile[]> {
   const drawn = canvas.drawn(only);
-  if (!drawn.length) throw new Error('The selected shapes were deleted.');
+  if (!drawn.length) throw new Error(t('The selected shapes were deleted.'));
   const words = outline(only ? `Selected shapes of ${name}` : name, drawn as readonly Drawn[]);
-  const file = name.replace(/[\\/:*?"<>|]+/g, ' ').trim() || 'Drawing';
+  const file = name.replace(/[\\/:*?"<>|]+/g, ' ').trim() || t('Drawing');
   const picture = await canvas.picture(only);
   return Promise.all([
     keepFile(new File([picture], `${file}.png`, { type: 'image/png' })),

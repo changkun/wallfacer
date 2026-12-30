@@ -4,6 +4,7 @@
 import type { ExcalidrawElement } from '@excalidraw/excalidraw/element/types';
 import type { ExcalidrawImperativeAPI, LibraryItem, LibraryItems } from '@excalidraw/excalidraw/types';
 import { shallowRef, type Ref } from 'vue';
+import { t } from '../i18n';
 import { getStored, onStoredElsewhere, setStored } from '../lib/storage';
 import { partsOf, SYMBOLS, type Symbol } from './symbols';
 
@@ -84,7 +85,7 @@ export function openStock(excalidraw: Excalidraw, api: () => ExcalidrawImperativ
     remove: (id) => replace(items.value.filter((i) => i.id !== id)),
     async addFile(file) {
       let added: LibraryItems;
-      try { added = await excalidraw.loadLibraryFromBlob(file, 'unpublished'); } catch { throw new Error(`“${file.name}” is not an Excalidraw library.`); }
+      try { added = await excalidraw.loadLibraryFromBlob(file, 'unpublished'); } catch { throw new Error(t('“{0}” is not an Excalidraw library.', file.name)); }
       await replace(excalidraw.mergeLibraryItems(items.value, added));
     },
     dropped: ({ id, elements }) => ({
@@ -101,5 +102,5 @@ export function openStock(excalidraw: Excalidraw, api: () => ExcalidrawImperativ
 /** A library has no names, or hardly ever: what is written in a shape names it. */
 function ownShape(item: LibraryItem): Ready {
   const words = item.elements.map((e) => (e.type === 'text' ? e.text.trim().replace(/\s+/g, ' ') : '')).find(Boolean);
-  return { id: item.id, name: item.name || words || 'Shape', also: '', elements: item.elements, face: item.elements };
+  return { id: item.id, name: item.name || words || t('Shape'), also: '', elements: item.elements, face: item.elements };
 }

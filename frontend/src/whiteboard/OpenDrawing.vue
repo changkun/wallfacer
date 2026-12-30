@@ -7,9 +7,10 @@ import AskField from '../chat/AskField.vue';
 import { useChatStore } from '../chat/chats';
 import { useChatWindowStore } from '../chat/chatWindow';
 import { useSubject, useSubjectStore } from '../chat/subject';
+import { t, tn } from '../i18n';
 import { onReturn, useConnection } from '../lib/connection';
 import { download } from '../lib/download';
-import { instant, plural } from '../lib/format';
+import { instant } from '../lib/format';
 import { getStored, setStored } from '../lib/storage';
 import { PHONE, useMedia } from '../lib/useSize';
 import { useAction } from '../ui/action';
@@ -36,11 +37,11 @@ useSubject(() => {
   if (phase.value !== 'loading' && !counts.value.all) return null;
   const shapes = only.value;
   return {
-    kind: 'drawing', id: props.drawing.id, name: props.drawing.name, part: shapes && `${plural(shapes.length, 'shape')} of it`,
+    kind: 'drawing', id: props.drawing.id, name: props.drawing.name, part: shapes && tn(shapes.length, '{0} shape of it', '{0} shapes of it'),
     async give() {
       // Without a wait once it is there, as the page may be about to go.
       if (phase.value === 'loading') await opening;
-      if (!canvas.value) throw new Error('The drawing could not be loaded.');
+      if (!canvas.value) throw new Error(t('The drawing could not be loaded.'));
       return { files: counts.value.all ? await giveDrawing(props.drawing.name, canvas.value, shapes) : [] };
     },
   };
@@ -94,15 +95,15 @@ const deleting = useAction(async () => {
   await deleteDrawing(props.drawing.id);
   forget();
   emit('deleted');
-}, { failed: 'The drawing was not deleted.' });
+}, { failed: t('The drawing was not deleted.') });
 async function remove() {
   const sure = await dialog.confirm({
-    title: 'Delete drawing?', message: `“${props.drawing.name}” will be permanently deleted.`, confirmLabel: 'Delete', danger: true,
+    title: t('Delete drawing?'), message: t('“{0}” will be permanently deleted.', props.drawing.name), confirmLabel: t('Delete'), danger: true,
   });
   if (sure) void deleting.run();
 }
 async function clear() {
-  if (await dialog.confirm({ title: 'Clear drawing?', message: `Everything on “${props.drawing.name}” will be removed.`, confirmLabel: 'Clear', danger: true })) canvas.value?.clear();
+  if (await dialog.confirm({ title: t('Clear drawing?'), message: t('Everything on “{0}” will be removed.', props.drawing.name), confirmLabel: t('Clear'), danger: true })) canvas.value?.clear();
 }
 
 const choosesGround = ref(false);
@@ -144,7 +145,7 @@ function act(what: Act) {
       <ShapesPanel v-if="shapes && canvas && !looking" :canvas="canvas" @close="showShapes(false)" />
     </div>
     <div v-if="looking && canvas" class="whiteboard__ground" :class="{ 'whiteboard__ground--dark': canvas.dark.value }" :style="{ background: canvas.ground.value }" />
-    <AskField v-if="looking && phase === 'ready'" :label="counts.all ? 'Change the drawing' : 'Describe a drawing'" :also="toDraw(drawing.name, !counts.all)">
+    <AskField v-if="looking && phase === 'ready'" :label="counts.all ? t('Change the drawing') : t('Describe a drawing')" :also="toDraw(drawing.name, !counts.all)">
       <template #rest>
         <button v-for="r in REQUESTS" :key="r.id" type="button" class="btn quiet" :title="r.tooltip" :disabled="!counts.all" @click="ask(r.id, false)">{{ r.label }}</button>
       </template>

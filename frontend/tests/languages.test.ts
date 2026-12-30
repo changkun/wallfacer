@@ -45,6 +45,7 @@ const FINISHED = [
   'team/',
   'terminal/',
   'ui/',
+  'whiteboard/',
 ];
 const isFinished = (file: string) => FINISHED.some((done) => (done.endsWith('/') ? file.startsWith(done) : file === done));
 

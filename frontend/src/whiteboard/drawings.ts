@@ -1,6 +1,7 @@
 // The drawings of the open workspace, as the server has them.
 import { request } from '../api/client';
 import type { Drawing } from '../api/types.gen';
+import { t } from '../i18n';
 import { call } from '../stores/call';
 import { inWorkspace } from '../stores/openWorkspace';
 
@@ -18,7 +19,7 @@ export const deleteDrawing = (id: string) => call('DELETE /whiteboards/{id}', { 
 /** Makes a drawing of a file that Excalidraw has written. */
 export async function openFile(file: File): Promise<Drawing> {
   const text = await file.text();
-  if (!isDrawing(text)) throw new Error(`“${file.name}” is not an Excalidraw file.`);
+  if (!isDrawing(text)) throw new Error(t('“{0}” is not an Excalidraw file.', file.name));
   const made = await createDrawing(file.name.replace(/(\.excalidraw)?(\.json)?$/, '').slice(0, 100));
   await request('PUT', addressOf(made.id), { headers: { 'Content-Type': 'application/json' }, body: text });
   return made;

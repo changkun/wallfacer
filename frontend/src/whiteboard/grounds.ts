@@ -1,8 +1,10 @@
 // The colors behind a drawing that Excalidraw offers. It turns them in the dark, with the drawing.
+import { t } from '../i18n';
+
 export const GROUNDS = [
-  { color: '#ffffff', name: 'White' },
-  { color: '#f8f9fa', name: 'Gray' },
-  { color: '#f5faff', name: 'Blue' },
-  { color: '#fffce8', name: 'Yellow' },
-  { color: '#fdf8f6', name: 'Brown' },
+  { color: '#ffffff', name: t('White') },
+  { color: '#f8f9fa', name: t('Gray') },
+  { color: '#f5faff', name: t('Blue') },
+  { color: '#fffce8', name: t('Yellow') },
+  { color: '#fdf8f6', name: t('Brown') },
 ] as const;

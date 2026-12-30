@@ -2,6 +2,7 @@
 // The open drawing in the bar: its name, which leads to the others, whether it is saved, and
 // what an agent makes of it. The chat button beside that is for any other question.
 import { computed, ref } from 'vue';
+import { t } from '../i18n';
 import { ago, dateTime } from '../lib/format';
 import { useNow } from '../lib/useNow';
 import AppIcon from '../ui/AppIcon.vue';
@@ -37,17 +38,17 @@ const emit = defineEmits<{ open: [id: string]; create: []; file: [File]; renamed
 const now = useNow();
 const NEW = '';
 const others = computed<MenuItem[]>(() => [
-  { id: NEW, label: 'New', icon: 'add' },
+  { id: NEW, label: t('New'), icon: 'add' },
   ...props.drawings.map((d, i) => ({ id: d.id, label: d.name, checked: d.id === props.drawing.id, separated: i === 0 })),
 ]);
 
 const saved = computed(() => {
-  if (props.state === 'saving') return 'Saving…';
-  if (props.state === 'failed') return 'Not saved';
+  if (props.state === 'saving') return t('Saving…');
+  if (props.state === 'failed') return t('Not saved');
   if (props.editing === false) return ''; // nothing is drawn by hand
-  return props.state && props.savedHere ? 'Saved' : '';
+  return props.state && props.savedHere ? t('Saved') : '';
 });
-const when = computed(() => (props.savedAt ? `Saved ${ago(props.savedAt, now.value)}, ${dateTime(props.savedAt, now.value)}` : undefined));
+const when = computed(() => (props.savedAt ? t('Saved {0}, {1}', ago(props.savedAt, now.value), dateTime(props.savedAt, now.value)) : undefined));
 
 const renaming = ref(false);
 const file = ref<HTMLInputElement | null>(null);
@@ -55,18 +56,18 @@ const file = ref<HTMLInputElement | null>(null);
 const requestsInMenu = computed(() => barIsTight.value && props.editing !== false);
 type Pick = Act | Request | `${Request} selection` | 'rename' | 'file';
 const actions = computed<MenuItem<Pick>[]>(() => [
-  { id: 'shapes', label: 'Shapes', icon: 'layers', checked: props.shapes },
-  { id: 'find', label: 'Find', icon: 'search', disabled: props.empty },
-  { id: 'background', label: 'Background', icon: 'contrast' },
-  ...(props.editing === undefined ? [{ id: 'shortcuts' as const, label: 'Shortcuts', icon: 'keyboard' as const }] : []),
+  { id: 'shapes', label: t('Shapes'), icon: 'layers', checked: props.shapes },
+  { id: 'find', label: t('Find'), icon: 'search', disabled: props.empty },
+  { id: 'background', label: t('Background'), icon: 'contrast' },
+  ...(props.editing === undefined ? [{ id: 'shortcuts' as const, label: t('Shortcuts'), icon: 'keyboard' as const }] : []),
   ...(requestsInMenu.value ? REQUESTS.map(({ id, label, icon }, i) => ({ id, label, icon, separated: !i, disabled: props.empty })) : []),
-  ...(props.selected ? REQUESTS.map(({ id, label, icon }, i) => ({ id: `${id} selection` as const, label: `${label} from selection`, icon, separated: !i && !requestsInMenu.value })) : []),
-  { id: 'rename', label: 'Rename', icon: 'edit', separated: true },
-  { id: 'picture', label: 'Save picture', icon: 'image', disabled: props.empty },
-  { id: 'download', label: 'Download', icon: 'download', disabled: props.empty, hint: 'Excalidraw file' },
-  { id: 'file', label: 'Import…', icon: 'file' },
-  { id: 'clear', label: 'Clear', icon: 'close', disabled: props.empty, separated: true },
-  { id: 'delete', label: 'Delete', icon: 'trash', danger: true },
+  ...(props.selected ? REQUESTS.map(({ id, label, icon }, i) => ({ id: `${id} selection` as const, label: t('{0} from selection', label), icon, separated: !i && !requestsInMenu.value })) : []),
+  { id: 'rename', label: t('Rename'), icon: 'edit', separated: true },
+  { id: 'picture', label: t('Save picture'), icon: 'image', disabled: props.empty },
+  { id: 'download', label: t('Download'), icon: 'download', disabled: props.empty, hint: t('Excalidraw file') },
+  { id: 'file', label: t('Import…'), icon: 'file' },
+  { id: 'clear', label: t('Clear'), icon: 'close', disabled: props.empty, separated: true },
+  { id: 'delete', label: t('Delete'), icon: 'trash', danger: true },
 ]);
 function pick(what: Pick) {
   const request = REQUESTS.find((r) => what.startsWith(r.id));
@@ -97,8 +98,8 @@ function onFile() {
     <template v-if="!barIsTight">
       <button v-for="r in REQUESTS" :key="r.id" type="button" class="btn ghost" :title="r.tooltip" :disabled="!state || empty" @click="emit('ask', r.id, false)"><AppIcon :name="r.icon" :size="14" /> {{ r.label }}</button>
     </template>
-    <button v-if="editing !== undefined" type="button" class="btn quiet" :disabled="!state" @click="emit('edit', !editing)">{{ editing ? 'Done' : 'Edit' }}</button>
-    <BarMenu :items="actions" :label="`More for “${drawing.name}”`" :disabled="!state" @select="pick" />
+    <button v-if="editing !== undefined" type="button" class="btn quiet" :disabled="!state" @click="emit('edit', !editing)">{{ editing ? t('Done') : t('Edit') }}</button>
+    <BarMenu :items="actions" :label="t('More for “{0}”', drawing.name)" :disabled="!state" @select="pick" />
     <input ref="file" type="file" accept=".excalidraw,application/json" hidden @change="onFile">
   </InBar>
 </template>

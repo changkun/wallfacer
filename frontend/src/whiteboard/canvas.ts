@@ -5,6 +5,7 @@ import type { ExcalidrawElement, OrderedExcalidrawElement } from '@excalidraw/ex
 import type { RemoteExcalidrawElement } from '@excalidraw/excalidraw/data/reconcile';
 import type { AppState, BinaryFileData, BinaryFiles, ExcalidrawImperativeAPI, ExcalidrawProps } from '@excalidraw/excalidraw/types';
 import { ref, type Ref } from 'vue';
+import { language, type Language } from '../i18n';
 import type { Draft } from './drafts';
 import { ofBoth, type Shape, type Versions } from './merge';
 import { openStock, storedLibrary, type Ready, type Stock } from './stock';
@@ -64,6 +65,9 @@ const PICTURE = 2400;
 const BETWEEN = 40;
 
 const settingsOf = ({ viewBackgroundColor, gridModeEnabled, gridSize, gridStep }: AppState) => JSON.stringify([viewBackgroundColor, gridModeEnabled, gridSize, gridStep]);
+/** What Excalidraw calls the languages of the console. It brings its own words in each of them. */
+const TONGUE: Record<Language, string> = { en: 'en', zh: 'zh-CN' };
+
 const theme = () => (document.documentElement.dataset.theme === 'dark' ? 'dark' as const : 'light' as const);
 
 export async function openCanvas(host: HTMLElement, saved: Scene, drafts: Draft[], changed: () => void): Promise<Canvas> {
@@ -106,6 +110,7 @@ export async function openCanvas(host: HTMLElement, saved: Scene, drafts: Draft[
   const root = createRoot(host);
   const ready = new Promise<void>((done) => {
     const props: ExcalidrawProps = {
+      langCode: TONGUE[language],
       initialData: { ...start, libraryItems: storedLibrary(), scrollToContent: true },
       excalidrawAPI: (given) => { api = given; },
       // The first call comes when the drawing is there; before, the canvas is empty.

@@ -4,6 +4,7 @@
 // Where one drawing cannot have both, the drawing of this window is saved beside the other.
 import { onBeforeUnmount, ref, shallowRef, type Ref } from 'vue';
 import { ApiError, request } from '../api/client';
+import { t } from '../i18n';
 import { reason } from '../ui/action';
 import { openCanvas, type Canvas, type Scene } from './canvas';
 import { draftsOf, dropDrafts, dropNamed, keepDraft, type Draft } from './drafts';
@@ -202,7 +203,7 @@ export function useDrawing(host: Ref<HTMLElement | null>, address: string, saved
     problem.value = '';
     try {
       const { drawing, at } = await read();
-      if (!drawing) throw new Error('Its file is damaged.');
+      if (!drawing) throw new Error(t('Its file is damaged.'));
       const { names, drafts } = await addable(drawing, draftsOf(address));
       if (left || !host.value) return;
       const opened = await openCanvas(host.value, drawing, drafts, onChange);

@@ -3,6 +3,7 @@
 import { computed, ref, watch } from 'vue';
 import { useRoute, useRouter } from 'vue-router';
 import { useChatWindowStore } from '../chat/chatWindow';
+import { t } from '../i18n';
 import { drawingLink, WHITEBOARD } from '../lib/links';
 import { useAction } from '../ui/action';
 import LoadState from '../ui/LoadState.vue';
@@ -22,15 +23,15 @@ watch([asked, drawings], () => {
   if (!asked.value && drawings.value.length) void router.replace(linkTo(drawings.value[0].id));
 }, { immediate: true });
 // One that is not in the list may have been made in another window since.
-const open = computed<Drawing | null>(() => (asked.value ? drawings.value.find((d) => d.id === asked.value) ?? { id: asked.value, name: 'Drawings' } : null));
+const open = computed<Drawing | null>(() => (asked.value ? drawings.value.find((d) => d.id === asked.value) ?? { id: asked.value, name: t('Drawings') } : null));
 
 const linkTo = (id: string) => ({ ...drawingLink(id), query: { ...route.query, drawing: id } });
 async function show(made: Drawing) {
   await list.reload();
   await router.push(linkTo(made.id));
 }
-const creating = useAction(async () => show(await createDrawing()), { failed: 'The drawing was not created.' });
-const opening = useAction(async (file: File) => show(await openFile(file)), { failed: 'The file was not opened.' });
+const creating = useAction(async () => show(await createDrawing()), { failed: t('The drawing was not created.') });
+const opening = useAction(async (file: File) => show(await openFile(file)), { failed: t('The file was not opened.') });
 const toasts = useToastStore();
 const told = new Set<string>();
 /** What the person drew is in a drawing of its own, because somebody else has changed the same one. */
@@ -38,7 +39,7 @@ function tell(made: Drawing) {
   if (told.has(made.id)) return;
   told.add(made.id);
   const of = drawings.value.find((d) => d.id === made.beside)?.name ?? '';
-  toasts.pushWithAction(`Your changes to “${of}” are in “${made.name}”.`, 'Open', () => { void router.push(linkTo(made.id)); });
+  toasts.pushWithAction(t('Your changes to “{0}” are in “{1}”.', of, made.name), t('Open'), () => { void router.push(linkTo(made.id)); });
 }
 async function beside(made: Drawing) {
   tell(made);
