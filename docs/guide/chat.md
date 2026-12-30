@@ -55,16 +55,16 @@ The field shows Markdown the way it will be read while you type: `**bold**` is b
 
 You can also speak. The microphone in the field is there once [something is chosen that writes down what is said](configuration.md#recording). Press it, speak for up to five minutes and press it again: the text comes in where the cursor is, and you can change it before you send it. `Esc` gives up. The sound is not kept.
 
-The agent gets the text in Markdown, exactly as it was typed. Tasks, replies, comments and prompts are written in the same kind of field.
+The agent gets the text in Markdown, exactly as it was typed. Tasks, replies, comments and instructions are written in the same kind of field.
 
 ## What a message is about
 
 What the message is about stands under the field. When nothing is there, it is the workspace as a whole.
 
 - **A spec**: the commands work on it. On Plan it is the spec that is open there, or selected in the map; elsewhere it is the one the chat was about last. To choose another one, press **+** and **Spec…**. A message that was about another spec than the one under the field says so above it. A message that you have begun stays about the same spec, also when you open another one.
-- **Prompt of a task**: a chat that belongs to a task. Open the prompt of a task on Plan and then the chat window; the chat is made with your first message. The agent can answer a question about the prompt, and the prompt changes only when the agent proposes a new one.
+- **A task**: a chat about the text of one task. Open the task on Plan and then the chat window; the chat is made with your first message. The agent can answer a question about the task, and the text changes only when the agent proposes a new one.
 
-A chat about the prompt of a task cannot be about a spec as well.
+A chat about a task cannot be about a spec as well.
 
 ## Tasks out of an answer
 
@@ -134,7 +134,7 @@ Each workspace has an agent of its own. An answer goes on while you look at anot
 
 ## Taking a change back
 
-An answer that has changed specs, or the prompt of a task, has the button **Undo**. The last change of a chat can be undone first, then the one before it. For specs this makes a new commit that reverts the first one, so both stay in the history. If your own edits are in the way they are put into the git stash, and the notice says so.
+An answer that has changed specs, or the text of a task, has the button **Undo**. The last change of a chat can be undone first, then the one before it. For specs this makes a new commit that reverts the first one, so both stay in the history. If your own edits are in the way they are put into the git stash, and the notice says so.
 
 ## Costs
 

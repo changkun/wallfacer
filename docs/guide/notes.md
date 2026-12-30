@@ -74,7 +74,7 @@ The entries under **To do** in the summary are proposals. Each has **Task** or *
 
 The entry then has the state of its task or spec, and later the branch or the release in which the work is. A press on it opens the task or the spec. A task shows in its details which note it comes from. A spec appears in the note once one with the title of the entry exists.
 
-Press an entry that is still open to see its prompt and the sentence it is from. You can also:
+Press an entry that is still open to see its text and the sentence it is from. You can also:
 
 | Button | What it does |
 |---|---|
@@ -84,7 +84,7 @@ Press an entry that is still open to see its prompt and the sentence it is from.
 
 The words of an entry cannot be changed in the note. Change them in the task once it is there.
 
-Read the prompt before you make a task of it: it is made from what other people said. When the [automation](automation.md) starts tasks by itself, an agent may begin as soon as the task is made.
+Read the text before you make a task of it: it is made from what other people said. When the [automation](automation.md) starts tasks by itself, an agent may begin as soon as the task is made.
 
 - **Quote not found in the note** means that nobody said the sentence like this. The agent may have made it up.
 - **A similar task exists** names an open task or a spec with the same purpose.

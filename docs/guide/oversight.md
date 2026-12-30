@@ -24,7 +24,7 @@ Attempts that failed before are folded at the beginning.
 The phases come from a summary. When an agent stops and the task waits for you, another agent reads its output and writes in a sentence or two what was done in each phase of the work.
 
 - Older and failed tasks without a summary, and tasks without a title, get theirs when the workspace is opened: up to ten each time, the newest first.
-- What the summarizing agent is told can be changed under Settings › **System prompts** › **Summary**.
+- What the summarizing agent is told can be changed under Settings › **Instructions** › **Summary**.
 
 ![An open task](images/task-detail.png)
 

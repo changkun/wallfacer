@@ -8,9 +8,9 @@ Plan is where work is written down before an agent does it. The page of a [proje
 
 **List**, **Columns** and **Map**, in the menu **View** in the top bar, show the same specs in three ways. This page is about the list. [The map](plan-map.md) shows what depends on what.
 
-On the left is the list, on the right what is open: a spec, the roadmap of a folder, or the prompt of a task. While nothing is open, the page shows [what comes next](#what-comes-next). The address names it, so it can be bookmarked and sent, and Back returns to the spec before, at the place where you left it.
+On the left is the list, on the right what is open: a spec, the roadmap of a folder, or the text of a task. While nothing is open, the page shows [what comes next](#what-comes-next). The address names it, so it can be bookmarked and sent, and Back returns to the spec before, at the place where you left it.
 
-- **The list** shows the roadmap and the specs of each folder of the workspace, and below them the [prompts of the tasks](#task-prompts) in the backlog. **New** in the top bar begins a spec in the chat. On a phone, write what you want to have built into **Describe a feature** at the foot of the page, and an agent makes a spec of it. Find a spec by its title or path. The menu beside the search lists only the specs with one status. How they are arranged is chosen in [View](#showing-the-specs-your-way). In the list, the arrow keys move, Enter opens and Space selects. Drag the edge to change the width; draw it very narrow, or press the arrow at the top, to hide the list.
+- **The list** shows the roadmap and the specs of each folder of the workspace, and below them the [tasks](#tasks-in-the-plan) in the backlog. **New** in the top bar begins a spec in the chat. On a phone, write what you want to have built into **Describe a feature** at the foot of the page, and an agent makes a spec of it. Find a spec by its title or path. The menu beside the search lists only the specs with one status. How they are arranged is chosen in [View](#showing-the-specs-your-way). In the list, the arrow keys move, Enter opens and Space selects. Drag the edge to change the width; draw it very narrow, or press the arrow at the top, to hide the list.
 - **A spec** starts with its title and one line: its status, what speaks against going on, if anything does, and the button for the next step. The text follows. **More** in the line shows its file, its task and pull request, the specs it depends on and the files it affects. The menu **⋯** in the top bar has the steps that are needed less often, such as **Break down** and **Archive**.
 - **Contents** and **Comments** are in a column beside the text. Press one of the two words to see it. In a narrow window, the contents are behind a button in the top bar, and a comment opens below its lines when you press them. **Next comment** leads through all of them. On a phone, both are in the menu **⋯**.
 - **The chat** opens above the page with **c**. It knows which spec is open, so `/refine` or `/validate` mean that one.
@@ -164,7 +164,7 @@ Dispatching makes a validated spec a task on the board. Press **Dispatch** or **
 
 The question before it names the specs that should come first and are neither complete nor on the board. You can dispatch anyway; the new task does not wait for them. In the chat there is no question: the line that says that the task was created names them.
 
-For each leaf, the server creates a task with the title of the spec and its text as the prompt, wires `depends_on` relationships into task dependencies, and writes the task's ID back into the spec's `dispatched_task_id`. The whole batch is atomic: task creation and frontmatter writes either all succeed or all roll back. Drafted ancestors of a dispatched leaf are promoted along the way. A spec that is not validated is left out and named with the reason.
+For each leaf, the server creates a task with the title and the text of the spec, wires `depends_on` relationships into task dependencies, and writes the task's ID back into the spec's `dispatched_task_id`. The whole batch is atomic: task creation and frontmatter writes either all succeed or all roll back. Drafted ancestors of a dispatched leaf are promoted along the way. A spec that is not validated is left out and named with the reason.
 
 **Undispatch** takes the spec back: its task is cancelled if it is not finished, with the agent that works on it, and the spec is validated and without a task again. When the task was deleted, **Unlink** does the same for the spec.
 
@@ -257,11 +257,11 @@ Comments then reach the people of your organization at latere.ai, and without on
 
 A Markdown file among the specs without a header is shown as a document, without a status. **Add header** on its page makes it a draft, with the first heading as its title; the text stays as it is, and the change is committed. The list offers to do this for all such files at once, until you close the offer.
 
-## Task prompts
+## Tasks in the plan
 
-**Prompts**, below the specs, opens the prompts of the tasks in the backlog; **Waiting** adds those that wait. A prompt opens like a spec, and looking at it changes nothing. In the chat you can then work on it: a request for a change ("make the error handling explicit") ends with a new prompt on the task, and each change is recorded there as a numbered event. A question gets an answer and leaves the prompt as it is, and so does a question the agent asks back.
+**Tasks**, below the specs, lists the tasks in the backlog; **Waiting** adds those that wait. The text of a task opens like a spec, and looking at it changes nothing. In the chat you can then work on it: a request for a change ("make the error handling explicit") ends with a new text of the task, and each change is recorded there as a numbered event. A question gets an answer and leaves the text as it is, and so does a question the agent asks back.
 
-**Undo** in the chat about a prompt rewinds the latest round by restoring the previous prompt and recording a revert event; no git operations are involved, since task prompts live in the task store rather than in files. Prompt editing locks as soon as the task leaves the backlog or waiting states and unlocks if it returns.
+**Undo** in the chat about a task rewinds the latest round by restoring the previous text and recording a revert event; no git operations are involved, since the text of a task lives in the task store rather than in files. Editing locks as soon as the task leaves the backlog or waiting states and unlocks if it returns.
 
 ## Archive and unarchive
 

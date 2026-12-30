@@ -154,7 +154,7 @@ If the file was given with `--env-file` or `ENV_FILE` and is gone when an agent 
 
 ## Prompts
 
-What the agents are told is in templates (`internal/prompts/*.tmpl`), which are compiled into the program. A user can replace eight of them with a file `~/.wallfacer/prompts/<name>.tmpl`, or in the console under Settings:
+What the agents are told is in templates (`internal/prompts/*.tmpl`), which are compiled into the program. A user can replace eight of them with a file `~/.wallfacer/prompts/<name>.tmpl`, or in the console under Settings › Instructions:
 
 | Name | Used for |
 |---|---|

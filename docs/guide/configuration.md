@@ -1,6 +1,6 @@
 # Configuration
 
-Wallfacer is configured through the Settings page, environment variables in `~/.wallfacer/.env`, CLI flags, and file-based overrides for system prompt templates. The `.env` file is created with a commented template on first run; edit it directly or through the Settings UI. The server re-reads it before each task run, so most changes take effect on the next task without a restart.
+Wallfacer is configured through the Settings page, environment variables in `~/.wallfacer/.env`, CLI flags, and file-based overrides for the instructions of the agents. The `.env` file is created with a commented template on first run; edit it directly or through the Settings UI. The server re-reads it before each task run, so most changes take effect on the next task without a restart.
 
 ## Settings page
 
@@ -211,13 +211,13 @@ When there is a newer version, the page names it, with a link to what is new and
 
 Wallfacer asks GitHub when it starts and then once a day which version is the newest. It sends nothing about you, your computer or the version that you have. `WALLFACER_LOOK_FOR_UPDATES=false` in the [settings file](#files-and-locations) ends that, and then no newer version is shown. A development build never asks.
 
-## System prompt templates
+## Instructions
 
-Built-in Go templates tell each agent what to do. There are eight. Settings → System prompts lists them by what they do, and a press on one opens its text:
+The instructions tell each agent what to do. There are eight, each a Go template. Settings → Instructions lists them by what they do, and a press on one opens its text:
 
 | In Settings | File | Purpose |
 |---|---|---|
-| Refine | `task_prompt_refine.tmpl` | Turns a short prompt into a full description of the task |
+| Refine | `task_prompt_refine.tmpl` | Turns a few words into a full description of the task |
 | Title | `title.tmpl` | Names a task that was created without a title |
 | Review | `review.tmpl` | What a [reviewer](workspaces.md#review) of finished work is told. A debate has words of its own |
 | Conflicts | `conflict_resolution.tmpl` | What the agent of a task is told when its work conflicts with that of others, on a rebase or a merge |
@@ -226,7 +226,7 @@ Built-in Go templates tell each agent what to do. There are eight. Settings → 
 | Plan, no specs | `spec_system_empty.tmpl` | Added to the plan while the workspace has no specs |
 | Plan | `spec_system_nonempty.tmpl` | Added to the plan once the workspace has specs |
 
-A changed prompt is a file with that name in `~/.wallfacer/prompts/`, whether it was changed in Settings or written by hand. The page shows which prompts are changed, and refuses one that is not a valid template. It uses `/api/system-prompts`. **Reset** deletes the file.
+When you change one, your text is a file with that name in `~/.wallfacer/prompts/`. You can also write the file by hand. The page shows which are changed, and refuses a text that is not a valid template. It uses `/api/system-prompts`. **Reset** deletes the file.
 
 ## CLI reference
 
@@ -559,7 +559,7 @@ Which model `claude` or `openai` stands for when no certain one is chosen:
 | `WALLFACER_WORKTREE_GC_INTERVAL` | `24h` | How often working copies that no task needs are removed, and files that were not used for 7 days are deleted (such as `6h`) |
 | `WALLFACER_FLOWS_DIR` | `~/.wallfacer/flows` | Directory scanned for user flow descriptors; loaded at startup, merged with the built-ins, and reloaded when the directory changes |
 | `WALLFACER_AGENTS_DIR` | `~/.wallfacer/agents` | Directory scanned for user agent descriptors; loaded and reloaded the same way |
-| `WALLFACER_PROMPT_HISTORY_LIMIT` | | Cap on retained prompt revisions per task |
+| `WALLFACER_PROMPT_HISTORY_LIMIT` | | How many earlier versions of its text a task keeps |
 | `WALLFACER_RETRY_HISTORY_LIMIT` | | Cap on retained retry records per task |
 | `WALLFACER_COORDINATION_URL` | | Address of a server that shares [comments on specs](plan.md#with-an-account-at-latereai) between people with an account at latere.ai, `wss://<host>/api/coordination/ws`. It has no effect on a computer that has joined an [organization](#organizations) |
 | `WALLFACER_COORDINATION` | on | Set `0` to keep Wallfacer from connecting to a server until somebody switches it on in the [Settings › Organizations](#organizations) |
@@ -585,7 +585,7 @@ With `-home` or `WALLFACER_HOME`, that folder takes the place of `~/.wallfacer`.
 | `~/.wallfacer/workspaces.json` | Workspace definitions |
 | `~/.wallfacer/hook-trust.json` | Which [hooks in repositories](workspaces.md#hooks-in-the-repository) you have allowed. It is in no backup |
 | `~/.wallfacer/worktrees/` | The [working copies](workspaces.md#the-working-copy-of-a-task) of the tasks |
-| `~/.wallfacer/prompts/` | System prompt template overrides |
+| `~/.wallfacer/prompts/` | [Instructions](#instructions) that you changed |
 | `~/.wallfacer/agent-sessions/` | Chat and Plan session history |
 | `~/.wallfacer/github.secret` | The connection to GitHub, unless it is in the keyring |
 | `~/.wallfacer/devices.json` | The [other devices](other-devices.md) that may use the console, without their keys |

@@ -8,11 +8,11 @@ A routine makes the same task again and again, for example an audit of the depen
 
 Open the [Schedule](schedule.md), choose the tab **Routines** and press **New**. The window is that of a [new task](board.md#writing-a-task), with **Repeat** already chosen. You can also press **New task** anywhere and choose **Repeat** there, or add a [task on the schedule](schedule.md#adding-something) that repeats: the form is the same.
 
-The **prompt** is what every task should do. A task knows nothing of the runs before it, so the prompt has to say everything. Every task also gets the [files](board.md#files-and-pictures) that you add. The routine and its tasks are called after the first line of the prompt, until you give the routine a name.
+In the field **Task**, describe what every task should do. A task knows nothing of the runs before it, so the text has to say everything. Every task also gets the [files](board.md#files-and-pictures) that you add. The routine and its tasks are called after the first line of the text, until you give the routine a name.
 
 While you have no routines, the tab shows a few examples. A press opens the window with the text of one, which you can change.
 
-The model is in the field of the prompt, beside the button. When the routine runs stands under the field, or on a phone above it. Press one to change it:
+The model is in the field **Task**, beside the button. When the routine runs stands under the field, or on a phone above it. Press one to change it:
 
 | Value | What it means |
 |---|---|
@@ -29,7 +29,7 @@ The time is that of the place where you were when you chose it, and stays so whi
 
 The list shows for each routine when it runs and what its last run brought. The pointer on the time shows when that is the next time, as the [agenda](schedule.md) does. "1 task, waiting" is a task that waits for you, and "No changes" one that ended without changing a file; a press on it opens the task. The workflow is named only when it is not the default of the workspace.
 
-- A press on a routine opens its prompt, its name, when it runs, its budget and its last runs. A press on a run opens its task. Tasks that exist already keep what they were given. The workflow and the tags of a routine stay as they are; make a new routine to change them.
+- A press on a routine opens its text, its name, when it runs, its budget and its last runs. A press on a run opens its task. Tasks that exist already keep what they were given. The workflow and the tags of a routine stay as they are; make a new routine to change them.
 - The switch pauses it, and switches it on again.
 - **Run**, in the menu at the end of the row, makes a task at once, which **Open task** in the notice opens. With an interval, the next run is then one interval later. A time of day stays as it is.
 - **Delete**, in the same menu, moves the routine to the trash of the board, from which it can be restored. Its tasks stay.

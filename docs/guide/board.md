@@ -246,13 +246,13 @@ The overview begins with what matters in the state of the task:
 
 | The task | What stands first |
 |---|---|
-| is in the backlog | its prompt, what it is blocked by, and its requirements |
+| is in the backlog | its text, what it is blocked by, and its requirements |
 | is being worked on | what the agent does now, and what it wrote last |
 | waits for you | the question of the agent if it has one, the result in the words of the agent, and what is [open](#what-is-open) |
 | is done | the result, and where it went: the pull request, the commit, the release |
 | has failed | the reason, with **Resume** as the next step |
 
-Below that are the [checks](#checks) in one line, the **Prompt** and the **Details**, which open when you press them. The details have the model, the project, the workflow, the tags, the issue, the tokens, the folders, the branch and the dates.
+Below that are the [checks](#checks) in one line, the **Task** itself and the **Details**, which open when you press them. The details have the model, the project, the workflow, the tags, the issue, the tokens, the folders, the branch and the dates.
 
 ### What is open
 
