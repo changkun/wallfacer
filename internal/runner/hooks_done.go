@@ -40,10 +40,11 @@ func (r *Runner) hooksOf(ctx context.Context, task *store.Task, at hooks.Moment)
 	h := r.homeOf(task.ID)
 	var change, run, read, review []due
 	asked := map[string]bool{string(hooks.Review): task.HasException(rules.RuleReview)} // several folders can have the same instruction
+	wantsReview := at == hooks.Landing && task.WantsReview(r.rulesOf(task))
 	changed := false
 	for _, folder := range slices.Sorted(maps.Keys(task.WorktreePaths)) {
 		of, err := r.hooksFor(ctx, h, task, folder, at)
-		if err == nil && len(of) == 0 && at != hooks.Landing || !r.hasWork(ctx, task, folder) {
+		if err == nil && len(of) == 0 && !wantsReview || !r.hasWork(ctx, task, folder) {
 			continue
 		}
 		if err != nil {
@@ -65,7 +66,7 @@ func (r *Runner) hooksOf(ctx context.Context, task *store.Task, at hooks.Moment)
 			asked[hook.Of()] = true
 		}
 	}
-	if at == hooks.Landing && changed && len(review) == 0 && task.WantsReview(r.rulesOf(task)) {
+	if wantsReview && changed && len(review) == 0 {
 		hook, _ := hooks.ReviewIn(r.choicesOf(h).Hooks[at])
 		review = append(review, due{Hook: hook})
 	}

@@ -156,8 +156,14 @@ func beginningOf(ctx context.Context, worktree, start string, on []string) (stri
 // returns once it is there: a review of the work counts for it there too, and has not seen what
 // came in. That a review counts no more is no reason to stop.
 func (t taskRecord) onto(ctx context.Context, task *store.Task, repo, base string) (there func()) {
-	reviewed := func(tree string) bool {
-		return slices.ContainsFunc(task.Hooks, func(r store.HookRun) bool { return r.Kind == hooks.Review && r.Trees[repo] == tree })
+	var reviewed []string // the files of the reviews
+	for _, r := range task.Hooks {
+		if tree := r.Trees[repo]; r.Kind == hooks.Review && tree != "" {
+			reviewed = append(reviewed, tree)
+		}
+	}
+	if len(reviewed) == 0 {
+		return func() {}
 	}
 	worktree := task.WorktreePaths[repo]
 	lost := func(err error) {
@@ -166,7 +172,7 @@ func (t taskRecord) onto(ctx context.Context, task *store.Task, repo, base strin
 		}
 	}
 	from, err := gittree.Of(ctx, worktree)
-	if err != nil || !reviewed(from) {
+	if err != nil || !slices.Contains(reviewed, from) {
 		lost(err)
 		return func() {}
 	}
