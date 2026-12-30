@@ -120,8 +120,8 @@ same project as the guide. The times of the day are stored as distances to the m
 recording, and those of other days as so many days before or after it, at the same time on the
 clock: a meeting at ten is at ten for everybody. They are counted from now when the demo opens.
 
-**The recording has nothing of the computer that made it.** The folder of the project reads
-`/home/mara/tally`. A test fails when a file has the name of the user or the computer, a home or
+**The recording has nothing of the computer that made it.** The workspace is **Latere** with one
+repository, `/home/mara/tally`. A test fails when a file has the name of the user or the computer, a home or
 temporary folder, or a key.
 
 **No request leaves the window.** The key is empty, addresses of the API never reach the network,

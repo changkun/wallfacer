@@ -148,7 +148,7 @@ export const STORIES = {
     }
     await go(page, '/settings?tab=workspace');
     await settle();
-    await page.getByRole('textbox', { name: 'Name' }).fill('Tally 2');
+    await page.getByRole('textbox', { name: 'Name' }).fill('Latere 2');
     await page.keyboard.press('Tab');
     await pass(1);
     await seen(page.getByText('The demo cannot do this. Install Wallfacer to try it.').first(), 'the refusal');

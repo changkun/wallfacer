@@ -22,7 +22,7 @@ These scripts start the console on demo data, open every screen of it in a real 
 | `checks.mjs` | Opens the scenes in four windows: desktop, desktop in dark, tablet and phone. |
 | `snap.mjs` | Takes pictures of chosen scenes. |
 | `icon.mjs` | Makes the icons of the app and of the browser tab from `frontend/src/ui/brand.svg` and the colors in `tokens.css`. |
-| `seed.mjs`, `seed/` | Write the demo data: a day of work on tally, a small time tracker. The head of `seed.mjs` says which file writes what. |
+| `seed.mjs`, `seed/` | Write the demo data: a day of work in the workspace Latere, on the small time tracker tally. The head of `seed.mjs` says which file writes what. |
 | `ids.mjs` | The tasks, routines and chats that the demo data and the scenes both name. |
 | `agent.mjs` | The stand-in for Claude Code and Codex. It answers at once, except for the task about signing out, on which it works until the server stops. |
 | `start.mjs` | Says how the app of tally starts, runs it from a working copy, and replies to that task once the server runs. The server gives up a task that was running before it started, so a running one cannot be written with the data. |

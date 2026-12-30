@@ -16,7 +16,7 @@
 //   clock.mjs       when it all happened: up to now
 import { chmodSync, cpSync, mkdirSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
 import { createHash } from 'node:crypto';
-import { basename, dirname, join, resolve } from 'node:path';
+import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { writeChats } from './seed/chats.mjs';
 import { writeAgents } from './seed/agents.mjs';
@@ -62,7 +62,7 @@ writeSchedule(config, key);
 const agent = join(home, 'agent');
 writeFileSync(agent, `#!/bin/sh\nexec '${process.execPath}' '${join(dirname(fileURLToPath(import.meta.url)), 'agent.mjs')}' "$@"\n`);
 chmodSync(agent, 0o755);
-writeFileSync(join(config, 'workspace-groups.json'), JSON.stringify([{ name: basename(workspace), workspaces: [workspace] }], null, 2));
+writeFileSync(join(config, 'workspace-groups.json'), JSON.stringify([{ name: 'Latere', workspaces: [workspace] }], null, 2));
 writeFileSync(join(config, '.env'), `ANTHROPIC_API_KEY=sk-demo-placeholder\nOPENAI_API_KEY=sk-demo-placeholder\nWALLFACER_HOST_CLAUDE_BINARY=${agent}\nWALLFACER_HOST_CODEX_BINARY=${agent}\n`);
 
 // What the person was told lately, which the Inbox lists.

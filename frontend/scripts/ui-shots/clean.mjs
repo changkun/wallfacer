@@ -33,7 +33,7 @@ export function cleaner({ folder, workspace, kept, port }) {
     [new RegExp(`(?:/private)?${root.replace(/^\/private/, '').replace(/[^\w]/g, '\\$&')}/data`, 'g'), '/home/mara/.wallfacer'],
     [/(?:\/[^\s/]+)+\/wallfacer (?=restore )/g, 'wallfacer '],
     [new RegExp(hostname().replace(/[^\w]/g, '\\$&'), 'gi'), 'studio.local'],
-    [new RegExp(`${workspace}|${kept}`, 'g'), 'tally'],
+    [new RegExp(`${workspace}|${kept}`, 'g'), 'latere'],
     [new RegExp(`localhost:${port}`, 'g'), 'localhost:8080'],
     [/localhost:[1-9]\d{4}\b/g, 'localhost:5173'], // the app of a preview gets any port that is free
     [/\/page\/[A-Z2-7]{26}\//g, '/page/tally/'], // the key of a server that has ended

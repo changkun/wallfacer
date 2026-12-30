@@ -40,7 +40,7 @@ const WRITTEN = {
 
 /** Where each story begins, and what is written there already. */
 export const BEGINS: Record<Story, { at: string; kept?: Record<string, unknown> }> = {
-  ask: { at: '/projects/first', kept: { 'wallfacer-chat-at-new': 'tally', 'wallfacer-chat:new:tally': { text: QUESTION } } },
+  ask: { at: '/projects/first', kept: { 'wallfacer-chat-at-new': 'latere', 'wallfacer-chat:new:latere': { text: QUESTION } } },
   review: { at: `/board?task=${CSV}&tab=changes`, kept: { 'wallfacer-replies': { [CSV]: { text: '', files: [], comments: [WRITTEN], at: Date.now() } } } },
   automate: { at: '/board' },
   release: { at: '/shipping' },

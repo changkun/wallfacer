@@ -169,8 +169,9 @@ answers.get('/api/devices').json.ways = [{ by: 'name', address: 'http://studio.l
 answers.get('/agent/sessions?includeArchived=true').json.threads = threads;
 answers.get('/api/workspaces').json.started_in = { folder, branch: 'main' };
 
-// The demo data has Claude Code and Codex. Any other program is one of this computer.
-const others = answers.get('/api/config').json.models.flatMap(({ programs }) => programs).filter(({ id, ready }) => ready && !['claude', 'codex'].includes(id));
+// The demo data has Claude Code and Codex, and Wallfacer has an agent of its own. Any other
+// program is one of this computer.
+const others = answers.get('/api/config').json.models.flatMap(({ programs }) => programs).filter(({ id, ready }) => ready && !['claude', 'codex', 'topos'].includes(id));
 if (others.length) throw new Error(`the recording has programs of this computer: ${others.map(({ name }) => name).join(', ')}`);
 answers.get('/api/calendars').json.mac = true; // whichever system this is
 
