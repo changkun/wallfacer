@@ -193,7 +193,8 @@ section.demo { margin-top: 32px; }
 .prose li > :is(ul, ol) { margin: 5px 0; }
 .prose li::marker { color: var(--ink-3); }
 .prose :not(pre) > code { padding: 0.12em 0.36em; border-radius: 4px; background: var(--bg-sunk); overflow-wrap: anywhere; }
-.prose code.whole { white-space: nowrap; }
+/* A line may end before it, also when it begins with a dot or a hyphen. */
+.prose code.whole { display: inline-block; white-space: nowrap; }
 .prose pre { padding: 14px 16px; overflow-x: auto; border: 1px solid var(--rule); border-radius: 8px; background: var(--bg-sunk); font-size: 14.5px; line-height: 1.55; }
 .table { overflow-x: auto; }
 .prose .table code { overflow-wrap: normal; }

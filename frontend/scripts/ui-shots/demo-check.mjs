@@ -1,10 +1,11 @@
 // Opens every page in the demo of the website and plays its four stories to their end, light,
 // dark and as wide as a phone, and does what a visitor may do besides, also on the start page
-// around it. It fails on something that nobody recorded, on a request that leaves the website,
-// and on an error in the browser or on the page.
+// around it. The guide and the changelog are opened on a phone. It fails on something that nobody
+// recorded, on a request that leaves the website, on what is wider than the window, and on an
+// error in the browser or on the page.
 //
-//   node demo-check.mjs --site <site/dist> [--only start|pages|ask|review|automate|release|freely] [--views 'light;phone'] [--shots <folder>]
-import { mkdirSync } from 'node:fs';
+//   node demo-check.mjs --site <site/dist> [--only start|pages|texts|ask|review|automate|release|freely] [--views 'light;phone'] [--shots <folder>]
+import { mkdirSync, readdirSync } from 'node:fs';
 import { gzipSync } from 'node:zlib';
 import { chromium } from 'playwright';
 import { PAGES, TASK_PAGES } from './demo-pages.mjs';
@@ -199,14 +200,29 @@ async function start(view, path) {
   await close();
 }
 
+/** Texts of the guide and the changelog, on a phone. */
+async function texts(view, paths) {
+  const { page, wrong, close } = await open(view, new URL(paths[0], site.website).href, 'main');
+  for (const path of paths) {
+    try {
+      await page.goto(new URL(path, site.website).href);
+      if (await page.evaluate(() => document.documentElement.scrollWidth > innerWidth)) wrong.add(`/${path} is wider than the window`);
+    } catch (e) { wrong.add(`/${path}: ${e.message.split('\n')[0]}`); }
+  }
+  note('the website', view.name, wrong);
+  await close();
+}
+
 const PART = 14;
-const all = [...PAGES, ...TASK_PAGES];
-const parts = Array.from({ length: Math.ceil(all.length / PART) }, (_, i) => all.slice(i * PART, (i + 1) * PART));
+const inParts = (list) => Array.from({ length: Math.ceil(list.length / PART) }, (_, i) => list.slice(i * PART, (i + 1) * PART));
+const parts = inParts([...PAGES, ...TASK_PAGES]);
+const texted = inParts(readdirSync(arg('site'), { recursive: true }).filter((file) => /(docs|changelog)\/(.*\/)?index\.html$/.test(file)).map((file) => file.slice(0, -'index.html'.length)));
 const jobs = VIEWS.filter((view) => !wanted.length || wanted.includes(view.name)).flatMap((view) => [
   ...Object.keys(STORIES).filter((name) => !only.length || only.includes(name)).map((name) => () => story(view, name)),
   ...(!only.length || only.includes('start') ? ['', 'zh/'].map((path) => () => start(view, path)) : []),
   ...(view.name === 'light' ? Object.keys(FIRST).filter((name) => !only.length || only.includes(name)).map((name) => () => size(name)) : []),
   ...(!only.length || only.includes('pages') ? parts.map((part) => () => pages(view, part)) : []),
+  ...(view.name === 'phone' && (!only.length || only.includes('texts')) ? texted.map((part) => () => texts(view, part)) : []),
 ]);
 const began = Date.now();
 await inParallel(jobs, AT_ONCE, (job) => job());
