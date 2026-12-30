@@ -10,7 +10,7 @@ import (
 	"slices"
 	"strings"
 
-	"latere.ai/x/pkg/dag"
+	"latere.ai/x/wallfacer/internal/pkg/digraph"
 )
 
 // Stale propagation fans out staleness to specs impacted by an event (a chat
@@ -73,7 +73,7 @@ func affectsToSpecs(tree *Tree) map[string][]string {
 // depends_on graph. Archived specs are pruned by Adjacency. The source itself
 // is never included.
 func DependsOnImpact(tree *Tree, source string) []string {
-	reverse := dag.ReverseEdges(Adjacency(tree))
+	reverse := digraph.Reverse(Adjacency(tree))
 	var out []string
 	for _, dep := range reverse[source] {
 		if dep != source {

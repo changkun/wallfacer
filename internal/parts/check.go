@@ -14,11 +14,11 @@ import (
 	"strings"
 	"unicode/utf8"
 
-	"latere.ai/x/pkg/dag"
 	"latere.ai/x/pkg/sanitize"
 
 	"latere.ai/x/wallfacer/internal/constants"
 	"latere.ai/x/wallfacer/internal/evidence"
+	"latere.ai/x/wallfacer/internal/pkg/digraph"
 	"latere.ai/x/wallfacer/internal/pkg/sentence"
 )
 
@@ -249,13 +249,13 @@ func (c *check) left(cancelled string) {
 
 // circles names the parts of the file that wait for each other, once for each circle.
 func (c *check) circles() {
-	named, holdsUp := map[string]bool{}, dag.ReverseEdges(c.waitsFor)
+	named, holdsUp := map[string]bool{}, digraph.Reverse(c.waitsFor)
 	for _, p := range c.plan.Parts {
 		if named[p.Name] {
 			continue
 		}
-		circle, behind := []string{p.Name}, dag.Reachable(holdsUp, p.Name)
-		for n := range dag.Reachable(c.waitsFor, p.Name) {
+		circle, behind := []string{p.Name}, digraph.Reachable(holdsUp, p.Name)
+		for n := range digraph.Reachable(c.waitsFor, p.Name) {
 			if behind[n] {
 				circle = append(circle, n)
 			}
@@ -282,9 +282,9 @@ func (c *check) twoAtOnce() bool {
 	if len(parts) == 1 {
 		return parts[0].Reads
 	}
-	holdsUp := dag.ReverseEdges(c.waitsFor)
+	holdsUp := digraph.Reverse(c.waitsFor)
 	for _, p := range parts {
-		if len(dag.Reachable(c.waitsFor, p.Name))+len(dag.Reachable(holdsUp, p.Name)) < len(parts)-1 {
+		if len(digraph.Reachable(c.waitsFor, p.Name))+len(digraph.Reachable(holdsUp, p.Name)) < len(parts)-1 {
 			return true
 		}
 	}

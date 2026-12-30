@@ -11,7 +11,7 @@ import (
 	"slices"
 	"strings"
 
-	"latere.ai/x/pkg/dag"
+	"latere.ai/x/wallfacer/internal/pkg/digraph"
 )
 
 // Severity classifies a validation result.
@@ -236,7 +236,7 @@ func checkAffectsTooBroad(tree *Tree) []Result {
 
 // checkDAGAcyclic verifies the depends_on graph has no cycles.
 func checkDAGAcyclic(tree *Tree) []Result {
-	cycles := dag.DetectCycles(Adjacency(tree))
+	cycles := digraph.Cycles(Adjacency(tree))
 	var results []Result
 	for _, cycle := range cycles {
 		results = append(results, Result{
@@ -318,7 +318,7 @@ func hasIncompleteLeaf(node *Node) bool {
 // checkStalePropagation warns when a stale spec has validated dependents.
 // Archived dependents are silent — they are outside the live graph.
 func checkStalePropagation(tree *Tree) []Result {
-	reverse := dag.ReverseEdges(Adjacency(tree))
+	reverse := digraph.Reverse(Adjacency(tree))
 
 	var results []Result
 	for path, node := range tree.All {
