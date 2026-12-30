@@ -26,7 +26,7 @@ function spoken({ agents, flows }: Definitions): Definitions {
   const nameOfStep = (s: FlowStep) => (own.has(s.agent_slug) || !s.agent_name ? s : { ...s, agent_name: fromServer(s.agent_name) });
   return {
     agents: agents.map((a) => (a.builtin ? { ...a, title: fromServer(a.title), description: a.description && fromServer(a.description) } : a)),
-    flows: flows.map((f) => ({ ...f, ...(f.builtin ? { name: fromServer(f.name), description: f.description && fromServer(f.description) } : {}), steps: f.steps.map(nameOfStep) })),
+    flows: flows.map((f) => ({ ...f, ...(f.builtin ? { name: fromServer(f.name), description: f.description && fromServer(f.description) } : {}), steps: (f.steps ?? []).map(nameOfStep) })),
   };
 }
 
