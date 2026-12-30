@@ -5,6 +5,7 @@ import { computed, nextTick, onMounted, ref, watch } from 'vue';
 import { RouterLink, useRoute, useRouter } from 'vue-router';
 import type { DocEntry } from '../api/types';
 import { ApiError, request } from '../api/client';
+import { t } from '../i18n';
 import { call } from '../stores/call';
 import { enhanceMermaid, watchThemeReinit } from '../ui/diagram/diagrams';
 import AppIcon from '../ui/AppIcon.vue';
@@ -18,7 +19,7 @@ import { useSize } from '../lib/useSize';
 import { docPage, headingRead, inThisLanguage, type DocPage } from './page';
 
 const FIRST = 'guide/getting-started';
-const CATEGORY: Record<string, string> = { guide: 'Guide', internals: 'Technical reference' };
+const CATEGORY: Record<string, string> = { guide: t('Guide'), internals: t('Technical reference') };
 
 const route = useRoute();
 const router = useRouter();
@@ -51,7 +52,7 @@ const page = useResource<DocPage | null>(async (signal) => {
 }, { forgetOn: [slug] });
 
 const title = computed(() => {
-  if (page.data.value === null) return 'Page not found';
+  if (page.data.value === null) return t('Page not found');
   return page.data.value?.title || list.data.value?.find((e) => e.slug === slug.value)?.title || '\u00a0';
 });
 

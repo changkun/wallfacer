@@ -16,6 +16,7 @@ const FINISHED = [
   'comments/',
   'hooks/',
   'demo/',
+  'docs/LocalDocsPage.vue',
   'inbox/',
   'landing/',
   'lib/',
