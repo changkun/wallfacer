@@ -1,0 +1,201 @@
+---
+title: The Console in Several Languages
+status: validated
+depends_on:
+  - specs/shared/console-redesign.md
+  - specs/shared/website-demo.md
+affects:
+  - frontend/src/i18n/
+  - frontend/scripts/i18n/
+  - frontend/tests/languages.test.ts
+  - frontend/src/lib/format.ts
+  - frontend/src/settings/AppearanceTab.vue
+  - frontend/scripts/ui-shots/
+  - frontend/demo/
+  - site/src/client/
+  - docs/internals/languages.md
+effort: large
+created: 2026-12-30
+updated: 2026-12-30
+author: changkun
+dispatched_task_id: null
+---
+
+# The Console in Several Languages
+
+## Problem
+
+The console speaks English only. A person who thinks in another language reads each label twice,
+and the website, which has a Chinese version, leads them into an English product.
+
+## What a person sees
+
+- The console speaks the language of the browser when it has it, and English when not. It has
+  English and Chinese (Simplified). Every Chinese of a browser gets the one there is.
+- **Settings › General** has a row **Language** with **Automatic**, **English** and **中文**. A
+  choice loads the page again and holds for this browser, as the theme does. Tabs that are open
+  already take it with their next load.
+- The demo on the website speaks the language of the page around it.
+- Dates, times, durations, numbers and lists are written as the language writes them.
+- What a person or an agent wrote is never changed. Names of products, commands, paths and keys
+  stay as they are.
+- A sentence of the server that has no translation is shown in English.
+
+## How a text is looked up
+
+```mermaid
+flowchart LR
+  page["a page, in plain English<br/>board/BoardPage.vue"] --> rewrite["rewrite()<br/>scripts/i18n/page.ts"]
+  script["a script<br/>t('Inbox')"] --> look
+  rewrite -->|"build and tests"| look["t(), tn(), inLanguage()<br/>src/i18n/index.ts"]
+  server["a sentence of the server"] -->|"fromServer()"| look
+  tables["one table for each folder<br/>src/i18n/zh/"] -->|"one file, loaded first"| look
+  rewrite --> test["tests/languages.test.ts"]
+  script --> test
+  tables --> test
+```
+
+**The English text is the key.** `src/i18n/zh/` has an entry for each English text. English has no
+table: the key is the text.
+
+**A template is plain English.** The build finds the texts in it and has them looked up, before the
+plugin of Vue sees the page. Vitest and the demo of the website use the same plugin.
+
+| In the template | The message |
+|---|---|
+| `<p>No tasks yet.</p>` | `No tasks yet.` |
+| `title="New task"`, and each other attribute that is read (`scripts/i18n/texts.ts`) | `New task` |
+| `Runs {{ n }} of {{ all }}` | `Runs {0} of {1}` |
+| `Press <kbd>K</kbd> to search.` | `Press {0} to search.` The element stands in its place, wherever the other language has that. |
+| `It is <b v-if="on">on</b><i v-else>off</i>.` | `It is {0}.`, `on` and `off` |
+| An icon or a button before or after a text | Not part of the message |
+| `code`, `pre`, `kbd`, `textarea`, and whatever has `translate="no"` | None |
+
+What is on the page in English stays the same to the letter: a message with elements in it is put
+together by a component that adds no element of its own.
+
+**A script asks for it.** `t('Inbox')`, `t('Open {0}', name)`, and `tn(n, '{0} task', '{0} tasks')`
+for a number. A language without a form for one, such as Chinese, has an entry for the second text
+only. An English text with two meanings says which: `t('Search', { as: 'place' })` has the entry
+`Search|place`.
+
+**The language is fixed while a page lives.** `page.ts` chooses it, loads its table, sets `<html
+lang>`, and only then loads the console. So a constant of a module can hold a translated text, and
+nothing has to be computed again. A text that is looked up earlier stops the start with its name.
+
+**A table belongs to a folder.** `zh/board.ts` has the texts that only `src/board/` has, `zh/shared.ts`
+those of several folders, and `zh/answers.ts` the sentences of the server, word for word.
+
+## What keeps it whole
+
+`tests/languages.test.ts` reads every page and script as the build does. It fails when
+
+- a text has no entry, or an entry no text;
+- a translation lacks a place of the English text, or has another one;
+- a text has two entries, or its entry is in the wrong table;
+- a script shows a text that is not looked up. What no person reads is listed in
+  `scripts/i18n/plain.txt`, and names that every language keeps in `scripts/i18n/names.txt`;
+- a sentence in `answers.ts` is not one of the server;
+- a translation has a word or a sign that the language does not use here.
+
+The folders are translated one after the other. `FINISHED` in the test names those that are held to
+this, and goes away when it names all of them.
+
+`UI_LANG=zh make ui-test` opens every screen in Chinese.
+
+## How Chinese is set
+
+- The characters are those of the system: PingFang SC, Noto Sans SC or Microsoft YaHei, after Inter.
+- No letter spacing, and no last line of a single character.
+- 24 hours, `12月25日`, `3 分 20 秒`, `5 分钟前`, `昨天`.
+- Plain and short, as other software says it. No 您, no exclamation mark and no dash. A space stands
+  between Chinese and Latin letters or digits, and the punctuation is that of Chinese.
+- A button is a verb of two to four characters. What failed says 无法 or 没能, and then what to do.
+
+## Terms
+
+| English | Chinese | English | Chinese |
+|---|---|---|---|
+| accept (a result) | 验收 | key | 密钥 |
+| account | 账号 | library | 资料库 |
+| agent | agent | merge | 合并 |
+| analytics | 统计 | model | 模型 |
+| archive | 归档 | notes | 笔记 |
+| automation | 自动执行 | organization | 组织 |
+| backlog | 待办 | phone | 手机 |
+| board | 看板 | plan | 规划 |
+| branch | 分支 | preview | 预览 |
+| break down | 拆分 | project | 项目 |
+| budget | 预算 | pull request | pull request |
+| cancelled | 已取消 | rebase | 变基 |
+| chat | 对话 | release | 发布, a version 版本 |
+| code (to enter) | 验证码 | review | 评审 |
+| comment | 评论 | routine | 定期任务 |
+| commit | 提交 | schedule, event | 日程 |
+| conflict | 冲突 | search | 搜索 |
+| cost | 花费 | settings | 设置 |
+| dependency | 依赖 | shipping | 交付 |
+| device | 设备 | sign in, sign out | 登录, 退出登录 |
+| dictate | 听写 | spec | 设计文档 |
+| dispatch | 派发 | start | 开始 |
+| docs | 文档 | sync | 同步 |
+| done | 已完成 | task | 任务 |
+| failed | 失败 | terminal | 终端 |
+| files | 文件 | transcription | 转写 |
+| fix | 修复 | usage | 用量 |
+| hook | 钩子 | waiting (for the person) | 等你处理 |
+| in progress, running | 进行中 | whiteboard | 白板 |
+| inbox | 收件箱 | workflow | 工作流 |
+| instructions | 说明 | workspace | 工作区 |
+| issue | issue | worktree | 工作副本 |
+
+## Decisions
+
+### The English text is the key
+
+| Way | What speaks for it | Why not |
+|---|---|---|
+| Names as keys, `board.empty.title`, with vue-i18n | Widely known; English can change without the others | Every page is read through names, each text needs a name, a search for what is on the screen leads to a table, and all 1,400 texts have to be moved by hand |
+| **The English text** | A page reads as it looks, a search finds it, and a page that is not translated yet works | A change of the English text needs one in each table, and the test names it |
+
+A change of the English text is nearly always a change of what is said, so its translation has to be
+looked at in any case.
+
+### The build looks up the texts of a template
+
+| Way | What speaks for it | Why not |
+|---|---|---|
+| `{{ t('…') }}` around each text | Nothing happens out of sight | Some 1,000 calls in the templates, sentences with a link in them cut into pieces, and nothing tells of a call that was forgotten |
+| **The build finds them** | Pages stay as they are, a sentence stays whole, and none can be forgotten | A step more between a page and what runs, which the tests hold to the same page in English |
+
+### The console translates, and the server speaks English
+
+| Way | What speaks for it | Why not |
+|---|---|---|
+| The server translates by `Accept-Language` | Each answer is ready | Two places with tables, answers that differ by who asks, and logs in several languages. The command line and other programs read the same sentences |
+| **The console looks the sentence up** | One place for all texts, and the server knows nothing of it | A sentence with a value in it needs a code and details to be translated |
+
+### A change of the language loads the page again
+
+| Way | What speaks for it | Why not |
+|---|---|---|
+| Everything computed again at once | No load | Each constant with a text becomes a function, in most files, for something that a person does once |
+| **Load again** | Constants stay constants | What was written and not saved is lost, as with every load, except for the drafts that the console keeps |
+
+## Assumptions
+
+- A table fits into one file that is loaded at the start. All of Chinese is some 40 KB compressed.
+- A person changes the language in Settings, where nothing half written is open.
+
+## Left out
+
+- Languages that are written from right to left. They need another look at every screen.
+- The guide in other languages. It stays English until the console is finished.
+- What agents write: they answer in the language of the person who writes to them.
+
+## Steps
+
+1. The look-up, the build, the tests, the choice, and the parts that every page shares: the frame,
+   `ui/`, `lib/`, `stores/`, `api/`, and the page **General** of the settings. This is built.
+2. The other folders, each by itself: its texts into `t()`, its table, its name into `FINISHED`.
+3. `FINISHED` goes away, and CI runs the checks of the screens in Chinese as well.
