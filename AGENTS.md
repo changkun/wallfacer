@@ -58,6 +58,9 @@ with its screens, stores, functions and tests together. Under them are `api/`
 parts), which import from no feature. A screen is built from `ui/`; what a
 screen needs and it lacks is added there, not beside the screen.
 
+- **Every text can be translated.** A template is written in plain English, a script
+  writes `t('Inbox')`, and a new text gets its entry in `src/i18n/zh/`. See
+  `docs/internals/languages.md`.
 - **Everything over the page is a layer.** `AppDialog`, `AppMenu` and
   `AppSelect` share one stack (`ui/layers.ts`) that owns Escape, Tab, the press
   outside and the focus. No component of the console listens for

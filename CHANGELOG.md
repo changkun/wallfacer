@@ -24,6 +24,8 @@ before you merge it.
   comment.
 - **Shipping.** Begin a task with an issue from GitHub or Linear, review pull requests of
   others, and see the errors of the released app.
+- **Languages.** The console speaks English and Chinese, as your browser does, or as you choose
+  in Settings › General.
 - **On a phone.** Open your board on a phone, and get notifications in Slack.
 
 ### Before you update

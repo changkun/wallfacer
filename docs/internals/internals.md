@@ -21,11 +21,12 @@ Read the first two pages in order. After that, read the page of the part you wan
 13. [Plan Mode](plan-mode.md): specs, how they become tasks and are compared with the result, and how the chat works.
 14. [Comments](comments.md): how a comment stays with its lines, which agent gets it, and how the answer comes back.
 15. [Workspaces and Configuration](workspaces-and-config.md): what a workspace is, and where settings, harness and prompts come from.
-16. [API and Transport](api-and-transport.md): what a request and an answer look like, how a client follows changes, and how a route is added.
-17. [Sign-in and Identity](auth-and-identity.md): the two servers of the program, who may use each, and what an account adds.
-18. [Boards of a Team](team-boards.md): who may see a board that a team shares, how a computer keeps in step with it, and how work changes hands.
-19. [Rules and the Record](rules.md): what an organization requires, where that is held, and who accepted what.
-20. [Sandbox Proxy Identity](service-identity.md): the proxy to the model providers for agents that run elsewhere.
+16. [Languages](languages.md): how a text of the console is written, how it gets its Chinese, and how a language is added.
+17. [API and Transport](api-and-transport.md): what a request and an answer look like, how a client follows changes, and how a route is added.
+18. [Sign-in and Identity](auth-and-identity.md): the two servers of the program, who may use each, and what an account adds.
+19. [Boards of a Team](team-boards.md): who may see a board that a team shares, how a computer keeps in step with it, and how work changes hands.
+20. [Rules and the Record](rules.md): what an organization requires, where that is held, and who accepted what.
+21. [Sandbox Proxy Identity](service-identity.md): the proxy to the model providers for agents that run elsewhere.
 
 ## Keeping These Pages True
 
