@@ -196,4 +196,9 @@ export const answers = {
   'No start command is set for this workspace.': '这个工作区没有设置启动命令。',
   'The app\'s folder is missing in the working copy of this task.': '这个任务的工作副本中没有应用的文件夹。',
   'Wallfacer is shutting down.': 'Wallfacer 正在关闭。',
+  // Attached files
+  'An attachment has expired. Remove it and attach it again.': '有附件已过期，请移除后重新附加。',
+  'This file does not exist or was removed.': '这个文件不存在或已被移除。',
+  'The file could not be saved. Check the free disk space and try again.': '无法保存文件，请检查磁盘剩余空间后重试。',
+  'The file could not be read. See the server log.': '无法读取文件，请查看服务器日志。',
 };

@@ -2,7 +2,8 @@
 // clipboard, how the server keeps them, and where they are to be seen.
 import { request, withAuthToken } from '../api/client';
 import type { AttachedFile } from '../api/types';
-import { bytes } from '../lib/format';
+import { t } from '../i18n';
+import { bytes, sentences } from '../lib/format';
 import { inWorkspace } from '../stores/openWorkspace';
 import type { ListedFile } from '../ui/FileList.vue';
 
@@ -33,11 +34,11 @@ export async function keepFile(file: File, address = inWorkspace('/attachments')
  * cannot. The browser would report one that is too large as a lost connection.
  */
 export function fitting(files: File[], already: number): { fit: File[]; problem: string } {
-  if (already + files.length > MOST_FILES) return { fit: [], problem: `You can attach up to ${MOST_FILES} files.` };
+  if (already + files.length > MOST_FILES) return { fit: [], problem: t('You can attach up to {0} files.', MOST_FILES) };
   const large = files.filter((f) => f.size > MOST_BYTES);
   return {
     fit: files.filter((f) => f.size <= MOST_BYTES),
-    problem: large.map((f) => `“${f.name}” is ${bytes(f.size)}. The limit is ${bytes(MOST_BYTES)} per file.`).join(' '),
+    problem: sentences(...large.map((f) => t('“{0}” is {1}. The limit is {2} per file.', f.name, bytes(f.size), bytes(MOST_BYTES)))),
   };
 }
 

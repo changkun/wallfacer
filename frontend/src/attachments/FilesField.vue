@@ -4,6 +4,8 @@
 // sent later, with their IDs.
 import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue';
 import type { AttachedFile } from '../api/types';
+import { t } from '../i18n';
+import { sentences } from '../lib/format';
 import { useAction } from '../ui/action';
 import type { MenuItem } from '../ui/AppMenu.vue';
 import FileList, { type ListedFile } from '../ui/FileList.vue';
@@ -53,11 +55,11 @@ const adding = useAction(async () => {
     coming.value = coming.value.slice(1);
   }
   if (failures.length) throw failures[0];
-}, { failed: 'A file was not added.', inline: true });
+}, { failed: t('A file was not added.'), inline: true });
 
 function add(chosen: File[], folder = false) {
   const { fit, problem } = fitting(chosen, files.value.length + coming.value.length);
-  refused.value = [folder && 'A folder cannot be added. Add the files in it.', problem].filter(Boolean).join(' ');
+  refused.value = sentences(folder ? t('A folder cannot be added. Add the files in it.') : '', problem);
   if (!fit.length) return;
   coming.value = [...coming.value, ...fit.map((file) => ({ file, of: props.of }))];
   void adding.run(); // while it runs, it takes these too
@@ -74,7 +76,7 @@ watch(() => props.of, forget);
 
 // The field has one button for all that can be added.
 const FILES = 'files';
-const kinds = computed<MenuItem[]>(() => [{ id: FILES, label: 'Files…', icon: 'attach', title: 'You can also drop or paste them.' }, ...props.more]);
+const kinds = computed<MenuItem[]>(() => [{ id: FILES, label: t('Files…'), icon: 'attach', title: t('You can also drop or paste them.') }, ...props.more]);
 function attach(what: string) {
   if (what === FILES) chooser.value?.click();
   else emit('attach', what);
@@ -126,7 +128,7 @@ defineExpose({
   focus: () => field.value?.focus(),
   element: () => field.value?.element(),
   /** Why the text cannot be sent yet, or ''. */
-  problem: computed(() => (coming.value.length ? 'A file is still uploading.' : '')),
+  problem: computed(() => (coming.value.length ? t('A file is still uploading.') : '')),
 });
 </script>
 
