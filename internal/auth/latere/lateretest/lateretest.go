@@ -53,17 +53,31 @@ func Keys(t testing.TB) (*rsa.PrivateKey, *httptest.Server) {
 // service aud and signed with key. It ends at exp, which can be in the past.
 func Token(t testing.TB, key *rsa.PrivateKey, sub, aud string, exp time.Time) string {
 	t.Helper()
-	kidHash := sha256.Sum256(key.N.Bytes())
-	kid := base64.RawURLEncoding.EncodeToString(kidHash[:])[:8]
-	header, _ := json.Marshal(map[string]any{"alg": "RS256", "typ": "JWT", "kid": kid}, jsonopt.Write)
-	payload, _ := json.Marshal(map[string]any{
+	return signed(t, key, map[string]any{
 		"sub":            sub,
 		"iss":            "https://auth.latere.ai",
 		"aud":            aud,
 		"exp":            float64(exp.Unix()),
 		"iat":            float64(time.Now().Unix()),
 		"principal_type": "user",
-	}, jsonopt.Write)
+	})
+}
+
+// IDToken returns what the sign-in service at the address issuer says to the program client about
+// the person sub, for the sign-in that began with nonce.
+func IDToken(t testing.TB, key *rsa.PrivateKey, issuer, sub, client, nonce string) string {
+	t.Helper()
+	return signed(t, key, map[string]any{
+		"sub": sub, "iss": issuer, "aud": client, "nonce": nonce, "exp": time.Now().Add(time.Hour).Unix(), "iat": time.Now().Unix(),
+	})
+}
+
+func signed(t testing.TB, key *rsa.PrivateKey, claims map[string]any) string {
+	t.Helper()
+	kidHash := sha256.Sum256(key.N.Bytes())
+	kid := base64.RawURLEncoding.EncodeToString(kidHash[:])[:8]
+	header, _ := json.Marshal(map[string]any{"alg": "RS256", "typ": "JWT", "kid": kid}, jsonopt.Write)
+	payload, _ := json.Marshal(claims, jsonopt.Write)
 	in := base64.RawURLEncoding.EncodeToString(header) + "." + base64.RawURLEncoding.EncodeToString(payload)
 	digest := sha256.Sum256([]byte(in))
 	sig, err := rsa.SignPKCS1v15(rand.Reader, key, crypto.SHA256, digest[:])

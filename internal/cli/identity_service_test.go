@@ -61,11 +61,13 @@ func newIdentityService(t *testing.T) *identityService {
 				"expires_in": 60, "interval": 1,
 			})
 		case "/token":
-			access := "login-new"
+			answer := map[string]any{"access_token": "login-new", "refresh_token": "refresh-new", "token_type": "Bearer", "expires_in": 3600}
 			if form, err := url.ParseQuery(string(body)); err == nil && form.Get("grant_type") == "authorization_code" {
-				access = s.token(t, "issuer") // a browser session is read from the token
+				answer["access_token"] = s.token(t, "issuer") // a browser session is read from the token
+				// A test sends the nonce of the sign-in as its code, so nothing has to be kept here.
+				answer["id_token"] = lateretest.IDToken(t, s.key, s.URL, "u-1", form.Get("client_id"), form.Get("code"))
 			}
-			reply(w, map[string]any{"access_token": access, "refresh_token": "refresh-new", "token_type": "Bearer", "expires_in": 3600})
+			reply(w, answer)
 		case "/actor-tokens":
 			var ask struct {
 				Audience string `json:"audience"`

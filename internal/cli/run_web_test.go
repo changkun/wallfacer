@@ -235,7 +235,7 @@ func TestCommand_SignInReturnsToThePage(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		resp, _ = s.withCookies(t, "/callback?code=c-1&state="+url.QueryEscape(to.Query().Get("state")), resp.Cookies())
+		resp, _ = s.withCookies(t, "/callback?"+url.Values{"code": {to.Query().Get("nonce")}, "state": {to.Query().Get("state")}}.Encode(), resp.Cookies())
 		if got := resp.Header.Get("Location"); got != tt.want {
 			t.Errorf("signing in from %s ends at %q, want %q", tt.page, got, tt.want)
 		}
