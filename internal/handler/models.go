@@ -57,7 +57,7 @@ type accountProgram struct {
 // programsOf returns those of an account in the order in which one is taken.
 func programsOf(computer harness.Computer, a account.ID) []accountProgram {
 	var all []accountProgram
-	for _, c := range computer.Candidates(a, harness.Need{Works: true, Turns: true}) {
+	for _, c := range computer.Candidates(a, harness.Need{Works: true}) {
 		h, _ := harness.Lookup(c.Harness)
 		all = append(all, accountProgram{ID: c.Harness, Name: h.Program().Name, Ready: c.Missing == nil, Reads: !h.Can().Toolless})
 	}
@@ -74,14 +74,14 @@ type programToGet struct {
 	Page    string `json:"page,omitempty"`    // says how it is installed, for one without a command
 }
 
-// accountsOf returns every account in the order in which one is taken when nobody has chosen.
+// accountsOf returns every account in the order in which a person sees them.
 func accountsOf(computer harness.Computer) []accountModels {
 	var all []accountModels
 	for _, p := range harness.Providers() {
 		account := harness.Choice{Model: string(p.Account)}
 		a := accountModels{
 			Account: p.Account, Label: p.Label, Ready: true, Harnesses: p.Harnesses(),
-			Model: computer.Models[p.Account], Models: p.Models, Programs: programsOf(computer, p.Account),
+			Model: computer.Models[p.Account], Models: computer.ModelsOf(p), Programs: programsOf(computer, p.Account),
 		}
 		if computer.Elsewhere[p.Account] {
 			a.Models = nil
@@ -129,6 +129,8 @@ type accountTestRequest struct {
 	OpenAIAPIKey  *string    `json:"openai_api_key"`
 	OpenAIBaseURL *string    `json:"openai_base_url"`
 	CursorAPIKey  *string    `json:"cursor_api_key"`
+	LatereAPIKey  *string    `json:"latere_api_key"`
+	LatereBaseURL *string    `json:"latere_base_url"`
 }
 
 // accountTestResponse says whether an agent answered.
@@ -160,7 +162,7 @@ func (h *Handler) TestAccount(w http.ResponseWriter, r *http.Request) {
 		fail(w, r, failAccountUnknown, nil)
 		return
 	}
-	if !settingsURL(w, r, "base_url", req.BaseURL) || !settingsURL(w, r, "openai_base_url", req.OpenAIBaseURL) {
+	if !settingsURL(w, r, "base_url", req.BaseURL) || !settingsURL(w, r, "openai_base_url", req.OpenAIBaseURL) || !settingsURL(w, r, "latere_base_url", req.LatereBaseURL) {
 		return
 	}
 	minutes := 3
@@ -190,6 +192,8 @@ func (h *Handler) TestAccount(w http.ResponseWriter, r *http.Request) {
 	resp := accountTestResponse{Works: err == nil && check.Verdict == hooks.Passed, Answer: check.Answer, At: time.Now()}
 	var missing *harness.NotInstalledError
 	switch {
+	case errors.As(err, &missing) && missing.Program.Command == "":
+		resp.Answer = missing.Advice()
 	case errors.As(err, &missing):
 		resp.Answer = fmt.Sprintf("The command %s was not found. Install it, or set %s to its path, then try again.", missing.Program.Command, missing.Program.Setting)
 	case err != nil && (errors.Is(err, context.DeadlineExceeded) || ctx.Err() != nil):
@@ -226,6 +230,7 @@ func (h *Handler) settingsWith(req *accountTestRequest) (_ string, err error) {
 	return file.Name(), envconfig.Update(file.Name(), envconfig.Updates{
 		OAuthToken: unlessEmpty(req.OAuthToken), APIKey: unlessEmpty(req.APIKey), BaseURL: req.BaseURL,
 		OpenAIAPIKey: unlessEmpty(req.OpenAIAPIKey), OpenAIBaseURL: req.OpenAIBaseURL, CursorAPIKey: unlessEmpty(req.CursorAPIKey),
+		LatereAPIKey: unlessEmpty(req.LatereAPIKey), LatereBaseURL: req.LatereBaseURL,
 	})
 }
 

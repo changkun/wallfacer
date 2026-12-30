@@ -165,7 +165,7 @@ func spreadStale(place Place, impact func(*Tree) []string) Change {
 	for _, path := range slices.Compact(slices.Sorted(slices.Values(impact(tree)))) {
 		node, ok := tree.All[path]
 		if !ok || node.Value == nil || node.Value.Status == StatusArchived ||
-			StatusMachine.Validate(node.Value.Status, StatusStale) != nil {
+			StatusMachine.Check(node.Value.Status, StatusStale) != nil {
 			continue
 		}
 		f := File{Place: place, Path: path, Abs: place.File(path)}

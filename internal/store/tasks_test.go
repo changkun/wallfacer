@@ -459,12 +459,12 @@ func TestTaskMachine_InvalidTransitions(t *testing.T) {
 		{TaskStatusCancelled, TaskStatusInProgress},
 	}
 	for _, tc := range cases {
-		err := TaskMachine.Validate(tc.from, tc.to)
+		err := TaskMachine.Check(tc.from, tc.to)
 		if err == nil {
-			t.Errorf("TaskMachine.Validate(%q, %q) = nil, want error", tc.from, tc.to)
+			t.Errorf("TaskMachine.Check(%q, %q) = nil, want error", tc.from, tc.to)
 			continue
 		}
-		if !errors.Is(err, statemachine.ErrInvalidTransition) {
+		if !errors.Is(err, statemachine.ErrIllegalTransition) {
 			t.Errorf("error = %v, want wrapping ErrInvalidTransition", err)
 		}
 	}
@@ -478,7 +478,7 @@ func TestUpdateTaskStatus_RejectsInvalidTransition(t *testing.T) {
 	if err == nil {
 		t.Fatal("expected error for invalid transition backlog → done")
 	}
-	if !errors.Is(err, statemachine.ErrInvalidTransition) {
+	if !errors.Is(err, statemachine.ErrIllegalTransition) {
 		t.Errorf("error = %v, want ErrInvalidTransition", err)
 	}
 }

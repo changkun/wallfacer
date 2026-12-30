@@ -50,7 +50,7 @@ func taskRefusal(err error) *refusal {
 		return &refusal{failure: failTaskNotInTrash}
 	case errors.Is(err, store.ErrEditTask):
 		return &refusal{failure: failTaskNotInBacklog}
-	case errors.Is(err, statemachine.ErrInvalidTransition):
+	case errors.Is(err, statemachine.ErrIllegalTransition):
 		return &refusal{failure: failTaskStatus, cause: err}
 	default:
 		return &refusal{failure: failTaskNotSaved, cause: err}

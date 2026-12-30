@@ -32,7 +32,7 @@ dispatched_task_id: null
 # A Person Chooses a Model, and Wallfacer the Program
 
 An agent of Wallfacer is a model that is run by a program: Claude Code, Codex, Cursor, OpenCode,
-Pi, or Topos inside wallfacer itself. The code calls the program a *harness*. The console asked for
+Pi, or the [agent of Wallfacer itself](built-in-agent.md). The code calls the program a *harness*. The console asked for
 it in five places and showed it on every card, although nobody has a reason to care: a person
 wants a good result, at a price, on an account that they pay for. That is the model and the account.
 
@@ -67,7 +67,7 @@ One field in every place (`frontend/src/models/ModelField.vue`), with a list tha
 - **Auto** is no choice and the first row, with the model that it means now. Where somebody writes, the field is
   in the box of the text beside what sends it: the word **Auto**, or the logo of what was chosen.
 - **The newest models of an account** stand below the program that runs them now, which is the first one that is
-  ready: Claude Code, or Pi where that one takes its place.
+  ready: Claude Code, or Pi where that one takes its place. Below the agent of Wallfacer stands the name of the account.
 - **OpenCode and Pi** have a row each when they are on this computer. It opens a page with the default model of
   the program, where any `provider/model` can be typed.
 - **Older** has certain versions and the default model of each account. Any name can be typed there, so that a
@@ -85,7 +85,7 @@ its own has other models; then only its default is offered, and any name can be 
 
 ### Settings, Models
 
-The default model, and a row for each account: **Claude**, **OpenAI**, **Cursor** and **Other providers**. A press
+The default model, and a row for each account: **Latere**, **Claude**, **OpenAI**, **Cursor** and **Other providers**. A press
 on a row that is not ready shows the one thing that is missing. When that is the program, it has the command that installs it, to
 copy, or the page that says how.
 
@@ -98,8 +98,8 @@ A choice for tests is of its own, because a second model that looks at the work 
 `harness.Computer.For(choice, need)` answers it. `need` is what the work asks of the program: that it is known for work on
 code, that a conversation goes on, that it has no tools, that a small model will do.
 
-1. Each account has its programs in an order, the one of its maker first. For Claude these are Claude Code, Topos and Pi,
-   for OpenAI Codex and Pi, for the others OpenCode and Pi.
+1. Each account has its programs in an order, the one of its maker first. For Claude these are Claude Code, Pi and Topos,
+   for OpenAI Codex, Pi and Topos, for Latere Topos, for the others OpenCode and Pi.
 2. The first is taken that is on this computer, can use the account and can do what is needed.
 3. A harness that was chosen is taken whatever comes before it, and nothing takes its place when it is missing.
 4. Without one, a task or message for which somebody has *chosen* this model is refused, in the words of the settings. Without
@@ -110,9 +110,8 @@ would look ready and not be.
 
 **What a person can count on is the same with every program**, since they need not know which one it is. A task
 stops for them before it lands, can be tested, ends when it is cancelled, has its limits, its steps, its use and its summary.
-A run on Topos did none of this: its work was merged at once. It now takes turns like every other one. It still gets a task
-only when somebody has named it, because its agents have fewer tools than the
-programs: they cannot search the web, and have no MCP servers.
+Topos comes last where an account has several programs, and works on a task there only when it is named, because its agents
+have fewer tools: they cannot search the web, and have no MCP servers.
 
 **A session belongs to the program that began it.** So a task that waits stays on its program, also when the settings change
 meanwhile (`Computer.Stay`). It moves when somebody chooses another model for it, or when the program cannot be used any more.
@@ -176,6 +175,4 @@ was run with prepared answers. No test starts a real agent.
 ## Left out
 
 - Choosing by effort, speed or price in place of a model. It can come on top of this list.
-- **The models of the Latere platform** as an account. It is one more card and one more group, when the platform
-  offers them to a program that runs here.
 - Installing programs. The command is shown; what runs on a person's computer is theirs to start.

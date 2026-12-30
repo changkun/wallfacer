@@ -45,7 +45,7 @@ func readDoc(t *testing.T) string {
 func wantEdges() map[string]bool {
 	out := map[string]bool{}
 	for _, from := range ValidStatuses() {
-		for _, to := range StatusMachine.Allowed(from) {
+		for _, to := range NextStatuses(from) {
 			out[string(from)+" → "+string(to)] = true
 		}
 	}

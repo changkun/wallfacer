@@ -7,7 +7,6 @@ import (
 	"cmp"
 	"context"
 	"encoding/json/v2"
-	"errors"
 	"io"
 	"net/http"
 	"net/http/httptest"
@@ -22,11 +21,10 @@ import (
 	"github.com/google/uuid"
 
 	"latere.ai/x/wallfacer/internal/agents"
-	"latere.ai/x/wallfacer/internal/envconfig"
+	"latere.ai/x/wallfacer/internal/builtin/modeltest"
+	"latere.ai/x/wallfacer/internal/executor"
 	"latere.ai/x/wallfacer/internal/flow"
 	"latere.ai/x/wallfacer/internal/harness"
-	"latere.ai/x/wallfacer/internal/inprocess"
-	"latere.ai/x/wallfacer/internal/inprocess/modeltest"
 	"latere.ai/x/wallfacer/internal/pkg/jsonopt"
 	"latere.ai/x/wallfacer/internal/store"
 	"latere.ai/x/wallfacer/internal/testenv/testrepo"
@@ -42,101 +40,38 @@ func writeEnvFile(t *testing.T, lines string) string {
 	return path
 }
 
-// TestInProcessModel covers the runner-side derivation of a ModelConfig from
-// wallfacer's .env credential settings: a bare key selects Direct, a key plus a
-// base URL routes through Lux (passing the URL/key/model through), and the
-// absence of an env file or an Anthropic key is refused with
-// ErrNoModelCredential. No model is
-// called.
-func TestInProcessModel(t *testing.T) {
-	t.Parallel()
-	noCredential := map[string]func(t *testing.T) *Runner{
-		"no env file": func(*testing.T) *Runner { return &Runner{} },
-		"env without anthropic key": func(t *testing.T) *Runner {
-			return &Runner{envFile: writeEnvFile(t, "WALLFACER_MAX_AGENTS=2\n")}
-		},
-		"env file missing on disk": func(t *testing.T) *Runner {
-			return &Runner{envFile: filepath.Join(t.TempDir(), "absent.env")}
-		},
+// withBuiltIn returns a store and a runner that has the agent of Wallfacer and no other program.
+// It is a process of its own here too: the test binary, see TestMain.
+func withBuiltIn(t *testing.T, settings string, workspaces ...string) (*store.Store, *Runner) {
+	t.Helper()
+	s, r := setupRunnerWithCmd(t, workspaces, program("/no/such/agent"))
+	self, err := os.Executable()
+	if err != nil {
+		t.Fatal(err)
 	}
-	for name, newRunner := range noCredential {
-		t.Run(name+" is refused", func(t *testing.T) {
-			cfg, err := newRunner(t).inProcessModel("claude-sonnet-4-6")
-			if !errors.Is(err, inprocess.ErrNoModelCredential) {
-				t.Fatalf("err = %v, want ErrNoModelCredential", err)
-			}
-			if cfg != (inprocess.ModelConfig{}) {
-				t.Errorf("config = %+v, want zero alongside the refusal", cfg)
-			}
-		})
-	}
-
-	t.Run("bare key selects direct", func(t *testing.T) {
-		r := &Runner{envFile: writeEnvFile(t, "ANTHROPIC_API_KEY=sk-test\n")}
-		cfg := mustModelConfig(t, r)
-		want := inprocess.ModelConfig{
-			Mode:     inprocess.ModelModeDirect,
-			Provider: "anthropic",
-			Model:    "claude-sonnet-4-6",
-			APIKey:   "sk-test",
-		}
-		if cfg != want {
-			t.Errorf("config = %+v, want %+v", cfg, want)
-		}
+	r.envFile = writeEnvFile(t, "WALLFACER_HOST_CLAUDE_BINARY=/no/such/agent\n"+settings)
+	r.backend = executor.NewHostBackend(executor.HostBackendConfig{
+		AgentNice: -1, Sessions: t.TempDir(),
+		Binaries: harness.Binaries{harness.BuiltIn(): self, harness.Claude: "/no/such/agent"},
 	})
-
-	t.Run("key plus base url routes through lux at the gateway root", func(t *testing.T) {
-		// The .env carries the anthropic-wire URL the CLI
-		// dials; the model leg must reduce it to the gateway root the
-		// lux-native dialect lives under.
-		r := &Runner{envFile: writeEnvFile(t,
-			"ANTHROPIC_API_KEY=lux_test\nANTHROPIC_BASE_URL=https://lux.example.com/anthropic\n")}
-		cfg := mustModelConfig(t, r)
-		want := inprocess.ModelConfig{
-			Mode:     inprocess.ModelModeLux,
-			Provider: "anthropic",
-			Model:    "claude-sonnet-4-6",
-			BaseURL:  "https://lux.example.com",
-			APIKey:   "lux_test",
-		}
-		if cfg != want {
-			t.Errorf("config = %+v, want %+v", cfg, want)
-		}
-	})
-
-	t.Run("origin-shaped base url passes through unchanged", func(t *testing.T) {
-		r := &Runner{envFile: writeEnvFile(t,
-			"ANTHROPIC_API_KEY=lux_test\nANTHROPIC_BASE_URL=https://lux.example.com\n")}
-		if got := mustModelConfig(t, r).BaseURL; got != "https://lux.example.com" {
-			t.Errorf("BaseURL = %q, want origin unchanged", got)
-		}
-	})
-
-	// A gateway served under a base path, as Latere's Lux core is under
-	// /v1/models, keeps that path: only the /anthropic door is dropped, so the
-	// lux-native dialect is dialed at <root>/lux/v1/generate and not at the
-	// host's root, where nothing answers it.
-	t.Run("base path survives and only the anthropic door is dropped", func(t *testing.T) {
-		for in, want := range map[string]string{
-			"https://api.example.com/v1/models/anthropic":  "https://api.example.com/v1/models",
-			"https://api.example.com/v1/models/anthropic/": "https://api.example.com/v1/models",
-			"https://api.example.com/v1/models":            "https://api.example.com/v1/models",
-			"https://api.example.com/v1/models/":           "https://api.example.com/v1/models",
-		} {
-			r := &Runner{envFile: writeEnvFile(t, "ANTHROPIC_API_KEY=lux_test\nANTHROPIC_BASE_URL="+in+"\n")}
-			if got := mustModelConfig(t, r).BaseURL; got != want {
-				t.Errorf("ANTHROPIC_BASE_URL=%s: BaseURL = %q, want %q", in, got, want)
-			}
-		}
-	})
+	return s, r
 }
 
-// inProcess returns a store and a runner for tasks whose agents run in this process, with the
-// workflow "pair" of two. For the agents that do not, there is the program that cmd stands for.
-func inProcess(t *testing.T, cmd agentCmd, repo string) (*store.Store, *Runner) {
+// asOwnProgram has the agent of Wallfacer chosen wherever nobody names a program, as on a computer
+// where none is installed. No other test runs meanwhile, so t cannot be parallel.
+func asOwnProgram(t *testing.T) {
 	t.Helper()
-	s, r := setupRunnerWithCmd(t, []string{repo}, cmd)
-	r.envFile = writeEnvFile(t, "ANTHROPIC_API_KEY=test-key\nANTHROPIC_BASE_URL="+modeltest.ServeModel(t)+"\n")
+	t.Setenv("WALLFACER_OWN_PROGRAM", "1") // which fails in a parallel test
+	self, err := os.Executable()
+	if err != nil {
+		t.Fatal(err)
+	}
+	harness.IAm(self)
+	t.Cleanup(func() { harness.IAm("") })
+}
+
+// pair gives a runner the workflow "pair" of two agents.
+func pair(r *Runner) {
 	r.agents = catalogOf(agents.NewRegistry(
 		agents.Implementation,
 		agents.Role{Slug: "ag-planner", Title: "Planner", PromptTmpl: "you plan", Capabilities: []string{agents.CapWorkspaceRead}},
@@ -146,26 +81,28 @@ func inProcess(t *testing.T, cmd agentCmd, repo string) (*store.Store, *Runner) 
 		Slug: "pair", Name: "Pair",
 		Steps: []flow.Step{{AgentSlug: "ag-planner"}, {AgentSlug: "ag-builder"}},
 	})
-	return s, r
 }
 
-// TestRun_InProcess checks that the work of agents in this process is a task like every other
-// one: it waits for its person, goes on with what they say, shows its steps and what it has
-// used, and lands when they accept it.
-func TestRun_InProcess(t *testing.T) {
-	t.Parallel()
+// TestRun_BuiltIn checks that the work of the agent of Wallfacer is a task like every other one: it
+// waits for its person, goes on with what they say, shows its steps and what it has used, and lands
+// when they accept it.
+func TestRun_BuiltIn(t *testing.T) {
+	asOwnProgram(t)
 	for name, tc := range map[string]struct {
 		opts   store.TaskCreateOptions
 		agents []string
-		starts string // the first line that an agent is told, which the model echoes
+		uses   []string // what the first agent does with its tools
 	}{
-		"one agent": {store.TaskCreateOptions{Sandbox: harness.Topos}, []string{"impl"}, "first > one.txt"},
-		"two":       {store.TaskCreateOptions{Sandbox: harness.Topos, FlowID: "pair"}, []string{"ag-planner", "ag-builder"}, "you plan"},
+		"one agent": {store.TaskCreateOptions{Sandbox: harness.Topos}, []string{"impl"}, []string{"tool_start Bash echo first > one.txt", "tool_end"}},
+		// One that only reads has no commands, and learns that when it asks for one.
+		"two": {store.TaskCreateOptions{Sandbox: harness.Topos, FlowID: "pair"}, []string{"ag-planner", "ag-builder"}, []string{"tool_end"}},
 	} {
 		t.Run(name, func(t *testing.T) {
-			t.Parallel()
 			repo := NewRepo(t)
-			s, r := inProcess(t, fakeCmdScript(t, "", 1), repo) // a program would fail
+			model := modeltest.Serve(t)
+			model.Answer = modeltest.Echo
+			s, r := withBuiltIn(t, "ANTHROPIC_API_KEY=test-key\nANTHROPIC_BASE_URL="+model.URL+"\n", repo)
+			pair(r)
 			opts := tc.opts
 			opts.Prompt = "first > one.txt"
 			task, err := s.CreateTaskWithOptions(t.Context(), opts)
@@ -194,10 +131,10 @@ func TestRun_InProcess(t *testing.T) {
 			if _, err := os.Stat(filepath.Join(repo, "one.txt")); err == nil {
 				t.Error("the work is in the repository before anybody has accepted it")
 			}
-			// Every agent asks the model twice: 10 and 20 tokens in, 5 and 3 out. The total can
-			// already have the summary of the task, which is written in the background.
+			// Every agent asks the model twice. The total can already have the summary of the task,
+			// which is written in the background.
 			used := got.UsageBreakdown[store.SandboxActivityImplementation]
-			if each := len(worked); used.InputTokens != 30*each || used.OutputTokens != 8*each {
+			if each := len(worked); used.InputTokens != 20*each || used.OutputTokens != 10*each {
 				t.Errorf("use = %+v, want that of %d turns", used, each)
 			}
 			written, err := s.TurnEvents(t.Context(), task.ID, 1)
@@ -207,17 +144,13 @@ func TestRun_InProcess(t *testing.T) {
 			var steps []string
 			for e := range harness.ReadEvents(written) {
 				step := string(e.Kind)
-				if e.Tool != nil {
+				if e.Kind == harness.KindToolCallStart {
 					command, _, _ := strings.Cut(e.Tool.On(), "\n") // the model echoes the whole prompt
 					step += " " + e.Tool.Name + " " + command
-					if !strings.Contains(e.Tool.On(), "WALLFACER_TASK_DIR="+string(r.folderOf(task.ID))) {
-						t.Errorf("the agent is not told where its folder is: %s", e.Tool.On())
-					}
 				}
 				steps = append(steps, step)
 			}
-			command := "Bash echo " + tc.starts
-			want := []string{"system_init", "used", "assistant", "tool_start " + command, "tool_end " + command, "used", "assistant", "result"}
+			want := slices.Concat([]string{"system_init", "used"}, tc.uses, []string{"used", "assistant", "result"})
 			if !slices.Equal(steps, want) {
 				t.Errorf("steps = %q, want %q", steps, want)
 			}
@@ -246,12 +179,12 @@ func TestRun_InProcess(t *testing.T) {
 	}
 }
 
-// TestRun_NothingToRunOn covers tasks whose agent cannot start: one in the server without a
-// model credential, for one agent and for two, and one whose program is not on this
-// computer. No agent runs: the task fails with a sentence that says what to do, the error
+// TestRun_NothingToRunOn covers tasks whose agent cannot start: the agent of Wallfacer without a
+// key, for one agent and for two, and one whose program is not on this computer. No agent runs: the task fails with a sentence that says what to do, the error
 // event keeps the cause in its own field, and the workspace repository is untouched.
 func TestRun_NothingToRunOn(t *testing.T) {
 	t.Parallel()
+	const noKey = "The agent of Wallfacer needs an API key: add one in Settings › Models."
 
 	cases := []struct {
 		name     string
@@ -260,17 +193,17 @@ func TestRun_NothingToRunOn(t *testing.T) {
 		sentence string
 		detail   string
 	}{
-		{"native run", store.TaskCreateOptions{Prompt: "native change > refused-marker.txt", Sandbox: harness.Topos},
-			store.FailureCategoryModelCredential, harness.ToposCredentialRequired, inprocess.ErrNoModelCredential.Error()},
+		{"the agent of Wallfacer", store.TaskCreateOptions{Prompt: "a change > refused-marker.txt", Sandbox: harness.Topos},
+			store.FailureCategoryModelCredential, noKey, ""},
 		{"two agents", store.TaskCreateOptions{Prompt: "a change > refused-marker.txt", FlowID: "pair", Sandbox: harness.Topos},
-			store.FailureCategoryModelCredential, harness.ToposCredentialRequired, inprocess.ErrNoModelCredential.Error()},
+			store.FailureCategoryModelCredential, noKey, ""},
 		{"program not on this computer", store.TaskCreateOptions{Prompt: "change > refused-marker.txt", Sandbox: harness.Claude},
 			store.FailureCategoryUnknown, "Claude Code is not at /no/such/agent, which WALLFACER_HOST_CLAUDE_BINARY names.", "there is no program at /no/such/agent"},
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
 			repo := NewRepo(t)
-			s, r := setupRunnerWithCmd(t, []string{repo}, program("/no/such/agent"))
+			s, r := withBuiltIn(t, "WALLFACER_MAX_PARALLEL=1\n", repo)
 			r.agents = catalogOf(agents.NewRegistry(
 				agents.Implementation,
 				agents.Role{Slug: "ag-planner", Title: "Planner", PromptTmpl: "you plan"},
@@ -344,45 +277,17 @@ func TestRun_NothingToRunOn(t *testing.T) {
 	}
 }
 
-func mustModelConfig(t *testing.T, r *Runner) inprocess.ModelConfig {
-	t.Helper()
-	cfg, err := r.inProcessModel("claude-sonnet-4-6")
-	if err != nil {
-		t.Fatal(err)
-	}
-	return cfg
-}
-
-func TestInProcessModelRejectsUnavailableSecret(t *testing.T) {
-	t.Parallel()
-	path := writeEnvFile(t, "WALLFACER_SECRET_STORE=keyring\nWALLFACER_SECRET_BUNDLE=invalid\n")
-	r := &Runner{envFile: path}
-	if _, err := r.inProcessModel("claude-sonnet-4-6"); !errors.Is(err, envconfig.ErrSecretStore) {
-		t.Fatalf("err = %v, want ErrSecretStore", err)
-	}
-}
-
-// catalogOf holds a registry a test assembled; it has no folder to reload.
-func catalogOf[T any](reg *T) *catalog[T] {
-	c := &catalog[T]{}
-	c.current.Store(reg)
-	return c
-}
-
-// withFlows returns the flows that ship with the program and f.
-func withFlows(f flow.Flow) *catalog[flow.Registry] {
-	return catalogOf(flow.NewRegistry(append(flow.NewBuiltinRegistry().List(), f)...))
-}
-
-// TestRun_StopAgentsInProcess checks that agents that run in this process end
-// with their task: the call to the model is given up when the task is
-// cancelled, and nothing is committed.
-func TestRun_StopAgentsInProcess(t *testing.T) {
+// TestRun_StopBuiltIn checks that the agent of Wallfacer ends with its task, also in the middle
+// of a question to the model.
+func TestRun_StopBuiltIn(t *testing.T) {
 	t.Parallel()
 	asked, gaveUp := make(chan struct{}, 8), make(chan struct{})
 	over := make(chan struct{})
 	var once sync.Once
 	srv := httptest.NewServer(http.HandlerFunc(func(_ http.ResponseWriter, req *http.Request) {
+		if req.Method == http.MethodGet { // whether the address has several makers
+			return
+		}
 		_, _ = io.Copy(io.Discard, req.Body) // the server sees a client leave once it has read the request
 		asked <- struct{}{}
 		select {
@@ -395,8 +300,7 @@ func TestRun_StopAgentsInProcess(t *testing.T) {
 	t.Cleanup(func() { close(over) })
 
 	repo := NewRepo(t)
-	s, r := setupRunnerWithCmd(t, []string{repo}, program("echo"))
-	r.envFile = writeEnvFile(t, "ANTHROPIC_API_KEY=test-key\nANTHROPIC_BASE_URL="+srv.URL+"\n")
+	s, r := withBuiltIn(t, "ANTHROPIC_API_KEY=test-key\nANTHROPIC_BASE_URL="+srv.URL+"\n", repo)
 	task := newToposPinnedTask(t, s, "go")
 	if err := s.UpdateTaskStatus(t.Context(), task.ID, store.TaskStatusInProgress); err != nil {
 		t.Fatal(err)
@@ -420,4 +324,98 @@ func TestRun_StopAgentsInProcess(t *testing.T) {
 	if got, err := s.GetTask(t.Context(), task.ID); err != nil || got.Status != store.TaskStatusCancelled {
 		t.Errorf("status = %v, %v, want cancelled", got.Status, err)
 	}
+}
+
+// newToposPinnedTask creates a task for the agent of Wallfacer.
+func newToposPinnedTask(t *testing.T, s *store.Store, prompt string) *store.Task {
+	t.Helper()
+	task, err := s.CreateTaskWithOptions(context.Background(), store.TaskCreateOptions{
+		Prompt:  prompt,
+		Sandbox: harness.Topos,
+	})
+	if err != nil {
+		t.Fatalf("CreateTask: %v", err)
+	}
+	return task
+}
+
+// saveTurn gives a summary one turn of agent activity to summarize.
+func saveTurn(t *testing.T, s *store.Store, task *store.Task) {
+	t.Helper()
+	did := store.TurnOutput{Events: []byte(`{"kind":"assistant","text":"Starting work"}` + "\n")}
+	if err := s.SaveTurnOutput(task.ID, 1, did); err != nil {
+		t.Fatal(err)
+	}
+}
+
+// TestGenerateTitle_ToposPinnedTask checks that a task for the agent of Wallfacer gets its title
+// from there too, by the model for little work.
+func TestGenerateTitle_ToposPinnedTask(t *testing.T) {
+	asOwnProgram(t)
+	model := modeltest.Serve(t, `"Health Endpoint"`)
+	s, r := withBuiltIn(t, "ANTHROPIC_API_KEY=k\nWALLFACER_SMALL_MODEL=title-model\nANTHROPIC_BASE_URL="+model.URL+"\n")
+	task := newToposPinnedTask(t, s, "add a health endpoint")
+
+	r.GenerateTitle(task.ID, task.Prompt)
+
+	updated, err := s.GetTask(context.Background(), task.ID)
+	if err != nil {
+		t.Fatalf("GetTask: %v", err)
+	}
+	if updated.Title != "Health Endpoint" {
+		t.Fatalf("title = %q, want the reply of the model, %q", updated.Title, "Health Endpoint")
+	}
+	if got := model.Asked(); len(got) != 1 || got[0].Body["model"] != "title-model" {
+		t.Errorf("the models were asked %v, want one question to the model for titles", got)
+	}
+}
+
+// TestAnswer_BuiltIn checks that an agent that only answers a prompt is offered no tool.
+func TestAnswer_BuiltIn(t *testing.T) {
+	asOwnProgram(t)
+	model := modeltest.Serve(t, "fine")
+	_, r := withBuiltIn(t, "WALLFACER_MODEL=topos:opus\nANTHROPIC_API_KEY=k\nANTHROPIC_BASE_URL="+model.URL+"\n")
+	if got, err := r.Answer(t.Context(), AnswerTurn{Job: Job{Book: func(store.TurnUsageRecord) {}}, Activity: store.SandboxActivityNote, Prompt: "what they said"}); err != nil || got != "fine" {
+		t.Fatalf("answer = %q, %v", got, err)
+	}
+	got := model.Asked()
+	if len(got) != 1 || !strings.Contains(got[0].Text(), "what they said") {
+		t.Fatalf("the model was asked %v", got)
+	}
+	if tools, offered := got[0].Body["tools"]; offered {
+		t.Errorf("the agent is offered %v", tools)
+	}
+}
+
+// TestGenerateOversight_ToposPinnedTask checks the same of the summary of its work.
+func TestGenerateOversight_ToposPinnedTask(t *testing.T) {
+	asOwnProgram(t)
+	model := modeltest.Serve(t, `{"phases":[{"timestamp":"2024-01-15T10:00:00Z","title":"Explored codebase","summary":"Read key files"}]}`)
+	s, r := withBuiltIn(t, "ANTHROPIC_API_KEY=k\nANTHROPIC_BASE_URL="+model.URL+"\n")
+	task := newToposPinnedTask(t, s, "add a health endpoint")
+	saveTurn(t, s, task)
+
+	r.GenerateOversight(task.ID)
+	oversight, err := s.GetOversight(task.ID)
+	if err != nil {
+		t.Fatalf("GetOversight: %v", err)
+	}
+	if oversight.Status != store.OversightStatusReady {
+		t.Fatalf("oversight status = %q (error: %s), want ready", oversight.Status, oversight.Error)
+	}
+	if len(oversight.Phases) != 1 || oversight.Phases[0].Title != "Explored codebase" {
+		t.Errorf("oversight phases = %+v, want the one that the model has named", oversight.Phases)
+	}
+}
+
+// catalogOf holds a registry a test assembled; it has no folder to reload.
+func catalogOf[T any](reg *T) *catalog[T] {
+	c := &catalog[T]{}
+	c.current.Store(reg)
+	return c
+}
+
+// withFlows returns the flows that ship with the program and f.
+func withFlows(f flow.Flow) *catalog[flow.Registry] {
+	return catalogOf(flow.NewRegistry(append(flow.NewBuiltinRegistry().List(), f)...))
 }

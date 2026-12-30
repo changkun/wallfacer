@@ -14,6 +14,7 @@ import (
 	"testing"
 
 	"latere.ai/x/wallfacer/internal/account"
+	"latere.ai/x/wallfacer/internal/builtin/modeltest"
 	"latere.ai/x/wallfacer/internal/harness"
 	"latere.ai/x/wallfacer/internal/hooks"
 	"latere.ai/x/wallfacer/internal/runner"
@@ -60,18 +61,21 @@ func TestModels_WhatCanBeChosen(t *testing.T) {
 	t.Parallel()
 	a := newAPI(t)
 	a.r.On = harness.Computer{
-		Binaries: runnertest.Programs(harness.Claude, harness.Codex),
+		Binaries: runnertest.Programs(harness.Claude, harness.Codex, harness.Topos),
 		Models:   map[account.ID]string{account.Claude: "opus"},
 	}
 	got, standard := a.accounts(t)
-	if len(got) != 4 || standard != "claude" {
-		t.Fatalf("%d accounts with the default %q, want four with claude", len(got), standard)
+	if len(got) != 5 || standard != "claude" {
+		t.Fatalf("%d accounts with the default %q, want five with claude", len(got), standard)
 	}
 	if c := got["claude"]; !c.Ready || c.Missing != "" || c.Model != "opus" || len(c.Models) == 0 || c.Reads {
 		t.Errorf("claude = %+v", c)
 	}
 	if o := got["openai"]; o.Ready || o.Missing != "OpenAI is not connected. Sign in or add an API key in Settings › Models." || o.Install.Name != "" {
 		t.Errorf("openai = %+v, want that it is not connected", o)
+	}
+	if l := got["latere"]; l.Ready || l.Missing != "Latere is not connected. Add an API key in Settings › Models." || len(l.Models) != 0 {
+		t.Errorf("latere = %+v, want that it needs a key", l)
 	}
 	if o := got["others"]; o.Ready || !strings.Contains(o.Missing, "OpenCode is not on this computer") || o.Install.Page != "https://opencode.ai/docs/" {
 		t.Errorf("others = %+v, want what is to be installed", o)
@@ -81,6 +85,10 @@ func TestModels_WhatCanBeChosen(t *testing.T) {
 		t.Errorf("cursor = %+v, want that a setting is wrong, and nothing that installs it", got["cursor"])
 	}
 	a.r.On.Keys = map[account.ID]bool{account.OpenAI: true}
+	if got, _ := a.accounts(t); !got["openai"].Ready || got["openai"].Reads {
+		t.Errorf("openai = %+v, want it ready, with one agent that can do without tools", got["openai"])
+	}
+	a.r.On.Binaries[harness.Topos] = "/nowhere/wallfacer"
 	if got, _ := a.accounts(t); !got["openai"].Ready || !got["openai"].Reads {
 		t.Errorf("openai = %+v, want it ready, with agents that can always read", got["openai"])
 	}
@@ -91,7 +99,7 @@ func TestModels_WhichProgramsRunThem(t *testing.T) {
 	t.Parallel()
 	a := newAPI(t)
 	a.r.On = harness.Computer{
-		Binaries: runnertest.Programs(harness.Codex, harness.OpenCode, harness.Pi),
+		Binaries: runnertest.Programs(harness.Codex, harness.OpenCode, harness.Pi, harness.Topos),
 		Keys:     map[account.ID]bool{account.Claude: true},
 	}
 	a.r.On.Binaries[harness.Claude], a.r.On.Binaries[harness.Cursor] = "/nowhere/claude", "/nowhere/agent"
@@ -99,6 +107,7 @@ func TestModels_WhichProgramsRunThem(t *testing.T) {
 	for of, want := range map[string][]shownProgram{
 		"claude": {{"claude", "Claude Code", false, false}, {"pi", "Pi", true, false}},
 		"openai": {{"codex", "Codex", false, true}, {"pi", "Pi", false, false}}, // both without a key
+		"latere": {{"topos", "Topos", false, false}},
 		"cursor": {{"cursor", "Cursor CLI", false, true}},
 		"others": {{"opencode", "OpenCode", true, true}, {"pi", "Pi", true, false}},
 	} {
@@ -117,6 +126,24 @@ func TestModels_OfAnAddressOfOnesOwn(t *testing.T) {
 		if got, _ := a.accounts(t); len(got["claude"].Models) > 0 == elsewhere || len(got["openai"].Models) == 0 {
 			t.Errorf("at an address of one's own %v: claude has %d models and openai %d", elsewhere, len(got["claude"].Models), len(got["openai"].Models))
 		}
+	}
+}
+
+// The address of Latere says itself which models there are for a key.
+func TestModels_OfLatere(t *testing.T) {
+	t.Parallel()
+	a := newAPI(t)
+	a.r.On = harness.Computer{Binaries: runnertest.Programs(harness.Topos), Keys: map[account.ID]bool{account.Latere: true}}
+	latere := modeltest.Serve(t)
+	latere.Many = true
+	must(t, os.WriteFile(a.env, []byte("LATERE_API_KEY=key\nLATERE_BASE_URL="+latere.URL+"\n"), 0o600))
+	got, standard := a.accounts(t)
+	models := got["latere"].Models
+	if standard != "latere" || !got["latere"].Ready || len(models) == 0 || models[0].ID != "latere/anthropic/claude-opus-5.6" || models[0].Label != "Opus 5.6" || models[0].Older {
+		t.Fatalf("the default is %q and latere = %+v, want its models with the newest Opus first", standard, got["latere"])
+	}
+	if last := models[len(models)-1]; !last.Older {
+		t.Errorf("the last one is %+v, want it among the older ones", last)
 	}
 }
 

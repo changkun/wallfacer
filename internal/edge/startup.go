@@ -325,6 +325,7 @@ func newRunner(configDir, envFile string, env envconfig.Config, wsMgr *workspace
 		WorktreesDir:     worktreesDir,
 		TmpDir:           tmpDir,
 		RunningDir:       agentsIn(configDir),
+		SessionsDir:      filepath.Join(configDir, backup.SessionsName),
 		AgentsDir:        agents.Dir(configDir),
 		FlowsDir:         flow.Dir(configDir),
 		Binaries:         env.Binaries,

@@ -369,7 +369,7 @@ func (s *Store) GoOnFromHooks(_ context.Context, id uuid.UUID) (at hooks.Moment,
 // they have failed counts from here.
 func (s *Store) CheckAgain(_ context.Context, id uuid.UUID) error {
 	return s.setStatus(id, func(t *Task) error {
-		if err := TaskMachine.Validate(t.Status, TaskStatusInProgress); err != nil {
+		if err := TaskMachine.Check(t.Status, TaskStatusInProgress); err != nil {
 			return err
 		}
 		t.HookRounds, t.HeldHooks = 0, nil

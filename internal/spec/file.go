@@ -70,7 +70,7 @@ func (f File) SetStatus(ctx context.Context, to Status, from ...Status) error {
 	if err != nil {
 		return err
 	}
-	if !StatusMachine.CanTransition(s.Status, to) || (len(from) > 0 && !slices.Contains(from, s.Status)) {
+	if !StatusMachine.Can(s.Status, to) || (len(from) > 0 && !slices.Contains(from, s.Status)) {
 		return &StatusError{f.Path, s.Status, to}
 	}
 	return f.change(ctx, "mark "+string(to), f.with(map[string]any{"status": string(to)}))
@@ -83,7 +83,7 @@ func (f File) Validate(ctx context.Context, others []Place) error {
 	if err != nil {
 		return err
 	}
-	if StatusMachine.CanTransition(s.Status, StatusValidated) {
+	if StatusMachine.Can(s.Status, StatusValidated) {
 		if err := f.checkDependencies(others, s); err != nil {
 			return err
 		}

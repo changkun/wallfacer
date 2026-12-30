@@ -218,7 +218,7 @@ func (line claudeLine) ended() *ToolCall {
 	if line.Status == "failed" {
 		call.Error = cmp.Or(line.Summary, "failed")
 	} else {
-		call.Output = answered(line.Summary)
+		call.Output = Shorten(line.Summary)
 	}
 	return call
 }
@@ -241,7 +241,7 @@ func claudeMessage(about Event, content jsontext.Value) []Event {
 			if block.IsError {
 				e.Tool.Error = cmp.Or(claudeText(block.Content), "failed")
 			} else {
-				e.Tool.Output = answered(claudeText(block.Content))
+				e.Tool.Output = Shorten(claudeText(block.Content))
 			}
 		default:
 			continue
@@ -304,7 +304,7 @@ func (line claudeLine) used() *Usage {
 	if line.SinceLast != nil {
 		var all Usage
 		for _, u := range line.SinceLast {
-			all = all.plus(Usage{
+			all = all.Plus(Usage{
 				InputTokens: u.InputTokens, OutputTokens: u.OutputTokens, ThinkingTokens: u.ThinkingTokens,
 				CacheReadTokens: u.CacheReadInputTokens, CacheCreationTokens: u.CacheCreationInputTokens, CostUSD: u.CostUSD,
 			})
@@ -316,7 +316,7 @@ func (line claudeLine) used() *Usage {
 	}
 	used := Usage{CostUSD: line.TotalCostUSD}
 	if line.Usage != nil {
-		used = used.plus(line.Usage.usage())
+		used = used.Plus(line.Usage.usage())
 	}
 	return &used
 }

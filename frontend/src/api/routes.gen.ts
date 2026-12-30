@@ -799,6 +799,8 @@ export interface Routes {
       openai_api_key?: string | null;
       openai_base_url?: string | null;
       cursor_api_key?: string | null;
+      latere_api_key?: string | null;
+      latere_base_url?: string | null;
       model?: string | null;
       review_model?: string | null;
       small_model?: string | null;
@@ -829,6 +831,8 @@ export interface Routes {
       openai_api_key?: string | null;
       openai_base_url?: string | null;
       cursor_api_key?: string | null;
+      latere_api_key?: string | null;
+      latere_base_url?: string | null;
     };
     answer: AccountTestResponse;
   };

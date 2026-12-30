@@ -16,15 +16,15 @@ type ID string
 
 // The accounts. Others stands for the providers that only a program knows which has many.
 const (
+	Latere ID = "latere"
 	Claude ID = "claude"
 	OpenAI ID = "openai"
 	Cursor ID = "cursor"
 	Others ID = "others"
 )
 
-// All returns the accounts in the order in which one is taken when a person has not chosen
-// any.
-func All() []ID { return []ID{Claude, OpenAI, Cursor, Others} }
+// All returns the accounts in the order in which a person sees them.
+func All() []ID { return []ID{Latere, Claude, OpenAI, Cursor, Others} }
 
 // IsKnown reports whether this version of wallfacer has the account.
 func (a ID) IsKnown() bool { return slices.Contains(All(), a) }

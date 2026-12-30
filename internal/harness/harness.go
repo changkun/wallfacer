@@ -23,10 +23,7 @@ const (
 	OpenCode ID = "opencode"
 	Pi       ID = "pi"
 
-	// Topos is the native, in-process latere.ai harness. Unlike the Tier-A
-	// CLI harnesses it does not shell out to a subprocess; the runner drives
-	// it in-process through internal/inprocess. Launch therefore returns an error — see
-	// topos.go — and callers must route Topos through the in-process seam.
+	// Topos is the agent that is a part of Wallfacer, see [BuiltIn].
 	Topos ID = "topos"
 )
 
@@ -52,7 +49,7 @@ type Harness interface {
 // Program is the command-line program of a harness.
 type Program struct {
 	Name    string // as its maker calls it
-	Command string // looked for in PATH; empty when the harness is a part of this server
+	Command string // looked for in PATH; empty when the harness is a part of Wallfacer
 	Setting string // the variable that names another place for it
 	Install string // the command that installs it, or else
 	Page    string // the page that says how it is installed
@@ -101,6 +98,7 @@ type Request struct {
 	Model      string     // harness-specific format (e.g. "sonnet" vs "openai/gpt-5")
 	Address    string     // of the API, for a program that reads it from no variable; empty for that of its provider
 	SessionID  string     // empty ⇒ new session; non-empty ⇒ resume
+	Sessions   string     // the folder of the sessions, for a program that has none of its own
 	Fork       bool       // go on in a copy of the session, which stays as it is; see [Abilities]
 	Permission Permission // None | ReadOnly | Edit | Full
 	// NoHelpers keeps the agent from starting agents of the program's own, which work in the same

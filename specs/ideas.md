@@ -238,17 +238,6 @@ git show <commit>^:<path>
 **Decision.** A plan of October 2026 was to run every agent on Topos and to remove the other programs and the fleets made by users. It was dropped: people use the accounts they pay for, and a Claude subscription works in Claude Code only. [Models, not programs](shared/models-not-programs.md) hides the program instead. One test of the plan is worth keeping for each new part: does Wallfacer hold a second copy of something that the platform or the program already owns?
 *From* `shared/platform-native.md`, `shared/topos-native-harness.md`
 
-### Move to the rebuilt Topos
-**Open.** Wallfacer uses Topos v0.7.0. The rebuilt library was read at v0.10.1 on 2026-10-02; check each point again.
-
-- It gives sessions that survive a restart, a change of model within a session, tokens and cost of each request, approvals, a tool to fetch web pages, and the same events locally and hosted.
-- Only the agent inside the server (`internal/inprocess`) uses the old interface.
-- There is no package for embedding. Wallfacer has to put together the session store, the model connection, the tools and the runner.
-- Its checkpoints commit each turn to private refs in the user's repository. Keep them off until something reads them.
-- It has about one release a day and promises no stability. Only one package may import it, and each new version is a reviewed change.
-
-*From* `shared/topos-native-harness.md`, `local/topos-runtime-integration.md`
-
 ### Sign-ins under the names of other programs
 **Open.** `internal/oauth/provider.go` signs in at Claude and OpenAI with client ids that are registered for other programs. That was thought acceptable while the credential goes only to the provider's own program. Whether Wallfacer needs registrations of its own was not settled with either provider. Settle it before such a credential feeds another program.
 *From* `shared/platform-native.md`

@@ -50,6 +50,7 @@ type Handler struct {
 
 	signIns *programlogin.Desk
 	checks  accountChecks
+	offers  offers
 
 	// pageTickets are the addresses under which pages can be read.
 	pageTickets pageTickets

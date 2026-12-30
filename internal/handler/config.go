@@ -49,6 +49,7 @@ func (h *Handler) serverSettings() configResponse {
 	computer := h.runner.Computer()
 	resp.Model = computer.Standard()
 	cfg, err := envconfig.Parse(h.envFile)
+	computer.Offers = h.offered(cfg)
 	resp.Models = accountsOf(computer)
 	for i, a := range resp.Models {
 		resp.Models[i].Checked = h.checks.find(a.Account, h.accessTo(a.Account, cfg))

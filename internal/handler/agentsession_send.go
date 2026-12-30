@@ -132,7 +132,7 @@ func (b *Board) answersOn(message agentsession.Outgoing) (harness.Pick, *refusal
 		return harness.Pick{}, nil
 	}
 	chosen := message.Choice
-	on, err := b.runner.Computer(b.Folders()...).For(chosen, harness.Need{Works: true, Turns: true})
+	on, err := b.runner.Computer(b.Folders()...).For(chosen, harness.Need{Works: true})
 	if err != nil && !chosen.IsZero() {
 		return on, &refusal{failure: failChatModel, cause: err}
 	}

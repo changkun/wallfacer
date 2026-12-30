@@ -84,6 +84,7 @@ Specs that serve both tracks. These define interfaces and behaviors that local p
 | [task-hooks.md](shared/task-hooks.md) | Drafted | Both | The agent of a task tests its own work and shows how each requirement was checked. At four moments Wallfacer runs the commands and instructions that the person has set, with Review as a ready one, in place of the test agent, the check before landing and the preparation of a preview. Unbuilt; two questions are open. |
 | [automation.md](shared/automation.md) | Complete | Both | A switch only for a decision that a person hands over: tasks from issues and errors, start, merge, fix and release. What has no alternative happens without one. |
 | [website-demo.md](shared/website-demo.md) | Drafted | Both | The start page of the website has the console itself in place of films: a visitor writes a task, watches an agent and merges. A stand-in inside the page answers in place of the server. Built; no release has published it yet. |
+| [built-in-agent.md](shared/built-in-agent.md) | Drafted | Both | Agents work with a key of Latere and no other program: Wallfacer starts its own binary as an agent, on the library Topos. Latere is an account with the models of many makers behind one address. |
 | [neutron.md](shared/neutron.md) | Drafted | Both | The product is called Neutron, and the repository stays `wallfacer`. What a person reads or types changes, what only programs read stays. The folder moves to `~/.neutron` by itself, old variables and the old command go on working, and one list says where the old name may be. Unbuilt. |
 | [spec-location.md](shared/spec-location.md) | Complete | Both | The specs of a repository are in a folder of it, or in the app, and the workspace settings say which. A repository with `specs/` stays as it is, one without gets none. A spec keeps its address when it is moved to the repository. |
 | [comments-to-agents.md](shared/comments-to-agents.md) | Complete | Both | Comments on lines of a spec, of the changes of a task and of any file go to the agent that is responsible, and it answers each one at its line. One system in place of two. |
@@ -199,7 +200,7 @@ Shipping needs the landing queue and is the frame for GitHub and for production.
 **Within cloud platform:**
 - [latere-integration.md](cloud/latere-integration.md) is the umbrella; read it first.
 - Axis A continues on the connection that exists: presence, then the metadata projection, then remote control.
-- The hosted executor is the only Latere remote executor. It builds on the way a Topos run is followed in the server (`runInProcess`, `internal/runner/inprocess.go`), and its first end-to-end run waits on the issuer letting wallfacer's sign-in client mint a token for `api.latere.ai`.
+- The hosted executor is the only Latere remote executor. Its first end-to-end run waits on the issuer letting wallfacer's sign-in client mint a token for `api.latere.ai`.
 - The hosted board waits on a product decision and on the repository question in its spec.
 
 **Cross-track:**

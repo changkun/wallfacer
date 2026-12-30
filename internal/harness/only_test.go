@@ -13,7 +13,7 @@ import (
 
 // TestOnly_AnotherAccountTakesThePlace asks for models that may not be used.
 func TestOnly_AnotherAccountTakesThePlace(t *testing.T) {
-	work := Need{Works: true, Turns: true}
+	work := Need{Works: true}
 	for name, tc := range map[string]struct {
 		only     []account.ID
 		standard string

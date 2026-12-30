@@ -71,11 +71,8 @@ func TestAnAgentGetsNoSecretOfTheServer(t *testing.T) {
 		t.Fatal(err)
 	}
 	for _, id := range harness.All() {
-		if harness.InProcess(id) {
-			continue
-		}
 		t.Run(string(id), func(t *testing.T) {
-			b := NewHostBackend(HostBackendConfig{AgentNice: -1, Binaries: harness.Binaries{id: bin}})
+			b := NewHostBackend(HostBackendConfig{AgentNice: -1, Sessions: t.TempDir(), Binaries: harness.Binaries{id: bin}})
 			h, err := b.Launch(t.Context(), Spec{Name: "environment", EnvFile: settings, Harness: id, Prompt: "hi", Cwd: t.TempDir()})
 			if err != nil {
 				t.Fatal(err)

@@ -99,7 +99,7 @@ func checkAccounts(envFile string) (faults int) {
 		if needed {
 			mark = "[!]"
 		}
-		on, err := computer.For(harness.Choice{Model: string(p.Account)}, harness.Need{Works: true, Turns: true})
+		on, err := computer.For(harness.Choice{Model: string(p.Account)}, harness.Need{Works: true})
 		if err == nil {
 			err = sayProgram(mark, p, on.Harness, computer.Binaries)
 		} else {
@@ -126,6 +126,10 @@ func sayProgram(mark string, p harness.Provider, id harness.ID, places harness.B
 	if err != nil {
 		return err // it was there a moment ago
 	}
+	if id == harness.BuiltIn() {
+		fmt.Printf("[ok] %s, with %s, which is a part of Wallfacer\n", p.Label, h.Program().Name)
+		return nil
+	}
 	version, err := cliVersion(path)
 	if err != nil {
 		fmt.Printf("%s %s, with %s: %s\n", mark, p.Label, h.Program().Name, path)
@@ -150,6 +154,7 @@ func sayWhatIsMissing(mark string, p harness.Provider, err error) {
 // settingsOf names what the env file can have for an account. Those of others belong to their
 // own programs.
 var settingsOf = map[account.ID][]string{
+	account.Latere: {"LATERE_API_KEY", "LATERE_BASE_URL"},
 	account.Claude: {"CLAUDE_CODE_OAUTH_TOKEN", "ANTHROPIC_API_KEY", "ANTHROPIC_BASE_URL", "CLAUDE_DEFAULT_MODEL"},
 	account.OpenAI: {"OPENAI_API_KEY", "OPENAI_BASE_URL", "CODEX_DEFAULT_MODEL"},
 	account.Cursor: {"CURSOR_API_KEY"},

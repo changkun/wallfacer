@@ -202,65 +202,33 @@ func TestUpdateEnvConfig_OpenAIRoundTrip(t *testing.T) {
 	}
 }
 
-// TestUpdateEnvConfig_CursorAPIKeyRoundTrip verifies CURSOR_API_KEY is
-// persisted by UpdateEnvConfig and returned masked by GetEnvConfig.
-func TestUpdateEnvConfig_CursorAPIKeyRoundTrip(t *testing.T) {
+// TestUpdateEnvConfig_KeysOfOneField checks that the key of an account that has nothing else is
+// saved, is shown masked, and stays when the field is sent empty.
+func TestUpdateEnvConfig_KeysOfOneField(t *testing.T) {
 	t.Parallel()
-	h, _ := newTestHandlerWithEnv(t)
-
-	body := `{"cursor_api_key":"curs-secret-wxyz"}`
-	req := httptest.NewRequest(http.MethodPut, "/api/env", strings.NewReader(body))
-	w := httptest.NewRecorder()
-	h.UpdateEnvConfig(w, req)
-	if w.Code != http.StatusNoContent {
-		t.Fatalf("expected 204, got %d: %s", w.Code, w.Body.String())
-	}
-
-	req2 := httptest.NewRequest(http.MethodGet, "/api/env", nil)
-	w2 := httptest.NewRecorder()
-	h.GetEnvConfig(w2, req2)
-
-	var resp envConfigResponse
-	if err := json.UnmarshalRead(w2.Body, &resp, jsonopt.Read); err != nil {
-		t.Fatalf("decode response: %v", err)
-	}
-	if resp.CursorAPIKey == "" || resp.CursorAPIKey == "curs-secret-wxyz" {
-		t.Errorf("CursorAPIKey = %q; want a masked value", resp.CursorAPIKey)
-	}
-	if !strings.Contains(resp.CursorAPIKey, "...") {
-		t.Errorf("CursorAPIKey = %q; want masked (contains ...)", resp.CursorAPIKey)
-	}
-}
-
-// TestUpdateEnvConfig_EmptyCursorAPIKeyTreatedAsNoChange verifies an empty
-// cursor_api_key does not clear a previously stored key.
-func TestUpdateEnvConfig_EmptyCursorAPIKeyTreatedAsNoChange(t *testing.T) {
-	t.Parallel()
-	h, _ := newTestHandlerWithEnv(t)
-
-	first := httptest.NewRequest(http.MethodPut, "/api/env", strings.NewReader(`{"cursor_api_key":"curs-keep-1234"}`))
-	fw := httptest.NewRecorder()
-	h.UpdateEnvConfig(fw, first)
-	if fw.Code != http.StatusNoContent {
-		t.Fatalf("seed: expected 204, got %d: %s", fw.Code, fw.Body.String())
-	}
-
-	clearReq := httptest.NewRequest(http.MethodPut, "/api/env", strings.NewReader(`{"cursor_api_key":""}`))
-	cw := httptest.NewRecorder()
-	h.UpdateEnvConfig(cw, clearReq)
-	if cw.Code != http.StatusNoContent {
-		t.Fatalf("clear: expected 204, got %d: %s", cw.Code, cw.Body.String())
-	}
-
-	req := httptest.NewRequest(http.MethodGet, "/api/env", nil)
-	w := httptest.NewRecorder()
-	h.GetEnvConfig(w, req)
-	var resp envConfigResponse
-	if err := json.UnmarshalRead(w.Body, &resp, jsonopt.Read); err != nil {
-		t.Fatalf("decode: %v", err)
-	}
-	if resp.CursorAPIKey == "" {
-		t.Error("empty cursor_api_key should be a no-op, but the stored key was cleared")
+	for field, of := range map[string]func(envConfigResponse) string{
+		"cursor_api_key": func(r envConfigResponse) string { return r.CursorAPIKey },
+		"latere_api_key": func(r envConfigResponse) string { return r.LatereAPIKey },
+	} {
+		h, _ := newTestHandlerWithEnv(t)
+		var shown string
+		for _, sent := range []string{"key-secret-wxyz", ""} {
+			w := httptest.NewRecorder()
+			h.UpdateEnvConfig(w, httptest.NewRequest(http.MethodPut, "/api/env", strings.NewReader(`{"`+field+`":"`+sent+`"}`)))
+			if w.Code != http.StatusNoContent {
+				t.Fatalf("%s %q: expected 204, got %d: %s", field, sent, w.Code, w.Body.String())
+			}
+			w = httptest.NewRecorder()
+			h.GetEnvConfig(w, httptest.NewRequest(http.MethodGet, "/api/env", nil))
+			var resp envConfigResponse
+			if err := json.UnmarshalRead(w.Body, &resp, jsonopt.Read); err != nil {
+				t.Fatalf("decode response: %v", err)
+			}
+			if of(resp) == "key-secret-wxyz" || !strings.Contains(of(resp), "...") || (sent == "" && of(resp) != shown) {
+				t.Errorf("%s after %q = %q, want the key masked", field, sent, of(resp))
+			}
+			shown = of(resp)
+		}
 	}
 }
 

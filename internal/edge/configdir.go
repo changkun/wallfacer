@@ -18,6 +18,10 @@ const envTemplate = `# The settings of Wallfacer. The page Settings changes them
 
 # Accounts
 # --------
+# Latere: a key made at platform.latere.ai. With it the models of many makers can
+# be used, and no other program is needed.
+# LATERE_API_KEY=
+
 # Claude: a token from "claude setup-token", or an API key.
 # CLAUDE_CODE_OAUTH_TOKEN=
 # ANTHROPIC_API_KEY=
@@ -33,8 +37,8 @@ const envTemplate = `# The settings of Wallfacer. The page Settings changes them
 
 # Models
 # ------
-# What agents run on when nothing else was chosen. It is an account (claude,
-# openai, cursor), a model of it (opus), or both (openai/gpt-6.2-sol).
+# What agents run on when nothing else was chosen. It is an account (latere,
+# claude, openai, cursor), a model of it (opus), or both (openai/gpt-6.2-sol).
 # WALLFACER_MODEL=
 # For reviews, when that should be another one:
 # WALLFACER_REVIEW_MODEL=

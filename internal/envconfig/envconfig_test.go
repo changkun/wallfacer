@@ -224,19 +224,19 @@ CODEX_DEFAULT_MODEL=codex-mini-latest
 	}
 }
 
-// TestUpdateCursorAPIKey verifies CURSOR_API_KEY round-trips through Update.
-func TestUpdateCursorAPIKey(t *testing.T) {
+// TestUpdateAccounts verifies that what an account needs is there after Update has written it.
+func TestUpdateAccounts(t *testing.T) {
 	path := writeEnvFile(t, "")
-	key := "cur-written"
-	if err := envconfig.Update(path, envconfig.Updates{CursorAPIKey: &key}); err != nil {
+	cursor, latere, address := "cur-written", "lat-written", "https://models.example.com"
+	if err := envconfig.Update(path, envconfig.Updates{CursorAPIKey: &cursor, LatereAPIKey: &latere, LatereBaseURL: &address}); err != nil {
 		t.Fatalf("Update: %v", err)
 	}
 	cfg, err := envconfig.Parse(path)
 	if err != nil {
 		t.Fatalf("Parse: %v", err)
 	}
-	if cfg.CursorAPIKey != key {
-		t.Errorf("CursorAPIKey = %q; want %q", cfg.CursorAPIKey, key)
+	if cfg.CursorAPIKey != cursor || cfg.LatereAPIKey != latere || cfg.LatereBaseURL != address {
+		t.Errorf("Cursor %q, Latere %q at %q; want %q, %q at %q", cfg.CursorAPIKey, cfg.LatereAPIKey, cfg.LatereBaseURL, cursor, latere, address)
 	}
 }
 

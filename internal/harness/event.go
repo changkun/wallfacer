@@ -55,6 +55,8 @@ type Event struct {
 	shortened bool
 	// sinceLast says that Usage is of what came after the last result of the same run.
 	sinceLast bool
+	// because is why the run failed, of a program that says it. Of the others it is guessed.
+	because *Reason
 }
 
 // EventKind says what an event is.
@@ -97,9 +99,9 @@ type ToolCall struct {
 // the program has all of it.
 const longestOutput = 4000
 
-// answered returns the answer of a tool for its event. What a command prints first and last
+// Shorten returns the answer of a tool for its event. What a command prints first and last
 // says the most, so a long one lacks its middle.
-func answered(text string) string {
+func Shorten(text string) string {
 	text = strings.TrimRight(text, " \t\r\n")
 	if len(text) <= longestOutput {
 		return text
@@ -141,7 +143,8 @@ type Usage struct {
 	CostUSD             float64 `json:"cost_usd,omitzero"`
 }
 
-func (u Usage) plus(v Usage) Usage {
+// Plus adds what was used elsewhere.
+func (u Usage) Plus(v Usage) Usage {
 	return Usage{
 		InputTokens: u.InputTokens + v.InputTokens, OutputTokens: u.OutputTokens + v.OutputTokens, ThinkingTokens: u.ThinkingTokens + v.ThinkingTokens,
 		CacheReadTokens: u.CacheReadTokens + v.CacheReadTokens, CacheCreationTokens: u.CacheCreationTokens + v.CacheCreationTokens,
@@ -168,6 +171,7 @@ type Output struct {
 	// so that the session can have lost what it was told. Not every program says so.
 	Shortened bool
 
+	because  *Reason
 	requests map[string]bool // those that are in SoFar
 }
 
@@ -189,7 +193,7 @@ func (o *Output) add(e Event) {
 		o.worked = true
 	case KindResult, KindError:
 		o.Ended, o.Failed = true, e.Kind == KindError
-		o.Answer, o.StopReason = e.Text, e.StopReason
+		o.Answer, o.StopReason, o.because = e.Text, e.StopReason, e.because
 		if o.Answer == "" && len(o.Said) > 0 {
 			o.Answer = o.Said[len(o.Said)-1]
 		}
@@ -197,7 +201,7 @@ func (o *Output) add(e Event) {
 			o.Usage = Usage{}
 		}
 		if e.Usage != nil {
-			o.Usage = o.Usage.plus(*e.Usage)
+			o.Usage = o.Usage.Plus(*e.Usage)
 		}
 	case KindSystemInit:
 	}
@@ -215,7 +219,7 @@ func (o *Output) count(e Event) {
 		}
 		o.requests[e.request] = true
 	}
-	o.SoFar = o.SoFar.plus(*e.Usage)
+	o.SoFar = o.SoFar.Plus(*e.Usage)
 }
 
 // Words returns the answer, or all that the agent said in a run without one.

@@ -249,7 +249,7 @@ func (v *reviewers) Defend(ctx context.Context, prompt func(knows bool) string) 
 	v.mu.Unlock()
 	out, err := v.r.ask(ctx, harness.Choice{Harness: on.Harness, Model: on.Model}, agentRun{
 		role: "review", activity: store.SandboxActivityReview, at: v.r.pieceOf(v.id), prompt: prompt(session != ""), session: session, fork: session != "", reads: true,
-		dir: v.dir(), folders: v.task.Folders(v.r.homeOf(v.id).folders), alone: true, need: harness.Need{Turns: true},
+		dir: v.dir(), folders: v.task.Folders(v.r.homeOf(v.id).folders), alone: true,
 		book: func(out *agentOutput) { v.r.recordUsage(v.id, store.SandboxActivityReview, turn, out) },
 	})
 	return said(out), err

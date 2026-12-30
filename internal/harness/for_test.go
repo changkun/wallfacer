@@ -48,7 +48,7 @@ func writeForCodex(t *testing.T, home, name, content string) {
 }
 
 func TestFor_WhatRunsAModel(t *testing.T) {
-	work := Need{Works: true, Turns: true}
+	work := Need{Works: true}
 	for name, tc := range map[string]struct {
 		has    []ID
 		keys   []account.ID
@@ -78,7 +78,14 @@ func TestFor_WhatRunsAModel(t *testing.T) {
 		"nothing chosen, only OpenAI":        {has: []ID{Codex}, keys: []account.ID{account.OpenAI}, need: work, want: Pick{Codex, ""}},
 		"nothing chosen, only Pi":            {has: []ID{Pi}, need: work, want: Pick{Pi, ""}},
 		"a name that says nothing":           {has: []ID{Codex}, keys: []account.ID{account.OpenAI}, choice: "house-model", need: work, want: Pick{Codex, "house-model"}},
-		"an answer needs no program":         {keys: []account.ID{account.Claude}, choice: "haiku", want: Pick{Topos, "claude-haiku-5-5"}},
+		"a title with a key and no program":  {has: []ID{Topos}, keys: []account.ID{account.Claude}, choice: "haiku", want: Pick{Topos, "anthropic/claude-haiku-5-5"}},
+		"OpenAI with a key, by its name":     {has: []ID{Topos}, keys: []account.ID{account.OpenAI}, choice: "topos:openai/gpt-6.2-sol", need: work, want: Pick{Topos, "openai/gpt-6.2-sol"}},
+		"a program of others comes first":    {has: []ID{Topos, Pi}, keys: []account.ID{account.Claude}, choice: "haiku", need: work, want: Pick{Pi, "anthropic/claude-haiku-5-5"}},
+		"a model of Latere":                  {has: []ID{Claude, Pi, Topos}, keys: []account.ID{account.Latere}, choice: "latere/anthropic/claude-opus-5.6", need: work, want: Pick{Topos, "latere/anthropic/claude-opus-5.6"}},
+		"the default model of Latere":        {has: []ID{Claude, Topos}, keys: []account.ID{account.Latere}, choice: "latere", need: work, want: Pick{Topos, "latere/"}},
+		"nothing chosen, Latere and Claude":  {has: []ID{Claude, Topos}, keys: []account.ID{account.Latere}, need: work, want: Pick{Claude, ""}},
+		"nothing chosen, only Latere":        {has: []ID{Topos}, keys: []account.ID{account.Latere}, need: work, want: Pick{Topos, "latere/"}},
+		"the agent of Wallfacer by its name": {has: []ID{Claude, Topos}, keys: []account.ID{account.Claude}, choice: "topos:opus", need: work, want: Pick{Topos, "anthropic/claude-opus-5-6"}},
 		"an answer to text of strangers":     {has: []ID{Codex, Pi}, keys: []account.ID{account.OpenAI}, choice: "openai", need: Need{Toolless: true}, want: Pick{Pi, "openai/gpt-5.5"}},
 		"only one that reads, for strangers": {has: []ID{Codex}, keys: []account.ID{account.OpenAI}, choice: "openai", need: Need{Toolless: true}, want: Pick{Codex, ""}},
 	} {
@@ -110,7 +117,7 @@ func TestFor_LittleWork(t *testing.T) {
 		"the small one of the first account":     {has: []ID{Claude, Codex}, want: Pick{Claude, "haiku"}},
 		"not the default one of the account":     {has: []ID{Claude}, models: map[account.ID]string{account.Claude: "opus"}, want: Pick{Claude, "haiku"}},
 		"that of the account that does the work": {has: []ID{Claude, Codex}, standard: "gpt-5", want: Pick{Codex, "gpt-6-luna"}},
-		"by the name that the harness has":       {has: []ID{Pi}, standard: "opus", want: Pick{Topos, "claude-haiku-5-5"}},
+		"by the name that the harness has":       {has: []ID{Pi}, standard: "opus", want: Pick{Pi, "anthropic/claude-haiku-5-5"}},
 		"an account without one":                 {has: []ID{Claude, Cursor}, standard: "cursor/gpt-5", want: Pick{Cursor, "gpt-5"}},
 		"a default that says no account":         {has: []ID{Claude}, standard: "house-model", want: Pick{Claude, "house-model"}},
 		"an address " + own:                      {has: []ID{Claude}, standard: "claude", elsewhere: account.Claude, want: Pick{Claude, ""}},
@@ -146,6 +153,12 @@ func TestRelief_LittleWork(t *testing.T) {
 // TestProviders_TheSmallModelIsListed checks that a person sees what is taken without a choice.
 func TestProviders_TheSmallModelIsListed(t *testing.T) {
 	for _, p := range Providers() {
+		if p.Lists { // its models are known only to those who ask, so it names a kind
+			if kind, version := KindOf(p.Small); !slices.Contains(wellKnown, kind) || version != nil {
+				t.Errorf("%s has %q as its small model, which is no kind", p.Label, p.Small)
+			}
+			continue
+		}
 		if p.Small != "" && !slices.ContainsFunc(p.Models, func(m Model) bool { return m.ID == p.Small }) {
 			t.Errorf("%s has %q as its small model, which is not in its list", p.Label, p.Small)
 		}
@@ -168,7 +181,7 @@ func TestFor_WhatIsMissing(t *testing.T) {
 		"another program without a key": {has: []ID{Pi}, choice: "opus", want: Claude, says: "Claude Code is not on this computer."},
 	} {
 		t.Run(name, func(t *testing.T) {
-			got, err := computerWith(t, tc.has...).For(Choice{Model: tc.choice}, Need{Works: true, Turns: true})
+			got, err := computerWith(t, tc.has...).For(Choice{Model: tc.choice}, Need{Works: true})
 			if _, ok := errors.AsType[*NotReadyError](err); !ok || !strings.Contains(err.Error(), tc.says) {
 				t.Errorf("the error is %v, want %q", err, tc.says)
 			}
@@ -176,23 +189,6 @@ func TestFor_WhatIsMissing(t *testing.T) {
 				t.Errorf("it would run %q, want the one of the maker, %q", got.Harness, tc.want)
 			}
 		})
-	}
-}
-
-// Work on a task waits for the person and tells what it used. A harness that does
-// neither is taken only by its name.
-func TestFor_ToposOnlyByItsName(t *testing.T) {
-	c := computerWith(t)
-	c.Keys[account.Claude] = true
-	if got, err := c.For(Choice{Model: "opus"}, Need{Works: true}); err == nil {
-		t.Errorf("a task runs on %+v", got)
-	}
-	if got, err := c.For(Choice{"opus", Topos}, Need{Works: true}); err != nil || got != (Pick{Topos, "claude-opus-5-6"}) {
-		t.Errorf("For = %+v, %v", got, err)
-	}
-	c = computerWith(t, Claude)
-	if got, err := c.For(Choice{Harness: Topos}, Need{Works: true, Turns: true}); err != nil || got != (Pick{Claude, ""}) {
-		t.Errorf("a test, which has turns, runs on %+v, %v", got, err)
 	}
 }
 
@@ -222,7 +218,7 @@ func TestFor_TheDefaultOfTheSettings(t *testing.T) {
 func TestFor_ADefaultThatNamesItsHarness(t *testing.T) {
 	c := computerWith(t, Claude, OpenCode, Pi)
 	c.Default = "pi:groq/kimi-k2"
-	for _, need := range []Need{{Works: true, Turns: true}, {Small: true}} {
+	for _, need := range []Need{{Works: true}, {Small: true}} {
 		if got, err := c.For(Choice{}, need); err != nil || got != (Pick{Pi, "groq/kimi-k2"}) {
 			t.Errorf("work that needs %+v runs on %+v, %v", need, got, err)
 		}
@@ -237,19 +233,17 @@ func TestCandidates(t *testing.T) {
 	c := computerWith(t, Codex, Pi)
 	c.Keys[account.OpenAI] = true
 	for a, want := range map[account.ID]string{
+		account.Latere: "topos:false",
 		account.Claude: "claude:false pi:false", account.OpenAI: "codex:true pi:true",
 		account.Cursor: "cursor:false", account.Others: "opencode:false pi:true",
 	} {
 		var got []string
-		for _, one := range c.Candidates(a, Need{Works: true, Turns: true}) {
+		for _, one := range c.Candidates(a, Need{Works: true}) {
 			got = append(got, fmt.Sprintf("%s:%v", one.Harness, one.Missing == nil))
 		}
 		if strings.Join(got, " ") != want {
 			t.Errorf("%s: %v, want %s", a, got, want)
 		}
-	}
-	if got := c.Candidates(account.Claude, Need{}); len(got) != 3 || got[1].Harness != Topos {
-		t.Errorf("for an answer alone: %+v, want Topos too", got)
 	}
 }
 
@@ -288,7 +282,7 @@ func TestFor_AHarnessKeepsTheNameOfAModel(t *testing.T) {
 
 // A conversation is known only to the harness that had it.
 func TestStay(t *testing.T) {
-	c, work := computerWith(t, Claude, Codex, OpenCode, Pi), Need{Works: true}
+	c, work := computerWith(t, Claude, Codex, OpenCode, Pi, Topos), Need{Works: true}
 	c.Keys[account.OpenAI] = true
 	c.Keys[account.Claude], c.Models[account.Claude] = true, "opus"
 	for name, tc := range map[string]struct {
@@ -300,7 +294,7 @@ func TestStay(t *testing.T) {
 		"nothing has changed":                 {on: Claude, want: Pick{Claude, "opus"}},
 		"another model of the same account":   {on: Claude, chosen: Choice{Model: "sonnet"}, want: Pick{Claude, "sonnet"}},
 		"the default is another account now":  {on: Claude, standard: "gpt-5", want: Pick{Claude, "opus"}},
-		"another program of the account":      {on: Topos, chosen: Choice{Model: "sonnet"}, want: Pick{Topos, "claude-sonnet-5-6"}},
+		"another program of the account":      {on: Topos, chosen: Choice{Model: "sonnet"}, want: Pick{Topos, "anthropic/claude-sonnet-5-6"}},
 		"the harness that is chosen":          {on: Codex, chosen: Choice{"gpt-5", Codex}, want: Pick{Codex, "gpt-5"}},
 		"one of several providers":            {on: Pi, chosen: Choice{Model: "groq/kimi-k2"}, want: Pick{Pi, "groq/kimi-k2"}},
 		"a program that comes first is there": {on: Pi, standard: "groq/kimi-k2", want: Pick{Pi, "groq/kimi-k2"}},
@@ -388,7 +382,9 @@ func TestProviders(t *testing.T) {
 		for _, w := range p.ways {
 			ids = append(ids, w.id)
 		}
-		if _, err := computerWith(t, All()...).on(p.Account, "", Need{Works: true, Turns: true}); err != nil && p.Account != account.OpenAI {
+		c := computerWith(t, All()...)
+		c.Keys[account.OpenAI], c.Keys[account.Latere] = true, true
+		if _, err := c.on(p.Account, "", Need{Works: true}); err != nil {
 			t.Errorf("%s: %v", p.Account, err)
 		}
 		if a, model, ok := AccountOf(string(p.Account)); !ok || a != p.Account || model != "" {

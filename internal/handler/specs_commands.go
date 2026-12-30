@@ -139,7 +139,7 @@ func whyNotStatus(from, to spec.Status, words string) string {
 		return fmt.Sprintf("There is no status “%s”. %s", words, couldBecome(from))
 	case to == from:
 		return fmt.Sprintf("The spec is already %s.", to)
-	case !spec.StatusMachine.CanTransition(from, to):
+	case !spec.StatusMachine.Can(from, to):
 		return couldBecome(from)
 	}
 	return ""
@@ -164,7 +164,7 @@ func stepTo(from, to spec.Status) specAction {
 // couldBecome says which statuses a spec can have next.
 func couldBecome(from spec.Status) string {
 	next := []string{}
-	for _, status := range spec.StatusMachine.Allowed(from) {
+	for _, status := range spec.NextStatuses(from) {
 		next = append(next, string(status))
 	}
 	return fmt.Sprintf("The spec is %s and can become %s.", from, sentence.List(next, "or"))
@@ -201,7 +201,7 @@ func (b *Board) checkFormInChat(_ context.Context, t *agentTurn, _ string) *agen
 // stillToValidate says how a spec whose format is valid can be dispatched, when its status
 // does not allow it yet. That is what a person expects of a command called /validate.
 func stillToValidate(node *spec.Node) string {
-	if node == nil || node.Value == nil || !spec.StatusMachine.CanTransition(node.Value.Status, spec.StatusValidated) {
+	if node == nil || node.Value == nil || !spec.StatusMachine.Can(node.Value.Status, spec.StatusValidated) {
 		return ""
 	}
 	return fmt.Sprintf(" The spec is still %s. Send /status validated to make it ready to dispatch.", node.Value.Status)

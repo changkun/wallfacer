@@ -471,8 +471,6 @@ func looksLikePreamble(line string) bool {
 // generateCommitMessage has an agent write the commit message for the changes of
 // a task, in the style of the recent commits.
 func (r *Runner) generateCommitMessage(ctx context.Context, task *store.Task, diffStat, recentLog string) (string, error) {
-	// runAgent runs the role in-process when the task's harness is in-process
-	// (topos), so such a task gets a real message as well.
 	data := prompts.CommitData{Prompt: task.Prompt, DiffStat: diffStat, RecentLog: recentLog}
 	if task.Result != nil {
 		data.Report = strings.TrimSpace(*task.Result)

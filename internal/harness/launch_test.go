@@ -38,7 +38,7 @@ func TestWhatEveryHarnessSays(t *testing.T) {
 		Cursor:   {"cursor-agent", Abilities{Resume: true, Works: true}},
 		OpenCode: {"opencode", Abilities{Resume: true, Works: true}},
 		Pi:       {"pi", Abilities{Resume: true, Toolless: true, Works: true}},
-		Topos:    {"", Abilities{Toolless: true}},
+		Topos:    {"", Abilities{Resume: true, Toolless: true, Works: true}},
 	} {
 		h, ok := Lookup(id)
 		if !ok {

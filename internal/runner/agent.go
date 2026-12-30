@@ -296,9 +296,6 @@ func (r *Runner) runOn(ctx context.Context, on harness.Pick, run agentRun) (*age
 	if h, ok := harness.Lookup(on.Harness); ok && !h.Can().Resume && run.fresh != "" {
 		run.prompt, run.session = run.fresh, ""
 	}
-	if harness.InProcess(on.Harness) {
-		return r.runInProcess(ctx, on, run)
-	}
 	if run.breaker != nil && !run.breaker.Allow() {
 		return nil, fmt.Errorf("%s: circuit breaker open: agents could not be started several times in a row", run.role)
 	}

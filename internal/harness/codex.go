@@ -175,7 +175,7 @@ func (it codexItem) events(complete bool) []Event {
 	case complete && it.Status == "failed":
 		failed = cmp.Or(messageIn(it.Error), it.AggregatedOutput, "failed")
 	case complete:
-		output = answered(it.AggregatedOutput)
+		output = Shorten(it.AggregatedOutput)
 	}
 	switch it.Type {
 	case "command_execution":

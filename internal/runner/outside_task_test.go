@@ -337,18 +337,6 @@ func TestEdge_LaunchFailuresOpenTheBreaker(t *testing.T) {
 	}
 }
 
-// TestEdge_InProcessTaskNeedsACredential checks that a task for the harness
-// that runs inside wallfacer fails with a sentence that says what is missing when
-// the env file holds no key.
-func TestEdge_InProcessTaskNeedsACredential(t *testing.T) {
-	t.Parallel()
-	b := newBench(t, []string{runner.NewRepo(t)}, nil, withEnv(t, "WALLFACER_MAX_PARALLEL=1"))
-	task := b.run(b.addTask(store.TaskStatusInProgress, store.TaskCreateOptions{Sandbox: harness.Topos}))
-	if task.Status != store.TaskStatusFailed || task.FailureCategory != store.FailureCategoryModelCredential || text(task.Result) != harness.ToposCredentialRequired {
-		t.Errorf("status %s, category %q, result %q, want the missing credential", task.Status, task.FailureCategory, text(task.Result))
-	}
-}
-
 // TestEdge_TitleOfATask checks that a title is stored with its usage, that a
 // task with a title keeps it, and that a failed agent leaves the task untitled.
 func TestEdge_TitleOfATask(t *testing.T) {

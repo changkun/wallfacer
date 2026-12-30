@@ -16,6 +16,7 @@ const (
 	ReasonOther       Reason = iota
 	ReasonLimit              // the account, or the length of the conversation, is used up
 	ReasonSessionLost        // the CLI does not know the session it was asked to go on with
+	ReasonNoKey              // there is no key for the account
 )
 
 // limitWords are groups of words that all occur in what a CLI prints at a limit.
@@ -33,8 +34,11 @@ var sessionWords = [][]string{
 }
 
 // Reason is why a run failed. beside is what the program printed that is no event of the run.
-// The CLIs give no code for it, so this is the one place that goes by their words.
+// Most CLIs give no code for it, so this is the one place that goes by their words.
 func (o *Output) Reason(beside string) Reason {
+	if o.because != nil {
+		return *o.because
+	}
 	words := strings.ToLower(o.Answer + "\n" + beside)
 	have := func(groups [][]string) bool {
 		return slices.ContainsFunc(groups, func(group []string) bool {

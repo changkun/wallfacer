@@ -348,7 +348,7 @@ func (s *Store) EndNotPassed(ctx context.Context, id uuid.UUID, report string) (
 // that has nothing to wait for lands.
 func (s *Store) endWork(ctx context.Context, id uuid.UUID, end func(*Task) TaskStatus) (next TaskStatus, err error) {
 	err = s.setStatus(id, func(t *Task) error {
-		if err := TaskMachine.Validate(t.Status, TaskStatusWaiting); err != nil {
+		if err := TaskMachine.Check(t.Status, TaskStatusWaiting); err != nil {
 			return err
 		}
 		next = end(t)

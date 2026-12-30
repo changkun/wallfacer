@@ -43,7 +43,10 @@ type Provider struct {
 	Models []Model
 	// Small is the model for titles, summaries and commit messages, unless a person has chosen
 	// one. It is empty for an account of which none is known.
-	Small  string
+	Small string
+	// Lists is set for an account with the models of many makers. Which of them a key may use
+	// is asked at its address, see [Computer.Offers], and Models is empty.
+	Lists  bool
 	ways   []way
 	relief account.ID // whose models take over when this one is at its limit; empty for none
 }
@@ -55,9 +58,13 @@ type way struct {
 	called func(m string) string // how it calls a model of the account; "" is its default one
 }
 
-// Providers returns the accounts in the order in which one is taken when a person has not
-// chosen any.
+// Providers returns the accounts in the order in which a person sees them.
 func Providers() []Provider { return slices.Clone(providers) }
+
+// taken is the order in which an account is used when a person has not chosen any. That of
+// Latere comes behind those with a program of their maker, so that a key for it does not move
+// the work of somebody who has one of these.
+var taken = []account.ID{account.Claude, account.OpenAI, account.Latere, account.Cursor, account.Others}
 
 var claudeModels = models([][2]string{
 	{"opus", "Opus"}, {"sonnet", "Sonnet"}, {"haiku", "Haiku"}, {"fable", "Fable"},
@@ -71,13 +78,18 @@ var claudeModels = models([][2]string{
 
 var providers = []Provider{
 	{
+		Account: account.Latere, Label: "Latere",
+		Small: "anthropic/claude-haiku", Lists: true,
+		ways: []way{{Topos, hasKey(account.Latere), func(m string) string { return "latere/" + m }}},
+	},
+	{
 		Account: account.Claude, Label: "Claude",
 		Models: claudeModels, Small: "haiku", relief: account.OpenAI,
 		ways: []way{
 			// Claude Code keeps its sign-in where only it can read it, so it is taken at its word.
 			{Claude, func(Computer) bool { return true }, asIs},
-			{Topos, hasKey(account.Claude), claudeVersion},
 			{Pi, hasKey(account.Claude), func(m string) string { return "anthropic/" + claudeVersion(m) }},
+			{Topos, hasKey(account.Claude), func(m string) string { return "anthropic/" + claudeVersion(m) }},
 		},
 	},
 	{
@@ -94,6 +106,7 @@ var providers = []Provider{
 		ways: []way{
 			{Codex, func(c Computer) bool { return c.Keys[account.OpenAI] || c.codexSignedIn() }, asIs},
 			{Pi, hasKey(account.OpenAI), func(m string) string { return "openai/" + orDefault(m, "gpt-5.5") }},
+			{Topos, hasKey(account.OpenAI), func(m string) string { return "openai/" + orDefault(m, openAIDefault) }},
 		},
 	},
 	{
@@ -108,6 +121,9 @@ var providers = []Provider{
 		},
 	},
 }
+
+// openAIDefault is what Topos takes when nobody has chosen a model of OpenAI.
+const openAIDefault = "gpt-6.2-sol"
 
 func asIs(m string) string { return m }
 
@@ -161,6 +177,15 @@ func (p Provider) Harnesses() []ID {
 	}
 	return ids
 }
+
+// isRunBy reports whether a harness runs the models of an account.
+func (p Provider) isRunBy(id ID) bool {
+	return slices.ContainsFunc(p.ways, func(w way) bool { return w.id == id })
+}
+
+// keyOnly reports whether nothing but a key gets in to an account: no program of it has a
+// sign-in.
+func (p Provider) keyOnly() bool { return p.Lists }
 
 // Names of models tell whose they are, also of one that came out after this version.
 var (

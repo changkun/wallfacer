@@ -119,9 +119,11 @@ type envConfigResponse struct {
 	OpenAIAPIKey     string            `json:"openai_api_key"` // masked
 	OpenAIBaseURL    string            `json:"openai_base_url"`
 	CursorAPIKey     string            `json:"cursor_api_key"` // masked
-	Model            string            `json:"model"`          // for work, as [harness.AccountOf] reads it; empty: the first account that is ready
-	ReviewModel      string            `json:"review_model"`   // for reviews; empty: the default model
-	SmallModel       string            `json:"small_model"`    // for titles, summaries and commit messages; empty: [harness.Computer.Small]
+	LatereAPIKey     string            `json:"latere_api_key"` // masked
+	LatereBaseURL    string            `json:"latere_base_url"`
+	Model            string            `json:"model"`        // for work, as [harness.AccountOf] reads it; empty: the first account that is ready
+	ReviewModel      string            `json:"review_model"` // for reviews; empty: the default model
+	SmallModel       string            `json:"small_model"`  // for titles, summaries and commit messages; empty: [harness.Computer.Small]
 	MaxParallelTasks int               `json:"max_parallel_tasks"`
 	MaxChecks        int               `json:"max_checks,omitzero"` // of hooks, at the same time; absent while it is the default
 	MaxAgents        int               `json:"max_agents"`
@@ -162,6 +164,8 @@ func (h *Handler) GetEnvConfig(w http.ResponseWriter, r *http.Request) {
 		OpenAIAPIKey:     envconfig.MaskToken(cfg.OpenAIAPIKey),
 		OpenAIBaseURL:    cfg.OpenAIBaseURL,
 		CursorAPIKey:     envconfig.MaskToken(cfg.CursorAPIKey),
+		LatereAPIKey:     envconfig.MaskToken(cfg.LatereAPIKey),
+		LatereBaseURL:    cfg.LatereBaseURL,
 		Model:            cfg.Model,
 		ReviewModel:      cfg.ReviewModel,
 		SmallModel:       cfg.SmallModel,
@@ -197,6 +201,8 @@ func (h *Handler) UpdateEnvConfig(w http.ResponseWriter, r *http.Request) {
 		OpenAIAPIKey     *string            `json:"openai_api_key"`
 		OpenAIBaseURL    *string            `json:"openai_base_url"`
 		CursorAPIKey     *string            `json:"cursor_api_key"`
+		LatereAPIKey     *string            `json:"latere_api_key"`
+		LatereBaseURL    *string            `json:"latere_base_url"`
 		Model            *string            `json:"model"`
 		ReviewModel      *string            `json:"review_model"`
 		SmallModel       *string            `json:"small_model"`
@@ -224,6 +230,8 @@ func (h *Handler) UpdateEnvConfig(w http.ResponseWriter, r *http.Request) {
 		OpenAIAPIKey:     unlessEmpty(req.OpenAIAPIKey),
 		OpenAIBaseURL:    req.OpenAIBaseURL,
 		CursorAPIKey:     unlessEmpty(req.CursorAPIKey),
+		LatereAPIKey:     unlessEmpty(req.LatereAPIKey),
+		LatereBaseURL:    req.LatereBaseURL,
 		Model:            trimmed(req.Model),
 		ReviewModel:      trimmed(req.ReviewModel),
 		SmallModel:       trimmed(req.SmallModel),
@@ -238,6 +246,7 @@ func (h *Handler) UpdateEnvConfig(w http.ResponseWriter, r *http.Request) {
 		secret, known := map[string]**string{
 			"oauth_token": &updates.OAuthToken, "api_key": &updates.APIKey,
 			"openai_api_key": &updates.OpenAIAPIKey, "cursor_api_key": &updates.CursorAPIKey,
+			"latere_api_key": &updates.LatereAPIKey,
 		}[name]
 		if !known {
 			fail(w, r, failSettingsRemove, nil)
@@ -258,7 +267,7 @@ func (h *Handler) UpdateEnvConfig(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 
-	if !settingsURL(w, r, "base_url", req.BaseURL) || !settingsURL(w, r, "openai_base_url", req.OpenAIBaseURL) {
+	if !settingsURL(w, r, "base_url", req.BaseURL) || !settingsURL(w, r, "openai_base_url", req.OpenAIBaseURL) || !settingsURL(w, r, "latere_base_url", req.LatereBaseURL) {
 		return
 	}
 

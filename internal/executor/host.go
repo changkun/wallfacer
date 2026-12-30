@@ -40,6 +40,9 @@ type HostBackendConfig struct {
 	// Running is the folder with a file for each agent that runs, by which the next server
 	// ends what this one leaves behind when it dies, see [EndLeftovers]. Empty ⇒ no files.
 	Running string
+	// Sessions is the folder with the conversations of the agent that is a part of Wallfacer.
+	// Every other program has a place of its own.
+	Sessions string
 }
 
 // DefaultAgentNice is the niceness used when HostBackendConfig.AgentNice is unset
@@ -53,6 +56,7 @@ type HostBackend struct {
 	agentNice int           // resolved niceness passed to applyAgentPriority (0 ⇒ disabled)
 	agentSem  chan struct{} // global concurrency budget; nil ⇒ unlimited
 	running   string        // see HostBackendConfig.Running
+	sessions  string        // see HostBackendConfig.Sessions
 
 	procMu sync.Mutex
 	procs  map[string]*hostHandle // keyed by name
@@ -79,6 +83,7 @@ func NewHostBackend(cfg HostBackendConfig) *HostBackend {
 		agentNice: nice,
 		agentSem:  sem,
 		running:   cfg.Running,
+		sessions:  cfg.Sessions,
 		procs:     make(map[string]*hostHandle),
 	}
 }
@@ -103,8 +108,8 @@ func (b *HostBackend) acquireSlot(ctx context.Context) (func(), error) {
 // number of agents is limited.
 func (b *HostBackend) Launch(ctx context.Context, spec Spec) (Handle, error) {
 	h, ok := harness.Lookup(spec.Harness)
-	if !ok || harness.InProcess(spec.Harness) {
-		return nil, fmt.Errorf("host backend: %q names no harness with a program", spec.Harness)
+	if !ok {
+		return nil, fmt.Errorf("host backend: %q names no harness", spec.Harness)
 	}
 	if spec.Prompt == "" && spec.SessionID == "" {
 		return nil, errors.New("host backend: the agent is asked nothing")
@@ -124,6 +129,7 @@ func (b *HostBackend) Launch(ctx context.Context, spec Spec) (Handle, error) {
 	if login, ok := harness.LoginOf(spec.Harness); ok {
 		spec.Address = login.AddressIn(env)
 	}
+	spec.Sessions = b.sessions
 	command, err := h.Launch(spec.Request)
 	if err != nil {
 		release()

@@ -166,6 +166,19 @@ func TestPrograms(t *testing.T) {
 			StopReason: "end_turn", Model: "claude-sonnet-4-6",
 			Usage: Usage{InputTokens: 30, OutputTokens: 8, CacheReadTokens: 7, CacheCreationTokens: 2, CostUSD: 0.0015},
 			SoFar: Usage{InputTokens: 30, OutputTokens: 8},
+		}}, {"agent.ndjson", []string{
+			"system_init",
+			"thinking: I should list the directory first.",
+			`tool_start Bash {"command":"ls"}`,
+			"tool_end",
+			`tool_start Bash {"command":"cat nope"}`,
+			"tool_end failed: cat: nope: No such file or directory",
+			"assistant: There is one file.",
+			"result: There is one file.",
+		}, Output{
+			SessionID: "ses_01MB3N67S2WGVH0JBMR6W6CKBW", StopReason: "end_turn", Model: "claude-opus-5-6",
+			Usage: Usage{InputTokens: 30, OutputTokens: 15, CacheReadTokens: 300},
+			SoFar: Usage{InputTokens: 30, OutputTokens: 15, CacheReadTokens: 300},
 		}}},
 	}
 	for _, id := range All() {

@@ -20,10 +20,10 @@ import (
 )
 
 // UpdateTaskStatus moves a task to status, or returns
-// statemachine.ErrInvalidTransition when the task may not go there.
+// statemachine.ErrIllegalTransition when the task may not go there.
 func (s *Store) UpdateTaskStatus(_ context.Context, id uuid.UUID, status TaskStatus) error {
 	return s.setStatus(id, func(t *Task) error {
-		if err := TaskMachine.Validate(t.Status, status); err != nil {
+		if err := TaskMachine.Check(t.Status, status); err != nil {
 			return err
 		}
 		t.enter(status)

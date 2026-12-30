@@ -4,11 +4,14 @@
 package main
 
 import (
+	"context"
 	"embed"
 	"fmt"
 	"os"
 
+	"latere.ai/x/wallfacer/internal/builtin"
 	"latere.ai/x/wallfacer/internal/cli"
+	"latere.ai/x/wallfacer/internal/harness"
 )
 
 //go:embed all:frontend/dist
@@ -18,6 +21,13 @@ var vueDist embed.FS // vueDist holds the built console.
 var docsFiles embed.FS // docsFiles holds the user-facing documentation served at /docs.
 
 func main() {
+	// Wallfacer starts itself as an agent, see package builtin. Nobody else types this.
+	if len(os.Args) == 2 && os.Args[1] == harness.BuiltInCommand {
+		os.Exit(builtin.Main(context.Background(), os.Stdin, os.Stdout, os.Stderr, os.Environ()))
+	}
+	if at, err := os.Executable(); err == nil { // without it only that agent is missing
+		harness.IAm(at)
+	}
 	configDir := cli.ConfigDir()
 
 	// Determine the subcommand. When no arguments are given, print usage.

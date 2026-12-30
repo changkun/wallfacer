@@ -177,10 +177,10 @@ func TestWhatIsNotLaunched(t *testing.T) {
 		spec Spec
 		want string
 	}{
-		"no harness":        {Spec{Prompt: "hi"}, `"" names no harness`},
-		"an unknown one":    {Spec{Harness: "gone", Prompt: "hi"}, `"gone" names no harness`},
-		"one of the server": {Spec{Harness: harness.Topos, Prompt: "hi"}, `"topos" names no harness with a program`},
-		"no question":       {Spec{Harness: harness.Claude}, "asked nothing"},
+		"no harness":       {Spec{Prompt: "hi"}, `"" names no harness`},
+		"an unknown one":   {Spec{Harness: "gone", Prompt: "hi"}, `"gone" names no harness`},
+		"one of Wallfacer": {Spec{Harness: harness.Topos, Prompt: "hi"}, "a part of Wallfacer, whose own program was not found"},
+		"no question":      {Spec{Harness: harness.Claude}, "asked nothing"},
 	} {
 		if _, err := b.Launch(t.Context(), c.spec); err == nil || !strings.Contains(err.Error(), c.want) {
 			t.Errorf("%s: %v, want %q", name, err, c.want)

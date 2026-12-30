@@ -27,7 +27,7 @@ import (
 // warnWithoutAccount warns when no agent can work yet. The console says how to change that.
 func warnWithoutAccount(envFile string) {
 	settings, _ := envconfig.Parse(envFile) // one that cannot be read is reported by the start
-	if _, err := settings.Computer().For(harness.Choice{}, harness.Need{Works: true, Turns: true}); err != nil {
+	if _, err := settings.Computer().For(harness.Choice{}, harness.Need{Works: true}); err != nil {
 		logger.Main.Warn("no agent can work yet", "reason", err)
 	}
 }

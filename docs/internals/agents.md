@@ -1,6 +1,6 @@
 # Agents, Workflows and Harnesses
 
-This page explains how the server turns "do this task" into running agents: where agents and workflows are defined, how the program behind an agent is started and read, how the agents of a workflow follow each other, and how an agent can run inside the server itself. What a task goes through around these runs is in [Task Lifecycle](task-lifecycle.md). The words on the screen are explained in the guide [Agents and workflows](../guide/agent-graph.md).
+This page explains how the server turns "do this task" into running agents: where agents and workflows are defined, how the program behind an agent is started and read, how the agents of a workflow follow each other, and how Wallfacer itself is an agent for whoever has only a key. What a task goes through around these runs is in [Task Lifecycle](task-lifecycle.md). The words on the screen are explained in the guide [Agents and workflows](../guide/agent-graph.md).
 
 Three things work together:
 
@@ -51,11 +51,11 @@ A definition says nothing about how the runner treats it. That is in a table of 
 | `cursor` | `cursor-agent` | yes | no | no | no |
 | `opencode` | `opencode` | yes | no | no | yes |
 | `pi` | `pi` | yes | no | yes | no |
-| `topos` | none, runs inside the server | no | no | yes | no |
+| `topos` | `wallfacer` itself, as `wallfacer agent` | yes | no | yes | no |
 
 A harness without sessions gets the whole request again in place of a short follow-up.
 
-A request says in `Permission` what the agent may do: everything, only reading, only reading in a folder that was made for it (`PermissionLook`, for [long material](workspaces-and-config.md#long-material)), or nothing (`PermissionNone`). The last is for a prompt with text of strangers, and for one that has all it needs, such as the prompt for a title or a commit message: the description of the tools is many times as long as these. Such an agent starts in an empty folder, so it reads no instructions of a repository either. Claude Code gets no tools and no MCP servers then, Pi gets `--no-tools`, and Topos is given none. Codex has only its read-only sandbox, Cursor its mode `ask` and OpenCode its agent `plan`; `Abilities.Toolless` is false for these three. With `PermissionLook`, Claude Code gets `Read`, `Grep` and `Glob` alone and Pi gets `Read`; the others are started as with `PermissionNone`. Such a prompt can be long, so it goes to the program on its input and not as an argument.
+A request says in `Permission` what the agent may do: everything, only reading, only reading in a folder that was made for it (`PermissionLook`, for [long material](workspaces-and-config.md#long-material)), or nothing (`PermissionNone`). The last is for a prompt with text of strangers, and for one that has all it needs, such as the prompt for a title or a commit message: the description of the tools is many times as long as these. Such an agent starts in an empty folder, so it reads no instructions of a repository either. Claude Code gets no tools and no MCP servers then, Pi gets `--no-tools`, and the [agent of Wallfacer](#the-agent-of-wallfacer-itself) is given none. Codex has only its read-only sandbox, Cursor its mode `ask` and OpenCode its agent `plan`; `Abilities.Toolless` is false for these three. With `PermissionLook`, Claude Code gets `Read`, `Grep` and `Glob` alone and Pi gets `Read`; the others are started as with `PermissionNone`. Such a prompt can be long, so it goes to the program on its input and not as an argument.
 
 ### One form of events
 
@@ -84,7 +84,7 @@ When the account of Claude is at its usage limit and that of OpenAI is ready, th
 
 Implement the interface in a new file of `internal/harness` and register it in that file's `init`. Then name it in `providers` in `models.go`, as one of the ways to run the models of an account: when it can use the account, and how it calls a model. The variable for the path of its program is taken from `Program`. The tests of the other harnesses in the same package show what to check. `TestPrograms` runs every harness over an output recorded in `testdata`, so it needs one of the new program.
 
-A new account is an entry in `providers` too. The console gets the accounts and their models from `GET /api/config`; `frontend/src/settings/accountFields.ts` says what can be entered for each.
+A new account is an entry in `providers` and one in `internal/account`. The console gets the accounts and their models from `GET /api/config`; `frontend/src/settings/accountFields.ts` says what can be entered for each.
 
 ## Workflows
 
@@ -138,33 +138,43 @@ The console shows a workflow from its definition, as a list and as a drawing, an
 
 ## Who works now
 
-`internal/atwork` has the list of all agents that work, which the console shows as **Running**. `runOn` and `runInProcess` put an agent on it when it begins, not while it waits for a free place, and take it off when it ends. A chat starts its program by itself, so `askAgent` in `internal/handler/agentsession_turn.go` does it for the answers.
+`internal/atwork` has the list of all agents that work, which the console shows as **Running**. `runOn` puts an agent on it when it begins, not while it waits for a free place, and takes it off when it ends. A chat starts its program by itself, so `askAgent` in `internal/handler/agentsession_turn.go` does it for the answers.
 
 An entry names the piece of work and not the agent: a task, a chat, a note, a pull request, the draft of an agent or an account, and the workspace that it belongs to. An agent for something that is no task gets this from its `runner.Job`, together with `Book`, which takes what each try has used. So none can be started without being seen and booked. Only the test of an account has no workspace: every workspace lists it, and nobody books it.
 
 The list is in memory alone, because the agents end with their server.
 
-## An agent inside the server
+## The agent of Wallfacer itself
 
-Topos (`latere.ai/x/topos`) is a library that runs agents in the server's own process and talks to the model directly. For the rest of the server it is one more harness: `runInProcess` in `internal/runner/inprocess.go` is what `runOn` calls for it in place of starting a program. A run on it is a turn like every other one, in every workflow. It is used only when a task or a setting names the harness `topos`, which the console does not offer.
+An agent can work with a key and no other program. For the harness `topos` the server starts its own program again, as `wallfacer agent`, which nobody types. It is started, stopped and counted by the same code as every other program, and only a few things are its own:
 
-What is different from the program of an account:
+- **The request** is JSON on its input: the `harness.Request`, with the prompt, the folder, the model and what the agent may do.
+- **Its output** is one `harness.Event` on each line. `harness.Topos` also reads the output of versions up to 0.8, where such an agent ran inside the server.
+- **Its program** is the one that runs now. `main` tells it to the harness (`harness.IAm`), so a test, which is another program, never starts itself.
 
-- It cannot go on with a session, so every turn gets the whole request again. A chat needs one and never runs here.
-- Its agents have tools to read, to search and to write files and to run a command. There are no MCP servers and no search in the web. This is why work goes to a program when nobody has named Topos (`Abilities.Works`).
-- Commands of the agents start with an empty environment. `tellVariables` writes what the runner sets for a run, such as the folder of the task, at the end of the prompt.
-- An agent that works in no folder, such as the one for titles or for a [note](notes.md), gets no tools.
+`builtin.Main` in `internal/builtin` does the work, on the library Topos (`latere.ai/x/topos`): it asks the model, runs the tools and keeps the conversation. No other package may import the library (`TestOnlyThisPackageKnowsTopos`), and nothing of it is in what the agent prints. Its tools are those to read, search, edit and write files, to run a command, to read a page of the web and to keep a list of what is to do. It has no MCP servers and no search in the web. For Claude and OpenAI it is therefore the last one, and works on a task only when that names it (`Need.takes`).
 
-### The model
+### Its models
 
-The run uses `ANTHROPIC_API_KEY` and `CLAUDE_DEFAULT_MODEL` from the `.env` file. With `ANTHROPIC_BASE_URL` set, the requests go to a gateway at that address, called Lux, without the trailing `/anthropic` that Claude Code needs. Other credentials, such as the sign-in of Claude Code, do not work.
+`providers` in `internal/harness/models.go` has it for Claude, OpenAI and Latere, with their keys and addresses in the settings. A model has its account in front of its name, as in `anthropic/claude-opus-5-6` or `latere/anthropic/claude-opus-5.6`. The address of Latere has the models of many makers. `connect` asks it in which form each of them is to be asked, and which ones the key may use.
 
-Without a key the turn fails before any agent runs, in the category `model_credential_missing`. Topos has a model for tests built in, which must never answer a real task. So every way into `internal/inprocess` refuses a request without a key, and one that does not say where the model is. Tests use a small gateway with prepared answers from `internal/inprocess/modeltest`.
+The server shows this list in the console. `internal/handler/offers.go` asks for it at most every ten minutes, and waits two seconds at the most, because the settings of the console come with the same answer. `harness.NewestOf` takes the newest of each kind.
 
-### What the user sees
+The commands that the agent runs do not get the keys (`withoutKeys`).
 
-The library tells what the agent does. `internal/inprocess` writes each of these events on a line of JSON, with a first line for the model and a last one for the answer and what was used. That is the output of the run: it is stored and shown like the output of a program, and `harness.Topos` reads the common events from it. Tasks of versions up to 0.8 can also have such events on their timeline, with `source: "agentgraph"`; the console still reads them.
+### Its conversations
 
-### The border to the library
+They are in `~/.wallfacer/topos`, which the server names in the request (`Request.Sessions`). Every entry is written as it happens, so an agent that was killed goes on with all that it has done. When a conversation becomes too long for the model, its older part is replaced by a summary, and an event says so. `tidy` removes those that nobody has used for 30 days. They are not in a [backup](../guide/backup.md): without its conversation, an agent is told the work again.
 
-`internal/inprocess` is the only package that runs Topos. It has types of its own for results and events, so the rest of the code does not depend on the library. `internal/inprocess/boundary_test.go` fails when any package imports an inner part of the library.
+Topos could keep each state of the files as a commit in the repository of the person. That is switched off, because Wallfacer makes the commits of a task itself.
+
+### How it ends
+
+Only an agent that has come to its end by itself has a result. Everything else is an error with a reason (`account.end` in `events.go`), so work that is half done is never taken for done:
+
+- Without a key, the task has the category `model_credential_missing` and is not tried again.
+- A key that is out of money or at its rate limit, and a provider that does not answer after some tries, count as the limit of the account. Another account can then take over.
+- A conversation that is gone is `SessionLost`, and the agent gets all of the work again.
+- An answer that was cut off at the limit of the model has the reason `max_tokens`. The runner has the agent go on.
+
+The tests need no key and no network: `internal/builtin/modeltest` stands in for the address of a provider.

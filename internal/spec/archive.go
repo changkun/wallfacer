@@ -95,7 +95,7 @@ func (f File) Archive(ctx context.Context, mayArchive func(path string, s *Spec)
 		if s.Status == StatusArchived && t != f {
 			continue
 		}
-		if !StatusMachine.CanTransition(s.Status, StatusArchived) {
+		if !StatusMachine.Can(s.Status, StatusArchived) {
 			return &StatusError{t.Path, s.Status, StatusArchived}
 		}
 		if err := mayArchive(t.Path, s); err != nil {

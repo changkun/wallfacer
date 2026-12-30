@@ -21,6 +21,7 @@ func (c Config) Computer() harness.Computer {
 		Keys: map[account.ID]bool{
 			account.Claude: c.APIKey != "",
 			account.OpenAI: c.OpenAIAPIKey != "",
+			account.Latere: c.LatereAPIKey != "",
 		},
 		Models: map[account.ID]string{
 			account.Claude: c.DefaultModel,

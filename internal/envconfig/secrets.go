@@ -34,7 +34,7 @@ var writeEnvFile = wholefile.Write
 
 var providerSecretKeys = []string{
 	"CLAUDE_CODE_OAUTH_TOKEN", "ANTHROPIC_API_KEY", "ANTHROPIC_AUTH_TOKEN",
-	"OPENAI_API_KEY", "CURSOR_API_KEY", "OPENCODE_SERVER_PASSWORD",
+	"OPENAI_API_KEY", "CURSOR_API_KEY", "LATERE_API_KEY", "OPENCODE_SERVER_PASSWORD",
 }
 
 // ownSecrets are the settings that open the server itself: its API, and the sign-in at it.

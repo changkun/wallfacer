@@ -207,7 +207,7 @@ func piResult(messages []piMessage) Event {
 			e.Kind, e.Text = KindError, cmp.Or(msg.Error, e.Text)
 		}
 		if u := msg.Usage; u != nil {
-			used = used.plus(u.usage())
+			used = used.Plus(u.usage())
 			e.Usage = &used
 		}
 	}

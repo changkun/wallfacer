@@ -47,17 +47,17 @@ func TestTaskMachine_Validate(t *testing.T) {
 	}
 
 	for _, tc := range valid {
-		if err := TaskMachine.Validate(tc.from, tc.to); err != nil {
-			t.Errorf("TaskMachine.Validate(%s, %s): expected nil, got %v", tc.from, tc.to, err)
+		if err := TaskMachine.Check(tc.from, tc.to); err != nil {
+			t.Errorf("TaskMachine.Check(%s, %s): expected nil, got %v", tc.from, tc.to, err)
 		}
 	}
 
 	// invalid: every status → itself, plus a sampling of known-bad edges.
 	for _, s := range allStatuses {
-		if err := TaskMachine.Validate(s, s); err == nil {
-			t.Errorf("TaskMachine.Validate(%s, %s): expected error for self-transition, got nil", s, s)
-		} else if !errors.Is(err, statemachine.ErrInvalidTransition) {
-			t.Errorf("TaskMachine.Validate(%s, %s): error should wrap statemachine.ErrInvalidTransition, got %v", s, s, err)
+		if err := TaskMachine.Check(s, s); err == nil {
+			t.Errorf("TaskMachine.Check(%s, %s): expected error for self-transition, got nil", s, s)
+		} else if !errors.Is(err, statemachine.ErrIllegalTransition) {
+			t.Errorf("TaskMachine.Check(%s, %s): error should wrap statemachine.ErrIllegalTransition, got %v", s, s, err)
 		}
 	}
 
@@ -75,10 +75,10 @@ func TestTaskMachine_Validate(t *testing.T) {
 		{TaskStatusCancelled, TaskStatusDone},
 	}
 	for _, tc := range illegal {
-		if err := TaskMachine.Validate(tc.from, tc.to); err == nil {
-			t.Errorf("TaskMachine.Validate(%s, %s): expected error, got nil", tc.from, tc.to)
-		} else if !errors.Is(err, statemachine.ErrInvalidTransition) {
-			t.Errorf("TaskMachine.Validate(%s, %s): error should wrap statemachine.ErrInvalidTransition, got %v", tc.from, tc.to, err)
+		if err := TaskMachine.Check(tc.from, tc.to); err == nil {
+			t.Errorf("TaskMachine.Check(%s, %s): expected error, got nil", tc.from, tc.to)
+		} else if !errors.Is(err, statemachine.ErrIllegalTransition) {
+			t.Errorf("TaskMachine.Check(%s, %s): error should wrap statemachine.ErrIllegalTransition, got %v", tc.from, tc.to, err)
 		}
 	}
 }

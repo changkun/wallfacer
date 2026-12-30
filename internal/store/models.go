@@ -207,9 +207,9 @@ const (
 	// FailureCategoryCommit marks work that could not be committed or merged, in
 	// tasks that were stored when this was a failure. See Landing.Stop.
 	FailureCategoryCommit FailureCategory = "commit_error"
-	// FailureCategoryModelCredential marks an in-process run that was refused
-	// because no model credential is configured. Nothing ran, and a retry
-	// cannot succeed until a credential is set, so it has no auto-retry budget.
+	// FailureCategoryModelCredential marks a run that found no key for a model.
+	// Nothing was done, and trying again helps only once there is a key, so it has no
+	// auto-retry budget.
 	FailureCategoryModelCredential FailureCategory = "model_credential_missing"
 	// FailureCategorySilent marks a task that waits because its agent printed nothing for
 	// too long and was ended.
@@ -247,7 +247,7 @@ func ParseFailureCategory(raw string) (FailureCategory, bool) {
 
 // TaskMachine encodes the complete task state machine. Only transitions
 // present in this map are accepted by UpdateTaskStatus; all others are rejected.
-var TaskMachine = statemachine.New(map[TaskStatus][]TaskStatus{
+var TaskMachine = statemachine.Must(statemachine.New("Task", []TaskStatus{TaskStatusBacklog}, map[TaskStatus][]TaskStatus{
 	TaskStatusBacklog:    {TaskStatusInProgress},
 	TaskStatusInProgress: {TaskStatusBacklog, TaskStatusWaiting, TaskStatusCommitting, TaskStatusFailed, TaskStatusCancelled},
 	TaskStatusCommitting: {TaskStatusDone, TaskStatusWaiting, TaskStatusInProgress}, // accepted work never fails
@@ -255,7 +255,7 @@ var TaskMachine = statemachine.New(map[TaskStatus][]TaskStatus{
 	TaskStatusFailed:     {TaskStatusInProgress, TaskStatusCommitting, TaskStatusBacklog, TaskStatusCancelled},
 	TaskStatusDone:       {TaskStatusInProgress, TaskStatusCancelled}, // in progress again when its person writes
 	TaskStatusCancelled:  {TaskStatusBacklog},
-})
+}))
 
 //go:generate go run ../../scripts/gen-clone.go
 

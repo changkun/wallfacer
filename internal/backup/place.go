@@ -25,6 +25,10 @@ const (
 	serverName   = "server.json" // whom the computer is to a server; its token is a secret
 	secretEnding = ".secret"
 
+	// SessionsName is the folder with the conversations of the agent that is a part of
+	// Wallfacer.
+	SessionsName = "topos"
+
 	asidePrefix  = "before-restore-"
 	unpackPrefix = "restoring-"
 
@@ -50,6 +54,10 @@ func leftOut(name string, secrets bool) bool {
 	}
 	switch name {
 	case "worktrees", "tmp", "processes", "instance-id", folderlock.Name:
+		return true
+	// As those of every other program, which are not in this folder. An agent without its
+	// conversation is told everything again.
+	case SessionsName:
 		return true
 	// A device that was removed since would be let in again.
 	case "devices.json":

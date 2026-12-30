@@ -122,7 +122,7 @@ func TestTemplatesDoNotHandWriteServerOwnedStatuses(t *testing.T) {
 	// Guard the premise: a legal edge into these states must not exist
 	// from validated, or this test is asserting the wrong thing.
 	for target := range serverOwned {
-		if spec.StatusMachine.CanTransition(spec.StatusValidated, target) &&
+		if spec.StatusMachine.Can(spec.StatusValidated, target) &&
 			target == spec.StatusComplete {
 			t.Fatalf("validated → %s is now legal; revisit this test", target)
 		}

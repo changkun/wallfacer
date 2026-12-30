@@ -40,6 +40,9 @@ type Config struct {
 	// Cursor sandbox fields.
 	CursorAPIKey string // CURSOR_API_KEY
 
+	LatereAPIKey  string // LATERE_API_KEY
+	LatereBaseURL string // LATERE_BASE_URL
+
 	// OpenCode sandbox fields. Provider auth is managed by the opencode CLI
 	// itself (`opencode auth login`); only the server-mode password is read
 	// here, for the future `opencode run --attach` warm-start path.
@@ -85,6 +88,8 @@ var knownKeys = []string{
 	"CLAUDE_DEFAULT_MODEL",
 	"CODEX_DEFAULT_MODEL",
 	"CURSOR_API_KEY",
+	"LATERE_API_KEY",
+	"LATERE_BASE_URL",
 	"OPENCODE_SERVER_PASSWORD",
 	"WALLFACER_MAX_PARALLEL",
 	"WALLFACER_MAX_CHECKS",
@@ -195,6 +200,8 @@ func Parse(path string) (Config, error) {
 			cfg.CodexDefaultModel = v
 		case "CURSOR_API_KEY":
 			cfg.CursorAPIKey = v
+		case "LATERE_BASE_URL":
+			cfg.LatereBaseURL = v
 		case "WALLFACER_TERMINAL_ENABLED":
 			cfg.TerminalEnabled = v != "false"
 		case "WALLFACER_KEEP_AWAKE":
@@ -222,6 +229,7 @@ func Parse(path string) (Config, error) {
 	cfg.APIKey = values["ANTHROPIC_API_KEY"]
 	cfg.OpenAIAPIKey = values["OPENAI_API_KEY"]
 	cfg.CursorAPIKey = values["CURSOR_API_KEY"]
+	cfg.LatereAPIKey = values["LATERE_API_KEY"]
 	return cfg, nil
 }
 
@@ -276,6 +284,8 @@ type Updates struct {
 	OpenAIAPIKey  *string
 	OpenAIBaseURL *string
 	CursorAPIKey  *string
+	LatereAPIKey  *string
+	LatereBaseURL *string
 	Model         *string
 	ReviewModel   *string
 	SmallModel    *string
@@ -309,6 +319,8 @@ func Update(path string, u Updates) error {
 		"OPENAI_API_KEY":              u.OpenAIAPIKey,
 		"OPENAI_BASE_URL":             u.OpenAIBaseURL,
 		"CURSOR_API_KEY":              u.CursorAPIKey,
+		"LATERE_API_KEY":              u.LatereAPIKey,
+		"LATERE_BASE_URL":             u.LatereBaseURL,
 		"WALLFACER_MODEL":             u.Model,
 		"WALLFACER_REVIEW_MODEL":      u.ReviewModel,
 		"WALLFACER_SMALL_MODEL":       u.SmallModel,
