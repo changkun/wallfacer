@@ -200,8 +200,8 @@ func (b *Board) hooksToAllow(waiting []store.Task) map[string]*need {
 	ask := func(folder string) *need {
 		if needs["hooks of "+folder] == nil {
 			needs["hooks of "+folder] = &need{
-				about: "Hooks to allow in " + filepath.Base(folder), why: "No task starts until you allow them",
-				path: "/settings?tab=hooks&repository=" + url.QueryEscape(folder),
+				Kind: InboxHooks, Title: "Hooks to allow in " + filepath.Base(folder), why: "No task starts until you allow them",
+				Path: "/settings?tab=hooks&repository=" + url.QueryEscape(folder), Repository: &InboxRepository{Folder: folder, Name: filepath.Base(folder)},
 			}
 		}
 		return needs["hooks of "+folder]
@@ -209,13 +209,13 @@ func (b *Board) hooksToAllow(waiting []store.Task) map[string]*need {
 	for _, task := range waiting {
 		n := ask(task.HeldHooks.Folder)
 		n.why = "“" + task.Label() + "” is waiting for them"
-		if n.from.IsZero() || task.UpdatedAt.Before(n.from) {
-			n.from = task.UpdatedAt
+		if n.At.IsZero() || task.UpdatedAt.Before(n.At) {
+			n.At = task.UpdatedAt
 		}
 	}
 	if held := b.startsHeld.Load(); held != nil {
-		if n := ask(held.folder); n.from.IsZero() {
-			n.from = held.since
+		if n := ask(held.folder); n.At.IsZero() {
+			n.At = held.since
 		}
 	}
 	return needs

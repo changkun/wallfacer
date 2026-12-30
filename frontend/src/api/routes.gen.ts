@@ -36,7 +36,6 @@ import type {
   CommentList,
   Computer,
   Daily,
-  Day,
   DefinitionProblem,
   DeviceBy,
   DeviceCode,
@@ -68,6 +67,7 @@ import type {
   HookFileState,
   HookFiles,
   Hooks,
+  Inbox,
   Invitation,
   IssueList,
   IssueText,
@@ -1349,7 +1349,7 @@ export interface Routes {
     };
     answer: BatchCreateResponse;
   };
-  /** A page of the archived tasks, the last one first: before, limit, q and project choose which. */
+  /** A page of the archived tasks, the last one first: before, limit, q, status and project choose which. */
   'GET /tasks/archived': {
     answer: TaskPage;
   };
@@ -1836,9 +1836,9 @@ export interface Routes {
     };
     answer: Note;
   };
-  /** What the person should look at, over all their workspaces: work that waits for them, notes with something to decide, and what has landed since yesterday. */
-  'GET /api/day': {
-    answer: Day;
+  /** What goes no further without the person, over all their workspaces, the newest first. It asks no host: that of the open workspace is asked by GET /shipping. */
+  'GET /api/inbox': {
+    answer: Inbox;
   };
   /** Say that a person uses the console now. A notice that comes before this goes nowhere else; one after which nobody has for two minutes goes to Slack. */
   'POST /api/notices/used': {

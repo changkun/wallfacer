@@ -11,7 +11,6 @@ import (
 	"time"
 
 	"latere.ai/x/wallfacer/internal/calendar"
-	"latere.ai/x/wallfacer/internal/handler"
 	"latere.ai/x/wallfacer/internal/logger"
 	"latere.ai/x/wallfacer/internal/notice"
 )
@@ -57,19 +56,28 @@ func (a agenda) tellDay(ctx context.Context, at, now time.Time) error {
 	if err != nil {
 		return err
 	}
-	work, err := a.core.Day(ctx, now)
+	inbox, err := a.core.Inbox(ctx, now)
 	if err != nil {
 		return err
 	}
-	if text := dayText(events, work, now); text != "" {
-		a.crier.Say(ctx, notice.Notice{Title: "Daily summary", Text: text, Path: "/schedule"})
+	landed, err := a.core.LandedSince(ctx, calendar.Midnight(now).AddDate(0, 0, -1))
+	if err != nil {
+		return err
+	}
+	if text := dayText(events, len(inbox.Items), landed, now); text != "" {
+		page := "/schedule"
+		if len(inbox.Items) > 0 {
+			page = "/inbox"
+		}
+		a.crier.Say(ctx, notice.Notice{Title: "Daily summary", Text: text, Path: page})
 	}
 	return nil
 }
 
 // dayText says in a line what there is on a day, or nothing. events are those that are
-// not over.
-func dayText(events []calendar.PlannedEvent, work handler.Day, now time.Time) string {
+// not over, waiting is how much waits for the person, and landed how many tasks have landed since
+// yesterday began.
+func dayText(events []calendar.PlannedEvent, waiting, landed int, now time.Time) string {
 	var parts []string
 	if n := len(events); n > 0 {
 		part := counted(n, "event", "events")
@@ -78,14 +86,11 @@ func dayText(events []calendar.PlannedEvent, work handler.Day, now time.Time) st
 		}
 		parts = append(parts, part)
 	}
-	if n := len(work.Waiting); n > 0 {
-		parts = append(parts, counted(n, "thing waits", "things wait")+" for you")
+	if waiting > 0 {
+		parts = append(parts, counted(waiting, "thing waits", "things wait")+" for you")
 	}
-	if n := len(work.ToDecide); n > 0 {
-		parts = append(parts, counted(n, "note", "notes")+" to decide on")
-	}
-	if n := len(work.Landed); n > 0 {
-		parts = append(parts, counted(n, "task", "tasks")+" merged since yesterday")
+	if landed > 0 {
+		parts = append(parts, counted(landed, "task", "tasks")+" merged since yesterday")
 	}
 	return strings.Join(parts, " · ")
 }

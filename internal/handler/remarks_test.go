@@ -45,8 +45,8 @@ func TestRemarks_ReachThePerson(t *testing.T) {
 		}
 		path := "/board?task=" + id.String() + "&tab=overview"
 		wantTold(t, told(), notice.Notice{Title: "add a parser", Text: "Ada: Does it read **tabs**? · parser", Path: path, Workspace: a.ws})
-		if day := a.day(t); len(day.Waiting) != 2 {
-			t.Errorf("the day has %+v", day.Waiting)
+		if items := a.inbox(t).Items; len(items) != 2 {
+			t.Errorf("the Inbox has %+v", items)
 		}
 		if len(a.task(t, id).Inbox) != 0 {
 			t.Error("the agent gets it")
@@ -58,8 +58,8 @@ func TestRemarks_ReachThePerson(t *testing.T) {
 		wantTold(t, told(), notice.Notice{Title: "add a parser", Text: "Ada: And spaces? · parser", Path: path, Workspace: a.ws})
 
 		wantReply(t, a.post(id, "/remarks/read", ""), http.StatusNoContent, "")
-		if day := a.day(t); len(day.Waiting) != 1 {
-			t.Errorf("after it was read, the day has %+v", day.Waiting)
+		if items := a.inbox(t).Items; len(items) != 1 {
+			t.Errorf("after it was read, the Inbox has %+v", items)
 		}
 		others.got()
 		wantReply(t, a.post(id, "/remarks", `{"text":" Both. "}`), http.StatusNoContent, "")
@@ -79,8 +79,8 @@ func TestRemarks_AnAnswerIsRead(t *testing.T) {
 		if !a.h.TakeRemark(t.Context(), "acme", coordinator.TaskRemark{ID: uuid.NewString(), Workspace: a.ws, Task: id.String(), Text: "Yes."}) {
 			t.Fatal("the task does not have the answer")
 		}
-		if day := a.day(t); len(day.Waiting) != 0 {
-			t.Errorf("the day has %+v", day.Waiting)
+		if items := a.inbox(t).Items; len(items) != 0 {
+			t.Errorf("the Inbox has %+v", items)
 		}
 	})
 }
@@ -127,8 +127,8 @@ func TestRemarks_OnArchivedWork(t *testing.T) {
 		if !a.says(t, id, "Thank you") {
 			t.Fatal("the task does not have it")
 		}
-		if day := a.day(t); len(day.Waiting) != 1 {
-			t.Errorf("the day has %+v", day.Waiting)
+		if items := a.inbox(t).Items; len(items) != 1 {
+			t.Errorf("the Inbox has %+v", items)
 		}
 	})
 }

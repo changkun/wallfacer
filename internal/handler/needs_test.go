@@ -7,6 +7,7 @@ import (
 	"context"
 	"net/http"
 	"slices"
+	"strings"
 	"testing"
 	"testing/synctest"
 	"time"
@@ -164,8 +165,40 @@ func TestNeeds_SeveralAreOneNotice(t *testing.T) {
 		a.seed(t, store.TaskStatusWaiting, "")
 		a.seed(t, store.TaskStatusFailed, "")
 		time.Sleep(aMoment)
-		wantTold(t, told(), notice.Notice{Title: "2 tasks wait for you", Text: "add a parser, add a parser · parser", Path: "/board", Workspace: a.ws})
+		wantTold(t, told(), notice.Notice{Title: "2 things wait for you", Text: "add a parser, add a parser · parser", Path: "/inbox", Workspace: a.ws})
 	})
+}
+
+// What a host says first has been there before, and is no news. What it says next is.
+func TestNeeds_OfAHost(t *testing.T) {
+	t.Parallel()
+	f := newShippingFixture(t, byPull)
+	told := f.listens(t, `{"notify_waiting":true}`)
+	review := func(number int, title string) map[string]any {
+		return map[string]any{
+			"id": title, "number": number, "title": title, "state": "OPEN", "headRefName": title, "author": map[string]any{"login": "bob"},
+			"reviewRequests": map[string]any{"nodes": []map[string]any{{"requestedReviewer": map[string]any{"login": "me"}}}},
+		}
+	}
+	// looks has GitHub asked, and then all that waits looked at.
+	looks := func() []notice.Notice {
+		t.Helper()
+		f.connect("me") // forgets what GitHub said before
+		f.page(t)
+		wantReply(t, f.do(http.MethodPut, "/api/env", `{"notify_waiting":true}`), http.StatusNoContent, "")
+		f.settle(t)
+		return told()
+	}
+	f.settle(t)
+	f.pulls = []map[string]any{review(7, "old")}
+	f.checks[f.commit(t, "a.txt")] = "SUCCESS"
+	wantTold(t, looks())
+	f.pulls = append(f.pulls, review(9, "new"))
+	f.checks[f.commit(t, "b.txt")] = "FAILURE" // of which the person is told with a switch of its own
+	got := looks()
+	if len(got) != 1 || got[0].Title != "new" || !strings.HasPrefix(got[0].Text, "Waiting for your review · ") || !strings.HasSuffix(got[0].Path, "&number=9") {
+		t.Errorf("the person is told %+v", got)
+	}
 }
 
 // Whoever switches the notices on hears of what comes, and not of all that has waited.

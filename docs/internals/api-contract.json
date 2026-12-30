@@ -1673,7 +1673,7 @@
       "method": "GET",
       "pattern": "/api/o/{org}/w/{workspace}/tasks/archived",
       "name": "ListArchivedTasks",
-      "description": "A page of the archived tasks, the last one first: before, limit, q and project choose which.",
+      "description": "A page of the archived tasks, the last one first: before, limit, q, status and project choose which.",
       "tags": [
         "tasks"
       ]
@@ -2348,11 +2348,11 @@
     },
     {
       "method": "GET",
-      "pattern": "/api/day",
-      "name": "GetDay",
-      "description": "What the person should look at, over all their workspaces: work that waits for them, notes with something to decide, and what has landed since yesterday.",
+      "pattern": "/api/inbox",
+      "name": "GetInbox",
+      "description": "What goes no further without the person, over all their workspaces, the newest first. It asks no host: that of the open workspace is asked by GET /shipping.",
       "tags": [
-        "schedule"
+        "inbox"
       ]
     },
     {

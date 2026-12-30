@@ -70,22 +70,22 @@ func TestHooksAfterwards_OneThatFailsIsTold(t *testing.T) {
 		a.deployed(t, first, hooks.Failed)
 		time.Sleep(time.Minute)
 		wantTold(t, told(), notice.Notice{Title: "add a parser", Text: "“make deploy” failed. Read its output · parser", Path: "/board?task=" + first.String(), Workspace: a.ws})
-		if day := a.day(t).Waiting; len(day) != 1 {
-			t.Errorf("what waits for the person is %+v", day)
+		if items := a.inbox(t).Items; len(items) != 1 {
+			t.Errorf("what waits for the person is %+v", items)
 		}
 		a.deployed(t, second, hooks.Passed)
 		time.Sleep(time.Minute)
-		if day := a.day(t).Waiting; len(day) != 0 {
-			t.Errorf("after one that worked, %+v waits for the person", day)
+		if items := a.inbox(t).Items; len(items) != 0 {
+			t.Errorf("after one that worked, %+v waits for the person", items)
 		}
 		third := a.seed(t, store.TaskStatusDone, "")
 		a.deployed(t, third, hooks.Impossible)
-		if day := a.day(t).Waiting; len(day) != 1 {
-			t.Errorf("after one that could not run, %+v waits for the person", day)
+		if items := a.inbox(t).Items; len(items) != 1 {
+			t.Errorf("after one that could not run, %+v waits for the person", items)
 		}
 		must(t, a.s.SetTaskArchived(t.Context(), third, true))
-		if day := a.day(t).Waiting; len(day) != 0 {
-			t.Errorf("once the task is archived, %+v waits for the person", day)
+		if items := a.inbox(t).Items; len(items) != 0 {
+			t.Errorf("once the task is archived, %+v waits for the person", items)
 		}
 	})
 }
@@ -97,10 +97,10 @@ func TestHooksAfterwards_OneAfterARelease(t *testing.T) {
 		must(t, released.Begin([]store.HookRun{{ID: "1", Name: "npm publish", Moment: hooks.Released, Of: "a", Folder: "/x/repo", Version: "v1.2.0", Started: time.Now()}}))
 		must(t, released.EndHook(t.Context(), "1", store.HookEnd{Outcome: hooks.Failed, Outputs: []string{"no access"}}))
 		time.Sleep(time.Hour)
-		wantTold(t, told(), notice.Notice{Title: "v1.2.0 of repo", Text: "“npm publish” failed. Read its output · parser", Path: "/shipping?tab=releases&repository=repo", Workspace: a.ws})
+		wantTold(t, told(), notice.Notice{Title: "v1.2.0 of repo", Text: "“npm publish” failed. Read its output · parser", Path: "/shipping?repository=repo&tab=releases", Workspace: a.ws})
 		time.Sleep(24 * time.Hour)
-		if day := a.day(t).Waiting; len(day) != 0 {
-			t.Errorf("the day after, %+v waits for the person", day)
+		if items := a.inbox(t).Items; len(items) != 0 {
+			t.Errorf("the day after, %+v waits for the person", items)
 		}
 	})
 }
@@ -119,8 +119,8 @@ func TestHooksAfterwards_GoOnAfterTheAnswer(t *testing.T) {
 			time.Sleep(time.Second)
 			must(t, a.s.Landed(t.Context(), id, store.Following{Held: &store.HeldHooks{Moment: hooks.Landed, Folder: file.Folder}}))
 		}
-		if day := a.day(t).Waiting; len(day) != 1 || day[0].Text != "“add a parser” is waiting for them" {
-			t.Errorf("what waits for the person is %+v", day)
+		if items := a.inbox(t).Items; len(items) != 1 || items[0].Why != "“add a parser” is waiting for them" {
+			t.Errorf("what waits for the person is %+v", items)
 		}
 		a.automate(t)
 		synctest.Wait()

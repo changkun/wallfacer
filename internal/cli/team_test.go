@@ -101,10 +101,10 @@ func TestCommand_PeopleWriteAboutATask(t *testing.T) {
 
 	at := bo.sees(t, organization, func(shown coordinator.SharedTask) bool { return shown.ID == task.ID })
 	bo.ask(t, http.MethodPost, "/api/o/"+organization+"/board/remarks", `{"workspace":"`+at+`","task":"`+task.ID+`","text":"Also spaces?"}`, nil)
-	var day struct{ Waiting []struct{ Text string } }
-	s.getJSON(t, "/api/day", &day)
-	if len(day.Waiting) != 1 || day.Waiting[0].Text != "Bo: Also spaces?" {
-		t.Errorf("Ada is told %+v", day.Waiting)
+	var inbox struct{ Items []struct{ Why string } }
+	s.getJSON(t, "/api/inbox", &inbox)
+	if len(inbox.Items) != 1 || inbox.Items[0].Why != "Bo: Also spaces?" {
+		t.Errorf("Ada is told %+v", inbox.Items)
 	}
 	if resp, body := s.do(t, http.MethodPost, in+"/tasks/"+task.ID+"/remarks", `{"text":"Both."}`); resp.StatusCode != http.StatusNoContent {
 		t.Fatalf("answer: %d %s", resp.StatusCode, body)

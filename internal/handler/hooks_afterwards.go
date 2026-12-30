@@ -8,7 +8,6 @@ import (
 	"context"
 	"errors"
 	"net/http"
-	"net/url"
 	"path/filepath"
 	"slices"
 	"time"
@@ -113,14 +112,15 @@ func (b *Board) failedAfterwards(tasks []store.Task) map[string]*need {
 	needs := map[string]*need{}
 	for _, t := range tasks {
 		if i := slices.IndexFunc(t.Hooks, wrong); i >= 0 && t.Status == store.TaskStatusDone && !t.Archived {
-			needs[t.ID.String()] = &need{about: t.Label(), task: &t, stop: stopAfterwards(t.Hooks[i]), from: lastSeen(t.Hooks[i]), path: pathOfTask(&t)}
+			needs[t.ID.String()] = &need{Kind: InboxTask, Title: t.Label(), project: &t.Project, Task: &t, stop: stopAfterwards(t.Hooks[i]), At: lastSeen(t.Hooks[i]), Path: pathOfTask(&t)}
 		}
 	}
 	for _, run := range released {
-		if repository := filepath.Base(run.Folder); wrong(run) && time.Since(lastSeen(run)) < releaseIsNews {
+		if until := lastSeen(run).Add(releaseIsNews); wrong(run) && time.Now().Before(until) {
+			name := filepath.Base(run.Folder)
 			needs[run.ID] = &need{
-				about: run.Version + " of " + repository, stop: stopAfterwards(run), from: lastSeen(run),
-				path: "/shipping?tab=releases&repository=" + url.QueryEscape(repository),
+				Kind: InboxHook, Title: run.Version + " of " + name, stop: stopAfterwards(run), At: lastSeen(run), until: until,
+				Path: pathOfRepository(name, "releases"), Repository: &InboxRepository{Folder: run.Folder, Name: name}, Hook: &run,
 			}
 		}
 	}

@@ -54,7 +54,6 @@ type boardStream struct {
 	counts []taskCounts      // what it knows of all workspaces
 	apps   []preview.State   // what it knows of the previews
 	agents []atwork.Agent    // and of the agents that work
-	wrong  *int              // how many errors in production it knows of
 	desk   *desk.Desk        // whose board of a team it knows, or nil
 	heard  int64             // the last change of that
 	rules  *boardRules       // which it knows

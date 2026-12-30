@@ -295,42 +295,6 @@ func sayProduction(n production.News) (title, text string) {
 	return "New error in production", sanitize.Truncate(n.Title, longestSaid)
 }
 
-// addProduction adds the new errors that nobody works on to the day of the person.
-func (b *Board) addProduction(ctx context.Context, d *Day) error {
-	soon, enough := context.WithTimeout(ctx, productionSoon)
-	defer enough()
-	states, err := b.production.Read(soon, productionUnseen)
-	if err != nil {
-		return fmt.Errorf("read what is wrong in production: %w", err)
-	}
-	for _, n := range shipping.Unanswered(states, b.store.TasksForPrincipal(ctx, principalFrom(ctx), true)) {
-		title, text := sayProduction(n)
-		d.Waiting = append(d.Waiting, DayItem{Workspace: b.id, Title: title, Text: text, Path: pathOfShipping, At: n.First})
-	}
-	return nil
-}
-
-// sendProduction sends how many errors in production wait for the person, unless the client
-// knows it. No source is asked for that.
-func (s *boardStream) sendProduction(ctx context.Context) error {
-	states, err := s.production.Last()
-	if err != nil {
-		logger.Handler.WarnContext(ctx, "a page does not say that something is wrong in production", "workspace", s.id, "error", err)
-	}
-	waits := 0
-	if len(production.NewIn(states)) > 0 {
-		waits = len(shipping.Unanswered(states, s.store.TasksForPrincipal(ctx, s.viewer, true)))
-	}
-	if s.wrong != nil && *s.wrong == waits {
-		return nil
-	}
-	s.wrong = &waits
-	return s.out.JSON("production", productionWaits{Waits: waits})
-}
-
-// productionWaits is the event "production" of the board.
-//
-//ts:export ProductionWaits
-type productionWaits struct {
-	Waits int `json:"waits"`
-}
+// sendProduction tells the client that what is wrong in production is not as it was. It asks for
+// what it shows of that itself.
+func (s *boardStream) sendProduction() error { return s.out.JSON("production", struct{}{}) }

@@ -183,8 +183,14 @@ func TestShippingPage_WhatATaskDidIsOnTheBranchAndNotReleased(t *testing.T) {
 	must(t, f.s.UpdateTaskTitle(ctx, id, "Read numbers"))
 	must(t, f.s.UpdateTaskBaseCommitHashes(ctx, id, map[string]string{f.repo: before}))
 	must(t, f.s.UpdateTaskCommitHashes(ctx, id, map[string]string{f.repo: second}))
+	reports, err := f.s.Projects().Create("Reports", "")
+	must(t, err)
+	must(t, f.s.MoveToProject(ctx, id, reports.ID))
 
 	r := f.only(t)
+	if len(r.Waiting) == 2 && r.Waiting[1].Task != nil && r.Waiting[1].Task.Project != reports.ID {
+		t.Errorf("the work is of the project %q, want %q", r.Waiting[1].Task.Project, reports.ID)
+	}
 	if r.Name != filepath.Base(f.repo) || r.Branch != "main" || r.URL != f.gh.URL+"/o/r" || r.Problem != "" || r.KnownAt == nil {
 		t.Errorf("repository = %+v", r)
 	}

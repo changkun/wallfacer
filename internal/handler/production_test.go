@@ -4,7 +4,6 @@
 package handler_test
 
 import (
-	"encoding/json/v2"
 	"fmt"
 	"net/http"
 	"os"
@@ -17,7 +16,6 @@ import (
 
 	"latere.ai/x/wallfacer/internal/constants"
 	"latere.ai/x/wallfacer/internal/notice"
-	"latere.ai/x/wallfacer/internal/pkg/jsonopt"
 	"latere.ai/x/wallfacer/internal/production"
 	"latere.ai/x/wallfacer/internal/production/productiontest"
 	"latere.ai/x/wallfacer/internal/shipping"
@@ -49,20 +47,18 @@ func anIssue(id, title string) productiontest.Issue {
 	return productiontest.Issue{ID: id, Title: title, Count: 3, Users: 2, First: at, Last: at.Add(time.Second)}
 }
 
-// waits says how many errors the board has to say wait for the person.
-func (c *boardClient) waits(t *testing.T, want int) {
+// waits waits until the page is told that production is not as it was, and compares how many
+// errors wait for the person then.
+func (c *boardClient) waits(t *testing.T, a *api, want int) {
 	t.Helper()
-	late, last := time.After(waitLimit), ""
-	for {
+	for late := time.After(waitLimit); ; {
+		if len(a.inbox(t).Items) == want {
+			return
+		}
 		select {
-		case last = <-c.wrong:
-			var now struct{ Waits int }
-			must(t, json.Unmarshal([]byte(last), &now, jsonopt.Read))
-			if now.Waits == want {
-				return
-			}
+		case <-c.wrong:
 		case <-late:
-			t.Fatalf("the board says %s, want %d", last, want)
+			t.Fatalf("there wait %+v, want %d", a.inbox(t).Items, want)
 		}
 	}
 }
@@ -76,7 +72,7 @@ func TestProduction_FromTheErrorToItsTask(t *testing.T) {
 	}
 	source := f.connectSentry(t, sentry)
 	board := f.api.connect(t, "", "")
-	board.waits(t, 0)
+	board.waits(t, f.api, 0)
 
 	// The work of a task lands and gets to the users with a release.
 	report := f.seed(t, store.TaskStatusDone, "")
@@ -92,7 +88,7 @@ func TestProduction_FromTheErrorToItsTask(t *testing.T) {
 	if len(p.Errors) != 1 || p.Errors[0].Since == nil || p.Errors[0].Since.Tag != "v1.0.0" || !p.Errors[0].Likely || p.Errors[0].Tasks[0].ID != report {
 		t.Fatalf("the error does not name the release and the task: %s", toJSON(t, p))
 	}
-	board.waits(t, 1)
+	board.waits(t, f.api, 1)
 	at := "/production/sources/" + source.ID + "/errors/71"
 	rec := f.do(http.MethodGet, at, "")
 	wantReply(t, rec, http.StatusOK, "")
@@ -107,7 +103,7 @@ func TestProduction_FromTheErrorToItsTask(t *testing.T) {
 	about := store.About{Kind: store.AboutError, Source: source.ID, ID: "71", Title: issue.Title, URL: sentry.URL + "/issues/71/"}
 	rec = f.do(http.MethodPost, "/tasks", toJSON(t, map[string]any{"prompt": details.Prompt, "about": about}))
 	wantReply(t, rec, http.StatusCreated, "")
-	board.waits(t, 0)
+	board.waits(t, f.api, 0)
 	repair := f.atProduction(t).Errors[0].Repair
 	if repair == nil || repair.Stage != shipping.RepairInWork || repair.Task.ID != decode[store.Task](t, rec).ID {
 		t.Errorf("the repair is %+v", repair)
@@ -144,7 +140,7 @@ func TestProduction_TasksOfAnotherPersonAreHidden(t *testing.T) {
 		}
 	}
 	f.signIn(t, "bob", "globex")
-	f.api.connect(t, "", "").waits(t, 1) // the task that nobody of bob's sees is not for them
+	f.api.connect(t, "", "").waits(t, f.api, 1) // the task that nobody of bob's sees is not for them
 }
 
 func TestProduction_Sources(t *testing.T) {
@@ -217,17 +213,9 @@ func TestProduction_PutAside(t *testing.T) {
 	sentry.Set(anIssue("71", "TypeError: total is undefined"), anIssue("72", "SyntaxError: bad date"))
 	board := a.connect(t, "", "")
 	a.atProduction(t)
-	board.waits(t, 2)
+	board.waits(t, a, 2)
 	wantReply(t, a.do(http.MethodPost, "/production/sources/"+source.ID+"/errors/71/aside", ""), http.StatusNoContent, "")
-	board.waits(t, 1)
-	// A change of a task does not change that, so the board says nothing about it again.
-	a.rename(t, a.seed(t, store.TaskStatusBacklog, ""), "Another title")
-	board.next(t, "snapshot")
-	board.next(t, "task-updated")
-	board.next(t, "task-updated")
-	if n := len(board.wrong); n > 0 {
-		t.Errorf("the board said it %d times more", n)
-	}
+	board.waits(t, a, 1)
 	if p := a.atProduction(t); len(p.Errors) != 1 || p.Errors[0].Fault.ID != "72" || len(p.Older) != 1 || !p.Older[0].Aside {
 		t.Errorf("after one was put aside: %s", toJSON(t, p))
 	}
@@ -310,7 +298,7 @@ func TestProduction_TellsNobodyWhoDoesNotWant(t *testing.T) {
 		board := a.connect(t, "", "")
 		says(t, folder, "no memory left")
 		time.Sleep(6 * time.Minute)
-		board.waits(t, 1) // the page that is open is not behind
+		board.waits(t, a, 1) // the page that is open is not behind
 		wantTold(t, told())
 		// What the person could have seen is no news when they want to be told.
 		wantReply(t, a.do(http.MethodPut, "/api/env", `{"notify_production":true}`), http.StatusNoContent, "")
@@ -333,20 +321,4 @@ func TestProduction_LooksMoreOftenAfterALanding(t *testing.T) {
 			t.Error("a minute after the landing nobody knows of the error")
 		}
 	})
-}
-
-func TestDay_ErrorsInProduction(t *testing.T) {
-	t.Parallel()
-	a := newManagedAPI(t, t.TempDir())
-	sentry := productiontest.NewSentry(t)
-	source := a.connectSentry(t, sentry)
-	sentry.Set(anIssue("71", "TypeError: total is undefined"))
-	want := []string{"New error in production", "TypeError: total is undefined", "/shipping"}
-	if d := a.day(t); len(d.Waiting) != 1 || !slices.Equal([]string{d.Waiting[0].Title, d.Waiting[0].Text, d.Waiting[0].Path}, want) {
-		t.Errorf("the day is %+v", d)
-	}
-	wantReply(t, a.do(http.MethodPost, "/tasks", toJSON(t, map[string]any{"prompt": "repair it", "about": store.About{Kind: store.AboutError, Source: source.ID, ID: "71"}})), http.StatusCreated, "")
-	if d := a.day(t); len(d.Waiting) != 0 {
-		t.Errorf("the day after a task was made for it is %+v", d)
-	}
 }

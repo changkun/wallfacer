@@ -85,8 +85,8 @@ type Board struct {
 	// told.
 	needsMu sync.Mutex
 	needs   map[string]*need
-	// hearsTeam is set while needs has what others do on the board of the team.
-	hearsTeam bool
+	// heardOf has who had answered when needs was made, see [Board.heard].
+	heardOf map[string]bool
 	// failures has for each folder the failure of its branch that the person knows.
 	// Guarded by telling.
 	failures map[string]string

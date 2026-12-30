@@ -138,6 +138,32 @@ func (h *Handler) eachBoard(fn func(*Board)) {
 	}
 }
 
+// whileOpen calls fn with the board of a workspace if that is open, and reports whether it is.
+// That is no use of the board, so whoever asks again and again does not keep it open.
+func (h *Handler) whileOpen(id string, fn func(*Board)) bool {
+	h.boards.mu.Lock()
+	slot, ok := h.boards.slots[id]
+	if ok {
+		slot.uses++ // it does not close under fn
+	}
+	h.boards.mu.Unlock()
+	if !ok {
+		return false
+	}
+	defer func() {
+		h.boards.mu.Lock()
+		defer h.boards.mu.Unlock()
+		slot.uses--
+	}()
+	slot.opening.Lock()
+	b := slot.board
+	slot.opening.Unlock()
+	if b != nil {
+		fn(b)
+	}
+	return b != nil
+}
+
 // StartAutomation has every workspace follow its own switches and routines until
 // ctx ends, also while nobody looks at it. The workspaces open in the
 // background, the one used last first, and those without anything to do close
@@ -156,7 +182,7 @@ func (h *Handler) StartAutomation(ctx context.Context) {
 			case <-ctx.Done():
 				return
 			case now := <-tick.C:
-				h.closeIdle(now)
+				h.closeIdle(now) //nolint:contextcheck // what a board leaves behind is kept also when the server stops
 			}
 		}
 	})
@@ -206,6 +232,7 @@ func (h *Handler) closeIdle(now time.Time) {
 	}
 	h.boards.mu.Unlock()
 	for _, slot := range idle {
+		slot.board.leaveNeeds()
 		slot.board.close()
 		slot.board = nil
 		slot.opening.Unlock()
@@ -222,6 +249,7 @@ func (h *Handler) closeBoard(id string, tasks *store.Store) {
 	if ok {
 		slot.close()
 	}
+	h.atRest.forget(id)
 	if err := h.sourcesIn(context.Background(), tasks.DataDir()).ForgetKeys(); err != nil {
 		logger.Handler.Warn("the key of a source of a deleted workspace is still here", "workspace", id, "error", err)
 	}

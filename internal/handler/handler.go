@@ -61,6 +61,8 @@ type Handler struct {
 	github *github.Connection
 	// shipped keeps what GitHub said about the branches of repositories.
 	shipped *shipping.States
+	// atRest is what waits in the workspaces whose board is closed.
+	atRest atRest
 	// linear is the connection of the person to Linear. Nil until SetLinear.
 	linear *linear.Connection
 	// takingIssues is held while tasks are made of issues with a label. Two workspaces can have

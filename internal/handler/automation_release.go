@@ -8,9 +8,7 @@ import (
 	"context"
 	"errors"
 	"net/http"
-	"path/filepath"
 	"slices"
-	"strings"
 	"time"
 
 	"latere.ai/x/pkg/watcher"
@@ -228,24 +226,4 @@ func (b *Board) releasedAlone(folder string) (made []string, failed *shipping.Fa
 	}
 	made, err = b.book.Released(folder)
 	return made, failed, err
-}
-
-// failedReleases returns the releases without a person that were not made. The same reason at
-// the next commit is no news.
-func (b *Board) failedReleases() map[string]*need {
-	needs := map[string]*need{}
-	for _, folder := range b.Folders() {
-		_, failed, err := b.releasedAlone(folder)
-		if err != nil {
-			logger.Handler.Warn("it is not known whether a release has failed", "folder", folder, "error", err)
-			continue
-		}
-		if failed != nil && time.Since(failed.At) < releaseIsNews {
-			needs["release "+folder+" "+failed.Reason] = &need{
-				about: failed.Version + " of " + filepath.Base(folder) + " was not released",
-				why:   strings.TrimSuffix(failed.Reason, "."), from: failed.At, path: pathOfShipping,
-			}
-		}
-	}
-	return needs
 }

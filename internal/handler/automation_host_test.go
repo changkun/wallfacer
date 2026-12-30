@@ -228,7 +228,7 @@ func TestAutomation_EndsRepairsThatDoNotHelp(t *testing.T) {
 	if task := f.taskNow(t, id); len(task.Inbox) != 1 || !strings.Contains(task.Inbox[0].Text, "TestSum") {
 		t.Errorf("what failed does not wait for the person: %+v", task.Inbox)
 	}
-	wantReply(t, f.do(http.MethodGet, "/api/day", ""), http.StatusOK, "The task had 2 turns without you")
+	wantReply(t, f.do(http.MethodGet, "/api/inbox", ""), http.StatusOK, "The task had 2 turns without you")
 
 	wantReply(t, f.post(id, "/feedback", `{"message":"Look at the seed."}`), http.StatusOK, "")
 	f.settle(t)

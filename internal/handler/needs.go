@@ -12,7 +12,6 @@ import (
 	"strings"
 	"time"
 
-	"latere.ai/x/pkg/sanitize"
 	"latere.ai/x/pkg/watcher"
 
 	"latere.ai/x/wallfacer/internal/constants"
@@ -28,11 +27,12 @@ import (
 
 // A need is why work goes no further before the person does something.
 type need struct {
+	InboxItem
 	stop
-	about string
-	task  *store.Task // whose state is why; nil where something else is
-	path  string      // the page of the console on which they see it
-	from  time.Time   // since when the work stands like this
+	project *string   // the ID of the one that it belongs to, or nil
+	until   time.Time // when it is no news any more, or zero for what stays until it is done
+	// by names who has said it, if that can be long after the board has opened, see [Board.heard].
+	by string
 
 	since time.Time // since when it is known here
 	told  bool
@@ -119,18 +119,27 @@ func (b *Board) tellNeeds(ctx context.Context, now time.Time) {
 	b.needsMu.Lock()
 	defer b.needsMu.Unlock()
 	if !b.wishes.Get().waiting {
-		b.needs = nil
+		b.needs, b.heardOf = nil, nil
 		return
 	}
-	needs, first := b.needsNow(ctx, nil), b.needs == nil
-	// What others have done is known only once the server has answered.
-	ofTeam := b.newsOfTeam()
-	maps.Copy(needs, ofTeam)
-	firstOfTeam := !b.hearsTeam
-	b.hearsTeam = ofTeam != nil
+	heard := b.heard() // before the needs: whoever answers in between was not there yet
+	needs, err := b.waiting(ctx, nil)
+	if err != nil {
+		logger.Handler.WarnContext(ctx, "the person is not told of all that waits", "workspace", b.id, "error", err)
+		for id, n := range b.needs {
+			if needs[id] == nil {
+				needs[id] = n // it did not end, as far as is known
+			}
+		}
+	}
+	maps.Copy(needs, b.newsOfTeam())
 	var news []*need
 	for id, n := range needs {
-		n.since, n.told = now, first || firstOfTeam && ofTeam[id] != nil
+		if n.Kind == InboxBranch || n.Kind == InboxError {
+			delete(needs, id) // the settings have a switch of its own for each, see tellOfFailure and lookAtProduction
+			continue
+		}
+		n.since, n.told = now, !b.heardOf[n.by]
 		if before, ok := b.needs[id]; ok {
 			n.since, n.told = before.since, before.told
 		}
@@ -139,7 +148,7 @@ func (b *Board) tellNeeds(ctx context.Context, now time.Time) {
 			news = append(news, n)
 		}
 	}
-	b.needs = needs
+	b.needs, b.heardOf = needs, heard
 	if len(news) > 0 {
 		b.crier(ctx, b.noticeOf(news))
 	}
@@ -147,61 +156,19 @@ func (b *Board) tellNeeds(ctx context.Context, now time.Time) {
 
 func (b *Board) noticeOf(news []*need) notice.Notice {
 	if len(news) == 1 {
-		return b.noticeAbout(news[0].about, news[0].said(), news[0].path)
+		return b.noticeAbout(news[0].Title, news[0].said(), news[0].Path)
 	}
-	about := make([]string, 0, len(news))
+	titles := make([]string, 0, len(news))
 	for _, n := range news {
-		about = append(about, n.about)
+		titles = append(titles, n.Title)
 	}
-	slices.Sort(about)
-	return b.noticeAbout(fmt.Sprintf("%d tasks wait for you", len(news)), strings.Join(about, ", "), "/board")
+	slices.Sort(titles)
+	return b.noticeAbout(fmt.Sprintf("%d things wait for you", len(news)), strings.Join(titles, ", "), "/inbox")
 }
 
 // noticeAbout names the workspace too, because the person can be in another one.
 func (b *Board) noticeAbout(title, text, path string) notice.Notice {
 	return notice.Notice{Title: title, Text: text + " · " + b.record().Label(), Path: path, Workspace: b.id}
-}
-
-// needsNow returns what needs the person at present, by the task, the folder, or what
-// was said. It is about the tasks that they may see.
-func (b *Board) needsNow(ctx context.Context, who *store.Principal) map[string]*need {
-	needs := map[string]*need{}
-	tasks := b.store.TasksForPrincipal(ctx, who, true)
-	var held []store.Task
-	var lands time.Time // since when the first task of the line is accepted
-	for _, t := range tasks {
-		// Others see landed work also when it is archived, and can write about it.
-		if r := t.UnreadRemark(); r != nil {
-			needs[r.ID.String()] = &need{
-				about: t.Label(), why: r.Name + ": " + sanitize.Truncate(strings.Join(strings.Fields(r.Text), " "), longestSaid),
-				from: r.Sent, path: pathOfTask(&t) + "&tab=overview",
-			}
-		}
-		if t.Status == store.TaskStatusCommitting && t.Landing != nil && (lands.IsZero() || t.Landing.AcceptedAt.Before(lands)) {
-			lands = t.Landing.AcceptedAt
-		}
-		if t.HeldHooks != nil {
-			held = append(held, t) // several are one question
-		} else if parts := b.heldParts(ctx, t); len(parts) > 0 {
-			held = append(held, parts...)
-		} else if stands := b.whyItNeedsPerson(ctx, &t); stands.why != "" {
-			needs[t.ID.String()] = &need{about: t.Label(), task: &t, stop: stands, from: t.UpdatedAt, path: pathOfTask(&t)}
-		}
-	}
-	maps.Copy(needs, b.failedAfterwards(tasks))
-	maps.Copy(needs, b.failedReleases())
-	maps.Copy(needs, b.hooksToAllow(held))
-	maps.Copy(needs, b.asksOfTeam())
-	if lands.IsZero() {
-		return needs
-	}
-	for _, folder := range b.Folders() {
-		if q := b.runner.Question(ctx, folder); q != nil {
-			needs[q.Folder] = needOfLine(q)
-			needs[q.Folder].from = lands
-		}
-	}
-	return needs
 }
 
 // heldParts returns a task once for each of its parts that waits for an answer to the hooks of a
@@ -220,8 +187,8 @@ func (b *Board) heldParts(ctx context.Context, lead store.Task) (held []store.Ta
 }
 
 // needOfLine is that accepted work cannot land in a repository.
-func needOfLine(q *runner.Question) *need {
-	n := &need{about: "Merging is paused in " + filepath.Base(q.Folder), path: "/board"}
+func needOfLine(q *runner.Question, since time.Time) *need {
+	n := &need{Kind: InboxPaused, Title: "Merging is paused in " + filepath.Base(q.Folder), At: since, Path: "/board"}
 	n.stop = stop{why: fmt.Sprintf("Local and remote %s have diverged", q.Branch), do: "Rebase your commits"}
 	if q.NoAnswer != "" {
 		n.stop = stop{why: "The remote is unreachable", do: "Check the network and your access", after: endsByItself}

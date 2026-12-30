@@ -25,7 +25,7 @@ import (
 //	              the viewer, this one included
 //	previews      the previews of the workspace, all of them
 //	agents        the agents that work in the workspace, all of them
-//	production    {"waits"}, how many errors in production wait for the person
+//	production    {}, what is wrong in production is not as it was
 //	team          what is new on the board of a team that the workspace shows, first all
 //	              of it, and null when it shows none any more
 //	rules         the rules of the organization that hold for the workspace, and null
@@ -78,7 +78,7 @@ func (b *Board) StreamTasks(w http.ResponseWriter, r *http.Request) {
 	if err := s.sendAgents(r.Context()); err != nil {
 		return
 	}
-	if err := s.sendProduction(r.Context()); err != nil {
+	if err := s.sendProduction(); err != nil {
 		return
 	}
 	if err := s.sendTeam(); err != nil {
@@ -105,10 +105,7 @@ func (b *Board) StreamTasks(w http.ResponseWriter, r *http.Request) {
 			if !ok { // too slow for the changes; the client connects again
 				return
 			}
-			// A task can be for an error, which waits no more then.
-			if err = s.change(delta); err == nil {
-				err = s.sendProduction(r.Context())
-			}
+			err = s.change(delta)
 		case <-changed:
 			if err = s.sendCounts(); err == nil {
 				err = s.sendTeam()
@@ -128,7 +125,7 @@ func (b *Board) StreamTasks(w http.ResponseWriter, r *http.Request) {
 		case <-agents:
 			err = s.sendAgents(r.Context())
 		case <-wrong:
-			err = s.sendProduction(r.Context())
+			err = s.sendProduction()
 		case <-keepalive.C:
 			err = stream.Heartbeat()
 		}

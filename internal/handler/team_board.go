@@ -289,31 +289,35 @@ func (s teamSide) LetGo(ctx context.Context, t *store.Task, handedOver bool) err
 	return s.work.Discard(ctx, t.ID, "")
 }
 
-// newsOfTeam returns what others have said or done on the board of the team that concerns the
-// person, and nil while the server has not answered. Tasks here have their own needs.
-func (b *Board) newsOfTeam() map[string]*need {
-	d := b.desk.Load()
-	if d == nil {
-		return nil
+// onTeamBoard returns what is on the board of the team. ok is false while that is not known.
+func (b *Board) onTeamBoard() (d *desk.Desk, view teamboard.View, ok bool) {
+	if d = b.desk.Load(); d == nil {
+		return nil, view, false
 	}
 	news, _ := d.News(0)
-	you := news.View.You
-	if you == "" || news.State == desk.Gone || news.State == desk.Left {
+	return d, news.View, news.View.You != "" && news.State != desk.Gone && news.State != desk.Left
+}
+
+// newsOfTeam returns what others have said or done on the board of the team with tasks that the
+// person has asked for. They wait for nobody, so the person is told and has them not in the Inbox.
+func (b *Board) newsOfTeam() map[string]*need {
+	d, view, ok := b.onTeamBoard()
+	if !ok {
 		return nil
 	}
-	needs := b.asksOfTeam()
-	for _, k := range news.View.Tasks {
-		n := &need{about: k.Title, path: "/board?team=" + k.ID}
+	needs, you := map[string]*need{}, view.You
+	for _, k := range view.Tasks {
+		n := &need{Kind: InboxTeam, Title: k.Title, Path: "/board?team=" + k.ID, by: saidByTeam}
 		if k.Reporter != you || k.Owner == you {
 			continue
 		}
 		if k.Status == teamboard.Done {
 			done := *n
-			done.why, done.from = cmp.Or(d.Person(k.Owner), "Someone")+" completed it", k.Since
+			done.why, done.At = cmp.Or(d.Person(k.Owner), "Someone")+" completed it", k.Since
 			needs["done:"+k.ID] = &done
 		}
 		if k.Messages > 0 && k.LastBy != you {
-			n.why, n.from = cmp.Or(d.Person(k.LastBy), "Someone")+" commented on it", k.LastAt
+			n.why, n.At = cmp.Or(d.Person(k.LastBy), "Someone")+" commented on it", k.LastAt
 			needs["said:"+k.ID+k.LastAt.Format(time.RFC3339Nano)] = n
 		}
 	}
@@ -331,7 +335,7 @@ func (b *Board) asksOfTeam() map[string]*need {
 	for _, k := range news.View.Tasks {
 		if k.Asked != "" && k.Asked == news.View.You {
 			needs["asked:"+k.ID] = &need{
-				about: k.Title, why: cmp.Or(d.Person(k.AskedBy), "Someone") + " asked you to take it", from: k.Since, path: "/board?team=" + k.ID,
+				Kind: InboxTeam, Title: k.Title, why: cmp.Or(d.Person(k.AskedBy), "Someone") + " asked you to take it", At: k.Since, Path: "/board?team=" + k.ID, by: saidByTeam,
 			}
 		}
 	}

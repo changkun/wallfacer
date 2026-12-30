@@ -442,8 +442,8 @@ func TestTeamBoard_ChangedText(t *testing.T) {
 	edit(bob.has("add a parser", anyTask).Shared.Version, "add two parsers")
 	task := bob.has("add two parsers", anyTask)
 
-	if day := bob.do(http.MethodGet, "/api/day", "").Body.String(); strings.Contains(day, "Ada has changed") {
-		t.Errorf("Bob starts his tasks himself and is told: %s", day)
+	if body := bob.do(http.MethodGet, "/api/inbox", "").Body.String(); strings.Contains(body, "Ada edited the task") {
+		t.Errorf("Bob starts his tasks himself and is told: %s", body)
 	}
 	bob.implements()
 	free := bob.createTask(t, "add a formatter")
@@ -451,7 +451,7 @@ func TestTeamBoard_ChangedText(t *testing.T) {
 	if _, runs := bob.r.run(task.ID); runs {
 		t.Error("it starts with a text that its person has not read")
 	}
-	wantReply(t, bob.do(http.MethodGet, "/api/day", ""), http.StatusOK, "Ada edited the task")
+	wantReply(t, bob.do(http.MethodGet, "/api/inbox", ""), http.StatusOK, "Ada edited the task")
 
 	wantReply(t, bob.post(task.ID, "/seen", ""), http.StatusNoContent, "")
 	waittest.For(t, waitLimit, func() bool { _, runs := bob.r.run(task.ID); return runs })
@@ -796,7 +796,7 @@ func TestTeamBoard_Notices(t *testing.T) {
 	ada.card(id, "add a linter", func(k teamboard.Task) bool { return k.Status == teamboard.Done })
 	bob.writes("add a formatter", ada.ID)
 	hears("add a formatter", "Bob asked you to take it")
-	wantReply(t, ada.do(http.MethodGet, "/api/day", ""), http.StatusOK, "Bob asked you to take it")
+	wantReply(t, ada.do(http.MethodGet, "/api/inbox", ""), http.StatusOK, "Bob asked you to take it")
 }
 
 // What others have done before the program starts is no news, also when the server answers

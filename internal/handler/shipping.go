@@ -157,8 +157,16 @@ func (b *Board) shippingOf(ctx context.Context, folder string, choice shipchoice
 		}
 		source.Unread = true
 	}
+	return b.asChosen(ctx, source, choice)
+}
+
+// asChosen returns a repository with how it is released, and what became of the releases that
+// were to be made without a person.
+func (b *Board) asChosen(ctx context.Context, source shipping.Source, choice shipchoice.Shipping) shipping.Source {
+	folder := source.Folder
 	source.Tags, source.Command = choice.Release == shipchoice.ReleaseTag, choice.Command
 	source.Releasing, source.ByOwners = b.releases.running(folder), b.releasedBy(folder, choice)
+	var err error
 	if source.Automatic, source.Failed, err = b.releasedAlone(folder); err != nil {
 		logger.Handler.WarnContext(ctx, "it is not known which releases were made without a person", "folder", folder, "error", err)
 	}
@@ -185,7 +193,7 @@ func workOf(tasks []store.Task) []shipping.Work {
 		if t.IsRoutine() {
 			continue
 		}
-		name := shipping.TaskName{ID: t.ID, Title: t.Label()}
+		name := shipping.TaskName{ID: t.ID, Title: t.Label(), Project: t.Project}
 		for folder := range t.WorktreePaths {
 			if t.CommitHashes[folder] == "" {
 				work = append(work, workIn(t, name, folder))

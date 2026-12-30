@@ -214,8 +214,8 @@ func TestHookFiles_NothingStartsByItself(t *testing.T) {
 		about := "Hooks to allow in " + filepath.Base(file.Folder)
 		path := "/settings?tab=hooks&repository=" + url.QueryEscape(file.Folder)
 		wantTold(t, told(), notice.Notice{Title: about, Text: "No task starts until you allow them · parser", Path: path, Workspace: a.ws})
-		if day := a.day(t).Waiting; len(day) != 1 || day[0].Title != about || day[0].At.IsZero() {
-			t.Errorf("what waits for the person is %+v", day)
+		if items := a.inbox(t).Items; len(items) != 1 || items[0].Title != about || items[0].At.IsZero() {
+			t.Errorf("what waits for the person is %+v", items)
 		}
 
 		a.r.HoldHooks(nil, nil)

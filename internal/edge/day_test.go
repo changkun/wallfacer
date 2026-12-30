@@ -15,9 +15,9 @@ import (
 	"time"
 
 	"latere.ai/x/wallfacer/internal/calendar"
-	"latere.ai/x/wallfacer/internal/handler"
 	"latere.ai/x/wallfacer/internal/notice"
 	"latere.ai/x/wallfacer/internal/runner/runnertest"
+	"latere.ai/x/wallfacer/internal/store"
 	"latere.ai/x/wallfacer/internal/store/storetest"
 	"latere.ai/x/wallfacer/internal/workspace/workspacetest"
 )
@@ -37,7 +37,7 @@ func TestMorning(t *testing.T) {
 		e := New(newHandler(t, workspacetest.One(t, dir, s, t.TempDir()), r, dir), emptyBook(t))
 		var told []string
 		e.agenda.crier = notice.NewCrier(func(_ context.Context, n notice.Notice) error {
-			told = append(told, time.Now().Format("Mon 15:04")+" "+n.Title+": "+n.Text)
+			told = append(told, time.Now().Format("Mon 15:04")+" "+n.Title+": "+n.Text+" "+n.Path)
 			return nil
 		})
 		put := func(path, body string) {
@@ -75,10 +75,17 @@ func TestMorning(t *testing.T) {
 		runs(1, 12)
 		put("/api/env", `{"notify_day":{"at":"08:30","days":[1,2,3,4,5]}}`)
 		runs(3, 6)
-		runs(3, 9, "Mon 08:30 Daily summary: 1 event at 14:00")
-		runs(5, 9, "Tue 08:30 Daily summary: 1 event at 14:00") // It was started again on Monday, and says nothing on Wednesday.
+		runs(3, 9, "Mon 08:30 Daily summary: 1 event at 14:00 /schedule")
+		runs(5, 9, "Tue 08:30 Daily summary: 1 event at 14:00 /schedule") // It was started again on Monday, and says nothing on Wednesday.
 		time.Sleep(26 * time.Hour)
-		runs(6, 12, "Thu 11:00 Daily summary: 1 event at 14:00")
+		task, err := s.CreateTaskWithOptions(t.Context(), store.TaskCreateOptions{Prompt: "add a parser"})
+		if err != nil {
+			t.Fatal(err)
+		}
+		if err := s.ForceUpdateTaskStatus(t.Context(), task.ID, store.TaskStatusFailed); err != nil {
+			t.Fatal(err)
+		}
+		runs(6, 12, "Thu 11:00 Daily summary: 1 event at 14:00 · 1 thing waits for you /inbox")
 		time.Sleep(25 * time.Hour)
 		runs(7, 20) // It is too late on Friday.
 		put("/api/env", `{"notify_day":{"at":""}}`)
@@ -101,23 +108,21 @@ func TestDayInALine(t *testing.T) {
 		return calendar.PlannedEvent{Start: start, End: start.Add(2 * time.Hour)}
 	}
 	fair := calendar.PlannedEvent{AllDay: true}
-	some := func(n int) []handler.DayItem { return make([]handler.DayItem, n) }
 	for want, c := range map[string]struct {
-		events []calendar.PlannedEvent
-		work   handler.Day
+		events          []calendar.PlannedEvent
+		waiting, landed int
 	}{
 		"":                              {},
 		"1 event":                       {events: []calendar.PlannedEvent{fair}},
 		"1 event at 11:00":              {events: []calendar.PlannedEvent{at(2)}},
 		"3 events, the next at 10:00":   {events: []calendar.PlannedEvent{fair, at(-1), at(1)}},
-		"1 thing waits for you":         {work: handler.Day{Waiting: some(1)}},
-		"1 note to decide on":           {work: handler.Day{ToDecide: some(1)}},
-		"1 task merged since yesterday": {work: handler.Day{Landed: some(1)}},
-		"1 event · 2 things wait for you · 3 notes to decide on · 4 tasks merged since yesterday": {
-			events: []calendar.PlannedEvent{fair}, work: handler.Day{Waiting: some(2), ToDecide: some(3), Landed: some(4)},
+		"1 thing waits for you":         {waiting: 1},
+		"1 task merged since yesterday": {landed: 1},
+		"1 event · 2 things wait for you · 4 tasks merged since yesterday": {
+			events: []calendar.PlannedEvent{fair}, waiting: 2, landed: 4,
 		},
 	} {
-		if got := dayText(c.events, c.work, now); got != want {
+		if got := dayText(c.events, c.waiting, c.landed, now); got != want {
 			t.Errorf("%q, want %q", got, want)
 		}
 	}

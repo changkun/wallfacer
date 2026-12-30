@@ -75,15 +75,15 @@ func (f *shippingFixture) wantFailed(t *testing.T, version, reason string) {
 		t.Fatalf("the page has the failed release %+v, want %s because %q", failed, version, reason)
 	}
 	title := fmt.Sprintf("%s of %s was not released", version, filepath.Base(f.repo))
-	if day := f.day(t).Waiting; len(day) != 1 || day[0].Title != title || !strings.Contains(day[0].Text, reason) || day[0].Path != "/shipping" {
-		t.Errorf("%+v waits for the person", day)
+	if items := f.inbox(t).Items; len(items) != 1 || items[0].Title != title || !strings.Contains(items[0].Why, reason) || items[0].Path != "/shipping?repository="+filepath.Base(f.repo) {
+		t.Errorf("%+v waits for the person", items)
 	}
 }
 
 func (f *shippingFixture) wantNoFailure(t *testing.T) {
 	t.Helper()
-	if failed := f.only(t).FailedRelease; failed != nil || len(f.day(t).Waiting) != 0 {
-		t.Errorf("the page has the failed release %+v, and %+v waits for the person", failed, f.day(t).Waiting)
+	if failed := f.only(t).FailedRelease; failed != nil || len(f.inbox(t).Items) != 0 {
+		t.Errorf("the page has the failed release %+v, and %+v waits for the person", failed, f.inbox(t).Items)
 	}
 }
 
@@ -152,6 +152,9 @@ func TestAutomation_TriesAReleaseOnce(t *testing.T) {
 
 	must(t, os.Remove(refuses))
 	f.again(t)
+	if items := f.inbox(t).Items; len(items) != 1 {
+		t.Errorf("before anybody has looked at the repository, %+v waits for the person", items)
+	}
 	f.lookForReleases(t)
 	f.wantTags(t, "v0.1.0")
 	f.wantFailed(t, "v0.1.1", "did not take the tag")

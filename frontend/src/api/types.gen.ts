@@ -962,40 +962,11 @@ export interface Daily {
   zone: string;
 }
 
-/**
- * A Day is what the person should look at besides their events, over all their
- * workspaces.
- */
-export interface Day {
-  /** what waits for them, such as work that goes no further, the longest wait first */
-  waiting: DayItem[];
-  /** notes with proposals that nobody has decided on, the latest first */
-  to_decide: DayItem[];
-  /** tasks that have landed since yesterday began, the latest first */
-  landed: DayItem[];
-  /** the workspaces of which something could not be read */
-  unread: string[];
-}
-
 /** DayCount holds the number of completed tasks for a single local calendar day. */
 export interface DayCount {
   /** "2006-01-02" */
   date: string;
   count: number;
-}
-
-/** A DayItem is a task, a repository or a note in a [Day]. */
-export interface DayItem {
-  workspace: string;
-  title: string;
-  /** why it is here; empty for what has landed, and for a task that waits as usual */
-  text: string;
-  /** the page of the console on which it is */
-  path: string;
-  /** since when */
-  at: string;
-  /** Task is the one that waits, with which the console says why as it does on the board. */
-  task?: Task;
 }
 
 /** DayStat holds usage totals for a single calendar day. */
@@ -1689,6 +1660,60 @@ export interface HookRun {
  * has been set, to nothing.
  */
 export type Hooks = Record<string, Hook[]>;
+
+/** An Inbox is what goes no further without the person, over all their workspaces. */
+export interface Inbox {
+  /** the newest first */
+  items: InboxItem[];
+  /** the workspaces of which something could not be read */
+  unread: string[];
+}
+
+/**
+ * An InboxItem is one thing that waits for the person. Below the page that it opens it has what
+ * the button for its usual step needs, which depends on its kind.
+ */
+export interface InboxItem {
+  /** no other item of its workspace has it, and it is the same as long as this waits */
+  id: string;
+  kind: InboxKind;
+  workspace: string;
+  /** Project is null where it belongs to none, as a branch or a release does. */
+  project: InboxProject | null;
+  title: string;
+  why: string;
+  /** since when */
+  at: string;
+  /** the page of the console on which it is */
+  path: string;
+  /** Repository is where it is, and null for what is about a task, a note or the team alone. */
+  repository: InboxRepository | null;
+  /** Task is the one that waits, with which the console says why as it does on the board. */
+  task?: Task;
+  change?: ShippingComing;
+  failure?: ShippingFailure;
+  release?: FailedRelease;
+  deployment?: ShippingDeployment;
+  hook?: HookRun;
+  error?: ProductionError;
+}
+
+/** InboxKind is what an item is about. */
+export type InboxKind = 'branch' | 'change' | 'deployment' | 'error' | 'hook' | 'hooks' | 'message' | 'note' | 'paused' | 'release' | 'task' | 'team';
+
+/** InboxProject is enough of a project to show it. The ID of the first one is empty. */
+export interface InboxProject {
+  id: string;
+  name: string;
+}
+
+/** InboxRepository is enough of a repository to show it and to act on it. */
+export interface InboxRepository {
+  folder: string;
+  name: string;
+  /** is empty where nothing depends on it */
+  branch: string;
+}
 
 /** An Invitation is a link that lets one person join an organization. */
 export interface Invitation {
@@ -2582,6 +2607,11 @@ export interface ProductionError {
   /** null when no task is for it */
   repair: ProductionRepair | null;
   aside: boolean;
+  /**
+   * Waits is true for a new one that no task repairs, and for one that came back after its
+   * repair, unless the person has put it aside.
+   */
+  waits: boolean;
 }
 
 /** productionError is an error with the prompt of a task that repairs it. */
@@ -2677,11 +2707,6 @@ export interface ProductionSourceState {
 
 /** RepairStage is how far the repair of an error is. */
 export type ProductionStage = 'back' | 'gone' | 'in_work' | 'landed' | 'released';
-
-/** productionWaits is the event "production" of the board. */
-export interface ProductionWaits {
-  waits: number;
-}
 
 /** A Profile is who is signed in, and where they belong. */
 export interface Profile {
@@ -3473,6 +3498,8 @@ export interface ShippingComing {
   step?: LandingStep;
   /** Pull is the pull request, or null. */
   pull: ShippingPull | null;
+  /** Waits is true when it goes no further without the person who asks. */
+  waits: boolean;
 }
 
 /**
@@ -3506,6 +3533,8 @@ export interface ShippingFailure {
   others: boolean;
   /** Repair is the task whose agent was told to repair it, or null. */
   repair: ShippingTask | null;
+  /** for the person, because no agent repairs it */
+  waits: boolean;
 }
 
 /** Land is the way in which accepted work gets onto its branch. */
@@ -3607,6 +3636,8 @@ export interface ShippingRelease {
   kinds: CommitKind[];
   /** Automatic is true when it was made without a person. */
   automatic?: boolean;
+  /** Live is true when a deployment that runs now is of its commit. */
+  live?: boolean;
 }
 
 /** MoreReleases are releases that the page does not have, the newest first. */
@@ -3658,7 +3689,10 @@ export interface ShippingRepository {
   command: string;
   /** Releasing is true while a release is being made. */
   releasing: boolean;
-  /** FailedRelease is the last one that was to be made without a person and was not, or null. */
+  /**
+   * FailedRelease is the last one that was to be made without a person and was not, or null. As
+   * long as it is there, it waits for the person.
+   */
   failed_release: FailedRelease | null;
   /**
    * ByOwners is set when a rule leaves releases to the owners of the organization and the
@@ -3685,6 +3719,8 @@ export type ShippingStageState = 'ahead' | 'done' | 'failed' | 'runs' | 'waits';
 export interface ShippingTask {
   id: string;
   title: string;
+  /** Project is the one it belongs to, and is empty for the first. */
+  project?: string;
 }
 
 /**

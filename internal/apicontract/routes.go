@@ -1041,7 +1041,7 @@ var Routes = []Route{
 	},
 	{
 		Method: http.MethodGet, Pattern: InWorkspace + "/tasks/archived", Name: "ListArchivedTasks",
-		Description: "A page of the archived tasks, the last one first: before, limit, q and project choose which.",
+		Description: "A page of the archived tasks, the last one first: before, limit, q, status and project choose which.",
 		Tags:        []string{"tasks"},
 	},
 	{
@@ -1427,9 +1427,9 @@ var Routes = []Route{
 		Tags:        []string{"schedule", "notes"},
 	},
 	{
-		Method: http.MethodGet, Pattern: "/api/day", Name: "GetDay",
-		Description: "What the person should look at, over all their workspaces: work that waits for them, notes with something to decide, and what has landed since yesterday.",
-		Tags:        []string{"schedule"},
+		Method: http.MethodGet, Pattern: "/api/inbox", Name: "GetInbox",
+		Description: "What goes no further without the person, over all their workspaces, the newest first. It asks no host: that of the open workspace is asked by GET /shipping.",
+		Tags:        []string{"inbox"},
 	},
 	{
 		Method: http.MethodGet, Pattern: "/api/notices/stream", Name: "StreamNotices",

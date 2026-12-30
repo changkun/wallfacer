@@ -3,8 +3,8 @@
 export type {
   Account, AccountTestResponse, AgentDefinition as Agent, AgentEvent, AgentToolCall, AgentUsage,
   AttachedFile, BackupSettings, BoardAct, BoardPart, BoardPerson, BoardRules, BoardTask, BoardTaskDetail, Calendar,
-  CalendarAccount, CalendarConnecting, CalendarEvent, CalendarSettings, ChatAcknowledgement, ChatCommand, ChatMessage,
-  ChatSession, ChatStart, Computer, ConnectionState, Daily, Day, DefinitionProblem, DeviceBy, DeviceCode,
+  CalendarAccount, CalendarConnecting, CalendarEvent, CalendarSettings, ChangeSize, ChatAcknowledgement, ChatCommand, ChatMessage,
+  ChatSession, ChatStart, Computer, ConnectionState, Daily, DefinitionProblem, DeviceBy, DeviceCode,
   DeviceSignIn as DeviceStartResponse, DeviceSignInProgress as DevicePollResponse, DeviceWay, DocEntry, EditableEvent,
   EnvConfig, EventPlan, FileEntry, FileSaved, FlowDefinition as Flow, FlowStep,
   FoldersChanged, GitHubApp, GitHubConnection, GoogleAppSettings, Graph, GraphEdge, GraphNode, Invitation,
