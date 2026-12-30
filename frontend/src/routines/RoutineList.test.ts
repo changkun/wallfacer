@@ -50,7 +50,7 @@ test('a routine shows its name and when it runs, and its workflow where it is no
   expect(textsIn(row('Sum up the week'))).toBe('Sum up the week Every hour Has not run yet');
   expect(textsIn(row('Nightly'))).toBe('Nightly Every hour Has not run yet');
   expect(row('An ordinary task')).toBeUndefined();
-  // The next time is in the tooltip: the agenda is where one looks for it.
+  // The next time is in the tooltip: the schedule is where one looks for it.
   const more = (name: string) => row(name).querySelector<HTMLElement>('.routine__when')!.title;
   expect([more('Nightly'), more('Sum up the week')]).toEqual([expect.stringMatching(/^Every hour · Next run in 1h\n/), expect.stringMatching(/^Every hour · Paused/)]);
 });

@@ -76,7 +76,7 @@ export function noteIn(path: string): string | undefined {
 /** The week of an event, with the event open. */
 export function eventLink({ uid, start, all_day }: { uid: string; start: string; all_day?: boolean }): RouteLocationPathRaw {
   const day = dateField(all_day ? dayNamedBy(start) : instant(start));
-  return { path: '/schedule', query: { tab: 'week', day, event: uid, at: start } };
+  return { path: '/schedule', query: { view: 'week', day, event: uid, at: start } };
 }
 
 type Definition = 'workflow' | 'agent';

@@ -1,6 +1,7 @@
 <script setup lang="ts">
 // Everything that has a time: events, the runs of routines and tasks that start
-// later. As a list of the next days or as a week. An open event is beside its entry in both.
+// later, in a calendar that is a list of the next days or a week, and all routines. An open event
+// is beside its entry in both views.
 import { computed, ref } from 'vue';
 import { useRoute, useRouter } from 'vue-router';
 import type { EditableEvent, EventPlan, Task } from '../api/types';
@@ -16,6 +17,7 @@ import RoutineList from '../routines/RoutineList.vue';
 import { useTaskStore } from '../stores/tasks';
 import { useAction } from '../ui/action';
 import AppIcon from '../ui/AppIcon.vue';
+import AppSegments from '../ui/AppSegments.vue';
 import { barWidth } from '../ui/bar';
 import FootButton from '../ui/FootButton.vue';
 import InBar from '../ui/InBar.vue';
@@ -31,14 +33,15 @@ import EventActions from './EventActions.vue';
 import EventDetails from './EventDetails.vue';
 import EventWindow from './EventWindow.vue';
 import { useRuns, useSchedule } from './useSchedule';
+import { useCalendarView, VIEWS } from './view';
 import WeekView from './WeekView.vue';
 
-const TABS = [{ id: 'agenda', label: 'Agenda' }, { id: 'week', label: 'Week' }, { id: 'routines', label: 'Routines' }] as const;
-/** The agenda begins with so many days, and goes on with as many. */
+const TABS = [{ id: 'calendar', label: 'Calendar' }, { id: 'routines', label: 'Routines' }] as const;
+/** The list begins with so many days, and goes on with as many. */
 const DAYS = 14;
 /** Calendars are read 60 days ahead. */
 const KNOWN_DAYS = 61;
-/** From this width on the bar has room for the week beside the tabs. */
+/** From this width on the bar has room for the days of the week beside the tabs. */
 const WEEK_IN_BAR = 860;
 const CALENDARS = '/settings?tab=calendars';
 
@@ -48,7 +51,9 @@ const now = useNow();
 const tasks = useTaskStore();
 
 const today = computed(() => startOfDay(now.value));
-const inWeek = computed(() => route.query.tab === 'week');
+const onRoutines = computed(() => route.query.tab === 'routines');
+const view = useCalendarView();
+const inWeek = computed(() => !onRoutines.value && view.value === 'week');
 
 // A narrow screen has room for one day of the week, below a line with all of them.
 const oneDay = useMedia('(max-width: 560px)');
@@ -63,7 +68,7 @@ const toDay = (day: number) => router.replace({ query: { ...route.query, event: 
 const range = () => (inWeek.value ? [week.value, addDays(week.value, 7)] : [today.value, addDays(today.value, KNOWN_DAYS)]) as [number, number];
 const schedule = useSchedule(range);
 const runs = useRuns(range);
-// A routine of every day would hide the events of the agenda.
+// A routine of every day would hide the events of the list.
 const shownRuns = computed(() => (inWeek.value ? runs.data.value?.runs : nextRuns(runs.data.value?.runs ?? [])) ?? []);
 const entries = computed(() => [
   ...eventEntries(schedule.data.value ?? { calendars: [], events: [] }), ...taskEntries(tasks.tasks), ...runEntries(shownRuns.value, tasks.tasks),
@@ -73,7 +78,7 @@ const lastDay = computed(() => { const day = addDays(today.value, KNOWN_DAYS - 1
 
 const shown = ref(DAYS);
 const agendaEnd = computed(() => addDays(today.value, Math.min(shown.value, KNOWN_DAYS)));
-/** When the first entry begins that the agenda does not show yet. */
+/** When the first entry begins that the list does not show yet. */
 const next = computed(() => Math.min(...entries.value.map((e) => e.start).filter((start) => start >= agendaEnd.value && start < range()[1])));
 /** Goes on with the next day that has something, so that there is always more to see. */
 function showMore() {
@@ -115,7 +120,7 @@ const editing = useAction(async (reach: Reach) => {
   writing.value = { event, plan: plan?.occurrence && !event.occurrence ? undefined : plan };
 }, { failed: 'The event was not opened.' });
 
-const adds = computed(() => (route.query.tab === 'routines'
+const adds = computed(() => (onRoutines.value
   ? { label: 'New routine', run: () => { making.value = {}; } }
   : { label: 'New event', run: () => { writing.value = {}; } }));
 
@@ -132,8 +137,8 @@ function saved(at: number, event?: EditableEvent) {
   const query = event && { event: event.uid, at: event.start };
   const [from, to] = range();
   const on = startOfDay(at);
-  // The agenda begins today and ends where calendars are not read any more.
-  if (!inWeek.value && (at < from || at >= to)) void router.push({ query: { tab: 'week', day: dateField(on), ...query } });
+  // The list begins today and ends where calendars are not read any more.
+  if (!inWeek.value && (at < from || at >= to)) void router.push({ query: { view: 'week', day: dateField(on), ...query } });
   else void show(query ?? {}, !oneDay.value && at >= from && at < to ? undefined : on);
   shown.value = Math.max(shown.value, Math.round((on - today.value) / 86_400_000) + 1);
 }
@@ -142,15 +147,16 @@ function saved(at: number, event?: EditableEvent) {
 <template>
   <PageFrame :width="inWeek ? 'full' : 'reading'" :fill="inWeek">
     <template #actions>
+      <AppSegments v-if="!onRoutines" v-model="view" label="View" :options="VIEWS" />
       <FootButton :label="adds.label" @press="adds.run">
         <button type="button" class="btn quiet" :aria-label="adds.label" @click="adds.run"><AppIcon name="add" :size="14" /> <span class="topbar__word">New</span></button>
       </FootButton>
     </template>
     <PageTabs v-slot="{ tab }" label="Schedule" :tabs="TABS" of-page>
       <RoutineList v-if="tab === 'routines'" @open="routine = $event" @make="making = { prompt: $event }" />
-      <div v-else class="schedule" :class="tab">
+      <div v-else class="schedule" :class="view">
         <div ref="calendar" class="schedule__list">
-          <InBar v-if="tab === 'week'" place="beside" :off="barWidth < WEEK_IN_BAR">
+          <InBar v-if="inWeek" place="beside" :off="barWidth < WEEK_IN_BAR">
             <div class="schedule__week">
               <button type="button" class="icon-btn sm" title="Previous week" aria-label="Previous week" @click="toDay(addDays(shownFrom, -7))"><AppIcon name="chevron-left" :size="15" /></button>
               <button type="button" class="icon-btn sm" title="Next week" aria-label="Next week" @click="toDay(addDays(shownFrom, 7))"><AppIcon name="chevron-right" :size="15" /></button>
@@ -164,7 +170,7 @@ function saved(at: number, event?: EditableEvent) {
               <AppIcon name="alert" :size="13" />
               <span>{{ p.name || 'Connected calendars' }}: {{ CALENDAR_PROBLEM[p.code] }} <RouterLink class="link" :to="CALENDARS">Settings</RouterLink></span>
             </p>
-            <template v-if="tab === 'week'">
+            <template v-if="inWeek">
               <DayStrip v-if="oneDay" :from="week" :chosen="day" :entries="entries" :now="now" @choose="toDay" />
               <WeekView :entries="entries" :from="shownFrom" :span="oneDay ? 1 : 7" :now="now" :chosen="chosenKey" @open="open" @begin="begin" />
             </template>
@@ -205,8 +211,9 @@ function saved(at: number, event?: EditableEvent) {
   margin-left: 8px;
   white-space: nowrap;
 }
+/* The first arrow stands at the edge, and not the room around it. */
 .schedule__list > .schedule__week {
-  margin: 0 0 8px;
+  margin: 0 0 8px -6px;
 }
 .schedule__week > span {
   margin: 0 8px 0 4px;
@@ -230,5 +237,10 @@ function saved(at: number, event?: EditableEvent) {
   flex: none;
   height: 1.5em;
   color: var(--warn-ink);
+}
+@media (max-width: 860px) {
+  .schedule__list > .schedule__week {
+    margin-left: -13px;
+  }
 }
 </style>

@@ -38,6 +38,14 @@ describe('the addresses of the console', () => {
     for (const time of ['time', 'timing']) expect(await wayOf(`/analytics?tab=${time}&days=7`)).toEqual(['/settings?days=7&tab=analytics&view=time']);
   });
 
+  it('leads from the former tabs of the schedule to the views of its calendar, with the event', async () => {
+    const [week] = router.getRoutes().filter((r) => r.path === '/schedule');
+    const enter = (address: string) => (week.beforeEnter as unknown as (to: unknown) => unknown)(router.resolve(address));
+    expect(enter('/schedule?tab=week&day=2027-01-05&event=e1')).toEqual({ path: '/schedule', query: { view: 'week', day: '2027-01-05', event: 'e1' } });
+    expect(enter('/schedule?tab=agenda')).toEqual({ path: '/schedule', query: { view: 'list' } });
+    for (const now of ['/schedule', '/schedule?tab=routines', '/schedule?view=week']) expect(enter(now)).toBe(true);
+  });
+
   it('leads from the former address of a fleet to the workflow', async () => {
     expect(await wayOf('/agent-graph')).toEqual(['/settings?tab=agents']);
     expect(await wayOf('/agent-graph?fleet=careful-change&ws=one')).toEqual(['/settings?ws=one&tab=agents&workflow=careful-change']);

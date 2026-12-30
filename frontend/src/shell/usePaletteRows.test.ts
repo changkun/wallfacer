@@ -315,7 +315,7 @@ describe('the search for a text', () => {
       'GET /notes': { notes: [note('n/1', 'Weekly planning')] },
       'GET /api/schedule/search': [event('e1', 'Review', 4), event('e2', 'Holiday', 7, { start: '2026-09-07T00:00:00+14:00', all_day: true })],
     };
-    for (const [title, address] of [['Weekly planning', '/notes/n%2F1'], ['Review', '/schedule?tab=week&day=2026-09-04&event=e1&at=2026-09-04T10:00:00'], ['Holiday', '/schedule?tab=week&day=2026-09-07&event=e2&at=2026-09-07T00:00:00%2B14:00']]) {
+    for (const [title, address] of [['Weekly planning', '/notes/n%2F1'], ['Review', '/schedule?view=week&day=2026-09-04&event=e1&at=2026-09-04T10:00:00'], ['Holiday', '/schedule?view=week&day=2026-09-07&event=e2&at=2026-09-07T00:00:00%2B14:00']]) {
       document.body.replaceChildren();
       const { router } = await openSearch({ answers });
       await look('e');

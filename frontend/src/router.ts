@@ -17,6 +17,12 @@ const needsWorkspace = { needsWorkspace: true };
 
 const withQuery = (to: RouteLocationPathRaw, query: LocationQuery): RouteLocationPathRaw => ({ ...to, query: { ...query, ...to.query } });
 
+/** The two views of the calendar were tabs of the page. */
+function formerCalendar({ tab, ...query }: LocationQuery): true | RouteLocationPathRaw {
+  const view = tab === 'week' ? 'week' : tab === 'agenda' ? 'list' : undefined;
+  return view ? { path: '/schedule', query: { ...query, view } } : true;
+}
+
 export const routes: RouteRecordRaw[] = [
   { path: '/', redirect: homeRoute },
   { path: '/board', component: () => import('./board/BoardPage.vue'), meta: needsWorkspace },
@@ -30,7 +36,7 @@ export const routes: RouteRecordRaw[] = [
   { path: `${SHIPPING}/review`, component: () => import('./shipping/review/ReviewPage.vue'), meta: needsWorkspace },
   { path: WHITEBOARD, component: () => import('./whiteboard/WhiteboardPage.vue'), meta: needsWorkspace },
   { path: FILES, component: () => import('./files/FilesPage.vue'), meta: needsWorkspace },
-  { path: '/schedule', component: () => import('./schedule/SchedulePage.vue'), meta: needsWorkspace },
+  { path: '/schedule', component: () => import('./schedule/SchedulePage.vue'), meta: needsWorkspace, beforeEnter: ({ query }) => formerCalendar(query) },
   { path: '/settings', component: () => import('./settings/SettingsPage.vue') },
   { path: CONNECT, component: () => import('./shell/ConnectPage.vue'), meta: { alone: true } },
   { path: '/docs/:slug(.*)?', component: () => import('./docs/LocalDocsPage.vue') },

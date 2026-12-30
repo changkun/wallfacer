@@ -168,7 +168,7 @@ describe('the open task', () => {
     const { router } = await open({ from_event: { calendar: 'own', uid: 'e1', start: '2026-03-04T10:00:00Z', title: 'Planning' } });
     expect(fact('Created from')).toBe('Planning');
     await press('Planning');
-    expect(router.currentRoute.value).toMatchObject({ path: '/schedule', query: { tab: 'week', event: 'e1', at: '2026-03-04T10:00:00Z' } });
+    expect(router.currentRoute.value).toMatchObject({ path: '/schedule', query: { view: 'week', event: 'e1', at: '2026-03-04T10:00:00Z' } });
   });
 
   it('links to the issue that it resolves, and to the error that it repairs', async () => {
