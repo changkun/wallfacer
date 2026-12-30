@@ -3,6 +3,8 @@
 // the server's sentence is shown in a toast, or beside the form it came from.
 import { reactive, readonly, ref, type Ref } from 'vue';
 import { useToastStore, type ToastAction } from './toast';
+import { t } from '../i18n';
+import { sentences } from '../lib/format';
 
 export interface ActionOptions<Args extends unknown[], T> {
   /** What did not happen, as in "The task was not started." */
@@ -51,7 +53,7 @@ export function useAction<Args extends unknown[], T>(work: (...args: Args) => Pr
     } catch (e) {
       if (e instanceof Dropped) return false;
       const failed = typeof options.failed === 'function' ? options.failed(...args) : options.failed;
-      error.value = `${failed} ${reason(e)}`;
+      error.value = sentences(failed, reason(e));
       if (!options.inline) toasts.push(error.value, { kind: 'error' });
       return false;
     } finally {
@@ -59,7 +61,7 @@ export function useAction<Args extends unknown[], T>(work: (...args: Args) => Pr
     }
     const done = typeof options.done === 'function' ? options.done(result, ...args) : options.done;
     if (!done) return true;
-    const next = options.undo ? { label: 'Undo', run: () => { void takeBack(result, args); } } : options.next?.(result, ...args);
+    const next = options.undo ? { label: t('Undo'), run: () => { void takeBack(result, args); } } : options.next?.(result, ...args);
     if (next) toasts.pushWithAction(done, next.label, next.run, { kind: 'success' });
     else toasts.push(done, { kind: 'success' });
     return true;
@@ -69,7 +71,7 @@ export function useAction<Args extends unknown[], T>(work: (...args: Args) => Pr
     try {
       await options.undo!(result, ...args);
     } catch (e) {
-      toasts.push(`Undo failed. ${reason(e)}`, { kind: 'error' });
+      toasts.push(sentences(t('Undo failed.'), reason(e)), { kind: 'error' });
     }
   }
 

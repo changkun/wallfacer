@@ -23,7 +23,6 @@ export interface QueuedMessage {
 // The messages to an agent that it has not read yet, above the field for the
 // next one. The pencil gives one back to the field; Cancel removes it.
 import { RouterLink } from 'vue-router';
-import { plural } from '../lib/format';
 import AppIcon from './AppIcon.vue';
 import FileList from './FileList.vue';
 import MarkdownText from './MarkdownText.vue';
@@ -43,7 +42,7 @@ const emit = defineEmits<{ edit: [id: string]; cancel: [id: string] }>();
         <div class="queue__text">
           <span v-if="item.note" class="queue__note">{{ item.link ? `${item.note} ` : item.note }}<RouterLink v-if="item.link" class="link" :to="item.link.to">{{ item.link.text }}</RouterLink></span>
           <MarkdownText v-if="item.text" typed :text="item.text" />
-          <span v-if="item.comments" class="queue__note">{{ item.text ? 'With ' : '' }}{{ plural(item.comments, 'comment') }}</span>
+          <span v-if="item.comments" class="queue__note">{{ item.text ? tn(item.comments, 'With {0} comment', 'With {0} comments') : tn(item.comments, '{0} comment', '{0} comments') }}</span>
           <span v-if="item.refused" class="queue__refused" role="alert">{{ item.refused }}</span>
           <FileList v-if="item.files" class="queue__files" label="Attachments" :files="item.files" />
         </div>

@@ -24,6 +24,7 @@ import { nameOf, standing } from './account';
 import { MENU_PAGES, entryAt } from './nav';
 import PageSign from '../ui/PageSign.vue';
 import { useSignIn } from './useSignIn';
+import { t } from '../i18n';
 
 const props = defineProps<{ collapsed: boolean; /** Without what is not about who is signed in. */ account?: boolean }>();
 
@@ -49,13 +50,13 @@ const close = () => { open.value = false; };
 const style = usePlace(button, panel, () => open.value, { matchWidth: true });
 useLayer(panel, () => open.value, { modal: false, anchor: button, close });
 
-const title = computed(() => (me.value ? nameOf(me.value) : props.account ? 'Sign in' : 'Settings and docs'));
-const line = computed(() => (me.value ? standing(me.value) : signInOffered.value && !props.account ? 'Not signed in' : ''));
-const news = computed(() => (newer.value ? `${newer.value} is available` : ''));
+const title = computed(() => (me.value ? nameOf(me.value) : props.account ? t('Sign in') : t('Settings and docs')));
+const line = computed(() => (me.value ? standing(me.value) : signInOffered.value && !props.account ? t('Not signed in') : ''));
+const news = computed(() => (newer.value ? t('{0} is available', newer.value) : ''));
 const page = computed(() => entryAt(MENU_PAGES, route)?.id);
 const here = computed(() => !props.account && !!page.value);
 
-const PERSONAL = { id: '', name: 'Personal' };
+const PERSONAL = { id: '', name: t('Personal') };
 const organizations = computed(() => (me.value?.orgs?.length ? [PERSONAL, ...me.value.orgs] : []));
 /** The id of the organization that is being opened. */
 const switching = ref<string | null>(null);
@@ -77,7 +78,7 @@ function start() {
   close();
   signIn.start();
 }
-const signOut = useAction(() => auth.logout(), { failed: 'You were not signed out.' });
+const signOut = useAction(() => auth.logout(), { failed: t('You were not signed out.') });
 function leave() {
   close();
   void signOut.run();
@@ -94,7 +95,7 @@ function leave() {
     <PersonMark v-if="me" class="account-person" :name="nameOf(me)" :picture="me.avatar_url" :initials="me.initials" />
     <AppIcon v-else class="account-mark" name="settings" :size="18" />
     <template v-if="!collapsed">
-      <span class="account-title">{{ me ? title : 'Settings' }}</span>
+      <span class="account-title">{{ me ? title : t('Settings') }}</span>
       <span v-if="me" class="account-line">{{ line }}</span>
     </template>
     <PageSign v-if="newer" class="account-news" :sign="{ text: news }" />

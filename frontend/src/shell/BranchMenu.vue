@@ -17,6 +17,7 @@ import { useTaskStore } from '../stores/tasks';
 import { taskName } from '../task/dependencies';
 import StateDot from '../shipping/StateDot.vue';
 import type { Fact } from '../shipping/facts';
+import { t } from '../i18n';
 
 const props = defineProps<{ folder: string; branch: string; label: string; /** What is wrong or unfinished on the branch that work lands on. */ state?: Fact }>();
 const emit = defineEmits<{ changed: [] }>();
@@ -47,11 +48,11 @@ const change = useAction(async (to: 'POST /git/checkout' | 'POST /git/create-bra
   await call(to, { body: { workspace: props.folder, branch } });
   close();
   emit('changed');
-}, { failed: 'The branch was not changed.' });
+}, { failed: t('The branch was not changed.') });
 const openFolder = useAction(async () => {
   await call('POST /git/open-folder', { body: { workspace: props.folder } });
   close();
-}, { failed: 'The folder was not opened.' });
+}, { failed: t('The folder was not opened.') });
 
 function switchTo(branch: string) {
   if (branch === props.branch) close();

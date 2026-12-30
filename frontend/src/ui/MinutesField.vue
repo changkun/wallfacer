@@ -4,6 +4,7 @@
 import { computed, nextTick, ref } from 'vue';
 import { minutes } from '../lib/format';
 import AppSelect from './AppSelect.vue';
+import { t } from '../i18n';
 
 const props = withDefaults(defineProps<{
   /** Null while nothing is chosen. */
@@ -29,7 +30,7 @@ const options = computed(() => {
   const known = own === null || props.presets.some((p) => p.value === own);
   return [
     ...(known ? props.presets : [...props.presets, { value: own, label: props.describe(own) }].sort((a, b) => a.value - b.value)),
-    { value: OTHER, label: 'Other…' },
+    { value: OTHER, label: t('Other…') },
   ];
 });
 
@@ -52,7 +53,7 @@ const typed = () => {
 <template>
   <span v-if="typing" class="minutes-field">
     <input
-      ref="field" class="field" type="number" min="1" :max="MOST" step="1" :value="modelValue ?? ''" :aria-label="`${label}, in minutes`"
+      ref="field" class="field" type="number" min="1" :max="MOST" step="1" :value="modelValue ?? ''" :aria-label="t('{0}, in minutes', label)"
       @input="emit('update:modelValue', typed())" @blur="typing = false" @keydown.enter.prevent="typing = false" @keydown.escape.prevent.stop="typing = false"
     >
     minutes

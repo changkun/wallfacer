@@ -11,6 +11,7 @@ import { useAction } from '../ui/action';
 import AppIcon from '../ui/AppIcon.vue';
 import MarkTile from '../ui/MarkTile.vue';
 import { useOpenFolder } from './openFolder';
+import { t } from '../i18n';
 
 const props = defineProps<{ found: StartedIn }>();
 const config = useConfigStore();
@@ -18,7 +19,7 @@ const openFolder = useOpenFolder();
 
 const name = computed(() => basename(props.found.folder));
 const looks = computed(() => props.found.code && !!config.server && someReady(config.server));
-const opening = useAction(() => openFolder(props.found.folder, { look: looks.value }), { failed: 'The folder was not opened.', inline: true });
+const opening = useAction(() => openFolder(props.found.folder, { look: looks.value }), { failed: t('The folder was not opened.'), inline: true });
 </script>
 
 <template>
@@ -28,10 +29,10 @@ const opening = useAction(() => openFolder(props.found.folder, { look: looks.val
       <h2>{{ name }}</h2>
       <p class="found__where">
         <span class="path-line" :title="found.folder">{{ shortPath(found.folder) }}</span>
-        <span v-if="found.branch" class="found__branch" :title="`Branch ${found.branch}`"><AppIcon name="branch" :size="12" /><span>{{ found.branch }}</span></span>
+        <span v-if="found.branch" class="found__branch" :title="t('Branch {0}', found.branch)"><AppIcon name="branch" :size="12" /><span>{{ found.branch }}</span></span>
       </p>
     </div>
-    <button type="button" class="btn lg" :aria-label="`Open ${name}`" :disabled="opening.busy()" @click="opening.run()">Open</button>
+    <button type="button" class="btn lg" :aria-label="t('Open {0}', name)" :disabled="opening.busy()" @click="opening.run()">Open</button>
     <p class="found__next">
       <span v-if="opening.error.value" class="found__wrong" role="alert">{{ opening.error.value }}</span>
       <template v-else-if="looks">An agent looks through it and proposes three tasks.</template>

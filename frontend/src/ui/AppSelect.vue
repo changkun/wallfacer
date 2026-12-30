@@ -6,6 +6,7 @@ import AppIcon from './AppIcon.vue';
 import { useLayer } from './layers';
 import { usePlace } from './place';
 import SelectButton from './SelectButton.vue';
+import { t } from '../i18n';
 
 interface Option<V> {
   value: V;
@@ -35,7 +36,7 @@ const props = withDefaults(defineProps<{
   small?: boolean;
   /** A row of a sheet, with the name of what is chosen. See SelectButton. */
   row?: boolean;
-}>(), { ariaLabel: 'Select', placeholder: 'Select…', title: undefined, text: undefined, block: false });
+}>(), { ariaLabel: t('Select'), placeholder: t('Select…'), title: undefined, text: undefined, block: false });
 const emit = defineEmits<{ 'update:modelValue': [T] }>();
 
 const open = defineModel<boolean>('open', { default: false });

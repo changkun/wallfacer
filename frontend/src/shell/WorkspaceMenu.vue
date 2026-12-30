@@ -10,6 +10,7 @@ import { useOrganizationsStore } from '../stores/organizations';
 import { useUiStore } from '../stores/ui';
 import { useWorkspacesStore } from '../stores/workspaces';
 import WorkspaceList from './WorkspaceList.vue';
+import { t } from '../i18n';
 
 defineProps<{ collapsed: boolean }>();
 
@@ -33,7 +34,7 @@ watch(open, (on) => {
 }, { immediate: true });
 
 /** Until it is known which one the tab opens, it has the name of the menu. */
-const name = computed(() => workspaces.activeName || 'Workspaces');
+const name = computed(() => workspaces.activeName || t('Workspaces'));
 // Beside the name there is no room for where it is, or whose.
 const label = computed(() => workspaces.partsOf(workspaces.activeId).label || name.value);
 const shared = computed(() => !!workspaces.workspaces.find((w) => w.id === workspaces.activeId)?.team_board);
@@ -42,7 +43,7 @@ const shared = computed(() => !!workspaces.workspaces.find((w) => w.id === works
 <template>
   <button
     ref="button" type="button" class="workspace-button"
-    :title="name" :aria-label="workspaces.activeName ? `Workspace: ${name}` : name"
+    :title="name" :aria-label="workspaces.activeName ? t('Workspace: {0}', name) : name"
     aria-haspopup="dialog" :aria-expanded="open" @click="open = !open"
   >
     <MarkTile :name="label" />

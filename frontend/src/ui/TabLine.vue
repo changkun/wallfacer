@@ -60,9 +60,9 @@ watch(() => props.modelValue, () => {
 <template>
   <div ref="list" v-marker class="tabs tab-line" role="tablist" :aria-label="label" @keydown="onKey">
     <button
-      v-for="t in tabs" :key="t.id" type="button" class="tab" :class="{ on: t.id === modelValue }" role="tab"
-      :aria-selected="t.id === modelValue" :tabindex="t.id === first ? 0 : -1" @click="emit('update:modelValue', t.id)"
-    >{{ t.label }}<span v-if="t.waits" class="tab-line__waits" :title="`${t.waits} waiting`">{{ t.waits }}</span></button>
+      v-for="tab in tabs" :key="tab.id" type="button" class="tab" :class="{ on: tab.id === modelValue }" role="tab"
+      :aria-selected="tab.id === modelValue" :tabindex="tab.id === first ? 0 : -1" @click="emit('update:modelValue', tab.id)"
+    >{{ tab.label }}<span v-if="tab.waits" class="tab-line__waits" :title="t('{0} waiting', tab.waits)">{{ tab.waits }}</span></button>
   </div>
 </template>
 

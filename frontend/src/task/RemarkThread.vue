@@ -68,7 +68,7 @@ const onKeydown = (e: KeyboardEvent) => prefs.onKey(e, !problem.value, sending.r
             <p class="thread__who">
               <strong>{{ s.name }}</strong>
               <time :title="dateTime(s.sent, now)">{{ ago(s.sent, now) }}</time>
-              <span v-if="s.fresh" class="thread__new">New</span>
+              <span v-if="s.fresh" class="thread__new">{{ t('New', { as: 'not read' }) }}</span>
             </p>
             <MarkdownText typed :text="s.text" />
             <slot :of="s" />

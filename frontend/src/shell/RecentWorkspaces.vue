@@ -6,10 +6,11 @@ import { shortPath } from '../lib/workspaceName';
 import { useWorkspacesStore } from '../stores/workspaces';
 import { useAction } from '../ui/action';
 import MarkTile from '../ui/MarkTile.vue';
+import { t } from '../i18n';
 
 const router = useRouter();
 const workspaces = useWorkspacesStore();
-const opening = useAction((id: string) => workspaces.activate(id), { failed: 'The workspace was not opened.' });
+const opening = useAction((id: string) => workspaces.activate(id), { failed: t('The workspace was not opened.') });
 
 /** One without a folder gets one in its settings. */
 function open(id: string, folders: string[]) {
@@ -28,7 +29,7 @@ function open(id: string, folders: string[]) {
       >
         <MarkTile :name="workspaces.partsOf(w.id).label" />
         <span class="list-row__name">{{ workspaces.partsOf(w.id).label }}</span>
-        <span class="list-row__beside path-line">{{ w.folders.map(shortPath).join(', ') || 'No folder' }}</span>
+        <span class="list-row__beside path-line">{{ w.folders.map(shortPath).join(', ') || t('No folder') }}</span>
       </button>
     </div>
   </section>

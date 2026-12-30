@@ -5,13 +5,14 @@ import { computed } from 'vue';
 import { useInboxStore } from '../inbox/inbox';
 import type { PageSign } from '../ui/pageSign';
 import { useNewTasks } from './useNewTasks';
+import { t } from '../i18n';
 
 /** By the ID of the page. */
 export function usePageSigns() {
   const inbox = useInboxStore();
   const hasNewTasks = useNewTasks();
   return computed<Partial<Record<string, PageSign>>>(() => ({
-    inbox: inbox.count ? { count: inbox.count, text: `${inbox.count} waiting` } : undefined,
-    board: hasNewTasks.value ? { text: 'New tasks' } : undefined,
+    inbox: inbox.count ? { count: inbox.count, text: t('{0} waiting', inbox.count) } : undefined,
+    board: hasNewTasks.value ? { text: t('New tasks') } : undefined,
   }));
 }

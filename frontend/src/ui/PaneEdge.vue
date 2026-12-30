@@ -1,8 +1,9 @@
 <script setup lang="ts">
 // The edge of a pane. It is pulled, or moved with the arrow keys.
 import type { Edge } from './pull';
+import { t } from '../i18n';
 
-const props = withDefaults(defineProps<{ edge: Edge; label?: string }>(), { label: 'List width' });
+const props = withDefaults(defineProps<{ edge: Edge; label?: string }>(), { label: t('List width') });
 
 function onKeydown(e: KeyboardEvent) {
   const at = (props.edge.upright ? ['ArrowLeft', 'ArrowRight'] : ['ArrowUp', 'ArrowDown']).indexOf(e.key);

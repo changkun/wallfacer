@@ -2,6 +2,7 @@
 // server's machine and may be Windows paths.
 
 import { basename, parentOf } from './paths';
+import { t } from '../i18n';
 
 /** The path with the home directory as "~". */
 export function shortPath(path: string): string {
@@ -10,7 +11,7 @@ export function shortPath(path: string): string {
 
 /** The name the person gave, or the names of the folders. */
 export function workspaceLabel(name: string | undefined, folders: string[]): string {
-  return name?.trim() || folders.map(basename).join(' + ') || 'Untitled workspace';
+  return name?.trim() || folders.map(basename).join(' + ') || t('Untitled workspace');
 }
 
 /**
@@ -24,5 +25,5 @@ export function workspaceNames(list: { id: string; name: string; folders: string
   const repeated = (label: string) => labels.filter((l) => l === label).length > 1;
   const place = (folders: string[], label: string) =>
     (folders.length === 1 && basename(folders[0]) === label && parentOf(folders[0])) || folders.map(shortPath).join(', ');
-  return new Map(list.map((w, i) => [w.id, { label: labels[i], place: !repeated(labels[i]) ? '' : w.team_board ? 'board of the team' : shortPath(place(w.folders, labels[i])) }]));
+  return new Map(list.map((w, i) => [w.id, { label: labels[i], place: !repeated(labels[i]) ? '' : w.team_board ? t('board of the team') : shortPath(place(w.folders, labels[i])) }]));
 }

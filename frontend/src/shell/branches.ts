@@ -11,6 +11,7 @@ import { inWorkspace, useOpenWorkspaceStore } from '../stores/openWorkspace';
 import { useTaskStore } from '../stores/tasks';
 import { useResource } from '../ui/resource';
 import { useWhileSeen } from '../ui/whileSeen';
+import { t } from '../i18n';
 
 const EVERY_MS = 120_000;
 
@@ -36,7 +37,7 @@ export const useBranchesStore = defineStore('branches', () => {
   watch(() => repositories.value.filter(syncTask).length, (now, before) => { if (now < before) void folders.reload(); });
 
   /** What the navigation says about commits that are not on both sides, and '' for none. */
-  const words = computed(() => (repositories.value.some((f) => f.has_remote && (f.behind_count > 0 || f.ahead_count > 0)) ? 'Commits to sync' : ''));
+  const words = computed(() => (repositories.value.some((f) => f.has_remote && (f.behind_count > 0 || f.ahead_count > 0)) ? t('Commits to sync') : ''));
 
   const { page: shipping } = useShippingStore();
   /** Follows them, and the checks of those that work lands on, for as long as the caller is there. */

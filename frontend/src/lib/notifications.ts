@@ -1,6 +1,7 @@
 // The notifications of the browser: whether they may be shown, which the person is
 // asked once, and showing one.
 import { computed, ref } from 'vue';
+import { t } from '../i18n';
 
 const answer = ref<NotificationPermission | 'none'>('none');
 /** Chrome on a phone has the class, and refuses to make one from a page. */
@@ -39,7 +40,7 @@ export async function askToNotify() {
 /** Where the person takes back that they have refused, in this browser. */
 export function howToAllow(): string {
   const safari = /^((?!chrom|android).)*safari/i.test(navigator.userAgent);
-  return safari ? 'Allow this site in Safari › Settings › Websites › Notifications' : 'Click the icon beside the address to allow notifications';
+  return safari ? t('Allow this site in Safari › Settings › Websites › Notifications') : t('Click the icon beside the address to allow notifications');
 }
 
 /**

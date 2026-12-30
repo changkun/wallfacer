@@ -2,6 +2,7 @@
 import type { LocationQuery, LocationQueryRaw, RouteLocation, RouteLocationPathRaw } from 'vue-router';
 import { dateField, dayNamedBy } from './days';
 import { instant } from './format';
+import { t } from '../i18n';
 
 export const BOARD = '/board';
 
@@ -24,7 +25,7 @@ export function taskIn({ path, query }: { path: string; query: Record<string, un
 
 /** Where to see tasks that were just made, and what a link there is called. */
 export function newTasks(ids: string[]): { label: string; to: RouteLocationPathRaw } {
-  return { label: 'Open', to: ids.length === 1 ? taskLink(ids[0]) : { path: BOARD } };
+  return { label: t('Open'), to: ids.length === 1 ? taskLink(ids[0]) : { path: BOARD } };
 }
 
 export const ROUTINES: RouteLocationPathRaw = { path: '/schedule', query: { tab: 'routines' } };

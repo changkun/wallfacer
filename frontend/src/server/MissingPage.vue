@@ -6,7 +6,7 @@ defineProps<{ about?: string }>();
 </script>
 
 <template>
-  <NarrowPage title="Not found">
+  <NarrowPage :title="t('Not found', { as: 'page' })">
     <p v-if="about">{{ about }}</p>
     <RouterLink to="/" class="btn lg">Home</RouterLink>
   </NarrowPage>

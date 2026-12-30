@@ -7,9 +7,10 @@ import { useResource } from '../ui/resource';
 import { call } from './call';
 import { useOpenWorkspaceStore } from './openWorkspace';
 import { useWorkspacesStore } from './workspaces';
+import { t } from '../i18n';
 
 /** Stands beside them for a workspace that belongs to none. */
-export const ONLY_YOU = { id: '', name: 'Only you' };
+export const ONLY_YOU = { id: '', name: t('Only you') };
 
 export const useOrganizationsStore = defineStore('organizations', () => {
   const here = markRaw(useResource((signal) => call('GET /api/organizations', { signal })));

@@ -5,12 +5,13 @@ import { computed } from 'vue';
 import { playTime } from '../../lib/format';
 import AppIcon from '../AppIcon.vue';
 import { useDictation } from '../dictation';
+import { t } from '../../i18n';
 
 const emit = defineEmits<{ text: [string] }>();
 const { state, seconds, press, drop } = useDictation((text) => emit('text', text));
 
-const LABEL = { off: 'Dictate', asking: 'Waiting for the microphone', listening: 'Stop dictation', writing: 'Transcribing…' };
-const TITLE = { ...LABEL, listening: 'Stop (Esc cancels)' };
+const LABEL = { off: t('Dictate'), asking: t('Waiting for the microphone'), listening: t('Stop dictation'), writing: t('Transcribing…') };
+const TITLE = { ...LABEL, listening: t('Stop (Esc cancels)') };
 const label = computed(() => LABEL[state.value]);
 
 defineExpose({

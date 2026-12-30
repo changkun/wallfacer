@@ -7,6 +7,7 @@ import { projectLink } from '../lib/links';
 import { useUiStore } from '../stores/ui';
 import { useWorkspacesStore } from '../stores/workspaces';
 import { useAction } from '../ui/action';
+import { t } from '../i18n';
 
 export interface Opening {
   /** To whom a new workspace belongs. */
@@ -24,7 +25,7 @@ export function useOpenFolder(): (path: string, how?: Opening) => Promise<void> 
   const ui = useUiStore();
   const workspaces = useWorkspacesStore();
   // It is in the field of the chat again when it is not sent.
-  const asking = useAction(() => useChatStore().send(NEW, { text: '/next', model: useChatPrefs().model, spec: '' }), { failed: 'The message was not sent.' });
+  const asking = useAction(() => useChatStore().send(NEW, { text: '/next', model: useChatPrefs().model, spec: '' }), { failed: t('The message was not sent.') });
   return async (path, { organization, look = false } = {}) => {
     const known = new Set(workspaces.workspaces.map((w) => w.id));
     try {

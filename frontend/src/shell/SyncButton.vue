@@ -4,7 +4,7 @@
 // agent does, and what it asks, is one press away.
 import { computed } from 'vue';
 import { RouterLink } from 'vue-router';
-import { plural } from '../lib/format';
+import { t, tn } from '../i18n';
 import { taskLink } from '../lib/links';
 import { isWorking } from '../lib/taskStatus';
 import AppIcon from '../ui/AppIcon.vue';
@@ -27,16 +27,16 @@ const ahead = computed(() => props.repository.ahead_count);
 const behind = computed(() => props.repository.behind_count);
 const works = computed(() => !!props.task && isWorking(props.task));
 const title = computed(() => {
-  if (props.task) return works.value ? `An agent is resolving conflicts in ${props.name}` : `Review the conflicts in ${props.name}`;
-  const steps = [behind.value && `pull ${plural(behind.value, 'commit')}`, ahead.value && `push ${plural(ahead.value, 'commit')}`].filter(Boolean);
-  return `Sync ${props.name}${steps.length ? `: ${steps.join(', ')}` : ''}`;
+  if (props.task) return works.value ? t('An agent is resolving conflicts in {0}', props.name) : t('Review the conflicts in {0}', props.name);
+  const steps = [behind.value && tn(behind.value, 'pull {0} commit', 'pull {0} commits'), ahead.value && tn(ahead.value, 'push {0} commit', 'push {0} commits')].filter(Boolean);
+  return steps.length ? t('Sync {0}: {1}', props.name, steps.join(t(', '))) : t('Sync {0}', props.name);
 });
 </script>
 
 <template>
   <RouterLink v-if="task" :to="taskLink(task.id)" class="btn sm branch-step branch-sync" :title="title" :aria-label="title">
     <AppIcon v-if="works || folded" :name="works ? 'spinner' : 'eye'" :size="folded ? 14 : 12" />
-    <span v-if="!folded">{{ works ? 'Resolving' : 'Review' }}</span>
+    <span v-if="!folded">{{ works ? t('Resolving') : t('Review') }}</span>
   </RouterLink>
   <button v-else type="button" class="btn sm branch-step branch-sync" :title="title" :aria-label="title" :disabled="disabled" @click="$emit('sync')">
     <template v-if="folded">

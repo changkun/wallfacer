@@ -9,6 +9,7 @@ import AppSegments from './AppSegments.vue';
 import AppSelect from './AppSelect.vue';
 import { barIsTight, useBarPanel } from './bar';
 import ViewDrawing from './ViewDrawing.vue';
+import { t } from '../i18n';
 
 const props = defineProps<{
   view: V;
@@ -21,7 +22,7 @@ const emit = defineEmits<{
   open: [boolean];
 }>();
 
-const { open, button, anchor } = useBarPanel(() => ({ id: 'view', label: 'View', icon: 'view' }));
+const { open, button, anchor } = useBarPanel(() => ({ id: 'view', label: t('View'), icon: 'view' }));
 watch(open, (now) => emit('open', now));
 
 const set = (key: string, value: unknown) => emit('change', { [key]: value } as Partial<V>);

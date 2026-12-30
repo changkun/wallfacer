@@ -9,10 +9,11 @@ import { useRecorder } from '../recording/recorder';
 import { useOpenPage } from '../stores/openPage';
 import { useWorkspacesStore } from '../stores/workspaces';
 import { useAction } from '../ui/action';
+import { t } from '../i18n';
 
 const recorder = useRecorder();
 const workspaces = useWorkspacesStore();
-const opening = useAction(useOpenPage(), { failed: 'The page was not opened.' });
+const opening = useAction(useOpenPage(), { failed: t('The page was not opened.') });
 const route = useRoute();
 const isHere = computed(() => !!recorder.note && workspaces.isActive(recorder.note.workspace) && route.path === noteLink(recorder.note.id).path);
 const name = computed(() => {
@@ -25,10 +26,10 @@ const name = computed(() => {
 <template>
   <section v-if="recorder.note" class="recording" aria-label="Recording">
     <span v-if="isHere" class="recording__note recording__here"><span class="recording__dot" aria-hidden="true" /><span class="recording__time">{{ playTime(recorder.seconds) }}</span></span>
-    <button v-else type="button" class="btn quiet recording__note" :aria-label="name" :title="`Open “${name}”`" @click="opening.run(noteLink(recorder.note.id).path, recorder.note.workspace)">
+    <button v-else type="button" class="btn quiet recording__note" :aria-label="name" :title="t('Open “{0}”', name)" @click="opening.run(noteLink(recorder.note.id).path, recorder.note.workspace)">
       <span class="recording__dot" aria-hidden="true" /><span class="recording__time">{{ playTime(recorder.seconds) }}</span><span class="recording__name topbar__word">{{ name }}</span>
     </button>
-    <button type="button" class="btn quiet lead" :disabled="recorder.state === 'ending'" @click="recorder.stop()">{{ recorder.state === 'ending' ? 'Saving…' : 'Stop' }}</button>
+    <button type="button" class="btn quiet lead" :disabled="recorder.state === 'ending'" @click="recorder.stop()">{{ recorder.state === 'ending' ? t('Saving…') : t('Stop') }}</button>
   </section>
 </template>
 

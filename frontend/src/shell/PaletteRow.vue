@@ -34,7 +34,7 @@ const choose = (id: string) => emit('run', props.row.more!.find((m) => m.id === 
     <span v-if="row.keys" class="palette-keys" aria-hidden="true"><kbd v-for="k in row.keys" :key="k" class="key">{{ k }}</kbd></span>
     <div v-if="row.more?.length && !bare" class="palette-tools" role="gridcell">
       <AppMenu
-        v-model:open="menuOpen" :items="row.more" :label="`More for “${row.title}”`"
+        v-model:open="menuOpen" :items="row.more" :label="t('More for “{0}”', row.title)"
         button-class="icon-btn sm palette-more" @select="choose"
       />
     </div>

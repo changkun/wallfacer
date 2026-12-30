@@ -24,6 +24,7 @@ import OrganizationsTab from './OrganizationsTab.vue';
 import PromptsTab from './PromptsTab.vue';
 import RecordingTab from './RecordingTab.vue';
 import { isOfWorkspace, useWorkspacePages, WORKSPACE_PANELS } from './workspace/pages';
+import { t } from '../i18n';
 
 const PANELS: Record<string, Component> = {
   execution: ExecutionTab, models: ModelsTab, prompts: PromptsTab, appearance: AppearanceTab, notifications: NotificationsTab, analytics: AnalyticsTab,
@@ -44,18 +45,18 @@ const workspaces = useWorkspacesStore();
 const { named, workspace, name, mark, pages } = useWorkspacePages();
 
 // A workflow is tried on a workspace, and one of them is its default.
-const AGENTS_ENTRY: [string, string] = ['agents', 'Agents'];
+const AGENTS_ENTRY: [string, string] = ['agents', t('Agents')];
 // The list stays that of the workspace, whichever page is opened next.
 const entry = ({ id, label }: { id: string; label: string }) => ({ id, label, to: { path: '/settings', query: { tab: id, ...(named.value && { of: named.value }) } } });
 const group = (title: string, ...entries: [string, string][]) => ({ name: title, entries: entries.map(([id, label]) => entry({ id, label })) });
 const groups = computed(() => [
-  group('Preferences', ['execution', 'Execution'], ['models', 'Models'], ...(workspaces.activeId ? [AGENTS_ENTRY] : []), ['prompts', 'Instructions'], ['appearance', 'General'], ['notifications', 'Notifications'], ['recording', 'Recording']),
+  group(t('Preferences'), ['execution', t('Execution')], ['models', t('Models')], ...(workspaces.activeId ? [AGENTS_ENTRY] : []), ['prompts', t('Instructions')], ['appearance', t('General')], ['notifications', t('Notifications')], ['recording', t('Recording')]),
   ...(workspace.value ? [{
     name: name.value, mark: mark.value,
     // The costs are known of the workspace on screen.
-    entries: [...pages.value, ...(workspaces.isActive(workspace.value.id) ? [{ id: 'analytics', label: 'Analytics' }] : [])].map(entry),
+    entries: [...pages.value, ...(workspaces.isActive(workspace.value.id) ? [{ id: 'analytics', label: t('Analytics') }] : [])].map(entry),
   }] : []),
-  group('System', ['connections', 'Connections'], ['organizations', 'Organizations'], ['devices', 'Devices'], ['computer', 'This computer']),
+  group(t('System'), ['connections', t('Connections')], ['organizations', t('Organizations')], ['devices', t('Devices')], ['computer', t('This computer')]),
 ]);
 
 const tab = computed(() => String(route.query.tab));
@@ -97,7 +98,7 @@ watch([() => route.hash, () => open.value?.id], async ([hash]) => {
            Analytics has nothing typed, and counts again at each look. -->
       <div v-if="open" class="settings-tab"><KeepAlive exclude="AnalyticsTab"><component :is="PANELS[open.id]" v-if="!listed && !atAgents" :key="'workspace' in about ? `${open.id} ${about.workspace!.id}` : open.id" v-bind="about" /></KeepAlive></div>
       <WorkspacesProblem v-else-if="workspaces.error" />
-      <EmptyPage v-else :line="named ? 'Workspace not found' : 'No workspace open'" />
+      <EmptyPage v-else :line="named ? t('Workspace not found') : t('No workspace open')" />
     </PageFrame>
   </PageList>
 </template>

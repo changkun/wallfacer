@@ -9,8 +9,8 @@ defineEmits<{ mine: []; other: [] }>();
 </script>
 
 <template>
-  <section class="conflict" role="alert" :aria-label="`The ${of} was changed elsewhere`">
-    <p>This {{ of }} was changed elsewhere. Your version is below and not saved. The other version:</p>
+  <section class="conflict" role="alert" :aria-label="of === 'note' ? t('The note was changed elsewhere') : t('The task was changed elsewhere')">
+    <p>{{ of === 'note' ? t('This note was changed elsewhere.') : t('This task was changed elsewhere.') }} Your version is below and not saved. The other version:</p>
     <div class="conflict__text" tabindex="0"><slot /></div>
     <div class="conflict__choice">
       <button type="button" class="btn ghost" @click="$emit('mine')">Keep mine</button>

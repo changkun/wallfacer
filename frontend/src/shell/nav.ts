@@ -3,6 +3,7 @@
 import type { RouteLocation } from 'vue-router';
 import type { IconName } from '../ui/icons';
 import { BOARD, FILES, INBOX, NOTES, PLAN, PROJECTS, SHIPPING, WHITEBOARD } from '../lib/links';
+import { t } from '../i18n';
 
 export interface NavItem {
   id: string;
@@ -13,25 +14,25 @@ export interface NavItem {
 
 /** What is about the workspace, above its projects. */
 export const FIRST_PAGES: NavItem[] = [
-  { id: 'inbox', label: 'Inbox', to: INBOX, icon: 'bell' },
-  { id: 'schedule', label: 'Schedule', to: '/schedule', icon: 'calendar' },
+  { id: 'inbox', label: t('Inbox'), to: INBOX, icon: 'bell' },
+  { id: 'schedule', label: t('Schedule'), to: '/schedule', icon: 'calendar' },
 ];
 
 /** What there is to look up, one entry of the navigation with a tab for each. */
 export const LIBRARY_PAGES: NavItem[] = [
-  { id: 'notes', label: 'Notes', to: NOTES, icon: 'notes' },
-  { id: 'files', label: 'Files', to: FILES, icon: 'folder' },
-  { id: 'whiteboard', label: 'Whiteboard', to: WHITEBOARD, icon: 'whiteboard' },
+  { id: 'notes', label: t('Notes'), to: NOTES, icon: 'notes' },
+  { id: 'files', label: t('Files'), to: FILES, icon: 'folder' },
+  { id: 'whiteboard', label: t('Whiteboard'), to: WHITEBOARD, icon: 'whiteboard' },
 ];
 
 /** The work of all projects, below them. */
 export const WORK_PAGES: NavItem[] = [
-  { id: 'board', label: 'Board', to: BOARD, icon: 'board' },
-  { id: 'shipping', label: 'Shipping', to: SHIPPING, icon: 'shipping' },
+  { id: 'board', label: t('Board'), to: BOARD, icon: 'board' },
+  { id: 'shipping', label: t('Shipping'), to: SHIPPING, icon: 'shipping' },
 ];
 
 /** The projects as a page, for a window without the sidebar. */
-const PROJECT_PAGE: NavItem = { id: 'projects', label: 'Projects', to: PROJECTS, icon: 'folder' };
+const PROJECT_PAGE: NavItem = { id: 'projects', label: t('Projects'), to: PROJECTS, icon: 'folder' };
 const [INBOX_PAGE, SCHEDULE_PAGE] = FIRST_PAGES;
 const [BOARD_PAGE] = WORK_PAGES;
 
@@ -40,9 +41,9 @@ export const PHONE_PAGES: NavItem[] = [INBOX_PAGE, PROJECT_PAGE, BOARD_PAGE, SCH
 
 /** In the menu at the foot of the rail. */
 export const MENU_PAGES: NavItem[] = [
-  { id: 'settings', label: 'Settings', to: '/settings', icon: 'settings' },
-  { id: 'analytics', label: 'Analytics', to: '/settings?tab=analytics', icon: 'analytics' },
-  { id: 'docs', label: 'Docs', to: '/docs', icon: 'docs' },
+  { id: 'settings', label: t('Settings'), to: '/settings', icon: 'settings' },
+  { id: 'analytics', label: t('Analytics'), to: '/settings?tab=analytics', icon: 'analytics' },
+  { id: 'docs', label: t('Docs'), to: '/docs', icon: 'docs' },
 ];
 
 /** Of those, what a phone has behind More. The settings list the others. */
@@ -50,8 +51,8 @@ export const PHONE_MENU: NavItem[] = MENU_PAGES.filter((p) => p.id !== 'analytic
 
 /** Those without an entry: a project, the settings and the search lead to them. */
 const FOUND_PAGES: NavItem[] = [
-  { id: 'plan', label: 'Plan', to: PLAN, icon: 'plan' },
-  { id: 'agents', label: 'Agents', to: '/settings?tab=agents', icon: 'graph' },
+  { id: 'plan', label: t('Plan'), to: PLAN, icon: 'plan' },
+  { id: 'agents', label: t('Agents'), to: '/settings?tab=agents', icon: 'graph' },
 ];
 
 export const PAGES: NavItem[] = [...FIRST_PAGES, ...LIBRARY_PAGES, PROJECT_PAGE, ...WORK_PAGES, ...FOUND_PAGES, ...MENU_PAGES];

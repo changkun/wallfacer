@@ -1,6 +1,7 @@
 // Keeps the tasks on screen in step with the server: the stream of changes, and
 // a fresh list whenever something may have been missed. The connection of the
 // stream also tells whether the server answers at all.
+import { t } from '../i18n';
 import { onBeforeUnmount, onMounted, onScopeDispose, watch } from 'vue';
 import type { BoardRules, Project, Task, TaskCounts, TeamBoardNews, WorkspaceState } from '../api/types';
 import { onReturn, useConnection } from '../lib/connection';
@@ -61,7 +62,7 @@ export function useLiveTasks() {
     const name = workspaces.activeName;
     await workspaces.list();
     if (workspaces.error || !workspaces.isActive(id) || workspaces.workspaces.some((w) => w.id === id)) return;
-    toasts.push(`Workspace ${name} was deleted.`);
+    toasts.push(t('Workspace {0} was deleted.', name));
     await workspaces.openNext();
   }
 

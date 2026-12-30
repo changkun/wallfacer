@@ -78,7 +78,7 @@ const own = computed(() => {
             <div v-if="value.text" class="change__text"><MarkdownText :text="value.text" /></div>
           </div>
           <aside v-if="value.entries.length || repository?.known_at" class="change__side">
-            <section v-if="value.entries.length" aria-label="Record"><RecordEntries :entries="value.entries" /></section>
+            <section v-if="value.entries.length" :aria-label="t('Record', { as: 'what happened' })"><RecordEntries :entries="value.entries" /></section>
             <section v-if="repository?.known_at" aria-label="Checks">
               <h2>Checks</h2>
               <CommitChecks :folder="folder" :commit="commit" />

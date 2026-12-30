@@ -28,7 +28,7 @@ const open = ref(false);
       <span class="nav-label">{{ name }}</span>
       <PageSign v-if="sign" :sign="sign" />
     </RouterLink>
-    <AppMenu v-if="items" v-model:open="open" :items="items" :label="`More for “${name}”`" :disabled="busy" button-class="icon-btn sm nav-row__more" @select="emit('select', $event)" />
+    <AppMenu v-if="items" v-model:open="open" :items="items" :label="t('More for “{0}”', name)" :disabled="busy" button-class="icon-btn sm nav-row__more" @select="emit('select', $event)" />
   </li>
 </template>
 

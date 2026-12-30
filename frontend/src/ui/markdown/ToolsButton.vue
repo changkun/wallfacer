@@ -8,7 +8,7 @@ defineEmits<{ press: [] }>();
 
 <template>
   <button
-    type="button" class="icon-btn sm" :class="{ on }" aria-label="Formatting" :aria-pressed="on" :title="on ? 'Hide formatting' : 'Show formatting'"
+    type="button" class="icon-btn sm" :class="{ on }" aria-label="Formatting" :aria-pressed="on" :title="on ? t('Hide formatting') : t('Show formatting')"
     @mousedown.prevent @click="$emit('press')"
   ><AppIcon name="text-style" :size="16" /></button>
 </template>

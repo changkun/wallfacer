@@ -6,35 +6,36 @@ import AppMenu, { type MenuItem } from '../AppMenu.vue';
 import type { IconName } from '../icons';
 import { hint, type ShortcutId } from '../shortcuts';
 import type { Format } from './formats';
+import { t } from '../../i18n';
 
 const props = defineProps<{ on: readonly Format[] }>();
 const emit = defineEmits<{ use: [Format] }>();
 
 interface Tool { id: Format; label: string; icon: IconName; key?: ShortcutId }
 const WORDS: Tool[] = [
-  { id: 'strong', label: 'Bold', icon: 'bold', key: 'strong' },
-  { id: 'em', label: 'Italic', icon: 'italic', key: 'em' },
-  { id: 'strike', label: 'Strikethrough', icon: 'strike', key: 'strike' },
+  { id: 'strong', label: t('Bold'), icon: 'bold', key: 'strong' },
+  { id: 'em', label: t('Italic'), icon: 'italic', key: 'em' },
+  { id: 'strike', label: t('Strikethrough'), icon: 'strike', key: 'strike' },
 ];
 const LINES: Tool[] = [
-  { id: 'link', label: 'Link', icon: 'link', key: 'link' },
-  { id: 'numbers', label: 'Numbered list', icon: 'numbers', key: 'numbers' },
-  { id: 'bullets', label: 'Bullets', icon: 'bullets', key: 'bullets' },
+  { id: 'link', label: t('Link'), icon: 'link', key: 'link' },
+  { id: 'numbers', label: t('Numbered list'), icon: 'numbers', key: 'numbers' },
+  { id: 'bullets', label: t('Bullets'), icon: 'bullets', key: 'bullets' },
 ];
 /** In a narrow field these are in a menu. */
 const MORE: Tool[] = [
-  { id: 'quote', label: 'Quote', icon: 'quote', key: 'quote' },
-  { id: 'code', label: 'Code', icon: 'code', key: 'code' },
-  { id: 'block', label: 'Code block', icon: 'code-block' },
-  { id: 'rule', label: 'Divider', icon: 'divider' },
+  { id: 'quote', label: t('Quote'), icon: 'quote', key: 'quote' },
+  { id: 'code', label: t('Code'), icon: 'code', key: 'code' },
+  { id: 'block', label: t('Code block'), icon: 'code-block' },
+  { id: 'rule', label: t('Divider'), icon: 'divider' },
 ];
 
 const isOn = (id: Format) => props.on.includes(id);
 const styles = computed<MenuItem<Format>[]>(() => [
-  { id: 'text', label: 'Text', checked: isOn('text') },
-  { id: 'h1', label: 'Heading 1', checked: isOn('h1') },
-  { id: 'h2', label: 'Heading 2', checked: isOn('h2') },
-  { id: 'h3', label: 'Heading 3', checked: isOn('h3') },
+  { id: 'text', label: t('Text'), checked: isOn('text') },
+  { id: 'h1', label: t('Heading 1'), checked: isOn('h1') },
+  { id: 'h2', label: t('Heading 2'), checked: isOn('h2') },
+  { id: 'h3', label: t('Heading 3'), checked: isOn('h3') },
 ]);
 const isHeading = computed(() => props.on.some((f) => /^h\d$/.test(f)));
 const more = computed<MenuItem<Format>[]>(() => MORE.map(({ id, label, icon }) => ({ id, label, icon })));

@@ -1,6 +1,7 @@
 // Shows Markdown as it reads while it is written. The text of the editor stays the
 // Markdown; what is here only lies over it, and hides a mark until the cursor
 // touches what the mark belongs to.
+import { t } from '../../i18n';
 import { ensureSyntaxTree, syntaxTree } from '@codemirror/language';
 import { EditorSelection, EditorState, Prec, RangeSet, StateEffect, StateField, type Extension, type Line, type Range } from '@codemirror/state';
 import { Decoration, EditorView, keymap, WidgetType, type DecorationSet } from '@codemirror/view';
@@ -36,7 +37,7 @@ class Tick extends WidgetType {
     box.type = 'checkbox';
     box.checked = this.done;
     box.tabIndex = -1;
-    box.setAttribute('aria-label', 'Done');
+    box.setAttribute('aria-label', t('Done'));
     box.addEventListener('change', () => {
       const line = view.state.doc.lineAt(view.posAtDOM(mark));
       const at = line.from + line.text.indexOf('[') + 1;

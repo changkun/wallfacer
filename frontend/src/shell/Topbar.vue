@@ -18,6 +18,7 @@ import LibraryTabs from './LibraryTabs.vue';
 import { useLibrary } from './library';
 import { pageAt, PHONE_PAGES } from './nav';
 import RecordingMark from './RecordingMark.vue';
+import { t } from '../i18n';
 
 defineProps<{
   /** The page is not the one that the address names. */
@@ -45,8 +46,8 @@ const alone = computed(() => phone.value && !!oneThing.value && !wayBack.value);
 
 const canChat = computed(() => workspaces.activeId !== '' && !chat.pageHasChat);
 const commands = computed<BarCommand[]>(() => [
-  ...(canChat.value ? [{ id: 'chat', label: subject.here ? 'Chat about this' : 'Chat', icon: 'chat-window', checked: chat.open || undefined, run: chat.toggle } as const] : []),
-  ...(workspaces.activeId ? [{ id: 'terminal', label: 'Terminal', icon: 'terminal', checked: dock.terminalOpen || undefined, run: dock.toggleTerminal } as const] : []),
+  ...(canChat.value ? [{ id: 'chat', label: subject.here ? t('Chat about this') : t('Chat'), icon: 'chat-window', checked: chat.open || undefined, run: chat.toggle } as const] : []),
+  ...(workspaces.activeId ? [{ id: 'terminal', label: t('Terminal'), icon: 'terminal', checked: dock.terminalOpen || undefined, run: dock.toggleTerminal } as const] : []),
 ]);
 </script>
 
@@ -62,11 +63,11 @@ const commands = computed<BarCommand[]>(() => [
     <template v-if="!barIsTight">
       <button
         v-if="canChat" type="button" class="icon-btn" :class="{ on: chat.open }" :aria-pressed="chat.open"
-        aria-label="Chat" :title="`Chat (${hint('chat')})`" @click="chat.toggle()"
+        aria-label="Chat" :title="t('Chat ({0})', hint('chat'))" @click="chat.toggle()"
       ><AppIcon name="chat-window" /></button>
       <button
         v-if="workspaces.activeId" type="button" class="icon-btn" :class="{ on: dock.terminalOpen }" :aria-pressed="dock.terminalOpen"
-        aria-label="Terminal" :title="`Terminal (${hint('terminal')})`" @click="dock.toggleTerminal()"
+        aria-label="Terminal" :title="t('Terminal ({0})', hint('terminal'))" @click="dock.toggleTerminal()"
       ><AppIcon name="terminal" /></button>
     </template>
   </PageBar>

@@ -34,10 +34,10 @@ defineExpose({ focus: () => field.value?.focus() });
       <AppIcon name="folder" :size="14" /> {{ label }}
     </button>
     <label class="folder-chooser-path">
-      <span v-if="!inRow" role="status">{{ window ? 'Or enter a path' : 'Enter the path of a folder' }}</span>
+      <span v-if="!inRow" role="status">{{ window ? t('Or enter a path') : t('Enter the path of a folder') }}</span>
       <span class="folder-chooser-line">
         <input
-          ref="field" v-model="typed" class="field" type="text" :placeholder="example" :aria-label="inRow ? 'Folder path' : undefined" :aria-invalid="error !== ''"
+          ref="field" v-model="typed" class="field" type="text" :placeholder="example" :aria-label="inRow ? t('Folder path') : undefined" :aria-invalid="error !== ''"
           autocomplete="off" autocapitalize="off" spellcheck="false"
         >
         <button type="submit" class="btn ghost" :disabled="!typed.trim() || busy('path')">{{ verb }}</button>

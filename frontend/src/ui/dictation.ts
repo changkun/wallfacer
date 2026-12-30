@@ -4,6 +4,7 @@
 import { defineStore } from 'pinia';
 import { onScopeDispose, ref, shallowRef } from 'vue';
 import { useAction } from './action';
+import { t } from '../i18n';
 
 export interface Speaking {
   /** Lets go of the microphone and gives the text. */
@@ -45,7 +46,7 @@ export function useDictation(put: (text: string) => void, longest = LONGEST) {
       seconds.value++;
       if (seconds.value >= longest) void ending.run();
     }, 1000);
-  }, { failed: 'The microphone could not be used.' });
+  }, { failed: t('The microphone could not be used.') });
 
   const ending = useAction(async () => {
     clearInterval(timer);
@@ -57,7 +58,7 @@ export function useDictation(put: (text: string) => void, longest = LONGEST) {
       speaking = null;
       state.value = 'off';
     }
-  }, { failed: 'The dictation could not be transcribed.' });
+  }, { failed: t('The dictation could not be transcribed.') });
 
   /** Gives up, without a text. */
   function drop() {

@@ -26,6 +26,7 @@ import { find, type PaletteRow, type PaletteSource } from './palette';
 import { useAgentSource, useChatSource, useDocSource, useEventSource, useFileSource, useNoteSource, useProjectSource, useSpecSource } from './paletteSources';
 import { usePaletteTasks } from './paletteTasks';
 import { useServerSearch } from './useServerSearch';
+import { t } from '../i18n';
 
 export interface PaletteGroup {
   title: string;
@@ -35,9 +36,9 @@ export interface PaletteGroup {
 }
 
 export const PALETTE_TYPES = [
-  { id: 'all', label: 'All' }, { id: 'tasks', label: 'Tasks' }, { id: 'projects', label: 'Projects' }, { id: 'chats', label: 'Chats' }, { id: 'specs', label: 'Specs' },
-  { id: 'files', label: 'Files' }, { id: 'routines', label: 'Routines' }, { id: 'agents', label: 'Agents' },
-  { id: 'notes', label: 'Notes' }, { id: 'events', label: 'Events' }, { id: 'docs', label: 'Docs' },
+  { id: 'all', label: t('All') }, { id: 'tasks', label: t('Tasks') }, { id: 'projects', label: t('Projects') }, { id: 'chats', label: t('Chats') }, { id: 'specs', label: t('Specs') },
+  { id: 'files', label: t('Files') }, { id: 'routines', label: t('Routines') }, { id: 'agents', label: t('Agents') },
+  { id: 'notes', label: t('Notes') }, { id: 'events', label: t('Events') }, { id: 'docs', label: t('Docs') },
 ] as const;
 export type PaletteType = typeof PALETTE_TYPES[number]['id'];
 
@@ -60,7 +61,7 @@ export function usePaletteRows(text: Ref<string>, type: Ref<PaletteType>) {
   const dock = useDockStore();
   const projects = useProjectsStore();
   const here = useProjectHere();
-  const opening = useAction((id: string) => workspaces.activate(id), { failed: 'The workspace was not opened.' });
+  const opening = useAction((id: string) => workspaces.activate(id), { failed: t('The workspace was not opened.') });
 
   const now = Date.now();
   const phone = useMedia(PHONE);
@@ -84,23 +85,23 @@ export function usePaletteRows(text: Ref<string>, type: Ref<PaletteType>) {
   /** Where most work begins; they are offered before anything is typed. */
   const beginnings = computed<PaletteRow[]>(() => [
     ...(workspaces.activeId ? [
-      command('new-task', 'New task', 'add', newTask, 'newTask'),
-      command('new-chat', 'New chat', 'compose', () => newChat(), 'newChat'),
-      ...(chatsIn.value ? [command('new-chat-here', `New chat in ${chatsIn.value.name}`, 'compose', () => newChat(chatsIn.value!.id))] : []),
+      command('new-task', t('New task'), 'add', newTask, 'newTask'),
+      command('new-chat', t('New chat'), 'compose', () => newChat(), 'newChat'),
+      ...(chatsIn.value ? [command('new-chat-here', t('New chat in {0}', chatsIn.value.name), 'compose', () => newChat(chatsIn.value!.id))] : []),
     ] : []),
-    { ...command('open-folder', 'Open folder…', 'folder', () => ui.openFolder()), also: ['New workspace'] },
+    { ...command('open-folder', t('Open folder…'), 'folder', () => ui.openFolder()), also: [t('New workspace')] },
   ]);
   const commands = computed<PaletteRow[]>(() => [
     ...beginnings.value,
-    ...(workspaces.activeId ? [command('new-project', 'New project…', 'add', () => { projects.editing = {}; })] : []),
+    ...(workspaces.activeId ? [command('new-project', t('New project…'), 'add', () => { projects.editing = {}; })] : []),
     ...PAGES.map((p) => command(`page-${p.id}`, p.label, p.icon, () => router.push(p.to))),
-    ...(workspaces.activeId ? [command('terminal', dock.terminalOpen ? 'Close terminal' : 'Open terminal', 'terminal', () => dock.toggleTerminal(), 'terminal')] : []),
-    ...(!workspaces.activeId || chatWindow.pageHasChat ? [] : [command('chat', chatWindow.open ? 'Close chat window' : 'Open chat window', 'chat-window', () => chatWindow.toggle(), 'chat')]),
+    ...(workspaces.activeId ? [command('terminal', dock.terminalOpen ? t('Close terminal') : t('Open terminal'), 'terminal', () => dock.toggleTerminal(), 'terminal')] : []),
+    ...(!workspaces.activeId || chatWindow.pageHasChat ? [] : [command('chat', chatWindow.open ? t('Close chat window') : t('Open chat window'), 'chat-window', () => chatWindow.toggle(), 'chat')]),
     ...workspaces.workspaces.filter((w) => !workspaces.isActive(w.id) && w.folders.length)
-      .map((w) => command(`workspace-${w.id}`, `Open workspace ${workspaces.nameOf(w.id)}`, 'folder', () => opening.run(w.id))),
-    ...(workspaces.activeId ? [command('workspace-settings', 'Workspace settings', 'settings', () => router.push(workspaceSettings()))] : []),
-    command('system-prompts', 'Instructions', 'edit', () => router.push('/settings?tab=prompts')),
-    ...(phone.value ? [] : [{ ...command('shortcuts', 'Shortcuts', 'keyboard', () => { ui.showShortcuts = true; }, 'help'), also: ['Keyboard shortcuts'] }]),
+      .map((w) => command(`workspace-${w.id}`, t('Open workspace {0}', workspaces.nameOf(w.id)), 'folder', () => opening.run(w.id))),
+    ...(workspaces.activeId ? [command('workspace-settings', t('Workspace settings'), 'settings', () => router.push(workspaceSettings()))] : []),
+    command('system-prompts', t('Instructions'), 'edit', () => router.push('/settings?tab=prompts')),
+    ...(phone.value ? [] : [{ ...command('shortcuts', t('Shortcuts'), 'keyboard', () => { ui.showShortcuts = true; }, 'help'), also: [t('Keyboard shortcuts')] }]),
   ]);
 
   // --- Groups -----------------------------------------------------------------------
@@ -119,8 +120,8 @@ export function usePaletteRows(text: Ref<string>, type: Ref<PaletteType>) {
     return [
       group(TASK_STATUS.waiting.label, first(waiting, WAITING), waiting.length),
       group(GLYPH.run, things.filter((t) => t.runs).map((t) => t.row())),
-      group('Recent', first(things.filter((t) => !t.needs && !t.runs), RECENT)),
-      group('Actions', beginnings.value),
+      group(t('Recent'), first(things.filter((t) => !t.needs && !t.runs), RECENT)),
+      group(t('Actions'), beginnings.value),
     ];
   }
   function rowNow(task: Task): PaletteRow {
@@ -139,7 +140,7 @@ export function usePaletteRows(text: Ref<string>, type: Ref<PaletteType>) {
    * Enter runs. The docs have most words, and are the last.
    */
   function answersToAll(): PaletteGroup[] {
-    const actions = group('Actions', find(commands.value, query.value, OF_EACH, (c) => ({ name: c.title, text: c.also })));
+    const actions = group(t('Actions'), find(commands.value, query.value, OF_EACH, (c) => ({ name: c.title, text: c.also })));
     const named = actions.rows.some((r) => r.title.toLowerCase().startsWith(query.value.toLowerCase()));
     const things = sources.filter((s) => s !== docSource).map((s) => groupOf(s, OF_EACH));
     return [...(named ? [actions, ...things] : [...things, actions]), groupOf(docSource, OF_EACH)];
@@ -159,17 +160,17 @@ export function usePaletteRows(text: Ref<string>, type: Ref<PaletteType>) {
     return query.value || !workspaces.activeId ? sources : [taskSource, chats.source];
   });
   const answers = computed(() => [
-    { ...server.tasks, what: 'archived tasks', of: [taskSource, routineSource] },
-    { ...server.notes, what: 'notes', of: [noteSource] },
-    { ...server.events, what: 'events', of: [eventSource] },
-    { ...server.docs, what: 'docs', of: [docSource] },
+    { ...server.tasks, what: t('archived tasks'), of: [taskSource, routineSource] },
+    { ...server.notes, what: t('notes'), of: [noteSource] },
+    { ...server.events, what: t('events'), of: [eventSource] },
+    { ...server.docs, what: t('docs'), of: [docSource] },
   ].filter((a) => a.of.some((s) => asked.value.includes(s))));
 
   const problems = computed(() => {
     const unsearched = query.value ? answers.value.filter((a) => a.state.value === 'failed').map((a) => a.what) : [];
     return [
-      ...asked.value.filter((s) => s.error()).map((s) => `The ${s.label.toLowerCase()} could not be loaded. ${s.error()}`),
-      ...(unsearched.length ? [`Could not search ${listed(unsearched)}. The server did not respond.`] : []),
+      ...asked.value.filter((s) => s.error()).map((s) => t('The {0} could not be loaded. {1}', s.label.toLowerCase(), s.error())),
+      ...(unsearched.length ? [t('Could not search {0}. The server did not respond.', listed(unsearched))] : []),
     ];
   });
 
@@ -178,7 +179,7 @@ export function usePaletteRows(text: Ref<string>, type: Ref<PaletteType>) {
   /** What stands in the place of the rows when there are none. */
   const nothing = computed(() => {
     if (groups.value.length || looking.value || problems.value.length) return '';
-    return query.value ? `No results for “${query.value}”.` : asked.value[0].none;
+    return query.value ? t('No results for “{0}”.', query.value) : asked.value[0].none;
   });
 
   return { query, groups, problems, looking, nothing };

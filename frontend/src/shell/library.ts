@@ -3,6 +3,7 @@ import { computed, ref, watch } from 'vue';
 import { useRoute } from 'vue-router';
 import { getStored, setStored } from '../lib/storage';
 import { LIBRARY_PAGES, pageAt, type NavItem } from './nav';
+import { t } from '../i18n';
 
 const KEY = 'wallfacer-library';
 const isOne = (page: NavItem | undefined) => !!page && LIBRARY_PAGES.includes(page);
@@ -19,6 +20,6 @@ export function useLibrary() {
   return {
     /** The one on screen. */
     open,
-    entry: computed((): NavItem => ({ id: 'library', label: 'Library', icon: 'folder', to: (LIBRARY_PAGES.find((p) => p.id === last.value) ?? LIBRARY_PAGES[0]).to })),
+    entry: computed((): NavItem => ({ id: 'library', label: t('Library'), icon: 'folder', to: (LIBRARY_PAGES.find((p) => p.id === last.value) ?? LIBRARY_PAGES[0]).to })),
   };
 }

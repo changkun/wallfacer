@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import AppDialog from '../ui/AppDialog.vue';
-import { SHORTCUTS, keysOf, type Shortcut, type ShortcutId } from '../ui/shortcuts';
+import { PLACES, SHORTCUTS, keysOf, type Shortcut, type ShortcutId } from '../ui/shortcuts';
 import { useUiStore } from '../stores/ui';
 
 const ui = useUiStore();
@@ -16,7 +16,7 @@ for (const id of Object.keys(SHORTCUTS) as ShortcutId[]) {
   <AppDialog :open="ui.showShortcuts" size="wide" title="Shortcuts" @close="ui.showShortcuts = false">
     <div class="shortcuts">
       <section v-for="[where, ids] in groups" :key="where">
-        <h3>{{ where }}</h3>
+        <h3>{{ PLACES[where] }}</h3>
         <dl>
           <div v-for="id in ids" :key="id">
             <dt>{{ SHORTCUTS[id].label }}</dt>

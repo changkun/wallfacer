@@ -5,6 +5,7 @@ import { onBeforeUnmount, onMounted } from 'vue';
 import { useRouter, type RouteLocationNormalized } from 'vue-router';
 import { useToastStore } from '../ui/toast';
 import { pageOf } from './nav';
+import { t } from '../i18n';
 
 export function usePageLoading() {
   const router = useRouter();
@@ -23,7 +24,7 @@ export function usePageLoading() {
   });
 
   onBeforeUnmount(router.onError((_error, to: RouteLocationNormalized) => {
-    const page = pageOf(to)?.label ?? 'The page';
-    toasts.push(`${page} could not be opened. Wallfacer is not responding.`, { kind: 'error' });
+    const page = pageOf(to)?.label;
+    toasts.push(page ? t('{0} could not be opened. Wallfacer is not responding.', page) : t('The page could not be opened. Wallfacer is not responding.'), { kind: 'error' });
   }));
 }

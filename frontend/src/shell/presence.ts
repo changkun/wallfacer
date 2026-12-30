@@ -3,13 +3,13 @@ import type { RouteLocationRaw } from 'vue-router';
 import type { ServerConfig, Task } from '../api/types';
 import type { AgentAtWork } from '../api/types.gen';
 import { isReviewing } from '../hooks/review';
-import { plural } from '../lib/format';
 import { DOING, GLYPH } from '../lib/labels';
 import { AGENTS, BOARD, noteLink, projectLink, reviewLink, SETTINGS_MODELS, taskLink } from '../lib/links';
 import { isWorking } from '../lib/taskStatus';
 import { accountName, modelOfTask } from '../models/models';
 import { taskName } from '../task/dependencies';
 import { doingNow } from '../task/now';
+import { t, tn } from '../i18n';
 
 export interface PresenceEntry {
   id: string;
@@ -56,7 +56,7 @@ function besideTasks({ tasks, listed, agents }: Present): PresenceEntry[] {
   const task = tasks.find((t) => t.id === ids[0]);
   return [{
     id: 'tasks', doing: doing.size === 1 ? [...doing][0] : undefined,
-    ...(ids.length > 1 ? { name: plural(ids.length, 'task'), to: BOARD } : { name: task ? taskName(task) : 'Task', to: taskLink(ids[0]) }),
+    ...(ids.length > 1 ? { name: tn(ids.length, '{0} task', '{0} tasks'), to: BOARD } : { name: task ? taskName(task) : t('Task'), to: taskLink(ids[0]) }),
   }];
 }
 
@@ -68,21 +68,21 @@ function elsewhere({ agents, chat, settings }: Present): PresenceEntry[] {
     if (a.kind !== 'task' && !answers(things.get(id))) things.set(id, a);
   }
   return [...things].map(([id, a]) => ({
-    id, doing: answers(a) ? `Answering in “${chat(a.id).name}”` : doingOf(a), ...PLACE[a.kind as Elsewhere](a, settings, chat),
+    id, doing: answers(a) ? t('Answering in “{0}”', chat(a.id).name) : doingOf(a), ...PLACE[a.kind as Elsewhere](a, settings, chat),
   }));
 }
 
 const answers = (a?: AgentAtWork) => a?.activity === 'agent-session';
 
-const doingOf = (a: AgentAtWork) => (a.kind === 'account' ? 'Testing' : a.activity && DOING[a.activity]);
+const doingOf = (a: AgentAtWork) => (a.kind === 'account' ? t('Testing') : a.activity && DOING[a.activity]);
 
 type Elsewhere = Exclude<AgentAtWork['kind'], 'task'>;
 
 /** What a thing is called and where it is. */
 const PLACE: Record<Elsewhere, (a: AgentAtWork, settings: ServerConfig | null, chat: Present['chat']) => Pick<PresenceEntry, 'name' | 'to'>> = {
-  chat: (a, _, chat) => ({ name: 'Chat', to: projectLink(chat(a.id).project, a.id) }),
-  note: (a) => ({ name: a.name || 'Note', to: noteLink(a.id) }),
+  chat: (a, _, chat) => ({ name: t('Chat'), to: projectLink(chat(a.id).project, a.id) }),
+  note: (a) => ({ name: a.name || t('Note'), to: noteLink(a.id) }),
   pull: (a) => ({ name: a.name || `#${a.id}`, to: reviewLink(a.folder ?? '', Number(a.id)) }),
-  agent: () => ({ name: 'New agent', to: AGENTS }),
+  agent: () => ({ name: t('New agent'), to: AGENTS }),
   account: (a, settings) => ({ name: accountName(settings, a.id), to: SETTINGS_MODELS }),
 };

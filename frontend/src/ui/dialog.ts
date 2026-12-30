@@ -3,6 +3,7 @@
 // when the user picks.
 import { defineStore } from 'pinia';
 import { ref } from 'vue';
+import { t } from '../i18n';
 
 export interface ConfirmRequest {
   title?: string;
@@ -64,15 +65,15 @@ export const useDialogStore = defineStore('dialog', () => {
     return open({
       title: opts.title,
       message: opts.message,
-      confirmLabel: opts.confirmLabel ?? 'Confirm',
-      cancelLabel: opts.cancelLabel ?? 'Cancel',
+      confirmLabel: opts.confirmLabel ?? t('Confirm'),
+      cancelLabel: opts.cancelLabel ?? t('Cancel'),
       danger: opts.danger ?? false,
       alert: false,
     }) as Promise<boolean>;
   }
 
   /** Asks before something that a person has written is thrown away. */
-  const discard = (message: string) => confirm({ title: 'Discard changes?', message, confirmLabel: 'Discard', danger: true });
+  const discard = (message: string) => confirm({ title: t('Discard changes?'), message, confirmLabel: t('Discard'), danger: true });
 
   function alert(message: string, title?: string): Promise<boolean> {
     return open({
@@ -90,7 +91,7 @@ export const useDialogStore = defineStore('dialog', () => {
       title: opts.title,
       message: opts.message,
       confirmLabel: opts.confirmLabel ?? 'OK',
-      cancelLabel: opts.cancelLabel ?? 'Cancel',
+      cancelLabel: opts.cancelLabel ?? t('Cancel'),
       danger: false,
       alert: false,
       prompt: { initial: opts.initial ?? '', placeholder: opts.placeholder },

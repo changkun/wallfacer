@@ -51,7 +51,7 @@ describe('shortcuts', () => {
     for (const [id, s] of Object.entries(SHORTCUTS)) {
       expect(seen.has(`${s.where} ${s.keys}`)).toBe(false);
       // On a card the key for the Plan page opens that page with the task.
-      expect(id !== 'cardPlan' && s.where !== 'Everywhere' && seen.has(`Everywhere ${s.keys}`)).toBe(false);
+      expect(id !== 'cardPlan' && s.where !== 'everywhere' && seen.has(`Everywhere ${s.keys}`)).toBe(false);
       seen.add(`${s.where} ${s.keys}`);
     }
   });

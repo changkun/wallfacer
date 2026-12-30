@@ -19,6 +19,7 @@ const choices = { [TOOLS]: shared(getStored(TOOLS)), [QUIET]: shared(getStored(Q
 // somebody writes, and the buttons are below it. The tools for the text come when it is selected,
 // and stay once they are asked for. A text that is a page of its own has everything above it, as
 // its end can be far away.
+import { t } from '../../i18n';
 import { Transaction } from '@codemirror/state';
 import { EditorView, type ViewUpdate } from '@codemirror/view';
 import { computed, onBeforeUnmount, onMounted, ref, shallowRef, useId, watch } from 'vue';
@@ -214,7 +215,7 @@ const FORMATTING = 'formatting';
 const mention = computed(() => (stacked.value && !(props.crowded && isNarrow.value) ? props.sources.find((s) => s.sign === '@') : undefined));
 const toText = computed<MenuItem[]>(() => [
   ...props.sources.filter((s) => s !== mention.value).map((s) => ({ id: s.sign, label: s.name, icon: s.icon })),
-  ...(onTop.value || stacked.value ? [] : [{ id: FORMATTING, label: 'Formatting', icon: 'text-style' as const, checked: tools.value || undefined, separated: true }]),
+  ...(onTop.value || stacked.value ? [] : [{ id: FORMATTING, label: t('Formatting'), icon: 'text-style' as const, checked: tools.value || undefined, separated: true }]),
 ]);
 /** What goes into the text comes before what is set beside it, which begins with a line. */
 const more = computed<MenuItem[]>(() => {

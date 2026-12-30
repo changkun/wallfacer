@@ -6,6 +6,7 @@ import { useRouter, type RouteLocationNormalized } from 'vue-router';
 import { reason } from '../ui/action';
 import { useToastStore } from '../ui/toast';
 import { useWorkspacesStore } from '../stores/workspaces';
+import { t } from '../i18n';
 
 /**
  * Opens the first workspace of the tab as soon as the list of them has arrived.
@@ -47,14 +48,14 @@ export function useWorkspaceAddress(): ComputedRef<boolean> {
   async function opened(id: string): Promise<boolean> {
     const linked = id === asked;
     if (!workspaces.workspaces.some((w) => w.id === id)) {
-      toasts.push('The workspace in this link was not found.', { kind: 'error' });
+      toasts.push(t('The workspace in this link was not found.'), { kind: 'error' });
       return false;
     }
     try {
       await workspaces.activate(id);
       return true;
     } catch (e) {
-      toasts.push(`${linked ? 'The workspace in this link' : `Workspace ${workspaces.nameOf(id)}`} was not opened. ${reason(e)}`, { kind: 'error' });
+      toasts.push(linked ? t('The workspace in this link was not opened. {0}', reason(e)) : t('Workspace {0} was not opened. {1}', workspaces.nameOf(id), reason(e)), { kind: 'error' });
       return false;
     }
   }

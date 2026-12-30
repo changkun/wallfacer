@@ -16,6 +16,7 @@ import RecentWorkspaces from './RecentWorkspaces.vue';
 import WorkspacesProblem from './WorkspacesProblem.vue';
 import { useOpenFolder } from './openFolder';
 import { useFolderChoice } from './useFolderChoice';
+import { t } from '../i18n';
 
 usePageHeading(() => true);
 const phone = useMedia(PHONE);
@@ -23,7 +24,7 @@ const workspaces = useWorkspacesStore();
 const openFolder = useOpenFolder();
 const found = computed(() => workspaces.startedIn);
 
-const failed = 'The folder was not opened.';
+const failed = t('The folder was not opened.');
 const { choose, busy, error } = useFolderChoice((path) => openFolder(path), failed);
 /** Whether another folder can be entered. */
 const other = ref(false);
@@ -55,9 +56,9 @@ async function browse() {
     </div>
     <div v-if="found || workspaces.folderWindow || other" class="first-run__other" :class="{ below: found }">
       <button v-if="found || workspaces.folderWindow" type="button" class="btn quiet" :class="{ 'at-edge': found }" :aria-expanded="other" @click="other ? (other = false) : enter()">
-        <AppIcon :name="other ? 'chevron-down' : 'chevron-right'" :size="12" /> {{ found ? 'Other folder' : 'Enter path' }}
+        <AppIcon :name="other ? 'chevron-down' : 'chevron-right'" :size="12" /> {{ found ? t('Other folder') : t('Enter path') }}
       </button>
-      <FolderChooser v-if="other" ref="chooser" :label="found ? 'Browse…' : undefined" verb="Open" :failed="failed" :use="(path) => openFolder(path)" />
+      <FolderChooser v-if="other" ref="chooser" :label="found ? t('Browse…') : undefined" verb="Open" :failed="failed" :use="(path) => openFolder(path)" />
     </div>
     <RecentWorkspaces v-if="!phone" />
   </main>

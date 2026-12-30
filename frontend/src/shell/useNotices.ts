@@ -12,6 +12,7 @@ import { useAction } from '../ui/action';
 import { useToastStore } from '../ui/toast';
 import { looksHere, useOtherTabs } from './otherTabs';
 import { useBeingHere } from './useBeingHere';
+import { t } from '../i18n';
 
 /** Long enough for somebody who comes back to the page. */
 const STAYS_MS = 5 * 60_000;
@@ -21,7 +22,7 @@ export function useNotices() {
   const toasts = useToastStore();
   const workspaces = useWorkspacesStore();
   const told = useToldStore();
-  const opening = useAction(useOpenPage(), { failed: 'The page was not opened.' });
+  const opening = useAction(useOpenPage(), { failed: t('The page was not opened.') });
   const here = useBeingHere();
 
   /** What was told while nobody looked at this tab, by the ID of the notice. */
@@ -60,8 +61,8 @@ export function useNotices() {
     const open = () => { if (path) void opening.run(path, workspace); };
     const stays = { text, timeout: STAYS_MS };
     let toast: number;
-    if (call) toast = toasts.pushWithAction(title, 'Join', () => { window.open(call, '_blank', 'noopener'); }, stays);
-    else if (path) toast = toasts.pushWithAction(title, 'Open', open, stays);
+    if (call) toast = toasts.pushWithAction(title, t('Join'), () => { window.open(call, '_blank', 'noopener'); }, stays);
+    else if (path) toast = toasts.pushWithAction(title, t('Open'), open, stays);
     else toast = toasts.push(title, stays);
     if (!looksHere()) {
       const shown = notify(id, title, text);
@@ -72,10 +73,10 @@ export function useNotices() {
   }
 
   // Whoever is told of something in the page may want to be told outside of it.
-  const asking = useAction(askToNotify, { failed: 'The browser did not ask for permission.' });
+  const asking = useAction(askToNotify, { failed: t('The browser did not ask for permission.') });
   let offered: number | undefined;
   function offer() {
-    if (offered === undefined && mayAskToNotify.value) offered = toasts.pushWithAction('Get notifications in this browser?', 'Allow', () => { void asking.run(); }, { timeout: STAYS_MS });
+    if (offered === undefined && mayAskToNotify.value) offered = toasts.pushWithAction(t('Get notifications in this browser?'), t('Allow'), () => { void asking.run(); }, { timeout: STAYS_MS });
   }
   watch(mayAskToNotify, () => { if (offered !== undefined) toasts.dismiss(offered); });
 

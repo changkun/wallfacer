@@ -22,6 +22,7 @@ import { useWorkspacesStore } from '../stores/workspaces';
 import WorkspacesProblem from './WorkspacesProblem.vue';
 import { useFolderChoice } from './useFolderChoice';
 import { useOpenFolder } from './openFolder';
+import { t } from '../i18n';
 
 const emit = defineEmits<{ close: [] }>();
 
@@ -37,7 +38,7 @@ const id = useId();
 const { typed, field, choose, enter, busy, error } = useFolderChoice(async (path) => {
   await openFolder(path);
   emit('close');
-}, 'The folder was not opened.');
+}, t('The folder was not opened.'));
 // The field has to be there first, for a system without a folder window.
 onMounted(() => watch(() => ui.folderWanted, (wanted) => {
   if (!wanted) return;
@@ -54,7 +55,7 @@ const found = computed(() => {
 const ownerOf = (w: Workspace) => organizations.of(w.organization)?.id ?? '';
 // As one list while all belong to the same.
 const groups = computed(() => {
-  if (new Set(workspaces.workspaces.map(ownerOf)).size < 2) return [{ id: '', name: 'Recent', workspaces: found.value }].filter((g) => g.workspaces.length);
+  if (new Set(workspaces.workspaces.map(ownerOf)).size < 2) return [{ id: '', name: t('Recent'), workspaces: found.value }].filter((g) => g.workspaces.length);
   return [...organizations.list, ONLY_YOU]
     .map(({ id: of, name }) => ({ id: of, name, workspaces: found.value.filter((w) => ownerOf(w) === of) }))
     .filter((g) => g.workspaces.length);
@@ -89,7 +90,7 @@ function run(what: string | undefined) {
   }
 }
 
-const activation = useAction((to: string) => workspaces.activate(to), { failed: 'The workspace was not opened.' });
+const activation = useAction((to: string) => workspaces.activate(to), { failed: t('The workspace was not opened.') });
 function pick(w: Workspace) {
   emit('close');
   if (!w.folders.length) return router.push(settingsOf(w.id));
@@ -114,7 +115,7 @@ function activity(of: string): string {
   const elsewhere = workspaces.counts.find((c) => c.workspace === of);
   const running = workspaces.isActive(of) ? work.atWork.value.length : elsewhere?.in_progress ?? 0;
   const waiting = workspaces.isActive(of) ? work.needs.value.length : elsewhere?.waiting ?? 0;
-  return [running && `${running} running`, waiting && `${waiting} waiting`].filter(Boolean).join(', ');
+  return [running && t('{0} running', running), waiting && t('{0} waiting', waiting)].filter(Boolean).join(t(', '));
 }
 </script>
 
@@ -150,13 +151,13 @@ function activity(of: string): string {
             <MarkTile :name="workspaces.partsOf(w.id).label" />
             <span class="list-row__name">{{ workspaces.partsOf(w.id).label }}</span>
             <span v-if="workspaces.partsOf(w.id).place" class="list-row__beside path-line">{{ workspaces.partsOf(w.id).place }}</span>
-            <span class="list-row__end workspace-note">{{ w.folders.length ? activity(w.id) : 'No folder' }}</span>
+            <span class="list-row__end workspace-note">{{ w.folders.length ? activity(w.id) : t('No folder') }}</span>
             <span v-if="w.team_board" class="workspace-shared" role="img" aria-label="Team board" title="Team board"><AppIcon name="team" /></span>
             <AppIcon v-if="workspaces.isActive(w.id)" class="workspace-check" name="check" />
           </div>
           <RouterLink
             class="icon-btn sm workspace-settings" title="Workspace settings" :to="settingsOf(w.id)"
-            :aria-label="`Settings of ${workspaces.nameOf(w.id)}`" @click="emit('close')"
+            :aria-label="t('Settings of {0}', workspaces.nameOf(w.id))" @click="emit('close')"
           ><AppIcon name="settings" :size="14" /></RouterLink>
         </div>
       </div>
@@ -169,7 +170,7 @@ function activity(of: string): string {
           <MarkTile :name="b.name" />
           <span class="list-row__name">{{ b.name }}</span>
           <span class="list-row__beside">{{ whereIs(b) }}</span>
-          <span v-if="b.missing.length" class="list-row__end workspace-note">{{ b.missing.length === 1 ? 'No folder' : 'No folders' }}</span>
+          <span v-if="b.missing.length" class="list-row__end workspace-note">{{ b.missing.length === 1 ? t('No folder') : t('No folders') }}</span>
         </div>
       </div>
       <p v-if="!found.length && !boards.length && text && rows[0] !== PATH" class="workspace-none">No matching workspaces.</p>

@@ -3,6 +3,7 @@
 import { onBeforeUnmount, ref } from 'vue';
 import AppIcon from './AppIcon.vue';
 import { useToastStore } from './toast';
+import { t } from '../i18n';
 
 const props = defineProps<{
   text: string;
@@ -20,7 +21,7 @@ async function copy() {
   try {
     await navigator.clipboard.writeText(props.text);
   } catch {
-    toasts.push('Copying is blocked by the browser. Select the text and copy it.', { kind: 'error' });
+    toasts.push(t('Copying is blocked by the browser. Select the text and copy it.'), { kind: 'error' });
     return;
   }
   copied.value = true;
@@ -30,7 +31,7 @@ async function copy() {
 </script>
 
 <template>
-  <button type="button" :class="word ? 'btn quiet' : 'icon-btn sm'" :aria-label="copied ? 'Copied' : label" :title="label" @click="copy">
-    <AppIcon :name="copied ? 'check' : 'copy'" :size="12" /><template v-if="word">{{ copied ? 'Copied' : 'Copy' }}</template>
+  <button type="button" :class="word ? 'btn quiet' : 'icon-btn sm'" :aria-label="copied ? t('Copied') : label" :title="label" @click="copy">
+    <AppIcon :name="copied ? 'check' : 'copy'" :size="12" /><template v-if="word">{{ copied ? t('Copied') : t('Copy') }}</template>
   </button>
 </template>

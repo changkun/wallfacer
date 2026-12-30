@@ -27,6 +27,7 @@ import { useSpecStore, type Spec } from '../stores/specs';
 import { useResource } from '../ui/resource';
 import { beside, find, type PaletteRow, type PaletteSource } from './palette';
 import type { Answer } from './useServerSearch';
+import { t } from '../i18n';
 
 export function useChatSource(now: number) {
   const router = useRouter();
@@ -41,11 +42,11 @@ export function useChatSource(now: number) {
     const answering = answers(chat);
     return {
       id: `chat-${chat.id}`, title: store.nameOf(chat.id), icon: 'chat', state: answering ? 'run' : undefined,
-      context: answering ? 'Answering' : ago(chat.updated, now), run: () => open(chat),
+      context: answering ? t('Answering') : ago(chat.updated, now), run: () => open(chat),
     };
   };
   const source: PaletteSource = {
-    id: 'chats', label: 'Chats', none: 'No chats yet.',
+    id: 'chats', label: t('Chats'), none: t('No chats yet.'),
     rows: (query, limit) => find(chats.value, query, limit, (c) => ({ name: store.nameOf(c.id) })).map(row),
     total: () => chats.value.length,
     loading: () => store.list.loading.value && !store.list.data.value,
@@ -58,10 +59,10 @@ export function useProjectSource(): PaletteSource {
   const router = useRouter();
   const projects = useProjectsStore();
   const row = ({ id, name, closed }: Project): PaletteRow => ({
-    id: `project-${id}`, title: name, icon: 'folder', mark: { name, hue: hueOfProject(id) }, context: closed ? 'Closed' : undefined, run: () => router.push(projectLink(id)),
+    id: `project-${id}`, title: name, icon: 'folder', mark: { name, hue: hueOfProject(id) }, context: closed ? t('Closed') : undefined, run: () => router.push(projectLink(id)),
   });
   return {
-    id: 'projects', label: 'Projects', none: 'No projects yet.',
+    id: 'projects', label: t('Projects'), none: t('No projects yet.'),
     rows: (query, limit) => find([...projects.open, ...projects.closed], query, limit, (p) => ({ name: p.name })).map(row),
     total: () => projects.all.length,
     loading: () => false,
@@ -78,11 +79,11 @@ export function useSpecSource(): PaletteSource {
   const specs = computed(() => [...store.tree].sort((a, b) => (instant(b.spec.updated) || 0) - (instant(a.spec.updated) || 0)));
   const row = (spec: Spec): PaletteRow => ({
     id: `spec-${spec.workspace}-${spec.path}`, title: nameOf(spec), icon: 'plan',
-    context: spec.spec.status === 'archived' ? `Archived · ${spec.path}` : spec.path,
+    context: spec.spec.status === 'archived' ? [t('Archived'), spec.path].join(' · ') : spec.path,
     run: () => router.push(link(spec.path, spec.workspace)),
   });
   return {
-    id: 'specs', label: 'Specs', none: 'No specs yet.',
+    id: 'specs', label: t('Specs'), none: t('No specs yet.'),
     rows: (query, limit) => find(specs.value, query, limit, (s) => ({ name: nameOf(s), text: [s.path] })).map(row),
     total: () => specs.value.length,
     loading: () => store.loading && !store.tree.length,
@@ -101,7 +102,7 @@ export function useFileSource(): PaletteSource {
     id: `file-${path}`, title: basename(name), icon: fileIcon(name), context: parentOf(name), run: () => router.push(fileLink(path)),
   }));
   return {
-    id: 'files', label: 'Files', none: 'No files yet.',
+    id: 'files', label: t('Files'), none: t('No files yet.'),
     rows: (query, limit) => bestNames(names.value, query, limit).flatMap(rowsOf),
     total: () => names.value.length,
     loading: () => list.loading.value && !list.data.value,
@@ -113,11 +114,11 @@ export function useAgentSource(): PaletteSource {
   const router = useRouter();
   const list = useDefinitions();
   const all = computed(() => [
-    ...(list.data.value?.flows ?? []).map((f) => ({ id: `workflow-${f.slug}`, name: f.name, about: f.description, context: 'Workflow', to: workflowLink(f.slug) })),
-    ...ownAgents(list.data.value?.agents ?? []).map((a) => ({ id: `agent-${a.slug}`, name: a.title, about: a.description, context: 'Agent', to: agentLink(a.slug) })),
+    ...(list.data.value?.flows ?? []).map((f) => ({ id: `workflow-${f.slug}`, name: f.name, about: f.description, context: t('Workflow'), to: workflowLink(f.slug) })),
+    ...ownAgents(list.data.value?.agents ?? []).map((a) => ({ id: `agent-${a.slug}`, name: a.title, about: a.description, context: t('Agent'), to: agentLink(a.slug) })),
   ]);
   return {
-    id: 'agents', label: 'Agents', none: 'No agents yet.',
+    id: 'agents', label: t('Agents'), none: t('No agents yet.'),
     rows: (query, limit) => find(all.value, query, limit, (one) => ({ name: one.name, text: [one.about ?? ''] })).map((one): PaletteRow => ({
       id: one.id, title: one.name, icon: 'graph', context: one.context, snippet: beside(one.name, [one.about ?? ''], query), run: () => router.push(one.to),
     })),
@@ -149,7 +150,7 @@ export function useNoteSource(answer: Answer<Note>, query: () => string, now: nu
       run: () => router.push(noteLink(note.id)),
     };
   };
-  return { id: 'notes', label: 'Notes', none: 'No notes yet.', ...foundThere(answer, query, row) };
+  return { id: 'notes', label: t('Notes'), none: t('No notes yet.'), ...foundThere(answer, query, row) };
 }
 
 export function useEventSource(answer: Answer<CalendarEvent>, query: () => string, now: number): PaletteSource {
@@ -161,7 +162,7 @@ export function useEventSource(answer: Answer<CalendarEvent>, query: () => strin
       snippet: beside(eventTitle(event), [event.place ?? '', ...people], text), run: () => router.push(eventLink(event)),
     };
   };
-  return { id: 'events', label: 'Events', none: 'No events.', ...foundThere(answer, query, row) };
+  return { id: 'events', label: t('Events'), none: t('No events.'), ...foundThere(answer, query, row) };
 }
 
 export function useDocSource(foundByServer: Ref<DocSearchHit[]>): PaletteSource {
@@ -171,7 +172,7 @@ export function useDocSource(foundByServer: Ref<DocSearchHit[]>): PaletteSource 
     run: () => router.push(`/docs/${slug}`),
   });
   return {
-    id: 'docs', label: 'Docs', none: 'No docs.',
+    id: 'docs', label: t('Docs'), none: t('No docs.'),
     rows(query, limit) {
       // The server knows the titles as well, so its answer takes the place of what was found here.
       if (foundByServer.value.length) {

@@ -64,21 +64,21 @@ const room = useHeldScroll(pages, () => props.collapsed);
       <button v-if="!collapsed" type="button" class="icon-btn" aria-label="Back" title="Back" :disabled="!earlier.there.value" @click="earlier.go"><AppIcon name="back" /></button>
       <button
         type="button" class="icon-btn rail-fold-btn" :aria-expanded="!collapsed"
-        :title="collapsed ? 'Expand navigation' : 'Collapse navigation'"
-        :aria-label="collapsed ? 'Expand navigation' : 'Collapse navigation'" @click="emit('toggle')"
+        :title="collapsed ? t('Expand navigation') : t('Collapse navigation')"
+        :aria-label="collapsed ? t('Expand navigation') : t('Collapse navigation')" @click="emit('toggle')"
       ><AppIcon name="sidebar" /></button>
       <WorkspaceBranches v-if="workspace.id" :folded="collapsed" />
     </div>
 
     <nav v-if="!noWorkspace" ref="pages" v-marker="[route.fullPath, chats.open]" class="rail-nav" aria-label="Pages" :style="room ? { paddingBottom: `${room}px` } : undefined">
       <div class="rail-group">
-        <button type="button" class="nav-btn" :title="`New chat (${hint('newChat')})`" aria-label="New chat" @click="newChat()">
+        <button type="button" class="nav-btn" :title="t('New chat ({0})', hint('newChat'))" aria-label="New chat" @click="newChat()">
           <span class="nav-ico"><AppIcon name="compose" :size="18" /></span>
           <span class="nav-label">New chat</span>
           <kbd class="nav-key">{{ hint('newChat') }}</kbd>
         </button>
         <button
-          type="button" class="nav-btn" :title="`Search and run commands (${hint('palette')})`"
+          type="button" class="nav-btn" :title="t('Search and run commands ({0})', hint('palette'))"
           aria-label="Search and run commands" @click="ui.showPalette = true"
         >
           <span class="nav-ico"><AppIcon name="search" :size="18" /></span>

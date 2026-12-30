@@ -27,7 +27,7 @@ watch(text, end.toEnd, { flush: 'post' });
 <template>
   <div class="output">
     <p v-if="error" class="output__error" role="alert">The output could not be loaded. {{ error }}</p>
-    <pre ref="box" tabindex="0" :aria-label="`Output of ${of}`">{{ text || (ended ? 'No output.' : 'No output yet.') }}</pre>
+    <pre ref="box" tabindex="0" :aria-label="t('Output of {0}', of)">{{ text || (ended ? t('No output.') : t('No output yet.')) }}</pre>
     <div v-if="text" class="output__tools"><slot :text="text" /><CopyButton :text="text" label="Copy output" /></div>
   </div>
 </template>

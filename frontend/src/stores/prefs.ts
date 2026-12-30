@@ -1,14 +1,15 @@
 import { defineStore } from 'pinia';
 import { computed, ref, watch } from 'vue';
 import { getStored, onStoredElsewhere, setStored } from '../lib/storage';
+import { t } from '../i18n';
 
 type Mode = 'light' | 'dark';
 export type Theme = Mode | 'auto';
 
 export const THEMES: readonly { value: Theme; label: string }[] = [
-  { value: 'light', label: 'Light' },
-  { value: 'dark', label: 'Dark' },
-  { value: 'auto', label: 'System' },
+  { value: 'light', label: t('Light') },
+  { value: 'dark', label: t('Dark') },
+  { value: 'auto', label: t('System', { as: 'theme' }) },
 ];
 
 // A palette sets the colors and the theme light or dark. The colors themselves are in the
@@ -24,9 +25,9 @@ export interface PaletteInfo {
 }
 
 export const PALETTES: PaletteInfo[] = [
-  { name: 'graphite', label: 'Graphite' },
-  { name: 'midnight', label: 'Midnight', darkGround: true },
-  { name: 'wine', label: 'Wine', darkGround: true },
+  { name: 'graphite', label: t('Graphite') },
+  { name: 'midnight', label: t('Midnight'), darkGround: true },
+  { name: 'wine', label: t('Wine'), darkGround: true },
 ];
 
 // The script in index.html reads both before the first paint.

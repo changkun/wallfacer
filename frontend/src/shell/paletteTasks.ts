@@ -16,6 +16,7 @@ import { STEPS, useTaskActions } from '../task/actions';
 import { taskName } from '../task/dependencies';
 import { excerpt, find, type PaletteAction, type PaletteRow, type PaletteSource } from './palette';
 import type { FoundTask } from './useServerSearch';
+import { t } from '../i18n';
 
 const isRoutine = (task: Task) => task.kind === 'routine';
 const changed = (task: Task) => task.updated_at || task.created_at;
@@ -47,7 +48,7 @@ export function usePaletteTasks(foundByServer: Ref<FoundTask[]>, now: number) {
   const routines = computed(() => newest.value.filter(isRoutine));
 
   function context(task: Task): string {
-    if (task.archived) return `Archived · ${ago(changed(task), now)}`;
+    if (task.archived) return [t('Archived'), ago(changed(task), now)].join(' · ');
     if (isRoutine(task)) return whenText(task, now, rules.against('autoimplement'));
     return `${TASK_STATUS[task.status].label} · ${ago(changed(task), now)}`;
   }
@@ -62,8 +63,8 @@ export function usePaletteTasks(foundByServer: Ref<FoundTask[]>, now: number) {
     const open = (tab: string) => () => router.push(taskLink(task.id, tab));
     return [
       ...steps,
-      { id: 'changes', label: 'Changes', icon: 'branch', separated: true, run: open('changes') },
-      { id: 'activity', label: 'Activity', icon: 'history', run: open('activity') },
+      { id: 'changes', label: t('Changes'), icon: 'branch', separated: true, run: open('changes') },
+      { id: 'activity', label: t('Activity'), icon: 'history', run: open('activity') },
     ];
   }
 
@@ -94,11 +95,11 @@ export function usePaletteTasks(foundByServer: Ref<FoundTask[]>, now: number) {
   const loading = () => !store.loaded && !store.error;
   const error = () => (store.loaded ? '' : store.error);
   const taskSource: PaletteSource = {
-    id: 'tasks', label: 'Tasks', none: 'No tasks yet.',
+    id: 'tasks', label: t('Tasks'), none: t('No tasks yet.'),
     rows: (query, limit) => rows(tasks.value, query, limit, (t) => !isRoutine(t)), total: () => tasks.value.length, loading, error,
   };
   const routineSource: PaletteSource = {
-    id: 'routines', label: 'Routines', none: 'No routines yet.',
+    id: 'routines', label: t('Routines'), none: t('No routines yet.'),
     rows: (query, limit) => rows(routines.value, query, limit, isRoutine), total: () => routines.value.length, loading, error,
   };
   return { taskSource, routineSource, tasks, row, changed };

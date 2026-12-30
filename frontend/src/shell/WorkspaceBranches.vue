@@ -5,13 +5,13 @@ import { computed, ref } from 'vue';
 import LineQuestion from '../landing/LineQuestion.vue';
 import { useSync } from '../landing/sync';
 import AppIcon from '../ui/AppIcon.vue';
-import { plural } from '../lib/format';
 import BranchMenu from './BranchMenu.vue';
 import SyncButton from './SyncButton.vue';
 import { call } from '../stores/call';
 import { branchFact } from '../shipping/facts';
 import { useShippingStore } from '../shipping/state';
 import { useBranchesStore, type Repository } from './branches';
+import { t, tn } from '../i18n';
 
 /** Folded, the sidebar has room only for what there is to do. */
 const props = defineProps<{ folded?: boolean }>();
@@ -41,7 +41,7 @@ const operation = useSync(async (f: Repository, what: Operation) => {
     await branches.folders.reload();
     delete started.value[f.path];
   }
-}, { failed: (_, what) => (what === 'sync' ? 'Sync failed.' : 'Rebase failed.'), key: (f) => f.path });
+}, { failed: (_, what) => (what === 'sync' ? t('Sync failed.') : t('Rebase failed.')), key: (f) => f.path });
 
 /** What git does with a folder now, by this page or another one. */
 const under = (f: Repository): Operation | undefined => started.value[f.path] ?? (f.syncing ? 'sync' : undefined);
@@ -51,8 +51,9 @@ const isBehindMain = (f: Repository) => !branches.syncTask(f) && f.has_remote &&
 
 const shown = computed(() => (props.folded ? repositories.value.filter((f) => isApart(f) || isBehindMain(f)) : repositories.value));
 
-const nameOf = (f: Repository) => (repositories.value.length > 1 ? `${f.branch} of ${f.name}` : f.branch);
-const rebaseTitle = (f: Repository) => `Rebase ${nameOf(f)} on ${f.main_branch}, which has ${plural(f.behind_main_count, 'new commit')}`;
+const nameOf = (f: Repository) => (repositories.value.length > 1 ? t('{0} of {1}', { as: 'branch' }, f.branch, f.name) : f.branch);
+const rebaseTitle = (f: Repository) => (
+  tn(f.behind_main_count, 'Rebase {1} on {2}, which has {0} new commit', 'Rebase {1} on {2}, which has {0} new commits', nameOf(f), f.main_branch));
 </script>
 
 <template>
@@ -72,7 +73,7 @@ const rebaseTitle = (f: Repository) => `Rebase ${nameOf(f)} on ${f.main_branch},
         :disabled="!!under(f)" @click="operation.run(f, 'rebase')"
       >
         <AppIcon :name="under(f) === 'rebase' ? 'spinner' : 'branch'" :size="12" />
-        <span v-if="!folded">{{ under(f) === 'rebase' ? 'Rebasing' : 'Rebase' }}</span>
+        <span v-if="!folded">{{ under(f) === 'rebase' ? t('Rebasing') : t('Rebase') }}</span>
         <span class="branch-commits">{{ f.behind_main_count }}</span>
       </button>
       <LineQuestion v-if="!folded" class="branch-question" :folder="f.path" :synced="isApart(f) ? f.branch : undefined" />

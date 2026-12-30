@@ -11,6 +11,7 @@
 // simple-icons 11.0.0 (CC0). The one of Google Calendar is drawn here after the original, and
 // those of GitHub and Google are the ones of icons.ts. That of Latere is from latere-ui (MIT). The license of the first is in
 // public/static/logos-license.txt.
+import { t } from '../i18n';
 import { ICONS } from './icons';
 
 /** Stands for an ID that is another one in each mark on a page. */
@@ -38,7 +39,7 @@ export const LOGOS = {
   'google-calendar': { label: 'Google Calendar', box: '-3.26 -3.26 30.51 30.51', art: '<path fill="#fff" d="M5 5h14v14H5z"/><path fill="#4285f4" d="M2.5 0H19v5H5v14H0V2.5A2.5 2.5 0 0 1 2.5 0z"/><path fill="#1967d2" d="M19 0h2.5A2.5 2.5 0 0 1 24 2.5V5h-5z"/><path fill="#fbbc04" d="M19 5h5v14h-5z"/><path fill="#34a853" d="M5 19h14v5H5z"/><path fill="#188038" d="M0 19h5v5H2.5A2.5 2.5 0 0 1 0 21.5z"/><path fill="#ea4335" d="M19 19h5l-5 5z"/><path fill="none" stroke="#1a73e8" stroke-width="1.5" d="M7.9 9.6c.4-.9 1.1-1.3 2-1.3 1.1 0 1.9.7 1.9 1.7S11 11.8 9.7 11.8c1.4 0 2.3.8 2.3 1.9s-.9 1.9-2.1 1.9c-1.1 0-1.9-.6-2.2-1.5M14 9.7l1.9-1.3v7.3"/>' },
   apple: { label: 'Apple', box: '-.1 -.1 24.21 24.21', art: '<path d="M12.152 6.896c-.948 0-2.415-1.078-3.96-1.04-2.04.027-3.91 1.183-4.961 3.014-2.117 3.675-.546 9.103 1.519 12.09 1.013 1.454 2.208 3.09 3.792 3.039 1.52-.065 2.09-.987 3.935-.987 1.831 0 2.35.987 3.96.948 1.637-.026 2.676-1.48 3.676-2.948 1.156-1.688 1.636-3.325 1.662-3.415-.039-.013-3.182-1.221-3.22-4.857-.026-3.04 2.48-4.494 2.597-4.559-1.429-2.09-3.623-2.324-4.39-2.376-2-.156-3.675 1.09-4.61 1.09zM15.53 3.83c.843-1.012 1.4-2.427 1.245-3.83-1.207.052-2.662.805-3.532 1.818-.78.896-1.454 2.338-1.273 3.714 1.338.104 2.715-.688 3.559-1.701"/>' },
   /** For models of several others: four of anybody's. */
-  several: { label: 'Other providers', box: '-.02 -.02 24.04 24.04', art: '<circle cx="6.5" cy="6.5" r="4" fill="#3b82f6"/><circle cx="17.5" cy="6.5" r="4" fill="#10a37f"/><circle cx="6.5" cy="17.5" r="4" fill="#d9489a"/><circle cx="17.5" cy="17.5" r="4" fill="#eab308"/>' },
+  several: { label: t('Other providers'), box: '-.02 -.02 24.04 24.04', art: '<circle cx="6.5" cy="6.5" r="4" fill="#3b82f6"/><circle cx="17.5" cy="6.5" r="4" fill="#10a37f"/><circle cx="6.5" cy="17.5" r="4" fill="#d9489a"/><circle cx="17.5" cy="17.5" r="4" fill="#eab308"/>' },
 } as const satisfies Record<string, { label: string; box: string; art: string }>;
 
 export type LogoName = keyof typeof LOGOS;

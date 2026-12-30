@@ -5,7 +5,7 @@ import { BOARD } from '../lib/links';
 
 <template>
   <main class="unknown-page">
-    <h1>Not found</h1>
+    <h1>{{ t('Not found', { as: 'page' }) }}</h1>
     <RouterLink :to="BOARD" class="btn">Board</RouterLink>
   </main>
 </template>

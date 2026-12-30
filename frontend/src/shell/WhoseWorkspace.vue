@@ -8,6 +8,7 @@ import { useAction } from '../ui/action';
 import AppDialog from '../ui/AppDialog.vue';
 import AppIcon from '../ui/AppIcon.vue';
 import { useOpenFolder } from './openFolder';
+import { t } from '../i18n';
 
 const ui = useUiStore();
 const organizations = useOrganizationsStore();
@@ -16,7 +17,7 @@ const folder = computed(() => ui.folderToGive);
 const close = () => { ui.folderToGive = null; };
 const opening = useAction(async (organization: string) => {
   if (folder.value) await openFolder(folder.value.path, { organization, look: folder.value.look });
-}, { failed: 'The folder was not opened.', inline: true });
+}, { failed: t('The folder was not opened.'), inline: true });
 async function give(organization: string) {
   if (await opening.run(organization)) close();
 }
