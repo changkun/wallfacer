@@ -145,7 +145,7 @@ export const en: Text = {
     title: 'Data, models and costs',
     rows: [
       { name: 'Data', text: 'Wallfacer is a single program. Tasks, history and settings are kept on your computer, in <code>~/.wallfacer</code>. You need no Wallfacer account.' },
-      { name: 'Models', text: 'Use an account that you have, with Claude, OpenAI, Cursor or another provider, or models on your own computer. You choose one model for everything, or another for a single task.' },
+      { name: 'Models', text: 'Use an account that you have, with Latere, Claude, OpenAI, Cursor or another provider, or models on your own computer. You choose one model for everything, or another for a single task.' },
       { name: 'Permissions', text: 'Agents run with all the permissions of your user account. Run Wallfacer only on machines you trust.' },
       { name: 'Costs', text: 'A task shows what it has cost, if its agent reports it. You can give a task a budget of time or dollars. The agent plans with it, but nothing stops when it is used up.' },
       { name: 'Teams', text: 'A team can share a board on a server that one of its members runs. The agents of each member run on their own computer, with their own accounts.' },
@@ -256,7 +256,7 @@ export const zh: Text = {
     title: '数据、模型和花费',
     rows: [
       { name: '数据', text: 'Wallfacer 是单个程序。任务、历史和设置保存在你电脑上的 <code>~/.wallfacer</code> 中，不需要注册 Wallfacer 账号。' },
-      { name: '模型', text: '使用你已有的账号：Claude、OpenAI、Cursor、其他服务商，或者你电脑上的模型。可以为所有任务选一个模型，也可以为单个任务另选。' },
+      { name: '模型', text: '使用你已有的账号：Latere、Claude、OpenAI、Cursor、其他服务商，或者你电脑上的模型。可以为所有任务选一个模型，也可以为单个任务另选。' },
       { name: '权限', text: 'agent 以你的用户账号的全部权限运行。请只在你信任的电脑上运行 Wallfacer。' },
       { name: '花费', text: '任务会显示已经花了多少钱，前提是所用的 agent 会报告花费。可以给任务设定时间或金额的预算。agent 会按预算安排工作，但预算用完时不会自动停止。' },
       { name: '团队', text: '团队可以共用一个看板，它放在由某个成员运行的服务器上。每个成员的 agent 在自己的电脑上运行，使用自己的账号。' },

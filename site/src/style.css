@@ -74,8 +74,8 @@ section.hero { display: grid; grid-template-columns: 416px minmax(0, 1fr); gap: 
 :lang(zh) .hero h1 { word-break: keep-all; letter-spacing: 0; line-height: 1.35; font-size: 37px; }
 .lead { color: var(--ink-2); font-size: 18px; }
 .hero-start { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 20px; }
-.runs { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 24px; margin-top: 24px; color: var(--ink-3); font-size: 15px; }
-.agent { display: inline-flex; align-items: center; gap: 8px; color: var(--ink-2); font-weight: var(--fw-medium); }
+.runs { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 18px; margin-top: 24px; color: var(--ink-3); font-size: 15px; }
+.agent { display: inline-flex; align-items: center; gap: 7px; color: var(--ink-2); font-weight: var(--fw-medium); }
 .agent .mark { height: 1.25em; }
 .agent .mark * { fill: currentColor; }
 .heading { margin-bottom: 24px; }
@@ -226,6 +226,9 @@ section.demo { margin-top: 32px; }
 @media (max-width: 1100px) {
   .doc { grid-template-columns: 190px minmax(0, 1fr); }
   .doc:not(.doc--changelog) .contents, .doc > div { display: none; }
+}
+@media (min-width: 1100px) and (max-width: 1180px) {
+  .runs > span:first-child { flex-basis: 100%; } /* the logos then have one line */
 }
 @media (max-width: 1099px) {
   section.hero { grid-template-columns: minmax(0, 1fr); }
