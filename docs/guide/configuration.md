@@ -469,7 +469,7 @@ WALLFACER_SIGNIN_COMPANY_NAME=Example Inc.
 
 The server does not start when one of these settings is missing or wrong, and says which one. It does not start either while the database in `WALLFACER_DATABASE_URL` cannot be used, because it would know nobody. An address without `https://` works, but others on the network can then take over a sign-in, so use one only to try the server out.
 
-A sign-in asks for the name, the email address and the picture of a person, and for no access to anything they have there. The email address is shown to the members of their organizations and is not used to recognize them: whoever signs in with two services has two accounts, unless they add the second service under **Account → Sign-in methods**.
+A sign-in asks for the name, the email address and the picture of a person, and for no access to anything they have there. The email address is shown to the members of their organizations and is not used to recognize them: whoever signs in with two services has two accounts, unless they add the second service under **Account › Sign-in**.
 
 **Everybody whom a service lets in can sign in.** A new person gets an organization of their own and sees no other until somebody invites them. To let in fewer people, limit it at the service, as described below.
 
@@ -695,9 +695,8 @@ While the focus is in the drawing, the other keys belong to it, see [Whiteboard]
 | `Option+↑` / `Alt+↑` | Move it up in the backlog |
 | `Option+↓` / `Alt+↓` | Move it down in the backlog |
 | `s` | Start |
-| `d` | Mark as done |
+| `d` | Merge |
 | `r` | Resume or retry |
-| `t` | Test |
 | `p` | Plan |
 
 ### In Plan
