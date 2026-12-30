@@ -142,10 +142,16 @@ button.task-card__tag:hover {
 }
 
 .task-card--row .task-card__excerpt {
-  flex: 0 100 auto;
+  flex: 0 9999 auto; /* with how it stands, before the title */
   min-width: 0;
   height: 1.45em;
   -webkit-line-clamp: 1;
+}
+/* Beside an open task there is room for one of the two. */
+@container tasks (max-width: 640px) {
+  .task-card--row .task-card__state + .task-card__excerpt {
+    display: none;
+  }
 }
 @media (max-width: 768px) {
   .task-card--row .task-card__excerpt {

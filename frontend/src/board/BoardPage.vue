@@ -3,7 +3,6 @@
 // where they left it. A task of the team that is not on this computer is a dialog.
 import { computed, onUnmounted, toRef, watch } from 'vue';
 import { useRoute, useRouter } from 'vue-router';
-import { taskIn } from '../lib/links';
 import ProjectInBar from '../projects/ProjectInBar.vue';
 import { useOpenWorkspaceStore } from '../stores/openWorkspace';
 import { useTaskStore } from '../stores/tasks';
@@ -11,6 +10,7 @@ import { useUiStore } from '../stores/ui';
 import NewTaskDialog from '../task/NewTaskDialog.vue';
 import { listsWork } from '../task/now';
 import OpenTask from '../task/open/OpenTask.vue';
+import { useIsBelow } from '../task/open/place';
 import { useTeamStore } from '../team/team';
 import TeamOffer from '../team/TeamOffer.vue';
 import TeamStanding from '../team/TeamStanding.vue';
@@ -47,7 +47,7 @@ const list = {
 
 const isEmpty = computed(() => Object.values(board.columns).every((c) => !c.all.length));
 
-const isBelow = computed(() => !!taskIn(route));
+const isBelow = useIsBelow();
 
 /** What the address names besides what is open. */
 const others = computed(() => {
@@ -90,6 +90,7 @@ watch(() => openTeamId.value && tasks.tasks.find((t) => t.shared?.id === openTea
   margin-bottom: calc(-1 * var(--foot-room));
   display: flex;
   flex-direction: column;
+  container-type: inline-size;
 }
 .board-host__state {
   padding: var(--sp-4) var(--sp-5) 0;

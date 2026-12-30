@@ -1,27 +1,32 @@
 <script setup lang="ts">
-// The task that the address names, over the page that it was opened on. That page is still there
-// below it, as it was left. Whoever shows both hides the page while the address names a task
-// (taskIn), and has nothing of it in the bar.
+// The task that the address names, over the page that it was opened on. That page is still there, as
+// it was left: beside the task, which is a panel at the right, or below it, when the task has all of
+// the page (place.ts). Whoever shows both hides the page then (useIsBelow), and has nothing of it in
+// the bar.
 //
-// The way back leads to where the person came from, which can be another page: from one task to
-// the next it stays the same, and Back of the browser goes through the tasks one by one. From a
-// part it leads to the task that it is a part of.
+// The panel is closed, and the page beside it stays. From all of the page the way back leads to where
+// the person came from, which can be another page: from one task to the next it stays the same, and
+// Back of the browser goes through the tasks one by one. From a part it leads to the task that it is a
+// part of. A panel has the way back in its head where it leads elsewhere than to the page beside it.
 import { computed, shallowRef, watch } from 'vue';
 import { useRoute, useRouter, type RouteLocationRaw } from 'vue-router';
 import { taskIn, taskLink } from '../../lib/links';
 import { usePlaceName } from '../../shell/placeName';
 import { useTaskStore } from '../../stores/tasks';
 import { reason } from '../../ui/action';
-import { useOneThing } from '../../ui/bar';
+import { useOneThing, type WayBack } from '../../ui/bar';
 import { useDialogStore } from '../../ui/dialog';
 import LoadingLines from '../../ui/LoadingLines.vue';
 import { taskName } from '../dependencies';
+import { useTaskPlaceStore } from './place';
 import TaskPage from './TaskPage.vue';
+import TaskPlace from './TaskPlace.vue';
 
 const route = useRoute();
 const router = useRouter();
 const tasks = useTaskStore();
 const dialog = useDialogStore();
+const place = useTaskPlaceStore();
 
 const id = computed(() => taskIn(route));
 const task = computed(() => (id.value ? tasks.find(id.value) : null));
@@ -35,6 +40,8 @@ const from = shallowRef('');
 watch(id, (now, was) => {
   const at = before();
   if (!now || !was) from.value = '';
+  // The next one that is opened is a panel again.
+  if (!now && was) place.fill(false);
   if (now && at && !taskIn(router.resolve(at))) from.value = at;
 }, { immediate: true, flush: 'sync' });
 
@@ -53,16 +60,27 @@ function leavePart(to: string) {
   else void router.push(taskLink(to));
 }
 
-function leave() {
-  if (lead.value) { leavePart(lead.value.id); return; }
-  if (from.value && from.value === before()) router.back();
+/** To the page beside the panel, whose own tab is not in the address while a task is open. */
+function close() {
+  const [now, was] = [below.value, before()].map((at) => router.resolve(at));
+  const isSame = was.path === now.path && Object.keys({ ...was.query, ...now.query }).every((key) => key === 'tab' || was.query[key] === now.query[key]);
+  if (isSame) router.back();
+  else void router.replace(below.value);
+}
+function goBack() {
+  if (lead.value) leavePart(lead.value.id);
+  else if (from.value && from.value === before()) router.back();
   else void router.replace(from.value || below.value);
 }
+const leave = () => { if (place.whole || lead.value) goBack(); else close(); };
 const nameOf = usePlaceName();
 const page = computed(() => nameOf(from.value ? router.resolve(from.value) : route));
-useOneThing(() => (id.value ? {
-  label: lead.value ? taskName(lead.value) : page.value ?? 'Back', to: lead.value ? taskLink(lead.value.id) : from.value || below.value, over: true, leave,
-} : undefined));
+const back = computed<WayBack>(() => ({
+  label: lead.value ? taskName(lead.value) : page.value ?? 'Back', to: lead.value ? taskLink(lead.value.id) : from.value || below.value, over: true, leave: goBack,
+}));
+useOneThing(() => (id.value && place.whole ? back.value : undefined));
+/** It leads elsewhere than to the page beside the panel. */
+const isElsewhere = computed(() => !!lead.value || (!!from.value && router.resolve(from.value).path !== route.path));
 
 watch(id, async (now) => {
   if (!now) return;
@@ -88,8 +106,10 @@ watch(task, (now, was) => {
 </script>
 
 <template>
-  <TaskPage v-if="task" :key="task.id" :task="task" :tab="tab" @update:tab="showTab" @leave="leave" />
-  <main v-else-if="id" class="opening" aria-label="Task"><LoadingLines /></main>
+  <TaskPlace v-if="id" :of="task?.id">
+    <TaskPage v-if="task" :key="task.id" :task="task" :tab="tab" :back="isElsewhere ? back : undefined" @update:tab="showTab" @leave="leave" @close="close" />
+    <section v-else class="opening" :role="place.whole ? 'main' : undefined" aria-label="Task"><LoadingLines /></section>
+  </TaskPlace>
 </template>
 
 <style scoped>

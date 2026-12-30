@@ -109,12 +109,12 @@ waits. The button that
 goes on has the focus, except when the action destroys something: then Cancel
 has it, and the other button is drawn in the color of danger.
 
-## A page over a page
+## A task beside or over a page
 
-An open task is none of these. It lies over the page that it was opened on and has the place of a
-page: the navigation is in use beside it, the shortcuts go on, and Tab leads out of it. `usePageOver`
+An open task is none of these. It is a panel beside the page that it was opened on, or takes all of its
+place: the navigation is in use beside it, the shortcuts go on, and Tab leads out of it. `usePageOver`
 in `ui/layers.ts` gives it the focus, has Escape leave it when no layer is open, and gives the focus
-back. In a field, Escape leaves the field first. What it is for is in [Task Detail](task-detail.md#a-page-over-a-page).
+back. In a field, Escape leaves the field first. What it is for is in [Task Detail](task-detail.md#panel-and-full-width).
 
 ## Terminal
 

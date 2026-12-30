@@ -68,7 +68,7 @@ const titles = (name: string) => [...column(name).querySelectorAll('[data-card-l
 const card = (title: string) => [...document.querySelectorAll('article')].find((a) => wordsOf(a.querySelector('[data-card-link]')!) === title)!;
 const says_ = () => document.body.textContent!.replace(/\s+/g, ' ');
 /** The page of a task on this computer. */
-const page = () => document.querySelector('main.open-task')!;
+const page = () => document.querySelector('.open-task')!;
 const dialog = () => document.querySelector('[role="alertdialog"]') ?? [...document.querySelectorAll('[role="dialog"]')].at(-1)!;
 const pick = (name: string | RegExp) => press(name, document.querySelector('[role="listbox"], [role="menu"]')!);
 async function more(name: string) {

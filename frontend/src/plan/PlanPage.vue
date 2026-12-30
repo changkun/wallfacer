@@ -2,10 +2,9 @@
 // The plan: what is written down to be built, as a list with the open spec beside it, in columns
 // by status, or as a map of what depends on what. All follow the files of the specs.
 import { computed, ref } from 'vue';
-import { useRoute } from 'vue-router';
-import { taskIn } from '../lib/links';
 import { useSpecStore } from '../stores/specs';
 import { useTaskStore } from '../stores/tasks';
+import { useIsBelow } from '../task/open/place';
 import { usePlanDisplay } from './display';
 import { useLiveSpecs } from './liveSpecs';
 import MapPage from './map/MapPage.vue';
@@ -15,7 +14,7 @@ import SpecColumns from './SpecColumns.vue';
 import SpecsView from './SpecsView.vue';
 import { useWholeAddress } from './usePlanAddress';
 
-const route = useRoute();
+const isBelow = useIsBelow();
 const specs = useSpecStore();
 const tasks = useTaskStore();
 const { view, change } = usePlanDisplay();
@@ -31,7 +30,7 @@ useLiveSpecs();
 </script>
 
 <template>
-  <PlanActions v-if="!taskIn(route)" v-model:words="words" :layout="layout" :nothing="nothing" />
+  <PlanActions v-if="!isBelow" v-model:words="words" :layout="layout" :nothing="nothing" />
   <MapPage v-if="layout === 'map'" v-model:words="words" :archived="view.archived" @update:archived="change({ archived: $event })" />
   <SpecColumns v-else-if="layout === 'columns'" v-model:words="words" />
   <SpecsView v-else v-model:words="words" :nothing="nothing" />

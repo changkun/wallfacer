@@ -3,6 +3,7 @@
 // of the columns stay in sight.
 import { computed } from 'vue';
 import AppIcon from '../ui/AppIcon.vue';
+import { panelRoom } from '../ui/asidePane';
 import GroupHead from '../ui/GroupHead.vue';
 import { useTurned } from '../ui/groups';
 import ArchivedTasks from './ArchivedTasks.vue';
@@ -17,7 +18,11 @@ const board = useBoardStore();
 const { groups, lanes, groupsOf } = props.parts.grouping;
 
 const { turned: closed, turn } = useTurned();
-const widths = computed(() => `repeat(${groups.value.length}, minmax(220px, 1fr))`);
+/** As in BoardFrame, a panel over the board leaves them as wide as they are. */
+const widths = computed(() => {
+  const n = groups.value.length;
+  return `repeat(${n}, ${panelRoom.value ? `max(220px, (100cqw - ${n + 1} * var(--sp-3)) / ${n})` : 'minmax(220px, 1fr)'})`;
+});
 </script>
 
 <template>
@@ -42,7 +47,9 @@ const widths = computed(() => `repeat(${groups.value.length}, minmax(220px, 1fr)
   flex: 1;
   min-height: 0;
   padding: 0 var(--sp-3) calc(var(--sp-3) + var(--foot-room));
+  padding-right: calc(var(--sp-3) + var(--panel-room, 0px));
   overflow: auto;
+  scroll-padding-inline: var(--sp-3) calc(var(--sp-3) + var(--panel-room, 0px));
 }
 .lanes__heads,
 .lane__cells {
@@ -74,6 +81,11 @@ const widths = computed(() => `repeat(${groups.value.length}, minmax(220px, 1fr)
 }
 .lanes__over {
   margin-top: 12px;
+}
+/* As wide as its cells, so that the room at the end of the page comes after them. */
+.lane {
+  width: fit-content;
+  min-width: 100%;
 }
 .lane + .lane {
   margin-top: 12px;

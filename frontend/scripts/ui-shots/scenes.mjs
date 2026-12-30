@@ -19,6 +19,8 @@ const CHAT_PAGE = '/projects/first';
 const CHATS = `${CHAT_PAGE}?view=history`;
 
 const button = (page, name, options = {}) => page.getByRole('button', { name, exact: typeof name === 'string', ...options });
+/** A task that is open, over its page or beside it. */
+const openTask = (page) => page.locator('.open-task');
 const press = (name) => (page) => button(page, name).first().click();
 /** Opens a row that folds what belongs to it. A space can stand before the beginning of its text. */
 const opened = (name) => (page) => page.locator('summary').filter({ hasText: new RegExp(name.source.replace(/^\^/, '^\\s*')) }).first().click();
@@ -631,7 +633,7 @@ const newIn = (name) => async (page) => {
   await item('File')(page);
 };
 /** What else the steps of an open task have. The bar of a phone has a button of the same name. */
-const moreOfSteps = (page) => button(page.getByRole('main'), 'More').click();
+const moreOfSteps = (page) => button(openTask(page), 'More').click();
 /** Moves everything on the drawing a little. */
 const movesAll = async (page) => {
   await page.locator('.excalidraw canvas').last().click({ position: { x: 12, y: 200 } });
@@ -874,6 +876,12 @@ export const SCENES = {
   'automation-held': { at: '/board', before: heldBack, open: tool(/^Automation/) },
   'automation-stopped': { at: '/board', before: rests, open: steps(tool(/^Automation/), (page) => page.getByText('Stopped by an error').click()) },
   'task-detail': { at: task(TASK.signIn) },
+  'task-full': { at: task(TASK.csv), open: press('Full width'), wide: true },
+  'task-from-elsewhere': { at: '/shipping', open: async (page) => { await page.evaluate((to) => { const { state } = history; history.pushState({ ...state, back: '/shipping', current: to, position: state.position + 1 }, '', to); location.reload(); }, task(TASK.csv)); await openTask(page).waitFor(); } },
+  'task-beside-list': { at: task(TASK.csv), before: shownAs({ layout: 'list' }) },
+  'task-beside-lanes': { at: '/board', before: steps(inProjects(), shownAs({ layout: 'lanes' })), open: async (page) => { await page.getByRole('link', { name: 'Export the week as CSV' }).click(); await openTask(page).waitFor(); }, wide: true },
+  'task-beside-chat': { at: task(TASK.csv), open: async (page) => { const bar = page.locator('.topbar'); if (await button(bar, 'Chat').isVisible()) await button(bar, 'Chat').click(); else { await button(bar, 'More actions').click(); await item('Chat')(page); } }, wide: true },
+  'task-on-map': { at: `/plan?view=map&task=${TASK.csv}` },
   'task-activity': { at: task(TASK.signIn, 'activity') },
   'task-activity-open': { at: task(TASK.signIn, 'activity'), open: opened(/Add the command/) },
   'task-activity-menu': { at: task(TASK.signIn, 'activity'), open: moreOfSteps },
@@ -881,10 +889,10 @@ export const SCENES = {
   'task-activity-raw': { at: task(TASK.signIn, 'activity'), open: steps(moreOfSteps, (page) => page.getByRole('menuitemcheckbox', { name: 'Raw' }).click()) },
   'task-timeline': { at: task(TASK.signIn, 'activity'), open: press('Timeline') },
   'task-changes': { at: task(TASK.csv, 'changes'), before: withThreads, open: comment },
-  'task-comments': { at: task(TASK.csv, 'changes'), before: withThreads, open: (page) => page.getByRole('main').getByText('Sent').first().scrollIntoViewIfNeeded() },
+  'task-comments': { at: task(TASK.csv, 'changes'), before: withThreads, open: (page) => openTask(page).getByText('Sent').first().scrollIntoViewIfNeeded() },
   'task-preview': { at: task(TASK.running, 'preview'), open: appShows },
-  'task-preview-phone': { at: task(TASK.running, 'preview'), open: steps(appShows, pressIfShown('Phone'), press('Output'), (page) => page.getByRole('main').getByText('GET /api/week').first().waitFor()) },
-  'task-preview-idle': { at: task(TASK.csv, 'preview'), open: (page) => page.getByRole('main').getByText('make dev').waitFor() },
+  'task-preview-phone': { at: task(TASK.running, 'preview'), open: steps(appShows, pressIfShown('Phone'), press('Output'), (page) => openTask(page).getByText('GET /api/week').first().waitFor()) },
+  'task-preview-idle': { at: task(TASK.csv, 'preview'), open: (page) => openTask(page).getByText('make dev').waitFor() },
   'task-preview-offer': { at: task(TASK.csv, 'preview'), before: steps(unsaid, suggests), open: (page) => page.getByRole('region', { name: 'Suggestion' }).waitFor() },
   'task-preview-form': { at: task(TASK.csv, 'preview'), before: steps(unsaid, suggests), open: steps(press('Edit…'), press('Add program')) },
   'task-preview-ended': { at: task(TASK.csv, 'preview'), before: ended, open: press('Quote') },
@@ -894,25 +902,25 @@ export const SCENES = {
   'task-requirements-picture': { at: task(TASK.running, 'overview'), open: steps(proven, opened(/^The page says which project/)) },
   'task-waiting': { at: task(TASK.csv) },
   'task-in-line': { at: task(TASK.csv), before: standsStill, open: lands },
-  'task-check-stops': { at: task(TASK.csv), before: checkStops, open: (page) => page.getByRole('main').getByRole('button', { name: 'Retry merge' }).scrollIntoViewIfNeeded() },
-  'task-resolved': { at: task(TASK.csv), before: resolved, open: (page) => page.getByRole('main').getByRole('button', { name: 'Create pull request' }).scrollIntoViewIfNeeded() },
-  'task-not-landed': { at: task(TASK.csv), before: didNotLand, open: (page) => page.getByRole('main').getByText('Uncommitted changes').first().waitFor() },
+  'task-check-stops': { at: task(TASK.csv), before: checkStops, open: (page) => openTask(page).getByRole('button', { name: 'Retry merge' }).scrollIntoViewIfNeeded() },
+  'task-resolved': { at: task(TASK.csv), before: resolved, open: (page) => openTask(page).getByRole('button', { name: 'Create pull request' }).scrollIntoViewIfNeeded() },
+  'task-not-landed': { at: task(TASK.csv), before: didNotLand, open: (page) => openTask(page).getByText('Uncommitted changes').first().waitFor() },
   'board-others': { at: '/board', before: asked, open: (page) => page.getByText('New message from Chen').first().waitFor({ state: 'attached' }) },
-  'task-others': { at: task(TASK.csv, 'overview'), before: asked, open: (page) => page.getByRole('main').getByText('Which weeks does it export?').waitFor() },
-  'task-asks': { at: task(TASK.csv), before: letters, open: (page) => page.getByRole('main').getByText('No answer yet').first().waitFor({ state: 'attached' }) },
+  'task-others': { at: task(TASK.csv, 'overview'), before: asked, open: (page) => openTask(page).getByText('Which weeks does it export?').waitFor() },
+  'task-asks': { at: task(TASK.csv), before: letters, open: (page) => openTask(page).getByText('No answer yet').first().waitFor({ state: 'attached' }) },
   'task-letters': { at: task(TASK.csv, 'activity'), before: letters, open: (page) => page.locator('.story').getByText('Answer from').scrollIntoViewIfNeeded() },
-  'task-paused': { at: task(TASK.running, 'overview'), before: talking, open: (page) => page.getByRole('main').getByText('Paused after 5 turns').first().waitFor() },
+  'task-paused': { at: task(TASK.running, 'overview'), before: talking, open: (page) => openTask(page).getByText('Paused after 5 turns').first().waitFor() },
   'task-running': { at: task(TASK.signOut, 'activity') },
   'task-running-now': { at: task(TASK.signOut) },
   'task-message': { at: task(TASK.signOut, 'activity'), open: (page) => page.getByRole('textbox', { name: 'Message to the agent' }).click() },
   'task-reply-files': { at: task(TASK.csv, 'overview'), open: attach },
   'task-check': { at: task(TASK.csv, 'overview'), open: steps(proven, opened(/^make test/), opened(/^Every command/)) },
-  'task-check-runs': { at: task(TASK.csv, 'overview'), before: checking, open: (page) => page.getByRole('main').getByText('make test').first().waitFor() },
+  'task-check-runs': { at: task(TASK.csv, 'overview'), before: checking, open: (page) => openTask(page).getByText('make test').first().waitFor() },
   'board-check-runs': { at: '/board', before: checking },
-  'task-parts': { at: task(TASK.csv, 'overview'), before: inParts, open: (page) => page.getByRole('main').getByText('Command and its help').first().waitFor() },
+  'task-parts': { at: task(TASK.csv, 'overview'), before: inParts, open: (page) => openTask(page).getByText('Command and its help').first().waitFor() },
   'board-parts': { at: '/board', before: inParts, open: (page) => page.getByText('1 of 3 parts').first().waitFor() },
   'task-review': { at: task(TASK.csv, 'overview'), open: opened(/^The hours equal/) },
-  'task-review-runs': { at: task(TASK.csv, 'overview'), before: underReview, open: (page) => page.getByRole('main').getByText('Reviewing').first().waitFor() },
+  'task-review-runs': { at: task(TASK.csv, 'overview'), before: underReview, open: (page) => openTask(page).getByText('Reviewing').first().waitFor() },
   'task-review-passed': { at: task(TASK.csv, 'overview'), before: hasPassed, open: steps(proven, opened(/^Review/)) },
   'task-review-debate': { at: task(TASK.running, 'overview'), open: opened(/^app\.js:31/) },
   'task-prompt': { at: task(TASK.csv), open: steps(opened(/^Task/), opened(/^Details/)) },
@@ -922,7 +930,7 @@ export const SCENES = {
   'task-workflow-activity': { at: task(TASK.running, 'activity') },
   'task-failed': { at: task(TASK.tags) },
   'task-backlog': { at: task(TASK.signInPage) },
-  'task-starts-next': { at: task(TASK.signInPage), before: startsNext, open: (page) => page.getByRole('main').getByText('Starts next').first().waitFor() },
+  'task-starts-next': { at: task(TASK.signInPage), before: startsNext, open: (page) => openTask(page).getByText('Starts next').first().waitFor() },
 
   shipping: { at: '/shipping', before: onItsWay },
   'shipping-reviews': { at: '/shipping', before: onItsWay, open: steps(press(/^Reviews and checks of Export/), press('Log'), (page) => page.getByText('want Monday').waitFor()) },
@@ -1226,7 +1234,7 @@ export const SCENES = {
   'workspace-team': { at: '/settings?tab=team', before: steps(inTwo, opens((state) => ({ ...state, workspace: { ...state.workspace, organization: 'https://wallfacer.example.com/1' } }))) },
   'workspace-linear-teams': { at: '/settings?tab=linear-teams', before: onGitHub },
   'board-hooks-after': { at: '/board', before: afterMerging, open: steps(inColumn('Done'), (page) => page.getByText('“Deploy” failed').first().waitFor()) },
-  'task-hooks-after': { at: task(TASK.signIn), before: afterMerging, open: (page) => page.getByRole('main').getByText('Deploy', { exact: true }).first().waitFor() },
+  'task-hooks-after': { at: task(TASK.signIn), before: afterMerging, open: (page) => openTask(page).getByText('Deploy', { exact: true }).first().waitFor() },
   'board-hooks-to-allow': { at: '/board', before: bringsHooks(), open: (page) => page.getByText('Hooks to allow').first().waitFor() },
   'workspaces-path': {
     at: '/board', before: answers('**/api/workspaces', { folder_window: false }), wide: true,

@@ -1,10 +1,10 @@
 <script setup lang="ts">
 // The work, the plan or the notes of a project: a pane beside the conversation, which has its own
 // head at the top of the window, or all of the page below the tabs. Each part is read on where
-// it was left, also after Back.
+// it was left, also after Back. The panel of an open task has its place while there is one.
 import { nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue';
 import type { Project } from '../api/types';
-import { asideWidth, vAside } from '../ui/asidePane';
+import { asideWidth, panelRoom, vAside } from '../ui/asidePane';
 import { useKeptScroll } from '../ui/keptScroll';
 import TabLine, { type Tab } from '../ui/TabLine.vue';
 import NotesTab from './NotesTab.vue';
@@ -61,7 +61,7 @@ watch(tab, async (now, before) => {
 </script>
 
 <template>
-  <aside v-aside="!!tabs && !below" class="project-side" :class="{ 'project-side--low': tabs && !asideWidth && !below, 'project-side--alone': !tabs }" :aria-label="tabs ? 'Project' : undefined">
+  <aside v-aside="!!tabs && !below" class="project-side" :class="{ 'project-side--low': tabs && !asideWidth && !below, 'project-side--alone': !tabs }" :aria-label="tabs ? 'Project' : undefined" :inert="panelRoom > 0 || undefined">
     <header v-if="tabs" class="project-side__head">
       <TabLine v-model="tab" class="project-side__tabs" label="Project" :tabs="tabs" />
       <SideTools :of="tools" :closed="!!project.closed" />
@@ -84,9 +84,14 @@ watch(tab, async (now, before) => {
   flex-direction: column;
   box-sizing: border-box;
   width: clamp(340px, 37%, 432px);
+  margin-left: auto;
   min-height: 0;
   border-left: 1px solid var(--rule);
   background: var(--bg);
+}
+/* An open task lies over all of it. */
+.project-side[inert] {
+  visibility: hidden;
 }
 :is(.project-side--low, .project-side--alone) {
   padding-top: var(--under-bar);
@@ -95,6 +100,7 @@ watch(tab, async (now, before) => {
   flex: 1;
   width: auto;
   min-width: 0;
+  margin-left: 0;
   border-left: none;
 }
 .project-side__head {

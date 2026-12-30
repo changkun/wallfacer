@@ -10,6 +10,7 @@ import type { TaskStatus } from '../api/types';
 import { TASK_STATUS } from '../lib/labels';
 import { isOver } from '../lib/taskStatus';
 import type { Note } from '../task/notes';
+import { useIsOpenHere } from '../task/open/place';
 import TaskNotes from '../task/TaskNotes.vue';
 import AppIcon from '../ui/AppIcon.vue';
 import type { IconName } from '../ui/icons';
@@ -37,6 +38,7 @@ const props = defineProps<{
   waited?: string;
 }>();
 
+const isOpen = useIsOpenHere(() => props.to);
 const state = computed(() => TASK_STATUS[props.status]);
 const over = computed(() => isOver(props));
 /** Where tasks of every state are listed, the marks stand under each other before the titles. */
@@ -47,12 +49,12 @@ const notes = computed(() => (marked.value && !props.live ? props.notes.map((n, 
 </script>
 
 <template>
-  <article class="task-card" :class="[`task-card--${state.glyph}`, { 'task-card--row': row, 'task-card--wraps': wraps, 'task-card--over': over }]">
+  <article class="task-card" :class="[`task-card--${state.glyph}`, { 'task-card--row': row, 'task-card--wraps': wraps, 'task-card--over': over, 'task-card--open': isOpen }]">
     <template v-if="leads">
       <AppIcon v-if="icon" class="task-card__lead" :name="icon" :size="16" />
       <StateGlyph v-else class="task-card__lead" :glyph="state.glyph" :label="state.label" />
     </template>
-    <h3 class="task-card__title"><RouterLink class="task-card__link" :to="to" :title="`${name}\n${dated}`" draggable="false" data-card-link><slot>{{ name }}</slot></RouterLink></h3>
+    <h3 class="task-card__title"><RouterLink class="task-card__link" :to="to" :title="`${name}\n${dated}`" :aria-current="isOpen || undefined" draggable="false" data-card-link><slot>{{ name }}</slot></RouterLink></h3>
     <span v-if="$slots.corner || row" class="task-card__corner"><slot name="corner" /></span>
 
     <div v-if="marked || live || notes.length || $slots.notes" class="task-card__state">
@@ -97,6 +99,11 @@ const notes = computed(() => (marked.value && !props.live ? props.notes.map((n, 
 }
 .task-card:hover {
   border-color: var(--ink-4);
+}
+.task-card--open,
+.task-card--open:hover {
+  border-color: var(--ink-4);
+  box-shadow: 0 0 0 1px var(--ink-4);
 }
 .task-card:has(.task-card__link:focus-visible) {
   outline: 2px solid var(--focus-ring);
@@ -244,6 +251,10 @@ const notes = computed(() => (marked.value && !props.live ? props.notes.map((n, 
 .task-card--row:hover {
   background: var(--bg-hover);
 }
+.task-card--row.task-card--open {
+  background: var(--bg-active);
+  box-shadow: none;
+}
 .task-card--row:has(.task-card__link:focus-visible) {
   outline-offset: -2px;
 }
@@ -255,11 +266,14 @@ const notes = computed(() => (marked.value && !props.live ? props.notes.map((n, 
   min-width: 96px;
   padding: 0;
 }
+/* It gives way last, and by letters. */
 .task-card--row .task-card__link {
-  -webkit-line-clamp: 1;
+  display: block;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 .task-card--row .task-card__state {
-  flex: 0 100 auto;
+  flex: 0 9999 auto;
   min-width: 0;
   height: 1.4em;
   overflow: hidden;
@@ -300,6 +314,12 @@ const notes = computed(() => (marked.value && !props.live ? props.notes.map((n, 
   order: 1;
   justify-content: flex-end;
   min-width: 44px;
+}
+/* Beside an open task a line has its title, how it stands and its step. */
+@container tasks (max-width: 640px) {
+  .task-card--row :is(.task-card__facts, .task-card__size, .task-card__waited) {
+    display: none;
+  }
 }
 @media (max-width: 768px) {
   /* Under the thumb of the left hand as well, and never below the round button. */

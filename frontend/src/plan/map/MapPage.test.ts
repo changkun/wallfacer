@@ -304,11 +304,11 @@ test('a double click opens a task, also one that is not on the board', async () 
   await open({ 'GET /graph': { ...GRAPH, nodes: [node(old)] }, 'GET /tasks/t8': old, 'GET /tasks/t8/events': historyOf([]), 'GET /tasks/t8/spans': { spans: [] }, 'GET /tasks/t8/turn-usage': [] });
   mark('Put away').dispatchEvent(new MouseEvent('dblclick', { bubbles: true }));
   await settle();
-  expect(document.querySelector('main[aria-label="Put away"]')!.textContent).toContain('Put away');
+  expect(document.querySelector('.open-task[aria-label="Put away"]')!.textContent).toContain('Put away');
   // The map is below it, as it was left.
   expect(document.querySelector('main[aria-label="Map of the plan"]')!.matches('[inert]')).toBe(true);
   await key(document.body, 'Escape');
-  expect(document.querySelector('main[aria-label="Put away"]')).toBeNull();
+  expect(document.querySelector('.open-task[aria-label="Put away"]')).toBeNull();
   expect(document.querySelector('main[aria-label="Map of the plan"]')!.matches('[inert]')).toBe(false);
 });
 

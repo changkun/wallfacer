@@ -15,7 +15,7 @@
 //
 // A page that lies over another one, such as an open task over the board, is no layer: the
 // shortcuts go on, Tab leads out of it, and a press beside it is one like any other. Escape
-// leaves it when no layer is open. See usePageOver.
+// leaves it when no layer is open, unless somebody writes beside it. See usePageOver.
 import { nextTick, onBeforeUnmount, onMounted, shallowReactive, watch, type Ref } from 'vue';
 import { isComposing, isTyping } from './composing';
 import { focusPlace, giveFocusBack, type FocusPlace } from './keptFocus';
@@ -102,7 +102,7 @@ function onKeydown(e: KeyboardEvent) {
 /** The first press leaves the field in which somebody writes, and the next one the page. */
 function leavePage(e: KeyboardEvent) {
   const page = over.at(-1);
-  if (!page) return;
+  if (!page || (isTyping(e.target) && !page.panel.value?.contains(e.target as Node))) return;
   e.preventDefault();
   if (isTyping(e.target)) page.text.value?.focus({ preventScroll: true });
   else page.leave();
@@ -180,7 +180,9 @@ export function usePageOver(panel: Ref<HTMLElement | null>, leave: () => void, t
   let cameFrom: FocusPlace | null = null;
 
   onMounted(() => {
-    cameFrom = before ?? focusPlace();
+    // Beside the last one the person can have pressed what opened this one.
+    const active = document.activeElement;
+    cameFrom = (active === document.body ? before : null) ?? focusPlace();
     before = null;
     over.push(page);
     listen();

@@ -141,7 +141,7 @@ when it is in no list. The bar at the foot is gone then, and `PageBar` has the w
 arrow at the left. An open chat, spec, file, note, commit, review, agent and workflow do so. A
 drawing and an open terminal are in no list: the menu button stands at the top there.
 
-**A wide window has it too where the list is not beside the thing.** An open task, note, commit,
+**A wide window has it too where the list is not beside the thing.** A task at full width, an open note, commit,
 review, agent and workflow stand in the place of their list and say so with `over`: the bar has the
 way back at every width then, with its words, "‹ Shipping", in place of the name of the page. A
 spec and a file have their list beside them and need none. With `afterName` the bar keeps the name

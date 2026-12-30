@@ -61,9 +61,10 @@ const parts = { ...props.parts, placed: glide.placed };
 .board-list {
   flex: 1;
   min-height: 0;
-  padding: 4px var(--sp-5) calc(var(--sp-5) + var(--foot-room));
+  padding: 4px calc(var(--sp-5) + var(--panel-room, 0px)) calc(var(--sp-5) + var(--foot-room)) var(--sp-5);
   overflow-y: auto;
   scroll-padding: 44px 0 var(--foot-room);
+  container: tasks / inline-size;
 }
 .board-list__group,
 .board-list > :deep(.archived) {

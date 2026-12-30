@@ -1,7 +1,7 @@
 <script setup lang="ts">
-// An open task, as a page over the one that it was opened on: its name and its state, and all there
-// is to know about it, in tabs. What can be done with it is in the bar. Mounted for one task at a
-// time.
+// An open task, over the page that it was opened on: its name and its state, and all there is to
+// know about it, in tabs. What can be done with it is in the bar, and in a panel in the head of that
+// (place.ts). Mounted for one task at a time.
 import { computed, nextTick, onMounted, ref, watch } from 'vue';
 import type { TaskRecord } from '../../api/types';
 import { useThreadStore } from '../../comments/threads';
@@ -19,13 +19,14 @@ import { teamNotes } from '../../team/here';
 import { useTeamStore } from '../../team/team';
 import AppIcon from '../../ui/AppIcon.vue';
 import AtFoot from '../../ui/AtFoot.vue';
-import { usePageHeading } from '../../ui/bar';
+import { usePageHeading, type WayBack } from '../../ui/bar';
 import InBar from '../../ui/InBar.vue';
 import { vMarker } from '../../ui/motion';
 import { keepFresh } from '../../ui/keepFresh';
 import { useKeptEnd } from '../../ui/keptEnd';
 import { usePageOver } from '../../ui/layers';
 import { useResource } from '../../ui/resource';
+import WayBackLink from '../../ui/WayBackLink.vue';
 import { hasWork } from '../actions';
 import { taskName, useDependencies } from '../dependencies';
 import { takesMessages, unreadOf } from '../messages';
@@ -40,6 +41,7 @@ import { attemptStart, presentOf, stateStart } from './events';
 import { useHistory } from './history';
 import { isOver, isWorking } from '../../lib/taskStatus';
 import OverviewTab from './OverviewTab.vue';
+import { useTaskPlaceStore } from './place';
 import PreviewTab from './PreviewTab.vue';
 import { aboutTask, useReplyStore } from './reply';
 import ReplyForm from './ReplyForm.vue';
@@ -53,8 +55,12 @@ const props = defineProps<{
   task: TaskRecord;
   /** The tab that was asked for; without one it is the first. */
   tab?: string;
+  /** The way back in the head of a panel, where that is not to the page beside it. */
+  back?: WayBack;
 }>();
-const emit = defineEmits<{ leave: []; 'update:tab': [tab: string] }>();
+const emit = defineEmits<{ leave: []; close: []; 'update:tab': [tab: string] }>();
+
+const place = useTaskPlaceStore();
 
 const tasks = useTaskStore();
 const workspace = useOpenWorkspaceStore();
@@ -83,13 +89,22 @@ const isWide = computed(() => current.value === 'changes' || current.value === '
 const page = ref<HTMLElement | null>(null);
 const over = ref<HTMLElement | null>(null);
 usePageOver(over, () => emit('leave'), page);
-usePageHeading(() => true);
+usePageHeading(() => place.whole);
 const head = ref<HTMLElement | null>(null);
 /** The name has gone beneath the bar, which has it then. */
 const passed = ref(false);
 function look() {
-  const name = head.value?.querySelector('h1');
-  if (page.value && name) passed.value = page.value.scrollTop > name.offsetTop + name.offsetHeight - head.value!.offsetTop;
+  const name = head.value?.querySelector<HTMLElement>('.open-task__name');
+  if (!name) passed.value = false;
+  else if (page.value) passed.value = page.value.scrollTop > name.offsetTop + name.offsetHeight - head.value!.offsetTop;
+}
+
+/** Over all of the page, or as a panel again. The button for that is gone then. */
+async function fill(on: boolean) {
+  place.fill(on);
+  await nextTick();
+  look();
+  page.value?.focus({ preventScroll: true });
 }
 
 const strip = ref<HTMLElement | null>(null);
@@ -168,12 +183,26 @@ const age = computed(() => {
 </script>
 
 <template>
-  <InBar v-if="passed" place="beside"><span class="topbar__open" :title="taskName(task)" aria-hidden="true">{{ taskName(task) }}</span></InBar>
-  <InBar place="tools"><TaskActions :task="task" /></InBar>
-  <main ref="over" class="open-task" :aria-label="taskName(task)">
+  <template v-if="place.whole">
+    <InBar v-if="passed" place="beside"><span class="topbar__open" :title="taskName(task)" aria-hidden="true">{{ taskName(task) }}</span></InBar>
+    <InBar place="tools">
+      <TaskActions :task="task" />
+      <button v-if="place.canBePanel" type="button" class="icon-btn" aria-label="Side panel" title="Side panel" @click="fill(false)"><AppIcon name="collapse" :size="15" /></button>
+    </InBar>
+  </template>
+  <section ref="over" class="open-task" :class="{ 'open-task--panel': !place.whole }" :role="place.whole ? 'main' : undefined" :aria-label="taskName(task)">
+    <div v-if="!place.whole" class="open-task__top">
+      <WayBackLink v-if="back" :to="back" />
+      <h2 v-else :title="taskName(task)">{{ taskName(task) }}</h2>
+      <div class="open-task__tools">
+        <TaskActions :task="task" in-panel />
+        <button type="button" class="icon-btn" aria-label="Full width" title="Full width" @click="fill(true)"><AppIcon name="expand" :size="15" /></button>
+        <button type="button" class="icon-btn" aria-label="Close" title="Close (Esc)" @click="emit('close')"><AppIcon name="close" /></button>
+      </div>
+    </div>
     <div ref="page" class="open-task__page" tabindex="-1" @scroll.passive="look">
       <header ref="head" class="open-task__head">
-        <h1>{{ taskName(task) }}</h1>
+        <component :is="place.whole ? 'h1' : 'h2'" v-if="place.whole || back" class="open-task__name">{{ taskName(task) }}</component>
         <div class="open-task__line">
           <span class="open-task__state">
             <span class="state" :class="[`state-${task.deleted_at ? 'neutral' : status.tone}`, { pulse: working() }]">{{ task.deleted_at ? 'Deleted' : status.label }}</span>
@@ -207,7 +236,7 @@ const age = computed(() => {
     <AtFoot v-if="writes" v-slot="{ there }">
       <div ref="foot" :class="there ? 'open-task__there' : 'open-task__foot cover cover--foot'"><ReplyForm ref="form" class="open-task__reply" :task="task" :beside-comments="current === 'changes'" @goto="goto" /></div>
     </AtFoot>
-  </main>
+  </section>
 </template>
 
 <style scoped>
@@ -238,7 +267,47 @@ const age = computed(() => {
   margin-top: var(--under-bar, 0px);
   padding: 20px var(--side) 10px;
 }
-h1 {
+/* The head of a panel stands still. What can be done keeps its place beside a long name. */
+.open-task__top {
+  display: flex;
+  flex: none;
+  align-items: flex-start;
+  gap: 12px;
+  padding: 10px 10px 0 var(--side);
+}
+.open-task__top > h2 {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  flex: 1;
+  min-width: 0;
+  margin: 0;
+  padding-top: calc((var(--h-button) - 24px) / 2);
+  overflow: hidden;
+  color: var(--ink);
+  font-size: var(--fs-lg);
+  font-weight: var(--fw-strong);
+  letter-spacing: var(--ls-title);
+  line-height: 24px;
+  overflow-wrap: anywhere;
+}
+.open-task__tools {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: 2px;
+  height: var(--h-button);
+  margin-left: auto;
+}
+/* What stands at its foot has a ground of its own. */
+.open-task--panel {
+  overflow: hidden;
+  border-radius: inherit;
+}
+.open-task--panel .open-task__head {
+  padding-top: 0;
+}
+.open-task__name {
   margin: 0;
   color: var(--ink);
   font-size: var(--fs-xl);

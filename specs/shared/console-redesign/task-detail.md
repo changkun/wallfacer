@@ -9,7 +9,7 @@ affects:
   - frontend/src/styles/syntax.css
 effort: large
 created: 2026-09-05
-updated: 2026-12-29
+updated: 2026-12-30
 author: changkun
 dispatched_task_id: null
 ---
@@ -18,7 +18,7 @@ dispatched_task_id: null
 
 ## Overview
 
-A task opens as a page beside the navigation, over the page that it was opened on. **Each fact has one place in it.** Before, whether the work
+A task opens as a panel at the right, beside the page that it was opened on, and at full width if the person wants. **Each fact has one place in it.** Before, whether the work
 holds stood on two tabs and above the title, and what had happened was told three
 times. The parts are divided by the question that a person has:
 
@@ -30,24 +30,41 @@ times. The parts are divided by the question that a person has:
 | What came out, what is open, what is proven, what was asked? | **Overview** |
 | What has happened? | **Activity** |
 | What has changed? | **Changes**, and **Preview** where the app can run |
-| What can I do now? | in the bar over the page; on a phone in its one menu, and the main step at the foot |
+| What can I do now? | at the right of its name in the panel, in the bar at full width; on a phone in its one menu, and the main step at the foot |
 
-## A page over a page
+## Panel and full width
 
 The address `/board?task=…&tab=…` shows a task, and `/plan?view=map&task=…` one that was opened on
 the map of the plan (`taskIn` in `lib/links.ts` tells whether an address does). Every link to a task
 leads to the board, from wherever it is.
 
-`task/open/OpenTask.vue` lies over the board or the map while the address names a task. It loads the
+`task/open/OpenTask.vue` shows the task while the address names one. It loads the
 task, knows the way back, and shows `TaskPage.vue`, which takes the task and the name of the open
 tab, and reports a change of tab. The names of tabs that are gone lead to where their content is
 now: `verification` to Overview, `events` to Activity.
 
-**The page below stays as it is.** It is mounted, hidden (`.is-below`) and inert, so it is there at
-once with all that was scrolled, filtered and dragged. What it has in the bar goes, with the
+**A panel at the right.** `TaskPlace.vue` is a lifted card, 8 px from the edges of the page, and the
+page goes on at its left. A press on another card shows that task in the panel, so a person reads
+one after the other without going back.
+
+- Its left edge is pulled to another width, 440 px at least and with 240 px left for the page. The
+  width is remembered. `asidePane.ts` tells the page how much is taken: each page leaves that room at
+  its right, the board and its lanes scroll by that much further, and the chat window stands beside the panel.
+- What leads to the open task is marked (`useIsOpenHere`) and is brought into sight: a ring around a
+  card, a filled row.
+- A pane that the page has at its right, such as the work of a project, is hidden below the panel.
+- The head has the name, the actions, **Full width** and the cross. A task that was opened from
+  another page, or from a task that it is a part of, has the way back above its name.
+
+**Full width** is chosen with the button in the head, and **Side panel** in the bar leads back.
+`place.ts` keeps the choice while a task is open, also over a reload; the next task that is opened is
+a panel again. A window up to 1100 px has no room for two panes, so a task takes all of the page there.
+
+**The page below stays as it is.** At full width it is mounted, hidden (`.is-below`) and inert, so it is
+there at once with all that was scrolled, filtered and dragged. What it has in the bar goes, with the
 shortcuts of that. The navigation beside it is neither dimmed nor locked, since the task is no layer.
 
-**The way back** is in the bar at every width, with the name of the page that it leads to:
+**The way back** is in the bar at full width, with the name of the page that it leads to:
 "‹ Board", "‹ Shipping".
 
 - It leads to the page before the first of the open tasks. From one task to the next, as by "Blocked
@@ -55,7 +72,7 @@ shortcuts of that. The navigation beside it is neither dimmed nor locked, since 
 - What was before is read from the history of the tab, which a reload keeps. An address that was
   opened by itself leads back to the board.
 - Escape goes the same way (`usePageOver` in `ui/layers.ts`), unless a dialog or a menu is open, which
-  it closes. In a field it leaves the field first. A message that was begun is kept in any case, see
+  it closes, or the person writes beside the panel. In a field it leaves the field first. A message that was begun is kept in any case, see
   [Replying](#replying).
 - The focus goes to the page, so that the arrow keys scroll it, and back to the card.
 - A task that is deleted while it is open is left the same way. When another workspace is opened, its
@@ -221,7 +238,7 @@ programs.
 `TaskPage.test.ts` opens tasks in every state against a stand-in server and
 presses what a person presses. `TaskActivity.test.ts` and `TaskChecks.test.ts` do it
 for the story and the checks. `OpenTask.test.ts` goes to tasks and back over the board, with the history of a
-browser. `diff`, `events`, `spans`, `faults`, `story`, `reply` and
+browser, and to the panel and back to full width. `diff`, `events`, `spans`, `faults`, `story`, `reply` and
 `transcript` have tests of their own, and `dialogs.test.ts` covers the dialogs
 that change a task. `lib/markdown.test.ts` holds the rules for text from
 agents. The scenes `task-…` in `frontend/scripts/ui-shots/scenes.mjs` open tasks in
@@ -229,10 +246,14 @@ their states in a browser.
 
 ## Decisions
 
-- An open task is a page and no dialog. As a window over a dimmed page it was a frame around a
+- An open task is no dialog. As a window over a dimmed page it was a frame around a
   frame, and locked the navigation while somebody read for minutes.
-- It lies over the page that it was opened on, which is kept below it, because a person goes from
-  task to task and back to the board, and finds the board where they left it.
+- It opens as a panel, because most visits are short: somebody answers a question and goes on to the
+  next card. A page that covers the board has them go back each time.
+- Full width is a choice, for the changes and the preview. It lasts while a task is open, so that the
+  next visit to the board begins with the board in sight.
+- The panel stands on the page and the page makes room, in place of a column that divides the card: the
+  board keeps the width of its columns, and nothing in it moves when a task is opened.
 - The task keeps the address of the board. Links in notices, messages and pull requests name it.
 - No tab *Verification* and no tab *History*. Whether the result holds is a part of
   what came out, and the history of a task is what its agent did.

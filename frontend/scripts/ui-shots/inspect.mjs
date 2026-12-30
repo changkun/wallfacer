@@ -242,8 +242,8 @@ export function inspect({ foreign }) {
   }
 
   //    Boxes that fill a page side by side are as far from its edges as from each other.
-  for (const row of all.filter((el) => /grid|flex/.test(style(el).display) && !/hidden/.test(style(el).overflowX) && el.closest('main'))) {
-    const pane = row.closest('main').getBoundingClientRect();
+  for (const row of all.filter((el) => /grid|flex/.test(style(el).display) && !/hidden/.test(style(el).overflowX) && el.closest('main, .open-task'))) {
+    const pane = row.closest('main, .open-task').getBoundingClientRect();
     const boxes = [...row.children].filter((el) => visible(el) && !el.matches('button, a, input') && (rgba(style(el).backgroundColor)[3] > 0 || parseFloat(style(el).borderLeftWidth) > 0)).map((el) => el.getBoundingClientRect());
     const beside = boxes.filter((b) => b.width > 90 && Math.abs(b.top - boxes[0].top) < 2);
     if (beside.length < 2) continue;

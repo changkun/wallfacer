@@ -4,6 +4,7 @@
 import { computed } from 'vue';
 import { RouterLink } from 'vue-router';
 import { ago } from '../lib/format';
+import { useIsOpenHere } from '../task/open/place';
 import { useEntry, type Entry } from './entry';
 import InboxMark from './InboxMark.vue';
 import InboxPlace from './InboxPlace.vue';
@@ -12,14 +13,15 @@ import InboxStep from './InboxStep.vue';
 const props = defineProps<Entry>();
 defineEmits<{ changed: [] }>();
 const { isHere, task, why, project, workspace, open } = useEntry(props);
+const isOpen = useIsOpenHere(() => props.item.path);
 const name = computed(() => ({ class: 'list-row__name inbox-row__name', title: [props.item.title, why.value.text, why.value.title].filter(Boolean).join('\n') }));
 </script>
 
 <template>
-  <li class="list-row inbox-row">
+  <li class="list-row inbox-row" :class="{ 'inbox-row--open': isOpen }">
     <InboxMark :item="item" :task="task" />
     <span class="inbox-row__words">
-      <RouterLink v-if="isHere" v-bind="name" :to="item.path">{{ item.title }}</RouterLink>
+      <RouterLink v-if="isHere" v-bind="name" :to="item.path" :aria-current="isOpen || undefined">{{ item.title }}</RouterLink>
       <button v-else type="button" v-bind="name" @click="open">{{ item.title }}</button>
       <span class="list-row__beside inbox-row__why" :class="`inbox-row__why--${why.tone}`">{{ why.text }}</span>
     </span>
@@ -39,6 +41,15 @@ const name = computed(() => ({ class: 'list-row__name inbox-row__name', title: [
 }
 .inbox-row:hover {
   background: var(--bg-hover);
+}
+.inbox-row--open {
+  background: var(--bg-active);
+}
+/* Beside an open task the names have the room. */
+@container inbox (max-width: 600px) {
+  .inbox-row__where {
+    display: none;
+  }
 }
 .inbox-row__words {
   display: flex;

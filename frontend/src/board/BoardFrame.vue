@@ -1,8 +1,10 @@
 <script setup lang="ts">
 // The place for the columns of a board. Where there is no room for all they go on at the side, and
 // on a phone they are the parts of one page. A card that changes its place or its column glides
-// there. A column that is not folded is between --least and --most wide.
+// there. A column that is not folded is between --least and --most wide. While a panel floats over
+// the board the columns keep the width that they have without it, and what it covers comes into sight at the side.
 import { computed, ref } from 'vue';
+import { panelRoom } from '../ui/asidePane';
 import EmptyPage from '../ui/EmptyPage.vue';
 import { useGlide } from '../ui/motion';
 
@@ -19,7 +21,12 @@ const props = withDefaults(defineProps<{
 const grid = ref<HTMLElement | null>(null);
 defineExpose(useGlide(grid, props.cards, () => props.order));
 
-const widths = computed(() => props.columns.map((c) => (c.folded ? '44px' : 'minmax(var(--least, 224px), var(--most, 1fr))')).join(' '));
+const widths = computed(() => {
+  const folded = props.columns.filter((c) => c.folded).length;
+  const share = `(100cqw - ${folded * 44}px - ${props.columns.length + 1} * var(--sp-3)) / ${props.columns.length - folded}`;
+  const open = panelRoom.value ? `max(var(--least, 224px), ${share})` : 'minmax(var(--least, 224px), var(--most, 1fr))';
+  return props.columns.map((c) => (c.folded ? '44px' : open)).join(' ');
+});
 </script>
 
 <template>
@@ -41,8 +48,10 @@ const widths = computed(() => props.columns.map((c) => (c.folded ? '44px' : 'min
   /* One distance around the columns and between them, which is that of the cards within one. */
   gap: var(--sp-3);
   padding: var(--sp-3);
+  padding-right: calc(var(--sp-3) + var(--panel-room, 0px));
   overflow-x: auto;
   overscroll-behavior-y: contain;
+  scroll-padding-inline: var(--sp-3) calc(var(--sp-3) + var(--panel-room, 0px));
 }
 @media (max-width: 768px) {
   .board {

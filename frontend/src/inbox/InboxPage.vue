@@ -2,12 +2,13 @@
 // What waits for the person in all of their workspaces, the newest first. A task that is opened
 // from here lies over the page, which stays as it was left. Below them is what the person was told.
 import { computed, onMounted } from 'vue';
-import { onBeforeRouteLeave, useRoute } from 'vue-router';
+import { onBeforeRouteLeave } from 'vue-router';
 import { BOARD, INBOX, taskIn } from '../lib/links';
 import { useNow } from '../lib/useNow';
 import { PHONE, useMedia } from '../lib/useSize';
 import { useWorkspacesStore } from '../stores/workspaces';
 import OpenTask from '../task/open/OpenTask.vue';
+import { useIsBelow } from '../task/open/place';
 import AppIcon from '../ui/AppIcon.vue';
 import EmptyPage from '../ui/EmptyPage.vue';
 import LoadState from '../ui/LoadState.vue';
@@ -25,8 +26,7 @@ const unread = computed(() => inbox.data.value?.unread.map((id) => workspaces.na
 // The answer can be a minute old.
 onMounted(() => { if (!inbox.loading.value) void reload(); });
 
-const route = useRoute();
-const isBelow = computed(() => !!taskIn(route));
+const isBelow = useIsBelow();
 onBeforeRouteLeave((to) => (to.path === BOARD && taskIn(to) ? { path: INBOX, query: to.query } : true));
 </script>
 
@@ -54,16 +54,23 @@ onBeforeRouteLeave((to) => (to.path === BOARD && taskIn(to) ? { path: INBOX, que
   flex: 1;
   min-height: 0;
   padding-top: var(--under-bar);
+  padding-right: var(--panel-room, 0px);
   padding-bottom: var(--foot-room);
   overflow: hidden auto;
   overscroll-behavior-y: contain;
   scroll-padding: var(--under-bar) 0 var(--foot-room);
+  container: inbox / inline-size;
 }
 /* The columns are those of all rows, so that places, times and steps stand below each other. */
 .inbox__rows {
   display: grid;
   grid-template-columns: auto minmax(0, 1fr) auto auto auto;
   column-gap: var(--gap-inline);
+}
+@container inbox (max-width: 600px) {
+  .inbox__rows {
+    grid-template-columns: auto minmax(0, 1fr) auto auto; /* without the place, see InboxRow */
+  }
 }
 /* No words of the page stand above them, so they end where the bar at the foot does. */
 .inbox__cards {

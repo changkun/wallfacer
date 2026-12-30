@@ -123,13 +123,15 @@ describe('the list', () => {
 });
 
 describe('a press on a row', () => {
-  test('opens a task over the Inbox, which stays below it', async () => {
-    const { router } = await open([taskItem('Dark mode')]);
+  test.each([['over the Inbox, which stays below it', 1000, true], ['beside the Inbox, where the row is marked', 1400, false]])('opens a task %s', async (_, width, below) => {
+    windowIs(width);
+    const { router } = await open([taskItem('Dark mode'), taskItem('Light mode')]);
     await press('Dark mode');
     expect(router.currentRoute.value.fullPath).toBe('/inbox?task=dark');
-    expect(document.querySelector('.inbox')!.hasAttribute('inert')).toBe(true);
-    expect(rows()).toHaveLength(1);
-    expect(document.querySelectorAll('main')).toHaveLength(2);
+    expect(document.querySelector('.inbox')!.hasAttribute('inert')).toBe(below);
+    expect(rows()).toHaveLength(2);
+    expect([...document.querySelectorAll('.inbox [aria-current="true"]')].map((el) => el.textContent)).toEqual(['Dark mode']);
+    expect(document.querySelector('.open-task, .opening')!.getAttribute('role')).toBe(below ? 'main' : null);
   });
 
   test('opens the page of anything else', async () => {

@@ -18,6 +18,7 @@ import { useTaskStore } from '../stores/tasks';
 import { useUiStore } from '../stores/ui';
 import NewTaskDialog from '../task/NewTaskDialog.vue';
 import OpenTask from '../task/open/OpenTask.vue';
+import { useIsBelow } from '../task/open/place';
 import { useAction } from '../ui/action';
 import AppIcon from '../ui/AppIcon.vue';
 import { useBarCommands, useBarOnCard, useOneThing } from '../ui/bar';
@@ -48,7 +49,7 @@ const phone = useMedia(PHONE);
 const narrow = useMedia(ONE_PANE);
 
 /** Whether a task lies over the page. */
-const isBelow = computed(() => !!taskIn(route));
+const isBelow = useIsBelow();
 // Wherever a link here has a task open, it does so over this page.
 function overHere(to: RouteLocationNormalized) {
   if (to.path !== BOARD || !taskIn(to)) return true;
@@ -166,6 +167,10 @@ useBarCommands(() => (isBelow.value || !phone.value || tab.value === 'chat' ? []
   min-height: 0;
   overflow: hidden;
 }
+/* The ground of the conversation goes on around the panel of an open task. */
+.project:has(> .project-side[inert]) {
+  background: var(--bg-card);
+}
 .project__chat {
   --talk-top: var(--under-bar);
   --talk-ground: var(--bg-card);
@@ -177,6 +182,7 @@ useBarCommands(() => (isBelow.value || !phone.value || tab.value === 'chat' ? []
   flex: 1;
   flex-direction: column;
   min-width: 0;
+  max-width: calc(100% - var(--panel-room, 0px)); /* An open task lies over the pane beside it. */
   min-height: 0;
   background: var(--bg-card);
 }

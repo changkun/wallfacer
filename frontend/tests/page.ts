@@ -316,6 +316,7 @@ afterEach(() => {
   pinias = [];
   document.body.innerHTML = '';
   localStorage.clear();
+  sessionStorage.clear();
   vi.unstubAllGlobals();
   restoreWidth();
   const found = warnings;

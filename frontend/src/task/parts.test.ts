@@ -55,7 +55,7 @@ async function board(task = lead(), parts = [last, show1, parse]) {
   await settle();
   return stream;
 }
-const page = () => document.querySelector<HTMLElement>('main.open-task')!;
+const page = () => document.querySelector<HTMLElement>('.open-task')!;
 const says = () => textsIn(page());
 const back = () => document.querySelector<HTMLElement>('.topbar__over')!;
 const actions = () => [...document.querySelectorAll('[aria-label="Actions"] button:not(.icon-btn)')].map(textsIn);

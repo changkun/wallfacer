@@ -3,14 +3,16 @@
 // each other, with what the person can do next. A phone has the order as a list; a wider window
 // draws it, with the list beside it. A task opens over the map, which stays as it is below.
 import { computed, ref, shallowRef, watch } from 'vue';
-import { useRoute, useRouter } from 'vue-router';
+import { useRouter } from 'vue-router';
 import { useChatWindowStore } from '../../chat/chatWindow';
-import { taskIn, taskOnMap } from '../../lib/links';
+import { taskOnMap } from '../../lib/links';
 import { PHONE, useMedia } from '../../lib/useSize';
 import ProjectInBar from '../../projects/ProjectInBar.vue';
 import { useOpenWorkspaceStore } from '../../stores/openWorkspace';
 import { useSpecStore, type Spec } from '../../stores/specs';
 import OpenTask from '../../task/open/OpenTask.vue';
+import { useIsBelow } from '../../task/open/place';
+import { panelRoom } from '../../ui/asidePane';
 import { useDialogStore } from '../../ui/dialog';
 import EmptyPage from '../../ui/EmptyPage.vue';
 import LoadState from '../../ui/LoadState.vue';
@@ -33,10 +35,11 @@ const workspace = useOpenWorkspaceStore();
 const specs = useSpecStore();
 const chat = useChatWindowStore();
 const dialog = useDialogStore();
-const route = useRoute();
 const router = useRouter();
 const specLink = useSpecLink();
 const phone = useMedia(PHONE);
+/** The details are below the graph, and not at its right. */
+const stacked = useMedia('(max-width: 1180px)');
 
 const parts = ref(shownParts());
 function choose(next: ReadonlySet<Part>) {
@@ -53,7 +56,7 @@ watch(selected, () => { if (selectedNode.value?.kind === 'spec') specs.focusSpec
 
 const specOf = (node: Node) => (node.kind === 'spec' ? specs.find(node.ref, node.workspace) : undefined);
 const openSpec = shallowRef<Spec | null>(null);
-const isBelow = computed(() => !!taskIn(route));
+const isBelow = useIsBelow();
 async function open(node: Node) {
   if (node.kind === 'task') {
     await router.push(taskOnMap(node.ref));
@@ -82,7 +85,7 @@ watch(() => workspace.foldersKey, () => { selected.value = null; });
         <div v-if="!phone" class="map__graph">
           <GraphCanvas :graph="shown" :selected="selected" @select="selected = $event" @open="openById" />
         </div>
-        <component :is="phone ? 'div' : 'aside'" class="map__side" :aria-label="phone ? undefined : 'Details'">
+        <component :is="phone ? 'div' : 'aside'" class="map__side" :aria-label="phone ? undefined : 'Details'" :inert="(panelRoom > 0 && !stacked) || undefined">
           <NodeDetails
             v-if="selectedNode && !phone" :key="selectedNode.id" :node="selectedNode" :graph="graph" :spec="specOf(selectedNode)" @select="selected = $event"
             @open="open(selectedNode)" @changed="answer.reload()"
@@ -139,6 +142,10 @@ watch(() => workspace.foldersKey, () => { selected.value = null; });
   margin: 0;
   padding: 0 10px;
   color: var(--ink-3);
+}
+/* An open task lies over it. */
+.map__side[inert] {
+  visibility: hidden;
 }
 @media (max-width: 1180px) {
   .map {

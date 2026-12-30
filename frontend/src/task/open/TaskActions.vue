@@ -1,7 +1,7 @@
 <script setup lang="ts">
 // What can be done with an open task, in the bar over it. The frequent ones are words there and the
 // main one is dark. A tight bar has all in its one menu, and only the main one is a button, on a
-// phone at the foot.
+// phone at the foot. The head of a panel has one button, and the rest in a menu beside it.
 import { computed } from 'vue';
 import type { TaskRecord } from '../../api/types';
 import type { ReviewMethod } from '../../api/types.gen';
@@ -14,7 +14,7 @@ import { RARE, useTaskActions, type TaskAction } from '../actions';
 import { useOpenPull } from './openPull';
 import { useReplyStore } from './reply';
 
-const props = defineProps<{ task: TaskRecord }>();
+const props = defineProps<{ task: TaskRecord; /** They are in the head of a panel, and not in the bar. */ inPanel?: boolean }>();
 
 const actions = useTaskActions();
 const main = computed(() => actions.main(props.task));
@@ -25,7 +25,10 @@ const isBelow = (a: TaskAction) => (a === 'resume' ? !!actions.pauseOf(props.tas
 const isRare = (a: TaskAction) => RARE.has(a) || (a === 'resume' && props.task.status === 'waiting' && offered.value[0] !== a);
 const frequent = computed(() => offered.value.filter((a) => a !== main.value && !isRare(a) && !isBelow(a)));
 // Alone, they need no menu.
-const buttons = computed(() => (barIsTight.value ? [] : main.value || frequent.value.length ? frequent.value : offered.value));
+const buttons = computed(() => {
+  if (props.inPanel) return main.value ? [] : (frequent.value.length ? frequent.value : offered.value).slice(0, 1);
+  return barIsTight.value ? [] : main.value || frequent.value.length ? frequent.value : offered.value;
+});
 const named = (id: TaskAction) => ({ id, ...actions.named(props.task, id) });
 // While something is written, Send is what the screen is for.
 const replies = useReplyStore();
@@ -57,7 +60,7 @@ function choose(id: Entry) {
         :disabled="actions.busy(task)" @select="actions.run(task, 'review', { review: $event })"
       />
     </span>
-    <BarMenu v-if="menu.length" :items="menu" label="More actions" :disabled="actions.busy(task)" @select="choose" />
+    <component :is="inPanel ? AppMenu : BarMenu" v-if="menu.length" :items="menu" label="More actions" button-class="icon-btn" :disabled="actions.busy(task)" @select="choose" />
     <AtFoot v-if="first" as="step">
       <button type="button" class="btn actions__main" :class="{ ghost: replies.isBegun(task.id) }" :title="first.title" :disabled="actions.busy(task)" @click="actions.run(task, first.id)">
         <AppIcon :name="first.icon" :size="13" /> {{ first.label }}

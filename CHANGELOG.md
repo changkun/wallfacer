@@ -232,8 +232,9 @@ before you merge it.
 
 ### The open task
 
-- **An open task is a page beside the navigation**, and no longer a window. The way back at its
-  top, or `Esc`, leads back to the page as you left it.
+- **An open task is a panel at the right**, and no longer a window. The board stays in use beside
+  it: another card shows that task. Drag the edge of the panel to change its width.
+  **Full width** gives the task all of the page, and **Side panel** brings the board back.
 
 - **It begins with the question of the agent, if there is one.** Then come the result, what is
   still open, and what is proven. **Fix** sends one line to the agent, and **Fix all** all of

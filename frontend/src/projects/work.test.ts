@@ -241,11 +241,22 @@ describe('a task that is opened from the page', () => {
   let history: RouterHistory;
   beforeEach(() => { window.history.replaceState(null, '', '/'); history = createWebHistory(); });
   afterEach(() => history.destroy());
-  const over = () => document.querySelector('main.open-task')?.getAttribute('aria-label');
+  const over = () => document.querySelector('.open-task')?.getAttribute('aria-label');
   const back = () => document.querySelector<HTMLElement>('.topbar__over')!;
   const comes = (to: string) => expect.poll(() => location.pathname + location.search).toBe(to).then(settle);
 
-  it('lies over it, and the way back names the project and leads to the same tab, as it was left', async () => {
+  it('is a panel at the right, over the pane beside the conversation, which can still be used', async () => {
+    windowIs(1400);
+    await openProject({ pinia, history, at: '/projects/p1?tab=work', tasks: [task('Export')] });
+    await press('Export');
+    expect([over(), document.querySelector('main.project')!.matches('[inert]'), document.querySelector('.project-side')!.matches('[inert]')]).toEqual(['Export', false, true]);
+    await press('Close', document.querySelector('.open-task')!);
+    await comes('/projects/p1?tab=work');
+    expect([openTab(), document.querySelector('.project-side')!.matches('[inert]')]).toEqual(['Work', false]);
+  });
+
+  it('lies over all of it, and the way back names the project and leads to the same tab, as it was left', async () => {
+    windowIs(1000);
     const many = Array.from({ length: 5 }, (_, i) => task(`Task ${i}`));
     const { router } = await openProject({ pinia, history, at: '/projects/p1?tab=work', tasks: many });
     await press('Task 3');
