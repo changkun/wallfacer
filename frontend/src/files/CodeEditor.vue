@@ -9,6 +9,7 @@ import { EditorView, keymap } from '@codemirror/view';
 import { basicSetup, minimalSetup } from 'codemirror';
 import { belowLines, commentLines, linesAt, showLines, type Sign } from './commentLines';
 import { consoleTheme } from './editorTheme';
+import { editorWords } from './editorWords';
 import { lineHistory, showHistory, type History } from './lineHistory';
 
 const props = withDefaults(defineProps<{
@@ -66,6 +67,7 @@ function stateOf(text: string): EditorState {
       EditorState.lineSeparator.of(end),
       EditorView.clipboardInputFilter.of((pasted) => pasted.replace(/\r\n?|\n/g, end)),
       setup.of(setupNow()),
+      editorWords,
       keymap.of([indentWithTab]),
       language.of([]),
       theme.of(consoleTheme(isDark())),

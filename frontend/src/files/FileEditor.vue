@@ -8,6 +8,7 @@ import AskField from '../chat/AskField.vue';
 import CommentCard from '../comments/CommentCard.vue';
 import CommentForm from '../comments/CommentForm.vue';
 import SendComments from '../comments/SendComments.vue';
+import { t } from '../i18n';
 import { bytes, time } from '../lib/format';
 import { taskLink } from '../lib/links';
 import { basename } from '../lib/paths';
@@ -49,11 +50,11 @@ const edited = computed(() => tabs.isDirty(props.path));
 const name = computed(() => basename(props.path));
 
 const said = computed(() => {
-  const t = tab.value;
-  if (t?.state !== 'text') return '';
-  if (t.saving) return 'Saving…';
-  if (edited.value) return tabs.repositories.includes(t.workspace) ? 'Not saved. Saving also commits.' : 'Not saved';
-  return t.savedAt ? `Saved ${time(t.savedAt)}` : '';
+  const now = tab.value;
+  if (now?.state !== 'text') return '';
+  if (now.saving) return t('Saving…');
+  if (edited.value) return tabs.repositories.includes(now.workspace) ? t('Not saved. Saving also commits.') : t('Not saved');
+  return now.savedAt ? t('Saved {0}', time(now.savedAt)) : '';
 });
 
 const pages = usePagesStore();
@@ -63,7 +64,7 @@ const isKept = computed(() => !!page.value && pages.isKept(page.value));
 const drawn = computed(() => (!page.value && tab.value?.state === 'text' && /\.svg$/i.test(props.path) ? new Blob([tab.value.text], { type: 'image/svg+xml' }) : null));
 /** What is not saved yet was written in the source. */
 const look = ref<'page' | 'source'>(edited.value ? 'source' : 'page');
-const LOOKS = computed(() => [{ value: 'page', label: isMarkdown(props.path) ? 'Preview' : isWebPage(props.path) ? 'Page' : 'Picture' }, { value: 'source', label: 'Source' }] as const);
+const LOOKS = computed(() => [{ value: 'page', label: isMarkdown(props.path) ? t('Preview') : isWebPage(props.path) ? t('Page') : t('Picture') }, { value: 'source', label: t('Source') }] as const);
 const hasLooks = computed(() => tab.value?.state === 'text' && (!!page.value || !!coming.value || !!drawn.value || isMarkdown(props.path)));
 // A page can be too long for the editor, and a picture has no text.
 const asPage = computed(() => page.value && (look.value === 'page' || ['failed', 'binary'].includes(tab.value?.state ?? '')));
@@ -105,8 +106,8 @@ const looks = computed<MenuItem[]>(() => (barIsTight.value && hasLooks.value ? L
 const inSource = computed(() => tab.value?.state === 'text' && !asPage.value && !asRead.value);
 const history = useHistoryHere(tab, () => props.onTop && inSource.value && !props.alone);
 const onLines = computed<MenuItem[]>(() => (props.alone && inSource.value && comments.signs.value ? [
-  { id: 'comment', label: 'Comment', icon: 'chat', separated: true },
-  ...(comments.hasDone.value ? [{ id: 'done', label: 'Resolved comments', checked: comments.showDone.value }] : []),
+  { id: 'comment', label: t('Comment'), icon: 'chat', separated: true },
+  ...(comments.hasDone.value ? [{ id: 'done', label: t('Resolved comments'), checked: comments.showDone.value }] : []),
 ] : []));
 const first = computed(() => [...looks.value, ...onLines.value]);
 const last = computed<readonly MenuItem[]>(() => (props.alone && !isKept.value ? CHANGE : []));
@@ -127,11 +128,11 @@ function pick(id: string) {
       <!-- It comes and goes, so it stands before what stays. -->
       <button
         v-if="edited && !tab.disk" type="button" class="btn ghost" :disabled="tab.saving"
-        :title="`Save (${hint('save')})`" @click="tabs.save(path)"
+        :title="t('Save ({0})', hint('save'))" @click="tabs.save(path)"
       >Save</button>
       <AppSegments v-if="hasLooks && !barIsTight" v-model="look" label="View" :options="LOOKS" />
       <PageMenu v-if="page" :of="page" :first="first" :last="last" @select="pick" />
-      <BarMenu v-else-if="first.length || last.length" :items="[...first, ...last]" :label="`More for “${name}”`" @select="pick" />
+      <BarMenu v-else-if="first.length || last.length" :items="[...first, ...last]" :label="t('More for “{0}”', name)" @select="pick" />
     </InBar>
 
     <div v-if="tab.disk" class="file-editor__bar file-editor__bar--line" role="alert">
@@ -162,7 +163,7 @@ function pick(id: string) {
       <template #below="{ line }">
         <CommentCard v-for="t in comments.shownAt(line)" :key="t.id" about="" :thread="t" />
         <CommentForm
-          v-if="onTop && comments.writing.value?.to === line" v-model="comments.text.value" :label="`Comment on line ${line}`" placeholder="Add a comment" verb="Comment" undo="Cancel"
+          v-if="onTop && comments.writing.value?.to === line" v-model="comments.text.value" :label="t('Comment on line {0}', line)" placeholder="Add a comment" verb="Comment" undo="Cancel"
           :send="comments.write" @undo="comments.stop"
         />
       </template>
@@ -180,7 +181,7 @@ function pick(id: string) {
     <LoadingLines v-else class="file-editor__loading" :lines="8" />
 
     <!-- The keyboard leaves no room for a second field. -->
-    <AskField v-if="alone && onTop && !writing" :label="page ? 'Ask about this page' : 'Ask about this file'" />
+    <AskField v-if="alone && onTop && !writing" :label="page ? t('Ask about this page') : t('Ask about this file')" />
     <AtFoot v-if="onTop && comments.toSend.value.length" v-slot="{ there }" as="step"><SendComments :class="{ 'file-editor__send': !there }" :of="comments.toSend.value" /></AtFoot>
 
     <AppDialog :open="comparing" size="wide" :title="name" description="Green: on disk. Red: your version." @close="comparing = false">

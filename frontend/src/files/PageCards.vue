@@ -30,7 +30,7 @@ const shown = computed(() => (all.value ? pages.pages : pages.pages.slice(0, FEW
         <span class="page-card__facts" :title="dateTime(page.modified, now)">{{ ago(page.modified, now) }}</span>
       </li>
     </ul>
-    <button v-if="pages.pages.length > FEW" type="button" class="btn quiet at-edge" @click="all = !all">{{ all ? 'Less' : 'More' }}</button>
+    <button v-if="pages.pages.length > FEW" type="button" class="btn quiet at-edge" @click="all = !all">{{ all ? t('Less') : t('More') }}</button>
   </section>
 </template>
 

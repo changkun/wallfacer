@@ -44,7 +44,7 @@ const unsaved = computed(() => (props.folders ? tabs.tabs.filter((tab) => tabs.i
       <LoadState :of="touched.list" failed="The changes of tasks could not be loaded." :is-empty="() => !touched.works.length"><TouchedFiles /></LoadState>
       <p v-if="nothing && !folders" class="files-start__none">What agents make and change appears here.</p>
       <section v-if="folders && tree.roots.length" aria-labelledby="files-folders">
-        <h2 id="files-folders">{{ tree.roots.length > 1 ? 'Folders' : 'All files' }}</h2>
+        <h2 id="files-folders">{{ tree.roots.length > 1 ? t('Folders') : t('All files') }}</h2>
         <FolderContent v-if="tree.roots.length === 1" :of="tree.roots[0]" />
         <template v-else><EntryRow v-for="root in tree.roots" :key="root.id" :name="root.name" :to="folderLink(root.path)" /></template>
       </section>

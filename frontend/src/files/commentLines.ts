@@ -3,6 +3,7 @@
 import { h, render } from 'vue';
 import { StateEffect, StateField, type EditorState, type Extension } from '@codemirror/state';
 import { Decoration, EditorView, gutter, GutterMarker, WidgetType, type DecorationSet } from '@codemirror/view';
+import { t } from '../i18n';
 import AppIcon from '../ui/AppIcon.vue';
 
 /** What is on a line already. */
@@ -66,8 +67,8 @@ class SignButton extends GutterMarker {
     const button = document.createElement('button');
     button.type = 'button';
     button.className = this.sign ? `is-sign${this.sign.done ? ' is-done' : ''}` : this.current ? 'is-current' : '';
-    button.title = this.sign?.label ?? 'Comment on this line';
-    button.setAttribute('aria-label', this.sign?.label ?? `Comment on line ${this.line}`);
+    button.title = this.sign?.label ?? t('Comment on this line');
+    button.setAttribute('aria-label', this.sign?.label ?? t('Comment on line {0}', this.line));
     // Tab leads to the line of the cursor and to what is there, not to every line.
     button.tabIndex = this.sign || this.current ? 0 : -1;
     button.onclick = () => this.press(this.line);

@@ -3,6 +3,7 @@
 import { ChangeSet, StateEffect, StateField, type Extension, type Line, type Text } from '@codemirror/state';
 import { Decoration, ViewPlugin, EditorView, WidgetType, type DecorationSet, type ViewUpdate } from '@codemirror/view';
 import type { LineCommit, LineHistory } from '../api/types.gen';
+import { t } from '../i18n';
 import { ago, dateTime } from '../lib/format';
 import { steps } from './compare';
 
@@ -70,11 +71,11 @@ function lineBefore({ before, changes }: Known, line: Line): Line | undefined {
 
 interface Said { words: string; title: string }
 
-const NOT_COMMITTED: Said = { words: 'Not committed yet', title: '' };
+const NOT_COMMITTED: Said = { words: t('Not committed yet'), title: '' };
 
 function saidOf({ is_you, author, at, hash, subject }: LineCommit): Said {
-  const who = is_you ? 'You' : author;
-  return { words: `${who}, ${ago(at, Date.now())} · ${subject}`, title: `${who}, ${dateTime(at)} · ${hash.slice(0, 7)} · ${subject}` };
+  const who = is_you ? t('You') : author;
+  return { words: `${t('{0}, {1}', who, ago(at, Date.now()))} · ${subject}`, title: `${t('{0}, {1}', who, dateTime(at))} · ${hash.slice(0, 7)} · ${subject}` };
 }
 
 function saidAbout(now: Known | null, line: Line): Said | null {

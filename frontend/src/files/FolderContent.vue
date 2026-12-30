@@ -38,7 +38,7 @@ async function named(name: string) {
     <div v-if="making" class="folder-content__new">
       <AppIcon :name="making === 'dir' ? 'folder' : 'file'" :size="14" />
       <RenameField
-        name="" :label="making === 'dir' ? 'Folder name' : 'File name'" :failed="making === 'dir' ? 'The folder was not created.' : 'The file was not created.'"
+        name="" :label="making === 'dir' ? t('Folder name') : t('File name')" :failed="making === 'dir' ? t('The folder was not created.') : t('The file was not created.')"
         :rename="named" @done="done"
       />
     </div>

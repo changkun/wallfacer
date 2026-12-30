@@ -3,6 +3,7 @@
 // focus with Tab; the arrow keys go on from there. What can be done with a row is in its menu,
 // which a press with the other button of the mouse opens too.
 import { computed, nextTick, onBeforeUnmount, ref, watch } from 'vue';
+import { t } from '../i18n';
 import { useMedia } from '../lib/useSize';
 import AppIcon from '../ui/AppIcon.vue';
 import AppMenu, { type MenuItem } from '../ui/AppMenu.vue';
@@ -48,7 +49,7 @@ function choose(row: FileRow, options: { keep?: boolean; focus?: boolean } = {})
 
 const entries = useEntries();
 type Command = 'new-file' | 'new-folder' | 'rename' | 'delete';
-const NEW: MenuItem<Command>[] = [{ id: 'new-file', label: 'New file', icon: 'file' }, { id: 'new-folder', label: 'New folder', icon: 'folder' }];
+const NEW: MenuItem<Command>[] = [{ id: 'new-file', label: t('New file'), icon: 'file' }, { id: 'new-folder', label: t('New folder'), icon: 'folder' }];
 const itemsOf = (row: FileRow): MenuItem<Command>[] => (row.level === 1 ? NEW : row.isFolder ? [...NEW, ...CHANGE] : [...CHANGE]);
 
 /** The row under the pointer, and the one whose menu is open. Only they and the one with the focus have a menu. */
@@ -134,7 +135,7 @@ function onKey(e: KeyboardEvent, row: FileRow) {
         <span class="file-row__name">{{ row.name }}</span>
         <span v-if="hasMenu(row)" class="file-row__more" @dblclick.stop>
           <AppMenu
-            :items="itemsOf(row)" :label="`More for “${row.name}”`" button-class="icon-btn sm" :disabled="entries.deleting.busy(row.id)"
+            :items="itemsOf(row)" :label="t('More for “{0}”', row.name)" button-class="icon-btn sm" :disabled="entries.deleting.busy(row.id)"
             :open="menu === row.id" @update:open="menu = $event ? row.id : ''" @select="pick($event, row)"
           />
         </span>
@@ -142,7 +143,7 @@ function onKey(e: KeyboardEvent, row: FileRow) {
       <div v-if="tree.naming?.make && naming(row)" class="file-row file-row--naming" role="none" :style="{ '--level': row.level }">
         <AppIcon class="file-row__icon" :name="tree.naming.make === 'dir' ? 'folder' : 'file'" :size="14" />
         <RenameField
-          name="" :label="tree.naming.make === 'dir' ? 'Folder name' : 'File name'" :failed="tree.naming.make === 'dir' ? 'The folder was not created.' : 'The file was not created.'"
+          name="" :label="tree.naming.make === 'dir' ? t('Folder name') : t('File name')" :failed="tree.naming.make === 'dir' ? t('The folder was not created.') : t('The file was not created.')"
           :rename="(name) => make(tree.naming!.make!, row, name)" @done="leaveName(row)"
         />
       </div>

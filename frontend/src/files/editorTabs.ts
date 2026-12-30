@@ -2,6 +2,7 @@
 // here and not in the editor, so that nothing is lost when another page is opened.
 import { defineStore } from 'pinia';
 import { computed, ref, watch } from 'vue';
+import { t } from '../i18n';
 import { basename, movedTo, parentOf } from '../lib/paths';
 import { getStored, removeStored, setStored } from '../lib/storage';
 import { useDialogStore } from '../ui/dialog';
@@ -179,7 +180,7 @@ export const useEditorTabsStore = defineStore('editorTabs', () => {
     if (changed) await look(tab);
   }
 
-  const discard = (tab: FileTab) => dialog.discard(`Your changes to ${basename(tab.path)} are not saved.`);
+  const discard = (tab: FileTab) => dialog.discard(t('Your changes to {0} are not saved.', basename(tab.path)));
 
   /** Takes what is on disk instead of what was written, which the person has seen beside each other. */
   function reload(path: string) {

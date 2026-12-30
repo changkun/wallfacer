@@ -27,7 +27,7 @@ function measure(e: Event) {
   <div v-if="broken" class="picture"><AppIcon name="file" :size="24" /><p>This picture cannot be shown. Its file has {{ bytes(of.size) }}.</p></div>
   <figure v-else class="picture">
     <img :src="address" :alt="name" @load="measure" @error="broken = true">
-    <figcaption>{{ size && `${size}, ` }}{{ bytes(of.size) }}</figcaption>
+    <figcaption>{{ size ? t('{0}, {1}', { as: 'size' }, size, bytes(of.size)) : bytes(of.size) }}</figcaption>
   </figure>
 </template>
 

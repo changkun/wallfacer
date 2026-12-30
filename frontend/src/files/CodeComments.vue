@@ -4,7 +4,6 @@ import { computed, ref } from 'vue';
 import CommentCard from '../comments/CommentCard.vue';
 import LostComments from '../comments/LostComments.vue';
 import { useThreadStore, type Thread } from '../comments/threads';
-import { plural } from '../lib/format';
 import { basename, pathIn } from '../lib/paths';
 import { plainText } from '../lib/plainText';
 import { useOpenWorkspaceStore } from '../stores/openWorkspace';
@@ -35,7 +34,7 @@ function show(t: Thread) {
 <template>
   <PanelSection v-if="open.length" title="Comments" :count="open.length" kept="wallfacer-explorer-comments-open">
     <PanelRow v-for="t in placed" :key="t.id" :name="words(t)" :facts="facts(t)" :more="t.path" @click="show(t)" />
-    <PanelRow v-if="lostOpen" :name="plural(lostOpen, 'comment')" facts="On lines that are not there any more" @click="showingLost = true" />
+    <PanelRow v-if="lostOpen" :name="tn(lostOpen, '{0} comment', '{0} comments')" facts="On lines that are not there any more" @click="showingLost = true" />
   </PanelSection>
   <AppDialog :open="showingLost && lost.length > 0" title="Removed lines" size="wide" @close="showingLost = false">
     <LostComments v-slot="{ of }" :of="lost"><CommentCard about="" :thread="of.thread" /></LostComments>

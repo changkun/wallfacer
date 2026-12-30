@@ -33,7 +33,7 @@ const more = computed(() => touched.works.length > FEW || touched.works.some((wo
         :edited="tabs.isDirty(pathOf(file))" :title="pathOf(file)" @click="tabs.openFile(file.folder, pathOf(file))"
       />
     </div>
-    <button v-if="more" type="button" class="btn quiet at-edge" @click="all = !all">{{ all ? 'Less' : 'More' }}</button>
+    <button v-if="more" type="button" class="btn quiet at-edge" @click="all = !all">{{ all ? t('Less') : t('More') }}</button>
   </section>
 </template>
 

@@ -22,7 +22,7 @@ async function pick(what: 'rename' | 'delete') {
 <template>
   <EntryName ref="name" :of="of" @renamed="emit('renamed', $event)" />
   <InBar v-if="of.path !== of.root" place="tools">
-    <BarMenu :items="[...CHANGE]" :label="`More for “${of.name}”`" :disabled="entries.deleting.busy(of.id)" @select="pick" />
+    <BarMenu :items="[...CHANGE]" :label="t('More for “{0}”', of.name)" :disabled="entries.deleting.busy(of.id)" @select="pick" />
   </InBar>
   <div class="folder-page"><FolderContent :of="of" /></div>
 </template>

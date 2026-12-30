@@ -31,6 +31,7 @@ const FINISHED = [
   'routines/',
   'schedule/',
   'server/',
+  'files/',
   'notes/',
   'plan/',
   'projects/',

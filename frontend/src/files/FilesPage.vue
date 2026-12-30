@@ -6,6 +6,7 @@ import { computed, onMounted, ref, watch } from 'vue';
 import { useRoute, useRouter } from 'vue-router';
 import { useSubject } from '../chat/subject';
 import { useFileComments } from '../comments/fileComments';
+import { t } from '../i18n';
 import { FILES, folderLink } from '../lib/links';
 import { isPath, parentOf, within } from '../lib/paths';
 import { NARROW, useMedia } from '../lib/useSize';
@@ -107,7 +108,7 @@ function showInTree(it: Entry) {
 
 // --- One thing at a time ---
 
-const START: WayBack = { label: 'All files', to: FILES };
+const START: WayBack = { label: t('All files'), to: FILES };
 /** The page of a folder. The only folder of the workspace is on the page to begin at. */
 function pageOf(path: string): WayBack {
   if (!path) return START;

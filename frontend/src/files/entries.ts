@@ -1,5 +1,6 @@
 // Making, renaming and deleting files and folders. Only the disk changes; git sees it as it
 // sees the same from any other program. The list and the open files follow.
+import { t } from '../i18n';
 import { parentOf, pathIn } from '../lib/paths';
 import { call } from '../stores/call';
 import { useAction } from '../ui/action';
@@ -12,7 +13,7 @@ export type Made = 'file' | 'dir';
 
 /** What can be done with a file or a folder that is not one of the workspace itself. */
 export const CHANGE: readonly MenuItem<'rename' | 'delete'>[] = [
-  { id: 'rename', label: 'Rename', icon: 'edit', separated: true }, { id: 'delete', label: 'Delete', icon: 'trash', danger: true },
+  { id: 'rename', label: t('Rename'), icon: 'edit', separated: true }, { id: 'delete', label: t('Delete'), icon: 'trash', danger: true },
 ];
 
 export function useEntries() {
@@ -42,14 +43,17 @@ export function useEntries() {
     await call('DELETE /explorer/entry', { query: { workspace: row.root, path: row.path, ...(contents && { contents: 'true' }) } });
     tabs.forget(row.path);
     await tree.load(row.root, parentOf(row.path));
-  }, { failed: 'The deletion failed.', key: (row) => row.id });
+  }, { failed: t('The deletion failed.'), key: (row) => row.id });
 
   /** Deletes what an entry stands for once the person knows what is lost, and tells whether it is gone. */
   async function remove(row: Entry): Promise<boolean> {
     const full = row.isFolder && await hasContent(row);
-    const lost = `“${row.name}”${full ? ' and everything in it' : ''} will be permanently deleted${tabs.isEditedIn(row.path) ? ', with your unsaved changes' : ''}.`;
+    const edited = tabs.isEditedIn(row.path);
+    const lost = full
+      ? edited ? t('“{0}” and everything in it will be permanently deleted, with your unsaved changes.', row.name) : t('“{0}” and everything in it will be permanently deleted.', row.name)
+      : edited ? t('“{0}” will be permanently deleted, with your unsaved changes.', row.name) : t('“{0}” will be permanently deleted.', row.name);
     const sure = await dialog.confirm({
-      title: row.isFolder ? 'Delete folder?' : 'Delete file?', message: lost, confirmLabel: 'Delete', danger: true,
+      title: row.isFolder ? t('Delete folder?') : t('Delete file?'), message: lost, confirmLabel: t('Delete'), danger: true,
     });
     return sure && deleting.run(row, full);
   }

@@ -3,6 +3,7 @@
 // file has another content by then.
 import type { FileSaved } from '../api/types';
 import { ApiError, request } from '../api/client';
+import { t } from '../i18n';
 import { bytes } from '../lib/format';
 import { reason } from '../ui/action';
 import { inWorkspace } from '../stores/openWorkspace';
@@ -44,7 +45,7 @@ export async function saveFile(folder: string, path: string, text: string, start
 /** Why a file could not be read or saved, with the sizes when it is too large. */
 export function whyNot(e: unknown): string {
   if (e instanceof ApiError && e.code === 'file_too_large') {
-    return `It is ${bytes(Number(e.details.size))}. The limit is ${bytes(Number(e.details.max))}.`;
+    return t('It is {0}. The limit is {1}.', bytes(Number(e.details.size)), bytes(Number(e.details.max)));
   }
   return reason(e);
 }

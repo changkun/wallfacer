@@ -2,6 +2,7 @@
 // What can be done with a page as a whole.
 import { computed } from 'vue';
 import type { PageFile } from '../api/types';
+import { t } from '../i18n';
 import { download } from '../lib/download';
 import { basename } from '../lib/paths';
 import { call } from '../stores/call';
@@ -20,9 +21,9 @@ const dialog = useDialogStore();
 
 const items = computed<MenuItem[]>(() => [
   ...(props.first ?? []),
-  { id: 'open', label: 'Open', icon: 'external', separated: !!props.first?.length },
-  { id: 'download', label: 'Download', icon: 'download' },
-  ...(pages.isKept(props.of) ? [{ id: 'delete', label: 'Delete', icon: 'trash', danger: true, separated: true, disabled: deleting.busy() } as const] : []),
+  { id: 'open', label: t('Open'), icon: 'external', separated: !!props.first?.length },
+  { id: 'download', label: t('Download'), icon: 'download' },
+  ...(pages.isKept(props.of) ? [{ id: 'delete', label: t('Delete'), icon: 'trash', danger: true, separated: true, disabled: deleting.busy() } as const] : []),
   ...(props.last ?? []),
 ]);
 
@@ -30,11 +31,11 @@ const deleting = useAction(async (page: PageFile) => {
   await call('DELETE /pages', { query: { path: page.path } });
   tabs.drop(pages.pathOf(page));
   await pages.list.reload();
-}, { failed: 'The page was not deleted.' });
+}, { failed: t('The page was not deleted.') });
 async function remove() {
   const page = props.of;
   const sure = await dialog.confirm({
-    title: 'Delete page?', message: `“${pages.nameOf(page)}” will be permanently deleted.`, confirmLabel: 'Delete', danger: true,
+    title: t('Delete page?'), message: t('“{0}” will be permanently deleted.', pages.nameOf(page)), confirmLabel: t('Delete'), danger: true,
   });
   if (sure) void deleting.run(page);
 }
@@ -51,5 +52,5 @@ function pick(id: string) {
 </script>
 
 <template>
-  <BarMenu :items="items" :label="`More for “${basename(of.path)}”`" @select="pick" />
+  <BarMenu :items="items" :label="t('More for “{0}”', basename(of.path))" @select="pick" />
 </template>

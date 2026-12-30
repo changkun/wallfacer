@@ -1,7 +1,7 @@
 // The comments on the file that is open in the editor.
 import { computed, ref, watch, type Ref } from 'vue';
 import { ownUnsent, useThreadStore, type Thread } from '../comments/threads';
-import { plural } from '../lib/format';
+import { tn } from '../i18n';
 import { within, withoutArchive } from '../lib/paths';
 import type { Sign } from './commentLines';
 import type { FileTab } from './editorTabs';
@@ -31,7 +31,7 @@ export function useCommentsHere(tab: Ref<FileTab | undefined>, asSaved: () => bo
     return lines;
   });
   const signs = computed(() => (asSaved() ? new Map<number, Sign>([...byLine.value].map(([line, on]) => [line, {
-    label: `Show ${plural(on.length, 'comment')} on line ${line}`, done: on.every((t) => t.state === 'resolved'),
+    label: tn(on.length, 'Show {0} comment on line {1}', 'Show {0} comments on line {1}', line), done: on.every((t) => t.state === 'resolved'),
   }])) : undefined));
 
   // --- What is open below the lines ---

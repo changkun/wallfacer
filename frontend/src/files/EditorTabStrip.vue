@@ -44,8 +44,8 @@ async function onKey(e: KeyboardEvent, id: string) {
         <span v-if="tabs.isDirty(tab.path)" class="editor-tab__said">, not saved</span>
       </button>
       <button
-        type="button" class="reach editor-tab__close" tabindex="-1" :aria-label="`Close ${tabs.labelFor(tab)}`"
-        :title="tabs.isDirty(tab.path) ? 'Close (not saved)' : 'Close'" @click="tabs.close(tab.path)"
+        type="button" class="reach editor-tab__close" tabindex="-1" :aria-label="t('Close {0}', tabs.labelFor(tab))"
+        :title="tabs.isDirty(tab.path) ? t('Close (not saved)') : t('Close')" @click="tabs.close(tab.path)"
       ><span class="editor-tab__dot" /><AppIcon name="close" :size="12" /></button>
     </div>
   </div>
