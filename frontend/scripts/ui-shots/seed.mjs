@@ -68,7 +68,7 @@ writeFileSync(join(config, '.env'), `ANTHROPIC_API_KEY=sk-demo-placeholder\nOPEN
 // What the person was told lately, which the Inbox lists.
 const told = [
   { title: 'The daily backup failed', text: 'Backup folder not found. Connect its disk, or choose another folder', path: '/settings?tab=backup', minutes: 26 * 60 },
-  { title: 'Team meeting', text: 'In 10 minutes, 14:00', path: '/schedule', minutes: 3 * 60 },
+  { title: 'Team meeting', text: 'In 10 minutes · Room 2', path: '/schedule', minutes: 3 * 60 },
   { title: 'Look at the release together', text: 'Brief failed. See the server log.', path: '/schedule', minutes: 48 },
 ];
 writeFileSync(join(config, 'notices.json'), JSON.stringify({ notices: told.map(({ minutes, ...n }, i) => ({ id: `told-${i}`, ...n, at: new Date(Date.now() - minutes * 60_000).toISOString() })) }));
