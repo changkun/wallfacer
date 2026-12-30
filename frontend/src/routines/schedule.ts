@@ -2,6 +2,7 @@
 // card on the board and the list of routines share it.
 import { useRouter } from 'vue-router';
 import type { Daily, Task } from '../api/types';
+import { t } from '../i18n';
 import { ago, capital, daily, every, instant, until } from '../lib/format';
 import { TASK_STATUS } from '../lib/labels';
 import { BOARD, taskLink } from '../lib/links';
@@ -31,11 +32,11 @@ export const timesText = (routine: Pick<Task, 'routine_interval_seconds' | 'rout
 
 /** idleBy names whose rule keeps routines from running by themselves, if any. */
 export function nextRun(routine: Pick<Task, 'routine_enabled' | 'routine_next_run'>, now: number, idleBy: string): string {
-  if (!routine.routine_enabled) return 'Paused';
-  if (idleBy) return `Manual only: ${idleBy} does not allow automatic runs`;
+  if (!routine.routine_enabled) return t('Paused');
+  if (idleBy) return t('Manual only: {0} does not allow automatic runs', idleBy);
   const at = instant(routine.routine_next_run);
-  if (Number.isNaN(at)) return 'Scheduling…';
-  return at > now ? `Next run ${until(at, now)}` : 'Running now';
+  if (Number.isNaN(at)) return t('Scheduling…');
+  return at > now ? t('Next run {0}', until(at, now)) : t('Running now');
 }
 
 /** When it runs, and when that is the next time, in one line. */
@@ -43,36 +44,36 @@ export const whenText = (routine: Parameters<typeof timesText>[0] & Parameters<t
 
 export function lastRun(routine: Pick<Task, 'routine_last_fired_at'>, now: number): string {
   const when = ago(routine.routine_last_fired_at, now);
-  return when ? `Last run ${when}` : 'Has not run yet';
+  return when ? t('Last run {0}', when) : t('Has not run yet');
 }
 
 /** The tasks that a routine has made. */
-export const runsOf = (tasks: readonly Task[], routine: Pick<Task, 'id'>) => tasks.filter((t) => t.tags?.includes(`spawned-by:${routine.id}`));
+export const runsOf = (tasks: readonly Task[], routine: Pick<Task, 'id'>) => tasks.filter((task) => task.tags?.includes(`spawned-by:${routine.id}`));
 
 /** What came of its last run: the task, and how it is with it in words. */
 export function broughtBy(tasks: readonly Task[], routine: Pick<Task, 'id'>): { task: Task; words: string } | undefined {
   const task = runsOf(tasks, routine).toSorted((a, b) => instant(b.created_at) - instant(a.created_at))[0];
   if (!task) return undefined;
   const nothing = task.unchanged && (task.status === 'waiting' || task.status === 'done');
-  return { task, words: nothing ? 'No changes' : `1 task, ${TASK_STATUS[task.status].label.toLowerCase()}` };
+  return { task, words: nothing ? t('No changes') : t('1 task, {0}', TASK_STATUS[task.status].label.toLowerCase()) };
 }
 
 export function useRoutineActions() {
   const key = (routine: Pick<Task, 'id'>) => routine.id;
   const setting = useAction(async (routine: Pick<Task, 'id'>, change: RoutineTimes | { enabled: boolean }) => {
     await call('PATCH /routines/{id}/schedule', { id: routine.id, body: change });
-  }, { failed: 'The routine was not changed.', key });
+  }, { failed: t('The routine was not changed.'), key });
   const router = useRouter();
   const tasks = useTaskStore();
   const running = useAction(async (routine: Pick<Task, 'id'>) => {
-    const before = new Set(runsOf(tasks.tasks, routine).map((t) => t.id));
+    const before = new Set(runsOf(tasks.tasks, routine).map((task) => task.id));
     await call('POST /routines/{id}/trigger', { id: routine.id });
     return before;
   }, {
-    failed: 'The routine was not started.', done: 'Routine started.', key,
+    failed: t('The routine was not started.'), done: t('Routine started.'), key,
     // The task is made after the answer, and comes with the stream of the tasks.
-    next: (before, routine) => ({ label: 'Open task', run: () => {
-      const task = runsOf(tasks.tasks, routine).find((t) => !before.has(t.id));
+    next: (before, routine) => ({ label: t('Open task'), run: () => {
+      const task = runsOf(tasks.tasks, routine).find(({ id }) => !before.has(id));
       void router.push(task ? taskLink(task.id) : BOARD);
     } }),
   });

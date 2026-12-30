@@ -2,6 +2,7 @@
 // When a routine runs: at a time of day, or again and again after some time.
 import { computed, ref } from 'vue';
 import type { Daily } from '../api/types';
+import { t } from '../i18n';
 import { zoneHere } from '../lib/days';
 import AppSegments from '../ui/AppSegments.vue';
 import DaysField from '../ui/DaysField.vue';
@@ -12,7 +13,7 @@ const daily = defineModel<Daily | null>('daily', { required: true });
 /** Minutes. */
 const every = defineModel<number | null>('every', { required: true });
 
-const WAYS = [{ value: 'daily', label: 'Daily' }, { value: 'every', label: 'Interval' }] as const;
+const WAYS = [{ value: 'daily', label: t('Daily') }, { value: 'every', label: t('Interval') }] as const;
 const last = ref<Daily>(daily.value ?? { at: '09:00', days: [], zone: zoneHere() });
 const way = computed({
   get: () => (daily.value ? 'daily' : 'every'),

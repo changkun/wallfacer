@@ -4,6 +4,7 @@
 // row is found among many and none moves when a routine runs or is switched off.
 import { computed, toRef } from 'vue';
 import type { Task } from '../api/types';
+import { t } from '../i18n';
 import { instant } from '../lib/format';
 import { useTaskStore } from '../stores/tasks';
 import { taskName } from '../task/dependencies';
@@ -15,13 +16,13 @@ import { useOwnWorkflow } from './workflow';
 const emit = defineEmits<{ open: [Task]; /** A new one that begins with a text. */ make: [prompt: string] }>();
 
 const EXAMPLES = [
-  'Review the repository for the three highest-impact improvements and create a task for each.',
-  'Check the dependencies for known vulnerabilities and update those that are affected.',
-  'Compare the documentation with the code and correct what does not match.',
+  t('Review the repository for the three highest-impact improvements and create a task for each.'),
+  t('Check the dependencies for known vulnerabilities and update those that are affected.'),
+  t('Compare the documentation with the code and correct what does not match.'),
 ];
 
 const tasks = useTaskStore();
-const routines = computed(() => tasks.tasks.filter((t) => t.kind === 'routine').sort((a, b) => taskName(a).localeCompare(taskName(b)) || instant(a.created_at) - instant(b.created_at)));
+const routines = computed(() => tasks.tasks.filter((task) => task.kind === 'routine').sort((a, b) => taskName(a).localeCompare(taskName(b)) || instant(a.created_at) - instant(b.created_at)));
 const list = {
   data: computed({ get: () => (tasks.loaded ? routines.value : undefined), set: () => {} }),
   error: toRef(tasks, 'error'),

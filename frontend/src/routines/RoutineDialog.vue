@@ -2,6 +2,7 @@
 // Changes a routine, with the form of a task. Mounted for one routine at a time.
 import { computed, ref } from 'vue';
 import type { Task } from '../api/types';
+import { t } from '../i18n';
 import { useProjectsStore } from '../projects/projects';
 import { useUnsaved } from '../settings/unsaved';
 import { problemOf } from '../task/taskForm';
@@ -31,12 +32,12 @@ const changed = computed(() => JSON.stringify(form.value) !== JSON.stringify(bef
 const problem = computed(() => problemOf(form.value.task) || fields.value?.problem || '');
 
 const rewriting = useAction((body: BodyOf<'PATCH /routines/{id}'>) => call('PATCH /routines/{id}', { id: props.routine.id, body }), {
-  failed: 'The routine was not changed.', inline: true,
+  failed: t('The routine was not changed.'), inline: true,
 });
 const timing = useAction((times: RoutineTimes) => call('PATCH /routines/{id}/schedule', { id: props.routine.id, body: times }), {
-  failed: 'The schedule was not changed.', inline: true,
+  failed: t('The schedule was not changed.'), inline: true,
 });
-const moving = useAction((to: string) => projects.take(to, { tasks: [props.routine.id] }), { failed: 'The routine was not moved.', inline: true });
+const moving = useAction((to: string) => projects.take(to, { tasks: [props.routine.id] }), { failed: t('The routine was not moved.'), inline: true });
 const steps = [rewriting, timing, moving];
 const busy = computed(() => steps.some((s) => s.busy()));
 const error = computed(() => steps.map((s) => s.error.value).find(Boolean));
@@ -51,7 +52,7 @@ async function save() {
   if (problem.value || busy.value) return;
   if (await change()) emit('close');
 }
-const lost = 'Your changes to this routine will be lost.';
+const lost = t('Your changes to this routine will be lost.');
 useUnsaved(() => changed.value, lost);
 const mayLeave = () => !changed.value || dialog.discard(lost);
 </script>
@@ -64,7 +65,7 @@ const mayLeave = () => !changed.value || dialog.discard(lost);
     <TaskForm ref="fields" v-model="form.task" routine :task-id="routine.id" @submit="save">
       <template #title><TitleField v-model="form.title" label="Name" @keydown.enter="save" /></template>
       <template #error><p class="sheet-error" role="alert">{{ error }}</p></template>
-      <template #send><SubmitButton :problem="problem" :disabled="busy || !changed" @click="save">{{ busy ? 'Saving…' : 'Save' }}</SubmitButton></template>
+      <template #send><SubmitButton :problem="problem" :disabled="busy || !changed" @click="save">{{ busy ? t('Saving…') : t('Save') }}</SubmitButton></template>
       <TaskRuns class="routine-dialog__runs" :runs="runsOf(tasks.tasks, routine)" :first="5" title="Runs" />
     </TaskForm>
   </AppDialog>

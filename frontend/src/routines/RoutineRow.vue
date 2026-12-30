@@ -4,6 +4,7 @@
 // not to be expected of its switch. A press anywhere else on the row opens it.
 import { computed } from 'vue';
 import type { Task } from '../api/types';
+import { t } from '../i18n';
 import { dateTime } from '../lib/format';
 import { useNow } from '../lib/useNow';
 import { TASK_STATUS } from '../lib/labels';
@@ -36,7 +37,7 @@ const name = computed(() => taskName(props.routine));
 const last = computed(() => broughtBy(tasks.tasks, props.routine));
 const idleBy = computed(() => rules.against('autoimplement'));
 const next = computed(() => [whenText(props.routine, now.value, idleBy.value), dateTime(props.routine.routine_next_run, now.value)].filter(Boolean).join('\n'));
-const when = computed(() => (idleBy.value && props.routine.routine_enabled ? `${timesText(props.routine)} · Manual only` : timesText(props.routine)));
+const when = computed(() => (idleBy.value && props.routine.routine_enabled ? `${timesText(props.routine)} · ${t('Manual only')}` : timesText(props.routine)));
 const belongs = computed(() => [props.workflow, projects.nameOf(props.routine.project)].filter(Boolean).join(' · '));
 const busy = computed(() => schedule.busy(props.routine) || actions.busy(props.routine));
 
@@ -56,8 +57,8 @@ const menu = computed(() => actions.menu(props.routine, ['run-now', 'delete']));
         <template v-else>{{ lastRun(routine, now) }}</template>
       </span>
     </div>
-    <AppSwitch :on="!!routine.routine_enabled" :label="`Runs “${name}” on schedule`" hide-label :busy="busy" @change="schedule.schedule(routine, { enabled: $event })" />
-    <AppMenu :items="menu" :label="`More for “${name}”`" button-class="icon-btn sm" :disabled="busy" @select="actions.run(routine, $event)" />
+    <AppSwitch :on="!!routine.routine_enabled" :label="t('Runs “{0}” on schedule', name)" hide-label :busy="busy" @change="schedule.schedule(routine, { enabled: $event })" />
+    <AppMenu :items="menu" :label="t('More for “{0}”', name)" button-class="icon-btn sm" :disabled="busy" @select="actions.run(routine, $event)" />
   </li>
 </template>
 
