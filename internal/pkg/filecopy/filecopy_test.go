@@ -4,6 +4,7 @@
 package filecopy_test
 
 import (
+	"errors"
 	"io/fs"
 	"os"
 	"path/filepath"
@@ -93,5 +94,19 @@ func TestFile(t *testing.T) {
 	has(t, dst, "it", 0o640)
 	if err := filecopy.File(src, filepath.Join(dir, "none", "dst"), 0o600); err == nil {
 		t.Error("a file was copied into a folder that is not there")
+	}
+}
+
+// A part that cannot be read is not left out in silence.
+func TestFolder_WithAPartThatCannotBeRead(t *testing.T) {
+	if runtime.GOOS == "windows" || os.Getuid() == 0 {
+		t.Skip("every folder can be read here")
+	}
+	src := t.TempDir()
+	closed := filepath.Join(src, "closed")
+	must(t, os.Mkdir(closed, 0o000))
+	t.Cleanup(func() { _ = os.Chmod(closed, 0o700) }) //nolint:gosec // it is removed next
+	if err := filecopy.Folder(src, filepath.Join(t.TempDir(), "copy")); !errors.Is(err, fs.ErrPermission) {
+		t.Errorf("the copy ended with %v", err)
 	}
 }
