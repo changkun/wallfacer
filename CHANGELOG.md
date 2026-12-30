@@ -609,6 +609,9 @@ before you merge it.
 
 - **`wallfacer web` with an unknown word is an error.** It started a server before.
 
+- **A sign-in service has to send an ID token.** That of latere.ai does. One of your own in `AUTH_URL`
+  that sends only an access token no longer works.
+
 ### Windows
 
 - **Reviews work on Windows**, a debate too. They could not be switched on there.
@@ -679,6 +682,9 @@ before you merge it.
 
 - **`__init__` keeps its underscores** in tasks, answers and messages. It was shown in bold as
   "init" before.
+
+- **You stay signed in when the sign-in service does not answer for a while.** You were signed out
+  before.
 
 - **All comments of a team arrive.** Some were lost before.
 
