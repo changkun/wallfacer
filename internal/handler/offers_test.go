@@ -22,7 +22,7 @@ func TestOffers(t *testing.T) {
 		o := &offers{ask: func(_ context.Context, address, key string) ([]string, error) {
 			n := asked.Add(1)
 			time.Sleep(takes)
-			return []string{address + key, string('0' + rune(n))}, fails
+			return []string{address + key, string('0' + n)}, fails
 		}}
 		check := func(when string, access accountAccess, questions int32, want ...string) {
 			t.Helper()

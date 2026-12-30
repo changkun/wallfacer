@@ -68,5 +68,5 @@ func (h *Handler) SetVersion(version string) { h.version = version }
 
 // GetConfig returns the settings of the server.
 func (h *Handler) GetConfig(w http.ResponseWriter, _ *http.Request) {
-	reply.JSON(w, http.StatusOK, h.serverSettings())
+	reply.JSON(w, http.StatusOK, h.serverSettings()) //nolint:contextcheck // the question which models there are outlives the request
 }
