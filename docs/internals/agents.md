@@ -167,4 +167,4 @@ The library tells what the agent does. `internal/inprocess` writes each of these
 
 ### The border to the library
 
-`internal/inprocess` is the only package that runs Topos. It has types of its own for results and events, so the rest of the code does not depend on the library. `internal/adversarial` is the only one that uses its debate engine, for a [debate](hooks.md#how-a-review-runs). `internal/inprocess/boundary_test.go` fails when another package imports an inner part of the library.
+`internal/inprocess` is the only package that runs Topos. It has types of its own for results and events, so the rest of the code does not depend on the library. `internal/inprocess/boundary_test.go` fails when any package imports an inner part of the library.

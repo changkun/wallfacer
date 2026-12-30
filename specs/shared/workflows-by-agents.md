@@ -179,7 +179,7 @@ sentence:
 | `cancel` with a part that is done | "import" is done and cannot be cancelled. |
 | A name in `parts` and in `cancel` | "import" is in "parts" and in "cancel". |
 | Another `size` | The "size" of "import" can only be "small", or "" for the model of the task. |
-| Another `review`, or one that this computer cannot do | The "review" of "import" can be "one", "consensus" or "debate". / "debate" does not work on Windows. |
+| Another `review` | The "review" of "import" can be "one", "consensus" or "debate". |
 | `review` on a part that reads | "old-files" changes nothing, so it has no "review". |
 | An unknown `agent` | "import" has the agent "writer". There are: "implement", "reviewer". |
 | An agent that only reads, for a part that changes files | "import" changes files, and the agent "reviewer" only reads. |

@@ -242,7 +242,7 @@ git show <commit>^:<path>
 **Open.** Wallfacer uses Topos v0.7.0. The rebuilt library was read at v0.10.1 on 2026-10-02; check each point again.
 
 - It gives sessions that survive a restart, a change of model within a session, tokens and cost of each request, approvals, a tool to fetch web pages, and the same events locally and hosted.
-- It has to happen all at once. The agent inside the server (`internal/inprocess`) and the debate of the review (`internal/adversarial`) use the old interface, and a build holds only one version.
+- Only the agent inside the server (`internal/inprocess`) uses the old interface.
 - There is no package for embedding. Wallfacer has to put together the session store, the model connection, the tools and the runner.
 - Its checkpoints commit each turn to private refs in the user's repository. Keep them off until something reads them.
 - It has about one release a day and promises no stability. Only one package may import it, and each new version is a reviewed change.

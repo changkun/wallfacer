@@ -122,7 +122,7 @@ Other agents can review the work before it is merged. Under **Review**, choose w
 | **Off** | Nobody reviews the work. This is the setting at first. |
 | **One** | An agent that did not write the change looks at it. |
 | **Consensus** | Several reviewers look at it at the same time, and none knows of the others. More than half have to pass it, or all of them with **Unanimous**. |
-| **Debate** | A reviewer names problems, the agent that did the work answers, and the reviewer looks at them again. It is not available on Windows. |
+| **Debate** | A reviewer names problems, the agent that did the work answers, and the reviewer looks at them again. |
 
 A reviewer gets the task, its requirements and the changes, and can read the project and run commands. What it changes is not kept. It passes the work when every requirement is met and it has found no problem.
 

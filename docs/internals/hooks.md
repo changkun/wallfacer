@@ -95,15 +95,31 @@ Other agents judge the work, and neither what starts them nor what follows knows
 |---|---|---|
 | `one` | `review.ByVote` | The one reviewer |
 | `consensus` | `review.ByVote` | More than half of the reviewers, or all with `Hook.All` |
-| `debate` | `adversarial.Debate` | No fault stands after the rounds. It does not run on Windows (`Supported`) |
+| `debate` | `adversarial.Debate` | No fault stands after the rounds |
 
 **A vote is read from JSON** (`review.read`), with the last line `PASS` or `FAIL` for an answer that has none. Whoever names a fault or a requirement that is not met has not passed the work, whatever it says besides. A text of an agent becomes one plain sentence (`review.Sentence`), because it is shown as one.
 
 **Silence is no vote.** A reviewer without an answer never counts for the work. When the vote would have been decided with it, the run is `impossible` and no agent hears of it.
 
-**A debate** is run by the engine of Topos in a folder that is removed at its end. Each reviewer in turn names faults, the agent that did the work answers, and the reviewer looks again, `Rounds` times. The author answers in a copy of its session, if its harness can copy one, on the model that it worked with, and without the tools that write. Any other harness is told the task, how to see the change and what was said. A fault that the author admits stands, because nobody has put it right. `answerForm` has the form of its answers, from which `debate.verdict` knows what became of each fault.
+**A debate** is one exchange after the other, each between a reviewer and the agent that did the work (`exchange` in `debate.go`). The reviewer names faults, the author answers, and the reviewer decides about each of them, `Rounds` times. A reviewer that finds nothing, or has withdrawn everything, is not asked again. No reviewer hears of the others. All of it is kept in memory. The author answers in a copy of its session, if its harness can copy one, on the model that it worked with, and without the tools that write. Any other harness is told the task, how to see the change and what was said. A fault that the author admits stands, because nobody has put it right.
 
-**No review ends because of what it uses.** The engine could stop at a number of tokens (`CostCap`), and gets none. Nobody gets the change as text either, in no method: `sayChanges` names the commands that show it, because a long one would be cut and its end overlooked.
+Both sides write lines that begin with a word (`form.go`), which a model gets right more easily than JSON with commands and quotes in it:
+
+| Who | Line | What it means |
+|---|---|---|
+| Reviewer | `FAULT:` with a sentence, then `WHERE:` with file and line, and `SHOWN:` with how it is seen | A new fault. The names `F1`, `F2` and so on are given by the server |
+| Reviewer | `NO FAULTS` | It has found nothing |
+| Reviewer, later | `KEEP F1:` with the sentence for the person | The fault stands |
+| Reviewer, later | `WITHDRAW F1:` with the reason | The fault is gone |
+| Author | `REBUT F1:` with the reason, `AGREE F1:` with what has to change | The fault is `disputed` or `agreed` |
+
+**In doubt, a fault stands.** Marks of Markdown, a code fence and text around these lines do not matter, and a fault counts without its place and without how it is seen. But only the reviewer that has named a fault can take it back, by its name. One that it leaves out stands, and so does one that it keeps and withdraws in the same answer. `NO FAULTS` has to be the first or the last line, because between others it can be a quote.
+
+**An answer that cannot be read is asked for once more**, with what was wrong and with the answer itself (`ask.For`). When that fails too, the vote is `impossible` with a sentence for the person, also when faults were named before: they are listed, but nobody has decided about them. The other reviewers are asked all the same, since a fault that one of them names can be put right.
+
+**What others have written is data.** In the prompts (`prompts.go`) the task and what both sides have said stand between two lines with a mark that is new each time (`ask.Mark`), so a text that looks like a decision is none.
+
+**No review ends because of what it uses.** There is no limit of tokens. Nobody gets the change as text either, in no method: `sayChanges` names the commands that show it, because a long one would be cut and its end overlooked.
 
 **Each reviewer has a turn of the task**, so its steps, its cost (`SandboxActivityReview`) and *Stop* are those of any agent, and the reviewers take places among the agents that may work at once. They begin without the conversation of the agent that did the work, and may only read. What one of them changes all the same is undone (`asItWas.putBack`).
 

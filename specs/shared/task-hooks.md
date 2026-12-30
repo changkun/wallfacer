@@ -229,7 +229,7 @@ another one when a person presses *Review* on a task:
 |---|---|---|---|
 | **One reviewer** (the usual one) | An agent that did not write the change looks at it once | it says PASS | model |
 | **Consensus** | Several look at the same time. None knows of the others, and each has another provider as far as accounts are connected | more than half say PASS, or all, if that is set | number (3), majority or all, models |
-| **Debate** | Critics look for faults and the implementing agent answers, in rounds, until nothing is left open. Not on Windows | no fault is left open | critics, most rounds |
+| **Debate** | Reviewers name faults, one reviewer after the other. The implementing agent answers, and the reviewer keeps or withdraws each fault, in rounds, until nothing is left open | no fault is left open | reviewers with their models, most rounds |
 
 A method is one function from the work to a verdict: PASS or FAIL, each requirement with whether it is met, the faults
 with file and line, and the vote of every reviewer. What starts a review, what follows from its verdict, how it is
