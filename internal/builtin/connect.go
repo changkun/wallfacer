@@ -15,6 +15,7 @@ import (
 	"strings"
 	"time"
 
+	"latere.ai/x/pkg/otel"
 	"latere.ai/x/topos/models"
 	"latere.ai/x/topos/models/dialect"
 
@@ -54,7 +55,7 @@ func connect(ctx context.Context, name string, environ []string) (connection, er
 	}
 	ctx, end := context.WithTimeout(ctx, asks)
 	defer end()
-	client, base := &http.Client{}, baseOf(cmp.Or(valueOf(environ, door.Address), door.Usual))
+	client, base := otel.HTTPClient(), baseOf(cmp.Or(valueOf(environ, door.Address), door.Usual))
 	var doors models.Doors
 	if base != baseOf(door.Usual) || door.Many {
 		var err error
@@ -120,7 +121,7 @@ func baseOf(address string) string {
 func Offered(ctx context.Context, address, key string) ([]string, error) {
 	ctx, end := context.WithTimeout(ctx, asks)
 	defer end()
-	client, base := &http.Client{}, baseOf(address)
+	client, base := otel.HTTPClient(), baseOf(address)
 	doors, err := dialect.Discover(ctx, client, base)
 	if err != nil {
 		return nil, err
