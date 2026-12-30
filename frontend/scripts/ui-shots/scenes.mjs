@@ -59,7 +59,13 @@ async function foldInPlace(page) {
     const { x, y, width } = el.getBoundingClientRect();
     return { name: el.closest('a, button').textContent.trim(), at: `${Math.round(x + width / 2)}, ${Math.round(y)}` };
   }));
-  const before = await marks();
+  // The page may still be coming up.
+  let before = await marks();
+  for (let last; JSON.stringify(last) !== JSON.stringify(before);) {
+    last = before;
+    await page.waitForTimeout(100);
+    before = await marks();
+  }
   await press('Collapse navigation')(page);
   await button(page, 'Expand navigation').waitFor();
   const now = await marks();
@@ -176,6 +182,30 @@ const answers = (address, what) => (page) => page.route(address, async (route) =
   const answer = await route.fetch();
   await route.fulfill({ response: answer, json: { ...await answer.json(), ...what } });
 });
+
+/** There are more chats that belong to no project than the sidebar lists. In one the agent answers. */
+const manyChats = async (page) => {
+  const names = ['Why the build of the docs takes four minutes on the small computer', 'Names of the commands', 'A page for the week', 'Export for invoices', 'Tests that fail at night', 'What the first release needs'];
+  await page.route('**/agent/sessions?*', async (route) => {
+    const answer = await route.fetch();
+    const list = await answer.json();
+    const [first] = list.threads;
+    const others = names.map((name, i) => ({ ...first, id: `${CHAT.polling.slice(0, -1)}${i + 2}`, name, updated: new Date(Date.now() - (i + 1) * 5 * 60_000).toISOString() }));
+    await route.fulfill({ response: answer, json: { ...list, threads: [...list.threads, ...others], busy_thread_id: others[1].id } });
+  });
+};
+/** A task that was made in a chat waits for the person. */
+const fromChat = (page) => changed({ [TASK.csv]: () => ({ from_chat: { chat: CHAT.polling } }) })(page);
+/** Scrolls the sidebar to its end and folds it there. */
+const foldAtEnd = async (page) => {
+  await page.locator('.rail-nav').evaluate((nav) => { nav.scrollTop = nav.scrollHeight; });
+  await foldInPlace(page);
+};
+/** Begins a chat, in which one can write at once. */
+const newChat = async (page) => {
+  await press('New chat')(page);
+  await page.locator('.composer [role="textbox"]:focus, .composer textarea:focus').waitFor();
+};
 
 /** Two chats are in the archive. */
 const archived = async (page) => {
@@ -950,6 +980,12 @@ export const SCENES = {
   'plan-comments-resolved': { at: `/plan?spec=${SPEC}`, before: withComments, open: showsResolved },
   // A phone begins with it.
   'chat-new': { at: `${chat()}?view=history`, open: press('New chat') },
+  'chat-begun': { at: '/schedule', open: newChat, wide: true },
+  'chat-begun-in-project': { at: `/projects/${WEB}`, before: inProjects(), open: newChat, wide: true },
+  'chats-many': { at: chat(CHAT.polling), before: steps(manyChats, fromChat), wide: true },
+  'chats-menu': { at: '/schedule', before: steps(inProjects(), manyChats), open: rowMenu('Export for invoices'), wide: true },
+  'chats-rename': { at: '/schedule', before: manyChats, open: steps(rowMenu('Names of the commands'), item('Rename')), wide: true },
+  'chats-folded': { at: '/schedule', before: steps(inProjects(), manyChats), open: foldAtEnd, wide: true },
   'chat-steps': { at: chat(CHAT.polling), open: (page) => page.locator('summary').first().click() },
   'chat-tasks': { at: chat(CHAT.next), open: (page) => page.getByText('Refuse an entry that ends').click() },
   'chat-failed': { at: chat(CHAT.failed) },
@@ -1208,6 +1244,10 @@ export const SCENES = {
   },
   account: { at: '/board', open: press(/^Settings and docs/), wide: true },
   folded: { at: '/board', open: foldInPlace, wide: true },
+  // From one page to another by a key: the arrow leads back, in the bar where no open sidebar has it.
+  earlier: { at: '/settings?tab=about', open: keys('p', 'p') },
+  'earlier-folded': { at: '/settings?tab=about', open: steps(keys('p', 'p'), foldInPlace), wide: true },
+  'earlier-list': { at: '/board', open: steps(keys('ControlOrMeta+,'), foldInPlace), wide: true },
   navigation: { at: '/board', open: press('More'), narrow: true },
   // The bar at the foot gives way to the terminal, and the sheet has its pages then.
   'navigation-alone': { at: '/board', open: steps(tool('Terminal'), press('Navigation')), settle: 800, foreign: '.xterm', narrow: true },
