@@ -47,8 +47,8 @@ func (b *Board) StreamTasks(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	// Before the tasks are read, so that no change falls in between.
-	subscription, changes := b.store.Subscribe()
-	defer b.store.Unsubscribe(subscription)
+	changes, stop := b.store.Subscribe()
+	defer stop()
 	changed, stopChanged := b.boards.changed.Watch()
 	defer stopChanged()
 	set, stopSettings := b.boards.settings.Watch()

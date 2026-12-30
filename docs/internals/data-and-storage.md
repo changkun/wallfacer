@@ -181,7 +181,7 @@ A disk that has no locks is no reason not to start: the log then warns, and noth
 
 ### Telling Others About a Change
 
-After each change the store publishes a `TaskDelta`: the whole task, or its ID when it was deleted. Every delta has a number that is one higher than the last. The hub comes from the shared package `latere.ai/x/pkg/pubsub`.
+After each change the store publishes a `TaskDelta`: the whole task, or its ID when it was deleted. Every delta has a number that is one higher than the last. The hub comes from the shared package `latere.ai/x/pkg/pubsub`. Everybody who hears of a change gets the same copy of the task, so nobody writes to it.
 
 - A reader that was away for a short time asks for all changes since a number. The hub keeps the last 512. When the number is older than that, the reader must fetch all tasks again.
 - A subscriber has room for 256 waiting changes. When it falls further behind, its channel is closed, so it knows that it missed something and can start again.

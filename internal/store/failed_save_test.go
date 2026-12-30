@@ -176,8 +176,8 @@ func TestFailedSaveLeavesTheTaskAsItWas(t *testing.T) {
 				t.Fatal(err)
 			}
 			before := look(ctx, t, s, task.ID)
-			sub, deltas := s.Subscribe()
-			defer s.Unsubscribe(sub)
+			deltas, stop := s.Subscribe()
+			defer stop()
 
 			disk.full.Store(true)
 			if err := u.update(s, task.ID); !errors.Is(err, errDiskFull) {

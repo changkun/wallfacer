@@ -3,7 +3,11 @@
 
 package store
 
-import "latere.ai/x/pkg/pubsub"
+import (
+	"sync"
+
+	"latere.ai/x/pkg/pubsub"
+)
 
 // TaskDelta carries the payload for a single task change notification.
 // Deleted is true when the task was removed; Task then holds its ID and its owner.
@@ -13,21 +17,20 @@ type TaskDelta struct {
 	Deleted bool
 }
 
-// Subscribe registers a channel that receives a SequencedDelta whenever task
-// state changes. The caller must call Unsubscribe with the returned ID when done.
-func (s *Store) Subscribe() (int, <-chan pubsub.Sequenced[TaskDelta]) {
-	return s.hub.Subscribe()
+// Subscribe returns a channel with every change of a task from now on, until stop is called. It is
+// closed when whoever reads it is too slow for the changes. A task in it is shared with everybody
+// who hears of the change, so nobody writes to it.
+func (s *Store) Subscribe() (changes <-chan pubsub.Sequenced[TaskDelta], stop func()) {
+	id, changes := s.hub.Subscribe()
+	s.subscribers.Add(1)
+	return changes, sync.OnceFunc(func() {
+		s.hub.Unsubscribe(id)
+		s.subscribers.Add(-1)
+	})
 }
 
-// SubscriberCount returns the number of currently active SSE subscribers.
-func (s *Store) SubscriberCount() int {
-	return s.hub.SubscriberCount()
-}
-
-// Unsubscribe removes the subscriber and drains any buffered deltas.
-func (s *Store) Unsubscribe(id int) {
-	s.hub.Unsubscribe(id)
-}
+// Subscribers returns how many there are.
+func (s *Store) Subscribers() int { return int(s.subscribers.Load()) }
 
 // Watch returns a channel that says when a task has changed. The caller calls stop when done.
 func (s *Store) Watch() (changed <-chan struct{}, stop func()) { return s.changed.Watch() }
@@ -52,7 +55,7 @@ func (s *Store) notify(task *Task, deleted bool) {
 
 // DeltasSince returns all buffered SequencedDeltas with Seq > seq.
 // The second return value is true when the requested seq predates the oldest
-// entry in the replay buffer (gap-too-old).
+// entry in the replay buffer (gap-too-old). Nobody writes to the tasks, as with [Store.Subscribe].
 func (s *Store) DeltasSince(seq int64) ([]pubsub.Sequenced[TaskDelta], bool) {
 	return s.hub.Since(seq)
 }
@@ -65,15 +68,4 @@ func (s *Store) OpenID() string { return s.openID }
 func copyTask(t *Task) *Task {
 	cp := deepCloneTask(t)
 	return &cp
-}
-
-// cloneTaskDelta deep-copies a TaskDelta for the pub/sub hub's replay buffer
-// and subscriber fan-out. Without this, a subscriber mutating the received
-// Task pointer would corrupt the replay buffer and other subscribers' views.
-func cloneTaskDelta(td TaskDelta) TaskDelta {
-	clone := td
-	if td.Task != nil {
-		clone.Task = copyTask(td.Task)
-	}
-	return clone
 }

@@ -1130,8 +1130,8 @@ func TestCreateTask_EmitsOnlyOneDelta(t *testing.T) {
 	h := newTestHandler(t)
 	h.runner = creationOnlyRunner{h.runner}
 
-	subID, deltaCh := h.store.Subscribe()
-	defer h.store.Unsubscribe(subID)
+	deltaCh, stop := h.store.Subscribe()
+	defer stop()
 
 	futureTime := time.Now().Add(2 * time.Hour)
 	body, _ := json.Marshal(map[string]any{
@@ -1172,8 +1172,8 @@ func TestBatchCreateTasks_EmitsOneDeltaPerTask(t *testing.T) {
 	h := newTestHandler(t)
 	h.runner = creationOnlyRunner{h.runner}
 
-	subID, deltaCh := h.store.Subscribe()
-	defer h.store.Unsubscribe(subID)
+	deltaCh, stop := h.store.Subscribe()
+	defer stop()
 
 	body := `{"tasks":[
 		{"ref":"X","prompt":"task X"},

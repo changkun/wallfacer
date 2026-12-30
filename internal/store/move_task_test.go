@@ -61,8 +61,8 @@ func TestMoveTask_AllPlacesOrNone(t *testing.T) {
 		return s
 	}
 
-	sub, deltas := s.Subscribe()
-	defer s.Unsubscribe(sub)
+	deltas, stop := s.Subscribe()
+	defer stop()
 	disk.after = 2
 	if err := s.MoveTask(ctx, last, nil); !errors.Is(err, errDiskFull) {
 		t.Fatalf("moving = %v, want the reason it failed", err)

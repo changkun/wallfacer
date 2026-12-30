@@ -29,7 +29,7 @@ func registerMetrics(reg *metrics.Registry, wsMgr *workspace.Manager, r *runner.
 		single(func() float64 {
 			n := 0
 			for _, open := range wsMgr.Opened() {
-				n += open.Store.SubscriberCount()
+				n += open.Store.Subscribers()
 			}
 			return float64(n)
 		}))

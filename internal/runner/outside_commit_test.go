@@ -363,8 +363,8 @@ func TestEdge_ASyncThatFailsSaysWhyFirst(t *testing.T) {
 	commit(t, wt, "work.txt", "edit")
 	commit(t, repo, "other.txt", "meanwhile")
 	refuseCommits(t, wt)
-	id, changes := b.store.Subscribe()
-	defer b.store.Unsubscribe(id)
+	changes, stop := b.store.Subscribe()
+	defer stop()
 	b.SyncWorktrees(task.ID, store.TaskStatusWaiting)
 	for {
 		select {

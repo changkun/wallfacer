@@ -75,7 +75,8 @@ type Store struct {
 
 	// hub is the generic pub/sub hub for task change notifications.
 	// Every mutation that persists a task also calls hub.Publish via notify().
-	hub *pubsub.Hub[TaskDelta]
+	hub         *pubsub.Hub[TaskDelta]
+	subscribers atomic.Int64
 	// comments tells that a thread on a file of the workspace has changed.
 	comments bell.Bell
 	// changed tells after each change of a task.
@@ -127,7 +128,7 @@ func NewStore(backend StorageBackend) (*Store, error) {
 		eventsLoaded:       make(map[uuid.UUID]bool),
 		tasksByStatus:      make(map[TaskStatus]map[uuid.UUID]struct{}),
 		searchIndex:        make(map[uuid.UUID]indexedTaskText),
-		hub:                pubsub.NewHub[TaskDelta](pubsub.WithClone(cloneTaskDelta)),
+		hub:                pubsub.NewHub[TaskDelta](),
 		retryHistoryLimit:  envutil.Int("WALLFACER_RETRY_HISTORY_LIMIT", constants.DefaultRetryHistoryLimit),
 		promptHistoryLimit: envutil.Int("WALLFACER_PROMPT_HISTORY_LIMIT", constants.DefaultPromptHistoryLimit),
 		maxTurnOutputBytes: envutil.Int("WALLFACER_MAX_TURN_OUTPUT_BYTES", constants.DefaultMaxTurnOutputBytes),

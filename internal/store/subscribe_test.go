@@ -5,6 +5,7 @@
 package store
 
 import (
+	"slices"
 	"testing"
 	"time"
 
@@ -37,8 +38,8 @@ func TestSubscribe_DeleteSendsDeletedDelta(t *testing.T) {
 	s := newTestStore(t)
 	task, _ := s.CreateTaskWithOptions(bg(), TaskCreateOptions{Prompt: "p"})
 
-	id, ch := s.Subscribe()
-	defer s.Unsubscribe(id)
+	ch, stop := s.Subscribe()
+	defer stop()
 
 	_ = s.DeleteTask(bg(), task.ID, "")
 
@@ -57,8 +58,8 @@ func TestSubscribe_DeleteSendsDeletedDelta(t *testing.T) {
 
 func TestUnsubscribe_StopsNotifications(t *testing.T) {
 	s := newTestStore(t)
-	id, ch := s.Subscribe()
-	s.Unsubscribe(id)
+	ch, stop := s.Subscribe()
+	stop()
 
 	_, _ = s.CreateTaskWithOptions(bg(), TaskCreateOptions{Prompt: "p"})
 
@@ -71,7 +72,8 @@ func TestUnsubscribe_StopsNotifications(t *testing.T) {
 
 func TestNotify_DeltaContainsCorrectTask(t *testing.T) {
 	s := newTestStore(t)
-	_, ch := s.Subscribe()
+	ch, stop := s.Subscribe()
+	defer stop()
 
 	task, _ := s.CreateTaskWithOptions(bg(), TaskCreateOptions{Prompt: "hello"})
 
@@ -94,7 +96,7 @@ func TestNotify_DeltaContainsCorrectTask(t *testing.T) {
 	}
 }
 
-func TestSubscribe_DeltaPayloadIsIsolatedFromStoreAndReplay(t *testing.T) {
+func TestSubscribe_DeltaPayloadIsIsolatedFromStore(t *testing.T) {
 	s := newTestStore(t)
 	task, _ := s.CreateTaskWithOptions(bg(), TaskCreateOptions{Prompt: "hello"})
 
@@ -102,8 +104,8 @@ func TestSubscribe_DeltaPayloadIsIsolatedFromStoreAndReplay(t *testing.T) {
 	want := setTaskCloneFixture(t, s.tasks[task.ID])
 	s.mu.Unlock()
 
-	id, ch := s.Subscribe()
-	defer s.Unsubscribe(id)
+	ch, stop := s.Subscribe()
+	defer stop()
 
 	s.mu.RLock()
 	s.notify(s.tasks[task.ID], false)
@@ -119,14 +121,6 @@ func TestSubscribe_DeltaPayloadIsIsolatedFromStoreAndReplay(t *testing.T) {
 		t.Fatal("expected task payload in first delta")
 	}
 
-	mutateTaskCloneForIsolation(first.Value.Task)
-
-	got, err := s.GetTask(bg(), task.ID)
-	if err != nil {
-		t.Fatalf("GetTask after delta mutation: %v", err)
-	}
-	assertTaskMatchesSnapshot(t, got, want)
-
 	replayed, tooOld := s.DeltasSince(first.Seq - 1)
 	if tooOld {
 		t.Fatal("unexpected replay gap")
@@ -135,6 +129,15 @@ func TestSubscribe_DeltaPayloadIsIsolatedFromStoreAndReplay(t *testing.T) {
 		t.Fatalf("expected 1 replayed delta, got %d", len(replayed))
 	}
 	assertTaskMatchesSnapshot(t, replayed[0].Value.Task, want)
+
+	// It is no part of the store, whatever becomes of it.
+	mutateTaskCloneForIsolation(first.Value.Task)
+
+	got, err := s.GetTask(bg(), task.ID)
+	if err != nil {
+		t.Fatalf("GetTask after delta mutation: %v", err)
+	}
+	assertTaskMatchesSnapshot(t, got, want)
 
 	if err := s.UpdateTaskStatus(bg(), task.ID, TaskStatusInProgress); err != nil {
 		t.Fatalf("UpdateTaskStatus: %v", err)
@@ -203,7 +206,7 @@ func TestDeltasSince_ReturnsMissedDeltas(t *testing.T) {
 
 func TestNotify_OverflowClosesChannel(t *testing.T) {
 	s := newTestStore(t)
-	_, ch := s.Subscribe()
+	ch, stop := s.Subscribe()
 	dummy := &Task{}
 
 	const total = 257
@@ -233,12 +236,10 @@ func TestNotify_OverflowClosesChannel(t *testing.T) {
 		}
 	}
 
-	if count := s.SubscriberCount(); count != 0 {
-		t.Errorf("expected SubscriberCount=0 after eviction, got %d", count)
-	}
+	stop()
 
-	id2, ch2 := s.Subscribe()
-	defer s.Unsubscribe(id2)
+	ch2, stop := s.Subscribe()
+	defer stop()
 	s.notify(dummy, false)
 	select {
 	case sd, ok := <-ch2:
@@ -275,29 +276,52 @@ func TestListTasksAndSeq_ConsistentView(t *testing.T) {
 	}
 }
 
-func TestStore_SubscriberCount(t *testing.T) {
+// Whoever was too slow for the changes stops as everybody does, and maybe more than once.
+func TestStore_Subscribers(t *testing.T) {
 	s := newTestStore(t)
-	if n := s.SubscriberCount(); n != 0 {
-		t.Errorf("initial SubscriberCount = %d, want 0", n)
+	want := func(n int) {
+		t.Helper()
+		if got := s.Subscribers(); got != n {
+			t.Errorf("%d subscribers, want %d", got, n)
+		}
 	}
-
-	id1, _ := s.Subscribe()
-	if n := s.SubscriberCount(); n != 1 {
-		t.Errorf("after first subscribe, SubscriberCount = %d, want 1", n)
+	want(0)
+	_, stopOne := s.Subscribe()
+	_, stopTwo := s.Subscribe()
+	want(2)
+	for range 300 {
+		s.notify(&Task{}, false)
 	}
+	stopOne()
+	stopOne()
+	want(1)
+	stopTwo()
+	want(0)
+}
 
-	id2, _ := s.Subscribe()
-	if n := s.SubscriberCount(); n != 2 {
-		t.Errorf("after second subscribe, SubscriberCount = %d, want 2", n)
+// Everybody who hears of a change reads the same task, which the store does not change any more.
+func TestSubscribe_ATaskStaysAsItWas(t *testing.T) {
+	s := newTestStore(t)
+	task, err := s.CreateTaskWithOptions(bg(), TaskCreateOptions{Prompt: "p", Tags: []string{"one"}})
+	if err != nil {
+		t.Fatal(err)
 	}
-
-	s.Unsubscribe(id1)
-	if n := s.SubscriberCount(); n != 1 {
-		t.Errorf("after first unsubscribe, SubscriberCount = %d, want 1", n)
+	changes, stop := s.Subscribe()
+	defer stop()
+	before := s.hub.LatestSeq()
+	for _, tag := range []string{"two", "three"} {
+		if err := s.UpdateTaskTags(bg(), task.ID, []string{tag}); err != nil {
+			t.Fatal(err)
+		}
 	}
-
-	s.Unsubscribe(id2)
-	if n := s.SubscriberCount(); n != 0 {
-		t.Errorf("after second unsubscribe, SubscriberCount = %d, want 0", n)
+	missed, tooOld := s.DeltasSince(before)
+	if tooOld || len(missed) != 2 {
+		t.Fatalf("the changes since then are %v, too old = %v", missed, tooOld)
+	}
+	for i, tag := range []string{"two", "three"} {
+		heard := (<-changes).Value.Task
+		if heard != missed[i].Value.Task || !slices.Equal(heard.Tags, []string{tag}) {
+			t.Errorf("change %d has the tags %v and %v, want %s", i, heard.Tags, missed[i].Value.Task.Tags, tag)
+		}
 	}
 }

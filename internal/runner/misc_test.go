@@ -101,8 +101,8 @@ func TestGenerateTitlePublishesLoadingState(t *testing.T) {
 			if err != nil {
 				t.Fatal(err)
 			}
-			id, changes := s.Subscribe()
-			defer s.Unsubscribe(id)
+			changes, stop := s.Subscribe()
+			defer stop()
 			r.GenerateTitle(task.ID, task.Prompt)
 			started := false
 			for {

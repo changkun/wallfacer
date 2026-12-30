@@ -206,8 +206,8 @@ func TestParts_CountedOnTheTask(t *testing.T) {
 // Who follows the tasks hears of the new count, once for each.
 func TestParts_ANewCountIsTold(t *testing.T) {
 	s := newSplit(t)
-	id, changes := s.Subscribe()
-	defer s.Unsubscribe(id)
+	changes, stop := s.Subscribe()
+	defer stop()
 	s.becomes(t, "first", store.TaskStatusInProgress) // it went on before
 	s.becomes(t, "first", store.TaskStatusDone)
 	var told []int
