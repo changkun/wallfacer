@@ -158,7 +158,7 @@ sentence that is typed exactly as it stands.
 |---|---|
 | Radius | `--r-xs` 4px inside a control and for the marks of a state, `--r-sm` 6px for controls and rows, `--r-md` 8px for a button on a phone, `--r-lg` 10px for cards and menus, `--r-xl` 12px for the page and its columns, `--r-float` 16px for the field to write in and for what floats and has one in it: dialogs and the chat |
 | Height | `--h-control` 28px for fields, lists to choose from and tabs, 40px at 860px and below; `--h-button` 28px for buttons, 36px there; `--h-control-sm` 24px for small buttons and lists, 30px there, where tabs and `.seg` have it too; rows of the rail 28px, and 40px in the drawer; `--touch`, the least height of what is pressed, 40px at 860px and below |
-| Shadow | `--sh-pop` for what floats over the page. A card has a hairline and, in light, a shadow that is barely seen (`--sh-card`) |
+| Shadow | `--sh-pop` for what floats over the page. A field has a faint one, so that it is seen where to write: `--sh-write` the box for a longer text, `--sh-field` a field of one line. A card has a hairline and no shadow |
 
 Everything that can be pressed or typed in has the same radius and the same height,
 so a button has the corners and the edges of the field beside it. What lies inside a surface takes the radius

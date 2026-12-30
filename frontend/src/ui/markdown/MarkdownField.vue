@@ -337,6 +337,7 @@ defineExpose({
   border: none;
   border-radius: 0;
   background: none;
+  box-shadow: none;
 }
 .md-field--bare > .md-field__tools {
   margin-left: -5px;

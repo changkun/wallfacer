@@ -31,7 +31,7 @@ so color is kept for things and never spent on a control: five colors for what t
 system reports, a few for the names that people give, and one rare accent.
 Everything else, buttons and switches included, is ink on a neutral ground.
 Surfaces are matte. A hairline separates what lies side by side, a fill marks what
-is open, and only what floats over the page has a shadow. The bars that a page
+is open, and what floats over the page has a shadow, and a field a faint one. The bars that a page
 scrolls beneath are frosted, which shows that it goes on. Rank is drawn with the
 grey of the text, so that a screen full of names stays calm. For the same reason
 a control inside the content is words and not a box: a screen has one ink button

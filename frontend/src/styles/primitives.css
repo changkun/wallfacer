@@ -660,6 +660,7 @@ label:has(> :is([type='checkbox'], [type='radio'])) {
   border: 1px solid var(--rule-2);
   border-radius: var(--r-sm);
   background: var(--bg-card);
+  box-shadow: var(--sh-field);
   color: var(--ink);
   font: inherit;
   font-size: var(--fs-base);
@@ -688,6 +689,7 @@ label:has(> :is([type='checkbox'], [type='radio'])) {
 .field:disabled {
   color: var(--ink-3);
   background: var(--tint-neutral);
+  box-shadow: none;
   cursor: default;
 }
 .field-wrap {
@@ -769,6 +771,7 @@ kbd.key {
   min-width: 0;
   border: 1px solid var(--rule-2);
   background: var(--bg-card);
+  box-shadow: var(--sh-write);
   transition: border-color var(--dur-hover);
 }
 .prompt-box:focus-within {
