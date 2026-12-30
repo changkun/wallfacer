@@ -218,11 +218,6 @@ export function count(n: number | null | undefined): string {
   return inDigits(n ?? 0);
 }
 
-/** "1 task", "3 tasks", "1,204 tasks", in English only: tn() has the plural in every language. */
-export function plural(n: number, one: string, many = `${one}s`): string {
-  return `${count(n)} ${n === 1 ? one : many}`;
-}
-
 /** "+84 −12": the lines that a change adds, and those that it takes away. */
 export function linesOf({ added, removed }: { added: number; removed: number }): string {
   return [added && `+${count(added)}`, removed && `−${count(removed)}`].filter(Boolean).join(' ');

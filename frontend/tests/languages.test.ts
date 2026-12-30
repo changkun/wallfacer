@@ -101,7 +101,6 @@ describe('the search for texts', () => {
     ["toast('The task was not saved.')", ['The task was not saved.']],
     ['const line = `${n} running`', ['… running']],
     ["const said = failed ? 'Failed' : 'Not started'", ['Failed', 'Not started']],
-    ["plural(n, 'task')", ["plural(n, 'task')"]],
     ["if (key === 'Enter' || state === 'done') go('/board')", []],
     ["request('GET', '/api/tasks'); const color = 'var(--err)'; const c = { class: 'btn quiet' }", []],
     ["import x from './Some thing'; type A = 'New task' | 'Other'; console.warn('No such thing.')", []],

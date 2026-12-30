@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { ago, amount, bytes, capital, cost, count, daily, date, dateTime, dayName, duration, elapsed, every, hourOfDay, listed, minutes, nearTime, percent, playTime, plural, quoted, sinceDay, sinceTime, time, tokens, until } from './format';
+import { ago, amount, bytes, capital, cost, count, daily, date, dateTime, dayName, duration, elapsed, every, hourOfDay, listed, minutes, nearTime, percent, playTime, quoted, sinceDay, sinceTime, time, tokens, until } from './format';
 import { zoneHere } from './days';
 
 const S = 1000, M = 60 * S, H = 60 * M, D = 24 * H;
@@ -76,7 +76,7 @@ describe('format', () => {
   it('scales large numbers', () => {
     expect([0, 950, 1234, 999_960, 3_400_000].map(tokens)).toEqual(['0', '950', '1.2k', '1M', '3.4M']);
     expect([950, 1536, 5 * 1024 * 1024].map(bytes)).toEqual(['950 B', '1.5 KB', '5 MB']);
-    expect([count(1234), plural(1, 'task'), plural(2, 'task'), plural(0, 'reply', 'replies')]).toEqual(['1,234', '1 task', '2 tasks', '0 replies']);
+    expect(count(1234)).toBe('1,234');
   });
 
   it.each([

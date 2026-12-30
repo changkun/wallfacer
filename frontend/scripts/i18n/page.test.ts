@@ -35,7 +35,7 @@ const SCRIPT = "import { AppIcon, SettingsCard, values } from 'parts';\nconst { 
 
 async function speaking(language: 'en' | 'zh', table: Record<string, string> = {}) {
   vi.resetModules();
-  vi.doMock('../../src/i18n/zh', () => ({ zh: table }));
+  vi.doMock('../../src/i18n/zh', () => ({ zh: table, answers: {} }));
   const i18n = await import('../../src/i18n');
   await i18n.speak(language);
   return i18n;

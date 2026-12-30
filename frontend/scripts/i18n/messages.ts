@@ -82,7 +82,6 @@ function look(code: string, file: string, firstLine: number, into: Texts, of = '
       const name = ts.isIdentifier(node.expression) ? node.expression.text : '';
       if (LOOK_UP.has(name)) return call(node, name);
       if (/^(console\.|import$|defineProps|defineEmits)/.test(node.expression.getText(tree))) return;
-      if (name === 'plural') into.plain.push({ text: node.getText(tree), ...at(node) });
     }
     if (ts.isStringLiteralLike(node) && isPlain(node.text, node)) into.plain.push({ text: node.text, ...at(node) });
     if (ts.isTemplateExpression(node)) {
