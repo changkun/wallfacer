@@ -6,17 +6,8 @@ import { basename, extname, join, resolve } from 'node:path';
 
 const FOLDER = 'a';
 
-export interface Film {
-  width: number;
-  height: number;
-  seconds: number;
-  /** When each part begins, in seconds. Only the long film has parts. */
-  parts: number[];
-}
-
 export class Assets {
   private readonly names = new Map<string, string>();
-  private readonly films: Record<string, Film> = {};
 
   private constructor(private readonly out: string) {}
 
@@ -30,10 +21,6 @@ export class Assets {
     }
     await assets.addFolder('images', join(repo, 'docs/guide/images'));
     await assets.addFolder('', join(site, 'public'));
-    for await (const file of new Bun.Glob('*.json').scan(join(site, 'public/film'))) {
-      const film = await Bun.file(join(site, 'public/film', file)).json() as Omit<Film, 'parts'> & { parts: Record<string, number> };
-      assets.films[basename(file, '.json')] = { ...film, parts: Object.values(film.parts).sort((a, b) => a - b) };
-    }
 
     const look = ['frontend/src/styles/tokens.css', 'frontend/src/styles/syntax.css', 'site/src/style.css'];
     // The console imports its fonts from another place than the site.
@@ -52,18 +39,13 @@ export class Assets {
   has(name: string): boolean {
     return this.names.has(name);
   }
-  film(name: string): Film {
-    const film = this.films[name];
-    if (!film) throw new Error(`the film ${name} is not recorded; run site/film/record.sh ${name}`);
-    return film;
-  }
   published(): Set<string> {
     return new Set(this.names.values());
   }
 
   private async addFolder(prefix: string, folder: string): Promise<void> {
     for await (const file of new Bun.Glob('**/*').scan(folder)) {
-      if (!file.endsWith('.json')) await this.add(prefix ? `${prefix}/${file}` : file, join(folder, file));
+      await this.add(prefix ? `${prefix}/${file}` : file, join(folder, file));
     }
   }
   private async add(name: string, file: string): Promise<void> {

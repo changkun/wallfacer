@@ -1,6 +1,6 @@
 # Wallfacer
 
-**Full autonomy when you trust it. Full control when you don't.** The [website](https://changkun.de/tools/wallfacer/) shows it in a short film.
+**Full autonomy when you trust it. Full control when you don't.** The [website](https://changkun.de/tools/wallfacer/) shows it at work.
 
 [![CI](https://github.com/changkun/wallfacer/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/changkun/wallfacer/actions/workflows/ci.yml)
 [![Frontend](https://github.com/changkun/wallfacer/actions/workflows/frontend.yml/badge.svg?branch=main)](https://github.com/changkun/wallfacer/actions/workflows/frontend.yml)
