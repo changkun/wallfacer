@@ -700,6 +700,7 @@ label:has(> :is([type='checkbox'], [type='radio'])) {
 .field-wrap > svg {
   position: absolute;
   left: 10px;
+  z-index: 1; /* a button that looks like a field has a place of its own */
   color: var(--ink-4);
   pointer-events: none;
 }

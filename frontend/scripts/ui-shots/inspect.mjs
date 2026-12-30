@@ -233,6 +233,14 @@ export function inspect({ foreign }) {
     if (mark && card && Math.abs(mark.left - card.left) > 1) say('the mark of a column is not on the edge of its cards', head, `(${(mark.left - card.left).toFixed(1)}px)`);
   }
 
+  //    The icon in a field is seen.
+  for (const icon of all.filter((e) => e.matches('.field-wrap > svg') && shown(e))) {
+    const box = icon.getBoundingClientRect();
+    icon.style.pointerEvents = 'auto';
+    if (document.elementFromPoint((box.left + box.right) / 2, (box.top + box.bottom) / 2)?.closest('.field-wrap > *') !== icon) say('a field lies over its icon', icon.parentElement);
+    icon.style.pointerEvents = '';
+  }
+
   //    A notice comes by itself, so it never lies over a text that a person writes.
   for (const field of all.filter((e) => e.matches('textarea, [role=textbox]'))) {
     const box = shown(field);
