@@ -23,8 +23,8 @@ export const projects = {
   'Shared with agents': 'Agent 也会读到',
   'Export the week as CSV and PDF': '把一周的数据导出为 CSV 和 PDF',
   'No goal set.': '还没有设定目标。',
-  Lead: '负责人',
-  'Lead: {0}': '负责人：{0}',
+  Lead: '项目负责人',
+  'Lead: {0}': '项目负责人：{0}',
   'The project was not saved.': '未能保存项目。',
 
   // Its work

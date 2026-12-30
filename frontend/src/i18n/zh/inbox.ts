@@ -33,7 +33,7 @@ export const inbox = {
   '“{0}” could not run': '“{0}”无法运行',
   'The task had {0} turns without you': '任务已独自进行 {0} 轮',
   '{0} parts of the task are not finished': '任务有 {0} 个部分未完成',
-  '{0} asked you to take it': '{0} 请你接手',
+  '{0} asked you to take it': '{0} 请你领取',
   '{0} completed it': '{0} 已完成',
   '{0} commented on it': '{0} 发表了评论',
   '{0} edited the task. It does not start automatically': '{0} 更改了任务，它不会自动开始',

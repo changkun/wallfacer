@@ -10,7 +10,7 @@ export const board = {
   Manual: '手动',
   'Week|last': '最近一周',
   'None|shown': '不显示',
-  Nobody: '无人负责',
+  Nobody: '未指派',
   'No model': '无模型',
   'No tag': '无标签',
   'max {0}': '上限 {0}',

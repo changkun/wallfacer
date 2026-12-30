@@ -146,11 +146,13 @@ nothing that a reader needs can be lost.
 
 | English | Chinese | English | Chinese |
 |---|---|---|---|
-| accept (a result) | 验收 | key | 密钥 |
+| accept (the result of a task) | 验收 | key | 密钥 |
 | account | 账号 | library | 资料库 |
 | agent | agent | merge | 合并 |
 | analytics | 统计 | model | 模型 |
-| archive | 归档 | notes | 笔记 |
+| archive | 归档 | lead of a project | 项目负责人 |
+| assignee, person of a task | 负责人 | notes | 笔记 |
+| assign, take, take over | 指派, 领取, 接手 | nobody, unassigned | 未指派 |
 | automation | 自动化 | organization | 组织 |
 | backlog | 待办 | phone | 手机 |
 | board | 看板 | plan | 规划 |

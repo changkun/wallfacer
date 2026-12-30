@@ -21,7 +21,7 @@ export const team = {
   'Leave the team board first': '请先退出团队看板',
   'The board was not changed.': '未能更改看板。',
   'Transfer board to {0}?': '把看板转让给 {0}？',
-  'They can then rename and delete it, and you no longer can.': '之后由对方重命名和删除看板，你不再有这些权限。',
+  'They can then rename and delete it, and you no longer can.': '之后只有对方可以重命名和删除看板。',
   Transfer: '转让',
   'Delete…': '删除…',
   'The board, its unassigned tasks and all messages are deleted for everyone. Assigned tasks stay on the computer of their assignee.': '看板、未指派的任务和所有消息会对所有人删除。已指派的任务仍保留在负责人的电脑上。',
@@ -85,7 +85,7 @@ export const team = {
 
   // Who does it
   Take: '领取',
-  'Assign yourself': '由你负责',
+  'Assign yourself': '指派给自己',
   Decline: '拒绝',
   'Stays unassigned': '任务仍为未指派',
   'Ask…': '请人领取…',
@@ -125,7 +125,7 @@ export const team = {
   'asked {0} to take it': '请 {0} 领取任务',
   declined: '拒绝了请求',
   'withdrew the request': '撤回了请求',
-  'gave the task back': '放弃了任务',
+  'gave the task back': '退回了任务',
   'started work': '开始了工作',
   'finished the task': '完成了任务',
   'cancelled the task': '取消了任务',
