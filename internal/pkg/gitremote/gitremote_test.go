@@ -250,6 +250,48 @@ func TestFetchAndHasTag(t *testing.T) {
 }
 
 // What the program fetches for itself is not what the person has fetched.
+// TestFetchWhileAnotherMovesTheBranch has the remote move the branch in the repository while it packs
+// the commits for the first command, as another fetch does that began a moment before.
+func TestFetchWhileAnotherMovesTheBranch(t *testing.T) {
+	if runtime.GOOS == "windows" {
+		t.Skip("the remote runs a script of the shell")
+	}
+	for name, fetch := range map[string]func(repo string) error{
+		"Fetch":         func(repo string) error { return gitremote.Fetch(t.Context(), repo) },
+		"FetchFollowed": func(repo string) error { return gitremote.FetchFollowed(t.Context(), repo) },
+		"FetchUnseen":   func(repo string) error { return gitremote.FetchUnseen(t.Context(), repo) },
+	} {
+		t.Run(name, func(t *testing.T) {
+			repo, remote := withRemote(t)
+			other := filepath.Join(t.TempDir(), "other")
+			git(t, repo, "clone", "-q", remote, other)
+			testrepo.Commit(t, other, "pushed by somebody")
+			git(t, other, "push", "-q", "origin", "main")
+			testrepo.Commit(t, repo, "brought by the other command")
+
+			dir := t.TempDir()
+			script := fmt.Sprintf("#!/bin/sh\nif mkdir %[1]q 2>/dev/null; then\n  env -u GIT_DIR git -C %[2]q update-ref refs/remotes/origin/main main\nfi\nexec \"$@\"\n", filepath.Join(dir, "moved"), repo)
+			hook := filepath.Join(dir, "packs")
+			if err := os.WriteFile(hook, []byte(script), 0o700); err != nil {
+				t.Fatal(err)
+			}
+			settings := filepath.Join(dir, "gitconfig")
+			git(t, repo, "config", "--file", settings, "uploadpack.packObjectsHook", hook)
+			t.Setenv("GIT_CONFIG_GLOBAL", settings)
+
+			if err := fetch(repo); err != nil {
+				t.Fatal(err)
+			}
+			if _, err := os.Stat(filepath.Join(dir, "moved")); err != nil {
+				t.Fatal("nothing moved the branch:", err)
+			}
+			if got, want := git(t, repo, "rev-parse", "origin/main"), git(t, other, "rev-parse", "main"); got != want {
+				t.Errorf("the branch of the remote is at %s, want %s", got, want)
+			}
+		})
+	}
+}
+
 func TestFetchCommits(t *testing.T) {
 	repo, remote := withRemote(t)
 	if err := gitremote.Fetch(t.Context(), repo); err != nil {

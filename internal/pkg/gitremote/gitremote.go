@@ -31,18 +31,36 @@ func git(ctx context.Context, dir string, args ...string) (stdout, stderr string
 	return gitrun.Run(ctx, dir, args...)
 }
 
+// fetch runs a command that moves the branches of the remote. When another one moves them at the same
+// time, git refuses to move one that is no longer where it was. So this one is run again, and finds
+// what the other has brought.
+func fetch(run func() error) error {
+	err := run()
+	for range 2 {
+		if err == nil || !strings.Contains(err.Error(), "cannot lock ref") {
+			break
+		}
+		err = run()
+	}
+	return err
+}
+
 // Fetch brings the branches of the remote up to date, with the tags on them.
 // Branches that the remote no longer has are kept. With refs it gets only their
 // commits, which no branch here is moved to.
 func Fetch(ctx context.Context, dir string, refs ...string) error {
-	_, _, err := git(ctx, dir, append([]string{"fetch", "origin"}, refs...)...)
-	return err
+	return fetch(func() error {
+		_, _, err := git(ctx, dir, append([]string{"fetch", "origin"}, refs...)...)
+		return err
+	})
 }
 
 // FetchFollowed is Fetch for the remote of the branch that is checked out, whatever it is called.
 func FetchFollowed(ctx context.Context, dir string) error {
-	_, _, err := git(ctx, dir, "fetch")
-	return err
+	return fetch(func() error {
+		_, _, err := git(ctx, dir, "fetch")
+		return err
+	})
 }
 
 // FetchUnseen brings the remote of the branch that is checked out up to date, whatever it is
@@ -51,8 +69,10 @@ func FetchFollowed(ctx context.Context, dir string) error {
 func FetchUnseen(ctx context.Context, dir string) error {
 	ctx, cancel := context.WithTimeoutCause(ctx, Limit, errLimit)
 	defer cancel()
-	_, _, err := gitrun.RunUnseen(ctx, dir, "fetch", "--quiet", "--no-write-fetch-head", "--no-recurse-submodules")
-	return err
+	return fetch(func() error {
+		_, _, err := gitrun.RunUnseen(ctx, dir, "fetch", "--quiet", "--no-write-fetch-head", "--no-recurse-submodules")
+		return err
+	})
 }
 
 // FetchCommits gets the commits of refs that no person works on, or single commits by their
