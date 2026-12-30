@@ -540,6 +540,10 @@ before you merge it.
 - **The bars at the top and the bottom have the color of the page.** They were frosted, and what
   scrolled beneath them showed through as a blur.
 
+- **The console and the guide are in Chinese as well as in English.** Choose the language in
+  **Settings › General**. The command line and the technical reference are in English only. The
+  program is about 9 MB larger for the pictures of the Chinese guide.
+
 ### Settings
 
 - **The settings of a workspace are pages of Settings**, and so are **Analytics** and
