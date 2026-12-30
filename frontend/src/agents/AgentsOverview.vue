@@ -34,15 +34,15 @@ const linkOf = ({ slug }: Flow) => (aloneIn(slug) ? agentLink(aloneIn(slug)) : w
 
 <template>
   <PageFrame title="Agents">
-    <PageSection title="Workflows" :add="{ label: 'New workflow', to: newLink('workflow') }">
+    <PageSection title="Workflows" :add="{ label: t('New workflow'), to: newLink('workflow') }">
       <ul class="rows overview__rows">
-        <OverviewRow v-for="f in workflows" :key="f.slug" :to="linkOf(f)" :name="f.name || f.slug" :note="f === takes ? 'Default' : undefined" :run="lastRunOf(tasks.tasks, f.slug)" :title="inWords(f)">
+        <OverviewRow v-for="f in workflows" :key="f.slug" :to="linkOf(f)" :name="f.name || f.slug" :note="f === takes ? t('Default') : undefined" :run="lastRunOf(tasks.tasks, f.slug)" :title="inWords(f)">
           <template #mark><MarkTile name="" icon="graph" quiet :size="20" /></template>
           {{ inWords(f) }}
         </OverviewRow>
       </ul>
     </PageSection>
-    <PageSection title="All agents" :add="{ label: 'New agent', to: newLink('agent') }">
+    <PageSection title="All agents" :add="{ label: t('New agent'), to: newLink('agent') }">
       <p v-if="!own.length" class="overview__none">No agents yet</p>
       <ul v-else class="rows overview__rows">
         <OverviewRow v-for="a in own" :key="a.slug" :to="agentLink(a.slug)" :name="a.title || a.slug" :run="lastRunOfAgent(tasks.tasks, a.slug)" :title="a.description">

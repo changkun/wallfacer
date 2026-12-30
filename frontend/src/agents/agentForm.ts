@@ -1,6 +1,7 @@
 // An agent as the form holds it, and the request that saves it.
 import type { Agent } from '../api/types';
 import type { AgentDraft } from '../api/types.gen';
+import { t } from '../i18n';
 import type { BodyOf } from '../stores/call';
 
 /** What an agent does with the files of a task. */
@@ -19,12 +20,12 @@ export interface AgentForm {
 }
 
 /** The model of an agent that has none of its own. */
-export const NO_MODEL = 'Same as the task';
+export const NO_MODEL = t('Same as the task');
 
 const READ = 'workspace.read';
 const WRITE = 'workspace.write';
 export const FILES: readonly { value: Files; label: string }[] = [
-  { value: 'change', label: 'Write' }, { value: 'read', label: 'Read-only' }, { value: 'none', label: 'None' },
+  { value: 'change', label: t('Write') }, { value: 'read', label: t('Read-only') }, { value: 'none', label: t('None') },
 ];
 export function filesOf({ capabilities: has }: Pick<Agent | AgentDraft, 'capabilities'>): Files {
   return has?.includes(WRITE) ? 'change' : has?.includes(READ) ? 'read' : 'none';
@@ -39,7 +40,7 @@ export function formOf(agent: Agent): AgentForm {
     files: filesOf(agent), prompt: agent.prompt_tmpl ?? '',
   };
 }
-export const copyOf = (agent: Agent): AgentForm => ({ ...formOf(agent), title: `${agent.title || agent.slug} (copy)` });
+export const copyOf = (agent: Agent): AgentForm => ({ ...formOf(agent), title: t('{0} (copy)', agent.title || agent.slug) });
 export const drafted = (draft: AgentDraft): AgentForm => ({ ...newAgent(), title: draft.title, description: draft.description, files: filesOf(draft), prompt: draft.prompt_tmpl });
 
 /** The body that saves it under a short name. What the form does not show stays as it is in from. */

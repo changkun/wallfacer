@@ -26,7 +26,7 @@ function choose(to: string) {
 </script>
 
 <template>
-  <button ref="button" type="button" class="mark-field" aria-label="Icon" title="Change the icon" aria-haspopup="true" :aria-expanded="open" @click="open = !open"><MarkTile v-bind="markOf({ icon }, name || 'Agent')" :size="44" /><AppIcon name="chevron-down" :size="13" /></button>
+  <button ref="button" type="button" class="mark-field" aria-label="Icon" title="Change the icon" aria-haspopup="true" :aria-expanded="open" @click="open = !open"><MarkTile v-bind="markOf({ icon }, name || t('Agent'))" :size="44" /><AppIcon name="chevron-down" :size="13" /></button>
   <Teleport to="body">
     <div v-if="open" ref="panel" class="mark-field__icons" role="group" aria-label="Icons" :style="style">
       <button type="button" class="icon-btn" :class="{ on: !drawn }" aria-label="First letter of the name" title="First letter of the name" :aria-pressed="!drawn" @click="choose('')">{{ (name.trim() || 'A').slice(0, 1).toUpperCase() }}</button>

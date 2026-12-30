@@ -1,5 +1,6 @@
 // The agents and the workflows that there are, and what one that a task names is called.
-import type { Agent, Flow } from '../api/types';
+import type { Agent, Flow, FlowStep } from '../api/types';
+import { fromServer } from '../i18n';
 import { call } from '../stores/call';
 import { useResource } from '../ui/resource';
 
@@ -16,8 +17,18 @@ export interface Definitions { agents: Agent[]; flows: Flow[] }
 
 export const useDefinitions = () => useResource(async (signal): Promise<Definitions> => {
   const [agents, flows] = await Promise.all([call('GET /api/agents', { signal }), call('GET /api/flows', { signal })]);
-  return { agents, flows };
+  return spoken({ agents, flows });
 });
+
+/** Those that come with Wallfacer have their names from the server, in English. */
+function spoken({ agents, flows }: Definitions): Definitions {
+  const own = new Set(ownAgents(agents).map((a) => a.slug));
+  const nameOfStep = (s: FlowStep) => (own.has(s.agent_slug) || !s.agent_name ? s : { ...s, agent_name: fromServer(s.agent_name) });
+  return {
+    agents: agents.map((a) => (a.builtin ? { ...a, title: fromServer(a.title), description: a.description && fromServer(a.description) } : a)),
+    flows: flows.map((f) => ({ ...f, ...(f.builtin ? { name: fromServer(f.name), description: f.description && fromServer(f.description) } : {}), steps: f.steps.map(nameOfStep) })),
+  };
+}
 
 /** Those that a person has made, which are what they can open, change and give a task to. */
 export const ownAgents = (agents: readonly Agent[]) => agents.filter((a) => !a.builtin);

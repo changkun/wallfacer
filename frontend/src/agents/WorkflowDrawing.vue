@@ -3,7 +3,7 @@
 // its place and never wider.
 import { computed, ref } from 'vue';
 import type { Agent } from '../api/types';
-import { plural } from '../lib/format';
+import { t } from '../i18n';
 import { useSize } from '../lib/useSize';
 import MarkTile from '../ui/MarkTile.vue';
 import StateGlyph from '../ui/StateGlyph.vue';
@@ -38,9 +38,9 @@ function mark({ id, width }: Box) {
 /** What is said of an agent while no task is shown. */
 function about(agent: string): string {
   const step = steps.value.get(agent);
-  if (!step?.name) return 'Agent not found';
+  if (!step?.name) return t('Agent not found');
   if (props.how !== 'sequence') return '';
-  return step.backTo ? 'Checks the work' : step.optional ? 'Optional' : '';
+  return step.backTo ? t('Checks the work') : step.optional ? t('Optional', { as: 'step' }) : '';
 }
 </script>
 
@@ -56,10 +56,10 @@ function about(agent: string): string {
       />
       <path v-for="back in drawing.backs" :key="`${back.from} back`" :d="back.path" class="drawing__line is-back" marker-end="url(#workflow-arrow)" />
     </svg>
-    <span v-for="back in drawing.backs" :key="back.from" class="drawing__back" :style="{ ...middle(back), maxWidth: `${back.room}px` }">at most {{ plural(back.atMost, 'time') }}</span>
+    <span v-for="back in drawing.backs" :key="back.from" class="drawing__back" :style="{ ...middle(back), maxWidth: `${back.room}px` }">{{ tn(back.atMost, 'at most {0} time', 'at most {0} times') }}</span>
 
     <template v-for="box in drawing.boxes" :key="box.id">
-      <div v-if="box.id === TASK || box.id === PERSON" class="node node--end" :style="place(box)"><EndMark :of="box.id === TASK ? 'task' : 'you'" /> {{ box.id === TASK ? 'Task' : 'You' }}</div>
+      <div v-if="box.id === TASK || box.id === PERSON" class="node node--end" :style="place(box)"><EndMark :of="box.id === TASK ? 'task' : 'you'" /> {{ box.id === TASK ? t('Task') : t('You') }}</div>
       <div v-else class="node" :class="{ 'node--missing': !steps.get(box.id)?.name }" :style="place(box)" :title="steps.get(box.id)?.name || box.id">
         <MarkTile v-if="mark(box)" v-bind="mark(box)!" :size="30" />
         <span class="node__words" :class="{ 'node__words--beside': mark(box) }">

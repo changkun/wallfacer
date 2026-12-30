@@ -2,6 +2,7 @@
 // first letter of its name in the color of the name. An icon has its color so that the agents
 // of one workflow can be told apart, which the color of a name does not promise.
 import type { Agent } from '../api/types';
+import { t } from '../i18n';
 import { hueOf, HUES } from '../lib/hue';
 import type { IconName } from '../ui/icons';
 
@@ -9,9 +10,9 @@ interface Look { label: string; hue: string }
 const look = (label: string, hue: 1 | 2 | 3 | 4 | 5 | 6): Look => ({ label, hue: HUES[hue - 1] });
 
 export const AGENT_ICONS = {
-  code: look('Code', 1), test: look('Test tube', 3), review: look('Shield', 5), bug: look('Bug', 5), lock: look('Lock', 4), docs: look('Book', 6), plan: look('Page', 6),
-  wand: look('Wand', 2), search: look('Magnifier', 2), eye: look('Eye', 5), speed: look('Gauge', 4), layers: look('Layers', 3), terminal: look('Terminal', 1),
-  graph: look('Graph', 6), shipping: look('Box', 4), star: look('Star', 4), window: look('Window', 1), robot: look('Robot', 2),
+  code: look(t('Code'), 1), test: look(t('Test tube'), 3), review: look(t('Shield'), 5), bug: look(t('Bug'), 5), lock: look(t('Lock'), 4), docs: look(t('Book'), 6), plan: look(t('Page', { as: 'icon' }), 6),
+  wand: look(t('Wand'), 2), search: look(t('Magnifier'), 2), eye: look(t('Eye'), 5), speed: look(t('Gauge'), 4), layers: look(t('Layers'), 3), terminal: look(t('Terminal'), 1),
+  graph: look(t('Graph'), 6), shipping: look(t('Box'), 4), star: look(t('Star'), 4), window: look(t('Window'), 1), robot: look(t('Robot'), 2),
 } as const satisfies Partial<Record<IconName, Look>>;
 
 export type AgentIcon = keyof typeof AGENT_ICONS;

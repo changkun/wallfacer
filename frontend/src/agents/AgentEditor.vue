@@ -4,6 +4,7 @@
 import { computed } from 'vue';
 import { ApiError } from '../api/client';
 import type { Agent, Flow } from '../api/types';
+import { t } from '../i18n';
 import { listed, quoted } from '../lib/format';
 import { workflowLink } from '../lib/links';
 import ModelField from '../models/ModelField.vue';
@@ -46,7 +47,7 @@ const dialog = useDialogStore();
 const slug = props.agent && !props.copy ? props.agent.slug : '';
 const { draft: form, changed, unsaved, saving, forget } = useDraft<AgentForm>(props.start, {
   isNew: !slug, written: props.written,
-  problemOf: (agent) => (agent.title.trim() ? '' : 'Enter a name.'),
+  problemOf: (agent) => (agent.title.trim() ? '' : t('Enter a name.')),
   async save(agent) {
     const to = slug || shortNameFor(agent.title, props.taken, 'agent');
     const body = bodyOf(agent, to, props.agent);
@@ -54,7 +55,7 @@ const { draft: form, changed, unsaved, saving, forget } = useDraft<AgentForm>(pr
     return to;
   },
   onSaved: (to) => emit('saved', to),
-  failed: 'The agent was not saved.', lost: slug ? 'Your changes to this agent will be lost.' : 'This new agent will be lost.',
+  failed: t('The agent was not saved.'), lost: slug ? t('Your changes to this agent will be lost.') : t('This new agent will be lost.'),
 });
 const model = computed({
   get: () => chosenModel(config.server, form.value),
@@ -68,19 +69,19 @@ async function deleteIt() {
     await call('DELETE /api/agents/{slug}', { slug });
   } catch (e) {
     const users = e instanceof ApiError && e.code === 'agent_in_use' && Array.isArray(e.details.flows) ? e.details.flows.map(String) : [];
-    throw users.length ? new Error(`It is used by ${quoted(users)}. Remove it there first.`) : e;
+    throw users.length ? new Error(t('It is used by {0}. Remove it there first.', quoted(users))) : e;
   }
 }
-const deleting = useAction(deleteIt, { failed: 'The agent was not deleted.' });
+const deleting = useAction(deleteIt, { failed: t('The agent was not deleted.') });
 async function remove() {
-  const sure = await dialog.confirm({ title: 'Delete agent?', message: `“${props.agent!.title}” will be permanently deleted.`, confirmLabel: 'Delete', danger: true });
+  const sure = await dialog.confirm({ title: t('Delete agent?'), message: t('“{0}” will be permanently deleted.', props.agent!.title), confirmLabel: t('Delete'), danger: true });
   if (!sure || !await deleting.run()) return;
   forget();
   emit('deleted');
 }
 const menu = computed(() => [
-  { id: 'copy', label: 'Duplicate', icon: 'copy' } as const,
-  { id: 'delete', label: 'Delete', icon: 'trash', danger: true, separated: true, disabled: !!props.usedBy?.length, hint: props.usedBy?.length ? 'Used by a workflow' : undefined } as const,
+  { id: 'copy', label: t('Duplicate'), icon: 'copy' } as const,
+  { id: 'delete', label: t('Delete'), icon: 'trash', danger: true, separated: true, disabled: !!props.usedBy?.length, hint: props.usedBy?.length ? t('Used by a workflow') : undefined } as const,
 ]);
 </script>
 
@@ -112,7 +113,7 @@ const menu = computed(() => [
       </div>
       <div v-if="usedBy?.length" class="row">
         <span class="row-main"><span class="row-title">Workflows</span></span>
-        <span class="agent__used"><template v-for="(f, i) in usedBy" :key="f.slug">{{ i ? ', ' : '' }}<RouterLink class="reach link" :to="workflowLink(f.slug)" :aria-current="undefined">{{ f.name || f.slug }}</RouterLink></template></span>
+        <span class="agent__used"><template v-for="(f, i) in usedBy" :key="f.slug">{{ i ? t(', ') : '' }}<RouterLink class="reach link" :to="workflowLink(f.slug)" :aria-current="undefined">{{ f.name || f.slug }}</RouterLink></template></span>
       </div>
     </div></div>
     <template v-if="slug" #runs><TaskRuns :runs="runsOfAgent(tasks.tasks, slug)" /></template>

@@ -2,23 +2,23 @@
 // The files of agents and workflows that could not be used, for the person who
 // edits them.
 import type { DefinitionProblem } from '../api/types';
-import { plural } from '../lib/format';
+import { t } from '../i18n';
 import AppIcon from '../ui/AppIcon.vue';
 
 defineProps<{ problems: DefinitionProblem[]; busy: boolean }>();
 const emit = defineEmits<{ again: [] }>();
-const KIND: Record<string, string> = { agent: 'Agent', flow: 'Workflow' };
+const KIND: Record<string, string> = { agent: t('Agent'), flow: t('Workflow') };
 </script>
 
 <template>
   <section class="file-problems" role="alert">
     <header>
       <AppIcon name="alert" />
-      <p>{{ plural(problems.length, 'file') }} could not be loaded.</p>
+      <p>{{ tn(problems.length, '{0} file could not be loaded.', '{0} files could not be loaded.') }}</p>
       <button type="button" class="btn quiet" :disabled="busy" @click="emit('again')">Reload</button>
     </header>
     <ul>
-      <li v-for="p in problems" :key="`${p.kind} ${p.file}`"><strong>{{ KIND[p.kind] ?? 'File' }} {{ p.file }}</strong> {{ p.reason }}</li>
+      <li v-for="p in problems" :key="`${p.kind} ${p.file}`"><strong>{{ KIND[p.kind] ?? t('File') }} {{ p.file }}</strong> {{ p.reason }}</li>
     </ul>
   </section>
 </template>

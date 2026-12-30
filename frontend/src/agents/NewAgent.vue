@@ -4,6 +4,7 @@
 import { ref, shallowRef } from 'vue';
 import { ApiError } from '../api/client';
 import type { AnswerProblem } from '../api/types.gen';
+import { t } from '../i18n';
 import { ANSWER_PROBLEM } from '../lib/labels';
 import { PHONE, useMedia } from '../lib/useSize';
 import { call } from '../stores/call';
@@ -34,7 +35,7 @@ const writing = useAction(async () => {
     const why = e instanceof ApiError && ANSWER_PROBLEM[e.details.problem as AnswerProblem];
     throw why ? new Error(why) : e;
   }
-}, { failed: 'The agent was not generated.', inline: true });
+}, { failed: t('The agent was not generated.'), inline: true });
 function byHand() {
   start.value = { ...newAgent(), prompt: purpose.value.trim() };
   written.value = !!start.value.prompt;
@@ -48,12 +49,12 @@ function byHand() {
       <AtFoot>
         <h2 v-if="!phone" class="new-agent__label">Purpose</h2>
         <p v-if="writing.error.value" class="new-agent__error" role="alert">{{ writing.error.value }}</p>
-        <MarkdownField v-model="purpose" :rows="4" label="Purpose" :placeholder="phone ? 'Purpose of the agent' : 'Finds input that is not validated'">
+        <MarkdownField v-model="purpose" :rows="4" label="Purpose" :placeholder="phone ? t('Purpose of the agent') : t('Finds input that is not validated')">
           <SendButton v-if="phone" label="Generate" title="Generate" :disabled="!purpose.trim()" :busy="writing.busy()" @click="writing.run()" />
         </MarkdownField>
       </AtFoot>
       <button v-if="!phone" type="button" class="btn sm new-agent__write" :disabled="!purpose.trim() || writing.busy()" @click="writing.run()">
-        {{ writing.busy() ? 'Generating…' : 'Generate' }}
+        {{ writing.busy() ? t('Generating…') : t('Generate') }}
       </button>
       <TemplateList class="new-agent__templates" :disabled="writing.busy()" @blank="byHand" />
     </div>

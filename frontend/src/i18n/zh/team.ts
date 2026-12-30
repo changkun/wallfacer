@@ -1,7 +1,6 @@
 // The board that a team shares.
 export const team = {
   // People. In Chinese a sentence has no other word for somebody at its beginning.
-  You: '你',
   you: '你',
   Me: '我',
   Someone: '某人',

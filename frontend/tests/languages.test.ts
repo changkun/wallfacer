@@ -9,6 +9,7 @@ import { LANGUAGES } from '../src/i18n';
 
 /** A folder of src/ with a "/" at its end, or a file. It goes away once it has every folder. */
 const FINISHED = [
+  'agents/',
   'api/',
   'attachments/',
   'comments/',

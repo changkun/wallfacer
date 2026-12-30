@@ -2,7 +2,8 @@
 // agents that work at the same time. The server calls it a flow and lists its
 // steps, each with the others it runs next to.
 import type { Agent, Flow, FlowStep } from '../api/types';
-import { listed, plural } from '../lib/format';
+import { t, tn } from '../i18n';
+import { listed } from '../lib/format';
 import type { BodyOf } from '../stores/call';
 
 /**
@@ -78,7 +79,7 @@ export function workflowOf(flow: Flow): Workflow {
 }
 
 export function copyOf(flow: Flow): Workflow {
-  return { ...workflowOf(flow), slug: '', name: `${flow.name || flow.slug} (copy)` };
+  return { ...workflowOf(flow), slug: '', name: t('{0} (copy)', flow.name || flow.slug) };
 }
 
 /** The body that saves it under a short name. What does not fit the order any more is left out. */
@@ -100,12 +101,12 @@ export function bodyOf(draft: Workflow, slug: string) {
 
 /** Why it cannot be saved, or ''. */
 export function problemOf(draft: Workflow): string {
-  if (!draft.name.trim()) return 'Enter a name.';
+  if (!draft.name.trim()) return t('Enter a name.');
   const steps = draft.stages.flat();
-  if (!steps.length) return 'Add at least one agent.';
+  if (!steps.length) return t('Add at least one agent.');
   const missing = steps.find((s) => !s.name);
-  if (missing) return `The agent “${missing.agent}” no longer exists. Remove it.`;
-  return draft.how === 'mesh' && !(Number.isInteger(draft.depth) && draft.depth > 0) ? 'Enter a limit of 1 or more.' : '';
+  if (missing) return t('The agent “{0}” no longer exists. Remove it.', missing.agent);
+  return draft.how === 'mesh' && !(Number.isInteger(draft.depth) && draft.depth > 0) ? t('Enter a limit of 1 or more.') : '';
 }
 
 /** What the agent of a step is called, or its short name when there is none any more. */
@@ -117,16 +118,17 @@ export function inWords(flow: Flow): string {
   const stages = stagesOf(flow.steps);
   const how = coordinationOf(flow);
   const [first, ...others] = stages.flat().map(agentOf);
-  if (!first) return 'No agents yet';
-  if (how === 'lead') return others.length ? `${first} gives parts of the task to ${listed(others)}` : `${first} can split the task among several agents`;
-  if (!others.length) return `${first} does the task`;
-  if (how === 'mesh') return `${listed([first, ...others])} hand the work to each other`;
-  if (stages.length === 1) return `${listed([first, ...others])} work at the same time`;
+  if (!first) return t('No agents yet');
+  if (how === 'lead') return others.length ? t('{0} gives parts of the task to {1}', first, listed(others)) : t('{0} can split the task among several agents', first);
+  if (!others.length) return t('{0} does the task', first);
+  if (how === 'mesh') return t('{0} hand the work to each other', listed([first, ...others]));
+  if (stages.length === 1) return t('{0} work at the same time', listed([first, ...others]));
   return stages.map((stage, i) => {
-    const [who, s] = [listed(stage.map(agentOf)), stage.length > 1 ? '' : 's'];
-    if (!i) return `${who} start${s}`;
-    return `then ${who}${stage.every((step) => step.backTo) ? ` check${s} it` : ''}`;
-  }).join(', ');
+    const [who, several] = [listed(stage.map(agentOf)), stage.length > 1];
+    if (!i) return several ? t('{0} start', who) : t('{0} starts', who);
+    if (!stage.every((step) => step.backTo)) return t('then {0}', who);
+    return several ? t('then {0} check it', who) : t('then {0} checks it', who);
+  }).join(t(', ', { as: 'between clauses' }));
 }
 
 /** Who has the work at one time, on its way from the task to the person. */
@@ -144,7 +146,7 @@ export function legsOf(stages: Step[][], how: Coordination): Leg[] {
 /** Where work goes that does not pass an agent, and how often, or '' for one that does not judge it. */
 export function wayBack(step: Step, stages: Step[][], how: Coordination): string {
   const to = how === 'sequence' ? sourcesFor(stages, step.agent).find((s) => s.agent === step.backTo) : undefined;
-  return to ? `Back to ${agentOf(to)}, at most ${plural(step.atMost, 'time')}` : '';
+  return to ? tn(step.atMost, 'Back to {1}, at most {0} time', 'Back to {1}, at most {0} times', agentOf(to)) : '';
 }
 
 const stageOf = (stages: Step[][], agent: string) => stages.findIndex((stage) => stage.some((s) => s.agent === agent));

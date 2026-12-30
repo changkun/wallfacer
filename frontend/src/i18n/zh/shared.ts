@@ -109,6 +109,8 @@ export const shared = {
   You: '你',
   Reviewers: '评审者',
   General: '通用',
+  File: '文件',
+  You: '你',
 
   // States and choices
   All: '全部',
@@ -126,7 +128,6 @@ export const shared = {
   'Not merged': '未合并',
   'Not saved': '未保存',
   Off: '关闭',
-  Optional: '选填',
   Pending: '待处理',
   Rebasing: '正在变基',
   Resolved: '已解决',
@@ -143,6 +144,8 @@ export const shared = {
   'Starts next': '即将开始',
   Default: '默认',
   'Saving…': '正在保存…',
+  Default: '默认',
+  'Same as the task': '与任务相同',
 
   // What a button does
   Actions: '操作',

@@ -5,6 +5,7 @@
 import { computed, watch } from 'vue';
 import { useRoute, useRouter } from 'vue-router';
 import type { Agent } from '../api/types';
+import { t } from '../i18n';
 import { useNow } from '../lib/useNow';
 import { PHONE, useMedia } from '../lib/useSize';
 import { call } from '../stores/call';
@@ -58,7 +59,7 @@ const { draft, changed, unsaved, saving, amend, forget } = useDraft<Workflow>(pr
     return to;
   },
   onSaved: (to) => emit('saved', to),
-  failed: 'The workflow was not saved.', lost: 'Your changes to this workflow will be lost.',
+  failed: t('The workflow was not saved.'), lost: t('Your changes to this workflow will be lost.'),
 });
 // An agent that is renamed or deleted meanwhile is so here too.
 watch(() => props.agents, (agents) => {
@@ -70,27 +71,27 @@ const phone = useMedia(PHONE);
 const bySlug = computed(() => new Map(props.agents.map((a) => [a.slug, a])));
 
 const WAYS: { value: Coordination; label: string; hint: string }[] = [
-  { value: 'sequence', label: 'Sequence', hint: 'One after the other' },
-  { value: 'lead', label: 'Delegated', hint: 'The first agent gives parts to the others' },
-  { value: 'mesh', label: 'Handoffs', hint: 'Every agent can pass work on' },
+  { value: 'sequence', label: t('Sequence'), hint: t('One after the other') },
+  { value: 'lead', label: t('Delegated'), hint: t('The first agent gives parts to the others') },
+  { value: 'mesh', label: t('Handoffs'), hint: t('Every agent can pass work on') },
 ];
 
-const deleting = useAction(() => call('DELETE /api/flows/{slug}', { slug }), { failed: 'The workflow was not deleted.' });
+const deleting = useAction(() => call('DELETE /api/flows/{slug}', { slug }), { failed: t('The workflow was not deleted.') });
 async function remove() {
   const sure = await dialog.confirm({
-    title: 'Delete workflow?', message: `“${props.start.name}” will be permanently deleted. Tasks and routines that use it will run with a single agent.`,
-    confirmLabel: 'Delete', danger: true,
+    title: t('Delete workflow?'), message: t('“{0}” will be permanently deleted. Tasks and routines that use it will run with a single agent.', props.start.name),
+    confirmLabel: t('Delete'), danger: true,
   });
   if (!sure || !await deleting.run()) return;
   forget();
   emit('deleted');
 }
-const choosing = useAction((on: boolean) => workspaces.update(workspace.id, { workflow: on ? slug : '' }), { failed: 'The default was not changed.' });
+const choosing = useAction((on: boolean) => workspaces.update(workspace.id, { workflow: on ? slug : '' }), { failed: t('The default was not changed.') });
 
 const MENU = {
-  usual: { id: 'usual', label: 'Default' },
-  copy: { id: 'copy', label: 'Duplicate', icon: 'copy' },
-  delete: { id: 'delete', label: 'Delete', icon: 'trash', danger: true, separated: true },
+  usual: { id: 'usual', label: t('Default') },
+  copy: { id: 'copy', label: t('Duplicate'), icon: 'copy' },
+  delete: { id: 'delete', label: t('Delete'), icon: 'trash', danger: true, separated: true },
 } as const;
 // One that comes with Wallfacer has a button for a copy, where there is room.
 const menu = computed(() => [{ ...MENU.usual, checked: !!props.usual }, ...!props.builtin ? [MENU.copy, MENU.delete] : barIsTight.value ? [MENU.copy] : []]);

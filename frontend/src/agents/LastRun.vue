@@ -10,7 +10,7 @@ const now = useNow();
 </script>
 
 <template>
-  <span class="last-run" :title="`Last run: ${dateTime(run.at, now)}`"><StateGlyph :glyph="run.glyph" :size="13" /> {{ run.glyph === 'run' ? 'now' : ago(run.at, now) }}</span>
+  <span class="last-run" :title="t('Last run: {0}', dateTime(run.at, now))"><StateGlyph :glyph="run.glyph" :size="13" /> {{ run.glyph === 'run' ? t('now', { as: 'run' }) : ago(run.at, now) }}</span>
 </template>
 
 <style scoped>

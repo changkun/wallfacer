@@ -3,6 +3,7 @@
 // names. Each has a frame of its own.
 import { computed, watchEffect } from 'vue';
 import { useRoute, useRouter } from 'vue-router';
+import { t } from '../i18n';
 import { AGENTS, agentLink, agentsIn, newLink, workflowLink } from '../lib/links';
 import { useConnection } from '../lib/connection';
 import { call } from '../stores/call';
@@ -37,7 +38,7 @@ const taken = { agent: computed(() => new Set(agents.value.map((a) => a.slug))),
 
 /** What the address names, and nothing for the page itself. */
 const asked = computed(() => agentsIn(route.query));
-useOneThing(() => (asked.value.what ? { label: 'Agents', to: AGENTS, over: true, afterName: sideEnd.value > 0 } : undefined));
+useOneThing(() => (asked.value.what ? { label: t('Agents'), to: AGENTS, over: true, afterName: sideEnd.value > 0 } : undefined));
 const template = computed(() => templateOf(route.query.template));
 const from = computed(() => asked.value.from);
 const named = computed(() => asked.value.slug ?? from.value);
@@ -80,7 +81,7 @@ async function deleted() {
       @saved="saved('agent', $event)" @copy="router.push(newLink('agent', { from: agent.slug }))" @deleted="deleted"
     />
     <NewAgent v-else-if="asked.what === 'agent' && !named" :key="`${open} ${from}`" :template="template" :taken="taken.agent.value" @saved="saved('agent', $event)" />
-    <PageFrame v-else-if="!agent" :title="asked.what === 'agent' ? 'Agent not found' : 'Workflow not found'" description="Its file was deleted or renamed." />
+    <PageFrame v-else-if="!agent" :title="asked.what === 'agent' ? t('Agent not found') : t('Workflow not found')" description="Its file was deleted or renamed." />
   </div>
 </template>
 

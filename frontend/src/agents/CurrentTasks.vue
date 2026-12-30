@@ -3,6 +3,7 @@
 // who that is, and after them those that wait for the person. The board has the rest.
 import { computed } from 'vue';
 import type { Task } from '../api/types';
+import { fromServer, t } from '../i18n';
 import { listed } from '../lib/format';
 import { TASK_STATUS } from '../lib/labels';
 import { BOARD, taskLink } from '../lib/links';
@@ -26,8 +27,8 @@ const titleOf = (slug: string) => props.of.agents.find((a) => a.slug === slug)?.
 /** Who has it now: the agents whose turn has not ended, what is done with it between two turns, or the person. */
 function whoHas(task: Task): string {
   if (task.status === 'failed') return TASK_STATUS.failed.label;
-  if (task.status === 'waiting') return 'Waits for you';
-  const agents = task.status === 'committing' ? [] : (task.steps ?? []).filter((s) => !s.outcome).map((s) => s.name || titleOf(s.agent) || s.agent);
+  if (task.status === 'waiting') return t('Waits for you');
+  const agents = task.status === 'committing' ? [] : (task.steps ?? []).filter((s) => !s.outcome).map((s) => fromServer(s.name ?? '') || titleOf(s.agent) || s.agent);
   return listed(agents) || doingNow(task).text;
 }
 /** Which workflow it runs is said only beside others, and of one that does not run the usual one. */

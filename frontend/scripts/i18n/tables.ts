@@ -21,7 +21,7 @@ const lines = (file: string) => readFileSync(join(import.meta.dirname, file), 'u
 /** Names and examples, which are the same in every language. */
 export const NAMES = lines('names.txt').map((name) => name.replaceAll('\\n', '\n'));
 /** What a script has for a program, or as a name in this one place: "file: text". */
-export const PLAIN = lines('plain.txt');
+export const PLAIN = lines('plain.txt').map((line) => line.replaceAll('\\n', '\n'));
 
 /** Where the console asks for a text. */
 export interface Asks {

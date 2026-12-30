@@ -3,6 +3,7 @@
 // person's own, when it works, what it gets, whether it judges the work, and what happens when it fails.
 import { computed, nextTick } from 'vue';
 import type { Agent } from '../api/types';
+import { t } from '../i18n';
 import { listed } from '../lib/format';
 import { agentLink } from '../lib/links';
 import AppIcon from '../ui/AppIcon.vue';
@@ -28,13 +29,13 @@ const before = computed(() => sourcesFor(stages.value, slug.value));
 const beside = computed(() => besides(stages.value, slug.value));
 /** Those that it works with now, or could. */
 const together = computed(() => (beside.value.length ? beside.value : stageBefore(stages.value, slug.value)));
-const parallel = computed(() => `Parallel with ${listed(together.value.map(agentOf))}`);
+const parallel = computed(() => t('Parallel with {0}', listed(together.value.map(agentOf))));
 
 /** What it gets: '' for the task and all results, a short name for one of them, and this for none. No short name has a slash. */
 const TASK_ONLY = '/';
 const input = computed(() => (props.step.taskOnly ? TASK_ONLY : before.value.some((s) => s.agent === props.step.from) ? props.step.from : ''));
 const inputs = computed(() => [
-  { value: '', label: 'All' }, ...before.value.map((s) => ({ value: s.agent, label: agentOf(s) })), { value: TASK_ONLY, label: 'Task' },
+  { value: '', label: t('All') }, ...before.value.map((s) => ({ value: s.agent, label: agentOf(s) })), { value: TASK_ONLY, label: t('Task') },
 ]);
 
 const rounds = Array.from({ length: MOST_ROUNDS }, (_, i) => ({ value: i + 1, label: String(i + 1) }));
@@ -71,7 +72,7 @@ const canMove = (by: -1 | 1) => !!beside.value.length || !stages.value.at(by < 0
         </div>
         <template v-if="step.backTo">
           <div class="row step__of">
-            <span class="row-main row-title">To</span>
+            <span class="row-main row-title">{{ t('To', { as: 'send back' }) }}</span>
             <span class="row-end"><AppSelect :model-value="step.backTo" :options="before.map((s) => ({ value: s.agent, label: agentOf(s) }))" aria-label="Send back to" small @update:model-value="change({ backTo: $event })" /></span>
           </div>
           <div class="row step__of">
@@ -81,8 +82,8 @@ const canMove = (by: -1 | 1) => !!beside.value.length || !stages.value.at(by < 0
         </template>
       </template>
       <div v-if="!step.backTo || step.optional" class="row">
-        <span class="row-main row-title" title="The workflow continues when this agent fails">Optional</span>
-        <AppSwitch class="row-end" :on="step.optional" label="Optional" hide-label @change="change({ optional: $event })" />
+        <span class="row-main row-title" title="The workflow continues when this agent fails">{{ t('Optional', { as: 'step' }) }}</span>
+        <AppSwitch class="row-end" :on="step.optional" :label="t('Optional', { as: 'step' })" hide-label @change="change({ optional: $event })" />
       </div>
     </template>
     <div v-if="!fixed" class="row">

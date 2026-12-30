@@ -2,6 +2,7 @@
 // An agent in the list of a workflow, as a row. A press opens in it what there is to set.
 import { computed } from 'vue';
 import type { Agent } from '../api/types';
+import { t } from '../i18n';
 import AppIcon from '../ui/AppIcon.vue';
 import MarkTile from '../ui/MarkTile.vue';
 import StateGlyph from '../ui/StateGlyph.vue';
@@ -23,7 +24,7 @@ const props = defineProps<{
 const emit = defineEmits<{ toggle: [] }>();
 
 /** What there is to say of it in grey. */
-const about = computed(() => (props.state ? [props.state.label, props.state.numbers].filter(Boolean).join(' · ') : props.step.optional ? 'Optional' : ''));
+const about = computed(() => (props.state ? [props.state.label, props.state.numbers].filter(Boolean).join(' · ') : props.step.optional ? t('Optional', { as: 'step' }) : ''));
 </script>
 
 <template>
