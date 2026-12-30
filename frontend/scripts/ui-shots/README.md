@@ -10,7 +10,7 @@ These scripts start the console on demo data, open every screen of it in a real 
 | `make demo-answers` | Records what the server says, for that demo. |
 | `frontend/scripts/ui-shots/demo.sh bash` | Starts the console on the demo data and leaves it running until the shell is closed. |
 
-`SKIP_BUILD=1` uses the `./wallfacer` that is there, and `PORT` chooses the port (8097 at first). Nothing here calls a model or touches your own data: the demo has a home folder of its own, its agents are a stand-in, and its clock says that it is afternoon.
+`SKIP_BUILD=1` uses the `./wallfacer` that is there, and `PORT` chooses the port (8097 at first). `UI_LANG=zh` shows the console in Chinese; a scene still names its controls in English. Nothing here calls a model or touches your own data: the demo has a home folder of its own, its agents are a stand-in, and its clock says that it is afternoon.
 
 ## The files
 
@@ -18,6 +18,7 @@ These scripts start the console on demo data, open every screen of it in a real 
 |---|---|
 | `scenes.mjs` | The list of screens: how to open each, and what has to be there. A new screen gets an entry here, and both the checks and the pictures know it. |
 | `server.mjs` | The pages of a team server, which the demo does not run: the console believes that it is on one, and what it asks is answered here. |
+| `language.mjs` | Finds a control by its English name while the console speaks another language. |
 | `inspect.mjs` | The rules that hold for every screen. |
 | `checks.mjs` | Opens the scenes in four windows: desktop, desktop in dark, tablet and phone. |
 | `snap.mjs` | Takes pictures of chosen scenes. |

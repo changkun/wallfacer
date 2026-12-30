@@ -6,6 +6,7 @@ import { CHAT, TASK } from './ids.mjs';
 import { issuesOf, noTracker } from './issues.mjs';
 import { addressDown, allIsWell, errorsInProduction } from './production.mjs';
 import { muchWaits, nothingWaits } from './inbox.mjs';
+import { inTheLanguage, LANGUAGE } from './language.mjs';
 import { alone, inTwo, joining } from './organizations.mjs';
 import { onProject, PROJECT } from './project.mjs';
 import { EMPTY, WEB, inProjects, withEvents } from './projects.mjs';
@@ -702,7 +703,8 @@ async function startTask(page) {
 async function toTomorrow(page) {
   const tomorrow = new Date(Date.now() + 86_400_000);
   if (tomorrow.getDay() === 0) await press('Next week')(page);
-  await pressIfShown(new RegExp(`^${tomorrow.toLocaleDateString('en-US', { weekday: 'long' })}, `))(page);
+  const day = tomorrow.toLocaleDateString(LANGUAGE === 'en' ? 'en-US' : LANGUAGE, { weekday: 'long' });
+  await pressIfShown(new RegExp(LANGUAGE === 'en' ? `^${day}, ` : day))(page);
 }
 /** Writes into the open note while its file is changed by somebody else. */
 async function changeNote(page) {
@@ -890,7 +892,7 @@ export const SCENES = {
   'task-timeline': { at: task(TASK.signIn, 'activity'), open: press('Timeline') },
   'task-changes': { at: task(TASK.csv, 'changes'), before: withThreads, open: steps(pressIfShown('Full width'), comment) },
   'task-changes-beside': { at: task(TASK.csv, 'changes'), before: withThreads, open: comment, wide: true },
-  'task-comments': { at: task(TASK.csv, 'changes'), before: withThreads, open: (page) => openTask(page).getByText('Sent').first().scrollIntoViewIfNeeded() },
+  'task-comments': { at: task(TASK.csv, 'changes'), before: withThreads, open: (page) => openTask(page).getByText(/sent/i).first().scrollIntoViewIfNeeded() },
   'task-preview': { at: task(TASK.running, 'preview'), open: appShows },
   'task-preview-phone': { at: task(TASK.running, 'preview'), open: steps(appShows, pressIfShown('Phone'), press('Output'), (page) => openTask(page).getByText('GET /api/week').first().waitFor()) },
   'task-preview-idle': { at: task(TASK.csv, 'preview'), open: (page) => openTask(page).getByText('make dev').waitFor() },
@@ -1309,9 +1311,11 @@ export async function visit(browser, base, name, { width, height, theme = 'light
   const context = await browser.newContext({ viewport: { width, height }, deviceScaleFactor: scale, colorScheme: theme, reducedMotion: 'reduce', hasTouch: width <= 600 });
   // It runs in the frame of a page of the workspace too, which has no storage.
   await context.addInitScript((t) => { if (window === top) localStorage.setItem('wallfacer-theme', t); }, theme);
+  await context.addInitScript((name) => { if (window === top) localStorage.setItem('wallfacer-language', name); }, LANGUAGE);
   // A browser without a window refuses notifications whatever it is told, which most people's does not.
   await context.addInitScript((is) => Object.defineProperty(Notification, 'permission', { get: () => is }), scene.notifications ?? 'granted');
   const page = await context.newPage();
+  if (LANGUAGE !== 'en') inTheLanguage(page);
   const close = async () => {
     await page.unrouteAll({ behavior: 'ignoreErrors' }); // a request that a scene answers can still be under way
     await context.close();

@@ -10,6 +10,7 @@ import { chromium } from 'playwright';
 import { PAGES, TASK_PAGES } from './demo-pages.mjs';
 import { serve } from './demo-serve.mjs';
 import { STORIES } from './demo-stories.mjs';
+import { inTheLanguage } from './language.mjs';
 import { BROWSER, arg, inParallel } from './scenes.mjs';
 
 const VIEWS = [
@@ -144,6 +145,7 @@ const CORNERS = [4, 6, 8, 10, 12, 999];
 /** The start page: somebody starts the demo there, changes the theme, begins again, opens another page and makes it as large as the window. */
 async function start(view, path) {
   const { page, wrong, close } = await open(view, site.website + path, '[data-start]');
+  if (path) inTheLanguage(page);
   const demo = page.frameLocator('.demo-page iframe');
   const phone = view.name === 'phone';
   const window = page.locator('.demo-window');
@@ -164,6 +166,7 @@ async function start(view, path) {
     await press('[data-start]');
     await usable();
     await demo.getByText('I forget to stop the timer').first().waitFor();
+    await demo.locator(`html[lang="${await page.locator('html').getAttribute('lang')}"]`).waitFor({ state: 'attached' });
     if (phone) { await shoot('2'); await press('[data-back]'); await page.locator('.is-large').waitFor({ state: 'detached' }); }
     await press('[data-theme-button]');
     await demo.locator(`html[data-theme="${view.theme === 'dark' ? 'light' : 'dark'}"]`).waitFor({ state: 'attached' });
