@@ -153,7 +153,7 @@ defineExpose({ close });
     max-width: none;
     max-height: 94dvh;
     border-width: 1px 0 0;
-    border-radius: var(--r-xl) var(--r-xl) 0 0;
+    border-radius: var(--r-float) var(--r-float) 0 0;
     /* A browser that cuts at round corners draws the frost at the foot without its fade, over the last line. */
     overflow: visible;
   }

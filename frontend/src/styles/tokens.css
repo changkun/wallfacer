@@ -46,8 +46,8 @@
   --r-sm: 6px; /* controls, rows, notes */
   --r-md: 8px; /* a button on a phone, which is higher */
   --r-lg: 10px; /* cards and menus */
-  --r-xl: 12px; /* dialogs */
-  --r-float: 16px; /* the bar at the foot of a phone */
+  --r-xl: 12px; /* the page, its columns, a panel */
+  --r-float: 16px; /* the field to write in, and what floats and has one in it: dialogs, the chat, the bar at the foot of a phone */
   --r-pill: 999px; /* switches and bars that measure something */
 
   /* Space */

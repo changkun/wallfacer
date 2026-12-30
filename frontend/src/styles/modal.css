@@ -33,7 +33,7 @@
   --frost-on: var(--bg-card);
   background: var(--bg-card);
   border: 1px solid var(--rule);
-  border-radius: var(--r-xl);
+  border-radius: var(--r-float);
   box-shadow: var(--sh-pop);
   overflow: hidden;
   animation: rise var(--dur-in) var(--ease-fluid);
