@@ -1,6 +1,7 @@
 <script setup lang="ts">
 // How the board shows its tasks: what the menu View offers, drawn with the tasks that are shown.
 import { computed } from 'vue';
+import { t } from '../i18n';
 import { choicesIn, type Arrangement, type Row } from '../lib/display';
 import { TASK_STATUS } from '../lib/labels';
 import type { Column } from '../ui/groups';
@@ -24,9 +25,9 @@ const arrangements = computed<Arrangement<BoardView['layout']>[]>(() => [
 ]);
 
 const rows = computed<Row<keyof BoardView & string>[]>(() => [
-  ...(choices.value.length > 1 ? [{ key: layout.value === 'lanes' ? 'lanes' as const : 'group' as const, label: 'Group', options: choices.value.map((value) => ({ value, label: GROUPS[value] })) }] : []),
-  { key: 'order', label: 'Order', options: choicesIn(ORDERS) },
-  ...(layout.value === 'list' ? [] : [{ key: 'cards' as const, label: 'Cards', options: choicesIn(CARDS), few: true }]),
+  ...(choices.value.length > 1 ? [{ key: layout.value === 'lanes' ? 'lanes' as const : 'group' as const, label: t('Group'), options: choices.value.map((value) => ({ value, label: GROUPS[value] })) }] : []),
+  { key: 'order', label: t('Order', { as: 'sort' }), options: choicesIn(ORDERS) },
+  ...(layout.value === 'list' ? [] : [{ key: 'cards' as const, label: t('Cards'), options: choicesIn(CARDS), few: true }]),
 ]);
 // The lanes stay what they were when they came, whatever else divides the tasks later.
 const change = (to: Partial<BoardView>) => board.change(to.layout === 'lanes' ? { ...to, lanes: lanesBy.value } : to);

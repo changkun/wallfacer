@@ -1,11 +1,12 @@
 // The four columns of a board, of a person's own and of their team's.
 import type { TaskStatus } from '../api/types';
+import { t } from '../i18n';
 import { TASK_STATUS, type Glyph } from '../lib/labels';
 import type { Head } from '../ui/groups';
 
 export type ColumnId = 'backlog' | 'progress' | 'waiting' | 'done';
 
-export const COLUMNS: Record<ColumnId, string> = { backlog: 'Backlog', progress: 'In progress', waiting: 'Waiting', done: 'Done' };
+export const COLUMNS: Record<ColumnId, string> = { backlog: t('Backlog'), progress: t('In progress'), waiting: t('Waiting'), done: t('Done') };
 
 /** What wants the person first, where tasks of every state stand together. */
 export const TOGETHER: readonly ColumnId[] = ['waiting', 'progress', 'backlog', 'done'];
@@ -20,8 +21,8 @@ export const COLUMN_OF: Record<TaskStatus, ColumnId> = {
   cancelled: 'done',
 };
 
-/** What has happened at the time that a card shows. */
-export const SINCE: Record<ColumnId, string> = { backlog: 'Created', progress: 'Started', waiting: 'Updated', done: 'Updated' };
+/** What has happened at the time that a card shows, which follows it. */
+export const SINCE: Record<ColumnId, string> = { backlog: t('Created', { as: 'at' }), progress: t('Started', { as: 'at' }), waiting: t('Updated', { as: 'at' }), done: t('Updated', { as: 'at' }) };
 
 const GLYPH_OF: Record<ColumnId, Glyph> = { backlog: 'todo', progress: 'run', waiting: 'wait', done: 'done' };
 export const statusHead = (id: ColumnId): Head => ({ id, name: COLUMNS[id], glyph: GLYPH_OF[id] });

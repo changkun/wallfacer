@@ -29,6 +29,6 @@ useShortcuts({ filter: () => bar.value?.focus() });
 
 <template>
   <BarSearch ref="bar" label="Filter tasks" icon="filter" :text="board.filter" @clear="board.filter = ''">
-    <SearchField v-model="text" label="Filter tasks" placeholder="Filter" icon="filter" :hint="`Text or #tag, @ searches everywhere (${hint('filter')})`" />
+    <SearchField v-model="text" label="Filter tasks" placeholder="Filter" icon="filter" :hint="t('Text or #tag, @ searches everywhere ({0})', hint('filter'))" />
   </BarSearch>
 </template>

@@ -2,6 +2,7 @@
 // task or takes one of the team; a column of a project, a tag or a person gives the task that.
 // What a person cannot give by hand, such as the state of being done, takes no card.
 import { ref } from 'vue';
+import { t } from '../i18n';
 import { useProjectsStore } from '../projects/projects';
 import { useRoutineActions } from '../routines/schedule';
 import { call } from '../stores/call';
@@ -23,7 +24,7 @@ export function useDropping() {
   const routine = useRoutineActions();
   const steps = useTeamSteps(() => team.board!);
 
-  const giving = useAction((_card: Placed, give: () => Promise<unknown>) => give(), { failed: 'The task was not changed.', key: (card) => card.id });
+  const giving = useAction((_card: Placed, give: () => Promise<unknown>) => give(), { failed: t('The task was not changed.'), key: (card) => card.id });
 
   /** The card that is dragged now. */
   const dragged = ref<Placed>();

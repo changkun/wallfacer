@@ -4,7 +4,6 @@
 // menu and the open task have the same. A phone has no menu on a card: it would lie below the round
 // button at the foot, and the open task has all of it.
 import { RouterLink } from 'vue-router';
-import { plural } from '../lib/format';
 import { taskLink } from '../lib/links';
 import { standingOf } from '../preview/previews';
 import ProjectTile from '../projects/ProjectTile.vue';
@@ -32,7 +31,7 @@ const { board, actions, name, naming, facts, late, reporter, app, live, model, e
     <MarkedText v-else :text="name" :words="board.asked.words" />
     <template #corner>
       <AppMenu
-        v-if="menu.length && !board.onPhone" :items="menu" :label="`More for “${name}”`" button-class="icon-btn sm" :disabled="actions.busy(task)"
+        v-if="menu.length && !board.onPhone" :items="menu" :label="t('More for “{0}”', name)" button-class="icon-btn sm" :disabled="actions.busy(task)"
         @select="actions.run(task, $event)"
       />
       <LogoMark v-if="model" :name="model.logo" :label="model.name" :size="15" />
@@ -40,7 +39,7 @@ const { board, actions, name, naming, facts, late, reporter, app, live, model, e
     <template v-if="late || app" #notes>
       <NoteLine v-if="app" :tone="app.phase === 'ended' ? 'warn' : 'neutral'"><component :is="row ? 'span' : RouterLink" :class="!row && 'reach task-card__inline task-card__inline--quiet'" :to="row ? undefined : taskLink(task.id, 'preview')">Preview: {{ standingOf(app).toLowerCase() }}</component></NoteLine>
       <NoteLine v-if="late" tone="neutral">
-        {{ plural(late, 'commit') }} behind
+        {{ tn(late, '{0} commit behind', '{0} commits behind') }}
         <button v-if="!row" type="button" class="reach task-card__inline" :title="TASK_ACTIONS.sync.title" :disabled="actions.busy(task)" @click="actions.run(task, 'sync')">Sync</button>
       </NoteLine>
     </template>
@@ -51,17 +50,17 @@ const { board, actions, name, naming, facts, late, reporter, app, live, model, e
       <span v-if="facts.proven" class="task-card__proven" :class="{ 'task-card__proven--open': facts.proven.shown < facts.proven.of }" title="Requirements checked"><AppIcon name="check" :size="12" /> {{ facts.proven.shown }} of {{ facts.proven.of }}</span>
       <span
         v-if="facts.budget" class="task-card__budget" :class="{ 'task-card__budget--over': facts.budget.share === 1 }" role="progressbar" aria-label="Budget"
-        aria-valuemin="0" aria-valuemax="100" :aria-valuenow="Math.round(facts.budget.share * 100)" :title="`Budget: ${facts.budget.text}`"
+        aria-valuemin="0" aria-valuemax="100" :aria-valuenow="Math.round(facts.budget.share * 100)" :title="t('Budget: {0}', facts.budget.text)"
       ><span :style="{ width: `${facts.budget.share * 100}%` }" /></span>
       <component
         :is="origin.url ? 'a' : 'span'" v-if="origin" class="task-card__origin" :href="origin.url || undefined" :target="origin.url ? '_blank' : undefined"
         :rel="origin.url ? 'noopener' : undefined" :title="origin.title"
       >{{ origin.name }}</component>
-      <span v-if="project" class="task-card__named" :title="`Project ${project}`"><ProjectTile :project="{ id: task.project!, name: project }" :size="14" /> {{ project }}</span>
+      <span v-if="project" class="task-card__named" :title="t('Project {0}', project)"><ProjectTile :project="{ id: task.project!, name: project }" :size="14" /> {{ project }}</span>
       <button
-        v-for="t in tags" :key="t.rawTag" type="button" class="task-card__tag" :class="t.tone && `task-card__tag--${t.tone}`"
-        :title="`Filter by ${t.rawTag}`" @click="board.filterByTag(t.rawTag)"
-      >{{ t.label }}</button>
+        v-for="tag in tags" :key="tag.rawTag" type="button" class="task-card__tag" :class="tag.tone && `task-card__tag--${tag.tone}`"
+        :title="t('Filter by {0}', tag.rawTag)" @click="board.filterByTag(tag.rawTag)"
+      >{{ tag.label }}</button>
       <span v-if="spec" class="task-card__named" title="Spec"><AppIcon name="plan" :size="12" /> {{ spec }}</span>
       <span v-if="reporter" :title="reporter.title">from {{ reporter.name }}</span>
       <span v-if="spent">{{ spent }}</span>

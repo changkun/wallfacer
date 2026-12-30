@@ -1,6 +1,7 @@
 <script setup lang="ts">
 // The deleted tasks, which can come back until the server clears them away.
 import type { TaskRecord } from '../api/types.gen';
+import { t } from '../i18n';
 import { ago, dateTime, instant, roughly } from '../lib/format';
 import { useNow } from '../lib/useNow';
 import { call } from '../stores/call';
@@ -26,10 +27,13 @@ const deleted = useResource(
 const restoring = useAction(async (task: TaskRecord) => {
   await tasks.send(task.id, call('PATCH /tasks/{id}', { id: task.id, body: { deleted: false } }));
   await deleted.reload();
-}, { failed: 'The task was not restored.', done: (_, task) => `“${taskName(task)}” was restored.`, key: (task) => task.id });
+}, { failed: t('The task was not restored.'), done: (_, task) => t('“{0}” was restored.', taskName(task)), key: (task) => task.id });
 /** How long it can still come back. The server may keep it for good. */
-const left = (task: TaskRecord) => (task.purge_at ? `${roughly(instant(task.purge_at) - now.value)} left` : ago(task.deleted_at, now.value));
-const dates = (task: TaskRecord) => [`Deleted ${dateTime(task.deleted_at, now.value)}`, task.purge_at && `Kept until ${dateTime(task.purge_at, now.value)}`].filter(Boolean).join('. ');
+const left = (task: TaskRecord) => (task.purge_at ? t('{0} left', roughly(instant(task.purge_at) - now.value)) : ago(task.deleted_at, now.value));
+function dates(task: TaskRecord) {
+  const [gone, until] = [dateTime(task.deleted_at, now.value), dateTime(task.purge_at, now.value)];
+  return until ? t('Deleted {0}. Kept until {1}', gone, until) : t('Deleted {0}', gone);
+}
 </script>
 
 <template>
@@ -41,7 +45,7 @@ const dates = (task: TaskRecord) => [`Deleted ${dateTime(task.deleted_at, now.va
             <span class="row-title" :title="taskName(task)">{{ taskName(task) }}</span>
             <div class="row-end">
               <span class="row-meta" :title="dates(task)">{{ left(task) }}</span>
-              <button type="button" class="btn quiet" :aria-label="`Restore “${taskName(task)}”`" :disabled="restoring.busy(task.id)" @click="restoring.run(task)">Restore</button>
+              <button type="button" class="btn quiet" :aria-label="t('Restore “{0}”', taskName(task))" :disabled="restoring.busy(task.id)" @click="restoring.run(task)">Restore</button>
             </div>
           </li>
         </ul>

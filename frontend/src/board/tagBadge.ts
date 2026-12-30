@@ -1,5 +1,6 @@
 // How a tag of a task is read. priority:* is structured; spawned-by:* holds the ID of the
 // routine that made the task, which says nothing to a reader; everything else is a label.
+import { t } from '../i18n';
 
 export type TagKind = 'priority' | 'spawned' | 'label';
 
@@ -22,7 +23,7 @@ export function classifyTag(rawTag: string): RenderedTag {
     return { rawTag, kind: 'priority', label: level, tone };
   }
   if (lower.startsWith('spawned-by:')) {
-    return { rawTag, kind: 'spawned', label: 'routine', tone: '' };
+    return { rawTag, kind: 'spawned', label: t('routine'), tone: '' };
   }
   return { rawTag, kind: 'label', label: rawTag, tone: '' };
 }

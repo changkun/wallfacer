@@ -13,12 +13,12 @@ const emit = defineEmits<{ fold: [] }>();
 <template>
   <section class="board-column" :class="{ 'board-column--folded': folded && !isPart, 'board-column--part': isPart }" data-board-column :aria-label="of.name">
     <template v-if="folded && !isPart">
-      <button type="button" class="board-column__strip" :title="`Expand ${of.name}`" aria-expanded="false" @click="emit('fold')"><GroupHead :of="of" :filtered="filtered" /></button>
+      <button type="button" class="board-column__strip" :title="t('Expand {0}', of.name)" aria-expanded="false" @click="emit('fold')"><GroupHead :of="of" :filtered="filtered" /></button>
       <slot name="strip" />
     </template>
     <div v-else class="board-column__tray">
       <header class="board-column__head cover">
-        <button v-if="canFold" type="button" class="board-column__name" :title="`${folded ? 'Expand' : 'Collapse'} ${of.name}`" :aria-expanded="!folded" @click="emit('fold')">
+        <button v-if="canFold" type="button" class="board-column__name" :title="folded ? t('Expand {0}', of.name) : t('Collapse {0}', of.name)" :aria-expanded="!folded" @click="emit('fold')">
           <GroupHead :of="of" :filtered="filtered" :spent="spent" /><AppIcon v-if="isPart" class="board-column__turn" :name="folded ? 'chevron-right' : 'chevron-down'" :size="14" />
         </button>
         <GroupHead v-else :of="of" :filtered="filtered" :spent="spent" />

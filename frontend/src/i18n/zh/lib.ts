@@ -37,7 +37,6 @@ export const lib = {
   Ready: '可以开始',
   'Partly done': '部分完成',
   Cancelled: '已取消',
-  Backlog: '待办',
   'Not passed': '未通过',
   Stopped: '已停止',
   Screenshot: '截图',

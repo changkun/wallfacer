@@ -30,12 +30,12 @@ const isEmpty = computed(() => layout.value === 'list' && !board.cards.length &&
 
 <template>
   <div v-if="isEmpty" class="board-empty">
-    <EmptyPage :line="board.hidden ? 'No open tasks' : 'No tasks yet'"><button type="button" class="btn" aria-label="New task" :title="`New task (${hint('newTask')})`" @click="ui.newTask = true">New</button></EmptyPage>
+    <EmptyPage :line="board.hidden ? t('No open tasks') : t('No tasks yet')"><button type="button" class="btn" aria-label="New task" :title="t('New task ({0})', hint('newTask'))" @click="ui.newTask = true">New</button></EmptyPage>
     <ArchivedTasks class="board-empty__archive" row />
   </div>
   <template v-else>
     <p v-if="nothingShown" class="board-none" role="status">
-      {{ board.filter.trim() ? `No tasks match “${board.filter.trim()}”.` : 'No matching tasks.' }}
+      {{ board.filter.trim() ? t('No tasks match “{0}”.', board.filter.trim()) : t('No matching tasks.') }}
       <button type="button" class="btn quiet" aria-label="Clear filter" @click="board.showAll()">Clear</button>
     </p>
     <BoardList v-if="layout === 'list'" :parts="parts" />

@@ -2,6 +2,7 @@
 // What Wallfacer does by itself in the open workspace, each with its switch.
 import { ref } from 'vue';
 import type { AutomationSwitches, ReleaseRhythm } from '../api/types.gen';
+import { t } from '../i18n';
 import { RHYTHM } from '../lib/labels';
 import { call } from '../stores/call';
 import AppSelect from '../ui/AppSelect.vue';
@@ -25,11 +26,11 @@ async function set(body: Partial<AutomationSwitches>) {
   // Into the state that was changed: another one that the stream has told meanwhile is as new.
   if (before) before.automation = now;
 }
-const saving = useAction((id: Automation, to: boolean | ReleaseRhythm) => set({ [id]: to }), { failed: 'The setting was not saved.', key: (id) => id });
+const saving = useAction((id: Automation, to: boolean | ReleaseRhythm) => set({ [id]: to }), { failed: t('The setting was not saved.'), key: (id) => id });
 
 /** Whether the switch for issues was pressed while there was no label yet. */
 const asked = ref(false);
-const labelling = useAction((label: string) => set({ issues: !!label, issue_label: label }), { failed: 'Not saved.', inline: true });
+const labelling = useAction((label: string) => set({ issues: !!label, issue_label: label }), { failed: t('Not saved.'), inline: true });
 async function label(to: string) {
   if (await labelling.run(to)) asked.value = false;
 }

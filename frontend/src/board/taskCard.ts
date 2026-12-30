@@ -5,6 +5,7 @@
 // be done is in the menu.
 import { computed, onBeforeUnmount, onMounted, ref } from 'vue';
 import type { Task } from '../api/types';
+import { t } from '../i18n';
 import { cost, dateTime, instant, roughly, wholeMinutes } from '../lib/format';
 import { standing, waitsForHost } from '../landing/line';
 import { useWay } from '../landing/way';
@@ -80,7 +81,7 @@ export function useTaskCard(props: TaskCardProps) {
   const reporter = computed(() => {
     const view = team.board?.view;
     const wrote = props.task.shared && team.find(props.task.shared.id)?.reporter;
-    return view && wrote && wrote !== view.you ? { name: nameOf(view, wrote), title: `Created by ${titleOf(view, wrote)}` } : null;
+    return view && wrote && wrote !== view.you ? { name: nameOf(view, wrote), title: t('Created by {0}', titleOf(view, wrote)) } : null;
   });
 
   // A pull request may be behind, unless its repository wants it otherwise, and then it says so itself.

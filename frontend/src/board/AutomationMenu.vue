@@ -2,6 +2,7 @@
 // The switches of the automation, one press away from the board.
 import { computed } from 'vue';
 import { RouterLink } from 'vue-router';
+import { t } from '../i18n';
 import AppIcon from '../ui/AppIcon.vue';
 import AppPanel from '../ui/AppPanel.vue';
 import { barIsTight, useBarPanel } from '../ui/bar';
@@ -12,8 +13,8 @@ const automation = useAutomation();
 const working = computed(() => Object.values(automation.value).some(Boolean));
 const stopped = useStopped();
 const says = computed(() => {
-  if (stopped.value.size) return 'Automation: stopped by an error';
-  return working.value ? 'Automation: on' : 'Automation: off';
+  if (stopped.value.size) return t('Automation: stopped by an error');
+  return working.value ? t('Automation: on') : t('Automation: off');
 });
 
 const { open, button, anchor } = useBarPanel(() => ({

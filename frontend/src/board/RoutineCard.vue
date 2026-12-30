@@ -3,6 +3,7 @@
 // and what can be done with the routine is in its menu.
 import { computed } from 'vue';
 import type { Task } from '../api/types';
+import { t } from '../i18n';
 import { dateTime } from '../lib/format';
 import { taskLink } from '../lib/links';
 import { steady } from '../lib/steady';
@@ -36,7 +37,7 @@ const config = useConfigStore();
 const name = computed(() => taskName(props.task));
 const notes = steady<Note[]>(() => [{
   text: nextRun(props.task, now.value, rules.against('autoimplement')), tone: 'neutral',
-  title: `${timesText(props.task)}. ${lastRun(props.task, now.value)}`,
+  title: t('{0}. {1}', timesText(props.task), lastRun(props.task, now.value)),
 }]);
 const model = steady(() => (board.tells('model') ? modelMark(config.server, props.task) : undefined));
 const project = computed(() => (board.tells('project') ? projects.nameBeside(props.task.project) : ''));
@@ -58,10 +59,10 @@ function onKeydown(e: KeyboardEvent) {
   >
     <MarkedText :text="name" :words="board.asked.words" />
     <template #corner>
-      <AppMenu v-if="!board.onPhone" :items="menu" :label="`More for “${name}”`" button-class="icon-btn sm" :disabled="actions.busy(task)" @select="actions.run(task, $event)" />
+      <AppMenu v-if="!board.onPhone" :items="menu" :label="t('More for “{0}”', name)" button-class="icon-btn sm" :disabled="actions.busy(task)" @select="actions.run(task, $event)" />
       <LogoMark v-if="model" :name="model.logo" :label="model.name" :size="15" />
     </template>
-    <template v-if="project" #facts><span class="task-card__named" :title="`Project ${project}`"><ProjectTile :project="{ id: task.project!, name: project }" :size="14" /> {{ project }}</span></template>
+    <template v-if="project" #facts><span class="task-card__named" :title="t('Project {0}', project)"><ProjectTile :project="{ id: task.project!, name: project }" :size="14" /> {{ project }}</span></template>
   </CardFrame>
 </template>
 

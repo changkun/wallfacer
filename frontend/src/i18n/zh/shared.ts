@@ -133,6 +133,8 @@ export const shared = {
   'Code|to enter': '验证码',
   Push: '推送',
   Exceptions: '例外',
+  Errors: '错误',
+  Status: '状态',
 
   // States and choices
   All: '全部',
@@ -177,6 +179,10 @@ export const shared = {
   Passed: '通过',
   Reviewing: '正在评审',
   Other: '其他',
+  Merged: '已合并',
+  Created: '创建时间',
+  Updated: '更新时间',
+  Backlog: '待办',
 
   // What a button does
   Actions: '操作',
@@ -299,6 +305,8 @@ export const shared = {
   '{0} tokens': '{0} 个 token',
   '{0} to {1}': '{0} 至 {1}',
   '{0} and {1} others': '{0} 和另外 {1} 人',
+  'Blocked by {0}': '等待 {0}',
+  'No tasks match “{0}”.': '没有符合“{0}”的任务。',
 
   // Sentences
   'The name was not changed.': '未能更改名称。',

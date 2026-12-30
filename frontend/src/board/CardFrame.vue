@@ -72,7 +72,7 @@ const notes = computed(() => (marked.value && !props.live ? props.notes.map((n, 
       <div class="task-card__facts"><slot name="facts" /></div>
       <div class="task-card__end">
         <span class="task-card__size"><slot name="size" /></span>
-        <span v-if="waited || row" class="task-card__waited" :title="waited && `Waiting for ${waited}`">{{ waited }}</span>
+        <span v-if="waited || row" class="task-card__waited" :title="waited && t('Waiting for {0}', { as: 'time' }, waited)">{{ waited }}</span>
         <span class="task-card__steps"><slot name="steps" /></span>
       </div>
     </div>

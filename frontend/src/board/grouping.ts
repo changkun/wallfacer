@@ -1,6 +1,7 @@
 // The groups in which the board shows its tasks: its columns, the sections of its list and its
 // lanes. A task is in one group. Grouping changes no task.
 import { computed } from 'vue';
+import { t } from '../i18n';
 import { logoOf, modelName, modelOfTask } from '../models/models';
 import { useProjectsStore } from '../projects/projects';
 import { useConfigStore } from '../stores/config';
@@ -17,7 +18,7 @@ import type { BoardView, GroupBy } from './view';
 export type Group = GroupOf<Placed>;
 
 const STATUSES = Object.keys(COLUMNS) as ColumnId[];
-const EVERYTHING: Head = { id: 'all', name: 'Tasks' };
+const EVERYTHING: Head = { id: 'all', name: t('Tasks') };
 /** What a task has beside its state. */
 const KINDS = ['project', 'person', 'tag', 'model'] as const satisfies GroupBy[];
 
@@ -31,12 +32,12 @@ export function useGrouping() {
   const personHead = (id: string): Head => {
     const view = people.value;
     const person = view && personOf(view, id);
-    return person ? { id, name: id === view.you ? 'You' : titleOf(view, id), person } : { id, name: id ? 'Someone' : 'Nobody' };
+    return person ? { id, name: id === view.you ? t('You') : titleOf(view, id), person } : { id, name: id ? t('Someone') : t('Nobody') };
   };
   function modelHead({ task }: Placed): Head {
-    if (!task) return { id: '', name: 'No model' };
+    if (!task) return { id: '', name: t('No model') };
     const model = modelOfTask(config.server, task);
-    const name = modelName(config.server, model) || 'Auto';
+    const name = modelName(config.server, model) || t('Auto');
     return { id: name, name, logo: logoOf(config.server, model) };
   }
   function headOf(by: GroupBy, card: Placed): Head {
@@ -45,7 +46,7 @@ export function useGrouping() {
       case 'status': return statusHead(columnOf(card));
       case 'project': return projects.headOf(work.project ?? '');
       case 'person': return personHead(card.team ? card.team.owner : people.value?.you ?? '');
-      case 'tag': { const tag = labelTag(card.tags); return tag ? { id: tag, name: tag, tile: tag } : { id: '', name: 'No tag' }; }
+      case 'tag': { const tag = labelTag(card.tags); return tag ? { id: tag, name: tag, tile: tag } : { id: '', name: t('No tag') }; }
       case 'model': return modelHead(card);
       case 'none': return EVERYTHING;
     }

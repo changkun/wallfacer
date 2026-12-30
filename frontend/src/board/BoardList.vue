@@ -49,7 +49,7 @@ const parts = { ...props.parts, placed: glide.placed };
           <AppIcon :name="closed.has(g.id) ? 'chevron-right' : 'chevron-down'" :size="13" /><GroupHead :of="g" :filtered="board.filtered" :spent="spentOn(g.shown)" />
         </button>
         <GroupControls v-if="byStatus" :of="g" />
-        <button v-if="byStatus && g.id === 'backlog' && !barIsTight" type="button" class="icon-btn sm" aria-label="New task" :title="`New task (${hint('newTask')})`" @click="ui.newTask = true"><AppIcon name="add" :size="14" /></button>
+        <button v-if="byStatus && g.id === 'backlog' && !barIsTight" type="button" class="icon-btn sm" aria-label="New task" :title="t('New task ({0})', hint('newTask'))" @click="ui.newTask = true"><AppIcon name="add" :size="14" /></button>
       </header>
       <BoardCards v-if="!closed.has(g.id)" class="board-list__cards" :cards="g.shown" :head="g" :parts="parts" row />
     </section>

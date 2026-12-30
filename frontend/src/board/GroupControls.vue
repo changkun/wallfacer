@@ -2,8 +2,8 @@
 // What concerns a whole state of tasks: how many may be at work, and of those that are done, which
 // are shown and putting them away. A phone always has all of them, behind one line.
 import { computed } from 'vue';
+import { t, tn } from '../i18n';
 import { choicesIn } from '../lib/display';
-import { plural } from '../lib/format';
 import { workspaceSettings } from '../lib/links';
 import { call } from '../stores/call';
 import { useOpenWorkspaceStore } from '../stores/openWorkspace';
@@ -24,8 +24,8 @@ const done = computed(() => props.of.shown.flatMap((c) => c.task ?? []));
 const archiving = useAction(
   async () => (await call('POST /tasks/archive-done', { body: { ids: done.value.map((t) => t.id) } })).archived,
   {
-    failed: 'Some tasks were not archived.',
-    done: (ids) => (ids.length ? `${plural(ids.length, 'task')} archived.` : ''),
+    failed: t('Some tasks were not archived.'),
+    done: (ids) => (ids.length ? tn(ids.length, '{0} task archived.', '{0} tasks archived.') : ''),
     undo: async (ids) => { await call('POST /tasks/unarchive', { body: { ids } }); },
   },
 );
@@ -33,8 +33,8 @@ const archiving = useAction(
 const items = computed<MenuItem<Finished | 'archive'>[]>(() => [
   ...choicesIn(FINISHED).map(({ value, label }) => ({ id: value, label, checked: board.view.finished === value })),
   {
-    id: 'archive', label: 'Archive', icon: 'archive', separated: true, disabled: !done.value.length || archiving.busy(),
-    hint: board.filtered || board.hidden ? 'Shown tasks only' : undefined,
+    id: 'archive', label: t('Archive'), icon: 'archive', separated: true, disabled: !done.value.length || archiving.busy(),
+    hint: board.filtered || board.hidden ? t('Shown tasks only') : undefined,
   },
 ]);
 function choose(id: Finished | 'archive') {
@@ -45,7 +45,7 @@ function choose(id: Finished | 'archive') {
 
 <template>
   <RouterLink v-if="limit" class="btn quiet" title="Change limit" :to="workspaceSettings()">max {{ limit }}</RouterLink>
-  <button v-if="of.id === 'done' && board.onPhone" type="button" class="btn quiet" :disabled="!done.length || archiving.busy()" @click="archiving.run()">{{ board.filtered ? 'Archive shown' : 'Archive all' }}</button>
+  <button v-if="of.id === 'done' && board.onPhone" type="button" class="btn quiet" :disabled="!done.length || archiving.busy()" @click="archiving.run()">{{ board.filtered ? t('Archive shown') : t('Archive all') }}</button>
   <template v-else-if="of.id === 'done'">
     <button v-if="board.hidden" type="button" class="btn quiet" title="Show all" @click="choose('all')">{{ board.hidden }} hidden</button>
     <AppMenu :items="items" label="Finished tasks" button-class="icon-btn sm" @select="choose" />

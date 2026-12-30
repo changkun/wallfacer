@@ -2,6 +2,7 @@
 // state of the task: what is on a card is what the next decision about it needs, and nothing that
 // all cards have in common. No person chooses single facts.
 import type { ChangeSize, Task } from '../api/types.gen';
+import { t } from '../i18n';
 import { openPulls, waitsForHost } from '../landing/line';
 import { listed } from '../lib/format';
 import { plainText } from '../lib/plainText';
@@ -62,7 +63,7 @@ function wordsOf(task: Task, notes: readonly Note[]): CardFacts['words'] {
 
 function budgetOf(task: Task): CardFacts['budget'] {
   const parts = isWorking(task) ? usedOf(task) : [];
-  return parts.length ? { share: Math.max(...parts.map((p) => p.share)), text: parts.map((p) => p.text).join(', ') } : null;
+  return parts.length ? { share: Math.max(...parts.map((p) => p.share)), text: parts.map((p) => p.text).join(t(', ')) } : null;
 }
 
 function landedOf(task: Task): CardFacts['landed'] {
@@ -70,16 +71,16 @@ function landedOf(task: Task): CardFacts['landed'] {
   const landed = landedIn(task);
   if (landed.length) {
     const branches = [...new Set(landed.flatMap((folder) => task.targets?.[folder] ?? []))];
-    return branches.length ? { text: branches.join(', '), title: `Merged into ${listed(branches)}`, branch: true } : { text: 'Merged' };
+    return branches.length ? { text: branches.join(t(', ')), title: t('Merged into {0}', listed(branches)), branch: true } : { text: t('Merged') };
   }
-  if (task.unchanged) return { text: 'No changes' };
-  return openPulls(task).length ? { text: 'Not merged', title: openPulls(task).join(', ') } : null;
+  if (task.unchanged) return { text: t('No changes') };
+  return openPulls(task).length ? { text: t('Not merged'), title: openPulls(task).join(t(', ')) } : null;
 }
 
 /** A requirement without proof is in their count, and what blocks a task has its name. */
 function told(note: Note, counted: boolean): Note[] {
   if (note.proof && counted) return [];
-  return [note.names?.length ? { ...note, text: `${note.text} by ${note.names.join(', ')}` } : note];
+  return [note.names?.length ? { ...note, text: t('Blocked by {0}', note.names.join(t(', '))) } : note];
 }
 
 export function factsOf(task: Task, { notes: all, size, takenBack, large }: Around): CardFacts {

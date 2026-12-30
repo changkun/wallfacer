@@ -2,7 +2,7 @@
 // Says over the board which tasks are missing from it, because the server cannot read them.
 import { computed } from 'vue';
 import { RouterLink } from 'vue-router';
-import { plural } from '../lib/format';
+import { count } from '../lib/format';
 import { useOpenWorkspaceStore } from '../stores/openWorkspace';
 import AppIcon from '../ui/AppIcon.vue';
 import CopyButton from '../ui/CopyButton.vue';
@@ -14,7 +14,7 @@ const folders = computed(() => workspace.state?.unread_tasks ?? []);
 <template>
   <div v-if="folders.length" class="unread-tasks">
     <section class="unread-tasks__box" aria-label="Tasks that cannot be read">
-      <p><AppIcon name="warning" :size="14" /><span><strong>{{ plural(folders.length, 'task') }} cannot be read</strong>. See the server log, or restore {{ folders.length === 1 ? 'it' : 'them' }} from a <RouterLink class="link" to="/settings?tab=backup">backup</RouterLink>.</span></p>
+      <p><AppIcon name="warning" :size="14" /><span v-if="folders.length === 1"><strong>1 task cannot be read</strong>. See the server log, or restore it from a <RouterLink class="link" to="/settings?tab=backup">backup</RouterLink>.</span><span v-else><strong>{{ count(folders.length) }} tasks cannot be read</strong>. See the server log, or restore them from a <RouterLink class="link" to="/settings?tab=backup">backup</RouterLink>.</span></p>
       <ul>
         <li v-for="folder in folders" :key="folder"><code>{{ folder }}</code><CopyButton :text="folder" label="Copy path" /></li>
       </ul>

@@ -1,16 +1,17 @@
 // The parts of the work that Wallfacer can do by itself. Each workspace has its
 // own switches; that of releases has a rhythm. watcher is what the server calls the part that does it, in the health it tells.
 import { computed } from 'vue';
+import { t } from '../i18n';
 import { useRulesStore } from '../rules/rules';
 import { useOpenWorkspaceStore } from '../stores/openWorkspace';
 
 export const AUTOMATION = [
-  { id: 'issues', label: 'Issues', does: 'Create tasks from issues', watcher: 'issues' },
-  { id: 'errors', label: 'Errors', does: 'Create tasks from errors', watcher: 'errors' },
-  { id: 'autoimplement', label: 'Start', does: 'Start tasks from the backlog', watcher: 'auto-promote' },
-  { id: 'repair', label: 'Fix', does: 'Fix failed checks', watcher: 'host' },
-  { id: 'autosubmit', label: 'Merge', does: 'Merge finished tasks', watcher: 'auto-submit' },
-  { id: 'release', label: 'Release', does: 'Release what has passed its checks', watcher: 'release' },
+  { id: 'issues', label: t('Issues'), does: t('Create tasks from issues'), watcher: 'issues' },
+  { id: 'errors', label: t('Errors'), does: t('Create tasks from errors'), watcher: 'errors' },
+  { id: 'autoimplement', label: t('Start'), does: t('Start tasks from the backlog'), watcher: 'auto-promote' },
+  { id: 'repair', label: t('Fix'), does: t('Fix failed checks'), watcher: 'host' },
+  { id: 'autosubmit', label: t('Merge'), does: t('Merge finished tasks'), watcher: 'auto-submit' },
+  { id: 'release', label: t('Release'), does: t('Release what has passed its checks'), watcher: 'release' },
 ] as const;
 export type Automation = typeof AUTOMATION[number]['id'];
 

@@ -41,11 +41,11 @@ const parts = { ...props.parts, placed: () => frame.value?.placed() };
 </script>
 
 <template>
-  <BoardFrame ref="frame" :columns="columns" :order="order" :empty="onPhone && !board.filtered ? 'No tasks yet' : ''">
+  <BoardFrame ref="frame" :columns="columns" :order="order" :empty="onPhone && !board.filtered ? t('No tasks yet') : ''">
     <BoardColumn v-for="g in columns" :key="g.id" :of="g" :filtered="board.filtered" :folded="g.folded" :can-fold="g.canFold" :is-part="onPhone" :spent="spentOn(g.shown)" @fold="turn(g.id)">
       <template v-if="!onPhone" #controls><GroupControls v-if="group === 'status'" :of="g" /></template>
       <template v-if="isStatus(g, 'backlog') && !barIsTight" #top>
-        <NewTaskButton :title="`New task (${hint('newTask')})`" @press="ui.newTask = true" />
+        <NewTaskButton :title="t('New task ({0})', hint('newTask'))" @press="ui.newTask = true" />
       </template>
       <BoardCards
         class="cards" :class="{ 'cards--closed': onPhone || isStatus(g, 'done') }" :cards="g.shown" :head="g" :parts="parts"
@@ -54,7 +54,7 @@ const parts = { ...props.parts, placed: () => frame.value?.placed() };
       <template #strip>
         <!-- It lies over the strip only while a card is dragged, so that the strip can be pressed. -->
         <BoardCards class="cards cards--over" :class="{ 'cards--ready': dragged }" :cards="[]" :head="g" :parts="parts" />
-        <button v-if="isStatus(g, 'backlog')" type="button" class="icon-btn strip-button" aria-label="New task" :title="`New task (${hint('newTask')})`" @click="ui.newTask = true"><AppIcon name="add" /></button>
+        <button v-if="isStatus(g, 'backlog')" type="button" class="icon-btn strip-button" aria-label="New task" :title="t('New task ({0})', hint('newTask'))" @click="ui.newTask = true"><AppIcon name="add" /></button>
         <button v-if="isStatus(g, 'done')" type="button" class="icon-btn strip-button" aria-label="Archived tasks" title="Archived tasks" @click="openArchive(g.id)"><AppIcon name="archive" /></button>
       </template>
       <template v-if="isStatus(g, 'done')" #bottom><ArchivedTasks :opened="archiveAsked" :row="onPhone"><GroupControls v-if="onPhone" :of="g" /></ArchivedTasks></template>

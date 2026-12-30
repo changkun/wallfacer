@@ -19,6 +19,7 @@ const FINISHED = [
   'docs/LocalDocsPage.vue',
   'inbox/',
   'landing/',
+  'board/',
   'lib/',
   'preview/',
   'recording/',

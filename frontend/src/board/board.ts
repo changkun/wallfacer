@@ -2,6 +2,7 @@
 // shows, in four columns, through the filter of the person.
 import { defineStore } from 'pinia';
 import { computed, ref, watch } from 'vue';
+import { t } from '../i18n';
 import { steady } from '../lib/steady';
 import { useMedia } from '../lib/useSize';
 import { modelOfTask } from '../models/models';
@@ -123,7 +124,7 @@ export const useBoardStore = defineStore('board', () => {
       await tasks.refresh();
       throw e;
     }
-  }, { failed: 'The task was not moved.', key: (id) => id });
+  }, { failed: t('The task was not moved.'), key: (id) => id });
 
   // What is only here has an order of its own, which the team does not know.
   const alone = (card: Placed) => !team.board || !onTeam(card);

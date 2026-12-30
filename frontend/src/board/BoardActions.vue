@@ -31,6 +31,6 @@ useBarCommands(() => board.people.map((p, i) => ({ id: `of ${p.value}`, label: p
   <BoardViewMenu v-if="!board.onPhone" />
   <AutomationMenu />
   <FootButton label="New task" @press="newTask">
-    <button v-if="barIsTight || !hasBacklog" type="button" class="icon-btn" :title="`New task (${hint('newTask')})`" aria-label="New task" @click="newTask"><AppIcon name="add" /></button>
+    <button v-if="barIsTight || !hasBacklog" type="button" class="icon-btn" :title="t('New task ({0})', hint('newTask'))" aria-label="New task" @click="newTask"><AppIcon name="add" /></button>
   </FootButton>
 </template>
