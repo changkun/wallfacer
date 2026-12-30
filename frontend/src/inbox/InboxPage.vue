@@ -3,6 +3,7 @@
 // from here lies over the page, which stays as it was left. Below them is what the person was told.
 import { computed, onMounted } from 'vue';
 import { onBeforeRouteLeave } from 'vue-router';
+import { t } from '../i18n';
 import { BOARD, INBOX, taskIn } from '../lib/links';
 import { useNow } from '../lib/useNow';
 import { PHONE, useMedia } from '../lib/useSize';
@@ -22,7 +23,7 @@ const { inbox, reload } = useInboxStore();
 const workspaces = useWorkspacesStore();
 const now = useNow();
 const isPhone = useMedia(PHONE);
-const unread = computed(() => inbox.data.value?.unread.map((id) => workspaces.nameOf(id) || 'a workspace').join(', '));
+const unread = computed(() => inbox.data.value?.unread.map((id) => workspaces.nameOf(id) || t('a workspace')).join(t(', ')));
 // The answer can be a minute old.
 onMounted(() => { if (!inbox.loading.value) void reload(); });
 

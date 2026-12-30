@@ -10,12 +10,12 @@ import InboxStep from './InboxStep.vue';
 
 const props = defineProps<Entry>();
 defineEmits<{ changed: [] }>();
-const { isHere, task, why, project, workspace, open } = useEntry(props);
+const { isHere, task, title, why, project, workspace, open } = useEntry(props);
 const since = computed(() => roughly(props.now - instant(props.item.at)));
 </script>
 
 <template>
-  <ListCard :name="item.title" :to="isHere ? item.path : undefined" :why="why.text" :title="why.title" :tone="why.tone" :at="since" @open="open">
+  <ListCard :name="title" :to="isHere ? item.path : undefined" :why="why.text" :title="why.title" :tone="why.tone" :at="since" @open="open">
     <template v-if="project || workspace" #place><InboxPlace :project="project" :workspace="workspace" :size="18" /></template>
     <template #mark><InboxMark :item="item" :task="task" /></template>
     <InboxStep all :item="item" :task="task" :here="isHere" @open="open" @changed="$emit('changed')" />

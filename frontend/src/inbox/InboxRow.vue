@@ -12,17 +12,17 @@ import InboxStep from './InboxStep.vue';
 
 const props = defineProps<Entry>();
 defineEmits<{ changed: [] }>();
-const { isHere, task, why, project, workspace, open } = useEntry(props);
+const { isHere, task, title, why, project, workspace, open } = useEntry(props);
 const isOpen = useIsOpenHere(() => props.item.path);
-const name = computed(() => ({ class: 'list-row__name inbox-row__name', title: [props.item.title, why.value.text, why.value.title].filter(Boolean).join('\n') }));
+const name = computed(() => ({ class: 'list-row__name inbox-row__name', title: [title.value, why.value.text, why.value.title].filter(Boolean).join('\n') }));
 </script>
 
 <template>
   <li class="list-row inbox-row" :class="{ 'inbox-row--open': isOpen }">
     <InboxMark :item="item" :task="task" />
     <span class="inbox-row__words">
-      <RouterLink v-if="isHere" v-bind="name" :to="item.path" :aria-current="isOpen || undefined">{{ item.title }}</RouterLink>
-      <button v-else type="button" v-bind="name" @click="open">{{ item.title }}</button>
+      <RouterLink v-if="isHere" v-bind="name" :to="item.path" :aria-current="isOpen || undefined">{{ title }}</RouterLink>
+      <button v-else type="button" v-bind="name" @click="open">{{ title }}</button>
       <span class="list-row__beside inbox-row__why" :class="`inbox-row__why--${why.tone}`">{{ why.text }}</span>
     </span>
     <InboxPlace class="inbox-row__where" :project="project" :workspace="workspace" :size="14" />

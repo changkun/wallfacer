@@ -15,6 +15,7 @@ const FINISHED = [
   'comments/',
   'hooks/',
   'demo/',
+  'inbox/',
   'landing/',
   'lib/',
   'preview/',
