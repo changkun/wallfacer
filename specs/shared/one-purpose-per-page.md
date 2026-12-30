@@ -16,7 +16,7 @@ affects:
   - docs/guide/
 effort: large
 created: 2026-12-28
-updated: 2026-12-29
+updated: 2026-12-30
 author: changkun
 dispatched_task_id: null
 ---
@@ -66,7 +66,7 @@ that nothing has to be learned twice.
 *Changed on 2026-12-29:* each page kept its question, but the navigation no longer lists nine of them.
 A person works on a project and not on a function ([Pages around the project](around-projects.md)):
 
-- **Inbox** is new: *What waits for me?*, over all projects and workspaces, with the usual step of each. The agenda of Schedule has only what has a time.
+- **Inbox** is new: *What waits for me?*, over all projects and workspaces, with the usual step of each. The calendar of Schedule has only what has a time.
 - **Chat** is the conversation on the page of a project. **Plan** has no entry; a project and the search lead to it.
 - **Notes, Files and Whiteboard** are the Library, one entry with a tab for each.
 - **Agents** is a page of Settings.

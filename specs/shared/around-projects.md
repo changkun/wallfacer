@@ -19,7 +19,7 @@ affects:
   - docs/guide/
 effort: xlarge
 created: 2026-12-29
-updated: 2026-12-29
+updated: 2026-12-30
 author: changkun
 dispatched_task_id: null
 ---
@@ -37,7 +37,7 @@ one thing to be done, and for it they go through four pages and put together the
 
 - A task is wished for in Chat, looked at on Board, merged there, and released under Shipping. Its spec is under Plan.
 - What waits for the person is in four places, each with a number of its own: Board, Shipping, the next steps of Plan,
-  and the agenda of Schedule.
+  and the list of Schedule.
 - An agent in a chat proposes tasks and hears of them again only when the person writes. It cannot start one, write
   to one, or put them into an order, and says nothing when one is ready.
 - A project exists, with a goal, tasks, chats, notes and specs. On the screen it is a filter in a menu.
@@ -180,8 +180,8 @@ project, since when, and has the button that is the usual step. A press on the r
   the person. The answer of Shipping says of each change whether it waits, and no page works it out again.
 - An item has the ID of its project, and is empty where it belongs to none: a branch, a deployment, a folder.
 - The numbers in the sidebar are counted from the same answer.
-- It takes the place of `GET /api/day`, of "Waiting", proposals and "Merged" over the agenda of Schedule, and is what the
-  morning notice counts. The agenda has only what has a time.
+- It takes the place of `GET /api/day`, of "Waiting", proposals and "Merged" over the list of Schedule, and is what the
+  morning notice counts. The calendar has only what has a time.
 - An item of another workspace names it, and a press opens that workspace. Its button is there only when it leads somewhere: what
   Merge or Fix does depends on how that workspace is set up, which the console knows of the open one.
 - What still ends by itself is not in it yet (`stop.after`). A next step of Plan is not either: it does not wait, it is possible.
@@ -287,7 +287,7 @@ them apart: larger changes are tasks.
 Each can be used when it is done. The second and the fourth are; both came with the page of a project.
 
 1. **Several conversations at once.** The runtime, the stream by chat, whose a spec is.
-2. **Inbox.** `Board.waiting`, the route, the page, the numbers, the agenda without what waits.
+2. **Inbox.** `Board.waiting`, the route, the page, the numbers, the calendar without what waits.
 3. **Tasks and specs in a conversation.** The links, the chips, `@`.
 4. **The frame.** Sidebar, page of a project, Library, Agents under Settings, the phone, addresses that lead on, the guide and the scenes.
 5. **What the agent may do.** Blocks read by the server, `board`, the choice, `board.json` for chats.

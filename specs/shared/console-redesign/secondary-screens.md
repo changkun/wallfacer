@@ -14,7 +14,7 @@ affects:
   - frontend/src/ui/diagram/
 effort: large
 created: 2026-09-05
-updated: 2026-12-29
+updated: 2026-12-30
 author: changkun
 dispatched_task_id: null
 ---
@@ -86,7 +86,7 @@ another window. The store's own error is shown when the list could not be loaded
 
 A row (`RoutineRow.vue`) is one line of the shared look (`.list-row`): the name and, right behind it,
 when it runs; at the end what the last run brought, the switch and a menu with Run and Delete. When
-the next run is stands in the tooltip, since the agenda has it, and that it is paused is what the
+the next run is stands in the tooltip, since the calendar has it, and that it is paused is what the
 switch shows. What the run brought is the state of its task, which a press opens: "1 task, waiting". A task that ended without
 a changed file is "No changes". The tasks that an agent has added to the board are not in that,
 since no task records which run has made it. The workflow is named where it is not the default of the

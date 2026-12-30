@@ -16,7 +16,7 @@ affects:
   - docs/internals/schedule.md
 effort: xlarge
 created: 2026-12-25
-updated: 2026-12-25
+updated: 2026-12-30
 author: changkun
 dispatched_task_id: null
 ---
@@ -42,9 +42,12 @@ the rules for what agents see.
 
 ## The page
 
-**Schedule** takes the place of Routines in the navigation. It has two views:
+**Schedule** takes the place of Routines in the navigation. It has two tabs, **Calendar** and
+**Routines**. The calendar has two views, which a choice of two at the right of the bar changes. They
+are the same events seen in two ways, so they are no tabs. The page opens with the view that was
+chosen last, and its address names it (`?view=week`):
 
-- **Agenda**, the usual one: a list of days, today first, with a line at the present time.
+- **List**, the usual one: a list of days, today first, with a line at the present time.
 - **Week**: the days as columns with hours, all in sight without scrolling to the side. A phone
   has the seven days in one line and one of them below in its whole width.
 
@@ -58,10 +61,13 @@ A run and a start have no length. As blocks of half an hour they took a column e
 event beside three of them had a quarter of its width and no name that could be read.
 
 A press opens an entry beside its place, and on a phone at the foot of the window: first when and
-where it is, then the buttons to join the call and to open the note, then what is done before, at
-and after it, each as an act ("Write brief", "Create note", "Start task", "Write summary") with
-its time beside it, then people and text. The calendar is named where there is more than one. The routines have a tab of their own with the list
-of today, because one that runs each hour is managed and not looked up in a day.
+where it is, then the buttons to join the call and to open the note, then people and text, and at the
+end what is done before, at and after it, each as an act ("Write brief", "Create note", "Write
+summary") with its time beside it, and the reminder. **Start task** is the last of them, because it
+needs words: its field comes below it, as the last thing in the card, and what is above stays where
+it is. The dialog for a new event has the same order. The calendar is named where there is more than
+one. The routines have a tab of their own, because one that runs each hour is managed and not looked
+up in a day.
 
 The calendars are those of the person and the same in each workspace. Routines and tasks
 are those of the open workspace. An event for which something was planned in another
@@ -293,11 +299,11 @@ exceptions alone. Several at once are one message.
 ## The day
 
 Whoever sits down in the morning asks four things: what is on today, what waits for me, what
-have we said that we would do, and what became of yesterday. The agenda answers the first.
+have we said that we would do, and what became of yesterday. The list answers the first.
 The others are above it, over all workspaces, because the day of a person has only one list.
 They have the glyphs and the reasons of the board. Each group is one row that opens, on every
 device, so that the first event of the day is in sight; a group with a single entry is that entry.
-A second column beside the agenda was given up: its rows had another height, and between the
+A second column beside the list was given up: its rows had another height, and between the
 two was a hole as wide as the window allowed.
 
 | Group | What is in it |
