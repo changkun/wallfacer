@@ -4,8 +4,10 @@
 package spec
 
 import (
+	"fmt"
 	"os"
 	"path/filepath"
+	"slices"
 	"testing"
 )
 
@@ -45,7 +47,7 @@ func TestBuildTree_TopLevelLooseSpec(t *testing.T) {
 		t.Fatalf("unexpected errors: %v", tree.Errs)
 	}
 
-	loose, ok := tree.NodeAt("specs/loose.md")
+	loose, ok := tree.All["specs/loose.md"]
 	if !ok {
 		t.Fatal("loose top-level spec is missing from the tree")
 	}
@@ -56,13 +58,13 @@ func TestBuildTree_TopLevelLooseSpec(t *testing.T) {
 		t.Error("loose spec should be a leaf root")
 	}
 
-	if foo, ok := tree.NodeAt("specs/local/foo.md"); !ok {
+	if foo, ok := tree.All["specs/local/foo.md"]; !ok {
 		t.Error("track spec specs/local/foo.md is missing")
 	} else if foo.Value.Track != "local" {
 		t.Errorf("foo Track = %q, want local", foo.Value.Track)
 	}
 
-	if _, ok := tree.NodeAt("specs/README.md"); ok {
+	if _, ok := tree.All["specs/README.md"]; ok {
 		t.Error("README.md must not be added to the tree")
 	}
 }
@@ -83,7 +85,7 @@ func TestBuildTree_FreeFormDocNodes(t *testing.T) {
 		t.Fatalf("BuildTree: %v", err)
 	}
 
-	overview, ok := tree.NodeAt("specs/00-overview.md")
+	overview, ok := tree.All["specs/00-overview.md"]
 	if !ok {
 		t.Fatal("frontmatter-less file missing from tree (should be a doc node)")
 	}
@@ -97,7 +99,7 @@ func TestBuildTree_FreeFormDocNodes(t *testing.T) {
 		t.Errorf("doc node Status = %q, want empty", overview.Value.Status)
 	}
 
-	notes, ok := tree.NodeAt("specs/raw-notes.md")
+	notes, ok := tree.All["specs/raw-notes.md"]
 	if !ok {
 		t.Fatal("frontmatter-less, H1-less file missing from tree")
 	}
@@ -105,14 +107,14 @@ func TestBuildTree_FreeFormDocNodes(t *testing.T) {
 		t.Errorf("doc node Title = %q, want filename fallback %q", notes.Value.Title, "Raw Notes")
 	}
 
-	if foo, ok := tree.NodeAt("specs/local/foo.md"); !ok {
+	if foo, ok := tree.All["specs/local/foo.md"]; !ok {
 		t.Error("normal spec specs/local/foo.md is missing")
 	} else if foo.Value.Doc {
 		t.Error("normal spec must not be marked Doc")
 	}
 
 	// The malformed file must NOT become a doc node; it stays in tree.Errs.
-	if _, ok := tree.NodeAt("specs/broken.md"); ok {
+	if _, ok := tree.All["specs/broken.md"]; ok {
 		t.Error("malformed-YAML file must not be added as a doc node")
 	}
 	if len(tree.Errs) == 0 {
@@ -134,7 +136,7 @@ func TestBuildTree_ParentWithChildren(t *testing.T) {
 		t.Fatalf("unexpected errors: %v", tree.Errs)
 	}
 
-	parent, ok := tree.NodeAt("specs/local/foo.md")
+	parent, ok := tree.All["specs/local/foo.md"]
 	if !ok {
 		t.Fatal("parent not found")
 	}
@@ -145,9 +147,6 @@ func TestBuildTree_ParentWithChildren(t *testing.T) {
 		t.Fatalf("Children = %d, want 2", len(parent.Children))
 	}
 	for _, child := range parent.Children {
-		if child.Parent != parent {
-			t.Error("child.Parent does not point to parent")
-		}
 		if !child.IsLeaf {
 			t.Error("child should be leaf")
 		}
@@ -162,27 +161,29 @@ func TestBuildTree_DeepNesting(t *testing.T) {
 	writeTestSpec(t, specsDir, "foundations/a.md", makeSpec("A", "foundations"))
 	writeTestSpec(t, specsDir, "foundations/a/b.md", makeSpec("B", "foundations"))
 	writeTestSpec(t, specsDir, "foundations/a/b/c.md", makeSpec("C", "foundations"))
+	writeTestSpec(t, specsDir, "foundations/a/d.md", makeSpec("D", "foundations"))
+	writeTestSpec(t, specsDir, "foundations/e.md", makeSpec("E", "foundations"))
 
 	tree, err := BuildTree(specsDir)
 	if err != nil {
 		t.Fatalf("BuildTree: %v", err)
 	}
 
-	c, ok := tree.NodeAt("specs/foundations/a/b/c.md")
-	if !ok {
-		t.Fatal("deep node not found")
+	var walked []string
+	for node := range tree.Walk() {
+		walked = append(walked, fmt.Sprintf("%d %s", node.Depth, node.Key))
 	}
-	if c.Depth != 2 {
-		t.Errorf("c.Depth = %d, want 2", c.Depth)
+	want := []string{
+		"0 specs/foundations/a.md", "1 specs/foundations/a/b.md", "2 specs/foundations/a/b/c.md",
+		"1 specs/foundations/a/d.md", "0 specs/foundations/e.md",
 	}
-	if c.Parent == nil || c.Parent.Value.Title != "B" {
-		t.Error("c.Parent should be B")
+	if !slices.Equal(walked, want) {
+		t.Errorf("the specs with their depth are %q, want %q", walked, want)
 	}
-	if c.Parent.Parent == nil || c.Parent.Parent.Value.Title != "A" {
-		t.Error("c.Parent.Parent should be A")
-	}
-	if c.Parent.Parent.Parent != nil {
-		t.Error("root parent should be nil")
+	for node := range tree.Walk() {
+		if node.Depth == 1 {
+			break // which ends the walk, or the test panics
+		}
 	}
 }
 
@@ -197,7 +198,7 @@ func TestBuildTree_OrphanDirectory(t *testing.T) {
 	}
 
 	// Child should still be parsed and present.
-	child, ok := tree.NodeAt("specs/local/orphan/child.md")
+	child, ok := tree.All["specs/local/orphan/child.md"]
 	if !ok {
 		t.Fatal("orphan child not found in tree")
 	}
@@ -219,7 +220,7 @@ func TestBuildTree_EmptySubdirectory(t *testing.T) {
 		t.Fatalf("BuildTree: %v", err)
 	}
 
-	node, ok := tree.NodeAt("specs/local/spec.md")
+	node, ok := tree.All["specs/local/spec.md"]
 	if !ok {
 		t.Fatal("spec not found")
 	}
@@ -261,7 +262,7 @@ func TestBuildTree_ChildOrderFromParentBody(t *testing.T) {
 		t.Fatalf("unexpected errors: %v", tree.Errs)
 	}
 
-	parent, ok := tree.NodeAt("specs/local/parent.md")
+	parent, ok := tree.All["specs/local/parent.md"]
 	if !ok {
 		t.Fatal("parent not found")
 	}
@@ -298,7 +299,7 @@ func TestBuildTree_ChildOrderPartialLinks(t *testing.T) {
 		t.Fatalf("BuildTree: %v", err)
 	}
 
-	parent, _ := tree.NodeAt("specs/local/parent.md")
+	parent, _ := tree.All["specs/local/parent.md"]
 	wantOrder := []string{
 		"specs/local/parent/bravo.md",   // referenced first
 		"specs/local/parent/alpha.md",   // unreferenced, alphabetical

@@ -6,6 +6,7 @@ package spec
 import (
 	"os"
 	"path/filepath"
+	"slices"
 	"testing"
 )
 
@@ -89,8 +90,8 @@ func TestBuildTree_ArchivePass(t *testing.T) {
 	if !ok {
 		t.Fatal("archived cross-boundary child missing")
 	}
-	if child.Parent == nil || child.Parent.Key != "specs/local/foo.md" {
-		t.Errorf("archived child parent = %v, want specs/local/foo.md", child.Parent)
+	if parent := tree.All["specs/local/foo.md"]; !slices.Contains(parent.Children, child) {
+		t.Error("the archived child is not below specs/local/foo.md")
 	}
 	if child.Value.Status != StatusArchived {
 		t.Errorf("archived child status = %q, want archived", child.Value.Status)

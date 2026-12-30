@@ -9,8 +9,6 @@ import (
 	"path/filepath"
 	"slices"
 	"testing"
-
-	gentree "latere.ai/x/pkg/tree"
 )
 
 // buildTestTree creates a Tree from a map of path -> Spec for testing.
@@ -18,7 +16,7 @@ import (
 // "local/parent.md" if it exists. Insertion order is sorted so parents
 // are added before children.
 func buildTestTree(specs map[string]*Spec) *Tree {
-	tree := &Tree{Tree: gentree.New[string, *Spec]()}
+	tree := newTree()
 
 	// Sort paths so parents (shorter) come before children.
 	paths := make([]string, 0, len(specs))
@@ -33,7 +31,7 @@ func buildTestTree(specs map[string]*Spec) *Tree {
 		s.Track = Track(path)
 		dir := posixpath.Dir(path)
 		parentPath := dir + ".md"
-		if _, ok := tree.NodeAt(parentPath); ok && parentPath != path {
+		if _, ok := tree.All[parentPath]; ok && parentPath != path {
 			tree.Add(path, s, &parentPath)
 		} else {
 			tree.Add(path, s, nil)

@@ -14,19 +14,8 @@ import (
 	"slices"
 	"strings"
 
-	gentree "latere.ai/x/pkg/tree"
-
 	"latere.ai/x/wallfacer/internal/pkg/folderlist"
 )
-
-// Node is a spec document within the spec tree.
-type Node = gentree.Node[string, *Spec]
-
-// Tree holds the complete spec tree built from the filesystem.
-type Tree struct {
-	*gentree.Tree[string, *Spec]
-	Errs []error // problems met while building; a *FileError names one file
-}
 
 // FileError is a spec file that is left out of the tree because it cannot be
 // used. Every other error in Tree.Errs is a directory that could not be read.
@@ -47,7 +36,7 @@ func (e *FileError) Unwrap() error { return e.Err }
 // specs/ (no track) or inside a (possibly nested) track folder. Both appear
 // in the tree; the only top-level file excluded is README.md (the index).
 func BuildTree(specsDir string) (*Tree, error) {
-	tree := &Tree{Tree: gentree.New[string, *Spec]()}
+	tree := newTree()
 
 	entries, err := folderlist.Read(specsDir)
 	if err != nil {
@@ -254,7 +243,7 @@ var mdLinkRe = regexp.MustCompile(`\[[^\]]*\]\(([^)]+\.md)\)`)
 // not referenced in the body keep their existing (alphabetical) order
 // and are appended after the referenced ones.
 func reorderChildren(tree *Tree, parentKey, body string) {
-	parent, ok := tree.NodeAt(parentKey)
+	parent, ok := tree.All[parentKey]
 	if !ok || len(parent.Children) <= 1 {
 		return
 	}
