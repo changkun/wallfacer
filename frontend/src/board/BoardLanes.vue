@@ -41,14 +41,14 @@ const widths = computed(() => `repeat(${groups.value.length}, minmax(220px, 1fr)
 .lanes {
   flex: 1;
   min-height: 0;
-  padding: 0 var(--sp-4) calc(var(--sp-5) + var(--foot-room));
+  padding: 0 var(--sp-3) calc(var(--sp-3) + var(--foot-room));
   overflow: auto;
 }
 .lanes__heads,
 .lane__cells {
   display: grid;
   grid-template-columns: var(--columns);
-  gap: 14px;
+  gap: var(--sp-3);
 }
 .lanes__heads {
   --frost-on: var(--bg);

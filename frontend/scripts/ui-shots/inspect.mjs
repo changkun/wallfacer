@@ -225,6 +225,18 @@ export function inspect({ foreign }) {
     if (!text || !shown(el) || el.closest('svg, [aria-hidden="true"], :disabled, [aria-disabled="true"], .shiki, .hljs')) continue;
     const s = style(el);
     if (!['400', '500', '590'].includes(s.fontWeight) && !el.closest('.cm-editor, .excalidraw, .xterm')) say('a weight that the design does not have', el, `(${s.fontWeight})`);
+  //    Boxes that fill a page side by side are as far from its edges as from each other.
+  for (const row of all.filter((el) => /grid|flex/.test(style(el).display) && !/hidden/.test(style(el).overflowX) && el.closest('main'))) {
+    const pane = row.closest('main').getBoundingClientRect();
+    const boxes = [...row.children].filter((el) => visible(el) && !el.matches('button, a, input') && (rgba(style(el).backgroundColor)[3] > 0 || parseFloat(style(el).borderLeftWidth) > 0)).map((el) => el.getBoundingClientRect());
+    const beside = boxes.filter((b) => b.width > 90 && Math.abs(b.top - boxes[0].top) < 2);
+    if (beside.length < 2) continue;
+    const left = beside[0].left - pane.left, right = pane.right - beside.at(-1).right;
+    if (left > 24 || right < 0 || right > 24) continue; // a text of its own width stands in the middle, and what is wider is scrolled
+    const between = beside.slice(1).map((b, i) => b.left - beside[i].right);
+    if ([right, ...between].some((d) => Math.abs(d - left) > 1)) say('boxes side by side have unequal distances', row, `(${[left, ...between, right].map(Math.round).join(', ')}px)`);
+  }
+
     const ground = behind(el);
     if (ground) {
       const faint = [el, ...parents(el)].reduce((o, p) => o * Number(style(p).opacity), 1);
