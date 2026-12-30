@@ -428,7 +428,7 @@ answers.
 "4 of 7 parts · 38m" while parts are open. Cancelled parts are not counted. A blocked part is no badge, because
 the lead takes care of it.
 
-**Open task**, *Overview*: a section *Parts* above the prompt, with the count beside the title.
+**Open task**, *Overview*: a section *Parts* above the text of the task, with the count beside the title.
 
 ```
 Parts                                            2 of 4 done

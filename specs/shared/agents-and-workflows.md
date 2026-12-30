@@ -57,7 +57,7 @@ saved and nothing else: no way to try it, and no word on where it was used.
 - *Implementation* is not an agent of the person: it has no instructions and no model of its own, and
   nobody can give it any. A list of agents does not have it, nor can it be chosen for a task, where it
   would be the workflow Implement again. It is a step, which any workflow can have.
-- Title, Oversight and Commit message are no steps and stand in no list of agents. Their prompts and
+- Title, Oversight and Commit message are no steps and stand in no list of agents. Their instructions and
   their model are settings. A file that names one as a step is read without that step.
 
 ## One engine
