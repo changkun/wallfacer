@@ -124,5 +124,5 @@ func TestLook_StaysInAPullRequest(t *testing.T) {
 		t.Fatalf("after it was brought up to date: status %q, landing %+v", got.Status, got.Landing)
 	}
 	commit(t, wt, "db/a.sql", "drop table a;")
-	wantLook(t, b.acceptAs(task, store.Acceptance{By: store.TriggerSync}), "`db/a.sql` has changed since your review. Review it, then select Create pull request.")
+	wantLook(t, b.acceptAs(task, store.Acceptance{By: store.TriggerSync}), "`db/a.sql` has changed since your review. Review it, then select Update pull request.")
 }

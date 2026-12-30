@@ -84,17 +84,35 @@ func allBlocked(blocked []error) error {
 	return &toPerson{all}
 }
 
-// mergeAgain is what a person does when the reason is gone.
-func (l *landing) mergeAgain() string { return l.merge() + " again" }
+// mergeAgain is what a person does when the reason is gone, by the name of the button.
+func (l *landing) mergeAgain() string {
+	if l.goesIntoPulls() {
+		return "select Retry"
+	}
+	return "select Retry merge"
+}
 
 // merge is what a person does with work that is as they want it, by the name of the button.
 func (l *landing) merge() string {
+	if !l.goesIntoPulls() {
+		return "select Merge"
+	}
 	for folder := range l.task.WorktreePaths {
-		if !l.r.wayOf(l.ctx, l.home, l.task, folder).ByPull() {
-			return "select Merge"
+		if !l.task.Pulls[folder].IsOpen() {
+			return "select Create pull request"
 		}
 	}
-	return "select Create pull request"
+	return "select Update pull request"
+}
+
+// goesIntoPulls reports whether all of the work goes into pull requests.
+func (l *landing) goesIntoPulls() bool {
+	for folder := range l.task.WorktreePaths {
+		if !l.r.wayOf(l.ctx, l.home, l.task, folder).ByPull() {
+			return false
+		}
+	}
+	return true
 }
 
 // commitForPerson commits the changes of the person that kept the work from its target the

@@ -41,7 +41,7 @@ func TestLine_ThePersonIsInAMerge(t *testing.T) {
 	task := b.addWork("work.txt", "edit")
 
 	got := b.land(task)
-	wantStop(t, got, store.ProblemInTheWay, "because of an unfinished rebase, merge or bisect. Finish or abort it, then select Merge again.")
+	wantStop(t, got, store.ProblemInTheWay, "because of an unfinished rebase, merge or bisect. Finish or abort it, then select Retry merge.")
 	if status := git(t, repo, "status", "--porcelain"); testrepo.Tip(t, repo, "main") != was || status != "UU README.md" {
 		t.Errorf("main has moved, or the merge is gone: %q", status)
 	}

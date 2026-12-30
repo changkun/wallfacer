@@ -377,7 +377,7 @@ func TestPull_ClosedAfterAnotherChoice(t *testing.T) {
 	h.set(1, github.PullClosed)
 	before := testrepo.Tip(t, h.origins[repo], "main")
 	got := b.decided(task)
-	wantStop(t, got, store.ProblemClosed, "#1")
+	wantStop(t, got, store.ProblemClosed, "was closed without merging. To merge the work anyway, select Retry merge.")
 	if now := testrepo.Tip(t, h.origins[repo], "main"); now != before {
 		t.Error("the work was pushed")
 	}
@@ -430,7 +430,7 @@ func TestPull_MergedAfterItWasClosed(t *testing.T) {
 	task := b.land(b.addWork("work.txt", "work"))
 	h.set(1, github.PullClosed)
 	got := b.decided(task)
-	wantStop(t, got, store.ProblemClosed, "#1")
+	wantStop(t, got, store.ProblemClosed, "To merge the work anyway, select Retry.")
 	h.set(1, github.PullOpen)
 	merged := h.merge(1, "squash")
 	got = b.decided(got)
