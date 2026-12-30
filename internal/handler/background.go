@@ -6,7 +6,7 @@ package handler
 import (
 	"context"
 
-	"latere.ai/x/pkg/watcher"
+	"latere.ai/x/wallfacer/internal/pkg/watcher"
 )
 
 // goBackground runs fn in a goroutine that background keeps count of. Work a
@@ -36,22 +36,16 @@ func (b *Board) stay() (done func()) {
 	}
 }
 
-// startWatcher starts a watcher loop that background keeps count of. The loop
-// ends when ctx does, and the board does not close before.
+// startWatcher starts a watcher that background keeps count of. It ends when ctx does, and the
+// board does not close before.
 func (b *Board) startWatcher(ctx context.Context, label string, cfg watcher.Config) {
-	if !b.background.Add(label) {
-		return
-	}
 	b.watchers.Add(1)
-	shutdown := cfg.Shutdown
-	cfg.Shutdown = func() {
+	if !b.background.Go(label, func() {
 		defer b.watchers.Done()
-		defer b.background.Done(label)
-		if shutdown != nil {
-			shutdown()
-		}
+		watcher.Run(ctx, cfg)
+	}) {
+		b.watchers.Done() // the server stops
 	}
-	watcher.Start(ctx, cfg)
 }
 
 // PendingBackground names the work in the background that has not ended.

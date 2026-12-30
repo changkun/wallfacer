@@ -12,10 +12,10 @@ import (
 	"github.com/google/uuid"
 
 	"latere.ai/x/pkg/routine"
-	"latere.ai/x/pkg/watcher"
 
 	"latere.ai/x/wallfacer/internal/attachment"
 	"latere.ai/x/wallfacer/internal/logger"
+	"latere.ai/x/wallfacer/internal/pkg/watcher"
 	"latere.ai/x/wallfacer/internal/rules"
 	"latere.ai/x/wallfacer/internal/schedule"
 	"latere.ai/x/wallfacer/internal/store"

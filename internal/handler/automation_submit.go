@@ -8,10 +8,10 @@ import (
 
 	"github.com/google/uuid"
 	"latere.ai/x/pkg/gitutil"
-	"latere.ai/x/pkg/watcher"
 
 	"latere.ai/x/wallfacer/internal/constants"
 	"latere.ai/x/wallfacer/internal/logger"
+	"latere.ai/x/wallfacer/internal/pkg/watcher"
 	"latere.ai/x/wallfacer/internal/store"
 	"latere.ai/x/wallfacer/internal/work"
 	"latere.ai/x/wallfacer/internal/workcopy"

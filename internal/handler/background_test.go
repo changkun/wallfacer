@@ -9,10 +9,9 @@ import (
 	"testing"
 	"time"
 
-	"latere.ai/x/pkg/watcher"
-
 	"latere.ai/x/pkg/metrics"
 
+	"latere.ai/x/wallfacer/internal/pkg/watcher"
 	"latere.ai/x/wallfacer/internal/runner"
 	"latere.ai/x/wallfacer/internal/store"
 	"latere.ai/x/wallfacer/internal/testenv/testwait"

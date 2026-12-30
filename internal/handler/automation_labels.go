@@ -11,12 +11,11 @@ import (
 	"strings"
 	"time"
 
-	"latere.ai/x/pkg/watcher"
-
 	"latere.ai/x/wallfacer/internal/automation"
 	"latere.ai/x/wallfacer/internal/constants"
 	"latere.ai/x/wallfacer/internal/issues"
 	"latere.ai/x/wallfacer/internal/logger"
+	"latere.ai/x/wallfacer/internal/pkg/watcher"
 	"latere.ai/x/wallfacer/internal/store"
 )
 
