@@ -137,6 +137,9 @@ export const shared = {
   Status: '状态',
   File: '文件',
   'New spec': '新设计文档',
+  'New note': '新笔记',
+  Work: '工作',
+  Routine: '定期任务',
 
   // States and choices
   All: '全部',
@@ -188,6 +191,13 @@ export const shared = {
   Older: '更早',
   Archive: '归档',
   Answering: '正在回答',
+  'Not summarized': '未总结',
+  'No tasks yet': '还没有任务',
+  'No open tasks': '没有未完成的任务',
+  Rename: '重命名',
+  'All projects': '所有项目',
+  'Saving…': '正在保存…',
+  'New project…': '新建项目…',
 
   // What a button does
   Actions: '操作',
@@ -315,6 +325,8 @@ export const shared = {
   'Restore “{0}”': '恢复“{0}”',
   '{0} tasks': '{0} 个任务',
   'Remove {0}': '移除 {0}',
+  'No notes match “{0}”.': '没有符合“{0}”的笔记。',
+  '{0} running': '{0} 个进行中',
 
   // Sentences
   'The name was not changed.': '未能更改名称。',
@@ -343,4 +355,6 @@ export const shared = {
   'You were not signed out.': '未能退出登录。',
   'The files could not be loaded.': '无法加载文件。',
   'The message was not sent.': '消息没有发出。',
+  'No notes yet': '还没有笔记',
+  'The project was not changed.': '未能更改项目。',
 };

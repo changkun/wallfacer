@@ -3,6 +3,7 @@
 // and the others read it.
 import { computed, ref, watch } from 'vue';
 import { useRouter } from 'vue-router';
+import { t } from '../i18n';
 import { projectLink } from '../lib/links';
 import { useAction } from '../ui/action';
 import AppDialog from '../ui/AppDialog.vue';
@@ -47,8 +48,8 @@ const saving = useAction(async () => {
   }
   await projects.change(id.value, now);
   if (leads.value && lead.value !== leads.value) await projects.handOn(id.value, lead.value);
-}, { failed: 'The project was not saved.', inline: true });
-const shutting = useAction((closed: boolean) => projects.change(id.value!, { closed }), { failed: 'The project was not changed.', inline: true });
+}, { failed: t('The project was not saved.'), inline: true });
+const shutting = useAction((closed: boolean) => projects.change(id.value!, { closed }), { failed: t('The project was not changed.'), inline: true });
 const busy = computed(() => saving.busy() || shutting.busy());
 
 async function save() {
@@ -60,7 +61,7 @@ async function shut(closed: boolean) {
 </script>
 
 <template>
-  <AppDialog :open="!!projects.editing" :title="!project ? 'New project' : mayChange ? 'Edit project' : project.name" :initial-focus="() => field" @close="close">
+  <AppDialog :open="!!projects.editing" :title="!project ? t('New project') : mayChange ? t('Edit project') : project.name" :initial-focus="() => field" @close="close">
     <div v-if="project && !mayChange" class="project">
       <p v-if="leads" class="project__lead">Lead: {{ titleOf(view!, leads) }}</p>
       <MarkdownText v-if="project.goal" :text="project.goal" />
@@ -81,7 +82,7 @@ async function shut(closed: boolean) {
       <button v-if="project?.closed" type="button" class="btn ghost" :disabled="busy" @click="shut(false)">Reopen</button>
       <button v-else-if="project && project.id !== FIRST" type="button" class="btn ghost" :disabled="busy" @click="shut(true)">Close project</button>
       <p class="project__error" role="alert">{{ saving.error.value || shutting.error.value }}</p>
-      <button type="submit" form="project" class="btn" :disabled="!name.trim() || busy">{{ busy ? 'Saving…' : project ? 'Save' : 'Create' }}</button>
+      <button type="submit" form="project" class="btn" :disabled="!name.trim() || busy">{{ busy ? t('Saving…') : project ? t('Save') : t('Create') }}</button>
     </template>
   </AppDialog>
 </template>

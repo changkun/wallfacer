@@ -675,7 +675,6 @@ export const answers = {
   'Suggest what to do next': '建议接下来做什么',
   'Review changes': '评审更改',
   'Review uncommitted changes': '评审未提交的更改',
-  'New project': '新项目',
   'Start a new project in an empty folder': '在空文件夹中开始新项目',
   'Condense specs': '精简设计文档',
   'Keep the ideas of archived specs in one file and delete the rest': '把已归档设计文档的要点留在一个文件中，其余删除',
@@ -700,4 +699,27 @@ export const answers = {
   'Compare the finished work with the spec': '对比完成的工作和设计文档',
   'Finish spec': '完成设计文档',
   'Record the outcome and set the status': '记录结果并设置状态',
+
+  // Projects
+  'This project no longer exists. Reload the page.': '这个项目已不存在，请重新加载页面。',
+  'Only the lead of this project and the owner of the board can change it.': '只有项目负责人和看板所有者可以更改这个项目。',
+  'This project is closed. Reopen it, or choose another one.': '这个项目已关闭，请重新打开它，或另选一个。',
+  'Enter a name of at most 80 characters.': '请输入名称，最多 80 个字。',
+  'The goal can have at most 2,000 characters.': '目标最多 2,000 个字。',
+  'A project with this name already exists.': '已经有同名的项目。',
+  'The first project cannot be closed. You can rename it.': '第一个项目不能关闭，但可以重命名。',
+  'This project has open tasks. Finish, cancel or move them first.': '这个项目还有未完成的任务，请先完成、取消或移走它们。',
+  'The project could not be saved.': '无法保存项目。',
+  'The projects could not be loaded.': '无法加载项目。',
+  'This chat belongs to a task. Move the task instead.': '这个对话属于一个任务，请改为移动那个任务。',
+
+  // The board
+  'The task before it is no longer in the backlog. Choose another place.': '它前面的任务已不在待办中，请另选位置。',
+  'The list of tasks could not be loaded. Reload the page.': '无法加载任务列表，请重新加载页面。',
+  'Choose at least one task.': '请至少选择一个任务。',
+  'Enter a label first.': '请先输入标签。',
+  'No repository or team of this workspace has this label.': '这个工作区的仓库和团队中都没有这个标签。',
+  'Choose off, merge, day or week.': '请选择关闭、合并、每天或每周。',
+  'Wallfacer was stopped while it made the release. Look at what is there before you try again.': 'Wallfacer 在发布过程中停止了。请先看看已经完成了什么，然后再重试。',
+  'The release could not be noted, so it was not made. See the server log.': '无法记录这次发布，因此没有发布，请查看服务器日志。',
 };

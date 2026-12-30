@@ -31,8 +31,6 @@ export const board = {
 
   // Tasks
   'New task ({0})': '新任务 ({0})',
-  'No tasks yet': '还没有任务',
-  'No open tasks': '没有未完成的任务',
   'No matching tasks.': '没有符合的任务。',
   'Filter tasks': '筛选任务',
   'Clear filter': '清除筛选',

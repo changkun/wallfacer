@@ -61,7 +61,7 @@ watch(tab, async (now, before) => {
 </script>
 
 <template>
-  <aside v-aside="!!tabs && !below" class="project-side" :class="{ 'project-side--low': tabs && !asideWidth && !below, 'project-side--alone': !tabs }" :aria-label="tabs ? 'Project' : undefined" :inert="panelRoom > 0 || undefined">
+  <aside v-aside="!!tabs && !below" class="project-side" :class="{ 'project-side--low': tabs && !asideWidth && !below, 'project-side--alone': !tabs }" :aria-label="tabs ? t('Project') : undefined" :inert="panelRoom > 0 || undefined">
     <header v-if="tabs" class="project-side__head">
       <TabLine v-model="tab" class="project-side__tabs" label="Project" :tabs="tabs" />
       <SideTools :of="tools" :closed="!!project.closed" />

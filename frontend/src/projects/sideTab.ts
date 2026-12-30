@@ -2,6 +2,7 @@
 // project the one that was open last beside the conversation. In a narrow window the conversation is one of the tabs, and comes first.
 import { computed, type Ref } from 'vue';
 import { useRoute, useRouter } from 'vue-router';
+import { t } from '../i18n';
 import { taskIn } from '../lib/links';
 import { getStored, setStored } from '../lib/storage';
 import { useOpenWorkspaceStore } from '../stores/openWorkspace';
@@ -9,7 +10,7 @@ import { useOpenWorkspaceStore } from '../stores/openWorkspace';
 export type SideTab = 'work' | 'plan' | 'notes';
 export type PageTab = 'chat' | SideTab;
 
-export const TABS: Record<PageTab, string> = { chat: 'Chat', work: 'Work', plan: 'Plan', notes: 'Notes' };
+export const TABS: Record<PageTab, string> = { chat: t('Chat'), work: t('Work'), plan: t('Plan'), notes: t('Notes') };
 const BESIDE: readonly SideTab[] = ['work', 'plan', 'notes'];
 const isBeside = (tab: unknown): tab is SideTab => BESIDE.includes(tab as SideTab);
 

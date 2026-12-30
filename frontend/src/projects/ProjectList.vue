@@ -18,7 +18,7 @@ const all = computed(() => turned.value || others.value.some((r) => r.current));
   <ul class="project-list">
     <ProjectRow v-for="row in listed" :key="row.project.id" :row="row" :folded="folded" />
     <li v-if="others.length">
-      <button type="button" class="nav-btn" :aria-expanded="all" :title="folded ? 'More' : undefined" @click="turned = !all">
+      <button type="button" class="nav-btn" :aria-expanded="all" :title="folded ? t('More') : undefined" @click="turned = !all">
         <span class="nav-ico project-list__turn" :class="{ open: all }"><AppIcon name="chevron-right" :size="18" /></span>
         <span class="nav-label">More</span>
       </button>

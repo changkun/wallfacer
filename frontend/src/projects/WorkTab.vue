@@ -68,7 +68,7 @@ async function wasReleased() {
         </LineGroup>
         <LineGroup v-if="done.length" :name="DONE.name" glyph="done" :lines="done" />
         <p v-if="isEmpty && words.trim()" class="list-none">No tasks match “{{ words.trim() }}”.</p>
-        <p v-else-if="isEmpty" class="work__none">{{ work.cards.value.length ? 'No open tasks' : 'No tasks yet' }}</p>
+        <p v-else-if="isEmpty" class="work__none">{{ work.cards.value.length ? t('No open tasks') : t('No tasks yet') }}</p>
         <ul v-if="released.length && !words.trim()" class="list-rows work__released" aria-label="Releases">
           <li v-for="r in released" :key="r.id">
             <RouterLink class="list-row" :to="r.to">

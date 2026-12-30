@@ -3,6 +3,7 @@
 import { defineStore } from 'pinia';
 import { computed, ref, watch } from 'vue';
 import type { Project, SpecNode } from '../api/types';
+import { t } from '../i18n';
 import { HUES, hueOf } from '../lib/hue';
 import { projectNamed } from '../lib/links';
 import { getStored, removeStored, setStored } from '../lib/storage';
@@ -35,10 +36,14 @@ export type Work = BodyOf<'POST /projects/{project}/work'>;
 
 export const specsOf = ({ workspace, path }: Pick<SpecNode, 'path'> & { workspace: string }): Work => ({ specs: [{ folder: workspace, path }] });
 
+/** The name that the server gives the first project until a person has named it. */
+const UNNAMED = 'General';
+const named = (p: Project): Project => (p.id === FIRST && p.name === UNNAMED ? { ...p, name: t('General', { as: 'project' }) } : p);
+
 function known(workspace: string): Project[] {
   try {
     const all: unknown = JSON.parse(getStored(KNOWN_KEY + workspace) ?? '[]');
-    return Array.isArray(all) ? all as Project[] : [];
+    return Array.isArray(all) ? (all as Project[]).map(named) : [];
   } catch {
     return [];
   }
@@ -60,7 +65,7 @@ export const useProjectsStore = defineStore('projects', () => {
 
   /** What the server says that there is now. */
   function tell(projects: Project[]) {
-    all.value = projects;
+    all.value = projects.map(named);
     loaded.value = true;
     setStored(KNOWN_KEY + workspace.id, JSON.stringify(projects));
   }
@@ -80,7 +85,7 @@ export const useProjectsStore = defineStore('projects', () => {
   /** Whether the work of several is shown together, so that it can be put into groups by them. */
   const together = computed(() => several.value && view.value === ALL);
   /** What stands over the work of one. */
-  const headOf = (id: string): Head => { const name = find(id)?.name ?? 'Project'; return { id, name, tile: name, hue: hueOfProject(id) }; };
+  const headOf = (id: string): Head => { const name = find(id)?.name ?? t('Project'); return { id, name, tile: name, hue: hueOfProject(id) }; };
   /** Grows when the person chooses what is shown. */
   const choices = ref(0);
   function show(id: string) {
@@ -120,7 +125,7 @@ export const useProjectsStore = defineStore('projects', () => {
     return made.id;
   }
   async function change(id: string, to: BodyOf<'PATCH /projects/{project}'>) {
-    put(await call('PATCH /projects/{project}', { project: projectNamed(id), body: to }));
+    put(await call('PATCH /projects/{project}', { project: projectNamed(id), body: id === FIRST && to.name === t('General', { as: 'project' }) ? { ...to, name: UNNAMED } : to }));
     if (to.closed && asked.value === id) show(ALL);
   }
   /** Has another member of the team lead a project. */

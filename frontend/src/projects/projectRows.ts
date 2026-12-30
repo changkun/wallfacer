@@ -2,6 +2,7 @@
 import { computed } from 'vue';
 import type { Project } from '../api/types';
 import { useChatStore } from '../chat/chats';
+import { t } from '../i18n';
 import { useInboxStore } from '../inbox/inbox';
 import { useOpenWorkspaceStore } from '../stores/openWorkspace';
 import { useWorkNow } from '../task/now';
@@ -20,7 +21,7 @@ export interface ProjectRow {
 
 /** One number at most: what runs has a mark only where nothing waits. */
 function signOf(waits: number, runs: number): PageSign | undefined {
-  const text = [waits && `${waits} waiting`, runs && `${runs} running`].filter(Boolean).join(', ');
+  const text = [waits && t('{0} waiting', waits), runs && t('{0} running', runs)].filter(Boolean).join(t(', '));
   return text ? { text, ...(waits ? { count: waits } : { runs: true }) } : undefined;
 }
 

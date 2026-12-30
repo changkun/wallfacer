@@ -3,7 +3,8 @@
 // always, and else once it is asked for or while there is no note.
 import { computed, nextTick, ref, toRef, watch } from 'vue';
 import { useRouter } from 'vue-router';
-import { plural, sinceDay } from '../lib/format';
+import { t, tn } from '../i18n';
+import { sinceDay } from '../lib/format';
 import { noteLink } from '../lib/links';
 import { useNow } from '../lib/useNow';
 import { PHONE, useMedia } from '../lib/useSize';
@@ -37,8 +38,8 @@ function saved() {
 
 const pasting = ref(false);
 const open = (note: Note) => router.push(noteLink(note.id));
-const STATE = { writing: 'Summarizing', failed: 'Not summarized' } as const;
-const stateOf = ({ state, open: proposals }: Entry) => (state === 'writing' || state === 'failed' ? STATE[state] : proposals ? plural(proposals, 'proposal') : '');
+const STATE = { writing: t('Summarizing'), failed: t('Not summarized') } as const;
+const stateOf = ({ state, open: proposals }: Entry) => (state === 'writing' || state === 'failed' ? STATE[state] : proposals ? tn(proposals, '{0} proposal', '{0} proposals') : '');
 </script>
 
 <template>
@@ -53,7 +54,7 @@ const stateOf = ({ state, open: proposals }: Entry) => (state === 'writing' || s
           </RouterLink>
         </li>
       </ul>
-      <p v-else class="list-none">{{ asked ? `No notes match “${asked}”.` : 'No notes yet' }}</p>
+      <p v-else class="list-none">{{ asked ? t('No notes match “{0}”.', asked) : t('No notes yet') }}</p>
     </LoadState>
     <TranscriptDialog v-if="pasting" @close="pasting = false" @done="open" />
   </div>

@@ -1,6 +1,7 @@
 // What a person does with a project besides opening it: the commands of its row and of its page.
 import { computed } from 'vue';
 import type { Project } from '../api/types';
+import { t } from '../i18n';
 import { mayChangeProject } from '../team/rights';
 import { useTeamStore } from '../team/team';
 import { useAction } from '../ui/action';
@@ -13,17 +14,17 @@ export function useProjectMenu(project: () => Project) {
   const mayChange = computed(() => !team.board || mayChangeProject(team.board.view, project().id));
 
   const turning = useAction(({ id }: Project, closed: boolean) => projects.change(id, { closed }), {
-    failed: (_, closed) => `The project was not ${closed ? 'closed' : 'reopened'}.`,
-    done: (_, { name }, closed) => `“${name}” was ${closed ? 'closed' : 'reopened'}.`,
+    failed: (_, closed) => (closed ? t('The project was not closed.') : t('The project was not reopened.')),
+    done: (_, { name }, closed) => (closed ? t('“{0}” was closed.', name) : t('“{0}” was reopened.', name)),
     undo: (_, { id }, closed) => projects.change(id, { closed: !closed }),
   });
   const items = computed<MenuItem[]>(() => {
     const { id, closed } = project();
-    if (!mayChange.value) return [{ id: 'edit', label: 'Details…', icon: 'docs' }];
+    if (!mayChange.value) return [{ id: 'edit', label: t('Details…'), icon: 'docs' }];
     return [
-      { id: 'edit', label: 'Edit…', icon: 'edit' },
-      ...(closed ? [{ id: 'open', label: 'Reopen', icon: 'restore' as const, disabled: turning.busy() }] : []),
-      ...(!closed && id !== FIRST ? [{ id: 'close', label: 'Close', icon: 'archive' as const, disabled: turning.busy() }] : []),
+      { id: 'edit', label: t('Edit…'), icon: 'edit' },
+      ...(closed ? [{ id: 'open', label: t('Reopen'), icon: 'restore' as const, disabled: turning.busy() }] : []),
+      ...(!closed && id !== FIRST ? [{ id: 'close', label: t('Close'), icon: 'archive' as const, disabled: turning.busy() }] : []),
     ];
   });
   function choose(item: string) {

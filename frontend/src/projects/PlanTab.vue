@@ -43,10 +43,10 @@ const groups = computed(() => inColumns(mine.value, { text: props.words, shows: 
     <div class="project-plan">
       <LineGroup v-for="g in groups" :key="g.id" :name="g.name" :glyph="g.glyph ?? 'ready'" :share="g.share" :lines="g.shown.map(lineOf)">
         <template #end="{ line }">
-          <button v-if="stepOf(line.spec)" type="button" class="btn quiet at-end" :title="stepOf(line.spec)!.title" :aria-label="`${stepOf(line.spec)!.label} “${line.name}”`" :disabled="actions.busy()" @click="stepOf(line.spec)!.run(line.spec)">{{ stepOf(line.spec)!.label }}</button>
+          <button v-if="stepOf(line.spec)" type="button" class="btn quiet at-end" :title="stepOf(line.spec)!.title" :aria-label="t('{0} “{1}”', stepOf(line.spec)!.label, line.name)" :disabled="actions.busy()" @click="stepOf(line.spec)!.run(line.spec)">{{ stepOf(line.spec)!.label }}</button>
         </template>
       </LineGroup>
-      <p v-if="!groups.length" class="list-none">{{ mine.length ? `No specs match “${words.trim()}”.` : 'No specs yet' }}</p>
+      <p v-if="!groups.length" class="list-none">{{ mine.length ? t('No specs match “{0}”.', words.trim()) : t('No specs yet') }}</p>
     </div>
   </LoadState>
 </template>

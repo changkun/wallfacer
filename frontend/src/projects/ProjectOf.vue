@@ -1,6 +1,7 @@
 <script setup lang="ts">
 // The project that something belongs to, which can be another one.
 import { computed } from 'vue';
+import { t } from '../i18n';
 import { useAction } from '../ui/action';
 import { useProjectsStore, type Work } from './projects';
 import ProjectSelect from './ProjectSelect.vue';
@@ -12,7 +13,7 @@ const projects = useProjectsStore();
 const moving = useAction(async (to: string) => {
   await projects.take(to, props.work);
   emit('moved', to);
-}, { failed: 'The project was not changed.' });
+}, { failed: t('The project was not changed.') });
 const now = computed({ get: () => props.project ?? '', set: (to) => { void moving.run(to); } });
 </script>
 

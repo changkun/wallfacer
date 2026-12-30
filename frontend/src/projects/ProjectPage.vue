@@ -26,7 +26,7 @@ watch(() => workspace.id, (_, before) => { if (before && id.value) void router.r
 <template>
   <OpenProject v-if="project" :key="`${workspace.id} ${id}`" :project="project" />
   <main v-else class="project-missing">
-    <EmptyPage v-if="projects.loaded" line="Project not found"><RouterLink class="btn" :to="projectLink(FIRST)">{{ projects.find(FIRST)?.name ?? 'Open' }}</RouterLink></EmptyPage>
+    <EmptyPage v-if="projects.loaded" line="Project not found"><RouterLink class="btn" :to="projectLink(FIRST)">{{ projects.find(FIRST)?.name ?? t('Open') }}</RouterLink></EmptyPage>
     <LoadingLines v-else :lines="6" />
   </main>
 </template>

@@ -5,8 +5,9 @@ import { computed } from 'vue';
 import type { RouteLocationRaw } from 'vue-router';
 import type { ChangeSize, Task } from '../api/types';
 import { cardsOf, columnOf, type Placed } from '../board/placed';
+import { t, tn } from '../i18n';
 import { standing, waitsForHost } from '../landing/line';
-import { instant, nearTime, plural, sinceDay, wholeMinutes } from '../lib/format';
+import { instant, nearTime, sinceDay, wholeMinutes } from '../lib/format';
 import { TASK_STATUS, type Glyph, type Tone } from '../lib/labels';
 import { SHIPPING, taskLink } from '../lib/links';
 import { steady } from '../lib/steady';
@@ -112,14 +113,14 @@ export function useProjectWork(project: () => string, sizeOf: (id: string) => Ch
 
   const waiting = computed<Asking[]>(() => [...at.value.waiting].sort(latestFirst).map((card) => {
     const { task } = card;
-    if (!task) return { ...lineOf(card), beside: 'On another computer' };
+    if (!task) return { ...lineOf(card), beside: t('On another computer') };
     const { text, title, tone } = reasonOf(task, now.value, workspace.state?.workspace.turns_alone ?? 0, sizeOf(task.id));
     return { ...lineOf(card), task, beside: text, title, tone };
   }));
 
   /** What is done with a task now, and for how long. */
   function going(task: Task): Partial<Line> {
-    if (partsGoOn(task)) return { glyph: 'run', beside: `${task.parts!.done ?? 0} of ${plural(task.parts!.all ?? 0, 'part')}` };
+    if (partsGoOn(task)) return { glyph: 'run', beside: tn(task.parts!.all ?? 0, '{1} of {0} part', '{1} of {0} parts', task.parts!.done ?? 0) };
     if (task.status === 'committing') return { beside: standing(task).text };
     if (isWorking(task)) {
       const { text, since } = doingNow(task);
@@ -128,7 +129,7 @@ export function useProjectWork(project: () => string, sizeOf: (id: string) => Ch
       return { beside: text === TASK_STATUS.in_progress.label ? lasts : `${text} · ${lasts}` };
     }
     const rests = { glyph: 'part', state: TASK_STATUS.waiting.label } as const;
-    if (task.shared?.left) return { ...rests, beside: whoHas(task, team) || 'No longer yours' };
+    if (task.shared?.left) return { ...rests, beside: whoHas(task, team) || t('No longer yours') };
     const notes = notesOf(task, { now: now.value, dependencies: [], pull: shipping.pullOf(task.id) });
     const note = notes.findLast((n) => (waitsForHost(task) ? n.check : n.tone === 'neutral')) ?? notes.at(-1);
     return { ...rests, beside: note?.text ?? '', title: note?.title };
@@ -141,13 +142,13 @@ export function useProjectWork(project: () => string, sizeOf: (id: string) => Ch
     if (task.kind === 'routine') {
       const next = instant(task.routine_next_run);
       const isKnown = task.routine_enabled && !idleBy && next > now.value;
-      return { glyph: 'ready', state: 'Routine', beside: isKnown ? nearTime(next, now.value) : task.routine_enabled && idleBy ? 'Manual only' : nextRun(task, now.value, idleBy), title: whenText(task, now.value, idleBy) };
+      return { glyph: 'ready', state: t('Routine'), beside: isKnown ? nearTime(next, now.value) : task.routine_enabled && idleBy ? t('Manual only') : nextRun(task, now.value, idleBy), title: whenText(task, now.value, idleBy) };
     }
-    if (task.shared?.left) return { beside: whoHas(task, team) || 'No longer yours' };
+    if (task.shared?.left) return { beside: whoHas(task, team) || t('No longer yours') };
     const [note] = notesOf(task, { now: now.value, dependencies: waitsFor(task), implement: workspace.state?.automation.autoimplement, idleBy });
     if (!note) return {};
     const { names, text, title, tone } = note;
-    if (names) return { beside: `After ${names.length > 1 ? plural(names.length, 'task') : names[0]}`, title: names.join(', ') };
+    if (names) return { beside: names.length > 1 ? t('After {0} tasks', names.length) : t('After {0}', names[0]), title: names.join(t(', ')) };
     const starts = instant(task.scheduled_at);
     return note.start && tone === 'neutral' && starts > now.value ? { beside: nearTime(starts, now.value), title: text } : { beside: text, title, tone };
   }
@@ -160,7 +161,7 @@ export function useProjectWork(project: () => string, sizeOf: (id: string) => Ch
   const repositories = computed(() => shipping.page.data.value?.repositories.filter(releases) ?? []);
   function doneLine(card: Placed): Line {
     const undone = card.task && takenBackBy(card.task, tasks.takingBack);
-    return { ...lineOf(card), beside: undone ? (undone.status === 'done' ? 'Reverted' : 'Reverting') : sinceDay(overAt(card), now.value) };
+    return { ...lineOf(card), beside: undone ? (undone.status === 'done' ? t('Reverted') : t('Reverting')) : sinceDay(overAt(card), now.value) };
   }
   /** The tasks whose work waits in a repository for its next release, each once, with its last change. */
   function notReleased(r: Repository): Line[] {
@@ -173,7 +174,7 @@ export function useProjectWork(project: () => string, sizeOf: (id: string) => Ch
       const undone = here && takenBackBy(here, tasks.takingBack);
       lines.set(task.id, {
         id: task.id, name: here ? taskName(here) : task.title, to: taskLink(task.id), glyph: 'done',
-        beside: undone ? (undone.status === 'done' ? 'Reverted' : 'Reverting') : sinceDay(landed, now.value),
+        beside: undone ? (undone.status === 'done' ? t('Reverted') : t('Reverting')) : sinceDay(landed, now.value),
       });
     }
     return [...lines.values()];

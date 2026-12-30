@@ -11,6 +11,7 @@ import { usePageChat } from '../chat/chatWindow';
 import ConversationView from '../chat/ConversationView.vue';
 import { useOutgoing } from '../chat/outgoing';
 import { isNew } from '../chat/talks';
+import { t } from '../i18n';
 import { BOARD, PROJECTS, taskIn } from '../lib/links';
 import { ONE_PANE, PHONE, useMedia } from '../lib/useSize';
 import { call } from '../stores/call';
@@ -110,7 +111,7 @@ const { listed } = useOutgoing({
   forSaying: () => { show(chats.open); return { key: chats.open, spec: '' }; },
   focus: () => { wantsFocus.value = true; },
 });
-const reopening = useAction(() => projects.change(id(), { closed: false }), { failed: 'The project was not reopened.' });
+const reopening = useAction(() => projects.change(id(), { closed: false }), { failed: t('The project was not reopened.') });
 
 // --- What is beside it -----------------------------------------------------------
 
@@ -127,9 +128,9 @@ const lineOf = <T extends PageTab>(of: readonly T[]) => of.map((t) => ({ id: t, 
 const open = computed(() => (history.value && tab.value === 'chat' ? undefined : tab.value));
 const besides = computed(() => lineOf((['work', 'plan', 'notes'] as const)));
 
-useOneThing(() => (isBelow.value ? undefined : history.value ? { label: 'Chat', to: withChat() } : projects.several ? { label: 'Projects', to: PROJECTS } : undefined));
+useOneThing(() => (isBelow.value ? undefined : history.value ? { label: t('Chat'), to: withChat() } : projects.several ? { label: t('Projects'), to: PROJECTS } : undefined));
 useBarCommands(() => (isBelow.value || !phone.value || tab.value === 'chat' ? [] : [
-  { id: 'filter', label: 'Filter', icon: 'filter', checked: tools.filters.value || undefined, run: () => tools.filter(!tools.filters.value) },
+  { id: 'filter', label: t('Filter'), icon: 'filter', checked: tools.filters.value || undefined, run: () => tools.filter(!tools.filters.value) },
   ...tools.more.value.map((item) => ({ ...item, run: () => tools.go(item.id) })),
 ]));
 </script>

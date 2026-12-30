@@ -3,6 +3,7 @@
 // other chats, and what can be done with it.
 import { computed, ref } from 'vue';
 import type { Project } from '../api/types';
+import { t } from '../i18n';
 import { PHONE, useMedia } from '../lib/useSize';
 import { mayChangeProject } from '../team/rights';
 import { useTeamStore } from '../team/team';
@@ -24,21 +25,21 @@ const team = useTeamStore();
 const phone = useMedia(PHONE);
 const mayChange = computed(() => !team.board || mayChangeProject(team.board.view, props.project.id));
 usePageHeading(() => true);
-useBarCommands(() => [{ id: 'history', label: 'History', icon: 'history', checked: props.history || undefined, run: () => emit('history') }]);
+useBarCommands(() => [{ id: 'history', label: t('History'), icon: 'history', checked: props.history || undefined, run: () => emit('history') }]);
 
 const renaming = ref(false);
 const shutting = useAction((closed: boolean) => projects.change(props.project.id, { closed }), {
-  failed: (closed) => (closed ? 'The project was not closed.' : 'The project was not reopened.'),
+  failed: (closed) => (closed ? t('The project was not closed.') : t('The project was not reopened.')),
 });
 type Action = 'rename' | 'edit' | 'close' | 'reopen';
 const menu = computed<MenuItem<Action>[]>(() => {
-  if (!mayChange.value) return [{ id: 'edit', label: 'Details…', icon: 'file' }];
+  if (!mayChange.value) return [{ id: 'edit', label: t('Details…'), icon: 'file' }];
   const { id, closed } = props.project;
   return [
-    { id: 'rename', label: 'Rename', icon: 'edit' },
-    { id: 'edit', label: 'Goal…', icon: 'file' },
-    ...(closed ? [{ id: 'reopen', label: 'Reopen', icon: 'restore', separated: true } as const] : []),
-    ...(!closed && id !== FIRST ? [{ id: 'close', label: 'Close project', icon: 'archive', separated: true } as const] : []),
+    { id: 'rename', label: t('Rename'), icon: 'edit' },
+    { id: 'edit', label: t('Goal…'), icon: 'file' },
+    ...(closed ? [{ id: 'reopen', label: t('Reopen'), icon: 'restore', separated: true } as const] : []),
+    ...(!closed && id !== FIRST ? [{ id: 'close', label: t('Close project'), icon: 'archive', separated: true } as const] : []),
   ];
 });
 const run: Record<Action, () => unknown> = {
