@@ -5,6 +5,7 @@ depends_on:
   - specs/shared/console-redesign.md
 affects:
   - frontend/src/main.ts
+  - frontend/src/page.ts
   - frontend/demo/
   - frontend/scripts/ui-shots/
   - site/
@@ -48,7 +49,7 @@ flowchart LR
       story["what the agents do"] --> world
     end
   end
-  real["the real server<br/>on the data of the pictures"] -->|"make demo-answers"| answers["answers.json"] --> world
+  real["the real server<br/>on the data of the pictures"] -->|"make demo-answers"| answers["recording"] --> world
 ```
 
 ## The window
@@ -92,19 +93,33 @@ and is built with the console by a configuration of its own (`frontend/vite.demo
 | File | What it does |
 |---|---|
 | `main.ts` | Puts the stand-in in place, then starts the console with a history in memory |
-| `transport.ts` | Replaces `fetch`, `WebSocket` and `localStorage` of the window |
-| `answers.ts` | Finds the recorded answer to an address |
+| `transport.ts`, `storage.ts`, `media.ts`, `policy.ts` | Replace `fetch`, `WebSocket`, `localStorage` and the addresses of pictures, and forbid the network |
+| `server.ts`, `streams.ts` | Answer a request or a stream: from the state, else from the recording, else with a refusal |
+| `routes/` | The addresses that read or change the state |
+| `answers.ts`, `clock.ts`, `recording/` | The recording, and its times |
 | `world.ts` | The state: tasks, conversations, switches, pull requests. What changes it, tells the streams |
-| `routes.ts` | The addresses that read or change the state |
+| `work.ts`, `talk.ts`, `shippingState.ts` | What becomes of a task, of a chat, and of what is merged |
 | `agent.ts`, `stories/` | What an agent says and does for a task, with its pauses |
+| `wayIn.ts` | How the page around the window opens a story, starts again and sets the theme |
 
-The console gets one change: `main.ts` exports `start(history)` in place of calling
-`createWebHistory()` itself. Nothing else in `frontend/src` knows of the demo.
+The console gets one change: `main.ts` exports `start(history)`, and `page.ts`, which its own page
+loads, calls it with `createWebHistory()`. The demo calls it with a history in memory. Nothing else
+in `frontend/src` knows of the demo.
+
+An agent of the demo has its work written down for the tasks of the demo data and for the task of
+the story **Ask**. For a text of the visitor it goes through the same steps and says that no model
+is behind the demo.
 
 **The answers are recorded, not written.** `make demo-answers` starts the server on the data of the
 pictures (`frontend/scripts/ui-shots/demo.sh`), opens every page, and writes down what the console
-asked and got. `regen.sh` calls it too, so the demo shows the same project as the guide. Times are
-stored as distances to the moment of the recording and are counted from now when the demo opens.
+asked and got, in a file for each part of the console. `regen.sh` calls it too, so the demo shows the
+same project as the guide. The times of the day are stored as distances to the moment of the
+recording, and those of other days as so many days before or after it, at the same time on the
+clock: a meeting at ten is at ten for everybody. They are counted from now when the demo opens.
+
+**The recording has nothing of the computer that made it.** The folder of the project reads
+`/home/mara/tally`. A test fails when a file has the name of the user or the computer, a home or
+temporary folder, or a key.
 
 **No request leaves the window.** The key is empty, addresses of the API never reach the network,
 and pictures that the console names by address are part of the recording. Links to other websites
@@ -118,7 +133,8 @@ open in a tab of their own, as in the console.
 | Until the first story can be used | 1.2 MB |
 
 The whiteboard's fonts (17 MB) and the terminal are not part of it. Their pages say that they need
-the program, with a link to the guide.
+the program, with a link to the guide. The preview of a task says in words where its app runs, and
+shows none. The other pages of the console are loaded once the story can be used.
 
 ## The page around it
 
@@ -134,14 +150,15 @@ the program, with a link to the guide.
 - A test in a browser opens every page of the console in the demo and plays each story to its end,
   light, dark and as wide as a phone. It fails when the console asks for something that nobody
   recorded, when a request leaves the window, or when an error is shown.
-- `site/test` holds the sizes above.
+- The same test measures what the browser loads until a story can be used. `site/test` holds the
+  size of the start page.
 - The rules for corners and distances are measured on the start page, as `ui-test` does on the
   console.
 
 ## Steps
 
-1. The recording, the stand-in for reading, and every page of the console in the window.
-2. The state, the agent and the four stories.
+1. The recording, the stand-in for reading, and every page of the console in the window. Built.
+2. The state, the agent and the four stories. Built.
 3. The start page around it.
 4. The films go, in a commit of their own.
 

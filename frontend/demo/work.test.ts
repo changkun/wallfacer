@@ -1,0 +1,118 @@
+// The state of the demo, with the recording that is published.
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import type { TaskDiff } from '../src/api/types.gen';
+import type { Given } from './transport';
+import { serverOf } from './server';
+import { answered, script } from './stories';
+import { Talk } from './talk';
+import { Board } from './work';
+import { World } from './world';
+
+const [SIGN_OUT, CSV, TAGS, SIGN_IN_PAGE, IMPORT] = ['3', '4', '5', '6', '8'].map((n) => `${n.repeat(8)}-${n.repeat(4)}-4${n.repeat(3)}-8${n.repeat(3)}-${n.repeat(12)}`);
+let world: World;
+let board: Board;
+let ask: (method: string, path: string, body?: unknown) => Promise<Given>;
+const told: string[] = [];
+
+beforeEach(async () => {
+  world = await World.open();
+  // The files of the recording are read in real time, and the agents work in that of the test.
+  await world.detail(CSV, 'diff');
+  board = new Board(world, script);
+  const server = serverOf({ world, board, talk: new Talk(world, answered) });
+  ask = (method, path, body) => { const url = new URL(path, 'http://demo'); return server.answer({ method, path: url.pathname, query: url.searchParams, body }); };
+  told.length = 0;
+  world.channels.listen('/tasks/stream', (text) => { told.push(/^event: (\S+)/.exec(text)![1]); });
+  vi.useFakeTimers();
+});
+afterEach(() => { vi.useRealTimers(); });
+
+const pass = (seconds: number) => vi.advanceTimersByTimeAsync(seconds * 1000);
+const said = async (method: string, path: string, body?: unknown) => JSON.parse(String((await ask(method, path, body)).body));
+const waiting = () => world.counts()[0].waiting;
+
+describe('an agent', () => {
+  it('takes 10 to 20 seconds, and then its work waits', async () => {
+    const before = waiting();
+    board.start(IMPORT);
+    await pass(9);
+    expect(world.task(IMPORT).status).toBe('in_progress');
+    await pass(11);
+    expect(world.task(IMPORT)).toMatchObject({ status: 'waiting', turns: 1, evidence: { shown: 2 } });
+    expect(waiting()).toBe(before + 1);
+    expect((await world.outputOf(IMPORT)).read()).toContain('"kind":"tool_start"');
+    expect(new Set(told)).toEqual(new Set(['task-updated', 'counts', 'agents']));
+  });
+
+  it('answers a comment, and the changes are others after it', async () => {
+    const before = (await world.detail<TaskDiff>(CSV, 'diff')).diff;
+    const { threads: [...all] } = await said('POST', `/api/o/local/w/w1/tasks/${CSV}/comments`, { text: 'Name the columns.', file: 'docs/usage.md', side: 'new', line: 9, folder: '' });
+    const { id } = all.at(-1);
+    await ask('POST', `/api/o/local/w/w1/tasks/${CSV}/feedback`, { message: '', comments: [id] });
+    await pass(20);
+    expect((await world.detail<TaskDiff>(CSV, 'diff')).diff).not.toBe(before);
+    const { threads } = await said('GET', `/api/o/local/w/w1/tasks/${CSV}/comments`);
+    expect(threads.find((thread: { id: string }) => thread.id === id)).toMatchObject({ state: 'answered', said: [{}, { agent: true }] });
+  });
+
+  it('that is stopped says nothing more, and goes on with the same work', async () => {
+    board.start(IMPORT);
+    await pass(5);
+    board.stop(IMPORT);
+    const { length } = (await world.outputOf(IMPORT)).read();
+    await pass(30);
+    expect((await world.outputOf(IMPORT)).read()).toHaveLength(length);
+    expect(world.task(IMPORT)).toMatchObject({ status: 'waiting', failure_category: 'stopped' });
+    board.resume(IMPORT);
+    await pass(20);
+    expect(world.task(IMPORT).result).toContain('tally import');
+  });
+
+  it('does what its task is about after it has failed', async () => {
+    await ask('POST', `/api/o/local/w/w1/tasks/${TAGS}/resume`);
+    await pass(20);
+    expect(world.task(TAGS).result).toContain('--by tag');
+  });
+});
+
+describe('the switches', () => {
+  it('do the backlog one after the other, in its order', async () => {
+    await ask('PUT', '/api/o/local/w/w1/automation', { autoimplement: true, autosubmit: true });
+    expect(world.task(IMPORT).status).toBe('in_progress');
+    expect(world.task(SIGN_IN_PAGE).status).toBe('backlog');
+    await board.finish(SIGN_OUT);
+    await pass(25);
+    expect([world.task(IMPORT).status, world.task(SIGN_OUT).status, world.task(SIGN_IN_PAGE).status]).toEqual(['done', 'done', 'in_progress']);
+    await pass(25);
+    expect(world.task(SIGN_IN_PAGE).status).toBe('done');
+    // A task with open problems is for a person.
+    expect(world.task(CSV).status).toBe('waiting');
+  });
+});
+
+describe('shipping', () => {
+  it('merges a pull request and releases it', async () => {
+    const page = await said('GET', '/api/o/local/w/w1/shipping');
+    const { pull } = page.coming.find((one: { pull: { ready: boolean } }) => one.pull.ready);
+    await ask('POST', '/api/o/local/w/w1/shipping/merge', { folder: '/home/mara/tally', number: pull.number, head: pull.head, way: 'now' });
+    const [repository] = world.shipping.repositories;
+    expect(repository.waiting[0]).toMatchObject({ title: pull.title, commit: repository.releasable });
+    const released = ask('POST', '/api/o/local/w/w1/shipping/release', { folder: '/home/mara/tally', commit: repository.releasable, version: 'v0.5.0', notes: '' });
+    await pass(2);
+    expect((await released).status).toBe(200);
+    expect([repository.releases[0].tag, repository.waiting.length, repository.next[0]]).toEqual(['v0.5.0', 0, 'v0.5.1']);
+  });
+});
+
+describe('what the demo does not do', () => {
+  it('is refused in one sentence', async () => {
+    const { status, body } = await ask('DELETE', `/api/o/local/w/w1/tasks/${CSV}`);
+    expect([status, JSON.parse(String(body))]).toEqual([403, { error: { code: 'demo', message: 'The demo cannot do this. Install Wallfacer to try it.' } }]);
+  });
+
+  it('is noted when somebody only wants to read it', async () => {
+    vi.spyOn(console, 'error').mockImplementation(() => {});
+    expect((await ask('GET', '/api/o/local/w/w1/never/recorded')).status).toBe(404);
+    expect(window.__WALLFACER_DEMO__!.asked).toContain('GET /never/recorded');
+  });
+});

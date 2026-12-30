@@ -4,9 +4,13 @@
 {
   "entry": [
     // Run by scripts/ui-test.sh and `make film`, not by the page.
-    "scripts/**/*.mjs"
+    "scripts/**/*.mjs",
+    // The demo of the website, a second page beside index.html. vite.demo.config.ts puts
+    // the two parts in place of those of the console, and record-demo.mjs loads the clock.
+    "demo/main.ts!", "demo/{WhiteboardPage,TerminalPanel}.vue!", "demo/clock.ts!"
   ],
-  "project": ["src/**/*.{ts,vue}!", "!src/**/*.test.ts!", "tests/**/*.ts", "scripts/**/*.{mjs,ts}"],
+  "vite": { "config": ["vite.config.ts", "vite.demo.config.ts"] },
+  "project": ["src/**/*.{ts,vue}!", "!src/**/*.test.ts!", "demo/**/*.{ts,vue}!", "!demo/**/*.test.ts!", "tests/**/*.ts", "scripts/**/*.{mjs,ts}"],
   // Installed by scripts/ui-test.sh from scripts/ui-shots/package.json, because it is large
   // and only that test needs it.
   "ignoreDependencies": ["playwright"],
