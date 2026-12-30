@@ -62,8 +62,10 @@ type place struct {
 	again time.Time // the host takes no question before
 	asked []string
 	tag   string
-	// missed is the last commit of the host that was not here.
+	// missed is the last commit of the host that was not here. A fetch that has failed is made
+	// once more after retry, and one that was made did not bring it.
 	missed string
+	retry  time.Time
 }
 
 // Get returns what is known about p, not older than age unless the host cannot

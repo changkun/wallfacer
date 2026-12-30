@@ -629,6 +629,10 @@ before you merge it.
 - **A task no longer goes on by itself because another task changes the same file.** Its agent
   reads of that with its next turn.
 
+- **What was merged on GitHub is shown and released at once.** When the page Shipping was closed
+  while the commits were fetched, or GitHub could not be reached, they were missing until the
+  next merge.
+
 - **Files that Python compiles do not get into your commits.** Agents, hooks and previews no
   longer write `__pycache__`, unless you have set `PYTHONDONTWRITEBYTECODE`.
 

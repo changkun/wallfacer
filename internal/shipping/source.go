@@ -70,9 +70,12 @@ func (s *States) readNow(ctx context.Context, folder string, remote *Remote, pul
 	source.OnHost, source.URL = true, remote.URL
 	place := Place{Repo: remote.Repo, Branch: source.Branch}
 	source.Known = s.Get(ctx, place, source.newestTag(), pulls, age)
-	if s.place(place).isNews(ctx, source) {
+	if at := s.place(place); at.isNews(ctx, source) {
 		if err := gitremote.Fetch(ctx, folder); err != nil {
-			logger.Git.WarnContext(ctx, "new commits on the host could not be fetched", "folder", folder, "error", err)
+			at.fetchAgain(ctx)
+			if ctx.Err() == nil {
+				logger.Git.WarnContext(ctx, "new commits on the host could not be fetched", "folder", folder, "error", err)
+			}
 			return source, nil
 		}
 		if err := source.readGit(ctx); err != nil {
@@ -81,6 +84,9 @@ func (s *States) readNow(ctx context.Context, folder string, remote *Remote, pul
 	}
 	return source, nil
 }
+
+// fetchPause is how long a repository whose host cannot be reached is not fetched again.
+const fetchPause = time.Minute
 
 // isNews reports whether the host has a newer commit than the repository of
 // source. It says so once for each commit, because a fetch that did not bring it
@@ -92,11 +98,22 @@ func (p *place) isNews(ctx context.Context, source Source) bool {
 	}
 	p.mu.Lock()
 	defer p.mu.Unlock()
-	if p.missed == commits[0].Hash {
+	if p.missed == commits[0].Hash && (p.retry.IsZero() || time.Now().Before(p.retry)) {
 		return false
 	}
-	p.missed = commits[0].Hash
+	p.missed, p.retry = commits[0].Hash, time.Time{}
 	return true
+}
+
+// fetchAgain lets the commit that a failed fetch did not bring be fetched once more: at once when
+// it was only stopped because somebody closed the page, and else when the reason may have gone.
+func (p *place) fetchAgain(ctx context.Context) {
+	p.mu.Lock()
+	defer p.mu.Unlock()
+	p.retry = time.Now()
+	if ctx.Err() == nil {
+		p.retry = p.retry.Add(fetchPause)
+	}
 }
 
 // BranchOf returns the branch that the releases of the repository in folder are

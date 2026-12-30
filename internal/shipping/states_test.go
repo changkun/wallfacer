@@ -6,6 +6,8 @@ package shipping_test
 import (
 	"context"
 	"errors"
+	"os"
+	"path/filepath"
 	"strings"
 	"sync"
 	"sync/atomic"
@@ -13,9 +15,12 @@ import (
 	"testing/synctest"
 	"time"
 
+	"latere.ai/x/pkg/wait/waittest"
+
 	"latere.ai/x/wallfacer/internal/github"
 	"latere.ai/x/wallfacer/internal/shipping"
 	"latere.ai/x/wallfacer/internal/testenv/testrepo"
+	"latere.ai/x/wallfacer/internal/testenv/testwait"
 )
 
 // host counts the questions. Each takes a second.
@@ -23,6 +28,7 @@ type host struct {
 	asked atomic.Int32
 	last  atomic.Value // the pull requests of the last question
 	err   error
+	tip   string // the newest commit of the branch, or empty
 }
 
 func (h *host) State(ctx context.Context, _ github.Repo, _, _ string, pulls []string) (github.State, error) {
@@ -30,7 +36,11 @@ func (h *host) State(ctx context.Context, _ github.Repo, _, _ string, pulls []st
 	h.last.Store(strings.Join(pulls, " "))
 	select {
 	case <-time.After(time.Second):
-		return github.State{PullsTotal: int(n)}, h.err
+		state := github.State{PullsTotal: int(n)}
+		if h.tip != "" {
+			state.Commits = []github.Commit{{Hash: h.tip}}
+		}
+		return state, h.err
 	case <-ctx.Done():
 		return github.State{}, ctx.Err()
 	}
@@ -188,4 +198,65 @@ func TestTheLastAnswerIsKept(t *testing.T) {
 	if !ok || !last.Known.At.Equal(read.Known.At) || last.Sent != read.Sent || h.asked.Load() != 1 {
 		t.Errorf("last = %+v, want %+v; the host was asked %d times", last, read, h.asked.Load())
 	}
+}
+
+// ahead returns a repository whose origin has one commit more, and a host that knows it.
+func ahead(t *testing.T) (repo string, h *host) {
+	t.Helper()
+	repo = testrepo.New(t, "a.txt", "a")
+	origin := testrepo.Publish(t, repo)
+	testrepo.Commit(t, origin, "theirs")
+	return repo, &host{tip: testrepo.Tip(t, origin, "main")}
+}
+
+// answerWith sets the script with which the origin of a repository answers a fetch.
+func answerWith(t *testing.T, repo, script string) {
+	t.Helper()
+	testrepo.Configure(t, repo, "remote.origin.uploadpack", script)
+}
+
+// Nobody else would fetch it: what was merged last on the host would not be shown or released
+// before something else is merged.
+func TestACommitIsFetchedAlthoughThePageWasClosed(t *testing.T) {
+	repo, h := ahead(t)
+	states := shipping.NewStates(h)
+	begun := filepath.ToSlash(filepath.Join(t.TempDir(), "begun"))
+	answerWith(t, repo, `: > "`+begun+`"; cat > /dev/null; false`)
+	closing, end := context.WithCancel(t.Context())
+	defer end()
+	var page sync.WaitGroup
+	page.Go(func() { _, _ = states.Read(closing, repo, &shipping.Remote{Repo: main.Repo}, nil, time.Hour) }) // looked at below
+	waittest.For(t, testwait.Limit, func() bool { _, err := os.Stat(begun); return err == nil })
+	end()
+	page.Wait()
+	answerWith(t, repo, "git-upload-pack")
+	if got, err := states.Read(t.Context(), repo, &shipping.Remote{Repo: main.Repo}, nil, time.Hour); err != nil || got.Sent != h.tip {
+		t.Errorf("the branch is at %s, want %s (error %v)", got.Sent, h.tip, err)
+	}
+}
+
+func TestACommitIsFetchedOnceTheHostCanBeReached(t *testing.T) {
+	repo, h := ahead(t)
+	synctest.Test(t, func(t *testing.T) {
+		states := shipping.NewStates(h)
+		sent := func() string {
+			got, err := states.Read(t.Context(), repo, &shipping.Remote{Repo: main.Repo}, nil, time.Hour)
+			if err != nil {
+				t.Fatal(err)
+			}
+			return got.Sent
+		}
+		answerWith(t, repo, "false")
+		if sent() == h.tip {
+			t.Fatal("it was fetched from a host that cannot be reached")
+		}
+		answerWith(t, repo, "git-upload-pack")
+		if sent() == h.tip {
+			t.Error("the host is asked again at once")
+		}
+		time.Sleep(time.Minute)
+		if got := sent(); got != h.tip {
+			t.Errorf("a minute later the branch is at %s, want %s", got, h.tip)
+		}
+	})
 }
