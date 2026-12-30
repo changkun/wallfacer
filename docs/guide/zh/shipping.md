@@ -100,7 +100,7 @@
 
 有合并队列时，Wallfacer 会把 pull request 加入队列；没有队列时，会让 GitHub 在满足仓库的全部要求后合并它。如果 GitHub 两者都不提供，Wallfacer 会在没有失败或正在进行的检查、没有评审要求修改，并且仓库允许时合并它。对于没有任何检查的仓库，会先等 5 分钟，看是否有检查出现。
 
-如果其他 pull request 先合并，而仓库要求每个 pull request 都包含最新的提交，Wallfacer 会逐个更新还没有合并的 pull request。
+如果其他 pull request 先合并，而仓库要求每个 pull request 都包含最新的提交，等待自动合并的 pull request 会逐个更新。
 
 ### Pull request 的评审
 

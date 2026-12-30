@@ -542,7 +542,7 @@ Agent 会得到文件和环境中的变量，但不包括 `WALLFACER_SERVER_API_
 | `WALLFACER_MAX_AGENTS` | `8` | 所有工作区合计同时运行多少个 agent。超出的会等待；运行的任务达到这个数量时，[自动化](automation.md)不会开始新任务。`0` 表示不限 |
 | `WALLFACER_AGENT_NICE` | | Agent 进程的 nice 值；负数表示不使用 |
 | `WALLFACER_AGENT_SESSION_WINDOW_DAYS` | `30` | 统计会话费用时默认的时间范围，单位为天；0 表示全部时间 |
-| `WALLFACER_HOST_CLAUDE_BINARY` | 在 `PATH` 中查找 | 程序 `claude` 的位置；其他程序的变量名中，CLAUDE 的位置换成 `_CODEX_`、`_GROK_`、`_OPENCODE_` 或 `_PI_` |
+| `WALLFACER_HOST_CLAUDE_BINARY` | 在 `PATH` 中查找 | 程序 `claude` 的位置；其他程序的变量名，中间一段相应地是 `_CODEX_`、`_GROK_`、`_OPENCODE_` 或 `_PI_` |
 | `WALLFACER_TERMINAL_ENABLED` | `true` | 控制台中的终端面板；设为 `false` 时关闭 |
 | `WALLFACER_KEEP_AWAKE` | `true` | Wallfacer 运行时防止电脑睡眠；设为 `false` 时允许睡眠 |
 | `WALLFACER_LOOK_FOR_UPDATES` | `true` | 每天向 GitHub 查询一次是否有新版本；设为 `false` 时从不查询 |
