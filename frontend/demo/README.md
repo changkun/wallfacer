@@ -12,14 +12,15 @@ The real console, in a page without a server. What the console asks is answered 
 
 ## Speaking to it
 
-The address says how it begins: `?story=ask`, `review`, `automate` or `release`, and `?theme=light` or `dark`. Without a story it begins on the board, or on the page behind the `#`, as in `#/inbox`. To begin again, load it again.
+The address says how it begins: `?story=ask`, `review`, `automate` or `release`, `?theme=light` or `dark`, and `?lang=en` or `zh`. Without a language it takes that of the browser. Without a story it begins on the board, or on the page behind the `#`, as in `#/inbox`. To begin again, load it again.
 
-The start page of the website has it in a frame, see `site/src/client/demo.ts`. When it can be used, it says `{ demo: 'ready' }` with `postMessage`. It hears `{ demo: 'theme', theme: 'dark' }`, and only from a page of the same origin that holds the frame.
+The start page of the website has it in a frame, see `site/src/client/demo.ts`, and gives it the language of the page. When it can be used, it says `{ demo: 'ready' }` with `postMessage`. It hears `{ demo: 'theme', theme: 'dark' }`, and only from a page of the same origin that holds the frame.
 
 ## Where things are
 
 | File | What it does |
 |---|---|
+| `page.ts` | puts the storage of the page in place, chooses the language and loads the rest |
 | `main.ts` | puts the stand-in in place, then starts the console with a history in memory |
 | `transport.ts`, `storage.ts`, `media.ts`, `policy.ts` | replace `fetch`, `WebSocket`, `localStorage` and the addresses of pictures, and forbid the network |
 | `server.ts`, `routes/`, `streams.ts` | answer a request or a stream: from the state, else from the recording, else with a refusal |

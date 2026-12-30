@@ -10,6 +10,8 @@ const GIVEN_UP_MS = 30_000;
 
 const narrow = matchMedia('(max-width: 640px)');
 const still = matchMedia('(prefers-reduced-motion: reduce)');
+/** "zh-Hans" is "zh" to the console. */
+const language = document.documentElement.lang.split('-')[0];
 const theme = () => (document.documentElement.dataset.theme === 'dark' ? 'dark' : 'light');
 
 export function mountDemo(): void {
@@ -34,7 +36,7 @@ export function mountDemo(): void {
     const [query, page] = shown.address.split('#');
     coming = document.createElement('iframe');
     coming.title = section!.getAttribute('aria-label')!;
-    coming.src = `${section!.dataset.demo}?theme=${theme()}${query}${page ? `#${page}` : ''}`;
+    coming.src = `${section!.dataset.demo}?theme=${theme()}&lang=${language}${query}${page ? `#${page}` : ''}`;
     find('.demo-page').append(coming);
     find('[data-now]').textContent = shown.says;
     section!.classList.add('is-loading');

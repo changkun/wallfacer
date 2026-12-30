@@ -95,6 +95,7 @@ and is built with the console by a configuration of its own (`frontend/vite.demo
 
 | File | What it does |
 |---|---|
+| `page.ts` | Puts the storage in place, chooses the language and loads the rest |
 | `main.ts` | Puts the stand-in in place, then starts the console with a history in memory |
 | `transport.ts`, `storage.ts`, `media.ts`, `policy.ts` | Replace `fetch`, `WebSocket`, `localStorage` and the addresses of pictures, and forbid the network |
 | `server.ts`, `streams.ts` | Answer a request or a stream: from the state, else from the recording, else with a refusal |

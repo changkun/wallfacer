@@ -1,11 +1,10 @@
 // Starts the console with a stand-in for its server. Everything that the console finds in the
-// window is put in place before any part of the console is loaded.
+// window is put in place before the console is loaded. The language and the storage are there, see page.ts.
 import { createMemoryHistory } from 'vue-router';
 import { recorded } from './answers';
 import { hold } from './policy';
 import { replaceMedia } from './media';
 import { serverOf } from './server';
-import { replaceStorage } from './storage';
 import { answered, BEGINS, isStory, script, SIGN_OUT } from './stories';
 import { Talk } from './talk';
 import { fetchFrom, socketFrom } from './transport';
@@ -22,7 +21,6 @@ const ENDS_MS = 45_000;
 // No await stands outside a function: the console shares files with this one, and would wait for it.
 async function open() {
   hold();
-  replaceStorage();
   replaceMedia();
   if (isTheme(theme)) localStorage.setItem('wallfacer-theme', theme);
   for (const [key, value] of Object.entries(begins.kept ?? {})) localStorage.setItem(key, typeof value === 'string' ? value : JSON.stringify(value));
