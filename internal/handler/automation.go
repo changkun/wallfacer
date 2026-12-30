@@ -7,58 +7,53 @@ import (
 	"sync"
 	"time"
 
-	"latere.ai/x/pkg/circuitbreaker"
+	"latere.ai/x/pkg/retry"
 )
 
-// watcherBreaker stops one watcher after repeated failures and lets it try again
-// after a while. The other watchers go on.
-//
-// It wraps the generic [circuitbreaker.BackoffBreaker] and adds the reason of the
-// last failure for health reporting.
+// watcherPauses is how long a watcher waits after its first failure, its second and so on.
+var watcherPauses = retry.Policy{Base: 30 * time.Second, Max: 5 * time.Minute, Jitter: -1}
+
+// watcherBreaker stops one watcher for a while after a failure, and longer after each that
+// follows. The other watchers go on.
 type watcherBreaker struct {
-	breaker *circuitbreaker.BackoffBreaker
 	// changed is called when the watcher begins or ends a pause.
-	changed    func()
+	changed func()
+
 	mu         sync.Mutex
+	failures   int // since the last success
+	paused     time.Time
 	lastReason string
 }
 
-// newWatcherBreaker creates a watcherBreaker with default backoff configuration.
-func newWatcherBreaker(changed func()) *watcherBreaker {
-	return &watcherBreaker{
-		breaker: circuitbreaker.NewBackoff(circuitbreaker.BackoffConfig{}),
-		changed: changed,
-	}
-}
+func newWatcherBreaker(changed func()) *watcherBreaker { return &watcherBreaker{changed: changed} }
 
-// isOpen reports whether the breaker is currently in the open (tripped) state.
+// isOpen reports whether the watcher pauses.
 func (wb *watcherBreaker) isOpen() bool {
-	return wb.breaker.IsOpen()
+	wb.mu.Lock()
+	defer wb.mu.Unlock()
+	return time.Now().Before(wb.paused)
 }
 
-// recordFailure records a failure and its reason for health reporting, and
-// delegates to the underlying backoff breaker.
+// recordFailure begins a pause and keeps the reason for whoever looks at the watcher.
 func (wb *watcherBreaker) recordFailure(reason string) {
 	wb.mu.Lock()
-	wb.lastReason = reason
+	wb.failures++
+	pause := watcherPauses.Delay(wb.failures)
+	wb.paused, wb.lastReason = time.Now().Add(pause), reason
 	wb.mu.Unlock()
-	wb.breaker.RecordFailure()
 	wb.changed()
-	// A pause ends without anybody doing anything.
-	if ends, paused := wb.breaker.RetryAt(); paused {
-		time.AfterFunc(time.Until(ends), wb.changed)
-	}
+	time.AfterFunc(pause, wb.changed) // a pause ends without anybody doing anything
 }
 
-// recordSuccess resets the failure state and clears the reason.
+// recordSuccess ends a pause and forgets the failures.
 func (wb *watcherBreaker) recordSuccess() {
-	if wb.breaker.Failures() > 0 {
-		defer wb.changed()
-	}
-	wb.breaker.RecordSuccess()
 	wb.mu.Lock()
-	wb.lastReason = ""
+	failed := wb.failures > 0
+	wb.failures, wb.paused, wb.lastReason = 0, time.Time{}, ""
 	wb.mu.Unlock()
+	if failed {
+		wb.changed()
+	}
 }
 
 // watcherHealthEntry is how a watcher stands, as [workspaceState] tells it.
@@ -74,19 +69,11 @@ type watcherHealthEntry struct {
 
 // healthEntry is how the watcher of this name stands now. The cause is in it during a pause only.
 func (wb *watcherBreaker) healthEntry(name string) watcherHealthEntry {
-	open := wb.breaker.IsOpen()
-	entry := watcherHealthEntry{
-		Name:     name,
-		Healthy:  !open,
-		Failures: wb.breaker.Failures(),
-	}
-	if open {
-		if retryAt, ok := wb.breaker.RetryAt(); ok {
-			entry.RetryAt = &retryAt
-		}
-		wb.mu.Lock()
-		entry.LastReason = wb.lastReason
-		wb.mu.Unlock()
+	wb.mu.Lock()
+	defer wb.mu.Unlock()
+	entry := watcherHealthEntry{Name: name, Healthy: true, Failures: wb.failures}
+	if time.Now().Before(wb.paused) {
+		entry.Healthy, entry.RetryAt, entry.LastReason = false, new(wb.paused), wb.lastReason
 	}
 	return entry
 }

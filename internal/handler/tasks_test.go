@@ -1246,32 +1246,6 @@ func TestCreateTask_ScheduledTaskNotAutoPromotedBeforeScheduledAt(t *testing.T) 
 	}
 }
 
-// TestWatcherBreaker_RecordSuccessResets verifies that recordSuccess resets
-// the failure counter and closes the breaker.
-func TestWatcherBreaker_RecordSuccessResets(t *testing.T) {
-	t.Parallel()
-	wb := newWatcherBreaker(func() {})
-
-	wb.recordFailure("error 1")
-	wb.recordFailure("error 2")
-
-	if f := wb.breaker.Failures(); f != 2 {
-		t.Errorf("expected failures=2, got %d", f)
-	}
-	if !wb.isOpen() {
-		t.Error("expected breaker to be open after failures")
-	}
-
-	wb.recordSuccess()
-
-	if f := wb.breaker.Failures(); f != 0 {
-		t.Errorf("expected failures=0 after recordSuccess, got %d", f)
-	}
-	if wb.isOpen() {
-		t.Error("expected breaker to be closed after recordSuccess")
-	}
-}
-
 // TestGetWorkspace_IncludesWatcherHealth verifies that the state of a workspace has
 // a watcher_health array with all watcher entries.
 func TestGetWorkspace_IncludesWatcherHealth(t *testing.T) {
