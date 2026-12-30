@@ -3,6 +3,7 @@
 import { computed, onMounted, ref } from 'vue';
 import { FILES } from '../agents/agentForm';
 import type { Hook, HookKind, HookMoment } from '../api/types.gen';
+import { t } from '../i18n';
 import { minutes } from '../lib/format';
 import ModelField from '../models/ModelField.vue';
 import { useAction } from '../ui/action';
@@ -14,9 +15,9 @@ const props = defineProps<{ moment: HookMoment; /** Undefined for a new one. */ 
 const emit = defineEmits<{ close: [] }>();
 
 /** What an agent changes after a merge has to be merged as well, so it gets a task of its own. */
-const KINDS: { value: HookKind; label: string }[] = [{ value: 'command', label: 'Command' }, { value: 'instruction', label: isAfter(props.moment) ? 'New task' : 'Agent' }];
+const KINDS: { value: HookKind; label: string }[] = [{ value: 'command', label: t('Command') }, { value: 'instruction', label: isAfter(props.moment) ? t('New task') : t('Agent') }];
 const ACCESS = FILES.filter((f) => f.value !== 'none');
-const LIMITS = [{ value: 0, label: 'Default' }, ...[5, 10, 30, 60, 120].map((value) => ({ value, label: minutes(value) }))];
+const LIMITS = [{ value: 0, label: t('Default') }, ...[5, 10, 30, 60, 120].map((value) => ({ value, label: minutes(value) }))];
 
 const kind = ref<HookKind>(props.hook && isInstruction(props.hook) ? 'instruction' : 'command');
 const asks = computed(() => kind.value === 'instruction');
@@ -36,8 +37,8 @@ function written(): Hook {
   return tidied({ ...own, name, minutes: limit.value ?? 0 });
 }
 const missing = computed(() => !(asks.value ? draft.value.ask : draft.value.run).trim());
-const saving = useAction(() => props.save(written()), { failed: 'The hook was not saved.', inline: true });
-const removing = useAction(() => props.remove(), { failed: 'The hook was not deleted.', inline: true });
+const saving = useAction(() => props.save(written()), { failed: t('The hook was not saved.'), inline: true });
+const removing = useAction(() => props.remove(), { failed: t('The hook was not deleted.'), inline: true });
 const closeAfter = async (done: Promise<boolean>) => { if (await done) emit('close'); };
 
 const form = ref<HTMLFormElement | null>(null);
@@ -45,7 +46,7 @@ onMounted(() => form.value?.querySelector<HTMLElement>('.field')?.focus());
 </script>
 
 <template>
-  <form ref="form" class="hook-form" :aria-label="hook ? 'Edit hook' : 'New hook'" @submit.prevent="closeAfter(saving.run())">
+  <form ref="form" class="hook-form" :aria-label="hook ? t('Edit hook') : t('New hook')" @submit.prevent="closeAfter(saving.run())">
     <!-- An agent works on what is there, and at a checkout there is nothing yet. -->
     <AppSegments v-if="moment !== CHECKOUT" v-model="kind" class="hook-form__kind" label="Run" :options="KINDS" />
     <label v-if="asks" class="hook-form__ask">

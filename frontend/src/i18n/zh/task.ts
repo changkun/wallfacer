@@ -282,7 +282,6 @@ export const task = {
   'Open the picture': '打开图片',
   'Review method': '评审方式',
   'Review · {0}': '评审 · {0}',
-  Reviewers: '评审者',
   'The review could not be loaded.': '无法加载评审。',
   'The answer could not be loaded. {0}': '无法加载回答。{0}',
   'The requirements could not be loaded.': '无法加载要求。',

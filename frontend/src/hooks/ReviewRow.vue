@@ -3,6 +3,7 @@
 // method needs. Each change is saved at once.
 import { computed, nextTick, ref } from 'vue';
 import type { Hook, ReviewMethod } from '../api/types.gen';
+import { t } from '../i18n';
 import { count } from '../lib/format';
 import ModelField from '../models/ModelField.vue';
 import NumberSetting from '../settings/NumberSetting.vue';
@@ -16,12 +17,12 @@ import { LEAST, MOST, REVIEWS, reviewersOf, withReviewers } from './review';
 const props = defineProps<{ /** Undefined while nobody reviews the work. */ hook?: Hook; save: (hook?: Hook) => Promise<unknown> }>();
 
 const OFF = 'off';
-const METHODS = [{ value: OFF, label: 'Off' }, ...REVIEWS.map(({ method, label, title }) => ({ value: method, label, title }))];
+const METHODS = [{ value: OFF, label: t('Off') }, ...REVIEWS.map(({ method, label, title }) => ({ value: method, label, title }))];
 
 /** How often a debate goes back and forth when nobody has set it, which the field shows. */
 const USUAL_ROUNDS = count(1);
 
-const saving = useAction((hook?: Hook) => props.save(hook), { failed: 'The review was not saved.', inline: true });
+const saving = useAction((hook?: Hook) => props.save(hook), { failed: t('The review was not saved.'), inline: true });
 const changed = (change: Partial<Hook>) => tidied({ ...props.hook, ...change });
 const choose = (to: string) => saving.run(to === OFF ? undefined : { review: to as ReviewMethod });
 
@@ -44,11 +45,11 @@ async function remove(at: number) {
     <p v-if="saving.error.value" class="review-row__error" role="alert">{{ saving.error.value }}</p>
     <div v-if="hook && open" class="review-row__options">
       <div class="review-row__option">
-        <span class="row-title">{{ hook.review === 'one' ? 'Model' : 'Reviewers' }}</span>
+        <span class="row-title">{{ hook.review === 'one' ? t('Model') : t('Reviewers') }}</span>
         <ul class="review-row__reviewers">
           <li v-for="(model, i) in reviewers" :key="i">
-            <ModelField small :model-value="model" :label="hook.review === 'one' ? 'Model' : `Reviewer ${i + 1}`" none="Auto" @update:model-value="setReviewers(reviewers.with(i, $event))" />
-            <button v-if="reviewers.length > LEAST[hook.review!]" type="button" class="icon-btn sm at-end" :aria-label="`Remove reviewer ${i + 1}`" title="Remove" @click="remove(i)"><AppIcon name="close" :size="13" /></button>
+            <ModelField small :model-value="model" :label="hook.review === 'one' ? t('Model') : t('Reviewer {0}', i + 1)" none="Auto" @update:model-value="setReviewers(reviewers.with(i, $event))" />
+            <button v-if="reviewers.length > LEAST[hook.review!]" type="button" class="icon-btn sm at-end" :aria-label="t('Remove reviewer {0}', i + 1)" title="Remove" @click="remove(i)"><AppIcon name="close" :size="13" /></button>
           </li>
           <li v-if="hook.review !== 'one' && reviewers.length < MOST"><button ref="add" type="button" class="btn quiet at-end" aria-label="Add reviewer" @click="setReviewers([...reviewers, ''])"><AppIcon name="add" :size="13" /> Add</button></li>
         </ul>

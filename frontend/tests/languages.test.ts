@@ -11,6 +11,7 @@ import { LANGUAGES } from '../src/i18n';
 const FINISHED = [
   'api/',
   'comments/',
+  'hooks/',
   'lib/',
   'settings/AppearanceTab.vue',
   'settings/SettingsPage.vue',

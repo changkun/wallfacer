@@ -104,6 +104,7 @@ export const shared = {
   'Agent review': 'Agent 评审',
   'Message to the team': '发给团队的消息',
   You: '你',
+  Reviewers: '评审者',
 
   // States and choices
   All: '全部',
@@ -136,6 +137,7 @@ export const shared = {
   'Not met': '未满足',
   Writing: '正在写',
   'Starts next': '即将开始',
+  Default: '默认',
 
   // What a button does
   Actions: '操作',
@@ -229,6 +231,7 @@ export const shared = {
   'Open “{0}”': '打开“{0}”',
   'Pull request #{0}': 'Pull request #{0}',
   'Turn {0}': '第 {0} 轮',
+  '{0}: {1}': '{0}：{1}',
 
   // Sentences
   'Describe the task': '描述任务',

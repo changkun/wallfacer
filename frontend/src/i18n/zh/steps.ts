@@ -17,7 +17,6 @@ export const steps = {
 
   // What it has done
   '{0} steps': '{0} 个步骤',
-  '{0}: {1}|steps': '{0}：{1}',
   '{0} failed': '{0} 个失败',
   '{0} tokens': '{0} token',
   '{0} items': '{0} 项',

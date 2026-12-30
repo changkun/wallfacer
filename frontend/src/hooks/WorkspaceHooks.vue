@@ -5,6 +5,7 @@
 import { computed, nextTick, ref, watch } from 'vue';
 import type { Workspace } from '../api/types';
 import type { FoundHook, Hook, HookFile, HookMoment } from '../api/types.gen';
+import { t } from '../i18n';
 import { HOOK_MOMENT, REVIEW_METHOD } from '../lib/labels';
 import { folderNames } from '../lib/paths';
 import { call } from '../stores/call';
@@ -31,8 +32,8 @@ watch([() => props.workspace.id, folder], () => { open.value = null; });
 watch(() => [props.workspace.id, ...props.workspace.folders].join('\n'), () => { folder.value = ''; });
 
 const places = computed(() => [
-  { value: '', label: 'All' },
-  ...[...folderNames(props.workspace.folders)].map(([value, label]) => ({ value, label, hint: props.workspace.hooks_of[value] && 'Own hooks' })),
+  { value: '', label: t('All') },
+  ...[...folderNames(props.workspace.folders)].map(([value, label]) => ({ value, label, hint: props.workspace.hooks_of[value] && t('Own hooks') })),
 ]);
 // A failure is not shown: a suggestion is a help, and nothing is missing without it.
 const found = useResource(async (signal) => (props.asks ? (await call('GET /hooks/proposals', { signal })).hooks : []), {
@@ -66,7 +67,7 @@ type Row = typeof rows.value[number];
 const review = computed(() => {
   const { brought, own, place, list, review: hook } = rows.value.find((row) => row.moment === 'landing')!;
   const fixed = !!brought && !!reviewIn(file.value?.hooks.landing ?? []);
-  if (fixed || (brought === 'asks' && folder.value)) return { shown: brought === 'asks' ? 'Pending' : REVIEW_METHOD[hook!.review!], brought };
+  if (fixed || (brought === 'asks' && folder.value)) return { shown: brought === 'asks' ? t('Pending') : REVIEW_METHOD[hook!.review!], brought };
   // The hooks of a file stay in the file as long as the review can be the one of the workspace.
   const to = own ? place : folder.value;
   return { hook, save: (changed?: Hook) => props.save(withList(props.workspace, to, 'landing', withReview(to ? list : props.workspace.hooks.landing ?? [], changed))) };
@@ -84,12 +85,12 @@ async function close() {
 }
 
 const saveList = (row: Row, list: Hook[]) => props.save(withList(props.workspace, row.place, row.moment, withReview(list, row.review)));
-const taking = useAction((offer: FoundHook) => props.save(withFound(props.workspace, [offer])), { failed: 'The hook was not saved.' });
+const taking = useAction((offer: FoundHook) => props.save(withFound(props.workspace, [offer])), { failed: t('The hook was not saved.') });
 const replaced = (row: Row, at: number, ...by: Hook[]) => [...row.list.slice(0, at), ...by, ...row.list.slice(at + 1)];
 const resetting = useAction(async ({ place, moment }: Row) => {
   await props.save(withoutList(props.workspace, place, moment));
   open.value = null; // what is open is a hook of the list that has gone
-}, { failed: 'The change was not saved.' });
+}, { failed: t('The change was not saved.') });
 </script>
 
 <template>
@@ -110,7 +111,7 @@ const resetting = useAction(async ({ place, moment }: Row) => {
           <div class="hooks-row__list" :class="{ 'hooks-row__list--set': row.list.length || row.own || (row.brought && row.brought !== 'asks') }">
             <span v-if="row.brought === 'asks'" class="hooks-row__none">Pending</span>
             <template v-else-if="row.brought">
-              <span v-for="(hook, at) in row.list" :key="at" class="hook hook--brought" :class="{ mono: !hook.name && !isInstruction(hook) }" :title="`${HOOK_FILE}: ${hook.run || hook.ask}`"><AppIcon name="file" :size="12" />{{ labelOf(hook) }}</span>
+              <span v-for="(hook, at) in row.list" :key="at" class="hook hook--brought" :class="{ mono: !hook.name && !isInstruction(hook) }" :title="t('{0}: {1}', HOOK_FILE, hook.run || hook.ask)"><AppIcon name="file" :size="12" />{{ labelOf(hook) }}</span>
             </template>
             <button
               v-for="(hook, at) in row.brought ? [] : row.list" :key="at" type="button" class="hook reach" :class="{ 'hook--follows': row.follows, 'mono': !hook.name && !isInstruction(hook) }" :title="hook.run || hook.ask"
@@ -118,8 +119,8 @@ const resetting = useAction(async ({ place, moment }: Row) => {
             ><span>{{ labelOf(hook) }} <span v-if="hook.within && !hook.name" class="hook__place">in {{ hook.within }}</span></span></button>
             <span v-if="(row.own || row.brought) && row.brought !== 'asks' && !row.list.length" class="hooks-row__none">None</span>
             <button
-              v-for="offer in row.offers" :key="`${offer.hook.within} ${offer.hook.run}`" type="button" class="btn quiet hook-offer" :title="`Suggested by ${offer.file}`"
-              :aria-label="`Add ${offer.hook.run}${offer.hook.within ? ` in ${offer.hook.within}` : ''}`" :disabled="taking.busy()" @click="taking.run(offer)"
+              v-for="offer in row.offers" :key="`${offer.hook.within} ${offer.hook.run}`" type="button" class="btn quiet hook-offer" :title="t('Suggested by {0}', offer.file)"
+              :aria-label="offer.hook.within ? t('Add {0} in {1}', offer.hook.run, offer.hook.within) : t('Add {0}', offer.hook.run)" :disabled="taking.busy()" @click="taking.run(offer)"
             ><AppIcon name="add" :size="12" /><span>{{ offer.hook.run }} <span v-if="offer.hook.within" class="hook__place">in {{ offer.hook.within }}</span></span></button>
             <button v-if="row.own" type="button" class="btn quiet" :disabled="resetting.busy()" @click="resetting.run(row)">Reset</button>
           </div>

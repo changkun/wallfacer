@@ -33,5 +33,5 @@ export function toolsOf(steps: ActivityRow[]): string {
 export function stepsInShort(steps: ActivityRow[]): string {
   const n = steps.filter((r) => r.kind === 'tool').length || steps.length;
   const [many, tools] = [tn(n, '{0} step', '{0} steps'), toolsOf(steps)];
-  return tools ? t('{0}: {1}', { as: 'steps' }, many, tools) : many;
+  return tools ? t('{0}: {1}', many, tools) : many;
 }

@@ -2,6 +2,7 @@
 import { FILES } from '../agents/agentForm';
 import type { Workspace } from '../api/types';
 import type { Hook, HookFile, HookMoment } from '../api/types.gen';
+import { t } from '../i18n';
 import { HOOK_MOMENT } from '../lib/labels';
 import { minutes } from '../lib/format';
 import { ownList } from './hooks';
@@ -56,14 +57,14 @@ export function sectionsOf(file: HookFile): Section[] {
 }
 
 const NAMES: Partial<Record<keyof Hook, string>> = {
-  name: 'Name', within: 'Working directory', windows: 'Windows command', again: 'Watched files', minutes: 'Time limit', changes: 'File access', model: 'Model',
-  reviewers: 'Reviewers', all: 'Unanimous', rounds: 'Rounds',
+  name: t('Name'), within: t('Working directory'), windows: t('Windows command'), again: t('Watched files'), minutes: t('Time limit'), changes: t('File access'), model: t('Model'),
+  reviewers: t('Reviewers'), all: t('Unanimous'), rounds: t('Rounds'),
 };
 function wordOf(field: keyof Hook, value: Hook[keyof Hook]): string {
   if (field === 'minutes') return minutes(Number(value));
   if (field === 'changes') return FILES.find((f) => f.value === (value ? 'change' : 'read'))!.label;
-  if (value === true) return 'Yes';
-  return Array.isArray(value) ? value.map((one) => one || 'Auto').join(', ') : String(value);
+  if (value === true) return t('Yes');
+  return Array.isArray(value) ? value.map((one) => one || t('Auto')).join(t(', ')) : String(value);
 }
 /** All that a hook has beside its command. Nothing is left out, also not what this console does not know. */
 export function factsOf(hook: Hook): { name: string; value: string }[] {

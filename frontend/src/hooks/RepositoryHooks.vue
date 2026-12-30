@@ -3,6 +3,7 @@
 // press, all that it has run. Nothing of it runs before a person has read and allowed it.
 import { computed, nextTick, ref, watch } from 'vue';
 import type { HookFile } from '../api/types.gen';
+import { t } from '../i18n';
 import { HOOK_MOMENT, REVIEW_METHOD } from '../lib/labels';
 import { useAction } from '../ui/action';
 import AppIcon from '../ui/AppIcon.vue';
@@ -27,7 +28,7 @@ watch(part, (opened) => {
 
 const asks = computed(() => props.file.state === 'asks');
 const sections = computed(() => (props.file.fault ? [] : sectionsOf(props.file)));
-const answering = useAction((answer: 'allowed' | 'never') => props.answer(answer), { failed: 'Your answer was not saved.', inline: true });
+const answering = useAction((answer: 'allowed' | 'never') => props.answer(answer), { failed: t('Your answer was not saved.'), inline: true });
 async function answer(what: 'allowed' | 'never') {
   if (!await answering.run(what)) return;
   open.value = false;
@@ -41,22 +42,22 @@ async function answer(what: 'allowed' | 'never') {
     <AppIcon name="file" :size="14" />
     <span>{{ HOOK_FILE }}</span>
     <span v-if="name" class="repo-hooks__name">{{ name }}</span>
-    <span v-if="asks" class="repo-hooks__state repo-hooks__state--asks">{{ file.fault ? 'Not valid' : 'Allow…' }}</span>
-    <span v-else class="repo-hooks__state">{{ file.state === 'allowed' ? 'Allowed' : 'Ignored' }}</span>
+    <span v-if="asks" class="repo-hooks__state repo-hooks__state--asks">{{ file.fault ? t('Not valid') : t('Allow…') }}</span>
+    <span v-else class="repo-hooks__state">{{ file.state === 'allowed' ? t('Allowed') : t('Ignored') }}</span>
     <AppIcon :name="open ? 'chevron-down' : 'chevron-right'" :size="13" />
   </button>
-  <div v-if="open" ref="part" class="row repo-hooks__part" role="group" :aria-label="`${HOOK_FILE}${name ? ` of ${name}` : ''}`">
+  <div v-if="open" ref="part" class="row repo-hooks__part" role="group" :aria-label="name ? t('{0} of {1}', { as: 'file' }, HOOK_FILE, name) : HOOK_FILE">
     <p v-if="file.fault" class="repo-hooks__fault">{{ file.fault }}</p>
     <section v-for="s in sections" :key="s.moment">
       <h4>{{ HOOK_MOMENT[s.moment] }}</h4>
       <p v-if="!s.lines.length" class="repo-hooks__none">None</p>
       <ol v-else>
         <li v-for="(line, i) in s.lines" :key="i" :class="line.change && `is-${line.change}`">
-          <span v-if="line.change" class="repo-hooks__sign" role="img" :aria-label="line.change === 'added' ? 'Added' : 'Removed'"><AppIcon :name="line.change === 'added' ? 'add' : 'minus'" :size="12" /></span>
+          <span v-if="line.change" class="repo-hooks__sign" role="img" :aria-label="line.change === 'added' ? t('Added') : t('Removed')"><AppIcon :name="line.change === 'added' ? 'add' : 'minus'" :size="12" /></span>
           <code v-if="line.hook.run">{{ line.hook.run }}</code>
           <span v-else-if="line.hook.ask" class="repo-hooks__ask"><span role="img" aria-label="Agent"><AppIcon name="robot" :size="13" /></span>{{ line.hook.ask }}</span>
           <span v-else-if="line.hook.review" class="repo-hooks__ask"><span role="img" aria-label="Review"><AppIcon name="review" :size="13" /></span>{{ REVIEW_METHOD[line.hook.review] }}</span>
-          <span class="repo-hooks__facts"><span v-for="f in factsOf(line.hook)" :key="f.name">{{ f.name }}: {{ f.value }}</span></span>
+          <span class="repo-hooks__facts"><span v-for="f in factsOf(line.hook)" :key="f.name">{{ t('{0}: {1}', f.name, f.value) }}</span></span>
         </li>
       </ol>
     </section>
