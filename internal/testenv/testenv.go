@@ -130,10 +130,7 @@ func runIsolated(run func() int, stderr io.Writer) int {
 	if inheritsIsolation() {
 		return run()
 	}
-	if err := useWorkDisk(); err != nil {
-		_, _ = fmt.Fprintf(stderr, "testenv: %v; no test ran\n", err)
-		return 1
-	}
+	useJobFolder(runtime.GOOS)
 	pinGoEnv(stderr)
 	root, err := os.MkdirTemp("", "wallfacer-test-home-*")
 	if err != nil {
@@ -162,20 +159,17 @@ func runIsolated(run func() int, stderr io.Writer) int {
 	return run()
 }
 
-// useWorkDisk puts the temporary folders of the tests where GitHub's machine keeps those of a job. On
-// Windows that is a disk of its own, and much faster than the one of the system, on which the tests
-// that work with repositories need more than the ten minutes that a package has.
-func useWorkDisk() error {
+// useJobFolder puts the temporary folders of the tests where GitHub's machine keeps those of a job. On
+// Windows that is on a disk of its own, which is much faster than the one of the system: there the
+// tests that make many repositories need more than the ten minutes that a package has.
+func useJobFolder(system string) {
 	job := os.Getenv("RUNNER_TEMP")
-	if runtime.GOOS != "windows" || job == "" || filepath.VolumeName(job) == filepath.VolumeName(os.TempDir()) {
-		return nil
+	if system != "windows" || job == "" {
+		return
 	}
 	for _, name := range []string{"TMP", "TEMP"} {
-		if err := os.Setenv(name, job); err != nil {
-			return fmt.Errorf("set %s: %w", name, err)
-		}
+		_ = os.Setenv(name, job) // without it the tests are slower, and nothing else
 	}
-	return nil
 }
 
 // pathTools are executables the tests run through PATH. Removing a directory

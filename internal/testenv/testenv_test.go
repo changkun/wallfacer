@@ -296,3 +296,20 @@ func TestRunIsolatedForgetsTheRepositoryOfAHook(t *testing.T) {
 		t.Errorf("the repository of the hook has the history %q, %v, want its one commit", now, err)
 	}
 }
+
+// Only the machine of GitHub has a folder for each job, and only on Windows is it on a faster disk.
+func TestUseJobFolder(t *testing.T) {
+	for _, c := range []struct{ system, job, want string }{
+		{"windows", "D:/job", "D:/job"},
+		{"windows", "", "as it was"},
+		{"linux", "/job", "as it was"},
+	} {
+		t.Setenv("RUNNER_TEMP", c.job)
+		t.Setenv("TMP", "as it was")
+		t.Setenv("TEMP", "as it was")
+		useJobFolder(c.system)
+		if tmp, temp := os.Getenv("TMP"), os.Getenv("TEMP"); tmp != c.want || temp != c.want {
+			t.Errorf("on %s with the job's folder %q the tests use %q and %q, want %q", c.system, c.job, tmp, temp, c.want)
+		}
+	}
+}
