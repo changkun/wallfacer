@@ -2,15 +2,16 @@
 
 The schedule shows what is coming: your own events and those of the [calendars that you connect](calendars.md), the tasks that start at a date, and the runs of your [routines](routines.md). You can be reminded of an event, and you can have an agent start work at a time.
 
-![The Schedule page with the agenda and an open event](images/schedule.png)
+![The Schedule page with the list of the next days and an open event](images/schedule.png)
 
-Click an event to open it beside its place, on a phone at the foot of the window. The page has three tabs:
+Click an event to open it beside its place, on a phone at the foot of the window. The page has two tabs, **Calendar** and **Routines**. **Routines** lists the tasks that start again and again; see [Routines](routines.md).
 
-- **Agenda** lists the next two weeks. Days with nothing on them are left out. **More** goes on with the next day that has something. It is not there when nothing else is planned for the next 60 days.
+The calendar has two views. Choose one at the top right; the page opens with the one that you chose last:
+
+- **List** has the next two weeks, day by day. Days with nothing on them are left out. **More** goes on with the next day that has something. It is not there when nothing else is planned for the next 60 days.
 - **Week** shows seven days with their hours, from 8:00 to 20:00 or longer when something is earlier or later. The dot of an event has the color of its calendar. A task or a routine that starts by itself is a small icon at the right edge of its day; the pointer on it shows its name. On a phone the seven days are in one line, and the one that you choose is below. Click a free place to add something there.
-- **Routines** lists the tasks that start again and again. See [Routines](routines.md).
 
-Your events are the same in every workspace. The tasks and routines are those of the workspace that is open. The agenda shows the next run of a routine, and the week all of them. One that runs several times a day is listed once a day, in the agenda as **All day** and in the week beside the name of the day. A routine that is paused is not there. Tasks that wait for you have no time, and are in the [Inbox](inbox.md).
+Your events are the same in every workspace. The tasks and routines are those of the workspace that is open. The list shows the next run of a routine, and the week all of them. One that runs several times a day is there once a day, in the list as **All day** and in the week beside the name of the day. A routine that is paused is not there. Tasks that wait for you have no time, and are in the [Inbox](inbox.md).
 
 ## Adding something
 
@@ -25,7 +26,7 @@ A task starts at its time without the switch **Start** of the [automation](autom
 
 Everything else of an event is a row under its title, or above it on a phone: **Repeat**, **Calendar**, **Reminder** and **Automation**. **+** beside the title adds a location or a description.
 
-What you add is shown on its day: the agenda goes on as far as that, and for a day that it does not reach the week opens.
+What you add is shown on its day: the list goes on as far as that, and for a day that it does not reach the week opens.
 
 An event is kept by Wallfacer itself, on this computer. If you have [connected a calendar](calendars.md#changing-events-in-a-calendar) that can be changed, **Calendar** lets you put the event there instead, so that you also see it on your phone. Wallfacer remembers what you chose last. An event that is more than 60 days ahead is in that calendar at once, and on the schedule from 60 days before.
 
@@ -37,10 +38,10 @@ Choose what Wallfacer does at an event when you add it, under **Automation**, or
 
 | Choice | What it does |
 |---|---|
-| **Reminder** | Notifies you some time before it. |
 | **Write brief** | An agent writes a page about where things stand, 20 minutes before the event, or at 9:00 for a whole day. |
 | **Create note** | Makes a [note](notes.md) at the start, with the title and the people of the event, and tells you where it is. |
 | **Write summary** | An agent [summarizes the note](notes.md#summarizing-a-note) five minutes after the end, or when its [recording](notes.md#recording) is transcribed. Nothing happens when the note is empty. |
+| **Reminder** | Notifies you some time before it. |
 | **Start task** | Makes a task at the start from the text you give, and starts it as soon as there is room for it. The event then shows the task, and the task names the event under **Created from**. |
 
 Nothing of this happens unless you choose it. You are told when a brief, a note or a summary is ready. It takes place in the workspace that was open when you chose it, whether or not that one is open at the time.
@@ -73,7 +74,7 @@ If the event was changed elsewhere since you opened it, Wallfacer does not write
 
 An event with a sentence in place of the pencil can only be changed in its calendar. Its automations are set here for every event.
 
-A task and a routine are changed where they always were: choose one in the agenda to open it.
+A task and a routine are changed where they always were: choose one in the calendar to open it.
 
 ## See also
 

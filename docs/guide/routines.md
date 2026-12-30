@@ -27,7 +27,7 @@ The time is that of the place where you were when you chose it, and stays so whi
 
 ## Changing and pausing it
 
-The list shows for each routine when it runs and what its last run brought. The pointer on the time shows when that is the next time, as the [agenda](schedule.md) does. "1 task, waiting" is a task that waits for you, and "No changes" one that ended without changing a file; a press on it opens the task. The workflow is named only when it is not the default of the workspace.
+The list shows for each routine when it runs and what its last run brought. The pointer on the time shows when that is the next time, as the [calendar](schedule.md) does. "1 task, waiting" is a task that waits for you, and "No changes" one that ended without changing a file; a press on it opens the task. The workflow is named only when it is not the default of the workspace.
 
 - A press on a routine opens its text, its name, when it runs, its budget and its last runs. A press on a run opens its task. Tasks that exist already keep what they were given. The workflow and the tags of a routine stay as they are; make a new routine to change them.
 - The switch pauses it, and switches it on again.

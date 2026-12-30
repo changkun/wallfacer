@@ -121,9 +121,9 @@ The task of an event gets the text of the plan and nothing of the event. Others 
 
 ## The Day
 
-The agenda has only what has a time. What waits for the person is in the [Inbox](automation.md#what-waits-for-the-person).
+The calendar has only what has a time. What waits for the person is in the [Inbox](automation.md#what-waits-for-the-person).
 
-The daily summary (`internal/edge/day.go`) is no plan of an event, so it is not a step of `Follow`. A loop looks every half minute at the time that the settings name, by the clock of the computer. `Book.TellDay` stores that time before the notice goes out, so it comes once also after a restart. It counts the events of today that are not over, the items of the Inbox (`Handler.Inbox`), and what has landed since yesterday began (`Handler.LandedSince`). It leads to the Inbox when something is in it and else to the agenda, and says nothing on a day without anything.
+The daily summary (`internal/edge/day.go`) is no plan of an event, so it is not a step of `Follow`. A loop looks every half minute at the time that the settings name, by the clock of the computer. `Book.TellDay` stores that time before the notice goes out, so it comes once also after a restart. It counts the events of today that are not over, the items of the Inbox (`Handler.Inbox`), and what has landed since yesterday began (`Handler.LandedSince`). It leads to the Inbox when something is in it and else to the schedule, and says nothing on a day without anything.
 
 ## Bringing a Message to the Person
 
