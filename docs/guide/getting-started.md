@@ -5,7 +5,7 @@ This page leads from the installation to a first answer about your project and a
 ## What you need
 
 - macOS, Linux or Windows.
-- **Git**. A folder without git works too, but without branches, merging and pushing.
+- **Git**. A folder without git works too, but without branches, merging and pushing. On Windows, install [Git for Windows](https://gitforwindows.org): with an API key of Latere, the commands of an agent run in the shell that comes with it.
 - **One account** for the models that your agents use. With an API key of Latere there is nothing else to install. For the others, Wallfacer uses the program of the provider:
 
 | Account | What to install |

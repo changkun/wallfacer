@@ -5,7 +5,7 @@
 ## 准备工作
 
 - macOS、Linux 或 Windows。
-- **Git**。没有使用 git 的文件夹也可以，但不能使用分支、合并和推送。
+- **Git**。没有使用 git 的文件夹也可以，但不能使用分支、合并和推送。在 Windows 上，请安装 [Git for Windows](https://gitforwindows.org)：使用 Latere 的 API 密钥时，agent 通过它自带的 shell 运行命令。
 - **一个账号**，agent 通过它使用模型。如果用 Latere 的 API 密钥，不需要安装其他程序。使用其他账号时，Wallfacer 会调用服务商自己的程序：
 
 | 账号 | 需要安装的程序 |

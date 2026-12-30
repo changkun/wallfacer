@@ -177,8 +177,7 @@ before you merge it.
 - **The harness Topos is written anew, and is no choice of its own any more.** It stopped after 16
   steps and called the work finished. Now it works to the end, goes on with the same
   conversation, follows `AGENTS.md`, and says why when it cannot go on. A task or an agent that
-  has it keeps it. As the default in the settings it becomes Claude. On Windows it does not work
-  yet, and says so.
+  has it keeps it. As the default in the settings it becomes Claude.
 
 - **`CLAUDE_DEFAULT_MODEL` and `CODEX_DEFAULT_MODEL` are only in `~/.wallfacer/.env`.** They
   still set the default model of an account.

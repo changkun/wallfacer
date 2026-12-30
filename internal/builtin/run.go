@@ -9,7 +9,6 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
-	"runtime"
 	"time"
 
 	"latere.ai/x/pkg/llmdialect/ir"
@@ -39,10 +38,6 @@ var self = session.Sender{Subject: "wallfacer", Name: "Wallfacer", Kind: session
 // agentID is what Topos wants to know an agent by.
 const agentID = "agent_00000000000000000000000000"
 
-// errNotOnWindows is there until the library keeps conversations on Windows: v0.73.0 writes a
-// folder through to the disk, which Windows allows only for files.
-var errNotOnWindows = errors.New("the built-in agent does not work on Windows yet. Choose a model of another account")
-
 // run works on a prompt, tells what happens, and returns how it has ended.
 func run(ctx context.Context, asked harness.Request, environ []string, tell func(...harness.Event)) harness.Event {
 	model, err := connect(ctx, asked.Model, environ)
@@ -55,9 +50,6 @@ func run(ctx context.Context, asked harness.Request, environ []string, tell func
 		}
 	}
 	store, err := dir.Open(ctx, asked.Sessions)
-	if err != nil && runtime.GOOS == "windows" {
-		return failed(errNotOnWindows)
-	}
 	if err != nil {
 		return failed(fmt.Errorf("open the conversations: %w", err))
 	}

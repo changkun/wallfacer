@@ -12,7 +12,6 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
-	"runtime"
 	"slices"
 	"strings"
 	"testing"
@@ -21,6 +20,7 @@ import (
 	"latere.ai/x/wallfacer/internal/builtin/modeltest"
 	"latere.ai/x/wallfacer/internal/harness"
 	"latere.ai/x/wallfacer/internal/pkg/jsonopt"
+	"latere.ai/x/wallfacer/internal/pkg/procgroup"
 )
 
 func TestMain(m *testing.M) {
@@ -30,7 +30,7 @@ func TestMain(m *testing.M) {
 
 func last(p *modeltest.Provider) modeltest.Request { return p.Asked()[len(p.Asked())-1] }
 
-func must(b []byte, err error) []byte {
+func must[T any](b T, err error) T {
 	if err != nil {
 		panic(err)
 	}
@@ -46,26 +46,14 @@ type place struct {
 
 func at(t *testing.T, p *modeltest.Provider) *place {
 	t.Helper()
+	home := t.TempDir()
 	return &place{t: t, request: harness.Request{
 		Prompt: "Do the work.", Cwd: t.TempDir(), Sessions: t.TempDir(), Model: "anthropic/claude-opus-5-6", Permission: harness.PermissionFull,
-	}, environ: []string{"PATH=" + os.Getenv("PATH"), "HOME=" + t.TempDir(), "ANTHROPIC_API_KEY=secret", "ANTHROPIC_BASE_URL=" + p.URL}}
+	}, environ: []string{"PATH=" + os.Getenv("PATH"), "HOME=" + home, "USERPROFILE=" + home, "ANTHROPIC_API_KEY=secret", "ANTHROPIC_BASE_URL=" + p.URL}}
 }
 
 // run starts the agent as Wallfacer does and returns what it understands of the output.
 func (a *place) run() (out harness.Output, told []string, code int) {
-	a.t.Helper()
-	a.onlyWhereItWorks()
-	return a.start()
-}
-
-func (a *place) onlyWhereItWorks() {
-	a.t.Helper()
-	if runtime.GOOS == "windows" {
-		a.t.Skip(errNotOnWindows)
-	}
-}
-
-func (a *place) start() (out harness.Output, told []string, code int) {
 	a.t.Helper()
 	h, _ := harness.Lookup(harness.BuiltIn())
 	command, err := h.Launch(a.request)
@@ -183,7 +171,6 @@ func TestGoesOnAfterAKill(t *testing.T) {
 	t.Parallel()
 	p := modeltest.Serve(t, modeltest.Runs+"echo one >> steps.txt", modeltest.Runs+"sleep 30", "I was told to go on.")
 	a := at(t, p)
-	a.onlyWhereItWorks()
 	h, _ := harness.Lookup(harness.BuiltIn())
 	command, err := h.Launch(a.request)
 	if err != nil {
@@ -196,7 +183,8 @@ func TestGoesOnAfterAKill(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if err := child.Start(); err != nil {
+	group, err := procgroup.Start(child)
+	if err != nil {
 		t.Fatal(err)
 	}
 	l, printed := harness.Listen(harness.BuiltIn(), io.Discard), make([]byte, 4096)
@@ -208,7 +196,7 @@ func TestGoesOnAfterAKill(t *testing.T) {
 		all += string(printed[:n])
 		_, _ = l.Write(printed[:n])
 	}
-	if err := child.Process.Kill(); err != nil {
+	if err := group.Kill(); err != nil {
 		t.Fatal(err)
 	}
 	_ = child.Wait()
@@ -323,6 +311,46 @@ func TestTools(t *testing.T) {
 		if !slices.Equal(names, wanted) {
 			t.Errorf("%d: tools %q, want %q", permission, names, wanted)
 		}
+	}
+}
+
+// A file has the same name for each tool, however the agent has come to know it: from the folder
+// it was told, from a command or from a search. On Windows these are three spellings.
+func TestFiles(t *testing.T) {
+	t.Parallel()
+	p := modeltest.Serve(t)
+	a := at(t, p)
+	folder := must(filepath.EvalSymlinks(a.request.Cwd)) // as the agent is told it
+	uses := func(tool string, given map[string]string) string {
+		return modeltest.Uses + tool + " " + string(must(json.Marshal(given, jsonopt.Write)))
+	}
+	steps := []func(before string) string{
+		func(string) string {
+			return uses("write", map[string]string{"path": filepath.Join(folder, "a.txt"), "content": "one\n"})
+		},
+		func(string) string { return modeltest.Runs + "pwd" },
+		func(before string) string {
+			return uses("read", map[string]string{"path": strings.TrimSpace(before) + "/a.txt"})
+		},
+		func(string) string { return uses("grep", map[string]string{"pattern": "one"}) },
+		func(before string) string {
+			return uses("edit", map[string]string{"path": strings.TrimSpace(before), "old_string": "one", "new_string": "two"})
+		},
+		func(string) string { return modeltest.Runs + "mkdir sub && cd sub" },
+		func(string) string { return modeltest.Runs + "cat ../a.txt > b.txt" },
+	}
+	n := 0
+	p.Answer = func(r modeltest.Request) string {
+		if n++; n > len(steps) {
+			return "Done."
+		}
+		return steps[n-1](r.Result())
+	}
+	if out, told, _ := a.run(); out.Failed {
+		t.Fatalf("%+v, told %q", out, told)
+	}
+	if got := a.file("sub/b.txt"); got != "two\n" {
+		t.Errorf("the last file has %q", got)
 	}
 }
 

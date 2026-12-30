@@ -28,7 +28,7 @@ require (
 	google.golang.org/grpc v1.85.0
 	gopkg.in/yaml.v3 v3.0.1
 	latere.ai/x/pkg v0.119.0
-	latere.ai/x/topos v0.73.0
+	latere.ai/x/topos v0.73.1-0.20261230203644-69c1165b43d7
 )
 
 require (

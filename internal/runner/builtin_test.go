@@ -12,7 +12,6 @@ import (
 	"net/http/httptest"
 	"os"
 	"path/filepath"
-	"runtime"
 	"slices"
 	"strings"
 	"sync"
@@ -58,19 +57,10 @@ func withBuiltIn(t *testing.T, settings string, workspaces ...string) (*store.St
 	return s, r
 }
 
-// notOnWindows leaves a test out where the built-in agent cannot work yet, see internal/builtin.
-func notOnWindows(t *testing.T) {
-	t.Helper()
-	if runtime.GOOS == "windows" {
-		t.Skip("the built-in agent does not work on Windows yet")
-	}
-}
-
 // asOwnProgram has the agent of Wallfacer chosen wherever nobody names a program, as on a computer
 // where none is installed. No other test runs meanwhile, so t cannot be parallel.
 func asOwnProgram(t *testing.T) {
 	t.Helper()
-	notOnWindows(t)
 	t.Setenv("WALLFACER_OWN_PROGRAM", "1") // which fails in a parallel test
 	self, err := os.Executable()
 	if err != nil {
@@ -290,7 +280,6 @@ func TestRun_NothingToRunOn(t *testing.T) {
 // TestRun_StopBuiltIn checks that the agent of Wallfacer ends with its task, also in the middle
 // of a question to the model.
 func TestRun_StopBuiltIn(t *testing.T) {
-	notOnWindows(t)
 	t.Parallel()
 	asked, gaveUp := make(chan struct{}, 8), make(chan struct{})
 	over := make(chan struct{})

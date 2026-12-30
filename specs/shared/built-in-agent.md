@@ -141,6 +141,6 @@ for it longer than two seconds.
 
 ## Not checked
 
-- Windows: the tests run there, a person has not worked with it.
+- Windows: the tests run there, also with the paths and the shell of Windows. A person has not worked with it.
 - Work with the model of a provider. Until now a stand-in has answered in the tests and in a trial of 30
   steps. The built-in agent takes tasks for Claude and OpenAI by itself once this is done.
