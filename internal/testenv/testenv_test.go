@@ -11,6 +11,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"runtime"
 	"strings"
 	"testing"
 
@@ -252,6 +253,31 @@ func TestRunIsolatedReadsNoGitSettingsOfTheComputer(t *testing.T) {
 	}, io.Discard)
 	if code != 0 {
 		t.Fatalf("the isolated run ended with %d", code)
+	}
+}
+
+// What PATH finds first can be a program that starts git, which takes the tests twice as long.
+func TestRunIsolatedStartsGitItself(t *testing.T) {
+	restoreEnvAfter(t)
+	presetGoEnv(t)
+	parts, err := exec.Command("git", "--exec-path").Output()
+	if err != nil {
+		t.Fatal(err)
+	}
+	itself := filepath.Join(strings.TrimSpace(string(parts)), "..", "..", "bin")
+	git, err := exec.LookPath(filepath.Join(itself, "git"))
+	if err != nil {
+		t.Skipf("git is installed in another way: %v", err)
+	}
+	if runtime.GOOS != "windows" { // where git comes with such a program, and a script is none
+		launcher := t.TempDir()
+		writeExecutable(t, launcher, "git", "#!/bin/sh\nexec '"+git+"' \"$@\"\n")
+		t.Setenv("PATH", launcher+string(os.PathListSeparator)+os.Getenv("PATH"))
+	}
+	var found string
+	runIsolated(func() int { found, err = exec.LookPath("git"); return 0 }, io.Discard)
+	if err != nil || filepath.Dir(found) != itself {
+		t.Errorf("the tests start git with %s (%v), want the one in %s", found, err, itself)
 	}
 }
 

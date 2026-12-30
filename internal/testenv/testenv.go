@@ -27,6 +27,7 @@
 package testenv
 
 import (
+	"bytes"
 	"context"
 	"flag"
 	"fmt"
@@ -131,6 +132,7 @@ func runIsolated(run func() int, stderr io.Writer) int {
 		return run()
 	}
 	useJobFolder(runtime.GOOS)
+	useGitItself()
 	pinGoEnv(stderr)
 	root, err := os.MkdirTemp("", "wallfacer-test-home-*")
 	if err != nil {
@@ -170,6 +172,31 @@ func useJobFolder(system string) {
 	for _, name := range []string{"TMP", "TEMP"} {
 		_ = os.Setenv(name, job) // without it the tests are slower, and nothing else
 	}
+}
+
+// useGitItself has the tests start git and not a program that starts it. That is what PATH finds
+// first with Git for Windows, and on a Mac with the git of Xcode. The tests start git tens of
+// thousands of times, and each start is two processes there.
+func useGitItself() {
+	partsOf := func(git string) ([]byte, error) {
+		return exec.CommandContext(context.Background(), git, "--exec-path").Output()
+	}
+	parts, err := partsOf("git")
+	if err != nil {
+		return // a test that needs git says so
+	}
+	dir := filepath.Join(strings.TrimSpace(string(parts)), "..", "..", "bin")
+	if found, err := exec.LookPath("git"); err == nil && filepath.Dir(found) == dir {
+		return
+	}
+	git, err := exec.LookPath(filepath.Join(dir, "git"))
+	if err != nil {
+		return // git is installed in another way, and works as it was found
+	}
+	if same, err := partsOf(git); err != nil || !bytes.Equal(same, parts) {
+		return
+	}
+	_ = os.Setenv("PATH", dir+string(os.PathListSeparator)+os.Getenv("PATH")) // without it the tests are slower, and nothing else
 }
 
 // pathTools are executables the tests run through PATH. Removing a directory
