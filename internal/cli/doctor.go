@@ -37,7 +37,7 @@ func RunDoctor(configDir string, args []string) {
 	fmt.Printf("Config directory:  %s\n", at.Config)
 	fmt.Printf("Data directory:    %s\n", at.Data)
 	fmt.Printf("Env file:          %s\n", at.EnvFile)
-	fmt.Printf("Prompts dir:       %s\n", filepath.Join(at.Config, "prompts"))
+	fmt.Printf("Instructions dir:  %s\n", filepath.Join(at.Config, "prompts"))
 	fmt.Println()
 	issues := checkFiles(at.Config, at.EnvFile)
 	issues += checkForm(at)
