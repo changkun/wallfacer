@@ -12,11 +12,10 @@ import (
 	"latere.ai/x/pkg/wait"
 )
 
-// Source tells that something has changed. Its channel holds one signal, so any number of changes
-// that come while the watcher is at work are one more Action after it, and none is lost.
+// Source tells that something has changed, as a bell does. Its channel holds one signal, so any
+// number of changes that come while the watcher is at work are one more Action after it.
 type Source interface {
-	SubscribeWake() (id int, changed <-chan struct{})
-	UnsubscribeWake(id int)
+	Watch() (changed <-chan struct{}, stop func())
 }
 
 // Config says what a watcher does and when.
@@ -35,9 +34,9 @@ func Run(ctx context.Context, cfg Config) {
 	// What changes while Init is at work is not missed.
 	var changed <-chan struct{}
 	if cfg.Wake != nil {
-		var id int
-		id, changed = cfg.Wake.SubscribeWake()
-		defer cfg.Wake.UnsubscribeWake(id)
+		var stop func()
+		changed, stop = cfg.Wake.Watch()
+		defer stop()
 	}
 	var tick <-chan time.Time
 	if cfg.Interval > 0 {

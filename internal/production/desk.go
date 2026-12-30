@@ -15,8 +15,8 @@ import (
 	"time"
 
 	"github.com/google/uuid"
-	"latere.ai/x/pkg/pubsub"
 
+	"latere.ai/x/wallfacer/internal/pkg/bell"
 	"latere.ai/x/wallfacer/internal/pkg/jsonfile"
 )
 
@@ -56,7 +56,7 @@ type Desk struct {
 	asked map[string]*asked // by source
 
 	// changed is told when a source has said something else than before.
-	changed *pubsub.Hub[struct{}]
+	changed bell.Bell
 }
 
 // book is what is on the disk. The maps have the name that nameOf gives a fault.
@@ -100,7 +100,7 @@ func SecretNames(data string) ([]string, error) {
 // Open returns the desk of the workspace whose data is in the folder data, until ctx ends.
 // key gives the place for the key of a source.
 func Open(ctx context.Context, data string, key func(source string) Keeper) *Desk {
-	return &Desk{kept: jsonfile.Kept[book]{Path: filepath.Join(data, fileName)}, key: key, open: ctx, asked: map[string]*asked{}, changed: pubsub.NewHub(pubsub.WithReplayCapacity[struct{}](0))}
+	return &Desk{kept: jsonfile.Kept[book]{Path: filepath.Join(data, fileName)}, key: key, open: ctx, asked: map[string]*asked{}}
 }
 
 // Wait returns when no source is being asked any more. It is called after the context of
@@ -161,7 +161,7 @@ func (d *Desk) Read(ctx context.Context, age time.Duration) ([]State, error) {
 			}
 			d.await(ctx, func(open context.Context) {
 				if d.ask(open, at, s, age) {
-					d.changed.Publish(struct{}{})
+					d.changed.Ring()
 				}
 			})
 			states[i] = at.state(s, kept.Aside)
@@ -192,8 +192,7 @@ func (d *Desk) Last() ([]State, error) {
 // Watch returns a channel that gets something each time that what the sources say, or what
 // the person wants to see of it, is not the same any more. stop ends that.
 func (d *Desk) Watch() (changed <-chan struct{}, stop func()) {
-	id, changed := d.changed.SubscribeWake()
-	return changed, func() { d.changed.UnsubscribeWake(id) }
+	return d.changed.Watch()
 }
 
 // await runs fn, which asks a source, and returns when it is done or ctx ends. What the
@@ -441,7 +440,7 @@ func (d *Desk) Forget(source string) error {
 	d.mu.Lock()
 	delete(d.asked, source)
 	d.mu.Unlock()
-	defer d.changed.Publish(struct{}{})
+	defer d.changed.Ring()
 	return d.kept.Change(func(b book) (book, error) {
 		of := func(name string, _ time.Time) bool { return strings.HasPrefix(name, nameOf(source, "")) }
 		b.Sources = slices.DeleteFunc(slices.Clone(b.Sources), func(s Source) bool { return s.ID == source })
@@ -478,7 +477,7 @@ func (d *Desk) PutAside(source, fault string) error {
 	if err := d.knows(source); err != nil {
 		return err
 	}
-	defer d.changed.Publish(struct{}{})
+	defer d.changed.Ring()
 	return d.note(func(b *book, now time.Time) { b.Aside[nameOf(source, fault)] = now })
 }
 

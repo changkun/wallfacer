@@ -160,35 +160,22 @@ func TestSubscribe_DeltaPayloadIsIsolatedFromStoreAndReplay(t *testing.T) {
 	}
 }
 
-// --- SubscribeWake / UnsubscribeWake tests ---
-
-func TestSubscribeWake_ReceivesSignal(t *testing.T) {
+// Whoever is told looks at once, so the change is there before the signal.
+func TestWatch_TellsAfterTheChange(t *testing.T) {
 	s := newTestStore(t)
-	id, ch := s.SubscribeWake()
-	defer s.UnsubscribeWake(id)
-
-	dummy := &Task{}
-	s.notify(dummy, false)
-
-	select {
-	case <-ch:
-	case <-time.After(time.Second):
-		t.Error("expected wake signal after notify, timed out")
+	changed, stop := s.Watch()
+	defer stop()
+	before := s.hub.LatestSeq()
+	if _, err := s.CreateTaskWithOptions(bg(), TaskCreateOptions{Prompt: "p"}); err != nil {
+		t.Fatal(err)
 	}
-}
-
-func TestUnsubscribeWake_StopsSignals(t *testing.T) {
-	s := newTestStore(t)
-	id, ch := s.SubscribeWake()
-	s.UnsubscribeWake(id)
-
-	dummy := &Task{}
-	s.notify(dummy, false)
-
 	select {
-	case <-ch:
-		t.Error("should not receive wake signal after UnsubscribeWake")
-	case <-time.After(20 * time.Millisecond):
+	case <-changed:
+	default:
+		t.Fatal("a new task is no change")
+	}
+	if missed, tooOld := s.DeltasSince(before); tooOld || len(missed) == 0 {
+		t.Errorf("the changes since then are %v, too old = %v", missed, tooOld)
 	}
 }
 

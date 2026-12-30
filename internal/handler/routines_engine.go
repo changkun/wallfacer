@@ -44,7 +44,7 @@ func (b *Board) StartRoutineEngine(ctx context.Context) {
 	b.routineMu.Unlock()
 
 	b.startWatcher(ctx, "routine-reconcile", watcher.Config{
-		Wake:        b.boards.changed, // the rules of the organization can be against routines
+		Wake:        &b.boards.changed, // the rules of the organization can be against routines
 		Init:        b.reconcileRoutines,
 		Action:      b.reconcileRoutines,
 		SettleDelay: routineReconcileSettle,

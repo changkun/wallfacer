@@ -73,7 +73,7 @@ func (p *Previews) change(prog *program, fn func(*ProgramState)) {
 	same := prog.state == before
 	p.mu.Unlock()
 	if !same {
-		p.changed.Publish(struct{}{})
+		p.changed.Ring()
 	}
 }
 

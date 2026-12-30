@@ -15,9 +15,8 @@ import (
 	"sync"
 	"time"
 
-	"latere.ai/x/pkg/pubsub"
-
 	"latere.ai/x/wallfacer/internal/logger"
+	"latere.ai/x/wallfacer/internal/pkg/bell"
 	"latere.ai/x/wallfacer/internal/pkg/jsonfile"
 )
 
@@ -73,7 +72,7 @@ type Accounts struct {
 	secrets func(name string) Keeper
 	kinds   map[Kind]Access
 	list    jsonfile.Kept[[]savedAccount]
-	changed *pubsub.Hub[struct{}]
+	changed bell.Bell
 	look    chan struct{} // has Run look for what is to be read
 
 	adding sync.Mutex // held while an account is added
@@ -105,7 +104,6 @@ func NewAccounts(dir string, secrets func(name string) Keeper, kinds map[Kind]Ac
 	return &Accounts{
 		dir: dir, secrets: secrets, kinds: kinds,
 		list:    jsonfile.Kept[[]savedAccount]{Path: filepath.Join(dir, "accounts.json")},
-		changed: pubsub.NewHub(pubsub.WithReplayCapacity[struct{}](0)),
 		look:    make(chan struct{}, 1),
 		readers: map[string]*reader{},
 		watched: func(context.Context) bool { return false },
@@ -115,11 +113,10 @@ func NewAccounts(dir string, secrets func(name string) Keeper, kinds map[Kind]Ac
 // Changes returns a channel that says when Read or State would answer something else,
 // until stop is called.
 func (a *Accounts) Changes() (_ <-chan struct{}, stop func()) {
-	id, wake := a.changed.SubscribeWake()
-	return wake, func() { a.changed.UnsubscribeWake(id) }
+	return a.changed.Watch()
 }
 
-func (a *Accounts) tell() { a.changed.Publish(struct{}{}) }
+func (a *Accounts) tell() { a.changed.Ring() }
 
 // An Account is a connection to calendars.
 //

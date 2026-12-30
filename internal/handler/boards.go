@@ -10,10 +10,10 @@ import (
 	"time"
 
 	"github.com/google/uuid"
-	"latere.ai/x/pkg/pubsub"
 
 	"latere.ai/x/wallfacer/internal/constants"
 	"latere.ai/x/wallfacer/internal/logger"
+	"latere.ai/x/wallfacer/internal/pkg/bell"
 	"latere.ai/x/wallfacer/internal/store"
 	"latere.ai/x/wallfacer/internal/workspace"
 )
@@ -32,12 +32,12 @@ type boards struct {
 
 	// changed is told of every change of a task on any board, and of the settings of a
 	// workspace.
-	changed *pubsub.Hub[struct{}]
+	changed bell.Bell
 	// settings is told when what the pages show of a workspace beside its tasks has changed, see
 	// [workspaceState]. That is worked out with git, so no change of a task asks for it.
-	settings *pubsub.Hub[struct{}]
+	settings bell.Bell
 	// news tells that a server may have something new on the boards of a team.
-	news *pubsub.Hub[struct{}]
+	news bell.Bell
 }
 
 // boardSlot is the place of one board. While it opens or closes, those who want
@@ -53,16 +53,14 @@ type boardSlot struct {
 
 func newBoards() *boards {
 	return &boards{
-		slots:   map[string]*boardSlot{},
-		changed: pubsub.NewHub(pubsub.WithReplayCapacity[struct{}](0)), news: pubsub.NewHub(pubsub.WithReplayCapacity[struct{}](0)),
-		settings: pubsub.NewHub(pubsub.WithReplayCapacity[struct{}](0)),
+		slots: map[string]*boardSlot{},
 	}
 }
 
 // tellSettings tells the pages, and what works by itself, that a workspace has other settings.
 func (bs *boards) tellSettings() {
-	bs.changed.Publish(struct{}{})
-	bs.settings.Publish(struct{}{})
+	bs.changed.Ring()
+	bs.settings.Ring()
 }
 
 // openBoard returns the board of a workspace and opens it when it is not open.

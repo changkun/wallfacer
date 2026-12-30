@@ -88,8 +88,8 @@ func (h *Handler) FollowTeam(ctx context.Context, team *Team) {
 // TeamsChanged tells the boards and the pages that this computer has joined an organization or
 // left one, or that a workspace belongs to another one.
 func (h *Handler) TeamsChanged() {
-	h.teamSaid.Publish(struct{}{})
-	h.boards.news.Publish(struct{}{})
+	h.teamSaid.Ring()
+	h.boards.news.Ring()
 	h.boards.tellSettings()
 }
 

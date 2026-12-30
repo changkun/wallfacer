@@ -15,9 +15,8 @@ import (
 	"sync"
 	"time"
 
-	"latere.ai/x/pkg/pubsub"
-
 	"latere.ai/x/wallfacer/internal/coordinator"
+	"latere.ai/x/wallfacer/internal/pkg/bell"
 	"latere.ai/x/wallfacer/internal/speccomment"
 
 	"latere.ai/x/wallfacer/internal/pkg/jsonopt"
@@ -44,7 +43,7 @@ type CommentRelay struct {
 	sendUp  func(speccomment.Event) error            // to the server
 	lost    chan struct{}                            // closed when the connection of now has ended
 
-	changed *pubsub.Hub[struct{}] // tells that the threads here or in another relay are not as they were
+	changed *bell.Bell // tells that the threads here or in another relay are not as they were
 	log     *slog.Logger
 }
 
@@ -52,7 +51,7 @@ type CommentRelay struct {
 // connector and HandleInbound to the connector's OnInbound callback.
 func (h *Handler) NewCommentRelay() *CommentRelay { return newCommentRelay(h.teamSaid) }
 
-func newCommentRelay(changed *pubsub.Hub[struct{}]) *CommentRelay {
+func newCommentRelay(changed *bell.Bell) *CommentRelay {
 	return &CommentRelay{
 		threads: make(map[string]map[string]speccomment.Thread),
 		people:  make(map[string]speccomment.Person),
@@ -90,7 +89,7 @@ func (r *CommentRelay) HandleInbound(data []byte) {
 		return
 	}
 	r.apply(ev)
-	r.changed.Publish(struct{}{})
+	r.changed.Ring()
 }
 
 // apply folds an authoritative event into the cache. A sync replaces the whole
@@ -124,13 +123,12 @@ func (r *CommentRelay) Forget() {
 	clear(r.threads)
 	clear(r.people)
 	r.mu.Unlock()
-	r.changed.Publish(struct{}{})
+	r.changed.Ring()
 }
 
 // Watch returns what receives when the threads are not as they were. Call stop at the end.
 func (r *CommentRelay) Watch() (changed <-chan struct{}, stop func()) {
-	id, changed := r.changed.SubscribeWake()
-	return changed, func() { r.changed.UnsubscribeWake(id) }
+	return r.changed.Watch()
 }
 
 // ThreadsForRepo returns the threads of a repository, the first one first.

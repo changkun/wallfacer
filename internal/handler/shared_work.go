@@ -26,8 +26,8 @@ const landedIsNews = 7 * 24 * time.Hour
 
 // showWork shows an organization the workspaces that its members see, until ctx ends.
 func (h *Handler) showWork(ctx context.Context, team *Team) {
-	id, changes := h.boards.changed.SubscribeWake()
-	defer h.boards.changed.UnsubscribeWake(id)
+	changes, stop := h.boards.changed.Watch()
+	defer stop()
 	// Some of what is shown changes without a change of a task, such as the end of a
 	// test, or that a week is over.
 	tick := time.NewTicker(constants.NeedsInterval)

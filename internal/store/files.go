@@ -30,7 +30,7 @@ func (s *Store) CommentsOn(id uuid.UUID) comments.Folder {
 // Comments returns the threads on the files of the workspace.
 func (s *Store) Comments() comments.Folder { return comments.In(s.dir, s.commented) }
 
-func (s *Store) commented() { s.comments.Publish(struct{}{}) }
+func (s *Store) commented() { s.comments.Ring() }
 
 // CommentsFor returns all threads that the agent of a task can be asked about.
 func (s *Store) CommentsFor(id uuid.UUID) comments.Folders {

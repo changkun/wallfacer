@@ -13,7 +13,6 @@ import (
 	"sync"
 
 	"github.com/google/uuid"
-	"latere.ai/x/pkg/pubsub"
 
 	"latere.ai/x/wallfacer/internal/account"
 	"latere.ai/x/wallfacer/internal/agents"
@@ -25,6 +24,7 @@ import (
 	"latere.ai/x/wallfacer/internal/hookfile"
 	"latere.ai/x/wallfacer/internal/hooks"
 	"latere.ai/x/wallfacer/internal/look"
+	"latere.ai/x/wallfacer/internal/pkg/bell"
 	"latere.ai/x/wallfacer/internal/pkg/livelog"
 	"latere.ai/x/wallfacer/internal/preview"
 	"latere.ai/x/wallfacer/internal/prompts"
@@ -59,7 +59,7 @@ type MockRunner struct {
 	SyncCalls             []runner.BranchSync
 	held                  map[string]int
 	previews              *preview.Previews
-	defined               *pubsub.Hub[struct{}]
+	defined               bell.Bell
 	atWork                *atwork.Agents
 
 	// GenerateCommitMessageFn lets tests stub the task-free commit-message
@@ -623,7 +623,7 @@ func (m *MockRunner) AgentsDir() string { return "" }
 
 // ReloadAgents only tells that there are other agents.
 func (m *MockRunner) ReloadAgents() error {
-	m.definitions().Publish(struct{}{})
+	m.defined.Ring()
 	return nil
 }
 
@@ -636,22 +636,11 @@ func (m *MockRunner) FlowsDir() string { return "" }
 
 // ReloadFlows only tells that there are other flows.
 func (m *MockRunner) ReloadFlows() error {
-	m.definitions().Publish(struct{}{})
+	m.defined.Ring()
 	return nil
 }
 
 // WatchDefinitions tells of both.
 func (m *MockRunner) WatchDefinitions() (changed <-chan struct{}, stop func()) {
-	defined := m.definitions()
-	id, changed := defined.SubscribeWake()
-	return changed, func() { defined.UnsubscribeWake(id) }
-}
-
-func (m *MockRunner) definitions() *pubsub.Hub[struct{}] {
-	m.mu.Lock()
-	defer m.mu.Unlock()
-	if m.defined == nil {
-		m.defined = pubsub.NewHub(pubsub.WithReplayCapacity[struct{}](0))
-	}
-	return m.defined
+	return m.defined.Watch()
 }

@@ -52,8 +52,8 @@ func (x *taskRun) openMail(ctx context.Context) (closeMail func()) {
 
 // watch follows the outbox and the other tasks until ctx ends.
 func (m *mail) watch(ctx context.Context) {
-	id, changes := m.x.store.SubscribeWake()
-	defer m.x.store.UnsubscribeWake(id)
+	changes, stop := m.x.store.Watch()
+	defer stop()
 	looks := time.NewTicker(constants.LetterInterval)
 	defer looks.Stop()
 	files := time.NewTicker(constants.ChangedFilesInterval)

@@ -20,6 +20,7 @@ import (
 
 	"latere.ai/x/wallfacer/internal/constants"
 	"latere.ai/x/wallfacer/internal/logger"
+	"latere.ai/x/wallfacer/internal/pkg/bell"
 	"latere.ai/x/wallfacer/internal/pkg/jsonopt"
 )
 
@@ -76,7 +77,9 @@ type Store struct {
 	// Every mutation that persists a task also calls hub.Publish via notify().
 	hub *pubsub.Hub[TaskDelta]
 	// comments tells that a thread on a file of the workspace has changed.
-	comments *pubsub.Hub[struct{}]
+	comments bell.Bell
+	// changed tells after each change of a task.
+	changed bell.Bell
 	// openID tells this opening of the store from every other.
 	openID string
 
@@ -125,7 +128,6 @@ func NewStore(backend StorageBackend) (*Store, error) {
 		tasksByStatus:      make(map[TaskStatus]map[uuid.UUID]struct{}),
 		searchIndex:        make(map[uuid.UUID]indexedTaskText),
 		hub:                pubsub.NewHub[TaskDelta](pubsub.WithClone(cloneTaskDelta)),
-		comments:           pubsub.NewHub[struct{}](),
 		retryHistoryLimit:  envutil.Int("WALLFACER_RETRY_HISTORY_LIMIT", constants.DefaultRetryHistoryLimit),
 		promptHistoryLimit: envutil.Int("WALLFACER_PROMPT_HISTORY_LIMIT", constants.DefaultPromptHistoryLimit),
 		maxTurnOutputBytes: envutil.Int("WALLFACER_MAX_TURN_OUTPUT_BYTES", constants.DefaultMaxTurnOutputBytes),

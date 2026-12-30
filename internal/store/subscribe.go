@@ -29,24 +29,12 @@ func (s *Store) Unsubscribe(id int) {
 	s.hub.Unsubscribe(id)
 }
 
-// SubscribeWake registers a lightweight wake channel that receives a struct{}
-// signal whenever task state changes. The channel has capacity 1 so that rapid
-// bursts of notifications coalesce.
-func (s *Store) SubscribeWake() (int, <-chan struct{}) {
-	return s.hub.SubscribeWake()
-}
-
-// UnsubscribeWake removes the wake subscriber.
-func (s *Store) UnsubscribeWake(id int) {
-	s.hub.UnsubscribeWake(id)
-}
+// Watch returns a channel that says when a task has changed. The caller calls stop when done.
+func (s *Store) Watch() (changed <-chan struct{}, stop func()) { return s.changed.Watch() }
 
 // WatchComments returns a channel that says when a thread on a file of the workspace has
 // changed. The caller calls stop when done.
-func (s *Store) WatchComments() (changed <-chan struct{}, stop func()) {
-	id, changed := s.comments.SubscribeWake()
-	return changed, func() { s.comments.UnsubscribeWake(id) }
-}
+func (s *Store) WatchComments() (changed <-chan struct{}, stop func()) { return s.comments.Watch() }
 
 // notify stamps a TaskDelta with a sequence number and fans out to all
 // subscribers. Must be called with s.mu held (at least read-locked) so
@@ -59,6 +47,7 @@ func (s *Store) notify(task *Task, deleted bool) {
 		td = TaskDelta{Task: copyTask(task), Deleted: false}
 	}
 	s.hub.Publish(td)
+	s.changed.Ring()
 }
 
 // DeltasSince returns all buffered SequencedDeltas with Seq > seq.

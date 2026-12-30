@@ -27,7 +27,7 @@ import (
 // them. The interval is for what no change announces.
 func (b *Board) StartAutoPromoter(ctx context.Context) {
 	b.startWatcher(ctx, "auto-promote", watcher.Config{
-		Wake:     b.boards.changed,
+		Wake:     &b.boards.changed,
 		Interval: constants.AutoPromoteInterval,
 		Init:     b.tryAutoPromote, // what is left in the backlog from before the server started
 		Action:   b.tryAutoPromote,

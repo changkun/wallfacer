@@ -191,7 +191,7 @@ func (b *Board) UpdateAutomation(w http.ResponseWriter, r *http.Request) {
 
 // keepSwitches tells the pages of switches that are set, and stores them for the next start.
 func (b *Board) keepSwitches(ctx context.Context, set workspace.Switches) {
-	b.boards.settings.Publish(struct{}{})
+	b.boards.settings.Ring()
 	if err := b.workspace.SetSwitches(b.id, set); err != nil {
 		// The switches are in force either way; only a restart loses them.
 		logger.Handler.WarnContext(ctx, "the automation switches could not be saved", "workspace", b.id, "error", err)

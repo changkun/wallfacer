@@ -13,7 +13,6 @@ import (
 	"latere.ai/x/pkg/circuitbreaker"
 	"latere.ai/x/pkg/envutil"
 	"latere.ai/x/pkg/metrics"
-	"latere.ai/x/pkg/pubsub"
 
 	"latere.ai/x/wallfacer/internal/agents"
 	"latere.ai/x/wallfacer/internal/atwork"
@@ -24,6 +23,7 @@ import (
 	"latere.ai/x/wallfacer/internal/hookfile"
 	"latere.ai/x/wallfacer/internal/hooks"
 	"latere.ai/x/wallfacer/internal/logger"
+	"latere.ai/x/wallfacer/internal/pkg/bell"
 	"latere.ai/x/wallfacer/internal/pkg/inflight"
 	"latere.ai/x/wallfacer/internal/pkg/keylock"
 	"latere.ai/x/wallfacer/internal/pkg/livelog"
@@ -134,7 +134,7 @@ type Runner struct {
 	agentsDir string
 	flows     *catalog[flow.Registry]
 	flowsDir  string
-	defined   *pubsub.Hub[struct{}] // a change of either
+	defined   bell.Bell // a change of either
 }
 
 // Previews returns the apps that run in the working copies and in the folders.
@@ -309,15 +309,13 @@ func NewRunner(s *store.Store, cfg RunnerConfig) *Runner {
 		atWork:           atwork.New(),
 	}
 	agentsDir, flowsDir := cfg.AgentsDir, cfg.FlowsDir
-	r.defined = pubsub.NewHub(pubsub.WithReplayCapacity[struct{}](0))
-	changed := func() { r.defined.Publish(struct{}{}) }
 	var err error
-	r.agents, err = newCatalog(func() (*agents.Registry, error) { return agents.NewMergedRegistry(agentsDir) }, agents.NewBuiltinRegistry(), changed)
+	r.agents, err = newCatalog(func() (*agents.Registry, error) { return agents.NewMergedRegistry(agentsDir) }, agents.NewBuiltinRegistry(), r.defined.Ring)
 	if err != nil {
 		logger.Runner.Warn("agents: user dir load failed, using built-in registry", "dir", agentsDir, "error", err)
 	}
 	r.agentsDir = agentsDir
-	r.flows, err = newCatalog(func() (*flow.Registry, error) { return flow.NewMergedRegistry(flowsDir) }, flow.NewBuiltinRegistry(), changed)
+	r.flows, err = newCatalog(func() (*flow.Registry, error) { return flow.NewMergedRegistry(flowsDir) }, flow.NewBuiltinRegistry(), r.defined.Ring)
 	if err != nil {
 		logger.Runner.Warn("flows: user dir load failed, using built-in registry", "dir", flowsDir, "error", err)
 	}
@@ -404,8 +402,7 @@ func (r *Runner) ReloadFlows() error {
 // WatchDefinitions returns a channel that is told when there are other agents or flows, until
 // stop is called.
 func (r *Runner) WatchDefinitions() (changed <-chan struct{}, stop func()) {
-	id, changed := r.defined.SubscribeWake()
-	return changed, func() { r.defined.UnsubscribeWake(id) }
+	return r.defined.Watch()
 }
 
 // EnvFile returns the path to the env file with the settings of agents.

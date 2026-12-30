@@ -19,8 +19,7 @@ import (
 	"sync"
 	"time"
 
-	"latere.ai/x/pkg/pubsub"
-
+	"latere.ai/x/wallfacer/internal/pkg/bell"
 	"latere.ai/x/wallfacer/internal/pkg/livelog"
 )
 
@@ -117,7 +116,7 @@ func (e *FullError) Error() string {
 
 // Previews are those of this computer.
 type Previews struct {
-	changed *pubsub.Hub[struct{}]
+	changed bell.Bell
 
 	mu     sync.Mutex
 	open   map[Key]*preview
@@ -145,8 +144,7 @@ func (v *preview) end() {
 // New returns previews of which none runs.
 func New() *Previews {
 	return &Previews{
-		changed: pubsub.NewHub(pubsub.WithReplayCapacity[struct{}](0)),
-		open:    map[Key]*preview{},
+		open: map[Key]*preview{},
 	}
 }
 
@@ -160,8 +158,7 @@ func (p *Previews) Avoid(port int) {
 
 // Watch returns a channel that is told of every change, until stop is called.
 func (p *Previews) Watch() (changed <-chan struct{}, stop func()) {
-	id, changed := p.changed.SubscribeWake()
-	return changed, func() { p.changed.UnsubscribeWake(id) }
+	return p.changed.Watch()
 }
 
 // Of returns the previews of a workspace.
@@ -215,7 +212,7 @@ func (p *Previews) Start(key Key, app App) error {
 	before := p.open[key]
 	p.open[key] = next
 	p.mu.Unlock()
-	p.changed.Publish(struct{}{})
+	p.changed.Ring()
 	go run(before)
 	return nil
 }
@@ -286,7 +283,7 @@ func (p *Previews) endAll(fn func(*preview) bool) int {
 		<-v.ended
 	}
 	if len(picked) > 0 {
-		p.changed.Publish(struct{}{})
+		p.changed.Ring()
 	}
 	return len(picked)
 }

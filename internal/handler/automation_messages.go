@@ -23,7 +23,7 @@ import (
 // change announces, such as room that a changed limit made.
 func (b *Board) startPostman(ctx context.Context) {
 	b.startWatcher(ctx, "messages", watcher.Config{
-		Wake:     b.boards.changed,
+		Wake:     &b.boards.changed,
 		Interval: constants.AutoPromoteInterval,
 		Init:     b.deliver, // what waited when the server stopped
 		Action:   b.deliver,

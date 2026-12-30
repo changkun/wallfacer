@@ -122,7 +122,7 @@ the allow-list is enforced in one auditable spot.
 
 The tap holds no second connection. It hands the redacted envelope to the
 connection-and-presence transport (one outbound WSS). Debounce: use
-`SubscribeWake()` (capacity-1, coalesces rapid bursts) to drive a flush loop
+`Watch()` (capacity-1, coalesces rapid bursts) to drive a flush loop
 that batches all `ProjectedTask` updates accumulated since the last flush into
 one message (default flush interval ~1s, configurable). A burst of N events on
 one task collapses to one push of its latest projected state. Each push carries

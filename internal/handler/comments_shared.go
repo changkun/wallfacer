@@ -275,10 +275,10 @@ func (s sharedComments) describe(list *commentList) {
 // comments.
 func (b *Board) answerTeam() {
 	said, stopSaid := b.store.WatchComments()
-	id, came := b.teamSaid.SubscribeWake()
+	came, stopCame := b.teamSaid.Watch()
 	b.watchers.Go(func() {
 		defer stopSaid()
-		defer b.teamSaid.UnsubscribeWake(id)
+		defer stopCame()
 		for {
 			if err := b.sharedComments(b.open).handOver(); err != nil && b.open.Err() == nil {
 				logger.Handler.Info("answers of agents to comments of a team wait on this computer", "workspace", b.id, "error", err)

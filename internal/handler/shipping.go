@@ -372,7 +372,7 @@ func (b *Board) makeRelease(ctx context.Context, order release.Order, command, n
 		return shipping.ReleaseResult{}, notReleased(err, output)
 	}
 	b.released.Store(new(time.Now()))
-	b.boards.settings.Publish(struct{}{}) // after the first one, others can be made without a person
+	b.boards.settings.Ring() // after the first one, others can be made without a person
 	result := shipping.ReleaseResult{Tag: order.Tag, Output: output}
 	if err := b.runner.Released(context.WithoutCancel(ctx), b.key, order.Dir, order.Tag); err != nil {
 		logger.Handler.ErrorContext(ctx, "the hooks after a release do not begin", "folder", order.Dir, "tag", order.Tag, "error", err)

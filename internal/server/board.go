@@ -12,10 +12,9 @@ import (
 	"sync"
 	"time"
 
-	"latere.ai/x/pkg/pubsub"
-
 	"latere.ai/x/wallfacer/internal/coordinator"
 	"latere.ai/x/wallfacer/internal/failure"
+	"latere.ai/x/wallfacer/internal/pkg/bell"
 	"latere.ai/x/wallfacer/internal/pkg/sse"
 	"latere.ai/x/wallfacer/internal/server/directory"
 )
@@ -26,7 +25,7 @@ type teamBoard struct {
 	mu      sync.Mutex
 	seats   map[string]*seat   // by the ID of the computer
 	left    map[string]reading // of computers that are gone, by their ID
-	changed *pubsub.Hub[struct{}]
+	changed bell.Bell
 }
 
 // A reading is what a computer said last about the repositories that its person can read.
@@ -45,7 +44,7 @@ const readsAfter = 24 * time.Hour
 const mostWorkspaces = 200
 
 func newTeamBoard() *teamBoard {
-	return &teamBoard{seats: map[string]*seat{}, left: map[string]reading{}, changed: pubsub.NewHub(pubsub.WithReplayCapacity[struct{}](0))}
+	return &teamBoard{seats: map[string]*seat{}, left: map[string]reading{}}
 }
 
 // join gives a computer a place until it leaves. When it connects again before its last
@@ -75,7 +74,7 @@ func (b *teamBoard) change(do func()) {
 	b.mu.Lock()
 	do()
 	b.mu.Unlock()
-	b.changed.Publish(struct{}{})
+	b.changed.Ring()
 }
 
 // in returns what a member of an organization sees of it, and who has a computer connected.
@@ -191,8 +190,8 @@ func (s *Server) streamBoard(w http.ResponseWriter, r *http.Request, who directo
 		return
 	}
 	// Before the first look, so that no change falls in between.
-	subscription, changes := s.board.changed.SubscribeWake()
-	defer s.board.changed.UnsubscribeWake(subscription)
+	changes, stop := s.board.changed.Watch()
+	defer stop()
 	again := time.NewTicker(askAgain)
 	defer again.Stop()
 

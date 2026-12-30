@@ -118,7 +118,7 @@ func (h *Handler) newBoard(id string, slot *boardSlot) (*Board, error) {
 	if err != nil {
 		return nil, err
 	}
-	rests := func() { h.boards.settings.Publish(struct{}{}) }
+	rests := func() { h.boards.settings.Ring() }
 	b := &Board{
 		Handler: h, id: id, key: opened.Key, store: opened.Store, slot: slot, leave: leave,
 		breakers: map[string]*watcherBreaker{
@@ -182,16 +182,16 @@ func (b *Board) close() {
 // then on when one of its tasks changes, because they show how many tasks each
 // workspace has at work.
 func (b *Board) tellOfChanges() {
-	id, changes := b.store.SubscribeWake()
-	b.boards.changed.Publish(struct{}{})
+	changes, stop := b.store.Watch()
+	b.boards.changed.Ring()
 	b.watchers.Go(func() {
-		defer b.store.UnsubscribeWake(id)
+		defer stop()
 		for {
 			select {
 			case <-b.open.Done():
 				return
 			case <-changes:
-				b.boards.changed.Publish(struct{}{})
+				b.boards.changed.Ring()
 			}
 		}
 	})

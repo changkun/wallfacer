@@ -77,7 +77,7 @@ func (h *Handler) LinearConnect(w http.ResponseWriter, r *http.Request) {
 	case err != nil:
 		fail(w, r, linearFailure(err), err)
 	default:
-		h.boards.settings.Publish(struct{}{}) // which say whether there is one
+		h.boards.settings.Ring() // which say whether there is one
 		reply.JSON(w, http.StatusOK, status)
 	}
 }
@@ -92,7 +92,7 @@ func (h *Handler) LinearDisconnect(w http.ResponseWriter, r *http.Request) {
 		fail(w, r, failLinearNotDisconnected, err)
 		return
 	}
-	h.boards.settings.Publish(struct{}{})
+	h.boards.settings.Ring()
 	w.WriteHeader(http.StatusNoContent)
 }
 

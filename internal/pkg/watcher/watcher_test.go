@@ -11,14 +11,13 @@ import (
 	"testing/synctest"
 	"time"
 
-	"latere.ai/x/pkg/pubsub"
-
+	"latere.ai/x/wallfacer/internal/pkg/bell"
 	"latere.ai/x/wallfacer/internal/pkg/watcher"
 )
 
 // watched is a watcher that notes what it does, and after how long.
 type watched struct {
-	changes *pubsub.Hub[struct{}]
+	changes bell.Bell
 	stop    context.CancelFunc
 
 	mu  sync.Mutex
@@ -27,7 +26,7 @@ type watched struct {
 
 // watch starts a watcher in the bubble of a test, whose Init and Action take a while.
 func watch(t *testing.T, interval, settle, took time.Duration) *watched {
-	w := &watched{changes: pubsub.NewHub[struct{}]()}
+	w := &watched{}
 	start := time.Now()
 	note := func(what string) {
 		w.mu.Lock()
@@ -43,14 +42,14 @@ func watch(t *testing.T, interval, settle, took time.Duration) *watched {
 	ctx, stop := context.WithCancel(t.Context())
 	w.stop = stop
 	go watcher.Run(ctx, watcher.Config{
-		Wake: w.changes, Interval: interval, SettleDelay: settle,
+		Wake: &w.changes, Interval: interval, SettleDelay: settle,
 		Init: act("init"), Action: act("act"), Shutdown: func() { note("end") },
 	})
 	synctest.Wait()
 	return w
 }
 
-func (w *watched) change() { w.changes.Publish(struct{}{}) }
+func (w *watched) change() { w.changes.Ring() }
 
 // has checks what the watcher has done until now.
 func (w *watched) has(t *testing.T, want ...string) {

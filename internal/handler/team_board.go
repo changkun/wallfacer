@@ -33,7 +33,7 @@ func (h *Handler) hearOfTeam(ctx context.Context, team *Team) {
 		case <-ctx.Done():
 			return
 		case <-team.News:
-			h.boards.news.Publish(struct{}{})
+			h.boards.news.Ring()
 		}
 	}
 }
@@ -51,13 +51,13 @@ func (b *Board) readTeamBoard() {
 // followTeam keeps the tasks in step with the board of a team until the board closes, while
 // the workspace shows one.
 func (b *Board) followTeam() {
-	stored, changes := b.store.SubscribeWake()
-	heard, news := b.boards.news.SubscribeWake()
-	told, others := b.boards.changed.SubscribeWake() // rings for the projects
+	changes, stopChanges := b.store.Watch()
+	news, stopNews := b.boards.news.Watch()
+	others, stopOthers := b.boards.changed.Watch() // rings for the projects
 	b.watchers.Go(func() {
-		defer b.store.UnsubscribeWake(stored)
-		defer b.boards.changed.UnsubscribeWake(told)
-		defer b.boards.news.UnsubscribeWake(heard)
+		defer stopChanges()
+		defer stopNews()
+		defer stopOthers()
 		tick := time.NewTicker(constants.TeamBoardInterval)
 		defer tick.Stop()
 		for ask := true; ; {
@@ -111,7 +111,7 @@ func (s teamSide) Stands(ctx context.Context, t *store.Task) teamboard.Standing 
 // Changed wakes what shows the board, what starts tasks, because one can have waited for
 // that of somebody else, and what tells the person of news.
 func (s teamSide) Changed() {
-	s.boards.changed.Publish(struct{}{})
+	s.boards.changed.Ring()
 	if s.crier != nil {
 		s.startPasses(s.lookForNeeds)
 	}
@@ -244,8 +244,8 @@ func (s teamSide) HandOver(ctx context.Context, t *store.Task) ([]teamboard.Work
 func (b *Board) stopAgent(ctx context.Context, id uuid.UUID) error {
 	ctx, cancel := context.WithTimeoutCause(ctx, agentStops, errors.New("the agent does not stop"))
 	defer cancel()
-	stored, changes := b.store.SubscribeWake()
-	defer b.store.UnsubscribeWake(stored)
+	changes, stop := b.store.Watch()
+	defer stop()
 	b.runner.StopAgents(id)
 	for {
 		t, err := b.store.GetTask(ctx, id)

@@ -49,10 +49,10 @@ func (b *Board) StreamTasks(w http.ResponseWriter, r *http.Request) {
 	// Before the tasks are read, so that no change falls in between.
 	subscription, changes := b.store.Subscribe()
 	defer b.store.Unsubscribe(subscription)
-	elsewhere, changed := b.boards.changed.SubscribeWake()
-	defer b.boards.changed.UnsubscribeWake(elsewhere)
-	settings, set := b.boards.settings.SubscribeWake()
-	defer b.boards.settings.UnsubscribeWake(settings)
+	changed, stopChanged := b.boards.changed.Watch()
+	defer stopChanged()
+	set, stopSettings := b.boards.settings.Watch()
+	defer stopSettings()
 	definitions, forget := b.runner.WatchDefinitions() // on which it depends what a new task runs
 	defer forget()
 	previews, unwatch := b.runner.Previews().Watch()

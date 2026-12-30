@@ -78,7 +78,7 @@ func (b *Board) ruleFor(task *store.Task) rules.Rules {
 func (h *Handler) SetRules(book *rules.Book) { h.rules = book }
 
 // RulesChanged tells the consoles and what works by itself that there are other rules.
-func (h *Handler) RulesChanged() { h.boards.changed.Publish(struct{}{}) }
+func (h *Handler) RulesChanged() { h.boards.changed.Ring() }
 
 // under returns the rules that hold for the workspace.
 func (b *Board) under() rules.Rules { return b.rules.Of(b.Folders()...) }

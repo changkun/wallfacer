@@ -11,8 +11,7 @@ import (
 	"sync"
 	"time"
 
-	"latere.ai/x/pkg/pubsub"
-
+	"latere.ai/x/wallfacer/internal/pkg/bell"
 	"latere.ai/x/wallfacer/internal/store"
 )
 
@@ -57,7 +56,7 @@ type Agent struct {
 
 // Agents are those that work. It is made with [New].
 type Agents struct {
-	changed *pubsub.Hub[struct{}]
+	changed bell.Bell
 	mu      sync.Mutex
 	last    int
 	all     map[int]Agent
@@ -65,7 +64,7 @@ type Agents struct {
 
 // New returns a list with nobody on it.
 func New() *Agents {
-	return &Agents{changed: pubsub.NewHub(pubsub.WithReplayCapacity[struct{}](0)), all: map[int]Agent{}}
+	return &Agents{all: map[int]Agent{}}
 }
 
 // Begin puts an agent on the list until end is called.
@@ -75,12 +74,12 @@ func (a *Agents) Begin(at Piece, activity store.SandboxActivity) (end func()) {
 	id := a.last
 	a.all[id] = Agent{Piece: at, Activity: activity, StartedAt: time.Now().UTC()}
 	a.mu.Unlock()
-	a.changed.Publish(struct{}{})
+	a.changed.Ring()
 	return func() {
 		a.mu.Lock()
 		delete(a.all, id)
 		a.mu.Unlock()
-		a.changed.Publish(struct{}{})
+		a.changed.Ring()
 	}
 }
 
@@ -100,6 +99,5 @@ func (a *Agents) In(workspace string) []Agent {
 
 // Watch returns a channel that is told when an agent begins or ends, until stop is called.
 func (a *Agents) Watch() (changed <-chan struct{}, stop func()) {
-	id, changed := a.changed.SubscribeWake()
-	return changed, func() { a.changed.UnsubscribeWake(id) }
+	return a.changed.Watch()
 }

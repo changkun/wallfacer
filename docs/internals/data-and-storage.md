@@ -185,7 +185,7 @@ After each change the store publishes a `TaskDelta`: the whole task, or its ID w
 
 - A reader that was away for a short time asks for all changes since a number. The hub keeps the last 512. When the number is older than that, the reader must fetch all tasks again.
 - A subscriber has room for 256 waiting changes. When it falls further behind, its channel is closed, so it knows that it missed something and can start again.
-- A watcher that only needs to know that something changed uses `SubscribeWake`. Many changes in a row arrive as one signal.
+- A watcher that only needs to know that something changed uses `Store.Watch`. Many changes in a row arrive as one signal.
 
 The numbers start again each time the store is opened. `OpenID` identifies one opening, and a number means something only together with it. [API & Transport](api-and-transport.md) describes how the browser uses both.
 

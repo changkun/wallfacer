@@ -487,7 +487,7 @@ func (h *Handler) DeleteWorkspace(w http.ResponseWriter, r *http.Request) {
 		failWorkspace(w, r, err, nil, failWorkspaceNotDeleted)
 		return
 	}
-	h.boards.changed.Publish(struct{}{})
+	h.boards.changed.Ring()
 	reply.JSON(w, http.StatusOK, savedResponse{Status: "ok"})
 }
 

@@ -9,7 +9,6 @@ import (
 	"time"
 
 	"latere.ai/x/pkg/metrics"
-	"latere.ai/x/pkg/pubsub"
 
 	"latere.ai/x/wallfacer/internal/agentsession"
 	"latere.ai/x/wallfacer/internal/constants"
@@ -18,6 +17,7 @@ import (
 	"latere.ai/x/wallfacer/internal/hookfile"
 	"latere.ai/x/wallfacer/internal/linear"
 	"latere.ai/x/wallfacer/internal/notice"
+	"latere.ai/x/wallfacer/internal/pkg/bell"
 	"latere.ai/x/wallfacer/internal/pkg/inflight"
 	"latere.ai/x/wallfacer/internal/programlogin"
 	"latere.ai/x/wallfacer/internal/rules"
@@ -46,7 +46,7 @@ type Handler struct {
 	// teams are the organizations that this computer has joined. teamSaid tells that what one
 	// of them says about specs is not as it was.
 	teams    Teams
-	teamSaid *pubsub.Hub[struct{}]
+	teamSaid *bell.Bell
 
 	signIns *programlogin.Desk
 	checks  accountChecks
@@ -113,7 +113,7 @@ func NewHandler(workspaces *workspace.Manager, r runner.Interface, configDir str
 		boards:          newBoards(),
 		runner:          r,
 		teams:           noTeams{},
-		teamSaid:        pubsub.NewHub[struct{}](),
+		teamSaid:        new(bell.Bell),
 		host:            noHost{},
 		configDir:       configDir,
 		retentionDays:   constants.DefaultTombstoneRetentionDays,
