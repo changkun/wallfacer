@@ -6,12 +6,14 @@ package handler
 import (
 	"context"
 	"errors"
+	"fmt"
 	"slices"
 	"time"
 
 	"latere.ai/x/wallfacer/internal/constants"
 	"latere.ai/x/wallfacer/internal/issues"
 	"latere.ai/x/wallfacer/internal/logger"
+	"latere.ai/x/wallfacer/internal/pkg/sentence"
 	"latere.ai/x/wallfacer/internal/pkg/watcher"
 	"latere.ai/x/wallfacer/internal/shipping"
 	"latere.ai/x/wallfacer/internal/store"
@@ -60,10 +62,10 @@ func (b *Board) closeIssue(ctx context.Context, place issuePlace, closer issues.
 		logger.Handler.WarnContext(ctx, "the issue of a task could not be closed, and is tried again", "task", t.ID, "error", err)
 		return
 	}
-	outcome, said := store.IssueOutcome{At: time.Now()}, "The issue "+t.About.ID+" was closed"
+	outcome, said := store.IssueOutcome{At: time.Now()}, fmt.Sprintf("The issue %s was closed", t.About.ID)
 	if err != nil {
 		outcome.Problem = place.failure(err).Message()
-		said = "The issue " + t.About.ID + " was not closed. " + outcome.Problem
+		said = sentence.All(fmt.Sprintf("The issue %s was not closed.", t.About.ID), outcome.Problem)
 	}
 	if err = b.store.SetIssueOutcome(ctx, t.ID, len(t.Merges), outcome); err != nil {
 		logger.Handler.WarnContext(ctx, "it is not stored what became of the issue of a task, and it is closed again", "task", t.ID, "error", err)

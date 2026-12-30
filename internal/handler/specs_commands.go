@@ -43,11 +43,18 @@ func (b *Board) dispatchInChat(ctx context.Context, t *agentTurn, _ string) *age
 	if refused != nil {
 		return t.say(t.whyNotDispatched(made.Errors, refused))
 	}
-	note := t.say(counted(len(made.Dispatched), "task") + " created." + notWaitingFor(open, len(made.Dispatched)))
+	note := t.say(sentence.All(created(len(made.Dispatched)), notWaitingFor(open, len(made.Dispatched))))
 	for _, task := range made.Dispatched {
 		note.Tasks = append(note.Tasks, task.TaskID)
 	}
 	return note
+}
+
+func created(tasks int) string {
+	if tasks == 1 {
+		return "1 task created."
+	}
+	return fmt.Sprintf("%d tasks created.", tasks)
 }
 
 // openDependencies names the specs that should come first and have no task to wait for.
@@ -86,14 +93,16 @@ func notWaitingFor(open []string, tasks int) string {
 	if len(open) == 0 {
 		return ""
 	}
-	waits, others := "It does", "is not complete and has no task"
-	if tasks > 1 {
-		waits = "They do"
+	said := "It does not wait for %s, which is not complete and has no task."
+	switch {
+	case tasks > 1 && len(open) > 1:
+		said = "They do not wait for %s, which are not complete and have no tasks."
+	case tasks > 1:
+		said = "They do not wait for %s, which is not complete and has no task."
+	case len(open) > 1:
+		said = "It does not wait for %s, which are not complete and have no tasks."
 	}
-	if len(open) > 1 {
-		others = "are not complete and have no tasks"
-	}
-	return fmt.Sprintf(" %s not wait for %s, which %s.", waits, sentence.List(open, "and"), others)
+	return fmt.Sprintf(said, sentence.List(open, "and"))
 }
 
 // whyNotDispatched gives the reason of the spec itself, or those of the specs below it.
@@ -134,9 +143,9 @@ func (b *Board) changeStatusInChat(ctx context.Context, t *agentTurn, words stri
 func whyNotStatus(from, to spec.Status, words string) string {
 	switch {
 	case words == "":
-		return "Write the status after the command. " + couldBecome(from)
+		return sentence.All("Write the status after the command.", couldBecome(from))
 	case !slices.Contains(spec.ValidStatuses(), to):
-		return fmt.Sprintf("There is no status “%s”. %s", words, couldBecome(from))
+		return sentence.All(fmt.Sprintf("There is no status “%s”.", words), couldBecome(from))
 	case to == from:
 		return fmt.Sprintf("The spec is already %s.", to)
 	case !spec.StatusMachine.Can(from, to):
@@ -185,13 +194,13 @@ func (b *Board) checkFormInChat(_ context.Context, t *agentTurn, _ string) *agen
 		switch {
 		case r.Path != f.Path:
 		case r.Severity == spec.SeverityError:
-			errs = append(errs, "Error: "+r.Message)
+			errs = append(errs, fmt.Sprintf("Error: %s", r.Message))
 		default:
-			warnings = append(warnings, "Warning: "+r.Message)
+			warnings = append(warnings, fmt.Sprintf("Warning: %s", r.Message))
 		}
 	}
 	if len(errs)+len(warnings) == 0 {
-		return t.say("The format is valid." + stillToValidate(tree.All[f.Path]))
+		return t.say(sentence.All("The format is valid.", stillToValidate(tree.All[f.Path])))
 	}
 	slices.Sort(errs)
 	slices.Sort(warnings)
@@ -204,7 +213,7 @@ func stillToValidate(node *spec.Node) string {
 	if node == nil || node.Value == nil || !spec.StatusMachine.Can(node.Value.Status, spec.StatusValidated) {
 		return ""
 	}
-	return fmt.Sprintf(" The spec is still %s. Send /status validated to make it ready to dispatch.", node.Value.Status)
+	return fmt.Sprintf("The spec is still %s. Send /status validated to make it ready to dispatch.", node.Value.Status)
 }
 
 // finishedSpec is a spec that is complete once the agent has written what came of it.

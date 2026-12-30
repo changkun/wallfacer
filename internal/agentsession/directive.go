@@ -225,14 +225,14 @@ func DirectiveProblem(path string, err error) string {
 	switch {
 	case errors.Is(err, ErrSpecNotListed):
 		slog.Warn("scaffold spec: update specs/README.md", "path", path, "err", err)
-		return "Created " + path + ", but " + ErrSpecNotListed.Error() + ". Add the spec to that file by hand."
+		return fmt.Sprintf("Created %s, but specs/README.md could not be updated. Add the spec to that file by hand.", path)
 	case errors.Is(err, spec.ErrNotWritten):
 		slog.Warn("scaffold spec", "path", path, "err", err)
 		err = spec.ErrNotWritten
 	case errors.Is(err, spec.ErrExists):
-		return "Couldn't create " + path + ", because this file exists already."
+		return fmt.Sprintf("Couldn't create %s, because this file exists already.", path)
 	}
-	return "Couldn't create " + path + ": " + err.Error()
+	return fmt.Sprintf("Couldn't create %s: %v", path, err)
 }
 
 // resolveUniqueSpecPath returns a path that no spec of the places has, live or archived.

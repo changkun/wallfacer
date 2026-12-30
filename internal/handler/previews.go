@@ -12,7 +12,6 @@ import (
 	"os"
 	"reflect"
 	"slices"
-	"strconv"
 
 	"github.com/google/uuid"
 
@@ -33,7 +32,7 @@ var (
 	failProgramFolder = newFailure(http.StatusUnprocessableEntity, "program_folder_invalid",
 		"This folder is not in the workspace. Choose another one.")
 	failProgramsMany = newFailure(http.StatusUnprocessableEntity, "programs_too_many",
-		"An app can have up to "+strconv.Itoa(preview.MostPrograms)+" programs.")
+		fmt.Sprintf("An app can have up to %d programs.", preview.MostPrograms))
 	failPreviewUnknown = newFailure(http.StatusNotFound, "preview_not_found",
 		"This preview has ended. Start it again.")
 	failPreviewNoPrograms = newFailure(http.StatusConflict, "preview_without_programs",
@@ -41,7 +40,7 @@ var (
 	failPreviewNoCopy = newFailure(http.StatusConflict, "preview_without_copy",
 		"The app's folder is missing in the working copy of this task.")
 	failPreviewsMany = newFailure(http.StatusConflict, "previews_too_many",
-		"Only "+strconv.Itoa(preview.AtOnce)+" previews can run at the same time. Stop one first.")
+		fmt.Sprintf("Only %d previews can run at the same time. Stop one first.", preview.AtOnce))
 	failPreviewsClosed = newFailure(http.StatusConflict, "previews_ended",
 		"Wallfacer is shutting down.")
 )
