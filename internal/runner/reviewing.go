@@ -197,7 +197,7 @@ func (v *reviewers) judge(ctx context.Context, hook hooks.Hook, run store.HookRu
 func (v *reviewers) work(ctx context.Context) review.Work {
 	w := review.Work{
 		Task: v.store.FilesOf(v.id).Tell(v.task.Prompt, v.task.Files), Criteria: strings.TrimSpace(v.task.Criteria), Requirements: v.requirements(),
-		Dir: v.dir(), Changes: sayChanges(ctx, v.task),
+		Changes: sayChanges(ctx, v.task),
 	}
 	if v.task.Result != nil {
 		w.Report = strings.TrimSpace(*v.task.Result)

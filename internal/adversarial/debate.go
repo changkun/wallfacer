@@ -6,14 +6,10 @@ package adversarial
 import (
 	"cmp"
 	"context"
+	"errors"
 	"fmt"
-	"os"
-	"path/filepath"
-	"regexp"
-	"strings"
 
-	toposadv "latere.ai/x/topos/adversarial"
-
+	"latere.ai/x/wallfacer/internal/ask"
 	"latere.ai/x/wallfacer/internal/hooks"
 	"latere.ai/x/wallfacer/internal/logger"
 	"latere.ai/x/wallfacer/internal/review"
@@ -21,175 +17,183 @@ import (
 
 const usualRounds = 1
 
-// reason is why a debate has come to nothing, as a sentence for the person.
-type reason string
-
-func (r reason) Error() string { return string(r) }
-
 const (
-	noWindows reason = "Debate is not available on Windows."
-	noForm    reason = "A reviewer did not answer in the expected form."
+	noWindows = "Debate is not available on Windows."
+	noForm    = "A reviewer did not answer in the expected form."
 )
 
 // Debate has reviewers name faults, one reviewer after the other, and the agent that did the work
 // answer them, in as many rounds as the hook sets. The work passes when no fault stands.
 func Debate(ctx context.Context, set hooks.Hook, work review.Work, by review.Agents) (review.Verdict, error) {
 	if !Supported {
-		return review.Verdict{}, noWindows
+		return review.Verdict{}, errors.New(noWindows)
 	}
-	files, err := os.MkdirTemp("", "wallfacer-debate-")
-	if err != nil {
-		return review.Verdict{}, fmt.Errorf("make a folder for the debate: %w", err)
-	}
-	defer func() { _ = os.RemoveAll(files) }() // the system empties its folder for such files
-
-	d := &debate{by: by, task: taskOf(work), changes: work.Changes, models: make([]string, by.Seats())}
-	engine := &toposadv.Engine{
-		StateDir: files, Cwd: work.Dir, ForkCount: by.Seats(),
-		Proposer:  author{d},
-		NewCritic: func(n int) toposadv.Critic { return critic{d, n - 1} },
-		// The engine counts what each side says as a round. The last word is the reviewer's. It has
-		// no CostCap: what a review uses never ends it.
-		MaxRounds: 2*cmp.Or(set.Rounds, usualRounds) + 1,
-	}
-	sum, err := engine.Run(ctx)
-	switch {
-	case ctx.Err() != nil:
-		return review.Verdict{}, ctx.Err()
-	case d.failed != nil:
-		return review.Verdict{}, d.failed
-	case err != nil:
-		logger.Runner.Warn("the engine has given up a debate", "error", err)
-		return review.Verdict{}, noForm // the engine asks nobody else
-	}
-	return d.verdict(sum)
-}
-
-func taskOf(work review.Work) string {
-	said := []string{work.Task}
-	if work.Criteria != "" {
-		said = append(said, "## Acceptance criteria", work.Criteria)
-	}
-	if len(work.Requirements) > 0 {
-		said = append(said, "## What has to be true", "- "+strings.Join(work.Requirements, "\n- "))
-	}
-	return strings.Join(said, "\n\n")
-}
-
-// debate holds the two sides and what they have said. The engine has them speak one after the
-// other, so there is one exchange at a time.
-//
-// The engine tells the author of the work only the name of the file with the criticism, by a
-// path that leads nowhere from the folder of the task. So the author gets its text.
-type debate struct {
-	by            review.Agents
-	task, changes string
-
-	criticism string   // what a reviewer has said last
-	named     bool     // the present reviewer has named a fault
-	exchange  []string // of the present reviewer with the author
-	answers   []string // of the author, to all of them
-	models    []string // that the reviewers have run on
-	failed    error    // the first agent that could not be asked
-}
-
-func (d *debate) ask(answer review.Answer, err error) (review.Answer, error) {
-	if err != nil {
-		d.failed = err // the engine ends with it
-	}
-	return answer, err
-}
-
-// critic is a side that looks for faults. It has no memory: the engine gives it each time all
-// that it needs to know.
-type critic struct {
-	*debate
-	seat int
-}
-
-// Round implements [toposadv.Critic].
-func (c critic) Round(ctx context.Context, in toposadv.CriticInput) (*toposadv.CriticResult, error) {
-	if in.Round > 1 && !c.named {
-		return &toposadv.CriticResult{Markdown: c.criticism}, nil // it had nothing to say about the same work
-	}
-	var prompt strings.Builder
-	prompt.WriteString(in.SystemPrompt + "\n\n" + howToReview + "\n\n# The task\n\n" + c.task + "\n\n# The changes\n\n" + c.changes + "\n")
-	for _, before := range in.PriorRoundFiles {
-		text, err := os.ReadFile(before.Path)
+	var v review.Verdict
+	for seat := range by.Seats() {
+		e := &exchange{by: by, work: work, seat: seat}
+		vote, err := e.hold(ctx, cmp.Or(set.Rounds, usualRounds))
+		if ctx.Err() != nil {
+			return review.Verdict{}, ctx.Err()
+		}
 		if err != nil {
-			_, err = c.ask(review.Answer{}, fmt.Errorf("read an earlier round of the debate: %w", err))
-			return nil, err
+			return review.Verdict{}, err
 		}
-		fmt.Fprintf(&prompt, "\n## Round %d, %s\n\n%s\n", before.Round, before.Role, text)
+		v.Votes = append(v.Votes, vote)
 	}
-	// The engine gives each answer five minutes, which is meant for a change that is in the
-	// prompt. Here the time of the hook is for all of them together.
-	answer, err := c.ask(c.by.Review(ctx, c.seat, prompt.String()))
-	if err != nil {
-		return nil, err
-	}
-	c.criticism, c.models[c.seat] = answer.Text, answer.Model
-	if in.Round == 1 {
-		c.exchange, c.named = nil, fault.MatchString(answer.Text)
-	}
-	return &toposadv.CriticResult{Markdown: answer.Text}, nil
+	v.Outcome = review.Decide(v.Votes, len(v.Votes))
+	return v, nil
 }
 
-// howToReview takes the place of what the engine tells its own reviewers with a prompt: those get
-// the change as text, and are to read and run nothing else.
-const howToReview = `The change is not repeated in this message. You start in the folder of the task, and the
-work is already in it. Look at the change there, and at the code that calls it or is
-called by it. Run a test or a command where that shows more. Do not change files. What
-you change is not kept.
+// exchange is what one reviewer and the author of the work say to each other. The other reviewers
+// hear nothing of it.
+type exchange struct {
+	by   review.Agents
+	work review.Work
+	seat int
 
-Answer with the document alone: a program reads it. It begins with the header
-"# Critic <i> - round <n> attacks", followed by the "aspect:" line. When there is
-nothing to attack, these two are all of it.`
-
-// fault begins each one in what a reviewer has written.
-var fault = regexp.MustCompile(`(?m)^## `)
-
-// author is the side that answers for the work.
-type author struct{ *debate }
-
-// FirstRound implements [toposadv.Proposer].
-func (a author) FirstRound(ctx context.Context, _ string) (*toposadv.ProposerResult, error) {
-	return a.answer(ctx)
+	model  string // that the reviewer has run on
+	faults []*fault
+	said   []string // by both, in turn
 }
 
-// NextRound implements [toposadv.Proposer].
-func (a author) NextRound(ctx context.Context, _, _ string) (*toposadv.ProposerResult, error) {
-	return a.answer(ctx)
+// fault is one that the reviewer has named. Its texts are as the reviewer has written them last.
+type fault struct {
+	name               string
+	says, where, shown string
+	withdrawn          bool
+	answer             reply
 }
 
-// answerForm has the names that [debate.verdict] and the reviewers look for. The engine takes the
-// word "concede" for a point that is settled, but the author changes nothing here, so a fault that
-// it admits stands.
-const answerForm = `Answer each point on a line of its own. Begin the line with "rebut c1-2:" where the
-reviewer is wrong, and give the reason with the place in the code that shows it. Begin
-it with "agree c1-2:" where the reviewer is right, and say in one sentence what has to
-change. Take the name of the point in the place of c1-2. You can read the code, but
-change nothing.`
-
-func (a author) answer(ctx context.Context) (*toposadv.ProposerResult, error) {
-	if !a.named {
-		return &toposadv.ProposerResult{ForkID: "author"}, nil // the engine goes on to its last round all the same
-	}
-	a.exchange = append(a.exchange, "# The reviewer\n\n"+a.criticism)
-	said, err := a.ask(a.by.Defend(ctx, func(knows bool) string {
-		opens := "A reviewer has read the work that you have done in this session."
-		if !knows {
-			opens = "You answer for a change that an agent has made. A reviewer has read it.\n\n# The task\n\n" + a.task + "\n\n# The changes\n\n" + a.changes
+// hold returns the vote of the reviewer. The first and the last word are the reviewer's. When it
+// has nothing against the work, or nothing any more, nobody is asked again.
+func (e *exchange) hold(ctx context.Context, rounds int) (review.Vote, error) {
+	err := e.review(ctx)
+	for range rounds {
+		if err != nil || len(e.open()) == 0 {
+			break
 		}
-		return opens + "\n\n" + strings.Join(a.exchange, "\n\n") + "\n\n# Your answer\n\n" + answerForm
-	}))
-	if err != nil {
-		return nil, err
+		if err = e.defend(ctx); err == nil {
+			err = e.review(ctx)
+		}
 	}
-	a.exchange = append(a.exchange, "# What you answered\n\n"+said.Text)
-	a.answers = append(a.answers, said.Text)
-	return &toposadv.ProposerResult{ForkID: "author", Response: said.Text}, nil
+	vote := e.vote()
+	if errors.Is(err, ask.ErrForm) {
+		logger.Runner.Warn("a reviewer in a debate could not be read twice", "model", e.model, "error", err)
+		vote.Outcome, vote.Says = hooks.Impossible, noForm
+		return vote, nil
+	}
+	return vote, err
 }
 
-// ledger is the file with every change of a fault, in the folder of a session.
-func ledger(session string) string { return filepath.Join(session, "attacks.jsonl") }
+// review has the reviewer look at the work, and at what the author has answered.
+func (e *exchange) review(ctx context.Context) error {
+	var answer review.Answer
+	points, err := ask.For(ctx, func(ctx context.Context, prompt string) (string, error) {
+		if ctx.Err() != nil {
+			return "", ctx.Err()
+		}
+		var err error
+		answer, err = e.by.Review(ctx, e.seat, prompt)
+		e.model = answer.Model
+		return answer.Text, err
+	}, func(wrong string) string { return e.askReviewer(wrong, answer.Text) }, e.read)
+	if err == nil {
+		e.apply(points)
+	}
+	return err
+}
+
+// defend has the author answer the faults that are open.
+func (e *exchange) defend(ctx context.Context) error {
+	if ctx.Err() != nil {
+		return ctx.Err()
+	}
+	answer, err := e.by.Defend(ctx, e.askAuthor)
+	if err != nil {
+		return err
+	}
+	to := repliesIn(answer.Text)
+	for _, f := range e.faults {
+		if said, has := to[f.name]; has {
+			f.answer = said
+		}
+	}
+	e.said = append(e.said, "The agent that did the work:\n\n"+answer.Text)
+	return nil
+}
+
+// apply changes the faults by what the reviewer has said. One that it keeps stands, also when it
+// withdraws the same one: an answer that says both is no reason to let work through.
+func (e *exchange) apply(points []point) {
+	kept := map[*fault]bool{}
+	said := []string{"The reviewer:"}
+	for _, p := range points {
+		about := e.named(p.names)
+		if p.verb == naming {
+			f := &fault{name: fmt.Sprintf("F%d", len(e.faults)+1)}
+			e.faults = append(e.faults, f)
+			about = []*fault{f}
+		}
+		for _, f := range about {
+			said = append(said, p.about(f.name))
+			if p.verb == withdrawing {
+				f.withdrawn = !kept[f]
+				continue
+			}
+			kept[f], f.withdrawn = true, false
+			f.says, f.where, f.shown = cmp.Or(p.says, f.says), cmp.Or(p.where, f.where), p.proof(f.shown)
+		}
+	}
+	e.said = append(e.said, paragraphs(said...))
+}
+
+// named returns the faults with these names.
+func (e *exchange) named(all []string) (found []*fault) {
+	for _, name := range all {
+		for _, f := range e.faults {
+			if f.name == name {
+				found = append(found, f)
+			}
+		}
+	}
+	return found
+}
+
+// open returns the names of the faults that the reviewer has not withdrawn.
+func (e *exchange) open() (all []string) {
+	for _, f := range e.faults {
+		if !f.withdrawn {
+			all = append(all, f.name)
+		}
+	}
+	return all
+}
+
+func (e *exchange) vote() review.Vote {
+	v := review.Vote{Model: e.model, Outcome: hooks.Passed}
+	for _, f := range e.faults {
+		v.Faults = append(v.Faults, f.found())
+		if !f.withdrawn {
+			v.Outcome = hooks.Failed
+		}
+	}
+	return v
+}
+
+// found is the fault for the person, and for the agent that puts it right.
+func (f *fault) found() review.Fault {
+	is := review.Fault{Says: review.Sentence(f.says), Answer: f.answer.says}
+	is.File, is.Line = placeIn(f.where)
+	if f.shown != "" {
+		is.Shown = "Seen by: " + f.shown
+	}
+	switch {
+	case f.withdrawn:
+		is.State = review.Withdrawn
+	case f.answer.agrees:
+		is.State = review.Agreed
+	case f.answer.says != "":
+		is.State = review.Disputed
+	}
+	return is
+}

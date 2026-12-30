@@ -21,7 +21,6 @@ type Work struct {
 	Requirements []string // each thing that has to be true
 	Report       string   // of the agent that did the work
 	Evidence     string   // the file with what this agent shows
-	Dir          string   // the folder in which the agents of the task start
 	Changes      string   // how the change is seen there
 }
 
@@ -107,9 +106,9 @@ const (
 // Stands reports whether the fault is still held against the work.
 func (f Fault) Stands() bool { return f.State != Withdrawn }
 
-// decide returns what votes come to when needed of them have to pass the work. A reviewer without
+// Decide returns what votes come to when needed of them have to pass the work. A reviewer without
 // an answer never counts as one who passes it.
-func decide(votes []Vote, needed int) hooks.Outcome {
+func Decide(votes []Vote, needed int) hooks.Outcome {
 	passed, silent := 0, 0
 	for _, v := range votes {
 		switch v.Outcome {

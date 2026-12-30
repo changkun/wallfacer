@@ -465,13 +465,12 @@ func TestLandingReview_ADebate(t *testing.T) {
 	if !adversarial.Supported {
 		t.Skip("the engine does not run on this system")
 	}
-	const nothing = "# Critic 1 - round 1 attacks\n\naspect: functional-logic\n"
-	fault := says(nothing + "\n## c1-1 [work.txt:1]\n\nclaim: the name is cut at a comma\n\nexpected violation: a, b becomes a\n\nreproduction:\n```\nread it\n```\n")
+	fault := says("FAULT: the name is cut at a comma\nWHERE: work.txt:1\nSHOWN: a, b becomes a")
 	fault.Stdout = strings.Replace(fault.Stdout, `"input_tokens":7`, `"input_tokens":9000000`, 1)
 	repo := runner.NewRepo(t)
 	b := ships(t, here, among(
-		rule{Match: "The change is not repeated in this message.", Replies: []reply{fault, says(nothing), says(nothing)}},
-		rule{Match: "A reviewer has read the work", Replies: []reply{says("agree c1-1: the name needs quotes")}},
+		rule{Match: "The change is not repeated in this message.", Replies: []reply{fault, says("KEEP F1"), says("NO FAULTS")}},
+		rule{Match: "A reviewer has read the work", Replies: []reply{says("AGREE F1: the name needs quotes")}},
 		rule{Match: "A review has found this", Replies: []reply{edits("quoted", "quoted.txt", "yes")}},
 		rule{Replies: []reply{edits("done", "work.txt", "a, b")}},
 	), repo)

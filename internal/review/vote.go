@@ -44,6 +44,6 @@ func ByVote(prompt func(prompts.ReviewData) string) Judge {
 		if set.All {
 			needed = len(votes)
 		}
-		return Verdict{Outcome: decide(votes, needed), Votes: votes}, nil
+		return Verdict{Outcome: Decide(votes, needed), Votes: votes}, nil
 	}
 }

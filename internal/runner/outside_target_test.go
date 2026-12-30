@@ -138,7 +138,6 @@ func TestEdge_WorkWhoseTargetIsGone(t *testing.T) {
 // work with that commit.
 func TestEdge_AReviewWhoseTargetIsGone(t *testing.T) {
 	t.Parallel()
-	const nothing = "# Critic 1 - round 1 attacks\n\naspect: functional-logic\n"
 	for method, set := range map[hooks.Method]struct{ reviewers, twice string }{
 		hooks.OneReviewer: {"[opus]", "claude opus, claude opus"},
 		hooks.Consensus:   {"[opus, sonnet]", "claude opus, claude opus, claude sonnet, claude sonnet"},
@@ -154,7 +153,7 @@ func TestEdge_AReviewWhoseTargetIsGone(t *testing.T) {
 			commit(t, repo, hookfile.Name, "hooks: {landing: [{review: "+string(method)+", reviewers: "+set.reviewers+"}]}")
 			begun := testrepo.Tip(t, repo, "feature")
 			b := asks(t, among(reviewers(slices.Repeat([]reply{says(passes)}, 4)...),
-				rule{Match: "The change is not repeated in this message.", Replies: slices.Repeat([]reply{says(nothing)}, 4)}), repo)
+				rule{Match: "The change is not repeated in this message.", Replies: slices.Repeat([]reply{says("NO FAULTS")}, 4)}), repo)
 			b.allow(repo)
 			task := b.addWork("work.txt", "work")
 			git(t, repo, "switch", "-q", "main")

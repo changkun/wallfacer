@@ -10,7 +10,5 @@ import (
 	"latere.ai/x/wallfacer/internal/testenv"
 )
 
-// TestMain runs the tests with an isolated home and the agent CLIs hidden from
-// PATH. The proposer resolves the claude CLI from PATH, so a debate that
-// reached it here would otherwise start the real one.
+// TestMain runs the tests with an isolated home and the agent CLIs hidden from PATH.
 func TestMain(m *testing.M) { os.Exit(testenv.RunIsolated(m)) }

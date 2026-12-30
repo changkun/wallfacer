@@ -4,8 +4,9 @@
 // Package adversarial has reviewers and the agent that did the work debate about it: [Debate] is a
 // method of review, see package review.
 //
-// It is the only package that knows the engine of topos for this, latere.ai/x/topos/adversarial. A
-// test of internal/inprocess checks that.
+// A reviewer names faults, the author agrees with each or rebuts it, and the reviewer then keeps or
+// withdraws it. All of it is kept in memory, and what is left at the end is the vote of the
+// reviewer. What the agents are told is in prompts.go, and how their answers are read in form.go.
 package adversarial
 
 import "runtime"
