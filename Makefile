@@ -4,7 +4,7 @@ SHELL            := /bin/bash
 -include .env
 export
 
-.PHONY: build build-binary server frontend-build api-contract fmt hooks check lint-js lint-truncate lint-dead test-all lint-all test-frontend e2e-lifecycle e2e-dependency-dag ui-test demo-answers site site-dev site-test site-deploy web-run
+.PHONY: build build-binary server frontend-build api-contract fmt hooks check lint-js lint-truncate lint-dead test-all lint-all test-frontend e2e-lifecycle e2e-dependency-dag ui-test demo-answers demo-test site site-dev site-test site-deploy web-run
 
 # Full build gate: fmt + frontend assets + the shared bar and the repo's own
 # checks + binary.
@@ -143,6 +143,9 @@ ui-test:
 # answers are recorded from the real server on the same demo data.
 demo-answers:                                                            ## Record the answers for the demo of the website again
 	bash frontend/scripts/ui-shots/demo.sh node record-demo.mjs --out "$(CURDIR)/frontend/demo/recording" --from "$(CURDIR)/frontend/demo"
+
+demo-test:                                                               ## Open every page of the demo and play its stories in a browser
+	bash frontend/scripts/ui-shots/demo-test.sh
 
 # ---- wallfacer web, the server for several people ----
 

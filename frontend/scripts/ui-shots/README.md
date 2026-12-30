@@ -5,7 +5,9 @@ These scripts start the console on demo data, open every screen of it in a real 
 | Command | What it does |
 |---|---|
 | `make ui-test` | Checks every screen. CI runs it as the job `ui-test` of [frontend.yml](../../../.github/workflows/frontend.yml). |
-| `frontend/scripts/ui-shots/regen.sh` | Takes all pictures of the guide and the README again, in light and dark, and makes the icons from the drawing of the mark. |
+| `frontend/scripts/ui-shots/regen.sh` | Takes all pictures of the guide and the README again, in light and dark, makes the icons from the drawing of the mark, and records the answers for the demo of the website. |
+| `make demo-test` | Checks the demo of the website, see [frontend/demo](../../demo/README.md). |
+| `make demo-answers` | Records what the server says, for that demo. |
 | `frontend/scripts/ui-shots/demo.sh bash` | Starts the console on the demo data and leaves it running until the shell is closed. |
 
 `SKIP_BUILD=1` uses the `./wallfacer` that is there, and `PORT` chooses the port (8097 at first). Nothing here calls a model or touches your own data: the demo has a home folder of its own, its agents are a stand-in, and its clock says that it is afternoon.
@@ -24,7 +26,10 @@ These scripts start the console on demo data, open every screen of it in a real 
 | `ids.mjs` | The tasks, routines and chats that the demo data and the scenes both name. |
 | `agent.mjs` | The stand-in for Claude Code and Codex. It answers at once, except for the task about signing out, on which it works until the server stops. |
 | `start.mjs` | Says how the app of tally starts, runs it from a working copy, and replies to that task once the server runs. The server gives up a task that was running before it started, so a running one cannot be written with the data. |
-| `demo.sh` | Builds, writes the demo data, installs Playwright outside the repository and starts the server. |
+| `demo.sh` | Builds, writes the demo data and starts the server. |
+| `playwright.sh` | Puts the scripts and Playwright into a folder outside the repository. |
+| `record-demo.mjs`, `clean.mjs`, `demo-pages.mjs` | Record the answers for the demo of the website from every page of it, and take out what is about this computer. |
+| `demo-test.sh`, `demo-check.mjs`, `demo-stories.mjs`, `demo-serve.mjs` | Build that demo, serve it as the website does, open its pages and play its stories. |
 
 ## What is checked
 

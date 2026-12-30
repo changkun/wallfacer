@@ -59,9 +59,10 @@ A test fails when one of the first two is out of date.
 | `make lint-dead` | a search for code that nothing uses, or only a test: functions of the server, and files, exports and packages of the console. What may stay is allowed with its reason, in `scripts/lint-dead.sh` and `frontend/knip.jsonc` |
 | `make test-all` | all of the above; run it before you push |
 | `make ui-test` | every screen on demo data in a real browser |
+| `make demo-test` | every page and story of the demo of the website in a real browser, see `frontend/demo/README.md` |
 | `make build` | formats the code, runs all but the tests of the console, and builds |
 
-On GitHub, `ci.yml` runs the Go checks on Linux, macOS and Windows, and `frontend.yml` the others, `make ui-test` included.
+On GitHub, `ci.yml` runs the Go checks on Linux, macOS and Windows, and `frontend.yml` the others, `make ui-test` and `make demo-test` included.
 
 The Go checks are a tool of their own, `lateregate`, which several projects share. Its version is in `go.mod`, so nothing has to be installed. `go tool lateregate list` prints which checks run here and why others do not. `go tool lateregate <check>` runs one of them. What this repository decided about them is in `.lateregate.yaml`. An exception there has an end date, and the check runs again after it.
 
