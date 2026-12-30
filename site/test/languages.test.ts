@@ -101,7 +101,8 @@ describe.each(FILES)('%s', async (file, chinese) => {
       expect({ missing: code.filter((c) => !ownCode.includes(c)), more: ownCode.filter((c) => !code.includes(c)) }).toEqual({ missing: [], more: [] });
       expect([...new Set(text.match(/\d+(?:[.,]\d+)*/g))].filter((n) => !ownText.includes(n)), 'numbers that are missing').toEqual([]);
     });
-    test(`names what is in the console as the console does ${name}`, () => {
+    // A version that is out names what its console had.
+    if (file !== 'CHANGELOG.md' || name === 'Unreleased') test(`names what is in the console as the console does ${name}`, () => {
       const names = [...new Set(theirs.bold)].filter((word) => Object.hasOwn(said, word) && !OF_OTHERS[file]?.includes(word));
       const ownText = ours.bold.join('\n');
       const known = (word: string) => Object.entries(said).filter(([key]) => key === word || key.startsWith(`${word}|`)).map(([, value]) => value);

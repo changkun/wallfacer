@@ -482,9 +482,9 @@ before you merge it.
 
 ### Files, pages and whiteboard
 
-- **Files is a page of its own** and no longer opens beside the board. It begins with your
-  pages and the files that tasks changed last. Files and folders can be made, renamed and
-  deleted there.
+- **Files is a page of its own**, in **Library**, and no longer opens beside the board. It
+  begins with your pages and the files that tasks changed last. Files and folders can be made,
+  renamed and deleted there.
 
 - **The editor shows who changed a line last.** The line with the cursor has the author, the time
   and the subject of the commit at its end.
@@ -528,7 +528,7 @@ before you merge it.
 
 ### Look
 
-- **The logo and the colors are new.** The themes are **Graphite**, **Midnight** and **Wine**.
+- **The logo and the colors are new.** You can choose **Graphite**, **Midnight** or **Wine**.
   Paper, Amber, Rose and Copper are gone; whoever had one sees Graphite.
 
 - **Lists, settings and menus are rows of one height**, without frames around them.
@@ -550,17 +550,17 @@ before you merge it.
   **Instructions**. **Connections** has GitHub, Linear and the calendars, and **This computer** the
   storage, the backup and the version.
 
-- **What nearly nobody changes is shown only where it was changed.** **Tests at the same
-  time**, **Turns without you** and **Agents know the notes** are set in
+- **What nearly nobody changes is shown only where it was changed.** What was called **Tests at
+  the same time**, **Turns without you** and **Agents know the notes** is set in
   [`workspaces.json`](https://github.com/changkun/wallfacer/blob/main/docs/guide/workspaces.md#in-the-file),
   and **Keep the sound** in `recording.json`.
 
 - **Missing titles and summaries are written when you open a workspace**, so **Older tasks** is
   gone from the settings.
 
-- **Notifications come from your browser**, and a press opens the task. On macOS none is shown
-  while no page is open. While you are away they can go to your own **Slack**; connect it under
-  **Settings › Notifications**.
+- **Notifications come from your browser**, and a press opens the task. On macOS and Windows,
+  one that comes while no page is open waits up to an hour for the next page. While you are away
+  they can go to your own **Slack**; connect it under **Settings › Notifications**.
 
 - **The computer stays awake while Wallfacer runs.** A laptop that you close still sleeps.
   Switch it off with **Prevent sleep** in **Settings › Execution**, or with
