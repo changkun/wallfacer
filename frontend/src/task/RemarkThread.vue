@@ -54,11 +54,7 @@ async function write() {
   field.value?.focus();
 }
 const problem = computed(() => (text.value.trim() ? '' : 'Enter a message.'));
-function onKeydown(e: KeyboardEvent) {
-  if (!prefs.sends(e)) return;
-  e.preventDefault();
-  if (!problem.value) void sending.run();
-}
+const onKeydown = (e: KeyboardEvent) => prefs.onKey(e, !problem.value, sending.run);
 </script>
 
 <template>

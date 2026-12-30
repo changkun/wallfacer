@@ -623,6 +623,8 @@ before you merge it.
 
 - **Titles and commit messages of chats count in the costs.** They were in no total before.
 
+- **Enter begins a new line in an empty message.** It did nothing before.
+
 - **The cost of a task is right after you have written to it again.** With Claude, each turn
   and each message of a chat added the cost of all before it. Costs from before the update stay
   as they are.

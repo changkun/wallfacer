@@ -444,6 +444,8 @@ describe('messages to the agent', () => {
 
   it('are sent with the key that sends in a chat', async () => {
     const { server } = await open({}, { 'POST /tasks/t1/feedback': { status: 'ok' } });
+    await key(box(), 'Enter');
+    expect(textIn(box()), 'a line, as there is nothing to send').toBe('\n');
     await fill(box(), 'Shorter');
     await key(box(), 'Enter', { shiftKey: true });
     expect(server.sent('POST /tasks/t1/feedback')).toEqual([]);

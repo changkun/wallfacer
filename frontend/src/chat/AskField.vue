@@ -25,11 +25,7 @@ const asking = useAction(async (words: string, about: Subject | null) => {
   text.value = '';
 }, { failed: 'The message was not sent.', inline: true });
 const send = () => (text.value.trim() ? asking.run(text.value.trim(), subject.here) : undefined);
-function onKeydown(e: KeyboardEvent) {
-  if (!prefs.sends(e)) return;
-  e.preventDefault();
-  void send();
-}
+const onKeydown = (e: KeyboardEvent) => prefs.onKey(e, !!text.value.trim(), send);
 </script>
 
 <template>

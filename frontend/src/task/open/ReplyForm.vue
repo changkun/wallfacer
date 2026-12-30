@@ -52,11 +52,7 @@ const sending = useAction(() => replies.send(props.task.id), { failed: 'The mess
 async function send() {
   if (!problem.value) await sending.run();
 }
-function onKeydown(e: KeyboardEvent) {
-  if (!prefs.sends(e)) return;
-  e.preventDefault();
-  void send();
-}
+const onKeydown = (e: KeyboardEvent) => prefs.onKey(e, replies.isBegun(props.task.id), send);
 </script>
 
 <template>

@@ -30,8 +30,17 @@ export const useChatPrefs = defineStore('chatPrefs', () => {
     get: () => mode.value,
     set(to: SendWith) { mode.value = to; setStored(SEND_WITH, to); },
   });
-  /** Whether the press of a key sends what is written. The other key begins a new line. */
-  const sends = (e: KeyboardEvent) => e.key === 'Enter' && (e.metaKey || e.ctrlKey || (mode.value === 'enter' && !e.shiftKey));
+  /**
+   * Sends what is written if the key of an event is the one for it. The other one begins a new
+   * line, and so does Enter alone while there is nothing to send.
+   */
+  function onKey(e: KeyboardEvent, something: boolean, send: () => unknown) {
+    if (e.key !== 'Enter') return;
+    const withMod = e.metaKey || e.ctrlKey;
+    if (!withMod && (mode.value !== 'enter' || e.shiftKey || !something)) return;
+    e.preventDefault();
+    if (something) void send();
+  }
   const sendKey = computed(() => (mode.value === 'enter' ? ENTER : MOD_ENTER));
-  return { model, sendWith, sends, sendKey };
+  return { model, sendWith, onKey, sendKey };
 });

@@ -52,6 +52,20 @@ describe('writing a message', () => {
     expect(textIn(box())).toBe('');
   });
 
+  it('begins a line with Enter while there is nothing to send, and sends nothing with the other key either', async () => {
+    const server = serveChats([aChat('a')]);
+    await page();
+    await key(box(), 'Enter');
+    await key(box(), 'Enter');
+    expect(textIn(box())).toBe('\n\n');
+    await key(box(), 'Enter', { metaKey: true });
+    expect(textIn(box())).toBe('\n\n');
+    expect(server.posted()).toEqual([]);
+    await write('Hello');
+    await key(box(), 'Enter');
+    expect(server.posted()).toEqual([{ thread: 'a', message: 'Hello' }]);
+  });
+
   it('can leave Enter to new lines', async () => {
     const server = serveChats([aChat('a')]);
     await page();
@@ -217,7 +231,7 @@ describe('writing a message', () => {
     expect(document.activeElement).toBe(box());
     for (const name of ['Explain project', 'Command']) expect(() => control(name)).toThrow();
     await drop(box(), { files: [aFile('a.txt')] });
-    await key(box(), 'Enter');
+    await key(box(), 'Enter', { metaKey: true });
     expect(server.posted()).toEqual([]);
     expect((control('Send') as HTMLButtonElement).disabled).toBe(true);
 

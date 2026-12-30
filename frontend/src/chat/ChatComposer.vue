@@ -122,11 +122,7 @@ function send() {
 }
 const stopping = useAction((id: string) => chats.stop(id), { failed: 'The answer was not stopped.' });
 
-function onKeydown(e: KeyboardEvent) {
-  if (!prefs.sends(e)) return;
-  e.preventDefault();
-  send();
-}
+const onKeydown = (e: KeyboardEvent) => prefs.onKey(e, something.value, send);
 
 defineExpose({
   focus: () => field.value?.focus(),

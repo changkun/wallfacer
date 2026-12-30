@@ -28,7 +28,7 @@ Chats belong to their workspace. They are stored under `~/.wallfacer/agent-sessi
 
 ## Writing a message
 
-**Enter** sends the message, **Shift+Enter** begins a new line. **Settings › General** changes this to **Cmd+Enter** (**Ctrl+Enter** outside macOS). An Enter that belongs to an input method, such as one for Chinese or Japanese, does not send.
+**Enter** sends the message, **Shift+Enter** begins a new line. While there is nothing to send, Enter begins a line too. **Settings › General** changes this to **Cmd+Enter** (**Ctrl+Enter** outside macOS). An Enter that belongs to an input method, such as one for Chinese or Japanese, does not send.
 
 **Auto**, beside the button that sends, uses the [default model](configuration.md#models) of **Settings › Models**; its tooltip names it. Press it to choose another model for the next messages. The button is then the logo of that one. On a phone it is there while you write.
 
