@@ -8,6 +8,7 @@ import (
 	"os/exec"
 	"path/filepath"
 	"reflect"
+	"runtime"
 	"strings"
 	"testing"
 	"time"
@@ -16,8 +17,14 @@ import (
 	"latere.ai/x/wallfacer/internal/testenv/testrepo"
 )
 
-// A name that git could read as a pattern or an option.
-const name = "-:(x) a.txt"
+// name is one that git could read as a pattern or an option.
+var name = "-:(x) a.txt"
+
+func init() {
+	if runtime.GOOS == "windows" { // where no name has a colon
+		name = "-[x] a.txt"
+	}
+}
 
 func write(t *testing.T, dir, content string) {
 	t.Helper()
