@@ -232,7 +232,7 @@ export const shipping = {
   'Another version': '其他版本',
   '{0} runs in {1} and releases {2}.': '在 {1} 中运行 {0}，发布 {2}。',
   'Older changes are not listed.': '更早的更改没有列出。',
-  'No owner answers, and the fix is urgent': '联系不到所有者，但修复很紧急',
+  'No owner answers, and the fix is urgent': '所有者没有回应，而修复很紧急',
   'Only owners can release. Your reason is recorded in the tag.': '只有所有者可以发布，你的原因会记录在标签中。',
   '{0} was not released.': '未能发布 {0}。',
   '{0} is released': '{0} 已发布',

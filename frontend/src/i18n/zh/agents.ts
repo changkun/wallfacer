@@ -118,7 +118,7 @@ export const agents = {
   'Add agent': '添加 agent',
   'All agents are in the workflow': '所有 agent 都已在工作流中',
   Working: '进行中',
-  'Checks the work': '检查结果',
+  'Checks the work': '负责检查',
   'at most {0} times': '最多 {0} 次',
   'Back to {1}, at most {0} times': '退回给“{1}”，最多 {0} 次',
   'AGENTS.md or CLAUDE.md in your folders': '文件夹中的 AGENTS.md 或 CLAUDE.md',

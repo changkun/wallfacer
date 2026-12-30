@@ -39,7 +39,7 @@ export const shell = {
   'Enter path': '输入路径',
   'Or enter a path': '或者输入路径',
   'Enter the path of a folder': '输入文件夹的路径',
-  'An agent looks through it and proposes three tasks.': 'Agent 会浏览其中的代码，并建议三个任务。',
+  'An agent looks through it and proposes three tasks.': 'Agent 会浏览其中的内容，并建议三个任务。',
   'Branch {0}': '分支 {0}',
   'Update {0}': '更新 {0}',
   Recent: '最近',
