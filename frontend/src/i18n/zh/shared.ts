@@ -337,7 +337,7 @@ export const shared = {
   '{0} “{1}”': '{0}“{1}”',
   'No specs match “{0}”.': '没有匹配“{0}”的设计文档。',
   '{0} proposals': '{0} 条建议',
-  '“{0}” will be permanently deleted.': '“{0}”将永久删除。',
+  '“{0}” will be permanently deleted.': '“{0}”将被永久删除。',
   'Save ({0})': '保存 ({0})',
 
   // Sentences

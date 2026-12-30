@@ -27,9 +27,9 @@ export const files = {
   'Delete file?': '删除文件？',
   'Delete folder?': '删除文件夹？',
   'Delete page?': '删除页面？',
-  '“{0}” will be permanently deleted, with your unsaved changes.': '“{0}”和你未保存的更改将永久删除。',
-  '“{0}” and everything in it will be permanently deleted.': '“{0}”和其中的所有内容将永久删除。',
-  '“{0}” and everything in it will be permanently deleted, with your unsaved changes.': '“{0}”、其中的所有内容和你未保存的更改将永久删除。',
+  '“{0}” will be permanently deleted, with your unsaved changes.': '“{0}”和你未保存的更改将被永久删除。',
+  '“{0}” and everything in it will be permanently deleted.': '“{0}”和其中的所有内容将被永久删除。',
+  '“{0}” and everything in it will be permanently deleted, with your unsaved changes.': '“{0}”、其中的所有内容和你未保存的更改将被永久删除。',
   'The deletion failed.': '未能删除。',
   'The page was not deleted.': '未能删除页面。',
 

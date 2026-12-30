@@ -14,12 +14,12 @@ export const whiteboard = {
   'The drawing was not deleted.': '未能删除白板。',
   'Delete drawing?': '删除白板？',
   'Clear drawing?': '清空白板？',
-  'Everything on “{0}” will be removed.': '“{0}”上的所有内容将移除。',
+  'Everything on “{0}” will be removed.': '“{0}”上的所有内容会被移除。',
   'Its file is damaged.': '它的文件已损坏。',
   'The file was not opened.': '未能打开文件。',
   '“{0}” is not an Excalidraw file.': '“{0}”不是 Excalidraw 文件。',
   'Your changes to “{0}” are in “{1}”.': '你对“{0}”的更改在“{1}”中。',
-  'Nothing drawn yet.': '还没有画任何内容。',
+  'Nothing drawn yet.': '白板上还没有内容。',
 
   // What is done with one
   'Save picture': '保存图片',

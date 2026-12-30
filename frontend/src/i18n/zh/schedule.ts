@@ -54,15 +54,15 @@ export const schedule = {
   'The event was not opened.': '未能打开日程。',
   'The note was not opened.': '未能打开笔记。',
   'This deletes all events of the series and their automations.': '这会删除整个系列的日程和它们的自动化。',
-  'This also deletes its automations.': '它的自动化也会删除。',
-  'It is also deleted from the calendar.': '日历中的日程也会删除。',
+  'This also deletes its automations.': '它的自动化也会被删除。',
+  'It is also deleted from the calendar.': '日历中的日程也会被删除。',
   'The event was not deleted.': '未能删除日程。',
 
   // What is still missing
-  'Enter a title.': '请填写标题。',
-  'Choose a time in the future.': '请选择以后的时间。',
+  'Enter a title.': '请输入标题。',
+  'Choose a time in the future.': '请选择将来的时间。',
   'The end date is before the start date.': '结束日期早于开始日期。',
-  'The end is before the start.': '结束早于开始。',
+  'The end is before the start.': '结束时间早于开始时间。',
 
   // What is done at an event
   'Apply to': '适用于',
@@ -88,7 +88,7 @@ export const schedule = {
   'On the day at 9 AM': '当天 9:00',
   'The day before at 6 PM': '前一天 18:00',
   'The day before at 9 AM': '前一天 9:00',
-  'Notifications are blocked in this browser. {0}': '这个浏览器屏蔽了通知。{0}',
+  'Notifications are blocked in this browser. {0}': '这个浏览器阻止了通知。{0}',
   'Before|event': '开始前',
   'After|event': '结束后',
   'Event|of a series': '仅这一次',

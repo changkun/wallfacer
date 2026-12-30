@@ -10,7 +10,7 @@ export const rules = {
   '{0} or {1}|names': '{0}或{1}',
   'No automation': '不使用自动化',
   'Automation may start tasks, people merge them': '自动化可以开始任务，由人合并',
-  'Only models from {0}': '只使用这些模型：{0}',
+  'Only models from {0}': '只使用这些服务商的模型：{0}',
   'other providers': '其他服务商',
   'Only owners can release': '只有所有者可以发布',
   'Commits record who approved the work': '提交中注明批准人',

@@ -73,7 +73,7 @@ export const chat = {
   'The chat was not archived.': '未能归档对话。',
   'The chat was not restored.': '未能恢复对话。',
   'Clear chat?': '清除对话？',
-  'All messages in “{0}” will be permanently deleted, and the agent loses their context.': '“{0}”中的所有消息将永久删除，agent 也不再记得其中的内容。',
+  'All messages in “{0}” will be permanently deleted, and the agent loses their context.': '“{0}”中的所有消息将被永久删除，agent 也不再记得其中的内容。',
   'The chat was not cleared.': '未能清除对话。',
   'Delete chat?': '删除对话？',
   'Delete “{0}”': '删除“{0}”',

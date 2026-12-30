@@ -3,7 +3,7 @@ export const production = {
   '{0} older': '更早的 {0} 个',
   'Older error': '更早的错误',
   'Open error': '打开错误',
-  'Ignore until it happens in a newer release': '忽略它，直到在更新的版本中再次出现',
+  'Ignore until it happens in a newer release': '忽略，直到在更新的版本中再次出现',
   'The error was not ignored.': '未能忽略这个错误。',
 
   // How often and since when

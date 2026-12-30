@@ -12,7 +12,7 @@ export const analytics = {
   'Daily cost': '每日费用',
   'Daily cost, last 30 days': '最近 30 天的每日费用',
   'Nothing was spent on these days.': '这些天没有费用。',
-  '{0} days per bar': '每条为 {0} 天',
+  '{0} days per bar': '每根柱代表 {0} 天',
   '{0}. Use the arrow keys to move.': '{0}。用方向键移动。',
   'Chats, notes, and tasks without changes': '对话、笔记和没有更改的任务',
 

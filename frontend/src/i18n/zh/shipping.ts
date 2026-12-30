@@ -45,7 +45,7 @@ export const shipping = {
   'The connection to GitHub has expired. Connect again to see checks and pull requests.': 'GitHub 连接已过期。重新连接后，可以看到检查和 pull request。',
   'The connection to GitHub has no access to this repository.': 'GitHub 连接没有访问这个仓库的权限。',
   'GitHub rate limit reached. Showing the last known state.': '对 GitHub 的请求太多，显示的是上次的状态。',
-  'GitHub is unreachable. Showing the last known state.': '连不上 GitHub，显示的是上次的状态。',
+  'GitHub is unreachable. Showing the last known state.': '无法连接 GitHub，显示的是上次的状态。',
   'The repository could not be read.': '无法读取仓库。',
 
   // What a row opens
@@ -232,7 +232,7 @@ export const shipping = {
   'Another version': '其他版本',
   '{0} runs in {1} and releases {2}.': '在 {1} 中运行 {0}，发布 {2}。',
   'Older changes are not listed.': '更早的更改没有列出。',
-  'No owner answers, and the fix is urgent': '所有者没有响应，而修复很急',
+  'No owner answers, and the fix is urgent': '联系不到所有者，但修复很紧急',
   'Only owners can release. Your reason is recorded in the tag.': '只有所有者可以发布，你的原因会记录在标签中。',
   '{0} was not released.': '未能发布 {0}。',
   '{0} is released': '{0} 已发布',

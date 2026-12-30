@@ -4,7 +4,7 @@ export const steps = {
   'Starting the agent': '正在启动 agent',
   Thinking: '正在思考',
   Finishing: '正在收尾',
-  '{0} agents at work': '{0} 个 agent 在工作',
+  '{0} agents at work': '{0} 个 agent 正在工作',
   'Using {0}': '正在使用 {0}',
   'Reading {0}': '正在读取 {0}',
   'Writing {0}': '正在写入 {0}',

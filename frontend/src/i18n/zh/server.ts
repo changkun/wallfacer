@@ -51,7 +51,7 @@ export const server = {
 
   // An organization and its members
   'No organization yet': '还没有组织',
-  'Create one, or ask a teammate for an invitation link.': '新建一个，或者向同事要邀请链接。',
+  'Create one, or ask a teammate for an invitation link.': '新建一个，或者向同事索取邀请链接。',
   'New organization': '新建组织',
   'New organization…': '新建组织…',
   'The organization was not created.': '未能新建组织。',

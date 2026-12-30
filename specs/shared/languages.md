@@ -158,28 +158,29 @@ nothing that a reader needs can be lost.
 | assignee | 负责人 | nobody, unassigned | 未指派 |
 | automation | 自动化 | notes | 笔记 |
 | backlog | 待办 | organization | 组织 |
-| blocked by, blocks | 依赖, 被依赖 | phone | 手机 |
-| board | 看板 | plan | 规划 |
-| branch | 分支 | post (a comment, a reply) | 发表 |
-| break down | 拆分 | preview | 预览 |
-| budget | 预算 | production | 线上 |
-| bug | 缺陷 | project | 项目 |
-| cancelled | 已取消 | pull request | pull request |
-| chat | 对话 | rebase | 变基 |
-| code (to enter) | 验证码 | release | 发布, a version 版本 |
-| comment | 评论 | review, reviewer | 评审, 评审者 |
-| commit | 提交 | routine | 定期任务 |
-| conflict | 冲突 | schedule, event | 日程 |
-| copy, duplicate | 复制, 创建副本 | search | 搜索 |
-| cost | 费用 | set up, setup | 配置 |
-| dependency | 依赖 | settings | 设置 |
-| device | 设备 | shipping | 交付 |
-| dictate | 听写 | sign in, sign out | 登录, 退出登录 |
-| dispatch | 派发 | spec | 设计文档 |
-| docs | 文档 | start | 开始 |
-| done | 已完成 | sync | 同步 |
-| error | 错误 | task | 任务 |
-| failed | 失败 | terminal | 终端 |
+| blocked (by the browser) | 阻止 | phone | 手机 |
+| blocked by, blocks | 依赖, 被依赖 | plan | 规划 |
+| board | 看板 | post (a comment, a reply) | 发表 |
+| branch | 分支 | preview | 预览 |
+| break down | 拆分 | production | 线上 |
+| budget | 预算 | project | 项目 |
+| bug | 缺陷 | pull request | pull request |
+| cancelled | 已取消 | rebase | 变基 |
+| chat | 对话 | release | 发布, a version 版本 |
+| code (to enter) | 验证码 | review, reviewer | 评审, 评审者 |
+| comment | 评论 | routine | 定期任务 |
+| commit | 提交 | schedule, event | 日程 |
+| conflict | 冲突 | search | 搜索 |
+| copy, duplicate | 复制, 创建副本 | set up, setup | 配置 |
+| cost | 费用 | settings | 设置 |
+| dependency | 依赖 | shipping | 交付 |
+| device | 设备 | sign in, sign out | 登录, 退出登录 |
+| dictate | 听写 | spec | 设计文档 |
+| dispatch | 派发 | start | 开始 |
+| docs | 文档 | sync | 同步 |
+| done | 已完成 | task | 任务 |
+| error | 错误 | terminal | 终端 |
+| failed | 失败 | token (for access) | 访问令牌, of a model token |
 | files | 文件 | transcription | 转写 |
 | fix | 修复 | usage | 用量 |
 | hook | 钩子 | waiting (for the person) | 等你处理 |

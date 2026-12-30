@@ -24,7 +24,7 @@ export const team = {
   'They can then rename and delete it, and you no longer can.': '之后只有对方可以重命名和删除看板。',
   Transfer: '转让',
   'Delete…': '删除…',
-  'The board, its unassigned tasks and all messages are deleted for everyone. Assigned tasks stay on the computer of their assignee.': '看板、未指派的任务和所有消息会对所有人删除。已指派的任务仍保留在负责人的电脑上。',
+  'The board, its unassigned tasks and all messages are deleted for everyone. Assigned tasks stay on the computer of their assignee.': '看板、未指派的任务和所有消息会为所有人删除。已指派的任务仍保留在负责人的电脑上。',
   'The board was not deleted.': '未能删除看板。',
 
   // Sharing one
@@ -98,8 +98,8 @@ export const team = {
   'Take over': '接手',
   'Take over from {0}?': '从 {0} 接手？',
   '“{0}” is assigned to you, and you start from the beginning. The agent of {1} stops. {2} keeps the work so far.': '“{0}”会指派给你，并从头开始。{1} 的 agent 会停止，已有的工作留在 {2} 那里。',
-  'For everyone': '对所有人',
-  '“{0}” and its messages are deleted for everyone.': '“{0}”和它的消息会对所有人删除。',
+  'For everyone': '为所有人删除',
+  '“{0}” and its messages are deleted for everyone.': '“{0}”和它的消息会为所有人删除。',
 
   // What others have done with a task that is here
   '{0} took over this task.': '{0} 接手了这个任务。',
