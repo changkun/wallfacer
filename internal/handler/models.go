@@ -21,8 +21,7 @@ import (
 )
 
 // accountModels is an account whose models can be chosen, and what stands in the way when
-// they cannot be used yet. The console shows accounts and models. It names a program only to
-// say how it is installed.
+// they cannot be used yet.
 //
 //ts:export AccountModels
 type accountModels struct {
@@ -38,9 +37,31 @@ type accountModels struct {
 	Models  []harness.Model      `json:"models"`          // none for an address of the person's own, which has others
 	// Harnesses are those that tasks and files of agents can name for it.
 	Harnesses []harness.ID `json:"harnesses"`
+	// Programs run its models in a chat and for a task. The first one that is ready does.
+	Programs []accountProgram `json:"programs"`
 	// Reads says that its agents keep the tools that read when they are given none, as for the
 	// write-up of a note.
 	Reads bool `json:"reads,omitzero"`
+}
+
+// accountProgram is a program that runs the models of an account.
+//
+//ts:export AccountProgram
+type accountProgram struct {
+	ID    harness.ID `json:"id"` // names it in a choice, see [harness.AccountOf]
+	Name  string     `json:"name"`
+	Ready bool       `json:"ready"`          // with this account
+	Reads bool       `json:"reads,omitzero"` // as that of the account, for whoever has chosen this program
+}
+
+// programsOf returns those of an account in the order in which one is taken.
+func programsOf(computer harness.Computer, a account.ID) []accountProgram {
+	var all []accountProgram
+	for _, c := range computer.Candidates(a, harness.Need{Works: true, Turns: true}) {
+		h, _ := harness.Lookup(c.Harness)
+		all = append(all, accountProgram{ID: c.Harness, Name: h.Program().Name, Ready: c.Missing == nil, Reads: !h.Can().Toolless})
+	}
+	return all
 }
 
 // programToGet is a program that is not on this computer. One that is not where a setting says
@@ -60,7 +81,7 @@ func accountsOf(computer harness.Computer) []accountModels {
 		account := harness.Choice{Model: string(p.Account)}
 		a := accountModels{
 			Account: p.Account, Label: p.Label, Ready: true, Harnesses: p.Harnesses(),
-			Model: computer.Models[p.Account], Models: p.Models,
+			Model: computer.Models[p.Account], Models: p.Models, Programs: programsOf(computer, p.Account),
 		}
 		if computer.Elsewhere[p.Account] {
 			a.Models = nil
@@ -135,7 +156,7 @@ func (h *Handler) TestAccount(w http.ResponseWriter, r *http.Request) {
 	if !ok {
 		return
 	}
-	if !isAccount(req.Account) {
+	if !req.Account.IsKnown() {
 		fail(w, r, failAccountUnknown, nil)
 		return
 	}
@@ -182,11 +203,6 @@ func (h *Handler) TestAccount(w http.ResponseWriter, r *http.Request) {
 		h.keepCheck(req.Account, tested, resp)
 	}
 	reply.JSON(w, http.StatusOK, resp)
-}
-
-func isAccount(a account.ID) bool {
-	_, model, known := harness.AccountOf(string(a))
-	return known && model == ""
 }
 
 // settingsWith returns a copy of the settings with what a test was sent. The caller removes it.

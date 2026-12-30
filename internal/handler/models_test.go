@@ -9,6 +9,7 @@ import (
 	"fmt"
 	"net/http"
 	"os"
+	"slices"
 	"strings"
 	"testing"
 
@@ -26,8 +27,14 @@ type shownAccount struct {
 	Model     string
 	Models    []harness.Model
 	Harnesses []string
+	Programs  []shownProgram
 	Reads     bool
 	Checked   *check
+}
+
+type shownProgram struct {
+	ID, Name     string
+	Ready, Reads bool
 }
 
 // accounts returns what the server says about each account, and the default model.
@@ -76,6 +83,28 @@ func TestModels_WhatCanBeChosen(t *testing.T) {
 	a.r.On.Keys = map[account.ID]bool{account.OpenAI: true}
 	if got, _ := a.accounts(t); !got["openai"].Ready || !got["openai"].Reads {
 		t.Errorf("openai = %+v, want it ready, with agents that can always read", got["openai"])
+	}
+}
+
+// The console names the programs that run the models of an account, the one that does first.
+func TestModels_WhichProgramsRunThem(t *testing.T) {
+	t.Parallel()
+	a := newAPI(t)
+	a.r.On = harness.Computer{
+		Binaries: runnertest.Programs(harness.Codex, harness.OpenCode, harness.Pi),
+		Keys:     map[account.ID]bool{account.Claude: true},
+	}
+	a.r.On.Binaries[harness.Claude], a.r.On.Binaries[harness.Cursor] = "/nowhere/claude", "/nowhere/agent"
+	got, _ := a.accounts(t)
+	for of, want := range map[string][]shownProgram{
+		"claude": {{"claude", "Claude Code", false, false}, {"pi", "Pi", true, false}},
+		"openai": {{"codex", "Codex", false, true}, {"pi", "Pi", false, false}}, // both without a key
+		"cursor": {{"cursor", "Cursor CLI", false, true}},
+		"others": {{"opencode", "OpenCode", true, true}, {"pi", "Pi", true, false}},
+	} {
+		if !slices.Equal(got[of].Programs, want) {
+			t.Errorf("%s is run by %+v, want %+v", of, got[of].Programs, want)
+		}
 	}
 }
 
@@ -156,6 +185,7 @@ func TestAccount_AsksTheAgent(t *testing.T) {
 		`{"account":"claude","minutes":0}`: `"field":"minutes"`,
 		`{"account":"llama"}`:              `"settings_account_unknown"`,
 		`{"account":"gpt-5"}`:              `"settings_account_unknown"`,
+		`{"account":"pi:"}`:                `"settings_account_unknown"`,
 		`{"api_key":"x"}`:                  `"settings_account_unknown"`,
 	} {
 		wantReply(t, a.do(http.MethodPost, "/api/env/test", body), http.StatusUnprocessableEntity, want)

@@ -790,6 +790,28 @@ func TestAgentTurn_Model(t *testing.T) {
 	}
 }
 
+// TestAgentTurn_AChosenProgram has a program answer that was chosen, although one is there that
+// comes before it. The next message goes on with its session.
+func TestAgentTurn_AChosenProgram(t *testing.T) {
+	t.Parallel()
+	printed, err := os.ReadFile(filepath.Join("..", "harness", "testdata", "pi", "headless-run.ndjson"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	f := newTurnFixture(t, []string{t.TempDir()}, scriptedTurn{stdout: string(printed)}, scriptedTurn{stdout: string(printed)})
+	f.runner.On.Binaries = runnertest.Programs(harness.Claude, harness.OpenCode, harness.Pi)
+	for i, chosen := range []string{"pi:openrouter/kimi-k3", "pi:"} {
+		f.sendAccepted(t, map[string]any{"message": "what is here?", "model": chosen})
+		asked := f.agent.launches()[i]
+		if _, model, _ := strings.Cut(chosen, ":"); asked.Harness != harness.Pi || asked.Model != model {
+			t.Errorf("%q ran on %s with %q", chosen, asked.Harness, asked.Model)
+		}
+		if goesOn := asked.SessionID != ""; goesOn != (i > 0) {
+			t.Errorf("message %d has the session %q", i, asked.SessionID)
+		}
+	}
+}
+
 // TestAgentTurn_EveryProgram has each program answer, with a recording of what it prints. The
 // chat then knows the answer, what the agent did, the session to go on with and what it has
 // used.
@@ -1389,6 +1411,7 @@ func TestAgentTurn_RefusedMessages(t *testing.T) {
 	t.Parallel()
 	f := newTurnFixture(t, []string{t.TempDir()})
 	delete(f.runner.On.Binaries, harness.Cursor)
+	f.runner.On.Binaries[harness.Pi] = "/nowhere/pi"
 	cases := []struct {
 		name, body string
 		code       int
@@ -1397,6 +1420,7 @@ func TestAgentTurn_RefusedMessages(t *testing.T) {
 		{"the body is not JSON", "{", http.StatusBadRequest, "invalid_body"},
 		{"the task id is not a UUID", `{"message":"hi","focused_task":"7"}`, http.StatusBadRequest, "invalid_id"},
 		{"nothing here runs the model", `{"message":"hi","model":"cursor"}`, http.StatusBadRequest, "chat_model_unusable"},
+		{"the program that was chosen is missing", `{"message":"hi","model":"pi:groq/kimi-k2"}`, http.StatusBadRequest, "chat_model_unusable"},
 		{"the command lacks its title", `{"message":"/create"}`, http.StatusBadRequest, "chat_spec_without_title"},
 		{"the thread does not exist", `{"message":"hi","thread":"nope"}`, http.StatusNotFound, "chat_not_found"},
 	}

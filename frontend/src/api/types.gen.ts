@@ -30,8 +30,7 @@ export interface Account {
 
 /**
  * accountModels is an account whose models can be chosen, and what stands in the way when
- * they cannot be used yet. The console shows accounts and models. It names a program only to
- * say how it is installed.
+ * they cannot be used yet.
  */
 export interface AccountModels {
   account: ModelAccount;
@@ -52,6 +51,8 @@ export interface AccountModels {
   models: ModelChoice[];
   /** Harnesses are those that tasks and files of agents can name for it. */
   harnesses: HarnessID[];
+  /** Programs run its models in a chat and for a task. The first one that is ready does. */
+  programs: AccountProgram[];
   /**
    * Reads says that its agents keep the tools that read when they are given none, as for the
    * write-up of a note.
@@ -65,6 +66,17 @@ export interface AccountOrganization {
   name: string;
   slug?: string;
   owner: boolean;
+}
+
+/** accountProgram is a program that runs the models of an account. */
+export interface AccountProgram {
+  /** names it in a choice, see [harness.AccountOf] */
+  id: HarnessID;
+  name: string;
+  /** with this account */
+  ready: boolean;
+  /** as that of the account, for whoever has chosen this program */
+  reads?: boolean;
 }
 
 /**
