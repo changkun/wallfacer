@@ -6,6 +6,7 @@
 // then it is Save. At the foot of a phone only Save is there while somebody writes.
 import { computed, ref } from 'vue';
 import { useRouter } from 'vue-router';
+import { t } from '../i18n';
 import { keptDrafts } from '../lib/drafts';
 import { noteLink } from '../lib/links';
 import { inProject, useProjectsStore } from '../projects/projects';
@@ -35,7 +36,7 @@ const saving = useAction(async () => {
   await make();
   text.value = '';
   emit('saved');
-}, { failed: 'The note was not saved.', inline: true });
+}, { failed: t('The note was not saved.'), inline: true });
 function begun(note: Note) {
   text.value = '';
   void router.push(noteLink(note.id));
@@ -61,7 +62,7 @@ function onKeydown(e: KeyboardEvent) {
         <template #default="{ resting }">
           <button v-if="!there && !isWritten" type="button" class="btn quiet" title="Create a note from a transcript" @click="emit('transcript')"><AppIcon name="file" :size="14" /> Transcript</button>
           <span v-if="!there || resting" class="new-note__record"><RecordButton :look="there ? 'icon' : isWritten ? 'quiet' : 'main'" :make="make" @begun="begun" /></span>
-          <SendButton v-if="isWritten" label="Save" :title="`Save (${hint('submit')})`" :busy="saving.busy()" @click="saving.run()" />
+          <SendButton v-if="isWritten" label="Save" :title="t('Save ({0})', hint('submit'))" :busy="saving.busy()" @click="saving.run()" />
         </template>
       </MarkdownField>
     </section>

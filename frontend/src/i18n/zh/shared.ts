@@ -140,6 +140,17 @@ export const shared = {
   'New note': '新笔记',
   Work: '工作',
   Routine: '定期任务',
+  Page: '页面',
+  Folders: '文件夹',
+  Source: '源码',
+  Step: '步骤',
+  Calendar: '日历',
+  Server: '服务器',
+  Browser: '浏览器',
+  Key: '密钥',
+  Storage: '存储',
+  Branch: '分支',
+  Team: '团队',
 
   // States and choices
   All: '全部',
@@ -215,6 +226,19 @@ export const shared = {
   'Other…': '其他…',
   Dispatch: '派发',
   'Break down': '拆分',
+  Share: '共享',
+  Create: '新建',
+  You: '你',
+  to: '到',
+  On: '开启',
+  Message: '消息',
+  Drawing: '白板',
+  Picture: '图片',
+  Find: '查找',
+  Document: '文档',
+  Goal: '目标',
+  Library: '资料库',
+  Card: '卡片',
 
   // What a button does
   Actions: '操作',
@@ -297,6 +321,8 @@ export const shared = {
   'Sign in': '登录',
   'Other…': '其他…',
   'Set up…': '配置…',
+  Download: '下载',
+  'Comment on this line': '评论这一行',
 
   // With values
   '{0} earlier': '更早的 {0} 条',
@@ -348,6 +374,12 @@ export const shared = {
   '“{0}” was archived.': '“{0}”已归档。',
   '{0} “{1}”': '{0}“{1}”',
   'No specs match “{0}”.': '没有符合“{0}”的设计文档。',
+  'Pull request #{0}': 'Pull request #{0}',
+  '{0} proposals': '{0} 条建议',
+  '“{0}” will be permanently deleted.': '“{0}”将永久删除。',
+  '{0}, {1}': '{0} {1}',
+  'Save ({0})': '保存 ({0})',
+  '{0} comments': '{0} 条评论',
 
   // Sentences
   'The name was not changed.': '未能更改名称。',
@@ -379,4 +411,5 @@ export const shared = {
   'No notes yet': '还没有笔记',
   'The project was not changed.': '未能更改项目。',
   'The folder was not saved.': '未能保存文件夹。',
+  'The task was not created.': '未能新建任务。',
 };

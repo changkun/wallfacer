@@ -7,5 +7,5 @@ defineProps<{ kind: Proposal['kind'] }>();
 </script>
 
 <template>
-  <button type="button" class="btn quiet" :aria-label="`Create ${kind}`" :title="`Create ${kind}`"><AppIcon name="add" :size="13" /> {{ kind === 'spec' ? 'Spec' : 'Task' }}</button>
+  <button type="button" class="btn quiet" :aria-label="kind === 'spec' ? t('Create spec') : t('Create task')" :title="kind === 'spec' ? t('Create spec') : t('Create task')"><AppIcon name="add" :size="13" /> {{ kind === 'spec' ? t('Spec') : t('Task') }}</button>
 </template>

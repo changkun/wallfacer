@@ -36,7 +36,7 @@ const record = ref<HTMLElement | null>(null);
     </p>
     <p v-if="error" class="ask__error" role="alert">{{ error }}</p>
     <template #foot>
-      <button ref="record" type="button" class="btn" :disabled="busy" @click="emit('record', call)">{{ busy ? 'Starting…' : 'Start' }}</button>
+      <button ref="record" type="button" class="btn" :disabled="busy" @click="emit('record', call)">{{ busy ? t('Starting…') : t('Start') }}</button>
     </template>
   </AppDialog>
 </template>

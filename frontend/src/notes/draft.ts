@@ -9,8 +9,8 @@ export const aboutNote = ({ id, name }: Pick<Note, 'id' | 'name'>) => `About the
 export function useDraft() {
   const { begin } = useChatWindowStore();
   return {
-    discuss: (note: Note, p: Proposal) => begin({ text: `About “${p.title}” from the note “${note.name}” (${note.id}):\n\n${p.prompt}` }),
+    discuss: (note: Note, p: Proposal) => begin({ text: [`About “${p.title}” from the note “${note.name}” (${note.id}):`, p.prompt].join('\n\n') }),
     // The note is not named: a spec is a file of a repository, which others may read.
-    askForSpec: (p: Proposal) => begin({ text: `Write a spec with the title “${p.title}”.\n\n${p.prompt}` }),
+    askForSpec: (p: Proposal) => begin({ text: [`Write a spec with the title “${p.title}”.`, p.prompt].join('\n\n') }),
   };
 }

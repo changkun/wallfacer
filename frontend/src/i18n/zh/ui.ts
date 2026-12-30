@@ -69,7 +69,6 @@ export const ui = {
   'Show formatting': '显示格式',
   Everywhere: '所有页面',
   'Search|place': '搜索中',
-  Card: '卡片',
   'Writing|place': '写作时',
   'Next card': '下一张卡片',
   'Move up': '上移',

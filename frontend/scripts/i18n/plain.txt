@@ -16,6 +16,10 @@ board/columns.ts: waiting
 chat/prefs.ts: Enter
 chat/subject.ts: notes
 chat/talks.ts: task:…
+files/fileTree.ts: empty
+files/fileTree.ts: failed
+files/fileTree.ts: loading
+files/markdownPage.ts: http://files/…
 lib/format.ts: B
 lib/format.ts: M
 lib/labels.ts: Enterprise
@@ -37,6 +41,11 @@ settings/accountFields.ts: https://api.latere.ai/v1/models
 settings/accountFields.ts: https://api.openai.com/v1
 settings/speechLanguages.ts: af am ar as az ba be bg bn bo br bs ca cs cy da de el en es et eu fa fi fo fr gl gu ha he hi hr ht hu hy id is it ja jw ka kk km kn ko la lb ln lo
 settings/speechLanguages.ts: lt lv mg mi mk ml mn mr ms mt my ne nl nn no oc pa pl ps pt ro ru sa sd si sk sl sn so sq sr su sv sw ta te tg th tk tl tr tt uk ur uz vi yi yo yue zh
+notes/OpenNote.vue: To do
+notes/RecordButton.vue: btn quiet
+notes/draft.ts: About the note “…” (…).
+notes/draft.ts: About “…” from the note “…” (…):
+notes/draft.ts: Write a spec with the title “…”.
 plan/map/GraphCanvas.vue: Arrow
 plan/map/GraphCanvas.vue: M… …C… … … … … …
 projects/projects.ts: General
@@ -121,3 +130,21 @@ ui/shortcuts.ts: Enter
 ui/shortcuts.ts: Esc
 ui/shortcuts.ts: Shift
 ui/shortcuts.ts: Tab
+whiteboard/DrawingBar.vue: … selection
+whiteboard/outline.ts: Arrows
+whiteboard/outline.ts: Frames
+whiteboard/outline.ts: What is written in it
+whiteboard/outline.ts: a shape without a name
+whiteboard/outline.ts: group …
+whiteboard/requests.ts: Change
+whiteboard/requests.ts: Draw this in
+whiteboard/requests.ts: Propose tasks to build
+whiteboard/requests.ts: Selected shapes of …
+whiteboard/requests.ts: Write a spec for
+whiteboard/requests.ts: the selected shapes of
+whiteboard/requests.ts: what is in
+whiteboard/requests.ts: … the drawing “…”: …
+whiteboard/requests.ts: … … the drawing “…”. 
+whiteboard/symbols.ts: A
+whiteboard/symbols.ts: B
+whiteboard/symbols.ts: C

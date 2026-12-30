@@ -1,4 +1,5 @@
 // What the pages of the notes say about the values of the server.
+import { t } from '../i18n';
 import type { Way } from '../shipping/way';
 import type { Proposal } from './server';
 
@@ -10,8 +11,8 @@ export function farOf(ways: Way[]): string {
   return [...new Set(ways.map(({ stages, branch, pull }) => {
     const done = (name: string) => stages.find((s) => s.name === name && s.state === 'done');
     const released = done('released');
-    if (released) return released.of ? `Released in ${released.of}` : 'Released';
-    if (done('branch')) return `On ${branch}`;
-    return pull ? `Pull request #${pull.number}` : '';
-  }).filter(Boolean))].join(', ');
+    if (released) return released.of ? t('Released in {0}', released.of) : t('Released');
+    if (done('branch')) return t('On {0}', branch);
+    return pull ? t('Pull request #{0}', pull.number) : '';
+  }).filter(Boolean))].join(t(', '));
 }

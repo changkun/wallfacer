@@ -1,6 +1,7 @@
 // The task or the spec that something to do became, and how far that is.
 import { computed, watch } from 'vue';
 import type { TaskShipping } from '../api/types.gen';
+import { t } from '../i18n';
 import { TASK_STATUS, type Glyph } from '../lib/labels';
 import { specLink, taskLink } from '../lib/links';
 import { statusOf } from '../plan/specStatus';
@@ -49,7 +50,7 @@ export function useMade(of: () => Proposal) {
     if (!id || isOpen(of(), () => task.value === null)) return null;
     const state = task.value && TASK_STATUS[task.value.status];
     const shipped = farOf(shipping.data.value?.ways ?? []);
-    const far = shipping.error.value ? 'The status could not be loaded.' : shipped && task.value?.status === 'done' ? shipped : [state?.label, shipped].filter(Boolean).join(', ');
+    const far = shipping.error.value ? t('The status could not be loaded.') : shipped && task.value?.status === 'done' ? shipped : [state?.label, shipped].filter(Boolean).join(t(', ', { as: 'between facts' }));
     return { to: taskLink(id), name: task.value ? taskName(task.value) : title, glyph: state?.glyph, far };
   });
   return made;

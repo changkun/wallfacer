@@ -3,6 +3,7 @@
 // it makes one, which goes again when the recording does not begin. While something is recorded
 // the bar has the recording, and nothing else can be.
 import { computed, ref } from 'vue';
+import { t } from '../i18n';
 import { useRecorder } from '../recording/recorder';
 import { canRecord, canShareSound } from '../recording/sound';
 import { here, useOpenWorkspaceStore } from '../stores/openWorkspace';
@@ -37,7 +38,7 @@ const beginning = useAction(async (call: boolean) => {
   }
   asking.value = false;
   emit('begun', note);
-}, { failed: 'The recording did not start.', inline: true });
+}, { failed: t('The recording did not start.'), inline: true });
 
 async function press() {
   // Without anything to choose or to agree to, the press is enough.

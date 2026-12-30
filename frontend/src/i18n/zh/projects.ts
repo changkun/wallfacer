@@ -20,13 +20,11 @@ export const projects = {
 
   // Its name, goal and lead
   'Edit project': '编辑项目',
-  Goal: '目标',
   'Shared with agents': 'Agent 也会读到',
   'Export the week as CSV and PDF': '把一周的数据导出为 CSV 和 PDF',
   'No goal set.': '还没有设定目标。',
   Lead: '负责人',
   'Lead: {0}': '负责人：{0}',
-  Create: '新建',
   'The project was not saved.': '未能保存项目。',
 
   // Its work
@@ -44,7 +42,6 @@ export const projects = {
 
   // Its plan and its notes
   'Plan actions': '规划操作',
-  '{0} proposals': '{0} 条建议',
   'Filter chat': '筛选对话',
   'Filter work': '筛选任务',
   'Filter plan': '筛选设计文档',

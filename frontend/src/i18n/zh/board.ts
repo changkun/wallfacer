@@ -11,7 +11,6 @@ export const board = {
   Manual: '手动',
   'Week|last': '最近一周',
   'None|shown': '不显示',
-  You: '你',
   Someone: '其他人',
   Nobody: '无人负责',
   'No model': '无模型',

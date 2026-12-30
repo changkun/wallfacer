@@ -41,7 +41,6 @@ export const shell = {
   'Enter the path of a folder': '输入文件夹的路径',
   'An agent looks through it and proposes three tasks.': 'Agent 会看一遍代码，提出三个任务。',
   'Branch {0}': '分支 {0}',
-  Library: '资料库',
   'Update {0}': '更新 {0}',
   Recent: '最近',
   'The workspace was not opened.': '未能打开工作区。',

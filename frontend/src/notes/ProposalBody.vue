@@ -3,6 +3,7 @@
 // told, the sentence it is from, and what else can be done with it.
 import { computed } from 'vue';
 import { RouterLink } from 'vue-router';
+import { t } from '../i18n';
 import { specLink, taskLink } from '../lib/links';
 import { useOpenWorkspaceStore } from '../stores/openWorkspace';
 import { useTaskStore } from '../stores/tasks';
@@ -20,9 +21,9 @@ const workspace = useOpenWorkspaceStore();
 const same = computed(() => {
   const of = props.proposal.same;
   if (!of) return null;
-  if (of.kind === 'spec') return { what: 'spec', name: of.title || of.id, to: specLink(of.id, of.folder) };
+  if (of.kind === 'spec') return { what: t('spec'), name: of.title || of.id, to: specLink(of.id, of.folder) };
   const task = tasks.find(of.id);
-  return { what: 'task', name: task ? taskName(task) : '', to: task ? taskLink(task.id) : null };
+  return { what: t('task'), name: task ? taskName(task) : '', to: task ? taskLink(task.id) : null };
 });
 const other = computed(() => (props.proposal.kind === 'spec' ? 'task' as const : 'spec' as const));
 </script>
@@ -33,9 +34,8 @@ const other = computed(() => (props.proposal.kind === 'spec' ? 'task' as const :
     <blockquote v-if="proposal.source">“{{ proposal.source }}”</blockquote>
     <p v-if="!proposal.found" class="proposal__doubt"><AppIcon name="alert" :size="12" /> Quote not found in the note</p>
     <p v-if="proposal.task">Its task was deleted or is not visible to you.</p>
-    <p v-if="same">
-      A similar {{ same.what }} exists<template v-if="same.to">: <RouterLink class="link" :to="same.to">{{ same.name }}</RouterLink></template>
-    </p>
+    <p v-if="same?.to">A similar {{ same.what }} exists: <RouterLink class="link" :to="same.to">{{ same.name }}</RouterLink></p>
+    <p v-else-if="same">A similar {{ same.what }} exists</p>
     <p v-if="workspace.state?.automation.autoimplement && proposal.kind === 'task'">The task may start automatically</p>
     <div class="proposal__actions">
       <button type="button" class="btn quiet at-edge" @click="$emit('discuss')">Discuss</button>

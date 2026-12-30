@@ -1,5 +1,6 @@
 <script setup lang="ts">
 // The sound of a note, for as long as it is kept.
+import { t } from '../i18n';
 import { dateTime, playTime } from '../lib/format';
 import { useNow } from '../lib/useNow';
 import { useAction } from '../ui/action';
@@ -11,10 +12,10 @@ const emit = defineEmits<{ change: [Note] }>();
 const now = useNow();
 const dialog = useDialogStore();
 
-const deleting = useAction(async () => emit('change', await deleteSound(props.note.id)), { failed: 'The recording was not deleted.' });
+const deleting = useAction(async () => emit('change', await deleteSound(props.note.id)), { failed: t('The recording was not deleted.') });
 async function remove() {
   const sure = await dialog.confirm({
-    title: 'Delete recording?', message: 'It will be permanently deleted. The transcript is kept.', confirmLabel: 'Delete', danger: true,
+    title: t('Delete recording?'), message: t('It will be permanently deleted. The transcript is kept.'), confirmLabel: t('Delete'), danger: true,
   });
   if (sure) void deleting.run();
 }
@@ -23,7 +24,7 @@ async function remove() {
 <template>
   <section class="sound" aria-label="Recording">
     <audio :key="note.sound!.since" class="sound__player" controls preload="none" :src="soundOf(note)" />
-    <p class="sound__until">{{ playTime(note.sound!.seconds ?? 0) }}{{ note.sound!.until ? ` · deleted on ${dateTime(note.sound!.until, now)}` : '' }}</p>
+    <p class="sound__until">{{ playTime(note.sound!.seconds ?? 0) }}{{ note.sound!.until ? ` · ${t('deleted on {0}', dateTime(note.sound!.until, now))}` : '' }}</p>
     <button type="button" class="btn quiet danger at-end" :disabled="deleting.busy()" @click="remove">Delete</button>
   </section>
 </template>

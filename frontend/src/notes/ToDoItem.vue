@@ -4,6 +4,7 @@
 // of that and leads to it.
 import { computed, ref } from 'vue';
 import { RouterLink } from 'vue-router';
+import { t } from '../i18n';
 import { useAction } from '../ui/action';
 import AppIcon from '../ui/AppIcon.vue';
 import StateGlyph from '../ui/StateGlyph.vue';
@@ -19,9 +20,9 @@ const draft = useDraft();
 const made = useMade(() => props.proposal);
 const open = ref(false);
 
-const making = useAction(async () => emit('change', await makeTask(props.note.id, props.proposal.id)), { failed: 'The task was not created.' });
+const making = useAction(async () => emit('change', await makeTask(props.note.id, props.proposal.id)), { failed: t('The task was not created.') });
 const dismissing = useAction(async (to: boolean) => emit('change', await dismiss(props.note.id, props.proposal.id, to)), {
-  failed: (to) => (to ? 'The proposal was not dismissed.' : 'The proposal was not restored.'),
+  failed: (to) => (to ? t('The proposal was not dismissed.') : t('The proposal was not restored.')),
 });
 const busy = computed(() => making.busy() || dismissing.busy());
 const create = (kind: 'task' | 'spec') => (kind === 'spec' ? draft.askForSpec(props.proposal) : void making.run());

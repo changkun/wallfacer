@@ -5,6 +5,8 @@
 import { computed, nextTick, onScopeDispose, toRef } from 'vue';
 import { useRouter } from 'vue-router';
 import { useSubject } from '../chat/subject';
+import { t } from '../i18n';
+import { sentences } from '../lib/format';
 import { ANSWER_PROBLEM } from '../lib/labels';
 import { here } from '../stores/openWorkspace';
 import { useAction } from '../ui/action';
@@ -43,13 +45,13 @@ useSubject(() => {
 const copy = computed(() => isCopy(props.note));
 const saved = computed(() => {
   if (error.value || other.value) return '';
-  if (typed.changed.value) return 'Saving…';
-  return props.note.shared && !props.note.sent ? 'Saved locally' : '';
+  if (typed.changed.value) return t('Saving…');
+  return props.note.shared && !props.note.sent ? t('Saved locally') : '';
 });
 // What nobody has put anything into is not kept. The next page waits for that, since it may
 // be the list.
 const within = here(); // Another workspace may be open when it is left.
-const leaving = useAction(() => deleteIfEmpty(within, props.note.id), { failed: 'The empty note was not deleted.' });
+const leaving = useAction(() => deleteIfEmpty(within, props.note.id), { failed: t('The empty note was not deleted.') });
 const stop = useRouter().beforeEach(async (to, from) => {
   if (to.path === from.path) return;
   await nextTick(); // What was typed last has been saved before this, and is in the note then.
@@ -58,17 +60,17 @@ const stop = useRouter().beforeEach(async (to, from) => {
 onScopeDispose(stop);
 
 const tabs = computed(() => [
-  { id: 'text', label: 'Note' }, ...(props.note.event ? [{ id: 'brief', label: 'Brief' } as const] : []), { id: 'transcript', label: 'Transcript' },
+  { id: 'text', label: t('Note') }, ...(props.note.event ? [{ id: 'brief', label: t('Brief') } as const] : []), { id: 'transcript', label: t('Transcript') },
 ] as const);
 
 const writing = useAction(async () => {
   // What was typed is saved first, so that the agent reads it.
   await typed.save();
   emit('change', await writeUp(props.note.id));
-}, { failed: 'The note was not summarized.', inline: true });
+}, { failed: t('The note was not summarized.'), inline: true });
 const notSummarized = computed(() => {
   const { problem } = props.note.write_up;
-  return writing.error.value || (problem ? `The note was not summarized. ${ANSWER_PROBLEM[problem]}` : '');
+  return writing.error.value || (problem ? sentences(t('The note was not summarized.'), ANSWER_PROBLEM[problem]) : '');
 });
 /** An agent reads the recording first, and then writes. */
 const listening = computed(() => ['waiting', 'listening'].includes(props.note.sound?.state ?? ''));
@@ -90,7 +92,7 @@ const proposal = (id: string) => props.note.proposals.find((p) => p.id === id);
     <RecordButton v-if="!copy" :note="note" :look="something ? 'quiet' : 'main'" />
     <NoteMenu :note="note" :save="typed.save" @change="emit('change', $event)" @gone="typed.drop()" />
   </InBar>
-  <input v-model="title" class="note__title" type="text" :placeholder="note.text ? 'Title' : note.name" aria-label="Title" autocomplete="off">
+  <input v-model="title" class="note__title" type="text" :placeholder="note.text ? t('Title') : note.name" aria-label="Title" autocomplete="off">
   <NoteFacts :note="note" :saved="saved" @change="emit('change', $event)" />
   <p v-if="error" class="note__error" role="alert">{{ error }} <button type="button" class="btn quiet" @click="typed.save()">Retry</button></p>
   <p v-if="note.broken" class="note__error" role="alert">The file note.json cannot be read. Time, people and proposals are missing; the text is complete.</p>

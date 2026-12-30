@@ -3,6 +3,7 @@
 import { computed } from 'vue';
 import { RouterLink } from 'vue-router';
 import { ApiError } from '../api/client';
+import { t } from '../i18n';
 import { noteLink } from '../lib/links';
 import { useResource } from '../ui/resource';
 import { readNote } from './server';
@@ -17,7 +18,7 @@ const note = useResource(async (signal) => {
     throw e;
   }
 }, { forgetOn: [() => props.id] });
-const name = computed(() => note.data.value?.name ?? 'Note');
+const name = computed(() => note.data.value?.name ?? t('Note'));
 </script>
 
 <template>

@@ -3,7 +3,7 @@
 // sentence.
 import { computed } from 'vue';
 import { RouterLink } from 'vue-router';
-import { plural, time } from '../lib/format';
+import { time } from '../lib/format';
 import { noteLink } from '../lib/links';
 import { plainText } from '../lib/plainText';
 import { useProjectsStore } from '../projects/projects';
@@ -26,7 +26,7 @@ const about = computed(() => [projects.nameBeside(props.note.project), sharedBy(
       <span class="list-row__name">{{ note.name }}</span>
       <span v-if="note.state === 'writing'" class="note-row__state"><AppIcon name="spinner" :size="14" /> Summarizing</span>
       <span v-else-if="note.state === 'failed'" class="note-row__state note-row__state--failed">Not summarized</span>
-      <span v-else-if="note.open" class="note-row__state">{{ plural(note.open, 'proposal') }}</span>
+      <span v-else-if="note.open" class="note-row__state">{{ tn(note.open, '{0} proposal', '{0} proposals') }}</span>
       <span v-if="about" class="list-row__beside note-row__about">{{ about }}</span>
     </RouterLink>
   </li>

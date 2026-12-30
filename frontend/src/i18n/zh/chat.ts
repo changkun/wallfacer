@@ -16,7 +16,6 @@ export const chat = {
   'Context: {0}': '关于：{0}',
   'New spec: {0}{1}': '新设计文档：{0}{1}',
   'Starts next': '即将开始',
-  'The task was not created.': '未能新建任务。',
   '{0} input tokens': '输入 {0} token',
   '{0} cached input tokens': '从缓存读取 {0} token',
   '{0} cached input tokens ({1})': '从缓存读取 {0} token ({1})',
@@ -25,7 +24,6 @@ export const chat = {
   '{0} output tokens, {1} of them for thinking': '输出 {0} token，其中思考用了 {1}',
 
   // The field for a message
-  Message: '消息',
   'Message the agent…': '给 agent 发消息…',
   'What should be built?': '要实现什么？',
   'Send ({0})': '发送 ({0})',
@@ -41,7 +39,6 @@ export const chat = {
   'This file': '这个文件',
   'This note': '这条笔记',
   'Spec…': '设计文档…',
-  Drawing: '白板',
   'a task': '任务',
   '{0}: ': '{0}：',
   '{0}: {1}': '{0}：{1}',
@@ -88,6 +85,5 @@ export const chat = {
   'The chat was not cleared.': '未能清除对话。',
   'Delete chat?': '删除对话？',
   'Delete “{0}”': '删除“{0}”',
-  '“{0}” will be permanently deleted.': '“{0}”将永久删除。',
   'The chat was not deleted.': '未能删除对话。',
 };

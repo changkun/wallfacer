@@ -3,6 +3,7 @@
 // written.
 import { computed } from 'vue';
 import { RouterLink } from 'vue-router';
+import { t } from '../i18n';
 import { dateTime } from '../lib/format';
 import { noteLink } from '../lib/links';
 import { useNow } from '../lib/useNow';
@@ -17,7 +18,7 @@ const emit = defineEmits<{ change: [Note] }>();
 const now = useNow();
 const brief = computed(() => props.note.brief);
 
-const starting = useAction(async () => { emit('change', await writeBrief(props.note.id)); }, { failed: 'The brief was not written.', inline: true });
+const starting = useAction(async () => { emit('change', await writeBrief(props.note.id)); }, { failed: t('The brief was not written.'), inline: true });
 </script>
 
 <template>
@@ -29,10 +30,10 @@ const starting = useAction(async () => { emit('change', await writeBrief(props.n
   </template>
   <MarkdownText v-if="brief?.text" class="brief__text" :text="brief.text" />
   <p v-if="brief?.text && brief.state === 'done'" class="brief__line brief__from">
-    Written {{ dateTime(brief.since!, now) }}<template v-if="brief.from?.length">, from <template v-for="(from, i) in brief.from" :key="from.id">{{ i ? ', ' : '' }}<RouterLink class="link" :to="noteLink(from.id)">{{ from.title || 'a note' }}</RouterLink> of {{ dateTime(from.at, now) }}</template></template>.
+    Written {{ dateTime(brief.since!, now) }}<template v-if="brief.from?.length">, from <template v-for="(from, i) in brief.from" :key="from.id">{{ i ? t(', ') : '' }}<RouterLink class="link" :to="noteLink(from.id)">{{ from.title || t('a note') }}</RouterLink> of {{ dateTime(from.at, now) }}</template></template>.
   </p>
   <button v-if="brief?.state !== 'writing'" type="button" class="btn" :class="brief?.text ? 'quiet lead' : 'sm'" :disabled="starting.busy()" @click="starting.run()">
-    {{ brief?.text ? 'Rewrite' : brief?.problem ? 'Retry' : 'Write' }}
+    {{ brief?.text ? t('Rewrite') : brief?.problem ? t('Retry') : t('Write') }}
   </button>
 </template>
 

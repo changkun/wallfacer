@@ -2,6 +2,7 @@
 // Takes the text that another program wrote of a meeting, pasted or from a file, for
 // a new note or for one that is there.
 import { computed, ref } from 'vue';
+import { t } from '../i18n';
 import { momentField } from '../lib/days';
 import { inProject, useProjectsStore } from '../projects/projects';
 import { useAction } from '../ui/action';
@@ -21,7 +22,7 @@ const field = ref<HTMLTextAreaElement | null>(null);
 const reading = useAction(async (file: File) => {
   text.value = await file.text();
   if (!title.value) title.value = file.name.replace(/\.[^.]*$/, '').replaceAll('_', ' ');
-}, { failed: 'The file was not read.', inline: true });
+}, { failed: t('The file was not read.'), inline: true });
 if (props.file) void reading.run(props.file);
 const picker = ref<HTMLInputElement | null>(null);
 function pick() {
@@ -40,18 +41,18 @@ const saving = useAction(async () => {
     : await createNote({ ...inProject(projects.forNew), title: title.value.trim(), transcript: text.value, ...(at.value && { at: new Date(at.value).toISOString() }) });
   emit('done', note);
   emit('close');
-}, { failed: 'The transcript was not saved.', inline: true });
+}, { failed: t('The transcript was not saved.'), inline: true });
 
 const dialog = useDialogStore();
 const mayLeave = () => !text.value.trim() || dialog.confirm({
-  title: 'Discard transcript?', message: 'The transcript is not saved.', confirmLabel: 'Discard', cancelLabel: 'Keep editing', danger: true,
+  title: t('Discard transcript?'), message: t('The transcript is not saved.'), confirmLabel: t('Discard'), cancelLabel: t('Keep editing'), danger: true,
 });
 const error = computed(() => reading.error.value || saving.error.value);
 </script>
 
 <template>
   <AppDialog
-    open size="wide" :title="to ? 'Transcript' : 'New note'" description="Plain text, .vtt or .srt"
+    open size="wide" :title="to ? t('Transcript') : t('New note')" description="Plain text, .vtt or .srt"
     :before-close="mayLeave" :initial-focus="() => field" @close="emit('close')"
   >
     <div class="transcript" @dragover.prevent @drop.prevent.stop="drop">
@@ -65,7 +66,7 @@ const error = computed(() => reading.error.value || saving.error.value);
     <template #foot>
       <input ref="picker" type="file" hidden accept=".txt,.md,.vtt,.srt,text/plain,text/vtt" @change="pick">
       <button type="button" class="btn ghost transcript__file" :disabled="reading.busy()" @click="picker!.click()">Browse…</button>
-      <button type="button" class="btn" :disabled="!text.trim() || saving.busy()" @click="saving.run()">{{ to ? 'Add' : 'Create' }}</button>
+      <button type="button" class="btn" :disabled="!text.trim() || saving.busy()" @click="saving.run()">{{ to ? t('Add') : t('Create') }}</button>
     </template>
   </AppDialog>
 </template>

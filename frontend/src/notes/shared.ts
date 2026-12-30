@@ -1,4 +1,5 @@
 // What a note has to do with the team whose board the workspace shows.
+import { t } from '../i18n';
 import { nameOf, titleOf } from '../team/board';
 import { leadOf, may } from '../team/rights';
 import type { useTeamStore } from '../team/team';
@@ -12,7 +13,7 @@ export const isCopy = ({ shared }: Pick<Note, 'shared'>) => !!shared?.from;
 /** Who has shared it, in a list, or ''. */
 export function sharedBy({ shared }: Pick<Note, 'shared'>, { board }: Team): string {
   if (!shared || !board) return '';
-  return shared.from && shared.from !== board.view.you ? `Shared by ${nameOf(board.view, shared.from)}` : 'Shared';
+  return shared.from && shared.from !== board.view.you ? t('Shared by {0}', nameOf(board.view, shared.from)) : t('Shared');
 }
 
 /** Who has shared it, at the beginning of a sentence. */

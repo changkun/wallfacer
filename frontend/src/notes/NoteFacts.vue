@@ -36,7 +36,7 @@ const when = computed(() => {
     <span v-if="author" class="note-facts__shared">
       {{ author }} shared this with {{ team.name }}<template v-if="note.shared?.kept">. Someone else edited it at the same time. Your version is in a <RouterLink class="link" :to="noteLink(note.shared.kept)">separate note</RouterLink>.</template>
     </span>
-    <span class="note-facts__saved" role="status" :title="saved === 'Saved locally' ? 'Not sent to the team yet' : undefined">{{ saved }}</span>
+    <span class="note-facts__saved" role="status" :title="saved === t('Saved locally') ? t('Not sent to the team yet') : undefined">{{ saved }}</span>
   </div>
 </template>
 
