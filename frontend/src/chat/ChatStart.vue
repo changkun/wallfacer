@@ -5,7 +5,7 @@
 import { computed } from 'vue';
 import { RouterLink } from 'vue-router';
 import type { ChatStart } from '../api/types';
-import { plural } from '../lib/format';
+import { fromServer } from '../i18n';
 import { SETTINGS_MODELS } from '../lib/links';
 import { someReady } from '../models/models';
 import { call } from '../stores/call';
@@ -44,8 +44,8 @@ function press({ command }: ChatStart) {
     </p>
     <LoadState v-else-if="!writing" :of="starts" :lines="3" failed="The suggestions could not be loaded." #="{ value }">
       <button v-for="start in value" :key="start.command.name" type="button" class="btn quiet block" @click="press(start)">
-        <AppIcon :name="ICON[start.command.name] ?? 'chat'" :size="14" /> {{ start.command.label }}
-        <span v-if="start.files" class="start__files">{{ plural(start.files, 'file') }}</span>
+        <AppIcon :name="ICON[start.command.name] ?? 'chat'" :size="14" /> {{ fromServer(start.command.label) }}
+        <span v-if="start.files" class="start__files">{{ tn(start.files, '{0} file', '{0} files') }}</span>
       </button>
     </LoadState>
   </div>

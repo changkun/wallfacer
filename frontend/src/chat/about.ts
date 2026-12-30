@@ -5,6 +5,7 @@
 import { defineStore } from 'pinia';
 import { computed, reactive, ref, watch, type ComputedRef } from 'vue';
 import { useRoute } from 'vue-router';
+import { t } from '../i18n';
 import { useOpenWorkspaceStore } from '../stores/openWorkspace';
 import { useSpecStore } from '../stores/specs';
 import { useTaskStore } from '../stores/tasks';
@@ -95,12 +96,12 @@ export interface About {
   moved: (from: string, to: string) => void;
 }
 
-const specName = (path: string) => (/(^|\/)README\.md$/.test(path) ? 'Roadmap' : 'Unknown spec');
+const specName = (path: string) => (/(^|\/)README\.md$/.test(path) ? t('Roadmap') : t('Unknown spec'));
 
 export function useSpecNames() {
   const specs = useSpecStore();
   // The server takes a path for the first folder that has it.
-  const names = computed(() => new Map(specs.tree.toReversed().map((n) => [n.path, n.spec.title || 'Untitled spec'])));
+  const names = computed(() => new Map(specs.tree.toReversed().map((n) => [n.path, n.spec.title || t('Untitled spec')])));
   return { names, nameOf: (path: string) => names.value.get(path) ?? specName(path) };
 }
 
@@ -117,7 +118,7 @@ export function useAbout(key: () => string): About {
     if (!taskId.value) return '';
     const known = tasks.find(taskId.value);
     if (known) return taskName(known);
-    return (taskId.value === specs.focusedTaskId && specs.focusedTaskTitle) || 'a task';
+    return (taskId.value === specs.focusedTaskId && specs.focusedTaskTitle) || t('a task');
   });
   const spec = computed(() => {
     if (taskId.value) return '';

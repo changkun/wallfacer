@@ -4,6 +4,7 @@
 import { computed, nextTick, ref, watch } from 'vue';
 import type { AttachedFile } from '../api/types';
 import FilesField from '../attachments/FilesField.vue';
+import { fromServer, t } from '../i18n';
 import ModelField from '../models/ModelField.vue';
 import { useRulesStore } from '../rules/rules';
 import { useAction } from '../ui/action';
@@ -58,22 +59,23 @@ const answering = computed(() => chats.isAnswering(props.chat));
 
 const commandSource: Source = {
   ...firstWord,
-  name: 'Command',
+  name: t('Command'),
   load: async () => (await commands.fitting({ spec: about.spec.value, task: !!about.task.value }))
-    .map((c) => ({ insert: `/${c.name} `, label: `/${c.name}`, hint: c.description })),
-  failed: 'The commands could not be loaded.',
+    .map((c) => ({ insert: `/${c.name} `, label: `/${c.name}`, hint: fromServer(c.description) })),
+  failed: t('The commands could not be loaded.'),
 };
 const sources = computed(() => (newSpec.value ? [fileSource] : [fileSource, commandSource]));
 
 // --- What goes with it beside files ----------------------------------------------
 
+const THIS: Record<Subject['kind'], string> = { drawing: t('This drawing'), file: t('This file'), note: t('This note') };
 const root = ref<HTMLElement | null>(null);
 const findSpec = ref(false);
 const more = computed(() => {
   const all: MenuItem<'page' | 'spec'>[] = [];
   const { here, attached } = subject;
-  if (here && !attached) all.push({ id: 'page', label: `This ${here.kind}`, icon: SUBJECT_ICON[here.kind] });
-  if (!newSpec.value && about.choices.value.length) all.push({ id: 'spec', label: 'Spec…', icon: 'plan' });
+  if (here && !attached) all.push({ id: 'page', label: THIS[here.kind], icon: SUBJECT_ICON[here.kind] });
+  if (!newSpec.value && about.choices.value.length) all.push({ id: 'spec', label: t('Spec…'), icon: 'plan' });
   return all;
 });
 function attach(what: string) {
@@ -103,7 +105,7 @@ const sending = useAction(async (key: string, said: string, given: AttachedFile[
   const out = { ...await complete(key, { text: said, files: given }, attached), model: prefs.model, spec };
   emit('sent');
   about.moved(key, await chats.send(key, out));
-}, { failed: 'The message was not sent.', inline: true, key: (key) => key });
+}, { failed: t('The message was not sent.'), inline: true, key: (key) => key });
 watch(() => props.chat, sending.clearError);
 
 /** A new spec needs words of the person, whatever goes with them. */
@@ -119,7 +121,7 @@ function send() {
   subject.detach();
   void sending.run(props.chat, said, given, attached);
 }
-const stopping = useAction((id: string) => chats.stop(id), { failed: 'The answer was not stopped.' });
+const stopping = useAction((id: string) => chats.stop(id), { failed: t('The answer was not stopped.') });
 
 const onKeydown = (e: KeyboardEvent) => prefs.onKey(e, something.value, send);
 
@@ -139,14 +141,14 @@ defineExpose({
   <div ref="root" class="composer">
     <p v-if="missing || sending.error.value" class="composer__error" role="alert"><AppIcon name="alert" :size="14" /> {{ missing || sending.error.value }}</p>
     <SubjectLine :chat="chat" :new-spec="newSpec" @old="chats.keep(chat, { text })" @mousedown.prevent />
-    <FilesField ref="field" v-model="text" v-model:files="files" roomy :of="chat" label="Message" :placeholder="newSpec ? 'What should be built?' : asks || 'Message the agent…'" :sources="sources" :more="more" @attach="attach" @keydown="onKeydown">
+    <FilesField ref="field" v-model="text" v-model:files="files" roomy :of="chat" label="Message" :placeholder="newSpec ? t('What should be built?') : asks || t('Message the agent…')" :sources="sources" :more="more" @attach="attach" @keydown="onKeydown">
       <template #beside><ModelField v-model="prefs.model" :rules="rules.here" label="Model" /></template>
       <!-- While nothing is written it takes the place of the button that sends. -->
       <button
         v-if="answering" type="button" class="icon-btn" :class="{ 'solid send-button': !something }" aria-label="Stop" title="Stop the answer"
         :disabled="stopping.busy() || chats.talk(chat).stopping" @click="stopping.run(chat)"
       ><AppIcon name="stop" :size="14" /></button>
-      <SendButton v-if="!answering || something" label="Send" :title="`Send (${prefs.sendKey})`" :disabled="!something || !!field?.problem" :busy="sending.busy(chat)" @click="send" />
+      <SendButton v-if="!answering || something" label="Send" :title="t('Send ({0})', prefs.sendKey)" :disabled="!something || !!field?.problem" :busy="sending.busy(chat)" @click="send" />
     </FilesField>
     <SpecPicker v-model:open="findSpec" :specs="about.choices.value" :current="about.spec.value" :anchor="root" @choose="about.choose" />
   </div>

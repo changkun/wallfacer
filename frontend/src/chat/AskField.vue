@@ -2,6 +2,7 @@
 // At the foot of a phone, a line to an agent about what the page shows. It goes to a chat of
 // its own, which opens over the page. A wider window has the chat beside the page for this.
 import { ref } from 'vue';
+import { t } from '../i18n';
 import { PHONE, useMedia } from '../lib/useSize';
 import { useAction } from '../ui/action';
 import AtFoot from '../ui/AtFoot.vue';
@@ -23,7 +24,7 @@ const asking = useAction(async (words: string, about: Subject | null) => {
   const message = { text: props.also?.(words) ?? words };
   chat.ask(about ? await withSubject(message, about) : message);
   text.value = '';
-}, { failed: 'The message was not sent.', inline: true });
+}, { failed: t('The message was not sent.'), inline: true });
 const send = () => (text.value.trim() ? asking.run(text.value.trim(), subject.here) : undefined);
 const onKeydown = (e: KeyboardEvent) => prefs.onKey(e, !!text.value.trim(), send);
 </script>

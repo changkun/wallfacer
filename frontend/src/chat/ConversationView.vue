@@ -7,6 +7,7 @@ import { computed, nextTick, onBeforeUnmount, ref, watch } from 'vue';
 import { useRoute } from 'vue-router';
 import { filesOf, unsent } from '../attachments/files';
 import { useThreadStore } from '../comments/threads';
+import { t } from '../i18n';
 import { dateTime } from '../lib/format';
 import { newTasks } from '../lib/links';
 import { vScrollFade as vScrollfade } from '../lib/scrollFade';
@@ -98,7 +99,7 @@ useGlide(frame, 'field', () => String(isAbove.value));
 
 const change = computed(() => lastChange(entries.value));
 const undoing = useAction((id: string) => chats.undo(id, entries.value.map((e) => e.round).filter((r) => r > 0)),
-  { failed: 'The changes were not undone.', done: (what) => what });
+  { failed: t('The changes were not undone.'), done: (what) => what });
 /** What a message is about, where it is not the one thing that stands under the field already. */
 const contexts = computed(() => {
   const named = entries.value.filter((e) => e.spec && !isNewSpec(e.text));
@@ -113,7 +114,7 @@ const retrying = useAction(async (id: string, { text, files, comments }: Entry) 
   if (comments.length) await threads.send(comments);
   else await chats.send(id, { text, files, model: prefs.model, spec: lastSpec.value });
   void follow();
-}, { failed: 'The message was not sent.' });
+}, { failed: t('The message was not sent.') });
 
 const composer = ref<InstanceType<typeof ChatComposer> | null>(null);
 defineExpose({ focus: () => composer.value?.focus() });

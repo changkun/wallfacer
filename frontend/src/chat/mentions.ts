@@ -1,6 +1,7 @@
 // The files of the workspace and its pages, offered while a word with "@" in front is typed.
 import { bestOf, loadFileNames } from '../files/fileNames';
 import { pageName, usePagesStore } from '../files/pages';
+import { t } from '../i18n';
 import { basename } from '../lib/paths';
 import type { Source, Suggestion } from '../ui/markdown/useSuggestions';
 
@@ -38,12 +39,12 @@ async function pages(): Promise<Suggestion[]> {
 export const fileSource: Source = {
   sign: '@',
   icon: 'at',
-  name: 'Mention',
+  name: t('Mention'),
   at(text, caret) {
     const word = mentionQueryAt(text, caret);
     return word && { query: word.query, from: word.atIdx };
   },
   load: async () => (await Promise.all([pages(), loadFileNames().then((files) => files.map(fileOf))])).flat(),
   match: (all, query) => bestOf(all, (s) => s.hint, query),
-  failed: 'The files could not be loaded.',
+  failed: t('The files could not be loaded.'),
 };

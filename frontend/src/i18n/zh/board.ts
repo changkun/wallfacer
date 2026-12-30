@@ -64,7 +64,6 @@ export const board = {
   'Copy path': '复制路径',
 
   // The archive and the trash
-  Archive: '归档',
   'Archive all': '全部归档',
   'Archive shown': '归档筛选结果',
   'Shown tasks only': '仅限显示的任务',
@@ -82,7 +81,6 @@ export const board = {
   '{0} left': '还剩 {0}',
   'Deleted {0}': '删除于 {0}',
   'Deleted {0}. Kept until {1}': '删除于 {0}，保留到 {1}',
-  'Restore “{0}”': '恢复“{0}”',
   '“{0}” was restored.': '“{0}”已恢复。',
   'The task was not restored.': '未能恢复任务。',
 

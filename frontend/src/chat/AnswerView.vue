@@ -4,6 +4,7 @@
 import { computed, ref } from 'vue';
 import { useRouter } from 'vue-router';
 import AgentText from '../files/AgentText.vue';
+import { fromServer, t } from '../i18n';
 import { shortModelName } from '../models/models';
 import { linesOf } from '../steps/lines';
 import StepList from '../steps/StepList.vue';
@@ -41,7 +42,7 @@ const emit = defineEmits<{ undo: []; retry: [] }>();
 const workspace = useOpenWorkspaceStore();
 const router = useRouter();
 
-const now = computed(() => (props.stopping ? { what: 'Stopping' } : { since: props.live?.since, ...props.turn.now }));
+const now = computed(() => (props.stopping ? { what: t('Stopping') } : { since: props.live?.since, ...props.turn.now }));
 
 /** The steps are drawn when somebody looks at them: a long chat has some ten thousand. */
 const unfolded = ref(false);
@@ -54,7 +55,7 @@ const parts = computed(() => partsOf(props.turn.answer, !!props.live));
 const problem = computed(() => {
   const { failure } = props.turn;
   if (!failure) return null;
-  return { text: failure.text || 'The agent stopped with an error.', detail: failure.detail, settings: failure.notStarted || /credential|log ?in|api key|auth/i.test(failure.text) };
+  return { text: fromServer(failure.text) || t('The agent stopped with an error.'), detail: failure.detail, settings: failure.notStarted || /credential|log ?in|api key|auth/i.test(failure.text) };
 });
 
 const otherModel = computed(() => {
@@ -64,8 +65,8 @@ const otherModel = computed(() => {
 /** For a tooltip. What the chat has used is in its header. */
 const used = computed(() => {
   const u = props.turn.usage;
-  return u ? [`${count(u.input)} input tokens`, `${count(u.cacheRead)} cached input tokens`, `${count(u.cacheWrite)} written to the cache`,
-    `${count(u.output)} output tokens${u.thought ? `, ${count(u.thought)} of them for thinking` : ', thinking included'}`, cost(u.cost)].join('\n') : undefined;
+  return u ? [t('{0} input tokens', count(u.input)), t('{0} cached input tokens', count(u.cacheRead)), t('{0} written to the cache', count(u.cacheWrite)),
+    u.thought ? t('{0} output tokens, {1} of them for thinking', count(u.output), count(u.thought)) : t('{0} output tokens, thinking included', count(u.output)), cost(u.cost)].join('\n') : undefined;
 });
 
 const openFile = (file: Inside) => router.push(fileLink(file.path));

@@ -1,5 +1,6 @@
 // The list of the chats: how they are named, grouped and found.
 import type { ChatSession } from '../api/types';
+import { t } from '../i18n';
 import { instant } from '../lib/format';
 
 /** The name the server gives until it has made one from the first message. */
@@ -23,10 +24,10 @@ const DAY = 86_400_000;
 export function byAge(chats: ChatSession[], now: number): { label: string; chats: ChatSession[] }[] {
   const midnight = new Date(now).setHours(0, 0, 0, 0);
   const groups = [
-    { label: 'Today', from: midnight, chats: [] as ChatSession[] },
-    { label: 'Previous 7 days', from: midnight - 7 * DAY, chats: [] },
-    { label: 'Previous 30 days', from: midnight - 30 * DAY, chats: [] },
-    { label: 'Older', from: -Infinity, chats: [] },
+    { label: t('Today'), from: midnight, chats: [] as ChatSession[] },
+    { label: t('Previous 7 days'), from: midnight - 7 * DAY, chats: [] },
+    { label: t('Previous 30 days'), from: midnight - 30 * DAY, chats: [] },
+    { label: t('Older'), from: -Infinity, chats: [] },
   ];
   for (const chat of newestFirst(chats)) {
     groups.find((g) => (instant(chat.updated) || 0) >= g.from)!.chats.push(chat);

@@ -2,6 +2,7 @@
 // The chat, floating over the page. The page behind stays in reach: this is a
 // window, not a dialog.
 import { computed, nextTick, ref, watch } from 'vue';
+import { t } from '../i18n';
 import AppIcon from '../ui/AppIcon.vue';
 import { useFootPlace } from '../ui/foot';
 import FootPlace from '../ui/FootPlace.vue';
@@ -61,7 +62,7 @@ const keeping = useAction(async (to: string, it: Subject) => {
   const { text, files } = await withSubject({ text: '' }, it);
   const { text: written, files: chosen } = chats.kept(to);
   chats.keep(to, { text: [written.trimEnd(), text].filter(Boolean).join('\n\n'), files: [...chosen, ...files] });
-}, { failed: 'The attachment was not added to the message.' });
+}, { failed: t('The attachment was not added to the message.') });
 watch(() => subject.left, (it) => {
   const { text, files } = chats.kept(key.value);
   if (it && (text.trim() || files.length)) void keeping.run(key.value, it);
@@ -72,7 +73,7 @@ watch(() => subject.left, (it) => {
   <section class="chat-window" :style="[style, room]" aria-label="Chat" @keydown.esc="onEscape">
     <header class="chat-window-header cover cover--head" :class="{ movable }" @pointerdown.self="drag($event, '')">
       <ChatTitle :chat="key" @choose="choose" @pointerdown.self="drag($event, '')" />
-      <button type="button" class="icon-btn sm" aria-label="Close chat" :title="`Close chat (${hint('chat')})`" @click="chatWindow.show(false)">
+      <button type="button" class="icon-btn sm" aria-label="Close chat" :title="t('Close chat ({0})', hint('chat'))" @click="chatWindow.show(false)">
         <AppIcon name="close" />
       </button>
     </header>

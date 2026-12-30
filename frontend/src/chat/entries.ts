@@ -1,5 +1,6 @@
 // The messages of a chat as the page shows them.
 import type { AttachedFile, ChatMessage, NewSpec } from '../api/types';
+import { fromServer } from '../i18n';
 import { withCommentNames } from '../steps/events';
 import { nothingYet, readTurn, type Turn } from './turn';
 
@@ -45,7 +46,7 @@ export function entriesOf(messages: ChatMessage[], undone: number[]): Entry[] {
     const who = m.role === 'user' ? 'person' : m.role === 'assistant' ? 'agent' : 'note';
     const about = who === 'person' ? m.focused_spec ?? '' : spec;
     const entry: Entry = {
-      key: `${i}:${m.timestamp}`, who, text: [m.content, ...(m.comments ?? []).map((c) => c.words)].filter(Boolean).join('\n\n'),
+      key: `${i}:${m.timestamp}`, who, text: [who === 'note' ? fromServer(m.content) : m.content, ...(m.comments ?? []).map((c) => c.words)].filter(Boolean).join('\n\n'),
       comments: (m.comments ?? []).map((c) => c.thread), files: m.files ?? [], at: m.timestamp,
       spec: about === spec || m.new_specs?.length ? '' : about,
       turn: who === 'agent' ? turnOf(m) : null,

@@ -3,6 +3,7 @@
 // away. A press on one opens it.
 import { computed, ref } from 'vue';
 import type { ChatSession } from '../api/types';
+import { t } from '../i18n';
 import { dateTime, sinceDay } from '../lib/format';
 import { useNow } from '../lib/useNow';
 import { useAction } from '../ui/action';
@@ -48,11 +49,11 @@ const key = (chat: ChatSession) => chat.id;
 const restoring = useAction(async (chat: ChatSession) => {
   await chats.setArchived(chat.id, false);
   emit('choose', chat.id);
-}, { failed: 'The chat was not restored.', key });
-const deleting = useAction((chat: ChatSession) => chats.remove(chat.id), { failed: 'The chat was not deleted.', key });
+}, { failed: t('The chat was not restored.'), key });
+const deleting = useAction((chat: ChatSession) => chats.remove(chat.id), { failed: t('The chat was not deleted.'), key });
 async function remove(chat: ChatSession) {
   const sure = await dialog.confirm({
-    title: 'Delete chat?', message: `“${chats.nameOf(chat.id)}” will be permanently deleted.`, confirmLabel: 'Delete', danger: true,
+    title: t('Delete chat?'), message: t('“{0}” will be permanently deleted.', chats.nameOf(chat.id)), confirmLabel: t('Delete'), danger: true,
   });
   if (sure) void deleting.run(chat);
 }
@@ -81,7 +82,7 @@ async function remove(chat: ChatSession) {
                   <span class="list-row__end history__when">{{ sinceDay(chat.updated, now) }}</span>
                 </button>
                 <span class="history__more"><AppMenu
-                  :items="items(chat.id, { move: true, spent: chat.id === chats.open ? spent.text.value : '' })" :label="`More for “${chats.nameOf(chat.id)}”`" button-class="icon-btn sm"
+                  :items="items(chat.id, { move: true, spent: chat.id === chats.open ? spent.text.value : '' })" :label="t('More for “{0}”', chats.nameOf(chat.id))" button-class="icon-btn sm"
                   :disabled="busy(chat.id)" @select="(what) => chosen(chat.id, what)"
                 /></span>
               </template>
@@ -101,8 +102,8 @@ async function remove(chat: ChatSession) {
       <ul v-if="showArchive" class="list-rows">
         <li v-for="chat in archived" :key="chat.id" class="list-row">
           <span class="list-row__name" :title="chats.nameOf(chat.id)">{{ chats.nameOf(chat.id) }}</span>
-          <button type="button" class="list-row__end icon-btn sm" :aria-label="`Restore “${chats.nameOf(chat.id)}”`" title="Restore" :disabled="restoring.busy(chat.id)" @click="restoring.run(chat)"><AppIcon name="restore" :size="14" /></button>
-          <button type="button" class="list-row__end icon-btn sm danger" :aria-label="`Delete “${chats.nameOf(chat.id)}”`" title="Delete" :disabled="deleting.busy(chat.id)" @click="remove(chat)"><AppIcon name="trash" :size="14" /></button>
+          <button type="button" class="list-row__end icon-btn sm" :aria-label="t('Restore “{0}”', chats.nameOf(chat.id))" title="Restore" :disabled="restoring.busy(chat.id)" @click="restoring.run(chat)"><AppIcon name="restore" :size="14" /></button>
+          <button type="button" class="list-row__end icon-btn sm danger" :aria-label="t('Delete “{0}”', chats.nameOf(chat.id))" title="Delete" :disabled="deleting.busy(chat.id)" @click="remove(chat)"><AppIcon name="trash" :size="14" /></button>
         </li>
       </ul>
     </section>

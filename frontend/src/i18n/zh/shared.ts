@@ -135,6 +135,8 @@ export const shared = {
   Exceptions: '例外',
   Errors: '错误',
   Status: '状态',
+  File: '文件',
+  'New spec': '新设计文档',
 
   // States and choices
   All: '全部',
@@ -183,6 +185,9 @@ export const shared = {
   Created: '创建时间',
   Updated: '更新时间',
   Backlog: '待办',
+  Older: '更早',
+  Archive: '归档',
+  Answering: '正在回答',
 
   // What a button does
   Actions: '操作',
@@ -307,6 +312,9 @@ export const shared = {
   '{0} and {1} others': '{0} 和另外 {1} 人',
   'Blocked by {0}': '等待 {0}',
   'No tasks match “{0}”.': '没有符合“{0}”的任务。',
+  'Restore “{0}”': '恢复“{0}”',
+  '{0} tasks': '{0} 个任务',
+  'Remove {0}': '移除 {0}',
 
   // Sentences
   'The name was not changed.': '未能更改名称。',
@@ -333,4 +341,6 @@ export const shared = {
   'The folder was not added.': '未能添加文件夹。',
   'The page was not opened.': '未能打开页面。',
   'You were not signed out.': '未能退出登录。',
+  'The files could not be loaded.': '无法加载文件。',
+  'The message was not sent.': '消息没有发出。',
 };

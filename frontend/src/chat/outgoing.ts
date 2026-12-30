@@ -1,6 +1,7 @@
 // What another screen has to say in the chat: a message to send, or the beginning of one. The
 // part of the console that shows the chat takes it, which is the page or else the window.
 import { computed, nextTick, watch } from 'vue';
+import { t } from '../i18n';
 import { reason } from '../ui/action';
 import { useToastStore } from '../ui/toast';
 import { useChatStore } from './chats';
@@ -40,7 +41,7 @@ export function useOutgoing({ active, choose, forSaying, focus }: Shows) {
       try {
         await chats.send(to, { text, files, model: prefs.model, spec });
       } catch (e) {
-        toasts.push(`The message was not sent. ${reason(e)}`, { kind: 'error' });
+        toasts.push(t('The message was not sent. {0}', reason(e)), { kind: 'error' });
       }
     }
   }, { immediate: true });

@@ -13,6 +13,9 @@ api/client.ts: Bearer …
 attachments/FilesField.vue: Files
 landing/questions.ts: line questions
 board/columns.ts: waiting
+chat/prefs.ts: Enter
+chat/subject.ts: notes
+chat/talks.ts: task:…
 lib/format.ts: B
 lib/format.ts: M
 lib/labels.ts: Enterprise

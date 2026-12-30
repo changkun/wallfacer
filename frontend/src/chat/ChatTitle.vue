@@ -1,6 +1,7 @@
 <script setup lang="ts">
 // The name of a chat, which is also the way to the others, and what can be done with it.
 import { computed, nextTick, ref, watch } from 'vue';
+import { t } from '../i18n';
 import AppIcon from '../ui/AppIcon.vue';
 import AppMenu, { type MenuItem } from '../ui/AppMenu.vue';
 import RenameField from '../ui/RenameField.vue';
@@ -16,10 +17,10 @@ const chats = useChatStore();
 const name = computed(() => chats.nameOf(props.chat));
 
 const others = computed<MenuItem[]>(() => [
-  { id: NEW, label: 'New', icon: 'add' },
+  { id: NEW, label: t('New'), icon: 'add' },
   ...newestFirst(chats.shown).map((c, i) => ({
     id: c.id, label: chats.nameOf(c.id), checked: c.id === props.chat, separated: i === 0,
-    hint: chats.isAnswering(c.id) ? 'Answering' : chats.known(c.id)?.unread ? 'Unread' : undefined,
+    hint: chats.isAnswering(c.id) ? t('Answering') : chats.known(c.id)?.unread ? t('Unread') : undefined,
   })),
 ]);
 
@@ -48,7 +49,7 @@ async function renamed() {
     </AppMenu>
     <template v-if="!isNew(chat)">
       <span class="title__cost" :title="spent.title.value">{{ spent.text.value }}</span>
-      <AppMenu :items="items(chat)" :label="`More for “${name}”`" button-class="icon-btn sm" @select="chosen" />
+      <AppMenu :items="items(chat)" :label="t('More for “{0}”', name)" button-class="icon-btn sm" @select="chosen" />
     </template>
   </div>
 </template>

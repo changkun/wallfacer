@@ -5,6 +5,7 @@ import { computed, nextTick, ref } from 'vue';
 import { RouterLink } from 'vue-router';
 import type { Task } from '../api/types';
 import AgentText from '../files/AgentText.vue';
+import { t } from '../i18n';
 import { TASK_STATUS } from '../lib/labels';
 import { taskLink } from '../lib/links';
 import { call } from '../stores/call';
@@ -33,8 +34,8 @@ const making = useAction(async (start: boolean) => {
   tasks.put(task);
   await nextTick();
   row.value?.querySelector('a')?.focus(); // the button that was pressed is gone
-}, { failed: 'The task was not created.' });
-const status = computed(() => props.made && (props.made.queued_at ? { ...TASK_STATUS.backlog, label: 'Starts next' } : TASK_STATUS[props.made.status]));
+}, { failed: t('The task was not created.') });
+const status = computed(() => props.made && (props.made.queued_at ? { ...TASK_STATUS.backlog, label: t('Starts next') } : TASK_STATUS[props.made.status]));
 </script>
 
 <template>

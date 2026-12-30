@@ -2,6 +2,7 @@
 // for a new spec has a button of its own on several pages, so the field shows it as a label.
 import { defineStore } from 'pinia';
 import type { ChatCommand } from '../api/types';
+import { fromServer, t } from '../i18n';
 import { call } from '../stores/call';
 import { useOpenWorkspaceStore } from '../stores/openWorkspace';
 import { useResource } from '../ui/resource';
@@ -28,7 +29,8 @@ export const useCommands = defineStore('chatCommands', () => {
   function said(text: string): string {
     const [, name, words] = /^\s*\/([\w-]+)(?:\s+(\S[^]*))?\s*$/.exec(text) ?? [];
     const label = name && list.data.value?.find((c) => c.name === name)?.label;
-    return label ? [label, words].filter(Boolean).join(': ') : text;
+    if (!label) return text;
+    return words ? t('{0}: {1}', fromServer(label), words) : fromServer(label);
   }
   return { fitting, said };
 });

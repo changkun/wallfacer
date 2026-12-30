@@ -12,5 +12,5 @@ const deleted = computed(() => !!chats.list.data.value && !chats.find(props.id))
 
 <template>
   <span v-if="deleted">Deleted chat</span>
-  <RouterLink v-else class="link" :to="projectLink(chats.find(id)?.project ?? '', id)">{{ chats.find(id) ? chats.nameOf(id) : 'Chat' }}</RouterLink>
+  <RouterLink v-else class="link" :to="projectLink(chats.find(id)?.project ?? '', id)">{{ chats.find(id) ? chats.nameOf(id) : t('Chat') }}</RouterLink>
 </template>

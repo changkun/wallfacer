@@ -5,6 +5,7 @@ import { defineStore } from 'pinia';
 import { computed, markRaw, onScopeDispose, reactive, ref, watch } from 'vue';
 import { ApiError } from '../api/client';
 import type { ChatSession } from '../api/types';
+import { fromServer, t } from '../i18n';
 import { instant } from '../lib/format';
 import { getStored, removeStored, setStored } from '../lib/storage';
 import { inProject, useProjectsStore } from '../projects/projects';
@@ -54,8 +55,9 @@ export const useChatStore = defineStore('chats', () => {
 
   function nameOf(key: string): string {
     const chat = find(key);
-    if (!chat) return 'New chat';
-    return (isUnnamed(chat) && kept(key).title) || chat.name;
+    if (!chat) return t('New chat');
+    if (!isUnnamed(chat)) return chat.name;
+    return kept(key).title || t('Chat {0}', chat.name.split(' ')[1]);
   }
 
   /** Shows a chat as the server has just answered it. */
@@ -112,7 +114,7 @@ export const useChatStore = defineStore('chats', () => {
     const task = id && tasks.find(id);
     making = key;
     const chat = await call('POST /agent/sessions', { body: id
-      ? { focused_task: id, ...(task && { name: titleFrom(`Task: ${taskName(task)}`) }) }
+      ? { focused_task: id, ...(task && { name: titleFrom(t('Task: {0}', taskName(task))) }) }
       : inProject(projectFor(message)) }).finally(() => { making = ''; });
     put(chat);
     talks.title(chat.id, message);
@@ -137,7 +139,7 @@ export const useChatStore = defineStore('chats', () => {
       for (const { id, refused } of chat.waiting ?? []) {
         if (!refused || told.has(id)) continue;
         told.add(id);
-        if (!quiet && !isShown(chat.id)) toasts.push(`A message in “${nameOf(chat.id)}” was not sent. ${refused}`, { kind: 'error' });
+        if (!quiet && !isShown(chat.id)) toasts.push(t('A message in “{0}” was not sent. {1}', nameOf(chat.id), fromServer(refused)), { kind: 'error' });
       }
     }
   }
@@ -173,7 +175,7 @@ export const useChatStore = defineStore('chats', () => {
       const done = await call('POST /agent/undo', { query: { thread: id } });
       const prompt = 'reverted_round' in done;
       taken(prompt ? done.reverted_round : done.round);
-      return prompt ? 'The earlier text was restored.' : 'Changes undone.';
+      return prompt ? t('The earlier text was restored.') : t('Changes undone.');
     } catch (e) {
       const code = e instanceof ApiError ? e.code : '';
       if (code === 'chat_nothing_to_undo') taken(0);

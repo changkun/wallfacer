@@ -1,8 +1,7 @@
 // What came of a chat: the tasks that were made in it, and what the person has to know of them.
 import { computed } from 'vue';
 import type { Task } from '../api/types';
-import { plural } from '../lib/format';
-import { GLYPH, TASK_STATUS } from '../lib/labels';
+import { t, tn } from '../i18n';
 import { isWorking } from '../lib/taskStatus';
 import { useTaskStore } from '../stores/tasks';
 import { needsPerson } from '../task/now';
@@ -15,11 +14,11 @@ export interface Outcome {
 }
 
 function inWords(tasks: Task[]): string {
-  const made = plural(tasks.length, 'task');
   const [waiting, running] = [tasks.filter(needsPerson).length, tasks.filter(isWorking).length];
-  if (waiting) return `${made}, ${waiting} ${TASK_STATUS.waiting.label.toLowerCase()}`;
-  if (running) return `${made}, ${running} ${GLYPH.run.toLowerCase()}`;
-  return tasks.every((t) => t.status === 'done') ? `${made} ${TASK_STATUS.done.label.toLowerCase()}` : made;
+  const n = tasks.length;
+  if (waiting) return tn(n, '{0} task, {1} waiting', '{0} tasks, {1} waiting', waiting);
+  if (running) return tn(n, '{0} task, {1} running', '{0} tasks, {1} running', running);
+  return tasks.every(({ status }) => status === 'done') ? tn(n, '{0} task done', '{0} tasks done') : tn(n, '{0} task', '{0} tasks');
 }
 
 /** By the ID of a chat, for as long as its tasks are not archived. A chat without tasks has nothing. */
@@ -43,8 +42,8 @@ export function useChatStates() {
   const chats = useChatStore();
   const outcomes = useOutcomes();
   return (id: string): ChatState | undefined => {
-    if (chats.isAnswering(id)) return { text: 'Answering', is: 'runs' };
-    if (chats.known(id)?.unread) return { text: 'Unread', is: 'unread' };
+    if (chats.isAnswering(id)) return { text: t('Answering'), is: 'runs' };
+    if (chats.known(id)?.unread) return { text: t('Unread'), is: 'unread' };
     const outcome = outcomes.value.get(id);
     return outcome && { text: outcome.text, is: outcome.waits ? 'waits' : undefined };
   };

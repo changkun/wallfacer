@@ -20,6 +20,7 @@ const FINISHED = [
   'inbox/',
   'landing/',
   'board/',
+  'chat/',
   'lib/',
   'preview/',
   'recording/',

@@ -77,7 +77,6 @@ export const shell = {
   'Platform admin': '平台管理员',
   'Commits to sync': '有提交要同步',
   'New tasks': '有新任务',
-  Answering: '正在回答',
   'No chats yet.': '还没有对话。',
   'No projects yet.': '还没有项目。',
   'No files yet.': '还没有文件。',

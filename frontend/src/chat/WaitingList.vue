@@ -2,6 +2,7 @@
 // The messages of a chat that wait, because the agent answers one at a time.
 import { computed } from 'vue';
 import { filesOf } from '../attachments/files';
+import { fromServer, t } from '../i18n';
 import { useAction } from '../ui/action';
 import MessageQueue, { type QueuedMessage } from '../ui/MessageQueue.vue';
 import { useAbout, useSpecNames } from './about';
@@ -19,12 +20,12 @@ const about = useAbout(() => props.chat);
 
 const waiting = computed(() => chats.waiting(props.chat));
 const messages = computed<QueuedMessage[]>(() => waiting.value.map(({ id, text, files, comments, focused_spec, refused }) => (
-  { id, text: commands.said(text), comments: comments?.length, files: filesOf(chatFiles(props.chat), files), refused, note: focused_spec && `Context: ${nameOf(focused_spec)}` })));
+  { id, text: commands.said(text), comments: comments?.length, files: filesOf(chatFiles(props.chat), files), refused: refused && fromServer(refused), note: focused_spec && t('Context: {0}', nameOf(focused_spec)) })));
 const why = computed(() => {
-  if (waiting.value[0]?.refused) return 'Not sent.';
-  if (chats.busy === props.chat) return 'Sent after this answer.';
-  if (chats.busy) return `Waiting for “${chats.nameOf(chats.busy)}” to finish.`;
-  return 'Sent when the agent is free.';
+  if (waiting.value[0]?.refused) return t('Not sent.');
+  if (chats.busy === props.chat) return t('Sent after this answer.');
+  if (chats.busy) return t('Waiting for “{0}” to finish.', chats.nameOf(chats.busy));
+  return t('Sent when the agent is free.');
 });
 
 const taking = useAction(async (id: string, edit: boolean) => {
@@ -34,7 +35,7 @@ const taking = useAction(async (id: string, edit: boolean) => {
   if (!edit) return;
   about.choose(item.focused_spec ?? '');
   emit('edit');
-}, { failed: 'The message was not removed.', key: (id) => id });
+}, { failed: t('The message was not removed.'), key: (id) => id });
 </script>
 
 <template>
