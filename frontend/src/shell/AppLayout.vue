@@ -107,7 +107,7 @@ useShortcuts({
   <div class="app-shell">
     <AppRail v-if="!phone" :collapsed="folded" :no-workspace="none" @toggle="folded = !folded" />
     <div class="app-main" :aria-busy="ui.switchingWorkspace || !ready || undefined">
-      <Topbar v-if="phone || !first" :unnamed="first" />
+      <Topbar v-if="phone || !first" :unnamed="first" :leads-back="phone || folded" />
       <OfflineBar />
       <RecordingWarning />
       <DockWorkspace><slot v-if="ready" /></DockWorkspace>

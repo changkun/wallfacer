@@ -163,7 +163,7 @@ describe('the frame without a workspace', () => {
 
   it('has the product in the place of the workspace, and no pages that would lead nowhere', async () => {
     const { host } = await start({ at: '/board' });
-    expect(controls(sidebar())).toEqual(['Wallfacer', 'Collapse navigation', 'Settings and docs']);
+    expect(controls(sidebar())).toEqual(['Wallfacer', 'Back', 'Collapse navigation', 'Settings and docs']);
     expect(host.querySelector('header.topbar'), 'it would name a page that is not there').toBeNull();
     expect(document.title).toBe('Wallfacer');
   });

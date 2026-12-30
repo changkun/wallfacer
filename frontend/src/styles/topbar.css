@@ -53,6 +53,18 @@
   text-decoration: underline;
   text-underline-offset: 3px;
 }
+/* The arrow stands on the edge of the page, and not the room around it. What is above a list at the side
+   still ends with that. */
+.topbar:not(.topbar--tight) > .topbar__back {
+  margin: 0 -4px 0 -7px;
+}
+/* The first tab has a fill, which begins beside that of the arrow. */
+.topbar:not(.topbar--tight) > .topbar__back:has(+ .topbar__name--tabs) {
+  margin-right: 6px;
+}
+.topbar:not(.topbar--tight) > .topbar__back + .topbar__name {
+  min-width: calc(var(--side) - 39px);
+}
 /* The words of the first tab begin where the name of a page does. */
 .topbar__name--tabs {
   flex: 0 0.01 auto; /* What is open gives way before them. */
