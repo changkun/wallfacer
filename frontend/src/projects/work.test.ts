@@ -1,6 +1,6 @@
 // What stands beside the conversation of a project: its work, its plan and its notes, and a task that
 // is opened from there.
-import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { createWebHistory, type RouterHistory } from 'vue-router';
 import type { Task } from '../api/types';
 import { aBoardTask, aView } from '../../tests/board';
@@ -16,7 +16,9 @@ import { useTeamStore } from '../team/team';
 import { useProjectsStore } from './projects';
 
 let pinia: ReturnType<typeof stores>;
-beforeEach(() => { pinia = stores(); windowIs(1440); });
+// It is noon: what was done two hours ago was done today.
+beforeEach(() => { vi.useFakeTimers({ now: new Date().setHours(12, 0, 0, 0), toFake: ['Date'] }); pinia = stores(); windowIs(1440); });
+afterEach(() => { vi.useRealTimers(); });
 
 const hoursAgo = (n: number) => minutesAgo(n * 60);
 const task = (id: string, over: Partial<Task> = {}) => aTask({ id, title: id, project: 'p1', ...over });

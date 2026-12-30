@@ -1,6 +1,6 @@
 // The page of a project: which one an address shows, its conversation and its other chats, and what a
 // person can do with the project itself.
-import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { createWebHistory, type Router, type RouterHistory } from 'vue-router';
 import { aChat, message, serveChats } from '../../tests/chat';
 import { alerts, control, field, fill, press, settle, show, stores, textIn, textsIn, windowIs, wordsOf } from '../../tests/page';
@@ -13,7 +13,9 @@ import { useChatWindowStore } from '../chat/chatWindow';
 import { useProjectsStore } from './projects';
 
 let pinia: ReturnType<typeof stores>;
-beforeEach(() => { pinia = stores(); windowIs(1440); });
+// It is noon: what was done five minutes ago was done today.
+beforeEach(() => { vi.useFakeTimers({ now: new Date().setHours(12, 0, 0, 0), toFake: ['Date'] }); pinia = stores(); windowIs(1440); });
+afterEach(() => { vi.useRealTimers(); });
 
 const head = () => wordsOf(document.querySelector('header.topbar')!);
 const title = () => document.querySelector('h1')?.textContent;
