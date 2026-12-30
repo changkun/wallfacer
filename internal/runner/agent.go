@@ -296,9 +296,6 @@ func (r *Runner) runOn(ctx context.Context, on harness.Pick, run agentRun) (*age
 	if h, ok := harness.Lookup(on.Harness); ok && !h.Can().Resume && run.fresh != "" {
 		run.prompt, run.session = run.fresh, ""
 	}
-	if run.breaker != nil && !run.breaker.Allow() {
-		return nil, fmt.Errorf("%s: circuit breaker open: agents could not be started several times in a row", run.role)
-	}
 	if run.need.Toolless {
 		empty, remove, err := r.emptyFolder()
 		if err != nil {
@@ -307,13 +304,18 @@ func (r *Runner) runOn(ctx context.Context, on harness.Pick, run agentRun) (*age
 		defer remove()
 		run.dir = empty
 	}
+	if run.breaker != nil && !run.breaker.Allow() {
+		return nil, fmt.Errorf("%s: circuit breaker open: agents could not be started several times in a row", run.role)
+	}
 	ctx, end := context.WithCancelCause(ctx)
 	defer end(nil)
 	handle, err := r.backend.Launch(ctx, r.processSpec(on, run))
 	if err != nil {
-		// A run that was stopped says nothing about launches. When it was the
-		// trial after a pause, though, only a result makes room for another.
-		if run.breaker != nil && (ctx.Err() == nil || run.breaker.State() == circuitbreaker.HalfOpen) {
+		switch {
+		case run.breaker == nil:
+		case ctx.Err() != nil: // a run that was stopped says nothing about launches
+			run.breaker.Release()
+		default:
 			run.breaker.RecordFailure()
 		}
 		return nil, fmt.Errorf("launch the %s agent: %w", run.role, err)

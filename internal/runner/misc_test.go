@@ -231,8 +231,8 @@ func TestLaunchBreakerOpen_DoesNotConsumeProbe(t *testing.T) {
 
 // TestLaunchBreakerAllow_LeavesTheTrial checks the way back after agents could
 // not be started: the automation asks whether an agent could be, and the launch
-// that follows is still let through. One that is stopped in the middle does not
-// keep others from being tried.
+// that follows is still let through. After one that is stopped in the middle the
+// next is tried at once.
 func TestLaunchBreakerAllow_LeavesTheTrial(t *testing.T) {
 	t.Parallel()
 	_, r := setupRunnerWithCmd(t, nil, fakeCmdScript(t, happyHeadlessStdout, 0))
@@ -259,7 +259,6 @@ func TestLaunchBreakerAllow_LeavesTheTrial(t *testing.T) {
 		t.Fatalf("the trial that was stopped = %v", err)
 	}
 
-	now = now.Add(2 * time.Minute)
 	if !r.LaunchBreakerAllow() {
 		t.Fatal("no other trial after one that was stopped")
 	}
