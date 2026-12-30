@@ -14,6 +14,8 @@ const props = withDefaults(defineProps<{
   size?: number;
   /** In grey, for what is put away. */
   away?: boolean;
+  /** Names a state that nothing is in, so nothing turns. */
+  still?: boolean;
 }>(), { label: undefined, share: 0.5, size: 16 });
 
 const name = computed(() => props.label ?? GLYPH[props.glyph]);
@@ -35,7 +37,7 @@ const closed = computed(() => `${AROUND * Math.min(1, Math.max(0, props.share))}
     </template>
     <template v-else-if="glyph === 'run'">
       <circle class="glyph__track" cx="8" cy="8" r="6.25" />
-      <path class="glyph__turn" d="M8 1.75A6.25 6.25 0 0 1 11.125 13.413" />
+      <path class="glyph__turn" :class="{ 'glyph__turn--still': still }" d="M8 1.75A6.25 6.25 0 0 1 11.125 13.413" />
       <circle class="glyph__core" cx="8" cy="8" r="2.25" />
     </template>
     <template v-else-if="glyph === 'wait'">
@@ -75,6 +77,9 @@ const closed = computed(() => `${AROUND * Math.min(1, Math.max(0, props.share))}
   stroke-linecap: round;
   transform-origin: center;
   animation: spin 1.1s linear infinite;
+}
+.glyph__turn--still {
+  animation: none;
 }
 .glyph__core,
 .glyph__disc {

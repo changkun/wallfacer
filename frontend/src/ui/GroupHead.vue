@@ -17,5 +17,5 @@ const number = computed(() => { const { all, shown } = props.of; return props.fi
 </script>
 
 <template>
-  <ListHead :name="of.name" :count="number" :title="spent" :tag="tag"><GroupMark :of="of" /></ListHead>
+  <ListHead :name="of.name" :count="number" :title="spent" :tag="tag"><GroupMark :of="of" :empty="!of.all.length" /></ListHead>
 </template>
