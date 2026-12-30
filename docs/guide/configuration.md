@@ -20,7 +20,7 @@ Which models your agents use, and the accounts that have them.
 
 - **Default**: used for tasks and chats whose model is **Auto**, and for agents without a model of their own. If it is **Auto** as well, Wallfacer uses the default model of the first connected account on the page.
 - A reviewer uses the default model, and of several each uses another of your accounts. `WALLFACER_REVIEW_MODEL` in the [settings file](#files-and-locations) names another model for a single reviewer, or for the first of several. The settings of a workspace have [a model for each reviewer](workspaces.md#review).
-- Titles, summaries and commit messages use the small model of the account that the default model belongs to: Haiku for Claude, GPT-6 Luna for OpenAI. For Cursor and other providers, and for an account with its own base URL, it is the default model. `WALLFACER_SMALL_MODEL` names another one.
+- Titles, summaries and commit messages use the small model of the account that the default model belongs to: Haiku for Claude, GPT-6 Luna for OpenAI. For Grok Build and other providers, and for an account with its own base URL, it is the default model. `WALLFACER_SMALL_MODEL` names another one.
 
 An agent with a model of its own always uses it. Otherwise the model of the task or chat counts, and then the one here.
 
@@ -47,7 +47,7 @@ While you sign in or a test runs, it says so there as well. A row without a word
 | **Latere** | | An API key, which you [create on the platform](https://platform.latere.ai/console/keys); the base URL |
 | **Claude** | **Sign in**, or `claude auth login` in a terminal | An API key, or a token from `claude setup-token`; the API base URL |
 | **OpenAI** | **Sign in**, or `codex login` in a terminal | An API key; the API base URL |
-| **Cursor** | `cursor-agent login` in a terminal | An API key |
+| **Grok Build** | `grok login` in a terminal | An API key of xAI |
 | **Other providers** | In a terminal; see [below](#other-providers) | |
 
 **Sign in** starts Claude Code or Codex, which opens the page of the provider in the browser of this computer. The program keeps the sign-in and renews it, so it is the same one that you have in a terminal. If no page opens, run the command that is shown there.
@@ -58,6 +58,8 @@ If there is more than one way to get in, the first of these counts:
 2. the saved API key,
 3. the sign-in of the program, or a command that prints a key in its own settings (`apiKeyHelper` of Claude Code),
 4. a key in the environment of the terminal where Wallfacer was started, such as `ANTHROPIC_API_KEY`.
+
+Grok Build is different: its sign-in counts before the key, so run `grok logout` to use the key.
 
 With the base URL of another server, only a key counts. Signing in to Claude takes the place of a saved token. A saved API key stays, and **Remove** beside it takes it away.
 
@@ -510,7 +512,7 @@ Agents get what is in the file and in the environment, except `WALLFACER_SERVER_
 
 | Variable | Description |
 |---|---|
-| `WALLFACER_MODEL` | Default model: `opus`, `gpt-6.2-sol`, `ollama/qwen3-coder`, or the name of an account (`latere`, `claude`, `openai`, `cursor`, `others`) for its default model. A model of Latere has its name in front: `latere/anthropic/claude-opus-5.6`. For other providers OpenCode is used, or Pi if that is missing; `pi:ollama/qwen3-coder` always uses Pi, and `pi:` alone its default model. [Settings › Models](#models) sets this and the next two |
+| `WALLFACER_MODEL` | Default model: `opus`, `gpt-6.2-sol`, `ollama/qwen3-coder`, or the name of an account (`latere`, `claude`, `openai`, `grok`, `others`) for its default model. A model of Latere has its name in front: `latere/anthropic/claude-opus-5.6`. For other providers OpenCode is used, or Pi if that is missing; `pi:ollama/qwen3-coder` always uses Pi, and `pi:` alone its default model. [Settings › Models](#models) sets this and the next two |
 | `WALLFACER_REVIEW_MODEL` | Model for reviews; empty: the default model |
 | `WALLFACER_SMALL_MODEL` | Model for titles, summaries and commit messages; empty: the small one of the same account (`haiku`, `gpt-6-luna`), or the default model when it has none |
 | `CLAUDE_CODE_OAUTH_TOKEN` | Claude OAuth token from `claude setup-token`; takes precedence over the API key |
@@ -521,7 +523,7 @@ Agents get what is in the file and in the environment, except `WALLFACER_SERVER_
 | `OPENAI_BASE_URL` | Custom OpenAI-compatible endpoint |
 | `LATERE_API_KEY` | API key of the Latere platform |
 | `LATERE_BASE_URL` | Another address for the models of Latere; empty: `https://api.latere.ai/v1/models` |
-| `CURSOR_API_KEY` | Cursor API key; not needed after `cursor-agent login` |
+| `XAI_API_KEY` | xAI API key for Grok Build; not needed after `grok login` |
 | `OPENCODE_SERVER_PASSWORD` | Reserved for a future OpenCode server-attach path |
 
 Which model `claude` or `openai` stands for when no certain one is chosen:
@@ -539,7 +541,7 @@ Which model `claude` or `openai` stands for when no certain one is chosen:
 | `WALLFACER_MAX_AGENTS` | `8` | How many agents run at the same time in all workspaces together. Further ones wait, and [Automation](automation.md) starts no task while so many tasks run. `0` is no limit |
 | `WALLFACER_AGENT_NICE` | | Niceness applied to agent processes; negative disables |
 | `WALLFACER_AGENT_SESSION_WINDOW_DAYS` | `30` | Default window for session cost analytics; 0 = all time |
-| `WALLFACER_HOST_CLAUDE_BINARY` | found on `PATH` | Where the program `claude` is; likewise with `_CODEX_`, `_CURSOR_`, `_OPENCODE_` and `_PI_` |
+| `WALLFACER_HOST_CLAUDE_BINARY` | found on `PATH` | Where the program `claude` is; likewise with `_CODEX_`, `_GROK_`, `_OPENCODE_` and `_PI_` |
 | `WALLFACER_TERMINAL_ENABLED` | `true` | Integrated host terminal panel; set `false` to disable |
 | `WALLFACER_KEEP_AWAKE` | `true` | Keeps the computer awake while Wallfacer runs; set `false` to let it sleep |
 | `WALLFACER_LOOK_FOR_UPDATES` | `true` | Asks GitHub once a day whether there is a newer version; set `false` to never ask |

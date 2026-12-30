@@ -20,7 +20,7 @@ Open the page of your organization on the server, then **Rules**. Only owners ca
 | **Release** | **Owners** alone. It is about releases with a tag |
 | **Approval** | On or off: whether commits record who approved the work. See [Who approved a change](shipping.md#who-approved-a-change) |
 | **Automation** | **Off**, or **Start** for starting tasks and nothing else |
-| **Models** | Latere, Claude, OpenAI, Cursor, other providers |
+| **Models** | Latere, Claude, OpenAI, Grok Build, other providers |
 
 ## Where they hold
 

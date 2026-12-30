@@ -152,6 +152,11 @@ before you merge it.
   Models**. The list then has the models of several makers that this key may use. They need no
   other program: Wallfacer has an agent of its own for them.
 
+- **Grok Build takes the place of Cursor**, whose program for the terminal has become a part of
+  it. Install [Grok Build](https://docs.grok.com/build/overview), or run `cursor-agent update
+  --channel grok`, and sign in with `grok login`. What was set to Cursor uses Grok Build now. A key
+  is saved under **Settings › Models** or as `XAI_API_KEY`; `CURSOR_API_KEY` is not read any more.
+
 - **Settings › Models takes the place of Harness.** It has the default model, and a row for
   each account with **Sign in**, **Test** and the fields for a key. Other models for reviews
   and titles are set in `~/.wallfacer/.env`, and shown here once they are.
@@ -708,6 +713,7 @@ before you merge it.
 | `WALLFACER_REVIEW_FORKS`, `WALLFACER_REVIEW_ROUNDS` | Options of a debate, in each workspace |
 | `WALLFACER_SANDBOX_TITLE`, `WALLFACER_SANDBOX_OVERSIGHT`, `WALLFACER_SANDBOX_COMMIT_MESSAGE`, `CLAUDE_TITLE_MODEL`, `CODEX_TITLE_MODEL` | `WALLFACER_SMALL_MODEL` |
 | `WALLFACER_PLANNING_WINDOW_DAYS` | `WALLFACER_AGENT_SESSION_WINDOW_DAYS` |
+| `CURSOR_API_KEY`, `WALLFACER_HOST_CURSOR_BINARY` | `XAI_API_KEY` with a key of xAI, `WALLFACER_HOST_GROK_BINARY`; the old ones are not converted |
 | `WALLFACER_REVIEW_COST_CAP`, `WALLFACER_OVERSIGHT_INTERVAL`, `WALLFACER_ARCHIVED_TASKS_PER_PAGE`, `WALLFACER_REFINE_SESSIONS_LIMIT` | Nothing; these settings are gone |
 
 ### API
@@ -1104,7 +1110,7 @@ Before you update:
   chosen.
 
 - An agent writes a note up when you ask for it: a summary, the decisions, the open
-  questions and what there is to do. It has no tools, or on Codex, Cursor and OpenCode
+  questions and what there is to do. It has no tools, or on Codex, Grok Build and OpenCode
   only those that read. What you typed stays below.
 
 - The note of an event has a **Brief**: what was decided and promised the last times, what
