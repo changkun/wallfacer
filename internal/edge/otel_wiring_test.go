@@ -4,12 +4,15 @@
 package edge
 
 import (
+	"io"
+	"maps"
 	"net/http"
 	"net/http/httptest"
 	"os"
 	"path/filepath"
 	"slices"
 	"strings"
+	"sync"
 	"testing"
 
 	otelapi "go.opentelemetry.io/otel"
@@ -19,20 +22,31 @@ import (
 	"latere.ai/x/wallfacer/internal/oteltest"
 )
 
-// otlpSink stands in for a collector so otel.Bootstrap takes its live path
-// instead of the noop path it uses when OTEL_EXPORTER_OTLP_ENDPOINT is unset.
-// Nothing asserts on what is exported; the point is that Bootstrap registers
-// real globals.
-func otlpSink(t *testing.T) {
+// otlpSink stands in for a collector, so that otel.Bootstrap takes its live path and not the one
+// without an address. It returns what the collector got so far, by address.
+func otlpSink(t *testing.T) func() map[string]string {
 	t.Helper()
-	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
-		w.WriteHeader(http.StatusOK)
+	var mu sync.Mutex
+	got := map[string]string{}
+	srv := httptest.NewServer(http.HandlerFunc(func(_ http.ResponseWriter, r *http.Request) {
+		body, err := io.ReadAll(r.Body)
+		if err != nil {
+			t.Errorf("%s: %v", r.URL.Path, err)
+		}
+		mu.Lock()
+		defer mu.Unlock()
+		got[r.URL.Path] += string(body)
 	}))
 	t.Cleanup(srv.Close)
 	t.Setenv("OTEL_EXPORTER_OTLP_ENDPOINT", srv.URL)
 	// Sample every root span so span assertions are not flaky at the default
 	// head-sampling ratio.
 	t.Setenv("OTEL_TRACES_SAMPLER_ARG", "1.0")
+	return func() map[string]string {
+		mu.Lock()
+		defer mu.Unlock()
+		return maps.Clone(got)
+	}
 }
 
 // newRunServer boots the run tree and returns it with the server key
@@ -87,6 +101,34 @@ func TestRunBootstrapsTelemetry(t *testing.T) {
 	fields := otelapi.GetTextMapPropagator().Fields()
 	if !slices.Contains(fields, "traceparent") {
 		t.Fatalf("run did not register a W3C propagator, fields = %v", fields)
+	}
+}
+
+// TestRunExportsTelemetry checks that a collector gets all three kinds from a server. A version of
+// the OpenTelemetry SDK that the shared package does not know has once turned all of them off, with
+// a line in the log. The key that opens the console from another computer is in none of them, which
+// otelhttp v0.73.0 would change: it writes the query of a request into its span.
+func TestRunExportsTelemetry(t *testing.T) {
+	received := otlpSink(t)
+	sc, key := newRunServer(t)
+	sc.Srv.Handler.ServeHTTP(httptest.NewRecorder(), healthRequest(key))
+	sc.Srv.Handler.ServeHTTP(httptest.NewRecorder(), httptest.NewRequest(http.MethodGet, "/?token="+key, nil))
+	sc.Shutdown() // it sends what waits
+
+	got := received()
+	for path, all := range got {
+		if strings.Contains(all, key) {
+			t.Errorf("%s got the key of the server, which was in the address of a page", path)
+		}
+	}
+	for path, want := range map[string]string{
+		"/v1/traces":  "GET /api/debug/health",
+		"/v1/metrics": "go.goroutine.count",
+		"/v1/logs":    "shutdown complete",
+	} {
+		if !strings.Contains(got[path], want) || !strings.Contains(got[path], "wallfacer") {
+			t.Errorf("%s got %d bytes without %q of the service wallfacer", path, len(got[path]), want)
+		}
 	}
 }
 
