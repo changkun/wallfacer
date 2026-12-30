@@ -76,6 +76,18 @@
   height: 16px;
   background: var(--rule-2);
 }
+.topbar > .topbar__name--apart + .topbar__over.at-edge {
+  position: relative;
+  margin-left: 9px;
+}
+.topbar__name--apart + .topbar__over::before {
+  content: "";
+  position: absolute;
+  left: -10px;
+  width: 1px;
+  height: 16px;
+  background: var(--rule-2);
+}
 /* The name of what lies over the page, once its own heading is out of sight. */
 .topbar__open {
   min-width: 0;

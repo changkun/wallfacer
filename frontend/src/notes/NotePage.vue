@@ -12,7 +12,7 @@ import OpenNote from './OpenNote.vue';
 import { readNote, type Note } from './server';
 
 const props = defineProps<{ id: string }>();
-useOneThing(() => ({ label: 'All notes', to: NOTES }));
+useOneThing(() => ({ label: 'All notes', to: NOTES, over: true, afterName: true }));
 const note = useResource((signal) => readNote(props.id, signal));
 useKeptUp(note.reload, () => [note.data.value?.write_up, note.data.value?.brief].some((written) => written?.state === 'writing' || written?.state === 'planned')
   || ['waiting', 'listening'].includes(note.data.value?.sound?.state ?? ''));

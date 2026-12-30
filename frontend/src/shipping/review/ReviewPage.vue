@@ -25,7 +25,7 @@ import ProblemCard from './ProblemCard.vue';
 import ReadingPart from './ReadingPart.vue';
 import ReviewForm from './ReviewForm.vue';
 
-useOneThing(() => ({ label: 'Shipping', to: SHIPPING }));
+useOneThing(() => ({ label: 'Shipping', to: SHIPPING, over: true }));
 const route = useRoute();
 const router = useRouter();
 const place = computed<PullPlace>(() => ({ folder: String(route.query.folder ?? ''), number: Number(route.query.number) || 0 }));

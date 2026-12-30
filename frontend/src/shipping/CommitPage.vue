@@ -22,7 +22,7 @@ import CommitTasks from './CommitTasks.vue';
 import RecordEntries from './RecordEntries.vue';
 import { useShippingStore } from './state';
 
-useOneThing(() => ({ label: 'Shipping', to: SHIPPING }));
+useOneThing(() => ({ label: 'Shipping', to: SHIPPING, over: true }));
 const route = useRoute();
 const router = useRouter();
 const now = useNow();

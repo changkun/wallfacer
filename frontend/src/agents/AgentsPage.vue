@@ -11,6 +11,7 @@ import LoadState from '../ui/LoadState.vue';
 import { useOneThing } from '../ui/bar';
 import PageFrame from '../ui/PageFrame.vue';
 import { useResource } from '../ui/resource';
+import { sideEnd } from '../ui/sideList';
 import AgentsOverview from './AgentsOverview.vue';
 import AgentView from './AgentView.vue';
 import DefinitionProblems from './DefinitionProblems.vue';
@@ -36,7 +37,7 @@ const taken = { agent: computed(() => new Set(agents.value.map((a) => a.slug))),
 
 /** What the address names, and nothing for the page itself. */
 const asked = computed(() => agentsIn(route.query));
-useOneThing(() => (asked.value.what ? { label: 'Agents', to: AGENTS } : undefined));
+useOneThing(() => (asked.value.what ? { label: 'Agents', to: AGENTS, over: true, afterName: sideEnd.value > 0 } : undefined));
 const template = computed(() => templateOf(route.query.template));
 const from = computed(() => asked.value.from);
 const named = computed(() => asked.value.slug ?? from.value);

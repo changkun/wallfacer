@@ -58,10 +58,23 @@ it.each([
   await vi.waitFor(() => { expect(barAtTheFoot()).not.toBeNull(); });
 });
 
+it.each([
+  ['/notes/n1', 'All notes', '/notes'], ['/settings?tab=agents&workflow=implement', 'Agents', '/settings?tab=agents'],
+  ['/shipping/commit?folder=/srv/app&commit=abc', 'Shipping', '/shipping'], ['/shipping/review?folder=/srv/app&number=7', 'Shipping', '/shipping'],
+])('%s has taken the place of its list in a wide window too, and “%s” leads back', async (address, back, to) => {
+  windowIs(1400);
+  const { router } = await open(address);
+  const link = document.querySelector<HTMLElement>('header .topbar__over')!;
+  expect(wordsOf(link)).toBe(back);
+  await press(back, document.querySelector('header')!);
+  expect(router.currentRoute.value.fullPath).toBe(to);
+  await vi.waitFor(() => { expect(document.querySelector('.topbar__over')).toBeNull(); });
+});
+
 it('goes on a phone from an agent back to all of them, and from there to the settings', async () => {
   windowIs(390);
   const { router } = await open('/settings?tab=agents&agent=planner');
-  expect(wordsOf(document.querySelector('.topbar__name')!)).toBe('Agents');
+  expect(document.querySelector('.topbar__name')).toBeNull();
   await press('Agents', document.querySelector('header')!);
   expect(router.currentRoute.value.fullPath).toBe('/settings?tab=agents');
   await press('Settings', document.querySelector('header')!);

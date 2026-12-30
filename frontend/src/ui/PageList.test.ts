@@ -2,7 +2,7 @@ import { expect, it, vi } from 'vitest';
 import { defineComponent, h } from 'vue';
 import { useRoute } from 'vue-router';
 import { control, press, settle, show, stores, windowIs } from '../../tests/page';
-import { wayBack } from './bar';
+import { useOneThing, wayBack } from './bar';
 import PageList from './PageList.vue';
 
 const to = (id: string) => ({ path: '/book', query: { page: id } });
@@ -72,4 +72,13 @@ it('has the way back itself where only the page is narrow and not the window', a
   const { host } = await show(Book, { pinia: stores(), at: '/book?page=two' });
   await press('Book', host);
   expect(list()).toBeTruthy();
+});
+
+it('leaves the way back to a part that has opened something in its own place', async () => {
+  windowIs(390);
+  vi.stubGlobal('matchMedia', () => ({ matches: false, addEventListener() {}, removeEventListener() {} }));
+  const Opened = defineComponent(() => { useOneThing(() => ({ label: 'Two', to: '/book?page=two', over: true })); return () => 'the thing'; });
+  await show({ render: () => h(PageList, { label: 'Book', home: '/book', groups: GROUPS, open: 'two', chosen: true }, { default: () => h(Opened) }) }, { pinia: stores(), at: '/book?page=two' });
+  expect(wayBack.value).toMatchObject({ label: 'Two' });
+  expect(() => control('Book')).toThrow();
 });

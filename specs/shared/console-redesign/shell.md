@@ -122,9 +122,14 @@ the page or the workspace. "Open folder" of the search opens it with the menu of
 `useOneThing(() => …)` (`ui/bar.ts`) with the way back from it, `{ label, to }`, or with `true`
 when it is in no list. The bar at the foot is gone then, and `PageBar` has the way back as an
 arrow at the left. An open chat, spec, file, note, commit, review, agent and workflow do so. A
-drawing and an open terminal are in no list: the menu button stands at the top there. What lies over
-its page, as an open task does, says so with `over`: the bar has the way back at every width then,
-with the name of the page below in place of its own.
+drawing and an open terminal are in no list: the menu button stands at the top there.
+
+**A wide window has it too where the list is not beside the thing.** An open task, note, commit,
+review, agent and workflow stand in the place of their list and say so with `over`: the bar has the
+way back at every width then, with its words, "‹ Shipping", in place of the name of the page. A
+spec and a file have their list beside them and need none. With `afterName` the bar keeps the name
+and has the way back after it, because what it names is still there: the list of the settings beside
+a workflow, the tabs of the Library over a note. The code is in `ui/WayBackLink.vue`.
 
 While the keyboard is up (`lib/keyboard.ts`) the bar moves out of the window and keeps its
 place, so nothing on the page moves.

@@ -50,8 +50,10 @@ function useSaid<T>() {
 export interface WayBack {
   label: string;
   to: RouteLocationRaw;
-  /** The thing lies over that page, so the bar has the way back at every width, with its words, in place of the name of the page. */
+  /** The thing stands in the place of that list or page, so the bar has the way back at every width, with its words, in place of the name of the page. */
   over?: boolean;
+  /** With over: what the bar names is still there beside the thing, such as the list of the settings. The name stays, except where a narrow window has no room for both, and the way back is after it. */
+  afterName?: boolean;
   /** Goes there, where that is more than following the link. */
   leave?: () => void;
 }
@@ -62,9 +64,10 @@ export const oneThing = computed(() => things.all.map((of) => of()).findLast(Boo
 export const wayBack = computed(() => (typeof oneThing.value === 'object' ? oneThing.value : undefined));
 
 /**
- * Says that the page shows one thing that a person reads or writes, such as a note. A narrow
- * window then has the way back at the left of the bar, and a phone no bar at its foot. What
- * lies over its page, such as an open task, has the way back in a wide window too.
+ * Says that the page shows one thing that a person reads or writes, such as a spec. A narrow
+ * window then has the way back at the left of the bar, and a phone no bar at its foot. Where
+ * the list is not beside the thing in a wide window either, as with an open task, a workflow or
+ * a note, `over` gives that one the way back too.
  */
 export const useOneThing = (of: () => WayBack | boolean | undefined) => { things.say(of); };
 

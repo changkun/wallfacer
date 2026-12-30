@@ -8,12 +8,12 @@ An **agent** has instructions, a model, and a rule for what it does with files. 
 - **All agents** lists the agents that you have made.
 - **Current tasks** lists what is on its way: at the end of a row is the agent that works on the task now, or **Waits for you**. If a task does not run the default workflow, the name of its workflow is there too. Five are listed; a press on the last row leads to the others on the board. The list is not there while nothing runs or waits.
 
-In the first two lists, the end of a row shows how the last run ended, with the same marks as [on the board](board.md#the-state-of-a-task), and when. A press on a row opens the workflow, the agent or the task.
+In the first two lists, the end of a row shows how the last run ended, with the same marks as [on the board](board.md#the-state-of-a-task), and when. A press on a row opens the workflow, the agent or the task. **‹ Agents** at the top leads back to the list.
 
 ## Your first own workflow
 
 1. Press **New** beside **All agents**, choose the [template](#making-an-agent) **Reviewer** and press **Save**. The agent is yours now.
-2. Go back to **Agents**, press **New** beside **Workflows**, and give the workflow a name.
+2. Press **‹ Agents** at the top, then **New** beside **Workflows**, and give the workflow a name.
 3. Press **Add agent** and choose **Implementation**. It does the work.
 4. Press **+** below it and choose **Reviewer**. Press its row, and turn on **Send back**.
 5. Press **Save**, then **Try**. Write what the agents should work on and press **Start**.

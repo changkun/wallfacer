@@ -6,7 +6,7 @@
 import { computed, ref, watch } from 'vue';
 import { RouterLink, type RouteLocationRaw } from 'vue-router';
 import AppIcon from './AppIcon.vue';
-import { useOneThing } from './bar';
+import { useOneThing, wayBack } from './bar';
 import InBar from './InBar.vue';
 import MarkTile from './MarkTile.vue';
 import { vSideList } from './sideList';
@@ -49,14 +49,15 @@ const root = ref<HTMLElement | null>(null);
 const size = useSize(root);
 const narrow = computed(() => size.width > 0 && size.width <= NARROW);
 const listed = computed(() => narrow.value && !props.chosen);
-/** A narrow window has the way back in its bar by itself. */
+/** A narrow window has the way back in its bar by itself, and so has what a part has opened in its own place, which leads to that part first. */
 const inNarrowWindow = useMedia(NARROW_WINDOW);
+const hasOwn = computed(() => inNarrowWindow.value || !!wayBack.value?.over);
 useOneThing(() => (narrow.value && props.chosen ? { label: props.label, to: props.home } : undefined));
 const isOpen = (id: K) => !listed.value && id === props.open;
 </script>
 
 <template>
-  <InBar v-if="narrow && chosen && !inNarrowWindow" place="beside">
+  <InBar v-if="narrow && chosen && !hasOwn" place="beside">
     <RouterLink class="btn quiet" :to="home" :aria-label="label"><AppIcon name="chevron-left" :size="14" /> All</RouterLink>
   </InBar>
   <div ref="root" class="page-list under-bar" :class="{ 'page-list--listed': listed }">

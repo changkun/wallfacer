@@ -7,8 +7,8 @@ import AppIcon from '../ui/AppIcon.vue';
 import { barIsTight, oneThing, wayBack, type BarCommand } from '../ui/bar';
 import PageBar from '../ui/PageBar.vue';
 import { hint } from '../ui/shortcuts';
-import { agentsIn, projectOf } from '../lib/links';
-import { NARROW, PHONE, useMedia } from '../lib/useSize';
+import { projectOf } from '../lib/links';
+import { PHONE, useMedia } from '../lib/useSize';
 import { useChatWindowStore } from '../chat/chatWindow';
 import { useSubjectStore } from '../chat/subject';
 import { useDockStore } from '../terminal/dock';
@@ -16,7 +16,7 @@ import { useUiStore } from '../stores/ui';
 import { useWorkspacesStore } from '../stores/workspaces';
 import LibraryTabs from './LibraryTabs.vue';
 import { useLibrary } from './library';
-import { pageAt, pageOf, PHONE_PAGES } from './nav';
+import { pageAt, PHONE_PAGES } from './nav';
 import RecordingMark from './RecordingMark.vue';
 
 defineProps<{ /** The page is not the one that the address names. */ unnamed?: boolean }>();
@@ -27,12 +27,9 @@ const subject = useSubjectStore();
 const dock = useDockStore();
 const workspaces = useWorkspacesStore();
 
-const narrow = useMedia(NARROW);
 const page = computed(() => {
   // The page of a project says itself which one it is.
-  if (projectOf(route.path) !== undefined) return undefined;
-  // One agent is below all of them, and the list of the settings is not beside it.
-  return narrow.value && agentsIn(route.query).what ? pageOf(route) : pageAt(route.path);
+  return projectOf(route.path) === undefined ? pageAt(route.path) : undefined;
 });
 const library = useLibrary();
 const phone = useMedia(PHONE);

@@ -8,6 +8,7 @@ import InBar from './InBar.vue';
 import PageBar from './PageBar.vue';
 import PageFrame from './PageFrame.vue';
 import PageTabs from './PageTabs.vue';
+import { sideEnd } from './sideList';
 
 let pinia: ReturnType<typeof stores>;
 beforeEach(() => { pinia = stores(); });
@@ -75,6 +76,19 @@ describe('the way back from the one thing that a page shows', () => {
     windowIs(390);
     await show(withThing(() => true), { pinia });
     expect(() => control('All notes')).toThrow();
+  });
+
+  it.each([
+    ['in place of the name', 1200, {}, 0, 'All notes'],
+    ['after the name, where what that names is still there', 1200, { afterName: true }, 0, 'Notes All notes'],
+    ['in place of the name in a narrow window', 390, { afterName: true }, 0, 'All notes'],
+    ['after the name of a list that is there in a narrow window', 820, { afterName: true }, 220, 'Notes All notes'],
+  ])('has its words where the thing has taken the place of the list: %s', async (_, width, more, list, words) => {
+    windowIs(width);
+    sideEnd.value = list;
+    await show(withThing(() => ({ ...NOTES, over: true, ...more })), { pinia });
+    expect(wordsOf(bar())).toBe(words);
+    sideEnd.value = 0;
   });
 
   it('is that of the page and not of what is around it, and goes with it', async () => {

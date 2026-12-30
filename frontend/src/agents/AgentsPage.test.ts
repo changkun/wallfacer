@@ -8,6 +8,7 @@ import { useConfigStore } from '../stores/config';
 import { useTaskStore } from '../stores/tasks';
 import { useDialogStore } from '../ui/dialog';
 import PageBar from '../ui/PageBar.vue';
+import { sideEnd } from '../ui/sideList';
 import Toaster from '../ui/Toaster.vue';
 import AgentsPage from './AgentsPage.vue';
 
@@ -42,7 +43,7 @@ async function open<Call extends string>(at = '/settings?tab=agents', answers?: 
     'POST /api/agents': {}, 'PUT /api/agents/scout': {}, 'DELETE /api/agents/spare': null, 'GET /tasks/run-1/turn-usage': [],
     'GET /files': { files: ['api/AGENTS.md', 'api/README.md', 'api/docs/AGENTS.md'] },
   }, answers);
-  return { ...await show({ components: { AgentsPage, PageBar, Toaster }, template: '<PageBar name="Agents" to="/settings?tab=agents" /><AgentsPage /><Toaster />' }, { pinia, at }), server };
+  return { ...await show({ components: { AgentsPage, PageBar, Toaster }, template: '<PageBar name="Settings" /><AgentsPage /><Toaster />' }, { pinia, at }), server };
 }
 const text = () => document.body.textContent!.replace(/\s+/g, ' ');
 const section = (name: string) => document.querySelector(`section[aria-label="${name}"]`)!;
@@ -317,13 +318,17 @@ test('a row opens its workflow, and the way back leads to all of them', async ()
 });
 
 const bar = () => saysOf(document.querySelector('.topbar')!);
-test('the bar names the page, and only the heading what is open', async () => {
+test('the bar has the way back to the page, and only the heading names what is open', async () => {
   const { router } = await open('/settings?tab=agents&workflow=review-twice');
   for (const at of ['workflow=review-twice', 'agent=scout', 'workflow=implement', 'new=agent']) {
     await router.push(`/settings?tab=agents&${at}`);
     await settle();
-    expect(document.querySelector('.topbar__name')!.textContent).toBe('Agents');
-    expect(bar()).toMatch(/^Agents( Try)?( Duplicate)?$/);
+    expect(wordsOf(document.querySelector('.topbar__over')!)).toBe('Agents');
+    expect(bar(), 'without the list of the settings').toBe('Agents');
+    sideEnd.value = 220;
+    await settle();
+    expect(bar(), 'with it at the side').toBe('Settings Agents');
+    sideEnd.value = 0;
   }
 });
 

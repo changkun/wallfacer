@@ -139,7 +139,7 @@ such as tests, where its program lets it. That is no wall, and the guide says so
 
 `/agents` answers one question: who does my work? What is selected there opens as a page of its own
 (`/agents/workflow/<short name>`, `/agents/agent/<short name>`, `/agents/new/…`) with its name as the
-heading. The bar names the page Agents and has the way back. A page takes the place of the dialog of an agent, because trying one needs
+heading. The bar has the way back at every width, "‹ Agents", and the list is then where it was left. A page takes the place of the dialog of an agent, because trying one needs
 room and a dialog opens no dialog.
 
 **The overview** is three lists in one column, each of one kind of thing: the workflows, the agents
