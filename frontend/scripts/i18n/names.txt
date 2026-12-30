@@ -1,14 +1,15 @@
 Apple
 Changkun Ou
 Claude
-Cursor
 DeepSeek
 Gemini
 GitHub
 Google
 Google Calendar
 Grok
+Grok Build
 Kimi
+Latere
 Linear
 Meta
 Mistral

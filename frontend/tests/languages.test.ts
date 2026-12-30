@@ -8,7 +8,15 @@ import { NAMES, neededOf, PLAIN, plainOf, tablesOf } from '../scripts/i18n/table
 import { LANGUAGES } from '../src/i18n';
 
 /** A folder of src/ with a "/" at its end, or a file. It goes away once it has every folder. */
-const FINISHED = ['api/', 'lib/', 'settings/AppearanceTab.vue', 'settings/SettingsPage.vue', 'shell/', 'stores/', 'ui/'];
+const FINISHED = [
+  'api/',
+  'lib/',
+  'settings/AppearanceTab.vue',
+  'settings/SettingsPage.vue',
+  'shell/',
+  'stores/',
+  'ui/',
+];
 const isFinished = (file: string) => FINISHED.some((done) => (done.endsWith('/') ? file.startsWith(done) : file === done));
 
 const texts = allTexts();

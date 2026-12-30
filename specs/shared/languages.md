@@ -110,7 +110,7 @@ this, and goes away when it names all of them.
 - 24 hours, `12月25日`, `3 分 20 秒`, `5 分钟前`, `昨天`.
 - Plain and short, as other software says it. No 您, no exclamation mark and no dash. A space stands
   between Chinese and Latin letters or digits, and the punctuation is that of Chinese.
-- A button is a verb of two to four characters. What failed says 无法 or 没能, and then what to do.
+- A button is a verb of two to four characters. What failed says 无法 or 未能, and then what to do.
 
 ## Terms
 
@@ -121,7 +121,7 @@ this, and goes away when it names all of them.
 | agent | agent | merge | 合并 |
 | analytics | 统计 | model | 模型 |
 | archive | 归档 | notes | 笔记 |
-| automation | 自动执行 | organization | 组织 |
+| automation | 自动化 | organization | 组织 |
 | backlog | 待办 | phone | 手机 |
 | board | 看板 | plan | 规划 |
 | branch | 分支 | preview | 预览 |
@@ -133,7 +133,7 @@ this, and goes away when it names all of them.
 | comment | 评论 | routine | 定期任务 |
 | commit | 提交 | schedule, event | 日程 |
 | conflict | 冲突 | search | 搜索 |
-| cost | 花费 | settings | 设置 |
+| cost | 费用 | settings | 设置 |
 | dependency | 依赖 | shipping | 交付 |
 | device | 设备 | sign in, sign out | 登录, 退出登录 |
 | dictate | 听写 | spec | 设计文档 |
