@@ -136,6 +136,19 @@ func TestDay_Unread(t *testing.T) {
 	}
 }
 
+// The store gives a task that changes twice within one step of the clock a time that is not yet
+// reached. The clock of the bubble stands still, as the one of Windows does for some milliseconds.
+func TestDay_WhatWaitsSinceThisMoment(t *testing.T) {
+	t.Parallel()
+	synctest.Test(t, func(t *testing.T) {
+		a := newManagedAPI(t, t.TempDir())
+		id := a.makes(t, "add a parser", store.TaskStatusWaiting)
+		if d := a.day(t); len(d.Waiting) != 1 || d.Waiting[0].Path != "/board?task="+id.String() {
+			t.Errorf("the day is %+v, want the task that waits", d)
+		}
+	})
+}
+
 func TestDay_OfAnotherPersonIsHidden(t *testing.T) {
 	t.Parallel()
 	a := newManagedAPI(t, t.TempDir())

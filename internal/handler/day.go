@@ -84,8 +84,9 @@ func (h *Handler) Day(ctx context.Context, now time.Time) (Day, error) {
 func (b *Board) addTo(ctx context.Context, d *Day, now time.Time) error {
 	who := principalFrom(ctx)
 	for _, n := range b.needsNow(ctx, who) {
-		// What still ends by itself does not need them yet.
-		if now.Sub(n.from) < n.after {
+		// What still ends by itself does not need them yet. Anything else does, also when the time of the
+		// task is a moment ahead of the clock (see dateChange in the store).
+		if n.after > 0 && now.Sub(n.from) < n.after {
 			continue
 		}
 		item := DayItem{Workspace: b.id, Title: n.about, Path: n.path, At: n.from, Task: n.task}
