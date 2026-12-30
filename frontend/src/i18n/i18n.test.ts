@@ -8,7 +8,11 @@ const speaks = (...languages: string[]) => vi.stubGlobal('navigator', { language
 
 beforeEach(() => {
   localStorage.clear();
-  vi.doMock('./zh', () => ({ zh: { Inbox: '收件箱', Open: '打开', 'Open|state': '进行中', '{0} of {1}': '{1} 之 {0}', '{0} tasks': '{0} 个任务', 'Press {0} to search.': '按 {0} 搜索。', ' |between': '', 'It failed.': '失败。', 'Move to {0} now': '现在移到 {0} 中', '{0} ago': '{0}前', '{0}, {1}': '{0}、{1}' } }));
+  const answers = {
+    'It failed.': '失败。', 'The command {0} was not found.': '找不到命令 {0}。', 'The spec is {0} and can become {1}.': '设计文档是{0}，可以变为{1}。', 'Pushed {0} to {1}.': '已把 {0} 推送到 {1}。',
+    'complete|value': '已完成', 'drafted|value': '已起草', 'outdated|value': '已过时', ' or |value': '或', ', |value': '、', '{0} commits|value': '{0} 个提交',
+  };
+  vi.doMock('./zh', () => ({ answers, zh: { ...answers, Inbox: '收件箱', Open: '打开', 'Open|state': '进行中', '{0} of {1}': '{1} 之 {0}', '{0} tasks': '{0} 个任务', 'Press {0} to search.': '按 {0} 搜索。', ' |between': '', 'Move to {0} now': '现在移到 {0} 中', '{0} ago': '{0}前', '{0}, {1}': '{0}、{1}', ' |between sentences': '' } }));
 });
 afterEach(() => { vi.unstubAllGlobals(); vi.restoreAllMocks(); });
 
@@ -63,6 +67,17 @@ it('gives the text of the table in another language, and English for what it doe
   expect(t(' ', { as: 'between' }), 'an empty translation is one').toBe('');
   expect([1, 2].map((n) => tn(n, '{0} task', '{0} tasks')), 'Chinese has one form').toEqual(['1 个任务', '2 个任务']);
   expect([fromServer('It failed.'), fromServer('Something else.'), fromServer('toString')]).toEqual(['失败。', 'Something else.', 'toString']);
+});
+
+it('knows a sentence of the server by its words, whatever values are in it', async () => {
+  const { fromServer, speak } = await load();
+  await speak('zh');
+  expect(fromServer('The command grok was not found.')).toBe('找不到命令 grok。');
+  expect(fromServer('Pushed 3 commits to main.')).toBe('已把 3 个提交推送到 main。');
+  expect(fromServer('The spec is drafted and can become complete or outdated.')).toBe('设计文档是已起草，可以变为已完成或已过时。');
+  expect(fromServer('Pushed complete and more to a, b.'), 'a list with a name in it stays').toBe('已把 complete and more 推送到 a, b。');
+  expect(fromServer('The command a.b was not found. It failed.')).toBe('找不到命令 a.b。失败。');
+  expect(fromServer('It failed. Nobody knows this one.'), 'half of it would be in two languages').toBe('It failed. Nobody knows this one.');
 });
 
 it('has a space between a Chinese word and a value that is not Chinese, and only there', async () => {

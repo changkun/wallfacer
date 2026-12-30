@@ -39,7 +39,7 @@ bun run texts            # how much each folder still lacks
 bun run texts zh board   # what src/board/ lacks, as lines to copy
 ```
 
-The lines stand under the name of the table that they belong to: `src/i18n/zh/board.ts`, or `shared.ts` for a text of several folders. A new table also goes into `src/i18n/zh/index.ts`. A sentence of the server goes into `answers.ts`, word for word as it is in `internal/`.
+The lines stand under the name of the table that they belong to: `src/i18n/zh/board.ts`, or `shared.ts` for a text of several folders. A new table also goes into `src/i18n/zh/index.ts`. A sentence of the server goes into `answers.ts`, word for word as it is in `internal/`, with `{0}`, `{1}` and so on where Go puts a value: `'The command {0} was not found.'`. A value that is a word of its own has an entry that ends with `|value`, such as `'complete|value'` or `'{0} commits|value'`. A name has none and stays as it is.
 
 Then `bunx vitest run tests/languages.test.ts` says what is missing, left over or in the wrong place.
 

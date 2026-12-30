@@ -203,7 +203,7 @@ looked at in any case.
 | Way | What speaks for it | Why not |
 |---|---|---|
 | The server translates by `Accept-Language` | Each answer is ready | Two places with tables, answers that differ by who asks, and logs in several languages. The command line and other programs read the same sentences |
-| **The console looks the sentence up** | One place for all texts, and the server knows nothing of it | A sentence with a value in it needs a code and details to be translated |
+| **The console looks the sentence up** | One place for all texts, and the server knows nothing of it | A sentence with values in it is known by the words around them, so a changed word on the server needs a changed key. A test names each key that the server does not say |
 
 ### A change of the language loads the page again
 

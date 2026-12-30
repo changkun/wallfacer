@@ -49,6 +49,9 @@ function either(name, exact) {
   // One that is only places, such as “{0} {1}”, would fit everything.
   const others = entries.filter(({ english, text }) => english.length > 2 && /\p{L}/u.test(text.replace(/\{\d+\}/g, '')) && name.test(english.replace(/\{\d+\}/g, '1')));
   const forms = others.map(({ text }) => `^\\s*${text.split(PLACE).map((part, i) => (i % 2 ? ' ?.+ ?' : escaped(part.trim()))).join('')}`);
+  // One without anything open, such as /^Checks of main/, can have the value of a text in it.
+  const plain = name.source.replace(/^\^|\$$/g, '').replace(/\\(.)/g, '$1');
+  if (!/[*+?()|[\]]/.test(plain)) forms.push(...translated(plain).map((text) => `^\\s*${escaped(text)}`));
   return forms.length ? new RegExp([name.source, ...forms].join('|'), name.flags) : name;
 }
 

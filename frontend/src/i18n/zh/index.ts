@@ -39,6 +39,8 @@ import { terminal } from './terminal';
 import { ui } from './ui';
 import { whiteboard } from './whiteboard';
 
+export { answers };
+
 export const zh: Record<string, string> = {
   ...shared, ...answers, ...agents, ...analytics, ...api, ...attachments, ...board, ...chat, ...comments, ...demo, ...docs, ...files, ...hooks,
   ...inbox, ...landing, ...lib, ...models, ...notes, ...plan, ...preview, ...production, ...projects, ...recording, ...routines, ...rules,

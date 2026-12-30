@@ -7,10 +7,13 @@ import { getStored, removeStored, setStored } from '../lib/storage';
 /** The Chinese text of each English one, or of whatever language a table is for. */
 export type Table = Readonly<Record<string, string>>;
 
+/** All texts of a language, and those of them that the server says. */
+interface Tables { all: Table; answers: Table }
+
 /** `tag` is what the page and the dates of the browser are told. */
 export const LANGUAGES = {
-  en: { name: 'English', tag: 'en', dates: 'en-US', table: async (): Promise<Table> => ({}) },
-  zh: { name: '中文', tag: 'zh-Hans', dates: 'zh-CN', table: async (): Promise<Table> => (await import('./zh')).zh },
+  en: { name: 'English', tag: 'en', dates: 'en-US', tables: async (): Promise<Tables> => ({ all: {}, answers: {} }) },
+  zh: { name: '中文', tag: 'zh-Hans', dates: 'zh-CN', tables: async (): Promise<Tables> => { const { zh, answers } = await import('./zh'); return { all: zh, answers }; } },
 } as const;
 export type Language = keyof typeof LANGUAGES;
 
@@ -18,6 +21,7 @@ export const LANGUAGE_KEY = 'wallfacer-language';
 const isLanguage = (name: unknown): name is Language => typeof name === 'string' && Object.hasOwn(LANGUAGES, name);
 
 let table: Table = {};
+let answers: Table = {};
 let isFixed = false;
 let wasAsked = '';
 /** The language of this page. It is chosen before the console is loaded, and a change loads the page again. */
@@ -46,7 +50,7 @@ export async function speak(name: Language = chosenLanguage() ?? languageOf(navi
   if (wasAsked && !isFixed) throw new Error(`“${wasAsked}” was looked up before the language was known`);
   isFixed = true;
   language = name;
-  table = await LANGUAGES[name].table();
+  ({ all: table, answers } = await LANGUAGES[name].tables());
   document.documentElement.lang = LANGUAGES[name].tag;
 }
 
@@ -94,8 +98,47 @@ export function tn(n: number, one: string, many: string, ...values: Value[]): st
   return filled(lookedUp(n === 1 && hasOne() ? one : many), [inDigits(n), ...values]);
 }
 
-/** A sentence of the server, which has the fixed ones in English. One that is not known stays as it is. */
-export const fromServer = (sentence: string) => (Object.hasOwn(table, sentence) ? table[sentence] : sentence);
+/** A sentence of the server with values in it, such as "The command {0} was not found.": how it is told, and its key. */
+interface Form { is: RegExp; key: string }
+const PLACE = /\{\d+\}/;
+const VALUE = '|value';
+/** A value does not go on into the next sentence. */
+const ANY = String.raw`((?:(?![.?!] [\p{Lu}“]).)+?)`;
+/** Those with the most words of their own are first. */
+const formsOf = (isValue: boolean): Form[] => Object.keys(answers).filter((key) => PLACE.test(key) && key.endsWith(VALUE) === isValue)
+  .sort((a, b) => b.replace(/\{\d+\}/g, '').length - a.replace(/\{\d+\}/g, '').length)
+  .map((key) => ({ key, is: new RegExp(`^${(isValue ? key.slice(0, -VALUE.length) : key).split(PLACE).map((part) => part.replace(/[.*+?^${}()|[\]\\/]/g, '\\$&')).join(ANY)}$`, 'su') }));
+let forms: { sentences: Form[]; values: Form[] } | undefined;
+
+/** The places of an English sentence of the server are numbered as they stand in it. */
+function withValues(text: string, among: readonly Form[]): string | undefined {
+  for (const { is, key } of among) {
+    const values = is.exec(text)?.slice(1);
+    if (values) return filled(answers[key]!, values.map(valueOf));
+  }
+  return undefined;
+}
+
+/** A value in the language, such as the state of a spec or "3 commits", also in a list of them. A name stays as it is. */
+function valueOf(value: string): string {
+  const one = (text: string) => answers[text + VALUE] ?? withValues(text, forms!.values);
+  const parts = value.split(/(, | or | and )/).map(one);
+  return one(value) ?? (parts.length > 1 && parts.every((part) => part !== undefined) ? parts.join('') : value);
+}
+
+/**
+ * What the server says, which it has in English: a sentence that a table has as it is or with
+ * values in it, or several of them. What is not known stays as it is.
+ */
+export function fromServer(text: string): string {
+  if (Object.hasOwn(table, text)) return table[text]!;
+  forms ??= { sentences: formsOf(false), values: formsOf(true) };
+  const said = (sentence: string) => (Object.hasOwn(answers, sentence) ? answers[sentence] : withValues(sentence, forms!.sentences));
+  const whole = said(text);
+  if (whole !== undefined) return whole;
+  const each = text.split(/(?<=[.?!]) (?=[\p{Lu}“])/u).map(said);
+  return each.length > 1 && each.every((sentence) => sentence !== undefined) ? each.join(t(' ', { as: 'between sentences' })) : text;
+}
 
 /** What the build puts in place of a text in a template. No file imports it. @public */
 export const inLanguage = (text: string, ...values: unknown[]) => filled(lookedUp(text), values);
