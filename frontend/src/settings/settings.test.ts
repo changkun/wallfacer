@@ -254,6 +254,18 @@ it('changes the theme and the colors at once, in the one place that keeps them',
   prefs.setPalette('graphite');
 });
 
+it('keeps the language that the person chooses, and loads the page again to show it', async () => {
+  const again = vi.spyOn(location, 'reload').mockImplementation(() => {});
+  await open('/settings?tab=appearance');
+  const choice = document.querySelector('[role="group"][aria-label="Language"]')!;
+  expect(textsIn(choice)).toBe('Automatic English 中文');
+  expect(control('Automatic').getAttribute('aria-pressed')).toBe('true');
+  await press('中文');
+  expect([localStorage.getItem('wallfacer-language'), again.mock.calls.length]).toEqual(['zh', 1]);
+  await press('Automatic');
+  expect([localStorage.getItem('wallfacer-language'), again.mock.calls.length]).toEqual([null, 2]);
+});
+
 it('sets the key that sends a chat message', async () => {
   await open('/settings?tab=appearance');
   expect(control('Enter').getAttribute('aria-pressed')).toBe('true');

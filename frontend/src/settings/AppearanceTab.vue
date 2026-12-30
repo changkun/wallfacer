@@ -1,6 +1,7 @@
 <script setup lang="ts">
-// How the console looks in this browser, and which key sends. A choice counts at once.
+// How the console looks in this browser, its language, and which key sends. A choice counts at once.
 import { storeToRefs } from 'pinia';
+import { chooseLanguage, chosenLanguage, LANGUAGES, t, type Language } from '../i18n';
 import { ENTER, MOD_ENTER, useChatPrefs } from '../chat/prefs';
 import { usePrefsStore, PALETTES, THEMES } from '../stores/prefs';
 import AppSegments from '../ui/AppSegments.vue';
@@ -14,6 +15,14 @@ const SEND_WITH = [
   { value: 'enter', label: ENTER },
   { value: 'cmd-enter', label: MOD_ENTER },
 ] as const;
+
+/** Each language has its own name, so that a person finds it in a console that they cannot read. */
+const SPOKEN: { value: Language | 'auto'; label: string }[] = [
+  { value: 'auto', label: t('Automatic') },
+  ...(Object.keys(LANGUAGES) as Language[]).map((value) => ({ value, label: LANGUAGES[value].name })),
+];
+const spoken = chosenLanguage() ?? 'auto';
+const speakAs = (value: Language | 'auto') => chooseLanguage(value === 'auto' ? undefined : value);
 </script>
 
 <template>
@@ -34,6 +43,10 @@ const SEND_WITH = [
         </label>
       </div>
     </fieldset>
+    <div class="row">
+      <span class="row-main"><span class="row-title">Language</span></span>
+      <AppSegments class="row-end" label="Language" :options="SPOKEN" :model-value="spoken" @update:model-value="speakAs" />
+    </div>
     <div class="row">
       <span class="row-main"><span class="row-title" title="Send messages with">Send with</span></span>
       <AppSegments v-model="chat.sendWith" class="row-end" label="Send messages with" :options="SEND_WITH" />
