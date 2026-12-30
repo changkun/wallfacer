@@ -87,7 +87,7 @@ goes to the last chat about the spec that has the focus, or to a new one.
 
 - `ConversationView.vue`: the messages, what waits, and the field. It opens at
   the end and stays there until the person scrolls back. They are one pane, and
-  the field stays at its foot while the messages scroll beneath it. An empty chat is the
+  the field stands below it, so nothing that scrolls moves it. An empty chat is the
   field and nothing that greets: what it asks is the placeholder. On the Chat page the
   field stands in the upper part, always in the same place, and below it is the work
   (below) or, without any, what chats are often used for (`ChatStart.vue`). In the window

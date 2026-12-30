@@ -15,12 +15,17 @@ const NEAR = 48;
 export function useFollowedEnd(pane: () => HTMLElement | null) {
   let follows = true;
   let last = 0;
+  let height = 0;
 
   const left = (el: HTMLElement) => el.scrollHeight - el.scrollTop - el.clientHeight;
   function onScroll() {
     const el = pane();
     if (!el) return;
-    if (left(el) < ROUNDED) follows = true;
+    // What stands beside the pane has taken or left some of its room, so what moved is the browser's.
+    const resized = el.clientHeight !== height;
+    height = el.clientHeight;
+    if (resized && follows) toEnd();
+    else if (left(el) < ROUNDED) follows = true;
     else if (el.scrollTop < last) follows = false;
     else if (left(el) < NEAR) follows = true;
     last = el.scrollTop;
@@ -37,6 +42,7 @@ export function useFollowedEnd(pane: () => HTMLElement | null) {
     if (!el || !follows) return;
     el.scrollTop = el.scrollHeight;
     last = el.scrollTop;
+    height = el.clientHeight;
   }
   /** Goes to the end from wherever the person is. */
   function follow() {

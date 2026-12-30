@@ -1,6 +1,6 @@
 <script setup lang="ts">
 // One chat: what was said in it, what waits, and the field for the next message. The page of a
-// project and the window show it. The messages scroll beneath the field. A chat in which nothing was
+// project and the window show it. The messages scroll above the field, which stands still. A chat in which nothing was
 // said is the field and ways to begin: on the page below the field, and in the window, where the
 // field is at the foot from the beginning, above it.
 import { computed, nextTick, onBeforeUnmount, ref, watch } from 'vue';
@@ -75,24 +75,24 @@ const proposed = useProposed(() => props.chat, () => entries.value.some((e) => e
 // A chat opens at its end and stays there, until the person scrolls up.
 const scroller = ref<HTMLElement | null>(null);
 const content = ref<HTMLElement | null>(null);
-const foot = ref<HTMLElement | null>(null);
+const frame = ref<HTMLElement | null>(null);
 const end = useFollowedEnd(() => (empty.value ? null : scroller.value));
 const follow = () => nextTick(end.follow);
 watch([() => props.chat, () => props.visible], follow);
 // Whatever makes the content or its frame larger: a step, a diagram that is drawn, the window, a long message in the field.
 let sizes: ResizeObserver | null = null;
-watch([scroller, content, foot], () => {
+watch([scroller, content], () => {
   sizes?.disconnect();
   if (typeof ResizeObserver === 'undefined') return;
   sizes = new ResizeObserver(end.toEnd);
-  for (const el of [scroller.value, content.value, foot.value]) if (el) sizes.observe(el);
+  for (const el of [scroller.value, content.value]) if (el) sizes.observe(el);
 }, { flush: 'post', immediate: true });
 onBeforeUnmount(() => sizes?.disconnect());
 
 // On the page the field goes to the foot with the first message. On a phone it is there already.
 const phone = useMedia(PHONE);
 const isAbove = computed(() => empty.value && props.above);
-useGlide(scroller, 'field', () => String(isAbove.value));
+useGlide(frame, 'field', () => String(isAbove.value));
 
 // --- Changes -------------------------------------------------------------------
 
@@ -120,41 +120,45 @@ defineExpose({ focus: () => composer.value?.focus() });
 </script>
 
 <template>
-  <div ref="scroller" v-scrollfade class="talk" :class="{ 'talk--new': isAbove, 'talk--low': empty && !isAbove }">
-    <div v-show="!empty" class="talk__log" :class="{ 'talk__log--low': above }" tabindex="0" role="log" aria-label="Messages">
-      <div ref="content" class="talk__line talk__content">
-        <LoadState :of="talk.history" failed="The messages could not be loaded.">
-          <template v-for="(entry, i) in entries" :key="entry.key">
-            <p v-if="entry.who === 'note'" class="talk__note">
-              {{ entry.text }} <RouterLink v-if="entry.tasks.length" class="link" :to="newTasks(entry.tasks).to">{{ newTasks(entry.tasks).label }}</RouterLink>
-            </p>
-            <div v-else-if="entry.who === 'person'" class="talk__said">
-              <span v-if="contexts.includes(entry)" class="talk__about">Context: <RouterLink class="link" :to="specLink(entry.spec)">{{ nameOf(entry.spec) }}</RouterLink></span>
-              <MarkdownText v-if="entry.text" typed class="talk__message" :title="dateTime(entry.at, now)" :text="commands.said(entry.text)" />
-              <FileList class="talk__files" label="Attachments" :files="filesOf(chatFiles(chat), entry.files)" />
-            </div>
-            <AnswerView
-              v-else :turn="entry.turn!" :chat="chat" :proposed="proposed" :model="model" :cut="entries[i + 1]?.who === 'note'" :undone="entry.round > 0 && entry.undone"
-              :can-undo="entry.round > 0 && entry.round === change" :busy="undoing.busy() || chats.isAnswering(chat)"
-              :can-retry="entry === last && !!lastSaid && !chats.busy"
-              @undo="undoing.run(chat)" @retry="retrying.run(chat, lastSaid!)"
-            />
-            <NewSpecs v-if="entry.newSpecs.length" :specs="entry.newSpecs" />
-          </template>
-        </LoadState>
-        <div v-if="talk.sent" class="talk__said talk__said--new">
-          <MarkdownText v-if="talk.sent.text" typed class="talk__message" :text="commands.said(talk.sent.text)" />
-          <FileList class="talk__files" label="Attachments" :files="(talk.sent.files ?? []).map(unsent)" />
+  <div ref="frame" class="talk" :class="{ 'talk--new': isAbove, 'talk--low': empty && !isAbove }">
+    <div v-show="!empty" ref="scroller" v-scrollfade class="talk__scroll">
+      <div class="talk__log" :class="{ 'talk__log--low': above }" tabindex="0" role="log" aria-label="Messages">
+        <div ref="content" class="talk__line talk__content">
+          <LoadState :of="talk.history" failed="The messages could not be loaded.">
+            <template v-for="(entry, i) in entries" :key="entry.key">
+              <p v-if="entry.who === 'note'" class="talk__note">
+                {{ entry.text }} <RouterLink v-if="entry.tasks.length" class="link" :to="newTasks(entry.tasks).to">{{ newTasks(entry.tasks).label }}</RouterLink>
+              </p>
+              <div v-else-if="entry.who === 'person'" class="talk__said">
+                <span v-if="contexts.includes(entry)" class="talk__about">Context: <RouterLink class="link" :to="specLink(entry.spec)">{{ nameOf(entry.spec) }}</RouterLink></span>
+                <MarkdownText v-if="entry.text" typed class="talk__message" :title="dateTime(entry.at, now)" :text="commands.said(entry.text)" />
+                <FileList class="talk__files" label="Attachments" :files="filesOf(chatFiles(chat), entry.files)" />
+              </div>
+              <AnswerView
+                v-else :turn="entry.turn!" :chat="chat" :proposed="proposed" :model="model" :cut="entries[i + 1]?.who === 'note'" :undone="entry.round > 0 && entry.undone"
+                :can-undo="entry.round > 0 && entry.round === change" :busy="undoing.busy() || chats.isAnswering(chat)"
+                :can-retry="entry === last && !!lastSaid && !chats.busy"
+                @undo="undoing.run(chat)" @retry="retrying.run(chat, lastSaid!)"
+              />
+              <NewSpecs v-if="entry.newSpecs.length" :specs="entry.newSpecs" />
+            </template>
+          </LoadState>
+          <div v-if="talk.sent" class="talk__said talk__said--new">
+            <MarkdownText v-if="talk.sent.text" typed class="talk__message" :text="commands.said(talk.sent.text)" />
+            <FileList class="talk__files" label="Attachments" :files="(talk.sent.files ?? []).map(unsent)" />
+          </div>
+          <AnswerView v-if="talk.answer" :turn="talk.answer.turn" :chat="chat" :proposed="proposed" :live="chats.isAnswering(chat) ? talk.answer : undefined" :stopping="talk.stopping" :model="model" />
+          <p v-else-if="talk.sent" class="talk__note talk__note--now"><AppIcon name="spinner" :size="13" /> Sending…</p>
         </div>
-        <AnswerView v-if="talk.answer" :turn="talk.answer.turn" :chat="chat" :proposed="proposed" :live="chats.isAnswering(chat) ? talk.answer : undefined" :stopping="talk.stopping" :model="model" />
-        <p v-else-if="talk.sent" class="talk__note talk__note--now"><AppIcon name="spinner" :size="13" /> Sending…</p>
       </div>
     </div>
     <AtFoot v-slot="{ there }" :hidden="!visible">
-      <div ref="foot" :data-field="phone ? undefined : 'write'" class="talk__foot" :class="there ? 'talk__foot--there' : { 'cover cover--foot': !isAbove }">
-        <div class="talk__line talk__write">
-          <WaitingList :chat="chat" @edit="composer?.focus()" />
-          <ChatComposer ref="composer" :chat="chat" :asks="empty ? start : undefined" @sent="follow" />
+      <div :data-field="phone ? undefined : 'write'" class="talk__foot" :class="there ? 'talk__foot--there' : { 'cover cover--foot': !isAbove }">
+        <div :class="{ 'talk__beside scrollfade': !there && !isAbove }">
+          <div class="talk__line talk__write">
+            <WaitingList :chat="chat" @edit="composer?.focus()" />
+            <ChatComposer ref="composer" :chat="chat" :asks="empty ? start : undefined" @sent="follow" />
+          </div>
         </div>
       </div>
     </AtFoot>
@@ -178,14 +182,28 @@ defineExpose({ focus: () => composer.value?.focus() });
   flex-direction: column;
   min-width: 0;
   min-height: 0;
+  background: var(--talk-ground, var(--bg));
+}
+.talk__scroll {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-height: 0;
+}
+/* A new chat scrolls as a whole, where the ways to begin do not fit below the field. */
+:is(.talk__scroll, .talk--new) {
   padding-top: var(--talk-top, 0px);
   overflow-y: auto;
   overscroll-behavior-y: contain;
   scrollbar-gutter: stable both-edges;
-  background: var(--talk-ground, var(--bg));
+}
+/* The field has the width of the messages, which leave room for a scrollbar. */
+.talk__beside {
+  overflow: hidden;
+  scrollbar-gutter: stable both-edges;
 }
 @media (max-width: 860px) {
-  .talk {
+  :is(.talk__scroll, .talk--new, .talk--low) {
     padding-bottom: var(--foot-room);
   }
 }
@@ -218,8 +236,7 @@ defineExpose({ focus: () => composer.value?.focus() });
   padding: 16px calc(var(--side) + var(--talk-inset, 0px)) 24px;
 }
 .talk__foot {
-  position: sticky;
-  bottom: 0;
+  position: relative;
   flex: none;
 }
 .talk__write {
@@ -242,12 +259,21 @@ defineExpose({ focus: () => composer.value?.focus() });
 .talk--new .talk__foot {
   position: static;
 }
+.talk--low {
+  padding-top: var(--talk-top, 0px);
+}
 .talk--low::before {
   content: "";
   flex: 1 1 0;
 }
 .talk--low .talk__foot {
   order: 1;
+}
+.talk--low > .talk__start {
+  flex: 0 1 auto;
+  min-height: 0;
+  overflow: hidden auto;
+  overscroll-behavior-y: contain;
 }
 /* On a phone the field is at the foot, and ways to begin are where the thumb is. */
 @media (max-width: 860px) {
