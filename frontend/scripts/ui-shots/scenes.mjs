@@ -850,7 +850,7 @@ export const SCENES = {
   'file-new': { at: '/files', open: steps(newIn('docs'), (page) => page.getByRole('textbox', { name: 'File name' }).fill('usage.md'), keys('Enter')), refused: 409 },
   'file-delete': { at: '/files', open: inRow('docs', 'Delete') },
   'files-edited': { at: '/files', open: steps(openFile, showSource, writeIn, allFiles, openBackup, writeIn) },
-  'file-comments': { at: '/files', before: withComments, open: steps(openBackup, pressIfShown('Show 2 comments on line 24')) },
+  'file-comments': { at: '/files', before: withComments, open: steps(openBackup, (page) => (isNarrow(page) ? undefined : press('Show 2 comments on line 24')(page))) },
   'file-comment': { at: '/files', before: withComments, open: steps(openBackup, commentOnLine(12), (page) => page.getByRole('textbox', { name: 'Comment on line 12' }).fill('Why not next to the entries?')) },
   'file-comments-list': { at: '/files', before: withComments, open: press(/^Comments/) },
   'file-changed': { at: '/files', open: steps(openFile, showSource, changeBoth) },
