@@ -293,8 +293,7 @@ before you merge it.
   attempts the task waits for you, and you can merge it all the same.
 
 - **Test is gone; the agent that did the work tests it.** Where the automation had **Review**
-  on, the workspace now has a debate, or one reviewer on Windows. Where it had only **Test**
-  on, there is one reviewer.
+  on, the workspace now has a debate. Where it had only **Test** on, there is one reviewer.
 
 ### Preview
 
@@ -600,6 +599,8 @@ before you merge it.
 
 ### Windows
 
+- **Reviews work on Windows**, a debate too. They could not be switched on there.
+
 - **The terminal works on Windows**, from Windows 10 1809. It opens PowerShell, or the shell
   that `SHELL` names.
 
@@ -758,7 +759,7 @@ These fields have changed:
 | State of a workspace | `on_github` | `github` |
 | State of a workspace | `payload_limits` | Nothing |
 | `/api/config` | `default_model`, `default_sandbox`, `sandboxes` and the other fields about harnesses | `model`, `models` |
-| `/api/config` | `review_supported` | `debate_supported` |
+| `/api/config` | `review_supported` | Nothing |
 | `/api/env` | `default_model`, `title_model`, `codex_default_model`, `codex_title_model`, `default_sandbox`, `sandbox_by_activity` | `model`, `review_model`, `small_model` |
 | `/api/env` | `max_test_parallel_tasks` | `max_checks`; absent while it is the default, and 0 resets it |
 | `/api/env` | `review_forks`, `review_rounds`, `review_cost_cap`, `oversight_interval`, `archived_tasks_per_page` | Nothing |
