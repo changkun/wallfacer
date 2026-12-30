@@ -147,6 +147,11 @@ before you merge it.
 - **One account is enough, whichever it is.** Claude Code had to be installed before. Reviews,
   steps and costs work with every account.
 
+- **Latere is an account.** Create a key at
+  [platform.latere.ai](https://platform.latere.ai/console/keys) and save it under **Settings ›
+  Models**. The list then has the models of several makers that this key may use. They need no
+  other program: Wallfacer has an agent of its own for them.
+
 - **Settings › Models takes the place of Harness.** It has the default model, and a row for
   each account with **Sign in**, **Test** and the fields for a key. Other models for reviews
   and titles are set in `~/.wallfacer/.env`, and shown here once they are.
@@ -162,8 +167,10 @@ before you merge it.
 
 - **The API key and the API base URL of OpenAI now reach Codex.**
 
-- **The harness Topos is no longer offered.** A task or an agent that has it keeps it. As the
-  default in the settings it becomes Claude.
+- **The harness Topos is written anew, and is no choice of its own any more.** It stopped after 16
+  steps and called the work finished. Now it works to the end, goes on with the same
+  conversation, follows `AGENTS.md`, and says why when it cannot go on. A task or an agent that
+  has it keeps it. As the default in the settings it becomes Claude.
 
 - **`CLAUDE_DEFAULT_MODEL` and `CODEX_DEFAULT_MODEL` are only in `~/.wallfacer/.env`.** They
   still set the default model of an account.

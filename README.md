@@ -12,7 +12,7 @@
 
 Wallfacer is an autonomous engineering platform. Agents write code faster than anyone can read it, so it brings the engineering around the code as well. Talk an idea through in a chat, write it down as a spec and split it into tasks. Agents carry them out side by side, other agents check the result, and what passes is merged and pushed. You decide how much of this happens by itself: each step has a switch.
 
-It is open source and runs on your computer, with the accounts you already have: Claude, OpenAI, Cursor or another provider. You choose a model, and Wallfacer runs it. Most of Wallfacer was built with Wallfacer.
+It is open source and runs on your computer, with the accounts you already have: Latere, Claude, OpenAI, Cursor or another provider. You choose a model, and Wallfacer runs it. Most of Wallfacer was built with Wallfacer.
 
 | ![The board, with a column for each state of a task](./assets/overview-board.png) |
 |:--:|

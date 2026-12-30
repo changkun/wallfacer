@@ -6,13 +6,14 @@ This page leads from the installation to a first answer about your project and a
 
 - macOS, Linux or Windows.
 - **Git**. A folder without git works too, but without branches, merging and pushing.
-- **One account** for the models that your agents use, and the program of its provider, through which Wallfacer runs them:
+- **One account** for the models that your agents use. With an API key of Latere there is nothing else to install. For the others, Wallfacer uses the program of the provider:
 
 | Account | What to install |
 |---|---|
+| Latere, with an API key | Nothing |
 | Claude, with a subscription or an API key | Claude Code: `npm i -g @anthropic-ai/claude-code` |
 | OpenAI, with a ChatGPT plan or an API key | Codex: `npm i -g @openai/codex` |
-| Cursor | [Cursor CLI](https://cursor.com/docs/cli) |
+| Grok Build | [Grok Build](https://docs.grok.com/build/overview) for the terminal |
 | Google, xAI and other providers, or models on this computer | [OpenCode](https://opencode.ai/docs/) or [Pi](https://pi.dev) |
 
 You can add others later. After that you only choose models; see [Configuration](configuration.md#models).

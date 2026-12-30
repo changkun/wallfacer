@@ -44,6 +44,7 @@ While you sign in or a test runs, it says so there as well. A row without a word
 
 | Account | Sign in | In place of that |
 |---|---|---|
+| **Latere** | | An API key, which you [create on the platform](https://platform.latere.ai/console/keys); the base URL |
 | **Claude** | **Sign in**, or `claude auth login` in a terminal | An API key, or a token from `claude setup-token`; the API base URL |
 | **OpenAI** | **Sign in**, or `codex login` in a terminal | An API key; the API base URL |
 | **Cursor** | `cursor-agent login` in a terminal | An API key |
@@ -62,7 +63,9 @@ With the base URL of another server, only a key counts. Signing in to Claude tak
 
 A saved key is shown only in part. An empty key field keeps it; an empty base URL goes back to that of the provider.
 
-Wallfacer runs the models of an account through a program on this computer, such as Claude Code for those of Claude. If that one is missing and you have saved an API key for Claude or OpenAI, Pi runs them when it is there. Behind the row is how to install one that is missing. Once it is there, press **Check**; a restart is not needed. When Claude is at its usage limit and the account of OpenAI is ready, that one takes over the work, and the task says so.
+Wallfacer runs the models of an account through a program on this computer, such as Claude Code for those of Claude. If that one is missing and you have saved an API key for Claude or OpenAI, Pi runs them when it is there. The models of Latere need no program: Wallfacer has an agent of its own for them. It reads and changes files, runs commands and opens pages of the web, but it cannot search the web and has no MCP servers. Behind the row is how to install a program that is missing. Once it is there, press **Check**; a restart is not needed. When Claude is at its usage limit and the account of OpenAI is ready, that one takes over the work, and the task says so.
+
+The models of Latere are those that you have chosen for its key. The list has the newest ones of each maker, and **Older** the others.
 
 Agents run with all the permissions of your user account. Run Wallfacer only on machines you trust.
 
@@ -507,7 +510,7 @@ Agents get what is in the file and in the environment, except `WALLFACER_SERVER_
 
 | Variable | Description |
 |---|---|
-| `WALLFACER_MODEL` | Default model: `opus`, `gpt-6.2-sol`, `ollama/qwen3-coder`, or the name of an account (`claude`, `openai`, `cursor`, `others`) for its default model. For other providers OpenCode is used, or Pi if that is missing; `pi:ollama/qwen3-coder` always uses Pi, and `pi:` alone its default model. [Settings › Models](#models) sets this and the next two |
+| `WALLFACER_MODEL` | Default model: `opus`, `gpt-6.2-sol`, `ollama/qwen3-coder`, or the name of an account (`latere`, `claude`, `openai`, `cursor`, `others`) for its default model. A model of Latere has its name in front: `latere/anthropic/claude-opus-5.6`. For other providers OpenCode is used, or Pi if that is missing; `pi:ollama/qwen3-coder` always uses Pi, and `pi:` alone its default model. [Settings › Models](#models) sets this and the next two |
 | `WALLFACER_REVIEW_MODEL` | Model for reviews; empty: the default model |
 | `WALLFACER_SMALL_MODEL` | Model for titles, summaries and commit messages; empty: the small one of the same account (`haiku`, `gpt-6-luna`), or the default model when it has none |
 | `CLAUDE_CODE_OAUTH_TOKEN` | Claude OAuth token from `claude setup-token`; takes precedence over the API key |
@@ -516,6 +519,8 @@ Agents get what is in the file and in the environment, except `WALLFACER_SERVER_
 | `ANTHROPIC_BASE_URL` | Custom Anthropic-compatible endpoint |
 | `OPENAI_API_KEY` | OpenAI API key; not needed when Codex is signed in on this computer. Codex gets it as `CODEX_API_KEY` |
 | `OPENAI_BASE_URL` | Custom OpenAI-compatible endpoint |
+| `LATERE_API_KEY` | API key of the Latere platform |
+| `LATERE_BASE_URL` | Another address for the models of Latere; empty: `https://api.latere.ai/v1/models` |
 | `CURSOR_API_KEY` | Cursor API key; not needed after `cursor-agent login` |
 | `OPENCODE_SERVER_PASSWORD` | Reserved for a future OpenCode server-attach path |
 
