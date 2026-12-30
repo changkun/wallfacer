@@ -48,6 +48,14 @@ describe('the built site', () => {
     for (const color of colors) expect(new Set(css.match(new RegExp(`${color}: #\\w+;`, 'g')))).toHaveProperty('size', 2);
     for (const theme of ['light', 'dark']) expect(start).toMatch(new RegExp(`rel="icon"[^>]*tab-${theme}\\.[^>]*media="\\(prefers-color-scheme: ${theme}\\)"`));
   });
+  // A film that no page shows would only make the site larger.
+  test('shows every film that is recorded, in both themes', async () => {
+    const recorded = (await readdir(join(repo, 'site/public/film'))).filter((f) => f.endsWith('.mp4')).map((f) => f.slice(0, -4)).sort();
+    for (const { path } of [en, zh]) {
+      const shown = [...pages.get(path)!.matchAll(/film-([\w-]+)\.\w+\.mp4/g)].map((m) => m[1]);
+      expect([path, [...new Set(shown)].sort()]).toEqual([path, recorded]);
+    }
+  });
   // Fitted into the frame, the dark film leaves a line at its side that shows the light still.
   test('fills the frame of the film with the still and the film', () => {
     expect(css.match(/\.film-frame > :is\(img, video\) \{[^}]*\}/)?.[0]).toContain('object-fit: cover');
@@ -58,7 +66,7 @@ describe('the built site', () => {
     const tokens = await Bun.file(join(repo, 'frontend/src/styles/tokens.css')).text();
     for (const ground of tokens.matchAll(/^  --bg: [^;]+;/gm)) expect(css).toContain(ground[0]);
     const named = new Set([...css.matchAll(/(--[\w-]+):/g), ...[...pages.values()].join().matchAll(/(--[\w-]+):/g)].map((m) => m[1]));
-    const set = new Set([...named, '--done']); // film.ts sets how much of a part has been shown
+    const set = new Set([...named, '--done']); // client/film.ts sets how much of a part has been shown
     expect([...css.matchAll(/var\((--[\w-]+)/g)].map((m) => m[1]).filter((name) => !set.has(name))).toEqual([]);
   });
   // Mermaid measures the words of a diagram in the page and they are drawn in a button. With other
@@ -88,7 +96,7 @@ describe('both languages', () => {
   test('describe the same switches, steps and screens', () => {
     const outline = (t: typeof en) => ({
       switches: t.autonomy.switches.map((s) => s.id), steps: t.autonomy.steps.map((s) => s.id), doers: Object.keys(t.autonomy.by),
-      screens: t.screens.list.map((s) => [s.picture, s.page]), way: t.way.steps.length, parts: t.film.parts.length, facts: t.facts.rows.length, first: t.install.first.steps.map((s) => s.command),
+      screens: t.screens.list.map((s) => [s.film, s.page]), way: t.way.steps.length, parts: t.film.parts.length, facts: t.facts.rows.length, first: t.install.first.steps.map((s) => s.command),
     });
     expect(outline(zh)).toEqual(outline(en));
   });

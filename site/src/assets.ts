@@ -10,13 +10,13 @@ export interface Film {
   width: number;
   height: number;
   seconds: number;
-  /** When each of the four parts begins, in seconds. */
+  /** When each part begins, in seconds. Only the long film has parts. */
   parts: number[];
 }
 
 export class Assets {
   private readonly names = new Map<string, string>();
-  readonly films: Record<string, Film> = {};
+  private readonly films: Record<string, Film> = {};
 
   private constructor(private readonly out: string) {}
 
@@ -30,10 +30,9 @@ export class Assets {
     }
     await assets.addFolder('images', join(repo, 'docs/guide/images'));
     await assets.addFolder('', join(site, 'public'));
-    const films = Bun.file(join(site, 'public/film/film.json'));
-    if (await films.exists()) {
-      const recorded = await films.json() as Record<string, Omit<Film, 'parts'> & { parts: Record<string, number> }>;
-      for (const [version, film] of Object.entries(recorded)) assets.films[version] = { ...film, parts: Object.values(film.parts).sort((a, b) => a - b) };
+    for await (const file of new Bun.Glob('*.json').scan(join(site, 'public/film'))) {
+      const film = await Bun.file(join(site, 'public/film', file)).json() as Omit<Film, 'parts'> & { parts: Record<string, number> };
+      assets.films[basename(file, '.json')] = { ...film, parts: Object.values(film.parts).sort((a, b) => a - b) };
     }
 
     const look = ['frontend/src/styles/tokens.css', 'frontend/src/styles/syntax.css', 'site/src/style.css'];
@@ -52,6 +51,11 @@ export class Assets {
   }
   has(name: string): boolean {
     return this.names.has(name);
+  }
+  film(name: string): Film {
+    const film = this.films[name];
+    if (!film) throw new Error(`the film ${name} is not recorded; run site/film/record.sh ${name}`);
+    return film;
   }
   published(): Set<string> {
     return new Set(this.names.values());

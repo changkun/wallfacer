@@ -1,8 +1,7 @@
-import type { Assets, Film } from './assets.ts';
+import type { Assets } from './assets.ts';
 import { escapeHtml, rootOf } from './html.ts';
 import { accounts, icons } from './icons.ts';
 import { page } from './layout.ts';
-import { shot } from './markdown.ts';
 import { doerOf, type Doer, type SwitchId } from './steps.ts';
 import { FILES, INSTALL, REPOSITORY, type Text } from './text.ts';
 
@@ -32,34 +31,30 @@ function way({ way: w }: Text): string {
 </section>`;
 }
 
-const VERSIONS = ['desktop', 'desktop-dark', 'phone', 'phone-dark'];
-
 function film(text: Text, root: string, assets: Assets): string {
   const { film: f } = text;
-  const data = VERSIONS.filter((name) => assets.films[name]).map((name) => sources(name, assets, root)).join(' ');
-  const { desktop, phone } = assets.films;
-  if (!desktop || !phone) return '';
-  const shape = ({ width, height }: Film) => `${width} / ${height}`;
-  return `<section class="film wide" aria-labelledby="film-title">
+  return `<section class="film wide" aria-labelledby="film-title" data-parts>
 <h2 id="film-title">${f.title}</h2>
-<div class="film-box" data-film data-parts='${JSON.stringify(Object.fromEntries(VERSIONS.map((v) => [v, { parts: assets.films[v].parts, seconds: assets.films[v].seconds }])))}' ${data}>
-<div class="film-frame" style="--desktop: ${shape(desktop)}; --phone: ${shape(phone)}">
-<img class="film-still wide-only" src="${assets.url('film/desktop.webp', root)}" alt="${f.label}" width="${desktop.width}" height="${desktop.height}">
-<img class="film-still narrow-only" src="${assets.url('film/phone.webp', root)}" alt="" width="${phone.width}" height="${phone.height}" loading="lazy">
-<video muted playsinline preload="none" tabindex="-1" aria-label="${f.label}" hidden></video>
-<button class="film-play" type="button" data-play="${f.play}" data-pause="${f.pause}" aria-label="${f.play}" hidden>${icons.play}${icons.pause}</button>
-</div>
+${player(text, root, assets, f.label, { desktop: 'desktop', 'desktop-dark': 'desktop-dark', phone: 'phone', 'phone-dark': 'phone-dark' }, `${still(assets, root, 'desktop', 'wide-only')}${still(assets, root, 'phone', 'narrow-only')}`, `--desktop: ${shape(assets, 'desktop')}; --phone: ${shape(assets, 'phone')}`)}
 <ol class="film-parts">${f.parts.map((part, i) => `<li><button type="button" data-part="${i}"><span class="film-progress"></span><b>${i + 1}. ${part.title}</b><span>${part.text}</span></button></li>`).join('')}</ol>
-</div>
 <p class="note">${f.note}</p>
 </section>`;
 }
 
-/** The files of one version of the film, as attributes that the script reads. */
-function sources(name: string, assets: Assets, root: string): string {
-  return ['webm', 'mp4', 'webp'].filter((ending) => assets.has(`film/${name}.${ending}`))
-    .map((ending) => `data-src-${name}-${ending}="${assets.url(`film/${name}.${ending}`, root)}"`).join(' ');
+/** A film in its frame. The script takes the recordings from data-film; until then there is a still. */
+function player({ player: words }: Text, root: string, assets: Assets, label: string, versions: Record<string, string>, stills: string, style: string): string {
+  const recordings = Object.fromEntries(Object.entries(versions).map(([version, name]) => {
+    const { seconds, parts } = assets.film(name);
+    return [version, { film: assets.url(`film/${name}.mp4`, root), poster: assets.url(`film/${name}.webp`, root), seconds, parts }];
+  }));
+  return `<div class="film-frame" data-film='${JSON.stringify(recordings)}' style="${style}">
+${stills}
+<video muted loop playsinline preload="none" tabindex="-1" aria-label="${escapeHtml(label)}"></video>
+<span class="film-buttons"><button class="film-play" type="button" data-play="${words.play}" data-pause="${words.pause}" aria-label="${words.play}">${icons.play}${icons.pause}</button><button class="film-full" type="button" aria-label="${words.full}">${icons.enlarge}</button></span>
+</div>`;
 }
+const shape = (assets: Assets, name: string) => `${assets.film(name).width} / ${assets.film(name).height}`;
+const still = (assets: Assets, root: string, name: string, className: string) => `<img class="film-still ${className}" src="${assets.url(`film/${name}.webp`, root)}" alt="" width="${assets.film(name).width}" height="${assets.film(name).height}" loading="lazy">`;
 
 /** The switches that are on when the page opens. */
 const ON: SwitchId[] = ['implement'];
@@ -82,14 +77,17 @@ function autonomy(text: Text): string {
 
 function screens(text: Text, root: string, assets: Assets): string {
   const { screens: s } = text;
-  const picture = (name: string) => assets.url(name, root);
+  const one = ({ film: name, label }: (typeof s.list)[number]) => {
+    const { width, height } = assets.film(name);
+    const stills = `${still(assets, root, name, 'on-light')}${still(assets, root, `${name}-dark`, 'on-dark')}`;
+    return `<div class="${height > width ? 'screen-tall' : ''}">${player(text, root, assets, label, { film: name, 'film-dark': `${name}-dark` }, stills, `--desktop: ${shape(assets, name)}; --phone: ${shape(assets, name)}`)}</div>`;
+  };
   return `<section class="screens wide" aria-labelledby="screens-title">
 <h2 id="screens-title">${s.title}</h2>
 <ul data-screens>${s.list.map((screen, i) => `<li${i === 0 ? ' class="open"' : ''}>
-<h3><button type="button" aria-expanded="${i === 0}"><span>${screen.name} <small>${screen.short}</small></span>${icons.open}</button></h3>
-<div class="screen">${shot(screen.picture, screen.alt, picture, s.enlarge)}<p>${screen.text} <a href="${root}${screen.page}" aria-label="${s.read}: ${screen.name}">${s.read}</a>${text.english}</p></div>
+<h3><button type="button" aria-expanded="${i === 0}">${screen.name}${icons.open}</button></h3>
+<div class="screen">${one(screen)}<p>${screen.text} <a href="${root}${screen.page}" aria-label="${s.read}: ${screen.name}">${s.read}</a>${text.english}</p></div>
 </li>`).join('\n')}</ul>
-<p class="note">${s.more}</p>
 </section>`;
 }
 

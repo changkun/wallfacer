@@ -91,8 +91,12 @@ section.film { margin-top: 64px; }
    it, the film would leave a line at its side, where the still below it shows. */
 .film-frame > :is(img, video) { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
 .film-frame video { cursor: pointer; }
-.film-frame [hidden], .narrow-only { display: none; }
-.film-play { position: absolute; right: 14px; bottom: 14px; display: grid; place-items: center; width: 44px; height: 44px; border: 1px solid var(--rule); border-radius: 8px; background: var(--bg-card); font-size: 18px; }
+.film-frame video:fullscreen { object-fit: contain; }
+.film-frame:not(.is-ready) video, .narrow-only { display: none; }
+.film-buttons { position: absolute; right: 12px; bottom: 12px; display: flex; gap: 6px; opacity: 0; transition: opacity 0.16s; }
+html:not(.js) .film-buttons { display: none; }
+.film-frame:is(:hover, :focus-within) .film-buttons, .film-buttons:has(.film-play:not(.is-playing)) { opacity: 1; }
+.film-buttons button { display: grid; place-items: center; width: 40px; height: 36px; border: 1px solid var(--rule); border-radius: 8px; background: var(--bg-card); font-size: 16px; }
 .film-play.is-playing svg:first-child, .film-play:not(.is-playing) svg:last-child { display: none; }
 .film-parts { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px 28px; margin-top: 16px; }
 .film-parts button { position: relative; display: flex; flex-direction: column; justify-content: flex-start; width: 100%; height: 100%; padding: 15px 0 8px; border: 0; background: none; text-align: left; }
@@ -118,17 +122,18 @@ section.film { margin-top: 64px; }
 .doers h3 { margin-bottom: 4px; color: var(--ink-3); font-size: 14px; font-weight: 400; letter-spacing: 0; }
 .doers li { font-size: 15px; line-height: 1.8; }
 
-.screens ul { position: relative; min-height: 600px; }
-.screens li { width: 300px; }
-.screens li + li { margin-top: 2px; }
+.screens ul { position: relative; min-height: 640px; }
+.screens li { width: 180px; }
 .screens h3 { font-size: 16px; letter-spacing: 0; }
-.screens h3 button { display: flex; align-items: center; justify-content: space-between; width: 100%; padding: 8px 12px; border: 0; border-radius: 8px; background: none; font-weight: var(--fw-medium); line-height: 1.4; text-align: left; }
-.screens h3 small { display: block; color: var(--ink-2); font-size: 14px; font-weight: 400; }
+.screens h3 button { display: flex; align-items: center; justify-content: space-between; width: 100%; padding: 5px 12px; border: 0; border-radius: 8px; background: none; font-weight: var(--fw-medium); line-height: 1.4; text-align: left; }
 .screens h3 .icon { display: none; flex: none; color: var(--ink-3); transition: transform 0.16s; }
 .screens h3 button:hover { background: var(--bg-hover); }
 .screens .open h3 button { background: var(--bg-active); }
-.screen { position: absolute; top: 0; right: 0; width: calc(100% - 328px); visibility: hidden; }
-.screens .open .screen { visibility: visible; }
+.screen { position: absolute; top: 0; right: 0; width: calc(100% - 212px); }
+.js .screens li:not(.open) .screen { display: none; }
+.screen a { white-space: nowrap; }
+.screen-tall { max-width: 300px; margin-inline: auto; }
+.screen-tall + p { margin-inline: auto; text-align: center; }
 .screen p { max-width: 640px; margin-top: 14px; color: var(--ink-2); font-size: 15px; }
 .shot { position: relative; display: block; width: 100%; padding: 0; overflow: hidden; border: 1px solid var(--rule-2); border-radius: 10px; background: var(--bg-sunk); cursor: zoom-in; }
 .shot img { width: 100%; height: auto; }
@@ -218,8 +223,7 @@ section.film { margin-top: 64px; }
   .screens h3 button, .screens .open h3 button, .screens h3 button:hover { padding: 11px 0; background: none; }
   .screens h3 .icon { display: block; }
   .screens .open h3 .icon { transform: rotate(90deg); }
-  .screen { position: static; width: auto; padding: 2px 0 20px; visibility: visible; }
-  .js .screens li:not(.open) .screen { display: none; }
+  .screen { position: static; width: auto; padding: 2px 0 20px; }
 }
 @media (max-width: 899px) {
   .doc { display: block; }

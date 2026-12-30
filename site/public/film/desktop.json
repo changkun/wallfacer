@@ -1,0 +1,11 @@
+{
+  "width": 1280,
+  "height": 800,
+  "seconds": 35.6,
+  "parts": {
+    "ask": 0,
+    "work": 7.6,
+    "look": 19.5,
+    "merge": 29.47
+  }
+}

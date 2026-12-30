@@ -6,7 +6,7 @@ import MarkdownIt from 'markdown-it';
 import { posix } from 'node:path';
 import { escapeHtml } from './html.ts';
 import { icons } from './icons.ts';
-import { REPOSITORY, en } from './text.ts';
+import { REPOSITORY } from './text.ts';
 
 export interface Section { id: string; title: string; level: number }
 
@@ -77,13 +77,13 @@ function place(href: string, env: Environment): string {
 // The pictures come in pairs, one for each theme: board.png and board-dark.png.
 md.renderer.rules.image = (tokens, i, options, env: Environment, self) => {
   const name = posix.basename(tokens[i].attrGet('src') ?? '', '.png');
-  return shot(name, self.renderInlineAsText(tokens[i].children ?? [], options, env), env.pictureOf, en.screens.enlarge);
+  return shot(name, self.renderInlineAsText(tokens[i].children ?? [], options, env), env.pictureOf);
 };
 
 /** A picture of the console in both themes, on a button that opens it large. */
-export function shot(name: string, alt: string, pictureOf: (name: string) => string, enlarge: string): string {
+function shot(name: string, alt: string, pictureOf: (name: string) => string): string {
   const one = (theme: string, file: string) => `<img class="on-${theme}" src="${pictureOf(file)}" alt="${escapeHtml(alt)}" width="1600" height="1000" loading="lazy">`;
-  return `<button class="shot" type="button" data-zoom aria-label="${escapeHtml(`${enlarge}: ${alt}`)}">${one('light', `images/${name}.png`)}${one('dark', `images/${name}-dark.png`)}<span class="shot-hint">${icons.enlarge}</span></button>`;
+  return `<button class="shot" type="button" data-zoom aria-label="${escapeHtml(`Enlarge the picture: ${alt}`)}">${one('light', `images/${name}.png`)}${one('dark', `images/${name}-dark.png`)}<span class="shot-hint">${icons.enlarge}</span></button>`;
 }
 
 md.renderer.rules.table_open = () => '<div class="table"><table>\n';
