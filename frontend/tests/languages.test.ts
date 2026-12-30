@@ -17,6 +17,7 @@ const FINISHED = [
   'lib/',
   'preview/',
   'recording/',
+  'models/',
   'settings/AppearanceTab.vue',
   'settings/SettingsPage.vue',
   'shell/',

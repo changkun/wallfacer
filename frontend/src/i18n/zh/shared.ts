@@ -93,6 +93,7 @@ export const shared = {
   Workflows: '工作流',
   Workspace: '工作区',
   'Apple Calendar': 'Apple 日历',
+  'Default model': '默认模型',
   'Other providers': '其他服务商',
   Answer: '回答',
   'Commit message': '提交说明',

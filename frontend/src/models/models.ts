@@ -2,6 +2,7 @@
 // stores it: the name of a model, that of an account for the default one of it, both as
 // account/model, or a program with a model as program:model. '' is no choice.
 import type { BoardRules, ServerConfig } from '../api/types';
+import { fromServer, t } from '../i18n';
 import type { LogoName } from '../ui/logos';
 
 type Settings = Pick<ServerConfig, 'models' | 'model'> | null;
@@ -36,11 +37,16 @@ type Account = ServerConfig['models'][number];
 type Program = Account['programs'][number];
 
 const accounts = (settings: Settings) => settings?.models ?? [];
-const DEFAULT = 'Default model';
+const DEFAULT = t('Default model');
+/** The others have words for a name, and those are of the server. */
+const labelOf = (a: Pick<Account, 'label'>) => fromServer(a.label);
 
 /** The account that the name of a program stands for. The one of the others has several programs. */
 /** What an account is called. */
-export const accountName = (settings: Settings, id: string): string => accounts(settings).find((a) => a.account === id)?.label ?? 'Account';
+export const accountName = (settings: Settings, id: string): string => {
+  const account = accounts(settings).find((a) => a.account === id);
+  return account ? labelOf(account) : t('Account');
+};
 const accountOf = (settings: Settings, program: string) => accounts(settings).find((a) => a.harnesses.some((h) => h === program));
 
 /** A choice that names its program. Names of models can have a colon too, so it counts only behind the ID of a program. */
@@ -73,7 +79,10 @@ export function modelName(settings: Settings, choice: string): string {
   const pin = pinned(settings, choice);
   if (pin) return pin.model ? modelName(settings, pin.model) : known(settings, pin.program)[0]?.name ?? pin.program;
   const all = accounts(settings);
-  const listed = (id: string) => all.find((a) => a.account === id)?.label ?? all.flatMap((a) => a.models).find((m) => m.id === id)?.label;
+  const listed = (id: string) => {
+    const account = all.find((a) => a.account === id);
+    return account ? labelOf(account) : all.flatMap((a) => a.models).find((m) => m.id === id)?.label;
+  };
   const [account, ...rest] = choice.split('/');
   const own = rest.length && account !== 'others' && all.some((a) => a.account === account) ? rest.join('/') : choice;
   return listed(own) ?? shortModelName(own);
@@ -84,7 +93,7 @@ export function readsAnyway(settings: Settings, choice: string): string[] {
   const pin = pinned(settings, choice);
   if (pin) return known(settings, pin.program).filter((p) => p.reads).slice(0, 1).map((p) => p.name);
   const own = ownerOf(settings, choice);
-  return accounts(settings).filter((a) => a.reads && (choice ? a === own : a.ready)).map((a) => a.label);
+  return accounts(settings).filter((a) => a.reads && (choice ? a === own : a.ready)).map(labelOf);
 }
 
 /**
@@ -100,7 +109,7 @@ export function modelOfTask(settings: Settings, task: { model_override?: string 
 }
 
 /** Why the rules of an organization do not allow the models of an account, or ''. */
-const barred = (rules: BoardRules | null, account: string) => (rules?.rules.accounts.length && !rules.rules.accounts.some((a) => a === account) ? `Not allowed by ${rules.organization}` : '');
+const barred = (rules: BoardRules | null, account: string) => (rules?.rules.accounts.length && !rules.rules.accounts.some((a) => a === account) ? t('Not allowed by {0}', rules.organization) : '');
 
 /** The makers of models by what their names have in them, for models that no list of ours has. */
 const MAKERS: [RegExp, LogoName][] = [
@@ -142,7 +151,7 @@ export function modelMark(settings: Settings, task: Parameters<typeof modelOfTas
 
 const isBuiltIn = (p: Program) => !PROGRAM_LOGO[p.id];
 /** What stands over the models of an account: the program that runs them. */
-const headOf = (a: Account) => (isBuiltIn(runs(a)) ? { group: a.label, groupLogo: ACCOUNT_LOGO[a.account] } : { group: runs(a).name, groupLogo: PROGRAM_LOGO[runs(a).id] });
+const headOf = (a: Account) => (isBuiltIn(runs(a)) ? { group: labelOf(a), groupLogo: ACCOUNT_LOGO[a.account] } : { group: runs(a).name, groupLogo: PROGRAM_LOGO[runs(a).id] });
 const ownDefault = (settings: Settings, a: Account): ModelRow => ({ key: a.account, label: DEFAULT, note: a.model ? modelName(settings, a.model) : undefined, ...headOf(a) });
 
 /** The program of the other providers that runs a choice, and the model, or '' for its default one. */
@@ -164,8 +173,8 @@ function programRows(settings: Settings, a: Account, chosen: string): ModelRow[]
 /** An account that cannot be used, by the program that it would need. */
 function lackingRow(a: Account, rule: string): ModelRow {
   const { name, id } = a.programs[0];
-  const by = a.account === 'others' || isBuiltIn(a.programs[0]) ? { label: a.label, logo: ACCOUNT_LOGO[a.account] } : { label: name, logo: PROGRAM_LOGO[id] };
-  return { key: a.account, ...by, note: rule ? 'Not allowed' : 'Not set up', why: rule || a.missing, disabled: true };
+  const by = a.account === 'others' || isBuiltIn(a.programs[0]) ? { label: labelOf(a), logo: ACCOUNT_LOGO[a.account] } : { label: name, logo: PROGRAM_LOGO[id] };
+  return { key: a.account, ...by, note: rule ? t('Not allowed') : t('Not set up'), why: rule || a.missing, disabled: true };
 }
 
 /** The first list: a few models of each program, what is chosen now, and the ways to the others. */
@@ -181,7 +190,7 @@ export function newestModels(settings: Settings, chosen: string, rules: BoardRul
     return [...listed, chosen === a.account ? ownDefault(settings, a) : { key: chosen, label: modelName(settings, chosen), ...(a.models.length ? headOf(a) : {}) }];
   });
   if (chosen && !owner) rows.unshift({ key: chosen, label: modelName(settings, chosen) });
-  if (usable.some((a) => a.models.some((m) => m.older))) rows.push({ key: 'older…', label: 'Older', opens: 'older' });
+  if (usable.some((a) => a.models.some((m) => m.older))) rows.push({ key: 'older…', label: t('Older', { as: 'models' }), opens: 'older' });
   return [...rows, ...all.filter((a) => !usable.includes(a)).map((a) => lackingRow(a, barred(rules, a.account)))];
 }
 
@@ -189,7 +198,7 @@ export function newestModels(settings: Settings, chosen: string, rules: BoardRul
 function orWritten(settings: Settings, rows: ModelRow[], typed: string, before = ''): ModelRow[] {
   const key = before + typed;
   if (!typed || /\s/.test(typed) || rows.some((r) => r.key === key || r.key === typed)) return rows;
-  return [...rows, { key, label: `Use “${typed}”`, logo: logoOf(settings, key) }];
+  return [...rows, { key, label: t('Use “{0}”', typed), logo: logoOf(settings, key) }];
 }
 
 /** A list that is searched: every word is a part of what is found, and a name that is not in it can be used too. */
@@ -207,7 +216,7 @@ export function foundModels(settings: Settings, page: Exclude<ModelPage, 'newest
   const rows = accounts(settings).filter((a) => a.ready && !barred(rules, a.account) && a.models.length).flatMap((a) => [
     ownDefault(settings, a),
     ...a.models.filter((m) => m.older || wanted.length).map((m): ModelRow => ({ key: m.id, label: m.label, ...headOf(a) })),
-  ].filter((r) => isFound(r, a.label)));
+  ].filter((r) => isFound(r, labelOf(a))));
   return orWritten(settings, rows, typed);
 }
 

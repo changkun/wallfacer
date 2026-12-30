@@ -6,6 +6,7 @@
 // each. Every place in which a model can be chosen has this field.
 import { computed, ref, watch } from 'vue';
 import type { BoardRules } from '../api/types';
+import { t } from '../i18n';
 import { useConfigStore } from '../stores/config';
 import AppIcon from '../ui/AppIcon.vue';
 import LogoMark from '../ui/LogoMark.vue';
@@ -40,23 +41,23 @@ const standard = computed(() => config.server?.model ?? '');
 const standardNote = computed(() => (config.server?.models.some((a) => a.account === standard.value) ? '' : modelName(config.server, standard.value)));
 /** None where a sentence stands in the place of a model: "Same as the task". */
 const logo = computed(() => ((props.framed || props.small) && props.none && !model.value ? null : logoOf(config.server, model.value)));
-const AUTO = 'Auto';
+const AUTO = t('Auto');
 const name = computed(() => modelName(config.server, model.value) || props.none || AUTO);
 /** The model that it is now, where nothing is chosen and the console knows it. */
 const usual = computed(() => (model.value || props.none ? '' : modelName(config.server, standard.value)));
-const title = computed(() => `${props.label}: ${name.value}${usual.value && ` (${usual.value})`}`);
+const title = computed(() => (usual.value ? t('{0}: {1} ({2})', props.label, name.value, usual.value) : t('{0}: {1}', props.label, name.value)));
 
 const BACK = 'back…';
 const rows = computed<ModelRow[]>(() => {
   if (page.value !== 'newest') {
     const found = foundModels(config.server, page.value, words.value, model.value, props.rules);
-    const back = page.value === 'older' ? 'Older' : modelName(config.server, page.value);
+    const back = page.value === 'older' ? t('Older', { as: 'models' }) : modelName(config.server, page.value);
     return words.value.trim() ? found : [{ key: BACK, label: back, opens: 'newest' }, ...found];
   }
   const nothing: ModelRow = props.none ? { key: '', label: props.none } : { key: '', label: AUTO, note: standardNote.value, logo: logoOf(config.server, standard.value) };
   return [nothing, ...newestModels(config.server, model.value, props.rules)];
 });
-const find = computed(() => (page.value === 'older' ? 'Search or enter a model' : 'provider/model'));
+const find = computed(() => (page.value === 'older' ? t('Search or enter a model') : 'provider/model'));
 
 function choose({ key, opens }: ModelRow) {
   words.value = '';
