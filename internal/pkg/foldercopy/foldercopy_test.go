@@ -150,6 +150,13 @@ func TestMake(t *testing.T) {
 	if _, err := os.Stat(missing); !errors.Is(err, fs.ErrNotExist) {
 		t.Error("half a copy is left")
 	}
+	files{".git": "gitdir: somewhere that is gone"}.write(t, folder)
+	if err := foldercopy.Make(folder, missing); err == nil {
+		t.Error("a folder in which git refuses to begin was copied")
+	}
+	if _, err := os.Stat(missing); !errors.Is(err, fs.ErrNotExist) {
+		t.Error("a copy without a repository is left")
+	}
 }
 
 // What only the work changed comes back, and what only a person changed stays.
