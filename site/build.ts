@@ -5,7 +5,7 @@
 //
 // Every link inside the site is relative, so the folder can be served under any
 // address. The build fails on a link or a section that leads nowhere.
-import { mkdir, rm } from 'node:fs/promises';
+import { mkdir, readdir, rm } from 'node:fs/promises';
 import { dirname, join, resolve } from 'node:path';
 import { Assets } from './src/assets.ts';
 import { changelogPage, docPages, type DocPage } from './src/docs.ts';
@@ -18,7 +18,8 @@ const here = import.meta.dir;
 const repo = resolve(here, '..');
 
 export async function build(out: string): Promise<Map<string, string>> {
-  await rm(out, { recursive: true, force: true });
+  // The demo in it is built from frontend/, by `make site` and by serve.ts.
+  for (const name of await readdir(out).catch(() => [])) if (name !== 'demo') await rm(join(out, name), { recursive: true, force: true });
   const assets = await Assets.collect(repo, out);
 
   const pages = new Map<string, string>();

@@ -86,8 +86,10 @@ test-frontend:
 
 site:                                                                    ## Build the website into site/dist/
 	cd site && bun install --frozen-lockfile && bun run build
+	cd frontend && bun install --frozen-lockfile && bun run build:demo --logLevel error
 
 site-dev:                                                                ## Show the website on http://localhost:8480 while editing it
+	cd frontend && bun install --frozen-lockfile
 	cd site && bun install --frozen-lockfile && bun run dev
 
 site-test:

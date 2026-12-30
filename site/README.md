@@ -8,6 +8,8 @@ This folder makes <https://changkun.de/tools/wallfacer/>: the start page in Engl
 | `make site-test` | checks the types, builds the site and tests it |
 | `make site-deploy` | has GitHub test, build and publish the site of the newest release, or of `SITE_REF=…` |
 
+The console runs on the site without a server, in `site/dist/demo/`. It is built from `frontend/`, see [frontend/demo/README.md](../frontend/demo/README.md).
+
 The site is a folder of files, `site/dist`, that any web server can hand out under any address. The build stops when a link leads nowhere.
 
 ## Where things are
@@ -36,4 +38,4 @@ There are two ways to publish at another time. Neither needs access to the serve
 
 The workflow signs in to the server as the user `wallfacer-site`, who can write to `/www/changkun.de/tools/wallfacer` and to no other folder of the server's websites, and whose key can only start `rsync` in that folder. The key (`SITE_KEY`), the address (`SITE_HOST`, as `user@host`) and the public keys of the server (`SITE_HOST_KEYS`) are secrets of the environment `website` at GitHub. Only `main`, `website` and the tags of releases can use it.
 
-Pictures, scripts and styles carry a hash of their content in their name, because the cache in front of the server and the browser keep them for hours. A page can come from that cache once after a change, and the next request brings the new one. The old page names the old files, so these stay on the server in the folder `a`. It can be deleted there at any time; the next time the site is published fills it again.
+Pictures, scripts and styles carry a hash of their content in their name, because the cache in front of the server and the browser keep them for hours. A page can come from that cache once after a change, and the next request brings the new one. The old page names the old files, so these stay on the server in the folders `a` and `demo/a`. They can be deleted there at any time; the next time the site is published fills them again.
