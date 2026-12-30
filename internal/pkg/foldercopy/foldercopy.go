@@ -27,9 +27,9 @@ import (
 	"slices"
 	"strings"
 
-	"latere.ai/x/pkg/dircp"
 	"latere.ai/x/pkg/gitutil"
 
+	"latere.ai/x/wallfacer/internal/pkg/filecopy"
 	"latere.ai/x/wallfacer/internal/pkg/gitpast"
 	"latere.ai/x/wallfacer/internal/pkg/gitref"
 	"latere.ai/x/wallfacer/internal/pkg/jsonopt"
@@ -63,7 +63,7 @@ func copyOf(from, dst string) error {
 	if err := os.MkdirAll(dst, 0o755); err != nil {
 		return err
 	}
-	if err := dircp.Copy(from, dst); err != nil {
+	if err := filecopy.Folder(from, dst); err != nil {
 		return fmt.Errorf("copy %s: %w", from, err)
 	}
 	if err := gitutil.InitLocalRepo(dst, "wallfacer@local", "Wallfacer", "wallfacer: initial snapshot"); err != nil {
@@ -330,7 +330,7 @@ func put(src, dst string, is entry) error {
 		if err != nil {
 			return err
 		}
-		if err := dircp.CopyFile(src, tmp, info.Mode().Perm()); err != nil {
+		if err := filecopy.File(src, tmp, info.Mode().Perm()); err != nil {
 			return errors.Join(err, os.Remove(tmp))
 		}
 	}

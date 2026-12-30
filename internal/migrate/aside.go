@@ -10,9 +10,8 @@ import (
 	"path/filepath"
 	"sync/atomic"
 
-	"latere.ai/x/pkg/dircp"
-
 	"latere.ai/x/wallfacer/internal/backup"
+	"latere.ai/x/wallfacer/internal/pkg/filecopy"
 	"latere.ai/x/wallfacer/internal/pkg/wholefile"
 )
 
@@ -57,7 +56,7 @@ func (a *aside) replace(file string, content []byte) error {
 	// A link is enough, because the new content becomes a file of its own. It also is on the
 	// disk already, whatever happens to the computer next.
 	if err := os.Link(file, to); err != nil && !errors.Is(err, fs.ErrExist) {
-		if err := dircp.CopyFile(file, to, info.Mode().Perm()); err != nil {
+		if err := filecopy.File(file, to, info.Mode().Perm()); err != nil {
 			return err
 		}
 	}
