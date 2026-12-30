@@ -13,12 +13,19 @@ import (
 	"slices"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/google/uuid"
 
+	"latere.ai/x/pkg/wait/waittest"
+
+	"latere.ai/x/wallfacer/internal/atwork"
 	"latere.ai/x/wallfacer/internal/prompts"
+	"latere.ai/x/wallfacer/internal/runner"
 	"latere.ai/x/wallfacer/internal/spec"
 	"latere.ai/x/wallfacer/internal/store"
+	"latere.ai/x/wallfacer/internal/testenv/testwait"
+	"latere.ai/x/wallfacer/internal/workspace"
 )
 
 // undo asks for the last planning round of the active thread to be undone.
@@ -157,7 +164,7 @@ func TestAgentTurn_PlanningCommitMessage(t *testing.T) {
 		{"from the reply", "", unavailable, "```yaml\nstatus: drafted\n```\n\n#\n\nThe login spec now covers logout.", "specs/local(plan): The login spec now covers logout."},
 		{"from the folder", "", unavailable, "```yaml\nstatus: drafted\n```", "specs/local(plan): update local"},
 	} {
-		f.runner.GenerateCommitMessageFn = func(context.Context, prompts.CommitData) (string, error) { return tc.written, tc.err }
+		f.runner.GenerateCommitMessageFn = func(context.Context, runner.Job, prompts.CommitData) (string, error) { return tc.written, tc.err }
 		f.agent.turns = []scriptedTurn{{
 			stdout:   agentReply("s1", tc.reply),
 			onLaunch: func() { writeFanoutSpec(t, ws, "local/login.md", "drafted", tc.name, nil, nil) },
@@ -170,6 +177,68 @@ func TestAgentTurn_PlanningCommitMessage(t *testing.T) {
 		if got := msgs[len(msgs)-1].PlanRound; got != i+1 {
 			t.Errorf("%s: round = %d, want %d", tc.name, got, i+1)
 		}
+	}
+}
+
+// TestAgentTurn_CostsOfItsHelpers has two more agents work for a chat: one names it, and one
+// writes the message of its commit. The workspace has the costs of all three, and one answer.
+func TestAgentTurn_CostsOfItsHelpers(t *testing.T) {
+	t.Parallel()
+	ws := withSpecs(t, initGitTestRepo(t))
+	f := newTurnFixture(t, []string{ws})
+	chat, _ := f.thread(t)
+	answers := func() int {
+		n := 0
+		for _, a := range f.runner.AtWork().In(f.h.id) {
+			if a.Kind == atwork.Chat && a.ID == chat && a.Activity == store.SandboxActivityAgentSession {
+				n++
+			}
+		}
+		return n
+	}
+	f.agent.turns = []scriptedTurn{{
+		stdout: agentReply("s1", "Done."),
+		onLaunch: func() {
+			writeFanoutSpec(t, ws, "local/login.md", "drafted", "Login", nil, nil)
+			if n := answers(); n != 1 {
+				t.Errorf("while the agent answers, %d are known to answer in the chat", n)
+			}
+		},
+	}}
+	work := func(job runner.Job, activity store.SandboxActivity) {
+		if job.At != (atwork.Piece{Kind: atwork.Chat, ID: chat, Workspace: f.h.id}) {
+			t.Errorf("%s is for %+v, want the chat %s", activity, job.At, chat)
+		}
+		job.Book(store.TurnUsageRecord{Timestamp: time.Now(), SubAgent: activity, CostUSD: 0.25})
+	}
+	f.runner.GenerateAgentSessionTitleFn = func(_ context.Context, job runner.Job, _ string) (string, error) {
+		work(job, store.SandboxActivityTitle)
+		return "Login", nil
+	}
+	f.runner.GenerateCommitMessageFn = func(_ context.Context, job runner.Job, _ prompts.CommitData) (string, error) {
+		work(job, store.SandboxActivityCommitMessage)
+		return "specs: add the login", nil
+	}
+	f.sendAccepted(t, map[string]any{"message": "write a spec for the login"})
+	waittest.For(t, testwait.Limit, func() bool { return len(f.h.PendingBackground()) == 0 })
+	if n := answers(); n != 0 {
+		t.Errorf("after the answer, %d are known to answer in the chat", n)
+	}
+
+	spent, err := store.ReadAgentSessionUsage(f.h.configDir, f.h.key, time.Time{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	var by []string
+	for _, round := range spent {
+		by = append(by, string(round.SubAgent))
+	}
+	slices.Sort(by)
+	if want := []string{"agent-session", "commit_message", "title"}; !slices.Equal(by, want) {
+		t.Errorf("booked for %q, want %q", by, want)
+	}
+	if stat := spendingOfRounds(workspace.Workspace{}, spent); stat.Usage.Count != 1 || stat.Usage.CostUSD < 0.5 {
+		t.Errorf("the chats have %+v, want one answer with the costs of all", stat.Usage)
 	}
 }
 

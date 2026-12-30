@@ -16,21 +16,14 @@ import (
 	"latere.ai/x/wallfacer/internal/store"
 )
 
-// runnerDriftTester has an agent judge the drift.
-type runnerDriftTester struct{ r runner.Interface }
-
 // NewDriftTester returns the tester of finished tasks, or nil when
 // WALLFACER_DRIFT_TESTER does not ask for one.
 func NewDriftTester(r runner.Interface) spec.DriftTester {
 	switch strings.ToLower(strings.TrimSpace(os.Getenv("WALLFACER_DRIFT_TESTER"))) {
 	case "1", "true", "yes", "on":
-		return runnerDriftTester{r: r}
+		return r
 	}
 	return nil
-}
-
-func (t runnerDriftTester) AssessDrift(ctx context.Context, in spec.DriftTestInput) (spec.DriftVerdict, error) {
-	return t.r.AssessDrift(ctx, in.Folder, in.SpecBody, in.Affects, in.ChangedFiles, in.Diff)
 }
 
 // SpecCompletionHook returns a callback for store.OnDone that moves the source
@@ -53,7 +46,7 @@ func SpecCompletionHook(places func() []spec.Place, tester spec.DriftTester) fun
 			err = f.Complete(ctx)
 		} else {
 			base, tip := taskCommitRange(task, f.Folder)
-			err = f.Assess(ctx, tester, base, tip)
+			err = f.Assess(ctx, tester, task.ID, base, tip)
 		}
 		if err != nil {
 			logger.Store.Error("finished task: update its spec", "task", task.ID, "spec", task.SpecSourcePath, "error", err)

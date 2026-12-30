@@ -8,6 +8,7 @@ import (
 	"errors"
 
 	"latere.ai/x/wallfacer/internal/account"
+	"latere.ai/x/wallfacer/internal/atwork"
 	"latere.ai/x/wallfacer/internal/harness"
 	"latere.ai/x/wallfacer/internal/hooks"
 	"latere.ai/x/wallfacer/internal/review"
@@ -22,12 +23,11 @@ type AccountCheck struct {
 // CheckAccount asks an agent of an account one question. It starts the same
 // program that a task would, with the credentials and models of envFile, and
 // belongs to no task. An error means that the agent gave no answer.
-func (r *Runner) CheckAccount(ctx context.Context, account account.ID, envFile, prompt string) (AccountCheck, error) {
+func (r *Runner) CheckAccount(ctx context.Context, of account.ID, envFile, prompt string) (AccountCheck, error) {
 	// Not r with another file set: tasks are reading the settings of r meanwhile.
-	probe := &Runner{backend: r.backend, binaries: r.binaries, envFile: envFile}
-	out, err := probe.ask(ctx, harness.Choice{Model: string(account)}, agentRun{
-		role: "check", prompt: prompt, labels: map[string]string{"wallfacer.task.activity": "check"},
-		alone: true,
+	probe := &Runner{backend: r.backend, binaries: r.binaries, envFile: envFile, atWork: r.atWork}
+	out, err := probe.ask(ctx, harness.Choice{Model: string(of)}, agentRun{
+		role: "check", at: atwork.Piece{Kind: atwork.Account, ID: string(of)}, prompt: prompt, alone: true,
 	})
 	if err != nil {
 		if e, ok := errors.AsType[*agentError](err); ok {

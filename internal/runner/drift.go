@@ -17,35 +17,35 @@ import (
 	"latere.ai/x/wallfacer/internal/pkg/jsonopt"
 	"latere.ai/x/wallfacer/internal/prompts"
 	"latere.ai/x/wallfacer/internal/spec"
+	"latere.ai/x/wallfacer/internal/store"
 )
 
 // driftDeadline is how long an agent has to compare a spec with a change of any length.
 const driftDeadline = 5 * time.Minute
 
-// AssessDrift asks an agent to compare a spec with the changes of a task in a folder. It needs
-// the whole spec, to judge each criterion, and looks up in a long diff what it needs. The
-// drift_level in the verdict is the agent's opinion; the server computes the
-// level that counts with spec.ClassifyDrift.
-func (r *Runner) AssessDrift(ctx context.Context, folder, specBody string, affects, changedFiles []string, diff string) (spec.DriftVerdict, error) {
+// AssessDrift implements [spec.DriftTester]. The agent gets the whole spec, to judge each
+// criterion, and looks up in a long diff what it needs. The drift_level in the verdict is its
+// opinion; the level that counts is that of spec.ClassifyDrift. It is part of the work on the
+// task, and so is what it uses.
+func (r *Runner) AssessDrift(ctx context.Context, in spec.DriftTestInput) (spec.DriftVerdict, error) {
 	ctx, cancel := context.WithTimeout(ctx, driftDeadline)
 	defer cancel()
 
 	files, remove := r.material()
 	defer remove()
-	changes, err := files.Tell(material.Piece{Name: "changes.diff", Text: diff})
+	changes, err := files.Tell(material.Piece{Name: "changes.diff", Text: in.Diff})
 	if err != nil {
 		return spec.DriftVerdict{}, err
 	}
 	prompt := r.promptsMgr.DriftAssessment(prompts.DriftData{
-		SpecBody:     specBody,
-		Affects:      strings.Join(affects, "\n"),
-		ChangedFiles: strings.Join(changedFiles, "\n"),
+		SpecBody:     in.SpecBody,
+		Affects:      strings.Join(in.Affects, "\n"),
+		ChangedFiles: strings.Join(in.ChangedFiles, "\n"),
 		Diff:         changes,
 	})
 	run := agentRun{
-		role:   "drift",
-		prompt: prompt, folders: []string{folder},
-		labels: map[string]string{"wallfacer.task.activity": "drift_assessment"},
+		role: "drift", activity: store.SandboxActivitySpecCheck, at: r.pieceOf(in.Task), prompt: prompt, folders: []string{in.Folder},
+		book: func(out *agentOutput) { r.recordUsage(in.Task, store.SandboxActivitySpecCheck, 0, out) },
 	}
 	run.readFrom(files)
 	out, err := r.ask(ctx, harness.Choice{}, run)

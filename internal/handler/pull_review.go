@@ -12,6 +12,7 @@ import (
 	"strconv"
 	"strings"
 
+	"latere.ai/x/wallfacer/internal/atwork"
 	"latere.ai/x/wallfacer/internal/github"
 	"latere.ai/x/wallfacer/internal/logger"
 	"latere.ai/x/wallfacer/internal/pkg/gitref"
@@ -182,9 +183,10 @@ func (b *Board) ReadPull(w http.ResponseWriter, r *http.Request) {
 
 // read has two agents read a pull request.
 func (b *Board) read(sub github.Submission, folder string) {
+	at := atwork.Piece{Kind: atwork.Pull, ID: strconv.Itoa(sub.Number), Folder: folder, Name: sub.Title}
 	agents := pullreview.Agents{
-		Finder:  b.withoutTools(store.SandboxActivityPullReview, false),
-		Checker: b.withoutTools(store.SandboxActivityPullReview, true),
+		Finder:  b.withoutTools(at, store.SandboxActivityPullReview, false),
+		Checker: b.withoutTools(at, store.SandboxActivityPullReview, true),
 	}
 	err := b.shelf().Fill(b.open, nameOf(sub), func(ctx context.Context) (pullreview.Subject, error) {
 		change, err := changeOf(ctx, folder, sub)

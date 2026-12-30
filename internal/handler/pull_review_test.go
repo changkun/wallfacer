@@ -117,14 +117,15 @@ func TestReadPull_TwoAgentsAndNothingIsPosted(t *testing.T) {
 		return turn
 	}
 	t.Cleanup(func() { close(goOn) })
-	f.r.AnswerFn = func(_ context.Context, turn runner.AnswerTurn) (runner.Answer, error) {
+	f.r.AnswerFn = func(_ context.Context, turn runner.AnswerTurn) (string, error) {
 		turns <- turn
 		<-goOn
 		text := `{"want":[],"summary":"It retries.","findings":[{"path":"a.go","line":2,"title":"It never ends","text":"Nothing counts."},{"path":"a.go","line":2,"title":"Wrong","text":"No."}]}`
 		if turn.Second {
 			text = `{"want":[],"verdicts":[{"finding":1,"why":"True.","holds":true},{"finding":2,"why":"Not so.","holds":false}]}`
 		}
-		return runner.Answer{Text: text, Usage: store.TurnUsageRecord{SubAgent: turn.Activity, CostUSD: 0.5}}, nil
+		turn.Book(store.TurnUsageRecord{SubAgent: turn.Activity, CostUSD: 0.5})
+		return text, nil
 	}
 	f.read(t, http.StatusAccepted, `"state":"looking"`)
 	first := next()
@@ -154,8 +155,8 @@ func TestReadPull_SaysWhyItFailed(t *testing.T) {
 	t.Parallel()
 	f := newShippingFixture(t, byTag)
 	f.proposed(t)
-	f.r.AnswerFn = func(context.Context, runner.AnswerTurn) (runner.Answer, error) {
-		return runner.Answer{}, runner.ErrLimit
+	f.r.AnswerFn = func(context.Context, runner.AnswerTurn) (string, error) {
+		return "", runner.ErrLimit
 	}
 	f.read(t, http.StatusAccepted, "")
 	waittest.For(t, 5*time.Second, func() bool { return f.reading(t).State == pullreview.Failed })
@@ -170,8 +171,8 @@ func TestPostReview_InTheNameOfThePerson(t *testing.T) {
 	t.Parallel()
 	f := newShippingFixture(t, byTag)
 	head := f.proposed(t)
-	f.r.AnswerFn = func(context.Context, runner.AnswerTurn) (runner.Answer, error) {
-		return runner.Answer{}, errors.New("no")
+	f.r.AnswerFn = func(context.Context, runner.AnswerTurn) (string, error) {
+		return "", errors.New("no")
 	}
 	f.read(t, http.StatusAccepted, "")
 	waittest.For(t, 5*time.Second, func() bool { return f.reading(t).State == pullreview.Failed })
@@ -216,10 +217,10 @@ func TestReadPull_AfterARestart(t *testing.T) {
 	f := newShippingFixture(t, byTag)
 	head := f.proposed(t)
 	begun := make(chan struct{})
-	f.r.AnswerFn = func(ctx context.Context, _ runner.AnswerTurn) (runner.Answer, error) {
+	f.r.AnswerFn = func(ctx context.Context, _ runner.AnswerTurn) (string, error) {
 		close(begun)
 		<-ctx.Done()
-		return runner.Answer{}, ctx.Err()
+		return "", ctx.Err()
 	}
 	f.read(t, http.StatusAccepted, "")
 	<-begun

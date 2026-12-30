@@ -107,6 +107,12 @@ export interface AccountTestResponse {
   at: string;
 }
 
+/** An Agent is one that works. */
+export interface AgentAtWork extends WorkPiece {
+  activity?: SandboxActivity;
+  started_at: string;
+}
+
 /** Choice is what was chosen for an agent. The zero value leaves it to the settings. */
 export interface AgentChoice {
   /** see [AccountOf] */
@@ -3208,7 +3214,7 @@ export interface RuntimeStatusResponse {
  * sandbox-per-activity configuration. Review and Note are usage-attribution-only
  * values that appear in UsageBreakdown and turn logs.
  */
-export type SandboxActivity = 'agent-draft' | 'agent-session' | 'commit_message' | 'hook' | 'implementation' | 'note' | 'oversight' | 'oversight-test' | 'pull-review' | 'refinement' | 'review' | 'test' | 'testing' | 'title';
+export type SandboxActivity = 'agent-draft' | 'agent-session' | 'commit_message' | 'hook' | 'implementation' | 'note' | 'oversight' | 'oversight-test' | 'pull-review' | 'refinement' | 'review' | 'spec-check' | 'test' | 'testing' | 'title';
 
 /**
  * savedResponse answers a request that stored something and has nothing else to
@@ -4953,6 +4959,20 @@ export interface WatcherHealth {
   failures?: number;
   retry_at?: string;
   last_reason?: string;
+}
+
+/** A Kind is what an agent can work at. */
+export type WorkKind = 'account' | 'agent' | 'chat' | 'note' | 'pull' | 'task';
+
+/** A Piece is what an agent works at. */
+export interface WorkPiece {
+  kind: WorkKind;
+  /** among those of its kind; the number of a pull request */
+  id: string;
+  /** Folder is the repository of a pull request. */
+  folder?: string;
+  /** Name is empty for a task and for a chat, which can get theirs from this agent. */
+  name?: string;
 }
 
 /** Verdict is what a review has come to. */

@@ -140,9 +140,10 @@ func (a *api) writes(t *testing.T, todo ...map[string]string) (asked *[]string) 
 	}
 	text := body(t, map[string]any{"title": "T", "summary": []string{"It was short."}, "decisions": []string{}, "questions": []string{}, "todo": append([]map[string]string{}, todo...)})
 	asked = new([]string)
-	a.r.AnswerFn = func(_ context.Context, turn runner.AnswerTurn) (runner.Answer, error) {
+	a.r.AnswerFn = func(_ context.Context, turn runner.AnswerTurn) (string, error) {
 		*asked = append(*asked, turn.Prompt)
-		return runner.Answer{Text: text, Usage: store.TurnUsageRecord{SubAgent: turn.Activity, CostUSD: 0.5, Sandbox: harness.Claude}}, nil
+		turn.Book(store.TurnUsageRecord{SubAgent: turn.Activity, CostUSD: 0.5, Sandbox: harness.Claude})
+		return text, nil
 	}
 	return asked
 }
@@ -181,7 +182,7 @@ func TestNotes_WriteUp(t *testing.T) {
 		t.Errorf("the agent is asked\n%s", prompt)
 	}
 	rounds, err := store.ReadAgentSessionUsage(a.config, dataKey(t, a), time.Time{})
-	if err != nil || len(rounds) != 1 || rounds[0].CostUSD != 0.5 || rounds[0].Turn != 1 || rounds[0].SubAgent != store.SandboxActivityNote {
+	if err != nil || len(rounds) != 1 || rounds[0].CostUSD != 0.5 || rounds[0].SubAgent != store.SandboxActivityNote {
 		t.Errorf("the account has %+v, %v", rounds, err)
 	}
 
@@ -199,8 +200,8 @@ func TestNotes_WriteUpFails(t *testing.T) {
 		ask.NoAgent:  &harness.NotInstalledError{},
 		ask.NoAnswer: errors.New("exit 1"),
 	} {
-		a.r.AnswerFn = func(context.Context, runner.AnswerTurn) (runner.Answer, error) {
-			return runner.Answer{}, err
+		a.r.AnswerFn = func(context.Context, runner.AnswerTurn) (string, error) {
+			return "", err
 		}
 		n := a.writeUp(t, a.note(t, map[string]any{"text": "Ship it."}).ID)
 		if n.WriteUp.State != notes.Failed || n.WriteUp.Problem != problem || n.Text != "Ship it." {
@@ -216,10 +217,10 @@ func TestNotes_WriteUpAndRestart(t *testing.T) {
 	a := newManagedAPI(t, t.TempDir())
 	var asked sync.WaitGroup
 	asked.Add(1)
-	a.r.AnswerFn = func(ctx context.Context, _ runner.AnswerTurn) (runner.Answer, error) {
+	a.r.AnswerFn = func(ctx context.Context, _ runner.AnswerTurn) (string, error) {
 		asked.Done()
 		<-ctx.Done()
-		return runner.Answer{}, ctx.Err()
+		return "", ctx.Err()
 	}
 	n := a.note(t, map[string]any{"text": "Ship it."})
 	wantReply(t, a.do(http.MethodPost, "/notes/"+n.ID+"/write-up", ""), http.StatusAccepted, "")

@@ -58,22 +58,18 @@ func (r *Runner) giveTitle(taskID uuid.UUID, prompt string) error {
 	return nil
 }
 
-// GenerateAgentSessionTitle produces a short (2–5 word) title for an agent session
-// chat thread from its opening user message, using the lightweight title model.
-// Task-free, like GenerateCommitMessage: it records no spans or usage. A blank
-// model response returns ("", nil) and should be treated as "no title".
-func (r *Runner) GenerateAgentSessionTitle(ctx context.Context, folders []string, firstUserMessage string) (string, error) {
+// GenerateAgentSessionTitle has an agent write a title of a few words for a chat, after its
+// first message. The title is empty when the agent had none.
+func (r *Runner) GenerateAgentSessionTitle(ctx context.Context, job Job, firstUserMessage string) (string, error) {
 	if strings.TrimSpace(firstUserMessage) == "" {
 		return "", nil
 	}
 	ctx, cancel := context.WithTimeout(ctx, 45*time.Second)
 	defer cancel()
 
-	out, err := r.ask(ctx, r.settings().ChoiceFor(activityTitle), agentRun{
-		role:   "planttitle",
-		prompt: r.promptsMgr.Title(firstUserMessage), folders: folders,
-		labels: map[string]string{"wallfacer.task.activity": "title_planning"}, need: needOf(agents.Title, nil),
-	})
+	run := job.run("chat-title", activityTitle)
+	run.prompt, run.need = r.promptsMgr.Title(firstUserMessage), needOf(agents.Title, nil)
+	out, err := r.ask(ctx, r.settings().ChoiceFor(activityTitle), run)
 	if err != nil {
 		return "", err
 	}

@@ -17,6 +17,7 @@ import (
 
 	"latere.ai/x/wallfacer/internal/account"
 	"latere.ai/x/wallfacer/internal/agents"
+	"latere.ai/x/wallfacer/internal/atwork"
 	"latere.ai/x/wallfacer/internal/executor"
 	"latere.ai/x/wallfacer/internal/flow"
 	"latere.ai/x/wallfacer/internal/github"
@@ -59,11 +60,12 @@ type MockRunner struct {
 	held                  map[string]int
 	previews              *preview.Previews
 	defined               *pubsub.Hub[struct{}]
+	atWork                *atwork.Agents
 
 	// GenerateCommitMessageFn lets tests stub the task-free commit-message
 	// generator. When nil the method returns an empty string and a nil
 	// error so callers fall back to their deterministic path.
-	GenerateCommitMessageFn func(ctx context.Context, data prompts.CommitData) (string, error)
+	GenerateCommitMessageFn func(ctx context.Context, job runner.Job, data prompts.CommitData) (string, error)
 
 	// TakenBack and TakeBackErr are what TakeBack answers.
 	TakenBack   runner.TakenBack
@@ -133,17 +135,17 @@ type MockRunner struct {
 	LooksErr error
 
 	// AssessDriftFn lets tests stub the drift-assessment agent call.
-	AssessDriftFn func(ctx context.Context, specBody string, affects, changedFiles []string, diff string) (spec.DriftVerdict, error)
+	AssessDriftFn func(ctx context.Context, in spec.DriftTestInput) (spec.DriftVerdict, error)
 
 	// CheckAccountFn answers CheckAccount when it is set.
 	CheckAccountFn func(ctx context.Context, account account.ID, envFile, prompt string) (runner.AccountCheck, error)
 
 	// AnswerFn answers Answer when it is set.
-	AnswerFn func(ctx context.Context, turn runner.AnswerTurn) (runner.Answer, error)
+	AnswerFn func(ctx context.Context, turn runner.AnswerTurn) (string, error)
 
 	// GenerateAgentSessionTitleFn lets tests stub the task-free agent-session
 	// thread title generation. When nil, the method returns ("", nil).
-	GenerateAgentSessionTitleFn func(ctx context.Context, firstUserMessage string) (string, error)
+	GenerateAgentSessionTitleFn func(ctx context.Context, job runner.Job, firstUserMessage string) (string, error)
 }
 
 // compile-time assertion.
@@ -465,6 +467,16 @@ func (m *MockRunner) Previews() *preview.Previews {
 	return m.previews
 }
 
+// AtWork returns a list on which a test puts agents.
+func (m *MockRunner) AtWork() *atwork.Agents {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	if m.atWork == nil {
+		m.atWork = atwork.New()
+	}
+	return m.atWork
+}
+
 // MaxAgents returns AgentLimit.
 func (m *MockRunner) MaxAgents() int { return m.AgentLimit }
 
@@ -556,20 +568,20 @@ func (m *MockRunner) Prompts() *prompts.Manager { return prompts.NewManager("") 
 // GenerateCommitMessage delegates to GenerateCommitMessageFn when set; the
 // default returns ("", nil) so callers hit their deterministic fallback
 // path without signaling an error.
-func (m *MockRunner) GenerateCommitMessage(ctx context.Context, folder string, data prompts.CommitData) (string, error) {
-	m.reads(folder)
+func (m *MockRunner) GenerateCommitMessage(ctx context.Context, job runner.Job, data prompts.CommitData) (string, error) {
+	m.reads(job.Folders...)
 	if m.GenerateCommitMessageFn != nil {
-		return m.GenerateCommitMessageFn(ctx, data)
+		return m.GenerateCommitMessageFn(ctx, job, data)
 	}
 	return "", nil
 }
 
 // AssessDrift delegates to AssessDriftFn when set; the default returns a zero
 // verdict and nil error so tests that don't exercise drift stay simple.
-func (m *MockRunner) AssessDrift(ctx context.Context, folder, specBody string, affects, changedFiles []string, diff string) (spec.DriftVerdict, error) {
-	m.reads(folder)
+func (m *MockRunner) AssessDrift(ctx context.Context, in spec.DriftTestInput) (spec.DriftVerdict, error) {
+	m.reads(in.Folder)
 	if m.AssessDriftFn != nil {
-		return m.AssessDriftFn(ctx, specBody, affects, changedFiles, diff)
+		return m.AssessDriftFn(ctx, in)
 	}
 	return spec.DriftVerdict{}, nil
 }
@@ -583,20 +595,20 @@ func (m *MockRunner) CheckAccount(ctx context.Context, account account.ID, envFi
 }
 
 // Answer delegates to AnswerFn when set; otherwise the agent says nothing.
-func (m *MockRunner) Answer(ctx context.Context, turn runner.AnswerTurn) (runner.Answer, error) {
+func (m *MockRunner) Answer(ctx context.Context, turn runner.AnswerTurn) (string, error) {
 	m.reads(turn.Folders...)
 	if m.AnswerFn != nil {
 		return m.AnswerFn(ctx, turn)
 	}
-	return runner.Answer{}, nil
+	return "", nil
 }
 
 // GenerateAgentSessionTitle delegates to GenerateAgentSessionTitleFn when
 // set; the default returns ("", nil) so callers skip the rename.
-func (m *MockRunner) GenerateAgentSessionTitle(ctx context.Context, folders []string, firstUserMessage string) (string, error) {
-	m.reads(folders...)
+func (m *MockRunner) GenerateAgentSessionTitle(ctx context.Context, job runner.Job, firstUserMessage string) (string, error) {
+	m.reads(job.Folders...)
 	if m.GenerateAgentSessionTitleFn != nil {
-		return m.GenerateAgentSessionTitleFn(ctx, firstUserMessage)
+		return m.GenerateAgentSessionTitleFn(ctx, job, firstUserMessage)
 	}
 	return "", nil
 }

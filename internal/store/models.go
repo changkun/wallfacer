@@ -152,6 +152,9 @@ const (
 	SandboxActivityPullReview SandboxActivity = "pull-review"
 	// SandboxActivityAgentDraft is a usage-attribution-only activity for the draft of an agent.
 	SandboxActivityAgentDraft SandboxActivity = "agent-draft"
+	// SandboxActivitySpecCheck is a usage-attribution-only activity for the comparison of a spec
+	// with what a task has built.
+	SandboxActivitySpecCheck SandboxActivity = "spec-check"
 	// SandboxActivityHook is a usage-attribution-only activity for the agent that follows the
 	// instruction of a hook.
 	SandboxActivityHook SandboxActivity = "hook"

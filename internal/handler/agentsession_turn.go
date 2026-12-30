@@ -22,6 +22,7 @@ import (
 	"latere.ai/x/wallfacer/internal/harness"
 	"latere.ai/x/wallfacer/internal/page"
 	"latere.ai/x/wallfacer/internal/prompts"
+	"latere.ai/x/wallfacer/internal/runner"
 	"latere.ai/x/wallfacer/internal/shipping/shipchoice"
 	"latere.ai/x/wallfacer/internal/spec"
 	"latere.ai/x/wallfacer/internal/store"
@@ -60,7 +61,7 @@ type agentTurn struct {
 	places     []spec.Place // of the specs of the workspace
 	pages      page.Folder
 	drawings   *whiteboard.Copy
-	usageKey   string // storage key of the group, which outlives a change of its folders
+	job        runner.Job // what other agents are at that work for the chat
 	// lands says how the branch of a folder gets to others, as it is chosen now.
 	lands   func(ctx context.Context, folder string) shipchoice.Land
 	project string // what the agent is told of the project,
@@ -90,6 +91,7 @@ func (b *Board) answerMessage(ctx context.Context, t agentTurn) {
 // than the last one is asked with the conversation so far in the prompt, and so
 // is one that no longer knows the session, once more.
 func (h *Handler) askAgent(ctx context.Context, t agentTurn) {
+	defer h.runner.AtWork().Begin(t.job.At, store.SandboxActivityAgentSession)()
 	defer t.takeDrawings()
 	session, err := t.conversation.LoadSession()
 	if err != nil {
@@ -118,7 +120,7 @@ func (h *Handler) askAgent(ctx context.Context, t agentTurn) {
 		t.storeFailure(ctx, reply)
 		return
 	}
-	h.bookReply(ctx, t, reply)
+	t.bookReply(reply)
 	h.storeAgentReply(ctx, t, reply)
 }
 
@@ -432,7 +434,9 @@ func (h *Handler) applySpecRound(ctx context.Context, t agentTurn, said []string
 		var generate agentsession.CommitMessageGenerator
 		if h.runner != nil {
 			generate = func(ctx context.Context, data prompts.CommitData) (string, error) {
-				return h.runner.GenerateCommitMessage(ctx, specs.Place.Folder, data)
+				job := t.job
+				job.Folders = []string{specs.Place.Folder}
+				return h.runner.GenerateCommitMessage(ctx, job, data)
 			}
 		}
 		what := agentsession.Round{Message: comments.Say(t.message, t.comments), Reply: text, Thread: t.threadID, Change: changes[specs.Place]}
@@ -485,7 +489,7 @@ func (h *Handler) titleChat(ctx context.Context, t agentTurn) {
 	}
 	title := t.nameByCommand(h.commandRegistry)
 	if title == "" {
-		title, err = h.runner.GenerateAgentSessionTitle(ctx, t.workspaces, t.message)
+		title, err = h.runner.GenerateAgentSessionTitle(ctx, t.job, t.message)
 	}
 	if err == nil {
 		err = t.threads.Title(t.threadID, title)
@@ -516,11 +520,11 @@ func (t agentTurn) nameByCommand(commands *agentsession.CommandRegistry) string 
 
 // bookReply puts what a reply has used on the account of the workspace. A program that reports
 // no use leaves a record without any, which still counts the reply.
-func (h *Handler) bookReply(ctx context.Context, t agentTurn, reply *agentsession.Reply) {
+func (t agentTurn) bookReply(reply *agentsession.Reply) {
 	if !reply.Ended {
 		return
 	}
-	h.bookRound(ctx, t.usageKey, t.workspaces, store.TurnUsageRecord{
+	t.job.Book(store.TurnUsageRecord{
 		Timestamp:            time.Now().UTC(),
 		InputTokens:          reply.Usage.InputTokens,
 		OutputTokens:         reply.Usage.OutputTokens,
@@ -531,19 +535,4 @@ func (h *Handler) bookReply(ctx context.Context, t agentTurn, reply *agentsessio
 		Sandbox:              t.on.Harness,
 		SubAgent:             store.SandboxActivityAgentSession,
 	})
-}
-
-// bookRound puts what an agent has used without a task on the account of a workspace, and
-// of the organization with rules for its folders. A server without a folder for its settings
-// keeps none.
-func (h *Handler) bookRound(ctx context.Context, groupKey string, folders []string, round store.TurnUsageRecord) {
-	h.spend(ctx, round.Usage(), folders...)
-	if groupKey == "" || h.configDir == "" {
-		return
-	}
-	existing, _ := store.ReadAgentSessionUsage(h.configDir, groupKey, time.Time{})
-	round.Turn = len(existing) + 1
-	if err := store.AppendAgentSessionUsage(h.configDir, groupKey, round); err != nil {
-		slog.Warn("agentsession: failed to append round usage", "error", err)
-	}
 }

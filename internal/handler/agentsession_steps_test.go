@@ -12,6 +12,7 @@ import (
 
 	"latere.ai/x/wallfacer/internal/agentsession"
 	"latere.ai/x/wallfacer/internal/harness"
+	"latere.ai/x/wallfacer/internal/runner"
 	"latere.ai/x/wallfacer/internal/shipping/shipchoice"
 	"latere.ai/x/wallfacer/internal/spec"
 	"latere.ai/x/wallfacer/internal/spec/spectest"
@@ -132,7 +133,7 @@ func TestChatStep_DispatchBeforeAnother(t *testing.T) {
 func TestChatStep_NamesTheChat(t *testing.T) {
 	t.Parallel()
 	f, _ := chatAboutSpec(t, spec.StatusVague)
-	f.runner.GenerateAgentSessionTitleFn = func(_ context.Context, message string) (string, error) {
+	f.runner.GenerateAgentSessionTitleFn = func(_ context.Context, _ runner.Job, message string) (string, error) {
 		t.Errorf("an agent was asked for a title of %q", message)
 		return "", nil
 	}

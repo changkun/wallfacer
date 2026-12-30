@@ -9,6 +9,7 @@ import (
 	"net/http"
 	"slices"
 
+	"latere.ai/x/wallfacer/internal/atwork"
 	"latere.ai/x/wallfacer/internal/logger"
 	"latere.ai/x/wallfacer/internal/notes"
 	"latere.ai/x/wallfacer/internal/spec"
@@ -42,7 +43,7 @@ func (b *Board) writeUp(ctx context.Context, id string, done func(context.Contex
 		return n, err
 	}
 	b.goBackground("note", func() {
-		if err := folder.WriteUp(b.open, id, b.withoutTools(store.SandboxActivityNote, false), known); err != nil && !errors.Is(err, notes.ErrNotFound) {
+		if err := folder.WriteUp(b.open, id, b.withoutTools(atNote(n), store.SandboxActivityNote, false), known); err != nil && !errors.Is(err, notes.ErrNotFound) {
 			logger.Handler.Warn("a note was not written up", "workspace", b.id, "note", id, "error", err)
 		}
 		b.toldOfNotes()
@@ -54,6 +55,10 @@ func (b *Board) writeUp(ctx context.Context, id string, done func(context.Contex
 		}
 	})
 	return n, nil
+}
+
+func atNote(n notes.Note) atwork.Piece {
+	return atwork.Piece{Kind: atwork.Note, ID: n.ID, Name: n.Title}
 }
 
 // knownWork returns the open tasks that somebody may see, and the specs.

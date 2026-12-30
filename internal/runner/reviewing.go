@@ -248,13 +248,10 @@ func (v *reviewers) Defend(ctx context.Context, prompt func(knows bool) string) 
 	turn := v.turns[v.last].number
 	v.mu.Unlock()
 	out, err := v.r.ask(ctx, harness.Choice{Harness: on.Harness, Model: on.Model}, agentRun{
-		role: "review", prompt: prompt(session != ""), session: session, fork: session != "", reads: true,
+		role: "review", activity: store.SandboxActivityReview, at: v.r.pieceOf(v.id), prompt: prompt(session != ""), session: session, fork: session != "", reads: true,
 		dir: v.dir(), folders: v.task.Folders(v.r.homeOf(v.id).folders), alone: true, need: harness.Need{Turns: true},
-		labels: map[string]string{"wallfacer.task.activity": string(store.SandboxActivityReview), "wallfacer.task.id": v.id.String()},
+		book: func(out *agentOutput) { v.r.recordUsage(v.id, store.SandboxActivityReview, turn, out) },
 	})
-	if out != nil {
-		v.r.recordUsage(v.id, store.SandboxActivityReview, turn, out)
-	}
 	return said(out), err
 }
 

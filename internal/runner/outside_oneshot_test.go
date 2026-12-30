@@ -12,28 +12,35 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/google/uuid"
+
 	"latere.ai/x/wallfacer/internal/account"
+	"latere.ai/x/wallfacer/internal/atwork"
 	"latere.ai/x/wallfacer/internal/harness"
 	"latere.ai/x/wallfacer/internal/hooks"
 	"latere.ai/x/wallfacer/internal/prompts"
 	"latere.ai/x/wallfacer/internal/runner"
+	"latere.ai/x/wallfacer/internal/spec"
 	"latere.ai/x/wallfacer/internal/store"
 )
 
 // request is text every one-shot call below hands to its agent.
 const request = "the caller's request"
 
-// oneShots are the calls that run one agent outside any task.
-var oneShots = []struct {
+// A oneShot is a call that runs one agent.
+type oneShot struct {
 	name       string
 	codexAfter bool // tries codex once claude reports a limit
 	call       func(*bench) (string, error)
-}{
+}
+
+// oneShots are those that are no turn of a task.
+var oneShots = []oneShot{
 	{"commit message", true, func(b *bench) (string, error) {
-		return b.GenerateCommitMessage(context.Background(), "", prompts.CommitData{Prompt: request, DiffStat: "a.go | 1 +"})
+		return b.GenerateCommitMessage(context.Background(), runner.Job{At: aChat, Book: b.book}, prompts.CommitData{Prompt: request, DiffStat: "a.go | 1 +"})
 	}},
 	{"drift", true, func(b *bench) (string, error) {
-		v, err := b.AssessDrift(context.Background(), "", request, []string{"a.go"}, []string{"a.go", "b.go"}, "+x")
+		v, err := b.AssessDrift(context.Background(), spec.DriftTestInput{Task: b.finished(), SpecBody: request, Affects: []string{"a.go"}, ChangedFiles: []string{"a.go", "b.go"}, Diff: "+x"})
 		return v.Summary, err
 	}},
 	{"account check", false, func(b *bench) (string, error) {
@@ -41,12 +48,42 @@ var oneShots = []struct {
 		return res.Answer, err
 	}},
 	{"session title", true, func(b *bench) (string, error) {
-		return b.GenerateAgentSessionTitle(context.Background(), nil, request)
+		return b.GenerateAgentSessionTitle(context.Background(), runner.Job{At: aChat, Book: b.book}, request)
 	}},
 	{"answer", false, func(b *bench) (string, error) {
-		res, err := b.Answer(context.Background(), runner.AnswerTurn{Activity: store.SandboxActivityNote, Prompt: request})
-		return res.Text, err
+		return b.Answer(context.Background(), aboutNote(b, request))
 	}},
+}
+
+// aChat is what an agent works at that names a chat or writes a message for its commit.
+var aChat = atwork.Piece{Kind: atwork.Chat, ID: "chat-1", Workspace: "w"}
+
+// aboutNote is a question about a note.
+func aboutNote(b *bench, prompt string) runner.AnswerTurn {
+	at := atwork.Piece{Kind: atwork.Note, ID: "note-1", Name: "Monday", Workspace: "w"}
+	return runner.AnswerTurn{At: at, Book: b.book, Activity: store.SandboxActivityNote, Prompt: prompt}
+}
+
+// finished adds a task that is done and returns its ID.
+func (b *bench) finished() uuid.UUID {
+	return b.addTask(store.TaskStatusDone, store.TaskCreateOptions{}).ID
+}
+
+// onlyTask returns the one task of the bench.
+func (b *bench) onlyTask() store.Task {
+	b.t.Helper()
+	all := b.store.ListTasks(context.Background(), true)
+	if len(all) != 1 {
+		b.t.Fatalf("%d tasks, want one", len(all))
+	}
+	return all[0]
+}
+
+// book keeps what the workspace of the bench has to pay.
+func (b *bench) book(used store.TurnUsageRecord) {
+	b.mu.Lock()
+	defer b.mu.Unlock()
+	b.booked = append(b.booked, used)
 }
 
 // answer is the agent text that makes a one-shot call return want.
@@ -74,6 +111,86 @@ func TestEdge_OneShotReturnsTheAnswer(t *testing.T) {
 			}
 			if l := b.launches()[0]; !strings.Contains(strings.Join(l.Args, " ")+l.Input, request) {
 				t.Errorf("arguments %q and input %q lack the caller's text", l.Args, l.Input)
+			}
+		})
+	}
+}
+
+// TestEdge_OneShotUse checks that what each agent has used is booked under its activity, also when
+// it has failed: with the task for the check of its spec, and with the workspace for the others.
+func TestEdge_OneShotUse(t *testing.T) {
+	t.Parallel()
+	for name, activity := range map[string]store.SandboxActivity{
+		"commit message": store.SandboxActivityCommitMessage, "session title": store.SandboxActivityTitle,
+		"answer": store.SandboxActivityNote, "drift": store.SandboxActivitySpecCheck,
+	} {
+		for end, reply := range map[string]reply{"done": says(answer(name, "fine")), "failed": ends("no", "", true)} {
+			t.Run(name+" "+end, func(t *testing.T) {
+				t.Parallel()
+				b := newBench(t, nil, always(reply))
+				tc := oneShots[slices.IndexFunc(oneShots, func(c oneShot) bool { return c.name == name })]
+				if _, err := tc.call(b); (err != nil) != (end == "failed") {
+					t.Fatal(err)
+				}
+				if name == "drift" {
+					task := b.onlyTask()
+					if u := task.UsageBreakdown[activity]; len(b.booked) != 0 || u.CostUSD != 0.5 || u.InputTokens != 7 {
+						t.Errorf("the task has %+v, the workspace %+v", task.UsageBreakdown, b.booked)
+					}
+					return
+				}
+				if len(b.booked) != 1 {
+					t.Fatalf("booked %+v, want one run", b.booked)
+				}
+				if u := b.booked[0]; u.InputTokens != 7 || u.OutputTokens != 3 || u.CostUSD != 0.5 || u.SubAgent != activity || u.Sandbox != harness.Claude || u.Timestamp.IsZero() {
+					t.Errorf("booked %+v", u)
+				}
+			})
+		}
+	}
+}
+
+// TestEdge_AtWork checks that each agent is on the list while it works, with what it works at,
+// and not afterwards.
+func TestEdge_AtWork(t *testing.T) {
+	t.Parallel()
+	calls := append(slices.Clone(oneShots), oneShot{"title of a task", true, func(b *bench) (string, error) {
+		b.GenerateTitle(b.addTask(store.TaskStatusBacklog, store.TaskCreateOptions{}).ID, request)
+		return "", nil
+	}})
+	want := map[string]string{
+		"commit message": "chat chat-1 commit_message", "session title": "chat chat-1 title", "answer": "note note-1 note",
+		"drift": "task T spec-check", "account check": "account claude ", "title of a task": "task T title",
+	}
+	for _, tc := range calls {
+		t.Run(tc.name, func(t *testing.T) {
+			t.Parallel()
+			slow := says(answer(tc.name, "fine"))
+			slow.Hold = true
+			b := newBench(t, nil, always(slow))
+			changed, stop := b.AtWork().Watch()
+			defer stop()
+			ended := make(chan struct{})
+			go func() {
+				defer close(ended)
+				_, _ = tc.call(b) // whether it answers is for the other tests
+			}()
+			<-changed
+			var at []string
+			for _, a := range b.AtWork().In("w") {
+				id := a.ID
+				if a.Kind == atwork.Task && id == b.onlyTask().ID.String() {
+					id = "T"
+				}
+				at = append(at, string(a.Kind)+" "+id+" "+string(a.Activity))
+			}
+			if !slices.Equal(at, []string{want[tc.name]}) {
+				t.Errorf("at work: %q, want %q", at, want[tc.name])
+			}
+			b.release()
+			<-ended
+			if left := b.AtWork().In("w"); len(left) != 0 {
+				t.Errorf("afterwards: %+v", left)
 			}
 		})
 	}
@@ -170,7 +287,7 @@ func TestEdge_DriftOfAnyLength(t *testing.T) {
 			t.Parallel()
 			b := newBench(t, nil, always(says(answer("drift", "it fits"))))
 			diff := strings.Repeat("+a line\n", tc.lines) + "+the last one"
-			if v, err := b.AssessDrift(context.Background(), "", request, nil, nil, diff); err != nil || v.Summary != "it fits" {
+			if v, err := b.AssessDrift(context.Background(), spec.DriftTestInput{Task: b.finished(), SpecBody: request, Diff: diff}); err != nil || v.Summary != "it fits" {
 				t.Fatalf("verdict = %+v, %v", v, err)
 			}
 			l := b.launches()[0]
@@ -188,13 +305,12 @@ func TestEdge_DriftOfAnyLength(t *testing.T) {
 }
 
 // TestEdge_Answer checks that an agent which only answers has no tools and nothing around
-// it, that its folder does not stay, and that what it used reaches the caller.
+// it, and that its folder does not stay.
 func TestEdge_Answer(t *testing.T) {
 	t.Parallel()
 	b := newBench(t, nil, always(says("fine"), reply{Stderr: "rate limit exceeded", Exit: 1}))
-	res, err := b.Answer(context.Background(), runner.AnswerTurn{Activity: store.SandboxActivityNote, Prompt: request})
-	if u := res.Usage; err != nil || u.InputTokens != 7 || u.OutputTokens != 3 || u.CostUSD != 0.5 || u.SubAgent != store.SandboxActivityNote || u.Sandbox != harness.Claude || u.Timestamp.IsZero() {
-		t.Errorf("answer = %+v, %v, want the text with its usage", res, err)
+	if got, err := b.Answer(context.Background(), aboutNote(b, request)); err != nil || got != "fine" {
+		t.Errorf("answer = %q, %v", got, err)
 	}
 	l := b.launches()[0]
 	if k := slices.Index(l.Args, "--tools"); k < 0 || l.Args[k+1] != "" || l.Input != request {
@@ -203,7 +319,7 @@ func TestEdge_Answer(t *testing.T) {
 	if _, err := os.Stat(l.Dir); !l.Empty || !os.IsNotExist(err) {
 		t.Errorf("ran in %q, empty = %v, afterwards %v; want an empty folder that is gone", l.Dir, l.Empty, err)
 	}
-	if _, err := b.Answer(context.Background(), runner.AnswerTurn{Activity: store.SandboxActivityNote, Prompt: request}); !errors.Is(err, runner.ErrLimit) {
+	if _, err := b.Answer(context.Background(), aboutNote(b, request)); !errors.Is(err, runner.ErrLimit) {
 		t.Errorf("at the limit: %v", err)
 	}
 }
@@ -212,14 +328,15 @@ func TestEdge_Answer(t *testing.T) {
 // takes over, and from the usual one where there is no other.
 func TestEdge_AnswerOfSecondAccount(t *testing.T) {
 	t.Parallel()
-	turn := runner.AnswerTurn{Activity: store.SandboxActivityPullReview, Prompt: request, Second: true}
 	b := newBench(t, nil, always(codexSays("from codex")))
-	if res, err := b.Answer(t.Context(), turn); err != nil || res.Text != "from codex" || b.harnesses() != "codex" {
-		t.Errorf("got %q, %v on %q, want codex alone", res.Text, err, b.harnesses())
+	turn := aboutNote(b, request)
+	turn.Second = true
+	if got, err := b.Answer(t.Context(), turn); err != nil || got != "from codex" || b.harnesses() != "codex" {
+		t.Errorf("got %q, %v on %q, want codex alone", got, err, b.harnesses())
 	}
 	b = newBench(t, nil, always(says("from claude")), func(c *runner.RunnerConfig) { delete(c.Binaries, harness.Codex) })
-	if res, err := b.Answer(t.Context(), turn); err != nil || res.Text != "from claude" {
-		t.Errorf("without another account: %q, %v", res.Text, err)
+	if got, err := b.Answer(t.Context(), turn); err != nil || got != "from claude" {
+		t.Errorf("without another account: %q, %v", got, err)
 	}
 }
 
@@ -236,10 +353,10 @@ func sameFile(a, b string) bool {
 func TestEdge_SessionTitle(t *testing.T) {
 	t.Parallel()
 	b := newBench(t, nil, always(codexSays(` 'Fix the login' `)), withEnv(t, "WALLFACER_SMALL_MODEL=openai/small-model"))
-	if got, err := b.GenerateAgentSessionTitle(context.Background(), nil, " \n"); got != "" || err != nil || len(b.launches()) != 0 {
+	if got, err := b.GenerateAgentSessionTitle(context.Background(), runner.Job{}, " \n"); got != "" || err != nil || len(b.launches()) != 0 {
 		t.Errorf("blank message: got %q, %v after %d launches, want nothing", got, err, len(b.launches()))
 	}
-	got, err := b.GenerateAgentSessionTitle(context.Background(), nil, "the login is broken")
+	got, err := b.GenerateAgentSessionTitle(context.Background(), runner.Job{At: aChat, Book: b.book}, "the login is broken")
 	if err != nil || got != "Fix the login" {
 		t.Fatalf("got %q, %v, want the bare title", got, err)
 	}
@@ -295,7 +412,7 @@ func TestEdge_ModelsOfAccounts(t *testing.T) {
 				})
 			// Only the command lines matter, so the answers may be unreadable.
 			_, _ = b.CheckAccount(context.Background(), account, b.cfg.EnvFile, "Reply with PASS.")
-			_, _ = b.GenerateAgentSessionTitle(context.Background(), nil, "the login is broken")
+			_, _ = b.GenerateAgentSessionTitle(context.Background(), runner.Job{At: aChat, Book: b.book}, "the login is broken")
 			ran := b.launches()
 			if len(ran) != 2 {
 				t.Fatalf("%d launches, want a check and a title", len(ran))

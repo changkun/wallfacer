@@ -5,6 +5,7 @@ package runner
 
 import (
 	"bytes"
+	"cmp"
 	"context"
 	"errors"
 	"fmt"
@@ -22,6 +23,7 @@ import (
 	"latere.ai/x/pkg/sanitize"
 
 	"latere.ai/x/wallfacer/internal/agents"
+	"latere.ai/x/wallfacer/internal/atwork"
 	"latere.ai/x/wallfacer/internal/executor"
 	"latere.ai/x/wallfacer/internal/harness"
 	"latere.ai/x/wallfacer/internal/logger"
@@ -104,11 +106,12 @@ func (r *Runner) runAgent(ctx context.Context, role AgentRole, task *store.Task,
 	}
 	run := agentRun{
 		role:     role.Slug,
+		activity: activity,
 		name:     opts.Name,
 		prompt:   preamble + prompt,
 		session:  opts.Session,
 		env:      opts.Env,
-		labels:   map[string]string{"wallfacer.task.activity": string(activity)},
+		labels:   map[string]string{},
 		live:     opts.Live,
 		events:   opts.Events,
 		launched: opts.Launched,
@@ -129,7 +132,7 @@ func (r *Runner) runAgent(ctx context.Context, role AgentRole, task *store.Task,
 	owner := uuid.Nil // no task: the workspace on screen
 	if task != nil {
 		owner = task.ID
-		run.labels["wallfacer.task.id"] = task.ID.String()
+		run.at = r.pieceOf(task.ID)
 		run.labels["wallfacer.task.prompt"] = sanitize.Truncate(prompt, 80)
 	}
 	if binding.Workspace {
@@ -214,7 +217,13 @@ func (r *Runner) ask(ctx context.Context, chosen harness.Choice, run agentRun) (
 	if err := run.computer.Allows(harness.Pick{Harness: chosen.Harness}); err != nil && run.session != "" && on.Harness != chosen.Harness {
 		return nil, fmt.Errorf("%s: %w", run.role, err) // the one that takes its place does not know the session
 	}
-	attempt := func(on harness.Pick) (*agentResult, error) { return r.runOn(ctx, on, run) }
+	attempt := func(on harness.Pick) (*agentResult, error) {
+		res, err := r.runOn(ctx, on, run)
+		if run.book != nil && res != nil && res.Output != nil && res.Output.Usage != (harness.Usage{}) {
+			run.book(res.Output)
+		}
+		return res, err
+	}
 	var res *agentResult
 	var err error
 	if run.alone {
@@ -233,7 +242,10 @@ func (r *Runner) ask(ctx context.Context, chosen harness.Choice, run agentRun) (
 // agentRun is a piece of work for an agent, on whichever harness.
 type agentRun struct {
 	role     string // names the run in errors
-	name     string // of the process
+	at       atwork.Piece
+	activity store.SandboxActivity
+	book     func(*agentOutput) // gets what a run of ask has used, also one that failed
+	name     string             // of the process
 	prompt   string
 	session  string
 	fork     bool             // answers in a copy of session, which stays as it is
@@ -316,6 +328,7 @@ func (r *Runner) runOn(ctx context.Context, on harness.Pick, run agentRun) (*age
 		run.launched(handle)
 	}
 	run.shift.begin()
+	defer r.atWork.Begin(run.at, run.activity)()
 
 	heard := hear(r.silence, end) // from here on, because the launch waits for a free place
 	defer heard.stop()
@@ -406,8 +419,13 @@ func tee(writers ...io.Writer) io.Writer {
 
 // processSpec describes the process of a run on a pick.
 func (r *Runner) processSpec(on harness.Pick, run agentRun) executor.Spec {
+	labels := map[string]string{"wallfacer.task.activity": cmp.Or(string(run.activity), run.role)}
+	if run.at.Kind == atwork.Task {
+		labels["wallfacer.task.id"] = run.at.ID
+	}
+	maps.Copy(labels, run.labels)
 	spec := executor.Spec{
-		Harness: on.Harness, Name: run.name, Labels: maps.Clone(run.labels), EnvFile: r.resolveEnvFile(), Env: maps.Clone(run.env),
+		Harness: on.Harness, Name: run.name, Labels: labels, EnvFile: r.resolveEnvFile(), Env: maps.Clone(run.env),
 		Prompt: run.prompt, Cwd: run.dir, Writable: run.writable, Model: on.Model, SessionID: run.session, Fork: run.fork,
 		// Without the full permission a program waits for an approval that nobody can give.
 		Permission: harness.PermissionFull, NoHelpers: run.single,

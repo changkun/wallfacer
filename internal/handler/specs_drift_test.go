@@ -163,7 +163,7 @@ func TestDriftPipeline_ThroughRunnerAdapter(t *testing.T) {
 	runGit(t, ws, "commit", "-m", "seed")
 
 	mock := &runnertest.MockRunner{
-		AssessDriftFn: func(_ context.Context, _ string, _, _ []string, _ string) (spec.DriftVerdict, error) {
+		AssessDriftFn: func(context.Context, spec.DriftTestInput) (spec.DriftVerdict, error) {
 			return spec.DriftVerdict{Criteria: spec.DriftCriteria{Satisfied: 6, Total: 6}}, nil
 		},
 	}

@@ -28,6 +28,7 @@ import (
 	"latere.ai/x/wallfacer/internal/pkg/jsonopt"
 	"latere.ai/x/wallfacer/internal/project"
 	"latere.ai/x/wallfacer/internal/rules"
+	"latere.ai/x/wallfacer/internal/runner"
 	"latere.ai/x/wallfacer/internal/runner/runnertest"
 	"latere.ai/x/wallfacer/internal/shipping/shipchoice"
 	"latere.ai/x/wallfacer/internal/spec"
@@ -221,7 +222,7 @@ func TestAgentTurn_ReplyCommitsSpecsAndResumes(t *testing.T) {
 		},
 		scriptedTurn{stdout: agentReply("s1", "Nothing more to change.")},
 	)
-	f.runner.GenerateAgentSessionTitleFn = func(context.Context, string) (string, error) { return "Login work", nil }
+	f.runner.GenerateAgentSessionTitleFn = func(context.Context, runner.Job, string) (string, error) { return "Login work", nil }
 	threadID, _ := f.thread(t)
 
 	f.sendAccepted(t, map[string]any{"message": "write a login spec"})
@@ -861,7 +862,7 @@ func TestAgentTurn_EveryProgram(t *testing.T) {
 			for i, got := range used {
 				got.Timestamp = time.Time{}
 				if want := (store.TurnUsageRecord{
-					Turn: i + 1, InputTokens: want.Usage.InputTokens, OutputTokens: want.Usage.OutputTokens,
+					InputTokens: want.Usage.InputTokens, OutputTokens: want.Usage.OutputTokens,
 					CacheReadInputTokens: want.Usage.CacheReadTokens, CacheCreationTokens: want.Usage.CacheCreationTokens,
 					CostUSD: want.Usage.CostUSD, StopReason: want.StopReason, Sandbox: id, SubAgent: store.SandboxActivityAgentSession,
 				}); got != want || got.OutputTokens == 0 {
@@ -1597,7 +1598,7 @@ func TestAgentTurn_TitleThatCannotBeUsed(t *testing.T) {
 		err   error
 	}{{"", errors.New("model unavailable")}, {"", nil}, {"   ", nil}} {
 		f := newTurnFixture(t, []string{t.TempDir()}, scriptedTurn{stdout: agentReply("s1", "ok")})
-		f.runner.GenerateAgentSessionTitleFn = func(context.Context, string) (string, error) { return tc.title, tc.err }
+		f.runner.GenerateAgentSessionTitleFn = func(context.Context, runner.Job, string) (string, error) { return tc.title, tc.err }
 		f.sendAccepted(t, map[string]any{"message": "refactor auth"})
 		waittest.For(t, testwait.Limit, func() bool { return len(f.h.PendingBackground()) == 0 })
 		if meta, _ := f.session.Sessions().Meta(f.session.Sessions().ActiveID()); meta.Name != "Chat 1" {
@@ -1622,7 +1623,7 @@ func TestAgentTurn_NobodyWaitsForTheTitle(t *testing.T) {
 	f := newTurnFixture(t, []string{t.TempDir()},
 		scriptedTurn{stdout: agentReply("s1", "Hey!")}, scriptedTurn{stdout: agentReply("s1", "Sure.")})
 	titled := make(chan string)
-	f.runner.GenerateAgentSessionTitleFn = func(_ context.Context, message string) (string, error) {
+	f.runner.GenerateAgentSessionTitleFn = func(_ context.Context, _ runner.Job, message string) (string, error) {
 		return <-titled + " " + message, nil
 	}
 	id, _ := f.thread(t)
@@ -1648,7 +1649,7 @@ func TestAgentTurn_NobodyWaitsForTheTitle(t *testing.T) {
 func TestAgentTurn_TitlesOnlyWhatHasNoName(t *testing.T) {
 	t.Parallel()
 	f := newTurnFixture(t, []string{t.TempDir()}, scriptedTurn{stdout: agentReply("s1", "ok")})
-	f.runner.GenerateAgentSessionTitleFn = func(context.Context, string) (string, error) {
+	f.runner.GenerateAgentSessionTitleFn = func(context.Context, runner.Job, string) (string, error) {
 		t.Error("an agent was asked for a title")
 		return "", nil
 	}

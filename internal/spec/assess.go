@@ -12,6 +12,8 @@ import (
 	"strings"
 	"time"
 
+	"github.com/google/uuid"
+
 	"latere.ai/x/pkg/cmdexec"
 )
 
@@ -23,6 +25,7 @@ type DriftTester interface {
 // DriftTestInput is what a DriftTester judges: a spec and the changes of the
 // task that built it.
 type DriftTestInput struct {
+	Task         uuid.UUID
 	Folder       string // that the spec is about
 	SpecBody     string
 	Affects      []string
@@ -36,17 +39,18 @@ func (f File) Complete(ctx context.Context) error {
 	return f.change(ctx, "mark "+string(StatusComplete), f.with(map[string]any{"status": string(StatusComplete)}))
 }
 
-// Assess puts a validated spec in testing, has the changes between the commits
-// base and tip judged, and gives the spec the status that follows. When the
+// Assess puts a validated spec in testing, has the changes judged that a task made between
+// the commits base and tip, and gives the spec the status that follows. When the
 // drift is large, the specs that depend on it become stale in the same commit.
 // A spec whose tester fails stays in testing and says why.
-func (f File) Assess(ctx context.Context, tester DriftTester, base, tip string) error {
+func (f File) Assess(ctx context.Context, tester DriftTester, task uuid.UUID, base, tip string) error {
 	s, err := f.enterTesting(ctx, base, tip)
 	if err != nil {
 		return err
 	}
 	changed := strings.FieldsFunc(f.diff(ctx, base, tip, "--name-only", "-z"), func(r rune) bool { return r == 0 })
 	verdict, err := tester.AssessDrift(ctx, DriftTestInput{
+		Task:         task,
 		Folder:       f.Folder,
 		SpecBody:     s.Body,
 		Affects:      s.Affects,

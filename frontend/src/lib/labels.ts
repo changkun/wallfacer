@@ -128,6 +128,20 @@ export const ACTIVITY: Record<SandboxActivity, string> = {
   note: 'Notes',
   'pull-review': 'Pull request reviews',
   'agent-draft': 'Agent drafts',
+  'spec-check': 'Spec check',
+};
+
+/** What an agent does that works beside the one that does the work itself, which only runs. */
+export const DOING: Partial<Record<SandboxActivity, string>> = {
+  review: 'Reviewing',
+  title: 'Naming',
+  oversight: 'Summarizing',
+  commit_message: 'Committing',
+  hook: 'Checking',
+  note: 'Writing',
+  'pull-review': 'Reviewing',
+  'agent-draft': 'Drafting',
+  'spec-check': 'Checking spec',
 };
 
 /** Why an agent without tools gave no answer, to follow a sentence that says what is missing. */

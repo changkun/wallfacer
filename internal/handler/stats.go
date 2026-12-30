@@ -115,7 +115,8 @@ func usageStats[K comparable](rows map[K]analytics.Row) map[K]UsageStat {
 
 // chatSpending returns what the chats of the workspaces that the caller may see
 // have cost since then, by the data key of the workspace. A workspace without a
-// message since then is left out.
+// message since then is left out. The titles of the chats and the messages of their commits count
+// as well.
 func (h *Handler) chatSpending(r *http.Request, since time.Time) (map[string]AgentSessionGroupStat, error) {
 	list, err := h.workspace.ListWorkspaces(h.caller(r))
 	if err != nil {
@@ -141,10 +142,12 @@ func spendingOfRounds(ws workspace.Workspace, rounds []store.TurnUsageRecord) Ag
 	stat := AgentSessionGroupStat{
 		Label:    cmp.Or(ws.Name, folderNames(ws.Folders)),
 		Paths:    ws.Folders,
-		Usage:    UsageStat{Count: len(rounds)},
 		Timeline: make([]RoundPoint, 0, len(rounds)),
 	}
 	for _, round := range rounds {
+		if round.SubAgent != store.SandboxActivityTitle && round.SubAgent != store.SandboxActivityCommitMessage {
+			stat.Usage.Count++
+		}
 		stat.Usage.CostUSD += round.CostUSD
 		stat.Usage.InputTokens += round.InputTokens
 		stat.Usage.OutputTokens += round.OutputTokens

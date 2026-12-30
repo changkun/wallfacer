@@ -11,6 +11,7 @@ import (
 
 	"latere.ai/x/wallfacer/internal/agents"
 	"latere.ai/x/wallfacer/internal/ask"
+	"latere.ai/x/wallfacer/internal/atwork"
 	"latere.ai/x/wallfacer/internal/prompts"
 	"latere.ai/x/wallfacer/internal/reply"
 	"latere.ai/x/wallfacer/internal/store"
@@ -73,7 +74,7 @@ func (b *Board) draftAgent(ctx context.Context, purpose string) (agentDraft, err
 	for _, role := range b.agentsRegistry().List() {
 		data.Taken = append(data.Taken, role.Title)
 	}
-	return ask.For(ctx, b.withoutTools(store.SandboxActivityAgentDraft, false),
+	return ask.For(ctx, b.withoutTools(atwork.Piece{Kind: atwork.Draft}, store.SandboxActivityAgentDraft, false),
 		func(wrong string) string { data.Wrong = wrong; return prompts.Default.Agent(data) }, readDraft)
 }
 

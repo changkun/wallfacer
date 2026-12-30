@@ -132,8 +132,8 @@ func TestAnswer_InProcess(t *testing.T) {
 		t.Fatal(err)
 	}
 	r.envFile = envFile
-	if got, err := r.Answer(t.Context(), AnswerTurn{Activity: store.SandboxActivityNote, Prompt: "what they said"}); err != nil || got.Text != "fine" || got.Usage.Sandbox != harness.Topos {
-		t.Fatalf("answer = %+v, %v", got, err)
+	if got, err := r.Answer(t.Context(), AnswerTurn{Activity: store.SandboxActivityNote, Prompt: "what they said"}); err != nil || got != "fine" {
+		t.Fatalf("answer = %q, %v", got, err)
 	}
 	got := requests()
 	if len(got) != 1 || !strings.Contains(got[0], "what they said") {

@@ -16,6 +16,7 @@ import (
 	"path/filepath"
 	"slices"
 	"strings"
+	"sync"
 	"testing"
 	"time"
 
@@ -236,6 +237,9 @@ type bench struct {
 	cfg   runner.RunnerConfig
 	dir   string // the folder of the fake agents
 	data  string // the folder of the store
+
+	mu     sync.Mutex
+	booked []store.TurnUsageRecord // what agents have used without a task
 }
 
 // newBench builds a runner on the given workspaces whose agents follow rules.

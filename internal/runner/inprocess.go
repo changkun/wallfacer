@@ -93,6 +93,7 @@ func (r *Runner) runInProcess(ctx context.Context, on harness.Pick, run agentRun
 	heard := hear(r.silence, end)
 	defer heard.stop()
 	run.shift.begin()
+	defer r.atWork.Begin(run.at, run.activity)()
 	output := tee(&printed, run.live, listen(agent, run.shift), heard)
 	work := inprocess.Work{
 		ID: run.name, Agent: run.role, Model: model, Prompt: run.prompt + tellVariables(run.env), Dir: run.dir,

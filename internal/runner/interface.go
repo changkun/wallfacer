@@ -11,6 +11,7 @@ import (
 
 	"latere.ai/x/wallfacer/internal/account"
 	"latere.ai/x/wallfacer/internal/agents"
+	"latere.ai/x/wallfacer/internal/atwork"
 	"latere.ai/x/wallfacer/internal/executor"
 	"latere.ai/x/wallfacer/internal/flow"
 	"latere.ai/x/wallfacer/internal/github"
@@ -83,6 +84,9 @@ type Interface interface {
 	// SandboxBackend starts the agents of the chats, which are about no task.
 	SandboxBackend() executor.Backend
 
+	// AtWork are the agents that work.
+	AtWork() *atwork.Agents
+
 	// The circuit breaker of launches.
 	LaunchBreakerAllow() bool
 	LaunchBreakerOpen() bool
@@ -96,14 +100,11 @@ type Interface interface {
 	GenerateTitleBackground(taskID uuid.UUID, prompt string)
 	GenerateOversightBackground(taskID uuid.UUID)
 
-	// Commit-message generation (task-free flavor). Used by callers that do
-	// not have a task ID in scope, e.g. the plan commit pipeline.
-	GenerateCommitMessage(ctx context.Context, folder string, data prompts.CommitData) (string, error)
+	// GenerateCommitMessage has an agent write the message for a change that no task has made.
+	GenerateCommitMessage(ctx context.Context, job Job, data prompts.CommitData) (string, error)
 
-	// Drift assessment (task-free flavor). Runs a one-shot agent comparing a
-	// spec against a task's actual changes; the drift pipeline consumes the
-	// verdict. Gated behind WALLFACER_DRIFT_TESTER at the call site.
-	AssessDrift(ctx context.Context, folder, specBody string, affects, changedFiles []string, diff string) (spec.DriftVerdict, error)
+	// AssessDrift has an agent compare a spec with the changes of the task that built it.
+	AssessDrift(ctx context.Context, in spec.DriftTestInput) (spec.DriftVerdict, error)
 
 	// CheckAccount asks an agent of an account one question, with the settings
 	// of envFile, to see whether the harness works. It belongs to no task.
@@ -111,11 +112,10 @@ type Interface interface {
 
 	// Answer has an agent without tools answer a question, which may hold the text of people
 	// whom nobody knows.
-	Answer(ctx context.Context, turn AnswerTurn) (Answer, error)
+	Answer(ctx context.Context, turn AnswerTurn) (string, error)
 
-	// Agent-session title generation (task-free flavor). Names a chat
-	// thread from its opening user message using the lightweight title model.
-	GenerateAgentSessionTitle(ctx context.Context, folders []string, firstUserMessage string) (string, error)
+	// GenerateAgentSessionTitle has an agent write the title of a chat after its first message.
+	GenerateAgentSessionTitle(ctx context.Context, job Job, firstUserMessage string) (string, error)
 
 	// Computer returns what decides which models agents can use, as the settings are now. For
 	// work in some folders it has only the accounts that the organization lets read them.

@@ -18,6 +18,7 @@ import (
 	"latere.ai/x/pkg/trackedwg"
 
 	"latere.ai/x/wallfacer/internal/agents"
+	"latere.ai/x/wallfacer/internal/atwork"
 	"latere.ai/x/wallfacer/internal/constants"
 	"latere.ai/x/wallfacer/internal/executor"
 	"latere.ai/x/wallfacer/internal/flow"
@@ -117,6 +118,7 @@ type Runner struct {
 	maxAgents        int                              // how many of them run at once; the backend makes the others wait
 	silence          time.Duration                    // see RunnerConfig.Silence
 	previews         *preview.Previews
+	atWork           *atwork.Agents
 	backgroundWg     trackedwg.WaitGroup // tracks fire-and-forget background goroutines
 	stopReasonMu     sync.RWMutex
 	onStopReason     func(taskID uuid.UUID, stopReason string)
@@ -138,6 +140,14 @@ type Runner struct {
 
 // Previews returns the apps that run in the working copies and in the folders.
 func (r *Runner) Previews() *preview.Previews { return r.previews }
+
+// AtWork returns the agents that work.
+func (r *Runner) AtWork() *atwork.Agents { return r.atWork }
+
+// pieceOf returns a task as what an agent works at.
+func (r *Runner) pieceOf(task uuid.UUID) atwork.Piece {
+	return atwork.Piece{Kind: atwork.Task, ID: task.String(), Workspace: r.homeOf(task).id}
+}
 
 // LaunchBreakerAllow reports whether an agent could be started now. After
 // launches failed again and again it is false for some time, and then true for
@@ -297,6 +307,7 @@ func NewRunner(s *store.Store, cfg RunnerConfig) *Runner {
 		hookFiles:        cfg.HookFiles,
 		silence:          cfg.Silence,
 		previews:         preview.New(),
+		atWork:           atwork.New(),
 	}
 	agentsDir, flowsDir := cfg.AgentsDir, cfg.FlowsDir
 	r.defined = pubsub.NewHub(pubsub.WithReplayCapacity[struct{}](0))

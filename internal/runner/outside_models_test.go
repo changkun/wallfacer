@@ -185,10 +185,10 @@ func TestEdge_SmallThingsCostLittle(t *testing.T) {
 			if got := b.task(task).Title; got != "Fix the login" {
 				t.Errorf("the title is %q", got)
 			}
-			if _, err := b.GenerateAgentSessionTitle(t.Context(), nil, "the login"); err != nil {
+			if _, err := b.GenerateAgentSessionTitle(t.Context(), runner.Job{Book: b.book}, "the login"); err != nil {
 				t.Error(err)
 			}
-			if _, err := b.GenerateCommitMessage(t.Context(), "", prompts.CommitData{Prompt: "the login", DiffStat: "a | 1 +"}); err != nil {
+			if _, err := b.GenerateCommitMessage(t.Context(), runner.Job{Book: b.book}, prompts.CommitData{Prompt: "the login", DiffStat: "a | 1 +"}); err != nil {
 				t.Error(err)
 			}
 			started := b.launches()
