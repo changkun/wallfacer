@@ -37,8 +37,8 @@ export type Work = BodyOf<'POST /projects/{project}/work'>;
 export const specsOf = ({ workspace, path }: Pick<SpecNode, 'path'> & { workspace: string }): Work => ({ specs: [{ folder: workspace, path }] });
 
 /** The name that the server gives the first project until a person has named it. */
-const UNNAMED = 'General';
-const named = (p: Project): Project => (p.id === FIRST && p.name === UNNAMED ? { ...p, name: t('General', { as: 'project' }) } : p);
+export const UNNAMED = 'General';
+export const named = <P extends Pick<Project, 'id' | 'name'>>(p: P): P => (p.id === FIRST && p.name === UNNAMED ? { ...p, name: t('General', { as: 'project' }) } : p);
 
 function known(workspace: string): Project[] {
   try {

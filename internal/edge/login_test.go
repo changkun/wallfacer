@@ -226,7 +226,8 @@ func TestLogin_RedirectSignInOff_AnswersErrorEnvelope(t *testing.T) {
 
 // TestRedirectSignInUnavailable_UserSentence holds the sentence to the user
 // register: present, free of the addresses and ports that belong in the
-// details, and one that the console has in its other languages as well.
+// details, and the one that the console has for the same state, in each
+// of its languages.
 func TestRedirectSignInUnavailable_UserSentence(t *testing.T) {
 	t.Parallel()
 	if failRedirectSignInOff.Message() == "" {
@@ -237,11 +238,11 @@ func TestRedirectSignInUnavailable_UserSentence(t *testing.T) {
 			t.Errorf("user sentence %q carries %q, which belongs in the details", failRedirectSignInOff.Message(), tell)
 		}
 	}
-	answers, err := os.ReadFile(filepath.Join("..", "..", "frontend", "src", "i18n", "zh", "answers.ts"))
+	texts, err := os.ReadFile(filepath.Join("..", "..", "frontend", "src", "i18n", "zh", "shell.ts"))
 	if err != nil {
-		t.Fatalf("read the sentences of the server that the console has in Chinese: %v", err)
+		t.Fatalf("read the texts of the console in Chinese: %v", err)
 	}
-	if !strings.Contains(string(answers), failRedirectSignInOff.Message()) {
+	if !strings.Contains(string(texts), failRedirectSignInOff.Message()) {
 		t.Errorf("the console does not have %q in Chinese", failRedirectSignInOff.Message())
 	}
 }

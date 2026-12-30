@@ -2,7 +2,7 @@
 import { computed } from 'vue';
 import type { InboxItem } from '../api/types.gen';
 import { t } from '../i18n';
-import { useProjectsStore } from '../projects/projects';
+import { named, useProjectsStore } from '../projects/projects';
 import { useOpenPage } from '../stores/openPage';
 import { useTaskStore } from '../stores/tasks';
 import { useWorkspacesStore } from '../stores/workspaces';
@@ -28,7 +28,7 @@ export function useEntry(props: Entry) {
 
   const title = computed(() => titleOf(props.item));
   /** The first project of a workspace has no ID, and is named where there are others. */
-  const project = computed(() => { const of = props.item.project; return of && (of.id || (isHere.value && projects.several)) ? of : undefined; });
+  const project = computed(() => { const of = props.item.project; return of && (of.id || (isHere.value && projects.several)) ? named(of) : undefined; });
   const workspace = computed(() => (workspaces.workspaces.length > 1 ? workspaces.nameOf(props.item.workspace) : ''));
 
   const opening = useAction(useOpenPage(), { failed: t('The page was not opened.') });

@@ -5,6 +5,7 @@ import type { AttachedFile, BoardPerson, BoardTask, BoardTaskDetail, BoardText, 
 import { listed } from '../attachments/files';
 import { t } from '../i18n';
 import { isOver } from '../lib/taskStatus';
+import { FIRST, UNNAMED, named } from '../projects/projects';
 import type { BodyOf } from '../stores/call';
 import type { ListedFile } from '../ui/FileList.vue';
 
@@ -45,7 +46,7 @@ export interface TeamBoard {
 
 /** The projects that the board of a team has. The server knows the first one only when somebody has changed it. */
 export const projectsOn = ({ projects }: SharedBoardView): TeamBoard['projects'] => [
-  projects.find((p) => !p.id) ?? { id: '', name: t('General') }, ...projects.filter((p) => p.id),
+  named(projects.find((p) => p.id === FIRST) ?? { id: FIRST, name: UNNAMED }), ...projects.filter((p) => p.id),
 ];
 
 /** A file that the text of a task names, as a list shows it. */

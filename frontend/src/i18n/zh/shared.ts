@@ -112,7 +112,6 @@ export const shared = {
   'Message to the team': '发给团队的消息',
   You: '你',
   Reviewers: '评审者',
-  General: '通用',
   File: '文件',
   Errors: '错误',
   Hooks: '钩子',

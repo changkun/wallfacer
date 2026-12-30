@@ -9,6 +9,7 @@ export const settings = {
   Execution: '运行',
   System: '系统',
   Devices: '设备',
+  General: '通用',
   'Workspace not found': '找不到工作区',
   'No workspace open': '没有打开的工作区',
   Language: '语言',

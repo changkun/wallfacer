@@ -18,8 +18,6 @@ export const answers = {
   'The change could not be saved. See the server log.': '无法保存更改，请查看服务器日志。',
   'Enter a server address such as https://wallfacer.example.com, without a path.': '请输入服务器地址，例如 https://wallfacer.example.com，不要带路径。',
   'This server does not support signing in with a code.': '这台服务器不支持用验证码登录。',
-  'Sign-in by redirect is not available, because Wallfacer is not running on its configured port. Sign in with a device code, or restart Wallfacer when that port is free.':
-    '无法通过网页跳转登录，因为 Wallfacer 没有在设定的端口上运行。请使用验证码登录，或者在该端口空闲后重启 Wallfacer。',
   'The sign-in service did not return a code. Check the network and try again.': '登录服务没有返回验证码，请检查网络后重试。',
 
   // Workspaces and folders
