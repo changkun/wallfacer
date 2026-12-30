@@ -41,10 +41,14 @@ func newDoor() *door { return &door{why: errStarts} }
 // name of /livez.
 func (d *door) withProbes() http.Handler {
 	mux := http.NewServeMux()
-	probes := health.Handler(health.Options{LegacyHealthz: true, Ready: d.ready})
-	for _, path := range []string{"/livez", "/healthz", "/readyz"} {
-		mux.Handle("GET "+path, probes)
-	}
+	probes := health.Handler(health.Options{Ready: d.ready})
+	mux.Handle("GET /livez", probes)
+	mux.Handle("GET /readyz", probes)
+	mux.HandleFunc("GET /healthz", func(w http.ResponseWriter, r *http.Request) {
+		r = r.Clone(r.Context())
+		r.URL.Path = "/livez"
+		probes.ServeHTTP(w, r)
+	})
 	mux.Handle("/", d)
 	return mux
 }
