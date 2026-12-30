@@ -475,9 +475,11 @@ func looksLikePreamble(line string) bool {
 func (r *Runner) generateCommitMessage(ctx context.Context, task *store.Task, diffStat, recentLog string) (string, error) {
 	// runAgent runs the role in-process when the task's harness is in-process
 	// (topos), so such a task gets a real message as well.
-	res, err := r.runAgent(ctx, agents.CommitMessage, task, r.promptsMgr.CommitMessage(prompts.CommitData{
-		Prompt: task.Prompt, DiffStat: diffStat, RecentLog: recentLog,
-	}), runAgentOpts{})
+	data := prompts.CommitData{Prompt: task.Prompt, DiffStat: diffStat, RecentLog: recentLog}
+	if task.Result != nil {
+		data.Report = strings.TrimSpace(*task.Result)
+	}
+	res, err := r.runAgent(ctx, agents.CommitMessage, task, r.promptsMgr.CommitMessage(data), runAgentOpts{})
 	if err != nil {
 		logger.Runner.Warn("commit message generation failed", "task", task.ID, "error", err)
 		return "", fmt.Errorf("%w: %w", errNoMessage, err)

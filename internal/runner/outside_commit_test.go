@@ -72,6 +72,23 @@ func TestEdge_CommitMergesTheWork(t *testing.T) {
 	}
 }
 
+// TestEdge_TheMessageSaysWhatWasDone checks a task whose agent did something
+// else than the prompt asks, as after a reply: who writes the message of the
+// commit reads what the agent reported.
+func TestEdge_TheMessageSaysWhatWasDone(t *testing.T) {
+	t.Parallel()
+	b := newBench(t, []string{runner.NewRepo(t)}, []rule{{Match: commitPrompt, Replies: []reply{says("slug: at most 90 letters")}}})
+	task, wt := b.addWorktreeTask(store.TaskStatusWaiting)
+	writeFile(t, filepath.Join(wt, "work.txt"), "edit")
+	if err := b.store.SetResult(t.Context(), task.ID, "The limit is 90 letters now, as you asked in your reply."); err != nil {
+		t.Fatal(err)
+	}
+	wantDone(t, b.land(task))
+	if l := b.launches(); len(l) != 1 || !strings.Contains(l[0].Input, commitPrompt) || !strings.Contains(l[0].Input, "The limit is 90 letters now") {
+		t.Errorf("launches = %+v, want the message asked for with the agent's report", l)
+	}
+}
+
 // TestEdge_TheSubjectOfACommitIsItsFirstLine checks a message whose agent has
 // left out the empty line after the subject.
 func TestEdge_TheSubjectOfACommitIsItsFirstLine(t *testing.T) {

@@ -316,6 +316,7 @@ func newOversightData(record string) OversightData {
 // CommitData holds template variables for the commit message prompt.
 type CommitData struct {
 	Prompt    string
+	Report    string // of the agent that did the work, optional
 	DiffStat  string
 	RecentLog string // optional; rendered only when non-empty
 }
