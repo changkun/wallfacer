@@ -10,7 +10,7 @@ import StepList from '../steps/StepList.vue';
 import { stepsInShort } from '../steps/words';
 import WorkLine from '../steps/WorkLine.vue';
 import { cost, count } from '../lib/format';
-import { fileLink } from '../lib/links';
+import { fileLink, SETTINGS_MODELS } from '../lib/links';
 import type { Inside } from '../lib/paths';
 import AppIcon from '../ui/AppIcon.vue';
 import ProposedTask from './ProposedTask.vue';
@@ -94,7 +94,7 @@ const openFile = (file: Inside) => router.push(fileLink(file.path));
         <code v-if="problem.detail">{{ problem.detail }}</code>
       </div>
       <span v-if="problem.settings || canRetry" class="answer__ways">
-        <RouterLink v-if="problem.settings" class="btn quiet" :to="{ path: '/settings', query: { tab: 'models' } }">Settings</RouterLink>
+        <RouterLink v-if="problem.settings" class="btn quiet" :to="SETTINGS_MODELS">Settings</RouterLink>
         <button v-if="canRetry" type="button" class="btn quiet" @click="emit('retry')">Retry</button>
       </span>
     </div>

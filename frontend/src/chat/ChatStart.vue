@@ -6,6 +6,7 @@ import { computed } from 'vue';
 import { RouterLink } from 'vue-router';
 import type { ChatStart } from '../api/types';
 import { plural } from '../lib/format';
+import { SETTINGS_MODELS } from '../lib/links';
 import { someReady } from '../models/models';
 import { call } from '../stores/call';
 import { useConfigStore } from '../stores/config';
@@ -39,7 +40,7 @@ function press({ command }: ChatStart) {
   <div class="start">
     <p v-if="!ready" class="start__model">
       No model connected.
-      <RouterLink class="btn sm" :to="{ path: '/settings', query: { tab: 'models' } }">Connect</RouterLink>
+      <RouterLink class="btn sm" :to="SETTINGS_MODELS">Connect</RouterLink>
     </p>
     <LoadState v-else-if="!writing" :of="starts" :lines="3" failed="The suggestions could not be loaded." #="{ value }">
       <button v-for="start in value" :key="start.command.name" type="button" class="btn quiet block" @click="press(start)">

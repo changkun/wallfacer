@@ -146,3 +146,6 @@ export function hookFileLink(folder: string): RouteLocationPathRaw {
 
 /** Where the person chooses what writes down what is said. */
 export const SETTINGS_RECORDING: RouteLocationPathRaw = { path: '/settings', query: { tab: 'recording' } };
+
+/** Where the person connects an account that has models. */
+export const SETTINGS_MODELS: RouteLocationPathRaw = { path: '/settings', query: { tab: 'models' } };

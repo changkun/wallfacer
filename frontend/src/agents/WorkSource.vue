@@ -4,7 +4,7 @@
 // changed. In a list of settings, as rows of it.
 import { computed } from 'vue';
 import { loadFileNames, placesOf } from '../files/fileNames';
-import { fileLink } from '../lib/links';
+import { fileLink, SETTINGS_MODELS } from '../lib/links';
 import { useOpenWorkspaceStore } from '../stores/openWorkspace';
 import AppIcon from '../ui/AppIcon.vue';
 import LoadState from '../ui/LoadState.vue';
@@ -22,7 +22,7 @@ const files = computed(() => (names.data.value ?? []).filter((name) => INSTRUCTI
 </script>
 
 <template>
-  <RouterLink class="row clickable" :to="{ path: '/settings', query: { tab: 'models' } }">
+  <RouterLink class="row clickable" :to="SETTINGS_MODELS">
     <span class="row-main row-title">Model</span>
     <span class="row-end work-source__value">{{ NO_MODEL }} <AppIcon name="chevron-right" :size="13" /></span>
   </RouterLink>
