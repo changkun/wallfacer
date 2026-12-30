@@ -94,8 +94,8 @@ goes to the last chat about the spec that has the focus, or to a new one.
   the field is at the foot from the beginning, with these above it.
 - `AnswerView.vue`: the steps, the text, the usage, and the failure with its way
   out. While the agent works, one line says what it does and for how long.
-- `ChatComposer.vue`: a [Markdown field](text-fields.md) with Stop or Send, and under it
-  the logo of the model and what the message is about. The project is in the title. The key that sends is chosen in
+- `ChatComposer.vue`: a [Markdown field](text-fields.md) with the model and Stop or Send, and under it
+  what the message is about. The project is in the title. The key that sends is chosen in
   Settings › General, since it is chosen once. The field has the menus for `@`
   and `/`; `mentions.ts` gives the files to other forms too.
 - `WaitingList.vue`: the messages that wait.

@@ -100,11 +100,15 @@ Wallfacer adds no instruction file. An agent runs in its working copy and reads 
 
 ## Choosing What an Agent Runs On
 
-A person chooses a **model**. It belongs to an **account**: `claude`, `openai`, `cursor` or `others`. The program that runs it, the **harness**, is found by the server. `internal/account` names the accounts, and `internal/harness/models.go` has their models and the harnesses that run them; nothing else in the repository lists these. What a harness is made of is on the page [Agents, Workflows and Harnesses](agents.md#harnesses).
+A person chooses a **model**. It belongs to an **account**: `claude`, `openai`, `cursor` or `others`. The program that runs it, the **harness**, is found by the server, unless the person has chosen one with the model. `internal/account` names the accounts, and `internal/harness/models.go` has their models and the harnesses that run them; nothing else in the repository lists these. What a harness is made of is on the page [Agents, Workflows and Harnesses](agents.md#harnesses).
 
 ### What Was Chosen
 
-A choice (`harness.Choice`) is a word such as `opus`, `openai` or `ollama/qwen3-coder`. `AccountOf` reads it: the name of an account, of a model, or both with a slash between them. A name that tells nothing about its account belongs to that of the default model. A choice can also name a harness. No screen writes that, but a task that a request has made can have it in the field `sandbox`, and an agent file in `harness`. There is no isolation behind the word sandbox.
+A choice (`harness.Choice`) is a word such as `opus`, `openai` or `ollama/qwen3-coder`. `AccountOf` reads it: the name of an account, of a model, or both with a slash between them. A name that tells nothing about its account belongs to that of the default model.
+
+A choice can also name its harness, as `pi:openrouter/kimi-k3`, or `pi:` for the model that the harness takes. `Computer.settle` takes it apart. Names of models have colons too, such as `qwen3:32b`, so what stands before one counts only when it is the ID of a harness. The list of models writes this form for OpenCode and Pi, which share an account; for the others it stores the model alone. A task that a request has made can also have a harness in the field `sandbox`, and an agent file in `harness`: a screen reads both and writes neither. There is no isolation behind the word sandbox.
+
+The console gets the accounts with their models and the programs that run them from `/api/config` (`accountsOf` in `internal/handler/models.go`). `frontend/src/models/models.ts` is the only place there that reads a choice.
 
 `choiceFor` in `internal/runner/routing.go` takes the first of these that says something:
 

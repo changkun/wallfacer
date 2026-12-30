@@ -120,10 +120,10 @@ instance is signed in. A task pinned to a CLI harness has no `hosted` option.
 A hosted session is one agent. A task on a user-authored fleet has no `hosted`
 option.
 
-No screen names the harness
-([a person chooses a model](../../shared/models-not-programs.md)). The choice
-therefore reads as a place, *this computer* or *Latere*, and is there when the
-model of the task can run in both. This spec owns the field, its validation,
+The harness is a part of the choice of a model
+([a person chooses a model](../../shared/models-not-programs.md)), and this one
+is not about it. It reads as a place, *this computer* or *Latere*, and is there
+when the model of the task can run in both. This spec owns the field, its validation,
 and the run.
 
 ### Dispatch sequence

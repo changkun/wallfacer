@@ -24,7 +24,7 @@ affects:
   - docs/
 effort: xlarge
 created: 2026-12-26
-updated: 2026-12-26
+updated: 2026-12-30
 author: changkun
 dispatched_task_id: null
 ---
@@ -39,6 +39,10 @@ wants a good result, at a price, on an account that they pay for. That is the mo
 The maintainer decided on 2026-12-26: *no screen makes people aware of the harness. Several of them
 may stay, as long as they share one base that is easy to maintain.*
 
+On 2026-12-30 the maintainer decided that the list of models names the programs, and that a certain one can
+be chosen in it. No choice is called **Auto**. What is below holds with that: a person chooses a model, and
+the program only when they want to.
+
 This replaces the plan of October 2026 to keep Topos only and to drop fleets
 ([why](../ideas.md#not-one-harness-for-everything)). Agents and fleets stay.
 *Since then workflows have replaced the fleets, see [Agents and Workflows](agents-and-workflows.md).*
@@ -47,26 +51,36 @@ This replaces the plan of October 2026 to keep Topos only and to drop fleets
 
 | Where | Until now | From now on |
 |---|---|---|
-| New task, chat, agent | Two fields: harness and model | One: **Model** |
+| New task, chat, agent | Two fields: harness and model | One: **Model**, with the programs in its list |
 | Card, details, conversation | "Claude Code", with its logo | The model as plain text, and after a run the one that did the work |
 | Settings | **Harnesses**, one card for each program | **Models**, one row for each account |
 | The default | A default harness, and a model for some of them | One model for work, one for tests and one for small things such as titles |
 | What a program lacks | A sentence about the harness | It is not chosen for that |
 
-**The program has a name in two places**, because there it cannot be left out: where it has to be
-installed or signed in to on this computer, and in `wallfacer doctor`.
+**The program has a name in three places**: in the list of models, where it has to be installed or signed in to
+on this computer, and in `wallfacer doctor`.
 
 ### Choosing a model
 
 One field in every place (`frontend/src/models/ModelField.vue`), with a list that is searched by typing:
 
-- **No choice** is the first row, with the model that it means now.
-- **Each account** has a row for its default model, and then the newest of each kind and certain versions.
-- **An account that is not ready** is there, grey, with the reason.
-- **Any other name** can be typed, also as `provider/model`, so that a model that came out yesterday does not wait
-  for a release of wallfacer.
+- **Auto** is no choice and the first row, with the model that it means now. Where somebody writes, the field is
+  in the box of the text beside what sends it: the word **Auto**, or the logo of what was chosen.
+- **The newest models of an account** stand below the program that runs them now, which is the first one that is
+  ready: Claude Code, or Pi where that one takes its place.
+- **OpenCode and Pi** have a row each when they are on this computer. It opens a page with the default model of
+  the program, where any `provider/model` can be typed.
+- **Older** has certain versions and the default model of each account. Any name can be typed there, so that a
+  model that came out yesterday does not wait for a release of wallfacer.
+- **What is not ready** is one grey row for each account, with the reason.
 
-The list is in the server (`internal/harness/models.go`) and nowhere else. An account that uses an address of
+A choice is one string: `opus`, `claude`, `openai/gpt-6.2-sol`, `openrouter/kimi-k3`, or with a harness
+`pi:openrouter/kimi-k3` and `opencode:` for its default model. Names of models have colons too, as `qwen3:32b`, so
+what stands before the colon counts only when it is the ID of a harness. The rows of Claude Code, Codex and Cursor
+store the model alone, and those of OpenCode and Pi the harness with it.
+
+The list is in the server (`internal/harness/models.go`) and nowhere else, and `programs` of each account says
+which harnesses run its models and which of them are ready. An account that uses an address of
 its own has other models; then only its default is offered, and any name can be typed.
 
 ### Settings, Models
@@ -87,13 +101,14 @@ code, that a conversation goes on, that it has no tools, that a small model will
 1. Each account has its programs in an order, the one of its maker first. For Claude these are Claude Code, Topos and Pi,
    for OpenAI Codex and Pi, for the others OpenCode and Pi.
 2. The first is taken that is on this computer, can use the account and can do what is needed.
-3. Without one, a task or message for which somebody has *chosen* this model is refused, in the words of the settings. Without
+3. A harness that was chosen is taken whatever comes before it, and nothing takes its place when it is missing.
+4. Without one, a task or message for which somebody has *chosen* this model is refused, in the words of the settings. Without
    a choice the work starts with the program of the maker, which then says what is missing.
 
 OpenCode is not among those for Claude: it would need a sign-in of its own that wallfacer cannot see, so the account
 would look ready and not be.
 
-**What a person can count on is the same with every program**, since they do not know which one it is. A task
+**What a person can count on is the same with every program**, since they need not know which one it is. A task
 stops for them before it lands, can be tested, ends when it is cancelled, has its limits, its steps, its use and its summary.
 A run on Topos did none of this: its work was merged at once. It now takes turns like every other one. It still gets a task
 only when somebody has named it, because its agents have fewer tools than the
@@ -108,8 +123,8 @@ that takes over for it at a limit, if that is ready. The author answers in a cop
 one, and otherwise is told the work and the debate.
 
 Data that names a harness stays valid: `sandbox` of a task, `harness:` of an agent,
-`WALLFACER_DEFAULT_SANDBOX`. A harness without a model reads as "the default of its account". The console writes models
-only.
+`WALLFACER_DEFAULT_SANDBOX`. A harness without a model reads as "the default of its account". The console writes one
+string and leaves these fields empty.
 
 ## One base for all of them
 
@@ -142,8 +157,8 @@ type Harness interface {
 - A model is good enough known by its name. That two programs give different results with one model is true, and
   seldom worth a question to the person.
 - The accounts are few and set up once.
-- Somebody who wants a certain program can still say so: in the file of an agent, or with the variable. It is in the
-  guide under Configuration and on no screen.
+- Somebody who wants another program for the models of Claude or OpenAI seldom does, so no row offers it. The page of
+  Pi takes `anthropic/claude-opus-5-6`, and the file of an agent can name a harness.
 - One account is enough. No program is required, and `wallfacer run` starts without any.
 
 ## Constraints

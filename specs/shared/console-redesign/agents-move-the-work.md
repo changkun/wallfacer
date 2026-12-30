@@ -128,9 +128,9 @@ there to look at, and the line at the foot has an agent change it. Its tools com
 ## A new task
 
 One sheet with one field, which is that of the chat ([Text fields](text-fields.md#the-shape)): the
-text, and in its last line **+** for all that can be added, **Aa**, `@` and the button. Without a
-frame the text could not be told from words that only stand there. Under the field are the model as
-its logo and when the task starts, then a row for each thing that is set, its name at the left and
+text, and in its last line **+** for all that can be added, **Aa**, `@`, the model and the button. Without a
+frame the text could not be told from words that only stand there. Under the field is when the task
+starts, then a row for each thing that is set, its name at the left and
 its value on one line with the others. A row has no frame. What is not set is not there.
 
 On a phone the sheet lies at the foot, and the board stays visible above. There it is the other way

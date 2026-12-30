@@ -12,11 +12,11 @@ The **prompt** is what every task should do. A task knows nothing of the runs be
 
 While you have no routines, the tab shows a few examples. A press opens the window with the text of one, which you can change.
 
-Beside the prompt, under it or on a phone above it, are the model and when the routine runs. Press one to change it:
+The model is in the field of the prompt, beside the button. When the routine runs stands under the field, or on a phone above it. Press one to change it:
 
 | Value | What it means |
 |---|---|
-| Model | The model that the agents use, shown by its logo. |
+| Model | The model that the agents use. **Auto** is the [default model](configuration.md#models); another one is shown by its logo. |
 | Schedule | **Daily**, at a time, on every day or on the days that you choose. Or **Interval**, from once a minute upwards; **Other…** takes any number of minutes. |
 
 **+** adds tags, [requirements](board.md#writing-a-task), a [budget](board.md#writing-a-task) and a workflow, which every task of the routine gets. The workflow is the [agents](agent-graph.md) that work on the tasks. Without a choice, it is the default of the workspace at the time of each run.

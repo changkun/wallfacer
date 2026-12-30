@@ -128,7 +128,7 @@ unsaved text.
 ## Models
 
 The first group has the default model and where keys are kept. While no model is chosen it has no
-logo, since "First connected account" is no model. The second has a row for each account
+logo, since "Auto" is no model. The second has a row for each account
 (`AccountRow.vue`, an `OpenRow`): its logo, its name, what the agents get in with, and its state in
 one word when it has one (`accountState.ts`). A press
 opens the rest below it, described by a table in `accountFields.ts`: the last test and why it

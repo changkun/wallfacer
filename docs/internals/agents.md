@@ -6,7 +6,7 @@ Three things work together:
 
 - An **agent** is a definition: what it is for, the text that goes before its work, and what it needs. The code calls it `agents.Role`.
 - A **workflow** is a list of steps, each with one agent, and the way they work together. The code, the files and the API call it a **flow** (`flow.Flow`, `/api/flows`).
-- A **harness** is the program that does an agent's work, such as Claude Code. A person never chooses one: they choose a model, and the server finds the harness that runs it. How is in [Choosing What an Agent Runs On](workspaces-and-config.md#choosing-what-an-agent-runs-on).
+- A **harness** is the program that does an agent's work, such as Claude Code. A person chooses a model, and the server finds the harness that runs it, unless they have chosen that as well. How is in [Choosing What an Agent Runs On](workspaces-and-config.md#choosing-what-an-agent-runs-on).
 
 ## Where the definitions are
 

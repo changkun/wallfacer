@@ -61,7 +61,7 @@ Write what the agent should do and press **Add**, or Cmd+Enter (Ctrl+Enter). The
 
 When the text has several paragraphs, the switch **Split** makes a task of each. All of them are added, or none.
 
-Under the text are the model that the agents use, shown by its logo, and when an agent begins. The model is the default of the workspace until you choose another one.
+**Auto**, beside the button, is the model that the agents use: the [default model](configuration.md#models) until you [choose another one](chat.md#writing-a-message), whose logo is then there. Under the text is when an agent begins.
 
 | Schedule | When an agent begins |
 |---|---|

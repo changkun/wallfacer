@@ -18,13 +18,13 @@ How many commands of hooks run at once is only in the [settings file](#files-and
 
 Which models your agents use, and the accounts that have them.
 
-- **Default**: used for tasks, chats and agents without a model of their own. If not set, Wallfacer uses the default model of the first connected account on the page.
+- **Default**: used for tasks and chats whose model is **Auto**, and for agents without a model of their own. If it is **Auto** as well, Wallfacer uses the default model of the first connected account on the page.
 - A reviewer uses the default model, and of several each uses another of your accounts. `WALLFACER_REVIEW_MODEL` in the [settings file](#files-and-locations) names another model for a single reviewer, or for the first of several. The settings of a workspace have [a model for each reviewer](workspaces.md#review).
 - Titles, summaries and commit messages use the small model of the account that the default model belongs to: Haiku for Claude, GPT-6 Luna for OpenAI. For Cursor and other providers, and for an account with its own base URL, it is the default model. `WALLFACER_SMALL_MODEL` names another one.
 
 An agent with a model of its own always uses it. Otherwise the model of the task or chat counts, and then the one here.
 
-The list of models has the usual ones of each account. The model of an account can also be entered by its name, which is sent as you write it.
+The list of models has the usual ones of each account, below the program that runs them. The model of an account can also be entered by its name under **Older**, and is sent as you write it.
 
 #### Accounts
 
@@ -62,7 +62,7 @@ With the base URL of another server, only a key counts. Signing in to Claude tak
 
 A saved key is shown only in part. An empty key field keeps it; an empty base URL goes back to that of the provider.
 
-Wallfacer runs the models of an account through a program on this computer, such as Claude Code for those of Claude. Behind the row is how to install one that is missing. Once it is there, press **Check**; a restart is not needed. When Claude is at its usage limit and the account of OpenAI is ready, that one takes over the work, and the task says so.
+Wallfacer runs the models of an account through a program on this computer, such as Claude Code for those of Claude. If that one is missing and you have saved an API key for Claude or OpenAI, Pi runs them when it is there. Behind the row is how to install one that is missing. Once it is there, press **Check**; a restart is not needed. When Claude is at its usage limit and the account of OpenAI is ready, that one takes over the work, and the task says so.
 
 Agents run with all the permissions of your user account. Run Wallfacer only on machines you trust.
 
@@ -73,7 +73,7 @@ Models of other providers, and those that run on this computer, are used through
 - **A provider such as Google, xAI or OpenRouter**: run `opencode auth login`, or `/login` in `pi`, and choose it. OpenRouter [describes its setup for OpenCode](https://openrouter.ai/docs/cookbook/coding-agents/opencode-integration).
 - **Models on this computer**: set up Ollama as a provider, as [Ollama describes for OpenCode](https://docs.ollama.com/integrations/opencode).
 
-Then press the logo wherever you choose a model, open **Other providers** and enter the model as `provider/model`, for example `ollama/qwen3-coder`. If both programs are installed, OpenCode is used.
+Then open **OpenCode** or **Pi** wherever you choose a model, and enter the model as `provider/model`, for example `ollama/qwen3-coder`. **Default model** is the one that is set in that program.
 
 #### Connectors of an organization in Claude
 
@@ -503,7 +503,7 @@ Agents get what is in the file and in the environment, except `WALLFACER_SERVER_
 
 | Variable | Description |
 |---|---|
-| `WALLFACER_MODEL` | Default model: `opus`, `gpt-6.2-sol`, `ollama/qwen3-coder`, or the name of an account (`claude`, `openai`, `cursor`, `others`) for its default model. [Settings › Models](#models) sets this and the next two |
+| `WALLFACER_MODEL` | Default model: `opus`, `gpt-6.2-sol`, `ollama/qwen3-coder`, or the name of an account (`claude`, `openai`, `cursor`, `others`) for its default model. For other providers OpenCode is used, or Pi if that is missing; `pi:ollama/qwen3-coder` always uses Pi, and `pi:` alone its default model. [Settings › Models](#models) sets this and the next two |
 | `WALLFACER_REVIEW_MODEL` | Model for reviews; empty: the default model |
 | `WALLFACER_SMALL_MODEL` | Model for titles, summaries and commit messages; empty: the small one of the same account (`haiku`, `gpt-6-luna`), or the default model when it has none |
 | `CLAUDE_CODE_OAUTH_TOKEN` | Claude OAuth token from `claude setup-token`; takes precedence over the API key |

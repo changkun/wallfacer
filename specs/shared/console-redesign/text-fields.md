@@ -79,7 +79,9 @@ With a line of its own for the buttons (`stacked`) it has room for two more:
 - **What is used while writing is in the line of the buttons where there is one**: **Aa** for the
   tools of the format, and `@`. Neither is in the menu then, and a menu with nothing left, as that
   of a comment, is not there.
-- **At its right it speaks and sends.** `SendButton` is an arrow everywhere, with what a press
+- **At its right it speaks and sends.** Between the two is what the agent runs on, where that is chosen
+  (the slot `beside`): the word "Auto" with an arrow, or the logo of the model. It is as high as the other
+  buttons, and at the foot of a phone it is there while somebody writes. `SendButton` is an arrow everywhere, with what a press
   does as its label. It is a grey mark until there is something to send, so a field at rest has
   no dark button. While an agent answers and nothing is written, Stop has its place. A form has
   its one button there (`SubmitButton.vue`), as a word: **Add**, **Start**, **Save**. It too is
@@ -89,9 +91,8 @@ With a line of its own for the buttons (`stacked`) it has room for two more:
   the buttons below it. The narrow one does so all the time when what the agent runs on is in it. One with several lines from the beginning (`rows`) has them below on a
   computer too. Files stand above the text.
 - **What a message goes with is outside of it** (`UnderField.vue`), in grey words without a
-  frame, on the line of the text: the model as its logo alone, the spec, what was attached, the
-  comments, who reads it, when a task starts. The part puts the logo below the mark of **+**, so no
-  screen does. A field that is about nothing has no such line.
+  frame, on the line of the text: the spec, what was attached, the comments, who reads it, when a
+  task starts. A field that is about nothing has no such line.
 - A button lies in the corner of the field with the corners of the field less the room between
   them. `small` is the same shape in a form, as low as its other fields.
 
