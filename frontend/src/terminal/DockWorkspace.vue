@@ -13,6 +13,7 @@ import { useDockStore } from './dock';
 import { clampRegionSize } from './layout';
 import { DOCK_DRAG_KEY, hitTestZone } from './drag';
 import { REGION_MIN_SIZE, type DockRegion, type PanelId } from './types';
+import { panelRoom } from '../ui/asidePane';
 import { useFootPlace } from '../ui/foot';
 import FootPlace from '../ui/FootPlace.vue';
 import PaneEdge from '../ui/PaneEdge.vue';
@@ -126,7 +127,7 @@ provide(DOCK_DRAG_KEY, { begin: beginDrag });
         <PaneEdge :edge="edges.left" label="Width of the panel" />
       </template>
 
-      <div class="dock-editor"><slot /></div>
+      <div class="dock-editor" :style="{ '--panel-room': `${panelRoom}px` }"><slot /></div>
 
       <template v-if="occupied('right')">
         <PaneEdge :edge="edges.right" label="Width of the panel" />

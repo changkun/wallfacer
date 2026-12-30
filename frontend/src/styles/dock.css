@@ -62,6 +62,11 @@
   padding-bottom: var(--foot-room);
   scroll-padding: var(--under-bar) 0 var(--foot-room);
 }
+/* A page of panes scrolls in these, and never by itself. As a scroller that a panel floats over it
+   would lose the round corners of the card. */
+.dock-editor:has(> .under-bar) {
+  overflow: hidden;
+}
 /* A page below another one keeps its size and all that it has scrolled. */
 .is-below {
   visibility: hidden;

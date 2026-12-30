@@ -26,6 +26,23 @@
 .topbar.cover::after {
   left: var(--side);
 }
+/* A panel that floats over the page (TaskPlace.vue) is below the bar in depth. Its shadow goes on here. */
+.topbar__cast {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  pointer-events: none;
+}
+.topbar__cast::before {
+  content: "";
+  position: absolute;
+  top: 8px;
+  left: 100%;
+  width: 200px;
+  height: 200px;
+  border-radius: var(--r-float);
+  box-shadow: var(--sh-pop);
+}
 .topbar__name {
   flex: none;
   min-width: calc(var(--side) - 12px);

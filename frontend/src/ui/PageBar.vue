@@ -11,7 +11,7 @@ import { RouterLink } from 'vue-router';
 import AppIcon from './AppIcon.vue';
 import AppMenu from './AppMenu.vue';
 import { useEarlier } from './earlier';
-import { asideWidth } from './asidePane';
+import { asideWidth, panelRoom } from './asidePane';
 import { barCommands, barIsOnCard, barIsTight, barMenuButton, barWidth, nameInBar, pageHasHeading, places, wayBack, type BarCommand } from './bar';
 import { sideEnd } from './sideList';
 import WayBackLink from './WayBackLink.vue';
@@ -54,6 +54,7 @@ const run = (id: string) => menu.value.find((c) => c.id === id)?.run();
 
 <template>
   <header ref="bar" class="topbar cover cover--head" :class="{ 'topbar--tight': barIsTight, 'topbar--card': barIsOnCard }" :style="{ '--side': `${sideEnd}px`, '--aside': `${asideWidth}px` }">
+    <span v-if="asideWidth && panelRoom === asideWidth" class="topbar__cast" aria-hidden="true" />
     <slot name="before" />
     <WayBackLink v-if="back && !afterName" :to="back" />
     <button v-else-if="!back && leadsBack && earlier.there.value" type="button" class="icon-btn topbar__back" aria-label="Back" title="Back" @click="earlier.go"><AppIcon name="back" /></button>

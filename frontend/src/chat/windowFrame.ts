@@ -1,8 +1,10 @@
 // Where the chat window stands and how large it is: moved by its header,
 // resized by any edge or corner, remembered between visits, and always
-// reachable, however small the browser's window becomes.
+// reachable, however small the browser's window becomes. A panel over the page has the place at the
+// right, and the window stands beside it.
 import { computed, onBeforeUnmount, onMounted, reactive, ref } from 'vue';
 import { getStored, setStored } from '../lib/storage';
+import { panelLeft, panelRoom } from '../ui/asidePane';
 import { usePull } from '../ui/pull';
 
 const KEY = 'wallfacer-chat-window-frame';
@@ -66,7 +68,12 @@ export function useWindowFrame() {
   const frame = reactive(stored());
   const space = ref(room());
   const movable = computed(() => space.value.w >= NARROW);
-  const shown = computed(() => (movable.value ? fit(frame, space.value) : narrowFrame(space.value)));
+  const shown = computed(() => {
+    if (!movable.value) return narrowFrame(space.value);
+    const at = fit(frame, space.value);
+    // Beside a panel, whose field would be below it, as far as there is room.
+    return panelRoom.value ? { ...at, x: Math.max(SIDE, Math.min(at.x, panelLeft.value - at.w - SIDE)) } : at;
+  });
   const pull = usePull();
 
   function drag(e: PointerEvent, edges: Edges) {

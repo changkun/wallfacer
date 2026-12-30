@@ -1,20 +1,29 @@
 // A pane at the right of a page that goes from the top of the window to its foot, with a head of
 // its own beside the bar. The bar is over the page only, and ends where the pane begins. With
 // a panel docked at the right of the page or above it there is no such place, and the pane
-// stands below the bar as the page does.
-import { ref, type Directive } from 'vue';
+// stands below the bar as the page does. A panel that floats over the page, as an open task does,
+// is such a pane too, and can lie over another one.
+import { computed, ref, shallowReactive, type Directive } from 'vue';
 
+const widths = shallowReactive(new Map<HTMLElement, number>());
 /** In pixels from the right edge of the page, and 0 while no pane reaches to the top. */
-export const asideWidth = ref(0);
+export const asideWidth = computed(() => Math.max(0, ...widths.values()));
+
+/** How much of the page a panel that floats over it covers at the right, in pixels. What scrolls in the page has as much room at its end, as `--panel-room`. */
+export const panelRoom = ref(0);
+/** Where it begins, in pixels of the window, for what floats over the page as well. */
+export const panelLeft = ref(0);
 
 const watched = new WeakMap<HTMLElement, ResizeObserver>();
 const hidden = new WeakMap<HTMLElement, boolean>();
 
 function measure(el: HTMLElement) {
-  const { width, right } = el.getBoundingClientRect();
   const page = el.closest('.dock-ws');
-  const isFree = !!page && !hidden.get(el) && !page.querySelector(':scope > .dock-region--top') && Math.abs(page.getBoundingClientRect().right - right) < 1;
-  asideWidth.value = isFree ? Math.round(width) : 0;
+  const parent = el.parentElement;
+  const isFree = !!page && !!parent && !hidden.get(el) && !page.querySelector(':scope > .dock-region--top')
+    && Math.abs(page.getBoundingClientRect().right - parent.getBoundingClientRect().right) < 1;
+  // Not from where it is seen, which is on its way while it comes in.
+  widths.set(el, isFree ? parent.clientWidth - el.offsetLeft : 0);
 }
 
 /**
@@ -38,6 +47,6 @@ export const vAside: Directive<HTMLElement, boolean | undefined> = {
   },
   beforeUnmount(el) {
     watched.get(el)?.disconnect();
-    asideWidth.value = 0;
+    widths.delete(el);
   },
 };

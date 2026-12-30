@@ -14,6 +14,10 @@
 @keyframes unfold {
   from { opacity: 0; transform: scale(0.96); }
 }
+/* From the edge at which it stands. */
+@keyframes enter {
+  from { opacity: 0; transform: translateX(20px); }
+}
 /* What a person unfolds in a text or a list. */
 details[open] > :not(summary) {
   animation: rise var(--dur-in) var(--ease-fluid);
