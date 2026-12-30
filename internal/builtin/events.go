@@ -50,8 +50,8 @@ type account struct {
 	why     *session.SessionError // the last one
 }
 
-func watch(store session.Store, talk session.Session, tell func(...harness.Event)) *watcher {
-	ctx, stop := context.WithCancel(context.Background())
+func watch(ctx context.Context, store session.Store, talk session.Session, tell func(...harness.Event)) *watcher {
+	ctx, stop := context.WithCancel(ctx)
 	w := &watcher{store: store, id: talk.ID, tell: tell, stop: stop, from: talk.LastSeq + 1}
 	entries, err := store.Watch(ctx, w.id, w.from)
 	if err != nil { // then all is told at the end

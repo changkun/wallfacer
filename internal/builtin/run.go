@@ -68,7 +68,7 @@ func run(ctx context.Context, asked harness.Request, environ []string, tell func
 	if err != nil {
 		return failed(err)
 	}
-	watched := watch(store, talk, tell)
+	watched := watch(context.WithoutCancel(ctx), store, talk, tell)
 	out, driven := r.Drive(ctx, talk.ID)
 	account, err := watched.end(context.WithoutCancel(ctx))
 	switch {

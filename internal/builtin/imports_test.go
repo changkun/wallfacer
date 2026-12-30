@@ -21,7 +21,7 @@ func TestOnlyThisPackageKnowsTopos(t *testing.T) {
 	here := 0
 	for line := range strings.Lines(string(out)) {
 		path, imported, _ := strings.Cut(strings.TrimSpace(line), " ")
-		for _, i := range strings.Fields(imported) {
+		for i := range strings.FieldsSeq(imported) {
 			switch {
 			case !strings.HasPrefix(i+"/", "latere.ai/x/topos/"):
 			case path == "latere.ai/x/wallfacer/internal/builtin":

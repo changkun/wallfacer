@@ -136,7 +136,7 @@ func TestShortens(t *testing.T) {
 	t.Parallel()
 	p := modeltest.Serve(t)
 	steps := 0
-	p.Answer = func(r modeltest.Request) string {
+	p.Answer = func(modeltest.Request) string {
 		steps++
 		p.Reads = 0
 		switch {
