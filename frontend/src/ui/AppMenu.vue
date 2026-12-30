@@ -167,6 +167,10 @@ function typeahead(key: string, all: HTMLElement[], at: number): HTMLElement | u
   margin-top: 2px;
   color: var(--ink-3);
 }
+/* An icon beside marks takes the room of one, so all words begin at one line. */
+.app-menu:has(.mark-tile) .app-menu__item > svg {
+  margin-inline: 2px;
+}
 .app-menu__item:hover,
 .app-menu__item:focus {
   outline: none;
