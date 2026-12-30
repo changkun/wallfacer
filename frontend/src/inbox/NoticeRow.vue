@@ -61,7 +61,7 @@ const workspace = computed(() => (props.notice.workspace && workspaces.workspace
     padding-block: 9px;
   }
   .told-row > svg {
-    margin-top: 2px;
+    margin-top: calc((1lh - 16px) / 2);
   }
   .told-row__words {
     flex-direction: column;

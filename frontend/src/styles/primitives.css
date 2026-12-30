@@ -835,7 +835,7 @@ kbd.key {
   margin-right: 3px;
 }
 .attached > .attached__open:has(+ .icon-btn) {
-  padding-right: 5px;
+  padding-right: 7px;
 }
 .attached__open > img {
   flex: none;

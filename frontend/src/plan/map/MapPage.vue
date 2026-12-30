@@ -131,6 +131,7 @@ watch(() => workspace.foldersKey, () => { selected.value = null; });
   min-width: 0;
   padding-bottom: 10px;
   overflow-y: auto;
+  overscroll-behavior-y: contain;
 }
 .map__side > * {
   flex: none;
@@ -150,6 +151,7 @@ watch(() => workspace.foldersKey, () => { selected.value = null; });
 @media (max-width: 1180px) {
   .map {
     overflow-y: auto;
+    overscroll-behavior-y: contain;
   }
   .map__parts {
     flex: none;
