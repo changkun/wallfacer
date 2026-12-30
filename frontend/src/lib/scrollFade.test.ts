@@ -3,7 +3,7 @@
 // in and out. It must also add the base `scrollfade` class on mount and detach
 // its listener on unmount.
 import { it, expect, beforeEach, afterEach, vi } from 'vitest';
-import { createApp, h, withDirectives, type App } from 'vue';
+import { createApp, h, nextTick, ref, withDirectives, type App } from 'vue';
 import { vScrollFade } from './scrollFade';
 
 let app: App | null = null;
@@ -46,6 +46,19 @@ it('adds the base class on mount and toggles is-scrolling on scroll', () => {
   // ...and fades out after the idle window elapses.
   vi.advanceTimersByTime(800);
   expect(el.classList.contains('is-scrolling')).toBe(false);
+});
+
+it('keeps the bar when the classes of the element change', async () => {
+  host = document.createElement('div');
+  document.body.appendChild(host);
+  const isNew = ref(true);
+  app = createApp({
+    render: () => withDirectives(h('div', { class: { box: true, 'box--new': isNew.value } }), [[vScrollFade]]),
+  });
+  const el = app.mount(host).$el as HTMLElement;
+  isNew.value = false;
+  await nextTick();
+  expect(el.className).toBe('box scrollfade');
 });
 
 it('detaches its scroll listener on unmount', () => {

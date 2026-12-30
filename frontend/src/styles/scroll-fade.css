@@ -4,16 +4,19 @@
    again. Styling the scrollbar opts the element out of native overlay bars, so
    this behavior is applied only where explicitly requested, never globally. */
 
-.scrollfade {
-  /* Firefox: a thin bar that is transparent until the class/hover flips it. No
-     transition (Firefox does not animate scrollbar-color), but it hides/shows. */
-  scrollbar-width: thin;
-  scrollbar-color: transparent transparent;
-}
+/* Firefox: a thin bar that is transparent until the class/hover flips it. No
+   transition (Firefox does not animate scrollbar-color), but it hides/shows.
+   In the others these two would take the place of the 8px and the fading below. */
+@supports not selector(::-webkit-scrollbar) {
+  .scrollfade {
+    scrollbar-width: thin;
+    scrollbar-color: transparent transparent;
+  }
 
-.scrollfade.is-scrolling,
-.scrollfade:hover {
-  scrollbar-color: color-mix(in oklab, var(--ink) 22%, transparent) transparent;
+  .scrollfade.is-scrolling,
+  .scrollfade:hover {
+    scrollbar-color: color-mix(in oklab, var(--ink) 22%, transparent) transparent;
+  }
 }
 
 /* WebKit/Blink: the thumb is present but transparent; background-color animates

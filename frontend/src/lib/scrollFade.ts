@@ -35,6 +35,10 @@ export const vScrollFade: Directive<HTMLElement> = {
     el.addEventListener('scroll', state.onScroll, { passive: true });
     registry.set(el, state);
   },
+  // An element whose classes change gets only those of its template then.
+  updated(el) {
+    el.classList.add('scrollfade');
+  },
   beforeUnmount(el) {
     const state = registry.get(el);
     if (!state) return;
