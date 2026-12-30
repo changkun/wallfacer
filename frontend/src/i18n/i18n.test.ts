@@ -8,7 +8,7 @@ const speaks = (...languages: string[]) => vi.stubGlobal('navigator', { language
 
 beforeEach(() => {
   localStorage.clear();
-  vi.doMock('./zh', () => ({ zh: { Inbox: '收件箱', Open: '打开', 'Open|state': '进行中', '{0} of {1}': '{1} 之 {0}', '{0} tasks': '{0} 个任务', 'Press {0} to search.': '按 {0} 搜索。', ' |between': '', 'It failed.': '失败。' } }));
+  vi.doMock('./zh', () => ({ zh: { Inbox: '收件箱', Open: '打开', 'Open|state': '进行中', '{0} of {1}': '{1} 之 {0}', '{0} tasks': '{0} 个任务', 'Press {0} to search.': '按 {0} 搜索。', ' |between': '', 'It failed.': '失败。', 'Move to {0} now': '现在移到 {0} 中', '{0} ago': '{0}前', '{0}, {1}': '{0}、{1}' } }));
 });
 afterEach(() => { vi.unstubAllGlobals(); vi.restoreAllMocks(); });
 
@@ -63,6 +63,16 @@ it('gives the text of the table in another language, and English for what it doe
   expect(t(' ', { as: 'between' }), 'an empty translation is one').toBe('');
   expect([1, 2].map((n) => tn(n, '{0} task', '{0} tasks')), 'Chinese has one form').toEqual(['1 个任务', '2 个任务']);
   expect([fromServer('It failed.'), fromServer('Something else.'), fromServer('toString')]).toEqual(['失败。', 'Something else.', 'toString']);
+});
+
+it('has a space between a Chinese word and a value that is not Chinese, and only there', async () => {
+  const { t, speak } = await load();
+  await speak('zh');
+  const said = (...names: string[]) => names.map((name) => [t('Move to {0} now', name), t('{0} ago', name), t('{0}, {1}', name, name)]);
+  expect(said('main', '主分支', '“main”', '3 天')).toEqual([
+    ['现在移到 main 中', 'main 前', 'main、main'], ['现在移到主分支中', '主分支前', '主分支、主分支'], ['现在移到 “main” 中', '“main”前', '“main”、“main”'], ['现在移到 3 天中', '3 天前', '3 天、3 天'],
+  ]);
+  await expect(load().then(async (en) => { await en.speak('en'); return [en.t('Move to {0} now', '主分支'), en.t('{0} {1}', 'a', 'b'), en.t('({0})', '')]; })).resolves.toEqual(['Move to 主分支 now', 'a b', '()']);
 });
 
 it('puts the parts of a sentence in their places', async () => {

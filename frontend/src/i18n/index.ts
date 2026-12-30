@@ -59,8 +59,19 @@ function lookedUp(text: string, as?: string): string {
   return (as && table[`${text}|${as}`]) ?? table[text] ?? text;
 }
 
+const HAN = /\p{Script=Han}/u;
+/** What stands between a character of the text and one of a value: a space between 在 and "main", none between 在 and 主. */
+function between(space: string, ...sides: [string | undefined, string | undefined]): string {
+  const han = sides.filter((side) => side && HAN.test(side)).length;
+  if (han === 2) return '';
+  return han && sides.some((side) => side && /[A-Za-z0-9]/.test(side)) ? ' ' : space;
+}
+
 const filled = (text: string, values: readonly unknown[]) => (
-  values.length ? text.replace(/\{(\d+)\}/g, (_, place: string) => toDisplayString(values[Number(place)])) : text);
+  values.length ? text.replace(/( ?)\{(\d+)\}( ?)/g, (all, before: string, place: string, after: string, at: number) => {
+    const value = toDisplayString(values[Number(place)]);
+    return between(before, text[at - 1], value[0]) + value + between(after, value.at(-1), text[at + all.length]);
+  }) : text);
 
 /**
  * A text in the language of the console: t('Inbox'), t('Runs {0} of {1}', n, all). Where the
