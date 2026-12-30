@@ -24,9 +24,9 @@ const props = defineProps<{
   here: boolean;
 }>();
 
-const EDGES: { edge: DockRegion; label: string }[] = [
-  { edge: 'left', label: t('Dock at the left') }, { edge: 'bottom', label: t('Dock at the bottom') }, { edge: 'top', label: t('Dock at the top') }, { edge: 'right', label: t('Dock at the right') },
-];
+const EDGES: Record<DockRegion, string> = {
+  left: t('Dock at the left'), bottom: t('Dock at the bottom'), top: t('Dock at the top'), right: t('Dock at the right'),
+};
 const KILL_LINE = '\x15';
 const KILL_TO_END = '\x0b';
 
@@ -136,8 +136,8 @@ function onBarDown(e: PointerEvent) {
         </div>
         <div class="dock-panel__controls">
           <button
-            v-for="{ edge, label } in EDGES" :key="edge" type="button" class="icon-btn sm" :class="{ on: region === edge && !maximized }"
-            :aria-pressed="region === edge && !maximized" :title="label" :aria-label="label" @click="dock.dockTo('terminal', edge)"
+            v-for="(name, edge) in EDGES" :key="edge" type="button" class="icon-btn sm" :class="{ on: region === edge && !maximized }"
+            :aria-pressed="region === edge && !maximized" :title="name" :aria-label="name" @click="dock.dockTo('terminal', edge)"
           ><AppIcon :name="`dock-${edge}`" :size="14" /></button>
           <button
             type="button" class="icon-btn sm" :class="{ on: maximized }" :aria-pressed="maximized"

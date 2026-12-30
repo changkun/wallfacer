@@ -24,13 +24,13 @@ const props = defineProps<{
 const below = computed(() => {
   const { opens, name } = props;
   return opens && {
-    checks: { title: t('Checks'), label: t('Checks of {0}', name) },
-    reviews: { title: t('Reviews'), label: t('Reviews of {0}', name) },
-    both: { title: t('Reviews and checks'), label: t('Reviews and checks of {0}', name) },
-    changes: { title: t('Changes'), label: t('Changes of {0}', name) },
-    details: { title: t('Details'), label: t('Details of {0}', name) },
-    output: { title: t('Output'), label: t('Output of {0}', name) },
-    reason: { title: t('Reason'), label: t('Reason of {0}', name) },
+    checks: [t('Checks'), t('Checks of {0}', name)],
+    reviews: [t('Reviews'), t('Reviews of {0}', name)],
+    both: [t('Reviews and checks'), t('Reviews and checks of {0}', name)],
+    changes: [t('Changes'), t('Changes of {0}', name)],
+    details: [t('Details'), t('Details of {0}', name)],
+    output: [t('Output'), t('Output of {0}', name)],
+    reason: [t('Reason'), t('Reason of {0}', name)],
   }[opens];
 });
 const open = defineModel<boolean>('open', { default: false });
@@ -50,7 +50,7 @@ const press = besideControls(() => { if (props.to || props.href) row.value?.quer
       <span v-if="$slots.beside" class="ship-row__beside"><slot name="beside" /></span>
       <span v-if="fact || $slots.fact" class="ship-row__fact" :class="{ 'ship-row__fact--lacks': lacks }" :title="hint"><slot name="fact">{{ fact }}</slot></span>
     </span>
-    <button v-if="below" type="button" class="icon-btn sm ship-row__arrow" :title="below.title" :aria-label="below.label" :aria-expanded="open" @click="toggle"><AppIcon name="chevron-down" :size="14" /></button>
+    <button v-if="below" type="button" class="icon-btn sm ship-row__arrow" :title="below[0]" :aria-label="below[1]" :aria-expanded="open" @click="toggle"><AppIcon name="chevron-down" :size="14" /></button>
     <span v-if="$slots.default" class="ship-row__action"><slot /></span>
     <span v-if="person || mark" class="ship-row__end">
       <span v-if="person" class="ship-row__person" :title="who ?? person"><PersonMark :name="person" :size="18" /></span>
