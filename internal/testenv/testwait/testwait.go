@@ -34,3 +34,15 @@ func Until(t testing.TB, holds func() bool, what string) {
 		}
 	}
 }
+
+// Tick waits until the clock shows a later time than now. Two things that are made one after the
+// other have the same time without it where the clock moves in steps, which are up to 16 milliseconds
+// long on Windows.
+func Tick(t testing.TB) {
+	t.Helper()
+	start := time.Now()
+	Until(t, func() bool {
+		now := time.Now() // its two readings, which are compared before and after a time was stored
+		return now.After(start) && now.Round(0).After(start.Round(0))
+	}, "the clock")
+}

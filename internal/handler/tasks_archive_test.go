@@ -15,6 +15,7 @@ import (
 	"github.com/google/uuid"
 
 	"latere.ai/x/wallfacer/internal/store"
+	"latere.ai/x/wallfacer/internal/testenv/testwait"
 )
 
 // taskEntry is a task as the answers hold it.
@@ -49,7 +50,7 @@ func (a *api) seedArchived(t *testing.T, prompts ...string) []uuid.UUID {
 		must(t, err)
 		must(t, a.s.SetTaskArchived(context.Background(), task.ID, true))
 		ids = append(ids, task.ID)
-		waitForClock(t)
+		testwait.Tick(t)
 	}
 	return ids
 }
@@ -114,7 +115,7 @@ func TestArchivedTasks_OfAProject(t *testing.T) {
 	ids := a.seedArchived(t, "clean up", "export", "draw")
 	for _, id := range ids[1:] {
 		must(t, a.s.MoveToProject(t.Context(), id, reports.ID))
-		waitForClock(t) // which orders them
+		testwait.Tick(t) // which orders them
 	}
 	for query, want := range map[string][]string{
 		"":                                  {"draw", "export", "clean up"},
@@ -196,7 +197,7 @@ func TestDeletedTasks_LastDeletedFirst(t *testing.T) {
 	}
 	for _, i := range []int{1, 0, 2} {
 		wantReply(t, a.do(http.MethodDelete, taskPath(ids[i]), ""), http.StatusNoContent, "")
-		waitForClock(t)
+		testwait.Tick(t)
 	}
 	rec := a.do(http.MethodGet, "/tasks/deleted", "")
 	var got []uuid.UUID

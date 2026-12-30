@@ -26,6 +26,7 @@ import (
 	"latere.ai/x/wallfacer/internal/runner"
 	"latere.ai/x/wallfacer/internal/store"
 	"latere.ai/x/wallfacer/internal/store/storetest"
+	"latere.ai/x/wallfacer/internal/testenv/testwait"
 	"latere.ai/x/wallfacer/internal/workcopy"
 )
 
@@ -445,7 +446,14 @@ func (b *bench) tell(task *store.Task, text string) *store.Task {
 // accept accepts the work of a task that waits. It lands in the background.
 func (b *bench) accept(task *store.Task) {
 	b.t.Helper()
-	if err := b.store.Accept(context.Background(), task.ID, store.Acceptance{By: store.TriggerUser}); err != nil {
+	b.enter(task, store.Acceptance{By: store.TriggerUser})
+}
+
+// enter is accept for somebody else, or with what a person has looked at.
+func (b *bench) enter(task *store.Task, a store.Acceptance) {
+	b.t.Helper()
+	testwait.Tick(b.t) // a person is slower than the clock, whose times are the order of the line
+	if err := b.store.Accept(b.t.Context(), task.ID, a); err != nil {
 		b.t.Fatal(err)
 	}
 	b.Land(task.ID)

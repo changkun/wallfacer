@@ -18,6 +18,7 @@ import (
 
 	"latere.ai/x/wallfacer/internal/ask"
 	"latere.ai/x/wallfacer/internal/pullreview"
+	"latere.ai/x/wallfacer/internal/testenv/testwait"
 )
 
 // A repo is a repository with a branch main and a pull request to it.
@@ -259,6 +260,7 @@ func TestShelf_RemovedWhileAgentsRead(t *testing.T) {
 		err := shelf.Fill(t.Context(), pull, about, pullreview.Agents{Checker: checked.ask, Finder: func(context.Context, string) (string, error) {
 			err := shelf.Remove(pull)
 			if again && err == nil {
+				testwait.Tick(t) // a reading is known by its beginning
 				_, err = shelf.Begin(pull, head)
 			}
 			return two, err

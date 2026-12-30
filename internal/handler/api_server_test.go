@@ -21,7 +21,6 @@ import (
 	"sync/atomic"
 	"testing"
 	"testing/fstest"
-	"time"
 
 	"github.com/google/uuid"
 
@@ -635,14 +634,6 @@ func newClone(t *testing.T) (repo, origin string) {
 	t.Helper()
 	repo = newRepo(t)
 	return repo, testrepo.Publish(t, repo)
-}
-
-// waitForClock returns once the clock shows a later time than before: two
-// things made one after the other can otherwise carry the same time.
-func waitForClock(t *testing.T) {
-	t.Helper()
-	start := time.Now().Round(0)
-	waittest.For(t, waitLimit, func() bool { return time.Now().Round(0).After(start) })
 }
 
 // setIdentity names the author of the commits made in dir.

@@ -48,3 +48,14 @@ func TestClosed(t *testing.T) {
 		}
 	})
 }
+
+// The clock of a bubble stands still between two sleeps, as the one of Windows does.
+func TestTick(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		start := time.Now()
+		testwait.Tick(t)
+		if !time.Now().After(start) {
+			t.Error("the clock shows the same time")
+		}
+	})
+}

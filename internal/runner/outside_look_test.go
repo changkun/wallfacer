@@ -28,10 +28,7 @@ func looksAt(t *testing.T, s shipchoice.Shipping, folder string, configure ...fu
 
 func (b *bench) acceptAs(task *store.Task, a store.Acceptance) *store.Task {
 	b.t.Helper()
-	if err := b.store.Accept(b.t.Context(), task.ID, a); err != nil {
-		b.t.Fatal(err)
-	}
-	b.Land(task.ID)
+	b.enter(task, a)
 	b.settle()
 	return b.task(task)
 }

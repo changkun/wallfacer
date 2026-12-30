@@ -22,6 +22,7 @@ import (
 	"latere.ai/x/wallfacer/internal/hooks"
 	"latere.ai/x/wallfacer/internal/notice"
 	"latere.ai/x/wallfacer/internal/store"
+	"latere.ai/x/wallfacer/internal/testenv/testwait"
 )
 
 // switchOn turns an automation on and waits for the pass that this starts.
@@ -71,7 +72,7 @@ func TestAutomation_StartsTheMostBlockingTaskFirst(t *testing.T) {
 		task, err := a.s.CreateTaskWithOptions(t.Context(), store.TaskCreateOptions{Prompt: "p", DependsOn: deps})
 		must(t, err)
 		must(t, a.s.UpdateTaskPosition(t.Context(), task.ID, position))
-		waitForClock(t)
+		testwait.Tick(t)
 		return task.ID
 	}
 	older, newer, low, blocking := create(5), create(5), create(1), create(9)
@@ -108,7 +109,7 @@ func TestAutomation_StartsWhatAPersonHasQueued(t *testing.T) {
 	due := create(store.TaskCreateOptions{ScheduledAt: new(time.Now())}) // starts by itself
 	must(t, errors.Join(a.s.UpdateTaskPosition(t.Context(), due, -200), a.s.UpdateTaskPosition(t.Context(), second, -100)))
 	for _, id := range []uuid.UUID{first, taken, second} {
-		waitForClock(t)
+		testwait.Tick(t)
 		wantReply(t, a.patch(id, `{"status":"in_progress"}`), http.StatusOK, `"queued_at":"`)
 	}
 	wantReply(t, a.patch(taken, `{"status":"backlog"}`), http.StatusOK, `"status":"backlog"`)

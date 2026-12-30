@@ -16,6 +16,7 @@ import (
 	"latere.ai/x/wallfacer/internal/github/githubtest"
 	"latere.ai/x/wallfacer/internal/linear/lineartest"
 	"latere.ai/x/wallfacer/internal/store"
+	"latere.ai/x/wallfacer/internal/testenv/testwait"
 )
 
 // issueFixture is a workspace with folders that come from the repositories o/one and o/two, and
@@ -143,7 +144,7 @@ func TestIssues_NameTheTaskThatIsForThem(t *testing.T) {
 			Prompt: prompt, CreatedBy: by, OrgID: "acme", About: &store.About{Kind: store.AboutIssue, Source: source, ID: "5"},
 		})
 		must(t, err)
-		waitForClock(t)
+		testwait.Tick(t)
 		return created
 	}
 	f.signIn(t, "alice", "acme")

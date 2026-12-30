@@ -20,6 +20,7 @@ import (
 	"latere.ai/x/wallfacer/internal/auth"
 	"latere.ai/x/wallfacer/internal/harness"
 	"latere.ai/x/wallfacer/internal/store"
+	"latere.ai/x/wallfacer/internal/testenv/testwait"
 )
 
 type workspaceReply struct {
@@ -237,7 +238,7 @@ func TestRoutineRequest_ScheduleFollowsTheSwitch(t *testing.T) {
 		`{"prompt":"tidy up","interval_minutes":60,"enabled":false}`,
 	} {
 		wantReply(t, a.do(http.MethodPost, "/routines", body), http.StatusCreated, "")
-		waitForClock(t)
+		testwait.Tick(t)
 	}
 	waittest.For(t, waitLimit, func() bool { return a.routines(t)[0].NextRun != nil })
 	list := a.routines(t)

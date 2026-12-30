@@ -145,6 +145,7 @@ func (c *waitingChats) chat(name string, about agentsession.ResumeInfo) string {
 	if err != nil {
 		c.t.Fatal(err)
 	}
+	testwait.Tick(c.t) // the chats are in the order of their last use
 	return meta.ID
 }
 

@@ -22,6 +22,7 @@ import (
 	"latere.ai/x/wallfacer/internal/production"
 	"latere.ai/x/wallfacer/internal/production/productiontest"
 	"latere.ai/x/wallfacer/internal/testenv"
+	"latere.ai/x/wallfacer/internal/testenv/testwait"
 )
 
 func TestMain(m *testing.M) {
@@ -88,6 +89,7 @@ func (o *office) connect(t *testing.T, s production.Source, key string) producti
 	if err != nil {
 		t.Fatalf("connect: %v", err)
 	}
+	testwait.Tick(t) // new is what began after this
 	return s
 }
 
