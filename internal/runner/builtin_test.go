@@ -375,7 +375,7 @@ func TestAnswer_BuiltIn(t *testing.T) {
 	asOwnProgram(t)
 	model := modeltest.Serve(t, "fine")
 	_, r := withBuiltIn(t, "WALLFACER_MODEL=topos:opus\nANTHROPIC_API_KEY=k\nANTHROPIC_BASE_URL="+model.URL+"\n")
-	if got, err := r.Answer(t.Context(), AnswerTurn{Job: Job{Book: func(store.TurnUsageRecord) {}}, Activity: store.SandboxActivityNote, Prompt: "what they said"}); err != nil || got != "fine" {
+	if got, err := r.Answer(t.Context(), AnswerTurn{Book: func(store.TurnUsageRecord) {}, Activity: store.SandboxActivityNote, Prompt: "what they said"}); err != nil || got != "fine" {
 		t.Fatalf("answer = %q, %v", got, err)
 	}
 	got := model.Asked()
