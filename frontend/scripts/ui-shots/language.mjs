@@ -11,6 +11,8 @@ const table = JSON.parse(readFileSync(new URL('./names.json', import.meta.url), 
 
 const escaped = (text) => text.replace(/[.*+?^${}()|[\]\\/]/g, '\\$&');
 const PLACE = /\{(\d+)\}/;
+/** A Chinese text has a space beside a value that is not Chinese, and only there (src/i18n/index.ts). */
+const spaced = (text) => text.replace(/(?<=\p{Script=Han}) (?=\p{Script=Han})/gu, '').replace(/(?<=\p{Script=Han})(?=[A-Za-z0-9])|(?<=[A-Za-z0-9])(?=\p{Script=Han})/gu, ' ');
 /** Each English text, without its meaning, with what stands for it. */
 const entries = table.filter(([key, text]) => text && /\p{L}/u.test(key)).map(([key, text]) => {
   const [english, order] = [key.split('|')[0], []];
@@ -24,7 +26,7 @@ function translated(name) {
     const values = whole.exec(name)?.slice(1);
     // A place at both ends of nothing, such as "{0}, {1}", would take any text.
     if (!values || values.join('').length === name.length) return [];
-    return [text.replace(new RegExp(PLACE, 'g'), (_, place) => values[order.indexOf(place)])];
+    return [spaced(text.replace(new RegExp(PLACE, 'g'), (_, place) => values[order.indexOf(place)]))];
   });
 }
 
@@ -32,7 +34,11 @@ function translated(name) {
 function either(name, exact) {
   if (typeof name === 'string') {
     // Without "exact", some words of a sentence are enough, as for Playwright. One word is in too many.
-    const within = !exact && name.includes(' ') ? entries.filter(({ english, order }) => !order.length && english !== name && english.includes(name)).map(({ text }) => text) : [];
+    // Of a text with places, it is the part between two of them that has the words.
+    const within = !exact && name.includes(' ') ? entries.filter(({ english }) => english !== name && english.includes(name)).flatMap(({ english, text }) => {
+      const at = english.split(PLACE).findIndex((part, i) => i % 2 === 0 && part.includes(name));
+      return text.split(PLACE)[at]?.trim() || [];
+    }) : [];
     const others = [...translated(name), ...within];
     if (!others.length) return name;
     const all = [name, ...others].map(escaped).join('|');
@@ -42,7 +48,7 @@ function either(name, exact) {
   // Of a pattern it is not known what it leaves open, so each text that it fits stands for itself.
   // One that is only places, such as “{0} {1}”, would fit everything.
   const others = entries.filter(({ english, text }) => english.length > 2 && /\p{L}/u.test(text.replace(/\{\d+\}/g, '')) && name.test(english.replace(/\{\d+\}/g, '1')));
-  const forms = others.map(({ text }) => `^\\s*${text.split(PLACE).map((part, i) => (i % 2 ? '.+' : escaped(part))).join('')}`);
+  const forms = others.map(({ text }) => `^\\s*${text.split(PLACE).map((part, i) => (i % 2 ? ' ?.+ ?' : escaped(part.trim()))).join('')}`);
   return forms.length ? new RegExp([name.source, ...forms].join('|'), name.flags) : name;
 }
 

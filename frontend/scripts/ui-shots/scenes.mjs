@@ -50,7 +50,8 @@ const chooseIn = (list, name) => async (page) => {
   await page.getByRole('option', { name }).click();
 };
 const item = (name) => (page) => page.getByRole('menuitem', { name }).click();
-const node = (name) => (page) => page.locator(`svg [aria-label^="${name}"]`).first().click();
+/** On the map, a part begins with what it is and has its name in quotes. */
+const node = (kind, inChinese, name = '') => (page) => page.locator('svg').getByRole('button', { name: new RegExp(`^(${kind} |${inChinese})“${name}`) }).first().click();
 const choose = (name) => (page) => page.getByRole('combobox', { name }).click();
 const keys = (...all) => async (page) => { for (const k of all) await page.keyboard.press(k); };
 /** How the board is shown, as the person has chosen it in this browser. */
@@ -631,7 +632,7 @@ const inRow = (name, command) => async (page) => {
 const newIn = (name) => async (page) => {
   await row(name)(page);
   await press('New')(page);
-  await item('File')(page);
+  await page.getByRole('menuitem', { name: 'File', exact: true }).click();
 };
 /** What else the steps of an open task have. The bar of a phone has a button of the same name. */
 const moreOfSteps = (page) => button(openTask(page), 'More').click();
@@ -1007,7 +1008,7 @@ export const SCENES = {
   'chat-attach': { at: chat(CHAT.polling), open: press('Insert') },
   'chat-attach-spec': { at: chat(CHAT.polling), open: steps(press('Insert'), item('Spec…')) },
   // A phone shows the model once somebody writes.
-  'chat-model': { at: chat(CHAT.polling), open: steps((page) => page.getByRole('textbox', { name: 'Message' }).first().click(), press(/^Model:/)) },
+  'chat-model': { at: chat(CHAT.polling), open: steps((page) => page.getByRole('textbox', { name: 'Message' }).first().click(), press(/^(Model: |模型：)/)) },
   'chat-archived': { at: CHATS, before: archived, open: press(/^Archived/) },
   'chat-list': { at: CHATS, narrow: true },
   notes: { at: '/notes' },
@@ -1106,10 +1107,10 @@ export const SCENES = {
   'plan-map-done': { at: '/plan?view=map', open: async (page) => { await page.getByRole('checkbox', { name: 'Done' }).check(); } },
   'plan-map-outdated': { at: '/plan?view=map', before: answers('**/specs/stale-candidates*', OUTDATED), open: (page) => page.locator('span', { hasText: /^Outdated$/ }).first().scrollIntoViewIfNeeded() },
   // A phone has the order alone, and a row there leads to the page of what it names.
-  'plan-map-task': { at: '/plan?view=map', open: node('Task “'), wide: true },
-  'plan-map-routine': { at: '/plan?view=map', open: node('Routine “'), wide: true },
-  'plan-map-spec': { at: '/plan?view=map', open: node('Spec “Entries on two'), wide: true },
-  'plan-map-spec-text': { at: '/plan?view=map', open: steps(node('Spec “Entries on two'), press('Open')), wide: true },
+  'plan-map-task': { at: '/plan?view=map', open: node('Task', '任务'), wide: true },
+  'plan-map-routine': { at: '/plan?view=map', open: node('Routine', '定期任务'), wide: true },
+  'plan-map-spec': { at: '/plan?view=map', open: node('Spec', '设计文档', 'Entries on two'), wide: true },
+  'plan-map-spec-text': { at: '/plan?view=map', open: steps(node('Spec', '设计文档', 'Entries on two'), press('Open')), wide: true },
   analytics: { at: '/settings?tab=analytics' },
   'analytics-details': { at: '/settings?tab=analytics&view=details' },
   docs: { at: '/docs' },
@@ -1216,7 +1217,7 @@ export const SCENES = {
   'workspace-specs': { at: '/settings?tab=workspace', before: specsApart, open: press('In the app') },
   'workspace-specs-move': { at: '/settings?tab=workspace', before: specsInApp, open: steps(press('In the app'), item('Move…')) },
   'workspace-specs-taken': { at: '/settings?tab=workspace', before: specsTaken, open: steps(press('In the app'), item('Move…'), press('Move 3 specs')), refused: 409 },
-  'workspace-folder-specs': { at: '/settings?tab=workspace', before: specsApart, open: press(/^Remove .*-cli$/) },
+  'workspace-folder-specs': { at: '/settings?tab=workspace', before: specsApart, open: press(/^(Remove|移除) .*-cli$/) },
   'workspace-hooks': { at: '/settings?tab=hooks', before: hooked(false), open: press('Lint') },
   'workspace-hooks-checkout': { at: '/settings?tab=hooks', before: hooked(false), open: press(/^npm ci/) },
   'workspace-hooks-agent': { at: '/settings?tab=hooks', before: hooked(false), open: press('Simplify it.') },
