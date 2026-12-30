@@ -63,18 +63,26 @@ that nothing has to be learned twice.
 | Whiteboard | How do I draw it for an agent? | The chat, with the drawing attached |
 | Agents | Who works on a task, in which order? | Try it |
 
-The first four follow the way of work from a wish to the people who use it, and
-stand together at the top of the navigation. The five others are what one takes
-from the shelf. Settings, Analytics and Docs are in the menu at the foot.
+*Changed on 2026-12-29:* each page kept its question, but the navigation no longer lists nine of them.
+A person works on a project and not on a function ([Pages around the project](around-projects.md)):
+
+- **Inbox** is new: *What waits for me?*, over all projects and workspaces, with the usual step of each. The agenda of Schedule has only what has a time.
+- **Chat** is the conversation on the page of a project. **Plan** has no entry; a project and the search lead to it.
+- **Notes, Files and Whiteboard** are the Library, one entry with a tab for each.
+- **Agents** is a page of Settings.
+- **Board and Shipping** are below the projects, because they are about all of them.
+
+Analytics and Docs are in the menu at the foot, with Settings.
 
 Search stays above both. A page that has gone leads to where its content is now:
-`/mission` to `/plan?view=map`, `/artifacts` to `/files`.
+`/mission` to `/plan?view=map`, `/artifacts` to `/files`, `/chat` to the project of the chat, `/agents` to
+`/settings?tab=agents`.
 
 ## Board
 
 Without a task the board shows its four columns, and **New task** as the first
 row of Backlog, where it always is. The offer of the team's board for the same
-repository stands above the columns. The box and its heading go: Chat is where a
+repository stands above the columns. The box and its heading go: a chat is where a
 wish is written, and `N` opens the form.
 
 ## Plan
@@ -132,8 +140,8 @@ action at the end of the column (`ShippingRow.vue`), on one left edge and withou
 - **How the work ships is a setting**: two rows, Merge and Release, whose lists say what each choice does.
   They are on the page Shipping of the settings of the workspace, and the same two rows
   open in place of the suggestion when a person changes it.
-- **The navigation** counts what waits for the person in this page and in Board, in gold, on
-  every device. What runs is not counted.
+- **The navigation** counts what waits for the person here in the number at Inbox, on every device. What
+  runs is not counted.
 
 With several repositories, the page shows one, and their names in a line lead to the others.
 

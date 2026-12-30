@@ -26,7 +26,7 @@ panels docked beside it, and the dialogs that every page can open.
 
 ```mermaid
 flowchart LR
-  L[AppLayout] --> R["AppRail<br/>workspace, branches, search,<br/>pages, account"]
+  L[AppLayout] --> R["AppRail<br/>workspace, branches, search,<br/>pages, projects, account"]
   L --> B["on a phone instead:<br/>BottomBar and MoreSheet"]
   L --> M["page card"]
   M --> T["Topbar<br/>name of the page, what is open in it,<br/>its tools, chat, terminal"]
@@ -40,9 +40,9 @@ Its width is `--rail-w`, folded `--rail-w-fold`; whether it is folded is
 remembered. It lies on the ground of the window, and the page beside it is a sheet with round corners and a
 hairline, except on a phone. Everything in it is a row of one height without
 a frame, with one line for the marks and one for the words: the workspace, the search, the pages,
-what runs and the menu at the foot. The branch is lower and paler, because it belongs to the
+the projects and the menu at the foot. The branch is lower and paler, because it belongs to the
 workspace above it. The row of the open page has a fill, also when the rail is folded, and is the
-only one of the pages in medium weight.
+only one of them in medium weight.
 From top to bottom:
 
 - **The workspace** (`WorkspaceMenu.vue`) with the state of the connection, and
@@ -55,43 +55,61 @@ From top to bottom:
   of its line stands one button, `SyncButton.vue`, with the commits to get and to send; while a
   task resolves a conflict of the branch, it leads there. Rebase stands below.
 - **Search**.
-- **The way of the work**, in its order: Chat, Plan, Board, Shipping. Board and
-  Shipping have the number of what waits for the person there, in gold (below).
-- **What is at hand** along it: Schedule, Notes, Artifacts, Whiteboard, Agents. No
-  group has a heading; the order and the gap say enough.
-- **What runs**: the tasks at work and the chat in which an agent answers. The heading
-  says that they run, so a row has a second line only for more than that: the step they
-  are at, or "Merging". A page that lists the tasks at work, the board or an empty chat, calls
-  `listsWork` (`task/now.ts`), and they are not named here meanwhile. Who is signed in is
-  named once, at the foot.
+- **What is about the workspace**: Inbox, Schedule, Library. Inbox has the number of what waits for the
+  person, in gold (below). Library is Notes, Files and Whiteboard, and leads to the one of them that was
+  used last (`shell/library.ts`).
+- **Projects**, each a way to its page (`projects/ProjectRow.vue`), with a tile in a color that follows from
+  its ID (`ProjectTile.vue`). At its end is how much in it waits for the person, or a moving mark while a
+  task or a chat of it is at work. That gives way to the menu of the row, Edit and Close, while it is pointed
+  at or has the focus. **+** makes a project; once one is closed it is a menu, with **Closed** as the other entry.
+  The first project comes last, because it holds what is in no other.
+- **All projects**: Board, Shipping. They have no number, because their work is counted at its project and
+  at Inbox already. A dot at Board says that tasks have come up.
 - **The menu at the foot** (`AccountMenu.vue`): Settings, Analytics with
   what was spent lately, Docs, the shortcuts, the theme, and the account with its organizations where the server has a sign-in. It is there
   without one, too. It is marked while one of its pages is on screen.
+
+**Projects that nobody uses are behind More.** Nothing stores when a project was used last. It follows from its
+newest chat, its newest task on the board and the day it was made (`projects/unused.ts`); after 30 days without
+any, the project is behind **More**, which opens by itself while the page is about one of them. The first
+project is always there, and so is one in which something waits or runs. An archived task and a note are not
+known to the console at that point, and do not count.
+
+**The plan has no entry.** It marks the project that it is about: that of the open spec, or the one it shows
+(`projects/here.ts`).
+
+**Folded**, the rail has the marks alone. The headings are there for a screen reader, **+** stands above the tiles,
+and a number lies over the corner of its mark, outside of the letter.
 
 `nav.ts` lists the pages, and is the one source for the rail, the menu, the
 name in the bar, the title of the browser tab and the search.
 
 Below 860 px there is no rail.
 
-**A number at a page is what waits for the person**, on every device. `usePageSigns`
-(`shell/pageSigns.ts`) has it for the rail, folded or not, and for the bar of a phone,
-`PageSign.vue` draws it, and the title of the browser tab begins with it. It comes from
-`needsPerson` (`task/now.ts`), like the lists of Chat and of the search, so it is as many as
-are listed there, over all of the workspace and without regard to the filter. That of Shipping
-has the errors in production too. What runs is not counted: it asks nothing. A dot is something
-new without a number: tasks that have come up.
+**A number is what waits for the person**, on every device, and only Inbox and the projects have one. All of
+them, and that at the beginning of the title of the browser tab, come from `useInboxStore` (`inbox/inbox.ts`), so
+no two can disagree. What runs is not counted: it asks nothing. `PageSign.vue` draws the number, the mark and
+the dot, for the rail, folded or not, and for the bar of a phone.
+
+## Library
+
+Notes, Files and Whiteboard are one entry with three addresses. In the bar their names stand as tabs in the place of
+the name of the page (`LibraryTabs.vue`), and the open one is the `h1`. So no page gets a second bar. A line
+divides them from what is open. A phone has them too, except where one thing is open: a note, a file and
+a drawing have the way back there.
 
 ## The bar at the foot of a phone
 
-Below 860 px `BottomBar.vue` floats over the end of the page: Chat, Board, Plan, Shipping
-(`PHONE_PAGES` in `nav.ts`) and **More**. More is marked while a page is open that is behind
+Below 860 px `BottomBar.vue` floats over the end of the page: Inbox, Projects, Board, Schedule
+(`PHONE_PAGES` in `nav.ts`) and **More**. Projects is a page with the list of the rail (`projects/ProjectsPage.vue`), with **+** at
+the foot and the closed ones below; it is marked on the page of a project and on the plan too. More is marked while a page is open that is behind
 it only. The numbers and dots are those of the rail. The top bar has no menu button then, so the navigation is
 there once.
 
 **More is a sheet that comes from there** (`MoreSheet.vue`), under the thumb that opened it. It
 has what the bar has not, and nothing twice. The workspace is its title, a button that opens the
-menu of workspaces, and below are its branches, what runs, the
-other pages, a newer version, the account where the server has a sign-in, and at its foot the search. The
+menu of workspaces, and below are its branches, the
+other pages (Library, Shipping, Settings, Docs), a newer version, the account where the server has a sign-in, and at its foot the search. The
 pages are entries like those of the bar (`PageTile.vue`), each with one press, also Settings and
 Docs, which the rail has in a menu. While the page shows one thing and the bar is away, the
 button at the top opens it, and it has the pages of the bar as well. It closes with a change of
@@ -149,8 +167,8 @@ what scrolls. From left to right:
 
 | Place | What is there |
 |---|---|
-| Name | The page, as `nav.ts` calls it. Not the workspace, which the rail names. |
-| `beside` | What is open in the page: a drawing, the files, a chat, the tabs, the project |
+| Name | The page, as `nav.ts` calls it, or the tabs of the Library. Not the workspace, which the rail names. The page of a project names itself. |
+| `beside` | What is open in the page: a drawing, the files, the tabs, the project |
 | `tools` | What can be done with the page or with what is open |
 | After a hairline, in a wide bar | The chat window and the terminal, the same on every page |
 
@@ -185,20 +203,20 @@ has a button of its own with the icon of the chat.
 ## Search
 
 `CommandPalette.vue` finds everything in the workspace by a few letters, from
-every page: tasks, chats, specs, artifacts, routines and docs, and the actions,
+every page: tasks, projects, chats, specs, files, routines and docs, and the actions,
 which are pages, commands and other workspaces.
 
 ```mermaid
 flowchart LR
   P[CommandPalette] --> R[usePaletteRows]
   R --> T["paletteTasks<br/>tasks, routines"]
-  R --> O["paletteSources<br/>chats, specs, artifacts, docs"]
+  R --> O["paletteSources<br/>projects, chats, specs, files, docs"]
   R --> S["useServerSearch<br/>archived tasks, text of the docs"]
   P --> Y[PaletteTypes]
   P --> W["PaletteRow, with AppMenu"]
 ```
 
-From the top it has the field, a row of types (All, Tasks, Chats, Specs,
+From the top it has the field, a row of types (All, Tasks, Projects, Chats, Specs,
 Files, Routines, Agents, Notes, Events, Docs) and the rows in groups. There is no
 foot that names the keys: they are under Shortcuts. On a phone the field is at the
 foot, above the keyboard and under the thumb that opened it, and the types come
@@ -250,7 +268,8 @@ While an input method composes a word, the keys belong to it.
 ## Workspace
 
 `useWorkspaceAddress.ts` keeps the workspace in the address, so a copied link
-opens the same one. `useLiveTasks.ts` follows the stream of the server: tasks,
+opens the same one. The bare address leads to the page that was open last, the first time to that of the
+first project (`shell/home.ts`). `useLiveTasks.ts` follows the stream of the server: tasks,
 and a workspace that another tab has opened.
 
 A page has one connection for everything it follows (`lib/live.ts`): a browser
@@ -269,7 +288,7 @@ a page that is not there. A phone has no bar at its foot, and the sheet has the 
 
 The first page has one main button. It opens the repository in which the server was started
 (`FoundFolder.vue`), which is shown with its path and its branch. Below stands what happens then: an
-agent looks through it and proposes three tasks. That is `/next` in the chat, sent with the same press.
+agent looks through it and proposes three tasks. That is `/next` in a chat of the first project, sent with the same press.
 It is only announced, and only done, while there is code and a model is connected. Another folder is behind a quiet
 button; opening that starts no agent, because nothing there says so. Where no repository was found the main button is
 **Open folder…**, and no field for a path is there before somebody asks for it.
