@@ -12,6 +12,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"runtime"
 	"slices"
 	"strings"
 	"testing"
@@ -52,6 +53,14 @@ func at(t *testing.T, p *modeltest.Provider) *place {
 
 // run starts the agent as Wallfacer does and returns what it understands of the output.
 func (a *place) run() (out harness.Output, told []string, code int) {
+	a.t.Helper()
+	if runtime.GOOS == "windows" {
+		a.t.Skip(errNotOnWindows)
+	}
+	return a.start()
+}
+
+func (a *place) start() (out harness.Output, told []string, code int) {
 	a.t.Helper()
 	h, _ := harness.Lookup(harness.BuiltIn())
 	command, err := h.Launch(a.request)

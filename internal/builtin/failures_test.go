@@ -10,6 +10,7 @@ import (
 	"net/http/httptest"
 	"os"
 	"path/filepath"
+	"runtime"
 	"slices"
 	"strings"
 	"testing"
@@ -57,6 +58,18 @@ func TestCannotBegin(t *testing.T) {
 				t.Errorf("a model was asked %d times", len(asked))
 			}
 		})
+	}
+}
+
+// Once the library works on Windows, this test fails there, and errNotOnWindows can go.
+func TestNotOnWindowsYet(t *testing.T) {
+	t.Parallel()
+	if runtime.GOOS != "windows" {
+		t.Skip("only Windows cannot keep a conversation")
+	}
+	out, _, code := at(t, modeltest.Serve(t)).start()
+	if want := "The built-in agent does not work on Windows yet. Choose a model of another account."; code == 0 || out.Answer != want {
+		t.Errorf("ended with %d and %q, want %q", code, out.Answer, want)
 	}
 }
 
