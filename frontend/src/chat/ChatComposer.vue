@@ -143,7 +143,7 @@ defineExpose({
 <template>
   <div ref="root" class="composer">
     <p v-if="missing || sending.error.value" class="composer__error" role="alert"><AppIcon name="alert" :size="14" /> {{ missing || sending.error.value }}</p>
-    <FilesField ref="field" v-model="text" v-model:files="files" :of="chat" label="Message" :placeholder="newSpec ? 'What should be built?' : asks || 'Message the agent…'" :sources="sources" :more="more" @attach="attach" @keydown="onKeydown">
+    <FilesField ref="field" v-model="text" v-model:files="files" roomy :of="chat" label="Message" :placeholder="newSpec ? 'What should be built?' : asks || 'Message the agent…'" :sources="sources" :more="more" @attach="attach" @keydown="onKeydown">
       <template #beside><ModelField v-model="prefs.model" :rules="rules.here" label="Model" /></template>
       <!-- While nothing is written it takes the place of the button that sends. -->
       <button

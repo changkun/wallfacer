@@ -39,6 +39,19 @@ describe('the chat window', () => {
     expect(document.body.textContent).toContain('What should we work on?');
   });
 
+  it('opens on the chat that was used last, and after an hour on a new one', async () => {
+    const opened = async (minutes: number) => {
+      document.body.replaceChildren();
+      localStorage.clear();
+      pinia = stores();
+      serveChats([aChat('a', 'Rail', { updated: new Date(Date.now() - minutes * 60_000).toISOString() })]);
+      useChatWindowStore().show();
+      await show(ChatWindow, { pinia });
+      return document.querySelector('.title__switch')!.textContent;
+    };
+    expect([await opened(70), await opened(50)]).toEqual(['New chat', 'Rail']);
+  });
+
   it('has the field at its foot on a phone, also in a new chat', async () => {
     windowIs(390);
     serveChats([]);
@@ -277,9 +290,15 @@ describe('the chat window', () => {
     const own = ref(true);
     const page = { setup() { usePageChat(() => own.value); return () => null; } };
     await show(page, { pinia });
-    expect(useChatWindowStore().pageHasChat).toBe(true);
+    const chat = useChatWindowStore();
+    expect(chat.pageHasChat).toBe(true);
+    chat.say('Go on');
+    chat.begin({ text: 'Export the ' });
+    expect(chat.open).toBe(false);
     own.value = false;
     await nextTick();
-    expect(useChatWindowStore().pageHasChat).toBe(false);
+    expect(chat.pageHasChat).toBe(false);
+    chat.say('Go on');
+    expect(chat.open).toBe(true);
   });
 });

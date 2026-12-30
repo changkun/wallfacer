@@ -60,8 +60,11 @@ function joined(have: ChatMessage[], got: ChatMessage[]): ChatMessage[] {
   return at < 0 ? got : [...have.slice(0, at), ...got];
 }
 
-/** changed says when something last happened in a chat, as the list has it, or ''. */
-export function useTalks(workspace: () => string, changed: (key: string) => string) {
+/**
+ * project is the one that a new chat would be in. changed says when something last happened in a
+ * chat, as the list has it, or ''.
+ */
+export function useTalks(workspace: () => string, project: () => string, changed: (key: string) => string) {
   const talks = shallowReactive(new Map<string, Talk>());
   const keptOf = reactive(new Map<string, Kept>());
   const scope = effectScope(true);
@@ -85,10 +88,15 @@ export function useTalks(workspace: () => string, changed: (key: string) => stri
     return talks.get(key)!;
   }
 
-  const nameIn = (key: string) => (key === NEW ? `new:${workspace()}` : key);
+  /**
+   * What is written in a chat is kept under. Each project has its own new chat, so whoever still
+   * needs that of now after a request asks for its name before.
+   */
+  const nameIn = (key: string) => (key === NEW ? ['new', workspace(), project()].filter(Boolean).join(':') : key);
   function kept(key: string): Kept {
-    if (!keptOf.has(key)) keptOf.set(key, readKept(nameIn(key)));
-    return keptOf.get(key)!;
+    const name = nameIn(key);
+    if (!keptOf.has(name)) keptOf.set(name, readKept(name));
+    return keptOf.get(name)!;
   }
   function keep(key: string, change: Partial<Kept>) {
     writeKept(nameIn(key), Object.assign(kept(key), change));
@@ -122,7 +130,7 @@ export function useTalks(workspace: () => string, changed: (key: string) => stri
     keptOf.clear();
   }
 
-  return { talk, known, holds, kept, keep, title, forget, reset };
+  return { talk, known, holds, nameIn, kept, keep, title, forget, reset };
 }
 
 export type Talks = ReturnType<typeof useTalks>;

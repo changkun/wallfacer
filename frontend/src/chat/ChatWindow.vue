@@ -7,26 +7,21 @@ import { useFootPlace } from '../ui/foot';
 import FootPlace from '../ui/FootPlace.vue';
 import { focusPlace, giveFocusBack, type FocusPlace } from '../ui/keptFocus';
 import { layerOpen } from '../ui/layers';
-import { useToastStore } from '../ui/toast';
-import { reason, useAction } from '../ui/action';
+import { useAction } from '../ui/action';
 import { hint } from '../ui/shortcuts';
 import { useWindowChat } from './about';
 import { useChatStore } from './chats';
 import ChatTitle from './ChatTitle.vue';
 import { useChatWindowStore } from './chatWindow';
-import { isNewSpec, NEW_SPEC, wordsOf } from './commands';
 import ConversationView from './ConversationView.vue';
-import { useChatPrefs } from './prefs';
+import { useOutgoing } from './outgoing';
 import { useSubjectStore, withSubject, type Subject } from './subject';
-import { NEW } from './talks';
 import { useWindowFrame, type Edges } from './windowFrame';
 
 const HANDLES: Exclude<Edges, ''>[] = ['n', 's', 'e', 'w', 'ne', 'nw', 'se', 'sw'];
 
 const { foot, room } = useFootPlace();
 const chats = useChatStore();
-const prefs = useChatPrefs();
-const toasts = useToastStore();
 const chatWindow = useChatWindowStore();
 const { style, drag, movable } = useWindowFrame();
 const { key, choose, onOpened, forSaying } = useWindowChat();
@@ -52,42 +47,13 @@ function onEscape(e: KeyboardEvent) {
   chatWindow.show(false);
 }
 
-// Which chat belongs to what is known once the list is there.
-const listed = computed(() => !!chats.list.data.value || !!chats.list.error.value);
+// Another screen has something to say, or has begun a message.
+const { listed } = useOutgoing({ active: () => !chatWindow.pageHasChat, choose, forSaying, focus: () => talk.value?.focus() });
 watch([() => chatWindow.opened, listed], ([opened, ready]) => {
   if (!opened || !ready) return;
   chatWindow.opened = false;
   onOpened();
 }, { immediate: true });
-// Another screen has something to say.
-watch([() => chatWindow.outbox.length, listed], async ([waiting, ready]) => {
-  if (!waiting || !ready) return;
-  for (const { text, files, fresh } of chatWindow.outbox.splice(0)) {
-    if (fresh) choose(NEW);
-    const { key: to, spec } = fresh ? { key: NEW, spec: '' } : forSaying();
-    try {
-      await chats.send(to, { text, files, model: prefs.model, spec });
-    } catch (e) {
-      toasts.push(`The message was not sent. ${reason(e)}`, { kind: 'error' });
-    }
-  }
-}, { immediate: true });
-
-/** Two messages in one. The command of the second holds for both, and stands first or it would not be one. */
-function together(first: string, then: string): string {
-  const words = [wordsOf(first).trimEnd(), wordsOf(then)].filter(Boolean).join('\n\n');
-  return isNewSpec(then) ? NEW_SPEC + words : words;
-}
-// Another screen has begun a message. What the person has not sent yet stands before it.
-watch(() => chatWindow.begun, async (begun) => {
-  if (!begun) return;
-  chatWindow.begun = null;
-  choose(NEW);
-  const { text, files } = chats.kept(NEW);
-  chats.keep(NEW, { text: together(text, begun.text), files: [...files, ...begun.files ?? []] });
-  await nextTick();
-  talk.value?.focus();
-}, { immediate: true, flush: 'post' });
 
 // What was attached stays with a message that is begun, also when the page shows something else.
 const subject = useSubjectStore();
@@ -105,7 +71,7 @@ watch(() => subject.left, (it) => {
 <template>
   <section class="chat-window" :style="[style, room]" aria-label="Chat" @keydown.esc="onEscape">
     <header class="chat-window-header frost" :class="{ movable }" @pointerdown.self="drag($event, '')">
-      <ChatTitle :chat="key" switcher @choose="choose" @pointerdown.self="drag($event, '')" />
+      <ChatTitle :chat="key" @choose="choose" @pointerdown.self="drag($event, '')" />
       <button type="button" class="icon-btn sm" aria-label="Close chat" :title="`Close chat (${hint('chat')})`" @click="chatWindow.show(false)">
         <AppIcon name="close" />
       </button>

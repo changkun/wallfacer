@@ -1,9 +1,8 @@
 <script setup lang="ts">
-// One chat: what was said in it, what waits, and the field for the next message. The Chat page
-// and the window show it. The messages scroll beneath the field. A chat in which nothing was said
-// is the field and what a person may want to go on with: on the page the work that needs them and
-// what runs, and else ways to begin. The page has the field above it. In the window it is at the
-// foot from the beginning.
+// One chat: what was said in it, what waits, and the field for the next message. The page of a
+// project and the window show it. The messages scroll beneath the field. A chat in which nothing was
+// said is the field and ways to begin: on the page below the field, and in the window, where the
+// field is at the foot from the beginning, above it.
 import { computed, nextTick, onBeforeUnmount, ref, watch } from 'vue';
 import { useRoute } from 'vue-router';
 import { filesOf, unsent } from '../attachments/files';
@@ -22,9 +21,6 @@ import LoadState from '../ui/LoadState.vue';
 import MarkdownText from '../ui/MarkdownText.vue';
 import { useGlide } from '../ui/motion';
 import { useSpecLink } from '../plan/useSpecLink';
-import { useTaskStore } from '../stores/tasks';
-import { useWorkNow } from '../task/now';
-import WorkNow from '../task/WorkNow.vue';
 import { useAbout, useSpecNames } from './about';
 import AnswerView from './AnswerView.vue';
 import ChatComposer from './ChatComposer.vue';
@@ -45,10 +41,9 @@ const props = withDefaults(defineProps<{
   visible?: boolean;
   /** What the field of an empty chat asks. */
   start?: string;
-  /** Whether an empty chat has the tasks that need the person and those at work. */
-  home?: boolean;
+  /** The field of an empty chat is above, as in the middle of a page, and not at its foot. */
+  above?: boolean;
 }>(), { visible: true });
-const emit = defineEmits<{ sent: [] }>();
 
 const chats = useChatStore();
 const prefs = useChatPrefs();
@@ -73,12 +68,6 @@ const empty = computed(() => !entries.value.length && !talk.value.sent && !talk.
 
 const writing = computed(() => !!chats.kept(props.chat).text || chats.kept(props.chat).files.length > 0);
 
-const { needs, atWork } = useWorkNow();
-const tasks = useTaskStore();
-const hasWork = computed(() => props.home && (needs.value.length > 0 || atWork.value.length > 0));
-/** Until it is known nothing is seen below the field, or one thing would take the place of another. */
-const isAsked = computed(() => props.home && !tasks.loaded && !tasks.error && !tasks.tasks.length);
-
 const proposed = useProposed(() => props.chat, () => entries.value.some((e) => e.turn && proposes(e.turn.answer)));
 
 // --- Going along with what is written ----------------------------------------
@@ -102,12 +91,8 @@ onBeforeUnmount(() => sizes?.disconnect());
 
 // On the page the field goes to the foot with the first message. On a phone it is there already.
 const phone = useMedia(PHONE);
-const isAbove = computed(() => empty.value && props.home);
+const isAbove = computed(() => empty.value && props.above);
 useGlide(scroller, 'field', () => String(isAbove.value));
-function sent() {
-  emit('sent');
-  void follow();
-}
 
 // --- Changes -------------------------------------------------------------------
 
@@ -135,8 +120,8 @@ defineExpose({ focus: () => composer.value?.focus() });
 </script>
 
 <template>
-  <div ref="scroller" v-scrollfade class="talk" :class="{ 'talk--new': isAbove, 'talk--low': empty && !home }">
-    <div v-show="!empty" class="talk__log" tabindex="0" role="log" aria-label="Messages">
+  <div ref="scroller" v-scrollfade class="talk" :class="{ 'talk--new': isAbove, 'talk--low': empty && !isAbove }">
+    <div v-show="!empty" class="talk__log" :class="{ 'talk__log--low': above }" tabindex="0" role="log" aria-label="Messages">
       <div ref="content" class="talk__line talk__content">
         <LoadState :of="talk.history" failed="The messages could not be loaded.">
           <template v-for="(entry, i) in entries" :key="entry.key">
@@ -165,17 +150,16 @@ defineExpose({ focus: () => composer.value?.focus() });
         <p v-else-if="talk.sent" class="talk__note talk__note--now"><AppIcon name="spinner" :size="13" /> Sending…</p>
       </div>
     </div>
-    <AtFoot v-slot="{ there }">
+    <AtFoot v-slot="{ there }" :hidden="!visible">
       <div ref="foot" :data-field="phone ? undefined : 'write'" class="talk__foot" :class="there ? 'talk__foot--there' : { 'frost frost--foot': !isAbove }">
         <div class="talk__line talk__write">
           <WaitingList :chat="chat" @edit="composer?.focus()" />
-          <ChatComposer ref="composer" :chat="chat" :asks="empty ? start : undefined" @sent="sent" />
+          <ChatComposer ref="composer" :chat="chat" :asks="empty ? start : undefined" @sent="follow" />
         </div>
       </div>
     </AtFoot>
-    <WorkNow v-if="empty && hasWork" class="talk__line talk__work" />
     <ChatStart
-      v-else-if="empty && !about.task.value" :key="about.spec.value" class="talk__line talk__start" :class="{ 'talk__start--early': isAsked }" :spec="about.spec.value" :writing="writing"
+      v-if="empty && !about.task.value" :key="about.spec.value" class="talk__line talk__start" :spec="about.spec.value" :writing="writing"
       @begin="(text) => composer?.start(text)" @send="(text) => composer?.say(text)"
     />
   </div>
@@ -183,6 +167,7 @@ defineExpose({ focus: () => composer.value?.focus() });
 
 <style scoped>
 /* --talk-top is the room for what lies over the upper edge, --talk-size the size of the text,
+   --talk-width the most that a line has, --talk-ground what all of it stands on,
    --talk-side the room around the field, of which the scrollbar takes --talk-bar, and
    --talk-inset how much further in the messages stand. */
 .talk {
@@ -197,7 +182,7 @@ defineExpose({ focus: () => composer.value?.focus() });
   overflow-y: auto;
   overscroll-behavior-y: contain;
   scrollbar-gutter: stable both-edges;
-  background: var(--bg);
+  background: var(--talk-ground, var(--bg));
 }
 @media (max-width: 860px) {
   .talk {
@@ -209,12 +194,18 @@ defineExpose({ focus: () => composer.value?.focus() });
   box-sizing: border-box;
   flex: none;
   width: 100%;
-  max-width: 760px;
+  max-width: var(--talk-width, 760px);
   margin: 0 auto;
   padding: 0 var(--side);
 }
 .talk__log {
   flex: 1 0 auto;
+}
+/* What was said last stands at the field, also in a short chat. */
+.talk__log--low {
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-end;
 }
 .talk__log:focus-visible {
   outline: 2px solid var(--focus-ring);
@@ -258,11 +249,7 @@ defineExpose({ focus: () => composer.value?.focus() });
 .talk--low .talk__foot {
   order: 1;
 }
-/* What is in its rows stands in line with the field, and their ground reaches beyond it. */
-.talk__work {
-  padding: 16px calc(var(--side) - 10px) 24px;
-}
-/* On a phone the field is at the foot. The work is read from the top, and ways to begin are where the thumb is. */
+/* On a phone the field is at the foot, and ways to begin are where the thumb is. */
 @media (max-width: 860px) {
   .talk--new::before {
     content: none;
@@ -275,15 +262,11 @@ defineExpose({ focus: () => composer.value?.focus() });
 .talk__files {
   justify-content: flex-end;
 }
-.talk__work,
 .talk__start {
   animation: fade var(--dur-in) var(--ease-fluid);
 }
 .talk__start {
-  padding: 8px calc(var(--side) + 1px);
-}
-.talk__start--early {
-  visibility: hidden;
+  padding: 8px calc(var(--side) + 20px) 8px calc(var(--side) + 1px);
 }
 .talk__said {
   display: flex;

@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi } from 'vitest';
 import { nextTick } from 'vue';
 import { aChat, attach, message, said, serveChats, specTree, used } from '../../tests/chat';
+import { ChatsPage, openName } from '../../tests/chatsPage';
 import { fieldAtFoot, withFoot } from '../../tests/foot';
 import { aFile, drop, keeping, listed } from '../../tests/files';
 import { modelsOf, settingsWith } from '../../tests/models';
@@ -10,7 +11,6 @@ import { useConfigStore } from '../stores/config';
 import { useSpecStore } from '../stores/specs';
 import { useDialogStore } from '../ui/dialog';
 import { useToastStore } from '../ui/toast';
-import ChatPage from './ChatPage.vue';
 import { useChatStore } from './chats';
 import { useChatPrefs } from './prefs';
 
@@ -26,7 +26,7 @@ beforeEach(() => {
 /** What goes with the next message. */
 const attached = () => [...document.querySelectorAll('[aria-label="Attached"]')].map(wordsOf);
 const isAsked = (question: string) => document.body.textContent!.includes(question);
-const page = (at = '/chat') => show(ChatPage, { pinia, at });
+const page = (at = '/projects/first') => show(ChatsPage, { pinia, at });
 async function write(text: string) {
   await fill(box(), text);
 }
@@ -117,9 +117,9 @@ describe('writing a message', () => {
     serveChats([aChat('a', 'Rail'), aChat('b', 'Docs')]);
     await page();
     await write('for Rail');
-    await press('Docs');
+    await press(/^Docs/);
     expect(textIn(box())).toBe('');
-    await press('Rail');
+    await press(/^Rail/);
     expect(textIn(box())).toBe('for Rail');
   });
 
@@ -132,7 +132,7 @@ describe('writing a message', () => {
     expect(listed('Files to attach')).toEqual([]);
     const [there] = document.querySelectorAll('[aria-label="Attachments"] a');
     expect(there.getAttribute('href')).toBe(`/api/o/local/w/one/agent/sessions/${server.posted()[0].thread}/files/f1.txt`);
-    expect(document.querySelector('.title__name')!.textContent).toBe('wanted.png');
+    expect(openName()).toBe('wanted.png');
     // The next one waits, and comes back into the field with its file.
     await write('and this');
     await drop(box(), { files: [aFile('more.txt')] });
@@ -190,11 +190,10 @@ describe('writing a message', () => {
     expect(textIn(box())).toBe('make `Release plan.html` ');
   });
 
-  it('offers the same from a menu, for who does not know the signs', async () => {
+  it('offers the same from its buttons, for who does not know the signs', async () => {
     serveChats([aChat('a')]);
     await page();
     await write('look at');
-    await press('Insert');
     await press('Mention');
     await key(box(), 'Tab');
     expect(textIn(box())).toBe('look at @app/rail.go ');
@@ -319,7 +318,7 @@ describe('writing a message', () => {
     await attach('X');
     expect(await offered()).toEqual(['/summarize']);
     expect(server.calls.filter((c) => c.call === 'GET /agent/commands').at(-1)!.query).toEqual({ spec: 'specs/x.md' });
-    await press('Prompt of Export');
+    await press(/^Prompt of Export/);
     expect(await offered()).toEqual(['/explain']);
   });
 
@@ -556,7 +555,7 @@ describe('messages that wait', () => {
     await press('New chat');
     await write('second');
     await press('Send');
-    expect(document.querySelector('.title__name')!.textContent).toBe('second');
+    expect(openName()).toBe('second');
     expect(waits()).toContain('Waiting for “Rail” to finish.');
     expect(() => control('Stop')).toThrow();
     await press('Edit message');
@@ -606,11 +605,10 @@ describe('messages that wait', () => {
   });
 });
 
-describe('the page', () => {
-  it('has the name of the chat as its heading, and keeps a name that was not saved', async () => {
+describe('the list of the chats', () => {
+  it('keeps a name that was not saved', async () => {
     serveChats([aChat('a', 'Rail')], { 'PATCH /agent/sessions/a': (b: { name?: string }) => (b.name ? new Refusal(500, 'The disk is full.') : aChat('a', 'Rail')) });
     await page();
-    expect(document.querySelector('.title__name')!.textContent).toBe('Rail');
     await press('More for “Rail”');
     await press('Rename');
     await fill(field('Chat name'), 'Trains');
@@ -635,11 +633,12 @@ describe('the page', () => {
   it('archives without a question, restores, and says when the list could not be loaded', async () => {
     const server = serveChats([aChat('a', 'Rail'), aChat('b', 'Docs')]);
     await page();
-    await press('Archive “Docs”');
+    await press('More for “Docs”');
+    await press('Archive');
     expect(server.state.chats.find((c) => c.id === 'b')!.archived).toBe(true);
     await press(/^Archived/);
     await press('Restore “Docs”');
-    expect(document.querySelector('.title__name')!.textContent).toBe('Docs');
+    expect(openName()).toBe('Docs');
   });
 
   it('says that the chats could not be loaded', async () => {
@@ -745,7 +744,7 @@ describe('the field on a phone', () => {
   it.each([['a new chat', []], ['a chat', [aChat('a')]]])('is at the foot in %s', async (_, chats) => {
     windowIs(390);
     const server = serveChats(chats);
-    await show(withFoot(ChatPage), { pinia, at: '/chat?view=chat' });
+    await show(withFoot(ChatsPage), { pinia, at: '/projects/first' });
     expect(fieldAtFoot()).toBe(box());
     await write('Hello');
     await press('Send');
@@ -755,7 +754,7 @@ describe('the field on a phone', () => {
   it('keeps the model out of the way until somebody writes', async () => {
     windowIs(390);
     serveChats([aChat('a')]);
-    await show(withFoot(ChatPage), { pinia, at: '/chat?view=chat' });
+    await show(withFoot(ChatsPage), { pinia, at: '/projects/first' });
     expect(() => control(/^Model/)).toThrow();
     box().focus();
     box().dispatchEvent(new FocusEvent('focusin', { bubbles: true }));
@@ -767,7 +766,7 @@ describe('the field on a phone', () => {
   it('keeps the model under the finger in Safari, where a press takes the focus from the text', async () => {
     windowIs(390);
     serveChats([aChat('a')]);
-    await show(withFoot(ChatPage), { pinia, at: '/chat?view=chat' });
+    await show(withFoot(ChatsPage), { pinia, at: '/projects/first' });
     box().focus();
     box().dispatchEvent(new FocusEvent('focusin', { bubbles: true }));
     await settle();

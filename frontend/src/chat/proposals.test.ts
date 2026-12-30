@@ -1,12 +1,12 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { aChat, message, said, serveChats } from '../../tests/chat';
+import { ChatsPage } from '../../tests/chatsPage';
 import { settingsWith } from '../../tests/models';
 import { control, field, fill, press, Refusal, settle, show, stores, type Answers } from '../../tests/page';
 import type { Task } from '../api/types';
 import { useConfigStore } from '../stores/config';
 import { useTaskStore } from '../stores/tasks';
 import { useToastStore } from '../ui/toast';
-import ChatPage from './ChatPage.vue';
 import { partsOf } from './proposals';
 
 const block = (title: string, text: string, fence = '````') => `${fence}task ${title}\n${text}\n${fence}`;
@@ -59,7 +59,7 @@ describe('a proposed task', () => {
   async function open<Call extends string>(answers?: Answers<Call>) {
     const server = serveChats([aChat('a')], answers);
     server.state.messages.a = [message('user', 'Look'), message('assistant', answer)];
-    const page = await show(ChatPage, { pinia, at: '/chat' });
+    const page = await show(ChatsPage, { pinia, at: '/projects/first' });
     return { server, page };
   }
 
@@ -132,7 +132,7 @@ describe('a proposed task', () => {
   it('comes after a place that opens in the editor', async () => {
     const server = serveChats([aChat('a')]);
     server.state.messages.a = [message('user', 'Look'), message('assistant', 'It is in `lib/spec.go:12`, not in `make test`.')];
-    const { router } = await show(ChatPage, { pinia, at: '/chat' });
+    const { router } = await show(ChatsPage, { pinia, at: '/projects/first' });
     await press('lib/spec.go:12');
     expect(router.currentRoute.value.path).toBe('/files');
     expect(router.currentRoute.value.query).toEqual({ file: '/srv/app/lib/spec.go', line: '12' });

@@ -16,7 +16,7 @@ interface Outgoing extends Begun { fresh: boolean }
 
 export const useChatWindowStore = defineStore('chatWindow', () => {
   const open = ref(getStored(KEY) === 'true');
-  // Messages other screens want sent; the window takes them.
+  // Messages other screens want sent; whoever shows the chat takes them, see outgoing.ts.
   const outbox = ref<Outgoing[]>([]);
   const begun = ref<Begun | null>(null);
   /** The person has just opened it. The window shows the chat about what is on the page then. */
@@ -35,19 +35,21 @@ export const useChatWindowStore = defineStore('chatWindow', () => {
     opened.value = !open.value;
     show(!open.value);
   }
+  /** Shows the chat where it is: on a page that has it there is no window to open. */
+  function reveal() { if (!pageHasChat.value) show(); }
   function say(text: string) {
     outbox.value.push({ text, fresh: false });
-    show();
+    reveal();
   }
   /** Sends the first message of a new chat. */
   function ask(message: Begun) {
     outbox.value.push({ ...message, fresh: true });
-    show();
+    reveal();
   }
   /** Opens a new chat with this in its field. Nothing is sent before the person does. */
   function begin(message: Begun) {
     begun.value = message;
-    show();
+    reveal();
   }
 
   return { open, outbox, begun, opened, pageHasChat, show, toggle, say, ask, begin };

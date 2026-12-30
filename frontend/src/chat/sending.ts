@@ -186,11 +186,12 @@ export function useSending({ talks, chats, ask, create, isShown, tick }: Around)
    */
   async function send(key: string, message: Message): Promise<string> {
     let id = key;
+    let name = talks.nameIn(key);
     try {
-      if (isNew(key)) id = await create(key, message);
+      if (isNew(key)) id = name = await create(key, message);
       await post(id, message);
     } catch (e) {
-      giveBack(id, message);
+      giveBack(name, message);
       throw e;
     }
     return id;

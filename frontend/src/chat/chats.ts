@@ -30,7 +30,7 @@ export const useChatStore = defineStore('chats', () => {
   const tasks = useTaskStore();
   const toasts = useToastStore();
   const projects = useProjectsStore();
-  const talks = useTalks(() => workspace.id, (key) => find(key)?.updated ?? '');
+  const talks = useTalks(() => workspace.id, () => projects.forNew, (key) => find(key)?.updated ?? '');
   const { talk, kept, keep } = talks;
 
   // --- The list -------------------------------------------------------------
@@ -66,7 +66,7 @@ export const useChatStore = defineStore('chats', () => {
 
   // --- Which chat is on screen --------------------------------------------------
 
-  /** The one of the Chat page and of the window. */
+  /** The one of the page of its project and of the window. */
   const open = ref(NEW);
 
   const onScreen = reactive(new Map<symbol, string>());
@@ -107,6 +107,7 @@ export const useChatStore = defineStore('chats', () => {
   /** The new chat whose first message was just sent, until the server has made it. */
   let making = '';
   async function create(key: string, message: Message): Promise<string> {
+    const name = talks.nameIn(key);
     const id = taskOfNew(key);
     const task = id && tasks.find(id);
     making = key;
@@ -116,10 +117,10 @@ export const useChatStore = defineStore('chats', () => {
     put(chat);
     talks.title(chat.id, message);
     // What was typed while the chat was made goes with it.
-    const { text, files, writtenFor } = kept(key);
+    const { text, files, writtenFor } = kept(name);
     keep(chat.id, { text, files, writtenFor, spec: message.spec });
-    keep(key, { text: '', files: [] });
-    if (open.value === key) choose(chat.id);
+    keep(name, { text: '', files: [] });
+    if (open.value === key && talks.nameIn(key) === name) choose(chat.id);
     return chat.id;
   }
 
