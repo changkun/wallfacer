@@ -187,6 +187,61 @@ func TestTheClosestToTheBranchComesFirst(t *testing.T) {
 	}
 }
 
+// What a pull request waits for decides whether it waits for this person: what others or the
+// host do next is not their turn.
+func TestAPullRequestWaitsForThePersonWhenTheirStepIsNext(t *testing.T) {
+	ready := func(p *github.Pull) { p.Ready = true }
+	behind := func(p *github.Pull) { p.Behind = true }
+	for name, c := range map[string]struct {
+		pull           func(*github.Pull)
+		byTask, byBody bool // whether that of a task waits, and that of somebody else
+	}{
+		"nothing is missing":          {ready, true, false},
+		"this person is to review it": {func(p *github.Pull) { p.WaitsForMe = true }, true, true},
+		"its checks run":              {func(p *github.Pull) { p.Checks.Running = 1 }, false, false},
+		"its checks failed": {func(p *github.Pull) {
+			p.ID, p.Head, p.Checks = "p", "h1", github.Checks{State: github.CheckFailed, Failed: 1}
+		}, true, false},
+		"somebody else is to review it":   {func(p *github.Pull) { p.Review = github.ReviewNeeded }, false, false},
+		"it is a draft":                   {func(p *github.Pull) { p.Ready, p.Draft = true, true }, false, false},
+		"it is in the queue":              {func(p *github.Pull) { p.Ready, p.Queue = true, &github.Place{Position: 1} }, false, false},
+		"it is behind":                    {behind, true, false},
+		"it is behind, and checks run":    {func(p *github.Pull) { behind(p); p.Checks.Running = 1 }, false, false},
+		"it is behind, without a review":  {func(p *github.Pull) { behind(p); p.Review = github.ReviewNeeded }, false, false},
+		"it is behind, and is a draft":    {func(p *github.Pull) { behind(p); p.Draft = true }, false, false},
+		"it is behind, and in the queue":  {func(p *github.Pull) { behind(p); p.Queue = &github.Place{Position: 1} }, false, false},
+		"GitHub merges it when it can be": {func(p *github.Pull) { p.Auto = true }, false, false},
+	} {
+		t.Run(name, func(t *testing.T) {
+			p := github.Pull{ID: "p", Number: 7, State: github.PullOpen, Branch: "b"}
+			c.pull(&p)
+			source := shipping.Source{Folder: "/api", Name: "api", OnHost: true, Known: shipping.Known{At: time.Now(), State: github.State{Pulls: []github.Pull{p}}}}
+			page := shipping.Build([]shipping.Source{source}, []shipping.Work{{Task: task("a task"), Folder: "/api", PullID: "p", Waits: true}})
+			if len(page.Coming) != 1 || page.Coming[0].Waits != c.byTask {
+				t.Errorf("that of a task: %+v, want it to wait: %t", page.Coming, c.byTask)
+			}
+			page = shipping.Build([]shipping.Source{source}, nil)
+			if len(page.Others) != 1 || page.Others[0].Waits != c.byBody {
+				t.Errorf("that of somebody else: %+v, want it to wait: %t", page.Others, c.byBody)
+			}
+		})
+	}
+}
+
+func TestAFailureWaitsUntilAnAgentRepairsIt(t *testing.T) {
+	source := shipping.Source{
+		OnHost: true, History: release.History{Waiting: commits("b a"), WaitingTotal: 2},
+		Known: shipping.Known{At: time.Now(), State: github.State{Commits: branch("b:failed a:passed")}},
+	}
+	if f := one(t, source).Failure; f == nil || !f.Waits {
+		t.Errorf("nobody repairs it: %+v", f)
+	}
+	failure, _ := shipping.Failing(source.Known.State.Commits)
+	if f := one(t, source, shipping.Work{Task: task("Repair"), Told: []string{shipping.NewsOfFailure(failure)}}).Failure; f == nil || f.Repair == nil || f.Waits {
+		t.Errorf("an agent repairs it: %+v", f)
+	}
+}
+
 func TestTheReasonWhyAHostSaysNothing(t *testing.T) {
 	for _, c := range []struct {
 		err    error
@@ -210,6 +265,26 @@ func TestTheReasonWhyAHostSaysNothing(t *testing.T) {
 func TestARepositoryThatGitCannotReadSaysSo(t *testing.T) {
 	if r := one(t, shipping.Source{OnHost: true, Unread: true}); r.Problem != shipping.ProblemNotRead {
 		t.Errorf("%+v", r)
+	}
+}
+
+func TestAReleaseIsLiveWhereADeploymentRunsItsCommit(t *testing.T) {
+	r := one(t, shipping.Source{
+		History: release.History{Releases: []release.Release{{Tag: "v3", Commit: "c"}, {Tag: "v2", Commit: "b"}, {Tag: "v1", Commit: "a"}}},
+		Known: shipping.Known{State: github.State{Deployments: []github.Deployment{
+			{Environment: "staging", Commit: "c", Failed: true},
+			{Environment: "production", Commit: "b", Active: true},
+			{Environment: "production", Commit: "a", Active: true},
+		}}},
+	})
+	var live []string
+	for _, out := range r.Releases {
+		if out.Live {
+			live = append(live, out.Tag)
+		}
+	}
+	if fmt.Sprint(live) != "[v2]" {
+		t.Errorf("%v are live, want v2 alone", live)
 	}
 }
 

@@ -5,6 +5,7 @@ package notes
 
 import (
 	"cmp"
+	"encoding/json/v2"
 	"fmt"
 	"path/filepath"
 	"slices"
@@ -13,6 +14,7 @@ import (
 
 	"latere.ai/x/wallfacer/internal/logger"
 	"latere.ai/x/wallfacer/internal/pkg/headline"
+	"latere.ai/x/wallfacer/internal/pkg/jsonopt"
 	"latere.ai/x/wallfacer/internal/pkg/wholefile"
 	"latere.ai/x/wallfacer/internal/pkg/wordplace"
 )
@@ -73,6 +75,29 @@ func (f Folder) List(query string) ([]Entry, error) {
 		if f.matches(n, words) {
 			entries = append(entries, entryOf(n))
 		}
+	}
+	return entries, nil
+}
+
+// Undecided returns the notes with proposals that nobody has decided about, the latest first. It
+// writes nothing and reads little of the others, so it can be called at any time.
+func (f Folder) Undecided() ([]Entry, error) {
+	changing.Lock()
+	defer changing.Unlock()
+	notes, err := f.having(func(id string) bool {
+		var kept struct {
+			Proposals []Proposal `json:"proposals"`
+		}
+		data, err := f.load(id, recordFile)
+		// One that cannot be read has none, as in the list.
+		return err == nil && data != "" && json.Unmarshal([]byte(data), &kept, jsonopt.Read) == nil && slices.ContainsFunc(kept.Proposals, Proposal.Open)
+	})
+	if err != nil {
+		return nil, err
+	}
+	entries := make([]Entry, 0, len(notes))
+	for _, n := range notes {
+		entries = append(entries, entryOf(n))
 	}
 	return entries, nil
 }

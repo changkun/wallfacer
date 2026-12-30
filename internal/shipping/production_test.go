@@ -203,10 +203,14 @@ func TestWhatBecomesOfARepair(t *testing.T) {
 		if len(p.Errors) == 0 {
 			return "nothing"
 		}
-		if r := only(t, p).Repair; r != nil {
-			return string(r.Stage) + r.Tag
+		note, said := only(t, p), ""
+		if r := note.Repair; r != nil {
+			said = string(r.Stage) + r.Tag
 		}
-		return "waits"
+		if note.Waits {
+			said += " waits"
+		}
+		return strings.TrimSpace(said)
 	}
 	want := func(when, want, got string) {
 		t.Helper()
@@ -236,7 +240,7 @@ func TestWhatBecomesOfARepair(t *testing.T) {
 	want("a week and a day later", "nothing", stage(released.Add(8*24*time.Hour), e))
 	want("a week and a day later, without it", "nothing", stage(released.Add(8*24*time.Hour)))
 	e.Last = released.Add(2 * time.Hour)
-	want("it happens again", "backv0.8.1", stage(released.Add(3*time.Hour), e))
+	want("it happens again", "backv0.8.1 waits", stage(released.Add(3*time.Hour), e))
 	s.work = append(s.work, shipping.Work{Task: task("Third repair"), Made: s.now.Add(3 * time.Hour), Open: true, About: about("e")})
 	want("another task is made", "in_work", stage(released.Add(4*time.Hour), e))
 	slices.Reverse(s.work)
@@ -262,7 +266,7 @@ func TestWhatNeedsARepairComesFirst(t *testing.T) {
 	if got := ids(p.Errors); !slices.Equal(got, []string{"last", "first", "in work"}) {
 		t.Errorf("errors: %q", got)
 	}
-	if got := ids(p.Older); !slices.Equal(got, []string{"old", "aside"}) || !p.Older[1].Aside {
+	if got := ids(p.Older); !slices.Equal(got, []string{"old", "aside"}) || !p.Older[1].Aside || p.Older[0].Waits || p.Older[1].Waits {
 		t.Errorf("older: %q", got)
 	}
 

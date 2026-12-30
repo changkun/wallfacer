@@ -43,11 +43,12 @@ type States struct {
 
 	mu     sync.Mutex
 	places map[Place]*place
+	read   map[string]Source // by folder, as it was read last
 }
 
 // NewStates returns States without an answer yet.
 func NewStates(host Host) *States {
-	return &States{host: host, places: map[Place]*place{}}
+	return &States{host: host, places: map[Place]*place{}, read: map[string]Source{}}
 }
 
 type place struct {

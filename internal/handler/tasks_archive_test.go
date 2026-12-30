@@ -131,6 +131,19 @@ func TestArchivedTasks_OfAProject(t *testing.T) {
 	}
 }
 
+func TestArchivedTasks_OfAStatus(t *testing.T) {
+	t.Parallel()
+	a := newAPI(t)
+	ids := a.seedArchived(t, "clean up", "export", "draw")
+	must(t, a.s.ForceUpdateTaskStatus(t.Context(), ids[0], store.TaskStatusDone))
+	must(t, a.s.ForceUpdateTaskStatus(t.Context(), ids[1], store.TaskStatusCancelled))
+	for query, want := range map[string]int{"": 3, "?status=done": 1, "?status=done&limit=1&project=first": 1, "?status=failed": 0} {
+		if got := a.archive(t, query).Total; got != want {
+			t.Errorf("%q has %d tasks, want %d", query, got, want)
+		}
+	}
+}
+
 func TestTaskList_QueryRefusals(t *testing.T) {
 	t.Parallel()
 	a := newAPI(t)

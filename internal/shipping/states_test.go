@@ -166,3 +166,26 @@ func TestTheAnswerIsForAllWhenTheFirstPageCloses(t *testing.T) {
 		first.Wait()
 	})
 }
+
+// Whoever wants to know what waits does not ask for it: neither git nor the host.
+func TestTheLastAnswerIsKept(t *testing.T) {
+	repo := testrepo.New(t, "a.txt", "a")
+	h := &host{}
+	states := shipping.NewStates(h)
+	if s, ok := states.Last(repo); ok {
+		t.Errorf("before anybody has asked: %+v", s)
+	}
+	read, err := states.Read(t.Context(), repo, &shipping.Remote{Repo: main.Repo}, nil, time.Minute)
+	if err != nil {
+		t.Fatal(err)
+	}
+	gone, end := context.WithCancel(t.Context())
+	end()
+	if _, err := states.Read(gone, repo, nil, nil, 0); err == nil {
+		t.Error("a page that is closed reads it")
+	}
+	last, ok := states.Last(repo)
+	if !ok || !last.Known.At.Equal(read.Known.At) || last.Sent != read.Sent || h.asked.Load() != 1 {
+		t.Errorf("last = %+v, want %+v; the host was asked %d times", last, read, h.asked.Load())
+	}
+}

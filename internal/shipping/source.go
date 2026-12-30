@@ -41,6 +41,25 @@ type Remote struct {
 // A host can be ahead of git here, for example after somebody else has pushed.
 // The commits are fetched then, so that what the host says about them can be shown.
 func (s *States) Read(ctx context.Context, folder string, remote *Remote, pulls []string, age time.Duration) (Source, error) {
+	source, err := s.readNow(ctx, folder, remote, pulls, age)
+	if err == nil {
+		s.mu.Lock()
+		defer s.mu.Unlock()
+		s.read[folder] = source
+	}
+	return source, err
+}
+
+// Last returns what Read has returned for folder last, and asks neither git nor the host. ok is
+// false when it was never read.
+func (s *States) Last(folder string) (source Source, ok bool) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	source, ok = s.read[folder]
+	return source, ok
+}
+
+func (s *States) readNow(ctx context.Context, folder string, remote *Remote, pulls []string, age time.Duration) (Source, error) {
 	source := Source{Folder: folder, Branch: BranchOf(ctx, folder)}
 	if err := source.readGit(ctx); err != nil {
 		return source, err

@@ -39,7 +39,7 @@ type taskPage struct {
 }
 
 // ListArchivedTasks answers GET …/tasks/archived. q is read as in
-// SearchTasks, and project names one as an address does.
+// SearchTasks, project names one as an address does, and status is that of the tasks.
 func (b *Board) ListArchivedTasks(w http.ResponseWriter, r *http.Request) {
 	s, query := b.store, r.URL.Query()
 	limit := defaultArchivePage
@@ -56,7 +56,7 @@ func (b *Board) ListArchivedTasks(w http.ResponseWriter, r *http.Request) {
 		of = new(projectInURL(query.Get("project")))
 	}
 	page, err := s.ArchivedTasks(r.Context(), store.ArchiveQuery{
-		Principal: principalFromRequest(r), Project: of, Text: query.Get("q"), Before: query.Get("before"), Limit: limit,
+		Principal: principalFromRequest(r), Project: of, Status: store.TaskStatus(query.Get("status")), Text: query.Get("q"), Before: query.Get("before"), Limit: limit,
 	})
 	if err != nil {
 		failWith(w, r, failTaskListQuery, err, map[string]any{"field": "before"})

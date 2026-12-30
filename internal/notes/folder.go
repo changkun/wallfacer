@@ -258,13 +258,19 @@ func (f Folder) change(id string, fn func(*Note) error) (Note, error) {
 }
 
 // all reads every note, the latest first. What cannot be read is left out and logged.
-func (f Folder) all() ([]Note, error) {
+func (f Folder) all() ([]Note, error) { return f.having(func(string) bool { return true }) }
+
+// having is all for the notes whose ID is wanted.
+func (f Folder) having(wanted func(id string) bool) ([]Note, error) {
 	entries, err := folderlist.Read(f.dir)
 	if err != nil {
 		return nil, fmt.Errorf("list the notes: %w", err)
 	}
 	notes := []Note{}
 	for _, e := range entries {
+		if !wanted(e.Name()) {
+			continue
+		}
 		n, err := f.read(e.Name())
 		switch {
 		case errors.Is(err, ErrNotFound):

@@ -67,6 +67,9 @@ type ErrorNote struct {
 	Likely bool       `json:"likely"`
 	Repair *Repair    `json:"repair"` // null when no task is for it
 	Aside  bool       `json:"aside"`
+	// Waits is true for a new one that no task repairs, and for one that came back after its
+	// repair, unless the person has put it aside.
+	Waits bool `json:"waits"`
 }
 
 // Since is a release: a version, or the work that landed where each landing is one.
@@ -222,6 +225,11 @@ func noteOf(of production.Source, f production.Found, repositories []repositoryN
 	}
 	if r, ok := repairs[aboutKey{of.ID, f.ID}]; ok {
 		note.Repair = r.after(f.Last, now)
+	}
+	if note.Repair == nil {
+		note.Waits = f.New && !note.Aside
+	} else {
+		note.Waits = note.Repair.Stage == RepairBack && !note.Aside
 	}
 	return note
 }
@@ -408,15 +416,4 @@ func gone(s production.State, repairs map[aboutKey]*repair, now time.Time) []Err
 		}
 	}
 	return notes
-}
-
-// Unanswered returns the new errors that wait for the person: no task is for them, and they
-// were not put aside.
-func Unanswered(states []production.State, tasks []store.Task) []production.News {
-	news := production.NewIn(states)
-	return slices.DeleteFunc(news, func(n production.News) bool {
-		return slices.ContainsFunc(tasks, func(t store.Task) bool {
-			return t.About != nil && t.About.Kind == store.AboutError && t.About.Source == n.Source.ID && t.About.ID == n.ID && t.Status != store.TaskStatusCancelled
-		})
-	})
 }

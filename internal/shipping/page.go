@@ -37,6 +37,8 @@ type Page struct {
 type TaskName struct {
 	ID    uuid.UUID `json:"id"`
 	Title string    `json:"title"`
+	// Project is the one it belongs to, and is empty for the first.
+	Project string `json:"project,omitempty"`
 }
 
 // Coming is one piece of work on its way to a branch.
@@ -51,6 +53,8 @@ type Coming struct {
 	Step  store.LandingStep `json:"step,omitempty"`
 	// Pull is the pull request, or null.
 	Pull *Pull `json:"pull"`
+	// Waits is true when it goes no further without the person who asks.
+	Waits bool `json:"waits"`
 }
 
 // Pull is a pull request as the console shows it.
@@ -123,7 +127,8 @@ type Repository struct {
 	Command string `json:"command"`
 	// Releasing is true while a release is being made.
 	Releasing bool `json:"releasing"`
-	// FailedRelease is the last one that was to be made without a person and was not, or null.
+	// FailedRelease is the last one that was to be made without a person and was not, or null. As
+	// long as it is there, it waits for the person.
 	FailedRelease *FailedRelease `json:"failed_release"`
 	// ByOwners is set when a rule leaves releases to the owners of the organization and the
 	// person is none.
@@ -189,6 +194,7 @@ type FailureNote struct {
 	Others bool       `json:"others"`
 	// Repair is the task whose agent was told to repair it, or null.
 	Repair *TaskName `json:"repair"`
+	Waits  bool      `json:"waits"` // for the person, because no agent repairs it
 }
 
 // Change is what came onto the branch as one thing. Its title is that of its task, where one
@@ -214,6 +220,8 @@ type Released struct {
 	Kinds   []release.KindCount `json:"kinds"`
 	// Automatic is true when it was made without a person.
 	Automatic bool `json:"automatic,omitzero"`
+	// Live is true when a deployment that runs now is of its commit.
+	Live bool `json:"live,omitzero"`
 }
 
 // FailedRelease is a release that was not made, with the reason in a sentence.
@@ -335,7 +343,9 @@ func repository(s Source, work []Work) Repository {
 	r.Failure = failureNote(s, work)
 	r.Releasable, r.FailedRelease = releasable(s, r.Waiting), s.failedRelease()
 	for _, rel := range s.History.Releases {
-		r.Releases = append(r.Releases, released(rel, work, s.Automatic))
+		out := released(rel, work, s.Automatic)
+		out.Live = slices.ContainsFunc(r.Deployed, func(d Deployed) bool { return d.State == github.CheckPassed && d.Commit == rel.Commit })
+		r.Releases = append(r.Releases, out)
 	}
 	if page := s.Known.State.Release; page != nil && len(r.Releases) > 0 {
 		r.Releases[0].URL = page.URL
@@ -453,6 +463,7 @@ func failureNote(s Source, work []Work) *FailureNote {
 	}
 	all := s.commits()
 	note := &FailureNote{Commit: failure.First, Tasks: []TaskName{}, Repair: s.repairOf(failure, work)}
+	note.Waits = note.Repair == nil
 	// A commit belongs to the change that it is in or below.
 	for i, c := range all {
 		if c.Hash == failure.First {
@@ -517,6 +528,7 @@ func (p *Page) coming(s Source, work []Work) {
 		if pull, open := s.openPullOf(w); open {
 			inTask[pull.ID] = true
 			c.Pull = s.pullOf(w, pull)
+			c.Waits = c.Pull.waitsForMerge() || c.Pull.WaitsForMe
 		}
 		if c.Place > 0 || c.Pull != nil {
 			p.Coming = append(p.Coming, c)
@@ -532,7 +544,8 @@ func (p *Page) coming(s Source, work []Work) {
 			shown := s.pull(pull)
 			// Its reviews are only known when it was asked for.
 			shown.Continue = !pull.Fork && (len(NewsOf(pull, nil)) > 0 || len(pull.AskedBy) > 0)
-			p.Others = append(p.Others, Coming{Repository: s.Name, Pull: shown})
+			// Its author sees to the rest.
+			p.Others = append(p.Others, Coming{Repository: s.Name, Pull: shown, Waits: shown.WaitsForMe})
 		}
 	}
 	p.OthersTotal += max(s.Known.State.PullsTotal-mine, 0)
@@ -559,6 +572,22 @@ func (s Source) pull(p github.Pull) *Pull {
 		Review: p.Review, AskedBy: append([]string{}, p.AskedBy...), WaitsForMe: p.WaitsForMe, Conflict: p.Conflict, Behind: p.Behind, Ready: p.Ready, Auto: p.Auto, Queue: p.Queue,
 		Merge: s.Known.State.Rules.WayToMerge(p), Reviews: len(p.Reviews),
 	}
+}
+
+// waitsForMerge reports whether the pull request of a task goes no further before the person
+// tells its agent something, merges it, or brings it up to date. An update can take approvals
+// back, so it is only the next step when nothing else is missing.
+func (p *Pull) waitsForMerge() bool {
+	wrong := p.Checks.Failed > 0 || p.Review == github.ReviewChanges
+	switch {
+	case p.Tell:
+		return true
+	case p.Merge == github.MergeNow:
+		return !wrong
+	case p.Update:
+		return !wrong && p.Queue == nil && !p.Conflict && !p.Draft && p.Checks.Running == 0 && p.Review != github.ReviewNeeded
+	}
+	return false
 }
 
 // distance orders the work by how close it is to the branch: in the merge queue
