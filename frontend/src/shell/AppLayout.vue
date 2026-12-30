@@ -130,8 +130,8 @@ useShortcuts({
 </template>
 
 <style scoped>
-/* The rail and the page have two grounds, which alone tell them apart: no frame stands
-   around the page. */
+/* The page is a sheet with round corners that lies on the ground of the rail, with a little of
+   that ground around it. A phone has no room for that. */
 .app-shell {
   display: flex;
   height: 100dvh;
@@ -148,7 +148,10 @@ useShortcuts({
   flex-direction: column;
   flex: 1;
   min-width: 0;
+  margin: 8px 8px 8px 0;
+  border-radius: var(--r-xl);
   background: var(--bg);
+  box-shadow: 0 0 0 1px var(--rule);
   /* The page scrolls inside its own column. What reaches out of it,
      such as the blur of a bar, is no reason to move it. */
   overflow: clip;
@@ -168,6 +171,9 @@ useShortcuts({
 @media (max-width: 860px) {
   .app-main {
     z-index: 0;
+    margin: 0;
+    border-radius: 0;
+    box-shadow: none;
   }
 }
 </style>

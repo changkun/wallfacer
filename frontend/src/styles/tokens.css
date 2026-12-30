@@ -83,7 +83,7 @@
   --touch: 0px; /* the least height of what a finger presses, on a phone */
 
   /* Chrome geometry */
-  --rail-w: 252px;
+  --rail-w: 220px;
   --rail-w-fold: 56px;
   --h-topbar: 52px;
   /* The bar at the foot of a phone, and what is between it and the edge: the mark of the
