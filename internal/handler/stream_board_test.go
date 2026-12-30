@@ -20,6 +20,7 @@ import (
 
 	"github.com/google/uuid"
 
+	"latere.ai/x/wallfacer/internal/atwork"
 	"latere.ai/x/wallfacer/internal/auth"
 	"latere.ai/x/wallfacer/internal/linear/lineartest"
 	"latere.ai/x/wallfacer/internal/pkg/jsonopt"
@@ -51,6 +52,7 @@ type boardClient struct {
 	counts chan string     // what the events said that count the tasks of all workspaces
 	// previews is what the events said of the previews.
 	previews chan string
+	agents   chan string
 	wrong    chan string // and of production
 	team     chan string // and of the board of the team
 	rules    chan string // and of the rules of the organization
@@ -87,7 +89,7 @@ func (a *api) connect(t *testing.T, query, lastEventID string) *boardClient {
 		a.mux.ServeHTTP(streamedResponse{http.Header{}, sent}, req)
 		_ = sent.Close()
 	}()
-	c := &boardClient{events: make(chan boardEvent, 1024), parts: make(chan boardEvent, 1024), counts: make(chan string, 1024), previews: make(chan string, 1024), wrong: make(chan string, 1024), team: make(chan string, 1024), rules: make(chan string, 1024), projects: make(chan string, 1024), workspace: make(chan string, 1024)}
+	c := &boardClient{events: make(chan boardEvent, 1024), parts: make(chan boardEvent, 1024), counts: make(chan string, 1024), previews: make(chan string, 1024), agents: make(chan string, 1024), wrong: make(chan string, 1024), team: make(chan string, 1024), rules: make(chan string, 1024), projects: make(chan string, 1024), workspace: make(chan string, 1024)}
 	go func() {
 		defer close(c.events)
 		var event boardEvent
@@ -110,6 +112,8 @@ func (a *api) connect(t *testing.T, query, lastEventID string) *boardClient {
 					c.counts <- event.data
 				case "previews":
 					c.previews <- event.data
+				case "agents":
+					c.agents <- event.data
 				case "production":
 					c.wrong <- event.data
 				case "team":
@@ -426,5 +430,45 @@ func TestTaskStream_AnotherFolder(t *testing.T) {
 	a.rename(t, id, "still here")
 	if got := c.next(t, "task-updated").tasks(t); !slices.ContainsFunc(got, func(e taskEntry) bool { return e.ID == id }) {
 		t.Errorf("sent %+v, want the changed task", got)
+	}
+}
+
+// TestTaskStream_TellsWhoWorks checks that a console hears of each agent that begins or ends in
+// its workspace, and of none in another one, at a task that the person may not see or in a chat
+// about it.
+func TestTaskStream_TellsWhoWorks(t *testing.T) {
+	t.Parallel()
+	a := newAPI(t)
+	theirs, err := a.s.CreateTaskWithOptions(t.Context(), store.TaskCreateOptions{Prompt: "secret", CreatedBy: "alice"})
+	must(t, err)
+	made := a.do(http.MethodPost, "/agent/sessions", `{"focused_task":"`+theirs.ID.String()+`"}`)
+	wantReply(t, made, http.StatusCreated, theirs.ID.String())
+	about := decode[struct{ ID string }](t, made)
+	a.user = &auth.Identity{Sub: "bob"}
+	c := a.connect(t, "", "")
+	next := func() string {
+		t.Helper()
+		select {
+		case data := <-c.agents:
+			return data
+		case <-time.After(waitLimit):
+			t.Fatal("the stream told of no agent")
+			return ""
+		}
+	}
+	if got := next(); got != "[]" {
+		t.Errorf("at first there is %s", got)
+	}
+	a.r.AtWork().Begin(atwork.Piece{Kind: atwork.Note, ID: "other", Workspace: "another"}, store.SandboxActivityNote)
+	a.r.AtWork().Begin(atwork.Piece{Kind: atwork.Task, ID: theirs.ID.String(), Workspace: a.ws}, store.SandboxActivityTitle)
+	a.r.AtWork().Begin(atwork.Piece{Kind: atwork.Chat, ID: about.ID, Workspace: a.ws}, store.SandboxActivityAgentSession)
+	end := a.r.AtWork().Begin(atwork.Piece{Kind: atwork.Note, ID: "n1", Name: "Monday", Workspace: a.ws}, store.SandboxActivityNote)
+	got := next()
+	if !strings.HasPrefix(got, `[{"kind":"note","id":"n1","name":"Monday","activity":"note","started_at":"`) || strings.Count(got, `"kind"`) != 1 {
+		t.Errorf("while an agent writes there is %s", got)
+	}
+	end()
+	if got := next(); got != "[]" {
+		t.Errorf("afterwards there is %s", got)
 	}
 }

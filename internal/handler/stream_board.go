@@ -11,8 +11,10 @@ import (
 	"strconv"
 	"strings"
 
+	"github.com/google/uuid"
 	"latere.ai/x/pkg/pubsub"
 
+	"latere.ai/x/wallfacer/internal/atwork"
 	"latere.ai/x/wallfacer/internal/logger"
 	"latere.ai/x/wallfacer/internal/pkg/jsonopt"
 	"latere.ai/x/wallfacer/internal/pkg/sse"
@@ -51,6 +53,7 @@ type boardStream struct {
 	sent   int64             // number of the last change the client knows
 	counts []taskCounts      // what it knows of all workspaces
 	apps   []preview.State   // what it knows of the previews
+	agents []atwork.Agent    // and of the agents that work
 	wrong  *int              // how many errors in production it knows of
 	desk   *desk.Desk        // whose board of a team it knows, or nil
 	heard  int64             // the last change of that
@@ -200,4 +203,31 @@ func (h *Handler) taskCounts(viewer *store.Principal) []taskCounts {
 	}
 	slices.SortFunc(counts, func(a, b taskCounts) int { return strings.Compare(a.Workspace, b.Workspace) })
 	return counts
+}
+
+// sendAgents sends the agents that work in the workspace unless the client knows them. Those
+// that work at something that the viewer may not see are left out.
+func (s *boardStream) sendAgents(ctx context.Context) error {
+	now := slices.DeleteFunc(s.runner.AtWork().In(s.id), func(a atwork.Agent) bool { return s.hides(ctx, a.Piece) })
+	if s.agents != nil && reflect.DeepEqual(s.agents, now) {
+		return nil
+	}
+	s.agents = now
+	return s.out.JSON("agents", now)
+}
+
+func (s *boardStream) hides(ctx context.Context, at atwork.Piece) bool {
+	switch at.Kind {
+	case atwork.Task:
+		id, err := uuid.Parse(at.ID)
+		if err != nil {
+			return true
+		}
+		_, sees := s.store.FindTask(ctx, s.viewer, id)
+		return !sees
+	case atwork.Chat:
+		return s.chatHiddenFrom(ctx, at.ID)
+	default:
+		return false
+	}
 }

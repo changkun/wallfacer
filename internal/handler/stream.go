@@ -24,6 +24,7 @@ import (
 //	counts        how many tasks are at work and waiting in every workspace of
 //	              the viewer, this one included
 //	previews      the previews of the workspace, all of them
+//	agents        the agents that work in the workspace, all of them
 //	production    {"waits"}, how many errors in production wait for the person
 //	team          what is new on the board of a team that the workspace shows, first all
 //	              of it, and null when it shows none any more
@@ -56,6 +57,8 @@ func (b *Board) StreamTasks(w http.ResponseWriter, r *http.Request) {
 	defer forget()
 	previews, unwatch := b.runner.Previews().Watch()
 	defer unwatch()
+	agents, unmind := b.runner.AtWork().Watch()
+	defer unmind()
 	wrong, ignore := b.production.Watch()
 	defer ignore()
 
@@ -70,6 +73,9 @@ func (b *Board) StreamTasks(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if err := s.sendPreviews(r.Context()); err != nil {
+		return
+	}
+	if err := s.sendAgents(r.Context()); err != nil {
 		return
 	}
 	if err := s.sendProduction(r.Context()); err != nil {
@@ -119,6 +125,8 @@ func (b *Board) StreamTasks(w http.ResponseWriter, r *http.Request) {
 			err = s.sendWorkspace(r)
 		case <-previews:
 			err = s.sendPreviews(r.Context())
+		case <-agents:
+			err = s.sendAgents(r.Context())
 		case <-wrong:
 			err = s.sendProduction(r.Context())
 		case <-keepalive.C:
