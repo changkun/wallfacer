@@ -5,8 +5,10 @@ import { useRoute } from 'vue-router';
 import { shutOut } from './api/client';
 import ConnectPage from './shell/ConnectPage.vue';
 import ConsoleFrame from './shell/ConsoleFrame.vue';
+import { usePrefsStore } from './stores/prefs';
 
 const route = useRoute();
+usePrefsStore(); // puts the theme on the page, which has no sidebar on a phone
 </script>
 
 <template>

@@ -45,6 +45,16 @@ it('asks nothing about a workspace while there is none', async () => {
   expect([...new Set(server.calls.map((c) => c.call))].sort()).toEqual(['GET /api/config', 'GET /api/inbox', 'GET /api/organizations', 'GET /api/workspaces']);
 });
 
+// The sidebar has the button for the theme, and a phone and this page have no sidebar.
+it('follows the theme that another tab has chosen, on a page without the sidebar too', async () => {
+  await open('/connect');
+  const elsewhere = (newValue: string) => { localStorage.setItem('wallfacer-theme', newValue); window.dispatchEvent(new StorageEvent('storage', { key: 'wallfacer-theme', newValue })); };
+  for (const theme of ['dark', 'light']) {
+    elsewhere(theme);
+    expect(document.documentElement.dataset.theme).toBe(theme);
+  }
+});
+
 it('lets another device in with the code that the camera has read', async () => {
   const went = vi.spyOn(window.location, 'replace').mockImplementation(() => {});
   const { server, router } = await open('/connect#ABCDEFGH', ['/srv/site'], { 'POST /api/devices/connect': null });
