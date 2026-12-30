@@ -21,7 +21,7 @@ const pull = (number, over) => ({
   number, title: '', url: `${HOST}/pull/${number}`, author: 'mara', draft: false, head: sha('4be1c02d'), checks: checks({ state: 'passed', passed: 6 }), asked_by: [],
   waits_for_me: false, conflict: false, behind: false, ready: false, auto: false, queue: null, reviews: 0, tell: false, update: false, continue: false, ...over,
 });
-const coming = (task, over) => ({ repository: 'tally', task: task ? named(task) : null, place: 0, pull: null, ...over });
+const coming = (task, over) => ({ repository: 'tally', task: task ? named(task) : null, place: 0, pull: null, waits: false, ...over });
 const entry = (over) => ({ task: '', title: '', by: 'Mara Lind', tested: 'by an agent, `make check`', reviewed: '', looked_at: '', except: [], ...over });
 const change = (task, part, minutes, state, over) => ({
   task: task ? named(task) : null, title: TITLE[task] ?? '', commit: sha(part), came_with: sha(part), at: ago(minutes), checks: state, author: 'Mara Lind', commits: 1, pull: 0, kind: '', breaking: false,
@@ -80,15 +80,19 @@ const EARLIER = [
   { tag: 'v0.1.0', at: ago(140 * DAY), tasks: 0, url: '', commits: 57, kinds: kinds(40, 9, 8) },
 ];
 
+/** Two that wait for the person. */
+export const READY = coming(TASK.signOut, { pull: pull(41, { review: 'approved', ready: true, merge: 'now' }), waits: true });
+export const REVIEWED = coming(null, { pull: pull(39, { title: 'Dark colors for the report', author: 'chen', waits_for_me: true }), waits: true });
+
 const page = {
   repositories: [repository],
   coming: [
     coming(TASK.running, { place: 1, step: 'check' }),
-    coming(TASK.signOut, { pull: pull(41, { review: 'approved', ready: true, merge: 'now' }) }),
-    coming(TASK.csv, { pull: pull(42, { checks: checks({ state: 'failed', passed: 3, failed: 1 }), review: 'changes_requested', asked_by: ['bo'], reviews: 1, tell: true }) }),
+    READY,
+    coming(TASK.csv, { pull: pull(42, { checks: checks({ state: 'failed', passed: 3, failed: 1 }), review: 'changes_requested', asked_by: ['bo'], reviews: 1, tell: true }), waits: true }),
   ],
   others: [
-    coming(null, { pull: pull(39, { title: 'Dark colors for the report', author: 'chen', waits_for_me: true }) }),
+    REVIEWED,
     coming(null, { pull: pull(36, { title: 'Update the Go toolchain', author: 'renovate', checks: checks({ state: 'running', passed: 4, running: 2 }) }) }),
   ],
   others_total: 2,
@@ -98,7 +102,7 @@ const failing = {
   ...page,
   repositories: [{
     ...repository, checks: 'failed', ...waits([{ ...waiting[0], checks: 'failed' }, ...waiting.slice(1)]),
-    failure: { commit: sha('9c41d7ea'), subject: 'cli: sign in with a device code', since: ago(17), tasks: [named(TASK.signIn)], others: false, repair: null },
+    failure: { commit: sha('9c41d7ea'), subject: 'cli: sign in with a device code', since: ago(17), tasks: [named(TASK.signIn)], others: false, repair: null, waits: true },
   }],
 };
 

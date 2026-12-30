@@ -5,12 +5,18 @@
 import { CHAT, TASK } from './ids.mjs';
 import { issuesOf, noTracker } from './issues.mjs';
 import { addressDown, allIsWell, errorsInProduction } from './production.mjs';
+import { muchWaits, nothingWaits } from './inbox.mjs';
 import { alone, inTwo, joining } from './organizations.mjs';
+import { onProject, PROJECT } from './project.mjs';
 import { EMPTY, WEB, inProjects, withEvents } from './projects.mjs';
 import { REVIEW, isRead, toReview, wasRead } from './review.mjs';
 import { allReleased, fourRepositories, mainFails, neverReleased, notSetUp, onItsWay, releaseFailed, releaseHeld, undecided, withoutGitHub } from './shipping.mjs';
 import { inNone, onServer, signedOut, withoutBoards } from './server.mjs';
 import { inTeam } from './team.mjs';
+
+/** The conversation of the first project, and its other chats. */
+const CHAT_PAGE = '/projects/first';
+const CHATS = `${CHAT_PAGE}?view=history`;
 
 const button = (page, name, options = {}) => page.getByRole('button', { name, exact: typeof name === 'string', ...options });
 const press = (name) => (page) => button(page, name).first().click();
@@ -123,6 +129,11 @@ const asPicture = async (page) => {
   await page.route('**/explorer/file?*', (route) => route.fulfill({ body, headers: { 'Content-Type': 'image/png', 'X-File-Binary': 'true' } }));
 };
 
+/** The menu of a project in the sidebar is there while its row is pointed at. */
+const rowMenu = (name) => async (page) => {
+  await page.locator('.project-row').filter({ hasText: name }).hover();
+  await press(`More for “${name}”`)(page);
+};
 // In a narrow window it is over the columns.
 const openProjects = (page) => page.locator('.project-menu:visible').click();
 // The server says that the agent is at work in this chat, and the answer never
@@ -531,6 +542,7 @@ const asked = async (page) => {
 };
 
 const task = (id, tab) => `/board?task=${id}${tab ? `&tab=${tab}` : ''}`;
+const chat = (id) => `/projects/first${id ? `?chat=${id}` : ''}`;
 /** One of the files of a change, open. They are closed on a phone. */
 async function fileOfDiff(page, path) {
   const file = page.locator('.diff-file', { hasText: path });
@@ -726,6 +738,9 @@ const onlyBuiltIn = (page) => page.route(/\/api\/(agents|flows)(\?|$)/, async (r
 });
 
 export const SCENES = {
+  inbox: { at: '/inbox', before: muchWaits },
+  'inbox-empty': { at: '/inbox', before: nothingWaits },
+  'inbox-task': { at: `/inbox?task=${TASK.csv}`, before: muchWaits },
   board: { at: '/board' },
   'board-empty': { at: '/board', before: withoutTasks },
   'board-list': { at: '/board', before: shownAs({ layout: 'list' }) },
@@ -858,7 +873,7 @@ export const SCENES = {
   'production-sources': { at: '/shipping?tab=errors', before: allIsWell, open: press('Sources…') },
   'production-connect': { at: '/settings?tab=shipping', open: steps(press('Set up…'), press('Sentry')) },
 
-  chat: { at: '/chat?view=all', open: press(/^How the sign-in waits/) },
+  chat: { at: chat(CHAT.polling) },
   plan: { at: '/plan?spec=specs/core/sync.md', settle: 2000 },
   'plan-diagram': { at: '/plan?spec=specs/core/sync.md', open: press('Enlarge diagram') },
   'plan-complete': { at: `/plan?spec=${SPEC}`, settle: 2000 },
@@ -881,20 +896,20 @@ export const SCENES = {
   'plan-comments': { at: `/plan?spec=${SPEC}`, before: withComments, open: openMark },
   'plan-comments-resolved': { at: `/plan?spec=${SPEC}`, before: withComments, open: showsResolved },
   // A phone begins with it.
-  'chat-new': { at: '/chat', open: (page) => (page.viewportSize().width > 900 ? press('New chat')(page) : undefined) },
-  'chat-steps': { at: '/chat?view=all', open: steps(press(/^How the sign-in waits/), (page) => page.locator('summary').first().click()) },
-  'chat-tasks': { at: '/chat?view=all', open: steps(press('What to do next'), (page) => page.getByText('Refuse an entry that ends').click()) },
-  'chat-failed': { at: '/chat?view=all', open: press('Links in the docs') },
-  'chat-running': { at: '/chat?view=all', before: answering, open: press(/^Columns of the export/) },
-  'chat-waiting': { at: '/chat?view=all', before: answering, open: steps(press(/^How the sign-in waits/), write('And who may read it?'), keys('Enter')) },
-  'chat-files': { at: '/chat?view=all', before: answering, open: steps(press(/^How the sign-in waits/), write('And this one?'), attach) },
-  'chat-commands': { at: '/chat?view=chat', open: write('/') },
-  'chat-attach': { at: '/chat?view=chat', open: press('Insert') },
-  'chat-attach-spec': { at: '/chat?view=chat', open: steps(press('Insert'), item('Spec…')) },
+  'chat-new': { at: `${chat()}?view=history`, open: press('New chat') },
+  'chat-steps': { at: chat(CHAT.polling), open: (page) => page.locator('summary').first().click() },
+  'chat-tasks': { at: chat(CHAT.next), open: (page) => page.getByText('Refuse an entry that ends').click() },
+  'chat-failed': { at: chat(CHAT.failed) },
+  'chat-running': { at: chat(CHAT.asked), before: answering },
+  'chat-waiting': { at: chat(CHAT.polling), before: answering, open: steps(write('And who may read it?'), keys('Enter')) },
+  'chat-files': { at: chat(CHAT.polling), before: answering, open: steps(write('And this one?'), attach) },
+  'chat-commands': { at: chat(CHAT.polling), open: write('/') },
+  'chat-attach': { at: chat(CHAT.polling), open: press('Insert') },
+  'chat-attach-spec': { at: chat(CHAT.polling), open: steps(press('Insert'), item('Spec…')) },
   // A phone shows the model once somebody writes.
-  'chat-model': { at: '/chat?view=chat', open: steps((page) => page.getByRole('textbox', { name: 'Message' }).first().click(), press(/^Model:/)) },
-  'chat-archived': { at: '/chat?view=all', before: archived, open: press(/^Archived/) },
-  'chat-list': { at: '/chat?view=all', narrow: true },
+  'chat-model': { at: chat(CHAT.polling), open: steps((page) => page.getByRole('textbox', { name: 'Message' }).first().click(), press(/^Model:/)) },
+  'chat-archived': { at: CHATS, before: archived, open: press(/^Archived/) },
+  'chat-list': { at: CHATS, narrow: true },
   notes: { at: '/notes' },
   'notes-empty': { at: '/notes', before: answers('**/api/o/**/notes', { notes: [] }) },
   'notes-writing': { at: '/notes', open: (page) => page.getByRole('textbox', { name: 'New note' }).fill('Ask who may see the **export**') },
@@ -940,23 +955,23 @@ export const SCENES = {
   'file-page': { at: '/files', open: openPage },
   'file-page-of-parts': { at: '/files', open: steps(openPage, pageOfParts) },
   'file-page-source': { at: '/files', open: steps(openPage, showSource) },
-  'file-page-delete': { at: '/files', open: steps(openPage, more(/^More for/), item('Delete')) },
+  'file-page-delete': { at: '/files', open: steps(openPage, (page) => page.locator('.topbar').getByRole('button', { name: /^More/ }).click(), item('Delete')) },
   'files-none': { at: '/files', before: answers('**/pages', { pages: [] }) },
-  agents: { at: '/agents' },
-  'agents-none': { at: '/agents', before: onlyBuiltIn },
-  workflow: { at: '/agents/workflow/careful-change' },
-  'workflow-built-in': { at: '/agents/workflow/implement' },
-  'agent-template': { at: '/agents/new/agent?template=bugs' },
-  'workflow-step': { at: '/agents/workflow/careful-change', open: press(/^Second reader/) },
-  'workflow-work': { at: '/agents/workflow/careful-change', open: press(/^Implementation/) },
-  'workflow-run': { at: '/agents/workflow/careful-change', open: press(/Show what is running/), wide: true },
-  'workflow-new': { at: '/agents/new/workflow', open: press('Add agent') },
-  'workflow-hands-on': { at: '/agents/workflow/careful-change', open: chooseIn('Order', 'Handoffs') },
-  'workflow-try': { at: '/agents/workflow/careful-change', open: press('Try') },
-  'workflow-gone': { at: '/agents/workflow/gone' },
-  'agent-own': { at: '/agents/agent/planner' },
-  'agent-new': { at: '/agents/new/agent' },
-  'agent-no-files': { at: '/agents/new/agent?template=bugs', open: press('None') },
+  agents: { at: '/settings?tab=agents' },
+  'agents-none': { at: '/settings?tab=agents', before: onlyBuiltIn },
+  workflow: { at: '/settings?tab=agents&workflow=careful-change' },
+  'workflow-built-in': { at: '/settings?tab=agents&workflow=implement' },
+  'agent-template': { at: '/settings?tab=agents&new=agent&template=bugs' },
+  'workflow-step': { at: '/settings?tab=agents&workflow=careful-change', open: press(/^Second reader/) },
+  'workflow-work': { at: '/settings?tab=agents&workflow=careful-change', open: press(/^Implementation/) },
+  'workflow-run': { at: '/settings?tab=agents&workflow=careful-change', open: press(/Show what is running/), wide: true },
+  'workflow-new': { at: '/settings?tab=agents&new=workflow', open: press('Add agent') },
+  'workflow-hands-on': { at: '/settings?tab=agents&workflow=careful-change', open: chooseIn('Order', 'Handoffs') },
+  'workflow-try': { at: '/settings?tab=agents&workflow=careful-change', open: press('Try') },
+  'workflow-gone': { at: '/settings?tab=agents&workflow=gone' },
+  'agent-own': { at: '/settings?tab=agents&agent=planner' },
+  'agent-new': { at: '/settings?tab=agents&new=agent' },
+  'agent-no-files': { at: '/settings?tab=agents&new=agent&template=bugs', open: press('None') },
   'schedule-day': { at: '/schedule' },
   schedule: { at: '/schedule', open: press(/Talk to an accountant/) },
   'schedule-task': { at: '/schedule', open: press(/Look at the release/) },
@@ -1043,14 +1058,30 @@ export const SCENES = {
   'settings-backup-failed': { at: '/settings?tab=backup', before: answers('**/api/backup', BACKUPS), open: press('Change…') },
   unknown: { at: '/no-such-page' },
 
+  project: { at: PROJECT, before: onProject() },
+  'project-fresh': { at: PROJECT, before: onProject({ work: false }) },
+  'project-work': { at: `${PROJECT}?tab=work`, before: onProject(), narrow: true },
+  'project-plan': { at: `${PROJECT}?tab=plan`, before: onProject() },
+  'project-notes-tab': { at: `${PROJECT}?tab=notes`, before: onProject() },
+  'project-history': { at: `${PROJECT}?view=history`, before: onProject() },
+  'project-new-note': { at: `${PROJECT}?tab=notes`, before: onProject(), open: press('New note'), wide: true },
+  'project-task': { at: `${PROJECT}?tab=work&task=${TASK.csv}`, before: inProjects() },
+  'project-release': { at: `${PROJECT}?tab=work`, before: onProject(), open: press('Release') },
+
   projects: { at: '/board', before: inProjects(), open: openProjects },
   'projects-board': { at: '/board', before: inProjects() },
   'project-board': { at: '/board', before: inProjects(WEB) },
   'project-empty': { at: '/board', before: inProjects(EMPTY) },
-  'project-edit': { at: '/board', before: inProjects(WEB), open: steps(openProjects, item('Edit…')) },
+  'project-edit': { at: '/board', before: inProjects(), open: steps(rowMenu('Website'), item('Edit…')), wide: true },
+  'project-new': { at: '/projects', before: inProjects(), open: press('New project') },
+  'project-menu': { at: '/schedule', before: inProjects(), open: rowMenu('Website'), wide: true },
+  'projects-page': { at: '/projects', before: inProjects(), narrow: true },
+  'projects-closed': { at: '/projects?closed=1', before: inProjects() },
+  'projects-folded': { at: '/schedule', before: inProjects(), open: press('Collapse navigation'), wide: true },
+  'projects-plan': { at: '/plan?spec=specs/reports/csv-export.md', before: inProjects(), wide: true },
   'project-new-task': { at: '/board', before: inProjects(WEB), open: keys('n') },
   'project-of-task': { at: task(TASK.csv), before: inProjects() },
-  'project-chats': { at: '/chat', before: inProjects() },
+  'project-chats': { at: `/projects/${WEB}`, before: inProjects() },
   'project-notes': { at: '/notes', before: inProjects() },
   'project-note': { at: '/notes', before: inProjects(), open: openNote(/Plan the week/) },
   'project-specs': { at: '/plan?spec=specs/core/sync.md', before: inProjects(), settle: 2000 },

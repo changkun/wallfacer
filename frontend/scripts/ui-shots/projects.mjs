@@ -57,6 +57,7 @@ export const inProjects = (view = '*') => async (page) => {
     const answer = await route.fetch();
     await route.fulfill({ response: answer, json: change(await answer.json()) });
   });
+  await answers('**/api/o/**/tasks', (tasks) => (Array.isArray(tasks) ? tasks.map(placed) : tasks));
   await answers('**/api/o/**/agent/sessions', (it) => ({ ...it, threads: it.threads.map(placed) }));
   await answers('**/api/o/**/notes', (it) => ({ ...it, notes: it.notes.map((note, i) => ({ ...note, ...(i % 2 && { project: WEB }) })) }));
   await answers('**/api/o/**/specs/tree', placedSpecs);

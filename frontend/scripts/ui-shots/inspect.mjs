@@ -293,7 +293,8 @@ export function inspect({ foreign }) {
   }
 
   // 8. The bar names the page, and no heading below says it again; the small word over a group of a
-  //    list may. Nor is there a second bar under it; a line that tells of something is none.
+  //    list may. Nor is there a second bar under it; a line that tells of something is
+  //    none, nor are the tabs of a page whose name takes the whole bar of a phone.
   const plain = (el) => (el.textContent ?? '').replace(/\s+/g, ' ').trim().toLowerCase();
   const bar = document.querySelector('.topbar');
   const pageName = bar?.querySelector('.topbar__name');
@@ -302,7 +303,7 @@ export function inspect({ foreign }) {
   }
   if (bar) {
     const edge = bar.getBoundingClientRect();
-    for (const el of all.filter((e) => !bar.contains(e) && !e.contains(bar) && !e.matches('[role=alert], [role=status]'))) {
+    for (const el of all.filter((e) => !bar.contains(e) && !e.contains(bar) && !e.matches('[role=alert], [role=status], :has(> [role=tablist])'))) {
       const box = el.getBoundingClientRect();
       const under = Math.abs(box.top - edge.bottom) < 3 && box.width > edge.width * 0.9 && box.height >= 28 && box.height <= 60;
       if (under && parseFloat(style(el).borderBottomWidth) > 0 && el.querySelector(CONTROL)) say('a second bar lies under that of the page', el);
