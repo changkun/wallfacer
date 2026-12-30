@@ -1,5 +1,6 @@
 import { expect, it } from 'vitest';
 import { show, stores } from '../../tests/page';
+import { seen } from '../../tests/seenSize';
 import LogoMark from './LogoMark.vue';
 import { LOGOS, type LogoName } from './logos';
 
@@ -7,6 +8,19 @@ it.each(Object.entries(LOGOS))('the logo %s is well-formed', (_name, { art }) =>
   const doc = new DOMParser().parseFromString(`<svg xmlns="http://www.w3.org/2000/svg">${art}</svg>`, 'image/svg+xml');
   expect(doc.querySelector('parsererror')).toBeNull();
   expect(doc.querySelector('path, circle, image')).not.toBeNull();
+});
+
+const drawn = Object.entries(LOGOS).filter(([, { art }]) => !art.includes('<image'));
+it.each(drawn)('the logo %s looks as large as the others and stands in the middle', (_name, { art, box }) => {
+  const [left, top, side, height] = box.split(' ').map(Number);
+  const { size, width, height: tall, middle } = seen(art);
+  expect(height).toBe(side);
+  expect(Math.max(width, tall)).toBeLessThanOrEqual(side + 0.05); // nothing of it is cut off
+  const fills = Math.max(width, tall) > side - 0.1; // a thin one cannot grow further
+  expect((24 * size) / side).toBeGreaterThan(fills ? 17 : 18.4);
+  expect((24 * size) / side).toBeLessThan(18.8);
+  expect(left + side / 2).toBeCloseTo(middle[0], 1);
+  expect(top + side / 2).toBeCloseTo(middle[1], 1);
 });
 
 it('is named by what it stands for, and silent beside a name', async () => {

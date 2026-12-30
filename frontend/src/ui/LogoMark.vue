@@ -20,7 +20,7 @@ const art = computed(() => (says.value ? `<title>${says.value.replace(/[&<]/g, (
 
 <template>
   <!-- eslint-disable-next-line vue/no-v-html -- the markup is the constant table, and a title that is escaped above -->
-  <svg class="logo-mark" :width="size" :height="size" viewBox="0 0 24 24" fill="currentColor" :role="says ? 'img' : undefined" :aria-label="says || undefined" :aria-hidden="!says || undefined" v-html="art" />
+  <svg class="logo-mark" :width="size" :height="size" :viewBox="logo.box" fill="currentColor" :role="says ? 'img' : undefined" :aria-label="says || undefined" :aria-hidden="!says || undefined" v-html="art" />
 </template>
 
 <style scoped>
