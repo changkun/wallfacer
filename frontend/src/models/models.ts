@@ -39,6 +39,8 @@ const accounts = (settings: Settings) => settings?.models ?? [];
 const DEFAULT = 'Default model';
 
 /** The account that the name of a program stands for. The one of the others has several programs. */
+/** What an account is called. */
+export const accountName = (settings: Settings, id: string): string => accounts(settings).find((a) => a.account === id)?.label ?? 'Account';
 const accountOf = (settings: Settings, program: string) => accounts(settings).find((a) => a.harnesses.some((h) => h === program));
 
 /** A choice that names its program. Names of models can have a colon too, so it counts only behind the ID of a program. */

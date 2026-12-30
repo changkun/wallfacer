@@ -2,6 +2,7 @@ import { beforeEach, describe, expect, it } from 'vitest';
 import { nextTick, ref } from 'vue';
 import { RouterView } from 'vue-router';
 import type { Task } from '../api/types';
+import type { AgentAtWork } from '../api/types.gen';
 import BoardPage from '../board/BoardPage.vue';
 import { useChatStore } from '../chat/chats';
 import { useWaitingErrors } from '../production/waiting';
@@ -10,12 +11,14 @@ import { useConfigStore } from '../stores/config';
 import { useTaskStore } from '../stores/tasks';
 import { useUiStore } from '../stores/ui';
 import { settingsWith } from '../../tests/models';
-import { control, openWorkspace, serve, settle, show, stores, textsIn, windowIs } from '../../tests/page';
+import { control, FakeStream, openWorkspace, serve, settle, show, stores, textsIn, windowIs } from '../../tests/page';
 import { aPage, aRepository, commit, minutesAgo } from '../../tests/shipping';
 import { aTask } from '../../tests/task';
 import AppRail from './AppRail.vue';
 import BottomBar from './BottomBar.vue';
+import { useAgentsStore } from './agents';
 import { SHELF_PAGES, WAY_PAGES } from './nav';
+import { useLiveTasks } from './useLiveTasks';
 import { usePageTitle } from './usePageTitle';
 
 const task = (id: string, status: string) => ({ id, status, title: id, updated_at: '', created_at: '' }) as Task;
@@ -123,13 +126,30 @@ describe('the rail', () => {
     expect(router.currentRoute.value.fullPath).toBe('/board?task=a');
   });
 
+  it('lists what else an agent works at, and opens its page', async () => {
+    serve({ 'GET /git/status': [], 'GET /tasks/behind': { behind: {} } });
+    openWorkspace();
+    const Shell = { components: { AppRail }, setup() { useLiveTasks(); }, template: '<AppRail :collapsed="false" />' };
+    const { router } = await show(Shell, { pinia, at: '/plan' });
+    const tell = async (agents: AgentAtWork[]) => { FakeStream.of('/tasks/stream').send('agents', agents); await settle(); };
+    await tell([{ kind: 'note', id: 'n1', name: 'Monday', activity: 'note', started_at: minutesAgo(1) }]);
+    expect(textsIn(document.querySelector('[role="group"][aria-label="Running"]')!)).toBe('Running Monday Writing');
+    control(/^Monday\. Writing/).click();
+    await settle();
+    expect(router.currentRoute.value.path).toBe('/notes/n1');
+    await tell([]);
+    expect(document.querySelector('[role="group"][aria-label="Running"]')).toBeNull();
+  });
+
   it('opens the chat in which an agent answers', async () => {
     serve({
       'GET /git/status': [],
-      'GET /agent/sessions': { threads: [{ id: 'c1', name: 'Release plan' }], active_id: '', busy_thread_id: 'c1' },
+      'GET /agent/sessions': { threads: [{ id: 'c1', name: 'Release plan' }], active_id: '', busy_thread_id: '' },
       'GET /agent/messages': [], 'PATCH /agent/sessions/c1': {},
     });
     const { router } = await rail({ collapsed: false }, '/plan');
+    useAgentsStore().all = [{ kind: 'chat', id: 'c1', activity: 'agent-session', started_at: minutesAgo(1) }];
+    await nextTick();
     control(/^Chat\. Answering in “Release plan”/).click();
     await settle();
     expect(router.currentRoute.value.path).toBe('/chat');

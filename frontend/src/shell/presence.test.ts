@@ -1,15 +1,17 @@
 import { describe, it, expect } from 'vitest';
 import { settingsWith } from '../../tests/models';
+import type { AgentAtWork } from '../api/types.gen';
 import { OPEN_CHAT } from '../lib/links';
 import { derivePresence } from './presence';
 
 const at = (over = {}) => ({ id: 't1', title: 'Greet', prompt: 'Say hello', status: 'in_progress', ...over }) as never;
-const nobody = { tasks: [], settings: settingsWith() };
+const agent = (over: Partial<AgentAtWork>): AgentAtWork => ({ kind: 'task', id: 't1', started_at: '2026-07-01T10:00:00Z', ...over });
+const nobody = { tasks: [], agents: [], chatName: (id: string) => ({ c1: 'Release plan' })[id] ?? 'New chat', settings: settingsWith() };
+const rows = (present: Partial<Parameters<typeof derivePresence>[0]>) => derivePresence({ ...nobody, ...present });
 
 describe('derivePresence', () => {
   it('names the task an agent works on, what it does, and where to see it', () => {
-    const r = derivePresence({
-      ...nobody,
+    const r = rows({
       tasks: [
         at(), at({ id: 't2', title: '', prompt: 'Wave\nto all', sandbox: 'codex' }),
         at({ id: 't3', status: 'committing' }), at({ id: 't4', status: 'waiting' }),
@@ -23,8 +25,50 @@ describe('derivePresence', () => {
     expect(r[1].to).toEqual({ path: '/board', query: { task: 't2' } });
   });
 
-  it('names the chat in which an agent answers', () => {
-    expect(derivePresence({ ...nobody, chat: { id: 'c1', name: 'Release plan' } }))
-      .toEqual([{ id: 'c1', name: 'Chat', doing: 'Answering in “Release plan”', to: OPEN_CHAT, kind: 'chat' }]);
+  it('names the chat in which an agent answers, whatever others do for it', () => {
+    const [title, answer, commit] = (['title', 'agent-session', 'commit_message'] as const).map((activity) => agent({ kind: 'chat', id: 'c1', activity }));
+    const row = expect.objectContaining({ name: 'Chat', doing: 'Answering in “Release plan”', to: OPEN_CHAT, chat: 'c1' });
+    expect(rows({ agents: [title, answer, commit] })).toEqual([row]);
+    expect(rows({ agents: [title] }).map((p) => p.doing)).toEqual(['Naming']);
+  });
+
+  it('names what else an agent works at, each thing once, with its page', () => {
+    const r = rows({
+      agents: [
+        agent({ kind: 'note', id: 'n1', name: 'Monday', activity: 'note' }),
+        agent({ kind: 'note', id: 'n1', name: 'Monday', activity: 'note' }),
+        agent({ kind: 'pull', id: '12', folder: '/shop', name: 'Retry', activity: 'pull-review' }),
+        agent({ kind: 'agent', id: '', activity: 'agent-draft' }),
+        agent({ kind: 'account', id: 'claude' }),
+        agent({ kind: 'chat', id: 'c2', activity: 'commit_message' }),
+      ],
+    });
+    expect(r.map((p) => [p.name, p.doing, p.to])).toEqual([
+      ['Monday', 'Writing', { path: '/notes/n1' }],
+      ['Retry', 'Reviewing', { path: '/shipping/review', query: { folder: '/shop', number: '12' } }],
+      ['New agent', 'Drafting', '/agents'],
+      ['Claude', 'Testing', { path: '/settings', query: { tab: 'models' } }],
+      ['Chat', 'Committing', OPEN_CHAT],
+    ]);
+  });
+
+  it('names a task once while its own agent works', () => {
+    const agents = [agent({ activity: 'title' }), agent({ activity: 'implementation' })];
+    expect(rows({ tasks: [at()], agents }).map((p) => p.name)).toEqual(['Greet']);
+  });
+
+  it('names a task whose own agent rests, and several in one row', () => {
+    const tasks = [at({ status: 'done' }), at({ id: 't2', title: 'Wave', status: 'waiting' })];
+    const [one] = rows({ tasks, agents: [agent({ activity: 'oversight' })] });
+    expect([one.name, one.doing, one.to]).toEqual(['Greet', 'Summarizing', { path: '/board', query: { task: 't1' } }]);
+    const both = (activity: AgentAtWork['activity']) => rows({ tasks, agents: [agent({ activity: 'oversight' }), agent({ id: 't2', activity })] }).map((p) => [p.name, p.doing, p.to]);
+    expect(both('oversight')).toEqual([['2 tasks', 'Summarizing', '/board']]);
+    expect(both('title')).toEqual([['2 tasks', undefined, '/board']]);
+  });
+
+  it('leaves out what the cards of the board say', () => {
+    const tasks = [at(), at({ id: 't2', title: '', status: 'backlog' }), at({ id: 't3', status: 'done' })];
+    const agents = [agent({ activity: 'implementation' }), agent({ id: 't2', activity: 'title' }), agent({ id: 't3', activity: 'oversight' })];
+    expect(rows({ tasks, agents, listed: true }).map((p) => [p.name, p.doing])).toEqual([['Greet', 'Summarizing']]);
   });
 });

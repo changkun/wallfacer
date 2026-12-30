@@ -1,11 +1,13 @@
-// What runs: each task at work, and the chat in which an agent answers.
+// What runs: each task at work, and whatever else an agent works at.
 import type { RouteLocationRaw } from 'vue-router';
 import type { ServerConfig, Task } from '../api/types';
+import type { AgentAtWork } from '../api/types.gen';
 import { isReviewing } from '../hooks/review';
-import { GLYPH } from '../lib/labels';
-import { OPEN_CHAT, taskLink } from '../lib/links';
+import { plural } from '../lib/format';
+import { DOING, GLYPH } from '../lib/labels';
+import { AGENTS, BOARD, noteLink, OPEN_CHAT, reviewLink, SETTINGS_MODELS, taskLink } from '../lib/links';
 import { isWorking } from '../lib/taskStatus';
-import { modelOfTask } from '../models/models';
+import { accountName, modelOfTask } from '../models/models';
 import { taskName } from '../task/dependencies';
 import { doingNow } from '../task/now';
 
@@ -18,23 +20,71 @@ export interface PresenceEntry {
   model?: string;
   /** Where the work can be seen. */
   to: RouteLocationRaw;
-  kind: 'task' | 'chat';
+  /** The chat to choose there. */
+  chat?: string;
 }
 
 type Working = Pick<Task, 'id' | 'title' | 'prompt' | 'status' | 'steps' | 'hooks' | 'started_at' | 'updated_at' | 'sandbox' | 'model_override' | 'environment' | 'inbox' | 'targets'>;
 
-const moreThanRuns = (word: string) => (word === GLYPH.run ? undefined : word);
-
-export function derivePresence({ tasks, chat, settings }: {
+interface Present {
   tasks: Working[];
-  /** The chat in which an agent answers. */
-  chat?: { id: string; name: string } | null;
+  /** Whether the page shows the tasks at work, so that they are not named twice. */
+  listed?: boolean;
+  agents: AgentAtWork[];
+  /** What a chat is called. */
+  chatName: (id: string) => string;
   /** They have the default model. */
   settings: ServerConfig | null;
-}): PresenceEntry[] {
-  const out: PresenceEntry[] = tasks
-    .filter(isWorking)
-    .map((t) => ({ id: t.id, name: taskName(t), doing: moreThanRuns(doingNow(t).text), model: t.status === 'committing' || isReviewing(t) ? undefined : modelOfTask(settings, t) || undefined, to: taskLink(t.id), kind: 'task' }));
-  if (chat) out.push({ id: chat.id, name: 'Chat', doing: `Answering in “${chat.name}”`, to: OPEN_CHAT, kind: 'chat' });
-  return out;
 }
+
+const moreThanRuns = (word: string) => (word === GLYPH.run ? undefined : word);
+
+export function derivePresence(present: Present): PresenceEntry[] {
+  const { tasks, listed, settings } = present;
+  const out: PresenceEntry[] = (listed ? [] : tasks.filter(isWorking)).map((t) => ({
+    id: t.id, name: taskName(t), doing: moreThanRuns(doingNow(t).text), to: taskLink(t.id),
+    model: t.status === 'committing' || isReviewing(t) ? undefined : modelOfTask(settings, t) || undefined,
+  }));
+  return [...out, ...besideTasks(present), ...elsewhere(present)];
+}
+
+/** The agents that work at a task whose own agent does not, such as the one that sums it up. Several tasks are one row, because many get theirs at once when a workspace is opened. */
+function besideTasks({ tasks, listed, agents }: Present): PresenceEntry[] {
+  const resting = agents.filter((a) => a.kind === 'task' && !tasks.some((t) => t.id === a.id && isWorking(t))
+    && !(listed && a.activity === 'title')); // its card says so
+  const ids = [...new Set(resting.map((a) => a.id))];
+  if (!ids.length) return [];
+  const doing = new Set(resting.map(doingOf));
+  const task = tasks.find((t) => t.id === ids[0]);
+  return [{
+    id: 'tasks', doing: doing.size === 1 ? [...doing][0] : undefined,
+    ...(ids.length > 1 ? { name: plural(ids.length, 'task'), to: BOARD } : { name: task ? taskName(task) : 'Task', to: taskLink(ids[0]) }),
+  }];
+}
+
+/** The agents that work at something that is no task, each thing once: a chat with its answer, if there is one. */
+function elsewhere({ agents, chatName, settings }: Present): PresenceEntry[] {
+  const things = new Map<string, AgentAtWork>();
+  for (const a of agents) {
+    const id = [a.kind, a.folder, a.id].join(' ');
+    if (a.kind !== 'task' && !answers(things.get(id))) things.set(id, a);
+  }
+  return [...things].map(([id, a]) => ({
+    id, doing: answers(a) ? `Answering in “${chatName(a.id)}”` : doingOf(a), ...PLACE[a.kind as Elsewhere](a, settings),
+  }));
+}
+
+const answers = (a?: AgentAtWork) => a?.activity === 'agent-session';
+
+const doingOf = (a: AgentAtWork) => (a.kind === 'account' ? 'Testing' : a.activity && DOING[a.activity]);
+
+type Elsewhere = Exclude<AgentAtWork['kind'], 'task'>;
+
+/** What a thing is called and where it is. */
+const PLACE: Record<Elsewhere, (a: AgentAtWork, settings: ServerConfig | null) => Pick<PresenceEntry, 'name' | 'to' | 'chat'>> = {
+  chat: (a) => ({ name: 'Chat', to: OPEN_CHAT, chat: a.id }),
+  note: (a) => ({ name: a.name || 'Note', to: noteLink(a.id) }),
+  pull: (a) => ({ name: a.name || `#${a.id}`, to: reviewLink(a.folder ?? '', Number(a.id)) }),
+  agent: () => ({ name: 'New agent', to: AGENTS }),
+  account: (a, settings) => ({ name: accountName(settings, a.id), to: SETTINGS_MODELS }),
+};

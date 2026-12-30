@@ -7,7 +7,7 @@ import { onReturn, useConnection } from '../lib/connection';
 import { connState, stayConnected } from '../lib/live';
 import { useSse } from '../lib/useSse';
 import { useConfigStore } from '../stores/config';
-import type { ProductionWaits } from '../api/types.gen';
+import type { AgentAtWork, ProductionWaits } from '../api/types.gen';
 import { usePreviews, type Running } from '../preview/previews';
 import { useWaitingErrors } from '../production/waiting';
 import { useProjectsStore } from '../projects/projects';
@@ -17,6 +17,7 @@ import { useTaskStore } from '../stores/tasks';
 import { useWorkspacesStore } from '../stores/workspaces';
 import { useTeamStore } from '../team/team';
 import { useToastStore } from '../ui/toast';
+import { useAgentsStore } from './agents';
 
 export function useLiveTasks() {
   const config = useConfigStore();
@@ -26,6 +27,7 @@ export function useLiveTasks() {
   const team = useTeamStore();
   const rules = useRulesStore();
   const previews = usePreviews();
+  const agents = useAgentsStore();
   const waitingErrors = useWaitingErrors();
   const projects = useProjectsStore();
   const toasts = useToastStore();
@@ -47,6 +49,7 @@ export function useLiveTasks() {
       projects: (data) => projects.tell(data as Project[]),
       team: (data) => team.tell(data as TeamBoardNews | null),
       previews: (data) => { previews.all = data as Running[]; },
+      agents: (data) => { agents.all = data as AgentAtWork[]; },
       production: (data) => { waitingErrors.count = (data as ProductionWaits).waits; },
       counts: (data) => { workspaces.counts = data as TaskCounts[]; },
     },

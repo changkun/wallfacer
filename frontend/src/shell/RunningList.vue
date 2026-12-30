@@ -1,5 +1,5 @@
 <script setup lang="ts">
-// What runs, each with the way to it: the tasks at work and the chat in which an agent answers.
+// What runs, each with the way to it.
 // The heading says that they run, so a row has a second line only for more than that.
 import { computed } from 'vue';
 import { RouterLink } from 'vue-router';
@@ -10,6 +10,7 @@ import { useTaskStore } from '../stores/tasks';
 import { workIsListed } from '../task/now';
 import LogoMark from '../ui/LogoMark.vue';
 import StateGlyph from '../ui/StateGlyph.vue';
+import { useAgentsStore } from './agents';
 import { derivePresence, type PresenceEntry } from './presence';
 
 /** Folded, the sidebar has room for the marks alone. */
@@ -18,9 +19,12 @@ defineProps<{ folded?: boolean }>();
 const config = useConfigStore();
 const tasks = useTaskStore();
 const chats = useChatStore();
+const agents = useAgentsStore();
 const presence = computed(() => derivePresence({
-  tasks: workIsListed.value ? [] : tasks.tasks,
-  chat: chats.running ? { id: chats.running, name: chats.nameOf(chats.running) } : null,
+  tasks: tasks.tasks,
+  listed: workIsListed.value,
+  agents: agents.all,
+  chatName: chats.nameOf,
   settings: config.server,
 }));
 const detail = (p: PresenceEntry) => [p.doing, p.model && modelName(config.server, p.model)].filter(Boolean).join(', ');
@@ -32,7 +36,7 @@ const detail = (p: PresenceEntry) => [p.doing, p.model && modelName(config.serve
     <RouterLink
       v-for="p in presence" :key="p.id" :to="p.to" class="running__row"
       :title="[p.name, detail(p)].filter(Boolean).join('\n')" :aria-label="detail(p) ? `${p.name}. ${detail(p)}` : undefined"
-      @click="p.kind === 'chat' && chats.choose(p.id)"
+      @click="p.chat && chats.choose(p.chat)"
     >
       <StateGlyph class="running__glyph" glyph="run" label="" />
       <template v-if="!folded">
