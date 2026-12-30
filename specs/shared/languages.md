@@ -260,5 +260,5 @@ looked at in any case.
 
 1. The look-up, the build, the tests and the choice. This is built.
 2. The texts of every folder of the console. This is built.
-3. The guide, its pictures and the changelog in Chinese.
+3. The guide, its pictures and the changelog in Chinese. This is built.
 4. CI runs the checks of the screens in Chinese as well. This is built.
