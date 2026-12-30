@@ -76,6 +76,8 @@ section.hero { display: grid; grid-template-columns: 416px minmax(0, 1fr); gap: 
 .hero-start { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 20px; }
 .runs { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 24px; margin-top: 24px; color: var(--ink-3); font-size: 15px; }
 .agent { display: inline-flex; align-items: center; gap: 8px; color: var(--ink-2); font-weight: var(--fw-medium); }
+.agent .mark { height: 1.25em; }
+.agent .mark * { fill: currentColor; }
 .heading { margin-bottom: 24px; }
 .heading h2 { margin-bottom: 6px; }
 .heading p { max-width: 720px; color: var(--ink-2); }
