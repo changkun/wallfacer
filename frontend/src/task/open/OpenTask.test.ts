@@ -135,7 +135,7 @@ describe('the keys of an open task', () => {
     await visit('/board');
     control('Task b').focus();
     await press('Task b');
-    expect(document.activeElement).toBe(document.querySelector('main.open-task'));
+    expect(document.activeElement).toBe(document.querySelector('main.open-task > .open-task__page'));
     await key(document.activeElement!, 'Escape');
     await comes('/board');
     expect(document.activeElement).toBe(control('Task b'));
@@ -147,7 +147,7 @@ describe('the keys of an open task', () => {
     await fill(message(), 'Shorter, please');
     message().focus();
     await key(message(), 'Escape');
-    expect([open(), document.activeElement === document.querySelector('main.open-task')]).toEqual(['Task a', true]);
+    expect([open(), document.activeElement === document.querySelector('main.open-task > .open-task__page')]).toEqual(['Task a', true]);
     await key(document.activeElement!, 'Escape');
     await comes('/board');
     await press('Task a');

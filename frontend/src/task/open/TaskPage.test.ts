@@ -98,7 +98,7 @@ describe('the open task', () => {
 
   it('has its name in the bar once the heading has gone beneath that', async () => {
     await open();
-    const page = document.querySelector<HTMLElement>('main.open-task')!;
+    const page = document.querySelector<HTMLElement>('.open-task__page')!;
     const inBar = () => document.querySelector('.topbar__open')?.textContent;
     Object.defineProperty(document.querySelector('h1')!, 'offsetHeight', { value: 26 });
     const scrollTo = async (top: number) => { page.scrollTop = top; page.dispatchEvent(new Event('scroll')); await settle(); };
@@ -258,7 +258,7 @@ describe('the open task', () => {
 
   it('begins each tab at its top, also where all share one scrolling pane', async () => {
     await open();
-    const pane = document.querySelector('.open-task')!;
+    const pane = document.querySelector('.open-task__page')!;
     pane.scrollTop = 300;
     await press('Changes');
     expect(pane.scrollTop).toBe(0);

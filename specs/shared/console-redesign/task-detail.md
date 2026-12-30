@@ -177,8 +177,7 @@ of the changes. It belongs to the task and not to a tab, so nothing is lost when
 the person looks at another tab. Everything goes to the agent as one message.
 Comments name the file and the line, and quote the line.
 
-`ReplyForm.vue` is there once, at the foot of the page, and the tabs scroll
-beneath it. A tab that has something for the message (what the app printed, what
+`ReplyForm.vue` is there once, at the foot of the page, beside the pane in which the tabs scroll. A tab that has something for the message (what the app printed, what
 others said) puts it into the store and emits `write`; the page gives the field
 the focus. The field is one line until somebody uses it, and has no button to send until there is something to send. The
 comments that go with the message are listed on every tab but Changes, where they stand at their lines. It becomes one line again after a press elsewhere is over, because a tab

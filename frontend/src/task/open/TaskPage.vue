@@ -81,7 +81,8 @@ const current = computed(() => (tabs.value.find((t) => t.id === (FORMER[props.ta
 const isWide = computed(() => current.value === 'changes' || current.value === 'preview');
 
 const page = ref<HTMLElement | null>(null);
-usePageOver(page, () => emit('leave'));
+const over = ref<HTMLElement | null>(null);
+usePageOver(over, () => emit('leave'), page);
 usePageHeading(() => true);
 const head = ref<HTMLElement | null>(null);
 /** The name has gone beneath the bar, which has it then. */
@@ -169,37 +170,39 @@ const age = computed(() => {
 <template>
   <InBar v-if="passed" place="beside"><span class="topbar__open" :title="taskName(task)" aria-hidden="true">{{ taskName(task) }}</span></InBar>
   <InBar place="tools"><TaskActions :task="task" /></InBar>
-  <main ref="page" class="open-task" :aria-label="taskName(task)" tabindex="-1" @scroll.passive="look">
-    <header ref="head" class="open-task__head">
-      <h1>{{ taskName(task) }}</h1>
-      <div class="open-task__line">
-        <span class="open-task__state">
-          <span class="state" :class="[`state-${task.deleted_at ? 'neutral' : status.tone}`, { pulse: working() }]">{{ task.deleted_at ? 'Deleted' : status.label }}</span>
-          <span class="open-task__age">{{ age }}</span>
-        </span>
-        <span v-if="task.archived">Archived</span>
-        <TaskNotes v-if="notes.length" class="open-task__notes" :notes="notes" />
-        <TaskFacts :task="task" :working="timeline.working" />
+  <main ref="over" class="open-task" :aria-label="taskName(task)">
+    <div ref="page" class="open-task__page" tabindex="-1" @scroll.passive="look">
+      <header ref="head" class="open-task__head">
+        <h1>{{ taskName(task) }}</h1>
+        <div class="open-task__line">
+          <span class="open-task__state">
+            <span class="state" :class="[`state-${task.deleted_at ? 'neutral' : status.tone}`, { pulse: working() }]">{{ task.deleted_at ? 'Deleted' : status.label }}</span>
+            <span class="open-task__age">{{ age }}</span>
+          </span>
+          <span v-if="task.archived">Archived</span>
+          <TaskNotes v-if="notes.length" class="open-task__notes" :notes="notes" />
+          <TaskFacts :task="task" :working="timeline.working" />
+        </div>
+      </header>
+      <div class="open-task__bar cover cover--head">
+        <div ref="strip" v-marker class="tabs open-task__tabs" role="tablist" @keydown.right.prevent="step(1)" @keydown.left.prevent="step(-1)">
+          <button
+            v-for="t in tabs" :id="`open-task-${t.id}`" :key="t.id" type="button" class="tab" :class="{ on: t.id === current }" role="tab"
+            :aria-selected="t.id === current" :tabindex="t.id === current ? 0 : -1" aria-controls="open-task-panel" @click="emit('update:tab', t.id)"
+          >{{ t.label }}</button>
+        </div>
       </div>
-    </header>
-    <div class="open-task__bar cover">
-      <div ref="strip" v-marker class="tabs open-task__tabs" role="tablist" @keydown.right.prevent="step(1)" @keydown.left.prevent="step(-1)">
-        <button
-          v-for="t in tabs" :id="`open-task-${t.id}`" :key="t.id" type="button" class="tab" :class="{ on: t.id === current }" role="tab"
-          :aria-selected="t.id === current" :tabindex="t.id === current ? 0 : -1" aria-controls="open-task-panel" @click="emit('update:tab', t.id)"
-        >{{ t.label }}</button>
+      <div id="open-task-panel" :key="current" class="open-task__panel" :class="{ 'open-task__panel--wide': isWide }" role="tabpanel" :aria-labelledby="`open-task-${current}`">
+        <p v-if="events.error.value" class="open-task__problem" role="alert">
+          <AppIcon name="alert" /> <span>The history could not be loaded. {{ events.error.value }}</span>
+          <button type="button" class="btn quiet" :disabled="events.loading.value" @click="events.reload()">Retry</button>
+        </p>
+        <OverviewTab v-if="current === 'overview'" :task="task" :events="present" @write="write" />
+        <StoryView v-else-if="current === 'activity' && untouched" :task="task" :story="storyOf({ task, events: history, turns: [], usage: [], working: false })" />
+        <ActivityTab v-else-if="current === 'activity'" :task="task" :events="events" :usage="usage.data.value ?? []" :spans="spans" :timeline="timeline" />
+        <ChangesTab v-else-if="current === 'changes'" :task="task" :target="target" />
+        <PreviewTab v-else :task="task" :events="history" @write="write" />
       </div>
-    </div>
-    <div id="open-task-panel" :key="current" class="open-task__panel" :class="{ 'open-task__panel--wide': isWide }" role="tabpanel" :aria-labelledby="`open-task-${current}`">
-      <p v-if="events.error.value" class="open-task__problem" role="alert">
-        <AppIcon name="alert" /> <span>The history could not be loaded. {{ events.error.value }}</span>
-        <button type="button" class="btn quiet" :disabled="events.loading.value" @click="events.reload()">Retry</button>
-      </p>
-      <OverviewTab v-if="current === 'overview'" :task="task" :events="present" @write="write" />
-      <StoryView v-else-if="current === 'activity' && untouched" :task="task" :story="storyOf({ task, events: history, turns: [], usage: [], working: false })" />
-      <ActivityTab v-else-if="current === 'activity'" :task="task" :events="events" :usage="usage.data.value ?? []" :spans="spans" :timeline="timeline" />
-      <ChangesTab v-else-if="current === 'changes'" :task="task" :target="target" />
-      <PreviewTab v-else :task="task" :events="history" @write="write" />
     </div>
     <AtFoot v-if="writes" v-slot="{ there }">
       <div ref="foot" :class="there ? 'open-task__there' : 'open-task__foot cover cover--foot'"><ReplyForm ref="form" class="open-task__reply" :task="task" :beside-comments="current === 'changes'" @goto="goto" /></div>
@@ -218,6 +221,13 @@ const age = computed(() => {
   inset: 0;
   display: flex;
   flex-direction: column;
+}
+/* What scrolls ends at the field for the next message, which stands still. */
+.open-task__page {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
   overflow: hidden auto;
   overscroll-behavior-y: contain;
   outline: none;
@@ -295,16 +305,13 @@ h1 {
 .open-task__panel :deep(:is(a, button, input, summary, [tabindex])) {
   scroll-margin-block: calc(var(--above-files) + 10px) 80px;
 }
-/* The tab goes on beneath it. A long text and what waits scroll inside of it. */
+/* A long text and what waits scroll inside of it. */
 .open-task__foot {
   --md-max: 28vh;
-  position: sticky;
-  /* A browser leaves a line free below what has a fraction of a pixel. */
-  bottom: -1px;
+  position: relative;
   flex: none;
   min-width: 0;
-  margin-bottom: -1px;
-  padding: 0 var(--side) 17px;
+  padding: 0 var(--side) 16px;
 }
 :is(.open-task__foot, .open-task__there) :deep(.queue) {
   max-height: 116px;

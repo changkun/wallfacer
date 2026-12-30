@@ -46,7 +46,7 @@ export interface LayerOptions {
 
 const stack = shallowReactive<Layer[]>([]);
 
-interface PageOver { panel: Ref<HTMLElement | null>; leave: () => void }
+interface PageOver { panel: Ref<HTMLElement | null>; leave: () => void; text: Ref<HTMLElement | null> }
 /** The pages that lie over another one, the last on top. */
 const over: PageOver[] = [];
 
@@ -104,7 +104,7 @@ function leavePage(e: KeyboardEvent) {
   const page = over.at(-1);
   if (!page) return;
   e.preventDefault();
-  if (isTyping(e.target)) page.panel.value?.focus({ preventScroll: true });
+  if (isTyping(e.target)) page.text.value?.focus({ preventScroll: true });
   else page.leave();
 }
 
@@ -170,12 +170,13 @@ export function useLayer(panel: Ref<HTMLElement | null>, open: () => boolean, op
 let before: FocusPlace | null = null;
 
 /**
- * Makes panel a page over another one while the component lives. It gets the focus, and gives it
- * back to where it was without moving what is below it. When another page over it takes its place
- * in the same moment, that one gives the focus back.
+ * Makes panel a page over another one while the component lives. It gets the focus, or the part of
+ * it that scrolls (text), which the keys then move, and gives it back to where it was without
+ * moving what is below it. When another page over it takes its place in the same moment, that one
+ * gives the focus back.
  */
-export function usePageOver(panel: Ref<HTMLElement | null>, leave: () => void) {
-  const page: PageOver = { panel, leave };
+export function usePageOver(panel: Ref<HTMLElement | null>, leave: () => void, text = panel) {
+  const page: PageOver = { panel, leave, text };
   let cameFrom: FocusPlace | null = null;
 
   onMounted(() => {
@@ -184,7 +185,7 @@ export function usePageOver(panel: Ref<HTMLElement | null>, leave: () => void) {
     over.push(page);
     listen();
     const isTaken = [panel, ...stack.map((l) => l.panel)].some((p) => p.value?.contains(document.activeElement));
-    if (!isTaken) panel.value?.focus({ preventScroll: true });
+    if (!isTaken) text.value?.focus({ preventScroll: true });
   });
   onBeforeUnmount(() => {
     over.splice(over.indexOf(page), 1);
