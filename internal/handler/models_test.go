@@ -80,9 +80,9 @@ func TestModels_WhatCanBeChosen(t *testing.T) {
 	if o := got["others"]; o.Ready || !strings.Contains(o.Missing, "OpenCode is not on this computer") || o.Install.Page != "https://opencode.ai/docs/" {
 		t.Errorf("others = %+v, want what is to be installed", o)
 	}
-	a.r.On.Binaries[harness.Cursor] = "/nowhere/agent"
-	if got, _ := a.accounts(t); got["cursor"].Missing != "Cursor cannot be used yet: Cursor CLI is not at /nowhere/agent, which WALLFACER_HOST_CURSOR_BINARY names." || got["cursor"].Install.Name != "Cursor CLI" || got["cursor"].Install.Page != "" {
-		t.Errorf("cursor = %+v, want that a setting is wrong, and nothing that installs it", got["cursor"])
+	a.r.On.Binaries[harness.Grok] = "/nowhere/grok"
+	if got, _ := a.accounts(t); got["grok"].Missing != "Grok Build is not at /nowhere/grok, which WALLFACER_HOST_GROK_BINARY names." || got["grok"].Install.Name != "Grok Build" || got["grok"].Install.Page != "" {
+		t.Errorf("grok = %+v, want that a setting is wrong, and nothing that installs it", got["grok"])
 	}
 	a.r.On.Keys = map[account.ID]bool{account.OpenAI: true}
 	if got, _ := a.accounts(t); !got["openai"].Ready || got["openai"].Reads {
@@ -102,13 +102,13 @@ func TestModels_WhichProgramsRunThem(t *testing.T) {
 		Binaries: runnertest.Programs(harness.Codex, harness.OpenCode, harness.Pi, harness.Topos),
 		Keys:     map[account.ID]bool{account.Claude: true},
 	}
-	a.r.On.Binaries[harness.Claude], a.r.On.Binaries[harness.Cursor] = "/nowhere/claude", "/nowhere/agent"
+	a.r.On.Binaries[harness.Claude], a.r.On.Binaries[harness.Grok] = "/nowhere/claude", "/nowhere/grok"
 	got, _ := a.accounts(t)
 	for of, want := range map[string][]shownProgram{
 		"claude": {{"claude", "Claude Code", false, false}, {"pi", "Pi", true, false}},
 		"openai": {{"codex", "Codex", false, true}, {"pi", "Pi", false, false}}, // both without a key
 		"latere": {{"topos", "Topos", false, false}},
-		"cursor": {{"cursor", "Cursor CLI", false, true}},
+		"grok":   {{"grok", "Grok Build", false, true}},
 		"others": {{"opencode", "OpenCode", true, true}, {"pi", "Pi", true, false}},
 	} {
 		if !slices.Equal(got[of].Programs, want) {

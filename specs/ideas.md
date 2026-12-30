@@ -201,7 +201,7 @@ git show <commit>^:<path>
 *From* `shared/host-default.md`, `foundations/container-reuse.md`, `shared/overlay-snapshots.md`, `local/terminal-container-exec.md`
 
 ### Hold an agent in its working copy
-**Open.** An agent has all rights of the user; only Codex and Cursor lock themselves in. A limit set by the operating system (Seatbelt on macOS, Landlock or Bubblewrap on Linux) would protect the other files without an image. It was left out on purpose, and the guide warns instead. Take it up when agents work unattended on text of strangers, on a shared computer, or when [host mounts](local/host-mounts.md) need paths that are really read-only.
+**Open.** An agent has all rights of the user; only Codex locks itself in. A limit set by the operating system (Seatbelt on macOS, Landlock or Bubblewrap on Linux) would protect the other files without an image. It was left out on purpose, and the guide warns instead. Take it up when agents work unattended on text of strangers, on a shared computer, or when [host mounts](local/host-mounts.md) need paths that are really read-only.
 *From* `shared/host-exec-mode.md`, `local/workspace-model.md`
 
 ### A hard limit on CPU and memory

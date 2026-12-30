@@ -29,7 +29,7 @@ func TestEveryPackageThatRunsGitIsIsolated(t *testing.T) {
 		if strings.Contains(string(source), "RunIsolated(m)") {
 			isolated[dir] = true
 		}
-		if runsGit.Match(source) && !strings.Contains(string(source), "//go:build cursor_integration") { // that one needs the home of the developer
+		if runsGit.Match(source) && !strings.Contains(string(source), "//go:build grok_integration") { // that one needs the home of the developer
 			runs[dir] = path
 		}
 		return nil

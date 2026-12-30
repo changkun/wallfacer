@@ -336,19 +336,19 @@ func ReadEvents(lines []byte) iter.Seq[Event] {
 func commonToolName(name string) string {
 	name = strings.TrimSpace(name)
 	switch strings.ToLower(name) {
-	case "bash", "shell", "command_execution":
+	case "bash", "shell", "command_execution", "run_terminal_cmd":
 		return "Bash"
 	case "read", "read_file", "read_file_tool", "file_read", "readfile":
 		return "Read"
 	case "write", "write_file", "write_file_tool", "file_write", "writefile":
 		return "Write"
-	case "edit", "edit_file", "modify_file", "file_change", "patch":
+	case "edit", "edit_file", "modify_file", "file_change", "patch", "search_replace":
 		return "Edit"
 	case "glob":
 		return "Glob"
 	case "grep", "search", "find":
 		return "Grep"
-	case "ls", "list":
+	case "ls", "list", "list_dir":
 		return "LS"
 	case "websearch", "web_search":
 		return "WebSearch"

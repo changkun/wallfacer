@@ -288,7 +288,7 @@ asks: yes
 Do you still rename Store.Get? I am about to call it in internal/runner.
 ```
 
-An agent is a program of the same user and could read and write more than this folder. The folder is an arrangement and no protection. Codex and Cursor hold their agents back by a sandbox. Codex is started with this folder and that of the [pages](data-and-storage.md#pages) as ones that may be written too (`Request.Writable`); Cursor has no option for that, so its agent writes messages and evidence at the end of the answer. The key of the server is not in the environment of an agent.
+An agent is a program of the same user and could read and write more than this folder. The folder is an arrangement and no protection. Codex holds its agents back by a sandbox. It is started with this folder and that of the [pages](data-and-storage.md#pages) as ones that may be written too (`Request.Writable`). An agent that cannot write there puts messages and evidence at the end of its answer. The key of the server is not in the environment of an agent.
 
 ### The Budget
 
@@ -302,7 +302,7 @@ tokens: 1.2 million, without this turn
 
 - **An agent that is new to the task** finds a paragraph after its prompt, with the budget and the path of `budget.md`. Each further turn ends with a line of what is used, which also says when a part is used up. A test is told neither, because it judges the work and plans nothing. Without a budget there is no file and no word about it.
 - **The time** is `Task.WorkedMS`: from the start of the process of an agent to its end, in all turns and tests. Agents that work at once count once, and the wait for a free place does not count. It is counted for every task, and booked whenever a minute of work is full, so a server that breaks off loses less than a minute. A retry does not set it back.
-- **Cost and tokens** are `Task.Usage`, which has those of the helpers too, and of the running turn what the program has told so far (`harness.Output.SoFar`). Claude Code tells its tokens during a turn and its cost at the end, OpenCode and Pi tell both, the agent of Wallfacer both where the price of the model is known, Codex and Cursor neither. What is not known is marked "without this turn".
+- **Cost and tokens** are `Task.Usage`, which has those of the helpers too, and of the running turn what the program has told so far (`harness.Output.SoFar`). Claude Code tells its tokens during a turn and its cost at the end, OpenCode and Pi tell both, Grok Build its tokens during a turn and its cost at the end when it knows it, the agent of Wallfacer both where the price of the model is known, Codex neither. What is not known is marked "without this turn".
 - **The file** is written when one of its lines changes, by replacing it as a whole, so that an agent never reads half of it.
 
 ### The Board

@@ -64,7 +64,7 @@ func Providers() []Provider { return slices.Clone(providers) }
 // taken is the order in which an account is used when a person has not chosen any. That of
 // Latere comes behind those with a program of their maker, so that a key for it does not move
 // the work of somebody who has one of these.
-var taken = []account.ID{account.Claude, account.OpenAI, account.Latere, account.Cursor, account.Others}
+var taken = []account.ID{account.Claude, account.OpenAI, account.Latere, account.Grok, account.Others}
 
 var claudeModels = models([][2]string{
 	{"opus", "Opus"}, {"sonnet", "Sonnet"}, {"haiku", "Haiku"}, {"fable", "Fable"},
@@ -110,8 +110,9 @@ var providers = []Provider{
 		},
 	},
 	{
-		Account: account.Cursor, Label: "Cursor",
-		ways: []way{{Cursor, func(Computer) bool { return true }, asIs}}, // it has a sign-in of its own too
+		Account: account.Grok, Label: "Grok Build",
+		Models: models([][2]string{{"grok-4.6", "Grok 4.6"}}, [][2]string{{"grok-4.5", "Grok 4.5"}}),
+		ways:   []way{{Grok, func(Computer) bool { return true }, asIs}}, // it has a sign-in of its own too
 	},
 	{
 		Account: account.Others, Label: "Other providers",
@@ -191,6 +192,7 @@ func (p Provider) keyOnly() bool { return p.Lists }
 var (
 	claudeNames = regexp.MustCompile(`^(claude\b|(opus|sonnet|haiku|fable|opusplan)(\[.*\])?$)`)
 	openAINames = regexp.MustCompile(`^(gpt|chatgpt|codex|o\d)`)
+	grokNames   = regexp.MustCompile(`^(grok|composer)\b`)
 )
 
 // pin stands behind the name of a harness that was chosen with its model.
@@ -219,14 +221,14 @@ func AccountOf(choice string) (a account.ID, model string, ok bool) {
 		return a, named.Model, true
 	}
 	if maker, name, both := strings.Cut(choice, "/"); both {
-		if a := account.ID(strings.ToLower(maker)); a != account.Others {
+		if a := account.Named(maker); a != account.Others {
 			if _, known := providerOf(a); known {
 				return a, name, true
 			}
 		}
 		return account.Others, choice, true // provider/model, as OpenCode and Pi call them
 	}
-	if a := account.ID(strings.ToLower(choice)); choice != "" {
+	if a := account.Named(choice); choice != "" {
 		if _, known := providerOf(a); known {
 			return a, "", true
 		}
@@ -236,6 +238,8 @@ func AccountOf(choice string) (a account.ID, model string, ok bool) {
 		return account.Claude, choice, true
 	case openAINames.MatchString(name):
 		return account.OpenAI, choice, true
+	case grokNames.MatchString(name):
+		return account.Grok, choice, true
 	}
 	return "", choice, false
 }

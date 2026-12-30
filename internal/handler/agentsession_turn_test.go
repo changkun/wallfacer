@@ -820,7 +820,7 @@ func TestAgentTurn_EveryProgram(t *testing.T) {
 	for id, recording := range map[harness.ID]string{
 		harness.Claude:   "headless-run.ndjson",
 		harness.Codex:    "headless-run.ndjson",
-		harness.Cursor:   "headless-run.ndjson",
+		harness.Grok:     "headless-run.ndjson",
 		harness.OpenCode: "tool-calls.jsonl",
 		harness.Pi:       "headless-run.ndjson",
 	} {
@@ -1410,7 +1410,7 @@ func TestAgentTurn_PanicFreesTheSession(t *testing.T) {
 func TestAgentTurn_RefusedMessages(t *testing.T) {
 	t.Parallel()
 	f := newTurnFixture(t, []string{t.TempDir()})
-	delete(f.runner.On.Binaries, harness.Cursor)
+	delete(f.runner.On.Binaries, harness.Grok)
 	f.runner.On.Binaries[harness.Pi] = "/nowhere/pi"
 	cases := []struct {
 		name, body string
@@ -1419,7 +1419,7 @@ func TestAgentTurn_RefusedMessages(t *testing.T) {
 	}{
 		{"the body is not JSON", "{", http.StatusBadRequest, "invalid_body"},
 		{"the task id is not a UUID", `{"message":"hi","focused_task":"7"}`, http.StatusBadRequest, "invalid_id"},
-		{"nothing here runs the model", `{"message":"hi","model":"cursor"}`, http.StatusBadRequest, "chat_model_unusable"},
+		{"nothing here runs the model", `{"message":"hi","model":"grok"}`, http.StatusBadRequest, "chat_model_unusable"},
 		{"the program that was chosen is missing", `{"message":"hi","model":"pi:groq/kimi-k2"}`, http.StatusBadRequest, "chat_model_unusable"},
 		{"the command lacks its title", `{"message":"/create"}`, http.StatusBadRequest, "chat_spec_without_title"},
 		{"the thread does not exist", `{"message":"hi","thread":"nope"}`, http.StatusNotFound, "chat_not_found"},

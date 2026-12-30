@@ -1,4 +1,4 @@
-// The models that a server offers in the tests: those of Claude, Cursor and the others can be
+// The models that a server offers in the tests: those of Claude, Grok Build and the others can be
 // used, and Latere and OpenAI are not connected. Every program but Codex and Pi is on the computer.
 import type { ServerConfig } from '../src/api/types';
 
@@ -21,7 +21,7 @@ export const MODELS: ServerConfig['models'] = [
     programs: [{ id: 'codex', name: 'Codex', ready: false, reads: true }, pi, topos],
     models: [{ id: 'gpt-5', label: 'GPT-5' }],
   },
-  { account: 'cursor', label: 'Cursor', ready: true, harnesses: ['cursor'], reads: true, models: [], programs: [{ id: 'cursor', name: 'Cursor CLI', ready: true, reads: true }] },
+  { account: 'grok', label: 'Grok Build', ready: true, harnesses: ['grok'], reads: true, models: [], programs: [{ id: 'grok', name: 'Grok Build', ready: true, reads: true }] },
   { account: 'others', label: 'Other providers', ready: true, harnesses: ['opencode', 'pi', 'topos'], reads: true, models: [], programs: [{ id: 'opencode', name: 'OpenCode', ready: true, reads: true }, pi] },
 ];
 
@@ -34,4 +34,4 @@ export const modelsOf = (...ready: Program['id'][]): ServerConfig['models'] => M
 });
 
 /** The same with every account and every program. */
-export const allReady = () => settingsWith({ models: modelsOf('claude', 'codex', 'cursor', 'opencode', 'pi', 'topos').map(({ missing: _, ...a }) => a) });
+export const allReady = () => settingsWith({ models: modelsOf('claude', 'codex', 'grok', 'opencode', 'pi', 'topos').map(({ missing: _, ...a }) => a) });

@@ -4,15 +4,18 @@
 package executor_test
 
 import (
+	"bufio"
 	"bytes"
 	"context"
 	"encoding/json/v2"
 	"errors"
 	"fmt"
 	"io"
+	"io/fs"
 	"os"
 	"os/exec"
 	"path/filepath"
+	"runtime"
 	"slices"
 	"strconv"
 	"strings"
@@ -35,11 +38,12 @@ const (
 	childVar  = "WALLFACER_OUTSIDE_CHILD"  // leave a child behind that holds the output open
 )
 
-// These, as the text to print, make the agent print its command line, and its
-// command line with the length of what is on its input.
+// These, as the text to print, make the agent print its command line, its command line with
+// the length of what is on its input, and what it finds at the path that is its last argument.
 const (
 	printArgs  = "<args>"
 	printInput = "<input>"
+	printFile  = "<file>"
 )
 
 func init() {
@@ -74,6 +78,16 @@ func init() {
 		}
 		out = string(data)
 	}
+	if out == printFile {
+		path := os.Args[len(os.Args)-1]
+		about, err := os.Stat(path)
+		if err != nil {
+			fmt.Fprintln(os.Stderr, err)
+			os.Exit(1)
+		}
+		mine := about.Mode().Perm()&0o077 == 0 || runtime.GOOS == "windows"
+		out = fmt.Sprintf("%s %d %t\n", path, about.Size(), mine)
+	}
 	if out == printArgs || out == printInput {
 		line := strings.Join(os.Args[1:], " ")
 		if out == printInput {
@@ -96,7 +110,7 @@ func newBackend(t *testing.T) *executor.HostBackend {
 	if err != nil {
 		t.Fatal(err)
 	}
-	b := executor.NewHostBackend(executor.HostBackendConfig{AgentNice: -1, MaxAgents: 1, Binaries: harness.Binaries{harness.Claude: self, harness.Codex: self, harness.OpenCode: self}})
+	b := executor.NewHostBackend(executor.HostBackendConfig{AgentNice: -1, MaxAgents: 1, Binaries: harness.Binaries{harness.Claude: self, harness.Codex: self, harness.Grok: self, harness.OpenCode: self}})
 	return b
 }
 
@@ -320,7 +334,7 @@ func TestEdge_LaunchFailureLeavesNothingBehind(t *testing.T) {
 	}
 	all := func(path string) executor.HostBackendConfig {
 		return executor.HostBackendConfig{Binaries: harness.Binaries{
-			harness.Claude: path, harness.Codex: path, harness.Cursor: path, harness.OpenCode: path, harness.Pi: path,
+			harness.Claude: path, harness.Codex: path, harness.Grok: path, harness.OpenCode: path, harness.Pi: path,
 		}}
 	}
 	for want, cfg := range map[string]executor.HostBackendConfig{
@@ -330,7 +344,7 @@ func TestEdge_LaunchFailureLeavesNothingBehind(t *testing.T) {
 	} {
 		cfg.AgentNice, cfg.MaxAgents = -1, 1
 		b := executor.NewHostBackend(cfg)
-		for _, id := range []harness.ID{harness.Claude, harness.Codex, harness.Cursor, harness.OpenCode, harness.Pi} {
+		for _, id := range []harness.ID{harness.Claude, harness.Codex, harness.Grok, harness.OpenCode, harness.Pi} {
 			ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
 			h, err := b.Launch(ctx, agentSpec(t, id, ""))
 			cancel()
@@ -369,5 +383,41 @@ func TestEdge_AnAgentThatOnlyAnswers(t *testing.T) {
 		if want := fmt.Sprintf("<%d", len(prompt)); !strings.Contains(line, flag) || !strings.HasSuffix(line, want) {
 			t.Errorf("%s got %q, want %q and %s", id, line, flag, want)
 		}
+	}
+}
+
+// TestEdge_APromptInAFile checks that a program which reads its prompt only from a file gets one
+// that nobody else can read, and that nothing of it stays, also when the agent is stopped.
+func TestEdge_APromptInAFile(t *testing.T) {
+	b := newBackend(t)
+	prompt := strings.Repeat("They said something. ", 20_000)
+	for name, env := range map[string][]string{"to the end": nil, "stopped": {stayVar, "1"}} {
+		t.Run(name, func(t *testing.T) {
+			spec := agentSpec(t, harness.Grok, printFile, env...)
+			spec.Prompt = prompt
+			h, err := b.Launch(context.Background(), spec)
+			if err != nil {
+				t.Fatal(err)
+			}
+			line, err := bufio.NewReader(h.Stdout()).ReadString('\n')
+			if err != nil {
+				t.Fatal(err)
+			}
+			said := strings.Fields(line)
+			if len(said) != 3 || said[1] != strconv.Itoa(len(prompt)) || said[2] != "true" {
+				t.Fatalf("the agent found %q, want a file of %d bytes that only its owner reads", line, len(prompt))
+			}
+			if env != nil {
+				if err := h.Kill(); err != nil {
+					t.Fatal(err)
+				}
+			}
+			if _, err := h.Wait(); err != nil {
+				t.Fatal(err)
+			}
+			if _, err := os.Stat(said[0]); !errors.Is(err, fs.ErrNotExist) {
+				t.Errorf("the file with the prompt is still there: %v", err)
+			}
+		})
 	}
 }

@@ -130,13 +130,17 @@ func sayProgram(mark string, p harness.Provider, id harness.ID, places harness.B
 		fmt.Printf("[ok] %s, with %s, which is a part of Wallfacer\n", p.Label, h.Program().Name)
 		return nil
 	}
+	name := p.Label
+	if program := h.Program().Name; program != name {
+		name += ", with " + program
+	}
 	version, err := cliVersion(path)
 	if err != nil {
-		fmt.Printf("%s %s, with %s: %s\n", mark, p.Label, h.Program().Name, path)
+		fmt.Printf("%s %s: %s\n", mark, name, path)
 		fmt.Printf("    It does not say its version: %v\n", err)
 		return err
 	}
-	fmt.Printf("[ok] %s, with %s: %s\n", p.Label, h.Program().Name, path)
+	fmt.Printf("[ok] %s: %s\n", name, path)
 	fmt.Printf("     %s\n", strings.TrimSpace(version))
 	return nil
 }
@@ -157,7 +161,7 @@ var settingsOf = map[account.ID][]string{
 	account.Latere: {"LATERE_API_KEY", "LATERE_BASE_URL"},
 	account.Claude: {"CLAUDE_CODE_OAUTH_TOKEN", "ANTHROPIC_API_KEY", "ANTHROPIC_BASE_URL", "CLAUDE_DEFAULT_MODEL"},
 	account.OpenAI: {"OPENAI_API_KEY", "OPENAI_BASE_URL", "CODEX_DEFAULT_MODEL"},
-	account.Cursor: {"CURSOR_API_KEY"},
+	account.Grok:   {"XAI_API_KEY"},
 }
 
 // saySettings shows those of an account that are set, with the secrets masked.

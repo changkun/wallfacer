@@ -6,11 +6,12 @@ package harness
 import (
 	"io"
 	"slices"
+	"strings"
 	"testing"
 )
 
 // launch returns what the program of h is started with. The file in which codex leaves
-// its last message is FILE among the arguments.
+// its last message is FILE among the arguments. A prompt that goes into a file is the input.
 func launch(t *testing.T, h Harness, req Request) (argv []string, input io.Reader) {
 	t.Helper()
 	command, err := h.Launch(req)
@@ -22,6 +23,9 @@ func launch(t *testing.T, h Harness, req Request) (argv []string, input io.Reade
 	}
 	if at := slices.Index(command.Args, "--output-last-message"); at >= 0 {
 		command.Args[at+1] = "FILE"
+	}
+	if command.File != "" {
+		return append(command.Args, "PROMPT"), strings.NewReader(command.File)
 	}
 	return command.Args, command.Input
 }
@@ -35,7 +39,7 @@ func TestWhatEveryHarnessSays(t *testing.T) {
 	}{
 		Claude:   {"claude", Abilities{Resume: true, Fork: true, Toolless: true, Works: true}},
 		Codex:    {"codex", Abilities{Works: true}},
-		Cursor:   {"cursor-agent", Abilities{Resume: true, Works: true}},
+		Grok:     {"grok", Abilities{Resume: true, Fork: true, Works: true}},
 		OpenCode: {"opencode", Abilities{Resume: true, Works: true}},
 		Pi:       {"pi", Abilities{Resume: true, Toolless: true, Works: true}},
 		Topos:    {"", Abilities{Resume: true, Toolless: true, Works: true}},

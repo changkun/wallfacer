@@ -14,7 +14,7 @@ import { pagesOf } from '../../tests/settings';
 import SettingsPage from './SettingsPage.vue';
 
 const ENV: Partial<EnvConfig> = {
-  secret_store: 'file', oauth_token: '', api_key: 'sk-a...1234', base_url: '', openai_api_key: '', openai_base_url: '', cursor_api_key: '',
+  secret_store: 'file', oauth_token: '', api_key: 'sk-a...1234', base_url: '', openai_api_key: '', openai_base_url: '', xai_api_key: '',
   model: '', review_model: '', small_model: '', max_parallel_tasks: 7, max_agents: 0, agent_nice: 10,
   keep_awake: true, look_for_updates: true, notify_waiting: false, notify_failing: false, notify_production: false, notify_day: { at: '' }, shows_notices: false,
 };

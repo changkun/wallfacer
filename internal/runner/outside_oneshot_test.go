@@ -391,7 +391,7 @@ func TestEdge_AccountCheck(t *testing.T) {
 }
 
 // TestEdge_ModelsOfAccounts checks that an agent is started with a model of its own
-// account: the default of Claude means nothing to Cursor or to the programs of the others,
+// account: the default of Claude means nothing to Grok Build or to the programs of the others,
 // which choose their model themselves.
 func TestEdge_ModelsOfAccounts(t *testing.T) {
 	t.Parallel()
@@ -399,14 +399,14 @@ func TestEdge_ModelsOfAccounts(t *testing.T) {
 	for account, want := range map[account.ID][2]string{
 		account.Claude: {"claude claude-default", "claude claude-default"},
 		account.OpenAI: {"codex codex-default", "codex codex-default"},
-		account.Cursor: {"cursor ", "cursor "},
+		account.Grok:   {"grok ", "grok "},
 		account.Others: {"opencode ", "opencode "},
 	} {
 		t.Run(string(account), func(t *testing.T) {
 			t.Parallel()
 			b := newBench(t, nil, always(says("PASS"), says("A title")), withEnv(t, append(models, "WALLFACER_SMALL_MODEL="+string(account))...),
 				func(c *runner.RunnerConfig) {
-					for _, id := range []harness.ID{harness.Cursor, harness.OpenCode} {
+					for _, id := range []harness.ID{harness.Grok, harness.OpenCode} {
 						c.Binaries[id] = c.Binaries[harness.Claude]
 					}
 				})

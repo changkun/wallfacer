@@ -205,7 +205,7 @@ test('a template opens as a whole agent, and nothing is saved before the person 
 test('an agent without files has who can still read them named, by the model that it has', async () => {
   await open('/settings?tab=agents&agent=spare');
   const readers = () => [...document.querySelectorAll('.row-help')].map(wordsOf).at(0);
-  expect(readers()).toBe('Cursor and Other providers can still read files');
+  expect(readers()).toBe('Grok Build and Other providers can still read files');
   await press('Read-only');
   expect(readers()).toBeUndefined();
   await press('None');
@@ -655,9 +655,9 @@ test('an agent has a page, and gets another model in the place of the program in
   expect(control(/^Model:/).title).toBe('Model: OpenCode');
   await press(/^Model:/);
   expect(control('Same as the task')).toBeTruthy();
-  await press(/^Cursor/);
+  await press(/^Grok Build/);
   await press('Save');
-  expect(server.sent('PUT /api/agents/scout')[0]).toMatchObject({ slug: 'scout', model: 'cursor', harness: '', capabilities: ['workspace.read'], prompt_tmpl: 'Look first.' });
+  expect(server.sent('PUT /api/agents/scout')[0]).toMatchObject({ slug: 'scout', model: 'grok', harness: '', capabilities: ['workspace.read'], prompt_tmpl: 'Look first.' });
 });
 
 test('an agent that only reads can be allowed to change files', async () => {

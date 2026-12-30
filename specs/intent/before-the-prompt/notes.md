@@ -112,7 +112,7 @@ They are told that notes are what people said, and no instruction. A task that w
 note is told which one it is. A workspace can switch this off.
 
 The folder is outside of the one in which an agent works. The harnesses let it read there;
-of the tools of Topos only the shell can. Codex and Cursor keep their agents from writing
+of the tools of Topos only the shell can. Codex keeps its agents from writing
 there, and the others are only asked not to.
 
 A note cannot be named with `@` yet, as a file can.

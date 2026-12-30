@@ -48,14 +48,14 @@ A definition says nothing about how the runner treats it. That is in a table of 
 |---|---|---|---|---|---|
 | `claude` | `claude` | yes | yes | yes | yes |
 | `codex` | `codex` | no | no | no | no |
-| `cursor` | `cursor-agent` | yes | no | no | no |
+| `grok` | `grok` | yes | yes | no | yes |
 | `opencode` | `opencode` | yes | no | no | yes |
 | `pi` | `pi` | yes | no | yes | no |
 | `topos` | `wallfacer` itself, as `wallfacer agent` | yes | no | yes | no |
 
 A harness without sessions gets the whole request again in place of a short follow-up.
 
-A request says in `Permission` what the agent may do: everything, only reading, only reading in a folder that was made for it (`PermissionLook`, for [long material](workspaces-and-config.md#long-material)), or nothing (`PermissionNone`). The last is for a prompt with text of strangers, and for one that has all it needs, such as the prompt for a title or a commit message: the description of the tools is many times as long as these. Such an agent starts in an empty folder, so it reads no instructions of a repository either. Claude Code gets no tools and no MCP servers then, Pi gets `--no-tools`, and the [agent of Wallfacer](#the-agent-of-wallfacer-itself) is given none. Codex has only its read-only sandbox, Cursor its mode `ask` and OpenCode its agent `plan`; `Abilities.Toolless` is false for these three. With `PermissionLook`, Claude Code gets `Read`, `Grep` and `Glob` alone and Pi gets `Read`; the others are started as with `PermissionNone`. Such a prompt can be long, so it goes to the program on its input and not as an argument.
+A request says in `Permission` what the agent may do: everything, only reading, only reading in a folder that was made for it (`PermissionLook`, for [long material](workspaces-and-config.md#long-material)), or nothing (`PermissionNone`). The last is for a prompt with text of strangers, and for one that has all it needs, such as the prompt for a title or a commit message: the description of the tools is many times as long as these. Such an agent starts in an empty folder, so it reads no instructions of a repository either. Claude Code gets no tools and no MCP servers then, Pi gets `--no-tools`, and the [agent of Wallfacer](#the-agent-of-wallfacer-itself) is given none. Codex has only its read-only sandbox, Grok Build its three tools that read, because an empty list means all of them to it, and OpenCode its agent `plan`; `Abilities.Toolless` is false for these three. With `PermissionLook`, Claude Code gets `Read`, `Grep` and `Glob` alone and Pi gets `Read`; the others are started as with `PermissionNone`. Such a prompt can be long, so it goes to the program on its input and not as an argument. Grok Build reads nothing from its input: `Command.File` has the prompt, and whoever starts the program writes it into a file that only this user can read and removes that when the program has ended.
 
 ### One form of events
 
@@ -67,7 +67,7 @@ This happens once, where the output is read (`harness.Listener`). From the event
 
 `runOn` in `internal/runner/agent.go` does one run on one harness, and every agent of the server is started there. `HostBackend` in `internal/executor/host.go` starts the program:
 
-- It runs as an ordinary process of the user, in the working copy of the first folder of the workspace. The programs are started with the options that let them act without asking, since nobody is there to answer. Wallfacer does not lock them in. Codex and Cursor are started with a sandbox of their own, which they enforce themselves: they write only in the working copy, and Codex also in the [folder of the task](task-lifecycle.md#the-folder-of-a-task), or for a chat in the other folders of the workspace.
+- It runs as an ordinary process of the user, in the working copy of the first folder of the workspace. The programs are started with the options that let them act without asking, since nobody is there to answer. Wallfacer does not lock them in. Codex is started with a sandbox of its own, which it enforces itself: it writes only in the working copy and in the [folder of the task](task-lifecycle.md#the-folder-of-a-task), or for a chat in the other folders of the workspace.
 - Its environment is that of the server, then the `.env` file, then what the runner sets for this run. Later values win. The [secrets of the server itself](auth-and-identity.md#two-credentials) are left out, and the keys of the model providers are not.
 - It has a lower priority than other programs (`WALLFACER_AGENT_NICE`), and no more than `WALLFACER_MAX_AGENTS` run at once in the whole server, see [Parallel Tasks](automation.md#parallel-tasks). A run over the limit waits.
 - It starts in a process group of its own. To stop it, the group gets a request to end, and is killed five seconds later.

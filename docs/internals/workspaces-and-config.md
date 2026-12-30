@@ -102,7 +102,7 @@ Wallfacer adds no instruction file. An agent runs in its working copy and reads 
 
 ## Choosing What an Agent Runs On
 
-A person chooses a **model**. It belongs to an **account**: `claude`, `openai`, `cursor` or `others`. The program that runs it, the **harness**, is found by the server, unless the person has chosen one with the model. `internal/account` names the accounts, and `internal/harness/models.go` has their models and the harnesses that run them; nothing else in the repository lists these. What a harness is made of is on the page [Agents, Workflows and Harnesses](agents.md#harnesses).
+A person chooses a **model**. It belongs to an **account**: `latere`, `claude`, `openai`, `grok` or `others`. The program that runs it, the **harness**, is found by the server, unless the person has chosen one with the model. `internal/account` names the accounts, and `internal/harness/models.go` has their models and the harnesses that run them; nothing else in the repository lists these. What a harness is made of is on the page [Agents, Workflows and Harnesses](agents.md#harnesses).
 
 ### What Was Chosen
 
@@ -130,7 +130,7 @@ The console gets the accounts with their models and the programs that run them f
 
 ### Whether It Can Be Used
 
-An account is ready when a harness of it has its program and can use the account. Claude Code and Cursor keep their sign-ins where only they can read them, so they are taken at their word, and a missing sign-in shows when the agent runs. Codex needs the sign-in in `~/.codex/auth.json` or in the keyring, or an API key in the settings. Pi needs the key of the account. All this is looked up each time, so a program that was installed or signed in a moment ago counts without a restart.
+An account is ready when a harness of it has its program and can use the account. Claude Code and Grok Build keep their sign-ins where only they can read them, so they are taken at their word, and a missing sign-in shows when the agent runs. Codex needs the sign-in in `~/.codex/auth.json` or in the keyring, or an API key in the settings. Pi needs the key of the account. All this is looked up each time, so a program that was installed or signed in a moment ago counts without a restart.
 
 `Handler.canRun` refuses a task or a message for which somebody has chosen what is not ready. The reason is a sentence for the person (`NotReadyError`), and the settings show the same one. Without a choice nothing is refused: the task runs on the default, and if that is not ready, its program says why.
 

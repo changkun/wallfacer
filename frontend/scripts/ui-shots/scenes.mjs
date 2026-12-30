@@ -1119,7 +1119,7 @@ export const SCENES = {
   'settings-prompt': { at: '/settings?tab=prompts', open: steps((page) => page.getByRole('main').locator('[aria-expanded=false]').first().click(), (page) => page.getByRole('main').getByRole('textbox').first().waitFor()) },
   'settings-execution-changed': { at: '/settings?tab=execution', before: answers('**/api/env', { max_checks: 4 }) },
   'settings-models': { at: '/settings?tab=models' },
-  'settings-models-connected': { at: '/settings?tab=models', before: accounts(MARA, SIGNED_IN, { claude: { works: true }, cursor: { works: true } }) },
+  'settings-models-connected': { at: '/settings?tab=models', before: accounts(MARA, SIGNED_IN, { claude: { works: true }, grok: { works: true } }) },
   'settings-models-failed': {
     at: '/settings?tab=models',
     before: accounts(MARA, { by: 'shell' }, { claude: { works: false, answer: 'OAuth token has expired. Please obtain a new token or refresh your existing token.' }, others: { works: false, answer: 'The agent did not respond within 3 min. Check its sign-in and the network, then try again.' } }),

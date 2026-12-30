@@ -29,7 +29,7 @@ func TestSettingsHaveTheirPresentNames(t *testing.T) {
 		"nothing chosen":                {"WALLFACER_AUTO_PUSH=false\nWALLFACER_AUTO_PUSH_THRESHOLD=3\n", "", "", ""},
 		"a program for all":             {"WALLFACER_DEFAULT_SANDBOX=codex\n", "openai", "", ""},
 		"one for the work":              {"WALLFACER_DEFAULT_SANDBOX=codex\nWALLFACER_SANDBOX_IMPLEMENTATION=Claude\n", "claude", "", ""},
-		"one for tests":                 {"WALLFACER_SANDBOX_TESTING=cursor\n", "", "cursor", ""},
+		"one for tests":                 {"WALLFACER_SANDBOX_TESTING=cursor\n", "", "grok", ""},
 		"a model for tests":             {"WALLFACER_TEST_MODEL=gpt-5\nWALLFACER_SANDBOX_TESTING=cursor\n", "", "gpt-5", ""},
 		"numbers for tests and reviews": {"WALLFACER_MAX_TEST_PARALLEL=4\nWALLFACER_REVIEW_FORKS=2\n", "", "", ""},
 		"one for titles":                {"WALLFACER_SANDBOX_TITLE=codex\nWALLFACER_SANDBOX_OVERSIGHT=claude\n", "", "", "openai"},
@@ -103,7 +103,7 @@ func TestAnAccessTokenInThePlaceOfAKey(t *testing.T) {
 // Whoever keeps the keys in the keyring of the computer has the same token there. No file gets
 // it, because that is what they have chosen.
 func TestAnAccessTokenInTheKeyring(t *testing.T) {
-	const token, others = "eyJhbGciOiJub25lIn0.eyJleHAiOjF9.c2ln", "CURSOR_API_KEY=mine\n"
+	const token, others = "eyJhbGciOiJub25lIn0.eyJleHAiOjF9.c2ln", "XAI_API_KEY=mine\n"
 	for was, want := range map[string]envconfig.Config{
 		"OPENAI_API_KEY=" + token + "\n": {},
 		"OPENAI_API_KEY=sk-real\n":       {OpenAIAPIKey: "sk-real"},
@@ -117,8 +117,8 @@ func TestAnAccessTokenInTheKeyring(t *testing.T) {
 		h.migrated()
 		is, err := envconfig.Parse(h.EnvFile)
 		h.must(err)
-		if is.SecretStore != "keyring" || is.OpenAIAPIKey != want.OpenAIAPIKey || is.OAuthToken != want.OAuthToken || is.CursorAPIKey != "mine" {
-			t.Errorf("%q has become the keys %q, %q and %q in the %s", was, is.OpenAIAPIKey, is.OAuthToken, is.CursorAPIKey, is.SecretStore)
+		if is.SecretStore != "keyring" || is.OpenAIAPIKey != want.OpenAIAPIKey || is.OAuthToken != want.OAuthToken || is.XAIAPIKey != "mine" {
+			t.Errorf("%q has become the keys %q, %q and %q in the %s", was, is.OpenAIAPIKey, is.OAuthToken, is.XAIAPIKey, is.SecretStore)
 		}
 		for name, content := range h.all(true) {
 			if strings.Contains(content, token) {

@@ -72,7 +72,7 @@ published API states them. The root is `https://api.latere.ai/v1/agents`.
 Two consequences shape everything below.
 
 1. **Hosted execution is a mode of the native harness, not a remote copy of
-   the CLI harnesses.** Wallfacer's Claude Code, Codex, Cursor, OpenCode and
+   the CLI harnesses.** Wallfacer's Claude Code, Codex, Grok Build, OpenCode and
    Pi harnesses are local processes and stay local. The hosted session is the
    same kind of run as the in-process native harness
    (Topos, `runInProcess`): one agent,

@@ -30,7 +30,7 @@ var limitWords = [][]string{
 // sessionWords are those of a CLI that no longer has the session.
 var sessionWords = [][]string{
 	{"no conversation found"}, {"no rollout found"}, {"no session found"},
-	{"session", "not found"}, {"thread", "not found"}, {"conversation", "not found"},
+	{"session does not exist"}, {"session", "not found"}, {"thread", "not found"}, {"conversation", "not found"},
 }
 
 // Reason is why a run failed. beside is what the program printed that is no event of the run.

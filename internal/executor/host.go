@@ -135,15 +135,48 @@ func (b *HostBackend) Launch(ctx context.Context, spec Spec) (Handle, error) {
 		release()
 		return nil, fmt.Errorf("host backend: the arguments of %s: %w", spec.Harness, err)
 	}
-	handle, err := b.start(ctx, spec, bin, command, env, release)
+	remove, err := writePrompt(&command)
 	if err != nil {
+		release()
+		return nil, fmt.Errorf("host backend: the prompt for %s: %w", spec.Harness, err)
+	}
+	over := func() {
 		if command.Report != nil {
 			command.Report.Discard()
 		}
+		remove()
 		release()
+	}
+	handle, err := b.start(ctx, spec, bin, command, env, over)
+	if err != nil {
+		over()
 		return nil, err
 	}
 	return handle, nil
+}
+
+// writePrompt writes the file of a command that has one, which only this person can read, and
+// adds its path to the arguments. remove removes the file.
+func writePrompt(command *harness.Command) (remove func(), err error) {
+	if command.File == "" {
+		return func() {}, nil
+	}
+	file, err := os.CreateTemp("", "wallfacer-prompt-*.md")
+	if err != nil {
+		return nil, err
+	}
+	remove = func() {
+		if err := os.Remove(file.Name()); err != nil {
+			logger.Runner.Warn("the file with a prompt stays", "file", file.Name(), "error", err)
+		}
+	}
+	_, err = file.WriteString(command.File)
+	if err := errors.Join(err, file.Close()); err != nil {
+		remove()
+		return nil, err
+	}
+	command.Args = append(command.Args, file.Name())
+	return remove, nil
 }
 
 // farewell is how long an agent, and what it has started, may take to put things away once
@@ -154,8 +187,8 @@ const farewell = 5 * time.Second
 // A child that it left behind can hold it open for good.
 const outputGrace = 2 * time.Second
 
-// start runs bin and follows it to its end. release is called when it is over.
-func (b *HostBackend) start(ctx context.Context, spec Spec, bin string, command harness.Command, env []string, release func()) (*hostHandle, error) {
+// start runs bin and follows it to its end. over is called then, and not when it cannot run.
+func (b *HostBackend) start(ctx context.Context, spec Spec, bin string, command harness.Command, env []string, over func()) (*hostHandle, error) {
 	h := &hostHandle{
 		name: spec.Name, taskID: spec.Labels["wallfacer.task.id"],
 		cmd: exec.CommandContext(ctx, bin, command.Args...), stdout: newStream(), stderr: newStream(), done: make(chan struct{}),
@@ -186,7 +219,6 @@ func (b *HostBackend) start(ctx context.Context, spec Spec, bin string, command 
 		h.code, h.err = exitOf(h.cmd, h.cmd.Wait())
 		if result != nil {
 			result.finish()
-			command.Report.Discard()
 		}
 		h.stdout.end()
 		h.stderr.end()
@@ -196,7 +228,7 @@ func (b *HostBackend) start(ctx context.Context, spec Spec, bin string, command 
 			delete(b.procs, h.name)
 		}
 		b.procMu.Unlock()
-		release()
+		over()
 		close(h.done)
 	}()
 	return h, nil

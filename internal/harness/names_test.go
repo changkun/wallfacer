@@ -17,7 +17,7 @@ import (
 // this package, so that one more needs a change nowhere else.
 func TestNames(t *testing.T) {
 	t.Parallel()
-	names := map[string]ID{"Claude": Claude, "Codex": Codex, "Cursor": Cursor, "OpenCode": OpenCode, "Pi": Pi, "Topos": Topos}
+	names := map[string]ID{"Claude": Claude, "Codex": Codex, "Grok": Grok, "OpenCode": OpenCode, "Pi": Pi, "Topos": Topos}
 	if len(names) != len(All()) {
 		t.Fatalf("the test knows %v, and there are %v", names, All())
 	}

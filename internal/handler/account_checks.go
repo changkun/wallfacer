@@ -27,8 +27,8 @@ func (h *Handler) accessTo(a account.ID, settings envconfig.Config) accountAcces
 		access.token, access.key, access.address = settings.OAuthToken, settings.APIKey, settings.BaseURL
 	case account.OpenAI:
 		access.key, access.address = settings.OpenAIAPIKey, settings.OpenAIBaseURL
-	case account.Cursor:
-		access.key = settings.CursorAPIKey
+	case account.Grok:
+		access.key = settings.XAIAPIKey
 	case account.Latere:
 		access.key, access.address = settings.LatereAPIKey, settings.LatereBaseURL
 	}

@@ -62,7 +62,9 @@ func TestFor_WhatRunsAModel(t *testing.T) {
 		"an account has a default model":     {has: []ID{Claude, Codex}, choice: "claude", need: work, want: Pick{Claude, ""}},
 		"a model of OpenAI":                  {has: []ID{Claude, Codex}, keys: []account.ID{account.OpenAI}, choice: "gpt-5", need: work, want: Pick{Codex, "gpt-5"}},
 		"a model with its account":           {has: []ID{Claude, Codex}, keys: []account.ID{account.OpenAI}, choice: "openai/my-own", need: work, want: Pick{Codex, "my-own"}},
-		"Cursor":                             {has: []ID{Claude, Cursor}, choice: "cursor/gpt-5", need: work, want: Pick{Cursor, "gpt-5"}},
+		"Grok Build":                         {has: []ID{Claude, Grok}, choice: "grok/gpt-5", need: work, want: Pick{Grok, "gpt-5"}},
+		"Grok Build by a model":              {has: []ID{Claude, Grok}, choice: "grok-4.7", need: work, want: Pick{Grok, "grok-4.7"}},
+		"Grok Build by its earlier name":     {has: []ID{Claude, Grok}, choice: "cursor/composer", need: work, want: Pick{Grok, "composer"}},
 		"another provider":                   {has: []ID{Claude, OpenCode, Pi}, choice: "groq/kimi-k2", need: work, want: Pick{OpenCode, "groq/kimi-k2"}},
 		"another provider with Pi alone":     {has: []ID{Claude, Pi}, choice: "groq/kimi-k2", need: work, want: Pick{Pi, "groq/kimi-k2"}},
 		"a harness by its name":              {has: []ID{Claude, OpenCode, Pi}, choice: "pi:openrouter/kimi-k3", need: work, want: Pick{Pi, "openrouter/kimi-k3"}},
@@ -118,7 +120,7 @@ func TestFor_LittleWork(t *testing.T) {
 		"not the default one of the account":     {has: []ID{Claude}, models: map[account.ID]string{account.Claude: "opus"}, want: Pick{Claude, "haiku"}},
 		"that of the account that does the work": {has: []ID{Claude, Codex}, standard: "gpt-5", want: Pick{Codex, "gpt-6-luna"}},
 		"by the name that the harness has":       {has: []ID{Pi}, standard: "opus", want: Pick{Pi, "anthropic/claude-haiku-5-5"}},
-		"an account without one":                 {has: []ID{Claude, Cursor}, standard: "cursor/gpt-5", want: Pick{Cursor, "gpt-5"}},
+		"an account without one":                 {has: []ID{Claude, Grok}, standard: "grok/gpt-5", want: Pick{Grok, "gpt-5"}},
 		"a default that says no account":         {has: []ID{Claude}, standard: "house-model", want: Pick{Claude, "house-model"}},
 		"an address " + own:                      {has: []ID{Claude}, standard: "claude", elsewhere: account.Claude, want: Pick{Claude, ""}},
 		"another account by a rule":              {has: []ID{Claude, Codex}, standard: "opus", only: []account.ID{account.OpenAI}, want: Pick{Codex, "gpt-6-luna"}},
@@ -235,7 +237,7 @@ func TestCandidates(t *testing.T) {
 	for a, want := range map[account.ID]string{
 		account.Latere: "topos:false",
 		account.Claude: "claude:false pi:false", account.OpenAI: "codex:true pi:true",
-		account.Cursor: "cursor:false", account.Others: "opencode:false pi:true",
+		account.Grok: "grok:false", account.Others: "opencode:false pi:true",
 	} {
 		var got []string
 		for _, one := range c.Candidates(a, Need{Works: true}) {
@@ -250,11 +252,11 @@ func TestCandidates(t *testing.T) {
 // TestChoice_AsAPersonMakesIt checks that a choice means the same when its harness has become a
 // part of its name.
 func TestChoice_AsAPersonMakesIt(t *testing.T) {
-	c := computerWith(t, Claude, Codex, Cursor, OpenCode, Pi)
+	c := computerWith(t, Claude, Codex, Grok, OpenCode, Pi)
 	c.Keys[account.OpenAI] = true
 	for chosen, want := range map[Choice]string{
 		{Model: "pi:groq/kimi-k2"}: "pi:groq/kimi-k2", {Harness: Pi}: "pi:", {"groq/kimi-k2", OpenCode}: "opencode:groq/kimi-k2",
-		{Harness: Codex}: "openai", {"gpt-5", Codex}: "gpt-5", {"house-model", Codex}: "openai/house-model", {Harness: Cursor}: "cursor",
+		{Harness: Codex}: "openai", {"gpt-5", Codex}: "gpt-5", {"house-model", Codex}: "openai/house-model", {Harness: Grok}: "grok",
 	} {
 		named := chosen.Named()
 		if named != want {

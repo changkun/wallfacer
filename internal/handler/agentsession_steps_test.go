@@ -199,8 +199,8 @@ func TestChatStep_Validate(t *testing.T) {
 func TestChatStep_NeedsNoModel(t *testing.T) {
 	t.Parallel()
 	f, ws := chatAboutSpec(t, spec.StatusDrafted)
-	delete(f.runner.On.Binaries, harness.Cursor)
-	f.sendAccepted(t, map[string]any{"message": "/status validated", "focused_spec": stepSpec, "model": "cursor"})
+	delete(f.runner.On.Binaries, harness.Grok)
+	f.sendAccepted(t, map[string]any{"message": "/status validated", "focused_spec": stepSpec, "model": "grok"})
 	if got := readStatus(t, ws, stepSpec); got != spec.StatusValidated {
 		t.Errorf("the spec is %s, want validated", got)
 	}

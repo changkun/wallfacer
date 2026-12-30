@@ -96,7 +96,7 @@ func TestParseBinaries(t *testing.T) {
 	var content strings.Builder
 	for _, id := range harness.All() {
 		h, _ := harness.Lookup(id)
-		if setting := h.Program().Setting; setting != "" && id != harness.Cursor {
+		if setting := h.Program().Setting; setting != "" && id != harness.Grok {
 			want[id] = "/opt/" + string(id)
 			fmt.Fprintf(&content, "%s=%s\n", setting, want[id])
 		}
@@ -227,16 +227,16 @@ CODEX_DEFAULT_MODEL=codex-mini-latest
 // TestUpdateAccounts verifies that what an account needs is there after Update has written it.
 func TestUpdateAccounts(t *testing.T) {
 	path := writeEnvFile(t, "")
-	cursor, latere, address := "cur-written", "lat-written", "https://models.example.com"
-	if err := envconfig.Update(path, envconfig.Updates{CursorAPIKey: &cursor, LatereAPIKey: &latere, LatereBaseURL: &address}); err != nil {
+	grok, latere, address := "xai-written", "lat-written", "https://models.example.com"
+	if err := envconfig.Update(path, envconfig.Updates{XAIAPIKey: &grok, LatereAPIKey: &latere, LatereBaseURL: &address}); err != nil {
 		t.Fatalf("Update: %v", err)
 	}
 	cfg, err := envconfig.Parse(path)
 	if err != nil {
 		t.Fatalf("Parse: %v", err)
 	}
-	if cfg.CursorAPIKey != cursor || cfg.LatereAPIKey != latere || cfg.LatereBaseURL != address {
-		t.Errorf("Cursor %q, Latere %q at %q; want %q, %q at %q", cfg.CursorAPIKey, cfg.LatereAPIKey, cfg.LatereBaseURL, cursor, latere, address)
+	if cfg.XAIAPIKey != grok || cfg.LatereAPIKey != latere || cfg.LatereBaseURL != address {
+		t.Errorf("Grok Build %q, Latere %q at %q; want %q, %q at %q", cfg.XAIAPIKey, cfg.LatereAPIKey, cfg.LatereBaseURL, grok, latere, address)
 	}
 }
 

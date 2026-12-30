@@ -156,9 +156,9 @@ func TestKeyringConcurrentUpdatesPreserveFields(t *testing.T) {
 	if err := Update(path, Updates{SecretStore: &mode}); err != nil {
 		t.Fatal(err)
 	}
-	a, b, c := "claude-new", "openai-new", "cursor-new"
+	a, b, c := "claude-new", "openai-new", "xai-new"
 	var wg sync.WaitGroup
-	for _, u := range []Updates{{APIKey: &a}, {OpenAIAPIKey: &b}, {CursorAPIKey: &c}} {
+	for _, u := range []Updates{{APIKey: &a}, {OpenAIAPIKey: &b}, {XAIAPIKey: &c}} {
 		wg.Go(func() {
 			if err := Update(path, u); err != nil {
 				t.Error(err)
@@ -167,7 +167,7 @@ func TestKeyringConcurrentUpdatesPreserveFields(t *testing.T) {
 	}
 	wg.Wait()
 	cfg, err := Parse(path)
-	if err != nil || cfg.APIKey != a || cfg.OpenAIAPIKey != b || cfg.CursorAPIKey != c {
+	if err != nil || cfg.APIKey != a || cfg.OpenAIAPIKey != b || cfg.XAIAPIKey != c {
 		t.Fatalf("concurrent updates lost a field: %v", err)
 	}
 }

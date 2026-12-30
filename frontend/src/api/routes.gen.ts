@@ -798,7 +798,7 @@ export interface Routes {
       base_url?: string | null;
       openai_api_key?: string | null;
       openai_base_url?: string | null;
-      cursor_api_key?: string | null;
+      xai_api_key?: string | null;
       latere_api_key?: string | null;
       latere_base_url?: string | null;
       model?: string | null;
@@ -830,7 +830,7 @@ export interface Routes {
       base_url?: string | null;
       openai_api_key?: string | null;
       openai_base_url?: string | null;
-      cursor_api_key?: string | null;
+      xai_api_key?: string | null;
       latere_api_key?: string | null;
       latere_base_url?: string | null;
     };

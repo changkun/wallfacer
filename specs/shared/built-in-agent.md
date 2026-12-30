@@ -26,7 +26,7 @@ dispatched_task_id: null
 
 ## Problem
 
-Wallfacer runs the programs of others: Claude Code, Codex, Cursor, OpenCode and Pi. Somebody who
+Wallfacer runs the programs of others: Claude Code, Codex, Grok Build, OpenCode and Pi. Somebody who
 has an API key and none of these programs has to install one before anything happens. And the
 models of the Latere platform, one address with the models of many makers, belong to no
 program at all.

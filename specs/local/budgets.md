@@ -73,7 +73,7 @@ tokens: 1.2 million, without this turn
   kept with the task and booked each minute, so it stays right over a restart, and a retry does not set it back.
 - **Cost and tokens** are those that the console shows for the task, so the title, the summary and a review are in them, and
   those of the running turn as far as its program reports them while it works. When it does not, the file says "without this
-  turn". Claude Code reports its tokens in a turn and its cost only at the end, Codex and Cursor neither.
+  turn". Claude Code reports its tokens in a turn and its cost only at the end, Grok Build too, Codex neither.
 - Each further turn begins with one line that says what is used. When the budget is used up, the line says that
   too, and that the agent brings the work to an end that can be kept.
 - **A test is told nothing.** It judges the work and plans none, and should not judge less because little is left. What it uses

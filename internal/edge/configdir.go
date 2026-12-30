@@ -32,13 +32,13 @@ const envTemplate = `# The settings of Wallfacer. The page Settings changes them
 # OPENAI_API_KEY=
 # OPENAI_BASE_URL=
 
-# Cursor:
-# CURSOR_API_KEY=
+# Grok Build:
+# XAI_API_KEY=
 
 # Models
 # ------
 # What agents run on when nothing else was chosen. It is an account (latere,
-# claude, openai, cursor), a model of it (opus), or both (openai/gpt-6.2-sol).
+# claude, openai, grok), a model of it (opus), or both (openai/gpt-6.2-sol).
 # WALLFACER_MODEL=
 # For reviews, when that should be another one:
 # WALLFACER_REVIEW_MODEL=

@@ -137,7 +137,7 @@ func TestASignInThatEndsWithoutOne(t *testing.T) {
 func TestASignInThatCannotBegin(t *testing.T) {
 	h, _, dir := signsIn(t, "", claude)
 	for _, serve := range []http.HandlerFunc{h.StartSignIn, h.SignInStatus, h.CancelSignIn} {
-		wantResponse(t, askSignIn(serve, "cursor"), http.StatusNotFound, "sign_in_unknown")
+		wantResponse(t, askSignIn(serve, "grok"), http.StatusNotFound, "sign_in_unknown")
 	}
 	wantResponse(t, askSignIn(h.StartSignIn, "openai"), http.StatusConflict, "sign_in_not_installed")
 	if is := statusOf(t, h, "openai"); is.By != harness.AccessNone || is.Command != "codex login" {

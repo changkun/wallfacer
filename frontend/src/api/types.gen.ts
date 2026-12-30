@@ -1130,7 +1130,7 @@ export interface EnvConfig {
   openai_api_key: string;
   openai_base_url: string;
   /** masked */
-  cursor_api_key: string;
+  xai_api_key: string;
   /** masked */
   latere_api_key: string;
   latere_base_url: string;
@@ -1491,7 +1491,7 @@ export type GraphNodeKind = 'spec' | 'task';
  * ID identifies a harness implementation. String values match the
  * existing sandbox.Type values for forward compatibility.
  */
-export type HarnessID = '' | 'claude' | 'codex' | 'cursor' | 'opencode' | 'pi' | 'topos';
+export type HarnessID = '' | 'claude' | 'codex' | 'grok' | 'opencode' | 'pi' | 'topos';
 
 /** healthResponse is the JSON shape returned by GET /api/debug/health. */
 export interface HealthResponse {
@@ -2090,7 +2090,7 @@ export type MessageTopic = 'check' | 'conflict' | 'files' | 'handover' | 'merge'
  * ID is whose models an agent uses, and so whom the person pays for it. A person chooses
  * among these and their models.
  */
-export type ModelAccount = 'claude' | 'cursor' | 'latere' | 'openai' | 'others';
+export type ModelAccount = 'claude' | 'grok' | 'latere' | 'openai' | 'others';
 
 /** Model is one that a person can choose without knowing its name. */
 export interface ModelChoice {

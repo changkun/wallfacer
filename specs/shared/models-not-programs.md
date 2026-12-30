@@ -31,7 +31,7 @@ dispatched_task_id: null
 
 # A Person Chooses a Model, and Wallfacer the Program
 
-An agent of Wallfacer is a model that is run by a program: Claude Code, Codex, Cursor, OpenCode,
+An agent of Wallfacer is a model that is run by a program: Claude Code, Codex, Grok Build, OpenCode,
 Pi, or the [agent of Wallfacer itself](built-in-agent.md). The code calls the program a *harness*. The console asked for
 it in five places and showed it on every card, although nobody has a reason to care: a person
 wants a good result, at a price, on an account that they pay for. That is the model and the account.
@@ -76,7 +76,7 @@ One field in every place (`frontend/src/models/ModelField.vue`), with a list tha
 
 A choice is one string: `opus`, `claude`, `openai/gpt-6.2-sol`, `openrouter/kimi-k3`, or with a harness
 `pi:openrouter/kimi-k3` and `opencode:` for its default model. Names of models have colons too, as `qwen3:32b`, so
-what stands before the colon counts only when it is the ID of a harness. The rows of Claude Code, Codex and Cursor
+what stands before the colon counts only when it is the ID of a harness. The rows of Claude Code, Codex and Grok Build
 store the model alone, and those of OpenCode and Pi the harness with it.
 
 The list is in the server (`internal/harness/models.go`) and nowhere else, and `programs` of each account says
@@ -85,7 +85,7 @@ its own has other models; then only its default is offered, and any name can be 
 
 ### Settings, Models
 
-The default model, and a row for each account: **Latere**, **Claude**, **OpenAI**, **Cursor** and **Other providers**. A press
+The default model, and a row for each account: **Latere**, **Claude**, **OpenAI**, **Grok Build** and **Other providers**. A press
 on a row that is not ready shows the one thing that is missing. When that is the program, it has the command that installs it, to
 copy, or the page that says how.
 
@@ -169,7 +169,7 @@ type Harness interface {
 
 ## Not checked
 
-The output of Cursor, OpenCode and Pi is recorded by hand from their documentation and from earlier runs, and Topos
+The output of Grok Build, OpenCode and Pi is recorded by hand from their documentation and from earlier runs, and Topos
 was run with prepared answers. No test starts a real agent.
 
 ## Left out

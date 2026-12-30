@@ -118,7 +118,7 @@ type envConfigResponse struct {
 	BaseURL          string            `json:"base_url"`
 	OpenAIAPIKey     string            `json:"openai_api_key"` // masked
 	OpenAIBaseURL    string            `json:"openai_base_url"`
-	CursorAPIKey     string            `json:"cursor_api_key"` // masked
+	XAIAPIKey        string            `json:"xai_api_key"`    // masked
 	LatereAPIKey     string            `json:"latere_api_key"` // masked
 	LatereBaseURL    string            `json:"latere_base_url"`
 	Model            string            `json:"model"`        // for work, as [harness.AccountOf] reads it; empty: the first account that is ready
@@ -163,7 +163,7 @@ func (h *Handler) GetEnvConfig(w http.ResponseWriter, r *http.Request) {
 		BaseURL:          cfg.BaseURL,
 		OpenAIAPIKey:     envconfig.MaskToken(cfg.OpenAIAPIKey),
 		OpenAIBaseURL:    cfg.OpenAIBaseURL,
-		CursorAPIKey:     envconfig.MaskToken(cfg.CursorAPIKey),
+		XAIAPIKey:        envconfig.MaskToken(cfg.XAIAPIKey),
 		LatereAPIKey:     envconfig.MaskToken(cfg.LatereAPIKey),
 		LatereBaseURL:    cfg.LatereBaseURL,
 		Model:            cfg.Model,
@@ -200,7 +200,7 @@ func (h *Handler) UpdateEnvConfig(w http.ResponseWriter, r *http.Request) {
 		BaseURL          *string            `json:"base_url"`
 		OpenAIAPIKey     *string            `json:"openai_api_key"`
 		OpenAIBaseURL    *string            `json:"openai_base_url"`
-		CursorAPIKey     *string            `json:"cursor_api_key"`
+		XAIAPIKey        *string            `json:"xai_api_key"`
 		LatereAPIKey     *string            `json:"latere_api_key"`
 		LatereBaseURL    *string            `json:"latere_base_url"`
 		Model            *string            `json:"model"`
@@ -229,7 +229,7 @@ func (h *Handler) UpdateEnvConfig(w http.ResponseWriter, r *http.Request) {
 		BaseURL:          req.BaseURL,
 		OpenAIAPIKey:     unlessEmpty(req.OpenAIAPIKey),
 		OpenAIBaseURL:    req.OpenAIBaseURL,
-		CursorAPIKey:     unlessEmpty(req.CursorAPIKey),
+		XAIAPIKey:        unlessEmpty(req.XAIAPIKey),
 		LatereAPIKey:     unlessEmpty(req.LatereAPIKey),
 		LatereBaseURL:    req.LatereBaseURL,
 		Model:            trimmed(req.Model),
@@ -245,7 +245,7 @@ func (h *Handler) UpdateEnvConfig(w http.ResponseWriter, r *http.Request) {
 	for _, name := range req.Remove {
 		secret, known := map[string]**string{
 			"oauth_token": &updates.OAuthToken, "api_key": &updates.APIKey,
-			"openai_api_key": &updates.OpenAIAPIKey, "cursor_api_key": &updates.CursorAPIKey,
+			"openai_api_key": &updates.OpenAIAPIKey, "xai_api_key": &updates.XAIAPIKey,
 			"latere_api_key": &updates.LatereAPIKey,
 		}[name]
 		if !known {

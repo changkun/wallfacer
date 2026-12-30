@@ -24,7 +24,7 @@ func TestPermission_OfOneThatAnswers(t *testing.T) {
 			"exec --sandbox read-only --skip-git-repo-check --json --color never --model m --output-last-message FILE -",
 			"exec --sandbox read-only --skip-git-repo-check --json --color never --model m --output-last-message FILE -",
 		},
-		Cursor:   {"-p --output-format stream-json --sandbox enabled --model m --mode ask --trust", "-p --output-format stream-json --sandbox enabled --model m --mode ask --trust"},
+		Grok:     {"--output-format streaming-messages-json --no-auto-update --no-plan --model m --tools read_file,grep,list_dir --deny MCPTool --prompt-file PROMPT", "--output-format streaming-messages-json --no-auto-update --no-plan --model m --tools read_file,grep,list_dir --deny MCPTool --prompt-file PROMPT"},
 		OpenCode: {"run --format json --model m --agent plan", "run --format json --model m --agent plan"},
 		Pi:       {"-p --mode json --model m --no-tools", "-p --mode json --model m --tools Read"},
 	} {
@@ -56,7 +56,7 @@ func TestPermission_OfOneThatAnswers(t *testing.T) {
 // TestPermissionNone_OnlyWhenAsked checks that a request without a permission
 // still has the prompt among its arguments.
 func TestPermissionNone_OnlyWhenAsked(t *testing.T) {
-	for _, id := range []ID{Claude, Codex, Cursor, OpenCode, Pi} {
+	for _, id := range []ID{Claude, Codex, OpenCode, Pi} {
 		h, _ := Lookup(id)
 		if argv, input := launch(t, h, Request{Prompt: "do it"}); input != nil || !slices.Contains(argv, "do it") {
 			t.Errorf("%s gets %q and input %v", id, argv, input)
@@ -97,7 +97,7 @@ func TestPermissionReadOnly(t *testing.T) {
 	for id, want := range map[ID]string{
 		Claude:   "--disallowedTools Write,Edit,MultiEdit,NotebookEdit",
 		Codex:    "--sandbox read-only",
-		Cursor:   "--mode plan",
+		Grok:     "--deny Edit --deny Write",
 		OpenCode: "--agent plan",
 		Pi:       "--tools Read",
 	} {

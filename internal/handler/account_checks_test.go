@@ -58,7 +58,7 @@ func TestAccount_RemembersTheLastTest(t *testing.T) {
 	a.wantCheck(t, "claude", "", "before a test")
 	a.accountsAnswer("PASS", nil)
 	a.testAccount(t, `{"account":"claude"}`)
-	a.testAccount(t, `{"account":"cursor"}`)
+	a.testAccount(t, `{"account":"grok"}`)
 	a.wantCheck(t, "claude", "PASS", "after a test")
 	a.wantCheck(t, "openai", "", "after a test of others")
 
@@ -73,9 +73,9 @@ func TestAccount_RemembersTheLastTest(t *testing.T) {
 		wantReply(t, a.do(http.MethodPut, "/api/env", change), http.StatusNoContent, "")
 		a.wantCheck(t, "claude", "", "after "+change)
 	}
-	a.testAccount(t, `{"account":"cursor"}`)
-	must(t, os.WriteFile(a.env, []byte("CURSOR_API_KEY=by hand\n"), 0o600))
-	a.wantCheck(t, "cursor", "", "after a change of the file")
+	a.testAccount(t, `{"account":"grok"}`)
+	must(t, os.WriteFile(a.env, []byte("XAI_API_KEY=by hand\n"), 0o600))
+	a.wantCheck(t, "grok", "", "after a change of the file")
 }
 
 // A test that does not tell about what the agents get in with now is not remembered.

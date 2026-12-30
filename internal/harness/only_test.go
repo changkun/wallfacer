@@ -27,7 +27,7 @@ func TestOnly_AnotherAccountTakesThePlace(t *testing.T) {
 		"a harness of another by its name":       {only: []account.ID{account.Claude}, chosen: Choice{Model: "pi:groq/kimi-k2"}, need: work, want: Pick{Claude, ""}},
 		"a default of another":                   {only: []account.ID{account.OpenAI}, standard: "opus", need: work, want: Pick{Codex, ""}},
 		"a name that says nothing":               {only: []account.ID{account.OpenAI}, chosen: Choice{Model: "house-model"}, need: work, want: Pick{Codex, "house-model"}},
-		"the first that is ready, not the first": {only: []account.ID{account.Cursor, account.OpenAI}, chosen: Choice{Model: "opus"}, need: work, want: Pick{Codex, ""}},
+		"the first that is ready, not the first": {only: []account.ID{account.Grok, account.OpenAI}, chosen: Choice{Model: "opus"}, need: work, want: Pick{Codex, ""}},
 	} {
 		t.Run(name, func(t *testing.T) {
 			c := computerWith(t, Claude, Codex)
@@ -80,10 +80,10 @@ func TestOnly_NothingElse(t *testing.T) {
 		t.Errorf("the default is %q", got)
 	}
 
-	c.Only = []account.ID{account.Cursor}
+	c.Only = []account.ID{account.Grok}
 	on, err := c.For(Choice{Model: "opus"}, work)
 	var missing *NotReadyError
-	if on.Harness != Cursor || !errors.As(err, &missing) || missing.Account.Account != account.Cursor {
+	if on.Harness != Grok || !errors.As(err, &missing) || missing.Account.Account != account.Grok {
 		t.Errorf("runs on %+v: %v", on, err)
 	}
 }

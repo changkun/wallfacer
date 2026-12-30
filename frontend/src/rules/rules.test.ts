@@ -102,7 +102,7 @@ describe('a choice of the model', () => {
     await show(screen, { pinia, props });
     await press(field);
     expect(options()).toContainEqual(['Sonnet', null, undefined]);
-    expect(options()).toContainEqual(['Cursor CLINot allowed', 'true', 'Not allowed by Acme']);
+    expect(options()).toContainEqual(['Grok BuildNot allowed', 'true', 'Not allowed by Acme']);
     // This is worth knowing first: to connect it would not help.
     expect(options()).toContainEqual(['CodexNot allowed', 'true', 'Not allowed by Acme']);
   });

@@ -6,7 +6,10 @@
 // those are in package harness, with the models of each account.
 package account
 
-import "slices"
+import (
+	"slices"
+	"strings"
+)
 
 // ID is whose models an agent uses, and so whom the person pays for it. A person chooses
 // among these and their models.
@@ -19,12 +22,28 @@ const (
 	Latere ID = "latere"
 	Claude ID = "claude"
 	OpenAI ID = "openai"
-	Cursor ID = "cursor"
+	Grok   ID = "grok"
 	Others ID = "others"
 )
 
 // All returns the accounts in the order in which a person sees them.
-func All() []ID { return []ID{Latere, Claude, OpenAI, Cursor, Others} }
+func All() []ID { return []ID{Latere, Claude, OpenAI, Grok, Others} }
+
+// Named returns the account with a name, in letters of any size. The one that is stored as
+// "cursor" is Grok Build, which had that name until December 2026.
+func Named(name string) ID {
+	a := ID(strings.ToLower(name))
+	if a == "cursor" {
+		return Grok
+	}
+	return a
+}
+
+// UnmarshalText reads what was stored or sent, see [Named].
+func (a *ID) UnmarshalText(text []byte) error {
+	*a = Named(string(text))
+	return nil
+}
 
 // IsKnown reports whether this version of wallfacer has the account.
 func (a ID) IsKnown() bool { return slices.Contains(All(), a) }

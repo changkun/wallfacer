@@ -128,7 +128,7 @@ type accountTestRequest struct {
 	BaseURL       *string    `json:"base_url"`
 	OpenAIAPIKey  *string    `json:"openai_api_key"`
 	OpenAIBaseURL *string    `json:"openai_base_url"`
-	CursorAPIKey  *string    `json:"cursor_api_key"`
+	XAIAPIKey     *string    `json:"xai_api_key"`
 	LatereAPIKey  *string    `json:"latere_api_key"`
 	LatereBaseURL *string    `json:"latere_base_url"`
 }
@@ -229,7 +229,7 @@ func (h *Handler) settingsWith(req *accountTestRequest) (_ string, err error) {
 	}
 	return file.Name(), envconfig.Update(file.Name(), envconfig.Updates{
 		OAuthToken: unlessEmpty(req.OAuthToken), APIKey: unlessEmpty(req.APIKey), BaseURL: req.BaseURL,
-		OpenAIAPIKey: unlessEmpty(req.OpenAIAPIKey), OpenAIBaseURL: req.OpenAIBaseURL, CursorAPIKey: unlessEmpty(req.CursorAPIKey),
+		OpenAIAPIKey: unlessEmpty(req.OpenAIAPIKey), OpenAIBaseURL: req.OpenAIBaseURL, XAIAPIKey: unlessEmpty(req.XAIAPIKey),
 		LatereAPIKey: unlessEmpty(req.LatereAPIKey), LatereBaseURL: req.LatereBaseURL,
 	})
 }

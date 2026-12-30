@@ -26,7 +26,7 @@ describe('the name of a model', () => {
 
 describe('the logo of a model', () => {
   it('is that of its account, and of its maker where the account has models of many', () => {
-    expect(['claude', 'claude-opus-4-6', 'gpt-5', 'claude/mine', 'cursor', 'cursor/gpt-5', ''].map((m) => logoOf(settings, m))).toEqual(['claude', 'claude', 'openai', 'claude', 'cursor', 'cursor', 'claude']);
+    expect(['claude', 'claude-opus-4-6', 'gpt-5', 'claude/mine', 'grok', 'grok/gpt-5', ''].map((m) => logoOf(settings, m))).toEqual(['claude', 'claude', 'openai', 'claude', 'grok', 'grok', 'claude']);
     expect(['pi:', 'opencode:groq/kimi-k2', 'pi:anthropic/claude-opus-9', 'codex:'].map((m) => logoOf(settings, m)), 'that of the program that was chosen').toEqual(['pi', 'opencode', 'pi', 'openai']);
     expect(['google/gemini-3', 'anthropic/claude-opus-9', 'ollama/llama', 'meta/llama-5', 'others', 'somebody/else'].map((m) => logoOf(settings, m))).toEqual(['gemini', 'claude', 'meta', 'meta', 'several', 'several']);
   });
@@ -39,15 +39,15 @@ describe('what is chosen', () => {
   });
 
   it('can be used while its program or its account can', () => {
-    const now = settingsWith({ models: modelsOf('opencode', 'cursor') });
+    const now = settingsWith({ models: modelsOf('opencode', 'grok') });
     const can = (choices: string[]) => choices.filter((c) => isReady(now, c));
-    expect(can(['opencode:', 'pi:', 'pi:groq/kimi-k2', 'groq/kimi-k2', 'cursor', 'opus', 'claude/mine', 'my-model'])).toEqual(['opencode:', 'groq/kimi-k2', 'cursor', 'my-model']);
+    expect(can(['opencode:', 'pi:', 'pi:groq/kimi-k2', 'groq/kimi-k2', 'grok', 'opus', 'claude/mine', 'my-model'])).toEqual(['opencode:', 'groq/kimi-k2', 'grok', 'my-model']);
     expect(isReady(null, 'opus')).toBe(true);
   });
 
   it('reads files anyway where its program does', () => {
     const all = { ...allReady(), models: allReady().models.map((a) => (a.account === 'others' ? { ...a, reads: undefined } : a)) }; // Pi is taken, which can do without
-    expect(['opencode:', 'pi:', 'groq/kimi-k2', 'gpt-5', 'opus', ''].map((c) => readsAnyway(all, c))).toEqual([['OpenCode'], [], [], ['OpenAI'], [], ['OpenAI', 'Cursor']]);
+    expect(['opencode:', 'pi:', 'groq/kimi-k2', 'gpt-5', 'opus', ''].map((c) => readsAnyway(all, c))).toEqual([['OpenCode'], [], [], ['OpenAI'], [], ['OpenAI', 'Grok Build']]);
   });
 });
 
@@ -57,7 +57,7 @@ describe('the first list', () => {
 
   it('has the newest models of each program, the ways to the others, and what is not set up with the reason', () => {
     expect(list('')).toEqual([
-      ['Claude Code', 'Opus', ''], ['Claude Code', 'Sonnet', ''], ['', 'Cursor CLI', ''], ['', 'OpenCode', ''], ['', 'Older', ''], ['', 'Latere', 'Not set up'], ['', 'Codex', 'Not set up'],
+      ['Claude Code', 'Opus', ''], ['Claude Code', 'Sonnet', ''], ['', 'Grok Build', ''], ['', 'OpenCode', ''], ['', 'Older', ''], ['', 'Latere', 'Not set up'], ['', 'Codex', 'Not set up'],
     ]);
     expect(newestModels(settings, '').at(-1)).toMatchObject({ disabled: true, why: expect.stringContaining('is not connected') });
   });
@@ -65,7 +65,7 @@ describe('the first list', () => {
   it('names the program that runs them now', () => {
     const now = settingsWith({ models: modelsOf('codex', 'pi') });
     expect(list('', now)).toEqual([
-      ['Pi', 'Opus', ''], ['Pi', 'Sonnet', ''], ['Codex', 'GPT-5', ''], ['', 'Pi', ''], ['', 'Older', ''], ['', 'Latere', 'Not set up'], ['', 'Cursor CLI', 'Not set up'],
+      ['Pi', 'Opus', ''], ['Pi', 'Sonnet', ''], ['Codex', 'GPT-5', ''], ['', 'Pi', ''], ['', 'Older', ''], ['', 'Latere', 'Not set up'], ['', 'Grok Build', 'Not set up'],
     ]);
     expect(newestModels(now, '')[0]).toMatchObject({ key: 'opus', groupLogo: 'pi' });
   });
@@ -80,7 +80,7 @@ describe('the first list', () => {
 
   it('has a row for each program of the other providers that is there, or one without any', () => {
     expect(list('', allReady()).slice(-3)).toEqual([['', 'OpenCode', ''], ['', 'Pi', ''], ['', 'Older', '']]);
-    expect(list('', settingsWith({ models: modelsOf('claude') })).slice(-2)).toEqual([['', 'Cursor CLI', 'Not set up'], ['', 'Other providers', 'Not set up']]);
+    expect(list('', settingsWith({ models: modelsOf('claude') })).slice(-2)).toEqual([['', 'Grok Build', 'Not set up'], ['', 'Other providers', 'Not set up']]);
   });
 
   it('shows what is chosen at its program', () => {
@@ -99,7 +99,7 @@ describe('the first list', () => {
   });
 
   it('leaves out nothing that the rules forbid, and says by whom', () => {
-    const rules = { organization: 'Chess club', rules: { accounts: ['cursor'] } } as BoardRules;
+    const rules = { organization: 'Chess club', rules: { accounts: ['grok'] } } as BoardRules;
     expect(newestModels(settings, '', rules).filter((r) => r.disabled).map((r) => [r.label, r.note, r.why])).toEqual([
       ['Latere', 'Not allowed', 'Not allowed by Chess club'], ['Claude Code', 'Not allowed', 'Not allowed by Chess club'], ['Codex', 'Not allowed', 'Not allowed by Chess club'], ['Other providers', 'Not allowed', 'Not allowed by Chess club'],
     ]);
@@ -151,7 +151,7 @@ describe('the model of a task', () => {
     ['a program, on which the last run used a certain model', { model_override: 'pi:', environment: { model_name: 'groq/kimi-k2', sandbox: 'pi' } }, 'groq/kimi-k2'],
     ['the other providers, of which the last run used a certain model', { model_override: 'others', environment: { model_name: 'groq/kimi-k2', sandbox: 'pi' } }, 'groq/kimi-k2'],
     ['another program than that of the last run', { model_override: 'opencode:', environment: { model_name: 'groq/kimi-k2', sandbox: 'pi' } }, 'OpenCode'],
-    ['another account than that of the last run', { model_override: 'cursor', environment: ran }, 'Cursor'],
+    ['another account than that of the last run', { model_override: 'grok', environment: ran }, 'Grok Build'],
     ['an account whose program did not say its model', { model_override: 'claude', environment: { model_name: '', sandbox: 'claude' } }, 'Claude'],
   ])('%s', (_, task, name) => {
     expect(modelName(settings, modelOfTask(settings, task))).toBe(name);

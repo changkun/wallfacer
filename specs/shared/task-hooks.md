@@ -195,9 +195,9 @@ beside the copies, so nothing in it can be committed.
 ]}
 ```
 
-`{"question": "…"}` in its place says that the agent waits for an answer. Then no hook runs. Claude, OpenCode,
-Pi and Topos can write to the folder; Codex gets it with `--add-dir`, as for messages. The sandbox of Cursor
-writes only in the copy: there the answer ends with the line `--- evidence` and the same JSON, the pictures are
+`{"question": "…"}` in its place says that the agent waits for an answer. Then no hook runs. Claude, Grok Build,
+OpenCode, Pi and Topos can write to the folder; Codex gets it with `--add-dir`, as for messages. From an agent whose
+sandbox lets it write only in the copy, the answer ends with the line `--- evidence` and the same JSON, the pictures are
 in `.wallfacer-evidence` of the copy, which its git ignores, and Wallfacer takes them out after each turn, before
 anything is committed. Every agent is told both ways, so no code knows the programs apart.
 
@@ -409,7 +409,7 @@ request.
 | 1. The base (done) | `internal/hooks`, `HookRun`, output files; commands at `landing` in place of `Check`; the section *Hooks* with this row | |
 | 2. `made` (done) | In place of `Prepare`; `Again`; copies that were put away; the proposals for `made` | 1 |
 | 3. `done` (done) | Commands and instructions, rounds, the message to the agent, *Checks* in the open task and on the card; instructions at `landing` too. *Run again* is at each hook and not in the head. The proposals for `done` and `landing` | 1 |
-| 4. Evidence | Done. Template, folder and the way for Cursor, storage, *Requirements*, the field of the form | |
+| 4. Evidence | Done. Template, folder and the way for a sandbox, storage, *Requirements*, the field of the form | |
 | 5. Review (done) | The hook with its three methods, the rule, *Submit*; Testing has gone with its switches, routes and settings, and what is stored is converted. A model of its own for title, summary and commit message each is open | 3, 4 |
 | 6. Repositories (done) | The file, confirmation, waiting in automation and in the line. A check that an organization proposes is offered as a hook at `landing` already | 1 |
 | 7. Afterwards (done) | `landed`, `released`, `Variables`, hiding secrets, tasks made by a hook | 1 |

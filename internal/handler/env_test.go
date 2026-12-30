@@ -207,7 +207,7 @@ func TestUpdateEnvConfig_OpenAIRoundTrip(t *testing.T) {
 func TestUpdateEnvConfig_KeysOfOneField(t *testing.T) {
 	t.Parallel()
 	for field, of := range map[string]func(envConfigResponse) string{
-		"cursor_api_key": func(r envConfigResponse) string { return r.CursorAPIKey },
+		"xai_api_key":    func(r envConfigResponse) string { return r.XAIAPIKey },
 		"latere_api_key": func(r envConfigResponse) string { return r.LatereAPIKey },
 	} {
 		h, _ := newTestHandlerWithEnv(t)

@@ -85,15 +85,15 @@ func TestASecretIsRemovedByItsName(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		return [5]string{is.OAuthToken, is.APIKey, is.OpenAIAPIKey, is.CursorAPIKey, is.LatereAPIKey}
+		return [5]string{is.OAuthToken, is.APIKey, is.OpenAIAPIKey, is.XAIAPIKey, is.LatereAPIKey}
 	}
-	if w := put(`{"oauth_token":"a","api_key":"b","openai_api_key":"c","cursor_api_key":"d","latere_api_key":"e"}`); w.Code != http.StatusNoContent {
+	if w := put(`{"oauth_token":"a","api_key":"b","openai_api_key":"c","xai_api_key":"d","latere_api_key":"e"}`); w.Code != http.StatusNoContent {
 		t.Fatalf("save = %d %s", w.Code, w.Body)
 	}
 	if put(`{"api_key":""}`); saved() != [5]string{"a", "b", "c", "d", "e"} {
 		t.Errorf("after an empty field = %q", saved())
 	}
-	for i, name := range []string{"oauth_token", "api_key", "openai_api_key", "cursor_api_key", "latere_api_key"} {
+	for i, name := range []string{"oauth_token", "api_key", "openai_api_key", "xai_api_key", "latere_api_key"} {
 		if w := put(`{"remove":["` + name + `"]}`); w.Code != http.StatusNoContent || saved()[i] != "" {
 			t.Errorf("remove %s = %d %s, %q", name, w.Code, w.Body, saved())
 		}

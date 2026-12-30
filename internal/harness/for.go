@@ -426,6 +426,9 @@ func (e *NotReadyError) Unwrap() error { return e.Err }
 // Error is a sentence for the person, in the words of the settings.
 func (e *NotReadyError) Error() string {
 	if missing, ok := errors.AsType[*NotInstalledError](e.Err); ok {
+		if e.Account.Label == missing.Program.Name { // it would say the name twice
+			return missing.Advice()
+		}
 		return e.Account.Label + " cannot be used yet: " + missing.Advice()
 	}
 	if e.Account.keyOnly() {

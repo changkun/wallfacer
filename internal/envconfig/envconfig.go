@@ -37,8 +37,8 @@ type Config struct {
 	OpenAIBaseURL     string // OPENAI_BASE_URL
 	CodexDefaultModel string // CODEX_DEFAULT_MODEL
 
-	// Cursor sandbox fields.
-	CursorAPIKey string // CURSOR_API_KEY
+	// Grok Build.
+	XAIAPIKey string // XAI_API_KEY
 
 	LatereAPIKey  string // LATERE_API_KEY
 	LatereBaseURL string // LATERE_BASE_URL
@@ -87,7 +87,7 @@ var knownKeys = []string{
 	"WALLFACER_SMALL_MODEL",
 	"CLAUDE_DEFAULT_MODEL",
 	"CODEX_DEFAULT_MODEL",
-	"CURSOR_API_KEY",
+	"XAI_API_KEY",
 	"LATERE_API_KEY",
 	"LATERE_BASE_URL",
 	"OPENCODE_SERVER_PASSWORD",
@@ -98,7 +98,7 @@ var knownKeys = []string{
 	"WALLFACER_AGENT_SESSION_WINDOW_DAYS",
 	"WALLFACER_HOST_CLAUDE_BINARY",
 	"WALLFACER_HOST_CODEX_BINARY",
-	"WALLFACER_HOST_CURSOR_BINARY",
+	"WALLFACER_HOST_GROK_BINARY",
 	"WALLFACER_HOST_OPENCODE_BINARY",
 	"WALLFACER_HOST_PI_BINARY",
 	"WALLFACER_TERMINAL_ENABLED",
@@ -198,8 +198,8 @@ func Parse(path string) (Config, error) {
 			cfg.OpenAIBaseURL = v
 		case "CODEX_DEFAULT_MODEL":
 			cfg.CodexDefaultModel = v
-		case "CURSOR_API_KEY":
-			cfg.CursorAPIKey = v
+		case "XAI_API_KEY":
+			cfg.XAIAPIKey = v
 		case "LATERE_BASE_URL":
 			cfg.LatereBaseURL = v
 		case "WALLFACER_TERMINAL_ENABLED":
@@ -228,7 +228,7 @@ func Parse(path string) (Config, error) {
 	cfg.OAuthToken = values["CLAUDE_CODE_OAUTH_TOKEN"]
 	cfg.APIKey = values["ANTHROPIC_API_KEY"]
 	cfg.OpenAIAPIKey = values["OPENAI_API_KEY"]
-	cfg.CursorAPIKey = values["CURSOR_API_KEY"]
+	cfg.XAIAPIKey = values["XAI_API_KEY"]
 	cfg.LatereAPIKey = values["LATERE_API_KEY"]
 	return cfg, nil
 }
@@ -283,7 +283,7 @@ type Updates struct {
 	ServerAPIKey  *string
 	OpenAIAPIKey  *string
 	OpenAIBaseURL *string
-	CursorAPIKey  *string
+	XAIAPIKey     *string
 	LatereAPIKey  *string
 	LatereBaseURL *string
 	Model         *string
@@ -318,7 +318,7 @@ func Update(path string, u Updates) error {
 		"WALLFACER_SERVER_API_KEY":    u.ServerAPIKey,
 		"OPENAI_API_KEY":              u.OpenAIAPIKey,
 		"OPENAI_BASE_URL":             u.OpenAIBaseURL,
-		"CURSOR_API_KEY":              u.CursorAPIKey,
+		"XAI_API_KEY":                 u.XAIAPIKey,
 		"LATERE_API_KEY":              u.LatereAPIKey,
 		"LATERE_BASE_URL":             u.LatereBaseURL,
 		"WALLFACER_MODEL":             u.Model,

@@ -56,7 +56,7 @@ import (
 var AgentCLIs = map[harness.ID]string{
 	harness.Claude:   "claude",
 	harness.Codex:    "codex",
-	harness.Cursor:   "cursor-agent",
+	harness.Grok:     "grok",
 	harness.OpenCode: "opencode",
 	harness.Pi:       "pi",
 }

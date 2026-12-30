@@ -104,13 +104,13 @@ const barred = (rules: BoardRules | null, account: string) => (rules?.rules.acco
 
 /** The makers of models by what their names have in them, for models that no list of ours has. */
 const MAKERS: [RegExp, LogoName][] = [
-  [/claude|anthropic|^(opus|sonnet|haiku|fable)\b/, 'claude'], [/gemini|gemma|google/, 'gemini'], [/grok|\bx-?ai\b/, 'grok'], [/deepseek/, 'deepseek'],
+  [/claude|anthropic|^(opus|sonnet|haiku|fable)\b/, 'claude'], [/gemini|gemma|google/, 'gemini'], [/grok|\bx-?ai\b|^composer\b/, 'grok'], [/deepseek/, 'deepseek'],
   [/kimi|moonshot/, 'kimi'], [/\bmeta\b|(?<!o)llama/, 'meta'], [/mi[sx]tral|codestral|devstral/, 'mistral'], [/qwen/, 'qwen'], [/\bglm|\bz-?ai\b/, 'zai'],
-  [/gpt|codex|openai|^o\d/, 'openai'], [/cursor/, 'cursor'], [/openrouter/, 'openrouter'], [/opencode/, 'opencode'], [/^pi$/, 'pi'],
+  [/gpt|codex|openai|^o\d/, 'openai'], [/openrouter/, 'openrouter'], [/opencode/, 'opencode'], [/^pi$/, 'pi'],
 ];
-export const ACCOUNT_LOGO: Record<Account['account'], LogoName> = { latere: 'latere', claude: 'claude', openai: 'openai', cursor: 'cursor', others: 'several' };
+export const ACCOUNT_LOGO: Record<Account['account'], LogoName> = { latere: 'latere', claude: 'claude', openai: 'openai', grok: 'grok', others: 'several' };
 /** Without the one that is a part of Wallfacer: its models are listed under the name of their account. */
-const PROGRAM_LOGO: Record<string, LogoName | undefined> = { claude: 'claude', codex: 'openai', cursor: 'cursor', opencode: 'opencode', pi: 'pi' };
+const PROGRAM_LOGO: Record<string, LogoName | undefined> = { claude: 'claude', codex: 'openai', grok: 'grok', opencode: 'opencode', pi: 'pi' };
 
 /** The account that a choice is of, as far as its name tells. */
 function ownerOf(settings: Settings, choice: string): Account | undefined {
@@ -121,7 +121,7 @@ function ownerOf(settings: Settings, choice: string): Account | undefined {
   const [first] = choice.split('/');
   if (first !== choice) return by(first) ?? by('others');
   const maker = MAKERS.find(([name]) => name.test(choice.toLowerCase()))?.[1];
-  return by(choice) ?? all.find((a) => a.models.some((m) => m.id === choice)) ?? (maker === 'claude' || maker === 'openai' ? by(maker) : undefined);
+  return by(choice) ?? all.find((a) => a.models.some((m) => m.id === choice)) ?? (maker === 'claude' || maker === 'openai' || maker === 'grok' ? by(maker) : undefined);
 }
 
 /** The logo that stands for a model: of the program that was chosen for it, of the account that runs it, or of who made it. */

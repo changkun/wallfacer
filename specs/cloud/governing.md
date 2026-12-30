@@ -137,7 +137,7 @@ work. When a person accepts it, they are shown the files and say that they have 
 them. Work that comes back from the line because of a conflict waits for the person again. A workspace can have
 such paths of its own, without an organization. Those of both count.
 
-**"Code may go to"** names accounts, as in the settings: Claude, OpenAI, Cursor, others. For an agent
+**"Code may go to"** names accounts, as in the settings: Claude, OpenAI, Grok Build, others. For an agent
 whose model is not among them the first allowed account that is connected takes over, and the task says so. When none is
 connected, no agent starts.
 

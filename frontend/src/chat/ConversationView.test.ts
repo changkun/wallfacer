@@ -100,9 +100,9 @@ describe('writing a message', () => {
     }
     expect(server.posted()).toMatchObject([{ model: 'claude-opus-4-6' }, { model: 'claude-opus-4-6' }]);
     const config = useConfigStore();
-    config.server = settingsWith({ model: 'cursor', models: config.server!.models!.map((m) => ({ ...m, ready: m.account !== 'claude' })) });
+    config.server = settingsWith({ model: 'grok', models: config.server!.models!.map((m) => ({ ...m, ready: m.account !== 'claude' })) });
     await settle();
-    expect(control(/^Model:/).title).toContain('Cursor');
+    expect(control(/^Model:/).title).toContain('Grok Build');
   });
 
   it('has the model in the field, at the left of what sends or stops', async () => {

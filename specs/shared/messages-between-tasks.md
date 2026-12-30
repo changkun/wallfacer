@@ -25,7 +25,7 @@ dispatched_task_id: null
 Tasks that run at the same time can see what the others do and write to each
 other. A person writes to a task in the same way, also while its agent works. The
 server carries the messages, so it does not matter which harness (Claude, Codex,
-Cursor, OpenCode, Pi, Topos) runs on either side.
+Grok Build, OpenCode, Pi, Topos) runs on either side.
 
 ## Problem
 
@@ -46,7 +46,7 @@ This was the state before:
 
 This decides the design. Read from the code of the six harnesses:
 
-| | Claude | Codex | Cursor | OpenCode | Pi | Topos |
+| | Claude | Codex | Grok Build | OpenCode | Pi | Topos |
 |---|---|---|---|---|---|---|
 | Takes a prompt when a turn starts | Yes | Yes | Yes | Yes | Yes | Yes |
 | Takes input during a turn | No | No | No | No | No | No |
@@ -54,7 +54,7 @@ This decides the design. Read from the code of the six harnesses:
 | Leaves its changes in a worktree | Yes | Yes | Yes | Yes | Yes | Yes |
 | Reads and writes files | Yes | Yes | Yes | Yes | Yes | Yes |
 | Continues its session | Yes | No | Yes | Yes | Yes | No |
-| Can be given one more folder to write into | Not needed | Yes, `--add-dir` | Not by an option, only by a settings file | Not needed | Not needed | Not needed |
+| Can be given one more folder to write into | Not needed | Yes, `--add-dir` | Not needed | Not needed | Not needed | Not needed |
 | Can reach the server | Yes | Probably not: its sandbox has no network | Not tried | Not tried | Not tried | Not tried |
 
 So the common ground is **a prompt, a final text, files, and a worktree**. The
@@ -201,9 +201,8 @@ messages *sooner*. A message is not delivered twice, and all tests pass without 
 - A turn takes minutes, so an answer after some minutes is useful. Work that needs
   answers within seconds belongs into one task.
 - Codex can be given one more folder to write into; this was tried. Its version 0.180
-  takes `--add-dir`. For Cursor the documentation names only a settings file, and Cursor
-  itself was not tried. There, the server reads the messages from the end of the final
-  text, in the same form. The path is the same for every harness and tested with a
+  takes `--add-dir`. From an agent that cannot write there, the server reads the messages
+  from the end of the final text, in the same form. The path is the same for every harness and tested with a
   stand-in.
 - A few tasks to about 30 run in a workspace, so one `board.json` for all is small
   enough to be read whole.

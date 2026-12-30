@@ -34,7 +34,7 @@ func wantInReport(t *testing.T, out string, parts ...string) {
 // agentEnv is an env file with credentials and bin as every agent CLI.
 func agentEnv(bin string) string {
 	return "ANTHROPIC_API_KEY=sk-ant-test1234\nOPENAI_API_KEY=sk-openai-test1234\nWALLFACER_HOST_CLAUDE_BINARY=" + bin +
-		"\nWALLFACER_HOST_CODEX_BINARY=" + bin + "\nWALLFACER_HOST_CURSOR_BINARY=" + bin + "\n"
+		"\nWALLFACER_HOST_CODEX_BINARY=" + bin + "\nWALLFACER_HOST_GROK_BINARY=" + bin + "\n"
 }
 
 // TestCommand_DoctorAllGreen lets git stand for each agent CLI: it is there on
@@ -48,7 +48,7 @@ func TestCommand_DoctorAllGreen(t *testing.T) {
 	wantInReport(t, out,
 		"[ok] Claude, with Claude Code: "+git+"\n     git version",
 		"[ok] OpenAI, with Codex: "+git+"\n     git version",
-		"[ok] Cursor, with Cursor CLI: "+git+"\n     git version",
+		"[ok] Grok Build: "+git+"\n     git version",
 		"All checks passed. Ready to run.")
 	if strings.Contains(out, "[!]") || strings.Contains(out, "sk-ant-test1234") || strings.Contains(out, "earlier version") {
 		t.Errorf("a clean report marks a problem, shows the credential or takes the new folder for an old one:\n%s", out)
@@ -67,7 +67,7 @@ func TestCommand_DoctorCLIThatFails(t *testing.T) {
 		wantInReport(t, doctorReport(t, agentEnv(exe)+env),
 			marks[0]+" Claude, with Claude Code: "+exe+"\n    It does not say its version",
 			marks[1]+" OpenAI, with Codex: "+exe+"\n    It does not say its version",
-			marks[2]+" Cursor, with Cursor CLI: "+exe+"\n    It does not say its version",
+			marks[2]+" Grok Build: "+exe+"\n    It does not say its version",
 			"1 issue(s) found")
 	}
 }

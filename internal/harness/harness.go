@@ -19,7 +19,7 @@ const (
 	Unset    ID = "" // the one that the model has
 	Claude   ID = "claude"
 	Codex    ID = "codex"
-	Cursor   ID = "cursor"
+	Grok     ID = "grok"
 	OpenCode ID = "opencode"
 	Pi       ID = "pi"
 
@@ -73,6 +73,9 @@ type Abilities struct {
 type Command struct {
 	Args  []string
 	Input io.Reader // what it reads from its input; nil for nothing
+	// File is the prompt for a program that takes a long one only from a file. Whoever starts
+	// the program writes one, adds its path to Args, and removes it when the program has ended.
+	File string
 	// Report gathers the result of a program that prints none. It is nil for the others.
 	Report Report
 }

@@ -7,7 +7,7 @@ import { alerts, control, field as fieldNamed, fill, key, later, press, Refusal,
 import ModelsTab from './ModelsTab.vue';
 
 const ENV = {
-  secret_store: 'file', oauth_token: '', api_key: 'sk-a...1234', base_url: '', openai_api_key: '', openai_base_url: '', cursor_api_key: '', latere_api_key: '', latere_base_url: '',
+  secret_store: 'file', oauth_token: '', api_key: 'sk-a...1234', base_url: '', openai_api_key: '', openai_base_url: '', xai_api_key: '', latere_api_key: '', latere_base_url: '',
   model: '', review_model: '', small_model: '',
 };
 
@@ -47,15 +47,15 @@ it('has a row for every account, and behind it what is not installed', async () 
   const missing = settingsWith({ models: MODELS!.map((m) => (m.account === 'others'
     ? { ...m, ready: false, missing: 'OpenCode is not installed.', install: { name: 'OpenCode', page: 'https://opencode.ai/docs/' } }
     : m.account === 'openai' ? { ...m, install: { name: 'Codex', command: 'npm install -g @openai/codex' } }
-      : m.account === 'cursor' ? { ...m, ready: false, missing: 'Cursor CLI is not at /nowhere/agent.', install: { name: 'Cursor CLI' } } : m)) });
+      : m.account === 'grok' ? { ...m, ready: false, missing: 'Grok Build is not at /nowhere/grok.', install: { name: 'Grok Build' } } : m)) });
   let config = missing;
   await open({ 'GET /api/config': () => config }, {}, missing);
-  expect(['Latere', 'Claude', 'OpenAI', 'Cursor', 'Other providers'].map(state)).toEqual(['', 'Connected', '', '', '']);
-  await unfold('OpenAI', 'Cursor', 'Other providers');
+  expect(['Latere', 'Claude', 'OpenAI', 'Grok Build', 'Other providers'].map(state)).toEqual(['', 'Connected', '', '', '']);
+  await unfold('OpenAI', 'Grok Build', 'Other providers');
   expect(text(card('OpenAI'))).toContain('Install Codex');
   expect(text(card('OpenAI'))).toContain('npm install -g @openai/codex');
   expect(control('Install OpenCode').getAttribute('href')).toBe('https://opencode.ai/docs/');
-  expect(text(card('Cursor'))).toContain('Cursor CLI is not at /nowhere/agent.');
+  expect(text(card('Grok Build'))).toContain('Grok Build is not at /nowhere/grok.');
   expect(() => control(/^(Test|Sign in)/, card('OpenAI'))).toThrow();
   // A key does not take the place of the program.
   expect(text(card('OpenAI'))).not.toContain('instead');
@@ -135,12 +135,12 @@ it('takes an address away with an empty field, and leaves a stored key alone', a
 
 it('keeps what is typed for one account while another is saved', async () => {
   const { saved } = await open();
-  await unfold('Claude', 'Cursor');
-  await fill(field('Cursor', 'Key'), 'key-1');
+  await unfold('Claude', 'Grok Build');
+  await fill(field('Grok Build', 'Key'), 'key-1');
   await fill(field('Claude', 'Token'), 'token-1');
   await press('Save Claude');
   expect(saved()).toEqual([{ oauth_token: 'token-1' }]);
-  expect(field('Cursor', 'Key').value).toBe('key-1');
+  expect(field('Grok Build', 'Key').value).toBe('key-1');
 });
 
 it.each([
@@ -158,11 +158,11 @@ it.each([
 
 it('says why saving failed and keeps what was typed', async () => {
   await open({ 'PUT /api/env': new Refusal(500, 'The keyring is locked.') });
-  await unfold('Cursor');
-  await fill(field('Cursor', 'Key'), 'key-1');
-  await press('Save Cursor');
+  await unfold('Grok Build');
+  await fill(field('Grok Build', 'Key'), 'key-1');
+  await press('Save Grok Build');
   expect(alerts()).toEqual(['The changes were not saved. The keyring is locked.']);
-  expect(field('Cursor', 'Key').value).toBe('key-1');
+  expect(field('Grok Build', 'Key').value).toBe('key-1');
 });
 
 it('tests what is typed before it is saved, and says so beside it', async () => {
@@ -171,18 +171,18 @@ it('tests what is typed before it is saved, and says so beside it', async () => 
       ? { works: true, answer: 'PASS' }
       : { works: false, answer: 'The key was refused.' }),
   });
-  await unfold('Claude', 'Cursor');
+  await unfold('Claude', 'Grok Build');
   await fill(field('Claude', 'Key'), 'sk-new');
   await press('Test Claude');
-  await fill(field('Cursor', 'Key'), 'key-1');
-  await press('Test Cursor');
-  expect(server.sent('POST /api/env/test')).toEqual([{ account: 'claude', api_key: 'sk-new' }, { account: 'cursor', cursor_api_key: 'key-1' }]);
+  await fill(field('Grok Build', 'Key'), 'key-1');
+  await press('Test Grok Build');
+  expect(server.sent('POST /api/env/test')).toEqual([{ account: 'claude', api_key: 'sk-new' }, { account: 'grok', xai_api_key: 'key-1' }]);
   expect(text(card('Claude').querySelector('footer')!)).toContain('Test passed');
   expect(alerts()).toEqual(['The test failed. The key was refused.']);
   expect(saved()).toEqual([]);
   // The agents still use what is saved.
   expect(state('Claude')).toBe('Connected');
-  expect(state('Cursor')).toBe('');
+  expect(state('Grok Build')).toBe('');
 });
 
 it('takes the result of a test away once something else is typed', async () => {
@@ -256,12 +256,12 @@ it.each<[Partial<AccountSignIn>, string, string, string, string?]>([
 });
 
 it('says what the last test has found, of every account', async () => {
-  const server = remembers({ claude: {}, openai: { works: false, answer: 'The key was refused.' }, cursor: {}, others: { works: false } }, allReady().models);
+  const server = remembers({ claude: {}, openai: { works: false, answer: 'The key was refused.' }, grok: {}, others: { works: false } }, allReady().models);
   await open({}, { openai_api_key: 'sk-o...1234' }, server);
-  expect(['Claude', 'OpenAI', 'Cursor', 'Other providers'].map(state)).toEqual(['Connected', 'Not working', 'Connected', 'Not working']);
+  expect(['Claude', 'OpenAI', 'Grok Build', 'Other providers'].map(state)).toEqual(['Connected', 'Not working', 'Connected', 'Not working']);
   expect(alerts()).toEqual([]);
-  await unfold('Claude', 'OpenAI', 'Cursor', 'Other providers');
-  for (const name of ['Claude', 'OpenAI', 'Cursor', 'Other providers']) expect(text(card(name))).toContain('Tested 4m ago');
+  await unfold('Claude', 'OpenAI', 'Grok Build', 'Other providers');
+  for (const name of ['Claude', 'OpenAI', 'Grok Build', 'Other providers']) expect(text(card(name))).toContain('Tested 4m ago');
   expect(alerts()).toEqual(['The key was refused.', 'The agent did not respond.']);
 });
 
@@ -308,14 +308,14 @@ it('tests an account once its key is saved', async () => {
   let config = settingsWith();
   const { server, saved } = await open({
     'GET /api/config': () => config,
-    'POST /api/env/test': () => { config = remembers({ cursor: {} }); return { works: true }; },
+    'POST /api/env/test': () => { config = remembers({ grok: {} }); return { works: true }; },
   });
-  await unfold('Cursor');
-  await fill(field('Cursor', 'Key'), 'key-1');
-  await press('Save Cursor');
-  expect(saved()).toEqual([{ cursor_api_key: 'key-1' }]);
-  expect(server.sent('POST /api/env/test')).toEqual([{ account: 'cursor' }]); // what is saved
-  expect(state('Cursor')).toBe('Connected');
+  await unfold('Grok Build');
+  await fill(field('Grok Build', 'Key'), 'key-1');
+  await press('Save Grok Build');
+  expect(saved()).toEqual([{ xai_api_key: 'key-1' }]);
+  expect(server.sent('POST /api/env/test')).toEqual([{ account: 'grok' }]); // what is saved
+  expect(state('Grok Build')).toBe('Connected');
 });
 
 it('tests nothing while there is no way in', async () => {
