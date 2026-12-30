@@ -28,6 +28,7 @@ func restoreEnvAfter(t *testing.T) {
 		t.Setenv(k, os.Getenv(k))
 	}
 	t.Setenv(isolatedHomeVar, "")
+	t.Setenv("RUNNER_TEMP", "") // or it decides where the temporary folder is, and not the test
 }
 
 func TestRunIsolatedPointsPerUserLocationsIntoATempDir(t *testing.T) {
