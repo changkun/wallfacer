@@ -147,39 +147,40 @@ nothing that a reader needs can be lost.
 | English | Chinese | English | Chinese |
 |---|---|---|---|
 | accept (the result of a task) | 验收 | key | 密钥 |
-| account | 账号 | library | 资料库 |
-| agent | agent | merge | 合并 |
-| analytics | 统计 | model | 模型 |
-| archive | 归档 | lead of a project | 项目负责人 |
-| assignee, person of a task | 负责人 | notes | 笔记 |
+| account | 账号 | lead of a project | 项目负责人 |
+| agent | agent | library | 资料库 |
+| analytics | 统计 | merge | 合并 |
+| archive | 归档 | model | 模型 |
 | assign, take, take over | 指派, 领取, 接手 | nobody, unassigned | 未指派 |
+| assignee | 负责人 | notes | 笔记 |
 | automation | 自动化 | organization | 组织 |
 | backlog | 待办 | phone | 手机 |
-| board | 看板 | plan | 规划 |
-| branch | 分支 | preview | 预览 |
-| break down | 拆分 | project | 项目 |
-| budget | 预算 | pull request | pull request |
-| cancelled | 已取消 | rebase | 变基 |
-| chat | 对话 | release | 发布, a version 版本 |
-| code (to enter) | 验证码 | review, reviewer | 评审, 评审者 |
-| comment | 评论 | routine | 定期任务 |
-| commit | 提交 | schedule, event | 日程 |
-| conflict | 冲突 | search | 搜索 |
-| cost | 费用 | settings | 设置 |
-| dependency | 依赖 | shipping | 交付 |
-| device | 设备 | sign in, sign out | 登录, 退出登录 |
-| dictate | 听写 | spec | 设计文档 |
-| dispatch | 派发 | start | 开始 |
-| docs | 文档 | sync | 同步 |
-| done | 已完成 | task | 任务 |
-| failed | 失败 | terminal | 终端 |
-| files | 文件 | transcription | 转写 |
-| fix | 修复 | usage | 用量 |
-| hook | 钩子 | waiting (for the person) | 等你处理 |
-| in progress, running | 进行中 | whiteboard | 白板 |
-| inbox | 收件箱 | workflow | 工作流 |
-| instructions | 说明 | workspace | 工作区 |
-| issue | issue | worktree | 工作副本 |
+| blocked by, blocks | 依赖, 被依赖 | plan | 规划 |
+| board | 看板 | preview | 预览 |
+| branch | 分支 | project | 项目 |
+| break down | 拆分 | pull request | pull request |
+| budget | 预算 | rebase | 变基 |
+| cancelled | 已取消 | release | 发布, a version 版本 |
+| chat | 对话 | review, reviewer | 评审, 评审者 |
+| code (to enter) | 验证码 | routine | 定期任务 |
+| comment | 评论 | schedule, event | 日程 |
+| commit | 提交 | search | 搜索 |
+| conflict | 冲突 | settings | 设置 |
+| cost | 费用 | shipping | 交付 |
+| dependency | 依赖 | sign in, sign out | 登录, 退出登录 |
+| device | 设备 | spec | 设计文档 |
+| dictate | 听写 | start | 开始 |
+| dispatch | 派发 | sync | 同步 |
+| docs | 文档 | task | 任务 |
+| done | 已完成 | terminal | 终端 |
+| failed | 失败 | transcription | 转写 |
+| files | 文件 | usage | 用量 |
+| fix | 修复 | waiting (for the person) | 等你处理 |
+| hook | 钩子 | whiteboard | 白板 |
+| in progress, running | 进行中 | workflow | 工作流 |
+| inbox | 收件箱 | workspace | 工作区 |
+| instructions | 说明 | worktree | 工作副本 |
+| issue | issue |  |  |
 
 Words that are close to each other, and what each one is for:
 
@@ -188,10 +189,13 @@ Words that are close to each other, and what each one is for:
 | 评审 | A person or an agent reads a change and judges it |
 | 检查 | A command, a hook or a program finds out whether something holds |
 | 验收 | The person takes the result of a task |
-| 批准 | A person agrees to a pull request, a release or a device |
+| 批准 | A person agrees to a pull request or a release |
 | 查看 | Somebody only looks |
 | 负责人 | The person of a task |
 | 项目负责人 | The lead of a project |
+| 等你处理 | Something goes no further before the person has done something |
+| 等待 | It goes on by itself, once something else has happened |
+| 依赖 | A task or a spec needs another one first |
 
 ## Decisions
 

@@ -66,7 +66,7 @@ export const team = {
   Asked: '等待领取',
   'Asked {0}': '已请 {0} 领取',
   '{0} asked you': '{0} 请你领取',
-  'Blocked by {0} tasks': '等待 {0} 个任务',
+  'Blocked by {0} tasks': '等待 {0} 个任务完成',
   'Work started': '已有进展',
   'Syncing to this computer': '正在同步到这台电脑',
   'This file is not on the team server': '团队服务器上没有这个文件',

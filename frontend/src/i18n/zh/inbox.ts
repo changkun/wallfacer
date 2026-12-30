@@ -17,9 +17,9 @@ export const inbox = {
   // What waits
   '{0} fails in {1}': '{1} 的 {0} 检查失败',
   'Deployment to {0}': '部署到 {0}',
-  'Hooks to allow in {0}': '{0} 中有钩子需要允许',
+  'Hooks to allow in {0}': '{0} 中有钩子待允许',
   'Merging is paused in {0}': '{0} 的合并已暂停',
-  '{0} things wait for you': '{0} 件事等你处理',
+  '{0} things wait for you': '{0} 个事项等你处理',
   '{0} new errors in production': '线上有 {0} 个新错误',
   'The daily backup failed': '每日备份失败',
   'Slack no longer takes messages': 'Slack 不再接收消息',

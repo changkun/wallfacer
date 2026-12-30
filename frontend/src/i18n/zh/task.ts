@@ -16,7 +16,7 @@ export const task = {
   'Add tag': '添加标签',
   'Remove tag {0}': '移除标签 {0}',
   'Find a task': '查找任务',
-  'Blocked by: {0}': '等待：{0}',
+  'Blocked by: {0}': '依赖：{0}',
   'No other tasks.': '没有其他任务。',
   'Task {0}': '任务 {0}',
   'The workflows could not be loaded. {0}': '无法加载工作流。{0}',
@@ -32,7 +32,7 @@ export const task = {
   // When a task starts
   'Date and time': '日期和时间',
   'Now|start': '立即',
-  'Waits until it is started': '等到有人开始它',
+  'Waits until it is started': '手动开始之前不会运行',
   'An agent starts at once': 'Agent 马上开始',
   'Starts at a time you choose': '在选定的时间开始',
   'Again and again, as a routine': '作为定期任务反复运行',
@@ -96,7 +96,7 @@ export const task = {
   'Its pull requests {0} stay open on GitHub.': '它的 pull request {0} 在 GitHub 上不会关闭。',
   'Your team sees it as cancelled. Assign it to a teammate instead.': '团队会看到它已取消。也可以把它指派给其他成员。',
   'Start anyway?': '仍要开始？',
-  '“{0}” is blocked by unfinished tasks: {1}.': '“{0}”要等这些任务完成：{1}。',
+  '“{0}” is blocked by unfinished tasks: {1}.': '“{0}”依赖的任务还没有完成：{1}。',
   'The agent could not write one. Leave empty to try again.': 'Agent 未能写出提交说明。留空则再试一次。',
   'Fix the weekly total': '修复每周合计',
   'Revert task?': '还原任务？',
@@ -113,9 +113,9 @@ export const task = {
   '{0} {1}|action and task': '{0}{1}',
 
   // What there is to know about a task, on its card and in lists
-  'Blocker cancelled': '等待的任务已取消',
+  'Blocker cancelled': '依赖已取消',
   'Cancelled or deleted: {0}': '已取消或已删除：{0}',
-  Unblocked: '不用再等待',
+  Unblocked: '依赖已完成',
   'Manual start': '需手动开始',
   '{0} does not allow automatic starts': '{0} 不允许自动开始',
   'Starts {0}': '{0}开始',

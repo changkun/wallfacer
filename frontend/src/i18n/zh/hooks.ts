@@ -43,5 +43,5 @@ export const hooks = {
   'The hook was not deleted.': '未能删除钩子。',
   'The review was not saved.': '未能保存评审。',
   'Your answer was not saved.': '未能保存你的选择。',
-  Pending: '待处理',
+  Pending: '待允许',
 };

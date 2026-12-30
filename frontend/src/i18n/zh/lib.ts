@@ -78,7 +78,7 @@ export const lib = {
   'Needs review': '需要评审',
   'Conflict resolved': '冲突已解决',
   'Needs agent review': '需要 agent 评审',
-  'Hooks to allow': '钩子等待允许',
+  'Hooks to allow': '有钩子待允许',
   'Changed since approval': '批准后有更改',
   'Branch missing': '分支不存在',
   'Running hooks': '正在运行钩子',
