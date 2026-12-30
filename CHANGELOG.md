@@ -78,6 +78,7 @@ before you merge it.
 | **Plan** in the sidebar | The tab **Plan** of a project |
 | **Agents** in the sidebar | Settings › **Agents** |
 | **Write up** in Notes | **Summarize** |
+| **Agenda** and **Week** in Schedule | **List** and **Week**, at the right of **Calendar** |
 | **Show it to …** | **Share…** |
 
 ### Teams
@@ -447,7 +448,7 @@ before you merge it.
 
 - **The Inbox has all that waits for you**, in all workspaces: tasks, messages, pull requests,
   a branch that fails, releases, errors and more. Each row says why, and has the button for the
-  next step. On a phone, each is a card. The Inbox takes the place of the list beside the agenda
+  next step. On a phone, each is a card. The Inbox takes the place of the list beside the days
   in **Schedule**.
 
 - **The numbers in the sidebar count only what waits for you**, at **Inbox** and at each
