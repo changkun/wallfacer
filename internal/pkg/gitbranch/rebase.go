@@ -67,7 +67,7 @@ func whole(ctx context.Context, worktree string, args ...string) error {
 	if failed == nil {
 		return nil
 	}
-	files, err := unmerged(ctx, worktree)
+	files, err := Unmerged(ctx, worktree)
 	if err != nil {
 		return errors.Join(failed, err)
 	}
@@ -116,8 +116,8 @@ func straighten(ctx context.Context, worktree, onto string) error {
 	return err
 }
 
-// unmerged returns the files that a merge or a rebase has stopped at.
-func unmerged(ctx context.Context, worktree string) ([]string, error) {
+// Unmerged returns the files that a merge or a rebase has stopped at.
+func Unmerged(ctx context.Context, worktree string) ([]string, error) {
 	out, err := cmdexec.Git(worktree, "diff", "--name-only", "-z", "--diff-filter=U").WithContext(context.WithoutCancel(ctx)).OutputBytes()
 	if err != nil {
 		return nil, fmt.Errorf("read the conflicts in %s: %w", worktree, err)

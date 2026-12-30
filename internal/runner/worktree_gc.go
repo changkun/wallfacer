@@ -13,7 +13,6 @@ import (
 
 	"github.com/google/uuid"
 	"latere.ai/x/pkg/envutil"
-	"latere.ai/x/pkg/gitutil"
 
 	"latere.ai/x/wallfacer/internal/constants"
 	"latere.ai/x/wallfacer/internal/logger"
@@ -247,7 +246,10 @@ func checkCopied(ctx context.Context, task store.Task, repo string) error {
 	if err := checkClean(ctx, repo, worktree); err != nil {
 		return err
 	}
-	head, err := gitutil.GetCommitHash(worktree)
+	head, err := gitref.Tip(ctx, worktree, "HEAD")
+	if err == nil && head == "" {
+		err = errors.New("it has none")
+	}
 	if err != nil {
 		return fmt.Errorf("read the commit of the copy of %s: %w", repo, err)
 	}

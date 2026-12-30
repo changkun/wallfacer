@@ -5,6 +5,7 @@ package migrate
 
 import (
 	"cmp"
+	"context"
 	"encoding/json/v2"
 	"errors"
 	"fmt"
@@ -21,11 +22,11 @@ import (
 
 	"github.com/google/uuid"
 	"golang.org/x/sync/errgroup"
-	"latere.ai/x/pkg/gitutil"
 
 	"latere.ai/x/wallfacer/internal/harness"
 	"latere.ai/x/wallfacer/internal/logger"
 	"latere.ai/x/wallfacer/internal/pkg/foldercopy"
+	"latere.ai/x/wallfacer/internal/pkg/gitbranch"
 	"latere.ai/x/wallfacer/internal/pkg/gitref"
 	"latere.ai/x/wallfacer/internal/pkg/jsonopt"
 	"latere.ai/x/wallfacer/internal/pkg/wholefile"
@@ -450,7 +451,7 @@ func (c *conversion) branchOf(folder string) string {
 	branch, known := c.branches[folder]
 	if !known {
 		if gitref.HasCommit(folder) {
-			branch, _ = gitutil.DefaultBranch(folder) // without one the target stays unknown
+			branch, _ = gitbranch.CheckedOut(context.Background(), folder) // without one the target stays unknown
 		}
 		c.branches[folder] = branch
 	}

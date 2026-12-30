@@ -27,7 +27,7 @@ import (
 	"slices"
 	"strings"
 
-	"latere.ai/x/pkg/gitutil"
+	"latere.ai/x/pkg/cmdexec"
 
 	"latere.ai/x/wallfacer/internal/pkg/filecopy"
 	"latere.ai/x/wallfacer/internal/pkg/gitpast"
@@ -66,12 +66,28 @@ func copyOf(from, dst string) error {
 	if err := filecopy.Folder(from, dst); err != nil {
 		return fmt.Errorf("copy %s: %w", from, err)
 	}
-	if err := gitutil.InitLocalRepo(dst, "wallfacer@local", "Wallfacer", "wallfacer: initial snapshot"); err != nil {
+	if err := begin(dst); err != nil {
 		return fmt.Errorf("make the copy of %s a repository: %w", from, err)
 	}
 	// The record is of the copy, because that is what the work begins from, also
 	// when somebody has changed the folder while it was copied.
 	return Record(dst, dst)
+}
+
+// begin makes a folder a repository whose first commit is what is in it, also when that is nothing.
+func begin(dir string) error {
+	for _, args := range [][]string{
+		{"init"},
+		{"config", "user.email", "wallfacer@local"},
+		{"config", "user.name", "Wallfacer"},
+		{"add", "-A"},
+		{"commit", "--allow-empty", "-m", "wallfacer: initial snapshot"},
+	} {
+		if said, err := cmdexec.Git(dir, args...).Combined(); err != nil {
+			return fmt.Errorf("git %s: %w: %s", args[0], err, said)
+		}
+	}
+	return nil
 }
 
 // Record has a copy remember that it was made from what is in the folder was.

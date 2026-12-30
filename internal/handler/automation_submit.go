@@ -7,10 +7,10 @@ import (
 	"context"
 
 	"github.com/google/uuid"
-	"latere.ai/x/pkg/gitutil"
 
 	"latere.ai/x/wallfacer/internal/constants"
 	"latere.ai/x/wallfacer/internal/logger"
+	"latere.ai/x/wallfacer/internal/pkg/gitbranch"
 	"latere.ai/x/wallfacer/internal/pkg/watcher"
 	"latere.ai/x/wallfacer/internal/store"
 	"latere.ai/x/wallfacer/internal/work"
@@ -56,17 +56,17 @@ func isLeftToPerson(t *store.Task) bool {
 
 // hasNoConflict reports whether no file in the worktrees of a task is in conflict. Files that
 // are away had none, or they would have stayed.
-func (h *Handler) hasNoConflict(t *store.Task) bool {
+func (h *Handler) hasNoConflict(ctx context.Context, t *store.Task) bool {
 	for folder, worktree := range t.WorktreePaths {
 		if (workcopy.Copy{Folder: folder, Dir: worktree}).State() == workcopy.Away {
 			continue
 		}
-		conflict, err := gitutil.HasConflicts(worktree)
+		files, err := gitbranch.Unmerged(ctx, worktree)
 		if err != nil {
 			logger.Handler.Warn("a task is not submitted, because its conflicts cannot be read", "task", t.ID, "worktree", worktree, "error", err)
 			return false
 		}
-		if conflict {
+		if len(files) > 0 {
 			h.incAutoimplementAction("auto_submitter", "skipped_conflict")
 			return false
 		}
@@ -82,7 +82,7 @@ func (b *Board) submit(ctx context.Context, s *store.Store, id uuid.UUID) bool {
 	if err != nil {
 		return false // it was deleted
 	}
-	if !b.readyToSubmit(t) || t.Evidence.LacksSomething() || !b.needsNoLook(ctx, t) || !b.hasNoConflict(t) {
+	if !b.readyToSubmit(t) || t.Evidence.LacksSomething() || !b.needsNoLook(ctx, t) || !b.hasNoConflict(ctx, t) {
 		return false
 	}
 	switch err := b.work.Accept(ctx, t, store.Acceptance{By: store.TriggerAutoSubmit}); {
