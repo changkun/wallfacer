@@ -185,7 +185,7 @@ describe('the address and what is open', () => {
     });
     useTaskStore().tasks = [task];
     await settle();
-    await press(/^Prompts/);
+    await press(/^Tasks/);
     await press(/^Tidy up\s*Backlog$/);
     expect(heading()).toBe('Tidy up');
     expect(page().querySelector('strong')?.textContent).toBe('unused');
@@ -1141,7 +1141,7 @@ describe('a plan without specs', () => {
     await open({ [WS]: [] });
     useTaskStore().tasks = [aTask({ id: 't1' })];
     await settle();
-    control(/^Prompts/);
+    control(/^Tasks/);
     expect(() => field('Find a spec')).toThrow();
     await press('View');
     await press('Map');

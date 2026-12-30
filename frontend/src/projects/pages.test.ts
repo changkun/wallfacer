@@ -24,7 +24,7 @@ const showProject = async (id: string) => { useProjectsStore().show(id); await s
 
 describe('the chats', () => {
   const list = () => [...document.querySelectorAll('[data-chat]')].map((el) => el.getAttribute('data-chat'));
-  const chats = () => [aChat('a', 'Rail'), aChat('b', 'Monthly report', { project: 'p1' }), aChat('t', 'Prompt of Export', { project: 'p1', mode: 'task', task_id: 'x' })];
+  const chats = () => [aChat('a', 'Rail'), aChat('b', 'Monthly report', { project: 'p1' }), aChat('t', 'Task: Export', { project: 'p1', mode: 'task', task_id: 'x' })];
 
   it('are those of the project, and a chat of another one makes room for a new one', async () => {
     serveChats(chats());
@@ -68,7 +68,7 @@ describe('the chats', () => {
     await press('More for “Monthly report”');
     await press('Move to Search');
     expect([server.sent('POST /projects/p2/work'), list()]).toEqual([[{ chats: ['b'] }], ['t']]);
-    await press('More for “Prompt of Export”');
+    await press('More for “Task: Export”');
     expect(() => control('Move to Search')).toThrow();
   });
 
@@ -105,7 +105,7 @@ describe('the specs', () => {
     await showProject('p1');
     expect(rows()).toEqual(['local 1']);
     expect(() => control(/^Sort it/)).toThrow();
-    await press(/^Prompts/);
+    await press(/^Tasks/);
     control(/^Print it/);
     document.querySelector<HTMLElement>('[role="treeitem"]')!.click();
     await settle();
@@ -187,7 +187,7 @@ describe('a routine', () => {
     expect(server.calls.filter((c) => c.call.startsWith('PATCH'))).toEqual([]);
 
     await press('New routine');
-    await fill(field('Prompt'), 'Sum up.');
+    await fill(field('Task'), 'Sum up.');
     await choose('Project', 'Reports');
     await press('Add');
     expect(server.sent('POST /routines')).toEqual([expect.objectContaining({ project: 'p1' })]);

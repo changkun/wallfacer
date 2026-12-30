@@ -102,7 +102,7 @@ test('an older error can become a task as well', async () => {
   await press('1 older');
   expect(control('Fix').title).toBe('Opens a new task for it');
   await press('Fix');
-  expect(textIn(field('Prompt'))).toBe('Repair it.');
+  expect(textIn(field('Task'))).toBe('Repair it.');
 });
 
 test('a task that repairs an error is read before an agent gets it', async () => {
@@ -110,7 +110,7 @@ test('a task that repairs an error is read before an agent gets it', async () =>
     [`GET ${FAULT}`]: { ...anError(), prompt: 'The users of this project have an error.' }, 'POST /tasks': { id: 't9' },
   });
   await press('Fix');
-  expect(textIn(field('Prompt'))).toBe('The users of this project have an error.');
+  expect(textIn(field('Task'))).toBe('The users of this project have an error.');
   expect(document.body.textContent).not.toContain('Split into'); // it is one error
   server.says.state = at({ errors: [anError({ waits: false, repair: { task: { id: 't9', title: 'Total' }, stage: 'in_work', tag: '', at: null } })] });
   await press('Add');
@@ -126,7 +126,7 @@ test('a task that repairs an error is a sheet on a phone, which says why it was 
   const server = await open(at({ errors: [anError()] }), { [`GET ${FAULT}`]: { ...anError(), prompt: 'Repair it.' }, 'POST /tasks': new Refusal(400, 'The model is not known.') });
   await press('Fix');
   expect(document.querySelector('[role="dialog"]')!.classList.contains('is-sheet')).toBe(true);
-  expect(textIn(field('Prompt'))).toBe('Repair it.');
+  expect(textIn(field('Task'))).toBe('Repair it.');
   await press('Add');
   expect(server.sent('POST /tasks')).toMatchObject([{ prompt: 'Repair it.' }]);
   expect(alerts()).toEqual(['The task was not added. The model is not known.']);
@@ -143,11 +143,11 @@ test('a task that repairs an error starts as the last task did', async () => {
 test('what was changed in the task is not lost without a question', async () => {
   await open(at({ errors: [anError()] }), { [`GET ${FAULT}`]: { ...anError(), prompt: 'Repair it.' } });
   await press('Fix');
-  await fill(field('Prompt'), 'Repair it, and say why.');
+  await fill(field('Task'), 'Repair it, and say why.');
   await press('Close');
   expect(document.body.textContent).toContain('Discard task?');
   await press('Keep editing');
-  expect(textIn(field('Prompt'))).toBe('Repair it, and say why.');
+  expect(textIn(field('Task'))).toBe('Repair it, and say why.');
 });
 
 test('an error can be put aside, and is among the older ones', async () => {

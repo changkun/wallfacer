@@ -19,7 +19,7 @@ const earlier = computed(() => [...props.task.prompt_history ?? []].reverse());
     <MarkdownText v-else :text="task.prompt" />
     <FileList label="Attachments" :files="filesHere(task)" />
     <p class="prompt__tools">
-      <CopyButton :text="task.prompt" label="Copy prompt" />
+      <CopyButton :text="task.prompt" label="Copy text" />
       <button type="button" class="btn quiet" @click="raw = !raw">{{ raw ? 'Formatted' : 'Raw' }}</button>
     </p>
     <details v-if="earlier.length" class="prompt__earlier">

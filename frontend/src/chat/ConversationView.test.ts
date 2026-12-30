@@ -318,7 +318,7 @@ describe('writing a message', () => {
   });
 
   it('offers the commands that fit what the chat is about', async () => {
-    const server = serveChats([aChat('a'), aChat('t', 'Prompt of Export', { mode: 'task', task_id: 't1' })], { 'GET /specs/tree': specTree(aSpec('specs/x.md', { title: 'X' })) });
+    const server = serveChats([aChat('a'), aChat('t', 'Task: Export', { mode: 'task', task_id: 't1' })], { 'GET /specs/tree': specTree(aSpec('specs/x.md', { title: 'X' })) });
     const offered = async () => {
       await write('/');
       const names = [...document.querySelectorAll('[role="option"] b')].map((b) => b.textContent);
@@ -332,7 +332,7 @@ describe('writing a message', () => {
     await attach('X');
     expect(await offered()).toEqual(['/summarize']);
     expect(server.calls.filter((c) => c.call === 'GET /agent/commands').at(-1)!.query).toEqual({ spec: 'specs/x.md' });
-    await press(/^Prompt of Export/);
+    await press(/^Task: Export/);
     expect(await offered()).toEqual(['/explain']);
   });
 

@@ -232,8 +232,8 @@ export function entriesOf(events: TaskEvent[]): Entry[] {
         if (said && !fromInside(e)) add(e, said);
         break;
       }
-      case 'prompt_round': add(e, 'Prompt changed in a chat'); break;
-      case 'prompt_round_revert': add(e, 'Prompt change undone'); break;
+      case 'prompt_round': add(e, 'Task changed in a chat'); break;
+      case 'prompt_round_revert': add(e, 'Task change undone'); break;
       // Turns and their answers are the steps, the other spans the timeline, and what a program
       // wrote to its error output is part of the log.
     }

@@ -247,7 +247,7 @@ describe('the chats', () => {
     useTaskStore().tasks = [aTask({ id: 't1', title: 'Nightly audit' })];
     await settle();
     await chats.send(newAbout('t1'), text('Shorten it'));
-    expect(server.sent('POST /agent/sessions')).toEqual([{ focused_task: 't1', name: 'Prompt of Nightly audit' }]);
+    expect(server.sent('POST /agent/sessions')).toEqual([{ focused_task: 't1', name: 'Task: Nightly audit' }]);
     expect(server.posted()).toEqual([{ thread: 'made1', message: 'Shorten it', model: 'opus', focused_task: 't1' }]);
   });
 

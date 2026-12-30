@@ -154,7 +154,7 @@ test('a new routine is written in the window of a new task, which repeats', asyn
   const { server } = await open([aRoutine()]);
   await press('New routine');
   expect(dialogTitle()).toBe('New routine');
-  await fill(field('Prompt'), 'Look for three ideas.');
+  await fill(field('Task'), 'Look for three ideas.');
   await press('Add', dialog()!);
   expect(server.sent('POST /routines')).toEqual([expect.objectContaining({ prompt: 'Look for three ideas.', daily: { at: '09:00', days: [], zone: zoneHere() } })]);
   expect(dialog()).toBeNull();
@@ -163,11 +163,11 @@ test('a new routine is written in the window of a new task, which repeats', asyn
 test('a routine that was begun is a draft, and the next new task does not repeat', async () => {
   await open([aRoutine()]);
   await press('New routine');
-  await fill(field('Prompt'), 'Look for three ideas.');
+  await fill(field('Task'), 'Look for three ideas.');
   await press('Close');
   expect([useNewTaskStore().form.prompt, useNewTaskStore().routine]).toEqual(['Look for three ideas.', false]);
   await press('New routine');
-  expect([textIn(field('Prompt')), dialogTitle()]).toEqual(['Look for three ideas.', 'New routine']);
+  expect([textIn(field('Task')), dialogTitle()]).toEqual(['Look for three ideas.', 'New routine']);
 });
 
 test('without routines there are examples, which leave the draft of a task as it was', async () => {
@@ -175,7 +175,7 @@ test('without routines there are examples, which leave the draft of a task as it
   useNewTaskStore().form.prompt = 'A task that was begun';
   const example = () => press(/^Check the dependencies/, document.querySelector('section[aria-label="Examples"]')!);
   await example();
-  expect(textIn(field('Prompt'))).toMatch(/^Check the dependencies/);
+  expect(textIn(field('Task'))).toMatch(/^Check the dependencies/);
   await press('Close');
   expect(useNewTaskStore().form.prompt).toBe('A task that was begun');
   await example();
@@ -189,7 +189,7 @@ test('a new routine is a sheet on a phone', async () => {
   windowIs(390);
   await press('New routine');
   expect(document.querySelector('[role="dialog"]')!.classList.contains('is-sheet')).toBe(true);
-  await fill(field('Prompt'), 'Look for three ideas.');
+  await fill(field('Task'), 'Look for three ideas.');
   await press('Add', dialog()!);
   expect(server.sent('POST /routines')).toHaveLength(1);
 });
@@ -200,7 +200,7 @@ test('the prompt of a routine can be changed, and only what changed is sent', as
   // It keeps these, which the server does not change.
   const kept = [...document.querySelectorAll<HTMLButtonElement>('[aria-label="Options"] button')];
   expect(kept.map((row) => [row.textContent, row.disabled])).toEqual([['WorkflowCareful work', true], ['Tagschore', true]]);
-  await fill(field('Prompt'), 'Remove what nobody used for a year.');
+  await fill(field('Task'), 'Remove what nobody used for a year.');
   await press('Save');
   expect(server.sent('PATCH /routines/r1')).toEqual([{ prompt: 'Remove what nobody used for a year.' }]);
   expect(server.sent('PATCH /routines/r1/schedule')).toEqual([]);

@@ -118,7 +118,7 @@ export const ACTIVITY: Record<SandboxActivity, string> = {
   test: 'Testing',
   testing: 'Testing',
   review: 'Review',
-  refinement: 'Prompt refinement',
+  refinement: 'Task refinement',
   title: 'Title',
   oversight: 'Summary',
   'oversight-test': 'Test summary',

@@ -155,7 +155,7 @@ it('has its pages in groups at the side, each with an address of its own', async
 it('has the agents and the workflows as one of its pages while a workspace is open, and each opens at its top', async () => {
   const flow = { slug: 'implement', name: 'Implement', builtin: true, steps: [{ agent_slug: 'impl', agent_name: 'Implementation' }] };
   const { router } = await open('/settings?tab=models', { 'GET /api/agents': [], 'GET /api/flows': [flow], 'GET /api/definitions/problems': [], 'GET /tasks': [] });
-  expect(pagesOf('Preferences')!.slice(0, 4)).toEqual(['Execution', 'Models', 'Agents', 'System prompts']);
+  expect(pagesOf('Preferences')!.slice(0, 4)).toEqual(['Execution', 'Models', 'Agents', 'Instructions']);
   await press('Agents', document.querySelector('nav[aria-label="Settings"]')!);
   expect(router.currentRoute.value.fullPath).toBe('/settings?tab=agents');
   const headings = () => [...document.querySelectorAll('h1')].map((h) => h.textContent);

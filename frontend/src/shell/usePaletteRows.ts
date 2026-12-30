@@ -102,7 +102,7 @@ export function usePaletteRows(text: Ref<string>, type: Ref<PaletteType>) {
     ...workspaces.workspaces.filter((w) => !workspaces.isActive(w.id) && w.folders.length)
       .map((w) => command(`workspace-${w.id}`, `Open workspace ${workspaces.nameOf(w.id)}`, 'folder', () => opening.run(w.id))),
     ...(workspaces.activeId ? [command('workspace-settings', 'Workspace settings', 'settings', () => router.push(workspaceSettings()))] : []),
-    command('system-prompts', 'System prompts', 'edit', () => router.push('/settings?tab=prompts')),
+    command('system-prompts', 'Instructions', 'edit', () => router.push('/settings?tab=prompts')),
     ...(phone.value ? [] : [{ ...command('shortcuts', 'Shortcuts', 'keyboard', () => { ui.showShortcuts = true; }, 'help'), also: ['Keyboard shortcuts'] }]),
   ]);
 

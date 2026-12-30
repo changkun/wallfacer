@@ -2,7 +2,7 @@
 board/AutomationSwitches.vue: Stopped by an error. Retrying soon.
 # Two states of a summary, of which a row shows one.
 notes/NoteRow.vue: Summarizing Not summarized
-# "Plan" alone could be another page: it is the prompt, edited in a chat.
+# "Plan" alone could be another page: it is the text of the task, edited in a chat.
 task/actions.ts: Edit in chat
 # Beside Cancel, which discards them.
 task/actions.ts: Changes are kept

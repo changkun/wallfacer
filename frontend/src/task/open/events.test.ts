@@ -42,7 +42,7 @@ describe('the history of a task', () => {
       event('error', { error: 'exit status 1' }), event('system', { kind: 'routine:fired', instance: 'x' }), event('prompt_round', { new_prompt: 'x' }),
       event('system', { source: 'agentgraph', agent: 'lead', result: 'delegated' }), event('system', { kind: 'something:new' }),
     ])).toEqual([
-      'Test started', 'The cost limit of $1.00 is reached: the task has cost $1.20.', 'make check fails.', 'exit status 1', 'Task started', 'Prompt changed in a chat',
+      'Test started', 'The cost limit of $1.00 is reached: the task has cost $1.20.', 'make check fails.', 'exit status 1', 'Task started', 'Task changed in a chat',
     ]);
   });
 

@@ -584,7 +584,7 @@ test('a workflow is tried with a task that starts at once', async () => {
   const { server, router } = await open('/settings?tab=agents&workflow=review-twice', { 'POST /tasks': aTask({ id: 'run-1', flow_id: 'review-twice', status: 'in_progress' }) });
   await press('Try');
   expect(control('Start')).toHaveProperty('disabled', true);
-  await fill(field('Prompt'), 'Mend the login');
+  await fill(field('Task'), 'Mend the login');
   await press('Start');
   expect(server.sent('POST /tasks')[0]).toMatchObject({ prompt: 'Mend the login', flow: 'review-twice', start: true });
   expect(router.currentRoute.value.query.run).toBe('run-1');
@@ -595,9 +595,9 @@ test('on a phone the task that a workflow is tried with is written at the foot',
   windowIs(390);
   const { server } = await open('/settings?tab=agents&workflow=review-twice', { 'POST /tasks': new Refusal(400, 'The model is not known.') });
   await press('Try');
-  expect(fieldAtFoot()).toBe(field('Prompt'));
+  expect(fieldAtFoot()).toBe(field('Task'));
   expect(control('Start')).toHaveProperty('disabled', true);
-  await fill(field('Prompt'), 'Mend the login');
+  await fill(field('Task'), 'Mend the login');
   await press('Start');
   expect(server.sent('POST /tasks')).toMatchObject([{ prompt: 'Mend the login', flow: 'review-twice', start: true }]);
   expect(alerts()).toEqual(['The task was not started. The model is not known.']);

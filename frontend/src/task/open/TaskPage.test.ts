@@ -796,14 +796,14 @@ describe('the overview', () => {
 
   it('begins with what was asked, then with what the agent does, and then with what came out and what is open', async () => {
     await open({ status: 'backlog', turns: 0, depends_on: ['t2'], evidence: { not_checked: 1 } }, { ...REQUIREMENT, 'GET /tasks/t1/events': answered, 'GET /tasks/t2': aTask({ id: 't2', title: 'First this' }) });
-    expect(parts()).toEqual(['Prompt', 'Blocked by', 'Requirements', 'Details']);
+    expect(parts()).toEqual(['Task', 'Blocked by', 'Requirements', 'Details']);
     useTaskStore().put(aTask({ status: 'in_progress', turns: 1 }));
     await settle();
-    expect(parts()).toEqual(['Prompt', 'Details']);
+    expect(parts()).toEqual(['Task', 'Details']);
     expect(textsIn(document.querySelector('[aria-label="Now"]')!)).toContain('Starting the agent');
     useTaskStore().put(aTask({ status: 'waiting', turns: 1, hooks: [REVIEW] }));
     await settle();
-    expect(parts()).toEqual(['Result', 'Open', 'Prompt', 'Details']);
+    expect(parts()).toEqual(['Result', 'Open', 'Task', 'Details']);
     expect([...document.querySelectorAll('[aria-label="Open"] .check')].map(textsIn)).toEqual(['Review 1 problem', 'It greets Not checked']);
     expect(document.querySelector('.overview__result')!.textContent).toContain('The work');
   });
@@ -871,7 +871,7 @@ describe('the overview', () => {
   it('has why it has failed once, above the words of the failure', async () => {
     await open({ status: 'failed', failure_category: 'container_crash' }, { 'GET /tasks/t1/events': historyOf([event('error', { error: 'exit status 1' }), event('error', { error: 'exit status 2' })]) });
     expect(document.querySelector('.open-task__notes')).toBeNull();
-    expect(parts()).toEqual(['Agent crashed', 'Prompt', 'Details']);
+    expect(parts()).toEqual(['Agent crashed', 'Task', 'Details']);
     expect(main()).toBe('Resume');
     expect(wordsOf(document.querySelector('.overview__problem')!)).toBe('exit status 2');
     expect(says().split('Agent crashed')).toHaveLength(2);

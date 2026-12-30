@@ -26,17 +26,17 @@ const saving = useAction(async () => {
   await props.reload();
   // What was typed meanwhile is a change of its own.
   if (draft.value === sent) draft.value = undefined;
-}, { failed: 'The prompt was not saved.', done: 'Prompt saved. New agents use it.', inline: true });
+}, { failed: 'The instructions were not saved.', done: 'Instructions saved. New agents use them.', inline: true });
 
 const resetting = useAction(async () => {
   await call('DELETE /api/system-prompts/{name}', { name: props.of.name });
   await props.reload();
   draft.value = undefined;
-}, { failed: 'The prompt was not reset.', done: 'Prompt reset to default.', inline: true });
+}, { failed: 'The instructions were not reset.', done: 'Instructions reset to default.', inline: true });
 
 async function reset() {
   const sure = await dialog.confirm({
-    title: 'Reset prompt?', message: `Your text for “${props.name}” is deleted.`, confirmLabel: 'Reset', danger: true,
+    title: 'Reset instructions?', message: `Your text for “${props.name}” is deleted.`, confirmLabel: 'Reset', danger: true,
   });
   if (sure) await resetting.run();
 }

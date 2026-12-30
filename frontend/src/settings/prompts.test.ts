@@ -64,7 +64,7 @@ it('says what is wrong with a prompt that cannot be used, and keeps the text', a
   await press('Title');
   await write('Title', '{{.Prompt');
   await press('Save Title');
-  expect(alerts()).toEqual(['The prompt was not saved. Line 1: a "}}" is missing.']);
+  expect(alerts()).toEqual(['The instructions were not saved. Line 1: a "}}" is missing.']);
   expect(textIn(area('Title'))).toBe('{{.Prompt');
 });
 
@@ -106,7 +106,7 @@ it('keeps what is typed in each of them, and on another page of the settings, an
 
 it('says so when the prompts cannot be loaded', async () => {
   await open({ 'GET /api/system-prompts': new Refusal(500, 'The folder cannot be read.') });
-  expect(alerts()[0]).toContain('The system prompts could not be loaded. The folder cannot be read.');
+  expect(alerts()[0]).toContain('The instructions could not be loaded. The folder cannot be read.');
 });
 
 it('shows a prompt as it reads, and its tags as text', async () => {

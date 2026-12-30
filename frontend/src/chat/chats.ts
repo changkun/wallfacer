@@ -112,7 +112,7 @@ export const useChatStore = defineStore('chats', () => {
     const task = id && tasks.find(id);
     making = key;
     const chat = await call('POST /agent/sessions', { body: id
-      ? { focused_task: id, ...(task && { name: titleFrom(`Prompt of ${taskName(task)}`) }) }
+      ? { focused_task: id, ...(task && { name: titleFrom(`Task: ${taskName(task)}`) }) }
       : inProject(projectFor(message)) }).finally(() => { making = ''; });
     put(chat);
     talks.title(chat.id, message);
@@ -173,7 +173,7 @@ export const useChatStore = defineStore('chats', () => {
       const done = await call('POST /agent/undo', { query: { thread: id } });
       const prompt = 'reverted_round' in done;
       taken(prompt ? done.reverted_round : done.round);
-      return prompt ? 'The earlier prompt was restored.' : 'Changes undone.';
+      return prompt ? 'The earlier text was restored.' : 'Changes undone.';
     } catch (e) {
       const code = e instanceof ApiError ? e.code : '';
       if (code === 'chat_nothing_to_undo') taken(0);

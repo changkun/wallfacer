@@ -49,7 +49,7 @@ const AGENTS_ENTRY: [string, string] = ['agents', 'Agents'];
 const entry = ({ id, label }: { id: string; label: string }) => ({ id, label, to: { path: '/settings', query: { tab: id, ...(named.value && { of: named.value }) } } });
 const group = (title: string, ...entries: [string, string][]) => ({ name: title, entries: entries.map(([id, label]) => entry({ id, label })) });
 const groups = computed(() => [
-  group('Preferences', ['execution', 'Execution'], ['models', 'Models'], ...(workspaces.activeId ? [AGENTS_ENTRY] : []), ['prompts', 'System prompts'], ['appearance', 'General'], ['notifications', 'Notifications'], ['recording', 'Recording']),
+  group('Preferences', ['execution', 'Execution'], ['models', 'Models'], ...(workspaces.activeId ? [AGENTS_ENTRY] : []), ['prompts', 'Instructions'], ['appearance', 'General'], ['notifications', 'Notifications'], ['recording', 'Recording']),
   ...(workspace.value ? [{
     name: name.value, mark: mark.value,
     // The costs are known of the workspace on screen.

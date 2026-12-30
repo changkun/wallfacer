@@ -20,7 +20,7 @@ const STEPS: Record<string, { name: string; about: string }> = {
   hook: { name: 'Hook', about: 'Runs a command of the workspace' },
   board_context: { name: 'Context', about: 'Collects the status of other tasks' },
   container_run: { name: 'Process', about: 'From start to exit' },
-  agent_turn: { name: 'Turn', about: 'From prompt to answer' },
+  agent_turn: { name: 'Turn', about: 'From message to answer' },
   feedback_waiting: { name: 'Waiting', about: 'From the end of a turn to your reply' },
   commit: { name: 'Commit', about: 'Commits, rebases and pushes the changes' },
   worktree_cleanup: { name: 'Cleanup', about: 'Removes the working copy' },

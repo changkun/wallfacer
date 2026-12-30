@@ -83,7 +83,7 @@ const blocks = computed(() => waitsFor(props.task).filter((d) => isAhead.value |
     <TaskRemarks v-if="spoken" :task="task" @pass="emit('write')" />
     <LineQuestion v-for="folder in heldFolders(task)" :key="folder" :folder="folder" />
 
-    <OpenSection v-if="isAhead" title="Prompt"><TaskPrompt :task="task" /></OpenSection>
+    <OpenSection v-if="isAhead" title="Task"><TaskPrompt :task="task" /></OpenSection>
     <WorkingNow v-if="isRunning && isAgentAtWork(task)" :task="task" :events="events" />
     <OpenSection v-if="parts.length && partsAreOpen" title="Parts" :note="partsDone(task)"><TaskParts :parts="parts" /></OpenSection>
     <OpenSection v-if="failure" :title="failure.title"><pre v-if="failure.text" class="overview__problem">{{ failure.text }}</pre></OpenSection>
@@ -100,7 +100,7 @@ const blocks = computed(() => waitsFor(props.task).filter((d) => isAhead.value |
 
     <TaskChecks :task="task" />
     <FoldedPart v-if="parts.length && !partsAreOpen" title="Parts"><TaskParts :parts="parts" /></FoldedPart>
-    <FoldedPart v-if="!isAhead" title="Prompt"><TaskPrompt :task="task" /></FoldedPart>
+    <FoldedPart v-if="!isAhead" title="Task"><TaskPrompt :task="task" /></FoldedPart>
     <FoldedPart title="Details"><TaskDetails :task="task" /></FoldedPart>
     <TaskRemarks v-if="talks && !spoken" :task="task" @pass="emit('write')" />
   </div>

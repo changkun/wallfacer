@@ -48,7 +48,7 @@ const text = computed(() => draft.value ?? props.steps.task);
       <template v-else-if="!withoutTask">
         <AppSwitch :on="text !== undefined" :busy="busy" :label="s.does" :note="s.note" @change="setTask" />
         <template v-if="!inForm && text !== undefined">
-          <MarkdownField :model-value="text" :rows="3" label="Prompt" placeholder="Describe the task" :sources="[fileSource, taskTexts]" @update:model-value="draft = $event" />
+          <MarkdownField :model-value="text" :rows="3" label="Task" placeholder="Describe the task" :sources="[fileSource, taskTexts]" @update:model-value="draft = $event" />
           <button v-if="draft !== undefined && draft !== steps.task" type="button" class="btn quiet lead plan-steps__save" :disabled="busy || !draft.trim()" @click="emit('change', { task: draft })">Save</button>
         </template>
       </template>

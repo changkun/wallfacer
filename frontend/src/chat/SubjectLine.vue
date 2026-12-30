@@ -22,7 +22,7 @@ interface Part { name: string; kind?: string; part?: string; to?: RouteLocationR
 const all = computed(() => {
   const found: Part[] = [];
   if (props.newSpec) found.push({ name: 'New spec', remove: () => emit('old') });
-  else if (task.value) found.push({ name: `Prompt of “${task.value}”` });
+  else if (task.value) found.push({ name: `Task “${task.value}”` });
   else if (spec.value) found.push({ name: nameOf(spec.value), kind: 'Spec', to: specLink(spec.value), remove: () => choose('') });
   const { attached } = subject;
   if (attached) found.push({ name: attached.name, kind: KIND[attached.kind], part: attached.part, remove: subject.detach });

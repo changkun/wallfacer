@@ -29,7 +29,7 @@ const flows: Flow[] = [
   { slug: 'crew', name: 'Crew', builtin: true, dynamic: true, topology: 'supervised', steps: [] },
 ];
 const says = () => document.body.textContent!.replace(/\s+/g, ' ');
-const prompt = () => field('Prompt');
+const prompt = () => field('Task');
 const FILES = 'Files to attach';
 const options = () => [...document.querySelectorAll<HTMLElement>('[role="option"]')];
 /** Adds one of the fields that most tasks do not need. */

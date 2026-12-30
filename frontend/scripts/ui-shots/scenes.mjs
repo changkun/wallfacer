@@ -107,7 +107,7 @@ const write = (text) => (page) => page.getByRole('textbox', { name: 'Message', e
 
 /** That of the form: the board behind it has a filter of the same name. */
 const chooseAssignee = (page) => page.getByRole('dialog').getByRole('combobox', { name: 'Assignee' }).click();
-const describe = (text) => (page) => page.getByRole('textbox', { name: 'Prompt' }).fill(text);
+const describe = (text) => (page) => page.getByRole('textbox', { name: 'Task', exact: true }).fill(text);
 /** A task with everything that a task can have. */
 const writeTask = async (page) => {
   const add = (name) => steps(press('Insert'), item(name))(page);
@@ -669,7 +669,7 @@ const hasOtherText = (page) => page.route(`**/tasks/${TASK.month}`, (route) => (
   } } },
 })));
 async function writeOver(page) {
-  await page.getByRole('textbox', { name: 'Prompt' }).fill('Add tally month, and let it write CSV with --csv.');
+  await page.getByRole('textbox', { name: 'Task', exact: true }).fill('Add tally month, and let it write CSV with --csv.');
   await button(page, 'Save').click();
   await page.getByText('This task was changed elsewhere').waitFor();
 }
@@ -850,7 +850,7 @@ export const SCENES = {
   'task-review-runs': { at: task(TASK.csv, 'overview'), before: underReview, open: (page) => page.getByRole('main').getByText('Reviewing').first().waitFor() },
   'task-review-passed': { at: task(TASK.csv, 'overview'), before: hasPassed, open: steps(proven, opened(/^Review/)) },
   'task-review-debate': { at: task(TASK.running, 'overview'), open: opened(/^app\.js:31/) },
-  'task-prompt': { at: task(TASK.csv), open: steps(opened(/^Prompt/), opened(/^Details/)) },
+  'task-prompt': { at: task(TASK.csv), open: steps(opened(/^Task/), opened(/^Details/)) },
   'task-details': { at: task(TASK.csv), before: changed({ [TASK.csv]: () => ({ depends_on: [TASK.signIn], from_chat: { chat: CHAT.polling } }) }), open: steps(opened(/^Details/), (page) => page.locator('.details').evaluate((e) => e.scrollIntoView({ block: 'center' }))) },
   'task-review-ways': { at: task(TASK.csv), open: more('Review method') },
   'task-workflow': { at: task(TASK.running, 'overview') },

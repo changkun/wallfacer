@@ -42,7 +42,7 @@ function onKeydown(e: KeyboardEvent) {
   <AppDialog open :title="`Try “${name}”`" :initial-focus="() => field?.element()" @close="emit('close')">
     <AtFoot v-slot="{ there }">
       <p v-if="there" class="try__error" role="alert">{{ making.error.value }}</p>
-      <MarkdownField ref="field" v-model="text" :bare="there" :rows="there ? 3 : 5" label="Prompt" placeholder="Describe the task" :sources="[fileSource]" @keydown="onKeydown">
+      <MarkdownField ref="field" v-model="text" :bare="there" :rows="there ? 3 : 5" label="Task" placeholder="Describe the task" :sources="[fileSource]" @keydown="onKeydown">
         <SubmitButton v-if="there" :disabled="idle" @click="start">{{ making.busy() ? 'Starting…' : 'Start' }}</SubmitButton>
       </MarkdownField>
     </AtFoot>

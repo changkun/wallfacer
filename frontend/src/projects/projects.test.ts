@@ -169,7 +169,7 @@ describe('a new task', () => {
     const add = async () => {
       useUiStore().newTask = true;
       await settle();
-      await fill(field('Prompt'), 'Print it');
+      await fill(field('Task'), 'Print it');
     };
     await add();
     expect(control('Project').textContent).toContain('General');

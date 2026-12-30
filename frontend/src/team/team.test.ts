@@ -311,8 +311,8 @@ describe('a new task', () => {
     useUiStore().newTask = true;
     await settle();
     expect(control(/^Add/, dialog())).toBeTruthy();
-    await fill(field('Prompt', dialog()), 'Round the totals');
-    await dropFiles(field('Prompt', dialog()), { files: [aFile('totals.txt')] });
+    await fill(field('Task', dialog()), 'Round the totals');
+    await dropFiles(field('Task', dialog()), { files: [aFile('totals.txt')] });
     await choose('Assignee', /^Bo/);
     expect(listed('Files to attach')).toEqual(['totals.txt']);
     expect(textIn(field('Description', dialog()))).toBe('Round the totals');
@@ -326,7 +326,7 @@ describe('a new task', () => {
     // The next one begins from nothing.
     useUiStore().newTask = true;
     await settle();
-    expect(textIn(field('Prompt', dialog()))).toBe('');
+    expect(textIn(field('Task', dialog()))).toBe('');
   });
 
   it('keeps the focus on Assignee, which stands in another form for somebody else', async () => {

@@ -49,7 +49,7 @@ async function offersIssues() {
   return there;
 }
 const says = () => document.body.textContent!.replace(/\s+/g, ' ');
-const prompt = () => field('Prompt');
+const prompt = () => field('Task');
 const search = () => field('Find an issue') as HTMLInputElement;
 const rows = () => [...document.querySelectorAll('[role="option"]')].map((row) => [...row.children].map(wordsOf).join(' ').trim());
 /** The box with this text beside it. */

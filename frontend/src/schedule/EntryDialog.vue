@@ -139,8 +139,8 @@ function onKeydown(e: KeyboardEvent) {
         <CalendarField v-if="!event && writable(calendars ?? []).length > 1" v-model="form.calendar" :calendars="calendars ?? []" :day="form.day" />
         <AppSelect v-if="!over" v-model="form.remind" :options="reminders(form.allDay)" aria-label="Reminder" row />
         <AutomationField v-if="!over" v-model="form.steps" />
-        <div v-if="!over && form.steps.task !== undefined" class="option option--lines"><span class="option__name" aria-hidden="true">Prompt</span>
-          <MarkdownField v-model="form.steps.task" class="option__value" plain :rows="2" label="Prompt" placeholder="Describe the task" :sources="[fileSource, taskTexts]" /></div>
+        <div v-if="!over && form.steps.task !== undefined" class="option option--lines"><span class="option__name" aria-hidden="true">Task</span>
+          <MarkdownField v-model="form.steps.task" class="option__value" plain :rows="2" label="Task" placeholder="Describe the task" :sources="[fileSource, taskTexts]" /></div>
         <label v-if="options.shows('text')" class="option option--lines"><span class="option__name">Description</span>
           <textarea ref="text" v-model="form.text" class="field option__value entry-form__text" rows="3" aria-label="Description" placeholder="Description" @blur="options.open.text = false" /></label>
       </OptionRows>

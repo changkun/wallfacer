@@ -177,7 +177,7 @@ describe('the search for a text', () => {
   });
 
   it.each([
-    ['Workspace settings', '/settings?tab=workspace'], ['System prompts', '/settings?tab=prompts'],
+    ['Workspace settings', '/settings?tab=workspace'], ['Instructions', '/settings?tab=prompts'],
   ])('opens the page %s of the settings', async (title, address) => {
     const { router } = await openSearch();
     await fill(field(), title.toLowerCase());

@@ -30,17 +30,17 @@ const sorted = computed(() => [...(prompts.data.value ?? [])].sort((a, b) => pla
 
 /** What is typed and not saved, by the prompt. */
 const drafts = ref<Record<string, string | undefined>>({});
-useUnsaved(() => Object.values(drafts.value).some((text) => text !== undefined), 'Your changes to the prompts are lost.');
+useUnsaved(() => Object.values(drafts.value).some((text) => text !== undefined), 'Your changes to the instructions are lost.');
 
 const config = useConfigStore();
 const folder = computed(() => (sorted.value.some((p) => p.has_override) ? config.server?.prompts_dir : ''));
 </script>
 
 <template>
-  <LoadState :of="prompts" failed="The system prompts could not be loaded." :lines="8">
-    <SettingsCard title="System prompts" bare>
+  <LoadState :of="prompts" failed="The instructions could not be loaded." :lines="8">
+    <SettingsCard title="Instructions" bare>
       <PromptRow v-for="p in sorted" :key="p.name" v-model="drafts[p.name]" :of="p" :name="nameOf(p.name)" :reload="prompts.reload" />
-      <template v-if="folder" #foot><p class="prompts__place">Changed prompts are in {{ folder }}</p></template>
+      <template v-if="folder" #foot><p class="prompts__place">Changed instructions are in {{ folder }}</p></template>
     </SettingsCard>
   </LoadState>
 </template>

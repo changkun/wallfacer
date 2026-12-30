@@ -241,7 +241,7 @@ describe('the chat window', () => {
     useTaskStore().tasks = [aTask({ id: 't1', title: 'Nightly audit' })];
     useSpecStore().focusTask('t1', 'Nightly audit');
     await show(ChatWindow, { pinia, at: '/plan' });
-    expect(document.body.textContent).toContain('Prompt of “Nightly audit”');
+    expect(document.body.textContent).toContain('Task “Nightly audit”');
     expect(server.sent('POST /agent/sessions')).toEqual([]);
     expect(useChatStore().open).toBe('a');
     useChatWindowStore().say('Shorten it');
@@ -251,13 +251,13 @@ describe('the chat window', () => {
   });
 
   it('shows the chat that a task has, and lets the person leave it for another one', async () => {
-    serveChats([aChat('a', 'Rail'), aChat('t', 'Prompt of Nightly audit', { mode: 'task', task_id: 't1' } as Partial<ChatSession>)]);
+    serveChats([aChat('a', 'Rail'), aChat('t', 'Task: Nightly audit', { mode: 'task', task_id: 't1' } as Partial<ChatSession>)]);
     useSpecStore().focusTask('t1', 'Nightly audit');
     await show(ChatWindow, { pinia, at: '/plan' });
-    await press('Prompt of Nightly audit');
+    await press('Task: Nightly audit');
     await press('Rail');
     expect(control('Rail')).toBeTruthy();
-    expect(document.body.textContent).not.toContain('About the prompt');
+    expect(document.body.textContent).not.toContain('About the task');
   });
 
   it('closes with Escape, stays closed at the next visit, and gives the focus back', async () => {
