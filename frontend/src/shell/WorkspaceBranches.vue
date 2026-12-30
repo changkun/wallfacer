@@ -109,21 +109,20 @@ const rebaseTitle = (f: Repository) => `Rebase ${nameOf(f)} on ${f.main_branch},
   font-variant-numeric: tabular-nums;
 }
 .branches--folded {
-  align-self: stretch;
+  width: 100%;
   padding: 4px 0 0;
 }
 .branches--folded li {
   flex-direction: column;
   align-items: stretch;
   gap: 6px;
-  padding: 0 4px 4px;
+  padding: 0 0 4px;
 }
+/* As wide as the marks of the pages below it, with the number beside its own mark. */
 .branches--folded .btn.branch-step {
-  flex-direction: column;
-  gap: 3px;
-  height: auto;
+  gap: 4px;
   margin: 0;
-  padding: 6px 0;
+  padding: 0;
 }
 .branch-question {
   flex-basis: 100%;

@@ -35,16 +35,20 @@ const title = computed(() => {
 
 <template>
   <RouterLink v-if="task" :to="taskLink(task.id)" class="btn sm branch-step branch-sync" :title="title" :aria-label="title">
-    <AppIcon v-if="works || folded" :name="works ? 'spinner' : 'eye'" :size="12" />
+    <AppIcon v-if="works || folded" :name="works ? 'spinner' : 'eye'" :size="folded ? 14 : 12" />
     <span v-if="!folded">{{ works ? 'Resolving' : 'Review' }}</span>
   </RouterLink>
   <button v-else type="button" class="btn sm branch-step branch-sync" :title="title" :aria-label="title" :disabled="disabled" @click="$emit('sync')">
-    <template v-if="syncing">
+    <template v-if="folded">
+      <AppIcon :name="syncing ? 'spinner' : 'refresh'" :size="13" />
+      <span v-if="!syncing" class="branch-commits">{{ behind + ahead }}</span>
+    </template>
+    <template v-else-if="syncing">
       <AppIcon name="spinner" :size="12" />
-      <span v-if="!folded">Syncing</span>
+      <span>Syncing</span>
     </template>
     <template v-else>
-      <span v-if="!folded">Sync</span>
+      <span>Sync</span>
       <span v-if="behind" class="branch-commits"><AppIcon name="down" :size="11" />{{ behind }}</span>
       <span v-if="ahead" class="branch-commits"><AppIcon name="up" :size="11" />{{ ahead }}</span>
     </template>

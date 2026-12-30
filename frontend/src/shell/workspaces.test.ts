@@ -183,10 +183,11 @@ describe('the branches', () => {
   });
 
   it('syncs from the narrow sidebar too', async () => {
-    const server = serve({ 'GET /git/status': [{ ...folder, ahead_count: 0, behind_count: 2 }], 'POST /git/sync': { got: 2 } });
+    const server = serve({ 'GET /git/status': [{ ...folder, ahead_count: 1, behind_count: 2 }], 'POST /git/sync': { got: 2 } });
     const { host } = await show(WorkspaceBranches, { pinia, props: { folded: true } });
     expect(host.textContent).not.toContain('topic');
-    await press('Sync topic: pull 2 commits');
+    expect(textsIn(control(/^Sync topic/))).toBe('3'); // one number, because two do not fit
+    await press('Sync topic: pull 2 commits, push 1 commit');
     expect(server.sent('POST /git/sync')).toHaveLength(1);
   });
 
