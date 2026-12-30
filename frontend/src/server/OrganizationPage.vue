@@ -79,8 +79,8 @@ async function rename(from: string) {
   min-height: 0;
   display: flex;
 }
-/* The columns begin where the text over them does. */
+/* As on the computer of a person, only the board's own distance is around the columns. */
 .organization :deep(.board) {
-  margin: 0 calc(-1 * min(var(--sp-5), var(--page-side)));
+  margin: 0 calc(-1 * var(--page-side));
 }
 </style>

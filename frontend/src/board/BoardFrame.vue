@@ -19,7 +19,7 @@ const props = withDefaults(defineProps<{
 const grid = ref<HTMLElement | null>(null);
 defineExpose(useGlide(grid, props.cards, () => props.order));
 
-const widths = computed(() => props.columns.map((c) => (c.folded ? '44px' : 'minmax(var(--least, 232px), var(--most, 1fr))')).join(' '));
+const widths = computed(() => props.columns.map((c) => (c.folded ? '44px' : 'minmax(var(--least, 224px), var(--most, 1fr))')).join(' '));
 </script>
 
 <template>

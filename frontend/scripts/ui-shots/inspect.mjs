@@ -232,7 +232,7 @@ export function inspect({ foreign }) {
     const beside = boxes.filter((b) => b.width > 90 && Math.abs(b.top - boxes[0].top) < 2);
     if (beside.length < 2) continue;
     const left = beside[0].left - pane.left, right = pane.right - beside.at(-1).right;
-    if (left > 24 || right < 0 || right > 24) continue; // a text of its own width stands in the middle, and what is wider is scrolled
+    if ([left, right].some((d) => d < 0 || d > 24)) continue; // a text of its own width stands in the middle, and what is wider is scrolled
     const between = beside.slice(1).map((b, i) => b.left - beside[i].right);
     if ([right, ...between].some((d) => Math.abs(d - left) > 1)) say('boxes side by side have unequal distances', row, `(${[left, ...between, right].map(Math.round).join(', ')}px)`);
   }
