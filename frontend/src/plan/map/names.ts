@@ -15,6 +15,8 @@ const NARROWEST = 65;
 const APART = 3;
 /** A word of this length is not broken for being too long for its line. */
 const WORD = 14;
+/** A line may break beside each Chinese character, but not before a mark that ends a clause. */
+const PIECES = /\p{Script=Han}[，。、：；！？）”》]*|[^\p{Script=Han}]+/gu;
 
 /** How wide a text is on the screen. */
 export type WidthOf = (text: string) => number;
@@ -30,9 +32,10 @@ export function wrap(name: string, room: number, lines = 2, widthOf: WidthOf = g
     return text.slice(0, n);
   };
   const all: string[] = [];
-  for (const word of name.split(/\s+/).filter(Boolean)) {
+  const pieces = name.split(/\s+/).filter(Boolean).flatMap((text) => (text.match(PIECES) ?? []).map((word, i) => ({ word, gap: i ? '' : ' ' })));
+  for (const { word, gap } of pieces) {
     const last = all.at(-1);
-    if (last !== undefined && fits(`${last} ${word}`)) all[all.length - 1] = `${last} ${word}`;
+    if (last !== undefined && fits(last + gap + word)) all[all.length - 1] = last + gap + word;
     else if (fits(word) || word.length <= WORD) all.push(word);
     else for (let rest = word; rest;) {
       const part = cut(rest);

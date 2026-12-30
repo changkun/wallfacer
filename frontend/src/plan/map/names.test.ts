@@ -27,3 +27,10 @@ test('names are measured where that is possible, and do not touch', () => {
   expect(namesWithRoom(at, wide).size).toBe(2);
   expect(namesWithRoom(at, (text) => text.length * 11).size).toBe(1);
 });
+
+test('a name in Chinese breaks between its characters', () => {
+  const wide = (text: string) => [...text].reduce((n, c) => n + (c > '\u2e80' ? 11 : 6), 0);
+  expect(wrap('在页面上登录', 85, 2, wide)).toEqual(['在页面上登录']);
+  expect(wrap('把一周的工时导出为 CSV', 85, 2, wide)).toEqual(['把一周的工时导', '出为 CSV']);
+  expect(wrap('先看时区，再对比报告', 46, 2, wide)).toEqual(['先看时', '区，再…']);
+});
