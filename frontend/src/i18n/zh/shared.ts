@@ -159,7 +159,6 @@ export const shared = {
   'Not merged': '未合并',
   'Not saved': '未保存',
   Off: '关闭',
-  Pending: '待处理',
   Rebasing: '正在变基',
   Resolved: '已解决',
   Running: '进行中',

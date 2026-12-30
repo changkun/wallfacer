@@ -253,4 +253,5 @@ export const shipping = {
   '{0} failed': '{0} 失败',
   'Keep|problem': '采用',
   'Notes|of a release': '发布说明',
+  'Pending|of merges': '进行中',
 };
