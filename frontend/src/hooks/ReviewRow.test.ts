@@ -61,9 +61,9 @@ it('stays as it is when a hook beside it changes', async () => {
 it('has only the model of one reviewer', async () => {
   const { last } = await settings({ landing: [{ review: 'one' }] });
   await press('Options');
-  expect(reviewers()).toEqual(['Automatic']);
+  expect(reviewers()).toEqual(['Auto']);
   expect(row().textContent).not.toMatch(/Add reviewer|Unanimous|Rounds/);
-  await press(/^Model: Automatic/);
+  await press(/^Model: Auto/);
   await press(/^GPT-5/);
   expect(last()).toEqual({ hooks: { landing: [{ review: 'one', reviewers: ['gpt-5'] }] } });
 });
@@ -71,7 +71,7 @@ it('has only the model of one reviewer', async () => {
 it('has the reviewers of a consensus, two at least, and whether all of them must agree', async () => {
   const { last } = await settings({ landing: [{ review: 'consensus' }] });
   await press('Options');
-  expect(reviewers()).toEqual(['Automatic', 'Automatic', 'Automatic']);
+  expect(reviewers()).toEqual(['Auto', 'Auto', 'Auto']);
   await press(/^Reviewer 1: /);
   await press(/^Opus/);
   await press('Add reviewer');
@@ -90,7 +90,7 @@ it('has the reviewers of a consensus, two at least, and whether all of them must
 it('has how long a debate goes on', async () => {
   const { last } = await settings({ landing: [{ review: 'debate' }] });
   await press('Options');
-  expect(reviewers()).toEqual(['Automatic']);
+  expect(reviewers()).toEqual(['Auto']);
   await fill(field('Rounds'), '3');
   expect(last()).toEqual({ hooks: { landing: [{ review: 'debate', rounds: 3 }] } });
   expect(() => field('Tokens')).toThrow();
@@ -127,7 +127,7 @@ it('is only shown where the file of the repository has it, once that is allowed'
   expect(textsIn(row())).toBe('Review Debate');
   expect(() => control('Review', row())).toThrow();
   await press(/^neutron\.yaml/);
-  expect([...document.querySelectorAll('.repo-hooks__part li')].map(textsIn)).toEqual(['make check', 'Debate Rounds: 2 Reviewers: Automatic, opus']);
+  expect([...document.querySelectorAll('.repo-hooks__part li')].map(textsIn)).toEqual(['make check', 'Debate Rounds: 2 Reviewers: Auto, opus']);
 });
 
 it('is not known before the file that has it is allowed', async () => {

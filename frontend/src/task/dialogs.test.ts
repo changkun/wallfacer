@@ -340,18 +340,18 @@ describe('a new task', () => {
     await open();
     await fill(prompt(), 'Greet');
     await press(/^Model:/);
-    const openai = options().find((o) => o.textContent!.includes('OpenAI'))!;
-    expect(openai.getAttribute('aria-disabled')).toBe('true');
-    expect(openai.querySelector('[title]')!.getAttribute('aria-label')).toContain('OpenAI is not connected.');
-    openai.click();
+    const codex = options().find((o) => o.textContent!.includes('Codex'))!;
+    expect(codex.getAttribute('aria-disabled')).toBe('true');
+    expect(codex.querySelector('[title]')!.getAttribute('aria-label')).toContain('OpenAI is not connected.');
+    codex.click();
     await settle();
-    await press('Other providers');
+    await press('OpenCode');
     const find = field('Search or enter a model');
     await fill(find, 'google/gemini-3');
     await key(find, 'Enter');
     expect(control(/^Model:/).title).toBe('Model: google/gemini-3');
     await key(prompt(), 'Enter', { metaKey: true });
-    expect(s.sent('POST /tasks')).toMatchObject([{ model: 'google/gemini-3' }]);
+    expect(s.sent('POST /tasks')).toMatchObject([{ model: 'opencode:google/gemini-3' }]);
   });
 
   it('gives a task a time at which it starts', async () => {

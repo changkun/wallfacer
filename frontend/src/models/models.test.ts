@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { BoardRules } from '../api/types';
-import { settingsWith } from '../../tests/models';
-import { foundModels, logoOf, modelName, modelOfTask, newestModels, shortModelName } from './models';
+import { allReady, modelsOf, settingsWith } from '../../tests/models';
+import { chosenModel, foundModels, isReady, logoOf, modelName, modelOfTask, newestModels, readsAnyway, shortModelName } from './models';
 
 const settings = settingsWith();
 
@@ -11,7 +11,11 @@ describe('the name of a model', () => {
   });
 
   it('is what was written for any other', () => {
-    expect(['google/gemini-3', 'claude/mine', 'claude-opus-9'].map((m) => modelName(settings, m))).toEqual(['google/gemini-3', 'mine', 'Opus 9']);
+    expect(['google/gemini-3', 'claude/mine', 'claude-opus-9', 'qwen3:32b'].map((m) => modelName(settings, m))).toEqual(['google/gemini-3', 'mine', 'Opus 9', 'qwen3:32b']);
+  });
+
+  it('is without the program that was chosen for it, whose name is that of its default one', () => {
+    expect(['pi:groq/kimi-k2', 'pi:ollama/qwen3:32b', 'claude:opus', 'opencode:'].map((m) => modelName(settings, m))).toEqual(['groq/kimi-k2', 'ollama/qwen3:32b', 'Opus', 'OpenCode']);
   });
 
   it('is short for one that an agent reports', () => {
@@ -23,18 +27,60 @@ describe('the name of a model', () => {
 describe('the logo of a model', () => {
   it('is that of its account, and of its maker where the account has models of many', () => {
     expect(['claude', 'claude-opus-4-6', 'gpt-5', 'claude/mine', 'cursor', 'cursor/gpt-5', ''].map((m) => logoOf(settings, m))).toEqual(['claude', 'claude', 'openai', 'claude', 'cursor', 'cursor', 'claude']);
+    expect(['pi:', 'opencode:groq/kimi-k2', 'pi:anthropic/claude-opus-9', 'codex:'].map((m) => logoOf(settings, m)), 'that of the program that was chosen').toEqual(['pi', 'opencode', 'pi', 'openai']);
     expect(['google/gemini-3', 'anthropic/claude-opus-9', 'ollama/llama', 'meta/llama-5', 'others', 'somebody/else'].map((m) => logoOf(settings, m))).toEqual(['gemini', 'claude', 'meta', 'meta', 'several', 'several']);
   });
 });
 
+describe('what is chosen', () => {
+  it('is the account of a program that a task or a file names, and the program itself where an account has several', () => {
+    expect([{ harness: 'codex' }, { harness: 'topos', model: 'opus' }, { harness: 'pi' }, { harness: 'pi', model: 'groq/kimi-k2' }, { model: 'pi:' }, {}].map((c) => chosenModel(settings, c)))
+      .toEqual(['openai', 'opus', 'pi:', 'pi:groq/kimi-k2', 'pi:', '']);
+  });
+
+  it('can be used while its program or its account can', () => {
+    const now = settingsWith({ models: modelsOf('opencode', 'cursor') });
+    const can = (choices: string[]) => choices.filter((c) => isReady(now, c));
+    expect(can(['opencode:', 'pi:', 'pi:groq/kimi-k2', 'groq/kimi-k2', 'cursor', 'opus', 'claude/mine', 'my-model'])).toEqual(['opencode:', 'groq/kimi-k2', 'cursor', 'my-model']);
+    expect(isReady(null, 'opus')).toBe(true);
+  });
+
+  it('reads files anyway where its program does', () => {
+    const all = { ...allReady(), models: allReady().models.map((a) => (a.account === 'others' ? { ...a, reads: undefined } : a)) }; // Pi is taken, which can do without
+    expect(['opencode:', 'pi:', 'groq/kimi-k2', 'gpt-5', 'opus', ''].map((c) => readsAnyway(all, c))).toEqual([['OpenCode'], [], [], ['OpenAI'], [], ['OpenAI', 'Cursor']]);
+  });
+});
+
 describe('the first list', () => {
+  const list = (chosen: string, of = settings) => newestModels(of, chosen).map((r) => [r.group ?? '', r.label, r.note ?? '']);
   const keys = (chosen: string) => newestModels(settings, chosen).map((r) => r.key);
 
-  it('has the newest models, the ways to the others, and what is not set up with the reason', () => {
-    expect(newestModels(settings, '').map((r) => [r.group ?? '', r.label, r.note ?? ''])).toEqual([
-      ['Claude', 'Opus', ''], ['Claude', 'Sonnet', ''], ['', 'Cursor', ''], ['', 'Other providers', ''], ['', 'Older', ''], ['', 'OpenAI', 'Not set up'],
+  it('has the newest models of each program, the ways to the others, and what is not set up with the reason', () => {
+    expect(list('')).toEqual([
+      ['Claude Code', 'Opus', ''], ['Claude Code', 'Sonnet', ''], ['', 'Cursor CLI', ''], ['', 'OpenCode', ''], ['', 'Older', ''], ['', 'Codex', 'Not set up'],
     ]);
     expect(newestModels(settings, '').at(-1)).toMatchObject({ disabled: true, why: expect.stringContaining('is not connected') });
+  });
+
+  it('names the program that runs them now', () => {
+    const now = settingsWith({ models: modelsOf('codex', 'pi') });
+    expect(list('', now)).toEqual([
+      ['Pi', 'Opus', ''], ['Pi', 'Sonnet', ''], ['Codex', 'GPT-5', ''], ['', 'Pi', ''], ['', 'Older', ''], ['', 'Cursor CLI', 'Not set up'],
+    ]);
+    expect(newestModels(now, '')[0]).toMatchObject({ key: 'opus', groupLogo: 'pi' });
+  });
+
+  it('has a row for each program of the other providers that is there, or one without any', () => {
+    expect(list('', allReady()).slice(-3)).toEqual([['', 'OpenCode', ''], ['', 'Pi', ''], ['', 'Older', '']]);
+    expect(list('', settingsWith({ models: modelsOf('claude') })).slice(-2)).toEqual([['', 'Cursor CLI', 'Not set up'], ['', 'Other providers', 'Not set up']]);
+  });
+
+  it('shows what is chosen at its program', () => {
+    const others = (chosen: string) => list(chosen, allReady()).slice(-3, -1).map(([, label, note]) => [label, note]);
+    expect(others('pi:groq/kimi-k2')).toEqual([['OpenCode', ''], ['Pi', 'groq/kimi-k2']]);
+    expect(others('opencode:')).toEqual([['OpenCode', 'Default model'], ['Pi', '']]);
+    expect(others('groq/kimi-k2'), 'the first one runs it').toEqual([['OpenCode', 'groq/kimi-k2'], ['Pi', '']]);
+    expect(others('others')).toEqual([['OpenCode', 'Default model'], ['Pi', '']]);
   });
 
   it('has what is chosen, wherever it is from', () => {
@@ -47,7 +93,7 @@ describe('the first list', () => {
   it('leaves out nothing that the rules forbid, and says by whom', () => {
     const rules = { organization: 'Chess club', rules: { accounts: ['cursor'] } } as BoardRules;
     expect(newestModels(settings, '', rules).filter((r) => r.disabled).map((r) => [r.label, r.note, r.why])).toEqual([
-      ['Claude', 'Not allowed', 'Not allowed by Chess club'], ['OpenAI', 'Not allowed', 'Not allowed by Chess club'], ['Other providers', 'Not allowed', 'Not allowed by Chess club'],
+      ['Claude Code', 'Not allowed', 'Not allowed by Chess club'], ['Codex', 'Not allowed', 'Not allowed by Chess club'], ['Other providers', 'Not allowed', 'Not allowed by Chess club'],
     ]);
   });
 });
@@ -63,8 +109,26 @@ describe('the list of older versions', () => {
     expect(keys('google/gemini-3')).toEqual(['google/gemini-3']);
   });
 
-  it('of the other providers takes any name', () => {
-    expect(foundModels(settings, 'others', 'z-ai/glm-6')).toMatchObject([{ key: 'z-ai/glm-6', logo: 'zai' }]);
+  it('is found by the program and by the account', () => {
+    const found = (words: string) => foundModels(allReady(), 'older', words).map((r) => r.key);
+    expect([found('codex gpt'), found('openai gpt')]).toEqual([['gpt-5'], ['gpt-5']]);
+  });
+});
+
+describe('the list of a program', () => {
+  const rows = (chosen: string, words = '') => foundModels(allReady(), 'pi:', words, chosen).map((r) => [r.key, r.label]);
+
+  it('has its default model and what is chosen on it, and takes any name for it', () => {
+    expect(rows('')).toEqual([['pi:', 'Default model']]);
+    expect(rows('pi:groq/kimi-k2')).toEqual([['pi:', 'Default model'], ['pi:groq/kimi-k2', 'groq/kimi-k2']]);
+    expect(rows('groq/kimi-k2'), 'which OpenCode runs').toEqual([['pi:', 'Default model']]);
+    expect(rows('', 'z-ai/glm-6')).toEqual([['pi:z-ai/glm-6', 'Use “z-ai/glm-6”']]);
+    expect(rows('pi:z-ai/glm-6', 'z-ai/glm-6')).toEqual([['pi:z-ai/glm-6', 'z-ai/glm-6']]);
+  });
+
+  it('marks what an older choice means', () => {
+    expect(foundModels(allReady(), 'opencode:', '', 'others').map((r) => r.key)).toEqual(['others']);
+    expect(foundModels(allReady(), 'opencode:', '', 'groq/kimi-k2').map((r) => r.key)).toEqual(['opencode:', 'groq/kimi-k2']);
   });
 });
 
@@ -76,6 +140,9 @@ describe('the model of a task', () => {
     ['a model', { model_override: 'sonnet', environment: ran }, 'Sonnet'],
     ['an account, of which the last run used a certain model', { model_override: 'claude', environment: ran }, 'Opus 4.6'],
     ['an account by the name of its program', { sandbox: 'claude', environment: ran }, 'Opus 4.6'],
+    ['a program, on which the last run used a certain model', { model_override: 'pi:', environment: { model_name: 'groq/kimi-k2', sandbox: 'pi' } }, 'groq/kimi-k2'],
+    ['the other providers, of which the last run used a certain model', { model_override: 'others', environment: { model_name: 'groq/kimi-k2', sandbox: 'pi' } }, 'groq/kimi-k2'],
+    ['another program than that of the last run', { model_override: 'opencode:', environment: { model_name: 'groq/kimi-k2', sandbox: 'pi' } }, 'OpenCode'],
     ['another account than that of the last run', { model_override: 'cursor', environment: ran }, 'Cursor'],
     ['an account whose program did not say its model', { model_override: 'claude', environment: { model_name: '', sandbox: 'claude' } }, 'Claude'],
   ])('%s', (_, task, name) => {

@@ -52,7 +52,7 @@ async function remove(at: number) {
         <span class="row-title">{{ hook.review === 'one' ? 'Model' : 'Reviewers' }}</span>
         <ul class="review-row__reviewers">
           <li v-for="(model, i) in reviewers" :key="i">
-            <ModelField small :model-value="model" :label="hook.review === 'one' ? 'Model' : `Reviewer ${i + 1}`" none="Automatic" @update:model-value="setReviewers(reviewers.with(i, $event))" />
+            <ModelField small :model-value="model" :label="hook.review === 'one' ? 'Model' : `Reviewer ${i + 1}`" none="Auto" @update:model-value="setReviewers(reviewers.with(i, $event))" />
             <button v-if="reviewers.length > LEAST[hook.review!]" type="button" class="icon-btn sm at-end" :aria-label="`Remove reviewer ${i + 1}`" title="Remove" @click="remove(i)"><AppIcon name="close" :size="13" /></button>
           </li>
           <li v-if="hook.review !== 'one' && reviewers.length < MOST"><button ref="add" type="button" class="btn quiet at-end" aria-label="Add reviewer" @click="setReviewers([...reviewers, ''])"><AppIcon name="add" :size="13" /> Add</button></li>

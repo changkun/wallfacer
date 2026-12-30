@@ -36,7 +36,7 @@ export function useGrouping() {
   function modelHead({ task }: Placed): Head {
     if (!task) return { id: '', name: 'No model' };
     const model = modelOfTask(config.server, task);
-    const name = modelName(config.server, model) || 'Default';
+    const name = modelName(config.server, model) || 'Auto';
     return { id: name, name, logo: logoOf(config.server, model) };
   }
   function headOf(by: GroupBy, card: Placed): Head {

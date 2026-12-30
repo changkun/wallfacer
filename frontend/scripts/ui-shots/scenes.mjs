@@ -170,7 +170,10 @@ const accounts = (claude, openai, checked = {}) => async (page) => {
     const answer = await route.fetch();
     const config = await answer.json();
     const at = new Date(Date.now() - 4 * 60_000).toISOString();
-    const models = config.models.map((m) => ({ ...m, ready: m.account !== 'openai' || !!openai, missing: undefined, install: undefined, checked: checked[m.account] && { at, ...checked[m.account] } }));
+    const models = config.models.map((m) => {
+      const ready = m.account !== 'openai' || !!openai;
+      return { ...m, ready, programs: m.programs.map((p, i) => ({ ...p, ready: ready && !i })), missing: undefined, install: undefined, checked: checked[m.account] && { at, ...checked[m.account] } };
+    });
     await route.fulfill({ response: answer, json: { ...config, models } });
   });
 };

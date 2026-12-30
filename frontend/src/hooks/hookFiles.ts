@@ -63,7 +63,7 @@ function wordOf(field: keyof Hook, value: Hook[keyof Hook]): string {
   if (field === 'minutes') return minutes(Number(value));
   if (field === 'changes') return FILES.find((f) => f.value === (value ? 'change' : 'read'))!.label;
   if (value === true) return 'Yes';
-  return Array.isArray(value) ? value.map((one) => one || 'Automatic').join(', ') : String(value);
+  return Array.isArray(value) ? value.map((one) => one || 'Auto').join(', ') : String(value);
 }
 /** All that a hook has beside its command. Nothing is left out, also not what this console does not know. */
 export function factsOf(hook: Hook): { name: string; value: string }[] {

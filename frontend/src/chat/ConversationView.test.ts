@@ -3,7 +3,7 @@ import { nextTick } from 'vue';
 import { aChat, attach, message, said, serveChats, specTree, used } from '../../tests/chat';
 import { fieldAtFoot, withFoot } from '../../tests/foot';
 import { aFile, drop, keeping, listed } from '../../tests/files';
-import { settingsWith } from '../../tests/models';
+import { modelsOf, settingsWith } from '../../tests/models';
 import { alerts, control, field, fill, key, openWorkspace, press, Refusal, settle, show, stores, textIn, windowIs, wordsOf, type Said } from '../../tests/page';
 import { aSpec } from '../../tests/specs';
 import { useConfigStore } from '../stores/config';
@@ -66,7 +66,7 @@ describe('writing a message', () => {
   it('sends the chosen model, also with the next message, until its account cannot be used', async () => {
     const server = serveChats([aChat('a')]);
     await page();
-    expect(control(/^Model:/).title).toBe('Model: Claude, the default');
+    expect(control(/^Model:/).title).toBe('Model: Auto (Claude)');
     await press(/^Model:/);
     await press('Older');
     await press('Opus 4.6');
@@ -257,7 +257,7 @@ describe('writing a message', () => {
   });
 
   it('needs a model that is ready', async () => {
-    useConfigStore().server = { ...settingsWith(), models: [{ account: 'claude', label: 'Claude', ready: false, harnesses: ['claude'], models: [] }] } as never;
+    useConfigStore().server = settingsWith({ models: modelsOf() });
     serveChats([]);
     await page();
     expect(control('Connect').getAttribute('href')).toBe('/settings?tab=models');

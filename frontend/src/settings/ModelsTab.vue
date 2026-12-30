@@ -44,7 +44,7 @@ const moving = useAction((to: string) => save({ secret_store: to as EnvChange['s
       <div class="row">
         <span class="row-main"><span class="row-title">Default</span></span>
         <span class="row-end">
-          <ModelField small :model-value="value.model" label="Default model" none="First connected account" :disabled="choosing.busy()" @update:model-value="choosing.run" />
+          <ModelField small :model-value="value.model" label="Default model" none="Auto" :disabled="choosing.busy()" @update:model-value="choosing.run" />
         </span>
       </div>
       <div class="row">

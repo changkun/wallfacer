@@ -634,7 +634,7 @@ test('an agent has a page, and gets another model in the place of the program in
   await press(/^Pathfinder/);
   expect(router.currentRoute.value.path).toBe('/agents/agent/scout');
   expect(textIn(field('Instructions'))).toBe('Look first.');
-  expect(control(/^Model:/).title).toContain('Other providers');
+  expect(control(/^Model:/).title).toBe('Model: OpenCode');
   await press(/^Model:/);
   expect(control('Same as the task')).toBeTruthy();
   await press(/^Cursor/);
