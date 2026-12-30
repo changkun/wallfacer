@@ -108,8 +108,9 @@ const MAKERS: [RegExp, LogoName][] = [
   [/kimi|moonshot/, 'kimi'], [/\bmeta\b|(?<!o)llama/, 'meta'], [/mi[sx]tral|codestral|devstral/, 'mistral'], [/qwen/, 'qwen'], [/\bglm|\bz-?ai\b/, 'zai'],
   [/gpt|codex|openai|^o\d/, 'openai'], [/cursor/, 'cursor'], [/openrouter/, 'openrouter'], [/opencode/, 'opencode'], [/^pi$/, 'pi'],
 ];
-export const ACCOUNT_LOGO: Record<Account['account'], LogoName> = { claude: 'claude', openai: 'openai', cursor: 'cursor', others: 'several' };
-const PROGRAM_LOGO: Record<string, LogoName> = { claude: 'claude', codex: 'openai', cursor: 'cursor', opencode: 'opencode', pi: 'pi' };
+export const ACCOUNT_LOGO: Record<Account['account'], LogoName> = { latere: 'latere', claude: 'claude', openai: 'openai', cursor: 'cursor', others: 'several' };
+/** Without the one that is a part of Wallfacer: its models are listed under the name of their account. */
+const PROGRAM_LOGO: Record<string, LogoName | undefined> = { claude: 'claude', codex: 'openai', cursor: 'cursor', opencode: 'opencode', pi: 'pi' };
 
 /** The account that a choice is of, as far as its name tells. */
 function ownerOf(settings: Settings, choice: string): Account | undefined {
@@ -127,7 +128,7 @@ function ownerOf(settings: Settings, choice: string): Account | undefined {
 export function logoOf(settings: Settings, choice: string): LogoName {
   const wanted = choice || settings?.model || '';
   const pin = pinned(settings, wanted);
-  if (pin) return PROGRAM_LOGO[pin.program] ?? 'several';
+  if (pin) return PROGRAM_LOGO[pin.program] ?? (pin.model ? logoOf(settings, pin.model) : 'several');
   const owner = ownerOf(settings, wanted);
   if (owner && owner.account !== 'others') return ACCOUNT_LOGO[owner.account];
   return MAKERS.find(([name]) => name.test(wanted.toLowerCase()))?.[1] ?? 'several';
@@ -139,7 +140,9 @@ export function modelMark(settings: Settings, task: Parameters<typeof modelOfTas
   return model ? { logo: logoOf(settings, model), name: modelName(settings, model) } : undefined;
 }
 
-const headOf = (a: Account) => ({ group: runs(a).name, groupLogo: PROGRAM_LOGO[runs(a).id] });
+const isBuiltIn = (p: Program) => !PROGRAM_LOGO[p.id];
+/** What stands over the models of an account: the program that runs them. */
+const headOf = (a: Account) => (isBuiltIn(runs(a)) ? { group: a.label, groupLogo: ACCOUNT_LOGO[a.account] } : { group: runs(a).name, groupLogo: PROGRAM_LOGO[runs(a).id] });
 const ownDefault = (settings: Settings, a: Account): ModelRow => ({ key: a.account, label: DEFAULT, note: a.model ? modelName(settings, a.model) : undefined, ...headOf(a) });
 
 /** The program of the other providers that runs a choice, and the model, or '' for its default one. */
@@ -161,7 +164,7 @@ function programRows(settings: Settings, a: Account, chosen: string): ModelRow[]
 /** An account that cannot be used, by the program that it would need. */
 function lackingRow(a: Account, rule: string): ModelRow {
   const { name, id } = a.programs[0];
-  const by = a.account === 'others' ? { label: a.label, logo: ACCOUNT_LOGO.others } : { label: name, logo: PROGRAM_LOGO[id] };
+  const by = a.account === 'others' || isBuiltIn(a.programs[0]) ? { label: a.label, logo: ACCOUNT_LOGO[a.account] } : { label: name, logo: PROGRAM_LOGO[id] };
   return { key: a.account, ...by, note: rule ? 'Not allowed' : 'Not set up', why: rule || a.missing, disabled: true };
 }
 
@@ -173,7 +176,7 @@ export function newestModels(settings: Settings, chosen: string, rules: BoardRul
   const rows = usable.flatMap((a): ModelRow[] => {
     if (a.account === 'others') return programRows(settings, a, chosen);
     const listed: ModelRow[] = a.models.filter((m) => !m.older).map((m) => ({ key: m.id, label: m.label, ...headOf(a) }));
-    if (!a.models.length) listed.push({ key: a.account, label: runs(a).name, logo: PROGRAM_LOGO[runs(a).id] });
+    if (!a.models.length) listed.push({ key: a.account, label: headOf(a).group, logo: headOf(a).groupLogo });
     if (owner !== a || listed.some((r) => r.key === chosen)) return listed;
     return [...listed, chosen === a.account ? ownDefault(settings, a) : { key: chosen, label: modelName(settings, chosen), ...(a.models.length ? headOf(a) : {}) }];
   });
@@ -220,12 +223,13 @@ export function isReady(settings: Settings, choice: string): boolean {
 
 /**
  * A short name for a model that an agent reports or a person has written: "Opus 4.8" for
- * "claude-opus-4-8-20260101[1m]". Any other stays as it is, without what is in brackets.
+ * "claude-opus-4-8-20260101[1m]" and for "anthropic/claude-opus-4.8". Any other stays as it is,
+ * without what is in brackets.
  */
 export function shortModelName(raw: string): string {
   const id = raw.trim();
   const base = id.replace(/\[[^\]]*\]$/, '');
-  const [, family, version] = /^claude-([a-z]+)-(\d+(?:-\d{1,4})*)(?:-\d{5,})?$/i.exec(base) ?? [];
+  const [, family, version] = /^(?:anthropic\/)?claude-([a-z]+)-(\d+(?:[-.]\d{1,4})*)(?:-\d{5,})?$/i.exec(base) ?? [];
   if (!family) return base || id;
   return `${family.charAt(0).toUpperCase()}${family.slice(1).toLowerCase()} ${version.replaceAll('-', '.')}`;
 }

@@ -7,7 +7,7 @@ import { alerts, control, field as fieldNamed, fill, key, later, press, Refusal,
 import ModelsTab from './ModelsTab.vue';
 
 const ENV = {
-  secret_store: 'file', oauth_token: '', api_key: 'sk-a...1234', base_url: '', openai_api_key: '', openai_base_url: '', cursor_api_key: '',
+  secret_store: 'file', oauth_token: '', api_key: 'sk-a...1234', base_url: '', openai_api_key: '', openai_base_url: '', cursor_api_key: '', latere_api_key: '', latere_base_url: '',
   model: '', review_model: '', small_model: '',
 };
 
@@ -50,7 +50,7 @@ it('has a row for every account, and behind it what is not installed', async () 
       : m.account === 'cursor' ? { ...m, ready: false, missing: 'Cursor CLI is not at /nowhere/agent.', install: { name: 'Cursor CLI' } } : m)) });
   let config = missing;
   await open({ 'GET /api/config': () => config }, {}, missing);
-  expect(['Claude', 'OpenAI', 'Cursor', 'Other providers'].map(state)).toEqual(['Connected', '', '', '']);
+  expect(['Latere', 'Claude', 'OpenAI', 'Cursor', 'Other providers'].map(state)).toEqual(['', 'Connected', '', '', '']);
   await unfold('OpenAI', 'Cursor', 'Other providers');
   expect(text(card('OpenAI'))).toContain('Install Codex');
   expect(text(card('OpenAI'))).toContain('npm install -g @openai/codex');
@@ -63,6 +63,26 @@ it('has a row for every account, and behind it what is not installed', async () 
   config = settingsWith();
   await press('Check for Codex');
   expect(state('OpenAI')).toBe('Connected');
+});
+
+it('has only a key for an account that nobody signs in to from here, and leads to where one is made', async () => {
+  let config = settingsWith();
+  const { saved, server } = await open({
+    'GET /api/config': () => config,
+    'POST /api/env/test': () => { config = remembers({ latere: {} }); return { works: true }; },
+  });
+  expect(document.querySelector('section[aria-label="Accounts"] section')!.getAttribute('aria-label')).toBe('Latere');
+  await unfold('Latere');
+  expect(text(card('Latere'))).not.toContain('Connection');
+  expect(control('Create key').getAttribute('href')).toBe('https://platform.latere.ai/console/keys');
+  await fill(field('Latere', 'Key'), 'lat-1');
+  await press('Save Latere');
+  await settle();
+  expect(saved()).toEqual([{ latere_api_key: 'lat-1' }]);
+  expect(server.sent('POST /api/env/test'), 'it is tested at once').toEqual([{ account: 'latere' }]);
+  expect(state('Latere')).toBe('Connected');
+  expect(row('Latere')).toContain('Saved key');
+  expect(() => control('Create key')).toThrow();
 });
 
 it('has one model for all work, which is saved at once', async () => {

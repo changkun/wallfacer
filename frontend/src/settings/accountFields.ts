@@ -2,7 +2,7 @@
 import type { EnvConfig } from '../api/types';
 import type { ModelAccount } from '../api/types.gen';
 
-export type FieldId = 'oauth_token' | 'api_key' | 'base_url' | 'openai_api_key' | 'openai_base_url' | 'cursor_api_key';
+export type FieldId = 'oauth_token' | 'api_key' | 'base_url' | 'openai_api_key' | 'openai_base_url' | 'cursor_api_key' | 'latere_api_key' | 'latere_base_url';
 /** What is typed and not saved yet. A field that was not touched is absent. */
 export type Drafts = Partial<Record<FieldId, string>>;
 
@@ -14,16 +14,25 @@ export interface AccountField {
   /** A secret is only ever shown masked, and an empty field leaves it as it is. */
   kind: 'secret' | 'address';
   placeholder?: string;
+  /** Where a key is made, for an account that has no other way in. */
+  page?: string;
 }
 export interface AccountSettings {
   id: ModelAccount;
-  /** What is used without the fields, for one that cannot be signed in to from here, and how to begin with it. */
+  /** What is used without the fields, for one that its program signs in to in a terminal, and how to begin with it. */
   program?: { title: string; begin: string };
   fields: AccountField[];
   signIn?: { program: string; address: 'base_url' | 'openai_base_url' };
 }
 
 export const ACCOUNTS: AccountSettings[] = [
+  {
+    id: 'latere',
+    fields: [
+      { id: 'latere_api_key', label: 'Key', name: 'API key', kind: 'secret', page: 'https://platform.latere.ai/console/keys' },
+      { id: 'latere_base_url', label: 'URL', name: 'base URL', kind: 'address', placeholder: 'https://api.latere.ai/v1/models' },
+    ],
+  },
   {
     id: 'claude',
     signIn: { program: 'Claude Code', address: 'base_url' },

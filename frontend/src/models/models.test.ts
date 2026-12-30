@@ -19,8 +19,8 @@ describe('the name of a model', () => {
   });
 
   it('is short for one that an agent reports', () => {
-    expect(['claude-opus-4-8[1m]', 'claude-haiku-4-5-20251001', 'claude-sonnet-4-6-20250101[1m]', 'claude-fable-5', 'gpt-5-codex', ''].map(shortModelName))
-      .toEqual(['Opus 4.8', 'Haiku 4.5', 'Sonnet 4.6', 'Fable 5', 'gpt-5-codex', '']);
+    expect(['claude-opus-4-8[1m]', 'claude-haiku-4-5-20251001', 'claude-sonnet-4-6-20250101[1m]', 'claude-fable-5', 'anthropic/claude-opus-5.6', 'gpt-5-codex', ''].map(shortModelName))
+      .toEqual(['Opus 4.8', 'Haiku 4.5', 'Sonnet 4.6', 'Fable 5', 'Opus 5.6', 'gpt-5-codex', '']);
   });
 });
 
@@ -35,7 +35,7 @@ describe('the logo of a model', () => {
 describe('what is chosen', () => {
   it('is the account of a program that a task or a file names, and the program itself where an account has several', () => {
     expect([{ harness: 'codex' }, { harness: 'topos', model: 'opus' }, { harness: 'pi' }, { harness: 'pi', model: 'groq/kimi-k2' }, { model: 'pi:' }, {}].map((c) => chosenModel(settings, c)))
-      .toEqual(['openai', 'opus', 'pi:', 'pi:groq/kimi-k2', 'pi:', '']);
+      .toEqual(['openai', 'topos:opus', 'pi:', 'pi:groq/kimi-k2', 'pi:', '']);
   });
 
   it('can be used while its program or its account can', () => {
@@ -57,7 +57,7 @@ describe('the first list', () => {
 
   it('has the newest models of each program, the ways to the others, and what is not set up with the reason', () => {
     expect(list('')).toEqual([
-      ['Claude Code', 'Opus', ''], ['Claude Code', 'Sonnet', ''], ['', 'Cursor CLI', ''], ['', 'OpenCode', ''], ['', 'Older', ''], ['', 'Codex', 'Not set up'],
+      ['Claude Code', 'Opus', ''], ['Claude Code', 'Sonnet', ''], ['', 'Cursor CLI', ''], ['', 'OpenCode', ''], ['', 'Older', ''], ['', 'Latere', 'Not set up'], ['', 'Codex', 'Not set up'],
     ]);
     expect(newestModels(settings, '').at(-1)).toMatchObject({ disabled: true, why: expect.stringContaining('is not connected') });
   });
@@ -65,9 +65,17 @@ describe('the first list', () => {
   it('names the program that runs them now', () => {
     const now = settingsWith({ models: modelsOf('codex', 'pi') });
     expect(list('', now)).toEqual([
-      ['Pi', 'Opus', ''], ['Pi', 'Sonnet', ''], ['Codex', 'GPT-5', ''], ['', 'Pi', ''], ['', 'Older', ''], ['', 'Cursor CLI', 'Not set up'],
+      ['Pi', 'Opus', ''], ['Pi', 'Sonnet', ''], ['Codex', 'GPT-5', ''], ['', 'Pi', ''], ['', 'Older', ''], ['', 'Latere', 'Not set up'], ['', 'Cursor CLI', 'Not set up'],
     ]);
     expect(newestModels(now, '')[0]).toMatchObject({ key: 'opus', groupLogo: 'pi' });
+  });
+
+  it('names the account where Wallfacer runs them itself', () => {
+    const now = settingsWith({ models: modelsOf('topos') });
+    expect(list('', now).slice(0, 5)).toEqual([['Latere', 'Opus 5.6', ''], ['Latere', 'GPT-6.2 Sol', ''], ['Claude', 'Opus', ''], ['Claude', 'Sonnet', ''], ['OpenAI', 'GPT-5', '']]);
+    expect(newestModels(now, '').map((r) => r.groupLogo).slice(0, 5)).toEqual(['latere', 'latere', 'claude', 'claude', 'openai']);
+    const without = settingsWith({ models: modelsOf('topos').map((a) => ({ ...a, models: [] })) }); // the list has not come yet
+    expect(newestModels(without, '')[0]).toMatchObject({ key: 'latere', label: 'Latere', logo: 'latere' });
   });
 
   it('has a row for each program of the other providers that is there, or one without any', () => {
@@ -93,7 +101,7 @@ describe('the first list', () => {
   it('leaves out nothing that the rules forbid, and says by whom', () => {
     const rules = { organization: 'Chess club', rules: { accounts: ['cursor'] } } as BoardRules;
     expect(newestModels(settings, '', rules).filter((r) => r.disabled).map((r) => [r.label, r.note, r.why])).toEqual([
-      ['Claude Code', 'Not allowed', 'Not allowed by Chess club'], ['Codex', 'Not allowed', 'Not allowed by Chess club'], ['Other providers', 'Not allowed', 'Not allowed by Chess club'],
+      ['Latere', 'Not allowed', 'Not allowed by Chess club'], ['Claude Code', 'Not allowed', 'Not allowed by Chess club'], ['Codex', 'Not allowed', 'Not allowed by Chess club'], ['Other providers', 'Not allowed', 'Not allowed by Chess club'],
     ]);
   });
 });
@@ -111,7 +119,7 @@ describe('the list of older versions', () => {
 
   it('is found by the program and by the account', () => {
     const found = (words: string) => foundModels(allReady(), 'older', words).map((r) => r.key);
-    expect([found('codex gpt'), found('openai gpt')]).toEqual([['gpt-5'], ['gpt-5']]);
+    expect([found('codex gpt'), found('openai gpt')]).toEqual([['gpt-5'], ['latere/openai/gpt-6.2-sol', 'gpt-5']]);
   });
 });
 

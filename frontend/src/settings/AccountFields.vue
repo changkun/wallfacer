@@ -2,6 +2,7 @@
 // The keys and the address that an account can be used with in the place of a sign-in.
 import type { EnvConfig } from '../api/types';
 import type { Action } from '../ui/action';
+import AppIcon from '../ui/AppIcon.vue';
 import type { AccountField, AccountSettings, Drafts } from './accountFields';
 
 const props = defineProps<{
@@ -18,6 +19,7 @@ const hintIn = (f: AccountField) => (f.kind === 'secret' && props.env[f.id] ? `S
     <label class="row-main" :for="`account-${f.id}`">
       <span class="row-title">{{ f.label }}</span>
       <span v-if="problem(f)" class="row-help fields__wrong" role="alert">{{ problem(f) }}</span>
+      <a v-else-if="f.page && !env[f.id]" class="row-help link fields__page" :href="f.page" target="_blank" rel="noopener">Create key <AppIcon name="external" :size="12" /></a>
     </label>
     <span class="row-end fields__value">
       <input
@@ -44,6 +46,9 @@ const hintIn = (f: AccountField) => (f.kind === 'secret' && props.env[f.id] ? `S
 }
 .fields__value > .field[aria-invalid='true'] {
   border-color: var(--err);
+}
+.fields__page {
+  align-self: flex-start;
 }
 .fields__failed {
   margin: 0;

@@ -48,7 +48,7 @@ const signingIn = props.of.signIn && useAccountSignIn(props.of.id, (signedIn) =>
 const is = computed(() => signingIn?.access.data.value);
 const elsewhere = computed(() => !!props.of.signIn && !!props.env[props.of.signIn.address]);
 const access = computed<Access | undefined>(() => {
-  if (!signingIn) return props.of.fields.some((f) => props.env[f.id]) ? 'key' : 'program';
+  if (!signingIn) return props.of.fields.some((f) => f.kind === 'secret' && props.env[f.id]) ? 'key' : props.of.program ? 'program' : 'none';
   // Not every program takes the key of a terminal, and the server knows which do.
   return is.value?.by === 'shell' && !account.value?.ready ? 'none' : is.value?.by;
 });
@@ -113,7 +113,7 @@ const removing = useAction(async (f: AccountField) => {
       <span class="row-end"><button type="button" class="btn quiet" :aria-label="`Check for ${install.name}`" :disabled="looking.busy()" @click="looking.run()">Check</button></span>
     </div>
     <AccountAccess
-      v-else :name="name" :help="uses.help" :access="access" :elsewhere="elsewhere" :signing-in="signingIn" :checked="account?.checked" :testing="testing" :changed="changed"
+      v-else-if="access !== 'none' || of.signIn" :name="name" :help="uses.help" :access="access" :elsewhere="elsewhere" :signing-in="signingIn" :checked="account?.checked" :testing="testing" :changed="changed"
     />
     <AccountFields v-if="of.fields.length" v-model="drafts" :of="of" :env="env" :problem="problem" :removing="removing" />
 

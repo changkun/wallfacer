@@ -72,7 +72,7 @@ it('has the reviewers of a consensus, two at least, and whether all of them must
   await press('Options');
   expect(reviewers()).toEqual(['Auto', 'Auto', 'Auto']);
   await press(/^Reviewer 1: /);
-  await press(/^Opus/);
+  await press('Opus');
   await press('Add reviewer');
   expect(last()).toEqual({ hooks: { landing: [{ review: 'consensus', reviewers: ['opus', '', '', ''] }] } });
   await press('Remove reviewer 1');
