@@ -37,8 +37,8 @@ What holds since then:
    person works with: a state, a name, a picture, the logo of a company.
 2. A color of the window is a choice, and is one flat, deep color in one place, the ground of
    the window with the rail on it. A page is a plain grey, never a pastel. There are no gradients.
-3. What must not be overlooked, such as commits to push, is `--gold` with dark words on it,
-   at most once on a screen. It is never a pale wash of a state.
+3. What must not be overlooked, such as a task that waits, is `--gold` with dark words on it,
+   at most once on a screen. The button that syncs a branch is `--exchange`, a dark red orange. It is never a pale wash of a state.
 4. There is no orange close to that of Claude, no violet blue as our accent, and no teal.
 5. A color for a glyph is clear and bright, and the same color as text is darker (`-ink`).
    One value for both comes out muddy.
@@ -63,7 +63,7 @@ The values are in the stylesheet.
 |---|---|
 | `--ground-top`, `--bg-deep`, `--ground-foot` | the window, with the rail on it, from top to bottom |
 | `--bg` | the page |
-| `--bg-sunk` | side lists, which lie beside the page |
+| `--bg-sunk` | side lists, which lie beside the page, and the columns of the board |
 | `--tint-neutral` | wells: code, a quote, the head of a table, the output of a command |
 | `--bg-card` | cards, fields, menus, dialogs |
 | `--bg-hover`, `--bg-active` | the row under the pointer, and the one that is open; the second is also the track of a choice side by side |
@@ -80,7 +80,8 @@ The values are in the stylesheet.
 | `--run` | at work |
 | `--err` | failed |
 | `--purple` | plans, published |
-| `--gold`, `--gold-fg` | the one control that must not be overlooked |
+| `--gold`, `--gold-fg` | the one mark that must not be overlooked |
+| `--exchange`, `--exchange-fg` | the button that syncs a branch with its remote |
 
 Each of the six colors $c$ has two derived forms:
 

@@ -328,9 +328,13 @@ before you merge it.
 
 - **A press on a commit shows its task and its files**, wherever the commit is named.
 
-- **New commits of a remote are found every three minutes**, on any host. **Pull**, **Push**
-  and **Rebase** are under the name of the workspace. See
-  [Shipping](https://github.com/changkun/wallfacer/blob/main/docs/guide/shipping.md).
+- **One button syncs your branch with the remote.** **Sync** beside the branch shows the commits
+  to get and to send, gets them, puts yours on top and pushes. When both sides changed the same
+  lines, an agent resolves the conflict in a task on the board, and you look at the result only
+  when it was not a simple case. See
+  [Branches](https://github.com/changkun/wallfacer/blob/main/docs/guide/workspaces.md#branches).
+
+- **New commits of a remote are found every three minutes**, on any host.
 
 ### Working copies
 

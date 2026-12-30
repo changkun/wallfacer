@@ -213,15 +213,19 @@ You allow the commands, not what they start: `make check` runs the `Makefile` of
 
 ## Branches
 
-Under the name of the workspace, each git repository has a row with its branch. While there is something to do, buttons with the number of commits stand below it:
+Under the name of the workspace, each git repository has a row with its branch. While your branch and the remote differ, **Sync** stands at its right with the number of commits to get (↓) and to send (↑). One press gets the new commits, puts yours on top and pushes them.
 
-| Button | What it does |
-|---|---|
-| **Pull** | Gets the new commits of the remote branch and puts yours on top. |
-| **Push** | Sends your commits to the remote branch. |
-| **Rebase** | Puts the commits of your branch on top of the newest main branch. It is there while the main branch has commits that yours does not have. |
+When your commits and those of the remote change the same lines, an agent resolves the conflict:
 
-While you look at Wallfacer, it asks the remote of each repository for new commits every three minutes, whatever host it is on. It never asks for a password: a remote that needs one is left alone, and **Pull** says what is wrong. On a phone, a dot at **More** shows that there are commits to pull or push.
+1. The conflict becomes a task on the [board](board.md), named for example "Sync main with origin/main". The button shows **Resolving** and leads to the task. Your branch and your folder stay as they are meanwhile, and you can go on working or close the page.
+2. When the agent is done and your [hooks](#hooks) for **Before merging** pass, the result goes onto your branch and is pushed.
+3. The agent may have to change more than the lines in conflict, or be unsure which side is right. The task then waits for you, and the button shows **Review**. Look at the changes and press **Merge**, or reply to the agent.
+
+If you cancel the task, nothing changes and **Sync** is back. You can then resolve the conflict yourself in a terminal.
+
+**Rebase** stands below the branch while the main branch has commits that yours does not have. It puts the commits of your branch on top of the newest main branch.
+
+While you look at Wallfacer, it asks the remote of each repository for new commits every three minutes, whatever host it is on. It never asks for a password: a remote that needs one is left alone, and **Sync** shows what is wrong. On a phone, the button is under **More**, and a dot there shows that there are commits to sync.
 
 A press on the branch opens the list of branches. You can switch to one, type a new name to create one, or open the folder in the file manager.
 
@@ -229,7 +233,7 @@ You can do all of this while tasks are at work, because each has a working copy 
 
 When accepted work cannot go onto a branch, the reason stands below it, and the tasks for this branch wait:
 
-- **Local and remote have diverged.** Both have commits that the other does not have, and Wallfacer does not change yours without asking. **Rebase local commits** puts them on top of those of the remote. You can also do it yourself in a terminal; the tasks go on by themselves then.
+- **Local and remote have diverged.** Both have commits that the other does not have, and Wallfacer does not change yours without asking. **Sync** brings the two together. You can also do it yourself in a terminal; the tasks go on by themselves then.
 - **The remote is unreachable.** Wallfacer tries again every 30 seconds, or at once with **Retry**.
 
 The list that opens with a press on the branch also names the tasks that are merged there, in their order.

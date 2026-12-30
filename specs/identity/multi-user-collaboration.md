@@ -377,8 +377,7 @@ In the code: the three routes of `/api/instructions` do not exist. `AGENTS.md` i
 | Endpoint | V | E | A | Notes |
 |---|:-:|:-:|:-:|---|
 | `GET …/git/status`, `GET …/git/stream`, `GET …/git/branches` | ✓ | ✓ | ✓ | |
-| `POST …/git/push` | - | ✓ | ✓ | |
-| `POST …/git/sync` | - | ✓ | ✓ | |
+| `POST …/git/sync` | - | ✓ | ✓ | Gets, rebases and pushes |
 | `POST …/git/rebase-on-main` | - | ✓ | ✓ | |
 | `POST …/git/checkout` | - | - | ✓ | Switches workspace state for the whole team |
 | `POST …/git/create-branch` | - | ✓ | ✓ | |

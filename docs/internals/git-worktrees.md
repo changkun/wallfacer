@@ -132,7 +132,7 @@ A branch that was pushed is never rewritten, so that no push overwrites a commit
 | Ahead | The user's. Its commits are pushed along with the work |
 | Both have commits of their own | Nothing |
 
-In the last case the line of this repository stops, because only a person may rewrite their commits. The same happens when the remote does not answer. The tasks keep their places. `GET …/git/line-questions` has the reason and `POST` to the same address settles it: it puts the user's commits on top of the remote's, or asks the remote again. A person can also bring the two together by hand. Every 30 seconds the server looks whether that has happened, and asks a silent remote once more.
+In the last case the line of this repository stops, because only a person may rewrite their commits. The same happens when the remote does not answer. The tasks keep their places. `GET …/git/line-questions` has the reason and `POST` to the same address settles it: it [syncs the branch](#syncing-a-branch), or asks the remote again. A person can also bring the two together by hand. Every 30 seconds the server looks whether that has happened, and asks a silent remote once more.
 
 ### When Work Does Not Land
 
@@ -167,6 +167,14 @@ Afterwards the task waits again. The timeline has one entry for each repository,
 A conflict goes to the task's agent as a message, as in a landing. The repositories after that one are not synced. Any other error fails the task with the category `sync_error`.
 
 A sync is refused while a rebase, merge, cherry-pick or revert is unfinished in a working copy.
+
+## Syncing a Branch
+
+`POST …/git/sync` brings a branch of the person and that of its remote together. `SyncBranch` does what git can do alone: fetch, rebase, push. The person's folder changes only at the end, and not at all when their uncommitted changes are in the way. Work that lands on the same branch is waited for, at most `SyncWaitsForLanding`.
+
+When the two sides conflict, `handOver` makes a task. Its work are the commits that only this computer has, in a copy that begins where they do, and `Task.Syncs` names the folder, the branch, its last commit here and the ref of the remote. The task is accepted from its start, so it lands like all others: the conflict goes to its agent as a message, and the same hooks have to pass. Then the branch here moves from the commit in `Syncs` to the work, and what a person has committed in the meantime goes on top. A second press finds the task that is at work and leads to it. A cancelled one leaves the branch as it was.
+
+After an agent has resolved a conflict, in a sync or in a landing, `internal/runner/resolved.go` compares what it changed with what was in conflict. The landing stops with the problem `resolved` when a person has to look.
 
 ## Merging a Part
 
@@ -266,6 +274,6 @@ The numbers of commits to pull and push come from what git knows here (`…/git/
 
 - All pages share one list of times. One folder is fetched at a time, each every three minutes. After a failure the time doubles, up to 48 minutes.
 - `gitremote.FetchFollowed` fetches the remote that the checked-out branch follows, whatever its name and host. A branch that follows none is left alone. `FETCH_HEAD` stays that of the person's own last fetch.
-- Nobody has asked for it, so no program may ask for a password or for an unknown host (`gitrun.RunUnseen`), and a failure is only in the log. A press on **Pull** fetches again and shows the reason.
+- Nobody has asked for it, so no program may ask for a password or for an unknown host (`gitrun.RunUnseen`), and a failure is only in the log. A press on **Sync** fetches again and shows the reason.
 
 A command goes on when the page that asked for it is closed. After two minutes it is asked to end (SIGTERM), so that git removes its locks, and a rebase that fails or takes too long is undone. A push has neither check.

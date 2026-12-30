@@ -176,6 +176,7 @@ Work that waits to be merged is not lost and does not fail. If it cannot be merg
 | **Push rejected** | The remote does not take the push, for example because the branch is protected. If it takes pull requests only, choose them under [Shipping](shipping.md#setup). |
 | **Pull request closed** | Someone closed it without merging. **Retry** opens another one. |
 | **Needs review** | The work changes files that a person has to look at, by your [settings](shipping.md#setup) or a [rule of your organization](rules.md). Look at them under **Changes**, then merge. |
+| **Conflict resolved** | An agent resolved a conflict and changed more than the lines in conflict, or was unsure. Look at the changes, then select **Merge**. |
 | **Needs agent review** | Your organization wants a review by an agent first. |
 | **Check failed** | The agent could not make a [hook](workspaces.md#hooks) or a [review](workspaces.md#review) pass, or it could not run. **Output** in the task has what it printed. When the reason is gone, press **Retry merge**; **Fix** has the agent try again. |
 | **Changed since approval** | The [automation](automation.md#merge) approved the work, and the agent then changed it because of a conflict or a failed check, without checking [all of it](#checks) again. Look at the changes and merge them, or have the agent check the rest. |

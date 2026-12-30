@@ -37,7 +37,8 @@ flowchart LR
 ## Rail
 
 Its width is `--rail-w`, folded `--rail-w-fold`; whether it is folded is
-remembered. It lies on the ground of the window. Everything in it is a row of one height without
+remembered. It lies on the ground of the window, and the page beside it is a sheet with round corners and a
+hairline, except on a phone. Everything in it is a row of one height without
 a frame, with one line for the marks and one for the words: the workspace, the search, the pages,
 what runs and the menu at the foot. The branch is lower and paler, because it belongs to the
 workspace above it. The row of the open page has a fill, also when the rail is folded, and is the
@@ -50,9 +51,9 @@ From top to bottom:
   by name or path and takes the path of another folder; "Open a folder…" opens
   the folder window of the system. A folder that has no workspace gets one.
 - **Branches** (`WorkspaceBranches.vue`): one row for each folder that is a git
-  repository. The branch opens a menu to switch or create one. Beside it stands
-  how far it is ahead of the remote or behind it, with the step that evens it
-  out.
+  repository. The branch opens a menu to switch or create one. At the right
+  of its line stands one button, `SyncButton.vue`, with the commits to get and to send; while a
+  task resolves a conflict of the branch, it leads there. Rebase stands below.
 - **Search**.
 - **The way of the work**, in its order: Chat, Plan, Board, Shipping. Board and
   Shipping have the number of what waits for the person there, in gold (below).

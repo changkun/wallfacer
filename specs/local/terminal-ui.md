@@ -201,8 +201,7 @@ Pressing `g` opens a floating menu:
 
 Each action maps to the corresponding endpoint and shows the result inline:
 
-- Push -> `POST …/git/push`
-- Sync -> `POST …/git/sync`
+- Sync (get, rebase and push) -> `POST …/git/sync`
 - Rebase on main -> `POST …/git/rebase-on-main`
 - Browse branches -> `GET …/git/branches`
 
