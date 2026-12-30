@@ -22,7 +22,7 @@ dispatched_task_id: null
 `PlanPage.vue` has three views (`view.ts`): this list with its page (`SpecsView.vue`), a
 [column for each status](#columns) (`SpecColumns.vue`), and the map of what depends on what
 ([Secondary Screens](secondary-screens.md#map-of-the-plan)). The address decides: `?view=map`,
-`?view=columns` and `?view=list`, and a spec or a prompt is in the list. An address without any of
+`?view=columns` and `?view=list`, and a spec or a task is in the list. An address without any of
 them, such as that of the navigation, gets the view that was chosen last in place of itself
 (`useWholeAddress`), so that Back leads from one view to the other.
 
@@ -33,7 +33,7 @@ is open. Below the drawings are the groups of the list, and the order of the lis
 What is searched for stays when the view changes. A phone has no columns.
 
 A list beside a page. The list has everything that can be read in the plan; the
-page shows one of it: a spec, the roadmap of a folder, or the prompt of a task.
+page shows one of it: a spec, the roadmap of a folder, or the text of a task.
 The person reads, sees what comes next, and does it from the same place.
 
 ## What a spec is known by
@@ -42,7 +42,7 @@ A workspace has several folders, and two of them can hold the same path. A spec
 is its folder and its path, in the store (`stores/specs.ts`), in every request,
 and in the address: `/plan?spec=specs/a.md&folder=/home/ada/lib`. The folder is
 in the address only where the workspace has several. An address without one means
-the first folder that has the path. `/plan?task=<id>` opens a prompt.
+the first folder that has the path. `/plan?task=<id>` opens the text of a task.
 
 The address decides what is open. Another page can move the focus in the store
 instead, and the address follows (`usePlanAddress.ts`).
@@ -59,7 +59,7 @@ that could not be loaded shows an error with **Try again**.
 
 ## What comes next
 
-While the address names no spec and no prompt, the page beside the list is `NextSteps.vue`: the specs that a
+While the address names no spec and no task, the page beside the list is `NextSteps.vue`: the specs that a
 person can go on with, each with the one button that its page has too (`steps.ts`). `urgency` in
 `next.ts` decides which these are and puts those first that are nearest to their end. Plan is
 about specs, so the tasks that wait are one row, which leads to the board. In a
@@ -69,7 +69,7 @@ heading then, and while there are no tasks either, there is neither a list nor t
 ## List
 
 `SpecList.vue`, from the top, every one a row of the same height and without a line between them: the search with the status beside it, the finished specs whose code has changed, the offer
-to add missing headers, the roadmaps and the specs, and below them the task prompts. Where the list is the whole page, the search
+to add missing headers, the roadmaps and the specs, and below them the tasks (`TaskPrompts.vue`). Where the list is the whole page, the search
 and the status are in the bar as on every other page, and the list begins with the row Next steps. A phone
 has a field at its foot in place of the button New: a few words, which go to a new chat with the command
 for a spec (`chat/AskField.vue`). By folder, each

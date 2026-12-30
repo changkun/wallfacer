@@ -29,7 +29,7 @@ its own name.
 
 | Group | Pages |
 |---|---|
-| Preferences | Execution, Models, System prompts, General, Notifications, Recording |
+| Preferences | Execution, Models, Instructions, General, Notifications, Recording |
 | the name of the workspace | General, Hooks, Shipping, Team, Linear teams, [Analytics](secondary-screens.md#analytics) |
 | System | Connections, Organizations, Devices, This computer |
 
@@ -116,11 +116,11 @@ is reviewed, and by which models, is set for each workspace with its [hooks](../
 
 The number of tasks for one workspace is on its page, to which the board leads.
 
-## System prompts
+## Instructions
 
 A page of its own (`PromptsTab.vue`), which the command palette opens too, with an `OpenRow` for each
-prompt (`PromptRow.vue`): its name, and whether it was changed or is not saved. Its text is below it, in a
-[Markdown field](text-fields.md), which shows the tags in a prompt as they are. A prompt that is
+of the texts that agents get (`PromptRow.vue`): its name, and whether it was changed or is not saved. The text is below it, in a
+[Markdown field](text-fields.md), which shows the tags in it as they are. A text that is
 no valid template is refused below the text. What is typed stays when the row is closed or
 another page of the settings is opened. Reset asks first, and so does leaving the settings with
 unsaved text.

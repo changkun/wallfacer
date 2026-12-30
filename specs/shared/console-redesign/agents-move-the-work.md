@@ -101,7 +101,7 @@ In this order, on one page:
    row has what is wrong and **Fix**, which sends it to the agent.
 4. The reply field, always at the foot.
 5. What is proven: one line, "5 passed", which opens.
-6. The prompt, closed.
+6. The text of the task, closed.
 
 **Merge** is the main button when nothing is open. While something is, it stands among the quiet
 actions. The actions are in the bar over the page. On a phone they are in its one menu, and only the

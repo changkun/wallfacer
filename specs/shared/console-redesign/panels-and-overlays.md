@@ -70,7 +70,7 @@ the rest.
 | Size | Width | Used for |
 |---|---|---|
 | small | 440 px | Signing in with a code, the comments of a spec on a narrow screen |
-| wide | 720 px | A new task, the trash, a workspace, the shortcuts, the prompts |
+| wide | 720 px | A new task, the trash, a workspace, the shortcuts |
 | full | up to 1440 px | An enlarged diagram |
 
 A dialog with `paper` is a sheet to write on, with the parts of `styles/sheet.css`: one field with

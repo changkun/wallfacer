@@ -76,7 +76,7 @@ flowchart LR
   D --> N["TaskActions<br/>what can be done"]
   D --> F["ReplyForm<br/>the next message"]
   D --> T["tabs"]
-  T --> O["Overview<br/>result, open, proven,<br/>prompt, details"] & A["Activity<br/>the story"] & C[Changes] & V[Preview]
+  T --> O["Overview<br/>result, open, proven,<br/>task, details"] & A["Activity<br/>the story"] & C[Changes] & V[Preview]
   O --> Q["AgentQuestion"] & K["TaskChecks<br/>lines of several sources"]
   C -- "comments on lines" --> R[reply.ts]
   F -- "text and files" --> R
@@ -94,14 +94,14 @@ field under the thumb, and no button for that.
 
 | State | First |
 |---|---|
-| backlog | the prompt, what it is blocked by, the requirements |
+| backlog | the text of the task, what it is blocked by, the requirements |
 | at work | what the agent does now, and its last words, in a room of a fixed height (`WorkingNow.vue`) |
 | waiting | the question, and the result (`AgentResult.vue`) |
 | done | the result, and where it went (`TaskShipping.vue`) |
 | failed | the reason, once: not also under the name |
 
-Then follow what is open, one line for the rest of the checks, and closed the prompt and
-the details. A long result is cut at half of the window, because what is open must be
+Then follow what is open, one line for the rest of the checks, and closed **Task** and
+**Details**. A long result is cut at half of the window, because what is open must be
 seen without scrolling past the text; **More** opens it.
 
 **Open** has a line for each thing that a person decides or the agent puts right: a merge that was

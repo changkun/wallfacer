@@ -35,7 +35,7 @@ One part does this for every such field: `MarkdownField` in `ui/markdown/`.
 - **The text is the Markdown, byte for byte.** Agents, files and GitHub get what the
   field holds. An editor that keeps a document of its own and writes Markdown from it
   would change what nobody touched: the marks of a list, line ends, tags such as
-  `<goal>`, and `{{.Prompt}}` in a system prompt.
+  `<goal>`, and `{{.Prompt}}` in the instructions of an agent.
 - **`@` and `/` work on the text.** Their menus need the characters before the cursor.
 - **The keys of the console stay as they are.** Enter sends in a chat, ⌘Enter sends
   elsewhere, Escape closes the layer on top, and Tab leaves the field.
@@ -141,15 +141,15 @@ Two texts have no frame:
   it, with a choice of its own.
 - **A screen can draw an entry of a list itself** (`parts`). A note does that with what there
   is to do, which has a button and a state. The text keeps the entry as it is written.
-- **Preview** is gone from the prompt of a task and from the system prompts. The field
+- **Preview** is gone from the text of a task and from the instructions. The field
   shows all that it showed.
 
 ## Where it is used
 
 A new task, a changed one, a routine and the first task of a workspace; the reply to
 an agent and the comments on its changed lines; what a test should check; a message
-in a chat, and one that waits; a comment on a spec and on a pull request; the prompt
-of an agent; the system prompts.
+in a chat, and one that waits; a comment on a spec and on a pull request; the
+instructions of an agent, and those in the settings.
 
 The file editor shows a file as it is, with numbers beside its lines, and is not
 changed. Fields for a name, a tag or a path are plain.

@@ -17,7 +17,7 @@ dispatched_task_id: null
 
 ## Overview
 
-A conversation with an agent about the workspace, its specs, or the prompt of a
+A conversation with an agent about the workspace, its specs, or the text of a
 task. Three places show the same chats: the Chat page, a window over the other
 pages, and the start page of Plan.
 
@@ -63,13 +63,13 @@ storage before it is sent, so that two tabs do not send it twice.
 
 It stands under the field in grey words (`SubjectLine.vue`): the name of a spec leads to it, and
 × takes it off. None is the whole workspace. A message says "Context: …" itself only when it was
-about another spec than the one under the field, so that one name does not stand twice. A chat about the prompt of a task is about nothing else. Otherwise it is the choice of
+about another spec than the one under the field, so that one name does not stand twice. A chat about a task is about nothing else. Otherwise it is the choice of
 the person, made with **+** of the field (`SpecPicker.vue`), else what a
 message that is begun was begun for (`Kept.writtenFor`), else the spec that Plan shows, else the one the
 chat was about last. A command that needs a spec is not sent without one. The
 specs are loaded again when an answer ends, since it may have written one.
 
-While Plan shows the prompt of a task, the window shows the chat about it. That
+While Plan shows the text of a task, the window shows the chat about it. That
 chat is made with its first message.
 
 A drawing, a file or a note that is open goes with a message in the same way, and **+**
