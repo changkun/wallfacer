@@ -143,6 +143,7 @@ export class Camera {
   /** Keeps the page as it is as a picture, without the pointer. */
   async still(file) {
     const show = (on) => this.page.evaluate((v) => window.__film.show(v), on);
+    await this.#step(0); // it draws the pointer the first time
     await show(false);
     const { data } = await this.cdp.send('Page.captureScreenshot', { format: 'png' });
     writeFileSync(file, Buffer.from(data, 'base64'));

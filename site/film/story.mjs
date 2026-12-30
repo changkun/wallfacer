@@ -1,10 +1,21 @@
 // The task of the film, from its text to its commit. agent.mjs does the work
 // and record.mjs types what the person writes, so both read it from here.
 
-export const PROMPT = `\`tally list website\` should print only the entries of that project.
+/** The project in which it happens, and what the person asks its agent for. */
+export const PROJECT = 'Command line';
+export const WISH = 'I want `tally list` for one project only.';
+
+export const TITLE = 'List the entries of one project';
+/** What its agent reads for that, and the task that it proposes. */
+export const LOOKED = ['internal/cli/cli.go', 'docs/usage.md'];
+export const TASK_TEXT = `\`tally list website\` should print only the entries of that project.
 
 Add a test with two projects.`;
-export const TITLE = 'List the entries of one project';
+export const PROPOSAL = `\`tally list\` ignores the words after it. This makes it read a project:
+
+\`\`\`\`task ${TITLE}
+${TASK_TEXT}
+\`\`\`\``;
 export const COMMENT = 'Say so when the project has no entries.';
 
 /** The line that gets the comment. */
@@ -65,7 +76,8 @@ func TestListOfAProjectWithoutEntries(t *testing.T) {
 `;
 
 // A step as in seed/tasks.mjs. 'edit' and 'write' change the file, 'run' runs
-// the command, and what a step says after a run may contain its output.
+// the command, and what a step says after a run may contain its output. Each
+// requirement is shown by a command, which runs at the end of the turn.
 const CLI = 'internal/cli/cli.go';
 const CLI_TEST = 'internal/cli/list_test.go';
 export const TURNS = [
@@ -82,7 +94,8 @@ export const TURNS = [
       ['edit', 'docs/usage.md', '| `tally list` | Prints all entries. |', '| `tally list [project]` | Prints all entries, or those of one project. |'],
       ['run', 'go test ./...', 'Run all tests'],
     ],
-    answer: '`tally list website` prints only the entries of that project. Without a name it still prints all of them.\n\nThe new test has two projects, and all tests pass.',
+    answer: '`tally list website` prints only the entries of that project. Without a name it still prints all of them.',
+    shown: [['Only the entries of the project are printed', 'go test ./internal/cli -run TestListOfOneProject'], ['All other tests still pass', 'go test ./...']],
   },
   {
     cost: 0.12,
@@ -92,7 +105,11 @@ export const TURNS = [
       ['write', CLI_TEST, TEST + TEST_OF_NONE],
       ['run', 'go test ./...', 'Run all tests'],
     ],
-    answer: '`tally list` now says so when the project has no entries. A second test checks it, and all tests pass.',
+    answer: '`tally list` now says so when the project has no entries.\n\n--- comment 1\nIt now ends with “there are no entries for "garden"”, and a test checks it.',
+    shown: [
+      ['Only the entries of the project are printed', 'go test ./internal/cli -run TestListOfOneProject'],
+      ['A project without entries gets an answer', 'go test ./internal/cli -run TestListOfAProjectWithoutEntries'], ['All other tests still pass', 'go test ./...'],
+    ],
   },
 ];
 

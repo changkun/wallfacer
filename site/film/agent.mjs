@@ -1,7 +1,7 @@
-// The agent of the film. It does the task of story.mjs for real, in the working
+// The agent of the films. It does the task of story.mjs for real, in the working
 // copy that the server gives it: it changes the files, runs the tests, and
-// prints what Claude Code would print. Every other prompt of the demo goes to
-// the agent of the pictures.
+// prints what Claude Code would print. In the short films it says what answers.mjs
+// has for them. Every other prompt of the demo goes to the agent of the pictures.
 //
 // The camera decides when a step comes: the agent waits until the number in
 // $FILM_CUES/cue has reached the step, and writes the last step that it has
@@ -11,14 +11,15 @@ import { readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { setTimeout as pause } from 'node:timers/promises';
 import { claudeOutput } from '../../frontend/scripts/ui-shots/seed/write-task.mjs';
-import { COMMIT, PHASES, TITLE, TURNS } from './story.mjs';
+import { PROMPT as prompt } from '../../frontend/scripts/ui-shots/seed/prompt.mjs';
+import { ANSWERS } from './answers.mjs';
+import { COMMIT, LOOKED, PHASES, PROPOSAL, TASK_TEXT, TITLE, TURNS, WISH } from './story.mjs';
 
 const SESSION = '7a3c51de-90b4-4c1e-8f27-5b1d6e0a9c42';
-const OURS = '`tally list website` should print';
+const CHAT = '2f8b0c6e-4d1a-4b7f-9e35-c0a7d6413f58';
 
 const args = process.argv.slice(2);
 const after = (name) => (args.includes(name) ? args[args.indexOf(name) + 1] : undefined);
-const prompt = after('-p') ?? '';
 const print = (line) => console.log(JSON.stringify(line));
 const cues = process.env.FILM_CUES;
 
@@ -41,13 +42,22 @@ function act([kind, what, detail, to]) {
   }
 }
 
+/** Writes how each requirement was checked to where the server asks for it, see internal/prompts/evidence.tmpl. */
+function show(requirements) {
+  const kept = join(cues, 'evidence');
+  const asked = /Write that to (\S+), which is outside/.exec(args.join('\n'))?.[1];
+  if (asked) writeFileSync(kept, asked); // a turn that goes on is not told again
+  const checked = requirements.map(([says, run]) => ({ says, by: 'test', run, after: act(['run', run]) }));
+  writeFileSync(readFileSync(kept, 'utf8'), JSON.stringify({ requirements: checked }));
+}
+
 async function cued(n) {
   while (Number(readFileSync(join(cues, 'cue'), 'utf8')) < n) await pause(10);
 }
 
 async function work(turn) {
   const before = TURNS.slice(0, turn).reduce((n, t) => n + t.steps.length + 1, 0);
-  const { steps, answer, cost } = TURNS[turn];
+  const { steps, answer, cost, shown } = TURNS[turn];
   const lines = (step) => claudeOutput({ steps: [step], answer: '', cost: 0 }, SESSION, process.cwd()).slice(1, -2);
   const [begin, ...end] = claudeOutput({ steps: [], answer, cost }, SESSION, process.cwd());
   let output = '';
@@ -66,18 +76,28 @@ async function work(turn) {
     }
     writeFileSync(join(cues, 'done'), String(n));
   }
+  show(shown);
   await cued(before + steps.length + 1);
   end.forEach(print);
 }
 
 const say = (text) => claudeOutput({ steps: [], answer: text, cost: 0.004 }, SESSION, process.cwd()).forEach(print);
-const ours = prompt.includes(OURS) || prompt.includes(TURNS[0].steps[0][1]);
+const ours = prompt.includes(TASK_TEXT.split('\n')[0]) || prompt.includes(TURNS[0].steps[0][1]);
+const chats = prompt.includes(WISH);
+const known = ANSWERS.find(({ asked }) => prompt.includes(asked));
+const wantsTitle = /^Respond with ONLY a 2-5 word title/.test(prompt);
 
 if (after('--resume') === SESSION) await work(1);
-else if (ours && /^Respond with ONLY a 2-5 word title/.test(prompt)) say(TITLE);
+else if (chats && wantsTitle) say(TITLE);
+else if (chats) claudeOutput({ steps: LOOKED.map((file) => ['read', file]), answer: PROPOSAL, cost: 0.02 }, CHAT, process.cwd()).forEach(print);
 else if (ours && /^Write a git commit message/.test(prompt)) say(COMMIT);
 else if (ours && /^You are analyzing the execution trace/.test(prompt)) {
   const turns = Number(readFileSync(join(cues, 'done'), 'utf8')) > TURNS[0].steps.length ? 2 : 1;
   say(JSON.stringify({ phases: PHASES.slice(0, turns).map((phase) => ({ timestamp: new Date().toISOString(), ...phase })) }));
 } else if (ours && !/^You are /.test(prompt)) await work(0);
-else await import('../../frontend/scripts/ui-shots/agent.mjs');
+else if (known && wantsTitle) say(known.title);
+else if (known?.answer) say(known.answer);
+else if (known) {
+  const server = process.ppid;
+  setInterval(() => { if (process.ppid !== server) process.exit(0); }, 1000); // until the server stops it, or is gone itself
+} else await import('../../frontend/scripts/ui-shots/agent.mjs');
