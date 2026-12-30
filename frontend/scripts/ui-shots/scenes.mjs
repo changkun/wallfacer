@@ -144,7 +144,7 @@ const asPicture = async (page) => {
 
 /** The menu of a project in the sidebar is there while its row is pointed at. */
 const rowMenu = (name) => async (page) => {
-  await page.locator('.project-row').filter({ hasText: name }).hover();
+  await page.locator('.nav-row').filter({ hasText: name }).hover();
   await press(`More for “${name}”`)(page);
 };
 // In a narrow window it is over the columns.
