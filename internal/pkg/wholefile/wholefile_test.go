@@ -117,26 +117,28 @@ func TestWrite_WhereNoFileCanBe(t *testing.T) {
 	}
 }
 
-// A file that is written both ways in turn does not change with it.
-func TestWriteJSONSync_WritesWhatWriteJSONDoes(t *testing.T) {
-	dir := t.TempDir()
+// A file that an earlier version wrote does not change when it is written again, in either way.
+func TestWriteJSON_KeepsTheFormOfTheFiles(t *testing.T) {
 	value := map[string]any{"b": []int{1, 2}, "a": "<é>", "none": []string(nil), "in": map[string]any{}}
-	var texts []string
+	const want = `{
+  "a": "\u003cé\u003e",
+  "b": [
+    1,
+    2
+  ],
+  "in": {},
+  "none": null
+}`
 	for name, write := range map[string]func(string, any, fs.FileMode) error{"plain": WriteJSON, "synced": WriteJSONSync} {
-		file := filepath.Join(dir, name)
+		file := filepath.Join(t.TempDir(), name)
 		if err := write(file, value, 0o600); err != nil {
 			t.Fatal(err)
 		}
-		text, err := os.ReadFile(file)
-		if err != nil {
-			t.Fatal(err)
+		if text, err := os.ReadFile(file); err != nil || string(text) != want {
+			t.Errorf("%s: the file has\n%s\n%v", name, text, err)
 		}
-		texts = append(texts, string(text))
-	}
-	if texts[0] != texts[1] {
-		t.Errorf("the files have\n%s\nand\n%s", texts[0], texts[1])
-	}
-	if err := WriteJSONSync(filepath.Join(dir, "none"), func() {}, 0o600); err == nil {
-		t.Error("a function was written as JSON")
+		if err := write(file, func() {}, 0o600); err == nil {
+			t.Errorf("%s: a function was written as JSON", name)
+		}
 	}
 }

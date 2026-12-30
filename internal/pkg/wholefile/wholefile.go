@@ -23,7 +23,7 @@ func Write(file string, content []byte, mode fs.FileMode) error {
 
 // WriteJSON writes v as JSON that a person can read, like [Write].
 func WriteJSON(file string, v any, mode fs.FileMode) error {
-	return whenFree(file, func() error { return atomicfile.WriteJSON(file, v, mode) })
+	return writeJSON(Write, file, v, mode)
 }
 
 // WriteSync writes a file that is there after a crash of the computer as well. It takes longer.
@@ -33,11 +33,15 @@ func WriteSync(file string, content []byte, mode fs.FileMode) error {
 
 // WriteJSONSync writes the same as [WriteJSON], like [WriteSync].
 func WriteJSONSync(file string, v any, mode fs.FileMode) error {
+	return writeJSON(WriteSync, file, v, mode)
+}
+
+func writeJSON(write func(string, []byte, fs.FileMode) error, file string, v any, mode fs.FileMode) error {
 	content, err := json.Marshal(v, jsonopt.Write, jsonopt.Indent)
 	if err != nil {
 		return err
 	}
-	return WriteSync(file, content, mode)
+	return write(file, content, mode)
 }
 
 // Read returns what is in a file that somebody replaces with this package.
