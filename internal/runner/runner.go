@@ -5,13 +5,14 @@ package runner
 
 import (
 	"context"
+	"fmt"
+	"strconv"
 	"strings"
 	"sync"
 	"time"
 
 	"github.com/google/uuid"
 	"latere.ai/x/pkg/circuitbreaker"
-	"latere.ai/x/pkg/envutil"
 	"latere.ai/x/pkg/metrics"
 
 	"latere.ai/x/wallfacer/internal/agents"
@@ -24,6 +25,7 @@ import (
 	"latere.ai/x/wallfacer/internal/hooks"
 	"latere.ai/x/wallfacer/internal/logger"
 	"latere.ai/x/wallfacer/internal/pkg/bell"
+	"latere.ai/x/wallfacer/internal/pkg/envvar"
 	"latere.ai/x/wallfacer/internal/pkg/inflight"
 	"latere.ai/x/wallfacer/internal/pkg/keylock"
 	"latere.ai/x/wallfacer/internal/pkg/livelog"
@@ -34,6 +36,15 @@ import (
 	"latere.ai/x/wallfacer/internal/store"
 	"latere.ai/x/wallfacer/internal/workspace"
 )
+
+// oneOrMore reads a number for which 0 and less have no meaning.
+func oneOrMore(text string) (int, error) {
+	n, err := strconv.Atoi(text)
+	if err == nil && n < 1 {
+		err = fmt.Errorf("%d is less than 1", n)
+	}
+	return n, err
+}
 
 // ListProcesses describes the agents that run.
 func (r *Runner) ListProcesses() ([]executor.Process, error) {
@@ -345,8 +356,8 @@ func NewRunner(s *store.Store, cfg RunnerConfig) *Runner {
 	// Defaults: 5 consecutive failures trip the breaker; it stays open for
 	// 30 s before allowing a single probe (half-open).
 	// Both values can be overridden via environment variables.
-	cbThreshold := envutil.IntMin("WALLFACER_CONTAINER_CB_THRESHOLD", constants.DefaultCBThreshold, 1)
-	cbOpenSec := envutil.IntMin("WALLFACER_CONTAINER_CB_OPEN_SECONDS", 30, 1)
+	cbThreshold := envvar.Or("WALLFACER_CONTAINER_CB_THRESHOLD", constants.DefaultCBThreshold, oneOrMore)
+	cbOpenSec := envvar.Or("WALLFACER_CONTAINER_CB_OPEN_SECONDS", 30, oneOrMore)
 	r.launchCB = circuitbreaker.New(cbThreshold, time.Duration(cbOpenSec)*time.Second)
 	r.backend = executor.NewHostBackend(executor.HostBackendConfig{
 		Binaries: cfg.Binaries, AgentNice: cfg.AgentNice, MaxAgents: cfg.MaxAgents, Running: cfg.RunningDir,

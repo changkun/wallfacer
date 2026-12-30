@@ -9,18 +9,19 @@ import (
 	"fmt"
 	"os"
 	"slices"
+	"strconv"
 	"strings"
 	"sync"
 	"sync/atomic"
 	"time"
 
 	"github.com/google/uuid"
-	"latere.ai/x/pkg/envutil"
 	"latere.ai/x/pkg/pubsub"
 
 	"latere.ai/x/wallfacer/internal/constants"
 	"latere.ai/x/wallfacer/internal/logger"
 	"latere.ai/x/wallfacer/internal/pkg/bell"
+	"latere.ai/x/wallfacer/internal/pkg/envvar"
 	"latere.ai/x/wallfacer/internal/pkg/jsonopt"
 )
 
@@ -129,9 +130,9 @@ func NewStore(backend StorageBackend) (*Store, error) {
 		tasksByStatus:      make(map[TaskStatus]map[uuid.UUID]struct{}),
 		searchIndex:        make(map[uuid.UUID]indexedTaskText),
 		hub:                pubsub.NewHub[TaskDelta](),
-		retryHistoryLimit:  envutil.Int("WALLFACER_RETRY_HISTORY_LIMIT", constants.DefaultRetryHistoryLimit),
-		promptHistoryLimit: envutil.Int("WALLFACER_PROMPT_HISTORY_LIMIT", constants.DefaultPromptHistoryLimit),
-		maxTurnOutputBytes: envutil.Int("WALLFACER_MAX_TURN_OUTPUT_BYTES", constants.DefaultMaxTurnOutputBytes),
+		retryHistoryLimit:  envvar.Or("WALLFACER_RETRY_HISTORY_LIMIT", constants.DefaultRetryHistoryLimit, strconv.Atoi),
+		promptHistoryLimit: envvar.Or("WALLFACER_PROMPT_HISTORY_LIMIT", constants.DefaultPromptHistoryLimit, strconv.Atoi),
+		maxTurnOutputBytes: envvar.Or("WALLFACER_MAX_TURN_OUTPUT_BYTES", constants.DefaultMaxTurnOutputBytes, strconv.Atoi),
 	}
 
 	if b, ok := backend.(interface{ Dir() string }); ok {

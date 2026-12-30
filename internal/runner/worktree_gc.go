@@ -12,10 +12,10 @@ import (
 	"time"
 
 	"github.com/google/uuid"
-	"latere.ai/x/pkg/envutil"
 
 	"latere.ai/x/wallfacer/internal/constants"
 	"latere.ai/x/wallfacer/internal/logger"
+	"latere.ai/x/wallfacer/internal/pkg/envvar"
 	"latere.ai/x/wallfacer/internal/pkg/foldercopy"
 	"latere.ai/x/wallfacer/internal/pkg/folderlist"
 	"latere.ai/x/wallfacer/internal/pkg/gitbranch"
@@ -263,7 +263,7 @@ func checkCopied(ctx context.Context, task store.Task, repo string) error {
 // WALLFACER_WORKTREE_GC_INTERVAL names (such as "6h"), until ctx ends.
 func (r *Runner) StartWorktreeGC(ctx context.Context) {
 	r.deleteRemoved()
-	interval := envutil.Duration("WALLFACER_WORKTREE_GC_INTERVAL", constants.DefaultWorktreeGCInterval)
+	interval := envvar.Or("WALLFACER_WORKTREE_GC_INTERVAL", constants.DefaultWorktreeGCInterval, time.ParseDuration)
 	r.every(ctx, "worktree-gc", interval, func(ctx context.Context) {
 		r.collectAllWorktrees(ctx)
 		for _, h := range r.homes() {

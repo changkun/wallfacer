@@ -311,6 +311,7 @@ func TestEdge_StopAWaitingTask(t *testing.T) {
 // and again stop further launches until some time has passed.
 func TestEdge_LaunchFailuresOpenTheBreaker(t *testing.T) {
 	t.Setenv("WALLFACER_CONTAINER_CB_THRESHOLD", "2")
+	t.Setenv("WALLFACER_CONTAINER_CB_OPEN_SECONDS", "0") // no time to wait, so it is as if it was not set
 	b := newBench(t, []string{t.TempDir()}, nil, func(c *runner.RunnerConfig) {
 		c.Binaries = harness.Binaries{harness.Claude: filepath.Join(c.TmpDir, "gone")}
 	})
