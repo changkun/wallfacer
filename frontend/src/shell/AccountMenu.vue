@@ -193,14 +193,11 @@ function leave() {
 }
 .account-button--fold {
   position: relative;
-  justify-content: center;
-  padding: 0;
 }
 /* Beside the icon and not on it, also when that is the portrait of the person. */
 .account-button--fold > .account-news {
   top: 2px;
-  right: 2px;
-  left: auto;
+  left: 29px;
 }
 .account-button > .account-mark {
   margin-left: 0;

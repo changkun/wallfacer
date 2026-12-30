@@ -506,6 +506,8 @@ before you merge it.
 
 - **In the map and in diagrams the wheel moves the view.** With **Ctrl** or **⌘** it zooms.
 
+- **The icons of the sidebar stay where they are when you fold it.**
+
 ### Settings
 
 - **The settings of a workspace are pages of Settings**, and so are **Analytics** and **System

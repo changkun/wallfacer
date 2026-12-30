@@ -14,7 +14,7 @@ import { useShippingStore } from '../shipping/state';
 import { useBranchesStore, type Repository } from './branches';
 
 /** Folded, the sidebar has room only for what there is to do. */
-defineProps<{ folded?: boolean }>();
+const props = defineProps<{ folded?: boolean }>();
 
 const branches = useBranchesStore();
 branches.follow();
@@ -49,13 +49,15 @@ const under = (f: Repository): Operation | undefined => started.value[f.path] ??
 const isApart = (f: Repository) => !!branches.syncTask(f) || (f.has_remote && (f.behind_count > 0 || f.ahead_count > 0 || under(f) === 'sync'));
 const isBehindMain = (f: Repository) => !branches.syncTask(f) && f.has_remote && !!f.main_branch && f.branch !== f.main_branch && f.behind_main_count > 0;
 
+const shown = computed(() => (props.folded ? repositories.value.filter((f) => isApart(f) || isBehindMain(f)) : repositories.value));
+
 const nameOf = (f: Repository) => (repositories.value.length > 1 ? `${f.branch} of ${f.name}` : f.branch);
 const rebaseTitle = (f: Repository) => `Rebase ${nameOf(f)} on ${f.main_branch}, which has ${plural(f.behind_main_count, 'new commit')}`;
 </script>
 
 <template>
-  <ul v-if="repositories.length" class="branches" :class="{ 'branches--folded': folded }" aria-label="Branches">
-    <li v-for="f in repositories" :key="f.path">
+  <ul v-if="shown.length" class="branches" :class="{ 'branches--folded': folded }" aria-label="Branches">
+    <li v-for="f in shown" :key="f.path">
       <BranchMenu
         v-if="!folded"
         :folder="f.path" :branch="f.branch" :label="repositories.length > 1 ? `${f.name}: ${f.branch}` : f.branch"
@@ -109,7 +111,7 @@ const rebaseTitle = (f: Repository) => `Rebase ${nameOf(f)} on ${f.main_branch},
   font-variant-numeric: tabular-nums;
 }
 .branches--folded {
-  width: 100%;
+  width: calc(var(--rail-w-fold) - 16px);
   padding: 4px 0 0;
 }
 .branches--folded li {

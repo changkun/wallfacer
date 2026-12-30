@@ -166,6 +166,19 @@ function frameOf(el: Element | null, root: Element, known: Map<Element | null, E
   return frame;
 }
 
+// --- One thing --------------------------------------------------------------------
+
+/** Has an element go up or down to its new place when something changes what is above it. */
+export function useSlide(el: Ref<HTMLElement | null>, when: () => unknown) {
+  watch(when, async () => {
+    if (lessMotion() || unseen(el.value)) return;
+    const from = el.value!.getBoundingClientRect().top;
+    await nextTick();
+    const by = from - (el.value?.getBoundingClientRect().top ?? from);
+    if (by) el.value!.animate([{ transform: `translateY(${by}px)` }, { transform: 'none' }], COMES);
+  });
+}
+
 // --- A choice -----------------------------------------------------------------
 
 const CHOSEN = '[aria-current], [aria-selected="true"], [aria-pressed="true"], [aria-checked="true"]';

@@ -78,8 +78,11 @@ known to the console at that point, and do not count.
 **The plan has no entry.** It marks the project that it is about: that of the open spec, or the one it shows
 (`projects/here.ts`).
 
-**Folded**, the rail has the marks alone. The headings are there for a screen reader, **+** stands above the tiles,
-and a number lies over the corner of its mark, outside of the letter.
+**Folded**, the rail has the marks alone, and each of them is where it was: folding moves the edge of the
+rail and nothing in it. The heading of a group keeps its height and is a short line there, or its **+**; the
+button that folds the rail takes the place of the branch. A number lies over the corner of its mark, outside
+of the letter. Where the branches need another height than what there is to do with them, all below them goes
+to its place in one movement (`useSlide`).
 
 `nav.ts` lists the pages, and is the one source for the rail, the menu, the
 name in the bar, the title of the browser tab and the search.

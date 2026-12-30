@@ -84,7 +84,7 @@
 
   /* Chrome geometry */
   --rail-w: 220px;
-  --rail-w-fold: 56px;
+  --rail-w-fold: 54px; /* the marks are in its middle, where they are when it is open */
   --h-topbar: 52px;
   /* The bar at the foot of a phone, and what is between it and the edge: the mark of the
      system, with which one goes to another app, may lie half under it. */

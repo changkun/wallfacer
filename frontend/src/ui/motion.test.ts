@@ -2,7 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { createApp, defineComponent, h, nextTick, reactive, ref, type App } from 'vue';
 import AppDialog from './AppDialog.vue';
 import AppSegments from './AppSegments.vue';
-import { useGlide } from './motion';
+import { useGlide, useSlide } from './motion';
 
 // Two lists side by side, each 100 wide and 200 high; a row is 50 high.
 interface Move { el: HTMLElement; frames: Keyframe[]; options: KeyframeAnimationOptions; onfinish?: () => void; oncancel?: () => void; cancel: () => void }
@@ -46,6 +46,36 @@ function lists(left: string[], right: string[]) {
 const settle = async () => { await nextTick(); await nextTick(); };
 const said = () => moves.map(({ el, frames }) => `${el.textContent} ${frames[0].transform ?? `opacity ${frames[0].opacity}`}`);
 const laid = () => [...document.querySelectorAll<HTMLElement>('#root > li')];
+
+describe('something below what changes its height', () => {
+  /** Above it, one line or two; the box of a line is that of a row. */
+  function below(first: number) {
+    const above = ref(first);
+    const Page = defineComponent(() => {
+      const el = ref<HTMLElement | null>(null);
+      useSlide(el, () => above.value);
+      return () => h('ul', [...Array.from({ length: above.value }, (_, i) => h('li', { key: i })), h('li', { key: 'x', ref: el }, 'pages')]);
+    });
+    app = createApp(Page);
+    app.mount(document.body.appendChild(document.createElement('div')));
+    return above;
+  }
+
+  it('goes to its new place in one movement', async () => {
+    const above = below(2);
+    above.value = 1;
+    await settle();
+    expect(said()).toEqual(['pages translateY(50px)']);
+  });
+
+  it('is there at once for whoever wants less motion', async () => {
+    lessMotion(true);
+    const above = below(2);
+    above.value = 1;
+    await settle();
+    expect(said()).toEqual([]);
+  });
+});
 
 describe('a list whose order changes', () => {
   it('lets what stays glide from where it was', async () => {

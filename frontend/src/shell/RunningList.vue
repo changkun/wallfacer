@@ -32,19 +32,17 @@ const detail = (p: PresenceEntry) => [p.doing, p.model && modelName(config.serve
 
 <template>
   <div v-if="presence.length" class="running" :class="{ 'running--folded': folded }" role="group" aria-label="Running">
-    <div v-if="!folded" class="eyebrow running__title" aria-hidden="true">Running</div>
+    <div class="eyebrow running__title" aria-hidden="true">Running</div>
     <RouterLink
       v-for="p in presence" :key="p.id" :to="p.to" class="running__row"
       :title="[p.name, detail(p)].filter(Boolean).join('\n')" :aria-label="detail(p) ? `${p.name}. ${detail(p)}` : undefined"
     >
       <StateGlyph class="running__glyph" glyph="run" label="" />
-      <template v-if="!folded">
-        <span class="running__text">
-          <span class="running__name">{{ p.name }}</span>
-          <span v-if="p.doing" class="running__doing">{{ p.doing }}</span>
-        </span>
-        <LogoMark v-if="p.model" class="running__logo" :name="logoOf(config.server, p.model)" plain :size="14" />
-      </template>
+      <span class="running__text">
+        <span class="running__name">{{ p.name }}</span>
+        <span v-if="p.doing" class="running__doing">{{ p.doing }}</span>
+      </span>
+      <LogoMark v-if="p.model && !folded" class="running__logo" :name="logoOf(config.server, p.model)" plain :size="14" />
     </RouterLink>
   </div>
 </template>
@@ -106,8 +104,12 @@ const detail = (p: PresenceEntry) => [p.doing, p.model && modelName(config.serve
     margin-block: 0;
   }
 }
-.running--folded > .running__row {
-  justify-content: center;
-  padding: 6px 0;
+/* The words keep their lines, so that the marks stay where they are. */
+.running--folded > .running__title,
+.running--folded .running__text {
+  visibility: hidden;
+}
+.running--folded .running__text {
+  width: 0;
 }
 </style>

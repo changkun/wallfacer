@@ -53,6 +53,19 @@ const keys = (...all) => async (page) => { for (const k of all) await page.keybo
 /** How the board is shown, as the person has chosen it in this browser. */
 const shownAs = (view, on = 'board') => (page) => page.addInitScript(([key, v]) => localStorage.setItem(key, v), [`wallfacer-display:${on}`, JSON.stringify(view)]);
 const steps = (...all) => async (page) => { for (const s of all) await s(page); };
+/** Folds the rail, in which every mark stays where it was. */
+async function foldInPlace(page) {
+  const marks = () => page.locator('.app-rail :is(.mark-tile, .nav-ico > svg, .running__glyph, .account-mark, .account-person)').evaluateAll((all) => all.map((el) => {
+    const { x, y, width } = el.getBoundingClientRect();
+    return { name: el.closest('a, button').textContent.trim(), at: `${Math.round(x + width / 2)}, ${Math.round(y)}` };
+  }));
+  const before = await marks();
+  await press('Collapse navigation')(page);
+  await button(page, 'Expand navigation').waitFor();
+  const now = await marks();
+  const moved = before.findIndex(({ at }, i) => at !== now[i]?.at);
+  if (moved >= 0) throw new Error(`folding the rail moves ${before[moved].name} from ${before[moved].at} to ${now[moved]?.at}`);
+}
 /** Presses a tool of the bar, which a tight bar has in its menu under the same name or another. */
 const tool = (name, inMenu = name) => async (page) => {
   if (page.viewportSize().width > 600) return press(name)(page);
@@ -1082,7 +1095,7 @@ export const SCENES = {
   'project-menu': { at: '/schedule', before: inProjects(), open: rowMenu('Website'), wide: true },
   'projects-page': { at: '/projects', before: inProjects(), narrow: true },
   'projects-closed': { at: '/projects?closed=1', before: inProjects() },
-  'projects-folded': { at: '/schedule', before: inProjects(), open: press('Collapse navigation'), wide: true },
+  'projects-folded': { at: '/schedule', before: inProjects(), open: foldInPlace, wide: true },
   'projects-plan': { at: '/plan?spec=specs/reports/csv-export.md', before: inProjects(), wide: true },
   'project-new-task': { at: '/board', before: inProjects(WEB), open: keys('n') },
   'project-of-task': { at: task(TASK.csv), before: inProjects() },
@@ -1156,7 +1169,7 @@ export const SCENES = {
     at: '/board', before: answers('**/api/workspaces', { workspaces: [], started_in: null }),
   },
   account: { at: '/board', open: press(/^Settings and docs/), wide: true },
-  folded: { at: '/board', open: press('Collapse navigation'), wide: true },
+  folded: { at: '/board', open: foldInPlace, wide: true },
   navigation: { at: '/board', open: press('More'), narrow: true },
   // The bar at the foot gives way to the terminal, and the sheet has its pages then.
   'navigation-alone': { at: '/board', open: steps(tool('Terminal'), press('Navigation')), settle: 800, foreign: '.xterm', narrow: true },

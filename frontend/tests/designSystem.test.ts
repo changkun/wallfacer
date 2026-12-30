@@ -383,7 +383,7 @@ describe('what a component may set by itself', () => {
 
   it('the number at a page of the folded sidebar ends with its entry, however long it is', () => {
     const number = blocksOf(read('src/styles/rail.css')).find((r) => r.on === '.app-rail--fold .page-sign--count')?.does;
-    expect(number).toMatch(/right: -5px;[^;]*left: auto;/);
+    expect(number).toMatch(/left: 43px;\s*translate: -100%;/);
     const room = blocksOf(read('src/styles/rail.css')).find((r) => r.on === '.app-rail--fold .rail-nav')?.does;
     expect(room, 'the pages do not scroll sideways for it').toMatch(/padding-inline: 6px;/);
   });

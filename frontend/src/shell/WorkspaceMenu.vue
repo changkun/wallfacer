@@ -41,7 +41,7 @@ const shared = computed(() => !!workspaces.workspaces.find((w) => w.id === works
 
 <template>
   <button
-    ref="button" type="button" class="workspace-button" :class="{ 'workspace-button--fold': collapsed }"
+    ref="button" type="button" class="workspace-button"
     :title="name" :aria-label="workspaces.activeName ? `Workspace: ${name}` : name"
     aria-haspopup="dialog" :aria-expanded="open" @click="open = !open"
   >
@@ -82,10 +82,6 @@ const shared = computed(() => !!workspaces.workspaces.find((w) => w.id === works
 }
 .workspace-button > svg {
   color: var(--ink-3);
-}
-.workspace-button--fold {
-  justify-content: center;
-  padding: 0;
 }
 .workspace-name {
   min-width: 0;

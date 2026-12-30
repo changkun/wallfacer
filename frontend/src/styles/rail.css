@@ -16,12 +16,20 @@
   background: var(--ground);
   color: var(--ink);
   flex: none;
+  overflow-x: clip;
   transition: width var(--dur-in) var(--ease-fluid);
 }
 .app-rail--fold {
   width: var(--rail-w-fold);
-  padding-left: 8px;
-  padding-right: 8px;
+}
+/* Folded and unfolded, only the edge of the rail moves: every mark has one place for both, and
+   the words are laid out at once and lie behind the edge until it has passed them. */
+.app-rail:not(.app-rail--fold) > * {
+  min-width: calc(var(--rail-w) - 16px);
+}
+.app-rail--fold .rail-fold-btn,
+.app-rail--fold .rail-title > button {
+  animation: fade var(--dur-in) var(--ease-fluid);
 }
 
 /* head: the workspace and the button that folds the rail, the branches below */
@@ -37,8 +45,11 @@
 }
 .app-rail--fold .rail-head {
   grid-template-columns: 1fr;
-  justify-items: center;
-  gap: 4px;
+}
+/* In the place of the branch, and as high as its line. */
+.app-rail--fold .rail-fold-btn {
+  width: calc(var(--rail-w-fold) - 16px);
+  height: 26px;
 }
 .app-rail--fold .nav-label,
 .app-rail--fold .nav-key {
@@ -112,10 +123,6 @@
   font-size: var(--fs-sm);
   color: var(--ink-3);
 }
-.app-rail--fold .nav-btn {
-  justify-content: center;
-  padding: 0;
-}
 /* The name of a group stands on the line of the marks, and what adds to it above the numbers. */
 .rail-title {
   display: flex;
@@ -128,11 +135,17 @@
 .rail-title > h2 {
   margin: 0;
 }
+/* Folded, a short line stands for the name, unless there is something to press. */
 .app-rail--fold .rail-title {
-  justify-content: center;
-  min-height: 0;
-  margin: 0;
-  padding: 0;
+  justify-content: flex-start;
+  padding: 0 0 0 7px;
+}
+.app-rail--fold .rail-title:not(:has(button))::before {
+  content: "";
+  width: 18px;
+  height: 1px;
+  margin-left: 3px;
+  background: var(--rule-2);
 }
 .app-rail--fold .rail-title > h2 {
   position: absolute;
@@ -145,7 +158,7 @@
 .app-rail--fold .page-sign {
   position: absolute;
   top: 1px;
-  left: calc(50% + 4px);
+  left: 23px;
 }
 /* It leaves the letter of a tile to be read, and stands out of the entry for that. The pages have
    as much room at both sides, because they would scroll sideways otherwise. */
@@ -155,13 +168,12 @@
 }
 .app-rail--fold .page-sign--count {
   top: -1px;
-  right: -5px; /* a number grows to the left */
-  left: auto;
+  left: 43px;
+  translate: -100%; /* a number grows to the left */
 }
 .app-rail--fold .page-sign--runs {
   top: 0;
-  right: -2px;
-  left: auto;
+  left: 24px;
   margin: 0;
   border-radius: 50%;
   background: var(--ground);

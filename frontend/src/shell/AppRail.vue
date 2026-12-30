@@ -2,13 +2,13 @@
 // The rail: the workspace with its branches, the search, what is about the workspace, its
 // projects, the work of all of them, what runs, and the menu with Settings, Docs and the account.
 // A phone has the bar at its foot instead.
-import { computed } from 'vue';
+import { computed, ref } from 'vue';
 import { useRoute } from 'vue-router';
 import AddProject from '../projects/AddProject.vue';
 import ProjectList from '../projects/ProjectList.vue';
 import { useProjectsStore } from '../projects/projects';
 import AppIcon from '../ui/AppIcon.vue';
-import { vMarker } from '../ui/motion';
+import { useSlide, vMarker } from '../ui/motion';
 import { hint } from '../ui/shortcuts';
 import { useOpenWorkspaceStore } from '../stores/openWorkspace';
 import { usePrefsStore } from '../stores/prefs';
@@ -23,7 +23,7 @@ import { useLibrary } from './library';
 import { FIRST_PAGES, WORK_PAGES, pageOf } from './nav';
 import { usePageSigns } from './pageSigns';
 
-defineProps<{ collapsed: boolean; /** None is open: the product stands in its place, and there are no pages. */ noWorkspace?: boolean }>();
+const props = defineProps<{ collapsed: boolean; /** None is open: the product stands in its place, and there are no pages. */ noWorkspace?: boolean }>();
 const emit = defineEmits<{ toggle: [] }>();
 
 const route = useRoute();
@@ -35,6 +35,10 @@ const page = computed(() => pageOf(route)?.id);
 const signs = usePageSigns();
 const library = useLibrary();
 const projects = useProjectsStore();
+
+// The head has the branches or what there is to do with them, which can be of another height.
+const pages = ref<HTMLElement | null>(null);
+useSlide(pages, () => props.collapsed);
 </script>
 
 <template>
@@ -52,7 +56,7 @@ const projects = useProjectsStore();
       <WorkspaceBranches v-if="workspace.id" :folded="collapsed" />
     </div>
 
-    <nav v-if="!noWorkspace" v-marker="route.fullPath" class="rail-nav" aria-label="Pages">
+    <nav v-if="!noWorkspace" ref="pages" v-marker="route.fullPath" class="rail-nav" aria-label="Pages">
       <div class="rail-group">
         <button
           type="button" class="nav-btn" :title="`Search and run commands (${hint('palette')})`"
