@@ -102,7 +102,11 @@ export const STORIES = {
     await button(sure, /^Release v/).click();
     await pass(3);
     await settle();
+    const version = page.locator('.release').first();
+    await seen(version.getByRole('img', { name: '0 of 1 workflow finished' }), 'the work of GitHub on the release');
     await shoot('4-released');
+    await until(version.getByRole('img', { name: 'release passed' }), pass, 65, 'the end of that work');
+    await shoot('5-out');
   },
 
   /** No story: a task of one's own, a turn that is ended, a task that has failed, and something that the demo does not do. */
