@@ -14,7 +14,6 @@ import (
 	"latere.ai/x/pkg/envutil"
 	"latere.ai/x/pkg/metrics"
 	"latere.ai/x/pkg/pubsub"
-	"latere.ai/x/pkg/syncmap"
 	"latere.ai/x/pkg/trackedwg"
 
 	"latere.ai/x/wallfacer/internal/agents"
@@ -98,25 +97,25 @@ type Runner struct {
 	worktreesDir     string
 	tmpDir           string
 	workspaceManager *workspace.Manager
-	host             Host                             // nil when work can have no pull request
-	rules            *rules.Book                      // nil when no rules can hold here
-	hookFiles        *hookfile.Book                   // see RunnerConfig.HookFiles
-	binaries         harness.Binaries                 // see RunnerConfig.Binaries
-	promptsMgr       *prompts.Manager                 // prompt template manager
-	copies           keylock.Locks[uuid.UUID]         // for the working copies of each task
-	making           keylock.Locks[uuid.UUID]         // for the hooks that make the copies of each task ready
-	uses             uses                             // of their files, outside of a run
-	line             line                             // the accepted work and its turn to land
-	syncs            syncs                            // the repositories that are being synced
-	changed          changedFiles                     // what the tasks have changed
-	working          workingAgents                    // the agents that work on a task right now
-	hooking          hooking                          // the hooks that run right now
-	after            afterwards                       // the turns of those that come after a landing or a release
-	oversightMu      syncmap.Map[string, *sync.Mutex] // per-task mutex for serializing oversight generation
-	launchCB         *circuitbreaker.Breaker          // circuit breaker for launches of task agents
-	backend          executor.Backend                 // starts the agents
-	maxAgents        int                              // how many of them run at once; the backend makes the others wait
-	silence          time.Duration                    // see RunnerConfig.Silence
+	host             Host                     // nil when work can have no pull request
+	rules            *rules.Book              // nil when no rules can hold here
+	hookFiles        *hookfile.Book           // see RunnerConfig.HookFiles
+	binaries         harness.Binaries         // see RunnerConfig.Binaries
+	promptsMgr       *prompts.Manager         // prompt template manager
+	copies           keylock.Locks[uuid.UUID] // for the working copies of each task
+	making           keylock.Locks[uuid.UUID] // for the hooks that make the copies of each task ready
+	uses             uses                     // of their files, outside of a run
+	line             line                     // the accepted work and its turn to land
+	syncs            syncs                    // the repositories that are being synced
+	changed          changedFiles             // what the tasks have changed
+	working          workingAgents            // the agents that work on a task right now
+	hooking          hooking                  // the hooks that run right now
+	after            afterwards               // the turns of those that come after a landing or a release
+	summaries        keylock.Locks[uuid.UUID] // for the summary of each task
+	launchCB         *circuitbreaker.Breaker  // circuit breaker for launches of task agents
+	backend          executor.Backend         // starts the agents
+	maxAgents        int                      // how many of them run at once; the backend makes the others wait
+	silence          time.Duration            // see RunnerConfig.Silence
 	previews         *preview.Previews
 	atWork           *atwork.Agents
 	backgroundWg     trackedwg.WaitGroup // tracks fire-and-forget background goroutines
@@ -431,13 +430,6 @@ func (r *Runner) MaxAgents() int { return r.maxAgents }
 // SandboxBackend returns the backend that starts the agents.
 func (r *Runner) SandboxBackend() executor.Backend {
 	return r.backend
-}
-
-// oversightLock returns the per-task mutex for serializing oversight generation.
-// The mutex is created on first access and stored in oversightMu.
-func (r *Runner) oversightLock(taskID uuid.UUID) *sync.Mutex {
-	mu, _ := r.oversightMu.LoadOrStore(taskID.String(), &sync.Mutex{})
-	return mu
 }
 
 // StopAgents asks the agents that work on the task to end. It does nothing

@@ -84,9 +84,7 @@ func (r *Runner) describe(s *store.Store, id uuid.UUID) bool {
 
 // summarizeOnce is GenerateOversight for a task whose own summary may have come meanwhile.
 func (r *Runner) summarizeOnce(s *store.Store, id uuid.UUID) error {
-	mu := r.oversightLock(id)
-	mu.Lock()
-	defer mu.Unlock()
+	defer r.summaries.Lock(id)()
 	if o, err := s.GetOversight(id); err != nil || o.Status == store.OversightStatusReady {
 		return err
 	}

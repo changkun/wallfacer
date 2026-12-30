@@ -26,9 +26,7 @@ import (
 // into phases. One summary of a task is made at a time, and none where the last one tells of
 // every turn, as after a review.
 func (r *Runner) GenerateOversight(taskID uuid.UUID) {
-	mu := r.oversightLock(taskID)
-	mu.Lock()
-	defer mu.Unlock()
+	defer r.summaries.Lock(taskID)()
 	_ = r.summarize(taskID) // it stands in the summary
 }
 
@@ -36,8 +34,8 @@ func (r *Runner) GenerateOversight(taskID uuid.UUID) {
 var errNothingDone = errors.New("no agent activity found")
 
 // summarize makes the summary of the turns. While it is being made the task says so, and an
-// attempt that failed says why, which is also returned. The caller holds the task's oversight
-// lock.
+// attempt that failed says why, which is also returned. The caller holds the lock of the
+// task's summary.
 func (r *Runner) summarize(taskID uuid.UUID) error {
 	t := r.record(taskID)
 	save := func(o store.TaskOversight) { t.check("a summary", t.store.SaveOversight(taskID, o)) }
