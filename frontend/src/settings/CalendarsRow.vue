@@ -13,6 +13,7 @@ import { useResource } from '../ui/resource';
 import CalendarAccount from './CalendarAccount.vue';
 import CalendarAddress from './CalendarAddress.vue';
 import CalendarGoogleApp from './CalendarGoogleApp.vue';
+import { calendarName } from './calendarName';
 import CalendarPermission from './CalendarPermission.vue';
 
 const open = defineModel<boolean>('open', { default: false });
@@ -35,7 +36,7 @@ const state = computed(() => {
 });
 const note = computed(() => {
   const accounts = settings.data.value?.accounts ?? [];
-  return accounts.length > 1 ? tn(accounts.length, '{0} account', '{0} accounts') : accounts[0]?.name;
+  return accounts.length > 1 ? tn(accounts.length, '{0} account', '{0} accounts') : accounts[0] && calendarName(accounts[0]);
 });
 
 /** What the person is asked for: a new account of a kind, or one that is there once more. */

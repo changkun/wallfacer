@@ -16,9 +16,9 @@ export const agents = {
   '{0} files could not be loaded.': '无法加载 {0} 个文件。',
 
   // What a workflow does with a task, in one sentence of clauses
-  '{0} does the task': '由 {0} 完成任务',
+  '{0} does the task': '由“{0}”完成任务',
   '{0} gives parts of the task to {1}': '{0} 把任务的各部分交给 {1}',
-  '{0} can split the task among several agents': '{0} 可以把任务拆分给多个 agent',
+  '{0} can split the task among several agents': '“{0}”可以把任务拆分给多个 agent',
   '{0} hand the work to each other': '{0} 互相交接工作',
   '{0} work at the same time': '{0} 同时工作',
   '{0} start': '先由 {0} 工作',
@@ -120,7 +120,7 @@ export const agents = {
   Working: '进行中',
   'Checks the work': '检查工作',
   'at most {0} times': '最多 {0} 次',
-  'Back to {1}, at most {0} times': '退回给 {1}，最多 {0} 次',
+  'Back to {1}, at most {0} times': '退回给“{1}”，最多 {0} 次',
   'AGENTS.md or CLAUDE.md in your folders': '文件夹中的 AGENTS.md 或 CLAUDE.md',
   'The task is always included': '总是包含任务本身',
   Parallel: '并行',
