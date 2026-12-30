@@ -5,7 +5,6 @@ export const shell = {
   'Not signed in': '未登录',
   '{0} is available': '{0} 可以更新',
   Personal: '个人',
-  'You were not signed out.': '未能退出登录。',
   'Opening the workspace…': '正在打开工作区…',
   Navigation: '导航',
   'Search and run commands': '搜索和运行命令',

@@ -3,6 +3,7 @@
 // person, so the page says when not to go on.
 import { computed, ref } from 'vue';
 import { useRoute, useRouter } from 'vue-router';
+import { t } from '../i18n';
 import AppSelect from '../ui/AppSelect.vue';
 import LoadState from '../ui/LoadState.vue';
 import { useAction } from '../ui/action';
@@ -28,7 +29,7 @@ const connected = ref(false);
 const connecting = useAction(async () => {
   await profile.ask('POST /api/connect/{code}', { code: code.value, body: { organization: organization.value } });
   connected.value = true;
-}, { failed: 'The computer was not connected.' });
+}, { failed: t('The computer was not connected.') });
 
 function look() {
   if (typed.value.trim()) void router.replace({ query: { code: typed.value.trim() } });
@@ -36,16 +37,16 @@ function look() {
 </script>
 
 <template>
-  <NarrowPage v-if="connected" :title="`${computer.data.value?.name} is connected`">
+  <NarrowPage v-if="connected" :title="t('{0} is connected', computer.data.value?.name)">
     <p>You can close this page.</p>
   </NarrowPage>
   <NarrowPage v-else-if="!code" title="Connect computer">
     <form class="connect-form" @submit.prevent="look">
       <label class="connect-form">
-        <span>Code</span>
+        <span>{{ t('Code', { as: 'to enter' }) }}</span>
         <input v-model="typed" class="field" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="BCDF-GHJK">
       </label>
-      <button type="submit" class="btn lg" :disabled="!typed.trim()">Next</button>
+      <button type="submit" class="btn lg" :disabled="!typed.trim()">{{ t('Next', { as: 'step' }) }}</button>
     </form>
   </NarrowPage>
   <NarrowPage v-else title="Connect computer">
@@ -53,7 +54,7 @@ function look() {
       <template v-if="value">
         <dl class="connect-facts">
           <dt>Computer</dt><dd>{{ value.name }}</dd>
-          <dt>Code</dt><dd><samp class="connect-code">{{ code }}</samp></dd>
+          <dt>{{ t('Code', { as: 'to enter' }) }}</dt><dd><samp class="connect-code">{{ code }}</samp></dd>
           <dt>Organization</dt>
           <dd>
             <AppSelect v-if="organizations.length > 1" v-model="organization" :options="organizations" aria-label="Organization" block />

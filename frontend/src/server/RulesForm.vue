@@ -3,6 +3,7 @@
 // chosen in it. The repositories come first, since no rule holds without them.
 import type { TeamRules } from '../api/types';
 import type { ModelAccount, RuleAlone, RuleLand, RuleName, RuleReview } from '../api/types.gen';
+import { t } from '../i18n';
 import { ACCOUNT } from '../lib/labels';
 import AppSelect from '../ui/AppSelect.vue';
 import AppSwitch from '../ui/AppSwitch.vue';
@@ -16,18 +17,18 @@ const change = (part: Partial<TeamRules>) => emit('change', { ...props.rules, ..
 
 /** '' is a rule that says nothing. */
 const choices = <T extends string>(names: Record<T, string>, needs: Partial<Record<T, string>> = {}, hints: Partial<Record<T, string>> = {}) => [
-  { value: '' as T | '', label: 'No rule' },
+  { value: '' as T | '', label: t('No rule') },
   ...(Object.keys(names) as T[]).map((value) => ({ value: value as T | '', label: names[value], disabled: !!needs[value], hint: needs[value] || hints[value] })),
 ];
-const LANDS: Record<RuleLand, string> = { pull: 'Pull request', pull_merged: 'By person', push: 'Push' };
-const LOOKS: Record<RuleReview, string> = { agent: 'Agent', person: 'Person' };
-const MAY: Record<RuleAlone, string> = { nothing: 'Off', start: 'Start' };
+const LANDS: Record<RuleLand, string> = { pull: t('Pull request'), pull_merged: t('By person'), push: t('Push') };
+const LOOKS: Record<RuleReview, string> = { agent: t('Agent'), person: t('Person') };
+const MAY: Record<RuleAlone, string> = { nothing: t('Off'), start: t('Start', { as: 'rule' }) };
 // Another person sees the change at the host, where there is one to see only with a pull request.
-const lands = () => choices<RuleLand>(LANDS, { push: props.rules.review === 'person' ? 'Another person can only review pull requests' : '' }, { pull_merged: 'In a pull request' });
-const looks = () => choices<RuleReview>(LOOKS, { person: props.rules.land === 'push' ? 'Requires a pull request' : '' });
+const lands = () => choices<RuleLand>(LANDS, { push: props.rules.review === 'person' ? t('Another person can only review pull requests') : '' }, { pull_merged: t('In a pull request') });
+const looks = () => choices<RuleReview>(LOOKS, { person: props.rules.land === 'push' ? t('Requires a pull request') : '' });
 const may = choices<RuleAlone>(MAY);
-const RELEASERS = choices({ owners: 'Owners' });
-const ALONE: Record<RuleAlone, string> = { nothing: 'Includes schedules and routines.', start: 'People merge.' };
+const RELEASERS = choices({ owners: t('Owners') });
+const ALONE: Record<RuleAlone, string> = { nothing: t('Includes schedules and routines.'), start: t('People merge.') };
 
 const ACCOUNTS = Object.keys(ACCOUNT) as ModelAccount[];
 const toggle = (account: ModelAccount) => change({ accounts: ACCOUNTS.filter((a) => props.rules.accounts.includes(a) !== (a === account)) });
@@ -52,7 +53,7 @@ const excuse = (rule: RuleName, says: unknown) => (says ? {
     <RuleRow title="Merge" v-bind="excuse('land', rules.review !== 'person' && rules.land)">
       <AppSelect :model-value="rules.land ?? ''" :options="lands()" aria-label="Merge" @update:model-value="change({ land: $event || undefined })" />
     </RuleRow>
-    <RuleRow title="Review" v-bind="excuse('review', rules.review === 'agent')" :help="rules.review === 'person' ? 'Approval is on the pull request.' : undefined">
+    <RuleRow title="Review" v-bind="excuse('review', rules.review === 'agent')" :help="rules.review === 'person' ? t('Approval is on the pull request.') : undefined">
       <AppSelect :model-value="rules.review ?? ''" :options="looks()" aria-label="Review" @update:model-value="change({ review: $event || undefined })" />
     </RuleRow>
     <LinesField
@@ -79,7 +80,7 @@ const excuse = (rule: RuleName, says: unknown) => (says ? {
     </RuleRow>
     <RuleRow
       title="Track spending"
-      :help="rules.spending_hidden ? 'Past data is deleted.' : 'Owners see the monthly cost of each member.'"
+      :help="rules.spending_hidden ? t('Past data is deleted.') : t('Owners see the monthly cost of each member.')"
     >
       <AppSwitch :on="!rules.spending_hidden" label="Track spending" hide-label @change="change({ spending_hidden: !$event })" />
     </RuleRow>

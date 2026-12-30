@@ -3,6 +3,7 @@
 // members show of their own ones.
 import { computed } from 'vue';
 import { useRoute, useRouter } from 'vue-router';
+import { t } from '../i18n';
 import AppSelect from '../ui/AppSelect.vue';
 import { keepFresh } from '../ui/keepFresh';
 import LoadState from '../ui/LoadState.vue';
@@ -30,8 +31,8 @@ const named = computed(() => route.query.board ?? (route.query.task ? SHOWN : un
 // One that is open stays, also when the last computer goes away that shows something.
 const offersShown = computed(() => named.value === SHOWN || !!shown.data.value?.workspaces.length);
 const choices = computed(() => [
-  ...[...boards.data.value ?? []].sort((a, b) => a.name.localeCompare(b.name)).map((b) => ({ value: b.id, label: b.name, hint: b.repositories.map(shortRepository).join(', ') })),
-  ...(offersShown.value ? [{ value: SHOWN, label: 'Member boards', hint: 'Read only' }] : []),
+  ...[...boards.data.value ?? []].sort((a, b) => a.name.localeCompare(b.name)).map((b) => ({ value: b.id, label: b.name, hint: b.repositories.map(shortRepository).join(t(', ')) })),
+  ...(offersShown.value ? [{ value: SHOWN, label: t('Member boards'), hint: t('Read only') }] : []),
 ]);
 const chosen = computed(() => (choices.value.find((c) => c.value === named.value) ?? choices.value[0])?.value ?? '');
 const choose = (board: string) => router.replace({ query: { board } });

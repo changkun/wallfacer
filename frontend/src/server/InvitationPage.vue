@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { useRoute, useRouter } from 'vue-router';
+import { t } from '../i18n';
 import LoadState from '../ui/LoadState.vue';
 import { useAction } from '../ui/action';
 import { useResource } from '../ui/resource';
@@ -16,7 +17,7 @@ const joining = useAction(async () => {
   const { organization } = await profile.ask('POST /api/invitations/{secret}', { secret });
   await profile.loaded.reload();
   await router.replace(`/o/${organization}`);
-}, { failed: 'You could not join.' });
+}, { failed: t('You could not join.') });
 </script>
 
 <template>
@@ -24,7 +25,7 @@ const joining = useAction(async () => {
     <LoadState v-slot="{ value }" :of="invitation" :lines="2" failed="The invitation could not be opened.">
       <p>
         {{ value.by }} invited you to <strong>{{ value.organization }}</strong>.
-        Members can see your {{ profile.me?.email ? 'name and your email address' : 'name' }}.
+        {{ profile.me?.email ? t('Members can see your name and your email address.') : t('Members can see your name.') }}
       </p>
       <button type="button" class="btn lg" :disabled="joining.busy()" @click="joining.run()">Join as {{ profile.me?.name }}</button>
     </LoadState>

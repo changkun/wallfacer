@@ -47,3 +47,7 @@ v1.0.0
 https://…
 acme
 ./scripts/errors.sh
+BCDF-GHJK
+github.com/acme/*\ngithub.com/acme-labs/tool
+github.com/acme/playground
+Wallfacer {0}

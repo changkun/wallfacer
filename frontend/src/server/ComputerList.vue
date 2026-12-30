@@ -1,6 +1,7 @@
 <script setup lang="ts">
 // The computers that act for a person on this server.
 import type { Computer } from '../api/types';
+import { t } from '../i18n';
 import { ago, dateTime } from '../lib/format';
 import { useNow } from '../lib/useNow';
 import SettingsCard from '../ui/SettingsCard.vue';
@@ -19,11 +20,11 @@ const address = window.location.origin;
 const removing = useAction(async (c: Computer) => {
   await profile.ask('DELETE /api/me/computers/{id}', { id: c.id });
   await computers.reload();
-}, { failed: 'The computer was not disconnected.', key: (c) => c.id });
+}, { failed: t('The computer was not disconnected.'), key: (c) => c.id });
 
 async function remove(c: Computer) {
   const sure = await dialog.confirm({
-    title: `Disconnect ${c.name}?`, message: 'Wallfacer keeps running there, without this organization.', confirmLabel: 'Disconnect', danger: true,
+    title: t('Disconnect {0}?', c.name), message: t('Wallfacer keeps running there, without this organization.'), confirmLabel: t('Disconnect'), danger: true,
   });
   if (sure) await removing.run(c);
 }

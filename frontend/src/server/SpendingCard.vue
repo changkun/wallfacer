@@ -3,6 +3,7 @@
 // for an owner, and a member's own for the member, who reads here that the owners see it too.
 import { computed, ref } from 'vue';
 import type { Spending } from '../api/types.gen';
+import { t } from '../i18n';
 import { cost, monthName, tokens } from '../lib/format';
 import AppSelect from '../ui/AppSelect.vue';
 import LoadState from '../ui/LoadState.vue';
@@ -32,8 +33,10 @@ const all = computed(() => spent.value.reduce<Spending>((sum, { of }) => ({
 }), { month: '', usd: 0, tokens: 0, unpriced: 0 }));
 
 /** An agent that says no cost has not worked for nothing. */
-const amount = (s: Spending) => (s.usd ? cost(s.usd) : 'Cost not reported');
-const used = (s: Spending) => `${tokens(s.tokens)} tokens${s.usd && s.unpriced ? `, ${tokens(s.unpriced)} without a cost` : ''}`;
+const amount = (s: Spending) => (s.usd ? cost(s.usd) : t('Cost not reported'));
+const used = (s: Spending) => (s.usd && s.unpriced
+  ? t('{0} tokens, {1} without a cost', tokens(s.tokens), tokens(s.unpriced))
+  : t('{0} tokens', tokens(s.tokens)));
 </script>
 
 <template>

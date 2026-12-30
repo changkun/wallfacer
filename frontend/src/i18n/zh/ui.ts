@@ -79,4 +79,5 @@ export const ui = {
   Submit: '提交',
   Indent: '缩进',
   'Arrow keys': '方向键',
+  Code: '代码',
 };

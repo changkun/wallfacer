@@ -2,6 +2,7 @@
 // The menu of the person: their organizations, their account and the way out.
 import { computed } from 'vue';
 import { useRoute, useRouter } from 'vue-router';
+import { t } from '../i18n';
 import AppIcon from '../ui/AppIcon.vue';
 import AppMenu, { type MenuItem } from '../ui/AppMenu.vue';
 import PersonMark from '../ui/PersonMark.vue';
@@ -21,18 +22,18 @@ const here = computed(() => places.value.find((o) => o.slug === route.params.org
 const SLUG = 'o:';
 const items = computed<MenuItem[]>(() => [
   ...places.value.map((o) => ({ id: SLUG + o.slug, label: o.name, checked: o.slug === here.value?.slug })),
-  { id: 'new', label: 'New organization…', icon: 'add' },
-  { id: 'account', label: 'Account', hint: profile.me?.name, icon: 'user', separated: true },
-  { id: 'leave', label: 'Sign out', icon: 'sign-out' },
+  { id: 'new', label: t('New organization…'), icon: 'add' },
+  { id: 'account', label: t('Account'), hint: profile.me?.name, icon: 'user', separated: true },
+  { id: 'leave', label: t('Sign out'), icon: 'sign-out' },
 ]);
 
 const opening = useAction(async (organization: string) => {
   await profile.ask('PUT /api/me/organization', { body: { organization } });
   await router.push(`/o/${organization}`);
   await profile.loaded.reload();
-}, { failed: 'The organization was not opened.' });
+}, { failed: t('The organization was not opened.') });
 const newOrganization = useNewOrganization();
-const leaving = useAction(() => profile.signOut(), { failed: 'You were not signed out.' });
+const leaving = useAction(() => profile.signOut(), { failed: t('You were not signed out.') });
 
 function select(id: string) {
   if (id === 'new') void newOrganization();

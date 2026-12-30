@@ -7,6 +7,7 @@ import BoardColumn from '../board/BoardColumn.vue';
 import BoardFrame from '../board/BoardFrame.vue';
 import { COLUMN_OF, COLUMNS, statusHead, type ColumnId } from '../board/columns';
 import { useFolding } from '../board/folding';
+import { t } from '../i18n';
 import { instant } from '../lib/format';
 import AppSelect from '../ui/AppSelect.vue';
 import { barIsTight } from '../ui/bar';
@@ -31,11 +32,11 @@ const EVERY = '';
 const askedPerson = ref(EVERY);
 const askedWorkspace = ref(EVERY);
 const personChoices = computed(() => [
-  { value: EVERY, label: 'Everyone' },
-  ...people.value.map((p) => ({ value: p.id, label: p.name, hint: p.connected ? undefined : 'Not connected' })),
+  { value: EVERY, label: t('Everyone') },
+  ...people.value.map((p) => ({ value: p.id, label: p.name, hint: p.connected ? undefined : t('Not connected') })),
 ]);
 const workspaceChoices = computed(() => [
-  { value: EVERY, label: 'All workspaces' },
+  { value: EVERY, label: t('All workspaces') },
   ...workspaces.value.filter((w) => !person.value || w.person === person.value)
     .map((w) => ({ value: w.id, label: w.name, hint: person.value ? undefined : persons.value.get(w.person)!.name })),
 ]);
@@ -61,7 +62,7 @@ const byState = computed(() => {
   });
 });
 const { onPhone, columns, turn } = useFolding('wallfacer-members-folded', () => byState.value);
-const nobody = computed(() => (!onPhone.value ? '' : person.value || workspace.value ? 'No matching tasks' : 'No tasks yet'));
+const nobody = computed(() => (!onPhone.value ? '' : person.value || workspace.value ? t('No matching tasks') : t('No tasks yet')));
 const order = computed(() => columns.value.map((c) => c.shown.map((s) => s.task.id).join()).join('|'));
 // The open task is in the address, which can be sent to somebody.
 const openId = computed(() => (typeof route.query.task === 'string' ? route.query.task : ''));
@@ -74,7 +75,7 @@ const away = computed(() => {
   const names = people.value.filter((p) => !p.connected).map((p) => p.name);
   const more = names.length - NAMED;
   // One more would take the place of its name.
-  return more > 1 ? `${names.slice(0, NAMED).join(', ')} and ${more} others` : names.join(', ');
+  return more > 1 ? t('{0} and {1} others', names.slice(0, NAMED).join(t(', ')), more) : names.join(t(', '));
 });
 </script>
 

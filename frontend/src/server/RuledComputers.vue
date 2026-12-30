@@ -1,6 +1,7 @@
 <script setup lang="ts">
 // Which computers have the rules as they are. A rule holds where the computer knows it.
 import type { OrganizationRules } from '../api/types';
+import { t } from '../i18n';
 import { ago, dateTime } from '../lib/format';
 import { useNow } from '../lib/useNow';
 import SettingsCard from '../ui/SettingsCard.vue';
@@ -9,7 +10,7 @@ type Computer = OrganizationRules['computers'][number];
 defineProps<{ computers: Computer[]; /** They are those of everybody, and not only one's own. */ all: boolean }>();
 const now = useNow();
 
-const stateOf = (c: Computer) => (c.current ? 'Up to date' : c.version ? 'Outdated rules' : 'No rules');
+const stateOf = (c: Computer) => (c.current ? t('Up to date') : c.version ? t('Outdated rules') : t('No rules'));
 </script>
 
 <template>

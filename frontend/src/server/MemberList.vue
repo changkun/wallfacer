@@ -2,6 +2,7 @@
 // The people of an organization. An owner manages them, and everybody can leave.
 import { useRouter } from 'vue-router';
 import type { OrganizationMember, Role } from '../api/types';
+import { t } from '../i18n';
 import { labelOf, ROLE } from '../lib/labels';
 import SettingsCard from '../ui/SettingsCard.vue';
 import AppMenu, { type MenuItem } from '../ui/AppMenu.vue';
@@ -25,7 +26,7 @@ const changing = useAction(async (m: OrganizationMember, role: Role) => {
   await profile.ask('PATCH /api/o/{org}/members/{person}', { org: props.org, person: m.id, body: { role } });
   // Whoever gives their own role up sees another page.
   await Promise.all([members.reload(), isMe(m) ? profile.loaded.reload() : undefined]);
-}, { failed: 'The role was not changed.', key: (m) => m.id });
+}, { failed: t('The role was not changed.'), key: (m) => m.id });
 
 const removing = useAction(async (m: OrganizationMember) => {
   await profile.ask('DELETE /api/o/{org}/members/{person}', { org: props.org, person: m.id });
@@ -33,21 +34,21 @@ const removing = useAction(async (m: OrganizationMember) => {
   // The first page leads to the organization that is open, which this was.
   await profile.loaded.reload();
   await router.push('/');
-}, { failed: 'The member was not removed.', key: (m) => m.id });
+}, { failed: t('The member was not removed.'), key: (m) => m.id });
 
 type Command = 'owner' | 'member' | 'remove';
 function commands(m: OrganizationMember): MenuItem<Command>[] {
   const role: MenuItem<Command> = m.role === 'owner'
-    ? { id: 'member', label: 'Make member' }
-    : { id: 'owner', label: 'Make owner' };
-  return [...(props.owner ? [role] : []), { id: 'remove', label: isMe(m) ? 'Leave…' : 'Remove…', danger: true }];
+    ? { id: 'member', label: t('Make member') }
+    : { id: 'owner', label: t('Make owner') };
+  return [...(props.owner ? [role] : []), { id: 'remove', label: isMe(m) ? t('Leave…') : t('Remove…'), danger: true }];
 }
 
 async function run(m: OrganizationMember, command: Command) {
   if (command !== 'remove') return void changing.run(m, command);
   const sure = await dialog.confirm(isMe(m)
-    ? { title: `Leave ${props.organization}?`, message: 'Your computers are disconnected. To rejoin, you need a new invitation.', confirmLabel: 'Leave', danger: true }
-    : { title: `Remove ${m.name}?`, message: 'They lose access immediately, and their computers are disconnected.', confirmLabel: 'Remove', danger: true });
+    ? { title: t('Leave {0}?', props.organization), message: t('Your computers are disconnected. To rejoin, you need a new invitation.'), confirmLabel: t('Leave'), danger: true }
+    : { title: t('Remove {0}?', m.name), message: t('They lose access immediately, and their computers are disconnected.'), confirmLabel: t('Remove'), danger: true });
   if (sure) await removing.run(m);
 }
 </script>
@@ -64,7 +65,7 @@ async function run(m: OrganizationMember, command: Command) {
         <div class="row-end">
           <span class="row-help">{{ labelOf(ROLE, m.role) }}</span>
           <AppMenu
-            v-if="owner || isMe(m)" :items="commands(m)" :label="`Actions for ${m.name}`" button-class="icon-btn at-end"
+            v-if="owner || isMe(m)" :items="commands(m)" :label="t('Actions for {0}', m.name)" button-class="icon-btn at-end"
             :disabled="changing.busy(m.id) || removing.busy(m.id)" @select="run(m, $event)"
           />
         </div>

@@ -1,12 +1,13 @@
 <script setup lang="ts">
 // One rule: what it is about, its value in the slot, and whether a person who has a reason
 // can do it anyway. That is asked only once the rule says something.
+import { t } from '../i18n';
 import AppSelect from '../ui/AppSelect.vue';
 
 defineProps<{ title: string; help?: string; /** Whether somebody can do it anyway. Absent when that is not to be asked. */ exceptions?: 'ask' | 'firm' }>();
 const emit = defineEmits<{ firm: [boolean] }>();
 
-const EXCEPTIONS = [{ value: 'ask', label: 'Exceptions' }, { value: 'firm', label: 'No exceptions' }];
+const EXCEPTIONS = [{ value: 'ask', label: t('Exceptions') }, { value: 'firm', label: t('No exceptions') }];
 </script>
 
 <template>
@@ -17,8 +18,8 @@ const EXCEPTIONS = [{ value: 'ask', label: 'Exceptions' }, { value: 'firm', labe
     </span>
     <span class="row-end">
       <AppSelect
-        v-if="exceptions" small :model-value="exceptions" :options="EXCEPTIONS" :aria-label="`${title}: exceptions`"
-        :title="exceptions === 'ask' ? 'A reason is required' : undefined" @update:model-value="emit('firm', $event === 'firm')"
+        v-if="exceptions" small :model-value="exceptions" :options="EXCEPTIONS" :aria-label="t('{0}: exceptions', title)"
+        :title="exceptions === 'ask' ? t('A reason is required') : undefined" @update:model-value="emit('firm', $event === 'firm')"
       />
       <slot />
     </span>

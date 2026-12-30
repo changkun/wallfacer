@@ -3,7 +3,8 @@
 import { computed } from 'vue';
 import CardFrame from '../board/CardFrame.vue';
 import { COLUMN_OF, SINCE } from '../board/columns';
-import { dateTime, instant, plural, roughly } from '../lib/format';
+import { t, tn } from '../i18n';
+import { dateTime, instant, roughly } from '../lib/format';
 import { TASK_STATUS } from '../lib/labels';
 import { useNow } from '../lib/useNow';
 import { underState, type Note } from '../task/notes';
@@ -36,8 +37,8 @@ const notes = computed<Note[]>(() => {
   return underState([
     ...(['committing', 'failed', 'cancelled'].includes(status) ? [{ text: label, tone }] : []),
     ...(waits ? [{ text: waits, tone: 'warn' as const }] : []),
-    ...(last ? [{ text: `New message from ${last.person ? last.name || 'someone' : props.of.person.name}`, tone: 'warn' as const }]
-      : remarks.length ? [{ text: plural(remarks.length, 'message'), tone: 'neutral' as const }] : []),
+    ...(last ? [{ text: t('New message from {0}', last.person ? last.name || t('someone') : props.of.person.name), tone: 'warn' as const }]
+      : remarks.length ? [{ text: tn(remarks.length, '{0} message', '{0} messages'), tone: 'neutral' as const }] : []),
   ], status);
 });
 const dated = computed(() => `${SINCE[column.value]} ${dateTime(task.value.since)}`);

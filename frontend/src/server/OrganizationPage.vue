@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed } from 'vue';
 import { useRoute } from 'vue-router';
+import { t } from '../i18n';
 import AppMenu from '../ui/AppMenu.vue';
 import PageFrame from '../ui/PageFrame.vue';
 import PageTabs from '../ui/PageTabs.vue';
@@ -14,7 +15,7 @@ import { useProfileStore } from './profile';
 import ProposedShipping from './ProposedShipping.vue';
 import RulesTab from './RulesTab.vue';
 
-const TABS = [{ id: 'board', label: 'Board' }, { id: 'members', label: 'Members' }, { id: 'shipping', label: 'Shipping' }, { id: 'rules', label: 'Rules' }] as const;
+const TABS = [{ id: 'board', label: t('Board') }, { id: 'members', label: t('Members') }, { id: 'shipping', label: t('Shipping') }, { id: 'rules', label: t('Rules') }] as const;
 
 const profile = useProfileStore();
 const dialog = useDialogStore();
@@ -25,9 +26,9 @@ const place = computed(() => profile.me?.organizations.find((o) => o.slug === sl
 const renaming = useAction(async (name: string) => {
   await profile.ask('PATCH /api/o/{org}', { org: slug, body: { name } });
   await profile.loaded.reload();
-}, { failed: 'The name was not changed.' });
+}, { failed: t('The name was not changed.') });
 async function rename(from: string) {
-  const name = await dialog.prompt({ title: 'Rename organization', message: 'Name', initial: from, confirmLabel: 'Rename' });
+  const name = await dialog.prompt({ title: t('Rename organization'), message: t('Name'), initial: from, confirmLabel: t('Rename') });
   if (name?.trim() && name !== from) await renaming.run(name);
 }
 </script>
@@ -35,7 +36,7 @@ async function rename(from: string) {
 <template>
   <PageFrame v-if="place" class="organization" width="full">
     <template v-if="place.role === 'owner'" #actions>
-      <span class="organization__more"><AppMenu :items="[{ id: 'rename', label: 'Rename', icon: 'edit' }]" :label="`More for ${place.name}`" :disabled="renaming.busy()" @select="rename(place.name)" /></span>
+      <span class="organization__more"><AppMenu :items="[{ id: 'rename', label: t('Rename'), icon: 'edit' }]" :label="t('More for {0}', place.name)" :disabled="renaming.busy()" @select="rename(place.name)" /></span>
     </template>
     <PageTabs v-slot="{ tab }" :label="place.name" :tabs="TABS" of-page>
       <BoardsTab v-if="tab === 'board'" :org="slug" :organization="place.name" />

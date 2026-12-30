@@ -4,6 +4,7 @@
 import { computed } from 'vue';
 import type { TeamPerson } from '../api/types';
 import { COLUMN_OF, SINCE } from '../board/columns';
+import { t } from '../i18n';
 import { ago, dateTime } from '../lib/format';
 import { TASK_STATUS } from '../lib/labels';
 import { useNow } from '../lib/useNow';
@@ -45,20 +46,19 @@ const said = computed<Said[]>(() => {
   const { shown, people } = props;
   return remarks.value.map((r) => {
     const by = r.person ? people.get(r.person) : shown!.person;
-    const name = by?.name ?? (r.name || 'Someone');
-    return { id: keyOf(r), name: isMine(r, shown!, me.value) ? 'You' : name, portrait: name, picture: by?.picture, text: r.text, sent: r.sent, fresh: fresh.value.has(keyOf(r)) };
+    const name = by?.name ?? (r.name || t('Someone'));
+    return { id: keyOf(r), name: isMine(r, shown!, me.value) ? t('You') : name, portrait: name, picture: by?.picture, text: r.text, sent: r.sent, fresh: fresh.value.has(keyOf(r)) };
   });
 });
 const readers = computed(() => {
-  const everybody = `Visible to everyone in ${props.organization}`;
-  const { name } = props.shown!.person;
-  return own.value ? `${everybody}, not to your agent.` : `${everybody}. The agent sees it only if ${name} forwards it.`;
+  if (own.value) return t('Visible to everyone in {0}, not to your agent.', props.organization);
+  return t('Visible to everyone in {0}. The agent sees it only if {1} forwards it.', props.organization, props.shown!.person.name);
 });
 const send = (text: string) => profile.ask('POST /api/o/{org}/board/remarks', { org: props.org, body: { workspace: props.shown!.workspace.id, task: props.id, text } });
 </script>
 
 <template>
-  <AppDialog open :title="shown ? titleOf(shown.task) : 'Task'" size="wide" @close="emit('close')">
+  <AppDialog open :title="shown ? titleOf(shown.task) : t('Task')" size="wide" @close="emit('close')">
     <template v-if="shown && status" #above-title>
       <div class="team-task__state">
         <span class="state" :class="`state-${status.tone}`">{{ status.label }}</span>
@@ -68,16 +68,16 @@ const send = (text: string) => profile.ask('POST /api/o/{org}/board/remarks', { 
     </template>
     <div v-if="shown" class="team-task">
       <dl class="team-task__facts">
-        <div><dt>Assignee</dt><dd><PersonMark :name="shown.person.name" :picture="shown.person.picture" :size="16" /> {{ own ? 'You' : shown.person.name }}</dd></div>
+        <div><dt>Assignee</dt><dd><PersonMark :name="shown.person.name" :picture="shown.person.picture" :size="16" /> {{ own ? t('You') : shown.person.name }}</dd></div>
         <div><dt>Workspace</dt><dd>{{ shown.workspace.name }}</dd></div>
         <div v-if="shown.task.pulls.length">
-          <dt>{{ shown.task.pulls.length === 1 ? 'Pull request' : 'Pull requests' }}</dt>
+          <dt>{{ shown.task.pulls.length === 1 ? t('Pull request') : t('Pull requests') }}</dt>
           <dd><a v-for="address in shown.task.pulls" :key="address" class="link" :href="address" target="_blank" rel="noopener noreferrer" :title="address">{{ pullName(address) }}</a></dd>
         </div>
       </dl>
       <RemarkThread
         :task="id" :said="said" :readers="readers" :send="send"
-        :label="own ? 'Reply to the team' : `Message to ${shown.person.name}`" :placeholder="own ? 'Reply' : `Message ${shown.person.name}`"
+        :label="own ? t('Reply to the team') : t('Message to {0}', shown.person.name)" :placeholder="own ? t('Reply') : t('Message {0}', shown.person.name)"
       />
     </div>
     <p v-else class="team-task__gone">This task is not available while its computer is offline.</p>

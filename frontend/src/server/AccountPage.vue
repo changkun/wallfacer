@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed } from 'vue';
 import { storeToRefs } from 'pinia';
+import { t } from '../i18n';
 import SettingsCard from '../ui/SettingsCard.vue';
 import { THEMES, usePrefsStore } from '../stores/prefs';
 import AppSegments from '../ui/AppSegments.vue';
@@ -20,16 +21,16 @@ const me = computed(() => profile.me!);
 const renaming = useAction(async (name: string) => {
   await profile.ask('PATCH /api/me/profile', { body: { name } });
   await profile.loaded.reload();
-}, { failed: 'The name was not changed.' });
+}, { failed: t('The name was not changed.') });
 async function rename() {
-  const name = await dialog.prompt({ title: 'Change name', message: 'Name', initial: me.value.name, confirmLabel: 'Change' });
+  const name = await dialog.prompt({ title: t('Change name'), message: t('Name'), initial: me.value.name, confirmLabel: t('Change') });
   if (name?.trim() && name !== me.value.name) await renaming.run(name);
 }
 
 const leaving = useAction(async () => {
   await profile.ask('DELETE /api/me/sessions');
   await profile.loaded.reload();
-}, { failed: 'You were not signed out.' });
+}, { failed: t('You were not signed out.') });
 </script>
 
 <template>

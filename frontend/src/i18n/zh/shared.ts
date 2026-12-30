@@ -17,7 +17,6 @@ export const shared = {
   Chat: '对话',
   Chats: '对话',
   Checks: '检查',
-  Code: '代码',
   Command: '命令',
   Comments: '评论',
   Commits: '提交',
@@ -129,6 +128,11 @@ export const shared = {
   'Only on this computer': '只在这台电脑上',
   'No folder': '没有文件夹',
   Guide: '指南',
+  'All workspaces': '所有工作区',
+  'Sign in': '登录',
+  'Code|to enter': '验证码',
+  Push: '推送',
+  Exceptions: '例外',
 
   // States and choices
   All: '全部',
@@ -210,6 +214,7 @@ export const shared = {
   Insert: '插入',
   Join: '加入',
   Leave: '退出',
+  'Leave…': '退出…',
   Merge: '合并',
   More: '更多',
   'More actions': '更多操作',
@@ -217,7 +222,6 @@ export const shared = {
   'New agent': '新建 agent',
   'New chat': '新对话',
   'New task': '新任务',
-  Next: '下一个',
   Open: '打开',
   'Open task': '打开任务',
   Overwrite: '覆盖',
@@ -291,10 +295,13 @@ export const shared = {
   'Behind {0}': '落后于 {0}',
   'Conflicts with {0}': '与 {0} 冲突',
   '{0} of {1} was not released': '{1} 的 {0} 未能发布',
+  'Waiting for {0}': '等 {0} 处理',
   '{0} tokens': '{0} 个 token',
   '{0} to {1}': '{0} 至 {1}',
+  '{0} and {1} others': '{0} 和另外 {1} 人',
 
   // Sentences
+  'The name was not changed.': '未能更改名称。',
   'Describe the task': '描述任务',
   'No output.': '没有输出。',
   'No specs yet.': '还没有设计文档。',
@@ -317,4 +324,5 @@ export const shared = {
   'The browser did not ask for permission.': '浏览器没有询问权限。',
   'The folder was not added.': '未能添加文件夹。',
   'The page was not opened.': '未能打开页面。',
+  'You were not signed out.': '未能退出登录。',
 };

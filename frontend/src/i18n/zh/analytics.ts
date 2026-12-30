@@ -26,7 +26,6 @@ export const analytics = {
   'Top tasks': '费用最高的任务',
   Failures: '失败',
   'Includes retried tasks': '包括重试过的任务',
-  'All workspaces': '所有工作区',
   Trend: '趋势',
   'Highest: {0}. Last: {1}.': '最高 {0}，最近 {1}。',
   'Not recorded': '未记录',

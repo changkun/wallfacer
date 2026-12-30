@@ -3,7 +3,6 @@ export const shipping = {
   // The way of the work
   Local: '本地',
   'Into your local branch. Nothing is pushed.': '合并到本地分支，不推送。',
-  Push: '推送',
   'Into your local branch, which is pushed.': '合并到本地分支，然后推送。',
   'You merge the pull request.': '由你合并 pull request。',
   'Auto-merge': '自动合并',
@@ -99,7 +98,6 @@ export const shipping = {
   'Auto-merge enabled': '已开启自动合并',
   'Changes requested': '要求修改',
   '{0} requested changes': '{0} 要求修改',
-  '{0} and {1} others': '{0} 和另外 {1} 人',
   'Waiting for a review': '等待评审',
   'Waiting for your review': '等你评审',
   'Waiting for you|reviewer': '等你评审',
@@ -215,7 +213,6 @@ export const shipping = {
   automation: '自动化',
   'Automatic|approval': '自动批准',
   Untested: '未测试',
-  Exceptions: '例外',
   Unrecorded: '无记录',
   'Not tested': '未测试',
   'Not approved': '未经批准',

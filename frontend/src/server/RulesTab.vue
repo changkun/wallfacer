@@ -3,6 +3,7 @@
 // with a press and not while they are written, because they hold for others at once.
 import { computed, ref } from 'vue';
 import type { TeamRules } from '../api/types';
+import { t } from '../i18n';
 import RuleList from '../rules/RuleList.vue';
 import { about, NO_RULES, sentences, tidy } from '../rules/words';
 import LoadState from '../ui/LoadState.vue';
@@ -33,7 +34,7 @@ const saving = useAction(async () => {
   await profile.ask('PUT /api/o/{org}/rules', { org: props.org, body: { number: draft.value!.number, rules: tidy(written.value) } });
   await answer.reload();
   draft.value = null;
-}, { failed: 'The rules were not saved.' });
+}, { failed: t('The rules were not saved.') });
 
 </script>
 

@@ -1,6 +1,7 @@
 // What the members of an organization show of their work, live from their computers.
 import { ref, shallowRef } from 'vue';
 import type { TeamPerson, TeamWorkspace, TeamWorkspaceGone } from '../api/types';
+import { t } from '../i18n';
 import { useSse } from '../lib/useSse';
 import type { Resource } from '../ui/resource';
 import { useProfileStore } from './profile';
@@ -41,7 +42,7 @@ export function useShownBoard(org: string): Resource<Team> {
     // Signed out, or no longer a member: the profile says which, and the page follows it.
     onRefused: (status) => {
       if (status === 401 || status === 404) void profile.loaded.reload();
-      error.value = 'Retrying in a moment.';
+      error.value = t('Retrying in a moment.');
       loading.value = false;
     },
   });

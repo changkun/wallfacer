@@ -2,6 +2,7 @@
 import { computed, ref, shallowRef, toValue, watch, type MaybeRefOrGetter } from 'vue';
 import type { SharedBoardView } from '../api/types';
 import { keepFile } from '../attachments/files';
+import { t } from '../i18n';
 import { useSse } from '../lib/useSse';
 import { merged, projectsOn, type BoardRequests, type TeamBoard } from '../team/board';
 import type { Resource } from '../ui/resource';
@@ -39,7 +40,7 @@ export function useBoardLive(org: string, id: MaybeRefOrGetter<string>, onGone: 
     onRefused: (status) => {
       if (status === 401) void profile.loaded.reload();
       if (status === 404) onGone();
-      error.value = 'Retrying in a moment.';
+      error.value = t('Retrying in a moment.');
       loading.value = false;
     },
   });

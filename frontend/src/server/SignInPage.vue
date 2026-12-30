@@ -4,6 +4,7 @@
 import { computed, watch } from 'vue';
 import { useRoute, useRouter } from 'vue-router';
 import type { SignInService } from '../api/types';
+import { t } from '../i18n';
 import { labelOf, SIGN_IN_FAILURE } from '../lib/labels';
 import { call } from '../stores/call';
 import AppIcon from '../ui/AppIcon.vue';
@@ -24,8 +25,8 @@ const back = computed(() => returnTo(route.query));
 const address = (service: SignInService) => `/signin/${service.id}?return=${encodeURIComponent(back.value)}`;
 const problem = computed(() => labelOf(SIGN_IN_FAILURE, route.query.failed?.toString(), SIGN_IN_FAILURE.failed));
 const why = computed(() => {
-  if (back.value.startsWith('/invite/')) return 'Sign in to open the invitation.';
-  if (back.value.startsWith('/connect')) return 'Sign in to connect the computer.';
+  if (back.value.startsWith('/invite/')) return t('Sign in to open the invitation.');
+  if (back.value.startsWith('/connect')) return t('Sign in to connect the computer.');
   return '';
 });
 

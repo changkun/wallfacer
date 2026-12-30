@@ -3,6 +3,7 @@
 // never again, because the server keeps no copy of it.
 import { ref } from 'vue';
 import type { Invitation } from '../api/types';
+import { t } from '../i18n';
 import { date } from '../lib/format';
 import SettingsCard from '../ui/SettingsCard.vue';
 import AppIcon from '../ui/AppIcon.vue';
@@ -21,13 +22,13 @@ const made = ref<Invitation | null>(null);
 const inviting = useAction(async () => {
   made.value = await profile.ask('POST /api/o/{org}/invitations', { org: props.org });
   await invitations.reload();
-}, { failed: 'The link was not created.' });
+}, { failed: t('The link was not created.') });
 
 const withdrawing = useAction(async (i: Invitation) => {
   await profile.ask('DELETE /api/o/{org}/invitations/{id}', { org: props.org, id: i.id });
   if (made.value?.id === i.id) made.value = null;
   await invitations.reload();
-}, { failed: 'The invitation was not revoked.', key: (i) => i.id });
+}, { failed: t('The invitation was not revoked.'), key: (i) => i.id });
 </script>
 
 <template>

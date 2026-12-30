@@ -4,6 +4,7 @@
 // because others are asked to follow it.
 import { computed, ref } from 'vue';
 import type { SuggestedShipping } from '../api/types.gen';
+import { t } from '../i18n';
 import { same, wayOf } from '../shipping/choices';
 import ShipSettings from '../shipping/ShipSettings.vue';
 import LoadState from '../ui/LoadState.vue';
@@ -29,7 +30,7 @@ const proposing = useAction(async (shipping: SuggestedShipping | null) => {
   await profile.ask('PUT /api/o/{org}/shipping', { org: props.org, body: { shipping } });
   await answer.reload();
   draft.value = kept;
-}, { failed: 'The suggestion was not saved.' });
+}, { failed: t('The suggestion was not saved.') });
 </script>
 
 <template>
@@ -50,7 +51,7 @@ const proposing = useAction(async (shipping: SuggestedShipping | null) => {
       <p v-else class="row row-help about">No suggestion yet.</p>
     </LoadState>
     <template v-if="owner && answer.data.value" #foot>
-      <span class="standing">{{ !proposed ? 'Not suggested' : isNew ? 'Unsaved changes' : 'Suggested' }}</span>
+      <span class="standing">{{ !proposed ? t('Not suggested') : isNew ? t('Unsaved changes') : t('Suggested', { as: 'to members' }) }}</span>
       <button v-if="proposed" type="button" :class="['btn quiet', { 'at-end': !isNew }]" :disabled="proposing.busy()" @click="proposing.run(null)">Remove</button>
       <button v-if="isNew" type="button" class="btn quiet lead" :disabled="proposing.busy()" @click="proposing.run(written)">Suggest</button>
     </template>

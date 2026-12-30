@@ -4,6 +4,7 @@
 import { computed } from 'vue';
 import { useRoute } from 'vue-router';
 import type { SignInIdentity } from '../api/types';
+import { t } from '../i18n';
 import { labelOf, SIGN_IN_FAILURE } from '../lib/labels';
 import { call } from '../stores/call';
 import SettingsCard from '../ui/SettingsCard.vue';
@@ -30,15 +31,15 @@ const services = computed(() => (loaded.data.value?.services ?? []).map((s) => (
 
 const adding = useAction(async (service: string) => {
   window.location.href = (await profile.ask('POST /api/me/identities', { body: { service, return: '/account' } })).address;
-}, { failed: 'The account was not added.' });
+}, { failed: t('The account was not added.') });
 const removing = useAction(async (i: SignInIdentity) => {
   await profile.ask('DELETE /api/me/identities/{id}', { id: i.id });
   await loaded.reload();
-}, { failed: 'The account was not removed.', key: (i) => i.id });
+}, { failed: t('The account was not removed.'), key: (i) => i.id });
 
 async function remove(i: SignInIdentity) {
   const sure = await dialog.confirm({
-    title: `Remove ${i.service}?`, message: 'You can no longer sign in here with this account.', confirmLabel: 'Remove', danger: true,
+    title: t('Remove {0}?', i.service), message: t('You can no longer sign in here with this account.'), confirmLabel: t('Remove'), danger: true,
   });
   if (sure) await removing.run(i);
 }

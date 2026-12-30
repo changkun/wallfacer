@@ -28,6 +28,7 @@ const FINISHED = [
   'production/',
   'routines/',
   'schedule/',
+  'server/',
   'settings/AppearanceTab.vue',
   'settings/SettingsPage.vue',
   'shell/',

@@ -1,4 +1,5 @@
 import { useRouter } from 'vue-router';
+import { t } from '../i18n';
 import { useAction } from '../ui/action';
 import { useDialogStore } from '../ui/dialog';
 import { useProfileStore } from './profile';
@@ -12,9 +13,9 @@ export function useNewOrganization(): () => Promise<void> {
     const { slug } = await profile.ask('POST /api/o', { body: { name } });
     await profile.loaded.reload();
     await router.push(`/o/${slug}`);
-  }, { failed: 'The organization was not created.' });
+  }, { failed: t('The organization was not created.') });
   return async () => {
-    const name = await dialog.prompt({ title: 'New organization', message: 'Name', confirmLabel: 'Create' });
+    const name = await dialog.prompt({ title: t('New organization'), message: t('Name'), confirmLabel: t('Create') });
     if (name?.trim()) await making.run(name);
   };
 }
