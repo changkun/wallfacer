@@ -73,6 +73,7 @@ export class Board {
     const from = task.status;
     const first = from === 'backlog';
     const started = now();
+    await this.deliver(id, turn);
     this.world.change(id, {
       status: 'in_progress', turns: turn, failure_category: undefined, queued_at: undefined, inbox: undefined, landing: undefined, started_at: task.started_at ?? started,
       steps: [...task.steps ?? [], { agent: 'impl', name: 'Implementation', turn, started }],
@@ -86,6 +87,11 @@ export class Board {
       folder: inWorktree(id), say: (event) => output.say(event),
       done: () => { this.working.delete(id); output.end(); void this.handOver(id, work, turn, started); },
     }));
+  }
+
+  /** The messages that wait go to the agent with its turn. */
+  private async deliver(id: string, turn: number) {
+    for (const message of this.world.task(id).inbox ?? []) await this.world.happened(id, 'message', { ...message, turn });
   }
 
   private span(id: string, what: TaskEvent['event_type'], turn: number) { return this.world.happened(id, what, { phase: 'agent_turn', label: `implementation_${turn}` }); }
@@ -195,9 +201,13 @@ export class Board {
     if (task.status !== 'in_progress' || this.working.has(id)) return;
     const work = this.script(task, '');
     const output = await this.world.outputOf(id);
+    const turn = task.steps?.at(-1)?.turn ?? task.turns;
+    // What waits for this agent is part of what it does until its end.
+    await this.deliver(id, turn);
+    this.world.change(id, { inbox: undefined });
     this.working.set(id, perform(work, {
       folder: inWorktree(id), say: (event) => { if (event.kind !== 'system_init') output.say(event); },
-      done: () => { this.working.delete(id); output.end(); this.world.change(id, { inbox: undefined }); void this.handOver(id, work, task.steps?.at(-1)?.turn ?? task.turns, task.steps?.at(-1)?.started ?? now()); },
+      done: () => { this.working.delete(id); output.end(); void this.handOver(id, work, turn, task.steps?.at(-1)?.started ?? now()); },
     }));
   }
 }

@@ -60,7 +60,9 @@ const USAGE = changed('docs/usage.md', 6, `
 +\`date\`, \`project\` and \`hours\`. An entry that is running counts up to now.
 `);
 
-const ANSWER = `The export is ready:
+/** How the answer begins, by which it is known that the work is done. */
+export const EXPORTED = 'The export is ready:';
+const ANSWER = `${EXPORTED}
 
 - An entry that is running counts up to now, so the hours equal those of \`tally week\`.
 - A name that begins with \`=\`, \`+\`, \`-\` or \`@\` stays text when a spreadsheet opens the file.
@@ -75,7 +77,7 @@ const TO_COMMENT = '`docs/usage.md` names the three columns now. A running entry
 
 export const exportWeek = (said: string): Work => ({
   steps: [
-    { think: `The message says: “${said.split('\n')[0]}” The review has three findings as well, so I look at the export once more.` },
+    { think: `${said ? `The message says: “${said.split('\n')[0]}” ` : ''}The review has three findings, so I look at the export once more.` },
     { read: 'internal/report/csv.go' },
     { search: 'Running()', in: 'internal' },
     { say: 'An entry that is running is missing in the export, but `tally week` counts it. I use the same sum for both.' },

@@ -14,7 +14,9 @@ const RELEASE_MS = 1500;
 
 const RECORDED = ['v0.4.0', 'v0.3.2'];
 /** What came with a release that was made in the demo. */
-const released = new Map<string, ShippingChange[]>();
+const released = new Map<string, { at: string; changes: ShippingChange[] }>();
+/** How long GitHub works on a release. */
+const RUN_MS = 20_000;
 
 const LACKS: Record<string, (change: ShippingChange) => boolean> = {
   automation: (c) => c.entries.some((e) => e.by === 'automation'), untested: (c) => c.entries.some((e) => !e.tested),
@@ -23,7 +25,7 @@ const LACKS: Record<string, (change: ShippingChange) => boolean> = {
 
 async function changesOf(world: World, tag: string): Promise<ShippingChange[]> {
   if (!tag) return world.shipping.repositories[0].waiting;
-  if (released.has(tag)) return released.get(tag)!;
+  if (released.has(tag)) return released.get(tag)!.changes;
   return RECORDED.includes(tag) ? (await answerTo('GET /shipping/changes', `/shipping/changes?folder=${FOLDER}&release=${tag}`)).changes : [];
 }
 
@@ -94,11 +96,12 @@ export const shipping: Table = {
     if (repository.releases.some((r) => r.tag === version)) throw new Refusal(409, 'version_taken', `${version} has been released already.`);
     if (!repository.waiting.some((c) => c.commit === commit)) throw new Refusal(409, 'nothing_to_release', 'This commit has been released already.');
     await new Promise((done) => { setTimeout(done, RELEASE_MS); });
-    released.set(version, release(world.shipping, commit, version));
+    released.set(version, { at: now(), changes: release(world.shipping, commit, version) });
     return { tag: version, output: '' };
   },
   'GET /shipping/runs': (_, { query }) => {
-    const tag = query.get('tag') ?? '';
-    return released.has(tag) ? { runs: [{ name: 'release', state: 'running', url: `${HOST}/actions/runs/10`, at: now() }] } : answerTo('GET /shipping/runs', `/shipping/runs?folder=${FOLDER}&tag=v0.4.0`);
+    const made = released.get(query.get('tag') ?? '');
+    if (!made) return answerTo('GET /shipping/runs', `/shipping/runs?folder=${FOLDER}&tag=v0.4.0`);
+    return { runs: [{ name: 'release', state: Date.now() - Date.parse(made.at) < RUN_MS ? 'running' : 'passed', url: `${HOST}/actions/runs/10`, at: made.at }] };
   },
 };
