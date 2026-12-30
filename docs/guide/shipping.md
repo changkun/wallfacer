@@ -108,7 +108,7 @@ A pull request that belongs to no task opens on a page of its own. **Agent revie
 
 The page begins with how many problems there are and what the pull request does. Each problem is a card with a few lines of the code:
 
-- **Keep** makes it a comment of your review. Press it again to edit the comment.
+- **Keep** makes it a comment of your review and folds the card to one line. Open the line to edit the comment with the pencil.
 - **Drop** leaves it out.
 
 What you do not decide is not posted. **Description** and **Changes** are below the problems. In the changes, press **+** beside the number of a line to write a comment of your own.
@@ -185,7 +185,7 @@ The name is the one that git has for you. **Accepted-by: automation** means that
 
 It is off at first, because the lines carry the title of the task, and everybody who can read the repository sees them.
 
-On the Shipping page, a commit that nobody tested or approved says so in its row, and the page of the commit has everything that is recorded. The filter above the commits, in **Unreleased** and in **Releases**, narrows them:
+On the Shipping page, a commit that nobody tested or approved says so in its row, and the page of the commit has everything that is recorded. The filter above the commits that wait for a release, and above those in **Releases**, narrows them:
 
 | Filter | What it shows |
 |---|---|

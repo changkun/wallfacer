@@ -76,7 +76,7 @@ When something should be changed, the agent can propose tasks. Each is a line be
 - **Start** makes the task and starts it. The agent works in a copy of your project, and you look at the result before it is merged, as with every [task](board.md).
 - **Add** puts it into the backlog.
 
-After that the line shows the state of the task, and a press opens it. The side of the task names the chat it comes from. When you go on with the chat, the agent knows what became of its tasks and can look at their changes.
+After that the line shows the state of the task, and a press opens it. The details of the task name the chat it comes from. When you go on with the chat, the agent knows what became of its tasks and can look at their changes.
 
 Nothing starts without your press. You can also ask the agent to change files directly, here in the chat. A task begins with what is committed, so changes that you have not committed are best repaired in the chat.
 

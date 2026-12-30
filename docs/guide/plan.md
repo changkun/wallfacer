@@ -98,7 +98,7 @@ The page of a spec has the path of its file below the title. Press it to open th
 ### Move specs to the repository
 
 1. Open the settings of the workspace, press the value beside **Specs** and choose **Move…**.
-2. Enter the folder, `specs` or another one, and press **Move**.
+2. Enter the folder, `specs` or another one, and press the button below, which names how many specs it moves.
 
 All specs of the repository are moved in one commit. Their tasks, comments and dependencies stay. If the folder has other files with the same names, nothing is moved and the files are listed. While an agent answers in a chat about the repository, the specs cannot be moved.
 
@@ -164,7 +164,7 @@ Dispatching makes a validated spec a task on the board. Press **Dispatch** or **
 
 The question before it names the specs that should come first and are neither complete nor on the board. You can dispatch anyway; the new task does not wait for them. In the chat there is no question: the line that says that the task was created names them.
 
-For each leaf, the server creates a task with the title and the text of the spec, wires `depends_on` relationships into task dependencies, and writes the task's ID back into the spec's `dispatched_task_id`. The whole batch is atomic: task creation and frontmatter writes either all succeed or all roll back. Drafted ancestors of a dispatched leaf are promoted along the way. A spec that is not validated is left out and named with the reason.
+For each leaf, the server creates a task with the title and the text of the spec, wires `depends_on` relationships into task dependencies, and writes the task's ID back into the spec's `dispatched_task_id`. The whole batch is atomic: task creation and frontmatter writes either all succeed or all roll back. Drafted ancestors of a dispatched leaf become validated along the way. A spec that is not validated is left out and named with the reason.
 
 **Undispatch** takes the spec back: its task is cancelled if it is not finished, with the agent that works on it, and the spec is validated and without a task again. When the task was deleted, **Unlink** does the same for the spec.
 
@@ -201,7 +201,7 @@ Only members of your organization who can read the repository at its host. To ch
 ### Connecting to a server
 
 1. Open **Settings › Organizations**, enter the address of the server and press **Join**.
-2. Press **Open the page** and sign in there.
+2. Press **Open** and sign in on the page.
 3. Check that the page shows the same code as the settings, choose the organization to work for, and press **Connect**.
 
 The organization is then in the list, and nobody has to sign in to the console for it. In a terminal, `wallfacer auth login --server https://wallfacer.example.com` does the same. A Wallfacer that is already running takes the connection up within a few seconds.

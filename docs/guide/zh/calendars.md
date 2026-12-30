@@ -4,11 +4,11 @@
 
 打开**设置** › **连接**，点击**日历**。连接日历有三种方式：
 
-| 方式 | 得到什么 | 需要什么 | 更改日程（在日程页面上） |
+| 方式 | 得到什么 | 需要什么 | 更改日程 |
 |---|---|---|---|
-| [Apple 日历](#the-calendar-of-a-mac) | 系统自带的日历应用中的全部内容，可以同时包括 iCloud、Google 和 Exchange 的日历 | 一台 Mac，以及你的允许 | 可以。 |
-| [iCal 网址](#the-address-of-a-calendar) | 一个日历 | 日历服务提供的地址 | 不可以。 |
-| [Google 账号](#a-google-account) | 账号中的全部日历 | 你自己在 Google 创建的应用 | 你自己的日历可以，需要先允许。 |
+| [Apple 日历](#the-calendar-of-a-mac) | 系统自带的日历应用中的全部内容，可以同时包括 iCloud、Google 和 Exchange 的日历 | 一台 Mac，以及你的允许 | 可以 |
+| [iCal 网址](#the-address-of-a-calendar) | 一个日历 | 日历服务提供的地址 | 不可以 |
+| [Google 账号](#a-google-account) | 账号中的全部日历 | 你自己在 Google 创建的应用 | 你自己的日历可以，需要先允许 |
 
 在 Mac 上，第一种方式最简单。在其他系统上，使用地址比使用 Google 账号省事。
 
@@ -27,12 +27,12 @@ macOS 会显示启动 Wallfacer 的程序名称，例如“终端”，并把权
 
 大多数日历服务都可以提供 iCalendar 格式的日历地址。复制地址，粘贴到 **iCal 网址**，然后点击**连接**。
 
-| 服务 | 地址在哪里（按钮名称取自英文界面） |
+| 服务 | 地址在哪里 |
 |---|---|
-| Google Calendar | （网页上）打开设置，点击左侧的日历名称，然后是 **Integrate calendar**、**Secret address in iCal format**。 |
-| iCloud | （在 icloud.com 上）点击日历的信息按钮，开启 **Public Calendar**，然后复制链接。 |
-| Outlook | （网页上）打开设置，选择日历，然后是 **Shared calendars**。发布日历及其全部详情，然后复制 **ICS** 链接。 |
-| Nextcloud | （在日历的共享菜单中）添加 **Share link**，打开那个页面，复制其中的订阅链接。 |
+| Google Calendar | 网页版：打开设置，点击左侧的日历名称，然后是**集成日历**、**以 iCal 格式显示的非公开网址**。 |
+| iCloud | 在 icloud.com 上：点击日历的信息按钮，启用**公开日历**，然后拷贝链接。 |
+| Outlook | 网页版：打开设置，选择日历，然后是**共享日历**。发布日历及其全部详细信息，然后复制 **ICS** 链接。 |
+| Nextcloud | 在日历的共享菜单中添加共享链接（**Share link**），打开那个页面，复制其中的订阅链接。 |
 
 如果公司或学校的账号中没有这个地址，可能是管理员不允许。
 

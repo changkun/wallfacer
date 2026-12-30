@@ -50,7 +50,7 @@ The button **Note** opens the note of an event at any time, and makes it when th
 
 The agent gets only the text that you wrote for the task, and not that of the event, which may come from somebody else.
 
-If Wallfacer was not running at the time, a note can still be summarized for 20 hours after the event, and a task can start until the event is over, or for an hour. A brief is not begun any more five minutes after the start, and no note is made once the event is over.
+If Wallfacer was not running at the time, a note can still be summarized for 20 hours after the event, and a task can start until the event is over, and for an hour at least. A brief is not begun any more five minutes after the start, and no note is made once the event is over.
 
 ## Reminders
 

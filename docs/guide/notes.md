@@ -55,7 +55,7 @@ A brief is a page to read before you meet: what was decided and promised the las
 
 - up to three notes of the same series, and up to three of the last 90 days with some of the same people
 - what became of the to-dos in them
-- the work that was merged since the last of these notes, or in the last seven days
+- the work that was merged since the last of these notes, or in the last seven days when there is none
 - the tasks at work
 
 Below the text are links to the notes that it was made from. The agent gets nothing else, and the same limits as for a summary hold.

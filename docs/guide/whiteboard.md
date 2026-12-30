@@ -8,7 +8,7 @@ The Whiteboard is a large sheet to draw on: boxes and arrows for a design, the s
 
 A workspace can have any number of drawings. The name of the drawing in the bar opens the list of them, with **New** at its top. The page opens with the one that was changed last.
 
-**…** at the right of the bar has what can be done with the open drawing:
+**⋯** at the right of the bar has what can be done with the open drawing:
 
 | | |
 |---|---|
@@ -30,11 +30,11 @@ The page shows the whole drawing, without tools. Write into the field below it w
 
 ## Shapes
 
-**Shapes** in **…** opens a panel with symbols that are ready: servers, databases and queues, people and documents, the steps of a process, and the parts of a screen. Press one, and it is put where there is room, or drag it to its place. The field above finds them by name.
+**Shapes** in **⋯** opens a panel with symbols that are ready: servers, databases and queues, people and documents, the steps of a process, and the parts of a screen. Press one, and it is put where there is room, or drag it to its place. The field above finds them by name.
 
 You can add shapes of your own. They stand above the others.
 
-- Select something in the drawing, press **…** in the panel, and choose **Save selection**.
+- Select something in the drawing, press **⋯** in the panel, and choose **Save selection**.
 - To add a collection from the [libraries of Excalidraw](https://libraries.excalidraw.com), download its file there and choose **Import…**.
 
 Your own shapes are kept in the browser. They are the same in every workspace, and another browser has its own.
@@ -50,7 +50,7 @@ Two buttons in the bar begin the message for you. On a phone they are below the 
 | **Spec** | Asks for a spec of what is in the drawing |
 | **Tasks** | Asks for tasks that build what is in the drawing. You start them from the answer |
 
-When something is selected, **…** has **Spec from selection** and **Tasks from selection** for these shapes alone.
+When something is selected, **⋯** has **Spec from selection** and **Tasks from selection** for these shapes alone.
 
 Nothing is sent before you press Enter, so you can add what the drawing does not say. The agent gets the drawing as it is when you send the message.
 

@@ -15,7 +15,7 @@ Each folder of the workspace has to be a git repository with a remote at a host,
 
 ## Opening one
 
-When one of your workspaces has the repositories of a board, the empty board offers it: **Open it**. All boards that you see are also in the menu of the workspaces, under **Team boards**. If a repository is not on your computer yet, you are asked for its folder.
+When one of your workspaces has the repositories of a board, the empty board offers it with **Open**. All boards that you see are also in the menu of the workspaces, under **Team boards**. If a repository is not on your computer yet, you are asked for its folder.
 
 The board gets a workspace of its own. A board that you had before with the same folders stays, and is yours alone.
 
@@ -73,7 +73,7 @@ Whoever does not see the board any more loses the notes that others have shared.
 
 ## Who sees a board
 
-Only members of the organization who can read **all** of its repositories at their host. The others are not told that there is one, and this includes the owners of the organization.
+Only members of the organization who can read all of its repositories at their host. The others are not told that there is one, and this includes the owners of the organization.
 
 To check this, Wallfacer puts a key into each repository: a small reference named `refs/wallfacer/access/…`, which is no branch and starts no build. Whoever can read the repository can read the key, and their Wallfacer shows it to the server. It asks the hosts with your git credentials when it connects and once an hour. The key is a new one each day while the computer of the board's owner is on. The [comments on specs](plan.md#who-gets-a-comment) have a key of their own.
 
@@ -140,7 +140,7 @@ A computer can join several [organizations](plan.md#connecting-to-a-server), als
 **Each workspace belongs to one organization, or only to you.** **Owner**, under **Team** in its settings, shows which one. It decides who can share its board and who sees the comments on its specs.
 
 - What you have is of the first organization that you join. If you join a second one, that stays so.
-- With two or more, Wallfacer asks **Choose an owner** when you open a new folder.
+- With two or more, Wallfacer asks for the **Owner** when you open a new folder.
 - The menu of workspaces then has a group for each organization, and **Only you** for the rest.
 - While a workspace shows a board of the team, it cannot be given to another organization. Press **Leave…** first.
 
@@ -150,7 +150,7 @@ A server is told only of the workspaces of its organization. It does not learn t
 
 **When you leave one** in **Settings › Organizations**, its workspaces stay with all that is in them. They are only yours then, and their comments go to nobody. If you join it again, they belong to it as before.
 
-**Connect to them**, on the same page, is for all organizations at once. While it is off, nothing goes to any server, and the rules that are here still hold.
+**Sync**, on the same page, is for all organizations at once. While it is off, nothing goes to any server, and the rules that are here still hold.
 
 ## Workspaces that you show
 
