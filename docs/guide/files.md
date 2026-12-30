@@ -86,7 +86,7 @@ A page can be one HTML file with everything in it, or a folder with an `index.ht
 
 A page can load files from other websites, such as a library for charts. It cannot keep anything in the browser: `localStorage`, cookies and the like are not available to it.
 
-A page gets HTML, CSS, JavaScript, JSON, text, XML, pictures and fonts from the folder that the pages are in. Other files are not served to it, and nothing outside the folder can be reached, also not through a link.
+A page gets HTML, CSS, JavaScript, JSON, text, XML, pictures and fonts from the folder that the pages are in. Other files are not served to it, and nothing outside the folder can be reached, also not through a symbolic link.
 
 ### Trust
 

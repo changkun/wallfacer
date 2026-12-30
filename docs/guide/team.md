@@ -19,7 +19,7 @@ When one of your workspaces has the repositories of a board, the empty board off
 
 The board gets a workspace of its own. A board that you had before with the same folders stays, and is yours alone.
 
-A new board is there for the others within moments. A repository that you add to a workspace later is looked at then, and all of them once an hour.
+A new board is there for the others within moments. A repository that you add to a workspace later is checked for boards right away, and all of them once an hour.
 
 ## Tasks of the team
 

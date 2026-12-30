@@ -63,7 +63,7 @@ While the board shows the tasks at work, the list leaves them out. When agents s
 
 ## The workspace
 
-**Analytics** adds up the open workspace. It is in the menu at the bottom of the navigation, which also shows what was spent lately, and among the pages of [Settings](configuration.md#analytics). The period at the top holds for the whole page and is part of the address, so a view can be kept as a bookmark.
+**Analytics** adds up the open workspace. It is in the menu at the bottom of the sidebar, which also shows what was spent lately, and among the pages of [Settings](configuration.md#analytics). The period at the top holds for the whole page and is part of the address, so a view can be kept as a bookmark.
 
 ![Costs of the last weeks](images/analytics.png)
 

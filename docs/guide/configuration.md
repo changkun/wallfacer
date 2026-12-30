@@ -4,7 +4,7 @@ Wallfacer is configured through the Settings page, environment variables in `~/.
 
 ## Settings page
 
-Open **Settings** from the menu at the bottom of the navigation or press `Cmd+,` (or `Ctrl+,`). The pages are listed at the side. On a phone the list comes first, and a page has the way back to it at the top. Those in the group with the name of a workspace are about this workspace, see [Workspaces](workspaces.md#changing-one). A switch, a list or a number is saved as soon as it is changed; a number outside its range is refused beside its field. Only what was changed is sent, so an edit of `.env` made at the same time in another setting stays.
+Open **Settings** from the menu at the bottom of the sidebar or press `Cmd+,` (or `Ctrl+,`). The pages are listed at the side. On a phone the list comes first, and a page has the way back to it at the top. Those in the group with the name of a workspace are about this workspace, see [Workspaces](workspaces.md#changing-one). A switch, a list or a number is saved as soon as it is changed; a number outside its range is refused beside its field. Only what was changed is sent, so an edit of `.env` made at the same time in another setting stays.
 
 ### Execution
 
@@ -98,7 +98,7 @@ The [agents and workflows](agent-graph.md) that do your work, while a workspace 
 
 ### General
 
-- **Theme**: Light, Dark, or System (as the computer is). The menu at the bottom of the navigation has the same choice; it is stored at `wallfacer-theme` in browser storage.
+- **Theme**: Light, Dark, or System (as the computer is). The menu at the bottom of the sidebar has the same choice; it is stored at `wallfacer-theme` in browser storage.
 - **Colors**: named palettes for the whole console, in both themes. `Graphite`, the default, has greys only. `Midnight` has a dark blue sidebar and `Wine` a dark red one. Stored at `wallfacer-palette`; the choice is per browser.
 - **Language**: Automatic (that of the browser, and English if the console does not have it), English, or Chinese, which stands there under its own name. A choice loads the page again. Stored at `wallfacer-language`; the choice is per browser.
 - **Send with**: the key that sends a message in a chat or to the agent of a task, Enter or `Cmd+Enter` (`Ctrl+Enter` outside macOS). `Shift+Enter` begins a new line, and so does Enter alone when it does not send. Stored at `wallfacer-chat-send-mode`.
@@ -213,13 +213,13 @@ For **Service**, enter its address, the name of a model and your key. It can be 
 - **Backup**: saves your tasks, notes, chats and settings in one file, when you press **Back up** and, with **Daily**, once a day. Both use the folder that you choose here. [Backup](backup.md) says what is in it and how to put it back.
 - **Wallfacer**: the version, the source and the license.
 
-When there is a newer version, the page names it, with a link to what is new and the command that installs it. The menu at the bottom of the navigation then has a dot and the row **Update** with the version, which opens this page. Stop Wallfacer, run the command, and start Wallfacer again. On Windows, and when the program has another name than `wallfacer`, there is only the link: download the new version from that page and put it in the place of the old one.
+When there is a newer version, the page names it, with a link to what is new and the command that installs it. The menu at the bottom of the sidebar then has a dot and the row **Update** with the version, which opens this page. Stop Wallfacer, run the command, and start Wallfacer again. On Windows, and when the program has another name than `wallfacer`, there is only the link: download the new version from that page and put it in the place of the old one.
 
 Wallfacer asks GitHub when it starts and then once a day which version is the newest. It sends nothing about you, your computer or the version that you have. `WALLFACER_LOOK_FOR_UPDATES=false` in the [settings file](#files-and-locations) ends that, and then no newer version is shown. A development build never asks.
 
 ## Instructions
 
-The instructions tell each agent what to do. There are eight, each a Go template. Settings → Instructions lists them by what they do, and a press on one opens its text:
+The instructions tell each agent what to do. There are eight, each a Go template. **Settings › Instructions** lists them by what they do, and a press on one opens its text:
 
 | In Settings | File | Purpose |
 |---|---|---|
@@ -484,10 +484,10 @@ Google accepts an address without `https://` only for `localhost`.
 
 ##### Register at GitHub
 
-An OAuth app and a GitHub App both work. In your account or your organization, open **Settings → Developer settings**.
+An OAuth app and a GitHub App both work. In your account or your organization, open **Settings › Developer settings**.
 
-- **OAuth app**: choose **OAuth Apps → New OAuth app**. Enter the address of the server as **Homepage URL**, and `<WALLFACER_URL>/signin/github/callback` as **Authorization callback URL**. Every GitHub account can sign in.
-- **GitHub App**: choose **GitHub Apps → New GitHub App**. Enter the address of the server as **Homepage URL**, and `<WALLFACER_URL>/signin/github/callback` as **Callback URL**. Turn off **Active** under **Webhook**, and give no permissions. **Only on this account** lets in the members of the organization that owns the app, **Any account** every GitHub account.
+- **OAuth app**: choose **OAuth Apps › New OAuth app**. Enter the address of the server as **Homepage URL**, and `<WALLFACER_URL>/signin/github/callback` as **Authorization callback URL**. Every GitHub account can sign in.
+- **GitHub App**: choose **GitHub Apps › New GitHub App**. Enter the address of the server as **Homepage URL**, and `<WALLFACER_URL>/signin/github/callback` as **Callback URL**. Turn off **Active** under **Webhook**, and give no permissions. **Only on this account** lets in the members of the organization that owns the app, **Any account** every GitHub account.
 
 Then choose **Generate a new client secret**, and copy it and the client ID into the settings. A GitHub App also shows an App ID, which is another number and does not work here.
 

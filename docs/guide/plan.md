@@ -110,7 +110,7 @@ If your team keeps specs in a folder that is not called `specs`, each of you cho
 
 ## Lifecycle
 
-Specs move through seven states. Only the transitions below are legal.
+A spec has one of seven states. By hand it can go from one to another as the second table says.
 
 | Status | Meaning |
 |---|---|
@@ -132,7 +132,7 @@ Specs move through seven states. Only the transitions below are legal.
 | `stale` | `drafted`, `validated`, `archived` |
 | `archived` | `drafted` |
 
-A spec becomes complete only through `testing`, where the work is compared with it. A validated spec can become stale when a spec it depends on changes.
+On the way to `complete` a spec is in `testing`, where the work is compared with it. Without the drift check, and after `/wrapup`, it skips that; see [Completion and the drift pipeline](#completion-and-the-drift-pipeline). A validated spec can become stale when a spec it depends on changes.
 
 On the page, `stale` is called **Outdated**. The page offers the steps that fit the status:
 

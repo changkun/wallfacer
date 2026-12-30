@@ -72,7 +72,7 @@ If you have an account at latere.ai, you can use it as well. Add this line to `~
 AUTH_URL=https://auth.latere.ai
 ```
 
-Then sign in from the menu at the bottom of the navigation. The console shows a code to confirm in the browser. On a computer without a browser, use `wallfacer auth login`. You can then work for an organization there: new tasks and workspaces belong to it, and you see only its own while it is chosen. The sign-in is shared with the `latere` command.
+Then sign in from the menu at the bottom of the sidebar. The console shows a code to confirm in the browser. On a computer without a browser, use `wallfacer auth login`. You can then work for an organization there: new tasks and workspaces belong to it, and you see only its own while it is chosen. The sign-in is shared with the `latere` command.
 
 ## Where things are kept
 

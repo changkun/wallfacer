@@ -26,7 +26,7 @@ The marks are the same everywhere in Wallfacer. On the board a card has none whe
 | **Waiting** | Tasks that wait for you: the agent has finished, has a question or did not respond, or the task has failed. |
 | **Done** | Finished and cancelled tasks. Under them stand the archived ones. |
 
-The header of **In progress** names how many tasks may run at the same time; select it to change the number for this workspace. The number for all others is under Settings › Execution; see [Workspaces](workspaces.md).
+The header of **In progress** names how many tasks may run at the same time; select it to change the number for this workspace. The number for all others is under **Settings › Execution**; see [Workspaces](workspaces.md).
 
 A press on the name of a column folds it into a narrow strip, and another opens it again. A card can be dropped on the strip too. Your browser keeps which columns are folded.
 
@@ -181,7 +181,7 @@ Work that waits to be merged is not lost and does not fail. If it cannot be merg
 | **Check failed** | The agent could not make a [hook](workspaces.md#hooks) or a [review](workspaces.md#review) pass, or it could not run. **Output** in the task has what it printed. When the reason is gone, press **Retry merge**; **Fix** has the agent try again. |
 | **Changed since approval** | The [automation](automation.md#merge) approved the work, and the agent then changed it because of a conflict or a failed check, without checking [all of it](#checks) again. Look at the changes and merge them, or have the agent check the rest. |
 
-When a task stays in the queue because of the branch itself, the reason is below the branch in the navigation. See [Branches](workspaces.md#branches).
+When a task stays in the queue because of the branch itself, the reason is below the branch in the sidebar. See [Branches](workspaces.md#branches).
 
 ## The states of a task
 
@@ -314,7 +314,7 @@ A task that is done keeps its conversation. Write what else you want, and its ag
 Agents that work at the same time know of each other. Each one can read which tasks there are, what they are for, and which files they have changed. It can also write to another task of the same workspace, for example to ask whether a function will be renamed. You set nothing up for this, and it works between different models. In a workspace with several [projects](projects.md#what-agents-know-of-each-other), an agent reads the work of its own project, and of the others only which tasks there are.
 
 - **A question** is read when the present turn of the other agent ends. If that task waits for you, it goes on for the answer, as soon as there is room for one more task. The answer comes back in the same way.
-- **The task that asked** waits meanwhile. Its card says "Waiting for" and the name of the other task. The automation does not merge it until then. You can: write to it, or press **Merge**.
+- **The task that asked** waits meanwhile. Its card says "Waiting for" and the name of the other task. The automation does not merge it until then. You can still write to it or press **Merge**.
 - **A task that is done, has failed or was cancelled** does not answer. Wallfacer says so in its place, and names the commit when the work is merged.
 - **The same file.** When two tasks at work change the same file, both agents are told the next time that they work. This is often enough to avoid a conflict later.
 
@@ -381,10 +381,10 @@ The button in the bar over the page opens the switches of the automation. Each o
 ## See also
 
 - [Plan](plan.md): author and dispatch specs that become board tasks
-- [Chat](chat.md): conversational planning with the same agent engine
+- [Chat](chat.md): talk with an agent about the project, and have it write specs and tasks
 - [The map of the plan](plan-map.md): specs and tasks, and what depends on what
 - [Agents and workflows](agent-graph.md): define agents and build the workflows that tasks run
-- [Automation](automation.md): watchers, retry budgets, and circuit breakers
+- [Automation](automation.md): what starts, retries and merges by itself, and when it stops
 - [Oversight](oversight.md): summaries, usage, cost, and timing analytics
 - [Workspaces](workspaces.md): folders, working copies and the settings of a workspace
 - [Configuration](configuration.md): environment variables and the settings

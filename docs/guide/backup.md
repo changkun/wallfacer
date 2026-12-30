@@ -4,7 +4,7 @@ Wallfacer keeps your tasks, notes and chats on your computer and nowhere else. A
 
 ## Make one
 
-Open **Settings → This computer** and choose a folder under **Backup**. Then press **Back up**. Wallfacer does not have to be stopped, and tasks can go on.
+Open **Settings › This computer** and choose a folder under **Backup**. Then press **Back up**. Wallfacer does not have to be stopped, and tasks can go on.
 
 Or run this in a terminal:
 

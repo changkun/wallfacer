@@ -2,7 +2,7 @@
 
 The meetings of your calendars can stand on the [schedule](schedule.md), beside your own events and the work of the agents, and you can be reminded of them. Wallfacer changes nothing in your calendars by itself. In some of them you can [add and change events](#changing-events-in-a-calendar) from the schedule.
 
-Open **Settings** › **Connections** and press **Calendars**. There are three ways to connect one:
+Open **Settings › Connections** and press **Calendars**. There are three ways to connect one:
 
 | Way | What you get | What it needs | Changing events |
 |---|---|---|---|

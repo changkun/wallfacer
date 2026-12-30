@@ -4,7 +4,7 @@ Wallfacer can take over the steps between the backlog and the pushed commit, one
 
 ## The switches
 
-The button with the bolt in the bar over the [board](board.md) opens its switches; a dot on it says that at least one is on. The same switches are under Settings › Execution, where the limits are too. They belong to the workspace, and all are off at first. A switch is only there when it can do something, so what needs GitHub appears once it is [connected](configuration.md#github).
+The button with the bolt in the bar over the [board](board.md) opens its switches; a dot on it says that at least one is on. The same switches are under **Settings › Execution**, where the limits are too. They belong to the workspace, and all are off at first. A switch is only there when it can do something, so what needs GitHub appears once it is [connected](configuration.md#github).
 
 | Switch | What Wallfacer does by itself |
 |---|---|
@@ -33,7 +33,7 @@ The text of an error can contain what a stranger has typed. When **Start** is on
 
 A task starts when there is room, the tasks that it waits for are merged, and its date has come. The one that most others wait for goes first, then the one that stands higher in the backlog.
 
-Settings › Execution has the number of tasks that run at the same time, and each [workspace](workspaces.md) can have its own. In all workspaces together it is eight, which `WALLFACER_MAX_AGENTS` changes; 0 takes the limit away.
+**Settings › Execution** has the number of tasks that run at the same time, and each [workspace](workspaces.md) can have its own. In all workspaces together it is eight, which `WALLFACER_MAX_AGENTS` changes; 0 takes the limit away.
 
 ### Fix
 

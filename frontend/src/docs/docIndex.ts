@@ -43,7 +43,7 @@ const lists: Record<Language, DocEntry[]> = {
     { slug: 'guide/getting-started', title: "快速开始", section: "入门", desc: "安装 Wallfacer，完成第一个任务。" },
     { slug: 'guide/concepts', title: "基本概念", section: "入门", desc: "工作区、任务、设计文档、agent 和工作流分别是什么，怎样配合。" },
     { slug: 'guide/inbox', title: "收件箱", section: "使用", desc: "等你处理的事情，以及每件事的下一步。" },
-    { slug: 'guide/board', title: "看板", section: "使用", desc: "编写任务、启动任务，检查并合并结果。" },
+    { slug: 'guide/board', title: "看板", section: "使用", desc: "编写任务，开始任务，查看并合并结果。" },
     { slug: 'guide/team', title: "团队", section: "使用", desc: "所有人共用一个看板：编写、领取和指派任务。" },
     { slug: 'guide/preview', title: "预览", section: "使用", desc: "启动任务里的应用，合并之前先试用更改。" },
     { slug: 'guide/chat', title: "对话", section: "使用", desc: "和 agent 讨论项目，让它编写设计文档和任务。" },

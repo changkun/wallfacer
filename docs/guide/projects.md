@@ -14,7 +14,7 @@ All that was there before stays in the first project.
 
 ## In the sidebar
 
-The sidebar lists the open projects, and a press opens the page of one. A gold number says how many of its tasks wait for you. A moving mark says that an agent is at work in it. The menu at the end of a row, which a right click opens as well, has **Edit…** and **Close**.
+The sidebar lists the open projects, and a press opens the page of one. A gold number says how many of its tasks wait for you. A turning ring says that an agent is at work in it, when nothing waits for you. The menu at the end of a row, which a right click opens as well, has **Edit…** and **Close**.
 
 Below **Board** and **Shipping**, **Chats** lists the newest [chats](chat.md) that belong to no project. The menu of a chat moves it to one.
 
