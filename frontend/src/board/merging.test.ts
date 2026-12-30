@@ -55,6 +55,7 @@ const UNPROVEN: Requirement = { given: 1, says: 'It greets', by: 'none' };
 /** Each is a reason not to merge yet: the task, and its line among what is open. */
 const OPEN: [string, Partial<TaskRecord>, string, Requirement[]?][] = [
   ['a merge that was stopped', { landing: { accepted_at: '', stop: { problem: 'in_the_way', text: 'week.ts has changes.' } } }, 'week.ts has changes. Retry merge'],
+  ['a conflict that an agent has resolved', { landing: { accepted_at: '', stop: { problem: 'resolved', text: 'The agent also changed week.ts.' } } }, 'The agent also changed week.ts. Merge'],
   ['a pause after its turns', { alone: 5, inbox: [question] }, 'Paused after 5 turns Resume'],
   ['a failed check', { hooks: [run({})] }, 'make test Failed Fix'],
   ['a check that could not run', { hooks: [run({ outcome: 'impossible' })] }, 'make test Error Rerun'],
@@ -80,7 +81,7 @@ describe('the main step of work that waits', () => {
     // What settles it has its button there and not a second time.
     expect(others().filter((name) => line.endsWith(name))).toEqual([]);
     // To merge all the same is one press away, also where it was stopped.
-    expect(others().filter((name) => name === 'Merge')).toHaveLength(line.endsWith('merge') ? 0 : 1);
+    expect(others().filter((name) => name === 'Merge')).toHaveLength(/merge$/i.test(line) ? 0 : 1);
   });
 
   it.each(DONE)('is the merge with %s, on both', async (_, over) => {

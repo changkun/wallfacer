@@ -218,12 +218,12 @@ describe('the open task', () => {
   it('settles there what keeps the work from landing', async () => {
     let questions: object[] = [{ folder: '/code/tally', branch: 'main', here: 1, remote: 2 }];
     const { server } = await open({ status: 'committing', targets: { '/code/tally': 'main' }, landing: { accepted_at: new Date().toISOString(), in: { '/code/tally': { place: 1, held: true } } } }, {
-      'GET /git/line-questions': () => ({ questions }), 'POST /git/line-questions': () => { questions = []; return {}; },
+      'GET /git/line-questions': () => ({ questions }), 'POST /git/line-questions': () => { questions = []; return { got: 2 }; },
     });
     expect(says()).toMatch(/Merging\s*for 1s/);
     expect(actions()).toEqual(['Leave queue']);
-    expect(says()).toContain('Merging into main is paused: local and remote have diverged (1 local commit, 2 remote commits).');
-    await press('Rebase local commits');
+    expect(says()).toContain('Merging into main is paused: local and remote have diverged.');
+    await press('Sync');
     expect(server.sent('POST /git/line-questions')).toEqual([{ folder: '/code/tally' }]);
     expect(says()).not.toContain('Merging into main is paused');
   });

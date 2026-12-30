@@ -72,9 +72,9 @@ describe('the sheet behind More', () => {
     expect(router.currentRoute.value.fullPath).toContain('/board?task=a');
   });
 
-  it('has the commits to pull', async () => {
-    const { server } = await more({ answers: { 'POST /git/sync': {} } });
-    await press('Pull 2 commits from the remote', sheet()!);
+  it('has the commits to sync', async () => {
+    const { server } = await more({ answers: { 'POST /git/sync': { got: 2 } } });
+    await press(/: pull 2 commits/, sheet()!);
     expect(server.sent('POST /git/sync')).toHaveLength(1);
   });
 

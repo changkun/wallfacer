@@ -3,11 +3,11 @@
 // it is from its remote, and what brings them together again.
 import { computed, ref } from 'vue';
 import LineQuestion from '../landing/LineQuestion.vue';
+import { useSync } from '../landing/sync';
 import AppIcon from '../ui/AppIcon.vue';
-import type { IconName } from '../ui/icons';
-import { useAction } from '../ui/action';
 import { plural } from '../lib/format';
 import BranchMenu from './BranchMenu.vue';
+import SyncButton from './SyncButton.vue';
 import { call } from '../stores/call';
 import { branchFact } from '../shipping/facts';
 import { useShippingStore } from '../shipping/state';
@@ -28,43 +28,29 @@ function stateOf(f: Repository) {
   return fact?.dot === 'err' || fact?.dot === 'run' ? fact : undefined;
 }
 
-interface Operation { label: string; doing: string; icon: IconName; route: 'POST /git/sync' | 'POST /git/push' | 'POST /git/rebase-on-main'; done: string }
-const OPERATIONS = {
-  sync: { label: 'Pull', doing: 'Pulling…', icon: 'down', route: 'POST /git/sync', done: 'is up to date with its remote' },
-  push: { label: 'Push', doing: 'Pushing…', icon: 'up', route: 'POST /git/push', done: 'was pushed' },
-  rebase: { label: 'Rebase', doing: 'Rebasing…', icon: 'branch', route: 'POST /git/rebase-on-main', done: 'was rebased' },
-} satisfies Record<string, Operation>;
+type Operation = 'sync' | 'rebase';
+const ROUTES = { sync: 'POST /git/sync', rebase: 'POST /git/rebase-on-main' } as const;
 
-interface Offer { id: keyof typeof OPERATIONS; commits: number; title: string }
-/** What there is to do between a branch and its remote. Nothing is offered that would change nothing. */
-function offered(f: Repository): Offer[] {
-  if (!f.has_remote) return [];
-  const of = repositories.value.length > 1 ? `${f.name}: ` : '';
-  const all: Offer[] = [
-    { id: 'sync', commits: f.behind_count, title: `${of}Pull ${plural(f.behind_count, 'commit')} from the remote` },
-    { id: 'push', commits: f.ahead_count, title: `${of}Push ${plural(f.ahead_count, 'commit')} to the remote` },
-  ];
-  if (f.main_branch && f.branch !== f.main_branch) {
-    all.push({ id: 'rebase', commits: f.behind_main_count ?? 0, title: `${of}Rebase ${f.branch} on ${f.main_branch}, which has ${plural(f.behind_main_count ?? 0, 'new commit')}` });
-  }
-  return all.filter((o) => o.commits > 0);
-}
-
-/** The operation that a folder is at. */
-const at = ref<Record<string, keyof typeof OPERATIONS>>({});
-const isAt = (f: Repository, o: Offer) => operation.busy(f.path) && at.value[f.path] === o.id;
-const operation = useAction(async (f: Repository, id: keyof typeof OPERATIONS) => {
-  at.value[f.path] = id;
+/** The operation that a person has started here with a folder. */
+const started = ref<Record<string, Operation>>({});
+const operation = useSync(async (f: Repository, what: Operation) => {
+  started.value[f.path] = what;
   try {
-    await call(OPERATIONS[id].route, { body: { workspace: f.path } });
+    return await call(ROUTES[what], { body: { workspace: f.path } });
   } finally {
     await branches.folders.reload();
+    delete started.value[f.path];
   }
-}, {
-  failed: 'The branch was not changed.',
-  done: (_, f, id) => `${f.branch} ${OPERATIONS[id].done}.`,
-  key: (f) => f.path,
-});
+}, { failed: (_, what) => (what === 'sync' ? 'Sync failed.' : 'Rebase failed.'), key: (f) => f.path });
+
+/** What git does with a folder now, by this page or another one. */
+const under = (f: Repository): Operation | undefined => started.value[f.path] ?? (f.syncing ? 'sync' : undefined);
+
+const isApart = (f: Repository) => !!branches.syncTask(f) || (f.has_remote && (f.behind_count > 0 || f.ahead_count > 0 || under(f) === 'sync'));
+const isBehindMain = (f: Repository) => !branches.syncTask(f) && f.has_remote && !!f.main_branch && f.branch !== f.main_branch && f.behind_main_count > 0;
+
+const nameOf = (f: Repository) => (repositories.value.length > 1 ? `${f.branch} of ${f.name}` : f.branch);
+const rebaseTitle = (f: Repository) => `Rebase ${nameOf(f)} on ${f.main_branch}, which has ${plural(f.behind_main_count, 'new commit')}`;
 </script>
 
 <template>
@@ -75,17 +61,19 @@ const operation = useAction(async (f: Repository, id: keyof typeof OPERATIONS) =
         :folder="f.path" :branch="f.branch" :label="repositories.length > 1 ? `${f.name}: ${f.branch}` : f.branch"
         :state="stateOf(f)" @changed="branches.folders.reload()"
       />
-      <div v-if="offered(f).length" class="branch-offers">
-        <button
-          v-for="o in offered(f)" :key="o.id" type="button" class="btn sm branch-offer" :title="o.title" :aria-label="o.title"
-          :disabled="operation.busy(f.path)" @click="operation.run(f, o.id)"
-        >
-          <AppIcon :name="isAt(f, o) ? 'spinner' : OPERATIONS[o.id].icon" :size="14" />
-          <span v-if="!folded" class="branch-offer__what">{{ isAt(f, o) ? OPERATIONS[o.id].doing : OPERATIONS[o.id].label }}</span>
-          <span class="branch-offer__commits">{{ o.commits }}</span>
-        </button>
-      </div>
-      <LineQuestion v-if="!folded" class="branch-question" :folder="f.path" />
+      <SyncButton
+        v-if="isApart(f)" :repository="f" :name="nameOf(f)" :task="branches.syncTask(f)" :folded="folded"
+        :syncing="under(f) === 'sync'" :disabled="!!under(f)" @sync="operation.run(f, 'sync')"
+      />
+      <button
+        v-if="isBehindMain(f)" type="button" class="btn quiet lead branch-step branch-rebase" :title="rebaseTitle(f)" :aria-label="rebaseTitle(f)"
+        :disabled="!!under(f)" @click="operation.run(f, 'rebase')"
+      >
+        <AppIcon :name="under(f) === 'rebase' ? 'spinner' : 'branch'" :size="12" />
+        <span v-if="!folded">{{ under(f) === 'rebase' ? 'Rebasing' : 'Rebase' }}</span>
+        <span class="branch-commits">{{ f.behind_main_count }}</span>
+      </button>
+      <LineQuestion v-if="!folded" class="branch-question" :folder="f.path" :synced="isApart(f) ? f.branch : undefined" />
     </li>
   </ul>
 </template>
@@ -106,55 +94,52 @@ const operation = useAction(async (f: Repository, id: keyof typeof OPERATIONS) =
   gap: 4px;
   min-width: 0;
 }
-/* Commits that wait to be exchanged are the one thing of color at the top of the sidebar, so
-   that nobody works on without them. */
-.branch-offers {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 6px;
-  flex-basis: 100%;
-  padding: 2px 0 6px;
+/* Commits that wait stand on the line of their branch. */
+.btn.branch-step {
+  gap: 5px;
+  min-width: 0;
+  font-size: var(--fs-xs);
 }
-.btn.branch-offer {
-  /* Two stand side by side. A third one, which has the longest word, gets a line of its own. */
-  flex: 1 1 88px;
-  background: var(--gold);
-  color: var(--gold-fg);
+.btn.branch-rebase {
+  margin: 2px var(--row-reach) 6px;
 }
-.btn.branch-offer:hover {
-  background: color-mix(in srgb, var(--gold) 86%, var(--gold-fg));
-}
-.branch-offer__what {
-  flex: 1;
-  text-align: left;
-}
-.branch-offer__commits {
-  min-width: 20px;
-  padding: 0 6px;
-  border-radius: var(--r-xs);
-  background: color-mix(in srgb, var(--gold-fg) 15%, transparent);
-  font-size: var(--fs-sm);
-  line-height: 18px;
+.branch-commits {
+  display: inline-flex;
+  align-items: center;
   font-variant-numeric: tabular-nums;
-  text-align: center;
 }
 .branches--folded {
+  align-self: stretch;
   padding: 4px 0 0;
 }
-.branches--folded .branch-offers {
+.branches--folded li {
   flex-direction: column;
-  padding: 0 2px 4px;
+  align-items: stretch;
+  gap: 6px;
+  padding: 0 4px 4px;
 }
-.branches--folded .btn.branch-offer {
-  flex: none;
+.branches--folded .btn.branch-step {
   flex-direction: column;
   gap: 3px;
-  min-width: 0;
   height: auto;
+  margin: 0;
   padding: 6px 0;
 }
 .branch-question {
   flex-basis: 100%;
   padding: 0 var(--row-reach) 6px;
+}
+/* Lower than the branch, so that the line stays when the button comes. */
+@media (max-width: 860px) {
+  .branches {
+    --h-control-sm: 28px;
+    --beside: 10px;
+  }
+}
+@media (min-width: 861px) {
+  .branches {
+    --h-control-sm: 20px;
+    --beside: 7px;
+  }
 }
 </style>

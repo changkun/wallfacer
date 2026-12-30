@@ -144,6 +144,10 @@
   --gold: #f5bd41;
   --gold-fg: #2e1f00;
 
+  /* Commits to pull or to push. It is darker than the red of a failure, and has light words on it. */
+  --exchange: #a93b16;
+  --exchange-fg: #ffffff;
+
   /* The letter of the mark and the ball in it (ui/brand.svg). No palette changes them. */
   --brand: #17171a;
   --brand-ball: #f0b000;
@@ -253,6 +257,9 @@
 
   --gold: #eab543;
   --gold-fg: #241800;
+
+  --exchange: #b0421d;
+  --exchange-fg: #fff4ee;
 
   --brand: #fbfaf7;
   --brand-ball: #ffc91f;

@@ -60,12 +60,11 @@ describe('the bar at the foot of a phone', () => {
   });
 
   it.each([
-    [{ behind_count: 2 }, 'More, Commits to pull'],
-    [{ ahead_count: 1 }, 'More, Commits to push'],
-    [{ behind_count: 2, ahead_count: 1 }, 'More, Commits to pull and push'],
+    [{ behind_count: 2 }, 'More, Commits to sync'],
+    [{ ahead_count: 1 }, 'More, Commits to sync'],
     [{}, 'More'],
     [{ ahead_count: 1, has_remote: false }, 'More'],
-  ])('tells at More that commits wait to be pulled or pushed: %o', async (state, name) => {
+  ])('tells at More that commits wait to be synced: %o', async (state, name) => {
     openWorkspace();
     serve({ 'GET /git/status': [{ path: '/srv/app', name: 'app', is_git_repo: true, branch: 'main', has_remote: true, ahead_count: 0, behind_count: 0, behind_main_count: 0, ...state }] });
     await show(BottomBar, { pinia, at: '/board' });
@@ -80,7 +79,7 @@ describe('the bar at the foot of a phone', () => {
     expect(entries().at(-1)).toBe('More');
     FakeStream.of('/git/stream').send('message', [{ ...folder, behind_count: 1 }]);
     await settle();
-    expect(entries().at(-1)).toBe('More, Commits to pull');
+    expect(entries().at(-1)).toBe('More, Commits to sync');
   });
 
   it('has the place of the sidebar, which a wide window has', async () => {

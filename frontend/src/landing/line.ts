@@ -1,6 +1,6 @@
 // The line of a repository: the accepted tasks whose work is on its way onto its
 // branch, one after the other. The server stores with each task where it stands.
-import type { LandingIn, Task } from '../api/types.gen';
+import type { LandingIn, LandingStop, Task } from '../api/types.gen';
 import { isReviewing } from '../hooks/review';
 import { nth } from '../lib/format';
 import { LANDING_STEP, type Tone } from '../lib/labels';
@@ -34,6 +34,9 @@ export function standing(task: Landing): { text: string; tone: Tone } {
 
 /** Whether the work is in pull requests and has nothing to wait for but their merge. */
 export const waitsForHost = (task: Landing): boolean => task.status === 'waiting' && !!task.landing?.on_host && !task.landing.stop;
+
+/** Whether the merge was stopped for a person to look at the changes, and nothing has failed. */
+export const asksToLook = (stop: LandingStop): boolean => stop.problem === 'look' || stop.problem === 'resolved';
 
 /** The numbers of the pull requests of a task that have not ended, as in "#8 and #12". */
 export function openPulls(task: Pick<Task, 'pulls'>): string[] {

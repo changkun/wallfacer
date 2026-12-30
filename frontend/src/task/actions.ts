@@ -4,11 +4,11 @@
 import { useRouter } from 'vue-router';
 import { ApiError } from '../api/client';
 import type { Task, TaskRecord, TaskStatus } from '../api/types';
-import type { LookFile, ReviewMethod } from '../api/types.gen';
+import type { LandingStop, LookFile, ReviewMethod } from '../api/types.gen';
 import { useBoardStore } from '../board/board';
 import { CHECKOUT } from '../hooks/hooks';
 import { REVIEWS, usualReview } from '../hooks/review';
-import { canLeave, openPulls, waitsForHost } from '../landing/line';
+import { asksToLook, canLeave, openPulls, waitsForHost } from '../landing/line';
 import { useWay, type Way } from '../landing/way';
 import { listed } from '../lib/format';
 import { hookFileLink } from '../lib/links';
@@ -80,7 +80,7 @@ export const ACCEPT: Record<Way, Named> = {
 /** What it is called once the way to the branch was stopped. */
 const AGAIN: Record<Way, string> = { merge: 'Retry merge', pull: 'Retry', update: 'Retry' };
 
-type State = Pick<TaskRecord, 'status' | 'archived' | 'kind' | 'session_id' | 'worktree_paths' | 'deleted_at' | 'failure_category' | 'steps' | 'landing' | 'commit_hashes' | 'merges' | 'shared' | 'held_hooks' | 'queued_at' | 'hooks' | 'asked' | 'routine_enabled' | 'evidence' | 'result' | 'inbox' | 'alone'>;
+type State = Pick<TaskRecord, 'status' | 'archived' | 'kind' | 'session_id' | 'worktree_paths' | 'deleted_at' | 'failure_category' | 'steps' | 'landing' | 'commit_hashes' | 'merges' | 'shared' | 'held_hooks' | 'queued_at' | 'hooks' | 'asked' | 'routine_enabled' | 'evidence' | 'result' | 'inbox' | 'alone' | 'syncs'>;
 
 /** Whether an agent has a working copy for the task, with changes that are nowhere else. */
 export const hasWork = (task: Pick<Task, 'worktree_paths'>) => Object.keys(task.worktree_paths ?? {}).length > 0;
@@ -107,6 +107,8 @@ function actionsFor(task: State, turnsAlone: number): TaskAction[] {
   if (task.shared?.left && !isOver(task)) return ['delete'];
   const resume = !!task.session_id && 'resume';
   const copy = hasWork(task);
+  // One that syncs its branch itself does that when it is merged.
+  const sync = copy && !task.syncs && 'sync';
   const undo = landedIn(task).length > 0 && 'take-back';
   const team = !!task.shared && 'hand-over';
   const offered: Record<TaskStatus, (TaskAction | false)[]> = {
@@ -114,8 +116,8 @@ function actionsFor(task: State, turnsAlone: number): TaskAction[] {
     in_progress: [!isStopping(task) && 'stop', team, 'cancel', 'delete'],
     committing: [canLeave(task) && 'take-out'],
     // Its agent has not begun.
-    waiting: isBeforeWork(task) ? ['hooks', team, 'cancel', 'delete'] : [!!task.held_hooks && 'hooks', !waitsForHost(task) && 'done', !waitsForHost(task) && 'land', resume, copy && 'review', copy && 'sync', team, 'cancel', 'delete'],
-    failed: [resume, 'retry', 'to-backlog', copy && 'sync', team, 'cancel', 'delete'],
+    waiting: isBeforeWork(task) ? ['hooks', team, 'cancel', 'delete'] : [!!task.held_hooks && 'hooks', !waitsForHost(task) && 'done', !waitsForHost(task) && 'land', resume, copy && 'review', sync, team, 'cancel', 'delete'],
+    failed: [resume, 'retry', 'to-backlog', sync, team, 'cancel', 'delete'],
     done: ['archive', undo, 'retry', 'to-backlog', 'delete'],
     cancelled: ['retry', 'to-backlog', 'archive', undo, 'delete'],
   };
@@ -171,7 +173,11 @@ export function useTaskActions() {
   /** What an action is called for a task. */
   const named = (task: Parameters<typeof way>[0], what: TaskAction): Named => (what === 'done' ? ACCEPT[way(task)] : TASK_ACTIONS[what]);
 
-  const acceptAgain = (task: Parameters<typeof way>[0]) => ({ label: AGAIN[way(task)], title: ACCEPT[way(task)].title ?? ACCEPT[way(task)].label });
+  /** What accepting is called beside the reason why the last time was not enough. */
+  function acceptAgain(task: Parameters<typeof way>[0], stop: LandingStop) {
+    const { label, title = label } = ACCEPT[way(task)];
+    return { label: asksToLook(stop) ? label : AGAIN[way(task)], title };
+  }
 
   const turnsAlone = () => workspace.state?.workspace.turns_alone ?? 0;
   /** Why its agent does not go on by itself, or nothing. */

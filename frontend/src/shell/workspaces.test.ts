@@ -1,13 +1,13 @@
 // The controls around workspaces: changing, setting up, and their branches.
 import { beforeEach, describe, expect, it } from 'vitest';
 import type { Workspace } from '../api/types';
-import type { LandingIn, LineQuestions } from '../api/types.gen';
+import type { BranchSynced, LandingIn, LineQuestions, Task } from '../api/types.gen';
 import { useConnection } from '../lib/connection';
 import { useUiStore } from '../stores/ui';
 import { useWorkspacesStore } from '../stores/workspaces';
 import { useToastStore } from '../ui/toast';
 import { anOrganization, chess, joined } from '../../tests/organizations';
-import { alerts, aWorkspace, connection, control, FakeStream, fill, gone, key, openWorkspace, press, Refusal, serve, settle, show, stores, windowIs, wordsOf, type Answers } from '../../tests/page';
+import { alerts, aWorkspace, connection, control, FakeStream, fill, gone, key, later, openWorkspace, press, Refusal, serve, settle, show, stores, textsIn, windowIs, wordsOf, type Answers } from '../../tests/page';
 import { aRepository } from '../../tests/shipping';
 import { aTask } from '../../tests/task';
 import { useTaskStore } from '../stores/tasks';
@@ -158,13 +158,21 @@ describe('the branches', () => {
     ahead_count: 1, behind_count: 0, main_branch: 'main', behind_main_count: 3,
   };
 
-  it('offers only what there is to do', async () => {
-    serve({ 'GET /git/status': [folder, { ...folder, path: '/x', name: 'notes', is_git_repo: false }] });
+  it('has one button for the commits of both sides', async () => {
+    const server = serve({ 'GET /git/status': [{ ...folder, behind_count: 2 }, { ...folder, path: '/x', name: 'notes', is_git_repo: false }], 'POST /git/sync': { got: 2 } });
     const { host } = await show(WorkspaceBranches, { pinia });
     expect(host.querySelectorAll('li')).toHaveLength(1);
-    expect(control('Push 1 commit to the remote').textContent!.replace(/\s+/g, '')).toBe('Push1');
+    expect(textsIn(control('Sync topic: pull 2 commits, push 1 commit'))).toBe('Sync 2 1');
     expect(control('Rebase topic on main, which has 3 new commits')).toBeTruthy();
-    expect(() => control(/^Pull/)).toThrow();
+    await press(/^Sync topic/);
+    expect(server.sent('POST /git/sync')).toEqual([{ workspace: folder.path }]);
+    expect(toasts(), 'the commits are gone from the button').toEqual([]);
+  });
+
+  it('counts only the side that has commits', async () => {
+    serve({ 'GET /git/status': [folder] });
+    await show(WorkspaceBranches, { pinia });
+    expect(textsIn(control('Sync topic: push 1 commit'))).toBe('Sync 1');
   });
 
   it('offers nothing where nothing would change', async () => {
@@ -174,12 +182,63 @@ describe('the branches', () => {
     expect([...host.querySelectorAll('button')].map((b) => b.textContent!.trim())).toEqual(['topic']);
   });
 
-  it('says in the narrow sidebar too that there are commits to pull, and pulls them', async () => {
-    const server = serve({ 'GET /git/status': [{ ...folder, ahead_count: 0, behind_count: 2 }], 'POST /git/sync': {} });
+  it('syncs from the narrow sidebar too', async () => {
+    const server = serve({ 'GET /git/status': [{ ...folder, ahead_count: 0, behind_count: 2 }], 'POST /git/sync': { got: 2 } });
     const { host } = await show(WorkspaceBranches, { pinia, props: { folded: true } });
     expect(host.textContent).not.toContain('topic');
-    await press('Pull 2 commits from the remote');
+    await press('Sync topic: pull 2 commits');
     expect(server.sent('POST /git/sync')).toHaveLength(1);
+  });
+
+  it('shows what goes on, also of a sync that another window has started', async () => {
+    const { answer, give } = later<BranchSynced>();
+    serve({ 'GET /git/status': [folder], 'POST /git/sync': () => answer });
+    await show(WorkspaceBranches, { pinia });
+    await press(/^Sync topic/);
+    const button = () => control(/^Sync topic/) as HTMLButtonElement;
+    expect([textsIn(button()), button().disabled]).toEqual(['Syncing', true]);
+    give({ got: 1 });
+    await settle();
+    expect(textsIn(button())).toBe('Sync 1');
+    FakeStream.of('/git/stream').send('message', [{ ...folder, ahead_count: 0, syncing: true }]);
+    await settle();
+    expect([textsIn(button()), button().disabled]).toEqual(['Syncing', true]);
+  });
+
+  it('leads to the task that resolves a conflict until that is over', async () => {
+    const syncs = { folder: folder.path, branch: 'topic', commit: 'c1', onto: 'refs/remotes/origin/topic' };
+    const sync = (over: Partial<Task>) => useTaskStore().replace([aTask({ id: 't6', syncs: { ...syncs, folder: '/other' }, status: 'waiting' }), aTask({ id: 't7', syncs, ...over })]);
+    let ahead = 1;
+    serve({ 'GET /git/status': () => [{ ...folder, ahead_count: ahead }] });
+    const { host, router } = await show(WorkspaceBranches, { pinia });
+    sync({ status: 'in_progress' });
+    await settle();
+    expect(textsIn(control('An agent is resolving conflicts in topic'))).toBe('Resolving');
+    expect(() => control(/^Rebase/), 'the task has the commits').toThrow();
+    sync({ status: 'waiting' });
+    await settle();
+    expect(textsIn(control('Review the conflicts in topic'))).toBe('Review');
+    await press('Review the conflicts in topic');
+    expect(router.currentRoute.value.fullPath).toBe('/board?task=t7');
+    for (const over of [{ status: 'cancelled' }, { status: 'waiting', archived: true }] as const) {
+      sync(over);
+      await settle();
+      expect(textsIn(control(/^Sync topic/)), over.status).toBe('Sync 1');
+    }
+    sync({ status: 'committing' });
+    await settle();
+    ahead = 0;
+    sync({ status: 'done' });
+    await settle();
+    expect(host.textContent, 'the counts are those after the merge').not.toContain('Sync');
+  });
+
+  it('leads there from the narrow sidebar too', async () => {
+    serve({ 'GET /git/status': [folder] });
+    useTaskStore().replace([aTask({ id: 't7', status: 'waiting', syncs: { folder: folder.path, branch: 'topic', commit: 'c1', onto: 'refs/remotes/origin/topic' } })]);
+    const { router } = await show(WorkspaceBranches, { pinia, props: { folded: true } });
+    await press('Review the conflicts in topic');
+    expect(router.currentRoute.value.fullPath).toBe('/board?task=t7');
   });
 
   it('follows the stream', async () => {
@@ -202,23 +261,27 @@ describe('the branches', () => {
   });
 
   it('are changed in the workspace that is open now', async () => {
-    const server = serve({ 'GET /git/status': [{ ...folder, behind_count: 1 }], 'POST /git/sync': {} });
+    const server = serve({ 'GET /git/status': [{ ...folder, behind_count: 1 }], 'POST /git/sync': { got: 1 } });
     await show(WorkspaceBranches, { pinia });
     openWorkspace('two', two.folders);
     await settle();
-    await press('Pull 1 commit from the remote');
+    await press(/^Sync topic/);
     expect(server.sent('POST /git/sync')).toHaveLength(1);
-    expect(toasts()).toEqual(['topic is up to date with its remote.']);
   });
 
   it('says why git changed nothing', async () => {
     serve({
       'GET /git/status': [folder],
+      'POST /git/sync': new Refusal(409, 'Your changes without a commit are in the way.', 'git_changes_in_the_way', { files: ['greet.go'] }),
       'POST /git/rebase-on-main': new Refusal(409, 'A task is being merged in this repository. Try again in a moment.', 'git_work_lands'),
     });
     await show(WorkspaceBranches, { pinia });
     await press(/^Rebase topic/);
-    expect(toasts()).toEqual([expect.stringContaining('A task is being merged in this repository. Try again in a moment.')]);
+    await press(/^Sync topic/);
+    expect(toasts()).toEqual([
+      'Rebase failed. A task is being merged in this repository. Try again in a moment.',
+      'Sync failed. Your changes without a commit are in the way. (greet.go)',
+    ]);
   });
 
   const landing = (id: string, title: string, over: LandingIn) => aTask({
@@ -237,9 +300,16 @@ describe('the branches', () => {
     expect(control('Retry').title).toBe('fatal: could not resolve host');
     answer = { questions: [{ folder: folder.path, branch: 'main', here: 2, remote: 1 }] };
     await press('Retry');
-    expect(host.textContent).toContain('local and remote have diverged (2 local commits, 1 remote commit)');
+    expect(host.textContent).toContain('Merging into main is paused: local and remote have diverged.');
+    expect(control('Sync').title).toBe('2 local commits, 1 remote commit');
     expect(toasts()).toEqual([expect.stringContaining('Your commits change the same lines as those of the remote. (greet.go, wave.go)')]);
     expect(server.sent('POST /git/line-questions')).toEqual([{ folder: folder.path }]);
+    // The branch that is checked out has its button already.
+    FakeStream.of('/git/stream').send('message', [{ ...folder, branch: 'main', behind_count: 1 }]);
+    await settle();
+    expect(host.textContent).toContain('Merging into main is paused');
+    expect(() => control('Sync')).toThrow();
+    expect(control(/^Sync main/)).toBeTruthy();
   });
 
   it('are asked about only while a task stands still', async () => {

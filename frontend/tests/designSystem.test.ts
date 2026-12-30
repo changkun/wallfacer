@@ -229,6 +229,7 @@ describe('text can be read on every surface of every palette', () => {
       }
     }
     check('--gold-fg on --gold', t['--gold-fg'], t['--gold']);
+    check('--exchange-fg on --exchange', t['--exchange-fg'], t['--exchange']);
     expect(poor).toEqual([]);
     for (const s of surfaces.filter((s) => s === '--bg' || surfaces === WINDOW)) expect(contrast(t['--ink'], t[s])).toBeGreaterThanOrEqual(10);
   });
@@ -368,7 +369,7 @@ describe('what a component may set by itself', () => {
         .filter(({ on, does }) => isButton(on) && /(?<![-\w])((min|max)-)?(height|width|padding[a-z-]*): [^;]*(?<!- )\b[1-9]\d*px/.test(does))
         .map(({ on }) => `${file.split('/').at(-1)} ${on}`);
     });
-    expect(own).toEqual(['WorkspaceBranches.vue .branches--folded .btn.branch-offer']); // a mark over its word, in the folded rail
+    expect(own).toEqual(['WorkspaceBranches.vue .branches--folded .btn.branch-step']); // a mark over its word, in the folded rail
   });
 
   // What hides its overflow cuts off the part of a "g" that is below a line as high as the letters.

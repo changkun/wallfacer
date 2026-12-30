@@ -2,14 +2,17 @@
 // Why nothing lands on the branch of a folder, and what gets it going again; nothing
 // where work lands. Commits of a person are never moved without a press here.
 import { computed } from 'vue';
-import { withNames } from '../api/client';
 import { plural } from '../lib/format';
 import { useWhileSeen } from '../ui/whileSeen';
 import { call } from '../stores/call';
-import { useAction } from '../ui/action';
 import { useLineQuestions } from './questions';
+import { useSync } from './sync';
 
-const props = defineProps<{ folder: string }>();
+const props = defineProps<{
+  folder: string;
+  /** The branch that has its own button to sync beside this. */
+  synced?: string;
+}>();
 
 const questions = useLineQuestions();
 const question = computed(() => questions.inFolder(props.folder));
@@ -22,16 +25,13 @@ const said = computed(() => {
   const { no_answer: silent, branch, here, remote } = question.value;
   if (silent) return { branch, why: 'the remote is unreachable', button: 'Retry', title: silent };
   return {
-    branch, button: 'Rebase local commits',
-    why: `local and remote have diverged (${plural(here, 'local commit')}, ${plural(remote, 'remote commit')})`,
-    title: `Rebase your ${plural(here, 'commit')} onto the remote ${branch}`,
+    branch, why: 'local and remote have diverged', button: branch === props.synced ? '' : 'Sync',
+    title: `${plural(here, 'local commit')}, ${plural(remote, 'remote commit')}`,
   };
 });
-const settle = useAction(async () => {
+const settle = useSync(async () => {
   try {
-    await call('POST /git/line-questions', { body: { folder: props.folder } });
-  } catch (e) {
-    throw withNames(e, 'files');
+    return await call('POST /git/line-questions', { body: { folder: props.folder } });
   } finally {
     await questions.answer.reload();
   }
@@ -41,7 +41,7 @@ const settle = useAction(async () => {
 <template>
   <div v-if="said" class="line-question">
     <p>Merging into <strong>{{ said.branch }}</strong> is paused: {{ said.why }}.</p>
-    <button type="button" class="btn quiet lead" :title="said.title" :disabled="settle.busy()" @click="settle.run()">{{ said.button }}</button>
+    <button v-if="said.button" type="button" class="btn quiet lead" :title="said.title" :disabled="settle.busy()" @click="settle.run()">{{ said.button }}</button>
   </div>
 </template>
 

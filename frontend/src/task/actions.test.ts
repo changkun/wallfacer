@@ -43,6 +43,10 @@ describe('what a task offers', () => {
     expect(offered({ ...onGitHub(7), landing: { accepted_at: '', on_host: true, stop: { problem: 'closed', text: '' } } })).toBe('done cancel delete');
     expect(offered({ status: 'failed', session_id: 's', ...copy })).toBe('resume retry to-backlog sync cancel delete');
     expect(offered({ status: 'failed' })).toBe('retry to-backlog cancel delete');
+    // One that syncs its branch itself does that when it is merged.
+    const syncs = { folder: '/repo', branch: 'main', commit: 'c1', onto: 'refs/remotes/origin/main' };
+    expect(offered({ status: 'waiting', session_id: 's', syncs, ...copy })).toBe('done resume review cancel delete');
+    expect(offered({ status: 'failed', session_id: 's', syncs, ...copy })).toBe('resume retry to-backlog cancel delete');
     expect(offered({ status: 'done', session_id: 's' })).toBe('archive retry to-backlog delete');
     expect(offered({ status: 'done', commit_hashes: { '/repo': 'c1' } })).toBe('archive take-back retry to-backlog delete');
     expect(offered({ status: 'cancelled', commit_hashes: { '/repo': 'c1' } })).toBe('retry to-backlog archive delete');

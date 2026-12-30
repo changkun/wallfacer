@@ -88,7 +88,7 @@ function search() {
   margin: -10px 0 -10px calc(-1 * var(--row-reach));
 }
 .more__branches {
-  margin-top: -14px;
+  margin-top: -6px; /* the button is higher than the words, and the sheet cuts what stands above it */
 }
 .more__branches,
 .more > .running {

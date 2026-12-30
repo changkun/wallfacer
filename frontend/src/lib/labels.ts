@@ -95,6 +95,7 @@ export const LANDING_PROBLEM: Record<LandingProblem, string> = {
   closed: 'Pull request closed',
   merged: 'Partly merged',
   look: 'Needs review',
+  resolved: 'Conflict resolved',
   review: 'Needs agent review',
   hooks: 'Hooks to allow',
   changed: 'Changed since approval',
