@@ -13,6 +13,7 @@ const FINISHED = [
   'attachments/',
   'comments/',
   'hooks/',
+  'demo/',
   'lib/',
   'preview/',
   'recording/',
