@@ -93,6 +93,8 @@
   font-size: 0.9em;
   padding: 1px 6px;
   border-radius: var(--r-xs);
+  /* An address is longer than the line of a phone. */
+  overflow-wrap: anywhere;
 }
 .prose-content pre {
   background: var(--bg-hover);
@@ -152,6 +154,9 @@
 .prose-content th,
 .prose-content td code {
   white-space: nowrap;
+}
+.prose-content td code {
+  overflow-wrap: normal;
 }
 .prose-content :is(th, td) {
   padding: 7px 24px 7px 0;

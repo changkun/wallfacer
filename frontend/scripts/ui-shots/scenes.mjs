@@ -1115,7 +1115,7 @@ export const SCENES = {
   'analytics-details': { at: '/settings?tab=analytics&view=details' },
   docs: { at: '/docs' },
   'docs-page': { at: '/docs/guide/board' },
-  'docs-section': { at: '/docs/guide/configuration#sign-in-and-cloud-oidc', settle: 1200 },
+  'docs-section': { at: '/docs/guide/configuration#sign-in-oidc', settle: 1200 },
   settings: { at: '/settings' },
   'settings-execution': { at: '/settings?tab=execution', before: everySwitch },
   'settings-prompts': { at: '/settings?tab=prompts' },

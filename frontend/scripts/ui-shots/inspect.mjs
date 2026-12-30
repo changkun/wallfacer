@@ -70,6 +70,7 @@ export function inspect({ foreign }) {
   for (const el of all.filter((e) => !e.matches('table, .cm-scroller'))) {
     const over = el.scrollWidth - el.clientWidth;
     if (/auto|scroll/.test(style(el).overflowX) && over > 1 && over < 24 && el.clientWidth > 1) say('the content is a little too wide', el, `(${over}px)`);
+    if (el.querySelector('main') && over > 1) say('a page scrolls sideways', el, `(${over}px)`);
   }
 
   // 2. A control has a name, can be reached, lies inside the window, and nothing covers it but
