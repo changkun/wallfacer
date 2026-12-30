@@ -47,7 +47,6 @@ export const shell = {
   'Update {0}': '更新 {0}',
   Recent: '最近',
   'The workspace was not opened.': '未能打开工作区。',
-  'No folder': '没有文件夹',
   Syncing: '正在同步',
   'An agent is resolving conflicts in {0}': 'Agent 正在解决 {0} 的冲突',
   'Review the conflicts in {0}': '查看 {0} 的冲突',

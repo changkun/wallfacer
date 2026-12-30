@@ -43,7 +43,7 @@ const tipAt = computed(() => {
   <section class="group" :aria-label="title">
     <div class="group-head">
       <h2>{{ title }}</h2>
-      <span v-if="chart.each > 1" class="chart-note">{{ chart.each }} days per bar</span>
+      <span v-if="chart.each > 1" class="chart-note">{{ tn(chart.each, '{0} day per bar', '{0} days per bar') }}</span>
     </div>
     <p v-if="empty" class="chart-none">{{ none }}</p>
     <div v-else class="chart">
@@ -51,7 +51,7 @@ const tipAt = computed(() => {
         <span v-for="m in marks" :key="m" :style="{ bottom: `${(m / top) * 100}%` }">{{ format(m) }}</span>
       </div>
       <div
-        class="chart-plot" role="group" tabindex="0" :aria-label="`${title}. Use the arrow keys to move.`"
+        class="chart-plot" role="group" tabindex="0" :aria-label="t('{0}. Use the arrow keys to move.', title)"
         @keydown="onKey" @focus="at ??= bars.length - 1" @blur="at = null" @pointerleave="at = null"
       >
         <i v-for="m in marks" :key="m" class="chart-line" :style="{ bottom: `${(m / top) * 100}%` }" />
@@ -66,7 +66,7 @@ const tipAt = computed(() => {
         </div>
       </div>
       <div class="chart-days" aria-hidden="true">
-        <span v-for="(b, i) in bars" :key="b.label" :class="{ 'chart-days__second': ((bars.length - 1 - i) / labelled) % 2 === 1 }"><template v-if="(bars.length - 1 - i) % labelled === 0">{{ b.label.split(/,| to /)[0] }}</template></span>
+        <span v-for="(b, i) in bars" :key="b.label" :class="{ 'chart-days__second': ((bars.length - 1 - i) / labelled) % 2 === 1 }"><template v-if="(bars.length - 1 - i) % labelled === 0">{{ b.first }}</template></span>
       </div>
       <div class="chart-table">
         <table>

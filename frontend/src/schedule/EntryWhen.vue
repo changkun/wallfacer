@@ -33,7 +33,7 @@ const valueOf = (e: Event) => (e.target as HTMLInputElement).value;
   <div v-if="!form.allDay" class="option entry-when">
     <span class="option__name" aria-hidden="true">Time</span>
     <input :value="form.from" type="time" class="field" aria-label="From" @input="begin({ from: valueOf($event) })">
-    <span>to</span> <input v-model="form.to" type="time" class="field" aria-label="To">
+    <span>{{ t('to', { as: 'time' }) }}</span> <input v-model="form.to" type="time" class="field" :aria-label="t('To', { as: 'time' })">
     <span v-if="endsLater(form)">{{ date(endOf(form)) }}</span>
   </div>
   <div v-else-if="!form.again" class="option entry-when">

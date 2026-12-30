@@ -1,5 +1,6 @@
 // The rows of the cost tables.
 import type { StatsResponse, UsageStat } from '../api/types.gen';
+import { t } from '../i18n';
 import { ACTIVITY, FAILURE, labelOf, TASK_STATUS } from '../lib/labels';
 import { cost, count } from '../lib/format';
 import type { FigureRow } from './FigureTable.vue';
@@ -7,9 +8,9 @@ import type { FigureRow } from './FigureTable.vue';
 /** The row for what no activity, folder or status accounts for. */
 const UNATTRIBUTED = 'unattributed';
 
-export const USAGE_COLUMNS = ['Cost', 'Input', 'Output', 'Cache read', 'Cache written'] as const;
+export const USAGE_COLUMNS = [t('Cost'), t('Input'), t('Output', { as: 'tokens' }), t('Cache read'), t('Cache written')];
 
-export const CHAT_COLUMNS = [...USAGE_COLUMNS, 'Rounds', 'Trend'] as const;
+export const CHAT_COLUMNS = [...USAGE_COLUMNS, t('Rounds'), t('Trend')];
 
 export const usageCells = (u: UsageStat): string[] => [
   cost(u.cost_usd), count(u.input_tokens), count(u.output_tokens), count(u.cache_read_tokens), count(u.cache_creation_tokens),
@@ -30,16 +31,16 @@ function rows(of: Record<string, UsageStat>, row: (key: string, u: UsageStat) =>
 }
 
 export const byWork = (s: StatsResponse) => rows(s.by_activity, (key) => (key === UNATTRIBUTED
-  ? { name: 'Not recorded', about: 'Not recorded by earlier versions' }
+  ? { name: t('Not recorded'), about: t('Not recorded by earlier versions') }
   : { name: labelOf(ACTIVITY, key) }));
 
 export const byStatus = (s: StatsResponse) => rows(s.by_status, (key) => {
   const status = (TASK_STATUS as Record<string, { label: string; tone: FigureRow['tone'] } | undefined>)[key];
-  return key === UNATTRIBUTED ? { name: 'Chats' } : { name: status?.label ?? 'Other', tone: status?.tone ?? 'neutral' };
+  return key === UNATTRIBUTED ? { name: t('Chats') } : { name: status?.label ?? t('Other'), tone: status?.tone ?? 'neutral' };
 });
 
 export const byFolder = (s: StatsResponse) => rows(s.by_workspace, (key) => (key === UNATTRIBUTED
-  ? { name: 'No folder', about: 'Chats, and tasks without a working copy' }
+  ? { name: t('No folder'), about: t('Chats, and tasks without a working copy') }
   : { name: key.split('/').filter(Boolean).at(-1) ?? key, about: key }));
 
 export function failures(s: StatsResponse): FigureRow[] {

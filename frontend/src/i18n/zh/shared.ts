@@ -26,6 +26,7 @@ export const shared = {
   Cost: '费用',
   'Created by': '创建者',
   Date: '日期',
+  Status: '状态',
   Day: '日期',
   Message: '消息',
   Team: '团队',
@@ -123,11 +124,11 @@ export const shared = {
   Team: '团队',
   'Code|to enter': '验证码',
   Summary: '总结',
-  To: '结束时间',
-  to: '至',
   'Saving…': '正在保存…',
   Routines: '定期任务',
   'Only on this computer': '只在这台电脑上',
+  'No folder': '没有文件夹',
+  Guide: '指南',
 
   // States and choices
   All: '全部',
@@ -290,6 +291,8 @@ export const shared = {
   'Behind {0}': '落后于 {0}',
   'Conflicts with {0}': '与 {0} 冲突',
   '{0} of {1} was not released': '{1} 的 {0} 未能发布',
+  '{0} tokens': '{0} 个 token',
+  '{0} to {1}': '{0} 至 {1}',
 
   // Sentences
   'Describe the task': '描述任务',

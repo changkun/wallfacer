@@ -1,4 +1,5 @@
 // Days as the server names them, "2026-12-25": the person's own calendar days.
+import { t } from '../i18n';
 import { dayNamedBy } from '../lib/days';
 import { date } from '../lib/format';
 
@@ -15,6 +16,8 @@ export interface Day {
 }
 export interface Bar {
   label: string;
+  /** Its first day, without the year: the scale has no room for more. */
+  first: string;
   value: number;
   parts: number[];
 }
@@ -35,8 +38,10 @@ export function barsOf(days: Day[]): { bars: Bar[]; each: number } {
   for (let end = days.length; end > 0; end -= each) {
     const part = days.slice(Math.max(0, end - each), end);
     const [first, last] = [dayName(part[0].date), dayName(part.at(-1)!.date)];
+    const begins = dayNamedBy(part[0].date);
     bars.unshift({
-      label: first === last ? first : `${first} to ${last}`,
+      first: date(begins, begins),
+      label: first === last ? first : t('{0} to {1}', first, last),
       value: sum(part.map((d) => d.value)),
       parts: (part[0].parts ?? []).map((_, i) => sum(part.map((d) => d.parts?.[i] ?? 0))),
     });

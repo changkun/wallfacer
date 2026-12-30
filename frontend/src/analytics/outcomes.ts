@@ -1,6 +1,7 @@
 // What became of the work that money was spent on, in the order in which a bar has it, from
 // the bottom.
 import type { StatsResponse } from '../api/types.gen';
+import { t } from '../i18n';
 import { cost, count } from '../lib/format';
 import { TASK_STATUS } from '../lib/labels';
 import type { Part } from './days';
@@ -9,12 +10,12 @@ import type { Tile } from './FigureTiles.vue';
 interface Outcome extends Part { id: string; about?: string }
 
 export const OUTCOMES: Outcome[] = [
-  { id: 'merged', name: 'Merged', color: 'var(--ok)' },
+  { id: 'merged', name: t('Merged'), color: 'var(--ok)' },
   { id: 'waiting', name: TASK_STATUS.waiting.label, color: 'var(--warn)' },
   { id: 'working', name: TASK_STATUS.in_progress.label, color: 'var(--run)' },
   { id: 'failed', name: TASK_STATUS.failed.label, color: 'var(--err)' },
   { id: 'dropped', name: TASK_STATUS.cancelled.label, color: 'var(--ink-4)' },
-  { id: 'other', name: 'Other', color: 'color-mix(in srgb, var(--ink-4) 45%, var(--bg-card))', about: 'Chats, notes, and tasks without changes' },
+  { id: 'other', name: t('Other'), color: 'color-mix(in srgb, var(--ink-4) 45%, var(--bg-card))', about: t('Chats, notes, and tasks without changes') },
 ];
 
 /** The tasks that money was spent on, without those that had nothing to merge. */

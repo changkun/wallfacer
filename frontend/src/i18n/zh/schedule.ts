@@ -26,10 +26,11 @@ export const schedule = {
   // When
   'All day': '全天',
   '{0}, all day': '{0} 全天',
-  '{0} to {1}': '{0} 至 {1}',
   'until {0}|time': '至 {0}',
   'from {0}|time': '{0} 起',
   From: '开始时间',
+  'To|time': '结束时间',
+  'to|time': '至',
   Until: '截止',
   'First day': '第一天',
   'Last day': '最后一天',

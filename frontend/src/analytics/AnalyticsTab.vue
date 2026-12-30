@@ -6,7 +6,8 @@
 import { computed } from 'vue';
 import { useRoute, useRouter } from 'vue-router';
 import type { StatsResponse } from '../api/types.gen';
-import { cost, plural } from '../lib/format';
+import { t, tn } from '../i18n';
+import { cost } from '../lib/format';
 import { TASK_STATUS } from '../lib/labels';
 import { taskLink } from '../lib/links';
 import { call } from '../stores/call';
@@ -35,14 +36,14 @@ const days = computed(() => {
 const periods = computed(() => {
   const offered = [7, 30, 90, 365];
   const all = offered.includes(days.value) || !days.value ? offered : [...offered, days.value].sort((a, b) => a - b);
-  return [...all.map((n) => ({ value: n, label: n === 1 ? 'Today' : `Last ${plural(n, 'day')}` })), { value: 0, label: 'All time' }];
+  return [...all.map((n) => ({ value: n, label: n === 1 ? t('Today') : tn(n, 'Last {0} day', 'Last {0} days') })), { value: 0, label: t('All time') }];
 });
 const spending = useOfPeriod((given) => call('GET /stats', given), () => days.value);
 const nothing = (s: StatsResponse) => usedNothing(totalOf(s)) && !chats(s).length;
 const sum = computed(() => {
   const s = spending.data.value?.figures;
   if (!s || nothing(s)) return '';
-  return tasksOf(s) ? `${cost(s.total_cost_usd)} for ${plural(tasksOf(s), 'task')}` : cost(s.total_cost_usd);
+  return tasksOf(s) ? tn(tasksOf(s), '{1} for {0} task', '{1} for {0} tasks', cost(s.total_cost_usd)) : cost(s.total_cost_usd);
 });
 
 /** An earlier address had a view of its own for the times. */
@@ -62,15 +63,15 @@ const change = (to: { view?: string } | { days: string }) => router.replace({ qu
         <div class="analytics__figures" :class="{ stale: spending.loading.value }" :aria-busy="spending.loading.value">
           <FigureTiles :tiles="outcomeTiles(value)" />
           <DayChart
-            :title="of ? 'Daily cost' : 'Daily cost, last 30 days'" unit="Cost" :format="cost" :days="outcomeDays(value)" :parts="OUTCOMES"
+            :title="of ? t('Daily cost') : t('Daily cost, last 30 days')" unit="Cost" :format="cost" :days="outcomeDays(value)" :parts="OUTCOMES"
             none="Nothing was spent on these days."
           />
           <section v-if="value.in_vain.length" class="group" aria-label="No result">
             <div class="group-head"><h2>No result</h2></div>
             <div class="rows">
-              <RouterLink v-for="t in value.in_vain" :key="t.id" class="row clickable analytics__task" :to="taskLink(t.id)">
-                <span class="row-title">{{ t.title }}</span>
-                <span class="row-end row-help">{{ TASK_STATUS[t.status].label }}<strong class="analytics__cost">{{ cost(t.cost_usd) }}</strong></span>
+              <RouterLink v-for="task in value.in_vain" :key="task.id" class="row clickable analytics__task" :to="taskLink(task.id)">
+                <span class="row-title">{{ task.title }}</span>
+                <span class="row-end row-help">{{ TASK_STATUS[task.status].label }}<strong class="analytics__cost">{{ cost(task.cost_usd) }}</strong></span>
               </RouterLink>
             </div>
           </section>

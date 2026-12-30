@@ -69,5 +69,4 @@ export const production = {
   Token: 'Token',
   'A personal token with read access to issues and events': '个人 token，需要 issue 和事件的读取权限',
   'Prints one line of JSON per error, with an {0} and a {1}. {2}': '每个错误输出一行 JSON，其中有 {0} 和 {1}。{2}',
-  Guide: '指南',
 };
