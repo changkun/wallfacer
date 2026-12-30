@@ -2,7 +2,7 @@
 import { beforeEach, describe, expect, test } from 'vitest';
 import { defineComponent, h, nextTick } from 'vue';
 import { RouterView } from 'vue-router';
-import type { Inbox, InboxItem, InboxKind } from '../api/types.gen';
+import type { Inbox, InboxItem, InboxKind, Notice } from '../api/types.gen';
 import type { Task, Workspace } from '../api/types';
 import Topbar from '../shell/Topbar.vue';
 import { useTaskStore } from '../stores/tasks';
@@ -15,6 +15,7 @@ import { withProjects } from '../../tests/projects';
 import { aPull, commit, minutesAgo, work } from '../../tests/shipping';
 import { aTask } from '../../tests/task';
 import InboxPage from './InboxPage.vue';
+import { useToldStore } from './told';
 
 const Console = defineComponent(() => () => [h(Topbar), h(RouterView), h(ConfirmDialog), h(Toaster)]);
 const routes = [
@@ -40,7 +41,7 @@ beforeEach(() => { pinia = stores(); });
 async function open<Call extends string>(items: InboxItem[] | typeof says, answers?: Answers<Call>) {
   says = Array.isArray(items) ? inboxOf(...items) : items;
   const server = serve({
-    'GET /api/inbox': () => says, 'GET /shipping': { repositories: [], coming: [], others: [], others_total: 0 }, 'GET /tasks/sizes': { sizes: {} },
+    'GET /api/inbox': () => says, 'GET /api/notices': { notices: [] }, 'GET /shipping': { repositories: [], coming: [], others: [], others_total: 0 }, 'GET /tasks/sizes': { sizes: {} },
     'GET /tasks/{id}/spans': { spans: [] }, 'GET /tasks/{id}/evidence': { requirements: [] }, 'GET /tasks/{id}/turn-usage': [], 'GET /tasks/{id}/comments': { threads: [] },
     'GET /tasks/{id}/pr': { repositories: [], offered: false }, 'GET /tasks/{id}/shipping': { ways: [] }, 'GET /tasks/{id}/events': { events: [], next_after: 0, has_more: false, total_filtered: 0 },
   }, answers);
@@ -280,6 +281,34 @@ describe('on a phone', () => {
     expect(rows()).toHaveLength(1);
     await press('Changes of “Export”');
     expect(router.currentRoute.value.fullPath).toBe('/inbox?task=export&tab=changes');
+  });
+});
+
+describe('what the person was told', () => {
+  const told = () => [...document.querySelectorAll<HTMLElement>('[aria-label="Notifications"] li')].map(textsIn);
+  const notice = (id: string, over: Partial<Notice> = {}): Notice => ({ id, title: id, at: minutesAgo(5), ...over });
+
+  test('is below what waits, without what still does, and opens its page in its workspace', async () => {
+    const answers = twoWorkspaces();
+    let notices = [
+      notice('Dark mode', { path: '/board?task=dark', workspace: 'one' }),
+      notice('Review for shop', { text: 'Brief failed', path: '/schedule?event=e1', workspace: 'two', at: minutesAgo(90) }),
+      notice('Good morning'),
+    ];
+    const { router, sent } = await open([taskItem('Dark mode')], { ...answers, 'GET /api/notices': () => ({ notices }) });
+    expect(told()).toEqual(['Review for shop Brief failed Shop 1h ago', 'Good morning 5m ago']);
+    notices = [notice('Backup failed'), ...notices];
+    useToldStore().tell();
+    await settle();
+    expect(told()).toHaveLength(3);
+    await press(/^Review for shop/);
+    expect(sent('POST /api/workspaces/two/open')).toHaveLength(1);
+    expect(router.currentRoute.value.fullPath).toBe('/schedule?event=e1');
+  });
+
+  test('says when it cannot be loaded', async () => {
+    await open([], { 'GET /api/notices': new Refusal(500, 'See the server log.') });
+    expect(alerts()).toEqual([expect.stringContaining('The notifications could not be loaded. See the server log.')]);
   });
 });
 

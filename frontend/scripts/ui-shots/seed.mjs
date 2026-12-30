@@ -65,4 +65,12 @@ chmodSync(agent, 0o755);
 writeFileSync(join(config, 'workspace-groups.json'), JSON.stringify([{ name: basename(workspace), workspaces: [workspace] }], null, 2));
 writeFileSync(join(config, '.env'), `ANTHROPIC_API_KEY=sk-demo-placeholder\nOPENAI_API_KEY=sk-demo-placeholder\nWALLFACER_HOST_CLAUDE_BINARY=${agent}\nWALLFACER_HOST_CODEX_BINARY=${agent}\n`);
 
+// What the person was told lately, which the Inbox lists.
+const told = [
+  { title: 'The daily backup failed', text: 'Backup folder not found. Connect its disk, or choose another folder', path: '/settings?tab=backup', minutes: 26 * 60 },
+  { title: 'Team meeting', text: 'In 10 minutes, 14:00', path: '/schedule', minutes: 3 * 60 },
+  { title: 'Look at the release together', text: 'Brief failed. See the server log.', path: '/schedule', minutes: 48 },
+];
+writeFileSync(join(config, 'notices.json'), JSON.stringify({ notices: told.map(({ minutes, ...n }, i) => ({ id: `told-${i}`, ...n, at: new Date(Date.now() - minutes * 60_000).toISOString() })) }));
+
 console.log(JSON.stringify({ data, home, workspace, group: key, tasks: tasks.length }, null, 2));

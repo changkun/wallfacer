@@ -27,4 +27,6 @@ Without a button, press the row and decide on its page. In a row of another work
 
 What usually goes on by itself is listed after ten minutes, such as work that is [merged by itself](automation.md) or a remote that does not answer. A pull request that waits for your review is listed once its workspace was open since Wallfacer has started.
 
+Below that, **Notifications** lists what you were told in the last two weeks, such as that an event began, that a brief failed or that there was no backup. A notification shows at the top right and goes by itself. Here you find it again. Press one to open its page. They are not counted, and one about something that still waits is only listed above.
+
 To be told of new entries while you look at something else, and of all of them once a day, see [Settings › Notifications](configuration.md#notifications).

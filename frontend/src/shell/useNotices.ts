@@ -3,6 +3,7 @@
 import { watch } from 'vue';
 import { useRouter } from 'vue-router';
 import type { Notice } from '../api/types';
+import { useToldStore } from '../inbox/told';
 import { askToNotify, mayAskToNotify, mayNotify, notify } from '../lib/notifications';
 import { useSse } from '../lib/useSse';
 import { useOpenPage } from '../stores/openPage';
@@ -19,6 +20,7 @@ export function useNotices() {
   const router = useRouter();
   const toasts = useToastStore();
   const workspaces = useWorkspacesStore();
+  const told = useToldStore();
   const opening = useAction(useOpenPage(), { failed: 'The page was not opened.' });
   const here = useBeingHere();
 
@@ -53,6 +55,7 @@ export function useNotices() {
   async function tell(notice: Notice) {
     const { id, title, text, path, workspace, call } = notice;
     here.ask();
+    told.tell();
     if (looksHere() ? isOpen(notice) : await tabs.lookedAt()) return;
     const open = () => { if (path) void opening.run(path, workspace); };
     const stays = { text, timeout: STAYS_MS };

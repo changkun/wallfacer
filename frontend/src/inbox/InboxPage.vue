@@ -1,6 +1,6 @@
 <script setup lang="ts">
 // What waits for the person in all of their workspaces, the newest first. A task that is opened
-// from here lies over the page, which stays as it was left.
+// from here lies over the page, which stays as it was left. Below them is what the person was told.
 import { computed, onMounted } from 'vue';
 import { onBeforeRouteLeave, useRoute } from 'vue-router';
 import { BOARD, INBOX, taskIn } from '../lib/links';
@@ -15,6 +15,7 @@ import PageFrame from '../ui/PageFrame.vue';
 import { useInboxStore } from './inbox';
 import InboxCard from './InboxCard.vue';
 import InboxRow from './InboxRow.vue';
+import NoticeList from './NoticeList.vue';
 
 const { inbox, reload } = useInboxStore();
 const workspaces = useWorkspacesStore();
@@ -41,6 +42,7 @@ onBeforeRouteLeave((to) => (to.path === BOARD && taskIn(to) ? { path: INBOX, que
         </template>
         <template #empty><EmptyPage line="Nothing waits for you" /></template>
       </LoadState>
+      <NoticeList />
     </PageFrame>
   </div>
   <OpenTask />

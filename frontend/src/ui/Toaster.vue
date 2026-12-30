@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { ref } from 'vue';
 import AppIcon from './AppIcon.vue';
+import { asideWidth } from './asidePane';
 import { useGlide } from './motion';
 import { useToastStore } from './toast';
 const toast = useToastStore();
@@ -10,7 +11,7 @@ useGlide(stack, 'toast', () => toast.toasts.map((t) => t.id).join());
 
 <template>
   <Teleport to="body">
-    <div ref="stack" class="toaster">
+    <div ref="stack" class="toaster" :style="{ '--aside': `${asideWidth}px` }">
       <div
         v-for="t in toast.toasts"
         :key="t.id"
@@ -38,21 +39,18 @@ useGlide(stack, 'toast', () => toast.toasts.map((t) => t.id).join());
 
 <style scoped>
 /* A stack of popover rows: a tone dot, the message, an optional ink action and
-   a quiet dismiss. In the middle of the top bar they lie over no field on a wide
-   screen, and over the fewest on a narrow one; texts are written at the bottom.
-   It is centered without a transform, which would move what fades out: that is
-   placed in the window (useGlide). */
+   a quiet dismiss. They stand in the corner at the top right, below the bar, whose
+   buttons stay free, and beside a pane at the right, whose head does. Texts are
+   written at the bottom. */
 .toaster {
   position: fixed;
-  top: 8px;
-  left: 0;
-  right: 0;
+  top: calc(var(--h-topbar) + 12px);
+  right: max(16px, min(16px + var(--aside, 0px), 100vw - 396px));
   z-index: var(--z-toast);
   display: flex;
   flex-direction: column;
   gap: 8px;
   width: min(380px, calc(100vw - 32px));
-  margin: 0 auto;
 }
 .toast {
   flex-direction: row;

@@ -59,9 +59,11 @@ not fit scrolls inside it.
   it. `ValuePanel.vue` is one with its control, for a line of values under a text; a
   value that is chosen from a list stands in the same line as an `AppSelect` that is
   `inline`. ⌘Enter in a panel closes it and sends the form that its control is in.
-- **Notices** (`Toaster.vue`): in the middle of the top bar, at most five, each with a dot
-  in the color of its kind. A notice may carry one button. It goes by itself
-  after six seconds unless its sender says otherwise.
+- **Notices** (`Toaster.vue`): in the corner at the top right, below the bar and beside a pane
+  at the right, so that they lie over no button of a bar and no field to write in. There are at
+  most five, each with a dot in the color of its kind. A notice may carry one button. It goes by
+  itself after six seconds unless its sender says otherwise. What the server tells is kept for two
+  weeks (`internal/notice/record.go`) and listed on the page Inbox, below what waits.
 
 ## Dialogs
 

@@ -454,6 +454,9 @@ before you merge it.
   next step. On a phone, each is a card. The Inbox takes the place of the list beside the days
   in **Schedule**.
 
+- **You find a notification again.** It shows at the top right, below the bar, and no longer over
+  the middle of it. After it has gone, it is in the Inbox under **Notifications** for two weeks.
+
 - **The numbers in the sidebar count only what waits for you**, at **Inbox** and at each
   project, and no longer what runs.
 
