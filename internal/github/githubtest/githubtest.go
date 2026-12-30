@@ -176,7 +176,14 @@ func (s *Server) Graph(answer func(field, query string, vars map[string]any) any
 		if end := strings.IndexAny(field, " ({\n"); end >= 0 {
 			field = field[:end]
 		}
-		httpjson.Write(w, http.StatusOK, answer(field, in.Query, in.Variables))
+		// What is not there is null at GitHub, and a test writes it as a nil map.
+		said, err := json.Marshal(answer(field, in.Query, in.Variables), jsonopt.Write)
+		if err != nil {
+			http.Error(w, err.Error(), http.StatusInternalServerError)
+			return
+		}
+		w.Header().Set("Content-Type", "application/json")
+		_, _ = w.Write(said)
 	})
 }
 
