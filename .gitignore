@@ -21,6 +21,7 @@ frontend/dist/*
 !assets/*.png
 !site/public/*.png
 !frontend/scripts/ui-shots/seed/evidence/*.png
+!frontend/demo/recording/pictures/*.png
 .playwright-mcp/
 frontend/test-results/
 

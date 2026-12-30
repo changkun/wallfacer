@@ -9,7 +9,7 @@ import { hoverForPointers } from './scripts/hover.ts';
 // the fonts of an exported drawing with a program that writes its own code. That
 // is allowed in a worker, whose file has no policy, but the worker has to be
 // built as one to start.
-const withinPolicy = {
+export const withinPolicy = {
   name: 'within-policy',
   transform: (code: string) => (/return this|esm\.sh/.test(code) ? {
     code: code.replace(/(?:new )?Function\((["'])return this\1\)\(\)/g, 'globalThis')
@@ -58,7 +58,7 @@ export default defineConfig({
     // happy-dom would report each time.
     environmentOptions: { happyDOM: { settings: { device: { prefersReducedMotion: 'reduce' }, handleDisabledFileLoadingAsSuccess: true } } },
     globals: false,
-    include: ['src/**/*.test.ts', 'tests/**/*.test.ts', 'scripts/*.test.ts'],
+    include: ['src/**/*.test.ts', 'demo/**/*.test.ts', 'tests/**/*.test.ts', 'scripts/*.test.ts'],
     setupFiles: ['./tests/setup.ts'],
   },
 });

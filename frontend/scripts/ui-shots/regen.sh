@@ -1,7 +1,8 @@
 #!/usr/bin/env bash
 # regen.sh: takes the pictures of the console again that the guide, the README
 # and the card of the website show, and makes the icons from the drawing of the
-# mark. Run it when a screen or the mark changed.
+# mark. It also records the answers for the demo of the website. Run it when a
+# screen or the mark changed.
 set -euo pipefail
 here="$(cd "$(dirname "$0")" && pwd)"
 repo="$(cd "$here/../../.." && pwd)"
@@ -22,9 +23,12 @@ done
 cp "$shots/board.png" assets/overview-board.png
 cp "$shots/plan.png" assets/overview-spec.png
 
+# The demo of the website shows the same project.
+SKIP_BUILD=1 "$here/demo.sh" node record-demo.mjs --out "$repo/frontend/demo/recording" --from "$repo/frontend/demo"
+
 cd "${UI_SHOTS_TOOLS:-/tmp/wallfacer-ui-tools}"
 node icon.mjs "$repo/frontend"
 
 # The card that a shared link to the website shows has the icon and the board on it.
 node card.mjs "$repo/site"
-echo "Look at them with: git diff --stat docs/guide/images assets site/public/card.png frontend/public/static"
+echo "Look at them with: git diff --stat docs/guide/images assets site/public/card.png frontend/public/static frontend/demo/recording"
