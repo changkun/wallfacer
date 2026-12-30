@@ -7,9 +7,9 @@ import { onReturn, useConnection } from '../lib/connection';
 import { connState, stayConnected } from '../lib/live';
 import { useSse } from '../lib/useSse';
 import { useConfigStore } from '../stores/config';
-import type { AgentAtWork, ProductionWaits } from '../api/types.gen';
+import type { AgentAtWork } from '../api/types.gen';
 import { usePreviews, type Running } from '../preview/previews';
-import { useWaitingErrors } from '../production/waiting';
+import { useProductionNews } from '../production/news';
 import { useProjectsStore } from '../projects/projects';
 import { useRulesStore } from '../rules/rules';
 import { inWorkspace, useOpenWorkspaceStore } from '../stores/openWorkspace';
@@ -28,7 +28,7 @@ export function useLiveTasks() {
   const rules = useRulesStore();
   const previews = usePreviews();
   const agents = useAgentsStore();
-  const waitingErrors = useWaitingErrors();
+  const production = useProductionNews();
   const projects = useProjectsStore();
   const toasts = useToastStore();
 
@@ -50,7 +50,7 @@ export function useLiveTasks() {
       team: (data) => team.tell(data as TeamBoardNews | null),
       previews: (data) => { previews.all = data as Running[]; },
       agents: (data) => { agents.all = data as AgentAtWork[]; },
-      production: (data) => { waitingErrors.count = (data as ProductionWaits).waits; },
+      production: () => { production.tell(); },
       counts: (data) => { workspaces.counts = data as TaskCounts[]; },
     },
     onRefused: (status) => { if (status === 404) void lost(workspace.id); },

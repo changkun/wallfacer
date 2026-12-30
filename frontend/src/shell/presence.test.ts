@@ -1,12 +1,11 @@
 import { describe, it, expect } from 'vitest';
 import { settingsWith } from '../../tests/models';
 import type { AgentAtWork } from '../api/types.gen';
-import { OPEN_CHAT } from '../lib/links';
 import { derivePresence } from './presence';
 
 const at = (over = {}) => ({ id: 't1', title: 'Greet', prompt: 'Say hello', status: 'in_progress', ...over }) as never;
 const agent = (over: Partial<AgentAtWork>): AgentAtWork => ({ kind: 'task', id: 't1', started_at: '2026-07-01T10:00:00Z', ...over });
-const nobody = { tasks: [], agents: [], chatName: (id: string) => ({ c1: 'Release plan' })[id] ?? 'New chat', settings: settingsWith() };
+const nobody = { tasks: [], agents: [], chat: (id: string) => (id === 'c1' ? { name: 'Release plan', project: 'p1' } : { name: 'New chat', project: '' }), settings: settingsWith() };
 const rows = (present: Partial<Parameters<typeof derivePresence>[0]>) => derivePresence({ ...nobody, ...present });
 
 describe('derivePresence', () => {
@@ -27,7 +26,7 @@ describe('derivePresence', () => {
 
   it('names the chat in which an agent answers, whatever others do for it', () => {
     const [title, answer, commit] = (['title', 'agent-session', 'commit_message'] as const).map((activity) => agent({ kind: 'chat', id: 'c1', activity }));
-    const row = expect.objectContaining({ name: 'Chat', doing: 'Answering in “Release plan”', to: OPEN_CHAT, chat: 'c1' });
+    const row = expect.objectContaining({ name: 'Chat', doing: 'Answering in “Release plan”', to: { path: '/projects/p1', query: { chat: 'c1' } } });
     expect(rows({ agents: [title, answer, commit] })).toEqual([row]);
     expect(rows({ agents: [title] }).map((p) => p.doing)).toEqual(['Naming']);
   });
@@ -46,9 +45,9 @@ describe('derivePresence', () => {
     expect(r.map((p) => [p.name, p.doing, p.to])).toEqual([
       ['Monday', 'Writing', { path: '/notes/n1' }],
       ['Retry', 'Reviewing', { path: '/shipping/review', query: { folder: '/shop', number: '12' } }],
-      ['New agent', 'Drafting', '/agents'],
+      ['New agent', 'Drafting', { path: '/settings', query: { tab: 'agents' } }],
       ['Claude', 'Testing', { path: '/settings', query: { tab: 'models' } }],
-      ['Chat', 'Committing', OPEN_CHAT],
+      ['Chat', 'Committing', { path: '/projects/first', query: { chat: 'c2' } }],
     ]);
   });
 

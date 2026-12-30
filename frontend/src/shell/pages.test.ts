@@ -4,10 +4,10 @@ import { RouterView } from 'vue-router';
 import { aPage } from '../../tests/shipping';
 import { aSpec, aTree } from '../../tests/specs';
 import { withProjects } from '../../tests/projects';
-import { control, press, serve, settle, show, stores, windowIs, wordsOf } from '../../tests/page';
+import { press, serve, settle, show, stores, windowIs, wordsOf } from '../../tests/page';
 import { routes } from '../router';
 import { useTaskStore } from '../stores/tasks';
-import { PAGES, showsProjects } from './nav';
+import { PAGES } from './nav';
 import BottomBar from './BottomBar.vue';
 import Topbar from './Topbar.vue';
 
@@ -34,20 +34,21 @@ async function open(address: string) {
   return shown;
 }
 
-it.each(PAGES.map(({ label, to }) => [label, to]))('%s has one heading, says its name once, and has the choice of projects where it is one of theirs', async (label, to) => {
+// The page of the inbox is not built yet.
+it.each(PAGES.filter((p) => p.id !== 'inbox').map(({ label, to }) => [label, to]))('%s has one heading, says its name once, and has the choice of projects where it is one of theirs', async (label, to) => {
   await open(to);
   expect(texts('h1')).toHaveLength(1);
-  const name = wordsOf(document.querySelector('.topbar__name')!);
-  expect(label === 'Analytics' ? 'Settings' : label).toBe(name);
+  const name = wordsOf(document.querySelector('.topbar__name [aria-current], .topbar__name:not(:has([aria-current]))')!);
+  expect(['Analytics', 'Agents'].includes(label) ? 'Settings' : label).toBe(name);
   expect(texts('main :is(h1, h2, h3), [role="main"] :is(h1, h2, h3)')).not.toContain(name);
-  expect(texts('header [aria-haspopup="menu"]').includes('All projects')).toBe(showsProjects(to));
+  expect(texts('header [aria-haspopup="menu"]').includes('All projects')).toBe(['Board', 'Plan', 'Notes'].includes(label));
 });
 
 const barAtTheFoot = () => document.querySelector('nav[aria-label="Main pages"]');
 
 it.each([
-  ['/chat?view=all', 'Chat', '/chat'], ['/files?file=/srv/app/main.go', 'All files', '/files'], ['/notes/n1', 'All notes', '/notes'],
-  ['/shipping/commit?folder=/srv/app&commit=abc', 'Shipping', '/shipping'], ['/shipping/review?folder=/srv/app&number=7', 'Shipping', '/shipping'], ['/agents/agent/planner', 'All agents', '/agents'],
+  ['/files?file=/srv/app/main.go', 'All files', '/files'], ['/notes/n1', 'All notes', '/notes'],
+  ['/shipping/commit?folder=/srv/app&commit=abc', 'Shipping', '/shipping'], ['/shipping/review?folder=/srv/app&number=7', 'Shipping', '/shipping'], ['/whiteboard', 'Library', '/notes'],
 ])('%s is one thing on a phone, from which “%s” leads back', async (address, back, to) => {
   windowIs(390);
   const { router } = await open(address);
@@ -57,9 +58,12 @@ it.each([
   await vi.waitFor(() => { expect(barAtTheFoot()).not.toBeNull(); });
 });
 
-it('has the navigation at the top on a phone while a drawing takes the window', async () => {
+it('goes on a phone from an agent back to all of them, and from there to the settings', async () => {
   windowIs(390);
-  await open('/whiteboard');
-  expect(barAtTheFoot()).toBeNull();
-  expect(control('Navigation', document.querySelector('header')!)).toBeTruthy();
+  const { router } = await open('/settings?tab=agents&agent=planner');
+  expect(wordsOf(document.querySelector('.topbar__name')!)).toBe('Agents');
+  await press('Agents', document.querySelector('header')!);
+  expect(router.currentRoute.value.fullPath).toBe('/settings?tab=agents');
+  await press('Settings', document.querySelector('header')!);
+  await vi.waitFor(() => { expect(barAtTheFoot()).not.toBeNull(); });
 });

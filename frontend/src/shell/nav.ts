@@ -2,7 +2,7 @@
 // title and the search, so a page has one name everywhere.
 import type { RouteLocation } from 'vue-router';
 import type { IconName } from '../ui/icons';
-import { AGENTS, BOARD, CHAT, FILES, NOTES, PLAN, SHIPPING } from '../lib/links';
+import { BOARD, FILES, INBOX, NOTES, PLAN, PROJECTS, SHIPPING, WHITEBOARD } from '../lib/links';
 
 export interface NavItem {
   id: string;
@@ -11,25 +11,32 @@ export interface NavItem {
   icon: IconName;
 }
 
-/** The way of a piece of work, in its order: said, written down, worked on, handed to its users. */
-export const WAY_PAGES: NavItem[] = [
-  { id: 'chat', label: 'Chat', to: CHAT, icon: 'chat' },
-  { id: 'plan', label: 'Plan', to: PLAN, icon: 'plan' },
+/** What is about the workspace, above its projects. */
+export const FIRST_PAGES: NavItem[] = [
+  { id: 'inbox', label: 'Inbox', to: INBOX, icon: 'bell' },
+  { id: 'schedule', label: 'Schedule', to: '/schedule', icon: 'calendar' },
+];
+
+/** What there is to look up, one entry of the navigation with a tab for each. */
+export const LIBRARY_PAGES: NavItem[] = [
+  { id: 'notes', label: 'Notes', to: NOTES, icon: 'notes' },
+  { id: 'files', label: 'Files', to: FILES, icon: 'folder' },
+  { id: 'whiteboard', label: 'Whiteboard', to: WHITEBOARD, icon: 'whiteboard' },
+];
+
+/** The work of all projects, below them. */
+export const WORK_PAGES: NavItem[] = [
   { id: 'board', label: 'Board', to: BOARD, icon: 'board' },
   { id: 'shipping', label: 'Shipping', to: SHIPPING, icon: 'shipping' },
 ];
 
-/** What a phone has at hand on every page, the most used beside each other. */
-export const PHONE_PAGES: NavItem[] = ['chat', 'board', 'plan', 'shipping'].map((id) => WAY_PAGES.find((p) => p.id === id)!);
+/** The projects as a page, for a window without the sidebar. */
+const PROJECT_PAGE: NavItem = { id: 'projects', label: 'Projects', to: PROJECTS, icon: 'folder' };
+const [INBOX_PAGE, SCHEDULE_PAGE] = FIRST_PAGES;
+const [BOARD_PAGE] = WORK_PAGES;
 
-/** What is at hand along that way. */
-export const SHELF_PAGES: NavItem[] = [
-  { id: 'schedule', label: 'Schedule', to: '/schedule', icon: 'calendar' },
-  { id: 'notes', label: 'Notes', to: NOTES, icon: 'notes' },
-  { id: 'files', label: 'Files', to: FILES, icon: 'folder' },
-  { id: 'whiteboard', label: 'Whiteboard', to: '/whiteboard', icon: 'whiteboard' },
-  { id: 'agents', label: 'Agents', to: AGENTS, icon: 'graph' },
-];
+/** What a phone has at hand on every page. */
+export const PHONE_PAGES: NavItem[] = [INBOX_PAGE, PROJECT_PAGE, BOARD_PAGE, SCHEDULE_PAGE];
 
 /** In the menu at the foot of the rail. */
 export const MENU_PAGES: NavItem[] = [
@@ -38,16 +45,26 @@ export const MENU_PAGES: NavItem[] = [
   { id: 'docs', label: 'Docs', to: '/docs', icon: 'docs' },
 ];
 
-export const PAGES: NavItem[] = [...WAY_PAGES, ...SHELF_PAGES, ...MENU_PAGES];
+/** Of those, what a phone has behind More. The settings list the others. */
+export const PHONE_MENU: NavItem[] = MENU_PAGES.filter((p) => p.id !== 'analytics');
 
-/** The pages that show the work of one project or of all. */
-const OF_PROJECTS = [BOARD, PLAN, CHAT, NOTES];
-export const showsProjects = (path: string) => OF_PROJECTS.includes(path);
+/** Those without an entry: a project, the settings and the search lead to them. */
+const FOUND_PAGES: NavItem[] = [
+  { id: 'plan', label: 'Plan', to: PLAN, icon: 'plan' },
+  { id: 'agents', label: 'Agents', to: '/settings?tab=agents', icon: 'graph' },
+];
+
+export const PAGES: NavItem[] = [...FIRST_PAGES, ...LIBRARY_PAGES, PROJECT_PAGE, ...WORK_PAGES, ...FOUND_PAGES, ...MENU_PAGES];
 
 /** The page that an address is on or below. */
 export const pageAt = (path: string): NavItem | undefined => PAGES.find((i) => path === i.to || path.startsWith(`${i.to}/`));
 
-/** The entry of the navigation that an address belongs to: Analytics has one, and is one of the settings. */
+/** The page that an address belongs to by its name: Analytics and Agents have one, and are among the settings. */
 export function pageOf({ path, query }: Pick<RouteLocation, 'path' | 'query'>): NavItem | undefined {
   return PAGES.find((i) => i.to === `${path}?tab=${query.tab}`) ?? pageAt(path);
+}
+
+/** Which of these entries an address belongs to. A page of the settings that is none of them is at Settings. */
+export function entryAt(entries: readonly NavItem[], route: Pick<RouteLocation, 'path' | 'query'>): NavItem | undefined {
+  return [pageOf(route), pageAt(route.path)].find((p) => p && entries.includes(p));
 }

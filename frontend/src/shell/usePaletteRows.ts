@@ -8,21 +8,23 @@ import type { IconName } from '../ui/icons';
 import { keysOf, type ShortcutId } from '../ui/shortcuts';
 import { ago, elapsed, instant, listed } from '../lib/format';
 import { GLYPH, TASK_STATUS } from '../lib/labels';
-import { BOARD, workspaceSettings } from '../lib/links';
+import { projectLink, workspaceSettings } from '../lib/links';
 import { isWorking } from '../lib/taskStatus';
 import { PHONE, useMedia } from '../lib/useSize';
+import { useChatStore } from '../chat/chats';
 import { useChatWindowStore } from '../chat/chatWindow';
 import { NEW } from '../chat/talks';
-import { ALL, useProjectsStore } from '../projects/projects';
+import { useProjectHere } from '../projects/here';
+import { useProjectsStore } from '../projects/projects';
 import { needsPerson, reasonOf } from '../task/now';
 import { useDockStore } from '../terminal/dock';
 import { useOpenWorkspaceStore } from '../stores/openWorkspace';
 import { useUiStore } from '../stores/ui';
 import { useWorkspacesStore } from '../stores/workspaces';
-import { PAGES, showsProjects } from './nav';
+import { PAGES } from './nav';
 import { useNewTask } from './newTask';
 import { find, type PaletteRow, type PaletteSource } from './palette';
-import { useAgentSource, useChatSource, useDocSource, useEventSource, useFileSource, useNoteSource, useSpecSource } from './paletteSources';
+import { useAgentSource, useChatSource, useDocSource, useEventSource, useFileSource, useNoteSource, useProjectSource, useSpecSource } from './paletteSources';
 import { usePaletteTasks } from './paletteTasks';
 import { useServerSearch } from './useServerSearch';
 
@@ -34,7 +36,7 @@ export interface PaletteGroup {
 }
 
 export const PALETTE_TYPES = [
-  { id: 'all', label: 'All' }, { id: 'tasks', label: 'Tasks' }, { id: 'chats', label: 'Chats' }, { id: 'specs', label: 'Specs' },
+  { id: 'all', label: 'All' }, { id: 'tasks', label: 'Tasks' }, { id: 'projects', label: 'Projects' }, { id: 'chats', label: 'Chats' }, { id: 'specs', label: 'Specs' },
   { id: 'files', label: 'Files' }, { id: 'routines', label: 'Routines' }, { id: 'agents', label: 'Agents' },
   { id: 'notes', label: 'Notes' }, { id: 'events', label: 'Events' }, { id: 'docs', label: 'Docs' },
 ] as const;
@@ -56,7 +58,9 @@ export function usePaletteRows(text: Ref<string>, type: Ref<PaletteType>) {
   const newTask = useNewTask();
   const chatWindow = useChatWindowStore();
   const dock = useDockStore();
+  const chatStore = useChatStore();
   const projects = useProjectsStore();
+  const here = useProjectHere();
   const opening = useAction((id: string) => workspaces.activate(id), { failed: 'The workspace was not opened.' });
 
   const now = Date.now();
@@ -69,30 +73,28 @@ export function usePaletteRows(text: Ref<string>, type: Ref<PaletteType>) {
   const eventSource = useEventSource(server.events, () => query.value, now);
   const docSource = useDocSource(server.docs.found);
   const sources: PaletteSource[] = workspaces.activeId
-    ? [taskSource, chats.source, useSpecSource(), useFileSource(), routineSource, useAgentSource(), noteSource, eventSource, docSource]
+    ? [taskSource, useProjectSource(), chats.source, useSpecSource(), useFileSource(), routineSource, useAgentSource(), noteSource, eventSource, docSource]
     : [docSource];
 
   // --- Commands, pages and workspaces ---------------------------------------------
 
   const command = (id: string, title: string, icon: IconName, run: () => unknown, key?: ShortcutId): PaletteRow =>
     ({ id: `command-${id}`, title, icon, run, keys: key && keysOf(key) });
+  /** In the project that the page is about, or else in the one that was open last. */
+  function newChat() {
+    chatStore.choose(NEW);
+    return router.push(projectLink(here.value ?? projects.last()));
+  }
   /** Where most work begins; they are offered before anything is typed. */
   const beginnings = computed<PaletteRow[]>(() => [
     ...(workspaces.activeId ? [
       command('new-task', 'New task', 'add', newTask, 'newTask'),
-      command('new-chat', 'New chat', 'chat', () => chats.open(NEW)),
+      command('new-chat', 'New chat', 'chat', newChat),
     ] : []),
     { ...command('open-folder', 'Open folder…', 'folder', () => ui.openFolder()), also: ['New workspace'] },
   ]);
-  /** The work of a project, on this page if it can show it. */
-  function showProject(id: string) {
-    projects.show(id);
-    if (!showsProjects(router.currentRoute.value.path)) return router.push(BOARD);
-  }
   const commands = computed<PaletteRow[]>(() => [
     ...beginnings.value,
-    ...(projects.several ? projects.all.filter((p) => p.id !== projects.view).map((p) => command(`project-${p.id}`, `Show project ${p.name}`, 'board', () => showProject(p.id))) : []),
-    ...(projects.shown ? [command('all-projects', 'Show all projects', 'board', () => showProject(ALL))] : []),
     ...(workspaces.activeId ? [command('new-project', 'New project…', 'add', () => { projects.editing = {}; })] : []),
     ...PAGES.map((p) => command(`page-${p.id}`, p.label, p.icon, () => router.push(p.to))),
     ...(workspaces.activeId ? [command('terminal', dock.terminalOpen ? 'Close terminal' : 'Open terminal', 'terminal', () => dock.toggleTerminal(), 'terminal')] : []),

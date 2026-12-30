@@ -1,6 +1,7 @@
 <script setup lang="ts">
 // An agent, a workflow or what one can begin with, in a list of them: its mark, its name, what
-// is said of it, and how its last run ended. A press anywhere opens it.
+// is said of it, and how its last run ended. A press anywhere opens it. The router takes any address
+// of the settings for the page on screen, which none of them is.
 import { RouterLink, type RouteLocationRaw } from 'vue-router';
 import LastRun from './LastRun.vue';
 import type { Run } from './usage';
@@ -14,7 +15,7 @@ const emit = defineEmits<{ open: [] }>();
     <span class="overview-row__words">
       <span class="overview-row__what">
         <slot name="mark" />
-        <RouterLink v-if="to" class="overview-row__name" :to="to">{{ name }}</RouterLink>
+        <RouterLink v-if="to" class="overview-row__name" :to="to" :aria-current="undefined">{{ name }}</RouterLink>
         <button v-else type="button" class="overview-row__name" :disabled="disabled" @click="emit('open')">{{ name }}</button>
         <span v-if="note" class="overview-row__note">{{ note }}</span>
       </span>

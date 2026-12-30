@@ -1,10 +1,10 @@
-// The chats, specs, files, agents, notes, events and docs in the search. The chats, the agents and
+// The projects, chats, specs, files, agents, notes, events and docs in the search. The chats, the agents and
 // the names of the files are loaded when it opens, the specs when they are not there yet, and notes
 // and events are what the server finds.
 import { computed, type Ref } from 'vue';
 import { useRouter } from 'vue-router';
 import { ownAgents, useDefinitions } from '../agents/definitions';
-import type { CalendarEvent, ChatSession } from '../api/types';
+import type { CalendarEvent, ChatSession, Project } from '../api/types';
 import type { DocSearchHit } from '../api/types.gen';
 import { newestFirst } from '../chat/chatList';
 import { useChatStore } from '../chat/chats';
@@ -13,13 +13,14 @@ import { fileIcon } from '../files/fileIcon';
 import { bestNames, loadFileNames, placesOf } from '../files/fileNames';
 import { usePagesStore } from '../files/pages';
 import { ago, date, instant } from '../lib/format';
-import { agentLink, eventLink, fileLink, noteLink, OPEN_CHAT, workflowLink } from '../lib/links';
+import { agentLink, eventLink, fileLink, noteLink, projectLink, workflowLink } from '../lib/links';
 import { basename, parentOf } from '../lib/paths';
 import { plainText } from '../lib/plainText';
 import { placeOf } from '../lib/wordPlace';
 import type { Entry as Note } from '../notes/server';
 import { nameOf } from '../plan/specStatus';
 import { useSpecLink } from '../plan/useSpecLink';
+import { hueOfProject, useProjectsStore } from '../projects/projects';
 import { eventTitle, eventWhen } from '../schedule/entries';
 import { useOpenWorkspaceStore } from '../stores/openWorkspace';
 import { useSpecStore, type Spec } from '../stores/specs';
@@ -34,16 +35,13 @@ export function useChatSource(now: number) {
   if (!store.list.loading.value) void store.list.reload();
 
   const chats = computed(() => newestFirst(store.chats));
-  function open(id: string) {
-    store.choose(id);
-    return router.push(OPEN_CHAT);
-  }
+  const open = (chat: ChatSession) => router.push(projectLink(chat.project ?? '', chat.id));
   const answers = (chat: ChatSession) => store.isAnswering(chat.id);
   const row = (chat: ChatSession): PaletteRow => {
     const answering = answers(chat);
     return {
       id: `chat-${chat.id}`, title: store.nameOf(chat.id), icon: 'chat', state: answering ? 'run' : undefined,
-      context: answering ? 'Answering' : ago(chat.updated, now), run: () => open(chat.id),
+      context: answering ? 'Answering' : ago(chat.updated, now), run: () => open(chat),
     };
   };
   const source: PaletteSource = {
@@ -53,7 +51,22 @@ export function useChatSource(now: number) {
     loading: () => store.list.loading.value && !store.list.data.value,
     error: () => (store.list.data.value ? '' : store.list.error.value),
   };
-  return { source, chats, row, answers, open };
+  return { source, chats, row, answers };
+}
+
+export function useProjectSource(): PaletteSource {
+  const router = useRouter();
+  const projects = useProjectsStore();
+  const row = ({ id, name, closed }: Project): PaletteRow => ({
+    id: `project-${id}`, title: name, icon: 'folder', mark: { name, hue: hueOfProject(id) }, context: closed ? 'Closed' : undefined, run: () => router.push(projectLink(id)),
+  });
+  return {
+    id: 'projects', label: 'Projects', none: 'No projects yet.',
+    rows: (query, limit) => find([...projects.open, ...projects.closed], query, limit, (p) => ({ name: p.name })).map(row),
+    total: () => projects.all.length,
+    loading: () => false,
+    error: () => '',
+  };
 }
 
 export function useSpecSource(): PaletteSource {

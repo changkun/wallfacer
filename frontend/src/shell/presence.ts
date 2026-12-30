@@ -5,7 +5,7 @@ import type { AgentAtWork } from '../api/types.gen';
 import { isReviewing } from '../hooks/review';
 import { plural } from '../lib/format';
 import { DOING, GLYPH } from '../lib/labels';
-import { AGENTS, BOARD, noteLink, OPEN_CHAT, reviewLink, SETTINGS_MODELS, taskLink } from '../lib/links';
+import { AGENTS, BOARD, noteLink, projectLink, reviewLink, SETTINGS_MODELS, taskLink } from '../lib/links';
 import { isWorking } from '../lib/taskStatus';
 import { accountName, modelOfTask } from '../models/models';
 import { taskName } from '../task/dependencies';
@@ -20,8 +20,6 @@ export interface PresenceEntry {
   model?: string;
   /** Where the work can be seen. */
   to: RouteLocationRaw;
-  /** The chat to choose there. */
-  chat?: string;
 }
 
 type Working = Pick<Task, 'id' | 'title' | 'prompt' | 'status' | 'steps' | 'hooks' | 'started_at' | 'updated_at' | 'sandbox' | 'model_override' | 'environment' | 'inbox' | 'targets'>;
@@ -31,8 +29,8 @@ interface Present {
   /** Whether the page shows the tasks at work, so that they are not named twice. */
   listed?: boolean;
   agents: AgentAtWork[];
-  /** What a chat is called. */
-  chatName: (id: string) => string;
+  /** What a chat is called, and the project that it belongs to. */
+  chat: (id: string) => { name: string; project: string };
   /** They have the default model. */
   settings: ServerConfig | null;
 }
@@ -63,14 +61,14 @@ function besideTasks({ tasks, listed, agents }: Present): PresenceEntry[] {
 }
 
 /** The agents that work at something that is no task, each thing once: a chat with its answer, if there is one. */
-function elsewhere({ agents, chatName, settings }: Present): PresenceEntry[] {
+function elsewhere({ agents, chat, settings }: Present): PresenceEntry[] {
   const things = new Map<string, AgentAtWork>();
   for (const a of agents) {
     const id = [a.kind, a.folder, a.id].join(' ');
     if (a.kind !== 'task' && !answers(things.get(id))) things.set(id, a);
   }
   return [...things].map(([id, a]) => ({
-    id, doing: answers(a) ? `Answering in “${chatName(a.id)}”` : doingOf(a), ...PLACE[a.kind as Elsewhere](a, settings),
+    id, doing: answers(a) ? `Answering in “${chat(a.id).name}”` : doingOf(a), ...PLACE[a.kind as Elsewhere](a, settings, chat),
   }));
 }
 
@@ -81,8 +79,8 @@ const doingOf = (a: AgentAtWork) => (a.kind === 'account' ? 'Testing' : a.activi
 type Elsewhere = Exclude<AgentAtWork['kind'], 'task'>;
 
 /** What a thing is called and where it is. */
-const PLACE: Record<Elsewhere, (a: AgentAtWork, settings: ServerConfig | null) => Pick<PresenceEntry, 'name' | 'to' | 'chat'>> = {
-  chat: (a) => ({ name: 'Chat', to: OPEN_CHAT, chat: a.id }),
+const PLACE: Record<Elsewhere, (a: AgentAtWork, settings: ServerConfig | null, chat: Present['chat']) => Pick<PresenceEntry, 'name' | 'to'>> = {
+  chat: (a, _, chat) => ({ name: 'Chat', to: projectLink(chat(a.id).project, a.id) }),
   note: (a) => ({ name: a.name || 'Note', to: noteLink(a.id) }),
   pull: (a) => ({ name: a.name || `#${a.id}`, to: reviewLink(a.folder ?? '', Number(a.id)) }),
   agent: () => ({ name: 'New agent', to: AGENTS }),

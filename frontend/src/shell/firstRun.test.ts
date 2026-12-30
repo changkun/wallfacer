@@ -30,7 +30,7 @@ beforeEach(() => {
 const pages = routes.map((r) => ('redirect' in r ? r : { path: r.path, meta: r.meta, component: { template: '<div class="page" />' } })) as RouteRecordRaw[];
 
 interface Start<Call extends string> { started_in?: StartedIn; workspaces?: Workspace[]; folder_window?: boolean; config?: Partial<ServerConfig>; at?: string; answers?: Answers<Call> }
-async function start<Call extends string>({ started_in, workspaces = [], folder_window = true, config = {}, at = '/chat', answers }: Start<Call> = {}) {
+async function start<Call extends string>({ started_in, workspaces = [], folder_window = true, config = {}, at = '/projects/first', answers }: Start<Call> = {}) {
   const chats = serveChats([], {
     'GET /api/workspaces': { workspaces, folder_window, started_in }, 'GET /api/config': { ...settingsWith(), ...config } as ServerConfig,
     'GET /tasks': [], 'GET /api/team/boards': { boards: [] }, 'POST /api/workspaces/open': opened, ...answers,
@@ -55,7 +55,7 @@ describe('the first page', () => {
     await press('Open new');
     await settle();
     expect(chats.sent('POST /api/workspaces/open')).toEqual([{ path: '/Users/me/new' }]);
-    expect(router.currentRoute.value.fullPath).toContain('/chat?view=chat');
+    expect(router.currentRoute.value.fullPath).toContain('/projects/first');
     expect(chats.posted().map((m) => m.message)).toEqual(['/next']);
   });
 
@@ -67,7 +67,7 @@ describe('the first page', () => {
     expect(main.textContent).not.toContain('agent');
     await press('Open new');
     await settle();
-    expect(router.currentRoute.value.path).toBe('/chat');
+    expect(router.currentRoute.value.path).toBe('/projects/first');
     expect(chats.posted()).toEqual([]);
   });
 
@@ -172,7 +172,7 @@ describe('the frame without a workspace', () => {
     const { host, router } = await start({ at: '/settings' });
     expect(textsIn(host.querySelector('header.topbar')!)).toBe('Settings');
     await press('Wallfacer', sidebar());
-    expect(router.currentRoute.value.path).toBe('/chat');
+    expect(router.currentRoute.value.path).toBe('/projects/first');
     expect(host.querySelector('.first-run')).not.toBeNull();
   });
 
@@ -183,7 +183,7 @@ describe('the frame without a workspace', () => {
     expect(controls(host.querySelector('header.topbar')!)).toEqual(['Navigation']);
     expect(textsIn(host.querySelector('header.topbar')!)).toBe('');
     await press('Navigation');
-    expect(controls(document.querySelector('.app-dialog')!).filter((c) => c !== 'Close')).toEqual(['Wallfacer', 'Settings', 'Analytics', 'Docs']);
+    expect(controls(document.querySelector('.app-dialog')!).filter((c) => c !== 'Close')).toEqual(['Wallfacer', 'Settings', 'Docs']);
   });
 
   it('is there as usual once one is open, and while it is not known yet', async () => {

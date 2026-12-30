@@ -1,5 +1,5 @@
-import type { RouteRecordRaw } from 'vue-router';
-import { AGENTS, BOARD, CONNECT, FILES, MAP, SHIPPING } from './lib/links';
+import type { LocationQuery, RouteLocationPathRaw, RouteRecordRaw } from 'vue-router';
+import { AGENTS, agentsAt, BOARD, CONNECT, FILES, INBOX, MAP, PROJECTS, SHIPPING, WHITEBOARD, workflowLink } from './lib/links';
 import { homeRoute } from './shell/home';
 
 declare module 'vue-router' {
@@ -15,29 +15,34 @@ declare module 'vue-router' {
 
 const needsWorkspace = { needsWorkspace: true };
 
+const withQuery = (to: RouteLocationPathRaw, query: LocationQuery): RouteLocationPathRaw => ({ ...to, query: { ...query, ...to.query } });
+
 export const routes: RouteRecordRaw[] = [
   { path: '/', redirect: homeRoute },
   { path: '/board', component: () => import('./board/BoardPage.vue'), meta: needsWorkspace },
-  { path: '/chat', component: () => import('./chat/ChatPage.vue'), meta: needsWorkspace },
+  { path: INBOX, component: () => import('./inbox/InboxPage.vue'), meta: needsWorkspace },
+  { path: PROJECTS, component: () => import('./projects/ProjectsPage.vue'), meta: needsWorkspace },
+  { path: `${PROJECTS}/:project`, component: () => import('./projects/ProjectPage.vue'), meta: needsWorkspace },
   { path: '/plan', component: () => import('./plan/PlanPage.vue'), meta: needsWorkspace },
   { path: '/notes/:id?', component: () => import('./notes/NotesPage.vue'), meta: needsWorkspace },
   { path: SHIPPING, component: () => import('./shipping/ShippingPage.vue'), meta: needsWorkspace },
   { path: `${SHIPPING}/commit`, component: () => import('./shipping/CommitPage.vue'), meta: needsWorkspace },
   { path: `${SHIPPING}/review`, component: () => import('./shipping/review/ReviewPage.vue'), meta: needsWorkspace },
-  { path: '/whiteboard', component: () => import('./whiteboard/WhiteboardPage.vue'), meta: needsWorkspace },
+  { path: WHITEBOARD, component: () => import('./whiteboard/WhiteboardPage.vue'), meta: needsWorkspace },
   { path: FILES, component: () => import('./files/FilesPage.vue'), meta: needsWorkspace },
-  { path: `${AGENTS}/:rest(.*)*`, component: () => import('./agents/AgentsPage.vue'), meta: needsWorkspace },
   { path: '/schedule', component: () => import('./schedule/SchedulePage.vue'), meta: needsWorkspace },
   { path: '/settings', component: () => import('./settings/SettingsPage.vue') },
   { path: CONNECT, component: () => import('./shell/ConnectPage.vue'), meta: { alone: true } },
   { path: '/docs/:slug(.*)?', component: () => import('./docs/LocalDocsPage.vue') },
   // Addresses these pages had before.
   { path: '/dashboard', redirect: BOARD },
+  { path: '/chat/:chat?', component: () => import('./chat/FormerChat.vue'), meta: needsWorkspace },
+  { path: '/agents/:rest(.*)*', redirect: ({ path, query }) => withQuery(agentsAt(path), query) },
   { path: '/workflows', redirect: AGENTS },
   { path: '/flows', redirect: AGENTS },
   {
     path: '/agent-graph',
-    redirect: ({ query: { fleet, ...query } }) => ({ path: typeof fleet === 'string' && fleet ? `${AGENTS}/workflow/${encodeURIComponent(fleet)}` : AGENTS, query }),
+    redirect: ({ query: { fleet, ...query } }) => withQuery(typeof fleet === 'string' && fleet ? workflowLink(fleet) : AGENTS, query),
   },
   { path: '/mission', redirect: MAP },
   { path: '/map', redirect: MAP },

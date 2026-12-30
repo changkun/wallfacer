@@ -1,5 +1,6 @@
 // What a person writes on the page of an agent or a workflow, until it is saved.
 import { computed, ref, watch, type Ref } from 'vue';
+import { sameDefinition } from '../lib/links';
 import { useUnsaved } from '../settings/unsaved';
 import { useAction } from '../ui/action';
 
@@ -26,7 +27,7 @@ export function useDraft<T extends object>(start: T, rules: Rules<T>) {
   const saved = ref(rules.written ? '' : textOf(draft.value));
   const isNew = ref(rules.isNew);
   const changed = computed(() => textOf(draft.value) !== saved.value);
-  useUnsaved(() => changed.value, rules.lost);
+  useUnsaved(() => changed.value, rules.lost, sameDefinition);
 
   const saving = useAction(async () => {
     const problem = rules.problemOf(draft.value);

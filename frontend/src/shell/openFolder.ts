@@ -3,7 +3,7 @@ import { ApiError } from '../api/client';
 import { useChatStore } from '../chat/chats';
 import { useChatPrefs } from '../chat/prefs';
 import { NEW } from '../chat/talks';
-import { OPEN_CHAT } from '../lib/links';
+import { projectLink } from '../lib/links';
 import { useUiStore } from '../stores/ui';
 import { useWorkspacesStore } from '../stores/workspaces';
 import { useAction } from '../ui/action';
@@ -16,8 +16,8 @@ export interface Opening {
 }
 
 /**
- * Opens the workspace of a folder. A new one opens on the chat, because its board has nothing on
- * it. When several organizations could have it, WhoseWorkspace.vue asks first.
+ * Opens the workspace of a folder. A new one opens on the page of its first project, because its
+ * board has nothing on it. When several organizations could have it, WhoseWorkspace.vue asks first.
  */
 export function useOpenFolder(): (path: string, how?: Opening) => Promise<void> {
   const router = useRouter();
@@ -35,7 +35,7 @@ export function useOpenFolder(): (path: string, how?: Opening) => Promise<void> 
       return;
     }
     if (known.has(workspaces.activeId)) return;
-    await router.push(OPEN_CHAT);
+    await router.push(projectLink(''));
     if (look) void asking.run();
   };
 }

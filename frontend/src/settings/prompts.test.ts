@@ -92,7 +92,7 @@ it('keeps what is typed in each of them, and on another page of the settings, an
   expect(useDialogStore().active).toBeNull();
   expect(textIn(area('Title'))).toBe('Half a sentence');
 
-  const leaving = router.push('/agents');
+  const leaving = router.push('/schedule');
   await settle();
   useDialogStore().dismiss();
   await leaving;
@@ -100,8 +100,8 @@ it('keeps what is typed in each of them, and on another page of the settings, an
   await press('Title');
   await press('Discard the changes to Title');
   expect(textIn(area('Title'))).toBe('My title');
-  await router.push('/agents');
-  expect(router.currentRoute.value.path).toBe('/agents');
+  await router.push('/schedule');
+  expect(router.currentRoute.value.path).toBe('/schedule');
 });
 
 it('says so when the prompts cannot be loaded', async () => {

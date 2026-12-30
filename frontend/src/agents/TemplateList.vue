@@ -15,7 +15,7 @@ const emit = defineEmits<{ blank: [] }>();
   <PageSection title="Templates">
     <ul class="rows templates">
       <OverviewRow name="Blank" :disabled="disabled" @open="emit('blank')"><template #mark><MarkTile name="" icon="file" quiet :size="20" /></template></OverviewRow>
-      <OverviewRow v-for="t in TEMPLATES" :key="t.id" :to="{ ...newLink('agent'), query: { template: t.id } }" :name="t.title">
+      <OverviewRow v-for="t in TEMPLATES" :key="t.id" :to="newLink('agent', { template: t.id })" :name="t.title">
         <template #mark><MarkTile v-bind="markOf(t, t.title)" :size="20" /></template>
         {{ t.description }}
       </OverviewRow>

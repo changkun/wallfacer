@@ -3,9 +3,11 @@
 // this installation.
 // The address names the open page (?tab=), so a link can lead to it and a reload stays on it. It
 // names the workspace too (?of=) when that is not the one on screen.
-import { computed, nextTick, watch, type Component } from 'vue';
+import { computed, nextTick, ref, watch, type Component } from 'vue';
 import { useRoute } from 'vue-router';
+import AgentsPage from '../agents/AgentsPage.vue';
 import AnalyticsTab from '../analytics/AnalyticsTab.vue';
+import { agentsIn } from '../lib/links';
 import WorkspacesProblem from '../shell/WorkspacesProblem.vue';
 import { useWorkspacesStore } from '../stores/workspaces';
 import EmptyPage from '../ui/EmptyPage.vue';
@@ -41,11 +43,13 @@ const route = useRoute();
 const workspaces = useWorkspacesStore();
 const { named, workspace, name, mark, pages } = useWorkspacePages();
 
+// A workflow is tried on a workspace, and one of them is its default.
+const AGENTS_ENTRY: [string, string] = ['agents', 'Agents'];
 // The list stays that of the workspace, whichever page is opened next.
 const entry = ({ id, label }: { id: string; label: string }) => ({ id, label, to: { path: '/settings', query: { tab: id, ...(named.value && { of: named.value }) } } });
 const group = (title: string, ...entries: [string, string][]) => ({ name: title, entries: entries.map(([id, label]) => entry({ id, label })) });
 const groups = computed(() => [
-  group('Preferences', ['execution', 'Execution'], ['models', 'Models'], ['prompts', 'System prompts'], ['appearance', 'General'], ['notifications', 'Notifications'], ['recording', 'Recording']),
+  group('Preferences', ['execution', 'Execution'], ['models', 'Models'], ...(workspaces.activeId ? [AGENTS_ENTRY] : []), ['prompts', 'System prompts'], ['appearance', 'General'], ['notifications', 'Notifications'], ['recording', 'Recording']),
   ...(workspace.value ? [{
     name: name.value, mark: mark.value,
     // The costs are known of the workspace on screen.
@@ -62,7 +66,13 @@ const open = computed(() => {
   const find = (id: string) => entries.find((e) => e.id === id);
   return find(asked.value) ?? (isOfWorkspace(asked.value) || asked.value === 'analytics' ? find('workspace') : entries[0]);
 });
+/** It has a frame for the list and for each that it opens. */
+const atAgents = computed(() => open.value?.id === 'agents');
 const about = computed(() => (open.value && isOfWorkspace(open.value.id) ? { workspace: workspace.value } : PARTS[tab.value] ? { part: tab.value } : {}));
+
+// The list goes to the top when it opens another page. An agent is on the same one as the others.
+const list = ref<{ reader: HTMLElement | null } | null>(null);
+watch(() => Object.values(agentsIn(route.query)).join(' '), () => list.value?.reader?.scrollTo?.({ top: 0 }), { flush: 'post' });
 
 // A link can name a control of the page, on which it is then.
 watch([() => route.hash, () => open.value?.id], async ([hash]) => {
@@ -73,12 +83,13 @@ watch([() => route.hash, () => open.value?.id], async ([hash]) => {
 </script>
 
 <template>
-  <PageList v-slot="{ narrow, listed }" label="Settings" :home="{ path: '/settings', query: named ? { of: named } : {} }" :groups="groups" :open="open?.id ?? asked" :chosen="!!route.query.tab">
+  <PageList ref="list" v-slot="{ narrow, listed }" label="Settings" :home="{ path: '/settings', query: named ? { of: named } : {} }" :groups="groups" :open="open?.id ?? asked" :chosen="!!route.query.tab">
     <!-- The list has the name of the workspace, and so has its first page. -->
-    <PageFrame width="column" :title="listed ? '' : open?.label" :description="narrow && 'workspace' in about && open?.id !== 'workspace' ? name : undefined">
+    <AgentsPage v-if="atAgents && !listed" />
+    <PageFrame v-show="!atAgents" width="column" :title="listed || atAgents ? '' : open?.label" :description="narrow && 'workspace' in about && open?.id !== 'workspace' ? name : undefined">
       <!-- Kept alive: what is typed on one page is still there after a look at another.
            Analytics has nothing typed, and counts again at each look. -->
-      <div v-if="open" class="settings-tab"><KeepAlive exclude="AnalyticsTab"><component :is="PANELS[open.id]" v-if="!listed" :key="'workspace' in about ? `${open.id} ${about.workspace!.id}` : open.id" v-bind="about" /></KeepAlive></div>
+      <div v-if="open" class="settings-tab"><KeepAlive exclude="AnalyticsTab"><component :is="PANELS[open.id]" v-if="!listed && !atAgents" :key="'workspace' in about ? `${open.id} ${about.workspace!.id}` : open.id" v-bind="about" /></KeepAlive></div>
       <WorkspacesProblem v-else-if="workspaces.error" />
       <EmptyPage v-else :line="named ? 'Workspace not found' : 'No workspace open'" />
     </PageFrame>

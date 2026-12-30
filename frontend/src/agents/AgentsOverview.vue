@@ -32,7 +32,7 @@ const linkOf = ({ slug }: Flow) => (aloneIn(slug) ? agentLink(aloneIn(slug)) : w
 </script>
 
 <template>
-  <PageFrame>
+  <PageFrame title="Agents">
     <PageSection title="Workflows" :add="{ label: 'New workflow', to: newLink('workflow') }">
       <ul class="rows overview__rows">
         <template v-for="f in workflows" :key="f.slug">

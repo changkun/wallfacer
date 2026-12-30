@@ -6,8 +6,6 @@ import { useWorkspacesStore } from '../stores/workspaces';
 import { useDockStore } from '../terminal/dock';
 import { useSubject } from '../chat/subject';
 import { control, openWorkspace, press, show, stores, windowIs, wordsOf } from '../../tests/page';
-import { ICONS } from '../ui/icons';
-import { WAY_PAGES } from './nav';
 import Topbar from './Topbar.vue';
 
 let pinia: ReturnType<typeof stores>;
@@ -41,8 +39,6 @@ describe('the top bar', () => {
   it('opens and closes the terminal and the chat', async () => {
     const { host } = await show(Topbar, { pinia });
     expect([...host.querySelectorAll('button')].map((b) => b.getAttribute('aria-label'))).toEqual(['Chat', 'Terminal']);
-    const page = WAY_PAGES.find((p) => p.id === 'chat')!.icon;
-    expect(control('Chat').innerHTML, 'it is another thing than the page of this name').not.toContain(ICONS[page]);
     await press('Terminal');
     await press('Chat');
     expect([useDockStore().terminalOpen, useChatWindowStore().open]).toEqual([true, true]);
@@ -52,12 +48,12 @@ describe('the top bar', () => {
     expect([useDockStore().terminalOpen, useChatWindowStore().open]).toEqual([false, false]);
   });
 
-  it('has the terminal in its menu on a phone, and no chat, which is at the foot', async () => {
+  it('has them in its menu on a phone', async () => {
     windowIs(390);
     const { host } = await show(Topbar, { pinia });
     expect(host.querySelectorAll('button')).toHaveLength(1);
     await press('More actions');
-    expect(() => control('Chat')).toThrow();
+    expect([...document.querySelectorAll('[role="menuitemcheckbox"], [role="menuitem"]')].map((m) => wordsOf(m)).join()).toMatch(/^Chat.*,Terminal/);
     await press('Terminal');
     expect(useDockStore().terminalOpen).toBe(true);
   });
@@ -71,9 +67,28 @@ describe('the top bar', () => {
     expect(useChatWindowStore().open).toBe(true);
   });
 
+  it.each([['/notes', 'Notes'], ['/files', 'Files'], ['/files?file=a.go', 'Files'], ['/whiteboard', 'Whiteboard']])('has the pages of the Library as tabs at %s, and the open one is the name', async (at, name) => {
+    const { host, router } = await show(Topbar, { pinia, at });
+    const tabs = () => [...host.querySelectorAll('nav[aria-label="Library"] a')];
+    expect(tabs().map((a) => a.textContent)).toEqual(['Notes', 'Files', 'Whiteboard']);
+    expect(tabs().filter((a) => a.getAttribute('aria-current') === 'page').map((a) => a.textContent)).toEqual([name]);
+    expect([...host.querySelectorAll('h1')].map((h) => h.textContent)).toEqual([name]);
+    await press(name === 'Files' ? 'Notes' : 'Files', host);
+    expect(router.currentRoute.value.path).toBe(name === 'Files' ? '/notes' : '/files');
+    expect(host.querySelector('h1')!.textContent).toBe(name === 'Files' ? 'Notes' : 'Files');
+  });
+
+  it('leaves the name of a project to its page', async () => {
+    const { host, router } = await show(Topbar, { pinia, at: '/projects/p1' });
+    expect(host.querySelector('.topbar__name')).toBeNull();
+    await router.push('/projects');
+    await nextTick();
+    expect(host.querySelector('h1')!.textContent).toBe('Projects');
+  });
+
   it('offers no second chat on a page that is one', async () => {
     useChatWindowStore().pageHasChat = true;
-    const { host } = await show(Topbar, { pinia, at: '/chat' });
+    const { host } = await show(Topbar, { pinia, at: '/projects/first' });
     expect(host.querySelector('[aria-label="Chat"]')).toBeNull();
   });
 });

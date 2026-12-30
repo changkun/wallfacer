@@ -3,8 +3,8 @@
 import { RouterLink } from 'vue-router';
 import AppIcon from '../ui/AppIcon.vue';
 import type { NavItem } from './nav';
-import { spoken, type PageSign as Sign } from './pageSigns';
-import PageSign from './PageSign.vue';
+import { spoken, type PageSign as Sign } from '../ui/pageSign';
+import PageSign from '../ui/PageSign.vue';
 
 defineProps<{ item: NavItem; current: boolean; folded: boolean; sign?: Sign }>();
 </script>

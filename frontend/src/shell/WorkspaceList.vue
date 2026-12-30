@@ -13,7 +13,6 @@ import { workspaceSettings } from '../lib/links';
 import { isPath } from '../lib/paths';
 import { shortPath } from '../lib/workspaceName';
 import type { TeamBoardHere, Workspace } from '../api/types';
-import { useProjectsStore } from '../projects/projects';
 import { shortRepository } from '../team/board';
 import { useUnopenedBoards } from '../team/openBoard';
 import { ONLY_YOU, useOrganizationsStore } from '../stores/organizations';
@@ -28,7 +27,6 @@ const emit = defineEmits<{ close: [] }>();
 
 const work = useWorkNow();
 const organizations = useOrganizationsStore();
-const projects = useProjectsStore();
 const ui = useUiStore();
 const router = useRouter();
 const workspaces = useWorkspacesStore();
@@ -72,21 +70,16 @@ const boards = computed(() => {
 const whereIs = (b: TeamBoardHere) => [organizations.list.length > 1 && organizations.of(b.organization)?.name, b.repositories.map(shortRepository).join(', ')].filter(Boolean).join(' · ');
 
 const PATH = 'path';
-const PROJECT = 'project';
 const CHOOSE = 'choose';
-const rows = computed(() => [...(isPath(text.value) ? [PATH] : []), ...groups.value.flatMap((g) => g.workspaces.map((w) => w.id)), ...boards.value.map((b) => b.id), ...(workspaces.activeId && !text.value ? [PROJECT] : []), ...(workspaces.folderWindow ? [CHOOSE] : [])]);
+const rows = computed(() => [...(isPath(text.value) ? [PATH] : []), ...groups.value.flatMap((g) => g.workspaces.map((w) => w.id)), ...boards.value.map((b) => b.id), ...(workspaces.folderWindow ? [CHOOSE] : [])]);
 const selected = ref('');
 watch(text, () => { selected.value = ''; });
 // Enter must not open anything new when the search has found nothing.
-const row = computed(() => rows.value.find((r) => r === selected.value) ?? rows.value.find((r) => r !== PROJECT && r !== CHOOSE));
+const row = computed(() => rows.value.find((r) => r === selected.value) ?? rows.value.find((r) => r !== CHOOSE));
 
 function run(what: string | undefined) {
   if (what === PATH) void enter();
   else if (what === CHOOSE) void choose();
-  else if (what === PROJECT) {
-    emit('close');
-    projects.editing = {};
-  }
   else if (what) {
     const board = boards.value.find((b) => b.id === what);
     if (board) {
@@ -181,11 +174,7 @@ function activity(of: string): string {
       </div>
       <p v-if="!found.length && !boards.length && text && rows[0] !== PATH" class="workspace-none">No matching workspaces.</p>
     </div>
-    <div v-if="rows.includes(PROJECT) || rows.includes(CHOOSE)" class="workspace-line" />
-    <div
-      v-if="rows.includes(PROJECT)" :id="`${id}-${PROJECT}`" class="list-row workspace-choose" role="option" :aria-selected="row === PROJECT"
-      @click="run(PROJECT)" @mousemove="selected = PROJECT"
-    ><AppIcon name="add" /><span class="list-row__name">New project…</span></div>
+    <div v-if="rows.includes(CHOOSE)" class="workspace-line" />
     <div
       v-if="rows.includes(CHOOSE)" :id="`${id}-${CHOOSE}`" class="list-row workspace-choose" role="option" :aria-selected="row === CHOOSE"
       :aria-disabled="busy('window') || undefined" @click="run(CHOOSE)" @mousemove="selected = CHOOSE"

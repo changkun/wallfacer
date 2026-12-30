@@ -22,7 +22,7 @@ const files = computed(() => (names.data.value ?? []).filter((name) => INSTRUCTI
 </script>
 
 <template>
-  <RouterLink class="row clickable" :to="SETTINGS_MODELS">
+  <RouterLink class="row clickable" :to="SETTINGS_MODELS" :aria-current="undefined">
     <span class="row-main row-title">Model</span>
     <span class="row-end work-source__value">{{ NO_MODEL }} <AppIcon name="chevron-right" :size="13" /></span>
   </RouterLink>

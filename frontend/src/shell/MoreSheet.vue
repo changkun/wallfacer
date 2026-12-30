@@ -13,7 +13,8 @@ import { useOpenWorkspaceStore } from '../stores/openWorkspace';
 import { useUiStore } from '../stores/ui';
 import AccountMenu from './AccountMenu.vue';
 import BrandHome from './BrandHome.vue';
-import { MENU_PAGES, PHONE_PAGES, SHELF_PAGES, pageOf } from './nav';
+import { useLibrary } from './library';
+import { PHONE_MENU, PHONE_PAGES, WORK_PAGES, entryAt } from './nav';
 import { usePageSigns } from './pageSigns';
 import PageTile from './PageTile.vue';
 import RunningList from './RunningList.vue';
@@ -26,9 +27,13 @@ const workspace = useOpenWorkspaceStore();
 const ui = useUiStore();
 const signs = usePageSigns();
 
-const page = computed(() => pageOf(route)?.id);
+const library = useLibrary();
 // Without a workspace the others all lead to its first page.
-const pages = computed(() => [...(workspace.id ? [...(oneThing.value ? PHONE_PAGES : []), ...SHELF_PAGES] : []), ...MENU_PAGES]);
+const pages = computed(() => [
+  ...(workspace.id ? [...(oneThing.value ? PHONE_PAGES : []), library.entry.value, ...WORK_PAGES.filter((p) => !PHONE_PAGES.includes(p))] : []),
+  ...PHONE_MENU,
+]);
+const page = computed(() => (library.open.value ? library.entry.value : entryAt(pages.value, route))?.id);
 const newer = computed(() => config.server?.newer?.version);
 
 // The search opens the menu of workspaces, which is in the sheet.

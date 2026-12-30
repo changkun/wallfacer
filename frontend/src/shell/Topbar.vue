@@ -7,13 +7,16 @@ import AppIcon from '../ui/AppIcon.vue';
 import { barIsTight, oneThing, wayBack, type BarCommand } from '../ui/bar';
 import PageBar from '../ui/PageBar.vue';
 import { hint } from '../ui/shortcuts';
-import { PHONE, useMedia } from '../lib/useSize';
+import { agentsIn, projectOf } from '../lib/links';
+import { NARROW, PHONE, useMedia } from '../lib/useSize';
 import { useChatWindowStore } from '../chat/chatWindow';
 import { useSubjectStore } from '../chat/subject';
 import { useDockStore } from '../terminal/dock';
 import { useUiStore } from '../stores/ui';
 import { useWorkspacesStore } from '../stores/workspaces';
-import { pageAt } from './nav';
+import LibraryTabs from './LibraryTabs.vue';
+import { useLibrary } from './library';
+import { pageAt, pageOf, PHONE_PAGES } from './nav';
 import RecordingMark from './RecordingMark.vue';
 
 defineProps<{ /** The page is not the one that the address names. */ unnamed?: boolean }>();
@@ -24,26 +27,35 @@ const subject = useSubjectStore();
 const dock = useDockStore();
 const workspaces = useWorkspacesStore();
 
-const page = computed(() => pageAt(route.path));
+const narrow = useMedia(NARROW);
+const page = computed(() => {
+  // The page of a project says itself which one it is.
+  if (projectOf(route.path) !== undefined) return undefined;
+  // One agent is below all of them, and the list of the settings is not beside it.
+  return narrow.value && agentsIn(route.query).what ? pageOf(route) : pageAt(route.path);
+});
+const library = useLibrary();
 const phone = useMedia(PHONE);
+/** One of the pages at the foot of a phone, where nothing leads back. */
+const first = computed(() => phone.value && PHONE_PAGES.some((p) => p.to === route.path));
 /** What a phone has no bar at its foot for, and what no list leads to. */
 const alone = computed(() => phone.value && !!oneThing.value && !wayBack.value);
 
 const canChat = computed(() => workspaces.activeId !== '' && !chat.pageHasChat);
-// The bar at the foot of a phone leads to the chat.
-const chatInMenu = computed(() => canChat.value && (!phone.value || !!oneThing.value || !!subject.here || chat.open));
 const commands = computed<BarCommand[]>(() => [
-  ...(chatInMenu.value ? [{ id: 'chat', label: subject.here ? 'Chat about this' : 'Chat', icon: 'chat-window', checked: chat.open || undefined, run: chat.toggle } as const] : []),
+  ...(canChat.value ? [{ id: 'chat', label: subject.here ? 'Chat about this' : 'Chat', icon: 'chat-window', checked: chat.open || undefined, run: chat.toggle } as const] : []),
   ...(workspaces.activeId ? [{ id: 'terminal', label: 'Terminal', icon: 'terminal', checked: dock.terminalOpen || undefined, run: dock.toggleTerminal } as const] : []),
 ]);
 </script>
 
 <template>
   <!-- Below a page the name is the way back to it. -->
-  <PageBar :name="unnamed ? undefined : page?.label" :to="page && page.to !== route.path ? page.to : undefined" :commands="commands">
+  <PageBar :name="unnamed ? undefined : page?.label" :large="first" :to="page && page.to !== route.path ? page.to : undefined" :commands="commands">
     <template #before>
       <button v-if="alone" type="button" class="icon-btn" title="Navigation" aria-label="Navigation" aria-haspopup="dialog" :aria-expanded="ui.showMore" @click="ui.showMore = true"><AppIcon name="menu" /></button>
     </template>
+    <!-- On a phone an open note or drawing has the way back instead. -->
+    <template v-if="library.open.value && !unnamed && !(phone && oneThing)" #name><LibraryTabs :open="library.open.value" /></template>
     <RecordingMark />
     <template v-if="!barIsTight">
       <button

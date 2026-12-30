@@ -1,7 +1,7 @@
 /* --- Rail ---
    The rail lies on the deep ground, which alone tells it from the page. Everything in it is
    a row of one height with one line for the marks and one for the words: the workspace, the
-   search, the pages, what runs and the menu at the foot. The page that is open has a fill
+   search, the pages, the projects and the menu at the foot. The page that is open has a fill
    and the full ink.
    See specs/shared/console-redesign/shell.md. */
 .app-rail {
@@ -116,22 +116,55 @@
   justify-content: center;
   padding: 0;
 }
+/* The name of a group stands on the line of the marks, and what adds to it above the numbers. */
+.rail-title {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  min-height: 24px;
+  margin-top: 2px;
+  padding: 0 7px 0 var(--row-reach);
+}
+.rail-title > h2 {
+  margin: 0;
+}
+.app-rail--fold .rail-title {
+  justify-content: center;
+  min-height: 0;
+  margin: 0;
+  padding: 0;
+}
+.app-rail--fold .rail-title > h2 {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+}
 /* At the upper right of the icon, as in the bar of a phone. */
 .app-rail--fold .page-sign {
   position: absolute;
   top: 1px;
   left: calc(50% + 4px);
 }
-/* A number grows to the left. Beyond the edge of the entry it would let the pages scroll sideways. */
+/* It leaves the letter of a tile to be read, and stands out of the entry for that. The pages have
+   as much room at both sides, because they would scroll sideways otherwise. */
+.app-rail--fold .rail-nav {
+  margin-inline: -6px;
+  padding-inline: 6px;
+}
 .app-rail--fold .page-sign--count {
-  right: 0;
+  top: -1px;
+  right: -5px; /* a number grows to the left */
   left: auto;
 }
-/* what runs: it stays in sight above the account, and scrolls when much runs at once */
-.app-rail > .running {
-  max-height: min(224px, 24vh);
-  overflow-y: auto;
-  overscroll-behavior-y: contain;
+.app-rail--fold .page-sign--runs {
+  top: 0;
+  right: -2px;
+  left: auto;
+  margin: 0;
+  border-radius: 50%;
+  background: var(--ground);
 }
 
 /* foot */

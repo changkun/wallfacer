@@ -3,13 +3,15 @@
 // else the one that was changed last.
 import { watch } from 'vue';
 import { useRouter } from 'vue-router';
-import { WHITEBOARD } from '../lib/links';
+import { NOTES, WHITEBOARD } from '../lib/links';
+import { PHONE, useMedia } from '../lib/useSize';
 import { useOpenWorkspaceStore } from '../stores/openWorkspace';
 import { useOneThing } from '../ui/bar';
 import WorkspaceDrawings from './WorkspaceDrawings.vue';
 
-// Excalidraw has its own tools at the foot of a phone.
-useOneThing(() => true);
+const phone = useMedia(PHONE);
+// Excalidraw has its own tools at the foot of a phone, and the tabs of the Library have no room.
+useOneThing(() => (phone.value ? { label: 'Library', to: NOTES } : undefined));
 
 const workspace = useOpenWorkspaceStore();
 const router = useRouter();

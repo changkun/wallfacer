@@ -165,9 +165,9 @@ describe('the search for a text', () => {
   });
 
   it.each([
-    ['nightly', 'Nightly audit', '/board?task=eeeeeeee'], ['names of', 'Names of the parts', '/chat?view=chat'], ['alpha', 'Alpha', '/plan?spec=specs/a.md'],
+    ['nightly', 'Nightly audit', '/board?task=eeeeeeee'], ['names of', 'Names of the parts', '/projects/first?chat=one'], ['alpha', 'Alpha', '/plan?spec=specs/a.md'],
     ['style.css', 'style.css', '/files?file=/srv/app/style.css'], ['map of the plan', 'The map of the plan', '/docs/guide/plan-map'],
-    ['comes first', 'Careful change', '/agents/workflow/careful'], ['planner', 'Planner', '/agents/agent/planner'],
+    ['comes first', 'Careful change', '/settings?tab=agents&workflow=careful'], ['planner', 'Planner', '/settings?tab=agents&agent=planner'],
   ])('for “%s” opens %s where it lives', async (text, title, address) => {
     const { router } = await openSearch();
     await fill(field(), text);
@@ -194,7 +194,7 @@ describe('the search for a text', () => {
     expect(rowOf('Shortcuts').querySelector('kbd')?.textContent).toBe('?');
     await fill(field(), 'new chat');
     await key(field(), 'Enter');
-    expect(router.currentRoute.value.path).toBe('/chat');
+    expect(router.currentRoute.value.path).toBe('/projects/first');
   });
 
   it('runs the command whose name begins with the text, whatever else has its words', async () => {

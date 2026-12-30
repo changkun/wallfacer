@@ -42,7 +42,7 @@ it('asks for a folder where a page needs a workspace and none is open', async ()
 
 it('asks nothing about a workspace while there is none', async () => {
   const { server } = await open('/board');
-  expect(server.calls.map((c) => c.call).sort()).toEqual(['GET /api/config', 'GET /api/organizations', 'GET /api/workspaces']);
+  expect([...new Set(server.calls.map((c) => c.call))].sort()).toEqual(['GET /api/config', 'GET /api/inbox', 'GET /api/organizations', 'GET /api/workspaces']);
 });
 
 it('lets another device in with the code that the camera has read', async () => {

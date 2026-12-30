@@ -1,7 +1,7 @@
-// The dialog for a new task is a part of the board. Over a task that is open there it opens as well,
-// and the task stays open.
+// The dialog for a new task is a part of the board and of the page of a project. Over a task that is
+// open there it opens as well, and the task stays open.
 import { useRouter } from 'vue-router';
-import { BOARD } from '../lib/links';
+import { BOARD, projectOf } from '../lib/links';
 import { useUiStore } from '../stores/ui';
 
 export function useNewTask() {
@@ -9,6 +9,7 @@ export function useNewTask() {
   const router = useRouter();
   return () => {
     ui.newTask = true;
-    if (router.currentRoute.value.path !== BOARD) void router.push(BOARD);
+    const { path } = router.currentRoute.value;
+    if (path !== BOARD && projectOf(path) === undefined) void router.push(BOARD);
   };
 }

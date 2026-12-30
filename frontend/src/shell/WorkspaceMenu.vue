@@ -88,7 +88,6 @@ const shared = computed(() => !!workspaces.workspaces.find((w) => w.id === works
   padding: 0;
 }
 .workspace-name {
-  flex: 1;
   min-width: 0;
   overflow: hidden;
   text-overflow: ellipsis;

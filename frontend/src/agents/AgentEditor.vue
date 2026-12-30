@@ -112,7 +112,7 @@ const menu = computed(() => [
       </div>
       <div v-if="usedBy?.length" class="row">
         <span class="row-main"><span class="row-title">Workflows</span></span>
-        <span class="agent__used"><template v-for="(f, i) in usedBy" :key="f.slug">{{ i ? ', ' : '' }}<RouterLink class="reach link" :to="workflowLink(f.slug)">{{ f.name || f.slug }}</RouterLink></template></span>
+        <span class="agent__used"><template v-for="(f, i) in usedBy" :key="f.slug">{{ i ? ', ' : '' }}<RouterLink class="reach link" :to="workflowLink(f.slug)" :aria-current="undefined">{{ f.name || f.slug }}</RouterLink></template></span>
       </div>
     </div></div>
     <template v-if="slug" #runs><TaskRuns :runs="runsOfAgent(tasks.tasks, slug)" /></template>

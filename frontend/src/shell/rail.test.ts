@@ -1,126 +1,108 @@
 import { beforeEach, describe, expect, it } from 'vitest';
 import { nextTick, ref } from 'vue';
-import { RouterView } from 'vue-router';
-import type { Task } from '../api/types';
+import type { Project } from '../api/types';
 import type { AgentAtWork } from '../api/types.gen';
-import BoardPage from '../board/BoardPage.vue';
 import { useChatStore } from '../chat/chats';
-import { useWaitingErrors } from '../production/waiting';
-import { useAuthStore } from '../stores/auth';
+import ProjectDialog from '../projects/ProjectDialog.vue';
+import { useProjectsStore } from '../projects/projects';
 import { useConfigStore } from '../stores/config';
+import { useSpecStore } from '../stores/specs';
 import { useTaskStore } from '../stores/tasks';
 import { useUiStore } from '../stores/ui';
+import Toaster from '../ui/Toaster.vue';
+import { aChat } from '../../tests/chat';
+import { anItem, inboxOf } from '../../tests/inbox';
 import { settingsWith } from '../../tests/models';
-import { control, FakeStream, openWorkspace, serve, settle, show, stores, textsIn, windowIs } from '../../tests/page';
-import { aPage, aRepository, commit, minutesAgo } from '../../tests/shipping';
+import { alerts, control, FakeStream, field, fill, openWorkspace, press, Refusal, serve, settle, show, stores, textsIn, windowIs, wordsOf, type Answers } from '../../tests/page';
+import { GENERAL, REPORTS, SEARCH, withProjects } from '../../tests/projects';
+import { minutesAgo } from '../../tests/shipping';
+import { aSpec, aTree } from '../../tests/specs';
 import { aTask } from '../../tests/task';
 import AppRail from './AppRail.vue';
 import BottomBar from './BottomBar.vue';
 import { useAgentsStore } from './agents';
-import { SHELF_PAGES, WAY_PAGES } from './nav';
 import { useLiveTasks } from './useLiveTasks';
 import { usePageTitle } from './usePageTitle';
 
-const task = (id: string, status: string) => ({ id, status, title: id, updated_at: '', created_at: '' }) as Task;
+const DAY = 24 * 60 * 60_000;
+const daysAgo = (n: number) => new Date(Date.now() - n * DAY).toISOString();
 
 let pinia: ReturnType<typeof stores>;
 beforeEach(() => {
   pinia = stores();
-  serve({ 'GET /git/status': [] });
+  openWorkspace();
 });
-const rail = (props: { collapsed: boolean }, at = '/board') =>
-  show(AppRail, { pinia, props, at });
+
+const Rail = { components: { AppRail, ProjectDialog, Toaster }, props: ['collapsed'], template: '<AppRail :collapsed="!!collapsed" /><ProjectDialog /><Toaster />' };
+/** The rail beside a page that is empty. */
+async function rail<Call extends string>({ at = '/board', collapsed = false, projects = [SEARCH], chats = [] as ReturnType<typeof aChat>[], busy = '', answers = undefined as Answers<Call> | undefined } = {}) {
+  const server = serve({ 'GET /git/status': [], 'GET /agent/sessions': { threads: chats, active_id: '', busy_thread_id: busy }, 'GET /agent/messages': [] }, answers);
+  const page = await show(Rail, { pinia, props: { collapsed }, at });
+  await withProjects(...projects);
+  return { ...page, server };
+}
+const nav = () => document.querySelector('nav[aria-label="Pages"]')!;
+const entry = (name: string | RegExp) => control(name, nav());
+const projects = () => [...document.querySelectorAll('[data-project] a')].map((a) => a.querySelector('.nav-label')!.textContent);
+const current = () => [...nav().querySelectorAll('[aria-current="page"]')].map((a) => a.querySelector('.nav-label')!.textContent);
+const numbers = () => [...nav().querySelectorAll('a')].filter((a) => /\d/.test(a.querySelector('.page-sign')?.textContent ?? '')).map((a) => a.getAttribute('aria-label'));
+const menuOf = () => [...document.querySelectorAll('[role="menuitem"]')].map((m) => wordsOf(m));
 
 describe('the rail', () => {
-  it('has the search first, then the pages in the order of the work, then what is at hand', async () => {
-    const { host } = await rail({ collapsed: false });
-    const groups = [...host.querySelectorAll('.rail-group')].map((g) => [...g.querySelectorAll('.nav-label')].map((l) => l.textContent));
+  it('has the search, then what is about the workspace, its projects with the first one last, and the work of all', async () => {
+    await rail();
+    const groups = [...nav().querySelectorAll('.rail-group')].map((g) => [...g.querySelectorAll('h2, .nav-label')].map((l) => l.textContent));
     expect(groups).toEqual([
-      ['Search'], ['Chat', 'Plan', 'Board', 'Shipping'], ['Schedule', 'Notes', 'Files', 'Whiteboard', 'Agents'],
+      ['Search'], ['Inbox', 'Schedule', 'Library'], ['Projects', 'Reports', 'Search', 'General'], ['All projects', 'Board', 'Shipping'],
     ]);
   });
 
-  it('links its pages and marks the one on screen', async () => {
-    const { host } = await rail({ collapsed: false }, '/plan?spec=a.md');
-    for (const page of [...WAY_PAGES, ...SHELF_PAGES]) {
-      expect(host.querySelector(`[data-nav="${page.id}"]`)?.getAttribute('href')).toBe(page.to);
+  it('leads to its pages with a press, and marks the one on screen', async () => {
+    const { router } = await rail();
+    for (const [name, path] of [['Inbox', '/inbox'], ['Schedule', '/schedule'], ['Library', '/notes'], ['Reports', '/projects/p1'], ['General', '/projects/first'], ['Shipping', '/shipping']]) {
+      await press(name, nav());
+      expect([router.currentRoute.value.path, current()]).toEqual([path, [name]]);
     }
-    const current = [...host.querySelectorAll('[aria-current="page"]')].map((a) => a.getAttribute('data-nav'));
-    expect(current).toEqual(['plan']);
   });
 
-  it('names the pages in a tooltip once it is folded', async () => {
-    const { host } = await rail({ collapsed: true });
-    expect(host.querySelector('[data-nav="plan"]')!.getAttribute('title')).toBe('Plan');
-  });
-
-  it('has at the board how many tasks wait for the person, as the bar of a phone and the title of the tab', async () => {
-    useTaskStore().replace([
-      aTask({ id: 'a', status: 'in_progress' }), aTask({ id: 'b', status: 'waiting' }), aTask({ id: 'c', status: 'failed' }), aTask({ id: 'd' }),
-      aTask({ id: 'asks', status: 'waiting', asked: [{ kind: 'task', id: 'a' }] as never }), aTask({ id: 'plan', status: 'failed', kind: 'routine' }),
-    ]);
-    windowIs(390);
-    const Frame = { components: { AppRail, BottomBar }, setup: () => usePageTitle(ref(false)), template: '<AppRail :collapsed="true" /><BottomBar />' };
-    await show(Frame, { pinia, at: '/plan' });
-    const board = [...document.querySelectorAll('a[href="/board"]')];
-    expect(board.map((a) => [a.getAttribute('aria-label'), a.querySelector('.page-sign')!.textContent])).toEqual([['Board, 1 waiting, 1 failed', '2'], ['Board, 1 waiting, 1 failed', '2']]);
-    expect(document.title).toMatch(/^\(2\) Plan/);
-  });
-
-  it('says what an agent does only when it is more than that it runs, which is the name of the list', async () => {
-    useConfigStore().server = settingsWith();
-    useTaskStore().replace([aTask({ id: 'a', title: 'Greet', status: 'in_progress' }), aTask({ id: 'b', title: 'Wave', status: 'in_progress' }), aTask({ id: 'c', title: 'Sing', status: 'committing' })]);
-    await rail({ collapsed: false }, '/plan');
-    expect(textsIn(document.querySelector('[role="group"][aria-label="Running"]')!)).toBe('Running Greet Wave Sing Merging');
-  });
-
-  it('counts what waits for the person at Board and Shipping, and not what runs', async () => {
-    serve({ 'GET /git/status': [], 'GET /shipping': aPage({ repositories: [aRepository({ failure: { commit: commit(3), subject: 'one lock', since: minutesAgo(9), tasks: [], others: true, repair: null } })] }) });
-    const tasks = useTaskStore();
-    const { host } = await rail({ collapsed: false }, '/plan');
-    const at = (page: string) => { const entry = host.querySelector(`[data-nav="${page}"]`)!; return [entry.querySelector('.page-sign')?.textContent, entry.getAttribute('aria-label')]; };
-    expect(at('board')).toEqual([undefined, null]);
-    expect(at('shipping')).toEqual(['1', 'Shipping, 1 waiting']);
-    tasks.replace([task('a', 'in_progress'), task('b', 'waiting'), task('c', 'failed'), task('d', 'backlog')]);
-    useWaitingErrors().count = 2;
-    await nextTick();
-    expect(at('board')).toEqual(['2', 'Board, 1 waiting, 1 failed']);
-    expect(at('shipping')).toEqual(['3', 'Shipping, 3 waiting']);
-  });
-
-  it('names what runs with the word of the board, and not while the board is open', async () => {
-    serve({ 'GET /git/status': [] });
-    openWorkspace();
-    useTaskStore().replace([aTask({ id: 'a', title: 'Greet', status: 'in_progress', steps: [{ name: 'Implementation' } as never] })]);
-    const work = () => [...document.querySelectorAll<HTMLElement>('.running__row')].map((a) => a.title);
-    const Shell = { components: { AppRail, RouterView }, template: '<AppRail :collapsed="false" /><RouterView />' };
-    const { router } = await show(Shell, { pinia, at: '/plan', routes: [{ path: '/board', component: BoardPage }, { path: '/:rest(.*)*', component: { template: '<div />' } }] });
-    expect(work()).toEqual(['Greet\nImplementation']);
+  it('leads to the page of the Library that was used last, also on the next visit, and marks it on all of them', async () => {
+    await rail({ at: '/files?file=/srv/app/main.go' });
+    expect(current()).toEqual(['Library']);
+    document.body.replaceChildren();
+    const { router } = await rail();
     await router.push('/board');
-    await settle();
-    expect(document.querySelector('[data-task="a"]')!.textContent).toContain('Implementation');
-    expect(work()).toEqual([]);
-    await router.push('/plan');
-    await settle();
-    expect(work()).toHaveLength(1);
+    await press('Library', nav());
+    expect(router.currentRoute.value.path).toBe('/files');
+    await router.push('/notes/n1');
+    expect(current()).toEqual(['Library']);
   });
 
-  it('says that something runs only while it does, whoever is signed in', async () => {
-    useAuthStore().me = { sub: 'u1', name: 'Ada', email: 'ada@example.com', roles: [], orgs: [] } as never;
-    await rail({ collapsed: false }, '/plan');
-    const running = () => document.querySelector('[role="group"][aria-label="Running"]');
-    expect(running()).toBeNull();
-    useTaskStore().replace([aTask({ id: 'a', title: 'Greet', status: 'in_progress' })]);
-    await nextTick();
-    expect(textsIn(running()!)).toBe('Running Greet');
+  it('marks the project of the plan: that of the open spec, or the one that it shows', async () => {
+    const { router } = await rail({ answers: { 'GET /specs/tree': aTree({ '/srv/app': [aSpec('specs/a.md', {}, { project: 'p1' }), aSpec('specs/b.md')] }) } });
+    await useSpecStore().fetchTree();
+    const at = async (address: string) => { await router.push(address); await settle(); return current(); };
+    expect(await at('/plan?spec=specs/a.md')).toEqual(['Reports']);
+    expect(await at('/plan?spec=specs/b.md')).toEqual(['General']);
+    expect(await at('/plan')).toEqual([]);
+    useProjectsStore().show('p2');
+    expect(await at('/plan?view=map')).toEqual(['Search']);
+  });
+
+  it('names the pages and the projects in a tooltip once it is folded, and keeps what they say', async () => {
+    useTaskStore().replace([aTask({ id: 'b', status: 'in_progress', project: 'p2' })]);
+    await rail({ collapsed: true, answers: { 'GET /api/inbox': inboxOf(anItem('a', { project: { id: 'p1', name: 'Reports' } })) } });
+    expect(['Library', 'Board', /^Reports/, 'General'].map((name) => entry(name).title)).toEqual(['Library', 'Board', 'Reports', 'General']);
+    expect(entry('Reports, 1 waiting').textContent).toContain('1');
+    expect(entry('Search, 1 running').querySelector('.glyph')).not.toBeNull();
+    control('New project', nav());
   });
 
   it('opens the task of an agent at work, also when it is folded', async () => {
     useConfigStore().server = settingsWith();
-    useTaskStore().replace([task('a', 'in_progress'), task('b', 'waiting')]);
-    const { host, router } = await rail({ collapsed: true }, '/plan');
+    useTaskStore().replace([aTask({ id: 'a', title: 'Greet', status: 'in_progress' }), aTask({ id: 'b', status: 'waiting' })]);
+    const { host, router } = await rail({ collapsed: true, at: '/plan' });
     const work = [...host.querySelectorAll<HTMLElement>('.running__row')];
-    expect(work.map((a) => a.title)).toEqual(['a\nClaude']);
+    expect(work.map((a) => a.title)).toEqual(['Greet\nClaude']);
     work[0].click();
     await settle();
     expect(router.currentRoute.value.fullPath).toBe('/board?task=a');
@@ -142,39 +124,167 @@ describe('the rail', () => {
   });
 
   it('opens the chat in which an agent answers', async () => {
-    serve({
-      'GET /git/status': [],
-      'GET /agent/sessions': { threads: [{ id: 'c1', name: 'Release plan' }], active_id: '', busy_thread_id: '' },
-      'GET /agent/messages': [], 'PATCH /agent/sessions/c1': {},
-    });
-    const { router } = await rail({ collapsed: false }, '/plan');
+    const { router } = await rail({ at: '/plan', chats: [aChat('c1', 'Release plan', { project: 'p1' })] });
+    await useChatStore().list.reload();
     useAgentsStore().all = [{ kind: 'chat', id: 'c1', activity: 'agent-session', started_at: minutesAgo(1) }];
     await nextTick();
     control(/^Chat\. Answering in “Release plan”/).click();
     await settle();
-    expect(router.currentRoute.value.path).toBe('/chat');
-    expect(useChatStore().open).toBe('c1');
-  });
-
-  it('marks new tasks until the board was on screen', async () => {
-    const tasks = useTaskStore();
-    const { host, router } = await rail({ collapsed: false }, '/plan');
-    const dot = () => host.querySelector('.page-sign');
-    tasks.replace([task('a', 'backlog')]);
-    await nextTick();
-    expect(dot(), 'the first list is not news').toBeNull();
-    tasks.replace([task('a', 'backlog'), task('b', 'backlog')]);
-    await nextTick();
-    expect(dot()).not.toBeNull();
-    await router.push('/board');
-    await router.push('/plan');
-    await settle();
-    expect(dot()).toBeNull();
+    expect(router.currentRoute.value.fullPath).toBe('/projects/p1?chat=c1');
   });
 
   it('opens the search', async () => {
-    await rail({ collapsed: false });
-    control('Search and run commands').click();
+    await rail();
+    await press('Search and run commands');
     expect(useUiStore().showPalette).toBe(true);
+  });
+
+  it('marks new tasks at the board until it was on screen', async () => {
+    const tasks = useTaskStore();
+    tasks.replace([aTask({ id: 'a' })]);
+    const { router } = await rail({ at: '/schedule' });
+    expect(entry(/^Board/).getAttribute('aria-label'), 'the first list is not news').toBeNull();
+    tasks.replace([aTask({ id: 'a' }), aTask({ id: 'b' })]);
+    await nextTick();
+    expect(entry('Board, New tasks').querySelector('.page-sign')!.textContent).toBe('');
+    await router.push('/board');
+    await router.push('/schedule');
+    await settle();
+    expect(entry(/^Board/).getAttribute('aria-label')).toBeNull();
+  });
+
+  it('marks no task at the board that came up on the page of its project', async () => {
+    const tasks = useTaskStore();
+    tasks.replace([aTask({ id: 'a' })]);
+    await rail({ at: '/projects/p1' });
+    useProjectsStore().here = 'p1'; // as its page says
+    tasks.replace([aTask({ id: 'a' }), aTask({ id: 'b', project: 'p1' })]);
+    await nextTick();
+    expect(entry(/^Board/).getAttribute('aria-label')).toBeNull();
+    tasks.replace([...tasks.tasks, aTask({ id: 'c', project: 'p2' })]);
+    await nextTick();
+    expect(entry('Board, New tasks')).toBeTruthy();
+  });
+});
+
+describe('the numbers', () => {
+  const p1 = { id: 'p1', name: 'Reports' };
+  const waiting = inboxOf(
+    anItem('b', { project: p1 }), anItem('c', { project: p1 }), anItem('d'), anItem('main', { kind: 'branch', project: null }),
+    anItem('far', { workspace: 'two' }), anItem('off', { workspace: 'two', project: p1 }),
+  );
+
+  it('are what waits for the person, at the Inbox and at each project, and nowhere else', async () => {
+    useTaskStore().replace([aTask({ id: 'a', status: 'in_progress' })]);
+    await rail({ answers: { 'GET /api/inbox': waiting } });
+    // Two of a project, one of the first, a branch that is of none, and two of another workspace.
+    expect(numbers()).toEqual(['Inbox, 6 waiting', 'Reports, 2 waiting', 'General, 1 waiting, 1 running']);
+    expect(entry(/^Inbox/).querySelector('.page-sign')!.textContent).toBe('6');
+  });
+
+  it('are the same on a phone and in the title of the tab', async () => {
+    windowIs(390);
+    serve({ 'GET /git/status': [], 'GET /api/inbox': waiting });
+    const Frame = { components: { AppRail, BottomBar }, setup: () => usePageTitle(ref(false)), template: '<AppRail :collapsed="true" /><BottomBar />' };
+    const { router } = await show(Frame, { pinia, at: '/projects/p1' });
+    await withProjects();
+    expect([...document.querySelectorAll('a[href="/inbox"]')].map((a) => a.getAttribute('aria-label'))).toEqual(['Inbox, 6 waiting', 'Inbox, 6 waiting']);
+    expect(document.title).toMatch(/^\(6\) Reports · /);
+    await router.push('/settings?tab=agents');
+    await settle();
+    expect(document.title).toMatch(/^\(6\) Agents · /);
+  });
+
+  it('give way to the mark that something runs, a task or an answer', async () => {
+    useTaskStore().replace([aTask({ id: 'a', status: 'in_progress', project: 'p1' })]);
+    await rail({ chats: [aChat('c1', 'Names', { project: 'p2' })], busy: 'c1' });
+    expect(entry('Reports, 1 running').querySelector('.glyph')).not.toBeNull();
+    expect(entry('Search, 1 running').querySelector('.glyph')).not.toBeNull();
+    expect(entry('General').querySelector('.page-sign')).toBeNull();
+    expect(numbers()).toEqual([]);
+  });
+});
+
+describe('the projects', () => {
+  it('are made with +, and open then', async () => {
+    const made: Project = { id: 'p9', name: 'Website', goal: '' };
+    const { router, server } = await rail({ answers: { 'POST /projects': made } });
+    await press('New project', nav());
+    await fill(field('Name'), 'Website');
+    await press('Create');
+    expect(server.sent('POST /projects')).toEqual([{ name: 'Website', goal: '' }]);
+    expect(router.currentRoute.value.path).toBe('/projects/p9');
+    expect(current()).toEqual(['Website']);
+    expect(useProjectsStore().view, 'the other pages show what they showed').toBe('*');
+  });
+
+  it('are edited and closed by the menu of their row, and a closed one comes back', async () => {
+    const { server, router } = await rail({ answers: { 'PATCH /projects/p1': (body: unknown) => ({ ...REPORTS, ...((body as { closed: boolean }).closed && { closed: daysAgo(0) }) }) } });
+    await press('More for “Reports”');
+    expect(menuOf()).toEqual(['Edit…', 'Close']);
+    await press('Edit…');
+    expect((field('Name') as HTMLInputElement).value).toBe('Reports');
+    await press('Close', document.querySelector('[role="dialog"]')!);
+
+    await press('More for “Reports”');
+    await press('Close');
+    expect(server.sent('PATCH /projects/p1')).toEqual([{ closed: true }]);
+    expect(projects()).toEqual(['Search', 'General']);
+    // Once there is one, + leads there too.
+    await press('New project', nav());
+    expect(menuOf()).toEqual(['New project…', 'Closed']);
+    await press('Closed');
+    expect(router.currentRoute.value.fullPath).toBe('/projects?closed=1');
+    await press('Undo');
+    expect(projects()).toEqual(['Reports', 'Search', 'General']);
+  });
+
+  it('are not closed when the server refuses, and the first one never', async () => {
+    await rail({ answers: { 'PATCH /projects/p1': new Refusal(409, 'The project still has open tasks.') } });
+    await press('More for “Reports”');
+    await press('Close');
+    expect(alerts().join()).toContain('The project was not closed. The project still has open tasks.');
+    expect(projects()).toContain('Reports');
+    document.querySelector('[data-project=""]')!.dispatchEvent(new MouseEvent('contextmenu', { bubbles: true, cancelable: true }));
+    await settle();
+    expect(menuOf()).toEqual(['Edit…']);
+  });
+
+  it('are behind More after a month without a chat or a task, unless something waits in them', async () => {
+    const old = (id: string, name: string): Project => ({ id, name, goal: '', created: daysAgo(90) });
+    useTaskStore().replace([aTask({ id: 'a', project: 'task', updated_at: daysAgo(5) }), aTask({ id: 'b', project: 'waits', status: 'waiting', updated_at: daysAgo(80) }), aTask({ id: 'c', project: 'gone', updated_at: daysAgo(40) })]);
+    const all = [old('chat', 'Chats'), old('gone', 'Gone'), old('task', 'Tasks'), old('waits', 'Waits'), { id: 'new', name: 'Young', goal: '', created: daysAgo(2) }];
+    const { router } = await rail({ projects: all, chats: [aChat('c1', 'One', { project: 'chat', updated: daysAgo(1) })], answers: { 'GET /api/inbox': inboxOf(anItem('b', { project: { id: 'waits', name: 'Waits' } })) } });
+    expect(projects()).toEqual(['Reports', 'Chats', 'Tasks', 'Waits', 'Young', 'General']);
+    await press('More', nav());
+    expect(projects().at(-1)).toBe('Gone');
+    await press('More', nav());
+    expect(projects()).not.toContain('Gone');
+    await router.push('/projects/gone');
+    await settle();
+    expect(current()).toEqual(['Gone']);
+  });
+
+  it('do not jump on the next visit: those behind More are there from the start', async () => {
+    const old: Project = { id: 'old', name: 'Old', goal: '', created: daysAgo(90) };
+    useTaskStore().replace([]);
+    await rail({ projects: [old] });
+    expect(projects()).toEqual(['Reports', 'General']);
+    const kept = { ...localStorage };
+    pinia = stores();
+    for (const [key, value] of Object.entries(kept)) localStorage.setItem(key, value);
+    openWorkspace();
+    document.body.innerHTML = '';
+    serve({ 'GET /git/status': [], 'GET /agent/sessions': new Promise(() => {}) as never });
+    await show(Rail, { pinia, at: '/board' });
+    expect(projects()).toEqual(['Reports', 'General']);
+  });
+
+  it('has the one that every workspace has, with the way to make another', async () => {
+    await rail({ projects: [] });
+    useProjectsStore().tell([GENERAL]);
+    await settle();
+    expect(projects()).toEqual(['General']);
+    control('New project', nav());
   });
 });

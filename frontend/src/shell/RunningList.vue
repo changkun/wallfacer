@@ -24,7 +24,7 @@ const presence = computed(() => derivePresence({
   tasks: tasks.tasks,
   listed: workIsListed.value,
   agents: agents.all,
-  chatName: chats.nameOf,
+  chat: (id) => ({ name: chats.nameOf(id), project: chats.find(id)?.project ?? '' }),
   settings: config.server,
 }));
 const detail = (p: PresenceEntry) => [p.doing, p.model && modelName(config.server, p.model)].filter(Boolean).join(', ');
@@ -36,7 +36,6 @@ const detail = (p: PresenceEntry) => [p.doing, p.model && modelName(config.serve
     <RouterLink
       v-for="p in presence" :key="p.id" :to="p.to" class="running__row"
       :title="[p.name, detail(p)].filter(Boolean).join('\n')" :aria-label="detail(p) ? `${p.name}. ${detail(p)}` : undefined"
-      @click="p.chat && chats.choose(p.chat)"
     >
       <StateGlyph class="running__glyph" glyph="run" label="" />
       <template v-if="!folded">

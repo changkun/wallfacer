@@ -5,6 +5,7 @@ import { h, ref, watch } from 'vue';
 import { useRouter } from 'vue-router';
 import type { Task, Workspace, WorkspaceList, WorkspaceState } from '../api/types';
 import { useFileTreeStore } from '../files/fileTree';
+import { useInboxStore } from '../inbox/inbox';
 import { useConnection } from '../lib/connection';
 import { usePreviews } from '../preview/previews';
 import { useConfigStore } from '../stores/config';
@@ -14,8 +15,8 @@ import { useWorkspacesStore } from '../stores/workspaces';
 import { enlarged } from '../ui/diagram/enlarged';
 import { useToastStore } from '../ui/toast';
 import { aDrawing } from '../../tests/diagrams';
+import { anItem, inboxOf } from '../../tests/inbox';
 import { aWorkspace, FakeSocket, FakeStream, later, openWorkspace, Refusal, serve, settle, show, stores, wordsOf, type Answers } from '../../tests/page';
-import { aTask } from '../../tests/task';
 import AppLayout from './AppLayout.vue';
 import { useLiveTasks } from './useLiveTasks';
 import { usePageTitle } from './usePageTitle';
@@ -252,11 +253,13 @@ describe('the address', () => {
   });
 });
 
-it('the title counts the tasks that wait for the person, and names the page and the workspace', async () => {
+it('the title counts what waits for the person, and names the page and the workspace', async () => {
   openWorkspace();
+  const server = serve({ 'GET /api/inbox': inboxOf() });
   await use(() => usePageTitle(ref(false)), '/schedule');
   expect(document.title).toBe('Schedule · app · Wallfacer');
-  useTaskStore().replace([aTask({ id: 'a', status: 'in_progress' }), aTask({ id: 'b', status: 'waiting' }), aTask({ id: 'c', status: 'failed' })]);
+  server.answers({ 'GET /api/inbox': inboxOf(anItem('b'), anItem('c')) });
+  await useInboxStore().reload();
   await settle();
   expect(document.title).toBe('(2) Schedule · app · Wallfacer');
 });

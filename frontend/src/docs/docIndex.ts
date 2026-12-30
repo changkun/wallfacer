@@ -12,6 +12,7 @@ export interface DocEntry {
 export const docIndex: DocEntry[] = [
   { slug: 'guide/getting-started', title: "Getting Started", section: "Get Started", desc: "Install Wallfacer and finish a first task." },
   { slug: 'guide/concepts', title: "Concepts", section: "Get Started", desc: "What workspaces, tasks, specs, agents and workflows are, and how they fit together." },
+  { slug: 'guide/inbox', title: "Inbox", section: "Use Wallfacer", desc: "What waits for you, with its next step." },
   { slug: 'guide/board', title: "Board", section: "Use Wallfacer", desc: "Write tasks, start them, check and merge the results." },
   { slug: 'guide/team', title: "Team", section: "Use Wallfacer", desc: "One board for all of you: write tasks, take them, hand them over." },
   { slug: 'guide/preview', title: "Preview", section: "Use Wallfacer", desc: "Start the app of a task and try the change before you merge it." },

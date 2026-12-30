@@ -14,9 +14,9 @@ describe('the addresses of the console', () => {
 
   // A page that shows a workspace and lacks the mark shows the data of the
   // last one, or none, where the first-run page belongs.
-  it('stands the first-run page in for all but Settings with Analytics, and Docs', () => {
+  it('stands the first-run page in for all but Settings with its pages, and Docs', () => {
     const open = PAGES.filter((i) => !router.resolve(i.to).meta.needsWorkspace);
-    expect(open.map((i) => i.id).sort()).toEqual(['analytics', 'docs', 'settings']);
+    expect(open.map((i) => i.id).sort()).toEqual(['agents', 'analytics', 'docs', 'settings']);
   });
 
   /** Where an address leads to. The way is stopped there, since the page itself takes seconds to load. */
@@ -39,10 +39,21 @@ describe('the addresses of the console', () => {
   });
 
   it('leads from the former address of a fleet to the workflow', async () => {
-    expect(await wayOf('/agent-graph')).toEqual(['/agents']);
-    expect(await wayOf('/agent-graph?fleet=careful-change')).toEqual(['/agents/workflow/careful-change']);
-    expect(await wayOf('/workflows')).toEqual(['/agents']);
-    expect(router.resolve('/agents/new/workflow/careful-change').meta.needsWorkspace).toBe(true);
+    expect(await wayOf('/agent-graph')).toEqual(['/settings?tab=agents']);
+    expect(await wayOf('/agent-graph?fleet=careful-change&ws=one')).toEqual(['/settings?ws=one&tab=agents&workflow=careful-change']);
+  });
+
+  it.each([
+    ['/agents', ''], ['/workflows', ''], ['/flows', ''], ['/agents/nonsense', ''], ['/agents/workflow', ''],
+    ['/agents/workflow/careful-change', '&workflow=careful-change'], ['/agents/agent/planner', '&agent=planner'],
+    ['/agents/new/agent', '&new=agent'], ['/agents/new/workflow/careful-change', '&new=workflow&from=careful-change'],
+  ])('leads from the former address %s of the agents to their page in Settings', async (address, rest) => {
+    expect(await wayOf(address)).toEqual([`/settings?tab=agents${rest}`]);
+  });
+
+  it('keeps what else a former address of the agents names', async () => {
+    expect(await wayOf('/agents/new/agent?template=bugs&ws=one')).toEqual(['/settings?template=bugs&ws=one&tab=agents&new=agent']);
+    expect(await wayOf('/agents/workflow/team?run=r1')).toEqual(['/settings?run=r1&tab=agents&workflow=team']);
   });
 
   it('says so when no page has the address', () => {

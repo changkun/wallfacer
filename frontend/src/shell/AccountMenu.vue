@@ -21,8 +21,8 @@ import { THEMES, usePrefsStore } from '../stores/prefs';
 import { useUiStore } from '../stores/ui';
 import DeviceSignInModal from './DeviceSignInModal.vue';
 import { nameOf, standing } from './account';
-import { MENU_PAGES, pageOf } from './nav';
-import PageSign from './PageSign.vue';
+import { MENU_PAGES, entryAt } from './nav';
+import PageSign from '../ui/PageSign.vue';
 import { useSignIn } from './useSignIn';
 
 const props = defineProps<{ collapsed: boolean; /** Without what is not about who is signed in. */ account?: boolean }>();
@@ -52,8 +52,8 @@ useLayer(panel, () => open.value, { modal: false, anchor: button, close });
 const title = computed(() => (me.value ? nameOf(me.value) : props.account ? 'Sign in' : 'Settings and docs'));
 const line = computed(() => (me.value ? standing(me.value) : signInOffered.value && !props.account ? 'Not signed in' : ''));
 const news = computed(() => (newer.value ? `${newer.value} is available` : ''));
-const page = computed(() => pageOf(route)?.id);
-const here = computed(() => !props.account && MENU_PAGES.some((p) => p.id === page.value));
+const page = computed(() => entryAt(MENU_PAGES, route)?.id);
+const here = computed(() => !props.account && !!page.value);
 
 const PERSONAL = { id: '', name: 'Personal' };
 const organizations = computed(() => (me.value?.orgs?.length ? [PERSONAL, ...me.value.orgs] : []));

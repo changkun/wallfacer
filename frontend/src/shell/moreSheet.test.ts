@@ -24,11 +24,11 @@ const sheet = () => document.querySelector<HTMLElement>('.app-dialog:not(.leavin
 const pages = () => [...sheet()!.querySelectorAll('nav a')].map((a) => a.getAttribute('aria-label') ?? wordsOf(a as HTMLElement));
 
 /** The console on a phone, with the sheet open. */
-async function more<Call extends string>({ at = '/board', tasks = [] as Task[], config = {} as Partial<ServerConfig>, answers = undefined as Answers<Call> | undefined } = {}) {
+async function more<Call extends string>({ at = '/board', config = {} as Partial<ServerConfig>, tasks = [] as Task[], answers = undefined as Answers<Call> | undefined } = {}) {
   const settings = { ...settingsWith(), ...config } as ServerConfig;
-  const server = serve({ 'GET /api/workspaces': { workspaces: [app, site], folder_window: false }, 'GET /api/config': settings, 'GET /tasks': tasks, 'GET /git/status': [repository], 'GET /api/team/boards': { boards: [] } }, answers);
-  const page = await show(AppLayout, { pinia, at });
+  const server = serve({ 'GET /api/workspaces': { workspaces: [app, site], folder_window: false }, 'GET /api/config': settings, 'GET /tasks': [], 'GET /git/status': [repository], 'GET /api/team/boards': { boards: [] } }, answers);
   useTaskStore().replace(tasks);
+  const page = await show(AppLayout, { pinia, at });
   await press(/^More/, document.querySelector('nav[aria-label="Main pages"]')!);
   return { server, ...page };
 }
@@ -36,8 +36,8 @@ async function more<Call extends string>({ at = '/board', tasks = [] as Task[], 
 describe('the sheet behind More', () => {
   it('has the pages that the bar below it has not, each with one press', async () => {
     const { router } = await more();
-    expect(pages()).toEqual(['Schedule', 'Notes', 'Files', 'Whiteboard', 'Agents', 'Settings', 'Analytics', 'Docs']);
-    await press('Notes', sheet()!);
+    expect(pages()).toEqual(['Library', 'Shipping', 'Settings', 'Docs']);
+    await press('Library', sheet()!);
     expect(router.currentRoute.value.path).toBe('/notes');
     expect(sheet()).toBeNull();
   });
@@ -50,11 +50,16 @@ describe('the sheet behind More', () => {
     expect(document.querySelector('[role="dialog"][aria-label="Workspaces"]')).not.toBeNull();
   });
 
+  it.each([['/files', 'Library'], ['/shipping', 'Shipping'], ['/settings?tab=agents', 'Settings'], ['/settings?tab=analytics', 'Settings']])('marks for %s the entry that leads there: %s', async (at, name) => {
+    await more({ at });
+    expect([...sheet()!.querySelectorAll('[aria-current="page"]')].map((e) => wordsOf(e as HTMLElement))).toEqual([name]);
+  });
+
   it('marks the page that is open, and closes with a press on it as well', async () => {
     await more({ at: '/notes' });
     const current = sheet()!.querySelector('[aria-current="page"]')!;
-    expect(wordsOf(current as HTMLElement)).toBe('Notes');
-    await press('Notes', sheet()!);
+    expect(wordsOf(current as HTMLElement)).toBe('Library');
+    await press('Library', sheet()!);
     expect(sheet()).toBeNull();
   });
 
@@ -134,7 +139,7 @@ describe('the sheet behind More', () => {
     await show(AppLayout, { pinia, at: '/board' });
     useUiStore().showMore = true;
     await settle();
-    expect(pages()).toEqual(['Settings', 'Analytics', 'Docs']);
+    expect(pages()).toEqual(['Settings', 'Docs']);
     expect(() => control('Search', sheet()!)).toThrow();
     expect((useWorkspacesStore().workspaces as Workspace[])).toEqual([]);
   });

@@ -1,10 +1,11 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { nextTick, ref } from 'vue';
 import type { Task } from '../api/types';
-import { useWaitingErrors } from '../production/waiting';
+import { useInboxStore } from '../inbox/inbox';
 import { useTaskStore } from '../stores/tasks';
 import { useDockStore } from '../terminal/dock';
 import { useOneThing } from '../ui/bar';
+import { anItem, inboxOf } from '../../tests/inbox';
 import { control, FakeStream, openWorkspace, press, serve, settle, show, stores, textsIn, windowIs, wordsOf } from '../../tests/page';
 import AppLayout from './AppLayout.vue';
 import BottomBar from './BottomBar.vue';
@@ -24,39 +25,40 @@ const current = () => [...bar()!.querySelectorAll('[aria-current]')].map((e) => 
 describe('the bar at the foot of a phone', () => {
   it('leads to the main pages with one press, and marks the one on screen', async () => {
     const { router } = await show(BottomBar, { pinia, at: '/board' });
-    expect(entries()).toEqual(['Chat', 'Board', 'Plan', 'Shipping', 'More']);
+    expect(entries()).toEqual(['Inbox', 'Projects', 'Board', 'Schedule', 'More']);
     expect(current()).toEqual(['Board']);
-    await press('Plan');
-    expect(router.currentRoute.value.path).toBe('/plan');
-    expect(current()).toEqual(['Plan']);
+    await press('Projects');
+    expect(router.currentRoute.value.path).toBe('/projects');
+    expect(current()).toEqual(['Projects']);
   });
 
-  it('marks More on the pages that are behind it', async () => {
-    await show(BottomBar, { pinia, at: '/notes' });
-    expect(current()).toEqual(['More']);
+  it.each([
+    ['/projects/first', 'Projects'], ['/projects/p1?chat=c1', 'Projects'], ['/plan?view=map', 'Projects'], ['/inbox', 'Inbox'],
+    ['/notes', 'More'], ['/shipping', 'More'], ['/settings?tab=agents', 'More'],
+  ])('marks for %s the entry that leads there: %s', async (at, name) => {
+    await show(BottomBar, { pinia, at });
+    expect(current()).toEqual([name]);
   });
 
-  it('counts the tasks that need the person, and none that run', async () => {
-    await show(BottomBar, { pinia, at: '/plan' });
-    const tasks = useTaskStore();
-    tasks.replace([task('a', 'in_progress'), task('b', 'waiting'), task('c', 'waiting'), task('d', 'failed')]);
-    await nextTick();
-    expect(control('Board, 2 waiting, 1 failed').textContent).toBe('Board3');
-    tasks.replace([task('a', 'in_progress')]);
-    await nextTick();
-    expect(control('Board').textContent).toBe('Board');
+  it('counts what waits for the person at the Inbox, and nothing that runs', async () => {
+    const server = serve({ 'GET /api/inbox': inboxOf(anItem('b'), anItem('c')) });
+    useTaskStore().replace([task('a', 'in_progress')]);
+    await show(BottomBar, { pinia, at: '/schedule' });
+    expect(entries()).toEqual(['Inbox, 2 waiting', 'Projects', 'Board', 'Schedule', 'More']);
+    expect(control('Inbox, 2 waiting').textContent).toBe('Inbox2');
+    server.answers({ 'GET /api/inbox': inboxOf() });
+    await useInboxStore().reload();
+    expect(control('Inbox').textContent).toBe('Inbox');
   });
 
-  it('counts what waits in Shipping, and marks new tasks with a dot', async () => {
-    await show(BottomBar, { pinia, at: '/plan' });
+  it('marks new tasks at the board with a dot', async () => {
+    await show(BottomBar, { pinia, at: '/schedule' });
     const tasks = useTaskStore();
     tasks.replace([task('a', 'backlog')]);
     await nextTick();
     tasks.replace([task('a', 'backlog'), task('b', 'backlog')]);
-    useWaitingErrors().count = 2;
     await nextTick();
-    expect(entries()).toEqual(['Chat', 'Board, New tasks', 'Plan', 'Shipping, 2 waiting', 'More']);
-    expect(control('Shipping, 2 waiting').textContent).toBe('Shipping2');
+    expect(entries()).toEqual(['Inbox', 'Projects', 'Board, New tasks', 'Schedule', 'More']);
   });
 
   it.each([
@@ -127,6 +129,6 @@ describe('the bar at the foot of a phone', () => {
     expect(bar()).toBeNull();
     await press('Navigation');
     // No bar is there that would have them.
-    expect(textsIn(document.querySelector('[role="dialog"] nav')!)).toContain('Chat Board Plan Shipping Schedule');
+    expect(textsIn(document.querySelector('[role="dialog"] nav')!)).toContain('Inbox Projects Board Schedule Library Shipping');
   });
 });

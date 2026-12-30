@@ -5,6 +5,7 @@ import { computed } from 'vue';
 import AppIcon from '../ui/AppIcon.vue';
 import AppMenu from '../ui/AppMenu.vue';
 import MarkedText from '../ui/MarkedText.vue';
+import MarkTile from '../ui/MarkTile.vue';
 import StateGlyph from '../ui/StateGlyph.vue';
 import type { PaletteAction, PaletteRow } from './palette';
 
@@ -24,7 +25,7 @@ const choose = (id: string) => emit('run', props.row.more!.find((m) => m.id === 
 
 <template>
   <div class="list-row palette-row" role="row" :aria-selected="selected" @click="emit('run', row)">
-    <span class="palette-icon"><StateGlyph v-if="row.state" :glyph="row.state" :away="row.away" /><AppIcon v-else :name="row.icon" /></span>
+    <span class="palette-icon"><StateGlyph v-if="row.state" :glyph="row.state" :away="row.away" /><MarkTile v-else-if="row.mark" v-bind="row.mark" :size="16" /><AppIcon v-else :name="row.icon" /></span>
     <div class="palette-text" role="gridcell" :title="whole">
       <span class="palette-title"><MarkedText :text="row.title" :words="words" /></span>
       <span v-if="row.context" class="palette-context">{{ row.context }}</span>

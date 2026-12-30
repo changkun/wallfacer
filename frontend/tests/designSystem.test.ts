@@ -113,7 +113,7 @@ describe('only bars are glass', () => {
   it('and is on the bars that a page scrolls beneath, nowhere else', () => {
     const users = walk(resolve(root, 'src'), '.vue').filter((f) => /\bfrost\b/.test(read(rel(f)).split(/<style[^>]*>/)[0])).map((f) => f.split('/').at(-1)).sort();
     expect(users).toEqual([
-      'BoardColumn.vue', 'BoardLanes.vue', 'BoardList.vue', 'BottomBar.vue', 'ChatList.vue', 'ChatWindow.vue', 'ConversationView.vue',
+      'BoardColumn.vue', 'BoardLanes.vue', 'BoardList.vue', 'BottomBar.vue', 'ChatWindow.vue', 'ConversationView.vue',
       'FootPlace.vue', // the foot of a phone
       'OfflineBar.vue', 'PageBar.vue', 'ReadingView.vue',
       'TaskPage.vue', // the tabs, and the field for the message over the end of each
@@ -383,7 +383,9 @@ describe('what a component may set by itself', () => {
 
   it('the number at a page of the folded sidebar ends with its entry, however long it is', () => {
     const number = blocksOf(read('src/styles/rail.css')).find((r) => r.on === '.app-rail--fold .page-sign--count')?.does;
-    expect(number).toMatch(/right: 0;\s*left: auto;/);
+    expect(number).toMatch(/right: -5px;[^;]*left: auto;/);
+    const room = blocksOf(read('src/styles/rail.css')).find((r) => r.on === '.app-rail--fold .rail-nav')?.does;
+    expect(room, 'the pages do not scroll sideways for it').toMatch(/padding-inline: 6px;/);
   });
 
   // What a finger presses is higher than the line, and would lie over the line above.
@@ -403,7 +405,7 @@ describe('what a component may set by itself', () => {
 
   it('a side list has the ground beside the page, and nothing that lies on a card or in a text', () => {
     const beside = [
-      /^(BoardColumn|ChatList|FilesList|PageList|PaneRail|SpecList)\.vue /, /^dock\.css /, /^tokens\.css /,
+      /^(BoardColumn|FilesList|PageList|PaneRail|SpecList)\.vue /, /^dock\.css /, /^tokens\.css /,
       /^(excalidraw\.css|WeekView\.vue) /, // left as they were
     ];
     expect(where('--bg-sunk').filter((at) => !beside.some((b) => b.test(at)))).toEqual([]);
@@ -494,12 +496,14 @@ describe('what a component may set by itself', () => {
       'NextSteps.vue h1',
       'OpenNote.vue .note__title',
       'PageFrame.vue .page__title',
+      'ProjectHead.vue .project-name',
       'TaskPage.vue h1',
       'UnknownPage.vue h1',
       'markdown-field.css .md-h1, .md-h2, .md-h3, .md-h4, .md-h5, .md-h6',
       'markdown-field.css .md-strong',
       'modal.css .dialog-title',
       'syntax.css .hljs-section',
+      'topbar.css .topbar__name--large',
     ]);
   });
 

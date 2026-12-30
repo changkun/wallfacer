@@ -568,10 +568,17 @@ label:has(> :is([type='checkbox'], [type='radio'])) {
    One line, one height and one gap after the mark, whatever is in the list. Nothing frames
    it and nothing stands between its rows. Their words are on the edge of the text around
    them, and the ground under the pointer reaches beyond it. */
-.list-rows {
+.list-rows,
+.list-cards {
   margin: 0 calc(-1 * var(--row-reach));
   padding: 0;
   list-style: none;
+}
+/* What needs more than a line is a card (`ui/ListCard.vue`), which reaches as far as a row. */
+.list-cards {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
 }
 .list-row {
   display: flex;

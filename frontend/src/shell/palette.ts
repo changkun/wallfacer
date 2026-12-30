@@ -14,6 +14,8 @@ export interface PaletteRow {
   icon: IconName;
   /** Drawn in place of the icon; the context says the same in words. */
   state?: Glyph;
+  /** The mark of something that people name, in place of the icon. */
+  mark?: { name: string; hue?: string };
   /** It is archived, and its state is grey. */
   away?: boolean;
   /** Behind the name, for example the state of a task and its age. */

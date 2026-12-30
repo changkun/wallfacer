@@ -10,11 +10,12 @@ import EnlargedDiagram from '../ui/diagram/EnlargedDiagram.vue';
 import Toaster from '../ui/Toaster.vue';
 import { useOneThing } from '../ui/bar';
 import { useShortcuts } from '../ui/shortcuts';
-import { BOARD, FILES } from '../lib/links';
+import { BOARD, FILES, PLAN } from '../lib/links';
 import { getStored, setStored } from '../lib/storage';
 import { PHONE, useMedia } from '../lib/useSize';
 import ChatWindow from '../chat/ChatWindow.vue';
 import { useChatWindowStore } from '../chat/chatWindow';
+import { useLastProject } from '../projects/here';
 import ProjectDialog from '../projects/ProjectDialog.vue';
 import { offerDictation } from '../recording/dictation';
 import TaskDialogs from '../task/TaskDialogs.vue';
@@ -67,6 +68,7 @@ const pageNeedsOne = useWorkspaceGate();
 const first = computed(() => ready.value && pageNeedsOne.value);
 usePageTitle(first);
 usePageLoading();
+useLastProject();
 
 onMounted(() => {
   if (!config.server) void config.load();
@@ -94,7 +96,7 @@ useShortcuts({
     if (workspaces.activeId) useFileTreeStore().wanted = true;
     void router.push(FILES);
   },
-  plan: () => { void router.push(router.currentRoute.value.path === '/plan' ? BOARD : '/plan'); },
+  plan: () => { void router.push(router.currentRoute.value.path === PLAN ? BOARD : PLAN); },
   chat: () => { if (workspaces.activeId && !chat.pageHasChat) chat.toggle(); },
   settings: () => { void router.push('/settings'); },
   help: () => { ui.showShortcuts = true; },

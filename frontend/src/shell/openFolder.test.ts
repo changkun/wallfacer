@@ -42,7 +42,7 @@ describe('the menu of workspaces', () => {
     serve(list(true));
     await openMenu();
     expect(document.activeElement).toBe(field());
-    expect(rows()).toEqual(['app', 'site', 'docs', 'New project…', 'Open folder…']);
+    expect(rows()).toEqual(['app', 'site', 'docs', 'Open folder…']);
   });
 
   it('finds a workspace by its name and by its path', async () => {
@@ -108,7 +108,7 @@ describe('the menu of workspaces', () => {
     expect(useWorkspacesStore().activeId).toBe('new');
     expect(isOpen()).toBe(false);
     // Its board has nothing on it.
-    expect(router.currentRoute.value.path).toBe('/chat');
+    expect(router.currentRoute.value.path).toBe('/projects/first');
   });
 
   it('stays on the page when the folder has a workspace already', async () => {
@@ -155,7 +155,7 @@ describe('the menu of workspaces', () => {
     await showMenu();
     useUiStore().openFolder();
     await settle();
-    expect(rows()).toEqual(['app', 'site', 'docs', 'New project…']);
+    expect(rows()).toEqual(['app', 'site', 'docs']);
     expect(field().placeholder).toBe('Search or enter a folder path');
     expect(document.activeElement).toBe(field());
     await fill(field(), '~/work');
@@ -167,7 +167,7 @@ describe('the menu of workspaces', () => {
     await openMenu();
     field().blur();
     await press('Open folder…');
-    expect(rows()).toEqual(['app', 'site', 'docs', 'New project…']);
+    expect(rows()).toEqual(['app', 'site', 'docs']);
     expect(document.activeElement).toBe(field());
     expect(alerts()).toEqual([]);
   });
@@ -213,7 +213,7 @@ describe('a folder of a new workspace, with several organizations', () => {
     await press('Chess club');
     expect(server.sent('POST /api/workspaces/open')).toEqual([{ path: '/Users/me/new' }, { path: '/Users/me/new', organization: chess().id }]);
     expect(whose()).toBeNull();
-    expect(router.currentRoute.value.path).toBe('/chat');
+    expect(router.currentRoute.value.path).toBe('/projects/first');
   });
 
   it('is not opened when the question is left, and says why it was not', async () => {

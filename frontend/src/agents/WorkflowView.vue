@@ -107,13 +107,13 @@ const usage = useResource(
   { reloadOn: [() => `${shown.value} ${run.value?.turns}`] },
 );
 const states = computed(() => (run.value ? statesOf(run.value, usage.data.value ?? [], now.value) : undefined));
-const show = (task: string) => router.replace({ query: task === shown.value ? {} : { run: task } });
+const show = (task: string) => router.replace({ query: { ...route.query, run: task === shown.value ? undefined : task } });
 </script>
 
 <template>
   <DefinitionPage
     :title="start.name" :description="start.description" :workflow="slug" :unsaved="!builtin && unsaved" :changed="changed" :saving="saving.busy()" :error="saving.error.value"
-    @save="saving.run()" @started="router.replace({ query: { run: $event } })"
+    @save="saving.run()" @started="show"
   >
     <template v-if="!builtin" #name>
       <NameFields v-model:name="draft.name" v-model:description="draft.description" placeholder="Workflow name" about="Description" />

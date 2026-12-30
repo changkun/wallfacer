@@ -4,8 +4,8 @@
 import { RouterLink } from 'vue-router';
 import AppIcon from '../ui/AppIcon.vue';
 import type { IconName } from '../ui/icons';
-import PageSign from './PageSign.vue';
-import { spoken, type PageSign as Sign } from './pageSigns';
+import PageSign from '../ui/PageSign.vue';
+import { spoken, type PageSign as Sign } from '../ui/pageSign';
 
 defineProps<{ icon: IconName; label: string; to?: string; current?: boolean; sign?: Sign }>();
 </script>

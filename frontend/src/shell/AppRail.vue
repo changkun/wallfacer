@@ -1,8 +1,12 @@
 <script setup lang="ts">
-// The rail: the workspace with its branches, the search and the pages, what runs, and the menu
-// with Settings, Docs and the account. A phone has the bar at its foot instead.
+// The rail: the workspace with its branches, the search, what is about the workspace, its
+// projects, the work of all of them, what runs, and the menu with Settings, Docs and the account.
+// A phone has the bar at its foot instead.
 import { computed } from 'vue';
 import { useRoute } from 'vue-router';
+import AddProject from '../projects/AddProject.vue';
+import ProjectList from '../projects/ProjectList.vue';
+import { useProjectsStore } from '../projects/projects';
 import AppIcon from '../ui/AppIcon.vue';
 import { vMarker } from '../ui/motion';
 import { hint } from '../ui/shortcuts';
@@ -15,7 +19,8 @@ import RailLink from './RailLink.vue';
 import RunningList from './RunningList.vue';
 import WorkspaceBranches from './WorkspaceBranches.vue';
 import WorkspaceMenu from './WorkspaceMenu.vue';
-import { SHELF_PAGES, WAY_PAGES, pageOf } from './nav';
+import { useLibrary } from './library';
+import { FIRST_PAGES, WORK_PAGES, pageOf } from './nav';
 import { usePageSigns } from './pageSigns';
 
 defineProps<{ collapsed: boolean; /** None is open: the product stands in its place, and there are no pages. */ noWorkspace?: boolean }>();
@@ -28,6 +33,8 @@ const prefs = usePrefsStore();
 
 const page = computed(() => pageOf(route)?.id);
 const signs = usePageSigns();
+const library = useLibrary();
+const projects = useProjectsStore();
 </script>
 
 <template>
@@ -45,7 +52,7 @@ const signs = usePageSigns();
       <WorkspaceBranches v-if="workspace.id" :folded="collapsed" />
     </div>
 
-    <nav v-if="!noWorkspace" v-marker class="rail-nav" aria-label="Pages">
+    <nav v-if="!noWorkspace" v-marker="route.fullPath" class="rail-nav" aria-label="Pages">
       <div class="rail-group">
         <button
           type="button" class="nav-btn" :title="`Search and run commands (${hint('palette')})`"
@@ -57,10 +64,19 @@ const signs = usePageSigns();
         </button>
       </div>
       <div class="rail-group">
-        <RailLink v-for="item in WAY_PAGES" :key="item.id" :item="item" :current="page === item.id" :folded="collapsed" :sign="signs[item.id]" />
+        <RailLink v-for="item in FIRST_PAGES" :key="item.id" :item="item" :current="page === item.id" :folded="collapsed" :sign="signs[item.id]" />
+        <RailLink :item="library.entry.value" :current="!!library.open.value" :folded="collapsed" />
       </div>
+      <section class="rail-group" aria-labelledby="rail-projects">
+        <header class="rail-title">
+          <h2 id="rail-projects" class="eyebrow">Projects</h2>
+          <AddProject button-class="icon-btn sm" :size="16" />
+        </header>
+        <ProjectList :folded="collapsed" />
+      </section>
       <div class="rail-group">
-        <RailLink v-for="item in SHELF_PAGES" :key="item.id" :item="item" :current="page === item.id" :folded="collapsed" />
+        <header v-if="projects.several" class="rail-title"><h2 class="eyebrow">All projects</h2></header>
+        <RailLink v-for="item in WORK_PAGES" :key="item.id" :item="item" :current="page === item.id" :folded="collapsed" :sign="signs[item.id]" />
       </div>
     </nav>
 
