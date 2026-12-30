@@ -3,12 +3,13 @@
 import { computed, onScopeDispose, ref } from 'vue';
 import type { ChangeSize, Task } from '../api/types';
 import { isReviewing } from '../hooks/review';
+import { t, tn } from '../i18n';
 import { waitsForHost } from '../landing/line';
-import { instant, linesOf, plural } from '../lib/format';
-import { TASK_STATUS } from '../lib/labels';
+import { instant, linesOf } from '../lib/format';
+import { DOING, TASK_STATUS } from '../lib/labels';
 import { isWorking } from '../lib/taskStatus';
 import { useTaskStore } from '../stores/tasks';
-import { isLeftToParts, partsDone } from './parts';
+import { isLeftToParts } from './parts';
 import { conflict, notesOf, questionOf, resolvesConflict, type Note } from './notes';
 
 type Working = Pick<Task, 'status' | 'hooks' | 'steps' | 'started_at' | 'updated_at' | 'inbox' | 'targets' | 'parts' | 'plan'>;
@@ -21,11 +22,11 @@ export function doingNow(task: Working): { text: string; since: string } {
   const { status, hooks, steps, started_at, updated_at } = task;
   const { label } = TASK_STATUS[status];
   if (status === 'committing') return { text: label, since: updated_at };
-  if (isLeftToParts(task)) return { text: `${partsDone(task)} parts`, since: task.plan?.at(-1)?.at ?? updated_at };
+  if (isLeftToParts(task)) return { text: t('{0} of {1} parts', task.parts?.done ?? 0, task.parts?.all ?? 0), since: task.plan?.at(-1)?.at ?? updated_at };
   const hook = hooks?.findLast((r) => !r.outcome && !r.queued);
   const step = steps?.findLast((s) => !s.outcome);
   const work = resolvesConflict(task) ? conflict(task).text : label;
-  const text = isReviewing({ hooks }) ? 'Reviewing' : hook?.name || (step?.agent !== WORKS && step?.name) || work;
+  const text = isReviewing({ hooks }) ? DOING.review! : hook?.name || (step?.agent !== WORKS && step?.name) || work;
   return { text, since: [(hook ?? step)?.started, started_at].find((at) => !Number.isNaN(instant(at))) ?? updated_at };
 }
 
@@ -50,8 +51,8 @@ export function reasonOf(task: Task, now: number, turnsAlone: number, size?: Cha
   const against = notesOf(task, { now, dependencies: [], turnsAlone }).find((n) => n.tone === 'err' || n.tone === 'warn');
   if (against) return against;
   const proven = provenOf(task);
-  const known = [proven && `${proven.shown} of ${plural(proven.of, 'requirement')}`, size && linesOf(size)].filter(Boolean).join(' · ');
-  return { text: known || 'Ready to review', tone: 'neutral' };
+  const known = [proven && tn(proven.of, '{1} of {0} requirement', '{1} of {0} requirements', proven.shown), size && linesOf(size)].filter(Boolean).join(' · ');
+  return { text: known || t('Ready to review'), tone: 'neutral' };
 }
 const oldestFirst = (a: Task, b: Task) => a.updated_at.localeCompare(b.updated_at);
 

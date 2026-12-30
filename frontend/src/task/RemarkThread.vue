@@ -3,6 +3,7 @@
 // has what can be done with one of the messages.
 import { computed, nextTick, ref } from 'vue';
 import { useChatPrefs } from '../chat/prefs';
+import { t } from '../i18n';
 import { ago, dateTime } from '../lib/format';
 import { useNow } from '../lib/useNow';
 import { useAction } from '../ui/action';
@@ -43,7 +44,7 @@ const sending = useAction(async () => {
   await props.send(sent);
   // Something may have been written meanwhile.
   if (text.value === sent) text.value = '';
-}, { failed: 'The message was not sent.', inline: true });
+}, { failed: t('The message was not sent.'), inline: true });
 const field = ref<InstanceType<typeof MarkdownField> | null>(null);
 // What was begun is there again.
 const writes = ref(!props.opener || !!text.value);
@@ -52,7 +53,7 @@ async function write() {
   await nextTick();
   field.value?.focus();
 }
-const problem = computed(() => (text.value.trim() ? '' : 'Enter a message.'));
+const problem = computed(() => (text.value.trim() ? '' : t('Enter a message.')));
 const onKeydown = (e: KeyboardEvent) => prefs.onKey(e, !problem.value, sending.run);
 </script>
 
@@ -77,11 +78,11 @@ const onKeydown = (e: KeyboardEvent) => prefs.onKey(e, !problem.value, sending.r
       </li>
     </ol>
     <button v-if="!writes" type="button" class="btn quiet lead thread__write" :title="readers" @click="write">{{ opener }}</button>
-    <AtFoot v-else v-slot="{ there }" :about="readers" :leave="opener && 'Cancel'" @leave="writes = false">
+    <AtFoot v-else v-slot="{ there }" :about="readers" :leave="opener && t('Cancel')" @leave="writes = false">
       <div class="thread__field">
         <p v-if="!there" class="thread__readers">{{ readers }}</p>
         <MarkdownField ref="field" v-model="text" :label="label" :placeholder="placeholder" @keydown="onKeydown">
-          <SendButton label="Send" :disabled="!!problem" :busy="sending.busy()" :title="problem || `Send (${prefs.sendKey})`" @click="sending.run()" />
+          <SendButton label="Send" :disabled="!!problem" :busy="sending.busy()" :title="problem || t('Send ({0})', prefs.sendKey)" @click="sending.run()" />
         </MarkdownField>
         <p v-if="sending.error.value" class="thread__error" role="alert">{{ sending.error.value }}</p>
       </div>

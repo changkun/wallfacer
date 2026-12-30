@@ -1,6 +1,7 @@
 // The turns of a task: which agent worked in one, and what it cost.
 import type { TaskRecord, TurnUsageRecord } from '../api/types';
 import type { StepRun } from '../api/types.gen';
+import { t } from '../i18n';
 import { instant } from '../lib/format';
 
 /** What else is used for a task, such as its title, is no turn. */
@@ -30,4 +31,4 @@ export function agentOfTurn(task: Pick<TaskRecord, 'steps'>, turn: number): stri
 }
 
 /** What a turn is called, wherever it has a line. In a workflow the agent says more than the number. */
-export const turnName = (turn: number | undefined, { test, agent }: { test: boolean; agent: string }) => agent || (test ? 'Test' : `Turn ${turn ?? ''}`.trim());
+export const turnName = (turn: number | undefined, { test, agent }: { test: boolean; agent: string }) => agent || (test ? t('Test') : turn === undefined ? t('Turn') : t('Turn {0}', turn));

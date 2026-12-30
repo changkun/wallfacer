@@ -2,6 +2,7 @@
 // The issue that a new task is for: a row of its sheet.
 import { computed } from 'vue';
 import type { TaskAbout } from '../api/types.gen';
+import { t } from '../i18n';
 import { useOpenWorkspaceStore } from '../stores/openWorkspace';
 import AppIcon from '../ui/AppIcon.vue';
 import { isClosable, issueName, placesOf } from './issues';
@@ -12,7 +13,7 @@ const workspace = useOpenWorkspaceStore();
 const places = computed(() => placesOf(workspace.state));
 const closing = computed(() => {
   if (!about.value || !isClosable(about.value, places.value)) return '';
-  return about.value.tracker === 'linear' ? 'Closes in Linear once the work is on the default branch' : 'Closes on GitHub once the work is on the default branch';
+  return about.value.tracker === 'linear' ? t('Closes in Linear once the work is on the default branch') : t('Closes on GitHub once the work is on the default branch');
 });
 const closes = computed({
   get: () => !!about.value?.closes,

@@ -1,12 +1,13 @@
 // The ways in which other agents review the work of a task, and the one that a workspace has set.
-import type { Hook, ReviewMethod, Task, Workspace } from '../api/types.gen';
+import type { Hook, HookRun, ReviewMethod, Task, Workspace } from '../api/types.gen';
+import { fromServer, t } from '../i18n';
 import { REVIEW_METHOD } from '../lib/labels';
 import { listOf, reviewIn } from './hooks';
 
 const WHAT: Record<ReviewMethod, string> = {
-  one: 'An agent that did not write the change',
-  consensus: 'Several reviewers vote',
-  debate: 'The agent answers the reviewers',
+  one: t('An agent that did not write the change'),
+  consensus: t('Several reviewers vote'),
+  debate: t('The agent answers the reviewers'),
 };
 
 export const REVIEWS = (Object.keys(REVIEW_METHOD) as ReviewMethod[]).map((method) => ({ method, label: REVIEW_METHOD[method], title: WHAT[method] }));
@@ -29,6 +30,9 @@ export function withReviewers(hook: Hook, reviewers: string[]): Hook {
   const { reviewers: _, ...others } = hook;
   return reviewers.length === USUAL[hook.review!] && reviewers.every((model) => !model) ? others : { ...others, reviewers };
 }
+
+/** What a run of a hook is called. A person has named it, but for a review, whose name is that of the server. */
+export const hookName = ({ kind, name }: Pick<HookRun, 'kind' | 'name'>): string => (kind === 'review' ? fromServer(name) : name);
 
 /** Whether other agents review the work of a task now. */
 export const isReviewing = (task: Pick<Task, 'hooks'>): boolean => !!task.hooks?.some((run) => run.kind === 'review' && !run.outcome);

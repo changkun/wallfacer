@@ -20,7 +20,7 @@ export interface Said {
 
 /** The message in the words that the agent gets. */
 export function passedOn({ name, text }: Pick<Said, 'name' | 'text'>): string {
-  return `${name} writes about this task:\n\n${text.split('\n').map((line) => `> ${line}`.trimEnd()).join('\n')}`;
+  return [`${name} writes about this task:`, text.split('\n').map((line) => `> ${line}`.trimEnd()).join('\n')].join('\n\n');
 }
 
 /**

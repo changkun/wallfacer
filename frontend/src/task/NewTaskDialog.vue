@@ -30,7 +30,7 @@ async function add() {
 </script>
 
 <template>
-  <AppDialog :open="open" :title="task.routine ? 'New routine' : 'New task'" size="wide" sheet paper :initial-focus="text" @close="emit('close')">
+  <AppDialog :open="open" :title="task.routine ? t('New routine') : t('New task')" size="wide" sheet paper :initial-focus="text" @close="emit('close')">
     <TaskForm v-if="task.who === ME" ref="fields" v-model="task.form" @submit="add">
       <template v-if="team.board" #who><WhoField v-model="task.who" :board="team.board" /></template>
       <template #error><p class="sheet-error" role="alert">{{ task.error }}</p></template>

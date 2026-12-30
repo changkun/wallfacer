@@ -5,7 +5,7 @@
 // On a phone the files of a change are a list, and a press opens one.
 import { computed, nextTick, ref, watch } from 'vue';
 import type { RouteLocationRaw } from 'vue-router';
-import { plural } from '../../lib/format';
+import { t } from '../../i18n';
 import { highlightLines } from '../../lib/highlight';
 import { PHONE, useMedia } from '../../lib/useSize';
 import AppIcon from '../../ui/AppIcon.vue';
@@ -47,12 +47,12 @@ const place = (line: DiffLine) => placeOf(props.file, line);
 const has = (line: DiffLine) => !!props.below?.size && isCode(line) && props.below.has(place(line));
 const count = computed(() => props.file.lines.filter(has).length);
 
-const what = computed(() => ({ added: 'New', deleted: 'Deleted', moved: `Moved from ${props.file.from}`, changed: '' }[props.file.change]));
+const what = computed(() => ({ added: t('New', { as: 'file' }), deleted: t('Deleted'), moved: t('Moved from {0}', props.file.from), changed: '' }[props.file.change]));
 /** Every line is new, or every line is gone: a color behind all of them would tell nothing apart. */
 const oneSide = computed(() => ['add', 'del'].some((side) => props.file.lines.every((line) => line.kind === side || !isCode(line))));
 /** Beside a line, its number before and after; where all of the file is on one side, the one there is. */
 const numbers = (line: DiffLine) => (oneSide.value ? [line.newLine ?? line.oldLine] : [line.oldLine, line.newLine]);
-const why = computed(() => (props.file.binary ? 'Binary file not shown.' : 'No changed lines.'));
+const why = computed(() => (props.file.binary ? t('Binary file not shown.') : t('No changed lines.')));
 
 watch(() => props.target, async (at) => {
   const index = at ? props.file.lines.findIndex((l) => place(l) === at) : -1;
@@ -71,7 +71,7 @@ watch(() => props.target, async (at) => {
         <span class="path-line" :title="file.path">{{ file.path }}</span>
       </button>
       <span v-if="what" class="diff-file__quiet">{{ what }}</span>
-      <span v-if="count" class="diff-file__quiet">{{ plural(count, 'comment') }}</span>
+      <span v-if="count" class="diff-file__quiet">{{ tn(count, '{0} comment', '{0} comments') }}</span>
       <ChangeSize v-if="file.adds || file.dels" :added="file.adds" :removed="file.dels" />
       <RouterLink v-if="whole" class="icon-btn sm" :to="whole" title="Open file" aria-label="Open file"><AppIcon name="file" :size="13" /></RouterLink>
     </header>
@@ -85,7 +85,7 @@ watch(() => props.target, async (at) => {
           <div class="diff-line" :class="[`is-${line.kind}`, { 'is-target': target === place(line) }]" :data-line="i">
             <span v-for="(no, at) in numbers(line)" :key="at" class="diff-line__no">{{ no }}</span>
             <button
-              v-if="commentable" type="button" class="diff-line__add" :aria-label="`Comment on line ${line.newLine ?? line.oldLine}`" title="Comment on this line" @click="emit('comment', line)"
+              v-if="commentable" type="button" class="diff-line__add" :aria-label="t('Comment on line {0}', line.newLine ?? line.oldLine)" title="Comment on this line" @click="emit('comment', line)"
             ><span class="diff-line__badge"><AppIcon name="add" :size="11" /></span></button>
             <!-- The colours come from highlight.js, which escapes the code. -->
             <!-- eslint-disable-next-line vue/no-v-html -->

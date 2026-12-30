@@ -4,6 +4,7 @@
 import { computed } from 'vue';
 import { RouterLink } from 'vue-router';
 import type { TaskRecord } from '../../api/types';
+import { t } from '../../i18n';
 import { modelMark } from '../../models/models';
 import { cost, duration } from '../../lib/format';
 import { specLink } from '../../lib/links';
@@ -34,9 +35,9 @@ const used = computed(() => {
   const { cost_usd } = usedInAll(props.task).usage;
   const working = props.working + (props.task.parts?.worked_ms ?? 0);
   return [
-    ...budget.value.map(({ text, over }) => ({ text, title: 'Budget', over: over && !isOver(props.task) })),
-    ...(working && props.task.turns && !isBudgeted('time') ? [{ text: duration(working), title: 'Working time', over: false }] : []),
-    ...(cost_usd && !isBudgeted('cost') ? [{ text: cost(cost_usd), title: 'Cost', over: false }] : []),
+    ...budget.value.map(({ text, over }) => ({ text, title: t('Budget'), over: over && !isOver(props.task) })),
+    ...(working && props.task.turns && !isBudgeted('time') ? [{ text: duration(working), title: t('Working time'), over: false }] : []),
+    ...(cost_usd && !isBudgeted('cost') ? [{ text: cost(cost_usd), title: t('Cost'), over: false }] : []),
   ];
 });
 

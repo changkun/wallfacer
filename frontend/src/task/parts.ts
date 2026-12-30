@@ -1,6 +1,7 @@
 // The parts that the agent of a task has split it into. Each has an agent of its own, and its
 // changes come into those of the whole task, which is the only one that a person merges.
 import type { Task } from '../api/types';
+import { t } from '../i18n';
 import { isWorking } from '../lib/taskStatus';
 
 /** Whether it is a part of another task. It is on no board, and its lead decides what becomes of it. */
@@ -23,7 +24,7 @@ export const isLeftToParts = ({ status, parts, steps }: Pick<Task, 'status' | 'p
 export const isAgentAtWork = (task: Pick<Task, 'status' | 'parts' | 'steps'>): boolean => isWorking(task) && !isLeftToParts(task);
 
 /** "3 of 4": how many of the parts are done. */
-export const partsDone = ({ parts }: Pick<Task, 'parts'>): string => `${parts?.done ?? 0} of ${parts?.all ?? 0}`;
+export const partsDone = ({ parts }: Pick<Task, 'parts'>): string => t('{0} of {1}', parts?.done ?? 0, parts?.all ?? 0);
 
 /** What agents have used for the task, with those of its parts. */
 export function usedInAll({ usage, parts, worked_ms = 0 }: Pick<Task, 'usage' | 'parts' | 'worked_ms'>): Pick<Task, 'usage'> & { worked_ms: number } {

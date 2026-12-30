@@ -25,7 +25,6 @@ export const ui = {
   'Edit message': '编辑消息',
   'Remove message': '移除消息',
   'With {0} comments': '附 {0} 条评论',
-  '{0} comments': '{0} 条评论',
   minutes: '分钟',
   'Other…': '其他…',
   '{0}, in minutes': '{0}，单位为分钟',

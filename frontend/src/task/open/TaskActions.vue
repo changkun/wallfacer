@@ -5,6 +5,7 @@
 import { computed } from 'vue';
 import type { TaskRecord } from '../../api/types';
 import type { ReviewMethod } from '../../api/types.gen';
+import { t } from '../../i18n';
 import AppIcon from '../../ui/AppIcon.vue';
 import AppMenu, { type MenuItem } from '../../ui/AppMenu.vue';
 import AtFoot from '../../ui/AtFoot.vue';
@@ -38,7 +39,7 @@ const { entry: pull } = useOpenPull(() => props.task);
 type Entry = TaskAction | 'pull' | `review ${ReviewMethod}`;
 const menu = computed((): MenuItem<Entry>[] => {
   const left = actions.menu(props.task, offered.value.filter((a) => a !== main.value && !buttons.value.includes(a)));
-  const reviews = actions.otherReviews(props.task).map(({ id, label, title }) => ({ id: `review ${id}` as const, label: `Review · ${label}`, icon: 'review' as const, title }));
+  const reviews = actions.otherReviews(props.task).map(({ id, label, title }) => ({ id: `review ${id}` as const, label: t('Review · {0}', label), icon: 'review' as const, title }));
   const items: MenuItem<Entry>[] = left.flatMap((item): MenuItem<Entry>[] => (item.id === 'review' ? [item, ...reviews] : [item]));
   // Beside the other ways in which the work can land, and before what discards it.
   const at = items.findIndex((item) => item.danger);

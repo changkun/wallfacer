@@ -6,6 +6,7 @@ import { computed, ref } from 'vue';
 import { ApiError } from '../api/client';
 import type { Task } from '../api/types';
 import type { LookFile } from '../api/types.gen';
+import { t } from '../i18n';
 import { basename } from '../lib/paths';
 import { orAnyway, type Excused } from '../rules/anyway';
 import { call } from '../stores/call';
@@ -36,11 +37,11 @@ const accepting = useAction(async () => {
       const others = e.details.files as LookFile[];
       files.value = [...files.value.filter((f) => !others.some((o) => o.folder === f.folder && o.path === f.path)), ...others];
       await diff.reload();
-      throw new Error('The changes were updated. Review them again.');
+      throw new Error(t('The changes were updated. Review them again.'));
     }
     throw e;
   }
-}, { failed: 'The work was not merged.', inline: true });
+}, { failed: t('The work was not merged.'), inline: true });
 const { named } = useTaskActions();
 const name = computed(() => (props.body?.pull_request ? ACCEPT.pull : named(props.task, 'done')).label);
 async function accept() {

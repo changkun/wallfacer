@@ -2,11 +2,12 @@
 // What an agent shows for a requirement: a picture, or a command with what it printed.
 import { computed } from 'vue';
 import type { Requirement } from '../../api/types';
+import { t } from '../../i18n';
 import CommandLine from '../../ui/CommandLine.vue';
 
 const props = defineProps<{ requirement: Requirement; name: string; picture?: string }>();
 const outputs = computed(() => (props.requirement.before
-  ? [{ title: 'Before', text: props.requirement.before }, { title: 'After', text: props.requirement.after }]
+  ? [{ title: t('Before'), text: props.requirement.before }, { title: t('After'), text: props.requirement.after }]
   : [{ title: '', text: props.requirement.after }]));
 </script>
 

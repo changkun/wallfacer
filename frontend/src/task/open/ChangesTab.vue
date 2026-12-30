@@ -6,7 +6,7 @@ import type { Task } from '../../api/types';
 import CommentCard from '../../comments/CommentCard.vue';
 import LostComments from '../../comments/LostComments.vue';
 import { useThreadStore, type Thread } from '../../comments/threads';
-import { plural } from '../../lib/format';
+import { t, tn } from '../../i18n';
 import { PHONE, useMedia } from '../../lib/useSize';
 import AppIcon from '../../ui/AppIcon.vue';
 import LoadState from '../../ui/LoadState.vue';
@@ -42,12 +42,12 @@ const text = computed(() => diff.data.value?.diff ?? '');
 const files = computed(() => parseDiff(text.value));
 const repositories = computed(() => [...new Set(files.value.map((f) => f.repository))]);
 const sum = (of: 'adds' | 'dels') => files.value.reduce((n, f) => n + f[of], 0);
-const note = computed(() => (files.value.length ? `${plural(files.value.length, 'file')}, ${plural(sum('adds'), 'line')} added, ${sum('dels')} removed` : ''));
+const note = computed(() => (files.value.length ? tn(sum('adds'), '{1}, {0} line added, {2} removed', '{1}, {0} lines added, {2} removed', tn(files.value.length, '{0} file', '{0} files'), sum('dels')) : ''));
 
 const behind = computed(() => Object.entries(diff.data.value?.behind_counts ?? {}).filter(([, n]) => n > 0));
 const behindText = computed(() => (behind.value.length === 1
-  ? `${plural(behind.value[0][1], 'commit')} behind the base branch`
-  : `Behind the base branch: ${behind.value.map(([name, n]) => `${name} by ${plural(n, 'commit')}`).join(', ')}`));
+  ? tn(behind.value[0][1], '{0} commit behind the base branch', '{0} commits behind the base branch')
+  : t('Behind the base branch: {0}', behind.value.map(([name, n]) => tn(n, '{1} by {0} commit', '{1} by {0} commits', name)).join(t(', ')))));
 
 // Comments are for an agent that will still work on the task.
 const open = computed(() => props.task.status !== 'backlog' && takesMessages(props.task));
@@ -83,9 +83,9 @@ function comment(file: DiffFile, line: DiffLine) {
     <button type="button" class="btn quiet at-end" :title="TASK_ACTIONS.sync.title" :disabled="actions.busy(task)" @click="actions.run(task, 'sync')">Sync</button>
   </div>
   <TaskCommits v-if="!phone" :task="task" />
-  <OpenSection :title="landedBefore ? 'Unmerged' : 'Files'" :note="note">
+  <OpenSection :title="landedBefore ? t('Unmerged') : t('Files')" :note="note">
     <LoadState :of="diff" failed="The changes could not be loaded." :is-empty="() => !files.length">
-      <template #empty><p class="changes__quiet">{{ isWorking(task) ? 'No changes yet.' : 'No changes.' }}</p></template>
+      <template #empty><p class="changes__quiet">{{ isWorking(task) ? t('No changes yet.') : t('No changes.') }}</p></template>
       <template #default>
         <template v-for="part in phone ? ['files', 'lost'] : ['lost', 'files']" :key="part">
           <LostComments v-if="part === 'lost' && lost.length" :of="lost" :target="target">

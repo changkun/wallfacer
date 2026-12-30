@@ -1,5 +1,6 @@
 // Reads what a task changed, one patch over all its repositories, into files
 // and lines. The server puts "=== name ===" before the patch of each repository.
+import { t } from '../../i18n';
 import { definitionIn } from './definition';
 
 /** A cut is where lines of the file are left out. */
@@ -88,7 +89,7 @@ export function parseDiff(patch: string): DiffFile[] {
         [oldLine, newLine] = [Number(hunk[1]), Number(hunk[3])];
         [oldLeft, newLeft] = [Number(hunk[2] ?? 1), Number(hunk[4] ?? 1)];
         file.lines.push({ kind: 'cut', text: definitionIn(hunk[5]!, file.path), oldLine: null, newLine: null });
-      } else if (line.startsWith('\\')) file.lines.push({ kind: 'note', text: 'No newline at end of file', oldLine: null, newLine: null });
+      } else if (line.startsWith('\\')) file.lines.push({ kind: 'note', text: t('No newline at end of file'), oldLine: null, newLine: null });
       else if (line.startsWith('new file')) file.change = 'added';
       else if (line.startsWith('deleted file')) file.change = 'deleted';
       else if (line.startsWith('rename from ')) { file.change = 'moved'; file.from = unquoted(line.slice(12)); }

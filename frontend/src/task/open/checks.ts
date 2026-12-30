@@ -2,6 +2,7 @@
 // source that gives such lines, and the list (TaskChecks.vue) draws them without knowing what they
 // are. To add one, write a function that returns a CheckSource and name it in TaskChecks.vue.
 import type { Component, ComputedRef } from 'vue';
+import { t } from '../../i18n';
 import type { LogoName } from '../../ui/logos';
 import type { Resource } from '../../ui/resource';
 import type { TaskAction } from '../actions';
@@ -13,7 +14,7 @@ import type { TaskAction } from '../actions';
 export type Standing = 'open' | 'running' | 'shown' | 'passed' | 'failed' | 'unclear';
 
 /** The word for what was checked before the last change of an agent. */
-export const OUTDATED = 'Outdated';
+export const OUTDATED = t('Outdated');
 
 export interface Check {
   /** Tells it from the other lines of the list, also after it was loaded again. */
@@ -59,4 +60,7 @@ export interface CheckSource {
 export const isOpen = ({ standing }: Check) => standing === 'failed' || standing === 'unclear' || standing === 'running';
 
 /** What the agent is sent to put right what is wrong. */
-export const toFix = (checks: readonly Check[]) => `Put this right, and check that it holds:\n\n${checks.flatMap((c) => c.fix ?? []).map((says) => `- ${says.trim().replaceAll('\n', '\n  ')}`).join('\n')}`;
+export const toFix = (checks: readonly Check[]) => [
+  'Put this right, and check that it holds:',
+  checks.flatMap((c) => c.fix ?? []).map((says) => `- ${says.trim().replaceAll('\n', '\n  ')}`).join('\n'),
+].join('\n\n');

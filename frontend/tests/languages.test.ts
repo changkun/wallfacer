@@ -15,6 +15,7 @@ const FINISHED = [
   'settings/SettingsPage.vue',
   'shell/',
   'stores/',
+  'task/',
   'ui/',
 ];
 const isFinished = (file: string) => FINISHED.some((done) => (done.endsWith('/') ? file.startsWith(done) : file === done));

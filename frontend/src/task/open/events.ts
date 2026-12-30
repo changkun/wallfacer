@@ -2,9 +2,10 @@
 // this says what each one means to the person who reads the story of it.
 import type { AttachedFile, MessageTopic, Sender, Task, TaskEvent, TaskRecord, TaskStatus } from '../../api/types';
 import type { Asked } from '../../api/types.gen';
+import { fromServer, t } from '../../i18n';
 import { NOT_BEGUN, type Now } from '../../steps/events';
 import { instant } from '../../lib/format';
-import type { Tone } from '../../lib/labels';
+import { TASK_STATUS, type Tone } from '../../lib/labels';
 import { plainText } from '../../lib/plainText';
 import { senderName } from '../messages';
 
@@ -43,42 +44,47 @@ type Data = Record<string, unknown>;
 const data = (e: TaskEvent): Data => (e.data && typeof e.data === 'object' ? e.data as Data : {});
 const text = (v: unknown): string => (typeof v === 'string' ? v.trim() : '');
 
-const BY_ITSELF: Record<string, string> = {
-  auto_promote: 'automation', auto_retry: 'automation', auto_test: 'automation', auto_submit: 'automation',
+const BY_ITSELF = new Set(['auto_promote', 'auto_retry', 'auto_test', 'auto_submit']);
+
+/** The sentences by which the story knows what has happened. */
+export const HAPPENED = {
+  created: t('Created', { as: 'event' }), started: t('Started', { as: 'event' }), startedAlone: t('Started by automation'), resumed: t('Resumed', { as: 'event' }),
+  answered: t('Resumed with a message'), waiting: TASK_STATUS.waiting.label, tested: t('Test started by automation'), error: t('Error'),
 };
 
 /** What a task was made from without anybody asking. */
-const MADE_FROM: Record<string, string> = { issue: 'Created from an issue', error: 'Created from an error in production' };
+const MADE_FROM: Record<string, string> = { issue: t('Created from an issue'), error: t('Created from an error in production') };
 
 function change({ from, to, trigger }: Data): { text: string; tone: Tone } | null {
-  const by = BY_ITSELF[text(trigger)] ? ' by automation' : '';
+  const isAlone = BY_ITSELF.has(text(trigger));
   switch (to) {
     case 'in_progress':
-      if (trigger === 'sync') return { text: 'Syncing with the base branch', tone: 'run' };
-      if (from === 'committing') return { text: 'Not merged yet, the agent continues', tone: 'run' };
-      if (trigger === 'feedback') return { text: 'Resumed with a message', tone: 'run' };
-      if (trigger === 'auto_test') return { text: 'Test started by automation', tone: 'run' };
-      return { text: from === 'backlog' ? `Started${by}` : `Resumed${by}`, tone: 'run' };
+      if (trigger === 'sync') return { text: t('Syncing with the base branch'), tone: 'run' };
+      if (from === 'committing') return { text: t('Not merged yet, the agent continues'), tone: 'run' };
+      if (trigger === 'feedback') return { text: HAPPENED.answered, tone: 'run' };
+      if (trigger === 'auto_test') return { text: HAPPENED.tested, tone: 'run' };
+      if (from === 'backlog') return { text: isAlone ? HAPPENED.startedAlone : HAPPENED.started, tone: 'run' };
+      return { text: isAlone ? t('Resumed by automation') : HAPPENED.resumed, tone: 'run' };
     case 'waiting':
-      if (from === 'committing') return trigger === 'user' ? { text: 'Removed from the queue', tone: 'neutral' } : { text: 'Not merged', tone: 'warn' };
-      return { text: 'Waiting', tone: 'warn' };
-    case 'committing': return { text: `Merge started${by}`, tone: 'run' };
-    case 'done': return { text: 'Done', tone: 'ok' };
-    case 'failed': return { text: 'Failed', tone: 'err' };
-    case 'cancelled': return { text: 'Cancelled', tone: 'pub' };
+      if (from === 'committing') return trigger === 'user' ? { text: t('Removed from the queue'), tone: 'neutral' } : { text: t('Not merged'), tone: 'warn' };
+      return { text: HAPPENED.waiting, tone: 'warn' };
+    case 'committing': return { text: isAlone ? t('Merge started by automation') : t('Merge started'), tone: 'run' };
+    case 'done': return { text: TASK_STATUS.done.label, tone: 'ok' };
+    case 'failed': return { text: TASK_STATUS.failed.label, tone: 'err' };
+    case 'cancelled': return { text: TASK_STATUS.cancelled.label, tone: 'pub' };
     case 'backlog':
-      if (!from) return { text: MADE_FROM[text(trigger)] ?? 'Created', tone: 'neutral' };
-      return { text: `Moved back to the backlog${by}`, tone: 'neutral' };
+      if (!from) return { text: MADE_FROM[text(trigger)] ?? HAPPENED.created, tone: 'neutral' };
+      return { text: isAlone ? t('Moved back to the backlog by automation') : t('Moved back to the backlog'), tone: 'neutral' };
     default: return null;
   }
 }
 
 const ROUTINE: Record<string, string> = {
-  'routine:created': 'Routine created',
-  'routine:fired': 'Task started',
-  'routine:triggered': 'Run manually',
-  'routine:schedule_updated': 'Schedule changed',
-  'routine:auto_disabled': 'Paused because its task was cancelled',
+  'routine:created': t('Routine created'),
+  'routine:fired': t('Task started'),
+  'routine:triggered': t('Run manually'),
+  'routine:schedule_updated': t('Schedule changed'),
+  'routine:auto_disabled': t('Paused because its task was cancelled'),
 };
 
 /** The span of an agent's turn names the turn, and whether it was a test. */
@@ -140,16 +146,16 @@ export const resultOf = (events: TaskEvent[], steps?: Steps): Answer | undefined
 
 /** What Wallfacer itself has told the agent, and the report of a test in the history of older tasks. */
 const TOLD: Record<MessageTopic | 'test', string> = {
-  test: 'Test report sent to the agent',
-  conflict: 'Agent asked to resolve a conflict',
-  check: 'Failed check sent to the agent',
-  verdict: 'Findings sent to the agent',
-  files: 'Agent told about tasks that change the same files',
-  handover: 'Earlier work on the task sent to the agent',
-  parts: 'Progress of the parts sent to the agent',
-  plan: 'New instructions sent to the agent',
-  restart: 'Agent told about the restart',
-  merge: 'Merge problem sent to the agent',
+  test: t('Test report sent to the agent'),
+  conflict: t('Agent asked to resolve a conflict'),
+  check: t('Failed check sent to the agent'),
+  verdict: t('Findings sent to the agent'),
+  files: t('Agent told about tasks that change the same files'),
+  handover: t('Earlier work on the task sent to the agent'),
+  parts: t('Progress of the parts sent to the agent'),
+  plan: t('New instructions sent to the agent'),
+  restart: t('Agent told about the restart'),
+  merge: t('Merge problem sent to the agent'),
 };
 
 /** The other task of a message, from which or to which it went. */
@@ -159,20 +165,20 @@ const taskOf = (side: Partial<Sender>): Entry['task'] => (side.task ? { id: side
 function received({ from, about, asks, answers }: Data): Pick<Entry, 'text' | 'task' | 'person'> {
   const sender = (from ?? {}) as Partial<Sender>;
   const task = taskOf(sender);
-  if (task) return { task, text: asks ? 'Question from' : answers ? 'Answer from' : 'Message from' };
-  if (sender.kind !== 'wallfacer') return { text: 'Message to the agent', person: true };
-  return { text: TOLD[text(about) as keyof typeof TOLD] ?? 'Message from Wallfacer' };
+  if (task) return { task, text: asks ? t('Question from') : answers ? t('Answer from') : t('Message from') };
+  if (sender.kind !== 'wallfacer') return { text: t('Message to the agent'), person: true };
+  return { text: TOLD[text(about) as keyof typeof TOLD] ?? t('Message from Wallfacer') };
 }
 
 /** What the agent has written to another task. */
 const sent = ({ to, asks, answers }: Data): Pick<Entry, 'text' | 'task'> => (
-  { task: taskOf((to ?? {}) as Partial<Sender>), text: asks ? 'Question to' : answers ? 'Answer to' : 'Message to' });
+  { task: taskOf((to ?? {}) as Partial<Sender>), text: asks ? t('Question to') : answers ? t('Answer to') : t('Message to') });
 
 /** An error as one sentence, and what a program has printed about it. */
 function errorOf(d: Data): { sentence: string; output: string } {
   const [error, detail] = [text(d.error) || text(d.message), text(d.detail)];
-  if (error.length > 200 || error.includes('\n')) return { sentence: 'Error', output: [error, detail].filter(Boolean).join('\n\n') };
-  return { sentence: plainText(error) || 'Error', output: detail };
+  if (error.length > 200 || error.includes('\n')) return { sentence: HAPPENED.error, output: [error, detail].filter(Boolean).join('\n\n') };
+  return { sentence: plainText(fromServer(error)) || HAPPENED.error, output: detail };
 }
 
 /** All that is known about the last error. */
@@ -180,7 +186,7 @@ export function problemOf(events: TaskEvent[]): string {
   const last = events.findLast((e) => e.event_type === 'error');
   if (!last) return '';
   const { sentence, output } = errorOf(data(last));
-  return [sentence === 'Error' ? '' : sentence, output].filter(Boolean).join('\n\n');
+  return [sentence === HAPPENED.error ? '' : sentence, output].filter(Boolean).join('\n\n');
 }
 
 /** All the words of a message, those of the comments that went with it too, as the agent was given them. */
@@ -224,16 +230,16 @@ export function entriesOf(events: TaskEvent[]): Entry[] {
       case 'system': {
         if (d.test_prompt) {
           // The server reports the change of the state first, and only here what it was for.
-          if (entries.at(-1)?.text === 'Resumed') entries.pop();
-          if (entries.at(-1)?.text !== 'Test started by automation') add(e, 'Test started', 'run');
+          if (entries.at(-1)?.text === HAPPENED.resumed) entries.pop();
+          if (entries.at(-1)?.text !== HAPPENED.tested) add(e, t('Test started'), 'run');
           break;
         }
-        const said = ROUTINE[text(d.kind)] ?? plainText(text(d.result) || text(d.message));
+        const said = ROUTINE[text(d.kind)] ?? plainText(fromServer(text(d.result) || text(d.message)));
         if (said && !fromInside(e)) add(e, said);
         break;
       }
-      case 'prompt_round': add(e, 'Task changed in a chat'); break;
-      case 'prompt_round_revert': add(e, 'Task change undone'); break;
+      case 'prompt_round': add(e, t('Task changed in a chat')); break;
+      case 'prompt_round_revert': add(e, t('Task change undone')); break;
       // Turns and their answers are the steps, the other spans the timeline, and what a program
       // wrote to its error output is part of the log.
     }
@@ -257,14 +263,14 @@ function startOf(events: TaskEvent[]): Now {
   const span = events.slice(began).findLast((e) => (e.event_type === 'span_start' || e.event_type === 'span_end') && ['worktree_setup', 'hook'].includes(text(data(e).phase)));
   if (span?.event_type === 'span_start') {
     const { phase, label } = data(span);
-    return { what: phase === 'hook' ? `Running ${text(label)}` : 'Setting up the working copy', since: instant(span.created_at) };
+    return { what: phase === 'hook' ? t('Running {0}', text(label)) : t('Setting up the working copy'), since: instant(span.created_at) };
   }
   return { ...NOT_BEGUN, since: instant((span ?? events[began]).created_at) };
 }
 
 /** What a task at work is at. Until its agent says something the output ends with the run before. */
 export function nowOf({ status }: Pick<Task, 'status'>, events: TaskEvent[], last: Now): Now {
-  if (status === 'committing') return { what: 'Committing the changes' };
+  if (status === 'committing') return { what: t('Committing the changes') };
   const before = last.since !== undefined && last.since < runStart(events);
   return last === NOT_BEGUN || before ? startOf(events) : last;
 }

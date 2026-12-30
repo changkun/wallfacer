@@ -5,6 +5,7 @@
 import { computed, nextTick, ref, shallowRef } from 'vue';
 import { ApiError } from '../api/client';
 import type { Task } from '../api/types';
+import { t } from '../i18n';
 import { call } from '../stores/call';
 import { useTaskStore } from '../stores/tasks';
 import { useAction } from '../ui/action';
@@ -51,7 +52,7 @@ async function send(): Promise<boolean> {
     return false;
   }
 }
-const saving = useAction(async () => { if (await send()) emit('close'); }, { failed: 'The task was not saved.', inline: true });
+const saving = useAction(async () => { if (await send()) emit('close'); }, { failed: t('The task was not saved.'), inline: true });
 const idle = computed(() => !changed.value || !!other.value || saving.busy());
 function save() {
   if (problem.value || other.value) return;
@@ -65,7 +66,7 @@ function choose(theirs: boolean) {
   other.value = null;
   if (!theirs) save();
 }
-const mayLeave = () => !changed.value || dialog.discard('Your changes to this task are not saved.');
+const mayLeave = () => !changed.value || dialog.discard(t('Your changes to this task are not saved.'));
 </script>
 
 <template>
@@ -74,12 +75,12 @@ const mayLeave = () => !changed.value || dialog.discard('Your changes to this ta
       <MarkdownText v-if="other.prompt !== undefined" :text="other.prompt" />
       <template v-if="other.criteria !== undefined">
         <h3>Requirements</h3>
-        <MarkdownText :text="other.criteria || 'None'" />
+        <MarkdownText :text="other.criteria || t('None')" />
       </template>
     </ChangedElsewhere>
     <TaskForm ref="fields" v-model="form" :task-id="task.id" @submit="save">
       <template #error><p class="sheet-error" role="alert">{{ saving.error.value }}</p></template>
-      <template #send><SubmitButton :problem="problem" :disabled="idle" @click="save">{{ saving.busy() ? 'Saving…' : 'Save' }}</SubmitButton></template>
+      <template #send><SubmitButton :problem="problem" :disabled="idle" @click="save">{{ saving.busy() ? t('Saving…') : t('Save') }}</SubmitButton></template>
     </TaskForm>
   </AppDialog>
 </template>

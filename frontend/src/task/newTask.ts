@@ -5,6 +5,7 @@ import { computed, reactive, ref, toRef, watch } from 'vue';
 import { useRouter } from 'vue-router';
 import type { AttachedFile } from '../api/types';
 import type { TaskAbout } from '../api/types.gen';
+import { t } from '../i18n';
 import { ME, writeTask } from '../team/form';
 import { useTeamStore } from '../team/team';
 import { useProjectsStore } from '../projects/projects';
@@ -63,7 +64,7 @@ export const useNewTaskStore = defineStore('newTask', () => {
   watch(() => form.files, (files) => store(FILES_KEY + workspace.id, files, !files.length), { flush: 'sync' });
   watch(() => form.about, (about) => store(ABOUT_KEY + workspace.id, about, !about), { flush: 'sync' });
 
-  const problem = computed(() => (who.value === ME ? problemOf(form) : form.prompt.trim() ? '' : 'Describe the task.'));
+  const problem = computed(() => (who.value === ME ? problemOf(form) : form.prompt.trim() ? '' : t('Describe the task.')));
   /** How it begins in the window that is open: that of a routine repeats before anything is set. */
   const beginsWith = ref<Beginning | null>(null);
   const empty = () => { const form = newForm(projects.forNew); return beginsWith.value ? { ...form, begin: beginsWith.value } : form; };
@@ -87,9 +88,9 @@ export const useNewTaskStore = defineStore('newTask', () => {
     clear();
     return made;
   }, {
-    failed: 'The task was not added.', inline: true,
+    failed: t('The task was not added.'), inline: true,
     // A task is seen on the board. A routine is in a list of its own.
-    done: (made) => (made === 'routine' ? 'Routine added.' : ''), next: () => ({ label: 'Open', run: () => void router.push(ROUTINES) }),
+    done: (made) => (made === 'routine' ? t('Routine added.') : ''), next: () => ({ label: t('Open'), run: () => void router.push(ROUTINES) }),
   });
 
   /** For a window in which it begins in one way. Answers what takes that back. */

@@ -7,6 +7,7 @@ import type { AttachedFile } from '../api/types';
 import FilesField from '../attachments/FilesField.vue';
 import { fileOf, unsent } from '../attachments/files';
 import { fileSource } from '../chat/mentions';
+import { t } from '../i18n';
 import { useMedia } from '../lib/useSize';
 import ModelField from '../models/ModelField.vue';
 import { chosenModel } from '../models/models';
@@ -79,7 +80,7 @@ const chosen = computed({
   get: () => chosenModel(config.server, form.value),
   set: (model) => Object.assign(form.value, { model, harness: '' }),
 });
-const kept = computed(() => (props.routine && props.taskId ? 'This cannot be changed for a routine that exists' : undefined));
+const kept = computed(() => (props.routine && props.taskId ? t('This cannot be changed for a routine that exists') : undefined));
 const usual = computed(() => workspace.state?.workspace.workflow || USUAL);
 /** The one that the workspace has for new tasks is not named. */
 const workflow = computed({
@@ -104,7 +105,7 @@ const fileAt = (file: AttachedFile) => (props.taskId && had.has(file.id) ? fileO
 const ISSUE = 'issue';
 const issues = ref<InstanceType<typeof IssuePicker> | null>(null);
 const adds = computed((): MenuItem[] => [
-  ...(fromIssue.value ? [{ id: ISSUE, label: 'Issue…', icon: 'issue' } as const] : []),
+  ...(fromIssue.value ? [{ id: ISSUE, label: t('Issue…'), icon: 'issue' } as const] : []),
   ...options.more.map((option, i) => ({ ...option, separated: !i })),
 ]);
 function add(what: string) {

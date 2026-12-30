@@ -6,9 +6,10 @@ import { computed, nextTick, onMounted, ref, watch } from 'vue';
 import type { TaskRecord } from '../../api/types';
 import { useThreadStore } from '../../comments/threads';
 import { isReviewing } from '../../hooks/review';
+import { t } from '../../i18n';
 import { useWay } from '../../landing/way';
 import { ago, dateTime, duration, instant } from '../../lib/format';
-import { TASK_STATUS } from '../../lib/labels';
+import { DOING, TASK_STATUS } from '../../lib/labels';
 import { useNow } from '../../lib/useNow';
 import { usePreviews } from '../../preview/previews';
 import { useRulesStore } from '../../rules/rules';
@@ -72,7 +73,7 @@ const now = useNow();
 const way = useWay();
 
 const TABS = [
-  { id: 'overview', label: 'Overview' }, { id: 'activity', label: 'Activity' }, { id: 'changes', label: 'Changes' }, { id: 'preview', label: 'Preview' },
+  { id: 'overview', label: t('Overview') }, { id: 'activity', label: t('Activity') }, { id: 'changes', label: t('Changes') }, { id: 'preview', label: t('Preview') },
 ];
 /** Tabs of earlier versions, which old links name, and where their content is now. */
 const FORMER: Record<string, string> = { verification: 'overview', events: 'activity', timeline: 'activity' };
@@ -166,7 +167,7 @@ const timeline = computed(() => timelineOf(spans.data.value ?? [], usage.data.va
 }));
 
 const status = computed(() => TASK_STATUS[props.task.status]);
-const REVIEWING: Note = { text: 'Reviewing', tone: 'run' };
+const REVIEWING: Note = { text: DOING.review!, tone: 'run' };
 const notes = computed(() => (props.task.deleted_at ? [] : besideState([...(isReviewing(props.task) ? [REVIEWING] : []), ...teamNotes(props.task, team, now.value), ...notesOf(props.task, {
   now: now.value, dependencies: waitsFor(props.task), way: way(props.task), takenBack: takenBackBy(props.task, tasks.takingBack),
   // What pauses it has its line among what is open.
@@ -174,11 +175,14 @@ const notes = computed(() => (props.task.deleted_at ? [] : besideState([...(isRe
 })], props.task.status)));
 const age = computed(() => {
   const { task } = props;
-  if (task.deleted_at) return `In the trash since ${dateTime(task.deleted_at, now.value)}${task.purge_at ? `, permanently deleted ${dateTime(task.purge_at, now.value)}` : ''}`;
-  if (task.status === 'backlog') return `Created ${ago(task.created_at, now.value)}`;
+  if (task.deleted_at) {
+    const since = dateTime(task.deleted_at, now.value);
+    return task.purge_at ? t('In the trash since {0}, permanently deleted {1}', since, dateTime(task.purge_at, now.value)) : t('In the trash since {0}', since);
+  }
+  if (task.status === 'backlog') return t('Created {0}', ago(task.created_at, now.value));
   const since = (task.status === 'committing' && instant(task.landing?.accepted_at)) || stateStart(history.value) || instant(task.updated_at);
   if (['done', 'failed', 'cancelled'].includes(task.status)) return ago(since, now.value);
-  return `for ${duration(Math.max(1000, Math.floor((now.value - since) / 1000) * 1000))}`;
+  return t('for {0}', { as: 'time' }, duration(Math.max(1000, Math.floor((now.value - since) / 1000) * 1000)));
 });
 </script>
 
@@ -205,7 +209,7 @@ const age = computed(() => {
         <component :is="place.whole ? 'h1' : 'h2'" v-if="place.whole || back" class="open-task__name">{{ taskName(task) }}</component>
         <div class="open-task__line">
           <span class="open-task__state">
-            <span class="state" :class="[`state-${task.deleted_at ? 'neutral' : status.tone}`, { pulse: working() }]">{{ task.deleted_at ? 'Deleted' : status.label }}</span>
+            <span class="state" :class="[`state-${task.deleted_at ? 'neutral' : status.tone}`, { pulse: working() }]">{{ task.deleted_at ? t('Deleted') : status.label }}</span>
             <span class="open-task__age">{{ age }}</span>
           </span>
           <span v-if="task.archived">Archived</span>
@@ -216,9 +220,9 @@ const age = computed(() => {
       <div class="open-task__bar cover cover--head cover--below">
         <div ref="strip" v-marker class="tabs open-task__tabs" role="tablist" @keydown.right.prevent="step(1)" @keydown.left.prevent="step(-1)">
           <button
-            v-for="t in tabs" :id="`open-task-${t.id}`" :key="t.id" type="button" class="tab" :class="{ on: t.id === current }" role="tab"
-            :aria-selected="t.id === current" :tabindex="t.id === current ? 0 : -1" aria-controls="open-task-panel" @click="emit('update:tab', t.id)"
-          >{{ t.label }}</button>
+            v-for="one in tabs" :id="`open-task-${one.id}`" :key="one.id" type="button" class="tab" :class="{ on: one.id === current }" role="tab"
+            :aria-selected="one.id === current" :tabindex="one.id === current ? 0 : -1" aria-controls="open-task-panel" @click="emit('update:tab', one.id)"
+          >{{ one.label }}</button>
         </div>
       </div>
       <div id="open-task-panel" :key="current" class="open-task__panel" :class="{ 'open-task__panel--wide': isWide }" role="tabpanel" :aria-labelledby="`open-task-${current}`">

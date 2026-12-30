@@ -2,6 +2,7 @@
 // Where the time went: every step of the present attempt, drawn on an axis of
 // working time.
 import type { SpanResult } from '../../api/types';
+import { t } from '../../i18n';
 import { cost, dateTime, duration, time } from '../../lib/format';
 import { useNow } from '../../lib/useNow';
 import LoadState from '../../ui/LoadState.vue';
@@ -12,7 +13,7 @@ const props = defineProps<{ of: Resource<SpanResult[]>; timeline: Timeline }>();
 const now = useNow();
 
 const share = (ms: number) => (props.timeline.working ? (ms / props.timeline.working) * 100 : 0);
-const took = (s: Step) => (s.broken ? 'Interrupted' : duration(s.ms));
+const took = (s: Step) => (s.broken ? t('Interrupted') : duration(s.ms));
 </script>
 
 <template>

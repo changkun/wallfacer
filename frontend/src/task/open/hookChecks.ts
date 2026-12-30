@@ -2,7 +2,8 @@
 import { computed, markRaw } from 'vue';
 import type { TaskRecord } from '../../api/types';
 import type { HookMoment, HookOutcome, HookRun, WorkVerdict } from '../../api/types.gen';
-import { plural } from '../../lib/format';
+import { hookName } from '../../hooks/review';
+import { t, tn } from '../../i18n';
 import { HOOK_MOMENT, HOOK_OUTCOME } from '../../lib/labels';
 import { folderNames } from '../../lib/paths';
 import { call } from '../../stores/call';
@@ -26,16 +27,16 @@ const STANDING: Record<HookOutcome, Standing> = { passed: 'passed', failed: 'fai
 
 /** What has come of a run: how many problems it has found, or how many of several reviewers have passed the work. */
 function wordOf({ problems, answers = [] }: HookRun, outcome: HookOutcome): string {
-  if (outcome === 'failed' && problems) return plural(problems, 'problem');
+  if (outcome === 'failed' && problems) return tn(problems, '{0} problem', '{0} problems');
   const votes = answers.filter((a) => a.outcome);
   const passed = votes.filter((a) => a.outcome === 'passed').length;
-  return outcome === 'passed' && passed < votes.length ? `${passed} of ${votes.length} passed` : HOOK_OUTCOME[outcome];
+  return outcome === 'passed' && passed < votes.length ? t('{0} of {1} passed', passed, votes.length) : HOOK_OUTCOME[outcome];
 }
 
 /** How a run stands, also one that comes after the merge. */
 export function standingOf(run: HookRun): Pick<Check, 'standing' | 'word'> {
   if (run.outcome) return { standing: STANDING[run.outcome], word: wordOf(run, run.outcome) };
-  return run.queued ? { standing: 'open', word: 'Queued' } : { standing: 'running', word: 'Running' };
+  return run.queued ? { standing: 'open', word: t('Queued') } : { standing: 'running', word: t('Running') };
 }
 
 /** What a press on the line of a run shows, once there is something. */
@@ -98,7 +99,7 @@ export function useHookChecks(task: () => TaskRecord): CheckSource {
     return [{
       key: `hook ${run.moment} ${run.of} ${run.folder}`,
       where: folder ? { text: folder, title: run.folder } : undefined,
-      name: run.name, note: run.since ? `${plural(run.since, 'commit')} since` : twice ? HOOK_MOMENT[run.moment] : undefined,
+      name: hookName(run), note: run.since ? tn(run.since, '{0} commit since', '{0} commits since') : twice ? HOOK_MOMENT[run.moment] : undefined,
       ...(run.outcome && !isCurrent(run) ? { standing: 'open', word: OUTDATED } : standingOf(run)),
       fix: run.outcome === 'failed' && run.moment !== 'landed' ? fixOf(run) : undefined, again: inLine,
       opens: run.kind === 'review' ? foundBy(task().id, run, inLine ? undefined : again) : outputOf(`/tasks/${task().id}/hooks`, run, inLine ? undefined : again),

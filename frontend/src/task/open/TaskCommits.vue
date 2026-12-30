@@ -2,7 +2,7 @@
 // The commits that the task has made, each with its changes.
 import { computed } from 'vue';
 import type { Task } from '../../api/types';
-import { ago, dateTime, plural } from '../../lib/format';
+import { ago, dateTime } from '../../lib/format';
 import { basename } from '../../lib/paths';
 import { useNow } from '../../lib/useNow';
 import AppIcon from '../../ui/AppIcon.vue';
@@ -23,7 +23,7 @@ const several = computed(() => new Set(commits.data.value?.map((c) => c.reposito
 </script>
 
 <template>
-  <OpenSection v-if="commits.error.value || commits.data.value?.length" title="Commits" :note="commits.data.value?.length ? plural(commits.data.value.length, 'commit') : ''">
+  <OpenSection v-if="commits.error.value || commits.data.value?.length" title="Commits" :note="commits.data.value?.length ? tn(commits.data.value.length, '{0} commit', '{0} commits') : ''">
     <LoadState :of="commits" :lines="2" failed="The commits could not be loaded.">
       <template #default="{ value }">
         <div>
@@ -33,7 +33,7 @@ const several = computed(() => new Set(commits.data.value?.map((c) => c.reposito
               <span class="commit__subject" :title="c.subject">{{ c.subject }}</span>
               <AppIcon name="chevron-right" :size="12" />
               <span v-if="several" class="commit__quiet" :title="c.repository">{{ basename(c.repository) }}</span>
-              <time class="commit__quiet" :title="`${c.author}, ${dateTime(c.authored_at, now)}`">{{ ago(c.authored_at, now) }}</time>
+              <time class="commit__quiet" :title="t('{0}, {1}', { as: 'author and date' }, c.author, dateTime(c.authored_at, now))">{{ ago(c.authored_at, now) }}</time>
             </summary>
             <div class="commit__files">
               <p v-if="c.patch_truncated" class="commit__quiet">Diff shortened because of its size.</p>

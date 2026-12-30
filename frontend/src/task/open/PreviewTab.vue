@@ -5,6 +5,7 @@ import { computed, ref } from 'vue';
 import type { Task, TaskEvent } from '../../api/types';
 import type { AppProgram, FoundHook } from '../../api/types.gen';
 import { withFound } from '../../hooks/hooks';
+import { t } from '../../i18n';
 import { instant } from '../../lib/format';
 import { FOLDER, usePreviews } from '../../preview/previews';
 import ProgramCommands from '../../preview/ProgramCommands.vue';
@@ -32,7 +33,7 @@ const replies = useReplyStore();
 
 const programs = computed(() => workspace.state?.workspace.programs ?? []);
 const side = ref<'with' | 'without'>('with');
-const SIDES = [{ value: 'without', label: 'Before' }, { value: 'with', label: 'After' }] as const;
+const SIDES = [{ value: 'without', label: t('Before') }, { value: 'with', label: t('After') }] as const;
 const of = computed(() => (side.value === 'with' ? props.task.id : FOLDER));
 const preview = computed(() => previews.of(of.value));
 const repositories = computed(() => Object.keys(props.task.worktree_paths ?? {}));
@@ -43,15 +44,15 @@ async function take(list: AppProgram[], hooks: FoundHook[]) {
   await workspaces.update(workspace.id, { programs: list, ...(hooks.length && withFound(workspace.state!.workspace, hooks)) });
   await previews.start(props.task.id);
 }
-const starting = useAction(() => previews.start(of.value), { failed: 'The app was not started.' });
+const starting = useAction(() => previews.start(of.value), { failed: t('The app was not started.') });
 
 // A development server sees changed files by itself, and others do not.
 const changed = computed(() => (side.value === 'with' && preview.value && runEnd(props.events) > instant(preview.value.started_at)
-  ? 'The agent changed files after the app started.' : ''));
+  ? t('The agent changed files after the app started.') : ''));
 
 /** Puts the end of the output into the field, where the person can say more. */
 function tell(output: string, ended: boolean) {
-  replies.add(props.task.id, `I ran the app with your changes. ${ended ? 'It exited with' : 'It prints'} this output:\n\n${quoted(endOf(output))}`);
+  replies.add(props.task.id, [`I ran the app with your changes. ${ended ? 'It exited with' : 'It prints'} this output:`, quoted(endOf(output))].join('\n\n'));
   emit('write');
 }
 </script>
@@ -68,7 +69,7 @@ function tell(output: string, ended: boolean) {
     </RunningApp>
     <div v-else class="preview__idle">
       <AppSegments v-model="side" compact class="preview__side" label="Version" :options="SIDES" />
-      <p v-if="side === 'without'">Runs in your own {{ repositories.length > 1 ? 'folders' : 'folder' }}</p>
+      <p v-if="side === 'without'">{{ repositories.length > 1 ? t('Runs in your own folders') : t('Runs in your own folder') }}</p>
       <ProgramCommands :programs="programs" />
       <div class="preview__actions">
         <button type="button" class="btn ghost" :disabled="starting.busy() || (side === 'with' && !hasWork(task))" @click="starting.run()">Start</button>

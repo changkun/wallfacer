@@ -10,6 +10,7 @@
 // part of. A panel has the way back in its head where it leads elsewhere than to the page beside it.
 import { computed, shallowRef, watch } from 'vue';
 import { useRoute, useRouter, type RouteLocationRaw } from 'vue-router';
+import { t } from '../../i18n';
 import { taskIn, taskLink } from '../../lib/links';
 import { usePlaceName } from '../../shell/placeName';
 import { useTaskStore } from '../../stores/tasks';
@@ -76,7 +77,7 @@ const leave = () => { if (place.whole || lead.value) goBack(); else close(); };
 const nameOf = usePlaceName();
 const page = computed(() => nameOf(from.value ? router.resolve(from.value) : route));
 const back = computed<WayBack>(() => ({
-  label: lead.value ? taskName(lead.value) : page.value ?? 'Back', to: lead.value ? taskLink(lead.value.id) : from.value || below.value, over: true, leave: goBack,
+  label: lead.value ? taskName(lead.value) : page.value ?? t('Back'), to: lead.value ? taskLink(lead.value.id) : from.value || below.value, over: true, leave: goBack,
 }));
 useOneThing(() => (id.value && place.whole ? back.value : undefined));
 /** It leads elsewhere than to the page beside the panel. */
@@ -84,7 +85,7 @@ const isElsewhere = computed(() => !!lead.value || (!!from.value && router.resol
 
 watch(id, async (now) => {
   if (!now) return;
-  let problem = 'This task is not in this workspace. It may have been deleted.';
+  let problem = t('This task is not in this workspace. It may have been deleted.');
   try {
     // Asked again when the workspace was switched before the answer came.
     while (id.value === now && tasks.find(now) === undefined) await tasks.load(now);
@@ -93,7 +94,7 @@ watch(id, async (now) => {
   }
   if (id.value !== now || tasks.find(now)) return;
   leave();
-  await dialog.alert(problem, 'Task not found');
+  await dialog.alert(problem, t('Task not found'));
 }, { immediate: true });
 
 watch(task, (now, was) => {

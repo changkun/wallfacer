@@ -2,6 +2,7 @@
 import { computed } from 'vue';
 import type { RouteLocationRaw } from 'vue-router';
 import type { Task } from '../api/types';
+import { t } from '../i18n';
 import { taskLink } from '../lib/links';
 import { hasWork, useTaskActions } from './actions';
 import { taskName } from './dependencies';
@@ -26,14 +27,14 @@ export function useSteps(of: () => Task | undefined) {
     const task = of();
     if (!task) return [];
     const name = `“${taskName(task)}”`;
-    if (questionOf(task)) return [{ label: 'Answer', spoken: `Answer ${name}`, to: taskLink(task.id) }];
+    if (questionOf(task)) return [{ label: t('Answer'), spoken: t('Answer {0}', name), to: taskLink(task.id) }];
     const steps: Step[] = [];
     const main = actions.main(task);
     if (main) {
       const { label, title } = actions.named(task, main);
-      steps.push({ label, title, spoken: `${label} ${name}`, run: () => actions.run(task, main), busy: actions.busy(task) });
+      steps.push({ label, title, spoken: t('{0} {1}', { as: 'action and task' }, label, name), run: () => actions.run(task, main), busy: actions.busy(task) });
     }
-    if (hasWork(task)) steps.push({ label: 'Changes', spoken: `Changes of ${name}`, to: taskLink(task.id, 'changes') });
+    if (hasWork(task)) steps.push({ label: t('Changes'), spoken: t('Changes of {0}', name), to: taskLink(task.id, 'changes') });
     return steps;
   });
 }

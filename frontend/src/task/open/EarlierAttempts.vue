@@ -4,7 +4,8 @@
 import { computed } from 'vue';
 import type { Task, TaskEvent } from '../../api/types';
 import AgentText from '../../files/AgentText.vue';
-import { cost, dateTime, instant, plural } from '../../lib/format';
+import { t, tn } from '../../i18n';
+import { cost, dateTime, instant } from '../../lib/format';
 import { FAILURE, labelOf, TASK_STATUS } from '../../lib/labels';
 import { useNow } from '../../lib/useNow';
 import AppIcon from '../../ui/AppIcon.vue';
@@ -18,8 +19,8 @@ const attempts = computed(() => (props.task.retry_history ?? []).map((a, i, all)
   const [from, to] = [instant(all[i - 1]?.retired_at) || 0, instant(a.retired_at)];
   return {
     n: i + 1, result: a.result,
-    ended: a.status === 'failed' ? `Failed: ${labelOf(FAILURE, a.failure_category, FAILURE.unknown) || FAILURE.unknown}` : TASK_STATUS[a.status]?.label,
-    facts: [plural(a.turns, 'turn'), cost(a.cost_usd)].filter(Boolean),
+    ended: a.status === 'failed' ? t('Failed: {0}', labelOf(FAILURE, a.failure_category, FAILURE.unknown) || FAILURE.unknown) : TASK_STATUS[a.status]?.label,
+    facts: [tn(a.turns, '{0} turn', '{0} turns'), cost(a.cost_usd)].filter(Boolean),
     at: a.retired_at,
     entries: entriesOf(props.events.filter((e) => instant(e.created_at) >= from && instant(e.created_at) < to)),
   };

@@ -3,6 +3,7 @@
 // list of those that there are.
 import { computed, ref } from 'vue';
 import type { TaskStatus } from '../api/types';
+import { t } from '../i18n';
 import { TASK_STATUS } from '../lib/labels';
 import AppIcon from '../ui/AppIcon.vue';
 import SearchList from '../ui/SearchList.vue';
@@ -21,7 +22,7 @@ const open = defineModel<boolean>('open', { default: false });
 
 const words = ref('');
 const trigger = ref<InstanceType<typeof SelectButton> | null>(null);
-const text = computed(() => props.chosen.map((c) => c.name).join(', '));
+const text = computed(() => props.chosen.map((c) => c.name).join(t(', ')));
 
 // Work that is under way first: that is what one waits for.
 const ORDER = ['in_progress', 'committing', 'waiting', 'failed', 'backlog', 'done'];
@@ -46,7 +47,7 @@ function toggle(id: string) {
 
 <template>
   <SelectButton
-    ref="trigger" row="Blocked by" :text="text" placeholder="None" :open="open" :aria-label="text ? `Blocked by: ${text}` : 'Blocked by'" :title="text || undefined"
+    ref="trigger" row="Blocked by" :text="text" placeholder="None" :open="open" :aria-label="text ? t('Blocked by: {0}', text) : t('Blocked by')" :title="text || undefined"
     @click="open = !open" @keydown.down.prevent="open = true"
   />
   <SearchList v-model:open="open" v-model:words="words" :anchor="trigger?.anchor ?? null" :items="found" :chosen="modelValue" label="Find a task" placeholder="Search" list-label="Tasks" @choose="toggle($event.key)">
@@ -55,7 +56,7 @@ function toggle(id: string) {
       <StateGlyph v-if="item.status" :glyph="TASK_STATUS[item.status].glyph" :label="TASK_STATUS[item.status].label" :size="14" />
       <span class="dependency__name">{{ item.name }}</span>
     </template>
-    <p v-if="!found.length" class="dependency__quiet dependency__none">{{ words ? 'No matching tasks.' : 'No other tasks.' }}</p>
+    <p v-if="!found.length" class="dependency__quiet dependency__none">{{ words ? t('No matching tasks.') : t('No other tasks.') }}</p>
   </SearchList>
 </template>
 

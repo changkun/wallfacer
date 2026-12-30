@@ -1,13 +1,14 @@
 // What a task waits for, and what has become of it.
 import { watch } from 'vue';
 import type { Task, TaskRecord } from '../api/types';
+import { t } from '../i18n';
 import { firstLine } from '../lib/plainText';
 import { useTaskStore } from '../stores/tasks';
 import { useTeamStore } from '../team/team';
 
 /** What to call a task whose title may still be missing. */
 export function taskName(task: Pick<Task, 'title' | 'prompt'>): string {
-  return task.title || firstLine(task.prompt) || 'Untitled task';
+  return task.title || firstLine(task.prompt) || t('Untitled task');
 }
 
 export interface Dependency {
@@ -24,8 +25,8 @@ type Find = (id: string) => TaskRecord | null | undefined;
 export function dependencies(task: Pick<Task, 'depends_on'>, find: Find): Dependency[] {
   return (task.depends_on ?? []).map((id) => {
     const on = find(id);
-    if (on === undefined) return { id, name: `Task ${id.slice(0, 8)}`, state: 'unknown' };
-    if (on === null) return { id, name: 'Deleted task', state: 'never' };
+    if (on === undefined) return { id, name: t('Task {0}', id.slice(0, 8)), state: 'unknown' };
+    if (on === null) return { id, name: t('Deleted task'), state: 'never' };
     // Work that has landed stays, whatever the task does afterwards.
     const landed = on.status === 'done' || !!on.merges?.length;
     const over = on.status === 'cancelled' || !!on.deleted_at;
@@ -39,7 +40,7 @@ export function useDependencies() {
   const team = useTeamStore();
   return (task: Pick<Task, 'depends_on' | 'shared'>): Dependency[] => [
     ...dependencies(task, tasks.find),
-    ...team.needsFor(task.shared?.needs).map((t) => ({ id: t.id, name: t.title, state: 'open' as const, team: true })),
+    ...team.needsFor(task.shared?.needs).map(({ id, title }) => ({ id, name: title, state: 'open' as const, team: true })),
   ];
 }
 

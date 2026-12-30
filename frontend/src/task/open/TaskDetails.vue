@@ -60,7 +60,7 @@ const issue = computed(() => issueOutcome(props.task));
 
 const model = computed(() => modelMark(config.server, props.task));
 const workflow = computed(() => (props.task.flow_id === USUAL ? '' : props.task.flow_id));
-const tags = computed(() => orderTags(props.task.tags ?? []).map((t) => t.label));
+const tags = computed(() => orderTags(props.task.tags ?? []).map(({ label }) => label));
 const about = computed(() => props.task.about && { url: props.task.about.url, text: originTitle(props.task.about, placesOf(workspace.state)) });
 </script>
 
@@ -68,10 +68,10 @@ const about = computed(() => props.task.about && { url: props.task.about.url, te
   <dl class="details">
     <template v-if="model"><dt>Model</dt><dd :title="modelOfTask(config.server, task)">{{ model.name }}</dd></template>
     <template v-if="projects.several"><dt>Project</dt><dd><ProjectOf :project="task.project" :work="{ tasks: [task.id] }" @moved="tasks.patch(task.id, { project: $event })" /></dd></template>
-    <template v-if="workflow"><dt>{{ aloneIn(workflow) ? 'Agent' : 'Workflow' }}</dt><dd><WorkflowLink class="link" :workflow="workflow" /></dd></template>
-    <template v-if="tags.length"><dt>Tags</dt><dd>{{ tags.join(', ') }}</dd></template>
+    <template v-if="workflow"><dt>{{ aloneIn(workflow) ? t('Agent') : t('Workflow') }}</dt><dd><WorkflowLink class="link" :workflow="workflow" /></dd></template>
+    <template v-if="tags.length"><dt>Tags</dt><dd>{{ tags.join(t(', ')) }}</dd></template>
     <template v-if="issue || about">
-      <dt>{{ task.about?.kind === 'error' ? 'Error' : 'Issue' }}</dt>
+      <dt>{{ task.about?.kind === 'error' ? t('Error', { as: 'in production' }) : t('Issue') }}</dt>
       <dd>
         <a v-if="about?.url" class="link details__line" :href="about.url" target="_blank" rel="noopener">{{ about.text }}</a>
         <span v-else-if="about" class="details__line">{{ about.text }}</span>
@@ -82,19 +82,19 @@ const about = computed(() => props.task.about && { url: props.task.about.url, te
     <template v-if="task.turns"><dt>Turns</dt><dd>{{ count(task.turns) }}</dd></template>
     <template v-if="usage.input || usage.output">
       <dt>Tokens</dt>
-      <dd :title="`${count(usage.input)} input (${count(usage.cached)} cached), ${count(usage.output)} output`">
+      <dd :title="t('{0} input ({1} cached), {2} output', count(usage.input), count(usage.cached), count(usage.output))">
         {{ tokens(usage.input) }} input<template v-if="usage.cached">, {{ tokens(usage.cached) }} cached</template>, {{ tokens(usage.output) }} output
       </dd>
     </template>
-    <template v-if="repositories.length && workspace.folders.length > 1"><dt>{{ repositories.length === 1 ? 'Folder' : 'Folders' }}</dt><dd><span v-for="r in repositories" :key="r.path" class="details__line" :title="r.path">{{ r.name }}</span></dd></template>
+    <template v-if="repositories.length && workspace.folders.length > 1"><dt>{{ repositories.length === 1 ? t('Folder') : t('Folders') }}</dt><dd><span v-for="r in repositories" :key="r.path" class="details__line" :title="r.path">{{ r.name }}</span></dd></template>
     <template v-if="pushed"><dt>Branch</dt><dd class="details__copy"><span :title="pushed">{{ pushed }}</span><CopyButton :text="pushed" label="Copy branch name" /></dd></template>
-    <dt>Created</dt><dd>{{ dateTime(task.created_at, now) }}</dd>
+    <dt>{{ t('Created', { as: 'time' }) }}</dt><dd>{{ dateTime(task.created_at, now) }}</dd>
     <template v-if="reporter"><dt>Created by</dt><dd>{{ reporter }}</dd></template>
     <template v-if="task.note_id"><dt>Created from</dt><dd><NoteName :id="task.note_id" /></dd></template>
     <template v-else-if="task.from_chat"><dt>Created from</dt><dd><ChatName :id="task.from_chat.chat" /></dd></template>
     <template v-else-if="task.from_event"><dt>Created from</dt><dd><RouterLink class="link" :to="eventLink(task.from_event)">{{ eventTitle(task.from_event) }}</RouterLink></dd></template>
     <template v-if="task.scheduled_at && task.status === 'backlog'"><dt>Starts</dt><dd>{{ dateTime(task.scheduled_at, now) }}</dd></template>
-    <template v-if="task.started_at"><dt>Started</dt><dd>{{ dateTime(task.started_at, now) }}</dd></template>
+    <template v-if="task.started_at"><dt>{{ t('Started', { as: 'time' }) }}</dt><dd>{{ dateTime(task.started_at, now) }}</dd></template>
     <template v-if="landings.length"><dt>Merged</dt><dd><span v-for="m in landings" :key="m.at" class="details__line">{{ dateTime(m.at, now) }}<CommitHash v-for="(commit, folder) in m.commits" :key="folder" class="details__hash" :folder="folder" :commit="commit" :title="basename(folder)" /></span></dd></template>
     <dt>Updated</dt><dd>{{ dateTime(task.updated_at, now) }}</dd>
     <dt>ID</dt><dd class="details__copy"><span :title="task.id">{{ task.id.slice(0, 8) }}</span><CopyButton :text="task.id" label="Copy ID" /></dd>

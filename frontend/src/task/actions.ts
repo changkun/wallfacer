@@ -4,20 +4,21 @@
 import { useRouter } from 'vue-router';
 import { ApiError } from '../api/client';
 import type { Task, TaskRecord, TaskStatus } from '../api/types';
-import type { LandingStop, LookFile, ReviewMethod } from '../api/types.gen';
+import type { LandingStop, LookFile, ReviewMethod, RuleLand } from '../api/types.gen';
 import { useBoardStore } from '../board/board';
 import { CHECKOUT } from '../hooks/hooks';
 import { REVIEWS, usualReview } from '../hooks/review';
+import { t } from '../i18n';
 import { asksToLook, canLeave, openPulls, waitsForHost } from '../landing/line';
 import { useWay, type Way } from '../landing/way';
-import { listed } from '../lib/format';
+import { listed, sentences } from '../lib/format';
 import { hookFileLink } from '../lib/links';
 import { basename } from '../lib/paths';
 import { isOver } from '../lib/taskStatus';
 import { excuse, orAnyway, type Excused } from '../rules/anyway';
 import { useRoutineActions } from '../routines/schedule';
 import { useRulesStore } from '../rules/rules';
-import { allows, LANDS } from '../rules/words';
+import { allows } from '../rules/words';
 import { call, type BodyOf } from '../stores/call';
 import { useOpenWorkspaceStore } from '../stores/openWorkspace';
 import { useTaskStore } from '../stores/tasks';
@@ -44,40 +45,40 @@ interface Named { label: string; icon: IconName; /** What the word leaves open. 
 
 /** To accept the work of a task is called what becomes of it, see named. */
 export const TASK_ACTIONS: Record<Exclude<TaskAction, 'done'>, Named> = {
-  plan: { label: 'Plan', icon: 'plan', title: 'Edit in chat' },
-  edit: { label: 'Edit', icon: 'edit' },
-  start: { label: 'Start', icon: 'play' },
-  stop: { label: 'Stop', icon: 'stop', title: 'Changes are kept' },
-  resume: { label: 'Resume', icon: 'play' },
-  review: { label: 'Review', icon: 'review', title: 'Agent review' },
-  land: { label: 'Bypass…', icon: 'shipping', title: 'Merge despite the organization’s rule' },
-  hooks: { label: 'Allow…', icon: 'file', title: 'Allow hooks' },
-  sync: { label: 'Sync', icon: 'refresh', title: 'Rebase on the base branch' },
-  retry: { label: 'Retry', icon: 'restore', title: 'Start over' },
-  'to-backlog': { label: 'To backlog', icon: 'back' },
-  archive: { label: 'Archive', icon: 'archive' },
-  unarchive: { label: 'Unarchive', icon: 'restore' },
-  restore: { label: 'Restore', icon: 'restore' },
-  top: { label: 'To top', icon: 'up' },
-  unqueue: { label: 'Leave queue', icon: 'back' },
-  'take-out': { label: 'Leave queue', icon: 'back' },
-  'take-back': { label: 'Revert', icon: 'back' },
-  'hand-over': { label: 'Assign…', icon: 'team' },
-  'run-now': { label: 'Run', icon: 'play', title: 'Run now' },
-  pause: { label: 'Pause', icon: 'pause' },
-  unpause: { label: 'Resume', icon: 'routines' },
-  cancel: { label: 'Cancel', icon: 'close', danger: true },
-  delete: { label: 'Delete', icon: 'trash', danger: true },
+  plan: { label: t('Plan'), icon: 'plan', title: t('Edit in chat') },
+  edit: { label: t('Edit'), icon: 'edit' },
+  start: { label: t('Start'), icon: 'play' },
+  stop: { label: t('Stop'), icon: 'stop', title: t('Changes are kept') },
+  resume: { label: t('Resume'), icon: 'play' },
+  review: { label: t('Review'), icon: 'review', title: t('Agent review') },
+  land: { label: t('Bypass…'), icon: 'shipping', title: t('Merge despite the organization’s rule') },
+  hooks: { label: t('Allow…'), icon: 'file', title: t('Allow hooks') },
+  sync: { label: t('Sync'), icon: 'refresh', title: t('Rebase on the base branch') },
+  retry: { label: t('Retry'), icon: 'restore', title: t('Start over') },
+  'to-backlog': { label: t('To backlog'), icon: 'back' },
+  archive: { label: t('Archive'), icon: 'archive' },
+  unarchive: { label: t('Unarchive'), icon: 'restore' },
+  restore: { label: t('Restore'), icon: 'restore' },
+  top: { label: t('To top'), icon: 'up' },
+  unqueue: { label: t('Leave queue'), icon: 'back' },
+  'take-out': { label: t('Leave queue'), icon: 'back' },
+  'take-back': { label: t('Revert'), icon: 'back' },
+  'hand-over': { label: t('Assign…'), icon: 'team' },
+  'run-now': { label: t('Run'), icon: 'play', title: t('Run now') },
+  pause: { label: t('Pause'), icon: 'pause' },
+  unpause: { label: t('Resume'), icon: 'routines' },
+  cancel: { label: t('Cancel'), icon: 'close', danger: true },
+  delete: { label: t('Delete'), icon: 'trash', danger: true },
 };
 
 export const ACCEPT: Record<Way, Named> = {
-  merge: { label: 'Merge', icon: 'merge', title: 'Commit and merge' },
-  pull: { label: 'Create pull request', icon: 'pull' },
-  update: { label: 'Update pull request', icon: 'pull' },
+  merge: { label: t('Merge'), icon: 'merge', title: t('Commit and merge') },
+  pull: { label: t('Create pull request'), icon: 'pull' },
+  update: { label: t('Update pull request'), icon: 'pull' },
 };
 
 /** What it is called once the way to the branch was stopped. */
-const AGAIN: Record<Way, string> = { merge: 'Retry merge', pull: 'Retry', update: 'Retry' };
+const AGAIN: Record<Way, string> = { merge: t('Retry merge'), pull: t('Retry'), update: t('Retry') };
 
 type State = Pick<TaskRecord, 'status' | 'archived' | 'kind' | 'session_id' | 'worktree_paths' | 'deleted_at' | 'failure_category' | 'steps' | 'landing' | 'commit_hashes' | 'merges' | 'shared' | 'held_hooks' | 'queued_at' | 'hooks' | 'asked' | 'routine_enabled' | 'evidence' | 'result' | 'inbox' | 'alone' | 'syncs'>;
 
@@ -87,11 +88,19 @@ export const hasWork = (task: Pick<Task, 'worktree_paths'>) => Object.keys(task.
 /** What a task leaves on GitHub when it ends here. */
 function staysOpen(task: Pick<Task, 'pulls'>): string {
   const pulls = openPulls(task);
-  return !pulls.length ? '' : pulls.length === 1 ? ` Its pull request ${pulls[0]} stays open on GitHub.` : ` Its pull requests ${listed(pulls)} stay open on GitHub.`;
+  if (!pulls.length) return '';
+  return pulls.length === 1 ? t('Its pull request {0} stays open on GitHub.', pulls[0]) : t('Its pull requests {0} stay open on GitHub.', listed(pulls));
 }
 
 /** What others see of it when a task ends here that is on the board of a team. */
-const seenEnding = (task: Pick<Task, 'shared'>) => (task.shared && !task.shared.left ? ' Your team sees it as cancelled. Assign it to a teammate instead.' : '');
+const seenEnding = (task: Pick<Task, 'shared'>) => (task.shared && !task.shared.left ? t('Your team sees it as cancelled. Assign it to a teammate instead.') : '');
+
+/** What a rule of an organization asks for, where a person wants it otherwise. */
+const RULED: Record<RuleLand, (organization: string) => string> = {
+  pull: (organization) => t('In {0}, changes are merged by pull request.', organization),
+  pull_merged: (organization) => t('In {0}, changes are merged by a person in a pull request.', organization),
+  push: (organization) => t('In {0}, changes are merged by direct push.', organization),
+};
 
 /** Whether it waits for the hooks that come before its first turn. */
 const isBeforeWork = (task: State) => task.held_hooks?.moment === CHECKOUT && !task.session_id;
@@ -198,42 +207,43 @@ export function useTaskActions() {
         const open = waitsFor(task).filter((d) => d.state !== 'done');
         if (!open.length) return {};
         return agreed({
-          title: 'Start anyway?',
-          message: `“${taskName(task)}” is blocked by unfinished tasks: ${open.map((d) => `“${d.name}”`).join(', ')}.`,
-          confirmLabel: 'Start',
+          title: t('Start anyway?'),
+          message: t('“{0}” is blocked by unfinished tasks: {1}.', taskName(task), open.map((d) => `“${d.name}”`).join(t(', '))),
+          confirmLabel: t('Start'),
         });
       }
       case 'done': {
         if (task.landing?.stop?.problem !== 'message') return {};
         const message = await dialog.prompt({
-          title: 'Commit message', message: 'The agent could not write one. Leave empty to try again.', placeholder: 'Fix the weekly total', confirmLabel: named(task, 'done').label,
+          title: t('Commit message'), message: t('The agent could not write one. Leave empty to try again.'), placeholder: t('Fix the weekly total'), confirmLabel: named(task, 'done').label,
         });
         return message === null ? null : { message: message.trim() };
       }
       case 'land': {
         const { organization, rules: { land } } = rules.here!;
-        const said = await excuse('land', 'Bypass rule?', `In ${organization}, changes are merged ${LANDS[land!]}.`);
+        const said = await excuse('land', t('Bypass rule?'), RULED[land!](organization));
         return said && { anyway: [said] };
       }
       case 'take-back': return agreed({
-        title: 'Revert task?',
-        message: `A new task reverts the changes of “${taskName(task)}” in ${listed(landedIn(task).map(basename))}. Later changes are kept.`,
-        confirmLabel: 'Revert',
+        title: t('Revert task?'),
+        message: t('A new task reverts the changes of “{0}” in {1}. Later changes are kept.', taskName(task), listed(landedIn(task).map(basename))),
+        confirmLabel: t('Revert'),
       });
       case 'cancel': return agreed({
-        title: 'Cancel task?',
-        message: (hasWork(task)
-          ? `The agent’s changes for “${taskName(task)}” will be discarded.`
-          : `No agent will work on “${taskName(task)}”.`) + staysOpen(task) + seenEnding(task),
-        confirmLabel: 'Cancel task', cancelLabel: 'Keep', danger: true,
+        title: t('Cancel task?'),
+        message: sentences(
+          hasWork(task) ? t('The agent’s changes for “{0}” will be discarded.', taskName(task)) : t('No agent will work on “{0}”.', taskName(task)),
+          staysOpen(task), seenEnding(task),
+        ),
+        confirmLabel: t('Cancel task'), cancelLabel: t('Keep'), danger: true,
       });
       case 'delete':
         // The trash keeps the task, not its working copy.
         if (isOver(task) || !(hasWork(task) || seenEnding(task))) return {};
         return agreed({
-          title: 'Delete task?',
-          message: `“${taskName(task)}” moves to the trash.${hasWork(task) ? ' The agent’s changes will be discarded.' : ''}${staysOpen(task)}${seenEnding(task)}`,
-          confirmLabel: 'Delete', danger: true,
+          title: t('Delete task?'),
+          message: sentences(t('“{0}” moves to the trash.', taskName(task)), hasWork(task) ? t('The agent’s changes will be discarded.') : '', staysOpen(task), seenEnding(task)),
+          confirmLabel: t('Delete'), danger: true,
         });
       default: return {};
     }
@@ -288,20 +298,20 @@ export function useTaskActions() {
     }
   };
   const options = {
-    failed: (_: Task, what: TaskAction) => (what === 'start' || what === 'retry' ? 'The task was not started.' : 'The task was not changed.'),
+    failed: (_: Task, what: TaskAction) => (what === 'start' || what === 'retry' ? t('The task was not started.') : t('The task was not changed.')),
     key: (task: Task) => task.id,
   };
   // What takes the task out of sight says where it went, and can be taken back.
   const away = useAction(perform, {
     ...options,
-    done: (_, task, what) => `“${taskName(task)}” was ${what === 'archive' ? 'archived' : 'moved to the trash'}.`,
+    done: (_, task, what) => (what === 'archive' ? t('“{0}” was archived.', taskName(task)) : t('“{0}” was moved to the trash.', taskName(task))),
     undo: (_, task, what) => shown(task, what === 'archive' ? { archived: false } : { deleted: false }),
   });
   const here = useAction(perform, {
     ...options,
     done: (answer, task, what) => {
       if (what !== 'take-back') return '';
-      return (answer as Task).status === 'committing' ? `Reverting “${taskName(task)}”.` : `Later work changed the same files, so an agent is reverting “${taskName(task)}”.`;
+      return (answer as Task).status === 'committing' ? t('Reverting “{0}”.', taskName(task)) : t('Later work changed the same files, so an agent is reverting “{0}”.', taskName(task));
     },
   });
 

@@ -94,6 +94,15 @@ export const shared = {
   Workspace: '工作区',
   'Apple Calendar': 'Apple 日历',
   'Other providers': '其他服务商',
+  Answer: '回答',
+  'Commit message': '提交说明',
+  Folders: '文件夹',
+  Messages: '消息',
+  Runs: '运行记录',
+  Team: '团队',
+  Templates: '模板',
+  'Agent review': 'Agent 评审',
+  'Message to the team': '发给团队的消息',
 
   // States and choices
   All: '全部',
@@ -120,6 +129,9 @@ export const shared = {
   Testing: '正在测试',
   Today: '今天',
   Waiting: '等你处理',
+  Error: '出错',
+  Merged: '已合并',
+  'Saving…': '正在保存…',
 
   // What a button does
   Actions: '操作',
@@ -189,6 +201,10 @@ export const shared = {
   Undo: '撤销',
   Update: '更新',
   Use: '使用',
+  Collapse: '收起',
+  Keep: '保留',
+  'Message the team': '给团队发消息',
+  Revert: '还原',
 
   // With values
   '{0} earlier': '更早的 {0} 条',
@@ -202,6 +218,10 @@ export const shared = {
   'from {0}': '来自 {0}',
   'in {0}': '在 {0} 中',
   ', ': '、',
+  '{0} comments': '{0} 条评论',
+  '{0} tasks': '{0} 个任务',
+  'Open “{0}”': '打开“{0}”',
+  'Pull request #{0}': 'Pull request #{0}',
 
   // Sentences
   'Describe the task': '描述任务',
@@ -219,4 +239,5 @@ export const shared = {
   'The specs could not be loaded.': '无法加载设计文档。',
   'The tasks could not be loaded.': '无法加载任务。',
   'What should we work on?': '要做什么？',
+  'The message was not sent.': '消息没有发出。',
 };

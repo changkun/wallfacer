@@ -2,6 +2,7 @@
 // Other tasks that this one has to do with, and how far they are.
 import { RouterLink } from 'vue-router';
 import type { Question } from '../../api/types';
+import { t } from '../../i18n';
 import { TASK_STATUS, type Glyph } from '../../lib/labels';
 import { taskLink } from '../../lib/links';
 import { useTaskStore } from '../../stores/tasks';
@@ -22,9 +23,9 @@ const known = useTaskStore();
 /** What became of the work decides, and the state of the task only while that is open. */
 function stateOf({ id, state }: Dependency): { glyph: Glyph; label: string } {
   const task = known.find(id);
-  if (state === 'done') return { glyph: 'done', label: 'Done' };
-  if (state === 'never') return { glyph: 'cancelled', label: task && !task.deleted_at ? 'Cancelled' : 'Deleted' };
-  if (!task) return { glyph: 'todo', label: state === 'open' ? 'Not done' : 'Unknown' };
+  if (state === 'done') return { glyph: 'done', label: TASK_STATUS.done.label };
+  if (state === 'never') return { glyph: 'cancelled', label: task && !task.deleted_at ? TASK_STATUS.cancelled.label : t('Deleted') };
+  if (!task) return { glyph: 'todo', label: state === 'open' ? t('Not done') : t('Unknown') };
   const { glyph, label } = TASK_STATUS[task.status];
   return { glyph, label };
 }

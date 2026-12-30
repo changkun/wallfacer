@@ -3,6 +3,7 @@
 import { computed } from 'vue';
 import { alone, nameOf, ownAgents, USUAL, useDefinitions } from '../agents/definitions';
 import { inWords } from '../agents/workflow';
+import { t } from '../i18n';
 import { useOpenWorkspaceStore } from '../stores/openWorkspace';
 import AppSelect from '../ui/AppSelect.vue';
 
@@ -21,8 +22,8 @@ const chosen = computed({
 });
 const options = computed(() => {
   const listed = [
-    ...(all.data.value?.flows ?? []).map((f) => ({ value: f.slug, label: f.name || f.slug, hint: inWords(f), group: 'Workflows' })),
-    ...ownAgents(all.data.value?.agents ?? []).map((a) => ({ value: alone(a.slug), label: a.title || a.slug, group: 'Single agent' })),
+    ...(all.data.value?.flows ?? []).map((f) => ({ value: f.slug, label: f.name || f.slug, hint: inWords(f), group: t('Workflows') })),
+    ...ownAgents(all.data.value?.agents ?? []).map((a) => ({ value: alone(a.slug), label: a.title || a.slug, group: t('Single agent') })),
   ];
   return listed.some((o) => o.value === chosen.value) ? listed : [{ value: chosen.value, label: all.data.value ? nameOf(all.data.value, chosen.value) : '' }, ...listed];
 });

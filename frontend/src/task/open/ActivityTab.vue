@@ -6,8 +6,9 @@ import { useRouter } from 'vue-router';
 import { aloneIn } from '../../agents/definitions';
 import { withAuthToken } from '../../api/client';
 import type { SpanResult, TaskEvent, TaskRecord, TurnUsageRecord } from '../../api/types';
+import { t } from '../../i18n';
 import { download } from '../../lib/download';
-import { count, instant, plural } from '../../lib/format';
+import { count, instant } from '../../lib/format';
 import { fileLink } from '../../lib/links';
 import { inWorkspace } from '../../stores/openWorkspace';
 import type { Now } from '../../steps/events';
@@ -38,7 +39,7 @@ import { useTranscript, type View } from './transcript';
 const props = defineProps<{ task: TaskRecord; events: Resource<TaskEvent[]>; usage: TurnUsageRecord[]; spans: Resource<SpanResult[]>; timeline: Timeline }>();
 const router = useRouter();
 
-const VIEWS: { value: View; label: string }[] = [{ value: 'steps', label: 'Steps' }, { value: 'timeline', label: 'Timeline' }];
+const VIEWS: { value: View; label: string }[] = [{ value: 'steps', label: t('Steps') }, { value: 'timeline', label: t('Timeline') }];
 const view = ref<View>('steps');
 const output = useTranscript(() => props.task, view);
 const work = useSummary(() => props.task, 'work');
@@ -79,10 +80,10 @@ const found = computed(() => (asked.value ? linesOf(steps.value, { fold: false }
 const tools = computed((): MenuItem<Tool>[] => {
   const isSteps = view.value === 'steps';
   const items: (MenuItem<Tool> | false)[] = [
-    isSteps && steps.value.length > 5 && { id: 'filter', label: 'Filter', icon: 'filter' },
-    isSteps && sections.value > 1 && !asked.value && { id: 'fold', label: all.value ? 'Collapse' : 'Expand', icon: 'chevron-down' },
-    { id: 'raw', label: 'Raw', icon: 'code', checked: view.value === 'raw' },
-    { id: 'log', label: 'Download log', icon: 'download' },
+    isSteps && steps.value.length > 5 && { id: 'filter', label: t('Filter'), icon: 'filter' },
+    isSteps && sections.value > 1 && !asked.value && { id: 'fold', label: all.value ? t('Collapse') : t('Expand'), icon: 'chevron-down' },
+    { id: 'raw', label: t('Raw'), icon: 'code', checked: view.value === 'raw' },
+    { id: 'log', label: t('Download log'), icon: 'download' },
   ];
   return items.filter((item) => !!item);
 });
@@ -159,7 +160,7 @@ async function above(more: () => void) {
     </template>
 
     <template v-else-if="asked">
-      <p class="activity__quiet" role="status">{{ found.length ? `${plural(found.length, 'step')} of ${count(steps.length)}` : 'No matching steps.' }}</p>
+      <p class="activity__quiet" role="status">{{ found.length ? tn(found.length, '{0} step of {1}', '{0} steps of {1}', count(steps.length)) : t('No matching steps.') }}</p>
       <StepList v-if="found.length" :lines="found" :folders="folders" @open="router.push(fileLink($event.path))" />
     </template>
 
@@ -168,7 +169,7 @@ async function above(more: () => void) {
       <template v-else>
         <EarlierAttempts :task="task" :events="history" />
         <StoryView v-model:all="all" :task="task" :story="story" :now="atWork ? now : undefined" :above="above" />
-        <p v-if="writing || unwritten" class="activity__quiet activity__summary">{{ writing ? 'Writing summary…' : 'The summary could not be written.' }}</p>
+        <p v-if="writing || unwritten" class="activity__quiet activity__summary">{{ writing ? t('Writing summary…') : t('The summary could not be written.') }}</p>
       </template>
       <WorkLine v-if="isWorking(task) && !output.error.value" :now="now" :used="atWork ? output.used.value : 0" :folders="folders" />
     </div>

@@ -3,8 +3,10 @@
 // It is a word in the line of the button that adds the task, and each choice says what it does.
 import { computed, nextTick, ref } from 'vue';
 import type { Daily } from '../api/types';
+import { t } from '../i18n';
 import { addDays, dateField } from '../lib/days';
-import { nearTime } from '../lib/format';
+import { nearTime, time } from '../lib/format';
+import { TASK_STATUS } from '../lib/labels';
 import RunTimes from '../routines/RunTimes.vue';
 import { timesInWords } from '../routines/schedule';
 import AppIcon from '../ui/AppIcon.vue';
@@ -22,18 +24,20 @@ defineProps<{
   blocked?: boolean;
 }>();
 
-const NAMES: Record<Beginning, string> = { later: 'Backlog', now: 'Now', at: 'Date', repeat: 'Repeat' };
+const NAMES: Record<Beginning, string> = { later: TASK_STATUS.backlog.label, now: t('Now', { as: 'start' }), at: t('Date'), repeat: t('Repeat') };
 const DOES: Record<Beginning, string> = {
-  later: 'Waits until it is started', now: 'An agent starts at once', at: 'Starts at a time you choose', repeat: 'Again and again, as a routine',
+  later: t('Waits until it is started'), now: t('An agent starts at once'), at: t('Starts at a time you choose'), repeat: t('Again and again, as a routine'),
 };
 /** Whether it has a time, which is chosen below. */
 const isTimed = (way: Beginning) => way === 'at' || way === 'repeat';
 const text = computed(() => {
   if (!isTimed(begin.value)) return NAMES[begin.value];
-  return (begin.value === 'at' ? nearTime(at.value) : timesInWords({ daily: daily.value, every: every.value })) || 'No time';
+  return (begin.value === 'at' ? nearTime(at.value) : timesInWords({ daily: daily.value, every: every.value })) || t('No time');
 });
+/** A moment ends with its time, in every language. */
+const dayOf = (moment: string) => moment.slice(0, moment.length - time(at.value).length).replace(/,? $/, '');
 /** The day without its time, and that it repeats without the days. */
-const short = computed(() => (begin.value === 'at' ? text.value.replace(/, [^,]*$/, '') : begin.value === 'repeat' ? NAMES.repeat : undefined));
+const short = computed(() => (begin.value === 'at' ? dayOf(text.value) : begin.value === 'repeat' ? NAMES.repeat : undefined));
 
 const open = ref(false);
 const fields = ref<HTMLElement | null>(null);
@@ -55,7 +59,7 @@ async function choose(way: Beginning) {
       <div v-if="ways.length > 1" class="schedule-field__ways" role="group" aria-label="Start">
         <button
           v-for="way in ways" :key="way" type="button" :aria-label="NAMES[way]" :aria-description="DOES[way]" :aria-pressed="begin === way"
-          :disabled="way === 'now' && blocked" :title="way === 'now' && blocked ? 'Blocked' : undefined" @click="choose(way)"
+          :disabled="way === 'now' && blocked" :title="way === 'now' && blocked ? t('Blocked') : undefined" @click="choose(way)"
         >
           <span class="schedule-field__way">{{ NAMES[way] }} <small>{{ DOES[way] }}</small></span>
           <AppIcon v-if="begin === way" name="check" :size="14" />

@@ -5,6 +5,7 @@ import type { AttachedFile, Daily, Task } from '../api/types';
 import type { BatchTaskInput, HarnessID, Routine, TaskAbout } from '../api/types.gen';
 import { USUAL } from '../agents/definitions';
 import { idsOf } from '../attachments/files';
+import { t } from '../i18n';
 import { momentField, zoneHere } from '../lib/days';
 import { instant } from '../lib/format';
 import { getStored, setStored } from '../lib/storage';
@@ -83,15 +84,15 @@ export function paragraphs(text: string): string[] {
 
 /** Why the form cannot be sent yet, or ''. */
 export function problemOf(form: TaskForm): string {
-  if (!form.prompt.trim()) return 'Describe the task.';
-  if (form.begin === 'at' && Number.isNaN(Date.parse(form.at))) return 'Choose a date and time.';
-  if (form.begin === 'repeat' && !form.daily && !form.every) return 'Choose how often it runs.';
-  if (form.begin === 'repeat' && form.daily && !form.daily.at) return 'Choose a time.';
+  if (!form.prompt.trim()) return t('Describe the task.');
+  if (form.begin === 'at' && Number.isNaN(Date.parse(form.at))) return t('Choose a date and time.');
+  if (form.begin === 'repeat' && !form.daily && !form.every) return t('Choose how often it runs.');
+  if (form.begin === 'repeat' && form.daily && !form.daily.at) return t('Choose a time.');
   if (form.split && form.begin !== 'repeat' && paragraphs(form.prompt).length > MOST_AT_ONCE) {
-    return `You can add up to ${MOST_AT_ONCE} tasks at once.`;
+    return t('You can add up to {0} tasks at once.', MOST_AT_ONCE);
   }
-  if (Number(form.minutes) < 0 || Number(form.cost) < 0) return 'The budget cannot be negative.';
-  if (!Number.isInteger(Number(form.minutes))) return 'Enter whole minutes.';
+  if (Number(form.minutes) < 0 || Number(form.cost) < 0) return t('The budget cannot be negative.');
+  if (!Number.isInteger(Number(form.minutes))) return t('Enter whole minutes.');
   return '';
 }
 

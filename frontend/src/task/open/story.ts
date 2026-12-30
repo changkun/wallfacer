@@ -4,13 +4,14 @@
 // the headings, so that the story with every heading folded is the summary of the task.
 import type { TaskEvent, TaskRecord, TurnUsageRecord } from '../../api/types';
 import type { OversightPhase, TaskOversight } from '../../api/types.gen';
+import { t } from '../../i18n';
 import { instant } from '../../lib/format';
 import { FAILURE, labelOf } from '../../lib/labels';
 import { isWorking } from '../../lib/taskStatus';
 import type { ActivityRow } from '../../steps/events';
 import type { TurnDone } from '../../steps/turns';
 import { agentOfTurn, costOfTurns, isOfHook, turnName } from '../turns';
-import { answersOf, attemptStart, entriesOf, turnsIn, type Entry, type TurnSpan } from './events';
+import { answersOf, attemptStart, entriesOf, HAPPENED, turnsIn, type Entry, type TurnSpan } from './events';
 
 /** What stands under a heading, in its order: steps, and what has happened while they were done. */
 export type Part = { rows: ActivityRow[] } | { entry: Entry };
@@ -132,13 +133,13 @@ function worthTelling(all: (Entry | Block)[], task: TaskRecord): (Entry | Block)
     const near = [all[i - 1], next].filter((n) => n && !isBlock(n)) as Entry[];
     const last = !all.slice(i + 1).some((n) => isBlock(n) || n.state);
     // Both at the same minute as a rule. Where it comes from is said all the same.
-    if (x.text === 'Created' && next && !isBlock(next) && next.text.startsWith('Started')) return [];
-    if (x.text === 'Resumed with a message' && near.some((n) => n.person)) return [];
-    if (x.text === 'Waiting' && (!last || isWorking(task))) return []; // it waits for its parts then
+    if (x.text === HAPPENED.created && next && !isBlock(next) && [HAPPENED.started, HAPPENED.startedAlone].includes(next.text)) return [];
+    if (x.text === HAPPENED.answered && near.some((n) => n.person)) return [];
+    if (x.text === HAPPENED.waiting && (!last || isWorking(task))) return []; // it waits for its parts then
     if (x.tone === 'err' && isBlock(all[i - 1]) && (all[i - 1] as Block).rows.some((r) => r.error && [x.text, x.body].includes(r.error))) return [];
     if (last && (x.state === 'waiting' || x.state === 'failed') && task.failure_category && task.status === x.state) {
       const why = labelOf(FAILURE, task.failure_category, FAILURE.unknown);
-      return [{ ...x, text: x.state === 'failed' ? `Failed: ${why}` : why }];
+      return [{ ...x, text: x.state === 'failed' ? t('Failed: {0}', why) : why }];
     }
     return [x];
   });

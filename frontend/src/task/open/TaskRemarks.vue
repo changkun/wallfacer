@@ -3,6 +3,7 @@
 // shares its board, and what the person answers. They pass on what the agent should know.
 import { computed } from 'vue';
 import type { Task } from '../../api/types';
+import { t } from '../../i18n';
 import { call } from '../../stores/call';
 import { here } from '../../stores/openWorkspace';
 import { takesMessages } from '../messages';
@@ -23,14 +24,14 @@ const fresh = useFresh(() => remarks.value.filter((r) => r.unread).map((r) => r.
   call('POST /tasks/{id}/remarks/read', at).catch(() => { /* They stay unread, and are said to be read when the task is opened again. */ });
 });
 
-const nameOf = (r: { person?: string; name?: string }) => (r.person ? r.name || 'Someone' : 'You');
+const nameOf = (r: { person?: string; name?: string }) => (r.person ? r.name || t('Someone') : t('You'));
 const said = computed<Said[]>(() => remarks.value.map((r) => ({ id: r.id, name: nameOf(r), text: r.text, sent: r.sent, fresh: fresh.value.has(r.id) })));
 const ofOthers = computed(() => new Set(remarks.value.filter((r) => r.person).map((r) => r.id)));
 
 // The one open field of a task is that for its agent, until somebody asks for this one.
 const words = computed(() => (props.task.shared
-  ? { label: 'Message to the team', placeholder: 'Message the team', readers: 'Visible to everyone on this board, not to the agent.', opener: 'Message the team' }
-  : { label: 'Reply to the team', placeholder: 'Reply', readers: 'Visible to your organization, not to the agent.', opener: 'Reply' }));
+  ? { label: t('Message to the team'), placeholder: t('Message the team'), readers: t('Visible to everyone on this board, not to the agent.'), opener: t('Message the team') }
+  : { label: t('Reply to the team'), placeholder: t('Reply'), readers: t('Visible to your organization, not to the agent.'), opener: t('Reply') }));
 
 const replies = useReplyStore();
 function pass(s: Said) {
@@ -40,7 +41,7 @@ function pass(s: Said) {
 </script>
 
 <template>
-  <OpenSection :title="task.shared ? 'Team' : 'Messages'">
+  <OpenSection :title="task.shared ? t('Team') : t('Messages')">
     <RemarkThread
       v-bind="words" :task="task.id" :said="said" :send="(text) => call('POST /tasks/{id}/remarks', { ...at, body: { text } })"
     >

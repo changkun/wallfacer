@@ -46,11 +46,11 @@ function onKeydown(e: KeyboardEvent) {
 </script>
 
 <template>
-  <ValuePanel :open="open" label="Tags" :text="tags.join(', ')" :disabled="disabled" :title="title" @update:open="show">
+  <ValuePanel :open="open" label="Tags" :text="tags.join(t(', '))" :disabled="disabled" :title="title" @update:open="show">
     <div class="tag-field">
       <span v-for="tag in tags" :key="tag" class="chip">
         <span class="chip__text">{{ tag }}</span>
-        <button type="button" class="reach chip__remove" :aria-label="`Remove tag ${tag}`" @click="tags = tags.filter((t) => t !== tag)"><AppIcon name="close" :size="11" /></button>
+        <button type="button" class="reach chip__remove" :aria-label="t('Remove tag {0}', tag)" @click="tags = tags.filter((other) => other !== tag)"><AppIcon name="close" :size="11" /></button>
       </span>
       <input v-model="text" type="text" class="tag-field__input" aria-label="Add tag" placeholder="Add tag" autocomplete="off" @input="onInput" @keydown="onKeydown">
     </div>

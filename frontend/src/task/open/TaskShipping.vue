@@ -32,7 +32,7 @@ const answer = computed(() => (props.task.status === 'waiting' ? props.task.resu
   <OpenSection v-if="comes || shipping.error.value" title="Shipping">
     <LoadState :of="shipping" :lines="2" failed="The shipping status could not be loaded." />
   </OpenSection>
-  <OpenSection v-for="way in ways" :key="way.folder" :title="ways.length > 1 ? `Shipping ${way.repository}` : 'Shipping'">
+  <OpenSection v-for="way in ways" :key="way.folder" :title="ways.length > 1 ? t('Shipping {0}', way.repository) : t('Shipping')">
     <WorkWay :way="way" :task="{ id: task.id, title: taskName(task) }" :answer="answer" @changed="shipping.reload()" />
   </OpenSection>
 </template>

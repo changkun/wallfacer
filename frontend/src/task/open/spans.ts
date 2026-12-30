@@ -4,6 +4,7 @@
 // the work into a corner of it.
 import type { SpanResult, Task, TurnUsageRecord } from '../../api/types';
 import type { LandingStep } from '../../api/types.gen';
+import { t } from '../../i18n';
 import { instant } from '../../lib/format';
 import { ACTIVITY, labelOf } from '../../lib/labels';
 import { costOfTurns, turnName } from '../turns';
@@ -48,10 +49,10 @@ function named({ phase, label }: SpanResult, agentOf: Around['agentOf'], inTurn:
     // The process of an agent. That of a turn is inside the turn.
     case 'container_run':
       // That of a review had no turn in earlier versions.
-      return ['implementation', 'hook', 'test', 'testing'].includes(label) || (label === 'review' && inTurn()) ? null : { name: labelOf(ACTIVITY, label, 'Other agent'), kind: 'other' };
-    case 'worktree_setup': return { name: 'Setup', kind: 'git' };
+      return ['implementation', 'hook', 'test', 'testing'].includes(label) || (label === 'review' && inTurn()) ? null : { name: labelOf(ACTIVITY, label, t('Other agent')), kind: 'other' };
+    case 'worktree_setup': return { name: t('Setup', { as: 'step' }), kind: 'git' };
     case 'hook': return { name: label, kind: 'other' };
-    case 'worktree_cleanup': return { name: 'Cleanup', kind: 'git' };
+    case 'worktree_cleanup': return { name: t('Cleanup'), kind: 'git' };
     default: return null; // waiting is not work, and writing the board to a file takes no time
   }
 }
@@ -78,11 +79,11 @@ function landingsOf(spans: SpanResult[]): SpanResult[][] {
 /** What came of the landing that began at a time, when the next one began at another. */
 function landingName(spans: SpanResult[], next: number, { merges = [], commit_hashes = {} }: Around['task']): string {
   const merge = merges.find(({ at }) => instant(at) >= instant(spans[0].started_at) && instant(at) < next);
-  if (Object.values(merge?.pulls ?? {}).some((p) => p.merged)) return 'Merge the pull request';
-  if (spans.some((s) => s.label === PUBLISHES && !(lasted(s) < MOMENT))) return 'Commit and push';
+  if (Object.values(merge?.pulls ?? {}).some((p) => p.merged)) return t('Merge the pull request');
+  if (spans.some((s) => s.label === PUBLISHES && !(lasted(s) < MOMENT))) return t('Commit and push');
   // A task of an earlier version has its commits and not the times at which they landed.
-  if (merge || (!merges.length && Object.keys(commit_hashes).length)) return 'Commit and merge';
-  return spans.some((s) => s.label === ENDS) ? 'Check for changes' : 'Commit';
+  if (merge || (!merges.length && Object.keys(commit_hashes).length)) return t('Commit and merge');
+  return spans.some((s) => s.label === ENDS) ? t('Check for changes') : t('Commit');
 }
 
 export interface Around {

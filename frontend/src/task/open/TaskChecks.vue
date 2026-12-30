@@ -3,8 +3,8 @@
 // what has it put right; everything else is one line that opens.
 import { computed, markRaw } from 'vue';
 import type { TaskRecord } from '../../api/types';
+import { t, tn } from '../../i18n';
 import { call } from '../../stores/call';
-import { plural } from '../../lib/format';
 import { useAction } from '../../ui/action';
 import LoadingLines from '../../ui/LoadingLines.vue';
 import LoadState from '../../ui/LoadState.vue';
@@ -27,14 +27,14 @@ const actions = useTaskActions();
 /** Nothing can be checked yet, so there are the requirements alone. */
 const ahead = computed(() => props.task.status === 'backlog');
 const waiting = computed(() => props.task.status === 'waiting');
-const title = computed(() => (ahead.value ? 'Requirements' : waiting.value ? 'Open' : 'Checks'));
+const title = computed(() => (ahead.value ? t('Requirements') : waiting.value ? t('Open', { as: 'to settle' }) : t('Checks')));
 
 const ORDER: Standing[] = ['failed', 'unclear', 'running'];
 const all = computed(() => sources.flatMap((s) => s.checks.value));
 const open = computed((): Check[] => (ahead.value ? all.value
   : [...toSettle.value, ...all.value.filter(isOpen).sort((a, b) => ORDER.indexOf(a.standing!) - ORDER.indexOf(b.standing!))]));
 
-const COUNTED: Partial<Record<Standing, (n: number) => string>> = { passed: (n) => `${plural(n, 'check')} passed`, shown: (n) => `${plural(n, 'requirement')} checked` };
+const COUNTED: Partial<Record<Standing, (n: number) => string>> = { passed: (n) => tn(n, '{0} check passed', '{0} checks passed'), shown: (n) => tn(n, '{0} requirement checked', '{0} requirements checked') };
 const list = markRaw(CheckList);
 /** What needs nobody: what has passed, what the agent has checked, and what is not looked at now. */
 const rest = computed((): Check[] => {
@@ -47,8 +47,8 @@ const rest = computed((): Check[] => {
     const kind = standing && standing in COUNTED ? standing : word.toLowerCase();
     kinds.set(kind, (kinds.get(kind) ?? 0) + 1);
   }
-  const name = [...kinds].map(([kind, n]) => COUNTED[kind as Standing]?.(n) ?? `${n} ${kind}`).join(', ');
-  return [{ key: 'rest', name, word: '', opens: { is: list, props: { checks: left, label: 'Checks' } } }];
+  const name = [...kinds].map(([kind, n]) => COUNTED[kind as Standing]?.(n) ?? t('{0} {1}', { as: 'checks and their state' }, n, kind)).join(t(', '));
+  return [{ key: 'rest', name, word: '', opens: { is: list, props: { checks: left, label: t('Checks') } } }];
 });
 
 const failed = computed(() => sources.filter((s) => s.failed && s.of?.error.value));
@@ -58,7 +58,7 @@ const waits = computed(() => coming.value.some((r) => r.open || r.rest));
 const openLines = computed(() => open.value.length + coming.value.reduce((n, r) => n + r.open + (ahead.value ? r.rest : 0), 0));
 const hasRest = computed(() => !ahead.value && (rest.value.length > 0 || coming.value.some((r) => r.rest)));
 
-const fixing = useAction((checks: readonly Check[]) => call('POST /tasks/{id}/feedback', { id: props.task.id, body: { message: toFix(checks) } }), { failed: 'The message was not sent.' });
+const fixing = useAction((checks: readonly Check[]) => call('POST /tasks/{id}/feedback', { id: props.task.id, body: { message: toFix(checks) } }), { failed: t('The message was not sent.') });
 const fixable = computed(() => (waiting.value ? open.value.filter((c) => c.fix) : []));
 </script>
 

@@ -7,5 +7,5 @@ defineProps<{ /** Whether an agent begins with it at once. */ starts?: boolean; 
 </script>
 
 <template>
-  <SubmitButton :problem="problem" :disabled="busy">{{ starts ? 'Start' : 'Add' }}</SubmitButton>
+  <SubmitButton :problem="problem" :disabled="busy">{{ starts ? t('Start') : t('Add') }}</SubmitButton>
 </template>

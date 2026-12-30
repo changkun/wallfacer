@@ -2,13 +2,14 @@
 // What each activity on the task has used, the most expensive one first.
 import { computed } from 'vue';
 import type { Task } from '../../api/types';
+import { t } from '../../i18n';
 import { cost, count, tokens } from '../../lib/format';
 import { ACTIVITY, labelOf } from '../../lib/labels';
 import { inputTokens } from '../notes';
 
 const props = defineProps<{ task: Task }>();
 const usage = computed(() => Object.entries(props.task.usage_breakdown ?? {}).map(([activity, u]) => ({
-  name: labelOf(ACTIVITY, activity, 'Other agent'), cost: u.cost_usd, output: u.output_tokens, cached: u.cache_read_input_tokens, input: inputTokens(u),
+  name: labelOf(ACTIVITY, activity, t('Other agent')), cost: u.cost_usd, output: u.output_tokens, cached: u.cache_read_input_tokens, input: inputTokens(u),
 })).sort((a, b) => b.cost - a.cost));
 </script>
 

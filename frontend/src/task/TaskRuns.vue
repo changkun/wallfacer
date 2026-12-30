@@ -4,7 +4,8 @@
 import { computed, ref } from 'vue';
 import { RouterLink } from 'vue-router';
 import type { Task } from '../api/types';
-import { ago, cost, dateTime, instant, plural } from '../lib/format';
+import { t } from '../i18n';
+import { ago, cost, dateTime, instant } from '../lib/format';
 import { TASK_STATUS } from '../lib/labels';
 import { taskLink } from '../lib/links';
 import { useNow } from '../lib/useNow';
@@ -20,7 +21,7 @@ const props = withDefaults(defineProps<{
   first?: number;
   /** The one that is on the drawing. Without it, a press opens the task. */
   shown?: string;
-}>(), { title: 'Runs', first: 8, shown: undefined });
+}>(), { title: t('Runs'), first: 8, shown: undefined });
 const emit = defineEmits<{ show: [task: string] }>();
 
 const tasks = useTaskStore();
@@ -34,21 +35,21 @@ const facts = (t: Task) => [ago(t.updated_at, now.value), t.usage.cost_usd && co
 <template>
   <section class="group runs" :aria-label="title">
     <header class="group-head"><h2>{{ title }}</h2></header>
-    <p v-if="!all.length" class="runs__none">{{ tasks.loaded ? 'No runs yet' : '' }}</p>
+    <p v-if="!all.length" class="runs__none">{{ tasks.loaded ? t('No runs yet') : '' }}</p>
     <ul v-else class="rows">
-      <li v-for="t in listed" :key="t.id" :class="{ on: t.id === shown }">
+      <li v-for="run in listed" :key="run.id" :class="{ on: run.id === shown }">
         <component
-          :is="shown === undefined ? RouterLink : 'button'" v-bind="shown === undefined ? { to: taskLink(t.id) } : { type: 'button', 'aria-pressed': t.id === shown }"
-          class="runs__run" @click="shown !== undefined && emit('show', t.id)"
+          :is="shown === undefined ? RouterLink : 'button'" v-bind="shown === undefined ? { to: taskLink(run.id) } : { type: 'button', 'aria-pressed': run.id === shown }"
+          class="runs__run" @click="shown !== undefined && emit('show', run.id)"
         >
-          <StateGlyph :glyph="TASK_STATUS[t.status].glyph" :label="TASK_STATUS[t.status].label" :size="14" />
-          <span class="runs__name">{{ taskName(t) }}</span>
-          <span class="runs__facts" :title="dateTime(t.updated_at, now)">{{ facts(t) }}</span>
+          <StateGlyph :glyph="TASK_STATUS[run.status].glyph" :label="TASK_STATUS[run.status].label" :size="14" />
+          <span class="runs__name">{{ taskName(run) }}</span>
+          <span class="runs__facts" :title="dateTime(run.updated_at, now)">{{ facts(run) }}</span>
         </component>
-        <RouterLink v-if="shown !== undefined" class="icon-btn sm" :to="taskLink(t.id)" :aria-label="`Open “${taskName(t)}”`" title="Open task"><AppIcon name="forward" :size="13" /></RouterLink>
+        <RouterLink v-if="shown !== undefined" class="icon-btn sm" :to="taskLink(run.id)" :aria-label="t('Open “{0}”', taskName(run))" title="Open task"><AppIcon name="forward" :size="13" /></RouterLink>
       </li>
     </ul>
-    <button v-if="listed.length < all.length" type="button" class="btn quiet" :aria-label="`All ${plural(all.length, 'run')}`" @click="every = true">All</button>
+    <button v-if="listed.length < all.length" type="button" class="btn quiet" :aria-label="tn(all.length, 'All {0} run', 'All {0} runs')" @click="every = true">All</button>
   </section>
 </template>
 

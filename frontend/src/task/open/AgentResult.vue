@@ -29,7 +29,7 @@ watch([isCut, () => size.height], () => {
 <template>
   <div>
     <div ref="box" :class="{ 'result--cut': isCut }"><div ref="content"><AgentText :text="text" /></div></div>
-    <button v-if="isLong" type="button" class="btn quiet at-edge" :aria-expanded="all" @click="all = !all">{{ all ? 'Less' : 'More' }} <AppIcon :name="all ? 'chevron-up' : 'chevron-down'" :size="12" /></button>
+    <button v-if="isLong" type="button" class="btn quiet at-edge" :aria-expanded="all" @click="all = !all">{{ all ? t('Less') : t('More') }} <AppIcon :name="all ? 'chevron-up' : 'chevron-down'" :size="12" /></button>
   </div>
 </template>
 

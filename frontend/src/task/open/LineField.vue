@@ -17,10 +17,10 @@ watch(() => props.focus, (now) => { goesOn.value = !!now; }, { immediate: true }
 
 <template>
   <button v-if="phone && !goesOn" type="button" class="line-draft" title="Continue writing" @click="goesOn = true">
-    <span>{{ draft.text.trim() || 'Empty comment' }}</span> Not sent
+    <span>{{ draft.text.trim() || t('Empty comment') }}</span> Not sent
   </button>
   <CommentForm
-    v-else :model-value="draft.text" :label="`Comment on line ${draft.line}`" placeholder="What should be different here?" verb="Comment" undo="Cancel" :focus="focus || phone"
+    v-else :model-value="draft.text" :label="t('Comment on line {0}', draft.line)" placeholder="What should be different here?" verb="Comment" undo="Cancel" :focus="focus || phone"
     :send="(text) => replies.post(task, { ...draft, text })" @update:model-value="replies.comment(task, { ...draft, text: $event })" @undo="replies.remove(task, draft.at)"
   />
 </template>

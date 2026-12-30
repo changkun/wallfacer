@@ -3,6 +3,7 @@
 import { computed, markRaw } from 'vue';
 import { withAuthToken } from '../../api/client';
 import type { Requirement, TaskRecord } from '../../api/types';
+import { t } from '../../i18n';
 import { EVIDENCE } from '../../lib/labels';
 import { plainText } from '../../lib/plainText';
 import { call } from '../../stores/call';
@@ -43,10 +44,10 @@ export function useRequirementChecks(task: () => TaskRecord): CheckSource {
 
   return {
     checks: computed(() => (task().evidence?.nothing && !isWorking(task())
-      ? [{ key: 'nothing', name: 'Changes', standing: unchecked(), word: EVIDENCE.none, fix: 'The changes were not checked.' }]
+      ? [{ key: 'nothing', name: t('Changes'), standing: unchecked(), word: EVIDENCE.none, fix: 'The changes were not checked.' }]
       : (evidence.data.value ?? []).map(checkOf))),
     of: evidence,
-    failed: 'The requirements could not be loaded.',
+    failed: t('The requirements could not be loaded.'),
     room: () => {
       const { shown: proven = 0, not_checked: open = 0 } = task().evidence ?? {};
       return isJudged() ? { open, rest: proven } : { open: 0, rest: proven + open };

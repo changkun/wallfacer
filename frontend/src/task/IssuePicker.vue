@@ -6,6 +6,7 @@
 import { computed, ref } from 'vue';
 import { RouterLink } from 'vue-router';
 import type { IssueList, TaskAbout } from '../api/types.gen';
+import { t } from '../i18n';
 import { TRACKER } from '../lib/labels';
 import { call } from '../stores/call';
 import { useOpenWorkspaceStore } from '../stores/openWorkspace';
@@ -47,7 +48,7 @@ const taking = useAction(async (which: string) => {
   prompt.value = [written, issue.prompt].filter(Boolean).join('\n\n');
   about.value = { ...issue.about, closes: isClosable(issue.about, places.value) };
   open.value = false;
-}, { failed: 'The issue could not be loaded.', inline: true });
+}, { failed: t('The issue could not be loaded.'), inline: true });
 
 /** The address of an issue, when that is all that is written. */
 const pasted = computed(() => addressIn(prompt.value, places.value));
@@ -56,7 +57,7 @@ const pasted = computed(() => addressIn(prompt.value, places.value));
 <template>
   <div v-if="open || pasted" ref="anchor" class="option">
     <span class="option__name" aria-hidden="true">Issue</span>
-    <button v-if="pasted" type="button" class="btn quiet at-edge" aria-label="Import issue" :disabled="taking.busy()" @click="taking.run(pasted)">{{ taking.busy() ? 'Loading…' : 'Import' }}</button>
+    <button v-if="pasted" type="button" class="btn quiet at-edge" aria-label="Import issue" :disabled="taking.busy()" @click="taking.run(pasted)">{{ taking.busy() ? t('Loading…') : t('Import') }}</button>
     <span v-else class="option__value issue-picker__none">None</span>
   </div>
   <p v-if="taking.error.value && !open" class="sheet-error" role="alert">{{ taking.error.value }}</p>
@@ -74,7 +75,7 @@ const pasted = computed(() => addressIn(prompt.value, places.value));
     <p v-else-if="taking.error.value" class="issue-picker__error issue-list__none" role="alert">{{ taking.error.value }}</p>
     <LoadState :of="issues" failed="The issues could not be loaded.">
       <template #default>
-        <p v-if="!found.length && connected" class="issue-list__none">{{ words ? 'No matching issues.' : 'No open issues.' }}</p>
+        <p v-if="!found.length && connected" class="issue-list__none">{{ words ? t('No matching issues.') : t('No open issues.') }}</p>
         <p v-for="unread in list?.unread" :key="unread.tracker + unread.code" class="issue-list__none">{{ missing(unread) }}</p>
         <!-- Whoever has found theirs does not need the other tracker. -->
         <template v-if="!found.length">

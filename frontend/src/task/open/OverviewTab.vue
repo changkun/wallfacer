@@ -5,6 +5,7 @@
 // during it, and then its result.
 import { computed, watch } from 'vue';
 import type { TaskEvent, TaskRecord } from '../../api/types';
+import { t } from '../../i18n';
 import { heldFolders } from '../../landing/line';
 import LineQuestion from '../../landing/LineQuestion.vue';
 import { FAILURE, labelOf } from '../../lib/labels';
@@ -48,7 +49,7 @@ const isRunning = computed(() => props.task.status === 'in_progress');
 const parts = computed(() => tasks.partsOf(props.task.id));
 const partsAreOpen = computed(() => (props.task.parts?.done ?? 0) < (props.task.parts?.all ?? 0));
 const failure = computed(() => (props.task.status === 'failed'
-  ? { title: labelOf(FAILURE, props.task.failure_category, FAILURE.unknown) || 'Failed', text: problemOf(props.events) } : null));
+  ? { title: labelOf(FAILURE, props.task.failure_category, FAILURE.unknown) || t('Failed'), text: problemOf(props.events) } : null));
 // The answer of a test belongs to the checks, and one that is the error is shown above.
 const result = computed(() => {
   if (isAhead.value || isRunning.value) return null;

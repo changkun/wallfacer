@@ -1,6 +1,7 @@
 // What most tasks and events do not need: a field is there once it has a value or was asked for,
 // and leaves when it is closed without one.
 import { computed, reactive } from 'vue';
+import { t } from '../i18n';
 import type { IconName } from '../ui/icons';
 
 export interface Options<Id extends string> {
@@ -20,11 +21,11 @@ export function optionsOf<Id extends string>(all: Record<Id, { label: string; ic
 }
 
 const OF_TASK = {
-  tags: { label: 'Tags', icon: 'tag' },
-  blockers: { label: 'Blocked by', icon: 'lock' },
-  criteria: { label: 'Requirements', icon: 'list' },
-  budget: { label: 'Budget', icon: 'speed' },
-  workflow: { label: 'Workflow', icon: 'graph' },
+  tags: { label: t('Tags'), icon: 'tag' },
+  blockers: { label: t('Blocked by'), icon: 'lock' },
+  criteria: { label: t('Requirements'), icon: 'list' },
+  budget: { label: t('Budget'), icon: 'speed' },
+  workflow: { label: t('Workflow'), icon: 'graph' },
 } as const satisfies Record<string, { label: string; icon: IconName }>;
 
 export const useOptions = (has: () => Partial<Record<keyof typeof OF_TASK, boolean>>) => optionsOf(OF_TASK, has);

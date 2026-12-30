@@ -1,6 +1,7 @@
 // What reviewers have against the work, one line for each. What several of them name with the
 // same words is one problem.
 import type { WorkVerdict } from '../../api/types.gen';
+import { t } from '../../i18n';
 import { REVIEW_FAULT_STATE } from '../../lib/labels';
 import { basename } from '../../lib/paths';
 import { plainText } from '../../lib/plainText';
@@ -19,13 +20,13 @@ export function problemsOf(verdict: WorkVerdict): Problem[] {
       else if (!known.models.includes(model)) known.models.push(model);
     };
     for (const r of requirements.filter((one) => !one.met)) {
-      add({ key: `requirement ${r.says}`, name: plainText(r.says), note: plainText(r.why), word: 'Not met', fix: `“${r.says}” is not met.${r.why ? ` ${r.why}` : ''}` });
+      add({ key: `requirement ${r.says}`, name: plainText(r.says), note: plainText(r.why), word: t('Not met'), fix: `“${r.says}” is not met.${r.why ? ` ${r.why}` : ''}` });
     }
     for (const f of faults) {
       const place = f.file && [f.file, f.line].filter(Boolean).join(':');
       const key = `fault ${place} ${f.says}`;
       add({
-        key, name: plainText(f.says), note: f.answer && `Agent: ${plainText(f.answer)}`, word: f.state ? REVIEW_FAULT_STATE[f.state] : '',
+        key, name: plainText(f.says), note: f.answer && t('Agent: {0}', plainText(f.answer)), word: f.state ? REVIEW_FAULT_STATE[f.state] : '',
         where: place ? { text: basename(place), title: place } : undefined, fix: place ? `\`${place}\`: ${f.says}` : f.says,
         withdrawn: f.state === 'withdrawn',
       });
