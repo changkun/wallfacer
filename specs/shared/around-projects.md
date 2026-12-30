@@ -84,7 +84,8 @@ work lands by push, pull request or queue; whether there are releases at all; th
 ## The sidebar
 
 ```text
-tally ⌄                  the workspace, its branch and Sync
+tally ⌄              ←   the workspace, the way back, its branch and Sync
+New chat                 it belongs to no project
 Search
 
 Inbox            3
@@ -99,6 +100,9 @@ Projects         +
 All projects
   Board
   Shipping
+
+Chats                    the newest that belong to no project
+  Names of the commands
 
 Running                  only while an agent works
   Export the week

@@ -12,7 +12,7 @@ affects:
   - frontend/src/styles/topbar.css
 effort: large
 created: 2026-09-05
-updated: 2026-12-29
+updated: 2026-12-30
 author: changkun
 dispatched_task_id: null
 ---
@@ -26,7 +26,7 @@ panels docked beside it, and the dialogs that every page can open.
 
 ```mermaid
 flowchart LR
-  L[AppLayout] --> R["AppRail<br/>workspace, branches, search,<br/>pages, projects, account"]
+  L[AppLayout] --> R["AppRail<br/>workspace, way back, branches,<br/>new chat, search, pages,<br/>projects, chats, account"]
   L --> B["on a phone instead:<br/>BottomBar and MoreSheet"]
   L --> M["page card"]
   M --> T["Topbar<br/>name of the page, what is open in it,<br/>its tools, chat, terminal"]
@@ -39,14 +39,14 @@ flowchart LR
 Its width is `--rail-w`, folded `--rail-w-fold`; whether it is folded is
 remembered. It lies on the ground of the window, and the page beside it is a sheet with round corners and a
 hairline, except on a phone. Everything in it is a row of one height without
-a frame, with one line for the marks and one for the words: the workspace, the search, the pages,
-the projects and the menu at the foot. The branch is lower and paler, because it belongs to the
+a frame, with one line for the marks and one for the words: the workspace, a new chat, the search, the pages,
+the projects, the chats and the menu at the foot. The branch is lower and paler, because it belongs to the
 workspace above it. The row of the open page has a fill, also when the rail is folded, and is the
 only one of them in medium weight.
 From top to bottom:
 
 - **The workspace** (`WorkspaceMenu.vue`) with the state of the connection, and
-  beside it the button that folds the rail. The menu (`WorkspaceList.vue`) shows the workspaces, the one opened last first, and
+  beside it the way back (below) and the button that folds the rail. A long name ends with an ellipsis before them. The menu (`WorkspaceList.vue`) shows the workspaces, the one opened last first, and
   what goes on in them, opens one, and leads to its settings. Its field finds one
   by name or path and takes the path of another folder; "Open a folder…" opens
   the folder window of the system. A folder that has no workspace gets one.
@@ -54,17 +54,24 @@ From top to bottom:
   repository. The branch opens a menu to switch or create one. At the right
   of its line stands one button, `SyncButton.vue`, with the commits to get and to send; while a
   task resolves a conflict of the branch, it leads there. Rebase stands below.
-- **Search**.
+- **New chat** and **Search**. New chat opens an empty chat that belongs to no project, on the page of the first one,
+  with the cursor in its field, and has the key `newChat` of `ui/shortcuts.ts` on every page (`shell/newChat.ts`). The chat is
+  made with its first message, so pressing again only puts the cursor back. On a phone the keyboard waits for a tap on the field.
 - **What is about the workspace**: Inbox, Schedule, Library. Inbox has the number of what waits for the
   person, in gold (below). Library is Notes, Files and Whiteboard, and leads to the one of them that was
   used last (`shell/library.ts`).
-- **Projects**, each a way to its page (`projects/ProjectRow.vue`), with a tile in a color that follows from
+- **Projects**, each a way to its page (`projects/ProjectRow.vue`, on `ui/NavRow.vue`), with a tile in a color that follows from
   its ID (`ProjectTile.vue`). At its end is how much in it waits for the person, or a moving mark while a
   task or a chat of it is at work. That gives way to the menu of the row, Edit and Close, while it is pointed
   at or has the focus. **+** makes a project; once one is closed it is a menu, with **Closed** as the other entry.
   The first project comes last, because it holds what is in no other.
 - **All projects**: Board, Shipping. They have no number, because their work is counted at its project and
   at Inbox already. A dot at Board says that tasks have come up.
+- **Chats** (`chat/ChatRows.vue`): the chats of no project, the newest first, without those in the archive and those of
+  a task. Eight at most; with more, **All chats** leads to the list of them on the page of the first project. The names begin on
+  the line of the marks. At the end of a row is what the list of chats shows there: the agent answers, an answer was not seen, a task waits.
+  It gives way to the menu of that list (`chat/chatActions.ts`). The row of the open chat is marked, and its project is not.
+  Without such a chat the group is not there.
 - **The menu at the foot** (`AccountMenu.vue`): Settings, Analytics with
   what was spent lately, Docs, the shortcuts, the theme, and the account with its organizations where the server has a sign-in. It is there
   without one, too. It is marked while one of its pages is on screen.
@@ -83,6 +90,15 @@ rail and nothing in it. The heading of a group keeps its height and is a short l
 button that folds the rail takes the place of the branch. A number lies over the corner of its mark, outside
 of the letter. Where the branches need another height than what there is to do with them, all below them goes
 to its place in one movement (`useSlide`).
+
+The chats have no marks, so they are not in the folded rail. When it was scrolled down to them, the room they leave
+stays below the last row (`shell/heldScroll.ts`), so that what was on screen does not move.
+
+**The way back** is an arrow to the view before, for whoever was brought to a page by a notice or a link
+(`ui/earlier.ts`). It does what Back of the browser does, so a pane that keeps where it was read (`ui/keptScroll.ts`) is there again.
+It is grey while this tab has no earlier view. The folded rail and a phone have no room for it:
+there it stands at the left of the bar of the page, and only when there is an earlier view. A page with a way back of its own
+there keeps that one, so there are never two. It has no key, because that of the browser differs by system.
 
 `nav.ts` lists the pages, and is the one source for the rail, the menu, the
 name in the bar, the title of the browser tab and the search.
@@ -112,7 +128,8 @@ there once.
 **More is a sheet that comes from there** (`MoreSheet.vue`), under the thumb that opened it. It
 has what the bar has not, and nothing twice. The workspace is its title, a button that opens the
 menu of workspaces, and below are its branches, the
-other pages (Library, Shipping, Settings, Docs), a newer version, the account where the server has a sign-in, and at its foot the search. The
+other pages (Library, Shipping, Settings, Docs), a newer version, the account where the server has a sign-in, and at its foot the search and **New chat**. The chats
+of no project are on the page of the first one, because the sheet does not scroll to a list. The
 pages are entries like those of the bar (`PageTile.vue`), each with one press, also Settings and
 Docs, which the rail has in a menu. While the page shows one thing and the bar is away, the
 button at the top opens it, and it has the pages of the bar as well. It closes with a change of
@@ -175,6 +192,7 @@ what scrolls. From left to right:
 
 | Place | What is there |
 |---|---|
+| Way back | An arrow: that of the one thing on a phone, or the one to the view before where the rail does not have it |
 | Name | The page, as `nav.ts` calls it, or the tabs of the Library. Not the workspace, which the rail names. The page of a project names itself. |
 | `beside` | What is open in the page: a drawing, the files, the tabs, the project |
 | `tools` | What can be done with the page or with what is open |
