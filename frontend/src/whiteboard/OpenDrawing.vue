@@ -103,7 +103,7 @@ async function remove() {
   if (sure) void deleting.run();
 }
 async function clear() {
-  if (await dialog.confirm({ title: t('Clear drawing?'), message: t('Everything on “{0}” will be removed.', props.drawing.name), confirmLabel: t('Clear'), danger: true })) canvas.value?.clear();
+  if (await dialog.confirm({ title: t('Clear drawing?'), message: t('Everything on “{0}” will be removed.', props.drawing.name), confirmLabel: t('Clear', { as: 'drawing' }), danger: true })) canvas.value?.clear();
 }
 
 const choosesGround = ref(false);

@@ -34,8 +34,8 @@ export const notes = {
   'Note shared with the team.': '已和团队共享笔记。',
   'The note is still shared.': '未能停止共享，笔记仍在共享。',
   'Note no longer shared.': '已停止共享笔记。',
-  'Its text, transcript and recording will be permanently deleted. Its tasks and specs are kept.': '它的正文、逐字稿和录音会永久删除，它的任务和设计文档会保留。',
-  'Its text, transcript and recording will be permanently deleted, also for the team. Its tasks and specs are kept.': '它的正文、逐字稿和录音会永久删除，团队也无法再看到。它的任务和设计文档会保留。',
+  'Its text, transcript and recording will be permanently deleted. Its tasks and specs are kept.': '它的正文、逐字稿和录音将永久删除，它的任务和设计文档会保留。',
+  'Its text, transcript and recording will be permanently deleted, also for the team. Its tasks and specs are kept.': '它的正文、逐字稿和录音将永久删除，团队也无法再看到。它的任务和设计文档会保留。',
   'The note was not deleted.': '未能删除笔记。',
   'Note deleted.': '已删除笔记。',
 
@@ -46,7 +46,7 @@ export const notes = {
   'The brief was not written.': '未能撰写简报。',
   'The brief was not written. {0}': '未能撰写简报。{0}',
   'Written {0}{1}.': '写于 {0}{1}。',
-  ', from {0}': '，依据{0}',
+  ', from {0}': '，依据：{0}',
   '{0}{1} of {2}': '{0}{1}（{2}）',
 
   // What there is to do
@@ -101,7 +101,7 @@ export const notes = {
   'The audio is kept.': '录音会保留。',
   'deleted on {0}': '将于 {0} 删除',
   'Delete recording?': '删除录音？',
-  'It will be permanently deleted. The transcript is kept.': '录音会永久删除，逐字稿会保留。',
+  'It will be permanently deleted. The transcript is kept.': '录音将永久删除，逐字稿会保留。',
   'The recording was not deleted.': '未能删除录音。',
   Summarize: '总结',
   'Write|brief': '撰写',

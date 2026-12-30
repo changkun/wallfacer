@@ -66,7 +66,7 @@ const actions = computed<MenuItem<Pick>[]>(() => [
   { id: 'picture', label: t('Save picture'), icon: 'image', disabled: props.empty },
   { id: 'download', label: t('Download'), icon: 'download', disabled: props.empty, hint: t('Excalidraw file') },
   { id: 'file', label: t('Import…'), icon: 'file' },
-  { id: 'clear', label: t('Clear'), icon: 'close', disabled: props.empty, separated: true },
+  { id: 'clear', label: t('Clear', { as: 'drawing' }), icon: 'close', disabled: props.empty, separated: true },
   { id: 'delete', label: t('Delete'), icon: 'trash', danger: true },
 ]);
 function pick(what: Pick) {
@@ -98,7 +98,7 @@ function onFile() {
     <template v-if="!barIsTight">
       <button v-for="r in REQUESTS" :key="r.id" type="button" class="btn ghost" :title="r.tooltip" :disabled="!state || empty" @click="emit('ask', r.id, false)"><AppIcon :name="r.icon" :size="14" /> {{ r.label }}</button>
     </template>
-    <button v-if="editing !== undefined" type="button" class="btn quiet" :disabled="!state" @click="emit('edit', !editing)">{{ editing ? t('Done') : t('Edit') }}</button>
+    <button v-if="editing !== undefined" type="button" class="btn quiet" :disabled="!state" @click="emit('edit', !editing)">{{ editing ? t('Done', { as: 'drawing' }) : t('Edit') }}</button>
     <BarMenu :items="actions" :label="t('More for “{0}”', drawing.name)" :disabled="!state" @select="pick" />
     <input ref="file" type="file" accept=".excalidraw,application/json" hidden @change="onFile">
   </InBar>

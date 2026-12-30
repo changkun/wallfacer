@@ -75,7 +75,7 @@ export const plan = {
   '“{0}”: {1}': '“{0}”：{1}',
   'Undispatch “{0}”?': '撤回“{0}”的派发？',
   'This cancels its task and stops the agent.': '它的任务会取消，agent 会停止。',
-  'This removes the link to its task.': '它和任务的关联会移除。',
+  'This removes the link to its task.': '它和任务的关联将移除。',
   'Keep task': '保留任务',
 
   // What else is done with a spec

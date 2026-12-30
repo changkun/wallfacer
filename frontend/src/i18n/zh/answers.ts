@@ -586,7 +586,7 @@ export const answers = {
   // The commands of a chat
   'Explain project': '介绍项目',
   'Explain how the project works': '说明项目如何运作',
-  'Find bug': '找缺陷',
+  'Find bug': '查找缺陷',
   'Find a bug and prove it': '找出一个缺陷并证明它',
   'Suggest what to do next': '建议接下来做什么',
   'Review uncommitted changes': '评审未提交的更改',

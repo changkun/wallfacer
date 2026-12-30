@@ -32,8 +32,8 @@ export const projects = {
   'What has landed could not be loaded.': '无法加载已合并的更改。',
   Live: '已上线',
   '{1} of {0} parts': '{1} / {0} 个部分',
-  'After {0}': '在“{0}”之后',
-  'After {0} tasks': '在 {0} 个任务之后',
+  'After {0}': '等待 {0}',
+  'After {0} tasks': '等待 {0} 个任务',
 
   // Its plan and its notes
   'Plan actions': '规划操作',

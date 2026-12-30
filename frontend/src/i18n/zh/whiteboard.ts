@@ -14,7 +14,7 @@ export const whiteboard = {
   'The drawing was not deleted.': '未能删除白板。',
   'Delete drawing?': '删除白板？',
   'Clear drawing?': '清空白板？',
-  'Everything on “{0}” will be removed.': '“{0}”上的所有内容会移除。',
+  'Everything on “{0}” will be removed.': '“{0}”上的所有内容将移除。',
   'Its file is damaged.': '它的文件已损坏。',
   'The file was not opened.': '未能打开文件。',
   '“{0}” is not an Excalidraw file.': '“{0}”不是 Excalidraw 文件。',
@@ -151,4 +151,6 @@ export const whiteboard = {
   'box tile': 'card box tile 方块',
   'image photo': 'picture image photo 图像 照片',
   'On|switch': '开',
+  'Clear|drawing': '清空',
+  'Done|drawing': '完成',
 };
