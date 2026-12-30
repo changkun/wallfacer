@@ -2,6 +2,7 @@
 // The logo of a company or its product, in its own colors. Its name is spoken and is its
 // tooltip; where the name stands beside it, "plain" makes it decoration.
 import { computed, useId } from 'vue';
+import { t } from '../i18n';
 import { LOGOS, OWN_ID, type LogoName } from './logos';
 
 const props = withDefaults(defineProps<{
@@ -14,7 +15,7 @@ const props = withDefaults(defineProps<{
 
 const own = useId();
 const logo = computed(() => LOGOS[props.name]);
-const says = computed(() => (props.plain ? '' : props.label || logo.value.label));
+const says = computed(() => (props.plain ? '' : props.label || logo.value.label || t('Other providers')));
 const art = computed(() => (says.value ? `<title>${says.value.replace(/[&<]/g, (c) => (c === '&' ? '&amp;' : '&lt;'))}</title>` : '') + logo.value.art.replaceAll(OWN_ID, `${own}-`));
 </script>
 

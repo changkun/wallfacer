@@ -26,6 +26,7 @@ it.each(drawn)('the logo %s looks as large as the others and stands in the middl
 it('is named by what it stands for, and silent beside a name', async () => {
   const mark = async (props: { name: LogoName; label?: string; plain?: boolean }) => (await show(LogoMark, { pinia: stores(), props })).host.querySelector('svg')!;
   expect((await mark({ name: 'github' })).getAttribute('aria-label')).toBe('GitHub');
+  expect((await mark({ name: 'several' })).getAttribute('aria-label')).toBe('Other providers');
   const model = await mark({ name: 'claude', label: 'Opus <5> & more' });
   expect([model.getAttribute('aria-label'), model.querySelector('title')!.textContent]).toEqual(['Opus <5> & more', 'Opus <5> & more']);
   const plain = await mark({ name: 'claude', plain: true });

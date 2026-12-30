@@ -1,7 +1,7 @@
 import { afterAll, beforeAll, describe, expect, test } from 'bun:test';
 import { mkdtemp, readdir, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
-import { join, resolve } from 'node:path';
+import { dirname, join, resolve } from 'node:path';
 import { build } from '../build.ts';
 import { deadLinks } from '../src/links.ts';
 import { render } from '../src/markdown.ts';
@@ -105,6 +105,24 @@ describe('the built site', () => {
       expect(ids(chinese.replace(/ id="v[\d.]+"/g, ''))).toEqual(ids(english.replace(/ id="v[\d.]+"/g, '')));
     }
   });
+});
+
+test('takes nothing from the console that needs its packages', async () => {
+  const read = new Set<string>();
+  const packages: string[] = [];
+  const follow = async (file: string) => {
+    if (read.has(file)) return;
+    read.add(file);
+    for (const { path } of new Bun.Transpiler({ loader: 'ts' }).scanImports(await Bun.file(file).text())) {
+      const to = path.startsWith('.') ? Bun.resolveSync(path, dirname(file)) : path;
+      if (to.endsWith('.ts')) await follow(to);
+      else if (!path.startsWith('.') && file.includes('/frontend/')) packages.push(`${path} in ${file}`);
+    }
+  };
+  await follow(join(repo, 'site/build.ts'));
+  await follow(join(repo, 'site/test/languages.test.ts'));
+  expect([...read].some((file) => file.endsWith('ui/logos.ts'))).toBe(true);
+  expect(packages).toEqual([]);
 });
 
 describe('both languages', () => {
