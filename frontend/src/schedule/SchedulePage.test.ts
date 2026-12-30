@@ -1,4 +1,4 @@
-import { beforeEach, expect, test, vi } from 'vitest';
+import { beforeEach, expect, onTestFinished, test, vi } from 'vitest';
 import { h } from 'vue';
 import { alerts, control, FakeStream, field, fill, press, Refusal, serve, settle, show, stores, textIn, windowIs, wordsOf, type Answers } from '../../tests/page';
 import { aTask } from '../../tests/task';
@@ -185,6 +185,55 @@ test('what happens at an event is switched on one by one, and its task is saved 
   expect(() => field('Task')).toThrow();
 });
 
+test('what is set at an event ends with its task, and the field for that is the last thing in the card', async () => {
+  const people = [{ name: 'Mara', email: 'mara@example.com' }];
+  await open([anEvent({ calendar: 'work', text: 'Bring the numbers.', link: 'https://calendar.google.com/1', people })]);
+  await press(/Review/);
+  await press('Start task');
+  expect([...details().querySelectorAll('[role="switch"], [role="combobox"]')].map((el) => el.getAttribute('aria-label'))).toEqual(['Write brief', 'Create note', 'Write summary', 'Reminder', 'Start task']);
+  const after = (el: Element) => [...details().querySelectorAll('*')].filter((other) => el.compareDocumentPosition(other) === Node.DOCUMENT_POSITION_FOLLOWING);
+  const box = field('Task').closest('.md-field')!;
+  expect(after(box)).toEqual([]);
+  expect(box.contains(control('Save'))).toBe(true);
+});
+
+test('the row for the task of a new event is the last one', async () => {
+  await open([]);
+  await press('New event');
+  await press('Insert');
+  await press('Description');
+  await fill(field('Description'), 'Bring the numbers.');
+  await press('Automation');
+  await press('Start task');
+  expect([...document.querySelectorAll('.option__name')].map((name) => name.textContent).slice(-2)).toEqual(['Description', 'Task']);
+});
+
+test('a card that grows stays in its place, and opens where there is room for that', async () => {
+  let grown = () => {};
+  vi.stubGlobal('ResizeObserver', class {
+    constructor(private on: () => void) {}
+    observe(el: Element) { if (el.matches('.event-window')) grown = this.on; }
+    disconnect() {}
+  });
+  vi.stubGlobal('innerHeight', 800);
+  let height = 300;
+  const measured = vi.spyOn(HTMLElement.prototype, 'scrollHeight', 'get').mockImplementation(() => height);
+  onTestFinished(() => measured.mockRestore());
+  await open([anEvent()]);
+  const places = { '.agenda-row__what': { left: 100, top: 700, width: 500, height: 40 }, '.event-window': { left: 604, top: 0, width: 320, height } };
+  lies(places);
+  await press(/Review/);
+  const top = parseInt(panel().top);
+  const room = 800 - 8 - height - top;
+  // The field for a task, with the room above it.
+  expect(room).toBeGreaterThan(125);
+  const growsTo = async (now: number) => { height = now; grown(); await settle(); return parseInt(panel().top); };
+  expect(await growsTo(300 + room)).toBe(top);
+  // It goes up only by what would leave the screen.
+  expect(await growsTo(300 + room + 10)).toBe(top - 10);
+  expect(await growsTo(790)).toBe(8);
+});
+
 test('an event names its calendar only when there is another one', async () => {
   const only = { calendars: CALENDARS.slice(0, 1), events: [anEvent({ place: 'Room 4' })], problems: [] } satisfies Schedule;
   await open([], { 'GET /api/schedule': only });
@@ -260,7 +309,7 @@ test('many people and a long text are folded, so nothing scrolls inside of the w
   expect(wordsOf(part('Description'))).toMatch(/The last words\. ?Less$/);
 });
 
-test('an event is a sheet at the foot of a phone, with the ways into it before what is done at it and one place to scroll', async () => {
+test('an event is a sheet at the foot of a phone, with the ways into it first, what is done at it last, and one place to scroll', async () => {
   windowIs(390);
   const call = 'https://meet.example/x';
   await open([anEvent({ call, place: call, people: [{ name: 'Ada' }] })]);
@@ -268,7 +317,7 @@ test('an event is a sheet at the foot of a phone, with the ways into it before w
   const sheet = document.querySelector<HTMLElement>('[role="dialog"]')!;
   expect(sheet.querySelector('h2')!.textContent).toBe('Review');
   expect(sheet.contains(details())).toBe(true);
-  expect(wordsOf(details())).toMatch(/^Tomorrow, .+ [AP]M ?Wallfacer ?Join ?Note ?Automation ?Write brief ?Before ?Create note ?At start ?Start task ?At start ?Write summary ?After ?Reminder/);
+  expect(wordsOf(details())).toMatch(/^Tomorrow, .+ [AP]M ?Wallfacer ?Join ?Note ?People ?.*Ada ?Automation ?Write brief ?Before ?Create note ?At start ?Write summary ?After ?Reminder/);
   // The address of its call is not its place as well.
   expect(details().textContent).not.toContain(call);
   await press('Close');
@@ -471,7 +520,7 @@ test('what happens at a new event is chosen with it', async () => {
   await press('Start task');
   expect((control('Add') as HTMLButtonElement).disabled).toBe(true);
   await fill(field('Task'), 'Collect the open questions.');
-  expect(control('Automation: Brief, Task, Summary')).toBeTruthy();
+  expect(control('Automation: Brief, Summary, Task')).toBeTruthy();
   await press('Add');
   expect(server.sent('PUT /api/schedule/plan')).toEqual([
     { calendar: 'own', uid: 'new', workspace: 'one', all_day: false, remind: 10, prepare: true, write_up: true, task: 'Collect the open questions.' },

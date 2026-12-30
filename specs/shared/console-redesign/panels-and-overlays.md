@@ -53,6 +53,8 @@ not fit scrolls inside it.
   How it finds things is part of the [shell](shell.md).
 - **Menus and lists** (`AppMenu.vue` for commands, `AppSelect.vue` for a value):
   `ui/place.ts` puts them beside their button and keeps them inside the window.
+  A panel at the side of what was pressed, such as an open event, grows downwards: it opens where
+  there is room for that (`room`), and moves up only when it would leave the window.
 - **Panels at a control** (`AppPanel.vue`) hold a few fields or switches that belong to
   it. `ValuePanel.vue` is one with its control, for a line of values under a text; a
   value that is chosen from a list stands in the same line as an `AppSelect` that is

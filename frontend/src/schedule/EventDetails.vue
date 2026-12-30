@@ -1,6 +1,7 @@
 <script setup lang="ts">
-// What is in an open event: where it is, the way into its call and to its note, what is done
-// before, during and after it, and then who comes and what is written there.
+// What is in an open event: where it is, the way into its call and to its note, who comes and what
+// is written there, and at its foot what is done before, during and after it, which ends with a
+// field to write in.
 import { computed, ref } from 'vue';
 import { RouterLink, useRouter } from 'vue-router';
 import type { Calendar, PlannedEvent } from '../api/types';
@@ -63,7 +64,6 @@ const noting = useAction(async () => router.push(noteLink((await noteOf(props.ev
       <a v-if="event.call" class="btn" :href="event.call" target="_blank" rel="noopener noreferrer"><AppIcon name="call" :size="14" /> Join</a>
       <button type="button" class="btn ghost" aria-label="Open note" :disabled="noting.busy()" @click="noting.run()"><AppIcon name="notes" :size="14" /> Note</button>
     </div>
-    <PlanField v-if="comes" :key="`${event.uid}/${event.occurrence}`" :event="event" :started="!!task" @saved="emit('changed')" />
     <section v-if="task" class="list-rows" aria-label="Task">
       <h3 class="event__label">Task</h3>
       <RouterLink class="list-row" :to="taskLink(task.id)">
@@ -87,6 +87,7 @@ const noting = useAction(async () => router.push(noteLink((await noteOf(props.ev
       <button v-if="event.text.length > SHORT" type="button" class="btn quiet at-edge event__more" @click="wholeText = !wholeText">{{ wholeText ? 'Less' : 'More' }}</button>
     </section>
     <EventElsewhere :event="event" :calendar="calendar" />
+    <PlanField v-if="comes" :key="`${event.uid}/${event.occurrence}`" :event="event" :started="!!task" @saved="emit('changed')" />
   </div>
 </template>
 

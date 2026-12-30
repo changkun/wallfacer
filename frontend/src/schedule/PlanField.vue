@@ -60,15 +60,16 @@ function setSteps(change: Steps) {
       <h3 class="plan-field__title">Automation</h3>
       <AppSegments v-if="event.occurrence" v-model="reach" label="Apply to" :options="REACH" compact />
     </div>
-    <PlanSteps :steps="plan ?? {}" :without-task="started && !(event.occurrence && reach === 'all')" :busy="saving.busy()" @change="setSteps" />
-    <div class="plan-field__row">
-      <span>Reminder</span>
-      <AppSelect :model-value="remind" :options="choices" aria-label="Reminder" small :disabled="saving.busy()" @update:model-value="setReminder" />
-    </div>
-    <p v-if="plan?.remind !== undefined && notificationsRefused" class="plan-field__note">
-      Notifications are blocked in this browser. <RouterLink class="link" to="/settings?tab=notifications">Settings</RouterLink>
-    </p>
     <p v-if="elsewhere" class="plan-field__note">Set up in workspace {{ elsewhere }}. A change moves it to this workspace.</p>
+    <PlanSteps :steps="plan ?? {}" :without-task="started && !(event.occurrence && reach === 'all')" :busy="saving.busy()" @change="setSteps">
+      <div class="plan-field__row">
+        <span>Reminder</span>
+        <AppSelect :model-value="remind" :options="choices" aria-label="Reminder" small :disabled="saving.busy()" @update:model-value="setReminder" />
+      </div>
+      <p v-if="plan?.remind !== undefined && notificationsRefused" class="plan-field__note">
+        Notifications are blocked in this browser. <RouterLink class="link" to="/settings?tab=notifications">Settings</RouterLink>
+      </p>
+    </PlanSteps>
   </section>
 </template>
 
@@ -90,7 +91,7 @@ function setSteps(change: Steps) {
   margin-right: -6px;
 }
 .plan-field__note {
-  margin: 4px 0 0;
+  margin: 0 0 4px;
   font-size: var(--fs-sm);
   color: var(--ink-3);
 }

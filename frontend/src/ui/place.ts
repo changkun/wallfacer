@@ -9,6 +9,8 @@ const EDGE = 8;
 export interface PlaceOptions {
   /** Puts the panel at the side of the anchor when there is room, and otherwise below or above it. */
   beside?: boolean;
+  /** How much higher such a panel can become without leaving its place. It opens where there is room for that. */
+  room?: number;
   /** Puts the panel above the anchor when there is room. What is below it is read next. */
   above?: boolean;
   /** Which edge of the anchor the panel lines up with. */
@@ -27,11 +29,11 @@ export interface Anchor { getBoundingClientRect: () => Box }
 const UNFOLDS = { animation: 'unfold var(--dur-in) var(--ease-fluid)' };
 
 /** Right of the anchor, or left of it when only there it fits, and as high as the anchor unless it would leave the screen. */
-function atTheSide(anchor: Box, panel: Size, view: Size): CSSProperties | undefined {
+function atTheSide(anchor: Box, panel: Size, view: Size, room = 0): CSSProperties | undefined {
   const right = anchor.right + GAP;
   const left = [right, anchor.left - GAP - panel.width].find((x) => x >= EDGE && x + panel.width <= view.width - EDGE);
   if (left === undefined) return undefined;
-  const top = Math.max(EDGE, Math.min(anchor.top, view.height - panel.height - EDGE));
+  const top = Math.max(EDGE, Math.min(anchor.top, view.height - panel.height - room - EDGE));
   return {
     position: 'fixed',
     left: `${left}px`,
@@ -44,7 +46,7 @@ function atTheSide(anchor: Box, panel: Size, view: Size): CSSProperties | undefi
 
 /** The panel goes below the anchor, or above it when only there it fits. */
 export function place(anchor: Box, panel: Size, view: Size, options: PlaceOptions = {}): CSSProperties {
-  const side = options.beside && atTheSide(anchor, panel, view);
+  const side = options.beside && atTheSide(anchor, panel, view, options.room);
   if (side) return side;
   const below = view.height - anchor.bottom - GAP - EDGE;
   const above = anchor.top - GAP - EDGE;
@@ -68,11 +70,15 @@ export function place(anchor: Box, panel: Size, view: Size, options: PlaceOption
 export function usePlace(anchor: Ref<Anchor | null>, panel: Ref<HTMLElement | null>, open: () => boolean, options: PlaceOptions = {}): Ref<CSSProperties> {
   // Out of sight until the panel exists and can be measured.
   const style = ref<CSSProperties>({ position: 'fixed', visibility: 'hidden' });
+  /** How high the panel was when it opened. The room for growing is counted from there, so that using it moves nothing. */
+  let opened: number | undefined;
 
   function update() {
     if (!anchor.value || !panel.value) return;
     const { offsetWidth: width, scrollHeight: height } = panel.value;
-    style.value = place(anchor.value.getBoundingClientRect(), { width, height }, { width: innerWidth, height: innerHeight }, options);
+    opened ??= height;
+    const room = Math.max(0, opened + (options.room ?? 0) - height);
+    style.value = place(anchor.value.getBoundingClientRect(), { width, height }, { width: innerWidth, height: innerHeight }, { ...options, room });
   }
 
   function follow(on: boolean) {
@@ -87,6 +93,7 @@ export function usePlace(anchor: Ref<Anchor | null>, panel: Ref<HTMLElement | nu
   watch([open, anchor, panel], ([now]) => {
     follow(now);
     sizes?.disconnect();
+    opened = undefined;
     if (!now) return;
     for (const el of [anchor.value, panel.value]) if (el instanceof Element) sizes?.observe(el);
     update();

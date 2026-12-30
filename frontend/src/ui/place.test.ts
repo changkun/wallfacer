@@ -37,6 +37,12 @@ describe('place', () => {
     expect(at(400)).toMatchObject({ top: '392px', transformOrigin: 'left 308px' });
     expect(at(2000)).toMatchObject({ top: '8px', maxHeight: '784px' });
   });
+  it('opens at the side where there is room for what comes later', () => {
+    const at = (top: number, height: number) => place(anchor(50, top), { width: 300, height }, view, { beside: true, room: 120 }).top;
+    expect(at(100, 400)).toBe('100px');
+    expect(at(700, 400)).toBe('272px');
+    expect(at(700, 700)).toBe('8px');
+  });
   it('goes below or above when neither side has room', () => {
     const phone = { width: 390, height: 800 };
     expect(place(anchor(150, 100), { width: 320, height: 300 }, phone, { beside: true })).toMatchObject({ left: '62px', top: '134px' });

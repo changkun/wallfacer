@@ -1,5 +1,5 @@
 <script setup lang="ts">
-// The open event: beside its entry in the agenda or in the week, over the page, and on a
+// The open event: beside its entry in the list or in the week, over the page, and on a
 // phone a sheet at the foot. Mounted for one event at a time.
 import { computed, onMounted, ref, watch } from 'vue';
 import { useMedia } from '../lib/useSize';
@@ -42,7 +42,9 @@ watch(() => [props.entries, props.pressed], find, { flush: 'post' });
 /** Beside the words and not at the end of the row, which would leave no room for it. */
 const beside = computed(() => anchor.value?.querySelector<HTMLElement>('.chosen-words') ?? anchor.value);
 const keeps = computed(() => (props.staysWithin ? props.within : anchor.value));
-const style = usePlace(beside, panel, () => !phone.value, { beside: true });
+/** The field for the text of a task, which one of the switches adds at the end. */
+const FIELD = 132;
+const style = usePlace(beside, panel, () => !phone.value, { beside: true, room: FIELD });
 useLayer(panel, () => !phone.value, { modal: false, anchor: keeps, close: () => emit('close') });
 </script>
 
