@@ -20,15 +20,16 @@ const entries = table.filter(([key, text]) => text && /\p{L}/u.test(key)).map(([
   return { english, text, order, whole: new RegExp(`^${form}$`) };
 });
 
-/** The texts that can stand for an English one. */
-function translated(name) {
+/** The texts that can stand for an English one, as `how` makes them of a text and the values at its places. */
+function told(name, how) {
   return entries.flatMap(({ text, order, whole }) => {
     const values = whole.exec(name)?.slice(1);
     // A place at both ends of nothing, such as "{0}, {1}", would take any text.
     if (!values || values.join('').length === name.length) return [];
-    return [spaced(text.replace(new RegExp(PLACE, 'g'), (_, place) => values[order.indexOf(place)]))];
+    return [how(text, (place) => values[order.indexOf(place)], (place) => order.indexOf(place) === order.length - 1)];
   });
 }
+const translated = (name) => told(name, (text, value) => spaced(text.replace(new RegExp(PLACE, 'g'), (_, place) => value(place))));
 
 /** What a scene looks for, in English or in the language. */
 function either(name, exact) {
@@ -48,10 +49,13 @@ function either(name, exact) {
   // Of a pattern it is not known what it leaves open, so each text that it fits stands for itself.
   // One that is only places, such as “{0} {1}”, would fit everything.
   const others = entries.filter(({ english, text }) => english.length > 2 && /\p{L}/u.test(text.replace(/\{\d+\}/g, '')) && name.test(english.replace(/\{\d+\}/g, '1')));
-  const forms = others.map(({ text }) => `^\\s*${text.split(PLACE).map((part, i) => (i % 2 ? ' ?.+ ?' : escaped(part.trim()))).join('')}`);
-  // One without anything open, such as /^Checks of main/, can have the value of a text in it.
+  const [begins, place] = [name.source.startsWith('^') ? '^\\s*' : '', name.source.includes('\\d+') ? ' ?\\d+ ?' : ' ?.+ ?'];
+  const forms = others.map(({ text }) => `${begins}${text.split(PLACE).map((part, i) => (i % 2 ? place : escaped(part.trim()))).join('')}`);
+  // One without anything open, such as /^Checks of Export/, can have the first words of the value of a text in it.
   const plain = name.source.replace(/^\^|\$$/g, '').replace(/\\(.)/g, '$1');
-  if (!/[*+?()|[\]]/.test(plain)) forms.push(...translated(plain).map((text) => `^\\s*${escaped(text)}`));
+  if (!/[*+?()|[\]]/.test(plain)) {
+    forms.push(...told(plain, (text, value, isLast) => `${begins}${text.split(PLACE).map((part, i) => (i % 2 ? ` ?${escaped(value(part))}${isLast(part) ? '.*' : ''} ?` : escaped(part.trim()))).join('')}`));
+  }
   return forms.length ? new RegExp([name.source, ...forms].join('|'), name.flags) : name;
 }
 

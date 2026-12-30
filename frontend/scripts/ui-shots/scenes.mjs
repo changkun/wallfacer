@@ -1104,7 +1104,7 @@ export const SCENES = {
   'routine-times': { at: '/schedule?tab=routines', open: steps(press('New routine'), press(/^Schedule/)) },
   'routine-edit': { at: '/schedule?tab=routines', open: press('Check the links of the docs') },
   'plan-map': { at: '/plan?view=map' },
-  'plan-map-done': { at: '/plan?view=map', open: async (page) => { await page.getByRole('checkbox', { name: 'Done' }).check(); } },
+  'plan-map-done': { at: '/plan?view=map', open: async (page) => { await page.getByRole('checkbox', { name: /^Done/ }).check(); } },
   'plan-map-outdated': { at: '/plan?view=map', before: answers('**/specs/stale-candidates*', OUTDATED), open: (page) => page.locator('span', { hasText: /^Outdated$/ }).first().scrollIntoViewIfNeeded() },
   // A phone has the order alone, and a row there leads to the page of what it names.
   'plan-map-task': { at: '/plan?view=map', open: node('Task', '任务'), wide: true },
