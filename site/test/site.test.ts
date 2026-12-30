@@ -24,7 +24,7 @@ afterAll(() => rm(out, { recursive: true, force: true }));
 describe('the built site', () => {
   // A new document that the reading order does not name would be missing here.
   test('has a page for every document of the repository', async () => {
-    for (const [folder, path, index] of [['docs/guide', 'docs/', 'usage'], ['docs/internals', 'docs/internals/', 'internals']]) {
+    for (const [folder, path, index] of [['docs/guide', 'docs/', 'usage'], ['docs/guide/zh', 'zh/docs/', 'usage'], ['docs/internals', 'docs/internals/', 'internals']]) {
       const names = (await readdir(join(repo, folder))).filter((f) => f.endsWith('.md')).map((f) => f.slice(0, -3));
       expect(names.filter((name) => !pages.has(name === index ? path : `${path}${name}/`))).toEqual([]);
     }
@@ -79,15 +79,30 @@ describe('the built site', () => {
 
   test('keeps the English pages in English, but for the way to the other edition', () => {
     for (const [path, html] of pages) {
-      if (path === zh.path) continue;
+      if (path.startsWith(zh.path)) continue;
       expect([path, html.replace(/<a [^>]*lang="zh[^>]*>[^<]*<\/a>/, '').match(/\p{Script=Han}+/gu)]).toEqual([path, null]);
     }
   });
 
   test('lists the released versions and leaves out what is not released', () => {
-    const html = pages.get('changelog/')!;
-    expect(html).toContain('id="v0.7.0"');
-    expect(html).not.toContain('Unreleased');
+    for (const { path } of [en, zh]) {
+      const html = pages.get(`${path}changelog/`)!;
+      expect(html).toContain('id="v0.7.0"');
+      expect(html).not.toMatch(/Unreleased|未发布/);
+    }
+  });
+
+  test('leads from each page of the guide to the same one in the other language', () => {
+    for (const path of ['', 'docs/', 'docs/board/', 'changelog/']) {
+      const [english, chinese] = [pages.get(path)!, pages.get(`zh/${path}`)!];
+      const up = (depth: number) => '../'.repeat(depth) || './';
+      const depth = path.split('/').length - 1;
+      expect(english).toContain(`<a href="${up(depth)}zh/${path}" lang="zh-Hans"`);
+      expect(chinese).toContain(`<a href="${up(depth + 1)}${path}" lang="en"`);
+      for (const html of [english, chinese]) expect(html.match(/hreflang/g)).toHaveLength(2);
+      const ids = (html: string) => [...html.matchAll(/<h[1-6] id="([^"]+)"/g)].map((m) => m[1]);
+      expect(ids(chinese.replace(/ id="v[\d.]+"/g, ''))).toEqual(ids(english.replace(/ id="v[\d.]+"/g, '')));
+    }
   });
 });
 
@@ -128,10 +143,14 @@ test('a link or a section that leads nowhere is found', () => {
 
 describe('a document', () => {
   const page = (source: string) => render(source, {
-    file: 'docs/guide/board.md', pageOf: (file) => (file === 'docs/guide/plan.md' ? '../plan/' : undefined), pictureOf: (name) => `a/${name}`,
+    file: 'docs/guide/board.md', text: en, pageOf: (file) => (file === 'docs/guide/plan.md' ? '../plan/' : undefined), pictureOf: (name) => `a/${name}`,
   });
   test('gives sections the names that the console gives them', () => {
     expect(page('# Board\n\n## What `Done` does, and why\n\n## See also\n\n## See also').sections.map((s) => s.id)).toEqual(['what-done-does-and-why', 'see-also', 'see-also-1']);
+  });
+  test('has the sections of the English page in another language', () => {
+    const { sections } = render('# 看板\n\n## 筛选\n\n## 列', { file: 'docs/guide/zh/board.md', text: zh, names: ['board', 'the-filter', 'columns'], pageOf: () => undefined, pictureOf: (name) => name });
+    expect(sections.map((s) => `${s.id} ${s.title}`)).toEqual(['the-filter 筛选', 'columns 列']);
   });
   test('leads to the pages of the site, and to GitHub for any other file', () => {
     const { html } = page('[a](plan.md#states) [b](../../internal/runner/commit.go) [c](https://example.com) [d](#here)');

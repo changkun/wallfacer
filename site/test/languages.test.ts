@@ -1,0 +1,93 @@
+// The Chinese guide and changelog say what the English ones say: the same pages and versions, with
+// the same sections, links, pictures, tables, commands and names of buttons as the console has.
+import { describe, expect, test } from 'bun:test';
+import { readdir } from 'node:fs/promises';
+import { posix, resolve } from 'node:path';
+import MarkdownIt from 'markdown-it';
+import { zh as said } from '../../frontend/src/i18n/zh/index.ts';
+
+const repo = resolve(import.meta.dir, '../..');
+const md = new MarkdownIt({ linkify: false });
+const read = async (file: string) => (await Bun.file(resolve(repo, file)).text()).replace(/<!--[\s\S]*?-->/g, '');
+const pagesIn = async (folder: string) => (await readdir(resolve(repo, folder))).filter((name) => name.endsWith('.md')).sort();
+
+type Token = ReturnType<typeof md.parse>[number];
+interface Outline { headings: string; links: string[]; pictures: string[]; code: string[]; blocks: string; tables: string[]; lists: string; bold: string[]; text: string }
+
+/** What a text has besides its sentences. */
+function outline(source: string, file: string): Outline {
+  const tokens = md.parse(source, {});
+  const inline = tokens.flatMap((token) => token.children ?? []);
+  const count = (type: string) => tokens.filter((token) => token.type === type).length;
+  const tables: string[] = [];
+  for (const [i, token] of tokens.entries()) {
+    if (token.type !== 'table_open') continue;
+    const inside = tokens.slice(i, tokens.findIndex((t, at) => at > i && t.type === 'table_close'));
+    tables.push(`${inside.filter((t) => t.type === 'tr_open').length} rows, ${inside.filter((t) => t.type === 'th_open').length} columns`);
+  }
+  const bold: string[] = [];
+  let open = -1;
+  inline.forEach((token: Token, i) => {
+    if (token.type === 'strong_open') open = i + 1;
+    if (token.type === 'strong_close') bold.push(inline.slice(open, i).map((t) => t.content).join(''));
+  });
+  // The page of another language has the same address, but for the folder of the language.
+  const target = (href: string) => {
+    if (/^[a-z]+:|^#/i.test(href)) return href;
+    const [path, section] = href.split('#');
+    return posix.join(posix.dirname(file), path).replace('docs/guide/zh/', 'docs/guide/').replace('CHANGELOG.zh.md', 'CHANGELOG.md') + (section ? `#${section}` : '');
+  };
+  return {
+    headings: tokens.filter((t) => t.type === 'heading_open').map((t) => t.tag).join(' '),
+    links: inline.filter((t) => t.type === 'link_open').map((t) => target(t.attrGet('href')!)).sort(),
+    pictures: inline.filter((t) => t.type === 'image').map((t) => t.attrGet('src')!),
+    code: [...new Set(inline.filter((t) => t.type === 'code_inline').map((t) => t.content))].sort(),
+    blocks: tokens.filter((t) => t.type === 'fence' || t.type === 'code_block').map((t) => t.info || 'plain').join(' '),
+    tables, bold,
+    lists: `${count('bullet_list_open')} and ${count('ordered_list_open')} lists, ${count('list_item_open')} entries`,
+    text: inline.map((t) => (t.type === 'code_inline' ? '`' : t.type === 'text' ? t.content : t.type === 'softbreak' ? '\n' : '')).join(''),
+  };
+}
+
+/** The versions of a changelog by their name, and the whole of any other file. */
+const partsOf = (source: string, file: string) => (file.startsWith('CHANGELOG')
+  ? new Map(source.split(/^(?=## )/m).slice(1).map((part) => [/^## (\S+)/.exec(part)![1], part]))
+  : new Map([['', source]]));
+
+const NOT_SAID = /容器|沙箱|您|！|—|[\p{Script=Han}][A-Za-z0-9]|[A-Za-z0-9][\p{Script=Han}]|[\p{Script=Han}][,;:?!]/gu;
+const FILES = [...(await pagesIn('docs/guide')).map((name) => [`docs/guide/${name}`, `docs/guide/zh/${name}`]), ['CHANGELOG.md', 'CHANGELOG.zh.md']];
+
+test('has every page of the guide in Chinese, and no other', async () => {
+  expect(await pagesIn('docs/guide/zh')).toEqual(await pagesIn('docs/guide'));
+});
+test('has the pictures of the guide from the console in Chinese', async () => {
+  const pictures = async (folder: string) => (await readdir(resolve(repo, folder))).sort();
+  expect(await pictures('docs/guide/zh/images')).toEqual(await pictures('docs/guide/images'));
+});
+
+describe.each(FILES)('%s', async (file, chinese) => {
+  const [english, ours] = await Promise.all([read(file), read(chinese)]);
+  const [parts, own] = [partsOf(english, file), partsOf(ours, chinese)];
+
+  test('has the same parts', () => expect([...own.keys()]).toEqual([...parts.keys()]));
+
+  for (const [name, source] of parts) {
+    const [en, zh] = [outline(source, file), outline(own.get(name) ?? '', chinese)];
+    test(`says the same in Chinese ${name}`, () => {
+      const { bold, text, code, ...rest } = en;
+      const { bold: ownBold, text: ownText, code: ownCode, ...ownRest } = zh;
+      expect(ownRest).toEqual(rest);
+      expect({ missing: code.filter((c) => !ownCode.includes(c)), more: ownCode.filter((c) => !code.includes(c)) }).toEqual({ missing: [], more: [] });
+      expect([...new Set(text.match(/\d+(?:[.,]\d+)*/g))].filter((n) => !ownText.includes(n)), 'numbers that are missing').toEqual([]);
+    });
+    test(`names what is in the console as the console does ${name}`, () => {
+      const names = [...new Set(en.bold)].filter((word) => Object.hasOwn(said, word));
+      const ownText = zh.bold.join('\n');
+      const known = (word: string) => Object.entries(said).filter(([key]) => key === word || key.startsWith(`${word}|`)).map(([, value]) => value);
+      expect(names.filter((word) => !known(word).some((value) => ownText.includes(value))).map((word) => `${word}: ${known(word).join(' or ')}`)).toEqual([]);
+    });
+    test(`is set as Chinese is ${name}`, () => {
+      expect([...zh.text.matchAll(NOT_SAID)].map((m) => zh.text.slice(Math.max(0, m.index - 12), m.index + 12))).toEqual([]);
+    });
+  }
+});

@@ -8,7 +8,7 @@ import { FILES, INSTALL, REPOSITORY, type Text } from './text.ts';
 export function landing(text: Text, assets: Assets): string {
   const root = rootOf(text.path);
   const body = [hero(text, root), demo(text, root, assets), way(text), autonomy(text), screens(text, root), facts(text), install(text, root)].join('\n');
-  return page({ path: text.path, title: text.title, description: text.description, text, body, assets });
+  return page({ path: text.path, other: text.other.path, title: text.title, description: text.description, text, body, assets });
 }
 
 function command(line: string, text: Text): string {
@@ -20,7 +20,7 @@ function hero(text: Text, root: string): string {
 <h1>${text.hero.title.map((sentence) => `<span>${sentence}</span>`).join(' ')}</h1>
 <div>
 <p class="lead">${text.hero.text}</p>
-<p class="hero-start"><a class="button button--main" href="#install">${text.install.title}</a> <a class="button" href="${root}docs/">${text.hero.guide}${text.english}</a></p>
+<p class="hero-start"><a class="button button--main" href="#install">${text.install.title}</a> <a class="button" href="${root}${text.path}docs/">${text.hero.guide}</a></p>
 <p class="runs"><span>${text.hero.runs}</span> ${accounts.map((a) => `<span class="agent">${a.mark}${a.name}</span>`).join(' ')}</p>
 </div>
 </section>`;
@@ -76,7 +76,7 @@ function screens(text: Text, root: string): string {
     : screen.name);
   return `<section class="wide" aria-labelledby="screens-title">
 <div class="heading"><h2 id="screens-title">${s.title}</h2><p>${s.text}</p></div>
-<ul class="facts screens">${s.list.map((screen) => `<li><div><h3>${name(screen)}</h3><a href="${root}${screen.page}" aria-label="${s.read}: ${screen.name}">${s.read}</a></div><span>${screen.text}</span></li>`).join('')}</ul>
+<ul class="facts screens">${s.list.map((screen) => `<li><div><h3>${name(screen)}</h3><a href="${root}${text.path}${screen.page}" aria-label="${s.read}: ${screen.name}">${s.read}</a></div><span>${screen.text}</span></li>`).join('')}</ul>
 </section>`;
 }
 
@@ -94,6 +94,6 @@ function install(text: Text, root: string): string {
 <div class="install-main"><h3>${i.command.title}</h3>${command(INSTALL, text)}<p class="note">${i.command.text}</p></div>
 <div class="install-files"><h3>${i.files.title}</h3><p>${FILES.map((f) => `<a class="button" href="${f.url}">${f.name}</a>`).join(' ')}</p><p class="note">${i.files.text} <a href="${REPOSITORY}/releases/latest">${i.files.all}</a></p></div>
 <div class="install-needs"><h3>${i.needs.title}</h3><ul>${i.needs.list.map((n) => `<li>${n}</li>`).join('')}</ul></div>
-<div class="install-first"><h3>${i.first.title}</h3><dl>${i.first.steps.map((s) => `<div><dt><code>${s.command}</code></dt><dd>${s.text}</dd></div>`).join('')}</dl><p><a href="${root}docs/getting-started/">${i.first.next}${text.english ? '' : icons.arrow}</a>${text.english}</p></div>
+<div class="install-first"><h3>${i.first.title}</h3><dl>${i.first.steps.map((s) => `<div><dt><code>${s.command}</code></dt><dd>${s.text}</dd></div>`).join('')}</dl><p><a href="${root}${text.path}docs/getting-started/">${i.first.next}${icons.arrow}</a></p></div>
 </section>`;
 }

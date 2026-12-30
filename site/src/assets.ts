@@ -20,6 +20,7 @@ export class Assets {
       await assets.add(icon, join(repo, 'frontend/public/static', icon));
     }
     await assets.addFolder('images', join(repo, 'docs/guide/images'));
+    await assets.addFolder('images/zh', join(repo, 'docs/guide/zh/images'));
     await assets.addFolder('', join(site, 'public'));
 
     const look = ['frontend/src/styles/tokens.css', 'frontend/src/styles/syntax.css', 'site/src/style.css'];

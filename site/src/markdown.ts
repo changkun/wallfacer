@@ -6,15 +6,19 @@ import MarkdownIt from 'markdown-it';
 import { posix } from 'node:path';
 import { escapeHtml } from './html.ts';
 import { icons } from './icons.ts';
-import { REPOSITORY } from './text.ts';
+import { REPOSITORY, type Text } from './text.ts';
 
 export interface Section { id: string; title: string; level: number }
 
-export interface Rendered { html: string; title: string; sections: Section[]; diagrams: boolean }
+/** `ids` are the names of all headings, in their order. */
+export interface Rendered { html: string; title: string; sections: Section[]; ids: string[]; diagrams: boolean }
 
 interface Environment {
   /** The file in the repository, such as `docs/guide/board.md`. */
   file: string;
+  text: Text;
+  /** Names for the headings, in their order: those of the English page, so that a link leads to the same section in each language. */
+  names?: string[];
   /** The page of a file of the repository, if it has one, from the present page. */
   pageOf: (file: string) => string | undefined;
   pictureOf: (name: string) => string;
@@ -43,7 +47,7 @@ md.core.ruler.push('sections', (state) => {
     const name = slug(title);
     const times = env.taken.get(name) ?? 0;
     env.taken.set(name, times + 1);
-    const id = times ? `${name}-${times}` : name;
+    const id = env.names?.[env.sections.length] ?? (times ? `${name}-${times}` : name);
     token.attrSet('id', id);
     env.sections.push({ id, title, level: Number(token.tag[1]) });
   });
@@ -53,7 +57,7 @@ const fence = md.renderer.rules.fence!;
 md.renderer.rules.fence = (tokens, i, options, env: Environment, self) => {
   if (tokens[i].info.trim() !== 'mermaid') return fence(tokens, i, options, env, self);
   env.diagrams = true;
-  return `<button class="diagram" type="button" data-zoom aria-label="Enlarge the diagram"><pre>${escapeHtml(tokens[i].content)}</pre></button>\n`;
+  return `<button class="diagram" type="button" data-zoom aria-label="${env.text.doc.diagram}"><pre>${escapeHtml(tokens[i].content)}</pre></button>\n`;
 };
 
 // A short piece of code, such as a flag, stays in one line.
@@ -77,21 +81,22 @@ function place(href: string, env: Environment): string {
 // The pictures come in pairs, one for each theme: board.png and board-dark.png.
 md.renderer.rules.image = (tokens, i, options, env: Environment, self) => {
   const name = posix.basename(tokens[i].attrGet('src') ?? '', '.png');
-  return shot(name, self.renderInlineAsText(tokens[i].children ?? [], options, env), env.pictureOf);
+  return shot(name, self.renderInlineAsText(tokens[i].children ?? [], options, env), env);
 };
 
 /** A picture of the console in both themes, on a button that opens it large. */
-function shot(name: string, alt: string, pictureOf: (name: string) => string): string {
+function shot(name: string, alt: string, { pictureOf, text }: Environment): string {
+  const folder = text.path ? `images/${text.path.slice(0, -1)}` : 'images';
   const one = (theme: string, file: string) => `<img class="on-${theme}" src="${pictureOf(file)}" alt="${escapeHtml(alt)}" width="1600" height="1000" loading="lazy">`;
-  return `<button class="shot" type="button" data-zoom aria-label="${escapeHtml(`Enlarge the picture: ${alt}`)}">${one('light', `images/${name}.png`)}${one('dark', `images/${name}-dark.png`)}<span class="shot-hint">${icons.enlarge}</span></button>`;
+  return `<button class="shot" type="button" data-zoom aria-label="${escapeHtml(text.doc.picture(alt))}">${one('light', `${folder}/${name}.png`)}${one('dark', `${folder}/${name}-dark.png`)}<span class="shot-hint">${icons.enlarge}</span></button>`;
 }
 
 md.renderer.rules.table_open = () => '<div class="table"><table>\n';
 md.renderer.rules.table_close = () => '</table></div>\n';
 
-export function render(source: string, where: Pick<Environment, 'file' | 'pageOf' | 'pictureOf'>): Rendered {
+export function render(source: string, where: Pick<Environment, 'file' | 'text' | 'names' | 'pageOf' | 'pictureOf'>): Rendered {
   const env: Environment = { ...where, sections: [], taken: new Map(), diagrams: false };
   const html = md.render(source.replace(/<!--[\s\S]*?-->/g, ''), env);
   const title = env.sections.find((s) => s.level === 1)?.title ?? '';
-  return { html, title, sections: env.sections.filter((s) => s.level === 2 || s.level === 3), diagrams: env.diagrams };
+  return { html, title, sections: env.sections.filter((s) => s.level === 2 || s.level === 3), ids: env.sections.map((s) => s.id), diagrams: env.diagrams };
 }

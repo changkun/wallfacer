@@ -14,8 +14,15 @@ export interface Text {
   description: string;
   nav: { guide: string; changelog: string; github: string; theme: string; skip: string };
   copy: { label: string; done: string; failed: string };
-  /** Stands behind a link to a page that is only in English. */
+  /** Stands behind a link to the technical reference, which is only in English. */
   english: string;
+  /** Around the text of a document. */
+  doc: {
+    overview: string; pages: string; allPages: string; contents: string; nextPages: string; previous: string; next: string; source: string;
+    about: { guide: string; reference: string; changelog: string };
+    versions: string; download: (version: string) => string;
+    diagram: string; picture: (name: string) => string;
+  };
   /** The title is two sentences, each on lines of its own. */
   hero: { title: [string, string]; text: string; guide: string; runs: string };
   /** The way of a large piece of work. */
@@ -66,6 +73,12 @@ export const en: Text = {
   description: 'Wallfacer runs coding agents on your computer. You write tasks, agents work on them, and you review and merge the changes. You choose which steps run automatically.',
   nav: { guide: 'Guide', changelog: 'Changelog', github: 'Wallfacer on GitHub', theme: 'Light or dark', skip: 'Go to the content' },
   english: '',
+  doc: {
+    overview: 'Overview', pages: 'Pages', allPages: 'All pages', contents: 'On this page', nextPages: 'Next pages', previous: 'Previous', next: 'Next', source: 'This page on GitHub',
+    about: { guide: 'How to use Wallfacer: the pages of the guide in the order to read them.', reference: 'How Wallfacer is built, for people who change it.', changelog: 'What changed in each version of Wallfacer.' },
+    versions: 'Versions', download: (version) => `Download ${version}`,
+    diagram: 'Enlarge the diagram', picture: (name) => `Enlarge the picture: ${name}`,
+  },
   copy: { label: 'Copy', done: 'Copied', failed: 'Selected, copy it now' },
   hero: {
     title: ['Full autonomy when you trust it.', 'Full control when you don’t.'],
@@ -177,6 +190,12 @@ export const zh: Text = {
   description: 'Wallfacer 在你的电脑上运行编程 agent。你编写任务，agent 完成，你评审并合并改动。哪些步骤自动进行由你决定。',
   nav: { guide: '指南', changelog: '更新日志', github: 'GitHub 上的 Wallfacer', theme: '切换浅色与深色', skip: '跳到正文' },
   english: '（英文）',
+  doc: {
+    overview: '总览', pages: '页面', allPages: '全部页面', contents: '本页内容', nextPages: '前后页面', previous: '上一页', next: '下一页', source: '在 GitHub 上查看本页',
+    about: { guide: '怎样使用 Wallfacer：指南的全部页面，按建议的阅读顺序排列。', reference: 'Wallfacer 的内部结构，写给修改它的人。', changelog: 'Wallfacer 每个版本的变化。' },
+    versions: '版本', download: (version) => `下载 ${version}`,
+    diagram: '放大图示', picture: (name) => `放大图片：${name}`,
+  },
   copy: { label: '复制', done: '已复制', failed: '已选中，请手动复制' },
   hero: {
     title: ['放心时，它自主完成。', '不放心时，你全程掌控。'],
@@ -277,5 +296,5 @@ export const zh: Text = {
       next: '一步步完成第一个任务',
     },
   },
-  footer: { by: '作者', author: '欧长坤', guide: '指南', reference: '技术文档', changelog: '更新日志', releases: '发布版本', license: 'MIT 许可证' },
+  footer: { by: '作者', author: '欧长坤', guide: '指南', reference: '技术参考', changelog: '更新日志', releases: '发布版本', license: 'MIT 许可证' },
 };

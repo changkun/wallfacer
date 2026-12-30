@@ -11,6 +11,8 @@ export const ADDRESS = 'https://changkun.de/tools/wallfacer/';
 interface Page {
   /** The folder of the page from the start of the site, such as `docs/board/`. */
   path: string;
+  /** The same page in the other language, if there is one. */
+  other?: string;
   title: string;
   description: string;
   text: Text;
@@ -20,11 +22,10 @@ interface Page {
   diagrams?: boolean;
 }
 
-export function page({ path, title, description, text, active, body, assets, diagrams }: Page): string {
+export function page({ path, other, title, description, text, active, body, assets, diagrams }: Page): string {
   const root = rootOf(path);
   const url = (name: string) => assets.url(name, root);
-  const start = path === en.path || path === zh.path;
-  const languages = start ? [en, zh].map((t) => `<link rel="alternate" hreflang="${t.lang}" href="${ADDRESS}${t.path}">`).join('\n') : '';
+  const languages = other === undefined ? '' : [en, zh].map((t) => `<link rel="alternate" hreflang="${t.lang}" href="${ADDRESS}${t === text ? path : other}">`).join('\n');
   return `<!DOCTYPE html>
 <html lang="${text.lang}" data-theme="light">
 <head>
@@ -50,7 +51,7 @@ ${diagrams ? `<script type="module" src="${url('diagrams.js')}"></script>` : ''}
 </head>
 <body>
 <a class="skip" href="#content">${text.nav.skip}</a>
-${header(text, root, start, active)}
+${header(text, root, other, active)}
 <main id="content" tabindex="-1">
 ${body}
 </main>
@@ -60,15 +61,14 @@ ${footer(text, root)}
 `;
 }
 
-function header(text: Text, root: string, start: boolean, active?: string): string {
+function header(text: Text, root: string, other: string | undefined, active?: string): string {
   const here = (name: string) => (active === name ? ' aria-current="page"' : '');
-  const english = text.english && `<span class="roomy">${text.english}</span>`;
   return `<header class="top"><div class="wide">
 <a class="brand" href="${root}${text.path}"><span class="brand-mark" aria-hidden="true">${brand}</span><span>Wallfacer</span></a>
 <nav>
-<a href="${root}docs/"${here('guide')}>${text.nav.guide}${english}</a>
-<a class="roomy" href="${root}changelog/"${here('changelog')}>${text.nav.changelog}${english}</a>
-<a href="${root}${text.other.path}" lang="${text === en ? zh.lang : en.lang}" title="${start ? text.other.label : text.other.start}">${text.other.name}</a>
+<a href="${root}${text.path}docs/"${here('guide')}>${text.nav.guide}</a>
+<a class="roomy" href="${root}${text.path}changelog/"${here('changelog')}>${text.nav.changelog}</a>
+<a href="${root}${other ?? text.other.path}" lang="${text === en ? zh.lang : en.lang}" title="${other === undefined ? text.other.start : text.other.label}">${text.other.name}</a>
 <a class="square" href="${REPOSITORY}" aria-label="${text.nav.github}" title="${text.nav.github}">${icons.github}</a>
 <button class="square" type="button" data-theme-button aria-label="${text.nav.theme}" title="${text.nav.theme}">${icons.moon}${icons.sun}</button>
 </nav>
@@ -80,9 +80,9 @@ function footer(text: Text, root: string): string {
   return `<footer class="bottom"><div class="wide">
 <p>${f.by} <a href="https://changkun.de">${f.author}</a></p>
 <nav aria-label="Wallfacer">
-<span><a href="${root}docs/">${f.guide}</a>${text.english}</span>
+<a href="${root}${text.path}docs/">${f.guide}</a>
 <span><a href="${root}docs/internals/">${f.reference}</a>${text.english}</span>
-<span><a href="${root}changelog/">${f.changelog}</a>${text.english}</span>
+<a href="${root}${text.path}changelog/">${f.changelog}</a>
 <a href="${REPOSITORY}/releases">${f.releases}</a>
 <a href="${REPOSITORY}">GitHub</a>
 <a href="${REPOSITORY}/blob/main/LICENSE">${f.license}</a>

@@ -1,5 +1,5 @@
-// Writes the website into dist/: the start page in two languages, the guide,
-// the technical reference and the changelog.
+// Writes the website into dist/: the start page, the guide and the changelog in
+// two languages, and the technical reference in English.
 //
 //   bun build.ts [--out <folder>]
 //
@@ -8,7 +8,7 @@
 import { mkdir, readdir, rm } from 'node:fs/promises';
 import { dirname, join, resolve } from 'node:path';
 import { Assets } from './src/assets.ts';
-import { changelogPage, docPages, type DocPage } from './src/docs.ts';
+import { changelogPages, docPages, type DocPage } from './src/docs.ts';
 import { landing } from './src/landing.ts';
 import { deadLinks } from './src/links.ts';
 import { ADDRESS, page } from './src/layout.ts';
@@ -24,8 +24,7 @@ export async function build(out: string): Promise<Map<string, string>> {
 
   const pages = new Map<string, string>();
   for (const text of [en, zh]) pages.set(text.path, landing(text, assets));
-  const docs = await docPages(repo);
-  for (const doc of [...docs, await changelogPage(repo)]) pages.set(doc.path, docPage(doc, docs, assets));
+  for (const doc of [...await docPages(repo), ...await changelogPages(repo)]) pages.set(doc.path, docPage(doc, assets));
 
   const dead = deadLinks(pages, assets.published());
   if (dead.length > 0) throw new Error(`links that lead nowhere:\n  ${dead.join('\n  ')}`);
@@ -35,8 +34,8 @@ export async function build(out: string): Promise<Map<string, string>> {
   return pages;
 }
 
-function docPage(doc: DocPage, all: DocPage[], assets: Assets): string {
-  return page({ path: doc.path, title: `${doc.title} · Wallfacer`, description: doc.description, text: en, active: doc.kind, body: doc.render(all, assets), assets, diagrams: doc.diagrams });
+function docPage(doc: DocPage, assets: Assets): string {
+  return page({ path: doc.path, other: doc.other, title: `${doc.title} · Wallfacer`, description: doc.description, text: doc.text, active: doc.kind, body: doc.render(assets), assets, diagrams: doc.diagrams });
 }
 
 function sitemap(paths: string[]): string {
