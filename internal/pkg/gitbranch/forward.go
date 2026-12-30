@@ -105,23 +105,40 @@ func CanForward(ctx context.Context, repo, branch, commit string) error {
 	if err != nil || there {
 		return err
 	}
-	folder, busy, err := holder(ctx, repo, branch)
-	if err != nil || folder == "" {
-		return err
-	}
-	if busy {
-		return &InTheWay{Folder: folder, Busy: true}
-	}
-	files, err := Blocking(ctx, folder, old, commit)
-	if err != nil || len(files) == 0 {
-		return err
-	}
-	return &InTheWay{Folder: folder, Files: files}
+	return canMove(ctx, repo, branch, old, commit)
 }
 
-// Reapply puts the commits that only the branch itself has on top of the commit
-// onto. It is what a person does with a rebase, and their choice.
+// Reapply puts the commits that only the branch itself has on top of the commit onto. It is what a
+// person does with a rebase, but in a copy, so that a [Conflict] leaves their folder as it was.
 func Reapply(ctx context.Context, repo, branch, onto string) error {
+	return again(ctx, repo, branch, onto, "")
+}
+
+// Replace moves a branch to a commit that has the work up to the commit from in another form. What
+// the branch has got since then goes on top of it, as with [Reapply]. It returns [ErrMoved] when
+// the branch does not have the commit from any more.
+func Replace(ctx context.Context, repo, branch, from, to string) error {
+	now, err := gitref.Tip(ctx, repo, Local(branch))
+	if err != nil {
+		return err
+	}
+	if now == from {
+		return exchange(ctx, repo, branch, from, to)
+	}
+	if now == "" {
+		return &Gone{Repo: repo, Branch: branch}
+	}
+	if has, err := Has(ctx, repo, now, from); err != nil {
+		return err
+	} else if !has {
+		return ErrMoved
+	}
+	return again(ctx, repo, branch, to, from)
+}
+
+// again puts the commits that a branch has after the commit from on top of another one. Without
+// from those are the ones that the other does not have.
+func again(ctx context.Context, repo, branch, onto, from string) error {
 	old, err := gitref.Tip(ctx, repo, Local(branch))
 	if err != nil {
 		return err
@@ -139,9 +156,10 @@ func Reapply(ctx context.Context, repo, branch, onto string) error {
 		// Git forgets a working copy whose folder is gone by itself.
 		_ = cmdexec.Git(repo, "worktree", "remove", "--force", copied).WithContext(context.WithoutCancel(ctx)).Run()
 	}()
-	from, err := Fork(ctx, copied, "HEAD", onto)
-	if err != nil {
-		return err
+	if from == "" {
+		if from, err = Fork(ctx, copied, "HEAD", onto); err != nil {
+			return err
+		}
 	}
 	if err := Rebase(ctx, copied, onto, from); err != nil {
 		return err
@@ -150,11 +168,41 @@ func Reapply(ctx context.Context, repo, branch, onto string) error {
 	if err != nil {
 		return err
 	}
-	ctx = context.WithoutCancel(ctx)
-	return move(ctx, repo, branch, old, commit, func(folder string) error {
-		_, err := git(ctx, folder, "checkout", "-q", "--no-overwrite-ignore", "-B", branch, commit)
+	return exchange(ctx, repo, branch, old, commit)
+}
+
+// exchange moves a branch between two commits of which neither has to have the other. Where it is
+// checked out the files follow, beside what the person has changed in other ones.
+func exchange(ctx context.Context, repo, branch, from, to string) error {
+	if ctx.Err() != nil {
+		return context.Cause(ctx)
+	}
+	ctx = context.WithoutCancel(ctx) // see Forward
+	return move(ctx, repo, branch, from, to, func(folder string) error {
+		_, err := git(ctx, folder, "checkout", "-q", "--no-overwrite-ignore", "-B", branch, to)
 		return err
 	})
+}
+
+// CanReplace returns the [InTheWay] that would keep a branch from the changes of another commit
+// now, and moves nothing.
+func CanReplace(ctx context.Context, repo, branch, commit string) error {
+	return canMove(ctx, repo, branch, Local(branch), commit)
+}
+
+func canMove(ctx context.Context, repo, branch, from, to string) error {
+	folder, busy, err := holder(ctx, repo, branch)
+	if err != nil || folder == "" {
+		return err
+	}
+	if busy {
+		return &InTheWay{Folder: folder, Busy: true}
+	}
+	files, err := Blocking(ctx, folder, from, to)
+	if err != nil || len(files) == 0 {
+		return err
+	}
+	return &InTheWay{Folder: folder, Files: files}
 }
 
 // move moves a branch from one commit to another: with checkedOut in the folder

@@ -39,6 +39,12 @@ func Fetch(ctx context.Context, dir string, refs ...string) error {
 	return err
 }
 
+// FetchFollowed is Fetch for the remote of the branch that is checked out, whatever it is called.
+func FetchFollowed(ctx context.Context, dir string) error {
+	_, _, err := git(ctx, dir, "fetch")
+	return err
+}
+
 // FetchUnseen brings the remote of the branch that is checked out up to date, whatever it is
 // called. It is for a look that nobody has asked for: FETCH_HEAD stays that of the person's own
 // last fetch, and nothing asks for a password. For a branch that follows none, git takes origin.
@@ -82,7 +88,7 @@ func Refs(ctx context.Context, dir, prefix string) (map[string]string, error) {
 // does not exist when that is empty. With an empty commit the ref is removed. The hooks of
 // the person do not run: they are for what the person pushes, and somebody waits here.
 func Replace(ctx context.Context, dir, ref, was, commit string) error {
-	return push(ctx, dir, "--no-verify", "--force-with-lease="+ref+":"+was, commit+":"+ref)
+	return push(ctx, dir, "origin", "--no-verify", "--force-with-lease="+ref+":"+was, commit+":"+ref)
 }
 
 // HasTag reports whether the remote has tag now.
@@ -105,11 +111,15 @@ func (e *Refused) Error() string { return "the remote refused the push: " + e.Ou
 // Push sends refspecs, such as "<commit>:refs/heads/main". A remote that does not
 // take one of them answers with a [Refused].
 func Push(ctx context.Context, dir string, refspecs ...string) error {
-	return push(ctx, dir, refspecs...)
+	return push(ctx, dir, append([]string{"origin"}, refspecs...)...)
 }
 
+// PushFollowed sends the branch that is checked out to where the settings of the person have it
+// go. It answers as [Push] does.
+func PushFollowed(ctx context.Context, dir string) error { return push(ctx, dir) }
+
 func push(ctx context.Context, dir string, args ...string) error {
-	out, said, err := git(ctx, dir, append([]string{"push", "--porcelain", "origin"}, args...)...)
+	out, said, err := git(ctx, dir, append([]string{"push", "--porcelain"}, args...)...)
 	if err == nil {
 		return nil
 	}

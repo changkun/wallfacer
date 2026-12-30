@@ -172,6 +172,32 @@ func TestPushAgainstARuleOfTheRemote(t *testing.T) {
 	}
 }
 
+// TestTheBranchThatIsFollowed fetches from and pushes to the remote that the settings of the person
+// name, whatever it is called, and the branch there, whatever that is called.
+func TestTheBranchThatIsFollowed(t *testing.T) {
+	repo, remote := withRemote(t)
+	git(t, repo, "remote", "rename", "origin", "company")
+	git(t, repo, "config", "push.default", "upstream")
+	git(t, repo, "branch", "-m", "main", "mine")
+	git(t, repo, "commit", "-q", "--allow-empty", "-m", "ours")
+	if err := gitremote.PushFollowed(t.Context(), repo); err != nil {
+		t.Fatal(err)
+	}
+	if git(t, remote, "rev-parse", "main") != git(t, repo, "rev-parse", "mine") {
+		t.Error("the remote does not have the commit")
+	}
+	other := filepath.Join(t.TempDir(), "other")
+	git(t, remote, "clone", "-q", "-c", "user.name=Other", "-c", "user.email=other@example.com", remote, other)
+	git(t, other, "commit", "-q", "--allow-empty", "-m", "theirs")
+	git(t, other, "push", "-q")
+	if err := gitremote.FetchFollowed(t.Context(), repo); err != nil {
+		t.Fatal(err)
+	}
+	if got := git(t, repo, "log", "-1", "--format=%s", "company/main"); got != "theirs" {
+		t.Errorf("the newest commit of the remote is %q here", got)
+	}
+}
+
 // Two that write the same ref at the same time come to this. How git says it depends on its
 // version, so a program in its place says what the versions do.
 func TestReplaceAtTheSameTime(t *testing.T) {

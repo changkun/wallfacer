@@ -6,10 +6,12 @@ package gitbranch
 import (
 	"context"
 	"fmt"
+	"slices"
 	"strings"
 
 	"latere.ai/x/pkg/cmdexec"
 
+	"latere.ai/x/wallfacer/internal/pkg/gitchanges"
 	"latere.ai/x/wallfacer/internal/pkg/gitref"
 	"latere.ai/x/wallfacer/internal/pkg/gitrun"
 	"latere.ai/x/wallfacer/internal/workcopy"
@@ -56,6 +58,51 @@ func OnlyMerged(ctx context.Context, dir, head, before, commit, after string) (b
 		return false, fmt.Errorf("merge %s into earlier files of %s: %w", commit, dir, err)
 	}
 	return merged == after, nil
+}
+
+// Besides returns the files that somebody who has brought two commits together has changed where
+// git itself would have known what to do: those in which now is not what git makes of the two, but
+// for the files in which they conflict.
+func Besides(ctx context.Context, dir, one, other, now string) ([]string, error) {
+	out, err := cmdexec.Git(dir, "merge-tree", "--write-tree", "--name-only", "--no-messages", "-z", one, other).WithContext(ctx).OutputBytes()
+	if err != nil && !gitrun.SaidNo(ctx, err) { // no: there are conflicts
+		return nil, fmt.Errorf("merge %s and %s in %s: %w", one, other, dir, err)
+	}
+	made := names(out)
+	if len(made) == 0 {
+		return nil, fmt.Errorf("merge %s and %s in %s: git named no tree", one, other, dir)
+	}
+	changed, err := gitchanges.Between(ctx, dir, made[0], now)
+	return slices.DeleteFunc(changed, func(file string) bool { return slices.Contains(made[1:], file) }), err
+}
+
+// Markers returns the files that got markers of a conflict between two commits.
+func Markers(ctx context.Context, dir, from, to string) ([]string, error) {
+	out, err := cmdexec.Git(dir, "diff", "--check", "--no-color", "--no-ext-diff", from, to, "--").WithContext(ctx).Output()
+	if err != nil && out == "" {
+		return nil, fmt.Errorf("look for markers of a conflict in %s: %w", dir, err)
+	}
+	var found []string
+	for line := range strings.Lines(out) {
+		at, is := strings.CutSuffix(strings.TrimSpace(line), ": leftover conflict marker")
+		if end := strings.LastIndex(at, ":"); is && end > 0 && !slices.Contains(found, at[:end]) {
+			found = append(found, at[:end])
+		}
+	}
+	if len(found) == 0 {
+		return nil, nil
+	}
+	// A row of equals signs alone is one for git, too, but also what underlines a heading.
+	args := append([]string{"grep", "-l", "-z", "-E", "^(<<<<<<<|>>>>>>>)( |$)", to, "--"}, found...)
+	marked, err := cmdexec.Git(dir, args...).WithContext(ctx).OutputBytes()
+	if err != nil && !gitrun.SaidNo(ctx, err) {
+		return nil, fmt.Errorf("look for markers of a conflict in %s: %w", dir, err)
+	}
+	files := names(marked)
+	for i := range files {
+		files[i] = strings.TrimPrefix(files[i], to+":")
+	}
+	return files, nil
 }
 
 // Continue puts the commits that the branch of worktree has after the commit done

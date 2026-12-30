@@ -4,6 +4,7 @@
 package gitbranch_test
 
 import (
+	"cmp"
 	"context"
 	"errors"
 	"maps"
@@ -560,6 +561,115 @@ func TestReapply_Conflict(t *testing.T) {
 	}
 }
 
+// TestReplace gives a branch its own work in another form: on top of what others have, and with a
+// conflict resolved that git could not. What the branch has got since then follows.
+func TestReplace(t *testing.T) {
+	t.Parallel()
+	for name, later := range map[string]bool{"nothing came since": false, "a commit came since": true} {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+			repo, work := withWork(t)
+			mine := commit(t, repo, "a.txt", "mine\n")
+			commit(t, work, "a.txt", "theirs\n")
+			resolved := commit(t, work, "a.txt", "both\n")
+			want, history := "both\n", "change a.txt\nchange a.txt\ninit"
+			if later {
+				commit(t, repo, "later.txt", "later\n")
+				history = "change later.txt\n" + history
+			}
+			write(t, repo, "b.txt", "not committed\n")
+			if err := gitbranch.Replace(t.Context(), repo, "main", mine, resolved); err != nil {
+				t.Fatal(err)
+			}
+			if got := git(t, repo, "log", "--format=%s", "main"); got != history {
+				t.Errorf("the history is\n%s\nwant\n%s", got, history)
+			}
+			if got := everything(t, repo); got["a.txt"] != want || got["b.txt"] != "not committed\n" || later != (got["later.txt"] == "later\n") {
+				t.Errorf("the folder is %q", got)
+			}
+		})
+	}
+}
+
+// TestReplace_LeavesTheBranch has the branch or the folder in a state in which it cannot move.
+func TestReplace_LeavesTheBranch(t *testing.T) {
+	t.Parallel()
+	for name, c := range map[string]struct {
+		before func(t *testing.T, repo string)
+		branch string
+		is     func(error) bool
+	}{
+		"the commit was taken back": {before: func(t *testing.T, repo string) { git(t, repo, "reset", "-q", "--hard", "HEAD~1") },
+			is: func(err error) bool { return errors.Is(err, gitbranch.ErrMoved) }},
+		"a later commit conflicts": {before: func(t *testing.T, repo string) { commit(t, repo, "a.txt", "mine, later\n") },
+			is: func(err error) bool { _, ok := errors.AsType[*gitbranch.Conflict](err); return ok }},
+		"an edit of the same file": {before: func(t *testing.T, repo string) { write(t, repo, "a.txt", "a draft\n") },
+			is: func(err error) bool { _, ok := errors.AsType[*gitbranch.InTheWay](err); return ok }},
+		"there is no such branch": {branch: "gone",
+			is: func(err error) bool { _, ok := errors.AsType[*gitbranch.Gone](err); return ok }},
+	} {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+			repo, work := withWork(t)
+			mine := commit(t, repo, "a.txt", "mine\n")
+			resolved := commit(t, work, "a.txt", "both\n")
+			if c.before != nil {
+				c.before(t, repo)
+			}
+			tip, files := git(t, repo, "rev-parse", "main"), everything(t, repo)
+			if err := gitbranch.Replace(t.Context(), repo, cmp.Or(c.branch, "main"), mine, resolved); !c.is(err) {
+				t.Errorf("err = %v", err)
+			}
+			if git(t, repo, "rev-parse", "main") != tip || !maps.Equal(everything(t, repo), files) {
+				t.Error("the branch or the folder has changed")
+			}
+		})
+	}
+}
+
+// TestCanReplace says before the work what would be in the way after it.
+func TestCanReplace(t *testing.T) {
+	t.Parallel()
+	repo, work := withWork(t)
+	commit(t, repo, "a.txt", "mine\n")
+	theirs := commit(t, work, "a.txt", "theirs\n")
+	if err := gitbranch.CanReplace(t.Context(), repo, "main", theirs); err != nil {
+		t.Errorf("err = %v with nothing in the way", err)
+	}
+	write(t, repo, "a.txt", "a draft\n")
+	blocked, ok := errors.AsType[*gitbranch.InTheWay](gitbranch.CanReplace(t.Context(), repo, "main", theirs))
+	if !ok || !slices.Equal(blocked.Files, []string{"a.txt"}) {
+		t.Errorf("in the way is %+v, want a.txt", blocked)
+	}
+}
+
+// TestBesidesAndMarkers finds what somebody did beyond a conflict, and what they left of it.
+func TestBesidesAndMarkers(t *testing.T) {
+	t.Parallel()
+	repo, work := withWork(t)
+	commit(t, repo, "a.txt", "mine\n")
+	mine := commit(t, repo, "with space.txt", "mine\n")
+	theirs := commit(t, work, "a.txt", "theirs\n")
+	commit(t, work, "a.txt", "both\n")
+	now := commit(t, work, "with space.txt", "mine\n")
+	check := func(besides, markers string) {
+		t.Helper()
+		more, err := gitbranch.Besides(t.Context(), work, mine, theirs, now)
+		if err != nil || strings.Join(more, ",") != besides {
+			t.Errorf("besides the conflict %q was changed (%v), want %q", more, err, besides)
+		}
+		left, err := gitbranch.Markers(t.Context(), work, theirs, now)
+		if err != nil || strings.Join(left, ",") != markers {
+			t.Errorf("%q has markers (%v), want %q", left, err, markers)
+		}
+	}
+	check("", "")
+	commit(t, work, "title.md", "Title\n=======\n")
+	commit(t, work, "a.txt", "<<<<<<< HEAD\nmine\n=======\ntheirs\n>>>>>>> theirs\n")
+	now = commit(t, work, "with space.txt", "<<<<<<< HEAD\n")
+	check("title.md,with space.txt", "a.txt,with space.txt")
+}
+
 func TestApartAndSubjects(t *testing.T) {
 	t.Parallel()
 	repo, work := withWork(t)
@@ -744,6 +854,10 @@ func TestNoRepository(t *testing.T) {
 		"Alone":      func() error { _, err := gitbranch.Alone(ctx, dir, "HEAD"); return err },
 		"Forward":    func() error { return gitbranch.Forward(ctx, dir, "main", "HEAD") },
 		"CanForward": func() error { return gitbranch.CanForward(ctx, dir, "main", "HEAD") },
+		"Replace":    func() error { return gitbranch.Replace(ctx, dir, "main", "main", "main") },
+		"CanReplace": func() error { return gitbranch.CanReplace(ctx, dir, "main", "main") },
+		"Besides":    func() error { _, err := gitbranch.Besides(ctx, dir, "main", "main", "main"); return err },
+		"Markers":    func() error { _, err := gitbranch.Markers(ctx, dir, "main", "main"); return err },
 		"Reapply":    func() error { return gitbranch.Reapply(ctx, dir, "main", "main") },
 		"Rebase":     func() error { return gitbranch.Rebase(ctx, dir, "main", "main") },
 		"Abandon":    func() error { return gitbranch.Abandon(ctx, dir) },
