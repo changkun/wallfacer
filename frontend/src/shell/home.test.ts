@@ -33,6 +33,11 @@ describe('the bare address', () => {
     expect((await open('/?ws=two')).currentRoute.value.fullPath).toBe('/shipping?ws=two');
   });
 
+  it('leads there with the reason why a sign-in failed', async () => {
+    await open('/shipping');
+    expect((await open('/?auth_error=invalid_token')).currentRoute.value.fullPath).toBe('/shipping?auth_error=invalid_token');
+  });
+
   it('is never where an unknown page is remembered', async () => {
     await open('/nope');
     expect((await open('/')).currentRoute.value.path).toBe('/projects/first');

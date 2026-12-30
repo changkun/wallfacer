@@ -26,12 +26,12 @@ function fromHash(hash: string): RouteLocationRaw | null {
 export function homeRoute(to: Pick<RouteLocationNormalized, 'query' | 'hash'>): RouteLocationRaw {
   const old = fromHash(to.hash);
   if (old) return old;
-  const { ws, ...rest } = to.query;
+  const { ws, auth_error, ...rest } = to.query;
   if (Object.keys(rest).length > 0) return { path: BOARD, query: to.query };
 
   const last = new URL(getStored(KEY) || BEGINNING, 'http://console');
   if (last.pathname === '/') last.pathname = BEGINNING;
   const query = Object.fromEntries(last.searchParams);
-  // A link that names a workspace wins over the one the last page was in.
-  return { path: last.pathname, query: ws ? { ...query, ws } : query, hash: last.hash };
+  // A link that names a workspace wins over the one the last page was in, and useAccount says why a sign-in failed.
+  return { path: last.pathname, query: { ...query, ...(ws && { ws }), ...(auth_error && { auth_error }) }, hash: last.hash };
 }

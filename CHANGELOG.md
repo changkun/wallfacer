@@ -689,6 +689,8 @@ before you merge it.
 - **You stay signed in when the sign-in service does not answer for a while.** You were signed out
   before.
 
+- **The console says so when a sign-in fails on the page of the service.** It said nothing before.
+
 - **All comments of a team arrive.** Some were lost before.
 
 - **The pages of a team server scroll.** Their lower part could not be reached.

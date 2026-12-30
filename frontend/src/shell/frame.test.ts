@@ -18,6 +18,7 @@ import { aDrawing } from '../../tests/diagrams';
 import { anItem, inboxOf } from '../../tests/inbox';
 import { aWorkspace, FakeSocket, FakeStream, later, openWorkspace, Refusal, serve, settle, show, stores, wordsOf, type Answers } from '../../tests/page';
 import AppLayout from './AppLayout.vue';
+import { useAccount } from './useAccount';
 import { useLiveTasks } from './useLiveTasks';
 import { usePageTitle } from './usePageTitle';
 import { useWorkspaceAddress } from './useWorkspaceAddress';
@@ -37,6 +38,15 @@ async function use<T>(composable: () => T, at?: string) {
   return { got, ...page };
 }
 const task = { id: 'a', status: 'in_progress', title: 'A' } as Task;
+
+describe('a sign-in that failed', () => {
+  it.each([['access_denied', 'Sign-in was denied.'], ['invalid_id_token', 'Sign-in failed. Try again.']])('says so, and leaves the address: %s', async (why, said) => {
+    const { got } = await use(() => { useAccount(); return useRouter(); }, `/board?task=a&auth_error=${why}`);
+    await settle();
+    expect(useToastStore().toasts.map((one) => [one.kind, one.message])).toEqual([['error', said]]);
+    expect(got.currentRoute.value.fullPath).toBe('/board?task=a');
+  });
+});
 
 describe('the live tasks', () => {
   it('follow the stream', async () => {
