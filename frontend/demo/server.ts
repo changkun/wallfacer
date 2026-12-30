@@ -20,8 +20,8 @@ const json = (value: unknown, status = 200): Given => (value === null && status 
   ? { status: 204, body: null }
   : { status, headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(value) });
 
-async function document(slug: string): Promise<Given> {
-  const text = await docText(slug);
+async function document(slug: string, lang?: string): Promise<Given> {
+  const text = await docText(slug, lang);
   if (text === undefined) throw notFound();
   return { status: 200, headers: { 'Content-Type': 'text/markdown; charset=utf-8' }, body: text };
 }
@@ -45,7 +45,7 @@ async function answer(demo: Demo, { method, path, query, body }: Asked): Promise
   if (known) return json(await known.answer(demo, { at: decoded(known.at), query, body: body as never }));
   if (method !== 'GET') throw notInDemo();
   const slug = /^\/api\/docs\/(.+)$/.exec(plain)?.[1];
-  return slug ? document(decodeURIComponent(slug)) : fromRecording(nameOf(path, query));
+  return slug ? document(decodeURIComponent(slug), query.get('lang') ?? undefined) : fromRecording(nameOf(path, query));
 }
 
 const decoded = (at: Record<string, string>) => Object.fromEntries(Object.entries(at).map(([name, value]) => [name, decodeURIComponent(value)]));

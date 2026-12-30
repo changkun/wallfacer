@@ -2,6 +2,7 @@
 // inside the docs, notes and events. Of the last two the browser has none.
 import { ref, shallowRef, watch, type Ref } from 'vue';
 import type { Task, TaskSearchResult } from '../api/types.gen';
+import { inThisLanguage } from '../docs/page';
 import { listNotes } from '../notes/server';
 import { call } from '../stores/call';
 import { useOpenWorkspaceStore } from '../stores/openWorkspace';
@@ -57,7 +58,7 @@ export function useServerSearch(query: Ref<string>, type: Ref<string>) {
   const looked = (id: string) => (text: string) => !!workspace.id && (type.value === id || (type.value === 'all' && !!text));
   return {
     tasks: useAnswer(query, (text) => !!workspace.id && long(text), (q, signal): Promise<FoundTask[]> => call('GET /tasks/search', { query: { q }, signal })),
-    docs: useAnswer(query, long, (q, signal) => call('GET /api/docs-search', { query: { q }, signal })),
+    docs: useAnswer(query, long, (q, signal) => call('GET /api/docs-search', { query: { q, ...inThisLanguage() }, signal })),
     notes: useAnswer(query, looked('notes'), listNotes),
     events: useAnswer(query, looked('events'), (q, signal) => call('GET /api/schedule/search', { query: { q }, signal })),
   };

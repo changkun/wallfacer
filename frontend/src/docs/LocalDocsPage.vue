@@ -15,7 +15,7 @@ import PageFrame from '../ui/PageFrame.vue';
 import PageList from '../ui/PageList.vue';
 import { useResource } from '../ui/resource';
 import { useSize } from '../lib/useSize';
-import { docPage, headingRead, type DocPage } from './page';
+import { docPage, headingRead, inThisLanguage, type DocPage } from './page';
 
 const FIRST = 'guide/getting-started';
 const CATEGORY: Record<string, string> = { guide: 'Guide', internals: 'Technical reference' };
@@ -27,7 +27,7 @@ const named = computed<string>((before) => (route.path.startsWith('/docs') ? /^\
 const slug = computed(() => named.value || FIRST);
 const address = (entry: { slug: string }) => `/docs/${entry.slug}`;
 
-const list = useResource((signal) => call('GET /api/docs', { signal }));
+const list = useResource((signal) => call('GET /api/docs', { query: inThisLanguage(), signal }));
 const sectionOf = (entry: DocEntry) => entry.section || CATEGORY[entry.category] || entry.category;
 const sections = computed(() => {
   const all = list.data.value ?? [];
@@ -40,8 +40,10 @@ const sections = computed(() => {
 const page = useResource<DocPage | null>(async (signal) => {
   const asked = slug.value;
   try {
-    const answer = await request('GET', `/api/docs/${encodeURI(asked)}`, { signal });
-    return docPage(await answer.text(), asked);
+    const read = async (query = '') => (await request('GET', `/api/docs/${encodeURI(asked)}${query}`, { signal })).text();
+    const { lang } = inThisLanguage();
+    const [english, text] = await Promise.all([read(), lang ? read(`?lang=${lang}`) : undefined]);
+    return text === undefined || text === english ? docPage(english, asked) : docPage(text, asked, { language: lang!, english });
   } catch (e) {
     if (e instanceof ApiError && e.status === 404) return null;
     throw e;

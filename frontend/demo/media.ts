@@ -6,7 +6,7 @@ import { addressOfPicture } from './answers';
 import { noteMissing } from './missing';
 import { isOfServer } from './transport';
 
-const guide = import.meta.glob<string>('../../docs/guide/images/*.png', { import: 'default', query: '?url', eager: true });
+const guide = import.meta.glob<string>('../../docs/guide/**/images/*.png', { import: 'default', query: '?url', eager: true });
 const NOTHING = 'data:,';
 
 /** Where the demo has a page that agents made for a person, or ''. Its files name each other, so they keep their folder. */

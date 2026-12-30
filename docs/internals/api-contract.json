@@ -614,7 +614,7 @@
       "method": "GET",
       "pattern": "/api/docs",
       "name": "ListDocs",
-      "description": "List the pages of the embedded docs in reading order.",
+      "description": "List the pages of the embedded docs in reading order. ?lang= asks for another language than English, such as zh; what it lacks is in English.",
       "tags": [
         "docs"
       ]
@@ -623,7 +623,7 @@
       "method": "GET",
       "pattern": "/api/docs/{slug...}",
       "name": "GetDoc",
-      "description": "Serve one page of the docs as Markdown.",
+      "description": "Serve one page of the docs as Markdown, in the language of ?lang= if there is one in it.",
       "tags": [
         "docs"
       ]
@@ -632,7 +632,7 @@
       "method": "GET",
       "pattern": "/api/docs-search",
       "name": "SearchDocs",
-      "description": "Search the titles and the text of the docs for ?q=; at most 20 hits, those in a title first.",
+      "description": "Search the titles and the text of the docs for ?q=, in the language of ?lang=; at most 20 hits, those in a title first.",
       "tags": [
         "docs"
       ]

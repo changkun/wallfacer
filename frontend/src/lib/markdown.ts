@@ -59,7 +59,13 @@ said.renderer.rules.image = (tokens, i, options, env, self) => {
   return `<a href="${escapeHtml(href)}" target="_blank" rel="noopener noreferrer">${escapeHtml(name)}</a>`;
 };
 
-const files = markdown(true).use(anchor, {
+const files = markdown(true).use((md) => {
+  // The rule after it leaves a heading alone that has a name.
+  md.core.ruler.push('given_ids', ({ tokens, env }) => {
+    const headings = tokens.filter((token) => token.type === 'heading_open');
+    (env as DocumentOptions).ids?.slice(0, headings.length).forEach((id, i) => headings[i].attrSet('id', id));
+  });
+}).use(anchor, {
   permalink: false,
   slugify: (s: string) =>
     s.toLowerCase().replace(/[^\w\s-]/g, '').replace(/\s+/g, '-').replace(/-+/g, '-').trim(),
@@ -68,6 +74,8 @@ const files = markdown(true).use(anchor, {
 interface DocumentOptions {
   /** The folder of the docs that the file is in; its pictures are next to it. Those of any other file keep their address. */
   baseDir?: string;
+  /** Names for its headings, in their order. A page in another language has those of the English one, so that a link leads to the same section in each. */
+  ids?: string[];
   /**
    * Marks each block with the line it starts on, counted from 1, in
    * data-source-line. The comments on a spec find their place by it.
@@ -128,6 +136,9 @@ said.renderer.rules.link_open = (tokens, i, options, env: SaidOptions, self) => 
 export function renderMarkdown(text: string, options: SaidOptions = {}): string {
   return said.render(text, options);
 }
+
+/** The names that the headings of a file get, in their order. */
+export const headingIds = (text: string): string[] => files.parse(text, {}).filter((token) => token.type === 'heading_open').map((token) => token.attrGet('id') ?? '');
 
 /** A file, as HTML that is safe to put in the page. */
 export function renderDocument(text: string, options: DocumentOptions = {}): string {

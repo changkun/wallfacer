@@ -143,6 +143,14 @@ describe('a page', () => {
     expect(links('[a](board.md) [b](./board.md#x) [c](../internals/y.md) [d](#z) [e](https://x.org/a.md) [f](mailto:a@b.c) [g](../../README.md)'))
       .toEqual(['/docs/guide/board', '/docs/guide/board#x', '/docs/internals/y', '#z', 'https://x.org/a.md', 'mailto:a@b.c', '../../README.md']);
   });
+  it('has in another language the sections of the English one, the links to the same pages and its own pictures', () => {
+    const english = '# Board\n\n## Columns\n\n### The Filter\n\n## Columns\n\n## Late\n';
+    const { title, html, contents } = docPage('# 看板\n\n[计划](plan.md#states) [自己](#columns) [参考](../../internals/y.md) ![图](images/board.png)\n\n## 列\n\n### 筛选\n\n## 列\n\n## 后来\n\n## More\n', 'guide/board', { language: 'zh', english });
+    expect(title).toBe('看板');
+    expect(contents.map((h) => `${h.id} ${h.text}`)).toEqual(['columns 列', 'the-filter 筛选', 'columns-1 列', 'late 后来', 'more More']);
+    expect([...html.matchAll(/href="([^"]*)"/g)].map((m) => m[1])).toEqual(['/docs/guide/plan#states', '#columns', '/docs/internals/y']);
+    expect(html).toContain('/api/docs-asset/guide/zh/images/board.png');
+  });
   it('takes its title from the first line', () => {
     expect(docPage('# One\n\nText', 'a/b')).toMatchObject({ title: 'One', contents: [] });
     expect(docPage('Text', 'a/b').html).toContain('Text');

@@ -705,11 +705,11 @@ export interface Routes {
   'DELETE /pages': {
     answer: null;
   };
-  /** List the pages of the embedded docs in reading order. */
+  /** List the pages of the embedded docs in reading order. ?lang= asks for another language than English, such as zh; what it lacks is in English. */
   'GET /api/docs': {
     answer: DocEntry[];
   };
-  /** Search the titles and the text of the docs for ?q=; at most 20 hits, those in a title first. */
+  /** Search the titles and the text of the docs for ?q=, in the language of ?lang=; at most 20 hits, those in a title first. */
   'GET /api/docs-search': {
     answer: DocSearchHit[];
   };

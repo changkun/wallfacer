@@ -417,17 +417,17 @@ var Routes = []Route{
 
 	{
 		Method: http.MethodGet, Pattern: "/api/docs", Name: "ListDocs",
-		Description: "List the pages of the embedded docs in reading order.",
+		Description: "List the pages of the embedded docs in reading order. ?lang= asks for another language than English, such as zh; what it lacks is in English.",
 		Tags:        []string{"docs"},
 	},
 	{
 		Method: http.MethodGet, Pattern: "/api/docs/{slug...}", Name: "GetDoc",
-		Description: "Serve one page of the docs as Markdown.",
+		Description: "Serve one page of the docs as Markdown, in the language of ?lang= if there is one in it.",
 		Tags:        []string{"docs"},
 	},
 	{
 		Method: http.MethodGet, Pattern: "/api/docs-search", Name: "SearchDocs",
-		Description: "Search the titles and the text of the docs for ?q=; at most 20 hits, those in a title first.",
+		Description: "Search the titles and the text of the docs for ?q=, in the language of ?lang=; at most 20 hits, those in a title first.",
 		Tags:        []string{"docs"},
 	},
 	{

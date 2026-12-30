@@ -1,6 +1,10 @@
 // A page of the docs, made from its Markdown: the text with links that lead to
 // pages of the console, and the headings for the list of contents.
-import { renderDocument } from '../lib/markdown';
+import { language } from '../i18n';
+import { headingIds, renderDocument } from '../lib/markdown';
+
+/** What asks the server for the docs in the language of the console. A page that is only in English comes in English. */
+export const inThisLanguage = (): { lang?: string } => (language === 'en' ? {} : { lang: language });
 
 export interface Heading {
   id: string;
@@ -15,19 +19,28 @@ export interface DocPage {
   contents: Heading[];
 }
 
-/** The address in the console of what a file of the docs links to. */
-function addressOf(href: string, slug: string): string | null {
+/** The address in the console of what a file of the docs links to. A page has the same one in each language. */
+function addressOf(href: string, folder: string, language?: string): string | null {
   if (/^([a-z][a-z0-9+.-]*:|\/\/|#)/i.test(href)) return null;
-  const { pathname, hash } = new URL(href, `http://docs/docs/${slug}`);
-  return pathname.startsWith('/docs/') && pathname.endsWith('.md') ? pathname.slice(0, -3) + hash : null;
+  const { pathname, hash } = new URL(href, `http://docs/docs/${folder}/`);
+  const page = language && pathname.startsWith(`/docs/${folder}/`) ? pathname.replace(`/${folder}/`, `/${folder.slice(0, -language.length - 1)}/`) : pathname;
+  return page.startsWith('/docs/') && page.endsWith('.md') ? page.slice(0, -3) + hash : null;
 }
 
-export function docPage(markdown: string, slug: string): DocPage {
+/** The title in the first line, and what comes after it. */
+function parts(markdown: string): { title: string; text: string } {
   const [, title = '', text] = /^(?:# (.*)\r?\n)?([\s\S]*)$/.exec(markdown)!;
-  const folder = slug.slice(0, Math.max(0, slug.lastIndexOf('/')));
-  const doc = new DOMParser().parseFromString(renderDocument(text, { baseDir: folder }), 'text/html');
+  return { title, text };
+}
+
+/** `of` is for a page in another language: which one it is, and the page in English, which has the names of the sections. */
+export function docPage(markdown: string, slug: string, of?: { language: string; english: string }): DocPage {
+  const { title, text } = parts(markdown);
+  const folder = [slug.slice(0, Math.max(0, slug.lastIndexOf('/'))), of?.language].filter(Boolean).join('/');
+  const ids = of && headingIds(parts(of.english).text);
+  const doc = new DOMParser().parseFromString(renderDocument(text, { baseDir: folder, ids }), 'text/html');
   for (const link of doc.querySelectorAll('a[href]')) {
-    const address = addressOf(link.getAttribute('href')!, slug);
+    const address = addressOf(link.getAttribute('href')!, folder, of?.language);
     if (address) link.setAttribute('href', address);
   }
   const contents = [...doc.querySelectorAll('h2[id], h3[id]')].map((h): Heading => ({

@@ -77,3 +77,43 @@ func TestDocsNotFound(t *testing.T) {
 		}
 	}
 }
+
+// TestDocsInAnotherLanguage has the pages of a language under the slugs of the English ones, and
+// those that it does not have in English.
+func TestDocsInAnotherLanguage(t *testing.T) {
+	t.Parallel()
+	files := fstest.MapFS{
+		"docs/guide/usage.md":       {Data: []byte("# Guide\n\n## Reading Order\n\n### Begin\n\n- [Board](board.md)\n- [Plan](plan.md)\n")},
+		"docs/guide/board.md":       {Data: []byte("# Board\n\nMerge a task.\n")},
+		"docs/guide/plan.md":        {Data: []byte("# Plan\n\nMerge a spec.\n")},
+		"docs/guide/zh/usage.md":    {Data: []byte("# 指南\n\n## 阅读顺序\n\n### 开始\n\n- [看板](board.md)\n- [Plan](plan.md)\n")},
+		"docs/guide/zh/board.md":    {Data: []byte("# 看板\n\n验收后合并任务。\n")},
+		"docs/guide/images/a.png":   {Data: []byte("picture")},
+		"docs/internals/zh.md":      {Data: []byte("# Languages\n")},
+		"docs/internals/runner.md":  {Data: []byte("# Runner\n")},
+		"docs/elsewhere/zh/page.md": {Data: []byte("# Elsewhere\n")},
+	}
+	docs, mux := NewDocs(files), http.NewServeMux()
+	mux.HandleFunc("GET /api/docs", docs.ListDocs)
+	mux.HandleFunc("GET /api/docs/{slug...}", docs.GetDoc)
+	mux.HandleFunc("GET /api/docs-search", docs.SearchDocs)
+	for target, want := range map[string]string{
+		"/api/docs?lang=zh": `[{"slug":"guide/board","title":"看板","category":"guide","section":"开始","order":1},` +
+			`{"slug":"guide/plan","title":"Plan","category":"guide","section":"开始","order":2},` +
+			`{"slug":"internals/internals","title":"Technical Internals","category":"internals","order":0},` +
+			`{"slug":"internals/runner","title":"Runner","category":"internals","order":0},` +
+			`{"slug":"internals/zh","title":"Languages","category":"internals","order":0}]`,
+		"/api/docs/guide/board?lang=zh":     "# 看板\n\n验收后合并任务。\n",
+		"/api/docs/guide/plan?lang=zh":      "# Plan\n\nMerge a spec.\n",
+		"/api/docs/guide/board?lang=en":     "# Board\n\nMerge a task.\n",
+		"/api/docs/guide/board?lang=..%2Fx": "# Board\n\nMerge a task.\n",
+		"/api/docs-search?lang=zh&q=合并":     `[{"slug":"guide/board","title":"看板","snippet":"看板 验收后合并任务。"}]`,
+		"/api/docs-search?lang=zh&q=merge":  `[{"slug":"guide/plan","title":"Plan","snippet":"Plan Merge a spec."}]`,
+	} {
+		w := httptest.NewRecorder()
+		mux.ServeHTTP(w, httptest.NewRequest(http.MethodGet, target, nil))
+		if got := w.Body.String(); w.Code != http.StatusOK || strings.TrimSpace(got) != strings.TrimSpace(want) {
+			t.Errorf("GET %s = %d %s\nwant %s", target, w.Code, got, want)
+		}
+	}
+}

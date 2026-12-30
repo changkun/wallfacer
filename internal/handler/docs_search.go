@@ -4,7 +4,6 @@
 package handler
 
 import (
-	"io/fs"
 	"net/http"
 	"regexp"
 	"slices"
@@ -32,13 +31,13 @@ const docSearchLimit = 20
 
 // SearchDocs answers a search over the titles and the text of all pages.
 func (d *Docs) SearchDocs(w http.ResponseWriter, r *http.Request) {
-	reply.JSON(w, http.StatusOK, d.search(r.URL.Query().Get("q")))
+	reply.JSON(w, http.StatusOK, d.search(r))
 }
 
-// search returns the pages that hold query in any case, the ones with it in
+// search returns the pages that hold the query of r in any case, the ones with it in
 // their title first. A query under two bytes finds nothing.
-func (d *Docs) search(query string) []docSearchHit {
-	q := strings.TrimSpace(query)
+func (d *Docs) search(r *http.Request) []docSearchHit {
+	q := strings.TrimSpace(r.URL.Query().Get("q"))
 	if len(q) < 2 {
 		return []docSearchHit{}
 	}
@@ -50,7 +49,7 @@ func (d *Docs) search(query string) []docSearchHit {
 			if tree.sections && name == tree.index {
 				continue // it repeats what the pages are about
 			}
-			data, err := fs.ReadFile(d.files, dir+"/"+name+".md")
+			data, err := d.read(r, dir, name)
 			if err != nil {
 				continue
 			}

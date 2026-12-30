@@ -1,7 +1,7 @@
 // The other parts of the console that change with the state, and those that answer to a question.
 import type { GraphNode, InboxItem, ShippingComing, Task, TaskStatus } from '../../src/api/types.gen';
 import { answerTo } from '../answers';
-import { searchDocs } from '../docs';
+import { listDocs, searchDocs } from '../docs';
 import { type World, now } from '../world';
 import { openIn } from './notes';
 import type { Table } from './table';
@@ -79,5 +79,6 @@ export const rest: Table = {
     const words = (query.get('q') ?? '').toLowerCase();
     return events.filter((e) => e.title.toLowerCase().includes(words)).slice(0, 20);
   },
+  'GET /api/docs': () => listDocs(),
   'GET /api/docs-search': (_, { query }) => searchDocs(query.get('q') ?? ''),
 };
