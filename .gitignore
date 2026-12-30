@@ -18,6 +18,7 @@ frontend/dist/*
 # ...except the icon and the pictures of the guide, the README and the demo.
 !frontend/public/static/*.png
 !docs/guide/images/*.png
+!docs/guide/zh/images/*.png
 !assets/*.png
 !site/public/*.png
 !frontend/scripts/ui-shots/seed/evidence/*.png

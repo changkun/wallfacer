@@ -34,6 +34,10 @@ cd "${UI_SHOTS_TOOLS:-/tmp/wallfacer-ui-tools}"
 node icon.mjs "$repo/frontend"
 
 # Its start page shows the beginning of the demo until somebody starts it.
+# The site is not built without its pictures, so a language begins with the English ones.
+for picture in "$repo"/site/public/demo-*-light.webp "$repo"/site/public/demo-*-dark.webp; do
+  [ -e "${picture%.webp}-zh.webp" ] || cp "$picture" "${picture%.webp}-zh.webp"
+done
 make -C "$repo" --no-print-directory site
 node demo-picture.mjs --site "$repo/site/dist" --out "$shots"
 for picture in "$shots"/demo-*.png; do
