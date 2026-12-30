@@ -1437,6 +1437,11 @@ var Routes = []Route{
 		Tags:        []string{"inbox"},
 	},
 	{
+		Method: http.MethodGet, Pattern: "/api/notices", Name: "GetNotices",
+		Description: "What the person was told in the last two weeks, the newest first and at most fifty.",
+		Tags:        []string{"inbox"},
+	},
+	{
 		Method: http.MethodGet, Pattern: "/api/notices/stream", Name: "StreamNotices",
 		Description: "SSE: what the person should know now. ?shows=true for a page that can show it while the person looks at something else.",
 		Tags:        []string{"schedule"},

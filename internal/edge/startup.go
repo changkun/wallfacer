@@ -38,6 +38,7 @@ import (
 	"latere.ai/x/wallfacer/internal/hookfile"
 	"latere.ai/x/wallfacer/internal/linear"
 	"latere.ai/x/wallfacer/internal/logger"
+	"latere.ai/x/wallfacer/internal/notice"
 	"latere.ai/x/wallfacer/internal/pkg/folderlock"
 	"latere.ai/x/wallfacer/internal/prompts"
 	"latere.ai/x/wallfacer/internal/rules"
@@ -149,6 +150,13 @@ func Start(configDir string, cfg ServerConfig, vueDist, docsFS fs.FS) (_ *Server
 		}
 	})
 	e := New(h, book)
+	told := notice.NewRecord(filepath.Join(configDir, "notices.json"))
+	e.agenda.crier.Keep(told)
+	wsMgr.OnDelete(func(id string, _ *store.Store) {
+		if err := told.Forget(id); err != nil {
+			logger.Main.Warn("what the person was told about a deleted workspace is still there", "workspace", id, "error", err)
+		}
+	})
 	h.SetCrier(e.agenda.crier.Say)
 	away := e.tellAway(slack.NewConnection(slack.Services, envconfig.Secret{EnvFile: cfg.EnvFile, Name: slackSecret}))
 	if cfg.Awake != nil {

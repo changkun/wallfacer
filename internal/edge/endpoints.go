@@ -104,6 +104,7 @@ func (e *Edge) ownEndpoints() map[string]endpoint {
 		"DeleteEvent":    {serve: e.agenda.DeleteEvent},
 		"PlanEvent":      {serve: e.agenda.PlanEvent},
 		"OpenEventNote":  {board: e.agenda.OpenEventNote},
+		"GetNotices":     {serve: e.agenda.GetNotices},
 		"StreamNotices":  {serve: e.agenda.StreamNotices},
 		"SayUsed":        {serve: e.agenda.SayUsed},
 		"GetInbox":       {serve: e.core.GetInbox},

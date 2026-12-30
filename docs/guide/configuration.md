@@ -595,6 +595,7 @@ With `-home` or `WALLFACER_HOME`, that folder takes the place of `~/.wallfacer`.
 | `~/.wallfacer/server-….secret` | The token for each of them, unless it is in the keyring |
 | `~/.wallfacer/calendars/` | Your events, what is planned for them, and what was read from connected calendars |
 | `~/.wallfacer/calendar-….secret` | The addresses of calendars and connections to Google, unless they are in the keyring |
+| `~/.wallfacer/notices.json` | The notifications of the last two weeks, which the [Inbox](inbox.md) lists |
 | `~/.wallfacer/recording.json` | How recordings are transcribed, and how long they are kept |
 | `~/.wallfacer/speech-service.secret` | The transcription service, with its key, unless it is in the keyring |
 | `~/.wallfacer/backup.json` | The folder for [backups](backup.md), and how the last ones went |

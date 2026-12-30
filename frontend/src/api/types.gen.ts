@@ -2346,6 +2346,12 @@ export interface Notice {
   at: string;
 }
 
+/** noticeList is what the person was told lately. */
+export interface NoticeList {
+  /** the newest first */
+  notices: Notice[];
+}
+
 /** An OrganizationChoice names an organization by its slug. */
 export interface OrganizationChoice {
   organization: string;

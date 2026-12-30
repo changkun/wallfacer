@@ -1,6 +1,6 @@
 {
   "generated_from": "internal/apicontract/routes.go",
-  "route_count": 296,
+  "route_count": 297,
   "routes": [
     {
       "method": "GET",
@@ -2360,6 +2360,15 @@
       "pattern": "/api/inbox",
       "name": "GetInbox",
       "description": "What goes no further without the person, over all their workspaces, the newest first. It asks no host: that of the open workspace is asked by GET /shipping.",
+      "tags": [
+        "inbox"
+      ]
+    },
+    {
+      "method": "GET",
+      "pattern": "/api/notices",
+      "name": "GetNotices",
+      "description": "What the person was told in the last two weeks, the newest first and at most fifty.",
       "tags": [
         "inbox"
       ]

@@ -6,6 +6,7 @@ package edge
 import (
 	"encoding/json/v2"
 	"net/http"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -52,6 +53,12 @@ func TestWhatWasPlannedHappens(t *testing.T) {
 		}
 	}
 
+	// It is still there when the pop-up has gone.
+	var told noticeList
+	if status, code := ask(t, http.MethodGet, srv.URL+"/api/notices", nil, &told); status != http.StatusOK || len(told.Notices) != 2 || told.Notices[0].Title != "Review for gone" {
+		t.Errorf("GET /api/notices = %d %s %+v", status, code, told)
+	}
+
 	// The note that was made for it is the one that a page opens.
 	open := func(e calendar.Entry, start time.Time) (n notes.Note, status int, code string) {
 		t.Helper()
@@ -70,5 +77,13 @@ func TestWhatWasPlannedHappens(t *testing.T) {
 	}
 	if _, status, code := open(made["parser"], start.Add(time.Hour)); status != http.StatusNotFound || code != "event_not_found" {
 		t.Errorf("an event at another time is answered with %d %s", status, code)
+	}
+
+	// What was said about a workspace goes with it.
+	if status, code := ask(t, http.MethodDelete, srv.URL+"/api/workspaces/parser", nil, nil); status != http.StatusOK {
+		t.Fatalf("the workspace is deleted with %d %s", status, code)
+	}
+	if status, code := ask(t, http.MethodGet, srv.URL+"/api/notices", nil, &told); status != http.StatusOK || slices.ContainsFunc(told.Notices, func(n notice.Notice) bool { return n.Workspace == "parser" }) {
+		t.Errorf("after that GET /api/notices = %d %s %+v", status, code, told)
 	}
 }

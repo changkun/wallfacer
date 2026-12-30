@@ -84,6 +84,7 @@ import type {
   NoteList,
   NoteRecording,
   NoteTranscript,
+  NoticeList,
   OrganizationChoice,
   OrganizationLeft,
   OrganizationMember,
@@ -1844,6 +1845,10 @@ export interface Routes {
   /** What goes no further without the person, over all their workspaces, the newest first. It asks no host: that of the open workspace is asked by GET /shipping. */
   'GET /api/inbox': {
     answer: Inbox;
+  };
+  /** What the person was told in the last two weeks, the newest first and at most fifty. */
+  'GET /api/notices': {
+    answer: NoticeList;
   };
   /** Say that a person uses the console now. A notice that comes before this goes nowhere else; one after which nobody has for two minutes goes to Slack. */
   'POST /api/notices/used': {

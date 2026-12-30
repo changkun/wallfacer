@@ -61,6 +61,7 @@ const (
 type Crier struct {
 	system func(context.Context, Notice) error // nil where the system shows none
 	away   *Away                               // nil where nobody is told away from the computer
+	record *Record                             // nil where what was said is not kept
 
 	mu    sync.Mutex
 	pages map[*page]struct{}
@@ -84,6 +85,17 @@ func (c *Crier) HasSystem() bool { return c.system != nil }
 
 // Follow has away get each notice too. It is called before the first one.
 func (c *Crier) Follow(away *Away) { c.away = away }
+
+// Keep has record keep each notice. It is called before the first one.
+func (c *Crier) Keep(record *Record) { c.record = record }
+
+// Told returns what the person was told lately, the newest first.
+func (c *Crier) Told() ([]Notice, error) {
+	if c.record == nil {
+		return nil, nil
+	}
+	return c.record.List()
+}
 
 // Used says that the person is here, and so has seen what there was to see.
 func (c *Crier) Used() {
@@ -115,6 +127,9 @@ func (c *Crier) Listen(shows bool) (notices <-chan Notice, stop func()) {
 // Say shows a notice to the person. It sets its ID and time.
 func (c *Crier) Say(ctx context.Context, n Notice) {
 	n.ID, n.At = uuid.NewString(), time.Now()
+	if c.record != nil { // before a page hears of it and asks for all
+		c.record.add(n)
+	}
 	if c.away != nil {
 		c.away.take(n)
 	}

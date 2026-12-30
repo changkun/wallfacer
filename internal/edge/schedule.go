@@ -31,6 +31,8 @@ var (
 		"The schedule can be read for 100 days at most. Choose fewer days.")
 	failScheduleTime = failure.New(http.StatusBadRequest, "schedule_time",
 		"The request has a time that cannot be read. Reload the page and try again.")
+	failNoticesNotRead = failure.New(http.StatusInternalServerError, "notices_not_read",
+		"The notifications could not be read. See the server log.")
 	failEventNotNamed = failure.New(http.StatusBadRequest, "event_not_named",
 		"The request does not name an event. Reload the page and try again.")
 )
@@ -144,6 +146,23 @@ func (a agenda) StreamSchedule(w http.ResponseWriter, r *http.Request) {
 	changes, stop := a.book.Changes()
 	defer stop()
 	stream(w, r, changes, func(out *sse.Writer, _ struct{}) error { return out.JSON("changed", struct{}{}) })
+}
+
+// noticeList is what the person was told lately.
+//
+//ts:export NoticeList
+type noticeList struct {
+	Notices []notice.Notice `json:"notices"` // the newest first
+}
+
+// GetNotices handles GET /api/notices.
+func (a agenda) GetNotices(w http.ResponseWriter, r *http.Request) {
+	told, err := a.crier.Told()
+	if err != nil {
+		failNoticesNotRead.Answer(w, r, err)
+		return
+	}
+	reply.JSON(w, http.StatusOK, noticeList{append([]notice.Notice{}, told...)})
 }
 
 // StreamNotices sends each "notice" that the person should see. With shows=true the
