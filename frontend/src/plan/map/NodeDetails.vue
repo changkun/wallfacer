@@ -69,7 +69,7 @@ const shownPulls = computed(() => (pulls.data.value?.some((of) => of.pull_reques
   <section class="node">
     <p class="node__state"><StateGlyph :glyph="node.state.glyph" :share="node.state.share" :away="node.archived" label="" :size="14" /> {{ kindOf(node) }}<template v-if="node.status !== 'routine'"> · {{ node.state.label }}</template><template v-if="node.archived && node.status !== 'archived'">, archived</template></p>
     <h2 class="node__name">{{ node.label }}</h2>
-    <p v-if="task && node.status === 'routine'" class="node__quiet">{{ timesText(task) }}. {{ nextRun(task, now, rules.against('autoimplement')) }}.</p>
+    <p v-if="task && node.status === 'routine'" class="node__quiet">{{ t('{0}. {1}.', timesText(task), nextRun(task, now, rules.against('autoimplement'))) }}</p>
     <p v-else-if="graph.blocked.has(node.id) && !blockers" class="node__quiet">Blocked by unfinished work.</p>
     <p v-if="next?.reason" class="node__quiet">{{ next.reason }}</p>
     <p v-if="spec && changed" class="node__changed"><ChangedCode :spec="spec" :of="changed" /></p>

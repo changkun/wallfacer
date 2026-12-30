@@ -8,7 +8,7 @@ export const whiteboard = {
   'The drawing could not be loaded.': '无法加载白板。',
   'The drawing could not be loaded. {0}': '无法加载白板。{0}',
   'The drawings could not be loaded.': '无法加载白板。',
-  'The drawing was not saved. {0} Your changes are kept in this browser.': '未能保存白板。{0}你的更改保留在这个浏览器中。',
+  'The drawing was not saved. {0} Your changes are kept in this browser.': '未能保存白板，你的更改保留在这个浏览器中。{0}',
   'The drawing was not renamed.': '未能重命名白板。',
   'The drawing was not created.': '未能新建白板。',
   'The drawing was not deleted.': '未能删除白板。',

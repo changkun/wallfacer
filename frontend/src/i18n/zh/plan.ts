@@ -200,4 +200,5 @@ export const plan = {
   'There is no pull request in {0}.': '{0} 中没有 pull request。',
   'Next steps': '下一步',
   Next: '下一个',
+  '{0}. {1}.': '{0}。{1}。',
 };
