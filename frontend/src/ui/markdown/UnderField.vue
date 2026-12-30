@@ -22,23 +22,17 @@
 .under-field:empty {
   display: none;
 }
-/* The button of a model is wider than its logo, which stands below the mark of what can be added. */
-.under-field > :deep(.model-field:first-child) {
-  margin-left: -7px;
-}
-/* What opens is as wide as its words, and as high as the line. */
+/* What opens is as wide as its words, which begin where the line does, and as high as the line. */
 .under-field > :deep(.select-button) {
   width: auto;
   max-width: 100%;
   min-height: var(--h-control-sm);
+  margin-left: -9px;
 }
 @media (max-width: 860px) {
-  .under-field > :deep(.model-field:first-child) {
-    margin-left: -13px;
-  }
   .under-field > :deep(.select-button) {
     min-height: 40px;
-    margin-left: -6px;
+    margin-left: -12px;
   }
 }
 </style>

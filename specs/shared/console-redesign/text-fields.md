@@ -86,7 +86,7 @@ With a line of its own for the buttons (`stacked`) it has room for two more:
   only grey letters until it can be pressed.
 - **It grows with the text**, and the buttons stay on the last line. A field narrower than 440px,
   and one at the foot of a phone, gives the text the whole width while somebody writes and puts
-  the buttons below it. One with several lines from the beginning (`rows`) has them below on a
+  the buttons below it. The narrow one does so all the time when what the agent runs on is in it. One with several lines from the beginning (`rows`) has them below on a
   computer too. Files stand above the text.
 - **What a message goes with is outside of it** (`UnderField.vue`), in grey words without a
   frame, on the line of the text: the model as its logo alone, the spec, what was attached, the

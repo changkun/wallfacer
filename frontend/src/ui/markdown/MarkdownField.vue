@@ -13,7 +13,8 @@ const choices = { [TOOLS]: shared(getStored(TOOLS)), [QUIET]: shared(getStored(Q
 // is the text as typed.
 //
 // It has one shape wherever somebody writes to somebody: a line with one button for all that can
-// be added at its left, and at its right what speaks and sends. It grows with the text. In a
+// be added at its left, and at its right what speaks, a value that goes with the text, and what
+// sends. It grows with the text. In a
 // narrow place, such as the foot of a phone (AtFoot), the text takes the whole width while
 // somebody writes, and the buttons are below it. The tools for the text come when it is selected,
 // and stay once they are asked for. A text that is a page of its own has everything above it, as
@@ -69,8 +70,10 @@ const emit = defineEmits<{
   /** One of `adds`. */
   add: [string];
 }>();
-defineSlots<{
+const slots = defineSlots<{
   default?: (props: { resting: boolean }) => unknown;
+  /** A value that goes with the text, such as the model, at the left of what sends it. At the foot of a phone it is there while somebody writes. */
+  beside?: () => unknown;
   /** What comes with the text, such as its files. */
   under?: () => unknown;
   /** At the foot of a phone, what stands in place of the microphone while nobody writes. */
@@ -191,7 +194,8 @@ const resting = computed(() => atFoot.value && !inUse.value);
 /** Beside the buttons a text would have less than this left for its lines. */
 const NARROW = 440;
 const isNarrow = computed(() => atFoot.value || (size.width > 0 && size.width < NARROW));
-const stacked = computed(() => (isNarrow.value && inUse.value) || (props.rows > 1 && !atFoot.value));
+// A value beside what sends takes the room of the text also while nobody writes. Only a phone leaves it out then.
+const stacked = computed(() => (isNarrow.value && (inUse.value || (!!slots.beside && !atFoot.value))) || (props.rows > 1 && !atFoot.value));
 /** A text that is a page of its own. */
 const onTop = computed(() => props.bare && !atFoot.value);
 const isSmall = computed(() => props.small && !atFoot.value);
@@ -247,8 +251,6 @@ function showTools() {
 defineExpose({
   focus: () => view.focus(),
   element: () => view.contentDOM,
-  /** Whether it is one line at the foot of a phone, because nobody writes. */
-  resting,
 });
 </script>
 
@@ -276,6 +278,7 @@ defineExpose({
       </template>
       <slot v-if="resting && $slots.rest" name="rest" />
       <span v-else-if="dictation.listen && !onTop" class="md-field__speak"><SpeakButton ref="speaker" @text="say" /></span>
+      <span v-if="$slots.beside && !resting" class="md-field__beside"><slot name="beside" /></span>
       <slot :resting="resting" />
     </div>
     <Teleport v-for="p in parts" :key="p.id" :to="hostOf(p.id)"><slot name="part" :id="p.id" /></Teleport>

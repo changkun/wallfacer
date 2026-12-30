@@ -123,7 +123,6 @@ onBeforeUnmount(() => { for (const type of ['dragover', 'drop'] as const) window
 defineExpose({
   focus: () => field.value?.focus(),
   element: () => field.value?.element(),
-  resting: computed(() => !!field.value?.resting),
   /** Why the text cannot be sent yet, or ''. */
   problem: computed(() => (coming.value.length ? 'A file is still uploading.' : '')),
 });
@@ -136,6 +135,7 @@ defineExpose({
         <slot name="with" />
         <FileList class="files-field__list" label="Files to attach" removable :files="files.map(at)" :coming="coming.map((c) => c.file.name)" @remove="remove" />
       </template>
+      <template v-if="$slots.beside" #beside><slot name="beside" /></template>
       <template #default="{ resting }">
         <input ref="chooser" type="file" multiple hidden aria-label="Files to add" @change="onChosen">
         <slot :resting="resting" />

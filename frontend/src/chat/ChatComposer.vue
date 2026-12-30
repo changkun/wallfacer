@@ -11,7 +11,6 @@ import AppIcon from '../ui/AppIcon.vue';
 import SendButton from '../ui/SendButton.vue';
 import type { MenuItem } from '../ui/AppMenu.vue';
 import UnderField from '../ui/markdown/UnderField.vue';
-import { useUsed } from '../ui/used';
 import { firstWord, type Source } from '../ui/markdown/useSuggestions';
 import { useAbout } from './about';
 import SubjectLine from './SubjectLine.vue';
@@ -83,13 +82,6 @@ function attach(what: string) {
   else subject.attach();
 }
 
-// At the foot of a phone the model is there while somebody writes, as the buttons of the field
-// are, and the field does not become smaller while the model is chosen.
-const { used, onFocusout } = useUsed(() => [root.value]);
-function onFocusin(e: FocusEvent) {
-  if (e.target === field.value?.element()) used.value = true;
-}
-
 // --- Sending -------------------------------------------------------------------
 
 const missing = ref('');
@@ -149,9 +141,10 @@ defineExpose({
 </script>
 
 <template>
-  <div ref="root" class="composer" @focusin="onFocusin" @focusout="onFocusout">
+  <div ref="root" class="composer">
     <p v-if="missing || sending.error.value" class="composer__error" role="alert"><AppIcon name="alert" :size="14" /> {{ missing || sending.error.value }}</p>
-    <FilesField ref="field" v-model="text" v-model:files="files" :of="chat" :used="used" label="Message" :placeholder="newSpec ? 'What should be built?' : asks || 'Message the agent…'" :sources="sources" :more="more" @attach="attach" @keydown="onKeydown">
+    <FilesField ref="field" v-model="text" v-model:files="files" :of="chat" label="Message" :placeholder="newSpec ? 'What should be built?' : asks || 'Message the agent…'" :sources="sources" :more="more" @attach="attach" @keydown="onKeydown">
+      <template #beside><ModelField v-model="prefs.model" :rules="rules.here" label="Model" /></template>
       <!-- While nothing is written it takes the place of the button that sends. -->
       <button
         v-if="answering" type="button" class="icon-btn" :class="{ 'solid send-button': !something }" aria-label="Stop" title="Stop the answer"
@@ -160,7 +153,6 @@ defineExpose({
       <SendButton v-if="!answering || something" label="Send" :title="`Send (${prefs.sendKey})`" :disabled="!something || !!field?.problem" :busy="sending.busy(chat)" @click="send" />
     </FilesField>
     <UnderField class="composer__under">
-      <ModelField v-if="!field?.resting" v-model="prefs.model" :rules="rules.here" label="Model" />
       <SubjectLine :chat="chat" :new-spec="newSpec" @old="chats.keep(chat, { text })" />
     </UnderField>
     <SpecPicker v-model:open="findSpec" :specs="about.choices.value" :current="about.spec.value" :anchor="root" @choose="about.choose" />
@@ -182,7 +174,6 @@ defineExpose({
   font-size: var(--fs-base);
   color: var(--err-ink);
 }
-/* The names stand below the text and, without the logo of the model, where that stood. */
 .composer__under {
   margin-top: -2px;
   gap: 0 8px;

@@ -63,6 +63,15 @@ describe('writing a message', () => {
     expect(server.posted()).toHaveLength(1);
   });
 
+  it('gives the text the whole width of a narrow window, with the model on the line below it', async () => {
+    const width = vi.spyOn(HTMLElement.prototype, 'clientWidth', 'get').mockReturnValue(300);
+    onTestFinished(() => width.mockRestore());
+    serveChats([aChat('a')]);
+    await page();
+    const inField = [...box().closest('.md-field')!.querySelectorAll('button')].map((b) => b.getAttribute('aria-label') ?? b.title);
+    expect(inField).toEqual(['Insert', 'Formatting', 'Mention', 'Model: Auto (Claude)', 'Send']);
+  });
+
   it('sends the chosen model, also with the next message, until its account cannot be used', async () => {
     const server = serveChats([aChat('a')]);
     await page();
@@ -80,6 +89,28 @@ describe('writing a message', () => {
     config.server = settingsWith({ model: 'cursor', models: config.server!.models!.map((m) => ({ ...m, ready: m.account !== 'claude' })) });
     await settle();
     expect(control(/^Model:/).title).toContain('Cursor');
+  });
+
+  it('has the model in the field, at the left of what sends or stops', async () => {
+    const server = serveChats([aChat('a')]);
+    await page();
+    const buttons = () => [...box().closest('.prompt-box')!.querySelectorAll('button')].map((b) => b.getAttribute('aria-label')).slice(-2);
+    expect(buttons()).toEqual(['Model: Auto (Claude)', 'Send']);
+    await write('Hello');
+    await key(box(), 'Enter');
+    expect(buttons()).toEqual(['Model: Auto (Claude)', 'Stop']);
+    await server.finish('');
+  });
+
+  it('sends a program that was chosen without a model', async () => {
+    const server = serveChats([aChat('a')]);
+    await page();
+    await press(/^Model:/);
+    await press('OpenCode');
+    await press('Default model');
+    await write('Hello');
+    await key(box(), 'Enter');
+    expect(server.posted()).toMatchObject([{ model: 'opencode:' }]);
   });
 
   it('keeps the text of each chat', async () => {

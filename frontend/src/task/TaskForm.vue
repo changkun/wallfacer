@@ -135,11 +135,11 @@ function onKeydown(e: KeyboardEvent) {
         ref="prompt" v-model="form.prompt" v-model:files="form.files" used :at="fileAt" :rows="onPhone ? 1 : 5" label="Prompt" placeholder="Describe the task"
         :sources="[fileSource, taskTexts]" :more="adds" @attach="add"
       >
+        <template #beside><ModelField v-model="chosen" label="Model" :rules="rules.here" /></template>
         <slot name="send" />
       </FilesField>
     </div>
     <UnderField>
-      <ModelField v-model="chosen" label="Model" :rules="rules.here" />
       <ScheduleField v-model:begin="begin" v-model:at="form.at" v-model:daily="form.daily" v-model:every="form.every" :ways="ways" :blocked="blocked" />
     </UnderField>
     <slot name="error" />

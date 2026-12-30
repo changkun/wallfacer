@@ -1,5 +1,5 @@
 /* The shape of every field with a frame: what can be added at its left, the text, and at its
-   right what speaks and sends. The buttons stay on the last line while the text grows. With
+   right what speaks, a value that goes with the text, and what sends. The buttons stay on the last line while the text grows. With
    lines of its own (--stacked) the text has the whole width and the buttons are below it.
 
    A button lies in the corner of the field and has the corners of it less the room between. */
@@ -93,11 +93,16 @@
   margin-left: 4px;
   border-radius: var(--corner);
 }
-/* What speaks and what sends are always the last two. */
-.prompt-box__bar > .md-field__speak {
+/* What speaks, what goes with the text and what sends it are always the last. */
+.prompt-box__bar > :is(.md-field__speak, .md-field__beside) {
   display: flex;
   align-items: center;
   order: 1;
+}
+/* Its words are as high as the marks beside them. */
+.md-field:not(.md-field--bare) > .prompt-box__bar > .md-field__beside :deep(.btn) {
+  height: var(--in);
+  border-radius: var(--corner);
 }
 .prompt-box__bar > :deep(.send-button) {
   order: 2;

@@ -267,7 +267,7 @@ describe('a new task', () => {
   });
 
   /** What starts it, as the button in sight is called. */
-  const send = () => document.querySelector('.sheet-write .btn')!.textContent;
+  const send = () => document.querySelector('.sheet-write .btn:not(.quiet)')!.textContent;
   async function schedule(way: string) {
     await press(/^Schedule/);
     await press(way);
@@ -333,6 +333,13 @@ describe('a new task', () => {
     await press('Split into 2 tasks');
     await press('Add');
     expect(s.sent('POST /tasks/batch')).toEqual([{ tasks: [{ prompt: 'One' }, { prompt: 'Two' }] }]);
+  });
+
+  it('has the model in the field, at the left of the button that adds it', async () => {
+    server();
+    await open();
+    const buttons = [...prompt().closest('.prompt-box')!.querySelectorAll('button')].map((b) => b.getAttribute('aria-label') ?? wordsOf(b));
+    expect(buttons.slice(-2)).toEqual(['Model: Auto (Claude)', 'Add']);
   });
 
   it('says why a model cannot be chosen, and takes any that is written', async () => {
@@ -436,7 +443,7 @@ describe('a new task', () => {
       await open();
       expect(dialog().classList.contains('is-sheet')).toBe(true);
       expect(document.activeElement).toBe(prompt());
-      expect(parts()).toEqual(['Insert', 'Formatting', 'Mention', 'Add']);
+      expect(parts()).toEqual(['Insert', 'Formatting', 'Mention', 'Model: Auto (Claude)', 'Add']);
       expect(start()).toBe('Later');
       await schedule('Now');
       expect(parts().at(-1)).toBe('Start');
