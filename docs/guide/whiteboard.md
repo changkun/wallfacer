@@ -1,6 +1,6 @@
 # Whiteboard
 
-The Whiteboard is a large sheet to draw on: boxes and arrows for a design, the sketch of a screen, a photo with marks on it. When the drawing says what you mean, give it to an agent. The drawing tool is [Excalidraw](https://excalidraw.com), with all its tools and keys.
+The Whiteboard is a large sheet to draw on: boxes and arrows for a design, the sketch of a screen, a photo with marks on it. It is a tab of the **Library** in the sidebar. When the drawing says what you mean, give it to an agent. The drawing tool is [Excalidraw](https://excalidraw.com), with all its tools and keys.
 
 ![Whiteboard with its tools at the top](images/whiteboard.png)
 

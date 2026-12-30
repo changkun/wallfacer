@@ -4,7 +4,7 @@ This page explains how a finished task gets into your branch, through a pull req
 
 ## The Shipping page
 
-**Shipping** in the navigation shows what is finished and not released yet.
+**Shipping** in the sidebar shows what is finished and not released yet, in all projects.
 
 1. **Waiting** is at the top: a branch that fails, a pull request to merge, checks that failed, a review, a deployment to approve, an [error in production](#in-production). Each has its button at the end of its row. The part is not there when nothing waits for you.
 2. **What you can release** is next, counted in tasks, for example "9 tasks to release", with the button **Release…** and the commits below it. The tooltip of the number says how many commits there are. If your project makes no releases, the part has all commits.
@@ -35,7 +35,7 @@ A press on a commit opens what it changes, and so does its short name beside a d
 | Amber half | Waits for you |
 | Dotted ring | Has not begun, or has no result |
 
-The number beside **Shipping** in the navigation is how many things wait for you there. The one beside **Board** counts the tasks that wait for you or have failed.
+What waits for you here is in the [Inbox](inbox.md) as well.
 
 A row with a small arrow opens to its checks, with the end of the log of each that failed, and to its reviews. Checks, reviews, pull requests and deployments need a [connection to GitHub](configuration.md#github); commits, tags and releases do not.
 

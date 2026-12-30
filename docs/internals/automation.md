@@ -99,17 +99,35 @@ The host watcher does by itself what a person does with "Fix" on the shipping pa
 - **Tags are fetched before it is decided.** When the remote refuses a version that it has by then, another computer was faster, which is no failure.
 - **A rule that leaves releases to the owners** holds the switch of everybody else.
 
+### What Waits for the Person
+
+`Board.waiting` (`internal/handler/waiting.go`) decides what goes no further in a workspace without somebody: tasks, messages, hooks to allow, changes and branches at a host, deployments, releases, hooks after one, errors in production, a paused line, and the proposals of notes. It is the only place that does. `GET /api/inbox` (`Handler.Inbox`), the numbers of the console, the notices and the [daily summary](schedule.md#the-day) read its answer. What Shipping shows as waiting is decided once as well, where the page is built (`Coming.Waits`, `FailureNote.Waits`, `Deployed.Waits`, `ErrorNote.Waits` in `internal/shipping/`), and `shipping.WaitingIn` takes from there what the Inbox needs.
+
+- **It asks nobody.** The console asks for the Inbox again and again, so an answer must not cost a question to GitHub or to a source of errors. It has what they said last (`States.Last`, `Desk.Last`). GitHub is asked by whoever shows Shipping, as before, and by automation; the sources by their watcher. So a review that is wanted in a workspace at which nobody has looked since the server started is not in the Inbox yet.
+- **It keeps no workspace open.** A board that is open is asked without counting that as a use (`Handler.whileOpen`). A board that closes leaves behind what waits in it for those who have asked within the last hour (`atRest` in `internal/handler/inbox_rest.go`), because nothing there changes before it opens again. What is left behind is good for an hour. Then the board is opened once more, which asks its sources of errors.
+- **What usually ends by itself gets ten minutes** (`endsByItself`): work that auto-submit should accept, a pull request that the next look at the host merges, and a remote that does not answer. In the Inbox they count from the last change of the task or the pull request, or from the first work of the line, because no watcher has to run for the answer.
+- **One step is one item.** A pull request whose task waits as well is not listed beside it.
+- **A workspace that cannot be read** is named in `unread` and does not keep the others from the answer.
+
+In the console `useInboxStore` (`frontend/src/inbox/inbox.ts`) has the answer, for the page and for the numbers of the navigation alike.
+
+- **It asks again** when a task of the open workspace changes its status, or changes at all while no agent works on it, when the stream says `production` or `counts`, and when Shipping has a new answer: at most once a second. What comes up in a workspace that is not open has no stream, so it asks each minute as well while the window is seen.
+- **The row of a task** says what its card says (`reasonOf`), from the task as the stream has it. `why` stands for the other kinds, and for a task that is here because of what came after its merge.
+- **On a phone an entry is a card** (`InboxCard.vue`), with the look of those on the page of a project (`ui/ListCard.vue`). `useEntry` (`inbox/entry.ts`) has what a row and a card both say.
+- **The step** of a row (`InboxStep.vue`) is the button of the page that the thing is on. That of a task is the first of `useSteps` (`task/steps.ts`), which a card has all of. What a button is called and asks before it acts depends on the settings and rules of its workspace, and the console has those of the open one only. So rows of another workspace have only steps that lead somewhere.
+
 ### Telling the Person
 
-The [day](schedule.md#the-day) shows the same needs as a list. The watcher `needs` (`internal/handler/needs.go`) says when work begins to need its person, and the host watcher says when a branch begins to fail. Both are settings of the person and not of a workspace, and both are off at first. The message goes to the [crier](schedule.md#bringing-a-message-to-the-person), which a server for several people does not have.
+The watcher `needs` (`internal/handler/needs.go`) says when work begins to need its person, and the host watcher says when a branch begins to fail. Both are settings of the person and not of a workspace, and both are off at first. The message goes to the [crier](schedule.md#bringing-a-message-to-the-person), which a server for several people does not have.
 
 - **A task needs somebody when nothing else will move it.** `whyItNeedsPerson` passes over what another watcher will act on: a failure that auto-retry takes, an answer that is due, a landing. A watcher whose breaker is open acts on nothing, so its tasks do need the person.
 - **Each unread message of a member of the organization is a need of its own**, also about a task that is archived; see [What others see of a workspace that is shown](auth-and-identity.md#what-others-see-of-a-workspace-that-is-shown).
 - **A board of a team** has needs that no task here stands for (`newsOfTeam`): somebody asks the person to take a task, has written about one that the person wrote, or has finished it.
-- **A notice says what happened and what to do** (`stop.said`). The day has only the first of the two, because each of its rows leads to the task anyway.
-- **What usually ends by itself gets ten minutes** (`endsByItself`): work that auto-submit should accept, and a remote that does not answer.
+- **A notice says what happened and what to do** (`stop.said`). The Inbox has only the first of the two, because each of its items has a button.
+- **What usually ends by itself** has to last its ten minutes since the server saw it.
+- **A branch that fails and an error in production** have settings of their own, so this watcher passes over them.
 - **A line that stands still is told once for its repository**, not for each task in it.
-- **The first look is no news.** It only notes what there is, when the board opens and when the person switches it on. What is noted is in memory, so what begins while the server is off is not told.
+- **The first look is no news.** It only notes what there is, when the board opens and when the person switches it on. A host and the board of a team can answer long after that, so their first answer is no news either (`Board.heard`). What is noted is in memory, so what begins while the server is off is not told.
 - **A workspace stays open for two hours after a landing** (`checksTake`) while the person follows failures, because the checks end when nobody looks any more.
 
 ### Parallel Tasks

@@ -2,19 +2,60 @@
 
 A project is one goal in a workspace, with the tasks, specs, chats and notes that belong to it. Projects help when you work on several things in the same folders and want to keep them apart: you see one at a time, and its agents know what belongs to it and are not told the rest.
 
-A workspace begins with one project and does not mention it. If you never make a second one, nothing on this page concerns you.
+A workspace begins with one project, which is called **General**. You can rename it.
 
 ![The board with the menu of projects open](images/projects.png)
 
 ## Making one
 
-Open the menu at the top of the navigation, which lists your workspaces, and press **New project…**. Give it a name, and say in a sentence or two what should come out of it. The agents of the project read that sentence. It can stay empty.
+Press **+** beside **Projects** in the sidebar. On a phone, **Projects** is in the bar at the foot, and **+** is on its page. Give the project a name, and say in a sentence or two what should come out of it. The agents of the project read that sentence. It can stay empty.
 
-All that was there before is now in a project called **General**. You can rename it.
+All that was there before stays in the first project.
+
+## In the sidebar
+
+The sidebar lists the open projects, and a press opens the page of one. A gold number says how many of its tasks wait for you. A moving mark says that an agent is at work in it. The menu at the end of a row, which a right click opens as well, has **Edit…** and **Close**.
+
+A project in which nothing has happened for 30 days is behind **More**, below the others. It comes back when something happens in it. **General** is always at the end.
+
+## The page of a project
+
+At the left is the conversation with the agent, and at the right what comes of it. You describe what you want at the left, and the tasks that the agent proposes appear at the right once you have started them. The heading has the name of the project and how many of its tasks are done, without those that were cancelled.
+
+![The page of a project](images/project.png)
+
+### The conversation
+
+The page opens the chat of the project that was used last. The clock in the heading lists the others: a press opens one, **New** begins another one, and the menu of a row renames, moves, archives or deletes it. All that a [chat](chat.md) can do, it can do here.
+
+### Work
+
+| Part | What it has |
+|---|---|
+| **Waiting** | tasks that go no further without you, each with the reason and its next step, such as **Merge**, **Answer** or **Retry** |
+| **In progress** | tasks that an agent works on, with the step and how long it has taken, and tasks that are being merged |
+| **Backlog** | tasks and routines that begin later, with what they wait for or when they begin |
+| **Merged** | tasks that are merged and in no release yet, with **Release** |
+
+Below them is the last release, with **Live** when a deployment has it. A part without tasks is not shown.
+
+**Release** opens the same dialog as [Shipping](shipping.md). A release takes everything that is merged in the repository. When tasks of other projects go out with it, the dialog names these projects. In a workspace without releases, **Merged** has the tasks of the last seven days.
+
+A press on a task opens it, and the arrow at the top left leads back to the project, where you left it.
+
+### Plan and Notes
+
+**Plan** lists the specs of the project with the next step of each. A press on one opens it on the [Plan](plan.md) page. The menu beside the tabs leads to the specs of all projects and to the map. **Notes** lists the [notes](notes.md) of the project.
+
+**+** makes a task, a spec or a note in this project, depending on the tab that is open. The funnel filters the tab by name.
+
+### In a narrow window
+
+The conversation, the work, the plan and the notes are tabs, and one of them is shown. The number beside **Work** says how many tasks wait for you. On a phone the other chats are behind **History** in the menu at the top right.
 
 ## Seeing one or all
 
-The bar over the board, the plan, the chat and the notes shows which project you see. Press it to see another one, or **All projects**. On a phone the project stands there in place of the name of the page. The other pages are about the whole workspace.
+[Board](board.md) and [Shipping](shipping.md) are about all projects. The bar over the board, the plan and the notes shows which project you see. Press it to see another one, or **All projects**. On a phone it is the colored tile in the bar.
 
 - What you make belongs to the project that you see. When you see all, it belongs to the first one. The form of a task lets you choose.
 - What comes from something else goes along with it: a task from a chat, a note or a spec, and each run of a routine.
@@ -43,7 +84,7 @@ This is about what an agent is told. The agents run with your rights, and one th
 
 ## Closing one
 
-Press **Edit…** in the menu of projects, then **Close project**. Its tasks, chats, specs and notes stay, and leave the lists. You find the project at the end of the menu, and **Reopen** in its form brings it back.
+Press **Close** in the menu of its row in the sidebar. Its tasks, chats, specs and notes stay, and leave the lists. Once a project is closed, **+** beside **Projects** is a menu: **Closed** in it lists those projects, and **Reopen** in the menu of one brings it back.
 
 A project in which tasks are open or routines are switched on cannot be closed. Finish them first, or move them to another project. The first project is always open.
 

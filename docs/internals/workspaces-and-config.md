@@ -92,7 +92,9 @@ With one project and no goal, the prompts are what they would be without project
 
 ### In the Console
 
-`projects/projects.ts` has the projects, which come with the [stream of tasks](api-and-transport.md#the-stream-of-tasks), and the one that is shown. Lists ask `shows(project)`, forms begin with `forNew`, and `nameBeside` gives the name that a card shows. While there is one project, `several` is false and no screen says anything about it. Both, the projects and the choice, are also in `localStorage` for each workspace, so that the bar and the lists do not change when the answer of the server comes. The order of the backlog is one for all projects, so `board.ts` moves a card among all cards and not among those that are shown.
+`projects/projects.ts` has the projects, which come with the [stream of tasks](api-and-transport.md#the-stream-of-tasks), and the one that is shown. Lists ask `shows(project)`, forms begin with `forNew`, and `nameBeside` gives the name that a card shows. While there is one project, `several` is false, and only the sidebar and its own page name it. Both, the projects and the choice, are also in `localStorage` for each workspace, so that the bar and the lists do not change when the answer of the server comes. The order of the backlog is one for all projects, so `board.ts` moves a card among all cards and not among those that are shown.
+
+The sidebar and the page of the projects on a phone show the same rows (`projects/projectRows.ts`). What waits in each comes from `inbox/waiting.ts`, the only place that counts it. A project is behind **More** when its newest chat, its newest task on the board and the day it was made are older than 30 days (`projects/unused.ts`). The console works this out, and stores for each workspace only the last result, so that no row goes away once the tasks and the chats have come.
 
 ## Instructions for Agents
 

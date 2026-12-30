@@ -1,6 +1,6 @@
 # Files
 
-Files shows what is in the folders of your workspace. You can read and change every file, comment on code, and look at [pages](#pages) that agents have made for you. **Files** in the sidebar, or `e`, leads there.
+Files shows what is in the folders of your workspace. You can read and change every file, comment on code, and look at [pages](#pages) that agents have made for you. It is a tab of the **Library** in the sidebar, and `e` leads there from everywhere.
 
 The page begins with what agents have made and changed last:
 

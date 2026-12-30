@@ -87,6 +87,10 @@ The keyring has to be unlocked when you save a key and whenever an agent starts.
 
 To move the keys back into `.env`, choose **Settings file** while the keyring can be opened. An `.env` file whose keys are in a keyring is not enough to set up another computer: enter the keys there again.
 
+### Agents
+
+The [agents and workflows](agent-graph.md) that do your work, while a workspace is open.
+
 ### General
 
 - **Theme**: Light, Dark, or System (as the computer is). The menu at the bottom of the navigation has the same choice; it is stored at `wallfacer-theme` in browser storage.
@@ -108,7 +112,7 @@ The switches under **Notify** are off at first and hold for all workspaces; [rem
 - **Waiting**: a task waits for you or has failed, work cannot be merged, a [hook](workspaces.md#after-merging-and-after-release) failed after a merge or a release, or somebody has [written about a task](team.md#writing-about-a-task) or asks you to take one. You are not told of what [Automation](automation.md) does next by itself, such as another try. Work that is merged by itself, and a remote that does not answer, get ten minutes first.
 - **Checks**: checks begin to fail on a branch that work is merged into. This needs the [connection to GitHub](#github). A branch is watched while something is going on in its workspace, and for two hours after a merge.
 - **Errors**: a new error at one of the [sources](shipping.md#in-production) of a workspace, or an address that is down. A workspace with sources is watched also while you do not have it open.
-- **Daily**: how many events you have today, what [waits for you](schedule.md#what-waits-for-you), what there is to decide and what was merged since yesterday. Choose the time and the days of the week. It comes once a day, up to four hours late if Wallfacer was not running, and not at all when there is nothing.
+- **Daily**: how many events you have today, how much waits in your [Inbox](inbox.md) and what was merged since yesterday. Choose the time and the days of the week. It comes once a day, up to four hours late if Wallfacer was not running, and not at all when there is nothing.
 
 You are told of each thing once. Several that come together are one notification, and what was there before you switched it on is none.
 

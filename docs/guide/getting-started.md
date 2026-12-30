@@ -40,7 +40,7 @@ The console opens in the browser at `http://localhost:8080`. `-addr :9090` choos
 
 ## The first answer
 
-The console opens on the chat. Ask something about your project, or press one of the lines below the field:
+The console opens on the page of your first [project](projects.md), with a chat. Ask something about your project, or press one of the lines below the field:
 
 - **Explain project** says what it does, draws its parts and shows where to begin.
 - **Find bug** looks for one that is real and says how it comes to it.

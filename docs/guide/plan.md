@@ -1,6 +1,6 @@
 # Plan
 
-Plan is where work is written down before an agent does it. It is in the navigation, at `/plan`, and **p** switches between it and the Board. A spec is a Markdown file that says why something is done, what limits it, what it depends on, and how to tell that it is done. When it is ready, it is dispatched to the [Board](board.md) as a task. [Concepts](concepts.md) shows where specs sit in the whole.
+Plan is where work is written down before an agent does it. The page of a [project](projects.md) has its specs under **Plan**. The page Plan, at `/plan`, has those of all projects; **p** switches between it and the Board, and the search finds it. A spec is a Markdown file that says why something is done, what limits it, what it depends on, and how to tell that it is done. When it is ready, it is dispatched to the [Board](board.md) as a task. [Concepts](concepts.md) shows where specs sit in the whole.
 
 ![Plan with the list of specs, an open spec and its contents](images/plan.png)
 
@@ -301,7 +301,7 @@ In a folder without git, a deleted file is gone. For specs there, `/condense` wr
 ## See also
 
 - [Board](board.md): where dispatched specs execute
-- [Chat](chat.md): the same chat on a page of its own
+- [Chat](chat.md): the same chat on the page of its project
 - [The map of the plan](plan-map.md): specs and tasks, and what depends on what
 - [Getting Started](getting-started.md): first workspace and first spec
 - [Configuration](configuration.md): sign-in, coordination, and the drift tester gate

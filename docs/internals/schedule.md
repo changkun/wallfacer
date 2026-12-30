@@ -121,11 +121,9 @@ The task of an event gets the text of the plan and nothing of the event. Others 
 
 ## The Day
 
-`GET /api/day` (`Handler.Day` in `internal/handler/day.go`) has what the person should look at besides their events. It asks no agent: each line is a fact with the page on which it is. It opens every workspace of the person in turn, so while somebody looks at the agenda, which asks again each minute, none of them closes. One that cannot be read is named in `unread` and does not keep the others from the answer.
+The agenda has only what has a time. What waits for the person is in the [Inbox](automation.md#what-waits-for-the-person).
 
-What waits is found by the same function as for the [notices](automation.md#telling-the-person), among the tasks that the person may see. There a need has to last for ten minutes since the server saw it. Here it has to last as long since the task was changed, or since the first work of the line was accepted, because no watcher has to run for the answer.
-
-The daily summary (`internal/edge/day.go`) is no plan of an event, so it is not a step of `Follow`. A loop looks every half minute at the time that the settings name, by the clock of the computer. `Book.TellDay` stores that time before the notice goes out, so it comes once also after a restart. It counts the events of today that are not over, and it says nothing on a day without anything.
+The daily summary (`internal/edge/day.go`) is no plan of an event, so it is not a step of `Follow`. A loop looks every half minute at the time that the settings name, by the clock of the computer. `Book.TellDay` stores that time before the notice goes out, so it comes once also after a restart. It counts the events of today that are not over, the items of the Inbox (`Handler.Inbox`), and what has landed since yesterday began (`Handler.LandedSince`). It leads to the Inbox when something is in it and else to the agenda, and says nothing on a day without anything.
 
 ## Bringing a Message to the Person
 

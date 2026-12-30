@@ -193,7 +193,7 @@ After one that failed the agent of the task gets a message with the command, its
 
 **One landing after the other in each repository** (`afterwards.queue`), in the order of the landings, so that the later of two deployments is that of the later commit. A run that has no turn yet is `Queued`. The first command that does not pass is the last one of its list, and those behind it are forgotten (`DropHooks`).
 
-**The task stays done** whatever they come to, and no agent hears of it. The need that the person is told of (`Board.failedAfterwards`) is the last run of a hook in a repository: once the same hook works for a later landing, nothing is left to do. One after a release has no task that could be archived, so it is a need for one day.
+**The task stays done** whatever they come to, and no agent hears of it. What the person is told of and has in the Inbox (`Board.failedAfterwards`) is the last run of a hook in a repository: once the same hook works for a later landing, nothing is left to do. One after a release has no task that could be archived, so it is a need for one day.
 
 **Nothing repeats by itself.** Runs without an end are `stopped` at the start of the server, and not begun again as those at `done`, because deploying twice can do harm. `POST …/tasks/{id}/hooks/{run}/again` and `POST …/shipping/hooks/{run}/again` run one on the same commit, as long as the same hook is still set.
 

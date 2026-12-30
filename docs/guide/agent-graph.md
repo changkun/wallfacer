@@ -1,6 +1,6 @@
 # Agents and workflows
 
-An **agent** has instructions, a model, and a rule for what it does with files. A **workflow** says which agents work on a task, in which order, and who checks whom. Every task runs a workflow. The page **Agents** shows who does your work.
+An **agent** has instructions, a model, and a rule for what it does with files. A **workflow** says which agents work on a task, in which order, and who checks whom. Every task runs a workflow. **Settings › Agents** shows who does your work.
 
 ![The page Agents](images/agents.png)
 

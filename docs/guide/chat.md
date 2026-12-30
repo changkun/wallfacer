@@ -2,8 +2,8 @@
 
 In a chat you talk with an agent that reads the code in all folders of the workspace, answers questions, writes specs and takes them through their life. The same chats are in three places:
 
-- the **Chat** page, with the list of all chats of the workspace;
-- the **chat window** over every other page: the chat button in the bar or the key `c` opens and closes it. Over a spec it opens with the last chat about this spec, or a new one;
+- the page of a [project](projects.md), with the chats of this project;
+- the **chat window** over the other pages: the chat button in the bar or the key `c` opens and closes it. Over a spec it opens with the last chat about this spec, or a new one;
 - the start page of [Plan](plan.md), while the workspace has no specs.
 
 A chat goes on when you leave the page, and every place shows the same messages.
@@ -12,7 +12,7 @@ A chat goes on when you leave the page, and every place shows the same messages.
 
 A new chat is the field for your message, and below it your tasks: under **Waiting** those that go no further without you, the one that waits longest first, and under **Running** those that agents work on, with what is done now. Each that waits has the reason or the question of its agent, and at the right the next step if there is one that fits, such as **Merge** or **Resume**. A press anywhere else on the row opens the task. On a phone the field is at the foot and the tasks are above it.
 
-Chat opens with this when you come back more than an hour after the last message, and on a phone each time. Before that it opens the chat that you were in.
+The page opens with this when you come back more than an hour after the last message, and on a phone each time. Before that it opens the chat that you were in.
 
 While there are no such tasks, up to four ways to begin are below the field that fit your project: a review of your changes when there are some that are not committed, an explanation of the project while nobody has asked anything, a bug, what to do next, or a new spec. In a folder without code it is **New project**. When the chat is about a spec, the ways fit the state of the spec. One press sends the question. **New spec** waits for your words: write what should be built, or press **×** beside **New spec** to write something else. The ways to begin are gone while there is text in the field.
 

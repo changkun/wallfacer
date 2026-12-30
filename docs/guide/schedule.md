@@ -10,19 +10,7 @@ Click an event to open it beside its place, on a phone at the foot of the window
 - **Week** shows seven days with their hours, from 8:00 to 20:00 or longer when something is earlier or later. The dot of an event has the color of its calendar. A task or a routine that starts by itself is a small icon at the right edge of its day; the pointer on it shows its name. On a phone the seven days are in one line, and the one that you choose is below. Click a free place to add something there.
 - **Routines** lists the tasks that start again and again. See [Routines](routines.md).
 
-Your events are the same in every workspace. The tasks and routines are those of the workspace that is open. The agenda shows the next run of a routine, and the week all of them. One that runs several times a day is listed once a day, in the agenda as **All day** and in the week beside the name of the day. A routine that is paused is not there.
-
-## What waits for you
-
-Above the agenda is what you should look at besides your events. It covers all your workspaces, one line for each part. Press a line to see what is in it. Each entry opens in its own workspace:
-
-- **Waiting**: a task that waits for you or has failed, work that cannot be merged, and a task that others have [written about](team.md#writing-about-a-task) or ask you to take. What usually goes on by itself appears after ten minutes.
-- **Proposals**: [notes](notes.md) with a proposal that you have not decided on.
-- **Merged**: the tasks that were merged today or yesterday.
-
-A part with nothing in it is not there, and one with a single entry shows that entry.
-
-To be told of this once a day, together with the number of your events, switch on **Daily summary** in [Settings › Notifications](configuration.md#notifications).
+Your events are the same in every workspace. The tasks and routines are those of the workspace that is open. The agenda shows the next run of a routine, and the week all of them. One that runs several times a day is listed once a day, in the agenda as **All day** and in the week beside the name of the day. A routine that is paused is not there. Tasks that wait for you have no time, and are in the [Inbox](inbox.md).
 
 ## Adding something
 
