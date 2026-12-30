@@ -29,9 +29,9 @@ var (
 	failMerge = newFailure(http.StatusConflict, "pull_request_not_merged",
 		"GitHub did not merge the pull request.")
 	failAnswerEmpty = newFailure(http.StatusBadRequest, "review_answer_empty",
-		"The answer is empty. Write something first.")
+		"The reply is empty. Write something first.")
 	failAnswer = newFailure(http.StatusConflict, "review_answer_not_posted",
-		"GitHub did not take the answer.")
+		"GitHub did not take the reply.")
 	failRunAgain = newFailure(http.StatusConflict, "check_not_run_again",
 		"GitHub did not run the check again.")
 )

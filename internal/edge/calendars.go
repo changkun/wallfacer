@@ -44,7 +44,7 @@ var (
 	failCalendarTooLarge = failure.New(http.StatusUnprocessableEntity, "calendar_too_large",
 		"This calendar is larger than 20 MB, the limit.")
 	failCalendarLocal = failure.New(http.StatusUnprocessableEntity, "calendar_local_network",
-		"Calendars in the local network are not supported.")
+		"Calendars on the local network are not supported.")
 	failCalendarLimited = failure.New(http.StatusTooManyRequests, "calendar_limited",
 		"Too many requests to the calendar service. Try again later.")
 )

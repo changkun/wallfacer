@@ -18,6 +18,8 @@ export const answers = {
   'The change could not be saved. See the server log.': '无法保存更改，请查看服务器日志。',
   'Enter a server address such as https://wallfacer.example.com, without a path.': '请输入服务器地址，例如 https://wallfacer.example.com，不要带路径。',
   'This server does not support signing in with a code.': '这台服务器不支持用验证码登录。',
+  'Sign-in by redirect is not available, because Wallfacer is not running on its configured port. Sign in with a device code, or restart Wallfacer when that port is free.':
+    '无法通过网页跳转登录，因为 Wallfacer 没有在设定的端口上运行。请使用验证码登录，或者在该端口空闲后重启 Wallfacer。',
   'The sign-in service did not return a code. Check the network and try again.': '登录服务没有返回验证码，请检查网络后重试。',
 
   // Workspaces and folders
@@ -239,8 +241,8 @@ export const answers = {
   'This folder is not a clone of a repository of this board.': '这个文件夹不是看板中任何仓库的克隆。',
   'The repositories of a team board cannot be changed here. Choose folders of the same ones.': '团队看板的仓库不能在这里更改，请选择同样这些仓库的文件夹。',
   'The work could not be pushed, so the task was not handed over. See the server log.': '无法推送已有的工作，因此没有指派任务，请查看服务器日志。',
-  'The working copy has an unfinished rebase or merge. Ask the agent to finish it, then hand over the task.': '工作副本中有未完成的变基或合并，请让 agent 完成后再指派任务。',
-  'The working copy contains another Git repository, whose files would be lost. Ask the agent to remove its .git folder, then hand over the task.': '工作副本中还有另一个 Git 仓库，指派会丢失其中的文件。请让 agent 删除它的 .git 文件夹，再指派任务。',
+  'The working copy has an unfinished rebase or merge. Ask the agent to finish it, then assign the task.': '工作副本中有未完成的变基或合并，请让 agent 完成后再指派任务。',
+  'The working copy contains another Git repository, whose files would be lost. Ask the agent to remove its .git folder, then assign the task.': '工作副本中还有另一个 Git 仓库，指派会丢失其中的文件。请让 agent 删除它的 .git 文件夹，再指派任务。',
   'This work is merged or about to be, so the task cannot be handed over.': '这项工作已经合并或即将合并，因此无法指派任务。',
   'This workspace has no organization that this computer has joined. Choose its owner in the workspace settings, under Team.': '这个工作区不属于这台电脑已加入的任何组织。请在工作区设置的“团队”中选择所有者。',
   'This computer is not connected to this organization. Choose another one.': '这台电脑没有连接到这个组织，请另选一个。',
@@ -374,7 +376,6 @@ export const answers = {
   'The calendar was not found, or it is no longer shared. Copy the URL again.': '找不到这个日历，或者它已不再共享，请重新复制网址。',
   'This URL is a web page, not a calendar. Copy the one that ends in .ics or is named iCal.': '这个网址是网页，不是日历。请复制以 .ics 结尾或名为 iCal 的网址。',
   'This calendar is larger than 20 MB, the limit.': '这个日历超过了 20 MB 的上限。',
-  'Calendars in the local network are not supported.': '不支持局域网中的日历。',
   'Too many requests to the calendar service. Try again later.': '对日历服务的请求过多，请稍后重试。',
 
   // Recording
@@ -407,14 +408,14 @@ export const answers = {
   'This is not the number of a check.': '这不是检查的编号。',
   'This pull request is not open any more.': '这个 pull request 已合并或已关闭。',
   'GitHub did not merge the pull request.': 'GitHub 没有合并这个 pull request。',
-  'The answer is empty. Write something first.': '回复是空的，请先输入内容。',
-  'GitHub did not take the answer.': 'GitHub 没有接受这条回复。',
+  'The reply is empty. Write something first.': '回复是空的，请先输入内容。',
+  'GitHub did not take the reply.': 'GitHub 没有接受这条回复。',
   'GitHub did not run the check again.': 'GitHub 没有重新运行这项检查。',
   'Enter a comment for the review.': '请输入评审意见。',
-  'Choose Comment, Approve or Request changes.': '请选择“评论”“批准”或“退回”。',
+  'Choose Comment, Approve or Send back.': '请选择“评论”“批准”或“退回”。',
   'GitHub rejected the review.': 'GitHub 拒绝了这次评审。',
   'The changes of this pull request could not be loaded.': '无法加载这个 pull request 的更改。',
-  'The branch of this pull request is in another repository, where wallfacer cannot push to.': '这个 pull request 的分支在另一个仓库中，Wallfacer 无法向那里推送。',
+  'The branch of this pull request is in another repository, to which Wallfacer cannot push.': '这个 pull request 的分支在另一个仓库中，Wallfacer 无法向那里推送。',
   'The branch of this pull request could not be fetched. Check your access to the remote repository, then try again.': '未能获取这个 pull request 的分支。请检查你对远程仓库的权限，然后重试。',
   'There is nothing to do in this pull request: no check failed, it has no conflict, and no review asks for a change.': '这个 pull request 没有需要处理的内容：没有失败的检查，没有冲突，也没有评审要求修改。',
   'This branch does not fail its checks any more.': '这个分支的检查已不再失败。',

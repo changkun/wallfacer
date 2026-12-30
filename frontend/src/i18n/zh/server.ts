@@ -87,7 +87,6 @@ export const server = {
   'The board could not be loaded.': '无法加载看板。',
   'The member boards could not be loaded.': '无法加载成员看板。',
   'Member boards': '成员看板',
-  'Read only': '只读',
   'No boards yet.': '还没有看板。',
   'Board settings': '看板设置',
   'Not connected': '未连接',

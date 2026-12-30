@@ -91,11 +91,11 @@ test('a review is read, sent to the agent and answered', async () => {
 });
 
 test('an answer that GitHub does not take stays in its field', async () => {
-  await open([inReview], { 'POST /shipping/reviews/answer': new Refusal(409, 'GitHub did not take the answer.') });
+  await open([inReview], { 'POST /shipping/reviews/answer': new Refusal(409, 'GitHub did not take the reply.') });
   await press('Comment');
   await fill(document.querySelector('[aria-label="Comment on the pull request"]')!, 'Ready');
   await press('Post');
-  expect(alerts()).toEqual(['The reply was not posted. GitHub did not take the answer.']);
+  expect(alerts()).toEqual(['The reply was not posted. GitHub did not take the reply.']);
   expect(document.querySelector('[aria-label="Comment on the pull request"]')!.textContent).toContain('Ready');
 });
 

@@ -25,6 +25,7 @@ export const shared = {
   Cost: '费用',
   'Created by': '创建者',
   Date: '日期',
+  'Read-only': '只读',
   Status: '状态',
   Day: '日期',
   Message: '消息',

@@ -32,7 +32,7 @@ const named = computed(() => route.query.board ?? (route.query.task ? SHOWN : un
 const offersShown = computed(() => named.value === SHOWN || !!shown.data.value?.workspaces.length);
 const choices = computed(() => [
   ...[...boards.data.value ?? []].sort((a, b) => a.name.localeCompare(b.name)).map((b) => ({ value: b.id, label: b.name, hint: b.repositories.map(shortRepository).join(t(', ')) })),
-  ...(offersShown.value ? [{ value: SHOWN, label: t('Member boards'), hint: t('Read only') }] : []),
+  ...(offersShown.value ? [{ value: SHOWN, label: t('Member boards'), hint: t('Read-only') }] : []),
 ]);
 const chosen = computed(() => (choices.value.find((c) => c.value === named.value) ?? choices.value[0])?.value ?? '');
 const choose = (board: string) => router.replace({ query: { board } });

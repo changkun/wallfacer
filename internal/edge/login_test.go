@@ -226,8 +226,7 @@ func TestLogin_RedirectSignInOff_AnswersErrorEnvelope(t *testing.T) {
 
 // TestRedirectSignInUnavailable_UserSentence holds the sentence to the user
 // register: present, free of the addresses and ports that belong in the
-// details, and the sentence the SPA shows for the same state, so the code
-// reads the same on both surfaces.
+// details, and one that the console has in its other languages as well.
 func TestRedirectSignInUnavailable_UserSentence(t *testing.T) {
 	t.Parallel()
 	if failRedirectSignInOff.Message() == "" {
@@ -238,12 +237,12 @@ func TestRedirectSignInUnavailable_UserSentence(t *testing.T) {
 			t.Errorf("user sentence %q carries %q, which belongs in the details", failRedirectSignInOff.Message(), tell)
 		}
 	}
-	en, err := os.ReadFile(filepath.Join("..", "..", "frontend", "src", "i18n", "en.ts"))
+	answers, err := os.ReadFile(filepath.Join("..", "..", "frontend", "src", "i18n", "zh", "answers.ts"))
 	if err != nil {
-		t.Fatalf("read the SPA's English dictionary: %v", err)
+		t.Fatalf("read the sentences of the server that the console has in Chinese: %v", err)
 	}
-	if entry := "'auth.redirect_unavailable': '" + failRedirectSignInOff.Message() + "'"; !strings.Contains(string(en), entry) {
-		t.Errorf("the SPA's English dictionary has no entry %s", entry)
+	if !strings.Contains(string(answers), failRedirectSignInOff.Message()) {
+		t.Errorf("the console does not have %q in Chinese", failRedirectSignInOff.Message())
 	}
 }
 

@@ -30,7 +30,7 @@ var (
 	failReviewEmpty = newFailure(http.StatusBadRequest, "pull_review_empty",
 		"Enter a comment for the review.")
 	failReviewVerdict = newFailure(http.StatusBadRequest, "pull_review_verdict_unknown",
-		"Choose Comment, Approve or Request changes.")
+		"Choose Comment, Approve or Send back.")
 	failReviewPost = newFailure(http.StatusConflict, "pull_review_not_posted",
 		"GitHub rejected the review.")
 	failPullChange = newFailure(http.StatusConflict, "pull_request_not_readable",

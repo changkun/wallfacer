@@ -55,9 +55,9 @@ var (
 	failHandOver = newFailure(http.StatusConflict, "task_not_handed_over",
 		"The work could not be pushed, so the task was not handed over. See the server log.")
 	failHandOverHalf = newFailure(http.StatusConflict, "task_work_half_done",
-		"The working copy has an unfinished rebase or merge. Ask the agent to finish it, then hand over the task.")
+		"The working copy has an unfinished rebase or merge. Ask the agent to finish it, then assign the task.")
 	failHandOverNested = newFailure(http.StatusConflict, "task_work_nested",
-		"The working copy contains another Git repository, whose files would be lost. Ask the agent to remove its .git folder, then hand over the task.")
+		"The working copy contains another Git repository, whose files would be lost. Ask the agent to remove its .git folder, then assign the task.")
 	failHandOverLanded = newFailure(http.StatusConflict, "task_work_landed",
 		"This work is merged or about to be, so the task cannot be handed over.")
 )

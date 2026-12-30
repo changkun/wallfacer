@@ -37,7 +37,6 @@ export const agents = {
   'You are a security reviewer. Look for unchecked input…': '你是安全评审者，请查找未经检查的输入…',
   '{0} can still read files': '{0} 仍可读取文件',
   Write: '可写',
-  'Read-only': '只读',
   '{0} (copy)': '{0}（副本）',
   Duplicate: '创建副本',
   'Enter a name.': '请输入名称。',

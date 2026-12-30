@@ -86,7 +86,7 @@ it('says what to allow while macOS asks, and waits for the answer', async () => 
 
 it('says what to do when macOS does not allow it, and asks again', async () => {
   await open({ ...NOTHING, mac: true, connecting: { kind: 'mac', problem: 'not_permitted' } });
-  expect(alerts()[0]).toMatch(/^The calendar was not connected\. macOS denied access\. .*System Settings › Privacy & Security > Calendars/);
+  expect(alerts()[0]).toMatch(/^The calendar was not connected\. macOS denied access\. .*System Settings › Privacy & Security › Calendars/);
   expect(offered('Apple Calendar')).toBe(true);
 });
 
