@@ -69,6 +69,7 @@ before you merge it.
 | **In progress** on a task | **Running**; the column keeps its name |
 | Fleet, harness | Workflow, model |
 | Settings › Appearance | Settings › **General** |
+| **Prompt** on a task, **System prompts** | **Task**, **Instructions** |
 | **Where keys are kept** | **Key storage**, in Models |
 | Mission Control | **Map**, in the menu **View** of Plan |
 | Artifacts | **Pages**, in Files |
@@ -510,8 +511,8 @@ before you merge it.
 
 ### Settings
 
-- **The settings of a workspace are pages of Settings**, and so are **Analytics** and **System
-  prompts**. **Connections** has GitHub, Linear and the calendars, and **This computer** the
+- **The settings of a workspace are pages of Settings**, and so are **Analytics** and
+  **Instructions**. **Connections** has GitHub, Linear and the calendars, and **This computer** the
   storage, the backup and the version.
 
 - **What nearly nobody changes is shown only where it was changed.** **Tests at the same
@@ -646,7 +647,7 @@ before you merge it.
 - **Long tasks and chats stay quick**, and a slow repository no longer holds up the other
   workspaces.
 
-- **`__init__` keeps its underscores** in prompts, answers and messages. It was shown in bold as
+- **`__init__` keeps its underscores** in tasks, answers and messages. It was shown in bold as
   "init" before.
 
 - **All comments of a team arrive.** Some were lost before.
