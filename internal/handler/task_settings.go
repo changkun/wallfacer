@@ -21,7 +21,7 @@ import (
 
 var (
 	failTaskPromptMissing = newFailure(http.StatusBadRequest, "task_prompt_missing",
-		"Enter a prompt.")
+		"Describe the task.")
 	failTaskSettingRange = newFailure(http.StatusUnprocessableEntity, "task_setting_out_of_range",
 		"The budget must be a number, zero or higher.")
 	failTaskHarnessUnknown = newFailure(http.StatusUnprocessableEntity, "task_harness_unknown",

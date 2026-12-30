@@ -29,7 +29,7 @@ var (
 	failTaskNotOver = newFailure(http.StatusConflict, "task_not_over",
 		"Only done or cancelled tasks can be archived.")
 	failTaskTextChanged = newFailure(http.StatusConflict, "task_text_changed",
-		"This prompt was changed while you were editing. Choose which version to keep.")
+		"This text was changed while you were editing. Choose which version to keep.")
 	failTaskChatBusy = newFailure(http.StatusConflict, "task_chat_busy",
 		"A chat is currently working on this task. Wait until it is done, or stop it.")
 	failTaskIsRoutine = newFailure(http.StatusUnprocessableEntity, "task_is_routine",

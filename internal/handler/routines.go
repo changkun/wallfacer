@@ -30,7 +30,7 @@ var (
 	failRoutineNotSaved = newFailure(http.StatusInternalServerError, "routine_not_saved",
 		"The routine could not be saved. Check the free disk space and try again.")
 	failRoutinePromptMissing = newFailure(http.StatusBadRequest, "routine_prompt_missing",
-		"Enter a prompt for the routine.")
+		"Describe what the routine should do.")
 	failRoutineInterval = newFailure(http.StatusUnprocessableEntity, "routine_interval_too_short",
 		"The shortest interval is one minute.")
 	failRoutineTimes = newFailure(http.StatusUnprocessableEntity, "routine_times",

@@ -53,7 +53,7 @@ var (
 	failFileNotSaved = newFailure(http.StatusInternalServerError, "file_not_saved",
 		"The file could not be saved. Check its permissions and the free disk space.")
 	failFilePromptStatus = newFailure(http.StatusUnprocessableEntity, "file_prompt_status_invalid",
-		"Prompts are listed for tasks in the backlog and for waiting ones only.")
+		"Only tasks in the backlog and waiting ones are listed here.")
 )
 
 // isWithinWorkspace verifies that requestedPath is workspace or lies inside
