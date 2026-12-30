@@ -427,7 +427,8 @@ func TestHear_Silent(t *testing.T) {
 }
 
 // TestHear_SaysWhatWasPlanned checks that whoever has a sound written down learns whether a
-// write-up waited for it, as it does after each recording, and that nobody else does.
+// write-up waited for it, as it does after each recording, and that nobody else does. Whoever
+// plans one after that learns whether they were told.
 func TestHear_SaysWhatWasPlanned(t *testing.T) {
 	refuses := &speechtest.Ear{Before: func(int) error { return &speech.Error{Problem: speech.Refused, Err: errors.New("no")} }}
 	for how, hear := range map[string]func(notes.Folder, string) (notes.Note, error){
@@ -457,18 +458,13 @@ func TestHear_SaysWhatWasPlanned(t *testing.T) {
 			if err != nil || n.Sound.Busy() || (n.WriteUp.State == notes.Planned) != planned {
 				t.Errorf("%s, planned %v: the write-up is %+v and the sound %+v, %v", how, planned, n.WriteUp, n.Sound, err)
 			}
-			plan(t, f, n.ID)
+			if _, already, err := f.Plan(n.ID); err != nil || already != planned {
+				t.Errorf("%s, planned %v: whoever plans it next learns %v, %v", how, planned, already, err)
+			}
 			if again, err := hear(f, n.ID); err != nil || again.ID != "" {
 				t.Errorf("%s, once more: got %+v, %v", how, again, err)
 			}
 		}
-	}
-}
-
-func plan(t *testing.T, f notes.Folder, id string) {
-	t.Helper()
-	if _, err := f.Plan(id); err != nil {
-		t.Fatal(err)
 	}
 }
 

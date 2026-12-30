@@ -55,13 +55,18 @@ func (f Folder) Begin(id string) (Note, error) {
 // something of its sound is not in the transcript, that is once it is there: whoever
 // has the sound written down looks for [Planned] when nothing more comes from it.
 // Otherwise [Folder.Begin] can follow at once.
-func (f Folder) Plan(id string) (Note, error) {
-	return f.change(id, func(n *Note) error {
+//
+// already is true when that was planned before. Then whoever had the sound written down has
+// found it planned, too, if the note that is returned waits for no more sound.
+func (f Folder) Plan(id string) (n Note, already bool, err error) {
+	n, err = f.change(id, func(n *Note) error {
+		already = n.WriteUp.State == Planned
 		if n.WriteUp.State == NotWritten || n.WriteUp.State == Failed {
 			n.WriteUp.become(Planned, "")
 		}
 		return nil
 	})
+	return n, already, err
 }
 
 // Unplan takes back what [Folder.Plan] has said.

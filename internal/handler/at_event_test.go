@@ -12,6 +12,7 @@ import (
 	"testing"
 	"time"
 
+	"golang.org/x/sync/errgroup"
 	"latere.ai/x/pkg/wait/waittest"
 
 	"latere.ai/x/wallfacer/internal/calendar"
@@ -236,6 +237,39 @@ func TestAtEvent_WriteUpOfSoundThatFails(t *testing.T) {
 	wantReply(t, a.do(http.MethodDelete, "/notes/"+n.ID+"/sound", ""), http.StatusOK, "")
 	if n = a.readNote(t, n.ID); n.WriteUp.State != notes.NotWritten {
 		t.Errorf("without the sound, the write-up is %+v", n.WriteUp)
+	}
+}
+
+// Events that end while their sound is tried tell the person of each recording once, in
+// whichever order that happens.
+func TestAtEvent_WriteUpWhileTheSoundFails(t *testing.T) {
+	t.Parallel()
+	a := newManagedAPI(t, t.TempDir())
+	told := a.listens(t, `{"notify_waiting":false}`)
+	const events = 8
+	refused := slices.Repeat([]int{http.StatusUnauthorized}, events)
+	a.listenBy(t, speechtest.NewService(t, refused...), speech.KeepNot)
+	ids := make([]string, events)
+	for i := range events {
+		ids[i] = a.noteOf(t, planning(i)).ID
+	}
+	var ends errgroup.Group
+	for i, id := range ids {
+		a.record(t, id, speechtest.Tone(300, time.Second))
+		ends.Go(func() error {
+			return a.h.AtWorkspace(a.ws, func(b *handler.Board) error {
+				return b.AtEvent(t.Context(), calendar.Step{Action: calendar.WriteUp, Event: planning(i)})
+			})
+		})
+	}
+	must(t, ends.Wait())
+	a.settle(t)
+	got := texts(told())
+	for _, id := range ids {
+		text := "Planning: Recording not transcribed /notes/" + id
+		if n := strings.Count(strings.Join(got, "\n")+"\n", text+"\n"); n != 1 {
+			t.Errorf("the person is told %d times of %s", n, id)
+		}
 	}
 }
 

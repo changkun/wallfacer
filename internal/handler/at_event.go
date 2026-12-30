@@ -69,8 +69,9 @@ func (b *Board) writeUpEvent(ctx context.Context, e calendar.Event) error {
 	if err != nil {
 		return err
 	}
-	told := n.WriteUp.State == notes.Planned && n.Sound.State == notes.SoundFailed && n.Sound.Problem != speech.Nobody
-	if n, err = b.Notes().Plan(n.ID); err != nil || told || n.Sound.Busy() {
+	n, already, err := b.Notes().Plan(n.ID)
+	told := already && n.Sound.State == notes.SoundFailed
+	if err != nil || told || n.Sound.Busy() {
 		return err
 	}
 	return b.writeUpPlanned(ctx, n)
