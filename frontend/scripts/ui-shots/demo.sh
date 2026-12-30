@@ -22,9 +22,6 @@ TZ="Etc/GMT$(printf '%+d' $((-zone)))"
 export TZ
 export PORT="${PORT:-8097}"
 export BASE="http://localhost:$PORT"
-# Playwright must not be installed under frontend/, where the build of the pages
-# would pick it up.
-tools="${UI_SHOTS_TOOLS:-/tmp/wallfacer-ui-tools}"
 demo="$(mktemp -d "${TMPDIR:-/tmp}/wallfacer-ui.XXXXXX")"
 server=""
 stop() {
@@ -51,13 +48,7 @@ if [ -n "${DEMO_AGENT:-}" ]; then
   printf '#!/bin/sh\nexec node "%s" "$@"\n' "$DEMO_AGENT" >"$demo/home/agent"
 fi
 
-echo "==> Preparing Playwright in $tools"
-mkdir -p "$tools"
-cp "$here"/*.mjs "$here/package.json" "$tools/"
-(cd "$tools" && npm install --silent --no-audit --no-fund >/dev/null)
-if [ -z "${SHELL_BIN:-}" ]; then
-  (cd "$tools" && npx playwright install ${PW_WITH_DEPS:+--with-deps} chromium-headless-shell >/dev/null)
-fi
+. "$here/playwright.sh"
 
 echo "==> Starting the console at $BASE"
 HOME="$demo/home" ./wallfacer run -data "$demo/data" -addr ":$PORT" -no-browser >"$demo/server.log" 2>&1 &
