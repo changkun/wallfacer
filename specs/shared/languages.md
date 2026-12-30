@@ -105,7 +105,7 @@ those of several folders, and `zh/answers.ts` the sentences of the server, word 
 - a sentence in `answers.ts` is not one of the server;
 - a translation has a word or a sign that the language does not use here.
 
-`UI_LANG=zh make ui-test` opens every screen in Chinese.
+`UI_LANG=zh make ui-test` opens every screen in Chinese, and CI does so beside the English ones.
 
 ## The guide and the changelog
 
@@ -261,4 +261,4 @@ looked at in any case.
 1. The look-up, the build, the tests and the choice. This is built.
 2. The texts of every folder of the console. This is built.
 3. The guide, its pictures and the changelog in Chinese.
-4. CI runs the checks of the screens in Chinese as well.
+4. CI runs the checks of the screens in Chinese as well. This is built.
