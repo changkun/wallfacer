@@ -427,6 +427,11 @@ func TestATaskIsHandedOver(t *testing.T) {
 		t.Errorf("err = %v, and the task has left: %v", err, o.hers.has("Work").HasLeft())
 	}
 	o.hers.ok(o.hers.GiveBack(ctx, id, o.bob.ID))
+	// The sides are compared once more before the server is asked for news.
+	o.hers.ok(o.hers.Sync(ctx, false))
+	if got := o.hers.prompts(); !slices.Equal(got, []string{"After it"}) {
+		t.Errorf("before there is news, she has %v", got)
+	}
 	o.hers.sync()
 	if got := o.hers.prompts(); !slices.Equal(got, []string{"After it"}) {
 		t.Errorf("she still has %v", got)

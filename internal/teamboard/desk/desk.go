@@ -189,8 +189,7 @@ func (d *Desk) GiveBack(ctx context.Context, id, to string) error {
 	}
 	t := r.mine[id]
 	if t == nil { // no work has begun
-		_, err := d.at.Own(ctx, d.board, id, change)
-		return err
+		return r.goesToOthers(ctx, id, change)
 	}
 	// First, so that nothing goes on with it by itself meanwhile.
 	if err := r.leave(ctx, t); err != nil {
@@ -199,7 +198,7 @@ func (d *Desk) GiveBack(ctx context.Context, id, to string) error {
 	work, err := d.here.HandOver(ctx, t)
 	if err == nil {
 		change.Work = work
-		_, err = d.at.Own(ctx, d.board, id, change)
+		err = r.goesToOthers(ctx, id, change)
 	}
 	if err != nil {
 		return errors.Join(err, d.tasks.SetShared(ctx, t.ID, t.Shared))
@@ -207,6 +206,21 @@ func (d *Desk) GiveBack(ctx context.Context, id, to string) error {
 	if err := errors.Join(r.waitForOther(ctx, t), d.here.LetGo(ctx, t, true)); err != nil {
 		logger.Handler.WarnContext(ctx, "a task that was handed over is still here", "task", t.ID, "error", err)
 	}
+	return nil
+}
+
+// goesToOthers gives a task back on the board. The card says so at once: by one that still
+// names the person, the next comparison would begin the task here once more, with the work
+// that was handed over.
+func (r *round) goesToOthers(ctx context.Context, id string, change teamboard.OwnerChange) error {
+	k, err := r.at.Own(ctx, r.board, id, change)
+	if err != nil {
+		return err
+	}
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	r.changes++
+	r.Desk.cards[id] = card{k, r.changes}
 	return nil
 }
 
