@@ -1,5 +1,5 @@
-// What each workflow and each agent has worked on among the tasks of the board, what they are at
-// now, and how the last run ended.
+// What each workflow and each agent has worked on among the tasks of the board, and how the last
+// run ended.
 import type { Task } from '../api/types';
 import { instant } from '../lib/format';
 import { STEP_OUTCOME, TASK_STATUS, type Glyph } from '../lib/labels';
@@ -29,5 +29,3 @@ export function lastRunOfAgent(tasks: readonly Task[], agent: string): Run | und
   const step = task?.steps!.findLast((s) => s.agent === agent);
   return step && { glyph: step.outcome ? STEP_OUTCOME[step.outcome].glyph : isWorking(task!) ? 'run' : 'cancelled', at: step.ended ?? step.started };
 }
-/** Whether an agent has a task now. One that works has a turn without an end. */
-export const isAt = (task: Task, agent: string): boolean => isWorking(task) && !!task.steps?.some((s) => s.agent === agent && !s.outcome);

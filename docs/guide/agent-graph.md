@@ -4,9 +4,11 @@ An **agent** has instructions, a model, and a rule for what it does with files. 
 
 ![The page Agents](images/agents.png)
 
-The workflow at the top, marked **Default**, takes your new tasks. The line beside its name has its agents in the order in which they work; at the end the task comes to you. Below it are the tasks that are on their way, each with the agent that works on it now, or **You** when it waits for you. A press on a task opens it.
+- **Workflows** says beside each name what happens to a task. The one at the top, marked **Default**, takes your new tasks. The sentence is the description of the workflow. If you have not written one, it names the agents in the order in which they work.
+- **All agents** lists the agents that you have made.
+- **Current tasks** lists what is on its way: at the end of a row is the agent that works on the task now, or **Waits for you**. If a task does not run the default workflow, the name of its workflow is there too. Five are listed; a press on the last row leads to the others on the board. The list is not there while nothing runs or waits.
 
-Then come your other workflows, and your own agents. At the end of a row stands how the last run ended, with the same marks as [on the board](board.md#the-state-of-a-task), and when. A press on a row opens the workflow or the agent.
+In the first two lists, the end of a row shows how the last run ended, with the same marks as [on the board](board.md#the-state-of-a-task), and when. A press on a row opens the workflow, the agent or the task.
 
 ## Your first own workflow
 

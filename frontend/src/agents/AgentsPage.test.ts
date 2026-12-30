@@ -79,40 +79,58 @@ function saysOf(el: Element) {
   for (const mark of said.querySelectorAll('.mark-tile')) mark.remove();
   return textsIn(said);
 }
-/** What of the workflow for new tasks is with whom now. */
-const now = () => [...section('Workflows').querySelectorAll('[aria-label="Current tasks"] > li')].map(saysOf);
+/** The tasks that are on their way, and what is said of each. */
+const now = () => [...document.querySelectorAll('section[aria-label="Current tasks"] li')].map(saysOf);
 /** New tasks of the workspace get this workflow. */
 function takesNew(workflow: string) {
   const { workspace } = aWorkspace('w1', ['/work/api']);
   openWorkspace('w1', ['/work/api'], { workspace: { ...workspace, workflow } });
 }
 
-test('the workflow for new tasks is first, and each has in one line how a task runs through it', async () => {
+test('the workflow for new tasks is first, and each says in one sentence what happens to a task', async () => {
   takesNew('judged');
-  const JUDGED: Flow = { ...REVIEW, slug: 'judged', name: 'Judged' };
+  const JUDGED: Flow = { ...REVIEW, slug: 'judged', name: 'Judged', description: '' };
   const { router } = await open('/settings?tab=agents', { 'GET /api/flows': [IMPLEMENT, REVIEW, JUDGED, TEAM] });
   expect(rowsOf('Workflows')).toEqual(['Judged', 'Implement', 'Review twice', 'Team']);
-  expect(saysOf(row('Workflows', 'Judged'))).toBe('Judged Default Pathfinder Implementation, Careful critic');
-  expect(saysOf(row('Workflows', 'Review twice'))).toBe('Review twice Pathfinder Implementation, Careful critic');
-  expect(saysOf(row('Workflows', 'Team'))).toBe('Team Implementation Pathfinder');
-  expect(now()).toEqual([]);
+  expect(saysOf(row('Workflows', 'Judged'))).toBe('Judged Default Pathfinder starts, then Implementation and Careful critic');
+  expect(saysOf(row('Workflows', 'Review twice'))).toBe('Review twice Two looks at it');
+  expect(saysOf(row('Workflows', 'Team'))).toBe('Team Implementation and Pathfinder hand the work to each other');
+  expect(section('Current tasks'), 'nothing is on its way').toBeNull();
   await press('Judged', section('Workflows'));
   expect(router.currentRoute.value.fullPath).toBe('/settings?tab=agents&workflow=judged');
 });
 
-test('each agent of the workflow for new tasks has the task that it works on, and the person those that wait', async () => {
+const at = (id: string, title: string, over: Partial<Task>) => aTask({ id, title, flow_id: 'review-twice', ...over });
+const works = (agent: string, name = '') => ({ status: 'in_progress' as const, steps: [{ agent, name, turn: 1 }] });
+test('the tasks that are on their way have who is at them, and which workflow where that is not the usual one', async () => {
   takesNew('review-twice');
-  const at = (id: string, title: string, over: Partial<Task>) => aTask({ id, title, flow_id: 'review-twice', ...over });
-  useTaskStore().replace([
-    at('r1', 'Mend the login', { status: 'in_progress', steps: [{ agent: 'scout', turn: 1, outcome: 'done' }, { agent: 'impl', turn: 2 }] }),
-    at('r2', 'Shorten the logs', { status: 'waiting', steps: [{ agent: 'scout', turn: 1, outcome: 'done' }], updated_at: '2026-01-01T10:00:00Z' }),
-    at('r3', 'Sort the list', { status: 'failed', steps: [{ agent: 'scout', turn: 1, outcome: 'failed' }], updated_at: '2026-01-02T10:00:00Z' }),
-    at('r4', 'Of another', { status: 'in_progress', flow_id: 'team', steps: [{ agent: 'scout', turn: 1 }] }),
-  ]);
+  const TASKS = [
+    at('r1', 'Fix the sign-in', { status: 'in_progress', steps: [{ agent: 'scout', turn: 1, outcome: 'done' }, { agent: 'impl', turn: 2 }, { agent: 'critic', name: 'Critic', turn: 3 }] }),
+    at('r2', 'Shorten the logs', { status: 'waiting', updated_at: '2026-01-02T10:00:00Z' }),
+    at('r3', 'Sort the list', { status: 'failed', updated_at: '2026-01-01T10:00:00Z' }),
+    at('r4', 'Merge it', { status: 'committing', updated_at: '2026-01-03T10:00:00Z' }),
+    at('r5', 'Done with', { status: 'done' }),
+  ];
+  useTaskStore().replace(TASKS);
   const { router } = await open();
-  expect(now()).toEqual(['Running Mend the login Implementation', 'Waiting Shorten the logs +1 You']);
-  await press(/Mend the login/, section('Workflows'));
+  expect(now().toSorted()).toEqual(['Failed Sort the list Failed', 'Merging Merge it Merging', 'Running Fix the sign-in Implementation and Critic', 'Waiting Shorten the logs Waits for you']);
+  expect(now().slice(2), 'those that wait come last, the longest first').toEqual(['Failed Sort the list Failed', 'Waiting Shorten the logs Waits for you']);
+  useTaskStore().replace([...TASKS.slice(0, 1), at('r6', 'Of another', { ...works('scout'), flow_id: 'team' })]);
+  await settle();
+  expect(now().toSorted()).toEqual(['Running Fix the sign-in Implementation and Critic', 'Running Of another Team · Pathfinder']);
+  await press(/Fix the sign-in/, section('Current tasks'));
   expect(router.currentRoute.value.query.task).toBe('r1');
+});
+
+test('at most five tasks are listed, and the board has the others', async () => {
+  useTaskStore().replace([1, 2, 3, 4, 5].map((n) => at(`r${n}`, `Task ${n}`, works('impl'))));
+  const { router } = await open();
+  expect(now()).toHaveLength(5);
+  useTaskStore().replace([1, 2, 3, 4, 5, 6, 7].map((n) => at(`r${n}`, `Task ${n}`, works('impl'))));
+  await settle();
+  expect([now().length, now().at(-1)]).toEqual([6, '2 more']);
+  await press('2 more');
+  expect(router.currentRoute.value.fullPath).toBe('/board');
 });
 
 test('one agent alone can take new tasks, and Implement takes those of a workflow that is gone', async () => {
@@ -124,12 +142,7 @@ test('one agent alone can take new tasks, and Implement takes those of a workflo
   takesNew('gone');
   await router.push('/settings?tab=agents');
   await settle();
-  expect(saysOf(row('Workflows', 'Implement'))).toBe('Implement Default Implementation');
-});
-
-test('agents that get parts of the work from another are named together', async () => {
-  await open('/settings?tab=agents', { 'GET /api/flows': [IMPLEMENT, { ...TEAM, steps: [step('impl', 'Implementation'), step('scout', 'Pathfinder'), step('critic', 'Careful critic')] }] });
-  expect(saysOf(row('Workflows', 'Team'))).toBe('Team Implementation Pathfinder, Careful critic');
+  expect(saysOf(row('Workflows', 'Implement'))).toBe('Implement Default Implementation does the task');
 });
 
 test('the agents of the person are rows, and nothing that comes with Wallfacer is among them', async () => {

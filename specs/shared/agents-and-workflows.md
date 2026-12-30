@@ -142,16 +142,25 @@ such as tests, where its program lets it. That is no wall, and the guide says so
 heading. The bar names the page Agents and has the way back. A page takes the place of the dialog of an agent, because trying one needs
 room and a dialog opens no dialog.
 
-**The overview** is two lists in one column, the workflows and the agents of the person. A workflow
-is a row with its name and the names of its agents in the order in which they work, in one grey line
-(`RelayLine.vue`), with a comma between two that work at the same time. The one that
-takes new tasks is the first, and has "Default" beside its name. Below it is what is on its way
-(`AtWork.vue`): the task that each agent has now, and the one that waits for the person, with the
-name of who has it at the end. Nothing on its way takes no room. A row says how the last
-run ended, and when. The runs of an agent are counted by one function, alone and in workflows
-(`usage.ts`). The templates are on the page of a new agent.
+**The overview** is three lists in one column, each of one kind of thing: the workflows, the agents
+of the person, and the tasks that are on their way. The rows of all three have a mark, a name and
+what is said of it at the same places. In a narrow column the sentence stands below the name.
 
-`legsOf` in `workflow.ts` turns the steps into the legs of the line, the list and the drawing. A leg can be
+- A **workflow** has one short sentence of what happens to a task in it (`inWords` in `workflow.ts`):
+  its description, or else one made from its steps, such as "Planner starts, then Implementation,
+  then Tester checks it". Who works in it and how is on its own page. The one that takes new tasks is
+  the first, and has "Default" beside its name.
+- A workflow and an agent say how the last run ended, and when. The runs of an agent are counted by
+  one function, alone and in workflows (`usage.ts`).
+- **Current tasks** (`CurrentTasks.vue`) covers all workflows: first the tasks that agents work on,
+  with who that is, then those that go no further without the person, "Waits for you" or "Failed".
+  The name of a workflow is there only while several are in use, on the tasks that do not run the
+  default. It lists five, and the last row leads to the others on the board. It is absent when it
+  would be empty, and stands last, because it comes and goes and would move what is below it.
+
+The templates are on the page of a new agent.
+
+`legsOf` in `workflow.ts` turns the steps into the legs of the list and the drawing. A leg can be
 `handedOut`: its agents get parts of the work from the one before, as with the order Delegated. A
 step whose parts an agent makes up during the run
 ([Workflows That Agents Make](workflows-by-agents.md)) is such a leg.

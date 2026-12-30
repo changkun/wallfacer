@@ -759,6 +759,12 @@ const onlyBuiltIn = (page) => page.route(/\/api\/(agents|flows)(\?|$)/, async (r
   await route.fulfill({ response: answer, json: (await answer.json()).filter((one) => one.builtin) });
 });
 
+/** More tasks wait than the page of the agents lists. */
+const muchToDo = withEvents({ '/tasks/stream': { snapshot: (tasks) => {
+  const one = tasks.find((t) => t.id === TASK.csv);
+  return [...tasks, ...['Round the hours to a quarter', 'Print the week on paper', 'Start with the last project'].map((title, i) => ({ ...one, id: `e200000${i}-0000-4000-8000-000000000000`, title }))];
+} } });
+
 export const SCENES = {
   inbox: { at: '/inbox', before: muchWaits },
   'inbox-empty': { at: '/inbox', before: nothingWaits },
@@ -982,6 +988,7 @@ export const SCENES = {
   'file-page-delete': { at: '/files', open: steps(openPage, (page) => page.locator('.topbar').getByRole('button', { name: /^More/ }).click(), item('Delete')) },
   'files-none': { at: '/files', before: answers('**/pages', { pages: [] }) },
   agents: { at: '/settings?tab=agents' },
+  'agents-busy': { at: '/settings?tab=agents', before: muchToDo, open: (page) => page.getByRole('link', { name: '3 more' }).scrollIntoViewIfNeeded() },
   'agents-none': { at: '/settings?tab=agents', before: onlyBuiltIn },
   workflow: { at: '/settings?tab=agents&workflow=careful-change' },
   'workflow-built-in': { at: '/settings?tab=agents&workflow=implement' },

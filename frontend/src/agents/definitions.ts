@@ -27,7 +27,7 @@ export const agentsForSteps = (agents: readonly Agent[]) => agents.filter((a) =>
 /** The workflow with that short name, which can be one agent that works alone. */
 export function flowOf({ agents, flows }: Definitions, workflow: string): Flow | undefined {
   const agent = agents.find((a) => a.slug === aloneIn(workflow));
-  return agent ? { slug: workflow, name: agent.title, builtin: true, steps: [{ agent_slug: agent.slug, agent_name: agent.title }] } : flows.find((f) => f.slug === workflow);
+  return agent ? { slug: workflow, name: agent.title, description: agent.description, builtin: true, steps: [{ agent_slug: agent.slug, agent_name: agent.title }] } : flows.find((f) => f.slug === workflow);
 }
 
 /** What a workflow is called, or its short name when it is gone. */

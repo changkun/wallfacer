@@ -111,13 +111,22 @@ export function problemOf(draft: Workflow): string {
 /** What the agent of a step is called, or its short name when there is none any more. */
 export const agentOf = (step: Pick<Step, 'agent' | 'name'>): string => step.name || step.agent;
 
-/** What it is, in a few words, for a list: as somebody has described it, or else who works in it and how. */
+/** What happens to a task in it, in one sentence for a list: as somebody has described it, or else who works on the task and how. */
 export function inWords(flow: Flow): string {
   if (flow.description) return flow.description;
-  const stages = stagesOf(flow.steps).map((stage) => listed(stage.map(agentOf)));
-  if (coordinationOf(flow) === 'sequence') return stages.join(', then ');
-  if (stages.length === 1) return `${stages[0]} splits the work`;
-  return `${stages[0]} and ${stages.length - 1} more`;
+  const stages = stagesOf(flow.steps);
+  const how = coordinationOf(flow);
+  const [first, ...others] = stages.flat().map(agentOf);
+  if (!first) return 'No agents yet';
+  if (how === 'lead') return others.length ? `${first} gives parts of the task to ${listed(others)}` : `${first} can split the task among several agents`;
+  if (!others.length) return `${first} does the task`;
+  if (how === 'mesh') return `${listed([first, ...others])} hand the work to each other`;
+  if (stages.length === 1) return `${listed([first, ...others])} work at the same time`;
+  return stages.map((stage, i) => {
+    const [who, s] = [listed(stage.map(agentOf)), stage.length > 1 ? '' : 's'];
+    if (!i) return `${who} start${s}`;
+    return `then ${who}${stage.every((step) => step.backTo) ? ` check${s} it` : ''}`;
+  }).join(', ');
 }
 
 /** Who has the work at one time, on its way from the task to the person. */

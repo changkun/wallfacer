@@ -413,8 +413,9 @@ before you merge it.
 - **The sidebar lists every agent that runs.** Under **Running** are now also those that name a
   task, sum up a task or a note, or review a pull request. A press opens the place of the work.
 
-- **Settings › Agents lists your workflows and your own agents**, with the tasks that are on
-  their way. **Default** in the menu of a workflow makes it the one for new tasks.
+- **Settings › Agents lists your workflows and your own agents**, with one sentence on what each
+  of them does, and the tasks that are on their way. **Default** in the menu of a workflow makes
+  it the one for new tasks.
 
 - **A workflow is a list of steps** from the task to you. **+** adds an agent between two of
   them, and **Try** starts a task and shows how each agent does. See

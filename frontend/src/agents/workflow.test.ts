@@ -63,9 +63,14 @@ test('agents are put in once, taken out, moved, joined and made the first', () =
 });
 
 test('a workflow is said in a few words', () => {
-  expect(inWords(flow({ steps: [step('a'), step('b'), step('c', { run_in_parallel_with: ['b'] })] }))).toBe('A, then B and C');
-  expect(inWords(flow({ dynamic: true }))).toBe('A and 2 more');
-  expect(inWords(flow({ dynamic: true, steps: [step('a')] }))).toBe('A splits the work');
+  expect(inWords(flow({ steps: [step('a'), step('b'), step('c', { run_in_parallel_with: ['b'] })] }))).toBe('A starts, then B and C');
+  expect(inWords(flow({ steps: [step('a'), step('b'), step('c', { back_to: 'b' })] }))).toBe('A starts, then B, then C checks it');
+  expect(inWords(flow({ steps: [step('a'), step('b', { run_in_parallel_with: ['a'] })] }))).toBe('A and B work at the same time');
+  expect(inWords(flow({ steps: [step('a')] }))).toBe('A does the task');
+  expect(inWords(flow({ steps: [] }))).toBe('No agents yet');
+  expect(inWords(flow({ dynamic: true }))).toBe('A gives parts of the task to B and C');
+  expect(inWords(flow({ dynamic: true, topology: 'mesh' }))).toBe('A, B and C hand the work to each other');
+  expect(inWords(flow({ dynamic: true, steps: [step('a')] }))).toBe('A can split the task among several agents');
   expect(inWords(flow({ description: 'Finds and mends' }))).toBe('Finds and mends');
 });
 

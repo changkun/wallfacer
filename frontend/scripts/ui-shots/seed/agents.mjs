@@ -39,7 +39,7 @@ model: openai
 const WORKFLOWS = {
   'careful-change': `slug: careful-change
 name: Careful change
-description: Plans, then works, then tests
+description: One plans, one makes the change, two check it
 steps:
   - agent_slug: planner
   - agent_slug: impl

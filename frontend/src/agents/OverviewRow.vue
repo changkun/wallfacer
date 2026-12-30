@@ -81,7 +81,8 @@ const emit = defineEmits<{ open: [] }>();
 .overview-row__about {
   flex: 1;
 }
-@media (max-width: 720px) {
+/* The page can be narrow in a wide window, beside the list of the settings and the chat. */
+@container (max-width: 700px) {
   .overview-row__words {
     flex-direction: column;
     align-items: stretch;

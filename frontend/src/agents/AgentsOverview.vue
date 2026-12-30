@@ -1,19 +1,20 @@
 <script setup lang="ts">
-// Who does the work: the workflows, first the one that takes new tasks with what its agents are
-// at now, then the person's own agents.
+// Who does the work: the workflows with what happens to a task in each, first the one that takes
+// new tasks, then the person's own agents, and last the tasks that are on their way. Those come
+// and go, and move nothing at the end of the page.
 import { computed } from 'vue';
 import type { Agent, Flow } from '../api/types';
 import { agentLink, newLink, workflowLink } from '../lib/links';
 import { useTaskStore } from '../stores/tasks';
 import MarkTile from '../ui/MarkTile.vue';
 import PageFrame from '../ui/PageFrame.vue';
-import AtWork from './AtWork.vue';
 import { aloneIn, flowOf, ownAgents, USUAL } from './definitions';
 import { markOf } from './marks';
+import CurrentTasks from './CurrentTasks.vue';
 import OverviewRow from './OverviewRow.vue';
 import PageSection from './PageSection.vue';
-import RelayLine from './RelayLine.vue';
 import { lastRunOf, lastRunOfAgent } from './usage';
+import { inWords } from './workflow';
 
 const props = defineProps<{
   agents: Agent[];
@@ -35,23 +36,22 @@ const linkOf = ({ slug }: Flow) => (aloneIn(slug) ? agentLink(aloneIn(slug)) : w
   <PageFrame title="Agents">
     <PageSection title="Workflows" :add="{ label: 'New workflow', to: newLink('workflow') }">
       <ul class="rows overview__rows">
-        <template v-for="f in workflows" :key="f.slug">
-          <OverviewRow :to="linkOf(f)" :name="f.name || f.slug" :note="f === takes ? 'Default' : undefined" :title="f.description" :run="lastRunOf(tasks.tasks, f.slug)">
-            <RelayLine :flow="f" />
-          </OverviewRow>
-          <li v-if="f === takes" class="overview__now"><AtWork :flow="f" /></li>
-        </template>
+        <OverviewRow v-for="f in workflows" :key="f.slug" :to="linkOf(f)" :name="f.name || f.slug" :note="f === takes ? 'Default' : undefined" :run="lastRunOf(tasks.tasks, f.slug)" :title="inWords(f)">
+          <template #mark><MarkTile name="" icon="graph" quiet :size="20" /></template>
+          {{ inWords(f) }}
+        </OverviewRow>
       </ul>
     </PageSection>
     <PageSection title="All agents" :add="{ label: 'New agent', to: newLink('agent') }">
       <p v-if="!own.length" class="overview__none">No agents yet</p>
       <ul v-else class="rows overview__rows">
-        <OverviewRow v-for="a in own" :key="a.slug" :to="agentLink(a.slug)" :name="a.title || a.slug" :run="lastRunOfAgent(tasks.tasks, a.slug)">
+        <OverviewRow v-for="a in own" :key="a.slug" :to="agentLink(a.slug)" :name="a.title || a.slug" :run="lastRunOfAgent(tasks.tasks, a.slug)" :title="a.description">
           <template #mark><MarkTile v-bind="markOf(a, a.title || a.slug)" :size="20" /></template>
           {{ a.description }}
         </OverviewRow>
       </ul>
     </PageSection>
+    <CurrentTasks :of="{ agents, flows }" :usual="takes?.slug ?? usual" />
   </PageFrame>
 </template>
 
@@ -61,21 +61,9 @@ const linkOf = ({ slug }: Flow) => (aloneIn(slug) ? agentLink(aloneIn(slug)) : w
   padding: 0;
   list-style: none;
 }
-/* Below the line of the workflow, where it says how a task runs. */
-.overview__now {
-  padding-left: calc(var(--overview-name) + 12px);
-}
-.overview__now:empty {
-  display: none;
-}
 .overview__none {
   margin: 0;
   padding: 0 14px;
   color: var(--ink-3);
-}
-@media (max-width: 720px) {
-  .overview__now {
-    padding-left: 0;
-  }
 }
 </style>
