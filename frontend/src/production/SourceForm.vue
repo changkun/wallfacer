@@ -3,6 +3,7 @@
 import { computed, reactive, ref, useId } from 'vue';
 import { ApiError } from '../api/client';
 import type { ProductionKind } from '../api/types.gen';
+import { t } from '../i18n';
 import { PRODUCTION_KIND } from '../lib/labels';
 import { call, type BodyOf } from '../stores/call';
 import { useOpenWorkspaceStore } from '../stores/openWorkspace';
@@ -37,7 +38,7 @@ const connecting = useAction(async () => {
     if (e instanceof ApiError && typeof e.details.said === 'string') said.value = e.details.said;
     throw e;
   }
-}, { failed: 'Nothing was connected.', inline: true });
+}, { failed: t('Nothing was connected.'), inline: true });
 async function connect() {
   if (ready.value && await connecting.run()) emit('connected');
 }
@@ -75,7 +76,7 @@ async function connect() {
       <p>{{ connecting.error.value }}</p>
       <pre v-if="said" tabindex="0">{{ said }}</pre>
     </div>
-    <button type="submit" class="btn" :disabled="!ready || connecting.busy()">{{ connecting.busy() ? 'Connecting…' : 'Connect' }}</button>
+    <button type="submit" class="btn" :disabled="!ready || connecting.busy()">{{ connecting.busy() ? t('Connecting…') : t('Connect') }}</button>
   </form>
 </template>
 

@@ -1,6 +1,7 @@
 <script setup lang="ts">
 // The app does not answer, which comes before everything else on the page.
 import { computed, ref } from 'vue';
+import { t } from '../i18n';
 import { sinceTime } from '../lib/format';
 import { taskLink } from '../lib/links';
 import { useNow } from '../lib/useNow';
@@ -15,15 +16,15 @@ const now = useNow();
 const repairing = ref(false);
 
 const fact = computed(() => (props.note.repair ? errorFact(props.note, now.value)
-  : { dot: 'err' as const, text: `Since ${sinceTime(props.note.fault.first, now.value)}, ${props.note.fault.title}` }));
+  : { dot: 'err' as const, text: t('Since {0}, {1}', sinceTime(props.note.fault.first, now.value), props.note.fault.title) }));
 const culprit = computed(() => culpritOf(props.note));
 </script>
 
 <template>
-  <ShippingRow :dot="fact.dot" :name="`${nameOf(source)} is down`" :fact="fact.text" more="Details">
+  <ShippingRow :dot="fact.dot" :name="t('{0} is down', nameOf(source))" :fact="fact.text" opens="details">
     <button v-if="note.waits" type="button" class="btn quiet lead" title="Opens a new task for it" @click="repairing = true">Fix</button>
     <template #below>
-      <p>{{ note.fault.title }}<template v-if="note.since">, possibly {{ originOf(note) }}</template></p>
+      <p>{{ note.since ? t('{0}, possibly {1}', note.fault.title, originOf(note)) : note.fault.title }}</p>
       <p v-if="note.repair">Fix: <RouterLink :to="taskLink(note.repair.task.id)">{{ note.repair.task.title }}</RouterLink></p>
     </template>
     <template #acts>

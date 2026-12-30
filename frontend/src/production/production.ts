@@ -3,7 +3,8 @@
 import { defineStore } from 'pinia';
 import { computed, markRaw } from 'vue';
 import type { Production, ProductionError, ProductionSource } from '../api/types.gen';
-import { ago, capital, listed, plural, shortAddress } from '../lib/format';
+import { t, tn } from '../i18n';
+import { ago, capital, listed, sentences, shortAddress } from '../lib/format';
 import { call } from '../stores/call';
 import { useOpenWorkspaceStore } from '../stores/openWorkspace';
 import { useTaskStore } from '../stores/tasks';
@@ -20,7 +21,7 @@ export const useProductionStore = defineStore('production', () => {
   const tasks = useTaskStore();
   const news = useProductionNews();
   // A task that is for an error, lands or is taken back changes the answer.
-  const states = computed(() => tasks.tasks.map((t) => `${t.id}:${t.status}`).join());
+  const states = computed(() => tasks.tasks.map(({ id, status }) => `${id}:${status}`).join());
   const now = useResource(
     (signal) => call('GET /production', { signal }),
     { reloadOn: [states, () => news.changes], forgetOn: [() => workspace.id] },
@@ -33,7 +34,7 @@ export const useProductionStore = defineStore('production', () => {
 export function nameOf(source: Source): string {
   if (source.kind === 'address') return shortAddress(source.address ?? '');
   if (source.kind === 'command') return source.command ?? '';
-  return ['Sentry', source.organization, source.project, source.environment].filter(Boolean).join(', ');
+  return ['Sentry', source.organization, source.project, source.environment].filter(Boolean).join(t(', '));
 }
 
 /** The addresses that do not answer. */
@@ -44,23 +45,19 @@ export function downOf(state: State): { note: ErrorNote; source: Source }[] {
   });
 }
 
-const cameWith = ({ tag, repository, landing }: NonNullable<ErrorNote['since']>) => (tag ? `since ${tag}${repository ? ` of ${repository}` : ''}` : `since “${landing}”`);
+/** The version or the task with which an error came: "since v0.8.0 of tally" */
+export function cameWith({ tag, repository, landing }: NonNullable<ErrorNote['since']>): string {
+  if (!tag) return t('since “{0}”', landing);
+  return repository ? t('since {0} of {1}', tag, repository) : t('since {0}', tag);
+}
 
 /** With what an error came: "since v0.8.0 of tally, probably caused by “Weekly report”". Nothing when that is not known. */
 export function originOf(note: ErrorNote): string {
   const { since, tasks, likely } = note;
   if (!since) return '';
   const came = cameWith(since);
-  if (likely && since.landing !== tasks[0]?.title) return `${came}, probably caused by “${tasks[0]!.title}”`;
-  return tasks.length > 1 ? `${came}, with ${plural(tasks.length, 'task')}` : came;
-}
-
-/** The same as the words before the links to the tasks: "Since v0.8.0, probably caused by". */
-export function beforeTasks({ since, tasks, likely }: ErrorNote): string {
-  if (!since) return '';
-  if (!since.tag && since.landing === tasks[0]?.title) return 'Since';
-  const came = capital(cameWith(since));
-  return tasks.length ? `${came}, ${likely ? 'probably caused by' : 'with'}` : came;
+  if (likely && since.landing !== tasks[0]?.title) return t('{0}, probably caused by “{1}”', came, tasks[0]!.title);
+  return tasks.length > 1 ? tn(tasks.length, '{1}, with {0} task', '{1}, with {0} tasks', came) : came;
 }
 
 /** The task whose work can be taken back: the only one that can be the reason. */
@@ -69,15 +66,15 @@ export const culpritOf = ({ repair, tasks }: ErrorNote) => (!repair && tasks.len
 /** How an error stands. */
 export function errorFact(note: ErrorNote, now: number): Fact {
   const { repair, aside, fault } = note;
-  if (aside) return { dot: 'none', text: 'Ignored' };
-  if (!repair) return { dot: 'err', text: capital(originOf(note)) || `First ${ago(fault.first, now)}` };
-  const version = repair.tag ? ` in ${repair.tag}` : '';
+  if (aside) return { dot: 'none', text: t('Ignored') };
+  if (!repair) return { dot: 'err', text: capital(originOf(note)) || t('First {0}', ago(fault.first, now)) };
+  const { tag } = repair;
   switch (repair.stage) {
-    case 'in_work': return { dot: 'run', text: `Being fixed in “${repair.task.title}”` };
-    case 'landed': return { dot: 'warn', text: 'Fixed, not released yet' };
-    case 'released': return { dot: 'run', text: `Fixed${version}, released ${ago(repair.at, now)}` };
-    case 'gone': return { dot: 'ok', text: `Not seen since ${repair.tag || ago(repair.at, now)}` };
-    case 'back': return { dot: 'err', text: `Back after the fix${version}` };
+    case 'in_work': return { dot: 'run', text: t('Being fixed in “{0}”', repair.task.title) };
+    case 'landed': return { dot: 'warn', text: t('Fixed, not released yet') };
+    case 'released': return { dot: 'run', text: tag ? t('Fixed in {0}, released {1}', tag, ago(repair.at, now)) : t('Fixed, released {0}', ago(repair.at, now)) };
+    case 'gone': return { dot: 'ok', text: tag ? t('Not seen since {0}', tag) : t('Not seen since {0}', { as: 'time' }, ago(repair.at, now)) };
+    case 'back': return { dot: 'err', text: tag ? t('Back after the fix in {0}', tag) : t('Back after the fix') };
   }
 }
 
@@ -86,5 +83,5 @@ export function allIsWell(state: State): string {
   const down = downOf(state).map((d) => d.source);
   const answering = state.sources.filter((s) => s.source.kind === 'address' && s.known_at && !s.problem && !down.includes(s.source)).map((s) => nameOf(s.source));
   const others = state.sources.some((s) => s.source.kind !== 'address' && s.known_at);
-  return [answering.length && `${listed(answering)} ${answering.length > 1 ? 'are' : 'is'} up.`, others && 'No new errors.'].filter(Boolean).join(' ');
+  return sentences(answering.length ? tn(answering.length, '{1} is up.', '{1} are up.', listed(answering)) : '', others ? t('No new errors.') : '');
 }

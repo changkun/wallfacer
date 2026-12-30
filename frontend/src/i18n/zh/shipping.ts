@@ -26,7 +26,6 @@ export const shipping = {
   'Use the workspace setup for {0}': '{0} 沿用工作区的配置',
   Override: '单独配置',
   'Override for a repository': '为一个仓库单独配置',
-  'Set up…': '配置…',
   'The change was not saved.': '更改没有保存。',
 
   // Suggestions
@@ -70,8 +69,6 @@ export const shipping = {
   '{0}: {1}': '{0}：{1}',
   'its branch': '目标分支',
   '{0} is failing': '{0} 检查失败',
-  'Being fixed in “{0}”': '正在“{0}”中修复',
-  'Since {0}, {1}': '{0} 起，{1}',
   'Commit: {0}': '提交：{0}',
   'From {0} or a commit without a task': '来自 {0}，或没有任务的提交',
   'Checks on {0}': '{0} 的检查',

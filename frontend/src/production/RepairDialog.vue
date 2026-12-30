@@ -3,6 +3,7 @@
 // agent does: a part of it was written by strangers.
 import { computed, ref, watch } from 'vue';
 import type { TaskAbout } from '../api/types.gen';
+import { t } from '../i18n';
 import { useProjectsStore } from '../projects/projects';
 import { call } from '../stores/call';
 import { useTaskStore } from '../stores/tasks';
@@ -37,12 +38,12 @@ watch(details.data, (value) => {
 const problem = computed(() => problemOf(form.value) || fields.value?.problem);
 const tasks = useTaskStore();
 const starts = computed(() => startsNow(form.value, tasks.find));
-const adding = useAction(() => create(form.value, starts.value), { failed: 'The task was not added.', inline: true });
+const adding = useAction(() => create(form.value, starts.value), { failed: t('The task was not added.'), inline: true });
 async function add() {
   if (!problem.value && await adding.run()) emit('added');
 }
 const mayLeave = () => !before.value || JSON.stringify(form.value) === before.value || dialog.confirm({
-  title: 'Discard task?', message: 'Your changes are lost.', confirmLabel: 'Discard', cancelLabel: 'Keep editing', danger: true,
+  title: t('Discard task?'), message: t('Your changes are lost.'), confirmLabel: t('Discard'), cancelLabel: t('Keep editing'), danger: true,
 });
 </script>
 

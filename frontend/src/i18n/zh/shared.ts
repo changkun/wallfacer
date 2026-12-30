@@ -243,6 +243,7 @@ export const shared = {
   Record: '录音',
   'Sign in': '登录',
   'Other…': '其他…',
+  'Set up…': '配置…',
 
   // With values
   '{0} earlier': '更早的 {0} 条',
@@ -271,6 +272,9 @@ export const shared = {
   '{0} of {1}|branch': '{1} 的 {0}',
   '{0} tasks': '{0} 个任务',
   'Output of {0}': '{0} 的输出',
+  'Being fixed in “{0}”': '正在“{0}”中修复',
+  'Since {0}, {1}': '{0} 起，{1}',
+  'Remove {0}': '移除 {0}',
 
   // Sentences
   'Describe the task': '描述任务',

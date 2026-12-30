@@ -2,6 +2,7 @@
 // Who says what is wrong in production: the sources that are connected, and a form for
 // another one.
 import { computed, ref } from 'vue';
+import { t } from '../i18n';
 import { ago } from '../lib/format';
 import { PRODUCTION_KIND, PRODUCTION_PROBLEM } from '../lib/labels';
 import { useNow } from '../lib/useNow';
@@ -23,16 +24,16 @@ const adding = ref(!sources.value.length);
 
 function about({ source, problem, known_at }: Connected): string {
   if (problem) return PRODUCTION_PROBLEM[problem];
-  return `${PRODUCTION_KIND[source.kind]} · ${known_at ? `checked ${ago(known_at, now.value)}` : 'not checked yet'}`;
+  return `${PRODUCTION_KIND[source.kind]} · ${known_at ? t('checked {0}', ago(known_at, now.value)) : t('not checked yet')}`;
 }
 
 const removing = useAction(async ({ source }: Connected) => {
   await call('DELETE /production/sources/{source}', { source: source.id });
   await resource.reload();
-}, { failed: 'The source was not removed.', key: ({ source }) => source.id });
+}, { failed: t('The source was not removed.'), key: ({ source }) => source.id });
 async function remove(of: Connected) {
   if (await dialog.confirm({
-    title: `Remove “${nameOf(of.source)}”?`, message: 'Its errors are no longer shown, and its key is deleted from this computer.', confirmLabel: 'Remove', danger: true,
+    title: t('Remove “{0}”?', nameOf(of.source)), message: t('Its errors are no longer shown, and its key is deleted from this computer.'), confirmLabel: t('Remove'), danger: true,
   })) await removing.run(of);
 }
 async function connected() {
@@ -50,7 +51,7 @@ async function connected() {
           <span class="row-help" :class="{ 'sources__wrong': s.problem }">{{ about(s) }}</span>
           <pre v-if="s.said" class="sources__said" tabindex="0">{{ s.said }}</pre>
         </span>
-        <span class="row-end"><button type="button" class="btn quiet danger" :aria-label="`Remove ${nameOf(s.source)}`" :disabled="removing.busy(s.source.id)" @click="remove(s)">Remove</button></span>
+        <span class="row-end"><button type="button" class="btn quiet danger" :aria-label="t('Remove {0}', nameOf(s.source))" :disabled="removing.busy(s.source.id)" @click="remove(s)">Remove</button></span>
       </li>
     </ul>
     <SourceForm v-if="adding" @connected="connected" />

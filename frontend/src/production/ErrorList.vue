@@ -2,7 +2,8 @@
 // The errors of the released app that nobody has to do anything about at present: those that
 // are being repaired and those that are old, and how the sources answer.
 import { computed, ref } from 'vue';
-import { ago } from '../lib/format';
+import { t } from '../i18n';
+import { ago, sentences } from '../lib/format';
 import { PRODUCTION_PROBLEM } from '../lib/labels';
 import { useNow } from '../lib/useNow';
 import ShippingSection from '../shipping/ShippingSection.vue';
@@ -21,8 +22,11 @@ const silent = computed(() => props.state.sources.filter((s) => s.problem || !s.
 const well = computed(() => (props.state.errors.length ? '' : allIsWell(props.state)));
 const asked = computed(() => {
   const times = props.state.sources.flatMap((s) => (s.known_at ? Date.parse(s.known_at) : []));
-  return times.length ? `Checked ${ago(Math.min(...times), now.value)}` : '';
+  return times.length ? t('Checked {0}', ago(Math.min(...times), now.value)) : '';
 });
+type Asked = State['sources'][number];
+const said = ({ problem, known_at }: Asked) => (!problem ? t('Not checked yet.')
+  : sentences(PRODUCTION_PROBLEM[problem], known_at ? t('Showing data from {0}.', ago(known_at, now.value)) : ''));
 </script>
 
 <template>
@@ -31,7 +35,7 @@ const asked = computed(() => {
     <template #list>
       <p v-for="s in silent" :key="s.source.id" class="errors__line">
         <StateGlyph glyph="wait" label="" />
-        <span>{{ nameOf(s.source) }}: {{ s.problem ? PRODUCTION_PROBLEM[s.problem] : 'Not checked yet.' }} {{ s.problem && s.known_at ? `Showing data from ${ago(s.known_at, now)}.` : '' }}</span>
+        <span>{{ nameOf(s.source) }}: {{ said(s) }}</span>
       </p>
       <p v-if="well" class="errors__line"><StateGlyph glyph="done" label="" />{{ well }}</p>
       <ul v-if="errors.length" class="errors__rows">
