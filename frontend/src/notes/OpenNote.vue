@@ -152,6 +152,16 @@ const proposal = (id: string) => props.note.proposals.find((p) => p.id === id);
   min-width: 0;
   margin-top: 14px;
 }
+.note__main,
+.note__main > :deep(.page-panel) {
+  flex: 1 0 auto;
+  display: flex;
+  flex-direction: column;
+}
+/* A button in a tab is as wide as its word. */
+.note__main > :deep(.page-panel) > .btn {
+  align-self: flex-start;
+}
 /* The bar of a phone has room for its words alone. */
 @media (max-width: 720px) {
   .note__mark {

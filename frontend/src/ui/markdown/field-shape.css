@@ -19,8 +19,12 @@
   --corner: var(--r-sm);
   border-radius: var(--r-lg);
 }
+/* A line below them, over the whole width, and the text as far from it as in a text that is a page. */
 .md-field:not(.md-field--bare) > .md-field__tools {
-  flex: 0 0 100%;
+  flex: 0 0 calc(100% + 2 * var(--edge));
+  margin: 0 calc(-1 * var(--edge)) 6px;
+  padding: 0 var(--edge) var(--edge);
+  border-bottom: 1px solid var(--rule);
 }
 .md-field:not(.md-field--bare) > .md-field__under {
   flex: 0 0 100%;

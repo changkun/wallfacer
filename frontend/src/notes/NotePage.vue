@@ -39,16 +39,22 @@ function put(now: Note) {
 </template>
 
 <style scoped>
+/* At least as high as the window, for the text to have what is left of it. */
 .note-page {
+  --page-side: 28px;
+  flex: 1 0 auto;
+  display: flex;
+  flex-direction: column;
   box-sizing: border-box;
   width: 100%;
-  max-width: calc(760px + 2 * 28px); /* a line of text that can be read */
+  max-width: calc(760px + 2 * var(--page-side)); /* a line of text that can be read */
   margin: 0 auto;
-  padding: 20px 28px 40px;
+  padding: 20px var(--page-side) 28px;
 }
 @media (max-width: 720px) {
   .note-page {
-    padding: 12px 14px 32px;
+    --page-side: 14px;
+    padding-top: 12px;
   }
 }
 </style>

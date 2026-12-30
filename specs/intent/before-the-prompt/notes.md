@@ -16,7 +16,7 @@ affects:
   - docs/guide/notes.md
 effort: xlarge
 created: 2026-12-25
-updated: 2026-12-29
+updated: 2026-12-30
 author: changkun
 dispatched_task_id: null
 ---
@@ -58,9 +58,10 @@ nothing is written and has a sign of its own: a dot in a ring. A microphone mean
 in place of typing. Below is the list by day
 with a search. On a phone the field is at the foot of the window.
 
-An open note is a page to read, not a form: no frame around the text, no word that all is
+An open note is one text on a page: its field reaches to the foot of the window, with the buttons for
+its format as the first line, and a press anywhere in it writes. There is no word that all is
 saved, its buttons in the bar over the page, and what it comes from (time, people, project) in one line under the title. The
-transcript and the brief are in tabs.
+transcript and the brief are in tabs. Both are pages to read and have no frame.
 
 After **Stop** nothing more has to be pressed. The note says what is going on, has the room
 for what comes, and then begins with the summary. When a step is missing, such as something

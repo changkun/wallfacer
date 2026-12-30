@@ -31,6 +31,7 @@ import { usePlace } from '../place';
 import { useUsed } from '../used';
 import { stateOf } from './editor';
 import { setParts, type Part } from './parts';
+import { writeAt } from './pressed';
 import FormatBar from './FormatBar.vue';
 import { formatsAt, toggle, type Format } from './formats';
 import { selectedIn, type Selected } from './selected';
@@ -60,7 +61,7 @@ const props = withDefaults(defineProps<{
   used?: boolean;
   /** What else can be added, in one menu with the sources. */
   adds?: MenuItem[];
-  /** Without a frame: the text is what the window around it is for, and takes the room in it. */
+  /** The text is what the page or the window around it is for, and takes the room in it. Its tools are above it. */
   bare?: boolean;
   /** Entries of a list in the text that the screen draws itself, in the slot of that name. */
   parts?: Part[];
@@ -192,6 +193,10 @@ const { used: focused, onFocusout } = useUsed(() => [box.value, over.value?.$el 
 function keepWriting(e: MouseEvent) {
   if (atFoot.value && focused.value && (e.target as Element).closest('button')) e.preventDefault();
 }
+function onPressed(e: MouseEvent) {
+  keepWriting(e);
+  writeAt(view, e);
+}
 // A window that is there for the text does not become smaller while something else in it is used.
 const inUse = computed(() => props.bare || focused.value || props.used || !!props.modelValue || !!speaker.value?.busy);
 const resting = computed(() => atFoot.value && !inUse.value);
@@ -262,7 +267,7 @@ defineExpose({
   <div
     ref="box" class="prompt-box md-field"
     :class="{ 'md-field--small': isSmall, 'md-field--bare': (bare && !atFoot) || plain, 'md-field--plain': plain, 'md-field--tall': bare && atFoot, 'md-field--stacked': stacked, 'md-field--writing': atFoot && !resting, 'md-field--resting': resting }"
-    @keydown.esc.capture="giveUpSpeaking" @focusout="onFocusout" @mousedown="keepWriting"
+    @keydown.esc.capture="giveUpSpeaking" @focusout="onFocusout" @mousedown="onPressed"
   >
     <div v-if="onTop" class="md-field__top">
       <FormatBar v-if="tools" :on="formats" @use="use" />
@@ -303,7 +308,6 @@ defineExpose({
   justify-content: flex-end;
   gap: 2px;
   min-height: 30px;
-  margin-inline: -5px;
 }
 .md-field__top > :deep(.format-bar) {
   flex: 1;
@@ -332,7 +336,7 @@ defineExpose({
 .md-field__text :deep(.cm-editor .cm-placeholder) {
   color: var(--ink-3);
 }
-/* The text and the marks of the tools begin where everything else in the window does. */
+/* It has no frame of its own. That of a page is in page-shape.css. */
 .md-field--bare {
   --md-side: 0px;
   flex: 1;
@@ -340,9 +344,6 @@ defineExpose({
   border-radius: 0;
   background: none;
   box-shadow: none;
-}
-.md-field--bare > .md-field__tools {
-  margin-left: -5px;
 }
 .md-field--bare > .md-field__under {
   display: contents;
@@ -378,3 +379,4 @@ defineExpose({
 }
 </style>
 <style scoped src="./field-shape.css"></style>
+<style scoped src="./page-shape.css"></style>

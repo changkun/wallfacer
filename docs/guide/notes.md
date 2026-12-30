@@ -18,6 +18,8 @@ A note without a title is called by its first sentence, and a recording by its d
 
 A transcript can be plain text, `.vtt` or `.srt`, as Zoom, Google Meet and Teams write them. Who speaks is recognized from `Name:` at the beginning of a line or from the marks in the file. It can have up to 2 MB, which is far more than a day of talking.
 
+The text of an open note is a field that reaches to the foot of the window, with the buttons for bold, lists and links as its first line. Press anywhere in it to write.
+
 An open note has a second tab, **Transcript**, with who said what and when. A transcript can be added there to a note that exists already.
 
 ## Recording

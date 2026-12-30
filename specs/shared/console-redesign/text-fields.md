@@ -15,7 +15,7 @@ affects:
   - frontend/src/settings/PromptRow.vue
 effort: large
 created: 2026-12-25
-updated: 2026-12-29
+updated: 2026-12-30
 author: changkun
 dispatched_task_id: null
 ---
@@ -101,9 +101,12 @@ The shape is the same for a chat, its window, a message to a task, a comment, an
 a new task and what an agent should do. A screen gives the field its words and its menu, and no
 size. A title that is written on a sheet is a line in the same shape (`TitleField.vue`).
 
-Two texts have no frame:
+Two texts have another shape:
 
-- `bare` is a text that is the page itself, such as an open note.
+- `bare` is a text that is the page itself, such as an open note (`page-shape.css`). It has the look
+  of every field and is as high as what is left of the window, so that it is clear where one writes.
+  A press beside or below the lines writes too (`pressed.ts`). On a phone it is as wide as the window,
+  and the text loses no width to a second margin.
 - `plain` is the value of a row in a form, such as the requirements of a task. It has no menu and
   no tools, and their keys work.
 
@@ -140,6 +143,8 @@ Two texts have no frame:
 - **A text that is the page itself** (`bare`) has all its tools above it, dictation and **Aa** too,
   so that nothing stands under the last line. The row is there from the beginning, and **Aa** hides
   it, with a choice of its own.
+- **A hairline is between the row and the text**, in every field, with at least 12px below it. The text
+  begins where the icon of the first button does.
 - **A screen can draw an entry of a list itself** (`parts`). A note does that with what there
   is to do, which has a button and a state. The text keeps the entry as it is written.
 - **Preview** is gone from the text of a task and from the instructions. The field
@@ -163,7 +168,8 @@ waits, and a comment on a line.
 | File in `ui/markdown/` | Job |
 |---|---|
 | `MarkdownField.vue` | The box: tools, text, menu for `@` and `/`, bar |
-| `field-shape.css` | The shape of a field with a frame |
+| `field-shape.css`, `page-shape.css` | The shape of a field, and of a text that is the page itself |
+| `pressed.ts` | What a press beside the lines does |
 | `FormatBar.vue` | The row of tools |
 | `SelectionTools.vue`, `selected.ts` | The same tools over a selected text |
 | `formats.ts` | What a tool does to the text, and which ones the cursor is in |

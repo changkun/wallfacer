@@ -1,0 +1,44 @@
+/* The shape of a text that is a page of its own, such as a note: one box, whose first line has the
+   tools. The text begins below the first of their marks, and wherever the box is pressed somebody
+   writes (MarkdownField). On a phone the box is as wide as the window, so that the text has the
+   width of the page and begins where everything else on it does. */
+.md-field--bare:not(.md-field--plain) {
+  --md-side: 13px; /* and the line around the box */
+  flex: 1 0 auto;
+  overflow: clip;
+  border: 1px solid var(--rule-2);
+  border-radius: var(--r-float);
+  background: var(--bg-card);
+  box-shadow: var(--sh-write);
+  cursor: text;
+}
+.md-field--bare:not(.md-field--plain):focus-within {
+  border-color: var(--ink-4);
+}
+.md-field__top {
+  flex: none;
+  padding: 4px 7px;
+  border-bottom: 1px solid var(--rule);
+  cursor: default;
+}
+.md-field--bare:not(.md-field--plain) > .md-field__text :deep(.cm-editor .cm-content) {
+  padding: 14px 0 20px;
+}
+/* The button of a tool is as large as a finger needs, and its mark is further from its edge. */
+@media (max-width: 860px) {
+  .md-field__top {
+    padding: 2px 4px 2px 0;
+  }
+}
+@media (max-width: 720px) {
+  .md-field--bare:not(.md-field--plain) {
+    --md-side: var(--page-side, 14px);
+    margin-inline: calc(-1 * var(--page-side, 14px));
+    border-width: 1px 0 0;
+    border-radius: 0;
+    box-shadow: none;
+  }
+  .md-field__top {
+    padding-left: 1px;
+  }
+}

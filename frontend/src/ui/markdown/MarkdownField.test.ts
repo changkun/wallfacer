@@ -462,6 +462,32 @@ describe('what a word can become', () => {
   });
 });
 
+describe('a press on the box of a text', () => {
+  const pressOn = (selector: string) => {
+    const e = new MouseEvent('mousedown', { bubbles: true, cancelable: true });
+    document.querySelector(selector)!.dispatchEvent(e);
+    return e;
+  };
+
+  it.each(['.md-field', '.md-field__top', '.format-bar', '.md-field__text', '.cm-scroller'])('writes in it when it is on %s and on no line', async (around) => {
+    await writePage('|Some words');
+    text().blur();
+    // The browser gives the focus to what is pressed, unless that is prevented.
+    expect(pressOn(around).defaultPrevented).toBe(true);
+    expect(document.activeElement).toBe(text());
+    expect(marked()).toBe('Some words|');
+  });
+
+  it('is left alone on a button and on what the screen draws in it', async () => {
+    await write('|Some words\n\n- One', { bare: true, parts: [{ id: 'a', words: 'One' }] });
+    for (const own of ['.format-bar button', '.md-part']) {
+      text().blur();
+      pressOn(own);
+      expect(document.activeElement).not.toBe(text());
+    }
+  });
+});
+
 describe('a text that changes from outside', () => {
   it('leaves the cursor where somebody writes when something is put before their words', async () => {
     const value = await write('my wo|rds');
