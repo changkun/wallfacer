@@ -19,7 +19,7 @@ const dialog = useDialogStore();
 const own = computed(() => props.event.calendar === OWN);
 const series = computed(() => !!props.event.occurrence);
 
-const EDIT = [{ id: 'one', label: t('Event') }, { id: 'all', label: t('Series') }] as const;
+const EDIT = [{ id: 'one', label: t('Event', { as: 'of a series' }) }, { id: 'all', label: t('Series') }] as const;
 const menu = computed(() => (series.value
   ? [{ id: 'one' as const, label: t('Delete event'), icon: 'trash' as const, danger: true }, { id: 'all' as const, label: t('Delete series'), icon: 'trash' as const, danger: true }]
   : [{ id: 'all' as const, label: t('Delete'), icon: 'trash' as const, danger: true }]));

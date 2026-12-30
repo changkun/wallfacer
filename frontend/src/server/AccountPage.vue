@@ -23,7 +23,7 @@ const renaming = useAction(async (name: string) => {
   await profile.loaded.reload();
 }, { failed: t('The name was not changed.') });
 async function rename() {
-  const name = await dialog.prompt({ title: t('Change name'), message: t('Name'), initial: me.value.name, confirmLabel: t('Change') });
+  const name = await dialog.prompt({ title: t('Change name'), message: t('Name', { as: 'of a person' }), initial: me.value.name, confirmLabel: t('Change') });
   if (name?.trim() && name !== me.value.name) await renaming.run(name);
 }
 
@@ -39,7 +39,7 @@ const leaving = useAction(async () => {
       <SettingsCard title="Profile">
         <div class="row">
           <div class="row-main in-line">
-            <span class="row-title">Name</span>
+            <span class="row-title">{{ t('Name', { as: 'of a person' }) }}</span>
             <span class="row-help">{{ me.name }}</span>
           </div>
           <button type="button" class="btn quiet" aria-label="Change name" :disabled="renaming.busy()" @click="rename">Change</button>

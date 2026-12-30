@@ -27,7 +27,7 @@ const workspaces = useWorkspacesStore();
 const plan = computed(() => props.event.plan);
 // A plan for one alone was made on purpose, so that is what is changed first.
 const reach = ref<'all' | 'one'>(plan.value?.occurrence ? 'one' : 'all');
-const REACH = [{ value: 'all', label: t('Series') }, { value: 'one', label: t('Event') }] as const;
+const REACH = [{ value: 'all', label: t('Series') }, { value: 'one', label: t('Event', { as: 'of a series' }) }] as const;
 
 const remind = computed(() => plan.value?.remind ?? NO_REMINDER);
 const choices = computed(() => {

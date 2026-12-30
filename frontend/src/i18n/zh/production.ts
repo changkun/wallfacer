@@ -39,7 +39,7 @@ export const production = {
   'checked {0}': '{0}检查过',
   'Not checked yet.': '还没有检查。',
   'not checked yet': '还没有检查',
-  'Showing data from {0}.': '显示的是{0}的数据。',
+  'Showing data from {0}.': '数据更新时间：{0}。',
 
   // The task that repairs it
   'Fix error': '修复错误',
@@ -59,6 +59,7 @@ export const production = {
   'Nothing was connected.': '没有连接。',
   'Source type': '来源类型',
   'The slug, or the full URL of a self-hosted Sentry': '组织的 slug，或自建 Sentry 的完整网址',
-  'A personal token with read access to issues and events': '个人 token，需要 issue 和事件的读取权限',
+  'A personal token with read access to issues and events': '个人访问令牌，需要 issue 和事件的读取权限',
   'Prints one line of JSON per error, with an {0} and a {1}. {2}': '每个错误输出一行 JSON，其中有 {0} 和 {1}。{2}',
+  'Environment|of an app': '环境',
 };

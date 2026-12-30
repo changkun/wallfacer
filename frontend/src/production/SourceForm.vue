@@ -62,7 +62,7 @@ async function connect() {
       </div>
       <div class="source-form__two">
         <label><span>Project</span><input v-model="form.project" class="field" type="text" placeholder="All" autocomplete="off" spellcheck="false"></label>
-        <label><span>Environment</span><input v-model="form.environment" class="field" type="text" placeholder="All" autocomplete="off" spellcheck="false"></label>
+        <label><span>{{ t('Environment', { as: 'of an app' }) }}</span><input v-model="form.environment" class="field" type="text" placeholder="All" autocomplete="off" spellcheck="false"></label>
       </div>
     </template>
     <template v-else>

@@ -105,8 +105,8 @@ async function release() {
           </p>
         </div>
         <div v-else class="release__field">
-          <span class="release__label">Notes</span>
-          <MarkdownField v-model="notes" label="Notes" :rows="6" small />
+          <span class="release__label">{{ t('Notes', { as: 'of a release' }) }}</span>
+          <MarkdownField v-model="notes" :label="t('Notes', { as: 'of a release' })" :rows="6" small />
           <span v-if="repository.waiting_next" class="row-help">Older changes are not listed.</span>
         </div>
         <div v-if="repository.by_owners" class="release__field">

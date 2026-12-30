@@ -255,4 +255,5 @@ export const shipping = {
   'Started|state': '已开始',
   '{0} failed': '{0} 失败',
   'Keep|problem': '采用',
+  'Notes|of a release': '发布说明',
 };

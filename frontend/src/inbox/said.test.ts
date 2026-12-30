@@ -8,6 +8,7 @@ it('says in English what the server says', () => {
   const reasons = ['Since “Round the total”', 'Conflicts with main', 'Behind main', 'Back after the fix in v0.8.1', '1 proposal', '2 proposals', 'Local and remote main have diverged', '“deploy.sh” failed', 'Ann asked you to take it',
     'The task had 12 turns without you', 'Waiting for your review'];
   expect(reasons.map(reasonIn)).toEqual(reasons);
-  const texts = ['The task failed. See why, then retry it · tally', '“lint” failed. Have the agent fix it, or accept the work · tally', 'Ann: Look at this. It is late. · tally', 'Ann edited the task. It does not start automatically. Read the changes · tally'];
+  const texts = ['The task failed. See why, then retry it · tally', '“lint” failed. Have the agent fix it, or accept the work · tally', 'Ann: Look at this. It is late. · tally', 'In 1 minute', 'In 10 minutes · Room 2', 'Began 5 minutes ago', 'Began at 09:00 · Room 2', 'Today, 14:00', 'Tomorrow, 14:00 · Brief ready', 'Now · Open its note', 'Brief failed. See the server log.',
+    'Summary ready', 'Summary ready, 2 proposals', 'Summary failed', 'Returned 502 Bad Gateway', 'Not reachable from this computer: no response within 10 seconds', 'Ann edited the task. It does not start automatically. Read the changes · tally'];
   expect(texts.map(noticeText)).toEqual(texts);
 });

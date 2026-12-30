@@ -28,7 +28,7 @@ export const server = {
   'No computers connected.': '没有已连接的电脑。',
   'Connect computer': '连接电脑',
   'The computer was not found.': '找不到这台电脑。',
-  'Connect it only if you started this and the codes match. It gets the same access as you.': '只有在这是你自己发起的，并且两边的验证码一致时才连接。连接后，它拥有和你相同的权限。',
+  'Connect it only if you started this and the codes match. It gets the same access as you.': '请先确认是你自己发起的，并且两边的验证码一致。连接后，它拥有和你相同的权限。',
   'The computer was not connected.': '未能连接这台电脑。',
   '{0} is connected': '{0} 已连接',
   'You can close this page.': '可以关闭这个页面了。',
@@ -152,4 +152,5 @@ export const server = {
   "Estimated from the members' computers. Your provider's bill may differ. {0}": '根据成员的电脑估算，可能与服务商的账单不同。{0}',
   'Owners of {0} can see these numbers.': '{0} 的所有者可以看到这些数字。',
   'Person|reviewer': '他人',
+  'Name|of a person': '名字',
 };

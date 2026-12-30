@@ -91,4 +91,5 @@ export const schedule = {
   'Notifications are blocked in this browser. {0}': '这个浏览器屏蔽了通知。{0}',
   'Before|event': '开始前',
   'After|event': '结束后',
+  'Event|of a series': '仅这一次',
 };

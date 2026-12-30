@@ -4,6 +4,7 @@ import { defineStore } from 'pinia';
 import { computed, markRaw } from 'vue';
 import type { Production, ProductionError, ProductionSource } from '../api/types.gen';
 import { t, tn } from '../i18n';
+import { reasonIn } from '../inbox/said';
 import { ago, capital, listed, sentences, shortAddress } from '../lib/format';
 import { call } from '../stores/call';
 import { useOpenWorkspaceStore } from '../stores/openWorkspace';
@@ -36,6 +37,9 @@ export function nameOf(source: Source): string {
   if (source.kind === 'command') return source.command ?? '';
   return ['Sentry', source.organization, source.project, source.environment].filter(Boolean).join(t(', '));
 }
+
+/** What an error is called: in its own words, and in those of the console for an address that is down. */
+export const titleOf = ({ id, title }: ErrorNote['fault']) => (id.startsWith('down-') ? reasonIn(title) : title);
 
 /** The addresses that do not answer. */
 export function downOf(state: State): { note: ErrorNote; source: Source }[] {

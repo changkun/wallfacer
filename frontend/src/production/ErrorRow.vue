@@ -12,7 +12,7 @@ import TakeBackButton from '../shipping/TakeBackButton.vue';
 import { call } from '../stores/call';
 import { useAction } from '../ui/action';
 import RepairDialog from './RepairDialog.vue';
-import { cameWith, culpritOf, errorFact, type ErrorNote } from './production';
+import { cameWith, culpritOf, errorFact, titleOf, type ErrorNote } from './production';
 
 const props = defineProps<{ note: ErrorNote; /** It is among those that nobody has to look at. */ old?: boolean }>();
 const emit = defineEmits<{ changed: [] }>();
@@ -42,7 +42,7 @@ const puttingAside = useAction(async () => {
 </script>
 
 <template>
-  <ShippingRow v-model:open="open" :dot="fact.dot" :name="note.fault.title" :fact="line" :hint="dateTime(note.fault.last, now)" opens="details">
+  <ShippingRow v-model:open="open" :dot="fact.dot" :name="titleOf(note.fault)" :fact="line" :hint="dateTime(note.fault.last, now)" opens="details">
     <button v-if="note.waits || old" type="button" class="btn quiet lead" title="Opens a new task for it" @click="repairing = true">Fix</button>
     <template #below>
       <p>{{ often }}</p>
@@ -51,7 +51,7 @@ const puttingAside = useAction(async () => {
         Being fixed in <RouterLink :to="taskLink(note.repair.task.id)">{{ note.repair.task.title }}</RouterLink>
       </p>
       <p v-else-if="note.repair">
-        {{ fact.text }}: <RouterLink :to="taskLink(note.repair.task.id)">{{ note.repair.task.title }}</RouterLink>
+        {{ t('{0}: {1}', fact.text, '') }}<RouterLink :to="taskLink(note.repair.task.id)">{{ note.repair.task.title }}</RouterLink>
       </p>
       <template v-if="note.since">
         <p v-if="!note.since.tag && note.since.landing === note.tasks[0]?.title">

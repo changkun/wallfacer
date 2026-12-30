@@ -15,7 +15,7 @@ import AppDialog from '../ui/AppDialog.vue';
 import { useDialogStore } from '../ui/dialog';
 import LoadState from '../ui/LoadState.vue';
 import { useResource } from '../ui/resource';
-import type { ErrorNote } from './production';
+import { titleOf, type ErrorNote } from './production';
 
 const props = defineProps<{ note: ErrorNote }>();
 const emit = defineEmits<{ close: []; added: [] }>();
@@ -48,7 +48,7 @@ const mayLeave = () => !before.value || JSON.stringify(form.value) === before.va
 </script>
 
 <template>
-  <AppDialog open title="Fix error" :description="note.fault.title" size="wide" sheet paper :before-close="mayLeave" :initial-focus="() => fields?.prompt()" @close="emit('close')">
+  <AppDialog open title="Fix error" :description="titleOf(note.fault)" size="wide" sheet paper :before-close="mayLeave" :initial-focus="() => fields?.prompt()" @close="emit('close')">
     <LoadState :of="details" failed="The error details could not be loaded." :lines="9">
       <TaskForm ref="fields" v-model="form" @submit="add">
         <template #error><p class="sheet-error" role="alert">{{ adding.error.value }}</p></template>

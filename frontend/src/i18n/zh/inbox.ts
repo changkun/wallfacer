@@ -37,4 +37,13 @@ export const inbox = {
   '{0} completed it': '{0} 已完成',
   '{0} commented on it': '{0} 发表了评论',
   '{0} edited the task. It does not start automatically': '{0} 更改了任务，它不会自动开始',
+  'Returned {0}': '返回 {0}',
+  'Not reachable from this computer: {0}': '这台电脑连不上它：{0}',
+  'In {0} minutes': '{0} 分钟后',
+  'Began {0} minutes ago': '{0} 分钟前开始',
+  'Began at {0}': '{0} 开始',
+  'Brief ready': '简报已写好',
+  'Brief failed': '未能写简报',
+  'Open its note': '打开笔记',
+  'Summary ready': '总结已写好',
 };

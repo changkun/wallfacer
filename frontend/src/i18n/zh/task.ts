@@ -161,7 +161,7 @@ export const task = {
   'This task is not in this workspace. It may have been deleted.': '这个工作区中没有这个任务，可能已被删除。',
   Overview: '概览',
   Facts: '概况',
-  Now: '当前',
+  Now: '现在',
   'Side panel': '侧边面板',
   'Full width': '全宽',
   'Close (Esc)': '关闭 (Esc)',

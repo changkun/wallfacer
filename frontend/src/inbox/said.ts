@@ -36,7 +36,21 @@ const REASONS: readonly Built[] = [
   [/^([^:]+) completed it$/, (who) => t('{0} completed it', who)],
   [/^([^:]+) commented on it$/, (who) => t('{0} commented on it', who)],
   [/^([^:]+) edited the task\. It does not start automatically$/, (who) => t('{0} edited the task. It does not start automatically', who)],
+  [/^Returned (\d+ .+)$/, (answer) => t('Returned {0}', answer)],
+  [/^Not reachable from this computer: (.+)$/, (why) => t('Not reachable from this computer: {0}', fromServer(why))],
+  // When an event begins.
+  [/^In (\d+) minutes?$/, (n) => tn(Number(n), 'In {0} minute', 'In {0} minutes')],
+  [/^Began (\d+) minutes? ago$/, (n) => tn(Number(n), 'Began {0} minute ago', 'Began {0} minutes ago')],
+  [/^Began at (\d\d:\d\d)$/, (clock) => t('Began at {0}', clock)],
+  [/^Today, (\d\d:\d\d)$/, (clock) => t('{0}, {1}', t('Today'), clock)],
+  [/^Tomorrow, (\d\d:\d\d)$/, (clock) => t('{0}, {1}', t('Tomorrow'), clock)],
+  [/^Now$/, () => t('Now')],
+  [/^Summary ready, (\d+) proposals?$/, (n) => t('{0}, {1}', t('Summary ready'), tn(Number(n), '{0} proposal', '{0} proposals'))],
+  [/^(.+) · (Brief ready|Brief failed|Open its note)$/, (when, what) => `${reasonIn(when)} · ${NOTE[what]}`],
 ];
+
+/** What happened to the note of an event. */
+const NOTE: Record<string, string> = { 'Brief ready': t('Brief ready'), 'Brief failed': t('Brief failed'), 'Open its note': t('Open its note') };
 
 function builtIn(all: readonly Built[], text: string): string | undefined {
   for (const [is, said] of all) {
@@ -63,6 +77,8 @@ export const reasonIn = (text: string) => known(text) ?? text;
 
 /** The text of a notice: why, and what to do then, before the name of the workspace. */
 export function noticeText(text: string): string {
+  const whole = known(text);
+  if (whole) return whole;
   const [, said, place] = /^(.*?)( · [^·]*)?$/s.exec(text) ?? ['', text, ''];
   const between = said.lastIndexOf('. ');
   const all = between < 0 ? [] : [known(said.slice(0, between)), known(said.slice(between + 2))];

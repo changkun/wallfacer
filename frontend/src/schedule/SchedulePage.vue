@@ -169,7 +169,7 @@ function saved(at: number, event?: EditableEvent) {
           <LoadState :of="schedule" failed="The events could not be loaded.">
             <p v-for="p in schedule.data.value?.problems" :key="p.account" class="schedule__problem" role="status">
               <AppIcon name="alert" :size="13" />
-              <span>{{ p.name || t('Connected calendars') }}: {{ CALENDAR_PROBLEM[p.code] }} <RouterLink class="link" :to="CALENDARS">Settings</RouterLink></span>
+              <span>{{ t('{0}: {1}', p.name || t('Connected calendars'), CALENDAR_PROBLEM[p.code]) }} <RouterLink class="link" :to="CALENDARS">Settings</RouterLink></span>
             </p>
             <template v-if="inWeek">
               <DayStrip v-if="oneDay" :from="week" :chosen="day" :entries="entries" :now="now" @choose="toDay" />

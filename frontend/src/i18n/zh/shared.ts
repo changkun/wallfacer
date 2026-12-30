@@ -115,7 +115,7 @@ export const shared = {
   File: '文件',
   Errors: '错误',
   Hooks: '钩子',
-  Token: '令牌',
+  Token: '访问令牌',
   Summary: '总结',
   'Code|to enter': '验证码',
   'Saving…': '正在保存…',

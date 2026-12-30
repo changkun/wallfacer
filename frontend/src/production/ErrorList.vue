@@ -35,7 +35,7 @@ const said = ({ problem, known_at }: Asked) => (!problem ? t('Not checked yet.')
     <template #list>
       <p v-for="s in silent" :key="s.source.id" class="errors__line">
         <StateGlyph glyph="wait" label="" />
-        <span>{{ nameOf(s.source) }}: {{ said(s) }}</span>
+        <span>{{ t('{0}: {1}', nameOf(s.source), said(s)) }}</span>
       </p>
       <p v-if="well" class="errors__line"><StateGlyph glyph="done" label="" />{{ well }}</p>
       <ul v-if="errors.length" class="errors__rows">
