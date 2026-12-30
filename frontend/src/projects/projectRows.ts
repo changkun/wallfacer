@@ -1,0 +1,48 @@
+// The open projects as the navigation lists them, each with what it has to say.
+import { computed } from 'vue';
+import type { Project } from '../api/types';
+import { useChatStore } from '../chat/chats';
+import { useInboxStore } from '../inbox/inbox';
+import { useOpenWorkspaceStore } from '../stores/openWorkspace';
+import { useWorkNow } from '../task/now';
+import type { PageSign } from '../ui/pageSign';
+import { useProjectHere } from './here';
+import { FIRST, useProjectsStore } from './projects';
+import { useUnusedProjects } from './unused';
+
+export interface ProjectRow {
+  project: Project;
+  /** How much in it waits for the person, or that something runs. */
+  sign?: PageSign;
+  /** The page on screen is about it. */
+  current: boolean;
+}
+
+/** One number at most: what runs has a mark only where nothing waits. */
+function signOf(waits: number, runs: number): PageSign | undefined {
+  const text = [waits && `${waits} waiting`, runs && `${runs} running`].filter(Boolean).join(', ');
+  return text ? { text, ...(waits ? { count: waits } : { runs: true }) } : undefined;
+}
+
+export function useProjectRows() {
+  const projects = useProjectsStore();
+  const chats = useChatStore();
+  const inbox = useInboxStore();
+  const workspace = useOpenWorkspaceStore();
+  const { atWork } = useWorkNow();
+  const unused = useUnusedProjects();
+  const here = useProjectHere();
+
+  const waitsIn = (id: string) => inbox.items.filter((item) => item.workspace === workspace.id && item.project?.id === id).length;
+  const runsIn = (id: string) => (
+    atWork.value.filter((t) => (t.project ?? FIRST) === id).length + chats.chats.filter((c) => (c.project ?? FIRST) === id && chats.isAnswering(c.id)).length);
+  /** The first one is for what is in no other, and comes last. */
+  const rows = computed(() => [...projects.open.filter((p) => p.id !== FIRST), ...projects.open.filter((p) => p.id === FIRST)]
+    .map((project): ProjectRow => ({ project, sign: signOf(waitsIn(project.id), runsIn(project.id)), current: here.value === project.id })));
+  const isPutAway = (row: ProjectRow) => !row.sign && unused.value.includes(row.project.id);
+  return {
+    listed: computed(() => rows.value.filter((r) => !isPutAway(r))),
+    /** Those that nobody has used for long. */
+    others: computed(() => rows.value.filter(isPutAway)),
+  };
+}

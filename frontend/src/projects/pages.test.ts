@@ -1,17 +1,18 @@
 // What the pages beside the board show of a project, and where work goes that begins on them.
 import { beforeEach, describe, expect, it } from 'vitest';
 import { aChat, attach, serveChats } from '../../tests/chat';
+import { ChatsPage, openName } from '../../tests/chatsPage';
 import { anEntry, aNote, NotesWithQuestions } from '../../tests/notes';
-import { alerts, control, field, fill, press, Refusal, serve, settle, show, stores, textsIn, wordsOf } from '../../tests/page';
+import { alerts, control, field, fill, press, Refusal, serve, settle, show, stores, textsIn, windowIs, wordsOf } from '../../tests/page';
 import { choose, SEARCH, withProjects } from '../../tests/projects';
 import { field as searchField, groups, openSearch, rowOf } from '../../tests/search';
 import { aSpec, aTree } from '../../tests/specs';
 import { aTask } from '../../tests/task';
-import ChatPage from '../chat/ChatPage.vue';
 import { useChatStore } from '../chat/chats';
 import SpecFacts from '../plan/SpecFacts.vue';
 import SpecList from '../plan/SpecList.vue';
 import SchedulePage from '../schedule/SchedulePage.vue';
+import Topbar from '../shell/Topbar.vue';
 import { useSpecStore } from '../stores/specs';
 import { useTaskStore } from '../stores/tasks';
 import Toaster from '../ui/Toaster.vue';
@@ -23,19 +24,18 @@ const showProject = async (id: string) => { useProjectsStore().show(id); await s
 
 describe('the chats', () => {
   const list = () => [...document.querySelectorAll('[data-chat]')].map((el) => el.getAttribute('data-chat'));
-  const title = () => document.querySelector('h2.title__name')?.textContent;
   const chats = () => [aChat('a', 'Rail'), aChat('b', 'Monthly report', { project: 'p1' }), aChat('t', 'Prompt of Export', { project: 'p1', mode: 'task', task_id: 'x' })];
 
   it('are those of the project, and a chat of another one makes room for a new one', async () => {
     serveChats(chats());
     await withProjects(SEARCH);
-    await show(ChatPage, { pinia, at: '/chat' });
-    expect([list(), title()]).toEqual([['a', 'b', 't'], 'Rail']);
+    await show(ChatsPage, { pinia });
+    expect([list(), openName()]).toEqual([['a', 'b', 't'], 'Rail']);
     await showProject('p1');
-    expect([list(), title()]).toEqual([['b', 't'], undefined]);
-    await press('Monthly report');
+    expect([list(), openName()]).toEqual([['b', 't'], 'New chat']);
+    await press(/^Monthly report/);
     await showProject(ALL);
-    expect([list(), title()]).toEqual([['a', 'b', 't'], 'Monthly report']);
+    expect([list(), openName()]).toEqual([['a', 'b', 't'], 'Monthly report']);
     await showProject('p2');
     expect(document.querySelector('nav')!.textContent).toContain('No chats yet');
   });
@@ -44,7 +44,7 @@ describe('the chats', () => {
     const server = serveChats(chats(), { 'GET /specs/tree': aTree({ '/srv/app': [aSpec('specs/a.md', { title: 'Export' }, { project: 'p1' })] }) });
     await withProjects(SEARCH);
     await showProject('p2');
-    await show(ChatPage, { pinia, at: '/chat' });
+    await show(ChatsPage, { pinia });
     const ask = async (text: string) => {
       await press('New chat', document.querySelector('nav')!);
       await fill(field('Message'), text);
@@ -59,17 +59,17 @@ describe('the chats', () => {
     expect(server.sent('POST /agent/sessions')).toEqual([{ project: 'p2' }, { project: 'p1' }]);
   });
 
-  it('go to another project from their title, unless they are about a task', async () => {
+  it('go to another project from their menu, unless they are about a task', async () => {
     const server = serveChats(chats(), { 'POST /projects/p2/work': null });
     await withProjects(SEARCH);
-    await show(ChatPage, { pinia, at: '/chat' });
-    await press('Monthly report');
+    await show(ChatsPage, { pinia });
+    await showProject('p1');
     server.state.chats = server.state.chats.map((c) => (c.id === 'b' ? { ...c, project: 'p2' } : c));
-    await choose('Project', 'Search');
-    expect(server.sent('POST /projects/p2/work')).toEqual([{ chats: ['b'] }]);
-    expect(control('Project').textContent).toContain('Search');
-    await press('Prompt of Export');
-    expect(() => control('Project')).toThrow();
+    await press('More for “Monthly report”');
+    await press('Move to Search');
+    expect([server.sent('POST /projects/p2/work'), list()]).toEqual([[{ chats: ['b'] }], ['t']]);
+    await press('More for “Prompt of Export”');
+    expect(() => control('Move to Search')).toThrow();
   });
 
   it('do not open the last one of another project on the next visit', async () => {
@@ -77,11 +77,11 @@ describe('the chats', () => {
     pinia = stores();
     serveChats(chats());
     await withProjects();
-    await show(ChatPage, { pinia, at: '/chat' });
-    expect(title()).toBeUndefined();
+    await show(ChatsPage, { pinia });
+    expect(openName()).toBe('New chat');
     useChatStore().choose('a'); // as a link does
     await settle();
-    expect(title()).toBe('Rail');
+    expect(openName()).toBe('Rail');
   });
 });
 
@@ -147,6 +147,18 @@ describe('the notes', () => {
     expect(server.sent('POST /notes')).toEqual([{ project: 'p1', text: 'Count again.' }]);
   });
 
+  it('are chosen by their project from a mark in the bar of a phone, where the pages of the Library have the room', async () => {
+    windowIs(390);
+    serve({ 'GET /notes': { notes: NOTES } });
+    await withProjects(SEARCH);
+    await show({ components: { NotesWithQuestions, Topbar }, template: '<Topbar /><NotesWithQuestions />' }, { pinia, at: '/notes' });
+    expect(notes()).toHaveLength(2);
+    await press('Project: All projects', document.querySelector('header')!);
+    await press('Reports', document.querySelector('[role="menu"]')!);
+    expect(notes()).toEqual([expect.stringMatching(/Numbers/)]);
+    expect(control('Project: Reports', document.querySelector('header')!).textContent!.trim()).toBe('R');
+  });
+
   it('go to another project from the side', async () => {
     const server = serve({ 'GET /notes/n1': aNote({ id: 'n1' }), 'POST /projects/p1/work': null });
     await withProjects();
@@ -183,17 +195,27 @@ describe('a routine', () => {
 });
 
 describe('the search', () => {
-  it('shows a project, on the board when the page shows everything', async () => {
+  it('finds a project by its name, and leads to its page', async () => {
     const { router } = await openSearch({ tasks: [] });
-    await router.push('/shipping');
-    await fill(searchField(), 'project');
-    expect(groups().Actions).toEqual(['New project…']);
-    await withProjects();
-    expect(groups().Actions).toEqual(expect.arrayContaining(['Show project General', 'Show project Reports', 'New project…']));
-    expect(groups().Actions).not.toContain('Show all projects');
-    rowOf('Show project Reports').click();
+    await withProjects({ id: 'p3', name: 'First release', goal: '', closed: '2026-01-10T10:00:00Z' });
+    await press('Projects', document.querySelector('[role="radiogroup"]')!);
+    expect(groups().Projects).toEqual(['General', 'Reports', 'First release']);
+    await fill(searchField(), 'repo');
+    expect(groups().Projects).toEqual(['Reports']);
+    rowOf('Reports').click();
     await settle();
-    expect(useProjectsStore().view).toBe('p1');
-    expect(router.currentRoute.value.path).toBe('/board');
+    expect(router.currentRoute.value.path).toBe('/projects/p1');
+  });
+
+  it('makes a project, and begins a chat in the one that the page is about', async () => {
+    const { router } = await openSearch({ tasks: [] });
+    await withProjects();
+    await router.push('/projects/p1');
+    await fill(searchField(), 'new project');
+    expect(groups().Actions).toEqual(['New project…']);
+    await fill(searchField(), 'new chat');
+    rowOf('New chat').click();
+    await settle();
+    expect([router.currentRoute.value.path, useChatStore().open]).toEqual(['/projects/p1', 'new']);
   });
 });

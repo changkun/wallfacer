@@ -1,0 +1,132 @@
+<script setup lang="ts">
+// The work, the plan or the notes of a project: a pane beside the conversation, which has its own
+// head at the top of the window, or all of the page below the tabs. Each part is read on where
+// it was left, also after Back.
+import { nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue';
+import type { Project } from '../api/types';
+import { asideWidth, vAside } from '../ui/asidePane';
+import { useKeptScroll } from '../ui/keptScroll';
+import SearchField from '../ui/SearchField.vue';
+import TabLine, { type Tab } from '../ui/TabLine.vue';
+import NotesTab from './NotesTab.vue';
+import PlanTab from './PlanTab.vue';
+import type { SideTab } from './sideTab';
+import type { SideTools as Tools } from './sideTools';
+import SideTools from './SideTools.vue';
+import type { ProjectWork } from './work';
+import WorkTab from './WorkTab.vue';
+
+const props = defineProps<{
+  project: Project;
+  work: ProjectWork;
+  tools: Tools;
+  /** For the head of the pane; without them it is all of the page. */
+  tabs?: Tab<SideTab>[];
+  /** Another page lies over this one. */
+  below: boolean;
+}>();
+const tab = defineModel<SideTab>({ required: true });
+const { filters, words, noting } = props.tools;
+
+const scroller = ref<HTMLElement | null>(null);
+const content = ref<HTMLElement | null>(null);
+const kept = useKeptScroll('projectScroll');
+// What was read comes a moment after the page. A person who scrolls meanwhile is not taken away.
+let to = kept.before ?? 0;
+let sizes: ResizeObserver | undefined;
+function reach() {
+  const el = scroller.value;
+  if (!el || !to) return;
+  el.scrollTop = to;
+  if (Math.abs(el.scrollTop - to) < 1) give();
+}
+function give() { to = 0; }
+onMounted(() => {
+  kept.follow(scroller.value!);
+  if (typeof ResizeObserver !== 'undefined') {
+    sizes = new ResizeObserver(reach);
+    sizes.observe(content.value!);
+  }
+  reach();
+});
+onBeforeUnmount(() => sizes?.disconnect());
+
+const tops = new Map<SideTab, number>();
+watch(tab, async (now, before) => {
+  tops.set(before, scroller.value?.scrollTop ?? 0);
+  await nextTick();
+  if (scroller.value) scroller.value.scrollTop = 0;
+  to = tops.get(now) ?? 0;
+  reach();
+});
+</script>
+
+<template>
+  <aside v-aside="!!tabs && !below" class="project-side" :class="{ 'project-side--low': tabs && !asideWidth && !below, 'project-side--alone': !tabs }" :aria-label="tabs ? 'Project' : undefined">
+    <header v-if="tabs" class="project-side__head">
+      <TabLine v-model="tab" class="project-side__tabs" label="Project" :tabs="tabs" />
+      <SideTools :of="tools" :closed="!!project.closed" />
+    </header>
+    <div v-if="filters" class="project-side__filter"><SearchField v-model="words" :label="`Filter ${tab}`" placeholder="Filter" /></div>
+    <div ref="scroller" class="project-side__scroll" @wheel.passive="give" @touchmove.passive="give">
+      <div ref="content" class="project-side__content">
+        <WorkTab v-if="tab === 'work'" :work="work" :words="words" />
+        <PlanTab v-else-if="tab === 'plan'" :project="project.id" :words="words" />
+        <NotesTab v-else v-model:noting="noting" :project="project.id" :words="words" :closed="!!project.closed" />
+      </div>
+    </div>
+  </aside>
+</template>
+
+<style scoped>
+.project-side {
+  --row-reach: 8px;
+  display: flex;
+  flex: none;
+  flex-direction: column;
+  box-sizing: border-box;
+  width: clamp(340px, 37%, 432px);
+  min-height: 0;
+  border-left: 1px solid var(--rule);
+  background: var(--bg);
+}
+:is(.project-side--low, .project-side--alone) {
+  padding-top: var(--under-bar);
+}
+.project-side--alone {
+  flex: 1;
+  width: auto;
+  min-width: 0;
+  border-left: none;
+}
+.project-side__head {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: 4px;
+  height: var(--h-topbar);
+  padding: 0 14px 0 12px;
+}
+.project-side__tabs {
+  flex: 1;
+}
+.project-side__filter {
+  display: flex;
+  flex: none;
+  padding: 0 10px 6px;
+}
+.project-side__scroll {
+  flex: 1;
+  min-height: 0;
+  overflow: hidden auto;
+  overscroll-behavior-y: contain;
+}
+.project-side__content {
+  padding: 0 18px 24px;
+}
+.project-side--alone .project-side__content {
+  max-width: 640px;
+  margin: 0 auto;
+  padding: 6px 18px calc(24px + var(--foot-room, 0px));
+}
+</style>

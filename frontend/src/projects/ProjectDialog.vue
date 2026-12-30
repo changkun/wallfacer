@@ -2,6 +2,8 @@
 // Names a project and says what should come out of it. In a team that is up to whoever leads it,
 // and the others read it.
 import { computed, ref, watch } from 'vue';
+import { useRouter } from 'vue-router';
+import { projectLink } from '../lib/links';
 import { useAction } from '../ui/action';
 import AppDialog from '../ui/AppDialog.vue';
 import AppSelect from '../ui/AppSelect.vue';
@@ -12,6 +14,7 @@ import { leadOf, mayChangeProject } from '../team/rights';
 import { useTeamStore } from '../team/team';
 import { FIRST, useProjectsStore } from './projects';
 
+const router = useRouter();
 const projects = useProjectsStore();
 const id = computed(() => projects.editing?.id);
 const project = computed(() => (id.value === undefined ? undefined : projects.find(id.value)));
@@ -36,7 +39,12 @@ watch(() => projects.editing, () => {
 const close = () => { projects.editing = null; };
 const saving = useAction(async () => {
   const now = { name: name.value.trim(), goal: goal.value.trim() };
-  if (id.value === undefined) return projects.create(now);
+  if (id.value === undefined) {
+    const made = await projects.create(now);
+    // Work begins on its page.
+    void router.push(projectLink(made));
+    return;
+  }
   await projects.change(id.value, now);
   if (leads.value && lead.value !== leads.value) await projects.handOn(id.value, lead.value);
 }, { failed: 'The project was not saved.', inline: true });
