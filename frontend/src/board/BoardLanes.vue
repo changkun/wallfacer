@@ -65,10 +65,11 @@ const widths = computed(() => `repeat(${groups.value.length}, minmax(220px, 1fr)
   gap: 8px;
   min-width: 0;
   height: 32px;
-  padding: 0 2px 0 17px; /* the mark stands over those of the cards */
+  padding: 0 4px; /* the mark begins where the cards do */
 }
 .lanes__controls {
-  margin-left: auto;
+  --beside: 6px;
+  margin: 0 calc(-1 * var(--beside)) 0 auto;
   white-space: nowrap;
 }
 .lanes__over {
@@ -84,6 +85,7 @@ const widths = computed(() => `repeat(${groups.value.length}, minmax(220px, 1fr)
   align-items: center;
   gap: 8px;
   height: max(32px, var(--touch));
+  margin-left: -7px;
   padding: 0 8px;
   border: none;
   border-radius: var(--r-sm);

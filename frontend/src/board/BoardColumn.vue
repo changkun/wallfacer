@@ -57,7 +57,8 @@ const emit = defineEmits<{ fold: [] }>();
   overscroll-behavior-y: contain;
   scroll-padding: var(--head) 0 var(--foot-room);
 }
-/* One height for all, whatever controls stand in it. */
+/* One height for all, whatever controls stand in it. The mark begins and the controls end where
+   the cards do. */
 .board-column__head {
   --cover: var(--bg-sunk);
   position: sticky;
@@ -69,7 +70,6 @@ const emit = defineEmits<{ fold: [] }>();
   flex: none;
   height: var(--head);
   margin-bottom: -4px;
-  padding: 0 2px 0 14px; /* the mark stands over those of the cards */
   white-space: nowrap;
 }
 .board-column__name {
@@ -93,7 +93,8 @@ const emit = defineEmits<{ fold: [] }>();
   display: flex;
   align-items: center;
   gap: 4px;
-  margin-left: auto;
+  --beside: 6px;
+  margin: 0 calc(-1 * var(--beside)) 0 auto;
 }
 .board-column--folded {
   align-items: center;

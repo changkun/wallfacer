@@ -83,7 +83,7 @@ watch([open, () => workspace.id, () => board.filter.trim(), () => tasks.archiveC
 <template>
   <section class="archived" aria-label="Archived tasks">
     <div class="archived__head">
-      <button type="button" class="btn quiet" :aria-expanded="open" @click="open = !open">
+      <button type="button" class="btn quiet at-edge" :aria-expanded="open" @click="open = !open">
         <AppIcon :name="open ? 'chevron-down' : 'chevron-right'" :size="12" />
         Archived<template v-if="open && page"> · {{ count(page.total) }}</template>
       </button>
