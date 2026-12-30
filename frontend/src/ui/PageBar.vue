@@ -52,7 +52,7 @@ const run = (id: string) => menu.value.find((c) => c.id === id)?.run();
 </script>
 
 <template>
-  <header ref="bar" class="topbar frost" :class="{ 'topbar--tight': barIsTight, 'topbar--card': barIsOnCard }" :style="{ '--side': `${sideEnd}px`, '--aside': `${asideWidth}px` }">
+  <header ref="bar" class="topbar cover" :class="{ 'cover--head': !back?.over, 'topbar--tight': barIsTight, 'topbar--card': barIsOnCard }" :style="{ '--side': `${sideEnd}px`, '--aside': `${asideWidth}px` }">
     <slot name="before" />
     <RouterLink v-if="back" v-slot="{ href, navigate }" :to="back.to" custom>
       <a v-if="back.over" :href="href" class="btn quiet at-edge topbar__over" @click="goBack($event, navigate)"><AppIcon name="chevron-left" :size="14" /> <span>{{ back.label }}</span></a>

@@ -94,7 +94,7 @@ export function inspect({ foreign }) {
     const x = (box.left + box.right) / 2, y = (box.top + box.bottom) / 2;
     const hit = document.elementFromPoint(x, y);
     const floats = hit && [hit, ...parents(hit)].some((p) => (style(p).position === 'fixed' || (style(p).position === 'absolute' && style(p).zIndex > 0 && style(p).boxShadow !== 'none')) && !p.contains(el));
-    const bar = hit && [hit, ...parents(hit)].find((p) => (p.matches('.frost, .foot-button, .pane-edge') || style(p).position === 'sticky') && !p.contains(el));
+    const bar = hit && [hit, ...parents(hit)].find((p) => (p.matches('.cover, .foot-button, .pane-edge') || style(p).position === 'sticky') && !p.contains(el));
     if (hit && !floats && !(bar && comesOut(el, bar)) && !el.contains(hit) && !hit.contains(el) && !el.labels?.[0]?.contains(hit) && !hit.closest('label')?.contains(el)) {
       say('a control is covered', el, `by ${describe(hit)}`);
     }
@@ -139,7 +139,7 @@ export function inspect({ foreign }) {
 
   //    The words of a button lie on no other words. A press still reaches the button, so nothing
   //    else tells. What floats over the page, and a bar over the lines beneath it, may.
-  const floating = (el) => [el, ...parents(el)].some((p) => p.matches('.frost, .foot-button, .pane-edge') || /fixed|sticky/.test(style(p).position) || (style(p).position === 'absolute' && style(p).zIndex > 0));
+  const floating = (el) => [el, ...parents(el)].some((p) => p.matches('.cover, .foot-button, .pane-edge') || /fixed|sticky/.test(style(p).position) || (style(p).position === 'absolute' && style(p).zIndex > 0));
   /** The lines of the words that an element has itself, as far as they are seen. */
   function linesOf(el) {
     const box = shown(el);
@@ -217,6 +217,19 @@ export function inspect({ foreign }) {
     if (row && end > row.getBoundingClientRect().bottom + 2) say('a message hangs out of its row', said);
   }
 
+  //    What a page ends at stays where it is: it is in no pane that scrolls.
+  for (const foot of all.filter((e) => e.matches('.cover--foot') && shown(e))) {
+    const pane = [...parents(foot)].find((p) => /auto|scroll/.test(style(p).overflowY) && p.scrollHeight > p.clientHeight + 1);
+    if (pane && style(foot).position !== 'fixed') say('a foot scrolls with its page', foot, `(in ${describe(pane)})`);
+  }
+
+  //    The mark over a column of tasks stands on the edge of the cards below it.
+  for (const head of all.filter((e) => e.matches('.board-column__head, .lanes__head') && shown(e))) {
+    const mark = head.querySelector('svg')?.getBoundingClientRect(), at = head.getBoundingClientRect();
+    const card = all.filter((e) => e.matches('[data-task]') && shown(e)).map((e) => e.getBoundingClientRect()).filter((r) => r.top >= at.bottom - 1 && r.left > at.left - 20 && r.left < at.right).sort((a, b) => a.top - b.top)[0];
+    if (mark && card && Math.abs(mark.left - card.left) > 1) say('the mark of a column is not on the edge of its cards', head, `(${(mark.left - card.left).toFixed(1)}px)`);
+  }
+
   //    A notice comes by itself, so it never lies over a text that a person writes.
   for (const field of all.filter((e) => e.matches('textarea, [role=textbox]'))) {
     const box = shown(field);
@@ -285,8 +298,8 @@ export function inspect({ foreign }) {
     if (![...parents(el)].some(scrolls) && style(el).overscrollBehaviorY !== 'contain') say('a pane passes its elastic scrolling on', el);
   }
 
-  // 5. Only the bars that a page scrolls beneath are glass, and an id stands for one element.
-  for (const el of all.filter((e) => !e.matches('.frost'))) {
+  // 5. Nothing is glass, and an id stands for one element.
+  for (const el of all) {
     if ([null, '::before', '::after'].some((part) => !['none', '', undefined].includes(getComputedStyle(el, part).backdropFilter))) say('an element blurs what is behind it', el);
   }
 
@@ -353,7 +366,7 @@ export function inspect({ foreign }) {
     const row = el.closest(`li, .release__line, .pick, [data-task]${covers ? ', .row' : ''}`);
     return !!row && row.getBoundingClientRect().height >= 39.5 && (covers || style(row).cursor === 'pointer');
   };
-  const LIES_OVER = '.frost, .pane-edge, .chat-window, .search-list, [role=menu], [role=listbox], [role=dialog]';
+  const LIES_OVER = '.cover, .pane-edge, .chat-window, .search-list, [role=menu], [role=listbox], [role=dialog]';
   if (matchMedia('(max-width: 860px)').matches) {
     for (const el of all.filter((e) => e.matches(CONTROL) && style(e).pointerEvents !== 'none' && !e.closest('.cm-editor, .xterm, .diff-lines, .week, svg') && !inText(e) && !inRow(e))) {
       const real = el.getBoundingClientRect(), box = shown(el);

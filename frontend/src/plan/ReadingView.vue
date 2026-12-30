@@ -211,7 +211,7 @@ function send(text: string) {
     <div ref="body" class="reading__text prose-content" :class="{ 'is-file': path }" v-html="html" @click="onClick" @keydown="onKeydown" />
 
     <aside v-if="wide && side" class="reading__side">
-      <div class="reading__top frost">
+      <div class="reading__top cover cover--head">
         <div class="tabs">
           <button v-if="hasContents" type="button" class="tab" :aria-pressed="side === 'contents'" @click="beside('contents')">Contents</button>
           <button v-if="at" type="button" class="tab" :aria-pressed="side === 'comments'" @click="beside('comments')">Comments</button>

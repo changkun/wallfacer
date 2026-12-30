@@ -11,7 +11,7 @@ import './styles/motion.css';
 import './styles/rail.css';
 import './styles/topbar.css';
 import './styles/side-list.css';
-import './styles/frost.css';
+import './styles/cover.css';
 import './styles/dock.css';
 import './styles/primitives.css';
 import './styles/sheet.css';

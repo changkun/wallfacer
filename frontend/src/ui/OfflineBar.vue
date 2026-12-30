@@ -8,7 +8,7 @@ const connection = useConnection();
 </script>
 
 <template>
-  <p v-if="connection.offline" class="offline frost" role="status">
+  <p v-if="connection.offline" class="offline cover" role="status">
     <AppIcon name="warning" /> No connection to Wallfacer. Reconnecting…
   </p>
 </template>
@@ -21,7 +21,7 @@ const connection = useConnection();
   gap: 8px;
   margin: 0;
   padding: 6px 16px 6px 20px;
-  --frost-on: color-mix(in srgb, var(--warn) 16%, var(--bg));
+  --cover: color-mix(in srgb, var(--warn) 16%, var(--bg));
   border-bottom: 1px solid var(--rule);
 }
 </style>

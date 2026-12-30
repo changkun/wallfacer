@@ -70,7 +70,7 @@ watch(() => subject.left, (it) => {
 
 <template>
   <section class="chat-window" :style="[style, room]" aria-label="Chat" @keydown.esc="onEscape">
-    <header class="chat-window-header frost" :class="{ movable }" @pointerdown.self="drag($event, '')">
+    <header class="chat-window-header cover cover--head" :class="{ movable }" @pointerdown.self="drag($event, '')">
       <ChatTitle :chat="key" @choose="choose" @pointerdown.self="drag($event, '')" />
       <button type="button" class="icon-btn sm" aria-label="Close chat" :title="`Close chat (${hint('chat')})`" @click="chatWindow.show(false)">
         <AppIcon name="close" />

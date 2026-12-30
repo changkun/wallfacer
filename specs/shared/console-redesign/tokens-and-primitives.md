@@ -171,29 +171,22 @@ no place where the person is: only its arrow turns. The row under the pointer ha
 fill, and where there is only a finger nothing has it: `scripts/hover.ts` puts every rule for
 `:hover` in a query for pointers, because a finger leaves it on what it pressed last. The accent is for links, the focus and the marks on text.
 
-## Frost
+## Bars and feet
 
-`styles/frost.css` has the one class that blurs. `.frost` is for a bar that a page
-scrolls beneath: the top bar, the head of a column of the board, the head of a
-chat, the tabs over a spec and of an open task, and, as `.frost--foot`, the field at the foot of a
-chat and of an open task. Its ground is that of the page at `--frost` (72 %), and
-what lies beneath is blurred by 12px.
+`styles/cover.css` has the class of a bar that a page scrolls beneath, `.cover`: the top bar,
+the head of a column of the board, the head of a chat, and the tabs over a spec and of an open
+task. With `.cover--foot` it is what a page ends at: the field of a chat and of an open task, and
+the pages at the foot of a phone. Its ground is that of what it lies on (`--cover`, else `--bg`), and nothing
+shows through.
 
-- The blur is a layer of its own (`::before`). On the bar itself it would make the
-  bar the frame of every fixed element inside.
-- The layer reaches 40px beyond the bar and is cut back to it. A browser takes the
-  blur back towards the edge of the layer, and sharp letters would show there. A
-  foot ends with its page, so its layer cannot reach beyond it: its last 40px are
-  solid.
-- What scrolls beneath a bar begins at the upper edge of the card and leaves room
+- **Letters run out into the bar.** With `.cover--head` the ground goes on for 10px below the bar and
+  fades, at a foot for 20px above it. A web page and a drawing have a ground of their own (`.own-ground`), which
+  begins at the bar.
+- **What scrolls beneath a bar** begins at the upper edge of the card and leaves room
   for the bar. `--under-bar` (`dock.css`) is that room, and `.under-bar` is for a
   page of several panes, each of which leaves it.
-- Where the system asks for less transparency, or the browser cannot blur, the
-  ground is solid.
-
-What may lie beneath is text, which a blur turns into a ground a quarter to a half
-as dark as its letters, or a picture, which stays as dark as it is. On a bar `--ink`
-can be read over anything, `--ink-2` over dense text and `--ink-3` over text.
+- **A foot is not in what scrolls.** The field of a chat and of an open task stands beside the
+  pane of the messages, so it also stays where it is when a pane is drawn beyond its end.
 
 ## A list at the side
 
@@ -299,9 +292,8 @@ lists to choose from, switches.
 ## Tests
 
 `tests/designSystem.test.ts` reads the files. It computes the contrasts of every
-palette, those on a frosted bar included, and refuses a color, a weight, a radius or a size of type that is
-written in a component and has a token, a state that changes the weight, a blur
-outside `.frost`, a movement or a time for one outside `motion.css` and the tokens, a small button with a frame,
+palette, and refuses a color, a weight, a radius or a size of type that is
+written in a component and has a token, a state that changes the weight, a blur, a movement or a time for one outside `motion.css` and the tokens, a small button with a frame,
 a palette that sets a derived value, and the monospace font, the strong weight or
 a round shape where this page does not name it. `stores/prefs.test.ts` holds the list
 of palettes in step with the script in `index.html` that sets the palette before

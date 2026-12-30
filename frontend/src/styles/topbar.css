@@ -17,10 +17,14 @@
   position: relative;
 }
 .topbar--card {
-  --frost-on: var(--bg-card);
+  --cover: var(--bg-card);
 }
-.topbar.frost::before {
-  clip-path: inset(0 0 var(--reach) var(--side));
+/* The list at the side goes up to the edge of the window. */
+.topbar.cover {
+  background: linear-gradient(to right, transparent var(--side), var(--cover, var(--bg)) var(--side));
+}
+.topbar.cover::after {
+  left: var(--side);
 }
 .topbar__name {
   flex: none;

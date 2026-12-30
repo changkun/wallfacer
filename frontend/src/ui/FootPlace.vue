@@ -32,7 +32,7 @@ onBeforeUnmount(() => {
 <template>
   <div class="foot-place">
     <div
-      v-show="of.has.length" ref="box" class="foot-place__in" :class="{ 'frost frost--foot': !floats, 'foot-place__in--typing': up }"
+      v-show="of.has.length" ref="box" class="foot-place__in" :class="{ 'cover cover--foot': !floats, 'foot-place__in--typing': up }"
       :style="{ '--foot-below': below, '--foot-covered': up ? `${covers}px` : undefined }"
     />
   </div>

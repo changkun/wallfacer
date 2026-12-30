@@ -5,14 +5,12 @@ import { PALETTES } from '../src/stores/prefs';
 
 // Regression guard for the console design system
 // (specs/shared/console-redesign.md). Five contracts:
-//   1. The material is matte but for the bars that a page scrolls beneath: one
-//      class blurs, and only they have it.
+//   1. The material is matte: nothing blurs or lets through what lies beneath it.
 //   2. Palettes set surfaces, ink, rules, accent and the semantic ramp only.
 //      Tint pairs, shadows, terminal and glass tokens derive in tokens.css.
 //   3. Every palette keeps meta text readable (ink-3 on bg >= 4.5:1) and body
-//      text off glare (bg vs ink >= 12:1) in both themes, and the words on a
-//      frosted bar readable over what may lie beneath it. The rail, the page
-//      and a card are told apart by their ground alone.
+//      text off glare (bg vs ink >= 12:1) in both themes. The rail,
+//      the page and a card are told apart by their ground alone.
 //   4. Colors, sizes, weights and movement come from the tokens and are defined
 //      once.
 //   5. No token and no class is left that nothing uses.
@@ -102,21 +100,23 @@ function resolved(b: Block): Record<string, string> {
 }
 
 // ---- 1. material ------------------------------------------------------------
-describe('only bars are glass', () => {
+describe('nothing is glass', () => {
   const stylesOf = (file: string) => (file.endsWith('.vue') ? read(file).split(/<style[^>]*>/).slice(1).join('\n') : read(file));
 
-  it('one class blurs what lies beneath it', () => {
+  // What lies beneath would show through as a blot, and two bars, one below the other, as two grounds.
+  it('no element blurs or lets through what lies beneath it', () => {
     const blurring = [...walk(resolve(root, 'src'), '.vue'), ...walk(resolve(root, 'src'), '.css')].map(rel).filter((f) => stylesOf(f).includes('backdrop-filter'));
-    expect(blurring).toEqual(['src/styles/frost.css']);
+    expect(blurring).toEqual([]);
+    expect(blocksOf(read('src/styles/cover.css')).find((r) => r.on === '.cover')?.does).toContain('background: var(--cover, var(--bg))');
   });
 
-  it('and is on the bars that a page scrolls beneath, nowhere else', () => {
-    const users = walk(resolve(root, 'src'), '.vue').filter((f) => /\bfrost\b/.test(read(rel(f)).split(/<style[^>]*>/)[0])).map((f) => f.split('/').at(-1)).sort();
+  it('one class is on the bars that a page scrolls beneath and the feet that it ends at', () => {
+    const users = walk(resolve(root, 'src'), '.vue').filter((f) => /["' ]cover["' ]/.test(read(rel(f)).match(/<template>[^]*<\/template>/)?.[0] ?? '')).map((f) => f.split('/').at(-1)).sort();
     expect(users).toEqual([
       'BoardColumn.vue', 'BoardLanes.vue', 'BoardList.vue', 'BottomBar.vue', 'ChatWindow.vue', 'ConversationView.vue',
       'FootPlace.vue', // the foot of a phone
       'OfflineBar.vue', 'PageBar.vue', 'ReadingView.vue',
-      'TaskPage.vue', // the tabs, and the field for the message over the end of each
+      'TaskPage.vue', // the tabs, and the field for the message at the end of each
     ]);
   });
 
@@ -273,23 +273,6 @@ describe('text can be read on every surface of every palette', () => {
       expect(lightness(chosen) - lightness(track), s).toBeGreaterThanOrEqual(5);
       expect(contrast(t['--ink'], chosen), s).toBeGreaterThanOrEqual(4.5);
     }
-  });
-
-  // What lies beneath a frosted bar is blurred: lines of text become a ground
-  // that is a quarter to a half as dark as their letters. Only something solid,
-  // such as a picture, is as dark as it is, and the names on a bar are read there
-  // as well.
-  it.each(palettes)('%s, on a frosted bar', (name, t) => {
-    const content = name.includes('dark') ? '#ffffff' : t['--ink'];
-    const ground = Number(/^(\d+)%$/.exec(defaultLight.tokens['--frost'])![1]) / 100;
-    const poor: string[] = [];
-    for (const s of ['--bg', '--bg-sunk']) {
-      for (const [ink, dense] of [['--ink', 1], ['--ink-2', 0.5], ['--ink-3', 0.25]] as const) {
-        const ratio = contrast(t[ink], mix(content, t[s], (1 - ground) * dense));
-        if (ratio < 4.5) poor.push(`${ink} on ${s} over ${dense}: ${ratio.toFixed(2)}`);
-      }
-    }
-    expect(poor).toEqual([]);
   });
 });
 

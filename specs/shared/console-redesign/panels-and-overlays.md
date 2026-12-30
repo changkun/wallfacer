@@ -210,7 +210,7 @@ when a folder that holds it has changed, and its version tells whether it is new
   against a server that checks versions. `files/compare.test.ts` covers the
   differences between two texts, `files/editorTheme.test.ts` the colors of the
   editor.
-- `tests/designSystem.test.ts`: no blur but on the bars that a page scrolls
+- `tests/designSystem.test.ts`: no blur anywhere, the bars that a page scrolls
   beneath, and colors only from the tokens.
 - The browser checks (`frontend/scripts/ui-shots/`) open `search`,
   `search-type`, `search-typed`, `search-nothing`, `search-actions`, `shortcuts`,

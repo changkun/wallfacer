@@ -151,7 +151,7 @@ defineExpose({ focus: () => composer.value?.focus() });
       </div>
     </div>
     <AtFoot v-slot="{ there }" :hidden="!visible">
-      <div ref="foot" :data-field="phone ? undefined : 'write'" class="talk__foot" :class="there ? 'talk__foot--there' : { 'frost frost--foot': !isAbove }">
+      <div ref="foot" :data-field="phone ? undefined : 'write'" class="talk__foot" :class="there ? 'talk__foot--there' : { 'cover cover--foot': !isAbove }">
         <div class="talk__line talk__write">
           <WaitingList :chat="chat" @edit="composer?.focus()" />
           <ChatComposer ref="composer" :chat="chat" :asks="empty ? start : undefined" @sent="follow" />

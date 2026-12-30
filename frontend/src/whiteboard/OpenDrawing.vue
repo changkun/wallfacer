@@ -119,7 +119,7 @@ function act(what: Act) {
 </script>
 
 <template>
-  <div class="whiteboard">
+  <div class="whiteboard own-ground">
     <DrawingBar
       :drawing="drawing" :drawings="drawings" :state="phase === 'ready' ? state : ''" :saved-at="lastSaved" :saved-here="savedAt > 0" :empty="!counts.all" :selected="counts.selected"
       :shapes="shapes && !looking" :editing="phone ? editing : undefined"

@@ -17,7 +17,7 @@ const emit = defineEmits<{ fold: [] }>();
       <slot name="strip" />
     </template>
     <div v-else class="board-column__tray">
-      <header class="board-column__head frost">
+      <header class="board-column__head cover">
         <button v-if="canFold" type="button" class="board-column__name" :title="`${folded ? 'Expand' : 'Collapse'} ${of.name}`" :aria-expanded="!folded" @click="emit('fold')">
           <GroupHead :of="of" :filtered="filtered" :spent="spent" /><AppIcon v-if="isPart" class="board-column__turn" :name="folded ? 'chevron-right' : 'chevron-down'" :size="14" />
         </button>
@@ -59,7 +59,7 @@ const emit = defineEmits<{ fold: [] }>();
 }
 /* One height for all, whatever controls stand in it. */
 .board-column__head {
-  --frost-on: var(--bg-sunk);
+  --cover: var(--bg-sunk);
   position: sticky;
   top: 0;
   z-index: 2;
@@ -119,7 +119,7 @@ const emit = defineEmits<{ fold: [] }>();
   background: none;
 }
 .board-column--part .board-column__head {
-  --frost-on: var(--bg);
+  --cover: var(--bg);
 }
 /* The page scrolls, and not the part. */
 .board-column--part,

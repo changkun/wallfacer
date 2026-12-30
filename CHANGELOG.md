@@ -509,6 +509,9 @@ before you merge it.
 
 - **The icons of the sidebar stay where they are when you fold it.**
 
+- **The bars at the top and the bottom have the color of the page.** They were frosted, and what
+  scrolled beneath them showed through as a blur.
+
 ### Settings
 
 - **The settings of a workspace are pages of Settings**, and so are **Analytics** and

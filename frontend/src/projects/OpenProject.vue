@@ -163,7 +163,7 @@ useBarCommands(() => (isBelow.value || !phone.value || tab.value === 'chat' ? []
   --talk-ground: var(--bg-card);
   --talk-width: 640px;
   --talk-side: 20px;
-  --frost-on: var(--bg-card);
+  --cover: var(--bg-card);
   position: relative;
   display: flex;
   flex: 1;
@@ -195,6 +195,8 @@ useBarCommands(() => (isBelow.value || !phone.value || tab.value === 'chat' ? []
 .project--phone > .project__chat {
   --talk-top: 0px;
   --talk-side: 16px;
+  --talk-ground: var(--bg); /* that of the bar above it and of the field at the foot */
+  background: var(--bg);
 }
 .project__filter {
   flex: 1;

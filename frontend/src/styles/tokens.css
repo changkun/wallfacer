@@ -169,9 +169,6 @@
   --sh-write: 0 1px 2px rgba(24, 26, 48, 0.04), 0 6px 20px rgba(24, 26, 48, 0.07);
   --sh-field: 0 1px 2px rgba(24, 26, 48, 0.05);
 
-  /* How much of its own ground a bar keeps over what scrolls beneath it. */
-  --frost: 72%;
-
   /* Overlay scrim behind dialogs and the command palette. Tint only, no blur. */
   --glass-dim: rgba(24, 26, 48, 0.24);
 }

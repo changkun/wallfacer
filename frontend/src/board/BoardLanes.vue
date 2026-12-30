@@ -22,7 +22,7 @@ const widths = computed(() => `repeat(${groups.value.length}, minmax(220px, 1fr)
 
 <template>
   <div class="lanes" :style="{ '--columns': widths }">
-    <div class="lanes__heads frost">
+    <div class="lanes__heads cover">
       <div v-for="g in groups" :key="g.id" class="lanes__head"><GroupHead :of="g" :filtered="board.filtered" :spent="spentOn(g.shown)" /><span class="lanes__controls"><GroupControls :of="g" /></span></div>
     </div>
     <section v-for="lane in lanes" :key="lane.id" class="lane" :aria-label="lane.name">
@@ -51,7 +51,7 @@ const widths = computed(() => `repeat(${groups.value.length}, minmax(220px, 1fr)
   gap: var(--sp-3);
 }
 .lanes__heads {
-  --frost-on: var(--bg);
+  --cover: var(--bg);
   position: sticky;
   top: 0;
   z-index: 2;

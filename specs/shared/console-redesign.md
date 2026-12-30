@@ -31,8 +31,8 @@ so color is kept for things and never spent on a control: five colors for what t
 system reports, a few for the names that people give, and one rare accent.
 Everything else, buttons and switches included, is ink on a neutral ground.
 Surfaces are matte. A hairline separates what lies side by side, a fill marks what
-is open, what floats over the page has a shadow, and a field has a faint one. The bars that a page
-scrolls beneath are frosted, which shows that it goes on. Rank is drawn with the
+is open, what floats over the page has a shadow, and a field has a faint one. A bar that a page
+scrolls beneath has the ground of the page, and letters run out into it. Rank is drawn with the
 grey of the text, so that a screen full of names stays calm. For the same reason
 a control inside the content is words and not a box: a screen has one ink button
 and few frames.
@@ -124,11 +124,11 @@ size that a finger can hit.
 
 ## Decisions
 
-- **Only bars are glass.** Text over blurred content has no fixed contrast, and
-  blur costs the most where it is large and what lies beneath it changes all the
-  time. A bar is small, and its ground is so dense that the contrast can be
-  computed for the worst that may lie beneath it. No dialog, menu or panel is
-  glass, and no bar lies over the terminal or a canvas.
+- **Nothing is glass.** What shows through a bar is a blot of the color of what lies
+  beneath, which changes with every line and is another one in the next bar. Text over
+  it has no fixed contrast, and a blur costs time on every step of the scrolling. With the
+  ground of the page, the top bar, the tabs below it and the page are one surface. That the
+  page goes on is said by the letters, which fade at the edge of the bar and are not cut.
 - **No logo on a working screen.** The person knows which program is open; the
   first line of the navigation is for what changes, the workspace. The mark is in
   the browser tab and under Settings › This computer.

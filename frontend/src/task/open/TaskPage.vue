@@ -182,7 +182,7 @@ const age = computed(() => {
         <TaskFacts :task="task" :working="timeline.working" />
       </div>
     </header>
-    <div class="open-task__bar frost">
+    <div class="open-task__bar cover">
       <div ref="strip" v-marker class="tabs open-task__tabs" role="tablist" @keydown.right.prevent="step(1)" @keydown.left.prevent="step(-1)">
         <button
           v-for="t in tabs" :id="`open-task-${t.id}`" :key="t.id" type="button" class="tab" :class="{ on: t.id === current }" role="tab"
@@ -202,7 +202,7 @@ const age = computed(() => {
       <PreviewTab v-else :task="task" :events="history" @write="write" />
     </div>
     <AtFoot v-if="writes" v-slot="{ there }">
-      <div ref="foot" :class="there ? 'open-task__there' : 'open-task__foot frost frost--foot'"><ReplyForm ref="form" class="open-task__reply" :task="task" :beside-comments="current === 'changes'" @goto="goto" /></div>
+      <div ref="foot" :class="there ? 'open-task__there' : 'open-task__foot cover cover--foot'"><ReplyForm ref="form" class="open-task__reply" :task="task" :beside-comments="current === 'changes'" @goto="goto" /></div>
     </AtFoot>
   </main>
 </template>

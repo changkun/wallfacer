@@ -1,0 +1,31 @@
+/* --- Cover ---
+   A bar that content scrolls beneath, or a foot that it ends at. It has the ground of the
+   page and nothing shows through, so two of them, one below the other, are one ground. Letters
+   are not cut in two at its edge: over the last pixels they run out into the ground.
+   The bar itself is positioned by whoever uses it. See
+   specs/shared/console-redesign/tokens-and-primitives.md. */
+.cover {
+  z-index: 1;
+  background: var(--cover, var(--bg));
+}
+.cover--head::after,
+.cover--foot::before {
+  content: "";
+  position: absolute;
+  inset-inline: 0;
+  pointer-events: none;
+}
+.cover--head::after {
+  top: 100%;
+  height: 10px;
+  background: linear-gradient(var(--cover, var(--bg)), transparent);
+}
+/* A web page and a drawing have a ground of their own, which begins at the bar. */
+.topbar:has(~ * .own-ground)::after {
+  content: none;
+}
+.cover--foot::before {
+  bottom: 100%;
+  height: 20px;
+  background: linear-gradient(transparent, var(--cover, var(--bg)));
+}

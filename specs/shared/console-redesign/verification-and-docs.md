@@ -39,7 +39,7 @@ flowchart LR
 ```
 
 - **Tests of the source** (`frontend/tests/`) refuse colors written by hand,
-  blur on anything but a bar, a palette without enough contrast, and an import from a feature into a
+  a blur, a palette without enough contrast, and an import from a feature into a
   shared folder.
 - **Tests of components** stand beside what they test. They mount it, find a
   control by its name, press it, and read the screen and what the server was

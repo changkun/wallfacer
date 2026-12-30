@@ -44,7 +44,7 @@ const parts = { ...props.parts, placed: glide.placed };
 <template>
   <div ref="root" class="board-list" :class="{ 'board-list--wide-steps': hasLongStep }" data-board-column>
     <section v-for="g in shown" :key="g.id" class="board-list__group" :class="{ 'board-list__group--headed': group !== 'none' }" :aria-label="g.name">
-      <header v-if="group !== 'none'" class="board-list__head frost">
+      <header v-if="group !== 'none'" class="board-list__head cover">
         <button type="button" class="board-list__toggle" :aria-expanded="!closed.has(g.id)" @click="turn(g.id)">
           <AppIcon :name="closed.has(g.id) ? 'chevron-right' : 'chevron-down'" :size="13" /><GroupHead :of="g" :filtered="board.filtered" :spent="spentOn(g.shown)" />
         </button>
@@ -71,7 +71,7 @@ const parts = { ...props.parts, placed: glide.placed };
   margin: 0 auto 14px;
 }
 .board-list__head {
-  --frost-on: var(--bg);
+  --cover: var(--bg);
   position: sticky;
   top: -4px;
   z-index: 2;

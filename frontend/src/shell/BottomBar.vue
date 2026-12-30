@@ -28,7 +28,7 @@ const current = computed(() => (pageOf(route)?.id === 'plan' ? PHONE_PAGES.find(
 </script>
 
 <template>
-  <nav v-if="!oneThing" v-marker class="bottom-bar frost frost--float" :class="{ 'bottom-bar--away': keyboard }" aria-label="Main pages">
+  <nav v-if="!oneThing" v-marker class="bottom-bar cover" :class="{ 'bottom-bar--away': keyboard }" aria-label="Main pages">
     <PageTile v-for="p in PHONE_PAGES" :key="p.id" class="bottom-bar__entry" :icon="p.icon" :label="p.label" :to="p.to" :current="p === current" :sign="signs[p.id]" />
     <PageTile class="bottom-bar__entry" icon="menu" label="More" :current="!current" :sign="atMore" aria-haspopup="dialog" :aria-expanded="ui.showMore" @click="ui.showMore = true" />
   </nav>
@@ -36,7 +36,7 @@ const current = computed(() => (pageOf(route)?.id === 'plan' ? PHONE_PAGES.find(
 
 <style scoped>
 .bottom-bar {
-  --frost-on: var(--bg-card);
+  --cover: var(--bg-card);
   position: absolute;
   inset: auto 12px var(--foot-gap);
   display: flex;

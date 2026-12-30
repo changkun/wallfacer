@@ -30,7 +30,7 @@
   max-width: 440px;
   max-height: min(88vh, 900px);
   min-height: 0;
-  --frost-on: var(--bg-card);
+  --cover: var(--bg-card);
   background: var(--bg-card);
   border: 1px solid var(--rule);
   border-radius: var(--r-float);
