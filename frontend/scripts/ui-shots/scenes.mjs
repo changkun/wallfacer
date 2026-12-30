@@ -643,6 +643,29 @@ const openNote = (name) => async (page) => {
   await page.getByRole('link', { name }).first().click();
   await page.getByRole('textbox', { name: 'Text', exact: true }).waitFor(); // The note is asked for only now.
 };
+/** Opens a tab of a note. The words of the tabs, what is in the open one and the buttons below it begin at one line. */
+const noteTab = (name, ...below) => async (page) => {
+  await page.getByRole('tab', { name }).click();
+  const left = (el) => el.evaluate((e) => {
+    const { left: edge } = e.getBoundingClientRect();
+    return Math.round(edge + parseFloat(getComputedStyle(e).paddingLeft) + parseFloat(getComputedStyle(e).borderLeftWidth));
+  });
+  const first = await left(page.getByRole('tab').first());
+  for (const text of below) {
+    const at = await left(page.getByRole('tabpanel').getByText(text, { exact: true }).first());
+    if (at !== first) throw new Error(`“${text}” begins at ${at}, and the tabs over it at ${first}`);
+  }
+};
+/** Has an event start a task. The field for that is at the end of its card, which grows downwards; a sheet at the foot of a phone grows upwards. */
+async function startTask(page) {
+  const title = page.locator('.event-window').getByRole('heading').first();
+  const top = async () => Math.round((await title.boundingBox()).y);
+  const before = page.viewportSize().width > 720 && await top();
+  await page.getByRole('switch', { name: 'Start task' }).click();
+  await page.getByRole('textbox', { name: 'Task' }).waitFor();
+  await page.waitForTimeout(200);
+  if (before && before !== await top()) throw new Error(`the card of an event moves from ${before} to ${await top()} when its field for a task comes`);
+}
 /** Tomorrow in the week, which can be the next one. A phone shows one day of it. */
 async function toTomorrow(page) {
   const tomorrow = new Date(Date.now() + 86_400_000);
@@ -948,6 +971,7 @@ export const SCENES = {
   note: { at: '/notes', open: openNote(/Plan the week/) },
   'note-proposal': { at: '/notes', open: steps(openNote(/Plan the week/), press(/^Entries that are there twice/)) },
   'note-transcript': { at: '/notes', open: steps(openNote(/Plan the week/), (page) => page.getByRole('tab', { name: 'Transcript' }).click()) },
+  'note-transcript-none': { at: '/notes', open: steps(openNote(/Ideas for/), noteTab('Transcript', 'No transcript yet.')) },
   'note-brief': { at: '/notes', open: steps(openNote(/Look at the release/), (page) => page.getByRole('tab', { name: 'Brief' }).click()) },
   'note-changed': { at: '/notes', open: steps(openNote(/Ideas for/), changeNote), refused: 409 },
   'note-failed': { at: '/notes', open: openNote(/Call with/) },
@@ -1005,9 +1029,10 @@ export const SCENES = {
   'agent-no-files': { at: '/settings?tab=agents&new=agent&template=bugs', open: press('None') },
   'schedule-day': { at: '/schedule' },
   schedule: { at: '/schedule', open: press(/Talk to an accountant/) },
+  'schedule-start-task': { at: '/schedule', open: steps(press(/Plan the week/), startTask) },
   'schedule-task': { at: '/schedule', open: press(/Look at the release/) },
-  'schedule-week': { at: '/schedule?tab=week' },
-  'schedule-week-open': { at: '/schedule?tab=week', open: steps(toTomorrow, press(/Talk to an accountant/)) },
+  'schedule-week': { at: '/schedule?view=week' },
+  'schedule-week-open': { at: '/schedule?view=week', open: steps(toTomorrow, press(/Talk to an accountant/)) },
   'schedule-found': {
     at: '/board', settle: 900,
     open: steps(search, (page) => page.keyboard.type('library'), (page) => page.getByRole('row', { name: /Go meetup/ }).waitFor(), keys('Enter')),
