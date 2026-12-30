@@ -107,12 +107,21 @@ const isolatedHomeVar = "WALLFACER_TESTENV_HOME"
 //	func TestMain(m *testing.M) { os.Exit(testenv.RunIsolated(m)) }
 //
 // A test binary started by an isolated test process runs its tests in the
-// isolation it inherited: see isolatedHomeVar.
+// isolation it inherited: see isolatedHomeVar. One that is started as if it were
+// another program, with words that are no flags, runs none: many tests put their own
+// binary in the place of an agent, and it would run all of them again, each time.
 func RunIsolated(m *testing.M) int {
 	if runtime.GOOS == "windows" {
 		forgetOpenedFiles()
 	}
 	keyring.MockInit() // the one of the system belongs to no home
+	if !flag.Parsed() {
+		flag.Parse()
+	}
+	if inheritsIsolation() && flag.NArg() > 0 {
+		_, _ = fmt.Fprintf(os.Stderr, "testenv: a test started its own program with %q, which no fake in it answers; no test ran\n", flag.Args())
+		return 2
+	}
 	return runIsolated(m.Run, os.Stderr)
 }
 

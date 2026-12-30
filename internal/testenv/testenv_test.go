@@ -299,6 +299,20 @@ func TestRunIsolatedForgetsAccounts(t *testing.T) {
 	}, io.Discard)
 }
 
+// Many tests name their own binary as the program of an agent.
+func TestRunIsolatedIsNoOtherProgram(t *testing.T) {
+	const asked = "WALLFACER_TESTENV_ASKED"
+	if os.Getenv(asked) != "" {
+		t.Skip("the binary runs its tests although it was started as another program")
+	}
+	cmd := exec.Command(os.Args[0], "auth", "status")
+	cmd.Env = append(os.Environ(), asked+"=1")
+	out, err := cmd.CombinedOutput()
+	if exit, ok := errors.AsType[*exec.ExitError](err); !ok || exit.ExitCode() != 2 || !strings.Contains(string(out), `["auth" "status"]`) {
+		t.Errorf("the tests as a program end with %v and say %s", err, out)
+	}
+}
+
 // TestRunIsolatedForgetsTheRepositoryOfAHook starts the tests as a hook of git
 // does, which names its repository in the environment, and makes a commit in
 // another folder. The repository of the hook stays as it is.
