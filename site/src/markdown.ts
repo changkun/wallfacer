@@ -33,6 +33,9 @@ const md = new MarkdownIt({
   highlight: (code, language) => (hljs.getLanguage(language) ? hljs.highlight(code, { language }).value : escapeHtml(code)),
 });
 
+/** Where the files of the repository are read on GitHub. */
+const FILES = `${REPOSITORY}/blob/main/`;
+
 /** The name of a section, by the rule of `renderDocument` in the console. */
 const slug = (title: string) => title.toLowerCase().replace(/[^\w\s-]/g, '').replace(/\s+/g, '-').replace(/-+/g, '-').trim();
 
@@ -66,7 +69,9 @@ md.renderer.rules.code_inline = (tokens, i) =>
 
 md.renderer.rules.link_open = (tokens, i, options, env: Environment, self) => {
   const href = tokens[i].attrGet('href') ?? '';
-  if (!/^[a-z]+:|^#/i.test(href)) tokens[i].attrSet('href', place(href, env));
+  // The changelog names a file by its address, because the notes of a release are read on GitHub too.
+  if (href.startsWith(FILES)) tokens[i].attrSet('href', place(href.slice(FILES.length), { ...env, file: '' }));
+  else if (!/^[a-z]+:|^#/i.test(href)) tokens[i].attrSet('href', place(href, env));
   return self.renderToken(tokens, i, options);
 };
 
@@ -75,7 +80,7 @@ function place(href: string, env: Environment): string {
   const file = posix.join(posix.dirname(env.file), address);
   const page = env.pageOf(file);
   if (page !== undefined) return page + (section ? `#${section}` : '');
-  return `${REPOSITORY}/blob/main/${file}${section ? `#${section}` : ''}`;
+  return `${FILES}${file}${section ? `#${section}` : ''}`;
 }
 
 // The pictures come in pairs, one for each theme: board.png and board-dark.png.

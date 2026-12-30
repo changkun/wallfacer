@@ -6,7 +6,7 @@ import { build } from '../build.ts';
 import { deadLinks } from '../src/links.ts';
 import { render } from '../src/markdown.ts';
 import { doerOf } from '../src/steps.ts';
-import { en, zh } from '../src/text.ts';
+import { en, REPOSITORY, zh } from '../src/text.ts';
 
 const repo = resolve(import.meta.dir, '../..');
 let out: string;
@@ -135,6 +135,13 @@ describe('both languages', () => {
   test('say that nobody checks a task when Merge is on', () => {
     expect([['submit'], []].map((on) => doerOf('check', on))).toEqual(['nobody', 'you']);
   });
+});
+
+test('a file that is named by its address on GitHub is the page of the website, if it has one', () => {
+  const at = `${REPOSITORY}/blob/main/`;
+  const link = (file: string) => render(`[x](${at}${file})`, { file: 'CHANGELOG.zh.md', text: zh, pictureOf: () => '', pageOf: (to) => (to === 'docs/guide/zh/board.md' ? '../docs/board/' : undefined) }).html;
+  expect(link('docs/guide/zh/board.md#merging')).toContain('href="../docs/board/#merging"');
+  expect(link('docs/internals/api-contract.json')).toContain(`href="${at}docs/internals/api-contract.json"`);
 });
 
 test('a link or a section that leads nowhere is found', () => {

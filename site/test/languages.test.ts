@@ -35,7 +35,7 @@ function outline(source: string, file: string): Outline {
   });
   // The page of another language has the same address, but for the folder of the language.
   const target = (href: string) => {
-    if (/^[a-z]+:|^#/i.test(href)) return href;
+    if (/^[a-z]+:|^#/i.test(href)) return href.replace('/docs/guide/zh/', '/docs/guide/');
     const [path, section] = href.split('#');
     return posix.join(posix.dirname(file), path).replace('docs/guide/zh/', 'docs/guide/').replace('CHANGELOG.zh.md', 'CHANGELOG.md') + (section ? `#${section}` : '');
   };

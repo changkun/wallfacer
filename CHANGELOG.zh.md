@@ -59,7 +59,7 @@ v0.8.0 的界面只有英文，所以左栏是当时的英文名称，括号中�
 
 ### 团队
 
-- **多人可以共用一个看板**。每个成员的 agent 在自己的电脑上运行，使用自己的账号。请在**设置 › 组织**中加入组织，然后在工作区设置的**团队**页面点击**共享…**。见[团队](https://github.com/changkun/wallfacer/blob/main/docs/guide/team.md)。
+- **多人可以共用一个看板**。每个成员的 agent 在自己的电脑上运行，使用自己的账号。请在**设置 › 组织**中加入组织，然后在工作区设置的**团队**页面点击**共享…**。见[团队](https://github.com/changkun/wallfacer/blob/main/docs/guide/zh/team.md)。
 
 - **任务有编写者和负责人**。可以让任何人来领取，可以请某个成员来做，也可以自己负责。点击**指派…**，会把任务连同它的文件、提交、pull request 和消息一起转交给别人。
 
@@ -81,7 +81,7 @@ v0.8.0 的界面只有英文，所以左栏是当时的英文名称，括号中�
 
 ### 团队的规则
 
-- **所有者可以规定组织对仓库中工作的要求**：怎样合并，由谁评审，自动化可以做什么，哪些模型可以读取代码，以及由谁发布。见[规则](https://github.com/changkun/wallfacer/blob/main/docs/guide/rules.md)。
+- **所有者可以规定组织对仓库中工作的要求**：怎样合并，由谁评审，自动化可以做什么，哪些模型可以读取代码，以及由谁发布。见[规则](https://github.com/changkun/wallfacer/blob/main/docs/guide/zh/rules.md)。
 
 - **人可以绕过规则，但要写明原因**。原因会记录在提交或标签中。所有者可以禁止绕过。
 
@@ -153,7 +153,7 @@ v0.8.0 的界面只有英文，所以左栏是当时的英文名称，括号中�
 
 - **“合并”会先让工作与分支同步**，所以原来的 **Catch up**（跟上分支）已取消。任务上的**同步**仍然保留。如果有内容没有检查，或者工作更改了你指定的文件，例如 `migrations/`，“合并”会把工作留给你处理。
 
-- **只有能起作用的开关才会显示**。见[自动化](https://github.com/changkun/wallfacer/blob/main/docs/guide/automation.md)。
+- **只有能起作用的开关才会显示**。见[自动化](https://github.com/changkun/wallfacer/blob/main/docs/guide/zh/automation.md)。
 
 ### 打开的任务
 
@@ -183,11 +183,11 @@ v0.8.0 的界面只有英文，所以左栏是当时的英文名称，括号中�
 
 - **钩子也可以在合并后和发布后运行**，例如用来部署。这时钩子失败，任务仍然是已完成，点击**重新运行**可以再运行一次。
 
-- **仓库可以用 `neutron.yaml` 提供自己的钩子**。在你允许之前，其中的内容不会在你的电脑上运行。文件更改后会再次询问。见[钩子](https://github.com/changkun/wallfacer/blob/main/docs/guide/workspaces.md#hooks)。
+- **仓库可以用 `neutron.yaml` 提供自己的钩子**。在你允许之前，其中的内容不会在你的电脑上运行。文件更改后会再次询问。见[钩子](https://github.com/changkun/wallfacer/blob/main/docs/guide/zh/workspaces.md#hooks)。
 
 ### 评审
 
-- **合并之前，可以由其他 agent 评审工作**。请在工作区设置的**钩子**页面选择方式：**单个**是由一个评审者评审；**共识**是由多个评审者各自查看工作，然后投票；**辩论**是评审者和作者互相回应。见[评审](https://github.com/changkun/wallfacer/blob/main/docs/guide/workspaces.md#review)。
+- **合并之前，可以由其他 agent 评审工作**。请在工作区设置的**钩子**页面选择方式：**单个**是由一个评审者评审；**共识**是由多个评审者各自查看工作，然后投票；**辩论**是评审者和作者互相回应。见[评审](https://github.com/changkun/wallfacer/blob/main/docs/guide/zh/workspaces.md#review)。
 
 - **没有通过的工作会退回给它的 agent**，然后重新评审。尝试 3 次后，任务等你处理，你仍然可以合并它。
 
@@ -195,11 +195,11 @@ v0.8.0 的界面只有英文，所以左栏是当时的英文名称，括号中�
 
 ### 预览
 
-- **预览会从任务的工作副本启动应用**，可以在合并之前试用更改。Wallfacer 会建议启动命令，为工作区保存一次即可。见[预览](https://github.com/changkun/wallfacer/blob/main/docs/guide/preview.md)。
+- **预览会从任务的工作副本启动应用**，可以在合并之前试用更改。Wallfacer 会建议启动命令，为工作区保存一次即可。见[预览](https://github.com/changkun/wallfacer/blob/main/docs/guide/zh/preview.md)。
 
 ### 评论
 
-- **Agent 会在你写评论的地方逐条回复**。可以在设计文档、代码或更改的某几行上写评论，再用一个按钮全部发送。它们会发到关于这个设计文档的对话，或者发给写下这些代码的任务，即使任务已经完成。见[评论](https://github.com/changkun/wallfacer/blob/main/docs/guide/comments.md)。
+- **Agent 会在你写评论的地方逐条回复**。可以在设计文档、代码或更改的某几行上写评论，再用一个按钮全部发送。它们会发到关于这个设计文档的对话，或者发给写下这些代码的任务，即使任务已经完成。见[评论](https://github.com/changkun/wallfacer/blob/main/docs/guide/zh/comments.md)。
 
 - **更改上的评论在发送后会保留**。以前发送后就会删除。
 
@@ -221,7 +221,7 @@ v0.8.0 的界面只有英文，所以左栏是当时的英文名称，括号中�
 
 - **点击一个提交，会显示它的任务和文件**，无论这个提交出现在哪里。
 
-- **一个按钮就能让分支与远程同步**。分支旁边的**同步**显示要获取和要发送的提交。点击后会获取新的提交，把你的提交放在它们之上，然后推送。如果两边更改了相同的行，会由 agent 在看板上的一个任务中解决冲突，只有情况不简单时才需要你查看结果。见[分支](https://github.com/changkun/wallfacer/blob/main/docs/guide/workspaces.md#branches)。
+- **一个按钮就能让分支与远程同步**。分支旁边的**同步**显示要获取和要发送的提交。点击后会获取新的提交，把你的提交放在它们之上，然后推送。如果两边更改了相同的行，会由 agent 在看板上的一个任务中解决冲突，只有情况不简单时才需要你查看结果。见[分支](https://github.com/changkun/wallfacer/blob/main/docs/guide/zh/workspaces.md#branches)。
 
 - **每 3 分钟查找一次远程的新提交**，无论仓库托管在哪里。
 
@@ -275,7 +275,7 @@ v0.8.0 的界面只有英文，所以左栏是当时的英文名称，括号中�
 
 - **“设置 › Agent”列出你的工作流和你自己的 agent**，用一句话说明每一个的作用，还会列出当前的任务。工作流菜单中的**默认**会让新任务使用它。
 
-- **工作流是一个步骤列表**，从任务开始，到你为止。点击两个步骤之间的 **+** 可以添加 agent，**试用**会开始一个任务，并显示每个 agent 的进展。见 [Agent 和工作流](https://github.com/changkun/wallfacer/blob/main/docs/guide/agent-graph.md)。
+- **工作流是一个步骤列表**，从任务开始，到你为止。点击两个步骤之间的 **+** 可以添加 agent，**试用**会开始一个任务，并显示每个 agent 的进展。见 [Agent 和工作流](https://github.com/changkun/wallfacer/blob/main/docs/guide/zh/agent-graph.md)。
 
 - **新建 agent 时可以使用模板**，也可以写一句话说明它的用途，由**生成**来写。
 
@@ -301,7 +301,7 @@ v0.8.0 的界面只有英文，所以左栏是当时的英文名称，括号中�
 
 - **以前的地址仍然有效**。对话会在它所属的项目中打开。
 
-- **项目的 agent 知道项目的目标、任务、设计文档和笔记**。见[项目](https://github.com/changkun/wallfacer/blob/main/docs/guide/projects.md)。
+- **项目的 agent 知道项目的目标、任务、设计文档和笔记**。见[项目](https://github.com/changkun/wallfacer/blob/main/docs/guide/zh/projects.md)。
 
 ### 文件、页面和白板
 
@@ -327,7 +327,7 @@ v0.8.0 的界面只有英文，所以左栏是当时的英文名称，括号中�
 
 ### 在手机上
 
-- **可以在手机上打开看板**。**设置 › 设备**会显示供手机相机扫描的验证码，可以通过自己的网络或 Tailscale 连接，也可以在那里移除设备。见[设备](https://github.com/changkun/wallfacer/blob/main/docs/guide/other-devices.md)。
+- **可以在手机上打开看板**。**设置 › 设备**会显示供手机相机扫描的验证码，可以通过自己的网络或 Tailscale 连接，也可以在那里移除设备。见[设备](https://github.com/changkun/wallfacer/blob/main/docs/guide/zh/other-devices.md)。
 
 - **底部的栏中有收件箱、项目、看板和日程**。**更多**中有其他页面、正在进行的工作、分支、工作区和搜索。
 
@@ -351,7 +351,7 @@ v0.8.0 的界面只有英文，所以左栏是当时的英文名称，括号中�
 
 - **工作区的设置现在是“设置”中的页面**，**统计**和**指令**也是。**连接**中有 GitHub、Linear 和日历，**这台电脑**中有存储空间、备份和版本。
 
-- **几乎没有人更改的设置，只有在更改过之后才会显示**。原来的 **Tests at the same time**（同时运行的测试数）、**Turns without you**（无人值守的轮数）和 **Agents know the notes**（agent 可以读取笔记）在 [`workspaces.json`](https://github.com/changkun/wallfacer/blob/main/docs/guide/workspaces.md#in-the-file) 中设置，**Keep the sound**（保留声音）在 `recording.json` 中设置。
+- **几乎没有人更改的设置，只有在更改过之后才会显示**。原来的 **Tests at the same time**（同时运行的测试数）、**Turns without you**（无人值守的轮数）和 **Agents know the notes**（agent 可以读取笔记）在 [`workspaces.json`](https://github.com/changkun/wallfacer/blob/main/docs/guide/zh/workspaces.md#in-the-file) 中设置，**Keep the sound**（保留声音）在 `recording.json` 中设置。
 
 - **打开工作区时，会补写缺少的标题和总结**，所以设置中原来的 **Older tasks**（以前的任务）已取消。
 
@@ -367,7 +367,7 @@ v0.8.0 的界面只有英文，所以左栏是当时的英文名称，括号中�
 
 - **可以每天创建一个备份**。请在**设置 › 这台电脑**中选择文件夹。最近的 7 个会保留。
 
-- **备份不包含密钥、仓库和尚未合并的更改**。`--with-secrets` 会加入密钥。见[备份](https://github.com/changkun/wallfacer/blob/main/docs/guide/backup.md)。
+- **备份不包含密钥、仓库和尚未合并的更改**。`--with-secrets` 会加入密钥。见[备份](https://github.com/changkun/wallfacer/blob/main/docs/guide/zh/backup.md)。
 
 ### 启动和停止
 
@@ -463,7 +463,7 @@ v0.8.0 的界面只有英文，所以左栏是当时的英文名称，括号中�
 
 ### 更新后的首次启动
 
-- **旧版本保存的内容会转换一次**：任务、对话、白板、工作区和设置。有更改的文件会按原样保留在 `~/.wallfacer/before-migration-…` 中，但任务的工作副本除外。见[更新之后](https://github.com/changkun/wallfacer/blob/main/docs/guide/configuration.md#after-an-update)。
+- **旧版本保存的内容会转换一次**：任务、对话、白板、工作区和设置。有更改的文件会按原样保留在 `~/.wallfacer/before-migration-…` 中，但任务的工作副本除外。见[更新之后](https://github.com/changkun/wallfacer/blob/main/docs/guide/zh/configuration.md#after-an-update)。
 
 - **原来指定 harness（运行模型的程序）的设置，现在指定模型**。`pi` 和 `opencode` 会改为账号 `others`，安装了 OpenCode 时使用 OpenCode。以后写入 `.env` 的旧名称，会在下次启动时转换。
 
