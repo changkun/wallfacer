@@ -52,8 +52,8 @@ shortcuts of that. The navigation beside it is neither dimmed nor locked, since 
 
 - It leads to the page before the first of the open tasks. From one task to the next, as by "Blocked
   by" or the list Running, it stays the same, and Back of the browser goes through the tasks one by one.
-- What was before is read from the history of the tab, which a reload keeps. An address that was
-  opened by itself leads back to the board.
+- What was before is read from the history of the tab, which a reload keeps (`useCameFrom`, which other
+  pages use too). An address that was opened by itself leads back to the board.
 - Escape goes the same way (`usePageOver` in `ui/layers.ts`), unless a dialog or a menu is open, which
   it closes. In a field it leaves the field first. A message that was begun is kept in any case, see
   [Replying](#replying).

@@ -77,23 +77,33 @@ A pull request without a task opens on a page of its own, from its row on the Sh
 it, and one button posted everything. On a phone that was a round arrow without a word, and one press
 of it sent what agents had written in the name of the person. A finding also stood on the page twice.
 
+*Changed on 2026-12-29:* each problem was a card with a frame, the answers stood below the field, and the
+page led back to Shipping only. Now it has the form of the other pages of Shipping, and the way back
+leads to where the person came from, as that of an open task.
+
 The page has, from top to bottom:
 
 1. **What the agents say:** a button that starts them, then how far they are, then the number of problems and what
    the change does.
-2. **One card for each problem:** the sentence, its place, the line with two lines around it, what
-   goes wrong, and **Keep** or **Drop**. One that is decided is a row, which opens again.
+2. **The problems**, one after the other: the sentence, its place, the line with two lines around it, what
+   goes wrong, and **Keep** or **Drop**. They have no frame and are told apart by the room between them.
+   A press on the place shows it among the changes. One that is decided is a line, which opens again.
 3. **The comments of the person**, one line for each. A press shows its place, and one more removes it.
-4. **The description and the changes**, each closed. Comments are written on the lines of the changes, as in those of a task.
-5. **A text and the answers**, at the foot of a phone: **Approve**, **Send back** and **Comment**. A pull request of
-   one's own has only the last one, because GitHub takes nothing else. The line beside them says that they post to GitHub, with how
-   many comments, and how many problems are undecided.
+4. **The description and the changes**, each folded. Comments are written on the lines of the changes, as in those of a task.
+   More than 12 files are a list first, and what is folded is not drawn before it is opened.
+5. **A text and the answers** in one field: **Comment**, **Send back** and **Approve**. A pull request of
+   one's own has only the first one, because GitHub takes nothing else. The line below says that they post to GitHub, with how
+   many comments, and how many problems are undecided. On a phone the field is at the foot, the answers are
+   its second line, and what is undecided stands in the first one while nobody writes.
+
+What a person has begun and not posted is only in their browser. The row of the pull request on the Shipping page
+says "Unsent review" then.
 
 **Nothing becomes a part of the review without a press, and nothing is posted without a button that says what the
 author will read.** A problem that nobody has decided is not posted. After it the page is left, and what
 the agents found is removed.
 
-A kept problem is a comment like any other: the person can edit it. It stays in its card, so the page never has
+A kept problem is a comment like any other: the person can edit it. It stays among the problems, so the page never has
 it twice.
 
 | Considered | Why not |
@@ -105,8 +115,12 @@ it twice.
 
 ### After new commits
 
+The author can push while the person reads. What is being read stays as it is: the page has a button **New commits**,
+which loads them, and the line below the field says so too. The last commit comes from the answer that the Shipping page is
+drawn from, so GitHub is asked no more than there. A review that is posted before that is one of the commit that the person has seen.
+
 A comment knows its line by number and by text. When the line is another one now, the comment goes into the text of the
-review, with its place. The page says that there are new commits, and **Rerun** starts the agents once more. A problem is known
+review, with its place, and its row says "Outdated". The page says that there are new commits, and **Rerun** starts the agents once more. A problem is known
 by its file, its line and its title: one that they find again keeps its decision and moves with its line, and one that
 they find no more goes, except when the person has edited it.
 

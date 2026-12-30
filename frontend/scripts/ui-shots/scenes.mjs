@@ -7,8 +7,8 @@ import { issuesOf, noTracker } from './issues.mjs';
 import { addressDown, allIsWell, errorsInProduction } from './production.mjs';
 import { alone, inTwo, joining } from './organizations.mjs';
 import { EMPTY, WEB, inProjects, withEvents } from './projects.mjs';
-import { REVIEW, isRead, toReview, wasRead } from './review.mjs';
-import { allReleased, fourRepositories, mainFails, neverReleased, notSetUp, onItsWay, releaseFailed, releaseHeld, undecided, withoutGitHub } from './shipping.mjs';
+import { REVIEW, isFine, isLarge, isRead, toReview, wasPushed, wasRead } from './review.mjs';
+import { allReleased, fourRepositories, isPushed, mainFails, neverReleased, notSetUp, onItsWay, releaseFailed, releaseHeld, undecided, withoutGitHub } from './shipping.mjs';
 import { inNone, onServer, signedOut, withoutBoards } from './server.mjs';
 import { inTeam } from './team.mjs';
 
@@ -536,6 +536,20 @@ const isNarrow = (page) => page.viewportSize().width <= 900;
 const row = (name) => (page) => (isNarrow(page)
   ? page.locator('.entry-row').filter({ has: page.getByText(name, { exact: true }) }).last()
   : page.getByRole('treeitem', { name, exact: true }).first()).click();
+/** Writes a comment on a line of the changes, and presses OK. */
+const reviewLine = (line, text) => steps(press(`Comment on line ${line}`), async (page) => {
+  await page.getByRole('textbox', { name: `Comment on line ${line}` }).fill(text);
+  await press('OK')(page);
+});
+/** What was written about a pull request before its author pushed again. */
+const outdated = async (page) => {
+  await steps(press('Keep'), opened(/^Changes/))(page);
+  await fileOfDiff(page, 'internal/report/page.go');
+  await steps(reviewLine(30, 'Why text and no type of its own?'), reviewLine(22, 'Can this be a constant?'))(page);
+  await page.getByRole('textbox', { name: 'Review text' }).fill('Two questions, the rest reads well.');
+  await wasPushed(page);
+  await page.reload();
+};
 /** The page of a commit that wrote several specs. */
 const aCommit = steps((page) => page.locator('.changes .ship-row').nth(1).click(), (page) => page.locator('.diff-file').first().waitFor());
 const openFile = steps(row('docs'), row('usage.md'));
@@ -830,7 +844,12 @@ export const SCENES = {
   'review-new': { at: REVIEW, before: toReview },
   'review-at-work': { at: REVIEW, before: isRead },
   review: { at: REVIEW, before: wasRead },
-  'review-decided': { at: REVIEW, before: wasRead, open: steps(press('Keep'), press('Drop'), press(/^The choice has no effect/)) },
+  'review-decided': { at: REVIEW, before: wasRead, open: steps(press('Keep'), press('Drop'), opened(/^The choice has no effect/)) },
+  'review-passed': { at: REVIEW, before: isFine },
+  'review-large': { at: REVIEW, before: isLarge, open: opened(/^Changes/) },
+  'review-pushed': { at: REVIEW, before: steps(isPushed, wasRead) },
+  'review-outdated': { at: REVIEW, before: wasRead, open: outdated },
+  'review-unsent': { at: REVIEW, before: steps(onItsWay, wasRead), open: steps(press('Keep'), (page) => page.goto(new URL('/shipping', page.url()).href)) },
   'review-comment': { at: REVIEW, before: toReview, open: async (page) => { await opened(/^Changes/)(page); await fileOfDiff(page, 'internal/report/page.go'); await press('Comment on line 22')(page); } },
   production: { at: '/shipping', before: errorsInProduction, open: press(/^Details of TypeError: week/) },
   'production-older': { at: '/shipping?tab=errors', before: errorsInProduction, open: press('2 older') },

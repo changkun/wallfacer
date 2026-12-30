@@ -84,6 +84,9 @@ With a line of its own for the buttons (`stacked`) it has room for two more:
   no dark button. While an agent answers and nothing is written, Stop has its place. A form has
   its one button there (`SubmitButton.vue`), as a word: **Add**, **Start**, **Save**. It too is
   only grey letters until it can be pressed.
+- **A text that can be sent in several ways has a word for each** (`answers`), such as Approve and Send
+  back. They stand where the one button does, and at the foot of a phone they share a line of their own
+  below the text, also while nobody writes.
 - **It grows with the text**, and the buttons stay on the last line. A field narrower than 440px,
   and one at the foot of a phone, gives the text the whole width while somebody writes and puts
   the buttons below it. One with several lines from the beginning (`rows`) has them below on a

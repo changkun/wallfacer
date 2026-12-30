@@ -9,10 +9,10 @@ import { ago, plural } from '../lib/format';
 import { fileLink, SHIPPING, taskLink } from '../lib/links';
 import { pathIn } from '../lib/paths';
 import { useNow } from '../lib/useNow';
+import { useCameFrom } from '../shell/cameFrom';
 import { call } from '../stores/call';
 import { fileKey, parseDiff, type DiffFile } from '../task/open/diff';
 import DiffFileView from '../task/open/DiffFileView.vue';
-import { useOneThing } from '../ui/bar';
 import LoadState from '../ui/LoadState.vue';
 import MarkdownText from '../ui/MarkdownText.vue';
 import PageFrame from '../ui/PageFrame.vue';
@@ -22,12 +22,13 @@ import CommitTasks from './CommitTasks.vue';
 import RecordEntries from './RecordEntries.vue';
 import { useShippingStore } from './state';
 
-useOneThing(() => ({ label: 'Shipping', to: SHIPPING }));
 const route = useRoute();
 const router = useRouter();
+const { path } = route;
 const now = useNow();
 const folder = computed(() => String(route.query.folder ?? ''));
 const commit = computed(() => String(route.query.commit ?? ''));
+useCameFrom({ id: () => commit.value, isOne: (to) => to.path === path, below: () => SHIPPING });
 const change = useResource(
   (signal) => call('GET /shipping/commit', { query: { folder: folder.value, commit: commit.value }, signal }),
   { forgetOn: [folder, commit] },

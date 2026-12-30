@@ -74,11 +74,29 @@ const done = {
   ],
 };
 
-const reviews = (reading) => async (browserPage) => {
-  await browserPage.route(/\/api\/.*\/shipping\/review(\?|$)/, (route) => route.fulfill({ json: pull }));
+const reviews = (reading, over) => async (browserPage) => {
+  await browserPage.route(/\/api\/.*\/shipping\/review(\?|$)/, (route) => route.fulfill({ json: { ...pull, ...over } }));
   await browserPage.route(/\/api\/.*\/shipping\/review\/reading(\?|$)/, (route) => route.fulfill({ json: { reading } }));
 };
 export const REVIEW = '/shipping/review?folder=/tally&number=39';
 export const toReview = reviews(null);
 export const isRead = reviews({ ...done, state: 'checking', since: ago(3), summary: '', findings: [], refuted: 0 });
 export const wasRead = reviews(done);
+export const isFine = reviews({ ...done, findings: [], refuted: 3 });
+/** The author has pushed after the agents have read it: the line of the first problem is another one now. */
+export const wasPushed = reviews({ ...done, head: '7d20aa91'.repeat(5) }, { diff: diff.replace('\tTheme string\n', '\tTheme template.CSS\n') });
+
+const NAMES = ['clock', 'day', 'entry', 'export', 'hours', 'month', 'pause', 'project', 'report', 'round', 'start', 'stop', 'tag', 'total', 'week', 'zone'];
+const FOLDERS = ['internal/report', 'internal/store', 'internal/server', 'cmd/tally'];
+/** One name in forty files. */
+const renamed = Array.from({ length: 40 }, (_, i) => `${FOLDERS[i % 4]}/${NAMES[i % 16]}${i < 16 ? '' : `_${NAMES[(i * 5) % 16]}`}.go`).sort().map((path, i) => `diff --git a/${path} b/${path}
+--- a/${path}
++++ b/${path}
+@@ -${i + 8},4 +${i + 8},4 @@ package ${path.split('/').at(-2)}
+ // The time that it took.
+-func (e *Entry) Took() time.Duration {
++func (e *Entry) Duration() time.Duration {
+ 	return e.End.Sub(e.Start)
+ }
+`).join('');
+export const isLarge = reviews(null, { title: 'Call the time of an entry its duration', text: '', diff: renamed });

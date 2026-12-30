@@ -106,14 +106,14 @@ When others are merged first and the repository wants the newest commits in each
 
 A pull request that belongs to no task opens on a page of its own. **Agent review** asks two agents to read it: one looks for problems, and another one checks what it found. Only you see the result.
 
-The page begins with how many problems there are and what the pull request does. Each problem is a card with a few lines of the code:
+The page begins with how many problems there are and what the pull request does. Below that are the problems, each with a few lines of the code. A press on the place, such as `page.go:22`, shows it among the changes.
 
-- **Keep** makes it a comment of your review. Press it again to edit the comment.
+- **Keep** makes it a comment of your review. Open it again to edit the comment.
 - **Drop** leaves it out.
 
 What you do not decide is not posted. **Description** and **Changes** are below the problems. In the changes, press **+** beside the number of a line to write a comment of your own.
 
-At the foot you can write a text. Each of the three buttons posts your review to GitHub in your name, with the comments that you kept or wrote:
+At the end of the page, or at the foot of a phone, you can write a text. Each of the three buttons in the field posts your review to GitHub in your name, with the comments that you kept or wrote:
 
 | Button | What the author sees |
 |---|---|
@@ -124,7 +124,8 @@ At the foot you can write a text. Each of the three buttons posts your review to
 A comment on a line that GitHub does not show is named in the text instead.
 
 - The agents cannot change files or start programs, and they do not run the code of the pull request.
-- What you have written stays in your browser until you post it.
+- What you have written stays in your browser until you post it. The pull request has the note "Unsent review" on the Shipping page until then.
+- When the author pushes while you read, **New commits** loads what was pushed. Your comments stay. One on a line that has changed is marked "Outdated" and is posted with your text.
 - After new commits, **Rerun** has the agents look at the pull request as it is now. A problem that they find again keeps your decision. One that they no longer find goes, unless you have edited its comment.
 - GitHub lets nobody approve their own pull request, so yours has only **Comment**.
 

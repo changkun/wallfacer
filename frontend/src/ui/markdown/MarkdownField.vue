@@ -75,6 +75,8 @@ defineSlots<{
   under?: () => unknown;
   /** At the foot of a phone, what stands in place of the microphone while nobody writes. */
   rest?: () => unknown;
+  /** Several buttons that each send the text. At the foot of a phone they have a line of their own below it. */
+  answers?: () => unknown;
   part?: (props: { id: string }) => unknown;
 }>();
 
@@ -277,7 +279,9 @@ defineExpose({
       <slot v-if="resting && $slots.rest" name="rest" />
       <span v-else-if="dictation.listen && !onTop" class="md-field__speak"><SpeakButton ref="speaker" @text="say" /></span>
       <slot :resting="resting" />
+      <slot v-if="!atFoot" name="answers" />
     </div>
+    <div v-if="atFoot && $slots.answers" class="md-field__answers"><slot name="answers" /></div>
     <Teleport v-for="p in parts" :key="p.id" :to="hostOf(p.id)"><slot name="part" :id="p.id" /></Teleport>
     <Teleport to="body">
       <SuggestionList v-if="open" :id="listId" ref="suggestions" v-model:at="activeIndex" :items="items" :error="error" :style="place" @choose="menu.choose" />

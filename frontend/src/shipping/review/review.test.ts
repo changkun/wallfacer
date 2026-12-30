@@ -2,7 +2,8 @@ import { beforeEach, expect, test, vi } from 'vitest';
 import { fieldAtFoot, withFoot } from '../../../tests/foot';
 import type { PullReading, PullToReview } from '../../api/types.gen';
 import { useToastStore } from '../../ui/toast';
-import { alerts, control, field, fill, press, Refusal, serve, settle, show, stores, textIn, windowIs, wordsOf } from '../../../tests/page';
+import { alerts, control, field, fill, openWorkspace, press, Refusal, serve, settle, show, stores, textIn, textsIn, windowIs, wordsOf } from '../../../tests/page';
+import { aPage, aPull as aPullIn, aRepository } from '../../../tests/shipping';
 import ReviewPage from './ReviewPage.vue';
 
 const DIFF = [
@@ -34,10 +35,11 @@ const parts = (el: Element) => [...el.children].map(wordsOf).filter(Boolean).joi
 const said = () => parts(document.querySelector('[aria-label="Agent review"]')!);
 /** The comments that the person has written themselves. */
 const comments = () => [...document.querySelectorAll('[aria-label="Comments"] li > :first-child')].map(parts);
-const card = (title: string) => document.querySelector(`[aria-label="Problems"] [aria-label="${title}"]`)!;
-const cards = () => [...document.querySelectorAll('[aria-label="Problems"] > li')].map((c) => parts(c));
-const changes = () => document.querySelector<HTMLElement>('.pull__changes')!;
-const about = () => wordsOf(document.querySelector('.review__about')!);
+const problem = (title: string) => document.querySelector(`[aria-label="Problems"] [aria-label="${title}"]`)!;
+/** The line of each problem that is decided, and the name of each that is not. */
+const problems = () => [...document.querySelectorAll('[aria-label="Problems"] > li')].map((li) => textsIn(li.querySelector('summary, h3')!));
+const changes = () => control(/^Changes/).closest('details')!;
+const about = () => wordsOf(document.getElementById('review-about')!);
 const posted = () => server.sent('POST /shipping/review');
 const reading = (over?: Partial<PullReading>) => server.answers({ 'GET /shipping/review/reading': { reading: aReading(over) } });
 const ENDLESS = 'It never ends';
@@ -47,8 +49,8 @@ test('the changes are behind the review, and a person comments on a line and sen
   const { router } = await open();
   expect(document.querySelector('h1')!.textContent).toBe('Retry in the queue');
   expect(server.calls[0].query).toEqual({ folder: '/code/tally', number: '8' });
-  expect(changes().closest('details')!.open).toBe(false);
-  expect(wordsOf(changes().closest('details')!.querySelector('summary')!)).toMatch(/^Changes 2 files ?\+2−1$/);
+  expect(changes().open).toBe(false);
+  expect(wordsOf(control(/^Changes/))).toMatch(/^Changes 2 files ?\+2−1$/);
   expect(['Send back', 'Comment'].map((name) => (control(name) as HTMLButtonElement).disabled)).toEqual([true, true]);
 
   await press(/^Changes/);
@@ -69,13 +71,13 @@ test('the changes are behind the review, and a person comments on a line and sen
   expect(comments()).toEqual([]);
 });
 
-test('each problem is a card with its lines, and nothing of it is posted before the person keeps it', async () => {
+test('each problem has its place and its lines, and nothing of it is posted before the person keeps it', async () => {
   reading();
   await open();
   expect(said()).toBe('2 problems A job runs again after it failed.');
-  expect(wordsOf(card(ENDLESS))).toMatch(/^It never ends ?a\.go:8 ?7 ?func run\(\) \{ ?8 ?once\(\) ?8 ?retry\(\) ?9 ?\} ?Nothing counts the tries\. ?Keep ?Drop$/);
+  expect(wordsOf(problem(ENDLESS))).toMatch(/^It never ends ?a\.go:8 ?7 ?func run\(\) \{ ?8 ?once\(\) ?8 ?retry\(\) ?9 ?\} ?Nothing counts the tries\. ?Keep ?Drop$/);
   // GitHub does not show the line of the other one, so there is no code.
-  expect(wordsOf(card(CALLER))).toMatch(/^The caller expects one run ?c\.go:40 ?It counts them\. ?Keep ?Drop$/);
+  expect(wordsOf(problem(CALLER))).toMatch(/^The caller expects one run ?c\.go:40 ?It counts them\. ?Keep ?Drop$/);
   expect(about()).toBe('Posts to GitHub · 2 undecided');
   await press('Approve');
   expect(posted()).toEqual([{ folder: '/code/tally', number: 8, head: 'h1', verdict: 'approve', text: '', comments: [] }]);
@@ -84,9 +86,9 @@ test('each problem is a card with its lines, and nothing of it is posted before 
 test('a problem that is kept is posted on its line, or named in the text', async () => {
   reading();
   await open();
-  await press('Keep', card(ENDLESS));
-  await press('Keep', card(CALLER));
-  expect(cards()).toEqual([`${ENDLESS}Kept`, `${CALLER}Kept`]);
+  await press('Keep', problem(ENDLESS));
+  await press('Keep', problem(CALLER));
+  expect(problems()).toEqual([`${ENDLESS} Kept`, `${CALLER} Kept`]);
   expect(comments()).toEqual([]); // each has one place on the page
   expect(control('Send back').classList).toContain('sm'); // the next step
   await fill(field('Review text'), 'Two things.');
@@ -100,21 +102,21 @@ test('a problem that is kept is posted on its line, or named in the text', async
 test('a decision can be changed, and what is kept can be edited', async () => {
   reading();
   await open();
-  await press('Drop', card(ENDLESS));
-  await press('Drop', card(CALLER));
-  expect(cards()).toEqual([`${ENDLESS}Dropped`, `${CALLER}Dropped`]);
+  await press('Drop', problem(ENDLESS));
+  await press('Drop', problem(CALLER));
+  expect(problems()).toEqual([`${ENDLESS} Dropped`, `${CALLER} Dropped`]);
   expect(control('Approve').classList).toContain('sm');
   await again();
-  expect(cards()).toEqual([`${ENDLESS}Dropped`, `${CALLER}Dropped`]);
+  expect(problems()).toEqual([`${ENDLESS} Dropped`, `${CALLER} Dropped`]);
 
   await press(/^It never ends/);
-  await press('Keep', card(ENDLESS));
+  await press('Keep', problem(ENDLESS));
   await press(/^It never ends/);
-  expect(wordsOf(card(ENDLESS)).split(ENDLESS)).toHaveLength(2); // its title stands there once
-  await press('Edit comment', card(ENDLESS));
+  expect(wordsOf(problem(ENDLESS)).split(ENDLESS)).toHaveLength(2); // its title stands there once
+  await press('Edit comment', problem(ENDLESS));
   await fill(field('Comment on a.go:8'), 'Please count the tries.');
   await press('OK');
-  expect(wordsOf(card(ENDLESS))).toContain('Please count the tries.');
+  expect(wordsOf(problem(ENDLESS))).toContain('Please count the tries.');
   await press('Send back');
   expect(posted()).toMatchObject([{ text: '', comments: [{ line: 8, text: 'Please count the tries.' }] }]);
 });
@@ -129,6 +131,7 @@ test('agents read it on request, and the page follows them', async () => {
   expect(said()).toBe('An agent is reviewing the changes · 2m 30s');
 
   // What the person writes meanwhile stays.
+  await press(/^Changes/);
   await press('Comment on line 9');
   await fill(field('Comment on line 9'), 'Mine');
   await press('OK');
@@ -153,12 +156,13 @@ test('agents read it on request, and the page follows them', async () => {
 test('after new commits, agents can read it again, and what they find no more goes', async () => {
   reading();
   await open();
-  await press('Keep', card(ENDLESS));
-  await press('Keep', card(CALLER));
+  await press('Keep', problem(ENDLESS));
+  await press('Keep', problem(CALLER));
   await press(/^The caller expects/);
-  await press('Edit comment', card(CALLER));
+  await press('Edit comment', problem(CALLER));
   await fill(field('Comment on c.go:40'), 'Who calls it?');
   await press('OK');
+  await press(/^Changes/);
   await press('Comment on line 2');
   await fill(field('Comment on line 2'), 'Why three?');
   await press('OK');
@@ -168,19 +172,22 @@ test('after new commits, agents can read it again, and what they find no more go
   expect(said()).toContain('New commits since this review.');
   // The line is another one now, so what was said about it is posted with the text.
   expect((control(/^Why three/) as HTMLButtonElement).disabled).toBe(true);
+  await press(/^Changes/);
   expect(changes().textContent).not.toContain('Why three?');
   await press('Comment on line 2');
   await fill(field('Comment on line 2'), 'Why m?');
   await press('OK');
-  expect(comments()).toEqual(['Why three? b.go:2', 'Why m? b.go:2']);
+  expect(comments()).toEqual(['Why three? b.go:2 · Outdated', 'Why m? b.go:2']);
+  await press(/^Changes/);
+  expect(changes().open).toBe(false);
   await press(/^Why m/);
-  expect(changes().closest('details')!.open).toBe(true);
+  expect(changes().open).toBe(true);
   await press('Remove the comment on b.go, line 2', document.querySelector('[aria-label="Comments"] li:last-child')!);
 
   await press('Rerun agent review');
   expect(said()).toBe('No problems found It retries three times.');
   // What the person has changed is theirs.
-  expect(comments()).toEqual(['Who calls it? c.go:40', 'Why three? b.go:2']);
+  expect(comments()).toEqual(['Who calls it? c.go:40 · Outdated', 'Why three? b.go:2 · Outdated']);
   await press('Send back');
   expect(posted()).toMatchObject([{ head: 'h2', text: '`c.go:40`: Who calls it?\n\n`b.go:2`: Why three?', comments: [] }]);
 });
@@ -188,13 +195,13 @@ test('after new commits, agents can read it again, and what they find no more go
 test('a problem that agents find once more keeps its decision, on the line that it has now', async () => {
   reading();
   await open();
-  await press('Keep', card(ENDLESS));
-  await press('Drop', card(CALLER));
+  await press('Keep', problem(ENDLESS));
+  await press('Drop', problem(CALLER));
   // The line is the same, and its code another one.
   server.answers({ 'GET /shipping/review': aPull({ head: 'h2', diff: DIFF.replace('retry()', 'retry(3)') }) });
   reading({ head: 'h2', since: '2026-12-27T11:00:00Z' });
   await again();
-  expect(cards()).toEqual([`${ENDLESS}Kept`, `${CALLER}Dropped`]);
+  expect(problems()).toEqual([`${ENDLESS} Kept`, `${CALLER} Dropped`]);
   await press('Send back');
   expect(posted()).toMatchObject([{ head: 'h2', text: '', comments: [{ path: 'a.go', line: 8 }] }]);
 });
@@ -205,7 +212,7 @@ test('agents read newer commits than the page shows', async () => {
   server.answers({ 'GET /shipping/review': aPull({ head: 'h2', diff: DIFF.replace('retry()', 'retry(3)') }) });
   await press('Agent review');
   expect(said()).not.toContain('New commits since this review.');
-  expect(wordsOf(card('Three are not enough'))).toContain('retry(3)');
+  expect(wordsOf(problem('Three are not enough'))).toContain('retry(3)');
 });
 
 test.each([
@@ -243,12 +250,51 @@ test('one of the person, and one that cannot be loaded', async () => {
   expect(alerts()[0]).toContain('The pull request could not be loaded. This pull request is not open any more.');
 });
 
-test('a phone has the answers at its foot, each with its word, and a comment in their place while it is written', async () => {
+test('a problem is shown among the changes, also where many files are a list first', async () => {
+  const many = Array.from({ length: 40 }, (_, i) => DIFF.replaceAll('a.go', `a${i}.go`).replaceAll('b.go', `b${i}.go`)).join('');
+  server.answers({ 'GET /shipping/review': aPull({ diff: many }) });
+  reading({ findings: [{ path: 'a7.go', line: 8, title: ENDLESS, text: 'Nothing counts the tries.' }] });
+  await open();
+  await press(/^Changes/);
+  const lines = () => [...changes().querySelectorAll('article')].filter((file) => file.querySelector('.diff-lines')).map((file) => wordsOf(control(/\.go$/, file)));
+  expect(changes().querySelectorAll('article')).toHaveLength(80);
+  expect(lines()).toEqual([]);
+  await press('a7.go:8');
+  expect(lines()).toEqual(['a7.go']);
+  expect(wordsOf(changes().querySelector('.is-target')!)).toContain('retry()');
+});
+
+test('commits that are pushed while a person reads wait until they ask for them', async () => {
+  openWorkspace('one', ['/code/tally']);
+  const onHost = (head: string, read: number) => server.answers({ 'GET /shipping': aPage({
+    repositories: [aRepository({ known_at: new Date(Date.now() + read).toISOString() })],
+    others: [{ repository: 'tally', task: null, place: 0, pull: aPullIn({ head }) }],
+  }) });
+  // What GitHub said before the page was opened can be older than the pull request.
+  onHost('h0', -60_000);
+  await open();
+  expect(() => control('New commits')).toThrow();
+  onHost('h2', 60_000);
+  document.dispatchEvent(new Event('visibilitychange'));
+  await settle();
+  expect(about()).toBe('Posts to GitHub · new commits');
+  await press(/^Changes/);
+  expect(wordsOf(changes())).toContain('retry()');
+  server.answers({ 'GET /shipping/review': aPull({ head: 'h2', diff: DIFF.replace('retry()', 'retry(3)') }) });
+  await press('New commits');
+  expect(wordsOf(changes())).toContain('retry(3)');
+  expect(() => control('New commits')).toThrow();
+  expect(about()).toBe('Posts to GitHub');
+});
+
+test('a phone has the answers in the field at its foot, each with its word, and a comment in their place while it is written', async () => {
   windowIs(390);
+  reading();
   await show(withFoot(ReviewPage), { pinia, at: AT });
   expect(fieldAtFoot()).toBe(field('Review text'));
-  const answers = () => [...document.querySelectorAll('.at-foot--there .review button.btn')].map(wordsOf).filter((w) => w !== '');
-  expect(answers()).toEqual(['Approve', 'Send back', 'Comment']);
+  const inField = () => fieldAtFoot()!.closest('.md-field')!;
+  expect(['Comment', 'Send back', 'Approve'].map((name) => (control(name, inField()) as HTMLButtonElement).disabled)).toEqual([true, true, false]);
+  expect(wordsOf(inField())).toContain('2 undecided');
   expect(() => control(/^Post/)).toThrow();
   await press(/^Changes/);
   await press('a.go');

@@ -69,6 +69,14 @@ test('a pull request of somebody else opens for a review', async () => {
   for (const way of ['Fix a typo', 'Review']) expect(control(way).getAttribute('href')).toBe('/shipping/review?folder=/code/tally&number=8');
 });
 
+test('a review that was begun and not posted is said in the row of its pull request', async () => {
+  const theirs = (over = {}) => work('', { task: null, pull: aPull({ title: 'Fix a typo', ...over }) });
+  localStorage.setItem('wallfacer-pull-reviews', JSON.stringify({ '/code/tally\n8': { text: 'Nearly.', comments: [], dropped: [], at: Date.now() } }));
+  await open(aPage({ others: [theirs({ waits_for_me: true }), theirs({ number: 9, title: 'Newer tools' })], others_total: 2 }));
+  expect(rows('Waiting')).toEqual(['Fix a typo anna · Unsent review · Waiting for your review Review']);
+  expect(rows('Pending')).toEqual(['Newer tools anna · 5 checks passed']);
+});
+
 test('the page says how much is ready to release, in tasks, with the work and the releases below', async () => {
   await open(aPage());
   expect(groups()).toEqual(['1 task to release', 'Releases']);

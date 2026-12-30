@@ -8,6 +8,7 @@ import { plural } from '../../lib/format';
 import { useAction } from '../../ui/action';
 import AtFoot from '../../ui/AtFoot.vue';
 import MarkdownField from '../../ui/markdown/MarkdownField.vue';
+import UnderField from '../../ui/markdown/UnderField.vue';
 import type { DiffFile } from '../../task/open/diff';
 import { idOf, useReviewStore, type Pull, type PullPlace } from './draft';
 
@@ -17,6 +18,8 @@ const props = defineProps<{
   files: readonly DiffFile[];
   /** How many problems are neither kept nor dropped, or undefined where no agent has looked. */
   undecided?: number;
+  /** The author has pushed since the page got the pull request. */
+  pushed: boolean;
 }>();
 const emit = defineEmits<{ posted: [] }>();
 
@@ -27,17 +30,23 @@ const text = computed({ get: () => draft.value.text, set: (v) => reviews.write(i
 const comments = computed(() => draft.value.comments.filter((c) => c.text.trim()).length);
 const missing = computed(() => (text.value.trim() || comments.value ? '' : 'Write a review or a comment first.'));
 
-const about = computed(() => [`Posts to GitHub${comments.value ? ` with ${plural(comments.value, 'comment')}` : ''}`, props.undecided && `${props.undecided} undecided`].filter(Boolean).join(' · '));
+/** What the person should know before they answer, besides where it goes. */
+const open = computed(() => [props.undecided && `${props.undecided} undecided`, props.pushed && 'new commits']);
+const together = (...facts: unknown[]) => facts.flat().filter(Boolean).join(' · ');
+const counted = computed(() => (comments.value ? plural(comments.value, 'comment') : ''));
+const about = computed(() => together(`Posts to GitHub${counted.value && ` with ${counted.value}`}`, open.value));
+/** The same in the line of the field, while nobody writes at the foot of a phone. */
+const short = computed(() => together(counted.value, open.value) || 'Posts to GitHub');
 /** GitHub lets nobody judge their own pull request. */
 const answers = computed(() => {
   // While something is undecided, no answer is the next step.
   const next = props.undecided === 0 ? (props.pull.mine ? 'comment' : comments.value ? 'changes' : 'approve') : undefined;
   const all: { verdict: ReviewVerdict; label: string; does: string; problem: string }[] = [
-    { verdict: 'approve', label: 'Approve', does: 'Approves the pull request on GitHub', problem: '' },
-    { verdict: 'changes', label: 'Send back', does: 'Requests changes on GitHub', problem: missing.value },
     { verdict: 'comment', label: 'Comment', does: 'Comments on GitHub without a decision', problem: missing.value },
+    { verdict: 'changes', label: 'Send back', does: 'Requests changes on GitHub', problem: missing.value },
+    { verdict: 'approve', label: 'Approve', does: 'Approves the pull request on GitHub', problem: '' },
   ];
-  return all.filter((a) => !props.pull.mine || a.verdict === 'comment').map((a) => ({ ...a, look: a.verdict === next ? 'sm' : a.verdict === 'comment' ? 'quiet' : 'quiet lead' }));
+  return all.filter((a) => !props.pull.mine || a.verdict === 'comment').map((a) => ({ ...a, look: a.verdict === next ? 'sm' : 'quiet lead' }));
 });
 
 const posting = useAction((verdict: ReviewVerdict) => reviews.post(props.place, props.pull, props.files, verdict), { failed: 'The review was not posted.', done: 'Review posted on GitHub', inline: true });
@@ -47,39 +56,32 @@ async function post(verdict: ReviewVerdict) {
 </script>
 
 <template>
-  <AtFoot>
+  <AtFoot v-slot="{ there }" :about="about">
     <form class="review" aria-label="Your review" @submit.prevent>
-      <MarkdownField v-model="text" :rows="2" :sources="[fileSource]" label="Review text" placeholder="Write a review" />
-      <div class="review__answers">
-        <button
-          v-for="a in answers" :key="a.verdict" type="button" class="btn" :class="a.look" :disabled="!!a.problem || posting.busy()"
-          :title="a.problem || a.does" aria-describedby="review-about" @click="post(a.verdict)"
-        >{{ a.label }}</button>
-        <span id="review-about" class="review__about">{{ about }}</span>
-      </div>
+      <MarkdownField v-model="text" :rows="2" :sources="[fileSource]" label="Review text" placeholder="Write a review">
+        <template #rest><span class="review__short">{{ short }}</span></template>
+        <template #answers>
+          <button
+            v-for="a in answers" :key="a.verdict" type="button" class="btn" :class="a.look" :disabled="!!a.problem || posting.busy()"
+            :title="a.problem || a.does" aria-describedby="review-about" @click="post(a.verdict)"
+          >{{ a.label }}</button>
+        </template>
+      </MarkdownField>
+      <UnderField v-show="!there" id="review-about">{{ about }}</UnderField>
       <p v-if="posting.error.value" class="review__error" role="alert">{{ posting.error.value }}</p>
     </form>
   </AtFoot>
 </template>
 
 <style scoped>
-.review {
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
-}
-.review__answers {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 8px;
-}
-.review__about {
+.review__short {
+  padding-right: 8px;
   color: var(--ink-3);
   font-size: var(--fs-sm);
+  line-height: var(--in);
 }
 .review__error {
-  margin: 0;
+  margin: 4px 15px 0;
   font-size: var(--fs-sm);
   color: var(--err-ink);
 }

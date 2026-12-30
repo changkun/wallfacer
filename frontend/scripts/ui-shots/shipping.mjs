@@ -166,6 +166,13 @@ const ships = (said, rest) => async (browserPage) => {
 };
 const { proposals, ...asked } = REST;
 export const onItsWay = ships(page, { ...asked, proposals: { proposals: [] } });
+/** The author of #39 pushes while somebody looks at it. */
+export const isPushed = async (browserPage) => {
+  const [first, ...others] = page.others;
+  await browserPage.route('**/api/**/shipping', (route) => route.fulfill({ json: {
+    ...page, repositories: [{ ...repository, known_at: new Date(Date.now() + 60_000).toISOString() }], others: [{ ...first, pull: { ...first.pull, head: sha('c03f77d1') } }, ...others],
+  } }));
+};
 /** The hooks for after a release are in the repository, and nobody has allowed them. */
 export const releaseHeld = async (browserPage) => {
   await onItsWay(browserPage);

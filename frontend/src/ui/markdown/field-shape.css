@@ -93,6 +93,20 @@
   margin-left: 4px;
   border-radius: var(--corner);
 }
+/* They share the line, and are as high as what is above them. */
+.md-field__answers {
+  --h-button: var(--in);
+  --h-control-sm: var(--in);
+  display: flex;
+  flex: 0 0 100%;
+  gap: 6px;
+  order: 5;
+  margin-top: 2px;
+}
+.md-field__answers > :deep(.btn) {
+  flex: 1;
+  border-radius: var(--corner);
+}
 /* What speaks and what sends are always the last two. */
 .prompt-box__bar > .md-field__speak {
   display: flex;

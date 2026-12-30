@@ -10,6 +10,7 @@ import PullReviews from './PullReviews.vue';
 import ShippingRow from './ShippingRow.vue';
 import UpdateButton from './UpdateButton.vue';
 import { factOf, mergeable, moreOf, type Coming, type Repository } from './facts';
+import { idOf, useReviewStore } from './review/draft';
 
 const props = defineProps<{ work: Coming; repository: Repository; /** The workspace has several, so the row names its own. */ several: boolean }>();
 defineEmits<{ changed: [] }>();
@@ -18,7 +19,10 @@ const pull = computed(() => props.work.pull);
 const to = computed(() => (props.work.task ? taskLink(props.work.task.id) : pull.value ? reviewLink(props.repository.folder, pull.value.number) : undefined));
 /** Whose it is, where no task here has made it. */
 const author = computed(() => (props.work.task ? '' : pull.value?.author));
-const text = computed(() => [props.several && props.repository.name, author.value, fact.value.text].filter(Boolean).join(' · '));
+/** What the person has written on its page and not posted is only in this browser, and easily forgotten. */
+const reviews = useReviewStore();
+const unsent = computed(() => !props.work.task && !!pull.value && reviews.of(idOf({ folder: props.repository.folder, number: pull.value.number })).at > 0);
+const text = computed(() => [props.several && props.repository.name, author.value, unsent.value && 'Unsent review', fact.value.text].filter(Boolean).join(' · '));
 </script>
 
 <template>
