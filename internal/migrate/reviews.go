@@ -21,7 +21,6 @@ import (
 
 	"github.com/google/uuid"
 
-	"latere.ai/x/wallfacer/internal/adversarial"
 	"latere.ai/x/wallfacer/internal/agents"
 	"latere.ai/x/wallfacer/internal/flow"
 	"latere.ai/x/wallfacer/internal/logger"
@@ -60,9 +59,9 @@ func (m *migration) convertReviews() error {
 		tests = tests || was.Workflow == alone
 		how := ""
 		switch {
-		case was.Review && adversarial.Supported:
+		case was.Review:
 			how = "debate"
-		case was.Review || was.Autotest || was.Workflow == twice:
+		case was.Autotest || was.Workflow == twice:
 			how = "one"
 		}
 		if how != "" {

@@ -8,9 +8,3 @@
 // withdraws it. All of it is kept in memory, and what is left at the end is the vote of the
 // reviewer. What the agents are told is in prompts.go, and how their answers are read in form.go.
 package adversarial
-
-import "runtime"
-
-// Supported is whether debates run on this system. The engine syncs the folders that it writes,
-// which Windows refuses.
-const Supported = runtime.GOOS != "windows"

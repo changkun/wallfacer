@@ -3325,8 +3325,6 @@ export interface ServerSettings {
   models: AccountModels[];
   /** of an agent for which nobody has chosen one, or its account */
   model: string;
-  /** whether agents can debate the work here; not on Windows */
-  debate_supported: boolean;
   terminal_enabled: boolean;
   agent_session_window_days: number;
   /** whether something is chosen that writes down what is said */

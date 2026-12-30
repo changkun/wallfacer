@@ -11,7 +11,6 @@ import (
 	"maps"
 	"os"
 	"path/filepath"
-	"runtime"
 	"strings"
 
 	"github.com/google/uuid"
@@ -197,9 +196,6 @@ func (x *taskRun) asLead() parts.Lead {
 	}
 	for _, m := range reviewsOfParts {
 		lead.Methods = append(lead.Methods, string(m.method))
-		if !m.here() {
-			lead.NotHere = append(lead.NotHere, string(m.method))
-		}
 	}
 	return lead
 }
@@ -217,15 +213,11 @@ type reviewOfPart struct {
 	is     string
 }
 
-func (r reviewOfPart) here() bool { return r.method != hooks.Debate || runtime.GOOS != "windows" }
-
-// sayReviews says which methods this computer can do.
+// sayReviews says which methods there are.
 func sayReviews() string {
 	var said []string
 	for _, m := range reviewsOfParts {
-		if m.here() {
-			said = append(said, fmt.Sprintf("%q for %s", m.method, m.is))
-		}
+		said = append(said, fmt.Sprintf("%q for %s", m.method, m.is))
 	}
 	return sentence.List(said, "or")
 }

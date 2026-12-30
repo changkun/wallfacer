@@ -9,7 +9,6 @@ import (
 	"strings"
 	"testing"
 
-	"latere.ai/x/wallfacer/internal/adversarial"
 	"latere.ai/x/wallfacer/internal/hookfile"
 	"latere.ai/x/wallfacer/internal/hooks"
 	"latere.ai/x/wallfacer/internal/runner"
@@ -145,9 +144,6 @@ func TestEdge_AReviewWhoseTargetIsGone(t *testing.T) {
 	} {
 		t.Run(string(method), func(t *testing.T) {
 			t.Parallel()
-			if method == hooks.Debate && !adversarial.Supported {
-				t.Skip("the engine does not run on this system")
-			}
 			repo := runner.NewRepo(t)
 			git(t, repo, "switch", "-q", "-c", "feature")
 			commit(t, repo, hookfile.Name, "hooks: {landing: [{review: "+string(method)+", reviewers: "+set.reviewers+"}]}")

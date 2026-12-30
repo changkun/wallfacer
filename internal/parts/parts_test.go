@@ -30,7 +30,7 @@ func lead(present ...parts.Present) parts.Lead {
 	return parts.Lead{
 		Parts:   present,
 		Agents:  []parts.Agent{{Name: "implement"}, {Name: "writer"}, {Name: "critic", Reads: true}},
-		Methods: []string{"one", "consensus", "debate"}, NotHere: []string{"debate"},
+		Methods: []string{"one", "consensus", "debate"},
 	}
 }
 
@@ -208,10 +208,8 @@ var refusals = map[string]struct {
 		`"a" is done and cannot be cancelled.`},
 	"changes and cancels one": {`{"parts": [{` + changes("a") + `}], "cancel": ["a"]}`, lead(part(parts.Queued, "a")), `"a" is in "parts" and in "cancel".`},
 
-	"another size":   {plan(`"name": "a", "do": "A", "reads": true, "size": "large"`), lead(), `The "size" of "a" can only be "small", or "" for the model of the task.`},
-	"another review": {plan(changes("a")+`, "review": "two"`, changes("b")), lead(), `The "review" of "a" can be "one", "consensus" or "debate".`},
-	"a review that is not here": {plan(changes("a")+`, "review": "debate"`, changes("b")), lead(),
-		`"debate" does not work on Windows.`},
+	"another size":        {plan(`"name": "a", "do": "A", "reads": true, "size": "large"`), lead(), `The "size" of "a" can only be "small", or "" for the model of the task.`},
+	"another review":      {plan(changes("a")+`, "review": "two"`, changes("b")), lead(), `The "review" of "a" can be "one", "consensus" or "debate".`},
 	"a review of nothing": {plan(`"name": "a", "do": "A", "reads": true, "review": "one"`), lead(), `"a" changes nothing, so it has no "review".`},
 	"an unknown agent":    {plan(changes("a")+`, "agent": "painter"`, changes("b")), lead(), `"a" has the agent "painter". There are: "implement", "writer", "critic".`},
 	"an agent that only reads": {plan(changes("a")+`, "agent": "critic"`, changes("b")), lead(),

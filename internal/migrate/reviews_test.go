@@ -6,7 +6,6 @@ package migrate_test
 import (
 	"path/filepath"
 	"reflect"
-	"runtime"
 	"slices"
 	"strings"
 	"testing"
@@ -18,11 +17,8 @@ import (
 	"latere.ai/x/wallfacer/internal/store"
 )
 
-// debate is what the reviews of before are now. They were none on Windows.
+// debate is what the reviews of before are now.
 func debate(like hooks.Hook) hooks.Hook {
-	if runtime.GOOS == "windows" {
-		return hooks.Hook{Review: hooks.OneReviewer}
-	}
 	like.Review = hooks.Debate
 	return like
 }

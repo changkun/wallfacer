@@ -1,8 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { defineComponent, h } from 'vue';
-import type { ServerConfig, Task } from '../api/types';
+import type { Task } from '../api/types';
 import type { HookRun } from '../api/types.gen';
-import { useConfigStore } from '../stores/config';
 import { useTaskStore } from '../stores/tasks';
 import { useDialogStore } from '../ui/dialog';
 import { useToastStore } from '../ui/toast';
@@ -154,9 +153,6 @@ describe('doing it', () => {
     openWorkspace('one', ['/repo'], { workspace: { ...workspace, hooks_of: { '/repo': { landing: [{ review: 'debate' }] } } } });
     await run(task, 'review');
     expect(server.sent('POST /tasks/a/hooks')).toEqual([{ review: 'one' }, { review: 'consensus' }, { review: 'debate' }, { review: 'debate' }]);
-    useConfigStore().server = { debate_supported: false } as ServerConfig;
-    openWorkspace('one', ['/repo'], { workspace });
-    expect(others()).toEqual(['Consensus']);
   });
 
   it('leads to the hooks that a task waits for', async () => {

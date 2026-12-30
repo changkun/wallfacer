@@ -1,6 +1,5 @@
 // How work is reviewed before it is merged, as a person sets it for a workspace.
 import { beforeEach, expect, it } from 'vitest';
-import type { ServerConfig } from '../api/types';
 import type { HookFile, Hooks } from '../api/types.gen';
 import { useConfigStore } from '../stores/config';
 import { useWorkspacesStore } from '../stores/workspaces';
@@ -13,12 +12,12 @@ let pinia: ReturnType<typeof stores>;
 beforeEach(() => { pinia = stores(); });
 
 const PUT = 'PUT /api/workspaces/two';
-async function settings(hooks: Hooks = {}, { folders = ['/srv/api'], hooks_of = {}, files = [], server = {}, refuses }: {
-  folders?: string[]; hooks_of?: Record<string, Hooks>; files?: HookFile[]; server?: Partial<ServerConfig>; refuses?: Refusal;
+async function settings(hooks: Hooks = {}, { folders = ['/srv/api'], hooks_of = {}, files = [], refuses }: {
+  folders?: string[]; hooks_of?: Record<string, Hooks>; files?: HookFile[]; refuses?: Refusal;
 } = {}) {
   const two = { ...aWorkspace('two', folders).workspace, hooks, hooks_of };
   openWorkspace('two', folders, { workspace: two });
-  useConfigStore().server = { ...allReady(), ...server };
+  useConfigStore().server = allReady();
   useWorkspacesStore().workspaces = [two];
   let now = two;
   const sent = serve({
@@ -98,11 +97,9 @@ it('has how long a debate goes on', async () => {
   expect(last()).toEqual({ hooks: { landing: [{ review: 'debate' }] } });
 });
 
-it('offers no debate where there can be none, and says why a change was not saved', async () => {
-  await settings({}, { server: { debate_supported: false }, refuses: new Refusal(500, 'The disk is full.') });
+it('says why a change was not saved', async () => {
+  await settings({}, { refuses: new Refusal(500, 'The disk is full.') });
   await press('Review', row());
-  expect(textsIn(control(/^Debate/))).toBe('Debate Not available on Windows');
-  expect(control(/^Debate/).getAttribute('aria-disabled')).toBe('true');
   await press(/^One/);
   expect(alerts()).toEqual(['The review was not saved. The disk is full.']);
   expect(method()).toBe('Off');

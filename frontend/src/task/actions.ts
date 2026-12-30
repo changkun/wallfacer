@@ -18,7 +18,6 @@ import { excuse, orAnyway, type Excused } from '../rules/anyway';
 import { useRoutineActions } from '../routines/schedule';
 import { useRulesStore } from '../rules/rules';
 import { allows, LANDS } from '../rules/words';
-import { useConfigStore } from '../stores/config';
 import { call, type BodyOf } from '../stores/call';
 import { useOpenWorkspaceStore } from '../stores/openWorkspace';
 import { useTaskStore } from '../stores/tasks';
@@ -164,7 +163,6 @@ export function useTaskActions() {
   const board = useBoardStore();
   const ui = useUiStore();
   const workspace = useOpenWorkspaceStore();
-  const config = useConfigStore();
   const waitsFor = useDependencies();
   const rules = useRulesStore();
   const way = useWay();
@@ -317,7 +315,7 @@ export function useTaskActions() {
   const reviewOf = (task: Pick<Task, 'worktree_paths'>) => usualReview(workspace.state?.workspace, Object.keys(task.worktree_paths ?? {}));
   /** The other ways to have a task reviewed than the one that is set. */
   const otherReviews = (task: Pick<Task, 'worktree_paths'>): MenuItem<ReviewMethod>[] => REVIEWS
-    .filter(({ method }) => method !== reviewOf(task) && (method !== 'debate' || config.server?.debate_supported !== false))
+    .filter(({ method }) => method !== reviewOf(task))
     .map(({ method, label, title }) => ({ id: method, label, title }));
   const busy = (task: Pick<Task, 'id'>) => away.busy(task.id) || here.busy(task.id) || routines.busy(task);
 

@@ -180,8 +180,6 @@ func (c *check) reviewed(p *Part, e entry) {
 		p.Review = first(c.lead.Methods)
 	case asked && !slices.Contains(c.lead.Methods, p.Review):
 		c.say(`The "review" of %s can be %s.`, quoted(p.Name), sentence.List(allQuoted(c.lead.Methods), "or"))
-	case asked && slices.Contains(c.lead.NotHere, p.Review):
-		c.say("%s does not work on Windows.", quoted(p.Review))
 	}
 }
 

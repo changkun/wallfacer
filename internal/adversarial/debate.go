@@ -17,17 +17,11 @@ import (
 
 const usualRounds = 1
 
-const (
-	noWindows = "Debate is not available on Windows."
-	noForm    = "A reviewer did not answer in the expected form."
-)
+const noForm = "A reviewer did not answer in the expected form."
 
 // Debate has reviewers name faults, one reviewer after the other, and the agent that did the work
 // answer them, in as many rounds as the hook sets. The work passes when no fault stands.
 func Debate(ctx context.Context, set hooks.Hook, work review.Work, by review.Agents) (review.Verdict, error) {
-	if !Supported {
-		return review.Verdict{}, errors.New(noWindows)
-	}
 	var v review.Verdict
 	for seat := range by.Seats() {
 		e := &exchange{by: by, work: work, seat: seat}

@@ -95,8 +95,6 @@ type Lead struct {
 	Agents []Agent
 	// Methods are the methods of review, with the usual one first.
 	Methods []string
-	// NotHere are those of them that this computer cannot do, because it runs Windows.
-	NotHere []string
 }
 
 // Take reads a plan. Either all of it holds or nothing: then mistakes has a sentence for each

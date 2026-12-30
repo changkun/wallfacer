@@ -6,7 +6,6 @@ package handler
 import (
 	"net/http"
 
-	"latere.ai/x/wallfacer/internal/adversarial"
 	"latere.ai/x/wallfacer/internal/envconfig"
 	"latere.ai/x/wallfacer/internal/newer"
 	"latere.ai/x/wallfacer/internal/reply"
@@ -23,7 +22,6 @@ type configResponse struct {
 	Models []accountModels `json:"models"`
 	Model  string          `json:"model"` // of an agent for which nobody has chosen one, or its account
 
-	DebateSupported        bool `json:"debate_supported"` // whether agents can debate the work here; not on Windows
 	TerminalEnabled        bool `json:"terminal_enabled"`
 	AgentSessionWindowDays int  `json:"agent_session_window_days"`
 	Speech                 bool `json:"speech"` // whether something is chosen that writes down what is said
@@ -41,7 +39,6 @@ func (h *Handler) serverSettings() configResponse {
 		Version:                h.version,
 		Newer:                  h.host.Newer(),
 		PromptsDir:             h.runner.Prompts().PromptsDir(),
-		DebateSupported:        adversarial.Supported,
 		TerminalEnabled:        true,
 		AgentSessionWindowDays: 30,
 		Speech:                 h.speechChosen(),

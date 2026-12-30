@@ -6,7 +6,6 @@ import type { Hook, ReviewMethod } from '../api/types.gen';
 import { count } from '../lib/format';
 import ModelField from '../models/ModelField.vue';
 import NumberSetting from '../settings/NumberSetting.vue';
-import { useConfigStore } from '../stores/config';
 import { useAction } from '../ui/action';
 import AppIcon from '../ui/AppIcon.vue';
 import AppSelect from '../ui/AppSelect.vue';
@@ -15,13 +14,9 @@ import { tidied } from './hooks';
 import { LEAST, MOST, REVIEWS, reviewersOf, withReviewers } from './review';
 
 const props = defineProps<{ /** Undefined while nobody reviews the work. */ hook?: Hook; save: (hook?: Hook) => Promise<unknown> }>();
-const config = useConfigStore();
 
 const OFF = 'off';
-const methods = computed(() => [{ value: OFF, label: 'Off' }, ...REVIEWS.map(({ method, label, title }) => {
-  const missing = method === 'debate' && config.server?.debate_supported === false;
-  return { value: method, label, title, hint: missing ? 'Not available on Windows' : undefined, disabled: missing };
-})]);
+const METHODS = [{ value: OFF, label: 'Off' }, ...REVIEWS.map(({ method, label, title }) => ({ value: method, label, title }))];
 
 /** How often a debate goes back and forth when nobody has set it, which the field shows. */
 const USUAL_ROUNDS = count(1);
@@ -45,7 +40,7 @@ async function remove(at: number) {
   <div class="row review-row" role="group" aria-label="Review">
     <span class="row-title review-row__name">Review</span>
     <button v-if="hook" type="button" class="btn quiet" :aria-expanded="open" @click="open = !open">Options</button>
-    <AppSelect small :model-value="hook?.review ?? OFF" :options="methods" aria-label="Review" @update:model-value="choose" />
+    <AppSelect small :model-value="hook?.review ?? OFF" :options="METHODS" aria-label="Review" @update:model-value="choose" />
     <p v-if="saving.error.value" class="review-row__error" role="alert">{{ saving.error.value }}</p>
     <div v-if="hook && open" class="review-row__options">
       <div class="review-row__option">

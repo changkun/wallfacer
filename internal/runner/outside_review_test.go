@@ -11,7 +11,6 @@ import (
 	"strings"
 	"testing"
 
-	"latere.ai/x/wallfacer/internal/adversarial"
 	"latere.ai/x/wallfacer/internal/attachment"
 	"latere.ai/x/wallfacer/internal/evidence"
 	"latere.ai/x/wallfacer/internal/harness"
@@ -462,9 +461,6 @@ func TestLandingReview_InTheWordsOfThePerson(t *testing.T) {
 // of its session, in which it changes nothing. However much a reviewer uses, the debate goes on.
 func TestLandingReview_ADebate(t *testing.T) {
 	t.Parallel()
-	if !adversarial.Supported {
-		t.Skip("the engine does not run on this system")
-	}
 	fault := says("FAULT: the name is cut at a comma\nWHERE: work.txt:1\nSHOWN: a, b becomes a")
 	fault.Stdout = strings.Replace(fault.Stdout, `"input_tokens":7`, `"input_tokens":9000000`, 1)
 	repo := runner.NewRepo(t)
