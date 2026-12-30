@@ -227,7 +227,7 @@ func TestEdge_AnAgentAlwaysEnds(t *testing.T) {
 	} {
 		for _, id := range []harness.ID{harness.Claude, harness.Codex} {
 			t.Run(name+"/"+string(id), func(t *testing.T) {
-				ctx, cancel := context.WithTimeout(t.Context(), 15*time.Second)
+				ctx, cancel := context.WithTimeout(t.Context(), time.Minute)
 				defer cancel()
 				h, err := b.Launch(ctx, agentSpec(t, id, "answer\n", env...))
 				if err != nil {
@@ -283,7 +283,7 @@ func TestEdge_BudgetOfOne(t *testing.T) {
 	if infos, _ := b.List(ctx); len(infos) != 0 {
 		t.Errorf("List after the end = %+v, want none", infos)
 	}
-	last, stop := context.WithTimeout(ctx, 10*time.Second)
+	last, stop := context.WithTimeout(ctx, time.Minute)
 	defer stop()
 	next, err := b.Launch(last, agentSpec(t, harness.Claude, "answer"))
 	if err != nil {

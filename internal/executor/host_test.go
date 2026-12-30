@@ -21,6 +21,10 @@ import (
 	"latere.ai/x/wallfacer/internal/pkg/jsonopt"
 )
 
+// patience is how long a test waits for a program that it has just built. A computer with much to
+// do has taken more than ten seconds to start one.
+const patience = time.Minute
+
 // buildFakeAgent compiles testdata/fakeagent into a temp binary named `name`
 // and returns the absolute path. The binary echoes parsed flags and env vars
 // as NDJSON so tests can assert wiring without spawning a real agent.
@@ -65,7 +69,7 @@ func TestAProgramThatIsNotOnThisComputer(t *testing.T) {
 // init record the fakeagent emits. Useful for asserting argv / env wiring.
 func launchAndDrain(t *testing.T, b *HostBackend, spec Spec) map[string]any {
 	t.Helper()
-	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
+	ctx, cancel := context.WithTimeout(context.Background(), patience)
 	defer cancel()
 
 	h, err := b.Launch(ctx, spec)

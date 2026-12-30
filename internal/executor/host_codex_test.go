@@ -13,7 +13,6 @@ import (
 	"strings"
 	"sync"
 	"testing"
-	"time"
 
 	"latere.ai/x/wallfacer/internal/harness"
 	"latere.ai/x/wallfacer/internal/pkg/jsonopt"
@@ -23,7 +22,7 @@ import (
 // returns (all NDJSON records, final synthesized Claude record).
 func launchCodexAndDrain(t *testing.T, b *HostBackend, spec Spec) ([]map[string]any, map[string]any) {
 	t.Helper()
-	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
+	ctx, cancel := context.WithTimeout(context.Background(), patience)
 	defer cancel()
 
 	h, err := b.Launch(ctx, spec)
