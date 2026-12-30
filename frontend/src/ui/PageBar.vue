@@ -47,7 +47,7 @@ const run = (id: string) => menu.value.find((c) => c.id === id)?.run();
 </script>
 
 <template>
-  <header ref="bar" class="topbar cover" :class="{ 'cover--head': !back?.over, 'topbar--tight': barIsTight, 'topbar--card': barIsOnCard }" :style="{ '--side': `${sideEnd}px`, '--aside': `${asideWidth}px` }">
+  <header ref="bar" class="topbar cover cover--head" :class="{ 'topbar--tight': barIsTight, 'topbar--card': barIsOnCard }" :style="{ '--side': `${sideEnd}px`, '--aside': `${asideWidth}px` }">
     <slot name="before" />
     <WayBackLink v-if="back && !afterName" :to="back" />
     <slot v-if="!back?.over || afterName" name="name">

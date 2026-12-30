@@ -20,8 +20,9 @@
   height: 10px;
   background: linear-gradient(var(--cover, var(--bg)), transparent);
 }
-/* A web page and a drawing have a ground of their own, which begins at the bar. */
-.topbar:has(~ * .own-ground)::after {
+/* A web page and a drawing have a ground of their own, which begins at the bar. A second bar
+   right below the first one has the letters run out itself. */
+.topbar:has(~ * :is(.own-ground, .cover--below))::after {
   content: none;
 }
 .cover--foot::before {

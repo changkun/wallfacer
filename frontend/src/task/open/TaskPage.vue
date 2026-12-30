@@ -184,7 +184,7 @@ const age = computed(() => {
           <TaskFacts :task="task" :working="timeline.working" />
         </div>
       </header>
-      <div class="open-task__bar cover cover--head">
+      <div class="open-task__bar cover cover--head cover--below">
         <div ref="strip" v-marker class="tabs open-task__tabs" role="tablist" @keydown.right.prevent="step(1)" @keydown.left.prevent="step(-1)">
           <button
             v-for="t in tabs" :id="`open-task-${t.id}`" :key="t.id" type="button" class="tab" :class="{ on: t.id === current }" role="tab"
