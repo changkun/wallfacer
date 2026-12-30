@@ -152,7 +152,7 @@ it('has its pages in groups at the side, each with an address of its own', async
   expect([current(), document.querySelector('h1')!.textContent]).toEqual(['This computer', 'This computer']);
 });
 
-it('has the agents and the workflows as one of its pages while a workspace is open, and each opens at its top', async () => {
+it('has the agents and the workflows as one of its pages while a workspace is open. Each opens at its top, and the list is where it was after it', async () => {
   const flow = { slug: 'implement', name: 'Implement', builtin: true, steps: [{ agent_slug: 'impl', agent_name: 'Implementation' }] };
   const { router } = await open('/settings?tab=models', { 'GET /api/agents': [], 'GET /api/flows': [flow], 'GET /api/definitions/problems': [], 'GET /tasks': [] });
   expect(pagesOf('Preferences')!.slice(0, 4)).toEqual(['Execution', 'Models', 'Agents', 'Instructions']);
@@ -169,8 +169,13 @@ it('has the agents and the workflows as one of its pages while a workspace is op
   expect(router.currentRoute.value.fullPath).toBe('/settings?tab=agents&workflow=implement');
   expect(reader.scrollTop).toBe(0);
   expect(document.querySelector('nav[aria-label="Settings"] [aria-current="page"]')!.textContent).toBe('Agents');
+  expect(wayBack.value).toMatchObject({ label: 'Agents', over: true });
+  await router.push(wayBack.value!.to);
+  await settle();
+  expect([headings(), reader.scrollTop]).toEqual([['Agents'], 300]);
+  await press('Implement');
   await press('Models', document.querySelector('nav[aria-label="Settings"]')!);
-  expect(headings()).toEqual(['Models']);
+  expect([headings(), reader.scrollTop], 'another page begins at its top').toEqual([['Models'], 0]);
 
   openWorkspace('');
   await settle();

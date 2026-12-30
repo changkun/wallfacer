@@ -70,9 +70,15 @@ const open = computed(() => {
 const atAgents = computed(() => open.value?.id === 'agents');
 const about = computed(() => (open.value && isOfWorkspace(open.value.id) ? { workspace: workspace.value } : PARTS[tab.value] ? { part: tab.value } : {}));
 
-// The list goes to the top when it opens another page. An agent is on the same one as the others.
+// The list goes to the top when it opens another page. An agent is on the same one as the others:
+// it begins at its top too, and the others are where they were when one comes back.
 const list = ref<{ reader: HTMLElement | null } | null>(null);
-watch(() => Object.values(agentsIn(route.query)).join(' '), () => list.value?.reader?.scrollTo?.({ top: 0 }), { flush: 'post' });
+let others = 0;
+const definition = () => Object.values(agentsIn(route.query)).join(' ');
+watch([definition, atAgents], (_, [was, wasThere]) => { if (!was) others = (wasThere && list.value?.reader?.scrollTop) || 0; });
+watch([definition, atAgents], ([now, there], [was]) => {
+  if (now !== was) list.value?.reader?.scrollTo?.({ top: !now && there ? others : 0 });
+}, { flush: 'post' });
 
 // A link can name a control of the page, on which it is then.
 watch([() => route.hash, () => open.value?.id], async ([hash]) => {
