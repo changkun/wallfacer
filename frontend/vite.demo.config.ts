@@ -1,7 +1,7 @@
 // Builds the demo of the website: the console with a stand-in for its server, see demo/README.md.
 import vue from '@vitejs/plugin-vue';
 import { readdir, readFile } from 'node:fs/promises';
-import { dirname, join } from 'node:path';
+import { dirname, extname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { defineConfig, type Plugin } from 'vite';
 import { hoverForPointers } from './scripts/hover.ts';
@@ -58,13 +58,20 @@ async function inlined(script: string, beside: (name: string) => Promise<Buffer>
   const name = /await \(await fetch\('([^']+\.json)'\)\)\.json\(\)/.exec(script);
   return name ? script.replace(name[0], String(await beside(name[1])).trim()) : script;
 }
+const PAGES = at('scripts/ui-shots/seed/pages/');
 const madePages: Plugin = {
   name: 'made-pages',
+  configureServer(server) {
+    server.middlewares.use('/page/tally/', (request, response, next) => {
+      const path = join(PAGES, decodeURIComponent(new URL(request.url ?? '/', 'http://demo').pathname));
+      const type = { '.html': 'text/html; charset=utf-8', '.css': 'text/css', '.svg': 'image/svg+xml', '.mjs': 'text/javascript' }[extname(path)];
+      alone(path).then((body) => { if (type) response.setHeader('Content-Type', type); response.end(body); }, next);
+    });
+  },
   async generateBundle() {
-    const from = at('scripts/ui-shots/seed/pages/');
-    for (const file of await readdir(from, { recursive: true, withFileTypes: true })) {
+    for (const file of await readdir(PAGES, { recursive: true, withFileTypes: true })) {
       const path = `${file.parentPath}/${file.name}`.replace(/\/+/g, '/');
-      if (file.isFile()) this.emitFile({ type: 'asset', fileName: `page/tally/${path.slice(from.length)}`, source: await alone(path) });
+      if (file.isFile()) this.emitFile({ type: 'asset', fileName: `page/tally/${path.slice(PAGES.length)}`, source: await alone(path) });
     }
   },
 };
