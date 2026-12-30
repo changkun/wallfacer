@@ -18,3 +18,10 @@ func TestList(t *testing.T) {
 		}
 	}
 }
+
+func TestAll(t *testing.T) {
+	t.Parallel()
+	if got := All("One.", "", "Two."); got != "One. Two." {
+		t.Errorf("got %q", got)
+	}
+}
