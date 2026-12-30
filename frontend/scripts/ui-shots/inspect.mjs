@@ -180,6 +180,9 @@ export function inspect({ foreign }) {
     const at = (side, x) => edges.some((r) => Math.abs(r[side] - x) <= 1);
     // One that stands right at one side can end at the other where some word happens to end.
     if (at('left', words.left) || at('right', words.right)) continue;
+    // One in the middle stands on no edge, though some mark can happen to begin where it does.
+    const middle = (r) => (r.left + r.right) / 2;
+    if (Math.abs(middle(box) - middle(around.getBoundingClientRect())) <= 1) continue;
     // What opens a group stands as the heads of the other groups do.
     if (button.matches('[aria-expanded]') && all.some((e) => e.matches('header svg') && shown(e) && Math.abs(e.getBoundingClientRect().left - words.left) <= 1)) continue;
     // One of several beside each other stands on no edge but at the end of their line.
