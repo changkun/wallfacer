@@ -2,6 +2,7 @@
 // branch, one after the other. The server stores with each task where it stands.
 import type { LandingIn, LandingStop, Task } from '../api/types.gen';
 import { isReviewing } from '../hooks/review';
+import { t } from '../i18n';
 import { nth } from '../lib/format';
 import { LANDING_STEP, type Tone } from '../lib/labels';
 
@@ -13,8 +14,8 @@ export const heldFolders = (task: Landing): string[] => placesOf(task).filter(([
 
 /** What is done with the work of a task now, or its place in the line of a folder. */
 function goesOn(task: Landing, place = 0): string {
-  if (isReviewing(task)) return 'Reviewing';
-  return task.landing?.step ? LANDING_STEP[task.landing.step] : place ? nth(place) : 'Queued';
+  if (isReviewing(task)) return t('Reviewing');
+  return task.landing?.step ? LANDING_STEP[task.landing.step] : place ? nth(place) : t('Queued');
 }
 
 /**
@@ -24,12 +25,11 @@ function goesOn(task: Landing, place = 0): string {
  */
 export function standing(task: Landing): { text: string; tone: Tone } {
   const [held] = heldFolders(task);
-  const branch = (folder: string, word: string) => (task.targets?.[folder] ? ` ${word} ${task.targets[folder]}` : '');
-  if (held) return { text: `Merging${branch(held, 'into')} paused`, tone: 'warn' };
+  if (held) return { text: task.targets?.[held] ? t('Merging into {0} paused', task.targets[held]) : t('Merging paused'), tone: 'warn' };
   const [folder, { place }] = placesOf(task).sort(([, a], [, b]) => (b.place ?? 0) - (a.place ?? 0))[0] ?? ['', {}];
   const text = goesOn(task, place);
   if (task.landing?.step || !place) return { text, tone: 'run' };
-  return { text: `${text}${branch(folder, 'for') || ' in queue'}`, tone: 'neutral' };
+  return { text: task.targets?.[folder] ? t('{0} for {1}', text, task.targets[folder]) : t('{0} in queue', text), tone: 'neutral' };
 }
 
 /** Whether the work is in pull requests and has nothing to wait for but their merge. */

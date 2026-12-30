@@ -2,7 +2,7 @@
 // Why nothing lands on the branch of a folder, and what gets it going again; nothing
 // where work lands. Commits of a person are never moved without a press here.
 import { computed } from 'vue';
-import { plural } from '../lib/format';
+import { t, tn } from '../i18n';
 import { useWhileSeen } from '../ui/whileSeen';
 import { call } from '../stores/call';
 import { useLineQuestions } from './questions';
@@ -23,10 +23,10 @@ useWhileSeen(() => { if (question.value) void questions.answer.reload(); }, EVER
 const said = computed(() => {
   if (!question.value) return null;
   const { no_answer: silent, branch, here, remote } = question.value;
-  if (silent) return { branch, why: 'the remote is unreachable', button: 'Retry', title: silent };
+  if (silent) return { branch, silent: true, button: t('Retry'), title: silent };
   return {
-    branch, why: 'local and remote have diverged', button: branch === props.synced ? '' : 'Sync',
-    title: `${plural(here, 'local commit')}, ${plural(remote, 'remote commit')}`,
+    branch, silent: false, button: branch === props.synced ? '' : t('Sync'),
+    title: [tn(here, '{0} local commit', '{0} local commits'), tn(remote, '{0} remote commit', '{0} remote commits')].join(t(', ')),
   };
 });
 const settle = useSync(async () => {
@@ -35,12 +35,13 @@ const settle = useSync(async () => {
   } finally {
     await questions.answer.reload();
   }
-}, { failed: 'Merging is still paused.' });
+}, { failed: t('Merging is still paused.') });
 </script>
 
 <template>
   <div v-if="said" class="line-question">
-    <p>Merging into <strong>{{ said.branch }}</strong> is paused: {{ said.why }}.</p>
+    <p v-if="said.silent">Merging into <strong>{{ said.branch }}</strong> is paused: the remote is unreachable.</p>
+    <p v-else>Merging into <strong>{{ said.branch }}</strong> is paused: local and remote have diverged.</p>
     <button v-if="said.button" type="button" class="btn quiet lead" :title="said.title" :disabled="settle.busy()" @click="settle.run()">{{ said.button }}</button>
   </div>
 </template>
