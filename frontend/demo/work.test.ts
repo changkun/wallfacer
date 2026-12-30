@@ -1,6 +1,6 @@
 // The state of the demo, with the recording that is published.
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import type { TaskDiff } from '../src/api/types.gen';
+import type { TaskDiff, Message } from '../src/api/types.gen';
 import type { Given } from './transport';
 import { serverOf } from './server';
 import { answered, script } from './stories';
@@ -66,6 +66,26 @@ describe('an agent', () => {
     board.resume(IMPORT);
     await pass(20);
     expect(world.task(IMPORT).result).toContain('tally import');
+  });
+
+  it('gets a message that waited once, with its next turn', async () => {
+    const heard = async () => (await world.eventsOf(IMPORT)).filter((e) => e.event_type === 'message').map(({ data }) => { const { text, turn } = data as Message; return [text, turn]; });
+    const say = (message: string) => ask('POST', `/api/o/local/w/w1/tasks/${IMPORT}/feedback`, { message });
+    board.start(IMPORT);
+    await pass(5);
+    await say('Skip empty lines.');
+    expect([await heard(), world.task(IMPORT).inbox?.length]).toEqual([[], 1]);
+    await pass(40);
+    expect([await heard(), world.task(IMPORT).inbox]).toEqual([[['Skip empty lines.', 2]], undefined]);
+
+    await say('And the header.');
+    await pass(5);
+    await say('Say how many there were.');
+    board.stop(IMPORT);
+    board.resume(IMPORT);
+    expect(() => board.resume(IMPORT)).toThrow();
+    await pass(40);
+    expect(await heard()).toEqual([['Skip empty lines.', 2], ['And the header.', 3], ['Say how many there were.', 4]]);
   });
 
   it('does what its task is about after it has failed', async () => {

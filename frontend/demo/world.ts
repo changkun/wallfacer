@@ -80,6 +80,7 @@ export class World {
     this.tell(task);
   }
 
+  /** Changes the task in place, so what it was has to be read before. */
   change(id: string, change: Partial<Task>): Task {
     const task = Object.assign(this.task(id), change, { updated_at: now() });
     this.tell(task);

@@ -73,12 +73,13 @@ export class Board {
     const from = task.status;
     const first = from === 'backlog';
     const started = now();
-    await this.deliver(id, turn);
+    const waited = task.inbox ?? [];
     this.world.change(id, {
       status: 'in_progress', turns: turn, failure_category: undefined, queued_at: undefined, inbox: undefined, landing: undefined, started_at: task.started_at ?? started,
       steps: [...task.steps ?? [], { agent: 'impl', name: 'Implementation', turn, started }],
       ...(first && { sandbox: 'claude', branch_name: `task/${id.slice(0, 8)}`, targets: { [FOLDER]: 'main' }, worktree_paths: { [FOLDER]: inWorktree(id) }, position: -1 }),
     });
+    await this.deliver(id, waited, turn);
     await this.world.happened(id, 'state_change', { from, to: 'in_progress', trigger: by });
     await this.span(id, 'span_start', turn);
     const output = await this.world.outputOf(id);
@@ -90,8 +91,8 @@ export class Board {
   }
 
   /** The messages that wait go to the agent with its turn. */
-  private async deliver(id: string, turn: number) {
-    for (const message of this.world.task(id).inbox ?? []) await this.world.happened(id, 'message', { ...message, turn });
+  private async deliver(id: string, messages: NonNullable<Task['inbox']>, turn: number) {
+    for (const message of messages) await this.world.happened(id, 'message', { ...message, turn });
   }
 
   private span(id: string, what: TaskEvent['event_type'], turn: number) { return this.world.happened(id, what, { phase: 'agent_turn', label: `implementation_${turn}` }); }
@@ -117,6 +118,7 @@ export class Board {
 
     for (const run of task.hooks ?? []) if (run.answers) world.sayAt(`/tasks/${id}/hooks/${run.id}/verdict`, { outcome: 'passed', votes: run.answers.map(({ model = MODEL }) => ({ model, outcome: 'passed' })) } satisfies WorkVerdict);
 
+    const waited = task.inbox ?? [];
     const given = work.evidence?.filter((r) => r.by !== 'none').length;
     world.change(id, {
       status: 'waiting', result: work.answer, stop_reason: 'end_turn', usage: plus(task.usage, usage), worked_ms: (task.worked_ms ?? 0) + Date.now() - Date.parse(started),
@@ -125,7 +127,7 @@ export class Board {
       unchanged: !diff, evidence: work.evidence ? { shown: given, not_checked: work.evidence.length - (given ?? 0) || undefined } : task.evidence, commit_message: work.commit,
       inbox: undefined,
     });
-    if (task.inbox?.length) this.reply(id, task.inbox.map((m) => m.text).join('\n\n'), []);
+    if (waited.length) this.reply(id, waited.map((m) => m.text).join('\n\n'), []);
     else this.automate();
   }
 
@@ -203,8 +205,9 @@ export class Board {
     const output = await this.world.outputOf(id);
     const turn = task.steps?.at(-1)?.turn ?? task.turns;
     // What waits for this agent is part of what it does until its end.
-    await this.deliver(id, turn);
+    const waited = task.inbox ?? [];
     this.world.change(id, { inbox: undefined });
+    await this.deliver(id, waited, turn);
     this.working.set(id, perform(work, {
       folder: inWorktree(id), say: (event) => { if (event.kind !== 'system_init') output.say(event); },
       done: () => { this.working.delete(id); output.end(); void this.handOver(id, work, turn, task.steps?.at(-1)?.started ?? now()); },
