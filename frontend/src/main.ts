@@ -1,7 +1,7 @@
 import { createApp } from 'vue';
 import { createPinia } from 'pinia';
 import { createHead } from '@unhead/vue/client';
-import { createRouter, createWebHistory } from 'vue-router';
+import { createRouter, type RouterHistory } from 'vue-router';
 import { convertKept } from './convert';
 import { rememberRoute } from './shell/home';
 import './styles/tokens.css';
@@ -27,11 +27,12 @@ import { vScrollFade } from './lib/scrollFade';
 import { ringForKeys } from './ui/focusRing';
 import { keepFocus } from './ui/keptFocus';
 
-async function start() {
+/** Puts the console on the page. history says where its addresses are kept. */
+export async function start(history: RouterHistory) {
   const onServer = window.__WALLFACER__?.server;
   if (!onServer) convertKept();
   const { default: App, routes } = onServer ? await import('./server') : await import('./edge');
-  const router = createRouter({ history: createWebHistory(), routes });
+  const router = createRouter({ history, routes });
   if (!onServer) router.afterEach(rememberRoute);
   const app = createApp(App).use(createPinia()).use(router).use(createHead()).directive('scrollfade', vScrollFade);
   // Until the first page is loaded the address reads as "/", and the frame would
@@ -41,4 +42,3 @@ async function start() {
   keepFocus();
   ringForKeys();
 }
-void start();
