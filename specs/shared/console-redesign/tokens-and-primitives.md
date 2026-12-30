@@ -44,10 +44,11 @@ What holds since then:
    One value for both comes out muddy.
 6. It is looked at on a real page, in light and in dark, beside others, before it is used.
 
-In both themes what is nearer to the person is lighter: a side list, the page, a card. Every
+In both themes what is nearer to the person is lighter: a side list, the page, a card. In light
+the window and the columns of a board share one pale grey, and the page is close to white. Every
 palette keeps steps, so that the grounds alone tell the parts apart, without a line: at least
-4.5 of lightness (L* of CIELAB, 0 to 100) from a grey rail to the page, and from the page to a
-card 2 in light and 5 in dark. The design-system test holds them. A rail with a color of its
+3.4 of lightness (L* of CIELAB, 0 to 100) from a grey rail and from a column to the page, and
+from the page to a card 2 in light and 5 in dark. The design-system test holds them. A rail with a color of its
 own is told apart by that; it wears the dark theme in light as well (`darkGround` in
 `stores/prefs.ts`).
 

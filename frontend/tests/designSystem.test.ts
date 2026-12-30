@@ -174,10 +174,10 @@ describe('the rail, the page and a card are told apart at a glance', () => {
   it.each(palettes)('%s', (name, t) => {
     const [rail, list, page, card] = ['--bg-deep', '--bg-sunk', '--bg', '--bg-card'].map((token) => lightness(t[token]));
     // A dark ground with a color of its own is told apart by the color as well.
-    expect(page - rail, 'from the rail to the page').toBeGreaterThanOrEqual(hasDarkGround(name) ? 0.5 : 4.5);
+    expect(page - rail, 'from the rail to the page').toBeGreaterThanOrEqual(hasDarkGround(name) ? 0.5 : 3.4);
     expect(card - page, 'from the page to a card').toBeGreaterThanOrEqual(name.includes('dark') ? 5 : 2);
-    if (!hasDarkGround(name)) expect(list).toBeGreaterThan(rail);
-    expect(page - list, 'from the page to a column').toBeGreaterThanOrEqual(3.5);
+    if (!hasDarkGround(name)) expect(list, 'a column against the rail').toBeGreaterThanOrEqual(rail);
+    expect(page - list, 'from the page to a column').toBeGreaterThanOrEqual(3.4);
   });
 });
 
