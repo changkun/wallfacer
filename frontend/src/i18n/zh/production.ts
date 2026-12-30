@@ -56,7 +56,7 @@ export const production = {
   'Its errors are no longer shown, and its key is deleted from this computer.': '不再显示它的错误，它的密钥也会从这台电脑上删除。',
   'The source was not removed.': '未能移除来源。',
   'Connect a source': '连接来源',
-  'Nothing was connected.': '没有连接。',
+  'Nothing was connected.': '未能连接来源。',
   'Source type': '来源类型',
   'The slug, or the full URL of a self-hosted Sentry': '组织的 slug，或自建 Sentry 的完整网址',
   'A personal token with read access to issues and events': '个人访问令牌，需要 issue 和事件的读取权限',

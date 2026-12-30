@@ -140,7 +140,9 @@ nothing that a reader needs can be lost.
 - 24 hours, `12月25日`, `3 分 20 秒`, `5 分钟前`, `昨天`.
 - Plain and short, as other software says it. No 您, no exclamation mark and no dash. A space stands
   between Chinese and Latin letters or digits, and the punctuation is that of Chinese.
-- A button is a verb of two to four characters. What failed says 无法 or 未能, and then what to do.
+- A button is a verb of two to four characters, a heading a noun, and a state 已完成, 进行中 or 失败.
+- What was tried and failed says 未能, as in 未能保存任务. What cannot be done, read or reached says 无法,
+  as in 无法加载任务. Then comes what the person can do.
 
 ## Terms
 
@@ -157,23 +159,25 @@ nothing that a reader needs can be lost.
 | backlog | 待办 | organization | 组织 |
 | blocked by, blocks | 依赖, 被依赖 | phone | 手机 |
 | board | 看板 | plan | 规划 |
-| branch | 分支 | preview | 预览 |
-| break down | 拆分 | project | 项目 |
-| budget | 预算 | pull request | pull request |
-| cancelled | 已取消 | rebase | 变基 |
-| chat | 对话 | release | 发布, a version 版本 |
-| code (to enter) | 验证码 | review, reviewer | 评审, 评审者 |
-| comment | 评论 | routine | 定期任务 |
-| commit | 提交 | schedule, event | 日程 |
-| conflict | 冲突 | search | 搜索 |
-| copy, duplicate | 复制, 创建副本 | settings | 设置 |
-| cost | 费用 | shipping | 交付 |
-| dependency | 依赖 | sign in, sign out | 登录, 退出登录 |
-| device | 设备 | spec | 设计文档 |
-| dictate | 听写 | start | 开始 |
-| dispatch | 派发 | sync | 同步 |
-| docs | 文档 | task | 任务 |
-| done | 已完成 | terminal | 终端 |
+| branch | 分支 | post (a comment, a reply) | 发表 |
+| break down | 拆分 | preview | 预览 |
+| budget | 预算 | production | 线上 |
+| bug | 缺陷 | project | 项目 |
+| cancelled | 已取消 | pull request | pull request |
+| chat | 对话 | rebase | 变基 |
+| code (to enter) | 验证码 | release | 发布, a version 版本 |
+| comment | 评论 | review, reviewer | 评审, 评审者 |
+| commit | 提交 | routine | 定期任务 |
+| conflict | 冲突 | schedule, event | 日程 |
+| copy, duplicate | 复制, 创建副本 | search | 搜索 |
+| cost | 费用 | settings | 设置 |
+| dependency | 依赖 | shipping | 交付 |
+| device | 设备 | sign in, sign out | 登录, 退出登录 |
+| dictate | 听写 | spec | 设计文档 |
+| dispatch | 派发 | start | 开始 |
+| docs | 文档 | sync | 同步 |
+| done | 已完成 | task | 任务 |
+| error | 错误 | terminal | 终端 |
 | failed | 失败 | transcription | 转写 |
 | files | 文件 | usage | 用量 |
 | fix | 修复 | waiting (for the person) | 等你处理 |

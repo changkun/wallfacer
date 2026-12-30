@@ -283,7 +283,7 @@ export const task = {
   'Some steps are missing because the output was too long.': '输出太长，缺少一些步骤。',
   'Showing the end of the output. Download the log for all of it.': '只显示输出的末尾，全部内容请下载日志。',
   'Writing summary…': '正在写总结…',
-  'The summary could not be written.': '未能写出总结。',
+  'The summary could not be written.': '未能撰写总结。',
   'The history could not be loaded. {0}': '无法加载历史记录。{0}',
   'The timeline could not be loaded.': '无法加载时间线。',
   'No activity yet.': '还没有活动。',

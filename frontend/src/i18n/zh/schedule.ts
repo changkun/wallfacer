@@ -50,7 +50,7 @@ export const schedule = {
   'Appears here {0} days before': '提前 {0} 天才在这里出现',
   'Change the date in the calendar it is from.': '请在它的日历中更改日期。',
   'Your changes to this event will be lost.': '你对这个日程的更改会丢失。',
-  'This new entry will be lost.': '这个新日程会丢失。',
+  'This new entry will be lost.': '新建的内容会丢失。',
   'The event was not opened.': '未能打开日程。',
   'The note was not opened.': '未能打开笔记。',
   'This deletes all events of the series and their automations.': '这会删除整个系列的日程和它们的自动化。',
@@ -71,7 +71,7 @@ export const schedule = {
   'Write summary': '写总结',
   'Start task': '开始任务',
   'At start': '开始时',
-  'The automations were not saved.': '自动化没有保存。',
+  'The automations were not saved.': '未能保存自动化。',
   'Set up in workspace {0}. A change moves it to this workspace.': '在工作区 {0} 中设置。更改后会移到当前工作区。',
 
   // Reminders

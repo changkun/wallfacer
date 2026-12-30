@@ -43,7 +43,7 @@ export const inbox = {
   'Began {0} minutes ago': '{0} 分钟前开始',
   'Began at {0}': '{0} 开始',
   'Brief ready': '简报已写好',
-  'Brief failed': '未能写简报',
+  'Brief failed': '未能撰写简报',
   'Open its note': '打开笔记',
   'Summary ready': '总结已写好',
 };
