@@ -1,14 +1,13 @@
 import { beforeEach, expect, test, vi } from 'vitest';
 import { h } from 'vue';
-import { alerts, aWorkspace, control, FakeStream, field, fill, press, Refusal, serve, settle, show, stores, textIn, windowIs, wordsOf, type Answers } from '../../tests/page';
-import { aTask, toTask } from '../../tests/task';
+import { alerts, control, FakeStream, field, fill, press, Refusal, serve, settle, show, stores, textIn, windowIs, wordsOf, type Answers } from '../../tests/page';
+import { aTask } from '../../tests/task';
 import Topbar from '../shell/Topbar.vue';
-import type { Day, EditableEvent, EventPlan, PlannedEvent, Schedule, Task } from '../api/types';
+import type { EditableEvent, EventPlan, PlannedEvent, Schedule, Task } from '../api/types';
 import { addDays, dateField, startOfDay, startOfWeek, withOffset, zoneHere } from '../lib/days';
 import { date, time, times, weekday } from '../lib/format';
 import { readPermission } from '../lib/notifications';
 import { useTaskStore } from '../stores/tasks';
-import { useWorkspacesStore } from '../stores/workspaces';
 import { useDialogStore } from '../ui/dialog';
 import AgendaView from './AgendaView.vue';
 import SchedulePage from './SchedulePage.vue';
@@ -20,8 +19,6 @@ const anEvent = (over: Partial<PlannedEvent> = {}): PlannedEvent => ({
 });
 const CALENDARS = [{ id: 'own', account: '', name: 'Wallfacer', writable: true }, { id: 'work', account: 'a', name: 'Work', color: '#0b8043' }];
 
-const NOTHING: Day = { waiting: [], to_decide: [], landed: [], unread: [] };
-
 let pinia: ReturnType<typeof stores>;
 beforeEach(() => { pinia = stores(); });
 
@@ -30,7 +27,7 @@ const saved = (id: string) => (sent: EditableEvent) => ({ calendar: 'own', uid: 
 
 async function open<Call extends string>(events: PlannedEvent[], answers?: Answers<Call>, { at: address = '/schedule', tasks = [] }: { at?: string; tasks?: Task[] } = {}) {
   const server = serve({
-    'GET /api/schedule': { calendars: CALENDARS, events, problems: [] } satisfies Schedule, 'GET /api/day': NOTHING, 'PUT /api/schedule/plan': null, 'GET /api/flows': [], 'GET /api/agents': [], 'GET /routines/runs': { runs: [] },
+    'GET /api/schedule': { calendars: CALENDARS, events, problems: [] } satisfies Schedule, 'PUT /api/schedule/plan': null, 'GET /api/flows': [], 'GET /api/agents': [], 'GET /routines/runs': { runs: [] },
     'POST /api/schedule/events': saved('new'), 'PUT /api/schedule/events/e1': saved('e1'),
     'DELETE /api/schedule/events/e1': null, 'POST /tasks': aTask(), 'POST /routines': {},
   }, answers);
@@ -39,7 +36,7 @@ async function open<Call extends string>(events: PlannedEvent[], answers?: Answe
   return { ...page, server };
 }
 const days = () => [...document.querySelectorAll('section h2')].map((heading) => wordsOf(heading.closest('section')!));
-const details = () => document.querySelector<HTMLElement>('aside:not([aria-label="For you"])')!;
+const details = () => document.querySelector<HTMLElement>('aside')!;
 
 test('the agenda has the next days with what takes place, and today even when nothing does', async () => {
   await open([anEvent(), anEvent({ uid: 'e2', title: '', start: withOffset(at(3, 9)), end: withOffset(at(3, 9)) })], {}, {
@@ -51,6 +48,12 @@ test('the agenda has the next days with what takes place, and today even when no
   expect(days()[2]).toContain('Busy');
 });
 
+test('the agenda asks for what has a time, and for nothing else that waits', async () => {
+  const { server } = await open([anEvent()]);
+  expect(alerts()).toEqual([]);
+  expect([...new Set(server.calls.map((c) => c.call))].sort()).toEqual(['GET /api/schedule', 'GET /routines/runs']);
+});
+
 test('the agenda marks what is planned for an event', async () => {
   const plan = { calendar: 'own', uid: 'e1', workspace: 'one' };
   await open([anEvent({ title: 'All', plan: { ...plan, remind: 0, write_up: true, task: 'Do it.' } }), anEvent({ uid: 'e2', title: 'None' })]);
@@ -59,21 +62,6 @@ test('the agenda marks what is planned for an event', async () => {
   expect(marks('None')).toEqual([]);
   // The row has one column for them, so more than one element would begin a second line.
   expect(control(/All/).lastElementChild!.contains(marks('All')[0])).toBe(true);
-});
-
-const anItem = (over: Partial<Day['waiting'][number]> = {}) => ({
-  workspace: 'one', title: 'Add a search', text: 'The task failed', path: '/board?task=t1', at: withOffset(Date.now() - 2 * 3_600_000),
-  task: aTask({ status: 'failed', failure_category: 'agent_error' }), ...over,
-});
-const called = (id: string, name: string) => ({ ...aWorkspace(id, ['/srv/app']).workspace, name });
-const group = (name: string) => document.querySelector<HTMLElement>(`section[aria-label="${name}"]`);
-
-test('a task that is paused says so, by the limit of its own workspace', async () => {
-  useWorkspacesStore().workspaces = [called('one', 'Parser'), { ...called('two', 'Website'), turns_alone: 3 }];
-  const paused = aTask({ status: 'waiting', alone: 3, inbox: [toTask('m1', 'Is it Find now?', { from: { kind: 'task', task: 't2' }, asks: true })] });
-  await open([], { 'GET /api/day': { ...NOTHING, waiting: [anItem({ title: 'In one', task: paused }), anItem({ workspace: 'two', title: 'In two', task: paused })] } satisfies Day });
-  await press(/^Waiting/);
-  expect(wordsOf(group('Waiting')!)).toMatch(/In one ?Ready to review · Parser · 2h ago ?In two ?Paused after 3 turns · Website · 2h ago$/);
 });
 
 test('on a phone a row of the agenda has the start and the name', async () => {
@@ -97,89 +85,17 @@ test('a day of the agenda has no year, also when the next one begins', async () 
   expect(days()).toEqual([expect.stringMatching(/^Today ?Dec 31/), expect.stringMatching(/^Tomorrow ?Jan 1 ?All day/)]);
 });
 
-const merged = (n: number) => Array.from({ length: n }, (_, i) => anItem({ title: `Change ${i + 1}`, text: '', path: `/board?task=l${i + 1}`, task: undefined }));
-const glyphs = (of: Element) => [...of.querySelectorAll<SVGElement>('.glyph')].map((g) => g.style.color);
-
-test('above the agenda is what waits for the person in any workspace, with the state and the words of the board, and it opens there', async () => {
-  useWorkspacesStore().workspaces = [called('one', 'Parser'), called('two', 'Website')];
-  const { server, router } = await open([], {
-    'POST /api/workspaces/two/open': aWorkspace('two', ['/srv/app']),
-    'GET /api/day': {
-      ...NOTHING, waiting: [anItem(), anItem({ workspace: 'two', title: 'Fix the header', text: '', path: '/board?task=t2', task: aTask({ status: 'waiting' }) }),
-        anItem({ title: 'shop.example is down', text: 'No response', task: undefined })],
-      landed: merged(5),
-    } satisfies Day,
-  });
-  expect([wordsOf(group('Waiting')!), wordsOf(group('Merged')!)]).toEqual([expect.stringMatching(/^Waiting ?3$/), expect.stringMatching(/^Merged ?5$/)]);
-  expect(group('Proposals')).toBeNull();
-  await press(/^Waiting/);
-  expect(wordsOf(group('Waiting')!)).toMatch(/^Waiting ?3 ?Add a search ?Agent error · Parser · 2h ago ?Fix the header ?Ready to review · Website · 2h ago ?shop.example is down ?No response · Parser · 2h ago$/);
-  expect(glyphs(group('Waiting')!)).toEqual(['var(--warn)', 'var(--err)', 'var(--warn)', 'var(--warn)']);
-  await press(/^Merged/);
-  expect(glyphs(group('Merged')!)).toEqual(Array(6).fill('var(--ok)'));
-  await press(/Fix the header/);
-  expect(router.currentRoute.value.fullPath).toBe('/board?task=t2');
-  expect(server.sent('POST /api/workspaces/two/open')).toHaveLength(1);
-});
-
-test('what waits is put away by a second press', async () => {
-  await open([], { 'GET /api/day': { ...NOTHING, landed: merged(4) } });
-  await press(/^Merged/);
-  expect(wordsOf(group('Merged')!)).toContain('Change 4');
-  await press(/^Merged/);
-  expect(wordsOf(group('Merged')!)).toMatch(/^Merged ?4$/);
-});
-
-const DECIDE: Day = { ...NOTHING, to_decide: [anItem({ title: 'Planning', text: '2 proposals', task: undefined })] };
-test('the only workspace does not say its name', async () => {
-  useWorkspacesStore().workspaces = [called('one', 'Parser')];
-  await open([], { 'GET /api/day': DECIDE });
-  expect(wordsOf(group('Proposals')!)).toMatch(/^Planning ?2 proposals · 2h ago$/);
-});
-
-test('on a phone what waits is above the agenda with it, several of a kind in one row', async () => {
-  windowIs(390);
-  let answer: (day: Day) => void;
-  await open([anEvent()], { 'GET /api/day': (() => new Promise<Day>((r) => { answer = r; })) as never });
-  expect(document.body.textContent).not.toContain('Review');
-  answer!({ ...DECIDE, waiting: [anItem(), anItem({ title: 'Fix the header', path: '/board?task=t2' })] });
-  await settle();
-  expect(document.body.textContent).toContain('Review');
-  const buttons = () => [...document.querySelectorAll('aside button')].map(wordsOf);
-  expect(buttons()).toEqual([expect.stringMatching(/^Waiting ?2$/), expect.stringMatching(/^Planning ?2 proposals$/)]);
-  await press(/^Waiting/);
-  expect(buttons()).toEqual([expect.stringMatching(/^Waiting ?2$/), expect.stringMatching(/^Add a search ?Agent error$/), expect.stringMatching(/^Fix the header ?Agent error$/), expect.stringMatching(/^Planning/)]);
-});
-
-test('the week has the events alone', async () => {
-  await open([], { 'GET /api/day': DECIDE }, { at: '/schedule?tab=week' });
-  expect(group('Proposals')).toBeNull();
-});
-
-test('an event of the agenda opens beside its words, and what waits stays', async () => {
-  await open([anEvent(), anEvent({ uid: 'e2', id: 'e2', title: 'Dinner' })], { 'GET /api/day': DECIDE });
+test('an event of the agenda opens beside its words', async () => {
+  await open([anEvent(), anEvent({ uid: 'e2', id: 'e2', title: 'Dinner' })]);
   lies({ '.agenda-row__what': { left: 100, top: 60, width: 500, height: 40 }, '.event-window': { left: 0, top: 0, width: 320, height: 200 } });
   await press(/Review/);
   expect(details().getAttribute('aria-label')).toBe('Review');
   expect([panel().left, panel().top]).toEqual(['604px', '60px']);
-  expect(group('Proposals')).not.toBeNull();
   await press(/Dinner/);
   expect(details().getAttribute('aria-label')).toBe('Dinner');
   document.querySelector('h2')!.dispatchEvent(new Event('pointerdown', { bubbles: true }));
   await settle();
   expect(details()).toBeNull();
-});
-
-test('a workspace that cannot be read is named', async () => {
-  useWorkspacesStore().workspaces = [called('one', 'Parser')];
-  await open([], { 'GET /api/day': { ...NOTHING, unread: ['one'] } });
-  expect(document.body.textContent).toContain('Items from Parser could not be loaded.');
-});
-
-test('the events are there when what waits cannot be loaded', async () => {
-  await open([], { 'GET /api/day': new Refusal(500, 'The disk is full.') });
-  expect(alerts()[0]).toContain('Your items could not be loaded. The disk is full.');
-  expect(document.body.textContent).toContain('No events today.');
 });
 
 test('a schedule that cannot be read is not called empty', async () => {

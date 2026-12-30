@@ -1,0 +1,34 @@
+// What is known of one thing in the Inbox, as a row and as a card.
+import { computed } from 'vue';
+import type { InboxItem } from '../api/types.gen';
+import { useProjectsStore } from '../projects/projects';
+import { useOpenPage } from '../stores/openPage';
+import { useTaskStore } from '../stores/tasks';
+import { useWorkspacesStore } from '../stores/workspaces';
+import type { Note } from '../task/notes';
+import { needsPerson, reasonOf } from '../task/now';
+import { useAction } from '../ui/action';
+
+export interface Entry { item: InboxItem; now: number }
+
+export function useEntry(props: Entry) {
+  const projects = useProjectsStore();
+  const tasks = useTaskStore();
+  const workspaces = useWorkspacesStore();
+
+  const isHere = computed(() => workspaces.isActive(props.item.workspace));
+  /** The stream has that of the open workspace sooner than the Inbox. */
+  const task = computed(() => props.item.task && ((isHere.value && tasks.find(props.item.task.id)) || props.item.task));
+
+  const turnsAlone = computed(() => workspaces.workspaces.find((w) => w.id === props.item.workspace)?.turns_alone ?? 0);
+  /** Of a task that waits it is what its card says. Another can be here for what came after its merge. */
+  const why = computed<Pick<Note, 'text' | 'title' | 'tone'>>(() => (task.value && needsPerson(task.value) ? reasonOf(task.value, props.now, turnsAlone.value) : { text: props.item.why, tone: 'neutral' }));
+
+  /** The first project of a workspace has no ID, and is named where there are others. */
+  const project = computed(() => { const of = props.item.project; return of && (of.id || (isHere.value && projects.several)) ? of : undefined; });
+  const workspace = computed(() => (workspaces.workspaces.length > 1 ? workspaces.nameOf(props.item.workspace) : ''));
+
+  const opening = useAction(useOpenPage(), { failed: 'The page was not opened.' });
+  const open = () => opening.run(props.item.path, props.item.workspace);
+  return { isHere, task, why, project, workspace, open };
+}
