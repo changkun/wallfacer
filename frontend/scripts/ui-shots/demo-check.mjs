@@ -28,6 +28,12 @@ if (shots) mkdirSync(shots, { recursive: true });
 const site = await serve(arg('site'));
 const browser = await chromium.launch(BROWSER);
 
+/**
+ * A diagram is shown in a frame in which no script may run. The clock of this check is one that is
+ * put into every frame, so the browser sometimes says that it has kept it out.
+ */
+const KEPT_OUT = /^Blocked script execution in 'about:srcdoc'/;
+
 /** What each window is still loading. `networkidle` would also wait for frames of a page that was left. */
 const loading = new WeakMap();
 
@@ -46,7 +52,7 @@ async function open({ width, height, theme }, address, ready = '.app-main') {
   page.on('request', (request) => { if (!/^(data|blob):/.test(request.url()) && !request.url().startsWith(site.website)) wrong.add(`leaves the window: ${request.url()}`); });
   page.on('response', (response) => { if (response.status() >= 400) wrong.add(`${response.status()} ${response.url()}`); });
   page.on('pageerror', (e) => wrong.add(`error in the browser: ${e.message}`));
-  page.on('console', (message) => { if (['error', 'warning'].includes(message.type())) wrong.add(`the browser says: ${message.text()}`); });
+  page.on('console', (message) => { if (['error', 'warning'].includes(message.type()) && !KEPT_OUT.test(message.text())) wrong.add(`the browser says: ${message.text()}`); });
   // The time of the page goes as fast as the test wants.
   await page.clock.install();
   await page.goto(new URL(address, site.demo).href);
