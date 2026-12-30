@@ -22,7 +22,7 @@ const choose = (key: string) => emit('open', props.entries.find((e) => e.key ===
     <button v-if="entries.length === 1" type="button" class="icon-btn sm" :aria-label="label(entries[0])" @click="emit('open', entries[0], $event.currentTarget as HTMLElement)">
       <AppIcon :name="icon(entries[0])" :size="13" />
     </button>
-    <AppMenu v-else :items="items" :label="`${entries.length} runs`" icon="routines" button-class="icon-btn sm" @select="choose" />
+    <AppMenu v-else :items="items" :label="tn(entries.length, '{0} run', '{0} runs')" icon="routines" button-class="icon-btn sm" @select="choose" />
   </span>
 </template>
 

@@ -2,6 +2,7 @@
 // Into which calendar an event goes, of those that can be written to.
 import { computed } from 'vue';
 import type { Calendar } from '../api/types';
+import { t } from '../i18n';
 import { addDays, startOfDay } from '../lib/days';
 import AppSelect from '../ui/AppSelect.vue';
 import { rememberCalendar, writable } from './changes';
@@ -18,7 +19,7 @@ const calendar = defineModel<string>({ required: true });
 const READ_AHEAD = 60;
 
 const choices = computed(() => writable(props.calendars).map((c) => ({
-  value: c.id, label: c.name, hint: c.id === OWN ? 'Only on this computer' : c.account && c.account !== c.name ? c.account : undefined,
+  value: c.id, label: c.name, hint: c.id === OWN ? t('Only on this computer') : c.account && c.account !== c.name ? c.account : undefined,
 })));
 const later = computed(() => calendar.value !== OWN && new Date(`${props.day}T00:00`).getTime() > addDays(startOfDay(Date.now()), READ_AHEAD));
 

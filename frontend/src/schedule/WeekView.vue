@@ -78,7 +78,7 @@ function begin(e: MouseEvent, day: number) {
         </div>
         <button v-for="e in shownOf(whole)" :key="e.key" type="button" class="week__whole" :class="{ chosen: e.key === chosen }" :style="{ '--of': e.color }" :title="e.title" @click="press($event, e)">{{ e.title }}</button>
         <button v-if="whole.length > MOST_WHOLE" type="button" class="week__fold" :class="{ chosen: isFolded(whole) }" :aria-expanded="unfolded" @click="unfolded = !unfolded">
-          {{ unfolded ? 'Show fewer' : `${whole.length - MOST_WHOLE + 1} more` }} <AppIcon :name="unfolded ? 'chevron-down' : 'chevron-right'" :size="11" />
+          {{ unfolded ? t('Show fewer') : t('{0} more', whole.length - MOST_WHOLE + 1) }} <AppIcon :name="unfolded ? 'chevron-down' : 'chevron-right'" :size="11" />
         </button>
       </div>
     </div>

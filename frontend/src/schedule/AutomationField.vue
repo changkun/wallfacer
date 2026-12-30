@@ -1,11 +1,12 @@
 <script setup lang="ts">
 // What agents do at an event that is being written, in one control that names it.
 import { computed } from 'vue';
+import { t } from '../i18n';
 import ValuePanel from '../ui/ValuePanel.vue';
 import PlanSteps, { STEPS, type Steps } from './PlanSteps.vue';
 
 const steps = defineModel<Steps>({ required: true });
-const text = computed(() => STEPS.filter(({ id }) => steps.value[id] !== undefined && steps.value[id] !== false).map(({ label }) => label).join(', '));
+const text = computed(() => STEPS.filter(({ id }) => steps.value[id] !== undefined && steps.value[id] !== false).map(({ label }) => label).join(t(', ')));
 </script>
 
 <template>

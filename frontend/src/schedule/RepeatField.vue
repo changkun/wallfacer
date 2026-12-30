@@ -1,6 +1,7 @@
 <script setup lang="ts">
 // Whether an event takes place once or on the same days of each week.
 import { computed } from 'vue';
+import { t } from '../i18n';
 import { onDays } from '../lib/format';
 import AppIcon from '../ui/AppIcon.vue';
 import DaysField from '../ui/DaysField.vue';
@@ -12,7 +13,7 @@ const days = defineModel<number[]>('days', { required: true });
 const until = defineModel<string>('until', { required: true });
 defineProps<{ /** The first day. */ from: string }>();
 
-const WAYS = [{ again: false, label: 'Once' }, { again: true, label: 'Daily' }];
+const WAYS = [{ again: false, label: t('Once') }, { again: true, label: t('Daily') }];
 const text = computed(() => (again.value ? onDays(days.value) : ''));
 </script>
 

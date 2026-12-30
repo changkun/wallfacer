@@ -37,8 +37,6 @@ export const production = {
   'Not seen since {0}': '{0} 之后没有再出现',
   'Not seen since {0}|time': '{0}起没有再出现',
   'Back after the fix': '修复后再次出现',
-  'Back after the fix in {0}': '在 {0} 中修复后再次出现',
-  '{0} is down': '{0} 无法访问',
   '{1} are up.': '{1} 正常。',
   'No new errors.': '没有新的错误。',
   'Checked {0}': '{0}检查过',

@@ -25,7 +25,7 @@ const valueOf = (e: Event) => (e.target as HTMLInputElement).value;
 <template>
   <div class="option entry-when">
     <span class="option__name" aria-hidden="true">Date</span>
-    <input :value="form.day" type="date" class="field" :aria-label="form.again ? 'First day' : 'Day'" :disabled="fixed" @input="begin({ day: valueOf($event) })">
+    <input :value="form.day" type="date" class="field" :aria-label="form.again ? t('First day') : t('Day')" :disabled="fixed" @input="begin({ day: valueOf($event) })">
     <span class="entry-when__all">All day</span>
     <AppSwitch :on="form.allDay" label="All day" hide-label :disabled="fixed" @change="setAllDay($event)" />
   </div>

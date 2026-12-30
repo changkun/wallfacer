@@ -3,6 +3,8 @@
 // alone, or all of it. An event that was made here is changed for all of its series.
 import { computed } from 'vue';
 import type { PlannedEvent } from '../api/types';
+import { t } from '../i18n';
+import { sentences } from '../lib/format';
 import { useAction } from '../ui/action';
 import AppIcon from '../ui/AppIcon.vue';
 import AppMenu from '../ui/AppMenu.vue';
@@ -17,25 +19,25 @@ const dialog = useDialogStore();
 const own = computed(() => props.event.calendar === OWN);
 const series = computed(() => !!props.event.occurrence);
 
-const EDIT = [{ id: 'one', label: 'Event' }, { id: 'all', label: 'Series' }] as const;
+const EDIT = [{ id: 'one', label: t('Event') }, { id: 'all', label: t('Series') }] as const;
 const menu = computed(() => (series.value
-  ? [{ id: 'one' as const, label: 'Delete event', icon: 'trash' as const, danger: true }, { id: 'all' as const, label: 'Delete series', icon: 'trash' as const, danger: true }]
-  : [{ id: 'all' as const, label: 'Delete', icon: 'trash' as const, danger: true }]));
+  ? [{ id: 'one' as const, label: t('Delete event'), icon: 'trash' as const, danger: true }, { id: 'all' as const, label: t('Delete series'), icon: 'trash' as const, danger: true }]
+  : [{ id: 'all' as const, label: t('Delete'), icon: 'trash' as const, danger: true }]));
 
 const deleting = useAction(async (reach: Reach) => {
   const loaded = own.value ? undefined : await loadEvent(props.event, reach);
   const sure = reach === 'one' || await dialog.confirm({
-    title: `Delete “${eventTitle(loaded ?? props.event)}”?`,
-    message: [
-      series.value ? 'This deletes all events of the series and their automations.' : 'This also deletes its automations.',
-      own.value ? '' : 'It is also deleted from the calendar.',
-    ].filter(Boolean).join(' '),
-    confirmLabel: 'Delete', danger: true,
+    title: t('Delete “{0}”?', eventTitle(loaded ?? props.event)),
+    message: sentences(
+      series.value ? t('This deletes all events of the series and their automations.') : t('This also deletes its automations.'),
+      own.value ? '' : t('It is also deleted from the calendar.'),
+    ),
+    confirmLabel: t('Delete'), danger: true,
   });
   if (!sure) return;
   await deleteEvent(props.event, reach, loaded);
   emit('deleted');
-}, { failed: 'The event was not deleted.' });
+}, { failed: t('The event was not deleted.') });
 </script>
 
 <template>

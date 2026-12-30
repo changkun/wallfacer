@@ -5,6 +5,7 @@
 import { computed, nextTick, ref, useTemplateRef, watch } from 'vue';
 import type { Calendar, EditableEvent, EventPlan } from '../api/types';
 import { fileSource } from '../chat/mentions';
+import { t } from '../i18n';
 import { taskTexts } from '../task/readyTexts';
 import { askToNotify } from '../lib/notifications';
 import { useProjectsStore } from '../projects/projects';
@@ -66,18 +67,18 @@ watch(task, (is) => {
 const workFields = useTemplateRef<InstanceType<typeof TaskForm>>('work');
 
 /** Of a new entry only what was written can be lost. */
-const written = ({ title, place, text, steps }: EntryForm) => [title, place, text, steps.task].some((t) => t?.trim());
+const written = ({ title, place, text, steps }: EntryForm) => [title, place, text, steps.task].some((of) => of?.trim());
 const changed = computed(() => (props.event ? JSON.stringify(form.value) !== JSON.stringify(before) : written(form.value) || isWritten(work.value)));
 const problem = computed(() => (task.value ? problemOfWork(work.value, Date.now()) || workFields.value?.problem || '' : problemOfEntry(form.value, Date.now())));
 const routine = computed(() => task.value && work.value.begin === 'repeat');
 const title = computed(() => {
-  if (props.event) return !props.event.occurrence && (props.event.repeat || props.event.other_repeat) ? 'Edit series' : 'Edit event';
-  if (routine.value) return 'New routine';
-  return task.value ? 'New task' : 'New event';
+  if (props.event) return !props.event.occurrence && (props.event.repeat || props.event.other_repeat) ? t('Edit series') : t('Edit event');
+  if (routine.value) return t('New routine');
+  return task.value ? t('New task') : t('New event');
 });
 const over = computed(() => isOver(form.value, Date.now()));
 
-const KINDS = [{ value: 'event', label: 'Event' }, { value: 'task', label: 'Task' }] as const;
+const KINDS = [{ value: 'event', label: t('Event') }, { value: 'task', label: t('Task') }] as const;
 
 const options = useEntryOptions(() => ({ place: !!form.value.place, text: !!form.value.text }));
 const fields = { place: useTemplateRef<HTMLInputElement>('place'), text: useTemplateRef<HTMLTextAreaElement>('text') };
@@ -97,7 +98,7 @@ async function putEvent(): Promise<number> {
   return firstTime(form.value);
 }
 let first = 0;
-const saving = useAction(async () => { first = await (task.value ? addWork(work.value) : putEvent()); }, { failed: 'Not saved.', inline: true });
+const saving = useAction(async () => { first = await (task.value ? addWork(work.value) : putEvent()); }, { failed: t('Not saved.'), inline: true });
 
 async function save() {
   if (problem.value || saving.busy()) return;
@@ -106,7 +107,7 @@ async function save() {
   emit('saved', first, there.value);
   emit('close');
 }
-const lost = props.event ? 'Your changes to this event will be lost.' : 'This new entry will be lost.';
+const lost = props.event ? t('Your changes to this event will be lost.') : t('This new entry will be lost.');
 useUnsaved(() => changed.value, lost);
 const mayLeave = () => !changed.value || dialog.discard(lost);
 function onKeydown(e: KeyboardEvent) {
@@ -127,7 +128,7 @@ function onKeydown(e: KeyboardEvent) {
       <div class="sheet-write">
         <TitleField v-model="form.title" label="Title" @keydown.enter="save">
           <template #adds><AppMenu v-if="options.more.length" :items="options.more" label="Insert" icon="add" align="start" @select="options.open[$event] = true" /></template>
-          <SubmitButton :problem="problem" :disabled="saving.busy() || (!!event && !changed)" @click="save">{{ saving.busy() ? 'Saving…' : event ? 'Save' : 'Add' }}</SubmitButton>
+          <SubmitButton :problem="problem" :disabled="saving.busy() || (!!event && !changed)" @click="save">{{ saving.busy() ? t('Saving…') : event ? t('Save') : t('Add') }}</SubmitButton>
         </TitleField>
       </div>
       <p class="sheet-error" role="alert">{{ saving.error.value }}</p>

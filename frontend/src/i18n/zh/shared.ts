@@ -26,6 +26,9 @@ export const shared = {
   Cost: '费用',
   'Created by': '创建者',
   Date: '日期',
+  Day: '日期',
+  Message: '消息',
+  Team: '团队',
   'Pull request': 'Pull request',
   'Pull request #{0}': 'Pull request #{0}',
   Days: '日期',
@@ -119,6 +122,12 @@ export const shared = {
   Summary: '总结',
   Team: '团队',
   'Code|to enter': '验证码',
+  Summary: '总结',
+  To: '结束时间',
+  to: '至',
+  'Saving…': '正在保存…',
+  Routines: '定期任务',
+  'Only on this computer': '只在这台电脑上',
 
   // States and choices
   All: '全部',
@@ -168,6 +177,7 @@ export const shared = {
   Actions: '操作',
   Add: '添加',
   Allow: '允许',
+  Answer: '回答',
   'Allow…': '允许…',
   Approve: '批准',
   Back: '返回',
@@ -275,6 +285,11 @@ export const shared = {
   'Being fixed in “{0}”': '正在“{0}”中修复',
   'Since {0}, {1}': '{0} 起，{1}',
   'Remove {0}': '移除 {0}',
+  'Back after the fix in {0}': '在 {0} 中修复后再次出现',
+  '{0} is down': '{0} 无法访问',
+  'Behind {0}': '落后于 {0}',
+  'Conflicts with {0}': '与 {0} 冲突',
+  '{0} of {1} was not released': '{1} 的 {0} 未能发布',
 
   // Sentences
   'Describe the task': '描述任务',
@@ -298,4 +313,5 @@ export const shared = {
   'The agent did not respond.': 'Agent 没有回应。',
   'The browser did not ask for permission.': '浏览器没有询问权限。',
   'The folder was not added.': '未能添加文件夹。',
+  'The page was not opened.': '未能打开页面。',
 };

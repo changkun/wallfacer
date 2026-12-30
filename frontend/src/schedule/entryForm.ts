@@ -1,6 +1,7 @@
 // An event that a person puts on the schedule or changes, as the form holds it, and what is
 // sent for it.
 import type { Daily, EditableEvent, EventPlan } from '../api/types';
+import { t } from '../i18n';
 import { addDays, dateField, dayNamedBy, timeField, withOffset, zoneHere } from '../lib/days';
 import { instant } from '../lib/format';
 import { OWN } from './entries';
@@ -106,11 +107,11 @@ const daily = (form: EntryForm, time: string): Daily => ({ at: time, days: form.
 
 /** Why the form cannot be sent yet, or ''. */
 export function problemOfEntry(form: EntryForm, now: number): string {
-  if (!form.title.trim()) return 'Enter a title.';
-  if (!form.day || (!form.allDay && !(form.from && form.to))) return 'Choose a date and time.';
-  if (!isOver(form, now) && form.steps.task?.trim() === '') return 'Describe the task.';
-  if (form.allDay && !form.again && form.lastDay < form.day) return 'The end date is before the start date.';
-  if (form.again && form.until && form.until < form.day) return 'The end is before the start.';
+  if (!form.title.trim()) return t('Enter a title.');
+  if (!form.day || (!form.allDay && !(form.from && form.to))) return t('Choose a date and time.');
+  if (!isOver(form, now) && form.steps.task?.trim() === '') return t('Describe the task.');
+  if (form.allDay && !form.again && form.lastDay < form.day) return t('The end date is before the start date.');
+  if (form.again && form.until && form.until < form.day) return t('The end is before the start.');
   return '';
 }
 

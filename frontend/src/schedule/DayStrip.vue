@@ -2,6 +2,7 @@
 // The days of a week in one line, of which one is shown below. A dot stands under a day on
 // which something takes place.
 import { computed } from 'vue';
+import { t } from '../i18n';
 import { addDays, startOfDay } from '../lib/days';
 import { date, weekday } from '../lib/format';
 import { onDay, type Entry } from './entries';
@@ -12,7 +13,7 @@ const days = computed(() => Array.from({ length: 7 }, (_, i) => {
   const day = addDays(props.from, i);
   const at = new Date(day);
   return {
-    day, name: weekday(at.getDay()), label: `${weekday(at.getDay(), 'long')}, ${date(day, day)}`, number: at.getDate(),
+    day, name: weekday(at.getDay()), label: t('{0}, {1}', weekday(at.getDay(), 'long'), date(day, day)), number: at.getDate(),
     today: day === startOfDay(props.now), busy: onDay(props.entries, day).some((e) => e.event),
   };
 }));

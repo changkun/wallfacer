@@ -3,6 +3,7 @@
 // each of its series.
 import { computed, ref } from 'vue';
 import type { EventPlan, PlannedEvent } from '../api/types';
+import { t, tn } from '../i18n';
 import { askToNotify, notificationsRefused } from '../lib/notifications';
 import { call } from '../stores/call';
 import { useOpenWorkspaceStore } from '../stores/openWorkspace';
@@ -26,12 +27,12 @@ const workspaces = useWorkspacesStore();
 const plan = computed(() => props.event.plan);
 // A plan for one alone was made on purpose, so that is what is changed first.
 const reach = ref<'all' | 'one'>(plan.value?.occurrence ? 'one' : 'all');
-const REACH = [{ value: 'all', label: 'Series' }, { value: 'one', label: 'Event' }] as const;
+const REACH = [{ value: 'all', label: t('Series') }, { value: 'one', label: t('Event') }] as const;
 
 const remind = computed(() => plan.value?.remind ?? NO_REMINDER);
 const choices = computed(() => {
   const usual = reminders(!!props.event.all_day);
-  return usual.some((c) => c.value === remind.value) ? usual : [...usual, { value: remind.value, label: `${remind.value} minutes before` }];
+  return usual.some((c) => c.value === remind.value) ? usual : [...usual, { value: remind.value, label: tn(remind.value, '{0} minute before', '{0} minutes before') }];
 });
 const elsewhere = computed(() => (plan.value && plan.value.workspace !== workspace.id
   ? workspaces.workspaces.find((w) => w.id === plan.value!.workspace)?.name : ''));
@@ -42,7 +43,7 @@ const saving = useAction(async (change: Partial<EventPlan>) => {
     ...plan.value, calendar, uid, occurrence: reach.value === 'one' ? occurrence : undefined, workspace: workspace.id, all_day, ...change,
   } });
   emit('saved');
-}, { failed: 'The automations were not saved.' });
+}, { failed: t('The automations were not saved.') });
 
 function setReminder(minutes: number) {
   if (minutes !== NO_REMINDER) void askToNotify();

@@ -5,6 +5,7 @@
 import { computed, ref } from 'vue';
 import { useRoute, useRouter } from 'vue-router';
 import type { EditableEvent, EventPlan, Task } from '../api/types';
+import { t } from '../i18n';
 import { addDays, dateField, startOfDay, startOfWeek } from '../lib/days';
 import { date, instant } from '../lib/format';
 import { CALENDAR_PROBLEM } from '../lib/labels';
@@ -36,7 +37,7 @@ import { useRuns, useSchedule } from './useSchedule';
 import { useCalendarView, VIEWS } from './view';
 import WeekView from './WeekView.vue';
 
-const TABS = [{ id: 'calendar', label: 'Calendar' }, { id: 'routines', label: 'Routines' }] as const;
+const TABS = [{ id: 'calendar', label: t('Calendar') }, { id: 'routines', label: t('Routines') }] as const;
 /** The list begins with so many days, and goes on with as many. */
 const DAYS = 14;
 /** Calendars are read 60 days ahead. */
@@ -118,11 +119,11 @@ const editing = useAction(async (reach: Reach) => {
   const { plan } = chosen.value!;
   const event = await loadEvent(chosen.value!, reach);
   writing.value = { event, plan: plan?.occurrence && !event.occurrence ? undefined : plan };
-}, { failed: 'The event was not opened.' });
+}, { failed: t('The event was not opened.') });
 
 const adds = computed(() => (onRoutines.value
-  ? { label: 'New routine', run: () => { making.value = {}; } }
-  : { label: 'New event', run: () => { writing.value = {}; } }));
+  ? { label: t('New routine'), run: () => { making.value = {}; } }
+  : { label: t('New event'), run: () => { writing.value = {}; } }));
 
 /** A press on a free place closes what is open first. */
 function begin(at: number) {
@@ -168,7 +169,7 @@ function saved(at: number, event?: EditableEvent) {
           <LoadState :of="schedule" failed="The events could not be loaded.">
             <p v-for="p in schedule.data.value?.problems" :key="p.account" class="schedule__problem" role="status">
               <AppIcon name="alert" :size="13" />
-              <span>{{ p.name || 'Connected calendars' }}: {{ CALENDAR_PROBLEM[p.code] }} <RouterLink class="link" :to="CALENDARS">Settings</RouterLink></span>
+              <span>{{ p.name || t('Connected calendars') }}: {{ CALENDAR_PROBLEM[p.code] }} <RouterLink class="link" :to="CALENDARS">Settings</RouterLink></span>
             </p>
             <template v-if="inWeek">
               <DayStrip v-if="oneDay" :from="week" :chosen="day" :entries="entries" :now="now" @choose="toDay" />

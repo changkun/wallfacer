@@ -3,6 +3,7 @@
 // start and the name in full; the rest is in the open event.
 import { computed } from 'vue';
 import { addDays } from '../lib/days';
+import { t } from '../i18n';
 import { time, times } from '../lib/format';
 import { timesText } from '../routines/schedule';
 import AppIcon from '../ui/AppIcon.vue';
@@ -15,17 +16,17 @@ const whole = computed(() => coversDay(props.entry, props.day));
 /** Of an event over midnight each day has its own part: "from 22:00", "until 01:00". */
 const when = computed(() => {
   const { start, end } = props.entry;
-  if (whole.value) return 'All day';
+  if (whole.value) return t('All day');
   if (props.short) return time(Math.max(start, props.day));
-  if (start < props.day) return `until ${time(end)}`;
-  if (end > addDays(props.day, 1)) return `from ${time(start)}`;
+  if (start < props.day) return t('until {0}', { as: 'time' }, time(end));
+  if (end > addDays(props.day, 1)) return t('from {0}', { as: 'time' }, time(start));
   return times(start, end);
 });
 const facts = computed(() => {
   const { event, task } = props.entry;
   if (props.short) return '';
   if (!task) return event?.place && !/^https?:/.test(event.place) ? event.place : '';
-  if (task.kind !== 'routine') return 'Task starts';
+  if (task.kind !== 'routine') return t('Task starts');
   // At a time of day the time is there already.
   return props.entry.allDay ? timesText(task) : '';
 });
@@ -33,8 +34,8 @@ const facts = computed(() => {
 const planned = computed(() => {
   const { prepare, notes, write_up, task } = props.entry.event?.plan ?? {};
   return [
-    (prepare || notes || write_up) && { icon: 'notes', says: 'Notes' } as const,
-    task && { icon: 'play', says: 'Starts a task' } as const,
+    (prepare || notes || write_up) && { icon: 'notes', says: t('Notes') } as const,
+    task && { icon: 'play', says: t('Starts a task') } as const,
   ].filter((mark) => !!mark);
 });
 const over = computed(() => props.entry.end <= props.now && !whole.value);

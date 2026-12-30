@@ -1,14 +1,15 @@
 <script lang="ts">
 import type { EventPlan } from '../api/types';
+import { t } from '../i18n';
 
 export type Steps = Pick<EventPlan, 'prepare' | 'notes' | 'write_up' | 'task'>;
 
 /** In the order of time, and the one last that has a text, which is below it. A switch names what is done, and a line of options only what comes of it. */
 export const STEPS = [
-  { id: 'prepare', label: 'Brief', does: 'Write brief', note: 'Before' },
-  { id: 'notes', label: 'Note', does: 'Create note', note: 'At start' },
-  { id: 'write_up', label: 'Summary', does: 'Write summary', note: 'After' },
-  { id: 'task', label: 'Task', does: 'Start task', note: 'At start' },
+  { id: 'prepare', label: t('Brief'), does: t('Write brief'), note: t('Before') },
+  { id: 'notes', label: t('Note'), does: t('Create note'), note: t('At start') },
+  { id: 'write_up', label: t('Summary'), does: t('Write summary'), note: t('After') },
+  { id: 'task', label: t('Task'), does: t('Start task'), note: t('At start') },
 ] as const satisfies { id: keyof Steps; label: string; does: string; note: string }[];
 </script>
 

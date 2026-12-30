@@ -5,6 +5,7 @@
 import { computed, ref } from 'vue';
 import { RouterLink, useRouter } from 'vue-router';
 import type { Calendar, PlannedEvent } from '../api/types';
+import { t } from '../i18n';
 import { ANSWER, TASK_STATUS } from '../lib/labels';
 import { noteLink, taskLink } from '../lib/links';
 import { noteOf } from '../notes/server';
@@ -46,7 +47,7 @@ const tasks = useTaskStore();
 const task = computed(() => startedAt(props.event, tasks.tasks));
 
 const router = useRouter();
-const noting = useAction(async () => router.push(noteLink((await noteOf(props.event)).id)), { failed: 'The note was not opened.' });
+const noting = useAction(async () => router.push(noteLink((await noteOf(props.event)).id)), { failed: t('The note was not opened.') });
 </script>
 
 <template>
@@ -56,7 +57,7 @@ const noting = useAction(async () => router.push(noteLink((await noteOf(props.ev
         <span class="event__mark"><AppIcon name="pin" /></span> <a v-if="isAddress(place)" class="reach" :href="place" target="_blank" rel="noopener noreferrer">{{ place }}</a><span v-else>{{ place }}</span>
       </li>
       <li v-if="!onlyCalendar" title="Calendar">
-        <span class="event__mark"><span class="event__dot" :style="{ '--of': calendar && colorOf(calendar) }" /></span> <span>{{ calendar?.name ?? 'Unknown calendar' }}</span>
+        <span class="event__mark"><span class="event__dot" :style="{ '--of': calendar && colorOf(calendar) }" /></span> <span>{{ calendar?.name ?? t('Unknown calendar') }}</span>
       </li>
       <li v-if="event.occurrence"><span class="event__mark"><AppIcon name="refresh" /></span> <span>Repeats</span></li>
     </ul>
@@ -76,15 +77,15 @@ const noting = useAction(async () => router.push(noteLink((await noteOf(props.ev
       <ul class="event__people">
         <li v-for="p in people" :key="p.email ?? p.name" class="list-row" :class="{ out: p.answer === 'declined' }">
           <PersonMark :name="p.name || p.email || ''" :size="18" />
-          <span class="list-row__name">{{ p.name || p.email }}{{ p.me ? ' (you)' : '' }}</span>
+          <span class="list-row__name">{{ p.me ? t('{0} (you)', p.name || p.email || '') : p.name || p.email }}</span>
           <span v-if="p.answer" class="event__answer">{{ ANSWER[p.answer] }}</span>
         </li>
       </ul>
-      <button v-if="event.people.length > FEW" type="button" class="btn quiet event__more" @click="everybody = !everybody">{{ everybody ? 'Less' : 'More' }}</button>
+      <button v-if="event.people.length > FEW" type="button" class="btn quiet event__more" @click="everybody = !everybody">{{ everybody ? t('Less') : t('More') }}</button>
     </section>
     <section v-if="event.text" aria-label="Description">
       <p class="event__text">{{ text }}</p>
-      <button v-if="event.text.length > SHORT" type="button" class="btn quiet at-edge event__more" @click="wholeText = !wholeText">{{ wholeText ? 'Less' : 'More' }}</button>
+      <button v-if="event.text.length > SHORT" type="button" class="btn quiet at-edge event__more" @click="wholeText = !wholeText">{{ wholeText ? t('Less') : t('More') }}</button>
     </section>
     <EventElsewhere :event="event" :calendar="calendar" />
     <PlanField v-if="comes" :key="`${event.uid}/${event.occurrence}`" :event="event" :started="!!task" @saved="emit('changed')" />

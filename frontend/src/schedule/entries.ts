@@ -1,6 +1,7 @@
 // What is on the schedule: the events of the calendars, the runs of the routines
 // and the tasks that start later, on the days on which they take place.
 import type { Calendar, PlannedEvent, RoutineRun, Schedule, Task } from '../api/types';
+import { t } from '../i18n';
 import { addDays, dayNamedBy, startOfDay } from '../lib/days';
 import { date, dayName, instant, time, times } from '../lib/format';
 import { hueOf } from '../lib/hue';
@@ -30,24 +31,25 @@ const HOUR = 3_600_000;
 export const colorOf = (calendar: Calendar) => calendar.color || (calendar.id === OWN ? 'var(--hue-1)' : hueOf(calendar.name));
 
 /** What an event is called when its calendar does not say. */
-export const eventTitle = (event: Pick<PlannedEvent, 'title'>) => event.title || 'Busy';
+export const eventTitle = (event: Pick<PlannedEvent, 'title'>) => event.title || t('Busy');
 
 /** "Today, Dec 25, 14:00 to 15:00", "Today, Dec 25, all day" */
 export function eventWhen({ start, end, all_day }: Pick<PlannedEvent, 'start' | 'end' | 'all_day'>, now: number): string {
-  const day = (ms: number) => `${dayName(ms, now)}, ${date(ms, now)}`;
+  const day = (ms: number) => t('{0}, {1}', dayName(ms, now), date(ms, now));
   if (all_day) {
     const [first, last] = [dayNamedBy(start), addDays(dayNamedBy(end), -1)];
-    return last > first ? `${day(first)} to ${date(last, now)}` : `${day(first)}, all day`;
+    return last > first ? t('{0} to {1}', day(first), date(last, now)) : t('{0}, all day', day(first));
   }
-  const from = `${day(instant(start))}, `;
-  return date(start) === date(end) ? from + times(instant(start), instant(end)) : `${from}${time(start)} to ${date(end, now)}, ${time(end)}`;
+  const from = day(instant(start));
+  if (date(start) === date(end)) return t('{0}, {1}', from, times(instant(start), instant(end)));
+  return t('{0} to {1}', t('{0}, {1}', from, time(start)), t('{0}, {1}', date(end, now), time(end)));
 }
 
 /** One event of a series is told apart by its time. */
 export const eventKey = (event: Pick<PlannedEvent, 'calendar' | 'uid' | 'start'>) => [event.calendar, event.uid, instant(event.start)].join('/');
 
 /** The task that was started at an event. One that is moved starts another. */
-export const startedAt = (event: PlannedEvent, tasks: Task[]) => tasks.find((t) => t.from_event && eventKey(t.from_event) === eventKey(event));
+export const startedAt = (event: PlannedEvent, tasks: Task[]) => tasks.find((task) => task.from_event && eventKey(task.from_event) === eventKey(event));
 
 export function eventEntries({ calendars, events }: Pick<Schedule, 'calendars' | 'events'>): Entry[] {
   const colors = new Map(calendars.map((c) => [c.id, colorOf(c)]));
