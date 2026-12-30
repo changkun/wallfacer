@@ -24,10 +24,17 @@ export const inbox = {
   'The daily backup failed': '每日备份失败',
   'Slack no longer takes messages': 'Slack 不再接收消息',
 
+  // What there is on a day
+  '{0} events': '{0} 个日程',
+  '1 event at {0}': '1 个日程，{0} 开始',
+  '{0} events, the next at {1}': '{0} 个日程，下一个 {1} 开始',
+  '{0} tasks merged since yesterday': '昨天以来合并了 {0} 个任务',
+
   // Why it waits
   'Since “{0}”': '自“{0}”起',
   'Local and remote {0} have diverged': '本地和远程的 {0} 不一致',
   'The hooks of {0} are not allowed yet': '{0} 的钩子还没有得到允许',
+  '“{0}” is waiting for them': '“{0}”在等待允许',
   '“{0}” failed': '“{0}”失败',
   '“{0}” was interrupted': '“{0}”已中断',
   '“{0}” could not run': '“{0}”无法运行',

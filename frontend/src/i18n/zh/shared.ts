@@ -389,6 +389,7 @@ export const shared = {
   '{0}. {1}': '{0}。{1}',
   'The task was not moved.': '未能移动任务。',
   'The task was not changed.': '未能更改任务。',
+  'Daily summary': '每日摘要',
   'The setting was not saved.': '未能保存设置。',
   'Not saved.': '未能保存。',
   Stopping: '正在停止',

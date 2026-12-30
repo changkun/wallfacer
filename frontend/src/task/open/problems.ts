@@ -1,7 +1,7 @@
 // What reviewers have against the work, one line for each. What several of them name with the
 // same words is one problem.
 import type { WorkVerdict } from '../../api/types.gen';
-import { t } from '../../i18n';
+import { fromServer, t } from '../../i18n';
 import { REVIEW_FAULT_STATE } from '../../lib/labels';
 import { basename } from '../../lib/paths';
 import { plainText } from '../../lib/plainText';
@@ -32,7 +32,7 @@ export function problemsOf(verdict: WorkVerdict): Problem[] {
       });
     }
     // It is all that there is to know of this vote, whoever else has said the same.
-    if (says && outcome !== 'passed') add({ key: `vote ${model} ${says}`, name: plainText(says), word: '' });
+    if (says && outcome !== 'passed') add({ key: `vote ${model} ${says}`, name: plainText(fromServer(says)), word: '' });
   }
   return [...all.values()].sort((a, b) => Number(!!a.withdrawn) - Number(!!b.withdrawn));
 }

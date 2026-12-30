@@ -176,9 +176,10 @@ const sent = ({ to, asks, answers }: Data): Pick<Entry, 'text' | 'task'> => (
 
 /** An error as one sentence, and what a program has printed about it. */
 function errorOf(d: Data): { sentence: string; output: string } {
-  const [error, detail] = [text(d.error) || text(d.message), text(d.detail)];
-  if (error.length > 200 || error.includes('\n')) return { sentence: HAPPENED.error, output: [error, detail].filter(Boolean).join('\n\n') };
-  return { sentence: plainText(fromServer(error)) || HAPPENED.error, output: detail };
+  const [said, detail] = [text(d.error) || text(d.message), text(d.detail)];
+  const error = fromServer(said);
+  if (said.length > 200 || said.includes('\n')) return { sentence: HAPPENED.error, output: [error, detail].filter(Boolean).join('\n\n') };
+  return { sentence: plainText(error) || HAPPENED.error, output: detail };
 }
 
 /** All that is known about the last error. */

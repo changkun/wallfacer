@@ -124,7 +124,6 @@ export const settings = {
   'Failing checks on GitHub': 'GitHub 上失败的检查',
   'Errors and outages in production': '线上的错误和故障',
   'Daily|summary': '每日摘要',
-  'Daily summary': '每日摘要',
 
   // Slack
   'The Slack connection could not be loaded.': '无法加载 Slack 连接。',

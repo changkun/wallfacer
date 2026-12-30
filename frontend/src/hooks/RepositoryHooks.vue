@@ -3,7 +3,7 @@
 // press, all that it has run. Nothing of it runs before a person has read and allowed it.
 import { computed, nextTick, ref, watch } from 'vue';
 import type { HookFile } from '../api/types.gen';
-import { t } from '../i18n';
+import { fromServer, t } from '../i18n';
 import { HOOK_MOMENT, REVIEW_METHOD } from '../lib/labels';
 import { useAction } from '../ui/action';
 import AppIcon from '../ui/AppIcon.vue';
@@ -47,7 +47,7 @@ async function answer(what: 'allowed' | 'never') {
     <AppIcon :name="open ? 'chevron-down' : 'chevron-right'" :size="13" />
   </button>
   <div v-if="open" ref="part" class="row repo-hooks__part" role="group" :aria-label="name ? t('{0} of {1}', { as: 'file' }, HOOK_FILE, name) : HOOK_FILE">
-    <p v-if="file.fault" class="repo-hooks__fault">{{ file.fault }}</p>
+    <p v-if="file.fault" class="repo-hooks__fault">{{ fromServer(file.fault) }}</p>
     <section v-for="s in sections" :key="s.moment">
       <h4>{{ HOOK_MOMENT[s.moment] }}</h4>
       <p v-if="!s.lines.length" class="repo-hooks__none">None</p>

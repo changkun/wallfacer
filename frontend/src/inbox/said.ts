@@ -15,6 +15,7 @@ const TITLES: readonly Built[] = [
   [/^(v?\d\S*) of (.+)$/, (version, name) => t('{0} of {1}', { as: 'branch' }, version, name)],
   [/^(\d+) things wait for you$/, (n) => tn(Number(n), '{0} thing waits for you', '{0} things wait for you')],
   [/^(\d+) new errors? in production$/, (n) => tn(Number(n), '{0} new error in production', '{0} new errors in production')],
+  [/^Daily summary$/, () => t('Daily summary')],
   [/^The daily backup failed$/, () => t('The daily backup failed')],
   [/^Slack no longer takes messages$/, () => t('Slack no longer takes messages')],
 ];
@@ -27,6 +28,7 @@ const REASONS: readonly Built[] = [
   [/^(\d+) proposals?$/, (n) => tn(Number(n), '{0} proposal', '{0} proposals')],
   [/^Local and remote (\S+) have diverged$/, (branch) => t('Local and remote {0} have diverged', branch)],
   [/^The hooks of ([^:]+) are not allowed yet$/, (name) => t('The hooks of {0} are not allowed yet', name)],
+  [/^“(.+)” is waiting for them$/, (task) => t('“{0}” is waiting for them', task)],
   [/^“([^”]+)” failed$/, (hook) => t('“{0}” failed', hook)],
   [/^“([^”]+)” was interrupted$/, (hook) => t('“{0}” was interrupted', hook)],
   [/^“([^”]+)” could not run$/, (hook) => t('“{0}” could not run', hook)],
@@ -38,6 +40,12 @@ const REASONS: readonly Built[] = [
   [/^([^:]+) edited the task\. It does not start automatically$/, (who) => t('{0} edited the task. It does not start automatically', who)],
   [/^Returned (\d+ .+)$/, (answer) => t('Returned {0}', answer)],
   [/^Not reachable from this computer: (.+)$/, (why) => t('Not reachable from this computer: {0}', fromServer(why))],
+  // What there is on a day.
+  [/^(\d+) things? waits? for you$/, (n) => tn(Number(n), '{0} thing waits for you', '{0} things wait for you')],
+  [/^(\d+) tasks? merged since yesterday$/, (n) => tn(Number(n), '{0} task merged since yesterday', '{0} tasks merged since yesterday')],
+  [/^(\d+) events?$/, (n) => tn(Number(n), '{0} event', '{0} events')],
+  [/^1 event at (\d\d:\d\d)$/, (clock) => t('1 event at {0}', clock)],
+  [/^(\d+) events, the next at (\d\d:\d\d)$/, (n, clock) => t('{0} events, the next at {1}', n, clock)],
   // When an event begins.
   [/^In (\d+) minutes?$/, (n) => tn(Number(n), 'In {0} minute', 'In {0} minutes')],
   [/^Began (\d+) minutes? ago$/, (n) => tn(Number(n), 'Began {0} minute ago', 'Began {0} minutes ago')],
@@ -63,23 +71,25 @@ function builtIn(all: readonly Built[], text: string): string | undefined {
 /** The pages of what has a name that somebody wrote: a task, a pull request, a note or an event. */
 const NAMED = /^\/(board\?|shipping\/review|notes\/|schedule)/;
 
-export const titleOf = ({ title, path = '' }: { title: string; path?: string }) => (NAMED.test(path) ? title : builtIn(TITLES, title) ?? title);
+export const titleOf = ({ title, path = '' }: { title: string; path?: string }) => (NAMED.test(path) && title !== 'Daily summary' ? title : builtIn(TITLES, title) ?? title);
 
 /** The reasons have no full stop at their end, and some of the sentences have one where they are looked up. */
 function known(text: string): string | undefined {
   const built = builtIn(REASONS, text);
   if (built) return built;
-  const [whole, sentence] = [fromServer(text), fromServer(`${text}.`)];
+  const [whole, sentence] = [text, `${text}.`].map((each) => fromServer(each, { as: 'plain' }));
   if (whole !== text) return whole;
-  return sentence === `${text}.` ? undefined : sentence.replace(/。$/, '');
+  return sentence! === `${text}.` ? undefined : sentence.replace(/。$/, '');
 }
 export const reasonIn = (text: string) => known(text) ?? text;
 
 /** The text of a notice: why, and what to do then, before the name of the workspace. */
 export function noticeText(text: string): string {
-  const whole = known(text);
-  if (whole) return whole;
   const [, said, place] = /^(.*?)( · [^·]*)?$/s.exec(text) ?? ['', text, ''];
+  const whole = place ? builtIn(REASONS, text) : known(text);
+  if (whole) return whole;
+  const parts = text.split(' · ').map((part) => builtIn(REASONS, part));
+  if (parts.length > 1 && parts.every((part) => part !== undefined)) return parts.join(' · ');
   const between = said.lastIndexOf('. ');
   const all = between < 0 ? [] : [known(said.slice(0, between)), known(said.slice(between + 2))];
   if (all.length && all.every((part) => part !== undefined)) return `${t('{0}. {1}', ...all)}${place ?? ''}`;

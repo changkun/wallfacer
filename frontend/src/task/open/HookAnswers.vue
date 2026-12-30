@@ -11,14 +11,14 @@ const props = defineProps<{ run: HookRun; /** Where the output of the run is. */
 const config = useConfigStore();
 
 const answers = computed(() => (props.run.answers ?? []).map((a, i) => ({
-  path: `${props.output}?answer=${i}`, title: [modelName(config.server, a.model ?? ''), a.outcome && HOOK_OUTCOME[a.outcome]].filter(Boolean).join(' · '),
+  path: `${props.output}?answer=${i}`, failed: a.outcome === 'impossible', title: [modelName(config.server, a.model ?? ''), a.outcome && HOOK_OUTCOME[a.outcome]].filter(Boolean).join(' · '),
 })));
 </script>
 
 <template>
   <template v-for="a in answers" :key="a.path">
     <h4 v-if="answers.length > 1">{{ a.title }}</h4>
-    <HookAnswer :path="a.path" />
+    <HookAnswer :path="a.path" :failed="a.failed" />
   </template>
 </template>
 

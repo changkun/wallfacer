@@ -3,7 +3,7 @@
 import { computed, markRaw } from 'vue';
 import { withAuthToken } from '../../api/client';
 import type { Requirement, TaskRecord } from '../../api/types';
-import { t } from '../../i18n';
+import { fromServer, t } from '../../i18n';
 import { EVIDENCE } from '../../lib/labels';
 import { plainText } from '../../lib/plainText';
 import { call } from '../../stores/call';
@@ -33,7 +33,7 @@ export function useRequirementChecks(task: () => TaskRecord): CheckSource {
     return {
       key: `${i}:${r.says}`,
       name,
-      note: r.why && plainText(r.why),
+      note: r.why && plainText(fromServer(r.why)),
       standing: r.by === 'none' || r.old ? unchecked() : 'shown',
       word: r.old ? OUTDATED : EVIDENCE[r.by],
       picture,
