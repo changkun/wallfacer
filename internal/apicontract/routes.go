@@ -1279,6 +1279,11 @@ var Routes = []Route{
 		Tags:        []string{"explorer"},
 	},
 	{
+		Method: http.MethodGet, Pattern: InWorkspace + "/explorer/blame", Name: "ExplorerBlame",
+		Description: "The commits that changed the lines of a file last. It has no lines for a file that git does not track.",
+		Tags:        []string{"explorer"},
+	},
+	{
 		Method: http.MethodGet, Pattern: InWorkspace + "/explorer/page", Name: "ExplorerPage",
 		Description: "The address at which a browser shows a web page that is a file of a workspace.",
 		Tags:        []string{"explorer"},

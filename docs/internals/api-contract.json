@@ -1,6 +1,6 @@
 {
   "generated_from": "internal/apicontract/routes.go",
-  "route_count": 295,
+  "route_count": 296,
   "routes": [
     {
       "method": "GET",
@@ -2087,6 +2087,15 @@
       "pattern": "/api/o/{org}/w/{workspace}/explorer/file",
       "name": "ExplorerReadFile",
       "description": "Read file contents from a workspace.",
+      "tags": [
+        "explorer"
+      ]
+    },
+    {
+      "method": "GET",
+      "pattern": "/api/o/{org}/w/{workspace}/explorer/blame",
+      "name": "ExplorerBlame",
+      "description": "The commits that changed the lines of a file last. It has no lines for a file that git does not track.",
       "tags": [
         "explorer"
       ]

@@ -1921,6 +1921,27 @@ export interface LineComment {
   text: string;
 }
 
+export interface LineCommit {
+  hash: string;
+  author: string;
+  /** the author is the person who works in the folder */
+  is_you: boolean;
+  at: string;
+  subject: string;
+}
+
+/**
+ * lineHistory says who changed the lines of a file last. It has no lines for a file that git
+ * does not track.
+ */
+export interface LineHistory {
+  /** the ETag of the text that the numbers are of */
+  version: string;
+  commits: LineCommit[];
+  /** from the first line to the last one */
+  lines: LineRange[];
+}
+
 /**
  * lineQuestion is why no work lands in a folder of the workspace at present: the
  * branch has commits on both sides, or the remote does not answer.
@@ -1938,6 +1959,13 @@ export interface LineQuestion {
 /** lineQuestions has one entry for each folder in which no work lands. */
 export interface LineQuestions {
   questions: LineQuestion[];
+}
+
+export interface LineRange {
+  from: number;
+  to: number;
+  /** the place in commits, or -1 for lines that are not committed */
+  commit: number;
 }
 
 /** Status is what the settings show about the connection. The key is not in it. */

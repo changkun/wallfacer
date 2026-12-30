@@ -72,6 +72,7 @@ import type {
   IssueList,
   IssueText,
   LineComment,
+  LineHistory,
   LineQuestions,
   LinearConnection,
   LinearTeamList,
@@ -1605,6 +1606,10 @@ export interface Routes {
   /** Read file contents from a workspace. */
   'GET /explorer/file': {
     answer: BinaryFile | string;
+  };
+  /** The commits that changed the lines of a file last. It has no lines for a file that git does not track. */
+  'GET /explorer/blame': {
+    answer: LineHistory;
   };
   /** The address at which a browser shows a web page that is a file of a workspace. */
   'GET /explorer/page': {
