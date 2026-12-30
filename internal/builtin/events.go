@@ -190,6 +190,14 @@ func (a *account) with(e harness.Event) harness.Event {
 	return e
 }
 
+// quoting is a sentence with the words of the provider after it.
+func quoting(said, provider string) string {
+	if provider == "" {
+		return said
+	}
+	return said + " " + fmt.Sprintf("The provider says: “%s”", provider)
+}
+
 // end returns how the run has ended. Only an agent that has come to its end by itself has a
 // result: whatever else stopped it, the work is not done.
 func (a *account) end(out topos.Outcome) harness.Event {
@@ -200,7 +208,7 @@ func (a *account) end(out topos.Outcome) harness.Event {
 	case session.StopOutputLimit: // Wallfacer has it go on
 		return a.with(harness.Event{Kind: harness.KindResult, Text: answer, StopReason: "max_tokens"})
 	}
-	e := harness.Event{Kind: harness.KindError, Text: "The agent stopped before it was done (" + string(out.StopReason) + ").", StopReason: string(out.StopReason)}
+	e := harness.Event{Kind: harness.KindError, Text: fmt.Sprintf("The agent stopped before it was done (%s).", out.StopReason), StopReason: string(out.StopReason)}
 	if a.why == nil {
 		return a.with(e)
 	}
@@ -211,11 +219,11 @@ func (a *account) end(out topos.Outcome) harness.Event {
 	case out.StopReason == session.StopBudget || models.SpendCode(a.why.Code):
 		e.Text, e.Subtype = "The money or the quota of this key is used up.", harness.AccountLimit
 	case status == http.StatusTooManyRequests:
-		e.Text, e.Subtype = "The key is at its rate limit. "+e.Text, harness.AccountLimit
+		e.Text, e.Subtype = quoting("The key is at its rate limit.", e.Text), harness.AccountLimit
 	case a.why.Code == topos.CodeModelBusy:
 		e.Text, e.Subtype = "The provider of the model is overloaded or does not answer.", harness.AccountLimit
 	case status == http.StatusUnauthorized:
-		e.Text = "The API key was refused. Check it in Settings › Models. " + e.Text
+		e.Text = quoting("The API key was refused. Check it in Settings › Models.", e.Text)
 	}
 	return a.with(e)
 }

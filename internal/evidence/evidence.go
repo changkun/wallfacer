@@ -238,7 +238,7 @@ func (r *reader) add(e Entry) {
 		if is.By == Test {
 			is.Before = end(e.Before)
 			if fails := failsWith(is.After); fails != "" {
-				r.lacks(is, "The test fails: "+short(fails))
+				r.lacks(is, fmt.Sprintf("The test fails: %s", short(fails)))
 				return
 			}
 		}

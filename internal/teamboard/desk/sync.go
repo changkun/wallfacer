@@ -355,10 +355,13 @@ func (r *round) takeText(ctx context.Context, t *store.Task, detail teamboard.De
 	return r.tasks.TakeText(ctx, t.ID, text, shared)
 }
 
+// twoVersions stands in the history of the task before the text that was changed here.
+const twoVersions = "The task was edited here and on the team board at the same time. The version of the board is used. Your version was:"
+
 // keepMine puts a text that was changed here, while somebody else has changed it too, into the
 // history of the task.
 func (r *round) keepMine(ctx context.Context, t *store.Task, mine teamboard.Text) {
-	said := "The task was edited here and on the team board at the same time. The version of the board is used. Your version was:\n\n" + mine.Text
+	said := twoVersions + "\n\n" + mine.Text
 	if mine.Criteria != "" {
 		said += "\n\n" + mine.Criteria
 	}

@@ -74,5 +74,5 @@ func (e *NotInstalledError) Advice() string {
 	case e.At != "":
 		return fmt.Sprintf("%s is not at %s, which %s names.", e.Program.Name, e.At, e.Program.Setting)
 	}
-	return e.Program.Name + " is not on this computer. Settings › Models says how to install it."
+	return fmt.Sprintf("%s is not on this computer. Settings › Models says how to install it.", e.Program.Name)
 }
