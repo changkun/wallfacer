@@ -468,10 +468,14 @@ const standsStill = async (page) => {
 };
 const didNotLand = changed({
   [TASK.csv]: (folder) => ({ landing: { accepted_at: now(), stop: {
-    problem: 'in_the_way', text: 'main in tally cannot be updated because of your uncommitted changes in internal/cli/cli.go. Commit or stash them, then select Merge again.',
+    problem: 'in_the_way', text: 'main in tally cannot be updated because of your uncommitted changes in internal/cli/cli.go. Commit or stash them, then select Retry merge.',
     uncommitted: [{ folder, files: ['internal/cli/cli.go'] }],
   } } }),
 });
+/** An agent has resolved a conflict of work that goes into a pull request, and a person looks at it. */
+const resolved = changed({ [TASK.csv]: (folder) => ({ landing: { accepted_at: now(), by_automation: true, in_pull: [folder], stop: {
+  problem: 'resolved', text: 'The agent resolved a conflict in tally. The agent also changed files without a conflict: `README.md`. Review the changes, then select Create pull request.',
+} } }) });
 /** A task that its person has started while another one runs. */
 const startsNext = changed({ [TASK.signInPage]: () => ({ queued_at: now() }) });
 const lands = (page) => page.getByText('is paused:').first().waitFor({ state: 'attached' });
@@ -813,6 +817,7 @@ export const SCENES = {
   'task-waiting': { at: task(TASK.csv) },
   'task-in-line': { at: task(TASK.csv), before: standsStill, open: lands },
   'task-check-stops': { at: task(TASK.csv), before: checkStops, open: (page) => page.getByRole('main').getByRole('button', { name: 'Retry merge' }).scrollIntoViewIfNeeded() },
+  'task-resolved': { at: task(TASK.csv), before: resolved, open: (page) => page.getByRole('main').getByRole('button', { name: 'Create pull request' }).scrollIntoViewIfNeeded() },
   'task-not-landed': { at: task(TASK.csv), before: didNotLand, open: (page) => page.getByRole('main').getByText('Uncommitted changes').first().waitFor() },
   'board-others': { at: '/board', before: asked, open: (page) => page.getByText('New message from Chen').first().waitFor({ state: 'attached' }) },
   'task-others': { at: task(TASK.csv, 'overview'), before: asked, open: (page) => page.getByRole('main').getByText('Which weeks does it export?').waitFor() },

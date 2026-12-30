@@ -137,6 +137,27 @@ export function inspect({ foreign }) {
     if (Math.abs(off) > 1.5) say('the words of a button are not in its middle', button, `(${off.toFixed(1)}px)`);
   }
 
+  //    The words of a button lie on no other words. A press still reaches the button, so nothing
+  //    else tells. What floats over the page, and a bar over the lines beneath it, may.
+  const floating = (el) => [el, ...parents(el)].some((p) => p.matches('.frost, .foot-button, .pane-edge') || /fixed|sticky/.test(style(p).position) || (style(p).position === 'absolute' && style(p).zIndex > 0));
+  /** The lines of the words that an element has itself, as far as they are seen. */
+  function linesOf(el) {
+    const box = shown(el);
+    if (!box) return [];
+    return [...el.childNodes].filter((n) => n.nodeType === Node.TEXT_NODE && n.data.trim()).flatMap((n) => {
+      const range = document.createRange(); range.selectNodeContents(n);
+      // What is cut off with … goes on behind the edge.
+      return [...range.getClientRects()].map((r) => ({ left: Math.max(r.left, box.left), right: Math.min(r.right, box.right), top: Math.max(r.top, box.top), bottom: Math.min(r.bottom, box.bottom) }));
+    });
+  }
+  const written = all.filter((el) => !el.closest('svg, .cm-editor, .excalidraw, .xterm') && !floating(el)).map((el) => ({ el, lines: linesOf(el) })).filter((w) => w.lines.length);
+  for (const { el, lines } of written) {
+    const button = el.closest('button, .btn');
+    if (!button) continue;
+    const below = written.find((w) => !button.contains(w.el) && !w.el.contains(button) && w.lines.some((a) => lines.some((b) => Math.min(a.right, b.right) - Math.max(a.left, b.left) > 2 && Math.min(a.bottom, b.bottom) - Math.max(a.top, b.top) > 4)));
+    if (below) say('the words of a button lie on other words', button, `(those of ${describe(below.el)})`);
+  }
+
   //    A button of words alone stands on the edge of what is above and below it with its words, and
   //    not with its own edge, which nobody sees.
   const isDrawn = (el) => { const s = style(el); return rgba(s.backgroundColor)[3] > 0 || (parseFloat(s.borderTopWidth) > 0 && rgba(s.borderTopColor)[3] > 0); };
@@ -204,6 +225,18 @@ export function inspect({ foreign }) {
     if (over) say('a notice lies over a text field', field);
   }
 
+  //    Boxes that fill a page side by side are as far from its edges as from each other.
+  for (const row of all.filter((el) => /grid|flex/.test(style(el).display) && !/hidden/.test(style(el).overflowX) && el.closest('main'))) {
+    const pane = row.closest('main').getBoundingClientRect();
+    const boxes = [...row.children].filter((el) => visible(el) && !el.matches('button, a, input') && (rgba(style(el).backgroundColor)[3] > 0 || parseFloat(style(el).borderLeftWidth) > 0)).map((el) => el.getBoundingClientRect());
+    const beside = boxes.filter((b) => b.width > 90 && Math.abs(b.top - boxes[0].top) < 2);
+    if (beside.length < 2) continue;
+    const left = beside[0].left - pane.left, right = pane.right - beside.at(-1).right;
+    if (left > 24 || right < 0 || right > 24) continue; // a text of its own width stands in the middle, and what is wider is scrolled
+    const between = beside.slice(1).map((b, i) => b.left - beside[i].right);
+    if ([right, ...between].some((d) => Math.abs(d - left) > 1)) say('boxes side by side have unequal distances', row, `(${[left, ...between, right].map(Math.round).join(', ')}px)`);
+  }
+
   // 3. Text can be read against what is behind it, and what is cut off can be
   //    read in full somewhere.
   const over = ([r, g, b, a], [R, G, B]) => [r * a + R * (1 - a), g * a + G * (1 - a), b * a + B * (1 - a), 1];
@@ -225,18 +258,6 @@ export function inspect({ foreign }) {
     if (!text || !shown(el) || el.closest('svg, [aria-hidden="true"], :disabled, [aria-disabled="true"], .shiki, .hljs')) continue;
     const s = style(el);
     if (!['400', '500', '590'].includes(s.fontWeight) && !el.closest('.cm-editor, .excalidraw, .xterm')) say('a weight that the design does not have', el, `(${s.fontWeight})`);
-  //    Boxes that fill a page side by side are as far from its edges as from each other.
-  for (const row of all.filter((el) => /grid|flex/.test(style(el).display) && !/hidden/.test(style(el).overflowX) && el.closest('main'))) {
-    const pane = row.closest('main').getBoundingClientRect();
-    const boxes = [...row.children].filter((el) => visible(el) && !el.matches('button, a, input') && (rgba(style(el).backgroundColor)[3] > 0 || parseFloat(style(el).borderLeftWidth) > 0)).map((el) => el.getBoundingClientRect());
-    const beside = boxes.filter((b) => b.width > 90 && Math.abs(b.top - boxes[0].top) < 2);
-    if (beside.length < 2) continue;
-    const left = beside[0].left - pane.left, right = pane.right - beside.at(-1).right;
-    if (left > 24 || right < 0 || right > 24) continue; // a text of its own width stands in the middle, and what is wider is scrolled
-    const between = beside.slice(1).map((b, i) => b.left - beside[i].right);
-    if ([right, ...between].some((d) => Math.abs(d - left) > 1)) say('boxes side by side have unequal distances', row, `(${[left, ...between, right].map(Math.round).join(', ')}px)`);
-  }
-
     const ground = behind(el);
     if (ground) {
       const faint = [el, ...parents(el)].reduce((o, p) => o * Number(style(p).opacity), 1);

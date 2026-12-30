@@ -184,35 +184,47 @@ details[open] > .check .check__rest {
 .checks > li:not(:hover, :focus-within) > .check__step > :deep(.btn) {
   color: var(--ink-3);
 }
-.checks > li:has(> .check__step > button) {
+.checks > li:not(.checks__named):has(> .check__step > button) {
   --step: 40px;
 }
-/* It has two words. */
+/* One with a name of its own is as wide as that name, and its line opens nothing, so it stands
+   beside the words and they end before it. */
 .checks > li.checks__named:has(> .check__step > button) {
-  --step: 92px;
+  --step: 0px;
+  display: flex;
+  align-items: flex-start;
+  column-gap: 12px;
 }
-/* And one of one word before it. */
-.checks > li.checks__named:has(> .check__step > button + button) {
-  --step: 134px;
+.checks__named > :has(> .check) {
+  flex: 1;
+  min-width: 0;
+}
+.checks__named > .check__step {
+  position: static;
+  flex: none;
+  margin-left: auto;
+}
+.checks__named:has(> .check__below) {
+  flex-wrap: wrap;
+}
+.checks__named > .check__below {
+  order: 1;
+  flex: 0 0 100%;
 }
 @media (max-width: 860px) {
   .checks {
     --line: 22px;
     --mark: 0px;
   }
-  .checks > li:has(> .check__step > button) {
+  .checks > li:not(.checks__named):has(> .check__step > button) {
     --step: 44px;
   }
-  .checks > li.checks__named:has(> .check__step > button) {
-    --step: 104px;
+  /* Where they leave less than this for the words, they stand below. */
+  .checks__named {
+    flex-wrap: wrap;
   }
-  /* Two of them leave no room for the words, so they stand below. */
-  .checks > li.checks__named:has(> .check__step > button + button) {
-    --step: 0px;
-  }
-  .check__step:has(> button + button) {
-    position: static;
-    margin-left: calc(-1 * var(--beside));
+  .checks__named > :has(> .check) {
+    flex-basis: 60%;
   }
 }
 </style>
