@@ -12,6 +12,7 @@
     "preview": "vite preview",
     "typecheck": "vue-tsc --noEmit",
     "test": "vitest run",
+    "texts": "bun scripts/i18n/missing.ts",
     "unused": "knip --no-progress --treat-config-hints-as-errors && knip --no-progress --production --exclude types"
   },
   "dependencies": {

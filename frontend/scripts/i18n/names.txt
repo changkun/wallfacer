@@ -1,0 +1,37 @@
+Apple
+Changkun Ou
+Claude
+Cursor
+DeepSeek
+Gemini
+GitHub
+Google
+Google Calendar
+Grok
+Kimi
+Linear
+Meta
+Mistral
+OpenAI
+OpenCode
+OpenRouter
+Qwen
+Sentry
+Slack
+Wallfacer
+Z.ai
+….apps.googleusercontent.com
+/…/ggml-large-v3-turbo.bin
+ABCD-EFGH
+github.com/changkun/wallfacer
+gpt-transcribe
+https://…/basic.ics
+https://api.openai.com
+https://board.example.com
+https://hooks.slack.com/…
+https://wallfacer.example.com
+Incoming Webhooks
+lin_api_…
+migrations/\n*.sql
+whisper-cli
+~/projects/my-app
