@@ -139,6 +139,17 @@ func TestAutomation_ReleasesTheVersionOfWhatCame(t *testing.T) {
 	}
 }
 
+// A pull request that was merged on the host is released before the branch of the folder has it.
+func TestAutomation_ReleasesWhatWasMergedOnTheHost(t *testing.T) {
+	t.Parallel()
+	f := newReleases(t, byTag)
+	f.passed(t, "a.txt")
+	git(t, f.repo, "reset", "-q", "--hard", "HEAD^")
+	f.lookForReleases(t)
+	f.wantTags(t, "v0.1.1", "v0.1.0")
+	f.wantNoFailure(t)
+}
+
 // What kept a commit from being released is for the person, also after a restart.
 func TestAutomation_TriesAReleaseOnce(t *testing.T) {
 	t.Parallel()

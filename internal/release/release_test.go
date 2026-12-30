@@ -290,6 +290,22 @@ func TestATagIsNeverMoved(t *testing.T) {
 	}
 }
 
+// What was merged on the host is released although the branch of the folder does not have it yet.
+func TestTagOnACommitThatOnlyTheRemoteBranchHas(t *testing.T) {
+	r := newRepo(t)
+	remote := r.withRemote()
+	r.commit("merged on the host")
+	order := r.order("v0.1.0")
+	r.git("push", "-q", "origin", "main")
+	r.git("reset", "-q", "--hard", "HEAD^")
+	if err := release.Tag(t.Context(), order, "first"); err != nil {
+		t.Fatal(err)
+	}
+	if got := (repo{t, remote}).git("rev-parse", "v0.1.0^{commit}"); got != order.Commit {
+		t.Errorf("the tag of the remote is on %s, want %s", got, order.Commit)
+	}
+}
+
 func TestWhatCannotBeReleased(t *testing.T) {
 	r := newRepo(t)
 	r.withRemote()

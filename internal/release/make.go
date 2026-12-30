@@ -34,7 +34,7 @@ var (
 type Order struct {
 	Dir    string // the folder of the repository
 	Branch string // the branch that releases are made from
-	Commit string // the full hash of a commit on Branch
+	Commit string // the full hash of a commit on Branch, here or at the remote
 	Tag    string
 }
 
@@ -48,14 +48,21 @@ func (o Order) check(ctx context.Context) error {
 	if o.git(ctx, "rev-parse", "--verify", "--quiet", "refs/tags/"+o.Tag) == nil {
 		return ErrTagExists
 	}
-	if o.git(ctx, "merge-base", "--is-ancestor", o.Commit, "refs/heads/"+o.Branch) != nil {
+	// What was merged on the host is on the branch there before the one of the folder has it.
+	hasRemote := gitorigin.IsSet(ctx, o.Dir)
+	switch {
+	case hasRemote && o.isOn(ctx, "refs/remotes/origin/"+o.Branch):
+		return nil
+	case !o.isOn(ctx, "refs/heads/"+o.Branch):
 		return ErrNotOnBranch
-	}
-	if gitorigin.IsSet(ctx, o.Dir) &&
-		o.git(ctx, "merge-base", "--is-ancestor", o.Commit, "refs/remotes/origin/"+o.Branch) != nil {
+	case hasRemote:
 		return ErrNotPushed
 	}
 	return nil
+}
+
+func (o Order) isOn(ctx context.Context, branch string) bool {
+	return o.git(ctx, "merge-base", "--is-ancestor", o.Commit, branch) == nil
 }
 
 func (o Order) git(ctx context.Context, args ...string) error {
