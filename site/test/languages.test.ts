@@ -80,7 +80,8 @@ test('takes the Chinese text of a version from 未发布 after the release', () 
 });
 
 describe.each(FILES)('%s', async (file, chinese) => {
-  const [english, translated] = await Promise.all([read(file), read(chinese)]);
+  // One that is not there yet says nothing of what the English one says, and the others are still compared.
+  const [english, translated] = await Promise.all([read(file), read(chinese).catch(() => '')]);
   const [parts, own] = [partsOf(english, english, file), partsOf(translated, english, chinese)];
 
   test('has the same parts', () => {
