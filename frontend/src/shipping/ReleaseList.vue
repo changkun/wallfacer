@@ -3,6 +3,7 @@
 // out only when that has ended, so the newest one shows how far it is.
 import { computed, onScopeDispose, ref, watch } from 'vue';
 import type { RecordOnly } from '../api/types.gen';
+import { t } from '../i18n';
 import { call } from '../stores/call';
 import { useAction } from '../ui/action';
 import LoadState from '../ui/LoadState.vue';
@@ -45,7 +46,7 @@ const more = useAction(async () => {
   const before = all.value.at(-1)!.tag;
   const { releases } = await call('GET /shipping/releases', { query: { folder, before } });
   if (all.value.at(-1)?.tag === before && props.repository.folder === folder) older.value = [...older.value, ...releases]; // no other release was made meanwhile
-}, { failed: 'The releases could not be loaded.' });
+}, { failed: t('The releases could not be loaded.') });
 </script>
 
 <template>

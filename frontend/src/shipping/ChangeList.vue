@@ -3,6 +3,7 @@
 // the person wants more, so that what stands below the list is seen as well.
 import { computed, ref, watch } from 'vue';
 import type { RecordOnly, ShippingChanges } from '../api/types.gen';
+import { t } from '../i18n';
 import { call } from '../stores/call';
 import { useAction } from '../ui/action';
 import LoadState from '../ui/LoadState.vue';
@@ -36,7 +37,7 @@ const loading = useAction(async () => {
   const from = next.value;
   const part = await read(from);
   if (next.value === from) rest.value = [...rest.value, part]; // nothing came onto the branch meanwhile
-}, { failed: 'The changes could not be loaded.' });
+}, { failed: t('The changes could not be loaded.') });
 async function showMore() {
   if (asMany.value + AT_ONCE > all.value.length && next.value) await loading.run();
   asMany.value += AT_ONCE;
@@ -46,7 +47,7 @@ async function showMore() {
 <template>
   <LoadState :of="first" failed="The changes could not be loaded." :lines="lines">
     <ul v-if="all.length" class="changes"><ChangeRows :changes="all.slice(0, asMany)" :folder="folder" :url="url" /></ul>
-    <p v-else class="changes__none">{{ next ? 'None among the newest' : 'None' }}</p>
+    <p v-else class="changes__none">{{ next ? t('None among the newest') : t('None') }}</p>
     <button v-if="next || all.length > asMany" type="button" class="btn quiet at-edge" :disabled="loading.busy()" @click="showMore">More</button>
   </LoadState>
 </template>

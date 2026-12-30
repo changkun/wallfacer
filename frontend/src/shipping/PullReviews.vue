@@ -2,6 +2,7 @@
 // What others wrote about a pull request, the newest first, with a way to answer.
 import { computed, ref } from 'vue';
 import type { PullReview } from '../api/types.gen';
+import { t } from '../i18n';
 import { ago, dateTime } from '../lib/format';
 import { useNow } from '../lib/useNow';
 import { call } from '../stores/call';
@@ -22,8 +23,8 @@ const reviews = useResource(
 const newest = computed(() => [...reviews.data.value?.reviews ?? []].reverse());
 const told = (review: PullReview) => !!reviews.data.value?.told.includes(review.id);
 
-const says = (r: PullReview): { dot: Dot; text: string } => (r.changes ? { dot: 'warn', text: 'asked for changes' }
-  : r.approves ? { dot: 'ok', text: 'approved' } : { dot: 'none', text: 'commented' });
+const says = (r: PullReview): { dot: Dot; text: string } => (r.changes ? { dot: 'warn', text: t('asked for changes') }
+  : r.approves ? { dot: 'ok', text: t('approved') } : { dot: 'none', text: t('commented') });
 /** What is answered at the moment: a review by its ID, or a comment by its thread. */
 const answering = ref('');
 </script>
@@ -40,11 +41,11 @@ const answering = ref('');
               <a class="reach said__about" :href="review.url || undefined" target="_blank" rel="noopener" :title="dateTime(review.at, now)">{{ ago(review.at, now) }}</a>
               <span v-if="told(review)" class="said__about">Sent to the agent</span>
             </header>
-            <button type="button" class="btn quiet at-end" :aria-label="`Reply to ${review.author}`" @click="answering = review.id">Reply</button>
+            <button type="button" class="btn quiet at-end" :aria-label="t('Reply to {0}', review.author)" @click="answering = review.id">Reply</button>
             <MarkdownText v-if="review.text" class="said__text" :text="review.text" />
           </div>
           <AnswerField
-            v-if="answering === review.id" :folder="folder" :number="number" :label="`Your reply to ${review.author}`"
+            v-if="answering === review.id" :folder="folder" :number="number" :label="t('Your reply to {0}', review.author)"
             :start="told(review) ? answer : ''" @close="answering = ''"
           />
           <div v-for="comment in review.comments" :key="comment.thread" class="comment" :class="{ 'comment--resolved': comment.resolved }">
@@ -53,11 +54,11 @@ const answering = ref('');
                 <a class="reach said__where" :href="comment.url" target="_blank" rel="noopener"><code>{{ comment.path }}{{ comment.line ? `:${comment.line}` : '' }}</code></a>
                 <span v-if="comment.resolved" class="said__about">Resolved</span>
               </p>
-              <button v-if="!comment.resolved" type="button" class="btn quiet at-end" :aria-label="`Reply to the comment on ${comment.path}`" @click="answering = comment.thread">Reply</button>
+              <button v-if="!comment.resolved" type="button" class="btn quiet at-end" :aria-label="t('Reply to the comment on {0}', comment.path)" @click="answering = comment.thread">Reply</button>
               <MarkdownText class="said__text" :text="comment.text" />
             </div>
             <AnswerField
-              v-if="answering === comment.thread" :folder="folder" :number="number" :thread="comment.thread" :label="`Your reply to the comment on ${comment.path}`" @close="answering = ''"
+              v-if="answering === comment.thread" :folder="folder" :number="number" :thread="comment.thread" :label="t('Your reply to the comment on {0}', comment.path)" @close="answering = ''"
             />
           </div>
         </li>

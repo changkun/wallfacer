@@ -8,7 +8,7 @@ const short = computed(() => props.commit.slice(0, 7));
 </script>
 
 <template>
-  <RouterLink class="link commit-hash reach" :to="commitLink(folder, commit)" :aria-label="`Commit ${short}`"><code>{{ short }}</code></RouterLink>
+  <RouterLink class="link commit-hash reach" :to="commitLink(folder, commit)" :aria-label="t('Commit {0}', short)"><code>{{ short }}</code></RouterLink>
 </template>
 
 <style scoped>

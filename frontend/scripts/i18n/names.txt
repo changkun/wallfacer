@@ -43,3 +43,4 @@ whisper-cli
 package-lock.json, …
 ~/deploy.env
 .env
+v1.0.0

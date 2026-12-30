@@ -23,6 +23,7 @@ const FINISHED = [
   'settings/',
   'shell/',
   'steps/',
+  'shipping/',
   'stores/',
   'task/',
   'team/',

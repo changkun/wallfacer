@@ -11,5 +11,5 @@ const why = computed(() => whyNot(props.repository));
 </script>
 
 <template>
-  <button type="button" class="btn" :class="quiet ? 'quiet lead' : 'sm'" :disabled="repository.releasing || !!why" :title="why || undefined" @click="$emit('release')">{{ repository.releasing ? 'Releasing…' : quiet ? 'Release' : 'Release…' }}</button>
+  <button type="button" class="btn" :class="quiet ? 'quiet lead' : 'sm'" :disabled="repository.releasing || !!why" :title="why || undefined" @click="$emit('release')">{{ repository.releasing ? t('Releasing…') : quiet ? t('Release') : t('Release…') }}</button>
 </template>

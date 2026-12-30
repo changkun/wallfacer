@@ -4,6 +4,7 @@
 import { computed, ref } from 'vue';
 import { useRouter } from 'vue-router';
 import { ApiError } from '../api/client';
+import { fromServer, t } from '../i18n';
 import { ago } from '../lib/format';
 import { hookFileLink } from '../lib/links';
 import { useNow } from '../lib/useNow';
@@ -31,7 +32,7 @@ const OTHER = '';
 const now = useNow();
 const commit = ref(props.repository.releasable);
 const commits = releasable(props.repository).map((c) => ({ value: c.came_with, label: `${c.came_with.slice(0, 8)}  ${c.title}`, hint: ago(c.at, now.value) }));
-const choices = [...props.repository.next.map((v) => ({ value: v, label: v })), { value: OTHER, label: 'Another' }];
+const choices = [...props.repository.next.map((v) => ({ value: v, label: v })), { value: OTHER, label: t('Another') }];
 /** What the release begins with. A version that was chosen and notes that were written stay when the commit is another one. */
 const draft = useResource((signal) => call('GET /shipping/release', { query: { folder: props.repository.folder, commit: commit.value }, signal }), { reloadOn: [commit] });
 const picked = ref<string | null>(null);
@@ -61,14 +62,14 @@ const releasing = useAction(async () => {
   const { folder, command } = props.repository;
   try {
     const made = await call('POST /shipping/release', { body: { folder, commit: commit.value, version: version.value, notes: command ? '' : notes.value, reason: reason.value.trim() } });
-    if (made.problem) toasts.push(made.problem, { kind: 'error' });
+    if (made.problem) toasts.push(fromServer(made.problem), { kind: 'error' });
     return made;
   } catch (e) {
     held.value = e instanceof ApiError && e.code === 'hooks_not_allowed';
     if (e instanceof ApiError && typeof e.details.output === 'string') said.value = e.details.output;
     throw e;
   }
-}, { failed: `${props.repository.name} was not released.`, inline: true, done: (made) => `${made.tag} is released` });
+}, { failed: t('{0} was not released.', props.repository.name), inline: true, done: (made) => t('{0} is released', made.tag) });
 function allow() {
   emit('close');
   void router.push(hookFileLink(props.repository.folder));
@@ -79,13 +80,13 @@ async function release() {
 </script>
 
 <template>
-  <AppDialog open :title="`Release ${repository.name}`" :before-close="() => !releasing.busy()" @close="emit('close')">
+  <AppDialog open :title="t('Release {0}', repository.name)" :before-close="() => !releasing.busy()" @close="emit('close')">
     <LoadState :of="draft" failed="The version and the notes could not be loaded." :lines="10">
       <div class="release">
         <div class="release__field">
           <span class="release__label">Version</span>
           <AppSegments v-if="repository.next.length" v-model="chosen" label="Version" :options="choices" />
-          <input v-if="!chosen" v-model="typed" type="text" class="field" :aria-label="repository.next.length ? 'Another version' : 'Version'" placeholder="v1.0.0" autocomplete="off" spellcheck="false">
+          <input v-if="!chosen" v-model="typed" type="text" class="field" :aria-label="repository.next.length ? t('Another version') : t('Version')" placeholder="v1.0.0" autocomplete="off" spellcheck="false">
         </div>
         <div class="release__field">
           <span class="release__label">Commit</span>
@@ -94,7 +95,7 @@ async function release() {
         </div>
         <div v-if="goingOut.length" class="release__field">
           <span class="release__label">Projects</span>
-          <p class="release__text">{{ goingOut.join(', ') }}</p>
+          <p class="release__text">{{ goingOut.join(t(', ')) }}</p>
         </div>
         <div v-if="repository.command" class="release__field">
           <span class="release__label">Command</span>
@@ -121,7 +122,7 @@ async function release() {
         <pre v-if="said" tabindex="0">{{ said }}</pre>
         <button v-if="held" type="button" class="btn quiet at-edge" @click="allow">Allow…</button>
       </div>
-      <button type="button" class="btn" :disabled="draft.loading.value || !!draft.error.value || !isTag(version) || (!!repository.by_owners && !reason.trim()) || releasing.busy()" @click="release">{{ releasing.busy() ? 'Releasing…' : `Release ${version}` }}</button>
+      <button type="button" class="btn" :disabled="draft.loading.value || !!draft.error.value || !isTag(version) || (!!repository.by_owners && !reason.trim()) || releasing.busy()" @click="release">{{ releasing.busy() ? t('Releasing…') : t('Release {0}', version) }}</button>
     </template>
   </AppDialog>
 </template>

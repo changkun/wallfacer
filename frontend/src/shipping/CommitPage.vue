@@ -5,7 +5,8 @@ import { computed } from 'vue';
 import { useRoute, useRouter } from 'vue-router';
 import MarkdownFile from '../files/MarkdownFile.vue';
 import { isMarkdown } from '../files/markdownPage';
-import { ago, plural } from '../lib/format';
+import { t, tn } from '../i18n';
+import { ago } from '../lib/format';
 import { fileLink, SHIPPING, taskLink } from '../lib/links';
 import { pathIn } from '../lib/paths';
 import { useNow } from '../lib/useNow';
@@ -22,7 +23,7 @@ import CommitTasks from './CommitTasks.vue';
 import RecordEntries from './RecordEntries.vue';
 import { useShippingStore } from './state';
 
-useOneThing(() => ({ label: 'Shipping', to: SHIPPING, over: true }));
+useOneThing(() => ({ label: t('Shipping'), to: SHIPPING, over: true }));
 const route = useRoute();
 const router = useRouter();
 const now = useNow();
@@ -44,7 +45,8 @@ const about = computed(() => {
   const is = change.data.value;
   if (!is) return '';
   return [
-    `${is.author}, ${ago(is.at, now.value)}`, is.release || 'not released', is.commits > 1 && plural(is.commits, 'commit'), files.value.length > 1 && plural(files.value.length, 'file'),
+    t('{0}, {1}', is.author, ago(is.at, now.value)), is.release || t('not released'), is.commits > 1 && tn(is.commits, '{0} commit', '{0} commits'),
+    files.value.length > 1 && tn(files.value.length, '{0} file', '{0} files'),
   ].filter(Boolean).join(' · ');
 });
 /** The one task that it is the work of, where the page has its name already: a button leads there, and no line repeats it. */
@@ -55,7 +57,7 @@ const own = computed(() => {
 </script>
 
 <template>
-  <PageFrame width="text" :title="change.data.value?.title ?? `Commit ${commit.slice(0, 8)}`" :description="about">
+  <PageFrame width="text" :title="change.data.value?.title ?? t('Commit {0}', commit.slice(0, 8))" :description="about">
     <template #actions>
       <RouterLink v-if="own" class="btn quiet lead" :to="taskLink(own)">Task</RouterLink>
       <a v-if="repository?.url" class="btn quiet" :href="`${repository.url}/commit/${commit}`" target="_blank" rel="noopener">{{ commit.slice(0, 8) }} on GitHub</a>

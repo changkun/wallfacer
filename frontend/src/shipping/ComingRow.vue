@@ -2,12 +2,13 @@
 // One piece of work on its way to a branch, wherever it is: in the line of this
 // wallfacer, in review, or in the merge queue of the host.
 import { computed } from 'vue';
+import { t } from '../i18n';
 import { reviewLink, taskLink } from '../lib/links';
 import ChangeStep from './ChangeStep.vue';
 import CommitChecks from './CommitChecks.vue';
 import PullReviews from './PullReviews.vue';
 import ShippingRow from './ShippingRow.vue';
-import { factOf, moreOf, type Coming, type Repository } from './facts';
+import { factOf, partOf, type Coming, type Repository } from './facts';
 
 const props = defineProps<{ work: Coming; repository: Repository; /** The workspace has several, so the row names its own. */ several: boolean }>();
 defineEmits<{ changed: [] }>();
@@ -21,12 +22,12 @@ const text = computed(() => [props.several && props.repository.name, author.valu
 
 <template>
   <ShippingRow
-    :dot="fact.dot" :name="work.task?.title || pull?.title || 'Untitled'" :to="to" :fact="text" :more="moreOf(pull)"
+    :dot="fact.dot" :name="work.task?.title || pull?.title || t('Untitled')" :to="to" :fact="text" :opens="partOf(pull)"
   >
     <ChangeStep :work="work" :repository="repository" :to="to" @changed="$emit('changed')" />
     <template #below>
       <PullReviews v-if="pull?.reviews" :folder="repository.folder" :number="pull.number" />
-      <CommitChecks v-if="pull && moreOf(pull) !== 'Reviews'" :folder="repository.folder" :commit="pull.head" :pull="pull.number" @changed="$emit('changed')" />
+      <CommitChecks v-if="pull && partOf(pull) !== 'reviews'" :folder="repository.folder" :commit="pull.head" :pull="pull.number" @changed="$emit('changed')" />
     </template>
     <template v-if="pull" #acts>
       <a class="btn quiet" :href="pull.url" target="_blank" rel="noopener">#{{ pull.number }} on GitHub</a>

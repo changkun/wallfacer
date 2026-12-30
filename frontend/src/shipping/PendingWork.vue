@@ -18,7 +18,7 @@ const unseen = computed(() => props.page.others_total - props.page.others.length
 </script>
 
 <template>
-  <ShippingSection v-if="goes.any" title="Pending" :about="unseen > 0 ? `${unseen} more on GitHub` : undefined">
+  <ShippingSection v-if="goes.any" title="Pending" :about="unseen > 0 ? t('{0} more on GitHub', unseen) : undefined">
     <AddressDown v-for="d in goes.down" :key="d.note.fault.id" :note="d.note" :source="d.source" @changed="$emit('errorsChanged')" />
     <BranchFailure v-for="failure in goes.failing" :key="failure.commit" :branch="repository.branch" :folder="repository.folder" :failure="failure" @changed="$emit('changed')" />
     <ComingRow v-for="{ work } in goes.works" :key="`${work.task?.id} ${work.pull?.number}`" :work="work" :repository="repository" :several="false" @changed="$emit('changed')" />

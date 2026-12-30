@@ -28,12 +28,12 @@ function follow(folder: string) {
 <template>
   <SettingsCard title="Shipping" bare>
     <ShippingOffers v-if="open" />
-    <ShipSettings :shipping="workspace.shipping" of="the workspace" @change="emit('save', { shipping: $event })" />
+    <ShipSettings :shipping="workspace.shipping" @change="emit('save', { shipping: $event })" />
     <ErrorSources v-if="open" />
   </SettingsCard>
   <SettingsCard v-for="folder in own" :key="folder" :title="basename(folder)">
     <template #state>
-      <button type="button" class="icon-btn sm" :aria-label="`Use the workspace setup for ${basename(folder)}`" title="Use the workspace setup" @click="follow(folder)"><AppIcon name="close" :size="13" /></button>
+      <button type="button" class="icon-btn sm" :aria-label="t('Use the workspace setup for {0}', basename(folder))" title="Use the workspace setup" @click="follow(folder)"><AppIcon name="close" :size="13" /></button>
     </template>
     <ShipSettings :shipping="workspace.shipping_of[folder]!" :of="basename(folder)" @change="set(folder, $event)" />
   </SettingsCard>

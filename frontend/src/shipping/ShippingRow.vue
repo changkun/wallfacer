@@ -3,30 +3,44 @@
 // what can be done. A press anywhere opens what it is about. What it has below the line comes
 // with the arrow after the fact, and with a press on the line where it is about nothing that
 // has a page.
-import { ref } from 'vue';
+import { computed, ref } from 'vue';
 import type { RouteLocationRaw } from 'vue-router';
+import { t } from '../i18n';
 import AppIcon from '../ui/AppIcon.vue';
 import { besideControls } from '../ui/besideControls';
 import type { IconName } from '../ui/icons';
 import PersonMark from '../ui/PersonMark.vue';
 import StateGlyph from '../ui/StateGlyph.vue';
-import { GLYPH_OF, type Dot } from './facts';
+import { GLYPH_OF, type Dot, type Part } from './facts';
 
 const props = defineProps<{
   dot?: Dot; state?: string; /** Its mark while no state has to be known. */ icon?: IconName; name: string; to?: RouteLocationRaw; href?: string;
   /** When it was, at the end of the line. */
   mark?: string;
   person?: string; /** What is known of the person, in place of the name. */ who?: string;
-  fact?: string; /** The fact calls for a look. */ lacks?: boolean; hint?: string; /** What the line has below it, as in "Checks". Without it there is nothing to open. */ more?: string;
+  fact?: string; /** The fact calls for a look. */ lacks?: boolean; hint?: string; /** What the line has below it. Without it there is nothing to open. */ opens?: Part;
 }>();
+/** What the arrow opens, as its tooltip and with the name of the line. */
+const below = computed(() => {
+  const { opens, name } = props;
+  return opens && {
+    checks: { title: t('Checks'), label: t('Checks of {0}', name) },
+    reviews: { title: t('Reviews'), label: t('Reviews of {0}', name) },
+    both: { title: t('Reviews and checks'), label: t('Reviews and checks of {0}', name) },
+    changes: { title: t('Changes'), label: t('Changes of {0}', name) },
+    details: { title: t('Details'), label: t('Details of {0}', name) },
+    output: { title: t('Output'), label: t('Output of {0}', name) },
+    reason: { title: t('Reason'), label: t('Reason of {0}', name) },
+  }[opens];
+});
 const open = defineModel<boolean>('open', { default: false });
 const toggle = () => { open.value = !open.value; };
 const row = ref<HTMLElement | null>(null);
-const press = besideControls(() => { if (props.to || props.href) row.value?.querySelector<HTMLElement>('a.ship-row__name')?.click(); else if (props.more) toggle(); });
+const press = besideControls(() => { if (props.to || props.href) row.value?.querySelector<HTMLElement>('a.ship-row__name')?.click(); else if (props.opens) toggle(); });
 </script>
 
 <template>
-  <li ref="row" class="ship-row" :class="{ 'ship-row--open': open && more, 'ship-row--opens': more || to || href }" @click="press">
+  <li ref="row" class="ship-row" :class="{ 'ship-row--open': open && opens, 'ship-row--opens': opens || to || href }" @click="press">
     <StateGlyph v-if="dot" class="ship-row__glyph" :glyph="GLYPH_OF[dot]" :label="state ?? ''" />
     <AppIcon v-else-if="icon" class="ship-row__glyph ship-row__glyph--plain" :name="icon" :size="16" />
     <span class="ship-row__text">
@@ -36,13 +50,13 @@ const press = besideControls(() => { if (props.to || props.href) row.value?.quer
       <span v-if="$slots.beside" class="ship-row__beside"><slot name="beside" /></span>
       <span v-if="fact || $slots.fact" class="ship-row__fact" :class="{ 'ship-row__fact--lacks': lacks }" :title="hint"><slot name="fact">{{ fact }}</slot></span>
     </span>
-    <button v-if="more" type="button" class="icon-btn sm ship-row__arrow" :title="more" :aria-label="`${more} of ${name}`" :aria-expanded="open" @click="toggle"><AppIcon name="chevron-down" :size="14" /></button>
+    <button v-if="below" type="button" class="icon-btn sm ship-row__arrow" :title="below.title" :aria-label="below.label" :aria-expanded="open" @click="toggle"><AppIcon name="chevron-down" :size="14" /></button>
     <span v-if="$slots.default" class="ship-row__action"><slot /></span>
     <span v-if="person || mark" class="ship-row__end">
       <span v-if="person" class="ship-row__person" :title="who ?? person"><PersonMark :name="person" :size="18" /></span>
       <span class="ship-row__mark" :title="hint">{{ mark }}</span>
     </span>
-    <div v-if="open && more" class="ship-row__below" @click.stop>
+    <div v-if="open && opens" class="ship-row__below" @click.stop>
       <slot name="below" />
       <div v-if="$slots.acts" class="ship-row__acts"><slot name="acts" /></div>
     </div>

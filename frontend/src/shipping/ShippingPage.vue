@@ -4,6 +4,7 @@
 // errors of what is out. All but the first are about one repository.
 import { computed, nextTick, onMounted, ref, watch } from 'vue';
 import { useRoute, useRouter } from 'vue-router';
+import { t } from '../i18n';
 import { workspaceSettings } from '../lib/links';
 import ErrorList from '../production/ErrorList.vue';
 import { useProductionStore } from '../production/production';
@@ -58,7 +59,7 @@ const deployed = computed(() => repository.value?.deployed.filter((d) => !d.wait
 const github = computed(() => repository.value?.url || undefined);
 const SETUP = workspaceSettings('shipping');
 useBarCommands(() => (!repository.value ? [] : [
-  { id: 'setup', label: 'Setup', icon: 'settings', run: () => { void router.push(SETUP); } },
+  { id: 'setup', label: t('Setup'), icon: 'settings', run: () => { void router.push(SETUP); } },
   ...(github.value ? [{ id: 'github', label: 'GitHub', icon: 'github', run: () => { window.open(github.value, '_blank', 'noopener'); } } as const] : []),
 ]));
 
@@ -93,7 +94,7 @@ const nothing = (all: Page) => !all.repositories.length;
   <PageFrame class="shipping" title="Shipping">
     <InBar v-if="repository && !barIsTight" place="tools">
       <RouterLink class="icon-btn" :to="SETUP" aria-label="Setup" title="Setup"><AppIcon name="settings" :size="16" /></RouterLink>
-      <a v-if="github" class="icon-btn" :href="github" target="_blank" rel="noopener" :aria-label="`${repository!.name} on GitHub`" title="GitHub"><LogoMark name="github" plain :size="18" /></a>
+      <a v-if="github" class="icon-btn" :href="github" target="_blank" rel="noopener" :aria-label="t('{0} on GitHub', repository!.name)" title="GitHub"><LogoMark name="github" plain :size="18" /></a>
     </InBar>
     <LoadState :of="page" failed="The repositories could not be loaded." :is-empty="nothing" :lines="8">
       <template #default="{ value }">

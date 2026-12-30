@@ -1,7 +1,8 @@
 // The one fact that a row of the shipping page tells: what holds the work up, or
 // how far it is. The first that is true counts, so the order is the message.
 import type { CheckCounts, CheckState, HookRun, MergeWay, ShippingComing, ShippingDeployment, ShippingPage, ShippingProblem, ShippingPull, ShippingRepository, WorkflowRun } from '../api/types.gen';
-import { duration, listed, nth, plural } from '../lib/format';
+import { t, tn } from '../i18n';
+import { duration, listed, nth } from '../lib/format';
 import { HOOK_OUTCOME, LANDING_STEP, type Glyph } from '../lib/labels';
 
 export type Page = ShippingPage;
@@ -14,56 +15,64 @@ export const GLYPH_OF: Record<Dot, Glyph> = { ok: 'done', err: 'failed', run: 'r
 export interface Fact { dot: Dot; text: string; /** An update is what it needs next. */ behind?: true }
 
 export const CHECK: Record<CheckState, Fact> = {
-  passed: { dot: 'ok', text: 'Passed' },
-  failed: { dot: 'err', text: 'Failed' },
-  running: { dot: 'run', text: 'Running' },
-  no_result: { dot: 'none', text: 'No result' },
+  passed: { dot: 'ok', text: t('Passed') },
+  failed: { dot: 'err', text: t('Failed') },
+  running: { dot: 'run', text: t('Running') },
+  no_result: { dot: 'none', text: t('No result') },
 };
 
 export const PROBLEM: Record<ShippingProblem, string> = {
-  not_connected: 'Connect GitHub to see checks and pull requests.',
-  connection_ended: 'The connection to GitHub has expired. Connect again to see checks and pull requests.',
-  no_access: 'The connection to GitHub has no access to this repository.',
-  limited: 'GitHub rate limit reached. Showing the last known state.',
-  no_answer: 'GitHub is unreachable. Showing the last known state.',
-  not_read: 'The repository could not be read.',
+  not_connected: t('Connect GitHub to see checks and pull requests.'),
+  connection_ended: t('The connection to GitHub has expired. Connect again to see checks and pull requests.'),
+  no_access: t('The connection to GitHub has no access to this repository.'),
+  limited: t('GitHub rate limit reached. Showing the last known state.'),
+  no_answer: t('GitHub is unreachable. Showing the last known state.'),
+  not_read: t('The repository could not be read.'),
 };
 
 const all = (c: CheckCounts) => c.passed + c.failed + c.running + c.no_result;
 
 /** "Anna", "Anna and Bob", "Anna and 2 others" */
 export function people(names: string[]): string {
-  return names.length < 3 ? listed(names) : `${names[0]} and ${names.length - 1} others`;
+  return names.length < 3 ? listed(names) : t('{0} and {1} others', names[0], names.length - 1);
 }
 
-/** ", about 6 min", or nothing when GitHub does not say how long it takes. */
-export const queueLeft = (seconds: number) => (seconds ? `, about ${duration(Math.max(1, Math.round(seconds / 60)) * 60_000)}` : '');
-export const askedText = (pull: ShippingPull) => (pull.asked_by.length ? `${people(pull.asked_by)} requested changes` : 'Changes requested');
+/** "6m", or nothing when GitHub does not say how long it takes. */
+export const queueLeft = (seconds: number) => (seconds ? duration(Math.max(1, Math.round(seconds / 60)) * 60_000) : '');
+export const askedText = (pull: ShippingPull) => (pull.asked_by.length ? t('{0} requested changes', people(pull.asked_by)) : t('Changes requested'));
+
+function queueText({ fails, position, seconds }: NonNullable<ShippingPull['queue']>): Fact {
+  if (fails) return { dot: 'err', text: t('Failed in the merge queue') };
+  const [place, left] = [nth(position), queueLeft(seconds)];
+  return { dot: 'run', text: left ? t('{0} in the merge queue, about {1}', place, left) : t('{0} in the merge queue', place) };
+}
+
+function goodText({ review, checks: { passed }, ready }: ShippingPull): string {
+  if (review === 'approved') return passed ? tn(passed, 'Approved, {0} check passed', 'Approved, {0} checks passed') : t('Approved');
+  if (passed) return tn(passed, '{0} check passed', '{0} checks passed');
+  return ready ? t('Ready to merge') : t('Open', { as: 'pull request' });
+}
 
 function ofPull(pull: ShippingPull, branch: string): Fact {
   const { checks } = pull;
-  if (pull.queue) {
-    return pull.queue.fails ? { dot: 'err', text: 'Failed in the merge queue' }
-      : { dot: 'run', text: `${nth(pull.queue.position)} in the merge queue${queueLeft(pull.queue.seconds)}` };
-  }
-  if (pull.conflict) return { dot: 'err', text: `Conflicts with ${branch}` };
-  if (checks.failed) return { dot: 'err', text: `${checks.failed} of ${plural(all(checks), 'check')} failed` };
+  if (pull.queue) return queueText(pull.queue);
+  if (pull.conflict) return { dot: 'err', text: t('Conflicts with {0}', branch) };
+  if (checks.failed) return { dot: 'err', text: tn(all(checks), '{1} of {0} check failed', '{1} of {0} checks failed', checks.failed) };
   if (pull.review === 'changes_requested') return { dot: 'warn', text: askedText(pull) };
-  if (checks.running) return { dot: 'run', text: `${checks.passed} of ${plural(all(checks), 'check')} passed` };
-  if (pull.waits_for_me) return { dot: 'warn', text: 'Waiting for your review' };
-  if (pull.draft) return { dot: 'none', text: 'Draft' };
+  if (checks.running) return { dot: 'run', text: tn(all(checks), '{1} of {0} check passed', '{1} of {0} checks passed', checks.passed) };
+  if (pull.waits_for_me) return { dot: 'warn', text: t('Waiting for your review') };
+  if (pull.draft) return { dot: 'none', text: t('Draft') };
   // An update can take approvals back, so a review that is missing comes first.
-  if (pull.behind && pull.review !== 'needed') return { dot: 'warn', text: `Behind ${branch}`, behind: true };
-  if (pull.auto) return { dot: 'run', text: 'Auto-merge enabled' };
-  if (pull.review === 'needed') return { dot: 'none', text: 'Waiting for a review' };
-  const good = [pull.review === 'approved' && 'Approved', checks.passed && `${plural(checks.passed, 'check')} passed`].filter(Boolean).join(', ');
-  return { dot: pull.ready ? 'ok' : 'none', text: good || (pull.ready ? 'Ready to merge' : 'Open') };
+  if (pull.behind && pull.review !== 'needed') return { dot: 'warn', text: t('Behind {0}', branch), behind: true };
+  if (pull.auto) return { dot: 'run', text: t('Auto-merge enabled') };
+  if (pull.review === 'needed') return { dot: 'none', text: t('Waiting for a review') };
+  return { dot: pull.ready ? 'ok' : 'none', text: goodText(pull) };
 }
 
 /** What holds a piece of work up. branch is the one it is on its way to. */
 export function factOf(work: Pick<Coming, 'place' | 'step' | 'pull'>, branch: string): Fact {
   if (work.place === 1 && work.step) return { dot: 'run', text: LANDING_STEP[work.step] };
-  if (work.place) return { dot: 'none', text: `${nth(work.place)} in queue` };
+  if (work.place) return { dot: 'none', text: t('{0} in queue', nth(work.place)) };
   return work.pull ? ofPull(work.pull, branch) : { dot: 'none', text: '' };
 }
 
@@ -72,10 +81,15 @@ export function mergeable(pull: ShippingPull): pull is ShippingPull & { merge: M
   return !!pull.merge && !pull.checks.failed && pull.review !== 'changes_requested';
 }
 
-/** What a row has below it, when it has something. */
-export function moreOf(pull: ShippingPull | null): string | undefined {
-  const parts = [pull?.reviews && 'Reviews', pull && all(pull.checks) && 'Checks'].filter(Boolean);
-  return parts.length === 2 ? 'Reviews and checks' : parts[0] || undefined;
+/** What a row can have below it. */
+export type Part = 'checks' | 'reviews' | 'both' | 'changes' | 'details' | 'output' | 'reason';
+
+/** What the row of a pull request has below it, when it has something. */
+export function partOf(pull: ShippingPull | null): Part | undefined {
+  if (!pull) return undefined;
+  const hasChecks = all(pull.checks) > 0;
+  if (pull.reviews) return hasChecks ? 'both' : 'reviews';
+  return hasChecks ? 'checks' : undefined;
 }
 
 /** How far that is what a tag started; nothing when it started nothing. */
@@ -83,18 +97,19 @@ export function runsFact(runs: WorkflowRun[]): Fact | undefined {
   if (!runs.length) return undefined;
   const having = (state: CheckState) => runs.filter((r) => r.state === state);
   const [failed, passed] = [having('failed'), having('passed')];
-  if (failed.length) return { dot: 'err', text: `${failed.map((r) => r.name).join(', ')} failed` };
-  if (having('running').length) return { dot: 'run', text: `${passed.length} of ${plural(runs.length, 'workflow')} finished` };
-  return passed.length ? { dot: 'ok', text: `${runs.length === 1 ? runs[0].name : plural(passed.length, 'workflow')} passed` } : { dot: 'none', text: 'No workflow result' };
+  if (failed.length) return { dot: 'err', text: t('{0} failed', failed.map((r) => r.name).join(t(', '))) };
+  if (having('running').length) return { dot: 'run', text: tn(runs.length, '{1} of {0} workflow finished', '{1} of {0} workflows finished', passed.length) };
+  if (!passed.length) return { dot: 'none', text: t('No workflow result') };
+  return { dot: 'ok', text: runs.length === 1 ? t('{0} passed', runs[0].name) : tn(passed.length, '{0} workflow passed', '{0} workflows passed') };
 }
 
 /** What has become of the hooks after a release; nothing when there are none. */
 export function hooksFact(runs: HookRun[]): Fact | undefined {
   if (!runs.length) return undefined;
   const wrong = runs.find((r) => r.outcome && r.outcome !== 'passed');
-  if (wrong) return { dot: wrong.outcome === 'failed' ? 'err' : 'warn', text: `${wrong.name}: ${HOOK_OUTCOME[wrong.outcome!]}` };
-  if (runs.some((r) => !r.outcome)) return { dot: 'run', text: 'Hooks are running' };
-  return { dot: 'ok', text: `${runs.length === 1 ? runs[0].name : plural(runs.length, 'hook')} passed` };
+  if (wrong) return { dot: wrong.outcome === 'failed' ? 'err' : 'warn', text: t('{0}: {1}', wrong.name, HOOK_OUTCOME[wrong.outcome!]) };
+  if (runs.some((r) => !r.outcome)) return { dot: 'run', text: t('Hooks are running') };
+  return { dot: 'ok', text: runs.length === 1 ? t('{0} passed', runs[0].name) : tn(runs.length, '{0} hook passed', '{0} hooks passed') };
 }
 
 const WORST: Dot[] = ['err', 'warn', 'run', 'ok', 'none'];
@@ -103,15 +118,15 @@ export const worst = (...facts: (Fact | undefined)[]): Fact | undefined => facts
 
 /** What became of a deployment. */
 export function deployedFact(d: Pick<ShippingDeployment, 'state' | 'waits'>): Fact {
-  if (d.waits) return { dot: 'warn', text: 'Waiting for approval' };
-  if (d.state === 'failed') return { dot: 'err', text: 'Failed' };
-  return d.state === 'passed' ? { dot: 'ok', text: 'Deployed' } : { dot: 'run', text: 'Started' };
+  if (d.waits) return { dot: 'warn', text: t('Waiting for approval') };
+  if (d.state === 'failed') return { dot: 'err', text: t('Failed') };
+  return d.state === 'passed' ? { dot: 'ok', text: t('Deployed') } : { dot: 'run', text: t('Started', { as: 'state' }) };
 }
 
 /** What the state of a branch is called, for the dot beside its name. */
 export function branchFact(repository: Repository): Fact | undefined {
-  if (repository.failure) return { dot: 'err', text: `${repository.branch} is failing` };
+  if (repository.failure) return { dot: 'err', text: t('{0} is failing', repository.branch) };
   if (!repository.checks) return undefined;
-  if (repository.checks === 'running') return { dot: 'run', text: `Checks on ${repository.branch} are running` };
-  return repository.checks === 'passed' ? { dot: 'ok', text: `Checks on ${repository.branch} passed` } : { dot: 'none', text: `Checks on ${repository.branch} have no result` };
+  if (repository.checks === 'running') return { dot: 'run', text: t('Checks on {0} are running', repository.branch) };
+  return repository.checks === 'passed' ? { dot: 'ok', text: t('Checks on {0} passed', repository.branch) } : { dot: 'none', text: t('Checks on {0} have no result', repository.branch) };
 }

@@ -3,6 +3,7 @@
 // each and a way to run it again. So "what is broken?" needs no other tab.
 import { onScopeDispose, ref } from 'vue';
 import type { Check } from '../api/types.gen';
+import { t } from '../i18n';
 import { elapsed } from '../lib/format';
 import { useNow } from '../lib/useNow';
 import { call } from '../stores/call';
@@ -34,7 +35,7 @@ const rerun = useAction(async (check: Check) => {
   if (log.value === check.id) log.value = 0;
   await checks.reload();
   emit('changed');
-}, { failed: 'The check was not run again.', key: (check) => String(check.id) });
+}, { failed: t('The check was not run again.'), key: (check) => String(check.id) });
 
 const took = (check: Check) => (check.started_at ? elapsed(check.started_at, check.ended_at ?? '', now.value) : '');
 </script>
@@ -47,7 +48,7 @@ const took = (check: Check) => (check.started_at ? elapsed(check.started_at, che
           <StateGlyph class="check__dot" :glyph="GLYPH_OF[CHECK[check.state].dot]" :label="CHECK[check.state].text" />
           <a v-if="check.url" class="check__name" :href="check.url" target="_blank" rel="noopener">{{ check.name }}</a>
           <span v-else class="check__name">{{ check.name }}</span>
-          <span class="check__text">{{ [took(check), check.required && 'required', check.text].filter(Boolean).join(' · ') }}</span>
+          <span class="check__text">{{ [took(check), check.required && t('required'), check.text].filter(Boolean).join(' · ') }}</span>
           <template v-if="check.id && check.state === 'failed'">
             <button type="button" class="btn quiet" :aria-expanded="log === check.id" @click="log = log === check.id ? 0 : check.id">Log <AppIcon class="check__arrow" name="chevron-down" :size="12" /></button>
             <button type="button" class="btn quiet at-end" :disabled="rerun.busy(String(check.id))" @click="rerun.run(check)">Rerun</button>

@@ -3,7 +3,8 @@
 // many problems they found.
 import { computed } from 'vue';
 import type { PullReadingAnswer } from '../../api/types.gen';
-import { duration, instant, plural } from '../../lib/format';
+import { t, tn } from '../../i18n';
+import { duration, instant } from '../../lib/format';
 import { ANSWER_PROBLEM } from '../../lib/labels';
 import { useNow } from '../../lib/useNow';
 import { call } from '../../stores/call';
@@ -18,11 +19,12 @@ const emit = defineEmits<{ begun: [PullReadingAnswer] }>();
 const now = useNow();
 const starting = useAction(async () => {
   emit('begun', await call('POST /shipping/review/reading', { body: props.place }));
-}, { failed: 'The agent review was not started.', inline: true });
+}, { failed: t('The agent review was not started.'), inline: true });
 
 const verdict = computed(() => {
   const { findings, refuted } = props.reading!;
-  return { text: findings.length ? plural(findings.length, 'problem') : 'No problems found', hint: refuted ? `A second check ruled out ${refuted}${findings.length ? ' more' : ''}.` : undefined };
+  if (!findings.length) return { text: t('No problems found'), hint: refuted ? t('A second check ruled out {0}.', refuted) : undefined };
+  return { text: tn(findings.length, '{0} problem', '{0} problems'), hint: refuted ? t('A second check ruled out {0} more.', refuted) : undefined };
 });
 const outdated = computed(() => props.reading?.state === 'done' && props.reading.head !== props.head);
 </script>
@@ -35,7 +37,7 @@ const outdated = computed(() => props.reading?.state === 'done' && props.reading
     </template>
     <p v-else-if="reading.state === 'looking' || reading.state === 'checking'" class="reading__quiet" role="status">
       <AppIcon name="spinner" :size="13" />
-      {{ reading.state === 'looking' ? 'An agent is reviewing the changes' : 'Another agent is checking the findings' }} · {{ duration(Math.max(0, now - instant(reading.since))) }}
+      {{ reading.state === 'looking' ? t('An agent is reviewing the changes') : t('Another agent is checking the findings') }} · {{ duration(Math.max(0, now - instant(reading.since))) }}
     </p>
     <template v-else>
       <p v-if="reading.state === 'failed'" role="alert">The agent review failed. {{ reading.problem ? ANSWER_PROBLEM[reading.problem] : '' }}</p>

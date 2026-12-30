@@ -11,8 +11,8 @@ const props = defineProps<{
   shipping: Shipping;
   /** The command that a suggestion runs before a merge. Undefined where the hooks of a workspace have it. */
   check?: string;
-  /** What they are about, for those who do not see the page. */
-  of: string;
+  /** What they are about, for those who do not see the page: a repository or an organization, or the whole workspace without it. */
+  of?: string;
   /** They are a suggestion for others, whose own commands stay where it names none. */
   proposed?: boolean;
 }>();
@@ -28,10 +28,10 @@ function change(part: Partial<Shipping>) {
 </script>
 
 <template>
-  <div class="rows" role="group" :aria-label="`Merge and release of ${of}`">
+  <div class="rows" role="group" :aria-label="of ? t('Merge and release of {0}', of) : t('Merge and release of the workspace')">
     <label v-if="check !== undefined" class="row row-field">
       <span class="row-main"><span class="row-title" title="Must pass before a merge">Check</span></span>
-      <input :value="check" class="field ship-command" type="text" aria-label="Check" :placeholder="proposed ? 'Set by each workspace' : 'None'" autocomplete="off" spellcheck="false" @change="emit('check', ($event.target as HTMLInputElement).value.trim())">
+      <input :value="check" class="field ship-command" type="text" aria-label="Check" :placeholder="proposed ? t('Set by each workspace') : t('None')" autocomplete="off" spellcheck="false" @change="emit('check', ($event.target as HTMLInputElement).value.trim())">
     </label>
     <div class="row">
       <span class="row-main"><span class="row-title">Merge</span></span>
@@ -43,7 +43,7 @@ function change(part: Partial<Shipping>) {
     </div>
     <label v-if="shipping.release === 'tag'" class="row row-field">
       <span class="row-main"><span class="row-title" title="Runs in place of pushing the tag. {version} becomes the version.">Command</span></span>
-      <input v-model="command" class="field ship-command" type="text" aria-label="Command" :placeholder="proposed ? 'Set by each workspace' : './release.sh {version}'" autocomplete="off" spellcheck="false" @change="change({ command: command.trim() })">
+      <input v-model="command" class="field ship-command" type="text" aria-label="Command" :placeholder="proposed ? t('Set by each workspace') : './release.sh {version}'" autocomplete="off" spellcheck="false" @change="change({ command: command.trim() })">
     </label>
   </div>
 </template>

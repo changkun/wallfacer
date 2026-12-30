@@ -57,7 +57,7 @@ function decide(take: boolean) {
   <li class="problem" :class="{ 'problem--open': open }" :aria-label="finding.title">
     <button v-if="kept || dropped" type="button" class="problem__row" :aria-expanded="open" @click="opened = !opened">
       <span class="problem__title">{{ finding.title }}</span>
-      <span class="problem__quiet">{{ kept ? 'Kept' : 'Dropped' }}</span>
+      <span class="problem__quiet">{{ kept ? t('Kept') : t('Dropped') }}</span>
       <AppIcon class="problem__arrow" name="chevron-down" :size="14" />
     </button>
     <h3 v-else class="problem__title">{{ finding.title }}</h3>
@@ -73,7 +73,7 @@ function decide(take: boolean) {
         </div>
       </div>
       <CommentForm
-        v-if="kept && writing" :model-value="kept.text" :label="`Comment on ${place}`" verb="OK" undo="Drop"
+        v-if="kept && writing" :model-value="kept.text" :label="t('Comment on {0}', place)" verb="OK" undo="Drop"
         :send="() => { writing = false; }" @update:model-value="emit('write', $event)" @undo="decide(false)"
       />
       <MarkdownText v-else class="problem__text" typed :text="text" />

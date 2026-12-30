@@ -36,7 +36,7 @@ const problem = computed(() => {
         <span>{{ line.name }}</span>
         <a v-if="line.href" class="way__fact way__link" :href="line.href" target="_blank" rel="noopener">{{ line.text }}</a>
         <CommitHash v-else-if="line.commit" class="way__fact" :folder="way.folder" :commit="line.commit" />
-        <button v-else-if="line.below" type="button" class="way__fact way__more" :aria-label="`${line.name}: ${line.text}`" :aria-expanded="open === line.key" @click="open = open === line.key ? '' : line.key">
+        <button v-else-if="line.below" type="button" class="way__fact way__more" :aria-label="t('{0}: {1}', line.name, line.text)" :aria-expanded="open === line.key" @click="open = open === line.key ? '' : line.key">
           {{ line.text }}<AppIcon name="chevron-down" :size="12" />
         </button>
         <span v-else class="way__fact">{{ line.text }}</span>

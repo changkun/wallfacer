@@ -62,7 +62,6 @@ export const shell = {
   'Terminal ({0})': '终端 ({0})',
   'Sync failed.': '同步失败。',
   'Rebase failed.': '变基失败。',
-  '{0} of {1}|branch': '{1} 的 {0}',
   'Rebase {1} on {2}, which has {0} new commits': '把 {1} 变基到 {2}，它有 {0} 个新提交',
   Rebase: '变基',
   'Search or enter a folder path': '搜索，或输入文件夹路径',

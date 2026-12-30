@@ -3,6 +3,7 @@
 // it asks again now and then.
 import { defineStore } from 'pinia';
 import { computed, markRaw } from 'vue';
+import { t } from '../i18n';
 import { call } from '../stores/call';
 import { useOpenWorkspaceStore } from '../stores/openWorkspace';
 import { useTaskStore } from '../stores/tasks';
@@ -17,7 +18,7 @@ export const useShippingStore = defineStore('shipping', () => {
   const workspace = useOpenWorkspaceStore();
   const tasks = useTaskStore();
   // A task that is accepted, lands or is taken back changes the answer.
-  const states = computed(() => tasks.tasks.map((t) => `${t.id}:${t.status}`).join());
+  const states = computed(() => tasks.tasks.map(({ id, status }) => `${id}:${status}`).join());
   const page = useResource(
     (signal) => (workspace.folders.length ? call('GET /shipping', { signal }) : Promise.resolve(NOTHING)),
     { reloadOn: [states, () => workspace.foldersKey], forgetOn: [() => workspace.id] },
@@ -27,7 +28,7 @@ export const useShippingStore = defineStore('shipping', () => {
     const { coming = [], repositories = [] } = page.data.value ?? {};
     const branches = new Map(repositories.map((r) => [r.name, r.branch]));
     return new Map<string, TaskPull>(coming.flatMap(({ pull, task, repository }) => (
-      pull && task ? [[task.id, { pull, fact: factOf({ pull, place: 0 }, branches.get(repository) ?? 'its branch') }]] : [])));
+      pull && task ? [[task.id, { pull, fact: factOf({ pull, place: 0 }, branches.get(repository) ?? t('its branch')) }]] : [])));
   });
   /**
    * The open pull request of a task, with what holds it up. Of several it is the

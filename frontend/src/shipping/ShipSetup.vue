@@ -4,6 +4,7 @@
 // changes it or begins without a suggestion.
 import { computed } from 'vue';
 import type { Shipping } from '../api/types.gen';
+import { t } from '../i18n';
 import { useOpenWorkspaceStore } from '../stores/openWorkspace';
 import { useWorkspacesStore } from '../stores/workspaces';
 import { useAction } from '../ui/action';
@@ -28,7 +29,7 @@ function change(shipping: Shipping) {
 const saving = useAction(async () => {
   await workspaces.update(open.id, changeOf(draft.value!, open.state!.workspace));
   draft.value = null;
-}, { failed: 'The change was not saved.' });
+}, { failed: t('The change was not saved.') });
 </script>
 
 <template>

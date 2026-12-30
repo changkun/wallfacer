@@ -25,7 +25,7 @@ const needs = computed(() => needsOf(props.page, props.production));
     <AddressDown v-for="d in needs.down" :key="d.note.fault.id" :note="d.note" :source="d.source" @changed="$emit('errorsChanged')" />
     <BranchFailure
       v-for="{ repository: r, failure } in needs.failing" :key="r.folder"
-      :branch="several ? `${r.branch} of ${r.name}` : r.branch" :folder="r.folder" :failure="failure" @changed="$emit('changed')"
+      :branch="several ? t('{0} of {1}', { as: 'branch' }, r.branch, r.name) : r.branch" :folder="r.folder" :failure="failure" @changed="$emit('changed')"
     />
     <FailedRelease v-for="{ repository: r, failed } in needs.unreleased" :key="`${r.folder} release`" :failed="failed" :folder="r.folder" :of="several ? r.name : undefined" />
     <ErrorRow v-for="note in needs.errors" :key="`${note.source} ${note.fault.id}`" :note="note" @changed="$emit('errorsChanged')" />

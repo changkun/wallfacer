@@ -12,11 +12,11 @@ const emit = defineEmits<{ show: [at: string]; remove: [name: string] }>();
 <template>
   <ul class="own" aria-label="Comments">
     <li v-for="c in comments" :key="nameOfComment(c)">
-      <button type="button" class="own__comment" :disabled="!isShown(files, c)" :title="isShown(files, c) ? `Show ${c.path}, line ${c.line}` : 'This line is no longer in the changes. The comment is posted with your text.'" @click="emit('show', c.at)">
-        <span class="own__text">{{ c.text.trim().split('\n')[0] || 'Empty comment' }}</span>
+      <button type="button" class="own__comment" :disabled="!isShown(files, c)" :title="isShown(files, c) ? t('Show {0}, line {1}', c.path, c.line) : t('This line is no longer in the changes. The comment is posted with your text.')" @click="emit('show', c.at)">
+        <span class="own__text">{{ c.text.trim().split('\n')[0] || t('Empty comment') }}</span>
         <span class="own__place">{{ c.path.split('/').at(-1) }}:{{ c.line }}</span>
       </button>
-      <button type="button" class="icon-btn sm" :aria-label="`Remove the comment on ${c.path}, line ${c.line}`" title="Remove" @click="emit('remove', nameOfComment(c))"><AppIcon name="close" :size="12" /></button>
+      <button type="button" class="icon-btn sm" :aria-label="t('Remove the comment on {0}, line {1}', c.path, c.line)" title="Remove" @click="emit('remove', nameOfComment(c))"><AppIcon name="close" :size="12" /></button>
     </li>
   </ul>
 </template>

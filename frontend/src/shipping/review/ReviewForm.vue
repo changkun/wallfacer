@@ -4,7 +4,7 @@
 import { computed } from 'vue';
 import type { ReviewVerdict } from '../../api/types.gen';
 import { fileSource } from '../../chat/mentions';
-import { plural } from '../../lib/format';
+import { t, tn } from '../../i18n';
 import { useAction } from '../../ui/action';
 import AtFoot from '../../ui/AtFoot.vue';
 import MarkdownField from '../../ui/markdown/MarkdownField.vue';
@@ -25,22 +25,25 @@ const id = computed(() => idOf(props.place));
 const draft = computed(() => reviews.of(id.value));
 const text = computed({ get: () => draft.value.text, set: (v) => reviews.write(id.value, v) });
 const comments = computed(() => draft.value.comments.filter((c) => c.text.trim()).length);
-const missing = computed(() => (text.value.trim() || comments.value ? '' : 'Write a review or a comment first.'));
+const missing = computed(() => (text.value.trim() || comments.value ? '' : t('Write a review or a comment first.')));
 
-const about = computed(() => [`Posts to GitHub${comments.value ? ` with ${plural(comments.value, 'comment')}` : ''}`, props.undecided && `${props.undecided} undecided`].filter(Boolean).join(' · '));
+const about = computed(() => [
+  comments.value ? tn(comments.value, 'Posts to GitHub with {0} comment', 'Posts to GitHub with {0} comments') : t('Posts to GitHub'),
+  props.undecided && t('{0} undecided', props.undecided),
+].filter(Boolean).join(' · '));
 /** GitHub lets nobody judge their own pull request. */
 const answers = computed(() => {
   // While something is undecided, no answer is the next step.
   const next = props.undecided === 0 ? (props.pull.mine ? 'comment' : comments.value ? 'changes' : 'approve') : undefined;
   const all: { verdict: ReviewVerdict; label: string; does: string; problem: string }[] = [
-    { verdict: 'approve', label: 'Approve', does: 'Approves the pull request on GitHub', problem: '' },
-    { verdict: 'changes', label: 'Send back', does: 'Requests changes on GitHub', problem: missing.value },
-    { verdict: 'comment', label: 'Comment', does: 'Comments on GitHub without a decision', problem: missing.value },
+    { verdict: 'approve', label: t('Approve'), does: t('Approves the pull request on GitHub'), problem: '' },
+    { verdict: 'changes', label: t('Send back'), does: t('Requests changes on GitHub'), problem: missing.value },
+    { verdict: 'comment', label: t('Comment'), does: t('Comments on GitHub without a decision'), problem: missing.value },
   ];
   return all.filter((a) => !props.pull.mine || a.verdict === 'comment').map((a) => ({ ...a, look: a.verdict === next ? 'sm' : a.verdict === 'comment' ? 'quiet' : 'quiet lead' }));
 });
 
-const posting = useAction((verdict: ReviewVerdict) => reviews.post(props.place, props.pull, props.files, verdict), { failed: 'The review was not posted.', done: 'Review posted on GitHub', inline: true });
+const posting = useAction((verdict: ReviewVerdict) => reviews.post(props.place, props.pull, props.files, verdict), { failed: t('The review was not posted.'), done: t('Review posted on GitHub'), inline: true });
 async function post(verdict: ReviewVerdict) {
   if (await posting.run(verdict)) emit('posted');
 }

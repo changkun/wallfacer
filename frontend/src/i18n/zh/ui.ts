@@ -17,7 +17,6 @@ export const ui = {
   Copied: '已复制',
   Copy: '复制',
   'Copy output': '复制输出',
-  'Output of {0}': '{0} 的输出',
   'No output yet.': '还没有输出。',
   Loading: '正在加载',
   'Queued messages': '排队的消息',

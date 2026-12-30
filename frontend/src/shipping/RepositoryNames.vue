@@ -3,7 +3,7 @@
 // is about the one that is chosen, which the address names.
 import type { RouteLocationRaw } from 'vue-router';
 import StateGlyph from '../ui/StateGlyph.vue';
-import { readyOf, releases } from './answer';
+import { amountOf, readyOf, releases } from './answer';
 import { branchFact, GLYPH_OF, type Repository } from './facts';
 
 defineProps<{ repositories: Repository[]; chosen: string; linkOf: (repository: Repository) => RouteLocationRaw }>();
@@ -14,7 +14,7 @@ defineProps<{ repositories: Repository[]; chosen: string; linkOf: (repository: R
     <RouterLink v-for="r in repositories" :key="r.folder" class="tab" :to="linkOf(r)" replace :aria-current="r.folder === chosen ? 'true' : undefined">
       <StateGlyph v-if="branchFact(r)" :glyph="GLYPH_OF[branchFact(r)!.dot]" :label="branchFact(r)!.text" />
       {{ r.name }}
-      <span v-if="releases(r) && r.waiting_total" class="repositories__size">{{ readyOf(r).amount }}</span>
+      <span v-if="releases(r) && r.waiting_total" class="repositories__size">{{ amountOf(readyOf(r).changes) }}</span>
     </RouterLink>
   </nav>
 </template>

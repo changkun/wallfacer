@@ -5,7 +5,7 @@
 import { computed, nextTick, ref, watch } from 'vue';
 import { useRoute, useRouter } from 'vue-router';
 import type { PullReadingAnswer } from '../../api/types.gen';
-import { plural } from '../../lib/format';
+import { t } from '../../i18n';
 import { SHIPPING } from '../../lib/links';
 import { call } from '../../stores/call';
 import { commentOn, fileKey, parseDiff, placeOf, type DiffFile, type DiffLine } from '../../task/open/diff';
@@ -25,7 +25,7 @@ import ProblemCard from './ProblemCard.vue';
 import ReadingPart from './ReadingPart.vue';
 import ReviewForm from './ReviewForm.vue';
 
-useOneThing(() => ({ label: 'Shipping', to: SHIPPING, over: true }));
+useOneThing(() => ({ label: t('Shipping'), to: SHIPPING, over: true }));
 const route = useRoute();
 const router = useRouter();
 const place = computed<PullPlace>(() => ({ folder: String(route.query.folder ?? ''), number: Number(route.query.number) || 0 }));
@@ -85,7 +85,7 @@ async function show(at: string) {
 </script>
 
 <template>
-  <PageFrame :title="pull.data.value?.title ?? `Pull request #${place.number}`" :description="pull.data.value?.author">
+  <PageFrame :title="pull.data.value?.title ?? t('Pull request #{0}', place.number)" :description="pull.data.value?.author">
     <template #actions>
       <a v-if="pull.data.value" class="btn quiet at-edge at-end" :href="pull.data.value.url" target="_blank" rel="noopener">#{{ place.number }} on GitHub</a>
     </template>
@@ -110,7 +110,7 @@ async function show(at: string) {
             <details ref="changes" class="pull__part">
               <summary>
                 <AppIcon name="chevron-right" :size="12" /> Changes
-                <span class="pull__size">{{ plural(files.length, 'file') }}</span>
+                <span class="pull__size">{{ tn(files.length, '{0} file', '{0} files') }}</span>
                 <ChangeSize v-if="files.length" class="pull__sum" :added="sum('adds')" :removed="sum('dels')" short />
               </summary>
               <div class="pull__changes">

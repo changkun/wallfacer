@@ -3,6 +3,7 @@
 // aside in this browser is not shown there again.
 import { defineStore } from 'pinia';
 import { computed, ref, watch } from 'vue';
+import { t } from '../i18n';
 import { getStored, setStored } from '../lib/storage';
 import { call, type AnswerOf } from '../stores/call';
 import { useOpenWorkspaceStore } from '../stores/openWorkspace';
@@ -34,7 +35,7 @@ export const useOffersStore = defineStore('shippingOffers', () => {
     aside.value = [...aside.value, idOf(offer)];
     setStored(key.value, JSON.stringify(aside.value));
   }
-  const taking = useAction((offer: Offer) => workspaces.update(open.id, changeOf(offer.patch, open.state!.workspace)), { failed: 'The change was not saved.' });
+  const taking = useAction((offer: Offer) => workspaces.update(open.id, changeOf(offer.patch, open.state!.workspace)), { failed: t('The change was not saved.') });
 
   return {
     offers, putAside,

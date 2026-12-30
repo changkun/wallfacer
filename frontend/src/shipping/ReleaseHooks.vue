@@ -24,7 +24,7 @@ const lines = computed(() => props.runs.map((run) => {
 
 <template>
   <ul aria-label="Hooks">
-    <ShippingRow v-for="line in lines" :key="line.key" :dot="line.dot" :name="line.name" :fact="line.word" :more="line.output && 'Output'">
+    <ShippingRow v-for="line in lines" :key="line.key" :dot="line.dot" :name="line.name" :fact="line.word" :opens="line.output && 'output'">
       <template v-if="line.output" #below><component :is="line.output.is" v-bind="line.output.props" /></template>
     </ShippingRow>
   </ul>

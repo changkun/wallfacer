@@ -2,6 +2,7 @@
 // Writes on GitHub in the person's name: in the thread of a comment, or below the
 // pull request.
 import { ref } from 'vue';
+import { t } from '../i18n';
 import { call, type BodyOf } from '../stores/call';
 import { useAction } from '../ui/action';
 import AtFoot from '../ui/AtFoot.vue';
@@ -13,7 +14,7 @@ const emit = defineEmits<{ close: [] }>();
 
 const text = ref(props.start ?? '');
 const posting = useAction((body: BodyOf<'POST /shipping/reviews/answer'>) => call('POST /shipping/reviews/answer', { body }), {
-  failed: 'The reply was not posted.', done: 'Reply posted on GitHub', inline: true,
+  failed: t('The reply was not posted.'), done: t('Reply posted on GitHub'), inline: true,
 });
 async function post() {
   if (await posting.run({ folder: props.folder, number: props.number, thread: props.thread, text: text.value.trim() })) emit('close');
@@ -23,7 +24,7 @@ async function post() {
 <template>
   <AtFoot v-slot="{ there }" :about="label" leave="Cancel" @leave="$emit('close')">
     <div class="answer" :class="{ 'answer--there': there }">
-      <MarkdownField v-model="text" :label="label" :placeholder="there ? 'Reply' : label">
+      <MarkdownField v-model="text" :label="label" :placeholder="there ? t('Reply') : label">
         <button v-if="!there" type="button" class="btn quiet" @click="$emit('close')">Cancel</button>
         <SendButton label="Post" :disabled="!text.trim()" :busy="posting.busy()" @click="post" />
       </MarkdownField>

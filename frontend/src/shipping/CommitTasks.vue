@@ -8,11 +8,11 @@ import AppIcon from '../ui/AppIcon.vue';
 import type { Entry } from './record';
 
 const props = defineProps<{ entries: Entry[]; /** Those that can be opened here. */ tasks: ShippingTask[] }>();
-const gone = computed(() => props.entries.filter((e) => !props.tasks.some((t) => t.id.startsWith(e.task))));
+const gone = computed(() => props.entries.filter((e) => !props.tasks.some((task) => task.id.startsWith(e.task))));
 </script>
 
 <template>
-  <ul class="commit-tasks" :aria-label="tasks.length + gone.length > 1 ? 'Tasks' : 'Task'">
+  <ul class="commit-tasks" :aria-label="tasks.length + gone.length > 1 ? t('Tasks') : t('Task')">
     <li v-for="task in tasks" :key="task.id"><AppIcon name="board" :size="14" /><RouterLink :to="taskLink(task.id)">{{ task.title }}</RouterLink></li>
     <li v-for="entry in gone" :key="entry.task"><AppIcon name="board" :size="14" /><span>{{ entry.title }}</span></li>
   </ul>
