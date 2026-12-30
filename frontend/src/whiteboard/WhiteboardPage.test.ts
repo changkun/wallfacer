@@ -471,7 +471,7 @@ describe('an agent', () => {
   it('gets the drawing with the message that the person writes, when the chat is opened over it', async () => {
     await start();
     await press('Chat');
-    expect(wordsOf(attached()!)).toBe('Sign-in');
+    expect(wordsOf(attached()!)).toBe('Drawing: Sign-in');
     expect(server.sent('POST /attachments')).toHaveLength(0);
     await fill(field('Message'), 'What is missing?');
     await send();
@@ -493,7 +493,7 @@ describe('an agent', () => {
     await vi.waitFor(() => control('Chat'));
     await quiet();
     await press('Chat');
-    expect(wordsOf(attached()!)).toBe('Sign-in');
+    expect(wordsOf(attached()!)).toBe('Drawing: Sign-in');
     await fill(field('Message'), 'What is missing?');
     await press('Send');
     arrive();
@@ -518,7 +518,7 @@ describe('an agent', () => {
     await quiet();
     expect(useChatWindowStore().open).toBe(true);
     expect(textIn(field('Message'))).toBe('Write a spec for what is in the drawing “Sign-in”. ');
-    expect(wordsOf(attached()!)).toBe('Sign-in');
+    expect(wordsOf(attached()!)).toBe('Drawing: Sign-in');
     expect(chat.posted()).toEqual([]);
   });
 
@@ -530,7 +530,7 @@ describe('an agent', () => {
     await press('Tasks');
     await quiet();
     expect(textIn(field('Message'))).toBe('Propose tasks to build what is in the drawing “Sign-in”. ');
-    expect(wordsOf(attached()!)).toBe('Sign-in');
+    expect(wordsOf(attached()!)).toBe('Drawing: Sign-in');
     await send();
     const [picture, words] = await sent();
     expect(picture[1]).toBe('box,word,other');
@@ -549,7 +549,7 @@ describe('an agent', () => {
     await press('Tasks from selection');
     await quiet();
     expect(textIn(field('Message'))).toBe('Propose tasks to build the selected shapes of the drawing “Sign-in”. ');
-    expect(wordsOf(attached()!)).toBe('Sign-in1 shape of it');
+    expect(wordsOf(attached()!)).toBe('Drawing: Sign-in 1 shape of it');
     board.select('other'); // what was asked about stays
     await nextTick();
     await send();
@@ -558,7 +558,7 @@ describe('an agent', () => {
     expect(words[1]).toContain('# Selected shapes of Sign-in');
     expect(words[1]).not.toContain('Not this');
     await attach('This drawing');
-    expect(wordsOf(attached()!)).toBe('Sign-in');
+    expect(wordsOf(attached()!)).toBe('Drawing: Sign-in');
   });
 
   it('is not asked about selected shapes that are gone', async () => {

@@ -61,9 +61,9 @@ storage before it is sent, so that two tabs do not send it twice.
 
 ## What a message is about
 
-It stands under the field in grey words (`SubjectLine.vue`): the name of a spec leads to it, and
-× takes it off. None is the whole workspace. A message says "Context: …" itself only when it was
-about another spec than the one under the field, so that one name does not stand twice. A chat about a task is about nothing else. Otherwise it is the choice of
+It stands above the field as a chip that says what it is (`SubjectLine.vue`): **Spec:** and its name, which leads to it, and
+× to take it off. None is the whole workspace. A message says "Context: …" itself only when it was
+about another spec than the one above the field, so that one name does not stand twice. A chat about a task is about nothing else. Otherwise it is the choice of
 the person, made with **+** of the field (`SpecPicker.vue`), else what a
 message that is begun was begun for (`Kept.writtenFor`), else the spec that Plan shows, else the one the
 chat was about last. A command that needs a spec is not sent without one. The

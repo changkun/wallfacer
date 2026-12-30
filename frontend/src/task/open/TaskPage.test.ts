@@ -679,7 +679,7 @@ describe('the changes', () => {
     await press('Comment', document.querySelector('.diff-below')!);
     expect(cards()).toEqual(['You just now Not sent Not this word']);
     await press('Overview');
-    await press('With 1 comment');
+    await press('1 comment', document.querySelector('.reply .attached')!);
     await press(/^greeting.go:2/);
     expect(tabs()[2]).toBe('*Changes');
     expect(document.querySelector('.diff-line.is-target')!.textContent).toContain('new');
@@ -706,8 +706,8 @@ describe('the changes', () => {
     await fill(field('Comment on line 2'), 'Not `this` **word**\n\nIt is old.');
     await press('Comment', document.querySelector('.diff-below')!);
     expect(cards()).toHaveLength(1);
-    expect(says()).toContain('With 1 comment');
-    expect(() => control('With 1 comment')).toThrow();
+    expect(wordsOf(document.querySelector('.reply .attached')!)).toBe('1 comment');
+    expect(() => control('1 comment', document.querySelector('.reply .attached')!)).toThrow();
   });
 
   it('show each comment below its line, with what the agent says and how far it is', async () => {
@@ -725,7 +725,7 @@ describe('the changes', () => {
     await fill(field('Reply'), 'Shorter is not clearer.');
     await press('Reply', first);
     expect(cards()[1]).toBe('You just now Why? Agent just now It is shorter. You just now Not sent Shorter is not clearer.');
-    expect(says()).toContain('With 1 comment');
+    expect(wordsOf(document.querySelector('.reply .attached')!)).toBe('1 comment');
     await press('Resolve', document.querySelector('.comment')!);
     expect(cards()[0]).toBe('And this? Resolved');
     expect(server.sent('PATCH /tasks/t1/comments/c2')).toEqual([{ resolved: true }]);

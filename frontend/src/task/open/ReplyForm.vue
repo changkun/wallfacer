@@ -11,8 +11,8 @@ import { firstLine } from '../../lib/plainText';
 import { fileSource } from '../../chat/mentions';
 import { useChatPrefs } from '../../chat/prefs';
 import { useAction } from '../../ui/action';
+import AppIcon from '../../ui/AppIcon.vue';
 import AppMenu from '../../ui/AppMenu.vue';
-import UnderField from '../../ui/markdown/UnderField.vue';
 import SendButton from '../../ui/SendButton.vue';
 import { takesMessages } from '../messages';
 import { answerTexts } from '../readyTexts';
@@ -58,13 +58,17 @@ const onKeydown = (e: KeyboardEvent) => prefs.onKey(e, replies.isBegun(props.tas
 <template>
   <div class="reply">
     <UnreadMessages :task="task" @edit="field?.focus()" />
+    <div v-if="comments.length" class="attached-list" @mousedown.prevent>
+      <span class="attached">
+        <span v-if="besideComments" class="attached__open"><AppIcon name="chat" :size="14" /> {{ counted }}</span>
+        <AppMenu v-else :items="places" label="Attached comments" align="start" button-class="attached__open reach" @select="emit('goto', $event)">
+          <AppIcon name="chat" :size="14" /> {{ counted }} <AppIcon class="attached__opens" name="chevron-down" :size="12" />
+        </AppMenu>
+      </span>
+    </div>
     <FilesField ref="field" v-model="text" v-model:files="files" :of="task.id" :sources="[fileSource, answerTexts]" label="Message to the agent" :placeholder="placeholder" @keydown="onKeydown">
       <SendButton :label="verb" :disabled="!!problem" :busy="sending.busy()" :title="problem || `${verb} (${prefs.sendKey})`" @click="send" />
     </FilesField>
-    <UnderField v-if="comments.length" class="reply__under">
-      <template v-if="besideComments">With {{ counted }}</template>
-      <AppMenu v-else :items="places" label="Attached comments" align="start" button-class="reply__comments" @select="emit('goto', $event)">With {{ counted }}</AppMenu>
-    </UnderField>
     <p v-if="sending.error.value" class="reply__error" role="alert">{{ sending.error.value }}</p>
     <p v-else-if="!isRead" class="reply__quiet">{{ problem }}</p>
     <p v-if="threads.failed(about)" class="reply__error" role="alert">
@@ -87,14 +91,5 @@ const onKeydown = (e: KeyboardEvent) => prefs.onKey(e, replies.isBegun(props.tas
 }
 .reply__error {
   color: var(--err-ink);
-}
-.reply__under {
-  margin-top: -4px;
-}
-.reply__under :deep(.reply__comments) {
-  min-height: var(--touch);
-}
-.reply__under :deep(.reply__comments:hover) {
-  color: var(--ink);
 }
 </style>

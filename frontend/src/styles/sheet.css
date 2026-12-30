@@ -1,7 +1,7 @@
 /* --- What is written on one sheet ---
-   The field in which somebody writes, the line that belongs to it, and a row for each thing
-   that is set. A phone has them the other way round: the field is at the foot, within reach of
-   the thumb and on the keyboard, and what is set stands above it. See AppDialog paper. */
+   The field in which somebody writes, and a row for each thing that is set. A phone has them
+   the other way round: the field is at the foot, within reach of the thumb and on the keyboard,
+   and what is set stands above it. See AppDialog paper. */
 .sheet {
   flex: 1;
   display: flex;
@@ -12,12 +12,6 @@
   display: flex;
   flex-direction: column;
   gap: 8px;
-}
-
-/* As long as the field, whatever is chosen. The element is named, as the part has rules of its own. */
-div.sheet > .under-field {
-  flex-wrap: nowrap;
-  gap: 0;
 }
 
 /* A row for each value: the names below the text of the field, and the values under each
@@ -83,10 +77,9 @@ div.sheet > .under-field {
   display: none;
 }
 @media (max-width: 720px) {
-  .sheet > :is(.options, .under-field) {
+  .sheet > .options {
     margin-inline: -8px;
   }
-  .sheet > .under-field,
   .sheet > .sheet-error {
     order: 1;
   }

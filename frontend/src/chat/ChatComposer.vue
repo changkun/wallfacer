@@ -10,7 +10,6 @@ import { useAction } from '../ui/action';
 import AppIcon from '../ui/AppIcon.vue';
 import SendButton from '../ui/SendButton.vue';
 import type { MenuItem } from '../ui/AppMenu.vue';
-import UnderField from '../ui/markdown/UnderField.vue';
 import { firstWord, type Source } from '../ui/markdown/useSuggestions';
 import { useAbout } from './about';
 import SubjectLine from './SubjectLine.vue';
@@ -139,6 +138,7 @@ defineExpose({
 <template>
   <div ref="root" class="composer">
     <p v-if="missing || sending.error.value" class="composer__error" role="alert"><AppIcon name="alert" :size="14" /> {{ missing || sending.error.value }}</p>
+    <SubjectLine :chat="chat" :new-spec="newSpec" @old="chats.keep(chat, { text })" @mousedown.prevent />
     <FilesField ref="field" v-model="text" v-model:files="files" roomy :of="chat" label="Message" :placeholder="newSpec ? 'What should be built?' : asks || 'Message the agent…'" :sources="sources" :more="more" @attach="attach" @keydown="onKeydown">
       <template #beside><ModelField v-model="prefs.model" :rules="rules.here" label="Model" /></template>
       <!-- While nothing is written it takes the place of the button that sends. -->
@@ -148,9 +148,6 @@ defineExpose({
       ><AppIcon name="stop" :size="14" /></button>
       <SendButton v-if="!answering || something" label="Send" :title="`Send (${prefs.sendKey})`" :disabled="!something || !!field?.problem" :busy="sending.busy(chat)" @click="send" />
     </FilesField>
-    <UnderField class="composer__under">
-      <SubjectLine :chat="chat" :new-spec="newSpec" @old="chats.keep(chat, { text })" />
-    </UnderField>
     <SpecPicker v-model:open="findSpec" :specs="about.choices.value" :current="about.spec.value" :anchor="root" @choose="about.choose" />
   </div>
 </template>
@@ -169,15 +166,5 @@ defineExpose({
   margin: 0;
   font-size: var(--fs-base);
   color: var(--err-ink);
-}
-.composer__under {
-  margin-top: -2px;
-  gap: 0 8px;
-}
-@media (max-width: 860px) {
-  .composer__under {
-    margin-top: -6px;
-    gap: 0 2px;
-  }
 }
 </style>

@@ -237,7 +237,7 @@ describe('writing a message', () => {
 
     await press('Remove New spec');
     expect([isAsked('What should be built?'), isAsked('What should we work on?')]).toEqual([false, true]);
-    expect(attached()).toEqual(['Token rotation']);
+    expect(attached()).toEqual(['Spec: Token rotation']);
     await write('/create ');
     expect(attached()).toEqual(['New spec']);
     await write('Limits for each person');
@@ -259,7 +259,7 @@ describe('writing a message', () => {
     expect(useChatStore().kept('a').spec).toBe('specs/limits.md');
     expect(log()).toContain('New spec: Limits');
     expect(log()).not.toContain('Context');
-    expect(attached()).toEqual(['Limits']);
+    expect(attached()).toEqual(['Spec: Limits']);
   });
 
   it('has its label again when it was refused', async () => {
@@ -372,17 +372,17 @@ describe('what a message is about', () => {
     expect(server.posted()[1]).toMatchObject({ message: '/break-down', focused_spec: 'specs/x.md' });
     // It stands under the field already.
     expect(log()).not.toContain('Context');
-    expect(attached()).toEqual(['Token rotation']);
-    expect(control('Token rotation').getAttribute('href')).toBe('/plan?spec=specs/x.md');
+    expect(attached()).toEqual(['Spec: Token rotation']);
+    expect(control('Spec: Token rotation').getAttribute('href')).toBe('/plan?spec=specs/x.md');
   });
 
   it('is said at the message once the chat is about something else', async () => {
     const server = serveChats([aChat('a')], { 'GET /specs/tree': tree });
     server.state.messages.a = [message('user', 'Break it down', { focused_spec: 'specs/x.md' }), message('assistant', 'Done.')];
     await page();
-    expect([attached(), log().includes('Context')]).toEqual([['Token rotation'], false]);
+    expect([attached(), log().includes('Context')]).toEqual([['Spec: Token rotation'], false]);
     await attach('Rails');
-    expect(attached()).toEqual(['Rails']);
+    expect(attached()).toEqual(['Spec: Rails']);
     expect(log()).toContain('Context: Token rotation');
     expect(control('Token rotation').getAttribute('href')).toBe('/plan?spec=specs/x.md');
   });
@@ -396,7 +396,7 @@ describe('the specs to choose from', () => {
     await press('Spec…');
     await fill(field('Find a spec'), 'rot');
     await key(field('Find a spec'), 'Enter');
-    expect(attached()).toEqual(['Token rotation']);
+    expect(attached()).toEqual(['Spec: Token rotation']);
     await press('Remove Token rotation');
     expect(attached()).toEqual([]);
   });
@@ -410,7 +410,7 @@ describe('the specs to choose from', () => {
     nodes.push(aSpec('specs/y.md', { title: 'Rails' }));
     await server.finish();
     await attach('Rails');
-    expect(attached()).toEqual(['Rails']);
+    expect(attached()).toEqual(['Spec: Rails']);
   });
 
   it('are those of the workspace that is open now', async () => {
@@ -435,7 +435,7 @@ describe('the specs to choose from', () => {
     await write('Hello');
     await press('Send');
     expect(server.posted()).toMatchObject([{ focused_spec: 'specs/x.md' }]);
-    expect(attached()).toEqual(['Token rotation']);
+    expect(attached()).toEqual(['Spec: Token rotation']);
     await press('New chat');
     expect(attached()).toEqual([]);
   });

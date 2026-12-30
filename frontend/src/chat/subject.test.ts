@@ -41,7 +41,7 @@ it('goes with the message when the chat is opened over it, by the one button tha
   const { chat } = await open();
   expect(document.querySelectorAll('[aria-label="Chat"]')).toHaveLength(1);
   await press('Chat');
-  expect(attached()).toBe('Meeting');
+  expect(attached()).toBe('Note: Meeting');
   await fill(field('Message'), '/explain it');
   await press('Send');
   expect(chat.posted()).toMatchObject([{ message: '/explain it\n\nAbout Meeting.' }]);
@@ -63,7 +63,7 @@ it('is taken off with one press, and attached by hand from then on', async () =>
   await press('Send');
   expect(chat.posted()).toMatchObject([{ message: 'Hello' }]);
   await attach('This note');
-  expect(attached()).toBe('Meeting');
+  expect(attached()).toBe('Note: Meeting');
   await press('Insert');
   expect(() => control('This note')).toThrow();
 });
@@ -97,7 +97,7 @@ it('is the spec on Plan, which one press takes off as well', async () => {
   await useSpecStore().fetchTree();
   useSpecStore().focusSpec('specs/login.md');
   await press('Chat');
-  expect(attached()).toBe('Login');
+  expect(attached()).toBe('Spec: Login');
   await press('Remove Login');
   await fill(field('Message'), 'Hello');
   await press('Send');

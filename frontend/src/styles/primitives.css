@@ -777,3 +777,83 @@ kbd.key {
 .prompt-box:focus-within {
   border-color: var(--ink-4);
 }
+
+/* --- What goes with a text ---
+   A file, a spec, a note, comments: an icon, what kind of thing it is where the icon does not
+   tell, its name, and a button that takes it away. They stand above the field or the text. */
+.attached-list {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  min-width: 0;
+}
+/* Above a field that is never far from the foot, which it is not to push up. */
+.attached-list--line {
+  flex-wrap: nowrap;
+}
+/* A finger reaches a little beyond a line of them, and no two lines are that near. */
+@media (max-width: 860px) {
+  .attached-list {
+    row-gap: 10px;
+  }
+}
+.attached {
+  display: flex;
+  align-items: center;
+  min-width: 0;
+  max-width: 100%;
+  height: max(32px, var(--h-control-sm));
+  border: 1px solid var(--rule);
+  border-radius: var(--r-sm);
+  background: var(--bg-card);
+  font-size: var(--fs-sm);
+}
+.attached__open {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  min-width: 0;
+  height: 100%;
+  padding: 0 9px 0 4px;
+  border-radius: inherit;
+  color: var(--ink-2);
+  text-decoration: none;
+}
+.attached__open > .app-icon {
+  flex: none;
+  margin-left: 4px;
+}
+:is(a, button).attached__open:hover {
+  background: var(--bg-hover);
+  color: var(--ink);
+}
+.attached__open > .attached__opens {
+  margin-left: -3px;
+  color: var(--ink-3);
+}
+.attached > .icon-btn {
+  margin-right: 3px;
+}
+.attached > .attached__open:has(+ .icon-btn) {
+  padding-right: 5px;
+}
+.attached__open > img {
+  flex: none;
+  width: 24px;
+  height: 24px;
+  border-radius: var(--r-xs);
+  object-fit: cover;
+}
+.attached__name {
+  min-width: 0;
+  max-width: 220px;
+  overflow: hidden;
+  color: var(--ink);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.attached__more {
+  flex: none;
+  color: var(--ink-3);
+  font-variant-numeric: tabular-nums;
+}

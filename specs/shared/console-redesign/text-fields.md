@@ -59,8 +59,8 @@ line gets an indent. The text is never written from what is shown.
 A field with a frame is one line until there is more to see (`field-shape.css`):
 
 ```
+( Spec: Sign in with a device code  × )
 [ +  Message the agent…                              mic  send ]
-  logo  Sign in with a device code ×
 ```
 
 With a line of its own for the buttons (`stacked`) it has room for two more:
@@ -90,9 +90,10 @@ With a line of its own for the buttons (`stacked`) it has room for two more:
   and one at the foot of a phone, gives the text the whole width while somebody writes and puts
   the buttons below it. The narrow one does so all the time when what the agent runs on is in it. One with several lines from the beginning (`rows`) has them below on a
   computer too. Files stand above the text.
-- **What a message goes with is outside of it** (`UnderField.vue`), in grey words without a
-  frame, on the line of the text: the spec, what was attached, the comments, who reads it, when a
-  task starts. A field that is about nothing has no such line.
+- **What goes with a message stands above it**, since the field is the lowest thing of a page. Each is a
+  chip as that of a file (`.attached` in `primitives.css`): a mark, what it is in grey, its name, and × to take it off. So
+  stand the spec, what was attached, the files and the comments, and in a thread, as a
+  line of words, who reads it. A field that is about nothing has nothing above it.
 - A button lies in the corner of the field with the corners of the field less the room between
   them. `small` is the same shape in a form, as low as its other fields.
 
@@ -163,7 +164,6 @@ waits, and a comment on a line.
 |---|---|
 | `MarkdownField.vue` | The box: tools, text, menu for `@` and `/`, bar |
 | `field-shape.css` | The shape of a field with a frame |
-| `UnderField.vue` | The line under a field |
 | `FormatBar.vue` | The row of tools |
 | `SelectionTools.vue`, `selected.ts` | The same tools over a selected text |
 | `formats.ts` | What a tool does to the text, and which ones the cursor is in |

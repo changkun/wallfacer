@@ -183,20 +183,20 @@ describe('the chat window', () => {
     useChatWindowStore().show();
     await show(ChatWindow, { pinia, at: '/plan' });
     const about = () => wordsOf(document.querySelector('[aria-label="Attached"]')!);
-    expect(about()).toBe('Limits');
+    expect(about()).toBe('Spec: Limits');
     await fill(box(), 'Is this enough?');
     focusSpec('specs/y.md');
     await settle();
-    expect(about()).toBe('Limits');
+    expect(about()).toBe('Spec: Limits');
     expect(JSON.parse(localStorage.getItem('wallfacer-chat:a')!).writtenFor).toBe('specs/x.md');
     // So does what the person has chosen since.
     await attach('Export');
     focusSpec('specs/x.md');
     await settle();
-    expect(about()).toBe('Export');
+    expect(about()).toBe('Spec: Export');
     await press('Send');
     expect(server.posted()).toMatchObject([{ thread: 'a', focused_spec: 'specs/y.md' }]);
-    expect(about()).toBe('Limits');
+    expect(about()).toBe('Spec: Limits');
   });
 
   it('begins a chat for a spec that has none', async () => {
@@ -241,7 +241,7 @@ describe('the chat window', () => {
     useTaskStore().tasks = [aTask({ id: 't1', title: 'Nightly audit' })];
     useSpecStore().focusTask('t1', 'Nightly audit');
     await show(ChatWindow, { pinia, at: '/plan' });
-    expect(document.body.textContent).toContain('Task “Nightly audit”');
+    expect(document.body.textContent).toContain('Task: Nightly audit');
     expect(server.sent('POST /agent/sessions')).toEqual([]);
     expect(useChatStore().open).toBe('a');
     useChatWindowStore().say('Shorten it');

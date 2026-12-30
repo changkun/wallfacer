@@ -200,7 +200,7 @@ or no room (`off`), the part stands where the page has it.
 
 It is the one way from a page to the chat. A page with something open that can go
 with a message calls `useSubject` (`chat/subject.ts`), and the button then opens the
-window with that attached. Its name is under the field, and one press removes it. In a window that is open already, the field offers to attach it. So no page
+window with that attached. It stands above the field, and one press removes it. In a window that is open already, the field offers to attach it. So no page
 has a button of its own with the icon of the chat.
 
 ## Search

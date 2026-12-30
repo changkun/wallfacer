@@ -8,7 +8,6 @@ import { useNow } from '../lib/useNow';
 import { useAction } from '../ui/action';
 import AtFoot from '../ui/AtFoot.vue';
 import MarkdownField from '../ui/markdown/MarkdownField.vue';
-import UnderField from '../ui/markdown/UnderField.vue';
 import MarkdownText from '../ui/MarkdownText.vue';
 import PersonMark from '../ui/PersonMark.vue';
 import SendButton from '../ui/SendButton.vue';
@@ -80,11 +79,11 @@ const onKeydown = (e: KeyboardEvent) => prefs.onKey(e, !problem.value, sending.r
     <button v-if="!writes" type="button" class="btn quiet lead thread__write" :title="readers" @click="write">{{ opener }}</button>
     <AtFoot v-else v-slot="{ there }" :about="readers" :leave="opener && 'Cancel'" @leave="writes = false">
       <div class="thread__field">
+        <p v-if="!there" class="thread__readers">{{ readers }}</p>
         <MarkdownField ref="field" v-model="text" :label="label" :placeholder="placeholder" @keydown="onKeydown">
           <SendButton label="Send" :disabled="!!problem" :busy="sending.busy()" :title="problem || `Send (${prefs.sendKey})`" @click="sending.run()" />
         </MarkdownField>
         <p v-if="sending.error.value" class="thread__error" role="alert">{{ sending.error.value }}</p>
-        <UnderField v-else-if="!there">{{ readers }}</UnderField>
       </div>
     </AtFoot>
   </div>
@@ -105,6 +104,11 @@ const onKeydown = (e: KeyboardEvent) => prefs.onKey(e, !problem.value, sending.r
 }
 .thread__field {
   min-width: 0;
+}
+.thread__readers {
+  margin: 0 0 6px 15px;
+  color: var(--ink-3);
+  font-size: var(--fs-sm);
 }
 .thread__list {
   display: flex;
