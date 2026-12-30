@@ -9,7 +9,7 @@ affects:
   - frontend/tests/designSystem.test.ts
 effort: large
 created: 2026-09-05
-updated: 2026-12-28
+updated: 2026-12-30
 author: changkun
 dispatched_task_id: null
 ---
@@ -255,7 +255,7 @@ own.
 | `.rows`, `.row`, `.row-main`, `.row-title`, `.row-meta`, `.row-help`, `.row-end` | a list in a group or a card |
 | `.field`, `.field-wrap` | a field to type in |
 | `.seg`, `.seg-btn` | a choice of few, side by side, drawn by `ui/AppSegments.vue` |
-| `.tabs`, `.tab` | tabs, drawn by `ui/PageTabs.vue` |
+| `.tabs`, `.tab` | tabs, drawn by `ui/PageTabs.vue`. Their words begin where the text below them does, so the ground of the first one reaches out to the left |
 | `.eyebrow`, `.link`, `.muted`, `.count` | text with a role |
 
 **What is seen is lower than what a finger presses.** On a phone a small button (`.sm`, `.quiet`), a

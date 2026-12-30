@@ -90,7 +90,7 @@ const unsaved = computed(() => (props.folders ? tabs.tabs.filter((tab) => tabs.i
 @media (max-width: 900px) {
   .files-start {
     gap: 24px;
-    padding: 14px 16px calc(20px + var(--foot-room));
+    padding: 14px 14px calc(20px + var(--foot-room));
   }
 }
 </style>

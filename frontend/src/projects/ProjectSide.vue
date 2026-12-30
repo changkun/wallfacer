@@ -103,7 +103,7 @@ watch(tab, async (now, before) => {
   align-items: center;
   gap: 4px;
   height: var(--h-topbar);
-  padding: 0 14px 0 12px;
+  padding: 0 14px 0 8px; /* the words of the tabs begin where what is below them does */
 }
 .project-side__tabs {
   flex: 1;

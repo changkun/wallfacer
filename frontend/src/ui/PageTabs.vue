@@ -29,10 +29,10 @@ const select = (id: K) => router.replace({ query: { ...route.query, tab: id } })
 </template>
 
 <style scoped>
-/* The ground of the open one stands at the edge of the page, as that of a card does. */
+/* Their words begin where what is below them does, and the ground of the open one before that. */
 .page-tabs {
   min-height: var(--touch); /* what is pressed around a tab is not cut off */
-  margin: 0 0 16px;
+  margin: 0 -10px 16px;
 }
 .page-tabs--bar {
   margin: 0;
@@ -40,5 +40,9 @@ const select = (id: K) => router.replace({ query: { ...route.query, tab: id } })
 .topbar--tight .page-tabs--bar > :deep(.tab) {
   padding-inline: 7px;
   font-size: var(--fs-sm);
+}
+/* Those that begin a bar over a page, on a phone. */
+.topbar--tight:has(> .topbar__name:first-child) .page-tabs--bar:first-child {
+  margin-left: -9px;
 }
 </style>

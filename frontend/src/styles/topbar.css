@@ -196,6 +196,9 @@
 .topbar--tight > .topbar__name {
   margin-right: 8px;
 }
+.topbar--tight > .topbar__name--tabs {
+  margin-left: -9px;
+}
 .topbar--tight > .topbar__name--tabs > * > .tab {
   padding-inline: 7px;
 }

@@ -200,7 +200,6 @@ useBarCommands(() => (isBelow.value || !phone.value || tab.value === 'chat' ? []
 }
 .project__filter {
   flex: 1;
-  margin-left: -4px;
 }
 /* A finger presses all of the line, and its ground does not touch the edge of that. */
 .project__filter > :deep(.search-field) {
@@ -214,7 +213,7 @@ useBarCommands(() => (isBelow.value || !phone.value || tab.value === 'chat' ? []
   justify-content: space-between;
   gap: 8px;
   height: 48px;
-  padding: 0 4px 0 12px;
+  padding: 0 4px 0 8px; /* as in the pane, see ProjectSide */
   border-bottom: 1px solid var(--rule);
 }
 </style>
