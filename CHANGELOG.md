@@ -60,6 +60,7 @@ before you merge it.
 |---|---|
 | **Done** on a task, **Take out**, **Run again** | **Merge**, **Leave queue**, **Retry** |
 | **Take back**, **Waits for** | **Revert**, **Blocked by** |
+| **Pull**, **Push** beside a branch | **Sync** |
 | **Implement**, **Submit** in the automation | **Start**, **Merge** |
 | **Repair** and **Revise** in the automation | **Fix**, on if one of them was |
 | **Send to the agent**, **Continue in a task**, **Fix it** in Shipping | **Fix** |
