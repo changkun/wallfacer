@@ -67,10 +67,16 @@ func run(ctx context.Context, asked harness.Request, environ []string, tell func
 	}
 	tell(harness.Event{Kind: harness.KindSystemInit, SessionID: talk.ID, Model: model.shown})
 
+	machine, err := open(asked, talk.ID, environ)
+	if err != nil {
+		return failed(err)
+	}
+	// It ends what the agent has left running, and lets go of the folder. The work is done then.
+	defer func() { _ = machine.Stop(context.WithoutCancel(ctx)) }()
 	r, err := runner.New(runner.Options{
 		Store: store, ID: fmt.Sprint("wallfacer-", os.Getpid()), Kind: runner.KindLocal,
 		Harness: func(context.Context, session.Session) (topos.Config, error) {
-			return configure(asked, talk.ID, model, environ)
+			return configure(asked, model, machine)
 		},
 	})
 	if err != nil {
@@ -128,19 +134,24 @@ func begin(ctx context.Context, store *dir.Store, asked harness.Request) (sessio
 	return s, nil
 }
 
-// configure says with what the agent works.
-func configure(asked harness.Request, id string, model connection, environ []string) (topos.Config, error) {
+// open opens the folder of the work, where the commands run as well.
+func open(asked harness.Request, id string, environ []string) (*host.Host, error) {
 	home, err := os.UserHomeDir()
 	if err != nil {
-		return topos.Config{}, err
+		return nil, err
 	}
 	machine, err := host.Open(host.Options{
 		Workdir: asked.Cwd, Roots: asked.Writable, SpillDir: spillOf(asked.Sessions, id),
 		Home: home, DataDir: asked.Sessions, Environ: withoutKeys(environ), ID: id, Owner: id,
 	})
 	if err != nil {
-		return topos.Config{}, fmt.Errorf("open the folder of the work: %w", err)
+		return nil, fmt.Errorf("open the folder of the work: %w", err)
 	}
+	return machine, nil
+}
+
+// configure says with what the agent works.
+func configure(asked harness.Request, model connection, machine *host.Host) (topos.Config, error) {
 	registry := tools.NewRegistry()
 	var names []string
 	for _, tool := range tools.Builtins() {

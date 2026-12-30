@@ -226,6 +226,20 @@ func TestGoesOnAfterAKill(t *testing.T) {
 	}
 }
 
+// What the agent has started in the background ends with its work.
+func TestLeavesNothingRunning(t *testing.T) {
+	t.Parallel()
+	a := at(t, modeltest.Serve(t, modeltest.Leaves+"while echo . >> beats.txt; do sleep 0.05; done", modeltest.Runs+"until [ -s beats.txt ]; do sleep 0.05; done"))
+	if out, _, _ := a.run(); out.Failed {
+		t.Fatalf("%+v", out)
+	}
+	before := a.file("beats.txt")
+	time.Sleep(300 * time.Millisecond)
+	if after := a.file("beats.txt"); before == "" || after != before {
+		t.Errorf("the command still runs: %d beats after the work, and then %d", len(before), len(after))
+	}
+}
+
 // TestChild is the agent of [TestGoesOnAfterAKill].
 func TestChild(t *testing.T) {
 	if os.Getenv("BUILTIN_CHILD") == "" {

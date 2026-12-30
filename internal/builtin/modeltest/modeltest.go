@@ -19,10 +19,14 @@ import (
 	"latere.ai/x/wallfacer/internal/pkg/jsonopt"
 )
 
-// Runs begins an answer that has the agent run a command, which is the rest of it. Every other
-// answer is a text. Thinks begins a line before the answer that is a thought.
+// Runs begins an answer that has the agent run a command, which is the rest of it, and Leaves one
+// that does not wait for the command. Uses begins one with another tool: its name, a space and
+// what it is given, as JSON. Every other answer is a text. Thinks begins a line before the answer
+// that is a thought.
 const (
 	Runs   = "$ "
+	Leaves = "& "
+	Uses   = "@ "
 	Thinks = "~ "
 )
 
@@ -90,6 +94,31 @@ func (r Request) Prompt() (text string, used bool) {
 		}
 	}
 	return text, used
+}
+
+// Result returns what the last tool has said, of a request in the form of Anthropic.
+func (r Request) Result() (text string) {
+	var body struct {
+		Messages []struct {
+			Content []struct {
+				Type    string `json:"type"`
+				Content []struct {
+					Text string `json:"text"`
+				} `json:"content"`
+			} `json:"content"`
+		} `json:"messages"`
+	}
+	if err := json.Unmarshal([]byte(r.Text()), &body, jsonopt.Read); err != nil {
+		panic(err)
+	}
+	for _, m := range body.Messages {
+		for _, block := range m.Content {
+			if block.Type == "tool_result" && len(block.Content) > 0 {
+				text = block.Content[0].Text
+			}
+		}
+	}
+	return text
 }
 
 // Echo is an answer for a [Provider] that has the shell echo the prompt, so that a prompt such
@@ -170,9 +199,23 @@ func (p *Provider) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 func quoted(v any) string {
 	raw, err := json.Marshal(v, jsonopt.Write)
 	if err != nil {
-		panic(err) // a string or a map of strings
+		panic(err) // a string or the arguments of a tool
 	}
 	return string(raw)
+}
+
+// toolOf returns the tool that an answer uses, and what it is given.
+func toolOf(answer string) (tool, input string) {
+	if command, ok := strings.CutPrefix(answer, Runs); ok {
+		return "bash", quoted(map[string]any{"command": command})
+	}
+	if command, ok := strings.CutPrefix(answer, Leaves); ok {
+		return "bash", quoted(map[string]any{"command": command, "background": true})
+	}
+	if use, ok := strings.CutPrefix(answer, Uses); ok {
+		tool, input, _ = strings.Cut(use, " ")
+	}
+	return tool, input
 }
 
 func (p *Provider) asAnthropic(w io.Writer, next string) {
@@ -188,11 +231,10 @@ func (p *Provider) asAnthropic(w io.Writer, next string) {
 		line("content_block_stop", `{"type":"content_block_stop","index":0}`)
 		at = 1
 	}
-	if command, ok := strings.CutPrefix(next, Runs); ok {
+	if tool, input := toolOf(next); tool != "" {
 		stop = "tool_use"
-		input := quoted(quoted(map[string]string{"command": command}))
-		line("content_block_start", fmt.Sprintf(`{"type":"content_block_start","index":%d,"content_block":{"type":"tool_use","id":"toolu_%d","name":"bash","input":{}}}`, at, len(p.asked)))
-		line("content_block_delta", fmt.Sprintf(`{"type":"content_block_delta","index":%d,"delta":{"type":"input_json_delta","partial_json":%s}}`, at, input))
+		line("content_block_start", fmt.Sprintf(`{"type":"content_block_start","index":%d,"content_block":{"type":"tool_use","id":"toolu_%d","name":%q,"input":{}}}`, at, len(p.asked), tool))
+		line("content_block_delta", fmt.Sprintf(`{"type":"content_block_delta","index":%d,"delta":{"type":"input_json_delta","partial_json":%s}}`, at, quoted(input)))
 	} else {
 		line("content_block_start", fmt.Sprintf(`{"type":"content_block_start","index":%d,"content_block":{"type":"text","text":""}}`, at))
 		line("content_block_delta", fmt.Sprintf(`{"type":"content_block_delta","index":%d,"delta":{"type":"text_delta","text":%s}}`, at, quoted(next)))
