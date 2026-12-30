@@ -3,6 +3,7 @@
 // waits, and the next step; a line leads from it to what comes after it. A press on a row opens
 // what it names, or selects it where the map is beside the rows.
 import { computed } from 'vue';
+import { t } from '../../i18n';
 import { taskLink } from '../../lib/links';
 import type { Tone } from '../../lib/labels';
 import { useNow } from '../../lib/useNow';
@@ -38,7 +39,7 @@ const { actions, steps, nextOf } = useSpecSteps();
 interface Does { label: string; hint?: string; busy: boolean; run: () => void }
 interface Row { reason: string; tone?: Tone; step?: Does }
 
-const blockedBy = ({ node, after }: Link) => (after.length ? `Blocked by ${after.map((n) => n.label).join(', ')}` : props.graph.blocked.has(node.id) ? 'Blocked' : '');
+const blockedBy = ({ node, after }: Link) => (after.length ? t('Blocked by {0}', after.map((n) => n.label).join(t(', '))) : props.graph.blocked.has(node.id) ? t('Blocked') : '');
 
 function ofSpec(at: Link): Row {
   const spec = specs.find(at.node.ref, at.node.workspace);
@@ -82,7 +83,7 @@ const rows = computed(() => {
         <RouterLink v-else class="chain__name" :to="to" :title="node.label">{{ node.label }}</RouterLink>
         <span class="chain__why" :class="tone && `chain__why--${tone}`">{{ reason }}</span>
       </div>
-      <button v-if="step" type="button" class="btn quiet lead chain__step" :title="step.hint" :aria-label="`${step.label} “${node.label}”`" :disabled="step.busy" @click="step.run">{{ step.label }}</button>
+      <button v-if="step" type="button" class="btn quiet lead chain__step" :title="step.hint" :aria-label="t('{0} “{1}”', step.label, node.label)" :disabled="step.busy" @click="step.run">{{ step.label }}</button>
     </li>
   </ol>
 </template>

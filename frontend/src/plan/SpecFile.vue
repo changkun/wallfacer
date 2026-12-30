@@ -19,7 +19,7 @@ const place = computed(() => kept.value?.label ?? inFolder(file.value, props.fol
 <template>
   <span v-if="kept">In the app</span>
   <span class="spec-file">
-    <RouterLink class="link" :to="fileLink(file)" :title="`Open ${place}`">{{ shortened(place, 60) }}</RouterLink>
+    <RouterLink class="link" :to="fileLink(file)" :title="t('Open {0}', place)">{{ shortened(place, 60) }}</RouterLink>
     <CopyButton :text="kept ? file : place" label="Copy the path" />
   </span>
 </template>

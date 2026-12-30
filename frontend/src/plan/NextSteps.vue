@@ -4,7 +4,6 @@
 import { computed, ref } from 'vue';
 import { useChatWindowStore } from '../chat/chatWindow';
 import { NEW_SPEC } from '../chat/commands';
-import { plural } from '../lib/format';
 import { BOARD, projectLink } from '../lib/links';
 import { NARROW, PHONE, useMedia } from '../lib/useSize';
 import { useProjectsStore } from '../projects/projects';
@@ -53,13 +52,13 @@ usePageHeading(() => headed.value && onePane.value);
       <li v-for="{ spec, step } in all ? rows : rows.slice(0, FEW)" :key="`${spec.workspace}\n${spec.path}`" class="next__row">
         <StateGlyph :glyph="statusOf(spec).glyph" :share="statusOf(spec).share" :label="statusOf(spec).label" />
         <RouterLink class="next__name" :to="link(spec.path, spec.workspace)" :title="nameOf(spec)">{{ nameOf(spec) }}</RouterLink>
-        <button type="button" class="btn quiet lead next__step" :title="step.hint" :aria-label="`${step.label} “${nameOf(spec)}”`" :disabled="actions.busy()" @click="step.run(spec)">{{ step.label }}</button>
+        <button type="button" class="btn quiet lead next__step" :title="step.hint" :aria-label="t('{0} “{1}”', step.label, nameOf(spec))" :disabled="actions.busy()" @click="step.run(spec)">{{ step.label }}</button>
       </li>
     </ul>
     <button v-if="rows.length > FEW && !all" type="button" class="btn quiet at-edge" @click="all = true">More</button>
     <div v-if="waiting" class="next__row next__board">
       <StateGlyph glyph="wait" label="" />
-      <RouterLink class="next__name" :to="BOARD">{{ plural(waiting, 'waiting task') }}</RouterLink>
+      <RouterLink class="next__name" :to="BOARD">{{ tn(waiting, '{0} waiting task', '{0} waiting tasks') }}</RouterLink>
       <AppIcon name="chevron-right" :size="14" />
     </div>
     <p v-if="!rows.length && !waiting && !withoutSpecs && tasks.loaded" class="next__none">Nothing to do. <RouterLink class="link" :to="projectLink(projects.shown?.id ?? projects.last())">Open chat</RouterLink></p>

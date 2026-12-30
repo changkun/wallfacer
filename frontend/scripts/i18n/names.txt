@@ -28,6 +28,7 @@ Z.ai
 ….apps.googleusercontent.com
 /…/ggml-large-v3-turbo.bin
 ABCD-EFGH
+docs/specs
 github.com/changkun/wallfacer
 gpt-transcribe
 https://…/basic.ics

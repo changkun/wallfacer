@@ -31,6 +31,7 @@ const FINISHED = [
   'routines/',
   'schedule/',
   'server/',
+  'plan/',
   'projects/',
   'settings/AppearanceTab.vue',
   'settings/SettingsPage.vue',

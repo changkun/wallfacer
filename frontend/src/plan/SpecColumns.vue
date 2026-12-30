@@ -48,7 +48,7 @@ const placeOf = ({ workspace, spec }: Spec) => [specs.folders.length > 1 && name
           <SpecCard v-for="s in g.shown" :id="keyOf(s)" :key="keyOf(s)" :spec="s" :place="placeOf(s)" :marks="marks" />
         </BoardColumn>
       </BoardFrame>
-      <template #empty><EmptyPage :line="specs.none ? 'No specs yet' : 'No specs'" /></template>
+      <template #empty><EmptyPage :line="specs.none ? t('No specs yet') : t('No specs')" /></template>
     </LoadState>
   </main>
 </template>

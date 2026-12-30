@@ -4,7 +4,6 @@
 import { computed } from 'vue';
 import { RouterLink } from 'vue-router';
 import { moveFocus } from '../board/cardFocus';
-import { plural } from '../lib/format';
 import { useProjectsStore } from '../projects/projects';
 import { useSpecStore, type Spec } from '../stores/specs';
 import SpecMarks from './SpecMarks.vue';
@@ -35,7 +34,7 @@ function onKeydown(e: KeyboardEvent) {
 <template>
   <article class="spec-card" :data-spec="id">
     <h3 class="spec-card__title"><RouterLink class="spec-card__link" :to="link(spec.path, spec.workspace)" :title="nameOf(spec)" draggable="false" data-card-link @keydown="onKeydown">{{ nameOf(spec) }}</RouterLink></h3>
-    <p v-if="blockedBy.length" class="spec-card__blocked" :title="blockedBy.join('\n')">Blocked by {{ plural(blockedBy.length, 'spec') }}</p>
+    <p v-if="blockedBy.length" class="spec-card__blocked" :title="blockedBy.join('\n')">{{ tn(blockedBy.length, 'Blocked by {0} spec', 'Blocked by {0} specs') }}</p>
     <div class="spec-card__foot">
       <span v-if="place" class="spec-card__place">{{ place }}</span>
       <span v-if="project" class="spec-card__place">{{ project }}</span>

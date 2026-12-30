@@ -1,5 +1,6 @@
 // The specs and tasks of the workspace and how they depend on each other, as the map shows them.
 import type { Graph as Answer, GraphEdge, GraphNode } from '../../api/types';
+import { t } from '../../i18n';
 import { TASK_STATUS, type Glyph } from '../../lib/labels';
 import { SPEC_STATUS } from '../specStatus';
 
@@ -31,9 +32,12 @@ export interface Known {
   waits: boolean;
 }
 
-const STATES = new Map<string, State>([...Object.entries(SPEC_STATUS), ...Object.entries(TASK_STATUS), ['routine', { label: 'Routine', glyph: 'ready' }]]);
+const STATES = new Map<string, State>([...Object.entries(SPEC_STATUS), ...Object.entries(TASK_STATUS), ['routine', { label: t('Routine'), glyph: 'ready' }]]);
 const stateOf = (status: string): State => STATES.get(status) ?? { label: status, glyph: 'todo' };
 const OVER = new Set(['complete', 'done', 'cancelled', 'archived']);
+
+/** What kind of thing a node is, as a person calls it. */
+export const kindOf = ({ kind, status }: Pick<Node, 'kind' | 'status'>) => (kind === 'spec' ? t('Spec') : status === 'routine' ? t('Routine') : t('Task'));
 
 /** The answer of the server, with a name, a state and a part for every node. */
 export function graphOf(answer: Answer, know: (node: GraphNode) => Known): Graph {
@@ -43,7 +47,7 @@ export function graphOf(answer: Answer, know: (node: GraphNode) => Known): Graph
       return {
         ...node,
         status,
-        label: node.label || (node.kind === 'task' ? 'Untitled task' : node.ref),
+        label: node.label || (node.kind === 'task' ? t('Untitled task') : node.ref),
         state: stateOf(status),
         part: node.archived || OVER.has(status) ? 'done' : waits ? 'waiting' : 'open',
       };
@@ -69,11 +73,11 @@ export function around(graph: Graph, id: string) {
     .filter((e) => e[own] === id && kinds.includes(e.kind))
     .map((e) => byId.get(e[own === 'from' ? 'to' : 'from'])!).filter(Boolean);
   return [
-    { label: 'Blocked by', nodes: pick('to', ['spec_dep', 'task_dep']) },
-    { label: 'Blocks', nodes: pick('from', ['spec_dep', 'task_dep']) },
-    { label: 'Parent', nodes: pick('to', ['containment']) },
-    { label: 'Sub-specs', nodes: pick('from', ['containment']) },
-    { label: 'Spec', nodes: pick('to', ['dispatch']) },
-    { label: 'Task', nodes: pick('from', ['dispatch']) },
+    { is: 'blockedBy', label: t('Blocked by'), nodes: pick('to', ['spec_dep', 'task_dep']) },
+    { is: 'blocks', label: t('Blocks'), nodes: pick('from', ['spec_dep', 'task_dep']) },
+    { is: 'parent', label: t('Parent'), nodes: pick('to', ['containment']) },
+    { is: 'parts', label: t('Sub-specs'), nodes: pick('from', ['containment']) },
+    { is: 'spec', label: t('Spec'), nodes: pick('to', ['dispatch']) },
+    { is: 'task', label: t('Task'), nodes: pick('from', ['dispatch']) },
   ].filter((group) => group.nodes.length);
 }

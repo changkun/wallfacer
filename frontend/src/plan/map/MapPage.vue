@@ -5,6 +5,7 @@
 import { computed, ref, shallowRef, watch } from 'vue';
 import { useRouter } from 'vue-router';
 import { useChatWindowStore } from '../../chat/chatWindow';
+import { t } from '../../i18n';
 import { taskOnMap } from '../../lib/links';
 import { PHONE, useMedia } from '../../lib/useSize';
 import ProjectInBar from '../../projects/ProjectInBar.vue';
@@ -63,7 +64,7 @@ async function open(node: Node) {
     return;
   }
   openSpec.value = specOf(node) ?? null;
-  if (!openSpec.value) await dialog.alert(specs.error || 'It no longer exists.', 'The spec could not be opened');
+  if (!openSpec.value) await dialog.alert(specs.error || t('It no longer exists.'), t('The spec could not be opened'));
 }
 const openById = (id: string) => { const node = graph.value.nodes.find((n) => n.id === id); if (node) void open(node); };
 const plan = (path: string, folder?: string) => router.push(specLink(path, folder));
@@ -85,7 +86,7 @@ watch(() => workspace.foldersKey, () => { selected.value = null; });
         <div v-if="!phone" class="map__graph">
           <GraphCanvas :graph="shown" :selected="selected" @select="selected = $event" @open="openById" />
         </div>
-        <component :is="phone ? 'div' : 'aside'" class="map__side" :aria-label="phone ? undefined : 'Details'" :inert="(panelRoom > 0 && !stacked) || undefined">
+        <component :is="phone ? 'div' : 'aside'" class="map__side" :aria-label="phone ? undefined : t('Details')" :inert="(panelRoom > 0 && !stacked) || undefined">
           <NodeDetails
             v-if="selectedNode && !phone" :key="selectedNode.id" :node="selectedNode" :graph="graph" :spec="specOf(selectedNode)" @select="selected = $event"
             @open="open(selectedNode)" @changed="answer.reload()"

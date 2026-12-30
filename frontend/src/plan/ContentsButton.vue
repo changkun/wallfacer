@@ -1,6 +1,7 @@
 <script setup lang="ts">
 // Leads to a heading of the text that is open, from the bar over it. With room beside the text,
 // it brings back the column with the contents.
+import { t } from '../i18n';
 import AppIcon from '../ui/AppIcon.vue';
 import AppPanel from '../ui/AppPanel.vue';
 import { barIsTight, useBarPanel } from '../ui/bar';
@@ -11,7 +12,7 @@ import type { Heading } from './useHeadings';
 defineProps<{ headings: Heading[]; current: string; beside: boolean }>();
 const emit = defineEmits<{ go: [id: string]; beside: [] }>();
 
-const { open, button, anchor } = useBarPanel(() => ({ id: 'contents', label: 'Contents', icon: 'bullets' }));
+const { open, button, anchor } = useBarPanel(() => ({ id: 'contents', label: t('Contents'), icon: 'bullets' }));
 function go(id: string) {
   open.value = false;
   emit('go', id);

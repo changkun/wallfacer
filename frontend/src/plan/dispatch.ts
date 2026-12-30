@@ -3,7 +3,8 @@
 import { useRouter } from 'vue-router';
 import { ApiError, naming } from '../api/client';
 import type { SpecRefusal } from '../api/types';
-import { plural, quoted } from '../lib/format';
+import { fromServer, t, tn } from '../i18n';
+import { quoted, sentences } from '../lib/format';
 import { newTasks } from '../lib/links';
 import { call } from '../stores/call';
 import { useSpecStore, type Spec } from '../stores/specs';
@@ -19,7 +20,7 @@ type Refused = SpecRefusal & { folder: string };
 /** A sentence of the server about a spec, with its title before it, or its path when the list does not have it. */
 export function aboutSpec(path: string, folder: string, sentence: string): string {
   const spec = useSpecStore().find(path, folder);
-  return `“${spec ? nameOf(spec) : path}”: ${sentence}`;
+  return t('“{0}”: {1}', spec ? nameOf(spec) : path, sentence);
 }
 
 export function useDispatch() {
@@ -40,15 +41,18 @@ export function useDispatch() {
       return on && !included.has(on) ? [nameOf(on)] : [];
     })))];
     const what = leaves.length === 1
-      ? 'This adds a task to the backlog.'
-      : `This adds ${leaves.length} tasks to the backlog, one per spec.`;
-    const wait = open.length
-      ? `\n\nIt depends on ${quoted(open)}, which ${open.length === 1 ? 'is' : 'are'} not done and not dispatched. The new ${leaves.length === 1 ? 'task' : 'tasks'} will not wait for ${open.length === 1 ? 'it' : 'them'}.`
-      : '';
+      ? t('This adds a task to the backlog.')
+      : t('This adds {0} tasks to the backlog, one per spec.', leaves.length);
+    const wait = open.length ? `\n\n${sentences(
+      tn(open.length, 'It depends on {1}, which is not done and not dispatched.', 'It depends on {1}, which are not done and not dispatched.', quoted(open)),
+      leaves.length === 1
+        ? tn(open.length, 'The new task will not wait for it.', 'The new task will not wait for them.')
+        : tn(open.length, 'The new tasks will not wait for it.', 'The new tasks will not wait for them.'),
+    )}` : '';
     return {
-      title: chosen.length === 1 ? `Dispatch “${nameOf(chosen[0])}”?` : `Dispatch ${chosen.length} specs?`,
+      title: chosen.length === 1 ? t('Dispatch “{0}”?', nameOf(chosen[0])) : t('Dispatch {0} specs?', chosen.length),
       message: what + wait,
-      confirmLabel: open.length ? 'Dispatch anyway' : 'Dispatch',
+      confirmLabel: open.length ? t('Dispatch anyway') : t('Dispatch'),
     };
   }
 
@@ -80,15 +84,15 @@ export function useDispatch() {
     ui.markDispatched(tasks);
     if (tasks.length) {
       const { label, to } = newTasks(tasks);
-      toasts.pushWithAction(`${plural(tasks.length, 'task')} created.`, label, () => { void router.push(to); }, { kind: 'success' });
+      toasts.pushWithAction(tn(tasks.length, '{0} task created.', '{0} tasks created.'), label, () => { void router.push(to); }, { kind: 'success' });
     }
     if (refused.length) {
       void dialog.alert(
-        refused.map((r) => aboutSpec(r.spec_path, r.folder, naming(r.message, r.missing))).join('\n'),
-        tasks.length ? `${plural(refused.length, 'spec')} ${refused.length === 1 ? 'was' : 'were'} not dispatched` : 'Nothing was dispatched',
+        refused.map((r) => aboutSpec(r.spec_path, r.folder, naming(fromServer(r.message), r.missing))).join('\n'),
+        tasks.length ? tn(refused.length, '{0} spec was not dispatched', '{0} specs were not dispatched') : t('Nothing was dispatched'),
       );
     }
-  }, { failed: 'Nothing was dispatched.' });
+  }, { failed: t('Nothing was dispatched.') });
 
   /** Whether there are new tasks now. */
   async function dispatch(chosen: Spec[]): Promise<boolean> {

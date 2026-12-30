@@ -81,7 +81,7 @@ async function dispatchSelected() {
           ><AppIcon name="docs" :size="14" /> Roadmap <small v-if="section.folders.length > 1">{{ folderName.get(folder.workspace) }}</small></button>
         </template>
         <SpecTree
-          v-if="section.rows.length" :label="nameOf(section) ? `Specs of ${nameOf(section)}` : 'Specs'" :rows="section.rows" :shown="marks" :current="current" :selected="keys"
+          v-if="section.rows.length" :label="nameOf(section) ? t('Specs of {0}', nameOf(section)) : t('Specs')" :rows="section.rows" :shown="marks" :current="current" :selected="keys"
           @open="(s) => router.push(link(s.path, s.workspace))" @toggle="turn" @select="(row, range) => select(section.rows, row, range)"
         />
       </section>
@@ -91,7 +91,7 @@ async function dispatchSelected() {
     </div>
 
     <div v-if="selected.length" class="list__foot">
-      <button type="button" class="btn sm" :disabled="busy()" @click="dispatchSelected">{{ busy() ? 'Dispatching…' : `Dispatch ${selected.length}` }}</button>
+      <button type="button" class="btn sm" :disabled="busy()" @click="dispatchSelected">{{ busy() ? t('Dispatching…') : t('Dispatch {0}', selected.length) }}</button>
       <button type="button" class="btn quiet" @click="keys = new Set()">Clear</button>
     </div>
   </aside>

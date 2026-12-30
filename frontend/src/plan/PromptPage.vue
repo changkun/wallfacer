@@ -23,7 +23,7 @@ const task = computed(() => tasks.find(props.id));
 </script>
 
 <template>
-  <PageFrame :title="task ? taskName(task) : 'Task'" width="text">
+  <PageFrame :title="task ? taskName(task) : t('Task')" width="text">
     <StateLine v-if="task" class="prompt__state" :glyph="TASK_STATUS[task.status].glyph" :label="TASK_STATUS[task.status].label">
       <AtFoot v-slot="{ there }" as="step"><RouterLink class="btn" :class="{ sm: !there }" :to="taskLink(id)" aria-label="Open task">Open</RouterLink></AtFoot>
     </StateLine>

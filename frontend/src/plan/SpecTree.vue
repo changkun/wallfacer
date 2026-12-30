@@ -2,7 +2,7 @@
 // The rows of specs as a tree, one line for each: its name, and its marks at the end. Arrow keys
 // move in it, Enter opens a spec, and Space selects one that can be dispatched.
 import { computed, nextTick, ref, watch } from 'vue';
-import { plural } from '../lib/format';
+import { tn } from '../i18n';
 import type { Spec } from '../stores/specs';
 import AppIcon from '../ui/AppIcon.vue';
 import GroupHead from '../ui/GroupHead.vue';
@@ -73,7 +73,8 @@ function onKey(e: KeyboardEvent, row: TreeRow) {
 
 const describe = (spec: Spec) => {
   const blocked = spec.blocked_by.length;
-  return `${nameOf(spec)}\n${statusOf(spec).label}${blocked ? `, depends on ${plural(blocked, 'open spec')} not dispatched` : ''}`;
+  const { label } = statusOf(spec);
+  return `${nameOf(spec)}\n${blocked ? tn(blocked, '{1}, depends on {0} open spec not dispatched', '{1}, depends on {0} open specs not dispatched', label) : label}`;
 };
 </script>
 
@@ -91,7 +92,7 @@ const describe = (spec: Spec) => {
         <span class="tree__lead">
           <span v-if="row.open !== null" class="tree__fold" :class="{ 'is-open': row.open }" @click.stop="emit('toggle', row.key)"><AppIcon name="chevron-right" :size="14" /></span>
           <span v-if="row.spec?.dispatchable" class="tree__box" @click.stop="emit('select', row, $event.shiftKey)">
-            <input type="checkbox" tabindex="-1" :checked="selected.has(row.key)" :aria-label="`Select “${row.label}” to dispatch it`">
+            <input type="checkbox" tabindex="-1" :checked="selected.has(row.key)" :aria-label="t('Select “{0}” to dispatch it', row.label)">
           </span>
         </span>
         <GroupHead v-if="row.group" :of="row.group" :filtered="false" tag="span" />

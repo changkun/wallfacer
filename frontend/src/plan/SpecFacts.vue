@@ -4,6 +4,7 @@
 import { computed } from 'vue';
 import { RouterLink } from 'vue-router';
 import type { TaskRecord } from '../api/types';
+import { t } from '../i18n';
 import { date } from '../lib/format';
 import { labelOf, TASK_STATUS } from '../lib/labels';
 import { taskLink } from '../lib/links';
@@ -41,8 +42,9 @@ const dependencies = computed(() => header.value.depends_on.map((path) => ({
 const day = (value: string) => date(`${value.slice(0, 10)}T12:00:00`);
 const written = computed(() => {
   const { author, created, updated } = header.value;
-  const first = [author && `by ${author}`, created && `on ${day(created)}`].filter(Boolean).join(' ');
-  return [first, updated && updated !== created && `changed on ${day(updated)}`].filter(Boolean).join(', ');
+  const first = author && created ? t('by {0} on {1}', author, day(created)) : author ? t('by {0}', author) : created ? t('on {0}', day(created)) : '';
+  if (!updated || updated === created) return first;
+  return first ? t('{0}, changed on {1}', first, day(updated)) : t('changed on {0}', day(updated));
 });
 
 const linked = computed(() => header.value.dispatched_task_id ?? '');
@@ -60,7 +62,7 @@ const pull = computed(() => shipping.pullOf(linked.value)?.pull);
     </template>
     <template v-if="!header.doc">
       <dt>Type</dt>
-      <dd>{{ spec.is_leaf ? 'Implementation' : 'Design' }}</dd>
+      <dd>{{ spec.is_leaf ? t('Implementation') : t('Design') }}</dd>
       <template v-if="header.effort">
         <dt>Effort</dt>
         <dd>{{ labelOf(EFFORT, header.effort) }}</dd>
@@ -82,7 +84,7 @@ const pull = computed(() => shipping.pullOf(linked.value)?.pull);
         <dd>
           <span v-for="d in dependencies" :key="d.path" class="facts__link" :title="d.path">
             <template v-if="d.spec"><StateGlyph v-bind="markOf(d.spec)" :size="14" /> <RouterLink class="link" :to="link(d.path, d.spec.workspace)">{{ nameOf(d.spec) }}</RouterLink></template>
-            <template v-else>{{ shortened(d.path) }} <span class="facts__note">{{ d.outside ? 'In another folder' : 'Not found' }}</span></template>
+            <template v-else>{{ shortened(d.path) }} <span class="facts__note">{{ d.outside ? t('In another folder') : t('Not found') }}</span></template>
           </span>
         </dd>
       </template>

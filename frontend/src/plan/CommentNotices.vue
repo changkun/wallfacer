@@ -5,6 +5,7 @@ import { computed } from 'vue';
 import CommentCard from '../comments/CommentCard.vue';
 import LostComments from '../comments/LostComments.vue';
 import { useThreadStore, type Thread } from '../comments/threads';
+import { t } from '../i18n';
 import { useOrganizationsStore } from '../stores/organizations';
 import { useOpenWorkspaceStore } from '../stores/openWorkspace';
 import { useSpecStore } from '../stores/specs';
@@ -29,7 +30,7 @@ const lost = computed(() => comments.of('')
 const turnOn = useAction(async () => {
   await organizations.connect(true);
   await comments.load('');
-}, { failed: 'The comments could not be shared.' });
+}, { failed: t('The comments could not be shared.') });
 </script>
 
 <template>
@@ -48,7 +49,7 @@ const turnOn = useAction(async () => {
       <p v-else-if="!sharing.on">
         <span v-if="sharing.organization">Comments are private while {{ sharing.organization.name }} is disconnected.</span>
         <span v-else>Comments are private. Share those on specs with your organization?</span>
-        <button type="button" class="btn quiet lead" :disabled="turnOn.busy()" @click="turnOn.run()">{{ sharing.organization ? 'Connect' : 'Share' }}</button>
+        <button type="button" class="btn quiet lead" :disabled="turnOn.busy()" @click="turnOn.run()">{{ sharing.organization ? t('Connect') : t('Share') }}</button>
       </p>
       <p v-else-if="sharing.trouble" role="status">{{ sharing.trouble }}</p>
       <p v-if="comments.unreadable.length">

@@ -87,7 +87,6 @@ export const lib = {
   Exited: '已退出',
   'Could not start': '无法启动',
   'Stopped after 8 hours': '运行 8 小时后停止',
-  Implementation: '实现',
   'Task refinement': '完善任务',
   'Test summary': '测试总结',
   'Pull request reviews': 'Pull request 评审',

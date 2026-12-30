@@ -1,5 +1,6 @@
 // The steps of next.ts as buttons: what each is called, and what it does.
 import { useRouter } from 'vue-router';
+import { t } from '../i18n';
 import { taskLink } from '../lib/links';
 import { useSpecStore, type Spec } from '../stores/specs';
 import { useTaskStore } from '../stores/tasks';
@@ -35,14 +36,14 @@ export function useSpecSteps() {
   const actions = useSpecActions();
 
   const steps: Record<Step, StepButton> = {
-    validate: { label: 'Validate', hint: 'Mark it as ready to dispatch', run: actions.validate },
-    dispatch: { label: 'Dispatch', hint: 'Put it on the board', run: actions.dispatch },
-    reopen: { label: 'Reopen', hint: 'Make it a draft again', run: actions.reopen },
-    dismiss: { label: 'Dismiss', hint: 'Mark as up to date', run: actions.keepAsIs },
-    'open-task': { label: 'Open task', run: (spec) => router.push(taskLink(spec.spec.dispatched_task_id!)) },
-    complete: { label: 'Complete', hint: 'Without a check', run: actions.markComplete },
-    unlink: { label: 'Unlink', run: actions.clearLink },
-    'add-header': { label: 'Add header', hint: 'Needed to validate and dispatch it', run: actions.addHeader },
+    validate: { label: t('Validate'), hint: t('Mark it as ready to dispatch'), run: actions.validate },
+    dispatch: { label: t('Dispatch'), hint: t('Put it on the board'), run: actions.dispatch },
+    reopen: { label: t('Reopen'), hint: t('Make it a draft again'), run: actions.reopen },
+    dismiss: { label: t('Dismiss'), hint: t('Mark as up to date'), run: actions.keepAsIs },
+    'open-task': { label: t('Open task'), run: (spec) => router.push(taskLink(spec.spec.dispatched_task_id!)) },
+    complete: { label: t('Complete', { as: 'do it' }), hint: t('Without a check'), run: actions.markComplete },
+    unlink: { label: t('Unlink'), run: actions.clearLink },
+    'add-header': { label: t('Add header'), hint: t('Needed to validate and dispatch it'), run: actions.addHeader },
   };
   return { actions, steps, nextOf: useNextOf() };
 }

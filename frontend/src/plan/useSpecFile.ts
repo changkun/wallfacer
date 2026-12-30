@@ -1,6 +1,7 @@
 // The text of a file of a workspace folder, kept in step with the file.
 import { ApiError } from '../api/client';
 import { readFile } from '../files/file';
+import { t } from '../i18n';
 import { useSse } from '../lib/useSse';
 import { inWorkspace } from '../stores/openWorkspace';
 import { useResource } from '../ui/resource';
@@ -11,10 +12,10 @@ export function useSpecFile(folder: string, path: string) {
   const file = useResource(async (signal) => {
     try {
       const content = await readFile(query, signal);
-      if (content.kind === 'binary') throw new Error('This is not a text file.');
+      if (content.kind === 'binary') throw new Error(t('This is not a text file.'));
       return content.text;
     } catch (e) {
-      if (e instanceof ApiError && e.status === 404) throw new Error('File not found. It may have been moved or deleted.');
+      if (e instanceof ApiError && e.status === 404) throw new Error(t('File not found. It may have been moved or deleted.'));
       throw e;
     }
   });

@@ -10,7 +10,6 @@ export const projects = {
   'Details…': '详情…',
   'Goal…': '目标…',
   'Close project': '关闭项目',
-  Reopen: '重新打开',
   '“{0}” was closed.': '“{0}”已关闭。',
   '“{0}” was reopened.': '“{0}”已重新打开。',
   'The project was not closed.': '未能关闭项目。',
@@ -44,11 +43,7 @@ export const projects = {
   Reverting: '正在还原',
 
   // Its plan and its notes
-  Map: '关系图',
   'Plan actions': '规划操作',
-  '{0} “{1}”': '{0}“{1}”',
-  'No specs yet': '还没有设计文档',
-  'No specs match “{0}”.': '没有符合“{0}”的设计文档。',
   '{0} proposals': '{0} 条建议',
   'Filter chat': '筛选对话',
   'Filter work': '筛选任务',

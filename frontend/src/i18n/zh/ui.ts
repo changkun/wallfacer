@@ -74,8 +74,6 @@ export const ui = {
   'Next card': '下一张卡片',
   'Move up': '上移',
   'Move down': '下移',
-  Dispatch: '派发',
-  'Break down': '拆分',
   Submit: '提交',
   Indent: '缩进',
   'Arrow keys': '方向键',

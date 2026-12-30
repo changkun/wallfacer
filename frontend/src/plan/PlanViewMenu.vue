@@ -1,6 +1,7 @@
 <script setup lang="ts">
 // How the plan shows its specs: what the menu View offers, drawn with the specs of the workspace.
 import { computed, ref } from 'vue';
+import { t } from '../i18n';
 import { choicesIn, type Arrangement, type Picture, type Row } from '../lib/display';
 import { useProjectsStore } from '../projects/projects';
 import { useSpecStore, type Spec } from '../stores/specs';
@@ -60,8 +61,8 @@ const divides: Record<GroupBy, () => boolean> = { folder: () => true, status: ()
 const rows = computed<Row<keyof PlanView & string>[]>(() => {
   const { layout: now, group } = view.value;
   return [
-    ...(now === 'list' ? [{ key: 'group' as const, label: 'Group', options: choicesIn(GROUPS).filter(({ value }) => value === group || divides[value]()) }] : []),
-    ...(now === 'map' ? [] : [{ key: 'order' as const, label: 'Order', options: choicesIn(ORDERS) }]),
+    ...(now === 'list' ? [{ key: 'group' as const, label: t('Group'), options: choicesIn(GROUPS).filter(({ value }) => value === group || divides[value]()) }] : []),
+    ...(now === 'map' ? [] : [{ key: 'order' as const, label: t('Order', { as: 'sort' }), options: choicesIn(ORDERS) }]),
   ];
 });
 </script>

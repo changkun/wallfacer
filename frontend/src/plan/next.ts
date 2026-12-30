@@ -1,6 +1,7 @@
 // What comes next for a spec: the one step that is offered first, and why.
 // Whether it can be dispatched is what the server says.
 import type { TaskRecord } from '../api/types';
+import { t } from '../i18n';
 import { quoted } from '../lib/format';
 import { TASK_STATUS } from '../lib/labels';
 import type { Spec } from '../stores/specs';
@@ -32,13 +33,13 @@ export function nextFor(spec: Spec, { task, waitsFor }: Around): Next | null {
     // Nobody has said yet that it is outdated, so the other answer is possible too.
     case 'stale': return { step: 'reopen', other: status === 'complete' ? 'dismiss' : undefined };
     case 'testing': return testing(!!task, unchecked);
-    case 'vague': return { step: null, reason: 'Describe what to build and how to test it.' };
+    case 'vague': return { step: null, reason: t('Describe what to build and how to test it.') };
     case 'drafted': return { step: 'validate' };
     default:
   }
-  if (linked) return task === null ? { step: 'unlink', reason: 'Its task was deleted.' } : { step: 'open-task', reason: task && `Task: ${TASK_STATUS[task.status].label.toLowerCase()}` };
+  if (linked) return task === null ? { step: 'unlink', reason: t('Its task was deleted.') } : { step: 'open-task', reason: task && t('Task: {0}', TASK_STATUS[task.status].label.toLowerCase()) };
   if (!spec.dispatchable) return null;
-  return { step: 'dispatch', reason: waitsFor.length ? `Depends on ${quoted(waitsFor)}, not complete and not dispatched.` : undefined };
+  return { step: 'dispatch', reason: waitsFor.length ? t('Depends on {0}, not complete and not dispatched.', quoted(waitsFor)) : undefined };
 }
 
 /** How soon a step brings the work to its end, for those that a person can take now. */
@@ -55,7 +56,7 @@ export function urgency(spec: Spec, next: Next | null): number | undefined {
 
 /** With unchecked, the reason why no agent could compare the work with the spec, a person has to. */
 function testing(hasTask: boolean, unchecked?: string | null): Next | null {
-  if (!unchecked) return hasTask ? { step: 'open-task', reason: 'Check the work against the spec.' } : null;
-  const reason = `The work could not be checked against the spec: ${unchecked}`;
+  if (!unchecked) return hasTask ? { step: 'open-task', reason: t('Check the work against the spec.') } : null;
+  const reason = t('The work could not be checked against the spec: {0}', unchecked);
   return hasTask ? { step: 'open-task', other: 'complete', reason } : { step: 'complete', reason };
 }

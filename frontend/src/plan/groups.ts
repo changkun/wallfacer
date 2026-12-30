@@ -1,5 +1,6 @@
 // The groups in which the plan shows its specs, where each stands by itself.
 import type { SpecStatus } from '../api/types';
+import { t } from '../i18n';
 import type { useProjectsStore } from '../projects/projects';
 import type { Spec } from '../stores/specs';
 import { groupsOf, type Group, type Head } from '../ui/groups';
@@ -19,7 +20,7 @@ const STATUSES = ['vague', 'drafted', 'validated', 'testing', 'stale', 'complete
 const headFor = (id: string, { label, glyph, share }: Standing): Head => ({ id, name: label, glyph, share });
 const byStatus: Grouping = {
   by: 'status',
-  headOf: (spec) => (spec.spec.doc ? { id: '', name: 'Documents' } : headFor(spec.state, statusOf(spec))),
+  headOf: (spec) => (spec.spec.doc ? { id: '', name: t('Documents') } : headFor(spec.state, statusOf(spec))),
   first: STATUSES.map((status) => headFor(status, SPEC_STATUS[status])),
 };
 

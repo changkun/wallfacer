@@ -4,6 +4,7 @@
 import { computed, onMounted, ref } from 'vue';
 import type { Workspace } from '../api/types';
 import type { SpecsChoice } from '../api/types.gen';
+import { t } from '../i18n';
 import { folderNames } from '../lib/paths';
 import { useWorkspacesStore } from '../stores/workspaces';
 import AppIcon from '../ui/AppIcon.vue';
@@ -17,32 +18,32 @@ const emit = defineEmits<{ save: [patch: Patch] }>();
 const workspaces = useWorkspacesStore();
 onMounted(() => { void workspaces.list(); }); // a chat may have written specs since
 
-const APP = 'In the app';
+const APP = t('In the app');
 const names = computed(() => folderNames(props.workspace.folders));
 const alone = computed(() => props.workspace.folders.length === 1);
 
 interface Row { repository: string; name: string; folder: string; kept: number; own: boolean }
 const rowOf = (repository: string): Row => {
   const { folder, kept } = props.workspace.specs_at[repository];
-  return { repository, name: alone.value ? 'Specs' : names.value.get(repository)!, folder, kept, own: repository in props.workspace.specs_of };
+  return { repository, name: alone.value ? t('Specs') : names.value.get(repository)!, folder, kept, own: repository in props.workspace.specs_of };
 };
 const rows = computed<Row[]>(() => {
   const all = props.workspace.folders.map(rowOf);
   if (alone.value) return all;
   const { folder } = props.workspace.specs;
-  return [{ repository: '', name: 'Specs', folder, kept: 0, own: false }, ...all.filter((r) => r.own || r.kept > 0 || r.folder !== folder)];
+  return [{ repository: '', name: t('Specs'), folder, kept: 0, own: false }, ...all.filter((r) => r.own || r.kept > 0 || r.folder !== folder)];
 });
 const others = computed(() => props.workspace.folders.filter((f) => !rows.value.some((r) => r.repository === f)));
 
 function itemsOf(row: Row): MenuItem[] {
   const app = { id: 'app', label: APP, checked: !row.folder };
-  if (row.kept) return [app, { id: 'ask', label: 'Move…', separated: true }];
+  if (row.kept) return [app, { id: 'ask', label: t('Move…'), separated: true }];
   return [
     app,
     ...[...new Set(['specs', row.folder])].filter(Boolean).map((folder) => ({ id: `in ${folder}`, label: folder, checked: row.folder === folder })),
-    { id: 'ask', label: 'Other…', checked: false },
-    ...(row.own && !alone.value ? [{ id: 'follow', label: 'Reset', separated: true }] : []),
-    ...(row.repository ? [] : others.value.map((f, i) => ({ id: `own ${f}`, label: `Override for ${names.value.get(f)}`, separated: !i }))),
+    { id: 'ask', label: t('Other…'), checked: false },
+    ...(row.own && !alone.value ? [{ id: 'follow', label: t('Reset'), separated: true }] : []),
+    ...(row.repository ? [] : others.value.map((f, i) => ({ id: `own ${f}`, label: t('Override for {0}', names.value.get(f)), separated: !i }))),
   ];
 }
 

@@ -3,6 +3,8 @@
 // done with it. Mounted for one node at a time.
 import { computed } from 'vue';
 import type { TaskRecord } from '../../api/types';
+import type { PullState } from '../../api/types.gen';
+import { t } from '../../i18n';
 import { useNow } from '../../lib/useNow';
 import { nextRun, timesText, useRoutineActions } from '../../routines/schedule';
 import { useRulesStore } from '../../rules/rules';
@@ -18,7 +20,7 @@ import { useResource } from '../../ui/resource';
 import ChangedCode from '../ChangedCode.vue';
 import { specMenu } from '../specMenu';
 import { useSpecSteps } from '../steps';
-import { around, type Graph, type Node } from './graph';
+import { around, kindOf, type Graph, type Node } from './graph';
 
 const props = defineProps<{
   node: Node;
@@ -33,7 +35,7 @@ const now = useNow();
 const rules = useRulesStore();
 const links = computed(() => around(props.graph, props.node.id));
 /** What it waits for is named below, unless it is not in the graph. */
-const blockers = computed(() => links.value.some((group) => group.label === 'Blocked by'));
+const blockers = computed(() => links.value.some((group) => group.is === 'blockedBy'));
 
 const specs = useSpecStore();
 const { actions, steps, nextOf } = useSpecSteps();
@@ -59,12 +61,13 @@ const routine = useRoutineActions();
 const pulls = useResource(async (signal) => (task.value?.branch_name ? (await loadPulls(props.node.ref, signal)).repositories : []), {
   reloadOn: [() => task.value?.branch_name, () => task.value?.status],
 });
+const PULL: Record<PullState, string> = { open: t('open'), closed: t('closed'), merged: t('merged') };
 const shownPulls = computed(() => (pulls.data.value?.some((of) => of.pull_request) ? pulls.data.value : []));
 </script>
 
 <template>
   <section class="node">
-    <p class="node__state"><StateGlyph :glyph="node.state.glyph" :share="node.state.share" :away="node.archived" label="" :size="14" /> {{ node.kind === 'spec' ? 'Spec' : node.status === 'routine' ? 'Routine' : 'Task' }}<template v-if="node.status !== 'routine'"> · {{ node.state.label }}</template><template v-if="node.archived && node.status !== 'archived'">, archived</template></p>
+    <p class="node__state"><StateGlyph :glyph="node.state.glyph" :share="node.state.share" :away="node.archived" label="" :size="14" /> {{ kindOf(node) }}<template v-if="node.status !== 'routine'"> · {{ node.state.label }}</template><template v-if="node.archived && node.status !== 'archived'">, archived</template></p>
     <h2 class="node__name">{{ node.label }}</h2>
     <p v-if="task && node.status === 'routine'" class="node__quiet">{{ timesText(task) }}. {{ nextRun(task, now, rules.against('autoimplement')) }}.</p>
     <p v-else-if="graph.blocked.has(node.id) && !blockers" class="node__quiet">Blocked by unfinished work.</p>
@@ -73,7 +76,7 @@ const shownPulls = computed(() => (pulls.data.value?.some((of) => of.pull_reques
     <p v-for="of in shownPulls" :key="of.repository" class="node__quiet">
       <template v-if="of.pull_request">
         <a class="link" :href="of.pull_request.html_url" target="_blank" rel="noopener">Pull request #{{ of.pull_request.number }} <AppIcon name="external" :size="11" /></a>
-        <template v-if="shownPulls.length > 1"> in {{ of.repository }}</template> is {{ of.pull_request.state }}.
+        <template v-if="shownPulls.length > 1"> in {{ of.repository }}</template> is {{ PULL[of.pull_request.state] }}.
       </template>
       <template v-else-if="of.unknown">The pull request in {{ of.repository }} could not be looked up.</template>
       <template v-else>There is no pull request in {{ of.repository }}.</template>

@@ -2,8 +2,8 @@
 // The specs whose code has changed since: how many there are, in one row that shows only
 // them in the list.
 import { computed, watch } from 'vue';
+import { t, tn } from '../i18n';
 import { useConnection } from '../lib/connection';
-import { plural } from '../lib/format';
 import { call } from '../stores/call';
 import { useSpecStore } from '../stores/specs';
 import { useAction } from '../ui/action';
@@ -27,12 +27,12 @@ watch(found, (n) => { if (!n) only.value = false; });
 const keepAll = useAction(async () => {
   await call('POST /specs/dismiss-stale-candidates');
   await Promise.all([specs.fetchTree(), specs.findStale()]);
-}, { failed: 'The specs were not updated.' });
+}, { failed: t('The specs were not updated.') });
 async function ask() {
   const ok = await dialog.confirm({
-    title: `Dismiss ${plural(unanswered.value, 'outdated spec')}?`,
-    message: 'They are marked as up to date. Today becomes their last change.',
-    confirmLabel: 'Dismiss',
+    title: tn(unanswered.value, 'Dismiss {0} outdated spec?', 'Dismiss {0} outdated specs?'),
+    message: t('They are marked as up to date. Today becomes their last change.'),
+    confirmLabel: t('Dismiss'),
   });
   if (ok) await keepAll.run();
 }
@@ -43,7 +43,7 @@ async function ask() {
   <div v-else-if="found" class="outdated">
     <button type="button" class="outdated__row" title="The code has changed since" :aria-pressed="only" @click="only = !only">
       <StateGlyph :glyph="SPEC_STATUS.stale.glyph" label="" :size="14" />
-      <span class="outdated__text">{{ plural(found, 'outdated spec') }}</span>
+      <span class="outdated__text">{{ tn(found, '{0} outdated spec', '{0} outdated specs') }}</span>
       <AppIcon :name="only ? 'close' : 'chevron-right'" :size="14" />
     </button>
     <button v-if="only && unanswered" type="button" class="btn quiet outdated__dismiss" title="Mark as up to date" :disabled="keepAll.busy()" @click="ask">Dismiss</button>

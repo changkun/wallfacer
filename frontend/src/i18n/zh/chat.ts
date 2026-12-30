@@ -45,7 +45,6 @@ export const chat = {
   'a task': '任务',
   '{0}: ': '{0}：',
   '{0}: {1}': '{0}：{1}',
-  Roadmap: '路线图',
   'Unknown spec': '未知的设计文档',
   'Untitled spec': '未命名的设计文档',
   'No specs found.': '没有找到设计文档。',
@@ -74,7 +73,6 @@ export const chat = {
 
   // One chat
   'Chat {0}': '对话 {0}',
-  'Task: {0}': '任务：{0}',
   'Deleted chat': '已删除的对话',
   'Close chat': '关闭对话',
   'Close chat ({0})': '关闭对话 ({0})',
@@ -83,7 +81,6 @@ export const chat = {
   'Move to {0}': '移到 {0}',
   '“{0}” is in {1} now.': '“{0}”已移到 {1}。',
   'Stop the answer first': '请先停止回答',
-  '“{0}” was archived.': '“{0}”已归档。',
   'The chat was not archived.': '未能归档对话。',
   'The chat was not restored.': '未能恢复对话。',
   'Clear chat?': '清除对话？',

@@ -4,6 +4,7 @@
 import { defineStore } from 'pinia';
 import { computed } from 'vue';
 import type { ConnectionState } from '../api/types';
+import { t } from '../i18n';
 import { useAuthStore } from '../stores/auth';
 import { useConfigStore } from '../stores/config';
 import { useOpenWorkspaceStore } from '../stores/openWorkspace';
@@ -32,14 +33,14 @@ export const useSharingStore = defineStore('commentSharing', () => {
 const TROUBLE: Record<ConnectionState, string> = {
   connected: '',
   off: '',
-  connecting: 'Connecting to the comment server…',
-  'signed-out': 'Not connected. Sign in to latere.ai.',
-  refused: 'Not connected: the comment server rejected your sign-in. Sign in again.',
+  connecting: t('Connecting to the comment server…'),
+  'signed-out': t('Not connected. Sign in to latere.ai.'),
+  refused: t('Not connected: the comment server rejected your sign-in. Sign in again.'),
 };
 const TROUBLE_JOINED: Record<ConnectionState, string> = {
   connected: '',
   off: '',
-  connecting: 'Connecting to the server…',
-  'signed-out': 'Not connected: the sign-in data on this computer cannot be read. Join the organization again.',
-  refused: 'Not connected: this computer was removed. Join the organization again.',
+  connecting: t('Connecting to the server…'),
+  'signed-out': t('Not connected: the sign-in data on this computer cannot be read. Join the organization again.'),
+  refused: t('Not connected: this computer was removed. Join the organization again.'),
 };

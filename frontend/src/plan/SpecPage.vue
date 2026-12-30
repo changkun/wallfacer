@@ -78,7 +78,7 @@ useShortcuts({
       <p v-else class="spec-page__path"><SpecFile :path="path" :folder="folder" /></p>
       <p v-if="unreadable" class="spec-page__broken" role="alert">
         <AppIcon name="alert" />
-        <span>This spec has an invalid header and is not in the list. {{ content.unclosed ? 'The closing “---” line is missing.' : 'Fix the lines between the two “---” at the top of the file.' }}</span>
+        <span>This spec has an invalid header and is not in the list. {{ content.unclosed ? t('The closing “---” line is missing.') : t('Fix the lines between the two “---” at the top of the file.') }}</span>
       </p>
     </div>
 

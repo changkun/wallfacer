@@ -1,5 +1,6 @@
 // What a person can choose about how the plan shows its specs, see lib/display.
 import type { SpecStatus } from '../api/types';
+import { t } from '../i18n';
 import { valuesIn, type Values, type View } from '../lib/display';
 import { SPEC_STATUS } from './specStatus';
 
@@ -26,11 +27,11 @@ export interface PlanView extends View {
 
 export const STANDARD: PlanView = { layout: 'list', group: 'folder', order: 'plan', status: 'all', archived: false };
 
-export const LAYOUTS: Record<PlanView['layout'], string> = { list: 'List', columns: 'Columns', map: 'Map' };
-export const GROUPS: Record<GroupBy, string> = { folder: 'Folder', status: 'Status', project: 'Project', none: 'None' };
-export const ORDERS: Record<OrderBy, string> = { plan: 'Default', changed: 'Updated', name: 'Name' };
+export const LAYOUTS: Record<PlanView['layout'], string> = { list: t('List'), columns: t('Columns'), map: t('Map') };
+export const GROUPS: Record<GroupBy, string> = { folder: t('Folder'), status: t('Status'), project: t('Project'), none: t('None') };
+export const ORDERS: Record<OrderBy, string> = { plan: t('Default'), changed: t('Updated'), name: t('Name') };
 export const STATUSES: Record<StatusFilter, string> = {
-  all: 'All', open: 'Open', ...Object.fromEntries(Object.entries(SPEC_STATUS).map(([status, { label }]) => [status, label])) as Record<SpecStatus, string>,
+  all: t('All'), open: t('Open', { as: 'state' }), ...Object.fromEntries(Object.entries(SPEC_STATUS).map(([status, { label }]) => [status, label])) as Record<SpecStatus, string>,
 };
 
 export const VALUES: Values<PlanView> = { layout: valuesIn(LAYOUTS), group: valuesIn(GROUPS), order: valuesIn(ORDERS), status: valuesIn(STATUSES), archived: [false, true] };

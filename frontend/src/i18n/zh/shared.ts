@@ -198,6 +198,23 @@ export const shared = {
   'All projects': '所有项目',
   'Saving…': '正在保存…',
   'New project…': '新建项目…',
+  'Not found': '找不到',
+  Default: '默认',
+  Group: '分组',
+  'Order|sort': '排序',
+  Columns: '分栏',
+  List: '列表',
+  Small: '小',
+  Large: '大',
+  Roadmap: '路线图',
+  Implementation: '实现',
+  Other: '其他',
+  Reopen: '重新打开',
+  Map: '关系图',
+  'No specs yet': '还没有设计文档',
+  'Other…': '其他…',
+  Dispatch: '派发',
+  'Break down': '拆分',
 
   // What a button does
   Actions: '操作',
@@ -327,6 +344,10 @@ export const shared = {
   'Remove {0}': '移除 {0}',
   'No notes match “{0}”.': '没有符合“{0}”的笔记。',
   '{0} running': '{0} 个进行中',
+  'Task: {0}': '任务：{0}',
+  '“{0}” was archived.': '“{0}”已归档。',
+  '{0} “{1}”': '{0}“{1}”',
+  'No specs match “{0}”.': '没有符合“{0}”的设计文档。',
 
   // Sentences
   'The name was not changed.': '未能更改名称。',
@@ -357,4 +378,5 @@ export const shared = {
   'The message was not sent.': '消息没有发出。',
   'No notes yet': '还没有笔记',
   'The project was not changed.': '未能更改项目。',
+  'The folder was not saved.': '未能保存文件夹。',
 };

@@ -2,7 +2,8 @@
 // it is allowed, writes the file and commits it.
 import { ApiError, withNames } from '../api/client';
 import { useChatWindowStore } from '../chat/chatWindow';
-import { plural, quoted } from '../lib/format';
+import { t, tn } from '../i18n';
+import { quoted } from '../lib/format';
 import { call } from '../stores/call';
 import { useSpecStore, type Spec } from '../stores/specs';
 import { reason, useAction } from '../ui/action';
@@ -32,36 +33,36 @@ export function useSpecActions() {
   const dispatching = useDispatch();
 
   const simple = (verb: Verb, failed: string, done?: string) => useAction((spec: Spec) => transition(verb, spec), { failed, done });
-  const validate = simple('validate', 'The spec was not validated.');
+  const validate = simple('validate', t('The spec was not validated.'));
   // A complete spec is outdated in between: there is no other way back to a draft.
   const reopen = useAction(async (spec: Spec) => {
     if (spec.spec.status === 'complete') await transition('stale', spec);
     await transition('unstale', spec);
     await specs.findStale();
-  }, { failed: 'The spec was not reopened.' });
-  const addHeader = simple('migrate', 'The spec header was not added.', 'Header added. The spec is a draft.');
-  const complete = simple('force-complete', 'The spec was not marked as complete.');
+  }, { failed: t('The spec was not reopened.') });
+  const addHeader = simple('migrate', t('The spec header was not added.'), t('Header added. The spec is a draft.'));
+  const complete = simple('force-complete', t('The spec was not marked as complete.'));
 
   const keepAsIs = useAction(async (spec: Spec) => {
     await transition('dismiss-stale', spec);
     await specs.findStale();
-  }, { failed: 'The spec was not updated.' });
+  }, { failed: t('The spec was not updated.') });
 
   const archive = useAction((spec: Spec) => transition('archive', spec), {
-    failed: 'The spec was not archived.',
-    done: (_result, spec) => `“${nameOf(spec)}” was archived.`,
+    failed: t('The spec was not archived.'),
+    done: (_result, spec) => t('“{0}” was archived.', nameOf(spec)),
     undo: (_result, spec) => transition('unarchive', spec),
   });
   const unarchive = useAction((spec: Spec) => transition('unarchive', spec), {
-    failed: 'The spec was not unarchived.',
-    done: (_result, spec) => `“${nameOf(spec)}” was unarchived.`,
+    failed: t('The spec was not unarchived.'),
+    done: (_result, spec) => t('“{0}” was unarchived.', nameOf(spec)),
     undo: (_result, spec) => transition('archive', spec),
   });
 
   const undispatch = useAction(async (spec: Spec) => {
     await call('POST /specs/transition', { body: { action: 'undispatch', workspace: spec.workspace, paths: [spec.path] } });
     await specs.fetchTree();
-  }, { failed: 'The spec was not undispatched.' });
+  }, { failed: t('The spec was not undispatched.') });
 
   const all = [validate, reopen, addHeader, complete, keepAsIs, archive, unarchive, undispatch];
 
@@ -79,19 +80,19 @@ export function useSpecActions() {
     async archive(spec: Spec) {
       const under = below(specs.tree, spec);
       const ok = !under.length || await dialog.confirm({
-        title: `Archive this spec and ${plural(under.length, 'sub-spec')}?`,
+        title: tn(under.length, 'Archive this spec and {0} sub-spec?', 'Archive this spec and {0} sub-specs?'),
         message: quoted(under.map(nameOf)),
-        confirmLabel: 'Archive',
+        confirmLabel: t('Archive'),
       });
       if (ok) await archive.run(spec);
     },
 
     async undispatch(spec: Spec, unfinished: boolean) {
       const ok = await dialog.confirm({
-        title: `Undispatch “${nameOf(spec)}”?`,
-        message: unfinished ? 'This cancels its task and stops the agent.' : 'This removes the link to its task.',
-        confirmLabel: unfinished ? 'Cancel task' : 'Undispatch',
-        cancelLabel: 'Keep task',
+        title: t('Undispatch “{0}”?', nameOf(spec)),
+        message: unfinished ? t('This cancels its task and stops the agent.') : t('This removes the link to its task.'),
+        confirmLabel: unfinished ? t('Cancel task') : t('Undispatch'),
+        cancelLabel: t('Keep task'),
         danger: unfinished,
       });
       if (ok) await undispatch.run(spec);
@@ -99,18 +100,18 @@ export function useSpecActions() {
 
     async markComplete(spec: Spec) {
       const ok = await dialog.confirm({
-        title: `Complete “${nameOf(spec)}”?`,
-        message: 'The work will not be checked against the spec.',
-        confirmLabel: 'Complete',
+        title: t('Complete “{0}”?', nameOf(spec)),
+        message: t('The work will not be checked against the spec.'),
+        confirmLabel: t('Complete', { as: 'do it' }),
       });
       if (ok) await complete.run(spec);
     },
 
     async breakDown(spec: Spec) {
       const ok = await dialog.confirm({
-        title: `Break down “${nameOf(spec)}”?`,
-        message: 'An agent splits it into smaller specs, in the chat.',
-        confirmLabel: 'Break down',
+        title: t('Break down “{0}”?', nameOf(spec)),
+        message: t('An agent splits it into smaller specs, in the chat.'),
+        confirmLabel: t('Break down'),
       });
       if (ok) chat.say('/break-down');
     },

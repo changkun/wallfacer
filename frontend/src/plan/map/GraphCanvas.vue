@@ -5,11 +5,12 @@
 // the buttons, and walked through with the arrow keys.
 import { computed, onMounted, reactive, ref, shallowRef, watch } from 'vue';
 import type { GraphEdge } from '../../api/types';
+import { t } from '../../i18n';
 import StateGlyph from '../../ui/StateGlyph.vue';
 import { useView } from '../../ui/useView';
 import { fit, type Point } from '../../ui/view';
 import ViewTools from '../../ui/ViewTools.vue';
-import type { Graph, Node } from './graph';
+import { kindOf, type Graph, type Node } from './graph';
 import { layout } from './layout';
 import { BELOW, LINE, namesWithRoom, type WidthOf } from './names';
 import { MARGIN, neighbour, reveal } from './view';
@@ -114,7 +115,12 @@ function onKeydown(e: KeyboardEvent) {
 // Selected in a list beside the drawing, it may be out of sight.
 watch(() => props.selected, (id) => { if (id && at.value.has(id)) show(id); });
 
-const describe = (n: Node) => `${n.kind === 'spec' ? 'Spec' : n.status === 'routine' ? 'Routine' : 'Task'} “${n.label}”, ${n.state.label.toLowerCase()}${n.archived && n.status !== 'archived' ? ', archived' : ''}${props.graph.blocked.has(n.id) ? ', blocked' : ''}${n.part === 'waiting' && n.state.glyph !== 'wait' ? ', waiting for you' : ''}`;
+const describe = (n: Node) => [
+  t('{0} “{1}”, {2}', kindOf(n), n.label, n.state.label.toLowerCase()),
+  n.archived && n.status !== 'archived' && t(', archived'),
+  props.graph.blocked.has(n.id) && t(', blocked'),
+  n.part === 'waiting' && n.state.glyph !== 'wait' && t(', waiting for you'),
+].filter(Boolean).join('');
 </script>
 
 <template>

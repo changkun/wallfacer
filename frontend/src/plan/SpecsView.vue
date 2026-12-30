@@ -3,6 +3,7 @@
 // or what can be done next while it names none. On a narrow screen it is the list or the page.
 import { computed, onMounted } from 'vue';
 import { useRoute } from 'vue-router';
+import { t } from '../i18n';
 import { watchThemeReinit } from '../ui/diagram/diagrams';
 import { SPECS } from '../lib/links';
 import { basename } from '../lib/paths';
@@ -57,7 +58,7 @@ const list = useSpecsLoad();
 const empty = computed(() => specs.none && !specs.focusedTaskId);
 
 const open = computed(() => empty.value || !!(specs.focusedSpecPath || specs.focusedTaskId || route.query.view === 'next'));
-useOneThing(() => (open.value && !empty.value ? { label: 'All specs', to: SPECS } : undefined));
+useOneThing(() => (open.value && !empty.value ? { label: t('All specs'), to: SPECS } : undefined));
 /** The repositories with a folder of specs that nobody sees, because those in the app count. */
 const unseen = computed(() => Object.entries(workspace.specsAt).filter(([, at]) => at.found).map(([repository]) => repository));
 const folder = computed(() => specs.focusedSpecFolder || workspace.folders[0] || '');

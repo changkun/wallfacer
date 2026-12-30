@@ -57,13 +57,13 @@ const status = (entry: TaskPromptEntry) => TASK_STATUS[entry.status as TaskStatu
     <template v-if="open">
       <AppSwitch class="prompts__waiting" :on="waiting" label="Waiting" @change="includeWaiting" />
       <LoadState :of="prompts" failed="The tasks could not be loaded." :is-empty="() => !shown.length">
-        <template #empty><p class="prompts__none">{{ waiting ? 'No tasks in the backlog or waiting.' : 'No tasks in the backlog.' }}</p></template>
+        <template #empty><p class="prompts__none">{{ waiting ? t('No tasks in the backlog or waiting.') : t('No tasks in the backlog.') }}</p></template>
         <template #default>
           <button
             v-for="entry in shown" :key="entry.task_id" type="button" class="prompts__item" :class="{ 'is-current': specs.focusedTaskId === entry.task_id }"
             :aria-current="specs.focusedTaskId === entry.task_id ? 'page' : undefined" :title="`${entry.title}\n${status(entry)?.label ?? ''}`" @click="router.push(promptLink(entry.task_id))"
           >
-            <span class="prompts__name">{{ entry.title || 'Untitled task' }}</span>
+            <span class="prompts__name">{{ entry.title || t('Untitled task') }}</span>
             <StateGlyph v-if="status(entry)" :glyph="status(entry).glyph" :label="status(entry).label" :size="14" />
           </button>
         </template>

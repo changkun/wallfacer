@@ -21,7 +21,7 @@ const files = computed(() => parseDiff(changes.data.value?.patch ?? ''));
 </script>
 
 <template>
-  <AppDialog open size="wide" title="Changes" :description="`Since ${date(`${spec.spec.updated.slice(0, 10)}T12:00:00`)}`" @close="emit('close')">
+  <AppDialog open size="wide" title="Changes" :description="t('Since {0}', date(`${spec.spec.updated.slice(0, 10)}T12:00:00`))" @close="emit('close')">
     <LoadState :of="changes" failed="The changes could not be loaded.">
       <div class="spec-changes">
         <DiffFileView v-for="file in files" :key="fileKey(file)" :file="file" :whole="file.change === 'deleted' ? undefined : fileLink(pathIn(workspace, file.path))" />

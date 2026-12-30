@@ -8,6 +8,7 @@ import CommentCard from '../comments/CommentCard.vue';
 import CommentForm from '../comments/CommentForm.vue';
 import SendComments from '../comments/SendComments.vue';
 import { useThreadStore } from '../comments/threads';
+import { t } from '../i18n';
 import { renderDocument, renderMarkdown } from '../lib/markdown';
 import { enhanceMermaid } from '../ui/diagram/diagrams';
 import { getStored, setStored } from '../lib/storage';
@@ -69,7 +70,7 @@ const resolvedToo = ref(false);
 const threads = computed(() => (resolvedToo.value ? all.value : all.value.filter((t) => !t.resolved)));
 const resolved = computed(() => all.value.filter((t) => t.resolved));
 const unsent = computed(() => (at.value ? toSend(comments.of(''), at.value) : []));
-const note = (t: Beside) => (sharing.on && !t.thread.shared ? 'Only on this computer' : undefined);
+const note = (of: Beside) => (sharing.on && !of.thread.shared ? t('Only on this computer') : undefined);
 // The lines of another version of the text are elsewhere.
 watch(() => props.text, () => { if (at.value) void comments.load(''); });
 /** The one that is open beside the text. */
@@ -108,7 +109,7 @@ function show(which: Beside | undefined) {
 const open = computed(() => threads.value.filter((t) => !t.resolved));
 const next = () => show(open.value[(open.value.findIndex((t) => t.id === below.value.at(-1)?.id) + 1) % open.value.length]);
 const offersNext = computed(() => !wide.value && open.value.length > 0);
-useBarCommands(() => (offersNext.value ? [{ id: 'next-comment', label: 'Next comment', icon: 'chat', run: next }] : []));
+useBarCommands(() => (offersNext.value ? [{ id: 'next-comment', label: t('Next comment'), icon: 'chat', run: next }] : []));
 async function showResolved() {
   resolvedToo.value = wide.value || !resolvedToo.value;
   await nextTick();

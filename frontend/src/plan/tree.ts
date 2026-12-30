@@ -1,5 +1,6 @@
 // The rows of the list of specs, for a filter, an order and what is folded: those of a folder,
 // where a spec stands below another as its file does, and those in groups of another kind.
+import { t } from '../i18n';
 import type { Spec, SpecFolder } from '../stores/specs';
 import { groupsOf, type Group, type Head } from '../ui/groups';
 import type { Grouping } from './groups';
@@ -90,7 +91,7 @@ export function rowsOf(folder: SpecFolder, { filter, order, turned, keyOf }: Mak
     const key = keyOfTrack(prefixOf(folder, keyOf), track);
     const open = isOpen(key);
     const found = roots.flatMap((root) => matches.get(root)!);
-    rows.push({ key, level: 1, label: track || 'Other', open, parent: '', group: { id: track, name: track || 'Other', all: found, shown: found } });
+    rows.push({ key, level: 1, label: track || t('Other'), open, parent: '', group: { id: track, name: track || t('Other'), all: found, shown: found } });
     if (open) for (const root of ordered(roots, order)) add(root, 2, key);
   }
   return rows;
@@ -140,6 +141,8 @@ export function below(specs: Spec[], spec: Spec): Spec[] {
 /** What to say when nothing is left to show. */
 export function nothingFor(filter: TreeFilter): string {
   const words = filter.text.trim();
-  const what = filter.status === 'all' ? 'No specs' : filter.status === 'open' ? 'No open specs' : `No ${SPEC_STATUS[filter.status].label.toLowerCase()} specs`;
-  return words ? `${what} match “${words}”.` : `${what}.`;
+  if (filter.status === 'all') return words ? t('No specs match “{0}”.', words) : t('No specs.');
+  if (filter.status === 'open') return words ? t('No open specs match “{0}”.', words) : t('No open specs.');
+  const status = SPEC_STATUS[filter.status].label.toLowerCase();
+  return words ? t('No {0} specs match “{1}”.', status, words) : t('No {0} specs.', status);
 }
