@@ -132,6 +132,8 @@ export const shared = {
   Error: '出错',
   Merged: '已合并',
   'Saving…': '正在保存…',
+  'Not met': '未满足',
+  Writing: '正在写',
 
   // What a button does
   Actions: '操作',
@@ -205,6 +207,7 @@ export const shared = {
   Keep: '保留',
   'Message the team': '给团队发消息',
   Revert: '还原',
+  'Copy text': '复制文字',
 
   // With values
   '{0} earlier': '更早的 {0} 条',
@@ -222,6 +225,7 @@ export const shared = {
   '{0} tasks': '{0} 个任务',
   'Open “{0}”': '打开“{0}”',
   'Pull request #{0}': 'Pull request #{0}',
+  'Turn {0}': '第 {0} 轮',
 
   // Sentences
   'Describe the task': '描述任务',

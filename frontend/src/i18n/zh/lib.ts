@@ -99,7 +99,6 @@ export const lib = {
   'Spec check': '设计文档检查',
   Reviewing: '正在评审',
   Naming: '正在命名',
-  Writing: '正在写',
   Drafting: '正在起草',
   'Checking spec': '正在检查设计文档',
   'Wallfacer was stopped.': 'Wallfacer 已停止。',

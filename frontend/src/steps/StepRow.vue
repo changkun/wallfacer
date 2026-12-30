@@ -1,7 +1,7 @@
 <script setup lang="ts">
 // One step of an agent: a tool it used, or what it thought. One with more to it opens.
 import { computed, ref } from 'vue';
-import { elapsed, plural, tokens } from '../lib/format';
+import { elapsed, tokens } from '../lib/format';
 import { within, type Inside } from '../lib/paths';
 import { useOpenWorkspaceStore } from '../stores/openWorkspace';
 import AppIcon from '../ui/AppIcon.vue';
@@ -46,15 +46,15 @@ const looked = ref(false);
     <component :is="parts.length ? 'summary' : 'div'" class="step__line">
       <AppIcon :name="icon" :size="14" />
       <span class="step__label">{{ row.label }}</span>
-      <button v-if="file && (opens || kept)" type="button" class="step__what step__file" :title="`Open ${row.path}`" @click.stop.prevent="emit('open', file)">{{ file.label }}</button>
+      <button v-if="file && (opens || kept)" type="button" class="step__what step__file" :title="t('Open {0}', row.path)" @click.stop.prevent="emit('open', file)">{{ file.label }}</button>
       <template v-else>
         <span v-if="file || row.summary" class="step__what" :title="row.path || row.summary">{{ file?.label ?? row.summary }}</span>
         <code v-if="row.preview && !row.path" :title="row.preview">{{ row.preview }}</code>
-        <span v-if="helps" class="step__helps">{{ helps.kind === 'tool' ? inWords(helps) : 'Thinking' }}</span>
+        <span v-if="helps" class="step__helps">{{ helps.kind === 'tool' ? inWords(helps) : t('Thinking') }}</span>
       </template>
       <span class="step__end">
         <span v-if="row.error" class="step__failed">Failed</span>
-        <span v-if="helped.length">{{ plural(helped.length, 'step') }}</span>
+        <span v-if="helped.length">{{ tn(helped.length, '{0} step', '{0} steps') }}</span>
         <span v-if="row.tokens">{{ tokens(row.tokens) }} tokens</span>
         <span v-if="took">{{ took }}</span>
         <AppIcon v-if="parts.length" class="step__more" name="chevron-right" :size="12" />

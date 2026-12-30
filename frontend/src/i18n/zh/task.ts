@@ -211,7 +211,6 @@ export const task = {
   Unknown: '未知',
   Formatted: '带格式',
   Raw: '原文',
-  'Copy text': '复制文字',
   Less: '收起',
 
   // Its details
@@ -275,7 +274,6 @@ export const task = {
   '{0} of {1} passed': '{0} / {1} 通过',
   '{0} commits since': '之后又有 {0} 个提交',
   Outdated: '已过时',
-  'Not met': '未满足',
   'Agent: {0}': 'Agent：{0}',
   'Fix all': '全部修复',
   'Send to the agent': '发给 agent',
@@ -344,7 +342,6 @@ export const task = {
   'Failed: {0}': '失败：{0}',
   '{0} turns': '{0} 轮',
   Turn: '一轮',
-  'Turn {0}': '第 {0} 轮',
   'Setup|step': '准备',
   Cleanup: '清理',
   'Check for changes': '检查更改',

@@ -3,7 +3,7 @@
 // show it.
 
 import type { AgentEvent, AgentToolCall, AgentUsage } from '../api/types';
-import { plural } from '../lib/format';
+import { fromServer, t, tn } from '../i18n';
 import { basename } from '../lib/paths';
 import { plainText } from '../lib/plainText';
 import { reviewInWords } from './reviewer';
@@ -77,7 +77,7 @@ function given(input: unknown): unknown {
 function useOfList(list: unknown[]): Pick<ActivityRow, 'summary' | 'counted'> {
   const [only] = list;
   const text = list.length === 1 ? [only, ...Object.values(only ?? {})].find(isText) : undefined;
-  return text ? { summary: truncate(text) } : { summary: plural(list.length, 'item'), counted: true };
+  return text ? { summary: truncate(text) } : { summary: tn(list.length, '{0} item', '{0} items'), counted: true };
 }
 
 /**
@@ -105,7 +105,7 @@ function use(tool: unknown): Pick<ActivityRow, 'summary' | 'counted' | 'preview'
 }
 
 /** An agent answers each comment that it was given below a line such as "--- comment 2". */
-export const withCommentNames = (text: string) => text.replace(/^[ \t]*--- comment (\d+)[ \t]*:?[ \t]*$/gim, '\n**Comment $1**\n');
+export const withCommentNames = (text: string) => text.replace(/^[ \t]*--- comment (\d+)[ \t]*:?[ \t]*$/gim, (_, n: string) => `\n**${t('Comment {0}', n)}**\n`);
 
 /** The tools with which an agent starts another one, by the names that they have in every program. */
 const STARTS_AGENTS = new Set(['Agent', 'Task']);
@@ -135,7 +135,7 @@ function parse(line: string): AgentEvent | null {
 const tokensOf = (u: AgentUsage) => (u.input_tokens ?? 0) + (u.cache_creation_tokens ?? 0) + (u.output_tokens ?? 0);
 
 /** Before an agent has said that it runs. */
-export const NOT_BEGUN: Now = { what: 'Starting the agent' };
+export const NOT_BEGUN: Now = { what: t('Starting the agent') };
 
 /** onEvent gets each event too, for what is neither a step nor the answer. */
 export function createEventReader(onEvent?: (event: AgentEvent) => void): EventReader {
@@ -172,7 +172,7 @@ export function createEventReader(onEvent?: (event: AgentEvent) => void): EventR
     if (i === undefined) {
       if (kind === 'tool_end' && !tool.name && !tool.error) return;
       add({
-        kind: 'tool', label: tool.name || 'Tool', ...use(tool.input), input: tool.input, from: at, running: kind === 'tool_start' || undefined,
+        kind: 'tool', label: tool.name || t('Tool'), ...use(tool.input), input: tool.input, from: at, running: kind === 'tool_start' || undefined,
         within: STARTS_AGENTS.has(tool.name ?? '') ? [] : undefined,
       });
       i = rows.length - 1;
@@ -209,7 +209,7 @@ export function createEventReader(onEvent?: (event: AgentEvent) => void): EventR
     const done = text.trim() ? { summary: truncate(whole), detail: whole.length > SUMMARY_MAX ? text.trim() : undefined, running: undefined, to: at } : {};
     const i = rows.length - 1;
     if (!said.trim() && rows[i]?.kind === 'thinking' && rows[i].running) change(i, { ...done, tokens: tokens ?? rows[i].tokens });
-    else add({ kind: 'thinking', label: 'Thinking', tokens, from: since ?? at, running: true, ...done });
+    else add({ kind: 'thinking', label: t('Thinking'), tokens, from: since ?? at, running: true, ...done });
   }
 
   /** What has no end of its own is over when something else begins. */
@@ -239,7 +239,7 @@ export function createEventReader(onEvent?: (event: AgentEvent) => void): EventR
         endAll(event.at);
         tools.clear(); // the next turn may count its tools from the start again
         helpers.clear();
-        if (rows.length || said) add({ kind: 'turn', label: `Turn ${rows.filter((r) => r.kind === 'turn').length + 2}` });
+        if (rows.length || said) add({ kind: 'turn', label: t('Turn {0}', rows.filter((r) => r.kind === 'turn').length + 2) });
         break;
       case 'assistant':
         if (text && !said.trim()) saidAt = event.at;
@@ -253,10 +253,10 @@ export function createEventReader(onEvent?: (event: AgentEvent) => void): EventR
         if (event.tool) readTool(event.kind, event.tool, event.at);
         break;
       case 'error': {
-        const problem = text.trim() || event.subtype || 'The agent failed without an error message.';
+        const problem = fromServer(text.trim()) || event.subtype || t('The agent failed without an error message.');
         // Some agents report what went wrong when it does, and again when they end.
         const before = rows.at(-1);
-        if (said.trim() || before?.kind !== 'problem' || before.error !== problem) add({ kind: 'problem', label: 'Error', error: problem });
+        if (said.trim() || before?.kind !== 'problem' || before.error !== problem) add({ kind: 'problem', label: t('Error'), error: problem });
         endAll(event.at);
         break;
       }
@@ -275,13 +275,13 @@ export function createEventReader(onEvent?: (event: AgentEvent) => void): EventR
 
   function now(): Now {
     if (state === 'new') return NOT_BEGUN;
-    if (state === 'over') return { what: 'Finishing', since };
+    if (state === 'over') return { what: t('Finishing'), since };
     const row = running();
     if (row?.kind === 'tool') return { what: inWords(row), since: row.from, row };
-    if (row) return { what: 'Thinking', since: row.from, row };
+    if (row) return { what: t('Thinking'), since: row.from, row };
     const [first, ...others] = agents();
-    if (first) return { what: others.length ? `${others.length + 1} agents at work` : inWords(first), since: first.from };
-    return { what: said.trim() ? 'Writing' : 'Thinking', since };
+    if (first) return { what: others.length ? t('{0} agents at work', others.length + 1) : inWords(first), since: first.from };
+    return { what: said.trim() ? t('Writing') : t('Thinking'), since };
   }
 
   function read(event: AgentEvent) {

@@ -1,7 +1,7 @@
 <script setup lang="ts">
 // Many steps in a row, folded into one line that says which and how long they took.
 import { computed, ref } from 'vue';
-import { elapsed, plural, tokens } from '../lib/format';
+import { elapsed, tokens } from '../lib/format';
 import type { Inside } from '../lib/paths';
 import AppIcon from '../ui/AppIcon.vue';
 import type { ActivityRow } from './events';
@@ -30,7 +30,7 @@ const earlier = computed(() => props.rows.length - shown.value.length);
   <details class="chain" @toggle="portions ||= 1">
     <summary>
       <AppIcon name="chevron-right" :size="14" />
-      <span class="chain__many">{{ plural(rows.length, 'step') }}</span>
+      <span class="chain__many">{{ tn(rows.length, '{0} step', '{0} steps') }}</span>
       <span class="chain__tools" :title="toolsOf(rows)">{{ toolsOf(rows) }}</span>
       <span class="chain__end">
         <span v-if="failed" class="chain__failed">{{ failed }} failed</span>

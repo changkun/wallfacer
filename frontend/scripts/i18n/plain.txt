@@ -8,6 +8,9 @@ lib/labels.ts: Pro
 lib/labels.ts: Team
 lib/markdown.ts: noopener noreferrer
 shell/openFolder.ts: /next
+steps/events.ts: Agent
+steps/events.ts: Task
+steps/events.ts: note
 task/actions.ts: POST /tasks/{id}/…
 task/actions.ts: cancel
 task/actions.ts: delete

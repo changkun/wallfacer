@@ -1,4 +1,5 @@
 // What reviewers answer in the forms that the server reads, in words for a person.
+import { t } from '../i18n';
 import { HOOK_OUTCOME, REVIEW_FAULT_STATE } from '../lib/labels';
 
 interface Verdict {
@@ -25,7 +26,7 @@ function verdictIn(text: string): { at: number; verdict: Verdict } | undefined {
 /** As the server counts: who names a fault or a requirement that is not met has not passed the work. */
 function wordsOf({ verdict, requirements = [], faults = [] }: Verdict): string {
   const against = [
-    ...requirements.filter((r) => !r.met).map((r) => `- Requirement ${r.number ?? ''}: ${r.why || 'Not met'}`),
+    ...requirements.filter((r) => !r.met).map((r) => `- ${t('Requirement {0}: {1}', r.number ?? '', r.why || t('Not met'))}`),
     ...faults.filter((f) => f.says).map((f) => `- ${f.file ? `\`${[f.file, f.line].filter(Boolean).join(':')}\`: ` : ''}${f.says}`),
   ];
   const passed = /^\W*pass/i.test(verdict) && !against.length;
@@ -37,10 +38,10 @@ const NONE = /^[^\w\n]*NO FAULTS[^\w\n]*$/gm;
 const POINT = /^[^\w\n]*(?:FAULT(?: F\d+)?:|(KEEP|WITHDRAW) F\d+(?::|$))[* \t]*(.*?)\**$/gm;
 
 function roundInWords(text: string): string {
-  if (text.search(POINT) < 0) return text.replace(NONE, 'No faults found');
+  if (text.search(POINT) < 0) return text.replace(NONE, t('No faults found'));
   return text
     .replace(NONE, '')
-    .replace(POINT, (_, how: string | undefined, says: string) => (how === 'WITHDRAW' ? `\n**${REVIEW_FAULT_STATE.withdrawn}** ${says}\n` : `\n**${says || 'Kept'}**\n`))
+    .replace(POINT, (_, how: string | undefined, says: string) => (how === 'WITHDRAW' ? `\n**${REVIEW_FAULT_STATE.withdrawn}** ${says}\n` : `\n**${says || t('Kept')}**\n`))
     .replace(/^[^\w\n]*WHERE:[*` \t]*(.*?)[*` \t]*$/gm, '\n`$1`\n')
     .replace(/^[^\w\n]*SHOWN:[* \t]*/gm, '\n')
     .replace(/\n{3,}/g, '\n\n')

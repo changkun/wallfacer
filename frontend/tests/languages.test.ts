@@ -14,6 +14,7 @@ const FINISHED = [
   'settings/AppearanceTab.vue',
   'settings/SettingsPage.vue',
   'shell/',
+  'steps/',
   'stores/',
   'task/',
   'ui/',
