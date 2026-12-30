@@ -114,6 +114,7 @@ func TestArchivedTasks_OfAProject(t *testing.T) {
 	ids := a.seedArchived(t, "clean up", "export", "draw")
 	for _, id := range ids[1:] {
 		must(t, a.s.MoveToProject(t.Context(), id, reports.ID))
+		waitForClock(t) // which orders them
 	}
 	for query, want := range map[string][]string{
 		"":                                  {"draw", "export", "clean up"},
