@@ -4,7 +4,7 @@ export const terminal = {
   'Shell {0}': 'Shell {0}',
   'End {0}': '结束 {0}',
   'Close the terminal': '关闭终端',
-  'Close ({0})': '关闭（{0}）',
+  'Close ({0})': '关闭 ({0})',
   'Dock at the left': '停靠在左侧',
   'Dock at the right': '停靠在右侧',
   'Dock at the top': '停靠在顶部',

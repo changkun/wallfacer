@@ -116,7 +116,7 @@ export const shipping = {
   'Merge {0} into the pull request': '把 {0} 合并到这个 pull request',
   '“{0}” is being updated from {1}': '正在用 {1} 更新“{0}”',
   'The pull request was not updated.': '未能更新 pull request。',
-  'Undo the changes of this task': '撤销这个任务的更改',
+  'Undo the changes of this task': '还原这个任务的更改',
   'This task was deleted.': '这个任务已删除。',
   'The task was not reverted.': '未能还原任务。',
   'Sends the failed checks and the review comments to the agent of the task': '把失败的检查和评审意见发给任务的 agent',

@@ -47,10 +47,10 @@ export const plan = {
   'No specs': '没有设计文档',
   'No specs.': '没有设计文档。',
   'No open specs.': '没有未完成的设计文档。',
-  'No open specs match “{0}”.': '没有符合“{0}”的未完成设计文档。',
+  'No open specs match “{0}”.': '没有匹配“{0}”的未完成设计文档。',
   'No {0} specs.': '没有{0}的设计文档。',
-  'No {0} specs match “{1}”.': '{0}的设计文档中没有符合“{1}”的。',
-  'No matches for “{0}”.': '没有符合“{0}”的内容。',
+  'No {0} specs match “{1}”.': '{0}的设计文档中没有匹配“{1}”的。',
+  'No matches for “{0}”.': '没有匹配“{0}”的内容。',
   'Blocked by {0} specs': '等待 {0} 个设计文档完成',
   'Task: {0}, {1}': '任务：{0}，{1}',
   '{1} of {0} specs complete': '{0} 个设计文档中有 {1} 个已完成',
@@ -171,7 +171,7 @@ export const plan = {
   'Move {0} specs': '移动 {0} 个设计文档',
   'The specs were not moved.': '未能移动设计文档。',
   'The specs in {0} are hidden, because the app has others.': '{0} 中的设计文档没有显示，因为应用中另有设计文档。',
-  'Override for {0}': '为 {0} 单独设置',
+  'Override for {0}': '为 {0} 单独配置',
 
   // The map
   'Map of the plan': '规划的关系图',

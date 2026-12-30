@@ -5,7 +5,7 @@ export const files = {
   'Files of the workspace': '工作区的文件',
   'Find a file': '查找文件',
   'Search results': '搜索结果',
-  'No matching files.': '没有符合的文件。',
+  'No matching files.': '没有匹配的文件。',
   '{0} is not in this workspace.': '{0} 不在这个工作区中。',
   'What agents make and change appears here.': 'Agent 新建和更改的内容会显示在这里。',
   'The pages could not be loaded.': '无法加载页面。',

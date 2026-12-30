@@ -6,7 +6,7 @@ export const hooks = {
   'Edit hook': '编辑钩子',
   'Own hooks': '有自己的钩子',
   Repository: '仓库',
-  'Suggested by {0}': '由 {0} 建议',
+  'Suggested by {0}': '来自 {0} 的建议',
   'Add {0}': '添加 {0}',
   'Add {0} in {1}': '在 {1} 中添加 {0}',
   'Check that every new option is documented': '检查每个新选项都有文档',

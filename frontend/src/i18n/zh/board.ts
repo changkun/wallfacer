@@ -55,7 +55,7 @@ export const board = {
   'Archived tasks': '已归档的任务',
   'Archived tasks could not be loaded.': '无法加载已归档的任务。',
   'No archived tasks.': '没有已归档的任务。',
-  'No matching archived tasks.': '没有符合的已归档任务。',
+  'No matching archived tasks.': '没有匹配的已归档任务。',
   Trash: '回收站',
   'Deleted tasks': '已删除的任务',
   'The trash could not be loaded.': '无法加载回收站。',

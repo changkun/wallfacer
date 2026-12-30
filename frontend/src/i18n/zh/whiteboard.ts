@@ -45,7 +45,7 @@ export const whiteboard = {
   'Find a shape': '查找图形',
   'Close shapes': '关闭图形',
   'Custom shapes': '自定义图形',
-  'No shapes match “{0}”.': '没有符合“{0}”的图形。',
+  'No shapes match “{0}”.': '没有匹配“{0}”的图形。',
   'Save selection': '保存选中的图形',
   'Select something first': '请先选中图形',
   '.excalidrawlib file': '.excalidrawlib 文件',

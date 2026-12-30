@@ -139,7 +139,8 @@ nothing that a reader needs can be lost.
 - No letter spacing, and no last line of a single character.
 - 24 hours, `12月25日`, `3 分 20 秒`, `5 分钟前`, `昨天`.
 - Plain and short, as other software says it. No 您, no exclamation mark and no dash. A space stands
-  between Chinese and Latin letters or digits, and the punctuation is that of Chinese.
+  between Chinese and Latin letters or digits, and the punctuation is that of Chinese. Only a shortcut
+  or a count on a button stands in ( ).
 - A button is a verb of two to four characters, a heading a noun, and a state 已完成, 进行中 or 失败.
 - What was tried and failed says 未能, as in 未能保存任务. What cannot be done, read or reached says 无法,
   as in 无法加载任务. Then comes what the person can do.
@@ -170,22 +171,22 @@ nothing that a reader needs can be lost.
 | commit | 提交 | routine | 定期任务 |
 | conflict | 冲突 | schedule, event | 日程 |
 | copy, duplicate | 复制, 创建副本 | search | 搜索 |
-| cost | 费用 | settings | 设置 |
-| dependency | 依赖 | shipping | 交付 |
-| device | 设备 | sign in, sign out | 登录, 退出登录 |
-| dictate | 听写 | spec | 设计文档 |
-| dispatch | 派发 | start | 开始 |
-| docs | 文档 | sync | 同步 |
-| done | 已完成 | task | 任务 |
-| error | 错误 | terminal | 终端 |
-| failed | 失败 | transcription | 转写 |
-| files | 文件 | usage | 用量 |
-| fix | 修复 | waiting (for the person) | 等你处理 |
-| hook | 钩子 | whiteboard | 白板 |
-| in progress, running | 进行中 | workflow | 工作流 |
-| inbox | 收件箱 | workspace | 工作区 |
-| instructions | 指令 | worktree | 工作副本 |
-| issue | issue |  |  |
+| cost | 费用 | set up, setup | 配置 |
+| dependency | 依赖 | settings | 设置 |
+| device | 设备 | shipping | 交付 |
+| dictate | 听写 | sign in, sign out | 登录, 退出登录 |
+| dispatch | 派发 | spec | 设计文档 |
+| docs | 文档 | start | 开始 |
+| done | 已完成 | sync | 同步 |
+| error | 错误 | task | 任务 |
+| failed | 失败 | terminal | 终端 |
+| files | 文件 | transcription | 转写 |
+| fix | 修复 | usage | 用量 |
+| hook | 钩子 | waiting (for the person) | 等你处理 |
+| in progress, running | 进行中 | whiteboard | 白板 |
+| inbox | 收件箱 | workflow | 工作流 |
+| instructions | 指令 | workspace | 工作区 |
+| issue | issue | worktree | 工作副本 |
 
 Words that are close to each other, and what each one is for:
 

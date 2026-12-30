@@ -17,8 +17,8 @@ export const server = {
   // Computers
   Computers: '电脑',
   'The computers could not be loaded.': '无法加载电脑列表。',
-  'connected {0}': '{0}连接过',
-  'last seen {0}': '{0}在线',
+  'connected {0}': '上次连接：{0}',
+  'last seen {0}': '上次在线：{0}',
   'To connect a computer, open Settings › Organizations in Wallfacer on it, and enter {0}.': '要连接一台电脑，请在它的 Wallfacer 中打开“设置 › 组织”，输入 {0}。',
   'To connect a computer, open Settings › Organizations in Wallfacer on it, and enter {0}. Then share a board in the settings of its workspace.':
     '要连接一台电脑，请在它的 Wallfacer 中打开“设置 › 组织”，输入 {0}，然后在工作区的设置中共享看板。',

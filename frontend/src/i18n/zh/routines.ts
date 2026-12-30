@@ -21,8 +21,8 @@ export const routines = {
   'Manual only: {0} does not allow automatic runs': '仅手动运行：{0} 不允许自动运行',
   'Scheduling…': '正在安排…',
   'Running now': '正在运行',
-  'Next run {0}': '{0}运行',
-  'Last run {0}': '{0}运行过',
+  'Next run {0}': '下次运行：{0}',
+  'Last run {0}': '上次运行：{0}',
   'Has not run yet': '还没有运行过',
   '1 task, {0}': '1 个任务，{0}',
 };

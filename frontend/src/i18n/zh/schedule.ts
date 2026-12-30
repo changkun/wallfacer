@@ -66,9 +66,9 @@ export const schedule = {
 
   // What is done at an event
   'Apply to': '适用于',
-  'Write brief': '写简报',
+  'Write brief': '撰写简报',
   'Create note': '新建笔记',
-  'Write summary': '写总结',
+  'Write summary': '撰写总结',
   'Start task': '开始任务',
   'At start': '开始时',
   'The automations were not saved.': '未能保存自动化。',
