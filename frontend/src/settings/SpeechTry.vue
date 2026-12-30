@@ -2,6 +2,7 @@
 // Records some seconds and shows what was understood, before it matters.
 import { computed, ref } from 'vue';
 import type { SpeechProblem } from '../api/types.gen';
+import { t } from '../i18n';
 import { playTime } from '../lib/format';
 import { SPEECH_PROBLEM } from '../lib/labels';
 import { useDictation, useDictationStore } from '../ui/dictation';
@@ -14,13 +15,13 @@ const heard = ref('');
 const { state, seconds, press } = useDictation((text) => { heard.value = text; }, LONGEST);
 
 const says = computed(() => {
-  if (state.value === 'listening') return `Recording… Stops after ${LONGEST} seconds.`;
-  if (state.value === 'writing') return 'Transcribing…';
+  if (state.value === 'listening') return t('Recording… Stops after {0} seconds.', LONGEST);
+  if (state.value === 'writing') return t('Transcribing…');
   if (props.problem) return SPEECH_PROBLEM[props.problem];
-  if (!store.listen) return 'No microphone access. Allow it in your browser settings.';
+  if (!store.listen) return t('No microphone access. Allow it in your browser settings.');
   return heard.value && `“${heard.value}”`;
 });
-const LABEL = { off: 'Record', asking: 'Record', listening: 'Stop', writing: 'Record' };
+const LABEL = { off: t('Record'), asking: t('Record'), listening: t('Stop'), writing: t('Record') };
 function begin() {
   if (state.value === 'off') heard.value = '';
   press();

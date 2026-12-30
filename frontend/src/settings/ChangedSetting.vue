@@ -1,6 +1,7 @@
 <script setup lang="ts">
 // A setting that nearly nobody changes. It has a row only while somebody has changed it, with
 // what it is now and the way back to what holds for everybody else.
+import { t } from '../i18n';
 import { useAction } from '../ui/action';
 
 const props = defineProps<{
@@ -11,7 +12,7 @@ const props = defineProps<{
   title?: string;
   reset: () => Promise<unknown>;
 }>();
-const resetting = useAction(() => props.reset(), { failed: 'The setting was not saved.' });
+const resetting = useAction(() => props.reset(), { failed: t('The setting was not saved.') });
 </script>
 
 <template>
@@ -19,7 +20,7 @@ const resetting = useAction(() => props.reset(), { failed: 'The setting was not 
     <span class="row-main"><span class="row-title" :title="title">{{ label }}</span></span>
     <span class="row-end">
       <span class="row-help">{{ value }}</span>
-      <button type="button" class="btn quiet" :aria-label="`Reset ${label}`" title="Use the default" :disabled="resetting.busy()" @click="resetting.run()">Reset</button>
+      <button type="button" class="btn quiet" :aria-label="t('Reset {0}', label)" title="Use the default" :disabled="resetting.busy()" @click="resetting.run()">Reset</button>
     </span>
   </div>
 </template>

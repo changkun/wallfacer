@@ -2,6 +2,7 @@
 // The app at Google through which an account is connected. Wallfacer has none of its own.
 import { computed, reactive, ref, watch } from 'vue';
 import type { GoogleAppSettings } from '../api/types';
+import { t } from '../i18n';
 import { call } from '../stores/call';
 import { useAction } from '../ui/action';
 import AppIcon from '../ui/AppIcon.vue';
@@ -19,7 +20,7 @@ const saving = useAction(async () => {
   await call('PUT /api/calendars/google/app', { body: { ...typed } });
   typed.client_secret = '';
   await props.reload();
-}, { failed: 'The app was not saved.', inline: true });
+}, { failed: t('The app was not saved.'), inline: true });
 function discard() {
   reset();
   saving.clearError();
@@ -36,12 +37,12 @@ function discard() {
     </label>
     <label class="row row-field">
       <span class="row-main"><span class="row-title">Secret</span></span>
-      <input v-model="typed.client_secret" class="row-end field" type="password" aria-label="Client secret" :placeholder="app.has_secret ? 'Saved' : 'Not set'" autocomplete="off" spellcheck="false">
+      <input v-model="typed.client_secret" class="row-end field" type="password" aria-label="Client secret" :placeholder="app.has_secret ? t('Saved') : t('Not set')" autocomplete="off" spellcheck="false">
     </label>
     <footer v-if="changed" class="card-foot">
       <span class="calendar-app__wrong"><span v-if="saving.error.value" role="alert">{{ saving.error.value }}</span></span>
       <button type="button" class="btn quiet" :disabled="saving.busy()" @click="discard">Discard</button>
-      <button type="button" class="btn sm" :disabled="saving.busy()" @click="saving.run()">{{ saving.busy() ? 'Saving…' : 'Save' }}</button>
+      <button type="button" class="btn sm" :disabled="saving.busy()" @click="saving.run()">{{ saving.busy() ? t('Saving…') : t('Save') }}</button>
     </footer>
   </OpenRow>
 </template>

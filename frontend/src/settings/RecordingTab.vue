@@ -2,6 +2,7 @@
 // Who writes down what is said, in a recording and in place of typing.
 import type { SpeechSettings } from '../api/types';
 import type { SpeechBy } from '../api/types.gen';
+import { t } from '../i18n';
 import { SOUND_KEEP, SPEECH_BY } from '../lib/labels';
 import { call, type BodyOf } from '../stores/call';
 import { useConfigStore } from '../stores/config';
@@ -25,12 +26,12 @@ async function changed(now: Promise<SpeechSettings>) {
   await config.load();
 }
 const save = (body: BodyOf<'PATCH /api/speech'>) => changed(call('PATCH /api/speech', { body }));
-const saving = useAction(save, { failed: 'The change was not saved.' });
+const saving = useAction(save, { failed: t('The change was not saved.') });
 
 /** What leaves this computer with a service is said where one is chosen. */
-const HINTS: Partial<Record<SpeechBy, string>> = { service: 'Sends each recording with the note title and the names of the participants' };
+const HINTS: Partial<Record<SpeechBy, string>> = { service: t('Sends each recording with the note title and the names of the participants') };
 const BY = (Object.keys(SPEECH_BY) as SpeechBy[]).map((value) => ({ value, label: SPEECH_BY[value], hint: HINTS[value] }));
-const LANGUAGES = [{ value: '', label: 'Automatic' }, ...languages()];
+const LANGUAGES = [{ value: '', label: t('Automatic') }, ...languages()];
 </script>
 
 <template>

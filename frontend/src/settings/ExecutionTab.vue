@@ -3,6 +3,7 @@
 // computer stays awake for it.
 import { computed } from 'vue';
 import AutomationSwitches from '../board/AutomationSwitches.vue';
+import { t } from '../i18n';
 import { useAction } from '../ui/action';
 import AppSwitch from '../ui/AppSwitch.vue';
 import LoadState from '../ui/LoadState.vue';
@@ -17,10 +18,10 @@ import SettingsCard from '../ui/SettingsCard.vue';
 const workspace = useOpenWorkspaceStore();
 const workspaces = useWorkspacesStore();
 /** Whose a setting is that is not the same in all of them. */
-const whose = computed(() => (workspaces.workspaces.length > 1 ? `Workspace ${workspaces.activeName}` : ''));
+const whose = computed(() => (workspaces.workspaces.length > 1 ? t('Workspace {0}', workspaces.activeName) : ''));
 const { env, save } = useEnv();
 
-const keeping = useAction((on: boolean) => save({ keep_awake: on }), { failed: 'The setting was not saved.' });
+const keeping = useAction((on: boolean) => save({ keep_awake: on }), { failed: t('The setting was not saved.') });
 </script>
 
 <template>

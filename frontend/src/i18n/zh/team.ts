@@ -9,7 +9,6 @@ export const team = {
   Unassigned: '未指派',
 
   // The settings of a board
-  Team: '团队',
   'The team settings could not be loaded.': '无法加载团队设置。',
   'Board name': '看板名称',
   'Board owner': '看板所有者',
@@ -28,7 +27,6 @@ export const team = {
   'They can then rename and delete it, and you no longer can.': '之后由对方重命名和删除看板，你不再有这些权限。',
   Transfer: '转让',
   'Delete…': '删除…',
-  'Delete {0}?': '删除 {0}？',
   'The board, its unassigned tasks and all messages are deleted for everyone. Assigned tasks stay on the computer of their assignee.': '看板、未指派的任务和所有消息会对所有人删除。已指派的任务仍保留在负责人的电脑上。',
   'The board was not deleted.': '未能删除看板。',
 
@@ -49,7 +47,6 @@ export const team = {
   'Choose the folders of its repositories on this computer.': '请逐个选择看板的仓库在这台电脑上的文件夹。',
   'Missing repositories': '缺少的仓库',
   'Chosen folders': '已选择的文件夹',
-  'The folder was not added.': '未能添加文件夹。',
   'The board was not opened.': '未能打开看板。',
   'Leave…': '退出…',
   'Leave board': '退出看板',

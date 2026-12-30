@@ -1,7 +1,8 @@
 <script setup lang="ts">
 // The organizations that this computer has joined, and how it joins one or leaves it.
 import type { OrganizationHere, OrganizationsHere } from '../api/types';
-import { plural, shortAddress } from '../lib/format';
+import { t, tn } from '../i18n';
+import { shortAddress } from '../lib/format';
 import { useOrganizationsNow, useOrganizationsStore } from '../stores/organizations';
 import { useWorkspacesStore } from '../stores/workspaces';
 import { useAction } from '../ui/action';
@@ -17,25 +18,27 @@ const dialog = useDialogStore();
 useOrganizationsNow();
 
 const has = (o: OrganizationHere) => workspaces.workspaces.filter((w) => w.organization === o.id).length;
-const about = (o: OrganizationHere) => [shortAddress(o.server), o.person, plural(has(o), 'workspace')].filter(Boolean).join(' · ');
+const about = (o: OrganizationHere) => [shortAddress(o.server), o.person, tn(has(o), '{0} workspace', '{0} workspaces')].filter(Boolean).join(' · ');
 const sync = (here: OrganizationsHere) => (here.organizations.length
-  ? { word: 'Sync', name: 'Sync boards, rules and comments' }
-  : { word: 'Share comments', name: 'Share comments on specs' });
+  ? { word: t('Sync'), name: t('Sync boards, rules and comments') }
+  : { word: t('Share comments'), name: t('Share comments on specs') });
 const PROBLEM: Partial<Record<OrganizationHere['state'], string>> = {
-  'signed-out': 'Disconnected. The sign-in is missing on this computer. Join again.',
-  refused: 'Disconnected. This computer was removed on the server. Join again.',
+  'signed-out': t('Disconnected. The sign-in is missing on this computer. Join again.'),
+  refused: t('Disconnected. This computer was removed on the server. Join again.'),
 };
 
-const connecting = useAction((on: boolean) => organizations.connect(on), { failed: 'The setting was not saved.' });
+const connecting = useAction((on: boolean) => organizations.connect(on), { failed: t('The setting was not saved.') });
 const leaving = useAction((o: OrganizationHere) => organizations.leave(o.id), {
-  failed: 'The organization was not left.', key: (o) => o.id,
-  done: (told, o) => (told ? '' : `Left ${o.name}, but the server could not be reached. Remove this computer there, under Account.`),
+  failed: t('The organization was not left.'), key: (o) => o.id,
+  done: (told, o) => (told ? '' : t('Left {0}, but the server could not be reached. Remove this computer there, under Account.', o.name)),
 });
 async function leave(o: OrganizationHere) {
   const sure = await dialog.confirm({
-    title: `Leave ${o.name}?`,
-    message: `This computer stops syncing boards, rules and comments. ${has(o) ? 'The workspaces stay here, without the team. ' : ''}You are still a member.`,
-    confirmLabel: 'Leave',
+    title: t('Leave {0}?', o.name),
+    message: has(o)
+      ? t('This computer stops syncing boards, rules and comments. The workspaces stay here, without the team. You are still a member.')
+      : t('This computer stops syncing boards, rules and comments. You are still a member.'),
+    confirmLabel: t('Leave'),
     danger: true,
   });
   if (sure) await leaving.run(o);
@@ -53,7 +56,7 @@ async function leave(o: OrganizationHere) {
         </span>
         <span class="row-end">
           <span v-if="o.state === 'connecting'" class="row-meta" role="status">Connecting…</span>
-          <button type="button" class="btn quiet" :aria-label="`Leave ${o.name}`" :disabled="leaving.busy(o.id)" @click="leave(o)">Leave</button>
+          <button type="button" class="btn quiet" :aria-label="t('Leave {0}', o.name)" :disabled="leaving.busy(o.id)" @click="leave(o)">Leave</button>
         </span>
       </div>
       <div class="row">

@@ -1,5 +1,6 @@
 // How the settings of a workspace are saved: each change by itself, as soon as it is made.
 import type { Workspace } from '../../api/types';
+import { t } from '../../i18n';
 import { useWorkspacesStore } from '../../stores/workspaces';
 import { useAction } from '../../ui/action';
 
@@ -9,7 +10,7 @@ export type WorkspaceChange = Parameters<ReturnType<typeof useWorkspacesStore>['
 export function useSaving(workspace: () => Workspace) {
   const workspaces = useWorkspacesStore();
   const saving = useAction((change: WorkspaceChange) => workspaces.update(workspace().id, change), {
-    failed: 'The change was not saved.', key: (change) => Object.keys(change)[0],
+    failed: t('The change was not saved.'), key: (change) => Object.keys(change)[0],
   });
   return {
     save: (change: WorkspaceChange) => { void saving.run(change); },

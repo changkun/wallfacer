@@ -2,7 +2,7 @@
 // The calendars that the person has connected, and the ways to connect more.
 import { computed } from 'vue';
 import type { CalendarSettings } from '../api/types';
-import { plural } from '../lib/format';
+import { t, tn } from '../i18n';
 import { call } from '../stores/call';
 import { useAction } from '../ui/action';
 import { keepFresh } from '../ui/keepFresh';
@@ -16,7 +16,7 @@ import CalendarGoogleApp from './CalendarGoogleApp.vue';
 import CalendarPermission from './CalendarPermission.vue';
 
 const open = defineModel<boolean>('open', { default: false });
-const CONNECT = { button: 'Connect', failed: 'The calendar was not connected.' };
+const CONNECT = { button: t('Connect'), failed: t('The calendar was not connected.') };
 
 // Only the server learns what the person answers to macOS or Google.
 const goesOn = (now?: CalendarSettings) => !!now && (now.accounts.some((a) => a.reading) || !!now.connecting && !now.connecting.problem);
@@ -25,17 +25,17 @@ const settings = keepFresh(useResource((signal) => call('GET /api/calendars', { 
 const reading = useAction(async () => {
   await call('POST /api/calendars/reload');
   await settings.reload();
-}, { failed: 'The calendars were not synced.' });
+}, { failed: t('The calendars were not synced.') });
 
 const state = computed(() => {
   const accounts = settings.data.value?.accounts;
-  if (!accounts) return settings.error.value ? { look: 'state-warn', label: 'Not loaded' } : undefined;
-  if (accounts.some((a) => a.problem)) return { look: 'state-warn', label: 'Not synced' };
-  return accounts.length ? { look: 'state-ok', label: 'Connected' } : undefined;
+  if (!accounts) return settings.error.value ? { look: 'state-warn', label: t('Not loaded') } : undefined;
+  if (accounts.some((a) => a.problem)) return { look: 'state-warn', label: t('Not synced') };
+  return accounts.length ? { look: 'state-ok', label: t('Connected') } : undefined;
 });
 const note = computed(() => {
   const accounts = settings.data.value?.accounts ?? [];
-  return accounts.length > 1 ? plural(accounts.length, 'account') : accounts[0]?.name;
+  return accounts.length > 1 ? tn(accounts.length, '{0} account', '{0} accounts') : accounts[0]?.name;
 });
 
 /** What the person is asked for: a new account of a kind, or one that is there once more. */

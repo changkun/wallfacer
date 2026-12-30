@@ -1,6 +1,8 @@
 Apple
 Changkun Ou
 Claude
+Claude Code
+Codex
 DeepSeek
 Gemini
 GitHub
@@ -15,10 +17,12 @@ Meta
 Mistral
 OpenAI
 OpenCode
+OpenCode, Pi
 OpenRouter
 Qwen
 Sentry
 Slack
+Tailscale
 Wallfacer
 Z.ai
 ….apps.googleusercontent.com

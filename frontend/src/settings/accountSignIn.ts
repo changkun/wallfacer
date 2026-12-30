@@ -3,6 +3,7 @@
 // with what the agents get in now.
 import { watch } from 'vue';
 import type { AccountSignIn, ModelAccount } from '../api/types.gen';
+import { t } from '../i18n';
 import { call } from '../stores/call';
 import { useAction } from '../ui/action';
 import { keepFresh } from '../ui/keepFresh';
@@ -37,12 +38,12 @@ export function useAccountSignIn(account: ModelAccount, changed: (signedIn: bool
   const starting = useAction(async () => {
     await call('POST /api/auth/{account}/start', { account });
     await access.reload();
-  }, { failed: 'The sign-in did not start.', inline: true });
+  }, { failed: t('The sign-in did not start.'), inline: true });
   const cancelling = useAction(async () => {
     await call('POST /api/auth/{account}/cancel', { account });
     waited = false;
     await access.reload();
-  }, { failed: 'The sign-in was not cancelled.', inline: true });
+  }, { failed: t('The sign-in was not cancelled.'), inline: true });
   return { access, starting, cancelling };
 }
 export type SigningIn = ReturnType<typeof useAccountSignIn>;

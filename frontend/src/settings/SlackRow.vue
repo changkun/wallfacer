@@ -2,6 +2,7 @@
 // Slack, to which goes what the person has not seen. It is connected with the address of an
 // app that they make there.
 import { computed, ref } from 'vue';
+import { t } from '../i18n';
 import { call } from '../stores/call';
 import { useAction } from '../ui/action';
 import AppIcon from '../ui/AppIcon.vue';
@@ -23,9 +24,9 @@ const APPS = 'https://api.slack.com/apps';
 const connection = useResource((signal) => call('GET /api/slack', { signal }));
 const state = computed(() => {
   const now = connection.data.value;
-  if (!now) return connection.error.value ? { look: 'state-warn', label: 'Not loaded' } : undefined;
-  if (now.ended) return { look: 'state-warn', label: 'Expired' };
-  return now.connected ? { look: 'state-ok', label: 'Connected' } : undefined;
+  if (!now) return connection.error.value ? { look: 'state-warn', label: t('Not loaded') } : undefined;
+  if (now.ended) return { look: 'state-warn', label: t('Expired') };
+  return now.connected ? { look: 'state-ok', label: t('Connected') } : undefined;
 });
 
 const address = ref('');
@@ -34,12 +35,12 @@ const connecting = useAction(async () => {
   connection.data.value = await call('PUT /api/slack', { body: { address: address.value.trim() } });
   address.value = '';
   disconnected.value = false;
-}, { failed: 'Slack was not connected.', inline: true });
+}, { failed: t('Slack was not connected.'), inline: true });
 const disconnecting = useAction(async () => {
   await call('DELETE /api/slack');
   await connection.reload();
   disconnected.value = true;
-}, { failed: 'Slack was not disconnected.' });
+}, { failed: t('Slack was not disconnected.') });
 </script>
 
 <template>
@@ -67,7 +68,7 @@ const disconnecting = useAction(async () => {
               <span v-if="connecting.error.value" class="row-help slack-wrong" role="alert">{{ connecting.error.value }}</span>
             </span>
             <input v-model="address" class="row-end field" type="password" aria-label="Webhook URL" placeholder="https://hooks.slack.com/…" autocomplete="off" spellcheck="false">
-            <button type="submit" class="btn quiet lead" aria-label="Connect Slack" :disabled="connecting.busy() || !address.trim()">{{ connecting.busy() ? 'Connecting…' : 'Connect' }}</button>
+            <button type="submit" class="btn quiet lead" aria-label="Connect Slack" :disabled="connecting.busy() || !address.trim()">{{ connecting.busy() ? t('Connecting…') : t('Connect') }}</button>
           </form>
         </template>
       </template>

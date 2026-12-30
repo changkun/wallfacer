@@ -1,6 +1,7 @@
 <script setup lang="ts">
 // The other devices of the person that use this console, such as their phone.
 import type { OtherDevice } from '../api/types';
+import { t } from '../i18n';
 import { ago, date } from '../lib/format';
 import { useNow } from '../lib/useNow';
 import { call } from '../stores/call';
@@ -21,10 +22,10 @@ const dialog = useDialogStore();
 const removing = useAction(async (one: OtherDevice) => {
   await call('DELETE /api/devices/{id}', { id: one.id });
   await devices.reload();
-}, { failed: 'The device was not removed.', key: (one) => one.id });
+}, { failed: t('The device was not removed.'), key: (one) => one.id });
 async function remove(one: OtherDevice) {
   const sure = await dialog.confirm({
-    title: `Remove ${one.name}?`, message: 'It loses access immediately. Use a new code to connect it again.', confirmLabel: 'Remove', danger: true,
+    title: t('Remove {0}?', one.name), message: t('It loses access immediately. Use a new code to connect it again.'), confirmLabel: t('Remove'), danger: true,
   });
   if (sure) await removing.run(one);
 }
@@ -39,7 +40,7 @@ async function remove(one: OtherDevice) {
           <span class="row-title">{{ one.name }}</span>
           <span class="row-help">Added {{ date(one.added, now) }} · last used {{ ago(one.seen, now) }}</span>
         </span>
-        <span class="row-end"><button type="button" class="btn quiet danger" :aria-label="`Remove ${one.name}`" :disabled="removing.busy(one.id)" @click="remove(one)">Remove</button></span>
+        <span class="row-end"><button type="button" class="btn quiet danger" :aria-label="t('Remove {0}', one.name)" :disabled="removing.busy(one.id)" @click="remove(one)">Remove</button></span>
       </div>
     </SettingsCard>
   </LoadState>

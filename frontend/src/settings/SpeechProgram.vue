@@ -2,6 +2,7 @@
 // The program and the model with which this computer writes down what is said.
 import { computed, ref } from 'vue';
 import type { SpeechSettings } from '../api/types';
+import { t } from '../i18n';
 import { bytes } from '../lib/format';
 import { useAction } from '../ui/action';
 import AppIcon from '../ui/AppIcon.vue';
@@ -17,9 +18,9 @@ const isFound = computed(() => props.program.models.some((m) => m.path === props
 const own = computed(() => otherFile.value || !props.program.models.length || (!!props.program.model && !isFound.value));
 const options = computed(() => [
   ...props.program.models.map(({ path, name, size }) => ({ value: path, label: `${name}, ${bytes(size)}`, hint: path })),
-  { value: OTHER, label: 'Other…' },
+  { value: OTHER, label: t('Other…') },
 ]);
-const choosing = useAction((model: string) => props.save({ model }), { failed: 'The model was not chosen.' });
+const choosing = useAction((model: string) => props.save({ model }), { failed: t('The model was not chosen.') });
 async function choose(path: string) {
   otherFile.value = path === OTHER;
   if (path !== OTHER) await choosing.run(path);
@@ -30,7 +31,7 @@ async function choose(path: string) {
   <SettingsCard title="whisper-cli">
     <SpeechPath
       label="Program" :value="program.path" :placeholder="program.found || '/…/whisper-cli'" :save="(path) => save({ program: path })"
-      :first="program.found ? undefined : 'Not found. On macOS, run “brew install whisper.cpp”.'"
+      :first="program.found ? undefined : t('Not found. On macOS, run “brew install whisper.cpp”.')"
     />
     <div v-if="program.models.length" class="row">
       <span class="row-main"><span class="row-title">Model</span></span>

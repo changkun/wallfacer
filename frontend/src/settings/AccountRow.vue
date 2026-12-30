@@ -4,6 +4,7 @@
 // place of a sign-in.
 import { computed, ref } from 'vue';
 import type { AccountTestResponse, EnvConfig } from '../api/types';
+import { fromServer, t } from '../i18n';
 import AccountLogo from '../models/AccountLogo.vue';
 import { call } from '../stores/call';
 import { useConfigStore } from '../stores/config';
@@ -26,7 +27,7 @@ const open = ref(false);
 const config = useConfigStore();
 const dialog = useDialogStore();
 const account = computed(() => config.server?.models?.find((a) => a.account === props.of.id));
-const name = computed(() => account.value?.label ?? '');
+const name = computed(() => fromServer(account.value?.label ?? ''));
 const install = computed(() => account.value?.install);
 
 const changes = computed(() => Object.fromEntries(props.of.fields.flatMap((f) => {
@@ -42,7 +43,7 @@ const ask = (typed: Drafts) => call('POST /api/env/test', { body: { account: pro
 const testing = useAction(async () => {
   await ask({});
   await config.load();
-}, { failed: 'The test did not run.', inline: true });
+}, { failed: t('The test did not run.'), inline: true });
 
 const signingIn = props.of.signIn && useAccountSignIn(props.of.id, (signedIn) => Promise.all([props.reload(), config.load(), signedIn && testing.run()]));
 const is = computed(() => signingIn?.access.data.value);
@@ -52,7 +53,7 @@ const access = computed<Access | undefined>(() => {
   // Not every program takes the key of a terminal, and the server knows which do.
   return is.value?.by === 'shell' && !account.value?.ready ? 'none' : is.value?.by;
 });
-const looking = useAction(async () => { await Promise.all([config.load(), signingIn?.access.reload()]); }, { failed: 'The check did not run.', inline: true });
+const looking = useAction(async () => { await Promise.all([config.load(), signingIn?.access.reload()]); }, { failed: t('The check did not run.'), inline: true });
 const now = computed(() => (looking.busy() ? 'checking' : changed.value && !open.value ? 'not_saved' : stateOf({
   account: account.value, access: access.value, elsewhere: elsewhere.value,
   signingIn: is.value?.state === 'waiting', testing: testing.busy() || saving.busy(), asking: !!signingIn && !is.value && !signingIn.access.error.value,
@@ -68,7 +69,7 @@ const trying = useAction(async () => {
   const sent = typed.value;
   tried.value = null;
   tried.value = { typed: sent, result: await ask(changes.value) };
-}, { failed: 'The test did not run.', inline: true });
+}, { failed: t('The test did not run.'), inline: true });
 
 /** Empties the drafts of this card, but keeps what differs from those that are given. */
 function forget(those = drafts.value) {
@@ -82,7 +83,7 @@ const saving = useAction(async () => {
   forget(sent);
   await signingIn?.access.reload();
   if (!install.value && access.value !== 'none') void testing.run();
-}, { failed: 'The changes were not saved.', inline: true });
+}, { failed: t('The changes were not saved.'), inline: true });
 function discard() {
   forget();
   saving.clearError();
@@ -90,12 +91,12 @@ function discard() {
 }
 const removing = useAction(async (f: AccountField) => {
   const sure = await dialog.confirm({
-    title: `Remove ${f.name}?`, message: 'It is deleted from this computer. Agents then use your other credentials, if there are any.', confirmLabel: 'Remove', danger: true,
+    title: t('Remove {0}?', f.name), message: t('It is deleted from this computer. Agents then use your other credentials, if there are any.'), confirmLabel: t('Remove'), danger: true,
   });
   if (!sure) throw new Dropped();
   await props.save({ remove: [f.id] });
   await signingIn?.access.reload();
-}, { failed: 'It was not removed.', inline: true });
+}, { failed: t('It was not removed.'), inline: true });
 </script>
 
 <template>
@@ -105,12 +106,12 @@ const removing = useAction(async (f: AccountField) => {
 
     <div v-if="install" class="row">
       <span class="row-main">
-        <span v-if="install.command || !install.page" class="row-title">{{ install.command ? `Install ${install.name}` : account!.missing }}</span>
+        <span v-if="install.command || !install.page" class="row-title">{{ install.command ? t('Install {0}', install.name) : account!.missing }}</span>
         <CommandLine v-if="install.command" :command="install.command" />
         <a v-if="install.page" class="row-title link account-page" :href="install.page" target="_blank" rel="noopener">Install {{ install.name }} <AppIcon name="external" :size="12" /></a>
         <span v-if="looking.error.value" class="row-help account-wrong" role="alert">{{ looking.error.value }}</span>
       </span>
-      <span class="row-end"><button type="button" class="btn quiet" :aria-label="`Check for ${install.name}`" :disabled="looking.busy()" @click="looking.run()">Check</button></span>
+      <span class="row-end"><button type="button" class="btn quiet" :aria-label="t('Check for {0}', install.name)" :disabled="looking.busy()" @click="looking.run()">Check</button></span>
     </div>
     <AccountAccess
       v-else-if="access !== 'none' || of.signIn" :name="name" :help="uses.help" :access="access" :elsewhere="elsewhere" :signing-in="signingIn" :checked="account?.checked" :testing="testing" :changed="changed"
@@ -118,16 +119,16 @@ const removing = useAction(async (f: AccountField) => {
     <AccountFields v-if="of.fields.length" v-model="drafts" :of="of" :env="env" :problem="problem" :removing="removing" />
 
     <footer v-if="changed" class="card-foot">
-      <button type="button" class="btn quiet at-edge" :aria-label="`Test ${name}`" :disabled="trying.busy() || saving.busy() || wrong" @click="trying.run()">Test</button>
+      <button type="button" class="btn quiet at-edge" :aria-label="t('Test {0}', name)" :disabled="trying.busy() || saving.busy() || wrong" @click="trying.run()">Test</button>
       <div class="account-result">
         <span v-if="trying.busy()" class="state state-run pulse" role="status">Testing…</span>
         <span v-else-if="found?.works" class="state state-ok" role="status">Test passed</span>
-        <span v-else-if="found" class="account-wrong" role="alert">The test failed. {{ found.answer }}</span>
+        <span v-else-if="found" class="account-wrong" role="alert">The test failed. {{ fromServer(found.answer ?? '') }}</span>
         <span v-if="trying.error.value" class="account-wrong" role="alert">{{ trying.error.value }}</span>
         <span v-if="saving.error.value" class="account-wrong" role="alert">{{ saving.error.value }}</span>
       </div>
-      <button type="button" class="btn quiet" :aria-label="`Discard the changes to ${name}`" :disabled="saving.busy()" @click="discard">Discard</button>
-      <button type="button" class="btn sm" :aria-label="`Save ${name}`" :disabled="saving.busy() || wrong" @click="saving.run()">{{ saving.busy() ? 'Saving…' : 'Save' }}</button>
+      <button type="button" class="btn quiet" :aria-label="t('Discard the changes to {0}', name)" :disabled="saving.busy()" @click="discard">Discard</button>
+      <button type="button" class="btn sm" :aria-label="t('Save {0}', name)" :disabled="saving.busy() || wrong" @click="saving.run()">{{ saving.busy() ? t('Saving…') : t('Save') }}</button>
     </footer>
   </OpenRow>
 </template>

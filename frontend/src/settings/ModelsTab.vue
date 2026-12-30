@@ -2,6 +2,7 @@
 // The model that agents use when nobody has chosen one for them, the accounts that have
 // models, and where the keys of these are kept.
 import { computed, ref } from 'vue';
+import { t } from '../i18n';
 import ModelField from '../models/ModelField.vue';
 import { modelName } from '../models/models';
 import { useConfigStore } from '../stores/config';
@@ -22,20 +23,20 @@ const unsaved = computed(() => {
   const now = env.data.value;
   return !!now && ACCOUNTS.some((a) => a.fields.some((f) => changeOf(f, now, drafts.value) !== undefined));
 });
-useUnsaved(() => unsaved.value, 'Your changes to the accounts are lost.');
+useUnsaved(() => unsaved.value, t('Your changes to the accounts are lost.'));
 
 const config = useConfigStore();
 const OTHERS = [
-  { id: 'review_model', label: 'Reviews', about: 'For a single reviewer, or the first of several. By default the default model' },
-  { id: 'small_model', label: 'Titles', about: 'Titles, summaries and commit messages. By default a small model of the same account' },
+  { id: 'review_model', label: t('Reviews'), about: t('For a single reviewer, or the first of several. By default the default model') },
+  { id: 'small_model', label: t('Titles'), about: t('Titles, summaries and commit messages. By default a small model of the same account') },
 ] as const;
 const STORES = [
-  { value: 'file', label: 'Settings file' },
-  { value: 'keyring', label: 'System keyring' },
+  { value: 'file', label: t('Settings file') },
+  { value: 'keyring', label: t('System keyring') },
 ];
 
-const choosing = useAction((model: string) => save({ model }), { failed: 'The setting was not saved.', inline: true });
-const moving = useAction((to: string) => save({ secret_store: to as EnvChange['secret_store'] }), { failed: 'The setting was not saved.', inline: true });
+const choosing = useAction((model: string) => save({ model }), { failed: t('The setting was not saved.'), inline: true });
+const moving = useAction((to: string) => save({ secret_store: to as EnvChange['secret_store'] }), { failed: t('The setting was not saved.'), inline: true });
 </script>
 
 <template>

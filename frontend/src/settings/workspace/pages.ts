@@ -2,6 +2,7 @@
 // which of them there are for it.
 import { computed, type Component } from 'vue';
 import { useRoute } from 'vue-router';
+import { t } from '../../i18n';
 import type { WorkspacePage } from '../../lib/links';
 import { useOpenWorkspaceStore } from '../../stores/openWorkspace';
 import { useOrganizationsStore } from '../../stores/organizations';
@@ -44,11 +45,11 @@ export function useWorkspacePages() {
   const pages = computed<{ id: WorkspacePage; label: string }[]>(() => {
     const folders = !!workspace.value?.folders.length;
     const all: { id: WorkspacePage; label: string; there: boolean }[] = [
-      { id: 'workspace', label: 'General', there: !!workspace.value },
-      { id: 'hooks', label: 'Hooks', there: folders },
-      { id: 'shipping', label: 'Shipping', there: folders },
-      { id: 'team', label: 'Team', there: !!workspace.value && hasTeam.value },
-      { id: 'linear-teams', label: 'Linear teams', there: folders && !!open.state?.linear },
+      { id: 'workspace', label: t('General'), there: !!workspace.value },
+      { id: 'hooks', label: t('Hooks'), there: folders },
+      { id: 'shipping', label: t('Shipping'), there: folders },
+      { id: 'team', label: t('Team'), there: !!workspace.value && hasTeam.value },
+      { id: 'linear-teams', label: t('Linear teams'), there: folders && !!open.state?.linear },
     ];
     return all.filter((p) => p.there);
   });

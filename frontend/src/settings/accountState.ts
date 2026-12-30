@@ -1,17 +1,18 @@
 // How an account is, where a person wants to know it at a glance, and with what its agents get in.
 import type { AccountModels, AccountSignIn } from '../api/types.gen';
+import { t } from '../i18n';
 import { PLAN } from '../lib/labels';
 import type { AccountSettings } from './accountFields';
 
 export type AccountState = 'connected' | 'testing' | 'not_working' | 'signing_in' | 'checking' | 'not_saved';
 
 export const ACCOUNT_STATE: Record<AccountState, { label: string; look?: string }> = {
-  connected: { label: 'Connected', look: 'state-ok' },
-  testing: { label: 'Testing…', look: 'state-run pulse' },
-  not_working: { label: 'Not working', look: 'state-err' },
-  signing_in: { label: 'Signing in…', look: 'state-run pulse' },
-  checking: { label: 'Checking…', look: 'pulse is-soon' },
-  not_saved: { label: 'Not saved', look: 'state-warn' },
+  connected: { label: t('Connected'), look: 'state-ok' },
+  testing: { label: t('Testing…'), look: 'state-run pulse' },
+  not_working: { label: t('Not working'), look: 'state-err' },
+  signing_in: { label: t('Signing in…'), look: 'state-run pulse' },
+  checking: { label: t('Checking…'), look: 'pulse is-soon' },
+  not_saved: { label: t('Not saved'), look: 'state-warn' },
 };
 
 /** What the agents of an account get in with. "program" is a sign-in that only its program knows of. */
@@ -47,12 +48,12 @@ export function usedBy({ of, access, elsewhere, is, works }: {
   of: AccountSettings; access?: Access; elsewhere: boolean; is?: AccountSignIn; works: boolean;
 }): { title: string; help?: string } {
   switch (access) {
-    case 'sign_in': return { title: [is?.email || 'Signed in', PLAN[is?.plan ?? '']].filter(Boolean).join(' · ') };
-    case 'token': return { title: 'Saved token', help: 'Signing in replaces it' };
-    case 'key': return { title: 'Saved key', help: is?.signed_in ? 'Remove it to use your sign-in' : '' };
-    case 'shell': return { title: 'Environment key' };
-    case 'command': return { title: `${of.signIn?.program} key`, help: 'Takes precedence over a sign-in' };
-    case 'none': return { title: elsewhere ? 'No key' : '' };
+    case 'sign_in': return { title: [is?.email || t('Signed in'), PLAN[is?.plan ?? '']].filter(Boolean).join(' · ') };
+    case 'token': return { title: t('Saved token'), help: t('Signing in replaces it') };
+    case 'key': return { title: t('Saved key'), help: is?.signed_in ? t('Remove it to use your sign-in') : '' };
+    case 'shell': return { title: t('Environment key') };
+    case 'command': return { title: t('{0} key', of.signIn?.program), help: t('Takes precedence over a sign-in') };
+    case 'none': return { title: elsewhere ? t('No key') : '' };
     case 'program': return { title: of.program!.title, help: works ? '' : of.program!.begin };
     default: return { title: '' };
   }

@@ -2,6 +2,7 @@
 // Where the person is notified while they do not look, and about what. Reminders are set at
 // their events.
 import { computed, onActivated } from 'vue';
+import { t } from '../i18n';
 import AppIcon from '../ui/AppIcon.vue';
 import AppSwitch from '../ui/AppSwitch.vue';
 import LoadState from '../ui/LoadState.vue';
@@ -16,22 +17,22 @@ const { env, save } = useEnv();
 onActivated(() => readPermission()); // Vue ties the function to the first component that it is given for
 
 const NEEDS = [
-  { id: 'notify_waiting', label: 'Waiting', name: 'Tasks waiting for you' },
-  { id: 'notify_failing', label: 'Checks', name: 'Failing checks on GitHub' },
-  { id: 'notify_production', label: 'Errors', name: 'Errors and outages in production' },
+  { id: 'notify_waiting', label: t('Waiting'), name: t('Tasks waiting for you') },
+  { id: 'notify_failing', label: t('Checks'), name: t('Failing checks on GitHub') },
+  { id: 'notify_production', label: t('Errors'), name: t('Errors and outages in production') },
 ] as const satisfies { id: keyof EnvChange; label: string; name: string }[];
 
 const browser = computed(() => {
-  if (mayNotify.value) return { look: 'state-ok', label: 'Allowed' };
-  if (mayAskToNotify.value) return { look: 'state-neutral', label: 'Not allowed' };
-  return notificationsRefused.value ? { look: 'state-err', label: 'Blocked' } : { look: 'state-neutral', label: 'Not supported' };
+  if (mayNotify.value) return { look: 'state-ok', label: t('Allowed') };
+  if (mayAskToNotify.value) return { look: 'state-neutral', label: t('Not allowed') };
+  return notificationsRefused.value ? { look: 'state-err', label: t('Blocked', { as: 'by the browser' }) } : { look: 'state-neutral', label: t('Not supported') };
 });
 
 const saving = useAction(async (change: EnvChange, on: boolean) => {
   if (on) await askToNotify();
   await save(change);
-}, { failed: 'The setting was not saved.', key: (change) => Object.keys(change)[0] });
-const asking = useAction(askToNotify, { failed: 'The browser did not ask for permission.' });
+}, { failed: t('The setting was not saved.'), key: (change) => Object.keys(change)[0] });
+const asking = useAction(askToNotify, { failed: t('The browser did not ask for permission.') });
 </script>
 
 <template>

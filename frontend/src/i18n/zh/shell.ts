@@ -1,6 +1,5 @@
 // The frame of the console: the sidebar, the search, workspaces, branches and the sign-in.
 export const shell = {
-  'Sign in': '登录',
   'Opening…': '正在打开…',
   'Settings and docs': '设置和文档',
   'Not signed in': '未登录',
@@ -28,7 +27,6 @@ export const shell = {
   '· {0} of {1}': '· {0} / {1}',
   'Connect device': '连接设备',
   'On your computer, open Settings › Devices and press Show code.': '在电脑上打开“设置 › 设备”，点击“显示验证码”。',
-  'Code|to enter': '验证码',
   'This device is not connected.': '未能连接这台设备。',
   'Signed in.': '已登录。',
   'Open latere.ai and enter this code:': '打开 latere.ai，输入这个验证码：',
@@ -97,7 +95,6 @@ export const shell = {
   'No routines yet.': '还没有定期任务。',
   'Answering in “{0}”': '正在“{0}”中回答',
   'Workspace {0} was deleted.': '工作区 {0} 已删除。',
-  'The browser did not ask for permission.': '浏览器没有询问权限。',
   'Get notifications in this browser?': '在这个浏览器中接收通知？',
   '{0} could not be opened. Wallfacer is not responding.': '无法打开“{0}”，Wallfacer 没有回应。',
   'The page could not be opened. Wallfacer is not responding.': '无法打开页面，Wallfacer 没有回应。',

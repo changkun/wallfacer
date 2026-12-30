@@ -2,6 +2,7 @@
 // The connection to GitHub: the code to enter there, then the account.
 import { computed, onScopeDispose, ref, watch } from 'vue';
 import type { GitHubConnection } from '../api/types';
+import { t } from '../i18n';
 import { time } from '../lib/format';
 import { call } from '../stores/call';
 import { useAction } from '../ui/action';
@@ -22,10 +23,10 @@ const after = ref<'' | 'no_answer' | 'disconnected'>('');
 function show(now: GitHubConnection) { connection.data.value = now; }
 const state = computed(() => {
   const now = connection.data.value;
-  if (!now) return connection.error.value ? { look: 'state-warn', label: 'Not loaded' } : undefined;
-  if (now.code) return { look: 'state-run', label: 'Connecting' };
-  if (now.ended) return { look: 'state-warn', label: 'Expired' };
-  return now.login ? { look: 'state-ok', label: 'Connected' } : undefined;
+  if (!now) return connection.error.value ? { look: 'state-warn', label: t('Not loaded') } : undefined;
+  if (now.code) return { look: 'state-run', label: t('Connecting') };
+  if (now.ended) return { look: 'state-warn', label: t('Expired') };
+  return now.login ? { look: 'state-ok', label: t('Connected') } : undefined;
 });
 
 // Only the server learns from GitHub that the code was entered.
@@ -39,13 +40,13 @@ watch([connection.data, connection.loading], ([now, loading], [before]) => {
 });
 onScopeDispose(() => clearTimeout(next));
 
-const connecting = useAction(async () => show(await call('POST /api/github/connect')), { failed: 'GitHub was not connected.', inline: true });
+const connecting = useAction(async () => show(await call('POST /api/github/connect')), { failed: t('GitHub was not connected.'), inline: true });
 async function forget() {
   await call('DELETE /api/github');
   await connection.reload();
 }
-const canceling = useAction(async () => { after.value = ''; await forget(); after.value = ''; }, { failed: 'The sign-in was not cancelled.' });
-const disconnecting = useAction(async () => { await forget(); after.value = 'disconnected'; }, { failed: 'GitHub was not disconnected.' });
+const canceling = useAction(async () => { after.value = ''; await forget(); after.value = ''; }, { failed: t('The sign-in was not cancelled.') });
+const disconnecting = useAction(async () => { await forget(); after.value = 'disconnected'; }, { failed: t('GitHub was not disconnected.') });
 </script>
 
 <template>
@@ -83,7 +84,7 @@ const disconnecting = useAction(async () => { await forget(); after.value = 'dis
             <span v-else-if="!now.available" class="row-help">Needs a GitHub app</span>
           </span>
           <span v-if="now.available" class="row-end">
-            <button type="button" class="btn quiet lead" :aria-label="`${now.ended ? 'Reconnect' : 'Connect'} GitHub`" :disabled="connecting.busy()" @click="connecting.run()">{{ now.ended ? 'Reconnect' : 'Connect' }}</button>
+            <button type="button" class="btn quiet lead" :aria-label="now.ended ? t('Reconnect GitHub') : t('Connect GitHub')" :disabled="connecting.busy()" @click="connecting.run()">{{ now.ended ? t('Reconnect') : t('Connect') }}</button>
           </span>
         </div>
         <GithubApp :app="now.app" @saved="show" />

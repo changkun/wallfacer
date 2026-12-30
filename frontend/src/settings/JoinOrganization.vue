@@ -3,6 +3,7 @@
 // there compares and confirms.
 import { ref, watch } from 'vue';
 import type { JoiningNow } from '../api/types.gen';
+import { fromServer, t } from '../i18n';
 import { shortAddress, time } from '../lib/format';
 import { useOrganizationsStore } from '../stores/organizations';
 import { useAction } from '../ui/action';
@@ -19,11 +20,11 @@ watch(() => props.joining?.failure, (failure) => { if (failure) address.value ||
 const asking = useAction(async () => {
   await organizations.join(address.value.trim());
   address.value = '';
-}, { failed: 'The organization was not joined.', inline: true });
+}, { failed: t('The organization was not joined.'), inline: true });
 const stopping = useAction(async () => {
   address.value = props.joining?.server ?? '';
   await organizations.stopJoining();
-}, { failed: 'The request was not cancelled.' });
+}, { failed: t('The request was not cancelled.') });
 </script>
 
 <template>
@@ -42,10 +43,10 @@ const stopping = useAction(async () => {
     <form v-else class="row row-stacks" aria-label="Join organization" @submit.prevent="asking.run()">
       <span class="row-main">
         <span class="row-title">Server</span>
-        <span v-if="asking.error.value || joining?.failure" class="row-help join__problem" role="alert">{{ asking.error.value || joining?.failure }}</span>
+        <span v-if="asking.error.value || joining?.failure" class="row-help join__problem" role="alert">{{ asking.error.value || fromServer(joining!.failure!) }}</span>
       </span>
       <input v-model="address" class="row-end field" type="url" aria-label="Server URL" placeholder="https://wallfacer.example.com" autocomplete="off" spellcheck="false">
-      <button type="submit" class="btn sm" :disabled="asking.busy() || !address.trim()">{{ asking.busy() ? 'Joining…' : 'Join' }}</button>
+      <button type="submit" class="btn sm" :disabled="asking.busy() || !address.trim()">{{ asking.busy() ? t('Joining…') : t('Join') }}</button>
     </form>
   </SettingsCard>
 </template>

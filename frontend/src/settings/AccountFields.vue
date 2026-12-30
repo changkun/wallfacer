@@ -1,6 +1,7 @@
 <script setup lang="ts">
 // The keys and the address that an account can be used with in the place of a sign-in.
 import type { EnvConfig } from '../api/types';
+import { t } from '../i18n';
 import type { Action } from '../ui/action';
 import AppIcon from '../ui/AppIcon.vue';
 import type { AccountField, AccountSettings, Drafts } from './accountFields';
@@ -11,7 +12,7 @@ const props = defineProps<{
 const drafts = defineModel<Drafts>({ required: true });
 
 const valueOf = (f: AccountField) => drafts.value[f.id] ?? (f.kind === 'secret' ? '' : props.env[f.id] ?? '');
-const hintIn = (f: AccountField) => (f.kind === 'secret' && props.env[f.id] ? `Saved: ${props.env[f.id]}` : f.placeholder ?? 'Not set');
+const hintIn = (f: AccountField) => (f.kind === 'secret' && props.env[f.id] ? t('Saved: {0}', props.env[f.id]) : f.placeholder ?? t('Not set'));
 </script>
 
 <template>
@@ -28,7 +29,7 @@ const hintIn = (f: AccountField) => (f.kind === 'secret' && props.env[f.id] ? `S
         @input="drafts = { ...drafts, [f.id]: ($event.target as HTMLInputElement).value }"
       >
       <button
-        v-if="f.kind === 'secret' && env[f.id]" type="button" class="btn quiet danger" :aria-label="`Remove ${f.name}`" :disabled="removing.busy()"
+        v-if="f.kind === 'secret' && env[f.id]" type="button" class="btn quiet danger" :aria-label="t('Remove {0}', f.name)" :disabled="removing.busy()"
         @click="removing.run(f)"
       >Remove</button>
     </span>

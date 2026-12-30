@@ -2,6 +2,7 @@
 // What Wallfacer tells its agents. Each text comes with Wallfacer until it is changed here; the
 // changed one is kept in a file of the settings folder.
 import { computed, ref } from 'vue';
+import { t } from '../i18n';
 import { call } from '../stores/call';
 import { useConfigStore } from '../stores/config';
 import LoadState from '../ui/LoadState.vue';
@@ -12,14 +13,14 @@ import { useUnsaved } from './unsaved';
 
 /** In the order in which the work comes to them. */
 const NAMES: Record<string, string> = {
-  task_prompt_refine: 'Refine',
-  title: 'Title',
-  review: 'Review',
-  conflict_resolution: 'Conflicts',
-  commit_message: 'Commit',
-  oversight: 'Summary',
-  spec_system_empty: 'Plan, no specs',
-  spec_system_nonempty: 'Plan',
+  task_prompt_refine: t('Refine'),
+  title: t('Title'),
+  review: t('Review'),
+  conflict_resolution: t('Conflicts'),
+  commit_message: t('Commit'),
+  oversight: t('Summary'),
+  spec_system_empty: t('Plan, no specs'),
+  spec_system_nonempty: t('Plan'),
 };
 const nameOf = (id: string) => NAMES[id] ?? id.replaceAll('_', ' ').replace(/^./, (c) => c.toUpperCase());
 
@@ -30,7 +31,7 @@ const sorted = computed(() => [...(prompts.data.value ?? [])].sort((a, b) => pla
 
 /** What is typed and not saved, by the prompt. */
 const drafts = ref<Record<string, string | undefined>>({});
-useUnsaved(() => Object.values(drafts.value).some((text) => text !== undefined), 'Your changes to the instructions are lost.');
+useUnsaved(() => Object.values(drafts.value).some((text) => text !== undefined), t('Your changes to the instructions are lost.'));
 
 const config = useConfigStore();
 const folder = computed(() => (sorted.value.some((p) => p.has_override) ? config.server?.prompts_dir : ''));

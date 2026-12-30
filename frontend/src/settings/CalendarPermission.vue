@@ -3,6 +3,8 @@
 // Google on a page. It connects calendars, or allows more in those that are connected.
 import { computed } from 'vue';
 import type { CalendarConnecting } from '../api/types';
+import { t } from '../i18n';
+import { sentences } from '../lib/format';
 import { CALENDAR_PROBLEM } from '../lib/labels';
 import { call } from '../stores/call';
 import { useAction } from '../ui/action';
@@ -30,8 +32,8 @@ const starting = useAction(async () => {
 const canceling = useAction(async () => {
   await call('DELETE /api/calendars/connecting');
   await props.reload();
-}, { failed: 'The request was not cancelled.' });
-const wrong = computed(() => starting.error.value || (props.connecting?.problem ? `${props.failed} ${CALENDAR_PROBLEM[props.connecting.problem]}` : ''));
+}, { failed: t('The request was not cancelled.') });
+const wrong = computed(() => starting.error.value || (props.connecting?.problem ? sentences(props.failed, CALENDAR_PROBLEM[props.connecting.problem]) : ''));
 </script>
 
 <template>
@@ -39,7 +41,7 @@ const wrong = computed(() => starting.error.value || (props.connecting?.problem 
     <span class="row-main">
       <span class="row-title">{{ title }}</span>
       <span v-if="asks" class="row-help" role="status">
-        {{ kind === 'mac' ? 'Allow full access in the macOS dialog.' : 'Continue in a browser on this computer and select all permissions.' }}
+        {{ kind === 'mac' ? t('Allow full access in the macOS dialog.') : t('Continue in a browser on this computer and select all permissions.') }}
       </span>
       <span v-else-if="wrong" class="row-help calendar-wrong" role="alert">{{ wrong }}</span>
     </span>

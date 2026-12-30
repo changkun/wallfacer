@@ -2,7 +2,8 @@
 // One connection to calendars: whether it is read, and which of its calendars are shown.
 import { computed } from 'vue';
 import type { CalendarAccount, CalendarConnecting } from '../api/types';
-import { ago } from '../lib/format';
+import { t } from '../i18n';
+import { ago, sentences } from '../lib/format';
 import { CALENDAR_KIND, CALENDAR_PROBLEM } from '../lib/labels';
 import { useNow } from '../lib/useNow';
 import { call, type BodyOf } from '../stores/call';
@@ -33,9 +34,9 @@ const choosable = computed(() => calendars.value.length > 1 || calendars.value.s
 const question = computed(() => {
   const { id, name, kind, problem } = props.account;
   if (!props.canAsk || kind === 'address') return undefined;
-  if (kind === 'mac') return problem && { button: 'Reconnect', failed: 'The calendar was not connected.', label: `Reconnect ${name}`, ask: () => call('POST /api/calendars/mac') };
+  if (kind === 'mac') return problem && { button: t('Reconnect'), failed: t('The calendar was not connected.'), label: t('Reconnect {0}', name), ask: () => call('POST /api/calendars/mac') };
   return calendars.value.some((c) => c.only_read)
-    ? { button: 'Allow changes…', failed: 'Access was not changed.', label: `Allow changes: ${name}`, ask: () => call('POST /api/calendars/accounts/{id}/changes', { id }) }
+    ? { button: t('Allow changes…'), failed: t('Access was not changed.'), label: t('Allow changes: {0}', name), ask: () => call('POST /api/calendars/accounts/{id}/changes', { id }) }
     : undefined;
 });
 const asking = useAction(async () => {
@@ -43,14 +44,14 @@ const asking = useAction(async () => {
   await props.reload();
 }, { failed: () => question.value!.failed });
 const items = computed(() => [
-  { id: 'sync', label: 'Sync', icon: 'refresh' as const },
+  { id: 'sync', label: t('Sync'), icon: 'refresh' as const },
   ...(question.value && props.account.kind === 'google' && !props.connecting ? [{ id: 'ask', label: question.value.button, icon: 'edit' as const }] : []),
-  { id: 'rename', label: 'Rename', icon: 'edit' as const },
-  { id: 'remove', label: 'Remove', icon: 'trash' as const, danger: true, separated: true },
+  { id: 'rename', label: t('Rename'), icon: 'edit' as const },
+  { id: 'remove', label: t('Remove'), icon: 'trash' as const, danger: true, separated: true },
 ]);
 const about = computed(() => {
   const { kind, name, of, reading, read_at } = props.account;
-  const read = reading || props.syncing ? 'Syncing…' : read_at ? `Synced ${ago(read_at, now.value)}` : 'Not synced yet';
+  const read = reading || props.syncing ? t('Syncing…') : read_at ? t('Synced {0}', ago(read_at, now.value)) : t('Not synced yet');
   return [CALENDAR_KIND[kind] !== name && CALENDAR_KIND[kind], of !== name && of, read].filter(Boolean).join(' · ');
 });
 
@@ -58,26 +59,26 @@ const change = (body: BodyOf<'PATCH /api/calendars/accounts/{id}'>) => call('PAT
 const showing = useAction(async (id: string, shown: boolean) => {
   await change({ name: '', hidden: { [id]: !shown } });
   await props.reload();
-}, { failed: 'The calendar was not changed.', key: (id) => id });
+}, { failed: t('The calendar was not changed.'), key: (id) => id });
 
 const renaming = useAction(async (name: string) => {
   await change({ name, hidden: {} });
   await props.reload();
-}, { failed: 'The name was not saved.' });
+}, { failed: t('The name was not saved.') });
 const removing = useAction(async () => {
   await call('DELETE /api/calendars/accounts/{id}', { id: props.account.id });
   await props.reload();
-}, { failed: 'The calendar was not removed.' });
+}, { failed: t('The calendar was not removed.') });
 
 async function choose(what: string) {
   const { name } = props.account;
   if (what === 'sync') return emit('sync');
   if (what === 'ask') return void asking.run();
   if (what === 'rename') {
-    const typed = (await dialog.prompt({ title: 'Rename', message: 'Name', initial: name, confirmLabel: 'Rename' }))?.trim();
+    const typed = (await dialog.prompt({ title: t('Rename'), message: t('Name'), initial: name, confirmLabel: t('Rename') }))?.trim();
     if (typed && typed !== name) await renaming.run(typed);
   } else if (await dialog.confirm({
-    title: `Remove “${name}”?`, message: 'Its events are removed from Wallfacer. The calendar itself does not change.', confirmLabel: 'Remove', danger: true,
+    title: t('Remove “{0}”?', name), message: t('Its events are removed from Wallfacer. The calendar itself does not change.'), confirmLabel: t('Remove'), danger: true,
   })) await removing.run();
 }
 </script>
@@ -88,25 +89,25 @@ async function choose(what: string) {
       <span class="row-title">{{ account.name }}</span>
       <span class="row-help">{{ about }}</span>
       <span v-if="account.problem" class="row-help calendar-account__wrong">
-        {{ CALENDAR_PROBLEM[account.problem.code] }} {{ account.read_at ? 'Showing events from the last sync.' : '' }}
+        {{ sentences(CALENDAR_PROBLEM[account.problem.code], account.read_at ? t('Showing events from the last sync.') : '') }}
       </span>
     </span>
     <span class="row-end calendar-account__menu">
       <button v-if="question && account.kind === 'mac' && !connecting" type="button" class="btn quiet" :aria-label="question.label" :disabled="asking.busy()" @click="asking.run()">{{ question.button }}</button>
-      <AppMenu button-class="icon-btn at-end" :label="`More for “${account.name}”`" :disabled="syncing || asking.busy() || renaming.busy() || removing.busy()" :items="items" @select="choose" />
+      <AppMenu button-class="icon-btn at-end" :label="t('More for “{0}”', account.name)" :disabled="syncing || asking.busy() || renaming.busy() || removing.busy()" :items="items" @select="choose" />
     </span>
   </div>
   <CalendarPermission
-    v-if="question && connecting" :kind="account.kind === 'mac' ? 'mac' : 'google'" :title="account.kind === 'mac' ? 'Access' : 'Changes'"
+    v-if="question && connecting" :kind="account.kind === 'mac' ? 'mac' : 'google'" :title="account.kind === 'mac' ? t('Access') : t('Changes', { as: 'permission' })"
     v-bind="question" :connecting="connecting" :reload="reload"
   />
-  <div v-if="choosable" class="rows calendar-account__list" role="group" :aria-label="`Calendars of “${account.name}”`">
+  <div v-if="choosable" class="rows calendar-account__list" role="group" :aria-label="t('Calendars of “{0}”', account.name)">
     <div v-for="c in calendars" :key="c.id" class="row">
       <span class="row-main"><span class="row-title">{{ c.name }}</span></span>
       <span v-if="c.account !== account.name" class="row-help">{{ c.account }}</span>
       <AppSwitch
         class="row-end" :on="!c.hidden" hide-label :busy="showing.busy(c.id)"
-        :label="c.account === account.name ? c.name : `${c.name}, ${c.account}`" @change="showing.run(c.id, $event)"
+        :label="c.account === account.name ? c.name : [c.name, c.account].join(t(', '))" @change="showing.run(c.id, $event)"
       />
     </div>
   </div>

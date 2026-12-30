@@ -2,6 +2,7 @@
 // The GitHub App that the connection goes through, where the person has one of their own.
 import { computed, reactive, ref, watch } from 'vue';
 import type { GitHubApp, GitHubConnection } from '../api/types';
+import { t } from '../i18n';
 import { call } from '../stores/call';
 import { useAction } from '../ui/action';
 import AppIcon from '../ui/AppIcon.vue';
@@ -11,9 +12,9 @@ const props = defineProps<{ app: GitHubApp }>();
 const emit = defineEmits<{ saved: [connection: GitHubConnection] }>();
 
 const FIELDS: { id: keyof GitHubApp; label: string; about?: string; placeholder: string }[] = [
-  { id: 'client_id', label: 'Client ID', placeholder: 'Iv23…' },
-  { id: 'name', label: 'Name', about: 'The name in the URL of the app', placeholder: 'wallfacer' },
-  { id: 'url', label: 'Server', about: 'GitHub Enterprise Server', placeholder: 'https://github.com' },
+  { id: 'client_id', label: t('Client ID'), placeholder: 'Iv23…' },
+  { id: 'name', label: t('Name'), about: t('The name in the URL of the app'), placeholder: 'wallfacer' },
+  { id: 'url', label: t('Server'), about: 'GitHub Enterprise Server', placeholder: 'https://github.com' },
 ];
 
 const open = ref(false);
@@ -28,7 +29,7 @@ const form = computed(() => `${typed.url.trim().replace(/\/+$/, '') || 'https://
   contents: 'write', issues: 'read', pull_requests: 'write', actions: 'write', checks: 'read', statuses: 'read', deployments: 'read',
 })}`);
 
-const saving = useAction(async () => emit('saved', await call('PUT /api/github/app', { body: { ...typed } })), { failed: 'The app was not saved.', inline: true });
+const saving = useAction(async () => emit('saved', await call('PUT /api/github/app', { body: { ...typed } })), { failed: t('The app was not saved.'), inline: true });
 function discard() {
   reset();
   saving.clearError();
@@ -47,7 +48,7 @@ function discard() {
     <footer v-if="changed" class="card-foot">
       <span class="github-app__wrong"><span v-if="saving.error.value" role="alert">{{ saving.error.value }}</span></span>
       <button type="button" class="btn quiet" :disabled="saving.busy()" @click="discard">Discard</button>
-      <button type="button" class="btn sm" :disabled="saving.busy()" @click="saving.run()">{{ saving.busy() ? 'Saving…' : 'Save' }}</button>
+      <button type="button" class="btn sm" :disabled="saving.busy()" @click="saving.run()">{{ saving.busy() ? t('Saving…') : t('Save') }}</button>
     </footer>
   </OpenRow>
 </template>

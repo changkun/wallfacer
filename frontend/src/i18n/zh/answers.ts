@@ -303,4 +303,126 @@ export const answers = {
   'The number of handoffs cannot be negative. Enter 0 or more.': '交接次数不能为负数，请输入 0 或更大的数。',
   'The workflow could not be saved. Check its folder and the free disk space, then try again.': '无法保存工作流，请检查它的文件夹和磁盘剩余空间后重试。',
   'The change is saved, but the workflows could not be reloaded. Restart Wallfacer to use it.': '更改已保存，但无法重新加载工作流，请重启 Wallfacer 后使用。',
+
+  // Settings: accounts and what is saved
+  'This account was not found. Choose one from the list.': '找不到这个账号，请从列表中选择。',
+  'The test could not be started. See the server log.': '无法开始测试，请查看服务器日志。',
+  'Enter a whole number within the allowed range.': '请输入允许范围内的整数。',
+  'Only a saved token or key can be removed.': '只能移除已保存的令牌或密钥。',
+  'Enter the full URL of a public server, starting with https://.': '请输入公网服务器的完整网址，以 https:// 开头。',
+  'Choose the settings file or the system keyring.': '请选择设置文件或系统钥匙串。',
+  'Enter a time such as 08:30.': '请输入时间，例如 08:30。',
+  'Wallfacer cannot keep this computer awake. Change its sleep settings in the system.': 'Wallfacer 无法防止这台电脑睡眠，请在系统中更改睡眠设置。',
+  'The settings could not be read. Check the permissions of the settings file, and that the system keyring is unlocked.':
+    '无法读取设置。请检查设置文件的权限，并确认系统钥匙串已解锁。',
+  'The settings could not be saved. Check the permissions of the settings file.': '无法保存设置，请检查设置文件的权限。',
+  'Signing in to this account is not supported.': '不支持登录这个账号。',
+  'The command line tool of this account is not installed. Install it and try again.': '没有安装这个账号的命令行工具，请安装后重试。',
+  'The sign-in could not be started. See the server log.': '无法开始登录，请查看服务器日志。',
+  'The sign-in timed out after 10 minutes.': '登录已超时（10 分钟）。',
+  'The sign-in was not completed.': '登录没有完成。',
+
+  // Settings: instructions and storage
+  'These instructions were not found.': '找不到这份说明。',
+  'A placeholder in the instructions is not valid. Correct it and save again.': '说明中有一个占位符无效，请改正后重新保存。',
+  'Your version of the instructions could not be read. See the server log.': '无法读取你修改过的说明，请查看服务器日志。',
+  'The instructions could not be saved. See the server log.': '无法保存说明，请查看服务器日志。',
+  'These instructions are already the default.': '这份说明已经是默认内容。',
+  'The working copies could not be read.': '无法读取工作副本。',
+  'Not all files could be deleted. See the server log.': '有些文件无法删除，请查看服务器日志。',
+  'This workspace has no folder. Add one first.': '这个工作区没有文件夹，请先添加一个。',
+  'This task was not found. It may have been deleted.': '找不到这个任务，它可能已被删除。',
+
+  // Linear
+  'Linear is not connected.': '没有连接 Linear。',
+  'Linear rejected this API key.': 'Linear 拒绝了这个 API 密钥。',
+  'Linear is not responding. Try again in a few minutes.': 'Linear 没有响应，请几分钟后重试。',
+  'Linear is not connected. Connect it in Settings › Connections.': '没有连接 Linear，请在“设置 › 连接”中连接。',
+  'Linear rejected the saved API key. Enter a new one in Settings › Connections.': 'Linear 拒绝了已保存的 API 密钥，请在“设置 › 连接”中输入新的密钥。',
+  "Linear's request limit is reached. Try again later.": '已达到 Linear 的请求上限，请稍后重试。',
+  'The Linear API key needs read and write access.': 'Linear 的 API 密钥需要读写权限。',
+  'The issue or team was not found in Linear, or your account has no access to it.': '在 Linear 中找不到这个 issue 或团队，或者你的账号没有访问权限。',
+  'Linear rejected the request.': 'Linear 拒绝了请求。',
+  'The Linear connection could not be read. See the server log.': '无法读取 Linear 连接，请查看服务器日志。',
+  'The API key could not be saved. See the server log.': '无法保存 API 密钥，请查看服务器日志。',
+  'Linear could not be disconnected. See the server log.': '无法断开 Linear，请查看服务器日志。',
+
+  // GitHub
+  'GitHub is not responding. Try again in a few minutes.': 'GitHub 没有响应，请几分钟后重试。',
+  'GitHub is not connected.': '没有连接 GitHub。',
+  'GitHub is not connected. Connect it in Settings › Connections.': '没有连接 GitHub，请在“设置 › 连接”中连接。',
+  'The GitHub connection has expired. Reconnect it in Settings › Connections.': 'GitHub 连接已过期，请在“设置 › 连接”中重新连接。',
+  "GitHub's request limit is reached. Try again later.": '已达到 GitHub 的请求上限，请稍后重试。',
+  'Wallfacer has no access to do this in the repository. Add the repository in Settings › Connections, or ask its owner.':
+    'Wallfacer 没有在这个仓库中执行此操作的权限。请在“设置 › 连接”中添加这个仓库，或联系它的所有者。',
+  'The repository was not found on GitHub, or Wallfacer has no access to it. Add it in Settings › Connections.':
+    '在 GitHub 上找不到这个仓库，或者 Wallfacer 没有访问权限。请在“设置 › 连接”中添加它。',
+  'GitHub rejected the request. A pull request needs a pushed branch with new commits.': 'GitHub 拒绝了请求。创建 pull request 需要一个已推送且有新提交的分支。',
+  'No GitHub App is set up. Enter its client ID in Settings › Connections.': '没有配置 GitHub 应用，请在“设置 › 连接”中输入它的客户端 ID。',
+  'GitHub rejected this app. Check its client ID, and that device flow is enabled in its settings on GitHub.':
+    'GitHub 拒绝了这个应用。请检查客户端 ID，并确认在 GitHub 上的应用设置中勾选了 Enable Device Flow。',
+  'The GitHub connection could not be read. See the server log.': '无法读取 GitHub 连接，请查看服务器日志。',
+  'GitHub could not be disconnected. See the server log.': '无法断开 GitHub，请查看服务器日志。',
+  'Enter the address of a GitHub Enterprise Server, such as https://github.example.com.': '请输入 GitHub Enterprise Server 的地址，例如 https://github.example.com。',
+
+  // Backups
+  'The backup settings could not be read. See the server log.': '无法读取备份设置，请查看服务器日志。',
+  'The backup settings could not be saved. See the server log.': '无法保存备份设置，请查看服务器日志。',
+  'This folder does not exist on the computer that runs Wallfacer.': '运行 Wallfacer 的电脑上没有这个文件夹。',
+  'Wallfacer has no write access to this folder. Change its permissions or choose another one.': 'Wallfacer 没有写入这个文件夹的权限，请更改它的权限或选择其他文件夹。',
+  'This folder is part of the backup. Choose one outside of it.': '这个文件夹本身在备份范围内，请选择范围外的文件夹。',
+  'Choose a backup folder first.': '请先选择备份文件夹。',
+
+  // Slack
+  'Enter a Slack webhook URL. It starts with https://hooks.slack.com/services/.': '请输入 Slack 的 webhook 网址，它以 https://hooks.slack.com/services/ 开头。',
+  'Slack rejected this webhook URL. Copy it again, or create a new one.': 'Slack 拒绝了这个 webhook 网址，请重新复制，或创建新的网址。',
+  'Slack is not responding. Try again in a few minutes.': 'Slack 没有响应，请几分钟后重试。',
+  'The Slack connection could not be read. See the server log.': '无法读取 Slack 连接，请查看服务器日志。',
+  'The webhook URL could not be saved. See the server log.': '无法保存 webhook 网址，请查看服务器日志。',
+  'Slack could not be disconnected. See the server log.': '无法断开 Slack，请查看服务器日志。',
+
+  // Calendars
+  'The calendars could not be read. See the server log.': '无法读取日历，请查看服务器日志。',
+  'This calendar is no longer connected. Reload the page.': '这个日历已不再连接，请重新加载页面。',
+  'This calendar is already connected.': '这个日历已经连接。',
+  'Apple Calendar is only available on a Mac.': '只能在 Mac 上使用 Apple 日历。',
+  'No Google app is set up. Enter its client ID first.': '没有配置 Google 应用，请先输入它的客户端 ID。',
+  'Enter an iCal URL that starts with https:// or webcal://.': '请输入以 https:// 或 webcal:// 开头的 iCal 网址。',
+  'The calendar could not be loaded. Check the URL and try again.': '无法加载日历，请检查网址后重试。',
+  'The calendar was not found, or it is no longer shared. Copy the URL again.': '找不到这个日历，或者它已不再共享，请重新复制网址。',
+  'This URL is a web page, not a calendar. Copy the one that ends in .ics or is named iCal.': '这个网址是网页，不是日历。请复制以 .ics 结尾或名为 iCal 的网址。',
+  'This calendar is larger than 20 MB, the limit.': '这个日历超过了 20 MB 的上限。',
+  'Calendars in the local network are not supported.': '不支持局域网中的日历。',
+  'Too many requests to the calendar service. Try again later.': '对日历服务的请求过多，请稍后重试。',
+
+  // Recording
+  'The recording settings could not be read. See the server log.': '无法读取录音设置，请查看服务器日志。',
+  'The recording settings could not be saved. See the server log.': '无法保存录音设置，请查看服务器日志。',
+  'This option is not available.': '没有这个选项。',
+  'This language is not supported. Choose one from the list.': '不支持这种语言，请从列表中选择。',
+  'No program found at this path. Enter the full path of whisper-cli.': '这个路径上找不到程序，请输入 whisper-cli 的完整路径。',
+  'No model found at this path. Its file name starts with ggml and ends in .bin.': '这个路径上找不到模型。模型的文件名以 ggml 开头，以 .bin 结尾。',
+  'Enter a URL that starts with https://, or with http:// for this computer.': '请输入以 https:// 开头的网址。如果服务在这台电脑上，也可以用 http://。',
+  'Enter the name of a model.': '请输入模型的名称。',
+  'Transcription is not set up. Set it up in Settings › Recording.': '没有配置转写，请在“设置 › 录音”中配置。',
+  'The program whisper-cli was not found. Check its path in Settings › Recording.': '找不到程序 whisper-cli，请在“设置 › 录音”中检查它的路径。',
+  'The transcription model is missing. Choose one in Settings › Recording.': '缺少转写模型，请在“设置 › 录音”中选择一个。',
+  'The transcription service has no URL. Enter it in Settings › Recording.': '转写服务没有网址，请在“设置 › 录音”中输入。',
+  'The transcription service is not responding. Try again later.': '转写服务没有响应，请稍后重试。',
+  'The transcription service rejected the API key. Enter it again in Settings › Recording.': '转写服务拒绝了 API 密钥，请在“设置 › 录音”中重新输入。',
+  'The transcription service or its model was not found. Check Settings › Recording.': '找不到转写服务或它的模型，请检查“设置 › 录音”。',
+  'The transcription service has reached its limit. Try again later, or check your account.': '转写服务已达到上限，请稍后重试，或检查你的账号。',
+  'The transcription timed out. Try again.': '转写超时，请重试。',
+  'The transcription service does not support this audio. Check the model in Settings › Recording.': '转写服务不支持这段音频，请在“设置 › 录音”中检查模型。',
+  'No speech detected. Check that the right microphone is selected and not muted.': '没有检测到语音。请确认选对了麦克风，并且没有静音。',
+
+  // Joining an organization
+  'Enter a server address such as https://wallfacer.example.com.': '请输入服务器地址，例如 https://wallfacer.example.com。',
+  'This server has no sign-in, so the computer cannot be confirmed there. Check the address, or ask its administrator to set up a sign-in.':
+    '这个服务器没有登录功能，无法在上面确认这台电脑。请检查地址，或请管理员配置登录。',
+  'The server is not responding. Check the address and your connection.': '服务器没有响应，请检查地址和网络。',
+  'Leaving the organization failed.': '未能退出组织。',
+  'The code has expired.': '验证码已过期。',
+  'The code has expired. Start again.': '验证码已过期，请重新开始。',
+  'The computer could not be connected. See the server log.': '无法连接这台电脑，请查看服务器日志。',
 };

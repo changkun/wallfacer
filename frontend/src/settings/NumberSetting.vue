@@ -4,6 +4,7 @@
 // corrected.
 import { ref, watch } from 'vue';
 import { ApiError } from '../api/client';
+import { t } from '../i18n';
 import { useAction } from '../ui/action';
 import { count } from '../lib/format';
 
@@ -28,8 +29,11 @@ const typed = ref(shown());
 const saved = ref(false);
 watch(shown, (now) => { typed.value = now; });
 
-const range = (min: unknown, max: unknown) =>
-  `Enter a whole number ${typeof max === 'number' ? `from ${count(Number(min))} to ${count(max)}` : `of ${count(Number(min))} or more`}${props.clear ? ', or leave it empty' : ''}.`;
+function range(min: unknown, max: unknown) {
+  const least = count(Number(min));
+  if (typeof max !== 'number') return props.clear ? t('Enter a whole number of {0} or more, or leave it empty.', least) : t('Enter a whole number of {0} or more.', least);
+  return props.clear ? t('Enter a whole number from {0} to {1}, or leave it empty.', least, count(max)) : t('Enter a whole number from {0} to {1}.', least, count(max));
+}
 
 const saving = useAction(async (n: number | null) => {
   if (n === null) return props.clear!();
@@ -40,7 +44,7 @@ const saving = useAction(async (n: number | null) => {
     if (e instanceof ApiError && 'min' in e.details) throw new Error(range(e.details.min, e.details.max));
     throw e;
   }
-}, { failed: 'Not saved.', inline: true });
+}, { failed: t('Not saved.'), inline: true });
 
 async function commit() {
   const text = typed.value.trim();
@@ -57,7 +61,7 @@ async function commit() {
       <span v-if="saving.error.value" class="row-help number-setting__wrong" role="alert">{{ saving.error.value }}</span>
     </span>
     <span class="row-end">
-      <span class="number-setting__state" role="status">{{ saving.busy() ? 'Saving…' : saved ? 'Saved' : '' }}</span>
+      <span class="number-setting__state" role="status">{{ saving.busy() ? t('Saving…') : saved ? t('Saved') : '' }}</span>
       <span v-if="zero && typed.trim() === '0'" class="number-setting__state">{{ zero }}</span>
       <input
         v-model="typed" class="field number-setting__field" type="text" inputmode="numeric" autocomplete="off" :placeholder="fallback" :aria-label="name"

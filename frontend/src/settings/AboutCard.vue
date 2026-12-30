@@ -1,6 +1,7 @@
 <script setup lang="ts">
 // Which version runs, whether there is a newer one, and whose the program is.
 import { computed } from 'vue';
+import { t } from '../i18n';
 import { useConfigStore } from '../stores/config';
 import AppIcon from '../ui/AppIcon.vue';
 import BrandMark from '../ui/BrandMark.vue';
@@ -25,7 +26,7 @@ const known = computed(() => !!config.server || !!env.error.value);
 <template>
   <SettingsCard title="Wallfacer">
     <template #icon><BrandMark :size="20" /></template>
-    <div class="row"><span class="row-title">Version</span><span class="row-end">{{ version || 'Development build' }}</span></div>
+    <div class="row"><span class="row-title">Version</span><span class="row-end">{{ version || t('Development build') }}</span></div>
     <template v-if="known">
       <div v-if="newer" class="row">
         <span class="row-main">

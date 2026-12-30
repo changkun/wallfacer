@@ -3,6 +3,7 @@
 // for them. The empty field shows the number that holds then, the one under Settings › Execution.
 import { computed } from 'vue';
 import type { Workspace } from '../../api/types';
+import { t } from '../../i18n';
 import { count } from '../../lib/format';
 import { call } from '../../stores/call';
 import { useWorkspacesStore } from '../../stores/workspaces';
@@ -16,8 +17,8 @@ const workspaces = useWorkspacesStore();
 const save = (change: Parameters<typeof workspaces.update>[1]) => workspaces.update(props.workspace.id, change);
 
 const settings = useResource((signal) => call('GET /api/env', { signal }));
-const usual = computed(() => settings.data.value?.max_parallel_tasks?.toString() ?? 'Default');
-const limit = (n: number) => (n ? count(n) : 'No limit');
+const usual = computed(() => settings.data.value?.max_parallel_tasks?.toString() ?? t('Default'));
+const limit = (n: number) => (n ? count(n) : t('No limit'));
 </script>
 
 <template>

@@ -111,6 +111,12 @@ export const shared = {
   General: '通用',
   File: '文件',
   You: '你',
+  Errors: '错误',
+  Hooks: '钩子',
+  Token: '令牌',
+  Summary: '总结',
+  Team: '团队',
+  'Code|to enter': '验证码',
 
   // States and choices
   All: '全部',
@@ -146,6 +152,10 @@ export const shared = {
   'Saving…': '正在保存…',
   Default: '默认',
   'Same as the task': '与任务相同',
+  Changed: '已更改',
+  Custom: '自定义',
+  'Not allowed': '不允许',
+  'Transcribing…': '正在转写…',
 
   // What a button does
   Actions: '操作',
@@ -222,6 +232,9 @@ export const shared = {
   Revert: '还原',
   'Copy text': '复制文字',
   Reopen: '重新打开',
+  Record: '录音',
+  'Sign in': '登录',
+  'Other…': '其他…',
 
   // With values
   '{0} earlier': '更早的 {0} 条',
@@ -242,6 +255,7 @@ export const shared = {
   'Turn {0}': '第 {0} 轮',
   '{0}: {1}': '{0}：{1}',
   'Remove {0}': '移除 {0}',
+  'Delete {0}?': '删除 {0}？',
 
   // Sentences
   'Describe the task': '描述任务',
@@ -262,4 +276,7 @@ export const shared = {
   'The message was not sent.': '消息没有发出。',
   'The app was not started.': '未能启动应用。',
   'The change was not saved.': '未能保存更改。',
+  'The agent did not respond.': 'Agent 没有回应。',
+  'The browser did not ask for permission.': '浏览器没有询问权限。',
+  'The folder was not added.': '未能添加文件夹。',
 };

@@ -2,6 +2,7 @@
 // The field in which a folder is added to a workspace. It is there only while one is.
 import { onMounted } from 'vue';
 import type { Workspace } from '../../api/types';
+import { t } from '../../i18n';
 import { useFolderChoice } from '../../shell/useFolderChoice';
 import { useWorkspacesStore } from '../../stores/workspaces';
 
@@ -12,9 +13,9 @@ const workspaces = useWorkspacesStore();
 const { typed, field, choose, enter, busy, error } = useFolderChoice(async (path) => {
   const { id, folders } = props.workspace;
   const after = await workspaces.update(id, { folders: [...folders, path] });
-  if (after.folders.length === folders.length) throw new Error('This folder is already in the workspace.');
+  if (after.folders.length === folders.length) throw new Error(t('This folder is already in the workspace.'));
   emit('added');
-}, 'The folder was not added.');
+}, t('The folder was not added.'));
 onMounted(() => field.value?.focus());
 </script>
 

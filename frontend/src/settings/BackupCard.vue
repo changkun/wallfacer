@@ -1,6 +1,7 @@
 <script setup lang="ts">
 // The backups that the server makes: where, now or each day, and how the last ones went.
 import { ref } from 'vue';
+import { t } from '../i18n';
 import { bytes, dateTime } from '../lib/format';
 import { BACKUP_FAULT } from '../lib/labels';
 import { shortPath } from '../lib/workspaceName';
@@ -20,10 +21,10 @@ const settings = keepFresh(useResource((signal) => call('GET /api/backup', { sig
 async function save(body: BodyOf<'PATCH /api/backup'>) {
   settings.data.value = await call('PATCH /api/backup', { body });
 }
-const switching = useAction((daily: boolean) => save({ daily }), { failed: 'The setting was not saved.' });
+const switching = useAction((daily: boolean) => save({ daily }), { failed: t('The setting was not saved.') });
 const making = useAction(async () => {
   settings.data.value = await call('POST /api/backup');
-}, { failed: 'No backup was made.' });
+}, { failed: t('No backup was made.') });
 
 /** Whether another folder is being chosen. */
 const changing = ref(false);
@@ -41,7 +42,7 @@ const restoring = ref(false);
       <button
         v-if="settings.data.value" type="button" class="btn quiet" :disabled="!settings.data.value.folder || settings.data.value.making || making.busy()"
         @click="making.run()"
-      >{{ settings.data.value.making ? 'Backing up…' : 'Back up' }}</button>
+      >{{ settings.data.value.making ? t('Backing up…') : t('Back up') }}</button>
     </template>
     <LoadState v-slot="{ value: now }" :of="settings" :lines="2" failed="The settings for backups could not be loaded.">
       <div class="row row-stacks">

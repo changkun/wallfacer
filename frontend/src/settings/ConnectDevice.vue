@@ -2,6 +2,7 @@
 // Under which address a device finds this computer, and the code that lets it in.
 import { computed, ref, watch } from 'vue';
 import type { DeviceBy, DeviceCode, DeviceWay, OtherDevices } from '../api/types';
+import { t } from '../i18n';
 import { shortAddress, time } from '../lib/format';
 import { CONNECT } from '../lib/links';
 import { useNow } from '../lib/useNow';
@@ -17,23 +18,23 @@ const props = defineProps<{ found: OtherDevices }>();
 const emit = defineEmits<{ chosen: [OtherDevices] }>();
 
 const WHERE: Record<DeviceBy, string> = {
-  name: 'Hostname', network: 'IP address', tailscale: 'Tailscale', own: 'Custom',
+  name: t('Hostname'), network: t('IP address'), tailscale: 'Tailscale', own: t('Custom'),
 };
-const OWN_HINT = 'Your own tunnel or proxy';
+const OWN_HINT = t('Your own tunnel or proxy');
 const way = computed<DeviceWay | undefined>(() => props.found.ways[0]);
 const entering = ref(false);
 const own = ref('');
 const shown = computed<DeviceBy>(() => (entering.value || !way.value ? 'own' : way.value.by));
 const ways = computed(() => [
   ...props.found.ways.map((w) => ({ value: w.by, label: WHERE[w.by], hint: shortAddress(w.address) })),
-  ...(props.found.ways.some((w) => w.by === 'own') ? [] : [{ value: 'own' as DeviceBy, label: `${WHERE.own}…`, hint: OWN_HINT }]),
+  ...(props.found.ways.some((w) => w.by === 'own') ? [] : [{ value: 'own' as DeviceBy, label: t('Custom…'), hint: OWN_HINT }]),
 ]);
 const value = computed(() => (way.value && !entering.value ? `${WHERE[way.value.by]} · ${shortAddress(way.value.address)}` : WHERE.own));
 
 const choosing = useAction(async (by: DeviceBy) => {
   emit('chosen', await call('PUT /api/devices/way', { body: { by, address: by === 'own' ? own.value.trim() : '' } }));
   entering.value = false;
-}, { failed: 'The address was not saved.', inline: true });
+}, { failed: t('The address was not saved.'), inline: true });
 function choose(by: DeviceBy) {
   choosing.clearError();
   if (by !== 'own') return void choosing.run(by);
@@ -44,7 +45,7 @@ function choose(by: DeviceBy) {
 const code = ref<DeviceCode | null>(null);
 const now = useNow();
 const ended = computed(() => !!code.value && now.value >= Date.parse(code.value.until));
-const offering = useAction(async () => { code.value = await call('POST /api/devices/code'); }, { failed: 'No code was created.' });
+const offering = useAction(async () => { code.value = await call('POST /api/devices/code'); }, { failed: t('No code was created.') });
 // A code is good for one device, so it is gone once there is another one.
 watch(() => props.found.devices[0]?.id, () => { code.value = null; });
 const typed = computed(() => (code.value ? `${code.value.code.slice(0, 4)}-${code.value.code.slice(4)}` : ''));
@@ -87,8 +88,8 @@ const typed = computed(() => (code.value ? `${code.value.code.slice(0, 4)}-${cod
         </span>
       </div>
       <div v-else class="row">
-        <span class="row-main"><span class="row-title">{{ ended ? 'Code expired' : 'Code' }}</span></span>
-        <span class="row-end"><button type="button" class="btn sm" :disabled="offering.busy()" @click="offering.run()">{{ ended ? 'New code' : 'Show code' }}</button></span>
+        <span class="row-main"><span class="row-title">{{ ended ? t('Code expired') : t('Code', { as: 'to enter' }) }}</span></span>
+        <span class="row-end"><button type="button" class="btn sm" :disabled="offering.busy()" @click="offering.run()">{{ ended ? t('New code') : t('Show code') }}</button></span>
       </div>
     </template>
   </SettingsCard>

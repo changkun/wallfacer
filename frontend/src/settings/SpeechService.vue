@@ -2,6 +2,7 @@
 // The service that writes down what is said, and the key for it.
 import { computed, reactive, watch } from 'vue';
 import type { SpeechSettings } from '../api/types';
+import { t } from '../i18n';
 import { call } from '../stores/call';
 import { useAction } from '../ui/action';
 import SettingsCard from '../ui/SettingsCard.vue';
@@ -15,8 +16,8 @@ const isChanged = computed(() => typed.address.trim() !== props.service.address 
 
 const saving = useAction(() => props.changed(call('PUT /api/speech/service', {
   body: { address: typed.address.trim(), model: typed.model.trim(), ...(typed.key.trim() && { key: typed.key.trim() }) },
-})), { failed: 'The service was not saved.', inline: true });
-const forgetting = useAction(() => props.changed(call('DELETE /api/speech/service')), { failed: 'The service was not removed.' });
+})), { failed: t('The service was not saved.'), inline: true });
+const forgetting = useAction(() => props.changed(call('DELETE /api/speech/service')), { failed: t('The service was not removed.') });
 function discard() {
   reset();
   saving.clearError();
@@ -38,12 +39,12 @@ function discard() {
     </label>
     <label class="row row-field">
       <span class="row-main"><span class="row-title">Key</span></span>
-      <input v-model="typed.key" class="row-end field" type="password" aria-label="API key" :placeholder="service.has_key ? 'Saved' : 'Not set'" autocomplete="off" spellcheck="false">
+      <input v-model="typed.key" class="row-end field" type="password" aria-label="API key" :placeholder="service.has_key ? t('Saved') : t('Not set')" autocomplete="off" spellcheck="false">
     </label>
     <template v-if="isChanged" #foot>
       <span class="speech-service__wrong"><span v-if="saving.error.value" role="alert">{{ saving.error.value }}</span></span>
       <button type="button" class="btn quiet" :disabled="saving.busy()" @click="discard">Discard</button>
-      <button type="button" class="btn sm" :disabled="saving.busy()" @click="saving.run()">{{ saving.busy() ? 'Saving…' : 'Save' }}</button>
+      <button type="button" class="btn sm" :disabled="saving.busy()" @click="saving.run()">{{ saving.busy() ? t('Saving…') : t('Save') }}</button>
     </template>
   </SettingsCard>
 </template>
