@@ -1174,7 +1174,8 @@ export const SCENES = {
 };
 
 /** How the browser is started: with a microphone that is a stand-in, which nobody has to allow. */
-export const BROWSER = { executablePath: process.env.SHELL_BIN, args: ['--use-fake-device-for-media-stream', '--use-fake-ui-for-media-stream'] };
+// On Linux it would move each letter to a whole pixel, which nobody sees on a screen of today.
+export const BROWSER = { executablePath: process.env.SHELL_BIN, args: ['--use-fake-device-for-media-stream', '--use-fake-ui-for-media-stream', '--font-render-hinting=none'] };
 
 /** The value of --name on the command line. */
 export function arg(name, fallback) {

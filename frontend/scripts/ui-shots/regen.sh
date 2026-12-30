@@ -26,5 +26,5 @@ cd "${UI_SHOTS_TOOLS:-/tmp/wallfacer-ui-tools}"
 node icon.mjs "$repo/frontend"
 
 # The card that a shared link to the website shows has the icon and the board on it.
-npx playwright screenshot --viewport-size=1200,630 --wait-for-timeout=500 "file://$repo/site/card.html" "$repo/site/public/card.png" >/dev/null
+node card.mjs "$repo/site"
 echo "Look at them with: git diff --stat docs/guide/images assets site/public/card.png frontend/public/static"
