@@ -400,6 +400,9 @@ before you merge it.
 
 ### Chat and search
 
+- **New chat is at the top of the sidebar**, and **Chats** below lists those that belong to no
+  project. The arrow beside the name of the workspace leads back to the view before.
+
 - **The field for a message stays in its place while you scroll**, in a chat and in an open task.
 
 - **A new chat has ways to begin that fit your project.** They are also commands: `/explain`, `/find-bug`, `/next`, `/review` and `/begin`.
