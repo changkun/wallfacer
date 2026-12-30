@@ -17,11 +17,10 @@ import (
 	"testing/synctest"
 	"time"
 
-	"latere.ai/x/pkg/wait/waittest"
-
 	"latere.ai/x/wallfacer/internal/pkg/backupfile"
 	"latere.ai/x/wallfacer/internal/store/postgres"
 	"latere.ai/x/wallfacer/internal/store/postgres/postgrestest"
+	"latere.ai/x/wallfacer/internal/testenv/testwait"
 )
 
 // Each day has one, however often the process stops and serves again, and the last seven
@@ -165,7 +164,7 @@ func TestDailyBackups(t *testing.T) {
 	done := make(chan struct{})
 	each := dailyBackups(t.Context(), slog.New(slog.DiscardHandler), folder, kept, "")
 	go func() { each(ctx); close(done) }()
-	waittest.For(t, 10*time.Second, func() bool {
+	testwait.For(t, func() bool {
 		return slices.ContainsFunc(names(t, folder), func(name string) bool { return strings.HasPrefix(name, dailyStart) })
 	})
 	stop()

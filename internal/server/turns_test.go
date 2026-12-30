@@ -16,10 +16,10 @@ import (
 	"time"
 
 	"github.com/coder/websocket"
-	"latere.ai/x/pkg/wait/waittest"
 
 	"latere.ai/x/wallfacer/internal/store/postgres"
 	"latere.ai/x/wallfacer/internal/store/postgres/postgrestest"
+	"latere.ai/x/wallfacer/internal/testenv/testwait"
 )
 
 // given are the turns of a process as the test gives them.
@@ -95,7 +95,7 @@ func run(t *testing.T, addr string, turns turns, build builder) *running {
 		close(r.done)
 	}()
 	t.Cleanup(func() { cancel(); <-r.done })
-	waittest.For(t, 10*time.Second, func() bool {
+	testwait.For(t, func() bool {
 		conn, err := net.Dial("tcp", addr)
 		if err != nil {
 			return false
@@ -118,7 +118,7 @@ func (r *running) ask(method, path string) answer {
 func (r *running) ready(status int, text string) {
 	r.t.Helper()
 	var got answer
-	waittest.For(r.t, 20*time.Second, func() bool {
+	testwait.For(r.t, func() bool {
 		got = r.ask("GET", "/readyz")
 		return got.status == status && strings.Contains(string(got.body), text)
 	})

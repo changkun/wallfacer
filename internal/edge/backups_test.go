@@ -11,8 +11,6 @@ import (
 	"testing"
 	"time"
 
-	"latere.ai/x/pkg/wait/waittest"
-
 	"latere.ai/x/wallfacer/internal/backup"
 	"latere.ai/x/wallfacer/internal/notice"
 	"latere.ai/x/wallfacer/internal/pkg/jsonopt"
@@ -51,7 +49,7 @@ func TestBackupFromTheSettings(t *testing.T) {
 	if status, code := ask(t, http.MethodPost, at, nil, &now); status != http.StatusOK || !now.Making && now.Last == nil {
 		t.Fatalf("back up: %d %s %+v", status, code, now)
 	}
-	waittest.For(t, testwait.Limit, func() bool {
+	testwait.For(t, func() bool {
 		ask(t, http.MethodGet, at, nil, &now)
 		return !now.Making
 	})

@@ -19,7 +19,6 @@ import (
 
 	"github.com/google/uuid"
 	"latere.ai/x/pkg/httpjson"
-	"latere.ai/x/pkg/wait/waittest"
 
 	"latere.ai/x/wallfacer/internal/boardkey"
 	"latere.ai/x/wallfacer/internal/coordinator"
@@ -35,6 +34,7 @@ import (
 	"latere.ai/x/wallfacer/internal/teamboard"
 	teamboards "latere.ai/x/wallfacer/internal/teamboard/client"
 	"latere.ai/x/wallfacer/internal/testenv/testrepo"
+	"latere.ai/x/wallfacer/internal/testenv/testwait"
 	"latere.ai/x/wallfacer/internal/workspace"
 )
 
@@ -178,7 +178,7 @@ func (m *mate) board(id string) teamboard.View {
 // card waits for a task of the board with this title that is as wanted.
 func (m *mate) card(board, title string, is func(teamboard.Task) bool) (k teamboard.Task) {
 	m.t.Helper()
-	waittest.For(m.t, waitLimit, func() bool {
+	testwait.For(m.t, func() bool {
 		for _, k = range m.board(board).Tasks {
 			if k.Title == title && is(k) {
 				return true
@@ -216,7 +216,7 @@ func anyCard(teamboard.Task) bool { return true }
 // has waits for a task here with this text that is as wanted.
 func (m *mate) has(prompt string, is func(*store.Task) bool) (t *store.Task) {
 	m.t.Helper()
-	waittest.For(m.t, waitLimit, func() bool {
+	testwait.For(m.t, func() bool {
 		for _, task := range m.s.ListTasks(m.t.Context(), true) {
 			if task.Prompt == prompt && is(&task) {
 				t = &task
@@ -447,14 +447,14 @@ func TestTeamBoard_ChangedText(t *testing.T) {
 	}
 	bob.implements()
 	free := bob.createTask(t, "add a formatter")
-	waittest.For(t, waitLimit, func() bool { _, runs := bob.r.run(free); return runs })
+	testwait.For(t, func() bool { _, runs := bob.r.run(free); return runs })
 	if _, runs := bob.r.run(task.ID); runs {
 		t.Error("it starts with a text that its person has not read")
 	}
 	wantReply(t, bob.do(http.MethodGet, "/api/inbox", ""), http.StatusOK, "Ada edited the task")
 
 	wantReply(t, bob.post(task.ID, "/seen", ""), http.StatusNoContent, "")
-	waittest.For(t, waitLimit, func() bool { _, runs := bob.r.run(task.ID); return runs })
+	testwait.For(t, func() bool { _, runs := bob.r.run(task.ID); return runs })
 }
 
 // Whoever starts a task by hand has read it.
@@ -488,14 +488,14 @@ func TestTeamBoard_WaitsForOthers(t *testing.T) {
 
 	bob.implements()
 	free := bob.createTask(t, "add a linter")
-	waittest.For(t, waitLimit, func() bool { _, runs := bob.r.run(free); return runs })
+	testwait.For(t, func() bool { _, runs := bob.r.run(free); return runs })
 	if _, runs := bob.r.run(second.ID); runs {
 		t.Error("it does not wait for the task of Ada")
 	}
 	must(t, ada.s.ForceUpdateTaskStatus(t.Context(), first, store.TaskStatusDone))
 	ada.card(id, "add a parser", func(k teamboard.Task) bool { return k.Status == teamboard.Done })
 	bob.news <- struct{}{}
-	waittest.For(t, waitLimit, func() bool { _, runs := bob.r.run(second.ID); return runs })
+	testwait.For(t, func() bool { _, runs := bob.r.run(second.ID); return runs })
 }
 
 // The backlog has the same order for everybody, whoever moves a task.
@@ -524,7 +524,7 @@ func TestTeamBoard_Move(t *testing.T) {
 	}
 	order := func(want ...string) {
 		t.Helper()
-		waittest.For(t, waitLimit, func() bool { return slices.Equal(onBoard(), want) && slices.Equal(here(), want) })
+		testwait.For(t, func() bool { return slices.Equal(onBoard(), want) && slices.Equal(here(), want) })
 	}
 	first := onBoard()
 	order(first...)
@@ -669,9 +669,9 @@ func TestTeamBoard_TakenAway(t *testing.T) {
 	bob.news <- struct{}{}
 	bob.has("add a parser", (*store.Task).HasLeft)
 	bob.has("add a linter", (*store.Task).HasLeft)
-	waittest.For(t, waitLimit, func() bool { return len(bob.s.ListTasks(t.Context(), true)) == 2 })
+	testwait.For(t, func() bool { return len(bob.s.ListTasks(t.Context(), true)) == 2 })
 	// The agent is stopped once it is stored that the task has left.
-	waittest.For(t, waitLimit, func() bool { return slices.Contains(bob.r.KillCalls(), begun) })
+	testwait.For(t, func() bool { return slices.Contains(bob.r.KillCalls(), begun) })
 }
 
 // A workspace shows the tasks of the person alone again.
@@ -745,7 +745,7 @@ func TestTeamBoard_Stream(t *testing.T) {
 	}
 	counts := len(page.counts)
 	bob.makes(t, "only here", store.TaskStatusInProgress) // no news of the board
-	waittest.For(t, waitLimit, func() bool { return len(page.counts) > counts })
+	testwait.For(t, func() bool { return len(page.counts) > counts })
 	bob.has("only here", func(t *store.Task) bool { return t.Shared != nil })
 	for n = next(); len(n.View.Tasks) == 0; n = next() {
 		t.Errorf("the page is told of nothing: %+v", n)
@@ -770,7 +770,7 @@ func TestTeamBoard_Notices(t *testing.T) {
 	hears := func(title, text string) {
 		t.Helper()
 		ada.news <- struct{}{}
-		waittest.For(t, waitLimit, func() bool {
+		testwait.For(t, func() bool {
 			for _, n := range told() {
 				if strings.Contains(n.Text, "Ada has") {
 					t.Errorf("Ada is told what she has done: %+v", n)
@@ -834,7 +834,7 @@ func TestTeamBoard_NoOldNotices(t *testing.T) {
 	finish(after)
 	bob.news <- struct{}{}
 	var all []notice.Notice
-	waittest.For(t, waitLimit, func() bool { all = append(all, told()...); return len(all) > 0 })
+	testwait.For(t, func() bool { all = append(all, told()...); return len(all) > 0 })
 	if len(all) != 1 || all[0].Title != "after" {
 		t.Errorf("Bob is told %+v", all)
 	}

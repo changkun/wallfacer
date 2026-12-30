@@ -11,9 +11,8 @@ import (
 
 	"github.com/google/uuid"
 
-	"latere.ai/x/pkg/wait/waittest"
-
 	"latere.ai/x/wallfacer/internal/store"
+	"latere.ai/x/wallfacer/internal/testenv/testwait"
 )
 
 // newTalkingAPI starts a server whose tasks have room to talk to each other. rules
@@ -40,7 +39,7 @@ func (a *api) passes(t *testing.T) {
 	t.Helper()
 	witness := a.seed(t, store.TaskStatusWaiting, "s")
 	a.ask(t, a.seed(t, store.TaskStatusCommitting, "s"), witness)
-	waittest.For(t, waitLimit, func() bool { return a.status(t, witness) == store.TaskStatusInProgress })
+	testwait.For(t, func() bool { return a.status(t, witness) == store.TaskStatusInProgress })
 	must(t, a.s.ForceUpdateTaskStatus(t.Context(), witness, store.TaskStatusCancelled))
 }
 
@@ -90,7 +89,7 @@ func TestMessages_TheTaskThatWasAskedEnds(t *testing.T) {
 	asking, id := a.seed(t, store.TaskStatusWaiting, "asks"), a.seed(t, store.TaskStatusInProgress, "sess-1")
 	a.ask(t, asking, id)
 	wantReply(t, a.patch(id, `{"status":"cancelled"}`), http.StatusOK, "")
-	waittest.For(t, waitLimit, func() bool { _, started := a.r.run(asking); return started })
+	testwait.For(t, func() bool { _, started := a.r.run(asking); return started })
 	if run, _ := a.r.run(asking); !strings.Contains(run.prompt, "was cancelled") || !strings.Contains(run.prompt, "Is it Find now?") {
 		t.Errorf("the task that asked was told %q", run.prompt)
 	}
@@ -107,7 +106,7 @@ func TestMessages_TurnsWithoutAPerson(t *testing.T) {
 			asking, id := a.seed(t, store.TaskStatusCommitting, "asks"), a.seed(t, store.TaskStatusWaiting, "sess-1")
 			turn := func() {
 				t.Helper()
-				waittest.For(t, waitLimit, func() bool { return a.status(t, id) == store.TaskStatusInProgress })
+				testwait.For(t, func() bool { return a.status(t, id) == store.TaskStatusInProgress })
 				_, err := a.s.GiveMessages(t.Context(), id, 1)
 				must(t, err)
 				must(t, a.s.MessagesRead(t.Context(), id))
@@ -142,14 +141,14 @@ func TestMessages_AQuestionWaitsForRoom(t *testing.T) {
 	spoken := a.seed(t, store.TaskStatusCommitting, "s")
 	wantReply(t, a.post(spoken, "/feedback", `{"message":"also the docs"}`), http.StatusOK, "waits")
 	must(t, a.s.ForceUpdateTaskStatus(t.Context(), spoken, store.TaskStatusDone))
-	waittest.For(t, waitLimit, func() bool { return a.status(t, spoken) == store.TaskStatusInProgress })
+	testwait.For(t, func() bool { return a.status(t, spoken) == store.TaskStatusInProgress })
 	if got := a.status(t, id); got != store.TaskStatusWaiting {
 		t.Fatalf("status = %s while there is no room", got)
 	}
 	for _, over := range []uuid.UUID{spoken, busy} {
 		must(t, a.s.ForceUpdateTaskStatus(t.Context(), over, store.TaskStatusCancelled))
 	}
-	waittest.For(t, waitLimit, func() bool { return a.status(t, id) == store.TaskStatusInProgress })
+	testwait.For(t, func() bool { return a.status(t, id) == store.TaskStatusInProgress })
 }
 
 // What a person wrote before the server stopped is read when the next one runs.
@@ -161,7 +160,7 @@ func TestMessages_WaitForTheNextServer(t *testing.T) {
 	must(t, a.s.ForceUpdateTaskStatus(t.Context(), id, store.TaskStatusWaiting))
 	next := a.restart(t)
 	next.automate(t)
-	waittest.For(t, waitLimit, func() bool { return slices.Contains(next.r.RunCalls(), id) })
+	testwait.For(t, func() bool { return slices.Contains(next.r.RunCalls(), id) })
 	if run, _ := next.r.run(id); run != (agentRun{"also the docs", "sess-1"}) {
 		t.Errorf("the agent was told %+v", run)
 	}

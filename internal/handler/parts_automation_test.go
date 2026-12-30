@@ -10,16 +10,16 @@ import (
 	"time"
 
 	"github.com/google/uuid"
-	"latere.ai/x/pkg/wait/waittest"
 
 	"latere.ai/x/wallfacer/internal/notice"
 	"latere.ai/x/wallfacer/internal/rules"
 	"latere.ai/x/wallfacer/internal/store"
+	"latere.ai/x/wallfacer/internal/testenv/testwait"
 )
 
 func (a *api) reaches(t *testing.T, id uuid.UUID, status store.TaskStatus) {
 	t.Helper()
-	waittest.For(t, waitLimit, func() bool { return a.status(t, id) == status })
+	testwait.For(t, func() bool { return a.status(t, id) == status })
 }
 
 func (a *api) ends(t *testing.T, id uuid.UUID, status store.TaskStatus) {
@@ -47,7 +47,7 @@ func TestParts_BeginAndCallTheirLead(t *testing.T) {
 	a.ends(t, second, store.TaskStatusDone)
 	a.reaches(t, last, store.TaskStatusInProgress)
 	a.ends(t, last, store.TaskStatusDone)
-	waittest.For(t, waitLimit, func() bool { _, ran := a.r.run(lead); return ran })
+	testwait.For(t, func() bool { _, ran := a.r.run(lead); return ran })
 	if run, _ := a.r.run(lead); run.session != "lead" || !strings.Contains(run.prompt, "- first is done.\n- second is done.\n- last is done.") {
 		t.Errorf("the lead goes on with %+v, want what has become of its parts", run)
 	}

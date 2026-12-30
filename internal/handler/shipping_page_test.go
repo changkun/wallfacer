@@ -16,14 +16,13 @@ import (
 	"strings"
 	"testing"
 
-	"latere.ai/x/pkg/wait/waittest"
-
 	"latere.ai/x/wallfacer/internal/github"
 	"latere.ai/x/wallfacer/internal/github/githubtest"
 	"latere.ai/x/wallfacer/internal/shipping"
 	"latere.ai/x/wallfacer/internal/shipping/shipchoice"
 	"latere.ai/x/wallfacer/internal/store"
 	"latere.ai/x/wallfacer/internal/testenv/testrepo"
+	"latere.ai/x/wallfacer/internal/testenv/testwait"
 	"latere.ai/x/wallfacer/internal/workspace"
 )
 
@@ -505,8 +504,8 @@ func TestRelease_OneAtATime(t *testing.T) {
 	commit := f.commit(t, "a.txt")
 	done := make(chan string, 1)
 	go func() { done <- f.release(t, commit, "v1.0.0", "") }()
-	waittest.For(t, waitLimit, func() bool { return f.only(t).Releasing })
-	waittest.For(t, waitLimit, func() bool { return f.r.IsHeld(f.repo) }) // nothing lands beside the command
+	testwait.For(t, func() bool { return f.only(t).Releasing })
+	testwait.For(t, func() bool { return f.r.IsHeld(f.repo) }) // nothing lands beside the command
 	if got := f.release(t, commit, "v1.0.1", ""); got != "release_in_progress" {
 		t.Errorf("a second release: %q", got)
 	}

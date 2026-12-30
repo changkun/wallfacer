@@ -14,8 +14,6 @@ import (
 	"testing"
 	"time"
 
-	"latere.ai/x/pkg/wait/waittest"
-
 	"latere.ai/x/wallfacer/internal/ask"
 	"latere.ai/x/wallfacer/internal/github"
 	"latere.ai/x/wallfacer/internal/pkg/jsonopt"
@@ -23,6 +21,7 @@ import (
 	"latere.ai/x/wallfacer/internal/runner"
 	"latere.ai/x/wallfacer/internal/store"
 	"latere.ai/x/wallfacer/internal/testenv/testrepo"
+	"latere.ai/x/wallfacer/internal/testenv/testwait"
 )
 
 // proposed has somebody else open the pull request 8, from a branch that is only on the host. It
@@ -159,7 +158,7 @@ func TestReadPull_SaysWhyItFailed(t *testing.T) {
 		return "", runner.ErrLimit
 	}
 	f.read(t, http.StatusAccepted, "")
-	waittest.For(t, 5*time.Second, func() bool { return f.reading(t).State == pullreview.Failed })
+	testwait.For(t, func() bool { return f.reading(t).State == pullreview.Failed })
 	if r := f.reading(t); r.Problem != ask.AtLimit {
 		t.Errorf("the reading says %+v", r)
 	}
@@ -175,7 +174,7 @@ func TestPostReview_InTheNameOfThePerson(t *testing.T) {
 		return "", errors.New("no")
 	}
 	f.read(t, http.StatusAccepted, "")
-	waittest.For(t, 5*time.Second, func() bool { return f.reading(t).State == pullreview.Failed })
+	testwait.For(t, func() bool { return f.reading(t).State == pullreview.Failed })
 
 	var sent map[string]any
 	refuse := false

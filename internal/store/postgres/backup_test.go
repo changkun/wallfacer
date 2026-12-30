@@ -19,9 +19,9 @@ import (
 	"github.com/golang-migrate/migrate/v4"
 	"github.com/golang-migrate/migrate/v4/source/iofs"
 	"github.com/jackc/pgx/v5"
-	"latere.ai/x/pkg/wait/waittest"
 
 	"latere.ai/x/wallfacer/internal/store/postgres/postgrestest"
+	"latere.ai/x/wallfacer/internal/testenv/testwait"
 )
 
 // A database of a test, with a connection to look at it.
@@ -321,7 +321,7 @@ func TestBackup_WaitsForAnUpdate(t *testing.T) {
 		failed <- err
 	}()
 	other := d.connect()
-	waittest.For(t, 10*time.Second, func() bool {
+	testwait.For(t, func() bool {
 		var waits bool
 		err := other.QueryRow(t.Context(), "SELECT EXISTS (SELECT FROM pg_locks WHERE NOT granted AND relation = to_regclass('schema_migrations'))").Scan(&waits)
 		return err == nil && waits

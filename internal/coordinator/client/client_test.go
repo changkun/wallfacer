@@ -14,10 +14,10 @@ import (
 	"time"
 
 	"github.com/coder/websocket"
-	"latere.ai/x/pkg/wait/waittest"
 
 	"latere.ai/x/wallfacer/internal/auth"
 	"latere.ai/x/wallfacer/internal/coordinator"
+	"latere.ai/x/wallfacer/internal/testenv/testwait"
 )
 
 // acceptHarness stands up the real coordinator accept handler behind a
@@ -84,10 +84,10 @@ func TestConnectorAnnouncesTheWorkspacesOfNow(t *testing.T) {
 	}
 
 	go c.Run(t.Context())
-	waittest.For(t, 3*time.Second, c.Connected)
+	testwait.For(t, c.Connected)
 	remote.Store(second)
 	c.Announce()
-	waittest.For(t, 3*time.Second, func() bool {
+	testwait.For(t, func() bool {
 		return len(reg.InstancesForRemote(second)) == 1 && connected(reg) == 0
 	})
 }
@@ -126,7 +126,7 @@ func TestConnectorWaitsForTheOptIn(t *testing.T) {
 
 	// It is asked again while it waits, so no restart is needed.
 	optedIn.Store(true)
-	waittest.For(t, 2*disabledRecheck, func() bool { return connected(reg) == 1 })
+	testwait.For(t, func() bool { return connected(reg) == 1 })
 }
 
 func TestConnectorGateBlocksWhenSignedOut(t *testing.T) {
@@ -154,12 +154,12 @@ func TestConnectorTearsDownOnOptOut(t *testing.T) {
 		PingInterval: 100 * time.Millisecond,
 	})
 
-	waittest.For(t, 3*time.Second, func() bool { return connected(reg) == 1 })
+	testwait.For(t, func() bool { return connected(reg) == 1 })
 
 	// Flip the opt-in off: the live connection must tear down promptly and the
 	// instance leave the registry (clean close, not a 60 s liveness wait).
 	optedIn.Store(false)
-	waittest.For(t, 3*time.Second, func() bool { return connected(reg) == 0 })
+	testwait.For(t, func() bool { return connected(reg) == 0 })
 }
 
 // A connection can be dead without being closed, for example after the computer
@@ -185,7 +185,7 @@ func TestConnectorReplacesASilentConnection(t *testing.T) {
 		PingInterval: 20 * time.Millisecond,
 		BaseBackoff:  time.Millisecond,
 	})
-	waittest.For(t, 5*time.Second, func() bool { return accepted.Load() >= 2 })
+	testwait.For(t, func() bool { return accepted.Load() >= 2 })
 }
 
 // TestConnectorFlagsAuthRejection covers the silent-failure that hid the
@@ -209,7 +209,7 @@ func TestConnectorFlagsAuthRejection(t *testing.T) {
 	t.Cleanup(cancel)
 	go c.Run(ctx)
 
-	waittest.For(t, 3*time.Second, c.AuthRejected)
+	testwait.For(t, c.AuthRejected)
 	if c.Connected() {
 		t.Fatal("Connected() = true after a 401 dial")
 	}
@@ -249,29 +249,29 @@ func TestConnectorFollowsTheToken(t *testing.T) {
 		Rand:        func() float64 { return 0.99 },
 	})
 	go c.Run(t.Context())
-	waittest.For(t, 5*time.Second, c.AuthRejected)
+	testwait.For(t, c.AuthRejected)
 
 	// A server that is away has refused nobody.
 	access.Store(Access{URL: "ws://127.0.0.1:1", Token: "away"})
-	waittest.For(t, 5*time.Second, func() bool { return !c.AuthRejected() })
+	testwait.For(t, func() bool { return !c.AuthRejected() })
 
 	access.Store(Access{URL: url, Token: "tok"})
-	waittest.For(t, 5*time.Second, func() bool { return connected(reg) == 1 })
+	testwait.For(t, func() bool { return connected(reg) == 1 })
 	held := reg.InstancesForRemote(testRemote)[0]
 	access.Store(Access{URL: url, Token: "renewed"})
 	before := asked.Load()
-	waittest.For(t, 5*time.Second, func() bool { return asked.Load() > before+1 })
+	testwait.For(t, func() bool { return asked.Load() > before+1 })
 	if now := reg.InstancesForRemote(testRemote); len(now) != 1 || now[0].Conn != held.Conn {
 		t.Error("the connection ended with the token that was renewed")
 	}
 
 	access.Store(Access{URL: url})
-	waittest.For(t, 5*time.Second, func() bool { return connected(reg) == 0 })
+	testwait.For(t, func() bool { return connected(reg) == 0 })
 	if forgotten.Load() != 0 {
 		t.Error("what arrived was forgotten without a token")
 	}
 	optedIn.Store(false)
-	waittest.For(t, 5*time.Second, func() bool { return forgotten.Load() == 1 })
+	testwait.For(t, func() bool { return forgotten.Load() == 1 })
 }
 
 // The comments on a repository come as one frame, which can be far more than a frame is by
@@ -284,12 +284,12 @@ func TestConnectorTakesALargeFrame(t *testing.T) {
 		Access: signedInAt(url), OptedIn: func() bool { return true }, Manifest: manifestFor("inst_large"),
 		OnInbound: func(b []byte) { got <- len(b) }, OnConnect: func() { calls.Add(1) }, BaseBackoff: time.Millisecond,
 	})
-	waittest.For(t, 5*time.Second, func() bool { return connected(reg) == 1 })
+	testwait.For(t, func() bool { return connected(reg) == 1 })
 	body := strings.Repeat("a", 300<<10)
 	if err := reg.InstancesForRemote(testRemote)[0].Conn.Send(map[string]string{"type": "spec-comment", "body": body}); err != nil {
 		t.Fatal(err)
 	}
-	waittest.For(t, 5*time.Second, func() bool { return len(got) == 1 || calls.Load() > 1 })
+	testwait.For(t, func() bool { return len(got) == 1 || calls.Load() > 1 })
 	if calls.Load() != 1 || len(got) != 1 || <-got < len(body) {
 		t.Fatalf("%d connections, want one that takes the frame", calls.Load())
 	}

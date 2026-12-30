@@ -15,8 +15,6 @@ import (
 
 	"github.com/google/uuid"
 
-	"latere.ai/x/pkg/wait/waittest"
-
 	"latere.ai/x/wallfacer/internal/constants"
 	"latere.ai/x/wallfacer/internal/evidence"
 	"latere.ai/x/wallfacer/internal/hooks"
@@ -126,7 +124,7 @@ func TestAutomation_StartsWhatAPersonHasQueued(t *testing.T) {
 			t.Fatalf("%d tasks run at once, want 1", n)
 		}
 		must(t, next.s.ForceUpdateTaskStatus(t.Context(), step.ends, store.TaskStatusDone))
-		waittest.For(t, waitLimit, func() bool { return slices.Contains(next.r.RunCalls(), step.starts) })
+		testwait.For(t, func() bool { return slices.Contains(next.r.RunCalls(), step.starts) })
 	}
 	if got := next.r.RunCalls(); !slices.Equal(got, []uuid.UUID{first, second, due}) {
 		t.Errorf("%v have started, want %s, %s and then %s", got, first, second, due)
@@ -412,7 +410,7 @@ func TestAutomation_RetriesPassingFailures(t *testing.T) {
 	ctx, cancel := context.WithCancel(t.Context())
 	t.Cleanup(cancel)
 	a.h.StartAutomation(ctx)
-	waittest.For(t, waitLimit, func() bool { return a.status(t, passing) == store.TaskStatusInProgress })
+	testwait.For(t, func() bool { return a.status(t, passing) == store.TaskStatusInProgress })
 	cancel()
 	a.settle(t)
 	if !a.hasEvent(t, passing, store.EventTypeStateChange, string(store.TriggerAutoRetry)) {
@@ -452,7 +450,7 @@ func TestAutomation_StopsRetryingAFailureThatStays(t *testing.T) {
 			}
 			retried := func(round int) {
 				t.Helper()
-				waittest.For(t, waitLimit, func() bool {
+				testwait.For(t, func() bool {
 					task := a.task(t, id)
 					return task.Status == store.TaskStatusInProgress && len(task.RetryHistory) == round
 				})
@@ -470,7 +468,7 @@ func TestAutomation_StopsRetryingAFailureThatStays(t *testing.T) {
 			// The answer to a second task shows that the watcher has seen the first.
 			other := a.seed(t, store.TaskStatusFailed, "")
 			must(t, a.s.SetTaskFailureCategory(ctx, other, store.FailureCategoryWorktree))
-			waittest.For(t, waitLimit, func() bool { return a.status(t, other) == store.TaskStatusInProgress })
+			testwait.For(t, func() bool { return a.status(t, other) == store.TaskStatusInProgress })
 			if got := a.status(t, id); got != store.TaskStatusFailed {
 				t.Fatalf("status = %s, want the task left for a person after %d retries", got, last)
 			}
@@ -500,7 +498,7 @@ func TestAutomation_RetriesNoCrashWhileAgentsCannotRun(t *testing.T) {
 	ctx, cancel := context.WithCancel(t.Context())
 	t.Cleanup(cancel)
 	a.h.StartAutomation(ctx)
-	waittest.For(t, waitLimit, func() bool { return a.task(t, unsynced).AutoRetryCount == 1 })
+	testwait.For(t, func() bool { return a.task(t, unsynced).AutoRetryCount == 1 })
 	cancel()
 	a.settle(t)
 	if got := a.status(t, crashed); got != store.TaskStatusFailed {

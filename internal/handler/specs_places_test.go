@@ -17,12 +17,11 @@ import (
 	"sync"
 	"testing"
 
-	"latere.ai/x/pkg/wait/waittest"
-
 	"latere.ai/x/wallfacer/internal/executor"
 	"latere.ai/x/wallfacer/internal/handler"
 	"latere.ai/x/wallfacer/internal/spec"
 	"latere.ai/x/wallfacer/internal/spec/spectest"
+	"latere.ai/x/wallfacer/internal/testenv/testwait"
 	"latere.ai/x/wallfacer/internal/workspace"
 )
 
@@ -310,7 +309,7 @@ func TestSpecsInTheApp_Refused(t *testing.T) {
 	if code != http.StatusConflict || !strings.Contains(body, `"specs_chat_running"`) {
 		t.Errorf("the move while an agent works ends with %d %s", code, body)
 	}
-	waittest.For(t, waitLimit, func() bool { code, _ = p.move(t, repo, "design"); return code == http.StatusOK })
+	testwait.For(t, func() bool { code, _ = p.move(t, repo, "design"); return code == http.StatusOK })
 }
 
 // TestSpecsInTheApp_AgentFails holds that what an agent has written can be taken back although it

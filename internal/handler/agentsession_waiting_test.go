@@ -15,8 +15,6 @@ import (
 	"sync"
 	"testing"
 
-	"latere.ai/x/pkg/wait/waittest"
-
 	"latere.ai/x/wallfacer/internal/agentsession"
 	"latere.ai/x/wallfacer/internal/executor"
 	"latere.ai/x/wallfacer/internal/runner/runnertest"
@@ -136,7 +134,7 @@ func (c *waitingChats) listed() string {
 // free waits until the agent has nothing left to answer.
 func (c *waitingChats) free() {
 	c.t.Helper()
-	waittest.For(c.t, testwait.Limit, func() bool { return c.session.BusyThreadID() == "" })
+	testwait.For(c.t, func() bool { return c.session.BusyThreadID() == "" })
 }
 
 func (c *waitingChats) chat(name string, about agentsession.ResumeInfo) string {
@@ -160,7 +158,7 @@ func (c *waitingChats) send(chat, text, want string) {
 func (c *waitingChats) answers(n int, text string) *slowAnswer {
 	c.t.Helper()
 	var got *slowAnswer
-	waittest.For(c.t, testwait.Limit, func() bool {
+	testwait.For(c.t, func() bool {
 		c.agent.mu.Lock()
 		defer c.agent.mu.Unlock()
 		if len(c.agent.asked) < n {
@@ -458,7 +456,7 @@ func TestWaiting_KeepsWhoSentIt(t *testing.T) {
 	c.start()
 
 	c.answers(1, "shorten it").end()
-	waittest.For(t, testwait.Limit, func() bool {
+	testwait.For(t, func() bool {
 		waiting := c.waiting(b)
 		return len(waiting) == 1 && waiting[0].Refused != ""
 	})

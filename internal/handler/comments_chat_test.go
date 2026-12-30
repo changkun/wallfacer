@@ -13,8 +13,6 @@ import (
 	"strings"
 	"testing"
 
-	"latere.ai/x/pkg/wait/waittest"
-
 	"latere.ai/x/wallfacer/internal/agentsession"
 	"latere.ai/x/wallfacer/internal/comments"
 	"latere.ai/x/wallfacer/internal/pkg/jsonopt"
@@ -163,7 +161,7 @@ func TestComments_WithoutAnAnswer(t *testing.T) {
 	changed, stop := c.store.WatchComments()
 	defer stop()
 	wantResponse(t, callRoute(t, c.h.InterruptAgentMessage, http.MethodPost, "/api/agent/messages/interrupt?thread="+chat, ""), http.StatusOK, "interrupted")
-	waittest.For(t, testwait.Limit, func() bool {
+	testwait.For(t, func() bool {
 		select {
 		case <-changed: // nobody has asked for the comments meanwhile
 			return true

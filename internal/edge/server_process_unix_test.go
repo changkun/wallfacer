@@ -20,13 +20,11 @@ import (
 	"strings"
 	"syscall"
 	"testing"
-	"time"
-
-	"latere.ai/x/pkg/wait/waittest"
 
 	"latere.ai/x/wallfacer/internal/pkg/procgroup"
 	"latere.ai/x/wallfacer/internal/running"
 	"latere.ai/x/wallfacer/internal/store"
+	"latere.ai/x/wallfacer/internal/testenv/testwait"
 	"latere.ai/x/wallfacer/internal/workspace"
 )
 
@@ -117,7 +115,7 @@ func (p *serverProcess) hold() (release func()) {
 // waitForItsEnd returns when the server has begun to end.
 func (p *serverProcess) waitForItsEnd() {
 	p.Helper()
-	waittest.For(p, 20*time.Second, func() bool {
+	testwait.For(p, func() bool {
 		conn, err := new(net.Dialer).DialContext(p.Context(), "tcp", strings.TrimPrefix(p.url, "http://"))
 		if err == nil {
 			_ = conn.Close()
@@ -149,7 +147,7 @@ func (p *serverProcess) begin(task, pids string) []procgroup.Mark {
 	if body, err := io.ReadAll(res.Body); err != nil || res.StatusCode != http.StatusOK {
 		p.Fatalf("start the task: %d %s %v", res.StatusCode, body, err)
 	}
-	waittest.For(p, 20*time.Second, func() bool { _, err := os.Stat(pids); return err == nil })
+	testwait.For(p, func() bool { _, err := os.Stat(pids); return err == nil })
 	raw, err := os.ReadFile(pids)
 	if err != nil {
 		p.Fatal(err)

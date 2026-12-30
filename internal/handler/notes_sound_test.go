@@ -15,11 +15,10 @@ import (
 	"testing"
 	"time"
 
-	"latere.ai/x/pkg/wait/waittest"
-
 	"latere.ai/x/wallfacer/internal/notes"
 	"latere.ai/x/wallfacer/internal/speech"
 	"latere.ai/x/wallfacer/internal/speech/speechtest"
+	"latere.ai/x/wallfacer/internal/testenv/testwait"
 )
 
 // listenBy has a service write down what is said, and keeps the sound as long as keep
@@ -205,7 +204,7 @@ func TestNotes_SoundAfterRestart(t *testing.T) {
 	a = a.restart(t)
 	a.listenBy(t, speechtest.NewService(t), speech.KeepNot)
 	a.sendSound(t, goesOn.ID, recording, "me", speech.Rate, speechtest.Tone(500, time.Second))
-	waittest.For(t, waitLimit, func() bool { return a.readNote(t, waits.ID).Transcript })
+	testwait.For(t, func() bool { return a.readNote(t, waits.ID).Transcript })
 	if s := a.readNote(t, goesOn.ID).Sound; s.State != notes.Recording {
 		t.Errorf("the sound is %+v", s)
 	}
@@ -231,7 +230,7 @@ func TestNotes_OneAtATime(t *testing.T) {
 	a.ws = a.createWorkspace(t, "Other", t.TempDir()).ID
 	second := a.note(t, map[string]any{})
 	a.record(t, second.ID, speechtest.Tone(400, time.Second))
-	waittest.For(t, waitLimit, func() bool { return len(a.h.PendingBackground()) >= 2 })
+	testwait.For(t, func() bool { return len(a.h.PendingBackground()) >= 2 })
 	if s := a.readNote(t, second.ID).Sound; s.State != notes.Waiting || len(service.Asked()) != 1 {
 		t.Errorf("the second one is %+v, and the service was asked %d times", s, len(service.Asked()))
 	}
@@ -271,7 +270,7 @@ func TestDeleteDueSound(t *testing.T) {
 	ctx, stop := context.WithCancel(t.Context())
 	done := make(chan struct{})
 	go func() { a.h.DeleteDueSound(ctx); close(done) }()
-	waittest.For(t, waitLimit, func() bool {
+	testwait.For(t, func() bool {
 		_, err := os.Stat(filepath.Join(folder, "sound"))
 		return os.IsNotExist(err)
 	})

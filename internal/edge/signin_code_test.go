@@ -16,10 +16,9 @@ import (
 	"testing"
 	"time"
 
-	"latere.ai/x/pkg/wait/waittest"
-
 	"latere.ai/x/wallfacer/internal/oteltest"
 	"latere.ai/x/wallfacer/internal/pkg/jsonopt"
+	"latere.ai/x/wallfacer/internal/testenv/testwait"
 )
 
 // codeService is a sign-in service at which each code is confirmed at once, by
@@ -104,7 +103,7 @@ func (p localPage) sendWith(method, target, body string, headers map[string]stri
 func (p localPage) signIn(body string) {
 	p.t.Helper()
 	wantResponse(p.t, p.send(http.MethodPost, "/api/auth/device/start", body), http.StatusOK, "UC-1234")
-	waittest.For(p.t, 30*time.Second, func() bool {
+	testwait.For(p.t, func() bool {
 		var how pollResponse
 		if err := json.UnmarshalRead(p.send(http.MethodGet, "/api/auth/device/poll", "").Body, &how, jsonopt.Read); err != nil {
 			p.t.Fatal(err)

@@ -10,11 +10,11 @@ import (
 	"testing"
 
 	"github.com/google/uuid"
-	"latere.ai/x/pkg/wait/waittest"
 
 	"latere.ai/x/wallfacer/internal/spec/spectest"
 	"latere.ai/x/wallfacer/internal/store"
 	"latere.ai/x/wallfacer/internal/testenv/testrepo"
+	"latere.ai/x/wallfacer/internal/testenv/testwait"
 )
 
 // Many decide about the same work at the same moment. One of them gets what they want, so the
@@ -105,7 +105,7 @@ func TestDispatch_StartsATaskThatAutomationWouldStartToo(t *testing.T) {
 	a.switchOn(t, "autoimplement")
 	a.automate(t)
 	a.r.onTitle = func(id uuid.UUID) {
-		waittest.For(t, waitLimit, func() bool { return a.status(t, id) == store.TaskStatusInProgress })
+		testwait.For(t, func() bool { return a.status(t, id) == store.TaskStatusInProgress })
 	}
 	rec := a.do(http.MethodPost, "/specs/transition", `{"action":"dispatch","run":true,"paths":["specs/export.md"]}`)
 	wantReply(t, rec, http.StatusCreated, `"errors":[]`)

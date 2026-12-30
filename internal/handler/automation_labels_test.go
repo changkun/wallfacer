@@ -11,10 +11,9 @@ import (
 	"testing"
 	"time"
 
-	"latere.ai/x/pkg/wait/waittest"
-
 	"latere.ai/x/wallfacer/internal/linear/lineartest"
 	"latere.ai/x/wallfacer/internal/store"
+	"latere.ai/x/wallfacer/internal/testenv/testwait"
 )
 
 // asked is an issue with the label "agent", which a person has set.
@@ -87,7 +86,7 @@ func TestAutomation_TakesIssuesWithALabel(t *testing.T) {
 	next.connectLinear(t, there)
 	next.openStore(t)
 	next.automate(t)
-	waittest.For(t, waitLimit, func() bool { return len(next.s.ListTasks(t.Context(), true)) > 0 })
+	testwait.For(t, func() bool { return len(next.s.ListTasks(t.Context(), true)) > 0 })
 	next.wantFromIssues(t, "OPS-8")
 	wantReply(t, next.do(http.MethodPut, "/automation", `{"issue_label":""}`), http.StatusOK, `"issues":false,"issue_label":""`)
 }
@@ -167,7 +166,7 @@ func TestAutomation_TakesOwnIssuesOnTheBoardOfATeam(t *testing.T) {
 	mine.Mine = true
 	there.Set(mine, asked("ENG-2")) // the last one is looked at first
 	wantReply(t, o.hers.do(http.MethodPut, "/automation", `{"issues":true,"issue_label":"agent"}`), http.StatusOK, "")
-	waittest.For(t, waitLimit, func() bool { return len(o.hers.s.ListTasks(t.Context(), true)) > 0 })
+	testwait.For(t, func() bool { return len(o.hers.s.ListTasks(t.Context(), true)) > 0 })
 	o.hers.wantFromIssues(t, "ENG-1")
 }
 

@@ -12,10 +12,9 @@ import (
 
 	"github.com/google/uuid"
 
-	"latere.ai/x/pkg/wait/waittest"
-
 	"latere.ai/x/wallfacer/internal/shipping/shipchoice"
 	"latere.ai/x/wallfacer/internal/store"
+	"latere.ai/x/wallfacer/internal/testenv/testwait"
 )
 
 var byPull = shipchoice.Shipping{Land: shipchoice.LandPull, Release: shipchoice.ReleaseNone}
@@ -126,7 +125,7 @@ func TestPulls_WhoFindsOut(t *testing.T) {
 			ctx, cancel := context.WithCancel(t.Context())
 			t.Cleanup(cancel)
 			f.h.StartAutomation(ctx)
-			waittest.For(t, waitLimit, func() bool { return f.lands(id) })
+			testwait.For(t, func() bool { return f.lands(id) })
 			cancel()
 			f.settle(t)
 		},

@@ -15,9 +15,9 @@ import (
 	"testing"
 
 	"github.com/google/uuid"
-	"latere.ai/x/pkg/wait/waittest"
 
 	"latere.ai/x/wallfacer/internal/store"
+	"latere.ai/x/wallfacer/internal/testenv/testwait"
 )
 
 // slowGit puts a git before the real one that waits, once hold was called, until release is.
@@ -74,7 +74,7 @@ func askedSlowly(t *testing.T, path string) (a *api, id uuid.UUID, asks *sync.Wa
 	g.hold("")
 	answers := make(chan *httptest.ResponseRecorder, 1)
 	asks.Go(func() { answers <- a.post(id, path, "") })
-	waittest.For(t, waitLimit, g.held)
+	testwait.For(t, g.held)
 	return a, id, asks, func() *httptest.ResponseRecorder {
 		g.release()
 		return <-answers
@@ -93,7 +93,7 @@ func TestSlowGit_HoldsUpNoOtherRequest(t *testing.T) {
 				quick <- a.post(other, "/feedback", `{"message":"use a map"}`)
 				quick <- a.do(http.MethodPatch, taskPath(id), `{"status":"cancelled"}`)
 			})
-			waittest.For(t, waitLimit, func() bool { return len(quick) == 2 })
+			testwait.For(t, func() bool { return len(quick) == 2 })
 			wantReply(t, <-quick, http.StatusOK, "resumed")
 			wantReply(t, <-quick, http.StatusOK, "cancelled")
 
@@ -116,9 +116,9 @@ func TestSlowGit_OfCommentsHoldsUpNoOtherTask(t *testing.T) {
 	g.hold("")
 	quick, slow := make(chan *httptest.ResponseRecorder, 1), make(chan *httptest.ResponseRecorder, 1)
 	asks.Go(func() { slow <- a.post(id, "/feedback", `{"comments":["`+thread.ID+`"]}`) })
-	waittest.For(t, waitLimit, g.held)
+	testwait.For(t, g.held)
 	asks.Go(func() { quick <- a.post(other, "/feedback", `{"message":"use a map"}`) })
-	waittest.For(t, waitLimit, func() bool { return len(quick) == 1 })
+	testwait.For(t, func() bool { return len(quick) == 1 })
 	wantReply(t, <-quick, http.StatusOK, "resumed")
 	g.release()
 	wantReply(t, <-slow, http.StatusOK, "resumed")
@@ -151,7 +151,7 @@ func decidesSlowly(t *testing.T, a *api, g *slowGit, automation, word string) (g
 	t.Cleanup(func() { g.release(); asks.Wait() })
 	g.hold(word)
 	asks.Go(func() { a.do(http.MethodPut, "/automation", `{"`+automation+`":true}`) })
-	waittest.For(t, waitLimit, g.held)
+	testwait.For(t, g.held)
 	return func() {
 		g.release()
 		asks.Wait()

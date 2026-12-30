@@ -17,8 +17,6 @@ import (
 	"testing"
 	"time"
 
-	"latere.ai/x/pkg/wait/waittest"
-
 	"latere.ai/x/wallfacer/internal/boardkey"
 	"latere.ai/x/wallfacer/internal/coordinator"
 	"latere.ai/x/wallfacer/internal/coordinator/client"
@@ -29,6 +27,7 @@ import (
 	"latere.ai/x/wallfacer/internal/server/servertest"
 	"latere.ai/x/wallfacer/internal/speccomment"
 	"latere.ai/x/wallfacer/internal/testenv/testrepo"
+	"latere.ai/x/wallfacer/internal/testenv/testwait"
 	"latere.ai/x/wallfacer/internal/workspace"
 	"latere.ai/x/wallfacer/internal/workspace/workspacetest"
 )
@@ -237,7 +236,7 @@ func threadsIn(t *testing.T, s *workspaceServer, workspace string) []shownThread
 func comment(t *testing.T, s *workspaceServer, workspace, text string) (shared bool) {
 	t.Helper()
 	var list struct{ Threads []shownThread }
-	waittest.For(t, 15*time.Second, func() bool {
+	testwait.For(t, func() bool {
 		w := s.send(http.MethodPost, "/api/o/local/w/"+workspace+"/comments", `{"path":"`+workspaceTestSpec+`","from":13,"to":13,"lines":"# Feature","text":"`+text+`"}`)
 		return w.Code == http.StatusOK && json.Unmarshal(w.Body.Bytes(), &list, jsonopt.Read) == nil
 	})
@@ -307,14 +306,14 @@ func TestCommentKeys_InATeam(t *testing.T) {
 	hers, _ := inTeam(t, team, ada, host)
 	has := func(s *workspaceServer, want ...string) {
 		t.Helper()
-		waittest.For(t, 15*time.Second, func() bool { return slices.Equal(commentsOf(t, s), want) })
+		testwait.For(t, func() bool { return slices.Equal(commentsOf(t, s), want) })
 	}
 
 	says(t, his, "from bob")
 	has(his, "from bob")
 	has(hers, "from bob")
 	before := claims(t, team, eve)
-	waittest.For(t, 15*time.Second, func() bool { return len(before.ThreadsForRepo(commentedRepo)) == 1 })
+	testwait.For(t, func() bool { return len(before.ThreadsForRepo(commentedRepo)) == 1 })
 	if key := keyAt(t, host); key != "" {
 		t.Errorf("somebody who may not push has made the key %s", key)
 	}
@@ -343,7 +342,7 @@ func TestCommentKeys_OnlyAComment(t *testing.T) {
 	hers, folder := inTeam(t, team, ada, host)
 	testrepo.Behind(t, folder, commentedAt, host, testrepo.Read)
 	says(t, hers, "why?")
-	waittest.For(t, 15*time.Second, func() bool { return len(commentsOf(t, hers)) == 1 })
+	testwait.For(t, func() bool { return len(commentsOf(t, hers)) == 1 })
 	thread := threadsOf(t, hers)[0].ID
 
 	// After a restart the computer does not know that the host has refused a key.
@@ -352,7 +351,7 @@ func TestCommentKeys_OnlyAComment(t *testing.T) {
 	hers.start()
 	does := func(method, what string) {
 		t.Helper()
-		waittest.For(t, 15*time.Second, func() bool {
+		testwait.For(t, func() bool {
 			return hers.send(method, "/api/o/local/w/app/comments/"+thread, what).Code == http.StatusOK
 		})
 	}

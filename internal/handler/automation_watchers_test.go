@@ -15,8 +15,6 @@ import (
 	"testing"
 	"time"
 
-	"latere.ai/x/pkg/wait/waittest"
-
 	"github.com/google/uuid"
 
 	"latere.ai/x/wallfacer/internal/runner/runnertest"
@@ -75,7 +73,7 @@ func TestAutoSubmitter_SettleDelayDefersTrigger(t *testing.T) {
 	}
 
 	// Poll until auto-submit transitions the task out of waiting.
-	waittest.For(t, testwait.Limit, func() bool {
+	testwait.For(t, func() bool {
 		got, _ := h.store.GetTask(ctx, task.ID)
 		return got.Status != store.TaskStatusWaiting
 	})

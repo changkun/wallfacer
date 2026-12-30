@@ -14,8 +14,6 @@ import (
 	"testing"
 	"time"
 
-	"latere.ai/x/pkg/wait/waittest"
-
 	"latere.ai/x/wallfacer/internal/coordinator"
 	joining "latere.ai/x/wallfacer/internal/joining/client"
 	"latere.ai/x/wallfacer/internal/pkg/jsonopt"
@@ -23,6 +21,7 @@ import (
 	"latere.ai/x/wallfacer/internal/server"
 	"latere.ai/x/wallfacer/internal/server/servertest"
 	"latere.ai/x/wallfacer/internal/testenv/testrepo"
+	"latere.ai/x/wallfacer/internal/testenv/testwait"
 )
 
 // TestRulesOfTheTeam has an owner write a rule while the computer of a member runs. It holds
@@ -54,7 +53,7 @@ func TestRulesOfTheTeam(t *testing.T) {
 	}
 	soon := func(is func() bool) {
 		t.Helper()
-		waittest.For(t, 15*time.Second, is)
+		testwait.For(t, is)
 	}
 	page := func() (p server.OrganizationRules) {
 		t.Helper()
@@ -138,7 +137,7 @@ func TestRules_AreNotAskedForWhileTheServerIsOff(t *testing.T) {
 	go func() { defer close(ended); k.follow(ctx, ruled) }()
 	ruled.ring()
 	change = server.RulesChange{Number: 1, Rules: rules.Rules{Repositories: change.Rules.Repositories, Land: rules.ByMerger}}
-	waittest.For(t, 10*time.Second, func() bool { return len(ruled) == 0 })
+	testwait.For(t, func() bool { return len(ruled) == 0 })
 	if code := ada.Ask(http.MethodPut, "/rules", change, nil); code != http.StatusNoContent {
 		t.Fatalf("the rules are answered %d", code)
 	}
@@ -152,7 +151,7 @@ func TestRules_AreNotAskedForWhileTheServerIsOff(t *testing.T) {
 		t.Error("nobody hears of the change")
 	}
 	ruled.ring()
-	waittest.For(t, 10*time.Second, func() bool { return len(ruled) == 0 })
+	testwait.For(t, func() bool { return len(ruled) == 0 })
 	stop()
 	<-ended
 	if len(heard) > 0 {

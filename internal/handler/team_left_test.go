@@ -8,9 +8,9 @@ import (
 	"testing"
 
 	"github.com/google/uuid"
-	"latere.ai/x/pkg/wait/waittest"
 
 	"latere.ai/x/wallfacer/internal/store"
+	"latere.ai/x/wallfacer/internal/testenv/testwait"
 )
 
 // leaves says that somebody else has the task now.
@@ -66,7 +66,7 @@ func TestAutomation_RetriesNoTaskOfOthers(t *testing.T) {
 	a.leaves(t, failed[0])
 	wantReply(t, a.do(http.MethodPut, "/api/workspaces/"+a.ws, `{"max_parallel":5}`), http.StatusOK, "")
 	a.automate(t)
-	waittest.For(t, waitLimit, func() bool { return a.status(t, failed[1]) == store.TaskStatusInProgress })
+	testwait.For(t, func() bool { return a.status(t, failed[1]) == store.TaskStatusInProgress })
 	if got := a.status(t, failed[0]); got != store.TaskStatusFailed {
 		t.Errorf("the task of somebody else is %s", got)
 	}

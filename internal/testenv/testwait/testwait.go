@@ -24,6 +24,12 @@ func Closed[T any](t testing.TB, ch <-chan T) {
 	}
 }
 
+// For is [Until] where the line that waits says enough.
+func For(t testing.TB, holds func() bool) {
+	t.Helper()
+	Until(t, holds, "it")
+}
+
 // Until waits until a condition holds.
 func Until(t testing.TB, holds func() bool, what string) {
 	t.Helper()

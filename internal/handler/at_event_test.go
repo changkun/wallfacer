@@ -13,7 +13,6 @@ import (
 	"time"
 
 	"golang.org/x/sync/errgroup"
-	"latere.ai/x/pkg/wait/waittest"
 
 	"latere.ai/x/wallfacer/internal/calendar"
 	"latere.ai/x/wallfacer/internal/handler"
@@ -23,6 +22,7 @@ import (
 	"latere.ai/x/wallfacer/internal/speech"
 	"latere.ai/x/wallfacer/internal/speech/speechtest"
 	"latere.ai/x/wallfacer/internal/store"
+	"latere.ai/x/wallfacer/internal/testenv/testwait"
 )
 
 // planning is an event of a week of a series, 0 for the next one.
@@ -285,7 +285,7 @@ func TestAtEvent_Task(t *testing.T) {
 	if len(tasks) != 1 || tasks[0].Prompt != "Update the numbers." || tasks[0].Title != "" {
 		t.Fatalf("the tasks are %+v", tasks)
 	}
-	waittest.For(t, waitLimit, func() bool { return a.r.started() == 1 })
+	testwait.For(t, func() bool { return a.r.started() == 1 })
 	if run, _ := a.r.run(tasks[0].ID); run.prompt != "Update the numbers." {
 		t.Errorf("the agent is told %q", run.prompt)
 	}

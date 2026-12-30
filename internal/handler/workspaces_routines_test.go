@@ -15,7 +15,6 @@ import (
 	"time"
 
 	"github.com/google/uuid"
-	"latere.ai/x/pkg/wait/waittest"
 
 	"latere.ai/x/wallfacer/internal/auth"
 	"latere.ai/x/wallfacer/internal/harness"
@@ -240,7 +239,7 @@ func TestRoutineRequest_ScheduleFollowsTheSwitch(t *testing.T) {
 		wantReply(t, a.do(http.MethodPost, "/routines", body), http.StatusCreated, "")
 		testwait.Tick(t)
 	}
-	waittest.For(t, waitLimit, func() bool { return a.routines(t)[0].NextRun != nil })
+	testwait.For(t, func() bool { return a.routines(t)[0].NextRun != nil })
 	list := a.routines(t)
 	if len(list) != 2 || list[0].Prompt != "check links" || list[1].Prompt != "tidy up" {
 		t.Fatalf("routines = %+v, want the two that were made", list)
@@ -253,7 +252,7 @@ func TestRoutineRequest_ScheduleFollowsTheSwitch(t *testing.T) {
 	}
 
 	wantReply(t, a.do(http.MethodPatch, "/routines/"+list[0].ID+"/schedule", `{"enabled":false}`), http.StatusOK, `"routine_enabled":false`)
-	waittest.For(t, waitLimit, func() bool { return a.routines(t)[0].NextRun == nil })
+	testwait.For(t, func() bool { return a.routines(t)[0].NextRun == nil })
 }
 
 // A routine runs an interval after its last run, however often the server was
@@ -286,11 +285,11 @@ func TestRoutineRequest_ScheduleSurvivesARestart(t *testing.T) {
 	t.Cleanup(stop)
 	a.h.StartAutomation(ctx)
 
-	waittest.For(t, waitLimit, func() bool { return a.r.started() > 0 && next("not yet") != nil })
+	testwait.For(t, func() bool { return a.r.started() > 0 && next("not yet") != nil })
 	if got, want := *next("not yet"), waiting.Add(time.Hour); got.Sub(want).Abs() > time.Second {
 		t.Errorf("next run at %v, want an hour after the last one, %v", got, want)
 	}
-	waittest.For(t, waitLimit, func() bool {
+	testwait.For(t, func() bool {
 		last, at := a.task(t, overdue).RoutineLastFiredAt, next("overdue")
 		return at != nil && at.Sub(last.Add(time.Hour)).Abs() < time.Second && time.Until(*at) > 50*time.Minute
 	})
@@ -314,10 +313,10 @@ func TestRoutineRequest_RunNow(t *testing.T) {
 	rec := a.do(http.MethodPost, "/routines", `{"prompt":"check links","interval_minutes":30,"tags":["docs"]}`)
 	wantReply(t, rec, http.StatusCreated, "")
 	id := decode[routineReply](t, rec).ID
-	waittest.For(t, waitLimit, func() bool { return a.routines(t)[0].NextRun != nil })
+	testwait.For(t, func() bool { return a.routines(t)[0].NextRun != nil })
 
 	wantReply(t, a.do(http.MethodPost, "/routines/"+id+"/trigger", ""), http.StatusAccepted, `"queued":true`)
-	waittest.For(t, waitLimit, func() bool { return a.r.started() == 1 })
+	testwait.For(t, func() bool { return a.r.started() == 1 })
 	stop()
 	a.settle(t)
 	tasks := a.s.ListTasksByStatus(t.Context(), store.TaskStatusInProgress)
@@ -350,7 +349,7 @@ func TestRoutineRequest_SettingsReachTheTasks(t *testing.T) {
 	}
 
 	wantReply(t, a.do(http.MethodPost, "/routines/"+id+"/trigger", ""), http.StatusAccepted, "")
-	waittest.For(t, waitLimit, func() bool { return a.r.started() == 1 })
+	testwait.For(t, func() bool { return a.r.started() == 1 })
 	a.settle(t)
 	tasks := a.s.ListTasksByStatus(t.Context(), store.TaskStatusInProgress)
 	got := tasks[0]

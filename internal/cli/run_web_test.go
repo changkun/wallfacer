@@ -19,12 +19,12 @@ import (
 
 	"golang.org/x/oauth2"
 	"latere.ai/x/pkg/httpjson"
-	"latere.ai/x/pkg/wait/waittest"
 
 	"latere.ai/x/wallfacer/internal/edge/edgetest"
 	"latere.ai/x/wallfacer/internal/pkg/jsonopt"
 	"latere.ai/x/wallfacer/internal/signin/signintest"
 	"latere.ai/x/wallfacer/internal/testenv/testrepo"
+	"latere.ai/x/wallfacer/internal/testenv/testwait"
 	"latere.ai/x/wallfacer/internal/workspace"
 	"latere.ai/x/wallfacer/internal/workspace/workspacetest"
 )
@@ -74,7 +74,7 @@ func startWebOf(t *testing.T, ids *identityService, company *signintest.Service,
 		t.Setenv(name, value)
 	}
 	web := startCommandAt(t, addr, func() { RunWeb([]string{"-addr", addr}, edgetest.Console()) })
-	waittest.For(t, 20*time.Second, func() bool {
+	testwait.For(t, func() bool {
 		resp, err := http.Get(web.URL + "/readyz")
 		if err != nil {
 			return false
@@ -306,7 +306,7 @@ func (s *liveServer) withCookies(t *testing.T, path string, cookies []*http.Cook
 // says nothing without one.
 func (s *liveServer) waitForServer(t *testing.T, want string) {
 	t.Helper()
-	waittest.For(t, 20*time.Second, func() bool {
+	testwait.For(t, func() bool {
 		var got struct {
 			Organizations []struct{ State string }
 			Comments      string
@@ -406,13 +406,13 @@ func TestCommand_SpecCommentOverAServerOfTheirOwn(t *testing.T) {
 	s.waitForServer(t, "connected")
 
 	// The server has the one that it accepted.
-	waittest.For(t, 10*time.Second, func() bool {
+	testwait.For(t, func() bool {
 		threads := s.comments(t, in)
 		return len(threads) == 1 && len(threads[0].Said) == 1
 	})
 	auth(dir, "logout", "--server")
 	s.waitForServer(t, "")
-	waittest.For(t, 10*time.Second, func() bool { return len(s.comments(t, in)) == 0 })
+	testwait.For(t, func() bool { return len(s.comments(t, in)) == 0 })
 }
 
 // TestCommand_SpecCommentRoundTrip posts a comment on one board and reads it
@@ -497,7 +497,7 @@ func (s *liveServer) comment(t *testing.T, in, spec string, folders ...string) (
 	if err != nil {
 		t.Fatal(err)
 	}
-	waittest.For(t, 20*time.Second, func() bool {
+	testwait.For(t, func() bool {
 		resp, body := s.do(t, http.MethodPost, in+"/comments", string(comment))
 		if resp.StatusCode == http.StatusServiceUnavailable {
 			return false

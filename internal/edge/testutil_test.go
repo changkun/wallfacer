@@ -13,16 +13,15 @@ import (
 	"runtime"
 	"strings"
 	"testing"
-	"time"
 
 	"latere.ai/x/pkg/metrics"
-	"latere.ai/x/pkg/wait/waittest"
 
 	"latere.ai/x/wallfacer/internal/calendar"
 	"latere.ai/x/wallfacer/internal/edge/edgetest"
 	"latere.ai/x/wallfacer/internal/handler"
 	"latere.ai/x/wallfacer/internal/runner"
 	"latere.ai/x/wallfacer/internal/store/storetest"
+	"latere.ai/x/wallfacer/internal/testenv/testwait"
 	"latere.ai/x/wallfacer/internal/workspace"
 	"latere.ai/x/wallfacer/internal/workspace/workspacetest"
 )
@@ -61,7 +60,7 @@ func newHandler(t *testing.T, m *workspace.Manager, r runner.Interface, configDi
 	h := handler.NewHandler(m, r, configDir, metrics.NewRegistry())
 	t.Cleanup(func() { // before the files of the test are removed
 		h.Close()
-		waittest.For(t, 10*time.Second, func() bool { return len(h.PendingBackground()) == 0 })
+		testwait.For(t, func() bool { return len(h.PendingBackground()) == 0 })
 	})
 	return h
 }

@@ -8,10 +8,9 @@ import (
 	"testing"
 	"time"
 
-	"latere.ai/x/pkg/wait/waittest"
-
 	"latere.ai/x/wallfacer/internal/calendar"
 	"latere.ai/x/wallfacer/internal/store"
+	"latere.ai/x/wallfacer/internal/testenv/testwait"
 	"latere.ai/x/wallfacer/internal/workspace"
 )
 
@@ -49,7 +48,7 @@ func TestWorkflowOfAWorkspace(t *testing.T) {
 		"by a person": "agent/mine", "with one agent": "agent/impl", "one of a batch": "agent/mine",
 		"by the schedule": "agent/mine", "by a routine": "agent/mine", "later": "",
 	}
-	waittest.For(t, waitLimit, func() bool { return len(a.s.ListTasks(t.Context(), true)) == len(want)+1 })
+	testwait.For(t, func() bool { return len(a.s.ListTasks(t.Context(), true)) == len(want)+1 })
 	for _, task := range a.s.ListTasks(t.Context(), true) {
 		if task.IsRoutine() {
 			if task.FlowID != "" {

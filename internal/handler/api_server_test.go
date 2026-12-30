@@ -25,7 +25,6 @@ import (
 	"github.com/google/uuid"
 
 	"latere.ai/x/pkg/metrics"
-	"latere.ai/x/pkg/wait/waittest"
 
 	"latere.ai/x/wallfacer/internal/agents"
 	"latere.ai/x/wallfacer/internal/auth"
@@ -446,7 +445,7 @@ func (a *api) start(t *testing.T, workspaces *workspace.Manager) {
 	t.Cleanup(func() { // before the test's files are removed
 		a.r.Previews().Close()
 		a.h.Close()
-		waittest.For(t, waitLimit, func() bool { return len(a.h.PendingBackground()) == 0 })
+		testwait.For(t, func() bool { return len(a.h.PendingBackground()) == 0 })
 	})
 	folder := t.TempDir()
 	a.mux = edge.New(a.h, calendar.NewBook(folder, calendar.NewAccounts(folder, nil, nil))).Routes(metrics.NewRegistry(), edge.IndexViewData{}, fstest.MapFS{}, nil)
@@ -457,7 +456,7 @@ func (a *api) start(t *testing.T, workspaces *workspace.Manager) {
 func (a *api) settle(t *testing.T) {
 	t.Helper()
 	works := func(name string) bool { return !strings.HasPrefix(name, "recording") } // two are "recording×2"
-	waittest.For(t, waitLimit, func() bool { return !slices.ContainsFunc(a.h.PendingBackground(), works) })
+	testwait.For(t, func() bool { return !slices.ContainsFunc(a.h.PendingBackground(), works) })
 }
 
 // address returns the full path of a request. One that does not start with /api/

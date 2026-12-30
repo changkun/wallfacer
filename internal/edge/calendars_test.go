@@ -19,14 +19,13 @@ import (
 	"testing"
 	"time"
 
-	"latere.ai/x/pkg/wait/waittest"
-
 	"latere.ai/x/wallfacer/internal/calendar"
 	"latere.ai/x/wallfacer/internal/calendar/google/googletest"
 	"latere.ai/x/wallfacer/internal/calendar/mac"
 	"latere.ai/x/wallfacer/internal/envconfig"
 	"latere.ai/x/wallfacer/internal/pkg/jsonopt"
 	"latere.ai/x/wallfacer/internal/schedule"
+	"latere.ai/x/wallfacer/internal/testenv/testwait"
 )
 
 const calendarFile = "BEGIN:VCALENDAR\nX-WR-CALNAME:Work\nBEGIN:VEVENT\nUID:1\nDTSTART:20261225T090000Z\nSUMMARY:Standup\nEND:VEVENT\nEND:VCALENDAR\n"
@@ -199,7 +198,7 @@ func TestCalendars_Google(t *testing.T) {
 		t.Fatalf("got %+v", s.Connecting)
 	}
 	c.google.Browse(t, s.Connecting.Page)
-	waittest.For(t, 10*time.Second, func() bool {
+	testwait.For(t, func() bool {
 		s = c.settings(t, http.MethodGet, "", nil)
 		return s.Connecting == nil
 	})
@@ -227,7 +226,7 @@ func TestCalendars_GoogleSaysNo(t *testing.T) {
 	c.settings(t, http.MethodPut, "/google/app", c.google.App)
 	s := c.settings(t, http.MethodPost, "/google", nil)
 	c.google.Browse(t, s.Connecting.Page)
-	waittest.For(t, 10*time.Second, func() bool {
+	testwait.For(t, func() bool {
 		s = c.settings(t, http.MethodGet, "", nil)
 		return s.Connecting != nil && s.Connecting.Problem == calendar.Denied
 	})
@@ -266,7 +265,7 @@ func TestCalendars_OfAMac(t *testing.T) {
 		t.Fatalf("got %+v while macOS asks", s.Connecting)
 	}
 	close(allowed)
-	waittest.For(t, 10*time.Second, func() bool {
+	testwait.For(t, func() bool {
 		s = c.settings(t, http.MethodGet, "", nil)
 		return s.Connecting == nil
 	})
@@ -386,7 +385,7 @@ func TestStart_ReadsTheCalendars(t *testing.T) {
 		t.Fatal(err)
 	}
 	s.start()
-	waittest.For(t, 10*time.Second, func() bool {
+	testwait.For(t, func() bool {
 		return strings.Contains(s.ask(http.MethodGet, "/api/calendars").Body.String(), `"name":"Work"`)
 	})
 }
@@ -411,7 +410,7 @@ func TestCalendars_AnAccountThatComesMeanwhile(t *testing.T) {
 	page := c.settings(t, http.MethodPost, "/google", nil).Connecting.Page
 	asked := connectedCalendars{accounts: c.accounts, app: slowly{meanwhile: func() {
 		c.google.Browse(t, page)
-		waittest.For(t, 10*time.Second, func() bool { return c.accounts.Connecting() == nil })
+		testwait.For(t, func() bool { return c.accounts.Connecting() == nil })
 	}}}
 	w := httptest.NewRecorder()
 	asked.GetCalendars(w, httptest.NewRequestWithContext(t.Context(), http.MethodGet, "/api/calendars", nil))

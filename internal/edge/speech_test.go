@@ -14,13 +14,12 @@ import (
 	"testing"
 	"time"
 
-	"latere.ai/x/pkg/wait/waittest"
-
 	"latere.ai/x/wallfacer/internal/envconfig"
 	"latere.ai/x/wallfacer/internal/notes"
 	"latere.ai/x/wallfacer/internal/pkg/jsonopt"
 	"latere.ai/x/wallfacer/internal/speech"
 	"latere.ai/x/wallfacer/internal/speech/speechtest"
+	"latere.ai/x/wallfacer/internal/testenv/testwait"
 )
 
 // A speechConsole is a console that shows who writes down what is said.
@@ -194,7 +193,7 @@ func TestStart_Speech(t *testing.T) {
 		req.Header.Set("Authorization", "Bearer "+ReadServerAPIKey(dir))
 		wantResponse(t, serve(sc, req), http.StatusOK, want)
 	}
-	waittest.For(t, 10*time.Second, func() bool {
+	testwait.For(t, func() bool {
 		_, err := os.Stat(over)
 		return os.IsNotExist(err)
 	})

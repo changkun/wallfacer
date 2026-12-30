@@ -10,8 +10,6 @@ import (
 	"testing"
 	"time"
 
-	"latere.ai/x/pkg/wait/waittest"
-
 	"latere.ai/x/wallfacer/internal/store"
 	"latere.ai/x/wallfacer/internal/testenv/testwait"
 )
@@ -29,7 +27,7 @@ func TestShutdown_NoBoardOutlivesTheServer(t *testing.T) {
 	}
 	// Its automation starts in the background. The number is not compared with
 	// before: what earlier tests left may have ended meanwhile.
-	waittest.For(t, testwait.Limit, func() bool { return boardGoroutines() > 0 })
+	testwait.For(t, func() bool { return boardGoroutines() > 0 })
 	s.sc.Shutdown()
 
 	// A goroutine is listed until it has returned, a moment after it is done.

@@ -13,8 +13,6 @@ import (
 	"testing"
 	"time"
 
-	"latere.ai/x/pkg/wait/waittest"
-
 	"latere.ai/x/wallfacer/internal/agentsession"
 	"latere.ai/x/wallfacer/internal/pkg/jsonopt"
 	"latere.ai/x/wallfacer/internal/store"
@@ -252,7 +250,7 @@ func TestStreamAgentMessages_LiveData(t *testing.T) {
 
 	client := newDroppedClient("the client stays")
 	done, _ := startStream(t, h.StreamAgentMessages, client, "/api/agent/messages/stream")
-	waittest.For(t, testwait.Limit, func() bool { return strings.Contains(client.text(), `{"result":"hello"}`) })
+	testwait.For(t, func() bool { return strings.Contains(client.text(), `{"result":"hello"}`) })
 	turn.End()
 	waitClosed(t, done)
 

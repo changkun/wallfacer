@@ -11,10 +11,9 @@ import (
 	"testing"
 	"time"
 
-	"latere.ai/x/pkg/wait/waittest"
-
 	"latere.ai/x/wallfacer/internal/calendar"
 	"latere.ai/x/wallfacer/internal/calendar/google/googletest"
+	"latere.ai/x/wallfacer/internal/testenv/testwait"
 )
 
 // allowed connects the Google account of a person, who then allows changes in it, and
@@ -26,7 +25,7 @@ func (c *calendarConsole) allowed(t *testing.T) calendar.Calendar {
 	answered := func() {
 		t.Helper()
 		c.google.Browse(t, s.Connecting.Page)
-		waittest.For(t, 10*time.Second, func() bool {
+		testwait.For(t, func() bool {
 			s = c.settings(t, http.MethodGet, "", nil)
 			return s.Connecting == nil
 		})
@@ -199,7 +198,7 @@ func TestEvents_OfAMac(t *testing.T) {
 		return []byte(`{"state":"full"}`), nil
 	})
 	s := c.settings(t, http.MethodPost, "/mac", nil)
-	waittest.For(t, 10*time.Second, func() bool {
+	testwait.For(t, func() bool {
 		s = c.settings(t, http.MethodGet, "", nil)
 		return s.Connecting == nil
 	})

@@ -17,8 +17,6 @@ import (
 	"testing"
 	"time"
 
-	"latere.ai/x/pkg/wait/waittest"
-
 	"latere.ai/x/wallfacer/internal/auth"
 	"latere.ai/x/wallfacer/internal/comments"
 	"latere.ai/x/wallfacer/internal/coordinator"
@@ -116,14 +114,14 @@ func (s *commentServer) connects(id string) func(*Handler) {
 
 func (s *commentServer) wait(until func() bool) {
 	s.Helper()
-	waittest.For(s.T, testwait.Limit, until)
+	testwait.For(s.T, until)
 }
 
 // becomes waits until a comment of a computer is as it is meant to be, and returns it.
 func (c *waitingChats) becomes(id string, as func(commentThread) bool) commentThread {
 	c.t.Helper()
 	var got commentThread
-	waittest.For(c.t, testwait.Limit, func() bool {
+	testwait.For(c.t, func() bool {
 		threads := c.threads(c.h.ListComments, http.MethodGet, nil)
 		i := slices.IndexFunc(threads, func(t commentThread) bool { return t.ID == id })
 		if i < 0 {
@@ -188,7 +186,7 @@ func TestTeamComments_AnAgentAnswers(t *testing.T) {
 	for _, c := range []*waitingChats{kim, ada} {
 		c.becomes(made.ID, func(t commentThread) bool { return t.State == comments.Answered && len(t.Said) == 4 })
 	}
-	waittest.For(t, testwait.Limit, func() bool {
+	testwait.For(t, func() bool {
 		kept, err := kim.store.Comments().Threads()
 		return err == nil && !slices.ContainsFunc(kept, func(t comments.Thread) bool { return len(t.Said) > 0 }) // all is at the server
 	})
@@ -427,7 +425,7 @@ func TestTeamComments_TooLong(t *testing.T) {
 			t.Errorf("there are %d comments, the last of %d letters that ends with %q", len(got.Said), len(text), text[max(0, len(text)-60):])
 		}
 	}
-	waittest.For(t, testwait.Limit, func() bool {
+	testwait.For(t, func() bool {
 		kept, err := kim.store.Comments().Threads()
 		return err == nil && !slices.ContainsFunc(kept, func(t comments.Thread) bool { return len(t.Said) > 0 }) // all is at the server
 	})
@@ -507,7 +505,7 @@ func TestTeamComments_AnAnswerThatTheServerHasCut(t *testing.T) {
 	if len(answer.Body) >= len(long) || got.State != comments.Answered {
 		t.Errorf("an answer of %d letters has %d, and the thread is %s", len(long), len(answer.Body), got.State)
 	}
-	waittest.For(t, testwait.Limit, func() bool {
+	testwait.For(t, func() bool {
 		kept, err := kim.store.Comments().Threads()
 		return err == nil && !slices.ContainsFunc(kept, func(t comments.Thread) bool { return len(t.Said) > 0 }) // nothing waits here
 	})

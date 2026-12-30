@@ -8,8 +8,6 @@ import (
 	"net/http"
 	"testing"
 
-	"latere.ai/x/pkg/wait/waittest"
-
 	"latere.ai/x/wallfacer/internal/shipping/shipchoice"
 	"latere.ai/x/wallfacer/internal/testenv/testwait"
 )
@@ -33,7 +31,7 @@ func TestSpecRoutes_ChangesArePushed(t *testing.T) {
 			landsBy(t, f.h, land)
 			has := func(what string, commits int) {
 				t.Helper()
-				waittest.For(t, testwait.Limit, func() bool { return len(f.h.PendingBackground()) == 0 })
+				testwait.For(t, func() bool { return len(f.h.PendingBackground()) == 0 })
 				if !pushed {
 					commits = 2 // as at the start
 				}

@@ -10,12 +10,10 @@ import (
 	"slices"
 	"strings"
 	"testing"
-	"time"
-
-	"latere.ai/x/pkg/wait/waittest"
 
 	"latere.ai/x/wallfacer/internal/signin/signintest"
 	"latere.ai/x/wallfacer/internal/store/postgres/postgrestest"
+	"latere.ai/x/wallfacer/internal/testenv/testwait"
 )
 
 // Who runs a server saves it while it runs, and gets it back in another database. Whoever
@@ -37,7 +35,7 @@ func TestCommand_WebBackupAndRestore(t *testing.T) {
 		if code, out := runCommand(t, dir, nil, "web", "restore", "saved.zip"); code != 1 || !strings.Contains(out, "Make a new database") || !strings.Contains(out, "Nothing was changed.") {
 			t.Errorf("restore over the server: %d %s", code, out)
 		}
-		waittest.For(t, 20*time.Second, func() bool {
+		testwait.For(t, func() bool {
 			made, err := filepath.Glob(filepath.Join(daily, "wallfacer-server-daily-*.zip"))
 			return err == nil && len(made) == 1
 		})

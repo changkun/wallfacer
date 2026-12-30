@@ -8,15 +8,13 @@ import (
 	"net/http"
 	"strings"
 	"testing"
-	"time"
-
-	"latere.ai/x/pkg/wait/waittest"
 
 	"go.opentelemetry.io/otel/trace"
 
 	"latere.ai/x/wallfacer/internal/auth"
 	"latere.ai/x/wallfacer/internal/coordinator"
 	"latere.ai/x/wallfacer/internal/oteltest"
+	"latere.ai/x/wallfacer/internal/testenv/testwait"
 )
 
 // TestDialPropagatesTraceContext exercises the coordination WebSocket dial
@@ -44,7 +42,7 @@ func TestDialPropagatesTraceContext(t *testing.T) {
 	ctx, cancel := context.WithCancel(context.Background())
 	done := make(chan bool, 1)
 	go func() { done <- c.connectOnce(ctx, access) }()
-	waittest.For(t, 3*time.Second, func() bool { return connected(reg) > 0 })
+	testwait.For(t, func() bool { return connected(reg) > 0 })
 	cancel()
 	if !<-done {
 		t.Fatal("connectOnce reported no connection")

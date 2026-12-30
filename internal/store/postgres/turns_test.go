@@ -14,9 +14,9 @@ import (
 	"time"
 
 	"github.com/jackc/pgx/v5"
-	"latere.ai/x/pkg/wait/waittest"
 
 	"latere.ai/x/wallfacer/internal/store/postgres/postgrestest"
+	"latere.ai/x/wallfacer/internal/testenv/testwait"
 )
 
 // A group is the processes at one database, and in which order they had the turn.
@@ -80,13 +80,13 @@ func (g *group) serves(order []string, others ...*process) {
 		defer g.mu.Unlock()
 		return slices.Clone(g.took), len(g.serving) == 1 && g.serving[last]
 	}
-	waittest.For(g.t, 20*time.Second, func() bool {
+	testwait.For(g.t, func() bool {
 		took, alone := state()
 		return len(took) >= len(order) && alone
 	})
 	for _, p := range others {
 		before := p.waited.Load()
-		waittest.For(g.t, 20*time.Second, func() bool { return p.waited.Load() >= before+3 })
+		testwait.For(g.t, func() bool { return p.waited.Load() >= before+3 })
 		if why, ok := p.refused.Load().(error); !ok || !errors.Is(why, ErrAnother) {
 			g.t.Errorf("%s stands by because of %v", p.name, why)
 		}
@@ -126,7 +126,7 @@ func TestTurns_SeveralStartAtOnce(t *testing.T) {
 			before[i] = p.waited.Load()
 		}
 		var waiting []*process
-		waittest.For(t, 20*time.Second, func() bool {
+		testwait.For(t, func() bool {
 			waiting = nil
 			for i, p := range all {
 				if p.waited.Load() >= before[i]+3 {
@@ -171,7 +171,7 @@ func TestTurns_ALostConnection(t *testing.T) {
 		t.Fatalf("the connection of b was not ended: %v", err)
 	}
 	next := ""
-	waittest.For(t, 20*time.Second, func() bool {
+	testwait.For(t, func() bool {
 		g.mu.Lock()
 		defer g.mu.Unlock()
 		if len(g.took) > 2 {

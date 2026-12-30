@@ -12,11 +12,10 @@ import (
 	"testing"
 	"time"
 
-	"latere.ai/x/pkg/wait/waittest"
-
 	"github.com/coder/websocket"
 
 	"latere.ai/x/wallfacer/internal/auth"
+	"latere.ai/x/wallfacer/internal/testenv/testwait"
 
 	"latere.ai/x/wallfacer/internal/pkg/jsonopt"
 )
@@ -86,7 +85,7 @@ func TestAcceptDerivesPrincipalFromContextNotManifest(t *testing.T) {
 		"workspaces":  servesTestRemote,
 	})
 
-	waittest.For(t, 2*time.Second, func() bool { return serving(reg) == 1 })
+	testwait.For(t, func() bool { return serving(reg) == 1 })
 	if got := reg.InstancesForRemote(testRemote)[0].Principal; got != (Principal{Sub: "u_real", OrgID: "org_real"}) {
 		t.Errorf("principal = %+v, want the one of the token", got)
 	}
@@ -98,13 +97,13 @@ func TestAcceptManifestUpdate(t *testing.T) {
 	defer closeConn(conn)
 
 	writeFrame(t, conn, NewManifest("inst_a", "v1", servesTestRemote, []string{"comments"}))
-	waittest.For(t, 2*time.Second, func() bool { return serving(reg) == 1 })
+	testwait.For(t, func() bool { return serving(reg) == 1 })
 
 	// Workspace-set change: re-send the manifest with a new remote.
 	writeFrame(t, conn, NewManifest("inst_a", "v1",
 		[]WorkspaceRef{{Remote: "github.com/o/r2", Readable: true}}, []string{"presence"}))
 
-	waittest.For(t, 2*time.Second, func() bool { return len(reg.InstancesForRemote("github.com/o/r2")) == 1 })
+	testwait.For(t, func() bool { return len(reg.InstancesForRemote("github.com/o/r2")) == 1 })
 	if n := serving(reg); n != 0 {
 		t.Fatalf("%d instances still serve the repository that was closed", n)
 	}
@@ -114,10 +113,10 @@ func TestAcceptLeaveOnClose(t *testing.T) {
 	url, reg := acceptHarness(t, Principal{Sub: "u_1", OrgID: "org_1"})
 	conn := dial(t, url)
 	writeFrame(t, conn, NewManifest("inst_a", "v1", servesTestRemote, nil))
-	waittest.For(t, 2*time.Second, func() bool { return serving(reg) == 1 })
+	testwait.For(t, func() bool { return serving(reg) == 1 })
 
 	closeConn(conn)
-	waittest.For(t, 2*time.Second, func() bool { return serving(reg) == 0 })
+	testwait.For(t, func() bool { return serving(reg) == 0 })
 }
 
 func TestAcceptRejectsNonManifestFirstFrame(t *testing.T) {
@@ -143,11 +142,11 @@ func TestAcceptIgnoresUnknownFrameType(t *testing.T) {
 	defer closeConn(conn)
 
 	writeFrame(t, conn, NewManifest("inst_a", "v1", servesTestRemote, nil))
-	waittest.For(t, 2*time.Second, func() bool { return serving(reg) == 1 })
+	testwait.For(t, func() bool { return serving(reg) == 1 })
 
 	// An unknown frame type must not drop the connection: the frame after it is
 	// still read.
 	writeFrame(t, conn, map[string]any{"type": "totally-unknown-future-type"})
 	writeFrame(t, conn, NewManifest("inst_a", "v1", []WorkspaceRef{{Remote: "github.com/o/r2", Readable: true}}, nil))
-	waittest.For(t, 2*time.Second, func() bool { return len(reg.InstancesForRemote("github.com/o/r2")) == 1 })
+	testwait.For(t, func() bool { return len(reg.InstancesForRemote("github.com/o/r2")) == 1 })
 }

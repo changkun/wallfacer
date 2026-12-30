@@ -8,8 +8,6 @@ import (
 	"strings"
 	"testing"
 
-	"latere.ai/x/pkg/wait/waittest"
-
 	"latere.ai/x/wallfacer/internal/agentsession"
 	"latere.ai/x/wallfacer/internal/harness"
 	"latere.ai/x/wallfacer/internal/runner"
@@ -95,7 +93,7 @@ func TestChatStep_Dispatch(t *testing.T) {
 	if head := gitRun(t, ws, "show", "HEAD:"+stepSpec); !strings.Contains(head, "dispatched_task_id: "+id) {
 		t.Errorf("the committed spec does not name its task:\n%s", head)
 	}
-	waittest.For(t, testwait.Limit, func() bool {
+	testwait.For(t, func() bool {
 		return gitRun(t, origin, "rev-list", "--count", "--all") == gitRun(t, ws, "rev-list", "--count", "HEAD")
 	})
 }

@@ -29,7 +29,6 @@ import (
 	"time"
 
 	"latere.ai/x/pkg/cmdexec"
-	"latere.ai/x/pkg/wait/waittest"
 
 	"latere.ai/x/wallfacer/internal/edge/edgetest"
 	"latere.ai/x/wallfacer/internal/github"
@@ -121,7 +120,7 @@ func startCommandAt(t *testing.T, addr string, run func()) *liveServer {
 		}
 	})
 	s := &liveServer{URL: "http://" + addr}
-	waittest.For(t, 20*time.Second, func() bool {
+	testwait.For(t, func() bool {
 		conn, err := net.DialTimeout("tcp", addr, time.Second)
 		if err != nil {
 			return false
@@ -259,7 +258,7 @@ func TestCommand_RunOpensTheBoard(t *testing.T) {
 	})
 
 	var got []byte
-	waittest.For(t, 20*time.Second, func() bool {
+	testwait.For(t, func() bool {
 		var err error
 		got, err = os.ReadFile(opened)
 		return err == nil
@@ -317,7 +316,7 @@ func TestCommand_RunKeepsEarlierState(t *testing.T) {
 
 	s := startRun(t, dir, edgetest.Docs())
 	var metrics string
-	waittest.For(t, 20*time.Second, func() bool { // the server answers while it still opens its workspaces
+	testwait.For(t, func() bool { // the server answers while it still opens its workspaces
 		_, metrics = s.do(t, http.MethodGet, "/metrics", "")
 		return strings.Contains(metrics, "wallfacer_tasks_total{")
 	})
@@ -620,7 +619,7 @@ func TestCommand_RunGitHubConnection(t *testing.T) {
 			t.Fatalf("connect: %d %s", resp.StatusCode, body)
 		}
 		gh.Allow("octo")
-		waittest.For(t, 20*time.Second, func() bool {
+		testwait.For(t, func() bool {
 			s.getJSON(t, "/api/github", &status)
 			return status.Login == "octo"
 		})

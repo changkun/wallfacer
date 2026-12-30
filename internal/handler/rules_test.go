@@ -14,7 +14,6 @@ import (
 	"time"
 
 	"github.com/google/uuid"
-	"latere.ai/x/pkg/wait/waittest"
 
 	"latere.ai/x/wallfacer/internal/account"
 	"latere.ai/x/wallfacer/internal/coordinator"
@@ -26,6 +25,7 @@ import (
 	"latere.ai/x/wallfacer/internal/shipping/shipchoice"
 	"latere.ai/x/wallfacer/internal/store"
 	"latere.ai/x/wallfacer/internal/testenv/testrepo"
+	"latere.ai/x/wallfacer/internal/testenv/testwait"
 	"latere.ai/x/wallfacer/internal/workspace"
 )
 
@@ -156,12 +156,12 @@ func TestRules_WhatStartsWithoutASwitch(t *testing.T) {
 	}
 	ruled, free := seed(a.s), seed(opened.Store)
 	a.automate(t)
-	waittest.For(t, waitLimit, func() bool { return len(started(opened.Store, free)) == 4 })
+	testwait.For(t, func() bool { return len(started(opened.Store, free)) == 4 })
 	if got := started(a.s, ruled); len(got) > 0 {
 		t.Errorf("%q started without a person", got)
 	}
 	a.says(t, rules.Rules{Alone: rules.AloneStart})
-	waittest.For(t, waitLimit, func() bool { return len(started(a.s, ruled)) == 4 })
+	testwait.For(t, func() bool { return len(started(a.s, ruled)) == 4 })
 }
 
 // TestRules_ARoutineGoesOn when the rule against it is gone, although no task has changed.

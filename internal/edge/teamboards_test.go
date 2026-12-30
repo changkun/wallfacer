@@ -6,9 +6,6 @@ package edge
 import (
 	"net/http"
 	"testing"
-	"time"
-
-	"latere.ai/x/pkg/wait/waittest"
 
 	"latere.ai/x/wallfacer/internal/boardkey"
 	"latere.ai/x/wallfacer/internal/coordinator"
@@ -16,6 +13,7 @@ import (
 	"latere.ai/x/wallfacer/internal/server/servertest"
 	"latere.ai/x/wallfacer/internal/teamboard"
 	"latere.ai/x/wallfacer/internal/testenv/testrepo"
+	"latere.ai/x/wallfacer/internal/testenv/testwait"
 )
 
 // inTeam starts a wallfacer that a member of a team has joined it with, whose one
@@ -47,7 +45,7 @@ func TestKeysOfABoard(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	waittest.For(t, 10*time.Second, func() bool {
+	testwait.For(t, func() bool {
 		return bob.Ask(http.MethodGet, "/boards/"+id, nil, nil) == http.StatusOK
 	})
 

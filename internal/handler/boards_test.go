@@ -13,7 +13,6 @@ import (
 	"time"
 
 	"github.com/google/uuid"
-	"latere.ai/x/pkg/wait/waittest"
 
 	"latere.ai/x/wallfacer/internal/auth"
 	"latere.ai/x/wallfacer/internal/constants"
@@ -139,9 +138,9 @@ func TestBoards_AutomationRunsWhereNobodyLooks(t *testing.T) {
 
 	a = a.restart(t)
 	a.automate(t)
-	waittest.For(t, waitLimit, func() bool { _, started := a.r.run(wanted); return started })
+	testwait.For(t, func() bool { _, started := a.r.run(wanted); return started })
 	byHand = a.in(workspaceReply{ID: byHand.ws})
-	waittest.For(t, waitLimit, func() bool { return byHand.routines(t)[0].NextRun != nil })
+	testwait.For(t, func() bool { return byHand.routines(t)[0].NextRun != nil })
 	if _, started := a.r.run(unwanted); started {
 		t.Error("a task was started in a workspace whose switches are off")
 	}
@@ -162,7 +161,7 @@ func TestBoards_RoutineRunsWhereNobodyLooks(t *testing.T) {
 	must(t, a.s.UpdateRoutineLastFiredAt(t.Context(), routine.ID, &last))
 	a = a.restart(t)
 	a.automate(t)
-	waittest.For(t, waitLimit, func() bool { return a.r.started() == 1 })
+	testwait.For(t, func() bool { return a.r.started() == 1 })
 }
 
 // The limit of the server holds for all workspaces together. When a task ends in

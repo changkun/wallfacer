@@ -17,8 +17,6 @@ import (
 
 	"github.com/google/uuid"
 
-	"latere.ai/x/pkg/wait/waittest"
-
 	"latere.ai/x/wallfacer/internal/atwork"
 	"latere.ai/x/wallfacer/internal/prompts"
 	"latere.ai/x/wallfacer/internal/runner"
@@ -220,7 +218,7 @@ func TestAgentTurn_CostsOfItsHelpers(t *testing.T) {
 		return "specs: add the login", nil
 	}
 	f.sendAccepted(t, map[string]any{"message": "write a spec for the login"})
-	waittest.For(t, testwait.Limit, func() bool { return len(f.h.PendingBackground()) == 0 })
+	testwait.For(t, func() bool { return len(f.h.PendingBackground()) == 0 })
 	if n := answers(); n != 0 {
 		t.Errorf("after the answer, %d are known to answer in the chat", n)
 	}

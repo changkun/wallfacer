@@ -18,8 +18,6 @@ import (
 	"testing"
 	"time"
 
-	"latere.ai/x/pkg/wait/waittest"
-
 	"latere.ai/x/wallfacer/internal/pkg/pty"
 	"latere.ai/x/wallfacer/internal/testenv/testwait"
 )
@@ -148,7 +146,7 @@ func (s *screen) shows(t *testing.T, want string) {
 			s.mu.Unlock()
 		}
 	}()
-	waittest.For(t, testwait.Limit, func() bool {
+	testwait.For(t, func() bool {
 		s.mu.Lock()
 		defer s.mu.Unlock()
 		return strings.Contains(s.text.String(), want)

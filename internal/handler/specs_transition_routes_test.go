@@ -14,7 +14,6 @@ import (
 	"time"
 
 	"github.com/google/uuid"
-	"latere.ai/x/pkg/wait/waittest"
 
 	"latere.ai/x/wallfacer/internal/constants"
 	"latere.ai/x/wallfacer/internal/spec"
@@ -492,7 +491,7 @@ func setKeepalive(t *testing.T, d time.Duration) {
 // waitClosed fails the test when a streaming handler does not return in time.
 func waitClosed(t *testing.T, done <-chan struct{}) {
 	t.Helper()
-	waittest.For(t, testwait.Limit, func() bool {
+	testwait.For(t, func() bool {
 		select {
 		case <-done:
 			return true

@@ -15,8 +15,6 @@ import (
 	"testing/synctest"
 	"time"
 
-	"latere.ai/x/pkg/wait/waittest"
-
 	"latere.ai/x/wallfacer/internal/github"
 	"latere.ai/x/wallfacer/internal/shipping"
 	"latere.ai/x/wallfacer/internal/testenv/testrepo"
@@ -226,7 +224,7 @@ func TestACommitIsFetchedAlthoughThePageWasClosed(t *testing.T) {
 	defer end()
 	var page sync.WaitGroup
 	page.Go(func() { _, _ = states.Read(closing, repo, &shipping.Remote{Repo: main.Repo}, nil, time.Hour) }) // looked at below
-	waittest.For(t, testwait.Limit, func() bool { _, err := os.Stat(begun); return err == nil })
+	testwait.For(t, func() bool { _, err := os.Stat(begun); return err == nil })
 	end()
 	page.Wait()
 	answerWith(t, repo, "git-upload-pack")

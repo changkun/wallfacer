@@ -13,7 +13,7 @@ import (
 	"syscall"
 	"testing"
 
-	"latere.ai/x/pkg/wait/waittest"
+	"latere.ai/x/wallfacer/internal/testenv/testwait"
 )
 
 // A shell that has nothing to say ends when its window is closed.
@@ -35,5 +35,5 @@ func TestTerminalSession_EndsWithItsWindow(t *testing.T) {
 	c.run(t, "PS1=; echo $((40+2))quiet; exec sleep 1000")
 	c.output(t, "42quiet")
 	must(t, c.conn.CloseNow())
-	waittest.For(t, waitLimit, func() bool { return errors.Is(syscall.Kill(pid, 0), syscall.ESRCH) })
+	testwait.For(t, func() bool { return errors.Is(syscall.Kill(pid, 0), syscall.ESRCH) })
 }

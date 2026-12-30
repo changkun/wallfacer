@@ -19,14 +19,13 @@ import (
 	"testing"
 	"time"
 
-	"latere.ai/x/pkg/wait/waittest"
-
 	"latere.ai/x/wallfacer/internal/coordinator"
 	joining "latere.ai/x/wallfacer/internal/joining/client"
 	"latere.ai/x/wallfacer/internal/pkg/jsonopt"
 	"latere.ai/x/wallfacer/internal/server/servertest"
 	"latere.ai/x/wallfacer/internal/store"
 	"latere.ai/x/wallfacer/internal/testenv/testrepo"
+	"latere.ai/x/wallfacer/internal/testenv/testwait"
 	"latere.ai/x/wallfacer/internal/workspace"
 )
 
@@ -76,7 +75,7 @@ func (s *workspaceServer) organizations() organizationsHere {
 func (s *workspaceServer) becomes(states ...connectionState) organizationsHere {
 	s.t.Helper()
 	var here organizationsHere
-	waittest.For(s.t, 15*time.Second, func() bool {
+	testwait.For(s.t, func() bool {
 		here = s.organizations()
 		return slices.EqualFunc(here.Organizations, states, func(o organizationHere, state connectionState) bool { return o.State == state })
 	})
@@ -93,7 +92,7 @@ func (s *workspaceServer) joins(team *servertest.Team, as servertest.Member) org
 	}
 	as.Confirms(now.Code)
 	var here organizationsHere
-	waittest.For(s.t, 15*time.Second, func() bool {
+	testwait.For(s.t, func() bool {
 		here = s.organizations()
 		return len(here.Organizations) > before && here.Joining == nil
 	})
@@ -248,7 +247,7 @@ func TestOrganizations_JoiningFails(t *testing.T) {
 	fails := func(want string) {
 		t.Helper()
 		wantResponse(t, joins(url), http.StatusAccepted, `"code":"AB-12"`)
-		waittest.For(t, 10*time.Second, func() bool { return s.organizations().Joining.Failure != "" })
+		testwait.For(t, func() bool { return s.organizations().Joining.Failure != "" })
 		if now := s.organizations().Joining; now.Failure != want {
 			t.Errorf("the person is told %q, want %q", now.Failure, want)
 		}
@@ -443,7 +442,7 @@ func TestOrganizations_CommentsStayApart(t *testing.T) {
 	}
 	saysIn(t, hers, "club", "for the club")
 	saysIn(t, hers, "app", "for all")
-	waittest.For(t, 15*time.Second, func() bool { return slices.Contains(commentsOf(t, his), "for all") })
+	testwait.For(t, func() bool { return slices.Contains(commentsOf(t, his), "for all") })
 	for ws, want := range map[string]string{"app": "for all", "club": "for the club"} {
 		if got := commentsIn(t, hers, ws); !slices.Equal(got, []string{want}) {
 			t.Errorf("%s has %q, want %q", ws, got, want)

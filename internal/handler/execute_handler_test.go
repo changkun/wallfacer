@@ -15,7 +15,6 @@ import (
 	"testing"
 
 	"github.com/google/uuid"
-	"latere.ai/x/pkg/wait/waittest"
 
 	"latere.ai/x/wallfacer/internal/evidence"
 	"latere.ai/x/wallfacer/internal/pkg/jsonopt"
@@ -97,7 +96,7 @@ func TestCompleteTask_WithSessionRestoresMissingWorktreeDir(t *testing.T) {
 // waitLanded waits until the accepted work of a task is where it belongs.
 func waitLanded(t *testing.T, s *store.Store, id uuid.UUID) {
 	t.Helper()
-	waittest.For(t, testwait.Limit, func() bool {
+	testwait.For(t, func() bool {
 		task, err := s.GetTask(t.Context(), id)
 		return err == nil && task.Status == store.TaskStatusDone
 	})
@@ -106,7 +105,7 @@ func waitLanded(t *testing.T, s *store.Store, id uuid.UUID) {
 // waitReturned waits until a commit that failed has given the task back.
 func waitReturned(t *testing.T, s *store.Store, id uuid.UUID) {
 	t.Helper()
-	waittest.For(t, testwait.Limit, func() bool {
+	testwait.For(t, func() bool {
 		events, _ := s.GetEvents(t.Context(), id)
 		return slices.ContainsFunc(events, func(e store.TaskEvent) bool {
 			return e.EventType == store.EventTypeStateChange &&

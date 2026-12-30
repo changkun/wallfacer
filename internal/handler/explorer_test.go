@@ -20,7 +20,6 @@ import (
 	"time"
 
 	"latere.ai/x/pkg/wait"
-	"latere.ai/x/pkg/wait/waittest"
 
 	"latere.ai/x/wallfacer/internal/constants"
 	"latere.ai/x/wallfacer/internal/pkg/jsonopt"
@@ -893,7 +892,7 @@ func (s *syncSSERecorder) body() string {
 func waitForBody(rec *syncSSERecorder, substr string, timeout time.Duration) bool {
 	ctx, cancel := context.WithTimeout(context.Background(), timeout)
 	defer cancel()
-	return wait.Until(ctx, waittest.Interval, func(context.Context) (bool, error) {
+	return wait.Until(ctx, 10*time.Millisecond, func(context.Context) (bool, error) {
 		return strings.Contains(rec.body(), substr), nil
 	}) == nil
 }

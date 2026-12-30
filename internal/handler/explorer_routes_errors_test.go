@@ -15,8 +15,6 @@ import (
 	"testing"
 	"time"
 
-	"latere.ai/x/pkg/wait/waittest"
-
 	"latere.ai/x/wallfacer/internal/auth"
 	"latere.ai/x/wallfacer/internal/pkg/jsonopt"
 	"latere.ai/x/wallfacer/internal/store"
@@ -180,7 +178,7 @@ func TestExplorerRoute_FileStreamEndsOnChange(t *testing.T) {
 	h := newStaticWorkspaceHandler(t, []string{ws})
 	client := newDroppedClient("event: connected\ndata: {}\n\n")
 	done, _ := startStream(t, h.ExplorerFileStream, client, explorerURL("file/stream", ws, path))
-	waittest.For(t, testwait.Limit, func() bool { return strings.Contains(client.text(), "event: connected") })
+	testwait.For(t, func() bool { return strings.Contains(client.text(), "event: connected") })
 	atomicWrite(t, path, "# A longer title\n")
 	waitClosed(t, done)
 	if strings.Contains(client.text(), "event: changed") {

@@ -20,7 +20,6 @@ import (
 	"time"
 
 	"github.com/google/uuid"
-	"latere.ai/x/pkg/wait/waittest"
 
 	"latere.ai/x/wallfacer/internal/agentsession"
 	"latere.ai/x/wallfacer/internal/executor"
@@ -177,7 +176,7 @@ func (f *turnFixture) send(t *testing.T, body map[string]any) *httptest.Response
 		t.Fatal(err)
 	}
 	rec := callRoute(t, f.h.SendAgentMessage, http.MethodPost, "/api/agent/messages", string(raw))
-	waittest.For(t, testwait.Limit, func() bool {
+	testwait.For(t, func() bool {
 		return f.session.BusyThreadID() == "" && f.session.LogReader("") == nil
 	})
 	return rec
@@ -932,7 +931,7 @@ func TestAgentTurn_AMessageOfAnEarlierVersion(t *testing.T) {
 	// The next start of the server reads it.
 	next := turnFixtureOf(newHandler(t, f.store, f.runner, f.h.configDir, f.h.Folders(), nil), f.agent, f.runner)
 	next.h.answerWaiting()
-	waittest.For(t, testwait.Limit, func() bool { return len(next.messages(t)) == 2 })
+	testwait.For(t, func() bool { return len(next.messages(t)) == 2 })
 	if asked := f.agent.launches(); len(asked) != 1 || asked[0].Harness != harness.Codex {
 		t.Errorf("asked %+v, want codex once", asked)
 	}
@@ -1309,7 +1308,7 @@ func TestAgentTurn_MessagesSentTogether(t *testing.T) {
 	close(start)
 	wg.Wait()
 	close(answered)
-	waittest.For(t, testwait.Limit, func() bool { return len(f.messages(t)) == 2*n })
+	testwait.For(t, func() bool { return len(f.messages(t)) == 2*n })
 
 	if want := slices.Repeat([]int{http.StatusAccepted}, n); !slices.Equal(codes, want) {
 		t.Errorf("answers = %v, want %v", codes, want)
@@ -1534,7 +1533,7 @@ func TestAgentTurn_StoppedReply(t *testing.T) {
 			}
 			f.agent.turns = []scriptedTurn{{stdout: out, exitCode: -1, onLaunch: stop}}
 			f.sendAccepted(t, map[string]any{"message": "explain the store"})
-			waittest.For(t, testwait.Limit, func() bool { return len(f.messages(t)) == len(want) })
+			testwait.For(t, func() bool { return len(f.messages(t)) == len(want) })
 
 			msgs := f.messages(t)
 			var roles []string
@@ -1600,7 +1599,7 @@ func TestAgentTurn_TitleThatCannotBeUsed(t *testing.T) {
 		f := newTurnFixture(t, []string{t.TempDir()}, scriptedTurn{stdout: agentReply("s1", "ok")})
 		f.runner.GenerateAgentSessionTitleFn = func(context.Context, runner.Job, string) (string, error) { return tc.title, tc.err }
 		f.sendAccepted(t, map[string]any{"message": "refactor auth"})
-		waittest.For(t, testwait.Limit, func() bool { return len(f.h.PendingBackground()) == 0 })
+		testwait.For(t, func() bool { return len(f.h.PendingBackground()) == 0 })
 		if meta, _ := f.session.Sessions().Meta(f.session.Sessions().ActiveID()); meta.Name != "Chat 1" {
 			t.Errorf("title %q with error %v renamed the thread to %q", tc.title, tc.err, meta.Name)
 		}
@@ -1610,7 +1609,7 @@ func TestAgentTurn_TitleThatCannotBeUsed(t *testing.T) {
 // untilNamed waits until a chat has a name.
 func (f *turnFixture) untilNamed(t *testing.T, id, name string) {
 	t.Helper()
-	waittest.For(t, testwait.Limit, func() bool {
+	testwait.For(t, func() bool {
 		meta, err := f.session.Sessions().Meta(id)
 		return err == nil && meta.Name == name
 	})
@@ -1634,12 +1633,12 @@ func TestAgentTurn_NobodyWaitsForTheTitle(t *testing.T) {
 	}
 	// Both messages asked for one. The first that comes stays.
 	titled <- "About"
-	waittest.For(t, testwait.Limit, func() bool {
+	testwait.For(t, func() bool {
 		meta, err := f.session.Sessions().Meta(id)
 		return err == nil && strings.HasPrefix(meta.Name, "About ")
 	})
 	titled <- "Later"
-	waittest.For(t, testwait.Limit, func() bool { return len(f.h.PendingBackground()) == 0 })
+	testwait.For(t, func() bool { return len(f.h.PendingBackground()) == 0 })
 	if meta, _ := f.session.Sessions().Meta(id); !strings.HasPrefix(meta.Name, "About ") {
 		t.Errorf("the chat is called %q, want the name that it had", meta.Name)
 	}
@@ -1658,6 +1657,6 @@ func TestAgentTurn_TitlesOnlyWhatHasNoName(t *testing.T) {
 		t.Fatal(err)
 	}
 	f.sendAccepted(t, map[string]any{"message": "refactor auth"})
-	waittest.For(t, testwait.Limit, func() bool { return len(f.h.PendingBackground()) == 0 })
+	testwait.For(t, func() bool { return len(f.h.PendingBackground()) == 0 })
 	f.untilNamed(t, id, "Mine")
 }

@@ -11,15 +11,14 @@ import (
 	"testing"
 	"time"
 
-	"latere.ai/x/pkg/wait/waittest"
-
 	"latere.ai/x/wallfacer/internal/notes"
+	"latere.ai/x/wallfacer/internal/testenv/testwait"
 )
 
 // reads waits until somebody has a note with this title and text.
 func (m *mate) reads(t *testing.T, title, text string) (n notes.Note) {
 	t.Helper()
-	waittest.For(t, waitLimit, func() bool {
+	testwait.For(t, func() bool {
 		list := m.listNotes(t, "")
 		i := slices.IndexFunc(list, func(e notes.Entry) bool { return e.Name == title })
 		if i < 0 {
@@ -95,7 +94,7 @@ func TestTeamBoard_Notes(t *testing.T) {
 	// What he writes gets to her without a question of hers in between.
 	before := ada.board(board).NotesAt
 	wantReply(t, bob.do(http.MethodPut, "/notes/"+his.ID, body(t, map[string]any{"title": "Planning", "text": "Ship it on Monday.", "version": his.Version})), http.StatusOK, "")
-	waittest.For(t, waitLimit, func() bool { return ada.board(board).NotesAt > before })
+	testwait.For(t, func() bool { return ada.board(board).NotesAt > before })
 	ada.news <- struct{}{}
 	hers := ada.reads(t, "Planning", "Ship it on Monday.")
 	if hers.ID != mine.ID || !hers.Transcript {
@@ -106,13 +105,13 @@ func TestTeamBoard_Notes(t *testing.T) {
 	reports := ada.project(t, "Reports", "")
 	before = ada.board(board).NotesAt
 	wantReply(t, ada.do(http.MethodPost, "/projects/"+reports.ID+"/work", body(t, map[string]any{"notes": []string{mine.ID}})), http.StatusNoContent, "")
-	waittest.For(t, waitLimit, func() bool { return ada.board(board).NotesAt > before })
+	testwait.For(t, func() bool { return ada.board(board).NotesAt > before })
 	bob.news <- struct{}{}
-	waittest.For(t, waitLimit, func() bool { return bob.readNote(t, his.ID).Project == reports.ID })
+	testwait.For(t, func() bool { return bob.readNote(t, his.ID).Project == reports.ID })
 
 	wantReply(t, ada.do(http.MethodDelete, "/notes/"+mine.ID+"/share", ""), http.StatusNoContent, "")
 	bob.news <- struct{}{}
-	waittest.For(t, waitLimit, func() bool { return bob.noteTitles(t) == "" })
+	testwait.For(t, func() bool { return bob.noteTitles(t) == "" })
 	if n := ada.readNote(t, mine.ID); n.Shared != nil || n.Text != "Ship it on Monday." {
 		t.Errorf("Ada has %+v", n)
 	}
@@ -141,7 +140,7 @@ func TestTeamBoard_DeleteNote(t *testing.T) {
 	wantReply(t, ada.do(http.MethodDelete, "/notes/"+mine.ID, ""), http.StatusNoContent, "")
 	wantReply(t, ada.do(http.MethodGet, "/notes/"+mine.ID, ""), http.StatusNotFound, "")
 	bob.news <- struct{}{}
-	waittest.For(t, waitLimit, func() bool { return bob.noteTitles(t) == "" })
+	testwait.For(t, func() bool { return bob.noteTitles(t) == "" })
 
 	// Who has left the server has nobody to ask.
 	other := ada.note(t, map[string]any{"title": "Budget"})
@@ -162,9 +161,9 @@ func TestTeamBoard_WriteUp(t *testing.T) {
 	ada.news <- struct{}{}
 	ada.connect(t, "", "").hearsOfNotes(t, before)
 	wantReply(t, ada.do(http.MethodPost, "/notes/"+mine.ID+"/write-up", ""), http.StatusAccepted, "")
-	waittest.For(t, waitLimit, func() bool { return ada.board(board).NotesAt > before })
+	testwait.For(t, func() bool { return ada.board(board).NotesAt > before })
 	o.his.news <- struct{}{}
-	waittest.For(t, waitLimit, func() bool { return len(o.his.listNotes(t, "?q=short")) == 1 })
+	testwait.For(t, func() bool { return len(o.his.listNotes(t, "?q=short")) == 1 })
 }
 
 // TestNotes_NoTeam checks that there is nobody to share a note with in a workspace of one's own.

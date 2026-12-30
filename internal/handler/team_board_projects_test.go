@@ -10,9 +10,8 @@ import (
 	"testing"
 	"time"
 
-	"latere.ai/x/pkg/wait/waittest"
-
 	"latere.ai/x/wallfacer/internal/teamboard"
+	"latere.ai/x/wallfacer/internal/testenv/testwait"
 )
 
 // TestTeamBoard_Projects checks that a project made by one is there for the other, whose page
@@ -25,7 +24,7 @@ func TestTeamBoard_Projects(t *testing.T) {
 	// reaches waits until the server has a project as wanted, and lets a computer know.
 	reaches := func(m *mate, is func(teamboard.Project) bool) {
 		t.Helper()
-		waittest.For(t, waitLimit, func() bool { return slices.ContainsFunc(ada.board(board).Projects, is) })
+		testwait.For(t, func() bool { return slices.ContainsFunc(ada.board(board).Projects, is) })
 		m.news <- struct{}{}
 	}
 
@@ -62,7 +61,7 @@ func TestTeamBoard_Projects(t *testing.T) {
 	wantReply(t, ada.do(http.MethodDelete, "/team/tasks/"+k.ID, ""), http.StatusNoContent, "")
 	closing(ada, http.StatusOK, "")
 	reaches(bob, func(p teamboard.Project) bool { return p.ID == reports.ID && !p.Closed.IsZero() })
-	waittest.For(t, waitLimit, func() bool { return bob.projects(t) == "General Reports." })
+	testwait.For(t, func() bool { return bob.projects(t) == "General Reports." })
 }
 
 // TestTeamBoard_LeadOfAProject checks that a project is up to whoever leads it and to the owner
@@ -73,7 +72,7 @@ func TestTeamBoard_LeadOfAProject(t *testing.T) {
 	ada, bob := o.hers, o.his
 	led := func(id string, by *mate) {
 		t.Helper()
-		waittest.For(t, waitLimit, func() bool {
+		testwait.For(t, func() bool {
 			v := ada.board(board)
 			return slices.ContainsFunc(v.Projects, func(p teamboard.Project) bool { return p.ID == id }) && v.LeadOf(id) == by.ID
 		})
@@ -91,7 +90,7 @@ func TestTeamBoard_LeadOfAProject(t *testing.T) {
 	led(search.ID, bob)
 	names(bob, search.ID, "Find", http.StatusOK, "")
 	bob.news <- struct{}{}
-	waittest.For(t, waitLimit, func() bool { return bob.projects(t) == "General Find Reports" })
+	testwait.For(t, func() bool { return bob.projects(t) == "General Find Reports" })
 
 	names(bob, reports.ID, "Mine", http.StatusForbidden, "project_not_led")
 	names(bob, "first", "Mine", http.StatusForbidden, "project_not_led")
@@ -100,10 +99,10 @@ func TestTeamBoard_LeadOfAProject(t *testing.T) {
 	handsOn(ada, reports.ID, bob, http.StatusNoContent, "")
 	led(reports.ID, bob)
 	bob.news <- struct{}{}
-	waittest.For(t, waitLimit, func() bool {
+	testwait.For(t, func() bool {
 		return bob.do(http.MethodPatch, "/projects/"+reports.ID, `{"goal":"Slow ones"}`).Code == http.StatusOK
 	})
-	waittest.For(t, waitLimit, func() bool {
+	testwait.For(t, func() bool {
 		return slices.ContainsFunc(ada.board(board).Projects, func(p teamboard.Project) bool { return p.ID == reports.ID && p.Goal == "Slow ones" })
 	})
 

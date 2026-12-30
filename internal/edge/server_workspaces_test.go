@@ -10,15 +10,13 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
-	"time"
-
-	"latere.ai/x/pkg/wait/waittest"
 
 	joining "latere.ai/x/wallfacer/internal/joining/client"
 	"latere.ai/x/wallfacer/internal/spec"
 	"latere.ai/x/wallfacer/internal/store"
 	"latere.ai/x/wallfacer/internal/store/storetest"
 	boards "latere.ai/x/wallfacer/internal/teamboard/client"
+	"latere.ai/x/wallfacer/internal/testenv/testwait"
 	"latere.ai/x/wallfacer/internal/workspace"
 )
 
@@ -141,7 +139,7 @@ func (s *workspaceServer) send(method, target, body string) *httptest.ResponseRe
 
 func (s *workspaceServer) waitForSpecStatus(folder string, want spec.Status) {
 	s.t.Helper()
-	waittest.For(s.t, 5*time.Second, func() bool {
+	testwait.For(s.t, func() bool {
 		parsed, err := spec.ParseFile(filepath.Join(folder, workspaceTestSpec)) // it fails while the file is written
 		return err == nil && parsed.Status == want
 	})

@@ -13,8 +13,6 @@ import (
 	"testing"
 	"time"
 
-	"latere.ai/x/pkg/wait/waittest"
-
 	"latere.ai/x/wallfacer/internal/speech"
 	"latere.ai/x/wallfacer/internal/speech/speechtest"
 	"latere.ai/x/wallfacer/internal/testenv/testwait"
@@ -124,7 +122,7 @@ func TestProgram_Stopped(t *testing.T) {
 		_, err := l.Listen(ctx, speechtest.Tone(300, second), hint)
 		first <- err
 	}()
-	waittest.For(t, testwait.Limit, started)
+	testwait.For(t, started)
 
 	busy, stop := context.WithTimeout(t.Context(), 20*time.Millisecond)
 	defer stop()

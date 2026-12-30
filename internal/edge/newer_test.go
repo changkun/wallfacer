@@ -12,8 +12,6 @@ import (
 	"sync/atomic"
 	"testing"
 
-	"latere.ai/x/pkg/wait/waittest"
-
 	"latere.ai/x/wallfacer/internal/newer"
 	"latere.ai/x/wallfacer/internal/pkg/jsonopt"
 	"latere.ai/x/wallfacer/internal/testenv/testwait"
@@ -60,7 +58,7 @@ func TestServer_SaysThatThereIsANewerRelease(t *testing.T) {
 	found := func() bool { return known() != nil }
 
 	start()
-	waittest.For(t, testwait.Limit, found)
+	testwait.For(t, found)
 	if got, want := *known(), (newer.Release{Version: "0.9.0", Page: github.URL + "/releases/tag/v0.9.0"}); got != want {
 		t.Errorf("the console is told %+v, want %+v", got, want)
 	}
@@ -82,7 +80,7 @@ func TestServer_SaysThatThereIsANewerRelease(t *testing.T) {
 
 	start()
 	wantResponse(t, ask(http.MethodPut, "/api/env", `{"look_for_updates":true}`), http.StatusNoContent, "")
-	waittest.For(t, testwait.Limit, found)
+	testwait.For(t, found)
 	sc.Shutdown()
 	if looker.Newer() != nil {
 		t.Error("it still looks after the server has ended")

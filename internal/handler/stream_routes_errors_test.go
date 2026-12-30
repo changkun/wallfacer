@@ -13,7 +13,6 @@ import (
 	"time"
 
 	"github.com/google/uuid"
-	"latere.ai/x/pkg/wait/waittest"
 
 	"latere.ai/x/wallfacer/internal/harness"
 	"latere.ai/x/wallfacer/internal/pkg/livelog"
@@ -171,7 +170,7 @@ func TestStreamRoute_LiveLogClientLeaves(t *testing.T) {
 	task := newRunningTask(t, harness.Claude, "turn one")
 	client := newDroppedClient("warning from turn 1\n")
 	done, _ := startStream(t, task.logs, client, "/api/tasks/x/logs")
-	waittest.For(t, testwait.Limit, func() bool { return strings.Contains(client.text(), "warning from turn 1\n") })
+	testwait.For(t, func() bool { return strings.Contains(client.text(), "warning from turn 1\n") })
 	_, _ = fmt.Fprint(task.live, "turn two")
 	waitClosed(t, done)
 	if strings.Contains(client.text(), "turn two") {
@@ -229,7 +228,7 @@ func TestStreamRoute_TaskStreamClientLeaves(t *testing.T) {
 
 	client := newDroppedClient("(stays until told to leave)")
 	done, _ := startStream(t, f.h.StreamTasks, client, target)
-	waittest.For(t, testwait.Limit, func() bool { return strings.Contains(client.text(), "event: counts") })
+	testwait.For(t, func() bool { return strings.Contains(client.text(), "event: counts") })
 	client.leave()
 	if err := f.store.UpdateTaskTitle(t.Context(), id, "new title"); err != nil {
 		t.Fatal(err)

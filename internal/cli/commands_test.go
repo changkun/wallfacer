@@ -14,8 +14,6 @@ import (
 	"strings"
 	"testing"
 
-	"latere.ai/x/pkg/wait/waittest"
-
 	"latere.ai/x/wallfacer/internal/edge/edgetest"
 	"latere.ai/x/wallfacer/internal/pkg/shell"
 	"latere.ai/x/wallfacer/internal/testenv/testwait"
@@ -66,7 +64,7 @@ func TestCommand_RestoreThatTheConsoleShows(t *testing.T) {
 			t.Fatalf("choose a folder: %d %s", resp.StatusCode, body)
 		}
 		s.do(t, http.MethodPost, "/api/backup", "")
-		waittest.For(t, testwait.Limit, func() bool {
+		testwait.For(t, func() bool {
 			s.getJSON(t, "/api/backup", &now)
 			return !now.Making && now.Last != nil
 		})

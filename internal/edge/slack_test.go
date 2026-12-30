@@ -14,8 +14,6 @@ import (
 	"strings"
 	"testing"
 
-	"latere.ai/x/pkg/wait/waittest"
-
 	"latere.ai/x/wallfacer/internal/device"
 	"latere.ai/x/wallfacer/internal/envconfig"
 	"latere.ai/x/wallfacer/internal/notice"
@@ -71,7 +69,7 @@ func TestSlack_GetsWhatNobodyHasSeen(t *testing.T) {
 
 	var texts []string
 	crier.Say(t.Context(), notice.Notice{Title: "A task waits", Text: "The task waits for you"})
-	waittest.For(t, testwait.Limit, func() bool { texts = append(texts, got()...); return len(texts) > 0 })
+	testwait.For(t, func() bool { texts = append(texts, got()...); return len(texts) > 0 })
 	if want := []string{"A task waits: The task waits for you"}; !slices.Equal(texts, want) {
 		t.Errorf("Slack got %q, want %q", texts, want)
 	}

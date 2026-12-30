@@ -22,11 +22,10 @@ import (
 
 	"github.com/coder/websocket"
 
-	"latere.ai/x/pkg/wait/waittest"
-
 	"latere.ai/x/wallfacer/internal/auth"
 	"latere.ai/x/wallfacer/internal/pkg/jsonopt"
 	"latere.ai/x/wallfacer/internal/speccomment"
+	"latere.ai/x/wallfacer/internal/testenv/testwait"
 )
 
 // commentHarness is teamHarness for a single person.
@@ -263,9 +262,9 @@ func TestCoordinator_CommentFramesWithoutTheCapability(t *testing.T) {
 	create.Type = FrameSpecComment
 	writeFrame(t, conn, create)
 	writeFrame(t, conn, servingManifest(testRepo))
-	waittest.For(t, 5*time.Second, func() bool { return len(reg.InstancesForRemote(testRepo)) == 1 })
+	testwait.For(t, func() bool { return len(reg.InstancesForRemote(testRepo)) == 1 })
 	closeConn(conn)
-	waittest.For(t, 5*time.Second, func() bool { return len(reg.InstancesForRemote(testRepo)) == 0 })
+	testwait.For(t, func() bool { return len(reg.InstancesForRemote(testRepo)) == 0 })
 }
 
 // pipeListener accepts the server ends of in-memory connections, so a test can

@@ -9,11 +9,11 @@ import (
 	"testing"
 
 	"github.com/google/uuid"
-	"latere.ai/x/pkg/wait/waittest"
 
 	"latere.ai/x/wallfacer/internal/spec/spectest"
 	"latere.ai/x/wallfacer/internal/store"
 	"latere.ai/x/wallfacer/internal/testenv/testrepo"
+	"latere.ai/x/wallfacer/internal/testenv/testwait"
 )
 
 // chatAbout has a person begin a chat about a task, and shows tells whether it is in their list.
@@ -65,7 +65,7 @@ func TestChatsAboutATask_FollowIt(t *testing.T) {
 			fail(t, a, id)
 			a.seed(t, store.TaskStatusInProgress, "") // has the only place
 			a.automate(t)
-			waittest.For(t, waitLimit, func() bool { return a.status(t, id) == store.TaskStatusBacklog })
+			testwait.For(t, func() bool { return a.status(t, id) == store.TaskStatusBacklog })
 		}, true},
 	} {
 		t.Run(name, func(t *testing.T) {
@@ -77,7 +77,7 @@ func TestChatsAboutATask_FollowIt(t *testing.T) {
 				t.Fatal("the chat is not there from the start")
 			}
 			tc.move(t, a, id)
-			waittest.For(t, waitLimit, func() bool { return shows() == tc.shows })
+			testwait.For(t, func() bool { return shows() == tc.shows })
 		})
 	}
 }

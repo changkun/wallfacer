@@ -13,10 +13,10 @@ import (
 	"testing"
 
 	"github.com/google/uuid"
-	"latere.ai/x/pkg/wait/waittest"
 
 	"latere.ai/x/wallfacer/internal/attachment"
 	"latere.ai/x/wallfacer/internal/store"
+	"latere.ai/x/wallfacer/internal/testenv/testwait"
 )
 
 // choose sends a file as the console does when somebody drops it, and returns its ID.
@@ -165,7 +165,7 @@ func TestFiles_OfARoutineGoToEachOfItsTasks(t *testing.T) {
 		t.Helper()
 		before := a.s.ListTasks(t.Context(), false)
 		wantReply(t, a.do(http.MethodPost, "/routines/"+routine.String()+"/trigger", ""), http.StatusAccepted, "")
-		waittest.For(t, waitLimit, func() bool { return len(a.s.ListTasks(t.Context(), false)) > len(before) })
+		testwait.For(t, func() bool { return len(a.s.ListTasks(t.Context(), false)) > len(before) })
 		a.settle(t)
 		now := a.s.ListTasks(t.Context(), false)
 		made := slices.IndexFunc(now, func(task store.Task) bool {

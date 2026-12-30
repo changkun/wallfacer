@@ -8,8 +8,6 @@ import (
 	"strings"
 	"testing"
 
-	"latere.ai/x/pkg/wait/waittest"
-
 	"latere.ai/x/wallfacer/internal/shipping/shipchoice"
 	"latere.ai/x/wallfacer/internal/spec"
 	"latere.ai/x/wallfacer/internal/spec/spectest"
@@ -215,7 +213,7 @@ func TestSpecEdits_AreNotPushed(t *testing.T) {
 	for _, action := range []string{"stale", "archive"} {
 		wantResponse(t, transitionSpec(t, f.h, action, path), http.StatusOK, "")
 	}
-	waittest.For(t, testwait.Limit, func() bool { return len(f.h.PendingBackground()) == 0 })
+	testwait.For(t, func() bool { return len(f.h.PendingBackground()) == 0 })
 	if got, want := gitOutput(t, origin, "rev-parse", "main"), gitOutput(t, f.ws, "rev-parse", "HEAD"); got != want {
 		t.Fatalf("the remote is at %s, want %s", got, want)
 	}

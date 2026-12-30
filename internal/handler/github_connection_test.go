@@ -8,13 +8,11 @@ import (
 	"net/http"
 	"strings"
 	"testing"
-	"time"
-
-	"latere.ai/x/pkg/wait/waittest"
 
 	"latere.ai/x/wallfacer/internal/envconfig"
 	"latere.ai/x/wallfacer/internal/github"
 	"latere.ai/x/wallfacer/internal/github/githubtest"
+	"latere.ai/x/wallfacer/internal/testenv/testwait"
 )
 
 func TestGitHubConnection_WithACode(t *testing.T) {
@@ -29,7 +27,7 @@ func TestGitHubConnection_WithACode(t *testing.T) {
 		t.Fatalf("answer = %s, want a code", rec.Body)
 	}
 	gh.Allow("octo")
-	waittest.For(t, 20*time.Second, func() bool {
+	testwait.For(t, func() bool {
 		return decode[github.Status](t, a.do(http.MethodGet, "/api/github", "")).Login == "octo"
 	})
 	if body := a.do(http.MethodGet, "/api/github", "").Body.String(); strings.Contains(body, "ghu_") || strings.Contains(body, "ghr_") {

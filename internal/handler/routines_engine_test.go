@@ -11,7 +11,6 @@ import (
 	"time"
 
 	"github.com/google/uuid"
-	"latere.ai/x/pkg/wait/waittest"
 
 	"latere.ai/x/wallfacer/internal/pkg/jsonopt"
 	"latere.ai/x/wallfacer/internal/rules"
@@ -482,7 +481,7 @@ func TestDueRoutineRunsWhenTheEngineLearnsOfIt(t *testing.T) {
 	create("missed long ago", dailyAt(now.Add(5*time.Hour)), 0)
 
 	h.reconcileRoutines(ctx)
-	waittest.For(t, testwait.Limit, func() bool { return len(mock.RunCalls()) == 2 })
+	testwait.For(t, func() bool { return len(mock.RunCalls()) == 2 })
 	h.reconcileRoutines(ctx) // knows of the runs now, and begins none again
 
 	runs := map[string]int{}
@@ -556,7 +555,7 @@ func TestRoutines_NoneRunsWhileNothingStartsWithoutAPerson(t *testing.T) {
 	}
 	alone("")
 	h.reconcileRoutines(ctx)
-	waittest.For(t, testwait.Limit, func() bool { return len(mock.RunCalls()) == 1 })
+	testwait.For(t, func() bool { return len(mock.RunCalls()) == 1 })
 }
 
 // A timer that slept with the computer comes late. The routine does not run when

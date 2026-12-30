@@ -10,11 +10,10 @@ import (
 
 	"github.com/google/uuid"
 
-	"latere.ai/x/pkg/wait/waittest"
-
 	"latere.ai/x/wallfacer/internal/linear/lineartest"
 	"latere.ai/x/wallfacer/internal/store"
 	"latere.ai/x/wallfacer/internal/testenv/testrepo"
+	"latere.ai/x/wallfacer/internal/testenv/testwait"
 )
 
 // inLinear is an issue of Linear that is closed when the work lands.
@@ -47,7 +46,7 @@ func (a *api) looksForIssues(t *testing.T, there *lineartest.Server, repo, commi
 	there.Add(lineartest.Issue{Name: "LAST-1"})
 	last := a.landed(t, inLinear("LAST-1"), repo, "main", commit)
 	a.automate(t)
-	waittest.For(t, waitLimit, func() bool { return a.task(t, last).IssueOutcome != nil })
+	testwait.For(t, func() bool { return a.task(t, last).IssueOutcome != nil })
 }
 
 func TestCloseIssues(t *testing.T) {
@@ -129,7 +128,7 @@ func TestCloseIssues_AfterLinearWasAway(t *testing.T) {
 			there.Refuse("issueUpdate", away)
 			id := a.landed(t, inLinear("ENG-7"), repo, "main", sent)
 			a.automate(t)
-			waittest.For(t, waitLimit, func() bool { return slices.Contains(there.Asked(), "issueUpdate") })
+			testwait.For(t, func() bool { return slices.Contains(there.Asked(), "issueUpdate") })
 
 			a = a.restart(t)
 			a.openStore(t)
@@ -139,7 +138,7 @@ func TestCloseIssues_AfterLinearWasAway(t *testing.T) {
 			there.Refuse("issueUpdate", lineartest.Refusal{})
 			a.connectLinear(t, there)
 			a.automate(t)
-			waittest.For(t, waitLimit, func() bool { return a.task(t, id).IssueOutcome != nil })
+			testwait.For(t, func() bool { return a.task(t, id).IssueOutcome != nil })
 			if there.State("ENG-7") != "completed" || a.task(t, id).IssueOutcome.Problem != "" {
 				t.Errorf("the issue is %s and the outcome %+v", there.State("ENG-7"), a.task(t, id).IssueOutcome)
 			}
@@ -161,7 +160,7 @@ func TestCloseIssues_AfterLinearWasAway(t *testing.T) {
 			a.openStore(t)
 			a.connectLinear(t, there)
 			a.automate(t)
-			waittest.For(t, waitLimit, func() bool { return there.State("ENG-7") == "completed" })
+			testwait.For(t, func() bool { return there.State("ENG-7") == "completed" })
 		})
 	}
 }
@@ -195,11 +194,11 @@ func TestCloseIssues_RefusedForGood(t *testing.T) {
 			there.Refuse(c.field, c.how)
 			id := a.landed(t, inLinear("ENG-7"), repo, "main", sent)
 			a.automate(t)
-			waittest.For(t, waitLimit, func() bool { return a.task(t, id).IssueOutcome != nil })
+			testwait.For(t, func() bool { return a.task(t, id).IssueOutcome != nil })
 			if got := a.task(t, id).IssueOutcome.Problem; got != c.says {
 				t.Errorf("the task says %q, want %q", got, c.says)
 			}
-			waittest.For(t, waitLimit, func() bool {
+			testwait.For(t, func() bool {
 				return a.hasEvent(t, id, store.EventTypeSystem, "The issue ENG-7 was not closed. "+c.says)
 			})
 			if got := there.State("ENG-7"); got != "started" {
