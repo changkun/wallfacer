@@ -37,7 +37,7 @@ it('writes what is done again and again', () => {
 });
 
 it('writes numbers and lists', () => {
-  expect([f.count(1234), f.nth(3), f.cost(12.34), f.tokens(1200)]).toEqual(['1,234', '第 3', '$12.34', '1.2k']);
+  expect([f.count(1234), f.nth(3), f.cost(12.34), f.tokens(1200)]).toEqual(['1,234', '第 3 位', '$12.34', '1.2k']);
   expect([f.listed(['A', 'B', 'C']), f.quoted(['A', 'B'])]).toEqual(['A、B 和 C', '“A”和“B”']);
   expect(f.sentences('任务已停止。', '请重试。')).toBe('任务已停止。请重试。');
 });

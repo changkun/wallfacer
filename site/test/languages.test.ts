@@ -47,7 +47,7 @@ function outline(source: string, file: string): Outline {
     blocks: tokens.filter((t) => t.type === 'fence' || t.type === 'code_block').map((t) => t.info || 'plain').join(' '),
     tables, bold,
     lists: `${count('bullet_list_open')} and ${count('ordered_list_open')} lists, ${count('list_item_open')} entries`,
-    text: inline.map((t) => (t.type === 'code_inline' ? '`' : t.type === 'text' ? t.content : t.type === 'softbreak' ? '\n' : '')).join(''),
+    text: tokens.filter((t) => t.type === 'inline').map(({ children }) => children!.map((t) => (t.type === 'code_inline' ? '`' : t.type === 'text' ? t.content : t.type === 'softbreak' ? '\n' : '')).join('')).join('\n'),
   };
 }
 
@@ -56,7 +56,10 @@ const partsOf = (source: string, english: string, file: string) => (file.startsW
   ? new Map(sectionsOf(source, english).filter(({ body }) => body.trim()).map(({ heading, body }) => [heading.split(' ')[0], body]))
   : new Map([['', source]]));
 
-const NOT_SAID = /容器|沙箱|您|！|—|[\p{Script=Han}][A-Za-z0-9]|[A-Za-z0-9][\p{Script=Han}]|[\p{Script=Han}][,;:?!]/gu;
+/** Asterisks that are still there stand beside a sign, where Markdown sees no bold: **发布…**的. */
+const NOT_SAID = /\*\*|容器|沙箱|您|！|—|[\p{Script=Han}][A-Za-z0-9]|[A-Za-z0-9][\p{Script=Han}]|[\p{Script=Han}][,;:?!]/gu;
+/** Names of a button that another service has, too. */
+const OF_OTHERS: Record<string, string[]> = { 'docs/guide/configuration.md': ['Create'] };
 const FILES = [...(await pagesIn('docs/guide')).map((name) => [`docs/guide/${name}`, `docs/guide/zh/${name}`]), ['CHANGELOG.md', 'CHANGELOG.zh.md']];
 
 test('has every page of the guide in Chinese, and no other', async () => {
@@ -99,7 +102,7 @@ describe.each(FILES)('%s', async (file, chinese) => {
       expect([...new Set(text.match(/\d+(?:[.,]\d+)*/g))].filter((n) => !ownText.includes(n)), 'numbers that are missing').toEqual([]);
     });
     test(`names what is in the console as the console does ${name}`, () => {
-      const names = [...new Set(theirs.bold)].filter((word) => Object.hasOwn(said, word));
+      const names = [...new Set(theirs.bold)].filter((word) => Object.hasOwn(said, word) && !OF_OTHERS[file]?.includes(word));
       const ownText = ours.bold.join('\n');
       const known = (word: string) => Object.entries(said).filter(([key]) => key === word || key.startsWith(`${word}|`)).map(([, value]) => value);
       expect(names.filter((word) => !known(word).some((value) => ownText.includes(value))).map((word) => `${word}: ${known(word).join(' or ')}`)).toEqual([]);
