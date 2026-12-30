@@ -105,9 +105,6 @@ those of several folders, and `zh/answers.ts` the sentences of the server, word 
 - a sentence in `answers.ts` is not one of the server;
 - a translation has a word or a sign that the language does not use here.
 
-The folders are translated one after the other. `FINISHED` in the test names those that are held to
-this, and goes away when it names all of them.
-
 `UI_LANG=zh make ui-test` opens every screen in Chinese.
 
 ## The guide and the changelog
@@ -236,8 +233,7 @@ looked at in any case.
 
 ## Steps
 
-1. The look-up, the build, the tests, the choice, and the parts that every page shares: the frame,
-   `ui/`, `lib/`, `stores/`, `api/`, and the page **General** of the settings. This is built.
-2. The other folders, each by itself: its texts into `t()`, its table, its name into `FINISHED`.
+1. The look-up, the build, the tests and the choice. This is built.
+2. The texts of every folder of the console. This is built.
 3. The guide, its pictures and the changelog in Chinese.
-4. `FINISHED` goes away, and CI runs the checks of the screens in Chinese as well.
+4. CI runs the checks of the screens in Chinese as well.

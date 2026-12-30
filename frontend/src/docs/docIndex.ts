@@ -48,7 +48,7 @@ const lists: Record<Language, DocEntry[]> = {
     { slug: 'guide/preview', title: "预览", section: "使用", desc: "启动任务里的应用，合并之前先试用改动。" },
     { slug: 'guide/chat', title: "对话", section: "使用", desc: "和 agent 讨论项目，让它编写设计文档和任务。" },
     { slug: 'guide/plan', title: "规划", section: "使用", desc: "编写设计文档，添加评论，再拆分成任务。" },
-    { slug: 'guide/plan-map', title: "规划图", section: "使用", desc: "按顺序展示全部设计文档和任务，以及它们在等什么。" },
+    { slug: 'guide/plan-map', title: "规划关系图", section: "使用", desc: "按顺序展示全部设计文档和任务，以及它们在等什么。" },
     { slug: 'guide/comments', title: "评论", section: "使用", desc: "在设计文档、代码或改动的某一行写评论，由 agent 修改。" },
     { slug: 'guide/agent-graph', title: "Agent 和工作流", section: "使用", desc: "创建 agent，组合成工作流，并试运行。" },
     { slug: 'guide/schedule', title: "日程", section: "使用", desc: "接下来的安排、提醒，以及定时开始的工作。" },

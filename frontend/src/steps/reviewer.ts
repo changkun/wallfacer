@@ -41,7 +41,7 @@ function roundInWords(text: string): string {
   if (text.search(POINT) < 0) return text.replace(NONE, t('No faults found'));
   return text
     .replace(NONE, '')
-    .replace(POINT, (_, how: string | undefined, says: string) => (how === 'WITHDRAW' ? `\n**${REVIEW_FAULT_STATE.withdrawn}** ${says}\n` : `\n**${says || t('Kept')}**\n`))
+    .replace(POINT, (_, how: string | undefined, says: string) => (how === 'WITHDRAW' ? `\n**${REVIEW_FAULT_STATE.withdrawn}** ${says}\n` : `\n**${says || t('Kept', { as: 'objection' })}**\n`))
     .replace(/^[^\w\n]*WHERE:[*` \t]*(.*?)[*` \t]*$/gm, '\n`$1`\n')
     .replace(/^[^\w\n]*SHOWN:[* \t]*/gm, '\n')
     .replace(/\n{3,}/g, '\n\n')

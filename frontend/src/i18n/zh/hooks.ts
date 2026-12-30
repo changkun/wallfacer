@@ -1,3 +1,46 @@
 // What runs before, during and after a task.
 export const hooks = {
+  Optional: '选填',
+  'Add hook': '添加钩子',
+  'New hook': '新建钩子',
+  'Edit hook': '编辑钩子',
+  'Own hooks': '有自己的钩子',
+  Repository: '仓库',
+  'Suggested by {0}': '由 {0} 建议',
+  'Add {0}': '添加 {0}',
+  'Add {0} in {1}': '在 {1} 中添加 {0}',
+  'Check that every new option is documented': '检查每个新选项都有文档',
+  'npm ci, make check, …': 'npm ci、make check 等',
+  'Working directory': '工作目录',
+  'Repository root': '仓库根目录',
+  'Windows command': 'Windows 命令',
+  'Same command': '同一个命令',
+  'Watched files': '监视的文件',
+  'The hook runs again when one of them has changed': '其中有文件更改时，钩子会再次运行',
+  'File access': '文件权限',
+  'Time limit': '时间上限',
+  'More options': '更多选项',
+  Yes: '是',
+
+  // The file of a repository
+  '{0} of {1}|file': '{1} 的 {0}',
+  'Not valid': '无效',
+  Added: '新增',
+  Removed: '已移除',
+
+  // Who reviews the work
+  'An agent that did not write the change': '由没有写这些更改的 agent 评审',
+  'Several reviewers vote': '几位评审者投票',
+  'The agent answers the reviewers': 'Agent 与评审者来回讨论',
+  'Reviewer {0}': '评审者 {0}',
+  'Add reviewer': '添加评审者',
+  'Remove reviewer {0}': '移除评审者 {0}',
+  Unanimous: '一致通过',
+  'Passes only when all reviewers agree': '所有评审者都同意才通过',
+
+  'The hooks could not be loaded.': '无法加载钩子。',
+  'The hook was not saved.': '未能保存钩子。',
+  'The hook was not deleted.': '未能删除钩子。',
+  'The review was not saved.': '未能保存评审。',
+  'Your answer was not saved.': '未能保存你的选择。',
 };

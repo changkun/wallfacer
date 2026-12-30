@@ -1,7 +1,5 @@
 // Errors of the released app, and what tells of them.
 export const production = {
-  Errors: '错误',
-  Older: '更早的错误',
   '{0} older': '更早的 {0} 个',
   'Older error': '更早的错误',
   'Open error': '打开错误',
@@ -21,7 +19,6 @@ export const production = {
   'since {0}': '从 {0} 开始',
   'since {0} of {1}': '从 {1} 的 {0} 开始',
   'since “{0}”': '从“{0}”开始',
-  'Since {0}': '从 {0} 开始',
   '{0}, probably caused by “{1}”': '{0}，可能由“{1}”引起',
   '{0}, probably caused by {1}': '{0}，可能由 {1} 引起',
   '{0}, possibly {1}': '{0}，可能{1}',
@@ -29,7 +26,6 @@ export const production = {
   '{0}, with {1}': '{0}，涉及 {1}',
 
   // How an error stands
-  Ignored: '已忽略',
   'Being fixed in {0}': '正在 {0} 中修复',
   'Fixed, not released yet': '已修复，尚未发布',
   'Fixed, released {0}': '已修复，{0}发布',
@@ -48,10 +44,8 @@ export const production = {
   // The task that repairs it
   'Fix error': '修复错误',
   'The error details could not be loaded.': '无法加载错误的详情。',
-  'The task was not added.': '任务没有添加。',
   'Discard task?': '放弃任务？',
   'Your changes are lost.': '你的更改会丢失。',
-  'Keep editing': '继续编辑',
 
   // Sources
   Sources: '来源',
@@ -59,14 +53,12 @@ export const production = {
   '{0} sources': '{0} 个来源',
   'Connected sources': '已连接的来源',
   'Add source': '添加来源',
-  'Remove “{0}”?': '移除“{0}”？',
   'Its errors are no longer shown, and its key is deleted from this computer.': '不再显示它的错误，它的密钥也会从这台电脑上删除。',
   'The source was not removed.': '未能移除来源。',
   'Connect a source': '连接来源',
   'Nothing was connected.': '没有连接。',
   'Source type': '来源类型',
   'The slug, or the full URL of a self-hosted Sentry': '组织的 slug，或自建 Sentry 的完整网址',
-  Token: 'Token',
   'A personal token with read access to issues and events': '个人 token，需要 issue 和事件的读取权限',
   'Prints one line of JSON per error, with an {0} and a {1}. {2}': '每个错误输出一行 JSON，其中有 {0} 和 {1}。{2}',
 };

@@ -48,7 +48,6 @@ export const agents = {
   'Used by a workflow': '有工作流正在使用',
   'It is used by {0}. Remove it there first.': '{0}正在使用它，请先从那里移除。',
   'Delete agent?': '删除 agent？',
-  '“{0}” will be permanently deleted.': '“{0}”会被永久删除。',
   'The agent was not deleted.': '未能删除 agent。',
 
   // A new agent
@@ -58,7 +57,6 @@ export const agents = {
   Generate: '生成',
   'Generating…': '正在生成…',
   'The agent was not generated.': '未能生成 agent。',
-  Templates: '模板',
   Blank: '空白',
   Reviewer: '评审员',
   'Reviews code changes': '评审代码更改',
@@ -76,8 +74,6 @@ export const agents = {
   // Its icons
   'Test tube': '试管',
   Shield: '盾牌',
-  Bug: '虫子',
-  Lock: '锁',
   Book: '书',
   'Page|icon': '纸页',
   Wand: '魔杖',
@@ -87,16 +83,12 @@ export const agents = {
   Layers: '图层',
   Graph: '节点图',
   Box: '盒子',
-  Star: '星星',
-  Window: '窗口',
   Robot: '机器人',
 
   // Trying one
   Try: '试用',
   'Try “{0}”': '试用“{0}”',
   'Save your changes first': '请先保存更改',
-  'Starting…': '正在开始…',
-  'The task was not started.': '未能开始任务。',
 
   // A workflow
   'Workflow name': '工作流名称',
@@ -125,9 +117,7 @@ export const agents = {
   '{0} You': '{0} 你',
   'Add agent': '添加 agent',
   'All agents are in the workflow': '所有 agent 都已在工作流中',
-  'Not found': '找不到',
   Working: '进行中',
-  '{0} turns': '{0} 轮',
   'Checks the work': '检查工作',
   'at most {0} times': '最多 {0} 次',
   'Back to {1}, at most {0} times': '退回给 {1}，最多 {0} 次',
@@ -135,7 +125,6 @@ export const agents = {
   'The task is always included': '总是包含任务本身',
   Parallel: '并行',
   'Parallel with {0}': '与 {0} 并行',
-  'Send back': '退回',
   'Until the work passes': '直到工作通过',
   'To|send back': '退回给',
   'Send back to': '退回给',

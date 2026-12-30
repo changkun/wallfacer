@@ -1,6 +1,5 @@
 // Events, their calendars and what is done at them.
 export const schedule = {
-  Calendar: '日历',
   'Connected calendars': '已连接的日历',
   'Unknown calendar': '未知的日历',
   'Connect calendar': '连接日历',
@@ -8,8 +7,6 @@ export const schedule = {
   'Read-only calendar. {0}': '只读日历。{0}',
   'Open in {0}': '在 {0} 中打开',
   'Open link': '打开链接',
-  Routine: '定期任务',
-  List: '列表',
   Week: '周',
   'Previous week': '上一周',
   'Next week': '下一周',
@@ -17,7 +14,6 @@ export const schedule = {
   'No events today.': '今天没有日程。',
   'No more events until {0}.': '{0}之前没有其他日程。',
   'Show fewer': '收起',
-  Less: '收起',
   '{0} runs': '{0} 次运行',
   'Task starts': '任务开始',
   'Starts a task': '会开始一个任务',
@@ -55,34 +51,26 @@ export const schedule = {
   'Change the date in the calendar it is from.': '请在它的日历中更改日期。',
   'Your changes to this event will be lost.': '你对这个日程的更改会丢失。',
   'This new entry will be lost.': '新写的内容会丢失。',
-  'Not saved.': '没有保存。',
   'The event was not opened.': '未能打开日程。',
   'The note was not opened.': '未能打开笔记。',
-  'Delete “{0}”?': '删除“{0}”？',
   'This deletes all events of the series and their automations.': '这会删除整个系列的日程和它们的自动化。',
   'This also deletes its automations.': '它的自动化也会删除。',
   'It is also deleted from the calendar.': '日历中的日程也会删除。',
   'The event was not deleted.': '未能删除日程。',
-  'New routine': '新定期任务',
 
   // What is still missing
   'Enter a title.': '请填写标题。',
-  'Choose a date and time.': '请选择日期和时间。',
   'Choose a time in the future.': '请选择以后的时间。',
-  'Describe the task.': '请描述任务。',
   'The end date is before the start date.': '结束日期早于开始日期。',
   'The end is before the start.': '结束早于开始。',
 
   // What is done at an event
   'Apply to': '适用于',
-  Brief: '简报',
   'Write brief': '写简报',
   'Create note': '新建笔记',
   'Write summary': '写总结',
   'Start task': '开始任务',
-  Before: '开始前',
   'At start': '开始时',
-  After: '结束后',
   'The automations were not saved.': '自动化没有保存。',
   'Set up in workspace {0}. A change moves it to this workspace.': '在工作区 {0} 中设置。更改后会移到当前工作区。',
 
@@ -101,4 +89,6 @@ export const schedule = {
   'The day before at 6 PM': '前一天 18:00',
   'The day before at 9 AM': '前一天 9:00',
   'Notifications are blocked in this browser. {0}': '这个浏览器屏蔽了通知。{0}',
+  'Before|event': '开始前',
+  'After|event': '结束后',
 };

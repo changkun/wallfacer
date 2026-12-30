@@ -22,7 +22,7 @@ const more = computed(() => touched.works.length > FEW || touched.works.some((wo
 
 <template>
   <section class="touched" aria-labelledby="files-touched">
-    <h2 id="files-touched">Changed</h2>
+    <h2 id="files-touched">{{ t('Changed', { as: 'files' }) }}</h2>
     <div v-for="work in shown" :key="work.task.id" class="touched__work">
       <h3>
         <RouterLink :to="taskLink(work.task.id)" :title="work.task.title">{{ work.task.title }}</RouterLink>

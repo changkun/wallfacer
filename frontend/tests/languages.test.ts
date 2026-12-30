@@ -1,5 +1,4 @@
-// Every text of the console has its entry in every table, and no table has another one. The
-// folders are translated one after the other: FINISHED names those that are.
+// Every text of the console has its entry in every table, and no table has another one.
 import { readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
@@ -7,64 +6,16 @@ import { allTexts, folderOf, textsOf } from '../scripts/i18n/messages';
 import { NAMES, neededOf, PLAIN, plainOf, tablesOf } from '../scripts/i18n/tables';
 import { LANGUAGES } from '../src/i18n';
 
-/** A folder of src/ with a "/" at its end, or a file. It goes away once it has every folder. */
-const FINISHED = [
-  'agents/',
-  'analytics/',
-  'api/',
-  'attachments/',
-  'comments/',
-  'hooks/',
-  'demo/',
-  'docs/LocalDocsPage.vue',
-  'inbox/',
-  'landing/',
-  'board/',
-  'chat/',
-  'lib/',
-  'preview/',
-  'recording/',
-  'models/',
-  'rules/',
-  'settings/',
-  'production/',
-  'routines/',
-  'schedule/',
-  'server/',
-  'files/',
-  'notes/',
-  'plan/',
-  'projects/',
-  'settings/AppearanceTab.vue',
-  'settings/SettingsPage.vue',
-  'shell/',
-  'steps/',
-  'shipping/',
-  'stores/',
-  'task/',
-  'team/',
-  'terminal/',
-  'ui/',
-  'whiteboard/',
-];
-const isFinished = (file: string) => FINISHED.some((done) => (done.endsWith('/') ? file.startsWith(done) : file === done));
-
 const texts = allTexts();
 const placesOf = (text: string) => [...text.matchAll(/\{\d+\}/g)].map(([place]) => place).sort();
 const at = ({ file, line }: { file: string; line: number }) => `${file}:${line}`;
-
-it('names only folders and files that have texts as finished', () => {
-  const files = [...new Set([...texts.asked, ...texts.plain].map(({ file }) => file))];
-  expect(FINISHED.filter((done) => !files.some((file) => file.startsWith(done)))).toEqual([]);
-});
 
 it('looks up nothing but texts that stand in the source', () => {
   expect(texts.unknown.map((u) => `${at(u)} ${u.text}`)).toEqual([]);
 });
 
-it('has every text of a finished folder looked up', () => {
-  const left = plainOf(texts).filter(({ file }) => isFinished(file));
-  expect(left.map((l) => `${at(l)} ${l.text}`), 'put it in t(), or into scripts/i18n/plain.txt when no person reads it').toEqual([]);
+it('has every text looked up', () => {
+  expect(plainOf(texts).map((l) => `${at(l)} ${l.text}`), 'put it in t(), or into scripts/i18n/plain.txt when no person reads it').toEqual([]);
 });
 
 it('has no exception that nothing needs any more', () => {
@@ -83,9 +34,9 @@ describe.each(Object.keys(LANGUAGES).filter((name) => name !== 'en'))('the table
   const ofPages = entries.filter(({ name }) => name !== 'answers');
   const needed = neededOf(language, texts.asked);
 
-  it('have every text of a finished folder', () => {
+  it('have every text', () => {
     const has = new Set(entries.map(({ key }) => key));
-    const missing = [...needed].filter(([key, { files }]) => !has.has(key) && [...files].some(isFinished));
+    const missing = [...needed].filter(([key]) => !has.has(key));
     expect(missing.map(([key, { files }]) => `${key} (${[...files].join(', ')})`), `bun run texts ${language} <folder>`).toEqual([]);
   });
 

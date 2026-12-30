@@ -31,14 +31,9 @@ export const projects = {
   '{0} of {1} done': '已完成 {0} / {1}',
   'What has landed could not be loaded.': '无法加载已合并的更改。',
   Live: '已上线',
-  'On another computer': '在另一台电脑上',
   '{1} of {0} parts': '{1} / {0} 个部分',
-  'No longer yours': '不再由你负责',
-  'Manual only': '仅手动运行',
   'After {0}': '在“{0}”之后',
   'After {0} tasks': '在 {0} 个任务之后',
-  Reverted: '已还原',
-  Reverting: '正在还原',
 
   // Its plan and its notes
   'Plan actions': '规划操作',

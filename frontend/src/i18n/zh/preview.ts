@@ -3,8 +3,6 @@ export const preview = {
   'The app': '应用',
   'This page cannot be shown here. {0}': '这个页面不能在这里显示。{0}',
   'The app runs at {0} on the computer with Wallfacer. Open Wallfacer there to see it.': '应用在运行 Wallfacer 的电脑上，地址是 {0}。请在那台电脑上打开 Wallfacer 查看。',
-  Page: '页面',
-  Phone: '手机',
   'Page width': '页面宽度',
   Full: '全宽',
   'Open in new tab': '在新标签页中打开',

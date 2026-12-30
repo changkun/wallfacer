@@ -125,7 +125,7 @@ const SCREENS: Symbol[] = [
   { id: 'field', name: t('Text field'), also: t('input form name'), worded: true, parts: [words(2, 0, t('Name'), 16), round(0, 26, 230, 42)] },
   { id: 'select', name: t('Select', { as: 'field' }), also: t('list menu dropdown choose'), worded: true, parts: [round(0, 0, 200, 42), words(12, 9, t('Choose')), line([[172, 17], [180, 26], [188, 17]])] },
   { id: 'checkbox', name: t('Checkbox'), also: t('option tick'), worded: true, parts: [box(0, 0, 24, 24), line([[5, 12], [10, 19], [20, 5]]), words(36, 0, t('Option'))] },
-  { id: 'switch', name: t('Switch'), also: t('toggle on off'), worded: true, parts: [round(0, 0, 52, 26, GREEN), oval(28, 3, 20, 20, '#ffffff'), words(64, 1, t('On'))] },
+  { id: 'switch', name: t('Switch'), also: t('toggle on off'), worded: true, parts: [round(0, 0, 52, 26, GREEN), oval(28, 3, 20, 20, '#ffffff'), words(64, 1, t('On', { as: 'switch' }))] },
   { id: 'tabs', name: t('Tabs'), also: t('navigation'), worded: true, parts: [box(0, 0, 90, 38, BLUE, t('One', { as: 'tab' })), box(90, 0, 90, 38, 'transparent', t('Two', { as: 'tab' })), box(180, 0, 90, 38, 'transparent', t('Three', { as: 'tab' }))] },
   { id: 'list', name: t('List'), also: t('rows items'), worded: true, parts: [round(0, 0, 240, 156), ...[52, 104].map((y) => line([[0, y], [240, y]])), ...[0, 1, 2].map((i) => words(16, 14 + i * 52, t('Row {0}', i + 1)))] },
   { id: 'table', name: t('Table'), also: t('grid columns'), worded: true, parts: [

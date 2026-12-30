@@ -10,8 +10,6 @@ export const files = {
   'What agents make and change appears here.': 'Agent 新建和更改的内容会显示在这里。',
   'The pages could not be loaded.': '无法加载页面。',
   'The changes of tasks could not be loaded.': '无法加载任务的更改。',
-  Changed: '最近更改',
-  Less: '收起',
   Empty: '空文件夹',
   'The folder could not be opened. {0}': '无法打开文件夹。{0}',
   'On lines that are not there any more': '所在的行已不存在',
@@ -26,7 +24,6 @@ export const files = {
   'The file was not created.': '未能新建文件。',
   'The folder was not created.': '未能新建文件夹。',
   'New name': '新名称',
-  'The name was not changed.': '未能更改名称。',
   'Delete file?': '删除文件？',
   'Delete folder?': '删除文件夹？',
   'Delete page?': '删除页面？',
@@ -45,7 +42,6 @@ export const files = {
   'Saved {0}': '保存于 {0}',
   'The file was not saved. {0}': '未能保存文件。{0}',
   'Your changes to {0} are not saved.': '你对 {0} 的更改还没有保存。',
-  Preview: '预览',
   'Ask about this file': '询问这个文件',
   'Ask about this page': '询问这个页面',
   'The file could not be opened. {0}': '无法打开文件。{0}',
@@ -60,14 +56,12 @@ export const files = {
   'This file was changed on disk.': '这个文件在磁盘上有更改。',
   'This file was deleted on disk.': '这个文件已从磁盘上删除。',
   'Green: on disk. Red: your version.': '绿色：磁盘上的版本。红色：你的版本。',
-  Overwrite: '覆盖',
   'Discards your version': '放弃你的版本',
   'Replaces the version on disk': '替换磁盘上的版本',
 
   // Beside the lines
   'Add a comment': '添加评论',
   'Resolved comments': '已解决的评论',
-  'Comment on line {0}': '评论第 {0} 行',
   'Show {0} comments on line {1}': '显示第 {1} 行的 {0} 条评论',
   'Not committed yet': '还没有提交',
 
@@ -96,4 +90,7 @@ export const files = {
   unfold: '展开',
   Completions: '补全',
   'Selection deleted': '已删除选中的内容',
+  Compare: '对比',
+  to: '到',
+  'Changed|files': '最近更改',
 };

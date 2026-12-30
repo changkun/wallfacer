@@ -21,7 +21,7 @@ const choices = <T extends string>(names: Record<T, string>, needs: Partial<Reco
   ...(Object.keys(names) as T[]).map((value) => ({ value: value as T | '', label: names[value], disabled: !!needs[value], hint: needs[value] || hints[value] })),
 ];
 const LANDS: Record<RuleLand, string> = { pull: t('Pull request'), pull_merged: t('By person'), push: t('Push') };
-const LOOKS: Record<RuleReview, string> = { agent: t('Agent'), person: t('Person') };
+const LOOKS: Record<RuleReview, string> = { agent: t('Agent'), person: t('Person', { as: 'reviewer' }) };
 const MAY: Record<RuleAlone, string> = { nothing: t('Off'), start: t('Start', { as: 'rule' }) };
 // Another person sees the change at the host, where there is one to see only with a pull request.
 const lands = () => choices<RuleLand>(LANDS, { push: props.rules.review === 'person' ? t('Another person can only review pull requests') : '' }, { pull_merged: t('In a pull request') });

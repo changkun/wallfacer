@@ -33,7 +33,8 @@ export interface Texts {
 }
 
 const TESTS = /\.test\.ts$/;
-const NOT_READ = /^i18n\/|\.gen\.ts$|\.d\.ts$/;
+/** The tables, what is generated, and the list of the guide, which has every language in it. */
+const NOT_READ = /^i18n\/|\.gen\.ts$|\.d\.ts$|^docs\/docIndex\.ts$/;
 
 /** Every file that has texts. */
 export function sources(): string[] {

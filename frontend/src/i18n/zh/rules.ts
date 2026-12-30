@@ -1,7 +1,6 @@
 // The rules of an organization, in words.
 export const rules = {
   // What follows "Changes are merged", and in Chinese what follows 更改.
-  'by pull request': '通过 pull request 合并',
   'by a person in a pull request': '由人在 pull request 中合并',
   'by direct push': '通过直接推送合并',
   'Changes are merged {0}': '更改{0}',
@@ -20,7 +19,6 @@ export const rules = {
 
   // Bypassing one
   Bypass: '绕过',
-  'Bypass rule?': '绕过规则？',
   'Enter a reason. It is recorded in the commit.': '请输入原因，它会记录在提交中。',
   'The site is down': '网站无法访问',
 };

@@ -33,7 +33,7 @@ const earlier = computed(() => props.rows.length - shown.value.length);
       <span class="chain__many">{{ tn(rows.length, '{0} step', '{0} steps') }}</span>
       <span class="chain__tools" :title="toolsOf(rows)">{{ toolsOf(rows) }}</span>
       <span class="chain__end">
-        <span v-if="failed" class="chain__failed">{{ failed }} failed</span>
+        <span v-if="failed" class="chain__failed">{{ t('{0} failed', { as: 'steps' }, failed) }}</span>
         <span v-if="thought" title="Thinking">{{ tokens(thought) }} tokens</span>
         <span v-if="took">{{ took }}</span>
       </span>

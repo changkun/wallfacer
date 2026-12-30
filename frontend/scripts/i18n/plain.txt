@@ -11,15 +11,16 @@ agents/templates.ts: You write tests for a repository. Change nothing but tests 
 agents/templates.ts: You write the documentation of a repository. Change no code.\n\n…\n\nFind the documents that the task is about, and everything else that describes the same thing. Compare each sentence with the code, and run the commands and examples where that is safe. Then repair what is wrong, add what a reader needs and does not find, and take out what is gone.\n\n- Write for one reader, who wants to do something. Begin with what they do, and give the reason only where it helps.\n- Use short sentences and the words that the program shows. Call one thing by one name.\n- Keep the tone, the structure and the format of what is there.\n- Do not praise, and do not promise what the code does not do.\n\nAt the end, list what you changed, and what you found in the code that the documentation could not explain.
 api/client.ts: Bearer …
 attachments/FilesField.vue: Files
-landing/questions.ts: line questions
 board/columns.ts: waiting
 chat/prefs.ts: Enter
 chat/subject.ts: notes
 chat/talks.ts: task:…
+docs/page.ts: http://docs/docs/…/
 files/fileTree.ts: empty
 files/fileTree.ts: failed
 files/fileTree.ts: loading
 files/markdownPage.ts: http://files/…
+landing/questions.ts: line questions
 lib/format.ts: B
 lib/format.ts: M
 lib/labels.ts: Enterprise
@@ -28,7 +29,16 @@ lib/labels.ts: Max
 lib/labels.ts: Pro
 lib/labels.ts: Team
 lib/markdown.ts: noopener noreferrer
+notes/OpenNote.vue: To do
+notes/RecordButton.vue: btn quiet
+notes/draft.ts: About the note “…” (…).
+notes/draft.ts: About “…” from the note “…” (…):
+notes/draft.ts: Write a spec with the title “…”.
+plan/map/GraphCanvas.vue: Arrow
+plan/map/GraphCanvas.vue: M… …C… … … … … …
 preview/programs.ts: app…
+projects/projects.ts: General
+schedule/work.ts: T
 settings/GithubApp.vue: Iv23…
 settings/GithubApp.vue: My Wallfacer
 settings/GithubApp.vue: https://github.com
@@ -41,15 +51,12 @@ settings/accountFields.ts: https://api.latere.ai/v1/models
 settings/accountFields.ts: https://api.openai.com/v1
 settings/speechLanguages.ts: af am ar as az ba be bg bn bo br bs ca cs cy da de el en es et eu fa fi fo fr gl gu ha he hi hr ht hu hy id is it ja jw ka kk km kn ko la lb ln lo
 settings/speechLanguages.ts: lt lv mg mi mk ml mn mr ms mt my ne nl nn no oc pa pl ps pt ro ru sa sd si sk sl sn so sq sr su sv sw ta te tg th tk tl tr tt uk ur uz vi yi yo yue zh
-notes/OpenNote.vue: To do
-notes/RecordButton.vue: btn quiet
-notes/draft.ts: About the note “…” (…).
-notes/draft.ts: About “…” from the note “…” (…):
-notes/draft.ts: Write a spec with the title “…”.
-plan/map/GraphCanvas.vue: Arrow
-plan/map/GraphCanvas.vue: M… …C… … … … … …
-projects/projects.ts: General
 shell/openFolder.ts: /next
+shipping/ReleaseHooks.vue: err
+shipping/ShipSettings.vue: ./release.sh {version}
+shipping/facts.ts: todo
+shipping/review/ReviewForm.vue: quiet lead
+shipping/way.ts: err
 steps/events.ts: Agent
 steps/events.ts: Task
 steps/events.ts: note
@@ -91,13 +98,6 @@ task/readyTexts.ts: Undo everything that the task did not ask for, and list it.
 task/readyTexts.ts: Update {the dependency} to its latest version. Read what has changed since ours, adapt the code where it has to be, and say what behaves differently now.
 task/remarks.ts: … writes about this task:
 team/TeamCard.vue: team:…
-schedule/work.ts: T
-shell/openFolder.ts: /next
-shipping/ReleaseHooks.vue: err
-shipping/ShipSettings.vue: ./release.sh {version}
-shipping/facts.ts: todo
-shipping/review/ReviewForm.vue: quiet lead
-shipping/way.ts: err
 ui/QrCode.vue: M… …h1v1h-1z
 ui/diagram/frames.ts:  … https:
 ui/diagram/frames.ts: <style>… body > svg { display: block; width: 100%; height: 100vh; max-width: none !important; }</style>

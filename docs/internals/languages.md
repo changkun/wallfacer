@@ -25,7 +25,7 @@ const count = tn(tasks.length, '{0} task', '{0} tasks');
 - **Write whole sentences.** A sentence that is put together from pieces cannot be translated: write `t('Remove {0}?', name)`, and `on ? t('It is on.') : t('It is off.')`.
 - **Give `t()` the text itself**, never a variable. The tests read the source and do not run it.
 - **Say which meaning**, where one English word has two: `t('Search', { as: 'place' })`.
-- **Take dates, durations and numbers from `lib/format.ts`.** They follow the language. `plural()` is English only and is for folders that are not translated yet.
+- **Take dates, durations and numbers from `lib/format.ts`.** They follow the language.
 - **A sentence of the server** is looked up with `fromServer()`, and `api/client.ts` does it for each refusal.
 - A new part with a property that a person reads, such as `help`, has its name in `scripts/i18n/texts.ts`. `title`, `label`, `placeholder` and the like are known.
 - `translate="no"` on an element leaves what is in it alone. `code`, `pre` and `kbd` need no such word.
@@ -43,15 +43,12 @@ The lines stand under the name of the table that they belong to: `src/i18n/zh/bo
 
 Then `bunx vitest run tests/languages.test.ts` says what is missing, left over or in the wrong place.
 
-## Finishing a Folder
+## Before a Commit
 
-`FINISHED` in `frontend/tests/languages.test.ts` names the folders that are held to all of this.
-
-1. Put each text that `bun run texts zh board` lists as not in `t()` into `t()` or `tn()`. A text that no person reads goes into `scripts/i18n/plain.txt`, a name that every language keeps into `names.txt`.
-2. Look at sentences that are put together with `+`, `.join()` or a template string, and write them whole.
-3. Fill in the table, and add `'board/'` to `FINISHED`.
-4. Run `bun run typecheck` and `bun run test`. English has to stay as it is, so a test of a page changes only where it reads a source file.
-5. Look at its screens in Chinese, wide and on a phone:
+1. Look at sentences that are put together with `+`, `.join()` or a template string, and write them whole.
+2. A text that no person reads goes into `scripts/i18n/plain.txt`, a name that every language keeps into `names.txt`.
+3. Run `bun run typecheck` and `bun run test`.
+4. Look at the screens in Chinese, wide and on a phone:
 
 ```bash
 UI_LANG=zh frontend/scripts/ui-shots/ui-test.sh --only board,board-empty --shots ./out

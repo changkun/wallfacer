@@ -17,8 +17,6 @@ export const steps = {
 
   // What it has done
   '{0} steps': '{0} 个步骤',
-  '{0} failed': '{0} 个失败',
-  '{0} tokens': '{0} token',
   '{0} items': '{0} 项',
   Tool: '工具',
   'Comment {0}': '评论 {0}',
@@ -27,5 +25,6 @@ export const steps = {
   // What a reviewer has answered
   'Requirement {0}: {1}': '要求 {0}：{1}',
   'No faults found': '没有发现问题',
-  Kept: '坚持原意见',
+  'Kept|objection': '坚持原意见',
+  '{0} failed|steps': '{0} 个失败',
 };

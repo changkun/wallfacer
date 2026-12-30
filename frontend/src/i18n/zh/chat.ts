@@ -1,12 +1,9 @@
 // The chat with the agent: its messages and answers, the field for a message, and the list of chats.
 export const chat = {
   // The conversation
-  Answer: '回答',
-  Messages: '消息',
   'The messages could not be loaded.': '无法加载消息。',
   'Sending…': '正在发送…',
   'Writing a task…': '正在写任务…',
-  Stopping: '正在停止',
   'No answer from the agent.': 'Agent 没有回答。',
   'The agent stopped with an error.': 'Agent 因出错而停止。',
   'Changes undone': '更改已撤销',
@@ -15,7 +12,6 @@ export const chat = {
   'The earlier text was restored.': '已恢复之前的文字。',
   'Context: {0}': '关于：{0}',
   'New spec: {0}{1}': '新设计文档：{0}{1}',
-  'Starts next': '即将开始',
   '{0} input tokens': '输入 {0} token',
   '{0} cached input tokens': '从缓存读取 {0} token',
   '{0} cached input tokens ({1})': '从缓存读取 {0} token ({1})',
@@ -26,7 +22,6 @@ export const chat = {
   // The field for a message
   'Message the agent…': '给 agent 发消息…',
   'What should be built?': '要实现什么？',
-  'Send ({0})': '发送 ({0})',
   'Stop the answer': '停止回答',
   'The answer was not stopped.': '未能停止回答。',
   'The message was not sent. {0}': '消息没有发出。{0}',
@@ -41,7 +36,6 @@ export const chat = {
   'Spec…': '设计文档…',
   'a task': '任务',
   '{0}: ': '{0}：',
-  '{0}: {1}': '{0}：{1}',
   'Unknown spec': '未知的设计文档',
   'Untitled spec': '未命名的设计文档',
   'No specs found.': '没有找到设计文档。',
@@ -49,10 +43,8 @@ export const chat = {
   'Sent after this answer.': '这次回答结束后发送。',
   'Sent when the agent is free.': 'Agent 空闲后发送。',
   'Waiting for “{0}” to finish.': '等待“{0}”中的回答结束。',
-  'The message was not removed.': '未能移除消息。',
   'No model connected. {0}': '还没有连接模型。{0}',
   'The suggestions could not be loaded.': '无法加载建议。',
-  '{0} files': '{0} 个文件',
 
   // The list of chats
   'All chats': '所有对话',

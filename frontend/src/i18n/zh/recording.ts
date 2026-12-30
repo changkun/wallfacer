@@ -6,7 +6,7 @@ export const recording = {
   'The microphone was disconnected. The recording so far is saved.': '麦克风已断开，之前的录音已保存。',
 
   // While it records
-  'Wallfacer is not responding. Keep this window open: the recording is uploaded when the connection is back.': 'Wallfacer 没有回应。请不要关闭这个窗口，恢复连接后会上传录音。',
+  'Wallfacer is not responding. Keep this window open: the recording is uploaded when the connection is back.': 'Wallfacer 没有响应。请不要关闭这个窗口，恢复连接后会上传录音。',
   'The microphone was disconnected. Only the call is recorded.': '麦克风已断开，只录下通话的声音。',
   'The microphone is muted.': '麦克风已静音。',
   'No sound from the microphone. Check that the right one is selected.': '麦克风没有声音，请检查是否选对了麦克风。',

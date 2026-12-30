@@ -33,7 +33,7 @@ const starting = useAction(async () => { emit('change', await writeBrief(props.n
     Written {{ dateTime(brief.since!, now) }}<template v-if="brief.from?.length">, from <template v-for="(from, i) in brief.from" :key="from.id">{{ i ? t(', ') : '' }}<RouterLink class="link" :to="noteLink(from.id)">{{ from.title || t('a note') }}</RouterLink> of {{ dateTime(from.at, now) }}</template></template>.
   </p>
   <button v-if="brief?.state !== 'writing'" type="button" class="btn" :class="brief?.text ? 'quiet lead' : 'sm'" :disabled="starting.busy()" @click="starting.run()">
-    {{ brief?.text ? t('Rewrite') : brief?.problem ? t('Retry') : t('Write') }}
+    {{ brief?.text ? t('Rewrite') : brief?.problem ? t('Retry') : t('Write', { as: 'brief' }) }}
   </button>
 </template>
 

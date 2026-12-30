@@ -5,7 +5,6 @@ export const inbox = {
   'a workspace': '一个工作区',
   'Nothing waits for you': '没有等你处理的事项',
   'The notifications could not be loaded.': '无法加载通知。',
-  'The hook was not started.': '未能启动钩子。',
 
   // The step of each thing
   'Allow “{0}”': '允许“{0}”',
@@ -26,9 +25,7 @@ export const inbox = {
   'Slack no longer takes messages': 'Slack 不再接收消息',
 
   // Why it waits
-  '{0}. {1}': '{0}。{1}',
   'Since “{0}”': '从“{0}”开始',
-  '{0} proposals': '{0} 个提议',
   'Local and remote {0} have diverged': '本地和远程的 {0} 不一致',
   'The hooks of {0} are not allowed yet': '{0} 的钩子还没有得到允许',
   '“{0}” failed': '“{0}”失败',

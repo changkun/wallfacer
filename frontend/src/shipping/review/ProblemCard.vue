@@ -78,7 +78,7 @@ function decide(take: boolean) {
       />
       <MarkdownText v-else class="problem__text" typed :text="text" />
       <div v-if="!writing" class="problem__foot">
-        <button v-if="!kept" type="button" class="btn quiet lead" title="Adds it to your review" @click="decide(true)">Keep</button>
+        <button v-if="!kept" type="button" class="btn quiet lead" title="Adds it to your review" @click="decide(true)">{{ t('Keep', { as: 'problem' }) }}</button>
         <button v-if="!dropped" type="button" class="btn quiet" :class="{ 'at-edge': kept }" title="Leaves it out of your review" @click="decide(false)">Drop</button>
         <button v-if="kept" type="button" class="icon-btn" aria-label="Edit comment" title="Edit comment" @click="writing = true"><AppIcon name="edit" :size="14" /></button>
       </div>

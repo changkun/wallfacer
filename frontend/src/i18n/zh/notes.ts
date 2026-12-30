@@ -34,15 +34,12 @@ export const notes = {
   'Note shared with the team.': '已和团队共享笔记。',
   'The note is still shared.': '未能停止共享，笔记仍在共享。',
   'Note no longer shared.': '已停止共享笔记。',
-  'Delete “{0}”?': '删除“{0}”？',
   'Its text, transcript and recording will be permanently deleted. Its tasks and specs are kept.': '它的正文、逐字稿和录音会永久删除，它的任务和设计文档会保留。',
   'Its text, transcript and recording will be permanently deleted, also for the team. Its tasks and specs are kept.': '它的正文、逐字稿和录音会永久删除，团队也无法再看到。它的任务和设计文档会保留。',
   'The note was not deleted.': '未能删除笔记。',
   'Note deleted.': '已删除笔记。',
 
   // The brief for an event
-  Brief: '简报',
-  Write: '撰写',
   Rewrite: '重新撰写',
   'Writing the brief…': '正在撰写简报…',
   'A summary of earlier decisions, open promises and what was merged since.': '总结以前的决定、尚未兑现的承诺，以及此后合并的更改。',
@@ -66,9 +63,7 @@ export const notes = {
   'The proposal was not dismissed.': '未能忽略建议。',
   'The proposal was not restored.': '未能恢复建议。',
   'The status could not be loaded.': '无法加载状态。',
-  Released: '已发布',
   'Released in {0}': '已在 {0} 中发布',
-  'On {0}': '在 {0} 上',
   ', |between facts': '，',
 
   // The transcript
@@ -84,16 +79,13 @@ export const notes = {
   'Anna: Good morning, everyone.': '小林：大家早上好。',
   'Discard transcript?': '放弃逐字稿？',
   'The transcript is not saved.': '逐字稿还没有保存。',
-  'Keep editing': '继续编辑',
 
   // The recording
-  Record: '录音',
   Audio: '声音来源',
   Microphone: '麦克风',
   'Microphone + call': '麦克风和通话',
   'Get consent from everyone before you record.': '录音前请征得所有人的同意。',
   'Next, share the tab with the call and turn on its audio.': '接下来请共享通话所在的标签页，并打开它的声音。',
-  'Starting…': '正在开始…',
   'The recording did not start.': '未能开始录音。',
   'The recording was not stopped.': '未能停止录音。',
   'This note is being recorded in another window.': '这条笔记正在另一个窗口中录音。',
@@ -111,4 +103,6 @@ export const notes = {
   'Delete recording?': '删除录音？',
   'It will be permanently deleted. The transcript is kept.': '录音会永久删除，逐字稿会保留。',
   'The recording was not deleted.': '未能删除录音。',
+  Summarize: '总结',
+  'Write|brief': '撰写',
 };
