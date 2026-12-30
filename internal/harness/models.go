@@ -168,12 +168,31 @@ var (
 	openAINames = regexp.MustCompile(`^(gpt|chatgpt|codex|o\d)`)
 )
 
+// pin stands behind the name of a harness that was chosen with its model.
+const pin = ":"
+
+// pinned reads a choice that names its harness, as harness:model or as harness: for the model
+// that the harness takes. Names of models can have the sign too, as qwen3:32b has, so it counts
+// only behind the ID of a harness.
+func pinned(choice string) (Choice, bool) {
+	name, model, has := strings.Cut(choice, pin)
+	id, known := ParseID(name)
+	if !has || !known {
+		return Choice{}, false
+	}
+	return Choice{Harness: id, Model: strings.TrimSpace(model)}, true
+}
+
 // AccountOf reads the choice of a person: the name of an account, of a model, or both as
-// account/model. It returns the model without the account, which is empty for the default
-// one. A name that says nothing about its account belongs to that of the default model,
-// and then ok is false.
+// account/model, or a harness with a model as harness:model. It returns the model without what
+// stands before it, which is empty for the default one. A name that says nothing about its
+// account belongs to that of the default model, and then ok is false.
 func AccountOf(choice string) (a account.ID, model string, ok bool) {
 	choice = strings.TrimSpace(choice)
+	if named, ok := pinned(choice); ok {
+		a, _ := accountOf(named.Harness)
+		return a, named.Model, true
+	}
 	if maker, name, both := strings.Cut(choice, "/"); both {
 		if a := account.ID(strings.ToLower(maker)); a != account.Others {
 			if _, known := providerOf(a); known {

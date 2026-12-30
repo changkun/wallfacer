@@ -65,6 +65,13 @@ func TestFor_WhatRunsAModel(t *testing.T) {
 		"Cursor":                             {has: []ID{Claude, Cursor}, choice: "cursor/gpt-5", need: work, want: Pick{Cursor, "gpt-5"}},
 		"another provider":                   {has: []ID{Claude, OpenCode, Pi}, choice: "groq/kimi-k2", need: work, want: Pick{OpenCode, "groq/kimi-k2"}},
 		"another provider with Pi alone":     {has: []ID{Claude, Pi}, choice: "groq/kimi-k2", need: work, want: Pick{Pi, "groq/kimi-k2"}},
+		"a harness by its name":              {has: []ID{Claude, OpenCode, Pi}, choice: "pi:openrouter/kimi-k3", need: work, want: Pick{Pi, "openrouter/kimi-k3"}},
+		"the default model of a harness":     {has: []ID{Claude, OpenCode, Pi}, choice: " Pi: ", need: work, want: Pick{Pi, ""}},
+		"a harness that comes first":         {has: []ID{Claude, OpenCode, Pi}, choice: "opencode:groq/kimi-k2", need: work, want: Pick{OpenCode, "groq/kimi-k2"}},
+		"a harness of one account":           {has: []ID{Claude, Codex}, keys: []account.ID{account.OpenAI}, choice: "codex:house-model", need: work, want: Pick{Codex, "house-model"}},
+		"a harness and a model with a colon": {has: []ID{OpenCode, Pi}, choice: "pi:ollama/qwen3:32b", need: work, want: Pick{Pi, "ollama/qwen3:32b"}},
+		"a colon in the name of a model":     {has: []ID{Codex, OpenCode}, keys: []account.ID{account.OpenAI}, choice: "qwen3:32b", need: work, want: Pick{Codex, "qwen3:32b"}},
+		"a colon behind a provider":          {has: []ID{OpenCode, Pi}, choice: "ollama/pi:32b", need: work, want: Pick{OpenCode, "ollama/pi:32b"}},
 		"Claude with a key and Pi alone":     {has: []ID{Pi}, keys: []account.ID{account.Claude}, choice: "sonnet", need: work, want: Pick{Pi, "anthropic/claude-sonnet-5-6"}},
 		"OpenAI with a key and Pi alone":     {has: []ID{Pi}, keys: []account.ID{account.OpenAI}, choice: "openai", need: work, want: Pick{Pi, "openai/gpt-5.5"}},
 		"nothing chosen":                     {has: []ID{Claude, Codex}, keys: []account.ID{account.OpenAI}, need: work, want: Pick{Claude, ""}},
@@ -155,6 +162,8 @@ func TestFor_WhatIsMissing(t *testing.T) {
 		"no program at all":            {want: Claude, says: "Claude cannot be used yet: Claude Code is not on this computer."},
 		"no program of the account":    {has: []ID{Claude}, choice: "gpt-5", want: Codex, says: "OpenAI cannot be used yet: Codex is not on this computer."},
 		"a program without an account": {has: []ID{Codex}, choice: "gpt-5", want: Codex, says: "OpenAI is not connected."},
+		// Nothing takes the place of a harness that somebody has named.
+		"a harness that was named": {has: []ID{Claude, OpenCode}, choice: "pi:groq/kimi-k2", want: Pi, says: "Other providers cannot be used yet: Pi is not on this computer."},
 		// The key of the settings is not there, so Pi cannot help either.
 		"another program without a key": {has: []ID{Pi}, choice: "opus", want: Claude, says: "Claude Code is not on this computer."},
 	} {
@@ -209,6 +218,61 @@ func TestFor_TheDefaultOfTheSettings(t *testing.T) {
 	}
 }
 
+// TestFor_ADefaultThatNamesItsHarness checks that the settings can name one as a task can.
+func TestFor_ADefaultThatNamesItsHarness(t *testing.T) {
+	c := computerWith(t, Claude, OpenCode, Pi)
+	c.Default = "pi:groq/kimi-k2"
+	for _, need := range []Need{{Works: true, Turns: true}, {Small: true}} {
+		if got, err := c.For(Choice{}, need); err != nil || got != (Pick{Pi, "groq/kimi-k2"}) {
+			t.Errorf("work that needs %+v runs on %+v, %v", need, got, err)
+		}
+	}
+	if a, model := c.Account(), c.Standard(); a != account.Others || model != c.Default {
+		t.Errorf("the default is %q of %q", model, a)
+	}
+}
+
+// TestCandidates lists what can run the models of an account, in the order in which it is taken.
+func TestCandidates(t *testing.T) {
+	c := computerWith(t, Codex, Pi)
+	c.Keys[account.OpenAI] = true
+	for a, want := range map[account.ID]string{
+		account.Claude: "claude:false pi:false", account.OpenAI: "codex:true pi:true",
+		account.Cursor: "cursor:false", account.Others: "opencode:false pi:true",
+	} {
+		var got []string
+		for _, one := range c.Candidates(a, Need{Works: true, Turns: true}) {
+			got = append(got, fmt.Sprintf("%s:%v", one.Harness, one.Missing == nil))
+		}
+		if strings.Join(got, " ") != want {
+			t.Errorf("%s: %v, want %s", a, got, want)
+		}
+	}
+	if got := c.Candidates(account.Claude, Need{}); len(got) != 3 || got[1].Harness != Topos {
+		t.Errorf("for an answer alone: %+v, want Topos too", got)
+	}
+}
+
+// TestChoice_AsAPersonMakesIt checks that a choice means the same when its harness has become a
+// part of its name.
+func TestChoice_AsAPersonMakesIt(t *testing.T) {
+	c := computerWith(t, Claude, Codex, Cursor, OpenCode, Pi)
+	c.Keys[account.OpenAI] = true
+	for chosen, want := range map[Choice]string{
+		{Model: "pi:groq/kimi-k2"}: "pi:groq/kimi-k2", {Harness: Pi}: "pi:", {"groq/kimi-k2", OpenCode}: "opencode:groq/kimi-k2",
+		{Harness: Codex}: "openai", {"gpt-5", Codex}: "gpt-5", {"house-model", Codex}: "openai/house-model", {Harness: Cursor}: "cursor",
+	} {
+		named := chosen.Named()
+		if named != want {
+			t.Errorf("%+v is %q, want %q", chosen, named, want)
+		}
+		before, _ := c.For(chosen, Need{Works: true})
+		if after, err := c.For(Choice{Model: named}, Need{Works: true}); err != nil || after != before {
+			t.Errorf("%q runs on %+v, %v; want %+v", named, after, err, before)
+		}
+	}
+}
+
 func TestFor_AHarnessKeepsTheNameOfAModel(t *testing.T) {
 	c := computerWith(t, Pi)
 	if got, err := c.For(Choice{"groq/kimi-k2", Pi}, Need{}); err != nil || got != (Pick{Pi, "groq/kimi-k2"}) {
@@ -240,6 +304,9 @@ func TestStay(t *testing.T) {
 		"the harness that is chosen":          {on: Codex, chosen: Choice{"gpt-5", Codex}, want: Pick{Codex, "gpt-5"}},
 		"one of several providers":            {on: Pi, chosen: Choice{Model: "groq/kimi-k2"}, want: Pick{Pi, "groq/kimi-k2"}},
 		"a program that comes first is there": {on: Pi, standard: "groq/kimi-k2", want: Pick{Pi, "groq/kimi-k2"}},
+		"a harness by its name":               {on: Pi, chosen: Choice{Model: "pi:groq/kimi-k2"}, want: Pick{Pi, "groq/kimi-k2"}},
+		"the default names another harness":   {on: OpenCode, standard: "pi:groq/kimi-k2", want: Pick{OpenCode, "groq/kimi-k2"}},
+		"the default is of another account":   {on: Claude, standard: "pi:groq/kimi-k2", want: Pick{Claude, "opus"}},
 	} {
 		t.Run(name, func(t *testing.T) {
 			c.Default = tc.standard
@@ -331,6 +398,9 @@ func TestProviders(t *testing.T) {
 			t.Errorf("%s: the newest of each kind do not stand before the certain versions: %+v", p.Account, p.Models)
 		}
 		for _, m := range p.Models {
+			if a, model, ok := AccountOf(string(p.ways[0].id) + ":" + m.ID); !ok || a != p.Account || model != m.ID {
+				t.Errorf("AccountOf(%q) with its harness = %q, %q, %v", m.ID, a, model, ok)
+			}
 			if a, model, ok := AccountOf(m.ID); !ok || a != p.Account || model != m.ID || m.Label == "" {
 				t.Errorf("AccountOf(%q) = %q, %q, %v", m.ID, a, model, ok)
 			}

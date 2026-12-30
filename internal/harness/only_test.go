@@ -24,6 +24,7 @@ func TestOnly_AnotherAccountTakesThePlace(t *testing.T) {
 		"a model of an account that may be used": {only: []account.ID{account.Claude}, chosen: Choice{Model: "sonnet"}, need: work, want: Pick{Claude, "sonnet"}},
 		"a model of another":                     {only: []account.ID{account.Claude}, chosen: Choice{Model: "gpt-5"}, need: work, want: Pick{Claude, ""}},
 		"the harness of another":                 {only: []account.ID{account.OpenAI}, chosen: Choice{Harness: Claude}, need: work, want: Pick{Codex, ""}},
+		"a harness of another by its name":       {only: []account.ID{account.Claude}, chosen: Choice{Model: "pi:groq/kimi-k2"}, need: work, want: Pick{Claude, ""}},
 		"a default of another":                   {only: []account.ID{account.OpenAI}, standard: "opus", need: work, want: Pick{Codex, ""}},
 		"a name that says nothing":               {only: []account.ID{account.OpenAI}, chosen: Choice{Model: "house-model"}, need: work, want: Pick{Codex, "house-model"}},
 		"the first that is ready, not the first": {only: []account.ID{account.Cursor, account.OpenAI}, chosen: Choice{Model: "opus"}, need: work, want: Pick{Codex, ""}},

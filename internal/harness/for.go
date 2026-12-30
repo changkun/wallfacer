@@ -93,12 +93,15 @@ type Choice struct {
 func (c Choice) IsZero() bool { return c == Choice{} }
 
 // Named returns a choice as a person makes it today, see [AccountOf]: for a harness that was
-// named it is its account.
+// named it is its account, and the harness itself where an account has several.
 func (c Choice) Named() string {
 	if c.Harness == "" {
 		return c.Model
 	}
 	a, _ := accountOf(c.Harness)
+	if a == account.Others {
+		return string(c.Harness) + pin + c.Model
+	}
 	if c.Model == "" {
 		return string(a)
 	}
@@ -119,6 +122,12 @@ type Need struct {
 // can reports whether a harness that somebody has named can do the work. No agent of this
 // server has turns.
 func (n Need) can(id ID) bool { return !n.Turns || !InProcess(id) }
+
+// takes reports whether a harness can get the work when nobody has named it.
+func (n Need) takes(id ID) bool {
+	h, _ := Lookup(id)
+	return n.can(id) && (!n.Works || h.Can().Works)
+}
 
 // Pick is what runs an agent: a harness, and the name by which it knows the model. An empty
 // name leaves the model to the harness.
@@ -185,14 +194,17 @@ func (c Computer) smallOf(a account.ID) string {
 	return string(a) + "/" + provider.Small
 }
 
-// settle puts the default in the place of no choice, and an account that may be used in the
-// place of any other.
+// settle puts the default in the place of no choice, an account that may be used in the
+// place of any other, and the harness that a choice names into its field.
 func (c Computer) settle(chosen Choice) Choice {
 	if chosen.IsZero() {
 		chosen = Choice{Model: c.Default}
 	}
 	if _, other := c.Instead(chosen); other {
 		return Choice{Model: string(c.Account())}
+	}
+	if named, ok := pinned(chosen.Model); ok && chosen.Harness == "" {
+		return named
 	}
 	return chosen
 }
@@ -278,10 +290,10 @@ func (c Computer) on(a account.ID, model string, need Need) (Pick, error) {
 	var first, reads *Pick
 	missing := &NotReadyError{Account: provider}
 	for _, w := range provider.ways {
-		h, _ := Lookup(w.id)
-		if need.Works && !h.Can().Works || !need.can(w.id) {
+		if !need.takes(w.id) {
 			continue
 		}
+		h, _ := Lookup(w.id)
 		pick := &Pick{Harness: w.id, Model: w.called(model)}
 		err := c.has(w)
 		switch {
@@ -298,6 +310,25 @@ func (c Computer) on(a account.ID, model string, need Need) (Pick, error) {
 		return *reads, nil
 	}
 	return *first, missing // every account has a program that works and has turns
+}
+
+// Candidate is a harness that can do some work with the models of an account.
+type Candidate struct {
+	Harness ID
+	Missing error // why it cannot be used now; nil when it can
+}
+
+// Candidates returns the harnesses that can do some work with the models of an account, in the
+// order in which one is taken.
+func (c Computer) Candidates(a account.ID, need Need) []Candidate {
+	provider, _ := providerOf(a)
+	var all []Candidate
+	for _, w := range provider.ways {
+		if need.takes(w.id) {
+			all = append(all, Candidate{Harness: w.id, Missing: c.has(w)})
+		}
+	}
+	return all
 }
 
 // Relief returns what takes over when the account of a pick is at its limit. ok is false when
@@ -330,8 +361,8 @@ func (c Computer) has(w way) error {
 }
 
 // Ready returns nil when a harness can be used with one of the accounts whose models it
-// runs, and otherwise a [*NotReadyError] about the first of them. It is for work that names
-// its harness.
+// runs, and otherwise a [*NotReadyError] about the account that its name stands for. It is for
+// work that names its harness.
 func (c Computer) Ready(id ID) error {
 	var first error
 	if !id.IsValid() {
@@ -347,7 +378,7 @@ func (c Computer) Ready(id ID) error {
 				return nil
 			}
 			if first == nil {
-				first = &NotReadyError{Account: p, Err: err}
+				first = &NotReadyError{Account: id.Provider(), Err: err}
 			}
 		}
 	}
