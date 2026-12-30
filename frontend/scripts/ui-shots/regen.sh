@@ -33,7 +33,7 @@ node icon.mjs "$repo/frontend"
 make -C "$repo" --no-print-directory site
 node demo-picture.mjs --site "$repo/site/dist" --out "$shots"
 for picture in "$shots"/demo-*.png; do
-  ffmpeg -v error -y -i "$picture" -c:v libwebp -quality 82 -compression_level 6 "$repo/site/public/$(basename "$picture" .png).webp"
+  cwebp -quiet -q 82 -m 6 "$picture" -o "$repo/site/public/$(basename "$picture" .png).webp"
 done
 
 # The card that a shared link to the website shows has the icon and the board on it.
