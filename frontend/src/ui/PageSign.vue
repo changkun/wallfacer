@@ -31,16 +31,17 @@ defineProps<{ sign: PageSign }>();
   line-height: 18px;
   text-align: center;
 }
+/* The middle of a dot and of a mark is that of a number. */
 .page-sign--dot {
   width: 7px;
   height: 7px;
   border-radius: 50%;
   background: var(--accent);
+  margin-right: 5.5px;
 }
 .page-sign--waits {
   background: var(--gold);
 }
-/* Its middle is that of a number. */
 .page-sign--runs {
   display: grid;
   margin-right: 1px;
