@@ -14,7 +14,6 @@ import (
 	"latere.ai/x/pkg/envutil"
 	"latere.ai/x/pkg/metrics"
 	"latere.ai/x/pkg/pubsub"
-	"latere.ai/x/pkg/trackedwg"
 
 	"latere.ai/x/wallfacer/internal/agents"
 	"latere.ai/x/wallfacer/internal/atwork"
@@ -25,6 +24,7 @@ import (
 	"latere.ai/x/wallfacer/internal/hookfile"
 	"latere.ai/x/wallfacer/internal/hooks"
 	"latere.ai/x/wallfacer/internal/logger"
+	"latere.ai/x/wallfacer/internal/pkg/inflight"
 	"latere.ai/x/wallfacer/internal/pkg/keylock"
 	"latere.ai/x/wallfacer/internal/pkg/livelog"
 	"latere.ai/x/wallfacer/internal/pkg/yamlwatch"
@@ -118,7 +118,7 @@ type Runner struct {
 	silence          time.Duration            // see RunnerConfig.Silence
 	previews         *preview.Previews
 	atWork           *atwork.Agents
-	backgroundWg     trackedwg.WaitGroup // tracks fire-and-forget background goroutines
+	backgroundWg     inflight.Group // tracks fire-and-forget background goroutines
 	stopReasonMu     sync.RWMutex
 	onStopReason     func(taskID uuid.UUID, stopReason string)
 

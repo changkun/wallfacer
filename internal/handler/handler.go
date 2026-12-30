@@ -10,7 +10,6 @@ import (
 
 	"latere.ai/x/pkg/metrics"
 	"latere.ai/x/pkg/pubsub"
-	"latere.ai/x/pkg/trackedwg"
 
 	"latere.ai/x/wallfacer/internal/agentsession"
 	"latere.ai/x/wallfacer/internal/constants"
@@ -19,6 +18,7 @@ import (
 	"latere.ai/x/wallfacer/internal/hookfile"
 	"latere.ai/x/wallfacer/internal/linear"
 	"latere.ai/x/wallfacer/internal/notice"
+	"latere.ai/x/wallfacer/internal/pkg/inflight"
 	"latere.ai/x/wallfacer/internal/programlogin"
 	"latere.ai/x/wallfacer/internal/rules"
 	"latere.ai/x/wallfacer/internal/runner"
@@ -41,7 +41,7 @@ type Handler struct {
 
 	// background tracks the goroutines the handler starts and does not wait
 	// for; see goBackground.
-	background trackedwg.WaitGroup
+	background inflight.Group
 
 	// teams are the organizations that this computer has joined. teamSaid tells that what one
 	// of them says about specs is not as it was.
