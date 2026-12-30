@@ -35,6 +35,7 @@ const REASONS: readonly Built[] = [
   [/^([^:]+) asked you to take it$/, (who) => t('{0} asked you to take it', who)],
   [/^([^:]+) completed it$/, (who) => t('{0} completed it', who)],
   [/^([^:]+) commented on it$/, (who) => t('{0} commented on it', who)],
+  [/^([^:]+) edited the task\. It does not start automatically$/, (who) => t('{0} edited the task. It does not start automatically', who)],
 ];
 
 function builtIn(all: readonly Built[], text: string): string | undefined {
@@ -63,8 +64,8 @@ export const reasonIn = (text: string) => known(text) ?? text;
 /** The text of a notice: why, and what to do then, before the name of the workspace. */
 export function noticeText(text: string): string {
   const [, said, place] = /^(.*?)( · [^·]*)?$/s.exec(text) ?? ['', text, ''];
-  const parts = said.split('. ');
-  const all = parts.map((part) => known(part));
-  if (parts.length === 2 && all.every((part) => part !== undefined)) return `${t('{0}. {1}', ...all)}${place ?? ''}`;
+  const between = said.lastIndexOf('. ');
+  const all = between < 0 ? [] : [known(said.slice(0, between)), known(said.slice(between + 2))];
+  if (all.length && all.every((part) => part !== undefined)) return `${t('{0}. {1}', ...all)}${place ?? ''}`;
   return `${reasonIn(said)}${place ?? ''}`;
 }

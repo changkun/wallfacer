@@ -8,6 +8,6 @@ it('says in English what the server says', () => {
   const reasons = ['Since “Round the total”', 'Conflicts with main', 'Behind main', 'Back after the fix in v0.8.1', '1 proposal', '2 proposals', 'Local and remote main have diverged', '“deploy.sh” failed', 'Ann asked you to take it',
     'The task had 12 turns without you', 'Waiting for your review'];
   expect(reasons.map(reasonIn)).toEqual(reasons);
-  const texts = ['The task failed. See why, then retry it · tally', '“lint” failed. Have the agent fix it, or accept the work · tally', 'Ann: Look at this. It is late. · tally'];
+  const texts = ['The task failed. See why, then retry it · tally', '“lint” failed. Have the agent fix it, or accept the work · tally', 'Ann: Look at this. It is late. · tally', 'Ann edited the task. It does not start automatically. Read the changes · tally'];
   expect(texts.map(noticeText)).toEqual(texts);
 });

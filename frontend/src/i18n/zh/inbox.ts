@@ -39,4 +39,5 @@ export const inbox = {
   '{0} asked you to take it': '{0} 请你接手',
   '{0} completed it': '{0} 已完成',
   '{0} commented on it': '{0} 发表了评论',
+  '{0} edited the task. It does not start automatically': '{0} 更改了任务，它不会自动开始',
 };
