@@ -122,7 +122,7 @@ export const server = {
   Exclude: '排除',
   'By person': '由人合并',
   'In a pull request': '在 pull request 中',
-  'Another person can only review pull requests': '他人只能评审 pull request',
+  'Another person can only review pull requests': '只有 pull request 能由另一个人评审',
   'Requires a pull request': '需要 pull request',
   'Approval is on the pull request.': '在 pull request 上批准。',
   'A person reviews changes in these. Patterns as in .gitignore.': '这些文件的更改由人评审。写法与 .gitignore 相同。',
@@ -151,6 +151,6 @@ export const server = {
   '{0} tokens, {1} without a cost': '{0} 个 token，其中 {1} 个没有费用',
   "Estimated from the members' computers. Your provider's bill may differ. {0}": '根据成员的电脑估算，可能与服务商的账单不同。{0}',
   'Owners of {0} can see these numbers.': '{0} 的所有者可以看到这些数字。',
-  'Person|reviewer': '他人',
+  'Person|reviewer': '另一个人',
   'Name|of a person': '名字',
 };

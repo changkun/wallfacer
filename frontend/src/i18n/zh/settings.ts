@@ -55,7 +55,7 @@ export const settings = {
   'Where the keys of the accounts are saved': '账号的密钥保存在哪里',
   'Settings file': '设置文件',
   'System keyring': '系统钥匙串',
-  'For a single reviewer, or the first of several. By default the default model': '用于唯一的评审员，或多个评审员中的第一个。未设置时使用默认模型',
+  'For a single reviewer, or the first of several. By default the default model': '用于唯一的评审者，或多个评审者中的第一个。未设置时使用默认模型',
   Titles: '标题',
   'Titles, summaries and commit messages. By default a small model of the same account': '用于标题、总结和提交说明。未设置时使用同一账号的小模型',
   Accounts: '账号',

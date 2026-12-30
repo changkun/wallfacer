@@ -3,7 +3,7 @@ export const routines = {
   'Edit routine': '编辑定期任务',
   'No routines yet. A routine creates a task on a schedule.': '还没有定期任务。定期任务会按设定的时间新建任务。',
   Examples: '示例',
-  'Review the repository for the three highest-impact improvements and create a task for each.': '检查这个仓库，找出三项最值得做的改进，并为每一项新建任务。',
+  'Review the repository for the three highest-impact improvements and create a task for each.': '检查这个仓库，找出影响最大的三项改进，并为每一项新建任务。',
   'Check the dependencies for known vulnerabilities and update those that are affected.': '检查依赖中是否有已知漏洞，并更新受影响的依赖。',
   'Compare the documentation with the code and correct what does not match.': '对照代码检查文档，改正不一致的地方。',
   'Your changes to this routine will be lost.': '你对这个定期任务的更改会丢失。',

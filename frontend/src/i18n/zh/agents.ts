@@ -58,7 +58,7 @@ export const agents = {
   'Generating…': '正在生成…',
   'The agent was not generated.': '未能生成 agent。',
   Blank: '空白',
-  Reviewer: '评审员',
+  Reviewer: '代码评审',
   'Reviews code changes': '评审代码更改',
   'Security check': '安全检查',
   'Finds security issues': '查找安全问题',

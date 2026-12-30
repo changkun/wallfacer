@@ -161,7 +161,7 @@ nothing that a reader needs can be lost.
 | budget | 预算 | pull request | pull request |
 | cancelled | 已取消 | rebase | 变基 |
 | chat | 对话 | release | 发布, a version 版本 |
-| code (to enter) | 验证码 | review | 评审 |
+| code (to enter) | 验证码 | review, reviewer | 评审, 评审者 |
 | comment | 评论 | routine | 定期任务 |
 | commit | 提交 | schedule, event | 日程 |
 | conflict | 冲突 | search | 搜索 |
@@ -180,6 +180,18 @@ nothing that a reader needs can be lost.
 | inbox | 收件箱 | workflow | 工作流 |
 | instructions | 说明 | workspace | 工作区 |
 | issue | issue | worktree | 工作副本 |
+
+Words that are close to each other, and what each one is for:
+
+| Chinese | Said when |
+|---|---|
+| 评审 | A person or an agent reads a change and judges it |
+| 检查 | A command, a hook or a program finds out whether something holds |
+| 验收 | The person takes the result of a task |
+| 批准 | A person agrees to a pull request, a release or a device |
+| 查看 | Somebody only looks |
+| 负责人 | The person of a task |
+| 项目负责人 | The lead of a project |
 
 ## Decisions
 
