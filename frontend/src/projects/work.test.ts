@@ -5,7 +5,7 @@ import { createWebHistory, type RouterHistory } from 'vue-router';
 import type { Task } from '../api/types';
 import { aBoardTask, aView } from '../../tests/board';
 import { anEntry } from '../../tests/notes';
-import { control, field, fill, press, Refusal, settle, stores, textsIn, windowIs, wordsOf } from '../../tests/page';
+import { control, field, fill, key, press, Refusal, settle, stores, textsIn, windowIs, wordsOf } from '../../tests/page';
 import { lines, openProject, openTab, part, parts, side } from '../../tests/project';
 import { aChange, aPage, aRepository, minutesAgo } from '../../tests/shipping';
 import { aSpec, aTree } from '../../tests/specs';
@@ -84,8 +84,26 @@ describe('the work', () => {
     expect(parts()).toEqual(['Backlog']);
     await fill(field('Filter work'), 'nothing');
     expect(side()).toBe('No tasks match “nothing”.');
-    await press('Filter');
+    await key(field('Filter work'), 'Escape');
     expect(parts()).toEqual(['Waiting', 'Backlog']);
+  });
+
+  it('has the filter in the line of the tabs until it is left with nothing in it', async () => {
+    await openProject({ pinia, tasks: [task('Export the week')] });
+    await press('Filter');
+    const filter = field('Filter work');
+    expect(filter.closest('header')!.querySelector('[role="tablist"]')).toBeTruthy();
+    expect(document.activeElement).toBe(filter);
+    await fill(filter, 'week');
+    filter.blur();
+    await settle();
+    expect(filter.isConnected).toBe(true);
+    await fill(filter, '');
+    filter.focus();
+    filter.blur();
+    await settle();
+    expect(filter.isConnected).toBe(false);
+    expect(control('Filter')).toBeTruthy();
   });
 
   it('gets a new task in the dialog, on this page', async () => {

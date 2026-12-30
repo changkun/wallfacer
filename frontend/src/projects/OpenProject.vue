@@ -30,6 +30,7 @@ import ProjectHead from './ProjectHead.vue';
 import ProjectSide from './ProjectSide.vue';
 import { useProjectsStore } from './projects';
 import { TABS, useSideTab, type PageTab, type SideTab } from './sideTab';
+import SideFilter from './SideFilter.vue';
 import { useSideTools } from './sideTools';
 import SideTools from './SideTools.vue';
 import { useProjectWork } from './work';
@@ -119,7 +120,7 @@ const besides = computed(() => lineOf((['work', 'plan', 'notes'] as const)));
 
 useOneThing(() => (isBelow.value ? undefined : history.value ? { label: 'Chat', to: withChat() } : projects.several ? { label: 'Projects', to: PROJECTS } : undefined));
 useBarCommands(() => (isBelow.value || !phone.value || tab.value === 'chat' ? [] : [
-  { id: 'filter', label: 'Filter', icon: 'filter', checked: tools.filters.value || undefined, run: () => tools.filter() },
+  { id: 'filter', label: 'Filter', icon: 'filter', checked: tools.filters.value || undefined, run: () => tools.filter(!tools.filters.value) },
   ...tools.more.value.map((item) => ({ ...item, run: () => tools.go(item.id) })),
 ]));
 </script>
@@ -131,7 +132,8 @@ useBarCommands(() => (isBelow.value || !phone.value || tab.value === 'chat' ? []
   </ProjectHead>
   <main class="project under-bar" :class="{ 'is-below': isBelow, 'project--phone': phone }" :inert="isBelow || undefined">
     <div v-if="phone" class="project__tabs">
-      <TabLine :model-value="open" class="project-tabs" label="Project" :tabs="lineOf(tabs)" @update:model-value="tab = $event" />
+      <SideFilter v-if="tools.filters.value" class="project__filter" :of="tools" />
+      <TabLine v-else :model-value="open" class="project-tabs" label="Project" :tabs="lineOf(tabs)" @update:model-value="tab = $event" />
       <button v-if="tools.add.value && tab !== 'notes' && !project.closed" type="button" class="icon-btn" :aria-label="tools.add.value.label" :title="tools.add.value.label" @click="tools.add.value.run()"><AppIcon name="add" /></button>
     </div>
     <section v-show="!narrow || tab === 'chat'" class="project__chat" aria-label="Chat">
@@ -193,6 +195,15 @@ useBarCommands(() => (isBelow.value || !phone.value || tab.value === 'chat' ? []
 .project--phone > .project__chat {
   --talk-top: 0px;
   --talk-side: 16px;
+}
+.project__filter {
+  flex: 1;
+  margin-left: -4px;
+}
+/* A finger presses all of the line, and its ground does not touch the edge of that. */
+.project__filter > :deep(.search-field) {
+  border-block: 4px solid transparent;
+  background-clip: padding-box;
 }
 .project__tabs {
   display: flex;

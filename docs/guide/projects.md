@@ -47,7 +47,7 @@ A press on a task opens it, and the arrow at the top left leads back to the proj
 
 **Plan** lists the specs of the project with the next step of each. A press on one opens it on the [Plan](plan.md) page. The menu beside the tabs leads to the specs of all projects and to the map. **Notes** lists the [notes](notes.md) of the project.
 
-**+** makes a task, a spec or a note in this project, depending on the tab that is open. The funnel filters the tab by name.
+**+** makes a task, a spec or a note in this project, depending on the tab that is open. The funnel opens a field beside the tabs that filters by name. **Esc** closes it.
 
 ### In a narrow window
 

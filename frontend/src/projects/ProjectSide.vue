@@ -6,7 +6,6 @@ import { nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue';
 import type { Project } from '../api/types';
 import { asideWidth, vAside } from '../ui/asidePane';
 import { useKeptScroll } from '../ui/keptScroll';
-import SearchField from '../ui/SearchField.vue';
 import TabLine, { type Tab } from '../ui/TabLine.vue';
 import NotesTab from './NotesTab.vue';
 import PlanTab from './PlanTab.vue';
@@ -26,7 +25,7 @@ const props = defineProps<{
   below: boolean;
 }>();
 const tab = defineModel<SideTab>({ required: true });
-const { filters, words, noting } = props.tools;
+const { words, noting } = props.tools;
 
 const scroller = ref<HTMLElement | null>(null);
 const content = ref<HTMLElement | null>(null);
@@ -67,7 +66,6 @@ watch(tab, async (now, before) => {
       <TabLine v-model="tab" class="project-side__tabs" label="Project" :tabs="tabs" />
       <SideTools :of="tools" :closed="!!project.closed" />
     </header>
-    <div v-if="filters" class="project-side__filter"><SearchField v-model="words" :label="`Filter ${tab}`" placeholder="Filter" /></div>
     <div ref="scroller" class="project-side__scroll" @wheel.passive="give" @touchmove.passive="give">
       <div ref="content" class="project-side__content">
         <WorkTab v-if="tab === 'work'" :work="work" :words="words" />
@@ -109,11 +107,6 @@ watch(tab, async (now, before) => {
 }
 .project-side__tabs {
   flex: 1;
-}
-.project-side__filter {
-  display: flex;
-  flex: none;
-  padding: 0 10px 6px;
 }
 .project-side__scroll {
   flex: 1;

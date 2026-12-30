@@ -22,10 +22,11 @@ export function useSideTools(project: () => string, tab: Ref<PageTab>) {
   const words = ref('');
   /** A note is begun, and its field is there. */
   const noting = ref(false);
-  function filter(on = !filters.value) {
+  function filter(on: boolean) {
     filters.value = on;
     words.value = '';
   }
+  const finds = computed(() => `Filter ${tab.value}`);
   watch(tab, () => { filter(false); noting.value = false; });
 
   const NEW: Record<Exclude<PageTab, 'chat'>, { label: string; run: () => void }> = {
@@ -43,5 +44,5 @@ export function useSideTools(project: () => string, tab: Ref<PageTab>) {
     projects.show(to === 'all' ? ALL : project());
     void router.push(to === 'all' ? SPECS : MAP);
   }
-  return { filters, words, filter, noting, add, more, go };
+  return { filters, words, filter, finds, noting, add, more, go };
 }
