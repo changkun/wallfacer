@@ -1,9 +1,12 @@
 <script setup lang="ts">
 // The rail: the workspace with its branches, a new chat and the search, what is about the workspace,
-// its projects, the work of all of them, what runs, and the menu with Settings, Docs and the account.
+// its projects, the work of all of them, the chats of no project, what runs, and the menu with Settings, Docs and the account.
 // A phone has the bar at its foot instead.
 import { computed, ref } from 'vue';
 import { useRoute } from 'vue-router';
+import ChatRows from '../chat/ChatRows.vue';
+import { useChatRows } from '../chat/chatRows';
+import { useChatStore } from '../chat/chats';
 import AddProject from '../projects/AddProject.vue';
 import ProjectList from '../projects/ProjectList.vue';
 import { useProjectsStore } from '../projects/projects';
@@ -20,6 +23,7 @@ import RailLink from './RailLink.vue';
 import RunningList from './RunningList.vue';
 import WorkspaceBranches from './WorkspaceBranches.vue';
 import WorkspaceMenu from './WorkspaceMenu.vue';
+import { useHeldScroll } from './heldScroll';
 import { useLibrary } from './library';
 import { useNewChat } from './newChat';
 import { FIRST_PAGES, WORK_PAGES, pageOf } from './nav';
@@ -39,10 +43,15 @@ const library = useLibrary();
 const projects = useProjectsStore();
 const newChat = useNewChat();
 const earlier = useEarlier();
+const chats = useChatStore();
+// Folded, they would all have the same mark.
+const loose = useChatRows();
+const hasChats = computed(() => !props.collapsed && loose.rows.value.length > 0);
 
 // The head has the branches or what there is to do with them, which can be of another height.
 const pages = ref<HTMLElement | null>(null);
 useSlide(pages, () => props.collapsed);
+const room = useHeldScroll(pages, () => props.collapsed);
 </script>
 
 <template>
@@ -61,7 +70,7 @@ useSlide(pages, () => props.collapsed);
       <WorkspaceBranches v-if="workspace.id" :folded="collapsed" />
     </div>
 
-    <nav v-if="!noWorkspace" ref="pages" v-marker="route.fullPath" class="rail-nav" aria-label="Pages">
+    <nav v-if="!noWorkspace" ref="pages" v-marker="[route.fullPath, chats.open]" class="rail-nav" aria-label="Pages" :style="room ? { paddingBottom: `${room}px` } : undefined">
       <div class="rail-group">
         <button type="button" class="nav-btn" :title="`New chat (${hint('newChat')})`" aria-label="New chat" @click="newChat()">
           <span class="nav-ico"><AppIcon name="compose" :size="18" /></span>
@@ -86,12 +95,16 @@ useSlide(pages, () => props.collapsed);
           <h2 id="rail-projects" class="eyebrow">Projects</h2>
           <AddProject button-class="icon-btn sm" :size="16" />
         </header>
-        <ProjectList :folded="collapsed" />
+        <ProjectList :folded="collapsed" :elsewhere="hasChats && loose.marked.value" />
       </section>
       <div class="rail-group">
         <header v-if="projects.several" class="rail-title"><h2 class="eyebrow">All projects</h2></header>
         <RailLink v-for="item in WORK_PAGES" :key="item.id" :item="item" :current="page === item.id" :folded="collapsed" :sign="signs[item.id]" />
       </div>
+      <section v-if="hasChats" class="rail-group" aria-labelledby="rail-chats">
+        <header class="rail-title"><h2 id="rail-chats" class="eyebrow">Chats</h2></header>
+        <ChatRows :rows="loose.rows.value" :more="loose.more.value" :listed="loose.listed.value" />
+      </section>
     </nav>
 
     <RunningList :folded="collapsed" />

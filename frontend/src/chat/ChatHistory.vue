@@ -17,7 +17,7 @@ import SearchField from '../ui/SearchField.vue';
 import { useChatActions, useChatCost, type ChatAction } from './chatActions';
 import { byAge, newestFirst } from './chatList';
 import { useChatStore } from './chats';
-import { useOutcomes } from './outcome';
+import { useChatStates } from './outcome';
 import { NEW } from './talks';
 
 defineProps<{ /** No chat can begin here. */ closed?: boolean }>();
@@ -26,7 +26,7 @@ const emit = defineEmits<{ choose: [chat: string] }>();
 const chats = useChatStore();
 const dialog = useDialogStore();
 const now = useNow();
-const outcomes = useOutcomes();
+const stateOf = useChatStates();
 
 const words = ref('');
 const found = (chat: ChatSession) => words.value.toLowerCase().split(/\s+/).every((word) => chats.nameOf(chat.id).toLowerCase().includes(word));
@@ -34,10 +34,6 @@ const groups = computed(() => byAge(chats.shown.filter(found), now.value));
 const archived = computed(() => newestFirst(chats.archived.filter(found)));
 const list = ref<HTMLElement | null>(null);
 useGlide(list, 'chat', () => groups.value.map((g) => g.chats.map((c) => c.id).join()).join('|'));
-
-/** What a dot at the end of the row is about, or what came of the chat. */
-const signOf = ({ id }: ChatSession) => (chats.isAnswering(id) ? 'Answering' : chats.known(id)?.unread ? 'Unread' : outcomes.value.get(id)?.text ?? '');
-const waits = ({ id }: ChatSession) => !!outcomes.value.get(id)?.waits;
 
 const renaming = ref('');
 const spent = useChatCost(() => chats.open);
@@ -81,7 +77,7 @@ async function remove(chat: ChatSession) {
               <template v-else>
                 <button type="button" class="list-row history__chat" :aria-current="chat.id === chats.open || undefined" :title="`${chats.nameOf(chat.id)}\n${dateTime(chat.updated, now)}`" @click="emit('choose', chat.id)">
                   <span class="list-row__name">{{ chats.nameOf(chat.id) }}</span>
-                  <span v-if="signOf(chat)" class="list-row__beside history__sign" :class="{ 'history__sign--waits': waits(chat) }">{{ signOf(chat) }}</span>
+                  <span v-if="stateOf(chat.id)" class="list-row__beside history__sign" :class="{ 'history__sign--waits': stateOf(chat.id)?.is === 'waits' }">{{ stateOf(chat.id)?.text }}</span>
                   <span class="list-row__end history__when">{{ sinceDay(chat.updated, now) }}</span>
                 </button>
                 <span class="history__more"><AppMenu

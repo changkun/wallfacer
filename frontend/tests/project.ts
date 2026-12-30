@@ -1,5 +1,5 @@
 // The page of a project below the bar of the console, over a server with what a workspace has.
-import { defineComponent, h } from 'vue';
+import { defineComponent, h, type Component } from 'vue';
 import { RouterView, type RouterHistory } from 'vue-router';
 import type { ChatSession, Task } from '../src/api/types';
 import ProjectPage from '../src/projects/ProjectPage.vue';
@@ -12,7 +12,7 @@ import { control, press, settle, show, textsIn, wordsOf, type Answers, type stor
 import { withProjects } from './projects';
 import { aPage } from './shipping';
 
-const Console = defineComponent(() => () => [h(Topbar), h(RouterView), h(ConfirmDialog), h(Toaster)]);
+const Console = defineComponent((props: { beside?: Component }) => () => [props.beside && h(props.beside), h(Topbar), h(RouterView), h(ConfirmDialog), h(Toaster)], { props: ['beside'] });
 const routes = [
   { path: '/projects/:project', component: ProjectPage },
   { path: '/:rest(.*)*', component: { template: '<main>Elsewhere</main>' } },
@@ -25,10 +25,12 @@ interface Has<Call extends string> {
   chats?: ChatSession[];
   answers?: Answers<Call>;
   history?: RouterHistory;
+  /** Another part of the frame. */
+  beside?: Component;
 }
 
 /** Shows it. There are the projects General and Reports, unless the test has said otherwise before. */
-export async function openProject<Call extends string>({ pinia, at = '/projects/p1', tasks = [], chats = [], answers, history }: Has<Call>) {
+export async function openProject<Call extends string>({ pinia, at = '/projects/p1', tasks = [], chats = [], answers, history, beside }: Has<Call>) {
   const server = serveChats(chats, {
     'GET /shipping': aPage({ repositories: [] }), 'GET /tasks/sizes': { sizes: {} }, 'GET /tasks/archived': { tasks: [], next: '', total: 0 }, 'GET /notes': { notes: [] },
     'GET /tasks/{id}/spans': { spans: [] }, 'GET /tasks/{id}/evidence': { requirements: [] }, 'GET /tasks/{id}/turn-usage': [], 'GET /tasks/{id}/comments': { threads: [] },
@@ -37,7 +39,7 @@ export async function openProject<Call extends string>({ pinia, at = '/projects/
   } as Answers<Call>);
   useTaskStore().replace(tasks);
   await withProjects();
-  const { router } = await show(Console, { pinia, at, routes, history });
+  const { router } = await show(Console, { pinia, at, routes, history, props: { beside } });
   return { ...server, router };
 }
 
