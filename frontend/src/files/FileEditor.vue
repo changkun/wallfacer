@@ -30,6 +30,7 @@ import { CHANGE, useEntries } from './entries';
 import EntryName from './EntryName.vue';
 import { entryAt, useFileTreeStore } from './fileTree';
 import { useCommentsHere } from './commentsHere';
+import { useHistoryHere } from './historyHere';
 import MarkdownFile from './MarkdownFile.vue';
 import { isMarkdown } from './markdownPage';
 import PageMenu from './PageMenu.vue';
@@ -102,6 +103,7 @@ const title = ref<InstanceType<typeof EntryName> | null>(null);
 /** Where the bar has no room for the choice beside the menu, it is in it. */
 const looks = computed<MenuItem[]>(() => (barIsTight.value && hasLooks.value ? LOOKS.value.map(({ value, label }) => ({ id: value, label, checked: look.value === value })) : []));
 const inSource = computed(() => tab.value?.state === 'text' && !asPage.value && !asRead.value);
+const history = useHistoryHere(tab, () => props.onTop && inSource.value && !props.alone);
 const onLines = computed<MenuItem[]>(() => (props.alone && inSource.value && comments.signs.value ? [
   { id: 'comment', label: 'Comment', icon: 'chat', separated: true },
   ...(comments.hasDone.value ? [{ id: 'done', label: 'Resolved comments', checked: comments.showDone.value }] : []),
@@ -154,7 +156,7 @@ function pick(id: string) {
     <PictureView v-else-if="asRead && drawn" :of="drawn" :name="name" />
     <MarkdownFile v-else-if="asRead" :text="tab.text" :folder="tab.workspace" :path="path" @open="tabs.openFile(tab.workspace, $event)" />
     <CodeEditor
-      v-else-if="tab.state === 'text'" ref="editor" class="file-editor__text" :text="tab.text" :name="name" :signs="comments.signs.value" :below="comments.below.value" :plain="alone"
+      v-else-if="tab.state === 'text'" ref="editor" class="file-editor__text" :text="tab.text" :name="name" :signs="comments.signs.value" :below="comments.below.value" :history="history" :plain="alone"
       @change="tabs.setText(path, $event)" @comment="comments.press" @focusin="writing = true" @focusout="writing = false"
     >
       <template #below="{ line }">

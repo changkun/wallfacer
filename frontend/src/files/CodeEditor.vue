@@ -9,6 +9,7 @@ import { EditorView, keymap } from '@codemirror/view';
 import { basicSetup, minimalSetup } from 'codemirror';
 import { belowLines, commentLines, linesAt, showLines, type Sign } from './commentLines';
 import { consoleTheme } from './editorTheme';
+import { lineHistory, showHistory, type History } from './lineHistory';
 
 const props = withDefaults(defineProps<{
   text: string;
@@ -18,9 +19,11 @@ const props = withDefaults(defineProps<{
   signs?: Map<number, Sign>;
   /** The lines below which there is something, in the slot. */
   below?: number[];
+  /** Who changed the lines, which is told of the one with the cursor. */
+  history?: History;
   /** Without anything beside the lines, which are broken where the window ends. */
   plain?: boolean;
-}>(), { signs: undefined, below: () => [] });
+}>(), { signs: undefined, below: () => [], history: undefined });
 const emit = defineEmits<{ change: [string]; comment: [at: { from: number; to: number; lines: string }] }>();
 defineSlots<{ below?(props: { line: number }): unknown }>();
 
@@ -50,7 +53,7 @@ const isProse = /\.(md|markdown|mdx|txt)$/i;
 
 const setupNow = () => (props.plain
   ? [belowLines, minimalSetup, EditorView.lineWrapping]
-  : [commentLines((line) => emit('comment', linesAt(view.state, line))), basicSetup, isProse.test(props.name) ? EditorView.lineWrapping : []]);
+  : [commentLines((line) => emit('comment', linesAt(view.state, line))), basicSetup, lineHistory, isProse.test(props.name) ? EditorView.lineWrapping : []]);
 
 /** What ends a line. In a file with both kinds each "\r" stays where it is, as a sign of its own. */
 const lineEnd = (text: string) => (/\r\n/.test(text) && !/(^|[^\r])\n/.test(text) ? '\r\n' : '\n');
@@ -95,15 +98,18 @@ function showBoxes() {
   showLines(view, props.signs, boxes.value);
 }
 watch(() => [props.signs, props.below], showBoxes);
+watch(() => props.history, (history) => showHistory(view, history));
 watch(() => props.plain, () => {
   view.dispatch({ effects: setup.reconfigure(setupNow()) });
   showBoxes();
+  showHistory(view, props.history);
 });
 
 const themes = new MutationObserver(() => view.dispatch({ effects: theme.reconfigure(consoleTheme(isDark())) }));
 onMounted(() => {
   view = new EditorView({ state: stateOf(props.text), parent: host.value! });
   showBoxes();
+  showHistory(view, props.history);
   void speak();
   themes.observe(document.documentElement, { attributes: true, attributeFilter: ['data-theme'] });
 });
@@ -121,6 +127,8 @@ watch(() => props.text, (text) => {
   const state = stateOf(text);
   view.setState(state.update({ selection: { anchor: Math.min(at, state.doc.length) } }).state);
   showBoxes();
+  // That of the text before is not true any more, and the next one is on its way.
+  if (props.history?.text === text) showHistory(view, props.history);
   void speak();
   requestAnimationFrame(() => { view.scrollDOM.scrollTop = scrollTop; });
 });

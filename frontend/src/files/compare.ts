@@ -8,7 +8,7 @@ const AROUND = 3;
 const MOST = 4_000_000;
 
 /** What to do to the lines of a so that they become b, without their numbers. */
-function steps(a: string[], b: string[]): { kind: 'add' | 'del' | 'ctx'; text: string }[] {
+export function steps(a: string[], b: string[]): { kind: 'add' | 'del' | 'ctx'; text: string }[] {
   let start = 0;
   while (start < a.length && start < b.length && a[start] === b[start]) start++;
   let end = 0;
