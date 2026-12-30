@@ -19,7 +19,7 @@ if (args.at(-1) === 'status') {
 }
 
 const codex = args[0] === 'exec';
-const prompt = (codex ? args.at(-1) : after('-p')) ?? '';
+const { PROMPT: prompt } = await import('./seed/prompt.mjs');
 const session = after('--resume') ?? `demo-${process.pid}`;
 const print = (line) => console.log(JSON.stringify(line));
 
