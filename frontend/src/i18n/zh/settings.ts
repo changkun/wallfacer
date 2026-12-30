@@ -1,6 +1,5 @@
 // The pages of Settings.
 export const settings = {
-  General: '通用',
   Colors: '配色',
   'Send messages with': '发送消息的按键',
   'Send with': '发送按键',

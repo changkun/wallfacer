@@ -4,6 +4,7 @@
 import { computed, ref } from 'vue';
 import type { BoardText } from '../api/types';
 import FilesField from '../attachments/FilesField.vue';
+import { t } from '../i18n';
 import { useMedia } from '../lib/useSize';
 import { choicesOf } from '../projects/projects';
 import OptionRows from '../task/OptionRows.vue';
@@ -28,7 +29,7 @@ const props = defineProps<{
 const emit = defineEmits<{ submit: [] }>();
 
 const others = computed(() => props.board.view.tasks.filter((t) => t.id !== props.taskId).map((t) => ({ id: t.id, name: t.title, status: t.status })));
-const needed = computed(() => text.value.needs.map((id) => ({ id, name: others.value.find((t) => t.id === id)?.name ?? 'Deleted task' })));
+const needed = computed(() => text.value.needs.map((id) => ({ id, name: others.value.find((t) => t.id === id)?.name ?? t('Deleted task') })));
 const options = useOptions(() => ({ tags: text.value.tags.length > 0, blockers: text.value.needs.length > 0, criteria: !!text.value.criteria }));
 
 const field = ref<InstanceType<typeof FilesField> | null>(null);

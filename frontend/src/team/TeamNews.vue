@@ -4,6 +4,7 @@
 import { computed } from 'vue';
 import { RouterLink } from 'vue-router';
 import type { Task } from '../api/types';
+import { t } from '../i18n';
 import { call } from '../stores/call';
 import { useAction } from '../ui/action';
 import AppIcon from '../ui/AppIcon.vue';
@@ -14,15 +15,15 @@ import { teamTaskLink, useTeamStore } from './team';
 const props = defineProps<{ task: Task }>();
 const team = useTeamStore();
 
-const by = computed(() => (props.task.shared?.changed_by && team.board ? titleOf(team.board.view, props.task.shared.changed_by) : 'Someone'));
+const by = computed(() => (props.task.shared?.changed_by && team.board ? titleOf(team.board.view, props.task.shared.changed_by) : t('Someone')));
 const who = computed(() => whoHas(props.task, team));
-const seeing = useAction(() => call('POST /tasks/{id}/seen', { id: props.task.id }), { failed: 'The change was not marked as read.' });
+const seeing = useAction(() => call('POST /tasks/{id}/seen', { id: props.task.id }), { failed: t('The change was not marked as read.') });
 </script>
 
 <template>
   <div v-if="task.shared?.left" class="team-news" role="status">
     <AppIcon name="team" :size="14" />
-    <p><strong>{{ who ? `${who} took over this task.` : 'This task is no longer assigned to you.' }}</strong> Your work stays here until you delete it.</p>
+    <p><strong>{{ who ? t('{0} took over this task.', who) : t('This task is no longer assigned to you.') }}</strong> Your work stays here until you delete it.</p>
     <RouterLink v-if="team.find(task.shared.id)" class="btn quiet" :to="teamTaskLink(task.shared.id)" aria-label="Open on the team board">Open</RouterLink>
   </div>
   <div v-else-if="task.shared?.changed_by" class="team-news" role="status">

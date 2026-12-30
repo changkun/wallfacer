@@ -2,6 +2,7 @@
 // Asks where the repositories of a board of the team are on this computer, before it can be
 // opened here.
 import { computed, ref, watch } from 'vue';
+import { t } from '../i18n';
 import FolderChooser from '../shell/FolderChooser.vue';
 import { shortPath } from '../lib/workspaceName';
 import { useUiStore } from '../stores/ui';
@@ -18,7 +19,7 @@ const board = computed(() => ui.openBoard);
 const folders = ref<string[]>([]);
 watch(board, () => { folders.value = []; });
 const missing = computed(() => board.value?.missing ?? []);
-const opening = useAction((id: string, chosen: string[]) => openBoard(id, chosen), { failed: 'The board was not opened.', inline: true });
+const opening = useAction((id: string, chosen: string[]) => openBoard(id, chosen), { failed: t('The board was not opened.'), inline: true });
 const close = () => { ui.openBoard = null; };
 
 /** The last one opens the board. A folder that is not one of the repositories is not kept. */
@@ -34,8 +35,8 @@ async function use(path: string) {
 
 <template>
   <AppDialog
-    :open="!!board" :title="`Open ${board?.name ?? 'the board'}`" @close="close"
-    :description="missing.length === 1 ? 'Choose the folder of its repository on this computer.' : 'Choose the folders of its repositories on this computer.'"
+    :open="!!board" :title="board ? t('Open {0}', board.name) : t('Open the board')" @close="close"
+    :description="missing.length === 1 ? t('Choose the folder of its repository on this computer.') : t('Choose the folders of its repositories on this computer.')"
   >
     <div v-if="board" class="open-board">
       <ul aria-label="Missing repositories">
@@ -44,7 +45,7 @@ async function use(path: string) {
       <ul v-if="folders.length" aria-label="Chosen folders">
         <li v-for="path in folders" :key="path">
           <AppIcon name="folder" :size="14" /> <span class="path-line">{{ shortPath(path) }}</span>
-          <button type="button" class="icon-btn sm" :aria-label="`Remove ${path}`" @click="folders = folders.filter((f) => f !== path)"><AppIcon name="close" :size="13" /></button>
+          <button type="button" class="icon-btn sm" :aria-label="t('Remove {0}', path)" @click="folders = folders.filter((f) => f !== path)"><AppIcon name="close" :size="13" /></button>
         </li>
       </ul>
       <p v-if="opening.error.value" class="open-board__error" role="alert">{{ opening.error.value }}</p>

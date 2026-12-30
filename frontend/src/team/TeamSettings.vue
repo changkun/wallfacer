@@ -3,6 +3,8 @@
 // with an organization that this computer has joined is there anybody to share it with.
 import { computed } from 'vue';
 import type { Workspace } from '../api/types';
+import { t } from '../i18n';
+import { sentences } from '../lib/format';
 import { call } from '../stores/call';
 import { ONLY_YOU, useOrganizationsStore } from '../stores/organizations';
 import { useWorkspacesStore } from '../stores/workspaces';
@@ -26,18 +28,20 @@ const { leave, busy: leaving } = useLeavingBoard();
 
 const organization = computed(() => organizations.of(props.workspace.organization));
 const owners = computed(() => [
-  ...organizations.list.map((o) => ({ value: o.id, label: o.name, hint: 'Its rules apply, and its members see comments on specs' })),
+  ...organizations.list.map((o) => ({ value: o.id, label: o.name, hint: t('Its rules apply, and its members see comments on specs') })),
   { value: ONLY_YOU.id, label: ONLY_YOU.name },
 ]);
 const board = computed(() => (props.open && props.workspace.team_board ? team.board : null));
 
-const sharing = useAction(async () => { await workspaces.put(await call('POST /team', { body: {} })); }, { failed: 'The board is not shared.', inline: true });
+const sharing = useAction(async () => { await workspaces.put(await call('POST /team', { body: {} })); }, { failed: t('The board is not shared.'), inline: true });
 async function share({ name, server }: { name: string; server: string }) {
   const sure = await dialog.confirm({
-    title: `Share this board with ${name}?`,
-    message: `Members who can read all of its repositories can see open tasks, add tasks and take unassigned ones. Task texts, attached files and messages are stored on ${server}. `
-      + 'Code, notes, agent conversations and finished tasks stay on this computer.',
-    confirmLabel: 'Share',
+    title: t('Share this board with {0}?', name),
+    message: sentences(
+      t('Members who can read all of its repositories can see open tasks, add tasks and take unassigned ones. Task texts, attached files and messages are stored on {0}.', server),
+      t('Code, notes, agent conversations and finished tasks stay on this computer.'),
+    ),
+    confirmLabel: t('Share'),
   });
   if (sure) await sharing.run();
 }
@@ -48,7 +52,7 @@ const down = (now: Workspace | null) => now && workspaces.put(now);
   <SettingsCard v-if="organizations.list.length || !workspace.team_board" title="Team" bare>
     <div v-if="organizations.list.length" class="row">
       <span class="row-main"><span class="row-title">Owner</span></span>
-      <span class="row-end" :title="workspace.team_board ? 'Leave the team board first' : undefined">
+      <span class="row-end" :title="workspace.team_board ? t('Leave the team board first') : undefined">
         <AppSelect
           small :model-value="workspace.organization" :options="owners" aria-label="Owner" :disabled="!!workspace.team_board || busy('organization')"
           @update:model-value="emit('save', { organization: $event })"
@@ -61,7 +65,7 @@ const down = (now: Workspace | null) => now && workspaces.put(now);
           <span class="row-title">Board</span>
           <span v-if="sharing.error.value" class="row-help team-settings__problem" role="alert">{{ sharing.error.value }}</span>
         </span>
-        <span class="row-end"><button type="button" class="btn quiet" :disabled="!open || sharing.busy()" :title="open ? undefined : 'Open the workspace first'" @click="share(organization)">{{ sharing.busy() ? 'Sharing…' : 'Share…' }}</button></span>
+        <span class="row-end"><button type="button" class="btn quiet" :disabled="!open || sharing.busy()" :title="open ? undefined : t('Open the workspace first')" @click="share(organization)">{{ sharing.busy() ? t('Sharing…') : t('Share…') }}</button></span>
       </div>
       <div v-if="organization && workspace.shown" class="row">
         <span class="row-main"><span class="row-title">Task titles</span></span>
@@ -74,8 +78,8 @@ const down = (now: Workspace | null) => now && workspaces.put(now);
       <button type="button" class="btn quiet" :disabled="leaving()" @click="leave(true)">Leave…</button>
     </BoardRows>
     <div v-else class="row">
-      <span class="row-main team-settings__state">{{ open ? 'Not available' : 'Not open' }}</span>
-      <span class="row-end"><button type="button" class="btn quiet" :disabled="!open || leaving()" :title="open ? undefined : 'Open the workspace first'" @click="leave(false)">Leave</button></span>
+      <span class="row-main team-settings__state">{{ open ? t('Not available') : t('Not open') }}</span>
+      <span class="row-end"><button type="button" class="btn quiet" :disabled="!open || leaving()" :title="open ? undefined : t('Open the workspace first')" @click="leave(false)">Leave</button></span>
     </div>
   </SettingsCard>
 </template>

@@ -31,3 +31,7 @@ team/here.ts: Your work stays here until you delete it
 team/here.ts: Automation is paused until you mark it as read
 # A drawing, not a label.
 ui/icons.ts: <path d="M6 5v14M18 5v14M6 12h12"/>
+# Questions before something is done, which name whom or what it is about.
+team/BoardRows.vue: Transfer board to
+team/TeamSettings.vue: Share this board with
+team/steps.ts: Take over from

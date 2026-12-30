@@ -3,7 +3,7 @@
 import type { RouteLocationRaw } from 'vue-router';
 import type { AttachedFile, BoardPerson, BoardTask, BoardTaskDetail, BoardText, Project, SharedBoardView, Workspace } from '../api/types';
 import { listed } from '../attachments/files';
-import { capital } from '../lib/format';
+import { t } from '../i18n';
 import { isOver } from '../lib/taskStatus';
 import type { BodyOf } from '../stores/call';
 import type { ListedFile } from '../ui/FileList.vue';
@@ -45,7 +45,7 @@ export interface TeamBoard {
 
 /** The projects that the board of a team has. The server knows the first one only when somebody has changed it. */
 export const projectsOn = ({ projects }: SharedBoardView): TeamBoard['projects'] => [
-  projects.find((p) => !p.id) ?? { id: '', name: 'General' }, ...projects.filter((p) => p.id),
+  projects.find((p) => !p.id) ?? { id: '', name: t('General') }, ...projects.filter((p) => p.id),
 ];
 
 /** A file that the text of a task names, as a list shows it. */
@@ -53,7 +53,7 @@ export function fileOn({ files }: Pick<TeamBoard, 'files'>, file: BoardText['fil
   return file.missing ? missingFile(file) : listed(file, `${files}/${file.id}`);
 }
 export const missingFile = ({ id, name, size }: AttachedFile): ListedFile => (
-  { id, name, size, picture: false, note: { text: 'Not available', title: 'This file is not on the team server' } });
+  { id, name, size, picture: false, note: { text: t('Not available'), title: t('This file is not on the team server') } });
 
 /** The board after news of it. Nobody says when a task that is over leaves it. */
 export function merged(was: SharedBoardView | undefined, news: SharedBoardView): SharedBoardView {
@@ -66,13 +66,13 @@ export function merged(was: SharedBoardView | undefined, news: SharedBoardView):
 export const personOf = ({ people }: SharedBoardView, id: string): BoardPerson | undefined => people.find((p) => p.id === id);
 
 /** What to call a person in a sentence that does not begin with them. */
-export const nameOf = (view: SharedBoardView, id: string): string => (id === view.you ? 'you' : personOf(view, id)?.name ?? 'someone');
+export const nameOf = (view: SharedBoardView, id: string): string => (id === view.you ? t('you') : personOf(view, id)?.name ?? t('someone'));
 
 /** The same at the beginning of a sentence, or alone. */
-export function titleOf(view: SharedBoardView, id: string): string {
-  const name = nameOf(view, id);
-  return id === view.you || !personOf(view, id) ? capital(name) : name;
-}
+export const titleOf = (view: SharedBoardView, id: string): string => (id === view.you ? t('You') : personOf(view, id)?.name ?? t('Someone'));
+
+/** Whom a task waits for. */
+export const waitsFor = (view: SharedBoardView, id: string): string => (id === view.you ? t('Waiting for you') : t('Waiting for {0}', nameOf(view, id)));
 
 /** The tasks of the board that have to be done before this one. */
 export function needsOf(view: SharedBoardView, task: Pick<BoardTask, 'needs'>): BoardTask[] {
@@ -92,9 +92,9 @@ export const NOBODY = 'nobody';
 export function whoseChoices({ people, you, tasks }: SharedBoardView) {
   const owners = new Set(tasks.map((t) => t.owner));
   return [
-    { value: EVERYBODY, label: 'Everyone' },
-    { value: NOBODY, label: 'Unassigned' },
-    ...people.filter((p) => p.id === you).map((p) => ({ value: p.id, label: 'You' })),
+    { value: EVERYBODY, label: t('Everyone') },
+    { value: NOBODY, label: t('Unassigned') },
+    ...people.filter((p) => p.id === you).map((p) => ({ value: p.id, label: t('You') })),
     ...people.filter((p) => p.id !== you && (p.sees || owners.has(p.id))).map((p) => ({ value: p.id, label: p.name })),
   ];
 }

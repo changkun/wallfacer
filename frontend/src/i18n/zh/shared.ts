@@ -24,6 +24,7 @@ export const shared = {
   Computer: '电脑',
   Contents: '目录',
   Cost: '费用',
+  'Created by': '创建者',
   Date: '日期',
   Days: '日期',
   Description: '描述',
@@ -55,6 +56,7 @@ export const shared = {
   Program: '程序',
   Project: '项目',
   Projects: '项目',
+  'Pull request': 'Pull request',
   Reason: '原因',
   Recording: '录音',
   Releases: '发布',
@@ -106,6 +108,7 @@ export const shared = {
   'Message to the team': '发给团队的消息',
   You: '你',
   Reviewers: '评审者',
+  General: '通用',
 
   // States and choices
   All: '全部',
@@ -139,6 +142,7 @@ export const shared = {
   Writing: '正在写',
   'Starts next': '即将开始',
   Default: '默认',
+  'Saving…': '正在保存…',
 
   // What a button does
   Actions: '操作',
@@ -185,6 +189,7 @@ export const shared = {
   Next: '下一个',
   Open: '打开',
   'Open task': '打开任务',
+  Overwrite: '覆盖',
   Quote: '引用',
   Release: '发布',
   Reload: '重新加载',

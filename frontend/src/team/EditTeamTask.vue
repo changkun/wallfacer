@@ -3,6 +3,7 @@
 // somebody else has changed it meanwhile, their text is shown before it is replaced.
 import { computed, ref } from 'vue';
 import type { BoardTaskDetail, BoardText } from '../api/types';
+import { t } from '../i18n';
 import { useAction } from '../ui/action';
 import AppDialog from '../ui/AppDialog.vue';
 import { useDialogStore } from '../ui/dialog';
@@ -31,14 +32,14 @@ const overtaken = computed(() => props.task.version !== version && props.task.ch
 
 const saving = useAction(
   () => props.board.ask.rewrite(props.task.id, { ...form.value, version: props.task.version }),
-  { failed: 'The task was not saved.', inline: true },
+  { failed: t('The task was not saved.'), inline: true },
 );
-const button = computed(() => (saving.busy() ? 'Saving…' : overtaken.value ? 'Overwrite' : 'Save'));
+const button = computed(() => (saving.busy() ? t('Saving…') : overtaken.value ? t('Overwrite') : t('Save')));
 async function save() {
   if (problem.value) return;
   if (!changed.value || await saving.run()) emit('close');
 }
-const mayLeave = () => !changed.value || dialog.discard('Your changes to this task are not saved.');
+const mayLeave = () => !changed.value || dialog.discard(t('Your changes to this task are not saved.'));
 </script>
 
 <template>

@@ -2,6 +2,7 @@
 // The first time, a workspace is made for it.
 import { computed } from 'vue';
 import type { TeamBoardHere } from '../api/types';
+import { t } from '../i18n';
 import { call } from '../stores/call';
 import { useUiStore } from '../stores/ui';
 import { useWorkspacesStore } from '../stores/workspaces';
@@ -14,7 +15,7 @@ export function useUnopenedBoards() {
   const all = useResource(async (signal) => (await call('GET /api/team/boards', { signal })).boards);
   const boards = computed(() => (all.data.value ?? []).filter((b) => !b.workspace));
   const openBoard = useOpenBoard();
-  const opening = useAction((id: string) => openBoard(id), { failed: 'The board was not opened.' });
+  const opening = useAction((id: string) => openBoard(id), { failed: t('The board was not opened.') });
   /** Asks first for the folders that no workspace here has. */
   function open(board: TeamBoardHere) {
     if (board.missing.length) ui.openBoard = board;

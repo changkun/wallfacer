@@ -2,12 +2,13 @@
 import { defineStore } from 'pinia';
 import { reactive } from 'vue';
 import type { BoardText, SharedBoardView } from '../api/types';
+import { t } from '../i18n';
 import type { TeamBoard } from './board';
 
 export const emptyText = (): BoardText => ({ title: '', text: '', criteria: '', project: '', tags: [], needs: [], files: [] });
 
 /** Why the text cannot be sent yet, or ''. */
-export const problemOf = ({ text }: BoardText) => (text.trim() ? '' : 'Enter a description.');
+export const problemOf = ({ text }: BoardText) => (text.trim() ? '' : t('Enter a description.'));
 
 /** Who does a new task: the person who writes it, whoever takes it, or somebody who is asked, by their ID. */
 export const ME = 'me';
@@ -15,12 +16,12 @@ export const ANYBODY = '';
 
 /** Those who can be asked to take a task. */
 export const othersOf = ({ people, you }: SharedBoardView) =>
-  people.filter((p) => p.sees && p.id !== you).map((p) => ({ value: p.id, label: p.name, hint: 'Can decline' }));
+  people.filter((p) => p.sees && p.id !== you).map((p) => ({ value: p.id, label: p.name, hint: t('Can decline') }));
 
 export function whoChoices(view: SharedBoardView, here: boolean) {
   return [
-    { value: ME, label: 'Me', hint: here ? 'Runs on this computer' : 'Runs on your computer' },
-    { value: ANYBODY, label: 'Unassigned' },
+    { value: ME, label: t('Me'), hint: here ? t('Runs on this computer') : t('Runs on your computer') },
+    { value: ANYBODY, label: t('Unassigned') },
     ...othersOf(view),
   ];
 }

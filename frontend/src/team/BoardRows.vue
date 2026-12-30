@@ -3,6 +3,7 @@
 // sees it, and taking it down.
 import { computed, ref, watch } from 'vue';
 import type { Workspace } from '../api/types';
+import { t } from '../i18n';
 import { listed } from '../lib/format';
 import { useAction } from '../ui/action';
 import AppSelect from '../ui/AppSelect.vue';
@@ -27,7 +28,7 @@ const repositories = computed(() => listed(view.value.board.repositories.map(sho
 const name = ref('');
 watch(() => view.value.board.name, (now) => { name.value = now; }, { immediate: true });
 const changing = useAction((change: { name?: string; owner?: string }) => props.board.ask.change(change), {
-  failed: 'The board was not changed.', key: (change) => Object.keys(change)[0],
+  failed: t('The board was not changed.'), key: (change) => Object.keys(change)[0],
 });
 function rename() {
   const wanted = name.value.trim();
@@ -36,17 +37,17 @@ function rename() {
 async function handOn(to: string) {
   if (to === view.value.board.owner) return;
   const sure = await dialog.confirm({
-    title: `Transfer board to ${titleOf(view.value, to)}?`, message: 'They can then rename and delete it, and you no longer can.', confirmLabel: 'Transfer',
+    title: t('Transfer board to {0}?', titleOf(view.value, to)), message: t('They can then rename and delete it, and you no longer can.'), confirmLabel: t('Transfer'),
   });
   if (sure) await changing.run({ owner: to });
 }
 
-const taking = useAction(async () => { emit('down', await props.board.ask.takeDown()); }, { failed: 'The board was not deleted.' });
+const taking = useAction(async () => { emit('down', await props.board.ask.takeDown()); }, { failed: t('The board was not deleted.') });
 async function takeDown() {
   const sure = await dialog.confirm({
-    title: `Delete ${view.value.board.name}?`,
-    message: 'The board, its unassigned tasks and all messages are deleted for everyone. Assigned tasks stay on the computer of their assignee.',
-    confirmLabel: 'Delete', danger: true,
+    title: t('Delete {0}?', view.value.board.name),
+    message: t('The board, its unassigned tasks and all messages are deleted for everyone. Assigned tasks stay on the computer of their assignee.'),
+    confirmLabel: t('Delete'), danger: true,
   });
   if (sure) await taking.run();
 }
@@ -76,7 +77,7 @@ async function takeDown() {
   </div>
   <div class="row">
     <span class="row-main">
-      <span class="row-title" :title="`Can read ${repositories}`">Members</span>
+      <span class="row-title" :title="t('Can read {0}', repositories)">Members</span>
       <ul class="board-rows__people">
         <li v-for="p in see" :key="p.id"><PersonMark :name="p.name" :picture="p.picture" :size="18" /> {{ titleOf(view, p.id) }}</li>
       </ul>

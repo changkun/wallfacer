@@ -2,6 +2,7 @@
 // Leaves a task of the person to somebody else on the team, with the work that has begun.
 import { computed, ref } from 'vue';
 import type { Task } from '../api/types';
+import { t } from '../i18n';
 import { hasWork } from '../task/actions';
 import { taskName } from '../task/dependencies';
 import { useAction } from '../ui/action';
@@ -15,10 +16,10 @@ const emit = defineEmits<{ close: [] }>();
 const team = useTeamStore();
 
 const to = ref(ANYBODY);
-const choices = computed(() => [{ value: ANYBODY, label: 'Unassigned' }, ...team.board ? othersOf(team.board.view) : []]);
+const choices = computed(() => [{ value: ANYBODY, label: t('Unassigned') }, ...team.board ? othersOf(team.board.view) : []]);
 const giving = useAction(
   () => team.board!.ask.handOn(props.task.shared!.id, { do: 'give_back', to: to.value || undefined }),
-  { failed: 'The task was not assigned.', inline: true },
+  { failed: t('The task was not assigned.'), inline: true },
 );
 async function give() {
   if (await giving.run()) emit('close');
@@ -37,7 +38,7 @@ async function give() {
       <p v-else-if="giving.error.value" class="hand-over__error" role="alert">{{ giving.error.value }}</p>
     </div>
     <template #foot>
-      <button type="button" class="btn" :disabled="!team.board || giving.busy()" @click="give">{{ giving.busy() ? 'Assigning…' : 'Assign' }}</button>
+      <button type="button" class="btn" :disabled="!team.board || giving.busy()" @click="give">{{ giving.busy() ? t('Assigning…') : t('Assign') }}</button>
     </template>
   </AppDialog>
 </template>

@@ -5,7 +5,8 @@ import { computed, ref } from 'vue';
 import { RouterLink } from 'vue-router';
 import { COLUMN_OF, SINCE } from '../board/columns';
 import { orderTags } from '../board/tagBadge';
-import { ago, dateTime } from '../lib/format';
+import { t } from '../i18n';
+import { ago, dateTime, sentences } from '../lib/format';
 import { TASK_STATUS } from '../lib/labels';
 import { useNow } from '../lib/useNow';
 import OpenSection from '../task/open/OpenSection.vue';
@@ -18,7 +19,7 @@ import LoadState from '../ui/LoadState.vue';
 import MarkdownText from '../ui/MarkdownText.vue';
 import PersonMark from '../ui/PersonMark.vue';
 import { useResource } from '../ui/resource';
-import { fileOn, nameOf, needsOf, personOf, pullName, titleOf, type TeamBoard } from './board';
+import { fileOn, nameOf, needsOf, personOf, pullName, titleOf, waitsFor, type TeamBoard } from './board';
 import EditTeamTask from './EditTeamTask.vue';
 import { othersOf } from './form';
 import { historyOf } from './history';
@@ -40,9 +41,9 @@ const task = computed(() => card.value ?? detail.data.value);
 
 const status = computed(() => task.value && TASK_STATUS[task.value.status]);
 const people = computed(() => [
-  { what: 'Assignee', id: task.value?.owner ?? '' },
-  { what: 'Created by', id: task.value?.reporter ?? '' },
-  ...(task.value?.asked ? [{ what: 'Asked', id: task.value.asked }] : []),
+  { what: t('Assignee'), id: task.value?.owner ?? '' },
+  { what: t('Created by'), id: task.value?.reporter ?? '' },
+  ...(task.value?.asked ? [{ what: t('Asked'), id: task.value.asked }] : []),
 ]);
 const project = computed(() => (props.board.projects.length > 1 && task.value ? props.board.projects.find((p) => p.id === task.value!.project)?.name : undefined));
 const waits = computed(() => (card.value ? needsOf(view.value, card.value) : []));
@@ -64,16 +65,18 @@ const fresh = useFresh(
   () => seen.see(props.id, messages.value.at(-1)?.at),
 );
 const said = computed(() => historyOf({ entries: entries.value }, view.value, (e) => fresh.value.has(e.id)));
-const readers = computed(() => `Visible to everyone on this board.${task.value?.owner ? ` The agent sees it only if ${nameOf(view.value, task.value.owner)} forwards it.` : ''}`);
+const readers = computed(() => sentences(
+  t('Visible to everyone on this board.'), task.value?.owner ? t('The agent sees it only if {0} forwards it.', nameOf(view.value, task.value.owner)) : '',
+));
 const send = (text: string) => props.board.ask.say(props.id, text);
 </script>
 
 <template>
-  <AppDialog open :title="task?.title ?? 'Task'" size="wide" @close="emit('close')">
+  <AppDialog open :title="task?.title ?? t('Task')" size="wide" @close="emit('close')">
     <template v-if="task && status" #above-title>
       <div class="team-task__state">
         <span class="state" :class="`state-${status.tone}`">{{ status.label }}</span>
-        <span v-if="task.needs_person">Waiting for {{ nameOf(view, task.owner) }}</span>
+        <span v-if="task.needs_person">{{ waitsFor(view, task.owner) }}</span>
         <time :title="dateTime(task.since, now)">{{ SINCE[COLUMN_OF[task.status]] }} {{ ago(task.since, now) }}</time>
       </div>
     </template>
@@ -88,10 +91,10 @@ const send = (text: string) => props.board.ask.say(props.id, text);
           <div v-if="project"><dt>Project</dt><dd>{{ project }}</dd></div>
           <div v-if="waits.length"><dt>Blocked by</dt><dd><RouterLink v-for="t in waits" :key="t.id" class="link" :to="board.link(t.id)">{{ t.title }}</RouterLink></dd></div>
           <div v-if="value.pulls.length">
-            <dt>{{ value.pulls.length === 1 ? 'Pull request' : 'Pull requests' }}</dt>
+            <dt>{{ value.pulls.length === 1 ? t('Pull request') : t('Pull requests') }}</dt>
             <dd><a v-for="address in value.pulls" :key="address" class="link" :href="address" target="_blank" rel="noopener noreferrer" :title="address">{{ pullName(address) }}</a></dd>
           </div>
-          <div v-if="value.tags.length"><dt>Tags</dt><dd>{{ orderTags(value.tags).map((t) => t.label).join(', ') }}</dd></div>
+          <div v-if="value.tags.length"><dt>Tags</dt><dd>{{ orderTags(value.tags).map((t) => t.label).join(t(', ')) }}</dd></div>
           <div v-for="w in value.has_work ? value.work : []" :key="w.repository">
             <dt>Branch in {{ w.repository.split('/').at(-1) }}</dt><dd :title="w.commit">{{ w.branch }}</dd>
           </div>
@@ -112,7 +115,7 @@ const send = (text: string) => props.board.ask.say(props.id, text);
       <button v-if="offered.includes('edit')" type="button" class="btn ghost team-task__first" :disabled="!detail.data.value" @click="editing = true">{{ TEAM_STEPS.edit.label }}</button>
       <AppMenu v-if="offered.includes('ask')" :items="others" label="Members" button-class="btn ghost" :disabled="steps.busy(card)" @select="run('ask', $event)">{{ TEAM_STEPS.ask.label }}</AppMenu>
       <AppMenu
-        v-if="offered.includes('give-back')" :items="[{ id: '', label: 'Unassigned' }, ...others]" label="Assignee" button-class="btn ghost" :disabled="steps.busy(card)"
+        v-if="offered.includes('give-back')" :items="[{ id: '', label: t('Unassigned') }, ...others]" label="Assignee" button-class="btn ghost" :disabled="steps.busy(card)"
         @select="run('give-back', $event || undefined)"
       >{{ TEAM_STEPS['give-back'].label }}</AppMenu>
       <button

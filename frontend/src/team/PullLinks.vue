@@ -9,7 +9,7 @@ defineProps<{ of: string[] }>();
 
 <template>
   <NoteLine tone="neutral">
-    {{ of.length === 1 ? 'Pull request' : 'Pull requests' }}
+    {{ of.length === 1 ? t('Pull request') : t('Pull requests') }}
     <a v-for="address in of" :key="address" class="task-card__inline" :href="address" target="_blank" rel="noopener noreferrer" :title="address">{{ pullName(address) }}</a>
   </NoteLine>
 </template>

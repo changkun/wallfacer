@@ -2,6 +2,7 @@
 // Writes a task for the board of a team, on the page of its server. Closing keeps what was
 // written for the next time.
 import { computed, ref } from 'vue';
+import { t } from '../i18n';
 import { useAction } from '../ui/action';
 import AppDialog from '../ui/AppDialog.vue';
 import BeginButton from '../task/BeginButton.vue';
@@ -21,7 +22,7 @@ const problem = computed(() => fields.value?.problem ?? '');
 const adding = useAction(async () => {
   await writeTask(props.board, draft.value.text, draft.value.who);
   drafts.clear(props.board.view.board.id);
-}, { failed: 'The task was not added.', inline: true });
+}, { failed: t('The task was not added.'), inline: true });
 async function add() {
   if (!problem.value && await adding.run()) emit('close');
 }
