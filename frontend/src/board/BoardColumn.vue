@@ -42,6 +42,7 @@ const emit = defineEmits<{ fold: [] }>();
   min-height: 0;
   overflow: hidden;
   border-radius: var(--r-xl);
+  background: var(--bg-sunk); /* where a column ends is seen also when it has no card */
 }
 .board-column__tray {
   --head: 40px;
@@ -51,14 +52,14 @@ const emit = defineEmits<{ fold: [] }>();
   gap: 10px;
   min-width: 0;
   min-height: 0;
-  padding: 0 4px calc(8px + var(--foot-room));
+  padding: 0 8px calc(8px + var(--foot-room));
   overflow-y: auto;
   overscroll-behavior-y: contain;
   scroll-padding: var(--head) 0 var(--foot-room);
 }
 /* One height for all, whatever controls stand in it. */
 .board-column__head {
-  --frost-on: var(--bg);
+  --frost-on: var(--bg-sunk);
   position: sticky;
   top: 0;
   z-index: 2;
@@ -96,7 +97,6 @@ const emit = defineEmits<{ fold: [] }>();
 }
 .board-column--folded {
   align-items: center;
-  background: var(--bg-sunk);
 }
 .board-column__strip {
   position: relative;
@@ -113,6 +113,13 @@ const emit = defineEmits<{ fold: [] }>();
 }
 .board-column__strip:hover {
   background: var(--bg-hover);
+}
+/* On a page of parts the cards alone have a ground. */
+.board-column--part {
+  background: none;
+}
+.board-column--part .board-column__head {
+  --frost-on: var(--bg);
 }
 /* The page scrolls, and not the part. */
 .board-column--part,

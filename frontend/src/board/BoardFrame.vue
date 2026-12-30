@@ -39,7 +39,7 @@ const widths = computed(() => props.columns.map((c) => (c.folded ? '44px' : 'min
   /* Without a height of their own the columns would grow with their cards. */
   grid-template-rows: minmax(0, 1fr);
   gap: 14px;
-  padding: 8px var(--sp-4) var(--sp-4);
+  padding: 8px var(--sp-3) var(--sp-3);
   overflow-x: auto;
   overscroll-behavior-y: contain;
 }

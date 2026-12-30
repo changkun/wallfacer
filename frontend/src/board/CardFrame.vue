@@ -83,19 +83,20 @@ const notes = computed(() => (marked.value && !props.live ? props.notes.map((n, 
   display: flex;
   flex-direction: column;
   gap: 5px;
-  padding: 12px 14px;
+  padding: 11px 13px; /* with its edge as far in as the head of its column */
   background: var(--bg-card);
+  border: 1px solid var(--rule);
   border-radius: var(--r-lg);
-  transition: background var(--dur-hover);
+  transition: border-color var(--dur-hover);
   /* A long column is laid out only where it is seen. */
   content-visibility: auto;
   contain-intrinsic-size: auto 92px;
 }
 .task-card--over {
-  background: transparent;
+  background: color-mix(in srgb, var(--bg-card) 60%, transparent);
 }
 .task-card:hover {
-  background: color-mix(in srgb, var(--ink) 3%, var(--bg-card));
+  border-color: var(--ink-4);
 }
 .task-card:has(.task-card__link:focus-visible) {
   outline: 2px solid var(--focus-ring);

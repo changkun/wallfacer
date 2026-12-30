@@ -177,7 +177,7 @@ describe('the rail, the page and a card are told apart at a glance', () => {
     expect(page - rail, 'from the rail to the page').toBeGreaterThanOrEqual(hasDarkGround(name) ? 0.5 : 4.5);
     expect(card - page, 'from the page to a card').toBeGreaterThanOrEqual(name.includes('dark') ? 5 : 2);
     if (!hasDarkGround(name)) expect(list).toBeGreaterThan(rail);
-    expect(list).toBeLessThan(page);
+    expect(page - list, 'from the page to a column').toBeGreaterThanOrEqual(3.5);
   });
 });
 
@@ -407,6 +407,10 @@ describe('what a component may set by itself', () => {
       /^(excalidraw\.css|WeekView\.vue) /, // left as they were
     ];
     expect(where('--bg-sunk').filter((at) => !beside.some((b) => b.test(at)))).toEqual([]);
+  });
+
+  it('a column of a board has that ground, so that its edge is seen where it has no card', () => {
+    expect(where('--bg-sunk')).toContain('BoardColumn.vue .board-column');
   });
 
   it('a placeholder and the name of what cannot be pressed are words to be read', () => {

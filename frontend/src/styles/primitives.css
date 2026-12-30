@@ -169,6 +169,19 @@ label:has(> :is([type='checkbox'], [type='radio'])) {
   gap: 8px;
   font-size: var(--fs-base);
 }
+/* The place for one more, among things that have an edge. */
+.btn.dashed {
+  height: var(--h-control);
+  gap: 8px;
+  border: 1px dashed var(--rule-2);
+  background: transparent;
+  color: var(--ink-2);
+}
+.btn.dashed:hover {
+  border-color: var(--ink-4);
+  background: var(--bg-hover);
+  color: var(--ink);
+}
 /* A button that destroys something says so at rest: it must not look like the
    one beside it that cancels. */
 .btn.danger {
