@@ -2,10 +2,10 @@
 // The sign-in with a code: the person enters it on latere.ai, and this dialog
 // waits for the answer.
 import { computed } from 'vue';
-import { useT } from '../i18n';
 import AppDialog from '../ui/AppDialog.vue';
 import CodeToEnter from '../ui/CodeToEnter.vue';
 import type { DeviceSignInError, DeviceSignInStatus } from './useDeviceSignIn';
+import { t } from '../i18n';
 
 const props = defineProps<{
   status: DeviceSignInStatus;
@@ -16,30 +16,29 @@ const props = defineProps<{
 }>();
 const emit = defineEmits<{ cancel: []; retry: [] }>();
 
-const t = useT();
 const REASONS = {
-  denied: 'auth.device.error.denied',
-  expired: 'auth.device.error.expired',
-  unreachable: 'auth.device.error.unreachable',
-  redirect_unavailable: 'auth.redirect_unavailable',
-  failed: 'auth.device.error.generic',
+  denied: t('Sign-in was denied.'),
+  expired: t('The code expired. Try again.'),
+  unreachable: t('latere.ai cannot be reached now. Try again.'),
+  redirect_unavailable: t('Sign-in by redirect is not available, because Wallfacer is not running on its configured port. Sign in with a device code, or restart Wallfacer when that port is free.'),
+  failed: t('Sign-in failed. Try again.'),
 } as const;
-const reason = computed(() => t(REASONS[props.error || 'failed']));
+const reason = computed(() => REASONS[props.error || 'failed']);
 </script>
 
 <template>
-  <AppDialog open :title="t('auth.device.title')" @close="emit('cancel')">
-    <p v-if="status === 'done'" class="device-text">{{ t('auth.device.success') }}</p>
+  <AppDialog open title="Sign in" @close="emit('cancel')">
+    <p v-if="status === 'done'" class="device-text">Signed in.</p>
     <p v-else-if="status === 'error'" class="device-text device-error" role="alert">{{ reason }}</p>
     <template v-else>
-      <p class="device-text">{{ t('auth.device.step') }}</p>
+      <p class="device-text">Open latere.ai and enter this code:</p>
       <p class="device-code"><CodeToEnter :code="userCode" /></p>
-      <a class="btn" :href="verificationUriComplete || verificationUri" target="_blank" rel="noopener">{{ t('auth.device.open') }}</a>
-      <p class="device-waiting" role="status">{{ t('auth.device.waiting') }}</p>
+      <a class="btn" :href="verificationUriComplete || verificationUri" target="_blank" rel="noopener">Open</a>
+      <p class="device-waiting" role="status">Waiting for approval…</p>
     </template>
     <template v-if="status !== 'done'" #foot>
-      <button type="button" class="btn ghost" @click="emit('cancel')">{{ t(status === 'error' ? 'auth.device.close' : 'auth.device.cancel') }}</button>
-      <button v-if="status === 'error'" type="button" class="btn" @click="emit('retry')">{{ t('auth.device.retry') }}</button>
+      <button type="button" class="btn ghost" @click="emit('cancel')">{{ status === 'error' ? t('Close') : t('Cancel') }}</button>
+      <button v-if="status === 'error'" type="button" class="btn" @click="emit('retry')">Retry</button>
     </template>
   </AppDialog>
 </template>

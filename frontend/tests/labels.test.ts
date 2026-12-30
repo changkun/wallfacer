@@ -15,14 +15,15 @@ const known = readFileSync(join(import.meta.dirname, 'longLabels.txt'), 'utf8').
 const PRESSED = /<(button|RouterLink|a|summary|h1|h2|h3|legend|th|label)\b(?:[^>"]|"[^"]*")*>(.*?)<\/\1>/gs;
 const OWN_PART = /<(?:AppSwitch|AppSelect|AppDialog|SettingsCard|NumberSetting|AppPanel)\b((?:[^>"]|"[^"]*")*)>/g;
 const ROW = /class="row-title[^"]*"[^>]*>([^<]*)</g;
-const IN_CODE = /\b(?:label|title|verb|heading): '([^']+)'/g;
+const IN_CODE = /\b(?:label|title|verb|heading): (?:t\()?'([^']+)'/g;
 
 const matches = (text: string, form: RegExp, group: number) => [...text.matchAll(form)].map((m) => m[group]!);
 
 function labels(path: string): string[] {
   const text = readFileSync(join(SOURCE, path), 'utf8');
   if (path.endsWith('.ts')) return matches(text, IN_CODE, 1);
-  const page = text.slice(text.indexOf('<template>'), text.lastIndexOf('</template>'));
+  // {{ t('Open', { as: 'state' }) }} is the label Open.
+  const page = text.slice(text.indexOf('<template>'), text.lastIndexOf('</template>')).replace(/\{\{ t\('([^']+)'(?:, \{ as: '[^']+' \})?\) \}\}/g, '$1');
   const given = matches(page, OWN_PART, 1).flatMap((part) => matches(part, /(?<![:\w-])(?:label|title|verb)="([^"]*)"/g, 1));
   const shown = [...matches(page, PRESSED, 2), ...matches(page, ROW, 1)].map((t) => t.replace(/<[^>]+>/g, ' ').replace(/\{\{.*?\}\}/gs, ' '));
   return [...given, ...shown, ...matches(text.slice(0, text.indexOf('<template>')), IN_CODE, 1)];

@@ -1,7 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { ServerConfig } from '../api/types';
 import type { DeviceSignInProgress } from '../api/types.gen';
-import { en } from '../i18n/en';
 import { useConfigStore } from '../stores/config';
 import { usePrefsStore } from '../stores/prefs';
 import { useUiStore } from '../stores/ui';
@@ -10,6 +9,7 @@ import { control, press, Refusal, serve, settle, show, stores, type Answers } fr
 import AccountMenu from './AccountMenu.vue';
 import { useAccount } from './useAccount';
 
+const NO_REDIRECT = 'Sign-in by redirect is not available, because Wallfacer is not running on its configured port. Sign in with a device code, or restart Wallfacer when that port is free.';
 const ada = {
   sub: 'u1', principal_id: 'u1', email: 'ada@example.com', name: 'Ada Lovelace', avatar_url: '', initials: 'AL', org_id: '', org_name: '', roles: [],
   orgs: [{ id: 'studio', name: 'Design Studio', owner: true }],
@@ -224,7 +224,7 @@ describe('the account in the menu', () => {
       await press(/^Ada Lovelace/);
       await press(/^Design Studio/, panel()!);
       await asksAgain();
-      expect(dialogError()).toBe(en['auth.device.error.expired']);
+      expect(dialogError()).toBe('The code expired. Try again.');
       await press('Retry');
       expect(server.sent(START)).toEqual([{ org_id: 'studio' }, { org_id: 'studio' }]);
       await press('Cancel');
@@ -290,7 +290,7 @@ describe('the account in the menu', () => {
       await press(/^Design Studio/, panel()!);
       expect(server.sent(SWITCH)).toEqual([]);
       expect(sentTo.href).toBe('');
-      expect(dialogError()).toContain(en['auth.redirect_unavailable']);
+      expect(dialogError()).toContain(NO_REDIRECT);
     });
   });
 
@@ -315,6 +315,6 @@ describe('the account in the menu', () => {
     await press(/^Settings and docs/);
     await press('Sign in', panel()!);
     expect(sentTo.href).toBe('');
-    expect(dialogError()).toContain(en['auth.redirect_unavailable']);
+    expect(dialogError()).toContain(NO_REDIRECT);
   });
 });

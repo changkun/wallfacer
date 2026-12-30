@@ -5,6 +5,7 @@ import { dirname, extname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { defineConfig, type Plugin } from 'vite';
 import { hoverForPointers } from './scripts/hover.ts';
+import { textsInLanguage } from './scripts/i18n/plugin.ts';
 import { withinPolicy } from './vite.config.ts';
 
 const at = (path: string) => fileURLToPath(new URL(path, import.meta.url));
@@ -81,7 +82,7 @@ export default defineConfig({
   base: './',
   publicDir: false,
   css: { postcss: { plugins: [hoverForPointers] } },
-  plugins: [leftOut, vue(), withinPolicy, ownPictures, lettersInFrames, madePages],
+  plugins: [leftOut, textsInLanguage, vue(), withinPolicy, ownPictures, lettersInFrames, madePages],
   // The website has the letters that its texts need, a fifth of the whole file.
   resolve: { alias: { '/fonts/inter.woff2': FONT } },
   optimizeDeps: { include: ['vue', 'pinia'], exclude: ['vue-router'] },

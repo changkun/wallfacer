@@ -11,6 +11,7 @@ import { useAuthStore } from '../stores/auth';
 import { useConfigStore } from '../stores/config';
 import { useAction } from '../ui/action';
 import { useDeviceSignIn } from './useDeviceSignIn';
+import { t } from '../i18n';
 
 // doneDisplayMs is how long the modal shows the success state before it closes.
 const doneDisplayMs = 1200;
@@ -38,7 +39,7 @@ export function useSignIn() {
     if (await device.start(id)) return;
     if (redirectEnabled.value) await auth.switchOrg(id);
     else device.failRedirectUnavailable();
-  }, { failed: 'The organization was not changed.' });
+  }, { failed: t('The organization was not changed.') });
 
   /** Resolves to whether the change is under way. When it is not, the person was told why. */
   function changeTo(id: string): Promise<boolean> {

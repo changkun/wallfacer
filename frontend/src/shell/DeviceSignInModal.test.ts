@@ -6,9 +6,9 @@ import { nextTick, h, createApp, type App } from 'vue';
 import { createPinia, setActivePinia } from 'pinia';
 import DeviceSignInModal from './DeviceSignInModal.vue';
 import type { DeviceSignInError, DeviceSignInStatus } from './useDeviceSignIn';
-import { en } from '../i18n/en';
 import { control } from '../../tests/page';
 
+const NO_REDIRECT = 'Sign-in by redirect is not available, because Wallfacer is not running on its configured port. Sign in with a device code, or restart Wallfacer when that port is free.';
 let app: App | null = null;
 let host: HTMLElement;
 
@@ -78,7 +78,7 @@ describe('DeviceSignInModal', () => {
     mount({ status: 'error', error: 'redirect_unavailable' });
     await nextTick();
     const err = document.body.querySelector('.device-error') as HTMLElement;
-    expect(err.textContent).toBe(en['auth.redirect_unavailable']);
+    expect(err.textContent).toBe(NO_REDIRECT);
   });
 
   it('emits cancel from the pending cancel button', async () => {

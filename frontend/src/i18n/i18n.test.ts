@@ -1,36 +1,81 @@
-import { describe, expect, it, vi } from 'vitest';
-import { useT } from '.';
-import { en } from './en';
-import { zh } from './zh';
+import { h, render } from 'vue';
+import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 
-describe('i18n dictionaries', () => {
-  it('speaks the language of the browser, and English for any other than Chinese', () => {
-    for (const [language, words] of [['zh-CN', zh], ['en-US', en], ['sv', en]] as const) {
-      vi.stubGlobal('navigator', { language });
-      expect(useT()('auth.device.retry')).toBe(words['auth.device.retry']);
-    }
-    vi.unstubAllGlobals();
-  });
+const KEY = 'wallfacer-language';
+/** The language is fixed once for a page, so each test has a page of its own. */
+const load = async () => { vi.resetModules(); return import('.'); };
+const speaks = (...languages: string[]) => vi.stubGlobal('navigator', { languages, language: languages[0] });
 
-  it('en and zh have identical key sets', () => {
-    const enKeys = Object.keys(en).sort();
-    const zhKeys = Object.keys(zh).sort();
-    const missingInZh = enKeys.filter(k => !(k in zh));
-    const missingInEn = zhKeys.filter(k => !(k in en));
-    expect(missingInZh, 'keys present in en but missing in zh').toEqual([]);
-    expect(missingInEn, 'keys present in zh but missing in en').toEqual([]);
-  });
+beforeEach(() => {
+  localStorage.clear();
+  vi.doMock('./zh', () => ({ zh: { Inbox: '收件箱', Open: '打开', 'Open|state': '进行中', '{0} of {1}': '{1} 之 {0}', '{0} tasks': '{0} 个任务', 'Press {0} to search.': '按 {0} 搜索。', ' |between': '', 'It failed.': '失败。' } }));
+});
+afterEach(() => { vi.unstubAllGlobals(); vi.restoreAllMocks(); });
 
-  // Words for things Wallfacer does not have (containers, a build step, modes of
-  // the plan), names the console does not use, and dashes.
-  it('names nothing that Wallfacer does not have, and has no dashes', () => {
-    const banned = [/container/i, /podman/i, /docker/i, /sandbox image/i, /wallfacer exec\b/i, /容器/, /沙箱镜像/, /autoimplement/i, /spec mode/i, /规格模式/, /custom harness/i, /(six|六)[- ]?(state|状态)/i, /host process/i, /主机进程/, /&mdash;/i, /—/];
-    for (const dict of [en, zh]) {
-      for (const [key, value] of Object.entries(dict)) {
-        for (const pattern of banned) {
-          expect(pattern.test(value), `${key} = "${value}" matches banned ${pattern}`).toBe(false);
-        }
-      }
-    }
-  });
+it.each([
+  [['zh-CN'], 'zh'], [['zh-Hans-SG'], 'zh'], [['zh'], 'zh'], [['zh-TW', 'en'], 'zh'], [['zh-HK'], 'zh'],
+  [['en-GB', 'zh-CN'], 'en'], [['sv', 'zh-CN', 'en'], 'zh'], [['sv', 'ja'], 'en'], [[], 'en'],
+])('takes the first language of the browser %j that it has: %s', async (languages, chosen) => {
+  speaks(...languages);
+  const i18n = await load();
+  await i18n.speak();
+  expect(i18n.language).toBe(chosen);
+  expect(document.documentElement.lang).toBe(chosen === 'zh' ? 'zh-Hans' : 'en');
+});
+
+it('takes what the person has chosen before what the browser says, and nothing that it does not know', async () => {
+  speaks('zh-CN');
+  localStorage.setItem(KEY, 'en');
+  let i18n = await load();
+  await i18n.speak();
+  expect([i18n.language, i18n.chosenLanguage()]).toEqual(['en', 'en']);
+  localStorage.setItem(KEY, 'constructor');
+  i18n = await load();
+  await i18n.speak();
+  expect([i18n.language, i18n.chosenLanguage()]).toEqual(['zh', undefined]);
+});
+
+it('keeps a choice, or forgets it, and loads the page again', async () => {
+  const again = vi.spyOn(location, 'reload').mockImplementation(() => {});
+  const { chooseLanguage } = await load();
+  chooseLanguage('zh');
+  expect(localStorage.getItem(KEY)).toBe('zh');
+  chooseLanguage(undefined);
+  expect(localStorage.getItem(KEY)).toBeNull();
+  expect(again).toHaveBeenCalledTimes(2);
+});
+
+it('gives the text itself in English', async () => {
+  const { t, tn, speak } = await load();
+  await speak('en');
+  expect(t('Inbox')).toBe('Inbox');
+  expect(t('Open', { as: 'state' })).toBe('Open');
+  expect(t('{0} of {1}', 3, 'ten {0}')).toBe('3 of ten {0}');
+  expect(t('A {0} without a value')).toBe('A {0} without a value');
+  expect([0, 1, 1200].map((n) => tn(n, '{0} task', '{0} tasks'))).toEqual(['0 tasks', '1 task', '1,200 tasks']);
+});
+
+it('gives the text of the table in another language, and English for what it does not have', async () => {
+  const { t, tn, fromServer, speak } = await load();
+  await speak('zh');
+  expect([t('Inbox'), t('Open'), t('Open', { as: 'state' }), t('Open', { as: 'door' }), t('Not there')]).toEqual(['收件箱', '打开', '进行中', '打开', 'Not there']);
+  expect(t('{0} of {1}', 3, 10)).toBe('10 之 3');
+  expect(t(' ', { as: 'between' }), 'an empty translation is one').toBe('');
+  expect([1, 2].map((n) => tn(n, '{0} task', '{0} tasks')), 'Chinese has one form').toEqual(['1 个任务', '2 个任务']);
+  expect([fromServer('It failed.'), fromServer('Something else.'), fromServer('toString')]).toEqual(['失败。', 'Something else.', 'toString']);
+});
+
+it('puts the parts of a sentence in their places', async () => {
+  const { WordsWithParts, speak } = await load();
+  await speak('zh');
+  const root = document.createElement('p');
+  render(h(WordsWithParts, { text: 'Press {0} to search.' }, { p0: () => h('kbd', 'K') }), root);
+  expect(root.textContent).toBe('按 K 搜索。');
+  expect(root.children).toHaveLength(1);
+});
+
+it('refuses to begin when a text was looked up too early, because that one would stay in English', async () => {
+  const { t, speak } = await load();
+  t('Inbox');
+  await expect(speak('zh')).rejects.toThrow('“Inbox” was looked up before the language was known');
 });

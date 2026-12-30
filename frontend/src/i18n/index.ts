@@ -1,10 +1,100 @@
-// The words of the sign-in with a code, in English and Chinese: the person reads
-// them beside the page of latere.ai, which is in the language of the browser.
-// The rest of the console is in English.
-import { en } from './en';
-import { zh } from './zh';
+// The language of the console. The English text in the source is the key of its translation, so a
+// text is written where it is shown: t('Inbox'). Templates are written in plain English, and the
+// build has their texts looked up (scripts/i18n/page.ts). See docs/internals/languages.md.
+import { createTextVNode, Fragment, h, toDisplayString, type FunctionalComponent } from 'vue';
+import { getStored, removeStored, setStored } from '../lib/storage';
 
-export function useT() {
-  const words = navigator.language.toLowerCase().startsWith('zh') ? zh : en;
-  return (key: string): string => words[key] ?? key;
+/** The Chinese text of each English one, or of whatever language a table is for. */
+export type Table = Readonly<Record<string, string>>;
+
+/** `tag` is what the page and the dates of the browser are told. */
+export const LANGUAGES = {
+  en: { name: 'English', tag: 'en', dates: 'en-US', table: async (): Promise<Table> => ({}) },
+  zh: { name: '中文', tag: 'zh-Hans', dates: 'zh-CN', table: async (): Promise<Table> => (await import('./zh')).zh },
+} as const;
+export type Language = keyof typeof LANGUAGES;
+
+export const LANGUAGE_KEY = 'wallfacer-language';
+const isLanguage = (name: unknown): name is Language => typeof name === 'string' && Object.hasOwn(LANGUAGES, name);
+
+let table: Table = {};
+let isFixed = false;
+let wasAsked = '';
+/** The language of this page. It is chosen before the console is loaded, and a change loads the page again. */
+export let language: Language = 'en';
+
+/** What the person has chosen in this browser, and undefined for the language of the browser. */
+export function chosenLanguage(): Language | undefined {
+  const kept = getStored(LANGUAGE_KEY);
+  return isLanguage(kept) ? kept : undefined;
+}
+
+/** The first language of the browser that the console has. Every Chinese one gets the one there is. */
+export function languageOf(wanted: readonly string[]): Language {
+  return wanted.map((tag) => tag.toLowerCase().split('-')[0]).find(isLanguage) ?? 'en';
+}
+
+/** Keeps the choice and shows the console in it. */
+export function chooseLanguage(name: Language | undefined) {
+  if (name) setStored(LANGUAGE_KEY, name);
+  else removeStored(LANGUAGE_KEY);
+  location.reload();
+}
+
+/** Fixes the language of this page. It comes before the console is loaded, whose files look up texts while they load. */
+export async function speak(name: Language = chosenLanguage() ?? languageOf(navigator.languages ?? [navigator.language])) {
+  if (wasAsked && !isFixed) throw new Error(`“${wasAsked}” was looked up before the language was known`);
+  isFixed = true;
+  language = name;
+  table = await LANGUAGES[name].table();
+  document.documentElement.lang = LANGUAGES[name].tag;
+}
+
+/** Says which one of two meanings a text has. */
+interface Meaning { as: string }
+type Value = string | number | null | undefined | false;
+
+function lookedUp(text: string, as?: string): string {
+  wasAsked ||= text;
+  return (as && table[`${text}|${as}`]) ?? table[text] ?? text;
+}
+
+const filled = (text: string, values: readonly unknown[]) => (
+  values.length ? text.replace(/\{(\d+)\}/g, (_, place: string) => toDisplayString(values[Number(place)])) : text);
+
+/**
+ * A text in the language of the console: t('Inbox'), t('Runs {0} of {1}', n, all). Where the
+ * same English has two meanings, the second argument says which: t('Open', { as: 'state' }).
+ */
+export function t(text: string, ...values: Value[] | [Meaning, ...Value[]]): string {
+  const [first, ...others] = values;
+  return typeof first === 'object' && first ? filled(lookedUp(text, first.as), others) : filled(lookedUp(text), values);
+}
+
+const counts = () => new Intl.NumberFormat(LANGUAGES[language].dates);
+/** "1,234" */
+export const inDigits = (n: number) => counts().format(n);
+
+/** Whether this language has a form of its own for one. */
+const hasOne = () => new Intl.PluralRules(LANGUAGES[language].tag).select(1) === 'one';
+
+/** The first text for one and the second for any other number, which is {0}: tn(n, '{0} task', '{0} tasks'). */
+export function tn(n: number, one: string, many: string, ...values: Value[]): string {
+  return filled(lookedUp(n === 1 && hasOne() ? one : many), [inDigits(n), ...values]);
+}
+
+/** A sentence of the server, which has the fixed ones in English. One that is not known stays as it is. */
+export const fromServer = (sentence: string) => (Object.hasOwn(table, sentence) ? table[sentence] : sentence);
+
+/** What the build puts in place of a text in a template. No file imports it. @public */
+export const inLanguage = (text: string, ...values: unknown[]) => filled(lookedUp(text), values);
+
+/** What the build puts in place of a text with elements in it, each of which is the slot of its place. The page gets no element for it. @public */
+export const WordsWithParts: FunctionalComponent<{ text: string }> = ({ text }, { slots }) => (
+  lookedUp(text).split(/\{(\d+)\}/).map((part, i) => (i % 2 ? h(Fragment, { key: part }, slots[`p${part}`]?.()) : createTextVNode(part))));
+WordsWithParts.props = ['text'];
+
+declare module 'vue' {
+  // The build imports them for a template that calls them.
+  interface ComponentCustomProperties { t: typeof t; tn: typeof tn }
 }

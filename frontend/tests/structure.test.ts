@@ -2,12 +2,12 @@ import { describe, expect, it } from 'vitest';
 import { readFileSync, readdirSync } from 'node:fs';
 import { dirname, join, normalize, resolve } from 'node:path';
 
-// The console has one folder per screen or feature, and three folders under
-// them all: api/ (the server), lib/ (functions without a screen) and ui/ (the
-// parts every screen is built from). Those three know nothing of the features.
+// The console has one folder per screen or feature, and four folders under
+// them all: api/ (the server), i18n/ (the language), lib/ (functions without a
+// screen) and ui/ (the parts every screen is built from). Those know nothing of the features.
 // What they may name besides themselves is a stylesheet of the whole console.
 const src = resolve(process.cwd(), 'src');
-const BASE = ['api', 'lib', 'ui'];
+const BASE = ['api', 'i18n', 'lib', 'ui'];
 
 function files(folder: string): string[] {
   return readdirSync(join(src, folder), { recursive: true, encoding: 'utf8' })
