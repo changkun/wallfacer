@@ -57,6 +57,15 @@ export function ago(at: Instant, now: number): string {
   return past < 30 * DAY ? `${roughly(past)} ago` : date(ms, now);
 }
 
+/** "2h ago" on the same day, then "Yesterday", and then "Dec 27". For a list in which the day counts. */
+export function sinceDay(at: Instant, now: number): string {
+  const ms = instant(at);
+  if (Number.isNaN(ms)) return '';
+  const [today, yesterday] = [now, addDays(now, -1)].map(startOfDay);
+  if (startOfDay(ms) >= today) return ago(ms, now);
+  return startOfDay(ms) === yesterday ? dayName(ms, now) : date(ms, now);
+}
+
 /** The time left: "in 3h 20m", or "now" once it has come. Seconds count only at the end. */
 export function until(at: Instant, now: number): string {
   const ms = instant(at);
@@ -143,12 +152,14 @@ export function dayName(at: Instant, now: number): string {
   return near >= 0 ? ['Yesterday', 'Today', 'Tomorrow'][near] : weekday(new Date(day).getDay(), 'long');
 }
 
-/** "Tomorrow, 09:00", and "Dec 25, 09:00" for a day that is further away. For a time that a person has set. */
+const HALF_A_YEAR = 182 * DAY;
+/** "Tomorrow, 09:00", and "Dec 25, 09:00" for a day that is further away. For a time that a person has set. A day soon in the next year needs no year. */
 export function nearTime(at: Instant, now: number = Date.now()): string {
   const ms = instant(at);
   if (Number.isNaN(ms)) return '';
   const near = [-1, 0, 1].some((n) => startOfDay(ms) === startOfDay(addDays(now, n)));
-  return `${near ? dayName(ms, now) : date(ms, now)}, ${time(ms)}`;
+  const isSoon = ms > now && ms - now < HALF_A_YEAR;
+  return `${near ? dayName(ms, now) : date(ms, isSoon ? ms : now)}, ${time(ms)}`;
 }
 
 /** "Every day", "Weekdays", "Mon, Wed". No days at all are every day. */
@@ -203,6 +214,11 @@ export function count(n: number | null | undefined): string {
 /** "1 task", "3 tasks", "1,204 tasks". */
 export function plural(n: number, one: string, many = `${one}s`): string {
   return `${count(n)} ${n === 1 ? one : many}`;
+}
+
+/** "+84 −12": the lines that a change adds, and those that it takes away. */
+export function linesOf({ added, removed }: { added: number; removed: number }): string {
+  return [added && `+${count(added)}`, removed && `−${count(removed)}`].filter(Boolean).join(' ');
 }
 
 /** "A", "A and B", "A, B and C" */

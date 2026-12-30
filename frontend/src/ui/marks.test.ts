@@ -27,7 +27,7 @@ it('the size of a change is a bar and its numbers', async () => {
   expect(sum(large.widths)).toBeGreaterThan(sum(small.widths));
   expect(onlyAdded.widths).toHaveLength(1);
   expect(almost.widths[1]).toBeGreaterThanOrEqual(2);
-  expect([small.words, small.says]).toEqual(['+3−1', '3 lines added, 1 removed']);
+  expect([small.words, small.says]).toEqual(['+3 −1', '3 lines added, 1 removed']);
 });
 
 it('an empty page has a line and what to do', async () => {

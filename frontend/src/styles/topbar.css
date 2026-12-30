@@ -4,7 +4,8 @@
    everywhere. It is never two rows: what is open gives way first, and in a tight
    bar the controls are icons without their words. --side is where a list at the side of
    the page ends (side-list.css): the name of the page stands above that, and what is open
-   and the ground of the bar begin beside it. */
+   and the ground of the bar begin beside it. --aside is how wide the pane at the right is that
+   goes to the top of the window (ui/asidePane.ts), before which the bar ends. */
 .topbar {
   height: var(--h-topbar);
   flex: none;
@@ -12,7 +13,11 @@
   align-items: center;
   gap: 10px;
   padding: 0 14px 0 20px;
+  margin-right: var(--aside, 0px);
   position: relative;
+}
+.topbar--card {
+  --frost-on: var(--bg-card);
 }
 .topbar.frost::before {
   clip-path: inset(0 0 var(--reach) var(--side));
@@ -27,6 +32,11 @@
   line-height: 1.4;
   white-space: nowrap;
 }
+.topbar__name--large {
+  font-size: var(--fs-2xl);
+  font-weight: var(--fw-strong);
+  letter-spacing: var(--ls-title);
+}
 .topbar__name > a {
   color: inherit;
   text-decoration: none;
@@ -38,6 +48,29 @@
 .topbar__name > a:hover {
   text-decoration: underline;
   text-underline-offset: 3px;
+}
+/* The words of the first tab begin where the name of a page does. */
+.topbar__name--tabs {
+  flex: 0 0.01 auto; /* What is open gives way before them. */
+  min-width: calc(var(--side) - 2px);
+  min-height: var(--touch); /* what is pressed around a tab is not cut off */
+  margin-left: -10px;
+  overflow: auto hidden;
+  scrollbar-width: none;
+}
+.topbar__name--tabs h1 {
+  margin: 0;
+  font: inherit;
+}
+/* What follows is no other tab. A list at the side ends with a line of its own. The menu of the
+   projects is before all else that is here, and this before it. */
+.topbar__name--apart + .topbar__beside:not(:empty)::before {
+  content: "";
+  order: -2;
+  flex: none;
+  width: 1px;
+  height: 16px;
+  background: var(--rule-2);
 }
 /* The name of what lies over the page, once its own heading is out of sight. */
 .topbar__open {
@@ -147,6 +180,9 @@
 .topbar--tight > .topbar__name {
   margin-right: 8px;
 }
+.topbar--tight > .topbar__name--tabs > * > .tab {
+  padding-inline: 7px;
+}
 /* The words of a control stand there without one, and not its ground. */
 .topbar--tight:not(:has(> .icon-btn:first-child)) > .topbar__beside > .btn:first-child {
   margin-left: calc(-1 * var(--beside));
@@ -175,7 +211,7 @@
 }
 /* What is open names the page as well, and needs the room. */
 .topbar--tight:has(> .topbar__beside:not(:empty)) > .topbar__over > span,
-.topbar--tight:has(> .topbar__beside:not(:empty)) > .topbar__name:not(:focus-within) {
+.topbar--tight:has(> .topbar__beside:not(:empty)) > .topbar__name:not(.topbar__name--tabs, :focus-within) {
   position: absolute;
   width: 1px;
   height: 1px;

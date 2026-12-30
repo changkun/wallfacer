@@ -1,7 +1,8 @@
 // What the server does not tell of, such as what happens on GitHub, is asked again and
 // again while somebody looks at the page, and at once when they come back.
-import { onMounted, onScopeDispose } from 'vue';
+import { onScopeDispose } from 'vue';
 
+/** Goes on for as long as the component or the store that calls it. */
 export function useWhileSeen(reload: () => unknown, every: number) {
   let timer: ReturnType<typeof setInterval> | undefined;
   function follow() {
@@ -13,6 +14,7 @@ export function useWhileSeen(reload: () => unknown, every: number) {
     follow();
     if (!document.hidden) void reload();
   }
-  onMounted(() => { follow(); document.addEventListener('visibilitychange', seen); });
+  follow();
+  document.addEventListener('visibilitychange', seen);
   onScopeDispose(() => { clearInterval(timer); document.removeEventListener('visibilitychange', seen); });
 }

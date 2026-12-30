@@ -15,6 +15,8 @@ export interface Head {
   /** How much of the ring of the glyph "part" is closed. */
   share?: number;
   tile?: string;
+  /** The color of the tile, where its name does not give it. */
+  hue?: string;
   person?: BoardPerson;
   logo?: LogoName;
 }

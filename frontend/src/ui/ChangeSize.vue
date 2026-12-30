@@ -3,7 +3,7 @@
 // grows with the size, and as numbers. The bar tells a small change from a large one in a
 // row of many; ten times as many lines make it longer by a third.
 import { computed } from 'vue';
-import { count, plural } from '../lib/format';
+import { count, linesOf, plural } from '../lib/format';
 
 const props = defineProps<{ added: number; removed: number; files?: number; /** Without the bar, where there is little room. */ short?: boolean }>();
 const LONGEST = 34;
@@ -25,7 +25,7 @@ const says = computed(() => `${plural(props.added, 'line')} added, ${count(props
       <span v-if="green" class="size__added" :style="{ width: `${green}px` }" />
       <span v-if="length > green" class="size__removed" :style="{ width: `${length - green}px` }" />
     </span>
-    <span class="size__numbers"><span v-if="added">+{{ count(added) }}</span><span v-if="removed">−{{ count(removed) }}</span></span>
+    <span class="size__numbers">{{ linesOf(props) }}</span>
   </span>
 </template>
 

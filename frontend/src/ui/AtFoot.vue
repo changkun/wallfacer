@@ -16,12 +16,14 @@ const props = withDefaults(defineProps<{
   leave?: string;
   /** It is a text to read as much as to write, and stays in the page. */
   stays?: boolean;
+  /** Its part of the page is out of sight. */
+  hidden?: boolean;
 }>(), { as: 'field', about: undefined, leave: undefined });
 const emit = defineEmits<{ leave: [] }>();
 
 const foot = useFoot();
 const phone = useMedia(PHONE);
-const to = computed(() => (phone.value && !props.stays ? foot?.el.value ?? null : null));
+const to = computed(() => (phone.value && !props.stays && !props.hidden ? foot?.el.value ?? null : null));
 provideAtFoot(computed(() => !!to.value));
 
 const id = Symbol(props.as);
@@ -34,11 +36,11 @@ watch(to, (there) => {
   if (there) foot!.has.push({ id, as: props.as });
 }, { immediate: true, flush: 'sync' });
 onScopeDispose(go);
-// What is moved in a document loses the focus.
+// What is moved in a document loses the focus. Whoever puts a part out of sight gives it to something else.
 const box = ref<HTMLElement | null>(null);
 let had: HTMLElement | null = null;
 onBeforeUpdate(() => { had = box.value?.contains(document.activeElement) ? document.activeElement as HTMLElement : null; });
-onUpdated(() => { if (had?.isConnected && document.activeElement !== had) had.focus(); });
+onUpdated(() => { if (!props.hidden && had?.isConnected && document.activeElement !== had) had.focus(); });
 // A field with a way out is for one place of the page, which the person sees above it while they write.
 const spot = ref<HTMLElement | null>(null);
 watch(spot, (el) => {

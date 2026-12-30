@@ -46,6 +46,8 @@ const props = withDefaults(defineProps<{
   placeholder?: string;
   /** How many lines it shows at least. It grows with the text. With more than one, the buttons are below it. */
   rows?: number;
+  /** Its buttons are below the text from the beginning, but at the foot of a phone. */
+  roomy?: boolean;
   /** What a word can become while it is typed, such as a file after "@". */
   sources?: Source[];
   /** One field of several in a form: as low as those. */
@@ -195,7 +197,7 @@ const resting = computed(() => atFoot.value && !inUse.value);
 const NARROW = 440;
 const isNarrow = computed(() => atFoot.value || (size.width > 0 && size.width < NARROW));
 // A value beside what sends takes the room of the text also while nobody writes. Only a phone leaves it out then.
-const stacked = computed(() => (isNarrow.value && (inUse.value || (!!slots.beside && !atFoot.value))) || (props.rows > 1 && !atFoot.value));
+const stacked = computed(() => (isNarrow.value && (inUse.value || (!!slots.beside && !atFoot.value))) || ((props.rows > 1 || props.roomy) && !atFoot.value));
 /** A text that is a page of its own. */
 const onTop = computed(() => props.bare && !atFoot.value);
 const isSmall = computed(() => props.small && !atFoot.value);

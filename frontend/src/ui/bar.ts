@@ -68,6 +68,11 @@ export const wayBack = computed(() => (typeof oneThing.value === 'object' ? oneT
  */
 export const useOneThing = (of: () => WayBack | boolean | undefined) => { things.say(of); };
 
+const cards = useSaid<boolean>();
+/** What is below the bar has the ground of a card, and so has the bar. */
+export const barIsOnCard = computed(() => cards.all.some((is) => is()));
+export const useBarOnCard = (is: () => boolean) => { cards.say(is); };
+
 /** A command of the page that a tight bar has in its menu. */
 export interface BarCommand extends MenuItem {
   run: () => void;

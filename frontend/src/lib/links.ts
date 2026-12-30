@@ -1,9 +1,12 @@
 // The addresses of the console that other screens link to.
-import type { RouteLocationPathRaw } from 'vue-router';
+import type { LocationQuery, LocationQueryRaw, RouteLocation, RouteLocationPathRaw } from 'vue-router';
 import { dateField, dayNamedBy } from './days';
 import { instant } from './format';
 
 export const BOARD = '/board';
+
+/** What waits for the person in all of their workspaces. */
+export const INBOX = '/inbox';
 
 /** The board with a task open, on the tab that is named. */
 export function taskLink(id: string, tab?: string): RouteLocationPathRaw {
@@ -13,9 +16,9 @@ export function taskLink(id: string, tab?: string): RouteLocationPathRaw {
 /** The map of the plan with a task open over it. */
 export const taskOnMap = (id: string): RouteLocationPathRaw => ({ path: PLAN, query: { view: 'map', task: id } });
 
-/** The task that lies open over the page of an address: over the board, or over the map of the plan. */
+/** The task that lies open over the page of an address: over the board, the Inbox, the map of the plan, or a project. */
 export function taskIn({ path, query }: { path: string; query: Record<string, unknown> }): string {
-  const lies = path === BOARD || (path === PLAN && query.view === 'map');
+  const lies = path === BOARD || path === INBOX || (path === PLAN && query.view === 'map') || projectOf(path) !== undefined;
   return lies && typeof query.task === 'string' ? query.task : '';
 }
 
@@ -25,14 +28,6 @@ export function newTasks(ids: string[]): { label: string; to: RouteLocationPathR
 }
 
 export const ROUTINES: RouteLocationPathRaw = { path: '/schedule', query: { tab: 'routines' } };
-
-export const CHAT = '/chat';
-
-/** The chat that is chosen. Without a view, a narrow screen begins with what waits and a new chat. */
-export const OPEN_CHAT: RouteLocationPathRaw = { path: CHAT, query: { view: 'chat' } };
-
-/** The list of the chats, which a narrow screen has no room for beside a chat. */
-export const ALL_CHATS: RouteLocationPathRaw = { path: CHAT, query: { view: 'all' } };
 
 /** Where a phone enters the code that the settings show. */
 export const CONNECT = '/connect';
@@ -84,18 +79,37 @@ export function eventLink({ uid, start, all_day }: { uid: string; start: string;
   return { path: '/schedule', query: { tab: 'week', day, event: uid, at: start } };
 }
 
-export const AGENTS = '/agents';
-/** The page of a workflow, and of an agent, by their short names. */
-export const workflowLink = (slug: string): RouteLocationPathRaw => ({ path: `${AGENTS}/workflow/${slug}` });
-export const agentLink = (slug: string): RouteLocationPathRaw => ({ path: `${AGENTS}/agent/${slug}` });
-/** The page that makes a new one, from a copy of another when that is named. */
-export const newLink = (what: 'workflow' | 'agent', from?: string): RouteLocationPathRaw => ({ path: `${AGENTS}/new/${what}${from ? `/${from}` : ''}` });
+type Definition = 'workflow' | 'agent';
+const agentsWith = (query: LocationQueryRaw): RouteLocationPathRaw => ({ path: '/settings', query: { tab: 'agents', ...query } });
 
-/** What an address below that names: one that there is, or a new one and what it is a copy of. Nothing for the page itself. */
-export function agentsIn(path: string): { what?: 'workflow' | 'agent'; slug?: string; from?: string } {
-  const [, isNew, what, name] = /^\/agents\/(new\/)?(workflow|agent)(?:\/([^/]+))?\/?$/.exec(path) ?? [];
-  if (!what || !(isNew || name)) return {};
-  return { what: what as 'workflow' | 'agent', [isNew ? 'from' : 'slug']: name };
+/** The page of the settings with the workflows and the agents. */
+export const AGENTS = agentsWith({});
+/** The page of a workflow, and of an agent, by their short names. */
+export const workflowLink = (slug: string) => agentsWith({ workflow: slug });
+export const agentLink = (slug: string) => agentsWith({ agent: slug });
+/** The page that makes a new one, from a copy of another or, for an agent, from a template. */
+export const newLink = (what: Definition, of: { from?: string; template?: string } = {}) => agentsWith({ new: what, ...of });
+
+/** What an address of that page names: one that there is, or a new one and what it is a copy of. Nothing for the page itself. */
+export function agentsIn({ new: made, workflow, agent, from }: LocationQuery): { what?: Definition; slug?: string; from?: string } {
+  if (made === 'workflow' || made === 'agent') return { what: made, from: from ? String(from) : undefined };
+  if (workflow) return { what: 'workflow', slug: String(workflow) };
+  return agent ? { what: 'agent', slug: String(agent) } : {};
+}
+
+/** Whether two addresses show the same agent or workflow, or the same new one. */
+export function sameDefinition(a: RouteLocation, b: RouteLocation): boolean {
+  const named = ({ path, query }: RouteLocation) => [path, query.tab, ...Object.values(agentsIn(query)), query.template].join(' ');
+  return named(a) === named(b);
+}
+
+/** Where it is what the page showed at an address below /agents, which it had before. */
+export function agentsAt(path: string): RouteLocationPathRaw {
+  const [, isNew, what, name = ''] = /^\/agents\/(new\/)?(workflow|agent)(?:\/([^/]+))?\/?$/.exec(path) ?? [];
+  if (!what || !(isNew || name)) return AGENTS;
+  const slug = decodeURIComponent(name);
+  if (isNew) return newLink(what as Definition, slug ? { from: slug } : {});
+  return what === 'workflow' ? workflowLink(slug) : agentLink(slug);
 }
 
 export const SHIPPING = '/shipping';
@@ -146,6 +160,24 @@ export function hookFileLink(folder: string): RouteLocationPathRaw {
 
 /** Where the person chooses what writes down what is said. */
 export const SETTINGS_RECORDING: RouteLocationPathRaw = { path: '/settings', query: { tab: 'recording' } };
+
+export const PROJECTS = '/projects';
+
+/** The projects with those that are closed. */
+export const CLOSED_PROJECTS: RouteLocationPathRaw = { path: PROJECTS, query: { closed: '1' } };
+
+/** What stands for the first project of a workspace in an address, because its ID is empty. */
+const FIRST = 'first';
+/** What an address calls a project. */
+export const projectNamed = (id: string) => id || FIRST;
+export const projectLink = (id: string, chat?: string) => ({ path: `${PROJECTS}/${projectNamed(id)}`, ...(chat && { query: { chat } }) });
+/** The project that an address is about. */
+export const projectIn = (param: string) => (param === FIRST ? '' : param);
+/** The project whose page has this path. */
+export function projectOf(path: string): string | undefined {
+  const param = path.startsWith(`${PROJECTS}/`) ? path.slice(PROJECTS.length + 1).split('/')[0] : '';
+  return param ? projectIn(decodeURIComponent(param)) : undefined;
+}
 
 /** Where the person connects an account that has models. */
 export const SETTINGS_MODELS: RouteLocationPathRaw = { path: '/settings', query: { tab: 'models' } };

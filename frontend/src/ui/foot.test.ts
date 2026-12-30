@@ -11,15 +11,16 @@ beforeEach(() => serve({}));
 afterEach(() => vi.unstubAllGlobals());
 
 const commenting = ref(false);
+const away = ref(false);
 const text = ref('');
 const added = ref('');
 const sent = ref('');
-beforeEach(() => { commenting.value = false; text.value = added.value = sent.value = ''; });
+beforeEach(() => { commenting.value = away.value = false; text.value = added.value = sent.value = ''; });
 
 /** A page with a field and a step, and a comment that somebody can ask for. */
 const Page = defineComponent(() => () => [
   h('p', 'What it is about'),
-  h(AtFoot, null, { default: () => h(MarkdownField, {
+  h(AtFoot, { hidden: away.value }, { default: () => h(MarkdownField, {
     modelValue: text.value, 'onUpdate:modelValue': (v: string) => { text.value = v; }, label: 'Reply', placeholder: 'Reply to the agent',
     adds: [{ id: 'files', label: 'Files…' }], onAdd: (id: string) => { added.value = id; },
   }, { default: () => h(SendButton, { label: 'Send', disabled: !text.value, onClick: () => { sent.value = text.value; } }) }) }),
@@ -54,6 +55,14 @@ it('gives the place to the field that was asked for last, until it is put away',
   expect(document.body.textContent).toContain('Comment on line 7');
   await press('Cancel');
   expect(fieldAtFoot()?.getAttribute('aria-label')).toBe('Reply');
+});
+
+it('leaves the foot free while its part of the page is out of sight', async () => {
+  windowIs(390);
+  await show(withFoot(Page), { pinia: stores() });
+  away.value = true;
+  await settle();
+  expect([fieldAtFoot(), page().contains(field('Reply'))]).toEqual([null, true]);
 });
 
 it('is one line until somebody writes, with what can be added behind one button', async () => {

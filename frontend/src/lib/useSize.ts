@@ -21,6 +21,8 @@ export function useSize(el: Ref<HTMLElement | null>): { width: number; height: n
 export const PHONE = '(max-width: 860px)';
 /** No room for a list and what is open in it beside each other. They take turns. */
 export const NARROW = '(max-width: 900px)';
+/** No room for a text and a pane beside it. */
+export const ONE_PANE = '(max-width: 1100px)';
 
 /** For what the script has to know of the window; what only looks different is a media query of the style. */
 export function useMedia(condition: string): Ref<boolean> {

@@ -14,5 +14,5 @@ defineProps<{ of: Head }>();
   <StateGlyph v-if="of.glyph" :glyph="of.glyph" :share="of.share" label="" />
   <PersonMark v-else-if="of.person" :name="of.person.name" :picture="of.person.picture" :size="16" />
   <LogoMark v-else-if="of.logo" :name="of.logo" plain :size="15" />
-  <MarkTile v-else-if="of.tile" :name="of.tile" :size="16" />
+  <MarkTile v-else-if="of.tile" :name="of.tile" :hue="of.hue" :size="16" />
 </template>

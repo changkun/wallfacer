@@ -6,8 +6,8 @@
 /** All of them, for what has a fixed one. */
 export const HUES = ['var(--hue-1)', 'var(--hue-2)', 'var(--hue-3)', 'var(--hue-4)', 'var(--hue-5)', 'var(--hue-6)'] as const;
 
-export function hueOf(name: string): string {
+export function hueOf(name: string, among: readonly string[] = HUES): string {
   let sum = 2166136261;
   for (const c of name.trim().toLowerCase()) sum = Math.imul(sum ^ c.codePointAt(0)!, 16777619);
-  return HUES[((sum ^ (sum >>> 15)) >>> 0) % HUES.length];
+  return among[((sum ^ (sum >>> 15)) >>> 0) % among.length];
 }

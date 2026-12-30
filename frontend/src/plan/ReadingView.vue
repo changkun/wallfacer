@@ -29,7 +29,7 @@ import { withoutTitle } from './specText';
 import { blockAt, blocksOf, mark, selectedLines, threadsAt, type Selected } from './textLines';
 import { besideText, toSend, type Beside } from './threads';
 import { useHeadings } from './useHeadings';
-import { useKeptScroll } from './useKeptScroll';
+import { useReadOn } from './useReadOn';
 import { useSpecLink } from './useSpecLink';
 
 const props = defineProps<{
@@ -60,7 +60,7 @@ const phone = useMedia(PHONE);
 const html = computed(() => (props.path ? renderDocument(withoutTitle(props.text), { sourceLines: true }) : renderMarkdown(props.text)));
 const { headings, current, go } = useHeadings(body, () => html.value);
 const hasContents = computed(() => headings.value.length > 1);
-useKeptScroll(body);
+useReadOn(body);
 
 // ---- comments ----
 const at = computed(() => (props.path && props.above !== undefined ? { path: props.path, folder: props.folder ?? '', above: props.above } : null));

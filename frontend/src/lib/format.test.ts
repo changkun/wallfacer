@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { ago, amount, bytes, capital, cost, count, daily, date, dateTime, dayName, duration, elapsed, every, hourOfDay, listed, minutes, nearTime, percent, playTime, plural, quoted, sinceTime, time, tokens, until } from './format';
+import { ago, amount, bytes, capital, cost, count, daily, date, dateTime, dayName, duration, elapsed, every, hourOfDay, listed, minutes, nearTime, percent, playTime, plural, quoted, sinceDay, sinceTime, time, tokens, until } from './format';
 import { zoneHere } from './days';
 
 const S = 1000, M = 60 * S, H = 60 * M, D = 24 * H;
@@ -87,14 +87,18 @@ describe('format', () => {
     expect(daily({ at: '18:05', zone: 'America/New_York' })).toBe(`Every day at ${time(clock(18, 5))}, New York time`);
   });
 
+  it('says how long ago something was on the same day, and before that the day', () => {
+    expect([2 * H, 14 * H, 15 * H, 20 * H, 2 * D].map((ms) => sinceDay(before(ms), now))).toEqual(['2h ago', '14h ago', 'Yesterday', 'Yesterday', 'Dec 23']);
+    expect(sinceDay('', now)).toBe('');
+  });
   it('names the days around this one, and the others by their weekday', () => {
     expect([-2, -1, 0, 1, 2].map((n) => dayName(now + n * D, now))).toEqual(['Wednesday', 'Yesterday', 'Today', 'Tomorrow', 'Sunday']);
   });
 
   it('writes a time that was set with its day, and none as nothing', () => {
     const nine = time(clock(9));
-    expect(['2026-12-25T09:00', '2026-12-26T09:00', '2026-12-29T09:00', '2027-01-04T09:00', ''].map((at) => nearTime(at, now)))
-      .toEqual([`Today, ${nine}`, `Tomorrow, ${nine}`, `Dec 29, ${nine}`, `Jan 4, 2027, ${nine}`, '']);
+    expect(['2026-12-25T09:00', '2026-12-26T09:00', '2026-12-29T09:00', '2027-01-04T09:00', '2027-12-04T09:00', ''].map((at) => nearTime(at, now)))
+      .toEqual([`Today, ${nine}`, `Tomorrow, ${nine}`, `Dec 29, ${nine}`, `Jan 4, ${nine}`, `Dec 4, 2027, ${nine}`, '']);
   });
 
   it('writes since when with the day once that is a day ago', () => {

@@ -30,10 +30,12 @@ const props = withDefaults(defineProps<{
   /** Names the button when it shows only an icon, and the menu. */
   label: string;
   icon?: IconName;
+  /** The mark of what is chosen, in place of the icon. */
+  mark?: MenuItem['mark'];
   align?: 'start' | 'end';
   buttonClass?: string;
   disabled?: boolean;
-}>(), { icon: 'more', align: 'end', buttonClass: 'icon-btn' });
+}>(), { icon: 'more', mark: undefined, align: 'end', buttonClass: 'icon-btn' });
 const emit = defineEmits<{ select: [Id] }>();
 /** For a screen that opens the menu by a key of its own. */
 const open = defineModel<boolean>('open', { default: false });
@@ -99,7 +101,7 @@ function typeahead(key: string, all: HTMLElement[], at: number): HTMLElement | u
     aria-haspopup="menu" :aria-expanded="open" :aria-controls="open ? menuId : undefined"
     @click.stop="open = !open" @keydown.down.prevent="openAt('first')" @keydown.up.prevent="openAt('last')"
   >
-    <slot><AppIcon :name="icon" /></slot>
+    <slot><MarkTile v-if="mark" v-bind="mark" :size="16" /><AppIcon v-else :name="icon" /></slot>
   </button>
   <Teleport to="body">
     <ul v-if="open" :id="menuId" ref="list" class="app-menu" role="menu" tabindex="-1" :aria-label="label" :style="style" @keydown="onListKey">
