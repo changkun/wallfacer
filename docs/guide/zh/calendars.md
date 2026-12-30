@@ -30,7 +30,7 @@ macOS 会显示启动 Wallfacer 的程序名称，例如“终端”，并把权
 | 服务 | 地址在哪里（按钮名称取自英文界面） |
 |---|---|
 | Google Calendar | （网页上）打开设置，点击左侧的日历名称，然后是 **Integrate calendar**、**Secret address in iCal format**。 |
-| iCloud | （在 icloud.com 上）点击日历的信息按钮，打开 **Public Calendar**，然后复制链接。 |
+| iCloud | （在 icloud.com 上）点击日历的信息按钮，开启 **Public Calendar**，然后复制链接。 |
 | Outlook | （网页上）打开设置，选择日历，然后是 **Shared calendars**。发布日历及其全部详情，然后复制 **ICS** 链接。 |
 | Nextcloud | （在日历的共享菜单中）添加 **Share link**，打开那个页面，复制其中的订阅链接。 |
 
