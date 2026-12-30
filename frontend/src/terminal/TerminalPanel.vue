@@ -10,6 +10,7 @@ import { folderNames } from '../lib/paths';
 import { useOpenWorkspaceStore } from '../stores/openWorkspace';
 import AppIcon from '../ui/AppIcon.vue';
 import AppMenu from '../ui/AppMenu.vue';
+import { t } from '../i18n';
 import { hint } from '../ui/shortcuts';
 import { useTerminalConnection } from './connection';
 import { useDockStore } from './dock';
@@ -23,7 +24,9 @@ const props = defineProps<{
   here: boolean;
 }>();
 
-const EDGES: DockRegion[] = ['left', 'bottom', 'top', 'right'];
+const EDGES: { edge: DockRegion; label: string }[] = [
+  { edge: 'left', label: t('Dock at the left') }, { edge: 'bottom', label: t('Dock at the bottom') }, { edge: 'top', label: t('Dock at the top') }, { edge: 'right', label: t('Dock at the right') },
+];
 const KILL_LINE = '\x15';
 const KILL_TO_END = '\x0b';
 
@@ -124,7 +127,7 @@ function onBarDown(e: PointerEvent) {
         <div class="terminal-tabs">
           <div v-for="tab in shells.tabs.value" :key="tab.id" class="terminal-tab" :class="{ 'terminal-tab--active': tab.active }">
             <button type="button" class="terminal-tab__name" :aria-pressed="tab.active" @click="shells.select(tab.id)">{{ tab.label }}<span v-if="folders.has(tab.cwd)" class="terminal-tab__folder">{{ folders.get(tab.cwd) }}</span></button>
-            <button type="button" class="reach terminal-tab__close" :title="`End ${tab.label}`" :aria-label="`End ${tab.label}`" @click="shells.close(tab.id)">
+            <button type="button" class="reach terminal-tab__close" :title="t('End {0}', tab.label)" :aria-label="t('End {0}', tab.label)" @click="shells.close(tab.id)">
               <AppIcon name="close" :size="11" />
             </button>
           </div>
@@ -133,14 +136,14 @@ function onBarDown(e: PointerEvent) {
         </div>
         <div class="dock-panel__controls">
           <button
-            v-for="edge in EDGES" :key="edge" type="button" class="icon-btn sm" :class="{ on: region === edge && !maximized }"
-            :aria-pressed="region === edge && !maximized" :title="`Dock at the ${edge}`" :aria-label="`Dock at the ${edge}`" @click="dock.dockTo('terminal', edge)"
+            v-for="{ edge, label } in EDGES" :key="edge" type="button" class="icon-btn sm" :class="{ on: region === edge && !maximized }"
+            :aria-pressed="region === edge && !maximized" :title="label" :aria-label="label" @click="dock.dockTo('terminal', edge)"
           ><AppIcon :name="`dock-${edge}`" :size="14" /></button>
           <button
             type="button" class="icon-btn sm" :class="{ on: maximized }" :aria-pressed="maximized"
-            :title="maximized ? 'Smaller' : 'Fill the page'" :aria-label="maximized ? 'Smaller' : 'Fill the page'" @click="dock.toggleMaximize('terminal')"
+            :title="maximized ? t('Smaller') : t('Fill the page')" :aria-label="maximized ? t('Smaller') : t('Fill the page')" @click="dock.toggleMaximize('terminal')"
           ><AppIcon name="window" :size="14" /></button>
-          <button type="button" class="icon-btn sm" :title="`Close (${hint('terminal')})`" aria-label="Close the terminal" @click="dock.closeTerminal()">
+          <button type="button" class="icon-btn sm" :title="t('Close ({0})', hint('terminal'))" aria-label="Close the terminal" @click="dock.closeTerminal()">
             <AppIcon name="close" :size="14" />
           </button>
         </div>

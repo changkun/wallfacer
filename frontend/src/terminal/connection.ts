@@ -3,6 +3,7 @@
 // again, and dials again when the connection is lost.
 import { computed, ref, shallowReactive } from 'vue';
 import { withAuthToken } from '../api/client';
+import { fromServer, t } from '../i18n';
 import { inWorkspace } from '../stores/openWorkspace';
 
 /** Bytes kept of each shell. */
@@ -81,12 +82,12 @@ export function useTerminalConnection(screen: Screen, onEnd: () => void) {
 
   function receive(message: Message) {
     if (message.type === 'error') {
-      screen.write(note(message.data ?? 'The terminal reported an error.'));
+      screen.write(note(message.data ? fromServer(message.data) : t('The terminal reported an error.')));
     } else if (message.type === 'sessions') {
       if (message.windows_build) screen.onWindows(message.windows_build);
       const known = new Map(shells.value.map((s) => [s.id, s]));
       const list = message.sessions ?? [];
-      shells.value = list.map(({ id, cwd }) => known.get(id) ?? { id, cwd, label: `Shell ${++opened}`, output: shallowReactive([]) });
+      shells.value = list.map(({ id, cwd }) => known.get(id) ?? { id, cwd, label: t('Shell {0}', ++opened), output: shallowReactive([]) });
       const active = list.find((s) => s.active);
       if (active) show(active.id);
     }
@@ -126,7 +127,7 @@ export function useTerminalConnection(screen: Screen, onEnd: () => void) {
         onEnd();
         return;
       }
-      if (running) screen.write(note('The connection was lost, and with it the shell. Connecting again…'));
+      if (running) screen.write(note(t('The connection was lost, and with it the shell. Connecting again…')));
       asked = false;
       retry = setTimeout(dial, retryMs);
       retryMs = Math.min(retryMs * 2, LONGEST_RETRY_MS);
