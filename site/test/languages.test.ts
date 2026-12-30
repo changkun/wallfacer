@@ -6,6 +6,7 @@ import { posix, resolve } from 'node:path';
 import MarkdownIt from 'markdown-it';
 import { zh as said } from '../../frontend/src/i18n/zh/index.ts';
 import { sectionsOf } from '../src/changelog.ts';
+import { en, zh } from '../src/text.ts';
 
 const repo = resolve(import.meta.dir, '../..');
 const md = new MarkdownIt({ linkify: false });
@@ -66,6 +67,12 @@ test('has the pictures of the guide from the console in Chinese', async () => {
   expect(await pictures('docs/guide/zh/images')).toEqual(await pictures('docs/guide/images'));
 });
 
+test('has the names of the console on the start page', () => {
+  const inChinese = (names: string[]) => names.map((name) => said[name] ?? name);
+  expect(zh.autonomy.switches.map((s) => s.name)).toEqual(inChinese(en.autonomy.switches.map((s) => s.name)));
+  expect(zh.screens.list.map((s) => s.name)).toEqual(inChinese(en.screens.list.map((s) => s.name)));
+});
+
 test('takes the Chinese text of a version from 未发布 after the release', () => {
   const english = '# Changelog\n\n## Unreleased\n\n## v2.0.0 - 2027-01-02\n\nTwo.\n\n## v1.0.0 - 2027-01-01\n\nOne.\n';
   const text = '# 更新日志\n\n## 未发布\n\n二。\n\n## v1.0.0 - 2027-01-01\n\n一。\n';
@@ -73,31 +80,31 @@ test('takes the Chinese text of a version from 未发布 after the release', () 
 });
 
 describe.each(FILES)('%s', async (file, chinese) => {
-  const [english, ours] = await Promise.all([read(file), read(chinese)]);
-  const [parts, own] = [partsOf(english, english, file), partsOf(ours, english, chinese)];
+  const [english, translated] = await Promise.all([read(file), read(chinese)]);
+  const [parts, own] = [partsOf(english, english, file), partsOf(translated, english, chinese)];
 
   test('has the same parts', () => {
     expect([...own.keys()]).toEqual([...parts.keys()]);
-    if (file === 'CHANGELOG.md') expect(sectionsOf(ours, english).filter((s) => s.own.startsWith('v') && s.own !== s.heading).map((s) => `${s.own} beside ${s.heading}`)).toEqual([]);
+    if (file === 'CHANGELOG.md') expect(sectionsOf(translated, english).filter((s) => s.own.startsWith('v') && s.own !== s.heading).map((s) => `${s.own} beside ${s.heading}`)).toEqual([]);
   });
 
   for (const [name, source] of parts) {
-    const [en, zh] = [outline(source, file), outline(own.get(name) ?? '', chinese)];
+    const [theirs, ours] = [outline(source, file), outline(own.get(name) ?? '', chinese)];
     test(`says the same in Chinese ${name}`, () => {
-      const { bold, text, code, ...rest } = en;
-      const { bold: ownBold, text: ownText, code: ownCode, ...ownRest } = zh;
+      const { bold, text, code, ...rest } = theirs;
+      const { bold: ownBold, text: ownText, code: ownCode, ...ownRest } = ours;
       expect(ownRest).toEqual(rest);
       expect({ missing: code.filter((c) => !ownCode.includes(c)), more: ownCode.filter((c) => !code.includes(c)) }).toEqual({ missing: [], more: [] });
       expect([...new Set(text.match(/\d+(?:[.,]\d+)*/g))].filter((n) => !ownText.includes(n)), 'numbers that are missing').toEqual([]);
     });
     test(`names what is in the console as the console does ${name}`, () => {
-      const names = [...new Set(en.bold)].filter((word) => Object.hasOwn(said, word));
-      const ownText = zh.bold.join('\n');
+      const names = [...new Set(theirs.bold)].filter((word) => Object.hasOwn(said, word));
+      const ownText = ours.bold.join('\n');
       const known = (word: string) => Object.entries(said).filter(([key]) => key === word || key.startsWith(`${word}|`)).map(([, value]) => value);
       expect(names.filter((word) => !known(word).some((value) => ownText.includes(value))).map((word) => `${word}: ${known(word).join(' or ')}`)).toEqual([]);
     });
     test(`is set as Chinese is ${name}`, () => {
-      expect([...zh.text.matchAll(NOT_SAID)].map((m) => zh.text.slice(Math.max(0, m.index - 12), m.index + 12))).toEqual([]);
+      expect([...ours.text.matchAll(NOT_SAID)].map((m) => ours.text.slice(Math.max(0, m.index - 12), m.index + 12))).toEqual([]);
     });
   }
 });
