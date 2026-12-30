@@ -136,6 +136,14 @@ Whoever changes files in a workflow shows how the work was checked, each agent f
 
 The console shows a workflow from its definition, as a list and as a drawing, and puts these entries on it (`frontend/src/agents/run.ts`).
 
+## Who works now
+
+`internal/atwork` has the list of all agents that work, which the console shows as **Running**. `runOn` and `runInProcess` put an agent on it when it begins, not while it waits for a free place, and take it off when it ends. A chat starts its program by itself, so `askAgent` in `internal/handler/agentsession_turn.go` does it for the answers.
+
+An entry names the piece of work and not the agent: a task, a chat, a note, a pull request, the draft of an agent or an account, and the workspace that it belongs to. An agent for something that is no task gets this from its `runner.Job`, together with `Book`, which takes what each try has used. So none can be started without being seen and booked. Only the test of an account has no workspace: every workspace lists it, and nobody books it.
+
+The list is in memory alone, because the agents end with their server.
+
 ## An agent inside the server
 
 Topos (`latere.ai/x/topos`) is a library that runs agents in the server's own process and talks to the model directly. For the rest of the server it is one more harness: `runInProcess` in `internal/runner/inprocess.go` is what `runOn` calls for it in place of starting a program. A run on it is a turn like every other one, in every workflow. It is used only when a task or a setting names the harness `topos`, which the console does not offer.

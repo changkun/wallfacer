@@ -37,7 +37,7 @@ data/<data-key>/
 
 A file exists only when there is something to put in it. A directory with a UUID as its name and no `task.json` is skipped. A `task.json` that cannot be read is logged, and the other tasks still load. `Store.UnreadTasks` has the folders of these tasks from the start of the store, the answer about the workspace returns them as `unread_tasks`, and the board shows them.
 
-The rounds of the chat and the write-ups of notes are counted in a separate place, `~/.wallfacer/agent-sessions/<data-key>/usage.jsonl`, because they belong to no task.
+What agents use for chats, their titles and commit messages included, for notes, for reviews of pull requests and for drafts of agents is counted in a separate place, `~/.wallfacer/agent-sessions/<data-key>/usage.jsonl`, because it belongs to no task.
 
 The [specs in the app](plan-mode.md#specs-in-the-app) are in `~/.wallfacer/specs/`, one directory for each repository. They belong to the repository and not to a workspace.
 

@@ -46,6 +46,21 @@ In **Timeline**, each step of the work has a bar on an axis of working time, wit
 
 Below the bars is a table of what the work was spent on: writing the change, reviewing, summarizing, finding a title, and so on.
 
+## What runs now
+
+**Running** at the foot of the sidebar, on a phone under **More**, lists every agent that works in the open workspace. A press on a row opens the place of its work. An agent leaves the list when it ends, and what it made is in that place.
+
+| Row | What the agent does |
+|---|---|
+| A task | It does the work, or it names, reviews or sums up the task |
+| **Chat** | It answers, names the chat or writes the message of a commit |
+| A note | It writes the summary or the briefing |
+| A pull request | It reviews it |
+| **New agent** | It drafts an agent that you have described |
+| An account | It tests the connection |
+
+While the board shows the tasks at work, the list leaves them out. When agents sum up several tasks at once, these share one row.
+
 ## The workspace
 
 **Analytics** adds up the open workspace. It is in the menu at the bottom of the navigation, which also shows what was spent lately, and among the pages of [Settings](configuration.md#analytics). The period at the top holds for the whole page and is part of the address, so a view can be kept as a bookmark.
@@ -60,7 +75,7 @@ At the top is what was spent, and for how many tasks. Below it is what became of
 | **Waiting** | The task waits for you, or for a pull request |
 | **In progress** | An agent works on it, or it is being merged |
 | **Failed**, **Cancelled** | The money brought nothing |
-| **Other** | Chats, notes, the titles of tasks that have not started, and tasks that ended without a change |
+| **Other** | Chats with their titles and commit messages, notes, the titles of tasks that have not started, and tasks that ended without a change |
 
 The bars of **Daily cost** are made of the same parts. They show what has become of the work until now, so the bar of a day changes when its task is merged later. **No result** names the tasks that cost the most and failed or were cancelled.
 
