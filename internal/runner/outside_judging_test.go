@@ -189,7 +189,7 @@ func TestEdge_AWorkflowThatIsGone(t *testing.T) {
 	t.Parallel()
 	b := newBench(t, []string{runner.NewRepo(t)}, crewRules(says("did it")))
 	task := b.run(b.addCrewTask(store.TaskCreateOptions{}))
-	if said := b.events(task, store.EventTypeSystem); task.Status != store.TaskStatusWaiting || b.worked(task) != "impl done" || !strings.Contains(said, "workflow \\\"crew\\\" no longer exists") {
+	if said := b.events(task, store.EventTypeSystem); task.Status != store.TaskStatusWaiting || b.worked(task) != "impl done" || !strings.Contains(said, "workflow “crew” no longer exists") {
 		t.Errorf("status %s, worked %s, timeline %s", task.Status, b.worked(task), said)
 	}
 }

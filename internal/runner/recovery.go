@@ -6,6 +6,7 @@ package runner
 import (
 	"context"
 	"errors"
+	"fmt"
 	"maps"
 	"slices"
 	"strings"
@@ -52,7 +53,7 @@ func recoverRun(ctx context.Context, t taskRecord, task store.Task) {
 	t.evidenceIsOld()
 	if missing := missingWorktrees(task); len(missing) > 0 {
 		t.failsFor(store.FailureCategoryWorktree)
-		t.event(store.EventTypeError, map[string]string{"error": "The server was restarted, and the working copy of the task is gone for " + strings.Join(missing, ", ") + "."})
+		t.event(store.EventTypeError, map[string]string{"error": fmt.Sprintf("The server was restarted, and the working copy of the task is gone for %s.", strings.Join(missing, ", "))})
 		_ = t.force(store.TaskStatusFailed, store.TriggerRecovery) // logged; the next start tries again
 		return
 	}

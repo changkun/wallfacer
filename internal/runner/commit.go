@@ -294,7 +294,7 @@ func (r *Runner) commitAll(ctx context.Context, task *store.Task, msg string) er
 	if refused, ok := errors.AsType[*commitRefused](err); ok {
 		return &unready{
 			text: fmt.Sprintf("git rejects the commit in %s:\n\n%s\n\nPut this right.", copies[refused.repo], lastPart(refused.err.Error(), longestRefusal)),
-			note: "Git rejected the commit in " + filepath.Base(refused.repo) + ".",
+			note: fmt.Sprintf("Git rejected the commit in %s.", filepath.Base(refused.repo)),
 		}
 	}
 	if err != nil {

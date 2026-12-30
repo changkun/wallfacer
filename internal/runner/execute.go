@@ -174,7 +174,7 @@ func (r *Runner) newTaskRun(t taskRecord) (*taskRun, error) {
 	run := r.emptyRun(t, task)
 	run.flow = r.flows.get().For(task.FlowID)
 	if task.FlowID != "" && run.flow.Slug != task.FlowID {
-		run.note(fmt.Sprintf("The workflow %q no longer exists. A single agent does the work.", task.FlowID))
+		run.note(fmt.Sprintf("The workflow “%s” no longer exists. A single agent does the work.", task.FlowID))
 	}
 	if task.Turns == 0 && task.FreshStart {
 		run.session, task.SessionID = "", nil // of an attempt that was given up

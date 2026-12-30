@@ -18,6 +18,7 @@ import (
 	"latere.ai/x/wallfacer/internal/pkg/gitbranch"
 	"latere.ai/x/wallfacer/internal/pkg/gitfolder"
 	"latere.ai/x/wallfacer/internal/pkg/gitremote"
+	"latere.ai/x/wallfacer/internal/pkg/sentence"
 	"latere.ai/x/wallfacer/internal/shipping/shipchoice"
 	"latere.ai/x/wallfacer/internal/store"
 	"latere.ai/x/wallfacer/internal/workcopy"
@@ -69,7 +70,7 @@ func (r *Runner) SyncWorktrees(taskID uuid.UUID, prevStatus store.TaskStatus) {
 			return
 		default:
 			r.failTask(x.taskRecord, failure{
-				err: err, category: store.FailureCategorySyncError, text: "Sync failed: " + err.Error(), stop: "sync_failed",
+				err: err, category: store.FailureCategorySyncError, text: fmt.Sprintf("Sync failed: %v", err), stop: "sync_failed",
 			})
 			return
 		}
@@ -136,7 +137,7 @@ func (x *syncRun) syncRepo(ctx context.Context, task *store.Task, repo string) e
 		return err
 	}
 	if base == "" {
-		x.skip(name, "the branch "+target+" no longer exists")
+		x.skip(name, fmt.Sprintf("the branch %s no longer exists", target))
 		return nil
 	}
 	behind, err := gitbranch.Missing(ctx, worktree, base)
@@ -179,9 +180,9 @@ func (x *syncRun) handOver(u *toAgent, left []string, waiting bool) {
 	if _, ok := x.r.underWay(x.taskRecord); !ok {
 		return // cancelled, or the server stops
 	}
-	x.note(u.note + " The agent resolves it.")
+	x.note(sentence.All(u.note, "The agent resolves it."))
 	for _, repo := range left {
-		x.skip(filepath.Base(repo), "the sync stopped at another repository. Sync again when the agent is done")
+		x.note(sentence.All(fmt.Sprintf("%s was not synced, because the sync stopped at another repository.", filepath.Base(repo)), "Sync again when the agent is done."))
 	}
 	if waiting {
 		x.event(store.EventTypeSpanEnd, store.WaitingSpan)

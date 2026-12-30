@@ -58,7 +58,7 @@ func whatIsInTheWay(b *gitbranch.InTheWay) string {
 	case b.Busy:
 		return "an unfinished rebase, merge or bisect"
 	case len(b.Files) > 0:
-		return "your uncommitted changes in " + few(b.Files)
+		return fmt.Sprintf("your uncommitted changes in %s", few(b.Files))
 	default:
 		return "the state of the folder"
 	}

@@ -205,9 +205,5 @@ func ending(status store.TaskStatus) bool {
 // commitHistoryFailure is a task whose commits cannot be recorded. Its answer
 // and its worktrees stay.
 func commitHistoryFailure(err error) failure {
-	return failure{err: err, text: commitHistoryText(err), keep: true}
-}
-
-func commitHistoryText(err error) string {
-	return "Could not preserve task commit history; worktrees were kept for retry. " + err.Error()
+	return failure{err: err, text: "The commits of the task could not be recorded. The working copies are kept, so that you can retry it.", detail: err.Error(), keep: true}
 }

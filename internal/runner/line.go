@@ -57,7 +57,7 @@ type standstill struct{ *Question }
 
 func (s *standstill) Error() string {
 	if s.NoAnswer != "" {
-		return "the remote of " + s.Folder + " does not answer: " + s.NoAnswer
+		return fmt.Sprintf("the remote of %s does not answer: %s", s.Folder, s.NoAnswer)
 	}
 	return fmt.Sprintf("%s has %s of its own in %s, and the remote has %s", s.Branch, commits(s.Here), s.Folder, commits(s.Remote))
 }

@@ -203,9 +203,9 @@ func TestSyncBranch_APersonLooksFirst(t *testing.T) {
 		rules []rule
 		why   string
 	}{
-		"another file":   {resolving("done", alias("echo more > more.txt"), []string{"add", "."}, amend), "The agent also changed files without a conflict: `more.txt`."},
-		"it is not sure": {resolving("I kept yours.\n\n**REVIEW:** which text is right"), "Which text is right."},
-		"markers stay":   {resolving("done", alias("printf '<<<<<<< a\\nx\\n=======\\ny\\n>>>>>>> b\\n' > README.md"), []string{"add", "."}, amend), "There are still conflict markers in `README.md`."},
+		"another file":   {resolving("done", alias("echo more > more.txt"), []string{"add", "."}, amend), "The agent resolved a conflict in shop. The agent also changed files without a conflict: `more.txt`."},
+		"it is not sure": {resolving("I kept yours.\n\n**REVIEW:** which text is right"), "The agent resolved a conflict in shop and says: “Which text is right.”"},
+		"markers stay":   {resolving("done", alias("printf '<<<<<<< a\\nx\\n=======\\ny\\n>>>>>>> b\\n' > README.md"), []string{"add", "."}, amend), "The agent resolved a conflict in shop. There are still conflict markers in `README.md`."},
 	} {
 		t.Run(name, func(t *testing.T) {
 			t.Parallel()
@@ -216,7 +216,7 @@ func TestSyncBranch_APersonLooksFirst(t *testing.T) {
 			if testrepo.Tip(t, repo, "main") != here || testrepo.Tip(t, origin, "main") != there {
 				t.Error("a branch was changed before the person has looked")
 			}
-			wantStop(t, task, store.ProblemResolved, "The agent resolved a conflict in shop. "+c.why+" Review the changes, then select Merge.")
+			wantStop(t, task, store.ProblemResolved, c.why+" Review the changes, then select Merge.")
 			if got := text(task.Result); strings.Contains(got, "REVIEW") {
 				t.Errorf("the result is %q, want it without the question, which the person reads beside it", got)
 			}
@@ -502,7 +502,7 @@ func TestLine_AResolvedConflictThatAPersonHasToSee(t *testing.T) {
 			git(t, repo, "pull", "-q", "--ff-only")
 
 			got := b.land(task)
-			wantStop(t, got, store.ProblemResolved, "The agent resolved a conflict in shop. Which of the two texts is right? Review the changes, then select Merge.")
+			wantStop(t, got, store.ProblemResolved, "The agent resolved a conflict in shop and says: “Which of the two texts is right?” Review the changes, then select Merge.")
 			if text := readFile(filepath.Join(repo, "README.md")); text != "of others\n" {
 				t.Errorf("README.md is %q before the person has looked", text)
 			}

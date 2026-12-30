@@ -179,7 +179,7 @@ func (l *landing) hasLanded() {
 		next, err = l.r.follows(l.taskRecord.ctx, l.home, task)
 	}
 	if err != nil {
-		l.event(store.EventTypeError, map[string]string{"error": "The hooks for after merging did not run: " + err.Error()})
+		l.event(store.EventTypeError, map[string]string{"error": fmt.Sprintf("The hooks for after merging did not run: %v", err)})
 	}
 	if err := l.store.Landed(l.taskRecord.ctx, l.id, next.stored()); err != nil {
 		l.check("that the work has landed", err)

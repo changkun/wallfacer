@@ -12,6 +12,7 @@ import (
 	"strings"
 
 	"latere.ai/x/wallfacer/internal/pkg/gitbranch"
+	"latere.ai/x/wallfacer/internal/pkg/sentence"
 	"latere.ai/x/wallfacer/internal/review"
 	"latere.ai/x/wallfacer/internal/store"
 )
@@ -24,12 +25,8 @@ import (
 var askedToLook = regexp.MustCompile(`(?m)^[^\w\n]*REVIEW[^\w\n]+(\S.*)$`)
 
 // whyLook returns why a person has to look at how an agent has resolved a conflict, as a sentence,
-// or "" when it did nothing else. dir has the result checked out, and answer is what the agent
-// said.
-func whyLook(ctx context.Context, dir string, c store.LandingConflict, answer string) (string, error) {
-	if asked := askedToLook.FindAllStringSubmatch(answer, -1); len(asked) > 0 {
-		return review.Sentence(asked[len(asked)-1][1]), nil
-	}
+// or "" when it did nothing else. dir has the result checked out.
+func whyLook(ctx context.Context, dir string, c store.LandingConflict) (string, error) {
 	left, err := gitbranch.Markers(ctx, dir, c.With, "HEAD")
 	if err != nil {
 		return "", err
@@ -60,15 +57,17 @@ func (l *landing) wantResolved(task *store.Task) error {
 	if task.Result != nil {
 		answer = *task.Result
 	}
-	why, err := whyLook(l.ctx, dir, *c, answer)
-	if err != nil || why == "" {
+	name, then := filepath.Base(c.Folder), fmt.Sprintf("Review the changes, then %s.", l.merge())
+	var text string
+	if asked := askedToLook.FindAllStringSubmatch(answer, -1); len(asked) > 0 {
+		text = sentence.All(fmt.Sprintf("The agent resolved a conflict in %s and says: “%s”", name, review.Sentence(asked[len(asked)-1][1])), then)
+	} else if why, err := whyLook(l.ctx, dir, *c); err != nil || why == "" {
 		return err
+	} else {
+		text = sentence.All(fmt.Sprintf("The agent resolved a conflict in %s.", name), why, then)
 	}
 	if said := strings.TrimSpace(askedToLook.ReplaceAllString(answer, "")); said != strings.TrimSpace(answer) {
-		l.check("the answer without what it asks", l.store.SetResult(l.ctx, l.id, said)) // that is in why, and is read once
+		l.check("the answer without what it asks", l.store.SetResult(l.ctx, l.id, said)) // that is in the text, and is read once
 	}
-	return &toPerson{store.LandingStop{
-		Problem: store.ProblemResolved,
-		Text:    fmt.Sprintf("The agent resolved a conflict in %s. %s Review the changes, then %s.", filepath.Base(c.Folder), why, l.merge()),
-	}}
+	return &toPerson{store.LandingStop{Problem: store.ProblemResolved, Text: text}}
 }

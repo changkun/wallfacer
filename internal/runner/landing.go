@@ -26,6 +26,7 @@ import (
 	"latere.ai/x/wallfacer/internal/pkg/gitpatch"
 	"latere.ai/x/wallfacer/internal/pkg/gitref"
 	"latere.ai/x/wallfacer/internal/pkg/gitremote"
+	"latere.ai/x/wallfacer/internal/pkg/sentence"
 	"latere.ai/x/wallfacer/internal/prompts"
 	"latere.ai/x/wallfacer/internal/shipping/shipchoice"
 	"latere.ai/x/wallfacer/internal/store"
@@ -192,7 +193,7 @@ func (l *landing) settle(task *store.Task, err error) (after func()) {
 		if unchanged {
 			tried = "Nothing has changed since it failed before."
 		}
-		person = &toPerson{store.LandingStop{Problem: problem, Text: agent.note + " " + tried, Detail: agent.detail}}
+		person = &toPerson{store.LandingStop{Problem: problem, Text: sentence.All(agent.note, tried), Detail: agent.detail}}
 		l.stop(person.LandingStop)
 	case isPerson:
 		l.stop(person.LandingStop)
@@ -797,17 +798,18 @@ func (l *landing) judge(p *share, hook hooks.Hook, end hookEnd) error {
 	case hooks.Stopped:
 		return end.err
 	case hooks.Impossible:
-		return forPerson(store.ProblemCheck, end.err, "%s", notPossible(hook, " in "+p.name(), end.err))
+		return forPerson(store.ProblemCheck, end.err, "%s", notPossible(hook, p.name(), end.err))
 	}
-	onto := p.name()
+	onto, note := p.name(), fmt.Sprintf("`%s` fails with the work on %s.", line, p.name())
 	if !p.plain {
 		onto = p.target + " of " + p.name()
+		note = fmt.Sprintf("`%s` fails with the work on %s of %s.", line, p.target, p.name())
 	}
 	return &toAgent{
 		From: store.Sender{Kind: store.FromWallfacer}, About: store.AboutCheck,
 		Text: fmt.Sprintf("Your work was accepted and put onto %s, and `%s` fails on the result (%v). %s %s",
 			onto, line, end.err, findOutWhy, l.r.folderOf(l.id).howToRepeat(hook, end.output())),
-		note:   fmt.Sprintf("`%s` fails with the work on %s.", line, onto),
+		note:   note,
 		detail: lastPart(end.output(), constants.HookOutputLimit),
 		before: end.before,
 	}
@@ -891,7 +893,7 @@ func (l *landing) send(ctx context.Context, p *share, onto string) error {
 	case isRefusal:
 		text := fmt.Sprintf("The remote of %s rejected the push to %s.", p.name(), onto)
 		if _, known := l.r.repoOnHost(p.folder); known && onto == p.target {
-			text += fmt.Sprintf(" If it requires pull requests, choose them in the workspace settings, then %s.", l.mergeAgain())
+			text = sentence.All(text, fmt.Sprintf("If it requires pull requests, choose them in the workspace settings, then %s.", l.mergeAgain()))
 		}
 		return forPerson(store.ProblemRefused, errors.New(refused.Output), "%s", text)
 	case ctx.Err() != nil:

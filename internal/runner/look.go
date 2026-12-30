@@ -6,6 +6,7 @@ package runner
 import (
 	"cmp"
 	"context"
+	"fmt"
 	"maps"
 	"slices"
 	"strings"
@@ -130,7 +131,7 @@ func (l *landing) allowLookedAt(ctx context.Context, p *share, files []look.File
 	if before != nil && book.To(before) != hookfile.Allowed || book.To(made) != hookfile.Asks {
 		return nil
 	}
-	l.note("Allowed the hooks of " + p.name() + ".")
+	l.note(fmt.Sprintf("Allowed the hooks of %s.", p.name()))
 	return book.Allow(made)
 }
 

@@ -6,7 +6,6 @@ package runner
 import (
 	"context"
 	"fmt"
-	"strings"
 	"time"
 )
 
@@ -14,7 +13,11 @@ import (
 type silentError struct{ limit time.Duration }
 
 func (e *silentError) Error() string {
-	return fmt.Sprintf("The agent did not respond for %s and was stopped.", strings.TrimSuffix(e.limit.String(), "0m0s"))
+	limit := e.limit.String()
+	if hours := e.limit / time.Hour; hours > 1 && e.limit%time.Hour == 0 {
+		limit = fmt.Sprintf("%d hours", hours)
+	}
+	return fmt.Sprintf("The agent did not respond for %s and was stopped.", limit)
 }
 
 // silence ends an agent that hangs. It hears what the agent prints and does not measure how

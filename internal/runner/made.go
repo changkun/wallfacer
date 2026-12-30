@@ -21,6 +21,7 @@ import (
 	"latere.ai/x/wallfacer/internal/logger"
 	"latere.ai/x/wallfacer/internal/pkg/gittree"
 	"latere.ai/x/wallfacer/internal/pkg/jsonopt"
+	"latere.ai/x/wallfacer/internal/pkg/sentence"
 	"latere.ai/x/wallfacer/internal/store"
 	"latere.ai/x/wallfacer/internal/workcopy"
 )
@@ -241,7 +242,7 @@ func (x *taskRun) makeReady(ctx context.Context) bool {
 		x.broken = err
 		x.breakOff()
 	case ok && failed.Outcome == hooks.Failed && x.task.Turns > 0:
-		x.note(failed.Error() + " The agent is told.")
+		x.note(sentence.All(failed.Error(), "The agent is told."))
 		x.tellAll(x.sayNotReady(failed))
 		return true
 	case ok && failed.Outcome != hooks.Stopped:

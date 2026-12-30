@@ -95,15 +95,20 @@ func (r *Runner) keepHook(t taskRecord, run store.HookRun, do func(live io.Write
 }
 
 // notPossible says why a hook could not run on accepted work, which says nothing about the work.
-// in names the repository, for a hook that is about one.
-func notPossible(hook hooks.Hook, in string, err error) string {
-	if hook.Kind() == hooks.Review {
+// repository is the name of the one that the hook is about, or empty.
+func notPossible(hook hooks.Hook, repository string, err error) string {
+	tooLong := errors.Is(err, context.DeadlineExceeded)
+	switch {
+	case hook.Kind() == hooks.Review:
 		return "The work could not be reviewed."
+	case tooLong && repository != "":
+		return fmt.Sprintf("The check `%s` took too long in %s and was stopped.", hook.Label(), repository)
+	case tooLong:
+		return fmt.Sprintf("The check `%s` took too long and was stopped.", hook.Label())
+	case repository != "":
+		return fmt.Sprintf("The check `%s` could not run in %s.", hook.Label(), repository)
 	}
-	if errors.Is(err, context.DeadlineExceeded) {
-		return fmt.Sprintf("The check `%s` took too long%s and was stopped.", hook.Label(), in)
-	}
-	return fmt.Sprintf("The check `%s` could not run%s.", hook.Label(), in)
+	return fmt.Sprintf("The check `%s` could not run.", hook.Label())
 }
 
 // howToRepeat is what an agent hears of a command that has failed, so that it can run it

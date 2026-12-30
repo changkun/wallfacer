@@ -246,6 +246,6 @@ func (m *partMerge) block(why error) {
 		return
 	}
 	logger.Runner.Error("a part is not merged", "task", m.lead.id, "part", m.part.Part.Name, "error", why)
-	m.event(store.EventTypeError, map[string]string{"error": "The work could not be merged into the task: " + why.Error()})
+	m.event(store.EventTypeError, map[string]string{"error": fmt.Sprintf("The work could not be merged into the task: %v", why)})
 	m.check("that a part is not merged", m.store.BlockPart(m.ctx, m.id, "Your work could not be merged into that of the lead: "+lastPart(why.Error(), longestRefusal), m.bases()))
 }

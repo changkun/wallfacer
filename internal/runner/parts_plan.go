@@ -143,10 +143,13 @@ func (x *taskRun) removePlan() {
 	}
 }
 
+// planNotUsed is what the history of the task says before the reasons.
+const planNotUsed = "The plan of the agent was not used:"
+
 // refuse drops a plan and says why.
 func (x *taskRun) refuse(mistakes ...string) string {
 	x.removePlan()
-	x.note("The plan of the agent was not used:\n\n- " + strings.Join(mistakes, "\n- "))
+	x.note(planNotUsed + "\n\n- " + strings.Join(mistakes, "\n- "))
 	return fmt.Sprintf("Your plan cannot be used, and nothing of it was done:\n\n- %s\n\nWrite all of it again to %s, or do the work yourself and end your turn without it.",
 		strings.Join(mistakes, "\n- "), x.plan())
 }

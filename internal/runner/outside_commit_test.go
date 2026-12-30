@@ -311,7 +311,7 @@ func TestEdge_SyncNamesWhatIsLeft(t *testing.T) {
 	commit(t, second, "other.txt", "meanwhile")
 	b.SyncWorktreesBackground(task.ID, store.TaskStatusWaiting)
 	b.settle()
-	if got := b.events(task, store.EventTypeSystem); !strings.Contains(got, "b-second was not synced: the sync stopped at another repository") {
+	if got := b.events(task, store.EventTypeSystem); !strings.Contains(got, "b-second was not synced, because the sync stopped at another repository. Sync again") {
 		t.Errorf("the timeline does not name the repository that is left:\n%s", got)
 	}
 }
