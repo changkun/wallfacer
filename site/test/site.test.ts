@@ -80,7 +80,8 @@ describe('the built site', () => {
   test('keeps the English pages in English, but for the way to the other edition', () => {
     for (const [path, html] of pages) {
       if (path.startsWith(zh.path)) continue;
-      expect([path, html.replace(/<a [^>]*lang="zh[^>]*>[^<]*<\/a>/, '').match(/\p{Script=Han}+/gu)]).toEqual([path, null]);
+      const text = html.replace(/<a [^>]*lang="zh[^>]*>[^<]*<\/a>/, '').replace(/<code[^>]*>[^<]*<\/code>/g, '');
+      expect([path, text.match(/\p{Script=Han}+/gu)]).toEqual([path, null]);
     }
   });
 

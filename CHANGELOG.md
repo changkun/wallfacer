@@ -913,7 +913,8 @@ Before you update:
 - Each agent sees which other tasks there are and which files they have changed. When
   two tasks at work change the same file, both agents are told.
 
-- After five turns in a row without a word of yours, such a task pauses and says so.
+- A task that goes on because another one wrote to it pauses after five turns in a row
+  without a word of yours, and says so.
   **Turns without you**, in the settings of a workspace, sets another number.
 
 - You can write to the agent of a task that is done. It goes on in the same
@@ -941,7 +942,7 @@ Before you update:
   released and deployed. It works without GitHub for commits, tags and releases.
 
 - Work can land by a pull request, or by one that merges itself. Wallfacer opens it when
-  you accept the task, adds later changes to it, and the task is done when it was merged.
+  you accept the task, adds later changes to it, and the task is done once it is merged.
   It uses the merge queue and the automatic merge of the repository, if there are any.
 
 - A release is each landing, or a tag, or nothing, as you choose for the workspace. For a
@@ -1045,8 +1046,8 @@ Before you update:
 
 - GitHub Enterprise Server works too. Its address is set on the same page.
 
-- **Disconnect** ends the connection on your computer and leads to the page on which
-  GitHub forgets the app.
+- **Disconnect** ends the connection on your computer and then shows a link to the page
+  on which GitHub forgets the app.
 
 - API: `GET /api/github` has the state of the connection, `POST /api/github/connect`
   gives a code, `DELETE /api/github` ends the connection and `PUT /api/github/app` sets
@@ -1085,10 +1086,10 @@ Before you update:
   and by macOS or Linux while no page is open.
 
 - Beside the agenda is what waits for you in all your workspaces, notes with something
-  to decide, and what has landed since yesterday. **Your day** in Settings →
+  to decide, and what has landed since yesterday. **Your day** in Settings ›
   Notifications tells you of it once a day, at a time that you choose.
 
-- **Settings → Notifications** is new. You can be told, in the same way, when work needs
+- **Settings › Notifications** is new. You can be told, in the same way, when work needs
   you, because a task waits or failed or accepted work cannot land, and when a branch
   begins to fail on GitHub. All are off at first and cover all workspaces.
 
