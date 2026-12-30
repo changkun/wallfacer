@@ -1,4 +1,10 @@
+./scripts/errors.sh
+.env
+/…/ggml-large-v3-turbo.bin
+ABCD-EFGH
 Apple
+BCDF-GHJK
+CI
 Changkun Ou
 Claude
 Claude Code
@@ -10,6 +16,7 @@ Google
 Google Calendar
 Grok
 Grok Build
+Incoming Webhooks
 Kimi
 Latere
 Linear
@@ -24,31 +31,25 @@ Sentry
 Slack
 Tailscale
 Wallfacer
+Wallfacer {0}
 Z.ai
-….apps.googleusercontent.com
-/…/ggml-large-v3-turbo.bin
-ABCD-EFGH
+acme
 docs/specs
+github.com/acme/*\ngithub.com/acme-labs/tool
+github.com/acme/playground
 github.com/changkun/wallfacer
 gpt-transcribe
-https://…/basic.ics
 https://api.openai.com
 https://board.example.com
 https://hooks.slack.com/…
 https://wallfacer.example.com
-Incoming Webhooks
+https://…
+https://…/basic.ics
 lin_api_…
 migrations/\n*.sql
-whisper-cli
-~/projects/my-app
 package-lock.json, …
-~/deploy.env
-.env
 v1.0.0
-https://…
-acme
-./scripts/errors.sh
-BCDF-GHJK
-github.com/acme/*\ngithub.com/acme-labs/tool
-github.com/acme/playground
-Wallfacer {0}
+whisper-cli
+~/deploy.env
+~/projects/my-app
+….apps.googleusercontent.com

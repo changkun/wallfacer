@@ -149,7 +149,7 @@ const ONE: Record<Refusal, (name: string) => string> = {
 const SEVERAL: Record<Refusal, (n: number, areChecks: boolean) => string> = {
   failed: (n, areChecks) => (areChecks ? t('{0} checks failed', n) : t('{0} hooks failed', n)),
   impossible: (n, areChecks) => (areChecks ? t('{0} checks could not run', n) : t('{0} hooks could not run', n)),
-  stopped: (n) => t('{0} hooks was interrupted', n),
+  stopped: (n) => t('{0} hooks were interrupted', n),
 };
 
 /**

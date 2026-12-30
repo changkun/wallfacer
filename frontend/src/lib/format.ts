@@ -147,9 +147,10 @@ export function sinceTime(at: Instant, now: number): string {
   return now - instant(at) < DAY ? time(at) : dateTime(at, now);
 }
 
-/** "Mon" for 1, "Sun" for 0; or "Monday". */
-export function weekday(day: number, length: 'short' | 'long' = 'short'): string {
-  return new Intl.DateTimeFormat(locale(), { weekday: length }).format(new Date(2026, 1, 1 + day)); // A Sunday.
+/** "Mon" for 1, "Sun" for 0; or "Monday"; or the sign of it, "Mo" and "一". */
+export function weekday(day: number, length: 'short' | 'long' | 'sign' = 'short'): string {
+  const name = new Intl.DateTimeFormat(locale(), { weekday: length === 'sign' ? 'short' : length }).format(new Date(2026, 1, 1 + day)); // A Sunday.
+  return length === 'sign' ? name.replace(/^周/, '').slice(0, 2) : name;
 }
 
 /** "Today", "Tomorrow", "Yesterday" or "Monday", for the heading over a day. */

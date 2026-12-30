@@ -103,10 +103,18 @@ function look(code: string, file: string, firstLine: number, into: Texts, of = '
     return SHOWN_AS.has(named) ? 'shown' : FOR_PROGRAMS.has(named) ? 'program' : '';
   }
 
+  /** Whether it is in a list of words in which another one is looked up: { week: '7 days', note: t('Until deleted') }. */
+  function isBesideText(node: ts.Node): boolean {
+    const list = node.parent?.parent;
+    const isList = list && ts.isPropertyAssignment(node.parent) && node.parent.initializer === node && ts.isObjectLiteralExpression(list)
+      && ts.isVariableDeclaration(list.parent) && /^Record<.*, string>$/.test(list.parent.type?.getText(tree) ?? '');
+    return !!isList && list.properties.some((p) => ts.isPropertyAssignment(p) && ts.isCallExpression(p.initializer) && p.initializer.expression.getText(tree) === 't');
+  }
+
   function isPlain(text: string, node: ts.Node): boolean {
     if (!isText(text) || /^[\w-]+\([^ ]*\)$/.test(text)) return false;
     const name = nameOf(node);
-    return name !== 'program' && (name === 'shown' || isSentence(text));
+    return name !== 'program' && (name === 'shown' || isSentence(text) || isBesideText(node));
   }
 
   visit(tree);

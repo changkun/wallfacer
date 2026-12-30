@@ -21,4 +21,5 @@ export const rules = {
   Bypass: '绕过',
   'Enter a reason. It is recorded in the commit.': '请输入原因，它会记录在提交中。',
   'The site is down': '网站无法访问',
+  'by pull request': '通过 pull request 合并',
 };

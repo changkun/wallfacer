@@ -7,11 +7,6 @@ import { t } from '../i18n';
 
 export type Proposal = ShippingProposal;
 
-/** What follows "Changes are merged", where a rule of an organization is told of. */
-export const LANDS: Record<ShippingLand, string> = {
-  here: t('on this computer'), push: t('by push'), pull: t('by pull request'), pull_auto: t('by pull request with auto-merge'),
-};
-
 interface Choice { name: string; does: string }
 
 export const MERGE: Record<ShippingLand, Choice> = {

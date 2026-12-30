@@ -26,7 +26,7 @@ function verdictIn(text: string): { at: number; verdict: Verdict } | undefined {
 /** As the server counts: who names a fault or a requirement that is not met has not passed the work. */
 function wordsOf({ verdict, requirements = [], faults = [] }: Verdict): string {
   const against = [
-    ...requirements.filter((r) => !r.met).map((r) => `- ${t('Requirement {0}: {1}', r.number ?? '', r.why || t('Not met'))}`),
+    ...requirements.filter((r) => !r.met).map((r) => `- ${r.number ? t('Requirement {0}: {1}', r.number, r.why || t('Not met')) : r.why || t('Not met')}`),
     ...faults.filter((f) => f.says).map((f) => `- ${f.file ? `\`${[f.file, f.line].filter(Boolean).join(':')}\`: ` : ''}${f.says}`),
   ];
   const passed = /^\W*pass/i.test(verdict) && !against.length;

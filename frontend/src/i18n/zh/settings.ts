@@ -237,7 +237,6 @@ export const settings = {
   'The calendars were not synced.': '未能同步日历。',
   'Access was not changed.': '未能更改访问权限。',
   'The name was not saved.': '未能保存名称。',
-  'iCal URL': 'iCal 网址',
   'Connect iCal URL': '连接 iCal 网址',
   'Create client': '创建客户端',
   'Create client at Google': '在 Google 创建客户端',

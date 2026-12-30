@@ -106,7 +106,7 @@ export const LANDING_PROBLEM: Record<LandingProblem, string> = {
 
 /** How far a program of a preview is. */
 export const PREVIEW_PHASE: Record<PreviewPhase, string> = {
-  preparing: t('Running hooks'), starting: t('Starting'), running: t('Running'), ended: t('Exited'),
+  preparing: t('Running hooks'), starting: t('Starting'), running: t('Running', { as: 'app' }), ended: t('Exited'),
 };
 
 /** Why a program of a preview does not run any more. */
@@ -116,8 +116,8 @@ export const PREVIEW_END: Record<PreviewEnd, string> = {
 
 export const ACTIVITY: Record<SandboxActivity, string> = {
   implementation: t('Implementation'),
-  test: t('Testing'),
-  testing: t('Testing'),
+  test: t('Testing', { as: 'part' }),
+  testing: t('Testing', { as: 'part' }),
   review: t('Review'),
   refinement: t('Task refinement'),
   title: t('Title'),
@@ -179,7 +179,7 @@ export function labelOf<K extends string>(table: Record<K, string>, value: strin
   return value ? (table as Record<string, string>)[value] ?? otherwise : '';
 }
 
-export const PRODUCTION_KIND: Record<ProductionKind, string> = { address: 'URL', sentry: 'Sentry', command: t('Command') };
+export const PRODUCTION_KIND: Record<ProductionKind, string> = { address: t('URL'), sentry: 'Sentry', command: t('Command') };
 
 /** Why a source of errors in production could not be read. */
 export const PRODUCTION_PROBLEM: Record<ProductionProblem, string> = {
@@ -193,7 +193,7 @@ export const PRODUCTION_PROBLEM: Record<ProductionProblem, string> = {
   no_command: t('The command could not be started.'),
 };
 
-export const CALENDAR_KIND: Record<CalendarKind, string> = { address: 'iCal URL', mac: t('Apple Calendar'), google: 'Google' };
+export const CALENDAR_KIND: Record<CalendarKind, string> = { address: t('iCal URL'), mac: t('Apple Calendar'), google: 'Google' };
 
 /** Why an event of a calendar that can be written to is not changed here. */
 export const EVENT_FIXED: Record<EventFixed, string> = {
@@ -252,7 +252,7 @@ export const BACKUP_FAULT: Record<BackupFault, string> = {
 export const RHYTHM: Record<ReleaseRhythm, string> = { off: t('Off'), merge: t('Merge'), day: t('Daily'), week: t('Weekly') };
 
 /** How long the sound of a note stays. */
-export const SOUND_KEEP: Record<SoundKeep, string> = { not: t('Until transcribed'), week: '7 days', month: '30 days', note: t('Until deleted') };
+export const SOUND_KEEP: Record<SoundKeep, string> = { not: t('Until transcribed'), week: t('7 days'), month: t('30 days'), note: t('Until deleted') };
 
 /** How far a comment on a line has come. Of one that was answered, the answer says it. */
 export const COMMENT_STATE: Record<CommentState, string> = {

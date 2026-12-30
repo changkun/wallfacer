@@ -84,6 +84,11 @@ describe('the search for texts', () => {
     expect(find('t(name); tn(n, one, many)').unknown).toEqual(['t(name)', 'tn(n, one, many)']);
   });
 
+  it('finds a plain word in a list where another one is looked up', () => {
+    expect(find("const KEEP: Record<Keep, string> = { week: '7 days', note: t('Until deleted') };").plain).toEqual(['7 days']);
+    expect(find("const KEYS: Record<Key, string> = { week: '7d', month: '30d' };").plain).toEqual([]);
+  });
+
   it('finds what a page looks up in its script and in its template', () => {
     const page = "<script setup lang=\"ts\">\nconst a = t('One');\n</script>\n<template>\n  <p :title=\"on ? t('Two') : undefined\">Three {{ n }}</p>\n</template>";
     expect(find(page, 'board/X.vue').asked.sort()).toEqual(['2 One', '5 Three {0}', '5 Two']);

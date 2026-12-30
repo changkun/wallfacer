@@ -33,7 +33,7 @@ function written(): Hook {
   const { name, run, within, windows, variables, ask, model } = draft.value;
   const own = asks.value
     ? { ask, model, changes: props.moment === 'done' && access.value === 'change' }
-    : { run, within, windows, variables, again: files.value.split(',').map((file) => file.trim()).filter(Boolean) };
+    : { run, within, windows, variables, again: files.value.split(/[,，]/).map((file) => file.trim()).filter(Boolean) };
   return tidied({ ...own, name, minutes: limit.value ?? 0 });
 }
 const missing = computed(() => !(asks.value ? draft.value.ask : draft.value.run).trim());

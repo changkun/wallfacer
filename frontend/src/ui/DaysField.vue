@@ -22,7 +22,7 @@ function toggle(day: number) {
     <button
       v-for="day in WEEK" :key="day" type="button" class="days-field__day" :aria-pressed="has(day)" :aria-label="weekday(day, 'long')"
       :title="weekday(day, 'long')" @click="toggle(day)"
-    >{{ weekday(day).slice(0, 2) }}</button>
+    >{{ weekday(day, 'sign') }}</button>
   </div>
 </template>
 

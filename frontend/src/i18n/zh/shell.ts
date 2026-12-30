@@ -108,4 +108,5 @@ export const shell = {
   'The workspace in this link was not found.': '找不到这个链接中的工作区。',
   'The workspace in this link was not opened. {0}': '未能打开这个链接中的工作区。{0}',
   'Workspace {0} was not opened. {1}': '未能打开工作区 {0}。{1}',
+  Testing: '正在测试',
 };
