@@ -131,7 +131,7 @@ The daily summary (`internal/edge/day.go`) is no plan of an event, so it is not 
 
 The texts of an event were written by others. They are therefore arguments of the command and no part of a script, and the markup in them is escaped, which a desktop would read.
 
-Besides the reminders, the boards give it what [needs the person](automation.md#telling-the-person). Such a notice names its workspace, and a page opens that one before it follows the path.
+Besides the reminders, the boards give it what [needs the person](automation.md#telling-the-person). Such a notice names its workspace, and a page opens that one before it follows the path. It also names its tasks: somebody who is signed in gets it, and finds it in `GET /api/notices`, only when they see the workspace and each of these tasks (`Handler.SeesNotice`).
 
 Each tab gets the notice, and the person sees it once:
 
