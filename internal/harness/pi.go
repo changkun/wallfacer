@@ -223,4 +223,4 @@ func (piHarness) Program() Program {
 }
 
 // Can implements [Harness].
-func (piHarness) Can() Abilities { return Abilities{Resume: true, Toolless: true, Works: true} }
+func (piHarness) Can() Abilities { return Abilities{Resume: true, Toolless: true} }

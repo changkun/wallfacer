@@ -51,7 +51,7 @@ A definition says nothing about how the runner treats it. That is in a table of 
 | `grok` | `grok` | yes | yes | no | yes |
 | `opencode` | `opencode` | yes | no | no | yes |
 | `pi` | `pi` | yes | no | yes | no |
-| `topos` | `wallfacer` itself, as `wallfacer agent` | yes | no | yes | no |
+| `topos` | `wallfacer` itself, as `wallfacer agent` | yes | no | yes | where the price of the model is known |
 
 A harness without sessions gets the whole request again in place of a short follow-up.
 

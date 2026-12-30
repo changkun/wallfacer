@@ -284,7 +284,7 @@ func TestFor_AHarnessKeepsTheNameOfAModel(t *testing.T) {
 
 // A conversation is known only to the harness that had it.
 func TestStay(t *testing.T) {
-	c, work := computerWith(t, Claude, Codex, OpenCode, Pi, Topos), Need{Works: true}
+	c := computerWith(t, Claude, Codex, OpenCode, Pi, Topos)
 	c.Keys[account.OpenAI] = true
 	c.Keys[account.Claude], c.Models[account.Claude] = true, "opus"
 	for name, tc := range map[string]struct {
@@ -306,7 +306,7 @@ func TestStay(t *testing.T) {
 	} {
 		t.Run(name, func(t *testing.T) {
 			c.Default = tc.standard
-			if got, err := c.Stay(tc.on, tc.chosen, work); err != nil || got != tc.want {
+			if got, err := c.Stay(tc.on, tc.chosen); err != nil || got != tc.want {
 				t.Errorf("Stay = %+v, %v; want %+v", got, err, tc.want)
 			}
 		})

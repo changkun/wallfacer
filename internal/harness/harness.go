@@ -64,9 +64,6 @@ type Abilities struct {
 	// Toolless is to have no tool at all with [PermissionNone]. A harness without it can
 	// still read the files of the computer.
 	Toolless bool
-	// Works is to be a program that people know for work on code. A harness without it only
-	// answers prompts, unless somebody names it.
-	Works bool
 }
 
 // Command is how the program of a harness is started.

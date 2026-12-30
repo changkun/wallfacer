@@ -116,7 +116,7 @@ func (c Choice) Named() string {
 
 // Need is what a piece of work asks of a harness.
 type Need struct {
-	Works    bool // it is the work on a task, see [Abilities]
+	Works    bool // it is the work on a task
 	Toolless bool // all of it is in the prompt, so a harness that can do without any tool is better
 	Small    bool // it is little, so a small model does it when nobody has chosen one, see [Provider]
 }
@@ -125,8 +125,7 @@ type Need struct {
 // agent of Wallfacer works on a task by itself only for Latere, which has no program of its own:
 // whoever has a key of another account and no program is told which one to install.
 func (n Need) takes(a account.ID, id ID) bool {
-	h, _ := Lookup(id)
-	return !n.Works || h.Can().Works && (id != Topos || a == account.Latere)
+	return !n.Works || id != Topos || a == account.Latere
 }
 
 // Pick is what runs an agent: a harness, and the name by which it knows the model. An empty
@@ -156,8 +155,7 @@ func (p Pick) account() account.ID {
 
 // For returns what runs an agent. For a model it is the first harness of its account whose
 // program is on this computer, that can use the account and that can do the work. A harness
-// that was chosen is taken, unless it cannot do the work at all; then another one of its
-// account does.
+// that was chosen is taken.
 //
 // When there is none, the error is a [*NotReadyError]. The pick is then the harness that was
 // chosen or that the maker of the model has, so that who starts it all the same learns what
@@ -168,7 +166,7 @@ func (c Computer) For(chosen Choice, need Need) (Pick, error) {
 	}
 	chosen = c.settle(chosen)
 	if chosen.Harness != "" {
-		return c.named(chosen, need)
+		return c.named(chosen)
 	}
 	account, model := c.read(chosen)
 	return c.on(account, model, need)
@@ -177,7 +175,7 @@ func (c Computer) For(chosen Choice, need Need) (Pick, error) {
 // Stay returns what a harness runs that is not free to choose, such as the one that has
 // begun a conversation, which no other one knows. It is the model that was chosen, when the
 // harness runs that, and otherwise the default one of its account.
-func (c Computer) Stay(id ID, chosen Choice, need Need) (Pick, error) {
+func (c Computer) Stay(id ID, chosen Choice) (Pick, error) {
 	chosen = c.settle(chosen)
 	if chosen.Harness != id {
 		account, model := c.read(chosen)
@@ -189,7 +187,7 @@ func (c Computer) Stay(id ID, chosen Choice, need Need) (Pick, error) {
 			}
 		}
 	}
-	pick, err := c.named(chosen, need)
+	pick, err := c.named(chosen)
 	return pick, cmp.Or(c.Allows(pick), err)
 }
 
@@ -240,7 +238,7 @@ func (c Computer) read(chosen Choice) (account.ID, string) {
 	return account, model
 }
 
-func (c Computer) named(chosen Choice, need Need) (Pick, error) {
+func (c Computer) named(chosen Choice) (Pick, error) {
 	account, called := accountOf(chosen.Harness)
 	model := chosen.Model
 	switch {

@@ -235,4 +235,4 @@ func (codexHarness) Program() Program {
 
 // Can implements [Harness]: codex exec cannot continue a session, and codex can only be
 // kept from writing.
-func (codexHarness) Can() Abilities { return Abilities{Works: true} }
+func (codexHarness) Can() Abilities { return Abilities{} }

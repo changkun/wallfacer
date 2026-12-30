@@ -58,10 +58,10 @@ func TestOnly_NothingElse(t *testing.T) {
 		t.Errorf("%+v takes over", to)
 	}
 	var refused *NotAllowedError
-	if _, err := c.Stay(Codex, Choice{}, work); !errors.As(err, &refused) || !strings.HasPrefix(err.Error(), "OpenAI may not be used") {
+	if _, err := c.Stay(Codex, Choice{}); !errors.As(err, &refused) || !strings.HasPrefix(err.Error(), "OpenAI may not be used") {
 		t.Errorf("a conversation goes on with OpenAI: %v", err)
 	}
-	if on, err := c.Stay(Claude, Choice{Model: "gpt-5"}, work); err != nil || on.Harness != Claude {
+	if on, err := c.Stay(Claude, Choice{Model: "gpt-5"}); err != nil || on.Harness != Claude {
 		t.Errorf("a conversation does not go on with Claude: %+v, %v", on, err)
 	}
 	for pick, allowed := range map[Pick]bool{

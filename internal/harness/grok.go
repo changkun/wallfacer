@@ -125,4 +125,4 @@ func (grokHarness) Program() Program {
 }
 
 // Can implements [Harness].
-func (grokHarness) Can() Abilities { return Abilities{Resume: true, Fork: true, Works: true} }
+func (grokHarness) Can() Abilities { return Abilities{Resume: true, Fork: true} }

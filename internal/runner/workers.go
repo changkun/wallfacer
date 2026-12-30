@@ -85,7 +85,7 @@ func (r *Runner) runsOn(task *store.Task, role AgentRole, talk store.Conversatio
 		named = chosen
 	}
 	if talk.ID != "" && talk.On != "" && talk.Chosen == named {
-		if on, err := computer.Stay(talk.On, chosen, need); err == nil {
+		if on, err := computer.Stay(talk.On, chosen); err == nil {
 			return on, talk
 		}
 	}

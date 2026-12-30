@@ -35,7 +35,7 @@ func (toposHarness) ID() ID { return Topos }
 func (toposHarness) Program() Program { return Program{Name: "Topos"} }
 
 // Can implements [Harness].
-func (toposHarness) Can() Abilities { return Abilities{Resume: true, Toolless: true, Works: true} }
+func (toposHarness) Can() Abilities { return Abilities{Resume: true, Toolless: true} }
 
 // Launch implements [Harness]. The program reads the request from its input.
 func (toposHarness) Launch(req Request) (Command, error) {
