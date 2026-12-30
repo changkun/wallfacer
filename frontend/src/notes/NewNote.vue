@@ -4,7 +4,7 @@
 //
 // One field has all three. Recording is the dark button in it until something is written, and
 // then it is Save. At the foot of a phone only Save is there while somebody writes.
-import { computed } from 'vue';
+import { computed, ref } from 'vue';
 import { useRouter } from 'vue-router';
 import { keptDrafts } from '../lib/drafts';
 import { noteLink } from '../lib/links';
@@ -19,15 +19,17 @@ import { hint } from '../ui/shortcuts';
 import RecordButton from './RecordButton.vue';
 import { createNote, type Note } from './server';
 
+const props = defineProps<{ /** The one whose page it is on. Without it the note goes where the page of the notes points. */ project?: string }>();
 const emit = defineEmits<{ saved: []; transcript: [] }>();
 const router = useRouter();
 const projects = useProjectsStore();
 const { id: workspace } = useOpenWorkspaceStore();
 
 const drafts = keptDrafts('wallfacer-new-note', { text: '' }, (d) => !d.text.trim());
-const text = computed({ get: () => drafts.of(workspace).text, set: (to) => drafts.keep(workspace, { text: to }) });
+const place = computed(() => [workspace, props.project].filter(Boolean).join(':'));
+const text = computed({ get: () => drafts.of(place.value).text, set: (to) => drafts.keep(place.value, { text: to }) });
 const isWritten = computed(() => !!text.value.trim());
-const make = () => createNote({ ...inProject(projects.forNew), ...(isWritten.value && { text: text.value.trim() }) });
+const make = () => createNote({ ...inProject(props.project ?? projects.forNew), ...(isWritten.value && { text: text.value.trim() }) });
 
 const saving = useAction(async () => {
   await make();
@@ -38,6 +40,8 @@ function begun(note: Note) {
   text.value = '';
   void router.push(noteLink(note.id));
 }
+const field = ref<InstanceType<typeof MarkdownField> | null>(null);
+defineExpose({ focus: () => field.value?.focus() });
 function onKeydown(e: KeyboardEvent) {
   if (e.key !== 'Enter' || !(e.metaKey || e.ctrlKey)) return;
   e.preventDefault();
@@ -50,7 +54,7 @@ function onKeydown(e: KeyboardEvent) {
     <section aria-label="New note">
       <p v-if="saving.error.value" class="new-note__error" role="alert">{{ saving.error.value }}</p>
       <MarkdownField
-        v-model="text" label="New note" placeholder="Write a note…"
+        ref="field" v-model="text" label="New note" placeholder="Write a note…"
         @keydown="onKeydown"
       >
         <template #rest><button type="button" class="icon-btn sm" aria-label="Transcript" title="Create a note from a transcript" @click="emit('transcript')"><AppIcon name="file" :size="18" /></button></template>

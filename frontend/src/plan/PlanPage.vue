@@ -1,15 +1,13 @@
 <script setup lang="ts">
 // The plan: what is written down to be built, as a list with the open spec beside it, in columns
 // by status, or as a map of what depends on what. All follow the files of the specs.
-import { computed, onMounted, ref, watch } from 'vue';
+import { computed, ref } from 'vue';
 import { useRoute } from 'vue-router';
-import type { SpecTree } from '../api/types';
 import { taskIn } from '../lib/links';
-import { useSse } from '../lib/useSse';
-import { inWorkspace, useOpenWorkspaceStore } from '../stores/openWorkspace';
 import { useSpecStore } from '../stores/specs';
 import { useTaskStore } from '../stores/tasks';
 import { usePlanDisplay } from './display';
+import { useLiveSpecs } from './liveSpecs';
 import MapPage from './map/MapPage.vue';
 import { useOutdatedCheck } from './outdated';
 import PlanActions from './PlanActions.vue';
@@ -18,7 +16,6 @@ import SpecsView from './SpecsView.vue';
 import { useWholeAddress } from './usePlanAddress';
 
 const route = useRoute();
-const workspace = useOpenWorkspaceStore();
 const specs = useSpecStore();
 const tasks = useTaskStore();
 const { view, change } = usePlanDisplay();
@@ -30,9 +27,7 @@ const layout = computed(() => (nothing.value ? 'list' : view.value.layout));
 /** What is looked for, in each layout. */
 const words = ref('');
 
-useSse({ url: () => inWorkspace('/specs/stream'), listeners: { snapshot: (data) => specs.applyTree(data as SpecTree) } });
-onMounted(() => { void specs.fetchTree(); });
-watch(() => workspace.foldersKey, (_now, before) => { if (before) void specs.fetchTree(); });
+useLiveSpecs();
 </script>
 
 <template>

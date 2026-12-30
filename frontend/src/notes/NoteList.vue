@@ -1,7 +1,7 @@
 <script setup lang="ts">
 // Where a note begins, and below it all notes by day, the latest first. Their search is in
 // the bar.
-import { computed, onScopeDispose, ref, watch } from 'vue';
+import { computed, ref } from 'vue';
 import { useRouter } from 'vue-router';
 import { startOfDay } from '../lib/days';
 import { date, dayName, instant } from '../lib/format';
@@ -9,17 +9,17 @@ import { noteLink } from '../lib/links';
 import { useNow } from '../lib/useNow';
 import ProjectInBar from '../projects/ProjectInBar.vue';
 import { useProjectsStore } from '../projects/projects';
+import { barIsTight } from '../ui/bar';
 import EmptyPage from '../ui/EmptyPage.vue';
 import ListHead from '../ui/ListHead.vue';
 import LoadState from '../ui/LoadState.vue';
 import PageFrame from '../ui/PageFrame.vue';
 import BarSearch from '../ui/BarSearch.vue';
 import SearchField from '../ui/SearchField.vue';
-import { useResource } from '../ui/resource';
-import { useKeptUp } from './keptUp';
 import NewNote from './NewNote.vue';
+import { useNoteList } from './noteList';
 import NoteRow from './NoteRow.vue';
-import { listNotes, type Entry, type Note } from './server';
+import type { Entry, Note } from './server';
 import TranscriptDialog from './TranscriptDialog.vue';
 
 const search = defineModel<string>('search', { required: true });
@@ -27,17 +27,7 @@ const router = useRouter();
 const now = useNow();
 const projects = useProjectsStore();
 
-const PAUSE_MS = 200;
-const asked = ref(search.value.trim());
-let timer: ReturnType<typeof setTimeout> | undefined;
-watch(search, (text) => {
-  clearTimeout(timer);
-  timer = setTimeout(() => { asked.value = text.trim(); }, text.trim() ? PAUSE_MS : 0);
-});
-onScopeDispose(() => clearTimeout(timer));
-
-const list = useResource((signal) => listNotes(asked.value, signal), { reloadOn: [asked] });
-useKeptUp(list.reload, () => !!list.data.value?.some((n) => n.state === 'writing'));
+const { list, asked } = useNoteList(search);
 const days = computed(() => {
   const all = new Map<number, Entry[]>();
   for (const note of (list.data.value ?? []).filter((n) => projects.shows(n.project))) {
@@ -69,7 +59,7 @@ function drop(e: DragEvent) {
     @dragover.prevent="over = true" @dragleave.self="over = false" @drop.prevent="drop"
   >
     <template #actions><BarSearch label="Search notes" :text="search" @clear="search = ''"><SearchField v-model="search" label="Search notes" title="Search titles, people and transcripts" /></BarSearch></template>
-    <ProjectInBar />
+    <ProjectInBar :small="barIsTight" />
     <NewNote @saved="list.reload" @transcript="paste()" />
     <LoadState :of="list" failed="The notes could not be loaded." :is-empty="() => !days.length">
       <template #default>

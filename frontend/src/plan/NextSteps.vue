@@ -5,7 +5,7 @@ import { computed, ref } from 'vue';
 import { useChatWindowStore } from '../chat/chatWindow';
 import { NEW_SPEC } from '../chat/commands';
 import { plural } from '../lib/format';
-import { BOARD, OPEN_CHAT } from '../lib/links';
+import { BOARD, projectLink } from '../lib/links';
 import { NARROW, PHONE, useMedia } from '../lib/useSize';
 import { useProjectsStore } from '../projects/projects';
 import { useSpecStore, type Spec } from '../stores/specs';
@@ -62,7 +62,7 @@ usePageHeading(() => headed.value && onePane.value);
       <RouterLink class="next__name" :to="BOARD">{{ plural(waiting, 'waiting task') }}</RouterLink>
       <AppIcon name="chevron-right" :size="14" />
     </div>
-    <p v-if="!rows.length && !waiting && !withoutSpecs && tasks.loaded" class="next__none">Nothing to do. <RouterLink class="link" :to="OPEN_CHAT">Open chat</RouterLink></p>
+    <p v-if="!rows.length && !waiting && !withoutSpecs && tasks.loaded" class="next__none">Nothing to do. <RouterLink class="link" :to="projectLink(projects.shown?.id ?? projects.last())">Open chat</RouterLink></p>
     <div v-if="withoutSpecs" class="next__first">
       <p>A spec describes a feature for agents to build.</p>
       <button v-if="!phone" type="button" class="btn" aria-label="New spec" @click="chat.begin({ text: NEW_SPEC })">New</button>

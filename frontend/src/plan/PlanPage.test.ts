@@ -1017,7 +1017,7 @@ describe('the next steps', () => {
     useTaskStore().replace([TASKS[2]]);
     await settle();
     expect(text()).toContain('Nothing to do.');
-    expect(control('Open chat').getAttribute('href')).toBe('/chat?view=chat');
+    expect(control('Open chat').getAttribute('href')).toBe('/projects/first');
   });
 });
 
