@@ -2341,6 +2341,11 @@ export interface Notice {
    * workspace.
    */
   workspace?: string;
+  /**
+   * Tasks are those of the workspace that it tells of. Who does not see one of them does not
+   * see the notice.
+   */
+  tasks?: string[];
   /** the address of a call that begins */
   call?: string;
   at: string;

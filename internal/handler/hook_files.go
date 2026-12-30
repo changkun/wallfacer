@@ -208,7 +208,7 @@ func (b *Board) hooksToAllow(waiting []store.Task) map[string]*need {
 	}
 	for _, task := range waiting {
 		n := ask(task.HeldHooks.Folder)
-		n.why = "“" + task.Label() + "” is waiting for them"
+		n.why, n.about = "“"+task.Label()+"” is waiting for them", task.ID
 		if n.At.IsZero() || task.UpdatedAt.Before(n.At) {
 			n.At = task.UpdatedAt
 		}

@@ -123,6 +123,8 @@ func TestRoutes_TasksOfAnotherPerson(t *testing.T) {
 		"GetAgentMessages":    "TestRoutes_TaskOfAnotherPerson",
 		"StreamAgentMessages": "TestRoutes_TaskOfAnotherPerson",
 		"ServeChatFile":       "TestRoutes_TaskOfAnotherPerson",
+		"GetNotices":          "TestNotices_AboutTasksOfAnotherPerson",
+		"StreamNotices":       "TestNotices_AboutTasksOfAnotherPerson",
 	}
 	withoutTasks := []string{
 		"GetFiles", "GetConfig", "ListWorkspaces", "GetWorkspace",
@@ -136,7 +138,7 @@ func TestRoutes_TasksOfAnotherPerson(t *testing.T) {
 		"GitStatus", "GitStatusStream", "GitBranches", "GetLineQuestions",
 		"ExplorerTree", "ExplorerStream", "ExplorerReadFile", "ExplorerBlame", "ExplorerPage", "ExplorerFileStream", "ServeWaitingFile",
 		"ListTeamBoards", "GetTeamTask", "ServeTeamFile", // which are at the server of the team
-		"GetSchedule", "SearchSchedule", "StreamSchedule", "GetEvent", "StreamNotices",
+		"GetSchedule", "SearchSchedule", "StreamSchedule", "GetEvent",
 		"SignInStatus", "Login", "Callback", "Logout", "LogoutNotify", "AuthMe", "AuthDevicePoll", "GitHubConnection", "LinearConnection", "ListLinearTeams", "GetCalendars", "GetSpeech", "GetBackup", "SlackConnection", "ListDevices",
 	}
 

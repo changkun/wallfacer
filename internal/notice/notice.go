@@ -27,9 +27,12 @@ type Notice struct {
 	Path  string `json:"path,omitempty"` // the page of the console that it is about
 	// Workspace is the ID of the one in which the page is, when it is one of a
 	// workspace.
-	Workspace string    `json:"workspace,omitempty"`
-	Call      string    `json:"call,omitempty"` // the address of a call that begins
-	At        time.Time `json:"at"`
+	Workspace string `json:"workspace,omitempty"`
+	// Tasks are those of the workspace that it tells of. Who does not see one of them does not
+	// see the notice.
+	Tasks []uuid.UUID `json:"tasks,omitempty"`
+	Call  string      `json:"call,omitempty"` // the address of a call that begins
+	At    time.Time   `json:"at"`
 }
 
 // Address is the path with the workspace in it, for a link that has nobody beside it who

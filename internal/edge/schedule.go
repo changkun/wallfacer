@@ -162,7 +162,13 @@ func (a agenda) GetNotices(w http.ResponseWriter, r *http.Request) {
 		failNoticesNotRead.Answer(w, r, err)
 		return
 	}
-	reply.JSON(w, http.StatusOK, noticeList{append([]notice.Notice{}, told...)})
+	seen := []notice.Notice{}
+	for _, n := range told {
+		if a.core.SeesNotice(r, n) {
+			seen = append(seen, n)
+		}
+	}
+	reply.JSON(w, http.StatusOK, noticeList{seen})
 }
 
 // StreamNotices sends each "notice" that the person should see. With shows=true the
@@ -171,7 +177,12 @@ func (a agenda) GetNotices(w http.ResponseWriter, r *http.Request) {
 func (a agenda) StreamNotices(w http.ResponseWriter, r *http.Request) {
 	notices, stop := a.crier.Listen(r.URL.Query().Get("shows") == "true")
 	defer stop()
-	stream(w, r, notices, func(out *sse.Writer, n notice.Notice) error { return out.JSON("notice", n) })
+	stream(w, r, notices, func(out *sse.Writer, n notice.Notice) error {
+		if !a.core.SeesNotice(r, n) {
+			return nil
+		}
+		return out.JSON("notice", n)
+	})
 }
 
 // SayUsed handles POST /api/notices/used: somebody uses the console, and so has seen the
