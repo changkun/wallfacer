@@ -968,13 +968,8 @@ var Routes = []Route{
 		KeyInURL:    true,
 	},
 	{
-		Method: http.MethodPost, Pattern: InWorkspace + "/git/push", Name: "GitPush",
-		Description: "Push a workspace to its remote.",
-		Tags:        []string{"git"},
-	},
-	{
 		Method: http.MethodPost, Pattern: InWorkspace + "/git/sync", Name: "GitSyncWorkspace",
-		Description: "Fetch and rebase a workspace onto its upstream branch.",
+		Description: "Bring the branch of a folder and its upstream together: fetch, rebase, push. An agent resolves conflicts; when a person has to look at the result, a task waits for them.",
 		Tags:        []string{"git"},
 	},
 	{
@@ -984,7 +979,7 @@ var Routes = []Route{
 	},
 	{
 		Method: http.MethodPost, Pattern: InWorkspace + "/git/line-questions", Name: "SettleLineQuestion",
-		Description: "Have accepted work land in a repository again: put the commits that only this computer has on top of those of the remote, or ask the remote once more.",
+		Description: "Have accepted work land in a repository again: bring the branch and that of the remote together, or ask the remote once more.",
 		Tags:        []string{"git"},
 	},
 	{

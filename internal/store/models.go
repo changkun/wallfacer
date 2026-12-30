@@ -350,6 +350,8 @@ type Task struct {
 	Pulls map[string]PullRef `json:"pulls,omitempty"`
 	// TakesBack is the task whose work this one undoes.
 	TakesBack *uuid.UUID `json:"takes_back,omitzero"`
+	// Syncs is set for a task that brings a branch and that of its remote together.
+	Syncs *Syncs `json:"syncs,omitzero"`
 	// FromHook is the moment whose hook has made the task. Its work can start no other task by
 	// a hook, because the two would go on for ever.
 	FromHook hooks.Moment `json:"from_hook,omitempty"`

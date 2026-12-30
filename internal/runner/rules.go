@@ -73,6 +73,11 @@ func LandsBy(ctx context.Context, book *rules.Book, choices workspace.Workspace,
 // has nobody to publish to.
 func workspaceWay(ctx context.Context, book *rules.Book, choices workspace.Workspace, task *store.Task, folder string) shipchoice.Land {
 	chosen := choices.ShippingFor(folder).Land
+	if task.Syncs != nil { // its person has decided with the button Sync
+		if chosen = shipchoice.LandHere; task.Syncs.Push {
+			chosen = shipchoice.LandPush
+		}
+	}
 	if chosen == shipchoice.LandHere || !gitorigin.IsSet(ctx, folder) {
 		return shipchoice.LandHere
 	}

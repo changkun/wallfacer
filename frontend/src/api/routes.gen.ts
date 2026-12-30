@@ -18,6 +18,7 @@ import type {
   BoardTaskDetail,
   BoardTaskStatus,
   BoardWork,
+  BranchSynced,
   Budget,
   CalendarEvent,
   CalendarSettings,
@@ -61,7 +62,6 @@ import type {
   GitBranch,
   GitBranches,
   GitHubConnection,
-  GitOutput,
   Graph,
   HarnessID,
   HealthResponse,
@@ -1245,37 +1245,30 @@ export interface Routes {
   'GET /git/status': {
     answer: FolderGit[];
   };
-  /** Push a workspace to its remote. */
-  'POST /git/push': {
-    body: {
-      workspace: string;
-    };
-    answer: GitOutput;
-  };
-  /** Fetch and rebase a workspace onto its upstream branch. */
+  /** Bring the branch of a folder and its upstream together: fetch, rebase, push. An agent resolves conflicts; when a person has to look at the result, a task waits for them. */
   'POST /git/sync': {
     body: {
       workspace: string;
     };
-    answer: GitOutput;
+    answer: BranchSynced;
   };
   /** The repositories in which no accepted work lands, because a person has to decide about their branch or their remote does not answer. */
   'GET /git/line-questions': {
     answer: LineQuestions;
   };
-  /** Have accepted work land in a repository again: put the commits that only this computer has on top of those of the remote, or ask the remote once more. */
+  /** Have accepted work land in a repository again: bring the branch and that of the remote together, or ask the remote once more. */
   'POST /git/line-questions': {
     body: {
       folder: string;
     };
-    answer: StatusAnswer;
+    answer: BranchSynced;
   };
   /** Fetch origin/<main> and rebase the current branch on top. */
   'POST /git/rebase-on-main': {
     body: {
       workspace: string;
     };
-    answer: GitOutput;
+    answer: BranchSynced;
   };
   /** List branches for a workspace. */
   'GET /git/branches': {

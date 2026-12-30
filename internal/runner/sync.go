@@ -102,6 +102,9 @@ func (x *syncRun) syncRepo(ctx context.Context, task *store.Task, repo string) e
 	case foldercopy.Is(worktree), !gitfolder.IsIn(repo):
 		x.skip(name, "it is not a git repository")
 		return nil
+	case task.Syncs != nil:
+		x.skip(name, "the task itself syncs its branch when it is merged")
+		return nil
 	case !onDisk(worktree) && (workcopy.Copy{Folder: repo, Dir: worktree}).State() == workcopy.Lost:
 		x.skip(name, "its working copy no longer exists")
 		return nil

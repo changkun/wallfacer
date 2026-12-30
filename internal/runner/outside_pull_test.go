@@ -668,7 +668,7 @@ func TestPull_ByHandAndNoAnswer(t *testing.T) {
 	b.Land(task.ID)
 	b.waitNoAnswer(repo, "no route")
 	h.answers(nil)
-	if err := b.Settle(t.Context(), repo); err != nil {
+	if _, err := b.Settle(t.Context(), runner.BranchSync{Folder: repo}); err != nil {
 		t.Fatal(err)
 	}
 	b.settle()
@@ -765,7 +765,7 @@ func TestPull_WhatTheHostRefuses(t *testing.T) {
 		b.accept(task)
 		b.waitNoAnswer(repo, "no route")
 		h.answers(nil)
-		if err := b.Settle(t.Context(), repo); err != nil {
+		if _, err := b.Settle(t.Context(), runner.BranchSync{Folder: repo}); err != nil {
 			t.Fatal(err)
 		}
 		b.settle()

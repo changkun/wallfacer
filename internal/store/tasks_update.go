@@ -210,6 +210,14 @@ func (s *Store) UpdateTaskResult(_ context.Context, id uuid.UUID, result, sessio
 	})
 }
 
+// SetResult replaces the text of the last answer.
+func (s *Store) SetResult(_ context.Context, id uuid.UUID, result string) error {
+	return s.mutateTask(id, func(t *Task) error {
+		t.Result = &result
+		return nil
+	})
+}
+
 // UpdateTaskSession stores the session and the turns of a task whose agent did
 // not come to an answer. The last answer stays.
 func (s *Store) UpdateTaskSession(_ context.Context, id uuid.UUID, sessionID string, turns int) error {

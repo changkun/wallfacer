@@ -187,7 +187,7 @@ func TestEdge_TheConflictPromptNamesTheSides(t *testing.T) {
 	}
 	prompt := strings.Join(b.taskLaunches()[0].Args, " ")
 	upstream := strings.Index(prompt, "<<<<<<< HEAD to ======= is what 'main' has")
-	own := strings.Index(prompt, "======= to >>>>>>> is what the task changed")
+	own := strings.Index(prompt, "======= to >>>>>>> is what your branch changed")
 	if upstream < 0 || own < upstream {
 		t.Errorf("the agent was told %q, want HEAD as the side of main", prompt)
 	}

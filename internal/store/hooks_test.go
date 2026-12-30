@@ -241,7 +241,7 @@ func TestEndHooksFailed(t *testing.T) {
 
 func TestEndHooksFailed_TheWorkDoesNotLand(t *testing.T) {
 	b := accepted(t)
-	must(t, b.ReturnToAgent(t.Context(), b.id, fromWallfacer(store.AboutConflict, "it does not fit"), true))
+	must(t, b.ReturnToAgent(t.Context(), b.id, fromWallfacer(store.AboutConflict, "it does not fit"), nil, true))
 	if next, err := b.EndHooksFailed(t.Context(), b.id, "one is wrong", 2); err != nil || next != store.TaskStatusInProgress || b.task().Landing == nil {
 		t.Fatalf("after the first time the task is %q, %v, accepted: %t", next, err, b.task().Landing != nil)
 	}

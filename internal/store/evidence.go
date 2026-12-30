@@ -57,7 +57,8 @@ func standsAnew(before, now *Task) bool {
 
 // countEvidence has a task that waits say what is checked of its requirements, as they are now: a
 // run can end without evidence, and the board of a team can change the text of a task that waits.
-// Without a changed file there is nothing that could be shown.
+// Without a changed file there is nothing that could be shown. That an agent has resolved conflicts
+// is up to the person, who is told why, and lacks no evidence beside that.
 func (s *Store) countEvidence(t *Task) {
 	shown, err := s.Evidence(t.ID)
 	if err != nil { // the count that it has is the last that is known
@@ -65,7 +66,7 @@ func (s *Store) countEvidence(t *Task) {
 		return
 	}
 	t.Evidence = evidence.CountOf(evidence.Carry(shown, t.Given()))
-	if t.Unchanged {
+	if t.Unchanged || t.Syncs != nil && len(shown) == 0 {
 		t.Evidence.NotChecked, t.Evidence.Nothing = 0, false
 	}
 }

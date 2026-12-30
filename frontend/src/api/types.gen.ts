@@ -544,6 +544,14 @@ export interface BoardWork {
   pull?: BoardPull;
 }
 
+/** syncReport is what a sync of a branch has come to. */
+export interface BranchSynced {
+  /** the commits that came from the remote */
+  got: number;
+  /** Task is the one that resolves the conflicts. The branch gets both sides when it is merged. */
+  task?: string;
+}
+
 /**
  * A Budget is what a task may take, as its person thinks. Nothing is stopped by it. A part
  * that is 0 has no bound.
@@ -1336,6 +1344,8 @@ export interface FolderGit {
   /** the default branch of the remote */
   main_branch?: string;
   behind_main_count: number;
+  /** Syncing is set while git brings the branch and that of the remote together. */
+  syncing?: boolean;
 }
 
 /** Events of the two streams. */
@@ -1437,11 +1447,6 @@ export interface GitHubConnection {
   forget_url: string;
   /** App is the person's own app, and empty while the public one is used. */
   app: GitHubApp;
-}
-
-/** gitReport is what git printed about an operation that went through. */
-export interface GitOutput {
-  output: string;
 }
 
 /** googleAppSettings is the app of the person at Google, without its secret. */
@@ -1779,6 +1784,11 @@ export interface Landing {
    * they change afterwards is not.
    */
   commit?: UncommittedFiles[];
+  /**
+   * Conflict is the one that the agent was told to resolve. What it has made of it is held
+   * against this before the work goes on.
+   */
+  conflict?: LandingConflict;
   /** Returned is how often the agent was told that the work does not land. */
   returned?: number;
   /**
@@ -1797,6 +1807,17 @@ export interface Landing {
    * waits then, and has no place in the line.
    */
   stop?: LandingStop;
+}
+
+/** LandingConflict is work that did not fit on what others have done. */
+export interface LandingConflict {
+  folder: string;
+  /** the last commit of the work, as it was */
+  work: string;
+  /** the commit that it was to be put on */
+  with: string;
+  /** Files are the ones that git has named. */
+  files?: string[];
 }
 
 /** LandingIn is how a landing stands in one folder. */
@@ -1820,7 +1841,7 @@ export interface LandingIn {
 }
 
 /** LandingProblem tells the reasons apart why work does not land. */
-export type LandingProblem = 'changed' | 'check' | 'closed' | 'commit' | 'conflict' | 'hooks' | 'host' | 'in_the_way' | 'look' | 'lost' | 'merged' | 'message' | 'other' | 'refused' | 'review';
+export type LandingProblem = 'changed' | 'check' | 'closed' | 'commit' | 'conflict' | 'hooks' | 'host' | 'in_the_way' | 'look' | 'lost' | 'merged' | 'message' | 'other' | 'refused' | 'resolved' | 'review';
 
 /** LandingStep is what is done with accepted work. */
 export type LandingStep = 'base' | 'check' | 'commit' | 'here' | 'publish' | 'rebase';
@@ -4104,6 +4125,26 @@ export interface SuggestedShipping extends Shipping {
   check: string;
 }
 
+/**
+ * Syncs is what a task brings together: the commits that only this computer has of a branch, and
+ * those that only its remote has. The work of the task is the first ones, which go on top of the
+ * others when it lands. It is a task because git cannot do that alone.
+ */
+export interface Syncs {
+  folder: string;
+  /** the one here */
+  branch: string;
+  /**
+   * Commit is the last commit of the branch here whose changes the work has. When the work
+   * lands, the branch goes from there to the work, and keeps what came after it.
+   */
+  commit: string;
+  /** Onto is the ref of the remote that the work is on, such as refs/remotes/origin/main. */
+  onto: string;
+  /** Push is set when the work goes to the remote. Otherwise only the branch here gets it. */
+  push?: boolean;
+}
+
 /** systemPromptResponse is a prompt that Wallfacer gives to its agents. */
 export interface SystemPrompt {
   name: string;
@@ -4233,6 +4274,8 @@ export interface Task {
   pulls?: Record<string, PullRef>;
   /** TakesBack is the task whose work this one undoes. */
   takes_back?: string;
+  /** Syncs is set for a task that brings a branch and that of its remote together. */
+  syncs?: Syncs;
   /**
    * FromHook is the moment whose hook has made the task. Its work can start no other task by
    * a hook, because the two would go on for ever.

@@ -106,6 +106,7 @@ type Runner struct {
 	making           keylock.Locks[uuid.UUID]         // for the hooks that make the copies of each task ready
 	uses             uses                             // of their files, outside of a run
 	line             line                             // the accepted work and its turn to land
+	syncs            syncs                            // the repositories that are being synced
 	changed          changedFiles                     // what the tasks have changed
 	working          workingAgents                    // the agents that work on a task right now
 	hooking          hooking                          // the hooks that run right now

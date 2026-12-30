@@ -683,3 +683,13 @@ func TestLine_AFolderWithoutHistory(t *testing.T) {
 		t.Errorf("a.txt = %q, new.txt = %q, want the work of both", a, n)
 	}
 }
+
+// key returns the key of the workspace.
+func (b *bench) key() string {
+	b.t.Helper()
+	all, err := b.cfg.WorkspaceManager.ListWorkspaces(nil)
+	if err != nil {
+		b.t.Fatal(err)
+	}
+	return all[0].DataKey
+}

@@ -1,6 +1,6 @@
 {
   "generated_from": "internal/apicontract/routes.go",
-  "route_count": 296,
+  "route_count": 295,
   "routes": [
     {
       "method": "GET",
@@ -1553,18 +1553,9 @@
     },
     {
       "method": "POST",
-      "pattern": "/api/o/{org}/w/{workspace}/git/push",
-      "name": "GitPush",
-      "description": "Push a workspace to its remote.",
-      "tags": [
-        "git"
-      ]
-    },
-    {
-      "method": "POST",
       "pattern": "/api/o/{org}/w/{workspace}/git/sync",
       "name": "GitSyncWorkspace",
-      "description": "Fetch and rebase a workspace onto its upstream branch.",
+      "description": "Bring the branch of a folder and its upstream together: fetch, rebase, push. An agent resolves conflicts; when a person has to look at the result, a task waits for them.",
       "tags": [
         "git"
       ]
@@ -1582,7 +1573,7 @@
       "method": "POST",
       "pattern": "/api/o/{org}/w/{workspace}/git/line-questions",
       "name": "SettleLineQuestion",
-      "description": "Have accepted work land in a repository again: put the commits that only this computer has on top of those of the remote, or ask the remote once more.",
+      "description": "Have accepted work land in a repository again: bring the branch and that of the remote together, or ask the remote once more.",
       "tags": [
         "git"
       ]

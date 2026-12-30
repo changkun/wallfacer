@@ -122,8 +122,8 @@ func TestARepositoryWhoseLineStandsStill(t *testing.T) {
 		code int
 		text string
 	}{
-		{nil, http.StatusOK, `"ok"`},
-		{&gitbranch.Conflict{Files: []string{"a.txt"}}, http.StatusConflict, `"files":["a.txt"]`},
+		{nil, http.StatusOK, `{"got":0}`},
+		{&runner.SyncError{Step: runner.SyncFetch, Err: errDiskFull}, http.StatusInternalServerError, `"git_fetch_failed"`},
 		{&gitbranch.InTheWay{Files: []string{"b.txt"}}, http.StatusConflict, `"git_changes_in_the_way"`},
 		{&gitbranch.InTheWay{Busy: true}, http.StatusConflict, `"git_operation_in_progress"`},
 		{errDiskFull, http.StatusInternalServerError, "disk full"},

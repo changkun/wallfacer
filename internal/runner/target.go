@@ -188,9 +188,11 @@ func (t taskRecord) onto(ctx context.Context, task *store.Task, repo, base strin
 }
 
 // Behind counts the commits that the target of a task has in repo and its work
-// has not, as of the last fetch. A target that does not exist has none, and a part goes on none.
+// has not, as of the last fetch. A target that does not exist has none, and a part goes on none. A
+// task that syncs the target has its commits in another form, and takes what came to it since when
+// it lands.
 func Behind(ctx context.Context, task *store.Task, repo string, land shipchoice.Land) (int, error) {
-	if task.IsPart() {
+	if task.IsPart() || task.Syncs != nil {
 		return 0, nil
 	}
 	branch, err := Target(ctx, task, repo)

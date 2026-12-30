@@ -22,6 +22,10 @@ func (l *landing) inTheWay(p *share, err error) error {
 	if errors.Is(err, gitbranch.ErrMoved) {
 		return errMoved
 	}
+	if conflict, ok := errors.AsType[*gitbranch.Conflict](err); ok { // of a branch that is synced
+		return forPerson(store.ProblemConflict, nil, "%s in %s has newer commits that conflict with this work in %s. Cancel this task, then sync %s again.",
+			p.target, p.name(), few(conflict.Files), p.target)
+	}
 	blocked, ok := errors.AsType[*gitbranch.InTheWay](err)
 	if !ok {
 		return err
@@ -80,14 +84,17 @@ func allBlocked(blocked []error) error {
 	return &toPerson{all}
 }
 
-// mergeAgain is what a person does when the reason is gone, by the name of the button.
-func (l *landing) mergeAgain() string {
+// mergeAgain is what a person does when the reason is gone.
+func (l *landing) mergeAgain() string { return l.merge() + " again" }
+
+// merge is what a person does with work that is as they want it, by the name of the button.
+func (l *landing) merge() string {
 	for folder := range l.task.WorktreePaths {
 		if !l.r.wayOf(l.ctx, l.home, l.task, folder).ByPull() {
-			return "select Merge again"
+			return "select Merge"
 		}
 	}
-	return "select Create pull request again"
+	return "select Create pull request"
 }
 
 // commitForPerson commits the changes of the person that kept the work from its target the

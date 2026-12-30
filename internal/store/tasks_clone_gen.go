@@ -74,6 +74,10 @@ func deepCloneTask(t *Task) Task {
 		takesBack := *t.TakesBack
 		cp.TakesBack = &takesBack
 	}
+	if t.Syncs != nil {
+		syncs := *t.Syncs
+		cp.Syncs = &syncs
+	}
 	if t.ModelOverride != nil {
 		modelOverride := *t.ModelOverride
 		cp.ModelOverride = &modelOverride

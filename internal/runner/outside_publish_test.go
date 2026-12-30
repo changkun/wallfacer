@@ -4,6 +4,7 @@
 package runner_test
 
 import (
+	"context"
 	"os"
 	"path/filepath"
 	"strings"
@@ -158,7 +159,7 @@ func TestPublish_BothSidesHaveCommits(t *testing.T) {
 	t.Parallel()
 	for name, answer := range map[string]func(t *testing.T, b *bench, repo string){
 		"in the console": func(t *testing.T, b *bench, repo string) {
-			if err := b.Settle(t.Context(), repo); err != nil {
+			if _, err := b.Settle(t.Context(), runner.BranchSync{Folder: repo}); err != nil {
 				t.Fatal(err)
 			}
 		},
@@ -207,8 +208,8 @@ func TestPublish_BothSidesHaveCommits(t *testing.T) {
 	}
 }
 
-// TestPublish_TheirCommitsDoNotFit checks a person who wants their commits on top
-// of the remote where git cannot do it alone: nothing is changed.
+// TestPublish_TheirCommitsDoNotFit checks a person who wants their commits on top of the remote
+// where git cannot do it alone: a task gets them, and nothing is changed until it lands.
 func TestPublish_TheirCommitsDoNotFit(t *testing.T) {
 	t.Parallel()
 	repo := runner.NewRepo(t)
@@ -221,8 +222,13 @@ func TestPublish_TheirCommitsDoNotFit(t *testing.T) {
 	b.accept(b.addWork("work.txt", "edit"))
 	runner.WaitUntil(t, "the line stands still", func() bool { return b.Question(t.Context(), repo) != nil })
 	before := testrepo.Tip(t, repo, "main")
-	if err := b.Settle(t.Context(), repo); err == nil || !strings.Contains(err.Error(), "README.md") {
-		t.Errorf("err = %v, want the file", err)
+	var got runner.SyncWork
+	done, err := b.Settle(t.Context(), runner.BranchSync{Folder: repo, Begin: func(_ context.Context, conflict runner.SyncWork) error {
+		got = conflict
+		return nil
+	}})
+	if err != nil || done.Task != got.ID || got.Syncs.Commit != before || got.Syncs.Remote() != "origin/main" || got.Syncs.Branch != "main" {
+		t.Errorf("settled %+v, %v with the task %+v", done, err, got)
 	}
 	if testrepo.Tip(t, repo, "main") != before || git(t, repo, "status", "--porcelain") != "" || b.Question(t.Context(), repo) == nil {
 		t.Error("the branch is not as it was, or nobody asks any more")
@@ -244,7 +250,7 @@ func TestPublish_TheRemoteDoesNotAnswer(t *testing.T) {
 		t.Errorf("the question is %+v and the task %s, want what git said and its place kept", q, b.task(task).Status)
 	}
 	move(t, origin+".away", origin)
-	if err := b.Settle(t.Context(), repo); err != nil {
+	if _, err := b.Settle(t.Context(), runner.BranchSync{Folder: repo}); err != nil {
 		t.Fatal(err)
 	}
 	b.settle()

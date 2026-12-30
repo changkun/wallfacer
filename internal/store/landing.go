@@ -42,6 +42,9 @@ type Landing struct {
 	// person has asked to have committed. It is empty as soon as that is done, so that what
 	// they change afterwards is not.
 	Commit []UncommittedFiles `json:"commit,omitempty"`
+	// Conflict is the one that the agent was told to resolve. What it has made of it is held
+	// against this before the work goes on.
+	Conflict *LandingConflict `json:"conflict,omitzero"`
 	// Returned is how often the agent was told that the work does not land.
 	Returned int `json:"returned,omitzero"`
 	// OnHost is set when the work is in pull requests, and the host has the last
@@ -72,6 +75,24 @@ type LandingIn struct {
 	Tip  string `json:"tip,omitempty"`
 	// Done is set when the folder has the work, while others still wait for it.
 	Done bool `json:"done,omitzero"`
+}
+
+// LandingConflict is work that did not fit on what others have done.
+//
+//ts:export
+type LandingConflict struct {
+	Folder string `json:"folder"`
+	Work   string `json:"work"` // the last commit of the work, as it was
+	With   string `json:"with"` // the commit that it was to be put on
+	// Files are the ones that git has named.
+	Files []string `json:"files,omitempty"`
+}
+
+func (c *LandingConflict) clone() *LandingConflict {
+	if c == nil {
+		return nil
+	}
+	return &LandingConflict{Folder: c.Folder, Work: c.Work, With: c.With, Files: slices.Clone(c.Files)}
 }
 
 // LandingStep is what is done with accepted work.
@@ -127,6 +148,7 @@ const (
 	ProblemMessage  LandingProblem = "message"    // no commit message could be written; a person can
 	ProblemCommit   LandingProblem = "commit"     // git does not take the commit
 	ProblemConflict LandingProblem = "conflict"   // the agent could not resolve it
+	ProblemResolved LandingProblem = "resolved"   // the agent did, and a person has to look at how
 	ProblemCheck    LandingProblem = "check"      // the agent could not make it pass
 	ProblemInTheWay LandingProblem = "in_the_way" // changes in the folder of the person
 	ProblemRefused  LandingProblem = "refused"    // the remote has a rule against it
@@ -148,6 +170,7 @@ func (l *Landing) clone() *Landing {
 	c := *l
 	c.In, c.LookedAt, c.InPull = maps.Clone(l.In), slices.Clone(l.LookedAt), slices.Clone(l.InPull)
 	c.Commit = cloneUncommitted(l.Commit)
+	c.Conflict = l.Conflict.clone()
 	if l.Stop != nil {
 		stop := *l.Stop
 		stop.Uncommitted = cloneUncommitted(stop.Uncommitted)
@@ -308,15 +331,15 @@ func (s *Store) stopLanding(ctx context.Context, id uuid.UUID, why LandingStop, 
 	})
 }
 
-// ReturnToAgent hands a task that lands to its agent, who is told m. With
-// comesBack the task has its old place in the line when the agent is finished,
-// unless a person has said something in the meantime. Without it a person has to
-// accept the work again.
-func (s *Store) ReturnToAgent(ctx context.Context, id uuid.UUID, m Message, comesBack bool) error {
+// ReturnToAgent hands a task that lands to its agent, who is told m, which is about a conflict or
+// about something else. With comesBack the task has its old place in the line when the agent is
+// finished, unless a person has said something in the meantime. Without it a person has to accept
+// the work again.
+func (s *Store) ReturnToAgent(ctx context.Context, id uuid.UUID, m Message, about *LandingConflict, comesBack bool) error {
 	return s.leaveLine(ctx, id, TriggerFeedback, func(t *Task) error {
 		m.ID, m.Sent, m.Turn = uuid.New(), time.Now(), 0
 		t.put(m)
-		t.Landing.Step, t.Landing.In = "", nil
+		t.Landing.Step, t.Landing.In, t.Landing.Conflict = "", nil, about
 		t.Landing.Returned++
 		if !comesBack {
 			t.Landing = nil

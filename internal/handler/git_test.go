@@ -327,52 +327,6 @@ func TestTaskDiffNonGitWorkspaceLiveSnapshot(t *testing.T) {
 	}
 }
 
-// TestGitPush_Success verifies that push succeeds when a bare remote is configured.
-func TestGitPush_Success(t *testing.T) {
-	t.Parallel()
-	repo := setupRepo(t)
-	// Create a bare repo to serve as the local remote.
-	remoteDir := t.TempDir()
-	gitRun(t, remoteDir, "init", "--bare", "-b", "main")
-	gitRun(t, repo, "remote", "add", "origin", remoteDir)
-	// Configure tracking so `git push` knows where to push without --set-upstream.
-	gitRun(t, repo, "config", "branch.main.remote", "origin")
-	gitRun(t, repo, "config", "branch.main.merge", "refs/heads/main")
-
-	h, _ := newTestHandlerWithWorkspacesFromRepo(t, repo)
-	body := jsonObj("workspace", repo)
-	req := httptest.NewRequest(http.MethodPost, "/api/git/push", strings.NewReader(body))
-	w := httptest.NewRecorder()
-	h.GitPush(w, req)
-
-	if w.Code != http.StatusOK {
-		t.Errorf("expected 200 for successful push, got %d: %s", w.Code, w.Body.String())
-	}
-	var resp map[string]any
-	if err := json.UnmarshalRead(w.Body, &resp, jsonopt.Read); err != nil {
-		t.Fatalf("decode response: %v", err)
-	}
-	if _, ok := resp["output"]; !ok {
-		t.Error("expected 'output' field in push response")
-	}
-}
-
-// TestGitPush_FailsWithoutRemote verifies that push returns 500 when no remote is configured.
-func TestGitPush_FailsWithoutRemote(t *testing.T) {
-	t.Parallel()
-	repo := setupRepo(t)
-	h, _ := newTestHandlerWithWorkspacesFromRepo(t, repo)
-	body := jsonObj("workspace", repo)
-	req := httptest.NewRequest(http.MethodPost, "/api/git/push", strings.NewReader(body))
-	w := httptest.NewRecorder()
-	h.GitPush(w, req)
-
-	// git push with no remote configured exits non-zero → 500.
-	if w.Code != http.StatusInternalServerError {
-		t.Errorf("expected 500 for push without remote, got %d: %s", w.Code, w.Body.String())
-	}
-}
-
 // TestGitBranches_IncludesMainBranch verifies that the main branch appears in
 // the branch list and is identified as current.
 func TestGitBranches_IncludesMainBranch(t *testing.T) {
@@ -498,24 +452,6 @@ func TestGitCreateBranch_Success(t *testing.T) {
 	current := gitRun(t, repo, "branch", "--show-current")
 	if current != "new-feature" {
 		t.Errorf("expected to be on 'new-feature', got %q", current)
-	}
-}
-
-// TestGitSyncWorkspace_FailsWithNoUpstream verifies sync returns 500 when the
-// workspace has no configured remote.
-func TestGitSyncWorkspace_FailsWithNoUpstream(t *testing.T) {
-	t.Parallel()
-	repo := setupRepo(t)
-	h, _ := newTestHandlerWithWorkspacesFromRepo(t, repo)
-
-	body := jsonObj("workspace", repo)
-	req := httptest.NewRequest(http.MethodPost, "/api/git/sync", strings.NewReader(body))
-	w := httptest.NewRecorder()
-	h.GitSyncWorkspace(w, req)
-
-	// git fetch with no remote configured exits non-zero → 500.
-	if w.Code != http.StatusInternalServerError {
-		t.Errorf("expected 500 when no upstream configured, got %d: %s", w.Code, w.Body.String())
 	}
 }
 
@@ -905,72 +841,39 @@ func TestTaskDiffIsolationConcurrent(t *testing.T) {
 	}
 }
 
-// TestCollectWorkspaceStatuses_PreservesInputOrder pins the index/value pairing
-// of the concurrent collector: every result must sit at the slot of the
-// workspace it describes. The goroutines run out of order and write into a
-// shared slice, so a mis-captured loop variable would land every status in one
-// slot (or in the wrong one) without failing to compile.
-func TestCollectWorkspaceStatuses_PreservesInputOrder(t *testing.T) {
+// TestGitSync_BothWays has one press get the commits of the remote and send those of the branch.
+func TestGitSync_BothWays(t *testing.T) {
 	t.Parallel()
-	const n = 8 // exceeds the collector's concurrency cap of 4
-	dirs := make([]string, n)
-	for i := range dirs {
-		dirs[i] = t.TempDir()
+	repo := setupRepoWithOrigin(t, "theirs.txt")
+	origin := gitOutput(t, repo, "remote", "get-url", "origin")
+	testrepo.Commit(t, repo, "mine")
+	h, _ := newTestHandlerWithWorkspacesFromRepo(t, repo)
+	wantResponse(t, callRoute(t, h.GitSyncWorkspace, http.MethodPost, "/", jsonObj("workspace", repo)), http.StatusOK, `{"got":1}`)
+	if got := gitOutput(t, origin, "log", "--format=%s", "-2", "main"); got != "mine\nadd helper" {
+		t.Errorf("the remote has %q, want the local commit on top of its own", got)
 	}
-	results := collectWorkspaceStatuses(t.Context(), dirs)
-	if len(results) != n {
-		t.Fatalf("len(results) = %d, want %d", len(results), n)
-	}
-	for i, got := range results {
-		if got.Path != dirs[i] {
-			t.Errorf("results[%d].Path = %q, want %q", i, got.Path, dirs[i])
-		}
+	if testrepo.Tip(t, repo, "main") != testrepo.Tip(t, origin, "main") {
+		t.Error("the branch here is another one")
 	}
 }
 
-// BenchmarkCollectWorkspaceStatuses measures parallel git status collection
-// across 5 bare git repos to quantify the parallel speedup.
-func BenchmarkCollectWorkspaceStatuses(b *testing.B) {
-	const n = 5
-	dirs := make([]string, n)
-	for i := range dirs {
-		dir := b.TempDir()
-		cmd := exec.Command("git", "init", dir)
-		if out, err := cmd.CombinedOutput(); err != nil {
-			b.Fatalf("git init: %v\n%s", err, out)
-		}
-		dirs[i] = dir
-	}
-
-	b.ResetTimer()
-	for range b.N {
-		collectWorkspaceStatuses(b.Context(), dirs)
-	}
-}
-
-// minimalWriter implements http.ResponseWriter but NOT http.Flusher,
-// used to test SSE endpoints that require a flusher.
-type minimalWriter struct {
-	code    int
-	headers http.Header
-	body    strings.Builder
-}
-
-func (m *minimalWriter) Header() http.Header         { return m.headers }
-func (m *minimalWriter) Write(b []byte) (int, error) { return m.body.Write(b) }
-func (m *minimalWriter) WriteHeader(code int)        { m.code = code }
-
-// TestGitStatusStream_NoFlusher verifies that GitStatusStream returns 500 when
-// the ResponseWriter does not implement http.Flusher.
-func TestGitStatusStream_NoFlusher(t *testing.T) {
+// TestGitRebaseOnMain_AFileInTheWay names the file of the person that git would write over.
+func TestGitRebaseOnMain_AFileInTheWay(t *testing.T) {
 	t.Parallel()
-	h := newTestHandler(t)
-	w := &minimalWriter{headers: make(http.Header)}
-	req := httptest.NewRequest(http.MethodGet, "/api/git/stream", nil)
-	h.GitStatusStream(w, req)
-	if w.code != http.StatusInternalServerError {
-		t.Errorf("expected 500 for non-flusher writer, got %d", w.code)
+	repo := setupRepoWithOrigin(t, "conflict.go") // a name that must not be taken for what git says
+	mine := filepath.Join(repo, "conflict.go")
+	if err := os.WriteFile(mine, []byte("mine\n"), 0o600); err != nil {
+		t.Fatal(err)
 	}
+	h, _ := newTestHandlerWithWorkspacesFromRepo(t, repo)
+	press := func() *httptest.ResponseRecorder {
+		return callRoute(t, h.GitRebaseOnMain, http.MethodPost, "/", jsonObj("workspace", repo))
+	}
+	wantResponse(t, press(), http.StatusConflict, `"files":["conflict.go"]`)
+	if err := os.Remove(mine); err != nil {
+		t.Fatal(err)
+	}
+	wantResponse(t, press(), http.StatusOK, `{"got":1}`)
 }
 
 // setupRepoWithOrigin creates a bare origin plus a clone tracking "main", and
@@ -1015,84 +918,28 @@ func setupRepoWithOrigin(t *testing.T, pathOnMain string) string {
 	return repo
 }
 
-// TestGitRebaseOnMain_DirtyWorktreeFailureIsNotConflict verifies that a rebase
-// blocked by an untracked file whose path merely contains the word "conflict"
-// is reported as a server error, not as a merge conflict. Git's failure text
-// here is "would be overwritten by checkout ... Aborting" with no unmerged
-// entries in the index, so 409 would misdirect the client to conflict
-// resolution for a state that has no conflict to resolve.
-func TestGitRebaseOnMain_DirtyWorktreeFailureIsNotConflict(t *testing.T) {
-	t.Parallel()
-	const helperPath = "internal/gitutil/conflict.go"
-	repo := setupRepoWithOrigin(t, helperPath)
-	h, _ := newTestHandlerWithWorkspacesFromRepo(t, repo)
-
-	// An untracked file at the same path git must materialize during rebase.
-	local := filepath.Join(repo, helperPath)
-	if err := os.MkdirAll(filepath.Dir(local), 0755); err != nil {
-		t.Fatal(err)
-	}
-	if err := os.WriteFile(local, []byte("local\n"), 0644); err != nil {
-		t.Fatal(err)
-	}
-
-	body := jsonObj("workspace", repo)
-	req := httptest.NewRequest(http.MethodPost, "/api/git/rebase-on-main", strings.NewReader(body))
-	w := httptest.NewRecorder()
-	h.GitRebaseOnMain(w, req)
-
-	if w.Code != http.StatusInternalServerError {
-		t.Fatalf("expected 500 for non-conflict rebase failure, got %d: %s", w.Code, w.Body.String())
-	}
+// minimalWriter implements http.ResponseWriter but NOT http.Flusher,
+// used to test SSE endpoints that require a flusher.
+type minimalWriter struct {
+	code    int
+	headers http.Header
+	body    strings.Builder
 }
 
-// TestGitSyncWorkspace_DirtyWorktreeFailureIsNotConflict is the sync-endpoint
-// peer of TestGitRebaseOnMain_DirtyWorktreeFailureIsNotConflict.
-func TestGitSyncWorkspace_DirtyWorktreeFailureIsNotConflict(t *testing.T) {
+func (m *minimalWriter) Header() http.Header         { return m.headers }
+func (m *minimalWriter) Write(b []byte) (int, error) { return m.body.Write(b) }
+func (m *minimalWriter) WriteHeader(code int)        { m.code = code }
+
+// TestGitStatusStream_NoFlusher verifies that GitStatusStream returns 500 when
+// the ResponseWriter does not implement http.Flusher.
+func TestGitStatusStream_NoFlusher(t *testing.T) {
 	t.Parallel()
-	const helperPath = "internal/gitutil/conflict.go"
-	repo := setupRepoWithOrigin(t, helperPath)
-	h, _ := newTestHandlerWithWorkspacesFromRepo(t, repo)
-
-	local := filepath.Join(repo, helperPath)
-	if err := os.MkdirAll(filepath.Dir(local), 0755); err != nil {
-		t.Fatal(err)
-	}
-	if err := os.WriteFile(local, []byte("local\n"), 0644); err != nil {
-		t.Fatal(err)
-	}
-
-	body := jsonObj("workspace", repo)
-	req := httptest.NewRequest(http.MethodPost, "/api/git/sync", strings.NewReader(body))
-	w := httptest.NewRecorder()
-	h.GitSyncWorkspace(w, req)
-
-	if w.Code != http.StatusInternalServerError {
-		t.Fatalf("expected 500 for non-conflict sync failure, got %d: %s", w.Code, w.Body.String())
-	}
-}
-
-// TestGitRebaseOnMain_RealConflictReturns409 guards the opposite direction: an
-// actual content conflict must still be surfaced as 409.
-func TestGitRebaseOnMain_RealConflictReturns409(t *testing.T) {
-	t.Parallel()
-	repo := setupRepoWithOrigin(t, "shared.txt")
-	h, _ := newTestHandlerWithWorkspacesFromRepo(t, repo)
-
-	// Commit a divergent version of the same file locally.
-	if err := os.WriteFile(filepath.Join(repo, "shared.txt"), []byte("local\n"), 0644); err != nil {
-		t.Fatal(err)
-	}
-	gitRun(t, repo, "add", "shared.txt")
-	gitRun(t, repo, "commit", "-m", "local version")
-
-	body := jsonObj("workspace", repo)
-	req := httptest.NewRequest(http.MethodPost, "/api/git/rebase-on-main", strings.NewReader(body))
-	w := httptest.NewRecorder()
-	h.GitRebaseOnMain(w, req)
-
-	if w.Code != http.StatusConflict {
-		t.Fatalf("expected 409 for a real rebase conflict, got %d: %s", w.Code, w.Body.String())
+	h := newTestHandler(t)
+	w := &minimalWriter{headers: make(http.Header)}
+	req := httptest.NewRequest(http.MethodGet, "/api/git/stream", nil)
+	h.GitStatusStream(w, req)
+	if w.code != http.StatusInternalServerError {
+		t.Errorf("expected 500 for non-flusher writer, got %d", w.code)
 	}
 }
 

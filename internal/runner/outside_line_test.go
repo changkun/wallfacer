@@ -68,7 +68,7 @@ func TestLine_WhatOthersMayHaveIsNotTakenOut(t *testing.T) {
 	b.settle()
 	wantDone(t, b.task(task))
 	wantBoth(t, origin, repo, "change work.txt")
-	if err := b.Settle(t.Context(), repo); err != nil {
+	if _, err := b.Settle(t.Context(), runner.BranchSync{Folder: repo}); err != nil {
 		t.Errorf("a repository in which nothing is open cannot be settled: %v", err)
 	}
 }
@@ -267,7 +267,7 @@ func TestPublish_TheRemoteEndsThePush(t *testing.T) {
 		t.Errorf("the question is %+v, and the task is %s", q, b.task(task).Status)
 	}
 	git(t, repo, "config", "--unset", "remote.origin.receivepack")
-	if err := b.Settle(t.Context(), repo); err != nil {
+	if _, err := b.Settle(t.Context(), runner.BranchSync{Folder: repo}); err != nil {
 		t.Fatal(err)
 	}
 	b.settle()

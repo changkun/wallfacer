@@ -387,7 +387,6 @@ func coreEndpoints(h *handler.Handler, all http.Handler, docs *handler.Docs) map
 		// Git workspace operations.
 		"GitStatus":          {board: (*handler.Board).GitStatus},
 		"GitStatusStream":    {board: (*handler.Board).GitStatusStream},
-		"GitPush":            {board: (*handler.Board).GitPush},
 		"GitSyncWorkspace":   {board: (*handler.Board).GitSyncWorkspace},
 		"GetLineQuestions":   {board: (*handler.Board).GetLineQuestions},
 		"SettleLineQuestion": {board: (*handler.Board).SettleLineQuestion},

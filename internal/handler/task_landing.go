@@ -14,7 +14,6 @@ import (
 
 	"latere.ai/x/wallfacer/internal/hooks"
 	"latere.ai/x/wallfacer/internal/look"
-	"latere.ai/x/wallfacer/internal/pkg/gitbranch"
 	"latere.ai/x/wallfacer/internal/reply"
 	"latere.ai/x/wallfacer/internal/rules"
 	"latere.ai/x/wallfacer/internal/store"
@@ -165,34 +164,4 @@ func (b *Board) GetLineQuestions(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 	reply.JSON(w, http.StatusOK, answer)
-}
-
-// SettleLineQuestion has work land in a repository again: the commits that only
-// this computer has go on top of those of the remote, or the remote is asked once
-// more.
-func (b *Board) SettleLineQuestion(w http.ResponseWriter, r *http.Request) {
-	req, ok := decodeBody[struct {
-		Folder string `json:"folder"`
-	}](w, r)
-	if !ok || !b.requireGitFolder(w, r, req.Folder) {
-		return
-	}
-	err := b.runner.Settle(r.Context(), req.Folder)
-	if conflict, ok := errors.AsType[*gitbranch.Conflict](err); ok {
-		failWith(w, r, failGitConflict, nil, map[string]any{"files": conflict.Files})
-		return
-	}
-	if blocked, ok := errors.AsType[*gitbranch.InTheWay](err); ok {
-		f := failGitInTheWay
-		if blocked.Busy {
-			f = failGitUnfinished
-		}
-		failWith(w, r, f, nil, map[string]any{"files": blocked.Files})
-		return
-	}
-	if err != nil {
-		fail(w, r, failGitRebase, err)
-		return
-	}
-	reply.JSON(w, http.StatusOK, statusAnswer{Status: "ok"})
 }

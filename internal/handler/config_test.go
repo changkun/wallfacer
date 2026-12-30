@@ -225,7 +225,6 @@ func TestGitRoutes_RefusedRequests(t *testing.T) {
 	t.Parallel()
 	h, _ := newTestHandlerWithWorkspaces(t)
 	for name, route := range map[string]http.HandlerFunc{
-		"push":           h.GitPush,
 		"checkout":       h.GitCheckout,
 		"create-branch":  h.GitCreateBranch,
 		"sync":           h.GitSyncWorkspace,

@@ -527,6 +527,20 @@ func TestTryAutoSubmit_LeavesTaskAlone(t *testing.T) {
 			_ = h.store.ForceUpdateTaskStatus(t.Context(), task.ID, store.TaskStatusInProgress)
 			_, _ = h.store.HoldForHooks(t.Context(), task.ID, store.HeldHooks{Moment: hooks.Done, Folder: "/repo"})
 		},
+		"it syncs a branch": func(t *testing.T, h *Board, task *store.Task) {
+			// Its agent was sure of all, but a person had to look, and has not said that it is right.
+			made, err := h.store.CreateTaskWithOptions(t.Context(), store.TaskCreateOptions{
+				Prompt: "sync", Syncs: &store.Syncs{Commit: "abc", Onto: "refs/remotes/origin/main"}, Work: store.Work{Branch: task.BranchName, Worktrees: task.WorktreePaths},
+			})
+			if err != nil {
+				t.Fatal(err)
+			}
+			_ = h.store.UpdateTaskResult(t.Context(), made.ID, "done", "sess", "end_turn", 1)
+			_ = h.store.ForceUpdateTaskStatus(t.Context(), made.ID, store.TaskStatusWaiting)
+			showChecked(t, h, made.ID)
+			_ = h.store.ForceUpdateTaskStatus(t.Context(), task.ID, store.TaskStatusBacklog)
+			*task = *made
+		},
 		"worktree is gone": func(t *testing.T, _ *Board, task *store.Task) { removeWorktrees(t, task) },
 	} {
 		t.Run(name, func(t *testing.T) {

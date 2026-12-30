@@ -136,6 +136,10 @@ func (r *Runner) whereItBegins(t taskRecord, isNew bool) (folders []string, begi
 	case !isNew:
 		return nil, nil, nil
 	}
+	if task.Syncs != nil {
+		s := task.Syncs
+		return []string{s.Folder}, map[string]beginning{s.Folder: {target: s.Branch, commit: s.Commit}}, nil
+	}
 	begins, err = r.whereItLanded(t, task)
 	return r.homeOf(t.id).folders, begins, err
 }

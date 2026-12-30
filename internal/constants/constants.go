@@ -74,6 +74,10 @@ const AutoSubmitInterval = 30 * time.Second
 // others wait for it. A hook has a limit of its own.
 const LandingStepTimeout = 10 * time.Minute
 
+// SyncWaitsForLanding is how long a person who syncs a branch waits for work that lands on it
+// before they hear of that.
+const SyncWaitsForLanding = 10 * time.Second
+
 // HookOutputLimit is how much an agent is told of what a failed hook printed,
 // in bytes from its end.
 const HookOutputLimit = 8 << 10

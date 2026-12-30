@@ -16,11 +16,9 @@ import (
 	"sync"
 	"time"
 
-	"golang.org/x/sync/errgroup"
-
 	"github.com/google/uuid"
+	"golang.org/x/sync/errgroup"
 	"latere.ai/x/pkg/cmdexec"
-	"latere.ai/x/pkg/gitutil"
 
 	"latere.ai/x/wallfacer/internal/constants"
 	"latere.ai/x/wallfacer/internal/logger"
@@ -33,8 +31,6 @@ import (
 	"latere.ai/x/wallfacer/internal/pkg/gitrun"
 	"latere.ai/x/wallfacer/internal/pkg/jsonopt"
 	"latere.ai/x/wallfacer/internal/reply"
-	"latere.ai/x/wallfacer/internal/rules"
-	"latere.ai/x/wallfacer/internal/shipping/shipchoice"
 	"latere.ai/x/wallfacer/internal/store"
 	"latere.ai/x/wallfacer/internal/workcopy"
 )
@@ -50,14 +46,6 @@ var (
 		"A rebase, merge, cherry-pick or revert is in progress in this folder. Finish or abort it first.")
 	failGitLanding = newFailure(http.StatusConflict, "git_work_lands",
 		"A task is being merged in this repository. Try again in a moment.")
-	failGitConflict = newFailure(http.StatusConflict, "git_rebase_conflict",
-		"The local commits conflict with the remote ones. Nothing was changed. Rebase by hand to resolve the conflict.")
-	failGitRebase = newFailure(http.StatusInternalServerError, "git_rebase_failed",
-		"The rebase failed. Nothing was changed.")
-	failGitFetch = newFailure(http.StatusInternalServerError, "git_fetch_failed",
-		"The fetch failed. Check your connection and your access to the remote repository.")
-	failGitPush = newFailure(http.StatusInternalServerError, "git_push_failed",
-		"The push failed.")
 	failGitListBranches = newFailure(http.StatusInternalServerError, "git_branches_failed",
 		"The branches could not be listed.")
 	failGitCheckout = newFailure(http.StatusConflict, "git_checkout_failed",
@@ -65,13 +53,6 @@ var (
 	failGitCreateBranch = newFailure(http.StatusConflict, "git_create_branch_failed",
 		"The branch was not created.")
 )
-
-// gitReport is what git printed about an operation that went through.
-//
-//ts:export GitOutput
-type gitReport struct {
-	Output string `json:"output"`
-}
 
 // gitBranch is the branch a workspace folder is on after a switch.
 //
@@ -102,17 +83,21 @@ type folderGit struct {
 	BehindCount     int    `json:"behind_count"`
 	MainBranch      string `json:"main_branch,omitempty"` // the default branch of the remote
 	BehindMainCount int    `json:"behind_main_count"`
+	// Syncing is set while git brings the branch and that of the remote together.
+	Syncing bool `json:"syncing,omitzero"`
 }
 
-// collectWorkspaceStatuses fetches git status for all workspaces concurrently,
+// collectStatuses fetches git status for all workspaces concurrently,
 // capping parallelism at 4 to avoid overwhelming the system with git subprocesses.
-func collectWorkspaceStatuses(ctx context.Context, workspaces []string) []folderGit {
+func (b *Board) collectStatuses(ctx context.Context) []folderGit {
+	workspaces := b.Folders()
 	results := make([]folderGit, len(workspaces))
 	var g errgroup.Group
 	g.SetLimit(4) // at most 4 git processes, and at most 4 goroutines
 	for i, ws := range workspaces {
 		g.Go(func() error {
 			results[i] = gitOf(ctx, ws)
+			results[i].Syncing = b.runner.Syncing(ctx, ws)
 			return nil
 		})
 	}
@@ -146,7 +131,7 @@ func gitOf(ctx context.Context, folder string) folderGit {
 
 // GitStatus returns git status for every workspace visible to the caller.
 func (b *Board) GitStatus(w http.ResponseWriter, r *http.Request) {
-	reply.JSON(w, http.StatusOK, collectWorkspaceStatuses(r.Context(), b.Folders()))
+	reply.JSON(w, http.StatusOK, b.collectStatuses(r.Context()))
 }
 
 // gitPollInterval is how often GitStatusStream asks git.
@@ -162,7 +147,7 @@ func (b *Board) GitStatusStream(w http.ResponseWriter, r *http.Request) {
 	}
 	var sent []byte
 	sendChanged := func(ctx context.Context) error {
-		now, err := json.Marshal(collectWorkspaceStatuses(ctx, b.Folders()), jsonopt.Answer)
+		now, err := json.Marshal(b.collectStatuses(ctx), jsonopt.Answer)
 		if err != nil || bytes.Equal(now, sent) {
 			return err
 		}
@@ -263,100 +248,6 @@ func outlive(ctx context.Context) (context.Context, context.CancelFunc) {
 func gitAnswer(ctx context.Context, folder string, args ...string) (string, error) {
 	out, said, err := gitrun.Run(ctx, folder, args...)
 	return strings.TrimSpace(out + "\n" + said), err
-}
-
-// GitPush runs `git push` for the requested workspace.
-func (b *Board) GitPush(w http.ResponseWriter, r *http.Request) {
-	req, ok := decodeBody[struct {
-		Workspace string `json:"workspace"`
-	}](w, r)
-	if !ok || !b.requireGitFolder(w, r, req.Workspace) {
-		return
-	}
-
-	if b.landsFromHere(r.Context(), req.Workspace, shipchoice.LandPush) != shipchoice.LandPush {
-		b.against(failRuleLand, rules.RuleLand, false, req.Workspace).answer(w, r)
-		return
-	}
-	logger.Git.Info("push", "workspace", req.Workspace)
-	ctx, cancel := outlive(r.Context())
-	defer cancel()
-	out, err := gitAnswer(ctx, req.Workspace, "push")
-	if err != nil {
-		failGit(w, r, failGitPush, err, out)
-		return
-	}
-	reply.JSON(w, http.StatusOK, gitReport{out})
-}
-
-// GitSyncWorkspace fetches from remote and rebases the current branch onto its upstream.
-func (b *Board) GitSyncWorkspace(w http.ResponseWriter, r *http.Request) {
-	req, ok := decodeBody[struct {
-		Workspace string `json:"workspace"`
-	}](w, r)
-	if !ok || !b.requireGitFolder(w, r, req.Workspace) {
-		return
-	}
-	b.rebaseFolder(w, r, req.Workspace, "@{u}")
-}
-
-// GitRebaseOnMain fetches the remote default branch and rebases the current branch onto it.
-func (b *Board) GitRebaseOnMain(w http.ResponseWriter, r *http.Request) {
-	req, ok := decodeBody[struct {
-		Workspace string `json:"workspace"`
-	}](w, r)
-	if !ok || !b.requireGitFolder(w, r, req.Workspace) {
-		return
-	}
-	mainBranch := gitbranch.OfRemote(r.Context(), req.Workspace)
-	b.rebaseFolder(w, r, req.Workspace, "origin/"+mainBranch, "origin", mainBranch)
-}
-
-// rebaseFolder fetches what fetchArgs name, rebases the folder's branch onto
-// upstream, and answers the request. A rebase that fails is undone.
-func (b *Board) rebaseFolder(w http.ResponseWriter, r *http.Request, folder, upstream string, fetchArgs ...string) {
-	b.changeFolder(w, r, folder, func(ctx context.Context) {
-		logger.Git.Info("rebase workspace", "workspace", folder, "upstream", upstream)
-		if out, err := gitAnswer(ctx, folder, append([]string{"fetch"}, fetchArgs...)...); err != nil {
-			failGit(w, r, failGitFetch, err, out)
-			return
-		}
-		out, err := gitAnswer(ctx, folder, "rebase", upstream)
-		if err != nil {
-			f := failGitRebase
-			if rebaseLeftConflicts(folder, out) {
-				f = failGitConflict
-			}
-			undoRebase(ctx, folder)
-			failGit(w, r, f, err, out)
-			return
-		}
-		reply.JSON(w, http.StatusOK, gitReport{out})
-	})
-}
-
-// undoRebase aborts a rebase that this server has started in the folder, also one that took
-// too long.
-func undoRebase(ctx context.Context, folder string) {
-	if err := gitbranch.Abandon(context.WithoutCancel(ctx), folder); err != nil {
-		logger.Git.Error("rebase abort failed", "workspace", folder, "error", err)
-	}
-}
-
-// rebaseLeftConflicts reports whether a failed rebase stopped on a merge
-// conflict, as opposed to failing for any other reason (dirty worktree,
-// untracked files in the way, bad ref). It must be called before
-// `rebase --abort`, which clears the unmerged index entries it inspects.
-//
-// The index is authoritative; git's output text is only a fallback for the case
-// where the status read itself fails.
-func rebaseLeftConflicts(workspace, out string) bool {
-	hasConflicts, err := gitutil.HasConflicts(workspace)
-	if err != nil {
-		logger.Git.Warn("conflict status check failed", "workspace", workspace, "error", err)
-		return gitutil.IsConflictOutput(out)
-	}
-	return hasConflicts
 }
 
 // landedDiff returns what a task has brought into a repository, from the commits on record.

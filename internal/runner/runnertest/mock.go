@@ -55,6 +55,7 @@ type MockRunner struct {
 	LandCalls             []uuid.UUID
 	TakeOutCalls          []uuid.UUID
 	SettleCalls           []string
+	SyncCalls             []runner.BranchSync
 	held                  map[string]int
 	previews              *preview.Previews
 	defined               *pubsub.Hub[struct{}]
@@ -99,6 +100,13 @@ type MockRunner struct {
 
 	// MakeReadyFn answers MakeReady when it is set.
 	MakeReadyFn func(taskID uuid.UUID, repeat bool, beside io.Writer) error
+
+	// Syncs has the folders for which Syncing answers with true. SyncBranch answers with Synced
+	// and SyncErr, and begins the task for Conflict before.
+	Syncs    map[string]bool
+	Synced   runner.Synced
+	SyncErr  error
+	Conflict *runner.SyncWork
 
 	// Questions has what Question answers, by folder.
 	Questions map[string]*runner.Question
@@ -292,12 +300,26 @@ func (m *MockRunner) Question(_ context.Context, folder string) *runner.Question
 }
 
 // Settle records the call.
-func (m *MockRunner) Settle(_ context.Context, folder string) error {
+func (m *MockRunner) Settle(_ context.Context, s runner.BranchSync) (runner.Synced, error) {
 	m.mu.Lock()
-	m.SettleCalls = append(m.SettleCalls, folder)
-	m.mu.Unlock()
-	return nil
+	defer m.mu.Unlock()
+	m.SettleCalls = append(m.SettleCalls, s.Folder)
+	return runner.Synced{}, nil
 }
+
+// SyncBranch records the call and answers with what it was given.
+func (m *MockRunner) SyncBranch(ctx context.Context, s runner.BranchSync) (runner.Synced, error) {
+	m.mu.Lock()
+	m.SyncCalls = append(m.SyncCalls, s)
+	m.mu.Unlock()
+	if m.Conflict != nil && m.SyncErr == nil {
+		return m.Synced, s.Begin(ctx, *m.Conflict)
+	}
+	return m.Synced, m.SyncErr
+}
+
+// Syncing answers from Syncs.
+func (m *MockRunner) Syncing(_ context.Context, folder string) bool { return m.Syncs[folder] }
 
 // ToLookAt answers from Looks.
 func (m *MockRunner) ToLookAt(_ context.Context, task *store.Task) ([]look.File, error) {

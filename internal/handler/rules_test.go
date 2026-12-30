@@ -14,7 +14,6 @@ import (
 	"time"
 
 	"github.com/google/uuid"
-
 	"latere.ai/x/pkg/wait/waittest"
 
 	"latere.ai/x/wallfacer/internal/account"
@@ -22,6 +21,7 @@ import (
 	"latere.ai/x/wallfacer/internal/hooks"
 	"latere.ai/x/wallfacer/internal/notice"
 	"latere.ai/x/wallfacer/internal/rules"
+	"latere.ai/x/wallfacer/internal/runner"
 	"latere.ai/x/wallfacer/internal/shipping"
 	"latere.ai/x/wallfacer/internal/shipping/shipchoice"
 	"latere.ai/x/wallfacer/internal/store"
@@ -304,8 +304,8 @@ func TestRules_WhoMergesAPullRequest(t *testing.T) {
 	}
 }
 
-// TestRules_WhatAMemberDoesByHand has only an owner make a release, and the button that
-// pushes follow the rule about the way of work.
+// TestRules_WhatAMemberDoesByHand has only an owner make a release, and a sync push
+// only where the rule lets commits go to the branch.
 func TestRules_WhatAMemberDoesByHand(t *testing.T) {
 	t.Parallel()
 	f := newShippingFixture(t, byTag)
@@ -320,16 +320,23 @@ func TestRules_WhatAMemberDoesByHand(t *testing.T) {
 	wantReply(t, release(), http.StatusOK, "v1.0.0")
 
 	commitFile(t, f.repo, "more.txt", "more\n")
-	push := func() *httptest.ResponseRecorder {
-		return f.do(http.MethodPost, "/git/push", toJSON(t, map[string]string{"workspace": f.repo}))
+	f.r.Synced = runner.Synced{Kept: 1}
+	sync := func() *httptest.ResponseRecorder {
+		return f.do(http.MethodPost, "/git/sync", toJSON(t, map[string]string{"workspace": f.repo}))
 	}
 	team.says(t, rules.Rules{Land: rules.ByPull})
-	wantRule(t, push(), "rule_land", rules.RuleLand)
-	if testrepo.Tip(t, f.origin, "main") != head {
-		t.Error("the branch was pushed")
-	}
+	wantRule(t, sync(), "rule_land", rules.RuleLand)
+	f.r.Synced.Got = 2 // then the press has done something
+	wantReply(t, sync(), http.StatusOK, `{"got":2}`)
 	team.says(t, rules.Rules{})
-	wantReply(t, push(), http.StatusOK, "")
+	wantReply(t, sync(), http.StatusOK, "")
+	pushes := []bool{}
+	for _, call := range f.r.SyncCalls {
+		pushes = append(pushes, call.Push)
+	}
+	if !slices.Equal(pushes, []bool{false, false, true}) {
+		t.Errorf("the syncs push: %v, want the last only", pushes)
+	}
 }
 
 // TestRules_AreOnTheStream tells the console what holds for its workspace, and when that

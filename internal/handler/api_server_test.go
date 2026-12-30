@@ -40,6 +40,7 @@ import (
 	"latere.ai/x/wallfacer/internal/hooks"
 	"latere.ai/x/wallfacer/internal/look"
 	"latere.ai/x/wallfacer/internal/pkg/jsonopt"
+	"latere.ai/x/wallfacer/internal/runner"
 	"latere.ai/x/wallfacer/internal/runner/runnertest"
 	"latere.ai/x/wallfacer/internal/store"
 	"latere.ai/x/wallfacer/internal/store/storetest"
@@ -287,9 +288,9 @@ func (r *stubRunner) HandOver(ctx context.Context, t *store.Task) (map[string]te
 	return r.MockRunner.HandOver(ctx, t)
 }
 
-func (r *stubRunner) Settle(ctx context.Context, folder string) error {
-	_ = r.MockRunner.Settle(ctx, folder) // it never fails
-	return r.settleErr
+func (r *stubRunner) Settle(ctx context.Context, s runner.BranchSync) (runner.Synced, error) {
+	done, err := r.MockRunner.Settle(ctx, s)
+	return done, cmp.Or(err, r.settleErr)
 }
 
 func (r *stubRunner) AgentsDir() string { return filepath.Join(r.definitions, "agents") }

@@ -55,7 +55,9 @@ type Interface interface {
 	Land(taskID uuid.UUID)
 	TakeOut(ctx context.Context, taskID uuid.UUID) error
 	Question(ctx context.Context, folder string) *Question
-	Settle(ctx context.Context, folder string) error
+	Settle(ctx context.Context, s BranchSync) (Synced, error)
+	SyncBranch(ctx context.Context, s BranchSync) (Synced, error)
+	Syncing(ctx context.Context, folder string) bool
 	ToLookAt(ctx context.Context, task *store.Task) ([]look.File, error)
 	TakeBack(ctx context.Context, id uuid.UUID, task *store.Task) (TakenBack, error)
 	TakeOver(ctx context.Context, id uuid.UUID, folder, target string, pull github.Pull) (store.Work, error)

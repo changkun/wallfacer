@@ -81,6 +81,8 @@ type TaskCreateOptions struct {
 	Work Work
 	// TakesBack is the task whose work this one undoes.
 	TakesBack *uuid.UUID
+	// Syncs is what the work brings together.
+	Syncs *Syncs
 	// Shared ties the task to the board of a team.
 	Shared *Shared
 	// FromHook is the moment whose hook has made the task.
@@ -265,6 +267,9 @@ func newTask(opts TaskCreateOptions) *Task {
 	task.Told = slices.Clone(opts.Told)
 	task.Comments = comments.Numbers(opts.Comments)
 	task.TakesBack = opts.TakesBack
+	if opts.Syncs != nil {
+		task.Syncs = new(*opts.Syncs)
+	}
 	task.FromHook = opts.FromHook
 	if opts.Kind == TaskKindPart && opts.Part != nil {
 		task.Part = new(*opts.Part)

@@ -8,6 +8,7 @@ import (
 	"encoding/json/v2"
 	"net/http"
 	"os"
+	"os/exec"
 	"path/filepath"
 	"strings"
 	"testing"
@@ -30,16 +31,24 @@ func TestRulesOfTheTeam(t *testing.T) {
 	team, ada := servertest.New(t)
 	host := testrepo.New(t, "a.md", "A")
 	his, folder := inTeam(t, team, team.Add("Bob"), host)
-	push, err := json.Marshal(map[string]string{"workspace": folder}, jsonopt.Write)
+	testrepo.Configure(t, folder, "branch.main.remote", "origin", "branch.main.merge", "refs/heads/main")
+	for _, args := range [][]string{{"fetch", "-q"}, {"reset", "-q", "--hard", "origin/main"}} {
+		if out, err := exec.CommandContext(t.Context(), "git", append([]string{"-C", folder}, args...)...).CombinedOutput(); err != nil {
+			t.Fatalf("git %v: %v\n%s", args, err, out)
+		}
+	}
+	testrepo.Commit(t, folder, "only here")
+	sync, err := json.Marshal(map[string]string{"workspace": folder}, jsonopt.Write)
 	if err != nil {
 		t.Fatal(err)
 	}
 	refused := func() bool {
 		t.Helper()
-		answer := his.send(http.MethodPost, "/api/o/local/w/app/git/push", string(push)).Body.String()
-		// What no rule is against gets as far as git, which has nowhere to push to.
+		answer := his.send(http.MethodPost, "/api/o/local/w/app/git/sync", string(sync)).Body.String()
+		// What no rule is against gets as far as git, which does not push to a branch that is
+		// checked out.
 		if !strings.Contains(answer, `"rule_land"`) && !strings.Contains(answer, `"git_push_failed"`) {
-			t.Fatalf("a push is answered %s", answer)
+			t.Fatalf("a sync is answered %s", answer)
 		}
 		return strings.Contains(answer, `"rule_land"`)
 	}
@@ -64,7 +73,7 @@ func TestRulesOfTheTeam(t *testing.T) {
 	current := func() bool { c := page().Computers; return len(c) == 1 && c[0].Current && c[0].Version == "dev" }
 	soon(current) // it has asked
 	if refused() {
-		t.Fatal("the button to push is refused without a rule")
+		t.Fatal("the push of a sync is refused without a rule")
 	}
 	says(rules.ByPull)
 	soon(refused)

@@ -77,6 +77,9 @@ func (r *Runner) tipFor(ctx context.Context, h home, task *store.Task, folder st
 	if err != nil {
 		return "", err
 	}
+	if syncs, tip, err := r.toSync(ctx, task, folder, at.here); err != nil || syncs != nil {
+		return tip, err
+	}
 	tip, err := baseOf(ctx, folder, target, at, r.wayOf(ctx, h, task, folder))
 	if _, stands := errors.AsType[*standstill](err); err != nil && !stands {
 		return "", err

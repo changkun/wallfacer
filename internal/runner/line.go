@@ -17,7 +17,6 @@ import (
 
 	"latere.ai/x/wallfacer/internal/constants"
 	"latere.ai/x/wallfacer/internal/logger"
-	"latere.ai/x/wallfacer/internal/pkg/gitbranch"
 	"latere.ai/x/wallfacer/internal/pkg/gitfolder"
 	"latere.ai/x/wallfacer/internal/store"
 )
@@ -123,6 +122,12 @@ func (n *line) look() {
 			}
 			return 1
 		}
+		if a.syncs != b.syncs { // the others have to be put on what it brings
+			if a.syncs {
+				return -1
+			}
+			return 1
+		}
 		return cmp.Or(a.accepted.Compare(b.accepted), cmp.Compare(a.id.String(), b.id.String()))
 	})
 	ahead := map[string]int{}
@@ -130,19 +135,19 @@ func (n *line) look() {
 		places, free := map[string]store.LandingIn{}, l.ready
 		if l.yields {
 			for folder, repo := range l.repos {
-				places[folder] = store.LandingIn{Place: ahead[repo] + 1, Held: n.stopped[repo] != nil}
+				places[folder] = store.LandingIn{Place: ahead[repo] + 1, Held: n.holds(repo, l)}
 			}
 			l.tellPlaces(places)
 			continue
 		}
 		for _, repo := range slices.Compact(slices.Sorted(maps.Values(l.repos))) {
 			ahead[repo]++
-			if ahead[repo] > 1 || n.stopped[repo] != nil || n.taken[repo] > 0 {
+			if ahead[repo] > 1 || n.holds(repo, l) || n.taken[repo] > 0 {
 				free = false
 			}
 		}
 		for folder, repo := range l.repos {
-			places[folder] = store.LandingIn{Place: ahead[repo], Held: n.stopped[repo] != nil}
+			places[folder] = store.LandingIn{Place: ahead[repo], Held: n.holds(repo, l)}
 		}
 		l.tellPlaces(places)
 		if free && !l.running {
@@ -154,6 +159,13 @@ func (n *line) look() {
 		close(n.changed)
 		n.changed = nil
 	}
+}
+
+// holds reports whether the question of a repository keeps a landing from its turn. One that
+// brings the two sides of a branch together is the answer to it. The caller holds mu.
+func (n *line) holds(repo string, l *landing) bool {
+	q := n.stopped[repo]
+	return q != nil && (!l.syncs || q.NoAnswer != "")
 }
 
 // yield has others land before a landing that needs time, or ends that. It keeps its place.
@@ -189,6 +201,7 @@ func (n *line) stop(l *landing, q *Question) {
 	}
 	n.stopped[l.repos[q.Folder]] = q
 	l.running, l.turn = false, make(chan struct{})
+	l.syncs = l.syncs && q.NoAnswer != "" // it has met the question itself, so it does not answer it
 	n.look()
 }
 
@@ -230,21 +243,21 @@ func (q *Question) isAnswered(ctx context.Context) bool {
 	return now != q.at
 }
 
-// Settle ends the [Question] of a repository on behalf of its person, so that
-// work lands there again. The commits that only the branch on this computer has go
-// on top of what the remote has. A remote that did not answer is asked again.
-func (r *Runner) Settle(ctx context.Context, folder string) error {
-	repo, q := repositoryOf(ctx, folder), r.Question(ctx, folder)
-	if q == nil {
-		return nil // settled by hand
-	}
-	if q.NoAnswer == "" {
-		if err := gitbranch.Reapply(ctx, q.Folder, q.Branch, q.at.remote); err != nil {
-			return err
-		}
+// Settle ends the [Question] of a repository on behalf of its person, so that work lands there
+// again. A branch and that of the remote are brought together, see [Runner.SyncBranch]; what only
+// this computer has goes to the remote with the work that waits. A remote that did not answer is
+// asked again. s names the folder.
+func (r *Runner) Settle(ctx context.Context, s BranchSync) (Synced, error) {
+	repo, q := repositoryOf(ctx, s.Folder), r.Question(ctx, s.Folder)
+	switch {
+	case q == nil:
+		return Synced{}, nil // settled by hand
+	case q.NoAnswer == "":
+		s.Branch = q.Branch
+		return r.SyncBranch(ctx, s)
 	}
 	r.line.settle(repo, q)
-	return nil
+	return Synced{}, nil
 }
 
 // askAgain settles the questions that need no answer any more: a person has
