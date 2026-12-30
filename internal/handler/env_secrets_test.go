@@ -16,9 +16,10 @@ import (
 	"latere.ai/x/wallfacer/internal/envconfig"
 )
 
+// It runs before the tests that run side by side, because they all have the same keyring.
 func TestEnvKeyringSettingsAndTestIsolation(t *testing.T) {
-	t.Parallel()
 	keyring.MockInit()
+	t.Cleanup(keyring.MockInit)
 	h, path := newTestHandlerWithEnv(t)
 	h.envFile = path
 	put := httptest.NewRecorder()
