@@ -182,9 +182,11 @@ defineExpose({ focus: () => composer.value?.focus() });
 </template>
 
 <style scoped>
-/* --talk-top is the room for what lies over the upper edge, --talk-size the size of the text. */
+/* --talk-top is the room for what lies over the upper edge, --talk-size the size of the text,
+   --talk-side the room around the field, of which the scrollbar takes --talk-bar, and
+   --talk-inset how much further in the messages stand. */
 .talk {
-  --side: var(--talk-side, 16px);
+  --side: calc(var(--talk-side, 16px) - var(--talk-bar, 0px));
   --md-size: var(--talk-size, var(--fs-base));
   display: flex;
   flex: 1;
@@ -222,7 +224,7 @@ defineExpose({ focus: () => composer.value?.focus() });
   display: flex;
   flex-direction: column;
   gap: 18px;
-  padding-block: 16px 24px;
+  padding: 16px calc(var(--side) + var(--talk-inset, 0px)) 24px;
 }
 .talk__foot {
   position: sticky;
@@ -233,7 +235,7 @@ defineExpose({ focus: () => composer.value?.focus() });
   display: flex;
   flex-direction: column;
   gap: 8px;
-  padding-bottom: max(var(--side), env(safe-area-inset-bottom, 0px));
+  padding-bottom: max(var(--talk-side, 16px), env(safe-area-inset-bottom, 0px));
 }
 .talk__foot--there {
   position: static;
@@ -278,7 +280,7 @@ defineExpose({ focus: () => composer.value?.focus() });
   animation: fade var(--dur-in) var(--ease-fluid);
 }
 .talk__start {
-  padding: 8px calc(var(--side) + 20px) 8px calc(var(--side) + 1px);
+  padding: 8px calc(var(--side) + 1px);
 }
 .talk__start--early {
   visibility: hidden;

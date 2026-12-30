@@ -129,9 +129,10 @@ watch(() => subject.left, (it) => {
   flex-direction: column;
   background: var(--bg);
   border: 1px solid var(--rule);
-  border-radius: var(--r-xl);
+  border-radius: var(--r-float);
   box-shadow: var(--sh-pop);
   overflow: hidden;
+  container-type: inline-size;
   z-index: 8;
   animation: rise var(--dur-in) var(--ease-fluid);
 }
@@ -143,14 +144,18 @@ watch(() => subject.left, (it) => {
   align-items: center;
   gap: 8px;
   height: 40px;
-  padding: 0 8px;
+  padding: 0 15px;
   user-select: none;
 }
 .movable { cursor: grab; touch-action: none; }
 .movable:active { cursor: grabbing; }
 
+/* So narrow a window shows at once when the field has more room at its sides than below it.
+   100cqw is the width of the window, and 100% what the scrollbar leaves of it. */
 .chat-window-talk {
   --talk-side: 12px;
+  --talk-bar: calc((100cqw - 100%) / 2);
+  --talk-inset: 14px; /* in line with the title and with what is written in the field */
   --talk-size: var(--fs-base);
   --talk-top: 40px;
 }
