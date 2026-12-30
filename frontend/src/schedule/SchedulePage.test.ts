@@ -772,7 +772,7 @@ test('the agenda gives the time of an event in one line, and each day its part o
     anEvent({ title: 'Review' }), anEvent({ uid: 'e2', id: 'e2', title: 'Release', start: withOffset(at(1, 22)), end: withOffset(at(2, 1)) }),
     anEvent({ uid: 'e3', id: 'e3', title: 'Deadline', start: withOffset(at(1, 12)), end: withOffset(at(1, 12)) }),
   ]);
-  const said = (day: number) => [...document.querySelectorAll('.agenda-day')].find((d) => d.textContent!.includes(date(at(day, 0))))!
+  const said = (day: number) => [...document.querySelectorAll('.agenda-day')].find((d) => d.textContent!.includes(date(at(day, 0), at(day, 0))))!
     .querySelectorAll('.agenda-row__time');
   expect([...said(1)].map((t) => t.textContent)).toEqual([times(at(1, 10), at(1, 11)), time(at(1, 12)), `from ${time(at(1, 22))}`]);
   expect([...said(2)].map((t) => t.textContent)).toEqual([`until ${time(at(2, 1))}`]);
