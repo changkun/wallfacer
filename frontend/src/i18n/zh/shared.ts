@@ -103,6 +103,7 @@ export const shared = {
   Templates: '模板',
   'Agent review': 'Agent 评审',
   'Message to the team': '发给团队的消息',
+  You: '你',
 
   // States and choices
   All: '全部',
@@ -134,6 +135,7 @@ export const shared = {
   'Saving…': '正在保存…',
   'Not met': '未满足',
   Writing: '正在写',
+  'Starts next': '即将开始',
 
   // What a button does
   Actions: '操作',
@@ -208,6 +210,7 @@ export const shared = {
   'Message the team': '给团队发消息',
   Revert: '还原',
   'Copy text': '复制文字',
+  Reopen: '重新打开',
 
   // With values
   '{0} earlier': '更早的 {0} 条',

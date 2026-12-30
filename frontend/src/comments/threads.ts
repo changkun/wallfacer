@@ -4,8 +4,9 @@
 import { defineStore } from 'pinia';
 import { computed, ref } from 'vue';
 import type { CommentList, CommentThread, TaskRecord, ThreadComment } from '../api/types.gen';
+import { t } from '../i18n';
 import { instant } from '../lib/format';
-import { COMMENT_STATE, TASK_STATUS } from '../lib/labels';
+import { COMMENT_STATE } from '../lib/labels';
 import { inProject, useProjectsStore } from '../projects/projects';
 import { call, type BodyOf } from '../stores/call';
 import { here } from '../stores/openWorkspace';
@@ -80,16 +81,16 @@ export const useThreadStore = defineStore('commentThreads', () => {
   });
   /** Whoever wrote a comment, as the person who reads it calls them. */
   function authorOf({ person, agent }: ThreadComment): string {
-    if (!person) return agent ? 'Agent' : 'You';
-    const name = list('').people?.[person]?.name || `Person ${nameless.value.indexOf(person) + 1}`;
-    return agent ? `${name}’s agent` : name;
+    if (!person) return agent ? t('Agent') : t('You');
+    const name = list('').people?.[person]?.name || t('Person {0}', nameless.value.indexOf(person) + 1);
+    return agent ? t('{0}’s agent', name) : name;
   }
 
   /** How far a comment is. Without room for one more task, the one that got it has not begun. */
   function stateOf({ state, receiver }: Thread): string {
     const task = receiver?.kind === 'task' ? useTaskStore().find(receiver.id) : null;
     if (state !== 'given' || task?.status !== 'backlog') return COMMENT_STATE[state];
-    return task.queued_at ? 'Starts next' : `In the ${TASK_STATUS.backlog.label.toLowerCase()}`;
+    return task.queued_at ? t('Starts next') : t('In the backlog');
   }
 
   /** The task in which an agent did what a comment asks for, while its work is not in the file yet. */

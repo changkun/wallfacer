@@ -3,6 +3,7 @@
 // opens with a press; where there is little room, all are.
 import { computed, ref } from 'vue';
 import type { ThreadComment } from '../api/types.gen';
+import { t } from '../i18n';
 import { ago, dateTime } from '../lib/format';
 import { plainText } from '../lib/plainText';
 import { useNow } from '../lib/useNow';
@@ -46,9 +47,9 @@ const changeable = (c: ThreadComment, i: number) => !props.closed && !props.thre
 /** Only others have said something new, so it does not go with what the person sends. */
 const forPeople = computed(() => props.thread.state === 'open' && !ownUnsent([props.thread]).length);
 
-const removing = useAction((c: ThreadComment) => threads.rewrite(props.about, props.thread.id, c.id, ''), { failed: 'The comment was not removed.' });
-const settling = useAction(() => threads.resolve(props.about, props.thread.id, !resolved.value), { failed: 'The comment was not changed.' });
-const sending = useAction(() => threads.send([props.thread.id]), { failed: 'The comment was not sent.' });
+const removing = useAction((c: ThreadComment) => threads.rewrite(props.about, props.thread.id, c.id, ''), { failed: t('The comment was not removed.') });
+const settling = useAction(() => threads.resolve(props.about, props.thread.id, !resolved.value), { failed: t('The comment was not changed.') });
+const sending = useAction(() => threads.send([props.thread.id]), { failed: t('The comment was not sent.') });
 async function settle() {
   if (await settling.run()) unfolded.value = false;
 }
@@ -92,7 +93,7 @@ async function settle() {
       />
       <div v-else-if="thread.state !== 'open' || thread.shared" class="comment__actions">
         <button v-if="!closed" type="button" class="btn quiet" @click="write('answer')">Reply</button>
-        <button type="button" class="btn quiet" :disabled="settling.busy()" @click="settle">{{ resolved ? 'Reopen' : 'Resolve' }}</button>
+        <button type="button" class="btn quiet" :disabled="settling.busy()" @click="settle">{{ resolved ? t('Reopen') : t('Resolve') }}</button>
         <button v-if="forPeople" type="button" class="btn quiet" aria-label="Send to agent" title="Send to agent" :disabled="sending.busy()" @click="sending.run()">Send</button>
       </div>
     </template>

@@ -3,6 +3,7 @@
 // keep it for longer than the field is there binds the text, and empties it when it was sent.
 import { nextTick, onMounted, ref } from 'vue';
 import { fileSource } from '../chat/mentions';
+import { t } from '../i18n';
 import { useAction } from '../ui/action';
 import AtFoot from '../ui/AtFoot.vue';
 import MarkdownField from '../ui/markdown/MarkdownField.vue';
@@ -18,7 +19,7 @@ const props = withDefaults(defineProps<{
   /** Whether the person has just asked for the field. */
   focus?: boolean;
   send: (text: string) => unknown;
-}>(), { placeholder: undefined, verb: 'Send', undo: '', focus: true });
+}>(), { placeholder: undefined, verb: t('Send'), undo: '', focus: true });
 const emit = defineEmits<{ sent: []; undo: [] }>();
 
 const text = defineModel<string>({ default: '' });
@@ -28,7 +29,7 @@ onMounted(async () => {
   if (props.focus) field.value?.focus();
 });
 
-const action = useAction(async () => props.send(text.value.trim()), { failed: 'The comment was not saved.', inline: true });
+const action = useAction(async () => props.send(text.value.trim()), { failed: t('The comment was not saved.'), inline: true });
 async function submit() {
   if (text.value.trim() && await action.run()) emit('sent');
 }

@@ -151,4 +151,18 @@ export const answers = {
   'The agent did not answer in its session. A new one was started.': 'Agent 在会话中没有回答，已开始新的会话。',
   'The working copy was damaged or missing and has been restored.': '工作副本损坏或丢失，已经恢复。',
   'Someone else worked on this task before, but part of their work is no longer on the remote. The task starts without it.': '之前有其他人处理过这个任务，但他们的部分工作已不在远程仓库上。任务开始时不包含这部分。',
+  // Comments
+  'Enter a comment.': '请输入评论。',
+  'The repository of this file no longer exists. Reload the page.': '这个文件所在的仓库已不存在，请重新加载页面。',
+  'This comment no longer exists. Reload the page.': '这条评论已不存在，请重新加载页面。',
+  'This comment was already sent to an agent. Reply to it instead.': '这条评论已经发给 agent，请改为回复它。',
+  'This comment is already shared. Reply to it instead.': '这条评论已经共享，请改为回复它。',
+  'A comment can have up to 20,000 characters.': '一条评论最多 20,000 字。',
+  'The selection is too long to share with your team. Choose fewer lines.': '选中的内容太长，无法与团队共享，请少选几行。',
+  'This thread is full. Start another one on the same lines.': '这条评论的回复已满，请在相同的行上新建评论。',
+  'The comments could not be loaded.': '无法加载评论。',
+  'The comment could not be saved.': '无法保存评论。',
+  'No connection to the team server.': '连不上团队服务器。',
+  'The comment could not be sent to your team. Try again in a moment.': '评论无法发给团队，请稍后重试。',
+  'The team server did not confirm the comment. Check whether it arrived before sending it again.': '团队服务器没有确认收到这条评论。再次发送前，请先查看它是否已经送达。',
 };

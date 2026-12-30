@@ -1,3 +1,23 @@
 // Comments on lines.
 export const comments = {
+  'Comments on removed lines': '已删除的行上的评论',
+  '{0}’s agent': '{0} 的 agent',
+  'Person {0}': '成员 {0}',
+  'In the backlog': '在待办中',
+  'No reply from the agent': 'Agent 没有回复',
+  Resolve: '解决',
+  'Send to agent': '发给 agent',
+  'Send {0}': '发送 {0} 条',
+  'Send {0} comments': '发送 {0} 条评论',
+  'to|receiver': '给',
+  'Send to': '发给',
+  'a new chat': '新对话',
+  'a new task': '新任务',
+  'To a new chat': '发给新对话',
+  'To a new task': '发给新任务',
+  'The comment was not changed.': '未能更改评论。',
+  'The comment was not removed.': '未能移除评论。',
+  'The comment was not saved.': '未能保存评论。',
+  'The comment was not sent.': '未能发送评论。',
+  'The comments were not sent.': '未能发送评论。',
 };

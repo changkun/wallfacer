@@ -10,6 +10,7 @@ import { LANGUAGES } from '../src/i18n';
 /** A folder of src/ with a "/" at its end, or a file. It goes away once it has every folder. */
 const FINISHED = [
   'api/',
+  'comments/',
   'lib/',
   'settings/AppearanceTab.vue',
   'settings/SettingsPage.vue',
