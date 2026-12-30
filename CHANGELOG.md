@@ -18,6 +18,8 @@ before you merge it.
 - **Models.** You choose a model, and a harness only if you want to. One account is enough, whichever it is.
 - **Checks.** An agent shows how it checked its work, other agents and your own commands check
   it before a merge, and a preview starts the app of a task.
+- **Projects.** Each goal has a page with the conversation and the work that comes of it. What
+  waits for you is in the **Inbox**.
 - **Comments.** Write on lines of a spec, of code or of a change, and an agent answers each
   comment.
 - **Shipping.** Begin a task with an issue from GitHub or Linear, review pull requests of
@@ -70,6 +72,10 @@ before you merge it.
 | **Where keys are kept** | **Key storage**, in Models |
 | Mission Control | **Map**, in the menu **View** of Plan |
 | Artifacts | **Pages**, in Files |
+| **Chat** in the sidebar | The page of a project |
+| **Notes**, **Files** and **Whiteboard** in the sidebar | The tabs of **Library** |
+| **Plan** in the sidebar | The tab **Plan** of a project |
+| **Agents** in the sidebar | Settings › **Agents** |
 | **Write up** in Notes | **Summarize** |
 | **Show it to …** | **Share…** |
 
@@ -186,9 +192,6 @@ before you merge it.
 
 - **You can give an agent files.** Drop them on any text or paste a screenshot, up to 20 files
   of 25 MB each. They get into no commit.
-
-- **The numbers beside Board and Shipping count only what waits for you**, and no longer what
-  runs.
 
 - **View arranges the board** as columns, a list or lanes, and groups and orders the tasks.
   **Trash** is beside **Archived**, below the last finished task.
@@ -394,9 +397,7 @@ before you merge it.
 
 ### Chat and search
 
-- **A new chat begins with what waits for you**: each task with the reason and the next step as
-  a button. While there is none, it has ways to begin that fit your project. They are also
-  commands: `/explain`, `/find-bug`, `/next`, `/review` and `/begin`.
+- **A new chat has ways to begin that fit your project.** They are also commands: `/explain`, `/find-bug`, `/next`, `/review` and `/begin`.
 
 - **An answer can propose tasks.** **Start** below it makes one and starts it.
 
@@ -408,7 +409,7 @@ before you merge it.
 - **The sidebar lists every agent that runs.** Under **Running** are now also those that name a
   task, sum up a task or a note, or review a pull request. A press opens the place of the work.
 
-- **The page Agents lists your workflows and your own agents**, with the tasks that are on
+- **Settings › Agents lists your workflows and your own agents**, with the tasks that are on
   their way. **Default** in the menu of a workflow makes it the one for new tasks.
 
 - **A workflow is a list of steps** from the task to you. **+** adds an agent between two of
@@ -430,10 +431,24 @@ before you merge it.
 - **Title, Oversight and Commit message are no longer agents.** They still work for every task,
   and a step for them in your files is not read.
 
-### Projects
+### Projects and Inbox
 
-- **A workspace can have several projects**, one for each goal. The board, the plan, the chat
-  and the notes show one of them or all. **New project…** is in the menu of workspaces.
+- **A workspace can have several projects**, one for each goal. **+** beside **Projects** in the
+  sidebar makes one. All that you have is in the first, which is called **General**.
+
+- **A project has a page.** At the left you talk with the agent, and at the right is what comes
+  of it: tasks that wait for you, that are at work, that begin later and that are merged. Tabs
+  beside it have the plan and the notes of the project.
+
+- **The Inbox has all that waits for you**, in all workspaces: tasks, messages, pull requests,
+  a branch that fails, releases, errors and more. Each row says why, and has the button for the
+  next step. On a phone, each is a card. The Inbox takes the place of the list beside the agenda
+  in **Schedule**.
+
+- **The numbers in the sidebar count only what waits for you**, at **Inbox** and at each
+  project, and no longer what runs.
+
+- **An address from before still works.** A chat opens in its project.
 
 - **The agents of a project know its goal, tasks, specs and notes.** See
   [Projects](https://github.com/changkun/wallfacer/blob/main/docs/guide/projects.md).
@@ -465,8 +480,6 @@ before you merge it.
 - **What there is to do is in the note.** **Task** or **Spec** at the end of an entry makes one
   of it.
 
-- **What waits for you is above the agenda**, with proposals and merged tasks.
-
 - **A routine is written in the window of a new task**, with **Repeat**. The menu of its card
   has **Run**, **Pause** and **Edit**. The list of routines shows what each last run brought.
 
@@ -476,7 +489,7 @@ before you merge it.
   own network or over Tailscale, and shuts a device out again. See
   [Devices](https://github.com/changkun/wallfacer/blob/main/docs/guide/other-devices.md).
 
-- **Chat, Board, Plan and Shipping are in a bar at the bottom.** **More** has the other pages,
+- **Inbox, Projects, Board and Schedule are in a bar at the bottom.** **More** has the other pages,
   what runs, your branches, your workspaces and the search.
 
 - **You write at the foot of the window**, above the keyboard: a task, a message, a note.
@@ -684,6 +697,7 @@ Below, `…` stands for `/api/o/{org}/w/{workspace}`.
 | `/api/coordination/status`, `/api/coordination/opt-in` | `/api/organizations` |
 | `/api/auth/codex/…` | `/api/auth/openai/…`; `start` returns no `authorize_url` for any account |
 | `/api/auth/orgs` | `/api/me` |
+| `/api/day` | `/api/inbox`; what is merged is in `…/shipping` |
 | `PATCH /api/auth/me` | `POST /api/me/switch-org` |
 | `GET /logout` | `POST /logout`, which returns the next address in `redirect` |
 | `/api/me` on the server of a team, for what an account shows | `/api/me/profile` |
