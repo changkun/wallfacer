@@ -15,11 +15,12 @@ export interface Drawing { boxes: Box[]; lines: Line[]; backs: Back[]; height: n
 
 export const HEIGHT = 64;
 const WIDEST = 176;
-const NARROWEST = 104;
+/** "Implementation" stands on one line in it. */
+const NARROWEST = 116;
 /** Where columns stand side by side without an arrow, on a phone. */
 const TIGHT = 96;
 const BESIDE = 12;
-const ARROW = 44;
+const ARROW = 36;
 const SHORT_ARROW = 16;
 /** Between agents that hand work to each other. */
 const BOTH_WAYS = 20;
