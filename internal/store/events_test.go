@@ -430,6 +430,8 @@ func TestGetEventsPage_Limit(t *testing.T) {
 		"fewer than there are": {events: 10, limit: 4, onPage: 4, hasMore: true},
 		"as many as there are": {events: 5, limit: 5, onPage: 5},
 		"no events":            {events: 0, limit: 10, onPage: 0},
+		"more than one page":   {events: 201, limit: 0, onPage: 200, hasMore: true},
+		"more than allowed":    {events: 1001, limit: 5000, onPage: 1000, hasMore: true},
 	} {
 		t.Run(name, func(t *testing.T) {
 			s := newTestStore(t)
@@ -444,6 +446,9 @@ func TestGetEventsPage_Limit(t *testing.T) {
 			if len(page.Events) != tc.onPage || page.HasMore != tc.hasMore || page.TotalFiltered != tc.events {
 				t.Errorf("%d events, HasMore=%v, TotalFiltered=%d; want %d, %v, %d",
 					len(page.Events), page.HasMore, page.TotalFiltered, tc.onPage, tc.hasMore, tc.events)
+			}
+			if page.Events == nil {
+				t.Error("the events are null for whoever asks")
 			}
 			if tc.events == 0 && page.NextAfter != 0 {
 				t.Errorf("NextAfter = %d, want 0 for empty result", page.NextAfter)
@@ -520,6 +525,9 @@ func TestGetEventsPage_TypeFilterWithCursor(t *testing.T) {
 	}
 	if len(page.Events) != 2 {
 		t.Errorf("expected 2 output events after cursor 2, got %d", len(page.Events))
+	}
+	if page.TotalFiltered != 3 || page.NextAfter != 4 || page.HasMore {
+		t.Errorf("TotalFiltered=%d, NextAfter=%d, HasMore=%v; want 3 on all pages, 4, false", page.TotalFiltered, page.NextAfter, page.HasMore)
 	}
 	for _, ev := range page.Events {
 		if ev.ID <= 2 {

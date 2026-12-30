@@ -13,7 +13,6 @@ import (
 	"time"
 
 	"github.com/google/uuid"
-	"latere.ai/x/pkg/pagination"
 	"latere.ai/x/pkg/sanitize"
 
 	"latere.ai/x/wallfacer/internal/constants"
@@ -127,12 +126,18 @@ func (s *Store) eventsOf(id uuid.UUID) ([]TaskEvent, error) {
 	return s.events[id], err
 }
 
+// How many events a page has when nobody says, and at most.
+const (
+	eventsOfPage     = 200
+	mostEventsOfPage = 1000
+)
+
 // EventsPage holds the result of a paginated event query.
 type EventsPage struct {
-	Events        []TaskEvent
-	NextAfter     int64
+	Events        []TaskEvent // never nil
+	NextAfter     int64       // the ID of the last one, and 0 without any
 	HasMore       bool
-	TotalFiltered int
+	TotalFiltered int // of all pages
 }
 
 // GetEventsPage returns a filtered, paginated page of events for a task.
@@ -140,8 +145,8 @@ type EventsPage struct {
 // afterID is the exclusive cursor: only events with ID > afterID are returned.
 // Use 0 to start from the beginning.
 //
-// limit caps the number of returned events. Values ≤ 0 default to 200; the
-// maximum accepted value is 1000.
+// limit caps the number of returned events. Values ≤ 0 mean [eventsOfPage], and
+// there are never more than [mostEventsOfPage].
 //
 // typeSet restricts results to the given event types. A nil or empty map means
 // all event types are included.
@@ -151,29 +156,26 @@ func (s *Store) GetEventsPage(_ context.Context, taskID uuid.UUID, afterID int64
 		return EventsPage{}, err
 	}
 
-	var filter func(TaskEvent) bool
-	if len(typeSet) > 0 {
-		filter = func(ev TaskEvent) bool {
-			_, ok := typeSet[ev.EventType]
-			return ok
+	if limit <= 0 {
+		limit = eventsOfPage
+	}
+	limit = min(limit, mostEventsOfPage)
+	page := EventsPage{Events: []TaskEvent{}}
+	for _, ev := range events {
+		if _, wanted := typeSet[ev.EventType]; !wanted && len(typeSet) > 0 {
+			continue
+		}
+		page.TotalFiltered++
+		switch {
+		case afterID > 0 && ev.ID <= afterID:
+		case len(page.Events) == limit:
+			page.HasMore = true
+		default:
+			page.Events = append(page.Events, ev)
+			page.NextAfter = ev.ID
 		}
 	}
-
-	// Paginate using event ID as the cursor key.
-	// Default page size is 200, hard max is 1000.
-	p := pagination.Paginate(
-		events,
-		func(ev TaskEvent) int64 { return ev.ID },
-		afterID, limit, 200, 1000,
-		filter,
-	)
-
-	return EventsPage{
-		Events:        p.Items,
-		NextAfter:     p.NextCursor,
-		HasMore:       p.HasMore,
-		TotalFiltered: p.TotalFiltered,
-	}, nil
+	return page, nil
 }
 
 // SpanResult holds the paired timing data for a single execution span.
