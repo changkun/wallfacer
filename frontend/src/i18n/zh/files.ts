@@ -17,8 +17,8 @@ export const files = {
   // Something new, another name, and deleting
   'An agent makes it': '由 agent 制作',
   'Make a web page that shows ': '制作一个网页，展示',
-  'New file': '新文件',
-  'New folder': '新文件夹',
+  'New file': '新建文件',
+  'New folder': '新建文件夹',
   'File name': '文件名',
   'Folder name': '文件夹名',
   'The file was not created.': '未能新建文件。',

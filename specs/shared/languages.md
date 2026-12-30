@@ -151,21 +151,22 @@ nothing that a reader needs can be lost.
 | agent | agent | library | 资料库 |
 | analytics | 统计 | merge | 合并 |
 | archive | 归档 | model | 模型 |
-| assign, take, take over | 指派, 领取, 接手 | nobody, unassigned | 未指派 |
-| assignee | 负责人 | notes | 笔记 |
-| automation | 自动化 | organization | 组织 |
-| backlog | 待办 | phone | 手机 |
-| blocked by, blocks | 依赖, 被依赖 | plan | 规划 |
-| board | 看板 | preview | 预览 |
-| branch | 分支 | project | 项目 |
-| break down | 拆分 | pull request | pull request |
-| budget | 预算 | rebase | 变基 |
-| cancelled | 已取消 | release | 发布, a version 版本 |
-| chat | 对话 | review, reviewer | 评审, 评审者 |
-| code (to enter) | 验证码 | routine | 定期任务 |
-| comment | 评论 | schedule, event | 日程 |
-| commit | 提交 | search | 搜索 |
-| conflict | 冲突 | settings | 设置 |
+| assign, take, take over | 指派, 领取, 接手 | new, create | 新建, at another service 创建 |
+| assignee | 负责人 | nobody, unassigned | 未指派 |
+| automation | 自动化 | notes | 笔记 |
+| backlog | 待办 | organization | 组织 |
+| blocked by, blocks | 依赖, 被依赖 | phone | 手机 |
+| board | 看板 | plan | 规划 |
+| branch | 分支 | preview | 预览 |
+| break down | 拆分 | project | 项目 |
+| budget | 预算 | pull request | pull request |
+| cancelled | 已取消 | rebase | 变基 |
+| chat | 对话 | release | 发布, a version 版本 |
+| code (to enter) | 验证码 | review, reviewer | 评审, 评审者 |
+| comment | 评论 | routine | 定期任务 |
+| commit | 提交 | schedule, event | 日程 |
+| conflict | 冲突 | search | 搜索 |
+| copy, duplicate | 复制, 创建副本 | settings | 设置 |
 | cost | 费用 | shipping | 交付 |
 | dependency | 依赖 | sign in, sign out | 登录, 退出登录 |
 | device | 设备 | spec | 设计文档 |

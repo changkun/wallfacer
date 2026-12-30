@@ -41,5 +41,5 @@ export const projects = {
   'Filter work': '筛选任务',
   'Filter plan': '筛选设计文档',
   'Filter notes': '筛选笔记',
-  'New project': '新项目',
+  'New project': '新建项目',
 };

@@ -71,7 +71,7 @@ export const server = {
   'They lose access immediately, and their computers are disconnected.': '对方会立即失去访问权限，其电脑也会断开连接。',
   Invitations: '邀请',
   'New invitation': '新建邀请',
-  'New link': '新链接',
+  'New link': '新的链接',
   'For one person. It is not shown again.': '只供一个人使用，之后不再显示。',
   'Invitation link': '邀请链接',
   'Copy link': '复制链接',

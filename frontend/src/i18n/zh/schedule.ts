@@ -35,7 +35,7 @@ export const schedule = {
 
   // An event
   Event: '日程',
-  'New event': '新日程',
+  'New event': '新建日程',
   'Edit event': '编辑日程',
   'Close event': '关闭日程',
   'Delete event': '删除日程',
@@ -50,7 +50,7 @@ export const schedule = {
   'Appears here {0} days before': '提前 {0} 天才在这里出现',
   'Change the date in the calendar it is from.': '请在它的日历中更改日期。',
   'Your changes to this event will be lost.': '你对这个日程的更改会丢失。',
-  'This new entry will be lost.': '新写的内容会丢失。',
+  'This new entry will be lost.': '这个新日程会丢失。',
   'The event was not opened.': '未能打开日程。',
   'The note was not opened.': '未能打开笔记。',
   'This deletes all events of the series and their automations.': '这会删除整个系列的日程和它们的自动化。',

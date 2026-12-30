@@ -21,7 +21,7 @@ export const board = {
   '{0}: {1} tokens in, {2} out': '{0}：输入 {1} token，输出 {2} token',
 
   // Tasks
-  'New task ({0})': '新任务 ({0})',
+  'New task ({0})': '新建任务 ({0})',
   'Filter tasks': '筛选任务',
   'Clear filter': '清除筛选',
   'Text or #tag, @ searches everywhere ({0})': '输入文字或 #标签，输入 @ 则搜索全部内容 ({0})',

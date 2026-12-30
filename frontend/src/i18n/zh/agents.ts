@@ -39,7 +39,7 @@ export const agents = {
   Write: '可写',
   'Read-only': '只读',
   '{0} (copy)': '{0}（副本）',
-  Duplicate: '复制',
+  Duplicate: '创建副本',
   'Enter a name.': '请输入名称。',
   'The agent could not be loaded.': '无法加载 agent。',
   'The agent was not saved.': '未能保存 agent。',
