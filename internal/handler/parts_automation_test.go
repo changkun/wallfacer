@@ -106,6 +106,34 @@ func TestParts_ComeBeforeTheBacklog(t *testing.T) {
 	}
 }
 
+// A part can end while the same pass still looks for work. Its lead has not gone on in this pass,
+// because what another task has written to it is no reason to, and is called by the end of the part.
+func TestParts_ThatEndAtOnceComeBeforeTheBacklogToo(t *testing.T) {
+	t.Parallel()
+	a := newManagedAPI(t, t.TempDir())
+	lead := a.seed(t, store.TaskStatusWaiting, "lead")
+	task := a.seed(t, store.TaskStatusBacklog, "")
+	part := a.seedPart(t, lead, "part", store.TaskStatusBacklog)
+	must(t, a.s.Send(t.Context(), a.seed(t, store.TaskStatusCommitting, "s"), lead, store.Message{ID: uuid.New(), Text: "I change pace.py too."}))
+	a.r.onRun = func(id uuid.UUID) {
+		if id == part {
+			a.ends(t, id, store.TaskStatusDone)
+		}
+	}
+	wantReply(t, a.do(http.MethodPut, "/api/workspaces/"+a.ws, `{"max_parallel":1}`), http.StatusOK, "")
+	a.switchOn(t, "autoimplement") // is one pass, and nothing else looks for work
+	if is := a.status(t, part); is != store.TaskStatusDone {
+		t.Fatalf("the part is %s", is)
+	}
+	if is := a.status(t, task); is != store.TaskStatusBacklog {
+		t.Errorf("the task of the backlog is %s and has taken the place of the lead", is)
+	}
+	a.switchOn(t, "autoimplement")
+	if is := a.status(t, lead); is != store.TaskStatusInProgress {
+		t.Errorf("the lead is %s", is)
+	}
+}
+
 // Where nothing starts without a person, no part does.
 func TestParts_UnderARuleAgainstStarts(t *testing.T) {
 	t.Parallel()
