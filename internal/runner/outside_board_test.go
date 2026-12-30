@@ -4,15 +4,12 @@
 package runner_test
 
 import (
-	"bytes"
 	"fmt"
-	"log/slog"
 	"strings"
 	"testing"
 
 	"github.com/google/uuid"
 
-	"latere.ai/x/wallfacer/internal/logger"
 	"latere.ai/x/wallfacer/internal/runner"
 	"latere.ai/x/wallfacer/internal/store"
 )
@@ -81,15 +78,12 @@ func TestBoard_ThatIsLarge(t *testing.T) {
 		b.addTask(store.TaskStatusBacklog, store.TaskCreateOptions{Prompt: fmt.Sprint(i, strings.Repeat(" word", 200))})
 	}
 	self := b.addTask(store.TaskStatusBacklog, store.TaskCreateOptions{Prompt: strings.Repeat("word ", 1000)})
-	var log bytes.Buffer
-	was := logger.Runner
-	logger.Runner = slog.New(slog.NewTextHandler(&log, nil))
-	defer func() { logger.Runner = was }()
+	log := runner.LogOf(t, b.Runner)
 
 	if tasks := b.onBoard(self.ID); len(tasks) != others+1 || len(tasks[self.ID.String()].Prompt) != 5000 {
 		t.Errorf("the board has %d tasks, and its own prompt has %d bytes", len(tasks), len(tasks[self.ID.String()].Prompt))
 	}
-	if said := log.String(); !strings.Contains(said, "board manifest is large") || !strings.Contains(said, `task1="`+shortID(self)) || strings.Contains(said, "task6=") {
+	if said := log(); !strings.Contains(said, "board manifest is large") || !strings.Contains(said, `task1="`+shortID(self)) || strings.Contains(said, "task6=") {
 		t.Errorf("the log says:\n%s", said)
 	}
 }

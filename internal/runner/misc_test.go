@@ -4,11 +4,9 @@
 package runner
 
 import (
-	"bytes"
 	"context"
 	"encoding/json/v2"
 	"errors"
-	"log/slog"
 	"os"
 	"strings"
 	"testing"
@@ -18,7 +16,6 @@ import (
 	"latere.ai/x/pkg/circuitbreaker"
 
 	"latere.ai/x/wallfacer/internal/harness"
-	"latere.ai/x/wallfacer/internal/logger"
 	"latere.ai/x/wallfacer/internal/pkg/jsonopt"
 	"latere.ai/x/wallfacer/internal/store"
 )
@@ -77,18 +74,15 @@ func TestCleanupWorktrees_AfterTheTaskWasDeleted(t *testing.T) {
 	if err := s.DeleteTask(t.Context(), task.ID, ""); err != nil {
 		t.Fatal(err)
 	}
-	var log bytes.Buffer
-	was := logger.Runner
-	logger.Runner = slog.New(slog.NewTextHandler(&log, nil))
-	defer func() { logger.Runner = was }()
+	log := LogOf(t, runner)
 
 	runner.CleanupWorktrees(task.ID, worktrees, branch)
 
 	if _, err := os.Stat(worktrees[repo]); !os.IsNotExist(err) {
 		t.Error("the working copy is still there:", err)
 	}
-	if log.Len() > 0 {
-		t.Errorf("the log says:\n%s", log.String())
+	if said := log(); said != "" {
+		t.Errorf("the log says:\n%s", said)
 	}
 }
 

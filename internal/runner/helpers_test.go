@@ -4,8 +4,10 @@
 package runner
 
 import (
+	"bytes"
 	"errors"
 	"fmt"
+	"log/slog"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -15,10 +17,30 @@ import (
 
 	"github.com/google/uuid"
 
+	"latere.ai/x/wallfacer/internal/logger"
 	"latere.ai/x/wallfacer/internal/store"
 )
 
 // The names of this file are exported for the tests in package runner_test.
+
+// LogOf stands in for the log of the package until the test ends, so the test is not
+// parallel. What it returns reads the log once r has nothing more to do in the background,
+// which writes to it, too.
+func LogOf(t *testing.T, r *Runner) (read func() string) {
+	t.Helper()
+	var log bytes.Buffer
+	r.backgroundWg.Wait()
+	was := logger.Runner
+	logger.Runner = slog.New(slog.NewTextHandler(&log, nil))
+	t.Cleanup(func() {
+		r.backgroundWg.Wait()
+		logger.Runner = was
+	})
+	return func() string {
+		r.backgroundWg.Wait()
+		return log.String()
+	}
+}
 
 // repoTemplate makes one repository with a commit on main. It lies in the home
 // folder of the test process, which goes when the process ends.
