@@ -91,6 +91,17 @@ func TestRunIsolatedReportsAHomeItCannotRemove(t *testing.T) {
 	}
 }
 
+// Without a git there is none to put in front, and a test that needs one says so itself.
+func TestUseGitItselfNeedsAGit(t *testing.T) {
+	restoreEnvAfter(t)
+	empty := t.TempDir()
+	t.Setenv("PATH", empty)
+	useGitItself()
+	if path := os.Getenv("PATH"); path != empty {
+		t.Errorf("PATH = %q, want it as it was", path)
+	}
+}
+
 // TestPinGoEnvReportsAGoCommandItCannotUse covers the ways the go command can
 // fail to give its locations. Each is reported, and the variables stay unset.
 func TestPinGoEnvReportsAGoCommandItCannotUse(t *testing.T) {
