@@ -7,5 +7,5 @@ export const landing = {
   'Merging is still paused.': '合并仍然暂停。',
   'Merging into {0} paused': '已暂停合并到 {0}',
   'Merging paused': '合并已暂停',
-  '{0} for {1}': '{0} 位，合并到 {1}',
+  '{0} for {1}': '{0}，合并到 {1}',
 };

@@ -29,7 +29,7 @@ export const lib = {
   'every second': '每秒',
   'every {0} seconds': '每 {0} 秒',
   '{0} and {1}|names': '{0}和{1}',
-  '{0}th': '第 {0}',
+  '{0}th': '第 {0} 位',
   ' |between sentences': '',
 
   'Not started': '未开始',
