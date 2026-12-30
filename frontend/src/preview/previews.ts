@@ -4,6 +4,8 @@ import { defineStore } from 'pinia';
 import { ref, watch } from 'vue';
 import { ApiError } from '../api/client';
 import type { Preview, PreviewPhase, PreviewProgram } from '../api/types.gen';
+import { t } from '../i18n';
+import { sentences } from '../lib/format';
 import { PREVIEW_END, PREVIEW_PHASE } from '../lib/labels';
 import { call } from '../stores/call';
 import { useOpenWorkspaceStore } from '../stores/openWorkspace';
@@ -26,7 +28,7 @@ export const usePreviews = defineStore('previews', () => {
       await call('POST /previews/{of}', { of: id, body: { prepare } });
     } catch (e) {
       const names = e instanceof ApiError && e.details.running;
-      throw Array.isArray(names) ? new Error(`${(e as Error).message} Running: ${names.join(', ')}.`) : e;
+      throw Array.isArray(names) ? new Error(sentences((e as Error).message, t('Running: {0}.', names.join(t(', '))))) : e;
     }
   }
   const stop = (id: string) => call('DELETE /previews/{of}', { of: id });
@@ -37,7 +39,7 @@ export const usePreviews = defineStore('previews', () => {
 export function standingOf({ phase, end, code }: PreviewProgram): string {
   if (phase !== 'ended') return PREVIEW_PHASE[phase];
   const why = PREVIEW_END[end ?? 'itself'];
-  return code ? `${why} with code ${code}` : why;
+  return code ? t('{0} with code {1}', why, code) : why;
 }
 
 /** The program that says most about the whole: one that ended, else the one that is least far. */

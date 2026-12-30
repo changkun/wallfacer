@@ -13,6 +13,7 @@ const FINISHED = [
   'comments/',
   'hooks/',
   'lib/',
+  'preview/',
   'settings/AppearanceTab.vue',
   'settings/SettingsPage.vue',
   'shell/',

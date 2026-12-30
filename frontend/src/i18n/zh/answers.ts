@@ -187,4 +187,13 @@ export const answers = {
   'Only one review can run, before the merge.': '只能有一次评审，在合并前进行。',
   'An environment file can only be used after merging or after a release.': '只有合并后或发布后才能使用环境变量文件。',
   'Enter the full path of the environment file.': '请输入环境变量文件的完整路径。',
+  // Previews
+  'Start the name with a letter and use only letters, digits, spaces, dots and dashes.': '名称要以字母开头，只能包含字母、数字、空格、点和连字符。',
+  'Two programs have the same name. Rename one of them.': '有两个程序同名，请给其中一个改名。',
+  'Enter a start command.': '请输入启动命令。',
+  'This folder is not in the workspace. Choose another one.': '这个文件夹不在工作区中，请另选一个。',
+  'This preview has ended. Start it again.': '这个预览已结束，请重新启动。',
+  'No start command is set for this workspace.': '这个工作区没有设置启动命令。',
+  'The app\'s folder is missing in the working copy of this task.': '这个任务的工作副本中没有应用的文件夹。',
+  'Wallfacer is shutting down.': 'Wallfacer 正在关闭。',
 };

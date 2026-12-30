@@ -4,6 +4,7 @@
 import { computed, ref } from 'vue';
 import type { AppProgram, FoundHook } from '../api/types.gen';
 import { CHECKOUT, missingIn } from '../hooks/hooks';
+import { t } from '../i18n';
 import { HOOK_MOMENT } from '../lib/labels';
 import { call } from '../stores/call';
 import { useOpenWorkspaceStore } from '../stores/openWorkspace';
@@ -36,7 +37,7 @@ const placed = computed(() => hooks.value.length > 1 || hooks.value.some((h) => 
 
 const changing = ref(false);
 const takeAll = (list: AppProgram[]) => props.take(list, hooks.value);
-const taking = useAction(() => takeAll(programs.value), { failed: 'The app was not started.' });
+const taking = useAction(() => takeAll(programs.value), { failed: t('The app was not started.') });
 </script>
 
 <template>
@@ -49,7 +50,7 @@ const taking = useAction(() => takeAll(programs.value), { failed: 'The app was n
           <li v-for="h in hooks" :key="`${h.folder} ${h.hook.within} ${h.hook.run}`">
             <code>{{ h.hook.run }}</code>
             <span v-if="placed" class="offer__place">in {{ whereOf(h) }}</span>
-            <button v-if="changing" type="button" class="icon-btn sm" :aria-label="`Remove ${h.hook.run}${placed ? ` in ${whereOf(h)}` : ''}`" title="Remove" @click="refused.push(h)"><AppIcon name="close" :size="13" /></button>
+            <button v-if="changing" type="button" class="icon-btn sm" :aria-label="placed ? t('Remove {0} in {1}', h.hook.run, whereOf(h)) : t('Remove {0}', h.hook.run)" title="Remove" @click="refused.push(h)"><AppIcon name="close" :size="13" /></button>
           </li>
         </ul>
       </div>

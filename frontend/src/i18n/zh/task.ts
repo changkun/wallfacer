@@ -287,7 +287,6 @@ export const task = {
   'The requirements could not be loaded.': '无法加载要求。',
   'The hook was not started.': '未能运行钩子。',
   'Not loaded.': '未能加载。',
-  'The app was not started.': '未能启动应用。',
   'The agent changed files after the app started.': '应用启动后，agent 又改了文件。',
   'Runs in your own folder': '在你自己的文件夹中运行',
   'Runs in your own folders': '在你自己的文件夹中运行',

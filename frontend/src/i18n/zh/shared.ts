@@ -232,6 +232,7 @@ export const shared = {
   'Pull request #{0}': 'Pull request #{0}',
   'Turn {0}': '第 {0} 轮',
   '{0}: {1}': '{0}：{1}',
+  'Remove {0}': '移除 {0}',
 
   // Sentences
   'Describe the task': '描述任务',
@@ -250,4 +251,6 @@ export const shared = {
   'The tasks could not be loaded.': '无法加载任务。',
   'What should we work on?': '要做什么？',
   'The message was not sent.': '消息没有发出。',
+  'The app was not started.': '未能启动应用。',
+  'The change was not saved.': '未能保存更改。',
 };

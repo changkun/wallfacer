@@ -7,6 +7,7 @@ lib/labels.ts: Max
 lib/labels.ts: Pro
 lib/labels.ts: Team
 lib/markdown.ts: noopener noreferrer
+preview/programs.ts: app…
 shell/openFolder.ts: /next
 steps/events.ts: Agent
 steps/events.ts: Task

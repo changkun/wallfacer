@@ -16,7 +16,6 @@ export const ui = {
   'Copying is blocked by the browser. Select the text and copy it.': '浏览器不允许复制，请选中文字后自己复制。',
   Copied: '已复制',
   Copy: '复制',
-  'Remove {0}': '移除 {0}',
   'Copy output': '复制输出',
   'Output of {0}': '{0} 的输出',
   'No output yet.': '还没有输出。',

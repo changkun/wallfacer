@@ -38,3 +38,4 @@ whisper-cli
 ~/projects/my-app
 package-lock.json, …
 ~/deploy.env
+.env

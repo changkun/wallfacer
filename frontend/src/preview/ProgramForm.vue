@@ -4,6 +4,7 @@
 import { computed, ref, useId } from 'vue';
 import { ApiError } from '../api/client';
 import type { AppProgram } from '../api/types.gen';
+import { t } from '../i18n';
 import { useAction } from '../ui/action';
 import AppIcon from '../ui/AppIcon.vue';
 import AppSelect from '../ui/AppSelect.vue';
@@ -33,7 +34,7 @@ const saving = useAction(async () => {
     if (e instanceof ApiError && typeof e.details.program === 'number') wrong.value = e.details.program;
     throw e;
   }
-}, { failed: 'The change was not saved.', inline: true });
+}, { failed: t('The change was not saved.'), inline: true });
 async function save() {
   if (await saving.run()) emit('close');
 }
@@ -46,7 +47,7 @@ function remove(i: number) {
 
 <template>
   <form class="program-form" @submit.prevent="save">
-    <fieldset v-for="(p, i) in draft" :key="i" :class="{ 'is-wrong': wrong === i }" :aria-label="several ? `Program ${i + 1}` : 'The app'">
+    <fieldset v-for="(p, i) in draft" :key="i" :class="{ 'is-wrong': wrong === i }" :aria-label="several ? t('Program {0}', i + 1) : t('The app')">
       <label v-if="several"><span>Name</span><input v-model="p.name" class="field" type="text" autocomplete="off" spellcheck="false"></label>
       <label>
         <span>Command</span>
@@ -63,7 +64,7 @@ function remove(i: number) {
         <span title="A file with environment variables">Environment</span>
         <input v-model="p.variables" class="field mono" type="text" placeholder=".env" autocomplete="off" spellcheck="false">
       </label>
-      <button v-if="several" type="button" class="icon-btn sm program-form__remove" :aria-label="`Remove ${p.name || 'program'}`" title="Remove" @click="remove(i)"><AppIcon name="close" :size="13" /></button>
+      <button v-if="several" type="button" class="icon-btn sm program-form__remove" :aria-label="p.name ? t('Remove {0}', p.name) : t('Remove program')" title="Remove" @click="remove(i)"><AppIcon name="close" :size="13" /></button>
     </fieldset>
     <p v-if="saving.error.value" class="program-form__error" role="alert">{{ saving.error.value }}</p>
     <div class="program-form__foot">

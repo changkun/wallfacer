@@ -44,6 +44,5 @@ export const hooks = {
   'The hook was not saved.': '未能保存钩子。',
   'The hook was not deleted.': '未能删除钩子。',
   'The review was not saved.': '未能保存评审。',
-  'The change was not saved.': '未能保存更改。',
   'Your answer was not saved.': '未能保存你的选择。',
 };

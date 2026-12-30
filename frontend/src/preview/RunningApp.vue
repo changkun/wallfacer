@@ -3,6 +3,7 @@
 // front of the bar, the other for what can be done with the output.
 import { computed, ref } from 'vue';
 import { CHECKOUT, listOf } from '../hooks/hooks';
+import { t } from '../i18n';
 import { shortAddress } from '../lib/format';
 import { inWorkspace, useOpenWorkspaceStore } from '../stores/openWorkspace';
 import AppIcon from '../ui/AppIcon.vue';
@@ -43,17 +44,17 @@ const needed = computed(() => !page.value || least.value?.phase === 'ended');
 const showsOutput = computed(() => asked.value || needed.value);
 const names = (programs: { name: string }[]) => programs.map((p) => ({ value: p.name, label: p.name }));
 
-const starting = useAction((prepare: boolean) => previews.start(props.preview.of, prepare), { failed: 'The app was not restarted.' });
-const stopping = useAction(() => previews.stop(props.preview.of), { failed: 'The app was not stopped.' });
+const starting = useAction((prepare: boolean) => previews.start(props.preview.of, prepare), { failed: t('The app was not restarted.') });
+const stopping = useAction(() => previews.stop(props.preview.of), { failed: t('The app was not stopped.') });
 /** The working copies have hooks that get them ready; the person's own folders get none. */
 const hasHooks = computed(() => {
   const of = workspace.state?.workspace;
   return props.preview.of !== FOLDER && !!of?.folders.some((folder) => listOf(of, folder, CHECKOUT).length);
 });
 const more = computed((): MenuItem<'again' | 'prepare' | 'change'>[] => [
-  { id: 'again', label: 'Restart', icon: 'refresh' },
-  ...hasHooks.value ? [{ id: 'prepare', label: 'Rerun hooks', hint: 'Then restarts', icon: 'refresh' } as const] : [],
-  { id: 'change', label: 'Edit command…', icon: 'edit', separated: true },
+  { id: 'again', label: t('Restart'), icon: 'refresh' },
+  ...hasHooks.value ? [{ id: 'prepare', label: t('Rerun hooks'), hint: t('Then restarts'), icon: 'refresh' } as const] : [],
+  { id: 'change', label: t('Edit command…'), icon: 'edit', separated: true },
 ]);
 function choose(id: 'again' | 'prepare' | 'change') {
   if (id === 'change') emit('change');
@@ -65,18 +66,18 @@ function choose(id: 'again' | 'prepare' | 'change') {
   <div class="running">
     <slot />
     <span v-if="least" class="state" :class="[`state-${TONE[least.phase]}`, { pulse: least.phase === 'preparing' || least.phase === 'starting' }]" role="status">
-      {{ several && least.phase !== 'running' ? `${least.name}: ${standingOf(least)}` : standingOf(least) }}
+      {{ several && least.phase !== 'running' ? t('{0}: {1}', least.name, standingOf(least)) : standingOf(least) }}
     </span>
     <AppSelect v-if="pages.length > 1" small :model-value="page.name" aria-label="Page" :options="names(pages)" @update:model-value="chosenPage = $event" />
     <a v-if="page" class="running__address" :href="page.address" target="_blank" rel="noopener" title="Open in new tab">{{ shortAddress(page.address!) }} <AppIcon name="external" :size="12" /></a>
     <div class="running__tools">
       <template v-if="page?.framed">
-        <AppSegments v-model="width" class="running__width" compact label="Page width" :options="[{ value: 'full', label: 'Full' }, { value: 'phone', label: 'Phone' }]" />
+        <AppSegments v-model="width" class="running__width" compact label="Page width" :options="[{ value: 'full', label: t('Full') }, { value: 'phone', label: t('Phone') }]" />
         <button type="button" class="icon-btn sm" aria-label="Reload" title="Reload" @click="loads++"><AppIcon name="refresh" :size="13" /></button>
       </template>
       <button v-if="!needed" type="button" class="btn quiet" :aria-expanded="asked" @click="asked = !asked">Output</button>
       <button v-if="least?.phase === 'ended'" type="button" class="btn quiet lead" :disabled="starting.busy()" @click="starting.run(false)">Restart</button>
-      <button type="button" class="btn quiet" :disabled="stopping.busy()" @click="stopping.run()">{{ least?.phase === 'ended' && !page ? 'Close' : 'Stop' }}</button>
+      <button type="button" class="btn quiet" :disabled="stopping.busy()" @click="stopping.run()">{{ least?.phase === 'ended' && !page ? t('Close') : t('Stop') }}</button>
       <AppMenu :items="more" label="App actions" button-class="icon-btn sm" @select="choose" />
     </div>
   </div>
