@@ -179,7 +179,7 @@ nothing that a reader needs can be lost.
 | hook | 钩子 | whiteboard | 白板 |
 | in progress, running | 进行中 | workflow | 工作流 |
 | inbox | 收件箱 | workspace | 工作区 |
-| instructions | 说明 | worktree | 工作副本 |
+| instructions | 指令 | worktree | 工作副本 |
 | issue | issue |  |  |
 
 Words that are close to each other, and what each one is for:

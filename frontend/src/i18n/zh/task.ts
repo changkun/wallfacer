@@ -325,7 +325,7 @@ export const task = {
   'Agent told about tasks that change the same files': '已告诉 agent 哪些任务更改相同的文件',
   'Earlier work on the task sent to the agent': '这个任务之前的工作已发给 agent',
   'Progress of the parts sent to the agent': '子任务的进展已发给 agent',
-  'New instructions sent to the agent': '新的说明已发给 agent',
+  'New instructions sent to the agent': '新的指令已发给 agent',
   'Agent told about the restart': '已告诉 agent 重新启动过',
   'Merge problem sent to the agent': '合并问题已发给 agent',
   'From Wallfacer': '来自 Wallfacer',

@@ -227,7 +227,7 @@ export const shipping = {
   'Release…': '发布…',
   'Releasing…': '正在发布…',
   'Release {0}': '发布 {0}',
-  'The version and the notes could not be loaded.': '无法加载版本和说明。',
+  'The version and the notes could not be loaded.': '无法加载版本和发布说明。',
   Another: '其他',
   'Another version': '其他版本',
   '{0} runs in {1} and releases {2}.': '在 {1} 中运行 {0}，发布 {2}。',
