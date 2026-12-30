@@ -115,6 +115,12 @@ func TestAuthMe_SaysEverythingTheSignInLibraryKnows(t *testing.T) {
 				t.Fatal(err)
 			}
 			want["principal_id"], want["auth_url"] = "u-1", "https://auth.latere.ai"
+			orgs, _ := want["orgs"].([]any)
+			for _, o := range orgs {
+				if org, ok := o.(map[string]any); ok && org["owner"] == nil {
+					org["owner"] = false // the library leaves it out, and the console is always told
+				}
+			}
 			if !reflect.DeepEqual(got, want) {
 				t.Errorf("GET /api/me = %v, want %v", got, want)
 			}
