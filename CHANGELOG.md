@@ -15,7 +15,7 @@ before you merge it.
 
 - **Teams.** Several people share one board, each with agents on a computer of their own. An
   organization can set rules for the work.
-- **Models.** You choose a model instead of a harness. One account is enough, whichever it is.
+- **Models.** You choose a model, and a harness only if you want to. One account is enough, whichever it is.
 - **Checks.** An agent shows how it checked its work, other agents and your own commands check
   it before a merge, and a preview starts the app of a task.
 - **Comments.** Write on lines of a spec, of code or of a change, and an agent answers each
@@ -132,6 +132,10 @@ before you merge it.
 - **You choose a model, and Wallfacer finds the program that runs it.** Tasks, chats and agents
   have one field for it. You can enter one that is not in the list by its name.
 
+- **The model is in the text field, beside the button that sends.** **Auto** is the default model
+  of the settings. The list names the programs, so you can still choose a certain one: OpenCode
+  and Pi run any `provider/model` there.
+
 - **One account is enough, whichever it is.** Claude Code had to be installed before. Reviews,
   steps and costs work with every account.
 
@@ -172,7 +176,7 @@ before you merge it.
 
 ### Tasks and the board
 
-- **A new task is one text, with the model and the start below it**: **Later**, **Now**, at a
+- **A new task is one text, with the model in it and the start below it**: **Later**, **Now**, at a
   **Date**, or again and again with **Repeat**. **+** adds files, a workflow, tags,
   requirements, a budget and what blocks the task.
 
