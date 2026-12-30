@@ -8,7 +8,7 @@ import (
 	"path/filepath"
 	"time"
 
-	"latere.ai/x/pkg/ndjson"
+	"latere.ai/x/wallfacer/internal/pkg/jsonlines"
 )
 
 // agentSessionsDirName is the per-root directory that holds agent-session
@@ -43,23 +43,16 @@ func AppendAgentSessionUsage(root, groupKey string, rec TurnUsageRecord) error {
 	if err := os.MkdirAll(AgentSessionUsageDir(root, groupKey), 0755); err != nil {
 		return err
 	}
-	return ndjson.AppendFile(AgentSessionUsagePath(root, groupKey), rec)
+	return jsonlines.Append(AgentSessionUsagePath(root, groupKey), rec)
 }
 
 // ReadAgentSessionUsage returns the agent-session usage records for the given
 // group key whose Timestamp is strictly after since. When since is the
 // zero time all records are returned. A missing log yields (nil, nil).
 func ReadAgentSessionUsage(root, groupKey string, since time.Time) ([]TurnUsageRecord, error) {
-	path := AgentSessionUsagePath(root, groupKey)
-	if _, err := os.Stat(path); os.IsNotExist(err) {
-		return nil, nil
-	}
-	all, err := ndjson.ReadFile[TurnUsageRecord](path)
-	if err != nil {
-		return nil, err
-	}
-	if since.IsZero() {
-		return all, nil
+	all, err := readUsages(AgentSessionUsagePath(root, groupKey))
+	if err != nil || all == nil || since.IsZero() {
+		return all, err
 	}
 	filtered := make([]TurnUsageRecord, 0, len(all))
 	for _, rec := range all {

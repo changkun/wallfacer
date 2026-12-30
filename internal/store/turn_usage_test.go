@@ -94,41 +94,32 @@ func TestAppendTurnUsage_NonExistentDir(t *testing.T) {
 	}
 }
 
-// TestGetTurnUsages_CorruptedLineSkipped verifies that a corrupted JSONL line is
-// silently skipped and valid records are still returned.
-func TestGetTurnUsages_CorruptedLineSkipped(t *testing.T) {
+// A line can be broken when the computer went off while it was written. The record after it then
+// begins on the same line, and is lost with it.
+func TestGetTurnUsages_ABrokenLine(t *testing.T) {
 	s := newTestStore(t)
-
 	task, err := s.CreateTaskWithOptions(bg(), TaskCreateOptions{Prompt: "test prompt", Kind: TaskKindTask})
 	if err != nil {
-		t.Fatalf("CreateTask: %v", err)
+		t.Fatal(err)
 	}
-
-	// Write one valid record first.
-	if err := s.AppendTurnUsage(task.ID, TurnUsageRecord{Turn: 1, CostUSD: 0.001}); err != nil {
-		t.Fatalf("AppendTurnUsage: %v", err)
+	log := `{"turn":1,"timestamp":"2026-01-02T03:04:05.678+01:00","input_tokens":3,"output_tokens":4,"cache_read_input_tokens":5,"cache_creation_tokens":6,"cost_usd":0.001,"stop_reason":"end_turn","sandbox":"claude","sub_agent":"implementation"}
+not-valid-json
+{"turn":2,"cost_usd":0.002}
+{"turn":3,"cost`
+	if err := os.WriteFile(s.turnUsagePath(task.ID), []byte(log), 0o644); err != nil {
+		t.Fatal(err)
 	}
-
-	// Manually append corrupted JSONL data.
-	path := s.turnUsagePath(task.ID)
-	f, err := os.OpenFile(path, os.O_APPEND|os.O_WRONLY, 0644)
-	if err != nil {
-		t.Fatalf("open file: %v", err)
+	for turn := 4; turn <= 5; turn++ {
+		if err := s.AppendTurnUsage(task.ID, TurnUsageRecord{Turn: turn}); err != nil {
+			t.Fatal(err)
+		}
 	}
-	_, _ = f.WriteString("not-valid-json\n")
-	_ = f.Close()
-
-	// Write another valid record.
-	if err := s.AppendTurnUsage(task.ID, TurnUsageRecord{Turn: 2, CostUSD: 0.002}); err != nil {
-		t.Fatalf("AppendTurnUsage: %v", err)
-	}
-
 	got, err := s.GetTurnUsages(task.ID)
-	if err != nil {
-		t.Fatalf("GetTurnUsages: %v", err)
+	if err != nil || len(got) != 3 {
+		t.Fatalf("the usage is %+v, %v, want that of the turns 1, 2 and 5", got, err)
 	}
-	// Only the two valid records should be returned.
-	if len(got) != 2 {
-		t.Errorf("expected 2 records (corrupted line skipped), got %d", len(got))
+	if got[0].Usage() != (TaskUsage{InputTokens: 3, OutputTokens: 4, CacheReadInputTokens: 5, CacheCreationTokens: 6, CostUSD: 0.001}) ||
+		got[0].Timestamp.UnixMilli() != 1767319445678 || got[0].StopReason != "end_turn" || got[1].Turn != 2 || got[2].Turn != 5 {
+		t.Errorf("the usage is %+v", got)
 	}
 }

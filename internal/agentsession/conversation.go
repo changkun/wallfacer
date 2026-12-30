@@ -110,23 +110,7 @@ func (s *ConversationStore) Files() attachment.Folder { return attachment.Folder
 func (s *ConversationStore) AppendMessage(msg Message) error {
 	s.mu.Lock()
 	defer s.mu.Unlock()
-
-	line, err := json.Marshal(msg, jsonopt.Write)
-	if err != nil {
-		return err
-	}
-	line = append(line, '\n')
-
-	f, err := os.OpenFile(filepath.Join(s.dir, messagesFile), os.O_APPEND|os.O_CREATE|os.O_WRONLY, 0o644)
-	if err != nil {
-		return err
-	}
-	_, writeErr := f.Write(line)
-	closeErr := f.Close()
-	if writeErr != nil {
-		return writeErr
-	}
-	return closeErr
+	return jsonlines.Append(filepath.Join(s.dir, messagesFile), msg)
 }
 
 // maxMessageBytes is the longest message that is read. One of an agent carries everything

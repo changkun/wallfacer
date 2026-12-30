@@ -1,8 +1,8 @@
 // SPDX-FileCopyrightText: 2026 Changkun Ou
 // SPDX-License-Identifier: MIT
 
-// Package jsonlines reads files with a JSON value on each line, of which one bad line does
-// not take the others along.
+// Package jsonlines reads and writes files with a JSON value on each line, of which one bad line
+// does not take the others along.
 package jsonlines
 
 import (
@@ -79,4 +79,19 @@ func next(r *bufio.Reader, most int) (line []byte, err error) {
 		return nil, ErrTooLong
 	}
 	return line, nil
+}
+
+// Append writes a value on a line of its own at the end of a file, which it makes when there is
+// none. The line is written in one piece, so those of several writers do not mix.
+func Append(file string, value any) error {
+	line, err := json.Marshal(value, jsonopt.Write)
+	if err != nil {
+		return err
+	}
+	f, err := os.OpenFile(file, os.O_APPEND|os.O_CREATE|os.O_WRONLY, 0o644)
+	if err != nil {
+		return err
+	}
+	_, err = f.Write(append(line, '\n'))
+	return errors.Join(err, f.Close())
 }

@@ -69,3 +69,22 @@ func TestRead_WhereNoFileIs(t *testing.T) {
 		t.Errorf("a folder in the place of a file has %v and no error", values)
 	}
 }
+
+func TestAppend(t *testing.T) {
+	file := filepath.Join(t.TempDir(), "lines")
+	for _, v := range []map[string][]string{{"b": nil, "a": {"<x>"}}, {"c": {"two\nlines"}}} {
+		if err := jsonlines.Append(file, v); err != nil {
+			t.Fatal(err)
+		}
+	}
+	const want = `{"a":["\u003cx\u003e"],"b":null}` + "\n" + `{"c":["two\nlines"]}` + "\n"
+	if text, err := os.ReadFile(file); err != nil || string(text) != want {
+		t.Errorf("the file has %q, %v, want %q", text, err, want)
+	}
+	if err := jsonlines.Append(filepath.Join(file, "none"), 1); err == nil {
+		t.Error("a line is in a folder that is none")
+	}
+	if err := jsonlines.Append(file, func() {}); err == nil {
+		t.Error("a function is a line")
+	}
+}
