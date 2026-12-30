@@ -25,7 +25,7 @@ const FORMULA = { file: 'internal/report/csv.go', line: 22, says: 'The name of a
 const TODAY = [
   {
     id: TASK.signIn, title: 'Sign in with a device code', status: 'done', at: minutesAgo(205), prompt: text('sign-in-prompt'), criteria: text('sign-in-criteria'),
-    tags: ['cli', 'priority:high', 'impact:5'], fields: { spec_source_path: 'specs/api/device-sign-in.md', budget: { minutes: 45, cost_usd: 5 } },
+    tags: ['cli', 'priority:high'], fields: { spec_source_path: 'specs/api/device-sign-in.md', budget: { minutes: 45, cost_usd: 5 } },
     evidence: [
       { given: 1, says: '`slow_down` makes the interval five seconds longer each time.', by: 'test', run: 'go test -run TestPollTokenSlowsDown ./internal/oauth', before: '--- FAIL: TestPollTokenSlowsDown (5.00s)\n    devicecode_test.go:64: waited 5s, want 10s\nFAIL', after: 'ok  \ttally/internal/oauth\t0.040s' },
       { given: 2, says: 'An expired code ends with a sentence that says what to do.', by: 'output', run: 'go run . login', after: 'Open https://id.example/device and enter WDJB-MJHT\n\nThe code has expired. Run `tally login` again to get a new one.' },
@@ -77,7 +77,7 @@ const TODAY = [
   },
   {
     id: TASK.csv, title: 'Export the week as CSV', status: 'waiting', at: minutesAgo(150), prompt: 'Add `tally export`, which prints the hours of this week as CSV: one line for each day and project.\n\nThe hours must be the ones that `tally week` prints.',
-    criteria: '- Names with commas and quotes stay as they are.\n- The hours equal those of `tally week`.', tags: ['reports', 'priority:high', 'impact:4'], fields: { spec_source_path: 'specs/reports/csv-export.md', budget: { minutes: 45, cost_usd: 5 } },
+    criteria: '- Names with commas and quotes stay as they are.\n- The hours equal those of `tally week`.', tags: ['reports', 'priority:high'], fields: { spec_source_path: 'specs/reports/csv-export.md', budget: { minutes: 45, cost_usd: 5 } },
     files: { 'the week by hand.csv': 'day,project,hours\n2026-03-02,website,3.25\n2026-03-02,"Rail, north",4.50\n2026-03-03,website,6.00\n' },
     evidence: [
       { given: 1, says: 'Names with commas and quotes stay as they are.', by: 'test', run: 'go test -run TestCSV ./internal/report', before: '--- FAIL: TestCSVNames (0.00s)\n    csv_test.go:31: got 4 fields, want 3\nFAIL', after: 'ok  \ttally/internal/report\t0.031s' },
@@ -123,7 +123,7 @@ const TODAY = [
   },
   {
     id: TASK.running, title: 'Show what is running on the page', status: 'waiting', at: minutesAgo(88), workflow: 'careful-change', prompt: 'The page of the week should say which project is running and for how long. Show nothing while nothing is running.',
-    tags: ['web', 'priority:medium', 'impact:3'], fields: { spec_source_path: 'specs/web/running-entry.md' },
+    tags: ['web', 'priority:medium'], fields: { spec_source_path: 'specs/web/running-entry.md' },
     evidence: [
       { says: 'The page says which project is running and for how long.', by: 'picture', file: 'running.png' },
       { says: 'Nothing is shown while nothing is running.', by: 'output', run: 'curl -i localhost:7171/api/running', after: 'HTTP/1.1 204 No Content', old: true },
@@ -168,7 +168,7 @@ const TODAY = [
   {
     // demo.sh writes to it, so that it works while somebody looks.
     id: TASK.signOut, title: 'Sign out and forget the token', status: 'waiting', at: minutesAgo(34), prompt: 'Add `tally logout`. It removes the token from this computer.\n\nSigning out twice is no error.',
-    tags: ['cli', 'priority:medium', 'impact:3'], fields: { spec_source_path: 'specs/api/sign-out.md' },
+    tags: ['cli', 'priority:medium'], fields: { spec_source_path: 'specs/api/sign-out.md' },
     turns: [{
       minutes: 11, cost: 0.58, pause: 20, answer: '`tally logout` removes `~/.tally/token.json`. A second time it does nothing and says the same.\n\nThe identity server still accepts the old token until it expires. Shall I also tell it that the token is no longer used?',
       steps: [['read', 'specs/api/sign-out.md'], ['read', 'internal/cli/auth.go'], ['edit', 'internal/cli/auth.go', 'func login(', 'func logout('], ['write', 'internal/cli/auth_test.go', 'package cli'], ['run', 'go test ./internal/cli', 'Run the tests of the command line'], TESTS, PASSED],
@@ -177,7 +177,7 @@ const TODAY = [
   },
   {
     id: TASK.tags, title: 'Add up the hours by tag', status: 'failed', at: minutesAgo(76), prompt: 'Words that begin with # in the note of an entry are tags. Add `tally week --by tag`, which adds up the hours by tag instead of by project.',
-    tags: ['reports', 'priority:low', 'impact:2'],
+    tags: ['reports', 'priority:low'],
     turns: [{
       minutes: 9, cost: 0.37, answer: 'API Error: the model is overloaded. Please try again later.',
       steps: [['read', 'internal/report/week.go'], ['write', 'internal/report/tags.go', 'package report'], ['say', 'The sum by tag is there. Next is the option of the command.'], ['read', 'internal/cli/week.go']],
@@ -194,7 +194,7 @@ const TODAY = [
     }],
   },
   {
-    id: TASK.restore, title: 'Say how to go back to an earlier copy', status: 'done', harness: 'codex', prompt: 'tally keeps ten copies of the file of the entries. Write a page in docs/ that says how to go back to one of them.', tags: ['docs', 'impact:2'],
+    id: TASK.restore, title: 'Say how to go back to an earlier copy', status: 'done', harness: 'codex', prompt: 'tally keeps ten copies of the file of the entries. Write a page in docs/ that says how to go back to one of them.', tags: ['docs'],
     turns: [{
       minutes: 7, cost: 0.29, pause: 16, answer: 'Added `docs/backup.md` with four steps. I followed them once with a file of my own.',
       steps: [['read', 'internal/entries/backup.go'], ['run', 'go run . list', 'Look at the entries'], ['write', 'docs/backup.md', '# Going back to an earlier copy']],
@@ -204,9 +204,9 @@ const TODAY = [
 ];
 
 const BACKLOG = [
-  { id: TASK.signInPage, title: 'Sign in on the page', status: 'backlog', position: 0, at: minutesAgo(52), prompt: 'Add a button to the page that starts the same sign-in as `tally login` and shows the code. Once somebody is signed in, it shows their name and a button to sign out.', tags: ['web', 'priority:high', 'impact:4'], fields: { depends_on: [TASK.signIn, TASK.signOut] } },
-  { id: TASK.month, title: 'Report of the month', status: 'backlog', position: 1, at: minutesAgo(47), prompt: 'Add `tally month`. It adds up a month as `tally week` does for a week, and takes an earlier month as `2026-02`.', tags: ['reports', 'priority:medium', 'impact:3'], fields: { scheduled_at: day(-1, '09:00') } },
-  { id: TASK.importing, title: 'Read entries from a CSV file', status: 'backlog', position: 2, harness: 'codex', at: minutesAgo(45), prompt: 'Add `tally import <file>`. It reads entries that another program has exported, and says how many lines it could not read.', tags: ['cli', 'priority:low', 'impact:2'] },
+  { id: TASK.signInPage, title: 'Sign in on the page', status: 'backlog', position: 0, at: minutesAgo(52), prompt: 'Add a button to the page that starts the same sign-in as `tally login` and shows the code. Once somebody is signed in, it shows their name and a button to sign out.', tags: ['web', 'priority:high'], fields: { depends_on: [TASK.signIn, TASK.signOut] } },
+  { id: TASK.month, title: 'Report of the month', status: 'backlog', position: 1, at: minutesAgo(47), prompt: 'Add `tally month`. It adds up a month as `tally week` does for a week, and takes an earlier month as `2026-02`.', tags: ['reports', 'priority:medium'], fields: { scheduled_at: day(-1, '09:00') } },
+  { id: TASK.importing, title: 'Read entries from a CSV file', status: 'backlog', position: 2, harness: 'codex', at: minutesAgo(45), prompt: 'Add `tally import <file>`. It reads entries that another program has exported, and says how many lines it could not read.', tags: ['cli', 'priority:low'] },
 ];
 
 // The work of the weeks before. `key` is that of its commit in workspace.mjs.

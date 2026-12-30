@@ -194,6 +194,7 @@ before you merge it.
   of 25 MB each. They get into no commit.
 
 - **View arranges the board** as columns, a list or lanes, and groups and orders the tasks.
+  The order by the `impact:` tag is gone: nothing gives a task this tag any more.
   **Trash** is beside **Archived**, below the last finished task.
 
 - **Stop ends the turn of an agent and keeps its changes.** Until now you could only cancel the

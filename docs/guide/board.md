@@ -76,7 +76,7 @@ Your browser keeps your last choice between **Later** and **Now** for the next t
 
 | Option | What it does |
 |---|---|
-| **Tags** | Words to filter by. `priority:high` and `impact:8` are shown first on the card, and the backlog can be ordered by impact. |
+| **Tags** | Words to filter by. `priority:high` is shown first on the card. |
 | **Blocked by** | Tasks whose work has to be merged first. |
 | **Requirements** | What has to be true when the task is done. |
 | **Budget** | How much time and money you think the task may take. |
@@ -355,14 +355,14 @@ An `@` at the start of the filter takes you to the search too.
 | Choice | What it does |
 |---|---|
 | **Group** | What the tasks are grouped by: their status, [project](projects.md), person, tag or model. Only what divides your tasks is offered. A list can also have no groups. |
-| **Order** | **Manual**, or first those created last, changed last, with the highest cost, or with the highest `impact:` tag. |
+| **Order** | **Manual**, or first those created last or changed last. |
 | **Cards** | **Small**, or **Large** with the text, the spec, the cost and all notes about the task. |
 
 The menu **…** of **Done** has which finished tasks are shown: **All**, those of the past **Week**, or **None**. While some are not shown, the head of the column has their number; press it to see them again.
 
 On a phone the board has [one arrangement](#columns) and no menu **View**. A card has no menu either: open the task for its other actions.
 
-A task with several tags is in the group of its first one. `priority:` and `impact:` are no groups.
+A task with several tags is in the group of its first one. `priority:` is no group.
 
 **Manual** lets you drag the tasks of the backlog into order. **To top** in the menu of a card puts it before all others, also those that the filter hides. With the focus on a card, `Alt+↑` and `Alt+↓` (`Option` on a Mac) move it by one place.
 

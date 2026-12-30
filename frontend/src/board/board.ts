@@ -3,7 +3,6 @@
 import { defineStore } from 'pinia';
 import { computed, ref, watch } from 'vue';
 import { steady } from '../lib/steady';
-import { getStored, removeStored } from '../lib/storage';
 import { useMedia } from '../lib/useSize';
 import { modelOfTask } from '../models/models';
 import { ALL, useProjectsStore } from '../projects/projects';
@@ -30,7 +29,6 @@ const byOrder = (a: Placed, b: Placed) => a.place - b.place || a.made - b.made;
 // The places of what the team shares and of the rest are not of one order.
 const sharedFirst = (a: Placed, b: Placed) => Number(!onTeam(a)) - Number(!onTeam(b)) || byOrder(a, b);
 const lastFirst = (a: Placed, b: Placed) => b.changed - a.changed;
-const EARLIER_ORDER = 'wallfacer-backlog-sort-mode';
 const WEEK = 7 * 24 * 3600_000;
 
 export const useBoardStore = defineStore('board', () => {
@@ -64,9 +62,6 @@ export const useBoardStore = defineStore('board', () => {
   const shownAs = computed(() => (onPhone.value ? STANDARD : chosen.value));
   /** A line has no room for more. */
   const large = computed(() => shownAs.value.cards === 'large' && shownAs.value.layout !== 'list');
-  // The order of the backlog was a choice of its own before there were others.
-  if (getStored(EARLIER_ORDER) === 'impact') change({ order: 'impact' });
-  removeStored(EARLIER_ORDER);
 
   // The order of a backlog that a team shares, from when the person has changed it until the server tells it.
   const dropped = ref<string[]>();

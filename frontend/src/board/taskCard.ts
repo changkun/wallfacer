@@ -106,7 +106,7 @@ export function useTaskCard(props: TaskCardProps) {
   /** The filter has found something that the title does not have. */
   const foundBelow = computed(() => board.asked.words.some((w) => !name.value.toLowerCase().includes(w.toLowerCase())));
   const excerpt = computed(() => (board.large || foundBelow.value ? text.value : facts.value.words?.text ?? ''));
-  const tags = computed(() => cardTags(props.task.tags ?? [], board.view.order === 'impact' && props.task.status === 'backlog').filter((t) => board.tellsTag(t.rawTag, props.task.tags ?? [])));
+  const tags = computed(() => cardTags(props.task.tags ?? []).filter((t) => board.tellsTag(t.rawTag, props.task.tags ?? [])));
 
   /** The issue or the error that it is for. */
   const origin = computed(() => props.task.about && { ...props.task.about, name: originName(props.task.about, placesOf(workspace.state)) });

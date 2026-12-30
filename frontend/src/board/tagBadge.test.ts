@@ -7,9 +7,6 @@ describe('classifyTag', () => {
     expect(classifyTag('priority:critical')).toMatchObject({ kind: 'priority', label: 'critical', tone: 'err' });
     expect(classifyTag('priority:low')).toMatchObject({ kind: 'priority', label: 'low', tone: '' });
   });
-  it('prefixes impact', () => {
-    expect(classifyTag('impact:3')).toMatchObject({ kind: 'impact', label: 'impact 3', tone: '' });
-  });
   it('says that a routine made the task, without the ID of it', () => {
     expect(classifyTag('spawned-by:abc')).toMatchObject({ kind: 'spawned', rawTag: 'spawned-by:abc', label: 'routine' });
   });
@@ -19,8 +16,8 @@ describe('classifyTag', () => {
 });
 
 describe('orderTags', () => {
-  it('puts priority first, then impact, labels, provenance', () => {
-    const out = orderTags(['frontend', 'spawned-by:r1', 'impact:4', 'priority:high']).map((t) => t.kind);
-    expect(out).toEqual(['priority', 'impact', 'label', 'spawned']);
+  it('puts priority first, then labels, provenance', () => {
+    const out = orderTags(['frontend', 'spawned-by:r1', 'priority:high']).map((t) => t.kind);
+    expect(out).toEqual(['priority', 'label', 'spawned']);
   });
 });

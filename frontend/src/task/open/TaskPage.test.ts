@@ -189,11 +189,11 @@ describe('the open task', () => {
     windowIs(width);
     const about = { kind: 'issue' as const, source: 'acme/app', id: '12', title: 'The wrong week', url: 'https://github.com/acme/app/issues/12', closes: true };
     const usage = { input_tokens: 1000, output_tokens: 1, cache_read_input_tokens: 0, cache_creation_input_tokens: 0, cost_usd: 1.5 };
-    const over = { about, spec_source_path: 'specs/week.md', flow_id: 'crew-2', tags: ['ui', 'priority:high', 'impact:4'], budget: { minutes: 45 }, worked_ms: 31 * 60_000, usage };
+    const over = { about, spec_source_path: 'specs/week.md', flow_id: 'crew-2', tags: ['ui', 'priority:high'], budget: { minutes: 45 }, worked_ms: 31 * 60_000, usage };
     await withProjects(SEARCH);
     await open(over, { 'GET /api/flows': [{ slug: 'crew-2', name: 'The crew', steps: [] }], 'GET /api/agents': [] });
     expect(facts()).toEqual(['Claude', 'week', '31 of 45 min', '$1.50']);
-    expect([fact('Workflow'), fact('Tags'), fact('Issue')]).toEqual(['The crew', 'high, impact 4, ui', 'acme/app#12 The wrong week Closes when merged into the default branch']);
+    expect([fact('Workflow'), fact('Tags'), fact('Issue')]).toEqual(['The crew', 'high, ui', 'acme/app#12 The wrong week Closes when merged into the default branch']);
     expect(control('acme/app#12 The wrong week').getAttribute('href')).toBe(about.url);
     expect(fact('Project')).toContain('General');
   });

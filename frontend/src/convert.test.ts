@@ -49,7 +49,7 @@ describe('what an earlier version has kept in the browser', () => {
   });
 
   it.each([
-    [{ rows: 'person', order: 'cost', empty: true }, { layout: 'lanes', lanes: 'person', order: 'cost' }],
+    [{ rows: 'person', order: 'newest', empty: true }, { layout: 'lanes', lanes: 'person', order: 'newest' }],
     [{ group: 'tag', rows: 'status', shown: ['tags', 'text'] }, { layout: 'lanes', group: 'tag', lanes: 'tag', cards: 'large' }],
     [{ group: 'project', rows: 'model' }, { layout: 'lanes', group: 'project', lanes: 'model' }],
     [{ layout: 'list', rows: 'project', finished: 'week' }, { layout: 'list', finished: 'week' }],
@@ -60,8 +60,8 @@ describe('what an earlier version has kept in the browser', () => {
     stores();
     expect(useBoardStore().view).toEqual({ ...STANDARD, ...after });
     // What is chosen after that is kept without what has no place any more.
-    useBoardStore().change({ order: 'impact' });
-    expect(JSON.parse(getStored('wallfacer-display:board')!)).toEqual({ ...after, order: 'impact' });
+    useBoardStore().change({ order: 'changed' });
+    expect(JSON.parse(getStored('wallfacer-display:board')!)).toEqual({ ...after, order: 'changed' });
   });
 
   it('has a board whose choices cannot be read as they are', () => {

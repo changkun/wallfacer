@@ -228,10 +228,10 @@ describe('the order of the backlog', () => {
     expect(server.sent(place('c'))).toEqual([{ after: 'a' }, { after: null }]);
   });
 
-  it('is not theirs to change while it is by impact', async () => {
+  it('is not theirs to change while it is by the last change', async () => {
     const server = serve({});
     await board(at('a', 'b'));
-    useBoardStore().change({ order: 'impact' });
+    useBoardStore().change({ order: 'changed' });
     await settle();
     await press('More for “Task b”');
     expect(says()).not.toContain('To top');

@@ -2,7 +2,7 @@
 import { valuesIn, type Values, type View } from '../lib/display';
 
 export type GroupBy = 'status' | 'project' | 'person' | 'tag' | 'model' | 'none';
-export type OrderBy = 'hand' | 'newest' | 'changed' | 'cost' | 'impact';
+export type OrderBy = 'hand' | 'newest' | 'changed';
 export type Finished = 'all' | 'week' | 'none';
 
 export interface BoardView extends View {
@@ -21,7 +21,7 @@ export const STANDARD: BoardView = { layout: 'columns', group: 'status', lanes: 
 
 export const LAYOUTS: Record<BoardView['layout'], string> = { columns: 'Columns', list: 'List', lanes: 'Lanes' };
 export const GROUPS: Record<GroupBy, string> = { status: 'Status', project: 'Project', person: 'Person', tag: 'Tag', model: 'Model', none: 'None' };
-export const ORDERS: Record<OrderBy, string> = { hand: 'Manual', newest: 'Created', changed: 'Updated', cost: 'Cost', impact: 'Impact' };
+export const ORDERS: Record<OrderBy, string> = { hand: 'Manual', newest: 'Created', changed: 'Updated' };
 export const CARDS: Record<BoardView['cards'], string> = { small: 'Small', large: 'Large' };
 export const FINISHED: Record<Finished, string> = { all: 'All', week: 'Week', none: 'None' };
 

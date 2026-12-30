@@ -65,8 +65,8 @@ tasks that are shown, and says so when these are not all.
 
 Dragging does two things. Inside the backlog it changes the order. From the
 backlog into In progress it starts the task, and the card stays where it was
-until the server has started it. In the order by impact, tasks cannot be moved
-within the backlog, since the place would mean nothing.
+until the server has started it. In an order other than Manual, tasks cannot be
+moved within the backlog, since the place would mean nothing.
 
 Right below the last card of Done is the line for what is over: **Archived** (`ArchivedTasks.vue`),
 closed at first and loaded in pages, so its size never slows the board down, and beside it

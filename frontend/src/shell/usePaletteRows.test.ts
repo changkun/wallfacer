@@ -334,10 +334,10 @@ describe('the search for a text', () => {
 
   it('shows the tags of a task found by them as the board does', async () => {
     await openSearch({ answers: { 'GET /tasks/search': [
-      { ...task('cccccccc', 'Audit', 'waiting', 3, { tags: ['spawned-by:88888888', 'impact:4'] }), matched_field: 'tags', snippet: 'spawned-by:88888888' },
+      { ...task('cccccccc', 'Audit', 'waiting', 3, { tags: ['spawned-by:88888888', 'cli'] }), matched_field: 'tags', snippet: 'spawned-by:88888888' },
     ] } });
     await look('by');
-    expect(says('Audit')).toContain('impact 4, routine');
+    expect(says('Audit')).toContain('cli, routine');
   });
 
   it('says what was not searched when the server does not answer', async () => {
