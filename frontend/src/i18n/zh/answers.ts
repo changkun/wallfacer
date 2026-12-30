@@ -222,4 +222,12 @@ export const answers = {
   'The transcription timed out. Try again.': '转写超时，请重试。',
   'The transcription service does not support this audio. Check the model in Settings › Recording.': '转写服务不支持这段音频，请在“设置 › 录音”中检查模型。',
   'No speech detected. Check that the right microphone is selected and not muted.': '没有检测到语音。请检查是否选对了麦克风，并且没有静音。',
+
+  // Rules of an organization
+  'Your organization requires a pull request for this branch. Nothing was pushed.': '组织要求这个分支通过 pull request 合并，没有推送任何内容。',
+  'Your organization requires a review by an agent before a merge. Start a review first.': '组织要求合并前由 agent 评审，请先开始评审。',
+  'Your organization requires approval by another person. This pull request is not approved yet.': '组织要求由另一个人批准，这个 pull request 还没有获得批准。',
+  'Your organization allows only owners to release.': '组织只允许所有者发布。',
+  'Your organization allows no exceptions to this rule.': '组织不允许绕过这条规则。',
+  'Enter a short reason. It is recorded in the commit.': '请输入简短的原因，它会记录在提交中。',
 };

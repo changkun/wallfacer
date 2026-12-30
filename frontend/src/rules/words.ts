@@ -2,10 +2,14 @@
 // called the same.
 import type { TeamRules } from '../api/types';
 import type { ModelAccount, RuleLand, RuleName } from '../api/types.gen';
+import { t } from '../i18n';
+import { listed } from '../lib/format';
 import { ACCOUNT } from '../lib/labels';
 
 /** What follows "Changes are merged". */
-export const LANDS: Record<RuleLand, string> = { pull: 'by pull request', pull_merged: 'by a person in a pull request', push: 'by direct push' };
+export const LANDS: Record<RuleLand, string> = {
+  pull: t('by pull request'), pull_merged: t('by a person in a pull request'), push: t('by direct push'),
+};
 
 /**
  * The rules for which a person can have a reason to do it anyway, unless an owner says that
@@ -27,25 +31,26 @@ export interface Sentence {
   firm: boolean;
 }
 
-const all = (names: string[], word = 'and') => (names.length < 2 ? names.join() : `${names.slice(0, -1).join(', ')} ${word} ${names.at(-1)}`);
-export const accountsOf = (accounts: ModelAccount[]) => all(accounts.map((a) => (a === 'others' ? 'other providers' : ACCOUNT[a])));
+/** "A", "A or B", "A, B or C" */
+const anyOf = (names: string[]) => (names.length < 2 ? names.join('') : t('{0} or {1}', { as: 'names' }, names.slice(0, -1).join(t(', ')), names.at(-1)));
+export const accountsOf = (accounts: ModelAccount[]) => listed(accounts.map((a) => (a === 'others' ? t('other providers') : ACCOUNT[a])));
 
 /** What has been said, one sentence for each rule. */
 export function sentences(r: TeamRules): Sentence[] {
   const said: [RuleName, string | false | undefined][] = [
-    ['land', r.land && `Changes are merged ${LANDS[r.land]}`],
-    ['review', r.review && (r.review === 'agent' ? 'An agent reviews changes before they are merged' : 'Another person approves changes before they are merged')],
-    ['look', r.look_at.length > 0 && `A person reviews changes in ${all(r.look_at, 'or')}`],
-    ['alone', r.alone && { nothing: 'No automation', start: 'Automation may start tasks, people merge them' }[r.alone]],
-    ['accounts', r.accounts.length > 0 && `Only models from ${accountsOf(r.accounts)}`],
-    ['release', r.owners_release && 'Only owners can release'],
-    ['record', r.recorded && 'Commits record who approved the work'],
+    ['land', r.land && t('Changes are merged {0}', LANDS[r.land])],
+    ['review', r.review && (r.review === 'agent' ? t('An agent reviews changes before they are merged') : t('Another person approves changes before they are merged'))],
+    ['look', r.look_at.length > 0 && t('A person reviews changes in {0}', anyOf(r.look_at))],
+    ['alone', r.alone && { nothing: t('No automation'), start: t('Automation may start tasks, people merge them') }[r.alone]],
+    ['accounts', r.accounts.length > 0 && t('Only models from {0}', accountsOf(r.accounts))],
+    ['release', r.owners_release && t('Only owners can release')],
+    ['record', r.recorded && t('Commits record who approved the work')],
   ];
   return said.flatMap(([rule, text]) => (text ? [{ rule, text, firm: excusable(r).includes(rule) && r.firm.includes(rule) }] : []));
 }
 
 /** Which repositories they are about. */
-export const about = ({ repositories, except }: TeamRules) => `${all(repositories)}${except.length ? `, except ${all(except)}` : ''}`;
+export const about = ({ repositories, except }: TeamRules) => (except.length ? t('{0}, except {1}', listed(repositories), listed(except)) : listed(repositories));
 
 const lines = (text: string[]) => [...new Set(text.map((l) => l.trim()).filter(Boolean))];
 
