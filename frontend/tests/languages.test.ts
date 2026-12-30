@@ -15,6 +15,7 @@ const FINISHED = [
   'hooks/',
   'lib/',
   'preview/',
+  'recording/',
   'settings/AppearanceTab.vue',
   'settings/SettingsPage.vue',
   'shell/',

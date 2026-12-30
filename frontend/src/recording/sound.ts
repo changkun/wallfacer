@@ -1,5 +1,6 @@
 // The parts of the browser that a recording needs: the microphone, the sound of a call,
 // and the thread that has their samples. All other code of the console gets it from here.
+import { t } from '../i18n';
 import worklet from './capture.worklet.ts?worker&url';
 
 /** Samples of a quarter of a second or less, 16,000 a second, of both sides for the same moment. */
@@ -22,14 +23,14 @@ export interface Listening {
 }
 
 const WHY = {
-  unsupported: 'The browser blocks the microphone on this page. Use an https address, or the computer that Wallfacer runs on.',
-  refused: 'Microphone access is blocked. Allow it in the browser and in the system settings.',
-  nothing: 'No microphone found.',
-  busy: 'The microphone is not available. Another app may be using it.',
-  not_shared: 'No audio was shared. Share the tab or screen with the call, or record the microphone only.',
-  no_sound: 'The share has no audio. Share a tab or the whole screen, and turn on audio in the same dialog.',
-  failed: 'The browser could not start recording.',
-} as const;
+  unsupported: t('The browser blocks the microphone on this page. Use an https address, or the computer that Wallfacer runs on.'),
+  refused: t('Microphone access is blocked. Allow it in the browser and in the system settings.'),
+  nothing: t('No microphone found.'),
+  busy: t('The microphone is not available. Another app may be using it.'),
+  not_shared: t('No audio was shared. Share the tab or screen with the call, or record the microphone only.'),
+  no_sound: t('The share has no audio. Share a tab or the whole screen, and turn on audio in the same dialog.'),
+  failed: t('The browser could not start recording.'),
+};
 
 export class SoundError extends Error {
   constructor(readonly why: keyof typeof WHY, cause?: unknown) {

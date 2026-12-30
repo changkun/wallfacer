@@ -2,6 +2,8 @@
 // of its note, so it goes on when the person goes to another page or workspace.
 import { defineStore } from 'pinia';
 import { computed, reactive, ref, shallowRef } from 'vue';
+import { t } from '../i18n';
+import { sentences } from '../lib/format';
 import { here } from '../stores/openWorkspace';
 import { reason } from '../ui/action';
 import { useToastStore } from '../ui/toast';
@@ -24,13 +26,13 @@ const SOMETHING = 16;
 const SILENT_AFTER = { me: 30, others: 60 };
 
 const WARNING = {
-  away: 'Wallfacer is not responding. Keep this window open: the recording is uploaded when the connection is back.',
-  noMicrophone: 'The microphone was disconnected. Only the call is recorded.',
-  muted: 'The microphone is muted.',
-  silent: 'No sound from the microphone. Check that the right one is selected.',
-  notShared: 'The call is no longer shared. Only the microphone is recorded.',
-  silentCall: 'No sound from the call. Check that the right tab or screen is shared, with audio.',
-} as const;
+  away: t('Wallfacer is not responding. Keep this window open: the recording is uploaded when the connection is back.'),
+  noMicrophone: t('The microphone was disconnected. Only the call is recorded.'),
+  muted: t('The microphone is muted.'),
+  silent: t('No sound from the microphone. Check that the right one is selected.'),
+  notShared: t('The call is no longer shared. Only the microphone is recorded.'),
+  silentCall: t('No sound from the call. Check that the right tab or screen is shared, with audio.'),
+};
 
 const loudest = (samples: Int16Array) => samples.reduce((most, s) => Math.max(most, Math.abs(s)), 0);
 
@@ -60,7 +62,7 @@ export const useRecorder = defineStore('recorder', () => {
 
   /** Begins to record a note. The browser asks for the microphone, and with call for the sound to share. */
   async function start(of: RecordedNote, call: boolean) {
-    if (state.value !== 'idle') throw new Error('A recording is already running. Stop it first.');
+    if (state.value !== 'idle') throw new Error(t('A recording is already running. Stop it first.'));
     state.value = 'starting';
     Object.assign(is, { away: false, muted: false, noMicrophone: false, notShared: false, heardMe: 0, heardOthers: 0, call });
     samples.value = 0;
@@ -86,7 +88,7 @@ export const useRecorder = defineStore('recorder', () => {
     sending!.add('me', me);
     if (others) sending!.add('others', others);
     if (state.value !== 'recording') return;
-    if (is.noMicrophone && (!is.call || is.notShared)) void end('The microphone was disconnected. The recording so far is saved.');
+    if (is.noMicrophone && (!is.call || is.notShared)) void end(t('The microphone was disconnected. The recording so far is saved.'));
     else sending!.send().catch((e) => end(whyOf(e)));
   }
 
@@ -95,7 +97,7 @@ export const useRecorder = defineStore('recorder', () => {
     else is.notShared = true;
   }
 
-  const whyOf = (e: unknown) => (isOver(e) ? 'It was stopped in another window, or the computer went to sleep.' : reason(e));
+  const whyOf = (e: unknown) => (isOver(e) ? t('It was stopped in another window, or the computer went to sleep.') : reason(e));
 
   /** Ends the recording. why is said when it was not the person who ended it. */
   async function end(why = '') {
@@ -110,7 +112,7 @@ export const useRecorder = defineStore('recorder', () => {
       why ||= whyOf(e);
     }
     over();
-    if (why) toasts.push(`The recording of “${title}” has ended. ${why}`, { kind: 'error', timeout: 0 });
+    if (why) toasts.push(sentences(t('The recording of “{0}” has ended.', title), why), { kind: 'error', timeout: 0 });
   }
 
   /** Tells what a note of the open workspace is called now. Many get their title while they are recorded. */
