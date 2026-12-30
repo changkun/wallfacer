@@ -120,6 +120,13 @@ export const STORIES = {
     await button(main, 'Resume').click();
     await until(button(main, 'Merge'), pass, 30, 'the repaired task');
     await shoot('3-resumed');
+    await go(page, `/board?task=${TASK.running}`);
+    await settle();
+    if (phone) await button(page, 'Fix all').click();
+    else await button(main, 'Resume').click();
+    await until(button(main, 'Merge'), pass, 30, 'the work without its problems');
+    await settle();
+    await shoot('7-repaired');
     await go(page, `/board?task=${TASK.signOut}`);
     await settle();
     if (phone) await button(page, /^More/).click();
@@ -128,6 +135,13 @@ export const STORIES = {
     await shoot('4-stopped');
     await button(main, 'Resume').click();
     await until(main.getByText('tells the identity server').filter({ visible: true }).first(), pass, 30, 'the end of the turn that was stopped');
+    if (!phone) {
+      await go(page, '/board');
+      await button(page, /^Terminal/).click();
+      await seen(page.getByText('The demo has no terminal.'), 'what is said in place of the terminal');
+      await shoot('6-terminal');
+      await page.getByRole('region', { name: 'Terminal' }).getByRole('button', { name: 'Close' }).click();
+    }
     await go(page, '/settings?tab=workspace');
     await settle();
     await page.getByRole('textbox', { name: 'Name' }).fill('Tally 2');

@@ -1,6 +1,7 @@
 // Opens every page in the demo of the website and plays its four stories to their end, light,
-// dark and as wide as a phone, and does what a visitor may do besides. It fails on something that nobody recorded, on a request that
-// leaves the window, and on an error in the browser or on the page.
+// dark and as wide as a phone, and does what a visitor may do besides. It fails on something
+// that nobody recorded, on a request that leaves the window, and on an error in the browser or
+// on the page.
 //
 //   node demo-check.mjs --demo <site/dist/demo> [--only pages|around|ask|review|automate|release|freely] [--views 'light;phone'] [--shots <folder>]
 import { mkdirSync } from 'node:fs';
@@ -27,12 +28,19 @@ if (shots) mkdirSync(shots, { recursive: true });
 const site = await serve(arg('demo'));
 const browser = await chromium.launch(BROWSER);
 
+/** What each window is still loading. `networkidle` would also wait for frames of a page that was left. */
+const loading = new WeakMap();
+
 /** A window with the demo, and what goes wrong in it. */
 async function open({ width, height, theme }, address, ready = '.app-main') {
   const context = await browser.newContext({ viewport: { width, height }, colorScheme: theme, reducedMotion: 'reduce', timezoneId: 'Europe/Berlin' });
   context.setDefaultTimeout(6000);
   const page = await context.newPage();
   const wrong = new Set();
+  const going = new Set();
+  loading.set(page, going);
+  page.on('request', (request) => going.add(request));
+  for (const end of ['requestfinished', 'requestfailed']) page.on(end, (request) => going.delete(request));
   page.on('request', (request) => { if (!/^(data|blob):/.test(request.url()) && !request.url().startsWith(site.around)) wrong.add(`leaves the window: ${request.url()}`); });
   page.on('response', (response) => { if (response.status() >= 400) wrong.add(`${response.status()} ${response.url()}`); });
   page.on('pageerror', (e) => wrong.add(`error in the browser: ${e.message}`));
@@ -46,7 +54,11 @@ async function open({ width, height, theme }, address, ready = '.app-main') {
 
 /** Everything that was asked for is there. */
 async function settle(page) {
-  await page.waitForLoadState('networkidle');
+  const until = Date.now() + 5000;
+  for (let quiet = 0; quiet < 3; quiet = loading.get(page).size ? 0 : quiet + 1) {
+    if (Date.now() > until) throw new Error(`still loading: ${[...loading.get(page)].map((request) => request.url()).join(', ')}`);
+    await page.waitForTimeout(30);
+  }
   await page.clock.runFor(700);
   await page.waitForFunction(() => !document.querySelector('[aria-busy="true"]'), undefined, { timeout: 5000 });
 }
