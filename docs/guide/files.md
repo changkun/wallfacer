@@ -27,6 +27,8 @@ The open files have their tabs in the bar. **Save** is at its right as soon as t
 
 **Save**, or `⌘S` (`Ctrl+S`), writes the file. In a git repository each save also makes a commit. A file that you have not changed follows the disk. When the file was changed on disk while you were writing, nothing is overwritten. A line above the text names the task that changed it, if one did. **Compare** shows the differences between both texts. There, **Reload** takes the one on disk, and **Overwrite** keeps yours.
 
+In a git repository, the end of the line with the cursor shows who changed this line last, when, and the subject of the commit: `You, 3d ago · cart: add the tax`. A line with changes that are in no commit yet shows `Not committed yet`. Hold the pointer over it for the date and the number of the commit. A phone does not show this.
+
 A Markdown file is shown as it looks, with its links and pictures, and so are a [web page](#web-pages-in-a-repository) and an SVG picture. **Source** shows the text, where you change it and comment on it. On a phone, both are in the menu of the bar, with **Rename** and **Delete**. Files are listed there without tabs, and those with changes that are not saved are at the top of the page.
 
 The editor takes text files up to 2 MiB. A picture is shown, up to 20 MiB, and is not changed here.

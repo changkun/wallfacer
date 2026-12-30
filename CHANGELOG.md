@@ -463,6 +463,9 @@ before you merge it.
   pages and the files that tasks changed last. Files and folders can be made, renamed and
   deleted there.
 
+- **The editor shows who changed a line last.** The line with the cursor has the author, the time
+  and the subject of the commit at its end.
+
 - **Artifacts are called Pages and are part of Files.** Wallfacer keeps new ones for each
   workspace, so they are no files of your repository. Those in a folder `artifacts` still open,
   as does any other `.html` file.

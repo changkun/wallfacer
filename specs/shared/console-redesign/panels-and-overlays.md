@@ -18,7 +18,7 @@ affects:
   - frontend/src/styles/modal.css
 effort: large
 created: 2026-09-05
-updated: 2026-12-29
+updated: 2026-12-30
 author: changkun
 dispatched_task_id: null
 ---
@@ -192,6 +192,19 @@ is named with its size and the limit.
 change is told as well. In a git repository each save makes a commit, and the
 editor says that before the save.
 
+The line of the cursor shows at its end who changed it last, when, and the subject of the
+commit (`lineHistory.ts`). It is no part of the text: it cannot be selected or copied, takes no
+room in the line, and is cut where the window ends. The tooltip has the date and the short hash.
+A file that git does not track shows nothing, and neither does a phone.
+
+`historyHere.ts` asks for all lines of a file at once (`GET …/explorer/blame`), when its lines are
+first seen and again for each new version of it. The answer names the version that its numbers are
+of, and one of another version is left out. What is written after that is followed through the
+changes of the editor, so a line keeps its commit when others are written above it. A line that was edited is
+"Not committed yet" until it is as before or saved. A failure is silent, because nobody has asked for it.
+The server says whether an author is the person who works in the folder, by the address in the
+settings of git, and does not send the addresses. It gives up after 20 seconds.
+
 `folderChanges.ts` keeps one stream of changes for the tree and all open files.
 It rests while the page is out of sight; when it begins again, everything is read again. A file is read
 when a folder that holds it has changed, and its version tells whether it is new.
@@ -208,15 +221,15 @@ when a folder that holds it has changed, and its version tells whether it is new
   with several shells.
 - `files/files.test.ts` uses the tree, the tabs and the editor as a person does,
   against a server that checks versions. `files/compare.test.ts` covers the
-  differences between two texts, `files/editorTheme.test.ts` the colors of the
-  editor.
+  differences between two texts, `files/lineHistory.test.ts` who changed the line of the
+  cursor, `files/editorTheme.test.ts` the colors of the editor.
 - `tests/designSystem.test.ts`: no blur anywhere, the bars that a page scrolls
   beneath, and colors only from the tokens.
 - The browser checks (`frontend/scripts/ui-shots/`) open `search`,
   `search-type`, `search-typed`, `search-nothing`, `search-actions`, `shortcuts`,
   `trash`, `workspaces`, `workspaces-path`, `first-start`, `first-start-other`,
   `first-start-nothing`,
-  `terminal`, `board-files`, `task-prompts`, `file-open` and `file-changed`.
+  `terminal`, `board-files`, `task-prompts`, `file-open`, `file-history` and `file-changed`.
 
 ## Decisions
 
@@ -228,5 +241,7 @@ when a folder that holds it has changed, and its version tells whether it is new
   [console redesign](../console-redesign.md).
 - **The editor has a theme of its own** (`files/editorTheme.ts`), made of the
   tokens, so that code follows the palette and light or dark like everything else.
+- **Who changed a line is no link.** The page of the commit exists, but a press behind the end of
+  a line puts the cursor there, and the second press of a double click would leave the file.
 - **Each browser check has its own browser context.** What one screen remembers,
   for instance an open chat window, cannot cover the controls of the next.
