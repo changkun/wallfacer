@@ -49,7 +49,7 @@ const other = computed(() => (props.proposal.kind === 'spec' ? 'task' as const :
 .proposal {
   display: grid;
   gap: 6px;
-  padding: 0 0 10px 22px;
+  padding: 0 9px 10px 22px; /* ends where the words of the button above it do */
   color: var(--ink-2);
   font-size: var(--fs-base);
   overflow-wrap: anywhere;
@@ -67,5 +67,10 @@ blockquote {
   display: flex;
   flex-wrap: wrap;
   gap: 2px;
+}
+@media (max-width: 860px) {
+  .proposal {
+    padding-right: 13px;
+  }
 }
 </style>
