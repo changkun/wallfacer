@@ -72,7 +72,7 @@ const excuse = (rule: RuleName, says: unknown) => (says ? {
     <RuleRow title="Automation" :help="rules.alone && ALONE[rules.alone]">
       <AppSelect :model-value="rules.alone ?? ''" :options="may" aria-label="Automation" @update:model-value="change({ alone: $event || undefined })" />
     </RuleRow>
-    <RuleRow title="Models">
+    <RuleRow title="Models" class="models">
       <span class="accounts" role="group" aria-label="Models">
         <button type="button" class="accounts__one" :aria-pressed="!rules.accounts.length" @click="change({ accounts: [] })">All</button>
         <button v-for="a in ACCOUNTS" :key="a" type="button" class="accounts__one" :aria-pressed="rules.accounts.includes(a)" @click="toggle(a)">{{ ACCOUNT[a] }}</button>
@@ -110,5 +110,14 @@ const excuse = (rule: RuleName, says: unknown) => (says ? {
 .accounts__one[aria-pressed='true'] {
   background: var(--bg-active);
   color: var(--ink);
+}
+/* On a phone the accounts stand below the name, and their words begin where it does. */
+@media (max-width: 860px) {
+  .models {
+    display: block;
+  }
+  .models .accounts {
+    margin-left: -9px;
+  }
 }
 </style>

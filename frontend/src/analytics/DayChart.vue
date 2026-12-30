@@ -95,7 +95,7 @@ const tipAt = computed(() => {
 .chart {
   position: relative;
   display: grid;
-  grid-template: 140px auto / auto 1fr;
+  grid-template: 140px auto / auto minmax(0, 1fr);
   gap: 6px 10px;
   padding: 10px 14px 0;
   font-size: var(--fs-sm);
