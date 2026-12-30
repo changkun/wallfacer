@@ -51,7 +51,18 @@ const SHIPPING = {
   }],
 };
 
-const link = (n) => `[${TASKS.find((t) => t.id === id(n)).title}](task:${id(n)})`;
+/** The name of a proposal, as src/chat/proposals.ts makes it. */
+function nameOf(text) {
+  let [a, b] = [0xdeadbeef, 0x41c6ce57];
+  for (const c of [...text].map((it) => it.charCodeAt(0))) [a, b] = [Math.imul(a ^ c, 2654435761), Math.imul(b ^ c, 1597334677)];
+  return [a, b].map((n) => (n >>> 0).toString(16).padStart(8, '0')).join('');
+}
+/** The block with which the agent proposed a task that has been made since. */
+function proposed(n, text) {
+  const made = TASKS.find((t) => t.id === id(n));
+  made.from_chat = { chat: CHAT, proposal: nameOf(`${made.title}\n${text}`) };
+  return `\`\`\`\`task ${made.title}\n${text}\n\`\`\`\``;
+}
 const person = (text, at) => ({ id: at, role: 'user', content: text, timestamp: at });
 /** An answer after so many steps, which took so many minutes. */
 const agent = (text, at, steps = 0) => ({
@@ -63,12 +74,11 @@ const agent = (text, at, steps = 0) => ({
 });
 const MESSAGES = [
   person('Rows of the CSV import are doubled when I run it twice.', yesterday(17)),
-  agent(`Each run adds all rows again. I would skip a row that is there already, by its time and text. ${link(8)} does that now.`, yesterday(17), 6),
+  agent(`Each run adds all rows again. This skips a row that is there already, by its time and text:\n\n${proposed(8, 'Skip the rows that are there already.')}`, yesterday(17), 6),
   person('The export leaves out the last day of a month. And from January the accountant wants the file on the 1st.', yesterday(18)),
-  agent(`Two tasks, the export first, because the monthly file is made from it.\n\n${link(1)} ${link(6)}`, yesterday(18)),
-  agent(`${link(1)} is ready. All 3 requirements are shown and the review found nothing.\n\nOne thing is yours to decide: an entry that still runs has no end. I would leave it out, because the accountant adds up closed days.`, ago(12), 14),
-  person('Leave it out. What comes next?', ago(6)),
-  agent(`I told the agent. After the merge I start ${link(6)}, and ${link(7)} runs on its own from then on.`, ago(5)),
+  agent(`The export ends when the last day begins, so that day is missing. The file of the month is made from the export, which comes first:\n\n${proposed(1, 'Export the last day, too.')}\n\n${proposed(6, 'Make one file of each month.')}`, yesterday(18), 14),
+  person('And an entry that still runs? It has no end.', ago(6)),
+  agent('I would leave it out, because the accountant adds up closed days. Tell the agent of the export before you merge.', ago(5), 3),
 ];
 const chat = (n, name, updated, over = {}) => ({ id: id(n), name, created: updated, updated, archived: false, mode: 'spec', project: MONTH, ...over });
 const CHATS = [
@@ -96,10 +106,18 @@ export const onProject = ({ work = true } = {}) => async (page) => {
   const all = work ? TASKS : [];
   await withEvents({
     // What the demo itself is at would come back otherwise.
-    '/tasks/stream': { projects: () => PROJECTS, snapshot: () => all, 'task-updated': () => all[0] ?? { ...TASKS[0], project: '', status: 'cancelled' } }, '/specs/stream': { snapshot: (it) => tree(it) },
+    '/tasks/stream': { projects: () => PROJECTS, agents: () => [], snapshot: () => all, 'task-updated': () => all[0] ?? { ...TASKS[0], project: '', status: 'cancelled' } }, '/specs/stream': { snapshot: (it) => tree(it) },
   })(page);
   const answer = (address, json) => page.route(address, (route) => (route.request().method() === 'GET' ? route.fulfill({ json }) : route.fallback()));
   await answer('**/api/o/**/tasks', all);
+  await page.route('**/api/inbox', async (route) => {
+    const response = await route.fetch();
+    const { items: [{ workspace }] } = await response.json();
+    const items = all.filter((t) => t.status === 'waiting' && !t.parts).map((t) => ({
+      id: t.id, kind: 'task', workspace, project: PROJECTS.find((p) => p.id === MONTH), title: t.title, why: t.result, at: t.updated_at, path: `/projects/${MONTH}?task=${t.id}`, repository: null, task: t,
+    }));
+    await route.fulfill({ response, json: { items, unread: [] } });
+  });
   await answer('**/api/o/**/shipping/release?*', { version: 'v1.5.0', notes: waiting.map((c) => `- ${c.task.title}`).join('\n') });
   await answer('**/api/o/**/agent/sessions?*', { threads: work ? CHATS : [], active_id: work ? CHAT : '', busy_thread_id: '' });
   await answer('**/api/o/**/agent/sessions', { threads: work ? CHATS : [], active_id: work ? CHAT : '', busy_thread_id: '' });

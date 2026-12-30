@@ -14,7 +14,7 @@ GUIDE="board project projects new-task-issues task-detail plan note schedule rou
 cd "$repo"
 for name in $GUIDE; do
   for theme in "" -dark; do
-    sips --resampleWidth 1600 "$shots/$name$theme.png" --out "docs/guide/images/$name$theme.png" >/dev/null
+    ffmpeg -v error -y -i "$shots/$name$theme.png" -vf scale=1600:-1:flags=lanczos -pred mixed -compression_level 100 "docs/guide/images/$name$theme.png"
   done
 done
 
