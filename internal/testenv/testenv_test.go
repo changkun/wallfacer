@@ -281,6 +281,24 @@ func TestRunIsolatedStartsGitItself(t *testing.T) {
 	}
 }
 
+// The person can have exported a key, and the tests of a server with one are other tests.
+func TestRunIsolatedForgetsAccounts(t *testing.T) {
+	restoreEnvAfter(t)
+	presetGoEnv(t)
+	names := []string{"ANTHROPIC_API_KEY", "ANTHROPIC_AUTH_TOKEN", "ANTHROPIC_BASE_URL", "CLAUDE_CODE_OAUTH_TOKEN", "OPENAI_API_KEY", "CODEX_API_KEY", "OPENAI_BASE_URL"}
+	for _, name := range names {
+		t.Setenv(name, "of the person")
+	}
+	runIsolated(func() int {
+		for _, name := range names {
+			if _, set := os.LookupEnv(name); set {
+				t.Errorf("%s is set in the tests", name)
+			}
+		}
+		return 0
+	}, io.Discard)
+}
+
 // TestRunIsolatedForgetsTheRepositoryOfAHook starts the tests as a hook of git
 // does, which names its repository in the environment, and makes a commit in
 // another folder. The repository of the hook stays as it is.

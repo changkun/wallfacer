@@ -314,6 +314,9 @@ func isolate(root string) error {
 	if err := os.Unsetenv("GIT_CONFIG_GLOBAL"); err != nil { // which git reads in place of the one in HOME
 		return err
 	}
+	if err := forgetAccounts(); err != nil {
+		return err
+	}
 	resolvers := []struct {
 		name    string
 		resolve func() (string, error)
@@ -332,6 +335,24 @@ func isolate(root string) error {
 		}
 	}
 	return gitrun.LeaveOuter()
+}
+
+// forgetAccounts takes away the keys and addresses with which the agents of the person get in to
+// an account, such as an exported ANTHROPIC_API_KEY. With one, the server asks the program of the
+// account before each turn whether somebody is signed in, and that program is a fake in a test.
+func forgetAccounts() error {
+	for id := range AgentCLIs {
+		login, _ := harness.LoginOf(id)
+		for _, name := range append([]string{login.Token, login.Key, login.Reads, login.Address}, login.Over...) {
+			if name == "" { // the program has no such variable
+				continue
+			}
+			if err := os.Unsetenv(name); err != nil {
+				return err
+			}
+		}
+	}
+	return nil
 }
 
 // pinGoEnv sets each unset variable in goEnvVars to the value `go env` reports
