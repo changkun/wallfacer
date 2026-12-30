@@ -49,11 +49,11 @@ const numbers = () => [...nav().querySelectorAll('a')].filter((a) => /\d/.test(a
 const menuOf = () => [...document.querySelectorAll('[role="menuitem"]')].map((m) => wordsOf(m));
 
 describe('the rail', () => {
-  it('has the search, then what is about the workspace, its projects with the first one last, and the work of all', async () => {
+  it('has a new chat and the search, then what is about the workspace, its projects with the first one last, and the work of all', async () => {
     await rail();
     const groups = [...nav().querySelectorAll('.rail-group')].map((g) => [...g.querySelectorAll('h2, .nav-label')].map((l) => l.textContent));
     expect(groups).toEqual([
-      ['Search'], ['Inbox', 'Schedule', 'Library'], ['Projects', 'Reports', 'Search', 'General'], ['All projects', 'Board', 'Shipping'],
+      ['New chat', 'Search'], ['Inbox', 'Schedule', 'Library'], ['Projects', 'Reports', 'Search', 'General'], ['All projects', 'Board', 'Shipping'],
     ]);
   });
 

@@ -63,7 +63,7 @@ const side = computed<SideTab>({ get: () => (tab.value === 'chat' ? 'work' : tab
 
 // --- The conversation ------------------------------------------------------------
 
-const { nameOf } = useOpenChat(id);
+const { nameOf, asksForNew } = useOpenChat(id);
 usePageChat(() => !isBelow.value);
 useBarOnCard(() => seesChat.value && !phone.value);
 
@@ -75,6 +75,14 @@ watch([wantsFocus, () => seesChat.value && !history.value], async ([wants, sees]
   await nextTick();
   talk.value?.focus();
 }, { flush: 'post' });
+
+// Asked for in the navigation, from this page or from another one. On a phone the keyboard would
+// cover the ways to begin.
+watch(() => ui.newChat === id() && asksForNew.value && !isBelow.value, (asked) => {
+  if (!asked) return;
+  ui.newChat = null;
+  if (!phone.value) wantsFocus.value = true;
+}, { immediate: true });
 
 /** The address of the page with the conversation in it, on a chat that is named. */
 function withChat(chat?: string) {

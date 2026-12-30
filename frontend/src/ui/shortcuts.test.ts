@@ -29,6 +29,13 @@ describe('shortcuts', () => {
     expect(keysOf('searchType')).toEqual(['←', '→']);
   });
 
+  // ⌘O is the browser's.
+  it('asks for Shift where a key names it, and leaves it open where none does', () => {
+    expect(matches('newChat', key('O', { metaKey: true, shiftKey: true }), true)).toBe(true);
+    expect(matches('newChat', key('o', { metaKey: true }), true)).toBe(false);
+    expect(matches('help', key('?', { shiftKey: true }), true)).toBe(true);
+  });
+
   it('finds the terminal key where it is a dead key', () => {
     expect(matches('terminal', key('Dead', { code: 'Backquote', ctrlKey: true }), true)).toBe(true);
   });

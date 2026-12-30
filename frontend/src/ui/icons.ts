@@ -30,6 +30,7 @@ export const ICONS = {
   code: '<path d="M16 18l6-6-6-6M8 6l-6 6 6 6"/>',
   'code-block': '<rect x="3" y="3" width="18" height="18" rx="2"/><path d="M10 9l-3 3 3 3M14 9l3 3-3 3"/>',
   commit: '<circle cx="12" cy="12" r="4"/><path d="M2 12h6M16 12h6"/>',
+  compose: '<path d="M12 4H5a2 2 0 0 0-2 2v13a2 2 0 0 0 2 2h13a2 2 0 0 0 2-2v-7M18.4 2.6a2 2 0 0 1 3 3L12.5 14.5 9 15.5l1-3.5z"/>',
   computer: '<rect x="4" y="4.5" width="16" height="11.5" rx="1.5"/><path d="M2 20h20"/>',
   contrast: '<circle cx="12" cy="12" r="9"/><path d="M12 3a9 9 0 0 1 0 18z" fill="currentColor"/>',
   copy: '<rect x="9" y="9" width="13" height="13" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/>',

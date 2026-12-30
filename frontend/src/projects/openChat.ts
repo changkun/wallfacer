@@ -8,6 +8,8 @@ import { isNew, NEW } from '../chat/talks';
 import { projectLink } from '../lib/links';
 
 const ADDRESS_OF_NEW = 'new';
+/** The page of a project with a chat that begins with the next message. */
+export const newChatLink = (project: string) => projectLink(project, ADDRESS_OF_NEW);
 
 export function useOpenChat(project: () => string) {
   const route = useRoute();
@@ -15,6 +17,8 @@ export function useOpenChat(project: () => string) {
   const chats = useChatStore();
 
   const named = computed(() => (typeof route.query.chat === 'string' ? route.query.chat : ''));
+  /** The address asks for a new one, whatever was open before. */
+  const asksForNew = computed(() => named.value === ADDRESS_OF_NEW);
   const nameOf = (chat: string) => (isNew(chat) ? ADDRESS_OF_NEW : chat);
   const isHere = (chat: string) => chats.shown.some((c) => c.id === chat);
   /** Without a name, a message that was begun is gone on with. */
@@ -29,7 +33,7 @@ export function useOpenChat(project: () => string) {
     led = loaded.value;
     if (!led) return;
     const chat = chats.find(named.value);
-    if (named.value === ADDRESS_OF_NEW) open(NEW);
+    if (asksForNew.value) open(NEW);
     // Whoever has the link does not know that the chat was moved.
     else if (chat && (chat.project ?? '') !== project()) void router.replace(projectLink(chat.project ?? '', chat.id));
     else open(chat ? chat.id : usual());
@@ -42,5 +46,5 @@ export function useOpenChat(project: () => string) {
     if (led && named.value && named.value !== nameOf(now)) void router.replace({ query: { ...route.query, chat: nameOf(now) } });
   });
 
-  return { nameOf };
+  return { nameOf, asksForNew };
 }

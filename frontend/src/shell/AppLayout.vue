@@ -34,6 +34,7 @@ import RecordingWarning from './RecordingWarning.vue';
 import ShortcutsDialog from './ShortcutsDialog.vue';
 import Topbar from './Topbar.vue';
 import WhoseWorkspace from './WhoseWorkspace.vue';
+import { useNewChat } from './newChat';
 import { useNewTask } from './newTask';
 import { useAccount } from './useAccount';
 import { usePageLoading } from './usePageLoading';
@@ -88,8 +89,10 @@ const chatShown = computed(() => workspaces.activeId !== '' && chat.open && !cha
 const chatStarted = ref(false);
 watch(chatShown, (on) => { if (on) chatStarted.value = true; }, { immediate: true });
 
+const newChat = useNewChat();
 useShortcuts({
   palette: () => { ui.showPalette = true; },
+  newChat: () => { if (workspaces.activeId) void newChat(); },
   newTask: useNewTask(),
   terminal: () => { if (workspaces.activeId) dock.toggleTerminal(); },
   files: () => {

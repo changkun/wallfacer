@@ -15,6 +15,7 @@ import SchedulePage from '../schedule/SchedulePage.vue';
 import Topbar from '../shell/Topbar.vue';
 import { useSpecStore } from '../stores/specs';
 import { useTaskStore } from '../stores/tasks';
+import { useUiStore } from '../stores/ui';
 import Toaster from '../ui/Toaster.vue';
 import { ALL, useProjectsStore } from './projects';
 
@@ -207,15 +208,22 @@ describe('the search', () => {
     expect(router.currentRoute.value.path).toBe('/projects/p1');
   });
 
-  it('makes a project, and begins a chat in the one that the page is about', async () => {
+  it('makes a project, and begins a chat in none or in the one that the page is about', async () => {
     const { router } = await openSearch({ tasks: [] });
     await withProjects();
     await router.push('/projects/p1');
     await fill(searchField(), 'new project');
     expect(groups().Actions).toEqual(['New project…']);
     await fill(searchField(), 'new chat');
+    expect(groups().Actions).toEqual(['New chat', 'New chat in Reports']);
+    rowOf('New chat in Reports').click();
+    await settle();
+    expect(router.currentRoute.value.fullPath).toBe('/projects/p1?chat=new');
+    useUiStore().showPalette = true;
+    await settle();
+    await fill(searchField(), 'new chat');
     rowOf('New chat').click();
     await settle();
-    expect([router.currentRoute.value.path, useChatStore().open]).toEqual(['/projects/p1', 'new']);
+    expect(router.currentRoute.value.fullPath).toBe('/projects/first?chat=new');
   });
 });

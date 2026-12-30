@@ -30,6 +30,8 @@ export const useUiStore = defineStore('ui', () => {
 
   // The dialog that writes a new task is open.
   const newTask = ref(false);
+  // The project in which a new chat was asked for, until its page has it on screen.
+  const newChat = ref<string | null>(null);
   const showTrash = ref(false);
   // The task whose settings are being changed.
   const editTaskId = ref<string | null>(null);
@@ -56,7 +58,7 @@ export const useUiStore = defineStore('ui', () => {
     showPalette, paletteSeed, openPaletteWith,
     showShortcuts, showWorkspaces, folderWanted, openFolder, folderToGive,
     switchingWorkspace, showMore,
-    newTask, editTaskId, lookFirst, handOverTaskId, openBoard, showTrash,
+    newTask, newChat, editTaskId, lookFirst, handOverTaskId, openBoard, showTrash,
     dispatchedIds, markDispatched, consumeDispatched,
   };
 });

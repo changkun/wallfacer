@@ -1,7 +1,7 @@
 <script setup lang="ts">
 // What the bar at the foot of a phone has no room for, in a sheet that comes from there: the
-// workspace with its branches, what runs, the other pages, the account, and the search, which
-// stands where the thumb is. The bar is away while a page shows one thing, and its pages are
+// workspace with its branches, what runs, the other pages, the account, and the search and a new
+// chat, which stand where the thumb is. The bar is away while a page shows one thing, and its pages are
 // here then.
 import { computed, watch } from 'vue';
 import { RouterLink, useRoute } from 'vue-router';
@@ -14,6 +14,7 @@ import { useUiStore } from '../stores/ui';
 import AccountMenu from './AccountMenu.vue';
 import BrandHome from './BrandHome.vue';
 import { useLibrary } from './library';
+import { useNewChat } from './newChat';
 import { PHONE_MENU, PHONE_PAGES, WORK_PAGES, entryAt } from './nav';
 import { usePageSigns } from './pageSigns';
 import PageTile from './PageTile.vue';
@@ -44,6 +45,11 @@ function close() {
 }
 watch([() => route.fullPath, () => workspace.id], close);
 
+const newChat = useNewChat();
+function begin() {
+  close();
+  void newChat();
+}
 function search() {
   close();
   ui.showPalette = true;
@@ -68,9 +74,12 @@ function search() {
         <AppIcon name="download" :size="14" /> Update <span class="more__version">{{ newer }}</span>
       </RouterLink>
       <AccountMenu v-if="config.server?.auth_enabled" account :collapsed="false" />
-      <div v-if="workspace.id" class="field-wrap">
-        <AppIcon name="search" :size="14" />
-        <button type="button" class="field more__search" @click="search">Search</button>
+      <div v-if="workspace.id" class="more__foot">
+        <div class="field-wrap">
+          <AppIcon name="search" :size="14" />
+          <button type="button" class="field reach more__search" @click="search">Search</button>
+        </div>
+        <button type="button" class="btn" @click="begin"><AppIcon name="compose" :size="14" /> New chat</button>
       </div>
     </div>
   </AppDialog>
@@ -112,7 +121,16 @@ function search() {
   margin-left: auto;
   color: var(--ink-3);
 }
+.more__foot {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.more__foot > .field-wrap {
+  flex: 1;
+}
 .more__search {
+  min-height: var(--h-button); /* as high as the button beside it */
   color: var(--ink-3);
   text-align: left;
 }

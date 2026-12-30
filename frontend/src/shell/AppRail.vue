@@ -1,5 +1,5 @@
 <script setup lang="ts">
-// The rail: the workspace with its branches, the search, what is about the workspace,
+// The rail: the workspace with its branches, a new chat and the search, what is about the workspace,
 // its projects, the work of all of them, what runs, and the menu with Settings, Docs and the account.
 // A phone has the bar at its foot instead.
 import { computed, ref } from 'vue';
@@ -21,6 +21,7 @@ import RunningList from './RunningList.vue';
 import WorkspaceBranches from './WorkspaceBranches.vue';
 import WorkspaceMenu from './WorkspaceMenu.vue';
 import { useLibrary } from './library';
+import { useNewChat } from './newChat';
 import { FIRST_PAGES, WORK_PAGES, pageOf } from './nav';
 import { usePageSigns } from './pageSigns';
 
@@ -36,6 +37,7 @@ const page = computed(() => pageOf(route)?.id);
 const signs = usePageSigns();
 const library = useLibrary();
 const projects = useProjectsStore();
+const newChat = useNewChat();
 const earlier = useEarlier();
 
 // The head has the branches or what there is to do with them, which can be of another height.
@@ -61,6 +63,11 @@ useSlide(pages, () => props.collapsed);
 
     <nav v-if="!noWorkspace" ref="pages" v-marker="route.fullPath" class="rail-nav" aria-label="Pages">
       <div class="rail-group">
+        <button type="button" class="nav-btn" :title="`New chat (${hint('newChat')})`" aria-label="New chat" @click="newChat()">
+          <span class="nav-ico"><AppIcon name="compose" :size="18" /></span>
+          <span class="nav-label">New chat</span>
+          <kbd class="nav-key">{{ hint('newChat') }}</kbd>
+        </button>
         <button
           type="button" class="nav-btn" :title="`Search and run commands (${hint('palette')})`"
           aria-label="Search and run commands" @click="ui.showPalette = true"

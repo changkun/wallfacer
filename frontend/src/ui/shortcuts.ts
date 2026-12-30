@@ -17,6 +17,7 @@ export interface Shortcut {
 
 export const SHORTCUTS = {
   palette: { keys: 'mod+k', label: 'Search', where: 'Everywhere' },
+  newChat: { keys: 'mod+shift+o', label: 'New chat', where: 'Everywhere' },
   newTask: { keys: 'n', label: 'New task', where: 'Everywhere' },
   terminal: { keys: 'ctrl+`', label: 'Terminal', where: 'Everywhere' },
   files: { keys: 'e', label: 'Files', where: 'Everywhere' },
@@ -78,6 +79,8 @@ export function matches(id: ShortcutId, e: KeyboardEvent, mac = isMac()): boolea
   const wantMeta = parts.includes('mod') && mac;
   const wantCtrl = parts.includes('ctrl') || (parts.includes('mod') && !mac);
   if (e.metaKey !== wantMeta || e.ctrlKey !== wantCtrl || e.altKey !== parts.includes('alt')) return false;
+  // Where none is named, a character such as "?" can need it.
+  if (parts.includes('shift') && !e.shiftKey) return false;
   // On many keyboards "`" is a dead key, which only its position tells.
   return e.key.toLowerCase() === key || (key === '`' && e.code === 'Backquote');
 }

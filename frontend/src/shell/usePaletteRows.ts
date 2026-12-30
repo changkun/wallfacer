@@ -8,20 +8,19 @@ import type { IconName } from '../ui/icons';
 import { keysOf, type ShortcutId } from '../ui/shortcuts';
 import { ago, elapsed, instant, listed } from '../lib/format';
 import { GLYPH, TASK_STATUS } from '../lib/labels';
-import { projectLink, workspaceSettings } from '../lib/links';
+import { workspaceSettings } from '../lib/links';
 import { isWorking } from '../lib/taskStatus';
 import { PHONE, useMedia } from '../lib/useSize';
-import { useChatStore } from '../chat/chats';
 import { useChatWindowStore } from '../chat/chatWindow';
-import { NEW } from '../chat/talks';
 import { useProjectHere } from '../projects/here';
-import { useProjectsStore } from '../projects/projects';
+import { FIRST, useProjectsStore } from '../projects/projects';
 import { needsPerson, reasonOf } from '../task/now';
 import { useDockStore } from '../terminal/dock';
 import { useOpenWorkspaceStore } from '../stores/openWorkspace';
 import { useUiStore } from '../stores/ui';
 import { useWorkspacesStore } from '../stores/workspaces';
 import { PAGES } from './nav';
+import { useNewChat } from './newChat';
 import { useNewTask } from './newTask';
 import { find, type PaletteRow, type PaletteSource } from './palette';
 import { useAgentSource, useChatSource, useDocSource, useEventSource, useFileSource, useNoteSource, useProjectSource, useSpecSource } from './paletteSources';
@@ -56,9 +55,9 @@ export function usePaletteRows(text: Ref<string>, type: Ref<PaletteType>) {
   const workspace = useOpenWorkspaceStore();
   const ui = useUiStore();
   const newTask = useNewTask();
+  const newChat = useNewChat();
   const chatWindow = useChatWindowStore();
   const dock = useDockStore();
-  const chatStore = useChatStore();
   const projects = useProjectsStore();
   const here = useProjectHere();
   const opening = useAction((id: string) => workspaces.activate(id), { failed: 'The workspace was not opened.' });
@@ -80,16 +79,14 @@ export function usePaletteRows(text: Ref<string>, type: Ref<PaletteType>) {
 
   const command = (id: string, title: string, icon: IconName, run: () => unknown, key?: ShortcutId): PaletteRow =>
     ({ id: `command-${id}`, title, icon, run, keys: key && keysOf(key) });
-  /** In the project that the page is about, or else in the one that was open last. */
-  function newChat() {
-    chatStore.choose(NEW);
-    return router.push(projectLink(here.value ?? projects.last()));
-  }
+  /** The project that the page is about, unless New chat is in it anyway or no chat can begin there. */
+  const chatsIn = computed(() => projects.open.find((p) => p.id !== FIRST && p.id === here.value));
   /** Where most work begins; they are offered before anything is typed. */
   const beginnings = computed<PaletteRow[]>(() => [
     ...(workspaces.activeId ? [
       command('new-task', 'New task', 'add', newTask, 'newTask'),
-      command('new-chat', 'New chat', 'chat', newChat),
+      command('new-chat', 'New chat', 'compose', () => newChat(), 'newChat'),
+      ...(chatsIn.value ? [command('new-chat-here', `New chat in ${chatsIn.value.name}`, 'compose', () => newChat(chatsIn.value!.id))] : []),
     ] : []),
     { ...command('open-folder', 'Open folder…', 'folder', () => ui.openFolder()), also: ['New workspace'] },
   ]);

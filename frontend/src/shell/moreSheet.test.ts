@@ -70,6 +70,12 @@ describe('the sheet behind More', () => {
     expect(useUiStore().showMore).toBe(false);
   });
 
+  it('begins a chat', async () => {
+    const { router } = await more();
+    await press('New chat', sheet()!);
+    expect([router.currentRoute.value.path, router.currentRoute.value.query.chat, sheet()]).toEqual(['/projects/first', 'new', null]);
+  });
+
   it('says what runs, and leads to it', async () => {
     const { router } = await more({ at: '/plan', tasks: [aTask({ id: 'a', title: 'Greet', status: 'in_progress' }), aTask({ id: 'b', title: 'Wave' })] });
     expect(textsIn(sheet()!.querySelector('[role="group"][aria-label="Running"]')!)).toBe('Running Greet');
