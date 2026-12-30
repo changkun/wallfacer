@@ -21,10 +21,9 @@ dispatched_task_id: null
 
 ## Problem
 
-The start page of the website shows twenty films. A film shows what somebody else presses. It
-cannot say how it feels to give an agent work and to get it back, and it is out of date with the
-next change of the console: each film has to be recorded again, in a light and a dark version.
-Twenty of them are 12 MB and one long page.
+A film of the console shows what somebody else presses. It cannot say how it feels to give an agent
+work and to get it back, and it is out of date with the next change of the console: each film has to
+be recorded again, in a light and a dark version. Twenty of them were 12 MB and one long page.
 
 ## Decision
 
@@ -34,7 +33,7 @@ answers what the console asks.
 
 | Way | What speaks for it | Why not |
 |---|---|---|
-| Films, as today | Nothing to build | Cannot be tried, and is recorded again after each change |
+| Films | Simple to show | Cannot be tried, and is recorded again after each change |
 | The console drawn again in HTML for the page | Small and quick | A second console that shows what the first one had last month |
 | A server of ours for each visitor | Everything works | Runs programs for strangers, costs money, and somebody has to watch over it |
 | **The console with a stand-in for its server** | The same code as the product, no costs, works offline | The answers have to be recorded, and the work of the agents written |
@@ -54,10 +53,11 @@ flowchart LR
 
 ## The window
 
-- **A picture first.** The page loads a picture of the console, light or dark. The console itself
-  is only loaded when somebody presses **Try it** or one of the stories.
-- **Stories above it.** Each one opens the page of the console on which it begins, and has one
-  sentence that says what to do first:
+- **A picture first.** The page loads a picture of the beginning of the first story, light or dark.
+  The console itself is only loaded when somebody presses **Try it** or one of the stories, and then
+  looks the same.
+- **Stories above it.** Each one opens the page of the console on which it begins, and says
+  what to do there:
 
   | Story | Begins on | What the visitor does |
   |---|---|---|
@@ -66,9 +66,12 @@ flowchart LR
   | **Automate** | Board | Turns on **Start** and **Merge**. The tasks of the backlog are done one after the other. |
   | **Release** | Shipping | Merges a pull request, and releases a version. |
 
-- **Start again** puts everything back. So does a reload: the window keeps nothing.
-- **On a phone** the demo is a page of its own, because a page that scrolls inside a page that
-  scrolls cannot be used with a finger. Its first line leads back.
+- **Start again** puts everything back. So does a reload: the window keeps nothing. Each beginning
+  is a new frame, and the one before it stays until the new one can be used.
+- **Full window** gives the console the whole window of the browser, with a line above it that says
+  what to do and leads back. The way back of the browser does the same, and what was begun stays. On
+  a phone the console always opens like this, because a page that scrolls inside a page that scrolls
+  cannot be used with a finger.
 - The window follows the theme of the page. The console has its own switch for it as well.
 
 ## What can be done in it
@@ -100,7 +103,7 @@ and is built with the console by a configuration of its own (`frontend/vite.demo
 | `world.ts` | The state: tasks, conversations, switches, pull requests. What changes it, tells the streams |
 | `work.ts`, `talk.ts`, `shippingState.ts` | What becomes of a task, of a chat, and of what is merged |
 | `agent.ts`, `stories/` | What an agent says and does for a task, with its pauses |
-| `wayIn.ts` | How the page around the window opens a story, starts again and sets the theme |
+| `wayIn.ts` | What the page around the window and the demo say to each other: that it can be used, and the theme |
 
 The console gets one change: `main.ts` exports `start(history)`, and `page.ts`, which its own page
 loads, calls it with `createWebHistory()`. The demo calls it with a history in memory. Nothing else
@@ -138,10 +141,13 @@ shows none. The other pages of the console are loaded once the story can be used
 
 ## The page around it
 
-- The long film and the nineteen short ones go, with `site/film/`, `site/public/film/` and the
-  player. The list of screens keeps its names and sentences, with the pictures of the guide.
-- One scale of corners (6, 10 and 14 px: controls, cards, the window), one shadow, and distances in
-  steps of 8 px. Every block has the same right edge.
+- `site/src/client/demo.ts` puts the frame into the window. The words are in `site/src/text.ts`.
+- The page has no films. Its list of what is in the console has a name, a sentence and a link to the
+  guide for each part, and a name with an arrow opens that part in the window.
+- The title and what Wallfacer is stand beside each other, so that the window begins on the first
+  screen.
+- The corners are those of the console, and only the window has a shadow. Every block has the same
+  right edge.
 - A sentence stands on the page only when the window does not show the same.
 
 ## Tests
@@ -152,14 +158,14 @@ shows none. The other pages of the console are loaded once the story can be used
   recorded, when a request leaves the window, or when an error is shown.
 - The same test measures what the browser loads until a story can be used. `site/test` holds the
   size of the start page.
-- The rules for corners and distances are measured on the start page, as `ui-test` does on the
-  console.
+- The same test starts the demo on the start page in both languages, changes the theme, starts
+  again, makes the window large and goes back. It also measures the corners and the right edges.
 
 ## Steps
 
 1. The recording, the stand-in for reading, and every page of the console in the window. Built.
 2. The state, the agent and the four stories. Built.
-3. The start page around it.
-4. The films go, in a commit of their own.
+3. The start page around it. Built.
+4. The films go. Built.
 
-The page can be looked at before a release publishes it.
+`make site-dev` shows the page before a release publishes it.

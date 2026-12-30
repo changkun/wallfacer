@@ -7,8 +7,7 @@ const mark = (box: string, body: string) => `<svg class="mark" viewBox="${box}" 
 export const icons = {
   sun: line('<circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/>'),
   moon: line('<path d="M20.5 14.2A8.5 8.5 0 0 1 9.8 3.5a8.5 8.5 0 1 0 10.7 10.7Z"/>'),
-  play: line('<path d="M8 5.5v13l10.5-6.5Z" fill="currentColor"/>'),
-  pause: line('<path d="M9 6v12M15 6v12" stroke-width="3"/>'),
+  back: line('<path d="M19 12H5M11 6l-6 6 6 6"/>'),
   arrow: line('<path d="M5 12h14M13 6l6 6-6 6"/>'),
   open: line('<path d="m9 6 6 6-6 6"/>'),
   enlarge: line('<path d="M15 4h5v5M9 20H4v-5M20 4l-6.5 6.5M4 20l6.5-6.5"/>'),

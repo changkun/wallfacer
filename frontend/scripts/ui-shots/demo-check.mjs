@@ -1,9 +1,9 @@
 // Opens every page in the demo of the website and plays its four stories to their end, light,
-// dark and as wide as a phone, and does what a visitor may do besides. It fails on something
-// that nobody recorded, on a request that leaves the window, and on an error in the browser or
-// on the page.
+// dark and as wide as a phone, and does what a visitor may do besides, also on the start page
+// around it. It fails on something that nobody recorded, on a request that leaves the website,
+// and on an error in the browser or on the page.
 //
-//   node demo-check.mjs --demo <site/dist/demo> [--only pages|around|ask|review|automate|release|freely] [--views 'light;phone'] [--shots <folder>]
+//   node demo-check.mjs --site <site/dist> [--only start|pages|ask|review|automate|release|freely] [--views 'light;phone'] [--shots <folder>]
 import { mkdirSync } from 'node:fs';
 import { gzipSync } from 'node:zlib';
 import { chromium } from 'playwright';
@@ -25,7 +25,7 @@ const wanted = arg('views', '').split(';').filter(Boolean);
 const shots = arg('shots', '');
 if (shots) mkdirSync(shots, { recursive: true });
 
-const site = await serve(arg('demo'));
+const site = await serve(arg('site'));
 const browser = await chromium.launch(BROWSER);
 
 /** What each window is still loading. `networkidle` would also wait for frames of a page that was left. */
@@ -34,6 +34,8 @@ const loading = new WeakMap();
 /** A window with the demo, and what goes wrong in it. */
 async function open({ width, height, theme }, address, ready = '.app-main') {
   const context = await browser.newContext({ viewport: { width, height }, colorScheme: theme, reducedMotion: 'reduce', timezoneId: 'Europe/Berlin' });
+  // Under this name the website keeps the theme. A change in the frame would change the page around it.
+  await context.addInitScript((chosen) => { if (window === top) localStorage.setItem('theme', chosen); }, theme);
   context.setDefaultTimeout(6000);
   const page = await context.newPage();
   const wrong = new Set();
@@ -41,13 +43,13 @@ async function open({ width, height, theme }, address, ready = '.app-main') {
   loading.set(page, going);
   page.on('request', (request) => going.add(request));
   for (const end of ['requestfinished', 'requestfailed']) page.on(end, (request) => going.delete(request));
-  page.on('request', (request) => { if (!/^(data|blob):/.test(request.url()) && !request.url().startsWith(site.around)) wrong.add(`leaves the window: ${request.url()}`); });
+  page.on('request', (request) => { if (!/^(data|blob):/.test(request.url()) && !request.url().startsWith(site.website)) wrong.add(`leaves the window: ${request.url()}`); });
   page.on('response', (response) => { if (response.status() >= 400) wrong.add(`${response.status()} ${response.url()}`); });
   page.on('pageerror', (e) => wrong.add(`error in the browser: ${e.message}`));
   page.on('console', (message) => { if (['error', 'warning'].includes(message.type())) wrong.add(`the browser says: ${message.text()}`); });
   // The time of the page goes as fast as the test wants.
   await page.clock.install();
-  await page.goto(new URL(address, site.address).href);
+  await page.goto(new URL(address, site.demo).href);
   await page.locator(ready).first().waitFor();
   return { page, wrong, close: () => context.close() };
 }
@@ -120,7 +122,7 @@ async function size(name) {
   const loaded = [];
   page.on('response', (response) => { loaded.push(response.body().then((body) => [response.url().split('/').at(-1), /\.(png|woff2)$/.test(response.url()) ? body.length : gzipSync(body).length], () => ['', 0])); });
   await page.route(/\/a\/\w+Page-[^/]+\.js$/, (route) => (route.request().url().includes(`/${FIRST[name]}-`) ? route.continue() : route.abort()));
-  await page.goto(`${site.address}?story=${name}`);
+  await page.goto(`${site.demo}?story=${name}`);
   await page.locator('.app-main').first().waitFor();
   await page.waitForLoadState('networkidle');
   const files = (await Promise.all(loaded)).sort((a, b) => b[1] - a[1]);
@@ -130,27 +132,61 @@ async function size(name) {
   await page.close();
 }
 
-/** The page of the website around the demo opens a story, changes the theme and starts again. */
-async function around(view) {
-  const { page, wrong, close } = await open(view, site.around, 'iframe');
-  const demo = page.frameLocator('iframe');
-  const ready = (times) => page.waitForFunction((n) => window.heard.filter((m) => m.demo === 'ready').length === n, times, { timeout: 8000 });
-  const say = (message) => page.evaluate((m) => window.say(m), message);
+/** The corners of the console, which the start page has too, and those that are round. */
+const CORNERS = [4, 6, 8, 10, 12, 999];
+
+/** The start page: somebody starts the demo there, changes the theme, begins again, opens another page and makes it as large as the window. */
+async function start(view, path) {
+  const { page, wrong, close } = await open(view, site.website + path, '[data-start]');
+  const demo = page.frameLocator('.demo-page iframe');
+  const phone = view.name === 'phone';
+  const window = page.locator('.demo-window');
+  const usable = () => page.locator('.is-open:not(.is-loading)').waitFor();
+  const press = (what) => page.locator(what).filter({ visible: true }).first().click();
+  const shoot = async (step) => { if (shots) await page.screenshot({ path: `${shots}/start${path.replace('/', '')}-${step} ${view.name}.png` }); };
   try {
-    await ready(1);
-    await say({ demo: 'theme', theme: 'dark' });
-    await demo.locator('html[data-theme="dark"]').waitFor({ timeout: 3000 });
-    await say({ demo: 'open', story: 'review' });
-    await ready(2);
-    await demo.locator('.comment-form').waitFor({ timeout: 3000 });
-    await demo.locator('html[data-theme="dark"]').waitFor({ timeout: 3000 });
-    await demo.locator('.comment-form').getByRole('button', { name: 'Comment', exact: true }).click();
-    await demo.locator('.comment-form').waitFor({ state: 'detached', timeout: 3000 });
-    await say({ demo: 'again' });
-    await ready(3);
-    await demo.locator('.comment-form').waitFor({ timeout: 3000 });
-  } catch (e) { wrong.add(e.message.split('\n').slice(0, 5).join(' ')); }
-  note('the page around it', view.name, wrong);
+    for (const fault of await page.evaluate((corners) => {
+      const found = [];
+      const seen = [...document.querySelectorAll('main *')].filter((el) => el.offsetParent);
+      for (const el of seen) { const corner = parseFloat(getComputedStyle(el).borderTopLeftRadius); if (corner && !corners.includes(corner) && !el.matches('.switch, .switch *')) found.push(`a corner of ${corner}px: ${el.tagName} ${el.className}`); }
+      const ends = new Set([...document.querySelectorAll('.top .wide, main > section, .bottom .wide')].map((el) => Math.round(el.getBoundingClientRect().right)));
+      if (ends.size > 1) found.push(`its parts end at ${[...ends].join(', ')}px`);
+      if (document.documentElement.scrollWidth > innerWidth) found.push('the page is wider than the window');
+      return found;
+    }, CORNERS)) wrong.add(fault);
+    await shoot('1');
+    await press('[data-start]');
+    await usable();
+    await demo.getByText('I forget to stop the timer').first().waitFor();
+    if (phone) { await shoot('2'); await press('[data-back]'); await page.locator('.is-large').waitFor({ state: 'detached' }); }
+    await press('[data-theme-button]');
+    await demo.locator(`html[data-theme="${view.theme === 'dark' ? 'light' : 'dark'}"]`).waitFor({ state: 'attached' });
+    await press('[data-story="review"]');
+    await usable();
+    const comment = demo.locator('.comment-form');
+    if (!phone) {
+      const before = await page.evaluate(() => scrollY);
+      await comment.getByRole('button', { name: 'Comment', exact: true }).click();
+      await comment.waitFor({ state: 'detached' });
+      if (await page.evaluate(() => scrollY) !== before) wrong.add('the page moves with what is done in the console');
+      await press('[data-again]');
+      await usable();
+      await comment.waitFor();
+      await press('[data-large]');
+    }
+    const { width, height } = await window.boundingBox();
+    if (width !== view.width || height !== view.height) wrong.add(`the large window has ${width} by ${height}px`);
+    await shoot('3');
+    // The way back of the browser leads to the page, and what was begun is still there.
+    await page.goBack();
+    if (!phone && !await comment.isVisible()) wrong.add('the way back takes away what was begun');
+    await press('[data-at="/inbox"]');
+    await usable();
+    await demo.getByText('Ready to merge').first().waitFor();
+    if (await page.locator('.demo-page iframe').count() !== 1) wrong.add('an earlier demo is still there');
+    await shoot('4');
+  } catch (e) { wrong.add(e.message.split('\n').slice(0, 5).join(' ')); await shoot('failed'); }
+  note(`the start page /${path}`, view.name, wrong);
   await close();
 }
 
@@ -159,7 +195,7 @@ const all = [...PAGES, ...TASK_PAGES];
 const parts = Array.from({ length: Math.ceil(all.length / PART) }, (_, i) => all.slice(i * PART, (i + 1) * PART));
 const jobs = VIEWS.filter((view) => !wanted.length || wanted.includes(view.name)).flatMap((view) => [
   ...Object.keys(STORIES).filter((name) => !only.length || only.includes(name)).map((name) => () => story(view, name)),
-  ...(view.name === 'light' && (!only.length || only.includes('around')) ? [() => around(view)] : []),
+  ...(!only.length || only.includes('start') ? ['', 'zh/'].map((path) => () => start(view, path)) : []),
   ...(view.name === 'light' ? Object.keys(FIRST).filter((name) => !only.length || only.includes(name)).map((name) => () => size(name)) : []),
   ...(!only.length || only.includes('pages') ? parts.map((part) => () => pages(view, part)) : []),
 ]);

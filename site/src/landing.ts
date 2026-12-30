@@ -7,7 +7,7 @@ import { FILES, INSTALL, REPOSITORY, type Text } from './text.ts';
 
 export function landing(text: Text, assets: Assets): string {
   const root = rootOf(text.path);
-  const body = [hero(text, root), film(text, root, assets), way(text), autonomy(text), screens(text, root, assets), facts(text), install(text, root)].join('\n');
+  const body = [hero(text, root), demo(text, root, assets), way(text), autonomy(text), screens(text, root), facts(text), install(text, root)].join('\n');
   return page({ path: text.path, title: text.title, description: text.description, text, body, assets });
 }
 
@@ -18,9 +18,11 @@ function command(line: string, text: Text): string {
 function hero(text: Text, root: string): string {
   return `<section class="hero wide">
 <h1>${text.hero.title.map((sentence) => `<span>${sentence}</span>`).join(' ')}</h1>
+<div>
 <p class="lead">${text.hero.text}</p>
 <p class="hero-start"><a class="button button--main" href="#install">${text.install.title}</a> <a class="button" href="${root}docs/">${text.hero.guide}${text.english}</a></p>
 <p class="runs"><span>${text.hero.runs}</span> ${accounts.map((a) => `<span class="agent">${a.mark}${a.name}</span>`).join(' ')}</p>
+</div>
 </section>`;
 }
 
@@ -31,30 +33,22 @@ function way({ way: w }: Text): string {
 </section>`;
 }
 
-function film(text: Text, root: string, assets: Assets): string {
-  const { film: f } = text;
-  return `<section class="film wide" aria-labelledby="film-title" data-parts>
-<h2 id="film-title">${f.title}</h2>
-${player(text, root, assets, f.label, { desktop: 'desktop', 'desktop-dark': 'desktop-dark', phone: 'phone', 'phone-dark': 'phone-dark' }, `${still(assets, root, 'desktop', 'wide-only')}${still(assets, root, 'phone', 'narrow-only')}`, `--desktop: ${shape(assets, 'desktop')}; --phone: ${shape(assets, 'phone')}`)}
-<ol class="film-parts">${f.parts.map((part, i) => `<li><button type="button" data-part="${i}"><span class="film-progress"></span><b>${i + 1}. ${part.title}</b><span>${part.text}</span></button></li>`).join('')}</ol>
-<p class="note">${f.note}</p>
+/** The window with the console. Until somebody starts it, it is a picture. */
+function demo(text: Text, root: string, assets: Assets): string {
+  const { demo: d } = text;
+  const pictures = [['wide', 1120, 700], ['narrow', 390, 520]].flatMap(([form, width, height]) => ['light', 'dark'].map((theme) =>
+    `<img class="${form}-only on-${theme}" src="${assets.url(`demo-${form}-${theme}.webp`, root)}" alt="" width="${width}" height="${height}" loading="lazy">`));
+  const story = ({ id, name, text: says, onPhone }: (typeof d.stories)[number]) =>
+    `<li><button type="button" aria-pressed="false" data-story="${id}" data-says="${says}"${onPhone ? ` data-on-phone="${onPhone}"` : ''}><b>${name}</b><span>${says}</span></button></li>`;
+  return `<section class="demo wide" aria-label="${d.label}" data-demo="${root}demo/">
+<ul class="stories">${d.stories.map(story).join('')}</ul>
+<div class="demo-window">
+<div class="demo-bar"><button class="button" type="button" data-back>${icons.back}${d.back}</button><p data-now></p><button class="button" type="button" data-again>${d.again}</button></div>
+<div class="demo-page">${pictures.join('')}<button type="button" data-start><span class="button button--main" data-loading="${d.loading}" data-failed="${d.failed}">${d.start}</span></button></div>
+</div>
+<div class="demo-foot"><p class="note">${d.note}</p><p class="demo-buttons" hidden><button class="button" type="button" data-again>${d.again}</button><button class="button" type="button" data-large>${d.large}</button></p></div>
 </section>`;
 }
-
-/** A film in its frame. The script takes the recordings from data-film; until then there is a still. */
-function player({ player: words }: Text, root: string, assets: Assets, label: string, versions: Record<string, string>, stills: string, style: string): string {
-  const recordings = Object.fromEntries(Object.entries(versions).map(([version, name]) => {
-    const { seconds, parts } = assets.film(name);
-    return [version, { film: assets.url(`film/${name}.mp4`, root), poster: assets.url(`film/${name}.webp`, root), seconds, parts }];
-  }));
-  return `<div class="film-frame" data-film='${JSON.stringify(recordings)}' style="${style}">
-${stills}
-<video muted loop playsinline preload="none" tabindex="-1" aria-label="${escapeHtml(label)}"></video>
-<span class="film-buttons"><button class="film-play" type="button" data-play="${words.play}" data-pause="${words.pause}" aria-label="${words.play}">${icons.play}${icons.pause}</button><button class="film-full" type="button" aria-label="${words.full}">${icons.enlarge}</button></span>
-</div>`;
-}
-const shape = (assets: Assets, name: string) => `${assets.film(name).width} / ${assets.film(name).height}`;
-const still = (assets: Assets, root: string, name: string, className: string) => `<img class="film-still ${className}" src="${assets.url(`film/${name}.webp`, root)}" alt="" width="${assets.film(name).width}" height="${assets.film(name).height}" loading="lazy">`;
 
 /** The switches that are on when the page opens. */
 const ON: SwitchId[] = ['implement'];
@@ -75,19 +69,14 @@ function autonomy(text: Text): string {
 </section>`;
 }
 
-function screens(text: Text, root: string, assets: Assets): string {
+function screens(text: Text, root: string): string {
   const { screens: s } = text;
-  const one = ({ film: name, label }: (typeof s.list)[number]) => {
-    const { width, height } = assets.film(name);
-    const stills = `${still(assets, root, name, 'on-light')}${still(assets, root, `${name}-dark`, 'on-dark')}`;
-    return `<div class="${height > width ? 'screen-tall' : ''}">${player(text, root, assets, label, { film: name, 'film-dark': `${name}-dark` }, stills, `--desktop: ${shape(assets, name)}; --phone: ${shape(assets, name)}`)}</div>`;
-  };
-  return `<section class="screens wide" aria-labelledby="screens-title">
-<h2 id="screens-title">${s.title}</h2>
-<ul data-screens>${s.list.map((screen, i) => `<li${i === 0 ? ' class="open"' : ''}>
-<h3><button type="button" aria-expanded="${i === 0}">${screen.name}${icons.open}</button></h3>
-<div class="screen">${one(screen)}<p>${screen.text} <a href="${root}${screen.page}" aria-label="${s.read}: ${screen.name}">${s.read}</a>${text.english}</p></div>
-</li>`).join('\n')}</ul>
+  const name = (screen: (typeof s.list)[number]) => (screen.at
+    ? `<button type="button" title="${s.open}" data-at="${escapeHtml(screen.at)}" data-says="${escapeHtml(screen.text.replace(/<[^>]+>/g, ''))}">${screen.name}${icons.open}</button>`
+    : screen.name);
+  return `<section class="wide" aria-labelledby="screens-title">
+<div class="heading"><h2 id="screens-title">${s.title}</h2><p>${s.text}</p></div>
+<ul class="facts screens">${s.list.map((screen) => `<li><div><h3>${name(screen)}</h3><a href="${root}${screen.page}" aria-label="${s.read}: ${screen.name}">${s.read}</a></div><span>${screen.text}</span></li>`).join('')}</ul>
 </section>`;
 }
 

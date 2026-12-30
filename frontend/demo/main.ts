@@ -41,7 +41,7 @@ async function open() {
   hear();
   const { start } = await import('../src/main');
   await start(history);
-  tell({ demo: 'ready', story: isStory(story) ? story : null });
+  tell({ demo: 'ready' });
   setTimeout(() => { void board.finish(SIGN_OUT); }, ENDS_MS);
 }
 

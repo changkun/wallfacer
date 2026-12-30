@@ -2,6 +2,9 @@
 // languages. Names of buttons and switches stay as the console shows them.
 import type { Doer, StepId, SwitchId } from './steps.ts';
 
+/** Where the demo of the console begins, see frontend/demo/README.md. */
+export type Story = 'ask' | 'review' | 'automate' | 'release';
+
 export interface Text {
   lang: 'en' | 'zh-Hans';
   /** Where the start page is, and where the one in the other language is. */
@@ -17,9 +20,14 @@ export interface Text {
   hero: { title: [string, string]; text: string; guide: string; runs: string };
   /** The way of a large piece of work. */
   way: { title: string; text: string; steps: { name: string; text: string }[] };
-  /** The buttons of every film. */
-  player: { play: string; pause: string; full: string };
-  film: { title: string; note: string; label: string; parts: { title: string; text: string }[] };
+  /** The window with the console. `text` says what to do in a story, and `onPhone` where that is another thing there. */
+  demo: {
+    label: string;
+    stories: { id: Story; name: string; text: string; onPhone?: string }[];
+    note: string;
+    start: string; loading: string; failed: string;
+    again: string; large: string; back: string;
+  };
   autonomy: {
     title: string;
     text: string;
@@ -27,8 +35,8 @@ export interface Text {
     steps: { id: StepId; name: string }[];
     by: Record<Doer, string>;
   };
-  /** `film` is the name of a recording, see site/film/clips.mjs. `label` says what is seen in it. */
-  screens: { title: string; list: { film: string; page: string; name: string; text: string; label: string }[]; read: string };
+  /** `at` is where the console shows it. Without one, the demo does not have it. `page` is where the guide describes it. */
+  screens: { title: string; text: string; list: { at?: string; page: string; name: string; text: string }[]; open: string; read: string };
   facts: { title: string; rows: { name: string; text: string }[] };
   install: {
     title: string;
@@ -65,17 +73,17 @@ export const en: Text = {
     guide: 'Read the guide',
     runs: 'Works with',
   },
-  player: { play: 'Play', pause: 'Pause', full: 'Full screen' },
-  film: {
-    title: 'One change, from the first message to the merge',
-    note: 'All films are recorded in the console, with a small example project. The agents follow a script, and waiting times are cut.',
-    label: 'A person asks for a change in a chat, starts the task that the agent proposes, comments on a line of the result and merges it.',
-    parts: [
-      { title: 'Say what you want', text: 'An agent reads the code and proposes a task.' },
-      { title: 'An agent works on it', text: 'It has its own copy of the project. Your files do not change.' },
-      { title: 'Review the changes', text: 'Comment on a line, and the agent goes on from there.' },
-      { title: 'Merge', text: 'The work is committed and merged into your branch.' },
+  demo: {
+    label: 'Try the console',
+    stories: [
+      { id: 'ask', name: 'Ask', text: 'Send the message. An agent proposes a task, and you start it.' },
+      { id: 'review', name: 'Review', text: 'Save the comment, then send it. Merge what the agent makes of it.', onPhone: 'Open docs/usage.md, save the comment, then send it. Merge what the agent makes of it.' },
+      { id: 'automate', name: 'Automate', text: 'Turn on Start and Merge under the lightning, and watch the tasks.', onPhone: 'Press the three dots, then Automation. Turn on Start and Merge, and watch the tasks.' },
+      { id: 'release', name: 'Release', text: 'Merge the approved pull request, then release a new version.' },
     ],
+    note: 'This is the console itself, with a small example project. The agents follow a script, no model is used, and nothing you do here is kept.',
+    start: 'Try it', loading: 'Loading…', failed: 'It did not load. Try again',
+    again: 'Start again', large: 'Full window', back: 'Back',
   },
   way: {
     title: 'From an idea to a release',
@@ -107,29 +115,31 @@ export const en: Text = {
     by: { you: 'Done by you', wallfacer: 'Done by Wallfacer', nobody: 'Done by nobody' },
   },
   screens: {
-    title: 'The console',
+    title: 'What is in the console',
+    text: 'Press a name with an arrow to see it in the window above. The guide describes all of them.',
     list: [
-      { film: 'inbox', page: 'docs/inbox/', name: 'Inbox', text: 'Everything that waits for you, from all projects.', label: 'An agent’s question is answered from the Inbox.' },
-      { film: 'board', page: 'docs/board/', name: 'Board', text: 'Write a task and start it. The same tasks can be shown as a list.', label: 'A task is written, started and shown in a list.' },
-      { film: 'automation', page: 'docs/automation/', name: 'Automation', text: 'Tasks can start, be fixed, merged and released by themselves. You choose which of these.', label: 'With the switch Start on, a task begins by itself.' },
-      { film: 'models', page: 'docs/configuration/#models', name: 'Models', text: '<b>Auto</b> uses your default model. A chat or a task can have another one.', label: 'Another model is chosen in a chat.' },
-      { film: 'review', page: 'docs/workspaces/#review', name: 'Review', text: 'Other agents check the work before you merge it. You see each problem and what the agent answered.', label: 'Two problems that a reviewer found are opened.' },
-      { film: 'preview', page: 'docs/preview/', name: 'Preview', text: 'Try your app with the change, without it, and as wide as a phone.', label: 'The page of an app with a change, as wide as a phone, and without the change.' },
-      { film: 'sync', page: 'docs/workspaces/#branches', name: 'Sync', text: 'Gets the new commits and sends yours. An agent resolves conflicts.', label: 'One button gets a commit and sends another.' },
-      { film: 'shipping', page: 'docs/shipping/', name: 'Shipping', text: 'Pull requests with their checks, and what is not released yet.', label: 'The checks of a pull request are opened, then the window for a release.' },
-      { film: 'errors', page: 'docs/shipping/#in-production', name: 'Errors', text: 'An error in production becomes a task.', label: 'A task is made from an error in production.' },
-      { film: 'plan', page: 'docs/plan/', name: 'Plan', text: 'Write down what to build. The map shows what depends on what.', label: 'A spec, then the map of all specs and tasks.' },
-      { film: 'schedule', page: 'docs/schedule/', name: 'Schedule', text: 'Your events, and what agents do for them. Routines start again and again.', label: 'An event is opened in the week, then the list of routines.' },
-      { film: 'notes', page: 'docs/notes/', name: 'Notes', text: 'Record a meeting. An agent writes the summary and proposes tasks.', label: 'A task is made from a note, then its transcript is opened.' },
-      { film: 'files', page: 'docs/files/', name: 'Files', text: 'Read and edit your code. Send a comment on a line to an agent.', label: 'A comment is written on a line of a file.' },
-      { film: 'whiteboard', page: 'docs/whiteboard/', name: 'Whiteboard', text: 'Draw it. An agent makes tasks or a spec from the drawing.', label: 'An agent proposes two tasks for a drawing.' },
-      { film: 'agents', page: 'docs/agent-graph/', name: 'Agents', text: 'Choose which agents work on a task, in which order, and who checks whom.', label: 'The order of the agents in a workflow is changed.' },
-      { film: 'search', page: 'docs/configuration/#in-the-search', name: 'Search', text: 'Tasks, chats, specs, files, notes, events and the guide, in one place.', label: 'A word is searched, and a task is opened.' },
-      { film: 'terminal', page: 'docs/workspaces/#the-terminal', name: 'Terminal', text: 'A shell in the folder of your project.', label: 'The tests of the project run in the terminal.' },
-      { film: 'analytics', page: 'docs/oversight/#the-workspace', name: 'Analytics', text: 'What the work costs, by day, activity and status.', label: 'The costs of the last weeks, then their details.' },
-      { film: 'mobile', page: 'docs/other-devices/#on-a-phone', name: 'Phone', text: 'Answer, review and merge from your phone.', label: 'The Inbox, a task and the board on a phone.' },
+      { at: '/projects/first?chat=c1111111-1111-4111-8111-111111111111', page: 'docs/chat/', name: 'Chat', text: 'Ask about your code, or discuss a change. The agent proposes tasks for it.' },
+      { at: '/inbox', page: 'docs/inbox/', name: 'Inbox', text: 'Everything that waits for you, from all projects.' },
+      { at: '/board', page: 'docs/board/', name: 'Board', text: 'Write a task and start it. The same tasks can be shown as a list.' },
+      { at: '/settings?tab=execution', page: 'docs/automation/', name: 'Automation', text: 'Tasks can start, be fixed, merged and released by themselves. You choose which of these.' },
+      { at: '/settings?tab=models', page: 'docs/configuration/#models', name: 'Models', text: '<b>Auto</b> uses your default model. A chat or a task can have another one.' },
+      { at: '/board?task=99999999-9999-4999-8999-999999999999', page: 'docs/workspaces/#review', name: 'Review', text: 'Other agents check the work before you merge it. You see each problem and what the agent answered.' },
+      { page: 'docs/preview/', name: 'Preview', text: 'Try your app with the change, without it, and as wide as a phone.' },
+      { page: 'docs/workspaces/#branches', name: 'Sync', text: 'Gets the new commits and sends yours. An agent resolves conflicts.' },
+      { at: '/shipping', page: 'docs/shipping/', name: 'Shipping', text: 'Pull requests with their checks, and what is not released yet.' },
+      { at: '/shipping?tab=errors', page: 'docs/shipping/#in-production', name: 'Errors', text: 'An error in production becomes a task.' },
+      { at: '/plan?view=map', page: 'docs/plan/', name: 'Plan', text: 'Write down what to build. The map shows what depends on what.' },
+      { at: '/schedule?view=week', page: 'docs/schedule/', name: 'Schedule', text: 'Your events, and what agents do for them. Routines start again and again.' },
+      { at: '/notes', page: 'docs/notes/', name: 'Notes', text: 'Record a meeting. An agent writes the summary and proposes tasks.' },
+      { at: '/files?file=internal/entries/store.go&line=56', page: 'docs/files/', name: 'Files', text: 'Read and edit your code. Send a comment on a line to an agent.' },
+      { page: 'docs/whiteboard/', name: 'Whiteboard', text: 'Draw it. An agent makes tasks or a spec from the drawing.' },
+      { at: '/settings?tab=agents&workflow=careful-change', page: 'docs/agent-graph/', name: 'Agents', text: 'Choose which agents work on a task, in which order, and who checks whom.' },
+      { page: 'docs/configuration/#in-the-search', name: 'Search', text: 'Tasks, chats, specs, files, notes, events and the guide, in one place.' },
+      { page: 'docs/workspaces/#the-terminal', name: 'Terminal', text: 'A shell in the folder of your project.' },
+      { at: '/settings?tab=analytics', page: 'docs/oversight/#the-workspace', name: 'Analytics', text: 'What the work costs, by day, activity and status.' },
+      { page: 'docs/other-devices/#on-a-phone', name: 'Phone', text: 'Answer, review and merge from your phone.' },
     ],
-    read: 'More in the guide',
+    open: 'Show in the window above', read: 'Guide',
   },
   facts: {
     title: 'Data, models and costs',
@@ -174,17 +184,17 @@ export const zh: Text = {
     guide: '阅读指南',
     runs: '支持',
   },
-  player: { play: '播放', pause: '暂停', full: '全屏' },
-  film: {
-    title: '一个改动，从第一句话到合并',
-    note: '本页的短片都录自控制台，使用一个小型示例项目。片中的 agent 按脚本演示，等待的时间已经剪掉。控制台和指南目前只有英文。',
-    label: '在对话里提出一个改动，启动 agent 建议的任务，评论其中一行，最后合并。',
-    parts: [
-      { title: '说出你想要什么', text: 'agent 阅读代码，并建议一个任务。' },
-      { title: 'agent 开始工作', text: '它使用独立的项目副本。你的文件不会变。' },
-      { title: '评审改动', text: '评论某一行，agent 会接着修改。' },
-      { title: '合并', text: '改动提交后合并到你的分支。' },
+  demo: {
+    label: '试用控制台',
+    stories: [
+      { id: 'ask', name: '提出需求', text: '发送写好的消息。agent 会建议一个任务，由你启动。' },
+      { id: 'review', name: '评审', text: '保存评论，再发送。agent 修改后，由你合并。', onPhone: '打开 docs/usage.md，保存评论，再发送。agent 修改后，由你合并。' },
+      { id: 'automate', name: '自动执行', text: '点闪电图标，打开 Start 和 Merge，看任务一个个完成。', onPhone: '点三个点，再点 Automation，打开 Start 和 Merge，看任务一个个完成。' },
+      { id: 'release', name: '发布', text: '合并已经批准的 pull request，然后发布新版本。' },
     ],
+    note: '这就是控制台本身，配有一个小型示例项目。这里的 agent 按脚本工作，不使用模型，你的操作也不会保存。控制台和指南目前只有英文。',
+    start: '试一试', loading: '正在加载…', failed: '没有加载成功，再试一次',
+    again: '重新开始', large: '铺满窗口', back: '返回',
   },
   way: {
     title: '从想法到发布',
@@ -216,29 +226,31 @@ export const zh: Text = {
     by: { you: '由你完成', wallfacer: '由 Wallfacer 完成', nobody: '没有人做' },
   },
   screens: {
-    title: '控制台',
+    title: '控制台里有什么',
+    text: '点带箭头的名称，会在上面的窗口里打开对应的页面。每一项在指南里都有说明。',
     list: [
-      { film: 'inbox', page: 'docs/inbox/', name: 'Inbox 收件箱', text: '所有项目里等你处理的事情，都在这里。', label: '在 Inbox 里回答 agent 的一个问题。' },
-      { film: 'board', page: 'docs/board/', name: 'Board 看板', text: '写下任务并启动。同样的任务也可以显示成列表。', label: '创建并启动一个任务，然后切换成列表。' },
-      { film: 'automation', page: 'docs/automation/', name: 'Automation 自动执行', text: '启动、修复、合并和发布都可以自动进行，由你选择开启哪些。', label: '打开 Start 开关后，一个任务自动开始。' },
-      { film: 'models', page: 'docs/configuration/#models', name: 'Models 模型', text: '<b>Auto</b> 使用你的默认模型。对话和任务都可以另选。', label: '在对话里选择另一个模型。' },
-      { film: 'review', page: 'docs/workspaces/#review', name: 'Review 评审', text: '合并之前，由其他 agent 检查。每个问题和对应的回答都看得到。', label: '打开评审发现的两个问题。' },
-      { film: 'preview', page: 'docs/preview/', name: 'Preview 预览', text: '试用改动之后和之前的应用，也可以切换成手机宽度。', label: '应用页面：改动之后、手机宽度、改动之前。' },
-      { film: 'sync', page: 'docs/workspaces/#branches', name: 'Sync 同步', text: '取回新的提交，并推送你的提交。遇到冲突由 agent 解决。', label: '按一个按钮，取回一个提交并推送一个提交。' },
-      { film: 'shipping', page: 'docs/shipping/', name: 'Shipping 交付', text: 'pull request 和它们的检查，以及还没有发布的改动。', label: '打开一个 pull request 的检查，再打开发布窗口。' },
-      { film: 'errors', page: 'docs/shipping/#in-production', name: 'Errors 线上错误', text: '把线上错误变成任务。', label: '从一个线上错误创建任务。' },
-      { film: 'plan', page: 'docs/plan/', name: 'Plan 规划', text: '写清楚要做什么。总览图显示依赖关系。', label: '一份设计文档，然后是全部文档和任务的总览图。' },
-      { film: 'schedule', page: 'docs/schedule/', name: 'Schedule 日程', text: '你的日程，以及 agent 为它们做什么。Routines 会反复执行。', label: '在周视图里打开一条日程，再打开 Routines。' },
-      { film: 'notes', page: 'docs/notes/', name: 'Notes 笔记', text: '录下会议。agent 整理内容，并建议任务。', label: '从笔记创建一个任务，再打开文字记录。' },
-      { film: 'files', page: 'docs/files/', name: 'Files 文件', text: '阅读和编辑代码。对某一行的评论可以发给 agent。', label: '在文件的一行上写评论。' },
-      { film: 'whiteboard', page: 'docs/whiteboard/', name: 'Whiteboard 白板', text: '画出来。agent 根据图建议任务，或者写设计文档。', label: 'agent 根据一张图建议两个任务。' },
-      { film: 'agents', page: 'docs/agent-graph/', name: 'Agents', text: '选择哪些 agent 处理任务、按什么顺序、由谁检查谁。', label: '更改一个工作流里 agent 的顺序。' },
-      { film: 'search', page: 'docs/configuration/#in-the-search', name: 'Search 搜索', text: '任务、对话、设计文档、文件、笔记、日程和指南，一处搜索。', label: '搜索一个词，然后打开找到的任务。' },
-      { film: 'terminal', page: 'docs/workspaces/#the-terminal', name: 'Terminal 终端', text: '在项目文件夹里打开的命令行。', label: '在终端里运行项目的测试。' },
-      { film: 'analytics', page: 'docs/oversight/#the-workspace', name: 'Analytics 统计', text: '按日期、工作类型和状态统计花费。', label: '最近几周的花费和明细。' },
-      { film: 'mobile', page: 'docs/other-devices/#on-a-phone', name: 'Phone 手机', text: '在手机上回答、评审和合并。', label: '手机上的 Inbox、一个任务和看板。' },
+      { at: '/projects/first?chat=c1111111-1111-4111-8111-111111111111', page: 'docs/chat/', name: 'Chat 对话', text: '询问代码，或者讨论一个改动。agent 会为它建议任务。' },
+      { at: '/inbox', page: 'docs/inbox/', name: 'Inbox 收件箱', text: '所有项目里等你处理的事情，都在这里。' },
+      { at: '/board', page: 'docs/board/', name: 'Board 看板', text: '写下任务并启动。同样的任务也可以显示成列表。' },
+      { at: '/settings?tab=execution', page: 'docs/automation/', name: 'Automation 自动执行', text: '启动、修复、合并和发布都可以自动进行，由你选择开启哪些。' },
+      { at: '/settings?tab=models', page: 'docs/configuration/#models', name: 'Models 模型', text: '<b>Auto</b> 使用你的默认模型。对话和任务都可以另选。' },
+      { at: '/board?task=99999999-9999-4999-8999-999999999999', page: 'docs/workspaces/#review', name: 'Review 评审', text: '合并之前，由其他 agent 检查。每个问题和对应的回答都看得到。' },
+      { page: 'docs/preview/', name: 'Preview 预览', text: '试用改动之后和之前的应用，也可以切换成手机宽度。' },
+      { page: 'docs/workspaces/#branches', name: 'Sync 同步', text: '取回新的提交，并推送你的提交。遇到冲突由 agent 解决。' },
+      { at: '/shipping', page: 'docs/shipping/', name: 'Shipping 交付', text: 'pull request 和它们的检查，以及还没有发布的改动。' },
+      { at: '/shipping?tab=errors', page: 'docs/shipping/#in-production', name: 'Errors 线上错误', text: '把线上错误变成任务。' },
+      { at: '/plan?view=map', page: 'docs/plan/', name: 'Plan 规划', text: '写清楚要做什么。总览图显示依赖关系。' },
+      { at: '/schedule?view=week', page: 'docs/schedule/', name: 'Schedule 日程', text: '你的日程，以及 agent 为它们做什么。Routines 会反复执行。' },
+      { at: '/notes', page: 'docs/notes/', name: 'Notes 笔记', text: '录下会议。agent 整理内容，并建议任务。' },
+      { at: '/files?file=internal/entries/store.go&line=56', page: 'docs/files/', name: 'Files 文件', text: '阅读和编辑代码。对某一行的评论可以发给 agent。' },
+      { page: 'docs/whiteboard/', name: 'Whiteboard 白板', text: '画出来。agent 根据图建议任务，或者写设计文档。' },
+      { at: '/settings?tab=agents&workflow=careful-change', page: 'docs/agent-graph/', name: 'Agents', text: '选择哪些 agent 处理任务、按什么顺序、由谁检查谁。' },
+      { page: 'docs/configuration/#in-the-search', name: 'Search 搜索', text: '任务、对话、设计文档、文件、笔记、日程和指南，一处搜索。' },
+      { page: 'docs/workspaces/#the-terminal', name: 'Terminal 终端', text: '在项目文件夹里打开的命令行。' },
+      { at: '/settings?tab=analytics', page: 'docs/oversight/#the-workspace', name: 'Analytics 统计', text: '按日期、工作类型和状态统计花费。' },
+      { page: 'docs/other-devices/#on-a-phone', name: 'Phone 手机', text: '在手机上回答、评审和合并。' },
     ],
-    read: '在指南中阅读',
+    open: '在上面的窗口里打开', read: '指南',
   },
   facts: {
     title: '数据、模型和花费',

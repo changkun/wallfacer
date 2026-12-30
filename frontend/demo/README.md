@@ -7,22 +7,14 @@ The real console, in a page without a server. What the console asks is answered 
 | `cd frontend && bun run demo` | shows the demo on <http://localhost:5174/> while it is edited |
 | `make site-dev` | shows it as a part of the website, on <http://localhost:8480/tools/wallfacer/demo/> |
 | `make site` | builds the website with the demo in `site/dist/demo/` |
-| `make demo-test` | opens every page in a browser, plays the stories, and measures what is loaded |
+| `make demo-test` | opens every page in a browser, plays the stories, starts the demo on the start page, and measures what is loaded |
 | `make demo-answers` | records the answers again, after the demo data or an answer of the server has changed |
 
 ## Speaking to it
 
-The address says how it begins: `?story=ask`, `review`, `automate` or `release`, and `?theme=light` or `dark`. Without a story it begins on the board.
+The address says how it begins: `?story=ask`, `review`, `automate` or `release`, and `?theme=light` or `dark`. Without a story it begins on the board, or on the page behind the `#`, as in `#/inbox`. To begin again, load it again.
 
-The page around it speaks to it with `postMessage`. Only a page of the same origin that holds the window is heard. The types are `ToDemo` and `FromDemo` in `wayIn.ts`.
-
-```ts
-frame.contentWindow.postMessage({ demo: 'open', story: 'review' }, location.origin); // without a story: the board
-frame.contentWindow.postMessage({ demo: 'again' }, location.origin); // puts everything back
-frame.contentWindow.postMessage({ demo: 'theme', theme: 'dark' }, location.origin);
-```
-
-It says `{ demo: 'ready', story }` each time it can be used: after the first load, after another story and after a new start.
+The start page of the website has it in a frame, see `site/src/client/demo.ts`. When it can be used, it says `{ demo: 'ready' }` with `postMessage`. It hears `{ demo: 'theme', theme: 'dark' }`, and only from a page of the same origin that holds the frame.
 
 ## Where things are
 

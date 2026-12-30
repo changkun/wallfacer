@@ -5,8 +5,8 @@ These scripts start the console on demo data, open every screen of it in a real 
 | Command | What it does |
 |---|---|
 | `make ui-test` | Checks every screen. CI runs it as the job `ui-test` of [frontend.yml](../../../.github/workflows/frontend.yml). |
-| `frontend/scripts/ui-shots/regen.sh` | Takes all pictures of the guide and the README again, in light and dark, makes the icons from the drawing of the mark, and records the answers for the demo of the website. |
-| `make demo-test` | Checks the demo of the website, see [frontend/demo](../../demo/README.md). |
+| `frontend/scripts/ui-shots/regen.sh` | Takes all pictures of the guide and the README again, in light and dark, makes the icons from the drawing of the mark, records the answers for the demo of the website, and takes the pictures of its beginning. |
+| `make demo-test` | Checks the demo of the website and the start page around it, see [frontend/demo](../../demo/README.md). |
 | `make demo-answers` | Records what the server says, for that demo. |
 | `frontend/scripts/ui-shots/demo.sh bash` | Starts the console on the demo data and leaves it running until the shell is closed. |
 
@@ -29,7 +29,8 @@ These scripts start the console on demo data, open every screen of it in a real 
 | `demo.sh` | Builds, writes the demo data and starts the server. |
 | `playwright.sh` | Puts the scripts and Playwright into a folder outside the repository. |
 | `record-demo.mjs`, `clean.mjs`, `demo-pages.mjs` | Record the answers for the demo of the website from every page of it, and take out what is about this computer. |
-| `demo-test.sh`, `demo-check.mjs`, `demo-stories.mjs`, `demo-serve.mjs` | Build that demo, serve it as the website does, open its pages and play its stories. |
+| `demo-test.sh`, `demo-check.mjs`, `demo-stories.mjs`, `demo-serve.mjs` | Build the website with that demo, serve it, open the pages of the demo and play its stories. |
+| `demo-picture.mjs` | Takes the pictures that the start page shows until the demo is started. |
 
 ## What is checked
 
