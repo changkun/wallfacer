@@ -10,7 +10,7 @@ import TakeBackButton from '../shipping/TakeBackButton.vue';
 import { call } from '../stores/call';
 import { useAction } from '../ui/action';
 import RepairDialog from './RepairDialog.vue';
-import { beforeTasks, culpritOf, errorFact, waitsForMe, type ErrorNote } from './production';
+import { beforeTasks, culpritOf, errorFact, type ErrorNote } from './production';
 
 const props = defineProps<{ note: ErrorNote; /** It is among those that nobody has to look at. */ old?: boolean }>();
 const emit = defineEmits<{ changed: [] }>();
@@ -20,7 +20,6 @@ const open = ref(false);
 
 const fact = computed(() => (props.old && !props.note.aside ? { dot: 'none' as const, text: 'Older error' } : errorFact(props.note, now.value)));
 const line = computed(() => (open.value ? '' : [props.note.fault.count && `${count(props.note.fault.count)}×`, fact.value.text].filter(Boolean).join(' · ')));
-const waits = computed(() => waitsForMe(props.note) && !props.old);
 const often = computed(() => {
   const { count: times, people, first, last } = props.note.fault;
   const how = [times && plural(times, 'time'), people && `for ${people === 1 ? 'one person' : `${count(people)} people`}`].filter(Boolean).join(' ');
@@ -37,7 +36,7 @@ const puttingAside = useAction(async () => {
 
 <template>
   <ShippingRow v-model:open="open" :dot="fact.dot" :name="note.fault.title" :fact="line" :hint="dateTime(note.fault.last, now)" more="Details">
-    <button v-if="waits || old" type="button" class="btn quiet lead" title="Opens a new task for it" @click="repairing = true">Fix</button>
+    <button v-if="note.waits || old" type="button" class="btn quiet lead" title="Opens a new task for it" @click="repairing = true">Fix</button>
     <template #below>
       <p>{{ often }}</p>
       <p v-if="note.fault.at.length"><code v-for="place in note.fault.at" :key="place" class="place">{{ place }}</code></p>
@@ -53,7 +52,7 @@ const puttingAside = useAction(async () => {
     <template #acts>
       <a v-if="note.fault.url" class="btn quiet" :href="note.fault.url" target="_blank" rel="noopener" aria-label="Open error">Open</a>
       <TakeBackButton v-if="culprit" :id="culprit.id" @done="$emit('changed')" />
-      <button v-if="waits" type="button" class="btn quiet" title="Ignore until it happens in a newer release" :disabled="puttingAside.busy()" @click="puttingAside.run()">Ignore</button>
+      <button v-if="note.waits" type="button" class="btn quiet" title="Ignore until it happens in a newer release" :disabled="puttingAside.busy()" @click="puttingAside.run()">Ignore</button>
     </template>
   </ShippingRow>
   <RepairDialog v-if="repairing" :note="note" @close="repairing = false" @added="repairing = false; $emit('changed')" />

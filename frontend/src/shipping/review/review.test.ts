@@ -48,7 +48,7 @@ test('the changes are behind the review, and a person comments on a line and sen
   expect(document.querySelector('h1')!.textContent).toBe('Retry in the queue');
   expect(server.calls[0].query).toEqual({ folder: '/code/tally', number: '8' });
   expect(changes().closest('details')!.open).toBe(false);
-  expect(wordsOf(changes().closest('details')!.querySelector('summary')!)).toMatch(/^Changes 2 files ?\+2−1$/);
+  expect(wordsOf(changes().closest('details')!.querySelector('summary')!)).toMatch(/^Changes 2 files ?\+2 −1$/);
   expect(['Send back', 'Comment'].map((name) => (control(name) as HTMLButtonElement).disabled)).toEqual([true, true]);
 
   await press(/^Changes/);

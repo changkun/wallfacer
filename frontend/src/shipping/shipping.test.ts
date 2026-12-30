@@ -2,8 +2,9 @@ import { expect, test, vi } from 'vitest';
 import { alerts, control, FakeStream, field, fill, later, press, Refusal, settle, textIn, textsIn, wordsOf, type Said } from '../../tests/page';
 import type { CheckState, HookRun, ShippingChanges } from '../api/types.gen';
 import type { Coming } from './facts';
+import { useShippingStore } from './state';
 import { aChange, aPage, aPull, aRepository, commit, minutesAgo, openShipping as open, pressLine, work } from '../../tests/shipping';
-import { choose } from '../../tests/projects';
+import { choose, withProjects } from '../../tests/projects';
 import { aTask } from '../../tests/task';
 import { useTaskStore } from '../stores/tasks';
 import { useDialogStore } from '../ui/dialog';
@@ -61,7 +62,7 @@ test('a press on a row opens its page, and the arrow what is known of it', async
 });
 
 test('a pull request of somebody else opens for a review', async () => {
-  const theirs = (over = {}) => work('', { task: null, pull: aPull({ title: 'Fix a typo', ...over }) });
+  const theirs = (over = {}) => work('', { task: null, waits: 'waits_for_me' in over, pull: aPull({ title: 'Fix a typo', ...over }) });
   await open(aPage({ others: [theirs({ waits_for_me: true }), theirs({ number: 9, title: 'Newer tools' })], others_total: 60 }));
   expect(rows('Waiting')).toEqual(['Fix a typo anna · Waiting for your review Review']);
   expect(rows('Pending')).toEqual(['Newer tools anna · 5 checks passed']);
@@ -123,7 +124,7 @@ test('a repository without releases has its commits and no number', async () => 
 });
 
 test('what an agent repairs is on its way and does not wait', async () => {
-  const failure = { commit: commit(3), subject: 'store: one lock', since: minutesAgo(20), tasks: [], others: true, repair: { id: 't9', title: 'Repair the checks' } };
+  const failure = { commit: commit(3), subject: 'store: one lock', since: minutesAgo(20), tasks: [], others: true, repair: { id: 't9', title: 'Repair the checks' }, waits: false };
   await open(aPage({ repositories: [aRepository({ failure })] }));
   expect(rows('Pending')).toEqual(['main is failing Being fixed in “Repair the checks”']);
   expect(document.querySelector('[aria-label="Waiting"]')).toBeNull();
@@ -165,7 +166,7 @@ test('only what waits for a press needs the person', async () => {
   const ready = { ready: true, review: 'approved' as const };
   await open(aPage({
     coming: [
-      work('merge it', { pull: aPull({ ...ready, merge: 'now' }) }), work('merges itself', { pull: aPull({ ...ready, auto: true }) }),
+      work('merge it', { waits: true, pull: aPull({ ...ready, merge: 'now' }) }), work('merges itself', { pull: aPull({ ...ready, auto: true }) }),
       work('is told', { pull: aPull({ checks: { state: 'failed', passed: 0, failed: 1, running: 0, no_result: 0 } }) }), work('merges', { place: 1, step: 'check' }),
     ],
   }));
@@ -174,7 +175,7 @@ test('only what waits for a press needs the person', async () => {
 });
 
 test('a branch that fails names the tasks that can be the reason', async () => {
-  const failure = { commit: commit(3), subject: 'store: one lock', since: minutesAgo(20), tasks: [{ id: 't1', title: 'New logo' }], others: true, repair: null };
+  const failure = { commit: commit(3), subject: 'store: one lock', since: minutesAgo(20), tasks: [{ id: 't1', title: 'New logo' }], others: true, repair: null, waits: true };
   await open(aPage({ repositories: [aRepository({ failure })] }), { 'GET /shipping/checks': { checks: [] } });
   expect(rows('Waiting')).toEqual([expect.stringMatching(/^main is failing Since .+, New logo Fix$/)]);
   // The branch has no page of its own, so a press on the line opens it.
@@ -184,14 +185,14 @@ test('a branch that fails names the tasks that can be the reason', async () => {
 });
 
 test('a branch that fails because of one task can have it taken back', async () => {
-  const failure = { commit: commit(3), subject: 'store: one lock', since: minutesAgo(20), tasks: [{ id: 't1', title: 'New logo' }], others: false, repair: null };
+  const failure = { commit: commit(3), subject: 'store: one lock', since: minutesAgo(20), tasks: [{ id: 't1', title: 'New logo' }], others: false, repair: null, waits: true };
   const page = aPage({ repositories: [aRepository({ failure })] });
   const task = aTask({ id: 't1', title: 'New logo', status: 'done', archived: true, commit_hashes: { '/code/tally': commit(3) } });
   const back = aTask({ id: 't2', title: 'Revert: New logo', status: 'committing', takes_back: 't1' });
   const server = await open(page, { 'GET /tasks/t1': task, 'POST /tasks/t1/take-back': back, 'GET /shipping/checks': { checks: [] } });
   await press('Checks of main is failing');
   await press('Revert');
-  Object.assign(page.repositories[0]!, { failure: { ...failure, repair: { id: 't2', title: 'Revert: New logo' } } });
+  Object.assign(page.repositories[0]!, { failure: { ...failure, repair: { id: 't2', title: 'Revert: New logo' }, waits: false } });
   useDialogStore().accept();
   await settle();
   expect(server.sent('POST /tasks/t1/take-back')).toHaveLength(1);
@@ -201,10 +202,10 @@ test('a branch that fails because of one task can have it taken back', async () 
 });
 
 test('a press has an agent repair the branch, and the page names the task', async () => {
-  const failure = { commit: commit(3), subject: 'store: one lock', since: minutesAgo(20), tasks: [], others: true, repair: null };
+  const failure = { commit: commit(3), subject: 'store: one lock', since: minutesAgo(20), tasks: [], others: true, repair: null, waits: true };
   const page = aPage({ repositories: [aRepository({ failure })] });
   const server = await open(page, { 'POST /shipping/repair': { task: { id: 't9', title: 'Repair the checks of main' }, works: true }, 'GET /shipping/checks': { checks: [] } });
-  Object.assign(page.repositories[0]!, { failure: { ...failure, repair: { id: 't9', title: 'Repair the checks of main' } } });
+  Object.assign(page.repositories[0]!, { failure: { ...failure, repair: { id: 't9', title: 'Repair the checks of main' }, waits: false } });
   await press('Fix');
   expect(server.sent('POST /shipping/repair')).toEqual([{ folder: '/code/tally' }]);
   expect(useToastStore().toasts.map((t) => t.message)).toEqual(['The agent of “Repair the checks of main” is working on it']);
@@ -216,14 +217,14 @@ test('a press has an agent repair the branch, and the page names the task', asyn
 
 test('what a pull request needs is sent to the agent of its task', async () => {
   const pull = aPull({ ready: true, merge: 'now', review: 'changes_requested', asked_by: ['anna'], tell: true });
-  const server = await open(aPage({ coming: [work('Faster search', { pull })] }), { 'POST /shipping/tell': { task: { id: 'Faster search', title: 'Faster search' }, works: false } });
+  const server = await open(aPage({ coming: [work('Faster search', { waits: true, pull })] }), { 'POST /shipping/tell': { task: { id: 'Faster search', title: 'Faster search' }, works: false } });
   await press('Fix');
   expect(server.sent('POST /shipping/tell')).toEqual([{ folder: '/code/tally', number: 8 }]);
   expect(useToastStore().toasts.map((t) => t.message)).toEqual(['Sent to the agent of “Faster search”']);
 });
 
 test('an agent goes on with the pull request of somebody else', async () => {
-  const theirs = (over = {}) => ({ repository: 'tally', task: null, place: 0, pull: aPull({ title: 'Newer tools', author: 'bob', ...over }) });
+  const theirs = (over = {}) => ({ repository: 'tally', task: null, place: 0, waits: false, pull: aPull({ title: 'Newer tools', author: 'bob', ...over }) });
   const page = aPage({ others: [theirs({ continue: true }), theirs({ number: 9, title: 'Typo' })], others_total: 2 });
   const server = await open(page, { 'POST /shipping/continue': { task: { id: 't9', title: 'Newer tools' }, works: true } });
   expect(rows('Pending')[1]).not.toContain('Fix');
@@ -238,20 +239,20 @@ test('Fix says who repairs it: the agent of the task, or a new task', async () =
     await open(aPage(over));
     return control('Fix').title;
   };
-  const failure = { commit: commit(3), subject: 'store: one lock', since: minutesAgo(20), tasks: [{ id: 't1', title: 'New logo' }], others: false, repair: null };
+  const failure = { commit: commit(3), subject: 'store: one lock', since: minutesAgo(20), tasks: [{ id: 't1', title: 'New logo' }], others: false, repair: null, waits: true };
   const failing = (over = {}) => ({ repositories: [aRepository({ failure: { ...failure, ...over } })] });
   expect(await fix(failing())).toBe('Sends the failed checks to the agent of “New logo”');
   expect(await fix(failing({ others: true }))).toBe('Starts a new task that repairs the branch');
-  expect(await fix({ coming: [work('Faster search', { pull: aPull({ tell: true }) })] })).toBe('Sends the failed checks and the review comments to the agent of the task');
-  expect(await fix({ others: [{ repository: 'tally', task: null, place: 0, pull: aPull({ author: 'bob', continue: true }) }], others_total: 1 }))
+  expect(await fix({ coming: [work('Faster search', { waits: true, pull: aPull({ tell: true }) })] })).toBe('Sends the failed checks and the review comments to the agent of the task');
+  expect(await fix({ others: [{ repository: 'tally', task: null, place: 0, waits: false, pull: aPull({ author: 'bob', continue: true }) }], others_total: 1 }))
     .toBe('Starts a new task for the failed checks and the review comments');
 });
 
 test('a pull request that is behind is updated by a press', async () => {
   const behind = (over = {}) => aPull({ behind: true, update: true, ...over });
   const server = await open(aPage({
-    coming: [work('search', { pull: behind() }), work('soon', { pull: behind({ merge: 'when_ready' }) }), work('waits', { pull: behind({ review: 'needed' }) })],
-    others: [{ repository: 'tally', task: null, place: 0, pull: aPull({ number: 9, behind: true }) }], others_total: 1,
+    coming: [work('search', { waits: true, pull: behind() }), work('soon', { waits: true, pull: behind({ merge: 'when_ready' }) }), work('waits', { pull: behind({ review: 'needed' }) })],
+    others: [{ repository: 'tally', task: null, place: 0, waits: false, pull: aPull({ number: 9, behind: true }) }], others_total: 1,
   }), { 'POST /tasks/search/sync': { status: 'syncing' } });
   expect(rows('Waiting')).toEqual(['search Behind main Update', 'soon Behind main Auto-merge']);
   expect(rows('Pending')).toEqual(['waits Waiting for a review', 'Quote in a reply anna · Behind main']);
@@ -282,7 +283,7 @@ test('of several repositories one is shown, and the address names it', async () 
 });
 
 test('a repository that fails is shown before one with something to release', async () => {
-  const failure = { commit: commit(3), subject: 'store: one lock', since: minutesAgo(20), tasks: [], others: true, repair: null };
+  const failure = { commit: commit(3), subject: 'store: one lock', since: minutesAgo(20), tasks: [], others: true, repair: null, waits: true };
   await open(aPage({ repositories: [aRepository(), aRepository({ folder: '/code/web', name: 'web', failure })] }));
   expect(rows('Waiting').join()).toContain('main of web is failing');
   expect(wordsOf(part('Repositories').querySelector('[aria-current="true"]')!)).toContain('web');
@@ -330,6 +331,20 @@ test('the page is asked again while it is seen, and when a task moves on', async
   } finally {
     vi.useRealTimers();
   }
+});
+
+test('a release names the projects whose work goes out with it, where there are several', async () => {
+  const of = (n: number, project: string) => aChange(`Task ${n}`, n, { task: { id: `t${n}`, title: `Task ${n}`, project } });
+  const server = await open(aPage({ repositories: [aRepository({ waiting: [of(3, 'p1'), of(2, '')], releasable: commit(3) })] }));
+  await withProjects();
+  await press('Release…');
+  const dialog = () => textsIn(document.querySelector('[role="dialog"]')!);
+  expect(dialog()).toContain('Projects General, Reports');
+  await press('Close');
+  server.answers({ 'GET /shipping': aPage({ repositories: [aRepository({ waiting: [of(3, 'p1'), of(2, 'p1')], releasable: commit(3) })] }) });
+  await useShippingStore().page.reload();
+  await press('Release…');
+  expect(dialog()).not.toContain('Projects');
 });
 
 test('a release has the newest commit that passed and the next version', async () => {

@@ -9,14 +9,14 @@ import ShippingSection from '../shipping/ShippingSection.vue';
 import AppIcon from '../ui/AppIcon.vue';
 import StateGlyph from '../ui/StateGlyph.vue';
 import ErrorRow from './ErrorRow.vue';
-import { allIsWell, nameOf, waitsForMe, type State } from './production';
+import { allIsWell, nameOf, type State } from './production';
 
 const props = defineProps<{ state: State }>();
 defineEmits<{ sources: []; changed: [] }>();
 const now = useNow();
 
 const older = ref(false);
-const errors = computed(() => props.state.errors.filter((note) => !waitsForMe(note)));
+const errors = computed(() => props.state.errors.filter((note) => !note.waits));
 const silent = computed(() => props.state.sources.filter((s) => s.problem || !s.known_at));
 const well = computed(() => (props.state.errors.length ? '' : allIsWell(props.state)));
 const asked = computed(() => {

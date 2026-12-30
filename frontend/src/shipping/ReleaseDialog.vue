@@ -7,6 +7,7 @@ import { ApiError } from '../api/client';
 import { ago } from '../lib/format';
 import { hookFileLink } from '../lib/links';
 import { useNow } from '../lib/useNow';
+import { FIRST, useProjectsStore } from '../projects/projects';
 import { call } from '../stores/call';
 import { useAction } from '../ui/action';
 import AppDialog from '../ui/AppDialog.vue';
@@ -43,6 +44,12 @@ const reason = ref('');
 const written = ref<string | null>(null);
 const notes = computed({ get: () => written.value ?? draft.data.value?.notes ?? '', set: (text) => { written.value = text; } });
 const work = computed(() => included(props.repository, commit.value));
+/** It takes all that has landed in the repository, also what is of other projects than the one it is made for. */
+const projects = useProjectsStore();
+const goingOut = computed(() => {
+  const of = new Set(work.value.flatMap(({ task }) => (task ? [task.project ?? FIRST] : [])));
+  return of.size > 1 ? projects.all.filter((p) => of.has(p.id)).map((p) => p.name) : [];
+});
 
 /** What git or the command said when it failed. */
 const said = ref('');
@@ -84,6 +91,10 @@ async function release() {
           <span class="release__label">Commit</span>
           <AppSelect v-if="commits.length > 1" v-model="commit" aria-label="Commit" block :options="commits" />
           <p v-else class="release__text"><code>{{ commit.slice(0, 8) }}</code> {{ work[0]?.title }}</p>
+        </div>
+        <div v-if="goingOut.length" class="release__field">
+          <span class="release__label">Projects</span>
+          <p class="release__text">{{ goingOut.join(', ') }}</p>
         </div>
         <div v-if="repository.command" class="release__field">
           <span class="release__label">Command</span>

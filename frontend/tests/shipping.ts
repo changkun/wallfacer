@@ -15,7 +15,7 @@ export const aPull = (over: Partial<Pull> = {}): Pull => ({
   checks: { state: 'passed', passed: 5, failed: 0, running: 0, no_result: 0 }, asked_by: [], waits_for_me: false, conflict: false, behind: false, ready: false, auto: false, queue: null,
   reviews: 0, tell: false, update: false, continue: false, ...over,
 });
-export const work = (title: string, over: Partial<Coming> = {}): Coming => ({ repository: 'tally', task: { id: title, title }, place: 0, pull: null, ...over });
+export const work = (title: string, over: Partial<Coming> = {}): Coming => ({ repository: 'tally', task: { id: title, title }, place: 0, pull: null, waits: false, ...over });
 export const aChange = (title: string, n: number, over: Partial<ShippingChange> = {}): ShippingChange => ({ task: null, title, commit: commit(n), came_with: commit(n), at: minutesAgo(10), author: 'Anna Berg', commits: 1, pull: 0, breaking: false, entries: [], ...over });
 export const aRepository = (over: Partial<Repository> = {}): Repository => ({
   folder: '/code/tally', name: 'tally', branch: 'main', url: 'https://github.example/octo/tally', known_at: minutesAgo(1), checks: 'passed', failure: null,

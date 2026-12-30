@@ -41,7 +41,7 @@ test('the first time, what was found is one row below the heading, and a press t
 });
 
 test('the suggestion does not press forward while something waits for the person', async () => {
-  const failure = { commit: commit(3), subject: 'store: one lock', since: '2026-10-02T10:00:00Z', tasks: [], others: true, repair: null };
+  const failure = { commit: commit(3), subject: 'store: one lock', since: '2026-10-02T10:00:00Z', tasks: [], others: true, repair: null, waits: true };
   await open(aPage({ repositories: [aRepository({ by_tag: false, failure })] }), { 'GET /shipping/proposals': FIRST });
   expect(control('Use').classList).toContain('lead');
 });

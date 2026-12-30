@@ -63,7 +63,7 @@ test('checks that run are asked for again until they have ended', async () => {
 });
 
 test('the checks of a branch that fails are one press away', async () => {
-  const failure = { commit: commit(3), subject: 'store: one lock', since: minutesAgo(20), tasks: [], others: false, repair: null };
+  const failure = { commit: commit(3), subject: 'store: one lock', since: minutesAgo(20), tasks: [], others: false, repair: null, waits: true };
   const server = await open(aPage({ repositories: [aRepository({ failure })] }), { 'GET /shipping/checks': CHECKS });
   await press('Checks of main is failing');
   expect(server.calls.find((c) => c.call === 'GET /shipping/checks')!.query).toEqual({ folder: '/code/tally', commit: commit(3) });

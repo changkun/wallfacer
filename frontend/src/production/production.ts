@@ -9,7 +9,7 @@ import { useOpenWorkspaceStore } from '../stores/openWorkspace';
 import { useTaskStore } from '../stores/tasks';
 import type { Fact } from '../shipping/facts';
 import { useResource } from '../ui/resource';
-import { useWaitingErrors } from './waiting';
+import { useProductionNews } from './news';
 
 export type State = Production;
 export type ErrorNote = ProductionError;
@@ -18,12 +18,12 @@ export type Source = ProductionSource;
 export const useProductionStore = defineStore('production', () => {
   const workspace = useOpenWorkspaceStore();
   const tasks = useTaskStore();
-  const waiting = useWaitingErrors();
+  const news = useProductionNews();
   // A task that is for an error, lands or is taken back changes the answer.
   const states = computed(() => tasks.tasks.map((t) => `${t.id}:${t.status}`).join());
   const now = useResource(
     (signal) => call('GET /production', { signal }),
-    { reloadOn: [states, () => waiting.count], forgetOn: [() => workspace.id] },
+    { reloadOn: [states, () => news.changes], forgetOn: [() => workspace.id] },
   );
   // Its parts are refs, which the store would take out.
   return { now: markRaw(now) };
@@ -62,9 +62,6 @@ export function beforeTasks({ since, tasks, likely }: ErrorNote): string {
   const came = capital(cameWith(since));
   return tasks.length ? `${came}, ${likely ? 'probably caused by' : 'with'}` : came;
 }
-
-/** Whether somebody has to do something about it: nobody works on it, or the repair did not help. */
-export const waitsForMe = ({ repair, aside }: ErrorNote) => !aside && (!repair || repair.stage === 'back');
 
 /** The task whose work can be taken back: the only one that can be the reason. */
 export const culpritOf = ({ repair, tasks }: ErrorNote) => (!repair && tasks.length === 1 ? tasks[0] : undefined);

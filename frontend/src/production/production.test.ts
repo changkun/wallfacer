@@ -1,7 +1,7 @@
 // What is wrong with the released app, as a person sees it on the page Shipping.
 import { getActivePinia } from 'pinia';
 import { afterEach, expect, test, vi } from 'vitest';
-import { useWaitingErrors } from './waiting';
+import { useProductionNews } from './news';
 import type { ErrorNote, Source, State } from './production';
 import { alerts, control, field, fill, openWorkspace, press, Refusal, settle, textIn, together, windowIs, wordsOf, type Answers, type Said } from '../../tests/page';
 import { joined } from '../../tests/organizations';
@@ -15,7 +15,7 @@ const address: Source = { id: 'a1', kind: 'address', address: 'https://tally.exa
 const command: Source = { id: 'c1', kind: 'command', command: './errors.sh', folder: '/code/tally', since: minutesAgo(5000) };
 
 const anError = (over: Omit<Partial<ErrorNote>, 'fault'> & { fault?: Partial<ErrorNote['fault']> } = {}): ErrorNote => ({
-  source: 's1', since: { repository: '', tag: 'v0.8.0', landing: '' }, tasks: [], likely: false, repair: null, aside: false, ...over,
+  source: 's1', since: { repository: '', tag: 'v0.8.0', landing: '' }, tasks: [], likely: false, repair: null, aside: false, waits: true, ...over,
   fault: { id: '71', title: 'TypeError: total is undefined', at: ['report.js:12'], count: 12, people: 5, first: minutesAgo(180), last: minutesAgo(4), release: 'v0.8.0', url: 'https://acme.sentry.example/71', ...over.fault },
 });
 const report = { id: 't1', title: 'Weekly report' };
@@ -54,7 +54,7 @@ test('an error names the release and the task that it came with', async () => {
 });
 
 test('says what becomes of the repair', async () => {
-  const repair = (stage: NonNullable<ErrorNote['repair']>['stage'], tag = '') => ({ repair: { task: { id: 't2', title: 'Total can be missing' }, stage, tag, at: tag ? minutesAgo(180) : null } });
+  const repair = (stage: NonNullable<ErrorNote['repair']>['stage'], tag = '') => ({ waits: stage === 'back', repair: { task: { id: 't2', title: 'Total can be missing' }, stage, tag, at: tag ? minutesAgo(180) : null } });
   await open(at({
     errors: [
       anError({ ...repair('back', 'v0.8.1'), fault: { id: '1', title: 'one' } }), anError({ ...repair('in_work'), fault: { id: '2', title: 'two' } }), anError({ ...repair('landed'), fault: { id: '3', title: 'three' } }),
@@ -91,14 +91,14 @@ test('says once from which work an error is, when each landing is a release', as
 });
 
 test('an error that somebody works on cannot be put aside', async () => {
-  await open(at({ errors: [anError({ repair: { task: { id: 't2', title: 'Total' }, stage: 'in_work', tag: '', at: null } })] }));
+  await open(at({ errors: [anError({ waits: false, repair: { task: { id: 't2', title: 'Total' }, stage: 'in_work', tag: '', at: null } })] }));
   await press('Details of TypeError: total is undefined');
   expect(on('Errors')).toContain('Being fixed in Total');
   expect(buttons()).not.toContain('Ignore');
 });
 
 test('an older error can become a task as well', async () => {
-  await open(at({ older: [anError()] }), { [`GET ${FAULT}`]: { ...anError(), prompt: 'Repair it.' } });
+  await open(at({ older: [anError({ waits: false })] }), { [`GET ${FAULT}`]: { ...anError(), prompt: 'Repair it.' } });
   await press('1 older');
   expect(control('Fix').title).toBe('Opens a new task for it');
   await press('Fix');
@@ -112,7 +112,7 @@ test('a task that repairs an error is read before an agent gets it', async () =>
   await press('Fix');
   expect(textIn(field('Prompt'))).toBe('The users of this project have an error.');
   expect(document.body.textContent).not.toContain('Split into'); // it is one error
-  server.says.state = at({ errors: [anError({ repair: { task: { id: 't9', title: 'Total' }, stage: 'in_work', tag: '', at: null } })] });
+  server.says.state = at({ errors: [anError({ waits: false, repair: { task: { id: 't9', title: 'Total' }, stage: 'in_work', tag: '', at: null } })] });
   await press('Add');
   expect(server.sent('POST /tasks')).toEqual([{
     prompt: 'The users of this project have an error.',
@@ -153,7 +153,7 @@ test('what was changed in the task is not lost without a question', async () => 
 test('an error can be put aside, and is among the older ones', async () => {
   const server = await open(at({ errors: [anError()] }), { [`POST ${FAULT}/aside`]: null });
   await press('Details of TypeError: total is undefined');
-  server.says.state = at({ older: [anError({ aside: true })] });
+  server.says.state = at({ older: [anError({ aside: true, waits: false })] });
   await press('Ignore');
   expect(server.sent(`POST ${FAULT}/aside`)).toHaveLength(1);
   expect(document.body.textContent).not.toContain('TypeError');
@@ -189,12 +189,11 @@ test('does not say that an address answers when nobody knows', async () => {
 test('the errors of one workspace are not shown in another', async () => {
   let answer: () => State | Promise<State> = () => at({ errors: [anError()] });
   await openShipping(aPage(), { 'GET /production': () => answer() });
-  useWaitingErrors().count = 1;
+  useProductionNews().tell();
   await settle();
   expect(on('Waiting')).toContain('TypeError: total is undefined');
   answer = () => new Promise(() => {}); // the other one has no answer yet
   openWorkspace('two');
-  expect(useWaitingErrors().count).toBe(0);
   await settle();
   expect(document.body.textContent).not.toContain('TypeError: total is undefined');
 });
@@ -242,7 +241,7 @@ test('a source is removed after a question', async () => {
 test('a new error is on the page without a press', async () => {
   const server = await open(at());
   server.says.state = at({ errors: [anError()] });
-  useWaitingErrors().count = 1;
+  useProductionNews().tell();
   await settle();
   expect(on('Waiting')).toContain('TypeError: total is undefined');
 });

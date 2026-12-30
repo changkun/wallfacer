@@ -60,7 +60,7 @@ test('several files are a list with the size of each, and a press opens one', as
   await open(aChange({ patch: PATCH + PATCH.replaceAll('a.go', 'b.go').replace('-\tonce()\n', '') }));
   expect(document.body.textContent).toContain('2 commits · 2 files');
   expect(document.body.textContent).not.toContain('retry()');
-  expect([...document.querySelectorAll('.diff-file')].map(wordsOf)).toEqual(['a.go+2−1', 'b.go+2']);
+  expect([...document.querySelectorAll('.diff-file')].map(wordsOf)).toEqual(['a.go+2 −1', 'b.go+2']);
   await press('b.go');
   const [first, second] = document.querySelectorAll('.diff-file');
   expect([wordsOf(first).includes('retry()'), wordsOf(second).includes('retry()')]).toEqual([false, true]);
