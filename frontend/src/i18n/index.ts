@@ -98,46 +98,92 @@ export function tn(n: number, one: string, many: string, ...values: Value[]): st
   return filled(lookedUp(n === 1 && hasOne() ? one : many), [inDigits(n), ...values]);
 }
 
-/** A sentence of the server with values in it, such as "The command {0} was not found.": how it is told, and its key. */
-interface Form { is: RegExp; key: string }
+/** A sentence of the server with values in it, such as "The command {0} was not found.": how it is told, its key, and which of its values are names. */
+interface Form { is: RegExp; key: string; names: boolean[] }
 const PLACE = /\{\d+\}/;
 const VALUE = '|value';
-/** A value does not go on into the next sentence. */
-const ANY = String.raw`((?:(?![.?!] [\p{Lu}“]).)+?)`;
+/** A value does not go on into the next sentence, but for one in quotation marks: “It is late. Go on.” */
+const ANY = String.raw`((?:“[^”]*”(?!(?<=[.?!…)\x60]”) [\p{Lu}“])|(?!“[^”]*”|[.?!]”? [\p{Lu}“]).)+?)`;
+const QUOTED = '((?:[^“”]|“[^“”]*”)+?)';
+const own = (words: string) => words.replace(/[.*+?^${}()|[\]\\/]/g, '\\$&');
+
+function formOf(key: string, isPlain: boolean): Form {
+  const parts = key.replace(VALUE, '').split(PLACE);
+  const names = parts.slice(1).map((after, i) => /[“`]$/.test(parts[i]!) && /^[”`]/.test(after));
+  return { key, names, is: new RegExp(`^${parts.map((part, i) => own(isPlain ? part.replaceAll('`', '') : part) + (i in names ? (names[i] && part.endsWith('“') ? QUOTED : ANY) : '')).join('')}$`, 'su') };
+}
+/** Sentences that a page says too. They stand in its table. */
+const OF_PAGES = ['{0} tasks created.', 'Your changes to “{0}” are in “{1}”.'];
 /** Those with the most words of their own are first. */
-const formsOf = (isValue: boolean): Form[] => Object.keys(answers).filter((key) => PLACE.test(key) && key.endsWith(VALUE) === isValue)
-  .sort((a, b) => b.replace(/\{\d+\}/g, '').length - a.replace(/\{\d+\}/g, '').length)
-  .map((key) => ({ key, is: new RegExp(`^${(isValue ? key.slice(0, -VALUE.length) : key).split(PLACE).map((part) => part.replace(/[.*+?^${}()|[\]\\/]/g, '\\$&')).join(ANY)}$`, 'su') }));
-let forms: { sentences: Form[]; values: Form[] } | undefined;
+const formsOf = (isValue: boolean, isPlain = false): Form[] => [...Object.keys(answers), ...OF_PAGES].filter((key) => key in table && PLACE.test(key) && key.endsWith(VALUE) === isValue)
+  .sort((a, b) => b.replace(/\{\d+\}/g, '').length - a.replace(/\{\d+\}/g, '').length).map((key) => formOf(key, isPlain));
+let forms: { sentences: Form[]; values: Form[]; plain: Form[] } | undefined;
 
 /** The places of an English sentence of the server are numbered as they stand in it. */
 function withValues(text: string, among: readonly Form[]): string | undefined {
-  for (const { is, key } of among) {
+  for (const { is, key, names } of among) {
     const values = is.exec(text)?.slice(1);
-    if (values) return filled(answers[key]!, values.map(valueOf));
+    if (values) return filled(table[key]!, values.map((value, i) => (names[i] ? value : valueOf(value))));
   }
   return undefined;
 }
 
+/** What stands as a name between marks: `src/cart.ts`, “Fix the total”. */
+const isMarked = (text: string) => /^(`[^`]+`|“[^”]+”)$/.test(text);
+
+/** The parts of a list, with a space between a Chinese word and what is not Chinese: `a.go` 和 `b.go`. */
+const inARow = (parts: readonly string[]) => parts.join('').replace(/(\p{Script=Han})(?=[A-Za-z0-9`])|([A-Za-z0-9`])(?=\p{Script=Han})/gu, '$1$2 ');
+
 /** A value in the language, such as the state of a spec or "3 commits", also in a list of them. A name stays as it is. */
 function valueOf(value: string): string {
-  const one = (text: string) => answers[text + VALUE] ?? withValues(text, forms!.values);
+  const one = (text: string) => answers[text + VALUE] ?? (isMarked(text) ? text : withValues(text, forms!.values));
   const parts = value.split(/(, | or | and )/).map(one);
-  return one(value) ?? (parts.length > 1 && parts.every((part) => part !== undefined) ? parts.join('') : value);
+  return one(value) ?? (parts.length > 1 && parts.every((part) => part !== undefined) ? inARow(parts) : value);
+}
+
+const SENTENCES = /(?:“[^”]*”|(?!“[^”]*”).)+?(?:(?<=[.?!]”?|[…)`]”) (?=[\p{Lu}“])|$)/gsu;
+/** How many sentences a table has as one text at most. */
+const MOST = 4;
+/** A line of a list, or about one of several specs, and the names after its sentence: "“Totals”: This spec is archived. (a, b)". */
+const LINE = /^(- |“[^”]*”: |\S+\.md: )?(.*?)( \([^()]*\))?$/;
+
+/** Sentences in the language, and nothing when one of them is not known: half of them would be in two languages. A table may have several as one text. */
+function told(text: string, among: readonly Form[]): string | undefined {
+  const sentences = text.match(SENTENCES) ?? [];
+  const known: string[] = [];
+  for (let from = 0; from < sentences.length;) {
+    let to = Math.min(sentences.length, from + MOST);
+    let said: string | undefined;
+    for (; to > from && said === undefined; to--) {
+      const several = sentences.slice(from, to).join('').trimEnd();
+      said = Object.hasOwn(table, several) ? table[several] : withValues(several, among);
+    }
+    if (said === undefined) return undefined;
+    known.push(said);
+    from = to + 1;
+  }
+  return known.length ? known.join(t(' ', { as: 'between sentences' })) : undefined;
+}
+
+function lineTold(line: string, among: readonly Form[]): string {
+  const whole = told(line, among);
+  if (whole !== undefined) return whole;
+  const [, before = '', sentence = '', after = ''] = LINE.exec(line) ?? [];
+  const known = before || after ? told(sentence, among) : undefined;
+  return known === undefined ? line : before + known + after;
 }
 
 /**
  * What the server says, which it has in English: a sentence that a table has as it is or with
- * values in it, or several of them. What is not known stays as it is.
+ * values in it, or several of them, and each line by itself. What is not known stays as it is.
+ * The Inbox and the notices have the sentences without Markdown, and get them so.
  */
-export function fromServer(text: string): string {
+export function fromServer(text: string, { as }: { as?: 'plain' } = {}): string {
   if (Object.hasOwn(table, text)) return table[text]!;
-  forms ??= { sentences: formsOf(false), values: formsOf(true) };
-  const said = (sentence: string) => (Object.hasOwn(answers, sentence) ? answers[sentence] : withValues(sentence, forms!.sentences));
-  const whole = said(text);
-  if (whole !== undefined) return whole;
-  const each = text.split(/(?<=[.?!]) (?=[\p{Lu}“])/u).map(said);
-  return each.length > 1 && each.every((sentence) => sentence !== undefined) ? each.join(t(' ', { as: 'between sentences' })) : text;
+  forms ??= { sentences: formsOf(false), values: formsOf(true), plain: formsOf(false, true) };
+  const among = as === 'plain' ? forms.plain : forms.sentences;
+  const said = text.split('\n').map((line) => lineTold(line, among)).join('\n');
+  return as === 'plain' ? said.replaceAll('`', '') : said;
 }
 
 /** What the build puts in place of a text in a template. No file imports it. @public */

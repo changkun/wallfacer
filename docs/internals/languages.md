@@ -41,6 +41,8 @@ bun run texts zh board   # what src/board/ lacks, as lines to copy
 
 The lines stand under the name of the table that they belong to: `src/i18n/zh/board.ts`, or `shared.ts` for a text of several folders. A new table also goes into `src/i18n/zh/index.ts`. A sentence of the server goes into `answers.ts`, word for word as it is in `internal/`, with `{0}`, `{1}` and so on where Go puts a value: `'The command {0} was not found.'`. A value that is a word of its own has an entry that ends with `|value`, such as `'complete|value'` or `'{0} commits|value'`. A name has none and stays as it is.
 
+On the server, such a sentence is one string with its values, written with `fmt.Sprintf`. `sentence.All()` joins several of them. `fromServer()` finds each of them by itself, and shows the whole line in English when it does not know one. It takes each line by itself. What stands in quotation marks or between backticks is a name. What Git or another program has said comes last, after a colon, and stays as it is. A sentence with values that a page has in its own table is also named in `OF_PAGES` of `src/i18n/index.ts`. The Inbox and the notices get the sentences without Markdown and look them up with `{ as: 'plain' }`.
+
 Then `bunx vitest run tests/languages.test.ts` says what is missing, left over or in the wrong place.
 
 ## Before a Commit
