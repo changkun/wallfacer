@@ -715,6 +715,11 @@ const showsResolved = async (page) => {
 };
 const openMark = (page) => page.locator('mark').nth(1).click();
 const openBackup = steps(row('internal'), row('entries'), row('backup.go'));
+/** The end of the line with the cursor. On a phone nothing stands beside a line. */
+const withHistory = async (page) => {
+  await textOfFile(page).waitFor();
+  if (!isNarrow(page)) await page.getByText('entries: a running entry survives a restart').waitFor();
+};
 const writeIn = async (page) => {
   await textOfFile(page).click();
   await page.keyboard.type('mine ');
@@ -776,6 +781,7 @@ export const SCENES = {
   'file-open': { at: '/files', open: openFile },
   'file-readme': { at: '/files', open: row('README.md') },
   'file-source': { at: '/files', open: steps(openFile, showSource) },
+  'file-history': { at: '/files?file=internal/entries/store.go&line=56', open: withHistory },
   'file-menu': { at: '/files', open: inRow('docs') },
   'file-new': { at: '/files', open: steps(newIn('docs'), (page) => page.getByRole('textbox', { name: 'File name' }).fill('usage.md'), keys('Enter')), refused: 409 },
   'file-delete': { at: '/files', open: inRow('docs', 'Delete') },
