@@ -1,5 +1,5 @@
 ---
-title: The Console in Several Languages
+title: Wallfacer in Several Languages
 status: validated
 depends_on:
   - specs/shared/console-redesign.md
@@ -13,6 +13,9 @@ affects:
   - frontend/scripts/ui-shots/
   - frontend/demo/
   - site/src/client/
+  - docs/guide/zh/
+  - site/src/docs.ts
+  - site/test/languages.test.ts
   - docs/internals/languages.md
 effort: large
 created: 2026-12-30
@@ -21,12 +24,13 @@ author: changkun
 dispatched_task_id: null
 ---
 
-# The Console in Several Languages
+# Wallfacer in Several Languages
 
 ## Problem
 
-The console speaks English only. A person who thinks in another language reads each label twice,
-and the website, which has a Chinese version, leads them into an English product.
+The console and the guide speak English only. A person who thinks in another language reads each
+label twice, and the website, whose start page is in Chinese as well, leads them into an English
+product.
 
 ## What a person sees
 
@@ -36,6 +40,9 @@ and the website, which has a Chinese version, leads them into an English product
   choice loads the page again and holds for this browser, as the theme does. Tabs that are open
   already take it with their next load.
 - The demo on the website speaks the language of the page around it.
+- The guide and the changelog are in the same languages. The console opens the guide in its own
+  language, and on the website each page leads to the same one in the other. The technical
+  reference, for people who change Wallfacer, is in English.
 - Dates, times, durations, numbers and lists are written as the language writes them.
 - What a person or an agent wrote is never changed. Names of products, commands, paths and keys
   stay as they are.
@@ -102,6 +109,32 @@ The folders are translated one after the other. `FINISHED` in the test names tho
 this, and goes away when it names all of them.
 
 `UI_LANG=zh make ui-test` opens every screen in Chinese.
+
+## The guide and the changelog
+
+`docs/guide/zh/board.md` is the Chinese page beside `docs/guide/board.md`, and `CHANGELOG.zh.md`
+stands beside `CHANGELOG.md`.
+
+```mermaid
+flowchart LR
+  en["docs/guide/board.md"] --> pair{"the same address,<br/>the same names of sections"}
+  zh["docs/guide/zh/board.md"] --> pair
+  pair -->|"/api/docs/guide/board?lang=zh"| console["the console<br/>/docs/guide/board"]
+  pair -->|"docs/board/ and zh/docs/board/"| site["the website"]
+  en --> test["site/test/languages.test.ts"]
+  zh --> test
+```
+
+**A page has one address in every language**, and a section the name of the English one, given by its
+place in the page. A link leads to the same section whatever the language, from the console too, and
+is written alike in both files.
+
+**A test compares the two**: pages, sections, links, pictures, tables, lists, commands and numbers, and
+each name of a button that the console has. So a sentence can be written as Chinese says it, and
+nothing that a reader needs can be lost.
+
+**A version finds its text by its place in the changelog**, counted from the oldest. The release turns
+`Unreleased` of the English file into the section of the version, and knows nothing of the other file.
 
 ## How Chinese is set
 
@@ -182,6 +215,14 @@ looked at in any case.
 | Everything computed again at once | No load | Each constant with a text becomes a function, in most files, for something that a person does once |
 | **Load again** | Constants stay constants | What was written and not saved is lost, as with every load, except for the drafts that the console keeps |
 
+### A page of the guide is a file of its own in each language
+
+| Way | What speaks for it | Why not |
+|---|---|---|
+| Paragraphs as keys, as with the texts of the console | One list of what is missing | A page cannot be written as a whole, and nobody can read it in the repository |
+| One file with both languages | They change together | Twice the length for everybody who reads it, and GitHub shows both |
+| **A file for each** | Each reads as a page, on GitHub too | A change of one needs one of the other, and the test says so for all but the wording |
+
 ## Assumptions
 
 - A table fits into one file that is loaded at the start. All of Chinese is some 40 KB compressed.
@@ -190,7 +231,7 @@ looked at in any case.
 ## Left out
 
 - Languages that are written from right to left. They need another look at every screen.
-- The guide in other languages. It stays English until the console is finished.
+- The technical reference in other languages. It is for people who read the code, which is in English.
 - What agents write: they answer in the language of the person who writes to them.
 
 ## Steps
@@ -198,4 +239,5 @@ looked at in any case.
 1. The look-up, the build, the tests, the choice, and the parts that every page shares: the frame,
    `ui/`, `lib/`, `stores/`, `api/`, and the page **General** of the settings. This is built.
 2. The other folders, each by itself: its texts into `t()`, its table, its name into `FINISHED`.
-3. `FINISHED` goes away, and CI runs the checks of the screens in Chinese as well.
+3. The guide, its pictures and the changelog in Chinese.
+4. `FINISHED` goes away, and CI runs the checks of the screens in Chinese as well.

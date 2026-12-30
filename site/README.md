@@ -1,6 +1,6 @@
 # The website
 
-This folder makes <https://changkun.de/tools/wallfacer/>: the start page in English and Chinese, the guide and the technical reference from `docs/`, and the changelog from `CHANGELOG.md`.
+This folder makes <https://changkun.de/tools/wallfacer/>: the start page, the guide from `docs/guide` and the changelog, in English and Chinese, and the technical reference from `docs/internals`, in English.
 
 | Command, in the repository's folder | What it does |
 |---|---|
@@ -17,14 +17,16 @@ The site is a folder of files, `site/dist`, that any web server can hand out und
 | File | What it holds |
 |---|---|
 | `build.ts` | the list of pages |
-| `src/text.ts` | every sentence of the start page, in both languages |
+| `src/text.ts` | every sentence of the start page and of the frame around the documents, in both languages |
 | `src/landing.ts`, `src/docs.ts`, `src/layout.ts` | the start page, the documents, and the frame around both |
 | `src/style.css` | the look. The colors come from the console: the build puts `tokens.css` and `syntax.css` of `frontend/src/styles` before this file |
 | `src/client/` | the scripts of the pages: theme, the window with the console, switches, pictures, diagrams |
 | `card.html` | the picture that is shown when somebody shares a link |
 | `public/` | the font with its licence, the pictures of the window before it is started, and the card that is shown when somebody shares a link |
 
-The pictures of the console are those of the guide, from `docs/guide/images`. `frontend/scripts/ui-shots/regen.sh` takes them, those of the window and the card again.
+The pictures of the console are those of the guide, from `docs/guide/images` and `docs/guide/zh/images`. `frontend/scripts/ui-shots/regen.sh` takes them, those of the window and the card again.
+
+`test/languages.test.ts` compares the Chinese guide and changelog with the English ones, see [docs/internals/languages.md](../docs/internals/languages.md).
 
 ## Publishing
 

@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # regen.sh: takes the pictures of the console again that the guide, the README
-# and the card of the website show, and makes the icons from the drawing of the
-# mark. It also records the answers for the demo of the website and takes the
+# and the card of the website show, those of the guide in English and in Chinese,
+# and makes the icons from the drawing of the mark. It also records the answers for the demo of the website and takes the
 # pictures of its beginning. Run it when a screen or the mark changed.
 set -euo pipefail
 here="$(cd "$(dirname "$0")" && pwd)"
@@ -11,11 +11,15 @@ trap 'rm -rf "$shots"' EXIT
 
 GUIDE="board project projects new-task-issues task-detail plan note schedule routines agents plan-map whiteboard analytics task-changes file-comments task-preview shipping production"
 "$here/demo.sh" node snap.mjs --out "$shots" --theme both --only "$(tr ' ' ',' <<<"$GUIDE")"
+UI_LANG=zh SKIP_BUILD=1 "$here/demo.sh" node snap.mjs --out "$shots/zh" --theme both --only "$(tr ' ' ',' <<<"$GUIDE")"
 
 cd "$repo"
+mkdir -p docs/guide/zh/images
 for name in $GUIDE; do
   for theme in "" -dark; do
-    ffmpeg -v error -y -i "$shots/$name$theme.png" -vf scale=1600:-1:flags=lanczos -pred mixed -compression_level 100 "docs/guide/images/$name$theme.png"
+    for zh in "" zh/; do
+      ffmpeg -v error -y -i "$shots/$zh$name$theme.png" -vf scale=1600:-1:flags=lanczos -pred mixed -compression_level 100 "docs/guide/${zh}images/$name$theme.png"
+    done
   done
 done
 
@@ -38,4 +42,4 @@ done
 
 # The card that a shared link to the website shows has the icon and the board on it.
 node card.mjs "$repo/site"
-echo "Look at them with: git diff --stat docs/guide/images assets site/public frontend/public/static frontend/demo/recording"
+echo "Look at them with: git diff --stat docs/guide assets site/public frontend/public/static frontend/demo/recording"

@@ -5,6 +5,7 @@ import { readdir } from 'node:fs/promises';
 import { posix, resolve } from 'node:path';
 import MarkdownIt from 'markdown-it';
 import { zh as said } from '../../frontend/src/i18n/zh/index.ts';
+import { sectionsOf } from '../src/changelog.ts';
 
 const repo = resolve(import.meta.dir, '../..');
 const md = new MarkdownIt({ linkify: false });
@@ -49,9 +50,9 @@ function outline(source: string, file: string): Outline {
   };
 }
 
-/** The versions of a changelog by their name, and the whole of any other file. */
-const partsOf = (source: string, file: string) => (file.startsWith('CHANGELOG')
-  ? new Map(source.split(/^(?=## )/m).slice(1).map((part) => [/^## (\S+)/.exec(part)![1], part]))
+/** The versions of a changelog by their name, and the whole of any other file. The release leaves nothing under "Unreleased". */
+const partsOf = (source: string, english: string, file: string) => (file.startsWith('CHANGELOG')
+  ? new Map(sectionsOf(source, english).filter(({ body }) => body.trim()).map(({ heading, body }) => [heading.split(' ')[0], body]))
   : new Map([['', source]]));
 
 const NOT_SAID = /容器|沙箱|您|！|—|[\p{Script=Han}][A-Za-z0-9]|[A-Za-z0-9][\p{Script=Han}]|[\p{Script=Han}][,;:?!]/gu;
@@ -65,11 +66,20 @@ test('has the pictures of the guide from the console in Chinese', async () => {
   expect(await pictures('docs/guide/zh/images')).toEqual(await pictures('docs/guide/images'));
 });
 
+test('takes the Chinese text of a version from 未发布 after the release', () => {
+  const english = '# Changelog\n\n## Unreleased\n\n## v2.0.0 - 2027-01-02\n\nTwo.\n\n## v1.0.0 - 2027-01-01\n\nOne.\n';
+  const text = '# 更新日志\n\n## 未发布\n\n二。\n\n## v1.0.0 - 2027-01-01\n\n一。\n';
+  expect(sectionsOf(text, english).map((s) => `${s.heading}: ${s.body.trim()}`)).toEqual(['v2.0.0 - 2027-01-02: 二。', 'v1.0.0 - 2027-01-01: 一。']);
+});
+
 describe.each(FILES)('%s', async (file, chinese) => {
   const [english, ours] = await Promise.all([read(file), read(chinese)]);
-  const [parts, own] = [partsOf(english, file), partsOf(ours, chinese)];
+  const [parts, own] = [partsOf(english, english, file), partsOf(ours, english, chinese)];
 
-  test('has the same parts', () => expect([...own.keys()]).toEqual([...parts.keys()]));
+  test('has the same parts', () => {
+    expect([...own.keys()]).toEqual([...parts.keys()]);
+    if (file === 'CHANGELOG.md') expect(sectionsOf(ours, english).filter((s) => s.own.startsWith('v') && s.own !== s.heading).map((s) => `${s.own} beside ${s.heading}`)).toEqual([]);
+  });
 
   for (const [name, source] of parts) {
     const [en, zh] = [outline(source, file), outline(own.get(name) ?? '', chinese)];

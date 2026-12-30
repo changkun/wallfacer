@@ -4,6 +4,7 @@
 // changelog are in both languages, the technical reference in English.
 import { join, posix } from 'node:path';
 import type { Assets } from './assets.ts';
+import { sectionsOf } from './changelog.ts';
 import { escapeHtml, rootOf } from './html.ts';
 import { icons } from './icons.ts';
 import { render, type Rendered, type Section } from './markdown.ts';
@@ -113,11 +114,10 @@ function contents(sections: Section[], name: string): string {
 export const changelogPages = (repo: string): Promise<DocPage[]> => Promise.all(EDITIONS.map(async ({ text, guide, changelog: file }) => {
   const path = `${text.path}changelog/`;
   const root = rootOf(path);
-  const source = await Bun.file(join(repo, file)).text();
-  const versions = source.split(/^## /m).slice(1).filter((part) => part.startsWith('v')).map((part) => {
-    const [heading, ...body] = part.split('\n');
+  const [source, english] = await Promise.all([file, EDITIONS[0].changelog].map((name) => Bun.file(join(repo, name)).text()));
+  const versions = sectionsOf(source, english).filter(({ heading }) => heading.startsWith('v')).map(({ heading, body }) => {
     const [version, date] = heading.split(' - ');
-    const { html } = render(body.join('\n'), {
+    const { html } = render(body, {
       file, text, pictureOf: () => '',
       pageOf: (to) => (posix.dirname(to) === posix.dirname(guide) && to.endsWith('.md') ? `${root}${text.path}docs/${posix.basename(to, '.md')}/` : undefined),
     });

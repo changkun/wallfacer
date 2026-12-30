@@ -36,8 +36,9 @@ function way({ way: w }: Text): string {
 /** The window with the console. Until somebody starts it, it is a picture. */
 function demo(text: Text, root: string, assets: Assets): string {
   const { demo: d } = text;
+  const inLanguage = text.path ? `-${text.path.slice(0, -1)}` : '';
   const pictures = [['wide', 1120, 700], ['narrow', 390, 520]].flatMap(([form, width, height]) => ['light', 'dark'].map((theme) =>
-    `<img class="${form}-only on-${theme}" src="${assets.url(`demo-${form}-${theme}.webp`, root)}" alt="" width="${width}" height="${height}" loading="lazy">`));
+    `<img class="${form}-only on-${theme}" src="${assets.url(`demo-${form}-${theme}${inLanguage}.webp`, root)}" alt="" width="${width}" height="${height}" loading="lazy">`));
   const story = ({ id, name, text: says, onPhone }: (typeof d.stories)[number]) =>
     `<li><button type="button" aria-pressed="false" data-story="${id}" data-says="${says}"${onPhone ? ` data-on-phone="${onPhone}"` : ''}><b>${name}</b><span>${says}</span></button></li>`;
   return `<section class="demo wide" aria-label="${d.label}" data-demo="${root}demo/">

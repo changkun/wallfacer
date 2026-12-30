@@ -1,6 +1,6 @@
 # Languages
 
-The console speaks English and Chinese. The English text in the source is the key of its translation, and a test names every text that a language lacks. The design and the table of terms are in `specs/shared/languages.md`.
+The console, the guide and the changelog are in English and Chinese. The English text in the source is the key of its translation, and a test names every text that a language lacks. The design and the table of terms are in `specs/shared/languages.md`.
 
 ## Writing a Text
 
@@ -59,6 +59,19 @@ UI_LANG=zh frontend/scripts/ui-shots/demo.sh node snap.mjs --only board --theme 
 ```
 
 The scenes find a control by its English name, in Chinese too.
+
+## The Guide and the Changelog
+
+`docs/guide/zh/` has a Chinese page for each page of `docs/guide/`, under the same name, and `CHANGELOG.zh.md` has the text of each version. A change of an English page and of its Chinese one belong into the same commit.
+
+- The server sends the page of a language for `?lang=zh`, and the English one where there is no other. The website has the pages under `zh/docs/`.
+- A page keeps its address in every language, and a section the name of the English one. So a link is written as in the English page, `board.md#the-filter`, whatever the heading says in Chinese. A page in `zh/` is one folder deeper, so the technical reference is at `../../internals/`.
+- Names of buttons and pages are those of the console, as `src/i18n/zh/` has them.
+- `docs/guide/zh/images/` has the same pictures of the console in Chinese. `regen.sh` takes both.
+- The order of the pages is that of `docs/guide/usage.md`. `docs/guide/zh/usage.md` has the Chinese titles. Run `node frontend/scripts/gen-docs-index.mjs` after a change of either.
+- In `CHANGELOG.zh.md` the next version is under `## 未发布`. The release does not touch this file: the website takes that text for the new version. Whoever writes the first entry after a release gives the section its heading, `## v0.9.0 - 2027-01-02`, and begins a new one.
+
+`make site-test` compares the two: pages, sections, links, pictures, tables, lists, commands, numbers and the names of the console.
 
 ## Adding a Language
 
