@@ -4,11 +4,14 @@
 package edge
 
 import (
+	"net/http"
+	"net/http/httptest"
 	"os"
 	"path/filepath"
 	"strings"
 	"testing"
 
+	"latere.ai/x/wallfacer/internal/edge/edgetest"
 	"latere.ai/x/wallfacer/internal/shipping/shipchoice"
 	"latere.ai/x/wallfacer/internal/store"
 	"latere.ai/x/wallfacer/internal/workspace"
@@ -25,6 +28,30 @@ func TestStart_NoAddress(t *testing.T) {
 	}
 	if !strings.HasPrefix(err.Error(), "listen: ") {
 		t.Errorf("the start fails with %v", err)
+	}
+}
+
+// TestStart_WithoutAConsole starts what a program needs that has windows of its own: the API
+// answers whoever has the key, and there is no page.
+func TestStart_WithoutAConsole(t *testing.T) {
+	dir := t.TempDir()
+	sc := startServer(t, dir, ServerConfig{LogFormat: "text", Addr: "127.0.0.1:0", DataDir: filepath.Join(dir, "data"), EnvFile: filepath.Join(dir, ".env")}, nil, edgetest.Docs())
+	defer sc.Shutdown()
+	key, err := os.ReadFile(filepath.Join(dir, "server-api-key"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	for path, want := range map[string]int{
+		"/api/config": http.StatusOK, "/api/workspaces": http.StatusOK, "/api/inbox": http.StatusOK, "/api/devices": http.StatusOK, "/api/backup": http.StatusOK,
+		"/": http.StatusNotFound,
+	} {
+		req := httptest.NewRequest(http.MethodGet, path, nil)
+		req.Header.Set("Authorization", "Bearer "+strings.TrimSpace(string(key)))
+		rec := httptest.NewRecorder()
+		sc.Srv.Handler.ServeHTTP(rec, req)
+		if rec.Code != want {
+			t.Errorf("%s answers %d, want %d: %s", path, rec.Code, want, rec.Body)
+		}
 	}
 }
 

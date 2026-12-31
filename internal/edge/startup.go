@@ -52,10 +52,11 @@ import (
 	"latere.ai/x/wallfacer/internal/workspace"
 )
 
-// Start starts everything behind `wallfacer run` and returns it with the
+// Start starts everything that Wallfacer does on this computer and returns it with the
 // listener bound and nothing served yet. The caller serves and shuts down. When
 // it fails, the workers it has started are stopped. It fails with
-// [running.Elsewhere] when a server has the same tasks already.
+// [running.Elsewhere] when a server has the same tasks already. Without vueDist it
+// serves the API alone, for a caller that has windows of its own.
 func Start(configDir string, cfg ServerConfig, vueDist, docsFS fs.FS) (_ *ServerComponents, err error) {
 	telemetryShutdown := startTelemetry(cfg)
 	if err := initConfigDir(configDir, cfg.EnvFile); err != nil {
