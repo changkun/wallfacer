@@ -38,13 +38,15 @@ type Code struct {
 	asked *oauth2.DeviceAuthResponse
 }
 
-// personally asks for a sign-in of the person and not of one of their organizations. Which
-// organization something is for says the workspace, at each request.
-func personally() url.Values { return url.Values{"org_id": {""}} }
+// signInFor asks for a sign-in for an organization, or for the person alone when it is empty.
+// Without the parameter the service would take the one of the last time.
+func signInFor(organization string) url.Values { return url.Values{"org_id": {organization}} }
 
-// Code asks the service for a code.
-func (k *Keeper) Code(ctx context.Context) (*Code, error) {
-	asked, err := k.client.DeviceAuth(ctx, personally())
+// Code asks the service for a code. The sign-in is for an organization, or, when that is empty,
+// for the person alone. That is the usual one: the person is in all of their organizations with
+// it, and for which of them something is says the workspace.
+func (k *Keeper) Code(ctx context.Context, organization string) (*Code, error) {
+	asked, err := k.client.DeviceAuth(ctx, signInFor(organization))
 	if answer, ok := errors.AsType[*oauth2.RetrieveError](err); ok && (answer.ErrorCode == "unauthorized_client" || answer.ErrorCode == "invalid_client") {
 		return nil, fmt.Errorf("%w: %w", ErrNoCodes, err)
 	}

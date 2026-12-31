@@ -69,6 +69,7 @@ type claims struct {
 	Sub      string `json:"sub"`
 	Issuer   string `json:"iss"`
 	ClientID string `json:"client_id"`
+	OrgID    string `json:"org_id"`
 }
 
 // says returns the claims, which are empty when the token is no JWT.

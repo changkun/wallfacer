@@ -48,6 +48,7 @@ type Service struct {
 	given         int
 	calls         map[string][]url.Values // by path
 	meanwhile     func()                  // see Meanwhile
+	codeFor       string                  // the organization for which the last code was given
 }
 
 // grant is one sign-in at the service, with all tokens that came of it.
@@ -57,6 +58,7 @@ type grant struct {
 	spent  bool   // its refresh token
 	of     *grant // the sign-in that this one goes on with
 	nonce  string
+	org    string // the organization that it is for
 }
 
 func (g *grant) root() *grant {
@@ -180,7 +182,8 @@ func (s *Service) give(g *grant) (access, refresh string) {
 	s.given++
 	access = signed(s.t, s.key, map[string]any{
 		"sub": s.person, "iss": s.URL, "aud": s.URL, "client_id": g.client, "email": s.person + "@example.com",
-		"iat": time.Now().Unix(), "exp": time.Now().Add(s.lasts).Unix(), "jti": s.given, "principal_type": "user",
+		"org_id": g.org,
+		"iat":    time.Now().Unix(), "exp": time.Now().Add(s.lasts).Unix(), "jti": s.given, "principal_type": "user",
 	})
 	refresh = fmt.Sprintf("refresh-%d", s.given)
 	s.grants[refresh], s.tokens[access] = g, g
@@ -206,6 +209,7 @@ func (s *Service) serve(w http.ResponseWriter, r *http.Request) {
 			refuse(w, "unauthorized_client")
 			return
 		}
+		s.codeFor = form.Get("org_id")
 		tell(w, map[string]any{
 			"device_code": "device", "user_code": "ABCD-EFGH", "verification_uri": "https://sign.in/device",
 			"verification_uri_complete": "https://sign.in/device?user_code=ABCD-EFGH", "expires_in": 60, "interval": 1,
@@ -213,7 +217,7 @@ func (s *Service) serve(w http.ResponseWriter, r *http.Request) {
 	case "/authorize":
 		q := r.URL.Query()
 		// What the exchange needs later is in the code, so that nothing has to be kept.
-		back := q.Get("redirect_uri") + "?" + url.Values{"state": {q.Get("state")}, "code": {q.Get("nonce")}}.Encode()
+		back := q.Get("redirect_uri") + "?" + url.Values{"state": {q.Get("state")}, "code": {q.Get("nonce") + " " + q.Get("org_id")}}.Encode()
 		http.Redirect(w, r, back, http.StatusFound)
 	case "/token":
 		s.token(w, form)
@@ -229,8 +233,11 @@ func (s *Service) serve(w http.ResponseWriter, r *http.Request) {
 }
 
 func (s *Service) token(w http.ResponseWriter, form url.Values) {
-	g := &grant{client: form.Get("client_id"), nonce: form.Get("code")}
-	if form.Get("grant_type") == "refresh_token" {
+	g := &grant{client: form.Get("client_id"), org: s.codeFor}
+	switch form.Get("grant_type") {
+	case "authorization_code":
+		g.nonce, g.org, _ = strings.Cut(form.Get("code"), " ")
+	case "refresh_token":
 		was := s.grants[form.Get("refresh_token")]
 		if was == nil || was.client != g.client || was.root().ended {
 			refuse(w, "invalid_grant")
@@ -242,7 +249,7 @@ func (s *Service) token(w http.ResponseWriter, form url.Values) {
 			return
 		}
 		was.spent = true
-		g.of = was
+		g.of, g.org = was, was.org
 	}
 	access, refresh := s.give(g)
 	answer := map[string]any{"access_token": access, "refresh_token": refresh, "token_type": "Bearer", "expires_in": int(s.lasts.Seconds())}

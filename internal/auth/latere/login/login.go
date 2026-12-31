@@ -16,6 +16,7 @@ package login
 import (
 	"cmp"
 	"context"
+	"crypto/rand"
 	"errors"
 	"fmt"
 	"io/fs"
@@ -66,21 +67,51 @@ type Keeper struct {
 	refused atomic.Pointer[string]
 }
 
-// Open returns what keeps the sign-in at the service that config names. It takes over the one of
-// an earlier Wallfacer.
+const (
+	// Service is the address of Latere's sign-in service.
+	Service = "https://auth.latere.ai"
+	// Client is the name of this program there. It has no secret, as every copy of it would have it.
+	Client = "wallfacer"
+	// BrowserReturnsTo is the one address on this computer to which the service sends a browser back
+	// for this program.
+	BrowserReturnsTo = "http://localhost:8080/callback"
+)
+
+// Open returns what keeps the sign-in at the service that config names. What config leaves empty
+// is that of this program at Latere. issuer is how the tokens name the service, when that is not
+// its address. It takes over the sign-in of an earlier Wallfacer, and when only that fails there
+// is a Keeper beside the error.
 func Open(ctx context.Context, config oidc.Config, issuer string) (*Keeper, error) {
 	file, err := Path()
 	if err != nil {
 		return nil, err
 	}
+	config = complete(config)
 	client := oidc.New(config)
 	if client == nil {
-		return nil, errors.New("the address of the sign-in service or the name of this program there is missing; check the AUTH_ variables")
+		return nil, errors.New("make a client of the sign-in service; check the AUTH_ variables")
 	}
 	k := &Keeper{file: file, config: config, issuer: issuer, client: client}
 	wait, stop := context.WithTimeout(ctx, turn)
 	defer stop()
 	return k, k.takeOver(wait)
+}
+
+// complete fills in what config leaves empty.
+func complete(config oidc.Config) oidc.Config {
+	config.AuthURL = cmp.Or(config.AuthURL, Service)
+	config.ClientID = cmp.Or(config.ClientID, Client)
+	config.RedirectURL = cmp.Or(config.RedirectURL, BrowserReturnsTo)
+	if len(config.Scopes) == 0 {
+		config.Scopes = []string{"openid", "email", "profile", "offline_access"}
+	}
+	if config.ClientSecret == "" && config.CookieKey == "" {
+		// It only has to hold from the way to the service until the way back.
+		config.CookieKey = rand.Text()
+	}
+	// A browser takes no cookie marked as secure from an address without encryption.
+	config.InsecureCookies = config.InsecureCookies || strings.HasPrefix(config.RedirectURL, "http://")
+	return config
 }
 
 // File is where the sign-in is.
@@ -111,6 +142,16 @@ func (k *Keeper) Who() string {
 		return ""
 	}
 	return s.says().Sub
+}
+
+// Organization returns the ID of the organization that the sign-in is for, or "" when it is for the
+// person alone. Another service that is shown the person sees them as a member of that one only.
+func (k *Keeper) Organization() string {
+	s, err := k.usable()
+	if err != nil {
+		return ""
+	}
+	return s.says().OrgID
 }
 
 // Token returns an access token for the service itself, and renews one that ends soon. When ctx

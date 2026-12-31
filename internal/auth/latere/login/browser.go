@@ -15,10 +15,11 @@ import (
 )
 
 // Begin sends the browser to the page where the person signs in, from which it comes back to
-// [Keeper.Finish]. The parameter return_to is the page of this server to go on to.
-func (k *Keeper) Begin(w http.ResponseWriter, r *http.Request) {
+// [Keeper.Finish]. The parameter return_to is the page of this server to go on to. For whom the
+// sign-in is, see [Keeper.Code].
+func (k *Keeper) Begin(w http.ResponseWriter, r *http.Request, organization string) {
 	asked := r.Clone(r.Context())
-	parameters := personally()
+	parameters := signInFor(organization)
 	parameters.Set("return_to", r.URL.Query().Get("return_to"))
 	asked.URL.RawQuery = parameters.Encode()
 	k.client.HandleLogin(w, asked)
@@ -85,7 +86,7 @@ func (k *Keeper) sessionCookie() string {
 func (k *Keeper) ForgetSession(w http.ResponseWriter) { k.client.ClearSession(w) }
 
 // EndIn is the page of the service where a browser signs out there as well. From it the browser
-// comes back to the server that r was sent to.
+// comes back to the address to which it returns from a sign-in.
 func (k *Keeper) EndIn(r *http.Request) string {
 	answer := held{header: http.Header{}}
 	k.client.HandleLogout(&answer, r)

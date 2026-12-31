@@ -45,10 +45,7 @@ func computer(t *testing.T) (file string) {
 
 func open(t *testing.T, at *lateretest.Service) *login.Keeper {
 	t.Helper()
-	k, err := login.Open(t.Context(), oidc.Config{
-		AuthURL: at.URL, ClientID: "wallfacer", RedirectURL: "http://localhost:8080/callback", InsecureCookies: true,
-		CookieKey: strings.Repeat("ab", 32), CookieName: "__Host-latere-session-1", Scopes: []string{"openid", "offline_access"},
-	}, "")
+	k, err := login.Open(t.Context(), oidc.Config{AuthURL: at.URL, CookieName: "__Host-latere-session-1"}, "")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -85,7 +82,7 @@ func TestTheFileIsThatOfTheLatereCommand(t *testing.T) {
 	if who := k.Who(); who != "" || k.File() != file {
 		t.Fatalf("%q is signed in, in %s; want nobody, in %s", who, k.File(), file)
 	}
-	code, err := k.Code(t.Context())
+	code, err := k.Code(t.Context(), "")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -117,6 +114,38 @@ func TestTheFileIsThatOfTheLatereCommand(t *testing.T) {
 			t.Errorf("Path = %q, %v", path, err)
 		}
 	})
+}
+
+// A sign-in is of the person. One for an organization is what another service needs that knows its
+// members only by the token.
+func TestASignInForAnOrganization(t *testing.T) {
+	file := computer(t)
+	service := lateretest.NewService(t)
+	k := open(t, service)
+	signIn := func(organization string) {
+		t.Helper()
+		code, err := k.Code(t.Context(), organization)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if err := k.Confirmed(t.Context(), code); err != nil {
+			t.Fatal(err)
+		}
+	}
+	service.LetTokensLast(time.Minute)
+	signIn("o-1")
+	if of := k.Organization(); of != "o-1" {
+		t.Errorf("the sign-in is for %q, want o-1", of)
+	}
+	service.LetTokensLast(time.Hour)
+	before := in(t, file).Access
+	if token, err := k.Token(t.Context()); err != nil || token == before || k.Organization() != "o-1" {
+		t.Errorf("the sign-in is for %q after it was renewed (%v), want o-1", k.Organization(), err)
+	}
+	signIn("")
+	if of, asked := k.Organization(), service.Asked("/device/code"); of != "" || !asked[len(asked)-1].Has("org_id") {
+		t.Errorf("the sign-in is for %q and asked for %v, want the person alone", of, asked[len(asked)-1])
+	}
 }
 
 func TestASignInIsRenewedOnce(t *testing.T) {
@@ -270,7 +299,7 @@ func TestASignInAtAnotherService(t *testing.T) {
 	if err := k.End(t.Context()); !errors.Is(err, login.ErrElsewhere) {
 		t.Errorf("End = %v", err)
 	}
-	code, err := k.Code(t.Context())
+	code, err := k.Code(t.Context(), "")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -399,11 +428,11 @@ func TestNoCodesForThisProgram(t *testing.T) {
 	computer(t)
 	service := lateretest.NewService(t)
 	service.RefuseCodes()
-	if _, err := open(t, service).Code(t.Context()); !errors.Is(err, login.ErrNoCodes) {
+	if _, err := open(t, service).Code(t.Context(), ""); !errors.Is(err, login.ErrNoCodes) {
 		t.Errorf("Code = %v, want ErrNoCodes", err)
 	}
 	service.GoAway(true)
-	if _, err := open(t, service).Code(t.Context()); err == nil || errors.Is(err, login.ErrNoCodes) {
+	if _, err := open(t, service).Code(t.Context(), ""); err == nil || errors.Is(err, login.ErrNoCodes) {
 		t.Errorf("Code = %v while the service is away", err)
 	}
 }
@@ -424,7 +453,8 @@ func TestSignInWithABrowser(t *testing.T) {
 		cookies = append(cookies, w.Result().Cookies()...)
 		return w.Result()
 	}
-	page := visit(k.Begin, "http://localhost:8080/login?return_to=%2Fsettings&org_id=o-1").Header.Get("Location")
+	begin := func(w http.ResponseWriter, r *http.Request) { k.Begin(w, r, "") }
+	page := visit(begin, "http://localhost:8080/login?return_to=%2Fsettings&org_id=o-1").Header.Get("Location")
 	if at, err := url.Parse(page); err != nil || !at.Query().Has("org_id") || at.Query().Get("org_id") != "" {
 		t.Errorf("the page is %s; want a sign-in of the person alone", page)
 	}
