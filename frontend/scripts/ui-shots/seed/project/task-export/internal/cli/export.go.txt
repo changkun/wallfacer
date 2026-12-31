@@ -4,7 +4,7 @@ import (
 	"io"
 	"time"
 
-	"example.com/tally/internal/report"
+	"example.com/agentlog/internal/report"
 )
 
 func export(_ []string, out io.Writer) error {

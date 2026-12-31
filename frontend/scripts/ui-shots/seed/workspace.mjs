@@ -16,14 +16,14 @@ const here = dirname(fileURLToPath(import.meta.url));
 export const ADA = { name: 'Ada', email: 'ada@example.com' };
 
 const command = (name, before) => ['internal/cli/cli.go', `\tcase "${before}":`, `\tcase "${name}":\n\t\treturn ${name}\n\tcase "${before}":`];
-const usage = (before, line) => ['docs/usage.md', `| \`tally ${before}`, `${line}\n| \`tally ${before}`];
+const usage = (before, line) => ['docs/usage.md', `| \`agentlog ${before}`, `${line}\n| \`agentlog ${before}`];
 
 // `key` is what tasks.mjs finds the commit of a task by. A change is a file, a
 // text in it, and what stands there afterwards.
 const HISTORY = [
-  { at: day(24, '16:40'), subject: 'tally: start, stop and list entries', folder: '01-start' },
-  { at: day(22, '09:30'), subject: 'specs: what tally is to become', specs: 'done' },
-  { key: 'week', at: day(20, '11:02'), subject: 'report: the hours of a week by project', folder: '02-report', change: [command('week', 'list'), usage('list', '| `tally week` | Prints the hours of this week by project. |')] },
+  { at: day(24, '16:40'), subject: 'agentlog: start, stop and list entries', folder: '01-start' },
+  { at: day(22, '09:30'), subject: 'specs: what agentlog is to become', specs: 'done' },
+  { key: 'week', at: day(20, '11:02'), subject: 'report: the hours of a week by project', folder: '02-report', change: [command('week', 'list'), usage('list', '| `agentlog week` | Prints the hours of this week by project. |')] },
   {
     key: 'restart', at: day(17, '14:26'), subject: 'entries: a running entry survives a restart',
     change: [
@@ -50,7 +50,7 @@ const HISTORY = [
 func TestStopWithNothingRunning`],
     ],
   },
-  { key: 'api', at: day(14, '10:48'), subject: 'api: serve the entries over HTTP', folder: '04-api', change: [command('serve', 'start'), usage('list', '| `tally serve` | Serves the entries at `http://localhost:7171`. |')] },
+  { key: 'api', at: day(14, '10:48'), subject: 'api: serve the entries over HTTP', folder: '04-api', change: [command('serve', 'start'), usage('list', '| `agentlog serve` | Serves the entries at `http://localhost:7171`. |')] },
   {
     key: 'limit', at: day(12, '17:05'), subject: 'api: a request has at most 64 kB',
     change: [
@@ -70,9 +70,9 @@ func TestPostWithoutAProject`],
     key: 'page', at: day(9, '15:31'), subject: 'web: a page with the hours of this week', folder: '06-web',
     change: [
       ['Makefile', '.PHONY: build test\n', '.PHONY: build dev test\n'],
-      ['Makefile', 'test:\n', '# The page with a week to try, without the rest of tally.\ndev:\n\tnode web/dev.mjs\n\ntest:\n'],
+      ['Makefile', 'test:\n', '# The page with a week to try, without the rest of agentlog.\ndev:\n\tnode web/dev.mjs\n\ntest:\n'],
       ['internal/api/server.go', '\treturn mux\n', '\tmux.Handle("GET /", http.FileServerFS(web.Files))\n\treturn mux\n'],
-      ['internal/api/server.go', '\t"example.com/tally/internal/report"\n', '\t"example.com/tally/internal/report"\n\t"example.com/tally/web"\n'],
+      ['internal/api/server.go', '\t"example.com/agentlog/internal/report"\n', '\t"example.com/agentlog/internal/report"\n\t"example.com/agentlog/web"\n'],
     ],
   },
   {
@@ -98,7 +98,7 @@ func TestWeekStartsOnMonday`],
   { at: day(1, '17:35'), subject: 'specs: the sign-in and what comes after it', specs: 'all' },
   {
     key: TASK.signIn, at: minutesAgo(131), subject: 'oauth: sign in with a device code', folder: '12-device',
-    change: [command('login', 'serve'), usage('start', '| `tally login` | Signs you in. It shows a code to type on any device. |')],
+    change: [command('login', 'serve'), usage('start', '| `agentlog login` | Signs you in. It shows a code to type on any device. |')],
   },
 ];
 
@@ -107,7 +107,7 @@ const WORK = {
   [TASK.csv]: {
     from: 'specs: the sign-in and what comes after it', folder: 'task-export',
     change: [
-      command('export', 'list'), usage('list', '| `tally export` | Prints the hours of this week as CSV. |'),
+      command('export', 'list'), usage('list', '| `agentlog export` | Prints the hours of this week as CSV. |'),
       ['internal/report/week.go', '\tfrom := WeekStart(now)\n\ttotals', `	return between(all, WeekStart(now), now, now)
 }
 

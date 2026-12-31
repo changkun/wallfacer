@@ -5,9 +5,9 @@ const WEB = 'p1';
 const SYNC = 'p2';
 const PROJECTS = [
   { id: '', name: 'General', goal: '' },
-  { id: WEB, name: 'Website', goal: 'The page shows the hours of a day, a week and a month, and nobody needs the command line to read them.' },
+  { id: WEB, name: 'Website', goal: 'The page shows how long agents worked on a day, in a week and in a month, and nobody needs the command line to read them.' },
   { id: SYNC, name: 'Two computers', goal: '' },
-  { id: 'p4', name: 'Invoices', goal: '' },
+  { id: 'p4', name: 'Costs', goal: 'Each team sees the hours of its agents at the end of the month.' },
   { id: 'p3', name: 'First release', goal: '', closed: '2026-01-10T10:00:00Z' },
 ];
 const OF = {

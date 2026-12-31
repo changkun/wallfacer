@@ -5,8 +5,8 @@ import { createServer } from 'node:http';
 const hours = (h) => h * 3_600_000_000_000;
 const API = {
   '/api/week': [
-    { Project: 'website', Total: hours(11.5) }, { Project: 'tally', Total: hours(8.25) },
-    { Project: 'reading', Total: hours(3) }, { Project: 'mail', Total: hours(1.75) },
+    { Project: 'website', Total: hours(11.5) }, { Project: 'agentlog', Total: hours(8.25) },
+    { Project: 'docs', Total: hours(3) }, { Project: 'mobile app', Total: hours(1.75) },
   ],
 };
 const TYPES = { html: 'text/html', css: 'text/css', js: 'text/javascript' };

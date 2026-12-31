@@ -24,7 +24,7 @@ func TestStartStopsTheRunningEntry(t *testing.T) {
 	if err := s.Start("website", "", nine); err != nil {
 		t.Fatal(err)
 	}
-	if err := s.Start("books", "", nine.Add(time.Hour)); err != nil {
+	if err := s.Start("docs", "", nine.Add(time.Hour)); err != nil {
 		t.Fatal(err)
 	}
 	if first := s.All()[0]; first.Running() || first.Length(nine) != time.Hour {

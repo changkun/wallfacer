@@ -1,6 +1,6 @@
 // The demo on a computer that has joined two organizations, or is about to join one.
 const joined = (id, name, state) => ({ id: `https://${id}/1`, name, server: `https://${id}`, person_id: 'p1', person: 'Mara Lind', computer: 'studio', state });
-const TWO = [joined('wallfacer.example.com', 'Tally Works', 'connected'), joined('board.example.org', 'Harbor Maps', 'refused')];
+const TWO = [joined('wallfacer.example.com', 'Latere Labs', 'connected'), joined('board.example.org', 'Harbor Maps', 'refused')];
 const JOINING = {
   server: 'https://wallfacer.example.com', code: 'BCDF-GHJK', page: 'https://wallfacer.example.com/connect?code=BCDF-GHJK',
   exposed: false, until: new Date(Date.now() + 9 * 60_000).toISOString(), failure: '',
@@ -21,7 +21,7 @@ export async function inTwo(page) {
       const folder = `${demo.folders[0]}-${id}`;
       return { ...demo, id, name, folders: [folder], specs_at: { [folder]: demo.specs_at[demo.folders[0]] }, organization };
     };
-    await route.fulfill({ response: answer, json: { ...rest, workspaces: [given(demo), other('charts', 'Charts', TWO[1].id), other('notes', 'Garden notes', ''), other('invoices', 'Invoices', TWO[0].id)] } });
+    await route.fulfill({ response: answer, json: { ...rest, workspaces: [given(demo), other('charts', 'Charts', TWO[1].id), other('notes', 'Garden notes', ''), other('costs', 'Costs', TWO[0].id)] } });
   });
   await page.route('**/api/team/boards', (route) => route.fulfill({
     json: { boards: [{ id: 'b1', name: 'Tides', owner: 'p2', organization: TWO[1].id, repositories: ['github.com/harbor/tides'], workspace: '', missing: [] }] },

@@ -1,7 +1,7 @@
 .PHONY: build test
 
 build:
-	go build -o bin/tally .
+	go build -o bin/agentlog .
 
 test:
 	go vet ./...

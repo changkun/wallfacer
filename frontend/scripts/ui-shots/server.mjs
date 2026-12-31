@@ -8,7 +8,7 @@ const ME = {
   organizations: [{ slug: 'acme', name: 'Acme', role: 'owner' }, { slug: 'chess', name: 'Chess club', role: 'member' }],
 };
 const SIGN_IN = [{ id: 'google', name: 'Google' }, { id: 'github', name: 'GitHub' }];
-const APP = { id: 'app', name: 'Timesheet', owner: 'bo', repositories: ['github.com/acme/timesheet'] };
+const APP = { id: 'app', name: 'agentlog', owner: 'bo', repositories: ['github.com/acme/agentlog'] };
 
 const boardTask = (id, title, status, more = {}) => ({
   id, title, reporter: 'bo', owner: '', carried: '', asked: '', asked_by: '', project: '', tags: [], needs: [], status, since: ago(3),
@@ -23,18 +23,18 @@ const BOARD = {
   },
   tasks: [
     boardTask('t1', 'Round each line of the export', 'backlog', { position: 1, asked: 'ada', asked_by: 'bo', tags: ['reports'] }),
-    boardTask('t2', 'Entries from the calendar', 'backlog', { position: 2, needs: ['t3'] }),
+    boardTask('t2', 'Entries from the log of an agent', 'backlog', { position: 2, needs: ['t3'] }),
     boardTask('t3', 'Sign in with a second account', 'in_progress', { owner: 'bo', tags: ['cli'], since: ago(1) }),
-    boardTask('t4', 'Totals of a month', 'waiting', { owner: 'ada', needs_person: true, pulls: ['https://github.com/acme/timesheet/pull/12'], since: ago(26) }),
+    boardTask('t4', 'Totals of a month', 'waiting', { owner: 'ada', needs_person: true, pulls: ['https://github.com/acme/agentlog/pull/12'], since: ago(26) }),
     boardTask('t5', 'Names of the weekdays', 'done', { owner: 'chen', since: ago(49) }),
   ],
 };
 const shown = (id, title, status, hours, more = {}) => ({ id, title, status, needs_person: false, since: ago(hours), pulls: [], remarks: [], ...more });
 const SHOWN = {
   workspaces: [
-    { id: 'w1', name: 'Timesheet', person: 'ada', tasks: [
+    { id: 'w1', name: 'agentlog', person: 'ada', tasks: [
       shown('s1', 'Sign out and forget the token', 'in_progress', 1), shown('s2', 'Export the week as CSV', 'waiting', 5, { needs_person: true }),
-      shown('s3', 'Round the hours to a quarter', 'done', 30, { pulls: ['https://github.com/acme/timesheet/pull/9'] }),
+      shown('s3', 'Round the hours to a quarter', 'done', 30, { pulls: ['https://github.com/acme/agentlog/pull/9'] }),
     ] },
     { id: 'w2', name: 'Bank', person: 'bo', tasks: [
       shown('s4', 'Read a statement from a file', 'backlog', 9), shown('s5', 'Retry a payment', 'failed', 7, { needs_person: true }),

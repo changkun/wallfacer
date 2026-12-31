@@ -9,7 +9,7 @@ import (
 	"path/filepath"
 	"time"
 
-	"example.com/tally/internal/oauth"
+	"example.com/agentlog/internal/oauth"
 )
 
 // tokenFile is where the token of a person who signed in is kept.
@@ -17,12 +17,12 @@ func tokenFile() string { return filepath.Join(home(), "token.json") }
 
 func login(_ []string, out io.Writer) error {
 	client := &oauth.Client{
-		Server: os.Getenv("TALLY_IDENTITY"),
-		ID:     "tally",
+		Server: os.Getenv("AGENTLOG_IDENTITY"),
+		ID:     "agentlog",
 		HTTP:   &http.Client{Timeout: 10 * time.Second},
 	}
 	if client.Server == "" {
-		return fmt.Errorf("set TALLY_IDENTITY to the address of your identity server")
+		return fmt.Errorf("set AGENTLOG_IDENTITY to the address of the identity server")
 	}
 	ctx := context.Background()
 	code, err := client.RequestDeviceCode(ctx)

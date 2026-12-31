@@ -5,10 +5,10 @@ import (
 	"sort"
 	"time"
 
-	"example.com/tally/internal/entries"
+	"example.com/agentlog/internal/entries"
 )
 
-// A Row is the time that went into one project.
+// A Row is how long agents worked on one project.
 type Row struct {
 	Project string
 	Total   time.Duration

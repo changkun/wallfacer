@@ -14,7 +14,7 @@ dispatched_task_id: null
 
 # Entries over HTTP
 
-`tally serve` answers at `localhost:7171`, for the web page and for other programs on the same computer.
+`agentlog serve` answers at `localhost:7171`, for the web page and for other programs on the same computer.
 
 | Request | Answer |
 | --- | --- |

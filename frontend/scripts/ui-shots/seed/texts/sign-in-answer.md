@@ -1,4 +1,4 @@
-`tally login` signs a person in with a code that is typed on any other device.
+`agentlog login` signs a person in to their Latere account with a code that is typed on any other device.
 
 - `internal/oauth/devicecode.go` asks for the code and then for the token.
 - `internal/cli/auth.go` prints the address and the code, and saves the token.

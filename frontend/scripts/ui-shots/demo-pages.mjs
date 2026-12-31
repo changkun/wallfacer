@@ -15,7 +15,7 @@ export const PAGES = [
   '/board', '/inbox', '/projects', '/projects/first', '/projects/first?view=history', '/projects/first?tab=work', '/projects/first?tab=plan', '/projects/first?tab=notes',
   ...Object.values(CHAT).filter((id) => !LEFT_OUT.includes(id)).map((id) => `/projects/first?chat=${id}`),
   '/plan', '/plan?view=columns', '/plan?view=map', '/plan?view=next', '/plan?spec=specs/reports/csv-export.md', `/plan?task=${TASK.signInPage}`,
-  '/notes', '/schedule', '/schedule?view=week', '/schedule?tab=routines', '/shipping', '/shipping?tab=releases', '/shipping?tab=errors', '/shipping/review?folder=/home/mara/tally&number=39',
+  '/notes', '/schedule', '/schedule?view=week', '/schedule?tab=routines', '/shipping', '/shipping?tab=releases', '/shipping?tab=errors', '/shipping/review?folder=/home/mara/agentlog&number=39',
   '/files', '/files?file=internal/entries/store.go&line=56', '/whiteboard', '/docs', '/docs/guide/board',
   ...SETTINGS.map((tab) => `/settings?tab=${tab}`), '/settings?tab=agents&workflow=careful-change', '/settings?tab=agents&agent=planner', '/settings?tab=analytics&view=details', '/settings?tab=analytics&view=time',
   '/no-such-page',

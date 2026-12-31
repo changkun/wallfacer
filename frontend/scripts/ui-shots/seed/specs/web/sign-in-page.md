@@ -17,4 +17,4 @@ dispatched_task_id: null
 
 # Sign-in on the page
 
-The page shows who is signed in, and has the same sign-in as `tally login`.
+The page shows who is signed in, and has the same sign-in as `agentlog login`.

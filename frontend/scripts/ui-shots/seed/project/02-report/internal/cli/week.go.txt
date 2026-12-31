@@ -5,7 +5,7 @@ import (
 	"io"
 	"time"
 
-	"example.com/tally/internal/report"
+	"example.com/agentlog/internal/report"
 )
 
 func week(_ []string, out io.Writer) error {

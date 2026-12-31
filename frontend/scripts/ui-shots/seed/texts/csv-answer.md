@@ -1,11 +1,11 @@
-`tally export` prints the hours of this week as CSV, one line for each day and project:
+`agentlog export` prints the hours of this week as CSV, one line for each day and project:
 
 ```
 date,project,hours
 2026-03-03,website,1.50
-2026-03-04,"books, second edition",2.00
+2026-03-04,"docs, in German",2.00
 ```
 
-The hours are the ones of `tally week`, because both use the same sum.
+The hours are the ones of `agentlog week`, because both use the same sum.
 
-**A question:** the entry that is running counts up to now, as in `tally week`. For an invoice you may want finished entries only. Shall I leave the running one out?
+**A question:** the entry that is running counts up to now, as in `agentlog week`. To divide the costs you may want finished runs only. Shall I leave the running one out?

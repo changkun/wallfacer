@@ -1,13 +1,13 @@
-`tally` can record and add up hours, but three things are missing for daily use. I read the commands, their tests and the open specs.
+`agentlog` can record how long agents work and add up the hours, but three things are missing for daily use. I read the commands, their tests and the open specs.
 
 ```task Say which project a running entry has
-`tally status` prints only the time that has passed. Print the project and the start, too, as `tally week` does.
+`agentlog status` prints only the time that has passed. Print the project and the start, too, as `agentlog week` does.
 
 Add a test in `internal/report/status_test.go`.
 ```
 
 ```task Refuse an entry that ends before it begins
-`tally add` takes `--from 11:00 --to 10:00` and stores minus one hour. Refuse it with one sentence that names both times.
+`agentlog add` takes `--from 11:00 --to 10:00` and stores minus one hour. Refuse it with one sentence that names both times.
 ```
 
 ```task Show how to back up the entries

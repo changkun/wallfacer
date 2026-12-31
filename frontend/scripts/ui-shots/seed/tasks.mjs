@@ -1,4 +1,4 @@
-// The tasks of the demo: the work of three weeks on tally. Each is a story that
+// The tasks of the demo: the work of three weeks on agentlog. Each is a story that
 // write-task.mjs turns into the files of the server. `at` is when it was made,
 // the minutes of its turns say how long the agents worked, and `pause` how long
 // the task then waited for its user. A turn that is `beside` began with the one
@@ -18,7 +18,7 @@ import { MODEL } from './write-task.mjs';
 
 const text = (name) => readFileSync(new URL(`./texts/${name}.md`, import.meta.url), 'utf8').trim();
 const TESTS = ['run', 'go test ./...', 'Run all tests'];
-const PASSED = ['prints', 'ok  \ttally/internal/cli\t0.412s\nok  \ttally/internal/oauth\t0.040s\nok  \ttally/internal/store\t0.187s'];
+const PASSED = ['prints', 'ok  \tagentlog/internal/cli\t0.412s\nok  \tagentlog/internal/oauth\t0.040s\nok  \tagentlog/internal/entries\t0.187s'];
 
 const FORMULA = { file: 'internal/report/csv.go', line: 22, says: 'The name of a project that begins with `=` runs as a formula when a spreadsheet opens the file.' };
 
@@ -27,10 +27,10 @@ const TODAY = [
     id: TASK.signIn, title: 'Sign in with a device code', status: 'done', at: minutesAgo(205), prompt: text('sign-in-prompt'), criteria: text('sign-in-criteria'),
     tags: ['cli', 'priority:high'], fields: { spec_source_path: 'specs/api/device-sign-in.md', budget: { minutes: 45, cost_usd: 5 } },
     evidence: [
-      { given: 1, says: '`slow_down` makes the interval five seconds longer each time.', by: 'test', run: 'go test -run TestPollTokenSlowsDown ./internal/oauth', before: '--- FAIL: TestPollTokenSlowsDown (5.00s)\n    devicecode_test.go:64: waited 5s, want 10s\nFAIL', after: 'ok  \ttally/internal/oauth\t0.040s' },
-      { given: 2, says: 'An expired code ends with a sentence that says what to do.', by: 'output', run: 'go run . login', after: 'Open https://id.example/device and enter WDJB-MJHT\n\nThe code has expired. Run `tally login` again to get a new one.' },
-      { given: 3, says: 'The tests cover the three refusals and do not wait for real.', by: 'test', run: 'go test -count=20 ./internal/oauth', after: 'ok  \ttally/internal/oauth\t0.802s' },
-      { given: 4, says: 'Neither the token nor the device code is printed.', by: 'output', run: 'go run . login | grep -c "$(jq -r .token ~/.tally/token.json)"', after: '0' },
+      { given: 1, says: '`slow_down` makes the interval five seconds longer each time.', by: 'test', run: 'go test -run TestPollTokenSlowsDown ./internal/oauth', before: '--- FAIL: TestPollTokenSlowsDown (5.00s)\n    devicecode_test.go:64: waited 5s, want 10s\nFAIL', after: 'ok  \tagentlog/internal/oauth\t0.040s' },
+      { given: 2, says: 'An expired code ends with a sentence that says what to do.', by: 'output', run: 'go run . login', after: 'Open https://id.example/device and enter WDJB-MJHT\n\nThe code has expired. Run `agentlog login` again to get a new one.' },
+      { given: 3, says: 'The tests cover the three refusals and do not wait for real.', by: 'test', run: 'go test -count=20 ./internal/oauth', after: 'ok  \tagentlog/internal/oauth\t0.802s' },
+      { given: 4, says: 'Neither the token nor the device code is printed.', by: 'output', run: 'go run . login | grep -c "$(jq -r .token ~/.agentlog/token.json)"', after: '0' },
     ],
     // As an earlier version tested work, whose test is kept as a hook.
     hooks: [{ name: 'Test', outcome: 'passed', answers: text('sign-in-test') }],
@@ -54,7 +54,7 @@ const TODAY = [
         phases: [
           ['Read the spec and the client', 'The client of the identity server could already send a form and read a refusal.'],
           ['Ask for the code and the token', 'Added the request for a code and the loop that waits for the token.'],
-          ['Add the command', 'tally login prints the address and the code and saves the token.'],
+          ['Add the command', 'agentlog login prints the address and the code and saves the token.'],
         ],
       },
       {
@@ -64,7 +64,7 @@ const TODAY = [
           ['edit', 'internal/oauth/devicecode.go', 'time.Sleep(interval)', 'wait(ctx, interval)'],
           ['edit', 'internal/oauth/devicecode_test.go', 'time.Sleep', 'waits(t)'],
           ['run', 'go test -count=20 ./internal/oauth', 'Run the tests of the sign-in 20 times'],
-          ['edit', 'docs/usage.md', '| `tally start', '| `tally login` | Signs you in. |'], TESTS, PASSED,
+          ['edit', 'docs/usage.md', '| `agentlog start', '| `agentlog login` | Signs you in. |'], TESTS, PASSED,
         ],
         phases: [['Take the waiting out of the tests', 'The tests record how long the program would wait. All of them take 40 milliseconds.']],
       },
@@ -76,18 +76,18 @@ const TODAY = [
     ],
   },
   {
-    id: TASK.csv, title: 'Export the week as CSV', status: 'waiting', at: minutesAgo(150), prompt: 'Add `tally export`, which prints the hours of this week as CSV: one line for each day and project.\n\nThe hours must be the ones that `tally week` prints.',
-    criteria: '- Names with commas and quotes stay as they are.\n- The hours equal those of `tally week`.', tags: ['reports', 'priority:high'], fields: { spec_source_path: 'specs/reports/csv-export.md', budget: { minutes: 45, cost_usd: 5 } },
-    files: { 'the week by hand.csv': 'day,project,hours\n2026-03-02,website,3.25\n2026-03-02,"Rail, north",4.50\n2026-03-03,website,6.00\n' },
+    id: TASK.csv, title: 'Export the week as CSV', status: 'waiting', at: minutesAgo(150), prompt: 'Add `agentlog export`, which prints the hours of this week as CSV: one line for each day and project.\n\nThe hours must be the ones that `agentlog week` prints.',
+    criteria: '- Names with commas and quotes stay as they are.\n- The hours equal those of `agentlog week`.', tags: ['reports', 'priority:high'], fields: { spec_source_path: 'specs/reports/csv-export.md', budget: { minutes: 45, cost_usd: 5 } },
+    files: { 'the week by hand.csv': 'day,project,hours\n2026-03-02,website,3.25\n2026-03-02,"app, iPhone",4.50\n2026-03-03,website,6.00\n' },
     evidence: [
-      { given: 1, says: 'Names with commas and quotes stay as they are.', by: 'test', run: 'go test -run TestCSV ./internal/report', before: '--- FAIL: TestCSVNames (0.00s)\n    csv_test.go:31: got 4 fields, want 3\nFAIL', after: 'ok  \ttally/internal/report\t0.031s' },
-      { given: 2, says: 'The hours equal those of `tally week`.', by: 'output', run: 'go run . export', after: 'day,project,hours\n2026-03-02,website,3.25\n2026-03-02,"Rail, north",4.50\n2026-03-03,website,6.00' },
+      { given: 1, says: 'Names with commas and quotes stay as they are.', by: 'test', run: 'go test -run TestCSV ./internal/report', before: '--- FAIL: TestCSVNames (0.00s)\n    csv_test.go:31: got 4 fields, want 3\nFAIL', after: 'ok  \tagentlog/internal/report\t0.031s' },
+      { given: 2, says: 'The hours equal those of `agentlog week`.', by: 'output', run: 'go run . export', after: 'day,project,hours\n2026-03-02,website,3.25\n2026-03-02,"app, iPhone",4.50\n2026-03-03,website,6.00' },
       { says: 'A spreadsheet opens the file with its columns apart.', by: 'none', why: 'No spreadsheet is installed here.' },
     ],
     hooks: [
       { name: 'go vet ./...', outcome: 'passed', prints: '' },
-      { name: 'make test', outcome: 'passed', prints: 'go test ./...\nok  \ttally/internal/api\t0.214s\nok  \ttally/internal/cli\t0.088s\nok  \ttally/internal/report\t0.031s\n' },
-      { name: 'Every command is documented', outcome: 'failed', answers: '`tally export` is in the help of the program, but not in [docs/commands.md](docs/commands.md), which lists all the others.\n\nFAIL' },
+      { name: 'make test', outcome: 'passed', prints: 'go test ./...\nok  \tagentlog/internal/api\t0.214s\nok  \tagentlog/internal/cli\t0.088s\nok  \tagentlog/internal/report\t0.031s\n' },
+      { name: 'Every command is documented', outcome: 'failed', answers: '`agentlog export` is in the help of the program, but not in [docs/commands.md](docs/commands.md), which lists all the others.\n\nFAIL' },
     ],
     turns: [
       {
@@ -101,7 +101,7 @@ const TODAY = [
         ],
         phases: [
           ['Split the week into days', 'The sum of a week now works for any time, so that a day and a week cannot disagree.'],
-          ['Write the CSV', 'Added tally export with one line for each day and project.'],
+          ['Write the CSV', 'Added agentlog export with one line for each day and project.'],
         ],
       },
     ],
@@ -112,7 +112,7 @@ const TODAY = [
           model: MODEL.claude, outcome: 'failed', cost: 0.31,
           requirements: [
             { says: 'Names with commas and quotes stay as they are.', met: true },
-            { says: 'The hours equal those of `tally week`.', met: false, why: 'An entry that is still running counts in `tally week` and is missing here.' },
+            { says: 'The hours equal those of `agentlog week`.', met: false, why: 'An entry that is still running counts in `agentlog week` and is missing here.' },
           ],
           faults: [FORMULA],
         },
@@ -122,15 +122,15 @@ const TODAY = [
     },
   },
   {
-    id: TASK.running, title: 'Show what is running on the page', status: 'waiting', at: minutesAgo(88), workflow: 'careful-change', prompt: 'The page of the week should say which project is running and for how long. Show nothing while nothing is running.',
+    id: TASK.running, title: 'Show what is running on the page', status: 'waiting', at: minutesAgo(88), workflow: 'careful-change', prompt: 'The page of the week should say which project an agent is working on, and for how long. Show nothing while none is at work.',
     tags: ['web', 'priority:medium'], fields: { spec_source_path: 'specs/web/running-entry.md' },
     evidence: [
-      { says: 'The page says which project is running and for how long.', by: 'picture', file: 'running.png' },
+      { says: 'The page says which project an agent is working on, and for how long.', by: 'picture', file: 'running.png' },
       { says: 'Nothing is shown while nothing is running.', by: 'output', run: 'curl -i localhost:7171/api/running', after: 'HTTP/1.1 204 No Content', old: true },
     ],
     turns: [
       {
-        agent: ['planner', 'Planner', 'done'], minutes: 5, cost: 0.21, answer: '1. `internal/api/server.go`: `GET /api/running` answers with the entry, or with 204 when there is none.\n2. `web/index.html`: a line above the table, hidden at first.\n3. `web/app.js`: ask once a minute and fill in the line.\n\nIt is done when the line goes away after `tally stop`.',
+        agent: ['planner', 'Planner', 'done'], minutes: 5, cost: 0.21, answer: '1. `internal/api/server.go`: `GET /api/running` answers with the entry, or with 204 when there is none.\n2. `web/index.html`: a line above the table, hidden at first.\n3. `web/app.js`: ask once a minute and fill in the line.\n\nIt is done when the line goes away after `agentlog stop`.',
         steps: [['read', 'web/app.js'], ['read', 'internal/api/server.go'], ['read', 'internal/entries/store.go']],
         phases: [['Plan the change', 'The planner wrote down three steps: an address of the API, a line on the page, and a request once a minute.']],
       },
@@ -143,12 +143,12 @@ const TODAY = [
         phases: [['Follow the plan', 'Added the address of the API and the line on the page.']],
       },
       {
-        agent: ['tester', 'Tester', 'passed'], minutes: 6, cost: 0.19, answer: 'The line comes when an entry starts and goes away after `tally stop`.\n\n**PASS**',
+        agent: ['tester', 'Tester', 'passed'], minutes: 6, cost: 0.19, answer: 'The line comes when an entry starts and goes away after `agentlog stop`.\n\n**PASS**',
         steps: [['run', 'go run . serve', 'Serve the page'], ['run', 'curl -i localhost:7171/api/running', 'Ask what is running'], TESTS, PASSED],
         phases: [['Try it in both states', 'With a running entry the page shows it. Without one the API answers with 204 and the line is hidden.']],
       },
       {
-        agent: ['second-reader', 'Second reader', 'done'], beside: true, minutes: 4, cost: 0.12, pause: 4, answer: 'The page says what is running and for how long, and the line goes away after `tally stop`. I understood the change without the task.\n\nOne thing to look at: a long name of a project takes two lines on a phone.',
+        agent: ['second-reader', 'Second reader', 'done'], beside: true, minutes: 4, cost: 0.12, pause: 4, answer: 'The page says what is running and for how long, and the line goes away after `agentlog stop`. I understood the change without the task.\n\nOne thing to look at: a long name of a project takes two lines on a phone.',
         steps: [['run', 'git diff', 'Read the changes'], ['read', 'web/app.js'], ['read', 'web/style.css']],
         phases: [['Read the changes', 'The second reader understood the change without the task and found that a long name takes two lines on a phone.']],
       },
@@ -167,16 +167,16 @@ const TODAY = [
   },
   {
     // demo.sh writes to it, so that it works while somebody looks.
-    id: TASK.signOut, title: 'Sign out and forget the token', status: 'waiting', at: minutesAgo(34), prompt: 'Add `tally logout`. It removes the token from this computer.\n\nSigning out twice is no error.',
+    id: TASK.signOut, title: 'Sign out and forget the token', status: 'waiting', at: minutesAgo(34), prompt: 'Add `agentlog logout`. It removes the token from this computer.\n\nSigning out twice is no error.',
     tags: ['cli', 'priority:medium'], fields: { spec_source_path: 'specs/api/sign-out.md' },
     turns: [{
-      minutes: 11, cost: 0.58, pause: 20, answer: '`tally logout` removes `~/.tally/token.json`. A second time it does nothing and says the same.\n\nThe identity server still accepts the old token until it expires. Shall I also tell it that the token is no longer used?',
+      minutes: 11, cost: 0.58, pause: 20, answer: '`agentlog logout` removes `~/.agentlog/token.json`. A second time it does nothing and says the same.\n\nThe identity server still accepts the old token until it expires. Shall I also tell it that the token is no longer used?',
       steps: [['read', 'specs/api/sign-out.md'], ['read', 'internal/cli/auth.go'], ['edit', 'internal/cli/auth.go', 'func login(', 'func logout('], ['write', 'internal/cli/auth_test.go', 'package cli'], ['run', 'go test ./internal/cli', 'Run the tests of the command line'], TESTS, PASSED],
-      phases: [['Remove the token', 'tally logout removes the file. Doing it twice is no error.']],
+      phases: [['Remove the token', 'agentlog logout removes the file. Doing it twice is no error.']],
     }],
   },
   {
-    id: TASK.tags, title: 'Add up the hours by tag', status: 'failed', at: minutesAgo(76), prompt: 'Words that begin with # in the note of an entry are tags. Add `tally week --by tag`, which adds up the hours by tag instead of by project.',
+    id: TASK.tags, title: 'Add up the hours by tag', status: 'failed', at: minutesAgo(76), prompt: 'Words that begin with # in the note of an entry are tags. Add `agentlog week --by tag`, which adds up the hours by tag instead of by project.',
     tags: ['reports', 'priority:low'],
     turns: [{
       minutes: 9, cost: 0.37, answer: 'API Error: the model is overloaded. Please try again later.',
@@ -194,7 +194,7 @@ const TODAY = [
     }],
   },
   {
-    id: TASK.restore, title: 'Say how to go back to an earlier copy', status: 'done', harness: 'codex', prompt: 'tally keeps ten copies of the file of the entries. Write a page in docs/ that says how to go back to one of them.', tags: ['docs'],
+    id: TASK.restore, title: 'Say how to go back to an earlier copy', status: 'done', harness: 'codex', prompt: 'agentlog keeps ten copies of the file of the entries. Write a page in docs/ that says how to go back to one of them.', tags: ['docs'],
     turns: [{
       minutes: 7, cost: 0.29, pause: 16, answer: 'Added `docs/backup.md` with four steps. I followed them once with a file of my own.',
       steps: [['read', 'internal/entries/backup.go'], ['run', 'go run . list', 'Look at the entries'], ['write', 'docs/backup.md', '# Going back to an earlier copy']],
@@ -204,9 +204,9 @@ const TODAY = [
 ];
 
 const BACKLOG = [
-  { id: TASK.signInPage, title: 'Sign in on the page', status: 'backlog', position: 0, at: minutesAgo(52), prompt: 'Add a button to the page that starts the same sign-in as `tally login` and shows the code. Once somebody is signed in, it shows their name and a button to sign out.', tags: ['web', 'priority:high'], fields: { depends_on: [TASK.signIn, TASK.signOut] } },
-  { id: TASK.month, title: 'Report of the month', status: 'backlog', position: 1, at: minutesAgo(47), prompt: 'Add `tally month`. It adds up a month as `tally week` does for a week, and takes an earlier month as `2026-02`.', tags: ['reports', 'priority:medium'], fields: { scheduled_at: day(-1, '09:00') } },
-  { id: TASK.importing, title: 'Read entries from a CSV file', status: 'backlog', position: 2, harness: 'codex', at: minutesAgo(45), prompt: 'Add `tally import <file>`. It reads entries that another program has exported, and says how many lines it could not read.', tags: ['cli', 'priority:low'] },
+  { id: TASK.signInPage, title: 'Sign in on the page', status: 'backlog', position: 0, at: minutesAgo(52), prompt: 'Add a button to the page that starts the same sign-in as `agentlog login` and shows the code. Once somebody is signed in, it shows their name and a button to sign out.', tags: ['web', 'priority:high'], fields: { depends_on: [TASK.signIn, TASK.signOut] } },
+  { id: TASK.month, title: 'Report of the month', status: 'backlog', position: 1, at: minutesAgo(47), prompt: 'Add `agentlog month`. It adds up a month as `agentlog week` does for a week, and takes an earlier month as `2026-02`.', tags: ['reports', 'priority:medium'], fields: { scheduled_at: day(-1, '09:00') } },
+  { id: TASK.importing, title: 'Read entries from a CSV file', status: 'backlog', position: 2, harness: 'codex', at: minutesAgo(45), prompt: 'Add `agentlog import <file>`. It reads entries that another program has exported, and says how many lines it could not read.', tags: ['cli', 'priority:low'] },
 ];
 
 // The work of the weeks before. `key` is that of its commit in workspace.mjs.
@@ -215,18 +215,18 @@ const old = (n, key, title, tags, harness, prompt, answer, turns) => ({
   turns: turns.map(([minutes, cost, pause, reply, phase], i) => ({ minutes, cost, pause, reply, answer: i === turns.length - 1 ? answer : 'A first version is there. Please look at it.', steps: [['search', 'func ', 'internal'], TESTS, PASSED], phases: [[title, phase]] })),
 });
 const EARLIER = [
-  old(1, 'week', 'Add up the hours of a week', ['reports'], 'claude', 'Add `tally week`. It adds up the hours of this week by project.', '`tally week` prints the hours by project, the largest first.', [[18, 0.94, 12, undefined, 'Added internal/report with the sum of a week.'], [7, 0.38, 25, 'Weeks begin on Monday here.', 'A week begins on Monday now.']]),
-  old(2, 'restart', 'Keep an entry running over a restart', ['bug'], 'claude', 'After a restart `tally stop` says that nothing is running. The entry should still run.', '`Open` looks at the last entry now, so `tally stop` finds it.', [[9, 0.52, 11, undefined, 'The store forgot what was running when it was opened again.']]),
-  old(3, 'api', 'Serve the entries over HTTP', ['api'], 'claude', 'Add `tally serve` with the hours of this week and a way to start an entry.', 'Two addresses are there: `GET /api/week` and `POST /api/entries`.', [[24, 1.63, 18, undefined, 'Added internal/api with two addresses.'], [11, 0.71, 40, 'Answer with JSON when a request is refused, too.', 'Refusals are JSON now.']]),
+  old(1, 'week', 'Add up the hours of a week', ['reports'], 'claude', 'Add `agentlog week`. It adds up how long agents worked this week, by project.', '`agentlog week` prints the hours by project, the largest first.', [[18, 0.94, 12, undefined, 'Added internal/report with the sum of a week.'], [7, 0.38, 25, 'Weeks begin on Monday here.', 'A week begins on Monday now.']]),
+  old(2, 'restart', 'Keep an entry running over a restart', ['bug'], 'claude', 'After a restart `agentlog stop` says that nothing is running. The agent should still be able to end its entry.', '`Open` looks at the last entry now, so `agentlog stop` finds it.', [[9, 0.52, 11, undefined, 'The store forgot what was running when it was opened again.']]),
+  old(3, 'api', 'Serve the entries over HTTP', ['api'], 'claude', 'Add `agentlog serve` with the hours of this week and a way to start an entry.', 'Two addresses are there: `GET /api/week` and `POST /api/entries`.', [[24, 1.63, 18, undefined, 'Added internal/api with two addresses.'], [11, 0.71, 40, 'Answer with JSON when a request is refused, too.', 'Refusals are JSON now.']]),
   old(4, 'limit', 'Limit the size of a request', ['api', 'security'], 'codex', 'A request to the API can be as large as it likes. Refuse what is larger than 64 kB.', 'Larger requests are refused with status 400.', [[8, 0.33, 9, undefined, 'The body of a request is read up to 64 kB.']]),
-  old(5, 'page', 'A page with the hours of this week', ['web'], 'claude', 'Add a small page that `tally serve` shows at `/`. No framework and no build step.', 'The page is three files that are built into the program.', [[21, 1.38, 30, undefined, 'Added web/ and served it.'], [6, 0.29, 14, 'Put the hours to the right.', 'The hours are at the right edge.']]),
+  old(5, 'page', 'A page with the hours of this week', ['web'], 'claude', 'Add a small page that `agentlog serve` shows at `/`. No framework and no build step.', 'The page is three files that are built into the program.', [[21, 1.38, 30, undefined, 'Added web/ and served it.'], [6, 0.29, 14, 'Put the hours to the right.', 'The hours are at the right edge.']]),
   old(6, 'backup', 'Keep copies of the file', ['core'], 'claude', 'Copy the file of the entries before each change and keep the last ten copies.', 'Ten copies are kept beside the file. The oldest goes first.', [[16, 0.87, 22, undefined, 'Added internal/entries/backup.go.']]),
   old(7, 'client', 'A client of the identity server', ['cli', 'security'], 'claude', 'Add a package that can ask an identity server for a token and save it for its owner only.', 'The package is there, and the token file can be read by its owner only.', [[19, 1.21, 26, undefined, 'Added internal/oauth.'], [5, 0.24, 8, 'Test the mode of the file.', 'A test reads the mode of the file.']]),
-  old(8, 'rounding', 'Round the hours to a quarter', ['reports'], 'codex', 'Invoices have quarters of an hour. Round the sum of each project.', 'Sums are rounded to 15 minutes.', [[6, 0.27, 7, undefined, 'The sum of each project is rounded.']]),
+  old(8, 'rounding', 'Round the hours to a quarter', ['reports'], 'codex', 'Finance counts in quarters of an hour. Round the sum of each project.', 'Sums are rounded to 15 minutes.', [[6, 0.27, 7, undefined, 'The sum of each project is rounded.']]),
 ];
 
 const DELETED = [
-  { id: 'f0000001-0000-4000-8000-000000000001', title: 'Colors in the list of entries', status: 'backlog', at: day(4, '10:15'), prompt: 'Print each project of `tally list` in a color of its own.', tags: ['cli'], deleted: { deleted_at: day(1, '09:20') } },
+  { id: 'f0000001-0000-4000-8000-000000000001', title: 'Colors in the list of entries', status: 'backlog', at: day(4, '10:15'), prompt: 'Print each project of `agentlog list` in a color of its own.', tags: ['cli'], deleted: { deleted_at: day(1, '09:20') } },
   {
     id: 'f0000002-0000-4000-8000-000000000002', title: 'Try SQLite for the entries', status: 'waiting', at: day(5, '14:05'), prompt: 'Keep the entries in SQLite and measure whether it is faster.', tags: ['core'],
     turns: [{ minutes: 12, cost: 0.66, answer: 'SQLite needs 5 ms and the file 2 ms with ten thousand entries. I would keep the file.', steps: [TESTS, PASSED], phases: [['Measure both', 'The file is faster with ten thousand entries.']] }],

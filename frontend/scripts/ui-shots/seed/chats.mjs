@@ -21,7 +21,7 @@ const CHATS = [
     id: CHAT.failed, name: 'Links in the docs', at: minutesAgo(64), question: 'Does every page of the docs have a link in the README?', answer: 'The agent could not start.',
     output: [{ type: 'result', is_error: true, code: 'agent_launch_failed', result: 'The agent could not start.', detail: 'opencode binary not resolved' }],
   },
-  { id: CHAT.asked, name: 'Columns of the export', at: day(1, '11:20'), question: 'Which columns does the export need for an invoice?' },
+  { id: CHAT.asked, name: 'Columns of the export', at: day(1, '11:20'), question: 'Which columns does finance need in the export?' },
   {
     id: CHAT.next, name: 'What to do next', at: day(2, '09:40'), question: 'What should be done next?', answer: text('chat-next'), cost: 0.17,
     steps: [['read', 'internal/report/status.go'], ['search', 'from.*to', 'internal/entry'], ['run', 'go run . status', 'Print the running entry']],

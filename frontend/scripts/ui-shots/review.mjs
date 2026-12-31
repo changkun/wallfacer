@@ -61,7 +61,7 @@ diff --git a/internal/server/report.go b/internal/server/report.go
 `;
 
 const pull = {
-  number: 39, title: 'Dark colors for the report', url: 'https://github.example/mara/tally/pull/39', author: 'chen', head, mine: false, diff,
+  number: 39, title: 'Dark colors for the report', url: 'https://github.example/mara/agentlog/pull/39', author: 'chen', head, mine: false, diff,
   text: 'The report follows the colors of the system. `?theme=dark` and `?theme=light` choose one.\n\nTried in Firefox and Safari.',
 };
 
@@ -78,7 +78,7 @@ const reviews = (reading) => async (browserPage) => {
   await browserPage.route(/\/api\/.*\/shipping\/review(\?|$)/, (route) => route.fulfill({ json: pull }));
   await browserPage.route(/\/api\/.*\/shipping\/review\/reading(\?|$)/, (route) => route.fulfill({ json: { reading } }));
 };
-export const REVIEW = '/shipping/review?folder=/tally&number=39';
+export const REVIEW = '/shipping/review?folder=/agentlog&number=39';
 export const toReview = reviews(null);
 export const isRead = reviews({ ...done, state: 'checking', since: ago(3), summary: '', findings: [], refuted: 0 });
 export const wasRead = reviews(done);

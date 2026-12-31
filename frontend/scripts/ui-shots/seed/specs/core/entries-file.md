@@ -13,9 +13,9 @@ dispatched_task_id: null
 
 # Entries in one file
 
-All entries are in `~/.tally/entries.json`, oldest first. A file is easy to read, to copy and to repair by hand, and a person has a few thousand entries after ten years.
+All entries are in `~/.agentlog/entries.json`, oldest first. An entry is one run of an agent on a project. A file is easy to read, to copy and to repair by hand, and it is still fast with ten thousand entries.
 
 ## Acceptance
 
-- At most one entry is running.
+- At most one entry is running on a computer.
 - A running entry survives a restart of the computer.

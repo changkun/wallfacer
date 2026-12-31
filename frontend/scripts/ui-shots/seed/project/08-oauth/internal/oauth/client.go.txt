@@ -14,7 +14,7 @@ import (
 // A Client asks one identity server.
 type Client struct {
 	Server string // such as https://id.example.com
-	ID     string // the client id of tally
+	ID     string // the client id of agentlog
 	HTTP   *http.Client
 }
 

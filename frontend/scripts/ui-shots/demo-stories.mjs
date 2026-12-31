@@ -22,7 +22,7 @@ export const FROM = { ask: '/projects/first?chat=new', automate: '/board', relea
 
 export const STORIES = {
   async ask({ page, pass, shoot, settle, phone }) {
-    await page.locator('.composer').getByRole('textbox').first().fill('I forget to stop the timer in the evening. What could tally do about it?');
+    await page.locator('.composer').getByRole('textbox').first().fill('An agent worked all night and nobody noticed. What could agentlog do about that?');
     await button(page, /^Send/).click();
     await pass(4);
     await shoot('1-answering');
@@ -32,7 +32,7 @@ export const STORIES = {
     await settle();
     await pass(3);
     await shoot('3-started');
-    await page.locator('a, button').filter({ hasText: 'Warn when an entry runs for a long time' }).first().click();
+    await page.locator('a, button').filter({ hasText: 'Warn when an agent runs for a long time' }).first().click();
     await settle();
     await shoot('4-its-task');
     await until(button(phone ? page : page.locator('.open-task'), 'Merge'), pass, 30, 'the finished task');

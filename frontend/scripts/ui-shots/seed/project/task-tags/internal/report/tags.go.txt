@@ -4,7 +4,7 @@ import (
 	"strings"
 	"time"
 
-	"example.com/tally/internal/entries"
+	"example.com/agentlog/internal/entries"
 )
 
 // Tags adds up the week by the words of the notes that begin with a #.

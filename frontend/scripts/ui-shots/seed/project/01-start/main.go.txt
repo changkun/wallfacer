@@ -1,10 +1,10 @@
-// Command tally keeps track of what the hours of a week went into.
+// Command agentlog keeps how long agents worked, and on which project.
 package main
 
 import (
 	"os"
 
-	"example.com/tally/internal/cli"
+	"example.com/agentlog/internal/cli"
 )
 
 func main() {

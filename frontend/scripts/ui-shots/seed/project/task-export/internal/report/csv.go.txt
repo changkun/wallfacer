@@ -6,7 +6,7 @@ import (
 	"strconv"
 	"time"
 
-	"example.com/tally/internal/entries"
+	"example.com/agentlog/internal/entries"
 )
 
 // CSV writes one line for each day and project of the week that now is in.

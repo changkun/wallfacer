@@ -24,7 +24,7 @@ func server(t *testing.T, refusals ...string) *Client {
 		refusals = refusals[1:]
 	}))
 	t.Cleanup(s.Close)
-	return &Client{Server: s.URL, ID: "tally", HTTP: s.Client()}
+	return &Client{Server: s.URL, ID: "agentlog", HTTP: s.Client()}
 }
 
 // waits records how long PollToken waits instead of waiting.

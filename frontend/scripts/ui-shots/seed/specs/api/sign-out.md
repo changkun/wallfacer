@@ -14,7 +14,7 @@ dispatched_task_id: {{task signOut}}
 
 # Sign out
 
-`tally logout` removes the token from this computer.
+`agentlog logout` removes the token from this computer.
 
 ## Acceptance
 

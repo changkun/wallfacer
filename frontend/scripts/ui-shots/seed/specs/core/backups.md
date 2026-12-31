@@ -15,7 +15,7 @@ dispatched_task_id: null
 
 # Copies of the file
 
-tally copies the file before each change, so that a mistake can be taken back.
+agentlog copies the file before each change, so that a mistake can be taken back.
 
 ## Acceptance
 

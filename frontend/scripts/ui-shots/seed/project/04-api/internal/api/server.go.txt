@@ -6,8 +6,8 @@ import (
 	"net/http"
 	"time"
 
-	"example.com/tally/internal/entries"
-	"example.com/tally/internal/report"
+	"example.com/agentlog/internal/entries"
+	"example.com/agentlog/internal/report"
 )
 
 // Handler answers the requests of the web page.

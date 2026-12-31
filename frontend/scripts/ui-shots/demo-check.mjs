@@ -202,8 +202,8 @@ async function start(view, path) {
     }, phone ? [...CORNERS, ...ON_PHONE] : CORNERS)) wrong.add(fault);
     await page.locator('.demo').scrollIntoViewIfNeeded();
     await shown('ship');
-    for (let gone = 0; gone < 20 && !await demo.getByText(path ? '我晚上经常忘记停止计时' : 'I forget to stop the timer').first().isVisible(); gone++) await pass(0.5);
-    await demo.getByText(path ? '我晚上经常忘记停止计时' : 'I forget to stop the timer').first().waitFor();
+    for (let gone = 0; gone < 20 && !await demo.getByText(path ? '昨晚有个 agent 跑了一整夜' : 'An agent worked all night').first().isVisible(); gone++) await pass(0.5);
+    await demo.getByText(path ? '昨晚有个 agent 跑了一整夜' : 'An agent worked all night').first().waitFor();
     await shoot('1');
     await demo.locator(`html[lang="${await page.locator('html').getAttribute('lang')}"]`).waitFor({ state: 'attached' });
     await press('[data-theme-button]');

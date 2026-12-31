@@ -5,7 +5,7 @@ import { withEvents } from './projects.mjs';
 const id = (n) => `e${String(n).padStart(7, '0')}-0000-4000-8000-000000000000`;
 const MONTH = 'p1';
 const CHAT = id(90);
-const FOLDER = '/tally';
+const FOLDER = '/agentlog';
 const ago = (minutes) => new Date(Date.now() - minutes * 60_000).toISOString();
 /** Yesterday, whatever the time is now. */
 const yesterday = (hour) => new Date(new Date(Date.now() - 86_400_000).setHours(hour, 12, 0, 0)).toISOString();
@@ -13,7 +13,7 @@ const firstOfMonth = () => { const now = new Date(); return new Date(now.getFull
 
 const PROJECTS = [
   { id: '', name: 'General', goal: '' },
-  { id: MONTH, name: 'Monthly report', goal: 'The accountant gets the hours of each month as one file, on the first day of the next one.' },
+  { id: MONTH, name: 'Monthly report', goal: 'Finance gets the hours of all agents as one file for each month, on the first day of the next one.' },
   { id: 'p2', name: 'Sign-in', goal: '' }, { id: 'p3', name: 'Web page', goal: '' },
 ];
 
@@ -27,11 +27,11 @@ const TASKS = [
   task(1, 'Export the week as CSV', 'waiting', { worktree_paths: { [FOLDER]: '/w' }, evidence: { shown: 3, not_checked: 0 }, updated_at: ago(12), result: 'The week is exported.', stop_reason: 'end_turn' }),
   task(2, 'Round to the quarter of an hour', 'waiting', { updated_at: ago(40), result: 'Also the entries that are there already?', stop_reason: 'question' }),
   task(4, 'Add up the hours by tag', 'in_progress', { steps: [{ name: 'Tests', started: ago(4) }] }),
-  task(5, 'Name the file after the client', 'waiting', { parts: { all: 3, done: 2, going: 1 } }),
+  task(5, 'Name the file after the team', 'waiting', { parts: { all: 3, done: 2, going: 1 } }),
   task(6, 'Report of the month', 'backlog', { ...waits, depends_on: [id(1)] }),
   task(7, 'Monthly file', 'backlog', { ...waits, kind: 'routine', routine_enabled: true, routine_next_run: firstOfMonth(), routine_schedule: { kind: 'monthly', day: 1, time: '09:00' } }),
   task(8, 'Read entries from a CSV file', 'done', lands(ago(125))),
-  task(9, 'Days that begin after midnight', 'done', lands(yesterday(16))),
+  task(9, 'Runs that go on after midnight', 'done', lands(yesterday(16))),
   task(10, 'Totals below each week', 'done', lands(yesterday(11))),
   task(11, 'Stay signed in on two computers', 'done', { ...lands(yesterday(9)), project: 'p2' }),
   task(12, 'Hours of a day on the page', 'in_progress', { project: 'p3' }),
@@ -45,7 +45,7 @@ const waiting = [change(8, ago(125)), change(9, yesterday(16)), change(10, yeste
 const SHIPPING = {
   coming: [], others: [], others_total: 0,
   repositories: [{
-    folder: FOLDER, name: 'tally', branch: 'main', url: '', known_at: ago(1), checks: 'passed', failure: null, failed_release: null, waiting, waiting_next: '', waiting_total: 4, by_tag: true,
+    folder: FOLDER, name: 'agentlog', branch: 'main', url: '', known_at: ago(1), checks: 'passed', failure: null, failed_release: null, waiting, waiting_next: '', waiting_total: 4, by_tag: true,
     releasing: false, next: ['v1.4.1', 'v1.5.0', 'v2.0.0'], releasable: waiting[0].commit, command: '', deployed: [], releases_total: 4,
     releases: [{ tag: 'v1.4.0', at: ago(2 * 1440 + 200), tasks: 7, url: '', commits: 31, kinds: [], live: true }],
   }],
@@ -75,14 +75,14 @@ const agent = (text, at, steps = 0) => ({
 const MESSAGES = [
   person('Rows of the CSV import are doubled when I run it twice.', yesterday(17)),
   agent(`Each run adds all rows again. This skips a row that is there already, by its time and text:\n\n${proposed(8, 'Skip the rows that are there already.')}`, yesterday(17), 6),
-  person('The export leaves out the last day of a month. And from January the accountant wants the file on the 1st.', yesterday(18)),
+  person('The export leaves out the last day of a month. And from January finance wants the file on the 1st.', yesterday(18)),
   agent(`The export ends when the last day begins, so that day is missing. The file of the month is made from the export, which comes first:\n\n${proposed(1, 'Export the last day, too.')}\n\n${proposed(6, 'Make one file of each month.')}`, yesterday(18), 14),
-  person('And an entry that still runs? It has no end.', ago(6)),
-  agent('I would leave it out, because the accountant adds up closed days. Tell the agent of the export before you merge.', ago(5), 3),
+  person('And the entry of an agent that is still at work? It has no end.', ago(6)),
+  agent('I would leave it out, because finance adds up closed days. Tell the agent of the export before you merge.', ago(5), 3),
 ];
 const chat = (n, name, updated, over = {}) => ({ id: id(n), name, created: updated, updated, archived: false, mode: 'spec', project: MONTH, ...over });
 const CHATS = [
-  chat(90, 'Doubled rows and the last day', ago(5)), chat(91, 'How to round', ago(180)), chat(92, 'What the accountant needs', yesterday(10)), chat(93, 'Which time zone the week begins in', ago(4 * 1440)),
+  chat(90, 'Doubled rows and the last day', ago(5)), chat(91, 'How to round', ago(180)), chat(92, 'What finance needs', yesterday(10)), chat(93, 'Which time zone the week begins in', ago(4 * 1440)),
   chat(94, 'Names of the columns', ago(9 * 1440)), chat(95, 'A first try with Excel', ago(20 * 1440), { archived: true }), chat(96, 'Sign in with a code', ago(300), { project: 'p2' }),
 ];
 
@@ -91,14 +91,14 @@ const spec = (path, title, status, over = {}) => ({
   spec: { title, status, depends_on: [], affects: [], effort: 'small', created: '2026-12-01', updated: '2026-12-20', author: 'mara', dispatched_task_id: null, path, track: 'report', doc: false },
 });
 const SPECS = [
-  spec('specs/report/month.md', 'The report of a month', 'validated'), spec('specs/report/clients.md', 'One file for each client', 'validated'), spec('specs/report/currency.md', 'Rates in other currencies', 'drafted'),
+  spec('specs/report/month.md', 'The report of a month', 'validated'), spec('specs/report/teams.md', 'One file for each team', 'validated'), spec('specs/report/models.md', 'Hours by model', 'drafted'),
   spec('specs/report/mail.md', 'Send the file by mail', 'drafted'), spec('specs/report/year.md', 'What the year needs', 'vague'), spec('specs/report/csv.md', 'Export as CSV', 'complete'), spec('specs/report/import.md', 'Import from CSV', 'complete'),
 ];
-const tree = (it) => ({ ...it, nodes: SPECS, progress: {}, groups: [{ workspace: FOLDER, label: 'tally', progress: {}, nodes: SPECS }] });
+const tree = (it) => ({ ...it, nodes: SPECS, progress: {}, groups: [{ workspace: FOLDER, label: 'agentlog', progress: {}, nodes: SPECS }] });
 
 const note = (n, name, at, over = {}) => ({ id: `n${n}`, name, project: MONTH, at, people: [], about: '', state: '', open: 0, ...over });
 const NOTES = [
-  note(1, 'Call with the accountant', ago(70), { open: 2 }), note(2, 'Columns that the tax office asks for', yesterday(14)), note(3, 'Which clients want a file of their own', ago(5 * 1440)), note(4, 'Planning of January', ago(8 * 1440)),
+  note(1, 'Call with finance', ago(70), { open: 2 }), note(2, 'Columns that finance asks for', yesterday(14)), note(3, 'Which teams want a file of their own', ago(5 * 1440)), note(4, 'Planning of January', ago(8 * 1440)),
 ];
 
 /** Has the server answer so. Without work there are the projects and nothing in them. */

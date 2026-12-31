@@ -15,7 +15,7 @@ dispatched_task_id: {{task running}}
 
 # What is running
 
-The page says which project is running and for how long, so that a forgotten entry is seen.
+The page says which project an agent is working on, and for how long, so that somebody notices when an agent takes too long.
 
 ## Acceptance
 

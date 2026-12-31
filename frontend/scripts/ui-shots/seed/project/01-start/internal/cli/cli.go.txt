@@ -1,4 +1,4 @@
-// Package cli is the command line of tally.
+// Package cli is the command line of agentlog.
 package cli
 
 import (
@@ -9,7 +9,7 @@ import (
 	"strings"
 	"time"
 
-	"example.com/tally/internal/entries"
+	"example.com/agentlog/internal/entries"
 )
 
 // A command does its work and says what it did on out.
@@ -30,32 +30,32 @@ func find(name string) command {
 // Run runs the command that args name and returns the exit code.
 func Run(args []string, out, errs io.Writer) int {
 	if len(args) == 0 {
-		fmt.Fprintln(errs, "usage: tally <command>, see docs/usage.md")
+		fmt.Fprintln(errs, "usage: agentlog <command>, see docs/usage.md")
 		return 2
 	}
 	run := find(args[0])
 	if run == nil {
-		fmt.Fprintf(errs, "tally: there is no command %q\n", args[0])
+		fmt.Fprintf(errs, "agentlog: there is no command %q\n", args[0])
 		return 2
 	}
 	if err := run(args[1:], out); err != nil {
-		fmt.Fprintln(errs, "tally:", err)
+		fmt.Fprintln(errs, "agentlog:", err)
 		return 1
 	}
 	return 0
 }
 
-// home is the folder that tally keeps its files in.
+// home is the folder that agentlog keeps its files in.
 func home() string {
 	dir, err := os.UserHomeDir()
 	if err != nil {
 		dir = "."
 	}
-	return filepath.Join(dir, ".tally")
+	return filepath.Join(dir, ".agentlog")
 }
 
 func open() (*entries.Store, error) {
-	if path := os.Getenv("TALLY_FILE"); path != "" {
+	if path := os.Getenv("AGENTLOG_FILE"); path != "" {
 		return entries.Open(path)
 	}
 	return entries.Open(filepath.Join(home(), "entries.json"))

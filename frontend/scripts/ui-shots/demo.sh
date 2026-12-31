@@ -43,7 +43,7 @@ if [ "${SKIP_BUILD:-}" != "1" ]; then
 fi
 
 echo "==> Writing the demo data"
-node "$here/seed.mjs" --data "$demo/data" --home "$demo/home" --ws "$demo/tally" >/dev/null
+node "$here/seed.mjs" --data "$demo/data" --home "$demo/home" --ws "$demo/agentlog" >/dev/null
 if [ -n "${DEMO_AGENT:-}" ]; then
   printf '#!/bin/sh\nexec node "%s" "$@"\n' "$DEMO_AGENT" >"$demo/home/agent"
 fi

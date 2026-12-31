@@ -14,4 +14,4 @@ dispatched_task_id: null
 
 # Correct an entry
 
-Somebody who forgot to stop an entry has to edit the file today. The page should do that.
+When an agent breaks off, nobody ends its entry, and the right end has to be written into the file by hand. The page should do that.

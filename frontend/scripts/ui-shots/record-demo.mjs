@@ -152,7 +152,7 @@ const said = await follow(page, streams.map((path) => ws + path));
 const failed = [];
 await inParallel([...PAGES, ...TASK_PAGES], 4, async (address) => {
   try {
-    const one = await open(address.replace(FOLDER, '/tally'));
+    const one = await open(address.replace(FOLDER, '/agentlog'));
     await one.waitForTimeout(500);
     await one.unrouteAll({ behavior: 'ignoreErrors' });
     await one.context().close();
@@ -203,7 +203,8 @@ const leaks = texts.flatMap(([name, text]) => leaksIn(text).map((leak) => `${nam
 if (leaks.length) throw new Error(`the recording holds something of this computer:\n${leaks.join('\n')}`);
 
 await mkdir(out, { recursive: true });
-for (const name of await readdir(out)) await rm(join(out, name), { recursive: true });
+// The drawing is exported from Excalidraw by hand and stays.
+for (const name of await readdir(out)) if (name !== 'drawing.svg') await rm(join(out, name), { recursive: true });
 await mkdir(join(out, 'pictures'));
 for (const [name, text] of texts) await writeFile(join(out, name), text);
 for (const [name, body] of pictures) await writeFile(join(out, 'pictures', name), body);

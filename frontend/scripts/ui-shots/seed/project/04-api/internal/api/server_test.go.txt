@@ -7,7 +7,7 @@ import (
 	"strings"
 	"testing"
 
-	"example.com/tally/internal/entries"
+	"example.com/agentlog/internal/entries"
 )
 
 func post(t *testing.T, body string) *httptest.ResponseRecorder {

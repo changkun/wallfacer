@@ -1,4 +1,4 @@
-`tally login` asks for a code once, and then asks for the token until the person has typed it:
+`agentlog login` asks for a code once, and then asks for the token until the person has typed it:
 
 ```go
 switch refusal {

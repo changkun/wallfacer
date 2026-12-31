@@ -1,4 +1,4 @@
-// Package entries keeps the time entries in one file.
+// Package entries keeps the runs of agents in one file.
 package entries
 
 import (
@@ -9,7 +9,7 @@ import (
 	"time"
 )
 
-// An Entry is the time from Start to End that went into a project. End is zero
+// An Entry is one run of an agent on a project, from Start to End. End is zero
 // while the entry is running.
 type Entry struct {
 	Project string    `json:"project"`

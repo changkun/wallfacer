@@ -4,7 +4,7 @@ import (
 	"testing"
 	"time"
 
-	"example.com/tally/internal/entries"
+	"example.com/agentlog/internal/entries"
 )
 
 // Wednesday, March 4.
@@ -19,10 +19,10 @@ func TestWeekLeavesOutLastWeek(t *testing.T) {
 	rows := Week([]entries.Entry{
 		entry("website", 5, 8*time.Hour),
 		entry("website", 1, time.Hour),
-		entry("books", 0, 2*time.Hour),
+		entry("docs", 0, 2*time.Hour),
 	}, noon)
-	if len(rows) != 2 || rows[0].Project != "books" || rows[1].Total != time.Hour {
-		t.Errorf("rows = %+v, want books with two hours before website with one", rows)
+	if len(rows) != 2 || rows[0].Project != "docs" || rows[1].Total != time.Hour {
+		t.Errorf("rows = %+v, want docs with two hours before website with one", rows)
 	}
 }
 

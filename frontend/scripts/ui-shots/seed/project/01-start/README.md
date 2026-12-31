@@ -1,11 +1,13 @@
-# tally
+# agentlog
 
-A small time tracker for the command line. It needs no account and no server: the entries are in one file in your home folder.
+Keeps how long agents worked, and on which project. It works without an account and without a server: the entries are in one file in your home folder.
+
+An agent begins an entry when its run begins, and ends it when it is done:
 
 ```bash
-tally start website "new front page"
-tally stop
-tally list
+agentlog start website "new front page"
+agentlog stop
+agentlog list
 ```
 
 - [docs/usage.md](docs/usage.md) has every command.
@@ -13,4 +15,4 @@ tally list
 
 ## Working on it
 
-`make test` runs all tests. tally uses only the standard library of Go.
+`make test` runs all tests. agentlog uses only the standard library of Go.

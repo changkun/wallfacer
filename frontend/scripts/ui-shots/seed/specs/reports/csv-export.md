@@ -15,7 +15,7 @@ dispatched_task_id: {{task csv}}
 
 # Export as CSV
 
-The hours of a week go into the spreadsheet that the invoices are made from.
+The hours of a week go into the spreadsheet in which finance divides the costs of the agents among the teams.
 
 ## Format
 
@@ -30,4 +30,4 @@ One line for each day and project:
 ## Acceptance
 
 - The names of projects may have commas and quotes in them.
-- The hours are the ones that `tally week` prints.
+- The hours are the ones that `agentlog week` prints.

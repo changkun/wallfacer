@@ -14,7 +14,7 @@ dispatched_task_id: null
 
 # Report of the week
 
-`tally week` adds up the hours since Monday by project, the largest first.
+`agentlog week` adds up how long agents have worked since Monday, by project, the largest first.
 
 ## Acceptance
 

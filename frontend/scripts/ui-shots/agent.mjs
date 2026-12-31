@@ -41,15 +41,15 @@ const WORK = [
 
 const ANSWERS = [
   [/^Respond with ONLY a 2-5 word title/, 'A small change'],
-  [/^Write a git commit message/, 'tally: a small change'],
-  [/^Write a brief for a person/, 'The event is about the export.\n\n## Still open\n\n- Does the accountant need whole months?'],
+  [/^Write a git commit message/, 'agentlog: a small change'],
+  [/^Write a brief for a person/, 'The event is about the export.\n\n## Still open\n\n- Does finance need whole months?'],
   [/^You are analyzing the execution trace/, JSON.stringify({ phases: [{ timestamp: new Date().toISOString(), title: 'Make the change', summary: 'The agent read the code and made the change.' }] })],
   [/newer version of Go/, 'Go 1.27.5 is the newest version, and go.mod has it.'],
 ];
 /** An agent that checks something is asked for a verdict, in a line of its own. */
 const VERDICT = /only PASS or FAIL|verdict: PASS|Reply with PASS/.test(prompt) ? '\n\nPASS' : '';
 
-if (/tally logout|Tell the server/.test(prompt) && !ANSWERS.some(([asked]) => asked.test(prompt)) && !codex) {
+if (/agentlog logout|Tell the server/.test(prompt) && !ANSWERS.some(([asked]) => asked.test(prompt)) && !codex) {
   for (const line of claudeOutput({ steps: WORK, answer: '', cost: 0.1 }, session, process.cwd()).slice(0, -3)) {
     print(line);
     await new Promise((done) => { setTimeout(done, 90); });

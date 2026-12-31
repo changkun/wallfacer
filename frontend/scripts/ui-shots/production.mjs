@@ -5,9 +5,9 @@ import { onItsWay } from './shipping.mjs';
 const ago = (minutes) => new Date(Date.now() - minutes * 60_000).toISOString();
 const DAY = 1440;
 
-const sentry = { id: 's1', kind: 'sentry', organization: 'tally', project: 'web', since: ago(20 * DAY) };
-const address = { id: 's2', kind: 'address', address: 'https://tally.example/health', since: ago(20 * DAY) };
-const command = { id: 's3', kind: 'command', command: './ops/errors.sh', folder: '/tally', since: ago(20 * DAY) };
+const sentry = { id: 's1', kind: 'sentry', organization: 'agentlog', project: 'web', since: ago(20 * DAY) };
+const address = { id: 's2', kind: 'address', address: 'https://agentlog.latere.example/health', since: ago(20 * DAY) };
+const command = { id: 's3', kind: 'command', command: './ops/errors.sh', folder: '/agentlog', since: ago(20 * DAY) };
 const says = (source, over) => ({ source, known_at: ago(1), said: '', ...over });
 
 const release = (tag) => ({ repository: '', tag, landing: '' });

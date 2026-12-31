@@ -6,7 +6,7 @@ import (
 	"os"
 	"testing"
 
-	"example.com/tally/internal/oauth"
+	"example.com/agentlog/internal/oauth"
 )
 
 func TestLogoutRemovesTheToken(t *testing.T) {

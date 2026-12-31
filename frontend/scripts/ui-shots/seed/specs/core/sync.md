@@ -16,7 +16,7 @@ dispatched_task_id: null
 
 # Entries on two computers
 
-A person who works on a laptop and a desktop wants one list of entries. Each computer keeps its own file and sends what is new to a small server, so tally still works without a network.
+Somebody whose agents work on a laptop and on a desktop wants one list of entries. Both computers are signed in with the same Latere account. Each computer keeps its own file and sends what is new to a small server, so agentlog still works without a network.
 
 ## How it goes
 
@@ -37,7 +37,7 @@ sequenceDiagram
 | On the laptop | On the desktop | What happens |
 | --- | --- | --- |
 | a new entry | a new entry | Both are kept |
-| an entry is running | another one is running | The older one is stopped |
+| an entry is running | another one is running | Both go on, one on each computer |
 | an entry is corrected | the same entry is corrected | The later correction counts |
 
 ## Open questions
@@ -48,4 +48,4 @@ sequenceDiagram
 ## Acceptance
 
 - Two computers have the same entries after each has asked once.
-- `tally start` and `tally stop` never wait for the server.
+- `agentlog start` and `agentlog stop` never wait for the server.

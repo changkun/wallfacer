@@ -7,7 +7,7 @@ const TEAM = {
       work: ['owner'], take: ['lead', 'holder'], answer: ['asked', 'asker'], withdraw: ['reporter', 'lead', 'holder'],
       unshare: ['author', 'lead', 'holder'], project: ['lead', 'holder'], board: ['holder'],
     },
-    board: { id: 'app', name: 'Timesheet', owner: 'ada', repositories: ['github.com/acme/timesheet'] },
+    board: { id: 'app', name: 'agentlog', owner: 'ada', repositories: ['github.com/acme/agentlog'] },
     people: [{ id: 'ada', name: 'Ada', sees: true }, { id: 'bo', name: 'Bo', sees: true }],
   },
 };

@@ -2,7 +2,7 @@
 // invented project, in the home folder of an invented person.
 import { hostname, networkInterfaces, userInfo } from 'node:os';
 
-export const FOLDER = '/home/mara/tally';
+export const FOLDER = '/home/mara/agentlog';
 
 /** What a published recording must never hold. The names are read here, so that no file has them. */
 export function traces() {
@@ -36,9 +36,9 @@ export function cleaner({ folder, workspace, kept, port }) {
     [new RegExp(`${workspace}|${kept}`, 'g'), 'latere'],
     [new RegExp(`localhost:${port}`, 'g'), 'localhost:8080'],
     [/localhost:[1-9]\d{4}\b/g, 'localhost:5173'], // the app of a preview gets any port that is free
-    [/\/page\/[A-Z2-7]{26}\//g, '/page/tally/'], // the key of a server that has ended
+    [/\/page\/[A-Z2-7]{26}\//g, '/page/agentlog/'], // the key of a server that has ended
     // The data that the pictures invent for GitHub has a folder of its own.
-    [/^\/tally(?=$|[-/:&])/g, FOLDER],
+    [/^\/agentlog(?=$|[-/:&])/g, FOLDER],
   ];
   // What has got an ID by chance is counted, so that the next recording has the same ones.
   const byChance = new Map();

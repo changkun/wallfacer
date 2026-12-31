@@ -1,7 +1,7 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 320 200" role="img" aria-label="tally">
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 320 200" role="img" aria-label="agentlog">
   <rect width="320" height="200" fill="#f6f5f1"/>
   <g stroke="#3f7d6b" stroke-width="10" stroke-linecap="round">
-    <path d="M70 60v80M100 60v80M130 60v80M160 60v80M52 124 178 76"/>
+    <path d="M36 76h44M56 100h52M36 124h28"/>
   </g>
-  <text x="200" y="116" font-family="system-ui, sans-serif" font-size="44" font-weight="600" fill="#1d1c1a">tally</text>
+  <text x="128" y="115" font-family="system-ui, sans-serif" font-size="40" font-weight="600" fill="#1d1c1a">agentlog</text>
 </svg>

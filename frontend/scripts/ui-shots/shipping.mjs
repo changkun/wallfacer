@@ -3,8 +3,8 @@ import { TASK } from './ids.mjs';
 
 const ago = (minutes) => new Date(Date.now() - minutes * 60_000).toISOString();
 const sha = (part) => part.repeat(5);
-const folder = '/tally';
-const HOST = 'https://github.example/mara/tally';
+const folder = '/agentlog';
+const HOST = 'https://github.example/mara/agentlog';
 
 const TITLE = {
   [TASK.csv]: 'Export the week as CSV',
@@ -21,7 +21,7 @@ const pull = (number, over) => ({
   number, title: '', url: `${HOST}/pull/${number}`, author: 'mara', draft: false, head: sha('4be1c02d'), checks: checks({ state: 'passed', passed: 6 }), asked_by: [],
   waits_for_me: false, conflict: false, behind: false, ready: false, auto: false, queue: null, reviews: 0, tell: false, update: false, continue: false, ...over,
 });
-const coming = (task, over) => ({ repository: 'tally', task: task ? named(task) : null, place: 0, pull: null, waits: false, ...over });
+const coming = (task, over) => ({ repository: 'agentlog', task: task ? named(task) : null, place: 0, pull: null, waits: false, ...over });
 const entry = (over) => ({ task: '', title: '', by: 'Mara Lind', tested: 'by an agent, `make check`', reviewed: '', looked_at: '', except: [], ...over });
 const change = (task, part, minutes, state, over) => ({
   task: task ? named(task) : null, title: TITLE[task] ?? '', commit: sha(part), came_with: sha(part), at: ago(minutes), checks: state, author: 'Mara Lind', commits: 1, pull: 0, kind: '', breaking: false,
@@ -45,7 +45,7 @@ const waiting = [
   change(TASK.restore, '5ad93b60', 260, 'passed', { commits: 2, kind: 'docs', entries: accepted(TASK.restore, { by: 'Bo Chen', tested: '' }) }),
   commit('b18c02d7', 340, 'test: the week begins on Monday in every zone', { author: 'Bo Chen' }), commit('77ae41f0', 1500, 'feat(report): add up a month as a week, with one line for each week and the sum below'),
   commit('0d9e63b2', 1620, 'fix: an entry that runs past midnight belongs to both days', { checks: 'failed' }), commit('c4417a9e', 1700, 'chore: update the Go toolchain', { author: 'renovate' }),
-  commit('19fb5d08', 3010, 'feat: remember the last project'), commit('ab30e7c1', 3090, 'docs: how to go back to an earlier copy', { author: 'Bo Chen' }),
+  commit('19fb5d08', 3010, 'feat: take the project from the folder'), commit('ab30e7c1', 3090, 'docs: how to go back to an earlier copy', { author: 'Bo Chen' }),
 ];
 /** What a release of the newest commit that has passed begins with. */
 const NOTES = waiting.slice(1).filter((c) => c.task || ['feat', 'fix'].includes(c.kind)).map((c) => `- ${c.title}`).join('\n');
@@ -60,11 +60,11 @@ const out = [
 ];
 
 const repository = {
-  folder, name: 'tally', branch: 'main', url: HOST, known_at: ago(1), checks: 'passed', failure: null, failed_release: null,
+  folder, name: 'agentlog', branch: 'main', url: HOST, known_at: ago(1), checks: 'passed', failure: null, failed_release: null,
   ...waits(waiting), by_tag: true, releasing: false, next: ['v0.4.1', 'v0.5.0', 'v1.0.0'], releasable: sha('37f0b815'), command: '',
   deployed: [
-    { environment: 'preview', commit: sha('37f0b815'), at: ago(80), url: 'https://preview.tally.example', state: 'passed', waits: false },
-    { environment: 'production', commit: sha('c81e5f27'), at: ago(14 * DAY), url: 'https://tally.example', state: 'passed', waits: false },
+    { environment: 'preview', commit: sha('37f0b815'), at: ago(80), url: 'https://preview.agentlog.latere.example', state: 'passed', waits: false },
+    { environment: 'production', commit: sha('c81e5f27'), at: ago(14 * DAY), url: 'https://agentlog.latere.example', state: 'passed', waits: false },
   ],
   releases: [
     { tag: 'v0.4.0', at: ago(14 * DAY), tasks: 7, url: `${HOST}/releases/v0.4.0`, commits: 96, kinds: kinds(41, 30, 12, 9, 4) },
@@ -117,7 +117,7 @@ const several = {
   ...page, coming: page.coming.slice(1), others: page.others.slice(1), others_total: 71,
   repositories: [
     repository,
-    { ...repository, folder: '/tally-sync', name: 'tally-sync', checks: 'running', ...waits(waiting.slice(4, 8)), releasable: sha('b18c02d7'), deployed: [], releases: repository.releases.slice(1, 4), releases_total: 3 },
+    { ...repository, folder: '/agentlog-sync', name: 'agentlog-sync', checks: 'running', ...waits(waiting.slice(4, 8)), releasable: sha('b18c02d7'), deployed: [], releases: repository.releases.slice(1, 4), releases_total: 3 },
     { ...repository, folder: '/website', name: 'website', by_tag: false, releases: [], releases_total: 0, releasable: '', next: [], ...waits(waiting.slice(8)), deployed: repository.deployed.slice(1) },
     { ...repository, folder: '/homebrew-tap', name: 'homebrew-tap', url: '', known_at: null, checks: undefined, ...waits([]), releasable: '', deployed: [] },
   ],
@@ -136,7 +136,7 @@ const REST = {
     check(71, 'test', 'failed'), check(72, 'lint', 'passed'), check(73, 'build', 'passed'),
     check(0, 'preview', 'passed', { required: false, text: 'Ready', started_at: undefined, ended_at: undefined }),
   ] },
-  'checks/71/log': { log: '=== RUN   TestExport\n    export_test.go:41: the week begins on Sunday, want Monday\n--- FAIL: TestExport (0.02s)\nFAIL\nFAIL\ttally/internal/report\t0.214s' },
+  'checks/71/log': { log: '=== RUN   TestExport\n    export_test.go:41: the week begins on Sunday, want Monday\n--- FAIL: TestExport (0.02s)\nFAIL\nFAIL\tagentlog/internal/report\t0.214s' },
   reviews: {
     reviews: [{
       id: 'r1', author: 'bo', known: true, changes: true, approves: false, text: 'Reads well. One thing about the weeks before this can go in.', url: `${HOST}/pull/42#r1`, at: ago(31),

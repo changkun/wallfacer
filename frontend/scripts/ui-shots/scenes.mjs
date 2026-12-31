@@ -164,7 +164,7 @@ const attach = async (page) => {
 
 /** Every file that is read is a picture: a sign that the browser has drawn before. */
 const asPicture = async (page) => {
-  await page.setContent('<body style="margin:0;display:grid;place-items:center;width:390px;height:300px;background:#dfe7f2;font:600 90px sans-serif">tally</body>');
+  await page.setContent('<body style="margin:0;display:grid;place-items:center;width:390px;height:300px;background:#dfe7f2;font:600 76px sans-serif">agentlog</body>');
   const body = await page.screenshot({ clip: { x: 0, y: 0, width: 390, height: 300 } });
   await page.route('**/explorer/file?*', (route) => route.fulfill({ body, headers: { 'Content-Type': 'image/png', 'X-File-Binary': 'true' } }));
 };
@@ -206,7 +206,7 @@ const answers = (address, what) => (page) => page.route(address, async (route) =
 
 /** There are more chats that belong to no project than the sidebar lists. In one the agent answers. */
 const manyChats = async (page) => {
-  const names = ['Why the build of the docs takes four minutes on the small computer', 'Names of the commands', 'A page for the week', 'Export for invoices', 'Tests that fail at night', 'What the first release needs'];
+  const names = ['Why the build of the docs takes four minutes on the small computer', 'Names of the commands', 'A page for the week', 'Export for finance', 'Tests that fail at night', 'What the first release needs'];
   await page.route('**/agent/sessions?*', async (route) => {
     const answer = await route.fetch();
     const list = await answer.json();
@@ -277,7 +277,7 @@ const devices = (connected) => async (page) => {
 // about again, and an account at Google in which nobody has allowed changes yet.
 const CALENDARS = {
   mac: true,
-  google: { client_id: '1234-tally.apps.googleusercontent.com', has_secret: true },
+  google: { client_id: '1234-agentlog.apps.googleusercontent.com', has_secret: true },
   connecting: { kind: 'google', page: 'https://accounts.google.com/o/oauth2/v2/auth' },
   accounts: [
     { id: 'a1', kind: 'address', name: 'Team', of: 'calendar.google.com', read_at: new Date(Date.now() - 3 * 60_000).toISOString(), calendars: [{ id: 'a1/1', name: 'Team', account: 'Team' }] },
@@ -323,7 +323,7 @@ const invitation = async (page) => {
     const people = ['Jonas', 'Ines', 'Bo', 'Chen', 'Mr. Okafor', 'Lena', 'Tomás', 'Aylin'].map((name, i) => ({ name, answer: ['accepted', 'declined', 'tentative'][i % 3] }));
     await route.fulfill({ response: answer, json: { ...read, events: [...read.events, {
       calendar: read.calendars[0].id, id: 'hours_1', uid: 'hours', title: 'What counts as an hour', place: 'https://meet.example.com/hours', call: 'https://meet.example.com/hours', start: at(11), end: at(12), people,
-      text: 'We decide how a break is counted, and what happens to an entry that goes over midnight. Please bring one example from your own week.\n\nJoin from a computer: https://meet.example.com/hours\nJoin by telephone: +49 30 5550 1420, code 204 118\nJoin from a meeting room: 204118@meet.example.com\n\nIf the telephone does not take the code, wait for the second tone and enter it again. Whoever is early waits in the lobby until the first person of the team is there.',
+      text: 'We decide whether the time counts in which an agent waits for an answer, and what happens to an entry that goes over midnight. Please bring one run as an example.\n\nJoin from a computer: https://meet.example.com/hours\nJoin by telephone: +49 30 5550 1420, code 204 118\nJoin from a meeting room: 204118@meet.example.com\n\nIf the telephone does not take the code, wait for the second tone and enter it again. Whoever is early waits in the lobby until the first person of the team is there.',
     }] } });
   });
 };
@@ -420,7 +420,7 @@ const bringsHooks = (file) => async (page) => {
   });
   await page.route('**/hooks', (route) => route.fulfill({ json: { files: [{ folder, ...FILE, ...file }] } }));
 };
-const specsIn = (folder, more = {}) => ({ folder, dir: `/home/ada/.latere/specs/tally-1a2b3c4d/${folder || 'specs'}`, kept: 0, ...more });
+const specsIn = (folder, more = {}) => ({ folder, dir: `/home/ada/.latere/specs/agentlog-1a2b3c4d/${folder || 'specs'}`, kept: 0, ...more });
 /** The app has specs of the only repository, which has got others. */
 const specsInApp = workspacesAre((w) => ({ ...w, specs_at: { [w.folders[0]]: specsIn('', { kept: 3, found: true }) } }));
 /** Three repositories, of which two have their specs elsewhere than the others. */
@@ -444,7 +444,7 @@ const hooked = (own) => workspacesAre((workspace) => {
 /** What the workspace runs before work is merged, with this review. */
 const reviewedBy = (...review) => workspacesAre((workspace) => ({ ...workspace, hooks: { landing: [{ run: 'make lint', name: 'Lint' }, ...review] } }));
 /** The only repository is deployed after each merge, and published with each release. */
-const DEPLOY = { run: './scripts/deploy.sh production', name: 'Deploy', variables: '~/.config/tally/deploy.env' };
+const DEPLOY = { run: './scripts/deploy.sh production', name: 'Deploy', variables: '~/.config/agentlog/deploy.env' };
 const deploys = workspacesAre((workspace) => ({
   ...workspace, shipping: { land: 'push', release: 'tag', command: '' },
   hooks: { made: [INSTALL], done: [{ run: 'make test' }], landing: [{ run: 'make check' }], landed: [DEPLOY, { ask: 'Update the docs.' }], released: [{ run: 'npm publish' }] },
@@ -462,7 +462,7 @@ const withSwitches = (state) => ({
 const everySwitch = opens(withSwitches);
 const RULES = { repositories: [], except: [], look_at: [], accounts: [], owners_release: true, recorded: false, firm: [], spending_hidden: false };
 /** The organization of the workspace leaves merging and releases to people. */
-const heldBack = opens(withSwitches, { rules: () => ({ organization: 'Tally Works', owner: false, rules: RULES, lands: {}, idle: ['autosubmit', 'release'] }) });
+const heldBack = opens(withSwitches, { rules: () => ({ organization: 'Latere Labs', owner: false, rules: RULES, lands: {}, idle: ['autosubmit', 'release'] }) });
 const onGitHub = issuesOf(opens);
 // The server says that the app of the task has ended, with what it printed.
 const ended = (page) => page.routeWebSocket('**/api/live*', (socket) => {
@@ -538,13 +538,13 @@ const standsStill = async (page) => {
 };
 const didNotLand = changed({
   [TASK.csv]: (folder) => ({ landing: { accepted_at: now(), stop: {
-    problem: 'in_the_way', text: 'main in tally cannot be updated because of your uncommitted changes in internal/cli/cli.go. Commit or stash them, then select Retry merge.',
+    problem: 'in_the_way', text: 'main in agentlog cannot be updated because of your uncommitted changes in internal/cli/cli.go. Commit or stash them, then select Retry merge.',
     uncommitted: [{ folder, files: ['internal/cli/cli.go'] }],
   } } }),
 });
 /** An agent has resolved a conflict of work that goes into a pull request, and a person looks at it. */
 const resolved = changed({ [TASK.csv]: (folder) => ({ landing: { accepted_at: now(), by_automation: true, in_pull: [folder], stop: {
-  problem: 'resolved', text: 'The agent resolved a conflict in tally. The agent also changed files without a conflict: `README.md`. Review the changes, then select Create pull request.',
+  problem: 'resolved', text: 'The agent resolved a conflict in agentlog. The agent also changed files without a conflict: `README.md`. Review the changes, then select Create pull request.',
 } } }) });
 /** A task that its person has started while another one runs. */
 const startsNext = changed({ [TASK.signInPage]: () => ({ queued_at: now() }) });
@@ -556,7 +556,7 @@ const lands = (page) => page.getByText('is paused:').first().waitFor({ state: 'a
 const aRun = (name, outcome) => ({ id: name, name, kind: 'command', moment: 'done', of: name, folder: '', trees: {}, started: now(), ended: outcome && now(), outcome });
 const checking = changed({ [TASK.csv]: () => ({ status: 'in_progress', updated_at: now(), hooks: [aRun('go vet ./...', 'passed'), aRun('make test'), aRun('Every command is documented', 'failed')] }) });
 const checkStops = changed({ [TASK.csv]: () => ({ hooks: [aRun('make test', 'passed'), { ...aRun('make check', 'failed'), moment: 'landing' }], landing: { accepted_at: now(), stop: {
-  problem: 'check', text: '`make check` fails with the work on main of tally. The agent tried 3 times.', detail: 'internal/cli/cli.go:41:2: undefined: week',
+  problem: 'check', text: '`make check` fails with the work on main of agentlog. The agent tried 3 times.', detail: 'internal/cli/cli.go:41:2: undefined: week',
 } } }) });
 // The review of a task runs, or has passed it although one of its reviewers has something against it.
 const aReview = (more) => ({ ...aRun('Review'), kind: 'review', moment: 'landing', of: 'review', method: 'consensus', ...more });
@@ -581,13 +581,13 @@ const hasPassed = async (page) => {
 /** The work is merged, and has not come where it should. */
 const afterMerging = changed({
   [TASK.signIn]: () => ({ hooks: [{ ...aRun('Deploy', 'failed'), moment: 'landed' }] }),
-  [TASK.links]: () => ({ held_hooks: { moment: 'landed', folder: '/tally' } }),
+  [TASK.links]: () => ({ held_hooks: { moment: 'landed', folder: '/agentlog' } }),
 });
 const from = (task, name) => ({ kind: 'task', task, name });
 const [exporter, runs] = [from(TASK.csv, 'Export the week as CSV'), from(TASK.running, 'Show what is running on the page')];
 const asks = { id: 'm1', from: exporter, asks: true, aside: true, sent: now(), text: 'Do you still rename `store.Hours`? The export is about to call it.' };
 const talking = changed({
-  [TASK.csv]: () => ({ asked: [{ id: 'm1', task: TASK.running, name: runs.name, asked: now() }], inbox: [{ ...asks, id: 'm2', from: runs, text: 'Is the entry that is running part of the export?' }], merges: [{ at: now(), commits: { '/tally': 'a1b2c3d4e5' } }] }),
+  [TASK.csv]: () => ({ asked: [{ id: 'm1', task: TASK.running, name: runs.name, asked: now() }], inbox: [{ ...asks, id: 'm2', from: runs, text: 'Is the entry that is running part of the export?' }], merges: [{ at: now(), commits: { '/agentlog': 'a1b2c3d4e5' } }] }),
   [TASK.running]: () => ({ status: 'waiting', alone: 5, inbox: [asks] }),
 });
 const letters = async (page) => {
@@ -606,7 +606,7 @@ const hasAsked = (page) => page.getByText(page.viewportSize().width > 768 ? /^Wa
 const remark = (n, min, text, name) => ({ id: `r${n}`, text, sent: new Date(Date.now() - min * 60_000).toISOString(), ...(name && { person: name, name, unread: min < 60 }) });
 const saidAboutIt = changed({
   [TASK.csv]: () => ({ remarks: [
-    remark(1, 190, 'Which weeks does it export? We need **ISO weeks** for the books, see `internal/report`.', 'Bo'), remark(2, 150, 'ISO weeks, from Monday.'), remark(3, 12, 'Good. Then please also name the week in the file name.\n\n- `2026-W51.csv`', 'Chen'),
+    remark(1, 190, 'Which weeks does it export? We need **ISO weeks** for the costs, see `internal/report`.', 'Bo'), remark(2, 150, 'ISO weeks, from Monday.'), remark(3, 12, 'Good. Then please also name the week in the file name.\n\n- `2026-W51.csv`', 'Chen'),
   ] }),
 });
 const asked = async (page) => {
@@ -629,7 +629,7 @@ async function fileOfDiff(page, path) {
 async function comment(page) {
   const file = await fileOfDiff(page, 'internal/cli/cli.go');
   await file.getByRole('button', { name: 'Comment on line 28' }).last().click();
-  await page.getByRole('textbox', { name: 'Comment on line 28' }).fill('`tally help` has to name this command too.');
+  await page.getByRole('textbox', { name: 'Comment on line 28' }).fill('`agentlog help` has to name this command too.');
 }
 const showSource = tool('Source');
 /** A narrow window has no tree: a folder is a page there, with what is in it. */
@@ -747,11 +747,11 @@ async function changeNote(page) {
 /** Has the server refuse a text of a task, because a chat about it has written another one. */
 const hasOtherText = (page) => page.route(`**/tasks/${TASK.month}`, (route) => (route.request().method() !== 'PATCH' ? route.fallback() : route.fulfill({
   status: 409, json: { error: { code: 'task_text_changed', message: 'The text was changed.', details: {
-    prompt: 'Add `tally month`. It adds up a month as `tally week` does for a week:\n\n- one line for each week, and the sum\n- an earlier month as `2026-02`', criteria: '',
+    prompt: 'Add `agentlog month`. It adds up a month as `agentlog week` does for a week:\n\n- one line for each week, and the sum\n- an earlier month as `2026-02`', criteria: '',
   } } },
 })));
 async function writeOver(page) {
-  await page.getByRole('textbox', { name: 'Task', exact: true }).fill('Add tally month, and let it write CSV with --csv.');
+  await page.getByRole('textbox', { name: 'Task', exact: true }).fill('Add agentlog month, and let it write CSV with --csv.');
   await button(page, 'Save').click();
   await page.getByText('This task was changed elsewhere').waitFor();
 }
@@ -767,10 +767,10 @@ const CSV = 'internal/report/csv.go';
 const withThreads = givenComments(`**/tasks/${TASK.csv}/comments`, { threads: [
   thread('t1', CSV, 0, 'open', { lines: '\tweek := hours(all, now)', said: [said('d', 'Is this still used?')] }),
   thread('t2', CSV, 18, 'answered', { said: [
-    said('a', 'Does the week begin on **Monday**? The accountant needs that.'),
+    said('a', 'Does the week begin on **Monday**? Finance needs that.'),
     said('b', 'Yes. `WeekStart` has always gone back to Monday, and a test now says so for a Sunday.', { agent: true }),
   ] }),
-  thread('t3', CSV, 22, 'given', { said: [said('c', 'Round to a quarter of an hour, as `tally week` does.')] }),
+  thread('t3', CSV, 22, 'given', { said: [said('c', 'Round to a quarter of an hour, as `agentlog week` does.')] }),
 ] });
 
 /** Comments on a spec and on code. Those of others of a team come over a server that the demo is not connected to. */
@@ -821,7 +821,7 @@ const allFiles = async (page) => {
 const openPage = press(/^The month in hours/);
 const pageOfParts = async (page) => {
   const frame = page.frameLocator('iframe');
-  await frame.getByText('Work on 19 of 22 days.').waitFor();
+  await frame.getByText('Agents worked on 19 of 22 days.').waitFor();
   await frame.getByText('112 hours in all.').waitFor();
   const missing = await frame.locator('body').evaluate(async (body) => {
     await document.fonts.ready;
@@ -844,7 +844,7 @@ const onlyBuiltIn = (page) => page.route(/\/api\/(agents|flows)(\?|$)/, async (r
 /** More tasks wait than the page of the agents lists. */
 const muchToDo = withEvents({ '/tasks/stream': { snapshot: (tasks) => {
   const one = tasks.find((t) => t.id === TASK.csv);
-  return [...tasks, ...['Round the hours to a quarter', 'Print the week on paper', 'Start with the last project'].map((title, i) => ({ ...one, id: `e200000${i}-0000-4000-8000-000000000000`, title }))];
+  return [...tasks, ...['Round the hours to a quarter', 'Print the week on paper', 'Start with the name of the folder'].map((title, i) => ({ ...one, id: `e200000${i}-0000-4000-8000-000000000000`, title }))];
 } } });
 
 export const SCENES = {
@@ -888,7 +888,7 @@ export const SCENES = {
   'new-task-several': { at: '/board', open: steps(keys('n'), describe('Show the hours of each day.\n\nWrite a test for the export.\n\nSay in the README how to go back to an earlier copy.')) },
   'edit-task': { at: '/board', open: ofTask('Report of the month', 'Edit') },
   'new-task-team': { at: '/board', before: inTeam(null), open: steps(keys('n'), chooseAssignee) },
-  'new-task-others': { at: '/board', before: inTeam(null), open: steps(keys('n'), chooseAssignee, (page) => page.getByRole('option', { name: /^Bo/ }).click(), (page) => page.getByRole('textbox', { name: 'Description' }).fill('The totals differ from the report by a cent. Round each line first.')) },
+  'new-task-others': { at: '/board', before: inTeam(null), open: steps(keys('n'), chooseAssignee, (page) => page.getByRole('option', { name: /^Bo/ }).click(), (page) => page.getByRole('textbox', { name: 'Description' }).fill('The totals differ from the report by a quarter of an hour. Round each line first.')) },
   'new-task-workflow': { at: '/board', open: steps(keys('n'), press('Insert'), item('Workflow')) },
   'new-task-files': { at: '/board', open: steps(keys('n'), describe('The export leaves out the last day. See the picture.'), attach) },
   'new-task-issues': { at: '/board', before: onGitHub, open: steps(keys('n'), press('Insert'), item('Issue…'), (page) => page.getByRole('option').first().waitFor()) },
@@ -1019,7 +1019,7 @@ export const SCENES = {
   'chat-begun': { at: '/schedule', open: newChat, wide: true },
   'chat-begun-in-project': { at: `/projects/${WEB}`, before: inProjects(), open: newChat, wide: true },
   'chats-many': { at: chat(CHAT.polling), before: steps(manyChats, fromChat), wide: true },
-  'chats-menu': { at: '/schedule', before: steps(inProjects(), manyChats), open: rowMenu('Export for invoices'), wide: true },
+  'chats-menu': { at: '/schedule', before: steps(inProjects(), manyChats), open: rowMenu('Export for finance'), wide: true },
   'chats-rename': { at: '/schedule', before: manyChats, open: steps(rowMenu('Names of the commands'), item('Rename')), wide: true },
   'chats-folded': { at: '/schedule', before: steps(inProjects(), manyChats), open: foldAtEnd, wide: true },
   'chat-steps': { at: chat(CHAT.polling), open: (page) => page.locator('summary').first().click() },
@@ -1100,11 +1100,11 @@ export const SCENES = {
   'agent-new': { at: '/settings?tab=agents&new=agent' },
   'agent-no-files': { at: '/settings?tab=agents&new=agent&template=bugs', open: press('None') },
   'schedule-day': { at: '/schedule' },
-  schedule: { at: '/schedule', open: press(/Talk to an accountant/) },
+  schedule: { at: '/schedule', open: press(/Talk to finance/) },
   'schedule-start-task': { at: '/schedule', open: steps(press(/Plan the week/), startTask) },
   'schedule-task': { at: '/schedule', open: press(/Look at the release/) },
   'schedule-week': { at: '/schedule?view=week' },
-  'schedule-week-open': { at: '/schedule?view=week', open: steps(toTomorrow, press(/Talk to an accountant/)) },
+  'schedule-week-open': { at: '/schedule?view=week', open: steps(toTomorrow, press(/Talk to finance/)) },
   'schedule-found': {
     at: '/board', settle: 900,
     open: steps(search, (page) => page.keyboard.type('library'), (page) => page.getByRole('row', { name: /Go meetup/ }).waitFor(), keys('Enter')),
@@ -1235,7 +1235,7 @@ export const SCENES = {
   'workspaces-of-two': { at: '/board', before: inTwo, open: press(/^Workspace:/), wide: true },
   'workspace-for-whom': {
     at: '/board', before: inTwo, wide: true, refused: 409,
-    open: steps(press(/^Workspace:/), (page) => page.getByRole('combobox', { name: 'Search or enter a folder path' }).fill('~/projects/tally'), keys('Enter')),
+    open: steps(press(/^Workspace:/), (page) => page.getByRole('combobox', { name: 'Search or enter a folder path' }).fill('~/projects/agentlog'), keys('Enter')),
   },
   'board-review-runs': { at: '/board', before: underReview, open: (page) => page.getByText('Reviewing').first().waitFor() },
   'workspace-settings': { at: '/settings?tab=workspace' },
@@ -1270,13 +1270,13 @@ export const SCENES = {
   'board-hooks-to-allow': { at: '/board', before: bringsHooks(), open: (page) => page.getByText('Hooks to allow').first().waitFor() },
   'workspaces-path': {
     at: '/board', before: answers('**/api/workspaces', { folder_window: false }), wide: true,
-    open: steps(press(/^Workspace:/), (page) => page.getByRole('combobox', { name: 'Search or enter a folder path' }).fill('~/projects/tally')),
+    open: steps(press(/^Workspace:/), (page) => page.getByRole('combobox', { name: 'Search or enter a folder path' }).fill('~/projects/agentlog')),
   },
   'first-start': {
-    at: '/board', before: answers('**/api/workspaces', { workspaces: [], started_in: { folder: '/Users/mara/projects/tally', branch: 'main', code: true } }),
+    at: '/board', before: answers('**/api/workspaces', { workspaces: [], started_in: { folder: '/Users/mara/projects/agentlog', branch: 'main', code: true } }),
   },
   'first-start-other': {
-    at: '/board', before: answers('**/api/workspaces', { workspaces: [], started_in: { folder: '/Users/mara/projects/tally', branch: 'main', code: true } }),
+    at: '/board', before: answers('**/api/workspaces', { workspaces: [], started_in: { folder: '/Users/mara/projects/agentlog', branch: 'main', code: true } }),
     open: press('Other folder'),
   },
   'first-start-nothing': {

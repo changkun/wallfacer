@@ -1,6 +1,6 @@
 # Specs
 
-What tally does and what comes next. Each spec says how to tell that it is done.
+agentlog keeps how long agents worked, and on which project. Here is what it does and what comes next. Each spec says how to tell that it is done.
 
 ## Now
 

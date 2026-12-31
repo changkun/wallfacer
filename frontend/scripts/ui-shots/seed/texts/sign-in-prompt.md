@@ -1,4 +1,4 @@
-Add `tally login`, so that a person can sign in on a computer without a browser. It follows RFC 8628.
+Add `agentlog login`, so that a person can sign in with a Latere account on a computer without a browser. It follows RFC 8628.
 
 ## What it does
 

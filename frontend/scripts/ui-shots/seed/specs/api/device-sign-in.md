@@ -14,13 +14,13 @@ dispatched_task_id: {{task signIn}}
 
 # Sign in with a device code
 
-Entries that are shared between computers belong to a person, so tally has to know who that is. It often runs on a computer that has no browser, such as a server reached over SSH. The sign-in follows RFC 8628: tally shows a short code, and the person types it on any other device.
+Entries that are shared between computers belong to a person, who signs in with a Latere account. agentlog often runs on a computer that has no browser, such as a server reached over SSH. The sign-in follows RFC 8628: agentlog shows a short code, and the person types it on any other device.
 
 ## How it goes
 
 ```mermaid
 sequenceDiagram
-  participant T as tally login
+  participant T as agentlog login
   participant S as Identity server
   participant P as Person
   T->>S: ask for a code
@@ -35,12 +35,12 @@ sequenceDiagram
 
 ## Answers of the server
 
-| Answer | What tally does |
+| Answer | What agentlog does |
 | --- | --- |
 | `authorization_pending` | Asks again after the interval |
 | `slow_down` | Waits five seconds longer each time |
 | `expired_token` | Ends and says that the code has expired |
-| a token | Saves it to `~/.tally/token.json` |
+| a token | Saves it to `~/.agentlog/token.json` |
 
 ## What is out of scope
 

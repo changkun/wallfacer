@@ -1,7 +1,7 @@
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 
-// The drawings: how the parts of tally talk to each other, in the form in
+// The drawings: how the parts of agentlog talk to each other, in the form in
 // which Excalidraw saves a drawing, and an empty one. Every field is there, so that opening the
 // drawing changes nothing and nothing is saved again.
 const INK = '#1e1e1e';
@@ -23,8 +23,8 @@ const box = (i, x, y, width, height, backgroundColor, type = 'rectangle') => sha
 
 const [BLUE, GREEN, YELLOW, RED] = ['#a5d8ff', '#b2f2bb', '#ffec99', '#ffc9c9'];
 const BOXES = [
-  [280, 230, 'tally', 'start, stop, week', BLUE], [280, 430, 'Page', 'the hours of a week', BLUE], [600, 430, 'tally serve', 'localhost:7171', GREEN],
-  [600, 230, 'entries.json', 'and ten copies', YELLOW], [920, 230, 'Identity server', 'signs a person in', RED],
+  [280, 230, 'agentlog', 'start, stop, week', BLUE], [280, 430, 'Page', 'the hours of a week', BLUE], [600, 430, 'agentlog serve', 'localhost:7171', GREEN],
+  [600, 230, 'entries.json', 'and ten copies', YELLOW], [920, 230, 'Latere account', 'signs a person in', RED],
 ];
 
 function parts() {
@@ -35,7 +35,7 @@ function parts() {
   }
   elements.push(
     arrow(i++, 484, 280, 110, 0), arrow(i++, 484, 480, 110, 0), arrow(i++, 700, 426, 0, -90),
-    arrow(i++, 380, 226, 640, -4, { points: [[0, 0], [320, -44], [640, -4]], height: 44, strokeStyle: 'dashed' }), words(i++, 660, 148, 150, 'tally login', 16),
+    arrow(i++, 380, 226, 640, -4, { points: [[0, 0], [320, -44], [640, -4]], height: 44, strokeStyle: 'dashed' }), words(i++, 660, 148, 150, 'agentlog login', 16),
     words(i++, 920, 410, 250, 'Later: the same entries\non two computers', 20, { strokeColor: '#e03131' }), arrow(i++, 914, 430, -110, -90, { strokeColor: '#e03131', strokeStyle: 'dashed' }),
     words(i++, 280, 570, 420, 'The file stays the only place\nwhere entries are kept.', 20),
   );
