@@ -233,6 +233,6 @@ func (b *Board) PostReview(w http.ResponseWriter, r *http.Request) {
 		// The review is posted. What is left goes after some weeks.
 		logger.Handler.WarnContext(r.Context(), "what agents found in a pull request stays", "pull", req.Number, "error", err)
 	}
-	b.shipped.Forget(place)
+	b.hostChanged(place)
 	reply.JSON(w, http.StatusCreated, savedResponse{Status: "ok"})
 }

@@ -38,36 +38,40 @@ var (
 // where it can, and then the new task is accepted at once. Where later work has
 // changed the same files an agent does it, and the person sees the result first.
 func (b *Board) TakeBackTask(w http.ResponseWriter, r *http.Request, id uuid.UUID) {
-	// A second press waits here and finds the task that the first one made.
+	task, refused := b.takeBack(r.Context(), id)
+	if refused != nil {
+		refused.answer(w, r)
+		return
+	}
+	reply.JSON(w, http.StatusCreated, task)
+}
+
+// takeBack makes the task that takes the work of another one back, because a person wants it.
+func (b *Board) takeBack(ctx context.Context, id uuid.UUID) (*store.Task, *refusal) {
+	// Whoever asks a second time waits here and finds the task that was made first.
 	b.telling.Lock()
 	defer b.telling.Unlock()
-	tasks := b.store.ListTasks(r.Context(), true)
+	tasks := b.store.ListTasks(ctx, true)
 	i := slices.IndexFunc(tasks, func(t store.Task) bool { return t.ID == id })
 	switch {
 	case i < 0:
-		fail(w, r, failTaskNotFound, nil)
-		return
+		return nil, &refusal{failure: failTaskNotFound}
 	case !tasks[i].HasLanded():
-		fail(w, r, failTaskNotLanded, nil)
-		return
+		return nil, &refusal{failure: failTaskNotLanded}
 	case !tasks[i].Status.IsFinished():
-		fail(w, r, failTaskAtWorkAgain, nil)
-		return
+		return nil, &refusal{failure: failTaskAtWorkAgain}
 	case slices.ContainsFunc(tasks, func(t store.Task) bool { return takesBack(t, id) }):
-		fail(w, r, failTaskTakenBack, nil)
-		return
+		return nil, &refusal{failure: failTaskTakenBack}
 	}
 	// What has begun is finished, also when the browser has gone.
-	ctx := context.WithoutCancel(r.Context())
-	opts := store.TaskCreateOptions{ID: uuid.New(), TakesBack: &id, Title: "Revert: " + tasks[i].Label(), Project: b.projectAfter(tasks[i].Project), CreatedBy: personIn(r.Context())}
+	ctx = context.WithoutCancel(ctx)
+	opts := store.TaskCreateOptions{ID: uuid.New(), TakesBack: &id, Title: "Revert: " + tasks[i].Label(), Project: b.projectAfter(tasks[i].Project), CreatedBy: personIn(ctx)}
 	back, err := b.runner.TakeBack(ctx, opts.ID, &tasks[i])
 	switch {
 	case err != nil:
-		fail(w, r, failTakeBack, err)
-		return
+		return nil, &refusal{failure: failTakeBack, cause: err}
 	case len(back.Worktrees) == 0:
-		fail(w, r, failNothingToTakeBack, nil)
-		return
+		return nil, &refusal{failure: failNothingToTakeBack}
 	}
 	opts.Work, opts.Prompt = back.Work, takeBackPrompt(&tasks[i], back)
 	opts.Told = b.failuresOf(ctx, id, slices.Sorted(maps.Keys(back.Worktrees)), tasks)
@@ -77,10 +81,9 @@ func (b *Board) TakeBackTask(w http.ResponseWriter, r *http.Request, id uuid.UUI
 	}
 	task, err := b.createWithWork(ctx, then, opts)
 	if err != nil {
-		fail(w, r, failTaskNotSaved, err)
-		return
+		return nil, &refusal{failure: failTaskNotSaved, cause: err}
 	}
-	reply.JSON(w, http.StatusCreated, task)
+	return task, nil
 }
 
 // takesBack reports whether a task is about to undo the work of the task with this ID.

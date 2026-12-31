@@ -37,36 +37,43 @@ func (b *Board) ContinuePull(w http.ResponseWriter, r *http.Request) {
 	if !ok {
 		return
 	}
-	// A second press waits here and finds the task that the first one made.
+	told, made, refused := b.goOnWithPull(r.Context(), place, req)
+	switch {
+	case refused != nil:
+		refused.answer(w, r)
+	case made:
+		reply.JSON(w, http.StatusCreated, told)
+	default:
+		reply.JSON(w, http.StatusOK, told)
+	}
+}
+
+// goOnWithPull has an agent go on with an open pull request, in a task for it. It reports whether
+// there is a new one, which there is not when a task works on the pull request already.
+func (b *Board) goOnWithPull(ctx context.Context, place shipping.Place, name *pullName) (told toldTask, made bool, refused *refusal) {
+	// Whoever asks a second time waits here and finds the task that was made first.
 	b.telling.Lock()
 	defer b.telling.Unlock()
 
-	tasks := b.store.ListTasks(r.Context(), false)
-	ours := pullsIn(tasks, req.Folder)
-	pull, ok := b.openPull(w, r, place, req.Number, ours)
-	if !ok {
-		return
+	tasks := b.store.ListTasks(ctx, false)
+	ours := pullsIn(tasks, name.Folder)
+	pull, refused := b.findPull(ctx, place, name.Number, ours)
+	if refused != nil {
+		return toldTask{}, false, refused
 	}
-	if task, taken := taskOf(tasks, req.Folder, pull); taken {
-		reply.JSON(w, http.StatusOK, toldTask{Task: shipping.TaskName{ID: task.ID, Title: task.Label()}, Works: task.Status == store.TaskStatusInProgress})
-		return
+	if task, taken := taskOf(tasks, name.Folder, pull); taken {
+		return toldTask{Task: shipping.TaskName{ID: task.ID, Title: task.Label()}, Works: task.Status == store.TaskStatusInProgress}, false, nil
 	}
 	if pull.Fork {
-		fail(w, r, failPullOfFork, nil)
-		return
+		return toldTask{}, false, &refusal{failure: failPullOfFork}
 	}
 	// The host names the reviews only of those that it is asked for.
-	if pull, ok = b.openPull(w, r, place, req.Number, append(ours, pull.ID)); !ok {
-		return
+	if pull, refused = b.findPull(ctx, place, name.Number, append(ours, pull.ID)); refused != nil {
+		return toldTask{}, false, refused
 	}
-	opts := store.TaskCreateOptions{CreatedBy: personIn(r.Context())}
 	// What has begun is finished, also when the browser has gone.
-	told, refused := b.goOnWith(context.WithoutCancel(r.Context()), place, req.Folder, pull, opts)
-	if refused != nil {
-		refused.answer(w, r)
-		return
-	}
-	reply.JSON(w, http.StatusCreated, told)
+	told, refused = b.goOnWith(context.WithoutCancel(ctx), place, name.Folder, pull, store.TaskCreateOptions{CreatedBy: personIn(ctx)})
+	return told, refused == nil, refused
 }
 
 // goOnWith makes a task for a pull request that has none, and starts it.

@@ -4,6 +4,7 @@
 package handler
 
 import (
+	"context"
 	"errors"
 	"net/http"
 	"slices"
@@ -138,7 +139,7 @@ func (b *Board) RunCheckAgain(w http.ResponseWriter, r *http.Request) {
 		failSaid(w, r, failRunAgain, err)
 		return
 	}
-	b.shipped.Forget(place)
+	b.hostChanged(place)
 	reply.JSON(w, http.StatusAccepted, savedResponse{Status: "ok"})
 }
 
@@ -183,7 +184,7 @@ func (b *Board) MergePull(w http.ResponseWriter, r *http.Request) {
 	if !ok {
 		return
 	}
-	pull, ok := b.openPull(w, r, place, req.Number, nil)
+	pull, ok := b.openPull(w, r, place, req.Number)
 	if !ok {
 		return
 	}
@@ -199,26 +200,35 @@ func (b *Board) MergePull(w http.ResponseWriter, r *http.Request) {
 		failSaid(w, r, failMerge, err)
 		return
 	}
-	b.shipped.Forget(place)
+	b.hostChanged(place)
 	reply.JSON(w, http.StatusOK, savedResponse{Status: "ok"})
 }
 
-// openPull returns an open pull request, with its reviews when its ID is in asked.
-// It answers the request when it returns false.
-func (b *Board) openPull(w http.ResponseWriter, r *http.Request, place shipping.Place, number int, asked []string) (github.Pull, bool) {
-	known := b.shipped.Get(r.Context(), place, "", asked, shippingAge)
+// openPull returns an open pull request. It answers the request when it returns false.
+func (b *Board) openPull(w http.ResponseWriter, r *http.Request, place shipping.Place, number int) (github.Pull, bool) {
+	pull, refused := b.findPull(r.Context(), place, number, nil)
+	if refused != nil {
+		refused.answer(w, r)
+	}
+	return pull, refused == nil
+}
+
+// findPull returns an open pull request, with its reviews when its ID is in asked.
+func (b *Board) findPull(ctx context.Context, place shipping.Place, number int, asked []string) (github.Pull, *refusal) {
+	known := b.shipped.Get(ctx, place, "", asked, shippingAge)
 	pulls := known.State.Pulls
 	i := slices.IndexFunc(pulls, func(p github.Pull) bool { return p.Number == number && p.State == github.PullOpen })
 	switch {
 	case i >= 0:
-		return pulls[i], true
+		return pulls[i], nil
 	case known.Err != nil:
-		failGitHub(w, r, known.Err)
-	default:
-		fail(w, r, failPullGone, nil)
+		return github.Pull{}, &refusal{failure: githubFailure(known.Err), cause: known.Err}
 	}
-	return github.Pull{}, false
+	return github.Pull{}, &refusal{failure: failPullGone}
 }
+
+// hostChanged has the host asked again about a branch, because something was done there.
+func (h *Handler) hostChanged(place shipping.Place) { h.shipped.Forget(place) }
 
 // reviewList has what was written about a pull request, each list oldest first.
 //
@@ -239,7 +249,7 @@ func (b *Board) ShippingReviews(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	number, _ := strconv.Atoi(q.Get("number")) // 0 is no pull request
-	pull, ok := b.openPull(w, r, place, number, nil)
+	pull, ok := b.openPull(w, r, place, number)
 	if !ok {
 		return
 	}
@@ -281,7 +291,7 @@ func (b *Board) AnswerReview(w http.ResponseWriter, r *http.Request) {
 	if !ok {
 		return
 	}
-	pull, ok := b.openPull(w, r, place, req.Number, nil)
+	pull, ok := b.openPull(w, r, place, req.Number)
 	if !ok {
 		return
 	}

@@ -55,25 +55,7 @@ func (b *Board) RepairBranch(w http.ResponseWriter, r *http.Request) {
 	if !ok {
 		return
 	}
-	// A second press waits here and finds the task that the first one made.
-	b.telling.Lock()
-	defer b.telling.Unlock()
-
-	tasks := b.store.ListTasks(r.Context(), true)
-	broken, fails := b.brokenBranch(r.Context(), place, req.Folder, tasks)
-	switch {
-	case !fails && broken.source.Known.Err != nil:
-		failGitHub(w, r, broken.source.Known.Err)
-		return
-	case !fails:
-		fail(w, r, failBranchPasses, nil)
-		return
-	case broken.note.Repair != nil:
-		reply.JSON(w, http.StatusOK, toldTask{Task: *broken.note.Repair, Works: true})
-		return
-	}
-	owner := store.TaskCreateOptions{CreatedBy: personIn(r.Context())}
-	told, made, refused := b.repair(r.Context(), broken, store.FromPerson, owner)
+	told, made, refused := b.mend(r.Context(), place, req.Folder)
 	switch {
 	case refused != nil:
 		refused.answer(w, r)
@@ -82,6 +64,25 @@ func (b *Board) RepairBranch(w http.ResponseWriter, r *http.Request) {
 	default:
 		reply.JSON(w, http.StatusOK, told)
 	}
+}
+
+// mend has an agent repair the branch of the repository in folder because a person wants it, if
+// its checks fail and nobody is at it. It reports whether there is a new task for it.
+func (b *Board) mend(ctx context.Context, place shipping.Place, folder string) (told toldTask, made bool, refused *refusal) {
+	// Whoever asks a second time waits here and finds the task that was made first.
+	b.telling.Lock()
+	defer b.telling.Unlock()
+
+	broken, fails := b.brokenBranch(ctx, place, folder, b.store.ListTasks(ctx, true))
+	switch known := broken.source.Known.Err; {
+	case !fails && known != nil:
+		return toldTask{}, false, &refusal{failure: githubFailure(known), cause: known}
+	case !fails:
+		return toldTask{}, false, &refusal{failure: failBranchPasses}
+	case broken.note.Repair != nil:
+		return toldTask{Task: *broken.note.Repair, Works: true}, false, nil
+	}
+	return b.repair(ctx, broken, store.FromPerson, store.TaskCreateOptions{CreatedBy: personIn(ctx)})
 }
 
 // A brokenBranch is a branch whose checks fail.
@@ -169,25 +170,30 @@ func (b *Board) TellOfPull(w http.ResponseWriter, r *http.Request) {
 	if !ok {
 		return
 	}
-	b.telling.Lock()
-	defer b.telling.Unlock()
-
-	tasks := b.store.ListTasks(r.Context(), false)
-	pull, ok := b.openPull(w, r, place, req.Number, pullsIn(tasks, req.Folder))
-	if !ok {
-		return
-	}
-	task, ok := taskOf(tasks, req.Folder, pull)
-	if !ok {
-		fail(w, r, failPullOfNoTask, nil)
-		return
-	}
-	told, refused := b.tellOf(r.Context(), place, pull, task, store.FromPerson)
+	told, refused := b.tellAgent(r.Context(), place, req)
 	if refused != nil {
 		refused.answer(w, r)
 		return
 	}
 	reply.JSON(w, http.StatusOK, told)
+}
+
+// tellAgent tells the agent of the task that works on a pull request what that needs, because a
+// person wants it.
+func (b *Board) tellAgent(ctx context.Context, place shipping.Place, name *pullName) (toldTask, *refusal) {
+	b.telling.Lock()
+	defer b.telling.Unlock()
+
+	tasks := b.store.ListTasks(ctx, false)
+	pull, refused := b.findPull(ctx, place, name.Number, pullsIn(tasks, name.Folder))
+	if refused != nil {
+		return toldTask{}, refused
+	}
+	task, ok := taskOf(tasks, name.Folder, pull)
+	if !ok {
+		return toldTask{}, &refusal{failure: failPullOfNoTask}
+	}
+	return b.tellOf(ctx, place, pull, task, store.FromPerson)
 }
 
 // taskOf returns the task whose work in folder a pull request brings to its branch.

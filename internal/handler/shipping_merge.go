@@ -63,7 +63,7 @@ func (b *Board) mergePull(ctx context.Context, place shipping.Place, s shipping.
 	}
 	err := b.github.Merge(ctx, pull.ID, pull.Head, way)
 	if err == nil {
-		b.shipped.Forget(place)
+		b.hostChanged(place)
 		err = b.store.AskedToMerge(ctx, id, s.Folder, pull.ID, pull.Head)
 	}
 	if err != nil {
