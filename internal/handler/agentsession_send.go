@@ -305,17 +305,24 @@ func (b *Board) startTurn(ctx context.Context, chats *agentsession.Manager, turn
 		takeNewSpecs: b.newSpecsTo(project),
 		tasks:        b.tellOfTasks(ctx, message.Thread),
 		board:        b.deskOf(message.Thread, conversation),
+		stands:       b.heardNow(ctx, message.Thread),
 	}
-	if refused := b.prepareTurn(ctx, &t); refused != nil {
+	prepare := b.prepareTurn
+	if t.isNews() {
+		prepare = b.prepareNews
+	}
+	if refused := prepare(ctx, &t); refused != nil {
 		return refused
 	}
 
 	accepted = true
 	// The turn outlives the request, whose context ends with the response.
 	turnCtx := context.WithoutCancel(ctx)
-	// An agent writes the title too, and nobody waits for it: the next message can be sent as
-	// soon as this one is answered.
-	b.goBackground("chat-title", func() { b.titleChat(turnCtx, t) })
+	if !t.isNews() {
+		// An agent writes the title too, and nobody waits for it: the next message can be sent as
+		// soon as this one is answered.
+		b.goBackground("chat-title", func() { b.titleChat(turnCtx, t) })
+	}
 	b.goBackground("agent-turn", func() {
 		b.answerMessage(turnCtx, t)
 		b.sending.Lock()
@@ -404,7 +411,7 @@ func (b *Board) prepareTurn(ctx context.Context, t *agentTurn) *refusal {
 		// nothing when the server ends before the reply is there.
 		slog.Warn("chat: the message that the agent has is not listed as being answered", "thread", t.threadID, "err", err)
 	}
-	t.threads.Touch(t.threadID)
+	t.threads.Written(t.threadID)
 	if notice != nil {
 		t.append(*notice)
 	}

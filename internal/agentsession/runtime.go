@@ -96,7 +96,7 @@ func (p *Runtime) Stop() {
 	defer p.mu.Unlock()
 
 	if p.turn != nil {
-		p.turn.stopped = true
+		p.turn.stopped, p.turn.withdrawn = true, p.turn.isNews
 		if p.turn.handle != nil {
 			_ = p.turn.handle.Kill() // it fails when the process has already exited
 		}
@@ -167,13 +167,8 @@ func (p *Runtime) Interrupt(threadID string) bool {
 	}
 	p.turn = nil
 	t.stopped = true
-	h, log := t.handle, t.log
 	p.mu.Unlock()
-
-	if h != nil {
-		_ = h.Kill() // it fails when the process has already exited
-	}
-	log.Close()
+	t.cut()
 	return true
 }
 

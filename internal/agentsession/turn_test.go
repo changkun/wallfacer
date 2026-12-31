@@ -286,3 +286,51 @@ func TestStopKillsTheAgent(t *testing.T) {
 		t.Error("the runtime is running after Stop")
 	}
 }
+
+// TestBeginTakesTheTurnOfNews has a turn that nobody has asked for end for one of a person, and wait
+// for one. What a person stops is not withdrawn: it does not come again.
+func TestBeginTakesTheTurnOfNews(t *testing.T) {
+	agent := newProcess()
+	p := newStarted(t, &backend{processes: []*process{agent}})
+	news, free := p.BeginNews("t1")
+	if !free {
+		t.Fatal("the runtime is busy")
+	}
+	output := p.LogReader("t1")
+	ended := make(chan error, 1)
+	go func() {
+		_, err := news.Run(t.Context(), "", harness.Request{Prompt: "p"})
+		ended <- err
+	}()
+	if _, err := io.WriteString(agent.stdout, says("one")+"\n"); err != nil {
+		t.Fatal(err)
+	}
+	if _, more := readLog(t, output); !more {
+		t.Fatal("the turn has no output")
+	}
+	if _, free := p.BeginNews("t2"); free {
+		t.Error("other news takes the turn")
+	}
+	asked := begin(t, p, "t2")
+	if err := <-ended; err != nil {
+		t.Error(err)
+	}
+	if _, more := readLog(t, output); more || !news.Stopped() || !news.Withdrawn() || p.BusyThreadID() != "t2" {
+		t.Errorf("the turn goes on beside the one of the person: stopped %v, withdrawn %v, busy with %q", news.Stopped(), news.Withdrawn(), p.BusyThreadID())
+	}
+	news.End()
+	if _, free := p.BeginNews("t1"); free || asked.Withdrawn() {
+		t.Error("news takes the turn of a person")
+	}
+	asked.End()
+
+	news, _ = p.BeginNews("t1")
+	if !p.Interrupt("t1") || !news.Stopped() || news.Withdrawn() {
+		t.Error("what the person has stopped comes again")
+	}
+	news, _ = p.BeginNews("t1")
+	p.Stop()
+	if !news.Withdrawn() {
+		t.Error("what ended with the server does not come again")
+	}
+}

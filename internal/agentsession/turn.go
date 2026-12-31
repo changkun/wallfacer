@@ -32,18 +32,60 @@ type Turn struct {
 	handle executor.Handle // process of the current run, nil before it started
 	// stopped is set by whoever ended the turn before the agent did.
 	stopped bool
+	// isNews is set on a turn that nobody has asked for, and withdrawn when it has ended before
+	// the agent did although no person stopped it.
+	isNews, withdrawn bool
 }
 
-// Begin claims the runtime for a turn in the given thread. It reports false,
-// and changes nothing, while another turn has it.
+// Begin claims the runtime for a turn in the given thread. One that nobody has asked for gives
+// way to it. It reports false, and changes nothing, while another turn has the runtime.
 func (p *Runtime) Begin(threadID string) (*Turn, bool) {
+	p.mu.Lock()
+	before := p.turn
+	if before != nil && !before.isNews {
+		p.mu.Unlock()
+		return nil, false
+	}
+	if before != nil {
+		before.stopped, before.withdrawn = true, true
+	}
+	t := &Turn{runtime: p, threadID: threadID, log: livelog.New()}
+	p.turn = t
+	p.mu.Unlock()
+	if before != nil {
+		before.cut()
+	}
+	return t, true
+}
+
+// BeginNews is Begin for a turn that nobody has asked for.
+func (p *Runtime) BeginNews(threadID string) (*Turn, bool) {
 	p.mu.Lock()
 	defer p.mu.Unlock()
 	if p.turn != nil {
 		return nil, false
 	}
-	p.turn = &Turn{runtime: p, threadID: threadID, log: livelog.New()}
+	p.turn = &Turn{runtime: p, threadID: threadID, log: livelog.New(), isNews: true}
 	return p.turn, true
+}
+
+// cut ends the agent and the live output of a turn that has the runtime no more.
+func (t *Turn) cut() {
+	t.runtime.mu.Lock()
+	h, log := t.handle, t.log
+	t.runtime.mu.Unlock()
+	if h != nil {
+		_ = h.Kill() // it fails when the process has already exited
+	}
+	log.Close()
+}
+
+// Withdrawn reports whether a turn that nobody has asked for ended before the agent did, for a
+// message of a person or because the server stops. Nothing of it is kept, and it comes again.
+func (t *Turn) Withdrawn() bool {
+	t.runtime.mu.Lock()
+	defer t.runtime.mu.Unlock()
+	return t.withdrawn
 }
 
 // End frees the runtime and ends the live output. The runtime is free before

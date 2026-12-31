@@ -128,7 +128,7 @@ func TestComments_TheChatOfASpec(t *testing.T) {
 	if got := *threads[0].Receiver; got.ID != newer {
 		t.Errorf("the comment goes to %+v", got)
 	}
-	chats.Touch(older)
+	chats.Written(older)
 	if got := *c.now(threads[0].ID).Receiver; got.ID != older {
 		t.Errorf("after the older one was used, the comment goes to %+v", got)
 	}

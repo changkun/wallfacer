@@ -69,8 +69,9 @@ type agentTurn struct {
 	tasks   string // and of the tasks that it has proposed
 	steps   string // the commands that Wallfacer has carried out since its last answer
 
-	finishes *finishedSpec // set by the command that finishes a spec
-	board    chatDesk      // what the agent changes there
+	finishes *finishedSpec     // set by the command that finishes a spec
+	board    chatDesk          // what the agent changes there
+	stands   map[string]string // how its tasks stood when the turn began
 }
 
 // answerMessage does what a message asks for: Wallfacer itself, when it is a command that needs no
@@ -114,6 +115,10 @@ func (h *Handler) askAgent(ctx context.Context, t agentTurn) {
 		t.saveSession("", nil)
 		reply = t.begin(ctx, t.conversation.BuildHistoryContext())
 	}
+	if t.Withdrawn() {
+		return // the news is told again
+	}
+	t.hear()
 	if t.Stopped() && !reply.Ended {
 		t.storeStoppedReply(ctx, reply)
 		return
@@ -174,6 +179,7 @@ func (t agentTurn) answered() {
 // again.
 func (t agentTurn) storeFailure(ctx context.Context, reply *agentsession.Reply) {
 	round := t.keepUnfinished(ctx, reply.Answer)
+	defer t.threads.Replied(t.threadID)
 	t.append(agentsession.Message{
 		Role:        "assistant",
 		Content:     reply.Answer,
@@ -225,9 +231,9 @@ func (t agentTurn) goOn(ctx context.Context, session agentsession.ResumeInfo) *a
 // reported one or not.
 func (t agentTurn) ask(ctx context.Context, prompt string, session agentsession.ResumeInfo) *agentsession.Reply {
 	asked := harness.Request{Prompt: prompt, Model: t.on.Model, SessionID: session.SessionID, Permission: harness.PermissionFull}
-	if t.pinnedTask != "" {
-		// The chat is about the prompt of the task, so the agent has no file to edit
-		// and no page to write.
+	if t.pinnedTask != "" || t.isNews() {
+		// The chat is about the prompt of the task, or nobody has asked for anything, so the agent
+		// has no file to edit and no page to write.
 		asked.Permission = harness.PermissionReadOnly
 	} else {
 		asked.Writable = t.writable()
@@ -327,14 +333,15 @@ func (h *Handler) storeAgentReply(ctx context.Context, t agentTurn, reply *agent
 	t.answerComments(text)
 	var round specRound
 	var promptErr error
-	if t.pinnedTask != "" {
+	switch {
+	case t.pinnedTask != "":
 		var prompt string
 		if text, prompt = agentsession.SplitTaskPrompt(text); prompt != "" {
 			if round.number, promptErr = t.changePrompt(ctx, prompt); promptErr == nil {
 				t.knows(aboutTask(ctx, h.runner.Prompts(), t.store, t.pinnedTask))
 			}
 		}
-	} else {
+	case !t.isNews():
 		round = h.applySpecRound(ctx, t, reply.Said, text)
 	}
 	if text == "" {
@@ -363,7 +370,7 @@ func (h *Handler) storeAgentReply(ctx context.Context, t agentTurn, reply *agent
 	if round.finished != "" {
 		t.append(t.note(round.finished))
 	}
-	t.threads.Touch(t.threadID)
+	t.threads.Replied(t.threadID)
 }
 
 // answerComments puts what the agent says about comments into their threads. It has finished

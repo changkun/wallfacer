@@ -53,6 +53,9 @@ type Message struct {
 	// Changes are those that the agent asks for in Content. What became of them is kept apart,
 	// see [ConversationStore.Settled]. One of before they were read has none here.
 	Changes []Change `json:"changes,omitempty"`
+	// News is set on what stands above an answer that nobody has asked for: the tasks that it is
+	// about.
+	News []TaskNews `json:"news,omitempty"`
 }
 
 // Said is the text with what the person asks for at lines of files.
@@ -71,6 +74,10 @@ type ResumeInfo struct {
 	// Steps are the commands that Wallfacer has carried out since the agent last answered,
 	// one to a line with what came of it. The agent is told with the next message.
 	Steps string `json:"steps,omitempty"`
+	// Heard is nil until the first answer that was written since chats hear of their tasks.
+	Heard *Heard `json:"heard,omitempty"`
+	// Choice is what the person chose to answer their last message.
+	Choice harness.Choice `json:"choice,omitzero"`
 }
 
 // KnownTo returns the session that a harness can go on with, or nothing when it has none:
@@ -239,9 +246,12 @@ func (s *ConversationStore) BuildHistoryContext() string {
 	var b strings.Builder
 	b.WriteString("[Previous conversation context — session was reset]\n\n")
 	for _, m := range msgs {
-		if m.Role == "user" {
+		switch m.Role {
+		case "user":
 			b.WriteString("User: ")
-		} else {
+		case "system":
+			b.WriteString("Wallfacer: ")
+		default:
 			b.WriteString("Assistant: ")
 		}
 		content := s.Files().Tell(sanitize.Truncate(m.Said(), 500), m.Files)

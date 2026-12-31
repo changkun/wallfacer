@@ -30,6 +30,8 @@ type SessionMeta struct {
 	Archived bool      `json:"archived,omitzero"`
 	// Project is the one that the chat belongs to, and empty for the first one of the workspace.
 	Project string `json:"project,omitempty"`
+	// Unread is set while the last answer has not been on a screen.
+	Unread bool `json:"unread,omitzero"`
 	// AutoArchivedByTaskLifecycle is true when the thread was archived
 	// automatically because its pinned task left the backlog/waiting state.
 	// Cleared when the thread is manually unarchived.
@@ -398,13 +400,30 @@ func (m *Manager) SetActiveID(id string) error {
 	return m.writeActive()
 }
 
-// Touch records that something happened in a thread, for a list by recent
-// activity.
-func (m *Manager) Touch(id string) {
+// Written records that a person has written in a thread, who has read what is there.
+func (m *Manager) Written(id string) { m.happened(id, false) }
+
+// Replied records that a thread has an answer that nobody has read.
+func (m *Manager) Replied(id string) { m.happened(id, true) }
+
+func (m *Manager) happened(id string, unread bool) {
 	m.mu.Lock()
 	defer m.mu.Unlock()
-	// Only the order of a list depends on it.
-	_ = m.change(id, func(*SessionMeta) {})
+	// Only the order of a list and what it says of the thread depend on it.
+	_ = m.change(id, func(t *SessionMeta) { t.Unread = unread })
+}
+
+// Read records that a person has read what is in a thread. Nothing has happened in it.
+func (m *Manager) Read(id string) error {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	i := m.indexOf(id)
+	if i < 0 {
+		return ErrThreadNotFound
+	}
+	threads := slices.Clone(m.manifest.Threads)
+	threads[i].Unread = false
+	return m.saveThreads(threads)
 }
 
 // Why an operation on a thread was refused.

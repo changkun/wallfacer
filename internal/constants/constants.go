@@ -41,6 +41,10 @@ const AutoPromoteInterval = 60 * time.Second
 // task has changed.
 const NeedsInterval = time.Minute
 
+// ChatNewsInterval is how often it is looked whether the agent of a chat has to hear what became
+// of its tasks, also when none has changed.
+const ChatNewsInterval = 15 * time.Second
+
 // TeamBoardInterval is how often the server is asked for news of the board of a team, also
 // when it has said nothing.
 const TeamBoardInterval = time.Minute

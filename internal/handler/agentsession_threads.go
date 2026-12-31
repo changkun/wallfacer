@@ -99,7 +99,7 @@ var (
 	failChatMessageGone = newFailure(http.StatusConflict, "chat_message_gone",
 		"This message was already sent or deleted.")
 	failChatChangeMissing = newFailure(http.StatusBadRequest, "chat_change_missing",
-		"The request contains no change. Send a name, or one of the states archived, visible and active.")
+		"The request contains no change. Send a name, or one of the states archived, visible, active and read.")
 )
 
 // chatRefusal tells the person why something was not done to a chat.
@@ -139,6 +139,7 @@ type threadSummary struct {
 	Updated  time.Time `json:"updated"`
 	Archived bool      `json:"archived"`
 	Active   bool      `json:"active,omitzero"` // the one opened last
+	Unread   bool      `json:"unread,omitzero"` // the last answer has not been on a screen
 	Mode     chatMode  `json:"mode"`
 	TaskID   string    `json:"task_id,omitempty"` // with mode "task"
 	Project  string    `json:"project,omitempty"` // that of the task, when it is about one
@@ -183,6 +184,7 @@ func (b *Board) summarizeThread(ctx context.Context, m agentsession.SessionMeta)
 		Updated:  m.Updated.UTC(),
 		Archived: m.Archived,
 		Active:   m.ID == chats.ActiveID(),
+		Unread:   m.Unread,
 		Mode:     mode,
 		TaskID:   taskID,
 		Project:  b.projectOfChat(ctx, m.ID),
@@ -261,8 +263,8 @@ type patchThreadRequest struct {
 }
 
 // PatchAgentSession changes one thing about a chat and returns it: its name, or
-// its state, which is "archived", "visible" or "active". A chat that the agent
-// answers in cannot be archived.
+// its state, which is "archived", "visible", "active", or "read" when its last answer is on a
+// screen. A chat that the agent answers in cannot be archived.
 func (b *Board) PatchAgentSession(w http.ResponseWriter, r *http.Request) {
 	chats, ok := b.requireChats(w, r)
 	if !ok {
@@ -286,6 +288,8 @@ func (b *Board) PatchAgentSession(w http.ResponseWriter, r *http.Request) {
 		err = chats.Unarchive(id)
 	case req.State == "active":
 		err = chats.SetActiveID(id)
+	case req.State == "read":
+		err = chats.Read(id)
 	default:
 		fail(w, r, failChatChangeMissing, nil)
 		return

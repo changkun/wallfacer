@@ -40,7 +40,7 @@ func (b *Board) takeStep(ctx context.Context, t *agentTurn) bool {
 	}
 	t.append(*note)
 	t.keepStep(note.Content)
-	t.threads.Touch(t.threadID)
+	t.threads.Replied(t.threadID)
 	return true
 }
 

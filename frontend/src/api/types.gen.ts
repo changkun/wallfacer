@@ -805,10 +805,28 @@ export interface ChatMessage {
    * see [ConversationStore.Settled]. One of before they were read has none here.
    */
   changes?: ChatChange[];
+  /**
+   * News is set on what stands above an answer that nobody has asked for: the tasks that it is
+   * about.
+   */
+  news?: ChatNews[];
 }
 
 /** chatMode is what a chat is about. */
 export type ChatMode = 'spec' | 'task';
+
+/**
+ * A TaskNews is what became of a task that comes from a chat. The agent of the chat has a turn
+ * about it that nobody has asked for.
+ */
+export interface ChatNews {
+  task: string;
+  title: string;
+  state: ChatNewsState;
+}
+
+/** NewsState is how a task stands that goes no further by itself. */
+export type ChatNewsState = 'failed' | 'landed' | 'waits';
 
 /**
  * ChatOrigin names one proposal of the agent of a chat. It becomes one task, however often
@@ -838,6 +856,8 @@ export interface ChatSession {
   archived: boolean;
   /** the one opened last */
   active?: boolean;
+  /** the last answer has not been on a screen */
+  unread?: boolean;
   mode: ChatMode;
   /** with mode "task" */
   task_id?: string;

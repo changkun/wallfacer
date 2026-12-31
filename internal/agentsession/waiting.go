@@ -41,6 +41,9 @@ type Outgoing struct {
 	// Refused says why it could not be answered when its turn came. It holds
 	// back its chat until the person takes it back.
 	Refused string `json:"refused,omitempty"`
+	// News is set when nobody has written: the agent is to say what became of these tasks. Such
+	// a message never waits.
+	News []TaskNews `json:"news,omitempty"`
 }
 
 // Sender is the signed-in person who sent a message, empty without one.

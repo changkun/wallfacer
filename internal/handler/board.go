@@ -89,6 +89,9 @@ type Board struct {
 	needs   map[string]*need
 	// heardOf has who had answered when needs was made, see [Board.heard].
 	heardOf map[string]bool
+	// newsSince has when the agent of a chat could first have heard how each of its tasks stands.
+	// Only the watcher of startChatNews uses it.
+	newsSince map[string]time.Time
 	// failures has for each folder the failure of its branch that the person knows.
 	// Guarded by telling.
 	failures map[string]string
@@ -220,6 +223,7 @@ func (b *Board) automate() {
 		b.startEventWatcher(ctx)
 		b.startPostman(ctx)
 		b.startNeedsWatcher(ctx)
+		b.startChatNews(ctx)
 		b.startProductionWatcher(ctx)
 		b.startReleaseWatcher(ctx)
 	})
@@ -242,7 +246,7 @@ func (b *Board) busy() bool {
 	follows := b.followsFailures()
 	return slices.ContainsFunc(b.store.ListTasks(b.open, true), func(t store.Task) bool {
 		switch {
-		case follows && hasJustLanded(&t), waitsForIssue(&t):
+		case follows && hasJustLanded(&t), waitsForIssue(&t), isNewsForChat(&t):
 			return true
 		case t.Archived:
 			return false
