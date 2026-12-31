@@ -171,6 +171,17 @@
   left: 43px;
   translate: -100%; /* a number grows to the left */
 }
+/* Three digits would cover the icon, and the name of the entry has them. */
+.app-rail--fold .page-sign.page-sign--many {
+  left: 32px;
+  top: 2px;
+  width: 9px;
+  min-width: 0;
+  height: 9px;
+  padding: 0;
+  border-radius: 50%;
+  font-size: 0;
+}
 .app-rail--fold .page-sign--runs {
   top: 0;
   left: 24px;

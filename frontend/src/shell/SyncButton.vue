@@ -8,7 +8,7 @@ import { t, tn } from '../i18n';
 import { taskLink } from '../lib/links';
 import { isWorking } from '../lib/taskStatus';
 import AppIcon from '../ui/AppIcon.vue';
-import type { Repository, SyncTask } from './branches';
+import { MANY, type Repository, type SyncTask } from './branches';
 
 const props = defineProps<{
   repository: Repository;
@@ -40,7 +40,7 @@ const title = computed(() => {
   </RouterLink>
   <button v-else type="button" class="btn sm branch-step branch-sync" :title="title" :aria-label="title" :disabled="disabled" @click="$emit('sync')">
     <template v-if="folded">
-      <AppIcon :name="syncing ? 'spinner' : 'refresh'" :size="13" />
+      <AppIcon v-if="syncing || behind + ahead < MANY" :name="syncing ? 'spinner' : 'refresh'" :size="13" />
       <span v-if="!syncing" class="branch-commits">{{ behind + ahead }}</span>
     </template>
     <template v-else-if="syncing">

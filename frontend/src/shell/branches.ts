@@ -18,6 +18,9 @@ const EVERY_MS = 120_000;
 /** One in which a branch is checked out. */
 export type Repository = FolderGit & { branch: string };
 
+/** From here on a number of commits takes the room of the mark beside it in the folded sidebar. */
+export const MANY = 100;
+
 /** The task that resolves the conflicts of a branch with its remote. */
 export type SyncTask = Pick<TaskRecord, 'id' | 'status'>;
 

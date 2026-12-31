@@ -9,7 +9,7 @@ defineProps<{ sign: PageSign }>();
 <template>
   <span v-if="sign.runs" class="page-sign page-sign--runs" :title="sign.text" aria-hidden="true"><StateGlyph glyph="run" label="" /></span>
   <span
-    v-else class="page-sign" :class="sign.count ? 'page-sign--count' : ['page-sign--dot', { 'page-sign--waits': sign.waits }]"
+    v-else class="page-sign" :class="sign.count ? ['page-sign--count', { 'page-sign--many': sign.count >= 100 }] : ['page-sign--dot', { 'page-sign--waits': sign.waits }]"
     :title="sign.text" aria-hidden="true"
   >{{ sign.count }}</span>
 </template>

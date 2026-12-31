@@ -13,6 +13,7 @@ import { aTask } from '../../tests/task';
 import { useTaskStore } from '../stores/tasks';
 import type { Repository } from '../shipping/facts';
 import AppLayout from './AppLayout.vue';
+import { useBranchesStore } from './branches';
 import BranchMenu from './BranchMenu.vue';
 import WorkspaceBranches from './WorkspaceBranches.vue';
 import WorkspaceMenu from './WorkspaceMenu.vue';
@@ -189,6 +190,19 @@ describe('the branches', () => {
     expect(textsIn(control(/^Sync topic/))).toBe('3'); // one number, because two do not fit
     await press('Sync topic: pull 2 commits, push 1 commit');
     expect(server.sent('POST /git/sync')).toHaveLength(1);
+  });
+
+  it('has room for a large number of commits in the narrow sidebar', async () => {
+    serve({ 'GET /git/status': [folder] });
+    const { host } = await show(WorkspaceBranches, { pinia, props: { folded: true } });
+    const drawn = async (commits: number) => {
+      serve({ 'GET /git/status': [{ ...folder, ahead_count: 0, behind_count: commits, behind_main_count: commits }] });
+      await useBranchesStore().folders.reload();
+      await settle();
+      return [...host.querySelectorAll('button')].map((b) => [textsIn(b), !!b.querySelector('svg')]);
+    };
+    expect(await drawn(99)).toEqual([['99', true], ['99', true]]);
+    expect(await drawn(303)).toEqual([['303', false], ['303', false]]);
   });
 
   it('shows what goes on, also of a sync that another window has started', async () => {

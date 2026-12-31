@@ -10,7 +10,7 @@ import SyncButton from './SyncButton.vue';
 import { call } from '../stores/call';
 import { branchFact } from '../shipping/facts';
 import { useShippingStore } from '../shipping/state';
-import { useBranchesStore, type Repository } from './branches';
+import { MANY, useBranchesStore, type Repository } from './branches';
 import { t, tn } from '../i18n';
 
 /** Folded, the sidebar has room only for what there is to do. */
@@ -72,7 +72,7 @@ const rebaseTitle = (f: Repository) => (
         v-if="isBehindMain(f)" type="button" class="btn quiet lead branch-step branch-rebase" :title="rebaseTitle(f)" :aria-label="rebaseTitle(f)"
         :disabled="!!under(f)" @click="operation.run(f, 'rebase')"
       >
-        <AppIcon :name="under(f) === 'rebase' ? 'spinner' : 'branch'" :size="12" />
+        <AppIcon v-if="!folded || under(f) === 'rebase' || f.behind_main_count < MANY" :name="under(f) === 'rebase' ? 'spinner' : 'branch'" :size="12" />
         <span v-if="!folded">{{ under(f) === 'rebase' ? t('Rebasing') : t('Rebase') }}</span>
         <span class="branch-commits">{{ f.behind_main_count }}</span>
       </button>
@@ -121,7 +121,8 @@ const rebaseTitle = (f: Repository) => (
   gap: 6px;
   padding: 0 0 4px;
 }
-/* As wide as the marks of the pages below it, with the number beside its own mark. */
+/* As wide as the marks of the pages below it, with the number beside its own mark. One of three
+   digits stands alone. */
 .branches--folded .btn.branch-step {
   gap: 4px;
   margin: 0;
