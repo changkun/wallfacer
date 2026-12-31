@@ -19,12 +19,29 @@ const load = (file) => import(pathToFileURL(join(from, file)).href);
 const [{ markClock, markTimes }, { nameOf, partOf, pictureFile }] = await Promise.all([load('clock.ts'), load('address.ts')]);
 const NOW = new Date();
 
+/** What a page has asked for and has no answer to yet. */
+const unanswered = new WeakMap();
+const QUIET = 500;
+/** Waits until a page has every answer and has asked for nothing more for a while. On a busy computer an answer takes longer than that. */
+async function settled(page) {
+  const asked = unanswered.get(page);
+  for (let quiet = 0, waited = 0; quiet < QUIET; waited += 50) {
+    if (waited > 60_000) throw new Error(`no answer: ${[...asked].map((request) => request.url()).join(', ')}`);
+    await page.waitForTimeout(50);
+    quiet = asked.size ? 0 : quiet + 50;
+  }
+}
+
 const browser = await chromium.launch({ executablePath: process.env.SHELL_BIN });
 async function open(address) {
   const context = await browser.newContext({ viewport: { width: 1440, height: 900 }, reducedMotion: 'reduce' });
   const page = await context.newPage();
   await errorsInProduction(page);
   await wasRead(page);
+  const asked = new Set();
+  unanswered.set(page, asked);
+  page.on('request', (request) => { if (request.url().startsWith(`${base}/api/`)) asked.add(request); });
+  for (const end of ['requestfinished', 'requestfailed']) page.on(end, (request) => { asked.delete(request); });
   page.on('response', (response) => { got.push(take(response)); });
   await page.goto(base + address);
   await page.locator('.app-main').first().waitFor();
@@ -153,7 +170,7 @@ const failed = [];
 await inParallel([...PAGES, ...TASK_PAGES], 4, async (address) => {
   try {
     const one = await open(address.replace(FOLDER, '/agentlog'));
-    await one.waitForTimeout(500);
+    await settled(one);
     await one.unrouteAll({ behavior: 'ignoreErrors' });
     await one.context().close();
   } catch (e) { failed.push(`${address}: ${e.message.split('\n')[0]}`); }
