@@ -521,7 +521,7 @@ before you merge it.
   own network or over Tailscale, and shuts a device out again. See
   [Devices](https://github.com/changkun/wallfacer/blob/main/docs/guide/other-devices.md).
 
-- **Inbox, Projects, Board and Schedule are in a bar at the bottom.** **More** has the other pages,
+- **Inbox, Projects, Board and Schedule are icons in a bar at the bottom.** **More** has the other pages,
   what runs, your branches, your workspaces and the search. While a project is open, the bar has
   its parts: **Chat**, **Work**, **Plan** and **Notes**.
 
