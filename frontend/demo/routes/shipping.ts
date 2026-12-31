@@ -66,7 +66,7 @@ export const shipping: Table = {
     return { checks: checksOf(change.checks ?? 'passed', change.at) };
   },
   'GET /shipping/checks/{job}/log': () => answerTo('GET /shipping/checks/{job}/log', `/shipping/checks/71/log?folder=${FOLDER}`),
-  'GET /shipping/reviews': (_, { query }) => (query.get('number') === '42' ? answerTo('GET /shipping/reviews', `/shipping/reviews?folder=${FOLDER}&number=42`) : { reviews: [], told: [] }),
+  'GET /shipping/reviews': (_, { query }) => (['39', '42'].includes(query.get('number') ?? '') ? answerTo('GET /shipping/reviews', `/shipping/reviews?folder=${FOLDER}&number=${query.get('number')}`) : { reviews: [], comments: [], told: [] }),
   'GET /shipping/review': async ({ world }, { query }) => {
     const number = Number(query.get('number'));
     if (number === 39) return answerTo('GET /shipping/review', `/shipping/review?folder=${FOLDER}&number=39`);

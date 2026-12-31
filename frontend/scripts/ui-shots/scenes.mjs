@@ -11,7 +11,7 @@ import { alone, inTwo, joining } from './organizations.mjs';
 import { onProject, PROJECT } from './project.mjs';
 import { EMPTY, WEB, inProjects, withEvents } from './projects.mjs';
 import { REVIEW, isRead, toReview, wasRead } from './review.mjs';
-import { allReleased, fourRepositories, mainFails, neverReleased, notSetUp, onItsWay, releaseFailed, releaseHeld, undecided, withoutGitHub } from './shipping.mjs';
+import { allReleased, fourRepositories, isAlone, isTalkedAbout, mainFails, neverReleased, notSetUp, onItsWay, releaseFailed, releaseHeld, undecided, withoutGitHub } from './shipping.mjs';
 import { inNone, onServer, signedOut, withoutBoards } from './server.mjs';
 import { inTeam } from './team.mjs';
 
@@ -762,14 +762,14 @@ const givenComments = (address, answer) => (page) => page.route(address, (route)
 
 /** Comments on the changes of a task: two that the agent has or has answered, and one whose line is gone. */
 const CSV = 'internal/report/csv.go';
-const withThreads = givenComments(`**/tasks/${TASK.csv}/comments`, { threads: [
+const withThreads = steps(isAlone, givenComments(`**/tasks/${TASK.csv}/comments`, { threads: [
   thread('t1', CSV, 0, 'open', { lines: '\tweek := hours(all, now)', said: [said('d', 'Is this still used?')] }),
   thread('t2', CSV, 18, 'answered', { said: [
     said('a', 'Does the week begin on **Monday**? Finance needs that.'),
     said('b', 'Yes. `WeekStart` has always gone back to Monday, and a test now says so for a Sunday.', { agent: true }),
   ] }),
   thread('t3', CSV, 22, 'given', { said: [said('c', 'Round to a quarter of an hour, as `agentlog week` does.')] }),
-] });
+] }));
 
 /** Comments on a spec and on code. Those of others of a team come over a server that the demo is not connected to. */
 const BACKUP = 'internal/entries/backup.go';
@@ -916,6 +916,8 @@ export const SCENES = {
   'task-changes': { at: task(TASK.csv, 'changes'), before: withThreads, open: steps(pressIfShown('Full width'), comment) },
   'task-changes-beside': { at: task(TASK.csv, 'changes'), before: withThreads, open: comment, wide: true },
   'task-comments': { at: task(TASK.csv, 'changes'), before: withThreads, open: (page) => openTask(page).getByText(/sent/i).first().scrollIntoViewIfNeeded() },
+  'task-reviewed': { at: task(TASK.csv, 'changes'), before: steps(withThreads, isTalkedAbout), open: async (page) => { const file = await fileOfDiff(page, CSV); await file.getByText('ISO weeks').scrollIntoViewIfNeeded(); } },
+  'task-review-reply': { at: task(TASK.csv, 'changes'), before: isTalkedAbout, open: async (page) => { const file = await fileOfDiff(page, CSV); await button(file, `Reply to the comment on ${CSV}`).click(); } },
   'task-preview': { at: task(TASK.running, 'preview'), open: appShows },
   'task-preview-phone': { at: task(TASK.running, 'preview'), open: steps(appShows, pressIfShown('Phone'), press('Output'), (page) => openTask(page).getByText('GET /api/week').first().waitFor()) },
   'task-preview-idle': { at: task(TASK.csv, 'preview'), open: (page) => openTask(page).getByText('make dev').waitFor() },
@@ -981,6 +983,7 @@ export const SCENES = {
   'review-at-work': { at: REVIEW, before: isRead },
   review: { at: REVIEW, before: wasRead },
   'review-decided': { at: REVIEW, before: wasRead, open: steps(press('Keep'), press('Drop'), press(/^The choice has no effect/)) },
+  'review-talk': { at: REVIEW, before: toReview, open: async (page) => { await opened(/^Changes/)(page); await fileOfDiff(page, 'internal/report/page.go'); await page.locator('.diff-below').getByText('a type of its own').scrollIntoViewIfNeeded(); } },
   'review-comment': { at: REVIEW, before: toReview, open: async (page) => { await opened(/^Changes/)(page); await fileOfDiff(page, 'internal/report/page.go'); await press('Comment on line 22')(page); } },
   production: { at: '/shipping', before: errorsInProduction, open: press(/^Details of TypeError: week/) },
   'production-older': { at: '/shipping?tab=errors', before: errorsInProduction, open: press('2 older') },

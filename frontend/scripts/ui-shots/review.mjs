@@ -76,7 +76,20 @@ const done = {
   ],
 };
 
+const talk = {
+  told: [],
+  reviews: [{
+    id: 'r3', author: 'bo', known: true, changes: false, approves: false, text: '', url: `${REPOSITORY}/pull/39#r3`, at: ago(95),
+    comments: [{
+      thread: 't3', resolved: false, path: 'internal/report/page.go', line: 18, removed: false, code: 'func (p *Page) Render(w io.Writer, theme string) error {', text: 'Can the theme be a type of its own? Then nobody passes any other text.', url: `${REPOSITORY}/pull/39#c5`,
+      replies: [{ author: 'chen', text: 'Good idea, I will add one.', url: `${REPOSITORY}/pull/39#c6`, at: ago(80) }],
+    }],
+  }],
+  comments: [{ author: 'ada', text: 'The dark colors are easy to read, thank you.', url: `${REPOSITORY}/pull/39#c7`, at: ago(41) }],
+};
+
 const reviews = (reading) => async (browserPage) => {
+  await browserPage.route(/\/api\/.*\/shipping\/reviews\?.*number=39/, (route) => route.fulfill({ json: talk }));
   await browserPage.route(/\/api\/.*\/shipping\/review(\?|$)/, (route) => route.fulfill({ json: pull }));
   await browserPage.route(/\/api\/.*\/shipping\/review\/reading(\?|$)/, (route) => route.fulfill({ json: { reading } }));
 };

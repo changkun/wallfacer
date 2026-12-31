@@ -18,7 +18,7 @@ const named = (id) => ({ id, title: TITLE[id] });
 const checks = (counts) => ({ passed: 0, failed: 0, running: 0, no_result: 0, ...counts });
 const pull = (number, over) => ({
   number, title: '', url: `${HOST}/pull/${number}`, author: 'changkun', draft: false, head: sha('4be1c02d'), checks: checks({ state: 'passed', passed: 6 }), asked_by: [],
-  waits_for_me: false, conflict: false, behind: false, ready: false, auto: false, queue: null, reviews: 0, tell: false, update: false, continue: false, ...over,
+  waits_for_me: false, conflict: false, behind: false, ready: false, auto: false, queue: null, reviews: 0, comments: 0, tell: false, update: false, continue: false, ...over,
 });
 const coming = (task, over) => ({ repository: 'agentlog', task: task ? named(task) : null, place: 0, pull: null, waits: false, ...over });
 const entry = (over) => ({ task: '', title: '', by: 'Changkun Ou', tested: 'by an agent, `make check`', reviewed: '', looked_at: '', except: [], ...over });
@@ -88,7 +88,7 @@ const page = {
   coming: [
     coming(TASK.running, { place: 1, step: 'check' }),
     READY,
-    coming(TASK.csv, { pull: pull(42, { checks: checks({ state: 'failed', passed: 3, failed: 1 }), review: 'changes_requested', asked_by: ['bo'], reviews: 1, tell: true }), waits: true }),
+    coming(TASK.csv, { pull: pull(42, { checks: checks({ state: 'failed', passed: 3, failed: 1 }), review: 'changes_requested', asked_by: ['bo'], reviews: 1, comments: 1, tell: true }), waits: true }),
   ],
   others: [
     REVIEWED,
@@ -139,8 +139,15 @@ const REST = {
   reviews: {
     reviews: [{
       id: 'r1', author: 'bo', known: true, changes: true, approves: false, text: 'Reads well. One thing about the weeks before this can go in.', url: `${HOST}/pull/42#r1`, at: ago(31),
-      comments: [{ thread: 't1', resolved: false, path: 'internal/report/export.go', line: 28, text: 'We need **ISO weeks** here: they begin on Monday.', url: `${HOST}/pull/42#c1` }],
+      comments: [
+        {
+          thread: 't1', resolved: false, path: 'internal/report/csv.go', line: 18, removed: false, code: '\tfrom := WeekStart(now)', text: 'We need **ISO weeks** here: they begin on Monday.', url: `${HOST}/pull/42#c1`,
+          replies: [{ author: 'chen', text: 'The page of the week needs the same, so both should ask `WeekStart`.', url: `${HOST}/pull/42#c2`, at: ago(22) }],
+        },
+        { thread: 't2', resolved: true, path: 'internal/report/csv.go', line: 22, removed: false, code: "\t\t\thours := strconv.FormatFloat(row.Total.Hours(), 'f', 2, 64)", text: 'Two decimals are enough.', url: `${HOST}/pull/42#c3`, replies: [] },
+      ],
     }],
+    comments: [{ author: 'chen', text: 'I want this for my invoices. Can it also export the week before?', url: `${HOST}/pull/42#c4`, at: ago(18) }],
     told: [],
   },
   runs: { runs: [{ name: 'release', state: 'passed', url: `${HOST}/actions/runs/9`, at: ago(14 * DAY) }] },
@@ -168,6 +175,11 @@ const ships = (said, rest) => async (browserPage) => {
   for (const [address, json] of Object.entries(rest)) await browserPage.route(new RegExp(`/shipping/${address}(\\?|$)`), (route) => route.fulfill({ json }));
 };
 const { proposals, ...asked } = REST;
+/** What others wrote on GitHub about the pull request of a task. */
+const talk = (json) => (browserPage) => browserPage.route(/\/shipping\/reviews\?/, (route) => route.fulfill({ json }));
+export const isTalkedAbout = talk(REST.reviews);
+/** Nobody has written anything about it. */
+export const isAlone = talk({ reviews: [], comments: [], told: [] });
 export const onItsWay = ships(page, { ...asked, proposals: { proposals: [] } });
 /** The hooks for after a release are in the repository, and nobody has allowed them. */
 export const releaseHeld = async (browserPage) => {

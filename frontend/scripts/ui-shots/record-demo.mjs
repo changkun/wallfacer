@@ -149,7 +149,7 @@ const slugs = async (what) => (await read(page, `/api/${what}`)).map(({ slug }) 
 const span = { from: new Date(NOW.getTime() - 45 * 86_400_000).toISOString(), to: new Date(NOW.getTime() + 45 * 86_400_000).toISOString() };
 
 const ofShipping = [
-  ...['v0.4.0', 'v0.3.2'].map((release) => `changes${query({ folder, release })}`), `releases${query({ folder, before: 'v0.2.0' })}`, `reviews${query({ folder, number: 42 })}`, `checks/71/log${query({ folder })}`,
+  ...['v0.4.0', 'v0.3.2'].map((release) => `changes${query({ folder, release })}`), `releases${query({ folder, before: 'v0.2.0' })}`, ...[42, 39].map((number) => `reviews${query({ folder, number })}`), `checks/71/log${query({ folder })}`,
 ].map((what) => `${ws}/shipping/${what}`);
 const { errors } = await read(page, `${ws}/production`);
 
