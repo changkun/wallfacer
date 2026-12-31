@@ -268,7 +268,7 @@ func (m *migration) convertFolder() error {
 		{4, m.convertSwitches},
 		{reviewsForm, m.convertReviews},
 		{inboxForm, m.convertInbox},
-		{organizationsForm, m.convertOrganizations},
+		{organizationsForm, m.convertOrganizations}, {organizationsForm, m.deleteCookieKey},
 	} {
 		if step.to <= was {
 			continue
@@ -288,6 +288,15 @@ func (m *migration) deleteBorrowedTokens() error {
 		return nil
 	}
 	return os.RemoveAll(filepath.Join(m.Config, "github"))
+}
+
+// deleteCookieKey deletes the key of the cookies in which browsers had their own sign-ins. The one
+// sign-in of the computer has taken their place.
+func (m *migration) deleteCookieKey() error {
+	if !homefolder.IsUsed(m.Config) { // see deleteBorrowedTokens
+		return nil
+	}
+	return os.RemoveAll(filepath.Join(m.Config, "cookie-key"))
 }
 
 // tell says where the files from before are, when there were some.

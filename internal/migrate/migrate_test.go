@@ -134,6 +134,7 @@ func earlier() map[string]string {
 		"planning/k/messages.jsonl":         `{"role":"assistant","content":"Hi","raw_output":"{\"type\":\"result\",\"result\":\"Hi\"}\n"}` + "\n",
 		"planning/k/session.json":           `{"session_id":"s1"}`,
 		"github/token.json":                 `{"token":"t"}`,
+		"cookie-key":                        "a key of sessions that are gone",
 		taskPath + "task.json":              `{"id":"` + aTask + `","prompt":"Do it","status":"done","schema_version":2,"model":"opus"}`,
 		taskPath + "traces/0001.json":       `{"id":1,"event_type":"feedback","data":{"message":"Shorter"},"created_at":"2026-01-02T03:04:05Z"}`,
 		taskPath + "outputs/turn-0001.json": `{"type":"result","result":"Done"}`,
@@ -171,6 +172,10 @@ func TestAFolderIsConvertedOnce(t *testing.T) {
 		case "github/token.json":
 			if h.has("github") || strings.Contains(strings.Join(slices.Collect(maps.Keys(is)), " "), "token.json") {
 				t.Error("a borrowed token is still there")
+			}
+		case "cookie-key":
+			if h.has(name) {
+				t.Error("the key of the earlier sessions is still there")
 			}
 		default:
 			now := strings.Replace(name, "planning/", "agent-sessions/", 1)
@@ -243,7 +248,7 @@ func TestANewFolderHasThePresentForm(t *testing.T) {
 
 // Other programs can have the folder ~/.latere before a Wallfacer has.
 func TestTheFilesOfAnotherProgramStay(t *testing.T) {
-	files := map[string]string{"github/token.json": "theirs", "other.json": "theirs"}
+	files := map[string]string{"github/token.json": "theirs", "cookie-key": "theirs", "other.json": "theirs"}
 	h := homeWith(t, files).migrated()
 	for name, content := range files {
 		if !h.has(name) || h.read(name) != content {
