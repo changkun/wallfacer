@@ -58,6 +58,13 @@ A person can give files with a task, a routine, a message to an agent and a mess
 - **`Folder.Tell` puts the paths into the prompt.** They are absolute and outside of the working copy, so no file gets into a commit.
 - **A file is what its first bytes say**, whatever it is called. HTML and scripts are served as plain text. Every answer has `nosniff` and a policy that lets nothing in the file run, because it comes from the origin of the console.
 
+### Temporary Files
+
+A server that is killed removes nothing, and in the temporary folder of the system nobody would do it later. So the server puts no file there. `internal/scratch` makes a folder in `~/.latere/tmp/` for each server that runs, and removes it when the server ends.
+
+- **The next start removes what was left.** The folder of a server that runs is locked, and the lock ends with its process. Whoever starts removes every folder without a lock, after `executor.EndLeftovers` has ended the agents that worked there. Servers with other tasks can have the same `~/.latere`, so the whole of `tmp/` is never emptied. A folder without the file of the lock is from an earlier version, which may still be running with other tasks. It goes when it is a day old.
+- **What is about a repository can be in its git folder**, where git does not look at it, if something removes it there.
+
 ## The Task
 
 `Task` in `internal/store/models.go` has every field with a comment. The console gets its TypeScript type from the same struct. The table shows how the fields group and what is easy to get wrong.

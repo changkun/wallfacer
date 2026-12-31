@@ -619,7 +619,7 @@ Agent 会得到文件和环境中的变量，但不包括 `WALLFACER_SERVER_API_
 | `~/.latere/data/running/` | 哪个 Wallfacer 正在使用这些任务，以及它运行时的地址 |
 | `~/.latere/latere-organizations.json` | 当前用户在 latere.ai 上的组织的名称 |
 | `~/.latere/processes/` | 当前正在运行的 agent，用来保证 Wallfacer 被强制结束后，它们不会继续运行 |
-| `~/.latere/tmp/` | 临时文件 |
+| `~/.latere/tmp/` | Wallfacer 运行时的临时文件。如果它被强制结束，下次启动时会删除 |
 | `~/.config/latere/auth-token.json` | latere.ai 的登录信息，与 `latere` 命令共用。可以用 `XDG_CONFIG_HOME` 指定代替 `~/.config` 的文件夹，用 `LATERE_AUTH_TOKEN_FILE` 指定另一个文件 |
 
 ### 更新之后

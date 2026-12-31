@@ -22,6 +22,7 @@ import (
 	"latere.ai/x/wallfacer/internal/pkg/folderlock"
 	"latere.ai/x/wallfacer/internal/runner"
 	"latere.ai/x/wallfacer/internal/running"
+	"latere.ai/x/wallfacer/internal/scratch"
 )
 
 // ServerConfig is what the command line says about the server to start.
@@ -65,11 +66,12 @@ type ServerComponents struct {
 	// Always non-nil; it is a noop when OTEL_EXPORTER_OTLP_ENDPOINT is unset.
 	TelemetryShutdown func(context.Context) error
 
-	awake  *awake.Keeper
-	looker *newer.Looker
-	folder *folderlock.Lock // of the configuration
-	tasks  *running.Server  // has the data folder
-	loops  *sync.WaitGroup  // what works by itself until Ctx ends
+	awake     *awake.Keeper
+	looker    *newer.Looker
+	folder    *folderlock.Lock // of the configuration
+	tasks     *running.Server  // has the data folder
+	temporary *scratch.Folder  // what is needed only while the server runs
+	loops     *sync.WaitGroup  // what works by itself until Ctx ends
 }
 
 // shutdownTimeout is the budget for draining HTTP connections and stopping
@@ -135,6 +137,7 @@ func (sc *ServerComponents) Shutdown() {
 	logger.Main.Info("shutting down runner")
 	sc.Runner.Shutdown()
 	sc.loops.Wait() // they write into the folder that another server may have next
+	sc.temporary.Remove()
 	sc.folder.Close()
 	sc.tasks.Close()
 	logger.Main.Info("shutdown complete")

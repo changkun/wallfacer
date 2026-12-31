@@ -619,7 +619,7 @@ Up to version 0.8.0 the folder was `~/.wallfacer`. If you have one, the first `w
 | `~/.latere/data/running/` | Which Wallfacer has these tasks, and its address while it runs |
 | `~/.latere/latere-organizations.json` | The names of your organizations at latere.ai |
 | `~/.latere/processes/` | Which agents run at the moment, so that none of them goes on when Wallfacer is killed |
-| `~/.latere/tmp/` | Scratch space |
+| `~/.latere/tmp/` | Temporary files, while Wallfacer runs. If it is killed, the next start deletes them |
 | `~/.config/latere/auth-token.json` | The sign-in at latere.ai, shared with the `latere` command. `XDG_CONFIG_HOME` names another folder for `~/.config`, and `LATERE_AUTH_TOKEN_FILE` another file |
 
 ### After an update

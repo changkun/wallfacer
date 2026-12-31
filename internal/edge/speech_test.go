@@ -16,6 +16,7 @@ import (
 
 	"latere.ai/x/wallfacer/internal/envconfig"
 	"latere.ai/x/wallfacer/internal/notes"
+	"latere.ai/x/wallfacer/internal/pkg/folderlock"
 	"latere.ai/x/wallfacer/internal/pkg/jsonopt"
 	"latere.ai/x/wallfacer/internal/speech"
 	"latere.ai/x/wallfacer/internal/speech/speechtest"
@@ -173,12 +174,13 @@ func TestDictationFailures(t *testing.T) {
 }
 
 // TestStart_Speech checks that a server starts with what the person chose, that its notes
-// know of it, that it removes sound which another one left when it was stopped, and the
+// know of it, that it removes sound which another one left when it was killed, and the
 // sound of a note whose time is over.
 func TestStart_Speech(t *testing.T) {
 	dir := t.TempDir()
-	left := filepath.Join(dir, "tmp", "speech", "piece-1", "sound.wav")
+	left := filepath.Join(dir, "tmp", "1-left", "speech", "piece-1", "sound.wav")
 	writeFile(t, left, "RIFF")
+	writeFile(t, filepath.Join(dir, "tmp", "1-left", folderlock.Name), "")
 	writeFile(t, filepath.Join(dir, "recording.json"), `{"by":"service","keep":"month"}`)
 	writeFile(t, filepath.Join(dir, "workspaces.json"), `[{"id":"one","folders":[],"dormant":true,"data_key":"key"}]`)
 	over := oldSound(t, filepath.Join(dir, "data", "key"))

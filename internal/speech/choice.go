@@ -15,7 +15,6 @@ import (
 	"strings"
 	"time"
 
-	"latere.ai/x/wallfacer/internal/logger"
 	"latere.ai/x/wallfacer/internal/pkg/jsonfile"
 	"latere.ai/x/wallfacer/internal/pkg/jsonopt"
 )
@@ -126,12 +125,8 @@ type Choice struct {
 }
 
 // New returns the choice that the file has. service keeps the service with its key, and
-// dir is a folder that nobody else uses. What a server left there that was stopped at
-// work is removed.
+// dir is a folder for the sound that a program reads, which is made when it is needed.
 func New(file string, service Keeper, dir string) *Choice {
-	if err := os.RemoveAll(dir); err != nil {
-		logger.Main.Warn("sound of an earlier transcription is still there", "folder", dir, "error", err)
-	}
 	return &Choice{settings: jsonfile.Kept[Settings]{Path: file}, service: service, dir: dir}
 }
 

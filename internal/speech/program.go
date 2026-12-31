@@ -50,7 +50,7 @@ func (p program) Listen(ctx context.Context, sound Wave, hint Hint) ([]Line, err
 	if err != nil {
 		return nil, fmt.Errorf("speech: make a folder for the sound: %w", err)
 	}
-	defer func() { _ = os.RemoveAll(dir) }() // New does it once more at the next start
+	defer func() { _ = os.RemoveAll(dir) }() // what stays goes with p.dir
 	file, answer := filepath.Join(dir, "sound.wav"), filepath.Join(dir, "said")
 	if err := os.WriteFile(file, sound.file(), 0o600); err != nil {
 		return nil, fmt.Errorf("speech: write the sound: %w", err)

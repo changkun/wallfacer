@@ -44,6 +44,7 @@ import (
 	"latere.ai/x/wallfacer/internal/rules"
 	"latere.ai/x/wallfacer/internal/runner"
 	"latere.ai/x/wallfacer/internal/running"
+	"latere.ai/x/wallfacer/internal/scratch"
 	"latere.ai/x/wallfacer/internal/shipping"
 	"latere.ai/x/wallfacer/internal/slack"
 	"latere.ai/x/wallfacer/internal/spec"
@@ -85,7 +86,16 @@ func Start(configDir string, cfg ServerConfig, vueDist, docsFS fs.FS) (_ *Server
 		}
 	}()
 
-	EndLeftAgents(configDir) // before anything goes on in their working copies
+	EndLeftAgents(configDir) // before anything goes on in their working copies, or takes their files away
+	temporary, err := makeScratch(configDir)
+	if err != nil {
+		return nil, err
+	}
+	defer func() {
+		if err != nil {
+			temporary.Remove()
+		}
+	}()
 	wsMgr := workspace.NewManager(workspace.Config{ConfigDir: configDir, DataDir: cfg.DataDir, OpenStore: store.NewFileStore})
 	settings, err := readSettings(configDir, cfg.EnvFile)
 	if err != nil {
@@ -99,7 +109,7 @@ func Start(configDir string, cfg ServerConfig, vueDist, docsFS fs.FS) (_ *Server
 	if err != nil { // the person is asked again
 		logger.Main.Warn("which hooks of repositories are allowed is not known", "error", err)
 	}
-	r, err := newRunner(configDir, cfg.EnvFile, settings.Config, wsMgr, connection, joined.rules, hookFiles, reg)
+	r, err := newRunner(configDir, temporary.Path(), cfg.EnvFile, settings.Config, wsMgr, connection, joined.rules, hookFiles, reg)
 	if err != nil {
 		return nil, err
 	}
@@ -135,7 +145,7 @@ func Start(configDir string, cfg ServerConfig, vueDist, docsFS fs.FS) (_ *Server
 	app.SetHookFiles(hookFiles)
 	r.SetTaskMaker(app.MakeTaskAfter)
 	app.SetTeams(joined)
-	choice := speech.New(filepath.Join(configDir, "recording.json"), envconfig.Secret{EnvFile: cfg.EnvFile, Name: speechSecret}, filepath.Join(configDir, "tmp", "speech"))
+	choice := speech.New(filepath.Join(configDir, "recording.json"), envconfig.Secret{EnvFile: cfg.EnvFile, Name: speechSecret}, filepath.Join(temporary.Path(), "speech"))
 	app.SetSpeech(choice)
 	calendarDir := filepath.Join(configDir, "calendars")
 	connected := newConnectedCalendars(calendarDir, func(name string) calendar.Keeper {
@@ -234,6 +244,7 @@ func Start(configDir string, cfg ServerConfig, vueDist, docsFS fs.FS) (_ *Server
 		looker:            e.looker,
 		folder:            folder,
 		tasks:             tasks,
+		temporary:         temporary,
 		loops:             loops,
 	}, nil
 }
@@ -315,12 +326,18 @@ func EndLeftAgents(configDir string) { executor.EndLeftovers(agentsIn(configDir)
 // agentsIn is the folder that says which agents run.
 func agentsIn(configDir string) string { return filepath.Join(configDir, "processes") }
 
-func newRunner(configDir, envFile string, env envconfig.Config, wsMgr *workspace.Manager, connection *github.Connection, book *rules.Book, hookFiles *hookfile.Book, reg *metrics.Registry) (*runner.Runner, error) {
-	worktreesDir, tmpDir := filepath.Join(configDir, "worktrees"), filepath.Join(configDir, "tmp")
-	for _, dir := range []string{worktreesDir, tmpDir} {
-		if err := os.MkdirAll(dir, 0755); err != nil {
-			return nil, fmt.Errorf("create the working directories: %w", err)
-		}
+// makeScratch makes the folder for what this server needs only while it runs. It waits for another
+// one that starts with the same settings and removes what was left.
+func makeScratch(configDir string) (*scratch.Folder, error) {
+	ctx, cancel := context.WithTimeout(context.Background(), time.Minute)
+	defer cancel()
+	return scratch.Make(ctx, filepath.Join(configDir, "tmp"))
+}
+
+func newRunner(configDir, tmpDir, envFile string, env envconfig.Config, wsMgr *workspace.Manager, connection *github.Connection, book *rules.Book, hookFiles *hookfile.Book, reg *metrics.Registry) (*runner.Runner, error) {
+	worktreesDir := filepath.Join(configDir, "worktrees")
+	if err := os.MkdirAll(worktreesDir, 0o755); err != nil {
+		return nil, fmt.Errorf("create the folder of the working copies: %w", err)
 	}
 	r := runner.NewRunner(nil, runner.RunnerConfig{
 		EnvFile:          envFile,

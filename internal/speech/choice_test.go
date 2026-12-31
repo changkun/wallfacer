@@ -31,8 +31,7 @@ func TestChoice_Nobody(t *testing.T) {
 	}
 }
 
-// TestChoice_Kept checks that a new start has what was chosen, and that sound which was
-// left when the one before was stopped is gone.
+// TestChoice_Kept checks that a new start has what was chosen.
 func TestChoice_Kept(t *testing.T) {
 	p := speechtest.Whisper(t, speechtest.Listens)
 	dir := t.TempDir()
@@ -43,9 +42,6 @@ func TestChoice_Kept(t *testing.T) {
 	if err := c.SetService("https://speech.example.com/v1/", " whisper ", &k); err != nil {
 		t.Fatal(err)
 	}
-	if err := os.MkdirAll(filepath.Join(sound, "piece-1"), 0o700); err != nil {
-		t.Fatal(err)
-	}
 
 	c = speech.New(file, keeper, sound)
 	if s, err := c.Settings(); err != nil || s.By != speech.ByProgram || s.Model != p.Model {
@@ -53,9 +49,6 @@ func TestChoice_Kept(t *testing.T) {
 	}
 	if s, err := c.Service(); err != nil || s != (speech.Service{Address: "https://speech.example.com", Model: "whisper", Key: key}) {
 		t.Errorf("got %+v, %v", s, err)
-	}
-	if _, err := os.Stat(sound); !os.IsNotExist(err) {
-		t.Errorf("the sound is still there: %v", err)
 	}
 	if raw, err := os.ReadFile(file); err != nil || strings.Contains(string(raw), key) || len(raw) == 0 {
 		t.Errorf("the file has %s, %v", raw, err)
