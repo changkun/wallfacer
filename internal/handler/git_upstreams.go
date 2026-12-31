@@ -38,8 +38,11 @@ func newUpstreams() *upstreams {
 	return &upstreams{turn: make(chan struct{}, 1), next: map[string]fetchTime{}}
 }
 
-// follow fetches the folders that are due, again and again until ctx ends, which is when nobody looks
-// any more.
+// followRemotes keeps what is known of the remotes of the workspace fresh until ctx ends, which is
+// when nobody looks any more.
+func (b *Board) followRemotes(ctx context.Context) { b.upstreams.follow(ctx, b.Folders) }
+
+// follow fetches the folders that are due, again and again until ctx ends.
 func (u *upstreams) follow(ctx context.Context, folders func() []string) {
 	look := time.NewTicker(fetchLook)
 	defer look.Stop()

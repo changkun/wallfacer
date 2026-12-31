@@ -162,7 +162,7 @@ func (b *Board) GitStatusStream(w http.ResponseWriter, r *http.Request) {
 	var fetching sync.WaitGroup
 	defer fetching.Wait()
 	defer leave()
-	fetching.Go(func() { b.upstreams.follow(seen, b.Folders) })
+	fetching.Go(func() { b.followRemotes(seen) })
 
 	poll := time.NewTicker(gitPollInterval)
 	defer poll.Stop()
@@ -278,32 +278,37 @@ type taskDiff struct {
 	BehindCounts map[string]int `json:"behind_counts"`
 }
 
-// TaskDiff returns the git diff for a task's worktrees versus their targets.
-// Responses are cached: terminal tasks (done/cancelled/archived) are cached
-// indefinitely; active tasks are cached for constants.DiffCacheTTL (10 s), and
-// both only until the task changes. ETag and
+// TaskDiff returns the git diff for a task's worktrees versus their targets. ETag and
 // Cache-Control headers are set so browsers can issue conditional requests.
 func (b *Board) TaskDiff(w http.ResponseWriter, r *http.Request, id uuid.UUID) {
-	s := b.store
-	task, err := s.GetTask(r.Context(), id)
-	if err != nil {
-		fail(w, r, failTaskNotFound, err)
+	diff, refused := b.diffOf(r.Context(), id)
+	if refused != nil {
+		refused.answer(w, r)
 		return
 	}
+	answerDiff(w, r, diff)
+}
+
+// diffOf returns what a task has changed. It is kept: that of a task that has ended for good
+// (done, cancelled or archived) for ever, and that of any other one for constants.DiffCacheTTL
+// (10 s), and both only until the task changes.
+func (b *Board) diffOf(ctx context.Context, id uuid.UUID) (diffCacheEntry, *refusal) {
+	s := b.store
+	task, err := s.GetTask(ctx, id)
+	if err != nil {
+		return diffCacheEntry{}, &refusal{failure: failTaskNotFound, cause: err}
+	}
 	if len(task.WorktreePaths) == 0 {
-		reply.JSON(w, http.StatusOK, taskDiff{BehindCounts: map[string]int{}})
-		return
+		return newDiffCacheEntry(taskDiff{BehindCounts: map[string]int{}}, task), nil
 	}
 
 	if entry, ok := b.diffCache.get(id, task.UpdatedAt); ok {
-		entry.answer(w, r)
-		return
+		return entry, nil
 	}
 
-	task, patches, err := readPatches(r.Context(), s, task)
+	task, patches, err := readPatches(ctx, s, task)
 	if err != nil {
-		fail(w, r, failTaskDiff, err)
-		return
+		return diffCacheEntry{}, &refusal{failure: failTaskDiff, cause: err}
 	}
 	var combined strings.Builder
 	for _, p := range patches {
@@ -317,21 +322,17 @@ func (b *Board) TaskDiff(w http.ResponseWriter, r *http.Request, id uuid.UUID) {
 		if _, err := os.Stat(workcopy.At(worktreePath)); err != nil || !gitfolder.IsIn(repoPath) {
 			continue
 		}
-		if n, err := b.countBehind(r.Context(), task, repoPath); err == nil && n > 0 {
+		if n, err := b.countBehind(ctx, task, repoPath); err == nil && n > 0 {
 			behindCounts[filepath.Base(repoPath)] = n
 		}
 	}
 
-	diff := taskDiff{Diff: combined.String(), BehindCounts: behindCounts}
-	entry := diffCacheEntry{
-		diff: diff, etag: diffETag(diff), taskAt: task.UpdatedAt,
-		immutable: task.Status.IsFinished() || task.Archived,
-	}
+	entry := newDiffCacheEntry(taskDiff{Diff: combined.String(), BehindCounts: behindCounts}, task)
 	// The worktrees of a task that works, or is being synced, change all the time.
 	if task.Status != store.TaskStatusInProgress {
 		b.diffCache.set(id, entry)
 	}
-	entry.answer(w, r)
+	return entry, nil
 }
 
 // GitBranches returns the list of local branches for a workspace.

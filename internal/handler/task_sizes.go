@@ -4,6 +4,7 @@
 package handler
 
 import (
+	"context"
 	"net/http"
 	"strings"
 	"sync"
@@ -32,12 +33,16 @@ type taskSizes struct {
 	Sizes map[uuid.UUID]changeSize `json:"sizes"`
 }
 
-// ListTaskSizes answers GET …/tasks/sizes for the tasks of the board that have begun. It
-// counts in the same diff that the task itself shows.
+// ListTaskSizes answers GET …/tasks/sizes for the tasks of the board that have begun.
 func (b *Board) ListTaskSizes(w http.ResponseWriter, r *http.Request) {
-	ctx := r.Context()
+	reply.JSON(w, http.StatusOK, b.sizesOfTasks(r.Context()))
+}
+
+// sizesOfTasks counts the changes of the tasks that have begun, in the same diff that the task
+// itself shows.
+func (b *Board) sizesOfTasks(ctx context.Context) taskSizes {
 	var mu sync.Mutex
-	answer := taskSizes{map[uuid.UUID]changeSize{}}
+	all := taskSizes{map[uuid.UUID]changeSize{}}
 	var each errgroup.Group
 	each.SetLimit(8) // each runs git
 	for _, task := range b.store.ListTasks(ctx, false) {
@@ -57,14 +62,14 @@ func (b *Board) ListTaskSizes(w http.ResponseWriter, r *http.Request) {
 			}
 			if size != (changeSize{}) {
 				mu.Lock()
-				answer.Sizes[task.ID] = size
+				all.Sizes[task.ID] = size
 				mu.Unlock()
 			}
 			return nil
 		})
 	}
 	_ = each.Wait() // none returns an error
-	reply.JSON(w, http.StatusOK, answer)
+	return all
 }
 
 // sizeOf counts the lines of patches as git writes them. The lines before the first hunk of

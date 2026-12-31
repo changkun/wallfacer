@@ -15,6 +15,7 @@ import (
 
 	"latere.ai/x/wallfacer/internal/constants"
 	"latere.ai/x/wallfacer/internal/reply"
+	"latere.ai/x/wallfacer/internal/store"
 )
 
 // diffCacheEntry is the diff of a task with what a browser is told to keep it by.
@@ -80,10 +81,18 @@ func diffETag(d taskDiff) string {
 	return hex.EncodeToString(h.Sum(nil))[:16]
 }
 
-// answer sends the diff, or only that the browser has it already. A browser keeps that of a
+// newDiffCacheEntry returns the diff of a task as it is.
+func newDiffCacheEntry(diff taskDiff, of *store.Task) diffCacheEntry {
+	return diffCacheEntry{
+		diff: diff, etag: diffETag(diff), taskAt: of.UpdatedAt,
+		immutable: of.Status.IsFinished() || of.Archived,
+	}
+}
+
+// answerDiff sends the diff, or only that the browser has it already. A browser keeps that of a
 // task that has ended for good. That of any other one it asks for each time: a sync changes
 // how far the task is behind.
-func (e diffCacheEntry) answer(w http.ResponseWriter, r *http.Request) {
+func answerDiff(w http.ResponseWriter, r *http.Request, e diffCacheEntry) {
 	w.Header().Set("ETag", `"`+e.etag+`"`)
 	if e.immutable {
 		w.Header().Set("Cache-Control", "immutable")

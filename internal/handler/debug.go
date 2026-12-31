@@ -5,6 +5,7 @@ package handler
 
 import (
 	"cmp"
+	"context"
 	"encoding/json/v2"
 	"math"
 	"net/http"
@@ -107,27 +108,29 @@ func percentileIndex(n, pct int) int {
 	return idx
 }
 
-// GetSpanStats aggregates span timing data across the tasks (including archived) and
-// returns per-phase latency statistics (count, sum, min, p50, p95, p99, max).
-// Query param: days=N, for the spans that began and the tasks that ended in the
-// last N days (0 or omitted = all time).
-// Results are cached for 60 seconds so repeated dashboard refreshes are free.
+// GetSpanStats answers with how long the phases of the tasks took. Query param: days=N, for the
+// spans that began and the tasks that ended in the last N days (0 or omitted = all time).
 func (b *Board) GetSpanStats(w http.ResponseWriter, r *http.Request) {
-	days, ok := analyticsDays(w, r, 0)
-	if !ok {
-		return
+	if days, ok := analyticsDays(w, r, 0); ok {
+		reply.JSON(w, http.StatusOK, b.timings(r.Context(), days))
 	}
+}
+
+// timings aggregates span timing data across the tasks (including archived) and
+// returns per-phase latency statistics (count, sum, min, p50, p95, p99, max) for the last days,
+// or for all time with 0.
+// Results are cached for 60 seconds so repeated dashboard refreshes are free.
+func (b *Board) timings(ctx context.Context, days int) *spanStatsResponse {
 	s := b.store
 	about := spanStatsKey{store: s, days: days}
 	b.spanCache.mu.Lock()
 	defer b.spanCache.mu.Unlock()
 	if c := &b.spanCache; c.resp != nil && c.about == about && time.Now().Before(c.expiresAt) {
-		reply.JSON(w, http.StatusOK, c.resp)
-		return
+		return c.resp
 	}
 	period := analytics.Last(days, time.Now())
 
-	tasks := s.ListTasks(r.Context(), true)
+	tasks := s.ListTasks(ctx, true)
 	durations := make(map[string][]int64) // phase → []durationMs
 	spansTotal := 0
 
@@ -138,7 +141,7 @@ func (b *Board) GetSpanStats(w http.ResponseWriter, r *http.Request) {
 	totalFailed := 0
 
 	for _, t := range tasks {
-		events, err := s.GetEvents(r.Context(), t.ID)
+		events, err := s.GetEvents(ctx, t.ID)
 		if err != nil {
 			logger.Handler.Warn("the timings leave out the phases of a task", "task", t.ID, "error", err)
 		}
@@ -232,7 +235,7 @@ func (b *Board) GetSpanStats(w http.ResponseWriter, r *http.Request) {
 	}
 	b.spanCache.resp, b.spanCache.about = resp, about
 	b.spanCache.expiresAt = time.Now().Add(60 * time.Second)
-	reply.JSON(w, http.StatusOK, resp)
+	return resp
 }
 
 // failedAt returns when a failed task failed. A later change, such as putting
