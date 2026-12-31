@@ -15,6 +15,7 @@ import (
 	"latere.ai/x/wallfacer/internal/logger"
 	"latere.ai/x/wallfacer/internal/pkg/gitbranch"
 	"latere.ai/x/wallfacer/internal/pkg/gitfolder"
+	"latere.ai/x/wallfacer/internal/pkg/optional"
 	"latere.ai/x/wallfacer/internal/reply"
 	"latere.ai/x/wallfacer/internal/store"
 	"latere.ai/x/wallfacer/internal/work"
@@ -175,12 +176,12 @@ func (b *Board) ResumeTask(w http.ResponseWriter, r *http.Request, id uuid.UUID)
 		fail(w, r, failTaskNotFound, nil)
 	case !hasStopped(task):
 		fail(w, r, failTaskNotStopped, nil)
-	case value(task.SessionID) == "":
+	case optional.Value(task.SessionID) == "":
 		fail(w, r, failTaskWithoutSession, nil)
 	default:
 		goesOn, refused := b.tell(r.Context(), id, work.Word{
 			Text: "Continue where you stopped.",
-			When: func(t *store.Task) bool { return hasStopped(t) && value(t.SessionID) != "" },
+			When: func(t *store.Task) bool { return hasStopped(t) && optional.Value(t.SessionID) != "" },
 		})
 		answerTold(w, r, goesOn, refused)
 	}

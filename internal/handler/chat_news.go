@@ -18,6 +18,7 @@ import (
 	"latere.ai/x/wallfacer/internal/agentsession"
 	"latere.ai/x/wallfacer/internal/constants"
 	"latere.ai/x/wallfacer/internal/pkg/jsonopt"
+	"latere.ai/x/wallfacer/internal/pkg/optional"
 	"latere.ai/x/wallfacer/internal/pkg/watcher"
 	"latere.ai/x/wallfacer/internal/rules"
 	"latere.ai/x/wallfacer/internal/store"
@@ -215,7 +216,7 @@ func (b *Board) askAboutNews(ctx context.Context, news []stand) string {
 			continue
 		}
 		fmt.Fprintf(&said, "goes no further: %s.\n", s.why)
-		if t, there := b.store.FindTask(ctx, uuid.MustParse(s.Task)); there && value(t.Result) != "" {
+		if t, there := b.store.FindTask(ctx, uuid.MustParse(s.Task)); there && optional.Value(t.Result) != "" {
 			fmt.Fprintf(&said, "  Its agent wrote:\n\n%s\n", quoted(sanitize.Truncate(*t.Result, longestNews)))
 		}
 	}

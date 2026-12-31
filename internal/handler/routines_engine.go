@@ -13,6 +13,7 @@ import (
 
 	"latere.ai/x/wallfacer/internal/attachment"
 	"latere.ai/x/wallfacer/internal/logger"
+	"latere.ai/x/wallfacer/internal/pkg/optional"
 	"latere.ai/x/wallfacer/internal/pkg/watcher"
 	"latere.ai/x/wallfacer/internal/rules"
 	"latere.ai/x/wallfacer/internal/schedule"
@@ -345,7 +346,7 @@ func (b *Board) fireRoutine(ctx context.Context, routineID uuid.UUID) {
 		Project:           b.projectAfter(routineTask.Project),
 		Tags:              append(slices.Clone(routineTask.Tags), store.RunTag(routineID)),
 		Budget:            routineTask.Budget,
-		ModelOverride:     value(routineTask.ModelOverride),
+		ModelOverride:     optional.Value(routineTask.ModelOverride),
 		Sandbox:           routineTask.Sandbox,
 		SandboxByActivity: routineTask.SandboxByActivity,
 		CreatedBy:         routineTask.CreatedBy,

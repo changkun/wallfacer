@@ -13,6 +13,7 @@ import (
 
 	"latere.ai/x/wallfacer/internal/agentsession"
 	"latere.ai/x/wallfacer/internal/logger"
+	"latere.ai/x/wallfacer/internal/pkg/optional"
 	"latere.ai/x/wallfacer/internal/project"
 	"latere.ai/x/wallfacer/internal/reply"
 	"latere.ai/x/wallfacer/internal/rules"
@@ -141,11 +142,11 @@ func (b *Board) ChangeProject(w http.ResponseWriter, r *http.Request) {
 		fail(w, r, failProjectLead, nil)
 		return
 	}
-	if value(change.Alone) && !b.may(rules.Start) {
+	if optional.Value(change.Alone) && !b.may(rules.Start) {
 		b.against(failRuleAlone, rules.RuleAlone, false, b.Folders()...).answer(w, r)
 		return
 	}
-	if value(change.Closed) {
+	if optional.Value(change.Closed) {
 		if open := b.openWorkOf(r.Context(), id); open > 0 {
 			failWith(w, r, failProjectHasWork, nil, map[string]any{"open": open})
 			return

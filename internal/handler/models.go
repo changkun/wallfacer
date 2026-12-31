@@ -16,6 +16,7 @@ import (
 	"latere.ai/x/wallfacer/internal/envconfig"
 	"latere.ai/x/wallfacer/internal/harness"
 	"latere.ai/x/wallfacer/internal/hooks"
+	"latere.ai/x/wallfacer/internal/pkg/optional"
 	"latere.ai/x/wallfacer/internal/reply"
 	"latere.ai/x/wallfacer/internal/store"
 )
@@ -236,7 +237,7 @@ func (h *Handler) settingsWith(req *accountTestRequest) (_ string, err error) {
 
 // unlessEmpty keeps a key from being cleared by a field that was left empty.
 func unlessEmpty(key *string) *string {
-	if value(key) == "" {
+	if optional.Value(key) == "" {
 		return nil
 	}
 	return key

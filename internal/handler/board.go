@@ -18,6 +18,7 @@ import (
 	"latere.ai/x/wallfacer/internal/issues"
 	"latere.ai/x/wallfacer/internal/logger"
 	"latere.ai/x/wallfacer/internal/pkg/bell"
+	"latere.ai/x/wallfacer/internal/pkg/optional"
 	"latere.ai/x/wallfacer/internal/production"
 	"latere.ai/x/wallfacer/internal/rules"
 	"latere.ai/x/wallfacer/internal/schedule"
@@ -272,9 +273,9 @@ func (b *Board) Folders() []string { return b.workspace.FoldersForKey(b.key) }
 // workspaces.
 func (b *Board) restoreSwitches() {
 	stored := b.record().Switches()
-	b.autoimplement.Store(value(stored.Autoimplement))
-	b.autosubmit.Store(value(stored.Autosubmit))
-	b.repairs.Store(value(stored.Repair))
+	b.autoimplement.Store(optional.Value(stored.Autoimplement))
+	b.autosubmit.Store(optional.Value(stored.Autosubmit))
+	b.repairs.Store(optional.Value(stored.Repair))
 	b.alone.Store(stored.Releases)
 	b.inbox.Store(new(b.record().Inbox))
 }

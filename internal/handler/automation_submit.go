@@ -11,6 +11,7 @@ import (
 	"latere.ai/x/wallfacer/internal/constants"
 	"latere.ai/x/wallfacer/internal/logger"
 	"latere.ai/x/wallfacer/internal/pkg/gitbranch"
+	"latere.ai/x/wallfacer/internal/pkg/optional"
 	"latere.ai/x/wallfacer/internal/pkg/watcher"
 	"latere.ai/x/wallfacer/internal/store"
 	"latere.ai/x/wallfacer/internal/work"
@@ -44,7 +45,7 @@ func (b *Board) tryAutoSubmit(ctx context.Context) {
 // back waits for the person, and so do the conflicts of a branch that an agent has resolved.
 func (b *Board) readyToSubmit(t *store.Task) bool {
 	return t.Status == store.TaskStatusWaiting && !t.HasLeft() && !isLeftToPerson(t) && !t.WaitsForAnswer() && t.Parts.Open() == 0 && t.Landing == nil && t.Syncs == nil &&
-		value(t.StopReason) == "end_turn" && len(t.WorktreePaths) > 0 && len(missingTaskWorktrees(t)) == 0
+		optional.Value(t.StopReason) == "end_turn" && len(t.WorktreePaths) > 0 && len(missingTaskWorktrees(t)) == 0
 }
 
 // isLeftToPerson reports whether nothing follows by itself on the work of a waiting task,

@@ -16,6 +16,7 @@ import (
 	"latere.ai/x/pkg/statemachine"
 
 	"latere.ai/x/wallfacer/internal/pkg/jsonopt"
+	"latere.ai/x/wallfacer/internal/pkg/optional"
 	"latere.ai/x/wallfacer/internal/reply"
 	"latere.ai/x/wallfacer/internal/store"
 	"latere.ai/x/wallfacer/internal/work"
@@ -145,10 +146,10 @@ func (h *Handler) checkChange(ctx context.Context, s *store.Store, id uuid.UUID,
 	if c.Prompt != nil && strings.TrimSpace(*c.Prompt) == "" {
 		return &refusal{failure: failTaskPromptMissing}
 	}
-	if refused := h.checkWorkflow(value(c.Flow)); refused != nil {
+	if refused := h.checkWorkflow(optional.Value(c.Flow)); refused != nil {
 		return refused
 	}
-	return checkDependencies(ctx, s, id, value(c.DependsOn))
+	return checkDependencies(ctx, s, id, optional.Value(c.DependsOn))
 }
 
 // archiveTask puts a task that is over into the archive, or takes one out of it.
@@ -209,7 +210,7 @@ func (c *taskChange) edit(task *store.Task) (store.TaskEdit, error) {
 
 // retries reports whether c sends a task that has run back to the backlog.
 func (c *taskChange) retries(task *store.Task) bool {
-	return value(c.Status) == store.TaskStatusBacklog && work.CanBeginAgain(task.Status)
+	return optional.Value(c.Status) == store.TaskStatusBacklog && work.CanBeginAgain(task.Status)
 }
 
 // checkMove returns what stands in the way of moving the task, or nil. A request
@@ -256,7 +257,7 @@ func (b *Board) moveTask(ctx context.Context, s *store.Store, task *store.Task, 
 		if task.Status == store.TaskStatusBacklog {
 			return workRefusal(b.work.Unqueue(ctx, task.ID), failTaskStatus)
 		}
-		return workRefusal(b.work.BeginAgain(ctx, task.ID, value(c.Prompt), value(c.FreshStart)), failTaskStatus)
+		return workRefusal(b.work.BeginAgain(ctx, task.ID, optional.Value(c.Prompt), optional.Value(c.FreshStart)), failTaskStatus)
 	default:
 		if runsAgain(task) {
 			return workRefusal(b.work.RunAgain(ctx, task.ID), failTaskStatus)

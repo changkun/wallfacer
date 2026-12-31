@@ -17,6 +17,7 @@ import (
 	"latere.ai/x/wallfacer/internal/constants"
 	"latere.ai/x/wallfacer/internal/envconfig"
 	"latere.ai/x/wallfacer/internal/executor"
+	"latere.ai/x/wallfacer/internal/pkg/optional"
 	"latere.ai/x/wallfacer/internal/reply"
 )
 
@@ -97,7 +98,7 @@ func validateBaseURL(ctx context.Context, u string) error {
 // settingsURL checks the address of a provider that a request sets, if any. It
 // answers the request when it returns false.
 func settingsURL(w http.ResponseWriter, r *http.Request, field string, address *string) bool {
-	if value(address) == "" {
+	if optional.Value(address) == "" {
 		return true
 	}
 	if err := validateBaseURL(r.Context(), *address); err != nil {
@@ -299,7 +300,7 @@ func (h *Handler) UpdateEnvConfig(w http.ResponseWriter, r *http.Request) {
 		h.host.LookForUpdates(*req.LookForUpdates)
 	}
 
-	h.readSettings(req.MaxParallelTasks != nil, value(req.NotifyWaiting), value(req.NotifyFailing))
+	h.readSettings(req.MaxParallelTasks != nil, optional.Value(req.NotifyWaiting), optional.Value(req.NotifyFailing))
 	w.WriteHeader(http.StatusNoContent)
 }
 

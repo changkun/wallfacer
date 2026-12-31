@@ -27,6 +27,7 @@ import (
 
 	"latere.ai/x/wallfacer/internal/pkg/gitref"
 	"latere.ai/x/wallfacer/internal/pkg/jsonopt"
+	"latere.ai/x/wallfacer/internal/pkg/optional"
 )
 
 var (
@@ -370,11 +371,11 @@ func (h *Handler) UpdateWorkspace(w http.ResponseWriter, r *http.Request) {
 		}
 		limits[field] = limit
 	}
-	if refused := h.checkWorkflow(value(req.Workflow)); refused != nil {
+	if refused := h.checkWorkflow(optional.Value(req.Workflow)); refused != nil {
 		refused.answer(w, r)
 		return
 	}
-	if value(req.Shown) && h.joined(cmp.Or(value(req.Organization), before.Organization)) == nil {
+	if optional.Value(req.Shown) && h.joined(cmp.Or(optional.Value(req.Organization), before.Organization)) == nil {
 		fail(w, r, failNoTeam, nil)
 		return
 	}

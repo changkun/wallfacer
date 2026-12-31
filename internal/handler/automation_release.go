@@ -17,6 +17,7 @@ import (
 	"latere.ai/x/wallfacer/internal/logger"
 	"latere.ai/x/wallfacer/internal/pkg/gitorigin"
 	"latere.ai/x/wallfacer/internal/pkg/gitremote"
+	"latere.ai/x/wallfacer/internal/pkg/optional"
 	"latere.ai/x/wallfacer/internal/pkg/watcher"
 	"latere.ai/x/wallfacer/internal/release"
 	"latere.ai/x/wallfacer/internal/shipping"
@@ -36,7 +37,7 @@ var (
 )
 
 // releasesAlone returns what the person has chosen about releases without them.
-func (b *Board) releasesAlone() shipchoice.Alone { return value(b.alone.Load()) }
+func (b *Board) releasesAlone() shipchoice.Alone { return optional.Value(b.alone.Load()) }
 
 // makesReleases reports whether releases are made without a person.
 func (b *Board) makesReleases() bool { return b.releasesAlone().IsOn() && b.mayReleaseAlone() }

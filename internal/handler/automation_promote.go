@@ -14,6 +14,7 @@ import (
 
 	"latere.ai/x/wallfacer/internal/constants"
 	"latere.ai/x/wallfacer/internal/logger"
+	"latere.ai/x/wallfacer/internal/pkg/optional"
 	"latere.ai/x/wallfacer/internal/pkg/watcher"
 	"latere.ai/x/wallfacer/internal/rules"
 	"latere.ai/x/wallfacer/internal/schedule"
@@ -64,7 +65,7 @@ func (b *Board) findReadyTasks(ctx context.Context, s *store.Store) []uuid.UUID 
 	}
 	backlog := s.ListTasksByStatus(ctx, store.TaskStatusBacklog)
 	b.promoteWhenDue(ctx, backlog)
-	slices.SortStableFunc(backlog, func(a, b store.Task) int { return value(a.QueuedAt).Compare(value(b.QueuedAt)) })
+	slices.SortStableFunc(backlog, func(a, b store.Task) int { return optional.Value(a.QueuedAt).Compare(optional.Value(b.QueuedAt)) })
 	var queued, ids []uuid.UUID
 	for _, t := range backlog {
 		switch {

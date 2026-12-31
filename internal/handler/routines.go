@@ -17,6 +17,7 @@ import (
 	"latere.ai/x/wallfacer/internal/attachment"
 	"latere.ai/x/wallfacer/internal/harness"
 	"latere.ai/x/wallfacer/internal/logger"
+	"latere.ai/x/wallfacer/internal/pkg/optional"
 	"latere.ai/x/wallfacer/internal/reply"
 	"latere.ai/x/wallfacer/internal/schedule"
 	"latere.ai/x/wallfacer/internal/store"
@@ -88,7 +89,7 @@ func (h *Handler) routineResponse(t *store.Task) RoutineResponse {
 		Files:                  t.Files,
 		Criteria:               t.Criteria,
 		Budget:                 t.Budget,
-		Model:                  value(t.ModelOverride),
+		Model:                  optional.Value(t.ModelOverride),
 		Sandbox:                t.Sandbox,
 		SandboxByActivity:      t.SandboxByActivity,
 		Project:                t.Project,
@@ -248,7 +249,7 @@ func (b *Board) CreateRoutine(w http.ResponseWriter, r *http.Request) {
 		Kind:                   store.TaskKindRoutine,
 		Tags:                   req.Tags,
 		Project:                req.Project,
-		RoutineIntervalSeconds: value(req.IntervalMinutes) * 60,
+		RoutineIntervalSeconds: optional.Value(req.IntervalMinutes) * 60,
 		RoutineDaily:           req.Daily,
 		RoutineEnabled:         enabled,
 		RoutineSpawnFlow:       req.SpawnFlow,

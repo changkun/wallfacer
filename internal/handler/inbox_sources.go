@@ -15,6 +15,7 @@ import (
 	"latere.ai/x/wallfacer/internal/automation"
 	"latere.ai/x/wallfacer/internal/issues"
 	"latere.ai/x/wallfacer/internal/logger"
+	"latere.ai/x/wallfacer/internal/pkg/optional"
 	"latere.ai/x/wallfacer/internal/production"
 	"latere.ai/x/wallfacer/internal/reply"
 	"latere.ai/x/wallfacer/internal/rules"
@@ -29,7 +30,7 @@ var (
 )
 
 // inboxNow returns what is done with issues and errors that are no task yet.
-func (b *Board) inboxNow() *automation.Inbox { return new(value(b.inbox.Load())) }
+func (b *Board) inboxNow() *automation.Inbox { return new(optional.Value(b.inbox.Load())) }
 
 // InboxSources has from where issues and errors can come to the Inbox of a workspace.
 //
@@ -148,14 +149,14 @@ func (b *Board) changeSource(ctx context.Context, id automation.SourceID, takes 
 		return &refusal{failure: failSourceTakes}
 	}
 	is := *was
-	is.Takes = value(cmp.Or(takes, &is.Takes))
+	is.Takes = optional.Value(cmp.Or(takes, &is.Takes))
 	if id != automation.Errors {
 		if label != nil {
 			is.Label = strings.TrimSpace(*label)
 			is.Takes = cmp.Or(is.Takes, automation.Ask)
 		}
 		switch {
-		case is.Label == "" && value(takes).Reads():
+		case is.Label == "" && optional.Value(takes).Reads():
 			return &refusal{failure: failLabelMissing}
 		case is.Label == "":
 			is.Takes = automation.Off

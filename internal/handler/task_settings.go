@@ -19,6 +19,7 @@ import (
 	"latere.ai/x/wallfacer/internal/flow"
 	"latere.ai/x/wallfacer/internal/harness"
 	joining "latere.ai/x/wallfacer/internal/joining/client"
+	"latere.ai/x/wallfacer/internal/pkg/optional"
 	"latere.ai/x/wallfacer/internal/store"
 )
 
@@ -154,14 +155,14 @@ func (f *refusal) answer(w http.ResponseWriter, r *http.Request) {
 // checkSettings returns why the settings cannot be used, or nil. It is the only
 // place that decides this, for every request that sets them.
 func (h *Handler) checkSettings(s taskSettings) *refusal {
-	if refused := checkBudget(value(s.Budget)); refused != nil {
+	if refused := checkBudget(optional.Value(s.Budget)); refused != nil {
 		return refused
 	}
-	byActivity := value(s.SandboxByActivity)
-	if !knownHarnesses(value(s.Sandbox), byActivity) {
+	byActivity := optional.Value(s.SandboxByActivity)
+	if !knownHarnesses(optional.Value(s.Sandbox), byActivity) {
 		return &refusal{failure: failTaskHarnessUnknown}
 	}
-	if err := h.canRun(harness.Choice{Model: value(s.Model), Harness: value(s.Sandbox)}, byActivity); err != nil {
+	if err := h.canRun(harness.Choice{Model: optional.Value(s.Model), Harness: optional.Value(s.Sandbox)}, byActivity); err != nil {
 		return &refusal{failure: failTaskModelUnusable, cause: err}
 	}
 	return nil
@@ -195,10 +196,10 @@ func knownHarnesses(chosen harness.ID, byActivity map[store.SandboxActivity]harn
 
 // apply puts the settings into the options of a new task.
 func (s taskSettings) apply(o *store.TaskCreateOptions) {
-	o.Budget = value(s.Budget)
-	o.ModelOverride = value(s.Model)
-	o.Sandbox = value(s.Sandbox)
-	o.SandboxByActivity = value(s.SandboxByActivity)
+	o.Budget = optional.Value(s.Budget)
+	o.ModelOverride = optional.Value(s.Model)
+	o.Sandbox = optional.Value(s.Sandbox)
+	o.SandboxByActivity = optional.Value(s.SandboxByActivity)
 }
 
 // edit is the change that the settings make to a task that exists.
@@ -209,14 +210,6 @@ func (s taskSettings) edit() store.TaskEdit {
 		SandboxByActivity: s.SandboxByActivity,
 		Budget:            s.Budget,
 	}
-}
-
-func value[T any](p *T) T {
-	if p == nil {
-		var zero T
-		return zero
-	}
-	return *p
 }
 
 // checkDependencies returns why a task cannot wait for the given ones, or nil.
