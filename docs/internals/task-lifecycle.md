@@ -172,7 +172,9 @@ The agent of a task can have other agents do parts of its work ([the design](../
 2. What the lead has changed is committed, with the commit hooks of the person, because each part begins with this commit. When that is not possible, the agent is told why, and the plan stays until it has put that right. The commit is made at the end of every turn that leaves parts open, also without a plan.
 3. `Store.SplitWork` makes, changes and cancels the parts in one change.
 
-A turn that leaves parts open is not the end of the work: no evidence is asked for, no hook runs, no summary is written, and the automation does not submit the task. It is `waiting`, and `WaitsForParts` tells that from one that waits for its person. The console shows such a task as one at work (`asSeen` in `frontend/src/task/parts.ts`), and adds what the parts have used to its time and cost.
+A turn that leaves parts open is not the end of the work: no evidence is asked for, no hook runs, no summary is written, and the automation does not submit the task. It is `waiting`, and `WaitsForParts` tells that from one that waits for its person. The console shows such a task as one at work (`asSeen` in `frontend/src/task/parts.ts`), and adds what the parts have used to its time and cost. It does so too between the end of the last part and the next turn of the lead, which can wait for a free place; `Store.StopTurn` accepts such a task as well. While a part is open the console offers nothing that is about the whole: no merge, review or sync.
+
+The reasons of the lead come from `Plan` of the task, not from its events. The last one stands above the list of the parts, and `plansOf` in `frontend/src/task/open/events.ts` puts each at its time into *Activity*.
 
 **A part** begins when the parts that it comes after are done and there is a free place, by the watcher [messages](automation.md#messages). It has a working copy of its own, made from the last commit in that of the lead. Its agent is told by `part.tmpl` what its lead has written and where it finds the whole task; nothing of other tasks, the notes or the budget. Of the hooks, only `made` runs, for a part that changes files. When the lead has changed the file with the hooks, the part waits for the person to allow it. The notice names the task, and the lead is not called for this. A part gets no title and no summary.
 
@@ -189,7 +191,7 @@ A part whose work cannot be committed, does not pass or does not fit is `waiting
 
 **A name in place of an ID.** A part writes to `lead` and to nobody else, and the lead writes to a part by its name. Whatever the lead writes has the part go on, also one that has failed. A new `agent` for a part begins a conversation of its own in the copy of the first one, and is told what it takes over.
 
-**The end.** `work.Stop`, cancelling and deleting do to the parts what they do to the task. When the server stops in the middle of a turn, a part and a task with open parts go on by themselves afterwards, with a message that says what has happened.
+**The end.** `work.Stop`, cancelling and deleting do to the parts what they do to the task. For a part, `work.Stop` is the end: it is cancelled, its copy goes, and the lead is called. When the server stops in the middle of a turn, a part and a task with open parts go on by themselves afterwards, with a message that says what has happened.
 
 ### After the Landing
 
