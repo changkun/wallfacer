@@ -8,10 +8,13 @@ import (
 	"os/exec"
 	"path/filepath"
 	"strings"
+	"sync"
 	"testing"
 	"time"
 
 	"latere.ai/x/wallfacer/internal/pkg/gittree"
+	"latere.ai/x/wallfacer/internal/pkg/procgroup"
+	"latere.ai/x/wallfacer/internal/testenv/testwait"
 )
 
 func git(t *testing.T, dir string, args ...string) string {
@@ -148,6 +151,44 @@ func TestOf_AfterGitHasDeletedTheTree(t *testing.T) {
 			t.Errorf("the tree has %q", content)
 		}
 		git(t, dir, "gc", "-q", "--prune=now")
+	}
+}
+
+// A server can be killed while it reads the files of a working copy. Nobody deletes what it then
+// leaves in the temporary folder of the system.
+func TestOf_KilledLeavesNothingInTheTemporaryFolder(t *testing.T) {
+	const folderVar, begunVar = "WALLFACER_GITTREE_TEST_FOLDER", "WALLFACER_GITTREE_TEST_BEGUN"
+	if dir := os.Getenv(folderVar); dir != "" { // the process that is killed
+		tree, err := gittree.Of(t.Context(), dir)
+		t.Fatalf("tree = %q, error %v, want no end before the process is killed", tree, err)
+	}
+	t.Parallel()
+	dir, temporary, begun := t.TempDir(), t.TempDir(), filepath.Join(t.TempDir(), "begun")
+	git(t, dir, "init", "-q")
+	// Git gives each file to this command when it adds it, and waits for its end.
+	git(t, dir, "config", "filter.endless.clean", `echo > "$`+begunVar+`"; sleep 600`)
+	write(t, filepath.Join(dir, ".gitattributes"), "*.txt filter=endless\n")
+	write(t, filepath.Join(dir, "a.txt"), "one")
+
+	cmd := exec.CommandContext(t.Context(), os.Args[0], "-test.run=^"+t.Name()+"$")
+	cmd.Env = append(os.Environ(), folderVar+"="+dir, begunVar+"="+begun, "TMPDIR="+temporary, "TMP="+temporary, "TEMP="+temporary)
+	group, err := procgroup.Start(cmd)
+	if err != nil {
+		t.Fatal(err)
+	}
+	end := sync.OnceFunc(func() {
+		_ = group.Kill() // it only fails when nothing of it runs
+		_ = cmd.Wait()   // which is an error after that
+	})
+	t.Cleanup(end)
+	testwait.Until(t, func() bool { _, err := os.Stat(begun); return err == nil }, "git to read the file")
+	end()
+	left, err := os.ReadDir(temporary)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, entry := range left {
+		t.Errorf("%s is left", entry.Name())
 	}
 }
 

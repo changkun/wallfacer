@@ -29,11 +29,13 @@ func Of(ctx context.Context, worktree string) (string, error) {
 	if err != nil {
 		return "", err
 	}
-	tmp, err := os.MkdirTemp("", "wallfacer-tree-")
+	// When this program is killed, nobody would ever delete the folder among those of the system.
+	// Here it goes with the working copy, and git does not look at it.
+	tmp, err := os.MkdirTemp(at.Own, "wallfacer-tree-")
 	if err != nil {
 		return "", err
 	}
-	defer func() { _ = os.RemoveAll(tmp) }() // a leftover in the temporary folder harms nobody
+	defer func() { _ = os.RemoveAll(tmp) }() // what stays goes with the working copy too
 
 	// Starting from the real index spares git reading every unchanged file.
 	index := filepath.Join(tmp, "index")
