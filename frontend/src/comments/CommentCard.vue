@@ -12,6 +12,7 @@ import { useAction } from '../ui/action';
 import AppIcon from '../ui/AppIcon.vue';
 import MarkdownText from '../ui/MarkdownText.vue';
 import CommentForm from './CommentForm.vue';
+import { useGiving } from './giving';
 import ReceiverLink from './ReceiverLink.vue';
 import { ownUnsent, useThreadStore, type Thread } from './threads';
 
@@ -46,6 +47,15 @@ function write(what: string, words = '') {
 const changeable = (c: ThreadComment, i: number) => !props.closed && !props.thread.shared && !c.agent && i >= props.thread.sent;
 /** Only others have said something new, so it does not go with what the person sends. */
 const forPeople = computed(() => props.thread.state === 'open' && !ownUnsent([props.thread]).length);
+
+/** What others of a team say is often meant for people, so an agent gets it only when the person ticks it. */
+const othersSaid = computed(() => props.thread.said.some((c) => c.person));
+const give = useGiving();
+async function answer(words: string, atOnce: boolean) {
+  const { about, thread } = props;
+  await threads.say(about, thread.id, words);
+  if (atOnce) give(about, thread.id);
+}
 
 const removing = useAction((c: ThreadComment) => threads.rewrite(props.about, props.thread.id, c.id, ''), { failed: t('The comment was not removed.') });
 const settling = useAction(() => threads.resolve(props.about, props.thread.id, !resolved.value), { failed: t('The comment was not changed.') });
@@ -89,7 +99,7 @@ async function settle() {
       <p v-if="note" class="comment__quiet comment__note">{{ note }}</p>
       <CommentForm
         v-if="writing === 'answer'" v-model="text" label="Reply" verb="Reply" undo="Cancel"
-        :send="(words) => threads.say(about, thread.id, words)" @sent="writing = ''" @undo="writing = ''"
+        agent :unticked="othersSaid" :send="answer" @sent="writing = ''" @undo="writing = ''"
       />
       <div v-else-if="thread.state !== 'open' || thread.shared" class="comment__actions">
         <button v-if="!closed" type="button" class="btn quiet" @click="write('answer')">Reply</button>
@@ -107,7 +117,7 @@ async function settle() {
   gap: 8px;
   padding: 8px 8px 8px 12px;
   border: 1px solid var(--rule-2);
-  border-radius: var(--r-lg);
+  border-radius: var(--r-float);
   background: var(--bg-card);
   font: var(--fs-base) / 1.5 var(--font-sans);
   overflow-wrap: anywhere;

@@ -3,6 +3,7 @@
 import type { AgentAtWork, ChatMessage, ChatSession, CommentList, FolderGit, Notice, Preview, ShippingPage, Task, TaskCounts, TaskEvent, WorkspaceState } from '../src/api/types.gen';
 import { answerTo, recorded } from './answers';
 import { Channels } from './channels';
+import { answer } from './comments';
 import { PARALLEL } from './computer';
 import { previewOf, RUNNING } from './exampleApp';
 import { Output } from './output';
@@ -69,6 +70,14 @@ export class World {
     workspace.parallel_limit = PARALLEL;
     const messages = await Promise.all(chats.map(async ({ id }) => [id, await answerTo('GET /agent/messages', `/agent/messages?thread=${id}`)] as const));
     return new World({ workspace, tasks, chats, messages: new Map(messages), shipping, notices });
+  }
+
+  // ---- Comments on files
+
+  /** The task or the chat that got comments on files has done what it does. */
+  answerComments(by: string) {
+    answer(this.comments.threads.filter((thread) => thread.receiver?.id === by));
+    this.channels.tell('/comments/stream', 'comments', {});
   }
 
   // ---- Tasks

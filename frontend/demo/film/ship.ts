@@ -36,8 +36,7 @@ export const ship: Film = {
     await stage.press(line);
     await stage.write(field(t('Comment on line {0}', 12)), COMMENT);
     await stage.wait(300);
-    await stage.press(control(t('Comment'), '.comment-form'));
-    await stage.press(part('.reply .send-button'));
+    await stage.press(control(t('Send'), '.comment-form'));
     await stage.wait(1200);
     await stage.seen(merge, 30_000);
     await stage.reach(partWith('.diff-line', 'TALLY_LONG'));

@@ -37,10 +37,11 @@ export const useReplyStore = defineStore('replies', () => {
   const written = (taskId: string) => of(taskId).comments.filter((c) => c.text.trim());
   /** Whether there is something to send. */
   const isBegun = (taskId: string) => !!of(taskId).text.trim() || !!of(taskId).files.length || !!written(taskId).length || !!unsent(threads.of(aboutTask(taskId))).length;
-  /** Hands a comment to the server. It is no draft any more then. */
+  /** Hands a comment to the server, and says which one it is there. It is no draft any more then. */
   async function post(taskId: string, c: LineComment) {
-    await threads.begin(aboutTask(taskId), { folder: c.repository, path: c.path, removed: c.removed, from: c.line, to: c.line, lines: c.code, text: c.text.trim() });
+    const thread = await threads.begin(aboutTask(taskId), { folder: c.repository, path: c.path, removed: c.removed, from: c.line, to: c.line, lines: c.code, text: c.text.trim() });
     remove(taskId, c.at);
+    return thread;
   }
 
   /** Takes a message back before the agent reads it; with `edit` into the field. */

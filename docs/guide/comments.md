@@ -1,6 +1,6 @@
 # Comments
 
-Say what should be different at the place where it is: beside the lines of a spec, of code, or of the changes of a task. One press gives your comments to an agent, which does what they ask and answers each one where you wrote it.
+Say what should be different at the place where it is: beside the lines of a spec, of code, or of the changes of a task. An agent does what your comment asks and answers it where you wrote it.
 
 ## Writing a comment
 
@@ -10,13 +10,18 @@ Say what should be different at the place where it is: beside the lines of a spe
 | Code, in the [editor](files.md#comments-on-code) | Press **+** beside the number of a line. When several lines are selected, the comment is on all of them | The task that wrote the lines, or a new one |
 | The changes of a task, under [Changes](oversight.md#the-changes) | Press the number of a line | This task |
 
+**Send to agent** in the field says what becomes of the comment:
+
+- Ticked, as it is each time at first, the agent gets the comment at once. If it is at work, it reads the comment after what it does now.
+- Without the tick, the comment stays at its line and nobody works on it. This way you can write several and [send them together](#sending-comments).
+
 Comments stay when you close the page. You can change or remove one until an agent has it.
 
 ![A comment below a line of a file in the editor, and the button that sends it](images/file-comments.png)
 
 ## Sending comments
 
-One button, **Send** with their number, gives all comments that are not sent to an agent. In Plan these are the comments on the spec that you see, also those on removed lines; in the editor all on code, also in other files. Where the agent can be chosen, a menu stands beside the button. Comments on the changes of a task go with your next message to it: its button then says **Send with 3 comments**.
+One button, **Send** with their number, gives all comments that stayed at their lines to an agent. In Plan these are the comments on the spec that you see, also those on removed lines; in the editor all on code, also in other files. Where the agent can be chosen, a menu stands beside the button. Comments on the changes of a task go with your next message to it: its button then says **Send with 3 comments**.
 
 - **On a spec**, the chat about it goes on. Choose **a new chat** in the menu when the old one is about something else. Without a chat about it, a new one begins.
 - **On code that a task wrote**, this task goes on, also when it is done: it knows why the lines are as they are. It works in a new copy, and you accept the result once more.
@@ -37,7 +42,7 @@ What the agent did, or why it did nothing, is below each comment. The comment it
 | Not merged | The agent has answered, and its change is not in the file yet. A press opens the task |
 | Resolved | You are done with it |
 
-An answer does not close a comment. Press **Resolve** when you agree, or **Reply** when you do not; your reply goes with the next comments that you send. **Resolved** beside a spec shows those that are done; in a narrow window their number stands below the text. In the editor their signs are grey.
+An answer does not close a comment. Press **Resolve** when you agree, or **Reply** when you do not. A reply has the same tick, **Send to agent**. It is off at first where others of your team have written, because their words would go to the agent too. **Resolved** beside a spec shows those that are done; in a narrow window their number stands below the text. In the editor their signs are grey.
 
 ## When the lines change
 

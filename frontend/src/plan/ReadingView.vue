@@ -6,6 +6,7 @@ import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { useRouter } from 'vue-router';
 import CommentCard from '../comments/CommentCard.vue';
 import CommentForm from '../comments/CommentForm.vue';
+import { useGiving } from '../comments/giving';
 import SendComments from '../comments/SendComments.vue';
 import { useThreadStore } from '../comments/threads';
 import { t } from '../i18n';
@@ -196,10 +197,12 @@ function written() {
   stopWriting();
   if (!wide.value) openBelow(blockAt(blocksOf(body.value!), to)!.line);
 }
-function send(text: string) {
+const give = useGiving();
+async function send(text: string, atOnce: boolean) {
   const { path, folder, above } = at.value!;
   const { from, to, lines } = writing.value!;
-  return comments.begin('', { folder, path, from: from + above, to: to + above, lines, text });
+  const thread = await comments.begin('', { folder, path, from: from + above, to: to + above, lines, text });
+  if (atOnce) give('', thread);
 }
 </script>
 
@@ -227,7 +230,7 @@ function send(text: string) {
       <template v-else-if="body">
         <p v-if="!threads.length && !writing" class="reading__none">Select some text to comment on it.</p>
         <CommentMargin :root="body" :threads="threads" :open="shown" :writing-at="writing?.from" :note="note" @toggle="toggle">
-          <div class="reading__write"><CommentForm label="Write a comment" verb="Comment" undo="Cancel" :send="send" @sent="written" @undo="stopWriting" /></div>
+          <div class="reading__write"><CommentForm label="Write a comment" verb="Comment" undo="Cancel" agent :send="send" @sent="written" @undo="stopWriting" /></div>
         </CommentMargin>
       </template>
     </aside>
@@ -238,7 +241,7 @@ function send(text: string) {
     <template v-if="!wide">
       <BelowLine v-if="body && (writing || below.length)" :root="body" :html="html" :line="writing?.to ?? line">
         <div class="reading__below">
-          <CommentForm v-if="writing" label="Write a comment" verb="Comment" undo="Cancel" :send="send" @sent="written" @undo="stopWriting" />
+          <CommentForm v-if="writing" label="Write a comment" verb="Comment" undo="Cancel" agent :send="send" @sent="written" @undo="stopWriting" />
           <template v-else><CommentCard v-for="t in below" :key="t.id" about="" :thread="t.thread" :note="note(t)" :open="t.resolved" @update:open="pressed = null" /></template>
         </div>
       </BelowLine>

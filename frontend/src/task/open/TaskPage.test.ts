@@ -2,7 +2,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { defineComponent, h, ref } from 'vue';
 import { alerts, aWorkspace, control, FakeStream, field, fill, key, openWorkspace, press, Refusal, serve, settle, show, stores, textIn, textsIn, windowIs, wordsOf, type Answers } from '../../../tests/page';
 import { aChat } from '../../../tests/chat';
-import { aThread, commentsOnTask, said } from '../../../tests/comments';
+import { aThread, commentsOnTask, forLater, said } from '../../../tests/comments';
 import { atFoot, fieldAtFoot, withFoot } from '../../../tests/foot';
 import { aFile, aKept, drop, keeping, listed } from '../../../tests/files';
 import { settingsWith } from '../../../tests/models';
@@ -676,6 +676,7 @@ describe('the changes', () => {
     const { server } = await open({}, changed(), 'changes');
     await press('Comment on line 2', document.querySelector('.diff-line.is-add')!);
     await fill(field('Comment on line 2'), 'Not this word');
+    await forLater();
     await press('Comment', document.querySelector('.diff-below')!);
     expect(cards()).toEqual(['You just now Not sent Not this word']);
     await press('Overview');
@@ -685,6 +686,16 @@ describe('the changes', () => {
     expect(document.querySelector('.diff-line.is-target')!.textContent).toContain('new');
     await press('Send with 1 comment');
     expect(server.sent('POST /tasks/t1/feedback')).toEqual([{ message: '', comments: ['c1'] }]);
+  });
+
+  it('give a comment to the agent at once while that is ticked, and leave what else is written', async () => {
+    const { server } = await open({}, changed(aThread('c1', 'open')), 'changes');
+    await fill(field('Message to the agent'), 'Half a sentence');
+    await press('Comment on line 1');
+    await fill(field('Comment on line 1'), 'Why?');
+    await press('Send', document.querySelector('.comment-form')!);
+    expect(server.sent('POST /tasks/t1/feedback')).toEqual([{ message: '', comments: ['c2'] }]);
+    expect(textIn(field('Message to the agent'))).toBe('Half a sentence');
   });
 
   it('are cut by a thin line, with the name of the function where there is one', async () => {
@@ -704,6 +715,7 @@ describe('the changes', () => {
     await open({}, changed(), 'changes');
     await press('Comment on line 2', document.querySelector('.diff-line.is-add')!);
     await fill(field('Comment on line 2'), 'Not `this` **word**\n\nIt is old.');
+    await forLater();
     await press('Comment', document.querySelector('.diff-below')!);
     expect(cards()).toHaveLength(1);
     expect(wordsOf(document.querySelector('.reply .attached')!)).toBe('1 comment');
@@ -723,6 +735,7 @@ describe('the changes', () => {
     const [, first] = document.querySelectorAll('.comment');
     await press('Reply', first);
     await fill(field('Reply'), 'Shorter is not clearer.');
+    await forLater();
     await press('Reply', first);
     expect(cards()[1]).toBe('You just now Why? Agent just now It is shorter. You just now Not sent Shorter is not clearer.');
     expect(wordsOf(document.querySelector('.reply .attached')!)).toBe('1 comment');
@@ -769,6 +782,7 @@ describe('the changes', () => {
     await open({}, { ...changed(), 'POST /tasks/t1/comments': new Refusal(500, 'The disk is full.') }, 'changes');
     await press('Comment on line 1');
     await fill(field('Comment on line 1'), 'Why?');
+    await forLater();
     await press('Comment', document.querySelector('.diff-below')!);
     expect(alerts()).toEqual(['The comment was not saved. The disk is full.']);
     expect(textIn(field('Comment on line 1'))).toBe('Why?');
@@ -988,6 +1002,7 @@ describe('on a phone', () => {
     expect(fieldAtFoot()).toBe(field('Comment on line 2'));
     await press('Comment', atFoot()[0]).catch(() => { /* There is nothing in it yet. */ });
     await fill(field('Comment on line 2'), 'Not this word');
+    await forLater();
     await press('Comment', fieldAtFoot()!.closest<HTMLElement>('.at-foot')!);
     expect(fieldAtFoot()).toBe(field('Message to the agent'));
     expect(control('Send with 1 comment')).toBeTruthy();

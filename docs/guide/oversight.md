@@ -36,7 +36,7 @@ The filter finds steps wherever they stand. **Raw** shows what the program of th
 
 ### The changes
 
-**Changes** shows the commits and all changes against the base branch. A press on the number of a line lets you write a [comment](comments.md) there. The comments and your message are sent together, and the agent answers each comment where you wrote it.
+**Changes** shows the commits and all changes against the base branch. A press on the number of a line lets you write a [comment](comments.md) there. The agent gets it at once, or with your next message if you take the tick at **Send to agent** away, and answers it where you wrote it.
 
 ![The files that a waiting task has changed, with a comment on one line](images/task-changes.png)
 

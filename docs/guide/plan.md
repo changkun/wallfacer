@@ -185,7 +185,7 @@ Such a spec is marked **Outdated**. Press **Code changed** on its page to see wh
 
 ## Comments
 
-Select some text of a spec and press **Comment**. The comment is beside the text, or below its lines in a narrow window. **Send** gives all that are not sent to an agent, which changes the spec and answers below the comment. [Comments](comments.md) says how this goes.
+Select some text of a spec and press **Comment**. The comment is beside the text, or below its lines in a narrow window. An agent gets it at once, changes the spec and answers below the comment. Without the tick at **Send to agent** the comment waits, and **Send** gives all that wait to the agent. [Comments](comments.md) says how this goes.
 
 Comments are not kept in the repository. They are yours alone until you share them, and those on a spec [in the app](#where-specs-are) always are. A Wallfacer server then passes them on to everybody in your organization on it who works on the same repository, that is, who has a folder with the same git remote and can read the repository at its host. There is no public server, so somebody in your team has to [run one](#running-a-server).
 

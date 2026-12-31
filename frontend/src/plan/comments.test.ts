@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, it, onTestFinished, vi } from 'vitest';
 import type { OrganizationsHere } from '../api/types';
 import type { CommentThread, SpecCommentPerson, SpecHeader } from '../api/types.gen';
-import { aThread, commentsOnFiles, said } from '../../tests/comments';
+import { aThread, commentsOnFiles, forLater, said } from '../../tests/comments';
 import { useChatWindowStore } from '../chat/chatWindow';
 import { useAuthStore } from '../stores/auth';
 import { useConfigStore } from '../stores/config';
@@ -75,6 +75,7 @@ describe('a comment', () => {
     await press('Comment');
     const side = document.querySelector('.reading__side')!;
     await fill(field('Write a comment'), 'When?');
+    await forLater();
     await press('Comment', side);
     const begun = { folder: WS, path: 'specs/a.md', from: 7, to: 8, lines: 'The cart is emptied.\nAt midnight.', text: 'When?' };
     expect(server.sent('POST /comments')).toEqual([begun]);
@@ -115,11 +116,28 @@ describe('a comment', () => {
     expect(card().textContent).toContain('Ten entries.');
     await press('Reply', card());
     await fill(field('Reply', card()), 'Make it twenty.');
+    await forLater();
     await press('Reply', card());
     expect(server.sent('POST /comments/c1')).toEqual([{ text: 'Make it twenty.' }]);
     expect(card().textContent).toContain('Not sent');
     await press('Collapse');
     expect(card().textContent).not.toContain('Ten entries.');
+  });
+  it('goes to the agent at once with its answer', async () => {
+    threads = [onCart('c1', 'answered')];
+    await open();
+    await unfold();
+    await press('Reply', card());
+    await fill(field('Reply', card()), 'Make it twenty.');
+    await press('Send', card());
+    expect(server.sent('POST /comments/send')).toEqual([{ threads: ['c1'], new: false }]);
+  });
+  it('goes to the agent with the words of others only when that is ticked', async () => {
+    threads = [onCart('c1', 'answered', { said: [said('a', 'How small?', { person: 'kim' })] })];
+    await open();
+    await unfold();
+    await press('Reply', card());
+    expect((field('Send to agent') as HTMLInputElement).checked).toBe(false);
   });
   it('keeps an answer that was not sent, and says why', async () => {
     threads = [onCart('c1', 'answered')];
@@ -128,7 +146,7 @@ describe('a comment', () => {
     await unfold();
     await press('Reply', card());
     await fill(field('Reply', card()), 'My answer');
-    await press('Reply', card());
+    await press('Send', card());
     expect(alerts()[0]).toBe('The comment was not saved. The server did not take the comment.');
     expect(textIn(field('Reply', card()))).toBe('My answer');
   });
@@ -392,7 +410,7 @@ describe('on a phone', () => {
     await settle();
     await press('Reply');
     await fill(fieldAtFoot()!, 'Make it twenty.');
-    await press('Reply', atFoot().at(-1));
+    await press('Send', atFoot().at(-1));
     expect(server.sent('POST /comments/c1')).toEqual([{ text: 'Make it twenty.' }]);
     expect(fieldAtFoot()).toBeNull();
   });
@@ -402,7 +420,7 @@ describe('on a phone', () => {
     await select('The cart is emptied.');
     await press('Comment', atFoot().at(-1));
     await fill(fieldAtFoot()!, 'When?');
-    await press('Comment', atFoot().at(-1));
+    await press('Send', atFoot().at(-1));
     expect(server.sent('POST /comments')).toHaveLength(1);
     expect(document.querySelector('[data-below]')!.textContent).toContain('When?');
   });

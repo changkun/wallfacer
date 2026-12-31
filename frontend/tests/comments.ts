@@ -1,6 +1,12 @@
 import type { CommentList, CommentState, CommentThread, ThreadComment } from '../src/api/types.gen';
 import type { NewComment } from '../src/comments/threads';
-import { Refusal } from './page';
+import { field, Refusal, settle } from './page';
+
+/** Takes the tick away with which a comment goes to its agent at once. */
+export async function forLater() {
+  field('Send to agent').click();
+  await settle();
+}
 
 export const said = (id: string, text: string, over: Partial<ThreadComment> = {}): ThreadComment => ({ id, text, at: new Date().toISOString(), ...over });
 

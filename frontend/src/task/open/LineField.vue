@@ -4,15 +4,23 @@
 // comment that was begun earlier is only its words there until somebody goes on with it.
 import { ref, watch } from 'vue';
 import CommentForm from '../../comments/CommentForm.vue';
+import { useGiving } from '../../comments/giving';
 import { PHONE, useMedia } from '../../lib/useSize';
 import type { LineComment } from './diff';
-import { useReplyStore } from './reply';
+import { aboutTask, useReplyStore } from './reply';
 
 const props = defineProps<{ task: string; draft: LineComment; focus?: boolean }>();
 const replies = useReplyStore();
 const phone = useMedia(PHONE);
 const goesOn = ref(false);
 watch(() => props.focus, (now) => { goesOn.value = !!now; }, { immediate: true });
+
+const give = useGiving();
+async function save(text: string, atOnce: boolean) {
+  const { task, draft } = props;
+  const thread = await replies.post(task, { ...draft, text });
+  if (atOnce) give(aboutTask(task), thread);
+}
 </script>
 
 <template>
@@ -21,7 +29,7 @@ watch(() => props.focus, (now) => { goesOn.value = !!now; }, { immediate: true }
   </button>
   <CommentForm
     v-else :model-value="draft.text" :label="t('Comment on line {0}', draft.line)" placeholder="What should be different here?" verb="Comment" undo="Cancel" :focus="focus || phone"
-    :send="(text) => replies.post(task, { ...draft, text })" @update:model-value="replies.comment(task, { ...draft, text: $event })" @undo="replies.remove(task, draft.at)"
+    agent :send="save" @update:model-value="replies.comment(task, { ...draft, text: $event })" @undo="replies.remove(task, draft.at)"
   />
 </template>
 

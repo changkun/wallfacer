@@ -1,6 +1,6 @@
 // The state of the demo, with the recording that is published.
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import type { TaskDiff, Message } from '../src/api/types.gen';
+import type { CommentThread, TaskDiff, Message } from '../src/api/types.gen';
 import type { Given } from './transport';
 import { serverOf } from './server';
 import { answered, script } from './stories';
@@ -53,6 +53,17 @@ describe('an agent', () => {
     expect((await world.detail<TaskDiff>(CSV, 'diff')).diff).not.toBe(before);
     const { threads } = await said('GET', `/api/o/local/w/w1/tasks/${CSV}/comments`);
     expect(threads.find((thread: { id: string }) => thread.id === id)).toMatchObject({ state: 'answered', said: [{}, { agent: true }] });
+  });
+
+  it('gets a comment on code as a new task, and one on a spec in a chat', async () => {
+    const at = '/api/o/local/w/w1/comments';
+    const on = (path: string) => said('POST', at, { folder: '', path, from: 3, to: 3, lines: 'x', text: 'Say why.' });
+    await on('internal/entries/backup.go');
+    const { threads: [code, spec] } = await on('specs/core/backup.md');
+    const { threads } = await said('POST', `${at}/send`, { threads: [code.id, spec.id], new: false });
+    expect(threads.map((t: CommentThread) => [t.state, t.receiver?.kind, t.receiver?.name])).toEqual([['given', 'task', 'Comments on backup.go'], ['given', 'chat', 'Comments on backup.md']]);
+    await pass(25);
+    expect((await said('GET', at)).threads.map((t: CommentThread) => [t.state, t.said.length])).toEqual([['answered', 2], ['answered', 2]]);
   });
 
   it('that is stopped says nothing more, and goes on with the same work', async () => {

@@ -20,15 +20,15 @@ affects:
   - docs/
 effort: large
 created: 2026-12-27
-updated: 2026-12-27
+updated: 2026-12-31
 author: changkun
 dispatched_task_id: null
 ---
 
 # Comments That Reach an Agent
 
-A person writes a comment on lines of a spec, of the changes of a task, or of any file. They send
-their comments, and the agent that is responsible goes back to work. It answers each comment at its
+A person writes a comment on lines of a spec, of the changes of a task, or of any file, and the agent
+that is responsible goes back to work. It answers each comment at its
 line. The comment stays there until the person resolves it.
 
 ## Problem
@@ -109,6 +109,19 @@ A task that has landed goes on, as with any message of a person: a new working c
 a second landing. The person can choose a new task instead.
 
 ## Sending
+
+The field for a comment has a tick, "Send to agent", which is on each time at first:
+
+- **On:** the comment is saved and given to its agent at once, alone. Other comments that wait and a message
+  that is begun stay as they are. An agent that is at work reads it after its present turn.
+- **Off:** the comment stays at its line as "Not sent".
+
+A reply in a thread has the same tick. It is off at first where others of a team have written in the thread,
+because their words go to the agent with it, and only the person decides that.
+
+A comment that was saved and could not be given stays as "Not sent", and a toast says why.
+
+What waits is sent together:
 
 - **In an open task** the comments go with the reply. The button says "Send with 3 comments".
 - **On a spec and on a file** there is one button for all that are open: "Send 3 comments". It says to whom.
@@ -221,3 +234,6 @@ A card has who said what and when, a field for an answer, and "Resolve". Its sta
 - A comment on text that has changed is kept with what was seen, and is on no wrong line.
 - Nobody sees the comments of a task that is hidden from them.
 - With sharing on, no frame has a comment on a change or on code.
+- With the tick, a comment is given at once and alone. Without it nothing is sent. A failure leaves the comment
+  as one that is not sent.
+- The reply in a thread with words of others begins without the tick.

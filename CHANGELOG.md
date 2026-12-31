@@ -318,8 +318,9 @@ before you merge it.
 ### Comments
 
 - **An agent answers each comment where you wrote it.** Write on lines of a spec, of code or of
-  a change, and send all comments with one button. They go to the chat about the spec or to the
-  task that wrote the code, also when it is done. See
+  a change. With **Send to agent** ticked, as it is at first, the agent begins at once; without
+  it the comment stays, and you send several together. They go to the chat about the spec or to
+  the task that wrote the code, also when it is done. See
   [Comments](https://github.com/changkun/wallfacer/blob/main/docs/guide/comments.md).
 
 - **Comments on a change stay after you have sent them.** Before, they were deleted.

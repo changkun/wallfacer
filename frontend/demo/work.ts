@@ -3,6 +3,7 @@
 import type { CommentThread, HookRun, OversightPhase, Task, TaskDiff, TaskEvent, TaskUsage, TurnUsageRecord, WorkVerdict } from '../src/api/types.gen';
 import { leavesOpen } from '../src/task/notes';
 import { MODEL, type Step, type Work, perform, usageOf } from './agent';
+import { answer } from './comments';
 import { Refusal } from './refusal';
 import { checked, merged } from './shippingState';
 import { FOLDER, type World, now } from './world';
@@ -133,13 +134,9 @@ export class Board {
 
   private async answerComments(id: string, replies: Record<string, string>) {
     const list = await this.world.detail<{ threads: CommentThread[] }>(id, 'comments');
-    for (const thread of list.threads) {
-      if (thread.state !== 'given') continue;
-      thread.state = 'answered';
-      const text = replies[thread.said.at(-1)?.text ?? ''] ?? 'There is no agent behind the demo, so nobody has read your comment. In Wallfacer the agent changes the line, or says here why not.';
-      thread.said.push({ id: crypto.randomUUID(), agent: true, text, at: now() });
-    }
+    answer(list.threads, replies);
     this.world.say(id, 'comments', list);
+    this.world.answerComments(id);
   }
 
   /** A person ends the turn of an agent. */

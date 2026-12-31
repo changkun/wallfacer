@@ -1,5 +1,6 @@
 // The comments on the file that is open in the editor.
 import { computed, ref, watch, type Ref } from 'vue';
+import { useGiving } from '../comments/giving';
 import { ownUnsent, useThreadStore, type Thread } from '../comments/threads';
 import { tn } from '../i18n';
 import { within, withoutArchive } from '../lib/paths';
@@ -18,6 +19,7 @@ interface Lines { from: number; to: number; lines: string }
 export function useCommentsHere(tab: Ref<FileTab | undefined>, asSaved: () => boolean, allOpen: () => boolean) {
   const threads = useThreadStore();
   const workspace = useOpenWorkspaceStore();
+  const give = useGiving();
   const all = computed(() => threads.of(''));
   /** The folder and the path of the file, as comments name it. */
   const at = computed(() => tab.value && (workspace.specIn(tab.value.path)
@@ -67,11 +69,11 @@ export function useCommentsHere(tab: Ref<FileTab | undefined>, asSaved: () => bo
     writing.value = null;
     text.value = '';
   }
-  async function write(words: string) {
-    const known = new Set(all.value.map((t) => t.id));
-    await threads.begin('', { ...writing.value!, ...at.value!, text: words });
-    for (const t of all.value) if (!known.has(t.id)) opened.value.add(t.id);
+  async function write(words: string, atOnce: boolean) {
+    const thread = await threads.begin('', { ...writing.value!, ...at.value!, text: words });
+    opened.value.add(thread);
     stop();
+    if (atOnce) give('', thread);
   }
 
   /** What the person has said and no agent has: on this spec, or on code, wherever it is. */

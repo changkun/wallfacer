@@ -2,15 +2,16 @@ import { EditorView } from '@codemirror/view';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { h, type Component } from 'vue';
 import type { CommentThread } from '../api/types.gen';
-import { aThread, commentsOnFiles, said } from '../../tests/comments';
+import { aThread, commentsOnFiles, forLater, said } from '../../tests/comments';
 import { atFoot, fieldAtFoot, withFoot } from '../../tests/foot';
 import { aTask } from '../../tests/task';
-import { control, FakeStream, field, fill, openWorkspace, press, serve, settle, show, stores, textsIn, windowIs } from '../../tests/page';
+import { control, FakeStream, field, fill, openWorkspace, press, Refusal, serve, settle, show, stores, textsIn, windowIs } from '../../tests/page';
 import Topbar from '../shell/Topbar.vue';
 import { useOpenWorkspaceStore } from '../stores/openWorkspace';
 import { useTaskStore } from '../stores/tasks';
 import { useEditorTabsStore } from './editorTabs';
 import FilesPage from './FilesPage.vue';
+import { useToastStore } from '../ui/toast';
 
 const TEXT = 'package cart\n\nfunc a() {}\nfunc b() {}\n';
 const task = { kind: 'task', id: 't1', name: 'Build the cart' } as const;
@@ -63,6 +64,7 @@ describe('a comment on code', () => {
     await press('Comment on line 3');
     const box = document.querySelector('.cm-content .code-editor__box')!;
     await fill(field('Comment on line 3'), 'Give it a name.');
+    await forLater();
     await press('Comment', box);
     expect(server.sent('POST /comments')).toEqual([{ folder: '/w/app', path: 'cart.go', from: 3, to: 3, lines: 'func a() {}', text: 'Give it a name.' }]);
     expect(cards()[0].textContent).toContain('Give it a name.');
@@ -72,6 +74,21 @@ describe('a comment on code', () => {
     await press('Send 1 comment');
     expect(cards()[0].textContent).toContain('Sent');
   });
+  it('goes to its agent at once while that is ticked, and is said to be not sent when that fails', async () => {
+    await open();
+    await press('Comment on line 3');
+    const box = document.querySelector('.cm-content .code-editor__box')!;
+    await fill(field('Comment on line 3'), 'Give it a name.');
+    await press('Send', box);
+    expect(server.sent('POST /comments/send')).toEqual([{ threads: ['c1'], new: false }]);
+    expect(cards()[0].textContent).toContain('Sent');
+    server.answers({ 'POST /comments/send': new Refusal(503, 'No agent can run.') });
+    await press('Comment on line 4');
+    await fill(field('Comment on line 4'), 'This one too.');
+    await press('Send', field('Comment on line 4').closest<HTMLElement>('form')!);
+    expect(cards()[1].textContent).toContain('Not sent');
+    expect(useToastStore().toasts.map((t) => t.message)).toEqual(['The comment was not sent. No agent can run.']);
+  });
   it('is on all lines that are selected', async () => {
     await open();
     const { doc } = editor().state;
@@ -79,6 +96,7 @@ describe('a comment on code', () => {
     await settle();
     await press('Comment on line 4');
     await fill(field('Comment on line 4'), 'Join these.');
+    await forLater();
     await press('Comment', document.querySelector('.code-editor__box')!);
     expect(server.sent('POST /comments')).toMatchObject([{ from: 3, to: 4, lines: 'func a() {}\nfunc b() {}' }]);
   });
@@ -116,6 +134,7 @@ describe('a comment on code', () => {
     }
     await press('Comment on line 2');
     await fill(field('Comment on line 2'), 'And then?');
+    await forLater();
     await press('Comment', document.querySelector('.cm-content .code-editor__box:last-child')!);
     expect(server.sent('POST /comments')).toMatchObject([{ folder: '/w/lib', path: 'specs/b.md' }]);
   });
@@ -217,6 +236,7 @@ it('is written at the foot of a phone, under the name of its line', async () => 
   await commentOn(3);
   expect(fieldAtFoot()).toBe(field('Comment on line 3'));
   await fill(field('Comment on line 3'), 'Give it a name.');
+  await forLater();
   await press('Comment', atFoot()[0]);
   expect(server.sent('POST /comments')).toMatchObject([{ from: 3, text: 'Give it a name.' }]);
   await commentOn(4);
@@ -231,6 +251,7 @@ it('has what is written about a file sent from the foot of a phone, and shows th
   await commentOn(3);
   expect(shown.mock.contexts.some((el) => (el as Element).closest('.cm-editor'))).toBe(true);
   await fill(field('Comment on line 3'), 'Give it a name.');
+  await forLater();
   await press('Comment', atFoot()[0]);
   threads[0].receiver = { kind: 'task', id: '', name: '' };
   await changed();

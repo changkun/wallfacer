@@ -88,6 +88,7 @@ export class Talk {
     world.messages.get(id)?.push(...said.map((one) => ({ ...one, timestamp: now(), ...(one.role === 'assistant' && { events }) })));
     const chat = world.chats.find((c) => c.id === id);
     if (chat) chat.updated = now();
+    world.answerComments(id);
     world.answers('');
     this.output(id).end();
     const next = world.chats.filter((c) => c.waiting?.length).sort((a, b) => a.waiting![0].sent.localeCompare(b.waiting![0].sent))[0];

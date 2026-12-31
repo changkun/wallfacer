@@ -164,7 +164,7 @@ function pick(id: string) {
         <CommentCard v-for="t in comments.shownAt(line)" :key="t.id" about="" :thread="t" />
         <CommentForm
           v-if="onTop && comments.writing.value?.to === line" v-model="comments.text.value" :label="t('Comment on line {0}', line)" placeholder="Add a comment" verb="Comment" undo="Cancel"
-          :send="comments.write" @undo="comments.stop"
+          agent :send="comments.write" @undo="comments.stop"
         />
       </template>
     </CodeEditor>

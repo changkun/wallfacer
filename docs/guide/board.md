@@ -292,7 +292,7 @@ A [review](workspaces.md#review) that passed says how it ended, with several rev
 
 ### Writing to the agent
 
-You can write to the agent at any time, unless the task is cancelled. The field is at the bottom of the open task and stays there, whichever tab you read. A text that you have begun stays in it. In **Changes** you can also write a [comment](comments.md) on a line. All comments and the message are sent together. Under the field stands how many comments there are: press it to go to one of them.
+You can write to the agent at any time, unless the task is cancelled. The field is at the bottom of the open task and stays there, whichever tab you read. A text that you have begun stays in it. In **Changes** you can also write a [comment](comments.md) on a line. The agent gets it at once, unless you take the tick at **Send to agent** away. Comments that wait are sent with your next message. The field shows how many there are: press the number to go to one of them.
 
 | The task | When the agent reads the message |
 |---|---|

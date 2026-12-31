@@ -18,9 +18,12 @@ export type Thread = CommentThread;
 export type NewComment = BodyOf<'POST /comments'>;
 type Change = BodyOf<'PATCH /comments/{thread}'>;
 
+/** The task whose changes the comments are on, or none for files of the workspace. */
+const taskOf = (what: string) => /^\/tasks\/(.+)$/.exec(what)?.[1];
+
 /** The requests about the comments on something, which is named as the store does it. */
 function about(what: string) {
-  const id = /^\/tasks\/(.+)$/.exec(what)?.[1];
+  const id = taskOf(what);
   if (!id) {
     return {
       list: () => call('GET /comments'),
@@ -73,6 +76,22 @@ export const useThreadStore = defineStore('commentThreads', () => {
     }
   }
 
+  /** Begins one, and says which it is. */
+  async function begin(what: string, comment: NewComment): Promise<string> {
+    const known = new Set(of(what).map((t) => t.id));
+    await answered(what, about(what).begin(comment));
+    return of(what).find((t) => !known.has(t.id) && t.said[0]?.text === comment.text)?.id ?? '';
+  }
+  /** Gives comments on files to their agents, or each kind of them to a new one. */
+  const send = (threads: string[], toNew = false) => answered('', call('POST /comments/send', { body: { threads, new: toNew, ...inProject(useProjectsStore().forNew) } }));
+  /** Gives one comment to its agent. That of a task begins with it, or reads it after what it does now. */
+  async function give(what: string, thread: string) {
+    const id = taskOf(what);
+    if (!id) return send([thread]);
+    await call('POST /tasks/{id}/feedback', { id, body: { message: '', comments: [thread] } });
+    await load(what);
+  }
+
   // An older server of a team names nobody, and an ID says nothing to a person.
   const nameless = computed(() => {
     const { threads, people } = list('');
@@ -101,16 +120,13 @@ export const useThreadStore = defineStore('commentThreads', () => {
   }
 
   return {
-    of, failed, load, authorOf, stateOf, unmergedOf,
+    of, failed, load, begin, send, give, authorOf, stateOf, unmergedOf,
     /** The repositories here whose comments do not come, because the person cannot read them at their host. */
     unreadable: computed(() => list('').unreadable ?? []),
-    begin: (what: string, comment: NewComment) => answered(what, about(what).begin(comment)),
     say: (what: string, thread: string, text: string) => answered(what, about(what).say(thread, text)),
     /** Gives a comment that no agent has yet another text. Without one, it is removed. */
     rewrite: (what: string, thread: string, comment: string, text: string) => answered(what, about(what).change(thread, { comment, text })),
     resolve: (what: string, thread: string, resolved: boolean) => answered(what, about(what).change(thread, { resolved })),
-    /** Gives comments on files to their agents, or each kind of them to a new one. */
-    send: (threads: string[], toNew = false) => answered('', call('POST /comments/send', { body: { threads, new: toNew, ...inProject(useProjectsStore().forNew) } })),
   };
 });
 

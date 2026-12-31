@@ -205,7 +205,7 @@ export const files: Film = {
     await stage.press(controlFrom(t('Comment on line {0}', 13)));
     await stage.write(field(t('Comment on line {0}', 13)), said('Let people choose how many.', '让用户自己选择数量。'));
     await stage.wait(300);
-    await stage.press(control(t('Comment'), '.comment-form'));
+    await stage.press(control(t('Send'), '.comment-form'));
     await stage.wait(2600);
   },
 };
