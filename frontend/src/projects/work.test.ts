@@ -142,6 +142,7 @@ describe('what has landed', () => {
   });
 
   it('has the last release below it, with where it runs', async () => {
+    vi.setSystemTime('2026-12-28T10:00:00Z');
     await openProject({ pinia, answers: withPage(aRepository({ waiting: [], releases: [{ tag: 'v1.4.0', at: '2026-10-02T10:00:00Z', tasks: 3, url: '', commits: 4, kinds: [], live: true }] })) });
     expect(textsIn(document.querySelector('[aria-label="Releases"]')!)).toBe('v1.4.0 Oct 2 Live');
     expect(control(/^v1\.4\.0/).getAttribute('href')).toBe('/shipping?repository=tally&tab=releases');

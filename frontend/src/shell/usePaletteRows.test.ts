@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { Task } from '../api/types';
 import { useSpecStore } from '../stores/specs';
 import { useUiStore } from '../stores/ui';
@@ -287,7 +287,10 @@ describe('the search for a text', () => {
     expect(says('Rail check')).toBe('Rail check · Every hour · Paused');
   });
 
+  afterEach(() => { vi.useRealTimers(); });
+
   it('shows the notes and the events that the server finds, with what the title does not say', async () => {
+    vi.useFakeTimers({ toFake: ['Date'], now: Date.parse('2026-09-01T10:00:00Z') });
     const { server } = await openSearch({ answers: {
       'GET /notes': { notes: [
         note('n1', 'Weekly planning', { people: ['Ada', 'Chen'], about: 'We **moved** the export.' }), note('n2', 'Ada and the rail', { people: ['Ada', 'Mo'], about: 'It bends.' }), note('n3', 'Rail', { about: 'Nobody came.' }),

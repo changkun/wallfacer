@@ -34,6 +34,8 @@ let pinia: ReturnType<typeof stores>;
 let server: ReturnType<typeof serve>;
 let files: Record<string, string | Refusal>;
 beforeEach(() => {
+  // A date of another year is written with its year.
+  vi.useFakeTimers({ toFake: ['Date'], now: Date.parse('2026-12-28T10:00:00Z') });
   localStorage.setItem('wallfacer-spec-expanded', JSON.stringify(['__track__other', `${WS}__track__other`, `${LIB}__track__other`]));
   pinia = stores();
   mermaid.enhanceMermaid.mockClear();

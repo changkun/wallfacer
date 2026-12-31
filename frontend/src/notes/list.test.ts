@@ -31,6 +31,7 @@ function drop(on: Element, name: string, text: string) {
 }
 
 it('lists the notes by day, with what is left to do', async () => {
+  vi.useFakeTimers({ toFake: ['Date'], now: new Date(2026, 11, 28, 12) });
   await open({ 'GET /notes': { notes: [
     anEntry({ id: 'c', at: new Date(2026, 11, 22, 15, 30).toISOString(), name: 'Recording of Dec 22, 15:30', about: '', state: 'writing' }),
     anEntry({ id: 'b', at: new Date(2026, 11, 21, 15, 0).toISOString(), name: 'Retro', people: ['Anna', 'Bob', 'Cleo'], about: 'We **agreed**.', open: 2, state: 'done' }),
