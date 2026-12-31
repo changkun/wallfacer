@@ -9,7 +9,7 @@ affects:
   - frontend/src/styles/search.css
 effort: medium
 created: 2026-09-05
-updated: 2026-12-29
+updated: 2026-12-31
 author: changkun
 dispatched_task_id: null
 ---
@@ -79,16 +79,27 @@ Below the width of four columns they stand side by side and snap.
 
 At 768px and below, the board is one page that scrolls. It has no tabs, no menu **View**, and the
 columns by status whatever was chosen in a wide window (`board.ts`). `folding.ts` gives the parts in
-their order: Waiting, In progress, Backlog, Done. A part without tasks is not there, and Done is
-closed until somebody opens it. The heading of a part has its name and number and stays at the top
-while its cards scroll by. `BoardFrame.vue` is this page, and also that of a team and of the shown
-board of a server.
+their order (`BELOW_EACH_OTHER` in `columns.ts`): Waiting, In progress, Done, Backlog. A part without
+tasks is not there, and Done is closed until somebody opens it. The heading of a part has its name and
+number and stays at the top while its tasks scroll by. `BoardFrame.vue` is this page, and also that of
+a team and of the shown board of a server.
 
-Waiting and In progress have cards; Backlog and Done have one line for each task. The next step of a
-card is at its left, and nothing that has to be pressed is at the right, where the round **New task**
-button lies over the page. The page ends below that button (`--foot-room`). A card has no menu: the
-open task has all of it. What is done with the whole of Done, **Archive all**, is in the line with
-**Archived**.
+The **Work** of a project (`projects/WorkTab.vue`) is the same list there, in the same order: Waiting,
+In progress, Merged with the button for its release, and Backlog. The backlog stands below what is
+loaded for Merged, and comes with it, so that it does not move.
+
+**A task that waits is a card with its steps**, those of `task/steps.ts` in both places, on a line of
+their own at the left. Nothing that has to be pressed is at the right, where the round **New task**
+button lies over the page. The page ends below that button (`--foot-room`).
+
+**Every other task is a line**, `ui/ListLine.vue` in both places. At its left is the sign of its state.
+Beside that is the name, which goes on in a second line and is cut only after that. What there is to
+know now is below the name in grey, in one line: what is done and for how long, what the task waits for,
+or where its changes are. A line without this is as high as a finger needs, 44px. All of it is one
+press, which opens the task. **Start** is the main button of the open task, at the foot of the window.
+
+Neither a line nor a card has a menu: the open task has all of it. What is done with the whole of
+Done, **Archive all**, is in the line with **Archived**.
 
 ## Card
 
@@ -180,6 +191,13 @@ sees and what the server is sent. The scene `board` in
 - Failed tasks stand in Waiting. Both need a person.
 - The arrangements are drawn from the real tasks. A symbol of columns says nothing about one's own
   board, and the drawing shows what a group would do before it is chosen.
+- On a phone the backlog is the last. A person who takes out the phone looks for what needs them, what
+  runs and what can go out; the backlog is the longest part and the one that needs nobody now. Done
+  stands before it, where the work of a project has what is merged, and costs one line while it is closed.
+- A line on a phone has no button. A ▷ before the names of some tasks moves these names away from the
+  edge on which all others begin, and one behind the name lies under the round button.
+- On a phone the note stands below the name and not beside it. Beside each other both are cut, and the
+  first words of a name do not tell two tasks apart.
 - A phone has no tabs for the columns. They hide what waits behind a press, and most of them are
   empty most of the time.
 - An empty part is left out on a phone, and an empty column is not left out on a computer: there the
