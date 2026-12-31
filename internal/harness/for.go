@@ -479,7 +479,7 @@ func (e *NotReadyError) Error() string {
 	if why, ok := errors.AsType[hostedError](e.Err); ok {
 		return why.Error()
 	}
-	return e.Account.Label + " is not connected. Sign in or add an API key in Settings › Models."
+	return fmt.Sprintf("%s is not connected. Sign in or add an API key in Settings › Models.", e.Account.Label)
 }
 
 // inKeyring is a line of the settings of codex that has it keep its sign-in in the store of

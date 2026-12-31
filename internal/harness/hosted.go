@@ -4,6 +4,7 @@
 package harness
 
 import (
+	"fmt"
 	"slices"
 	"strings"
 
@@ -25,7 +26,7 @@ func (h Hosted) Why() string {
 	if h.Command == "" {
 		return h.Missing
 	}
-	return h.Missing + " Run " + h.Command + " in a terminal."
+	return h.Missing + " " + fmt.Sprintf("Run %s in a terminal.", h.Command)
 }
 
 // levels are what the agent at latere.ai is asked for in the place of a model, from the cheapest

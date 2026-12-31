@@ -7,6 +7,7 @@ import (
 	"cmp"
 	"context"
 	"errors"
+	"fmt"
 	"io/fs"
 	"net/http"
 
@@ -74,7 +75,7 @@ func hostedFailed(err error) harness.Event {
 		case refused.Code == "agents_not_enabled":
 			e.Text = "This account cannot use the agent of latere.ai yet."
 		case refused.Code == "agent_name_taken":
-			e.Text = "This account has an agent of its own with the name " + hostedAgent + ". Rename it at latere.ai, then try again."
+			e.Text = fmt.Sprintf("This account has an agent of its own with the name %s. Rename it at latere.ai, then try again.", hostedAgent)
 		case refused.Code == machine.CodeRefused:
 			e.Text = notLetIn
 		case refused.StatusCode == http.StatusPaymentRequired, models.SpendCode(refused.Code):
