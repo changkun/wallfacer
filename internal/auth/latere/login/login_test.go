@@ -287,6 +287,104 @@ func TestEnd(t *testing.T) {
 	}
 }
 
+// A file that nobody can read is no reason to say that nobody is signed in. Signing out and signing
+// in go on to work, because they end it.
+func TestADamagedSignIn(t *testing.T) {
+	file := computer(t)
+	service := lateretest.NewService(t)
+	k := open(t, service)
+	service.SaveSignIn(file, "wallfacer")
+	damage := func(file string) {
+		t.Helper()
+		err := os.MkdirAll(filepath.Dir(file), 0o700)
+		if err == nil {
+			err = os.WriteFile(file, []byte(`{"access_token":`), 0o600)
+		}
+		if err != nil {
+			t.Fatal(err)
+		}
+	}
+
+	damage(file)
+	if _, err := k.Token(t.Context()); err == nil || errors.Is(err, login.ErrNone) || !strings.Contains(err.Error(), file) {
+		t.Errorf("Token = %v, want an error that names the file", err)
+	}
+	if person, err := k.Person(t.Context()); person != nil || err == nil || errors.Is(err, login.ErrNone) {
+		t.Errorf("Person = %v, %v", person, err)
+	}
+	if _, err := k.Actor(t.Context(), "wallfacer"); err == nil || errors.Is(err, login.ErrNotGiven) {
+		t.Errorf("Actor = %v", err)
+	}
+	code, err := k.Code(t.Context(), "")
+	if err == nil {
+		err = k.Confirmed(t.Context(), code)
+	}
+	if err != nil || k.Who() != "u-1" {
+		t.Errorf("a new sign-in is that of %q, %v", k.Who(), err)
+	}
+	damage(file)
+	if err := k.End(t.Context()); err != nil {
+		t.Errorf("End = %v", err)
+	}
+	if _, err := k.Token(t.Context()); !errors.Is(err, login.ErrNone) {
+		t.Errorf("Token = %v after the sign-out", err)
+	}
+
+	// That of an earlier Wallfacer holds up nobody either.
+	dir, err := os.UserConfigDir()
+	if err != nil {
+		t.Fatal(err)
+	}
+	damage(filepath.Join(dir, "latere", "token.json"))
+	k, err = login.Open(t.Context(), oidc.Config{AuthURL: service.URL}, "")
+	if err == nil || k == nil {
+		t.Fatalf("Open = %v, %v; want both", k, err)
+	}
+	service.SaveSignIn(file, "latere-cli")
+	if k.Who() != "u-1" {
+		t.Errorf("%q is signed in", k.Who())
+	}
+}
+
+// Where the folder of the sign-in cannot be made, a sign-in fails and says so.
+func TestASignInThatCannotBeSaved(t *testing.T) {
+	file := computer(t)
+	k := open(t, lateretest.NewService(t))
+	code, err := k.Code(t.Context(), "")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := errors.Join(os.MkdirAll(filepath.Dir(filepath.Dir(file)), 0o700), os.WriteFile(filepath.Dir(file), nil, 0o600)); err != nil {
+		t.Fatal(err)
+	}
+	if err := k.Confirmed(t.Context(), code); err == nil {
+		t.Error("the sign-in was not saved, and nobody is told")
+	}
+	if err := k.End(t.Context()); err == nil {
+		t.Error("the sign-out could not look for a sign-in, and nobody is told")
+	}
+}
+
+func TestACodeThatIsNotConfirmed(t *testing.T) {
+	file := computer(t)
+	service := lateretest.NewService(t)
+	k := open(t, service)
+	for answer, want := range map[string]error{"access_denied": login.ErrDenied, "expired_token": login.ErrExpired, "server_error": nil} {
+		service.AnswerCodes(answer)
+		code, err := k.Code(t.Context(), "")
+		if err != nil {
+			t.Fatal(err)
+		}
+		err = k.Confirmed(t.Context(), code)
+		if err == nil || want != nil && !errors.Is(err, want) || want == nil && (errors.Is(err, login.ErrDenied) || errors.Is(err, login.ErrExpired)) {
+			t.Errorf("%s: Confirmed = %v, want %v", answer, err, want)
+		}
+	}
+	if _, err := os.Stat(file); !errors.Is(err, os.ErrNotExist) {
+		t.Errorf("there is a sign-in: %v", err)
+	}
+}
+
 func TestASignInAtAnotherService(t *testing.T) {
 	file := computer(t)
 	service, other := lateretest.NewService(t), lateretest.NewService(t)
@@ -409,6 +507,19 @@ func TestPerson(t *testing.T) {
 	if person, err := k.Person(t.Context()); err == nil || person == nil || person.Sub != "u-2" || person.Organizations != nil {
 		t.Errorf("Person = %+v, %v; want u-2 with organizations that are not known", person, err)
 	}
+	service.GoAway(false)
+
+	// Whoever does not wait for the answer learns nothing about the service, and the next one asks it.
+	service.SignInAs("u-3")
+	service.SaveSignIn(file, "latere-cli")
+	gone, leave := context.WithCancel(t.Context())
+	leave()
+	if _, err := k.Person(gone); err == nil {
+		t.Error("Person has an answer that nobody waited for")
+	}
+	if person, err := k.Person(t.Context()); err != nil || person.Sub != "u-3" || len(person.Organizations) != 1 {
+		t.Errorf("Person = %+v, %v; want u-3 with an organization", person, err)
+	}
 }
 
 func TestActor(t *testing.T) {
@@ -421,6 +532,13 @@ func TestActor(t *testing.T) {
 	}
 	if token, err := k.Actor(t.Context(), "elsewhere"); err == nil {
 		t.Errorf("Actor = %q for a service that the program may not ask", token)
+	} else if !errors.Is(err, login.ErrNotGiven) {
+		t.Errorf("Actor = %v, want ErrNotGiven", err)
+	}
+	k = open(t, service) // the other one has a token still
+	service.GoAway(true)
+	if token, err := k.Actor(t.Context(), "wallfacer"); err == nil || errors.Is(err, login.ErrNotGiven) {
+		t.Errorf("Actor = %q, %v while the service is away", token, err)
 	}
 }
 
