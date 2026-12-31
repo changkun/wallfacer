@@ -31,8 +31,9 @@ export interface Doing {
 }
 
 /**
- * What is done for a task that is at work: how many of its parts are done while some are open, the hook that runs, the conflict that is resolved, what its
- * agent does at this moment (see the store of the agents), or else its step.
+ * What is done for a task that is at work: how many of its parts are done while some are open, the
+ * hook that runs, the conflict that is resolved, what its agent does at this moment (see the store
+ * of the agents), or else its step.
  */
 export function doingNow(task: Working, action: AgentAction | undefined): Doing {
   const { status, hooks, steps, started_at, updated_at } = task;
