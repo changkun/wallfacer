@@ -148,6 +148,7 @@ const state = computed(() => {
 .change__kind {
   flex: none;
   color: var(--ink-3);
+  font-size: var(--fs-sm);
 }
 .change__title {
   flex: 1 1 120px;
@@ -181,10 +182,14 @@ const state = computed(() => {
   font-weight: normal;
   color: var(--ink-3);
 }
+.change__more {
+  font-size: var(--fs-sm);
+}
 .change__why {
   flex-basis: 100%;
   padding: 0 0 5px 22px; /* below the title, behind its mark */
   color: var(--ink-3);
+  font-size: var(--fs-sm);
 }
 .change > details,
 .change > div {
@@ -194,6 +199,7 @@ const state = computed(() => {
   flex: none;
   margin-left: auto;
   color: var(--ink-3);
+  font-size: var(--fs-sm);
 }
 .change__state[data-tone="ok"] { color: var(--ok-ink); }
 .change__state[data-tone="merged"] { color: var(--purple-ink); }
