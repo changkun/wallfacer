@@ -2,6 +2,7 @@
 import type { Task } from '../../src/api/types.gen';
 import type { Work } from '../agent';
 import { answer, QUESTION, reworkFor, workFor } from './ask';
+import { atWork } from './atWork';
 import { byTag, importing, month, signInOnPage, signOut } from './backlog';
 import { ofTheDrawing } from './drawing';
 import { inChat, onMessage, onTask } from './prepared';
@@ -21,7 +22,7 @@ export function script(task: Task, said: string): Work {
   // These two wait with open problems, so whatever is said to their agents has them repaired.
   if (task.id === CSV && !task.result?.startsWith(EXPORTED)) return exportWeek(said);
   if (task.id === RUNNING && task.result !== runningEntry.answer) return runningEntry;
-  const written = WORK[task.id.slice(0, 8)] ?? workFor(task.title) ?? (task.prompt === TODAY ? today : undefined);
+  const written = WORK[task.id.slice(0, 8)] ?? atWork(task.title) ?? workFor(task.title) ?? (task.prompt === TODAY ? today : undefined);
   // It is the work of one turn, also after one that has failed or was stopped. A message begins another.
   if (written && !said && task.result !== written.answer) return written;
   return reworkFor(task.title, said) ?? (said || task.turns ? onMessage(said) : onTask(task.prompt));

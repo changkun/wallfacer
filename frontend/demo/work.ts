@@ -77,7 +77,7 @@ export class Board {
     this.world.change(id, {
       status: 'in_progress', turns: turn, failure_category: undefined, queued_at: undefined, inbox: undefined, landing: undefined, started_at: task.started_at ?? started,
       steps: [...task.steps ?? [], { agent: 'impl', name: 'Implementation', turn, started }],
-      ...(first && { sandbox: 'claude', branch_name: `task/${id.slice(0, 8)}`, targets: { [FOLDER]: 'main' }, worktree_paths: { [FOLDER]: inWorktree(id) }, position: -1 }),
+      ...(first && { branch_name: `task/${id.slice(0, 8)}`, targets: { [FOLDER]: 'main' }, worktree_paths: { [FOLDER]: inWorktree(id) }, position: -1 }),
     });
     await this.deliver(id, waited, turn);
     await this.world.happened(id, 'state_change', { from, to: 'in_progress', trigger: by });
@@ -110,7 +110,7 @@ export class Board {
     world.say(id, 'oversight', { status: 'ready', generated_at: now(), phases: [...phases, ...phasesOf(work.steps, turn)] });
     const turns = await world.detail<TurnUsageRecord[]>(id, 'turn-usage');
     const { cache_creation_tokens, cache_read_tokens: cache_read_input_tokens, ...tokens } = usage;
-    world.say(id, 'turn-usage', [...turns, { turn, timestamp: now(), ...tokens, cache_read_input_tokens, cache_creation_tokens, stop_reason: 'end_turn', sandbox: 'claude', sub_agent: 'implementation' }]);
+    world.say(id, 'turn-usage', [...turns, { turn, timestamp: now(), ...tokens, cache_read_input_tokens, cache_creation_tokens, stop_reason: 'end_turn', sandbox: task.sandbox, sub_agent: 'implementation' }]);
     await this.span(id, 'span_end', turn);
     await world.happened(id, 'output', { result: work.answer, stop_reason: 'end_turn' });
     await world.happened(id, 'state_change', { from: 'in_progress', to: 'waiting', trigger: 'system' });

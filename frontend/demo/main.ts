@@ -11,6 +11,7 @@ import { replaceMedia } from './media';
 import { serverOf } from './server';
 import { ShellSocket } from './shell';
 import { answered, script, SIGN_OUT } from './stories';
+import { beginWork } from './stories/atWork';
 import { Talk } from './talk';
 import { fetchFrom, socketFrom } from './transport';
 import { hear, isTheme, tell } from './wayIn';
@@ -32,6 +33,7 @@ async function open() {
 
   const world = await World.open();
   const board = new Board(world, script);
+  beginWork(world, board);
   const server = serverOf({ world, board, talk: new Talk(world, answered) });
   window.fetch = fetchFrom(server, window.fetch.bind(window));
   const [Live, isShell] = [socketFrom(server), (address: string) => plainPath(new URL(address).pathname) === '/terminal/ws'];

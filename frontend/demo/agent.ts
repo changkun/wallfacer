@@ -26,6 +26,8 @@ export interface Work {
   commit?: string;
   /** For how long it works. */
   seconds?: number;
+  /** Which one its agent uses. */
+  model?: string;
 }
 
 export const MODEL = 'claude-opus-5-6';
@@ -51,17 +53,18 @@ let tools = 0;
 /** Does the work and tells of each step. Returns how to stop it; `done` is called when it has not been stopped. */
 export function perform(work: Work, { say, done, folder = FOLDER }: { say: (event: AgentEvent) => void; done: () => void; folder?: string }): () => void {
   const events: { after: number; event: AgentEvent }[] = [];
+  const { model = MODEL } = work;
   for (const step of work.steps) {
     const weight = WEIGHT[nameOf(step)];
     const use = useOf(step, folder);
     if ('think' in step) events.push({ after: weight, event: { kind: 'thinking', text: step.think } });
-    if ('say' in step) events.push({ after: weight, event: { kind: 'assistant', text: step.say, model: MODEL } });
+    if ('say' in step) events.push({ after: weight, event: { kind: 'assistant', text: step.say, model } });
     if (!use) continue;
     const id = `toolu_demo_${String(++tools).padStart(4, '0')}`;
-    events.push({ after: weight / 2, event: { kind: 'tool_start', tool: { id, name: use.name, input: use.input }, model: MODEL } });
+    events.push({ after: weight / 2, event: { kind: 'tool_start', tool: { id, name: use.name, input: use.input }, model } });
     events.push({ after: weight / 2, event: { kind: 'tool_end', tool: { id, ...(use.failed ? { error: use.output } : { output: use.output }) } } });
   }
-  events.push({ after: 1.4, event: { kind: 'assistant', text: work.answer, model: MODEL } });
+  events.push({ after: 1.4, event: { kind: 'assistant', text: work.answer, model } });
   events.push({ after: 0.1, event: { kind: 'result', text: work.answer, subtype: 'success', stop_reason: 'end_turn', usage: usageOf(work) } });
 
   const all = events.reduce((sum, { after }) => sum + after, 0);
@@ -72,7 +75,7 @@ export function perform(work: Work, { say, done, folder = FOLDER }: { say: (even
     if (!one) { done(); return; }
     timer = setTimeout(() => { say(one.event); next(); }, one.after * unit);
   }
-  say({ kind: 'system_init', session_id: 'demo', model: MODEL });
+  say({ kind: 'system_init', session_id: 'demo', model });
   next();
   return () => clearTimeout(timer);
 }

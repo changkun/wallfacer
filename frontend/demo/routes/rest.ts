@@ -1,6 +1,7 @@
 // The other parts of the console that change with the state, and those that answer to a question.
 import type { GraphNode, InboxItem, ShippingComing, Task, TaskStatus } from '../../src/api/types.gen';
 import { answerTo } from '../answers';
+import { computer, MARA, PARALLEL } from '../computer';
 import { listDocs, searchDocs } from '../docs';
 import { type World, now } from '../world';
 import { openIn } from './notes';
@@ -53,6 +54,9 @@ async function graph(world: World, archived: boolean) {
 }
 
 export const rest: Table = {
+  'GET /api/config': () => computer(),
+  'GET /api/env': async () => ({ ...await answerTo('GET /api/env', '/api/env'), latere_api_key: 'lat_...demo', max_parallel_tasks: PARALLEL }),
+  'GET /api/me': () => MARA,
   'GET ': ({ world }) => world.workspace,
   'PUT /automation': ({ world, board }, { body }) => {
     const { automation } = world.workspace;

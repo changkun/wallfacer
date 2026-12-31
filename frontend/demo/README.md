@@ -22,7 +22,7 @@ The console plays short films of itself: the pointer goes to a button and presse
 | `find.ts` | finds a control by its name in the console, as a screen reader would |
 | `play.ts` | plays one, and tells the page around it how far it is |
 
-A film finds its controls by the names in the language tables of the console. When one of them is gone, the film ends there and says which, and `make demo-test` fails. The names and explanations on the page are in `site/src/text.ts`, which lists the same films with as many parts.
+A film finds its controls by the names in the language tables of the console. When one of them is gone, the film ends there and says which, and `make demo-test` fails. The page puts the films together in five cases. Their names and explanations are in `site/src/text.ts`, which lists the same films with as many parts.
 
 ## Speaking to it
 
@@ -49,6 +49,7 @@ The start page of the website has it in a frame, see `site/src/client/demo.ts`. 
 | `server.ts`, `routes/`, `streams.ts` | answer a request or a stream: from the state, else from the recording, else with a refusal |
 | `world.ts`, `work.ts`, `talk.ts`, `shippingState.ts` | the state, and what becomes of a task, a chat and a pull request |
 | `agent.ts`, `stories/` | how an agent goes through its steps, and what it does for each task |
+| `computer.ts` | who is signed in, which accounts are connected, and how many tasks may run at a time |
 | `shell.ts`, `exampleApp.ts` | the terminal with a few commands, and the app of the example project for the preview |
 | `WhiteboardPage.vue`, `AppPage.vue` | stand in for the two parts of the console that load another program: the drawing board and the frame of an app |
 | `film/` | the films |
