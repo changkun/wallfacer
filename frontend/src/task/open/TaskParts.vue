@@ -9,19 +9,22 @@ import { TASK_STATUS } from '../../lib/labels';
 import { taskLink } from '../../lib/links';
 import { isWorking } from '../../lib/taskStatus';
 import { useNow } from '../../lib/useNow';
+import { useAgentsStore } from '../../stores/agents';
+import LiveWords from '../../ui/LiveWords.vue';
 import StateGlyph from '../../ui/StateGlyph.vue';
 import { taskName } from '../dependencies';
 import { doingNow } from '../now';
 
 const props = defineProps<{ parts: Task[] }>();
 const now = useNow();
+const agents = useAgentsStore();
 
 const rows = computed(() => props.parts.map((part) => {
   const { glyph, label } = TASK_STATUS[part.status];
-  const works = isWorking(part) ? doingNow(part) : undefined;
+  const works = isWorking(part) ? doingNow(part, agents.actions.get(part.id)) : undefined;
   return {
     id: part.id, name: taskName(part), glyph, label,
-    doing: works && works.text !== label ? works.text : '',
+    doing: works && works.text !== label ? works : undefined,
     time: works ? elapsed(part.started_at ?? works.since, null, now.value) : part.worked_ms ? duration(part.worked_ms) : '',
   };
 }));
@@ -33,7 +36,7 @@ const rows = computed(() => props.parts.map((part) => {
       <RouterLink class="parts__one" :to="taskLink(p.id)">
         <StateGlyph :glyph="p.glyph" :label="p.label" :size="14" />
         <span class="parts__name">{{ p.name }}</span>
-        <span v-if="p.doing" class="parts__note">{{ p.doing }}</span>
+        <LiveWords v-if="p.doing" class="parts__doing" :text="p.doing.text" :end="p.doing.end" />
         <span class="parts__note">{{ p.time }}</span>
       </RouterLink>
     </li>
@@ -70,8 +73,14 @@ const rows = computed(() => props.parts.map((part) => {
   text-overflow: ellipsis;
   white-space: nowrap;
 }
+/* As wide whatever it says, so that the name beside it stays as it is. */
+.parts__doing {
+  --words: var(--ink-3);
+  flex: 0 0 45%;
+  font-size: var(--fs-sm);
+  justify-content: flex-end;
+}
 .parts__note {
-  flex: none;
   color: var(--ink-3);
   font-size: var(--fs-sm);
   font-variant-numeric: tabular-nums;

@@ -8,6 +8,7 @@ import { listed } from '../lib/format';
 import { TASK_STATUS } from '../lib/labels';
 import { BOARD, taskLink } from '../lib/links';
 import { taskName } from '../task/dependencies';
+import { useAgentsStore } from '../stores/agents';
 import { doingNow, useWorkNow } from '../task/now';
 import StateGlyph from '../ui/StateGlyph.vue';
 import { nameOf, USUAL, type Definitions } from './definitions';
@@ -18,6 +19,7 @@ const props = defineProps<{ of: Definitions; /** The short name of the workflow 
 const MOST = 5;
 
 const { needs, atWork } = useWorkNow();
+const working = useAgentsStore();
 const all = computed(() => [...atWork.value, ...needs.value]);
 const shown = computed(() => all.value.slice(0, MOST));
 
@@ -30,7 +32,7 @@ function whoHas(task: Task): string {
   if (task.status === 'failed') return TASK_STATUS.failed.label;
   if (task.status === 'waiting') return t('Waits for you');
   const agents = task.status === 'committing' ? [] : (task.steps ?? []).filter((s) => !s.outcome).map((s) => fromServer(s.name ?? '') || titleOf(s.agent) || s.agent);
-  return listed(agents) || doingNow(task).text;
+  return listed(agents) || doingNow(task, working.actions.get(task.id)).text;
 }
 /** Which workflow it runs is said only beside others, and of one that does not run the usual one. */
 const factsOf = (task: Task) => [several.value && workflowOf(task) !== props.usual && nameOf(props.of, workflowOf(task)), whoHas(task)].filter(Boolean).join(' · ');

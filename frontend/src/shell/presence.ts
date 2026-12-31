@@ -3,11 +3,12 @@ import type { RouteLocationRaw } from 'vue-router';
 import type { ServerConfig, Task } from '../api/types';
 import type { AgentAtWork } from '../api/types.gen';
 import { isReviewing } from '../hooks/review';
-import { DOING, GLYPH } from '../lib/labels';
+import { DOING } from '../lib/labels';
 import { AGENTS, BOARD, chatLink, INBOX, noteLink, reviewLink, SETTINGS_MODELS, taskLink } from '../lib/links';
 import { isWorking } from '../lib/taskStatus';
 import { accountName, modelOfTask } from '../models/models';
 import { taskName } from '../task/dependencies';
+import { actionsOf } from '../stores/agents';
 import { doingNow } from '../task/now';
 import { t, tn } from '../i18n';
 
@@ -16,6 +17,8 @@ export interface PresenceEntry {
   name: string;
   /** What is done, where it is more than that it runs: that is the name of the list. */
   doing?: string;
+  /** The end of that which stays, see LiveWords. */
+  end?: string;
   /** Which model does it. */
   model?: string;
   /** Where the work can be seen. */
@@ -35,14 +38,17 @@ interface Present {
   settings: ServerConfig | null;
 }
 
-const moreThanRuns = (word: string) => (word === GLYPH.run ? undefined : word);
-
 export function derivePresence(present: Present): PresenceEntry[] {
-  const { tasks, listed, settings } = present;
-  const out: PresenceEntry[] = (listed ? [] : tasks.filter(isWorking)).map((t) => ({
-    id: t.id, name: taskName(t), doing: moreThanRuns(doingNow(t).text), to: taskLink(t.id),
-    model: t.status === 'committing' || isReviewing(t) ? undefined : modelOfTask(settings, t) || undefined,
-  }));
+  const { tasks, listed, agents, settings } = present;
+  const actions = actionsOf(agents);
+  const out: PresenceEntry[] = (listed ? [] : tasks.filter(isWorking)).map((t) => {
+    // Also the word that the heading has: a row grows by a line otherwise when its agent takes up a tool.
+    const { text, end } = doingNow(t, actions.get(t.id));
+    return {
+      id: t.id, name: taskName(t), doing: text, end, to: taskLink(t.id),
+      model: t.status === 'committing' || isReviewing(t) ? undefined : modelOfTask(settings, t) || undefined,
+    };
+  });
   return [...out, ...besideTasks(present), ...elsewhere(present)];
 }
 

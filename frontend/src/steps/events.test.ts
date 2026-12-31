@@ -129,7 +129,7 @@ describe('what goes on', () => {
   });
 
   it('is the tool that still runs when another one has ended', () => {
-    expect(now(uses('Bash', { command: 'make' }, 'x'), uses('Bash', { command: 'ls' }, 'y'), ended('y')).what).toBe('make');
+    expect(now(uses('Bash', { command: 'make' }, 'x'), uses('Bash', { command: 'ls' }, 'y'), ended('y')).what).toBe('Running make');
   });
 });
 
@@ -173,7 +173,7 @@ it('counts the tokens of each run once, and says nothing else of them', () => {
   const sum = (output_tokens: number): AgentEvent => ({ kind: 'used', usage: { input_tokens: 10, cache_read_tokens: 200, cache_creation_tokens: 40, output_tokens } });
   expect(tells(init)).toBe(0);
   expect(tells(uses('Bash', { command: 'make' }, 'x'), sum(50))).toBe(100);
-  expect([reader.rows().length, reader.now().what]).toEqual([1, 'make']);
+  expect([reader.rows().length, reader.now().what]).toEqual([1, 'Running make']);
   expect(tells(sum(150))).toBe(200);
   expect(tells({ kind: 'result', usage: { input_tokens: 500 } })).toBe(500);
   expect(tells(init)).toBe(500);

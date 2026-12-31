@@ -20,7 +20,7 @@ import { aSpec, aTree } from '../../tests/specs';
 import { aTask } from '../../tests/task';
 import AppRail from './AppRail.vue';
 import BottomBar from './BottomBar.vue';
-import { useAgentsStore } from './agents';
+import { useAgentsStore } from '../stores/agents';
 import { useLiveTasks } from './useLiveTasks';
 import { usePageTitle } from './usePageTitle';
 
@@ -114,7 +114,7 @@ describe('the rail', () => {
     useTaskStore().replace([aTask({ id: 'a', title: 'Greet', status: 'in_progress' }), aTask({ id: 'b', status: 'waiting' })]);
     const { host, router } = await rail({ collapsed: true, at: '/plan' });
     const work = [...host.querySelectorAll<HTMLElement>('.running__row')];
-    expect(work.map((a) => a.title)).toEqual(['Greet\nClaude']);
+    expect(work.map((a) => a.title)).toEqual(['Greet\nRunning, Claude']);
     work[0].click();
     await settle();
     expect(router.currentRoute.value.fullPath).toBe('/board?task=a');
@@ -133,6 +133,21 @@ describe('the rail', () => {
     expect(router.currentRoute.value.path).toBe('/notes/n1');
     await tell([]);
     expect(document.querySelector('[role="group"][aria-label="Running"]')).toBeNull();
+  });
+
+  it('says what the agent of a task does until the server says that it does nothing', async () => {
+    serve({ 'GET /git/status': [], 'GET /tasks/behind': { behind: {} } });
+    openWorkspace();
+    const Shell = { components: { AppRail }, setup() { useLiveTasks(); }, template: '<AppRail :collapsed="false" />' };
+    await show(Shell, { pinia, at: '/plan' });
+    const stream = FakeStream.of('/tasks/stream');
+    const doing = async (event: string, data: unknown) => { stream.send(event, data); await settle(); return document.querySelector('.running__doing')?.textContent; };
+    const task = aTask({ id: 'a', title: 'Greet', status: 'in_progress' });
+    const works: AgentAtWork = { kind: 'task', id: 'a', activity: 'implementation', started_at: minutesAgo(1) };
+    await doing('snapshot', [task]);
+    expect(await doing('agents', [{ ...works, action: { tool: 'Bash', on: 'go test ./...', since: minutesAgo(1) } }])).toBe('Running go test ./...');
+    expect(await doing('task-updated', { ...task, title: 'Greet all' }), 'a change of the task is another matter').toBe('Running go test ./...');
+    expect(await doing('agents', [works])).toBe('Running');
   });
 
   it('opens the chat in which an agent answers', async () => {

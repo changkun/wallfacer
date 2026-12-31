@@ -19,9 +19,10 @@ import { releases } from '../shipping/answer';
 import type { Repository } from '../shipping/facts';
 import { useShippingStore } from '../shipping/state';
 import { useOpenWorkspaceStore } from '../stores/openWorkspace';
+import { useAgentsStore } from '../stores/agents';
 import { useTaskStore } from '../stores/tasks';
 import { taskName, useDependencies, useKnownDependencies } from '../task/dependencies';
-import { doingNow, needsPerson, partsGoOn, reasonOf } from '../task/now';
+import { doingNow, needsPerson, partsGoOn, reasonOf, type Doing } from '../task/now';
 import { notesOf } from '../task/notes';
 import { landedIn, takenBackBy } from '../task/takeBack';
 import { titleOf } from '../team/board';
@@ -38,6 +39,8 @@ export interface Line {
   /** In place of the usual word for the glyph. */
   state?: string;
   beside: string;
+  /** What is done with it now, which stands before that. */
+  doing?: Doing;
   title?: string;
   tone?: Tone;
   /** What is done before the line is opened. */
@@ -85,6 +88,7 @@ export type ProjectWork = ReturnType<typeof useProjectWork>;
 
 export function useProjectWork(project: () => string, sizeOf: (id: string) => ChangeSize | undefined) {
   const tasks = useTaskStore();
+  const agents = useAgentsStore();
   const team = useTeamStore();
   const shipping = useShippingStore();
   const workspace = useOpenWorkspaceStore();
@@ -121,10 +125,10 @@ export function useProjectWork(project: () => string, sizeOf: (id: string) => Ch
     if (partsGoOn(task)) return { glyph: 'run', beside: tn(task.parts!.all ?? 0, '{1} of {0} part', '{1} of {0} parts', task.parts!.done ?? 0) };
     if (task.status === 'committing') return { beside: standing(task).text };
     if (isWorking(task)) {
-      const { text, since } = doingNow(task);
-      const lasts = wholeMinutes(Math.max(0, now.value - instant(since)));
+      const doing = doingNow(task, agents.actions.get(task.id));
+      const beside = wholeMinutes(Math.max(0, now.value - instant(doing.since)));
       // Without a step that has a name it says no more than the heading.
-      return { beside: text === TASK_STATUS.in_progress.label ? lasts : `${text} · ${lasts}` };
+      return doing.text === TASK_STATUS.in_progress.label ? { beside } : { beside, doing, title: [doing.text, doing.title].filter(Boolean).join('\n') };
     }
     const rests = { glyph: 'part', state: TASK_STATUS.waiting.label } as const;
     if (task.shared?.left) return { ...rests, beside: whoHas(task, team) || t('No longer yours') };

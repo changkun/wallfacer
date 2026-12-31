@@ -7,6 +7,7 @@ import { within } from '../lib/paths';
 import { useNow } from '../lib/useNow';
 import { useOpenWorkspaceStore } from '../stores/openWorkspace';
 import AppIcon from '../ui/AppIcon.vue';
+import LiveWords from '../ui/LiveWords.vue';
 import type { Now } from './events';
 
 const props = defineProps<{ now: Now; /** Tokens, up to the last request to the model. */ used: number; /** The folders the agent works in. */ folders: string[] }>();
@@ -27,7 +28,7 @@ const exactly = computed(() => {
 <template>
   <p class="work-line">
     <AppIcon name="spinner" :size="14" />
-    <span class="work-line__what" role="status" :title="now.what">{{ now.what }}</span>
+    <LiveWords class="work-line__what" role="status" :title="now.what" :text="now.what" />
     <code v-if="exactly" :title="exactly">{{ exactly }}</code>
     <span class="work-line__end">
       <span v-if="soFar" title="Used so far, without what came from the cache">{{ tokens(soFar) }} tokens</span>
@@ -50,15 +51,8 @@ const exactly = computed(() => {
   color: var(--run);
 }
 .work-line__what {
-  min-width: 0;
-  overflow: hidden;
-  background: linear-gradient(100deg, var(--ink) 35%, var(--ink-4) 50%, var(--ink) 65%) 100% 0 / 250% 100%;
-  background-clip: text;
-  color: transparent;
+  --words: var(--ink);
   font-weight: var(--fw-medium);
-  text-overflow: ellipsis;
-  white-space: nowrap;
-  animation: shine 2.4s linear infinite;
 }
 code {
   flex: 1 1 0;

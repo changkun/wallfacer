@@ -318,6 +318,7 @@ export const shared = {
   '{0}, {1}': '{0} {1}',
   '{0} of {1}|branch': '{1} 的 {0}',
   'Output of {0}': '{0} 的输出',
+  'Running {0}': '正在运行 {0}',
   'Being fixed in “{0}”': '正在“{0}”中修复',
   'Since {0}, {1}': '{0} 起，{1}',
   'Back after the fix in {0}': '在 {0} 中修复后再次出现',

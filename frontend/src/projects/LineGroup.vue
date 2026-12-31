@@ -6,6 +6,7 @@ import { computed, ref } from 'vue';
 import { RouterLink } from 'vue-router';
 import type { Glyph } from '../lib/labels';
 import ListHead from '../ui/ListHead.vue';
+import LiveWords from '../ui/LiveWords.vue';
 import StateGlyph from '../ui/StateGlyph.vue';
 import type { Line } from './work';
 
@@ -28,7 +29,7 @@ const shown = computed(() => (isLong.value && !all.value ? props.lines.slice(0, 
       <li v-for="line in shown" :key="line.id" class="list-row line">
         <StateGlyph :glyph="line.glyph" :share="share" :label="line.state" />
         <RouterLink class="list-row__name line__name" :to="line.to" :title="[line.name, line.title].filter(Boolean).join('\n')" @click="line.before?.()">{{ line.name }}</RouterLink>
-        <slot name="end" :line="line"><span v-if="line.beside" class="line__beside" :class="line.tone && `line__beside--${line.tone}`">{{ line.beside }}</span></slot>
+        <slot name="end" :line="line"><span v-if="line.doing" class="line__beside line__doing"><LiveWords :text="line.doing.text" :end="line.doing.end" /><span class="line__lasts">{{ ` · ${line.beside}` }}</span></span><span v-else-if="line.beside" class="line__beside" :class="line.tone && `line__beside--${line.tone}`">{{ line.beside }}</span></slot>
       </li>
       <li v-if="isLong && !all"><button type="button" class="list-row line__more" @click="all = true">{{ lines.length - MOST }} more</button></li>
     </ul>
@@ -81,6 +82,17 @@ const shown = computed(() => (isLong.value && !all.value ? props.lines.slice(0, 
   text-align: right;
   text-overflow: ellipsis;
   white-space: nowrap;
+}
+/* As wide whatever it says, so that the name before it stays as it is. */
+.line__doing {
+  --words: var(--ink-3);
+  flex: 0 0 50%;
+  display: flex;
+  justify-content: flex-end;
+}
+.line__lasts {
+  flex: none;
+  white-space: pre;
 }
 .line__beside--warn {
   color: var(--warn-ink);

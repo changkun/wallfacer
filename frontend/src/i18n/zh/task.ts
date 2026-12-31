@@ -288,7 +288,6 @@ export const task = {
   'Attempt {0} {1}': '第 {0} 次尝试 {1}',
   'Failed: {0}': '失败：{0}',
   'Check for changes': '检查更改',
-  'Running {0}': '正在运行 {0}',
   'Setting up the working copy': '正在准备工作副本',
   'Committing the changes': '正在提交更改',
   'Created|event': '已创建',

@@ -5,12 +5,13 @@ import { computed } from 'vue';
 import { RouterLink } from 'vue-router';
 import { useChatStore } from '../chat/chats';
 import { logoOf, modelName } from '../models/models';
+import { useAgentsStore } from '../stores/agents';
 import { useConfigStore } from '../stores/config';
 import { useTaskStore } from '../stores/tasks';
 import { workIsListed } from '../task/now';
+import LiveWords from '../ui/LiveWords.vue';
 import LogoMark from '../ui/LogoMark.vue';
 import StateGlyph from '../ui/StateGlyph.vue';
-import { useAgentsStore } from './agents';
 import { derivePresence, type PresenceEntry } from './presence';
 
 /** Folded, the sidebar has room for the marks alone. */
@@ -40,7 +41,7 @@ const detail = (p: PresenceEntry) => [p.doing, p.model && modelName(config.serve
       <StateGlyph class="running__glyph" glyph="run" label="" />
       <span class="running__text">
         <span class="running__name">{{ p.name }}</span>
-        <span v-if="p.doing" class="running__doing">{{ p.doing }}</span>
+        <LiveWords v-if="p.doing" class="running__doing" :text="p.doing" :end="p.end" />
       </span>
       <LogoMark v-if="p.model && !folded" class="running__logo" :name="logoOf(config.server, p.model)" plain :size="14" />
     </RouterLink>
@@ -84,15 +85,14 @@ const detail = (p: PresenceEntry) => [p.doing, p.model && modelName(config.serve
 .running__text {
   min-width: 0;
 }
-.running__name,
-.running__doing {
+.running__name {
   display: block;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
 .running__doing {
-  color: var(--ink-3);
+  --words: var(--ink-3);
   font-size: var(--fs-sm);
 }
 @media (max-width: 860px) {

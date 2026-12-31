@@ -16,6 +16,7 @@ import { modelMark } from '../models/models';
 import { leastOf, usePreviews } from '../preview/previews';
 import { useProjectsStore } from '../projects/projects';
 import { useRulesStore } from '../rules/rules';
+import { useAgentsStore } from '../stores/agents';
 import { useConfigStore } from '../stores/config';
 import { useOpenWorkspaceStore } from '../stores/openWorkspace';
 import { useTaskStore } from '../stores/tasks';
@@ -59,6 +60,7 @@ export function useTaskCard(props: TaskCardProps) {
   const now = useNow();
   const way = useWay();
   const config = useConfigStore();
+  const agents = useAgentsStore();
 
   const name = computed(() => taskName(props.task));
   const naming = computed(() => !props.task.title && !!props.task.title_generating);
@@ -75,7 +77,7 @@ export function useTaskCard(props: TaskCardProps) {
       implement: workspace.state?.automation.autoimplement, idleBy: rules.against('autoimplement'),
     }),
   ]);
-  const facts = steady(() => factsOf(props.task, { notes: all.value, size: props.size, takenBack: !!takenBack.value, large: board.large }));
+  const facts = steady(() => factsOf(props.task, { notes: all.value, size: props.size, action: agents.actions.get(props.task.id), takenBack: !!takenBack.value, large: board.large }));
 
   /** Who wrote it, when that is somebody else. */
   const reporter = computed(() => {
@@ -93,7 +95,7 @@ export function useTaskCard(props: TaskCardProps) {
   /** What is done now and for how long, in whole minutes, so that the card is drawn only once in each. */
   const live = steady(() => {
     const { doing } = facts.value;
-    return doing ? `${doing.text} · ${wholeMinutes(Math.max(0, now.value - instant(doing.since)))}` : '';
+    return doing ? { ...doing, lasts: wholeMinutes(Math.max(0, now.value - instant(doing.since))) } : undefined;
   });
   /**
    * Whether the numbers of its pull requests stand beside how it stands. In a line that part can be

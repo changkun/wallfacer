@@ -7,6 +7,7 @@ import type { BoardRules, Project, Task, TaskCounts, TeamBoardNews, WorkspaceSta
 import { onReturn, useConnection } from '../lib/connection';
 import { connState, stayConnected } from '../lib/live';
 import { useSse } from '../lib/useSse';
+import { useAgentsStore } from '../stores/agents';
 import { useConfigStore } from '../stores/config';
 import type { AgentAtWork } from '../api/types.gen';
 import { usePreviews, type Running } from '../preview/previews';
@@ -18,7 +19,6 @@ import { useTaskStore } from '../stores/tasks';
 import { useWorkspacesStore } from '../stores/workspaces';
 import { useTeamStore } from '../team/team';
 import { useToastStore } from '../ui/toast';
-import { useAgentsStore } from './agents';
 
 export function useLiveTasks() {
   const config = useConfigStore();

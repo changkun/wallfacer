@@ -4,9 +4,10 @@ import { settingsWith } from '../../tests/models';
 import { aPull } from '../../tests/shipping';
 import { aTask, onGitHub, toTask } from '../../tests/task';
 import type { Project, Task } from '../api/types';
-import type { HookRun, LandingProblem } from '../api/types.gen';
+import type { AgentAction, HookRun, LandingProblem } from '../api/types.gen';
 import { usePreviews } from '../preview/previews';
 import { useProjectsStore } from '../projects/projects';
+import { useAgentsStore } from '../stores/agents';
 import { useConfigStore } from '../stores/config';
 import { useTaskStore } from '../stores/tasks';
 import { useUiStore } from '../stores/ui';
@@ -171,6 +172,28 @@ describe('a card', () => {
     const step = (name: string, outcome?: 'done') => ({ name, agent: name, started_at: '', outcome });
     const { host } = await card({ status: 'in_progress', started_at: new Date(Date.now() - 125_000).toISOString(), steps: [step('Plan', 'done'), step('Write the code')] as unknown as Task['steps'] });
     expect(text(host, '.task-card__live')[0]).toBe('Write the code · 2m');
+  });
+
+  it('says what its agent does at this moment, in the same line, and all of it in the tooltip', async () => {
+    const { host } = await card({ id: 'a', status: 'in_progress', started_at: new Date(Date.now() - 125_000).toISOString() });
+    const line = host.querySelector('.task-card__live')!;
+    const at = async (action?: AgentAction) => {
+      useAgentsStore().all = [{ kind: 'task', id: 'a', activity: 'implementation', started_at: '', action }, { kind: 'task', id: 'a', activity: 'title', started_at: '' }];
+      await settle();
+      expect(host.querySelector('.task-card__live'), 'the line stays').toBe(line);
+      return text(host, '.task-card__live')[0];
+    };
+    expect(await at()).toBe('Running · 2m');
+    expect(await at({ tool: 'Read', on: 'internal/report/week.go', since: '2026-12-31T10:00:00Z' })).toBe('Reading internal/report/week.go · 2m');
+    expect(control('Say hello', host).title).toMatch(/^Say hello\nReading internal\/report\/week\.go\nSince .*\n/);
+    expect(await at({ since: '2026-12-31T10:00:09Z' })).toBe('Thinking · 2m');
+    expect(await at()).toBe('Running · 2m');
+  });
+
+  it('leaves that line to it alone, with a note among what else is known', async () => {
+    const { host } = await card({ status: 'in_progress', tags: ['cli'], inbox: [{ id: 'm', from: { kind: 'person' }, text: 'And the docs', sent: '2026-12-31T10:00:00Z' }] }, { inColumn: true });
+    expect(text(host, '.task-card__state')).toEqual([expect.stringMatching(/^Running · \S+$/)]);
+    expect(text(host, '.task-card__facts')[0]).toMatch(/^Message queued ?cli$/);
   });
 
   it('names the check that runs, and says that its work is reviewed', async () => {

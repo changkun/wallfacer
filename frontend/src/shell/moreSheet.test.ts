@@ -78,7 +78,7 @@ describe('the sheet behind More', () => {
 
   it('says what runs, and leads to it', async () => {
     const { router } = await more({ at: '/plan', tasks: [aTask({ id: 'a', title: 'Greet', status: 'in_progress' }), aTask({ id: 'b', title: 'Wave' })] });
-    expect(textsIn(sheet()!.querySelector('[role="group"][aria-label="Running"]')!)).toBe('Running Greet');
+    expect(textsIn(sheet()!.querySelector('[role="group"][aria-label="Running"]')!)).toBe('Running Greet Running');
     await press(/^Greet/, sheet()!);
     expect(router.currentRoute.value.fullPath).toContain('/board?task=a');
   });

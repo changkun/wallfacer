@@ -1,7 +1,7 @@
 // What a card says below the title of its task. One function decides it for every layout, by the
 // state of the task: what is on a card is what the next decision about it needs, and nothing that
 // all cards have in common. No person chooses single facts.
-import type { ChangeSize, Task } from '../api/types.gen';
+import type { AgentAction, ChangeSize, Task } from '../api/types.gen';
 import { t } from '../i18n';
 import { waitsForHost } from '../landing/line';
 import { currentPulls, type TaskPullRef } from '../landing/pulls';
@@ -11,7 +11,7 @@ import { isWorking } from '../lib/taskStatus';
 import { usedOf } from '../task/budget';
 import { lastWords } from '../task/lastWords';
 import { questionOf, underState, type Note } from '../task/notes';
-import { doingNow, needsPerson, provenOf } from '../task/now';
+import { doingNow, needsPerson, provenOf, type Doing } from '../task/now';
 import { landedIn } from '../task/takeBack';
 
 /** Whether something tells these apart: there is more than one of it. */
@@ -21,6 +21,8 @@ export interface Around {
   /** All that can be known about the task now, see notesOf. */
   notes: readonly Note[];
   size?: ChangeSize;
+  /** What its agent does at this moment. */
+  action?: AgentAction;
   /** Another task takes its changes back. */
   takenBack?: boolean;
   /** The person wants large cards. */
@@ -31,7 +33,7 @@ export interface CardFacts {
   /** One of them, the most important, or all on a large card. */
   notes: Note[];
   /** What is done now, and since when. */
-  doing: { text: string; since: string } | null;
+  doing: Doing | null;
   /** What its agent has left to the person: a question, how it ended, or what went wrong. */
   words: { text: string; failed?: boolean } | null;
   /** How many of its requirements are proven. */
@@ -93,11 +95,11 @@ function told(note: Note, counted: boolean, pulls: readonly TaskPullRef[]): Note
   return [note.names?.length ? { ...note, text: t('Blocked by {0}', note.names.join(t(', '))) } : note];
 }
 
-export function factsOf(task: Task, { notes: all, size, takenBack, large }: Around): CardFacts {
+export function factsOf(task: Task, { notes: all, size, action, takenBack, large }: Around): CardFacts {
   const words = wordsOf(task, all);
   const proven = provenOf(task);
   const pulls = takenBack ? [] : currentPulls(task);
-  const doing = task.status === 'in_progress' ? doingNow(task) : null;
+  const doing = task.status === 'in_progress' ? doingNow(task, action) : null;
   const notes = underState(all, task.status).flatMap((n) => told(n, !!proven, pulls))
     .filter((n) => n.text !== doing?.text && (large || n.tone !== 'ok' || task.status === 'backlog'));
   return {

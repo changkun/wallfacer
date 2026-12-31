@@ -63,7 +63,7 @@ const several = computed(() => !!props.task.flow_id && !aloneIn(props.task.flow_
 const folders = computed(() => Object.values(props.task.worktree_paths ?? {}));
 const now = computed((): Now => {
   if (atWork.value) return nowOf(props.task, present.value, output.now.value);
-  const { text, since } = doingNow(props.task);
+  const { text, since } = doingNow(props.task, undefined);
   return { what: text, since: instant(since) };
 });
 

@@ -10,10 +10,12 @@ import type { TaskStatus } from '../api/types';
 import { MERGED, TASK_STATUS } from '../lib/labels';
 import { isOver } from '../lib/taskStatus';
 import type { Note } from '../task/notes';
+import type { Doing } from '../task/now';
 import { useIsOpenHere } from '../task/open/place';
 import TaskNotes from '../task/TaskNotes.vue';
 import AppIcon from '../ui/AppIcon.vue';
 import type { IconName } from '../ui/icons';
+import LiveWords from '../ui/LiveWords.vue';
 import StateGlyph from '../ui/StateGlyph.vue';
 import { saidByColumn } from './columns';
 
@@ -31,8 +33,8 @@ const props = defineProps<{
   inColumn?: boolean;
   /** The notes take more lines than one where they need them. */
   wraps?: boolean;
-  /** What is done now. */
-  live?: string;
+  /** What is done now, and for how long. */
+  live?: Doing & { lasts: string };
   notes: Note[];
   /** Since when it is so, for the tooltip. */
   dated: string;
@@ -42,12 +44,16 @@ const props = defineProps<{
 
 const isOpen = useIsOpenHere(() => props.to);
 const state = computed(() => (props.merged ? MERGED : TASK_STATUS[props.status]));
+/** The link lies over the whole card, so it has the tooltip of all of it. */
+const title = computed(() => [props.name, props.live?.text, props.live?.title, props.dated].filter(Boolean).join('\n'));
 const over = computed(() => isOver(props));
 /** Where tasks of every state are listed, the marks stand under each other before the titles. */
 const leads = computed(() => props.row && !props.inColumn);
 const marked = computed(() => !leads.value && (!!props.icon || !props.inColumn || !saidByColumn(props.status)));
 /** One mark is enough for the line. */
 const notes = computed(() => (marked.value && !props.live ? props.notes.map((n, i) => (i ? n : { ...n, tone: 'neutral' as const })) : props.notes));
+/** What is done now has the line below the title for itself on a card, and the notes are with what else is known. */
+const below = computed(() => !!props.live && !props.row && !props.wraps);
 </script>
 
 <template>
@@ -56,7 +62,7 @@ const notes = computed(() => (marked.value && !props.live ? props.notes.map((n, 
       <AppIcon v-if="icon" class="task-card__lead" :name="icon" :size="16" />
       <StateGlyph v-else class="task-card__lead" :glyph="state.glyph" :label="state.label" />
     </template>
-    <h3 class="task-card__title"><RouterLink class="task-card__link" :to="to" :title="`${name}\n${dated}`" :aria-current="isOpen || undefined" draggable="false" data-card-link><slot>{{ name }}</slot></RouterLink></h3>
+    <h3 class="task-card__title"><RouterLink class="task-card__link" :to="to" :title="title" :aria-current="isOpen || undefined" draggable="false" data-card-link><slot>{{ name }}</slot></RouterLink></h3>
     <span v-if="$slots.corner || row" class="task-card__corner"><slot name="corner" /></span>
 
     <div v-if="marked || live || notes.length || $slots.notes" class="task-card__state">
@@ -64,14 +70,14 @@ const notes = computed(() => (marked.value && !props.live ? props.notes.map((n, 
         <AppIcon v-if="icon" class="task-card__mark" :name="icon" :size="13" />
         <StateGlyph v-else class="task-card__mark" :glyph="state.glyph" :label="state.label" :size="12" />
       </template>
-      <span v-if="live" class="task-card__live">{{ live }}</span>
-      <TaskNotes v-if="notes.length || $slots.notes" class="task-card__notes" :notes="notes"><slot name="notes" /></TaskNotes>
+      <span v-if="live" class="task-card__live"><LiveWords :text="live.text" :end="live.end" /><span class="task-card__lasts">{{ ` · ${live.lasts}` }}</span></span>
+      <TaskNotes v-if="!below && (notes.length || $slots.notes)" class="task-card__notes" :notes="notes"><slot name="notes" /></TaskNotes>
       <span v-else-if="!live && !icon" aria-hidden="true">{{ state.label }}</span>
     </div>
     <slot name="text" />
 
     <div class="task-card__foot">
-      <div class="task-card__facts"><slot name="facts" /></div>
+      <div class="task-card__facts"><TaskNotes v-if="below && (notes.length || $slots.notes)" :notes="notes"><slot name="notes" /></TaskNotes><slot name="facts" /></div>
       <div class="task-card__end">
         <span class="task-card__size"><slot name="size" /></span>
         <span v-if="waited || row" class="task-card__waited" :title="waited && t('Waiting for {0}', { as: 'time' }, waited)">{{ waited }}</span>
@@ -165,7 +171,7 @@ const notes = computed(() => (marked.value && !props.live ? props.notes.map((n, 
   line-height: 1.4;
   color: var(--ink-2);
 }
-/* One line, whose height is the same whatever it says: the time grows, and a note comes and goes. */
+/* One line, whose height is the same whatever it says: what is done changes every few seconds. */
 .task-card:not(.task-card--wraps) :is(.task-card__state, .task-card__notes) {
   flex-wrap: nowrap;
   min-width: 0;
@@ -184,12 +190,14 @@ const notes = computed(() => (marked.value && !props.live ? props.notes.map((n, 
 }
 .task-card__live {
   flex: 0 1 auto;
+  display: flex;
   min-width: 0;
   margin-right: 7px;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
   font-variant-numeric: tabular-nums;
+}
+.task-card__lasts {
+  flex: none;
+  white-space: pre;
 }
 /* The change, the time and the next step go to a second line together when there is no room. A card
    without any of them ends before. */
@@ -280,6 +288,9 @@ const notes = computed(() => (marked.value && !props.live ? props.notes.map((n, 
   height: 1.4em;
   overflow: hidden;
   color: var(--ink-3);
+}
+.task-card--row .task-card__live {
+  --words: var(--ink-3);
 }
 .task-card.task-card--row .task-card__notes {
   flex: 0 1 auto;

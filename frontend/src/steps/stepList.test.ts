@@ -159,7 +159,7 @@ describe('many steps in a row', () => {
   });
 
   it('of another agent stand in a line of their own, which says what it does and opens to all of them', async () => {
-    const helper = step('Agent', { summary: 'Write parse.py', output: '**58 tests** pass.', within: [step('Read'), step('Write'), text('It is written.'), step('Bash', { summary: 'Run the tests', running: true })] });
+    const helper = step('Agent', { summary: 'Write parse.py', output: '**58 tests** pass.', within: [step('Read'), step('Write'), text('It is written.'), step('Bash', { summary: 'Run the tests', preview: 'go test', running: true })] });
     const { host } = await draw([step('Read'), step('Read'), step('Read'), { ...helper, running: true }]);
     const line = host.querySelectorAll('summary')[1];
     expect(textsIn(line)).toBe('Agent Write parse.py Run the tests 4 steps');
