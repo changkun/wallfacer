@@ -63,6 +63,7 @@ async function renamed() {
   min-width: 0;
 }
 .title :deep(.title__switch) {
+  flex: 0 1 auto;
   min-width: 0;
 }
 .title :deep(.title__switch) > span {

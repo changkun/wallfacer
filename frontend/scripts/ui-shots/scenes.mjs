@@ -198,6 +198,12 @@ const manyChats = async (page) => {
     await route.fulfill({ response: answer, json: { ...list, threads: [...list.threads, ...others], busy_thread_id: others[1].id } });
   });
 };
+/** The names of the chats are longer than the window of a chat is wide. */
+const longNames = (page) => page.route('**/agent/sessions?*', async (route) => {
+  const answer = await route.fetch();
+  const list = await answer.json();
+  await route.fulfill({ response: answer, json: { ...list, threads: list.threads.map((thread) => ({ ...thread, name: `${thread.name}, and what the page says to the person until the token is there` })) } });
+});
 /** A task that was made in a chat waits for the person. */
 const fromChat = (page) => changed({ [TASK.csv]: () => ({ from_chat: { chat: CHAT.polling } }) })(page);
 /** Scrolls the sidebar to its end and folds it there. */
@@ -1201,6 +1207,7 @@ export const SCENES = {
   'search-actions': { at: '/board', open: steps(search, keys('Alt+Enter')) },
   shortcuts: { at: '/board', open: keys('?') },
   'chat-window': { at: '/board', open: press('Chat'), wide: true },
+  'chat-window-long-name': { at: '/board', before: longNames, open: press('Chat'), wide: true },
   notice: { at: '/schedule?tab=routines', before: (page) => page.route('**/routines/*/trigger', (route) => route.fulfill({ json: {} })), open: steps(pressIfShown('Chat'), notice) },
   terminal: { at: '/board', open: tool('Terminal'), settle: 800, foreign: '.xterm' },
   workspaces: { at: '/board', open: press(/^Workspace:/), wide: true },
