@@ -230,6 +230,17 @@ A task that is started while something that it waits for is open keeps `starts_w
 
 **What the agent knows of the board** is `board.json` in the folder of the chat, in the form that the agents of tasks get. `chatDesk` in `chat_desk.go` writes it before each answer, and the instructions name the file. They also have the tasks that were made in the chat, with their state.
 
+### When a Task of a Chat Ends
+
+`tellChats` in `internal/handler/chat_news.go` is a watcher. It gives the agent of a chat a turn that nobody has asked for when a task that comes from the chat goes no further by itself (`whyItNeedsPerson`, as in the Inbox), or when the last of them has landed. The turn is about all of them whose state the agent does not know, so tasks that end within the same minute are one answer.
+
+- **What the agent knows** is `heard` in `session.json`: for each task its state and its number of turns, as they were when the agent was last asked. So a stop is told once, also after a restart. The state is written after every turn, with that of a message as well. A chat that was never asked since then has none, and hears of nothing.
+- **In the chat** a message of the role `system` with `news` names the tasks, and the answer is below it.
+- **A message of a person goes first.** `Begin` in `internal/agentsession/turn.go` takes the turn from one about news. That one is withdrawn: nothing of it is kept, and the chat hears of the tasks again.
+- **It does not go on without end.** After as many turns in a row as a task may take (`TurnsAlone`), the chat waits for a message. The list of chats has `unread` for an answer that was on no screen; `PATCH …/agent/sessions/{id}` with the state `read` ends it. While an answer to news is unread, the next one waits for an hour.
+- **Nothing is said** in a chat that is about a task, in the chat of a closed project, where an organization lets nothing start by itself, and of a task whose last message a person has written to it directly.
+- **The agent only reads.** Its answer can have changes of the board like any other, and they are made as the project says.
+
 ### Messages That Wait
 
 `internal/agentsession/waiting.go` keeps the messages that were sent while the agent was busy, in `waiting.json` beside the list of chats, with who sent each one. `answerNext` in `agentsession_send.go` runs whenever the agent has become free and hands over the one that was sent first in the whole workspace. It also runs when a workspace is opened, so the messages survive a restart.

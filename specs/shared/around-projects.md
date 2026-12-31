@@ -19,7 +19,7 @@ affects:
   - docs/guide/
 effort: xlarge
 created: 2026-12-29
-updated: 2026-12-30
+updated: 2026-12-31
 author: changkun
 dispatched_task_id: null
 ---
@@ -269,15 +269,19 @@ When something ends that the agent of a chat began, it hears of it and says what
 | Landed, and others are open | Is told with its next turn |
 | Taken back or cancelled by the person | Is told with its next turn |
 
-- News of one chat within a minute is one turn. In the chat it is one grey line with the chips of its tasks, and the
-  answer below.
+- A task has stood still for a minute before its chat hears of it. All that the agent of the chat does not know is then one
+  turn. In the chat it is one grey line with the tasks, each with its state, and the answer below.
+- A person who has written to the task itself follows it there. The chat hears of that task with its next turn.
 - The agent is asked to say what the person needs to know or decide, in few sentences, and nothing that its row says already. In
   **On its own** it may answer a question of a task from what it knows.
 - After as many turns in a row without the person as a task may take (`TurnsAlone`, five at first), news waits
-  for the next message of the person. An answer that a person has not read yet does not get another one below it: the
-  news then waits until they have seen it, or for an hour.
-- One turn for news runs at a time in a workspace. Those of people do not wait for it.
-- News that a chat of a closed project or a deleted chat would get goes nowhere. It is in the Inbox all the same.
+  for the next message of the person. An answer to news that nobody has read yet does not get another one below it: the
+  next news waits until they have seen it, or for an hour.
+- The agent answers in one chat of a workspace at a time, and a person comes first: their message ends a turn for news, of
+  which nothing is kept, and the chat hears of the tasks again.
+- The turn changes no files. It can ask for changes of the board like any other.
+- News that a chat of a closed project, a chat about a task or a deleted chat would get goes nowhere. It is in the Inbox all
+  the same.
 
 This costs the tokens of a turn in an open conversation. Under **Usage** it is counted with the chats.
 
@@ -295,7 +299,7 @@ them apart: larger changes are tasks.
 
 ## Steps
 
-Each can be used when it is done. The second, the fourth and the fifth are.
+Each can be used when it is done. The second, the fourth, the fifth and the sixth are.
 
 1. **Several conversations at once.** The runtime, the stream by chat, whose a spec is.
 2. **Inbox.** `Board.waiting`, the route, the page, the numbers, the calendar without what waits.

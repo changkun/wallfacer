@@ -101,6 +101,15 @@ The button beside the model says how the changes are made:
 
 The choice belongs to the project and holds for all of its chats. On a [shared board](team.md) it is yours alone: the others choose for the agents on their own computers. Where the organization does not allow automatic starts, the agent always asks first.
 
+### When a task ends
+
+You need not ask what became of a task. When a task of the chat waits for you or has failed, the agent of the chat says what you have to know or decide, and what it recommends. When the last open task of the chat has landed, it says so. The answer stands below the names of the tasks that it is about, about a minute after they stopped.
+
+- The next answer of this kind comes when you have read the last one, or after an hour. After as many in a row as a task may go on [without you](board.md#messages-between-tasks), the agent waits for your next message.
+- Your own messages go first. An answer about tasks that is being written then stops, and the agent comes back to it later.
+- It says nothing about a task that you follow yourself: when the last message to the task is yours, you are told in the task only.
+- It changes no files. In **On its own** it can answer a question of a task from what you have said in the chat.
+
 You can also ask the agent to change files directly, here in the chat. A task begins with what is committed, so changes that you have not committed are best repaired in the chat.
 
 ## Places in the code

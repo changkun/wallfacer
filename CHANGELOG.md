@@ -446,6 +446,9 @@ before you merge it.
   change waits for your press. With **On its own** they are made at once, except for cancelling. The choice
   belongs to the project.
 
+- **The agent of a chat says what became of its tasks.** When one of them waits for you or has failed, or
+  when all of them have landed, it writes in the chat what you have to know or decide.
+
 - **`Cmd+K` also finds notes, events, files, agents and workflows.** What contains your words
   comes first, and they are marked.
 
