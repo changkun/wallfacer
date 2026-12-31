@@ -9,7 +9,7 @@
     "scripts/i18n/names.ts",
     // The demo of the website, a second page beside index.html. vite.demo.config.ts puts
     // the two parts in place of those of the console, and record-demo.mjs loads the clock.
-    "demo/page.ts!", "demo/{WhiteboardPage,TerminalPanel}.vue!", "demo/clock.ts!"
+    "demo/page.ts!", "demo/{WhiteboardPage,AppPage}.vue!", "demo/clock.ts!"
   ],
   "vite": { "config": ["vite.config.ts", "vite.demo.config.ts"] },
   "project": ["src/**/*.{ts,vue}!", "!src/**/*.test.ts!", "demo/**/*.{ts,vue}!", "!demo/**/*.test.ts!", "tests/**/*.ts", "scripts/**/*.{mjs,ts}"],

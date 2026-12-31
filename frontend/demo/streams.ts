@@ -2,19 +2,19 @@
 import { nameOf, plainPath } from './address';
 import { recorded } from './answers';
 import { eventText } from './channels';
+import { printed } from './exampleApp';
 import { noteMissing } from './missing';
 import type { Demo } from './routes/table';
 import type { Sink } from './transport';
 
 /** The first events of a stream, with the state in place of what was recorded of it. */
 async function beginning({ world }: Demo, name: string): Promise<string> {
+  if (name === '/git/stream') return eventText('message', [world.branch]);
   const text = (await recorded(name))?.stream ?? '';
   if (name !== '/tasks/stream') return text;
-  const now: Record<string, unknown> = { snapshot: world.tasks, counts: world.counts(), agents: world.agents(), workspace: world.workspace };
+  const now: Record<string, unknown> = { snapshot: world.tasks, counts: world.counts(), agents: world.agents(), workspace: world.workspace, previews: world.previews };
   return text.split(/(?<=\n\n)/).map((block) => {
     const event = /^event: (\w+)$/m.exec(block)?.[1] ?? '';
-    // The app that runs for a task is on no computer here, so there is nothing to frame.
-    if (event === 'previews') return block.replaceAll('"framed":true', '"framed":false');
     return event in now ? `${/^id: .*\n/.exec(block)?.[0] ?? ''}${eventText(event, now[event])}` : block;
   }).join('');
 }
@@ -37,6 +37,12 @@ export async function begin(demo: Demo, path: string, query: URLSearchParams, si
     sink.begin(200);
     if (first) sink.text(first);
     return demo.world.channels.listen(plain, sink.text);
+  }
+  const app = /^\/previews\/([^/]+)\/output$/.exec(plain)?.[1];
+  if (app) {
+    sink.begin(200);
+    sink.text(printed(app));
+    return () => {};
   }
   if (plain === '/agent/messages/stream') return demo.talk.output(query.get('thread') ?? '').follow(sink);
   const task = /^\/tasks\/([^/]+)\/logs$/.exec(plain)?.[1];

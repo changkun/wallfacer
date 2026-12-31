@@ -72,7 +72,7 @@ const ANSWER = `${EXPORTED}
 All tests pass.`;
 
 /** The comment that is written already when the story begins, and what the agent says to it. */
-export const COMMENT = 'Say here which columns the file has. An entry that is still running has to count, as in `tally week`.';
+const COMMENT = 'Say here which columns the file has. An entry that is still running has to count, as in `tally week`.';
 const TO_COMMENT = '`docs/usage.md` names the three columns now. A running entry counts up to now, with the same sum as `tally week`.';
 
 export const exportWeek = (said: string): Work => ({

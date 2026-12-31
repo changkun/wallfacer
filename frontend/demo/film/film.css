@@ -1,0 +1,39 @@
+/* The hand of whoever uses the console in a film. */
+.film-hand {
+  position: fixed;
+  z-index: 1000;
+  top: 0;
+  left: 0;
+  pointer-events: none;
+  transition: transform 0s cubic-bezier(0.45, 0.05, 0.25, 1);
+}
+.film-hand > svg {
+  display: block;
+  margin: -2px 0 0 -3px;
+  filter: drop-shadow(0 1px 2px rgb(0 0 0 / 35%));
+  transition: scale 0.12s;
+}
+.film-hand.is-down > svg {
+  scale: 0.86;
+}
+.film-hand--finger::before,
+.film-hand:not(.film-hand--finger)::before {
+  content: "";
+  position: absolute;
+  width: 34px;
+  height: 34px;
+  margin: -17px;
+  border-radius: 50%;
+  background: rgb(110 110 110 / 28%);
+  opacity: 0;
+  scale: 0.5;
+  transition: opacity 0.2s, scale 0.2s;
+}
+.film-hand--finger::before {
+  opacity: 0.8;
+  scale: 0.8;
+}
+.film-hand.is-down::before {
+  opacity: 1;
+  scale: 1;
+}

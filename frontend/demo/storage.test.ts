@@ -9,13 +9,13 @@ afterEach(() => {
 });
 
 it('keeps nothing but the language, which stands in the address for the next load', () => {
-  history.replaceState(null, '', '/demo/?story=ask&lang=en#/inbox');
+  history.replaceState(null, '', '/demo/?film=ship&lang=en#/inbox');
   replaceStorage();
   expect(localStorage).toBeInstanceOf(PageStorage);
   localStorage.setItem('wallfacer-theme', 'dark');
-  expect(location.search).toBe('?story=ask&lang=en');
+  expect(location.search).toBe('?film=ship&lang=en');
   localStorage.setItem('wallfacer-language', 'zh');
-  expect(`${location.search}${location.hash}`).toBe('?story=ask&lang=zh#/inbox');
+  expect(`${location.search}${location.hash}`).toBe('?film=ship&lang=zh#/inbox');
   localStorage.removeItem('wallfacer-language');
-  expect(`${location.search}${location.hash}`).toBe('?story=ask#/inbox');
+  expect(`${location.search}${location.hash}`).toBe('?film=ship#/inbox');
 });

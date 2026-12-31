@@ -124,6 +124,27 @@ describe('shipping', () => {
   });
 });
 
+describe('the folder of the project', () => {
+  it('gets the commits of others and sends its own', async () => {
+    expect(await said('GET', '/api/o/local/w/w1/git/status')).toMatchObject([{ ahead_count: 1, behind_count: 2 }]);
+    const synced = said('POST', '/api/o/local/w/w1/git/sync', {});
+    await pass(1);
+    expect(world.branch.syncing).toBe(true);
+    await pass(1);
+    expect(await synced).toEqual({ got: 2 });
+    expect(world.branch).toMatchObject({ syncing: false, ahead_count: 0, behind_count: 0 });
+  });
+  it('starts the app and ends it', async () => {
+    await ask('POST', '/api/o/local/w/w1/previews/folder');
+    const phase = () => world.previews.find((p) => p.of === 'folder')?.programs[0].phase;
+    expect(phase()).toBe('starting');
+    await pass(2);
+    expect(phase()).toBe('running');
+    await ask('DELETE', '/api/o/local/w/w1/previews/folder');
+    expect(phase()).toBeUndefined();
+  });
+});
+
 describe('what the demo does not do', () => {
   it('is refused in one sentence', async () => {
     const { status, body } = await ask('DELETE', `/api/o/local/w/w1/tasks/${CSV}`);

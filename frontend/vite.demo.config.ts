@@ -10,9 +10,9 @@ import { withinPolicy } from './vite.config.ts';
 
 const at = (path: string) => fileURLToPath(new URL(path, import.meta.url));
 
-/** The parts that need the program: a drawing has 17 MB of fonts, and the terminal a shell. */
+/** The parts that need the program: a drawing has 17 MB of fonts, and an app that is tried out runs on a computer. */
 const LEFT_OUT: Record<string, string> = {
-  './whiteboard/WhiteboardPage.vue': at('demo/WhiteboardPage.vue'), './TerminalPanel.vue': at('demo/TerminalPanel.vue'),
+  './whiteboard/WhiteboardPage.vue': at('demo/WhiteboardPage.vue'), './AppPage.vue': at('demo/AppPage.vue'),
 };
 const leftOut: Plugin = {
   name: 'left-out',

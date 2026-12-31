@@ -6,6 +6,7 @@ import { docText } from './docs';
 import { noteMissing } from './missing';
 import { notFound, notInDemo, Refusal } from './refusal';
 import { chat } from './routes/chat';
+import { folders } from './routes/folders';
 import { notes } from './routes/notes';
 import { rest } from './routes/rest';
 import { shipping } from './routes/shipping';
@@ -14,7 +15,7 @@ import { tasks, verdicts } from './routes/tasks';
 import { begin } from './streams';
 import type { Asked, Given, StandIn } from './transport';
 
-const find = finder(tasks, verdicts, chat, notes, shipping, rest);
+const find = finder(tasks, verdicts, chat, notes, shipping, folders, rest);
 
 const json = (value: unknown, status = 200): Given => (value === null && status === 200
   ? { status: 204, body: null }

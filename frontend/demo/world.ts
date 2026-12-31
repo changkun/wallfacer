@@ -1,8 +1,9 @@
 // The state of the demo. All that can change is here once: the board, the Inbox, the numbers of
 // the sidebar and the streams read it, so that they always agree.
-import type { AgentAtWork, ChatMessage, ChatSession, Notice, ShippingPage, Task, TaskCounts, TaskEvent, WorkspaceState } from '../src/api/types.gen';
+import type { AgentAtWork, ChatMessage, ChatSession, CommentList, FolderGit, Notice, Preview, ShippingPage, Task, TaskCounts, TaskEvent, WorkspaceState } from '../src/api/types.gen';
 import { answerTo, recorded } from './answers';
 import { Channels } from './channels';
+import { previewOf, RUNNING } from './exampleApp';
 import { Output } from './output';
 import { Refusal } from './refusal';
 import { onItsWay } from './shippingState';
@@ -34,6 +35,11 @@ export class World {
   readonly events = new Map<string, TaskEvent[]>();
   /** The chat whose agent answers now, or ''. */
   answering = '';
+  /** The apps that run, one from the working copy of a task. */
+  previews: Preview[] = [previewOf(RUNNING, 'running')];
+  readonly comments: CommentList = { threads: [] };
+  /** The remote has two commits that are not here yet, and lacks one. */
+  branch: FolderGit = { path: FOLDER, name: 'tally', is_git_repo: true, branch: 'main', main_branch: 'main', has_remote: true, ahead_count: 1, behind_count: 2, behind_main_count: 0 };
   /** What the state says at an address, in place of the recording. */
   private readonly said = new Map<string, unknown>();
 

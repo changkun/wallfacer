@@ -16,7 +16,7 @@ const RECORDED = ['v0.4.0', 'v0.3.2'];
 /** What came with a release that was made in the demo. */
 const released = new Map<string, { at: string; changes: ShippingChange[] }>();
 /** How long GitHub works on a release. */
-const RUN_MS = 20_000;
+const RUN_MS = 8000;
 
 const LACKS: Record<string, (change: ShippingChange) => boolean> = {
   automation: (c) => c.entries.some((e) => e.by === 'automation'), untested: (c) => c.entries.some((e) => !e.tested),

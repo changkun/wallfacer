@@ -1,10 +1,12 @@
-// The four stories, and which work belongs to a task.
+// Which work belongs to a task, and which answer to a message.
 import type { Task } from '../../src/api/types.gen';
 import type { Work } from '../agent';
-import { answer, QUESTION, workFor } from './ask';
+import { answer, QUESTION, reworkFor, workFor } from './ask';
 import { byTag, importing, month, signInOnPage, signOut } from './backlog';
+import { ofTheDrawing } from './drawing';
 import { inChat, onMessage, onTask } from './prepared';
-import { COMMENT, EXPORTED, exportWeek } from './review';
+import { TODAY, today } from './today';
+import { EXPORTED, exportWeek } from './review';
 import { runningEntry } from './running';
 
 /** The tasks of the demo data for which work is written down, by the beginning of their IDs. */
@@ -19,29 +21,13 @@ export function script(task: Task, said: string): Work {
   // These two wait with open problems, so whatever is said to their agents has them repaired.
   if (task.id === CSV && !task.result?.startsWith(EXPORTED)) return exportWeek(said);
   if (task.id === RUNNING && task.result !== runningEntry.answer) return runningEntry;
-  const written = WORK[task.id.slice(0, 8)] ?? workFor(task.title);
+  const written = WORK[task.id.slice(0, 8)] ?? workFor(task.title) ?? (task.prompt === TODAY ? today : undefined);
   // It is the work of one turn, also after one that has failed or was stopped. A message begins another.
   if (written && !said && task.result !== written.answer) return written;
-  return said || task.turns ? onMessage(said) : onTask(task.prompt);
+  return reworkFor(task.title, said) ?? (said || task.turns ? onMessage(said) : onTask(task.prompt));
 }
 
-export const answered = (message: string): Work => (message.trim() === QUESTION ? answer : inChat(message));
-
-export const STORIES = ['ask', 'review', 'automate', 'release'] as const;
-export type Story = typeof STORIES[number];
-export const isStory = (name: unknown): name is Story => STORIES.includes(name as Story);
-
-const LINE = '| `tally export` | Prints the hours of this week as CSV. |';
-/** A comment that is written and not sent yet, on the first line that the export has changed. */
-const WRITTEN = {
-  at: ['', 'docs/usage.md', 'new', 9, LINE].join('\n'), repository: '', path: 'docs/usage.md', line: 9, removed: false, code: LINE,
-  text: COMMENT,
-};
-
-/** Where each story begins, and what is written there already. */
-export const BEGINS: Record<Story, { at: string; kept?: Record<string, unknown> }> = {
-  ask: { at: '/projects/first', kept: { 'wallfacer-chat-at-new': 'latere', 'wallfacer-chat:new:latere': { text: QUESTION } } },
-  review: { at: `/board?task=${CSV}&tab=changes`, kept: { 'wallfacer-replies': { [CSV]: { text: '', files: [], comments: [WRITTEN], at: Date.now() } } } },
-  automate: { at: '/board' },
-  release: { at: '/shipping' },
+export const answered = (message: string): Work => {
+  if (message.trim() === QUESTION) return answer;
+  return message.includes('How the parts talk') ? ofTheDrawing : inChat(message);
 };
