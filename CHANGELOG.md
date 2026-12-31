@@ -575,6 +575,10 @@ before you merge it.
 
 - **Lists, settings and menus are rows of one height**, without frames around them.
 
+- **Text is larger.** Most of it is 14px, where it was 13px, and the smallest, the code of a diff
+  among it, is 12px, where it was 10px or 11px. On a phone these are 16px and 13px. There are six
+  sizes in all, and the same kind of text has the same one on every page.
+
 - **In the map and in diagrams the wheel moves the view.** With **Ctrl** or **⌘** it zooms.
 
 - **The sidebar can be wider or narrower.** Drag its right edge. A double click on this edge, and
