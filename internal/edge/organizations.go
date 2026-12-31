@@ -105,9 +105,15 @@ func (o *organizations) Has(id string) bool {
 }
 
 // commentsOn reports whether the server for comments has those of a workspace with this
-// organization: of the ones that belong to nobody, and of the organization that the sign-in is for.
-// The server knows the person as a member of that one only.
-func (o *organizations) commentsOn(id string) bool { return id == "" || id == o.latere.signedInFor() }
+// organization. With a sign-in for an organization the server shows what it gets to all members, so
+// it gets what belongs to that one and nothing else. With a sign-in for the person alone it shows
+// that to them only, and gets what is theirs.
+func (o *organizations) commentsOn(id string) bool {
+	if id == workspace.Personal {
+		id = ""
+	}
+	return id == o.latere.signedInFor()
+}
 
 // Joined returns all organizations.
 func (o *organizations) Joined() []*handler.Team {

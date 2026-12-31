@@ -119,8 +119,9 @@ func audienceOf(t *testing.T, token string) (audience, person string) {
 }
 
 // The server for comments sees the person who is signed in by a token made out to it, and never
-// the sign-in. It hears of the workspaces that belong to nobody and of those that belong to the
-// organization for which the person has signed in, because it knows them as a member of that one.
+// the sign-in. It hears of the workspaces that belong to the person when they have signed in for
+// themselves, and only of those of an organization when they have signed in for that: its other
+// members see what the server gets then.
 func TestComments_WithTheSignInAtLatere(t *testing.T) {
 	service, s := atLatere(t, lateretest.Organization{ID: "o-1", Name: "Acme"}, lateretest.Organization{ID: "o-2", Name: "Beta"})
 	tokens, at := commentServer(t, s)
@@ -138,10 +139,10 @@ func TestComments_WithTheSignInAtLatere(t *testing.T) {
 		}
 	}
 	s.start()
-	if here := s.commentsBecome(connectionStands); !slices.Equal(here.CommentsIn, []string{"free"}) {
+	if here := s.commentsBecome(connectionStands); !slices.Equal(here.CommentsIn, []string{"free", "diary"}) {
 		t.Errorf("a sign-in for the person has the comments in %q", here.CommentsIn)
 	}
-	hears("example.com/team/free")
+	hears("example.com/team/diary", "example.com/team/free")
 	if audience, person := audienceOf(t, arrives(t, tokens)); audience != "wallfacer" || person != "ada" {
 		t.Errorf("the server is shown a token for %q that names %q", audience, person)
 	}
@@ -152,8 +153,8 @@ func TestComments_WithTheSignInAtLatere(t *testing.T) {
 	if _, person := audienceOf(t, arrives(t, tokens)); person != "grace" {
 		t.Errorf("after another sign-in the server sees %q", person)
 	}
-	hears("example.com/team/acme", "example.com/team/free")
-	if here := s.commentsBecome(connectionStands); !slices.Equal(here.CommentsIn, []string{"free", "acme"}) {
+	hears("example.com/team/acme")
+	if here := s.commentsBecome(connectionStands); !slices.Equal(here.CommentsIn, []string{"acme"}) {
 		t.Errorf("a sign-in for o-1 has the comments in %q", here.CommentsIn)
 	}
 
