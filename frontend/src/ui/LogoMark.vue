@@ -27,6 +27,7 @@ const art = computed(() => (says.value ? `<title>${says.value.replace(/[&<]/g, (
 <style scoped>
 .logo-mark {
   flex: none;
+  overflow: visible; /* A wide, thin mark is as large as the others only when it is a little wider than its box. */
   color: var(--ink);
 }
 </style>
