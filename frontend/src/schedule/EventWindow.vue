@@ -99,7 +99,7 @@ useLayer(panel, () => !phone.value, { modal: false, anchor: keeps, close: () => 
   margin: 0;
   padding-right: 6px;
   font-size: var(--fs-lg);
-  font-weight: var(--fw-medium);
+  font-weight: var(--fw-strong);
   line-height: 24px;
   overflow-wrap: anywhere;
 }

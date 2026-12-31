@@ -3,6 +3,7 @@
 // place while it is renamed.
 import { ref } from 'vue';
 import { usePageHeading } from '../ui/bar';
+import BarHeading from '../ui/BarHeading.vue';
 import InBar from '../ui/InBar.vue';
 import RenameField from '../ui/RenameField.vue';
 import { useEntries } from './entries';
@@ -22,18 +23,6 @@ usePageHeading(() => true);
       v-if="renaming" :name="of.name" :file="!of.isFolder" label="New name" failed="The name was not changed."
       :rename="async (to) => emit('renamed', await entries.rename(of, to))" @done="renaming = false"
     />
-    <h1 v-else class="entry-name" :title="of.path">{{ of.name }}</h1>
+    <BarHeading v-else :name="of.name" :hint="of.path" />
   </InBar>
 </template>
-
-<style scoped>
-.entry-name {
-  min-width: 0;
-  margin: 0;
-  overflow: hidden;
-  font-size: var(--fs-base);
-  font-weight: var(--fw-medium);
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-</style>

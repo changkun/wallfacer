@@ -156,6 +156,8 @@
     min-width: 0;
     margin: 0;
     overflow: hidden;
+    font-size: var(--fs-lg);
+    font-weight: var(--fw-strong);
     text-align: center;
     text-overflow: ellipsis;
   }

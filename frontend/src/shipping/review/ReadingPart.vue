@@ -67,7 +67,6 @@ const outdated = computed(() => props.reading?.state === 'done' && props.reading
 }
 .reading .reading__verdict {
   margin: 0;
-  font-size: var(--fs-lg);
   font-weight: var(--fw-medium);
 }
 .reading .reading__quiet {
