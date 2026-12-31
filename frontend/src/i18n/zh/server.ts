@@ -89,7 +89,6 @@ export const server = {
   'Member boards': '成员看板',
   'No boards yet.': '还没有看板。',
   'Board settings': '看板设置',
-  'Not connected': '未连接',
   'Not connected: {0}': '未连接：{0}',
   'Their tasks appear when one of their computers is connected': '他们有电脑连接时，任务才会显示',
   'This task is not available while its computer is offline.': '任务所在的电脑离线时，无法查看这个任务。',

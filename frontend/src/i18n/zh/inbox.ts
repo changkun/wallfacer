@@ -13,6 +13,20 @@ export const inbox = {
   'Approve “{0}”': '批准“{0}”',
   'Fix “{0}”': '修复“{0}”',
   'Retry “{0}”': '重试“{0}”',
+  'Create task for “{0}”': '为“{0}”新建任务',
+  'Task created': '已新建任务',
+  'Ignore “{0}”': '忽略“{0}”',
+  'It was not ignored.': '未能忽略。',
+
+  // The task that an agent has written
+  'Proposed task': '建议的任务',
+  'Same as an existing task:': '与已有任务相同：',
+  'Related task:': '相关任务：',
+  'GitHub issue #{0}': 'GitHub issue #{0}',
+  'Linear issue {0}': 'Linear issue {0}',
+  'Task created from GitHub issue #{0}': '已根据 GitHub issue #{0} 新建任务',
+  'Task created from Linear issue {0}': '已根据 Linear issue {0} 新建任务',
+  'Task created from an error in production': '已根据线上错误新建任务',
 
   // What waits
   '{0} fails in {1}': '{1} 的 {0} 检查失败',

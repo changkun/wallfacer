@@ -457,4 +457,8 @@ export const shared = {
   'iCal URL': 'iCal 网址',
   Recent: '最近',
   '{0} ({1})|shortcut': '{0} ({1})',
+  'Create task': '新建任务',
+  'Not connected': '未连接',
+  'Connect {0}': '连接 {0}',
+  'Inbox sources': '收件箱来源',
 };

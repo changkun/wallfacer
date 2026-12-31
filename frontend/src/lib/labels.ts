@@ -133,6 +133,7 @@ export const ACTIVITY: Record<SandboxActivity, string> = {
   'pull-review': t('Pull request reviews'),
   'agent-draft': t('Agent drafts'),
   'spec-check': t('Spec check'),
+  triage: t('Triage'),
 };
 
 /** What an agent does that works beside the one that does the work itself, which only runs. */
@@ -146,6 +147,7 @@ export const DOING: Partial<Record<SandboxActivity, string>> = {
   'pull-review': t('Reviewing'),
   'agent-draft': t('Drafting'),
   'spec-check': t('Checking spec'),
+  triage: t('Reading'),
 };
 
 /** Why an agent without tools gave no answer, to follow a sentence that says what is missing. */

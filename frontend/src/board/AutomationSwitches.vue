@@ -1,6 +1,5 @@
 <script setup lang="ts">
 // What Wallfacer does by itself in the open workspace, each with its switch.
-import { ref } from 'vue';
 import type { AutomationSwitches, ReleaseRhythm } from '../api/types.gen';
 import { t } from '../i18n';
 import { RHYTHM } from '../lib/labels';
@@ -11,7 +10,6 @@ import { useAction } from '../ui/action';
 import { useRulesStore } from '../rules/rules';
 import { useOpenWorkspaceStore } from '../stores/openWorkspace';
 import { useAutomation, useRows, useStopped, type Automation } from './automation';
-import IssueLabel from './IssueLabel.vue';
 
 const workspace = useOpenWorkspaceStore();
 const automation = useAutomation();
@@ -27,19 +25,6 @@ async function set(body: Partial<AutomationSwitches>) {
   if (before) before.automation = now;
 }
 const saving = useAction((id: Automation, to: boolean | ReleaseRhythm) => set({ [id]: to }), { failed: t('The setting was not saved.'), key: (id) => id });
-
-/** Whether the switch for issues was pressed while there was no label yet. */
-const asked = ref(false);
-const labelling = useAction((label: string) => set({ issues: !!label, issue_label: label }), { failed: t('Not saved.'), inline: true });
-async function label(to: string) {
-  if (await labelling.run(to)) asked.value = false;
-}
-
-function press(id: Automation, on: boolean) {
-  if (id !== 'issues' || workspace.state?.automation.issue_label) return void saving.run(id, on);
-  labelling.clearError();
-  asked.value = !asked.value;
-}
 </script>
 
 <template>
@@ -54,18 +39,14 @@ function press(id: Automation, on: boolean) {
       </label>
       <AppSwitch
         v-else class="automation-switches__one" :on="automation[a.id]" :label="a.label" :title="a.does" :disabled="!!rules.against(a.id)"
-        :busy="saving.busy(a.id) || a.id === 'issues' && labelling.busy()" @change="press(a.id, $event)"
+        :busy="saving.busy(a.id)" @change="saving.run(a.id, $event)"
       />
-      <div v-if="stopped.has(a.id) || rules.against(a.id) || a.id === 'issues' && (asked || automation.issues)" class="automation-switches__more">
+      <div v-if="stopped.has(a.id) || rules.against(a.id)" class="automation-switches__more">
         <details v-if="stopped.has(a.id)">
           <summary class="state state-warn">Stopped by an error. Retrying soon.</summary>
           <p>{{ stopped.get(a.id) }}</p>
         </details>
-        <span v-else-if="rules.against(a.id)" class="row-help">Off by a rule of {{ rules.against(a.id) }}</span>
-        <IssueLabel
-          v-if="a.id === 'issues' && (asked || automation.issues)" :label="workspace.state!.automation.issue_label" :asked="asked"
-          :busy="labelling.busy()" :error="labelling.error.value" @save="label"
-        />
+        <span v-else class="row-help">Off by a rule of {{ rules.against(a.id) }}</span>
       </div>
     </li>
   </ul>

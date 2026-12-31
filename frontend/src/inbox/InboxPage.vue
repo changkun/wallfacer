@@ -2,15 +2,17 @@
 // What waits for the person in all of their workspaces, the newest first. A task that is opened
 // from here lies over the page, which stays as it was left. Below them is what the person was told.
 import { computed, onMounted } from 'vue';
-import { onBeforeRouteLeave } from 'vue-router';
+import { onBeforeRouteLeave, RouterLink, useRouter } from 'vue-router';
 import { t } from '../i18n';
-import { BOARD, INBOX, taskIn } from '../lib/links';
+import { BOARD, INBOX, taskIn, workspaceSettings } from '../lib/links';
 import { useNow } from '../lib/useNow';
 import { PHONE, useMedia } from '../lib/useSize';
+import { useOpenWorkspaceStore } from '../stores/openWorkspace';
 import { useWorkspacesStore } from '../stores/workspaces';
 import OpenTask from '../task/open/OpenTask.vue';
 import { useIsBelow } from '../task/open/place';
 import AppIcon from '../ui/AppIcon.vue';
+import { barIsTight, useBarCommands } from '../ui/bar';
 import EmptyPage from '../ui/EmptyPage.vue';
 import LoadState from '../ui/LoadState.vue';
 import PageFrame from '../ui/PageFrame.vue';
@@ -27,6 +29,12 @@ const unread = computed(() => inbox.data.value?.unread.map((id) => workspaces.na
 // The answer can be a minute old.
 onMounted(() => { if (!inbox.loading.value) void reload(); });
 
+/** Where the person says what comes here from outside. Without a folder there is no such page. */
+const here = useOpenWorkspaceStore();
+const sources = computed(() => (here.folders.length ? workspaceSettings('inbox') : undefined));
+const router = useRouter();
+useBarCommands(() => (sources.value ? [{ id: 'inbox-sources', label: t('Inbox sources'), icon: 'settings', run: () => { void router.push(sources.value!); } }] : []));
+
 const isBelow = useIsBelow();
 onBeforeRouteLeave((to) => (to.path === BOARD && taskIn(to) ? { path: INBOX, query: to.query } : true));
 </script>
@@ -34,6 +42,7 @@ onBeforeRouteLeave((to) => (to.path === BOARD && taskIn(to) ? { path: INBOX, que
 <template>
   <div class="inbox under-bar" :class="{ 'is-below': isBelow }" :inert="isBelow || undefined">
     <PageFrame>
+      <template v-if="sources" #actions><RouterLink v-if="!barIsTight" class="icon-btn" :to="sources" aria-label="Inbox sources" title="Inbox sources"><AppIcon name="settings" /></RouterLink></template>
       <LoadState :of="inbox" failed="The Inbox could not be loaded." :is-empty="(all) => !all.items.length && !all.unread.length" :lines="8">
         <template #default="{ value }">
           <p v-if="unread" class="inbox__unread" role="status"><AppIcon name="alert" :size="14" /> <span>Items from {{ unread }} could not be loaded.</span></p>

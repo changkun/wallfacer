@@ -1,6 +1,7 @@
 <script setup lang="ts">
 // One thing that waits for the person: its state, its name and why, where it is and since when,
-// and its usual step. A press anywhere else opens it in its workspace.
+// and its usual step. A press anywhere else opens it in its workspace. Below what is no task yet
+// is the one that an agent has written for it.
 import { computed } from 'vue';
 import { RouterLink } from 'vue-router';
 import { ago } from '../lib/format';
@@ -9,10 +10,11 @@ import { useEntry, type Entry } from './entry';
 import InboxMark from './InboxMark.vue';
 import InboxPlace from './InboxPlace.vue';
 import InboxStep from './InboxStep.vue';
+import InboxTask from './InboxTask.vue';
 
 const props = defineProps<Entry>();
 defineEmits<{ changed: [] }>();
-const { isHere, task, title, why, project, workspace, open } = useEntry(props);
+const { isHere, task, title, why, project, workspace, open, outside } = useEntry(props);
 const isOpen = useIsOpenHere(() => props.item.path);
 const name = computed(() => ({ class: 'list-row__name inbox-row__name', title: [title.value, why.value.text, why.value.title].filter(Boolean).join('\n') }));
 </script>
@@ -21,23 +23,24 @@ const name = computed(() => ({ class: 'list-row__name inbox-row__name', title: [
   <li class="list-row inbox-row" :class="{ 'inbox-row--open': isOpen }">
     <InboxMark :item="item" :task="task" />
     <span class="inbox-row__words">
-      <RouterLink v-if="isHere" v-bind="name" :to="item.path" :aria-current="isOpen || undefined">{{ title }}</RouterLink>
+      <a v-if="outside" v-bind="name" :href="outside" target="_blank" rel="noopener">{{ title }}</a>
+      <RouterLink v-else-if="isHere" v-bind="name" :to="item.path" :aria-current="isOpen || undefined">{{ title }}</RouterLink>
       <button v-else type="button" v-bind="name" @click="open">{{ title }}</button>
       <span class="list-row__beside inbox-row__why" :class="`inbox-row__why--${why.tone}`">{{ why.text }}</span>
     </span>
     <InboxPlace class="inbox-row__where" :project="project" :workspace="workspace" :size="14" />
     <span class="inbox-row__at">{{ ago(item.at, now) }}</span>
     <span class="inbox-row__step"><InboxStep :item="item" :task="task" :here="isHere" @open="open" @changed="$emit('changed')" /></span>
+    <InboxTask v-if="item.event?.proposal" class="inbox-row__task" :task="item.event.proposal" :workspace="item.workspace" />
   </li>
 </template>
 
 <style scoped>
 .inbox-row {
-  min-height: 40px; /* The buttons of two rows stand apart. */
   position: relative;
   display: grid;
   grid-column: 1 / -1;
-  grid-template-columns: subgrid;
+  grid-template: minmax(40px, auto) / subgrid; /* The buttons of two rows stand apart. */
 }
 .inbox-row:hover {
   background: var(--bg-hover);
@@ -94,11 +97,17 @@ const name = computed(() => ({ class: 'list-row__name inbox-row__name', title: [
   text-align: right;
   white-space: nowrap;
 }
+/* The usual step ends each row, so that these stand below each other. */
 .inbox-row__step {
   display: flex;
-  justify-content: flex-end;
+  flex-direction: row-reverse;
 }
 .inbox-row__step > * {
   position: relative;
+}
+/* From under the name to the end of the row. */
+.inbox-row__task {
+  grid-column: 2 / -1;
+  margin-bottom: 10px;
 }
 </style>

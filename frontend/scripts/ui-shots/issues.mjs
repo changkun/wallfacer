@@ -35,5 +35,10 @@ export const issuesOf = (opens) => async (page) => {
   await page.route('**/api/linear/teams', (route) => route.fulfill({ json: { teams: [{ key: 'OPS', name: 'Operations' }, { key: 'WEB', name: 'Website' }] } }));
   await page.route(/\/issues\/text\?/, (route) => route.fulfill({ json: { about: { kind: 'issue', tracker: 'github', source: 'mara/agentlog', id: '41', title: issues[0].title, url: issues[0].url }, prompt: TEXT } }));
 };
+const from = (id, places, over) => ({ id, takes: 'off', label: '', places, connected: true, problem: '', ...over });
+const SOURCES = [from('github', ['mara/agentlog'], { takes: 'ask', label: 'ready for agent' }), from('linear', []), from('errors', ['./ops/errors.sh', 'Sentry · agentlog/web'], { takes: 'create' })];
+/** Has the server say from where issues and errors come to the Inbox, with what change makes of that. */
+export const sourcesAre = (change = (all) => all) => (page) => page.route('**/inbox-sources', (route) => route.fulfill({ json: change({ sources: SOURCES, held_by: '' }) }));
+
 /** Has the server answer as if neither GitHub nor Linear were connected. */
 export const noTracker = (page) => page.route(/\/issues(\?|$)/, (route) => route.fulfill({ json: { issues: [], unread: [], unconnected: ['github', 'linear'] } }));

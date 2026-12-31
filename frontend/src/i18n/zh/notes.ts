@@ -50,7 +50,6 @@ export const notes = {
   '{0}{1} of {2}': '{0}{1}（{2}）',
 
   // What there is to do
-  'Create task': '新建任务',
   'Create spec': '新建设计文档',
   'For {0}': '负责人：{0}',
   task: '任务',

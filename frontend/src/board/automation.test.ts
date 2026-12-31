@@ -3,7 +3,7 @@ import type { WorkspaceState } from '../api/types';
 import type { AutomationSwitches } from '../api/types.gen';
 import { useOpenWorkspaceStore } from '../stores/openWorkspace';
 import { useToastStore } from '../ui/toast';
-import { alerts, control, field, fill, openWorkspace, press, Refusal, serve, settle, show, stores, switched, textsIn, wordsOf } from '../../tests/page';
+import { control, openWorkspace, press, Refusal, serve, settle, show, stores, switched, textsIn, wordsOf } from '../../tests/page';
 import AutomationMenu from './AutomationMenu.vue';
 
 const on = (...which: (keyof AutomationSwitches)[]) => ({ automation: switched(...which) });
@@ -103,23 +103,12 @@ describe('the automation', () => {
     expect(control('Fix').getAttribute('aria-checked')).toBe('false');
   });
 
-  it('begins with the errors in production, where there is a source of them', async () => {
-    openWorkspace('one', ['/srv/app'], { ...on(), automation_rows: ['autoimplement', 'autosubmit', 'errors'] });
-    const server = serve({ 'PUT /automation': switched('errors') });
-    await show(AutomationMenu, { pinia });
-    await press('Automation: off');
-    expect(switches()).toEqual(['Tasks from errors', 'Start', 'Merge']);
-    await press('Tasks from errors');
-    expect(server.sent('PUT /automation')).toEqual([{ errors: true }]);
-    expect(control('Tasks from errors').getAttribute('aria-checked')).toBe('true');
-  });
-
   it('has a switch for each decision that a person can hand over, in the order of the work', async () => {
-    const { release, ...others } = switched('issues', 'errors', 'autoimplement', 'repair', 'autosubmit');
+    const { release, ...others } = switched('autoimplement', 'repair', 'autosubmit');
     openWorkspace('one', ['/srv/app'], { automation_rows: ['release', ...Object.keys(others)] });
     await show(AutomationMenu, { pinia });
     await press('Automation: off');
-    expect([...document.querySelectorAll('.automation-switches__one')].map((row) => row.querySelector('.app-switch__label, .automation-switches__name')?.textContent?.trim())).toEqual(['Tasks from issues', 'Tasks from errors', 'Start', 'Fix', 'Merge', 'Release']);
+    expect([...document.querySelectorAll('.automation-switches__one')].map((row) => row.querySelector('.app-switch__label, .automation-switches__name')?.textContent?.trim())).toEqual(['Start', 'Fix', 'Merge', 'Release']);
     expect(release).toBe('off');
   });
 
@@ -136,64 +125,6 @@ describe('the automation', () => {
     expect(server.sent('PUT /automation')).toEqual([{ release: 'day' }]);
     expect(wordsOf(control('Release'))).toBe('Daily');
     expect(control('Automation: on')).toBeTruthy();
-  });
-
-  describe('takes tasks from issues', () => {
-    const labelled = (label: string, ...which: (keyof AutomationSwitches)[]) => ({ ...switched(...which), issue_label: label });
-    const begin = async (automation: AutomationSwitches, answer: AutomationSwitches | Refusal) => {
-      openWorkspace('one', ['/srv/app'], { automation, automation_rows: ['autoimplement', 'autosubmit', 'errors', 'issues'] });
-      const server = serve({ 'PUT /automation': answer });
-      await show(AutomationMenu, { pinia });
-      await press(/^Automation: /);
-      return server;
-    };
-    const isOn = () => control('Tasks from issues').getAttribute('aria-checked');
-    const label = () => document.querySelector('.automation-switches input');
-
-    it('once there is a label', async () => {
-      const server = await begin(labelled(''), labelled('agent', 'issues'));
-      expect(switches()[0]).toBe('Tasks from issues');
-      expect(label()).toBeNull();
-      await press('Tasks from issues');
-      expect(document.activeElement).toBe(field('Label'));
-      expect(isOn()).toBe('false');
-      await fill(field('Label'), ' agent ');
-      expect(server.sent('PUT /automation')).toEqual([{ issues: true, issue_label: 'agent' }]);
-      expect(isOn()).toBe('true');
-      expect((field('Label') as HTMLInputElement).value).toBe('agent');
-    });
-
-    it('with the label from before', async () => {
-      const server = await begin(labelled('agent'), labelled('agent', 'issues'));
-      await press('Tasks from issues');
-      expect(server.sent('PUT /automation')).toEqual([{ issues: true }]);
-      expect((field('Label') as HTMLInputElement).value).toBe('agent');
-    });
-
-    it('and opens no keyboard for the label while the person only looks', async () => {
-      await begin(labelled('agent', 'issues'), labelled(''));
-      expect(document.activeElement).toBe(document.querySelector('[role="dialog"]'));
-    });
-
-    it('until the label is taken away', async () => {
-      const server = await begin(labelled('agent', 'issues'), labelled(''));
-      await fill(field('Label'), '');
-      expect(server.sent('PUT /automation')).toEqual([{ issues: false, issue_label: '' }]);
-      expect(isOn()).toBe('false');
-      expect(label()).toBeNull();
-    });
-
-    it('and says beside the field when there is no such label', async () => {
-      const server = await begin(labelled(''), new Refusal(422, 'No repository or team of this workspace has this label.'));
-      await press('Tasks from issues');
-      await fill(field('Label'), 'agnet');
-      expect(alerts()).toEqual(['Not saved. No repository or team of this workspace has this label.']);
-      expect((field('Label') as HTMLInputElement).value).toBe('agnet');
-      expect(isOn()).toBe('false');
-      await press('Tasks from issues');
-      expect(label()).toBeNull();
-      expect(server.sent('PUT /automation')).toHaveLength(1);
-    });
   });
 
   it('leaves the switch as it was when the server refuses, and says so', async () => {

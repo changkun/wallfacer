@@ -40,6 +40,12 @@ const REASONS: readonly Built[] = [
   [/^([^:]+) edited the task\. It does not start automatically$/, (who) => t('{0} edited the task. It does not start automatically', who)],
   [/^Returned (\d+ .+)$/, (answer) => t('Returned {0}', answer)],
   [/^Not reachable from this computer: (.+)$/, (why) => t('Not reachable from this computer: {0}', fromServer(why))],
+  // What an issue or an error is that is no task yet, and what a task was created from.
+  [/^GitHub issue #(\d+)$/, (n) => t('GitHub issue #{0}', n)],
+  [/^Linear issue (\S+)$/, (name) => t('Linear issue {0}', name)],
+  [/^Task created from GitHub issue #(\d+)$/, (n) => t('Task created from GitHub issue #{0}', n)],
+  [/^Task created from Linear issue (\S+)$/, (name) => t('Task created from Linear issue {0}', name)],
+  [/^Task created from an error in production$/, () => t('Task created from an error in production')],
   // What there is on a day.
   [/^(\d+) things? waits? for you$/, (n) => tn(Number(n), '{0} thing waits for you', '{0} things wait for you')],
   [/^(\d+) tasks? merged since yesterday$/, (n) => tn(Number(n), '{0} task merged since yesterday', '{0} tasks merged since yesterday')],

@@ -49,7 +49,7 @@ async function open<Call extends string>(items: InboxItem[] | typeof says, answe
   const { router } = await show(Console, { pinia, at: '/inbox', routes });
   return { ...server, router };
 }
-const rows = () => [...document.querySelectorAll<HTMLElement>('[aria-label="Inbox"] li')];
+const rows = () => [...document.querySelectorAll<HTMLElement>('[aria-label="Inbox"] > li')];
 const texts = () => rows().map((li) => [...li.children].slice(1).map(textsIn).filter(Boolean).join(' | '));
 const row = (title: string) => rows().find((li) => wordsOf(li.querySelector('.list-row__name')!) === title)!;
 const mark = (li: HTMLElement) => li.querySelector('[role="img"]')?.getAttribute('aria-label');
@@ -230,6 +230,71 @@ describe('the usual step', () => {
     await open([other('error', 'TypeError: total is undefined', { error })], { 'GET /production/sources/{source}/errors/{error}': () => later<Said<'GET /production/sources/{source}/errors/{error}'>>().answer });
     await press('Fix “TypeError: total is undefined”');
     expect(wordsOf(document.querySelector('[role="dialog"]')!)).toContain('Fix error');
+  });
+
+  describe('of an issue or an error that is no task yet', () => {
+    const proposal = { title: 'Open the page without entries', text: 'The page reads `week` before it is there.', done: ['The page opens', 'A test covers it'], like: null, same: false };
+    const issue = (over: Partial<InboxItem['event'] & object> = {}, rest: Partial<InboxItem> = {}) => other('issue', 'Empty week', {
+      why: 'GitHub issue #52', path: '/inbox', event: { id: 'issue github acme/app 52', source: 'github', url: 'https://github.example/acme/app/issues/52', proposal, ...over }, ...rest,
+    });
+
+    test('is to create the task that an agent has written, which stands below it', async () => {
+      const { sent, router } = await open([issue()], { 'POST /inbox-events/task': () => { says = inboxOf(); return aTask({ id: 't9' }); } });
+      const li = row('Empty week');
+      expect(li.querySelector('.list-row__name')!.getAttribute('href')).toBe('https://github.example/acme/app/issues/52');
+      expect(textsIn(li.querySelector('[aria-label="Proposed task"]')!)).toBe('Open the page without entries The page reads week before it is there. The page opens A test covers it');
+      expect(buttons(li)).toEqual(['Create task', 'Ignore']);
+      await press('Create task for “Empty week”');
+      expect(sent('POST /inbox-events/task')).toEqual([{ id: 'issue github acme/app 52' }]);
+      expect(rows()).toHaveLength(0);
+      useTaskStore().put(aTask({ id: 't9' }));
+      await press('Open');
+      expect(router.currentRoute.value.fullPath).toBe('/inbox?task=t9'); // over the list
+    });
+
+    test('is to ignore it otherwise', async () => {
+      const { sent } = await open([issue()], { 'POST /inbox-events/ignore': () => { says = inboxOf(); return null; } });
+      await press('Ignore “Empty week”');
+      expect(sent('POST /inbox-events/ignore')).toEqual([{ id: 'issue github acme/app 52' }]);
+      expect(rows()).toHaveLength(0);
+    });
+
+    test('is there without a task from an agent too, and for an error in place of the form', async () => {
+      await open([issue({ proposal: null }), other('error', 'TypeError', { event: { id: 'error  s1 71', source: 'errors', url: '', proposal } })]);
+      expect(document.querySelectorAll('[aria-label="Proposed task"]')).toHaveLength(1);
+      expect(rows().map(buttons)).toEqual([['Create task', 'Ignore'], ['Create task', 'Ignore']]);
+      expect(row('TypeError').querySelector('.list-row__name')!.getAttribute('href')).toBe('/shipping');
+    });
+
+    test('is for the workspace that it is in, which need not be open', async () => {
+      const { calls } = await open([issue({}, { workspace: 'two' })], { ...twoWorkspaces(), 'POST /api/o/local/w/two/inbox-events/task': () => aTask({ id: 't9' }) });
+      await press('Create task for “Empty week”');
+      expect(calls.map((c) => c.call)).toContain('POST /api/o/local/w/two/inbox-events/task');
+      expect(useWorkspacesStore().activeId).toBe('one');
+    });
+
+    test('names a task with the same subject, and leads to it', async () => {
+      const like = { id: 'dark', title: 'Dark mode', project: '' };
+      const { router } = await open([issue({ proposal: { ...proposal, like, same: true } }), issue({ id: 'x', proposal: { ...proposal, like } }, { title: 'Other' })]);
+      const said = rows().map((li) => textsIn(li.querySelector('.inbox-task__like')!));
+      expect(said).toEqual(['Same as an existing task: Dark mode', 'Related task: Dark mode']);
+      useTaskStore().put(aTask({ id: 'dark' }));
+      await press('Dark mode', row('Empty week'));
+      expect(router.currentRoute.value.fullPath).toMatch(/task=dark/);
+    });
+
+    test('stays when it is no longer there, and says so', async () => {
+      await open([issue()], { 'POST /inbox-events/task': new Refusal(404, 'This is no longer in the Inbox.') });
+      await press('Create task for “Empty week”');
+      expect(alerts()).toEqual([expect.stringContaining('The task was not created. This is no longer in the Inbox.')]);
+      expect(rows()).toHaveLength(1);
+    });
+
+    test('has all of it on a phone', async () => {
+      windowIs(390);
+      await open([issue()]);
+      expect(wordsOf(rows()[0])).toMatch(/Empty week.*GitHub issue #52.*Open the page without entries.*Create task.*Ignore/);
+    });
   });
 
   test('is not there where the page of the thing has none', async () => {

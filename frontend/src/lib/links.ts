@@ -147,7 +147,7 @@ export function folderLink(path: string): RouteLocationPathRaw {
 }
 
 /** The pages of the settings that are about one workspace. */
-export type WorkspacePage = 'workspace' | 'hooks' | 'shipping' | 'team' | 'linear-teams';
+export type WorkspacePage = 'workspace' | 'hooks' | 'shipping' | 'team' | 'linear-teams' | 'inbox';
 
 /** A page of the settings of a workspace: the one that the tab shows, unless another is named by its ID. */
 export function workspaceSettings(page: WorkspacePage = 'workspace', of?: string): RouteLocationPathRaw {

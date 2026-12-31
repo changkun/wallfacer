@@ -2,7 +2,7 @@
 // Another tab may show another one. To go to one, see stores/workspaces.ts.
 import { defineStore } from 'pinia';
 import { computed, ref } from 'vue';
-import type { WorkspaceState } from '../api/types';
+import type { Workspace, WorkspaceState } from '../api/types';
 import { folderNames, inArchive, inFolder, pathIn, withoutArchive, type Inside } from '../lib/paths';
 import { call } from './call';
 
@@ -75,9 +75,11 @@ export const useOpenWorkspaceStore = defineStore('openWorkspace', () => {
 
 /** The workspace that is open now, for what goes on with it when another one is opened. */
 export const here = () => inWorkspace('');
+/** The same for another workspace, for a call that is about it. */
+export const at = ({ org, id }: Pick<Workspace, 'org' | 'id'>) => `/api/o/${encodeURIComponent(org)}/w/${encodeURIComponent(id)}`;
 
 /** The address of a request about the open workspace. Without one the server answers that there is none. */
 export function inWorkspace(path: string): string {
   const of = useOpenWorkspaceStore().state?.workspace;
-  return `/api/o/${encodeURIComponent(of?.org ?? 'local')}/w/${encodeURIComponent(of?.id ?? 'none')}${path}`;
+  return at(of ?? { org: 'local', id: 'none' }) + path;
 }

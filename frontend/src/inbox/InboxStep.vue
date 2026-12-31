@@ -9,7 +9,11 @@ import RepairDialog from '../production/RepairDialog.vue';
 import AgentButton from '../shipping/AgentButton.vue';
 import ChangeStep from '../shipping/ChangeStep.vue';
 import { t } from '../i18n';
+import { taskLink } from '../lib/links';
 import { call } from '../stores/call';
+import { useOpenPage } from '../stores/openPage';
+import { at } from '../stores/openWorkspace';
+import { useWorkspacesStore } from '../stores/workspaces';
 import { questionOf } from '../task/notes';
 import StepButton from '../task/StepButton.vue';
 import { useSteps } from '../task/steps';
@@ -37,11 +41,28 @@ async function repeat(run: string) {
 }
 
 const repairing = ref(false);
+
+// An issue or an error that is no task yet needs nothing of its workspace, so it is decided from anywhere.
+const workspaces = useWorkspacesStore();
+const opening = useAction(useOpenPage(), { failed: t('The page was not opened.') });
+const within = () => { const of = workspaces.workspaces.find((w) => w.id === props.item.workspace); return of && at(of); };
+const creating = useAction((id: string) => call('POST /inbox-events/task', { body: { id }, within: within() }), {
+  failed: t('The task was not created.'), done: t('Task created'),
+  next: ({ id }) => ({ label: t('Open'), run: () => { void opening.run(taskLink(id), props.item.workspace); } }),
+});
+const ignoring = useAction((id: string) => call('POST /inbox-events/ignore', { body: { id }, within: within() }), { failed: t('It was not ignored.') });
+async function decide(how: typeof creating, id: string) {
+  if (await how.run(id)) emit('changed');
+}
 </script>
 
 <template>
   <button v-if="there" type="button" class="btn quiet lead" :aria-label="there.of" @click="emit('open')">{{ there.label }}</button>
   <a v-else-if="item.deployment?.url" class="btn quiet lead" :href="item.deployment.url" target="_blank" rel="noopener" :aria-label="t('Approve “{0}”', title)">Approve</a>
+  <template v-else-if="item.event">
+    <button type="button" class="btn quiet lead" :aria-label="t('Create task for “{0}”', title)" :disabled="creating.busy() || ignoring.busy()" @click="decide(creating, item.event.id)">Create task</button>
+    <button type="button" class="btn quiet" :aria-label="t('Ignore “{0}”', title)" :disabled="creating.busy() || ignoring.busy()" @click="decide(ignoring, item.event.id)">Ignore</button>
+  </template>
   <template v-else-if="steps.length"><StepButton v-for="step in steps" :key="step.label" :step="step" @done="emit('changed')" /></template>
   <template v-else-if="here">
     <ChangeStep v-if="item.change && item.repository" :work="item.change" :repository="item.repository" :to="item.path" @changed="emit('changed')" />

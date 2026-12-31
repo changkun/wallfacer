@@ -653,7 +653,6 @@ export const answers = {
   'One of the patterns is not valid. Use the format of .gitignore, such as migrations/ or *.sql, without .. or !.': '有一条文件规则无效。请使用 .gitignore 的格式，例如 migrations/ 或 *.sql，不要用 .. 或 !。',
 
   // Errors of the released app
-  'No tasks were created for them, because the limit is {0} a day': '没有为它们新建任务，因为每天最多新建 {0} 个',
   'Choose a URL, Sentry or a command.': '请选择网址、Sentry 或命令。',
   'Enter a full URL that starts with https://. http:// works only without a token.': '请输入以 https:// 开头的完整网址。http:// 只能在不使用访问令牌时使用。',
   'Enter the organization slug, such as acme, or the full URL of the organization.': '请输入组织的 slug，例如 acme，或组织的完整网址。',
@@ -692,6 +691,13 @@ export const answers = {
 
   // The Inbox. The reasons have no full stop: they stand under the name of what waits.
   'The Inbox could not be loaded. See the server log.': '无法加载收件箱，请查看服务器日志。',
+  'The Inbox could not be saved. See the server log.': '无法保存收件箱，请查看服务器日志。',
+  'This is no longer in the Inbox.': '收件箱中已没有这一项。',
+  'The agent gave no answer.': 'Agent 没有回答。',
+  'The usage limit of the account is reached.': '账号已达到用量上限。',
+  'The program of the agent is not installed.': '没有安装 agent 的程序。',
+  'This choice does not exist.': '没有这个选项。',
+  'This source does not exist.': '没有这个来源。',
   'The notifications could not be read. See the server log.': '无法读取通知，请查看服务器日志。',
   'The task failed': '任务失败',
   'See why, then retry it': '请查看原因，然后重试',

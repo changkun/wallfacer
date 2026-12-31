@@ -9,12 +9,13 @@ import { useOrganizationsStore } from '../../stores/organizations';
 import { useWorkspacesStore } from '../../stores/workspaces';
 import GeneralTab from './GeneralTab.vue';
 import HooksTab from './HooksTab.vue';
+import InboxTab from './InboxTab.vue';
 import LinearTeamsTab from './LinearTeamsTab.vue';
 import ShippingTab from './ShippingTab.vue';
 import TeamTab from './TeamTab.vue';
 
 export const WORKSPACE_PANELS: Record<WorkspacePage, Component> = {
-  workspace: GeneralTab, hooks: HooksTab, shipping: ShippingTab, team: TeamTab, 'linear-teams': LinearTeamsTab,
+  workspace: GeneralTab, hooks: HooksTab, shipping: ShippingTab, team: TeamTab, 'linear-teams': LinearTeamsTab, inbox: InboxTab,
 };
 export const isOfWorkspace = (tab: string): tab is WorkspacePage => Object.hasOwn(WORKSPACE_PANELS, tab);
 
@@ -48,6 +49,7 @@ export function useWorkspacePages() {
       { id: 'workspace', label: t('General'), there: !!workspace.value },
       { id: 'hooks', label: t('Hooks'), there: folders },
       { id: 'shipping', label: t('Shipping'), there: folders },
+      { id: 'inbox', label: t('Inbox sources'), there: folders },
       { id: 'team', label: t('Team'), there: !!workspace.value && hasTeam.value },
       { id: 'linear-teams', label: t('Linear teams'), there: folders && !!open.state?.linear },
     ];

@@ -58,7 +58,6 @@ export const task = {
   'By number': '按编号',
   'By name': '按名称',
   'By link': '按链接',
-  'Connect {0}': '连接 {0}',
   'Loading…': '正在加载…',
   'Loading issue…': '正在加载 issue…',
   'No matching issues.': '没有匹配的 issue。',

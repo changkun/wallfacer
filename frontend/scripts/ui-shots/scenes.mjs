@@ -3,7 +3,7 @@
 // the checks (checks.mjs) use the same list. Controls are found by the names a
 // person sees.
 import { CHAT, TASK } from './ids.mjs';
-import { issuesOf, noTracker } from './issues.mjs';
+import { issuesOf, noTracker, sourcesAre } from './issues.mjs';
 import { addressDown, allIsWell, errorsInProduction } from './production.mjs';
 import { muchWaits, nothingWaits } from './inbox.mjs';
 import { inTheLanguage, LANGUAGE } from './language.mjs';
@@ -454,10 +454,9 @@ const rests = opens((state) => ({
   ...state, automation: { ...state.automation, autosubmit: true },
   watcher_health: [{ name: 'auto-submit', healthy: false, failures: 3, last_reason: 'write tasks.json: no space left on device' }],
 }));
-// Everything that can start a task by itself is connected, and issues with a label do.
+// The repository is at a host and can be released.
 const withSwitches = (state) => ({
-  ...state, automation: { ...state.automation, issues: true, issue_label: 'ready for agent', release: 'week' },
-  automation_rows: ['issues', 'errors', ...state.automation_rows.filter((id) => !['issues', 'errors'].includes(id)), 'repair', 'release'],
+  ...state, automation: { ...state.automation, release: 'week' }, automation_rows: [...state.automation_rows, 'repair', 'release'],
 });
 const everySwitch = opens(withSwitches);
 const RULES = { repositories: [], except: [], look_at: [], accounts: [], owners_release: true, recorded: false, firm: [], spending_hidden: false };
@@ -899,7 +898,7 @@ export const SCENES = {
   'card-menu': { at: '/board', open: press('More for “Report of the month”'), wide: true },
   'task-text-changed': { at: '/board', before: hasOtherText, open: steps(ofTask('Report of the month', 'Edit'), writeOver), refused: 409 },
   automation: { at: '/board', open: tool(/^Automation/) },
-  'automation-issues': { at: '/board', before: everySwitch, open: tool(/^Automation/) },
+  'automation-all': { at: '/board', before: everySwitch, open: tool(/^Automation/) },
   'automation-held': { at: '/board', before: heldBack, open: tool(/^Automation/) },
   'automation-stopped': { at: '/board', before: rests, open: steps(tool(/^Automation/), (page) => page.getByText('Stopped by an error').click()) },
   'task-detail': { at: task(TASK.signIn) },
@@ -1263,6 +1262,10 @@ export const SCENES = {
   'workspace-review-file': { at: '/settings?tab=hooks', before: bringsHooks({ hooks: { landing: [{ run: 'make check' }, { review: 'consensus', reviewers: ['opus', ''], all: true }] } }), open: press(/^neutron\.yaml/) },
   'workspace-start-command': { at: '/settings?tab=hooks', open: press('Edit start command') },
   'workspace-shipping': { at: '/settings?tab=shipping' },
+  'workspace-inbox': { at: '/settings?tab=inbox', before: sourcesAre() },
+  'workspace-inbox-label': { at: '/settings?tab=inbox', before: sourcesAre(), open: (page) => page.getByRole('group', { name: 'Linear issues' }).getByRole('button', { name: 'Ask me first' }).click() },
+  'workspace-inbox-none': { at: '/settings?tab=inbox', before: sourcesAre((all) => ({ ...all, sources: all.sources.map((s) => ({ ...s, takes: 'off', label: '', places: s.id === 'github' ? s.places : [], connected: false })) })) },
+  'workspace-inbox-held': { at: '/settings?tab=inbox', before: sourcesAre(({ sources: [github, ...rest] }) => ({ sources: [{ ...github, problem: 'The usage limit of the account is reached.' }, ...rest], held_by: 'Latere Labs' })) },
   'workspace-team': { at: '/settings?tab=team', before: steps(inTwo, opens((state) => ({ ...state, workspace: { ...state.workspace, organization: 'https://wallfacer.example.com/1' } }))) },
   'workspace-linear-teams': { at: '/settings?tab=linear-teams', before: onGitHub },
   'board-hooks-after': { at: '/board', before: afterMerging, open: steps(inColumn('Done'), (page) => page.getByText('“Deploy” failed').first().waitFor()) },

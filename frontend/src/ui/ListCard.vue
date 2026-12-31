@@ -1,6 +1,7 @@
 <script setup lang="ts">
 // One thing in a list whose rows are cards (`.list-cards`): where it is and since when, its mark
-// and its name, why it is there, and its buttons in the slot. A press beside the buttons opens it.
+// and its name, why it is there and what belongs to that, and its buttons in the slot. A press
+// beside the buttons opens it.
 import { RouterLink, type RouteLocationRaw } from 'vue-router';
 import type { Tone } from '../lib/labels';
 
@@ -8,6 +9,8 @@ defineProps<{
   name: string;
   /** Without it the card is no link, and says `open`. */
   to?: RouteLocationRaw;
+  /** Its page is outside of the console. */
+  href?: string;
   why: string;
   /** All of why. */
   title?: string;
@@ -23,11 +26,13 @@ defineEmits<{ open: [] }>();
     <div v-if="$slots.place" class="list-card__line list-card__place"><slot name="place" /><span class="list-card__at">{{ at }}</span></div>
     <div class="list-card__line">
       <span v-if="$slots.mark" class="list-card__mark"><slot name="mark" /></span>
-      <RouterLink v-if="to" class="list-card__name" :to="to">{{ name }}</RouterLink>
+      <a v-if="href" class="list-card__name" :href="href" target="_blank" rel="noopener">{{ name }}</a>
+      <RouterLink v-else-if="to" class="list-card__name" :to="to">{{ name }}</RouterLink>
       <button v-else type="button" class="list-card__name" @click="$emit('open')">{{ name }}</button>
       <span v-if="at && !$slots.place" class="list-card__at">{{ at }}</span>
     </div>
     <p class="list-card__why" :class="tone && `list-card__why--${tone}`" :title="title">{{ why }}</p>
+    <div v-if="$slots.below" class="list-card__below"><slot name="below" /></div>
     <div class="list-card__steps"><slot /></div>
   </li>
 </template>
@@ -110,6 +115,9 @@ defineEmits<{ open: [] }>();
 }
 .list-card__why--err {
   color: var(--err-ink);
+}
+.list-card__below {
+  margin-top: 9px;
 }
 .list-card__steps {
   display: flex;

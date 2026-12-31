@@ -319,4 +319,16 @@ export const settings = {
   'In {0}, changes are merged by pull request, overriding the Shipping setting.': '在 {0} 中，更改通过 pull request 合并，优先于“交付”设置。',
   'In {0}, changes are merged by pull request with auto-merge, overriding the Shipping setting.': '在 {0} 中，更改通过自动合并的 pull request 合并，优先于“交付”设置。',
   Changed: '已更改',
+  Label: '标签',
+
+  // What comes to the Inbox from outside
+  'The sources could not be loaded.': '无法加载来源。',
+  'GitHub issues': 'GitHub issue',
+  'Linear issues': 'Linear issue',
+  'Errors in production': '线上错误',
+  'Ask me first': '先问我',
+  'Create task|choice': '直接新建',
+  'Enter the label of the issues.': '请输入 issue 的标签。',
+  'Asks first because of a rule of {0}': '因 {0} 的规则，仍会先询问',
+  'Connect a source of errors': '连接错误来源',
 };

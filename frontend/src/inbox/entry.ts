@@ -33,5 +33,7 @@ export function useEntry(props: Entry) {
 
   const opening = useAction(useOpenPage(), { failed: t('The page was not opened.') });
   const open = () => opening.run(props.item.path, props.item.workspace);
-  return { isHere, task, title, why, project, workspace, open };
+  /** An issue has its page at the tracker. */
+  const outside = computed(() => (props.item.kind === 'issue' && props.item.event?.url) || undefined);
+  return { isHere, task, title, why, project, workspace, open, outside };
 }
