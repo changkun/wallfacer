@@ -57,14 +57,14 @@ func writeFile(t *testing.T, path, content string) {
 	}
 }
 
-// newHandler returns the handler of these workspaces, which the test closes when it ends.
-func newHandler(t *testing.T, m *workspace.Manager, r runner.Interface, configDir string) *handler.Handler {
-	h := handler.NewHandler(m, r, configDir, metrics.NewRegistry())
+// newApp returns the app with these workspaces, which the test closes when it ends.
+func newApp(t *testing.T, m *workspace.Manager, r runner.Interface, configDir string) *handler.Handler {
+	app := handler.NewHandler(m, r, configDir, metrics.NewRegistry())
 	t.Cleanup(func() { // before the files of the test are removed
-		h.Close()
-		testwait.For(t, func() bool { return len(h.PendingBackground()) == 0 })
+		app.Close()
+		testwait.For(t, func() bool { return len(app.PendingBackground()) == 0 })
 	})
-	return h
+	return app
 }
 
 // startServer is Start for a test, which it ends when that fails.
@@ -113,7 +113,7 @@ func edgeOver(t *testing.T, folder string) *Edge {
 		t.Fatal(err)
 	}
 	r := runner.NewRunner(s, runner.RunnerConfig{EnvFile: filepath.Join(dir, ".env"), WorktreesDir: filepath.Join(dir, "worktrees")})
-	return New(newHandler(t, workspacetest.One(t, dir, s, folder), r, dir), emptyBook(t))
+	return New(newApp(t, workspacetest.One(t, dir, s, folder), r, dir), emptyBook(t))
 }
 
 // routes returns the routes of an edge without a build of the console.

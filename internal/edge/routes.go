@@ -36,7 +36,7 @@ func (e *Edge) Routes(reg *metrics.Registry, indexData IndexViewData, docsFS, vu
 	failure.MountUnknown(mux)
 	mountConsole(mux, vueDist, indexData)
 	e.mountContract(mux, e.endpoints(mux, handler.NewDocs(docsFS)))
-	mountPages(mux, e.core)
+	mountPages(mux, e.api)
 	mountSandboxProxy(mux)
 	mountMetrics(mux, reg)
 	return mux

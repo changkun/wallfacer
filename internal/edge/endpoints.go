@@ -39,7 +39,7 @@ func (e *Edge) guarded(p endpoint) http.Handler {
 		if p.needsFolder {
 			board = handler.WithFolder(board)
 		}
-		next = e.core.InWorkspace(board)
+		next = e.api.InWorkspace(board)
 	}
 	next = limitBody(cmp.Or(p.bodyLimit, constants.BodyLimitDefault))(next)
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
@@ -53,7 +53,7 @@ func (e *Edge) guarded(p endpoint) http.Handler {
 // endpoints returns the endpoint of every route of the computer by the route's
 // name. all has the routes themselves, once they are mounted.
 func (e *Edge) endpoints(all http.Handler, docs *handler.Docs) map[string]endpoint {
-	table := coreEndpoints(e.core, all, docs)
+	table := coreEndpoints(e.api, all, docs)
 	maps.Copy(table, e.ownEndpoints())
 	return table
 }
@@ -61,7 +61,7 @@ func (e *Edge) endpoints(all http.Handler, docs *handler.Docs) map[string]endpoi
 // ownEndpoints returns the endpoints of the routes that only a computer of a
 // person has.
 func (e *Edge) ownEndpoints() map[string]endpoint {
-	h := e.core
+	h := e.api
 	return map[string]endpoint{
 		// Administration. A server without sign-in has nobody to tell apart.
 
@@ -78,8 +78,8 @@ func (e *Edge) ownEndpoints() map[string]endpoint {
 		"SwitchOrganizations": {serve: e.SwitchOrganizations},
 
 		// The boards that a team shares, at the server that this computer has joined.
-		"ListTeamBoards":      {serve: e.core.ListTeamBoards},
-		"OpenTeamBoard":       {serve: e.core.OpenTeamBoard},
+		"ListTeamBoards":      {serve: e.api.ListTeamBoards},
+		"OpenTeamBoard":       {serve: e.api.OpenTeamBoard},
 		"ShareWorkspace":      {board: (*handler.Board).ShareWorkspace},
 		"ChangeTeamBoard":     {board: (*handler.Board).ChangeTeamBoard},
 		"TakeDownTeamBoard":   {board: (*handler.Board).TakeDownTeamBoard},
@@ -107,7 +107,7 @@ func (e *Edge) ownEndpoints() map[string]endpoint {
 		"GetNotices":     {serve: e.agenda.GetNotices},
 		"StreamNotices":  {serve: e.agenda.StreamNotices},
 		"SayUsed":        {serve: e.agenda.SayUsed},
-		"GetInbox":       {serve: e.core.GetInbox},
+		"GetInbox":       {serve: e.api.GetInbox},
 
 		// The calendars that the person has connected. Their secrets are on this
 		// computer.
@@ -249,7 +249,7 @@ func (e *Edge) ownEndpoints() map[string]endpoint {
 	}
 }
 
-// coreEndpoints returns the endpoints that the core answers by itself.
+// coreEndpoints returns the endpoints that the API of the app answers by itself.
 func coreEndpoints(h *handler.Handler, all http.Handler, docs *handler.Docs) map[string]endpoint {
 	return map[string]endpoint{
 		// Debug & monitoring.

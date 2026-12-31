@@ -49,12 +49,12 @@ type Commands interface {
 
 // ServerComponents holds the initialized server components returned by Start.
 type ServerComponents struct {
-	Srv     *http.Server
-	Ln      net.Listener
-	Handler *handler.Handler
-	Runner  *runner.Runner
-	Ctx     context.Context
-	Stop    context.CancelFunc
+	Srv    *http.Server
+	Ln     net.Listener
+	App    *handler.Handler
+	Runner *runner.Runner
+	Ctx    context.Context
+	Stop   context.CancelFunc
 
 	// ActualPort is the TCP port the listener is bound to.
 	ActualPort int
@@ -132,7 +132,7 @@ func (sc *ServerComponents) Shutdown() {
 		logger.Main.Error("http server shutdown", "error", err)
 	}
 	logger.Main.Info("closing the workspaces")
-	sc.Handler.Close()
+	sc.App.Close()
 
 	logger.Main.Info("shutting down runner")
 	sc.Runner.Shutdown()

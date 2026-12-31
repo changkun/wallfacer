@@ -194,6 +194,6 @@ func (e *Edge) SwitchOrganizations(w http.ResponseWriter, r *http.Request) {
 		failSwitchKept.Answer(w, r, err)
 		return
 	}
-	e.core.TeamsChanged()
+	e.app.TeamsChanged()
 	reply.JSON(w, http.StatusOK, e.organizations.here())
 }

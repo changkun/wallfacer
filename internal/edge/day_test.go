@@ -34,7 +34,7 @@ func TestMorning(t *testing.T) {
 			t.Fatal(err)
 		}
 		r := &runnertest.MockRunner{EnvFilePath: filepath.Join(dir, ".env")}
-		e := New(newHandler(t, workspacetest.One(t, dir, s, t.TempDir()), r, dir), emptyBook(t))
+		e := New(newApp(t, workspacetest.One(t, dir, s, t.TempDir()), r, dir), emptyBook(t))
 		var told []string
 		e.agenda.crier = notice.NewCrier(func(_ context.Context, n notice.Notice) error {
 			told = append(told, time.Now().Format("Mon 15:04")+" "+n.Title+": "+n.Text+" "+n.Path)

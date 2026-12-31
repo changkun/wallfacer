@@ -30,7 +30,7 @@ func (a agenda) mornings(ctx context.Context) {
 	var last time.Time // when it was time last
 	for {
 		now := time.Now()
-		if at := a.core.DayWanted(now); !at.IsZero() && !at.Equal(last) && now.Sub(at) < dayWaits {
+		if at := a.app.DayWanted(now); !at.IsZero() && !at.Equal(last) && now.Sub(at) < dayWaits {
 			last = at
 			if err := a.tellDay(ctx, at, now); err != nil {
 				logger.Main.Error("schedule: the person was not told of their day", "error", err)
@@ -56,11 +56,11 @@ func (a agenda) tellDay(ctx context.Context, at, now time.Time) error {
 	if err != nil {
 		return err
 	}
-	inbox, err := a.core.Inbox(ctx, now)
+	inbox, err := a.app.Inbox(ctx, now)
 	if err != nil {
 		return err
 	}
-	landed, err := a.core.LandedSince(ctx, calendar.Midnight(now).AddDate(0, 0, -1))
+	landed, err := a.app.LandedSince(ctx, calendar.Midnight(now).AddDate(0, 0, -1))
 	if err != nil {
 		return err
 	}

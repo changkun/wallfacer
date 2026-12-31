@@ -30,7 +30,7 @@ import (
 type links struct {
 	ctx        context.Context
 	loop       func(func()) // runs what works until the server stops
-	core       *handler.Handler
+	app        *handler.Handler
 	workspaces *workspace.Manager
 	rules      *rules.Book
 	on         *optIn
@@ -121,14 +121,14 @@ func (l *links) connect(id string, has func(workspace.Workspace) bool, access fu
 		list, err := l.workspaces.ListWorkspaces()
 		return slices.DeleteFunc(list, func(ws workspace.Workspace) bool { return !has(ws) }), err
 	}}
-	relay := l.core.NewCommentRelay()
+	relay := l.app.NewCommentRelay()
 	one.connector = client.NewConnector(client.Config{
 		Access:   access,
 		OptedIn:  l.on.is,
 		Manifest: one.reads.manifest(id, l.version),
 		OnInbound: func(frame []byte) {
 			relay.HandleInbound(frame)
-			one.hearRemark(l.core, frame)
+			one.hearRemark(l.app, frame)
 			one.hearNotice(frame)
 		},
 		Forget: func() {
@@ -166,9 +166,9 @@ func (l *links) follow(one *organization) {
 			one.bells.news.ring()
 		}
 		l.loop(func() {
-			(&ruleKeeper{at: one.team.Server, computer: one.ID, book: l.rules, version: l.version, changed: l.core.RulesChanged}).follow(one.ctx, one.bells.ruled)
+			(&ruleKeeper{at: one.team.Server, computer: one.ID, book: l.rules, version: l.version, changed: l.app.RulesChanged}).follow(one.ctx, one.bells.ruled)
 		})
-		l.core.FollowTeam(one.ctx, one.team)
+		l.app.FollowTeam(one.ctx, one.team)
 	}
 	l.loop(func() {
 		id, changes := l.workspaces.Subscribe()
@@ -301,7 +301,7 @@ func (o *organization) hearNotice(frame []byte) {
 
 // hearRemark has what a member of the organization says about a task put on it, and
 // answers whether it is there. Any other frame is left to others.
-func (o *organization) hearRemark(core *handler.Handler, frame []byte) {
+func (o *organization) hearRemark(app *handler.Handler, frame []byte) {
 	env, err := coordinator.DecodeEnvelope(frame)
 	if err != nil || env.Type != coordinator.FrameRemark {
 		return
@@ -311,7 +311,7 @@ func (o *organization) hearRemark(core *handler.Handler, frame []byte) {
 		logger.Main.Warn("what somebody said about a task cannot be read", "error", err)
 		return
 	}
-	taken := o.team.ID != "" && core.TakeRemark(o.ctx, o.team.ID, r)
+	taken := o.team.ID != "" && app.TakeRemark(o.ctx, o.team.ID, r)
 	if err := o.connector.Send(coordinator.RemarkTaken{Type: coordinator.FrameRemarkTaken, ID: r.ID, Taken: taken}); err != nil {
 		logger.Main.Warn("whoever wrote about a task is not told whether it arrived", "error", err)
 	}

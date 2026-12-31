@@ -120,22 +120,21 @@ func Start(configDir string, cfg ServerConfig, vueDist, docsFS fs.FS) (_ *Server
 	loop(r.StartWorktreeHealthWatcher)
 	loop(r.DescribeTasks)
 
-	h := handler.NewHandler(wsMgr, r, configDir, reg)
+	app := handler.NewHandler(wsMgr, r, configDir, reg)
 	defer func() {
 		if err != nil {
-			h.Close()
+			app.Close()
 		}
 	}()
-	h.SetVersion(cmp.Or(cfg.Version, "dev"))
-	h.SetTombstoneRetention(tombstoneRetentionDays())
-	h.SetGitHub(connection)
-	h.SetLinear(linear.NewConnection(linear.API, envconfig.Secret{EnvFile: cfg.EnvFile, Name: linearSecret}))
-	h.SetRules(joined.rules)
-	h.SetHookFiles(hookFiles)
-	r.SetTaskMaker(h.MakeTaskAfter)
-	h.SetTeams(joined)
+	app.SetTombstoneRetention(tombstoneRetentionDays())
+	app.SetGitHub(connection)
+	app.SetLinear(linear.NewConnection(linear.API, envconfig.Secret{EnvFile: cfg.EnvFile, Name: linearSecret}))
+	app.SetRules(joined.rules)
+	app.SetHookFiles(hookFiles)
+	r.SetTaskMaker(app.MakeTaskAfter)
+	app.SetTeams(joined)
 	choice := speech.New(filepath.Join(configDir, "recording.json"), envconfig.Secret{EnvFile: cfg.EnvFile, Name: speechSecret}, filepath.Join(configDir, "tmp", "speech"))
-	h.SetSpeech(choice)
+	app.SetSpeech(choice)
 	calendarDir := filepath.Join(configDir, "calendars")
 	connected := newConnectedCalendars(calendarDir, func(name string) calendar.Keeper {
 		return envconfig.Secret{EnvFile: cfg.EnvFile, Name: name}
@@ -146,7 +145,8 @@ func Start(configDir string, cfg ServerConfig, vueDist, docsFS fs.FS) (_ *Server
 			logger.Main.Warn("what was planned for a deleted workspace is still there", "workspace", id, "error", err)
 		}
 	})
-	e := New(h, book)
+	e := New(app, book)
+	e.api.SetVersion(cmp.Or(cfg.Version, "dev"))
 	told := notice.NewRecord(filepath.Join(configDir, "notices.json"))
 	e.agenda.crier.Keep(told)
 	wsMgr.OnDelete(func(id string, _ *store.Store) {
@@ -154,7 +154,7 @@ func Start(configDir string, cfg ServerConfig, vueDist, docsFS fs.FS) (_ *Server
 			logger.Main.Warn("what the person was told about a deleted workspace is still there", "workspace", id, "error", err)
 		}
 	})
-	h.SetCrier(e.agenda.crier.Say)
+	app.SetCrier(e.agenda.crier.Say)
 	away := e.tellAway(slack.NewConnection(slack.Services, envconfig.Secret{EnvFile: cfg.EnvFile, Name: slackSecret}))
 	if cfg.Awake != nil {
 		e.awake = cfg.Awake
@@ -172,7 +172,7 @@ func Start(configDir string, cfg ServerConfig, vueDist, docsFS fs.FS) (_ *Server
 	e.organizations = joined
 	joined.on.load(filepath.Join(configDir, "coordination-opt-in"), settings.lookup("WALLFACER_COORDINATION"))
 	joined.start(ctx, &links{
-		ctx: ctx, loop: loops.Go, core: h, workspaces: wsMgr, rules: joined.rules, on: &joined.on, configDir: configDir, version: cmp.Or(cfg.Version, "dev"),
+		ctx: ctx, loop: loops.Go, app: app, workspaces: wsMgr, rules: joined.rules, on: &joined.on, configDir: configDir, version: cmp.Or(cfg.Version, "dev"),
 		configured: settings.lookup("WALLFACER_COORDINATION_URL"), latere: newCommenter(signIn),
 	})
 
@@ -180,14 +180,14 @@ func Start(configDir string, cfg ServerConfig, vueDist, docsFS fs.FS) (_ *Server
 	// starting the next ones would spend the budget without progress.
 	r.SetStopReasonHandler(func(task uuid.UUID, stopReason string) {
 		if stopReason == "max_tokens" {
-			h.StopImplementing(ctx, task)
+			app.StopImplementing(ctx, task)
 		}
 	})
-	h.StartAutomation(ctx)
+	app.StartAutomation(ctx)
 	loop(e.agenda.follow)
 	loop(e.agenda.mornings)
 	loop(connected.accounts.Run)
-	loop(h.DeleteDueSound)
+	loop(app.DeleteDueSound)
 	registerMetrics(reg, wsMgr, r)
 
 	ln, port, err := listen(ctx, cfg.Addr)
@@ -221,7 +221,7 @@ func Start(configDir string, cfg ServerConfig, vueDist, docsFS fs.FS) (_ *Server
 			IdleTimeout:       2 * time.Minute,
 		},
 		Ln:                ln,
-		Handler:           h,
+		App:               app,
 		Runner:            r,
 		Ctx:               ctx,
 		Stop:              stop,

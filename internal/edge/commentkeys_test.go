@@ -271,7 +271,7 @@ func saysIn(t *testing.T, s *workspaceServer, workspace, text string) {
 func claims(t *testing.T, team *servertest.Team, m servertest.Member) *handler.CommentRelay {
 	t.Helper()
 	c, dir := m.Computer(), t.TempDir()
-	got := newHandler(t, workspacetest.Manager(t, dir), &runnertest.MockRunner{}, dir).NewCommentRelay()
+	got := newApp(t, workspacetest.Manager(t, dir), &runnertest.MockRunner{}, dir).NewCommentRelay()
 	answered := make(bell, 1)
 	connector := client.NewConnector(client.Config{
 		Access: func() (client.Access, bool) {

@@ -44,7 +44,7 @@ const longestSchedule = 100 * 24 * time.Hour
 // agenda is what is coming for the person whose computer this is, and how they are
 // told of it.
 type agenda struct {
-	core  *handler.Handler
+	app   *handler.Handler
 	book  *calendar.Book
 	crier *notice.Crier
 }
@@ -56,7 +56,7 @@ func (a agenda) follow(ctx context.Context) {
 			a.crier.Say(ctx, reminder(s.Event, time.Now()))
 			return
 		}
-		if err := a.core.AtWorkspace(s.Plan.Workspace, func(b *handler.Board) error { return b.AtEvent(ctx, s) }); err != nil {
+		if err := a.app.AtWorkspace(s.Plan.Workspace, func(b *handler.Board) error { return b.AtEvent(ctx, s) }); err != nil {
 			logger.Main.Error("schedule: what was planned for an event did not happen", "event", s.Event.UID, "action", s.Action, "error", err)
 			n := reminder(s.Event, time.Now())
 			n.Text = undone[s.Action] + ". See the server log."

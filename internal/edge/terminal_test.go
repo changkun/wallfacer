@@ -61,7 +61,7 @@ func newTerminalTestServer(t *testing.T, apiKey string, terminalEnabled bool, ot
 	t.Cleanup(s.WaitCompaction)
 	t.Cleanup(r.Shutdown)
 
-	mux := routes(New(newHandler(t, workspacetest.One(t, t.TempDir(), s, append([]string{ws}, others...)...), r, t.TempDir()), emptyBook(t)))
+	mux := routes(New(newApp(t, workspacetest.One(t, t.TempDir(), s, append([]string{ws}, others...)...), r, t.TempDir()), emptyBook(t)))
 	if apiKey != "" {
 		mux = requireKey(apiKey, noDevice)(mux)
 	}

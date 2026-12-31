@@ -58,8 +58,8 @@ func newTestServer(t *testing.T) (*httptest.Server, *runnertest.MockRunner, *sto
 		EnvFilePath: envPath,
 	}
 
-	h := newHandler(t, workspacetest.One(t, workdir, s, workdir), mock, workdir)
-	mux := New(h, emptyBook(t)).Routes(metrics.NewRegistry(), IndexViewData{}, testFS(t), nil)
+	app := newApp(t, workspacetest.One(t, workdir, s, workdir), mock, workdir)
+	mux := New(app, emptyBook(t)).Routes(metrics.NewRegistry(), IndexViewData{}, testFS(t), nil)
 	srv := httptest.NewServer(mux)
 	t.Cleanup(srv.Close)
 

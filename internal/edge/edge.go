@@ -17,12 +17,12 @@ import (
 	"latere.ai/x/wallfacer/internal/notice"
 )
 
-// Edge is the core together with what only the computer of a person has: their
-// sign-in at Latere, the windows and the terminal of that
-// computer, their calendars, and the connection to a server over which people share
-// comments.
+// Edge is the app and its API together with what only the computer of a person has: their
+// sign-in at Latere, the windows and the terminal of that computer, their calendars, and the
+// connection to a server over which people share comments.
 type Edge struct {
-	core    *handler.Handler
+	app     *handler.Handler // asked for what the program does
+	api     *handler.Handler // answers the requests about that
 	account accountRoutes
 	agenda  agenda
 	// organizations are those that this computer has joined.
@@ -47,12 +47,12 @@ type Edge struct {
 	startedIn string
 }
 
-// New puts the edge around the core. It has no sign-in and no organization, and nothing
+// New puts the edge around the app. It has no sign-in and no organization, and nothing
 // follows what the person planned; Start adds these.
-func New(core *handler.Handler, book *calendar.Book) *Edge {
-	e := &Edge{core: core, organizations: new(organizations), awake: new(awake.Keeper), looker: new(newer.Looker), agenda: agenda{core: core, book: book, crier: notice.NewCrier(notice.System())}}
-	core.SetHost(e)
-	core.SetFolderWindow(func(r *http.Request) bool { return folderWindow(r) != nil })
+func New(app *handler.Handler, book *calendar.Book) *Edge {
+	e := &Edge{app: app, api: app, organizations: new(organizations), awake: new(awake.Keeper), looker: new(newer.Looker), agenda: agenda{app: app, book: book, crier: notice.NewCrier(notice.System())}}
+	app.SetHost(e)
+	e.api.SetFolderWindow(func(r *http.Request) bool { return folderWindow(r) != nil })
 	return e
 }
 

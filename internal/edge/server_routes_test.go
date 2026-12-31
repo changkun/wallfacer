@@ -40,10 +40,10 @@ func TestContractRoutes_AllRegisteredInMux(t *testing.T) {
 		WorktreesDir: worktrees,
 		Workspaces:   []string{workdir},
 	})
-	h := newHandler(t, workspacetest.One(t, workdir, s, workdir), r, workdir)
+	app := newApp(t, workspacetest.One(t, workdir, s, workdir), r, workdir)
 	reg := metrics.NewRegistry()
 
-	mux := New(h, emptyBook(t)).Routes(reg, IndexViewData{}, testFS(t), nil)
+	mux := New(app, emptyBook(t)).Routes(reg, IndexViewData{}, testFS(t), nil)
 
 	// Substitute path parameters with concrete values so the mux can match the
 	// pattern. We only need the matched pattern string — we do not execute handlers.

@@ -68,7 +68,7 @@ func TestHostRoute_PickFolder(t *testing.T) {
 	// The list says beforehand whether there is a window.
 	announced := func(want bool) {
 		t.Helper()
-		wantResponse(t, call(e.core.ListWorkspaces), http.StatusOK, fmt.Sprintf(`"folder_window":%t`, want))
+		wantResponse(t, call(e.api.ListWorkspaces), http.StatusOK, fmt.Sprintf(`"folder_window":%t`, want))
 	}
 	announced(false)
 	wantResponse(t, pick(), http.StatusNotImplemented, "folder_picker_unavailable")

@@ -133,7 +133,7 @@ const lookEvery = 2 * time.Second
 func (o *organizations) start(ctx context.Context, l *links) {
 	o.links = l
 	o.look(ctx)
-	l.loop(func() { o.latere.follow(ctx, l.core.TeamsChanged) })
+	l.loop(func() { o.latere.follow(ctx, l.app.TeamsChanged) })
 	l.loop(func() {
 		for wait.Sleep(ctx, lookEvery) == nil {
 			o.look(ctx)
@@ -181,12 +181,12 @@ func (o *organizations) look(ctx context.Context) {
 		logger.Main.WarnContext(ctx, "the rules of an organization that this computer has left are still in its file", "error", err)
 	}
 	if gone {
-		o.links.core.RulesChanged()
+		o.links.app.RulesChanged()
 	}
 	for _, one := range begun {
 		o.links.follow(one)
 	}
-	o.links.core.TeamsChanged()
+	o.links.app.TeamsChanged()
 }
 
 // settle says to whom the workspaces belong of which nobody has said it: to the organization
