@@ -122,3 +122,6 @@ func landWork(t *testing.T, s *store.Store, r *Runner, id uuid.UUID, want store.
 
 // CollectWorktrees collects the worktrees once, as the watcher does at each interval.
 func (r *Runner) CollectWorktrees() { r.collectAllWorktrees(r.shutdownCtx) }
+
+// RepairWorktrees repairs the worktrees of every open workspace once.
+func (r *Runner) RepairWorktrees() { r.repairWorktrees(r.shutdownCtx) }

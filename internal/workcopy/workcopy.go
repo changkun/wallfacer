@@ -23,6 +23,7 @@ import (
 	"io/fs"
 	"os"
 	"path/filepath"
+	"strings"
 
 	"latere.ai/x/wallfacer/internal/pkg/gitref"
 	"latere.ai/x/wallfacer/internal/pkg/wholefile"
@@ -93,9 +94,16 @@ func there(path string) bool {
 // linkTo is what the file .git of a copy holds.
 func linkTo(repo string) string { return "gitdir: " + filepath.ToSlash(repo) + "\n" }
 
+// linked reports whether the files in dir belong to a repository. Their link can name it by
+// another path to the same folder.
 func linked(dir, repo string) bool {
 	link, err := wholefile.Read(filepath.Join(dir, ".git"))
-	return err == nil && string(link) == linkTo(repo)
+	if err != nil || string(link) == linkTo(repo) {
+		return err == nil
+	}
+	to, isLink := strings.CutPrefix(string(link), "gitdir: ")
+	to = filepath.FromSlash(strings.TrimSuffix(to, "\n"))
+	return isLink && filepath.IsAbs(to) && samePlace(to, repo)
 }
 
 // link has the files in dir belong to a repository. What was there in the place of the link

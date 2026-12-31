@@ -18,6 +18,8 @@ import (
 
 	"github.com/google/uuid"
 
+	"latere.ai/x/pkg/relpath"
+
 	"latere.ai/x/wallfacer/internal/evidence"
 	"latere.ai/x/wallfacer/internal/logger"
 	"latere.ai/x/wallfacer/internal/material"
@@ -113,8 +115,8 @@ func (r *Runner) ignoreEvidenceIn(ctx context.Context, dir string) error {
 		return err
 	}
 	file := filepath.Join(repo.Common, "info", "exclude")
-	if !cwdInDir(file, r.worktreesDir) {
-		return nil // a worktree of the person's repository, whose rules are theirs
+	if isOurs, err := relpath.Contains(r.worktreesDir, file); err != nil || !isOurs {
+		return err // a worktree of the person's repository, whose rules are theirs
 	}
 	const rule = "/" + evidenceInCopy + "/"
 	content, err := os.ReadFile(file)

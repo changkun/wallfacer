@@ -8,6 +8,7 @@ import (
 	"errors"
 	"fmt"
 	"os"
+	"path/filepath"
 	"slices"
 	"time"
 
@@ -170,8 +171,12 @@ func (r *Runner) collectTask(t taskRecord) {
 	switch task.Status {
 	case store.TaskStatusCancelled:
 	case store.TaskStatusDone:
-		for repo := range task.WorktreePaths {
-			if err := checkSaved(t.ctx, *task, repo); err != nil {
+		for repo, dir := range task.WorktreePaths {
+			err := checkSaved(t.ctx, *task, repo)
+			if err == nil && !hasCopy(dir) && r.hasCopyOf(t.id, dir) {
+				err = fmt.Errorf("the working copy of %s is not at %s, where the task has it", repo, dir)
+			}
+			if err != nil {
 				logger.Runner.Warn("a worktree of a finished task holds work that is nowhere else and stays", "task", t.id, "error", err)
 				return
 			}
@@ -188,6 +193,18 @@ func (r *Runner) collectTask(t taskRecord) {
 func onDisk(path string) bool {
 	_, err := os.Stat(path)
 	return !errors.Is(err, os.ErrNotExist)
+}
+
+// hasCopy reports whether something of a working copy is at dir.
+func hasCopy(dir string) bool {
+	return onDisk(dir) || (workcopy.Copy{Dir: dir}).State() != workcopy.Lost
+}
+
+// hasCopyOf reports whether a task still has something of the working copy that it knows as dir. A
+// path that does not lead to it any more, such as one through a link that is gone, is no proof that
+// it is gone too.
+func (r *Runner) hasCopyOf(task uuid.UUID, dir string) bool {
+	return hasCopy(dir) || hasCopy(filepath.Join(r.copiesOf(task), filepath.Base(dir)))
 }
 
 // checkSaved returns the work that would be lost, if any, with the task's working copy of

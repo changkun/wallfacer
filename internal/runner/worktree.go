@@ -487,7 +487,7 @@ func forget(ctx context.Context, copies map[string]string, branch string) {
 // dropCopies removes some of the working copies of a task, whose others stay.
 func (r *Runner) dropCopies(ctx context.Context, copies map[string]string, branch string) {
 	for folder, dir := range copies {
-		if onDisk(dir) || (workcopy.Copy{Dir: dir}).State() != workcopy.Lost {
+		if hasCopy(dir) {
 			forget(ctx, map[string]string{folder: dir}, branch)
 		}
 		if err := workcopy.Remove(dir); err != nil {
@@ -565,7 +565,7 @@ func (r *Runner) deleteRemoved() {
 func (r *Runner) dropFolderWithoutWorktrees(task uuid.UUID, worktrees map[string]string) {
 	defer r.copies.Lock(task)()
 	for _, dir := range worktrees {
-		if onDisk(dir) || (workcopy.Copy{Dir: dir}).State() != workcopy.Lost {
+		if r.hasCopyOf(task, dir) {
 			return
 		}
 	}

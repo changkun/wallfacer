@@ -711,7 +711,15 @@ func TestOpen_WhatIsLeftOfACopy(t *testing.T) {
 		})
 	}
 
-	c := aCopy(t, folder, "lost")
+	c := aCopy(t, folder, "elsewhere")
+	other := filepath.Join(t.TempDir(), "other")
+	if err := os.Symlink(filepath.Dir(c.Dir), other); err != nil {
+		t.Logf("this system makes no links here: %v", err)
+	} else if got := (workcopy.Copy{Folder: folder, Dir: filepath.Join(other, "app")}).State(); got != workcopy.Here {
+		t.Errorf("by another path to it, the state is %d", got)
+	}
+
+	c = aCopy(t, folder, "lost")
 	must(t, os.RemoveAll(filepath.Dir(c.Dir)))
 	if err := c.Open(t.Context()); c.State() != workcopy.Lost || !errors.Is(err, workcopy.ErrLost) {
 		t.Errorf("a copy that is gone has the state %d and opens with %v", c.State(), err)

@@ -19,6 +19,8 @@ import (
 	"sync"
 	"time"
 
+	"latere.ai/x/pkg/relpath"
+
 	"latere.ai/x/wallfacer/internal/pkg/bell"
 	"latere.ai/x/wallfacer/internal/pkg/livelog"
 )
@@ -301,9 +303,14 @@ func (v *preview) isIn(dir string) bool {
 	return slices.ContainsFunc(v.programs, func(prog *program) bool { return isIn(prog.dir, dir) })
 }
 
+// isIn reports whether path is dir or below it. The program can have been started by another path
+// to the same folder.
 func isIn(path, dir string) bool {
-	rel, err := filepath.Rel(dir, path)
-	return err == nil && filepath.IsLocal(rel)
+	if rel, err := filepath.Rel(dir, path); err == nil && filepath.IsLocal(rel) {
+		return true
+	}
+	is, err := relpath.Contains(dir, path)
+	return err == nil && is // nothing runs in a folder that is not there
 }
 
 // isOfAnother reports whether a port belongs to something that is not prog. The caller
