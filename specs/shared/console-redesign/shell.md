@@ -210,8 +210,8 @@ what scrolls. From left to right:
 
 On a phone the bar has no ground, and its parts are pieces of [glass](tokens-and-primitives.md#glass) over
 the page. A page of the bar at the foot has its name there in large letters, at the left. A project has
-its mark and its name in the middle, and a press opens the list of projects. The name of a thing that has a heading of its own, such as a task,
-comes into the middle once the heading has scrolled away.
+its mark and its name in the middle. The name of a thing that has a heading of its own, such as a task,
+comes there once the heading has scrolled away. A name has no piece, because it is not pressed.
 
 A page puts its parts there with `<InBar place="…">`, a `Teleport` that needs no
 registration: the part belongs to the page, and goes with it. Where there is no bar,

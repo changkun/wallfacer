@@ -205,7 +205,8 @@ of the material; no component has one.
 
 | Is glass | Is not |
 |---|---|
-| The round buttons of the bar and the capsule that several of them share, the name of a project in it | The page and everything on it: cards, rows, fields, tabs, code |
+| The buttons of the bar and the capsule that several of them share | The page and everything on it: cards, rows, fields, tabs, code |
+| The tabs and choices in the bar | A name in the bar, which is not pressed |
 | The field to write in at the foot | The one main button, which is ink |
 | The bar at the foot | A sheet, a window and what lies in one |
 | A menu, a list to choose from, a panel, a notice | What lies on a piece of glass |
@@ -219,8 +220,7 @@ of the material; no component has one.
 - **Buttons that belong together share a piece**, such as a filter and **…**. A choice, a list and a button with a
   word have one each.
 - **Who asks for less has none.** With less transparency or more contrast in the settings of the device, and
-  in a browser that has no blur, the same pieces have the ground of a card. Safari does not tell a page of the wish for
-  less transparency, so the words have their contrast without it as well.
+  in a browser that has no blur, the same pieces have the ground of a card. The words have their contrast on the glass as well.
 
 A **choice of a few** (`.tabs`, `.seg`) is a track with the open one on a lighter piece. Where the track
 floats it is glass, and the open one a tint.
