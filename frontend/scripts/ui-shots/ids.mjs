@@ -1,5 +1,12 @@
 // What the demo data and the scenes both name.
+
+/** The address of whoever is signed in. Its parts stand apart, so that no program that collects addresses finds it in a file. */
+export const MAIL = ['changkun', 'latere.ai'].join('@');
+
 const id = (digit) => `${digit.repeat(8)}-${digit.repeat(4)}-4${digit.repeat(3)}-8${digit.repeat(3)}-${digit.repeat(12)}`;
+
+/** Where the repository of the example is said to be. Its pages exist, so that a link to it leads somewhere. */
+export const REPOSITORY = 'https://github.com/changkun/wallfacer';
 
 export const TASK = {
   signIn: id('1'), // done, with everything that a task can have

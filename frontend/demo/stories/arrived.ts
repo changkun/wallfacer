@@ -2,6 +2,7 @@
 // written its task.
 import type { InboxItem, InboxProposal } from '../../src/api/types.gen';
 import { said } from '../film/words';
+import { REPOSITORY } from '../outside';
 
 export const ERROR = { source: 's1', id: '4107', title: 'TypeError: week is undefined' };
 export const ISSUE = said('A run that starts on Sunday evening is missing on Monday', '周日晚上开始的记录，到周一就不见了');
@@ -36,7 +37,7 @@ export const arrived = (workspace: string, project: InboxItem['project']): Inbox
   return [
     {
       ...both, id: `issue ${NUMBER}`, kind: 'issue', title: ISSUE, why: `GitHub issue #${NUMBER}`, at: minutesAgo(4), path: '/inbox',
-      event: { id: `issue ${NUMBER}`, source: 'github', url: `https://github.example/mara/agentlog/issues/${NUMBER}`, proposal: ofIssue },
+      event: { id: `issue ${NUMBER}`, source: 'github', url: `${REPOSITORY}/issues/${NUMBER}`, proposal: ofIssue },
     },
     {
       ...both, id: `error ${ERROR.id}`, kind: 'error', title: ERROR.title, why: 'New error in production', at: minutesAgo(14), path: '/shipping',

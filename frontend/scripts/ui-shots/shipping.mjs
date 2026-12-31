@@ -1,10 +1,9 @@
 // What GitHub and git would say about the repository of the demo, which has no remote.
-import { TASK } from './ids.mjs';
+import { REPOSITORY as HOST, TASK } from './ids.mjs';
 
 const ago = (minutes) => new Date(Date.now() - minutes * 60_000).toISOString();
 const sha = (part) => part.repeat(5);
 const folder = '/agentlog';
-const HOST = 'https://github.example/mara/agentlog';
 
 const TITLE = {
   [TASK.csv]: 'Export the week as CSV',
@@ -18,13 +17,13 @@ const named = (id) => ({ id, title: TITLE[id] });
 
 const checks = (counts) => ({ passed: 0, failed: 0, running: 0, no_result: 0, ...counts });
 const pull = (number, over) => ({
-  number, title: '', url: `${HOST}/pull/${number}`, author: 'mara', draft: false, head: sha('4be1c02d'), checks: checks({ state: 'passed', passed: 6 }), asked_by: [],
+  number, title: '', url: `${HOST}/pull/${number}`, author: 'changkun', draft: false, head: sha('4be1c02d'), checks: checks({ state: 'passed', passed: 6 }), asked_by: [],
   waits_for_me: false, conflict: false, behind: false, ready: false, auto: false, queue: null, reviews: 0, tell: false, update: false, continue: false, ...over,
 });
 const coming = (task, over) => ({ repository: 'agentlog', task: task ? named(task) : null, place: 0, pull: null, waits: false, ...over });
-const entry = (over) => ({ task: '', title: '', by: 'Mara Lind', tested: 'by an agent, `make check`', reviewed: '', looked_at: '', except: [], ...over });
+const entry = (over) => ({ task: '', title: '', by: 'Changkun Ou', tested: 'by an agent, `make check`', reviewed: '', looked_at: '', except: [], ...over });
 const change = (task, part, minutes, state, over) => ({
-  task: task ? named(task) : null, title: TITLE[task] ?? '', commit: sha(part), came_with: sha(part), at: ago(minutes), checks: state, author: 'Mara Lind', commits: 1, pull: 0, kind: '', breaking: false,
+  task: task ? named(task) : null, title: TITLE[task] ?? '', commit: sha(part), came_with: sha(part), at: ago(minutes), checks: state, author: 'Changkun Ou', commits: 1, pull: 0, kind: '', breaking: false,
   entries: task ? [entry({ task: task.slice(0, 8), title: TITLE[task] })] : [], ...over,
 });
 /** One that somebody has made by hand, so that nothing is recorded of it. */
@@ -67,7 +66,7 @@ const repository = {
     { environment: 'production', commit: sha('c81e5f27'), at: ago(14 * DAY), url: 'https://agentlog.latere.example', state: 'passed', waits: false },
   ],
   releases: [
-    { tag: 'v0.4.0', at: ago(14 * DAY), tasks: 7, url: `${HOST}/releases/v0.4.0`, commits: 96, kinds: kinds(41, 30, 12, 9, 4) },
+    { tag: 'v0.4.0', at: ago(14 * DAY), tasks: 7, url: `${HOST}/releases/tag/v0.4.0`, commits: 96, kinds: kinds(41, 30, 12, 9, 4) },
     { tag: 'v0.3.2', at: ago(23 * DAY), tasks: 2, url: '', commits: 11, kinds: kinds(0, 9, 2) },
     { tag: 'v0.3.1', at: ago(30 * DAY), tasks: 4, url: '', commits: 38, kinds: kinds(8, 22, 5, 0, 3) },
     { tag: 'v0.3.0', at: ago(52 * DAY), tasks: 9, url: '', commits: 121, kinds: kinds(70, 24, 11, 10, 6) },

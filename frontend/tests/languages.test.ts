@@ -69,7 +69,9 @@ describe.each(Object.keys(LANGUAGES).filter((name) => name !== 'en'))('the table
   it('have the sentences of the server word for word', () => {
     const server = join(import.meta.dirname, '../../internal/');
     const same = (text: string) => text.replace(/%(?:\[\d+\])?[a-zA-Z]|\{\d+\}/g, '%');
-    const said = same((readdirSync(server, { recursive: true, encoding: 'utf8' })).filter((p) => p.endsWith('.go') && !p.endsWith('_test.go')).map((p) => readFileSync(`${server}${p}`, 'utf8').replace(/"\s*\+\s*"/g, '')).join('\n'));
+    const said = same((readdirSync(server, { recursive: true, encoding: 'utf8' })).filter((p) => p.endsWith('.go') && !p.endsWith('_test.go')).map((p) => readFileSync(`${server}${p}`, 'utf8').replace(/"\s*\+\s*"/g, '')).join('\n')
+      // The demo stands in for the server, and refuses some things itself.
+      + readFileSync(join(import.meta.dirname, '../demo/refusal.ts'), 'utf8').replaceAll("'", '"'));
     const isSaid = (key: string) => (key.endsWith('|value') ? said.includes(same(key.slice(0, -'|value'.length))) : said.includes(same(JSON.stringify(key))));
     expect(entries.filter(({ name, key }) => name === 'answers' && !isSaid(key)).map(({ key }) => key)).toEqual([]);
   });

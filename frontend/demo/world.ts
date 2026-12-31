@@ -10,7 +10,7 @@ import { Output } from './output';
 import { Refusal } from './refusal';
 import { onItsWay } from './shippingState';
 
-export const FOLDER = '/home/mara/agentlog';
+export const FOLDER = '/home/me/agentlog';
 
 /** What a task has beside itself, each at an address of its own. */
 const DETAILS = {

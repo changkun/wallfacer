@@ -1,6 +1,6 @@
 // What waits in the demo, and beside it what a repository on GitHub, a team and another workspace
 // would have in the Inbox.
-import { TASK } from './ids.mjs';
+import { REPOSITORY, TASK } from './ids.mjs';
 import { onItsWay, READY, REVIEWED } from './shipping.mjs';
 import { inProjects, WEB } from './projects.mjs';
 
@@ -8,9 +8,9 @@ const ago = (minutes) => new Date(Date.now() - minutes * 60_000).toISOString();
 const sha = (part) => part.repeat(5);
 const repository = { folder: '/agentlog', name: 'agentlog', branch: 'main' };
 const WEBSITE = { id: WEB, name: 'Website' };
-const GITHUB = 'mara/agentlog';
+const GITHUB = 'latere/agentlog';
 /** An issue and an error that are no task yet, each with the task that an agent has written for it. */
-const ISSUE = { id: `issue github ${GITHUB} 45`, source: 'github', url: `https://github.example/${GITHUB}/issues/45`, proposal: {
+const ISSUE = { id: `issue github ${GITHUB} 45`, source: 'github', url: `${REPOSITORY}/issues/45`, proposal: {
   title: 'Count the part of a run that falls into the week',
   text: '`Week` in `internal/report/week.go` leaves out every entry that began before Monday. When an agent starts on Sunday evening and works on after midnight, its hours of Monday are missing. Count the part of the entry from Monday on.',
   done: ['An entry from Sunday 22:00 to Monday 06:00 counts 6 hours in the new week', 'A test covers an entry over midnight'], like: { id: TASK.month, title: 'Report of the month' }, same: false,
@@ -31,7 +31,7 @@ const items = (workspace) => {
     item('change', READY.task.title, 'Ready to merge', 32, { repository, change: READY, path: `/board?task=${READY.task.id}` }),
     item('change', REVIEWED.pull.title, 'Waiting for your review', 51, { repository, change: REVIEWED, path: `/shipping/review?folder=%2Fagentlog&number=${REVIEWED.pull.number}` }),
     item('deployment', 'Deployment to production', 'Waiting for approval', 74, {
-      repository, deployment: { environment: 'production', commit: sha('37f0b815'), at: ago(74), url: 'https://github.example/mara/agentlog/actions/runs/9', state: 'running', waits: true },
+      repository, deployment: { environment: 'production', commit: sha('37f0b815'), at: ago(74), url: `${REPOSITORY}/actions/runs/9`, state: 'running', waits: true },
     }),
     item('hooks', 'Hooks to allow in charts', 'No task starts until you allow them', 95, { workspace: 'charts', path: '/settings?tab=hooks&repository=%2Fcharts' }),
     item('note', 'Plan the week', '2 proposals', 190, { project: WEBSITE, path: '/notes' }),

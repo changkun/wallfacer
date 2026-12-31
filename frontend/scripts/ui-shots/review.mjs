@@ -1,4 +1,6 @@
 // A pull request of somebody else in the repository of the demo, and what agents found in it.
+import { REPOSITORY } from './ids.mjs';
+
 const ago = (minutes) => new Date(Date.now() - minutes * 60_000).toISOString();
 const head = '4be1c02d'.repeat(5);
 
@@ -61,7 +63,7 @@ diff --git a/internal/server/report.go b/internal/server/report.go
 `;
 
 const pull = {
-  number: 39, title: 'Dark colors for the report', url: 'https://github.example/mara/agentlog/pull/39', author: 'chen', head, mine: false, diff,
+  number: 39, title: 'Dark colors for the report', url: `${REPOSITORY}/pull/39`, author: 'chen', head, mine: false, diff,
   text: 'The report follows the colors of the system. `?theme=dark` and `?theme=light` choose one.\n\nTried in Firefox and Safari.',
 };
 

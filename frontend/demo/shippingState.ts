@@ -24,8 +24,8 @@ interface Merged { title: string; kind: string; pull?: number; task?: Task; test
 export function merged(page: ShippingPage, { title, kind, pull = 0, task, tested = 'by an agent, `make check`' }: Merged): ShippingChange {
   const id = commit();
   const change: Kinded = {
-    task: task ? { id: task.id, title } : null, title, commit: id, came_with: id, at: at(), checks: 'running', author: 'Mara Lind', commits: 1, pull, kind, breaking: false,
-    entries: [{ task: task?.id.slice(0, 8) ?? '', title, by: 'Mara Lind', tested, reviewed: '', looked_at: '', except: [] }],
+    task: task ? { id: task.id, title } : null, title, commit: id, came_with: id, at: at(), checks: 'running', author: 'Changkun Ou', commits: 1, pull, kind, breaking: false,
+    entries: [{ task: task?.id.slice(0, 8) ?? '', title, by: 'Changkun Ou', tested, reviewed: '', looked_at: '', except: [] }],
   };
   const [repository] = page.repositories;
   repository.waiting = [change, ...repository.waiting];

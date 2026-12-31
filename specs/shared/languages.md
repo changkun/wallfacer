@@ -102,7 +102,7 @@ those of several folders, and `zh/answers.ts` the sentences of the server, word 
 - a text has two entries, or its entry is in the wrong table;
 - a script shows a text that is not looked up. What no person reads is listed in
   `scripts/i18n/plain.txt`, and names that every language keeps in `scripts/i18n/names.txt`;
-- a sentence in `answers.ts` is not one of the server;
+- a sentence in `answers.ts` is not one of the server, or of its stand-in in the demo;
 - a translation has a word or a sign that the language does not use here.
 
 `UI_LANG=zh make ui-test` opens every screen in Chinese, and CI does so beside the English ones.

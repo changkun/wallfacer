@@ -33,5 +33,5 @@ export const patchOf = (title: string): string => (PATCHES[title] ?? Object.valu
 
 export function pullToReview({ number, title, url, author, head }: ShippingPull): PullToReview {
   const { text, diff } = PULLS[number] ?? { text: '', diff: () => '' };
-  return { number, title, url, author, text, head, mine: author === 'mara', diff: diff() };
+  return { number, title, url, author, text, head, mine: author === 'changkun', diff: diff() };
 }

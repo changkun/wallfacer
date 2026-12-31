@@ -19,7 +19,7 @@ function of(world: World): Decisions {
     known = {
       waits: arrived(id, { id: '', name: 'General' }), error: {},
       sources: { held_by: '', sources: [
-        { id: 'github', takes: 'ask', label: 'ready for agent', places: ['mara/agentlog'], connected: true, problem: '' },
+        { id: 'github', takes: 'ask', label: 'ready for agent', places: ['latere/agentlog'], connected: true, problem: '' },
         { id: 'linear', takes: 'off', label: '', places: [], connected: false, problem: '' },
         { id: 'errors', takes: 'ask', label: '', places: ['Sentry · agentlog/web'], connected: true, problem: '' },
       ] },

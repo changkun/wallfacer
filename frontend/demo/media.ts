@@ -1,9 +1,13 @@
 // What the browser loads by itself: pictures, sound, and what a link leads to. The console names
 // them by their address on the server, and the browser would ask the network for it before
 // anything could be said about that. So the address is changed where it is set.
+import { fromServer } from '../src/i18n';
+import { useToastStore } from '../src/ui/toast';
 import { nameOf, pictureFile } from './address';
 import { addressOfPicture } from './answers';
 import { noteMissing } from './missing';
+import { pageOutside } from './outside';
+import { MADE_UP } from './refusal';
 import { isOfServer } from './transport';
 
 const guide = import.meta.glob<string>('../../docs/guide/**/images/*.png', { import: 'default', query: '?url', eager: true });
@@ -72,6 +76,13 @@ export function replaceMedia() {
       e.preventDefault();
       void hand(link);
     } else if (url.origin !== location.origin && /^https?:$/.test(url.protocol)) {
+      const page = pageOutside(url.href);
+      if (!page) {
+        e.preventDefault();
+        useToastStore().push(fromServer(MADE_UP));
+        return;
+      }
+      link.href = page;
       // Another website does not open inside the window.
       link.target = '_blank';
       link.rel = 'noopener';

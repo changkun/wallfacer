@@ -6,13 +6,13 @@ import { TASK } from '../ids.mjs';
 import { dateOf, day } from './clock.mjs';
 
 const SAID = [
-  [4, 'Mara', 'Let us look at the export first. Two teams asked for it this week.'],
+  [4, 'Changkun', 'Let us look at the export first. Two teams asked for it this week.'],
   [15, 'Jonas', 'It works, but it only prints the week. Finance wants whole months.'],
-  [31, 'Mara', 'Then we need a report for a month as well. And it has to add up to the same hours.'],
+  [31, 'Changkun', 'Then we need a report for a month as well. And it has to add up to the same hours.'],
   [52, 'Jonas', 'I can see on the page which project an agent is working on, but not in the terminal.'],
-  [64, 'Mara', 'Good point. The prompt of the shell would be the right place for that.'],
+  [64, 'Changkun', 'Good point. The prompt of the shell would be the right place for that.'],
   [83, 'Ines', 'What about two computers? I had runs of my agents twice on Monday.'],
-  [97, 'Mara', 'That is bigger. Somebody has to write down which computer wins before we build anything.'],
+  [97, 'Changkun', 'That is bigger. Somebody has to write down which computer wins before we build anything.'],
   [118, 'Ines', 'I can test it with my two laptops once there is a plan.'],
   [131, 'Jonas', 'And please let us keep the file as it is. I edit it by hand.'],
 ];
@@ -20,7 +20,7 @@ const clock = (s) => `0:${String(Math.floor(s / 60)).padStart(2, '0')}:${String(
 
 const NOTES = [
   {
-    title: 'Plan the week', at: day(1, '09:00'), people: ['Mara', 'Jonas', 'Ines'], said: SAID,
+    title: 'Plan the week', at: day(1, '09:00'), people: ['Changkun', 'Jonas', 'Ines'], said: SAID,
     event: { calendar: 'own', uid: 'week', title: 'Plan the week', minutes: 45, place: 'Room 2' },
     text: `## Summary
 
@@ -57,11 +57,11 @@ Ask Ines for the file with the entries that are there twice.`,
     state: 'done',
   },
   {
-    title: 'Look at the release together', at: day(0, '16:30'), people: ['Mara', 'Jonas'], text: '',
+    title: 'Look at the release together', at: day(0, '16:30'), people: ['Changkun', 'Jonas'], text: '',
     event: { calendar: 'own', uid: 'release', title: 'Look at the release together', minutes: 30, place: 'Room 2' },
     brief: {
       state: 'done', since: day(0, '16:10'), from: [{ id: `${dateOf(day(1, '09:00'))}-plan-the-week`, title: 'Plan the week', at: day(1, '09:00') }],
-      text: `Mara and Jonas go through the notes of 0.9 and decide whether the export waits for 1.0.
+      text: `Changkun and Jonas go through the notes of 0.9 and decide whether the export waits for 1.0.
 
 ## Decided last time
 
@@ -84,7 +84,7 @@ Ask Ines for the file with the entries that are there twice.`,
     },
   },
   { title: 'Ideas for 1.0', at: day(1, '16:20'), people: [], text: 'What a first version for everybody still lacks:\n\n- An installer that needs no Go\n- A page that shows **how an agent calls it**, with an example\n- Fewer words in `agentlog help`' },
-  { title: 'Call with finance', at: day(6, '14:00'), people: ['Mr. Okafor', 'Mara'], text: 'Finance divides the costs of the agents among the teams. For this it needs one line for each day and project, and the hours with two decimals.\n\nMr. Okafor opens the file in a German Excel, so the comma is a problem.', state: 'failed', problem: 'limit' },
+  { title: 'Call with finance', at: day(6, '14:00'), people: ['Mr. Okafor', 'Changkun'], text: 'Finance divides the costs of the agents among the teams. For this it needs one line for each day and project, and the hours with two decimals.\n\nMr. Okafor opens the file in a German Excel, so the comma is a problem.', state: 'failed', problem: 'limit' },
 ];
 
 export function writeNotes(store, workspace) {

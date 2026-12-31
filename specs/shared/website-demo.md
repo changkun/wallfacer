@@ -146,17 +146,22 @@ recording, and those of other days as so many days before or after it, at the sa
 clock: a meeting at ten is at ten for everybody. They are counted from now when the demo opens.
 
 **Three makers are at work.** The recording is of a server without a sign-in, because it is made without the network. The demo adds
-what a person would have (`computer.ts`): Mara Lind is signed in, Latere is connected beside Claude and OpenAI, and five tasks may
+what a person would have (`computer.ts`): Changkun Ou is signed in, Latere is connected beside Claude and OpenAI, and five tasks may
 run at a time. A task of each account runs when the console opens (`stories/atWork.ts`), so that the sidebar and the board show
 that agents of several makers work side by side.
 
 **The recording has nothing of the computer that made it.** The workspace is **Latere** with one
-repository, `/home/mara/agentlog`. A test fails when a file has the name of the user or the computer, a home or
+repository, `/home/me/agentlog`. A test fails when a file has the name of the user or the computer, a home or
 temporary folder, or a key.
+
+**The person has an address, and no file has it.** The address stands in two parts in the source and
+in what is built, so a program that collects addresses finds none. A test looks for it.
 
 **No request leaves the window.** The key is empty, addresses of the API never reach the network,
 and pictures that the console names by address are part of the recording. Links to other websites
-open in a tab of their own, as in the console.
+open in a tab of their own, as in the console. The pull requests and issues of the example do not
+exist, so their links lead to the list of these at the repository of Wallfacer, and an address of
+which there is no such page says that it is made up (`outside.ts`).
 
 ## Size
 

@@ -39,7 +39,7 @@ const TASKS = [
 
 const change = (n, at) => ({
   task: { id: id(n), title: TASKS.find((t) => t.id === id(n)).title, project: TASKS.find((t) => t.id === id(n)).project }, title: '', commit: String(n).repeat(40).slice(0, 40), came_with: String(n).repeat(40).slice(0, 40), at,
-  checks: 'passed', author: 'Mara Lind', commits: 1, pull: 0, kind: 'feat', breaking: false, entries: [],
+  checks: 'passed', author: 'Changkun Ou', commits: 1, pull: 0, kind: 'feat', breaking: false, entries: [],
 });
 const waiting = [change(8, ago(125)), change(9, yesterday(16)), change(10, yesterday(11)), change(11, yesterday(9))];
 const SHIPPING = {
@@ -88,7 +88,7 @@ const CHATS = [
 
 const spec = (path, title, status, over = {}) => ({
   path, children: [], is_leaf: true, depth: 0, dispatchable: status === 'validated', blocked_by: [], state: status, project: MONTH, workspace: FOLDER, ...over,
-  spec: { title, status, depends_on: [], affects: [], effort: 'small', created: '2026-12-01', updated: '2026-12-20', author: 'mara', dispatched_task_id: null, path, track: 'report', doc: false },
+  spec: { title, status, depends_on: [], affects: [], effort: 'small', created: '2026-12-01', updated: '2026-12-20', author: 'changkun', dispatched_task_id: null, path, track: 'report', doc: false },
 });
 const SPECS = [
   spec('specs/report/month.md', 'The report of a month', 'validated'), spec('specs/report/teams.md', 'One file for each team', 'validated'), spec('specs/report/models.md', 'Hours by model', 'drafted'),

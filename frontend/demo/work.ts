@@ -18,7 +18,7 @@ const MERGE_MS = 2600;
 const CHECKS_MS = 6000;
 
 const committed = () => Array.from(crypto.getRandomValues(new Uint8Array(20)), (n) => n.toString(16).padStart(2, '0')).join('');
-const inWorktree = (id: string) => `/home/mara/.latere/worktrees/${id}/agentlog`;
+const inWorktree = (id: string) => `/home/me/.latere/worktrees/${id}/agentlog`;
 
 function plus(a: TaskUsage, b: ReturnType<typeof usageOf>): TaskUsage {
   return {
@@ -168,7 +168,7 @@ export class Board {
     const at = now();
     const subject = task.commit_message ?? task.title ?? task.prompt.split('\n')[0];
     if (diff) {
-      world.say(id, 'commits', [{ repository: FOLDER, hash: commit, subject, author: 'Mara Lind', authored_at: at, attempt: task.execution_attempt, turn: task.turns, patch: diff }]);
+      world.say(id, 'commits', [{ repository: FOLDER, hash: commit, subject, author: 'Changkun Ou', authored_at: at, attempt: task.execution_attempt, turn: task.turns, patch: diff }]);
       await world.happened(id, 'system', { result: `Merged into main of agentlog as commit ${commit.slice(0, 8)}.` });
     }
     await world.happened(id, 'state_change', { from: 'committing', to: 'done', trigger: by });

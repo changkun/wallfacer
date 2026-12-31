@@ -2,13 +2,13 @@
 // steps that a person takes, the merge of a pull request and a release.
 import type { Check, ShippingChange, TaskCommit } from '../../src/api/types.gen';
 import { answerTo } from '../answers';
+import { REPOSITORY as HOST } from '../outside';
 import { notFound, Refusal } from '../refusal';
 import { checked, draftOf, merged, pullOf, release } from '../shippingState';
 import { patchOf, pullToReview } from '../stories/changes';
 import { FOLDER, type World, now } from '../world';
 import type { Table } from './table';
 
-const HOST = 'https://github.example/mara/agentlog';
 /** How long the tag and its push take. */
 const RELEASE_MS = 1500;
 

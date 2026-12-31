@@ -9,5 +9,7 @@ export class Refusal extends Error {
   }
 }
 
+/** Said where a link leads nowhere, see outside.ts. */
+export const MADE_UP = 'This page is made up for the example.';
 export const notInDemo = () => new Refusal(403, 'demo', 'The demo cannot do this. Install Wallfacer to try it.');
 export const notFound = () => new Refusal(404, 'not_found', 'The demo does not have this.');

@@ -1,5 +1,5 @@
 // The demo on a computer that has joined two organizations, or is about to join one.
-const joined = (id, name, state) => ({ id: `https://${id}/1`, name, server: `https://${id}`, person_id: 'p1', person: 'Mara Lind', computer: 'studio', state });
+const joined = (id, name, state) => ({ id: `https://${id}/1`, name, server: `https://${id}`, person_id: 'p1', person: 'Changkun Ou', computer: 'studio', state });
 const TWO = [joined('wallfacer.example.com', 'Latere Labs', 'connected'), joined('board.example.org', 'Harbor Maps', 'refused')];
 const JOINING = {
   server: 'https://wallfacer.example.com', code: 'BCDF-GHJK', page: 'https://wallfacer.example.com/connect?code=BCDF-GHJK',

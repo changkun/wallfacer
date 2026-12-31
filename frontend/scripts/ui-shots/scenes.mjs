@@ -2,7 +2,7 @@
 // opened (before), and what brings it up (open). The pictures (snap.mjs) and
 // the checks (checks.mjs) use the same list. Controls are found by the names a
 // person sees.
-import { CHAT, TASK } from './ids.mjs';
+import { CHAT, MAIL, TASK } from './ids.mjs';
 import { issuesOf, noTracker, sourcesAre } from './issues.mjs';
 import { addressDown, allIsWell, errorsInProduction } from './production.mjs';
 import { muchWaits, nothingWaits } from './inbox.mjs';
@@ -71,7 +71,7 @@ async function fieldsInLine(page) {
 const signedIn = async (page) => {
   await answers('**/api/config', { auth_enabled: true })(page);
   await page.route('**/api/me', (route) => route.fulfill({ json: {
-    sub: 'mara', principal_id: 'mara', email: 'mara@example.com', name: 'Mara Lind', avatar_url: '', initials: 'ML', org_id: 'acme', org_name: 'Acme', roles: [], orgs: [{ id: 'acme', name: 'Acme', owner: true }],
+    sub: 'changkun', principal_id: 'changkun', email: MAIL, name: 'Changkun Ou', avatar_url: '', initials: 'CO', org_id: 'acme', org_name: 'Acme', roles: [], orgs: [{ id: 'acme', name: 'Acme', owner: true }],
   } }));
 };
 /** Folds the rail, in which every mark stays where it was. */
@@ -259,7 +259,7 @@ const accounts = (claude, openai, checked = {}) => async (page) => {
   });
 };
 const SIGNED_IN = { by: 'sign_in', signed_in: true };
-const MARA = { ...SIGNED_IN, email: 'mara@example.com', plan: 'max' };
+const PERSON = { ...SIGNED_IN, email: MAIL, plan: 'max' };
 
 // Another device, and the three ways to this computer. The code is not one of the server.
 /** What the working copies of all tasks take. */
@@ -287,8 +287,8 @@ const CALENDARS = {
       calendars: [{ id: 'a2/1', name: 'Family', account: 'iCloud' }, { id: 'a2/2', name: 'Work', account: 'Exchange' }, { id: 'a2/3', name: 'Birthdays', account: 'Other', hidden: true }],
     },
     {
-      id: 'a3', kind: 'google', name: 'mara@example.com', of: 'mara@example.com', read_at: new Date(Date.now() - 3 * 60_000).toISOString(),
-      calendars: [{ id: 'a3/1', name: 'mara@example.com', account: 'mara@example.com', only_read: true }],
+      id: 'a3', kind: 'google', name: MAIL, of: MAIL, read_at: new Date(Date.now() - 3 * 60_000).toISOString(),
+      calendars: [{ id: 'a3/1', name: MAIL, account: MAIL, only_read: true }],
     },
   ],
 };
@@ -297,13 +297,13 @@ const CALENDARS = {
 // another person in it.
 const withGoogle = async (page) => {
   const day = (days, hour) => new Date(new Date(Date.now() + days * 86_400_000).setHours(hour, 0, 0, 0)).toISOString();
-  const calendar = { id: 'a3/1', name: 'mara@example.com', account: 'mara@example.com', color: '#0b8043', writable: true };
+  const calendar = { id: 'a3/1', name: MAIL, account: MAIL, color: '#0b8043', writable: true };
   const one = { calendar: calendar.id, uid: 'yoga', title: 'Yoga', place: 'Studio on Mill Road', start: day(1, 18), end: day(1, 19) };
   const events = [
     { ...one, id: 'yoga_1', occurrence: day(1, 18), link: 'https://www.google.com/calendar/event?eid=1' },
     {
       ...one, uid: 'hours', title: 'What counts as an hour', place: 'Room 4', start: day(1, 11), end: day(1, 12), fixed: 'others', link: 'https://www.google.com/calendar/event?eid=2',
-      people: [{ name: 'Jonas', answer: 'accepted' }, { name: 'Mara', me: true, answer: 'accepted' }],
+      people: [{ name: 'Jonas', answer: 'accepted' }, { name: 'Changkun', me: true, answer: 'accepted' }],
     },
   ];
   await page.route('**/api/schedule?*', async (route) => {
@@ -1114,7 +1114,7 @@ export const SCENES = {
   },
   'schedule-new': { at: '/schedule', open: press('New event') },
   'schedule-new-with': { at: '/schedule', open: steps(press('New event'), press('Automation'), (page) => page.getByRole('dialog', { name: 'Automation' }).getByRole('switch', { name: 'Start task' }).click()) },
-  'schedule-new-in': { at: '/schedule', before: withGoogle, open: steps(press('New event'), chooseIn('Calendar', /^mara/)) },
+  'schedule-new-in': { at: '/schedule', before: withGoogle, open: steps(press('New event'), chooseIn('Calendar', /^changkun/)) },
   'schedule-of-series': { at: '/schedule', before: withGoogle, open: steps(press(/Yoga/), press('Edit event')) },
   'schedule-one-alone': { at: '/schedule', before: withGoogle, open: steps(press(/Yoga/), press('Edit event'), item('Event')) },
   'schedule-of-others': { at: '/schedule', before: withGoogle, open: press(/What counts as an hour/) },
@@ -1145,10 +1145,10 @@ export const SCENES = {
   'settings-prompt': { at: '/settings?tab=prompts', open: steps((page) => page.getByRole('main').locator('[aria-expanded=false]').first().click(), (page) => page.getByRole('main').getByRole('textbox').first().waitFor()) },
   'settings-execution-changed': { at: '/settings?tab=execution', before: answers('**/api/env', { max_checks: 4 }) },
   'settings-models': { at: '/settings?tab=models' },
-  'settings-models-connected': { at: '/settings?tab=models', before: accounts(MARA, SIGNED_IN, { claude: { works: true }, grok: { works: true } }) },
+  'settings-models-connected': { at: '/settings?tab=models', before: accounts(PERSON, SIGNED_IN, { claude: { works: true }, grok: { works: true } }) },
   'settings-models-failed': {
     at: '/settings?tab=models',
-    before: accounts(MARA, { by: 'shell' }, { claude: { works: false, answer: 'OAuth token has expired. Please obtain a new token or refresh your existing token.' }, others: { works: false, answer: 'The agent did not respond within 3 min. Check its sign-in and the network, then try again.' } }),
+    before: accounts(PERSON, { by: 'shell' }, { claude: { works: false, answer: 'OAuth token has expired. Please obtain a new token or refresh your existing token.' }, others: { works: false, answer: 'The agent did not respond within 3 min. Check its sign-in and the network, then try again.' } }),
     open: press('Claude'),
   },
   'settings-models-none': { at: '/settings?tab=models', before: accounts(), open: press('Claude') },
@@ -1172,7 +1172,7 @@ export const SCENES = {
   'settings-github': { at: '/settings?tab=github' },
   'settings-github-app': { at: '/settings?tab=github', open: press('Own app') },
   'settings-linear': { at: '/settings?tab=linear' },
-  'settings-linear-connected': { at: '/settings?tab=linear', before: answers('**/api/linear', { connected: true, name: 'Mara Lind' }) },
+  'settings-linear-connected': { at: '/settings?tab=linear', before: answers('**/api/linear', { connected: true, name: 'Changkun Ou' }) },
   'settings-calendars': { at: '/settings?tab=calendars', before: answers('**/api/calendars', CALENDARS) },
   'settings-recording': { at: '/settings?tab=recording' },
   'settings-recording-program': { at: '/settings?tab=recording', before: steps(speaks, answers('**/api/speech', SPEECH)) },
@@ -1276,17 +1276,17 @@ export const SCENES = {
     open: steps(press(/^Workspace:/), (page) => page.getByRole('combobox', { name: 'Search or enter a folder path' }).fill('~/projects/agentlog')),
   },
   'first-start': {
-    at: '/board', before: answers('**/api/workspaces', { workspaces: [], started_in: { folder: '/Users/mara/projects/agentlog', branch: 'main', code: true } }),
+    at: '/board', before: answers('**/api/workspaces', { workspaces: [], started_in: { folder: '/Users/me/projects/agentlog', branch: 'main', code: true } }),
   },
   'first-start-other': {
-    at: '/board', before: answers('**/api/workspaces', { workspaces: [], started_in: { folder: '/Users/mara/projects/agentlog', branch: 'main', code: true } }),
+    at: '/board', before: answers('**/api/workspaces', { workspaces: [], started_in: { folder: '/Users/me/projects/agentlog', branch: 'main', code: true } }),
     open: press('Other folder'),
   },
   'first-start-nothing': {
     at: '/board', before: answers('**/api/workspaces', { workspaces: [], started_in: null }),
   },
   account: { at: '/board', open: press(/^Account and docs/), wide: true },
-  'account-signed-in': { at: '/board', before: signedIn, open: press(/^Mara Lind/), wide: true },
+  'account-signed-in': { at: '/board', before: signedIn, open: press(/^Changkun Ou/), wide: true },
   'account-folded': { at: '/settings?tab=about', before: signedIn, open: foldInPlace, wide: true },
   folded: { at: '/board', open: foldInPlace, wide: true },
   // From one page to another by a key: the arrow leads back, in the bar where no open sidebar has it.

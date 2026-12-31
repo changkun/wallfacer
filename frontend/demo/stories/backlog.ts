@@ -102,7 +102,7 @@ export const signInOnPage: Work = {
   ].join(''),
   evidence: [
     { says: 'The button starts the same sign-in as `agentlog login` and shows the code.', by: 'test', run: 'go test -run TestSignIn ./internal/api', after: 'ok  \tagentlog/internal/api\t0.233s' },
-    { says: 'Once somebody is signed in, the page shows their name.', by: 'output', run: 'curl localhost:7171/api/account', after: '{"name":"Mara"}' },
+    { says: 'Once somebody is signed in, the page shows their name.', by: 'output', run: 'curl localhost:7171/api/account', after: '{"name":"Changkun"}' },
   ],
 };
 

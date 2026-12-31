@@ -7,8 +7,10 @@ import { answerTo } from './answers';
 /** How many tasks run at a time. */
 export const PARALLEL = 5;
 
-export const MARA: Account = {
-  sub: 'mara', principal_id: 'mara', email: 'mara@example.com', name: 'Mara Lind', avatar_url: '', initials: 'ML', org_id: '', org_name: '', roles: [], orgs: [],
+/** The parts of the address stand apart, so that no program that collects addresses finds it in a file. */
+const MAIL = ['changkun', 'latere.ai'].join('@');
+export const PERSON: Account = {
+  sub: 'changkun', principal_id: 'changkun', email: MAIL, name: 'Changkun Ou', avatar_url: '', initials: 'CO', org_id: '', org_name: '', roles: [], orgs: [],
 };
 
 const LATERE = [
