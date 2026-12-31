@@ -240,11 +240,11 @@ func (r repo) commit(ctx context.Context, by workcopy.Person, message string, pa
 		return nil, err
 	}
 	defer unlock()
-	tmp, err := os.MkdirTemp("", "wallfacer-commit-")
+	tmp, err := r.emptyFolder()
 	if err != nil {
 		return nil, err
 	}
-	defer func() { _ = os.RemoveAll(tmp) }() // a leftover in the temporary folder harms nobody
+	defer func() { _ = os.RemoveAll(tmp) }() // what stays goes with the next commit
 
 	// Both have the change. The edit comes first, because a file that is taken from the disk has it
 	// already, and an edit can depend on what a text was before.
@@ -284,6 +284,17 @@ func (r repo) commit(ctx context.Context, by workcopy.Person, message string, pa
 		return changed, fmt.Errorf("the commit is made, but the index does not have it: %w", err)
 	}
 	return changed, nil
+}
+
+// emptyFolder makes a folder for the indexes of a commit. When this program is killed, nobody would
+// ever delete it among those of the system. Here git does not look at it, and the next commit
+// removes it: the caller holds the lock of the index, so no other one is using it.
+func (r repo) emptyFolder() (string, error) {
+	folder := filepath.Join(r.gitDir, "wallfacer-commit")
+	if err := os.RemoveAll(folder); err != nil {
+		return "", fmt.Errorf("remove what a commit has left: %w", err)
+	}
+	return folder, os.Mkdir(folder, 0o700)
 }
 
 // checkNoMerge fails while the user merges or picks a commit. A commit would end that, with

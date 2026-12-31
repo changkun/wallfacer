@@ -64,7 +64,7 @@ A server that is killed removes nothing, and in the temporary folder of the syst
 
 - **The next start removes what was left.** The folder of a server that runs is locked, and the lock ends with its process. Whoever starts removes every folder without a lock, after `executor.EndLeftovers` has ended the agents that worked there. Servers with other tasks can have the same `~/.latere`, so the whole of `tmp/` is never emptied. A folder without the file of the lock is from an earlier version, which may still be running with other tasks. It goes when it is a day old.
 - **A repository can know of a file there.** The commits of a person are put on others in a working copy that git has in its list. `gitbranch.ForgetCopies` takes it out of the list before the folder is removed.
-- **What is about a repository can be in its git folder**, where git does not look at it, if something removes it there.
+- **What is about a repository can be in its git folder**, where git does not look at it, if something removes it there. `internal/pkg/gitcommit` has the indexes of a commit in `.git/wallfacer-commit/`, and each commit empties that first. `internal/pkg/gittree` works in the git folder of a working copy, which goes with the task.
 
 ## The Task
 
