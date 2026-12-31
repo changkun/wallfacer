@@ -425,13 +425,13 @@ answers.
 ## Screens
 
 **Card.** One, under *In progress*, from the first turn to the last. The line that says what the agent does says
-"4 of 7 parts · 38m" while parts are open. Cancelled parts are not counted. A blocked part is no badge, because
-the lead takes care of it.
+"4 of 7 parts · 38m" while parts are open, with the time since the task began, also while the lead itself works.
+Cancelled parts are not counted. A blocked part is no badge, because the lead takes care of it.
 
 **Open task**, *Overview*: a section *Parts* above the text of the task, with the count beside the title.
 
 ```
-Parts                                            2 of 4 done
+Parts  2 of 4 done
 Export needs its own separator, so there is a part for it.
 ✓  format         Done                                    6m
 ✓  old-files      Done                                    2m
@@ -439,16 +439,21 @@ Export needs its own separator, so there is a part for it.
 ○  docs           Waits for export
 ```
 
-- The line under the title is the last `why`. All of them are in *Activity*, each at its time.
-- The rows are in the order in which the parts were added and stay there. Cancelled ones are folded at the end.
+- The line under the title is the last `why`. All of them are in *Activity*, each at its time, with the names of the
+  parts that were added, changed and cancelled one press away.
+- A row says what is done in the part now. When no agent works on it, it says why: *Done*, *Queued*, *Waits for* with the
+  names of the parts before it, *Blocked*, *Failed* or *Stopped*.
+- The rows are in the order in which the parts were added and stay there. Cancelled ones are folded at the
+  end, behind one line with their number.
 - A press anywhere on a row opens the part **in the same dialog**, with the name of the task above it to go back. A part
   is a task, so it has its *Overview*, *Activity*, *Changes* and field for a message without a new screen. It has
-  no *Done*, *Review*, preview, project or tags; its menu has *Stop part*. After the merge its *Changes* are read from its
-  commits in the copy of the task, and are part of those of the task once that has landed.
-- *Done* on the task is absent while parts are open; *Stop* is there.
+  no *Done*, *Review*, preview, project or tags; its menu has *Stop part*, which asks first, because the changes of the part are
+  discarded. After the merge its *Changes* are read from its commits in the copy of the task, and are part of those of
+  the task once that has landed.
+- *Done*, *Review* and *Sync* on the task are absent while parts are open; *Stop* is there.
 
-**Phone.** The same list. A row has the name, and state and time below it. A part fills the screen, with the way back
-at the top.
+**Phone.** The same list. A row has the name, in full, and state and time below it. A part fills the screen, with the name of
+the task beside the arrow back at the top.
 
 **Agents.** *Order* has two entries, *In sequence* and *First agent delegates*. The drawing and the list of the second show the
 first agent, and the others beside each other as agents for parts (`legsOf` with `handedOut`, which is there already). *Max hand-offs* goes.
@@ -511,7 +516,7 @@ a single agent have parts. The old orders with several agents work as today unti
 | 1. Room for it (built) | The other name for the type `part`; the kind `part`; `ListWork`; `internal/parts` with the file and its refusals, which is there. Nobody sees anything | 20 files, 700 lines with tests |
 | 2. Parts that read (built) | The file at the end of a turn, start, places, the lead asleep and called, messages, stop, restart, costs, prompts. A part that changes files is refused until step 3. Useful alone: several look for something at the same time | 25 files, 1,500 lines |
 | 3. Parts that change files (built) | Commit of the lead, copies from its copy, evidence, review, merge, conflicts, folders without git, *Implement in parts*, guide and internals. Needs the methods of review | 15 files, 1,200 lines |
-| 4. Screens | Card, list, the part in the dialog, activity, phone | 15 files, 700 lines |
+| 4. Screens (built) | Card, list, the part in the dialog, activity, phone | 15 files, 700 lines |
 | 5. The orders | *First agent delegates* with several agents on parts, conversion, the page Agents; the old code goes | 22 files, 500 lines more and 600 fewer |
 | 6. Save as workflow | See [Open](#open) | 8 files, 300 lines |
 
