@@ -5,6 +5,7 @@ package handler
 
 import (
 	"context"
+	"net/http"
 	"sync"
 	"time"
 
@@ -57,6 +58,9 @@ type Handler struct {
 
 	version string // of this server, for /api/config
 	host    Host
+	// folderWindow reports whether the person who sends a request can choose a folder in a
+	// window of the operating system.
+	folderWindow func(*http.Request) bool
 
 	// github is the connection of the person to GitHub. Nil until SetGitHub.
 	github *github.Connection
@@ -116,6 +120,7 @@ func NewHandler(workspaces *workspace.Manager, r runner.Interface, configDir str
 		teams:           noTeams{},
 		teamSaid:        new(bell.Bell),
 		host:            noHost{},
+		folderWindow:    func(*http.Request) bool { return false },
 		configDir:       configDir,
 		retentionDays:   constants.DefaultTombstoneRetentionDays,
 		envFile:         r.EnvFile(),

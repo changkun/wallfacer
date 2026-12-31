@@ -5,7 +5,6 @@ package handler
 
 import (
 	"errors"
-	"net/http"
 
 	"latere.ai/x/wallfacer/internal/newer"
 )
@@ -15,9 +14,6 @@ import (
 type Host interface {
 	// SignIn says how a person signs in to this server.
 	SignIn() SignIn
-	// FolderWindow reports whether the person who sends r can choose a folder in
-	// a window of the operating system.
-	FolderWindow(r *http.Request) bool
 	// StartedIn is the repository in which the person started wallfacer, or empty.
 	StartedIn() string
 	// Awake reports whether the computer is kept from going to sleep by itself.
@@ -49,10 +45,9 @@ func (h *Handler) SetHost(host Host) { h.host = host }
 // noHost is a core that runs alone.
 type noHost struct{}
 
-func (noHost) SignIn() SignIn                  { return SignIn{} }
-func (noHost) FolderWindow(*http.Request) bool { return false }
-func (noHost) StartedIn() string               { return "" }
-func (noHost) Awake() bool                     { return false }
+func (noHost) SignIn() SignIn    { return SignIn{} }
+func (noHost) StartedIn() string { return "" }
+func (noHost) Awake() bool       { return false }
 func (noHost) KeepAwake(on bool) error {
 	if on {
 		return errors.New("the computer is not known here")

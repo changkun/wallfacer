@@ -150,7 +150,7 @@ Wallfacer.app
 | # | Step | State |
 |---|---|---|
 | 1 | The contract has the routes of both programs, and each says where it is answered. | done |
-| 2 | The core has no type of `net/http`'s server side at its border: `core.Host` and refusals. | |
+| 2 | The core has no type of `net/http`'s server side at its border: `core.Host` and refusals. | done |
 | 3 | `internal/core` has everything that works without a request: boards, automation, chats, projects, shipping, what is shared with a team. `internal/handler` is the API above it. | |
 | 4 | What only requests use so far and changes something moves down, one subject at a time. A subject is moved when the next change is made to it. | |
 | 5 | Types and calls in Swift are generated from the contract. | with the app |

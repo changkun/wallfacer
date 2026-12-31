@@ -248,6 +248,11 @@ func (h *Handler) findWorkspace(ctx context.Context, id string) (workspace.Works
 	return ws, found
 }
 
+// SetFolderWindow names what tells whether the person who sends a request can choose a folder
+// in a window of the operating system, which PickFolder opens. Without the call nobody can.
+// Call it before the server answers requests.
+func (h *Handler) SetFolderWindow(opens func(*http.Request) bool) { h.folderWindow = opens }
+
 // workspaceList has the workspaces, the one opened last first.
 //
 //ts:export WorkspaceList
@@ -291,7 +296,7 @@ func (h *Handler) ListWorkspaces(w http.ResponseWriter, r *http.Request) {
 	for _, ws := range list {
 		out = append(out, h.workspaceDTO(ws))
 	}
-	reply.JSON(w, http.StatusOK, workspaceList{Workspaces: out, FolderWindow: h.host.FolderWindow(r), StartedIn: h.proposed(r.Context(), list)})
+	reply.JSON(w, http.StatusOK, workspaceList{Workspaces: out, FolderWindow: h.folderWindow(r), StartedIn: h.proposed(r.Context(), list)})
 }
 
 // CreateWorkspace creates a workspace. It does not

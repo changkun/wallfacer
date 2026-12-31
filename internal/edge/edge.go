@@ -52,6 +52,7 @@ type Edge struct {
 func New(core *handler.Handler, book *calendar.Book) *Edge {
 	e := &Edge{core: core, organizations: new(organizations), awake: new(awake.Keeper), looker: new(newer.Looker), agenda: agenda{core: core, book: book, crier: notice.NewCrier(notice.System())}}
 	core.SetHost(e)
+	core.SetFolderWindow(func(r *http.Request) bool { return folderWindow(r) != nil })
 	return e
 }
 
@@ -66,10 +67,6 @@ func (e *Edge) SignIn() handler.SignIn {
 	}
 	return handler.SignIn{Offered: true, URL: keeper.Service(), ByRedirect: e.account.strayRedirect == nil}
 }
-
-// FolderWindow reports whether PickFolder can open a window for the person who
-// sends r.
-func (e *Edge) FolderWindow(r *http.Request) bool { return folderWindow(r) != nil }
 
 // StartedIn is the repository in which the person started the server, or empty.
 func (e *Edge) StartedIn() string { return e.startedIn }
