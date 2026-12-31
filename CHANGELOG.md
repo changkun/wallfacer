@@ -522,7 +522,11 @@ before you merge it.
   [Devices](https://github.com/changkun/wallfacer/blob/main/docs/guide/other-devices.md).
 
 - **Inbox, Projects, Board and Schedule are in a bar at the bottom.** **More** has the other pages,
-  what runs, your branches, your workspaces and the search.
+  what runs, your branches, your workspaces and the search. While a project is open, the bar has
+  its parts: **Chat**, **Work**, **Plan** and **Notes**.
+
+- **The page fills the window, and what you press floats over it** on translucent glass: round
+  buttons at the top, the field and the bar at the bottom. Settings are in rounded groups.
 
 - **You write at the foot of the window**, above the keyboard: a task, a message, a note.
   Describe a feature there on Plan, and an agent makes a spec of it; ask about a file or have a
@@ -545,8 +549,8 @@ before you merge it.
 - **What merges is green, and what is merged is purple**, as on GitHub. A task whose changes were
   merged now says **Merged** where it said **Done**.
 
-- **The bars at the top and the bottom have the color of the page.** They were frosted, and what
-  scrolled beneath them showed through as a blur.
+- **On a computer, the bars at the top and the bottom have the color of the page.** They were
+  frosted, and what scrolled beneath them showed through as a blur.
 
 - **The console and the guide are in Chinese as well as in English.** Choose the language in
   **Settings › General**. The command line and the technical reference are in English only. The
