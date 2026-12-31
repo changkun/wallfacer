@@ -31,12 +31,9 @@ type scheduled struct{ *Board }
 // add makes a task that starts at a time from now, and has the automation look at it.
 func (h *scheduled) add(t *testing.T, in time.Duration) uuid.UUID {
 	t.Helper()
-	task, err := h.store.CreateTaskWithOptions(t.Context(), store.TaskCreateOptions{Prompt: "p"})
+	// With its time from the beginning: the automation can be at work already.
+	task, err := h.store.CreateTaskWithOptions(t.Context(), store.TaskCreateOptions{Prompt: "p", ScheduledAt: new(time.Now().Add(in))})
 	if err != nil {
-		t.Fatal(err)
-	}
-	due := time.Now().Add(in)
-	if err := h.store.EditTask(t.Context(), task.ID, store.TaskEdit{Schedule: &store.Schedule{At: &due}}); err != nil {
 		t.Fatal(err)
 	}
 	h.tryAutoPromote(t.Context())
