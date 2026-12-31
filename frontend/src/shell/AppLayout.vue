@@ -5,6 +5,7 @@ import { computed, onMounted, ref, watch } from 'vue';
 import { useRouter } from 'vue-router';
 import AppIcon from '../ui/AppIcon.vue';
 import OfflineBar from '../ui/OfflineBar.vue';
+import PaneEdge from '../ui/PaneEdge.vue';
 import ConfirmDialog from '../ui/ConfirmDialog.vue';
 import EnlargedDiagram from '../ui/diagram/EnlargedDiagram.vue';
 import Toaster from '../ui/Toaster.vue';
@@ -36,6 +37,7 @@ import Topbar from './Topbar.vue';
 import WhoseWorkspace from './WhoseWorkspace.vue';
 import { useNewChat } from './newChat';
 import { useNewTask } from './newTask';
+import { useRailWidth } from './railWidth';
 import { useAccount } from './useAccount';
 import { usePageLoading } from './usePageLoading';
 import { usePageTitle } from './usePageTitle';
@@ -56,6 +58,7 @@ const dock = useDockStore();
 const phone = useMedia(PHONE);
 const folded = ref(getStored(FOLDED_KEY) === '1');
 watch(folded, (on) => setStored(FOLDED_KEY, on ? '1' : '0'));
+const rail = useRailWidth();
 
 useLiveTasks();
 useNotices();
@@ -107,8 +110,9 @@ useShortcuts({
 </script>
 
 <template>
-  <div class="app-shell">
-    <AppRail v-if="!phone" :collapsed="folded" :no-workspace="none" @toggle="folded = !folded" />
+  <div class="app-shell" :style="rail.style.value">
+    <AppRail v-if="!phone" :class="{ 'app-rail--pulled': rail.edge.pulled.value }" :collapsed="folded" :no-workspace="none" @toggle="folded = !folded" />
+    <PaneEdge v-if="!phone && !folded" :edge="rail.edge" label="Sidebar width" />
     <div class="app-main" :aria-busy="ui.switchingWorkspace || !ready || undefined">
       <Topbar v-if="phone || !first" :unnamed="first" :leads-back="phone || folded" />
       <OfflineBar />

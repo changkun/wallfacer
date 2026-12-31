@@ -10,6 +10,7 @@ export const shell = {
   'Search and run commands': '搜索和运行命令',
   'Expand navigation': '展开导航',
   'Collapse navigation': '收起导航',
+  'Sidebar width': '侧边栏宽度',
   'New chat ({0})': '新对话 ({0})',
   'Search and run commands ({0})': '搜索和运行命令 ({0})',
   'Main pages': '主要页面',

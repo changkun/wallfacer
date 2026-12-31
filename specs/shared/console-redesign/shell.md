@@ -37,7 +37,8 @@ flowchart LR
 ## Rail
 
 Its width is `--rail-w`, folded `--rail-w-fold`; whether it is folded is
-remembered. It lies on the ground of the window, and the page beside it is a sheet with round corners and a
+remembered. Its edge is pulled between 200 and 360 px (`shell/railWidth.ts`), which is remembered as well and
+comes back when it is unfolded. [Edges](panels-and-overlays.md#edges) says what every edge does. It lies on the ground of the window, and the page beside it is a sheet with round corners and a
 hairline, except on a phone. Everything in it is a row of one height without
 a frame, with one line for the marks and one for the words: the workspace, a new chat, the search, the pages,
 the projects, the chats and the menu at the foot. The branch is lower and paler, because it belongs to the

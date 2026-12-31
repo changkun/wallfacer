@@ -19,6 +19,10 @@
   overflow-x: clip;
   transition: width var(--dur-in) var(--ease-fluid);
 }
+/* It is where the pointer is. */
+.app-rail--pulled {
+  transition: none;
+}
 .app-rail--fold {
   width: var(--rail-w-fold);
 }

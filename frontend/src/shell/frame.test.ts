@@ -16,7 +16,7 @@ import { enlarged } from '../ui/diagram/enlarged';
 import { useToastStore } from '../ui/toast';
 import { aDrawing } from '../../tests/diagrams';
 import { anItem, inboxOf } from '../../tests/inbox';
-import { aWorkspace, FakeSocket, FakeStream, later, openWorkspace, Refusal, serve, settle, show, stores, wordsOf, type Answers } from '../../tests/page';
+import { aWorkspace, FakeSocket, FakeStream, key, later, openWorkspace, press, pull, Refusal, serve, settle, show, stores, windowIs, wordsOf, type Answers } from '../../tests/page';
 import AppLayout from './AppLayout.vue';
 import { useAccount } from './useAccount';
 import { useLiveTasks } from './useLiveTasks';
@@ -45,6 +45,49 @@ describe('a sign-in that failed', () => {
     await settle();
     expect(useToastStore().toasts.map((one) => [one.kind, one.message])).toEqual([['error', said]]);
     expect(got.currentRoute.value.fullPath).toBe('/board?task=a');
+  });
+});
+
+describe('the width of the sidebar', () => {
+  const edge = () => document.querySelector('[aria-label="Sidebar width"]');
+  const width = () => document.querySelector<HTMLElement>('.app-shell')!.style.getPropertyValue('--rail-w');
+  const kept = () => localStorage.getItem('wallfacer-sidebar-width');
+
+  it('is what the person pulls it to within its limits, and the usual one after a double click', async () => {
+    await show(AppLayout, { pinia });
+    expect([width(), kept()]).toEqual(['220px', null]);
+    await pull(edge()!, 40);
+    expect([width(), kept()]).toEqual(['260px', '260']);
+    await pull(edge()!, 900);
+    expect(width()).toBe('360px');
+    await pull(edge()!, -900);
+    expect(width()).toBe('200px');
+    await key(edge()!, 'ArrowRight');
+    expect([width(), kept()]).toEqual(['220px', '220']);
+    edge()!.dispatchEvent(new MouseEvent('dblclick', { bubbles: true }));
+    await settle();
+    expect([width(), kept()]).toEqual(['220px', null]);
+  });
+
+  it('follows the pointer at once, and is there again after the sidebar was folded', async () => {
+    localStorage.setItem('wallfacer-sidebar-width', '300');
+    await show(AppLayout, { pinia });
+    const rail = document.querySelector('.app-rail')!;
+    await pull(edge()!, -20, { hold: true });
+    expect([width(), rail.classList.contains('app-rail--pulled')]).toEqual(['280px', true]);
+    edge()!.dispatchEvent(new PointerEvent('pointerup', { bubbles: true }));
+    await settle();
+    expect(rail.classList.contains('app-rail--pulled')).toBe(false);
+    await press('Collapse navigation');
+    expect([edge(), rail.classList.contains('app-rail--fold')]).toEqual([null, true]);
+    await press('Expand navigation');
+    expect([edge() !== null, width()]).toEqual([true, '280px']);
+  });
+
+  it('is not chosen on a phone, which has no sidebar', async () => {
+    windowIs(390);
+    await show(AppLayout, { pinia });
+    expect(edge()).toBeNull();
   });
 });
 
