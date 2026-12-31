@@ -45,7 +45,7 @@ A workspace marked **No folder** has tasks of an earlier version of Wallfacer, w
 
 ### In the file
 
-Three settings that nearly nobody changes are only in `~/.wallfacer/workspaces.json`, in the entry of the workspace. Change the file while Wallfacer is stopped.
+Three settings that nearly nobody changes are only in `~/.latere/workspaces.json`, in the entry of the workspace. Change the file while Wallfacer is stopped.
 
 | Name | What it does |
 |---|---|
@@ -240,7 +240,7 @@ The list that opens with a press on the branch also names the tasks that are mer
 
 ## The working copy of a task
 
-When a task starts, Wallfacer makes a copy of each repository in a folder of its own under `~/.wallfacer/worktrees/`, on a branch `task/…`. The agent works there. The copy takes little space, because it uses the history of your repository. Your branches and your stash are left as they are. Files that git ignores, such as installed packages, are not in the copy; an agent installs what it needs.
+When a task starts, Wallfacer makes a copy of each repository in a folder of its own under `~/.latere/worktrees/`, on a branch `task/…`. The agent works there. The copy takes little space, because it uses the history of your repository. Your branches and your stash are left as they are. Files that git ignores, such as installed packages, are not in the copy; an agent installs what it needs.
 
 **Merge** brings the work [onto its branch](board.md#merging), and the copy is removed then. Until then it stays, whatever happens. Cancelling a task removes its copy with the changes. Your own uncommitted changes in the folder are left as they are.
 

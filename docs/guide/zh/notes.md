@@ -97,7 +97,7 @@ Agent 使用[工作模型](configuration.md#models)，会得到你输入的内�
 
 ## 文件
 
-笔记是这台电脑上的 Markdown 文件，保存在 `~/.wallfacer/data/` 下工作区数据的 `notes` 文件夹中，不在你的项目里。可以用任何程序阅读和更改它们。`index.md` 列出全部笔记，由 Wallfacer 生成，每个[项目](projects.md)的列表 `index-….md` 也是这样。录音在保留期间是 `.wav` 文件，放在笔记的 `sound` 文件夹中。
+笔记是这台电脑上的 Markdown 文件，保存在 `~/.latere/data/` 下工作区数据的 `notes` 文件夹中，不在你的项目里。可以用任何程序阅读和更改它们。`index.md` 列出全部笔记，由 Wallfacer 生成，每个[项目](projects.md)的列表 `index-….md` 也是这样。录音在保留期间是 `.wav` 文件，放在笔记的 `sound` 文件夹中。
 
 如果你编辑笔记时，它在别处有了更改，页面会显示两个版本，并询问保留哪一个。
 

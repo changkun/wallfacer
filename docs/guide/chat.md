@@ -26,7 +26,7 @@ Without an account that is ready there is a button instead that leads to the set
 
 The list on the page of a project is ordered by the last message. A turning ring marks the chat in which the agent is answering, a blue dot one with an answer you have not seen, and a gold one a chat that made a task which waits for you. The tooltip of a chat says what came of it, such as "2 tasks, 1 waiting". Archived chats are at the foot of the list, where they can be restored or deleted. Drag the edge of the list to change its width. On a narrow screen the list is behind the clock at the top right. The arrow at the top left leads back to the beginning.
 
-Chats belong to their workspace. They are stored under `~/.wallfacer/agent-sessions/`, and are there again after a restart.
+Chats belong to their workspace. They are stored under `~/.latere/agent-sessions/`, and are there again after a restart.
 
 ## Writing a message
 

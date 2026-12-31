@@ -102,7 +102,7 @@ What belongs to a workspace has an address that begins with `/api/o/{org}/w/{wor
 
 ```bash
 server=http://localhost:8080
-key="Authorization: Bearer $(cat ~/.wallfacer/server-api-key)"
+key="Authorization: Bearer $(cat ~/.latere/server-api-key)"
 workspace=$(curl -s -H "$key" $server/api/workspaces | jq -r '.workspaces[0].id')
 curl -s -H "$key" "$server/api/o/local/w/$workspace/tasks/summaries"
 ```

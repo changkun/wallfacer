@@ -1,6 +1,6 @@
 # 配置
 
-Wallfacer 可以通过设置页面、`~/.wallfacer/.env` 中的环境变量和命令行参数配置，agent 的指令还可以用文件替换。首次运行时会生成 `.env` 文件，里面是带注释的模板。可以直接编辑这个文件，也可以在设置页面更改。服务器每次运行任务前都会重新读取它，所以大多数更改从下一个任务起生效，不需要重启。
+Wallfacer 可以通过设置页面、`~/.latere/.env` 中的环境变量和命令行参数配置，agent 的指令还可以用文件替换。首次运行时会生成 `.env` 文件，里面是带注释的模板。可以直接编辑这个文件，也可以在设置页面更改。服务器每次运行任务前都会重新读取它，所以大多数更改从下一个任务起生效，不需要重启。
 
 ## 设置页面
 
@@ -205,7 +205,7 @@ Wallfacer 能看到你能看到的 issue，由它关闭的 issue 会记在你的
 **测试**旁边的**录音**最多录制 10 秒，然后显示转写结果。
 
 - **语言**：自动识别。如果所有人都说同一种语言，可以指定它，这样短句会识别得更准确。选择了转写方式之后，才会有这一项。
-- 录音在转写后会删除。没有转写的录音总是保留。要让新的录音保留更久，请先停止 Wallfacer，再把 `~/.wallfacer/recording.json` 中的 `keep` 设为 `week`（7 天）、`month`（30 天）或 `note`（直到你删除）。
+- 录音在转写后会删除。没有转写的录音总是保留。要让新的录音保留更久，请先停止 Wallfacer，再把 `~/.latere/recording.json` 中的 `keep` 设为 `week`（7 天）、`month`（30 天）或 `note`（直到你删除）。
 
 ### 这台电脑
 
@@ -232,7 +232,7 @@ Wallfacer 启动时会向 GitHub 查询最新的版本，之后每天查询一�
 | 规划（没有设计文档） | `spec_system_empty.tmpl` | 工作区还没有设计文档时，加到规划中 |
 | 规划 | `spec_system_nonempty.tmpl` | 工作区有设计文档后，加到规划中 |
 
-更改一条指令后，你的内容会保存为 `~/.wallfacer/prompts/` 中的同名文件。也可以手动编写这个文件。页面会标出哪些指令更改过，并拒绝不是有效模板的内容。这个页面使用接口 `/api/system-prompts`。点击**重置**会删除这个文件。
+更改一条指令后，你的内容会保存为 `~/.latere/prompts/` 中的同名文件。也可以手动编写这个文件。页面会标出哪些指令更改过，并拒绝不是有效模板的内容。这个页面使用接口 `/api/system-prompts`。点击**重置**会删除这个文件。
 
 ## 命令行参考
 
@@ -247,7 +247,7 @@ wallfacer run [flags]
 | 参数 | 环境变量 | 默认值 | 说明 |
 |---|---|---|---|
 | `-addr` | `ADDR` | `:8080` | 监听地址 |
-| `-home` | `WALLFACER_HOME` | `~/.wallfacer` | 存放 Wallfacer 全部数据的文件夹 |
+| `-home` | `WALLFACER_HOME` | `~/.latere` | 存放 Wallfacer 全部数据的文件夹 |
 | `-data` | `DATA_DIR` | 上述文件夹中的 `data` | 只存放任务和笔记的文件夹 |
 | `-env-file` | `ENV_FILE` | 上述文件夹中的 `.env` | 存放凭据和运行设置的环境变量文件 |
 | `-no-browser` | | `false` | 不自动打开浏览器 |
@@ -289,7 +289,7 @@ wallfacer status [flags]
 | 参数 | 默认值 | 说明 |
 |---|---|---|
 | `-addr` | `http://localhost:8080` | 服务器地址 |
-| `-home` | `~/.wallfacer` | 要查询的 Wallfacer 的文件夹，与 `wallfacer run` 相同 |
+| `-home` | `~/.latere` | 要查询的 Wallfacer 的文件夹，与 `wallfacer run` 相同 |
 | `-workspace` | 最近打开的工作区 | 工作区的名称或 ID |
 | `-watch` | `false` | 每 2 秒刷新一次，直到按 Ctrl-C |
 | `-json` | `false` | 以 JSON 输出工作区的任务，供脚本使用 |
@@ -309,7 +309,7 @@ wallfacer backup [flags] [file]
 | 参数 | 默认值 | 说明 |
 |---|---|---|
 | `-with-secrets` | `false` | 加入密钥、访问令牌和登录信息，包括钥匙串中的 |
-| `-home`、`-data`、`-env-file` | `~/.wallfacer` | 数据的位置，与 `wallfacer run` 相同 |
+| `-home`、`-data`、`-env-file` | `~/.latere` | 数据的位置，与 `wallfacer run` 相同 |
 
 退出码：`0` 表示已保存，`1` 表示未保存，`2` 表示参数错误。
 
@@ -386,7 +386,7 @@ wallfacer web restore <file>
 |---|---|---|---|
 | `-addr` | `WALLFACERD_ADDR` | `:8080` | 监听地址 |
 
-它只从环境变量读取设置，不读取 `~/.wallfacer/.env`：
+它只从环境变量读取设置，不读取 `~/.latere/.env`：
 
 | 变量 | 默认值 | 说明 |
 |---|---|---|
@@ -503,7 +503,7 @@ GitHub 只提供在个人资料中公开的邮箱地址。没有公开时，邮�
 
 | 变量 | 读取位置 |
 |---|---|
-| 凭据、模型和运行参数，以及 `WALLFACER_SERVER_API_KEY` | 只从 `~/.wallfacer/.env` |
+| 凭据、模型和运行参数，以及 `WALLFACER_SERVER_API_KEY` | 只从 `~/.latere/.env` |
 | `AUTH_…` 和 `WALLFACER_COORDINATION…` | 先从启动 Wallfacer 的环境，再从文件 |
 | 其他运维变量，以及[命令行参数](#flags-as-environment-variables)的变量 | 只从环境 |
 
@@ -558,15 +558,15 @@ Agent 会得到文件和环境中的变量，但不包括 `WALLFACER_SERVER_API_
 
 | 变量 | 默认值 | 说明 |
 |---|---|---|
-| `WALLFACER_SERVER_API_KEY` | 自动生成，保存在 `~/.wallfacer/server-api-key` | API 请求必须带有 `Authorization: Bearer <key>`。只有同一台电脑上的客户端可以用登录的身份代替密钥；其他电脑上的客户端无论是否登录，都要提供密钥。SSE 接口接受 `?token=`。没有设置密钥时，首次启动会生成一个，并把文件路径写入日志；`wallfacer status` 和端到端测试的脚本从这个文件读取密钥。浏览器只有通过本机的回环连接，才能从页面得到密钥，所以其他电脑上的客户端需要打开一次 `http://<host>:<port>/?token=<key>` |
+| `WALLFACER_SERVER_API_KEY` | 自动生成，保存在 `~/.latere/server-api-key` | API 请求必须带有 `Authorization: Bearer <key>`。只有同一台电脑上的客户端可以用登录的身份代替密钥；其他电脑上的客户端无论是否登录，都要提供密钥。SSE 接口接受 `?token=`。没有设置密钥时，首次启动会生成一个，并把文件路径写入日志；`wallfacer status` 和端到端测试的脚本从这个文件读取密钥。浏览器只有通过本机的回环连接，才能从页面得到密钥，所以其他电脑上的客户端需要打开一次 `http://<host>:<port>/?token=<key>` |
 | `WALLFACER_DRIFT_TESTER` | 关闭 | 实验性的设计文档偏差检查：任务完成后，由一个 agent 判断关联的设计文档是已完成还是已过时，而不是直接标为完成 |
 | `WALLFACER_TOMBSTONE_RETENTION_DAYS` | `7` | 已删除的任务在回收站中可以恢复的天数 |
 | `WALLFACER_MAX_TURN_OUTPUT_BYTES` | `8388608` | 每一轮输出的上限；超出的部分会截断（0 表示不限） |
 | `WALLFACER_CONTAINER_CB_THRESHOLD` | `5` | 连续多少次未能启动 agent 后触发熔断，暂停启动 |
 | `WALLFACER_CONTAINER_CB_OPEN_SECONDS` | `30` | 触发熔断后，过多少秒再次尝试 |
 | `WALLFACER_WORKTREE_GC_INTERVAL` | `24h` | 多久清理一次：移除没有任务需要的工作副本，并删除 7 天未使用的文件（例如 `6h`） |
-| `WALLFACER_FLOWS_DIR` | `~/.wallfacer/flows` | 存放你的工作流定义的文件夹；启动时加载，与内置的合并，文件夹有变化时重新加载 |
-| `WALLFACER_AGENTS_DIR` | `~/.wallfacer/agents` | 存放你的 agent 定义的文件夹；加载和重新加载的方式相同 |
+| `WALLFACER_FLOWS_DIR` | `~/.latere/flows` | 存放你的工作流定义的文件夹；启动时加载，与内置的合并，文件夹有变化时重新加载 |
+| `WALLFACER_AGENTS_DIR` | `~/.latere/agents` | 存放你的 agent 定义的文件夹；加载和重新加载的方式相同 |
 | `WALLFACER_PROMPT_HISTORY_LIMIT` | | 任务保留多少个以前版本的内容 |
 | `WALLFACER_RETRY_HISTORY_LIMIT` | | 每个任务最多保留多少条重试记录 |
 | `WALLFACER_COORDINATION_URL` | | 在拥有 latere.ai 账号的人之间共享[设计文档的评论](plan.md#with-an-account-at-latereai)的服务器地址，`wss://<host>/api/coordination/ws`。电脑加入[组织](#organizations)后，它不起作用 |
@@ -574,7 +574,7 @@ Agent 会得到文件和环境中的变量，但不包括 `WALLFACER_SERVER_API_
 
 ### 登录（OIDC）
 
-只有设置了下面的某个变量或 `WALLFACER_COORDINATION_URL`，`wallfacer run` 才提供登录。使用 latere.ai 的账号，只需设置 `AUTH_URL=https://auth.latere.ai`：没有设置的变量会按它的公开客户端填写，这个客户端没有密钥。这些变量是 `AUTH_URL`、`AUTH_CLIENT_ID`、`AUTH_CLIENT_SECRET`、`AUTH_REDIRECT_URL`、`AUTH_COOKIE_KEY`（使用公开客户端时自动生成，保存在 `~/.wallfacer/cookie-key`）、`AUTH_AUDIENCE`（API 的访问令牌必须签发给谁，默认为客户端 ID）、`AUTH_ISSUER` 和 `AUTH_JWKS_URL`。
+只有设置了下面的某个变量或 `WALLFACER_COORDINATION_URL`，`wallfacer run` 才提供登录。使用 latere.ai 的账号，只需设置 `AUTH_URL=https://auth.latere.ai`：没有设置的变量会按它的公开客户端填写，这个客户端没有密钥。这些变量是 `AUTH_URL`、`AUTH_CLIENT_ID`、`AUTH_CLIENT_SECRET`、`AUTH_REDIRECT_URL`、`AUTH_COOKIE_KEY`（使用公开客户端时自动生成，保存在 `~/.latere/cookie-key`）、`AUTH_AUDIENCE`（API 的访问令牌必须签发给谁，默认为客户端 ID）、`AUTH_ISSUER` 和 `AUTH_JWKS_URL`。
 
 `AUTH_REDIRECT_URL` 默认为 `http://localhost:<port>/callback`，其中的端口是要求监听的端口。如果这个端口已被占用，例如同一台电脑上运行着另一个 Wallfacer，`wallfacer run` 会使用一个空闲端口，默认的回调地址就不再指向它。这时无法通过浏览器跳转登录：服务器会在启动时记录一条警告，`/login` 会返回错误 `redirect_sign_in_unavailable`。控制台会改用验证码登录和切换组织，这在任何端口上都有效，与 `wallfacer auth login` 相同。如果明确设置了 `AUTH_REDIRECT_URL`，则无论服务器使用哪个端口，都按设置的值使用。
 
@@ -584,42 +584,45 @@ Agent 会得到文件和环境中的变量，但不包括 `WALLFACER_SERVER_API_
 
 ## 文件和位置
 
-使用 `-home` 或 `WALLFACER_HOME` 时，由那个文件夹代替 `~/.wallfacer`。
+使用 `-home` 或 `WALLFACER_HOME` 时，由那个文件夹代替 `~/.latere`。
+
+在 0.8.0 及更早的版本中，这个文件夹是 `~/.wallfacer`。如果你已经有这个文件夹，首次执行 `wallfacer run` 会把它改名为 `~/.latere`，并在原处留下一个链接，所以你的脚本、未完成的任务和旧版本仍能找到它。如果无法这样做，例如 Windows 只在开发者模式下允许创建链接，Wallfacer 会继续使用 `~/.wallfacer`，并在启动时说明原因。
 
 | 路径 | 内容 |
 |---|---|
-| `~/.wallfacer/.env` | 凭据和运行设置 |
-| `~/.wallfacer/data/` | 任务看板的状态和事件，以及[笔记](notes.md) |
-| `~/.wallfacer/workspaces.json` | 工作区的定义 |
-| `~/.wallfacer/hook-trust.json` | 你允许了哪些[仓库中的钩子](workspaces.md#hooks-in-the-repository)。它不在任何备份中 |
-| `~/.wallfacer/worktrees/` | 任务的[工作副本](workspaces.md#the-working-copy-of-a-task) |
-| `~/.wallfacer/prompts/` | 你更改过的[指令](#instructions) |
-| `~/.wallfacer/agent-sessions/` | 对话和规划的会话历史 |
-| `~/.wallfacer/github.secret` | GitHub 的连接（不在钥匙串中时） |
-| `~/.wallfacer/devices.json` | 可以使用控制台的[其他设备](other-devices.md)，不含它们的密钥 |
-| `~/.wallfacer/linear.secret` | Linear 的密钥（不在钥匙串中时） |
-| `~/.wallfacer/slack.secret` | Slack 中接收通知的网址（不在钥匙串中时） |
-| `~/.wallfacer/server.json` | 这台电脑加入的组织、它们的服务器，以及你的身份 |
-| `~/.wallfacer/server-….secret` | 每个组织的访问令牌（不在钥匙串中时） |
-| `~/.wallfacer/calendars/` | 你的日程、为它们安排的工作，以及从已连接的日历中读取的内容 |
-| `~/.wallfacer/calendar-….secret` | 日历的地址和 Google 的连接（不在钥匙串中时） |
-| `~/.wallfacer/notices.json` | 最近 2 周的通知，显示在[收件箱](inbox.md)中 |
-| `~/.wallfacer/recording.json` | 录音怎样转写，以及保留多久 |
-| `~/.wallfacer/speech-service.secret` | 转写服务和它的密钥（不在钥匙串中时） |
-| `~/.wallfacer/backup.json` | [备份](backup.md)的文件夹，以及最近几次备份的结果 |
-| `~/.wallfacer/before-restore-…/` | 恢复备份时被替换的内容。可以删除 |
-| `~/.wallfacer/before-migration-…/` | [更新](#after-an-update)时转换过的内容，保持原样。可以删除 |
-| `~/.wallfacer/format.json`、`~/.wallfacer/data/format.json` | 文件以哪种格式保存 |
-| `~/.wallfacer/server.lock` | 防止在 Wallfacer 运行时恢复备份 |
-| `~/.wallfacer/data/running/` | 哪个 Wallfacer 正在使用这些任务，以及它运行时的地址 |
-| `~/.wallfacer/cookie-key` | 会话 cookie 的加密密钥 |
-| `~/.wallfacer/processes/` | 当前正在运行的 agent，用来保证 Wallfacer 被强制结束后，它们不会继续运行 |
-| `~/.wallfacer/tmp/` | 临时文件 |
+| `~/.latere/.env` | 凭据和运行设置 |
+| `~/.latere/data/` | 任务看板的状态和事件，以及[笔记](notes.md) |
+| `~/.latere/workspaces.json` | 工作区的定义 |
+| `~/.latere/hook-trust.json` | 你允许了哪些[仓库中的钩子](workspaces.md#hooks-in-the-repository)。它不在任何备份中 |
+| `~/.latere/worktrees/` | 任务的[工作副本](workspaces.md#the-working-copy-of-a-task) |
+| `~/.latere/prompts/` | 你更改过的[指令](#instructions) |
+| `~/.latere/agent-sessions/` | 对话和规划的会话历史 |
+| `~/.latere/github.secret` | GitHub 的连接（不在钥匙串中时） |
+| `~/.latere/devices.json` | 可以使用控制台的[其他设备](other-devices.md)，不含它们的密钥 |
+| `~/.latere/linear.secret` | Linear 的密钥（不在钥匙串中时） |
+| `~/.latere/slack.secret` | Slack 中接收通知的网址（不在钥匙串中时） |
+| `~/.latere/server.json` | 这台电脑加入的组织、它们的服务器，以及你的身份 |
+| `~/.latere/server-….secret` | 每个组织的访问令牌（不在钥匙串中时） |
+| `~/.latere/calendars/` | 你的日程、为它们安排的工作，以及从已连接的日历中读取的内容 |
+| `~/.latere/calendar-….secret` | 日历的地址和 Google 的连接（不在钥匙串中时） |
+| `~/.latere/notices.json` | 最近 2 周的通知，显示在[收件箱](inbox.md)中 |
+| `~/.latere/recording.json` | 录音怎样转写，以及保留多久 |
+| `~/.latere/speech-service.secret` | 转写服务和它的密钥（不在钥匙串中时） |
+| `~/.latere/backup.json` | [备份](backup.md)的文件夹，以及最近几次备份的结果 |
+| `~/.latere/before-restore-…/` | 恢复备份时被替换的内容。可以删除 |
+| `~/.latere/before-migration-…/` | [更新](#after-an-update)时转换过的内容，保持原样。可以删除 |
+| `~/.latere/format.json`、`~/.latere/data/format.json` | 文件以哪种格式保存 |
+| `~/.latere/moved.json` | 这个文件夹移动之前的位置（移动过时才有） |
+| `~/.latere/server.lock` | 防止在 Wallfacer 运行时恢复备份 |
+| `~/.latere/data/running/` | 哪个 Wallfacer 正在使用这些任务，以及它运行时的地址 |
+| `~/.latere/cookie-key` | 会话 cookie 的加密密钥 |
+| `~/.latere/processes/` | 当前正在运行的 agent，用来保证 Wallfacer 被强制结束后，它们不会继续运行 |
+| `~/.latere/tmp/` | 临时文件 |
 | `<UserConfigDir>/latere/token.json` | latere.ai 的登录令牌，与 `latere` 命令行工具共用 |
 
 ### 更新之后
 
-如果新版本以另一种格式保存内容，首次启动时会转换一次任务、对话和设置。用 `-data` 或 `DATA_DIR` 设置的、在 `~/.wallfacer` 以外存放任务的文件夹，会在首次用它启动时转换。
+如果新版本以另一种格式保存内容，首次启动时会转换一次任务、对话和设置。用 `-data` 或 `DATA_DIR` 设置的、在 `~/.latere` 以外存放任务的文件夹，会在首次用它启动时转换。
 
 每个更改过的文件都会按原样保留在同一文件夹的 `before-migration-` 加时间的文件夹中。确认一切正常后，可以删除它。
 
@@ -631,7 +634,7 @@ Agent 会得到文件和环境中的变量，但不包括 `WALLFACER_SERVER_API_
 
 1. 停止 Wallfacer。
 2. 把 `before-migration-…` 中的内容复制回原处。其中的设置只包含更改过的行，请把它们加到 `.env` 中。
-3. 删除 `~/.wallfacer` 和 `~/.wallfacer/data` 中的 `format.json`，这样下次更新会重新转换文件。
+3. 删除 `~/.latere` 和 `~/.latere/data` 中的 `format.json`，这样下次更新会重新转换文件。
 4. 安装并启动旧版本。
 
 更新后继续进行过的任务和对话，会回到更新之前的状态。

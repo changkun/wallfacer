@@ -66,7 +66,7 @@ If a task fails, its card says why; **Resume** and **Retry** try it again.
 
 Everything above works without an account, and Wallfacer asks for none. To share [comments on specs](comments.md#in-a-team) with others, or a board with your team, connect the computer to a server that one of you runs: enter its address in **Settings › Organizations**. [Connecting to a server](plan.md#connecting-to-a-server) has the steps.
 
-If you have an account at latere.ai, you can use it as well. Add this line to `~/.wallfacer/.env` and start Wallfacer again:
+If you have an account at latere.ai, you can use it as well. Add this line to `~/.latere/.env` and start Wallfacer again:
 
 ```
 AUTH_URL=https://auth.latere.ai
@@ -76,7 +76,7 @@ Then sign in from the menu at the bottom of the sidebar. The console shows a cod
 
 ## Where things are kept
 
-Everything Wallfacer stores is in `~/.wallfacer/`: the settings and keys in `.env`, tasks and their history in `data/`, the copies of the project in `worktrees/`. [Configuration](configuration.md#files-and-locations) lists the rest. The sign-in to latere.ai is kept outside of it, in the configuration folder of your system.
+Everything Wallfacer stores is in `~/.latere/`: the settings and keys in `.env`, tasks and their history in `data/`, the copies of the project in `worktrees/`. [Configuration](configuration.md#files-and-locations) lists the rest. The sign-in to latere.ai is kept outside of it, in the configuration folder of your system.
 
 ## Where to go on
 

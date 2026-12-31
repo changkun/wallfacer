@@ -243,7 +243,7 @@ wallfacer web -addr :8080
 
 有 latere.ai 账号的人，不在服务器上登录也可以连接。这适用于每一个 `wallfacer web`，包括没有设置 `WALLFACER_SIGNIN` 的：
 
-1. 把服务器的地址加入 `~/.wallfacer/.env`，然后重新启动 Wallfacer：
+1. 把服务器的地址加入 `~/.latere/.env`，然后重新启动 Wallfacer：
 
    ```bash
    WALLFACER_COORDINATION_URL=wss://wallfacer.example.com/api/coordination/ws
@@ -285,7 +285,7 @@ git commit -m "恢复 login.md" -- specs/.archive/local/login.md
 
 要让精简自动进行，可以新建一个[定期任务](routines.md)，在正文中输入 `/`，选择**精简设计文档**。每次运行都是一个任务，所以合并之前可以看到会删除什么。
 
-对于[在应用中](#where-specs-are)的设计文档，请在 `~/.wallfacer/specs/` 下名称以你的文件夹名开头的目录中运行这些命令。定期任务无法精简它们，因为任务在仓库的副本中工作。
+对于[在应用中](#where-specs-are)的设计文档，请在 `~/.latere/specs/` 下名称以你的文件夹名开头的目录中运行这些命令。定期任务无法精简它们，因为任务在仓库的副本中工作。
 
 在没有使用 git 的文件夹中，删除的文件无法恢复。对于那里的设计文档，`/condense` 只写下想法，不删除任何文件，也不要为它新建定期任务。
 

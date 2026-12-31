@@ -243,7 +243,7 @@ The page of the organization has four tabs. **Board** has the [boards of the tea
 
 People with an account at latere.ai can connect to a server without signing in on it. This works on each `wallfacer web`, also on one without `WALLFACER_SIGNIN`:
 
-1. Add the address of the server to `~/.wallfacer/.env` and start Wallfacer again:
+1. Add the address of the server to `~/.latere/.env` and start Wallfacer again:
 
    ```bash
    WALLFACER_COORDINATION_URL=wss://wallfacer.example.com/api/coordination/ws
@@ -285,7 +285,7 @@ git commit -m "Restore login.md" -- specs/.archive/local/login.md
 
 To have it done by itself, make a [routine](routines.md), type `/` in its text and choose **Condense specs**. Each run is a task, so you see what is deleted before it is merged.
 
-For specs [in the app](#where-specs-are), run these commands in the directory below `~/.wallfacer/specs/` that begins with the name of your folder. No routine can condense them, because a task works in a copy of the repository.
+For specs [in the app](#where-specs-are), run these commands in the directory below `~/.latere/specs/` that begins with the name of your folder. No routine can condense them, because a task works in a copy of the repository.
 
 In a folder without git, a deleted file is gone. For specs there, `/condense` writes down the ideas and deletes nothing, and a routine for it should not be made.
 

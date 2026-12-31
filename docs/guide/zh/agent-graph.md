@@ -134,7 +134,7 @@ Wallfacer 还有一些小助手，用来写任务的标题、对 agent 所做工
 
 ## 文件
 
-你的 agent 是 `~/.wallfacer/agents/` 中的 YAML 文件，工作流在 `~/.wallfacer/flows/` 中。用 `WALLFACER_AGENTS_DIR` 和 `WALLFACER_FLOWS_DIR` 可以指定其他位置。你可以自己编辑这些文件，文件有更改时，Wallfacer 会重新读取。
+你的 agent 是 `~/.latere/agents/` 中的 YAML 文件，工作流在 `~/.latere/flows/` 中。用 `WALLFACER_AGENTS_DIR` 和 `WALLFACER_FLOWS_DIR` 可以指定其他位置。你可以自己编辑这些文件，文件有更改时，Wallfacer 会重新读取。
 
 上文新建的工作流是这样的：
 

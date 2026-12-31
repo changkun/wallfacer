@@ -134,7 +134,7 @@ When a workflow is deleted, the tasks and routines that name it run Implement.
 
 ## The files
 
-Your agents are YAML files in `~/.wallfacer/agents/`, and your workflows in `~/.wallfacer/flows/`. `WALLFACER_AGENTS_DIR` and `WALLFACER_FLOWS_DIR` set other places. You can edit the files yourself; Wallfacer reads them again when they change.
+Your agents are YAML files in `~/.latere/agents/`, and your workflows in `~/.latere/flows/`. `WALLFACER_AGENTS_DIR` and `WALLFACER_FLOWS_DIR` set other places. You can edit the files yourself; Wallfacer reads them again when they change.
 
 This is the workflow made above:
 

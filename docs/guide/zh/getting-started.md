@@ -66,7 +66,7 @@ wallfacer run
 
 以上功能都不需要登录，Wallfacer 也不会要求你登录。要和其他人共享[设计文档的评论](comments.md#in-a-team)，或者和团队共用看板，请把这台电脑连接到团队中某个人运行的服务器：在**设置 › 组织**中输入它的地址。具体步骤见[连接服务器](plan.md#connecting-to-a-server)。
 
-如果有 latere.ai 的账号，也可以用它登录。在 `~/.wallfacer/.env` 中加入下面这一行，然后重新启动 Wallfacer：
+如果有 latere.ai 的账号，也可以用它登录。在 `~/.latere/.env` 中加入下面这一行，然后重新启动 Wallfacer：
 
 ```
 AUTH_URL=https://auth.latere.ai
@@ -76,7 +76,7 @@ AUTH_URL=https://auth.latere.ai
 
 ## 数据保存在哪里
 
-Wallfacer 的数据都保存在 `~/.wallfacer/` 中：设置和密钥在 `.env`，任务和它们的历史在 `data/`，项目的副本在 `worktrees/`。其余位置见[配置](configuration.md#files-and-locations)。latere.ai 的登录信息不在这里，它保存在系统的配置文件夹中。
+Wallfacer 的数据都保存在 `~/.latere/` 中：设置和密钥在 `.env`，任务和它们的历史在 `data/`，项目的副本在 `worktrees/`。其余位置见[配置](configuration.md#files-and-locations)。latere.ai 的登录信息不在这里，它保存在系统的配置文件夹中。
 
 ## 接下来
 
