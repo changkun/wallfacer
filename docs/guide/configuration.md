@@ -76,7 +76,7 @@ Agents run with all the permissions of your user account. Run Wallfacer only on 
 With an account at latere.ai, its agent can work on your tasks and answer in chats without an API key. It runs at latere.ai and uses the files and commands of this computer, in folders that you share with it. The credit of your account pays for it.
 
 1. Install the [`latere` command](https://github.com/latere-ai/latere-cli#install), on macOS or Linux.
-2. Press **Sign in** in the row **Latere** and confirm the code. If you are [signed in](getting-started.md#signing-in) already, there is no button. The agent works for a personal account only, not for an organization.
+2. Press **Sign in** in the row **Latere** and confirm the code. If you are [signed in](getting-started.md#signing-in) already, there is no button. The agent works for a personal account only, and only in workspaces that belong to you and not to an organization.
 3. Connect this computer, and share the folder with the working copies of the tasks. The row shows the command for yours:
 
    ```bash

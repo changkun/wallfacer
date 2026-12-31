@@ -76,7 +76,7 @@ Agent 以当前用户账号的全部权限运行。请只在信任的电脑上�
 有 latere.ai 的账号时，不需要 API 密钥，就可以让它的 agent 完成任务、在对话中回答。它在 latere.ai 上运行，在共享给它的文件夹中使用这台电脑的文件和命令。费用从账号的余额中扣除。
 
 1. 在 macOS 或 Linux 上安装 [`latere` 命令](https://github.com/latere-ai/latere-cli#install)。
-2. 在 **Latere** 一行中点击**登录**，并确认验证码。如果已经[登录](getting-started.md#signing-in)，就没有这个按钮。这个 agent 只能用于个人账号，不能用于组织。
+2. 在 **Latere** 一行中点击**登录**，并确认验证码。如果已经[登录](getting-started.md#signing-in)，就没有这个按钮。这个 agent 只能用于个人账号，也只能用于属于个人、不属于组织的工作区。
 3. 连接这台电脑，并共享存放任务工作副本的文件夹。这一行会显示适合这台电脑的命令：
 
    ```bash
