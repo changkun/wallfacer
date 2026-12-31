@@ -89,6 +89,17 @@ func Take(data string) (*Server, error) {
 	}
 }
 
+// Alone takes a data folder for a moment in which no server may have it, such as that of a move.
+// It does not wait: it fails with [folderlock.ErrInUse] while one has it. A folder that no server
+// has had yet needs no lock, and there is none then.
+func Alone(data string) (*folderlock.Lock, error) {
+	lock, err := folderlock.Replace(filepath.Join(data, Name))
+	if errors.Is(err, fs.ErrNotExist) {
+		return nil, nil
+	}
+	return lock, err
+}
+
 // answers reports whether a server is at an address. The system needs a moment to put away
 // one that was killed, and until then its lock is held and its address is there.
 func answers(address string) bool {
