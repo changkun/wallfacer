@@ -9,6 +9,7 @@ import { TASK_STATUS } from '../lib/labels';
 import { useNow } from '../lib/useNow';
 import { underState, type Note } from '../task/notes';
 import PersonMark from '../ui/PersonMark.vue';
+import { pullName } from '../team/board';
 import PullLinks from '../team/PullLinks.vue';
 import { useSeenRemarksStore } from '../team/seen';
 import { useProfileStore } from './profile';
@@ -45,7 +46,7 @@ const dated = computed(() => `${SINCE[column.value]} ${dateTime(task.value.since
 </script>
 
 <template>
-  <CardFrame :to="{ query: { board: SHOWN, task: task.id } }" :name="titleOf(task)" :status="task.status" :row="row" in-column wraps :notes="notes" :dated="dated" :waited="waited" :data-task="task.id">
+  <CardFrame :to="{ query: { board: SHOWN, task: task.id } }" :name="titleOf(task)" :status="task.status" :row="row" in-column wraps :notes="notes" :dated="dated" :waited="waited" :words="[...task.pulls.map(pullName), of.person.name, namesWorkspace ? of.workspace.name : '']" :data-task="task.id">
     <span :class="{ 'shown-card__untitled': !task.title }">{{ titleOf(task) }}</span>
     <template #corner><span class="team-card__person" role="img" :aria-label="of.person.name" :title="of.person.name"><PersonMark :name="of.person.name" :picture="of.person.picture" :size="18" /></span></template>
     <template v-if="task.pulls.length" #notes><PullLinks :of="task.pulls" /></template>

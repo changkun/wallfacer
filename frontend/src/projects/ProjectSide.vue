@@ -148,4 +148,10 @@ watch(tab, async (now, before) => {
     padding-inline: var(--phone-side);
   }
 }
+/* It begins where the board does, whose list it is on a phone. */
+@media (max-width: 768px) {
+  .project-side--alone .project-side__content {
+    padding-top: 0;
+  }
+}
 </style>

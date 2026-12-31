@@ -67,13 +67,13 @@ function reorder({ moved }: { moved?: { element: BoardTask; newIndex: number } }
         <button type="button" class="icon-btn" aria-label="New task" title="New task" @click="emit('write')"><AppIcon name="add" /></button>
       </template>
       <draggable
-        v-if="c.id === 'backlog' && c.shown.length" :model-value="c.shown" item-key="id" class="team-columns__list" :class="{ 'team-columns__list--rows': onPhone }" :animation="150" filter="button, a[target]" :prevent-on-filter="false"
+        v-if="c.id === 'backlog' && c.shown.length" :model-value="c.shown" item-key="id" class="team-columns__list" :class="{ 'team-columns__list--rows': c.inLines }" :animation="150" filter="button, a[target]" :prevent-on-filter="false"
         :delay="150" :delay-on-touch-only="true" ghost-class="team-columns__ghost" @change="reorder"
       >
-        <template #item="{ element }"><TeamCard :board="board" :task="element" :row="onPhone" in-column /></template>
+        <template #item="{ element }"><TeamCard :board="board" :task="element" :row="c.inLines" in-column /></template>
       </draggable>
       <template v-else-if="c.id !== 'backlog'">
-        <TeamCard v-for="t in c.shown" :key="t.id" :board="board" :task="t" :row="onPhone && c.id === 'done'" in-column />
+        <TeamCard v-for="t in c.shown" :key="t.id" :board="board" :task="t" :row="c.inLines" in-column />
       </template>
     </BoardColumn>
   </BoardFrame>
@@ -86,7 +86,7 @@ function reorder({ moved }: { moved?: { element: BoardTask; newIndex: number } }
   gap: 8px;
 }
 .team-columns__list--rows {
-  gap: 0;
+  gap: 2px;
 }
 .team-columns__ghost {
   opacity: 0.45;

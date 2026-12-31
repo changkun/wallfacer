@@ -135,9 +135,29 @@ const emit = defineEmits<{ fold: [] }>();
 .board-column--part > .board-column__tray {
   overflow: visible;
 }
+/* The distances are those of the work of a project, which is the same list (projects/WorkTab.vue). */
 .board-column--part > .board-column__tray {
-  --head: 40px;
-  padding: 0 0 12px;
+  --head: var(--h-control);
+  padding: 0 0 14px;
+}
+.board-column--part .board-column__head {
+  gap: 9px;
+}
+/* What it fades out below itself ends where the first card begins. */
+.board-column--part .board-column__head::after {
+  height: 4px;
+}
+.board-column--part > .board-column__tray:has(.task-line) > .board-column__head {
+  margin-bottom: calc(-1 * var(--sp-3));
+}
+.board-column--part > .board-column__tray:has(> .task-line) {
+  gap: 2px;
+}
+.board-column--part > .board-column__tray:has(> .task-line) > .board-column__head {
+  margin-bottom: -2px;
+}
+.board-column--part .board-column__head :deep(.list-head) {
+  gap: 9px;
 }
 .board-column--part .board-column__name {
   height: var(--touch);

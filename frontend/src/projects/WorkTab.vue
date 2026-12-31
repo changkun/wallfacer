@@ -102,6 +102,11 @@ async function wasReleased() {
   gap: 9px;
   min-height: var(--h-control);
 }
+@media (max-width: 768px) {
+  .work .list-cards {
+    margin-top: 4px; /* as on the board, where the head stays over them */
+  }
+}
 .work__none {
   margin: 6px 0;
   color: var(--ink-3);

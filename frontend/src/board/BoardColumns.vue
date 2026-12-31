@@ -1,6 +1,6 @@
 <script setup lang="ts">
 // The tasks in columns side by side. On a phone they are the parts of one page, see useFolding:
-// what waits and what is at work as cards, and the rest with one line for each.
+// what waits as cards, and the rest with one line for each.
 import { computed, ref } from 'vue';
 import { useUiStore } from '../stores/ui';
 import AppIcon from '../ui/AppIcon.vue';
@@ -49,7 +49,7 @@ const parts = { ...props.parts, placed: () => frame.value?.placed() };
       </template>
       <BoardCards
         class="cards" :class="{ 'cards--closed': onPhone || isStatus(g, 'done') }" :cards="g.shown" :head="g" :parts="parts"
-        :row="onPhone && (g.id === 'backlog' || g.id === 'done')"
+        :row="g.inLines"
       />
       <template #strip>
         <!-- It lies over the strip only while a card is dragged, so that the strip can be pressed. -->

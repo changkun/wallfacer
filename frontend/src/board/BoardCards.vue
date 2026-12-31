@@ -89,12 +89,4 @@ async function onKeydown(e: KeyboardEvent) {
 .board-cards__ghost {
   opacity: 0.45;
 }
-/* The titles begin below each other, also of what has no ▷. */
-@media (max-width: 768px) {
-  .board-cards--rows:has(.task-card__step--icon) :deep(.task-card__steps:not(:has(> .task-card__step--icon))) {
-    display: inline-flex;
-    width: 34px;
-    visibility: hidden;
-  }
-}
 </style>

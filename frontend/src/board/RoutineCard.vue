@@ -5,6 +5,7 @@ import { computed } from 'vue';
 import type { Task } from '../api/types';
 import { t } from '../i18n';
 import { dateTime } from '../lib/format';
+import { ROUTINE } from '../lib/labels';
 import { taskLink } from '../lib/links';
 import { steady } from '../lib/steady';
 import { useNow } from '../lib/useNow';
@@ -55,7 +56,7 @@ function onKeydown(e: KeyboardEvent) {
 <template>
   <CardFrame
     :to="taskLink(task.id)" :name="name" :status="task.status" icon="routines" :row="row" :in-column="inColumn" :notes="notes"
-    :dated="`${SINCE.backlog} ${dateTime(task.created_at)}`" :data-task="task.id" @keydown="onKeydown"
+    :sign="ROUTINE" :words="[project]" :dated="`${SINCE.backlog} ${dateTime(task.created_at)}`" :data-task="task.id" @keydown="onKeydown"
   >
     <MarkedText :text="name" :words="board.asked.words" />
     <template #corner>

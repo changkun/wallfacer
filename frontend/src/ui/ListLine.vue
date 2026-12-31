@@ -1,7 +1,9 @@
 <script setup lang="ts">
 // One line of a list of work, in one shape wherever it is listed: the sign of its state, its name,
-// and in grey what there is to know of it now. The whole line is pressed. The slot named end takes a
-// button in place of the grey, and the other one the name where that is more than its letters.
+// and in grey what there is to know of it now. The whole line is pressed. In a wide window all of it
+// is beside each other, and a long name is cut. On a phone the name is whole, on two lines if it needs
+// them, and what is grey is on the line below. The slot named end takes a button in place of the grey,
+// and the other one the name where that is more than its letters.
 import { RouterLink, type RouteLocationRaw } from 'vue-router';
 import type { Glyph, Tone } from '../lib/labels';
 import LiveWords from './LiveWords.vue';
@@ -98,5 +100,42 @@ defineEmits<{ open: [] }>();
 }
 .line__beside--err {
   color: var(--err-ink);
+}
+@media (max-width: 768px) {
+  .line {
+    display: grid;
+    grid-template-columns: 16px minmax(0, 1fr) auto;
+    gap: 0 9px;
+    align-content: center;
+    min-height: var(--touch);
+  }
+  /* On the middle of the first line of the name. */
+  .line__sign {
+    align-self: start;
+    margin-top: calc(6px + (1.4em - 16px) / 2);
+  }
+  .line__name {
+    display: -webkit-box;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 2;
+    margin-block: 6px;
+    line-height: 1.4;
+    overflow-wrap: anywhere;
+    white-space: normal;
+  }
+  .line__beside {
+    grid-area: 2 / 2 / auto / -1;
+    justify-content: flex-start;
+    max-width: none;
+    margin-block: -6px 6px;
+    line-height: 1.4;
+    text-align: left;
+  }
+  /* However much else is known, some words of what is done now are left. */
+  .line__lasts {
+    max-width: 62%;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
 }
 </style>

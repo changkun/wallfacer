@@ -2,22 +2,26 @@
 // What every card of a board is made of, one of the person, of their team or of a routine, and
 // the same in one line of a list: the title, which is a link and covers all of it, so a press
 // anywhere opens the card; how it stands; and what else is known about it, with how long it has
-// waited and the next step at the end. What else can be pressed lies above the link. On a phone the
-// step comes first, where the round button at the foot never lies over it.
+// waited and the next step at the end. What else can be pressed lies above the link. On a phone a
+// line has the shape of every list of work there, and a card its steps on a line of their own at the
+// left, where the round button at the foot never lies over them.
 import { computed } from 'vue';
 import { RouterLink, type RouteLocationRaw } from 'vue-router';
 import type { TaskStatus } from '../api/types';
-import { MERGED, TASK_STATUS } from '../lib/labels';
+import { MERGED, TASK_STATUS, type Glyph } from '../lib/labels';
 import { isOver } from '../lib/taskStatus';
+import { useMedia } from '../lib/useSize';
 import type { Note } from '../task/notes';
 import type { Doing } from '../task/now';
 import { useIsOpenHere } from '../task/open/place';
 import TaskNotes from '../task/TaskNotes.vue';
 import AppIcon from '../ui/AppIcon.vue';
 import type { IconName } from '../ui/icons';
+import ListLine from '../ui/ListLine.vue';
 import LiveWords from '../ui/LiveWords.vue';
 import StateGlyph from '../ui/StateGlyph.vue';
 import { saidByColumn } from './columns';
+import { ONE_COLUMN } from './folding';
 
 const props = defineProps<{
   to: RouteLocationRaw;
@@ -27,6 +31,8 @@ const props = defineProps<{
   merged?: boolean;
   /** Takes the place of the mark of the state, for what has none. */
   icon?: IconName;
+  /** The mark of that in a list of work on a phone. */
+  sign?: { glyph: Glyph; label?: string };
   /** One line of a list, and not a card. */
   row?: boolean;
   /** It stands under the head of its state, which it need not repeat. */
@@ -40,6 +46,8 @@ const props = defineProps<{
   dated: string;
   /** For how long somebody has waited for the person. */
   waited?: string;
+  /** What else a line on a phone says, where nothing but the line is pressed. */
+  words?: string[];
 }>();
 
 const isOpen = useIsOpenHere(() => props.to);
@@ -54,10 +62,24 @@ const marked = computed(() => !leads.value && (!!props.icon || !props.inColumn |
 const notes = computed(() => (marked.value && !props.live ? props.notes.map((n, i) => (i ? n : { ...n, tone: 'neutral' as const })) : props.notes));
 /** What is done now has the line below the title for itself on a card, and the notes are with what else is known. */
 const below = computed(() => !!props.live && !props.row);
+
+const onPhone = useMedia(ONE_COLUMN);
+/** In a list of work on a phone. */
+const line = computed(() => {
+  if (!props.row || !onPhone.value) return null;
+  const [first] = props.notes;
+  const said = [props.live?.lasts, ...props.notes.map((n) => n.text), !props.live && !first && !props.icon && !saidByColumn(props.status) && state.value.label, ...props.words ?? []].filter(Boolean);
+  // The color is that of the note, and not of what else is said.
+  return { doing: props.live?.text, beside: said.join(' · '), tone: said.length > 1 ? undefined : first?.tone, sign: props.sign ?? (props.status === 'backlog' ? { glyph: state.value.glyph } : state.value) };
+});
 </script>
 
 <template>
-  <article class="task-card" :class="[`task-card--${TASK_STATUS[status].glyph}`, { 'task-card--row': row, 'task-card--wraps': wraps, 'task-card--over': over, 'task-card--open': isOpen }]">
+  <ListLine
+    v-if="line" class="task-line" tag="article" :name="name" :to="to" :glyph="line.sign.glyph" :state="line.sign.label" :title="title" :doing="line.doing" :beside="line.beside" :tone="line.tone"
+    :link="{ 'aria-current': isOpen || undefined, 'data-card-link': '', draggable: false }"
+  ><slot>{{ name }}</slot></ListLine>
+  <article v-else class="task-card" :class="[`task-card--${TASK_STATUS[status].glyph}`, { 'task-card--row': row, 'task-card--wraps': wraps, 'task-card--over': over, 'task-card--open': isOpen }]">
     <template v-if="leads">
       <AppIcon v-if="icon" class="task-card__lead" :name="icon" :size="16" />
       <StateGlyph v-else class="task-card__lead" :glyph="state.glyph" :label="state.label" />
@@ -335,51 +357,31 @@ const below = computed(() => !!props.live && !props.row);
   }
 }
 @media (max-width: 768px) {
-  /* Under the thumb of the left hand as well, and never below the round button. */
-  .task-card :is(.task-card__steps, .task-card__end) {
-    margin-left: 0;
-  }
-  .task-card :is(.task-card__facts, .task-card__end) {
-    display: contents;
-  }
-  .task-card__steps:not(:empty) {
-    order: -1;
-  }
-  .task-card__waited {
-    margin-left: auto;
-  }
-  .task-card:not(.task-card--row) .task-card__title {
-    padding-right: 24px; /* no menu in the corner */
-  }
-  .task-card--row {
-    min-height: 44px;
-    padding: 0;
-    border-bottom: 1px solid var(--rule);
-    border-radius: 0;
-  }
-  .task-card--row .task-card__foot {
-    display: contents;
-  }
-  .task-card--row .task-card__title {
-    flex: 1 1 0;
-    font-weight: inherit;
-  }
-  .task-card--row .task-card__state {
-    flex: 0 0 auto;
-    max-width: 45%;
-  }
-  /* A line has its title, why the task does not start or where its changes are, and its step. */
-  .task-card--row .task-card__facts > :slotted(:not(.task-card__landed)),
-  .task-card--row :is(.task-card__waited, .task-card__size, .task-card__corner):empty,
-  .task-card--row .task-card__steps:not(:has(> .task-card__step--icon)) {
-    display: none;
-  }
-  .task-card--row :is(.task-card__size, .task-card__steps) {
+  .task-line {
     width: auto;
+    margin-inline: calc(-1 * var(--row-reach)); /* its sign on the edge of the page */
+    content-visibility: auto;
+    contain-intrinsic-size: auto 54px;
   }
-  /* Its icon stands on the edge of the page. */
-  .task-card--row .task-card__steps {
-    margin-left: -10px;
+  /* The measures of ui/ListCard.vue, whose cards are the same thing in the work of a project. */
+  .task-card {
+    gap: 2px;
+    padding: 11px 12px 11px 14px;
+  }
+  .task-card__title {
+    padding-right: 24px; /* no menu in the corner */
+    line-height: 1.4;
+  }
+  .task-card__facts {
+    flex: 1;
+  }
+  .task-card__end {
+    display: contents;
+  }
+  .task-card__steps {
+    flex: 1 0 100%;
+    gap: 8px;
+    margin: 7px 0 0;
   }
 }
 </style>

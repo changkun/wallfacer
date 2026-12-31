@@ -2,7 +2,9 @@
 // One task on the board, as a card or as a line of a list. A line has room for only some of the
 // notes, so nothing in them can be pressed there: what is cut off would still get the focus. The
 // menu and the open task have the same. A phone has no menu on a card: it would lie below the round
-// button at the foot, and the open task has all of it.
+// button at the foot, and the open task has all of it. The steps of a card there are those that the
+// work of a project has for the same task.
+import { computed } from 'vue';
 import { RouterLink } from 'vue-router';
 import PullLink from '../landing/PullLink.vue';
 import { MERGED } from '../lib/labels';
@@ -12,6 +14,8 @@ import ProjectTile from '../projects/ProjectTile.vue';
 import { TASK_ACTIONS } from '../task/actions';
 import NoteLine from '../task/NoteLine.vue';
 import { stateOf } from '../task/state';
+import StepButton from '../task/StepButton.vue';
+import { useSteps } from '../task/steps';
 import AppIcon from '../ui/AppIcon.vue';
 import AppMenu from '../ui/AppMenu.vue';
 import ChangeSize from '../ui/ChangeSize.vue';
@@ -21,13 +25,16 @@ import CardFrame from './CardFrame.vue';
 import { useTaskCard, type TaskCardProps } from './taskCard';
 
 const props = defineProps<TaskCardProps>();
-const { board, actions, name, naming, facts, late, reporter, app, live, pullsBeside, model, excerpt, tags, origin, project, spec, dated, waited, spent, main, menu, onKeydown, fresh } = useTaskCard(props);
+const { board, actions, name, naming, facts, late, reporter, app, live, pullsBeside, model, words, excerpt, tags, origin, project, spec, dated, waited, spent, main, menu, onKeydown, fresh } = useTaskCard(props);
+const steps = useSteps(() => props.task);
+/** The steps of a card on a phone. */
+const stepsOnPhone = computed(() => (board.onPhone && !props.row ? steps.value : undefined));
 </script>
 
 <template>
   <CardFrame
     :to="taskLink(task.id)" :name="name" :status="task.status" :merged="stateOf(task) === MERGED" :row="row" :in-column="inColumn" :live="live" :notes="facts.notes" :dated="dated" :waited="waited"
-    :wraps="board.large && !row" :class="{ 'task-card--fresh': fresh }"
+    :wraps="board.large && !row" :words="words" :class="{ 'task-card--fresh': fresh }"
     :data-task="task.id" :data-keeps-focus="task.id" @keydown="onKeydown"
   >
     <span v-if="naming" class="task-card__naming"><AppIcon name="spinner" :size="12" /> Generating title…</span>
@@ -72,8 +79,10 @@ const { board, actions, name, naming, facts, late, reporter, app, live, pullsBes
       <template v-if="!pullsBeside"><PullLink v-for="pull in facts.pulls" :key="pull.id" class="task-card__landed" :pull="pull" /></template>
     </template>
     <template v-if="facts.size" #size><ChangeSize :added="facts.size.added" :removed="facts.size.removed" :files="facts.size.files" :short="!row" /></template>
-    <template v-if="main" #steps>
+    <template v-if="stepsOnPhone ? stepsOnPhone.length : main" #steps>
+      <template v-if="stepsOnPhone"><StepButton v-for="step in stepsOnPhone" :key="step.label" class="task-card__step" :step="step" /></template>
       <button
+        v-else-if="main"
         type="button" class="reach task-card__step" :class="main.id === 'start' ? 'icon-btn sm task-card__step--icon' : ['btn quiet lead', { merges: main.merges }]"
         :title="main.id === 'start' ? main.label : main.title" :aria-label="main.label" :disabled="actions.busy(task)" @click="actions.run(task, main.id)"
       ><AppIcon v-if="main.id === 'start'" :name="main.icon" :size="14" /><template v-else>{{ main.label }}</template></button>

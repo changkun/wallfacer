@@ -6,7 +6,7 @@
 import { computed, onBeforeUnmount, onMounted, ref } from 'vue';
 import type { Task } from '../api/types';
 import { t } from '../i18n';
-import { cost, dateTime, instant, roughly, wholeMinutes } from '../lib/format';
+import { cost, dateTime, instant, linesOf, roughly, wholeMinutes } from '../lib/format';
 import { standing, waitsForHost } from '../landing/line';
 import { useWay } from '../landing/way';
 import { plainText } from '../lib/plainText';
@@ -119,6 +119,8 @@ export function useTaskCard(props: TaskCardProps) {
   /** The issue or the error that it is for. */
   const origin = computed(() => props.task.about && { ...props.task.about, name: originName(props.task.about, placesOf(workspace.state)) });
   const project = computed(() => (board.tells('project') ? projects.nameBeside(props.task.project) : ''));
+  /** What a line on a phone says besides how the task stands: where its changes are, and its project. */
+  const words = computed(() => { const { landed, pulls, size } = facts.value; return [landed?.text ?? '', ...pulls.map((p) => `#${p.number}`), size ? linesOf(size) : '', project.value]; });
   const spec = computed(() => (board.large ? props.task.spec_source_path?.split('/').at(-1)?.replace(/\.md$/, '') ?? '' : ''));
 
   const since = computed(() => {
@@ -165,5 +167,5 @@ export function useTaskCard(props: TaskCardProps) {
   });
   onBeforeUnmount(() => clearTimeout(calm));
 
-  return { board, actions, name, naming, facts, late, reporter, app, live, pullsBeside, model, excerpt, tags, origin, project, spec, dated, waited, spent, main, menu, onKeydown, fresh };
+  return { board, actions, name, naming, facts, late, reporter, app, live, pullsBeside, model, words, excerpt, tags, origin, project, spec, dated, waited, spent, main, menu, onKeydown, fresh };
 }

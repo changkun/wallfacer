@@ -38,6 +38,9 @@ export const TASK_STATUS: Record<TaskStatus, { label: string; tone: Tone; glyph:
 /** What a task is called that is done and whose work is on its branch, and a pull request that was merged. */
 export const MERGED: { label: string; tone: Tone; glyph: Glyph } = { label: GLYPH.merged, tone: 'merged', glyph: 'merged' };
 
+/** A routine has no state of its own among the tasks that it starts: it is ready for its next run. */
+export const ROUTINE: { label: string; glyph: Glyph } = { label: t('Routine'), glyph: 'ready' };
+
 /** How a turn of an agent has ended. */
 export const STEP_OUTCOME: Record<StepOutcome, { label: string; tone: Tone; glyph: Glyph }> = {
   done: { label: t('Done'), tone: 'ok', glyph: 'done' },

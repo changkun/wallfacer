@@ -112,6 +112,12 @@ watch([open, () => workspace.id, () => board.filter.trim(), () => tasks.archiveC
   display: flex;
   gap: 4px;
 }
+.archived:has(> .task-line) {
+  gap: 2px;
+}
+.archived:has(> .task-line) > .archived__head {
+  margin-bottom: 6px;
+}
 @media (max-width: 860px) {
   /* There is no ground around it here, so its words begin on the edge of the cards. */
   .archived__head > .btn:first-child {

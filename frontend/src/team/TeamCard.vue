@@ -14,7 +14,7 @@ import { useNow } from '../lib/useNow';
 import ProjectTile from '../projects/ProjectTile.vue';
 import { underState, type Note } from '../task/notes';
 import PersonMark from '../ui/PersonMark.vue';
-import { nameOf, needsOf, personOf, titleOf, waitsFor, type TeamBoard } from './board';
+import { nameOf, needsOf, personOf, pullName, titleOf, waitsFor, type TeamBoard } from './board';
 import PullLinks from './PullLinks.vue';
 import { useSeenRemarksStore } from './seen';
 import { stepsOf, TEAM_STEPS, useTeamSteps, type SentStep } from './steps';
@@ -72,6 +72,8 @@ const notes = computed<Note[]>(() => {
 });
 const tags = computed(() => cardTags(props.task.tags).filter((t) => props.tellsTag(t.rawTag, props.task.tags)));
 const project = computed(() => (props.tells('project') ? props.board.beside(props.task.project) : ''));
+/** In a line on a phone. */
+const words = computed(() => [...props.task.pulls.map(pullName), props.tells('person') && owner.value ? owner.value.name : '', owner.value ? '' : t('Unassigned'), project.value]);
 const offered = computed(() => {
   const allowed = stepsOf(view.value, props.task);
   return (['take', 'decline'] satisfies SentStep[]).filter((s) => allowed.includes(s));
@@ -79,7 +81,7 @@ const offered = computed(() => {
 </script>
 
 <template>
-  <CardFrame :to="board.link(task.id)" :name="task.title" :status="task.status" :row="row" :in-column="inColumn" wraps :notes="notes" :dated="dated" :waited="waited" :data-task="`team:${task.id}`">
+  <CardFrame :to="board.link(task.id)" :name="task.title" :status="task.status" :row="row" :in-column="inColumn" wraps :notes="notes" :dated="dated" :waited="waited" :words="words" :data-task="`team:${task.id}`">
     <template v-if="owner && tells('person')" #corner>
       <span class="team-card__person" role="img" :aria-label="titleOf(view, owner.id)" :title="titleOf(view, owner.id)"><PersonMark :name="owner.name" :picture="owner.picture" :size="18" /></span>
     </template>

@@ -102,7 +102,8 @@ describe('the main step of work that waits', () => {
   it('is none on a phone either, where the page has the merge in its menu', async () => {
     windowIs(390);
     await both(OPEN[0]![1]);
-    expect(steps()).toEqual(['', '']);
+    expect([...document.querySelectorAll('#card .task-card__step')].map(textsIn), 'the changes can be looked at').toEqual(['Changes']);
+    expect(steps()[1]).toBe('');
     expect(control('Retry merge')).toBeTruthy();
     expect(await inMenu('More actions')).toContain('Merge');
   });

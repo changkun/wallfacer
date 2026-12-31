@@ -58,7 +58,7 @@ const widths = computed(() => {
     display: block;
     padding: 0 var(--phone-side) calc(var(--sp-3) + var(--foot-room));
     overflow: hidden auto;
-    scroll-padding: 40px 0 var(--foot-room);
+    scroll-padding: var(--h-control) 0 var(--foot-room);
   }
 }
 </style>

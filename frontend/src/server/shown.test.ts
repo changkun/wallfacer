@@ -29,7 +29,7 @@ async function says(name: string, data: unknown) {
 
 const column = (name: string) => document.querySelector(`section[aria-label="${name}"]`)!;
 /** The titles in a column, from the top. */
-const titles = (name: string) => [...column(name).querySelectorAll('h3')].map((h) => h.textContent);
+const titles = (name: string) => [...column(name).querySelectorAll('[data-card-link]')].map((h) => h.textContent);
 const card = (title: string) => [...document.querySelectorAll('article')].find((a) => a.querySelector('h3')!.textContent === title)!;
 /** What a card says beside its title: whose it is, the notes, and what stands at its foot. */
 const facts = (title: string) => [...card(title).querySelectorAll('.team-card__person, li, .task-card__facts > *, .task-card__waited')].map((el) => el.getAttribute('aria-label') ?? wordsOf(el));

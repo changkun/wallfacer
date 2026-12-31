@@ -8,7 +8,7 @@ import { cardsOf, columnOf, type Placed } from '../board/placed';
 import { t } from '../i18n';
 import { standing, waitsForHost } from '../landing/line';
 import { instant, nearTime, sinceDay, wholeMinutes } from '../lib/format';
-import { TASK_STATUS, type Glyph, type Tone } from '../lib/labels';
+import { ROUTINE, TASK_STATUS, type Glyph, type Tone } from '../lib/labels';
 import { SHIPPING, taskLink } from '../lib/links';
 import { steady } from '../lib/steady';
 import { isWorking } from '../lib/taskStatus';
@@ -143,7 +143,7 @@ export function useProjectWork(project: () => string, sizeOf: (id: string) => Ch
     if (task.kind === 'routine') {
       const next = instant(task.routine_next_run);
       const isKnown = task.routine_enabled && !idleBy && next > now.value;
-      return { glyph: 'ready', state: t('Routine'), beside: isKnown ? nearTime(next, now.value) : task.routine_enabled && idleBy ? t('Manual only') : nextRun(task, now.value, idleBy), title: whenText(task, now.value, idleBy) };
+      return { glyph: ROUTINE.glyph, state: ROUTINE.label, beside: isKnown ? nearTime(next, now.value) : task.routine_enabled && idleBy ? t('Manual only') : nextRun(task, now.value, idleBy), title: whenText(task, now.value, idleBy) };
     }
     if (task.shared?.left) return { beside: whoHas(task, team) || t('No longer yours') };
     const [note] = notesOf(task, { now: now.value, dependencies: waitsFor(task), implement: workspace.state?.automation.autoimplement, idleBy });

@@ -64,11 +64,29 @@ describe('the board on a phone', () => {
     expect(cards('Done')).toEqual([]);
   });
 
-  it('has one line for a task that is not at work yet, and cards for the others', async () => {
-    await board(ALL);
+  it('has a card with its steps for what waits', async () => {
+    await board([{ id: 'w', status: 'waiting', worktree_paths: { '/repo': '/w' } }, { id: 'q', status: 'waiting', result: 'Shall I go on?', stop_reason: 'question' }]);
+    const steps = (id: string) => [...document.querySelectorAll(`[data-task="${id}"] :is(button, a.btn)`)].map(wordsOf);
+    expect([steps('w'), steps('q')], 'those of the work of a project').toEqual([['Merge', 'Changes'], ['Answer']]);
+    expect(document.querySelector('.btn[aria-current]'), 'a way from the board to the board is not the open page').toBeNull();
+  });
+
+  it('has a line for each of the others: its sign, its name, and what there is to know of it', async () => {
+    const ago = (minutes: number) => new Date(Date.now() - minutes * 60_000).toISOString();
+    await board([
+      { id: 'p', status: 'in_progress', started_at: ago(4), steps: [{ name: 'Tests', started: ago(4) }] as Task['steps'] }, { id: 'b1', position: 1 }, { id: 'b2', position: 2, depends_on: ['b1'] },
+      { id: 'r', kind: 'routine', position: 3, routine_enabled: true, routine_next_run: ago(-30) }, { id: 'c', status: 'cancelled' }, { id: 'd', status: 'done', unchanged: true },
+    ]);
     await press(/^Done/, part('Done'));
-    const lines = (name: string) => part(name).querySelectorAll('.task-card--row').length;
-    expect([lines('Waiting'), lines('In progress'), lines('Backlog'), lines('Done')]).toEqual([0, 0, 2, 1]);
+    const lines = (name: string) => [...part(name).querySelectorAll('[data-task]')].map(textsIn);
+    expect(lines('In progress')).toEqual(['Running Task p Tests · 4m']);
+    expect(lines('Backlog')).toEqual(['Not started Task b1', 'Not started Task b2 Blocked by Task b1', expect.stringMatching(/^Routine Task r Next run in (29|30)m$/)]);
+    expect(lines('Done').sort()).toEqual(['Cancelled Task c Cancelled', 'Done Task d No changes']);
+  });
+
+  it('has nothing to press in a line but the line, which opens the task', async () => {
+    await board([{ id: 'b1' }]);
+    expect([...part('Backlog').querySelectorAll('button, a')].map((e) => [wordsOf(e), e.getAttribute('href')])).toEqual([['Task b1', '/board?task=b1']]);
   });
 
   it('follows no choice of a layout, and offers none', async () => {
