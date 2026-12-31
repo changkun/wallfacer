@@ -1,5 +1,5 @@
 <script setup lang="ts">
-// Below the field of an empty chat: ways to begin that fit what is there. A press asks the
+// Above the field of an empty chat: ways to begin that fit what is there. A press asks the
 // agent, or begins the message when it needs words of the person. Once there is a message
 // they are gone. Without a model that is ready there is nobody to ask.
 import { computed } from 'vue';

@@ -88,10 +88,10 @@ goes to the last chat about the spec that has the focus, or to a new one.
 - `ConversationView.vue`: the messages, what waits, and the field. It opens at
   the end and stays there until the person scrolls back. They are one pane, and
   the field stands below it, so nothing that scrolls moves it. An empty chat is the
-  field and nothing that greets: what it asks is the placeholder. On the Chat page the
-  field stands in the upper part, always in the same place, and below it is the work
-  (below) or, without any, what chats are often used for (`ChatStart.vue`). In the window
-  the field is at the foot from the beginning, with these above it.
+  field and nothing that greets: what it asks is the placeholder. The
+  field is at the foot from the beginning, on the page of a project, in the window and on a
+  phone, so it stays where it is when the first message is sent. Above it is what chats are
+  often used for (`ChatStart.vue`), until somebody writes.
 - `AnswerView.vue`: the steps, the text, the usage, and the failure with its way
   out. While the agent works, one line says what it does and for how long.
 - `ChatComposer.vue`: a [Markdown field](text-fields.md) with the model and Stop or Send, and under it
@@ -109,13 +109,9 @@ goes to the last chat about the spec that has the focus, or to a new one.
 
 ## What Chat begins with
 
-Agents do the work and a person decides, so Chat begins with what is to be decided and not
-with old chats. `WorkNow.vue` has the tasks that need the person and those at work
-(`needsPerson` in `task/now.ts`), below the field. A row that waits has the reason in full
-(`reasonOf`, from the notes of the card) and the main step of the task (`main` in
-`task/actions.ts`), the same that its card has. Where no step is right in most cases, as
-after a failed check, there is none, and the row opens the task. On a phone the
-field is at the foot and the work above it.
+A chat stands on the page of its project, and beside it is the work of the project, with what
+needs the person first (`projects/OpenProject.vue`). So a new chat repeats none of it: it has the
+field and a few ways to begin. On a phone the work is the tab beside the chat.
 
 A computer goes on with the chat that was open last for an hour after its last message
 (`RESUMED_MS` in `chats.ts`), and begins anew after that. A narrow screen has three addresses:

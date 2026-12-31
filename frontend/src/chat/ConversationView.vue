@@ -1,8 +1,8 @@
 <script setup lang="ts">
 // One chat: what was said in it, what waits, and the field for the next message. The page of a
 // project and the window show it. The messages scroll above the field, which stands still. A chat in which nothing was
-// said is the field and ways to begin: on the page below the field, and in the window, where the
-// field is at the foot from the beginning, above it.
+// said is the field and, above it, ways to begin. The field is at the foot from the beginning, so it
+// does not move with the first message.
 import { computed, nextTick, onBeforeUnmount, ref, watch } from 'vue';
 import { useRoute } from 'vue-router';
 import { filesOf, unsent } from '../attachments/files';
@@ -12,7 +12,6 @@ import { dateTime } from '../lib/format';
 import { newTasks } from '../lib/links';
 import { vScrollFade as vScrollfade } from '../lib/scrollFade';
 import { useNow } from '../lib/useNow';
-import { PHONE, useMedia } from '../lib/useSize';
 import { useAction } from '../ui/action';
 import AppIcon from '../ui/AppIcon.vue';
 import AtFoot from '../ui/AtFoot.vue';
@@ -20,7 +19,6 @@ import FileList from '../ui/FileList.vue';
 import { useFollowedEnd } from '../ui/followedEnd';
 import LoadState from '../ui/LoadState.vue';
 import MarkdownText from '../ui/MarkdownText.vue';
-import { useGlide } from '../ui/motion';
 import { useSpecLink } from '../plan/useSpecLink';
 import { useAbout, useSpecNames } from './about';
 import AnswerView from './AnswerView.vue';
@@ -42,8 +40,6 @@ const props = withDefaults(defineProps<{
   visible?: boolean;
   /** What the field of an empty chat asks. */
   start?: string;
-  /** The field of an empty chat is above, as in the middle of a page, and not at its foot. */
-  above?: boolean;
 }>(), { visible: true });
 
 const chats = useChatStore();
@@ -76,7 +72,6 @@ const proposed = useProposed(() => props.chat, () => entries.value.some((e) => e
 // A chat opens at its end and stays there, until the person scrolls up.
 const scroller = ref<HTMLElement | null>(null);
 const content = ref<HTMLElement | null>(null);
-const frame = ref<HTMLElement | null>(null);
 const end = useFollowedEnd(() => (empty.value ? null : scroller.value));
 const follow = () => nextTick(end.follow);
 watch([() => props.chat, () => props.visible], follow);
@@ -89,11 +84,6 @@ watch([scroller, content], () => {
   for (const el of [scroller.value, content.value]) if (el) sizes.observe(el);
 }, { flush: 'post', immediate: true });
 onBeforeUnmount(() => sizes?.disconnect());
-
-// On the page the field goes to the foot with the first message. On a phone it is there already.
-const phone = useMedia(PHONE);
-const isAbove = computed(() => empty.value && props.above);
-useGlide(frame, 'field', () => String(isAbove.value));
 
 // --- Changes -------------------------------------------------------------------
 
@@ -121,9 +111,9 @@ defineExpose({ focus: () => composer.value?.focus() });
 </script>
 
 <template>
-  <div ref="frame" class="talk" :class="{ 'talk--new': isAbove, 'talk--low': empty && !isAbove }">
+  <div class="talk" :class="{ 'talk--new': empty }">
     <div v-show="!empty" ref="scroller" v-scrollfade class="talk__scroll">
-      <div class="talk__log" :class="{ 'talk__log--low': above }" tabindex="0" role="log" aria-label="Messages">
+      <div class="talk__log" tabindex="0" role="log" aria-label="Messages">
         <div ref="content" class="talk__line talk__content">
           <LoadState :of="talk.history" failed="The messages could not be loaded.">
             <template v-for="(entry, i) in entries" :key="entry.key">
@@ -154,8 +144,8 @@ defineExpose({ focus: () => composer.value?.focus() });
       </div>
     </div>
     <AtFoot v-slot="{ there }" :hidden="!visible">
-      <div :data-field="phone ? undefined : 'write'" class="talk__foot" :class="there ? 'talk__foot--there' : { 'cover cover--foot': !isAbove }">
-        <div :class="{ 'talk__beside scrollfade': !there && !isAbove }">
+      <div class="talk__foot" :class="there ? 'talk__foot--there' : 'cover cover--foot'">
+        <div :class="{ 'talk__beside scrollfade': !there }">
           <div class="talk__line talk__write">
             <WaitingList :chat="chat" @edit="composer?.focus()" />
             <ChatComposer ref="composer" :chat="chat" :asks="empty ? start : undefined" @sent="follow" />
@@ -191,8 +181,7 @@ defineExpose({ focus: () => composer.value?.focus() });
   flex-direction: column;
   min-height: 0;
 }
-/* A new chat scrolls as a whole, where the ways to begin do not fit below the field. */
-:is(.talk__scroll, .talk--new) {
+.talk__scroll {
   padding-top: var(--talk-top, 0px);
   overflow-y: auto;
   overscroll-behavior-y: contain;
@@ -204,7 +193,7 @@ defineExpose({ focus: () => composer.value?.focus() });
   scrollbar-gutter: stable both-edges;
 }
 @media (max-width: 860px) {
-  :is(.talk__scroll, .talk--new, .talk--low) {
+  :is(.talk__scroll, .talk--new) {
     padding-bottom: var(--foot-room);
   }
 }
@@ -217,12 +206,10 @@ defineExpose({ focus: () => composer.value?.focus() });
   margin: 0 auto;
   padding: 0 var(--side);
 }
-.talk__log {
-  flex: 1 0 auto;
-}
 /* What was said last stands at the field, also in a short chat. */
-.talk__log--low {
+.talk__log {
   display: flex;
+  flex: 1 0 auto;
   flex-direction: column;
   justify-content: flex-end;
 }
@@ -252,37 +239,25 @@ defineExpose({ focus: () => composer.value?.focus() });
 .talk__foot--there > .talk__write {
   padding: 0;
 }
-/* In a new chat the field has one place, however much is below it. */
-.talk--new::before {
-  content: "";
-  flex: 0 0 22%;
-}
-.talk--new .talk__foot {
-  position: static;
-}
-.talk--low {
+/* In a new chat the ways to begin stand at the field, and scroll where they do not fit. */
+.talk--new {
   padding-top: var(--talk-top, 0px);
 }
-.talk--low::before {
+.talk--new::before {
   content: "";
   flex: 1 1 0;
 }
-.talk--low .talk__foot {
+.talk--new .talk__foot {
   order: 1;
 }
-.talk--low > .talk__start {
+.talk--new > .talk__start {
   flex: 0 1 auto;
   min-height: 0;
   overflow: hidden auto;
   overscroll-behavior-y: contain;
 }
-/* On a phone the field is at the foot, and ways to begin are where the thumb is. */
 @media (max-width: 860px) {
-  .talk--new::before {
-    content: none;
-  }
   .talk--new > .talk__start {
-    margin-top: auto;
     padding-inline: 13px;
   }
 }

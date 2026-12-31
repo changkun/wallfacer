@@ -151,7 +151,7 @@ useBarCommands(() => (isBelow.value || !phone.value || tab.value === 'chat' ? []
       <EmptyPage v-if="project.closed && isNew(chats.open) && listed" v-show="!history" class="project__closed" line="This project is closed">
         <button type="button" class="btn" :disabled="reopening.busy()" @click="reopening.run()">Reopen</button>
       </EmptyPage>
-      <ConversationView v-else v-show="!history" ref="talk" :chat="chats.open" :visible="seesChat && !history" start="What should we work on?" above />
+      <ConversationView v-else v-show="!history" ref="talk" :chat="chats.open" :visible="seesChat && !history" start="What should we work on?" />
     </section>
     <ProjectSide v-if="!narrow || tab !== 'chat'" v-model="side" :project="project" :work="work" :tools="tools" :tabs="narrow ? undefined : besides" :below="isBelow" />
   </main>
