@@ -8,6 +8,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"net/http"
 	"slices"
 	"time"
 
@@ -16,12 +17,31 @@ import (
 
 	"latere.ai/x/wallfacer/internal/constants"
 	"latere.ai/x/wallfacer/internal/coordinator"
+	joining "latere.ai/x/wallfacer/internal/joining/client"
 	"latere.ai/x/wallfacer/internal/logger"
+	"latere.ai/x/wallfacer/internal/runner"
 	"latere.ai/x/wallfacer/internal/store"
 	"latere.ai/x/wallfacer/internal/teamboard"
+	teamboards "latere.ai/x/wallfacer/internal/teamboard/client"
 	"latere.ai/x/wallfacer/internal/teamboard/desk"
 	"latere.ai/x/wallfacer/internal/work"
 	"latere.ai/x/wallfacer/internal/workspace"
+)
+
+var (
+	// failTeamAway is a server of a team that does not answer.
+	failTeamAway = newFailure(http.StatusServiceUnavailable, "team_server_unavailable",
+		"The team server is not responding. Try again in a moment.")
+	failTeamOld = newFailure(http.StatusConflict, "team_server_outdated",
+		"The team server is too old for shared boards. Update it and try again.")
+	failTeamBoardKey = newFailure(http.StatusConflict, "team_board_key_refused",
+		"Wallfacer could not push to one of the repositories, which a team board needs to check access. Check your push access and try again.")
+	failHandOverHalf = newFailure(http.StatusConflict, "task_work_half_done",
+		"The working copy has an unfinished rebase or merge. Ask the agent to finish it, then assign the task.")
+	failHandOverNested = newFailure(http.StatusConflict, "task_work_nested",
+		"The working copy contains another Git repository, whose files would be lost. Ask the agent to remove its .git folder, then assign the task.")
+	failHandOverLanded = newFailure(http.StatusConflict, "task_work_landed",
+		"This work is merged or about to be, so the task cannot be handed over.")
 )
 
 // A workspace can show a board that a team shares. Its tasks are those that the person works
@@ -385,4 +405,37 @@ func (b *Board) whoChanged(t *store.Task) string {
 		return cmp.Or(d.Person(t.Shared.ChangedBy), "Someone")
 	}
 	return "Someone"
+}
+
+// teamRefusal is why something was not done for which the server of the team was asked. What that
+// has refused is told in its own words, and other is the failure when none of this is the reason.
+func teamRefusal(err error, other failure) *refusal {
+	theirs, refused := errors.AsType[*joining.Refusal](err)
+	if refused && !theirs.OfServer() {
+		return &refusal{failure: other, cause: err, theirs: theirs}
+	}
+	if key, ok := errors.AsType[*teamboards.KeyError](err); ok {
+		return &refusal{failure: failTeamBoardKey, cause: err, details: map[string]any{"repository": key.Repository}}
+	}
+	_, away := errors.AsType[*joining.Away](err)
+	_, half := errors.AsType[*runner.Unfinished](err)
+	_, nested := errors.AsType[*runner.Nested](err)
+	switch {
+	case errors.Is(err, teamboards.ErrNoServer), errors.Is(err, joining.ErrGone):
+		return &refusal{failure: failNoTeam, cause: err}
+	case errors.Is(err, teamboards.ErrOld):
+		return &refusal{failure: failTeamOld, cause: err}
+	case away, refused:
+		return &refusal{failure: failTeamAway, cause: err}
+	case half:
+		return &refusal{failure: failHandOverHalf, cause: err}
+	case nested:
+		return &refusal{failure: failHandOverNested, cause: err}
+	case errors.Is(err, work.ErrPartsOpen):
+		return &refusal{failure: failTaskPartsOpen}
+	case errors.Is(err, errAlreadyLanded):
+		return &refusal{failure: failHandOverLanded, cause: err}
+	default:
+		return &refusal{failure: other, cause: err}
+	}
 }

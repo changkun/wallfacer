@@ -24,6 +24,7 @@ var (
 		"This task does not accept messages. Retry it, or create another task.")
 	failMessageGone = newFailure(http.StatusConflict, "task_message_gone",
 		"This message was already sent or deleted.")
+	// failTaskNotRunning is a task whose agent does not work now.
 	failTaskNotRunning = newFailure(http.StatusConflict, "task_not_running",
 		"This is only possible while the agent is working.")
 )

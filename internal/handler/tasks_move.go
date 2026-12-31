@@ -14,6 +14,7 @@ import (
 	"latere.ai/x/wallfacer/internal/store"
 )
 
+// failTaskMoveAfter is a place in the backlog after a task that is no longer there.
 var failTaskMoveAfter = newFailure(http.StatusConflict, "task_move_after_gone",
 	"The task before it is no longer in the backlog. Choose another place.")
 

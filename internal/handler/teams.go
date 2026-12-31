@@ -17,6 +17,7 @@ import (
 )
 
 var (
+	// failNoTeam is a workspace whose organization this computer has not joined.
 	failNoTeam = newFailure(http.StatusConflict, "server_not_joined",
 		"This workspace has no organization that this computer has joined. Choose its owner in the workspace settings, under Team.")
 	failOrganizationUnknown = newFailure(http.StatusUnprocessableEntity, "organization_not_joined",
