@@ -1,7 +1,8 @@
 // SPDX-FileCopyrightText: 2026 Changkun Ou
 // SPDX-License-Identifier: MIT
 
-// Package folderlock keeps a folder from being replaced while programs use it.
+// Package folderlock keeps a folder from being replaced while programs use it, and a file from
+// being changed by two programs at once.
 //
 // The system holds a lock for as long as its file is open, so that a process which
 // dies leaves none behind.
@@ -9,7 +10,6 @@ package folderlock
 
 import (
 	"errors"
-	"fmt"
 	"os"
 	"path/filepath"
 )
@@ -31,19 +31,9 @@ func Use(dir string) (*Lock, error) { return take(dir, false) }
 // uses it.
 func Replace(dir string) (*Lock, error) { return take(dir, true) }
 
-func take(dir string, alone bool) (*Lock, error) {
-	file, err := os.OpenFile(filepath.Join(dir, Name), os.O_RDWR|os.O_CREATE, 0o600)
-	if err != nil {
-		return nil, fmt.Errorf("lock %s: %w", dir, err)
-	}
-	if err := lock(file, alone); err != nil {
-		_ = file.Close() // nothing was written
-		return nil, fmt.Errorf("lock %s: %w", dir, err)
-	}
-	return &Lock{file}, nil
-}
+func take(dir string, alone bool) (*Lock, error) { return takeFile(filepath.Join(dir, Name), alone) }
 
-// Close lets go of the folder. A lock that is nil holds none.
+// Close lets go of the folder or the file. A lock that is nil holds none.
 func (l *Lock) Close() {
 	if l == nil {
 		return

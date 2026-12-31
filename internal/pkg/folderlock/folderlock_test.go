@@ -4,12 +4,14 @@
 package folderlock_test
 
 import (
+	"context"
 	"errors"
 	"io/fs"
 	"os"
 	"os/exec"
 	"path/filepath"
 	"testing"
+	"time"
 
 	"latere.ai/x/wallfacer/internal/pkg/folderlock"
 )
@@ -83,5 +85,29 @@ func TestALockEndsAlthoughAProcessIsBeingStarted(t *testing.T) {
 func TestAFolderThatIsNotThereHasNoLock(t *testing.T) {
 	if _, err := folderlock.Use(filepath.Join(t.TempDir(), "none")); !errors.Is(err, fs.ErrNotExist) {
 		t.Errorf("got %v", err)
+	}
+}
+
+func TestAFileIsForOneAtATime(t *testing.T) {
+	file := filepath.Join(t.TempDir(), "sign-in.lock")
+	first, err := folderlock.Wait(t.Context(), file)
+	if err != nil {
+		t.Fatal(err)
+	}
+	soon, stop := context.WithTimeout(t.Context(), 50*time.Millisecond)
+	defer stop()
+	if _, err := folderlock.Wait(soon, file); !errors.Is(err, folderlock.ErrInUse) || !errors.Is(err, context.DeadlineExceeded) {
+		t.Errorf("a second one gets the file, or is not told why not: %v", err)
+	}
+
+	next := make(chan error, 1)
+	go func() {
+		second, err := folderlock.Wait(t.Context(), file)
+		second.Close()
+		next <- err
+	}()
+	first.Close()
+	if err := <-next; err != nil {
+		t.Errorf("the one who waited does not get it: %v", err)
 	}
 }
