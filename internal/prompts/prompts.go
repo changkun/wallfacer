@@ -377,6 +377,23 @@ type PullPart struct {
 	New        bool // the agent has just asked for it
 }
 
+// TriageData holds template variables for the task that an agent writes for an issue or an error.
+type TriageData struct {
+	Mark     string   // as in NoteData
+	Kind     string   // "issue" or "error in production"
+	Event    string   // all that is known of it
+	Projects []string // "Reports: the hours of a week by project"
+	Tasks    []string // those that are open or were done lately; the agent names one by its number
+	// Folders are the names of the repositories, if there are several.
+	Folders []string
+	Rules   string     // optional; those of the repositories for changes
+	Parts   []PullPart // what is there from the start, and what the agent has asked for
+	More    int        // how often it can still ask for something
+	Wrong   string     // as in NoteData
+
+	MostWishes, MostLines, MostDone int
+}
+
 // BriefData holds template variables for the brief about an event.
 type BriefData struct {
 	Mark   string // as in NoteData
@@ -487,6 +504,9 @@ func (m *Manager) PullReview(d PullData) string { return m.render("pull_review.t
 
 // PullCheck renders the prompt that has the findings of a review checked.
 func (m *Manager) PullCheck(d PullData) string { return m.render("pull_check.tmpl", d) }
+
+// Triage renders the prompt that has a task written for an issue or an error.
+func (m *Manager) Triage(d TriageData) string { return m.render("triage.tmpl", d) }
 
 // Brief renders the prompt that has a brief about an event written.
 func (m *Manager) Brief(d BriefData) string { return m.render("brief.tmpl", d) }

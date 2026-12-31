@@ -35,10 +35,10 @@ func TestDraftAgent(t *testing.T) {
 			a := newAPI(t)
 			asked := a.answers(tc.answer, tc.err)
 			wantReply(t, a.do(http.MethodPost, "/agents/draft", tc.body), tc.code, tc.want)
-			if len(*asked) != tc.asked {
-				t.Fatalf("asked %d times, want %d", len(*asked), tc.asked)
+			if len(asked()) != tc.asked {
+				t.Fatalf("asked %d times, want %d", len(asked()), tc.asked)
 			}
-			for i, prompt := range *asked {
+			for i, prompt := range asked() {
 				if !strings.Contains(prompt, `"Implementation"`) || strings.Contains(prompt, "could not be used") != (i > 0) {
 					t.Errorf("question %d is %q", i+1, prompt)
 				}

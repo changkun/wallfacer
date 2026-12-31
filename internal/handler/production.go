@@ -169,7 +169,8 @@ func (b *Board) ConnectProduction(w http.ResponseWriter, r *http.Request) {
 		failProduction(w, r, err)
 		return
 	}
-	b.boards.settings.Ring() // errors can become tasks now
+	b.setUpErrors(r.Context(), source)
+	b.boards.settings.Ring()
 	reply.JSON(w, http.StatusCreated, source)
 }
 
@@ -227,8 +228,8 @@ func (b *Board) startProductionWatcher(ctx context.Context) {
 	b.startWatcher(ctx, "production", watcher.Config{Interval: constants.ProductionInterval, Init: b.lookAtProduction, Action: b.lookAtProduction})
 }
 
-// lookAtProduction asks the sources whose answers are too old, and makes tasks of new errors
-// with the switch for it. All that is new at once is one notice. What is new while the person
+// lookAtProduction asks the sources whose answers are too old, and has agents read the new errors
+// if the person wants that. All that is new at once is one notice. What is new while the person
 // does not want to be told is no news later.
 func (b *Board) lookAtProduction(ctx context.Context) {
 	if !b.hasSources() {
@@ -246,9 +247,7 @@ func (b *Board) lookAtProduction(ctx context.Context) {
 	if err != nil {
 		logger.Handler.WarnContext(ctx, "it is not known what is wrong in production", "workspace", b.id, "error", err)
 	}
-	if left := b.tasksFromErrors(ctx, states); left > 0 && b.tellErrorsWait(ctx, left) {
-		return // it has said how many there are
-	}
+	b.takeErrors(ctx, states)
 	if len(news) > 0 && b.tellsOfProduction() {
 		b.crier(ctx, b.noticeOfProduction(news))
 	}

@@ -124,7 +124,7 @@ var Routes = []Route{
 	},
 	{
 		Method: http.MethodPut, Pattern: InWorkspace + "/automation", Name: "UpdateAutomation",
-		Description: "Set the automation switches of a workspace that the body has (issues with issue_label, errors, autoimplement, repair, autosubmit, release).",
+		Description: "Set the automation switches of a workspace that the body has (autoimplement, repair, autosubmit, release).",
 		Tags:        []string{"workspaces"},
 	},
 
@@ -1434,6 +1434,26 @@ var Routes = []Route{
 	{
 		Method: http.MethodGet, Pattern: "/api/inbox", Name: "GetInbox",
 		Description: "What goes no further without the person, over all their workspaces, the newest first. It asks no host: that of the open workspace is asked by GET /shipping.",
+		Tags:        []string{"inbox"},
+	},
+	{
+		Method: http.MethodGet, Pattern: InWorkspace + "/inbox-sources", Name: "GetInboxSources",
+		Description: "From where issues and errors come to the Inbox of a workspace, and what is done with them: nothing (off), an agent writes a task and the person decides (ask), or the task is created (create).",
+		Tags:        []string{"inbox"},
+	},
+	{
+		Method: http.MethodPut, Pattern: InWorkspace + "/inbox-sources/{source}", Name: "UpdateInboxSource",
+		Description: "Change the choice for one source, the label of its issues, or both. The first label sets the source to ask. Answers with all sources.",
+		Tags:        []string{"inbox"},
+	},
+	{
+		Method: http.MethodPost, Pattern: InWorkspace + "/inbox-events/task", Name: "CreateFromEvent",
+		Description: "Put the task for an issue or an error of the Inbox into the backlog. A second request answers with the same task.",
+		Tags:        []string{"inbox"},
+	},
+	{
+		Method: http.MethodPost, Pattern: InWorkspace + "/inbox-events/ignore", Name: "IgnoreEvent",
+		Description: "Take an issue or an error out of the Inbox without a task. An error comes back when it happens in a newer release.",
 		Tags:        []string{"inbox"},
 	},
 	{

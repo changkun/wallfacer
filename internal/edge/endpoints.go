@@ -209,6 +209,10 @@ func (e *Edge) ownEndpoints() map[string]endpoint {
 		// What the users of the app have. The keys of its sources are on this computer.
 		"ListIssues":         {board: (*handler.Board).ListIssues},
 		"GetIssueText":       {board: (*handler.Board).GetIssueText},
+		"GetInboxSources":    {board: (*handler.Board).GetInboxSources},
+		"UpdateInboxSource":  {board: (*handler.Board).UpdateInboxSource},
+		"CreateFromEvent":    {board: (*handler.Board).CreateFromEvent},
+		"IgnoreEvent":        {board: (*handler.Board).IgnoreEvent},
 		"GetProduction":      {board: (*handler.Board).GetProduction},
 		"ConnectProduction":  {board: (*handler.Board).ConnectProduction, needsFolder: true},
 		"ForgetProduction":   {board: (*handler.Board).ForgetProduction},

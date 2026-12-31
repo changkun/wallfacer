@@ -13,8 +13,8 @@ import (
 	"slices"
 	"strings"
 	"sync"
-	"time"
 
+	"latere.ai/x/wallfacer/internal/automation"
 	"latere.ai/x/wallfacer/internal/constants"
 	"latere.ai/x/wallfacer/internal/hooks"
 	"latere.ai/x/wallfacer/internal/look"
@@ -57,14 +57,11 @@ type Workspace struct {
 	Autoimplement *bool `json:"autoimplement,omitzero"`
 	Autosubmit    *bool `json:"autosubmit,omitzero"`
 	Repair        *bool `json:"repair,omitzero"`
-	// ErrorsSince is since when new errors in production become tasks, and nil while they do
-	// not.
-	ErrorsSince *time.Time `json:"errors_since,omitempty"`
-	// Issues has the issues with the label IssueLabel become tasks.
-	Issues     *bool   `json:"issues,omitzero"`
-	IssueLabel *string `json:"issue_label,omitzero"`
 	// Releases are those that are made without a person.
 	Releases *shipchoice.Alone `json:"releases,omitzero"`
+
+	// Inbox is what is done with issues and with errors in production that are no task yet.
+	Inbox automation.Inbox `json:"inbox,omitzero"`
 
 	// Shipping is how the work of all repositories gets to its users, and
 	// ShippingOf has the choices of those that differ, by folder. ShippingFor says

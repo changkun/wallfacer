@@ -133,7 +133,7 @@ func TestRoutes_TasksOfAnotherPerson(t *testing.T) {
 		"ListProjects", "ListNotes", "GetNote", "GetNoteTranscript", "PlayNoteSound", "ListPages", "ServePage", "ListDocs", "GetDoc", "SearchDocs", "ServeDocAsset",
 		"HandleTerminalWS", "GetAgentCommands", "GetChatStarts",
 		"GetShippingReleases", "GetStorage", // which count them only
-		"FindHooks", "ListHookFiles", "FindPrograms", "GetIssueText", "GetShippingProposals", "GetRuleHolders", "ReleaseRuns", "ListReleasedHooks", "ServeReleasedHookOutput", "ShippingChecks", "ShippingCheckLog", "ShippingReviews", "PullToReview", "PullReading",
+		"GetInboxSources", "FindHooks", "ListHookFiles", "FindPrograms", "GetIssueText", "GetShippingProposals", "GetRuleHolders", "ReleaseRuns", "ListReleasedHooks", "ServeReleasedHookOutput", "ShippingChecks", "ShippingCheckLog", "ShippingReviews", "PullToReview", "PullReading",
 		"GetEnvConfig", "ListSystemPrompts", "GetSystemPrompt", "ListDrawings", "GetDrawing",
 		"GitStatus", "GitStatusStream", "GitBranches", "GetLineQuestions",
 		"ExplorerTree", "ExplorerStream", "ExplorerReadFile", "ExplorerBlame", "ExplorerPage", "ExplorerFileStream", "ServeWaitingFile",

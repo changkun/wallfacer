@@ -597,10 +597,20 @@ func (m *MockRunner) CheckAccount(ctx context.Context, account account.ID, envFi
 // Answer delegates to AnswerFn when set; otherwise the agent says nothing.
 func (m *MockRunner) Answer(ctx context.Context, turn runner.AnswerTurn) (string, error) {
 	m.reads(turn.Folders...)
-	if m.AnswerFn != nil {
-		return m.AnswerFn(ctx, turn)
+	m.mu.Lock()
+	answer := m.AnswerFn
+	m.mu.Unlock()
+	if answer != nil {
+		return answer(ctx, turn)
 	}
 	return "", nil
+}
+
+// AnswerFrom replaces AnswerFn while the server may be asking.
+func (m *MockRunner) AnswerFrom(answer func(ctx context.Context, turn runner.AnswerTurn) (string, error)) {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	m.AnswerFn = answer
 }
 
 // GenerateAgentSessionTitle delegates to GenerateAgentSessionTitleFn when

@@ -93,7 +93,7 @@ func TestAutomation_ReleasesWhatHasPassed(t *testing.T) {
 	c := f.api.connect(t, "", "")
 	c.wantRow(t, "release", false)
 	wantReply(t, f.do(http.MethodPut, "/automation", `{"release":"yearly"}`), http.StatusUnprocessableEntity, "release_when_invalid")
-	wantReply(t, f.do(http.MethodPut, "/automation", `{"errors":false}`), http.StatusOK, `"release":"off"`)
+	wantReply(t, f.do(http.MethodPut, "/automation", `{"repair":false}`), http.StatusOK, `"release":"off"`)
 	if code := f.release(t, testrepo.Tip(t, f.repo, "HEAD"), "v0.0.9", ""); code != "" {
 		t.Fatalf("the first release was refused: %s", code)
 	}

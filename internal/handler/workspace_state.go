@@ -84,7 +84,7 @@ func (b *Board) state(r *http.Request) workspaceState {
 	if limit := b.maxConcurrentTasks(); limit != unlimitedTasks {
 		state.ParallelLimit = limit
 	}
-	for _, name := range []string{"auto-promote", "auto-retry", "auto-submit", "host", "issues", "errors", "release"} {
+	for _, name := range []string{"auto-promote", "auto-retry", "auto-submit", "host", "release"} {
 		state.WatcherHealth = append(state.WatcherHealth, b.breakers[name].healthEntry(name))
 	}
 	return state
@@ -100,11 +100,6 @@ type automationSwitches struct {
 	// Repair sends the agent what the host says about its work: checks that fail, conflicts,
 	// and reviews of people who may write to the repository.
 	Repair bool `json:"repair"`
-	// Errors makes a task of each new error in production.
-	Errors bool `json:"errors"`
-	// Issues makes a task of each issue that has the label.
-	Issues     bool   `json:"issues"`
-	IssueLabel string `json:"issue_label"` // kept while the switch is off
 	// Release is when releases are made of what has passed its checks.
 	Release shipchoice.Rhythm `json:"release"`
 }
@@ -114,9 +109,6 @@ func (b *Board) automationSwitches() automationSwitches {
 		Autoimplement: b.autoimplement.Load(),
 		Autosubmit:    b.autosubmit.Load(),
 		Repair:        b.repairs.Load(),
-		Errors:        b.errorsSince.Load() != nil,
-		Issues:        b.takesIssues.Load(),
-		IssueLabel:    value(b.issueLabel.Load()),
 		Release:       b.releasesAlone().When(),
 	}
 }
@@ -125,14 +117,10 @@ func (b *Board) automationSwitches() automationSwitches {
 // returns all of them. What was switched on starts at once.
 func (b *Board) UpdateAutomation(w http.ResponseWriter, r *http.Request) {
 	req, ok := decodeBody[struct {
-		Autoimplement *bool   `json:"autoimplement"`
-		Autosubmit    *bool   `json:"autosubmit"`
-		Repair        *bool   `json:"repair"`
-		Errors        *bool   `json:"errors"`
-		Issues        *bool   `json:"issues"`
-		IssueLabel    *string `json:"issue_label"`
-
-		Release *shipchoice.Rhythm `json:"release"`
+		Autoimplement *bool              `json:"autoimplement"`
+		Autosubmit    *bool              `json:"autosubmit"`
+		Repair        *bool              `json:"repair"`
+		Release       *shipchoice.Rhythm `json:"release"`
 	}](w, r)
 	if !ok {
 		return
@@ -140,14 +128,6 @@ func (b *Board) UpdateAutomation(w http.ResponseWriter, r *http.Request) {
 	if req.Release != nil && !req.Release.IsKnown() {
 		fail(w, r, failReleaseWhen, nil)
 		return
-	}
-	takes, label, refused := b.checkIssues(r.Context(), req.Issues, req.IssueLabel)
-	if refused != nil {
-		refused.answer(w, r)
-		return
-	}
-	if label != nil {
-		b.issueLabel.Store(label)
 	}
 	// All switches are set before the first pass starts, which goes by all of them.
 	var passes []func(context.Context)
@@ -159,8 +139,6 @@ func (b *Board) UpdateAutomation(w http.ResponseWriter, r *http.Request) {
 		{req.Autoimplement, b.SetAutoimplement, b.tryAutoPromote},
 		{req.Autosubmit, b.SetAutosubmit, b.tryAutoSubmit},
 		{req.Repair, b.repairs.Store, b.lookAtHost},
-		{req.Errors, b.setErrors, b.lookAtProduction},
-		{takes, b.takesIssues.Store, b.tasksFromIssues},
 	} {
 		if sw.wanted == nil {
 			continue
@@ -177,10 +155,6 @@ func (b *Board) UpdateAutomation(w http.ResponseWriter, r *http.Request) {
 	b.startPasses(passes...)
 	set := workspace.Switches{
 		Autoimplement: req.Autoimplement, Autosubmit: req.Autosubmit, Repair: req.Repair,
-		Issues: takes, IssueLabel: label,
-	}
-	if req.Errors != nil {
-		set.ErrorsSince = new(value(b.errorsSince.Load()))
 	}
 	if req.Release != nil {
 		set.Releases = b.alone.Load()

@@ -24,8 +24,7 @@ import (
 )
 
 // A task can begin with an issue of a tracker. The person chooses one, reads its text as the
-// prompt of a new task, and starts it. How issues become tasks without that is in
-// automation_labels.go.
+// prompt of a new task, and starts it. How issues come to the Inbox is in inbox_issues.go.
 
 var (
 	failIssueAddress = newFailure(http.StatusBadRequest, "issue_address_invalid",

@@ -365,7 +365,7 @@ func TestRules_AreOnTheStream(t *testing.T) {
 	team.says(t, rules.Rules{Alone: rules.AloneStart})
 	next(`"idle":["autosubmit","release"]`)
 	team.says(t, rules.Rules{Alone: rules.AloneNothing})
-	next(`"idle":["autoimplement","autosubmit","errors","issues","release","repair"]`)
+	next(`"idle":["autoimplement","autosubmit","release","repair"]`)
 	team.says(t, rules.Rules{OwnersRelease: true})
 	next(`"idle":["release"]`)
 	team.about = "github.com/acme/other"

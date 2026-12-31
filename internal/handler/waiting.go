@@ -16,6 +16,7 @@ import (
 
 	"latere.ai/x/pkg/sanitize"
 
+	"latere.ai/x/wallfacer/internal/automation"
 	"latere.ai/x/wallfacer/internal/production"
 	"latere.ai/x/wallfacer/internal/project"
 	"latere.ai/x/wallfacer/internal/shipping"
@@ -42,6 +43,8 @@ func (b *Board) waiting(ctx context.Context, who *store.Principal) (map[string]*
 			needs[id] = n
 		}
 	}
+	issues, noIssues := b.needsOfIssues(tasks)
+	maps.Copy(needs, issues)
 	proposals, notRead := b.needsOfNotes()
 	maps.Copy(needs, proposals)
 
@@ -57,7 +60,7 @@ func (b *Board) waiting(ctx context.Context, who *store.Principal) (map[string]*
 			}
 		}
 	}
-	return needs, errors.Join(notShipped, notRead, noProjects)
+	return needs, errors.Join(notShipped, noIssues, notRead, noProjects)
 }
 
 // needsOfTasks returns the tasks that wait, what somebody has written about one, and the hooks
@@ -131,6 +134,8 @@ func (b *Board) needsOfShipping(ctx context.Context, tasks []store.Task) (map[st
 	if err != nil {
 		err = fmt.Errorf("read what is wrong in production: %w", err)
 	}
+	events, notKnown := b.book.Events()
+	err = errors.Join(err, notKnown)
 	sources := b.lastRead(ctx, hasRepaired(states, tasks))
 	for _, s := range sources {
 		in := &InboxRepository{Folder: s.Folder, Name: s.Name, Branch: s.Branch}
@@ -163,10 +168,15 @@ func (b *Board) needsOfShipping(ctx context.Context, tasks []store.Task) (map[st
 		if i := slices.IndexFunc(states, func(s production.State) bool { return s.Source.ID == e.Source }); states[i].Source.Kind == production.Address {
 			title, why = states[i].Source.Address+" is down", e.Fault.Title
 		}
-		needs["error "+e.Source+" "+e.Fault.ID] = &need{
+		n := &need{
 			Kind: InboxError, Title: sanitize.Truncate(title, longestSaid), why: sanitize.Truncate(why, longestSaid),
 			At: e.WaitsSince(), Path: pathOfShipping, Error: &e,
 		}
+		name := automation.NameOf(store.About{Kind: store.AboutError, Source: e.Source, ID: e.Fault.ID})
+		if event, is := events[name]; is && event.IsRead() {
+			n.Event = shownEvent(name, event, tasks)
+		}
+		needs["error "+e.Source+" "+e.Fault.ID] = n
 	}
 	return needs, err
 }

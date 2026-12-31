@@ -188,7 +188,7 @@ page can say how it goes on:
   task is for it, and it was not put aside. Nothing has to be marked as read. It comes with the stream of the tasks.
 - **The day** has the same errors.
 - **The automation** makes a task of each new error when the person has switched that on, see
-  [What Runs by Itself](../shared/automation.md#tasks-from-errors). An address that is down stays with the person.
+  [Issues and Errors Come to the Inbox](../shared/inbox-triage.md). An address that is down stays with the person.
 
 ## API
 

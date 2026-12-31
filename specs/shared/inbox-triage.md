@@ -1,6 +1,6 @@
 ---
 title: Issues and Errors Come to the Inbox
-status: drafted
+status: complete
 depends_on:
   - specs/shared/automation.md
   - specs/shared/around-projects.md
@@ -86,10 +86,10 @@ Whoever sets the label has read what was there at that moment. So the label vouc
 
 At most 20 issues of a workspace are events that wait or open tasks that were created without the person. The issue
 that has waited longest is first, and the next one follows when there is room. An agent reads at most 20 issues in 24 hours,
-those that it reads again included.
+those that it reads again included. An event counts when it was read.
 
 An event of an issue leaves the Inbox when the issue is closed, loses the label or is assigned to somebody else. It is
-read again when its text has changed.
+read again when its text has changed. When a source is switched off, its events that wait are gone.
 
 **Errors.** An error is an event when it began after the choice was made. Each has
 one task, ever: an error that comes back after its fix is in the Inbox without a new task, because the first one did
@@ -122,9 +122,10 @@ has to answer.
 
 | It cannot answer | What happens |
 |---|---|
-| The account has reached its limit, no program is there, or no answer comes | The step rests, for twice as long each time, and tries again |
-| Three times without a usable answer | The event waits for the person, also with Create task. Its task has the text of the event alone |
-| The limit of a day is reached | Issues wait at their tracker, errors in the Inbox with Fix |
+| The account has reached its limit, or no program is there | The step rests, for twice as long each time, and tries again. Neither speaks against the event, and nothing of the limit of the day is used |
+| No usable answer | The same, but it counts as one of three tries and as one of the day |
+| Three tries without a usable answer | The event waits for the person, also with Create task. Its task has the text of the event alone |
+| No agent has read an issue for ten minutes, for whatever reason, such as the limit of a day | The issue is in the Inbox with its own text, and the box appears later. An error is there already, with Fix |
 
 **An event that asks for the same as an open task** waits for the person, also with Create task. The row names the
 task.
@@ -155,7 +156,7 @@ rows of other workspaces too.
 
 An error without an event, such as one from before the choice, has **Fix** as before.
 
-An event of an issue is in the Inbox once the agent has answered. The person is told then, by the same setting as for
+An event of an issue is in the Inbox once the agent has answered, or after ten minutes. The person is told then, by the same setting as for
 everything that waits. An error is there at once, and the box appears when the agent has answered.
 
 The bar of the page has a button that leads to the choices.
@@ -170,6 +171,9 @@ Settings › a workspace › **Inbox sources**, a row for each source:
   ever without a word. The answer is `issue_label_unknown` (422) otherwise. Upper and lower case do not count. An empty
   label sets the source to Off
 - a source that is not connected has a button that leads to where it is connected
+- why nothing comes or why no agent reads at the moment, such as the limit of the account
+
+GitHub is listed for a workspace with a repository there, and errors are not listed on a board that a team shares.
 
 A rule of the organization against starting by itself holds Create task: events are asked about then, and the row names the
 organization.
@@ -201,7 +205,7 @@ type pages struct {
 	Taken   map[string]time.Time // what a task was created for, by itself or from the Inbox
 	Ignored map[string]time.Time // issues
 	Events  map[string]Event     // that wait, by what they are about
-	Read    map[string][]time.Time // when an agent began to read one, by issue and error, of the last 24 hours
+	Read    map[string][]time.Time // when an agent has read one, by issue and error, of the last 24 hours
 	…                            // of releases, see automation.md
 }
 type Event struct {
@@ -233,14 +237,14 @@ errors with its time. A label whose switch was off stays, with Off.
 
 | Route | What it does |
 |---|---|
-| `GET …/inbox-sources` | `sources`: for each that can be there its `id`, `takes`, `label`, `places`, `connected` |
-| `PUT …/inbox-sources/{source}` | `takes` and `label`, each optional. Answers with all |
+| `GET …/inbox-sources` | `sources`: for each that can be there its `id`, `takes`, `label`, `places`, `connected` and `problem`. `held_by`: the organization whose rule has the person asked with Create task, or nothing |
+| `PUT …/inbox-sources/{source}` | `takes` and `label`, each optional. Answers with all. `inbox_source_not_found` (404), `inbox_choice_invalid`, `issue_label_missing` and `issue_label_unknown` (422) |
 | `POST …/inbox-events/task` | `{id}`: creates the task and answers with it. Once: a second request gets the same task |
-| `POST …/inbox-events/ignore` | `{id}` |
+| `POST …/inbox-events/ignore` | `{id}`. For both, `inbox_event_not_found` (404) is one that waits no more and has no task |
 | `GET /api/inbox` | An item has `event` with `id`, `url`, `source` and `proposal`. The new kind is `issue` |
 
-`PUT …/automation` has `issues`, `issue_label` and `errors` no more. `watcher_health` has `events` for the
-agent that reads, beside `issues` and `errors`.
+`PUT …/automation` has `issues`, `issue_label` and `errors` no more, and neither has `watcher_health`: what is wrong with a
+source is its `problem`.
 
 ## What it costs
 

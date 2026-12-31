@@ -120,7 +120,7 @@ it, and the list says so when GitHub refuses. The form that registers an app ask
 
 ## Left out
 
-- **Tasks that make themselves from issues** are in [What Runs by Itself](../shared/automation.md#tasks-from-issues):
+- **Tasks that make themselves from issues** are in [Issues and Errors Come to the Inbox](../shared/inbox-triage.md):
   by a label that somebody has set who may decide it.
 - **Writing to an issue**: comments, labels, who works on it. The pull request shows up on the issue by itself.
 - **Following an issue** that changes while the task is at work.

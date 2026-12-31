@@ -5,7 +5,6 @@ package handler
 
 import (
 	"context"
-	"fmt"
 
 	"github.com/google/uuid"
 
@@ -49,12 +48,4 @@ func actorTypeFor(c *auth.Identity) store.ActorType {
 		return store.ActorService
 	}
 	return store.ActorUser
-}
-
-// counted puts a number and what it counts into a sentence.
-func counted(n int, thing string) string {
-	if n == 1 {
-		return "1 " + thing
-	}
-	return fmt.Sprintf("%d %ss", n, thing)
 }

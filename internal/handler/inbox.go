@@ -50,6 +50,9 @@ type InboxItem struct {
 	Deployment *shipping.Deployed      `json:"deployment,omitzero"`
 	Hook       *store.HookRun          `json:"hook,omitzero"`
 	Error      *shipping.ErrorNote     `json:"error,omitzero"`
+	// Event is what an issue or an error is as long as it is no task. An error has none before an
+	// agent has read it, or when none is to do that.
+	Event *InboxEvent `json:"event,omitzero"`
 }
 
 // InboxKind is what an item is about.
@@ -68,6 +71,7 @@ const (
 	InboxRelease    InboxKind = "release"    // it was not made
 	InboxHook       InboxKind = "hook"       // it failed after a release
 	InboxError      InboxKind = "error"      // of the released app
+	InboxIssue      InboxKind = "issue"      // it has a label for which a task is to be made
 	InboxPaused     InboxKind = "paused"     // nothing can be merged into a folder
 	InboxNote       InboxKind = "note"       // it has proposals to decide on
 	InboxTeam       InboxKind = "team"       // somebody asks the person to take a task, or has done something with one of theirs

@@ -86,11 +86,18 @@ func (b *Book) Forget(folder string) error {
 }
 
 // with returns all with one value set, and leaves all as it is.
-func with[V any](all map[string]V, name string, value V) map[string]V {
+func with[K comparable, V any](all map[K]V, name K, value V) map[K]V {
 	all = maps.Clone(all)
 	if all == nil {
-		all = map[string]V{}
+		all = map[K]V{}
 	}
 	all[name] = value
+	return all
+}
+
+// without returns a map without an entry, and leaves the one that others may read as it is.
+func without[K comparable, V any](all map[K]V, name K) map[K]V {
+	all = maps.Clone(all)
+	delete(all, name)
 	return all
 }

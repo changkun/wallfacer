@@ -13,6 +13,7 @@ import (
 
 	"github.com/google/uuid"
 
+	"latere.ai/x/wallfacer/internal/automation"
 	"latere.ai/x/wallfacer/internal/logger"
 	"latere.ai/x/wallfacer/internal/prompts"
 	"latere.ai/x/wallfacer/internal/shipping/shipchoice"
@@ -284,15 +285,12 @@ type Switches struct {
 	Autoimplement *bool
 	Autosubmit    *bool
 	Repair        *bool
-	ErrorsSince   *time.Time // the zero time takes it back
-	Issues        *bool
-	IssueLabel    *string
 	Releases      *shipchoice.Alone
 }
 
 // Switches returns the stored switches of the workspace.
 func (w Workspace) Switches() Switches {
-	return Switches{w.Autoimplement, w.Autosubmit, w.Repair, w.ErrorsSince, w.Issues, w.IssueLabel, w.Releases}
+	return Switches{w.Autoimplement, w.Autosubmit, w.Repair, w.Releases}
 }
 
 // SetSwitches stores the switches that are set in s for a workspace.
@@ -301,12 +299,16 @@ func (m *Manager) SetSwitches(id string, s Switches) error {
 		ws.Autoimplement = cmp.Or(s.Autoimplement, ws.Autoimplement)
 		ws.Autosubmit = cmp.Or(s.Autosubmit, ws.Autosubmit)
 		ws.Repair = cmp.Or(s.Repair, ws.Repair)
-		ws.Issues = cmp.Or(s.Issues, ws.Issues)
-		ws.IssueLabel = cmp.Or(s.IssueLabel, ws.IssueLabel)
 		ws.Releases = cmp.Or(s.Releases, ws.Releases)
-		if ws.ErrorsSince = cmp.Or(s.ErrorsSince, ws.ErrorsSince); ws.ErrorsSince != nil && ws.ErrorsSince.IsZero() {
-			ws.ErrorsSince = nil
-		}
+		return nil
+	})
+	return err
+}
+
+// SetInbox stores what a workspace does with issues and errors that are no task yet.
+func (m *Manager) SetInbox(id string, inbox automation.Inbox) error {
+	_, err := m.change(id, func(ws *Workspace) error {
+		ws.Inbox = inbox
 		return nil
 	})
 	return err

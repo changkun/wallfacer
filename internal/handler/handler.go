@@ -66,8 +66,8 @@ type Handler struct {
 	atRest atRest
 	// linear is the connection of the person to Linear. Nil until SetLinear.
 	linear *linear.Connection
-	// takingIssues is held while tasks are made of issues with a label. Two workspaces can have
-	// the same repository, and one task is enough.
+	// takingIssues is held while issues with a label come to the Inbox. Two workspaces can have
+	// the same repository, and one event is enough.
 	takingIssues sync.Mutex
 	// speech is what writes down what is said. Nil until SetSpeech.
 	speech *speech.Choice

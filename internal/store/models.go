@@ -150,6 +150,9 @@ const (
 	// SandboxActivityPullReview is a usage-attribution-only activity for the review of a pull
 	// request that no task has made.
 	SandboxActivityPullReview SandboxActivity = "pull-review"
+	// SandboxActivityTriage is a usage-attribution-only activity for the task that an agent
+	// writes for an issue or an error.
+	SandboxActivityTriage SandboxActivity = "triage"
 	// SandboxActivityAgentDraft is a usage-attribution-only activity for the draft of an agent.
 	SandboxActivityAgentDraft SandboxActivity = "agent-draft"
 	// SandboxActivitySpecCheck is a usage-attribution-only activity for the comparison of a spec

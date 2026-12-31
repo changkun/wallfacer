@@ -9,6 +9,7 @@ import (
 	"net/http"
 	"slices"
 	"strings"
+	"sync"
 	"testing"
 	"time"
 
@@ -51,14 +52,22 @@ func (a *api) noteOf(t *testing.T, e calendar.Event) (n notes.Note) {
 	return n
 }
 
-// answers has every agent without tools give this answer, or fail.
-func (a *api) answers(text string, err error) (asked *[]string) {
-	asked = new([]string)
-	a.r.AnswerFn = func(_ context.Context, turn runner.AnswerTurn) (string, error) {
-		*asked = append(*asked, turn.Prompt)
+// answers has every agent without tools give this answer from now on, or fail. It returns what
+// tells the prompts so far.
+func (a *api) answers(text string, err error) (asked func() []string) {
+	var mu sync.Mutex
+	var prompts []string
+	a.r.AnswerFrom(func(_ context.Context, turn runner.AnswerTurn) (string, error) {
+		mu.Lock()
+		defer mu.Unlock()
+		prompts = append(prompts, turn.Prompt)
 		return text, err
+	})
+	return func() []string {
+		mu.Lock()
+		defer mu.Unlock()
+		return slices.Clone(prompts)
 	}
-	return asked
 }
 
 // texts are what the person was told, without how soon the event is.
@@ -118,8 +127,8 @@ func TestAtEvent_Prepare(t *testing.T) {
 		"What has landed since:\n\n- “Buy a cake”, " + today + "\n",
 		"Tasks at work, or waiting for this person:\n\n- “Fix the login” failed\n",
 	} {
-		if !strings.Contains((*asked)[0], want) {
-			t.Errorf("the agent is not told %q:\n%s", want, (*asked)[0])
+		if !strings.Contains(asked()[0], want) {
+			t.Errorf("the agent is not told %q:\n%s", want, asked()[0])
 		}
 	}
 	got := told()

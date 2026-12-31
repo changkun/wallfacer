@@ -35,3 +35,7 @@ func (a Asked) Vouched() (text Text, ok bool) {
 	text.Posts = slices.Concat(a.Posts[:1], slices.DeleteFunc(slices.Clone(a.Posts[1:]), since))
 	return text, true
 }
+
+// MostListed is how many issues a [Tracker] names at once. When there are more, those that have
+// changed last are in the list.
+const MostListed = 100

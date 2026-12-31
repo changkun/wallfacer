@@ -84,6 +84,11 @@ type earlierWorkspace struct {
 	Autotest bool   `json:"autotest"`
 	Review   bool   `json:"review"`
 	Workflow string `json:"workflow"`
+	// Issues was the switch that made a task of each issue with the label IssueLabel, and
+	// ErrorsSince is since when each new error in production became one.
+	Issues      bool   `json:"issues"`
+	IssueLabel  string `json:"issue_label"`
+	ErrorsSince string `json:"errors_since"`
 }
 
 func readWorkspaces(raw []byte, change func(*record, earlierWorkspace)) ([]*record, error) {
@@ -363,6 +368,36 @@ func (m *migration) convertSwitches() error {
 			w.set("repair", true)
 		}
 		w.drop("revise", "autosync")
+	})
+	if errors.Is(err, fs.ErrNotExist) {
+		return nil
+	}
+	return err
+}
+
+// inboxForm is the form since which it is said for each source what is done with its issues or
+// errors.
+const inboxForm = 6
+
+// convertInbox goes on to make a task of each issue and of each error where that was on.
+func (m *migration) convertInbox() error {
+	err := m.changeWorkspaces(func(w *record, was earlierWorkspace) {
+		inbox := map[string]any{}
+		if was.IssueLabel != "" {
+			takes := "off"
+			if was.Issues {
+				takes = "create"
+			}
+			tracker := map[string]string{"takes": takes, "label": was.IssueLabel}
+			inbox["github"], inbox["linear"] = tracker, tracker
+		}
+		if was.ErrorsSince != "" {
+			inbox["errors"] = map[string]string{"takes": "create", "since": was.ErrorsSince}
+		}
+		if len(inbox) > 0 {
+			w.set("inbox", inbox)
+		}
+		w.drop("issues", "issue_label", "errors_since")
 	})
 	if errors.Is(err, fs.ErrNotExist) {
 		return nil

@@ -26,6 +26,7 @@ const (
 	Chat    Kind = "chat"
 	Note    Kind = "note"
 	Pull    Kind = "pull"    // a request of somebody, that no task has made
+	Event   Kind = "event"   // an issue or an error that is no task yet
 	Draft   Kind = "agent"   // the description of another agent
 	Account Kind = "account" // whether an agent of it answers
 )

@@ -298,12 +298,6 @@ export interface AutomationSwitches {
    * and reviews of people who may write to the repository.
    */
   repair: boolean;
-  /** Errors makes a task of each new error in production. */
-  errors: boolean;
-  /** Issues makes a task of each issue that has the label. */
-  issues: boolean;
-  /** kept while the switch is off */
-  issue_label: string;
   /** Release is when releases are made of what has passed its checks. */
   release: ReleaseRhythm;
 }
@@ -1672,6 +1666,16 @@ export interface Inbox {
   unread: string[];
 }
 
+/** InboxEvent is an issue or an error in the Inbox that is no task yet. */
+export interface InboxEvent {
+  id: string;
+  source: InboxSourceID;
+  /** its page at the source, which can be empty */
+  url: string;
+  /** Proposal is the task that an agent has written, or null when none has. */
+  proposal: InboxProposal | null;
+}
+
 /**
  * An InboxItem is one thing that waits for the person. Below the page that it opens it has what
  * the button for its usual step needs, which depends on its kind.
@@ -1699,15 +1703,32 @@ export interface InboxItem {
   deployment?: ShippingDeployment;
   hook?: HookRun;
   error?: ProductionError;
+  /**
+   * Event is what an issue or an error is as long as it is no task. An error has none before an
+   * agent has read it, or when none is to do that.
+   */
+  event?: InboxEvent;
 }
 
 /** InboxKind is what an item is about. */
-export type InboxKind = 'branch' | 'change' | 'deployment' | 'error' | 'hook' | 'hooks' | 'message' | 'note' | 'paused' | 'release' | 'task' | 'team';
+export type InboxKind = 'branch' | 'change' | 'deployment' | 'error' | 'hook' | 'hooks' | 'issue' | 'message' | 'note' | 'paused' | 'release' | 'task' | 'team';
 
 /** InboxProject is enough of a project to show it. The ID of the first one is empty. */
 export interface InboxProject {
   id: string;
   name: string;
+}
+
+/** InboxProposal is the task that an agent has written for an event. */
+export interface InboxProposal {
+  title: string;
+  /** Markdown */
+  text: string;
+  /** what has to be true in the end */
+  done: string[];
+  /** Like is a task with the same subject, or null, and Same reports that it does all of it. */
+  like: ShippingTask | null;
+  same: boolean;
 }
 
 /** InboxRepository is enough of a repository to show it and to act on it. */
@@ -1717,6 +1738,44 @@ export interface InboxRepository {
   /** is empty where nothing depends on it */
   branch: string;
 }
+
+/** InboxSource is one of them with what was chosen for it. */
+export interface InboxSource {
+  id: InboxSourceID;
+  takes: InboxTakes;
+  /** the issues that have it come to the Inbox; kept while it is off */
+  label: string;
+  /**
+   * Places are the repositories, the teams that were chosen, or what says which errors there
+   * are. Without any, Linear has all teams of the person.
+   */
+  places: string[];
+  connected: boolean;
+  /**
+   * Problem is why nothing comes from it at the moment, or why no agent reads what does. It is
+   * empty while all is well.
+   */
+  problem: string;
+}
+
+/** SourceID names a source of events. */
+export type InboxSourceID = 'errors' | 'github' | 'linear';
+
+/** InboxSources has from where issues and errors can come to the Inbox of a workspace. */
+export interface InboxSources {
+  sources: InboxSource[];
+  /**
+   * HeldBy is the organization whose rule has the person asked also where tasks are to be
+   * created without them, and empty when none has.
+   */
+  held_by: string;
+}
+
+/**
+ * Takes is what a workspace does with the events of a source: with the issues that have a
+ * label, or with the new errors in production.
+ */
+export type InboxTakes = 'ask' | 'create' | 'off';
 
 /** An Invitation is a link that lets one person join an organization. */
 export interface Invitation {
@@ -3281,7 +3340,7 @@ export interface RuntimeStatusResponse {
  * sandbox-per-activity configuration. Review and Note are usage-attribution-only
  * values that appear in UsageBreakdown and turn logs.
  */
-export type SandboxActivity = 'agent-draft' | 'agent-session' | 'commit_message' | 'hook' | 'implementation' | 'note' | 'oversight' | 'oversight-test' | 'pull-review' | 'refinement' | 'review' | 'spec-check' | 'test' | 'testing' | 'title';
+export type SandboxActivity = 'agent-draft' | 'agent-session' | 'commit_message' | 'hook' | 'implementation' | 'note' | 'oversight' | 'oversight-test' | 'pull-review' | 'refinement' | 'review' | 'spec-check' | 'test' | 'testing' | 'title' | 'triage';
 
 /**
  * savedResponse answers a request that stored something and has nothing else to
@@ -5038,7 +5097,7 @@ export interface WatcherHealth {
 }
 
 /** A Kind is what an agent can work at. */
-export type WorkKind = 'account' | 'agent' | 'chat' | 'note' | 'pull' | 'task';
+export type WorkKind = 'account' | 'agent' | 'chat' | 'event' | 'note' | 'pull' | 'task';
 
 /** A Piece is what an agent works at. */
 export interface WorkPiece {

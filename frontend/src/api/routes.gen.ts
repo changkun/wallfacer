@@ -68,6 +68,8 @@ import type {
   HookFiles,
   Hooks,
   Inbox,
+  InboxSources,
+  InboxTakes,
   Invitation,
   IssueList,
   IssueText,
@@ -300,15 +302,12 @@ export interface Routes {
   'GET ': {
     answer: WorkspaceState;
   };
-  /** Set the automation switches of a workspace that the body has (issues with issue_label, errors, autoimplement, repair, autosubmit, release). */
+  /** Set the automation switches of a workspace that the body has (autoimplement, repair, autosubmit, release). */
   'PUT /automation': {
     body: {
       autoimplement?: boolean | null;
       autosubmit?: boolean | null;
       repair?: boolean | null;
-      errors?: boolean | null;
-      issues?: boolean | null;
-      issue_label?: string | null;
       release?: ReleaseRhythm | null;
     };
     answer: AutomationSwitches;
@@ -1849,6 +1848,34 @@ export interface Routes {
   /** What goes no further without the person, over all their workspaces, the newest first. It asks no host: that of the open workspace is asked by GET /shipping. */
   'GET /api/inbox': {
     answer: Inbox;
+  };
+  /** From where issues and errors come to the Inbox of a workspace, and what is done with them: nothing (off), an agent writes a task and the person decides (ask), or the task is created (create). */
+  'GET /inbox-sources': {
+    answer: InboxSources;
+  };
+  /** Change the choice for one source, the label of its issues, or both. The first label sets the source to ask. Answers with all sources. */
+  'PUT /inbox-sources/{source}': {
+    body: {
+      takes?: InboxTakes | null;
+      label?: string | null;
+    };
+    answer: InboxSources;
+  };
+  /** Put the task for an issue or an error of the Inbox into the backlog. A second request answers with the same task. */
+  'POST /inbox-events/task': {
+    body: {
+      /** of the event, as an item of the Inbox has it */
+      id: string;
+    };
+    answer: Task;
+  };
+  /** Take an issue or an error out of the Inbox without a task. An error comes back when it happens in a newer release. */
+  'POST /inbox-events/ignore': {
+    body: {
+      /** of the event, as an item of the Inbox has it */
+      id: string;
+    };
+    answer: null;
   };
   /** What the person was told in the last two weeks, the newest first and at most fifty. */
   'GET /api/notices': {
