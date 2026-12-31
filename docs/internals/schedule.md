@@ -1,6 +1,6 @@
 # Schedule
 
-What is coming for the person whose computer this is, what they planned for it, and how a reminder reaches them. What a person sees is in the [guide](../guide/schedule.md). Routines and tasks that start at a date are tasks of a workspace and are described in [Automation](automation.md#routines); the console puts them into the same lists. `GET …/routines/runs` has the runs between two times, computed by the same code that starts them (`routineTimes`), with one run a day of a routine that runs more often.
+What is coming for the person whose computer this is, what they planned for it, and how a reminder reaches them. What a person sees is in the [guide](../guide/schedule.md). Routines and tasks that start at a date are tasks of a workspace and are described in [Automation](automation.md#routines); the console puts them into the same lists. `GET …/routines/runs` has the runs between two times, computed by the same code that starts them (`RoutineTimes`), with one run a day of a routine that runs more often.
 
 | Package | What it does |
 |---|---|
@@ -123,7 +123,7 @@ The task of an event gets the text of the plan and nothing of the event. Others 
 
 The calendar has only what has a time. What waits for the person is in the [Inbox](automation.md#what-waits-for-the-person).
 
-The daily summary (`internal/edge/day.go`) is no plan of an event, so it is not a step of `Follow`. A loop looks every half minute at the time that the settings name, by the clock of the computer. `Book.TellDay` stores that time before the notice goes out, so it comes once also after a restart. It counts the events of today that are not over, the items of the Inbox (`Handler.Inbox`), and what has landed since yesterday began (`Handler.LandedSince`). It leads to the Inbox when something is in it and else to the schedule, and says nothing on a day without anything.
+The daily summary (`internal/edge/day.go`) is no plan of an event, so it is not a step of `Follow`. A loop looks every half minute at the time that the settings name, by the clock of the computer. `Book.TellDay` stores that time before the notice goes out, so it comes once also after a restart. It counts the events of today that are not over, the items of the Inbox (`App.Inbox`), and what has landed since yesterday began (`App.LandedSince`). It leads to the Inbox when something is in it and else to the schedule, and says nothing on a day without anything.
 
 ## Bringing a Message to the Person
 
@@ -131,7 +131,7 @@ The daily summary (`internal/edge/day.go`) is no plan of an event, so it is not 
 
 The texts of an event were written by others. They are therefore arguments of the command and no part of a script, and the markup in them is escaped, which a desktop would read.
 
-Besides the reminders, the boards give it what [needs the person](automation.md#telling-the-person). Such a notice names its workspace, and a page opens that one before it follows the path. It also names its tasks: somebody who is signed in gets it, and finds it in `GET /api/notices`, only when they see the workspace and each of these tasks (`Handler.SeesNotice`).
+Besides the reminders, the boards give it what [needs the person](automation.md#telling-the-person). Such a notice names its workspace, and a page opens that one before it follows the path. It also names its tasks: somebody who is signed in gets it, and finds it in `GET /api/notices`, only when they see the workspace and each of these tasks (`App.SeesNotice`).
 
 Each tab gets the notice, and the person sees it once:
 

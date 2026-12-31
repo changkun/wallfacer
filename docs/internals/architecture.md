@@ -23,7 +23,7 @@ Wallfacer is one program written in Go. `wallfacer run` starts a server on the u
 | chat | agent session: `internal/agentsession`, `…/agent` below the [address of the workspace](api-and-transport.md#the-address-of-a-workspace) |
 | model, account | `harness.Choice`, `harness.Account`. The program that runs a model is a harness, or `sandbox` in the fields of tasks |
 | workspace | workspace, and group in the names of `internal/workspace`, such as `LoadGroups` |
-| open workspace | `Board` in `internal/handler` |
+| open workspace | `Board` in `internal/core`; the one in `internal/handler` answers the requests about it |
 | working copy | worktree |
 | summary of a run | oversight |
 | review | `internal/review`, a kind of [hook](hooks.md#how-a-review-runs); `internal/adversarial` for the debate |
@@ -39,7 +39,8 @@ flowchart TB
     Console["Console<br/>frontend/src"]
     subgraph Server["wallfacer run"]
         Edge["edge<br/>puts the server together,<br/>sign-in, terminal, windows"]
-        Handler["handler<br/>the core: API and automation"]
+        Handler["handler<br/>the API"]
+        Core["core<br/>boards and automation"]
         Work["work<br/>changes of tasks"]
         Session["agentsession<br/>the chat"]
         Spec["spec<br/>spec files"]
@@ -54,13 +55,15 @@ flowchart TB
 
     Console -->|"HTTP, event streams"| Edge
     Edge --> Handler
-    Handler --> Work
+    Edge --> Core
+    Handler --> Core
+    Core --> Work
     Work --> Store
     Work --> Runner
-    Handler --> Runner
-    Handler --> Session
-    Handler --> Spec
-    Handler --> Workspace
+    Core --> Runner
+    Core --> Session
+    Core --> Spec
+    Core --> Workspace
     Runner --> Workspace
     Workspace --> Store
     Runner --> Executor
@@ -70,14 +73,15 @@ flowchart TB
     Runner --> Repos
     Spec --> Repos
     Store --> Data
-    Store -.->|"tells of changes"| Handler
+    Store -.->|"tells of changes"| Core
 ```
 
-An arrow means that one part uses another. Four directions are worth knowing:
+An arrow means that one part uses another. Five directions are worth knowing:
 
 - `store` starts no agent and knows nothing of git or HTTP. It checks which state may follow which, writes, and tells its subscribers.
 - `work` changes tasks for whoever wants it: it makes them, starts them, tells their agents something, and has the work reviewed, brought up to date, accepted or given up. It knows no HTTP and no sentence for a person, and never asks git.
-- `runner` works on tasks that `work` has started, and changes them when an agent ends. When a task is started is decided in `handler`, by a request or by a watcher of the [automation](automation.md).
+- `runner` works on tasks that `work` has started, and changes them when an agent ends. When a task is started is decided in `core`, for a person or by a watcher of the [automation](automation.md).
+- `core` has everything that works without a request. An `App` is what all workspaces share, a `Board` is one open workspace. It imports neither `handler` nor a program, and no server side of HTTP. `handler` reads a request, asks the core and writes the answer, which can also be the [refusal](api-and-transport.md#refusals) of the core. `TestParts` in `internal/cli` checks both.
 - `edge` puts the parts together. `Start` in `internal/edge/startup.go` shows how they are connected, in the order of the start.
 
 Every package says at its top what it is for: `go doc ./internal/runner` prints it. What other projects of latere.ai use as well, such as git commands, sign-in and the hub that passes changes on, is in the module `latere.ai/x/pkg`. Small helpers of this project alone are in `internal/pkg`.
@@ -98,7 +102,7 @@ Steps 2 to 5 are on [Task Lifecycle](task-lifecycle.md), step 6 is on [Working C
 
 ## What Holds Everywhere
 
-- **Several workspaces are open at once, and none is the current one.** Each has a `Board` with its tasks, chats, switches and watchers, and the address of a request says which one it is about. What works for one workspace is a method of `Board`, and what works for a task takes the workspace of the task. [Open Workspaces](workspaces-and-config.md#open-workspaces) says how long one stays open.
+- **Several workspaces are open at once, and none is the current one.** Each has a `Board` with its tasks, chats, switches and watchers, and the address of a request says which one it is about. What works for one workspace is a method of `core.Board`, and what works for a task takes the workspace of the task. [Open Workspaces](workspaces-and-config.md#open-workspaces) says how long one stays open.
 - **A state changes only through the store**, which refuses a change that its table does not allow. A run that was overtaken, for example by a cancel, notices it there.
 - **People and the automation change a task through the same methods**, those of `internal/work`. It asks for room, looks at the task and changes it while nobody else does, writes the history, and tells the board of each change (`Board.moved`), which puts chats about the task away and drops what it knew of its files. Only the runner changes tasks beside it, when an agent ends or work lands.
 - **What was found out about a task holds only for that task as it was.** Whoever asks git first hands in the task as they have read it, and `work` refuses with `ErrChanged` when it is another one by now.
@@ -118,7 +122,7 @@ There is no pool of workers. Each run of a task, each title and each summary is 
 | `Runner.line`, by repository | land work; other work on a branch takes its turn with `HoldRepository` |
 | `Runner.summaries`, one for each task | write the summary of that task |
 
-Never wait for git or an agent while holding `Store.mu` or the lock of `work`: every board would stand still for as long. What is held under the lock of `work` is a few writes to the store, less than a millisecond on a local disk. The conditions and `Moved` that `handler` hands in are called under it, so they ask neither git nor the network, and call no method of `work`.
+Never wait for git or an agent while holding `Store.mu` or the lock of `work`: every board would stand still for as long. What is held under the lock of `work` is a few writes to the store, less than a millisecond on a local disk. The conditions and `Moved` that `core` hands in are called under it, so they ask neither git nor the network, and call no method of `work`.
 
 What happens when the server stops is in [Graceful Shutdown](api-and-transport.md#graceful-shutdown).
 
@@ -147,9 +151,10 @@ The board does not ask again and again for tasks. `shell/useLiveTasks.ts` opens 
 
 | To change | Begin at |
 |---|---|
+| what the program does, for a person or by itself | `internal/core`: a method of `Board` for one workspace, of `App` for all of them |
 | a route | the list in `internal/apicontract` and the table in `internal/edge/endpoints.go`, or in `internal/server` for one of `wallfacer web`, then `make api-contract` |
 | a field of a task | `internal/store/models.go`, then `go generate ./internal/store/`; another form of what is stored needs a [step that converts it](data-and-storage.md#what-earlier-versions-have-stored) |
-| what a person or the automation does to a task | `internal/work`, and `workOfBoard` in `internal/handler/task_work.go` for what the board does at each change |
+| what a person or the automation does to a task | `internal/work`, and `workOfBoard` in `internal/core/task_work.go` for what the board does at each change |
 | what a run does | `Run` and `takeTurns` in `internal/runner/execute.go` |
 | the commit | `internal/runner/commit.go` |
 | how an agent is started | `runOn` in `internal/runner/agent.go`, `internal/executor/host.go` |

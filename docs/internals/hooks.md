@@ -213,6 +213,6 @@ After one that failed the agent of the task gets a message with the command, its
 
 **Nothing repeats by itself.** Runs without an end are `stopped` at the start of the server, and not begun again as those at `done`, because deploying twice can do harm. `POST …/tasks/{id}/hooks/{run}/again` and `POST …/shipping/hooks/{run}/again` run one on the same commit, as long as the same hook is still set.
 
-**An instruction becomes a task** (`Runner.taskAfter`, `Handler.MakeTaskAfter`), because its changes have to land too. It is one task for all repositories in which the work has landed. `Task.FromHook` marks it, and its own landing starts no other task, since two could go on for ever.
+**An instruction becomes a task** (`Runner.taskAfter`, `App.MakeTaskAfter`), because its changes have to land too. It is one task for all repositories in which the work has landed. `Task.FromHook` marks it, and its own landing starts no other task, since two could go on for ever.
 
 The runs after a release are in `released.json` in the data of the workspace, the last 50, and what they printed is in the folder `released` beside it (`store.Released`).

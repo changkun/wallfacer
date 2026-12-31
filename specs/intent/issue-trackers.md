@@ -10,7 +10,7 @@ affects:
   - internal/shipping/issue.go
   - internal/handler/issues.go
   - internal/handler/linear.go
-  - internal/handler/automation_issues.go
+  - internal/core/automation_issues.go
   - internal/store/about.go
   - internal/workspace/
   - frontend/src/task/IssuePicker.vue

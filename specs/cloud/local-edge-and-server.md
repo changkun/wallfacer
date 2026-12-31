@@ -97,7 +97,7 @@ that part.
   is for one person and gives its key to whoever comes from the same computer. Behind
   a proxy that is every visitor, so a server that was set up for several people must
   not start quietly as one for a single person.
-- **The core asks the part that runs it, and keeps no copy.** `handler.Host` has three
+- **The core asks the part that runs it, and keeps no copy.** `core.Host` has three
   methods: how a person signs in, whether there is a window to choose a folder, and
   whether there is a server for comments. This replaced setters and fields that
   repeated what another package knew.

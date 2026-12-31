@@ -160,7 +160,7 @@ seam is inert and local behavior is byte-identical to a build without it.
    self-hosted core serves the same routes at the root of its own address.
    No code names a per-service host.
 4. **Interface first.** A seam implements an interface wallfacer already has
-   (`executor.Backend`, the `agentgraph` runner seam, `handler.Host`)
+   (`executor.Backend`, the `agentgraph` runner seam, `core.Host`)
    before it introduces a new one.
 5. **Data boundary holds.** Anything leaving the machine obeys
    [data-boundary-enforcement.md](data-boundary-enforcement.md): metadata may

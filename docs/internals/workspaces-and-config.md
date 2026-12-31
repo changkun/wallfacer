@@ -26,7 +26,7 @@ A workspace marked `dormant` was made for data that no record named, when what a
 
 The server has no current workspace. The [address of a request](api-and-transport.md#the-address-of-a-workspace) names the one it is about, and any number can be open.
 
-A `Board` (`internal/handler/board.go`) is one open workspace with all that belongs to it alone: its tasks, its chats, its routines, the switches and breakers of its [automation](automation.md) and the work in flight. `Handler` has what all of them share, such as the settings, the runner and the caches, and `internal/handler/boards.go` opens and closes them:
+A `Board` (`internal/core/board.go`) is one open workspace with all that belongs to it alone: its tasks, its chats, its routines, the switches and breakers of its [automation](automation.md) and the work in flight. `App` has what all of them share, such as the settings, the runner and the caches, and `internal/core/boards.go` opens and closes them:
 
 - **A board opens when it is needed**, by a request about its workspace. `Manager.Open` reads the tasks, and the runner [settles the interrupted ones](task-lifecycle.md#crash-recovery) through the functions registered with `OnStoreOpen`, before anybody sees them. Whoever asks for the same workspace meanwhile waits; other workspaces do not. A workspace whose folders are not all there is refused.
 - **It stays open while it is used or has work.** A request, a stream and a job in the background are uses. Work is a switch that is on, a routine that has a next time, and a task that is in progress, committing or waiting, or has landed in the last day and whose [issue has still to be closed](shipping.md#closing-it). Without any of these it closes about a minute after its last use (`BoardIdleTimeout`), and its tasks leave the memory.
@@ -66,11 +66,11 @@ A project is one goal in a workspace, with what is known about it. `internal/pro
 | What | How it says where it belongs |
 |---|---|
 | A task, and a routine, which is one | `Task.Project` |
-| A chat | `project` in its record. One about a task has none that counts: it belongs to the project of the task (`Board.projectOfChat`) |
+| A chat | `project` in its record. One about a task has none that counts: it belongs to the project of the task (`Board.ProjectOfChat`) |
 | A note | `project` in its `note.json` |
 | A spec | It is a file of the repository and says nothing. The project names it in `specs`, and it stands for those below it. `OfSpec` takes the project that names the nearest one |
 
-- **What comes from something belongs to the project of that**, and to the first one when that is closed (`Board.projectAfter`). The console says `project` only for what a person begins from nothing.
+- **What comes from something belongs to the project of that**, and to the first one when that is closed (`Board.ProjectAfter`). The console says `project` only for what a person begins from nothing.
 - **The specs that a chat writes** go to its project. `Board.newSpecsTo` compares the specs before and after the turn, and leaves out those below one that a project names.
 - **`POST …/projects/{project}/work` moves** tasks, chats, notes and specs. Everything is looked up before the first is changed, so a request with an unknown ID changes nothing.
 - **A project is closed only without open work**: tasks that are neither done nor cancelled, and routines that are switched on. The refusal has their number in `details.open`. The first one is never closed.
@@ -110,7 +110,7 @@ A choice (`harness.Choice`) is a word such as `opus`, `openai` or `ollama/qwen3-
 
 A choice can also name its harness, as `pi:openrouter/kimi-k3`, or `pi:` for the model that the harness takes. `Computer.settle` takes it apart. Names of models have colons too, such as `qwen3:32b`, so what stands before one counts only when it is the ID of a harness. The list of models writes this form for OpenCode and Pi, which share an account; for the others it stores the model alone. A task that a request has made can also have a harness in the field `sandbox`, and an agent file in `harness`: a screen reads both and writes neither. There is no isolation behind the word sandbox.
 
-The console gets the accounts with their models and the programs that run them from `/api/config` (`accountsOf` in `internal/handler/models.go`). `frontend/src/models/models.ts` is the only place there that reads a choice.
+The console gets the accounts with their models and the programs that run them from `/api/config` (`accountsOf` in `internal/core/models.go`). `frontend/src/models/models.ts` is the only place there that reads a choice.
 
 `choiceFor` in `internal/runner/routing.go` takes the first of these that says something:
 
@@ -132,7 +132,7 @@ The console gets the accounts with their models and the programs that run them f
 
 An account is ready when a harness of it has its program and can use the account. Claude Code and Grok Build keep their sign-ins where only they can read them, so they are taken at their word, and a missing sign-in shows when the agent runs. Codex needs the sign-in in `~/.codex/auth.json` or in the keyring, or an API key in the settings. Pi needs the key of the account. All this is looked up each time, so a program that was installed or signed in a moment ago counts without a restart.
 
-`Handler.canRun` refuses a task or a message for which somebody has chosen what is not ready. The reason is a sentence for the person (`NotReadyError`), and the settings show the same one. Without a choice nothing is refused: the task runs on the default, and if that is not ready, its program says why.
+`App.canRun` refuses a task or a message for which somebody has chosen what is not ready. The reason is a sentence for the person (`NotReadyError`), and the settings show the same one. Without a choice nothing is refused: the task runs on the default, and if that is not ready, its program says why.
 
 `wallfacer doctor` lists the accounts in the same way.
 

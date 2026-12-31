@@ -264,7 +264,7 @@ The diff is kept in memory: without a limit of time for tasks that are done, can
 
 ## Git Commands for the User's Folders
 
-The console can fetch, rebase, push, switch and create branches in a folder of the workspace. The routes are under `…/git/`, the code in `internal/handler/git.go`.
+The console can fetch, rebase, push, switch and create branches in a folder of the workspace. The routes are under `…/git/`, the code in `git.go` and `git_sync.go` of `internal/handler` and of `internal/core`.
 
 Tasks do not mind what happens in the folder, because their copies hang on commits and not on branches. Everything that moves the checked-out branch (sync, rebase, switch, create) is refused with 409 in two cases:
 

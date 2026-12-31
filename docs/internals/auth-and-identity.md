@@ -12,16 +12,16 @@ One program has two servers:
 |---|---|---|---|
 | Edge | `internal/edge` | `wallfacer run` | the one person whose code, agents and credentials are on this computer |
 | Server | `internal/server` | `wallfacer web` | several people, who meet there; it runs no agent and has no code |
-| Core | `internal/handler` and what it uses | `wallfacer run`, through the edge | boards, tasks, chats and specs |
+| Core | `internal/core` and what it uses, with `internal/handler` as its API | `wallfacer run`, through the edge | boards, tasks, chats and specs |
 
 The server has no boards yet and does not mount the core. What it will show of a team's work is an [open question](../../specs/cloud/local-edge-and-server.md#open-questions). Until then both share only `internal/failure`, `internal/auth` and the coordinator.
 
 The core has no switch that tells it which part it is in. It gets two things from the part:
 
 - **Who asks.** The part checks the sign-in and puts an `auth.Identity` into the context of the request: the subject, the organization, whether it is a program and whether it administers the installation. The core reads nothing else, so it needs no library for sign-in. For latere.ai, the checks are in `internal/auth/latere`.
-- **What only the part knows.** `handler.Host` is asked how a person signs in here, in which repository they started Wallfacer, whether there is a newer release, whether the computer shows notices, and whether it is kept awake. It is told to keep it awake and to look for releases. The core asks when it answers and keeps no copy. None of this is about a request. Whether the person who sends one can choose a folder in a window of the system is therefore a function that only the API has (`Handler.SetFolderWindow`).
+- **What only the part knows.** `core.Host` is asked how a person signs in here, in which repository they started Wallfacer, whether there is a newer release, whether the computer shows notices, and whether it is kept awake. It is told to keep it awake and to look for releases. The core asks when it answers and keeps no copy. None of this is about a request. Whether the person who sends one can choose a folder in a window of the system is therefore a function that only the API has (`Handler.SetFolderWindow`).
 
-The [list of routes](api-and-transport.md) says which part answers each, and that part mounts it, see [Adding a Route](api-and-transport.md#adding-a-route). `TestParts` in `internal/cli` holds the three apart: no part imports the other, the core imports neither, and the server reaches nothing that starts agents, reads the settings file and the keyring with its credentials, or works in a repository.
+The [list of routes](api-and-transport.md) says which part answers each, and that part mounts it, see [Adding a Route](api-and-transport.md#adding-a-route). `TestParts` in `internal/cli` holds the three apart: no part imports the other, the core imports neither, nor its own API, and the server reaches nothing that starts agents, reads the settings file and the keyring with its credentials, or works in a repository.
 
 `wallfacer run` is for one person, whatever stands in front of it. Earlier versions had the variable `WALLFACER_CLOUD` for a server with several people, so `wallfacer run` refuses to start while it is on, instead of opening such a server to everybody.
 
@@ -96,7 +96,7 @@ The connection to GitHub is apart from every sign-in. It belongs to the person a
 - **Where they are kept** is up to `envconfig.Secret`: in the system keyring or in `~/.latere/github.secret`, wherever the person keeps the keys of the model providers. They are not in the settings file, because its values reach the environment of every agent.
 - **Which repository** a folder belongs to follows from its remote. `Connection.Repo` accepts only remotes on the GitHub of the connection.
 
-A failed request has one meaning (`internal/github/errors.go`), and `failGitHub` in `internal/handler/github.go` gives each its sentence. `internal/github/githubtest` is a GitHub for tests.
+A failed request has one meaning (`internal/github/errors.go`), and `GitHubFailure` in `internal/core/github.go` gives each its sentence. `internal/github/githubtest` is a GitHub for tests.
 
 ## Linear
 
@@ -107,7 +107,7 @@ A failed request has one meaning (`internal/github/errors.go`), and `failGitHub`
 - **A key that Linear refuses has ended.** The connection says so until another one is entered, and asks nothing more with it.
 - **After a 429** it sends nothing until the time in `Retry-After` is over.
 
-`internal/linear` knows only the API, one GraphQL request for each question. `linearFailure` in `internal/handler/linear.go` gives each kind of error its sentence, and `internal/linear/lineartest` is a Linear for tests.
+`internal/linear` knows only the API, one GraphQL request for each question. `LinearFailure` in `internal/core/linear.go` gives each kind of error its sentence, and `internal/linear/lineartest` is a Linear for tests.
 
 ## Slack
 
@@ -143,7 +143,7 @@ People who work on the same repository can comment on each other's specs from th
 - While the connection is down, writing a comment fails with an error that tells the person to try again.
 - Signing out, or `wallfacer auth logout`, removes the token, and the connection ends.
 
-`internal/coordinator/client` is the local end, `internal/coordinator` the central one, and `internal/handler/commentrelay.go` stands between the connection and the [comments](comments.md#what-a-team-shares) of a workspace. `internal/edge/organization.go` connects them.
+`internal/coordinator/client` is the local end, `internal/coordinator` the central one, and `internal/core/commentrelay.go` stands between the connection and the [comments](comments.md#what-a-team-shares) of a workspace. `internal/edge/organization.go` connects them.
 
 `wallfacer web` mounts the coordinator at `/api/coordination/ws` (`internal/server/coordination.go`). A token of its own is tried first. When the database cannot be asked about one, the answer is 500 and not 401, so that a short outage does not tell the computer that it was disconnected. Every other token is checked like one at the API of `wallfacer run`, against the audience in `AUTH_AUDIENCE`, else `AUTH_CLIENT_ID`, else `wallfacer`, which is what `wallfacer run` asks for by default. An audience is always required, because a token that was made out to another service would otherwise open the comments of its owner. The two kinds of people do not meet: the comments of an organization of this server and of one at latere.ai are kept under different keys.
 
@@ -197,10 +197,10 @@ This is what there was before [boards of a team](team-boards.md). It goes on for
 The same connection carries what a person shows of their work to their organization. The [spec](../../specs/cloud/local-edge-and-server/team-board.md) has the reasons.
 
 - `shown` of a workspace in `workspaces.json` says whether the members of the organization that it belongs to see it, as far as they can read its code. It is false again when the workspace is given to another one. A file of version 0.8 has the ID of the organization in `shown_to` instead, and is read as both.
-- `internal/handler/shared_work.go` makes the frame `coordinator.SharedWork` out of a workspace. Each field is copied by name, so a new field of a task is not shown until somebody decides that it is. It sends one after each connect, and again when it differs from the last one, once a second at most. A workspace that is shown stays open.
+- `internal/core/shared_work.go` makes the frame `coordinator.SharedWork` out of a workspace. Each field is copied by name, so a new field of a task is not shown until somebody decides that it is. It sends one after each connect, and again when it differs from the last one, once a second at most. A workspace that is shown stays open.
 - `internal/coordinator/work.go` checks what arrives, because others see it: at most 300 tasks, titles of 200 letters, statuses that it knows, and addresses with `https://`. It keeps the last frame of each connection in memory and drops it with the connection. Only connections with a token of this server take part.
 - `GET /api/o/{org}/board` is the stream of the page (`internal/server/board.go`), over the [connection of the page](api-and-transport.md#many-streams-over-one-connection). It begins with every workspace that the reader may see, then has the members with whether they are connected, which is the end of the beginning, and goes on with each change. It asks every 15 seconds whether the reader is a member still and what they can read.
-- What people say about a task is `Task.Remarks`, on the computer of its owner, and goes along with the task that is shown. `POST /api/o/{org}/board/remarks` (`internal/server/seat.go`) has the server send the frame `remark` to the computer that shows the task, with the ID and the name of the member who is signed in. The computer answers with `remark-taken` once the task has it (`Handler.TakeRemark` in `internal/handler/remarks.go`). Without that answer within ten seconds, the page is told 504 `message_not_arrived`. A message is known by its ID, so one that comes twice is there once.
+- What people say about a task is `Task.Remarks`, on the computer of its owner, and goes along with the task that is shown. `POST /api/o/{org}/board/remarks` (`internal/server/seat.go`) has the server send the frame `remark` to the computer that shows the task, with the ID and the name of the member who is signed in. The computer answers with `remark-taken` once the task has it (`App.TakeRemark` in `internal/core/remarks.go`). Without that answer within ten seconds, the page is told 504 `message_not_arrived`. A message is known by its ID, so one that comes twice is there once.
 - No agent gets a remark. It would run what any member writes on the computer of another. The console puts one into the field for the next message to the agent when the owner asks for it (`frontend/src/task/open/TaskRemarks.vue`).
 
 ## People and organizations
@@ -261,7 +261,7 @@ A computer can have joined several organizations, at one server or at several. `
 - **`look` compares** the list in `server.json` with what is connected, every two seconds and after each change of the page. So a command in a terminal and the page need not know of each other. `Kept.change` replaces the file as a whole, under a lock of the program. A command and a running program that write in the same moment can lose one of the two changes.
 - **`Workspace.Organization` says to whom a workspace belongs**: the key of an organization, `workspace.Personal` for the person alone, or nothing while nobody has said it. `Membership.Key` is made of the server and the ID of the organization there, so it is the same after the computer has left and joined again.
 - **`Manager.Settle` writes down what nobody has said** when the number of organizations changes: all workspaces belong to the one that was joined first, before anything goes to the second. A new workspace belongs to the only one that there is. With several, a request to open a folder without `organization` is answered with 409 `workspace_organization_needed`, and the console asks.
-- **`handler.Teams` is what the handler knows of it.** A `Board` asks for the one of its workspace each time (`Board.team`) and keeps none. For a workspace of an organization that was left, the answer is nil, as for one of the person alone. The API shows both as `""`.
+- **`core.Teams` is what the core knows of it.** A `Board` asks for the one of its workspace each time (`Board.Team`) and keeps none. For a workspace of an organization that was left, the answer is nil, as for one of the person alone. The API shows both as `""`.
 - While a workspace has a `team_board`, it cannot be given away (`workspace_organization_fixed`).
 - **The rules are the exception**: they follow the repository, so `rules.Book` has those of all organizations and takes the first one that is about a repository.
 - The server of `WALLFACER_COORDINATION_URL` is an `organization` without an ID. It is there only while nothing is joined, and has comments and nothing else. It shows them to the organization that the sign-in is for, so it gets those of the workspaces of that one only, and with a sign-in for the person alone those of the workspaces that are theirs (`organizations.commentsOn`).

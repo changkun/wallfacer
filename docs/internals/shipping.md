@@ -11,9 +11,10 @@ How the server follows accepted work until its users have it: through a pull req
 | `internal/release` | Reads the releases from the tags, and makes one |
 | `internal/production` | Asks the sources of a workspace what is wrong in production, and keeps what they said. It knows no tasks. |
 | `internal/runner` | Lands work, also through a pull request, and takes it back |
-| `internal/handler/shipping*.go` | The routes, and the watcher that acts by itself |
-| `internal/handler/pull_review.go` | The routes for the review of a pull request |
-| `internal/handler/production.go` | The routes and the watcher for production |
+| `internal/core/shipping*.go`, `internal/core/automation_host.go` | What Shipping shows and does, and the watcher that acts by itself |
+| `internal/core/pull_review.go` | The review of a pull request |
+| `internal/core/production.go` | The watcher for production |
+| `internal/handler` | The routes of all of it, in files with the same names |
 
 Only the server for one person has these routes and a connection. A server for several people has neither.
 
@@ -54,7 +55,7 @@ A task stores for each repository the commits before and at the end of its work 
 
 ## What the Watcher Does
 
-`lookAtHost` in `internal/handler/automation_host.go` looks every two minutes at each repository that has work in a pull request, or for which `repair` is on.
+`lookAtHost` in `internal/core/automation_host.go` looks every two minutes at each repository that has work in a pull request, or for which `repair` is on.
 
 1. **It follows pull requests**, whatever the switches say, because the work in them was accepted. One that was merged or closed puts its task back into the line, and the landing that follows asks the host itself what became of it. The watcher only wakes it.
 2. **It merges** those that merge themselves, see below.
@@ -76,7 +77,7 @@ If the repository wants the newest commit of the branch in each pull request, `S
 
 ## The Review of a Pull Request
 
-`internal/handler/pull_review.go` shows a pull request that has no task, starts the agents that read it, and posts the review of the person. The reasons are in [the spec](../../specs/intent/pull-review.md); this is what is easy to break:
+`pull_review.go` in `internal/core` and `internal/handler` shows a pull request that has no task, starts the agents that read it, and posts the review of the person. The reasons are in [the spec](../../specs/intent/pull-review.md); this is what is easy to break:
 
 - **No agent runs in a checkout of the pull request.** The programs of the agents start what the settings in their folder name, and the author has written those. An agent gets text in a prompt, works in an empty folder, and has no tools (`Runner.Answer`). To see more it answers with files and words it wants, and `pullreview` takes them out of git at the commit.
 - **The commits are fetched by their hashes** (`gitremote.FetchCommits`), so no branch and no `FETCH_HEAD` of the person changes.
@@ -97,9 +98,9 @@ If the repository wants the newest commit of the branch in each pull request, `S
 | Which sources a workspace has | The repositories that its folders come from | `linear_teams` of the workspace, or all teams of the person |
 | Who closes an issue | GitHub, by a line in the commits | The watcher `issues`, by a request (`issues.Closer`) |
 
-`issuePlaces` puts the trackers of a workspace together. A further tracker is a package with a connection, an entry there, and a value of `store.Tracker` that `namesIssue` can check.
+`Board.IssuePlaces` puts the trackers of a workspace together. A further tracker is a package with a connection, an entry there, and a value of `store.Tracker` that `namesIssue` can check.
 
-`Task.About` is what the task is for: its kind (an issue, or an [error](#what-comes-back-from-production)), the tracker, the source, the name, the title and the address. An issue without a tracker is on GitHub. A client sends it with the task, so `checkAbout` reads it like any other input.
+`Task.About` is what the task is for: its kind (an issue, or an [error](#what-comes-back-from-production)), the tracker, the source, the name, the title and the address. An issue without a tracker is on GitHub. A client sends it with the task, so `CheckAbout` reads it like any other input.
 
 - **What people wrote is quoted.** `issues.Prompt` puts `> ` before every line that comes from a tracker, so that no line can pass for one of the person or for the end of the quote. It takes 32 KB of the text and the newest 16 KB of the comments. The person sees all of it in the form before an agent does. No route makes a task out of an issue by itself.
 - **One tracker does not hold up the other.** The list has what could be read, and names in `unread` what could not, with the reason. It fails only when nothing could be read. A tracker that the person has not connected is not named beside another one.
@@ -109,7 +110,7 @@ If the repository wants the newest commit of the branch in each pull request, `S
 
 **On GitHub** the commits say it. `shipping.Closing` compares the repository of the issue with the one that the work lands in, and the branch with the default branch there. For a pull request the line is in its text (`PullText`). For any other way `finishMessages` puts it into the last commit, after the work was put on the newest commit of the branch and before the hooks of the workspace run, so what they see is what lands. If a commit of the work has the line already, nothing is changed. A landing that is tried again therefore writes it once. Work in one repository does not mention an issue of another, because those who read the first may not be allowed to know the second.
 
-**In Linear** the watcher `issues` (`internal/handler/automation_issues.go`) does it, once for each landing.
+**In Linear** the watcher `issues` (`internal/core/automation_issues.go`) does it, once for each landing.
 
 - **What is left to do is kept with the task.** One that is done says that its issue is open (`Task.LeavesIssueOpen`) until it has an `IssueOutcome`: closed, or why not. There is no list beside it that could be lost with a restart. When the task goes on after it was done, the outcome goes, and the next landing gets its own.
 - **One question covers every way to land**: does the default branch at the remote have the work (`shipping.IsOnDefaultBranches`)? After a push and after a merge it does at once, and after a landing on this computer when somebody has pushed the branch. In several repositories all have to have it. A target that is not the default branch never counts, as on GitHub.
@@ -130,7 +131,7 @@ The first task stays done. The new one names it in `takes_back`.
 
 A task that landed several times is undone as a whole: `Task.Landings` has each landing, and the last one is undone first. If one of them conflicts, the working copy goes back to the tip and the agent does all of it. A cancelled task can have landed as well, when it went on and was given up. While a task is at work again the request is refused (`task_at_work_again`), because it is not known yet what belongs to its work.
 
-The page gets one `shipping.Work` for each landing (`workOf`). So the commits of the first one stay with the task while it goes on, and a task that landed twice counts once.
+The page gets one `shipping.Work` for each landing (`WorkOfTasks`). So the commits of the first one stay with the task while it goes on, and a task that landed twice counts once.
 
 ## What Is Not Released
 
@@ -159,7 +160,7 @@ A task whose commits a part would cut is read to its end, so a change never has 
 
 A command can commit and push, so it holds the line of the repository (`Runner.HoldRepository`): it waits for the landing at work, and the next landing waits for it. A tag alone holds nothing. There is one release at a time for each repository, also when it is in two workspaces.
 
-`makeRelease` in `internal/handler/shipping.go` does this for a press and for the [automation](automation.md#releases-without-a-person), and then has the [hooks after a release](hooks.md#once-work-is-with-others) begin.
+`makeRelease` in `internal/core/shipping.go` does this for a press and for the [automation](automation.md#releases-without-a-person), and then has the [hooks after a release](hooks.md#once-work-is-with-others) begin.
 
 ## What Comes Back From Production
 

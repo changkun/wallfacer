@@ -2,7 +2,7 @@
 
 This page follows one task from the moment it is created until it is done, failed or cancelled. You learn which states it can be in, what one run of its agent consists of, what a person or the automation can do with it, and what happens when something goes wrong.
 
-The states are defined in `internal/store/models.go`, a run is carried out by `internal/runner`, and the actions of a person arrive in `internal/handler/tasks.go`, `tasks_update.go` and `execute.go`. They change a task through `internal/work`, as the automation does. To follow a run in the code, start at `Run` in `internal/runner/execute.go`.
+The states are defined in `internal/store/models.go`, a run is carried out by `internal/runner`, and the actions of a person arrive in `internal/handler/tasks.go`, `tasks_update.go` and `execute.go`. What they ask for is in `internal/core`, which changes a task through `internal/work`, as the automation does. To follow a run in the code, start at `Run` in `internal/runner/execute.go`.
 
 ## State Machine
 
@@ -47,7 +47,7 @@ A task that is done or cancelled can be archived. That is a mark (`Archived`) an
 
 ## Creating and Changing a Task
 
-A task is created by `POST …/tasks`, or several at once by `POST …/tasks/batch`, where `…` is the [address of the workspace](api-and-transport.md#the-address-of-a-workspace). Both, and every later change, use the same checks in `internal/handler/task_settings.go`. All checks run before anything is stored. A value that cannot be used is refused with a message, and never corrected silently. A request creates everything it asks for or nothing. With `start`, an agent begins with each new task under the same lock, so the automation cannot start it in between; without room for one more, the task stays in the backlog, and its `status` in the answer says so.
+A task is created by `POST …/tasks`, or several at once by `POST …/tasks/batch`, where `…` is the [address of the workspace](api-and-transport.md#the-address-of-a-workspace). Both, and every later change, use the same checks in `internal/core/task_settings.go`. All checks run before anything is stored. A value that cannot be used is refused with a message, and never corrected silently. A request creates everything it asks for or nothing. With `start`, an agent begins with each new task under the same lock, so the automation cannot start it in between; without room for one more, the task stays in the backlog, and its `status` in the answer says so.
 
 After a task is stored, an agent writes a short title for it in the background, unless it has one.
 

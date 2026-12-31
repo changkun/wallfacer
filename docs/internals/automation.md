@@ -6,7 +6,7 @@ Wallfacer has no job queue. Every run of a task and every background job is a go
 
 ## The Watchers
 
-A **watcher** is a loop that looks at the board and acts on what it finds. Every [open workspace](workspaces-and-config.md#open-workspaces) has its own set. `Board.automate` in `internal/handler/board.go` starts them when the workspace opens, after its [interrupted tasks are settled](task-lifecycle.md#crash-recovery), and they end when it closes.
+A **watcher** is a loop that looks at the board and acts on what it finds. Every [open workspace](workspaces-and-config.md#open-workspaces) has its own set. `Board.automate` in `internal/core/board.go` starts them when the workspace opens, after its [interrupted tasks are settled](task-lifecycle.md#crash-recovery), and they end when it closes.
 
 | Watcher | Looks at | Does | Switch |
 |---|---|---|---|
@@ -27,11 +27,11 @@ Whether accepted work is pushed is not a switch but the way in which the work of
 
 All switches are off at first, are stored with the workspace, and are changed with `PUT …/automation`, where `…` is the [address of the workspace](api-and-transport.md#the-address-of-a-workspace). Switching something on runs its watcher at once.
 
-`automation_rows` in the state of the workspace names the switches that can do something there (`internal/handler/automation_rows.go`). The console shows these and no others, on the board and in the settings, by one component (`frontend/src/board/AutomationSwitches.vue`). A switch without a row keeps its choice and does nothing. Whatever changes what is possible publishes `boards.settings`, so an open page has the new list at once.
+`automation_rows` in the state of the workspace names the switches that can do something there (`internal/core/automation_rows.go`). The console shows these and no others, on the board and in the settings, by one component (`frontend/src/board/AutomationSwitches.vue`). A switch without a row keeps its choice and does nothing. Whatever changes what is possible publishes `boards.settings`, so an open page has the new list at once.
 
 ### What Always Holds
 
-- **Every workspace is automated, whether somebody looks at it or not.** A watcher belongs to one board and acts on its tasks only, by the switches of that board. A switch that is on keeps the workspace open, and `Handler.StartAutomation` opens all workspaces once at the start, so this also holds after a restart. A workspace whose folder is not there, such as one on a disk that is not connected, goes on when somebody opens it.
+- **Every workspace is automated, whether somebody looks at it or not.** A watcher belongs to one board and acts on its tasks only, by the switches of that board. A switch that is on keeps the workspace open, and `App.StartAutomation` opens all workspaces once at the start, so this also holds after a restart. A workspace whose folder is not there, such as one on a disk that is not connected, goes on when somebody opens it.
 - **A watcher looks twice.** The first look may be slow, because it can ask git, and holds no lock. The second is taken by `internal/work` in the same step as the change. A watcher that has asked git hands in the task as it was then (`Accept`), and one that has gone by the store a condition (`Start`, `GoOn`). When the task is another one by now, nothing happens, and the watcher looks again with its next pass. The requests of a person go through the same methods and are refused with `task_changed`. One slow repository would otherwise hold up the replies in every workspace.
 - **A watcher never misses work for good.** Most wake up when the store changes and also at a fixed interval, because a change can be missed and because dates and commits on a remote do not change the store. The intervals are in `internal/constants`: 60 seconds for auto-promote, auto-retry and needs, 30 for auto-submit, 60 for issues and 2 minutes for issue-labels, inbox-events, release and host, which have nothing in the store to wake them: a branch is pushed, and a pull request merged, somewhere else.
 - **A closed board has no pass under way.** A pass that a request has started (`startPasses`) ends with the board, which is no failure.
@@ -47,7 +47,7 @@ If an answer is cut off because the model reached its longest answer, the server
 
 ### Messages
 
-The watcher `messages` (`internal/handler/automation_messages.go`) runs whatever the switches say, because whoever wrote a message wants it read. It looks at every change of the store and does four things:
+The watcher `messages` (`internal/core/automation_messages.go`) runs whatever the switches say, because whoever wrote a message wants it read. It looks at every change of the store and does four things:
 
 1. It tells the tasks that have asked one that is over what became of it (`Store.SettleLetters`).
 2. It has the tasks go on that a person has written to and that could not go on at once, for example because their work was landing or the server had stopped. This needs no free place.
@@ -62,7 +62,7 @@ A task whose agent waits for an answer is not finished. The watcher auto-submit 
 
 ### What the Host Says
 
-The host watcher does by itself what a person does with "Fix" on the shipping page, for a branch and for a pull request, through the same functions (`repair` and `tellOf` in `internal/handler/shipping_tell.go`). `repair` is the switch for all of it: checks that failed, conflicts, and reviews.
+The host watcher does by itself what a person does with "Fix" on the shipping page, for a branch and for a pull request, through the same functions (`repair` and `tellOf` in `internal/core/shipping_tell.go`). `repair` is the switch for all of it: checks that failed, conflicts, and reviews.
 
 - **Each piece of news is sent once.** Its name, such as `checks:<commit>` or `review:<id>`, is stored in the `told` list of the task together with the message, so neither a restart nor a press sends it again.
 - **A review by somebody who may not write to the repository is never sent.** Its text could tell the agent to do anything. The person can send it with a press.
@@ -82,7 +82,7 @@ eventsFromErrors (inbox_errors.go) ─┴▶ Book.Put ▶ readEvents ▶ triage.
                                                                                        └▶ createsFrom ─────────────────────────────┴▶ taskFromEvent
 ```
 
-The files are in `internal/handler/`. What waits, what was decided and how much was read today is in `automation.json` beside the tasks, the `Book` of `internal/automation`. The choices of a workspace are in `workspaces.json` (`automation.Inbox`), a source each for `github`, `linear` and `errors`: `off`, `ask` or `create`.
+The files are in `internal/core/`. What waits, what was decided and how much was read today is in `automation.json` beside the tasks, the `Book` of `internal/automation`. The choices of a workspace are in `workspaces.json` (`automation.Inbox`), a source each for `github`, `linear` and `errors`: `off`, `ask` or `create`.
 
 - **The agent has no tools** (`internal/triage`). What it reads can be by a stranger. It answers with the files and words that it wants to see, gets them from the last commit (`internal/codebase`), and answers with the task after six rounds at the latest. Reviews of pull requests work the same way.
 - **What it has written is a quote** in the prompt of the task (`triage.Prompt`), as the issue or the error itself is.
@@ -101,7 +101,7 @@ The files are in `internal/handler/`. What waits, what was decided and how much 
 
 ### Releases Without a Person
 
-`makeReleases` in `internal/handler/automation_release.go` makes the release that is due. The version and the notes are those that the dialog begins with ([`Source.Draft`](shipping.md#what-is-not-released)), and it is made by the same function (`makeRelease`). The switch `release` is `off`, `merge`, `day` or `week`, and is stored with the time of the choice (`shipchoice.Alone`).
+`makeReleases` in `internal/core/automation_release.go` makes the release that is due. The version and the notes are those that the dialog begins with ([`Source.Draft`](shipping.md#what-is-not-released)), and it is made by the same function (`makeRelease`). The switch `release` is `off`, `merge`, `day` or `week`, and is stored with the time of the choice (`shipchoice.Alone`).
 
 - **What is due follows from git** (`shipping.Source.DueRelease`): the last release is the newest version tag, and what waits are the commits after it. There is no clock of ours, so a computer that slept for a week makes one release, one that somebody else has made counts, and a restart changes nothing.
 - **A choice releases nothing at once.** `merge` counts from commits that are newer than the choice, and `day` and `week` from the choice when the last release is older.
@@ -115,10 +115,10 @@ The files are in `internal/handler/`. What waits, what was decided and how much 
 
 ### What Waits for the Person
 
-`Board.waiting` (`internal/handler/waiting.go`) decides what goes no further in a workspace without somebody: tasks, messages, hooks to allow, changes and branches at a host, deployments, releases, hooks after one, errors in production, a paused line, and the proposals of notes. It is the only place that does. `GET /api/inbox` (`Handler.Inbox`), the numbers of the console, the notices and the [daily summary](schedule.md#the-day) read its answer. What Shipping shows as waiting is decided once as well, where the page is built (`Coming.Waits`, `FailureNote.Waits`, `Deployed.Waits`, `ErrorNote.Waits` in `internal/shipping/`), and `shipping.WaitingIn` takes from there what the Inbox needs.
+`Board.waiting` (`internal/core/waiting.go`) decides what goes no further in a workspace without somebody: tasks, messages, hooks to allow, changes and branches at a host, deployments, releases, hooks after one, errors in production, a paused line, and the proposals of notes. It is the only place that does. `GET /api/inbox` (`App.Inbox`), the numbers of the console, the notices and the [daily summary](schedule.md#the-day) read its answer. What Shipping shows as waiting is decided once as well, where the page is built (`Coming.Waits`, `FailureNote.Waits`, `Deployed.Waits`, `ErrorNote.Waits` in `internal/shipping/`), and `shipping.WaitingIn` takes from there what the Inbox needs.
 
 - **It asks nobody.** The console asks for the Inbox again and again, so an answer must not cost a question to GitHub or to a source of errors. It has what they said last (`States.Last`, `Desk.Last`). GitHub is asked by whoever shows Shipping, as before, and by automation; the sources by their watcher. So a review that is wanted in a workspace at which nobody has looked since the server started is not in the Inbox yet.
-- **It keeps no workspace open.** A board that is open is asked without counting that as a use (`Handler.whileOpen`). A board that closes leaves behind what waits in it for those who have asked within the last hour (`atRest` in `internal/handler/inbox_rest.go`), because nothing there changes before it opens again. What is left behind is good for an hour. Then the board is opened once more, which asks its sources of errors.
+- **It keeps no workspace open.** A board that is open is asked without counting that as a use (`App.whileOpen`). A board that closes leaves behind what waits in it for those who have asked within the last hour (`atRest` in `internal/core/inbox_rest.go`), because nothing there changes before it opens again. What is left behind is good for an hour. Then the board is opened once more, which asks its sources of errors.
 - **What usually ends by itself gets ten minutes** (`endsByItself`): work that auto-submit should accept, a pull request that the next look at the host merges, and a remote that does not answer. In the Inbox they count from the last change of the task or the pull request, or from the first work of the line, because no watcher has to run for the answer.
 - **One step is one item.** A pull request whose task waits as well is not listed beside it.
 - **A workspace that cannot be read** is named in `unread` and does not keep the others from the answer.
@@ -132,7 +132,7 @@ In the console `useInboxStore` (`frontend/src/inbox/inbox.ts`) has the answer, f
 
 ### Telling the Person
 
-The watcher `needs` (`internal/handler/needs.go`) says when work begins to need its person, and the host watcher says when a branch begins to fail. Both are settings of the person and not of a workspace, and both are off at first. The message goes to the [crier](schedule.md#bringing-a-message-to-the-person), which a server for several people does not have.
+The watcher `needs` (`internal/core/needs.go`) says when work begins to need its person, and the host watcher says when a branch begins to fail. Both are settings of the person and not of a workspace, and both are off at first. The message goes to the [crier](schedule.md#bringing-a-message-to-the-person), which a server for several people does not have.
 
 - **A task needs somebody when nothing else will move it.** `whyItNeedsPerson` passes over what another watcher will act on: a failure that auto-retry takes, an answer that is due, a landing. A watcher whose breaker is open acts on nothing, so its tasks do need the person.
 - **Each unread message of a member of the organization is a need of its own**, also about a task that is archived; see [What others see of a workspace that is shown](auth-and-identity.md#what-others-see-of-a-workspace-that-is-shown).
@@ -169,7 +169,7 @@ A landing asks the same again of work that automation has accepted (`wantChecked
 
 A routine is a task with the kind `routine`. It never runs itself. Whenever it is due, the server creates a new task with its text and settings, tags it `spawned-by:<routine id>`, and starts it at once, without passing through the backlog. A new idea every morning, for example, is a routine whose prompt asks for ideas.
 
-The timers are in `schedule.Engine`. `reconcileRoutines` in `internal/handler/routines_engine.go` compares them with the cards after every change of the store, and is the only place that sets them.
+The timers are in `schedule.Engine`. `reconcileRoutines` in `internal/core/routines_engine.go` compares them with the cards after every change of the store, and is the only place that sets them.
 
 - A routine has an interval or a time of day (`RoutineDaily`), never both.
 - **An interval** is counted from the last run, or from the creation. The shortest is one minute. A routine that became due while the server was off runs once at the next start.
@@ -225,4 +225,4 @@ A breaker stops something that keeps failing, and lets it try again later. There
 
 ## Adding a Watcher
 
-Write it as a method of `Board` and start it in `Board.automate` through `Board.startWatcher`, which ends it with the board. Wake it with `b.store`, and act on the tasks in `b.store` only. Change them through `b.work`: hand in the task as it was when you asked git about it, as `Board.submit` does, or a condition. A change that is refused (`work.IsRefusal`) is no failure, and every other error goes to the breaker. Add a breaker to the list in `newBoard`. If it has a switch, add the switch to `Board.busy`, or the workspace closes while the switch is on.
+Write it as a method of `Board` and start it in `Board.automate` through `Board.startWatcher`, which ends it with the board. Wake it with `b.Store`, and act on the tasks in `b.Store` only. Change them through `b.Work`: hand in the task as it was when you asked git about it, as `Board.submit` does, or a condition. A change that is refused (`work.IsRefusal`) is no failure, and every other error goes to the breaker. Add a breaker to the list in `newBoard`. If it has a switch, add the switch to `Board.busy`, or the workspace closes while the switch is on.

@@ -6,7 +6,8 @@ What was said in a meeting or thought of by a person, how an agent writes it up,
 |---|---|
 | `internal/notes` | The folder of the notes (`Folder`), transcripts from other programs (`ParseTranscript`), the write-up and the proposals. It knows no HTTP and starts no agent |
 | `internal/speech` | Writes down what is said, with a program or a service. It knows no notes |
-| `internal/handler/notes*.go` | The routes, and what connects notes with the runner, the tasks and the specs of a workspace |
+| `internal/core/notes*.go` | What connects notes with the runner, the tasks and the specs of a workspace |
+| `internal/handler/notes*.go` | The routes |
 | `internal/runner/answer.go` | An agent that answers a prompt without tools (`Answer`) |
 | `internal/prompts/note.tmpl` | What the agent is asked |
 | `internal/edge/speech.go` | What the person chose for that, and speaking in place of typing |
@@ -88,13 +89,13 @@ A WAV file says in its first bytes how long it is. They are written again with e
 
 **A recording in which nobody speaks has failed** with `silent` and is kept. It is mostly the wrong microphone, and the person has to know.
 
-One recording is written down at a time on the whole computer (`Handler.hearing`), because a model takes all of its memory. `Board.heard` is called when nothing more comes from the sound of a note.
+One recording is written down at a time on the whole computer (`App.hearing`), because a model takes all of its memory. `Board.heard` is called when nothing more comes from the sound of a note.
 
 **What is recorded is written up without being asked.** The end of a recording, and trying it again, plan the write-up (`followsSound`), unless one is at work. The state `planned` is on the disk, so it holds over a restart. `Board.heard` then begins it, and says so to the person only for an event, whose note may be on no page.
 
-**What was kept because nothing was set up is taken up again** once something is. `speech.Choice` tells the handler that it changed (`OnChange`), and `Board.hearKept` goes through the notes of each open workspace whose sound has the problem `nobody`. A workspace that is not open does that when it opens (`resumeSound`).
+**What was kept because nothing was set up is taken up again** once something is. `speech.Choice` tells the core that it changed (`OnChange`), and `Board.hearKept` goes through the notes of each open workspace whose sound has the problem `nobody`. A workspace that is not open does that when it opens (`resumeSound`).
 
-`Until` is set when the last piece is in the transcript, from what the person chose at that time. `Handler.DeleteDueSound` looks every hour, in all workspaces and not only in those that are open.
+`Until` is set when the last piece is in the transcript, from what the person chose at that time. `App.DeleteDueSound` looks every hour, in all workspaces and not only in those that are open.
 
 **The key and the sound go to one address only.** A redirect of the service is not followed. The key is in no answer, no log and no trace, and neither is what the service said, since that can repeat the request. A new address needs the key once more.
 
@@ -142,7 +143,7 @@ A note keeps the ID of a task and not its title, which can change.
 
 ## Work That No Request Asked For
 
-What is planned for an event works on a workspace that nobody may be looking at. `Handler.AtWorkspace` opens it by its ID, and the board has the rest:
+What is planned for an event works on a workspace that nobody may be looking at. `App.AtWorkspace` opens it by its ID, and the board has the rest:
 
 | Function | What it does |
 |---|---|

@@ -303,7 +303,7 @@ The **connection** (phase 1 transport) and **spec comments** (phase 4) are built
 - A coordinator that is authoritative for comment threads, scoped to the
   organization and kept in Postgres (`internal/coordinator`).
 - A relay in each instance that hands the threads to its browsers over SSE
-  (`internal/handler/commentrelay.go`).
+  (`internal/core/commentrelay.go`).
 - The comments beside a spec in the Plan page: select text to comment, reply,
   resolve, and see comments whose place in the text is gone
   (`frontend/src/plan`).

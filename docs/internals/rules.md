@@ -17,15 +17,15 @@ The server knows rules and holds none. It has no code, so it cannot, and `parts_
 
 - `Book.Of(folders…)` returns the rules for some folders. They are empty when none of the folders has a repository that the rules are about, so no caller asks whether there is an organization. A repository is known by its address, in the form that `coordinator.NormalizeRemoteURL` gives it.
 - `Book.Way(folder, branch, chosen, exceptions)` returns how work lands. The choice of the workspace is never changed; `Rules.Way` puts what is allowed in its place each time it is asked. Work that lands here, or on another branch than the main one of the remote, keeps its choice.
-- `Rules.May(act)` says what the automation may begin: `Start`, `Judge` or `Accept`. `actOf` in `internal/handler/board.go` names the act of each switch. What is on and does nothing is told to the console as `idle`.
+- `Rules.May(act)` says what the automation may begin: `Start`, `Judge` or `Accept`. `actOf` in `internal/core/board.go` names the act of each switch. What is on and does nothing is told to the console as `idle`.
 
-A rule is asked at the place that acts, always anew, and never copied into a task: work that is accepted lands by the rules of the moment in which it lands. The console decides nothing. It is told `boardRules` over the stream of the workspace, with the organization, the rules, and the ways that differ from the choice (`lands`).
+A rule is asked at the place that acts, always anew, and never copied into a task: work that is accepted lands by the rules of the moment in which it lands. The console decides nothing. It is told `BoardRules` over the stream of the workspace, with the organization, the rules, and the ways that differ from the choice (`Lands`).
 
 | Rule | Asked by |
 |---|---|
 | How work lands | `runner.LandsBy`, for a landing, a push by hand and the Shipping page. No rule is against a pull request that a person wants for a task |
 | A review by an agent | `Task.WantsReview`, in the line: it is one of the [hooks](hooks.md#how-a-review-runs) before the work lands. `Task.LacksReview`, before a pull request is merged, and when the last review was not possible and a person accepts |
-| Another person | `Board.mayMerge` and what the watcher does with a pull request |
+| Another person | `Board.MayMerge` and what the watcher does with a pull request |
 | Files to look at | `Runner.ToLookAt`, see [below](#files-to-look-at) |
 | Models | `Runner.Computer(folders…)`: `harness.Computer.Only` has the accounts that may be used |
 | Releases | the handler of the release |

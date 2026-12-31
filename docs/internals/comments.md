@@ -15,7 +15,7 @@ A comment on a task as a whole is no thread. It is a [message](task-lifecycle.md
 
 `Folder` reads the file and writes it again as a whole. There are tens of threads and not thousands, so nothing keeps them in memory. A file that cannot be read is an error, and it is not overwritten.
 
-`discussion` in `internal/handler/comments.go` answers all requests on either kind. Each answer has the whole list as it is now, because a line may have moved since the last one. `GET …/comments/stream` says only that something changed.
+`Discussion` in `internal/core/comments.go` has the threads of either kind and what can be done with them, and `internal/handler/comments.go` answers the requests. Each answer has the whole list as it is now, because a line may have moved since the last one. `GET …/comments/stream` says only that something changed.
 
 **The state of a thread follows from what was said** (`Thread.State`) and is stored nowhere: `open` while a person has said something that no agent had, `given` until the agent answers, then `answered`. `resolved` is the one thing that a person says apart. An agent cannot say it.
 
@@ -58,7 +58,7 @@ The answer comes back in the last text of the agent, which every program has:
 
 `TakeAnswers` takes these parts out of the answer of a task, and the runner stores them before the task waits again. A chat keeps its answer as it was written, and the console shows the lines as headings. A thread that the agent does not mention gets an answer without a text: it has finished without a word about it. **That is no failure.** Agents do forget.
 
-The work of a task is in a copy of the repository, so the lines beside the answer are the old ones until it is merged. The agent of a task is told so (`HowToAnswerInTask`), and `commentThread.Task` names the task: the console links to it with **Not merged** until the task has a merge that is later than the answer.
+The work of a task is in a copy of the repository, so the lines beside the answer are the old ones until it is merged. The agent of a task is told so (`HowToAnswerInTask`), and `CommentThread.Task` names the task: the console links to it with **Not merged** until the task has a merge that is later than the answer.
 
 An agent that is lost never answers: its task was cancelled or deleted, or its chat ended the turn without an answer. `freeComments` then makes the threads open again, before the list is read.
 

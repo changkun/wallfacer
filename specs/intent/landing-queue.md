@@ -12,7 +12,7 @@ affects:
   - internal/pkg/gitbranch/
   - internal/pkg/foldercopy/
   - internal/handler/task_landing.go
-  - internal/handler/automation_submit.go
+  - internal/core/automation_submit.go
   - internal/prompts/conflict.tmpl
   - frontend/src/landing/
   - frontend/src/board/

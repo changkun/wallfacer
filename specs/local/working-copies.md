@@ -10,7 +10,7 @@ affects:
   - internal/pkg/foldercopy/
   - internal/adversarial/worktree.go
   - internal/handler/git.go
-  - internal/handler/task_diff.go
+  - internal/core/task_diff.go
   - internal/migrate/
   - frontend/src/settings/
   - docs/internals/git-worktrees.md

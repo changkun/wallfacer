@@ -9,7 +9,7 @@ A **spec** is a Markdown file, in a folder of a repository or in the data of the
 | `internal/spec` | Reads and changes specs. It knows nothing of HTTP or tasks |
 | `internal/specplace` | Decides where the specs of a workspace folder are, and has those in the app |
 | `internal/agentsession` | Runs the chat agent and stores the chats |
-| `internal/handler` | `specs*.go`, `agentsession*.go` and `planning_undo.go` connect both to the board and the API |
+| `internal/core` | `specs*.go`, `agentsession*.go` and `planning_undo.go` connect both to the board. The routes are in files of the same names in `internal/handler` |
 | `internal/pkg/gitcommit` | Commits and reverts exactly the files or the edit it is given, so that the user's other changes stay as they are |
 | `internal/pkg/mdlink` | Changes where the links of a Markdown text lead |
 
@@ -118,7 +118,7 @@ stateDiagram-v2
 
 Two steps are outside this table and move a spec from `validated` to `complete` directly. `File.Complete` does when a task is done and no drift tester is set up. `File.Finish` does after `/wrapup`, because the agent that wrote the outcome has looked at what was built.
 
-`File` in `file.go` is the way to change a spec. `spec.Find` returns one, and each of its methods makes one change and one commit. If the commit fails, the change stays in the file and the failure is logged. `POST …/specs/transition` maps its actions to these methods. The commands of a chat take the same steps (`actOnSpec` and `dispatchSpecs` in `internal/handler`), with the same checks and the same push.
+`File` in `file.go` is the way to change a spec. `spec.Find` returns one, and each of its methods makes one change and one commit. If the commit fails, the change stays in the file and the failure is logged. `POST …/specs/transition` maps its actions to these methods. The commands of a chat take the same steps (`ActOnSpec` and `DispatchSpecs` in `internal/core`), with the same checks and the same push.
 
 What a method does is a `Change` (`change.go`): functions of the text of specs, and new paths for files that move. No other code writes the status of a spec that is there. The change compares the status before and after, and puts the new one into the row of the spec in `specs/README.md` (`restateRows`), which the check of the specs compares. A cell that says more than the name of a status stays, and a roadmap without a table with a column Status is not written.
 
@@ -218,7 +218,7 @@ An agent has no key for the server, so it changes the board only by [what it wri
 An agent changes the board by blocks of code in its answer, which `chat.md` tells it: `task <title>` for a new task, and `board` with one change in each line (`start`, `message`, `after`, `first`, `stop`, `cancel`). `ReadChanges` in `internal/agentsession/changes.go` reads them once, when the answer is stored, and the message keeps them in `changes`: each with its ID, its kind, the task, and the lines of the message at which its block stands, because the console shows it there. An answer from before that has none and is read when the messages are given out.
 
 - **Nothing else is possible.** A line that is none of the six is refused when it is read. So no agent merges, releases, deletes, or changes a setting, whatever it writes and whoever presses.
-- **A change is about the project of the chat** (`changesIn` in `internal/handler/chat_changes.go`). An ID may be the short one of `board.json`. A task that is not in the project, a routine and a part of a task are refused.
+- **A change is about the project of the chat** (`changesIn` in `internal/core/chat_changes.go`). An ID may be the short one of `board.json`. A task that is not in the project, a routine and a part of a task are refused.
 - **The ID of a new task is a hash of its title and its text**, so the same proposal is one task in a chat, however often it is written. The ID of any other change has the time of the message in it.
 - **What became of a change** is in `changes.json` beside the messages (`outcomes.go`), which are only added to. For a new task it is the task itself, by its `from_chat`: one in the trash can be made again. The agent is told of each outcome once, with its next message (`News`).
 
@@ -232,7 +232,7 @@ A task that is started while something that it waits for is open keeps `starts_w
 
 ### When a Task of a Chat Ends
 
-`tellChats` in `internal/handler/chat_news.go` is a watcher. It gives the agent of a chat a turn that nobody has asked for when a task that comes from the chat goes no further by itself (`whyItNeedsPerson`, as in the Inbox), or when the last of them has landed. The turn is about all of them whose state the agent does not know, so tasks that end within the same minute are one answer.
+`tellChats` in `internal/core/chat_news.go` is a watcher. It gives the agent of a chat a turn that nobody has asked for when a task that comes from the chat goes no further by itself (`whyItNeedsPerson`, as in the Inbox), or when the last of them has landed. The turn is about all of them whose state the agent does not know, so tasks that end within the same minute are one answer.
 
 - **What the agent knows** is `heard` in `session.json`: for each task its state and its number of turns, as they were when the agent was last asked. So a stop is told once, also after a restart. The state is written after every turn, with that of a message as well. A chat that was never asked since then has none, and hears of nothing.
 - **In the chat** a message of the role `system` with `news` names the tasks, and the answer is below it.
@@ -243,7 +243,7 @@ A task that is started while something that it waits for is open keeps `starts_w
 
 ### Messages That Wait
 
-`internal/agentsession/waiting.go` keeps the messages that were sent while the agent was busy, in `waiting.json` beside the list of chats, with who sent each one. `answerNext` in `agentsession_send.go` runs whenever the agent has become free and hands over the one that was sent first in the whole workspace. It also runs when a workspace is opened, so the messages survive a restart.
+`internal/agentsession/waiting.go` keeps the messages that were sent while the agent was busy, in `waiting.json` beside the list of chats, with who sent each one. `AnswerNextMessage` in `internal/core/agentsession_send.go` runs whenever the agent has become free and hands over the one that was sent first in the whole workspace. It also runs when a workspace is opened, so the messages survive a restart.
 
 - A message is written to its chat when the agent gets it, and stays in the file until its reply is stored, also one that never had to wait. Both have the same id. So a message that is in both when the workspace opens was with the agent when the server ended: it is not answered twice, and its chat says that the reply was stopped (`stopReply`), as after a stop by a person.
 - A message that is refused when its turn comes stays in the list with the sentence for the person. It holds back its chat, because what comes after it may depend on it, but no other chat.

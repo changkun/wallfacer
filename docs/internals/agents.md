@@ -21,7 +21,7 @@ Agents and workflows are built into the server (`internal/agents/builtins.go`, `
 - `GET /api/agents` has the built-in agents too, with `builtin`, because a step takes its name and its icon from there. The console does not list them: `impl` is the agent without a definition, which has the model of the task and the instructions of the repository, and shows these where it is a step (`WorkSource.vue`). The others have [instructions](../guide/configuration.md#instructions) and share a model in the settings.
 - `agentic` in a file is read and means nothing.
 
-`agent/<slug>` is accepted wherever a workflow is named, and is the workflow whose only step is that agent (`flow.Registry.Get`). A task names its workflow in `FlowID`. It is filled in when the task is made (`Board.create`), with the one that the workspace has chosen (`Group.Workflow`) or else `implement`, so a later choice does not change planned work. A task whose workflow is gone runs with `implement`. A routine that names none keeps it empty, and its tasks get what the workspace has at that time.
+`agent/<slug>` is accepted wherever a workflow is named, and is the workflow whose only step is that agent (`flow.Registry.Get`). A task names its workflow in `FlowID`. It is filled in when the task is made (`Board.MakeTasks`), with the one that the workspace has chosen (`Group.Workflow`) or else `implement`, so a later choice does not change planned work. A task whose workflow is gone runs with `implement`. A routine that names none keeps it empty, and its tasks get what the workspace has at that time.
 
 A definition says nothing about how the runner treats it. That is in a table of its own, `agentBindings` in `internal/runner/agent_bindings.go`: the time limit of a helper, whether the agent works in the task's folders, how its answer is read, and which settings for models apply. An agent of the user is treated like the implementation agent, with a choice about files:
 
@@ -138,7 +138,7 @@ The console shows a workflow from its definition, as a list and as a drawing, an
 
 ## Who works now
 
-`internal/atwork` has the list of all agents that work, which the console shows as **Running**. `runOn` puts an agent on it when it begins, not while it waits for a free place, and takes it off when it ends. A chat starts its program by itself, so `askAgent` in `internal/handler/agentsession_turn.go` does it for the answers.
+`internal/atwork` has the list of all agents that work, which the console shows as **Running**. `runOn` puts an agent on it when it begins, not while it waits for a free place, and takes it off when it ends. A chat starts its program by itself, so `askAgent` in `internal/core/agentsession_turn.go` does it for the answers.
 
 An entry names the piece of work and not the agent: a task, a chat, a note, a pull request, the draft of an agent or an account, and the workspace that it belongs to. An agent for something that is no task gets this from its `runner.Job`, together with `Book`, which takes what each try has used. So none can be started without being seen and booked. Only the test of an account has no workspace: every workspace lists it, and nobody books it.
 
@@ -180,7 +180,7 @@ An agent can work with a key and no other program. For the harness `topos` the s
 
 `providers` in `internal/harness/models.go` has it for Claude, OpenAI and Latere, with their keys and addresses in the settings. A model has its account in front of its name, as in `anthropic/claude-opus-5-6` or `latere/anthropic/claude-opus-5.6`. The address of Latere has the models of many makers. `connect` asks it in which form each of them is to be asked, and which ones the key may use.
 
-The server shows this list in the console. `internal/handler/offers.go` asks for it at most every ten minutes, and waits two seconds at the most, because the settings of the console come with the same answer. `harness.NewestOf` takes the newest of each kind.
+The server shows this list in the console. `internal/core/offers.go` asks for it at most every ten minutes, and waits two seconds at the most, because the settings of the console come with the same answer. `harness.NewestOf` takes the newest of each kind.
 
 The commands that the agent runs do not get the keys (`withoutKeys`).
 
