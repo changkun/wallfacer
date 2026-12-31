@@ -5,6 +5,7 @@
 import { randomUUID } from 'node:crypto';
 import { copyFileSync, mkdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
+import { REPOSITORY } from '../ids.mjs';
 import { later } from './clock.mjs';
 import { git } from './workspace.mjs';
 
@@ -262,6 +263,7 @@ export function writeTask(story, { store, workspace, copies, commit, copy }) {
     span('commit', 'cleanup', 0.2, () => span('worktree_cleanup', 'worktree_cleanup', 0.1));
     move('committing', 'done', 'user');
   }
+  if (story.pull) task.pulls = { [workspace]: { id: `PR_${story.pull}`, number: story.pull, url: `${REPOSITORY}/pull/${story.pull}`, ...(commit && { merged: commit.hash }) } };
   if (turns.length) {
     task.branch_name = copy?.branch ?? `task/${story.id.slice(0, 8)}`;
     task.worktree_paths = { [workspace]: copy?.path ?? join(copies, story.id, workspace.split('/').at(-1)) };

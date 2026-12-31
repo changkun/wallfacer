@@ -95,7 +95,14 @@ func TestWeekStartsOnMonday`],
     ],
   },
   { key: TASK.restore, at: day(1, '15:12'), subject: 'docs: how to go back to an earlier copy', folder: '10-restore' },
-  { at: day(1, '17:35'), subject: 'specs: the sign-in and what comes after it', specs: 'all' },
+  {
+    at: day(1, '17:35'), subject: 'specs: the sign-in and what comes after it', specs: 'all',
+    change: [['README.md', '- [specs/README.md]', '- [specs/api/sign-in.md](specs/api/sign-in.md) has how the sign-in works.\n- [specs/README.md]']],
+  },
+  {
+    key: TASK.links, at: minutesAgo(256), subject: 'docs: the link to the spec of the sign-in',
+    change: [['README.md', '[specs/api/sign-in.md](specs/api/sign-in.md)', '[specs/api/device-sign-in.md](specs/api/device-sign-in.md)']],
+  },
   {
     key: TASK.signIn, at: minutesAgo(131), subject: 'oauth: sign in with a device code', folder: '12-device',
     change: [command('login', 'serve'), usage('start', '| `agentlog login` | Signs you in. It shows a code to type on any device. |')],
@@ -105,7 +112,7 @@ func TestWeekStartsOnMonday`],
 // What the tasks that are not done yet have changed in their working copy.
 const WORK = {
   [TASK.csv]: {
-    from: 'specs: the sign-in and what comes after it', folder: 'task-export',
+    from: 'docs: the link to the spec of the sign-in', folder: 'task-export',
     change: [
       command('export', 'list'), usage('list', '| `agentlog export` | Prints the hours of this week as CSV. |'),
       ['internal/report/week.go', '\tfrom := WeekStart(now)\n\ttotals', `	return between(all, WeekStart(now), now, now)

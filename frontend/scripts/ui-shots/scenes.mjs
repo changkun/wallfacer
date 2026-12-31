@@ -542,7 +542,7 @@ const didNotLand = changed({
 });
 /** An agent has resolved a conflict of work that goes into a pull request, and a person looks at it. */
 const resolved = changed({ [TASK.csv]: (folder) => ({ landing: { accepted_at: now(), by_automation: true, in_pull: [folder], stop: {
-  problem: 'resolved', text: 'The agent resolved a conflict in agentlog. The agent also changed files without a conflict: `README.md`. Review the changes, then select Create pull request.',
+  problem: 'resolved', text: 'The agent resolved a conflict in agentlog. The agent also changed files without a conflict: `README.md`. Review the changes, then select Update pull request.',
 } } }) });
 /** A task that its person has started while another one runs. */
 const startsNext = changed({ [TASK.signInPage]: () => ({ queued_at: now() }) });
@@ -929,7 +929,7 @@ export const SCENES = {
   'task-waiting': { at: task(TASK.csv) },
   'task-in-line': { at: task(TASK.csv), before: standsStill, open: lands },
   'task-check-stops': { at: task(TASK.csv), before: checkStops, open: (page) => openTask(page).getByRole('button', { name: 'Retry merge' }).scrollIntoViewIfNeeded() },
-  'task-resolved': { at: task(TASK.csv), before: resolved, open: (page) => openTask(page).getByRole('button', { name: 'Create pull request' }).scrollIntoViewIfNeeded() },
+  'task-resolved': { at: task(TASK.csv), before: resolved, open: (page) => openTask(page).getByRole('button', { name: 'Update pull request' }).scrollIntoViewIfNeeded() },
   'task-not-landed': { at: task(TASK.csv), before: didNotLand, open: (page) => openTask(page).getByText('Uncommitted changes').first().waitFor() },
   'board-others': { at: '/board', before: asked, open: (page) => page.getByText('New message from Chen').first().waitFor({ state: 'attached' }) },
   'task-others': { at: task(TASK.csv, 'overview'), before: asked, open: (page) => openTask(page).getByText('Which weeks does it export?').waitFor() },
@@ -1127,7 +1127,7 @@ export const SCENES = {
   'routine-edit': { at: '/schedule?tab=routines', open: press('Check the links of the docs') },
   'plan-map': { at: '/plan?view=map' },
   'plan-map-done': { at: '/plan?view=map', open: async (page) => { await page.getByRole('checkbox', { name: /^Done/ }).check(); } },
-  'plan-map-outdated': { at: '/plan?view=map', before: answers('**/specs/stale-candidates*', OUTDATED), open: (page) => page.locator('span', { hasText: /^Outdated$/ }).first().scrollIntoViewIfNeeded() },
+  'plan-map-outdated': { at: '/plan?view=map', before: answers('**/specs/stale-candidates*', OUTDATED), open: (page) => page.locator('span', { hasText: /^Outdated/ }).first().scrollIntoViewIfNeeded() },
   // A phone has the order alone, and a row there leads to the page of what it names.
   'plan-map-task': { at: '/plan?view=map', open: node('Task', '任务'), wide: true },
   'plan-map-routine': { at: '/plan?view=map', open: node('Routine', '定期任务'), wide: true },

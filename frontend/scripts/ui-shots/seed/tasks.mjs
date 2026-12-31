@@ -6,6 +6,7 @@
 // `evidence` is what its agent shows for each requirement; a picture is a file in evidence/.
 // `hooks` are what the workspace has run on its work, a command or an agent that answers.
 // `review` is what other agents have found in it, each with a turn and a vote.
+// `pull` is the number of the pull request that its work is in, or was merged with.
 //
 // A step is a kind and its parts: ['say', text], ['read', file], ['search', text,
 // folder], ['run', command, what it is for], ['edit', file, old, new],
@@ -24,7 +25,7 @@ const FORMULA = { file: 'internal/report/csv.go', line: 22, says: 'The name of a
 
 const TODAY = [
   {
-    id: TASK.signIn, title: 'Sign in with a device code', status: 'done', at: minutesAgo(205), prompt: text('sign-in-prompt'), criteria: text('sign-in-criteria'),
+    id: TASK.signIn, title: 'Sign in with a device code', status: 'done', pull: 38, at: minutesAgo(205), prompt: text('sign-in-prompt'), criteria: text('sign-in-criteria'),
     tags: ['cli', 'priority:high'], fields: { spec_source_path: 'specs/api/device-sign-in.md', budget: { minutes: 45, cost_usd: 5 } },
     evidence: [
       { given: 1, says: '`slow_down` makes the interval five seconds longer each time.', by: 'test', run: 'go test -run TestPollTokenSlowsDown ./internal/oauth', before: '--- FAIL: TestPollTokenSlowsDown (5.00s)\n    devicecode_test.go:64: waited 5s, want 10s\nFAIL', after: 'ok  \tagentlog/internal/oauth\t0.040s' },
@@ -76,7 +77,7 @@ const TODAY = [
     ],
   },
   {
-    id: TASK.csv, title: 'Export the week as CSV', status: 'waiting', at: minutesAgo(150), prompt: 'Add `agentlog export`, which prints the hours of this week as CSV: one line for each day and project.\n\nThe hours must be the ones that `agentlog week` prints.',
+    id: TASK.csv, title: 'Export the week as CSV', status: 'waiting', pull: 42, at: minutesAgo(150), prompt: 'Add `agentlog export`, which prints the hours of this week as CSV: one line for each day and project.\n\nThe hours must be the ones that `agentlog week` prints.',
     criteria: '- Names with commas and quotes stay as they are.\n- The hours equal those of `agentlog week`.', tags: ['reports', 'priority:high'], fields: { spec_source_path: 'specs/reports/csv-export.md', budget: { minutes: 45, cost_usd: 5 } },
     files: { 'the week by hand.csv': 'day,project,hours\n2026-03-02,website,3.25\n2026-03-02,"app, iPhone",4.50\n2026-03-03,website,6.00\n' },
     evidence: [
@@ -167,7 +168,7 @@ const TODAY = [
   },
   {
     // demo.sh writes to it, so that it works while somebody looks.
-    id: TASK.signOut, title: 'Sign out and forget the token', status: 'waiting', at: minutesAgo(34), prompt: 'Add `agentlog logout`. It removes the token from this computer.\n\nSigning out twice is no error.',
+    id: TASK.signOut, title: 'Sign out and forget the token', status: 'waiting', pull: 41, at: minutesAgo(34), prompt: 'Add `agentlog logout`. It removes the token from this computer.\n\nSigning out twice is no error.',
     tags: ['cli', 'priority:medium'], fields: { spec_source_path: 'specs/api/sign-out.md' },
     turns: [{
       minutes: 11, cost: 0.58, pause: 20, answer: '`agentlog logout` removes `~/.agentlog/token.json`. A second time it does nothing and says the same.\n\nThe identity server still accepts the old token until it expires. Shall I also tell it that the token is no longer used?',
@@ -186,11 +187,11 @@ const TODAY = [
     failure: { category: 'agent_error', text: 'API Error: the model is overloaded. Please try again later.' },
   },
   {
-    id: TASK.links, title: 'Check the links of the docs', status: 'done', at: minutesAgo(290), routine: ROUTINE.links, prompt: 'Open every link in README.md, docs/ and specs/. Correct those that lead nowhere.', tags: ['docs', `spawned-by:${ROUTINE.links}`],
+    id: TASK.links, title: 'Check the links of the docs', status: 'done', pull: 37, at: minutesAgo(290), routine: ROUTINE.links, prompt: 'Open every link in README.md, docs/ and specs/. Correct those that lead nowhere.', tags: ['docs', `spawned-by:${ROUTINE.links}`],
     turns: [{
-      minutes: 3, cost: 0.09, pause: 30, answer: 'All 31 links lead somewhere. Nothing was changed.',
-      steps: [['search', '\\]\\(', 'docs'], ['run', 'sh -c "for f in $(rg -l \'\\]\\(\' docs specs); do echo $f; done"', 'List the files that have links']],
-      phases: [['Follow every link', 'Checked 31 links in 18 files. None of them is broken.']],
+      minutes: 3, cost: 0.09, pause: 30, answer: 'One of the 32 links led nowhere: `README.md` had an earlier name of the spec of the sign-in. It is corrected.',
+      steps: [['search', '\\]\\(', 'docs'], ['run', 'sh -c "for f in $(rg -l \'\\]\\(\' docs specs); do echo $f; done"', 'List the files that have links'], ['edit', 'README.md', 'specs/api/sign-in.md', 'specs/api/device-sign-in.md']],
+      phases: [['Follow every link', 'Checked 32 links in 18 files and corrected one of them.']],
     }],
   },
   {
