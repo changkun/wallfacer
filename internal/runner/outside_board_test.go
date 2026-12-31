@@ -4,12 +4,15 @@
 package runner_test
 
 import (
+	"encoding/json/v2"
 	"fmt"
+	"slices"
 	"strings"
 	"testing"
 
 	"github.com/google/uuid"
 
+	"latere.ai/x/wallfacer/internal/pkg/jsonopt"
 	"latere.ai/x/wallfacer/internal/runner"
 	"latere.ai/x/wallfacer/internal/store"
 )
@@ -64,6 +67,39 @@ func TestBoard_IsThatOfItsWorkspace(t *testing.T) {
 	}
 	if tasks := b.onBoard(uuid.New()); len(tasks) != 0 {
 		t.Errorf("the board of a task that no workspace has shows %+v", tasks)
+	}
+}
+
+// TestBoard_OfAChat has the tasks of the project of the chat, none of them as its own, with where
+// their files are. Of the other projects it has only the names.
+func TestBoard_OfAChat(t *testing.T) {
+	t.Parallel()
+	b := newBench(t, []string{runner.NewRepo(t)}, nil)
+	reports, err := b.store.Projects().Create("Reports", "")
+	if err != nil {
+		t.Fatal(err)
+	}
+	general, _ := b.addWorktreeTask(store.TaskStatusWaiting)
+	theirs := b.addTask(store.TaskStatusBacklog, store.TaskCreateOptions{Title: "Export as CSV", Project: reports.ID})
+
+	board := func(project string) runner.BoardManifest {
+		t.Helper()
+		data, err := b.BoardForChat(t.Context(), "", project) // the bench has one workspace
+		if err != nil {
+			t.Fatal(err)
+		}
+		var m runner.BoardManifest
+		if err := json.Unmarshal(data, &m, jsonopt.Read); err != nil {
+			t.Fatal(err)
+		}
+		return m
+	}
+	if m := board(""); len(m.Tasks) != 1 || m.Tasks[0].ID != general.ID.String() || m.Tasks[0].WorktreeMount == nil || m.Tasks[0].IsSelf || m.SelfTaskID != "" ||
+		!slices.Equal(m.Elsewhere, []runner.ElsewhereTask{{ShortID: shortID(theirs), Title: "Export as CSV", Project: "Reports"}}) {
+		t.Errorf("a chat of the first project sees %+v", m)
+	}
+	if m := board(reports.ID); len(m.Tasks) != 1 || m.Tasks[0].ID != theirs.ID.String() {
+		t.Errorf("a chat of the other project sees %+v", m)
 	}
 }
 

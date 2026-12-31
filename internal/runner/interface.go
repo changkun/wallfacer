@@ -48,6 +48,9 @@ type Interface interface {
 
 	SyncWorktreesBackground(taskID uuid.UUID, prevStatus store.TaskStatus, onDone ...func())
 
+	// What the agent of a chat sees of the board.
+	BoardForChat(ctx context.Context, key, project string) ([]byte, error)
+
 	// Previews are the apps that run in the working copies and in the folders. Those of
 	// a task end before its copies are deleted.
 	Previews() *preview.Previews

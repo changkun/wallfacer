@@ -5,6 +5,7 @@ package runner
 
 import (
 	"cmp"
+	"context"
 	"encoding/json/v2"
 	"fmt"
 	"maps"
@@ -25,11 +26,11 @@ import (
 	"latere.ai/x/wallfacer/internal/store"
 )
 
-// BoardManifest is the JSON structure written to board.json for each agent
-// that works on a task. It shows the agent the other tasks of its project.
+// BoardManifest is the JSON structure written to board.json for each agent that works on a task,
+// and for that of a chat. It shows the agent the tasks of its project.
 type BoardManifest struct {
 	GeneratedAt time.Time   `json:"generated_at"`
-	SelfTaskID  string      `json:"self_task_id"`
+	SelfTaskID  string      `json:"self_task_id,omitempty"` // empty for a chat
 	Tasks       []BoardTask `json:"tasks"`
 	// Elsewhere are the open tasks of the other projects.
 	Elsewhere []ElsewhereTask `json:"other_projects,omitempty"`
@@ -88,7 +89,12 @@ func inOtherProjects(s *store.Store, self uuid.UUID, tasks []store.Task) (its []
 	if i < 0 {
 		return tasks, nil
 	}
-	project := tasks[i].Project
+	return ofProject(s, tasks[i].Project, tasks)
+}
+
+// ofProject returns the tasks of a list that are in a project, and what an agent sees of the
+// open ones that are in another.
+func ofProject(s *store.Store, project string, tasks []store.Task) (its []store.Task, others []ElsewhereTask) {
 	for _, t := range tasks {
 		if t.Project == project {
 			its = append(its, t)
@@ -158,9 +164,8 @@ func canMountWorktree(status store.TaskStatus, worktreePaths map[string]string) 
 	}
 }
 
-// generateBoardContextAndMounts is the fused board-context generator.
-// It produces both the board.json bytes and the sibling-mount map in a single
-// read of the store.
+// generateBoardContextAndMounts returns the board.json of the agent of a task, and the worktrees
+// of the other tasks that it may read, from a single read of the store.
 //
 // Size-limiting design:
 //   - The self-task entry receives its full Prompt and Result.
@@ -172,12 +177,34 @@ func (r *Runner) generateBoardContextAndMounts(h home, selfTaskID uuid.UUID, mou
 	}
 	all := h.store.ListTasks(r.shutdownCtx, false)
 	tasks, elsewhere := inOtherProjects(h.store, selfTaskID, all)
+	return r.boardOf(r.shutdownCtx, h, boardView{self: selfTaskID.String(), tasks: tasks, all: all, elsewhere: elsewhere, worktrees: mountWorktrees})
+}
 
+// BoardForChat returns the board.json of the agent of a chat: the tasks of a project of the
+// workspace with this key.
+func (r *Runner) BoardForChat(ctx context.Context, key, project string) ([]byte, error) {
+	h := r.homeAt(key)
+	all := h.store.ListTasks(ctx, false)
+	tasks, elsewhere := ofProject(h.store, project, all)
+	board, _, err := r.boardOf(ctx, h, boardView{tasks: tasks, all: all, elsewhere: elsewhere, worktrees: true})
+	return board, err
+}
+
+// A boardView is what an agent sees of a board.
+type boardView struct {
+	self      string // the ID of its own task, or empty
+	tasks     []store.Task
+	all       []store.Task // with those that the tasks can wait for
+	elsewhere []ElsewhereTask
+	worktrees bool // whether it reads the files of the other tasks
+}
+
+func (r *Runner) boardOf(ctx context.Context, h home, v boardView) ([]byte, map[string]map[string]string, error) {
 	// Build the set of workspace repo paths the self task is operating on.
 	// Siblings are only visible if they share at least one workspace.
 	selfWorkspaces := map[string]struct{}{}
-	for _, t := range tasks {
-		if t.ID == selfTaskID {
+	for _, t := range v.tasks {
+		if t.ID.String() == v.self {
 			for repoPath := range t.WorktreePaths {
 				selfWorkspaces[repoPath] = struct{}{}
 			}
@@ -196,11 +223,11 @@ func (r *Runner) generateBoardContextAndMounts(h home, selfTaskID uuid.UUID, mou
 		}
 	}
 
-	boardTasks := make([]BoardTask, 0, len(tasks))
+	boardTasks := make([]BoardTask, 0, len(v.tasks))
 	mounts := make(map[string]map[string]string)
-	for i := range tasks {
-		t := &tasks[i]
-		isSelf := t.ID == selfTaskID
+	for i := range v.tasks {
+		t := &v.tasks[i]
+		isSelf := t.ID.String() == v.self
 		shortID := t.ID.String()[:8]
 
 		// Skip siblings that do not share any workspace with the self task.
@@ -209,7 +236,7 @@ func (r *Runner) generateBoardContextAndMounts(h home, selfTaskID uuid.UUID, mou
 		}
 
 		var worktreeMount *string
-		if mountWorktrees && !isSelf && canMountWorktree(t.Status, t.WorktreePaths) && len(t.WorktreePaths) > 0 {
+		if v.worktrees && !isSelf && canMountWorktree(t.Status, t.WorktreePaths) && len(t.WorktreePaths) > 0 {
 			first := t.WorktreePaths[slices.Min(slices.Collect(maps.Keys(t.WorktreePaths)))]
 			worktreeMount = &first
 			mounts[shortID] = make(map[string]string, len(t.WorktreePaths))
@@ -232,7 +259,7 @@ func (r *Runner) generateBoardContextAndMounts(h home, selfTaskID uuid.UUID, mou
 			turns = 0
 		}
 
-		files, more := r.filesOf(r.shutdownCtx, h, t, false), 0
+		files, more := r.filesOf(ctx, h, t, false), 0
 		if len(files) > maxBoardFiles {
 			files, more = files[:maxBoardFiles], len(files)-maxBoardFiles // utf8-safe: element slice, not a string
 		}
@@ -249,7 +276,7 @@ func (r *Runner) generateBoardContextAndMounts(h home, selfTaskID uuid.UUID, mou
 			Usage:         t.Usage,
 			BranchName:    t.BranchName,
 			WorktreeMount: worktreeMount,
-			WaitsFor:      waitsFor(t, all),
+			WaitsFor:      waitsFor(t, v.all),
 			Files:         files,
 			MoreFiles:     more,
 			Merged:        merged(t),
@@ -264,9 +291,9 @@ func (r *Runner) generateBoardContextAndMounts(h home, selfTaskID uuid.UUID, mou
 
 	manifest := BoardManifest{
 		GeneratedAt: time.Now(),
-		SelfTaskID:  selfTaskID.String(),
+		SelfTaskID:  v.self,
 		Tasks:       boardTasks,
-		Elsewhere:   elsewhere,
+		Elsewhere:   v.elsewhere,
 	}
 
 	jsonBytes, err := json.Marshal(manifest, jsonopt.Write, jsonopt.Indent)

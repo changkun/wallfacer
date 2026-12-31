@@ -156,6 +156,9 @@ func introduce(m store.Message) string {
 func senderName(s store.Sender) string {
 	switch s.Kind {
 	case store.FromPerson:
+		if s.Chat != "" {
+			return fmt.Sprintf("the agent of the chat %q, which writes for the person you work for", s.Name)
+		}
 		return "the person you work for"
 	case store.FromTask:
 		switch s.Part {
