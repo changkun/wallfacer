@@ -323,10 +323,12 @@ export function useTaskActions() {
     return true;
   });
   const reviewOf = (task: Pick<Task, 'worktree_paths'>) => usualReview(workspace.state?.workspace, Object.keys(task.worktree_paths ?? {}));
+  /** What becomes of a task that is given to a review, as the workspace has set it. */
+  const reviewHint = (task: Pick<Task, 'worktree_paths'>) => REVIEWS.find(({ method }) => method === reviewOf(task))!.title;
   /** The other ways to have a task reviewed than the one that is set. */
   const otherReviews = (task: Pick<Task, 'worktree_paths'>): MenuItem<ReviewMethod>[] => REVIEWS
     .filter(({ method }) => method !== reviewOf(task))
-    .map(({ method, label, title }) => ({ id: method, label, title }));
+    .map(({ method, label, title }) => ({ id: method, label, hint: title }));
   const busy = (task: Pick<Task, 'id'>) => away.busy(task.id) || here.busy(task.id) || routines.busy(task);
 
   /** Answers whether it was done. The server is told more of it, if there is more to say. */
@@ -340,5 +342,5 @@ export function useTaskActions() {
     return (what === 'archive' || what === 'delete' ? away : here).run(task, what, { ...said, ...more });
   }
 
-  return { run, busy, main, offered, named, acceptAgain, pauseOf, otherReviews, menu: (task: Task, ids: readonly TaskAction[]) => menuOf(ids, (id) => named(task, id)) };
+  return { run, busy, main, offered, named, acceptAgain, pauseOf, reviewHint, otherReviews, menu: (task: Task, ids: readonly TaskAction[]) => menuOf(ids, (id) => named(task, id)) };
 }

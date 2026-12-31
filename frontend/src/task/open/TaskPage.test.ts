@@ -823,12 +823,12 @@ describe('the overview', () => {
   });
 
   it('has the question of the agent once, with all that it says about it, before everything else, and Reply leads to the field', async () => {
-    const result = 'It greets.\n\n**A question:** there are others. Shall I also greet the others?\n\n- All of them\n- Nobody';
+    const result = 'It greets.\n\n**Question:** there are others. Shall I also greet the others?\n\n- All of them\n- Nobody';
     await open({ result, hooks: [REVIEW] }, { 'GET /tasks/t1/events': historyOf([event('output', { result })]) });
     expect(says().split('Shall I also greet')).toHaveLength(2);
     expect(wordsOf(document.querySelector('.overview__result')!)).toBe('It greets.');
     const question = document.querySelector('[aria-label="Question"]')!;
-    expect(textsIn(question)).toBe('A question: there are others. Shall I also greet the others? All of them Nobody Reply');
+    expect(textsIn(question)).toBe('Question: there are others. Shall I also greet the others? All of them Nobody Reply');
     expect(question.compareDocumentPosition(document.querySelector('h3')!) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
     expect([...document.querySelectorAll('[aria-label="Open"] .check')].map(textsIn)).toEqual(['Review 1 problem']);
     await press('Reply');
@@ -989,7 +989,11 @@ describe('on a phone', () => {
     expect(main()).toBe('Merge');
     expect(document.querySelector('.topbar')!.contains(control('More actions'))).toBe(true);
     await press('More actions');
-    expect([...document.querySelectorAll('[role="menuitem"]')].map(textsIn)).toEqual(['Resume', 'Review', 'Review · Consensus', 'Review · Debate', 'Sync', 'Create pull request', 'Cancel', 'Delete']);
+    expect([...document.querySelectorAll('[role="menuitem"]')].map((el) => el.getAttribute('aria-label') ?? textsIn(el))).toEqual(['Resume', 'Review', 'Review · Consensus', 'Review · Debate', 'Sync', 'Create pull request', 'Cancel', 'Delete']);
+    // Nobody can tell the three from their names.
+    expect(['Review', 'Review · Consensus', 'Review · Debate'].map((name) => control(name).getAttribute('aria-description'))).toEqual([
+      'One other agent checks the work', 'Several agents check it separately and vote', 'A reviewer names problems, the agent answers them',
+    ]);
     await press('Review · Debate');
     await press('More actions');
     await press('Create pull request');

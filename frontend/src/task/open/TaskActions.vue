@@ -39,8 +39,8 @@ const { entry: pull } = useOpenPull(() => props.task);
 type Entry = TaskAction | 'pull' | `review ${ReviewMethod}`;
 const menu = computed((): MenuItem<Entry>[] => {
   const left = actions.menu(props.task, offered.value.filter((a) => a !== main.value && !buttons.value.includes(a)));
-  const reviews = actions.otherReviews(props.task).map(({ id, label, title }) => ({ id: `review ${id}` as const, label: t('Review · {0}', label), icon: 'review' as const, title }));
-  const items: MenuItem<Entry>[] = left.flatMap((item): MenuItem<Entry>[] => (item.id === 'review' ? [item, ...reviews] : [item]));
+  const reviews = actions.otherReviews(props.task).map(({ id, label, hint }) => ({ id: `review ${id}` as const, label: t('Review · {0}', label), icon: 'review' as const, hint }));
+  const items: MenuItem<Entry>[] = left.flatMap((item): MenuItem<Entry>[] => (item.id === 'review' ? [{ ...item, hint: actions.reviewHint(props.task) }, ...reviews] : [item]));
   // Beside the other ways in which the work can land, and before what discards it.
   const at = items.findIndex((item) => item.danger);
   return pull.value ? items.toSpliced(at < 0 ? items.length : at, 0, pull.value) : items;

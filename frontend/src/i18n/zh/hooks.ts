@@ -29,9 +29,9 @@ export const hooks = {
   Removed: '已移除',
 
   // Who reviews the work
-  'An agent that did not write the change': '由没有写这些更改的 agent 评审',
-  'Several reviewers vote': '几位评审者投票',
-  'The agent answers the reviewers': 'Agent 与评审者来回讨论',
+  'One other agent checks the work': '由另一个 agent 检查这项工作',
+  'Several agents check it separately and vote': '多个 agent 分别检查，然后投票',
+  'A reviewer names problems, the agent answers them': '评审者提出问题，agent 逐一回答',
   'Reviewer {0}': '评审者 {0}',
   'Add reviewer': '添加评审者',
   'Remove reviewer {0}': '移除评审者 {0}',
