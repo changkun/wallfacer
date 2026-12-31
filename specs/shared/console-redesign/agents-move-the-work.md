@@ -17,7 +17,7 @@ affects:
   - frontend/src/routines/
 effort: large
 created: 2026-12-29
-updated: 2026-12-29
+updated: 2026-12-31
 author: changkun
 dispatched_task_id: null
 ---
@@ -41,11 +41,12 @@ when it has a task:
 1. **Waiting**: each card has the reason and what is asked (see below), and the one step that
    fits. It is the first thing on the screen, so the number at **Board** in the bar leads to what
    it counts.
-2. **In progress**: what each agent does now.
-3. **Backlog**: one line each, in the order in which they start, with ▷.
-4. **Done**: one closed line with the number. It opens in place.
+2. **In progress**: one line each, with what its agent does now.
+3. **Done**: one closed line with the number. It opens in place.
+4. **Backlog**: one line each, in the order in which they start. **Start** is on the page of the task.
 
-The heading of a part is its name and its number, and stays at the top while its cards scroll by.
+The heading of a part is its name and its number, and stays at the top while its tasks scroll by.
+[Board](board.md#a-phone) has the shape of a line, which the work of a project has as well.
 
 ## A card shows what matters in its state
 
