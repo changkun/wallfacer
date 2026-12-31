@@ -532,8 +532,24 @@ describe('what a component may set by itself', () => {
   it('small text and code are set as the tokens say', () => {
     const spaced = rules.filter(({ does }) => /letter-spacing:(?!\s*(0;|inherit|var\())/.test(does)).map(({ at }) => at);
     expect(spaced, 'only the code to type in at a sign-in is set wide').toEqual(['CodeToEnter.vue .code-to-enter']);
-    const sizes = rules.filter(({ does }) => /font-size:\s*(1[1-57]|12\.5)px/.test(does)).map(({ at }) => at);
-    expect(sizes, 'sizes that have a token').toEqual([]);
+  });
+
+  // Of an em in an em nobody can say the size. What the browser makes of all this is measured on
+  // every screen by the rule about sizes in scripts/ui-shots/inspect.mjs.
+  it('a size of text is a token, and is no part of another size', () => {
+    const TAKEN = /^(inherit|var\((--fs-(xs|sm|base|lg|xl|2xl)|--code)\))$/;
+    const sizesOf = (does: string) => [
+      ...[...does.matchAll(/(?:^|[\s;])(?:font-size|--code):\s*([^;]+)/g)].map(([, size]) => size.trim()),
+      ...[...does.matchAll(/(?:^|[\s;])font:\s*([^;]+)/g)].map(([, font]) => (font.trim() === 'inherit' ? 'inherit' : /var\(--fs-[a-z0-9]+\)|[\d.]+(?:px|r?em|%)/.exec(font)?.[0] ?? font)),
+    ];
+    const own = rules.flatMap(({ at, does }) => sizesOf(does).filter((size) => !TAKEN.test(size)).map((size) => `${at}: ${size}`));
+    expect(own).toEqual(['rail.css .app-rail--fold .page-sign.page-sign--many: 0']);
+  });
+
+  it('a script gives a size only to the letter in a mark, to a terminal and to drawings', () => {
+    const files = [...walk(resolve(root, 'src'), '.vue'), ...walk(resolve(root, 'src'), '.ts')].map(rel).filter((f) => !f.endsWith('.test.ts'));
+    const sizes = files.flatMap((f) => [...read(f).matchAll(/fontSize\b:?\s*(?!: ')(.{0,18})/g)].filter(([, size]) => !/^'?(var\(--fs-|INSIDE)/.test(size)).map(() => f.split('/').at(-1)));
+    expect([...new Set(sizes)].sort()).toEqual(['MarkTile.vue', 'PersonMark.vue', 'TerminalPanel.vue', 'diagrams.ts', 'symbols.ts']);
   });
 
   // With a width of nothing the bar stayed in the line of the text and under it, so Save of a new note could not be pressed.
