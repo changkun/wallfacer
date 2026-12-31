@@ -149,7 +149,7 @@ describe('a change of a task', () => {
   ])('%o is done by a press', async (over, says, button, after) => {
     const { server } = await open(answer, [change(over)], { [DO]: { change: { ...change(over), state: 'done' }, task: null } });
     expect(row().querySelector('.change__title')!.textContent!.trim()).toBe(says);
-    expect(row().querySelector('.change__title a')!.getAttribute('href')).toBe('/board?task=t1');
+    expect(row().querySelector('a')!.getAttribute('href')).toBe('/board?task=t1');
     await press(button);
     expect(server.sent('POST /agent/sessions/a/changes/c1')).toHaveLength(1);
     expect(row().querySelector('.change__state')!.textContent).toBe(after);

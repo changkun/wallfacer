@@ -76,11 +76,11 @@ const state = computed(() => {
       <AppIcon name="chevron-right" :size="14" />
     </RouterLink>
     <component :is="folds ? 'details' : 'div'" v-else>
-      <component :is="folds ? 'summary' : 'div'" class="change__line">
+      <component :is="folds ? 'summary' : 'div'" class="change__line" :data-task="folds ? undefined : change.task">
         <AppIcon :class="{ change__fold: folds }" :name="folds ? 'chevron-right' : 'board'" :size="14" />
         <span v-if="kind" class="change__kind">{{ kind }}</span>
         <span v-if="title" class="change__title">
-          <RouterLink v-if="change.task && !isTask" :to="taskLink(change.task)">{{ title }}</RouterLink>
+          <RouterLink v-if="change.task && !folds" :to="taskLink(change.task)">{{ title }}</RouterLink>
           <template v-else>{{ title }}</template>
           <span v-if="more" class="change__more">{{ ' ' }}{{ more }}</span>
         </span>
@@ -92,7 +92,10 @@ const state = computed(() => {
         </span>
         <span v-if="title && why" class="change__why">{{ why }}</span>
       </component>
-      <AgentText v-if="folds" class="change__text" :text="change.text ?? ''" :folders="folders" />
+      <div v-if="folds" class="change__text">
+        <AgentText :text="change.text ?? ''" :folders="folders" />
+        <RouterLink v-if="change.task && !isTask" class="link change__to" :to="taskLink(change.task)">Open task</RouterLink>
+      </div>
     </component>
   </div>
 </template>
@@ -120,8 +123,8 @@ const state = computed(() => {
   align-items: baseline; /* a long title has two lines, and the rest stands on the first */
   gap: 4px 8px;
   box-sizing: border-box;
-  min-height: 40px;
-  padding: 3px 8px 3px 12px;
+  min-height: max(40px, var(--touch) + 2px);
+  padding: max(3px, var(--touch) / 2 - 16px) 8px max(3px, var(--touch) / 2 - 16px) 12px;
   border-radius: inherit;
   font-size: var(--fs-base);
   color: var(--ink);
@@ -160,8 +163,18 @@ const state = computed(() => {
   color: inherit;
   text-decoration: none;
 }
-.change__title > a:hover {
-  text-decoration: underline;
+/* The task is opened from anywhere on its row, but for the button. */
+.change__line:has(.change__title > a) {
+  position: relative;
+}
+.change__title > a::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+}
+.change__line:has(.change__title > a:hover) {
+  background: var(--bg-hover);
 }
 .change__more,
 .change__title--why {
@@ -188,6 +201,7 @@ const state = computed(() => {
 .change__state[data-tone="err"] { color: var(--err-ink); }
 .change__state[data-tone="run"] { color: var(--run-ink); }
 .change__do {
+  position: relative; /* above what opens the task */
   display: flex;
   flex: none;
   gap: 4px;
@@ -204,5 +218,10 @@ const state = computed(() => {
   font-size: var(--fs-base);
   line-height: 1.55;
   color: var(--ink-2);
+}
+.change__to {
+  display: inline-flex;
+  align-items: center;
+  min-height: max(24px, var(--touch));
 }
 </style>

@@ -161,6 +161,36 @@ describe('the switches', () => {
   });
 });
 
+describe('the agent of a chat', () => {
+  const chats = '/api/o/local/w/w1/agent/sessions';
+  /** Asks for work and returns the state of what the agent answers with. */
+  const asksFor = async (message: string) => {
+    const { id } = await said('POST', chats, {});
+    await ask('POST', '/api/o/local/w/w1/agent/messages', { thread: id, message });
+    await pass(25);
+    const { changes: [change] } = (await said('GET', `/api/o/local/w/w1/agent/messages?thread=${id}`)).at(-1);
+    return { id, change };
+  };
+  const WISH = 'What should be done next?';
+
+  it('makes a task when somebody presses, and once', async () => {
+    const before = world.tasks.length;
+    const { id, change } = await asksFor(WISH);
+    expect([change.kind, change.state, world.tasks.length]).toEqual(['task', undefined, before]);
+    const { task } = await said('POST', `${chats}/${id}/changes/${change.id}`, { start: true });
+    expect(task).toMatchObject({ title: change.title, status: 'in_progress', from_chat: { chat: id } });
+    expect((await ask('POST', `${chats}/${id}/changes/${change.id}`, { start: true })).status).toBe(409);
+  });
+
+  it('makes and starts it by itself where the project lets it', async () => {
+    await ask('PATCH', '/api/o/local/w/w1/projects/first', { alone: true });
+    const { change } = await asksFor(WISH);
+    expect(change.state).toBe('done');
+    expect(world.task(change.task), 'its agent has answered since').toMatchObject({ status: 'waiting', turns: 1 });
+    expect((await world.eventsOf(change.task))[0]).toMatchObject({ event_type: 'state_change', data: { trigger: 'chat' } });
+  });
+});
+
 describe('shipping', () => {
   it('merges a pull request and releases it', async () => {
     const page = await said('GET', '/api/o/local/w/w1/shipping');
