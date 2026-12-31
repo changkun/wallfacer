@@ -1,19 +1,19 @@
 // The size of an element without its border, as far as the browser says it, and
 // whether a condition on the window holds, both as they change.
-import { onBeforeUnmount, onMounted, onScopeDispose, reactive, ref, type Ref } from 'vue';
+import { onScopeDispose, reactive, ref, watch, type Ref } from 'vue';
 
 export function useSize(el: Ref<HTMLElement | null>): { width: number; height: number } {
   const size = reactive({ width: 0, height: 0 });
   const measure = () => Object.assign(size, { width: el.value?.clientWidth ?? 0, height: el.value?.clientHeight ?? 0 });
-  let observer: ResizeObserver | undefined;
-  onMounted(() => {
-    if (!el.value) return;
+  // It can come later than what it stands in, and go before.
+  watch(el, (now, _, onCleanup) => {
+    if (!now) return;
     measure();
     if (typeof ResizeObserver === 'undefined') return;
-    observer = new ResizeObserver(measure);
-    observer.observe(el.value);
-  });
-  onBeforeUnmount(() => observer?.disconnect());
+    const observer = new ResizeObserver(measure);
+    observer.observe(now);
+    onCleanup(() => observer.disconnect());
+  }, { flush: 'post', immediate: true });
   return size;
 }
 

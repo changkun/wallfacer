@@ -2,7 +2,8 @@
 // A bar for each day of a period. The value of a day shows on hover, and with
 // the arrow keys; a screen reader gets the same numbers as a table. A bar can be made of
 // parts, each in the color of the number that adds it up.
-import { computed } from 'vue';
+import { computed, ref } from 'vue';
+import { useSize } from '../lib/useSize';
 import { useBar } from '../ui/useBar';
 import { barsOf, marksUpTo, type Bar, type Day, type Part } from './days';
 
@@ -25,8 +26,12 @@ const bars = computed(() => chart.value.bars);
 const marks = computed(() => marksUpTo(Math.max(0, ...bars.value.map((b) => b.value)), props.whole));
 const top = computed(() => marks.value.at(-1) || 1);
 const empty = computed(() => bars.value.every((b) => !b.value));
-/** Every how many bars a day is written below, so that at most six are. */
-const labelled = computed(() => Math.ceil(bars.value.length / 6));
+const plot = ref<HTMLElement | null>(null);
+const size = useSize(plot);
+/** From one day that is written below to the next: the last one ends at its bar, so its whole width and half of the one before are between them. On a phone “12月31日” is 64 wide. */
+const ROOM = 104;
+/** Every how many bars a day is written, so that at most six are and none runs into another. */
+const labelled = computed(() => Math.ceil(bars.value.length / Math.min(6, Math.max(1, Math.floor((size.width || Infinity) / ROOM)))));
 
 /** The parts of a bar that are not nothing. */
 const partsIn = (b: Bar) => (props.parts ?? []).flatMap((p, i) => (b.parts[i] ? [{ ...p, value: b.parts[i] }] : []));
@@ -51,7 +56,7 @@ const tipAt = computed(() => {
         <span v-for="m in marks" :key="m" :style="{ bottom: `${(m / top) * 100}%` }">{{ format(m) }}</span>
       </div>
       <div
-        class="chart-plot" role="group" tabindex="0" :aria-label="t('{0}. Use the arrow keys to move.', title)"
+        ref="plot" class="chart-plot" role="group" tabindex="0" :aria-label="t('{0}. Use the arrow keys to move.', title)"
         @keydown="onKey" @focus="at ??= bars.length - 1" @blur="at = null" @pointerleave="at = null"
       >
         <i v-for="m in marks" :key="m" class="chart-line" :style="{ bottom: `${(m / top) * 100}%` }" />
@@ -66,7 +71,7 @@ const tipAt = computed(() => {
         </div>
       </div>
       <div class="chart-days" aria-hidden="true">
-        <span v-for="(b, i) in bars" :key="b.label" :class="{ 'chart-days__second': ((bars.length - 1 - i) / labelled) % 2 === 1 }"><template v-if="(bars.length - 1 - i) % labelled === 0">{{ b.first }}</template></span>
+        <span v-for="(b, i) in bars" :key="b.label"><template v-if="(bars.length - 1 - i) % labelled === 0">{{ b.first }}</template></span>
       </div>
       <div class="chart-table">
         <table>
@@ -198,11 +203,6 @@ const tipAt = computed(() => {
 /* The last day ends where its bar does. */
 .chart-days > :last-child {
   justify-content: flex-end;
-}
-@media (max-width: 480px) {
-  .chart-days__second {
-    visibility: hidden;
-  }
 }
 /* For who cannot see the bars. A table is never narrower than its text, the box around it is. */
 .chart-table {

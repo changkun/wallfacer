@@ -82,6 +82,17 @@ it('has bars that are made of what became of the work', async () => {
   expect(bars).toEqual([['1', '0.25', '0.25'], ['0.5']]);
 });
 
+it.each([[640, 6], [360, 3], [270, 2], [60, 1]])('writes as many days below the bars as have room in %dpx', async (width, most) => {
+  const wide = vi.spyOn(HTMLElement.prototype, 'clientWidth', 'get').mockReturnValue(width);
+  const month = Array.from({ length: 30 }, (_, i) => day(`2026-11-${String(i + 1).padStart(2, '0')}`, { merged: 1 }));
+  await open('/settings?tab=analytics', { 'GET /stats': { ...SPENDING, daily_usage: month } });
+  const named = [...card('Daily cost').querySelectorAll('.chart-days > span')].map((d) => d.textContent).filter(Boolean);
+  wide.mockRestore();
+  expect(named.length).toBeLessThanOrEqual(most);
+  expect(named.length).toBeGreaterThanOrEqual(Math.min(most, 2));
+  expect(named.at(-1)).toBe('Nov 30');
+});
+
 it('has rows that add up to the total in each table of costs', async () => {
   await open('/settings?tab=analytics&view=details');
   for (const title of ['By activity', 'By status', 'By folder']) {
