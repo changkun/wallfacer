@@ -239,7 +239,7 @@ func contextOf(s agentsession.Sender) context.Context {
 	if s == (agentsession.Sender{}) {
 		return ctx
 	}
-	return auth.WithIdentity(ctx, &auth.Identity{Sub: s.Sub, Service: s.Type == string(store.ActorService)})
+	return stampEventActor(auth.WithIdentity(ctx, &auth.Identity{Sub: s.Sub, Service: s.Type == string(store.ActorService)}))
 }
 
 // TakeChatMessageBack removes a message that waits.

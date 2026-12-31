@@ -16,6 +16,7 @@ import (
 	"testing"
 
 	"latere.ai/x/wallfacer/internal/agentsession"
+	"latere.ai/x/wallfacer/internal/auth"
 	"latere.ai/x/wallfacer/internal/executor"
 	"latere.ai/x/wallfacer/internal/runner/runnertest"
 	"latere.ai/x/wallfacer/internal/store"
@@ -433,6 +434,41 @@ func TestWaiting_InTheArchive(t *testing.T) {
 	}
 	move("visible")
 	c.answers(2, "second").end()
+}
+
+// A message is answered in the name of who sent it, also after a restart: what the
+// agent changes in a task because of it is theirs in the history of the task.
+func TestWaiting_KeepsWhoSentIt(t *testing.T) {
+	t.Parallel()
+	c := newWaitingChats(t)
+	task, err := c.store.CreateTaskWithOptions(t.Context(), store.TaskCreateOptions{Prompt: "Audit the log"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	a, b := c.chat("A", agentsession.ResumeInfo{}), c.chat("B", agentsession.ResumeInfo{FocusedTask: task.ID.String()})
+	c.send(a, "first", "accepted")
+	c.answers(1, "first")
+	asAlice := func(w http.ResponseWriter, r *http.Request) {
+		c.h.SendAgentMessage(w, r.WithContext(auth.WithIdentity(r.Context(), &auth.Identity{Sub: "alice"})))
+	}
+	wantResponse(t, callRoute(t, asAlice, http.MethodPost, "/api/agent/messages", `{"message":"shorten it","thread":"`+b+`"}`), http.StatusAccepted, `"waits"`)
+	c.stop()
+	c.start()
+
+	c.answers(1, "shorten it").say(markedPrompt("Audit."))
+	var by string
+	testwait.For(t, func() bool {
+		events, err := c.store.GetEvents(t.Context(), task.ID)
+		i := slices.IndexFunc(events, func(e store.TaskEvent) bool { return e.EventType == store.EventTypePromptRound })
+		if err != nil || i < 0 {
+			return false
+		}
+		by = events[i].ActorSub
+		return true
+	})
+	if by != "alice" {
+		t.Errorf("the prompt was changed by %q", by)
+	}
 }
 
 // A list that cannot be read is not taken for an empty one.
