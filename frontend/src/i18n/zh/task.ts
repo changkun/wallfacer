@@ -192,7 +192,6 @@ export const task = {
   'Copy branch name': '复制分支名',
   ID: 'ID',
   'Copy ID': '复制 ID',
-  Usage: '用量',
   Tokens: 'Token',
   Cached: '缓存',
   ', {0} cached': '（缓存 {0}）',

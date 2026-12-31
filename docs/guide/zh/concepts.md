@@ -86,7 +86,7 @@ flowchart LR
 
 ### 全部自动进行
 
-开启[自动化](automation.md)的全部开关，并为每个任务设定[预算](board.md#writing-a-task)，让 agent 知道你预期的工作量。预算用完时，工作不会停止，所以请不时查看[规划关系图](plan-map.md)和[统计](oversight.md)。
+开启[自动化](automation.md)的全部开关，并为每个任务设定[预算](board.md#writing-a-task)，让 agent 知道你预期的工作量。预算用完时，工作不会停止，所以请不时查看[规划关系图](plan-map.md)和[用量](oversight.md)。
 
 ## 接下来
 

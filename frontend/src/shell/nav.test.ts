@@ -15,9 +15,9 @@ describe('pageOf', () => {
     expect(['/projects', '/projects/first', '/projects/p1?chat=c'].map((a) => pageOf(a)?.label)).toEqual(['Projects', 'Projects', 'Projects']);
   });
 
-  it('knows Analytics and Agents, which are among the settings, from the others', () => {
+  it('knows Usage and Agents, which are among the settings, from the others', () => {
     expect(pageOf('/settings?tab=agents&workflow=implement')?.label).toBe('Agents');
-    expect(pageOf('/settings?tab=analytics&days=7')?.label).toBe('Analytics');
+    expect(pageOf('/settings?tab=analytics&days=7')?.label).toBe('Usage');
     expect(pageOf('/settings?tab=models')?.label).toBe('Settings');
     expect(pageOf('/settings')?.label).toBe('Settings');
   });

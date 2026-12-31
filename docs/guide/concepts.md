@@ -86,7 +86,7 @@ Say in the text, or in its [requirements](board.md#writing-a-task), how to see t
 
 ### Everything by itself
 
-Switch on all of the [automation](automation.md), and give each task a [budget](board.md#writing-a-task), so that its agent knows how much work you expect. Nothing stops when it is used up, so look at [the map of the plan](plan-map.md) and [Analytics](oversight.md) from time to time.
+Switch on all of the [automation](automation.md), and give each task a [budget](board.md#writing-a-task), so that its agent knows how much work you expect. Nothing stops when it is used up, so look at [the map of the plan](plan-map.md) and [Usage](oversight.md) from time to time.
 
 ## Where to go on
 

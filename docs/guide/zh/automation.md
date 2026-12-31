@@ -8,8 +8,8 @@
 
 | 开关 | 自动完成的操作 |
 |---|---|
-| **Issue** | 需要 [GitHub](configuration.md#github) 或 [Linear](configuration.md#linear)：把带有指定标签的每个未关闭的 issue 放入待办。 |
-| **错误** | 需要[错误来源](shipping.md#in-production)：把线上的每个新错误放入待办。 |
+| **Issue 转任务** | 需要 [GitHub](configuration.md#github) 或 [Linear](configuration.md#linear)：把带有指定标签的每个未关闭的 issue 放入待办。 |
+| **错误转任务** | 需要[错误来源](shipping.md#in-production)：把线上的每个新错误放入待办。 |
 | **开始** | 开始待办中的任务，数量不超过可以同时运行的任务数。 |
 | **修复** | 需要 GitHub 上的仓库：把失败的检查、pull request 的冲突，以及有仓库写入权限的人的评审发给 agent。 |
 | **合并** | 合并已完成的任务，或新建它们的 pull request。 |
@@ -17,13 +17,13 @@
 
 每个工作区按自己的开关运行，你查看其他工作区时，以及重启之后，也是如此。
 
-### Issue
+### Issue 转任务
 
 请输入一个标签。带有这个标签的每个未关闭的 issue 会成为一个任务，与你[在表单中](board.md#a-task-from-an-issue)选择它一样。已指派给其他人的 issue 会跳过。这样的任务最多同时有 20 个未完成；其中一个合并或取消后，才会轮到下一个 issue。
 
 请只给你读过的 issue 加上这个标签。在 GitHub 上，只有由具有仓库写入权限的人加上的标签才有效。如果之后有外部人员更改了 issue，需要重新加上标签。
 
-### 错误
+### 错误转任务
 
 每个新错误会成为一个任务，其中有错误的链接。24 小时内最多新建 10 个任务。更早的错误留在[交付](shipping.md#in-production)页面。
 

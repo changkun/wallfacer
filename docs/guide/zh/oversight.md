@@ -63,7 +63,7 @@ Wallfacer 会记录 agent 做的所有事。本页说明在哪里查看：单个
 
 ## 工作区
 
-**统计**汇总当前工作区的数据。它在侧边栏底部的菜单中，菜单里还会显示最近花了多少费用，也可以在[设置](configuration.md#analytics)的页面中找到它。顶部的时间段适用于整个页面，并且包含在网址中，所以可以把一个视图存为书签。
+**用量**汇总当前工作区的数据。它在侧边栏底部的菜单中，菜单里还会显示最近花了多少费用，也可以在[设置](configuration.md#usage)的页面中找到它。顶部的时间段适用于整个页面，并且包含在网址中，所以可以把一个视图存为书签。
 
 ![最近几周的费用](images/analytics.png)
 
@@ -97,7 +97,7 @@ Wallfacer 会记录 agent 做的所有事。本页说明在哪里查看：单个
 | `GET …/tasks/{id}/events` | 任务的历史，可以用 `after`、`limit` 和 `types` 选择其中一部分 |
 | `GET …/tasks/{id}/turn-usage` | 每一轮的 token、费用、运行模型的程序和停止原因 |
 | `GET …/tasks/summaries` | 每个已完成任务的费用、用时和轮数 |
-| `GET …/stats?days=30` | **统计**中的数据，不包括用时 |
+| `GET …/stats?days=30` | **用量**中的数据，不包括用时 |
 | `GET /metrics` | 供 Prometheus 使用的服务器状态，包括所有工作区 |
 
 ```bash

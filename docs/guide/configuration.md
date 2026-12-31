@@ -134,9 +134,9 @@ Slack then has the title and the text of each notification, such as the title of
 
 The address is a secret, because whoever has it can write to that place. It is kept where the [API keys](#key-storage) are, in the keyring or in the file `slack.secret`. **Disconnect** deletes it from this computer; the app stays in Slack until you delete it there. If Slack no longer takes the messages, for example because the app was removed, you are told here, and the page says **Expired**.
 
-### Analytics
+### Usage
 
-What the open workspace spent and what became of its tasks, and how long they took. The page is among those of the workspace. See [Oversight and Analytics](oversight.md#the-workspace).
+What the open workspace spent and what became of its tasks, and how long they took. The page is among those of the workspace. See [Oversight and Usage](oversight.md#the-workspace).
 
 ### GitHub
 

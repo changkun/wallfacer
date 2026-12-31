@@ -1,6 +1,6 @@
 <script setup lang="ts">
 // What the open workspace spent in the usual period, in a few words beside the way to
-// Analytics. It is asked for when it is shown, and a failure shows nothing: the page
+// Usage. It is asked for when it is shown, and a failure shows nothing: the page
 // behind it gives the reason.
 import { t, tn } from '../i18n';
 import { cost } from '../lib/format';

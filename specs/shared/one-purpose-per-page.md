@@ -72,7 +72,7 @@ A person works on a project and not on a function ([Pages around the project](ar
 - **Agents** is a page of Settings.
 - **Board and Shipping** are below the projects, because they are about all of them.
 
-Analytics and Docs are in the menu at the foot, with Settings.
+Usage and Docs are in the menu at the foot, with Settings.
 
 Search stays above both. A page that has gone leads to where its content is now:
 `/mission` to `/plan?view=map`, `/artifacts` to `/files`, `/chat` to the project of the chat, `/agents` to

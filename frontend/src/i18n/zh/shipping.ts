@@ -189,7 +189,7 @@ export const shipping = {
   'not released': '未发布',
   Untitled: '无标题',
   'Record|what happened': '记录',
-  automation: '自动化',
+  automation: '自动',
   'Automatic|approval': '自动批准',
   Untested: '未测试',
   Unrecorded: '无记录',

@@ -67,10 +67,12 @@ export const board = {
   'The task was not restored.': '未能恢复任务。',
 
   // The automation
-  'Automation settings': '自动化设置',
-  'Automation: on': '自动化：已开启',
-  'Automation: off': '自动化：已关闭',
-  'Automation: stopped by an error': '自动化：因出错而停止',
+  'Tasks from issues': 'Issue 转任务',
+  'Tasks from errors': '错误转任务',
+  'Automation settings': '“自动”的设置',
+  'Automation: on': '自动：已开启',
+  'Automation: off': '自动：已关闭',
+  'Automation: stopped by an error': '自动：因出错而停止',
   'Stopped by an error. Retrying soon.': '因出错而停止，稍后会重试。',
   'Off by a rule of {0}': '因 {0} 的规则而关闭',
   Label: '标签',

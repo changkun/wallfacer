@@ -6,8 +6,8 @@ import { useRulesStore } from '../rules/rules';
 import { useOpenWorkspaceStore } from '../stores/openWorkspace';
 
 export const AUTOMATION = [
-  { id: 'issues', label: t('Issues'), does: t('Create tasks from issues'), watcher: 'issues' },
-  { id: 'errors', label: t('Errors'), does: t('Create tasks from errors'), watcher: 'errors' },
+  { id: 'issues', label: t('Tasks from issues'), does: t('Create tasks from issues'), watcher: 'issues' },
+  { id: 'errors', label: t('Tasks from errors'), does: t('Create tasks from errors'), watcher: 'errors' },
   { id: 'autoimplement', label: t('Start'), does: t('Start tasks from the backlog'), watcher: 'auto-promote' },
   { id: 'repair', label: t('Fix'), does: t('Fix failed checks'), watcher: 'host' },
   { id: 'autosubmit', label: t('Merge'), does: t('Merge finished tasks'), watcher: 'auto-submit' },

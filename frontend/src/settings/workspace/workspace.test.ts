@@ -32,7 +32,7 @@ const question = () => document.querySelector('[role="alertdialog"]')!;
 describe('the pages', () => {
   it('are in a group with the name of the workspace, and those without anything on them are not there', async () => {
     const { router } = await settings('workspace', {}, '');
-    expect(pagesOf('app')).toEqual(['General', 'Hooks', 'Shipping', 'Analytics']);
+    expect(pagesOf('app')).toEqual(['General', 'Hooks', 'Shipping', 'Usage']);
     expect([...document.querySelectorAll('nav[aria-label="Settings"] h2')].map(wordsOf)).toEqual(['Preferences', 'app', 'System']);
     await press('Shipping');
     expect(router.currentRoute.value.fullPath).toBe('/settings?tab=shipping');

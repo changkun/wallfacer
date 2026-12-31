@@ -39,7 +39,7 @@ The settings of a workspace are pages of **Settings**, in a group with its name.
 | | **Review** | The [files that a person must review](automation.md#files-that-need-your-review), and whether [commits record who approved them](shipping.md#who-approved-a-change). |
 | **Team** | | To which organization the workspace belongs, sharing the board with it, what the board is called there, and the [rules](rules.md) that hold. The page is there once the computer is [connected to a server](plan.md#connecting-to-a-server). See [Team](team.md). |
 | **Linear teams** | | The teams whose issues a [new task](board.md#a-task-from-an-issue) can begin with. **All teams** is what counts while none is on. The page is there once [Linear is connected](configuration.md#linear). |
-| **Analytics** | | What the workspace [has spent](oversight.md#the-workspace). The page is there for the workspace that you have open. |
+| **Usage** | | What the workspace [has spent](oversight.md#the-workspace). The page is there for the workspace that you have open. |
 
 A workspace marked **No folder** has tasks of an earlier version of Wallfacer, which did not store where their project is. Select it in the menu and add the folder to use it again.
 

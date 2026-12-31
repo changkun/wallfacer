@@ -39,7 +39,7 @@ it.each(PAGES.filter((p) => p.id !== 'inbox').map(({ label, to }) => [label, to]
   await open(to);
   expect(texts('h1')).toHaveLength(1);
   const name = wordsOf(document.querySelector('.topbar__name [aria-current], .topbar__name:not(:has([aria-current]))')!);
-  expect(['Analytics', 'Agents'].includes(label) ? 'Settings' : label).toBe(name);
+  expect(['Usage', 'Agents'].includes(label) ? 'Settings' : label).toBe(name);
   expect(texts('main :is(h1, h2, h3), [role="main"] :is(h1, h2, h3)')).not.toContain(name);
   expect(texts('header [aria-haspopup="menu"]').includes('All projects')).toBe(['Board', 'Plan', 'Notes'].includes(label));
 });

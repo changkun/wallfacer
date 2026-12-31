@@ -59,23 +59,23 @@ describe('the menu at the foot of the rail', () => {
     expect([useUiStore().showShortcuts, panel()]).toEqual([true, null]);
   });
 
-  it('leads to Analytics, with what the workspace spent lately', async () => {
+  it('leads to Usage, with what the workspace spent lately', async () => {
     const { server, router } = await menu({ agent_session_window_days: 30 }, {}, '/settings?tab=models');
     expect(server.calls.some((c) => c.call === 'GET /stats'), 'asked for only when the menu opens').toBe(false);
     await press(/^Settings and docs/);
     expect([...panel()!.querySelectorAll('a')].map((a) => a.dataset.nav)).toEqual(['settings', 'analytics', 'docs']);
     expect(server.calls.find((c) => c.call === 'GET /stats')?.query.days).toBe('30');
-    expect(control(/^Analytics/, panel()!).textContent).toContain('$6.87 in 30 days');
-    await press(/^Analytics/, panel()!);
+    expect(control(/^Usage/, panel()!).textContent).toContain('$6.87 in 30 days');
+    await press(/^Usage/, panel()!);
     expect(router.currentRoute.value.fullPath).toBe('/settings?tab=analytics');
     await press(/^Settings and docs/);
     expect([...panel()!.querySelectorAll<HTMLElement>('[aria-current="page"]')].map((a) => a.dataset.nav)).toEqual(['analytics']);
   });
 
-  it('leads to Analytics also when the costs are not known', async () => {
+  it('leads to Usage also when the costs are not known', async () => {
     await menu({}, { 'GET /stats': new Refusal(500, 'The data folder cannot be read.') });
     await press(/^Settings and docs/);
-    expect(control('Analytics', panel()!)).toBeTruthy();
+    expect(control('Usage', panel()!)).toBeTruthy();
     expect(useToastStore().toasts).toEqual([]);
   });
 

@@ -1,6 +1,6 @@
 // Comments on lines.
 export const comments = {
-  'Comments on removed lines': '已删除的行上的评论',
+  'Comments on removed lines': '删除行上的评论',
   '{0}’s agent': '{0} 的 agent',
   'Person {0}': '成员 {0}',
   'In the backlog': '在待办中',

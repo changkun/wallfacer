@@ -1,4 +1,4 @@
-# Oversight and Analytics
+# Oversight and Usage
 
 Wallfacer keeps a record of everything its agents do. This page shows where to look: at one task, at what the workspace has cost, and from another program.
 
@@ -63,7 +63,7 @@ While the board shows the tasks at work, the list leaves them out. When agents s
 
 ## The workspace
 
-**Analytics** adds up the open workspace. It is in the menu at the bottom of the sidebar, which also shows what was spent lately, and among the pages of [Settings](configuration.md#analytics). The period at the top holds for the whole page and is part of the address, so a view can be kept as a bookmark.
+**Usage** adds up the open workspace. It is in the menu at the bottom of the sidebar, which also shows what was spent lately, and among the pages of [Settings](configuration.md#usage). The period at the top holds for the whole page and is part of the address, so a view can be kept as a bookmark.
 
 ![Costs of the last weeks](images/analytics.png)
 
@@ -97,7 +97,7 @@ What belongs to a workspace has an address that begins with `/api/o/{org}/w/{wor
 | `GET …/tasks/{id}/events` | The history of a task; `after`, `limit` and `types` choose a part |
 | `GET …/tasks/{id}/turn-usage` | Tokens, cost, program and stop reason of every turn |
 | `GET …/tasks/summaries` | Cost, duration and turns of each finished task |
-| `GET …/stats?days=30` | The figures behind **Analytics**, but for the times |
+| `GET …/stats?days=30` | The figures behind **Usage**, but for the times |
 | `GET /metrics` | The state of the server for Prometheus, for all workspaces together |
 
 ```bash

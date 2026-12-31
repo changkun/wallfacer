@@ -272,7 +272,7 @@ When something ends that the agent of a chat began, it hears of it and says what
 - One turn for news runs at a time in a workspace. Those of people do not wait for it.
 - News that a chat of a closed project or a deleted chat would get goes nowhere. It is in the Inbox all the same.
 
-This costs the tokens of a turn in an open conversation. Under **Analytics** it is counted with the chats.
+This costs the tokens of a turn in an open conversation. Under **Usage** it is counted with the chats.
 
 ## Several conversations at once
 

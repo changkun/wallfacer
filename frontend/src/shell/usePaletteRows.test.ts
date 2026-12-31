@@ -188,8 +188,8 @@ describe('the search for a text', () => {
 
   it('finds pages and commands, and shows the keys that do the same', async () => {
     const { router } = await openSearch();
-    await fill(field(), 'analytics');
-    expect(groups().Actions).toEqual(['Analytics']);
+    await fill(field(), 'usage');
+    expect(groups().Actions).toEqual(['Usage']);
     await fill(field(), 'keyboard shortcuts');
     expect(rowOf('Shortcuts').querySelector('kbd')?.textContent).toBe('?');
     await fill(field(), 'new chat');

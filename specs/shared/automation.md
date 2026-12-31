@@ -50,8 +50,8 @@ In the order of the work. The menu of the board and Settings > Execution show th
 
 | Row | Name in the API | What it does | Is there when |
 |---|---|---|---|
-| Issues | `issues`, `issue_label` | Puts each open issue with a label into the backlog | GitHub is connected and a folder is a repository there, or Linear is connected |
-| Errors | `errors` | Puts each new error of production into the backlog | The workspace has a source of errors |
+| Tasks from issues | `issues`, `issue_label` | Puts each open issue with a label into the backlog | GitHub is connected and a folder is a repository there, or Linear is connected |
+| Tasks from errors | `errors` | Puts each new error of production into the backlog | The workspace has a source of errors |
 | Start | `autoimplement` | Starts tasks of the backlog, as before | always |
 | Fix | `repair` | Sends the agent what its pull request, or the branch, fails with | GitHub is connected and a folder is a repository there |
 | Merge | `autosubmit` | Accepts work that nothing keeps from being merged | always |

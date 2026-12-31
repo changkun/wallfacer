@@ -39,7 +39,7 @@
 | | **评审** | [必须由人评审的文件](automation.md#files-that-need-your-review)，以及[提交是否记录批准人](shipping.md#who-approved-a-change)。 |
 | **团队** | | 工作区属于哪个组织，是否与组织共享看板，看板在那里的名称，以及适用的[规则](rules.md)。电脑[连接到服务器](plan.md#connecting-to-a-server)后才有这个页面。见[团队](team.md)。 |
 | **Linear 团队** | | [新任务](board.md#a-task-from-an-issue)可以从哪些团队的 issue 开始。没有开启任何团队时，使用**所有团队**。[连接 Linear](configuration.md#linear) 后才有这个页面。 |
-| **统计** | | 工作区[花了多少费用](oversight.md#the-workspace)。只有当前打开的工作区才有这个页面。 |
+| **用量** | | 工作区[花了多少费用](oversight.md#the-workspace)。只有当前打开的工作区才有这个页面。 |
 
 标有**没有文件夹**的工作区，包含 Wallfacer 早期版本的任务，那时没有保存项目所在的位置。在菜单中选择它，再添加文件夹，就可以重新使用。
 

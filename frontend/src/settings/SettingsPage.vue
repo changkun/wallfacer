@@ -54,7 +54,7 @@ const groups = computed(() => [
   ...(workspace.value ? [{
     name: name.value, mark: mark.value,
     // The costs are known of the workspace on screen.
-    entries: [...pages.value, ...(workspaces.isActive(workspace.value.id) ? [{ id: 'analytics', label: t('Analytics') }] : [])].map(entry),
+    entries: [...pages.value, ...(workspaces.isActive(workspace.value.id) ? [{ id: 'analytics', label: t('Usage') }] : [])].map(entry),
   }] : []),
   group(t('System'), ['connections', t('Connections')], ['organizations', t('Organizations')], ['devices', t('Devices')], ['computer', t('This computer')]),
 ]);
@@ -95,7 +95,7 @@ watch([() => route.hash, () => open.value?.id], async ([hash]) => {
     <AgentsPage v-if="atAgents && !listed" />
     <PageFrame v-show="!atAgents" width="column" :title="listed || atAgents ? '' : open?.label" :description="narrow && 'workspace' in about && open?.id !== 'workspace' ? name : undefined">
       <!-- Kept alive: what is typed on one page is still there after a look at another.
-           Analytics has nothing typed, and counts again at each look. -->
+           Usage has nothing typed, and counts again at each look. -->
       <div v-if="open" class="settings-tab"><KeepAlive exclude="AnalyticsTab"><component :is="PANELS[open.id]" v-if="!listed && !atAgents" :key="'workspace' in about ? `${open.id} ${about.workspace!.id}` : open.id" v-bind="about" /></KeepAlive></div>
       <WorkspacesProblem v-else-if="workspaces.error" />
       <EmptyPage v-else :line="named ? t('Workspace not found') : t('No workspace open')" />

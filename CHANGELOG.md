@@ -229,9 +229,9 @@ before you merge it.
 
 ### Automation
 
-- **Issues, Errors and Release are new switches.** Issues makes a task of each open issue with
-  a label that you choose, at most 20 at a time, and Errors of each new error in production, at
-  most ten a day. Release makes a release with each merge, daily or weekly, once the checks
+- **Tasks from issues, Tasks from errors and Release are new switches.** The first makes a task
+  of each open issue with a label that you choose, at most 20 at a time, the second of each new
+  error in production, at most ten a day. Release makes a release with each merge, daily or weekly, once the checks
   have passed, with the version and notes that **Release…** suggests.
 
 - **Fix takes the place of Repair and Revise.** It sends the agent failed checks, conflicts and
@@ -545,7 +545,7 @@ before you merge it.
 
 ### Settings
 
-- **The settings of a workspace are pages of Settings**, and so are **Analytics** and
+- **The settings of a workspace are pages of Settings**, and so are **Usage**, which was Analytics, and
   **Instructions**. **Connections** has GitHub, Linear and the calendars, and **This computer** the
   storage, the backup and the version.
 

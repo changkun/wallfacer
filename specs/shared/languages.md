@@ -152,11 +152,11 @@ nothing that a reader needs can be lost.
 | accept (the result of a task) | 验收 | key | 密钥 |
 | account | 账号 | lead of a project | 项目负责人 |
 | agent | agent | library | 资料库 |
-| analytics | 统计 | merge | 合并 |
+| usage | 用量 | merge | 合并 |
 | archive | 归档 | model | 模型 |
 | assign, take, take over | 指派, 领取, 接手 | new, create | 新建, at another service 创建 |
 | assignee | 负责人 | nobody, unassigned | 未指派 |
-| automation | 自动化 | notes | 笔记 |
+| automation | 自动 | notes | 笔记 |
 | backlog | 待办 | organization | 组织 |
 | blocked (by the browser) | 阻止 | phone | 手机 |
 | blocked by, blocks | 依赖, 被依赖 | plan | 规划 |

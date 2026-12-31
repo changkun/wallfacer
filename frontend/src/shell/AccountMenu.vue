@@ -1,5 +1,5 @@
 <script setup lang="ts">
-// The menu at the foot of the rail: Settings, Analytics, Docs, the shortcuts and the theme, and the
+// The menu at the foot of the rail: Settings, Usage, Docs, the shortcuts and the theme, and the
 // account where the server has a sign-in. It is there without one as well,
 // because it is the way to the settings. The sheet of a phone has those pages itself, and there it
 // is the account alone.

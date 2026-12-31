@@ -32,7 +32,7 @@ describe('the addresses of the console', () => {
     expect(await wayOf('/dashboard?task=1')).toEqual(['/board?task=1']);
   });
 
-  it('leads from the former address of Analytics to its page in Settings, with what was chosen', async () => {
+  it('leads from the former address of Usage to its page in Settings, with what was chosen', async () => {
     expect(await wayOf('/analytics')).toEqual(['/settings?tab=analytics']);
     expect(await wayOf('/analytics?tab=usage&days=90')).toEqual(['/settings?days=90&tab=analytics']);
     for (const time of ['time', 'timing']) expect(await wayOf(`/analytics?tab=${time}&days=7`)).toEqual(['/settings?days=7&tab=analytics&view=time']);

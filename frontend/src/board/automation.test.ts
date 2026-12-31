@@ -108,10 +108,10 @@ describe('the automation', () => {
     const server = serve({ 'PUT /automation': switched('errors') });
     await show(AutomationMenu, { pinia });
     await press('Automation: off');
-    expect(switches()).toEqual(['Errors', 'Start', 'Merge']);
-    await press('Errors');
+    expect(switches()).toEqual(['Tasks from errors', 'Start', 'Merge']);
+    await press('Tasks from errors');
     expect(server.sent('PUT /automation')).toEqual([{ errors: true }]);
-    expect(control('Errors').getAttribute('aria-checked')).toBe('true');
+    expect(control('Tasks from errors').getAttribute('aria-checked')).toBe('true');
   });
 
   it('has a switch for each decision that a person can hand over, in the order of the work', async () => {
@@ -119,7 +119,7 @@ describe('the automation', () => {
     openWorkspace('one', ['/srv/app'], { automation_rows: ['release', ...Object.keys(others)] });
     await show(AutomationMenu, { pinia });
     await press('Automation: off');
-    expect([...document.querySelectorAll('.automation-switches__one')].map((row) => textsIn(row).split(' ')[0])).toEqual(['Issues', 'Errors', 'Start', 'Fix', 'Merge', 'Release']);
+    expect([...document.querySelectorAll('.automation-switches__one')].map((row) => row.querySelector('.app-switch__label, .automation-switches__name')?.textContent?.trim())).toEqual(['Tasks from issues', 'Tasks from errors', 'Start', 'Fix', 'Merge', 'Release']);
     expect(release).toBe('off');
   });
 
@@ -147,14 +147,14 @@ describe('the automation', () => {
       await press(/^Automation: /);
       return server;
     };
-    const isOn = () => control('Issues').getAttribute('aria-checked');
+    const isOn = () => control('Tasks from issues').getAttribute('aria-checked');
     const label = () => document.querySelector('.automation-switches input');
 
     it('once there is a label', async () => {
       const server = await begin(labelled(''), labelled('agent', 'issues'));
-      expect(switches()[0]).toBe('Issues');
+      expect(switches()[0]).toBe('Tasks from issues');
       expect(label()).toBeNull();
-      await press('Issues');
+      await press('Tasks from issues');
       expect(document.activeElement).toBe(field('Label'));
       expect(isOn()).toBe('false');
       await fill(field('Label'), ' agent ');
@@ -165,7 +165,7 @@ describe('the automation', () => {
 
     it('with the label from before', async () => {
       const server = await begin(labelled('agent'), labelled('agent', 'issues'));
-      await press('Issues');
+      await press('Tasks from issues');
       expect(server.sent('PUT /automation')).toEqual([{ issues: true }]);
       expect((field('Label') as HTMLInputElement).value).toBe('agent');
     });
@@ -185,12 +185,12 @@ describe('the automation', () => {
 
     it('and says beside the field when there is no such label', async () => {
       const server = await begin(labelled(''), new Refusal(422, 'No repository or team of this workspace has this label.'));
-      await press('Issues');
+      await press('Tasks from issues');
       await fill(field('Label'), 'agnet');
       expect(alerts()).toEqual(['Not saved. No repository or team of this workspace has this label.']);
       expect((field('Label') as HTMLInputElement).value).toBe('agnet');
       expect(isOn()).toBe('false');
-      await press('Issues');
+      await press('Tasks from issues');
       expect(label()).toBeNull();
       expect(server.sent('PUT /automation')).toHaveLength(1);
     });

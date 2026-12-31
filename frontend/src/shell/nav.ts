@@ -42,7 +42,7 @@ export const PHONE_PAGES: NavItem[] = [INBOX_PAGE, PROJECT_PAGE, BOARD_PAGE, SCH
 /** In the menu at the foot of the rail. */
 export const MENU_PAGES: NavItem[] = [
   { id: 'settings', label: t('Settings'), to: '/settings', icon: 'settings' },
-  { id: 'analytics', label: t('Analytics'), to: '/settings?tab=analytics', icon: 'analytics' },
+  { id: 'analytics', label: t('Usage'), to: '/settings?tab=analytics', icon: 'analytics' },
   { id: 'docs', label: t('Docs'), to: '/docs', icon: 'docs' },
 ];
 
@@ -60,7 +60,7 @@ export const PAGES: NavItem[] = [...FIRST_PAGES, ...LIBRARY_PAGES, PROJECT_PAGE,
 /** The page that an address is on or below. */
 export const pageAt = (path: string): NavItem | undefined => PAGES.find((i) => path === i.to || path.startsWith(`${i.to}/`));
 
-/** The page that an address belongs to by its name: Analytics and Agents have one, and are among the settings. */
+/** The page that an address belongs to by its name: Usage and Agents have one, and are among the settings. */
 export function pageOf({ path, query }: Pick<RouteLocation, 'path' | 'query'>): NavItem | undefined {
   return PAGES.find((i) => i.to === `${path}?tab=${query.tab}`) ?? pageAt(path);
 }

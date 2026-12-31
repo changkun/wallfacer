@@ -190,13 +190,13 @@ it('has the numbers of the open workspace under its name, and asks for them agai
   }) });
   const head = () => document.querySelector('header')!.textContent;
   expect(head()).toBe('Models');
-  await press('Analytics');
-  expect(head()).toBe('Analytics');
-  expect(pagesOf('app')).toContain('Analytics');
+  await press('Usage');
+  expect(head()).toBe('Usage');
+  expect(pagesOf('app')).toContain('Usage');
   expect(document.body.textContent).toContain('$2.00');
   await press('Models');
   spent = 3;
-  await press('Analytics');
+  await press('Usage');
   expect(document.body.textContent).toContain('$3.00');
   expect(server.calls.filter((c) => c.call === 'GET /stats')).toHaveLength(2);
 });
