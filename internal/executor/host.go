@@ -43,6 +43,10 @@ type HostBackendConfig struct {
 	// Sessions is the folder with the conversations of the agent that is a part of Wallfacer.
 	// Every other program has a place of its own.
 	Sessions string
+	// Temporary is the folder for files that are needed until an agent has ended, such as its
+	// prompt. When it is empty they are in that of the system, where a server that is killed
+	// leaves them for good.
+	Temporary string
 }
 
 // DefaultAgentNice is the niceness used when HostBackendConfig.AgentNice is unset
@@ -57,6 +61,7 @@ type HostBackend struct {
 	agentSem  chan struct{} // global concurrency budget; nil ⇒ unlimited
 	running   string        // see HostBackendConfig.Running
 	sessions  string        // see HostBackendConfig.Sessions
+	temporary string        // see HostBackendConfig.Temporary
 
 	procMu sync.Mutex
 	procs  map[string]*hostHandle // keyed by name
@@ -84,6 +89,7 @@ func NewHostBackend(cfg HostBackendConfig) *HostBackend {
 		agentSem:  sem,
 		running:   cfg.Running,
 		sessions:  cfg.Sessions,
+		temporary: cfg.Temporary,
 		procs:     make(map[string]*hostHandle),
 	}
 }
@@ -135,7 +141,7 @@ func (b *HostBackend) Launch(ctx context.Context, spec Spec) (Handle, error) {
 		release()
 		return nil, fmt.Errorf("host backend: the arguments of %s: %w", spec.Harness, err)
 	}
-	remove, err := writePrompt(&command)
+	remove, err := writePrompt(b.temporary, &command)
 	if err != nil {
 		release()
 		return nil, fmt.Errorf("host backend: the prompt for %s: %w", spec.Harness, err)
@@ -155,13 +161,13 @@ func (b *HostBackend) Launch(ctx context.Context, spec Spec) (Handle, error) {
 	return handle, nil
 }
 
-// writePrompt writes the file of a command that has one, which only this person can read, and
-// adds its path to the arguments. remove removes the file.
-func writePrompt(command *harness.Command) (remove func(), err error) {
+// writePrompt writes the file of a command that has one into dir, which only this person can read,
+// and adds its path to the arguments. remove removes the file.
+func writePrompt(dir string, command *harness.Command) (remove func(), err error) {
 	if command.File == "" {
 		return func() {}, nil
 	}
-	file, err := os.CreateTemp("", "wallfacer-prompt-*.md")
+	file, err := os.CreateTemp(dir, "wallfacer-prompt-*.md")
 	if err != nil {
 		return nil, err
 	}

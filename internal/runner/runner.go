@@ -87,7 +87,7 @@ type RunnerConfig struct {
 	AgentNice        int              // niceness for agent processes (0 ⇒ default, negative disables)
 	MaxAgents        int              // global concurrent agent-process budget (0 ⇒ unlimited)
 	Silence          time.Duration    // how long an agent may print nothing before it is ended (0 ⇒ for good)
-	TmpDir           string           // base dir for the temporary files of agents
+	TmpDir           string           // for what is needed only while an agent works, see executor.HostBackendConfig.Temporary
 	RunningDir       string           // see executor.HostBackendConfig.Running
 	SessionsDir      string           // see executor.HostBackendConfig.Sessions
 	Prompts          *prompts.Manager // prompt template manager; nil = use prompts.Default
@@ -363,7 +363,7 @@ func NewRunner(s *store.Store, cfg RunnerConfig) *Runner {
 	cbOpenSec := envvar.Or("WALLFACER_CONTAINER_CB_OPEN_SECONDS", 30, oneOrMore)
 	r.launchCB = circuitbreaker.New(cbThreshold, time.Duration(cbOpenSec)*time.Second)
 	r.backend = executor.NewHostBackend(executor.HostBackendConfig{
-		Binaries: cfg.Binaries, AgentNice: cfg.AgentNice, MaxAgents: cfg.MaxAgents, Running: cfg.RunningDir, Sessions: cfg.SessionsDir,
+		Binaries: cfg.Binaries, AgentNice: cfg.AgentNice, MaxAgents: cfg.MaxAgents, Running: cfg.RunningDir, Sessions: cfg.SessionsDir, Temporary: cfg.TmpDir,
 	})
 	r.maxAgents = cfg.MaxAgents
 	r.reg = cfg.Reg
