@@ -43,6 +43,7 @@ const status = computed(() => props.made && (props.made.queued_at ? { ...TASK_ST
   <div ref="row" class="proposed">
     <RouterLink v-if="made" class="proposed__line" :to="taskLink(made.id)">
       <AppIcon name="board" :size="14" />
+      <span class="proposed__kind">Task</span>
       <span class="proposed__title">{{ taskName(made) }}</span>
       <span class="proposed__state" :data-tone="status!.tone">{{ status!.label }}</span>
       <AppIcon name="chevron-right" :size="14" />
@@ -50,6 +51,7 @@ const status = computed(() => props.made && (props.made.queued_at ? { ...TASK_ST
     <details v-else>
       <summary class="proposed__line">
         <AppIcon class="proposed__fold" name="chevron-right" :size="14" />
+        <span class="proposed__kind">Task</span>
         <span class="proposed__title">{{ task.title }}</span>
         <span class="proposed__do">
           <button type="button" class="btn quiet" :disabled="!known || making.busy()" @click.prevent="making.run(false)">Add</button>
@@ -99,6 +101,10 @@ const status = computed(() => props.made && (props.made.queued_at ? { ...TASK_ST
   display: none;
 }
 .proposed__line > svg {
+  flex: none;
+  color: var(--ink-3);
+}
+.proposed__kind {
   flex: none;
   color: var(--ink-3);
 }

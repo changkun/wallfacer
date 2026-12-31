@@ -71,7 +71,7 @@ A chat about a task cannot be about a spec as well.
 
 ## Tasks out of an answer
 
-When something should be changed, the agent can propose tasks. Each is a line below the answer:
+When something should be changed, the agent can propose tasks. Each is a line below the answer that begins with **Task**. No agent works on it until you start it:
 
 - A press on the line shows what the agent of the task will be told.
 - **Start** makes the task and starts it. The agent works in a copy of your project, and you look at the result before it is merged, as with every [task](board.md).

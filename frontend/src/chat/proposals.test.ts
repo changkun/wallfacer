@@ -126,7 +126,7 @@ describe('a proposed task', () => {
     await vi.waitFor(() => expect(document.body.textContent).toContain('Writing a task…'));
     expect(document.querySelectorAll('.proposed')).toHaveLength(1);
     await server.finish(`${partial}\n\`\`\`\``);
-    expect([...document.querySelectorAll('.proposed')].map((p) => p.querySelector('summary span')!.textContent)).toEqual(['Reject an empty title', 'Close the file']);
+    expect([...document.querySelectorAll('.proposed')].map((p) => p.querySelector('summary')!.textContent!.replace(/(Add|Start)\s*/g, '').trim())).toEqual(['TaskReject an empty title', 'TaskClose the file']);
   });
 
   it('comes after a place that opens in the editor', async () => {
