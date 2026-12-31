@@ -325,7 +325,8 @@ export function inspect({ foreign }) {
     if (onPhone && isGlass(el) && [...parents(el)].some((p) => isGlass(p))) say('a piece of glass is in another one', el);
     // What floats at the top has one height, and what has no word is round.
     if (onPhone && isGlass(el) && el.closest('.topbar')) {
-      const { width, height } = el.getBoundingClientRect();
+      const { left, right, width, height } = el.getBoundingClientRect();
+      if (left < 15.5 || right > innerWidth - 15.5) say('a piece of glass at the top is beyond the edge of the page', el);
       if (Math.abs(height - 44) > 0.5) say(`a piece of glass at the top is ${Math.round(height)}px high`, el);
       if (width < 43.5) say(`a piece of glass at the top is ${Math.round(width)}px wide`, el);
     }
