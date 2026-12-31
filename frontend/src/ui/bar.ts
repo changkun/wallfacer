@@ -55,6 +55,8 @@ export interface WayBack {
   over?: boolean;
   /** With over: what the bar names is still there beside the thing, such as the list of the settings. The name stays, except where a narrow window has no room for both, and the way back is after it. */
   afterName?: boolean;
+  /** The name of where it leads is needed to know what the thing is, so a phone has it beside the arrow. */
+  named?: boolean;
   /** Goes there, where that is more than following the link. */
   leave?: () => void;
 }

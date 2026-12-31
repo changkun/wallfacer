@@ -152,6 +152,12 @@
   white-space: nowrap;
   animation: fade var(--dur-in);
 }
+/* It is pressed as the arrow before it is. */
+.topbar__to {
+  padding: 12px 8px;
+  color: var(--ink-2);
+  text-decoration: none;
+}
 .topbar__beside,
 .topbar__tools {
   display: flex;
@@ -287,6 +293,7 @@
 }
 /* What is open names the page as well, and needs the room. */
 .topbar--tight:has(> .topbar__beside:not(:empty)) > .topbar__over > span,
+.topbar--tight:has(> .topbar__beside:not(:empty)) > .topbar__to,
 .topbar--tight:has(> .topbar__beside:not(:empty)) > .topbar__name:not(.topbar__name--tabs, :focus-within) {
   position: absolute;
   width: 1px;
