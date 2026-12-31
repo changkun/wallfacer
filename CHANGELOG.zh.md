@@ -22,7 +22,7 @@ Wallfacer 现在既适合个人使用，也适合团队使用。合并之前，�
 - **保存 git 忽略的文件**。首次启动会删除 7 天没有更改的任务的文件。请把需要的内容从 `~/.wallfacer/worktrees` 中复制出来。哪些会保留，见“工作副本”。
 - **不要再依靠限制来停止任务**。任务不再因为时间、费用或 token 数而停止。见“用预算代替限制”。
 - **如果你在旧版本的设置中登录过 Claude 或 OpenAI，请重新登录一次**，在**设置 › 模型**中操作。在终端中的登录、API 密钥，以及用 `claude setup-token` 得到的访问令牌仍然有效。
-- **如果你用 latere.ai 登录控制台，请重新登录**。
+- **如果你使用 latere.ai 的账号，请在启动后查看侧边栏底部**。以前的登录会保留；如果那里没有显示你的名字，请重新登录。见“latere.ai 的账号”。
 - **如果你以前选择过模型或运行模型的程序（harness），启动后请查看“设置 › 模型”**。
 - **如果自己创建的 agent 是在 v0.7.0 之前创建的，或者是手动编写的，请查看它们的“文件”设置**。只读的 agent 现在启动时，会要求它不更改任何文件。如果它需要更改，请选择**可写**。
 - **为代理或隧道获取验证码**。通过代理或隧道打开控制台时，现在需要输入验证码。验证码在运行 Wallfacer 的电脑上的**设置 › 设备**中。如果其他人曾经可以这样打开控制台，请更换密钥，见“安全”。
@@ -355,7 +355,7 @@ v0.8.0 的界面只有英文，所以左栏是当时的英文名称，括号中�
 
 - **在电脑上，顶部和底部的栏与页面颜色相同**。以前它们是磨砂效果，从下方滚过的内容会模糊地透出来。
 
-- **侧边栏底部有单独的设置按钮**。登录后，旁边显示头像和名字，点击可以打开菜单，其中有用量、文档、主题和所属的组织。
+- **侧边栏底部有单独的设置按钮**。登录后，旁边显示头像和名字，点击可以打开菜单，其中有用量、文档和主题。
 
 - **合并按钮是绿色，已合并的内容是紫色**，与 GitHub 相同。更改已经合并的任务，现在显示**已合并**，以前显示**已完成**。
 
@@ -409,6 +409,20 @@ v0.8.0 的界面只有英文，所以左栏是当时的英文名称，括号中�
 
 - **登录服务必须发送 ID token**。latere.ai 的登录服务会发送。如果你在 `AUTH_URL` 中设置了自己的登录服务，而它只发送访问令牌（access token），就不能再使用。
 
+### latere.ai 的账号
+
+- **一台电脑在 latere.ai 只有一个登录**。控制台、`wallfacer auth login` 和 `latere` 命令共用它，在其中一处登录或退出，其他几处也随之改变。
+
+- **登录不再需要设置**，不必在 `.env` 中加入 `AUTH_URL`。登录后，浏览器会返回端口 8080，所以控制台需要使用这个端口。如果使用其他端口，请运行 `wallfacer auth login`；以前 latere.ai 不接受这个命令的登录。
+
+- **登录不会隐藏任何内容**，你能看到所有工作区和任务。以前以组织身份登录时，只能看到属于该组织的内容。
+
+- **工作区会显示它属于谁**。工作区设置的**团队**中，**所有者**可以是 latere.ai 上的组织，它取代了账号菜单中的组织列表。以组织身份登录时新建的工作区属于该组织。
+
+- **使用 `WALLFACER_COORDINATION_URL` 时，latere.ai 上的组织只会收到属于它的工作区的评论**。如果其他工作区的评论也要发给它，请设置**所有者**，并用 `wallfacer auth login -org <id>` 以该组织的身份登录。
+
+见[登录](https://github.com/changkun/wallfacer/blob/main/docs/guide/zh/getting-started.md#signing-in)。
+
 ### Windows
 
 - **在 Windows 上可以使用评审**，辩论也可以。以前在那里无法开启。
@@ -429,7 +443,9 @@ v0.8.0 的界面只有英文，所以左栏是当时的英文名称，括号中�
 
 - **服务器的日志中不再有邀请的机密信息**，也不再有电脑加入时使用的验证码。
 
-- **网站上的链接不能再让你退出登录**，切换组织时，需要在登录服务的页面上确认验证码。
+- **网站上的链接不能再让你退出登录**。
+
+- **登录不再能代替控制台的密钥**。这台电脑上的浏览器会自动得到密钥。
 
 ### 已修复的问题
 
@@ -495,7 +511,7 @@ v0.8.0 的界面只有英文，所以左栏是当时的英文名称，括号中�
 
 ### API
 
-所有地址都在 [`api-contract.json`](https://github.com/changkun/wallfacer/blob/main/docs/internals/api-contract.json) 中。下文的 `…` 表示 `/api/o/{org}/w/{workspace}`。
+所有地址都在 [`api-contract.json`](https://github.com/changkun/wallfacer/blob/main/docs/internals/api-contract.json) 中。下文的 `…` 表示 `/api/o/{org}/w/{workspace}`，其中的 `{org}` 现在始终是 `local`。
 
 | 已取消 | 改用 |
 |---|---|
@@ -512,9 +528,10 @@ v0.8.0 的界面只有英文，所以左栏是当时的英文名称，括号中�
 | `…/tasks/{id}/outputs/{filename}` | `…/tasks/{id}/logs` |
 | `/api/coordination/status`、`/api/coordination/opt-in` | `/api/organizations` |
 | `/api/auth/codex/…` | `/api/auth/openai/…`；对任何账号，`start` 都不返回 `authorize_url` |
-| `/api/auth/orgs` | `/api/me` |
+| `/api/auth/orgs` | `/api/organizations` 中的 `latere` |
 | `/api/day` | `/api/inbox`；已合并的内容在 `…/shipping` 中 |
-| `PATCH /api/auth/me` | `POST /api/me/switch-org` |
+| `PATCH /api/auth/me`、`POST /api/me/switch-org` | 工作区的 `organization` |
+| `/logout/notify`、`/login` 的 `org_id` | 无 |
 | `GET /logout` | `POST /logout`，在 `redirect` 中返回下一个地址 |
 | 团队服务器上的 `/api/me`，用来读取账号显示的内容时 | `/api/me/profile` |
 | `…/rebuild-index` | 重新启动 |
@@ -541,6 +558,8 @@ v0.8.0 的界面只有英文，所以左栏是当时的英文名称，括号中�
 | 对话中的回答 | `raw_output` | `events` |
 | 工作区 | `max_test_parallel` | `max_checks` |
 | 工作区 | `dormant`、`opened_at` | 无 |
+| `/api/me` | `principal_id` | `sub` |
+| `/api/me` | `org_id`、`org_name`、`orgs`、`roles`、`is_superadmin` | 无 |
 | `…/graph` | `critical_path`，以及节点的 `available_actions` 和 `depth` | 无 |
 | 工作区的交付 | `check` | 工作区的 `hooks` |
 | 笔记列表 | `title` | `name` |

@@ -43,7 +43,9 @@ before you merge it.
 - **Sign in once more** under **Settings › Models**, if you signed in to Claude or OpenAI in
   the settings of an earlier version. A sign-in from the terminal, an API key and a token of
   `claude setup-token` go on working.
-- **Sign in to latere.ai again**, if you use it to sign in to the console.
+- **If you use an account at latere.ai**, look at the bottom of the sidebar after the start. Your
+  sign-in is taken over; if your name is not there, sign in once more. See "One account at
+  latere.ai".
 - **Look at Settings › Models** after the start, if you had chosen a harness or a model.
 - **Look at Files in your own agents**, if you made them before v0.7.0 or wrote them by hand.
   One that only reads is now started so that it changes none; choose **Write** if it should.
@@ -560,7 +562,7 @@ before you merge it.
 - **The icons of the sidebar stay where they are when you fold it.**
 
 - **Settings have a button of their own at the bottom of the sidebar.** Beside it is your picture and
-  your name when you are signed in, with a menu for usage, docs, the theme and your organizations.
+  your name when you are signed in, with a menu for usage, docs and the theme.
 
 - **What merges is green, and what is merged is purple**, as on GitHub. A task whose changes were
   merged now says **Merged** where it said **Done**.
@@ -647,6 +649,28 @@ before you merge it.
 - **A sign-in service has to send an ID token.** That of latere.ai does. One of your own in `AUTH_URL`
   that sends only an access token no longer works.
 
+### One account at latere.ai
+
+- **A computer has one sign-in at latere.ai.** The console, `wallfacer auth login` and the
+  `latere` command have the same one: whoever signs in or out with one of them does so for all.
+
+- **You can sign in without a setting.** `AUTH_URL` in `.env` is not needed any more. The browser
+  comes back to port 8080, so the console has to run there. On another port, use `wallfacer auth
+  login`, which latere.ai did not accept before.
+
+- **A sign-in hides nothing.** You see all your workspaces and tasks. With one for an organization
+  you saw only those of the organization before.
+
+- **A workspace says whom it belongs to.** **Owner**, under **Team** in its settings, can be one of
+  your organizations at latere.ai. It takes the place of the list of organizations in the menu of
+  your account. A workspace that you made while you were signed in for an organization belongs to it.
+
+- **With `WALLFACER_COORDINATION_URL`, an organization at latere.ai gets the comments of its own
+  workspaces only.** Set **Owner** for the others whose comments it should have, and sign in for it
+  with `wallfacer auth login -org <id>`.
+
+See [Signing in](https://github.com/changkun/wallfacer/blob/main/docs/guide/getting-started.md#signing-in).
+
 ### Windows
 
 - **Reviews work on Windows**, a debate too. They could not be switched on there.
@@ -676,8 +700,10 @@ before you merge it.
 - **The logs of a server no longer have the secret of an invitation** or the code of a computer
   that joins.
 
-- **A link on a website can no longer sign you out**, and changing the organization asks for a
-  code at the sign-in service.
+- **A link on a website can no longer sign you out.**
+
+- **Being signed in does not replace the key of the console** any more. Your browser on this
+  computer gets the key by itself.
 
 ### Fixed
 
@@ -767,7 +793,7 @@ before you merge it.
 
 All addresses are in
 [`api-contract.json`](https://github.com/changkun/wallfacer/blob/main/docs/internals/api-contract.json).
-Below, `…` stands for `/api/o/{org}/w/{workspace}`.
+Below, `…` stands for `/api/o/{org}/w/{workspace}`, where `{org}` is always `local` now.
 
 | Gone | Use |
 |---|---|
@@ -784,9 +810,10 @@ Below, `…` stands for `/api/o/{org}/w/{workspace}`.
 | `…/tasks/{id}/outputs/{filename}` | `…/tasks/{id}/logs` |
 | `/api/coordination/status`, `/api/coordination/opt-in` | `/api/organizations` |
 | `/api/auth/codex/…` | `/api/auth/openai/…`; `start` returns no `authorize_url` for any account |
-| `/api/auth/orgs` | `/api/me` |
+| `/api/auth/orgs` | `latere` in `/api/organizations` |
 | `/api/day` | `/api/inbox`; what is merged is in `…/shipping` |
-| `PATCH /api/auth/me` | `POST /api/me/switch-org` |
+| `PATCH /api/auth/me`, `POST /api/me/switch-org` | `organization` of a workspace |
+| `/logout/notify`, `org_id` in `/login` | Nothing |
 | `GET /logout` | `POST /logout`, which returns the next address in `redirect` |
 | `/api/me` on the server of a team, for what an account shows | `/api/me/profile` |
 | `…/rebuild-index` | A restart |
@@ -813,6 +840,8 @@ These fields have changed:
 | Answers in a chat | `raw_output` | `events` |
 | Workspaces | `max_test_parallel` | `max_checks` |
 | Workspaces | `dormant`, `opened_at` | Nothing |
+| `/api/me` | `principal_id` | `sub` |
+| `/api/me` | `org_id`, `org_name`, `orgs`, `roles`, `is_superadmin` | Nothing |
 | `…/graph` | `critical_path`, and `available_actions` and `depth` of a node | Nothing |
 | Shipping of a workspace | `check` | `hooks` of the workspace |
 | List of notes | `title` | `name` |
