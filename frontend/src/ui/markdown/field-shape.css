@@ -28,7 +28,13 @@
 }
 .md-field:not(.md-field--bare) > .md-field__under {
   flex: 0 0 100%;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
   min-width: 0;
+}
+.md-field:not(.md-field--bare) > .md-field__under:has(> *) {
+  padding-bottom: 6px;
 }
 .md-field:not(.md-field--bare) > :deep(.md-field__add) {
   order: 2;
@@ -137,6 +143,13 @@
     --in: 40px;
     --edge: 4px;
     --corner: var(--r-md);
+  }
+  /* The field is so round here that what is in its corner has to stand a little further in. */
+  .md-field:not(.md-field--bare) > .md-field__under {
+    row-gap: 10px;
+  }
+  .md-field:not(.md-field--bare) > .md-field__under:has(> *) {
+    padding: 4px 4px 6px;
   }
   .md-field:not(.md-field--bare) > :deep(.md-field__add)::after,
   .md-field:not(.md-field--bare) > .prompt-box__bar :deep(.icon-btn)::after {

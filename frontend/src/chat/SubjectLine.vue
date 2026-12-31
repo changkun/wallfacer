@@ -1,6 +1,5 @@
 <script setup lang="ts">
-// What goes with the message, above the field and looking like a file that goes with it: that it is
-// for a new spec, or the spec or the task that it is about, and what is open on the page and was
+// What goes with the message, in the field beside the files that go with it: that it is for a new spec, or the spec or the task that it is about, and what is open on the page and was
 // attached. Each says what kind of thing it is.
 import { computed, onMounted } from 'vue';
 import { RouterLink, type RouteLocationRaw } from 'vue-router';
@@ -34,7 +33,7 @@ const all = computed(() => {
 </script>
 
 <template>
-  <div v-if="all.length" class="attached-list attached-list--line">
+  <div v-if="all.length" class="attached-list">
     <span v-for="{ icon, name, kind, part, to, remove } in all" :key="name + kind" class="attached" role="group" aria-label="Attached">
       <component :is="to ? RouterLink : 'span'" :to="to" class="attached__open" :class="{ reach: to }" :title="kind ? t('{0}: {1}', kind, name) : name">
         <AppIcon :name="icon" :size="14" />

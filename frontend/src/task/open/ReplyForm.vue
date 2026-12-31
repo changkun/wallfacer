@@ -58,15 +58,17 @@ const onKeydown = (e: KeyboardEvent) => prefs.onKey(e, replies.isBegun(props.tas
 <template>
   <div class="reply">
     <UnreadMessages :task="task" @edit="field?.focus()" />
-    <div v-if="comments.length" class="attached-list" @mousedown.prevent>
-      <span class="attached">
-        <span v-if="besideComments" class="attached__open"><AppIcon name="chat" :size="14" /> {{ counted }}</span>
-        <AppMenu v-else :items="places" label="Attached comments" align="start" button-class="attached__open reach" @select="emit('goto', $event)">
-          <AppIcon name="chat" :size="14" /> {{ counted }} <AppIcon class="attached__opens" name="chevron-down" :size="12" />
-        </AppMenu>
-      </span>
-    </div>
     <FilesField ref="field" v-model="text" v-model:files="files" :of="task.id" :sources="[fileSource, answerTexts]" label="Message to the agent" :placeholder="placeholder" @keydown="onKeydown">
+      <template #with>
+        <div v-if="comments.length" class="attached-list" @mousedown.prevent>
+          <span class="attached">
+            <span v-if="besideComments" class="attached__open"><AppIcon name="chat" :size="14" /> {{ counted }}</span>
+            <AppMenu v-else :items="places" label="Attached comments" align="start" button-class="attached__open reach" @select="emit('goto', $event)">
+              <AppIcon name="chat" :size="14" /> {{ counted }} <AppIcon class="attached__opens" name="chevron-down" :size="12" />
+            </AppMenu>
+          </span>
+        </div>
+      </template>
       <SendButton :label="verb" :disabled="!!problem" :busy="sending.busy()" :title="problem || t('{0} ({1})', { as: 'shortcut' }, verb, prefs.sendKey)" @click="send" />
     </FilesField>
     <p v-if="sending.error.value" class="reply__error" role="alert">{{ sending.error.value }}</p>

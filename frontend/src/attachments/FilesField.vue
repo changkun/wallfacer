@@ -158,8 +158,7 @@ defineExpose({
   outline-offset: -5px;
 }
 .files-field__list {
-  max-height: 116px;
-  padding: 5px 5px 7px;
+  max-height: 108px;
   overflow-y: auto;
   overscroll-behavior-y: contain;
 }

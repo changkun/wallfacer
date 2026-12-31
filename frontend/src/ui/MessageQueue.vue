@@ -61,7 +61,7 @@ const emit = defineEmits<{ edit: [id: string]; cancel: [id: string] }>();
   overflow-y: auto;
   overscroll-behavior-y: contain;
   border: 1px solid var(--rule);
-  border-radius: var(--r-lg);
+  border-radius: var(--r-float);
   background: var(--tint-neutral);
   font-size: var(--fs-base);
 }

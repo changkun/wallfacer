@@ -43,9 +43,9 @@ The list has the newest models below the program that runs them, such as Claude 
 
 ### What goes with a message
 
-When a drawing, a file or a note is open, the chat button opens the window with it attached. What it is and its name stand above the field, for example **File: README.md**, and the **×** beside it takes it off again. In a window that is open already, press **+** and **This drawing**, **This file** or **This note**. It goes with one message, as it is when you send it: a drawing as a picture and its words, and a file or a note by its name, which the agent then reads.
+When a drawing, a file or a note is open, the chat button opens the window with it attached. What it is and its name stand in the field, above your text, for example **File: README.md**, and the **×** beside it takes it off again. In a window that is open already, press **+** and **This drawing**, **This file** or **This note**. It goes with one message, as it is when you send it: a drawing as a picture and its words, and a file or a note by its name, which the agent then reads.
 
-On [Plan](plan.md) the message is about the spec that is open. Its name is above the field too: press it to open the spec, and **×** to take it off.
+On [Plan](plan.md) the message is about the spec that is open. Its name is in the field too: press it to open the spec, and **×** to take it off.
 
 ### Formatting a text
 
@@ -61,9 +61,9 @@ The agent gets the text in Markdown, exactly as it was typed. Tasks, replies, co
 
 ## What a message is about
 
-What the message is about stands above the field. When nothing is there, it is the workspace as a whole.
+What the message is about stands in the field, above your text. When nothing is there, it is the workspace as a whole.
 
-- **A spec**: the commands work on it. On Plan it is the spec that is open there, or selected in the map; elsewhere it is the one the chat was about last. To choose another one, press **+** and **Spec…**. A message that was about another spec than the one above the field says so itself. A message that you have begun stays about the same spec, also when you open another one.
+- **A spec**: the commands work on it. On Plan it is the spec that is open there, or selected in the map; elsewhere it is the one the chat was about last. To choose another one, press **+** and **Spec…**. A message that was about another spec than the one in the field says so itself. A message that you have begun stays about the same spec, also when you open another one.
 - **A task**: a chat about the text of one task. Open the task on Plan and then the chat window; the chat is made with your first message. The agent can answer a question about the task, and the text changes only when the agent proposes a new one.
 
 A chat about a task cannot be about a spec as well.

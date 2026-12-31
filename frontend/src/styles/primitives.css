@@ -836,16 +836,13 @@ kbd.key {
 
 /* --- What goes with a text ---
    A file, a spec, a note, comments: an icon, what kind of thing it is where the icon does not
-   tell, its name, and a button that takes it away. They stand above the field or the text. */
+   tell, its name, and a button that takes it away. They stand above a text, and in a field above
+   what is written, where they have the corners of its buttons. */
 .attached-list {
   display: flex;
   flex-wrap: wrap;
   gap: 6px;
   min-width: 0;
-}
-/* Above a field that is never far from the foot, which it is not to push up. */
-.attached-list--line {
-  flex-wrap: nowrap;
 }
 /* A finger reaches a little beyond a line of them, and no two lines are that near. */
 @media (max-width: 860px) {
@@ -860,7 +857,7 @@ kbd.key {
   max-width: 100%;
   height: max(32px, var(--h-control-sm));
   border: 1px solid var(--rule);
-  border-radius: var(--r-sm);
+  border-radius: var(--corner, var(--r-lg));
   background: var(--bg-card);
   font-size: var(--fs-sm);
 }
@@ -897,7 +894,7 @@ kbd.key {
   flex: none;
   width: 24px;
   height: 24px;
-  border-radius: var(--r-xs);
+  border-radius: var(--r-sm);
   object-fit: cover;
 }
 .attached__name {
