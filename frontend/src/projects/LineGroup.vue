@@ -86,7 +86,7 @@ const shown = computed(() => (isLong.value && !all.value ? props.lines.slice(0, 
 /* As wide whatever it says, so that the name before it stays as it is. */
 .line__doing {
   --words: var(--ink-3);
-  flex: 0 0 50%;
+  flex: 0 0 55%;
   display: flex;
   justify-content: flex-end;
 }

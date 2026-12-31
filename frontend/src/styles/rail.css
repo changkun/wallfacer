@@ -67,6 +67,11 @@
   display: none;
 }
 
+/* As far from the pages as their groups are from each other. */
+.app-rail > .running {
+  margin-top: 6px;
+}
+
 /* nav */
 .rail-nav {
   flex: 1;
