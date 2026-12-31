@@ -11,6 +11,7 @@ import (
 	"strings"
 
 	"latere.ai/x/wallfacer/internal/ask"
+	"latere.ai/x/wallfacer/internal/codebase"
 	"latere.ai/x/wallfacer/internal/prompts"
 )
 
@@ -44,7 +45,7 @@ type found struct {
 	Findings []Finding `json:"findings"`
 }
 
-func (f found) wants() []wish { return f.Want }
+func (f found) Wants() []wish { return f.Want }
 
 func complete(f found) error {
 	if strings.TrimSpace(f.Summary) == "" {
@@ -69,7 +70,7 @@ type verdict struct {
 	Holds   bool   `json:"holds"`
 }
 
-func (c checked) wants() []wish { return c.Want }
+func (c checked) Wants() []wish { return c.Want }
 
 // verdictOn returns what is said about a finding. ok is false when nothing is.
 func (c checked) verdictOn(finding int) (holds, ok bool) {
@@ -123,7 +124,7 @@ func tidy(findings []Finding) []Finding {
 	for i := range findings {
 		f := &findings[i]
 		f.Title, f.Text, f.Line = strings.TrimSpace(f.Title), strings.TrimSpace(f.Text), max(f.Line, 0)
-		if path := inside(f.Path); path != "" {
+		if path := codebase.Inside(f.Path); path != "" {
 			f.Path = path
 		}
 	}
