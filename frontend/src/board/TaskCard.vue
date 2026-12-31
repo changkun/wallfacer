@@ -4,6 +4,7 @@
 // menu and the open task have the same. A phone has no menu on a card: it would lie below the round
 // button at the foot, and the open task has all of it.
 import { RouterLink } from 'vue-router';
+import PullLink from '../landing/PullLink.vue';
 import { MERGED } from '../lib/labels';
 import { taskLink } from '../lib/links';
 import { standingOf } from '../preview/previews';
@@ -20,7 +21,7 @@ import CardFrame from './CardFrame.vue';
 import { useTaskCard, type TaskCardProps } from './taskCard';
 
 const props = defineProps<TaskCardProps>();
-const { board, actions, name, naming, facts, late, reporter, app, live, model, excerpt, tags, origin, project, spec, dated, waited, spent, main, menu, onKeydown, fresh } = useTaskCard(props);
+const { board, actions, name, naming, facts, late, reporter, app, live, pullsBeside, model, excerpt, tags, origin, project, spec, dated, waited, spent, main, menu, onKeydown, fresh } = useTaskCard(props);
 </script>
 
 <template>
@@ -38,7 +39,8 @@ const { board, actions, name, naming, facts, late, reporter, app, live, model, e
       />
       <LogoMark v-if="model" :name="model.logo" :label="model.name" :size="15" />
     </template>
-    <template v-if="late || app" #notes>
+    <template v-if="late || app || (pullsBeside && facts.pulls.length)" #notes>
+      <template v-if="pullsBeside"><li v-for="pull in facts.pulls" :key="pull.id" class="task-card__pull"><PullLink :pull="pull" /></li></template>
       <NoteLine v-if="app" :tone="app.phase === 'ended' ? 'warn' : 'neutral'"><component :is="row ? 'span' : RouterLink" :class="!row && 'reach task-card__inline task-card__inline--quiet'" :to="row ? undefined : taskLink(task.id, 'preview')">Preview: {{ standingOf(app).toLowerCase() }}</component></NoteLine>
       <NoteLine v-if="late" tone="neutral">
         {{ tn(late, '{0} commit behind', '{0} commits behind') }}
@@ -67,6 +69,7 @@ const { board, actions, name, naming, facts, late, reporter, app, live, model, e
       <span v-if="reporter" :title="reporter.title">from {{ reporter.name }}</span>
       <span v-if="spent">{{ spent }}</span>
       <span v-if="facts.landed" class="task-card__landed" :title="facts.landed.title"><AppIcon v-if="facts.landed.branch" class="task-card__merged" name="merge" :size="12" /> <span>{{ facts.landed.text }}</span></span>
+      <template v-if="!pullsBeside"><PullLink v-for="pull in facts.pulls" :key="pull.id" class="task-card__landed" :pull="pull" /></template>
     </template>
     <template v-if="facts.size" #size><ChangeSize :added="facts.size.added" :removed="facts.size.removed" :files="facts.size.files" :short="!row" /></template>
     <template v-if="main" #steps>

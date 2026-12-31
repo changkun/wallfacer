@@ -95,6 +95,11 @@ export function useTaskCard(props: TaskCardProps) {
     const { doing } = facts.value;
     return doing ? `${doing.text} · ${wholeMinutes(Math.max(0, now.value - instant(doing.since)))}` : '';
   });
+  /**
+   * Whether the numbers of its pull requests stand beside how it stands. In a line that part can be
+   * cut off, and where the changes of a finished task are is among its facts.
+   */
+  const pullsBeside = computed(() => !props.row && props.task.status !== 'done' && (!!live.value || facts.value.notes.length > 0));
   const model = steady(() => (board.tells('model') ? modelMark(config.server, props.task) : undefined));
 
   const text = computed(() => {
@@ -158,5 +163,5 @@ export function useTaskCard(props: TaskCardProps) {
   });
   onBeforeUnmount(() => clearTimeout(calm));
 
-  return { board, actions, name, naming, facts, late, reporter, app, live, model, excerpt, tags, origin, project, spec, dated, waited, spent, main, menu, onKeydown, fresh };
+  return { board, actions, name, naming, facts, late, reporter, app, live, pullsBeside, model, excerpt, tags, origin, project, spec, dated, waited, spent, main, menu, onKeydown, fresh };
 }

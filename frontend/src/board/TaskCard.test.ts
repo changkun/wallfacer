@@ -1,6 +1,7 @@
 import { beforeEach, describe, expect, it } from 'vitest';
 import { aWorkspace, control, key, openWorkspace, press, serve, settle, show, stores, textsIn, windowIs } from '../../tests/page';
 import { settingsWith } from '../../tests/models';
+import { aPull } from '../../tests/shipping';
 import { aTask, onGitHub, toTask } from '../../tests/task';
 import type { Project, Task } from '../api/types';
 import type { HookRun, LandingProblem } from '../api/types.gen';
@@ -129,7 +130,7 @@ describe('a card', () => {
     serve({});
     // A pull request is only brought up to date when its repository wants it so.
     await card({ ...onGitHub(7), worktree_paths: { '/r': '/w' } }, { behind: 3 });
-    expect(text(document, '.task-notes > li')).toEqual(['Waiting for #7']);
+    expect(text(document, '.task-notes > li')).toEqual(['Waiting for pull request', '#7']);
     expect(() => control('Merge')).toThrow();
   });
 
@@ -253,7 +254,7 @@ describe('a card says what matters in its state', () => {
 
   it('waiting for GitHub: that alone, as the person is not waited for', async () => {
     const { host } = await card({ ...onGitHub(7), updated_at: hoursAgo(3), result: 'The total is right now.' }, inColumn);
-    expect(below(host)).toBe('Waiting for #7');
+    expect(below(host)).toBe('Waiting for pull request #7');
   });
 
   it('failed: what went wrong, in the words that are known of it', async () => {
@@ -268,9 +269,52 @@ describe('a card says what matters in its state', () => {
     const done = { status: 'done', commit_hashes: { '/r': 'c1' }, targets: { '/r': 'trunk' } } as const;
     expect(below((await card(done, { ...inColumn, size })).host)).toBe('trunk +84 −2');
     expect(below((await card({ status: 'done', unchanged: true }, inColumn)).host)).toBe('No changes');
-    expect(below((await card({ ...onGitHub(7), status: 'done' }, { ...inColumn, size })).host)).toBe('Not merged +84 −2');
+    expect(below((await card({ ...onGitHub(7), status: 'done' }, { ...inColumn, size })).host)).toBe('Not merged #7 +84 −2');
     useTaskStore().replace([aTask({ id: 'back', takes_back: 't1', status: 'done' })]);
     expect(below((await card(done, { ...inColumn, size })).host)).toBe('Reverted +84 −2');
+  });
+});
+
+describe('the pull requests of a task are on its card', () => {
+  const ref = (number: number, over = {}) => ({ id: `P${number}`, number, url: `https://github.example/a/pull/${number}`, ...over });
+  const landed = (number: number) => ({ status: 'done', commit_hashes: { '/r': 'c1' }, targets: { '/r': 'main' }, merges: [{ at: '2026-12-25T10:00:00Z', commits: { '/r': 'c1' }, pulls: { '/r': ref(number, { merged: 'c1' }) } }] }) as Partial<Task>;
+  const links = (host: ParentNode) => [...host.querySelectorAll<HTMLAnchorElement>('a[target="_blank"]')].map((a) => [a.getAttribute('aria-label'), a.getAttribute('href'), a.rel]);
+  const toPull = (number: number) => [`Pull request #${number} on GitHub`, `https://github.example/a/pull/${number}`, 'noopener'];
+
+  it('in place of the branch once it is merged through one, and the task stays closed when that is opened', async () => {
+    const { host, router } = await card(landed(38), { inColumn: true });
+    expect(text(host, '.task-card__facts')).toEqual(['#38']);
+    expect(links(host)).toEqual([toPull(38)]);
+    const link = control('Pull request #38 on GitHub', host);
+    link.addEventListener('click', (e) => e.preventDefault());
+    link.click();
+    await settle();
+    expect(router.currentRoute.value.query.task).toBeUndefined();
+  });
+
+  it('beside why it waits while one is open, and among the facts of a line, where notes can be cut off', async () => {
+    const open = { status: 'waiting', pulls: { '/r': ref(42) } } as const;
+    const pull = { pull: aPull({ number: 42 }), fact: { dot: 'warn', text: 'bo requested changes' } };
+    const { host } = await card(open, { inColumn: true, pull });
+    expect(text(host, '.task-notes > li')).toEqual(['bo requested changes', '#42']);
+    expect(links(host)).toEqual([toPull(42)]);
+    const line = (await card(open, { row: true, pull })).host;
+    expect([text(line, '.task-notes > li'), text(line, '.task-card__facts')]).toEqual([['bo requested changes'], ['#42']]);
+    // Without a note there is no line for it above the facts.
+    expect(text((await card(open, { inColumn: true })).host, '.task-card__facts')).toEqual(['#42']);
+  });
+
+  it('with the one that a note is about named there when there are several', async () => {
+    const pull = { pull: aPull({ number: 9 }), fact: { dot: 'err', text: 'Conflicts with main' } };
+    const { host } = await card({ status: 'waiting', pulls: { '/a': ref(7), '/b': ref(9) } }, { inColumn: true, pull });
+    expect(text(host, '.task-notes > li')).toEqual(['#9 · Conflicts with main', '#7', '#9']);
+  });
+
+  it('beside the branch of a folder that was merged without one, and not once the work is reverted', async () => {
+    const both = { ...landed(38), commit_hashes: { '/r': 'c1', '/s': 'c2' }, targets: { '/r': 'main', '/s': 'trunk' } };
+    expect(text((await card(both, { inColumn: true })).host, '.task-card__facts')).toEqual(['trunk#38']);
+    useTaskStore().replace([aTask({ id: 'back', takes_back: 't1', status: 'done' })]);
+    expect(links((await card(landed(38), { inColumn: true })).host)).toEqual([]);
   });
 });
 
