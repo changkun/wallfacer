@@ -84,7 +84,7 @@ With an account at latere.ai, its agent can work on your tasks and answer in cha
    ```
 
    The first time it lists what you allow, and you confirm it. The agent works as long as this command runs. [Its documentation](https://github.com/latere-ai/latere-cli/blob/main/docs/devices.md) describes the rest. Latere Studio can connect the computer too.
-4. Press **Check**. The models **Quick**, **Thorough** and **Sustained** are now in the list, from the cheapest to the best. **Auto** uses **Thorough**, but only while no other account is connected.
+4. Press **Check**. The models **Quick**, **Thorough** and **Sustained** are now in the list, with the least effort first. **Auto** uses **Thorough**, but only while no other account is connected.
 
 Before you use it:
 
