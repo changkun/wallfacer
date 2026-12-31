@@ -1,6 +1,6 @@
 import { beforeEach, expect, test } from 'vitest';
 import type { TaskRecord } from '../../api/types';
-import { control, press, Refusal, serve, settle, show, stores, textsIn, type Answers } from '../../../tests/page';
+import { control, press, Refusal, serve, settle, show, stores, textsIn, windowIs, type Answers } from '../../../tests/page';
 import { aTask } from '../../../tests/task';
 import { useToastStore } from '../../ui/toast';
 import { useReplyStore } from './reply';
@@ -65,4 +65,12 @@ test('what could not be loaded says why, and a press asks again', async () => {
   await press('More actions');
   expect(entries()).toContain('Create pull request');
   expect(control('Merge').classList).toContain('actions__main');
+});
+
+test('on a phone, where its line in a list has no button, a task that waits to start is started at the foot of its page', async () => {
+  windowIs(390);
+  const { server } = await open({ 'PATCH /tasks/t1': aTask({ id: 't1', status: 'in_progress' }) }, { status: 'backlog', branch_name: '', worktree_paths: {} });
+  expect(control('Start').closest('.topbar')).toBeNull();
+  await press('Start');
+  expect(server.sent('PATCH /tasks/t1')).toEqual([{ status: 'in_progress' }]);
 });
