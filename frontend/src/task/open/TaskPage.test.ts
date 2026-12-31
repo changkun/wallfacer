@@ -96,6 +96,20 @@ describe('the open task', () => {
     expect(await below({ status: 'backlog', turns: 0 }, '')).toBe('Backlog Created 9h ago');
   });
 
+  it('has the pull requests of its work beside its state, also once they are merged', async () => {
+    const ref = (number: number, merged = '') => ({ id: `P${number}`, number, url: `https://github.example/pull/${number}`, ...(merged && { merged }) });
+    const links = () => [...document.querySelectorAll('.open-task__line .pull-link')].map((a) => [a.textContent!.trim(), a.getAttribute('href'), a.getAttribute('aria-label'), a.getAttribute('target'), a.getAttribute('rel')]);
+    const link = (number: number) => [`#${number}`, `https://github.example/pull/${number}`, `Pull request #${number} on GitHub`, '_blank', 'noopener'];
+    await open({ pulls: { '/srv/web': ref(9), '/srv/app': ref(7) } });
+    expect(links()).toEqual([link(7), link(9)]);
+    document.body.replaceChildren();
+    await open({ status: 'done', commit_hashes: { '/srv/app': 'c1' }, merges: [{ at: '2026-12-25T10:00:00Z', commits: { '/srv/app': 'c1' }, pulls: { '/srv/app': ref(7, 'c1') } }] });
+    expect(links()).toEqual([link(7)]);
+    document.body.replaceChildren();
+    await open({ status: 'done', commit_hashes: { '/srv/app': 'c1' }, merges: [{ at: '2026-12-25T10:00:00Z', commits: { '/srv/app': 'c1' } }] });
+    expect(links()).toEqual([]);
+  });
+
   it('has its name in the bar once the heading has gone beneath that', async () => {
     await open();
     const page = document.querySelector<HTMLElement>('.open-task__page')!;
@@ -115,7 +129,7 @@ describe('the open task', () => {
 
   it('has what helps to decide in one line below its name, and everything else one press away', async () => {
     await open({ model_override: 'claude', usage: { input_tokens: 10, output_tokens: 5, cache_read_input_tokens: 0, cache_creation_input_tokens: 0, cost_usd: 0.4 }, tags: ['ui'], from_chat: { chat: 'c', proposal: 'p' }, branch_name: 'task/1', pulls: { '/srv/app': { id: 'P7', number: 7, url: '' } } });
-    expect(facts()).toEqual(['Claude', '$0.40']);
+    expect(facts()).toEqual(['Claude', '#7', '$0.40']);
     expect([...document.querySelectorAll('dt')].map((dt) => dt.textContent)).toEqual(['Model', 'Tags', 'Turns', 'Tokens', 'Branch', 'Created', 'Created from', 'Updated', 'ID']);
     expect(document.querySelector('dl')!.closest('details')!.open).toBe(false);
     document.body.replaceChildren();

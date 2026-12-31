@@ -28,7 +28,7 @@ test('the stages of a pull request, each with its fact', async () => {
     stages: [stage('pull', 'done'), stage('pull_checks', 'failed'), stage('review', 'failed'), stage('queue', 'ahead'), stage('branch', 'ahead'), stage('released', 'ahead')],
   })]);
   expect(stages()).toEqual(['Pull request #8', 'Checks 1 of 5 failed', 'Review anna requested changes', 'Queue', 'On main', 'Released']);
-  expect(control('#8').getAttribute('href')).toBe('https://github.example/octo/tally/pull/8');
+  expect(control('Pull request #8 on GitHub').getAttribute('href')).toBe('https://github.example/octo/tally/pull/8');
 });
 
 test('a pull request that is behind is updated there', async () => {
@@ -97,6 +97,24 @@ test('an answer that GitHub does not take stays in its field', async () => {
   await press('Post');
   expect(alerts()).toEqual(['The reply was not posted. GitHub did not take the reply.']);
   expect(document.querySelector('[aria-label="Comment on the pull request"]')!.textContent).toContain('Ready');
+});
+
+test('a pull request keeps its number and its page after the merge, in the repository that it belongs to', async () => {
+  const ref = (folder: string, number: number, landed: string) => ({ [folder]: { id: `P${number}`, number, url: `https://github.example/octo/pull/${number}`, merged: landed } });
+  const merged = [stage('pull', 'done'), stage('branch', 'done')];
+  await open([aWay({ commit: commit(3), stages: merged }), aWay({ folder: '/code/api', repository: 'api', commit: commit(4), stages: merged })], {}, {
+    status: 'done', merges: [
+      { at: '2026-12-24T10:00:00Z', commits: { '/code/tally': commit(1) }, pulls: ref('/code/tally', 8, commit(1)) },
+      { at: '2026-12-25T10:00:00Z', commits: { '/code/tally': commit(3), '/code/api': commit(4) }, pulls: { ...ref('/code/tally', 11, commit(3)), ...ref('/code/api', 5, commit(4)) } },
+    ],
+  });
+  expect(stages()).toEqual(['Pull request Merged #11', 'On main 3333333', 'Pull request Merged #5', 'On main 4444444']);
+  expect(control('Pull request #11 on GitHub').getAttribute('href')).toBe('https://github.example/octo/pull/11');
+});
+
+test('one that GitHub cannot be asked about now is open as far as is known, and not merged', async () => {
+  await open([aWay({ problem: 'not_connected', stages: [stage('pull', 'done'), stage('branch', 'ahead')] })], {}, { pulls: { '/code/tally': { id: 'P8', number: 8, url: 'https://github.example/8' } } });
+  expect(stages()[0]).toBe('Pull request #8');
 });
 
 test('one that was closed says so', async () => {

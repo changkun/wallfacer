@@ -5,6 +5,8 @@ import { computed } from 'vue';
 import { RouterLink } from 'vue-router';
 import type { TaskRecord } from '../../api/types';
 import { t } from '../../i18n';
+import PullLink from '../../landing/PullLink.vue';
+import { pullsOf } from '../../landing/pulls';
 import { modelMark } from '../../models/models';
 import { cost, duration } from '../../lib/format';
 import { specLink } from '../../lib/links';
@@ -49,6 +51,7 @@ const about = computed(() => {
 // It matters only where another folder can have a spec at the same path.
 const specFolder = computed(() => (workspace.folders.length > 1 ? workspace.folders.find((f) => f === props.task.spec_source_folder) : undefined));
 const spec = computed(() => props.task.spec_source_path);
+const pulls = computed(() => pullsOf(props.task));
 </script>
 
 <template>
@@ -57,7 +60,11 @@ const spec = computed(() => props.task.spec_source_path);
     <li v-if="about" class="facts__long facts__warn" :title="about.title || about.text">
       <a v-if="about.url" class="reach" :href="about.url" target="_blank" rel="noopener"><span>{{ about.text }}</span></a><span v-else>{{ about.text }}</span>
     </li>
-    <li v-if="spec" class="facts__long" title="Spec"><AppIcon name="plan" :size="13" /> <RouterLink class="reach" :to="specLink(spec, specFolder)" :title="spec"><span>{{ spec.split('/').at(-1)?.replace(/\.md$/, '') }}</span></RouterLink></li>
+    <!-- One below the other would leave no room for a finger on each. -->
+    <li v-if="spec || pulls.length" class="facts__ways">
+      <PullLink v-for="pull in pulls" :key="pull.id" :pull="pull" />
+      <span v-if="spec" class="facts__long" title="Spec"><AppIcon name="plan" :size="13" /> <RouterLink class="reach" :to="specLink(spec, specFolder)" :title="spec"><span>{{ spec.split('/').at(-1)?.replace(/\.md$/, '') }}</span></RouterLink></span>
+    </li>
     <li v-for="u in used" :key="u.text" class="facts__used" :class="{ 'facts__warn': u.over }" :title="u.title">{{ u.text }}</li>
   </ul>
 </template>
@@ -68,7 +75,8 @@ const spec = computed(() => props.task.spec_source_path);
   display: contents;
   list-style: none;
 }
-.facts > li {
+.facts > li,
+.facts__ways > .facts__long {
   display: flex;
   flex: none;
   align-items: center;
@@ -78,6 +86,14 @@ const spec = computed(() => props.task.spec_source_path);
 }
 .facts > .facts__long {
   max-width: min(320px, 100%);
+}
+.facts > .facts__ways {
+  gap: 14px;
+}
+.facts__ways > .facts__long {
+  flex: 0 1 auto;
+  min-width: 0;
+  max-width: 320px;
 }
 .facts__long > a {
   min-width: 0;

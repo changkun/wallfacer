@@ -1,6 +1,7 @@
 // How far the work of a task has come, one line for each stage.
 import type { CheckCounts, ShippingStage, ShippingStageName, ShippingStageState, ShippingWay } from '../api/types.gen';
 import { t, tn } from '../i18n';
+import type { TaskPullRef } from '../landing/pulls';
 import { nth } from '../lib/format';
 import { MERGED } from '../lib/labels';
 import { askedText, factOf, queueLeft, type Dot, type Fact } from './facts';
@@ -13,8 +14,8 @@ export interface StageLine extends Fact {
   name: string;
   /** Nothing has happened there yet. */
   ahead: boolean;
-  /** Where the text leads. */
-  href?: string;
+  /** The pull request, whose number follows the text. */
+  pull?: TaskPullRef;
   /** Stands in place of the text, and leads to its changes. */
   commit?: string;
   /** What can be opened below the line. */
@@ -49,11 +50,24 @@ export const needsUpdate = (way: Way): boolean => !!factOf(way, way.branch).behi
 
 const isMerged = (way: Way) => way.stages.some((s) => s.name === 'branch' && s.state === 'done');
 
+/** What has become of a pull request that is not open. */
+const ENDED: Record<ShippingStageState, string> = { failed: t('Closed without merging'), done: MERGED.label, ahead: '', waits: '', runs: '' };
+
+/**
+ * The pull request of the work, which the server names only while it is open: of those of its task the last one in the
+ * folder that has brought it to where it is.
+ */
+function pullIn(way: Way, pulls: readonly TaskPullRef[]): TaskPullRef | undefined {
+  if (way.pull) return { id: '', folder: way.folder, number: way.pull.number, url: way.pull.url, state: 'open' };
+  return pulls.findLast((p) => p.folder === way.folder && (!p.landed || p.landed === way.commit));
+}
+
 type Told = Pick<StageLine, 'name' | 'text'> & Partial<StageLine>;
-const TELL: Record<ShippingStageName, (way: Way, stage: Stage) => Told> = {
-  pull: (way, { state }) => ({
-    name: t('Pull request'), dot: isMerged(way) ? 'merged' : DOT[state], text: way.pull ? `#${way.pull.number}` : { failed: t('Closed without merging'), done: MERGED.label, ahead: '', waits: '', runs: '' }[state], href: way.pull?.url,
-  }),
+const TELL: Record<ShippingStageName, (way: Way, stage: Stage, pulls: readonly TaskPullRef[]) => Told> = {
+  pull: (way, { state }, pulls) => {
+    const pull = pullIn(way, pulls);
+    return { name: t('Pull request'), dot: isMerged(way) ? 'merged' : DOT[state], text: pull?.state === 'open' ? '' : ENDED[state], pull };
+  },
   pull_checks: ({ pull }, { state }) => ({ name: t('Checks'), text: checksText(pull?.checks, state), below: pull ? 'checks' : undefined }),
   review: (way, { state }) => ({
     name: t('Review'), text: reviewText(way), below: way.pull?.reviews ? 'reviews' : undefined, dot: state === 'failed' ? 'warn' : DOT[state],
@@ -71,6 +85,6 @@ const TELL: Record<ShippingStageName, (way: Way, stage: Stage) => Told> = {
   deployed: (_, { state, of }) => ({ name: of ?? '', text: { failed: t('Failed'), done: t('Deployed'), runs: t('Started', { as: 'state' }), waits: t('Not yet'), ahead: '' }[state] }),
 };
 
-export const linesOf = (way: Way): StageLine[] => way.stages.map((stage) => ({
-  key: `${stage.name} ${stage.of ?? ''}`, dot: DOT[stage.state], ahead: stage.state === 'ahead', ...TELL[stage.name](way, stage),
+export const linesOf = (way: Way, pulls: readonly TaskPullRef[] = []): StageLine[] => way.stages.map((stage) => ({
+  key: `${stage.name} ${stage.of ?? ''}`, dot: DOT[stage.state], ahead: stage.state === 'ahead', ...TELL[stage.name](way, stage, pulls),
 }));

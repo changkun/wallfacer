@@ -3,6 +3,8 @@
 // its users, with what the person can do about it now.
 import { computed, ref } from 'vue';
 import type { ShippingTask } from '../api/types.gen';
+import PullLink from '../landing/PullLink.vue';
+import type { TaskPullRef } from '../landing/pulls';
 import AppIcon from '../ui/AppIcon.vue';
 import AgentButton from './AgentButton.vue';
 import AnswerField from './AnswerField.vue';
@@ -15,9 +17,9 @@ import { GLYPH_OF, PROBLEM, mergeable } from './facts';
 import UpdateButton from './UpdateButton.vue';
 import { linesOf, needsUpdate, type Way } from './way';
 
-const props = defineProps<{ way: Way; task: ShippingTask; /** What the agent said last. */ answer?: string }>();
+const props = defineProps<{ way: Way; task: ShippingTask; /** Those of the task, in all of its repositories. */ pulls: TaskPullRef[]; /** What the agent said last. */ answer?: string }>();
 defineEmits<{ changed: [] }>();
-const lines = computed(() => linesOf(props.way));
+const lines = computed(() => linesOf(props.way, props.pulls));
 const pull = computed(() => props.way.pull);
 const open = ref('');
 const commenting = ref(false);
@@ -34,7 +36,7 @@ const problem = computed(() => {
       <li v-for="line in lines" :key="line.key" class="way__stage" :class="{ 'way__stage--ahead': line.ahead }">
         <StateGlyph :size="14" :glyph="GLYPH_OF[line.dot]" label="" />
         <span>{{ line.name }}</span>
-        <a v-if="line.href" class="way__fact way__link" :href="line.href" target="_blank" rel="noopener">{{ line.text }}</a>
+        <span v-if="line.pull" class="way__fact">{{ line.text }} <PullLink :pull="line.pull" plain /></span>
         <CommitHash v-else-if="line.commit" class="way__fact" :folder="way.folder" :commit="line.commit" />
         <button v-else-if="line.below" type="button" class="way__fact way__more" :aria-label="t('{0}: {1}', line.name, line.text)" :aria-expanded="open === line.key" @click="open = open === line.key ? '' : line.key">
           {{ line.text }}<AppIcon name="chevron-down" :size="12" />
@@ -78,13 +80,6 @@ const problem = computed(() => {
   color: var(--ink-3);
   font-size: var(--fs-sm);
   font-variant-numeric: tabular-nums;
-}
-.way__link {
-  text-decoration: none;
-}
-.way__link:hover {
-  text-decoration: underline;
-  text-underline-offset: 3px;
 }
 .way__more {
   display: inline-flex;
