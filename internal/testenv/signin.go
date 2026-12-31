@@ -8,7 +8,7 @@ import (
 	"os"
 	"testing"
 
-	"latere.ai/x/pkg/authkit/cli"
+	"latere.ai/x/wallfacer/internal/auth/latere/login"
 )
 
 // signIn is where the sign-in of the person is, and the home that it belongs to.
@@ -19,7 +19,7 @@ type signIn struct {
 
 func whereSignIn() signIn {
 	home, homeErr := os.UserHomeDir()
-	file, fileErr := cli.DefaultFileTokenStorePath()
+	file, fileErr := login.Path()
 	return signIn{home, file, errors.Join(homeErr, fileErr)}
 }
 
@@ -27,8 +27,8 @@ func whereSignIn() signIn {
 // TestMain, so it is the one that code under test must not reach.
 var startSignIn = whereSignIn()
 
-// CheckSignIn fails the test when the sign-in that wallfacer shares with the
-// latere command line still resolves to the location the process started with:
+// CheckSignIn fails the test when the sign-in at Latere, which is one for all programs
+// of the person, still resolves to the location the process started with:
 // tests that save or clear it would then change the user's own. A package with
 // such tests calls it from one of them, because nothing else notices a TestMain
 // that is gone or no longer calls [RunIsolated].

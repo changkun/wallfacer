@@ -6,12 +6,13 @@
 // system, and the coding-agent CLIs hidden from PATH, so tests never touch the
 // user's real sign-in, keys or configuration and never launch a real agent.
 //
-// Code under test resolves per-user locations from the environment: the latere
-// sign-in token at <os.UserConfigDir>/latere/token.json, which is shared with
-// the latere command line; ~/.latere, where the runner keeps user-authored
-// agents and flows; and whatever the shells a test spawns write under HOME. On
-// macOS os.UserConfigDir ignores XDG_CONFIG_HOME and resolves under HOME, so
-// overriding a single variable inside one test is not enough. RunIsolated
+// Code under test resolves per-user locations from the environment: the sign-in
+// at Latere below XDG_CONFIG_HOME or in the file that LATERE_AUTH_TOKEN_FILE
+// names, which is shared with the latere command line, and the one of earlier
+// versions below os.UserConfigDir; ~/.latere, where the runner keeps
+// user-authored agents and flows; and whatever the shells a test spawns write
+// under HOME. On macOS os.UserConfigDir ignores XDG_CONFIG_HOME and resolves
+// under HOME, so overriding a single variable inside one test is not enough. RunIsolated
 // overrides all of them once per test process, before any test runs, and every
 // child process inherits the result.
 //
@@ -320,8 +321,12 @@ func isolate(root string) error {
 			return fmt.Errorf("set %s: %w", kv[0], err)
 		}
 	}
-	if err := os.Unsetenv("GIT_CONFIG_GLOBAL"); err != nil { // which git reads in place of the one in HOME
-		return err
+	// The first is read in place of the settings of git in HOME, the second in place of the sign-in
+	// at Latere there.
+	for _, name := range []string{"GIT_CONFIG_GLOBAL", "LATERE_AUTH_TOKEN_FILE"} {
+		if err := os.Unsetenv(name); err != nil {
+			return err
+		}
 	}
 	if err := forgetAccounts(); err != nil {
 		return err

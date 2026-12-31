@@ -15,7 +15,7 @@ import (
 	"strings"
 	"testing"
 
-	"latere.ai/x/pkg/authkit/cli"
+	"latere.ai/x/wallfacer/internal/auth/latere/login"
 )
 
 // restoreEnvAfter records every variable runIsolated may change so the test
@@ -25,7 +25,7 @@ import (
 // run, which is the one that makes a home of its own.
 func restoreEnvAfter(t *testing.T) {
 	t.Helper()
-	for _, k := range append([]string{"HOME", "USERPROFILE", "XDG_CONFIG_HOME", "XDG_DATA_HOME", "XDG_CACHE_HOME", "AppData", "LocalAppData", "GORACE", "GIT_CONFIG_NOSYSTEM", "GIT_CONFIG_GLOBAL", "GIT_CONFIG_COUNT", "GIT_CONFIG_KEY_0", "GIT_CONFIG_VALUE_0", "GIT_CONFIG_KEY_1", "GIT_CONFIG_VALUE_1", "PATH"}, goEnvVars...) {
+	for _, k := range append([]string{"HOME", "USERPROFILE", "XDG_CONFIG_HOME", "XDG_DATA_HOME", "XDG_CACHE_HOME", "AppData", "LocalAppData", "GORACE", "GIT_CONFIG_NOSYSTEM", "GIT_CONFIG_GLOBAL", "LATERE_AUTH_TOKEN_FILE", "GIT_CONFIG_COUNT", "GIT_CONFIG_KEY_0", "GIT_CONFIG_VALUE_0", "GIT_CONFIG_KEY_1", "GIT_CONFIG_VALUE_1", "PATH"}, goEnvVars...) {
 		t.Setenv(k, os.Getenv(k))
 	}
 	t.Setenv(isolatedHomeVar, "")
@@ -34,6 +34,7 @@ func restoreEnvAfter(t *testing.T) {
 
 func TestRunIsolatedPointsPerUserLocationsIntoATempDir(t *testing.T) {
 	restoreEnvAfter(t)
+	t.Setenv("LATERE_AUTH_TOKEN_FILE", filepath.Join(t.TempDir(), "of-the-person.json"))
 	// Preset Go variables leave go env unrun, so diagnostics stay empty on a
 	// PATH without the go command.
 	for _, k := range goEnvVars {
@@ -51,7 +52,7 @@ func TestRunIsolatedPointsPerUserLocationsIntoATempDir(t *testing.T) {
 			t.Errorf("resolve the isolated home: %v", err)
 			return 0
 		}
-		if tokenPath, err = cli.DefaultFileTokenStorePath(); err != nil {
+		if tokenPath, err = login.Path(); err != nil {
 			t.Errorf("resolve the token path: %v", err)
 			return 0
 		}
@@ -74,8 +75,8 @@ func TestRunIsolatedPointsPerUserLocationsIntoATempDir(t *testing.T) {
 	if home == startHome {
 		t.Errorf("home stayed at %s inside the run", home)
 	}
-	if !Within(tokenPath, home) || filepath.Base(tokenPath) != "token.json" {
-		t.Errorf("token path %s is not a token.json inside the isolated home %s", tokenPath, home)
+	if !Within(tokenPath, home) || filepath.Base(tokenPath) != "auth-token.json" {
+		t.Errorf("token path %s is not an auth-token.json inside the isolated home %s", tokenPath, home)
 	}
 	if _, err := os.Stat(home); !errors.Is(err, os.ErrNotExist) {
 		t.Errorf("isolated home %s still exists after the run: %v", home, err)
