@@ -45,6 +45,9 @@ func (b *bench) doingNow() string {
 	return ""
 }
 
+// longestAction is how many letters of a command and of the name of its tool are kept.
+const longestAction = len("Bash ") + 201
+
 // TestEdge_WhatAnAgentDoes checks what is known of the action of an agent while it works on a task:
 // a path from the working copy on, a command without its keys, and nothing that the agent has said.
 func TestEdge_WhatAnAgentDoes(t *testing.T) {
@@ -71,7 +74,7 @@ func TestEdge_WhatAnAgentDoes(t *testing.T) {
 		"a key in a variable":      {bash("API_KEY=abc123 make release"), "Bash API_KEY=*** make release"},
 		"a key in an option":       {bash("deploy --token abc123 --to eu -u me:pw"), "Bash deploy --token *** --to eu -u me:***"},
 		"a key in a head":          {bash(`curl -H "X-Api-Key: abc 123" https://a.example`), `Bash curl -H "X-Api-Key: ***" https://a.example`},
-		"a long command":           {bash("echo " + strings.Repeat("a", 500)), "Bash echo " + strings.Repeat("a", 196) + "…"},
+		"a long command":           {bash("echo " + strings.Repeat("a", 500)), "Bash echo " + strings.Repeat("a", 500)},
 		"a tool of somebody else":  {uses("t1", "mcp__tracker__create", input{"title": "Words of the agent"}, ""), "mcp__tracker__create"},
 		"a search for a key":       {uses("t1", "Grep", input{"pattern": "API_KEY=abc123"}, ""), "Grep API_KEY=***"},
 		"what another one is told": {uses("t1", "mcp__chat__ask", input{"prompt": "Words of the agent"}, ""), "mcp__chat__ask"},
@@ -86,6 +89,9 @@ func TestEdge_WhatAnAgentDoes(t *testing.T) {
 			inJSON := strings.ReplaceAll(copied, `\`, `\\`)
 			b.follow(taskRules(reply{Hold: true, Stdout: started + strings.ReplaceAll(tc.prints, "DIR", inJSON)}))
 			want := strings.NewReplacer("DIR", copied, "COPY", filepath.Base(copied)).Replace(tc.want)
+			if letters := []rune(want); len(letters) > longestAction { // the temporary directory can have a long path
+				want = string(letters[:longestAction]) + "…"
+			}
 			b.RunBackground(task.ID)
 			runner.WaitUntil(t, "the agent does "+want, func() bool { return b.doingNow() == want })
 		})
