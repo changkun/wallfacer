@@ -63,7 +63,7 @@ const PAGES = at('scripts/ui-shots/seed/pages/');
 const madePages: Plugin = {
   name: 'made-pages',
   configureServer(server) {
-    server.middlewares.use('/page/tally/', (request, response, next) => {
+    server.middlewares.use('/page/agentlog/', (request, response, next) => {
       const path = join(PAGES, decodeURIComponent(new URL(request.url ?? '/', 'http://demo').pathname));
       const type = { '.html': 'text/html; charset=utf-8', '.css': 'text/css', '.svg': 'image/svg+xml', '.mjs': 'text/javascript' }[extname(path)];
       alone(path).then((body) => { if (type) response.setHeader('Content-Type', type); response.end(body); }, next);
@@ -72,7 +72,7 @@ const madePages: Plugin = {
   async generateBundle() {
     for (const file of await readdir(PAGES, { recursive: true, withFileTypes: true })) {
       const path = `${file.parentPath}/${file.name}`.replace(/\/+/g, '/');
-      if (file.isFile()) this.emitFile({ type: 'asset', fileName: `page/tally/${path.slice(PAGES.length)}`, source: await alone(path) });
+      if (file.isFile()) this.emitFile({ type: 'asset', fileName: `page/agentlog/${path.slice(PAGES.length)}`, source: await alone(path) });
     }
   },
 };

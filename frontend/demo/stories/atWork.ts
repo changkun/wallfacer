@@ -7,7 +7,7 @@ import type { Board } from '../work';
 import type { World } from '../world';
 
 const SECONDS = 240;
-const TESTS = 'go vet ./...\ngo test ./...\nok  \ttally/internal/api\t0.198s\nok  \ttally/internal/cli\t0.101s\nok  \ttally/internal/entries\t0.043s\nok  \ttally/internal/report\t0.029s';
+const TESTS = 'go vet ./...\ngo test ./...\nok  \tagentlog/internal/api\t0.198s\nok  \tagentlog/internal/cli\t0.101s\nok  \tagentlog/internal/entries\t0.043s\nok  \tagentlog/internal/report\t0.029s';
 
 const undo: Work = {
   model: 'claude-opus-5.6', seconds: SECONDS,
@@ -16,14 +16,14 @@ const undo: Work = {
     { say: 'The end of the last entry is written once, so taking it back is safe as long as nothing was started since.' },
     { edit: 'internal/entries/store.go', from: 'func (s *Store) save() error {', to: 'func (s *Store) Reopen() (Entry, error) {' },
     { edit: 'internal/cli/cli.go', from: 'case "stop":', to: 'case "undo":' },
-    { run: 'go test ./internal/entries', about: 'Run the tests of the entries', gives: 'ok  \ttally/internal/entries\t0.043s' },
-    { edit: 'docs/usage.md', from: '| `tally stop` | Stops the running entry. |', to: '| `tally undo` |' },
+    { run: 'go test ./internal/entries', about: 'Run the tests of the entries', gives: 'ok  \tagentlog/internal/entries\t0.043s' },
+    { edit: 'docs/usage.md', from: '| `agentlog stop` | Stops the running entry. |', to: '| `agentlog undo` |' },
     { run: 'make test', about: 'Run all tests', gives: TESTS },
   ],
-  answer: '`tally undo` lets the entry go on that was stopped last. When another one was started since, it changes nothing and says so.',
+  answer: '`agentlog undo` lets the entry go on that was stopped last. When another one was started since, it changes nothing and says so.',
   commit: 'cli: take back the last stop',
-  diff: () => changed('docs/usage.md', 8, ' | `tally stop` | Stops the running entry. |\n+| `tally undo` | Lets the entry go on that was stopped last. |\n'),
-  evidence: [{ says: 'The entry that was stopped last goes on.', by: 'test', run: 'go test -run TestReopen ./internal/entries', after: 'ok  \ttally/internal/entries\t0.041s' }],
+  diff: () => changed('docs/usage.md', 8, ' | `agentlog stop` | Stops the running entry. |\n+| `agentlog undo` | Lets the entry go on that was stopped last. |\n'),
+  evidence: [{ says: 'The entry that was stopped last goes on.', by: 'test', run: 'go test -run TestReopen ./internal/entries', after: 'ok  \tagentlog/internal/entries\t0.041s' }],
 };
 
 const faster: Work = {
@@ -42,7 +42,7 @@ const faster: Work = {
 };
 
 const AT_WORK = [
-  { title: 'Undo the last stop', prompt: 'Add `tally undo`, which lets the entry go on that was stopped last.', model_override: 'latere/anthropic/claude-opus-5.6', sandbox: 'topos', work: undo },
+  { title: 'Undo the last stop', prompt: 'Add `agentlog undo`, which lets the entry go on that was stopped last.', model_override: 'latere/anthropic/claude-opus-5.6', sandbox: 'topos', work: undo },
   { title: 'Faster list of entries', prompt: 'The list of a whole year is slow. Make it take less than 1 ms.', model_override: 'gpt-6.3-astra', sandbox: 'codex', work: faster },
 ] as const;
 

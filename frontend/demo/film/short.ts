@@ -35,7 +35,7 @@ export const board: Film = {
     await stage.wait(900);
     await stage.press(control(t('Start'), '.board .task-card'));
     await stage.wait(2200);
-    if (stage.phone) await stage.show(partWith('.task-card', 'tally today'), 'center');
+    if (stage.phone) await stage.show(partWith('.task-card', 'agentlog today'), 'center');
     else {
       await stage.press(control(t('View')));
       await stage.press(control(t('List')));
@@ -170,7 +170,7 @@ export const schedule: Film = {
   async play(stage) {
     await stage.wait(900);
     if (stage.phone) await stage.press(part('.day-strip__day.today + .day-strip__day'));
-    await stage.press(partWith('.week__entry', 'accountant'));
+    await stage.press(partWith('.week__entry', 'finance'));
     await stage.wait(2200);
     await stage.escape();
     await stage.press(control(t('Routines')));

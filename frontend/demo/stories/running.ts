@@ -31,13 +31,13 @@ export const runningEntry: Work = {
     { edit: 'web/app.js', from: "await fetch('/api/running')", to: "await fetch('/api/running').catch(() => null)" },
     { edit: 'web/app.js', from: 'setInterval(showRunning, 60_000);', to: "document.addEventListener('visibilitychange', showRunning);" },
     { run: 'curl -i localhost:7171/api/running', about: 'Ask while nothing is running', gives: 'HTTP/1.1 204 No Content' },
-    { run: 'make test', about: 'Run all tests', gives: 'go vet ./...\ngo test ./...\nok  \ttally/internal/api\t0.204s\nok  \ttally/internal/report\t0.031s' },
+    { run: 'make test', about: 'Run all tests', gives: 'go vet ./...\ngo test ./...\nok  \tagentlog/internal/api\t0.204s\nok  \tagentlog/internal/report\t0.031s' },
   ],
   answer: 'Both problems are repaired:\n\n- When the server cannot be reached, the line goes away.\n- The page asks again as soon as somebody comes back to it, so the line is up to date when it is read.\n\nA long name of a project still takes two lines on a phone.',
   commit: 'web: show what is running',
   diff: (before) => withFiles(before, PAGE),
   evidence: [
-    { says: 'The page says which project is running and for how long.', by: 'picture', file: 'running.png' },
+    { says: 'The page says which project an agent is working on, and for how long.', by: 'picture', file: 'running.png' },
     { says: 'Nothing is shown while nothing is running.', by: 'output', run: 'curl -i localhost:7171/api/running', after: 'HTTP/1.1 204 No Content' },
   ],
 };

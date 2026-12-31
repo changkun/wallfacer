@@ -39,7 +39,7 @@ export const ship: Film = {
     await stage.press(control(t('Send'), '.comment-form'));
     await stage.wait(1200);
     await stage.seen(merge, 30_000);
-    await stage.reach(partWith('.diff-line', 'TALLY_LONG'));
+    await stage.reach(partWith('.diff-line', 'AGENTLOG_LONG'));
     await stage.wait(2200);
 
     stage.part();

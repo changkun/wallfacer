@@ -12,7 +12,7 @@ import (
 	"strings"
 	"time"
 
-	"example.com/tally/internal/entries"
+	"example.com/agentlog/internal/entries"
 )
 
 // CSV writes one line for each day and project of the week that now is in. An entry that is
@@ -46,17 +46,17 @@ func plain(name string) string {
 `;
 
 const USAGE = changed('docs/usage.md', 6, `
- | \`tally stop\` | Stops the running entry. |
- | \`tally week\` | Prints the hours of this week by project. |
- | \`tally serve\` | Serves the entries at \`http://localhost:7171\`. |
-+| \`tally export\` | Prints the hours of this week as CSV. |
- | \`tally list\` | Prints all entries. |
+ | \`agentlog stop\` | Stops the running entry. |
+ | \`agentlog week\` | Prints the hours of this week by project. |
+ | \`agentlog serve\` | Serves the entries at \`http://localhost:7171\`. |
++| \`agentlog export\` | Prints the hours of this week as CSV. |
+ | \`agentlog list\` | Prints all entries. |
  
- The entries are in \`~/.tally/entries.json\`. \`TALLY_FILE\` names another file.
+ The entries are in \`~/.agentlog/entries.json\`. \`AGENTLOG_FILE\` names another file.
 +
 +## Export
 +
-+\`tally export > week.csv\` writes one line for each day and project, with the columns
++\`agentlog export > week.csv\` writes one line for each day and project, with the columns
 +\`date\`, \`project\` and \`hours\`. An entry that is running counts up to now.
 `);
 
@@ -64,36 +64,36 @@ const USAGE = changed('docs/usage.md', 6, `
 export const EXPORTED = 'The export is ready:';
 const ANSWER = `${EXPORTED}
 
-- An entry that is running counts up to now, so the hours equal those of \`tally week\`.
+- An entry that is running counts up to now, so the hours equal those of \`agentlog week\`.
 - A name that begins with \`=\`, \`+\`, \`-\` or \`@\` stays text when a spreadsheet opens the file.
-- When the disk is full, \`tally export\` says so and ends with an error.
+- When the disk is full, \`agentlog export\` says so and ends with an error.
 - \`docs/usage.md\` describes the command and its columns.
 
 All tests pass.`;
 
 /** The comment that is written already when the story begins, and what the agent says to it. */
-const COMMENT = 'Say here which columns the file has. An entry that is still running has to count, as in `tally week`.';
-const TO_COMMENT = '`docs/usage.md` names the three columns now. A running entry counts up to now, with the same sum as `tally week`.';
+const COMMENT = 'Say here which columns the file has. An entry that is still running has to count, as in `agentlog week`.';
+const TO_COMMENT = '`docs/usage.md` names the three columns now. A running entry counts up to now, with the same sum as `agentlog week`.';
 
 export const exportWeek = (said: string): Work => ({
   steps: [
     { think: `${said ? `The message says: “${said.split('\n')[0]}” ` : ''}The review has three findings, so I look at the export once more.` },
     { read: 'internal/report/csv.go' },
     { search: 'Running()', in: 'internal' },
-    { say: 'An entry that is running is missing in the export, but `tally week` counts it. I use the same sum for both.' },
+    { say: 'An entry that is running is missing in the export, but `agentlog week` counts it. I use the same sum for both.' },
     { edit: 'internal/report/csv.go', from: 'row.Project, hours', to: 'plain(row.Project), hours' },
     { edit: 'internal/report/csv_test.go', from: 'func TestCSVHasALineForEachDayAndProject', to: 'func TestCSVKeepsAFormulaAsText' },
-    { run: 'go test ./internal/report', about: 'Run the tests of the report', gives: 'ok  \ttally/internal/report\t0.034s' },
-    { edit: 'docs/usage.md', from: '`TALLY_FILE` names another file.', to: '## Export' },
-    { run: 'make test', about: 'Run all tests', gives: 'go vet ./...\ngo test ./...\nok  \ttally/internal/api\t0.198s\nok  \ttally/internal/cli\t0.091s\nok  \ttally/internal/report\t0.034s' },
+    { run: 'go test ./internal/report', about: 'Run the tests of the report', gives: 'ok  \tagentlog/internal/report\t0.034s' },
+    { edit: 'docs/usage.md', from: '`AGENTLOG_FILE` names another file.', to: '## Export' },
+    { run: 'make test', about: 'Run all tests', gives: 'go vet ./...\ngo test ./...\nok  \tagentlog/internal/api\t0.198s\nok  \tagentlog/internal/cli\t0.091s\nok  \tagentlog/internal/report\t0.034s' },
   ],
   answer: ANSWER,
   replies: { [COMMENT]: TO_COMMENT },
   commit: 'report: export the week as CSV',
   diff: (before) => withFiles(before, USAGE, added('internal/report/csv.go', CSV)),
   evidence: [
-    { given: 1, says: 'Names with commas and quotes stay as they are.', by: 'test', run: 'go test -run TestCSV ./internal/report', before: '--- FAIL: TestCSVNames (0.00s)\n    csv_test.go:31: got 4 fields, want 3\nFAIL', after: 'ok  \ttally/internal/report\t0.034s' },
-    { given: 2, says: 'The hours equal those of `tally week`.', by: 'output', run: 'go run . export', after: 'date,project,hours\n2026-03-02,website,3.25\n2026-03-02,"Rail, north",4.50\n2026-03-03,website,6.00' },
-    { says: 'A spreadsheet opens the file with its columns apart.', by: 'test', run: 'go test -run TestCSVKeepsAFormulaAsText ./internal/report', after: 'ok  \ttally/internal/report\t0.029s' },
+    { given: 1, says: 'Names with commas and quotes stay as they are.', by: 'test', run: 'go test -run TestCSV ./internal/report', before: '--- FAIL: TestCSVNames (0.00s)\n    csv_test.go:31: got 4 fields, want 3\nFAIL', after: 'ok  \tagentlog/internal/report\t0.034s' },
+    { given: 2, says: 'The hours equal those of `agentlog week`.', by: 'output', run: 'go run . export', after: 'date,project,hours\n2026-03-02,website,3.25\n2026-03-02,"app, iPhone",4.50\n2026-03-03,website,6.00' },
+    { says: 'A spreadsheet opens the file with its columns apart.', by: 'test', run: 'go test -run TestCSVKeepsAFormulaAsText ./internal/report', after: 'ok  \tagentlog/internal/report\t0.029s' },
   ],
 });

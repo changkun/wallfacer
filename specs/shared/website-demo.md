@@ -151,7 +151,7 @@ run at a time. A task of each account runs when the console opens (`stories/atWo
 that agents of several makers work side by side.
 
 **The recording has nothing of the computer that made it.** The workspace is **Latere** with one
-repository, `/home/mara/tally`. A test fails when a file has the name of the user or the computer, a home or
+repository, `/home/mara/agentlog`. A test fails when a file has the name of the user or the computer, a home or
 temporary folder, or a key.
 
 **No request leaves the window.** The key is empty, addresses of the API never reach the network,

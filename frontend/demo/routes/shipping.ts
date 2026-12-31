@@ -8,7 +8,7 @@ import { patchOf, pullToReview } from '../stories/changes';
 import { FOLDER, type World, now } from '../world';
 import type { Table } from './table';
 
-const HOST = 'https://github.example/mara/tally';
+const HOST = 'https://github.example/mara/agentlog';
 /** How long the tag and its push take. */
 const RELEASE_MS = 1500;
 

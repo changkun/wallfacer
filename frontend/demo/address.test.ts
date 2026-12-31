@@ -4,7 +4,7 @@ import { nameOf, partOf, pictureFile } from './address';
 const named = (address: string) => { const { pathname, searchParams } = new URL(address, 'http://console'); return nameOf(pathname, searchParams); };
 
 it('names an answer without the workspace, the key, or the order of what was asked', () => {
-  expect(named('/api/o/local/w/w1/explorer/file?workspace=%2Fhome%2Fmara%2Ftally&path=a%20b.go&token=x')).toBe('/explorer/file?path=a b.go&workspace=/home/mara/tally');
+  expect(named('/api/o/local/w/w1/explorer/file?workspace=%2Fhome%2Fmara%2Fagentlog&path=a%20b.go&token=x')).toBe('/explorer/file?path=a b.go&workspace=/home/mara/agentlog');
   expect(named('/api/o/local/w/w1')).toBe('/');
   expect(named('/api/config')).toBe('/api/config');
 });

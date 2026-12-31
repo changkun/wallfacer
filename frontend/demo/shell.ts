@@ -2,10 +2,10 @@
 // each ready. It speaks as the server does, see src/terminal/connection.ts.
 import { FOLDER, newID } from './world';
 
-const PROMPT = 'tally % ';
+const PROMPT = 'agentlog % ';
 const LINE_MS = 260;
 
-const TESTS = ['?   \ttally\t[no test files]', 'ok  \ttally/internal/api\t0.214s', 'ok  \ttally/internal/cli\t0.091s', 'ok  \ttally/internal/entries\t0.048s', 'ok  \ttally/internal/oauth\t0.127s', 'ok  \ttally/internal/report\t0.031s'];
+const TESTS = ['?   \tagentlog\t[no test files]', 'ok  \tagentlog/internal/api\t0.214s', 'ok  \tagentlog/internal/cli\t0.091s', 'ok  \tagentlog/internal/entries\t0.048s', 'ok  \tagentlog/internal/oauth\t0.127s', 'ok  \tagentlog/internal/report\t0.031s'];
 const COMMANDS: Record<string, string[]> = {
   'go test ./...': TESTS,
   'make test': ['go vet ./...', 'go test ./...', ...TESTS],

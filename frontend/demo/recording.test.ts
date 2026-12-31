@@ -13,6 +13,6 @@ describe('the recording', () => {
   });
 
   it('would be refused with a home folder, a temporary one or a key in it', () => {
-    for (const text of ['/Users/somebody/tally', '/private/var/x', '/var/folders/ab/T', 'sk-ant-0123456789', 'ghp_0123456789abcdefghijABCDEFGHIJ']) expect(leaksIn(`"${text}"`)).not.toEqual([]);
+    for (const text of ['/Users/somebody/agentlog', '/private/var/x', '/var/folders/ab/T', 'sk-ant-0123456789', 'ghp_0123456789abcdefghijABCDEFGHIJ']) expect(leaksIn(`"${text}"`)).not.toEqual([]);
   });
 });

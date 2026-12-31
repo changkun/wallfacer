@@ -11,7 +11,7 @@ const ADDRESS = { task: 'http://localhost:5173/', folder: 'http://localhost:7171
 
 const hours = (h: number) => h * 3_600_000_000_000;
 const WEEK = [
-  { Project: 'website', Total: hours(11.5) }, { Project: 'tally', Total: hours(8.25) }, { Project: 'reading', Total: hours(3) }, { Project: 'mail', Total: hours(1.75) },
+  { Project: 'website', Total: hours(11.5) }, { Project: 'agentlog', Total: hours(8.25) }, { Project: 'docs', Total: hours(3) }, { Project: 'mobile app', Total: hours(1.75) },
 ];
 /** What the change of the task adds to the page and to its style. */
 const LINE = '<p id="running">website, for 1 h 20 min</p>';

@@ -1,4 +1,4 @@
-// What is on its way to the users of tally: pull requests, what is merged and not released, and
+// What is on its way to the users of agentlog: pull requests, what is merged and not released, and
 // the releases.
 import type { ShippingChange, ShippingComing, ShippingPage, Task } from '../src/api/types.gen';
 import { PULLS } from './stories/changes';

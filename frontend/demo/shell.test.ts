@@ -18,17 +18,17 @@ afterEach(() => { vi.useRealTimers(); });
 
 it('shows what is typed, and what a command says, line after line', () => {
   type('go testt\x7f ./...\r');
-  expect(shown).toBe('tally % go testt\b \b ./...\r\n');
+  expect(shown).toBe('agentlog % go testt\b \b ./...\r\n');
   vi.advanceTimersByTime(300);
-  expect(shown).not.toContain('tally/internal/report');
+  expect(shown).not.toContain('agentlog/internal/report');
   vi.advanceTimersByTime(3000);
-  expect(shown).toContain('tally/internal/report\t0.031s\r\ntally % ');
+  expect(shown).toContain('agentlog/internal/report\t0.031s\r\nagentlog % ');
 });
 it('stops a command, and names those it knows', () => {
   type('make test\r');
   type('\x03');
   vi.advanceTimersByTime(5000);
-  expect(shown).toBe('tally % make test\r\n^C\r\ntally % ');
+  expect(shown).toBe('agentlog % make test\r\n^C\r\nagentlog % ');
   type('rm -rf /\r');
   vi.advanceTimersByTime(1000);
   expect(shown).toContain('The demo knows only these commands: go test ./..., make test, git status, ls');

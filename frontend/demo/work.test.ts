@@ -76,7 +76,7 @@ describe('an agent', () => {
     expect(world.task(IMPORT)).toMatchObject({ status: 'waiting', failure_category: 'stopped' });
     board.resume(IMPORT);
     await pass(20);
-    expect(world.task(IMPORT).result).toContain('tally import');
+    expect(world.task(IMPORT).result).toContain('agentlog import');
   });
 
   it('gets a message that waited once, with its next turn', async () => {
@@ -125,10 +125,10 @@ describe('shipping', () => {
   it('merges a pull request and releases it', async () => {
     const page = await said('GET', '/api/o/local/w/w1/shipping');
     const { pull } = page.coming.find((one: { pull: { ready: boolean } }) => one.pull.ready);
-    await ask('POST', '/api/o/local/w/w1/shipping/merge', { folder: '/home/mara/tally', number: pull.number, head: pull.head, way: 'now' });
+    await ask('POST', '/api/o/local/w/w1/shipping/merge', { folder: '/home/mara/agentlog', number: pull.number, head: pull.head, way: 'now' });
     const [repository] = world.shipping.repositories;
     expect(repository.waiting[0]).toMatchObject({ title: pull.title, commit: repository.releasable });
-    const released = ask('POST', '/api/o/local/w/w1/shipping/release', { folder: '/home/mara/tally', commit: repository.releasable, version: 'v0.5.0', notes: '' });
+    const released = ask('POST', '/api/o/local/w/w1/shipping/release', { folder: '/home/mara/agentlog', commit: repository.releasable, version: 'v0.5.0', notes: '' });
     await pass(2);
     expect((await released).status).toBe(200);
     expect([repository.releases[0].tag, repository.waiting.length, repository.next[0]]).toEqual(['v0.5.0', 0, 'v0.5.1']);

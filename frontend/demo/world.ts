@@ -10,7 +10,7 @@ import { Output } from './output';
 import { Refusal } from './refusal';
 import { onItsWay } from './shippingState';
 
-export const FOLDER = '/home/mara/tally';
+export const FOLDER = '/home/mara/agentlog';
 
 /** What a task has beside itself, each at an address of its own. */
 const DETAILS = {
@@ -41,7 +41,7 @@ export class World {
   previews: Preview[] = [previewOf(RUNNING, 'running')];
   readonly comments: CommentList = { threads: [] };
   /** The remote has two commits that are not here yet, and lacks one. */
-  branch: FolderGit = { path: FOLDER, name: 'tally', is_git_repo: true, branch: 'main', main_branch: 'main', has_remote: true, ahead_count: 1, behind_count: 2, behind_main_count: 0 };
+  branch: FolderGit = { path: FOLDER, name: 'agentlog', is_git_repo: true, branch: 'main', main_branch: 'main', has_remote: true, ahead_count: 1, behind_count: 2, behind_main_count: 0 };
   /** What the state says at an address, in place of the recording. */
   private readonly said = new Map<string, unknown>();
 
