@@ -15,7 +15,7 @@ const large = (name: string) => Object.defineProperty(aFile(name), 'size', { val
 async function open(files: AttachedFile[] = []) {
   const state = { text: ref(''), files: ref(files), of: ref('a') };
   await show(defineComponent(() => () => h(FilesField, {
-    label: 'Text', of: state.of.value,
+    kind: 'chat', label: 'Text', of: state.of.value,
     modelValue: state.text.value, 'onUpdate:modelValue': (to: string) => { state.text.value = to; },
     files: state.files.value, 'onUpdate:files': (to: AttachedFile[]) => { state.files.value = to; },
   })), { pinia });

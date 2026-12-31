@@ -52,7 +52,7 @@ async function post(verdict: ReviewVerdict) {
 <template>
   <AtFoot>
     <form class="review" aria-label="Your review" @submit.prevent>
-      <MarkdownField v-model="text" :rows="2" :sources="[fileSource]" label="Review text" placeholder="Write a review" />
+      <MarkdownField v-model="text" :rows="2" :sources="[fileSource]" kind="review" label="Review text" placeholder="Write a review" />
       <div class="review__answers">
         <button
           v-for="a in answers" :key="a.verdict" type="button" class="btn" :class="a.look" :disabled="!!a.problem || posting.busy()"

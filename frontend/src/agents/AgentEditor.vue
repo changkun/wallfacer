@@ -97,7 +97,7 @@ const menu = computed(() => [
 
     <section aria-label="Instructions">
       <h2 class="agent__told">Instructions</h2>
-      <MarkdownField v-model="form.prompt" :rows="5" label="Instructions" placeholder="You are a security reviewer. Look for unchecked input…" />
+      <MarkdownField v-model="form.prompt" :rows="5" kind="agent" label="Instructions" placeholder="You are a security reviewer. Look for unchecked input…" />
     </section>
     <div class="group agent__settings"><div class="rows">
       <div class="row">

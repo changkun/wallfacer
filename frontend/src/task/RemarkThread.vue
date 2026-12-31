@@ -81,7 +81,7 @@ const onKeydown = (e: KeyboardEvent) => prefs.onKey(e, !problem.value, sending.r
     <AtFoot v-else v-slot="{ there }" :about="readers" :leave="opener && t('Cancel')" @leave="writes = false">
       <div class="thread__field">
         <p v-if="!there" class="thread__readers">{{ readers }}</p>
-        <MarkdownField ref="field" v-model="text" :label="label" :placeholder="placeholder" @keydown="onKeydown">
+        <MarkdownField ref="field" v-model="text" kind="remark" :label="label" :placeholder="placeholder" @keydown="onKeydown">
           <SendButton label="Send" :disabled="!!problem" :busy="sending.busy()" :title="problem || t('Send ({0})', prefs.sendKey)" @click="sending.run()" />
         </MarkdownField>
         <p v-if="sending.error.value" class="thread__error" role="alert">{{ sending.error.value }}</p>

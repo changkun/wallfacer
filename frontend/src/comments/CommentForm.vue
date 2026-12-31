@@ -57,7 +57,7 @@ function onKeydown(e: KeyboardEvent) {
 <template>
   <AtFoot v-slot="{ there }" :about="label" :leave="undo" @leave="emit('undo')">
     <form class="comment-form" @submit.prevent="submit" @keydown="onKeydown">
-      <MarkdownField ref="field" v-model="text" :sources="[fileSource]" :rows="agent ? 2 : 1" :label="label" :placeholder="placeholder ?? label">
+      <MarkdownField ref="field" v-model="text" :sources="[fileSource]" :rows="agent ? 2 : 1" kind="comment" :label="label" :placeholder="placeholder ?? label">
         <label v-if="agent" class="comment-form__agent"><input v-model="atOnce" type="checkbox"> <span>Send to agent</span></label>
         <slot />
         <button v-if="undo && !there" type="button" class="btn quiet" @click="emit('undo')">{{ undo }}</button>

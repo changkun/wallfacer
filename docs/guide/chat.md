@@ -54,7 +54,7 @@ The field shows Markdown the way it will be read while you type: `**bold**` is b
 
 - **Enter** goes on with a list, and ends it on an empty item. In a chat, where Enter sends, that is **Shift+Enter**.
 - Paste an address over a selected word to make it a link.
-- **Aa**, or **+** and **Formatting**, keeps the tools above the text, and hides them again. An open note has them from the beginning, and **Aa** hides them there.
+- **Aa**, or **+** and **Formatting**, keeps the tools above the text, and hides them again. This is for the one field in which you press it, and the next field of the same kind, such as that of a chat, begins as you left it. An open note has the tools from the beginning, and **Aa** hides them there.
 
 You can also speak. The microphone in the field is there once [something is chosen that writes down what is said](configuration.md#recording). Press it, speak for up to five minutes and press it again: the text comes in where the cursor is, and you can change it before you send it. `Esc` gives up. The sound is not kept.
 

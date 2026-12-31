@@ -1,13 +1,3 @@
-<script lang="ts">
-import { ref as shared } from 'vue';
-import { getStored, setStored } from '../../lib/storage';
-
-// One choice for the texts that are a page of their own, and one for the fields, which begin without tools.
-const TOOLS = 'wallfacer-text-tools';
-const QUIET = `${TOOLS}-quiet`;
-const choices = { [TOOLS]: shared(getStored(TOOLS)), [QUIET]: shared(getStored(QUIET)) };
-</script>
-
 <script setup lang="ts">
 // A field for Markdown. It looks as it reads while it is written, and what it holds
 // is the text as typed.
@@ -17,12 +7,13 @@ const choices = { [TOOLS]: shared(getStored(TOOLS)), [QUIET]: shared(getStored(Q
 // sends. It grows with the text. In a
 // narrow place, such as the foot of a phone (AtFoot), the text takes the whole width while
 // somebody writes, and the buttons are below it. The tools for the text come when it is selected,
-// and stay once they are asked for. A text that is a page of its own has everything above it, as
-// its end can be far away.
+// and stay in the one field in which they are asked for. A text that is a page of its own has
+// everything above it, as its end can be far away.
 import { t } from '../../i18n';
 import { Transaction } from '@codemirror/state';
 import { EditorView, type ViewUpdate } from '@codemirror/view';
 import { computed, onBeforeUnmount, onMounted, ref, shallowRef, useId, watch } from 'vue';
+import { getStored, setStored } from '../../lib/storage';
 import { useMedia, useSize } from '../../lib/useSize';
 import AppIcon from '../AppIcon.vue';
 import AppMenu, { type MenuItem } from '../AppMenu.vue';
@@ -40,11 +31,14 @@ import SelectionTools from './SelectionTools.vue';
 import SpeakButton from './SpeakButton.vue';
 import SuggestionList from './SuggestionList.vue';
 import ToolsButton from './ToolsButton.vue';
+import type { TextKind } from './textKinds';
 import { useSuggestions, type Source } from './useSuggestions';
 
 const props = withDefaults(defineProps<{
   modelValue: string;
   label: string;
+  /** What is written in it. The next field of the kind begins with the tools as they were left in this one. */
+  kind?: TextKind;
   placeholder?: string;
   /** How many lines it shows at least. It grows with the text. With more than one, the buttons are below it. */
   rows?: number;
@@ -68,7 +62,7 @@ const props = withDefaults(defineProps<{
   parts?: Part[];
   /** The heading below which one stands whose entry is not in the text. */
   partsUnder?: string;
-}>(), { placeholder: undefined, rows: 1, sources: () => [], adds: () => [], parts: () => [], partsUnder: '' });
+}>(), { kind: undefined, placeholder: undefined, rows: 1, sources: () => [], adds: () => [], parts: () => [], partsUnder: '' });
 const emit = defineEmits<{
   'update:modelValue': [string];
   /** Before the field uses the key. It does not when the default is prevented. */
@@ -231,12 +225,12 @@ function add(id: string) {
 }
 
 // ---- the tools for the text ----
-const asked = ref(false);
+const keptAs = props.kind && `wallfacer-text-tools-${props.kind}`;
+/** 'on' or 'off' once somebody has chosen. */
+const chosen = ref(keptAs ? getStored(keptAs) : null);
 // On a phone the text has the room, until somebody wants the tools.
 const onPhone = useMedia('(max-width: 768px)');
-const kept = props.bare ? TOOLS : QUIET;
-const chosen = choices[kept];
-const wanted = computed(() => (chosen.value ? chosen.value !== 'off' : onTop.value && !onPhone.value));
+const wanted = computed(() => (chosen.value ? chosen.value === 'on' : onTop.value && !onPhone.value));
 const selected = shallowRef<Selected | null>(null);
 /** The pointer is still choosing what is selected. */
 const choosing = ref(false);
@@ -246,15 +240,11 @@ function onPress() {
 }
 const selecting = computed(() => !!selected.value && focused.value && !choosing.value);
 /** At the foot of a phone the field grows upwards and leaves the text where it is, and the system has its own menu over what is selected. */
-const tools = computed(() => !resting.value && !props.plain && ((isSmall.value ? asked.value : wanted.value) || (atFoot.value && selecting.value)));
+const tools = computed(() => !resting.value && !props.plain && (wanted.value || (atFoot.value && selecting.value)));
 const over = ref<InstanceType<typeof SelectionTools> | null>(null);
 function showTools() {
-  if (isSmall.value) {
-    asked.value = !asked.value;
-    return;
-  }
   chosen.value = wanted.value ? 'off' : 'on';
-  setStored(kept, chosen.value);
+  if (keptAs) setStored(keptAs, chosen.value);
   if (!onTop.value) view.focus();
 }
 

@@ -137,7 +137,8 @@ Two texts have another shape:
 - The tools come when they are of use: over a text that is selected, once the pointer has let go
   (`SelectionTools.vue`). On a phone the system has its own menu there, so they are above the
   text in the field, which grows upwards. **Formatting**, in the menu or as **Aa**, keeps the row
-  in every field, and is remembered.
+  in the field in which it is pressed. The choice is remembered for what is written there (`kind`):
+  the next field for a chat begins as the last one was left, and one for a comment does not.
 - The row is one stop for Tab; the arrow keys move in it. In a narrow field the last
   four tools are in a menu, and on a phone all of it fits into 390px.
 - **A text that is the page itself** (`bare`) has all its tools above it, dictation and **Aa** too,

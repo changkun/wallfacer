@@ -24,7 +24,7 @@ async function post() {
 <template>
   <AtFoot v-slot="{ there }" :about="label" leave="Cancel" @leave="$emit('close')">
     <div class="answer" :class="{ 'answer--there': there }">
-      <MarkdownField v-model="text" :label="label" :placeholder="there ? t('Reply') : label">
+      <MarkdownField v-model="text" kind="answer" :label="label" :placeholder="there ? t('Reply') : label">
         <button v-if="!there" type="button" class="btn quiet" @click="$emit('close')">Cancel</button>
         <SendButton label="Post" :disabled="!text.trim()" :busy="posting.busy()" @click="post" />
       </MarkdownField>

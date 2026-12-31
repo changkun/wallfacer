@@ -426,6 +426,9 @@ before you merge it.
 
 - **The field for a message stays in its place while you scroll**, in a chat and in an open task.
 
+- **Each field has its tools for itself.** **Aa** shows and hides them only in the field in which you
+  press it. In v0.8.0 it did so in every field.
+
 - **A new chat has ways to begin that fit your project.** They are also commands: `/explain`, `/find-bug`, `/next`, `/review` and `/begin`.
 
 - **A new chat on the page of a project shows what was changed last there**: chats, finished tasks,

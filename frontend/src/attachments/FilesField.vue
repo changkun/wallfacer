@@ -10,6 +10,7 @@ import { useAction } from '../ui/action';
 import type { MenuItem } from '../ui/AppMenu.vue';
 import FileList, { type ListedFile } from '../ui/FileList.vue';
 import MarkdownField from '../ui/markdown/MarkdownField.vue';
+import type { TextKind } from '../ui/markdown/textKinds';
 import type { Source } from '../ui/markdown/useSuggestions';
 import { dropped, fitting, keepFile, pasted, unsent } from './files';
 
@@ -17,6 +18,7 @@ const text = defineModel<string>({ required: true });
 const files = defineModel<AttachedFile[]>('files', { required: true });
 const props = withDefaults(defineProps<{
   label: string;
+  kind: TextKind;
   placeholder?: string;
   rows?: number;
   sources?: Source[];
@@ -134,7 +136,7 @@ defineExpose({
 
 <template>
   <div class="files-field" :class="{ 'files-field--over': over }" @dragover.capture="onDragOver" @dragleave="onDragLeave" @drop.capture="onDrop" @paste.capture="onPaste">
-    <MarkdownField ref="field" v-model="text" :label="label" :placeholder="placeholder" :rows="rows" :sources="sources" :used="used" :roomy="roomy" :crowded="crowded" :adds="kinds" @add="attach" @keydown="emit('keydown', $event)">
+    <MarkdownField ref="field" v-model="text" :kind="kind" :label="label" :placeholder="placeholder" :rows="rows" :sources="sources" :used="used" :roomy="roomy" :crowded="crowded" :adds="kinds" @add="attach" @keydown="emit('keydown', $event)">
       <template #under>
         <slot name="with" />
         <FileList class="files-field__list" label="Files to attach" removable :files="files.map(at)" :coming="coming.map((c) => c.file.name)" @remove="remove" />

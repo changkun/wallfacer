@@ -8,7 +8,7 @@ import { DOCK_LAYOUT_KEY } from './terminal/types';
 
 /** Names the form of what is kept. */
 const FORMAT_KEY = 'wallfacer-format';
-const FORMAT = '4';
+const FORMAT = '5';
 
 const CHAT = 'wallfacer-chat:';
 const PANEL_HEIGHT = 'wallfacer-panel-height';
@@ -17,6 +17,7 @@ const PLAN_FILTER = 'wallfacer-spec-filter';
 const PLAN = 'wallfacer-display:plan';
 const BOARD = 'wallfacer-display:board';
 const DRAFT = 'wallfacer-whiteboard-draft:';
+const TEXT_TOOLS = 'wallfacer-text-tools';
 
 /** Messages waited in the browser before the server had them; `at` is when one was sent. */
 type EarlierKept = Kept & { waiting?: { text: string; at: number }[] };
@@ -80,6 +81,14 @@ function arrangeBoard() {
   if (rows || shown) setStored(BOARD, JSON.stringify(chosen));
 }
 
+/** One choice for the tools of a text was for every field. Only a note has them from the beginning, so it is for notes. */
+function keepToolsOfNotes() {
+  const chosen = getStored(TEXT_TOOLS);
+  if (chosen) setStored(`${TEXT_TOOLS}-note`, chosen);
+  removeStored(TEXT_TOOLS);
+  removeStored(`${TEXT_TOOLS}-quiet`);
+}
+
 export function convertKept() {
   if (getStored(FORMAT_KEY) === FORMAT) return;
   for (const key of storedKeys(CHAT)) takeBackWaiting(key.slice(CHAT.length));
@@ -87,5 +96,6 @@ export function convertKept() {
   joinChoicesOfPlan();
   arrangeBoard();
   nameDrafts();
+  keepToolsOfNotes();
   setStored(FORMAT_KEY, FORMAT);
 }

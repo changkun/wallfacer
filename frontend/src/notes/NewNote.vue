@@ -55,7 +55,7 @@ function onKeydown(e: KeyboardEvent) {
     <section aria-label="New note">
       <p v-if="saving.error.value" class="new-note__error" role="alert">{{ saving.error.value }}</p>
       <MarkdownField
-        ref="field" v-model="text" label="New note" placeholder="Write a note…"
+        ref="field" v-model="text" kind="new-note" label="New note" placeholder="Write a note…"
         @keydown="onKeydown"
       >
         <template #rest><button type="button" class="icon-btn sm" aria-label="Transcript" title="Create a note from a transcript" @click="emit('transcript')"><AppIcon name="file" :size="18" /></button></template>

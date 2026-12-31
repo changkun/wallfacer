@@ -58,7 +58,7 @@ const onKeydown = (e: KeyboardEvent) => prefs.onKey(e, replies.isBegun(props.tas
 <template>
   <div class="reply">
     <UnreadMessages :task="task" @edit="field?.focus()" />
-    <FilesField ref="field" v-model="text" v-model:files="files" :of="task.id" :sources="[fileSource, answerTexts]" label="Message to the agent" :placeholder="placeholder" @keydown="onKeydown">
+    <FilesField ref="field" v-model="text" v-model:files="files" :of="task.id" :sources="[fileSource, answerTexts]" kind="reply" label="Message to the agent" :placeholder="placeholder" @keydown="onKeydown">
       <template #with>
         <div v-if="comments.length" class="attached-list" @mousedown.prevent>
           <span class="attached">

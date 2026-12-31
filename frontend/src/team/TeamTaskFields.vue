@@ -48,7 +48,7 @@ function onKeydown(e: KeyboardEvent) {
     <div class="sheet-write">
       <TitleField v-model="text.title" label="Title" />
       <FilesField
-        ref="field" v-model="text.text" v-model:files="text.files" used :at="(file) => fileOn(board, file)" :keep="board.keep" :rows="onPhone ? 1 : 5" label="Description" placeholder="Describe the task"
+        ref="field" v-model="text.text" v-model:files="text.files" used :at="(file) => fileOn(board, file)" :keep="board.keep" :rows="onPhone ? 1 : 5" kind="task" label="Description" placeholder="Describe the task"
         :sources="[taskTexts]" :more="options.more" @attach="add"
       >
         <slot name="send" />

@@ -132,7 +132,7 @@ function onKeydown(e: KeyboardEvent) {
     <div class="sheet-write">
       <slot name="title" />
       <FilesField
-        ref="prompt" v-model="form.prompt" v-model:files="form.files" used crowded :at="fileAt" :rows="onPhone ? 1 : 5" label="Task" placeholder="Describe the task"
+        ref="prompt" v-model="form.prompt" v-model:files="form.files" used crowded :at="fileAt" :rows="onPhone ? 1 : 5" kind="task" label="Task" placeholder="Describe the task"
         :sources="[fileSource, taskTexts]" :more="adds" @attach="add"
       >
         <template #beside>

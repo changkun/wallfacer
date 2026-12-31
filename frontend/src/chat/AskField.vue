@@ -32,7 +32,7 @@ const onKeydown = (e: KeyboardEvent) => prefs.onKey(e, !!text.value.trim(), send
 <template>
   <AtFoot v-if="phone">
     <p v-if="asking.error.value" class="ask-field__error" role="alert">{{ asking.error.value }}</p>
-    <MarkdownField v-model="text" :label="label" :placeholder="label" @keydown="onKeydown">
+    <MarkdownField v-model="text" kind="question" :label="label" :placeholder="label" @keydown="onKeydown">
       <template v-if="$slots.rest" #rest><slot name="rest" /></template>
       <SendButton label="Send" :disabled="!text.trim()" :busy="asking.busy()" @click="send" />
     </MarkdownField>

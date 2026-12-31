@@ -4,7 +4,7 @@ import { useBoardStore } from './board/board';
 import { STANDARD } from './board/view';
 import { readKept } from './chat/kept';
 import { convertKept } from './convert';
-import { getStored, setStored } from './lib/storage';
+import { getStored, setStored, storedKeys } from './lib/storage';
 import { deserialize, dockPanel, isPanelPresent } from './terminal/layout';
 import { DOCK_LAYOUT_KEY } from './terminal/types';
 import { draftsOf } from './whiteboard/drafts';
@@ -27,6 +27,13 @@ describe('what an earlier version has kept in the browser', () => {
     expect(readKept('a')).toMatchObject({ text: 'one\n\ntwo\n\nhalf', undone: [2] });
     expect([readKept('b').text, readKept('c').text]).toEqual(['three', 'mine']);
     expect(getStored('wallfacer-chat:a')).not.toContain('waiting');
+  });
+
+  it('has one choice for the tools of all texts, which is that of the notes now', () => {
+    setStored('wallfacer-text-tools', 'off');
+    setStored('wallfacer-text-tools-quiet', 'on');
+    convertKept();
+    expect([getStored('wallfacer-text-tools-note'), ...storedKeys('wallfacer-text-tools')]).toEqual(['off', 'wallfacer-text-tools-note']);
   });
 
   it('has the height of the terminal, which stays closed', () => {

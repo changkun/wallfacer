@@ -55,7 +55,7 @@ const text = computed(() => draft.value ?? props.steps.task);
     <slot />
     <template v-if="!withoutTask">
       <AppSwitch :on="text !== undefined" :busy="busy" :label="task.does" :note="task.note" @change="setTask" />
-      <MarkdownField v-if="!inForm && text !== undefined" ref="field" class="plan-steps__text" :model-value="text" :rows="3" label="Task" placeholder="Describe the task" :sources="[fileSource, taskTexts]" @update:model-value="draft = $event">
+      <MarkdownField v-if="!inForm && text !== undefined" ref="field" class="plan-steps__text" :model-value="text" :rows="3" kind="task" label="Task" placeholder="Describe the task" :sources="[fileSource, taskTexts]" @update:model-value="draft = $event">
         <button v-if="draft !== undefined && draft !== steps.task" type="button" class="btn quiet lead" :disabled="busy || !draft.trim()" @click="emit('change', { task: draft })">Save</button>
       </MarkdownField>
     </template>

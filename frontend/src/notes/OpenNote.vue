@@ -105,11 +105,11 @@ const proposal = (id: string) => props.note.proposals.find((p) => p.id === id);
   </NoteLine>
 
   <div class="note__main">
-    <MarkdownField v-if="copy" v-model="text" bare label="Text" placeholder="Write a note…" :rows="10" />
+    <MarkdownField v-if="copy" v-model="text" bare kind="note" label="Text" placeholder="Write a note…" :rows="10" />
     <PageTabs v-else v-slot="{ tab }" label="Note" :tabs="tabs">
       <template v-if="tab === 'text'">
         <LoadingLines v-if="listening || summarizing" :lines="3" />
-        <MarkdownField v-model="text" bare label="Text" placeholder="Write a note…" :rows="10" :parts="parts" parts-under="To do">
+        <MarkdownField v-model="text" bare kind="note" label="Text" placeholder="Write a note…" :rows="10" :parts="parts" parts-under="To do">
           <template #part="{ id }"><ToDoItem v-if="proposal(id)" :note="note" :proposal="proposal(id)!" @change="emit('change', $event)" /></template>
         </MarkdownField>
       </template>

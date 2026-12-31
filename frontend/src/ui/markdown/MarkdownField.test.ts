@@ -4,6 +4,7 @@ import { defineComponent, h, ref } from 'vue';
 import { aDrawing, drawWith } from '../../../tests/diagrams';
 import { control, fill, key, press, settle, show, stores, textIn, windowIs } from '../../../tests/page';
 import { useDictationStore } from '../dictation';
+import type { TextKind } from './textKinds';
 import type { Source } from './useSuggestions';
 import MarkdownField from './MarkdownField.vue';
 
@@ -35,6 +36,12 @@ function marked(): string {
 }
 /** The lines as they are seen. */
 const lines = () => [...document.querySelectorAll('.cm-line')].map((l) => (l.textContent ?? '').replaceAll('\u200b', ''));
+
+/** The same field, or another one, on the next page. */
+async function writeNext(props: Record<string, unknown> = {}) {
+  document.body.replaceChildren();
+  await write('|', props);
+}
 
 /** A text that is a page of its own has the row of tools above it. */
 const writePage = (marked: string) => write(marked, { bare: true });
@@ -161,35 +168,50 @@ describe('the row of tools', () => {
     expect(control('Formatting').getAttribute('aria-pressed')).toBe('false');
   });
 
-  it('is put away in every text that is a page, also in the next one', async () => {
+  it('is put away in a text that is a page, also in the next one', async () => {
     const below = () => [...text().closest('.md-field__text')!.parentElement!.querySelectorAll('button')]
       .filter((b) => text().compareDocumentPosition(b) & Node.DOCUMENT_POSITION_FOLLOWING);
-    await writePage('|');
+    const note = () => writeNext({ bare: true, kind: 'note' });
+    await note();
     expect(names()).toContain('Bold');
     expect(below()).toEqual([]);
     await press('Formatting');
     expect(names()).toEqual([]);
     expect(below()).toEqual([]);
-    await show(MarkdownField, { pinia: stores(), props: { label: 'Another', modelValue: '', bare: true } });
+    await note();
     expect(names()).toEqual([]);
-    expect(localStorage.getItem('wallfacer-text-tools')).toBe('off');
     await press('Formatting');
     expect(names()).toContain('Bold');
   });
 
-  it('waits in a field until somebody chooses it, there and at the next visit', async () => {
-    await write('|');
+  it('waits in a field until somebody chooses it, there and in the next field for the same', async () => {
+    const chat = () => writeNext({ kind: 'chat' });
+    await chat();
     expect(names()).toEqual([]);
     await insert('Formatting');
     expect(names()).toContain('Bold');
     expect(document.activeElement).toBe(text());
-    await write('|');
+    await writeNext({ kind: 'comment' });
+    expect(names()).toEqual([]);
+    await writeNext();
+    expect(names()).toEqual([]);
+    await chat();
     expect(names()).toContain('Bold');
     await insert('Formatting');
     expect(names()).toEqual([]);
-    // A text that is a page has a choice of its own.
-    await writePage('|');
-    expect(names()).toContain('Bold');
+  });
+
+  it.each([['of different kinds', ['chat', 'comment']], ['of one kind', ['comment', 'comment']]])('comes only to the field in which it is chosen, among fields %s', async (_, kinds) => {
+    await show(() => kinds.map((kind, i) => h('section', { 'aria-label': `${i}` }, h(MarkdownField, { label: 'Text', modelValue: '', rows: 2, kind: kind as TextKind }))), { pinia: stores() });
+    const fields = [...document.querySelectorAll('section')];
+    const shown = () => fields.map((f) => [!!f.querySelector('[role="toolbar"]'), control('Formatting', f).getAttribute('aria-pressed')]);
+    const [on, off] = [[true, 'true'], [false, 'false']];
+    await press('Formatting', fields[1]);
+    expect(shown()).toEqual([off, on]);
+    await press('Formatting', fields[0]);
+    expect(shown()).toEqual([on, on]);
+    await press('Formatting', fields[1]);
+    expect(shown()).toEqual([on, off]);
   });
 
   it('comes to the text that is selected, and goes with the selection', async () => {
