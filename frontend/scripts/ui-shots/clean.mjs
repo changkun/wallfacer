@@ -30,7 +30,7 @@ export function cleaner({ folder, workspace, kept, port }) {
   const names = [
     [new RegExp(`(?:/private)?${folder.replace(/^\/private/, '').replace(/[^\w]/g, '\\$&')}`, 'g'), FOLDER],
     [new RegExp(`(?:/private)?${root.replace(/^\/private/, '').replace(/[^\w]/g, '\\$&')}/home`, 'g'), '/home/mara'],
-    [new RegExp(`(?:/private)?${root.replace(/^\/private/, '').replace(/[^\w]/g, '\\$&')}/data`, 'g'), '/home/mara/.wallfacer'],
+    [new RegExp(`(?:/private)?${root.replace(/^\/private/, '').replace(/[^\w]/g, '\\$&')}/data`, 'g'), '/home/mara/.latere'],
     [/(?:\/[^\s/]+)+\/wallfacer (?=restore )/g, 'wallfacer '],
     [new RegExp(hostname().replace(/[^\w]/g, '\\$&'), 'gi'), 'studio.local'],
     [new RegExp(`${workspace}|${kept}`, 'g'), 'latere'],

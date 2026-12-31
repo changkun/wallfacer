@@ -18,7 +18,7 @@ async function open<Call extends string>(answers?: Answers<Call>) {
     'DELETE /api/system-prompts/title': () => { Object.assign(prompts[1], { has_override: false, content: 'The original' }); return SAVED; },
   }, answers);
   const pinia = stores();
-  useConfigStore().server = { prompts_dir: '/home/me/.wallfacer/prompts' } as ServerConfig;
+  useConfigStore().server = { prompts_dir: '/home/me/.latere/prompts' } as ServerConfig;
   const { router } = await show(SettingsPage, { pinia, at: '/settings?tab=prompts' });
   return { server, router };
 }
@@ -30,7 +30,7 @@ const isOff = (name: string) => (control(name) as HTMLButtonElement).disabled;
 it('lists each prompt by what it is for, and which are changed', async () => {
   await open();
   expect([...document.querySelectorAll('.open-row')].map((r) => textsIn(r as HTMLElement))).toEqual(['Title Changed', 'Commit']);
-  expect(document.body.textContent).toContain('/home/me/.wallfacer/prompts');
+  expect(document.body.textContent).toContain('/home/me/.latere/prompts');
   expect(document.querySelector('[role="dialog"], [role="textbox"]')).toBeNull();
   await press('Commit');
   expect(textIn(area('Commit'))).toBe('Write a message for {{.Prompt}}.');

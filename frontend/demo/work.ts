@@ -17,7 +17,7 @@ const MERGE_MS = 2600;
 const CHECKS_MS = 6000;
 
 const committed = () => Array.from(crypto.getRandomValues(new Uint8Array(20)), (n) => n.toString(16).padStart(2, '0')).join('');
-const inWorktree = (id: string) => `/home/mara/.wallfacer/worktrees/${id}/tally`;
+const inWorktree = (id: string) => `/home/mara/.latere/worktrees/${id}/tally`;
 
 function plus(a: TaskUsage, b: ReturnType<typeof usageOf>): TaskUsage {
   return {

@@ -403,7 +403,7 @@ const bringsHooks = (file) => async (page) => {
   });
   await page.route('**/hooks', (route) => route.fulfill({ json: { files: [{ folder, ...FILE, ...file }] } }));
 };
-const specsIn = (folder, more = {}) => ({ folder, dir: `/home/ada/.wallfacer/specs/tally-1a2b3c4d/${folder || 'specs'}`, kept: 0, ...more });
+const specsIn = (folder, more = {}) => ({ folder, dir: `/home/ada/.latere/specs/tally-1a2b3c4d/${folder || 'specs'}`, kept: 0, ...more });
 /** The app has specs of the only repository, which has got others. */
 const specsInApp = workspacesAre((w) => ({ ...w, specs_at: { [w.folders[0]]: specsIn('', { kept: 3, found: true }) } }));
 /** Three repositories, of which two have their specs elsewhere than the others. */
