@@ -67,6 +67,9 @@
   --dur-hover: 0.16s; /* the look of what the pointer is on, and of what was switched */
   --dur-in: 0.18s; /* something arrives */
 
+  --z-moving: 3; /* a card on its way to another list: above what is in the lists */
+  --z-panel: 4; /* what floats over a page: above all that is in it */
+
   /* Dialogs, menus and lists, over everything on the page. Among themselves the
      one opened last is on top, because each is appended to the body. Toasts
      lie above them. */

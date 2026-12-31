@@ -66,7 +66,7 @@ watch(() => !place.whole && props.of, async (of) => {
 /* It floats over the page, which goes on beside it. */
 .task-place--panel {
   inset: 8px 8px 8px auto;
-  z-index: 4;
+  z-index: var(--z-panel);
   box-sizing: border-box;
   border: 1px solid var(--rule);
   border-radius: var(--r-float);

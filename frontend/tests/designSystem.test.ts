@@ -203,6 +203,12 @@ describe('the rail, the page and a card are told apart at a glance', () => {
 const nameOf = (selector: string) => /"([a-z]+)"/.exec(selector)?.[1] ?? PALETTES[0].name;
 const hasDarkGround = (selector: string) => !!PALETTES.find((p) => p.name === nameOf(selector))?.darkGround;
 
+it('a card that goes to another list passes below the panel of the open task', () => {
+  const layer = (name: string) => Number.parseInt(defaultLight.tokens[name]!, 10);
+  expect(layer('--z-moving')).toBeLessThan(layer('--z-panel'));
+  expect(read('src/task/open/TaskPlace.vue')).toContain('z-index: var(--z-panel)');
+});
+
 it('every palette can be chosen, and the rail knows those with a dark ground', () => {
   const styled = [...new Set(paletteBlocks.map((b) => /"([a-z]+)"/.exec(b.selector)![1]))];
   expect(PALETTES.map((p) => p.name)).toEqual(['graphite', ...styled]);

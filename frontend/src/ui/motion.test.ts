@@ -97,6 +97,7 @@ describe('a list whose order changes', () => {
     expect(copy.inert).toBe(true);
     expect(copy.dataset.row).toBeUndefined();
     expect(copy.style.left).toBe('100px');
+    expect(copy.style.zIndex, 'above the lists, and below a panel over the page').toBe('var(--z-moving)');
     moves[1].onfinish!();
     expect(laid()).toEqual([]);
     expect(document.querySelectorAll('[data-row="a"]')).toHaveLength(1);

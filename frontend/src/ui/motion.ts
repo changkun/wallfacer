@@ -98,7 +98,7 @@ export function useGlide(root: Ref<HTMLElement | null>, key: string, order: () =
 
   function layAt(at: Box, el: HTMLElement, frames: Keyframe[], timing: KeyframeAnimationOptions) {
     el.removeAttribute(`data-${key}`);
-    Object.assign(el.style, { position: 'fixed', zIndex: '9', margin: '0', left: `${at.left}px`, top: `${at.top}px`, width: `${at.width}px`, height: `${at.height}px`, contentVisibility: 'visible' });
+    Object.assign(el.style, { position: 'fixed', zIndex: 'var(--z-moving)', margin: '0', left: `${at.left}px`, top: `${at.top}px`, width: `${at.width}px`, height: `${at.height}px`, contentVisibility: 'visible' });
     lay(el, root.value!, frames, timing);
   }
 
