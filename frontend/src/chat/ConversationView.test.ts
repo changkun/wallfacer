@@ -490,6 +490,24 @@ describe('an answer', () => {
     expect(server.posted()).toMatchObject([{ thread: 'a', message: 'Hello', focused_spec: 'specs/x.md' }]);
   });
 
+  it('that nobody asked for has the tasks above it that it is about, and is not asked for again', async () => {
+    const server = serveChats([aChat('a')]);
+    const failed = { events: JSON.stringify({ kind: 'error', code: 'agent_launch_failed', text: 'The agent could not start.' }) };
+    server.state.messages.a = [
+      message('user', 'Do both'), message('assistant', 'Two tasks.'),
+      message('system', 'What became of tasks', { news: [{ task: 't1', title: 'Export', state: 'waits' }, { task: 't2', title: 'Import', state: 'landed' }] }),
+      message('assistant', '', failed),
+    ];
+    await page();
+    const tasks = [...document.querySelectorAll('[aria-label="Task updates"] a')];
+    expect(tasks.map((a) => [a.textContent!.trim(), a.getAttribute('href')])).toEqual([
+      ['Waiting Export', '/board?task=t1'], ['Done Import', '/board?task=t2'],
+    ]);
+    expect(log()).not.toContain('What became of tasks');
+    expect(alerts()[0]).toContain('The agent could not start.');
+    expect(() => control('Retry')).toThrow();
+  });
+
   it('to comments names them, and asks for the same comments again', async () => {
     const server = serveChats([aChat('a')], { 'POST /comments/send': { threads: [] } });
     const asked = [{ no: 1, thread: 't1', words: '**specs/x.md, line 3**\n\nWhy?' }, { no: 2, thread: 't2', words: '**specs/x.md, line 9**\n\nWhen?' }];

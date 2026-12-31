@@ -70,10 +70,10 @@ describe('the chat window', () => {
     store.show(false);
     await settle();
     await server.finish();
-    expect(useChatStore().talk('a').unread).toBe(true);
+    expect(useChatStore().isUnread('a')).toBe(true);
     store.show();
     await settle();
-    expect(useChatStore().talk('a').unread).toBe(false);
+    expect(useChatStore().isUnread('a')).toBe(false);
   });
 
   it('goes with the finger that pulls its header, until that is lifted', async () => {

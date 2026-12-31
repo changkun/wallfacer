@@ -11,7 +11,8 @@ export const chat: Table = {
   'PATCH /agent/sessions/{id}': ({ world }, { at: { id }, body }) => {
     const chat = world.chat(id);
     if (body.name) chat.name = body.name;
-    if (body.state === 'active') for (const other of world.chats) other.active = other === chat;
+    if (body.state === 'read') chat.unread = false;
+    else if (body.state === 'active') for (const other of world.chats) other.active = other === chat;
     else if (body.state) chat.archived = body.state === 'archived';
     return copy(chat);
   },

@@ -1,5 +1,5 @@
 // The messages of a chat as the page shows them.
-import type { AttachedFile, ChatChange, ChatMessage, NewSpec } from '../api/types';
+import type { AttachedFile, ChatChange, ChatMessage, ChatNews, NewSpec } from '../api/types';
 import { fromServer } from '../i18n';
 import { withCommentNames } from '../steps/events';
 import { nothingYet, readTurn, type Turn } from './turn';
@@ -26,6 +26,8 @@ export interface Entry {
   newSpecs: NewSpec[];
   /** What the agent wants done on the board. */
   changes: ChatChange[];
+  /** The tasks that the next answer is about, for a note above one that nobody has asked for. */
+  news: ChatNews[];
 }
 
 /** What the agent did for an answer, which never changes. Some megabytes can be read for it. */
@@ -57,6 +59,7 @@ export function entriesOf(messages: ChatMessage[], undone: number[]): Entry[] {
       tasks: m.tasks ?? [],
       newSpecs: m.new_specs ?? [],
       changes: m.changes ?? [],
+      news: m.news ?? [],
     };
     spec = about;
     return entry;

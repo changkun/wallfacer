@@ -779,7 +779,7 @@ export const answers = {
   'This computer is no longer connected. Sign in again.': '这台电脑已断开连接，请重新登录。',
 
   // The chat
-  'The request contains no change. Send a name, or one of the states archived, visible and active.': '请求中没有更改，请发送名称，或 archived、visible、active 中的一种状态。',
+  'The request contains no change. Send a name, or one of the states archived, visible, active and read.': '请求中没有更改，请发送名称，或 archived、visible、active、read 中的一种状态。',
   "The agent's change to “{0}” cannot be opened. The drawing is as it was.": 'Agent 对“{0}”的更改无法打开，白板保持原样。',
   'Created {0}, but specs/README.md could not be updated. Add the spec to that file by hand.': '已新建 {0}，但未能更新 specs/README.md，请手动把设计文档加到这个文件中。',
   "Couldn't create {0}, because this file exists already.": '无法新建 {0}，因为这个文件已存在。',

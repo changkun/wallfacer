@@ -41,7 +41,7 @@ describe('the chats', () => {
     expect(chats.talk('a').answer).toBeNull();
     expect(chats.talk('a').history.data.value?.map((m) => m.content)).toEqual(['Hello', 'Hi there']);
     expect(chats.busy).toBe('');
-    expect(chats.talk('a').unread).toBe(false);
+    expect(chats.isUnread('a')).toBe(false);
   });
 
   it('mark an answer as new while nobody sees it', async () => {
@@ -53,9 +53,11 @@ describe('the chats', () => {
     await chats.send('a', text('Hello'));
     chats.shows(page, null);
     await server.finish();
-    expect(chats.talk('a').unread).toBe(true);
+    expect(chats.isUnread('a')).toBe(true);
     chats.shows(page, 'a');
-    expect(chats.talk('a').unread).toBe(false);
+    expect(chats.isUnread('a')).toBe(false);
+    await settle();
+    expect(server.sent('PATCH /agent/sessions/a')).toEqual([{ state: 'read' }]);
   });
 
   it('let a message wait, with its spec and model, and show it answered in its turn', async () => {
@@ -93,6 +95,30 @@ describe('the chats', () => {
     expect(chats.running).toBe('a');
     expect(chats.talk('a').answer?.turn.answer).toBe('');
     expect(chats.talk('a').history.data.value?.map((m) => m.content)).toEqual(['first', 'One', 'second']);
+  });
+
+  it('follow an answer that nobody asked for, and in its place the one to a message', async () => {
+    const news = message('system', 'What became of tasks', { news: [{ task: 't1', title: 'Export', state: 'waits' }] });
+    const server = serveChats([aChat('a')], { 'POST /agent/messages': () => {
+      server.state.messages.a.push(message('user', 'And now?'));
+      return { status: 'accepted' as const };
+    } });
+    const chats = open();
+    await settle();
+    chats.shows(Symbol('page'), 'a');
+    server.state.messages.a = [message('user', 'Do it'), message('assistant', 'One task.'), news];
+    server.state.busy = 'a';
+    server.touch('a');
+    await chats.list.reload();
+    await server.print(said('The export waits'));
+    await wait(150);
+    expect(chats.talk('a').answer).toMatchObject({ asked: 3, turn: { answer: 'The export waits' } });
+
+    await chats.send('a', text('And now?'));
+    await settle();
+    expect(chats.talk('a').answer?.asked).toBe(4);
+    expect(chats.talk('a').history.data.value?.map((m) => m.content)).toEqual(['Do it', 'One task.', 'What became of tasks', 'And now?']);
+    expect(server.calls.filter((c) => c.call.endsWith('/stream'))).toHaveLength(2);
   });
 
   it('keep the text over a reload, and find what waits at the server', async () => {

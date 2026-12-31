@@ -20,6 +20,7 @@ export const chat = {
   'Creates, starts and changes tasks. Cancelling still needs you.': '自主新建、开始和更改任务，取消任务仍需确认。',
   'The choice was not saved.': '未能保存选择。',
   'Board changes: {0}': '看板更改：{0}',
+  'Task updates': '任务进展',
   'What the agent may do on the board': 'Agent 如何更改看板',
   'No answer from the agent.': 'Agent 没有回答。',
   'The agent stopped with an error.': 'Agent 因出错而停止。',

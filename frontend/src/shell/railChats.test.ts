@@ -105,11 +105,10 @@ describe('the chats of no project', () => {
   });
 
   it('say that the agent answers, that an answer was not seen, and that a task waits', async () => {
-    const { state } = await openProject({ pinia, at: '/board', beside: Rail, chats: [aChat('a', 'Rail', ago(1)), aChat('b', 'Names', ago(2)), aChat('c', 'Export', ago(3)), aChat('d', 'Done', ago(4))] });
+    const { state } = await openProject({ pinia, at: '/board', beside: Rail, chats: [aChat('a', 'Rail', ago(1)), { ...aChat('b', 'Names', ago(2)), unread: true }, aChat('c', 'Export', ago(3)), aChat('d', 'Done', ago(4))] });
     useTaskStore().replace([aTask({ id: 'x', status: 'waiting', from_chat: { chat: 'c', proposal: '' } }), aTask({ id: 'y', status: 'done', from_chat: { chat: 'd', proposal: '' } })]);
     state.busy = 'a';
     await useChatStore().list.reload();
-    useChatStore().talk('b').unread = true;
     await settle();
     expect([...section()!.querySelectorAll('a')].map((a) => a.getAttribute('aria-label'))).toEqual(['Rail, Answering', 'Names, Unread', 'Export, 1 task, 1 waiting', null]);
     expect(control('Rail, Answering', section()!).querySelector('.glyph')).not.toBeNull();

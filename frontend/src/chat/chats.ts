@@ -23,6 +23,8 @@ import { isNew, NEW, taskOfNew, useTalks, type Message } from './talks';
 /** Set while the person is in a new chat, for the next visit. */
 const AT_NEW = 'wallfacer-chat-at-new';
 const POLL_MS = 3000;
+/** Every how many of these the list is asked for while no chat is on the screen. */
+const FAR_POLLS = 10;
 /** Whoever comes back later than this after the last message begins with what waits, and not where they left off. */
 const RESUMED_MS = 60 * 60_000;
 
@@ -77,9 +79,18 @@ export const useChatStore = defineStore('chats', () => {
   function shows(part: symbol, key: string | null) {
     if (key === null) { onScreen.delete(part); return; }
     onScreen.set(part, key);
-    const known = talks.known(key);
-    if (known) known.unread = false;
+    see(key);
     void sending.catchUp(key);
+  }
+
+  const isUnread = (id: string) => !!find(id)?.unread && !isShown(id);
+  /** Tells the server that somebody has the last answer before them, so that no other screen says it is new. */
+  function see(id: string) {
+    const chat = find(id);
+    if (!chat?.unread || document.hidden) return;
+    put({ ...chat, unread: false });
+    // The list says it again when this was lost.
+    call('PATCH /agent/sessions/{id}', { id, body: { state: 'read' } }).catch(() => {});
   }
 
   function choose(key: string) {
@@ -127,7 +138,7 @@ export const useChatStore = defineStore('chats', () => {
   }
 
   const sending = useSending({
-    talks, create, isShown, tick,
+    talks, create, tick,
     chats: () => chats.value,
     ask: () => list.reload(),
   });
@@ -206,7 +217,10 @@ export const useChatStore = defineStore('chats', () => {
       if (goesOn && making !== open.value && getStored(AT_NEW) !== workspace.id) open.value = before.id;
     }
     sending.learn(now.busy, now.asked);
-    for (const key of new Set(onScreen.values())) void sending.catchUp(key);
+    for (const key of new Set(onScreen.values())) {
+      see(key);
+      void sending.catchUp(key);
+    }
   }, { flush: 'sync', immediate: true });
 
   watch([() => workspace.id, () => workspace.foldersKey], () => {
@@ -218,14 +232,16 @@ export const useChatStore = defineStore('chats', () => {
     void list.reload();
   }, { flush: 'sync' });
 
-  // Another tab may begin an answer, the server names a chat after its first one, and what waits is answered in its turn.
+  // Another tab may begin an answer, the server names a chat after its first one, and what waits is
+  // answered in its turn. With no chat on the screen the list only says which one has a new answer.
   const waits = () => chats.value.some((c) => c.waiting?.some((m) => !m.refused));
-  const poll = setInterval(() => { if ((onScreen.size || waits()) && !document.hidden) void list.reload(); }, POLL_MS);
+  let polls = 0;
+  const poll = setInterval(() => { if ((onScreen.size || waits() || ++polls % FAR_POLLS === 0) && !document.hidden) void list.reload(); }, POLL_MS);
   onScopeDispose(() => clearInterval(poll));
 
   return {
     list: markRaw(list), chats, shown, archived, find, nameOf,
-    open, choose, shows,
+    open, choose, shows, isUnread,
     talk, kept, keep, known: talks.known,
     running: sending.running, busy: sending.busy, isAnswering: sending.isAnswering,
     send: sending.send, giveBack: sending.giveBack, stop: sending.stop, apply,

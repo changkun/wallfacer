@@ -43,7 +43,7 @@ export function useChatStates() {
   const outcomes = useOutcomes();
   return (id: string): ChatState | undefined => {
     if (chats.isAnswering(id)) return { text: t('Answering'), is: 'runs' };
-    if (chats.known(id)?.unread) return { text: t('Unread'), is: 'unread' };
+    if (chats.isUnread(id)) return { text: t('Unread'), is: 'unread' };
     const outcome = outcomes.value.get(id);
     return outcome && { text: outcome.text, is: outcome.waits ? 'waits' : undefined };
   };

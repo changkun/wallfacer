@@ -43,8 +43,6 @@ export interface Talk {
   /** The message that was just sent, until it is in the history. */
   sent: Message | null;
   answer: Answer | null;
-  /** An answer has come that nobody has seen. */
-  unread: boolean;
   stopping: boolean;
   /** Whether something has happened in the chat since its messages were asked for. */
   isBehind: () => boolean;
@@ -83,7 +81,7 @@ export function useTalks(workspace: () => string, project: () => string, changed
         return joined(have, messages);
       }))!;
       const isBehind = () => !!changed(key) && changed(key) !== loaded;
-      talks.set(key, reactive({ history: markRaw(history), sent: null, answer: null, unread: false, stopping: false, isBehind }) as Talk);
+      talks.set(key, reactive({ history: markRaw(history), sent: null, answer: null, stopping: false, isBehind }) as Talk);
     }
     return talks.get(key)!;
   }
@@ -117,7 +115,7 @@ export function useTalks(workspace: () => string, project: () => string, changed
     keep(id, nothingKept());
     const known = talks.get(id);
     if (!known) return;
-    Object.assign(known, { sent: null, answer: null, unread: false });
+    Object.assign(known, { sent: null, answer: null });
     known.history.data.value = [];
   }
 

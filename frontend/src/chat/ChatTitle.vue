@@ -20,7 +20,7 @@ const others = computed<MenuItem[]>(() => [
   { id: NEW, label: t('New'), icon: 'add' },
   ...newestFirst(chats.shown).map((c, i) => ({
     id: c.id, label: chats.nameOf(c.id), checked: c.id === props.chat, separated: i === 0,
-    hint: chats.isAnswering(c.id) ? t('Answering') : chats.known(c.id)?.unread ? t('Unread') : undefined,
+    hint: chats.isAnswering(c.id) ? t('Answering') : chats.isUnread(c.id) ? t('Unread') : undefined,
   })),
 ]);
 

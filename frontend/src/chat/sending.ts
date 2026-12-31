@@ -19,14 +19,13 @@ interface Around {
   ask: () => Promise<void>;
   /** Makes the chat that a first message begins, and gives its ID. */
   create: (key: string, message: Message) => Promise<string>;
-  isShown: (key: string) => boolean;
   /** The number of the next thing that happens. */
   tick: () => number;
 }
 
 const pause = (ms: number) => new Promise((r) => { setTimeout(r, ms); });
 
-export function useSending({ talks, chats, ask, create, isShown, tick }: Around) {
+export function useSending({ talks, chats, ask, create, tick }: Around) {
   const { talk, kept, keep, title } = talks;
 
   /** The chat that the agent answers in, or ''. */
@@ -51,7 +50,6 @@ export function useSending({ talks, chats, ask, create, isShown, tick }: Around)
   // --- The answer ---------------------------------------------------------------
 
   function begin(id: string) {
-    if (running.value === id) return;
     unfollow?.();
     const now = Date.now();
     running.value = id;
@@ -68,17 +66,17 @@ export function useSending({ talks, chats, ask, create, isShown, tick }: Around)
     });
   }
 
-  /** Loads the messages, of which the last one that a person sent is the one being answered. */
+  /** Loads the messages. The last one that a person sent is being answered, or the news after it. */
   async function showAsked(id: string) {
     const mine = talk(id);
     await mine.history.reload();
     const { answer } = mine;
     const { value: messages } = mine.history.data;
     if (!messages) return;
-    const at = messages.findLastIndex((m) => m.role === 'user');
+    const at = messages.findLastIndex((m) => m.role === 'user' || m.news);
     if (answer && !answer.asked) answer.asked = at + 1;
     // One that asks for a new spec is about that spec from here on.
-    keep(id, { spec: messages[at]?.focused_spec ?? '' });
+    if (!messages[at]?.news) keep(id, { spec: messages[at]?.focused_spec ?? '' });
   }
 
   /** Follows an answer that did not begin here: one that waited, or one of another tab. */
@@ -104,7 +102,6 @@ export function useSending({ talks, chats, ask, create, isShown, tick }: Around)
     // What has arrived stays on the page when the server has not stored it.
     if (there) mine.answer = null;
     mine.stopping = false;
-    if (!isShown(id)) mine.unread = true;
     if (running.value !== id) return; // another answer has begun meanwhile
     unfollow = null;
     running.value = '';
@@ -173,6 +170,8 @@ export function useSending({ talks, chats, ask, create, isShown, tick }: Around)
     if (status === 'waits') {
       await ask();
     } else {
+      // An answer to news ends for this one, and nothing of it is kept.
+      if (running.value) talk(running.value).answer = null;
       begin(id);
       await showAsked(id);
       if (mine.history.error.value) return;

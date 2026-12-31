@@ -247,6 +247,17 @@ const boardChanges = (page) => page.route('**/agent/messages?*', async (route) =
   const content = 'The export comes first, because the report of the month reads its file.\n\n```board\n…\n```\n\nThe rest can wait until it is merged.';
   await route.fulfill({ json: [question, { role: 'assistant', content, changes, timestamp: question.timestamp }] });
 });
+/** An answer that nobody asked for, below the tasks that it is about. */
+const taskNews = (page) => page.route('**/agent/messages?*', async (route) => {
+  const all = await (await route.fetch()).json();
+  const { timestamp } = all.at(-1);
+  const news = [
+    { task: TASK.csv, title: 'Export the hours as CSV', state: 'waits' }, { task: TASK.month, title: 'Report of the month', state: 'failed' },
+    { task: TASK.signIn, title: 'Refuse an entry that ends before it begins', state: 'landed' },
+  ];
+  const content = 'The export asks whether entries that are still running belong into the file. I recommend to leave them out, because their hours are not known yet.\n\nThe report failed at its tests; a retry is enough.';
+  await route.fulfill({ json: [...all, { role: 'system', content: 'news', news, timestamp }, { role: 'assistant', content, timestamp }] });
+});
 const archived = async (page) => {
   await page.route('**/agent/sessions?*', async (route) => {
     const answer = await route.fetch();
@@ -1039,6 +1050,7 @@ export const SCENES = {
   'chat-steps': { at: chat(CHAT.polling), open: (page) => page.locator('summary').first().click() },
   'chat-tasks': { at: chat(CHAT.next), open: (page) => page.getByText('Refuse an entry that ends').click() },
   'chat-changes': { at: chat(CHAT.next), before: boardChanges },
+  'chat-news': { at: chat(CHAT.next), before: taskNews },
   'chat-rights': { at: chat(CHAT.polling), open: steps((page) => page.getByRole('textbox', { name: 'Message' }).first().click(), (page) => page.getByRole('combobox', { name: /^(Board changes: |看板更改：)/ }).click()) },
   'chat-failed': { at: chat(CHAT.failed) },
   'chat-running': { at: chat(CHAT.asked), before: answering },

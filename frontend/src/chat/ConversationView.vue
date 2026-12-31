@@ -30,6 +30,7 @@ import { isNewSpec, useCommands } from './commands';
 import { entriesOf, lastChange, type Entry } from './entries';
 import { useNewSpecs } from './newSpecs';
 import NewSpecs from './NewSpecs.vue';
+import NewsLine from './NewsLine.vue';
 import { useChatPrefs } from './prefs';
 import { chatFiles } from './talks';
 import WaitingList from './WaitingList.vue';
@@ -96,7 +97,8 @@ const contexts = computed(() => {
   return named.length === 1 && named[0].spec === about.spec.value ? [] : named;
 });
 const last = computed(() => entries.value.at(-1));
-const lastSaid = computed(() => entries.value.findLast((e) => e.who === 'person'));
+/** What the last answer is to: a message, or news that nobody can send again. */
+const lastAsked = computed(() => entries.value.findLast((e) => e.who === 'person' || e.news.length > 0));
 const lastSpec = computed(() => (talk.value.history.data.value ?? []).findLast((m) => m.role === 'user')?.focused_spec ?? '');
 const threads = useThreadStore();
 const retrying = useAction(async (id: string, { text, files, comments }: Entry) => {
@@ -117,7 +119,8 @@ defineExpose({ focus: () => composer.value?.focus() });
         <div ref="content" class="talk__line talk__content">
           <LoadState :of="talk.history" failed="The messages could not be loaded.">
             <template v-for="(entry, i) in entries" :key="entry.key">
-              <p v-if="entry.who === 'note'" class="talk__note">
+              <NewsLine v-if="entry.news.length" :news="entry.news" />
+              <p v-else-if="entry.who === 'note'" class="talk__note">
                 {{ entry.text }} <RouterLink v-if="entry.tasks.length" class="link" :to="newTasks(entry.tasks).to">{{ newTasks(entry.tasks).label }}</RouterLink>
               </p>
               <div v-else-if="entry.who === 'person'" class="talk__said">
@@ -126,10 +129,10 @@ defineExpose({ focus: () => composer.value?.focus() });
                 <FileList class="talk__files" label="Attachments" :files="filesOf(chatFiles(chat), entry.files)" />
               </div>
               <AnswerView
-                v-else :turn="entry.turn!" :chat="chat" :content="entry.text" :changes="entry.changes" :made="made" :model="model" :cut="entries[i + 1]?.who === 'note'" :undone="entry.round > 0 && entry.undone"
+                v-else :turn="entry.turn!" :chat="chat" :content="entry.text" :changes="entry.changes" :made="made" :model="model" :cut="entries[i + 1]?.who === 'note' && !entries[i + 1].news.length" :undone="entry.round > 0 && entry.undone"
                 :can-undo="entry.round > 0 && entry.round === change" :busy="undoing.busy() || chats.isAnswering(chat)"
-                :can-retry="entry === last && !!lastSaid && !chats.busy"
-                @undo="undoing.run(chat)" @retry="retrying.run(chat, lastSaid!)"
+                :can-retry="entry === last && lastAsked?.who === 'person' && !chats.busy"
+                @undo="undoing.run(chat)" @retry="retrying.run(chat, lastAsked!)"
               />
               <NewSpecs v-if="entry.newSpecs.length" :specs="entry.newSpecs" />
             </template>

@@ -128,7 +128,7 @@ export function serveChats<Call extends string>(chats: ChatSession[], answers?: 
     'PATCH /agent/sessions/{id}': (body: { name?: string; state?: string }, url: URL) => {
       const id = url.pathname.split('/').at(-1);
       state.chats = state.chats.map((c) => (c.id !== id ? c : {
-        ...c, ...(body.name && { name: body.name }), ...(body.state && body.state !== 'active' && { archived: body.state === 'archived' }),
+        ...c, ...(body.name && { name: body.name }), ...(body.state === 'read' ? { unread: false } : body.state && body.state !== 'active' && { archived: body.state === 'archived' }),
       }));
       return state.chats.find((c) => c.id === id)!;
     },
@@ -163,6 +163,7 @@ export function serveChats<Call extends string>(chats: ChatSession[], answers?: 
       if (text) {
         state.messages[chat].push(message('assistant', text, over));
         touch(chat);
+        state.chats = state.chats.map((c) => (c.id === chat ? { ...c, unread: true } : c));
       }
       state.busy = '';
       next();
