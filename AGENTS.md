@@ -32,6 +32,10 @@ commit what was left as it was.
 
 - **One implementation of each thing.** Search before writing a helper. Two
   functions that answer the same question will come to disagree; keep one.
+- **What works without a request belongs in `internal/core`.** A method of
+  `internal/handler` reads the request, calls the core once and answers. The
+  automation, the agent of a chat and every client need the same function
+  ([The layers](specs/shared/core-api-and-clients.md#the-layers)).
 - **A function has one job.** A function that needs section comments is several
   functions. Give the sections names.
 - **Every error is handled once.** Return it with what was being attempted, or
