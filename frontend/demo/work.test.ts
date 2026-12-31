@@ -114,6 +114,7 @@ describe('an agent', () => {
     expect((await world.outputOf(IMPORT)).read()).toHaveLength(length);
     expect(world.task(IMPORT)).toMatchObject({ status: 'waiting', failure_category: 'stopped' });
     board.resume(IMPORT);
+    expect(world.agents().find((a) => a.id === IMPORT), 'what it did before is over').toMatchObject({ action: undefined });
     await pass(20);
     expect(world.task(IMPORT).result).toContain('agentlog import');
   });
