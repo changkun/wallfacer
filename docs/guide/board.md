@@ -33,7 +33,7 @@ A press on the name of a column folds it into a narrow strip, and another opens 
 
 Point at the number in the header of a column to see what its tasks have cost.
 
-On a phone the board is one page. It begins with **Waiting**, then come **In progress**, **Backlog** and **Done**. A part without tasks is not there. The backlog has one line for each task, in the order in which they start. **Done** is closed; press it to open it.
+On a phone the board is one page. It begins with **Waiting**, then come **In progress**, **Done** and **Backlog**. A part without tasks is not there. A task that waits is a card with its next step, and every other task is a line that opens it. **Done** is closed; press it to open it. The backlog is in the order in which its tasks start. To start one, open it and press **Start**.
 
 ## What a card shows
 
