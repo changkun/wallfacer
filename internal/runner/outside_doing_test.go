@@ -6,6 +6,7 @@ package runner_test
 import (
 	"encoding/json/v2"
 	"fmt"
+	"path/filepath"
 	"strings"
 	"testing"
 
@@ -58,6 +59,7 @@ func TestEdge_WhatAnAgentDoes(t *testing.T) {
 	}{
 		"a file":                   {uses("t1", "Read", input{"file_path": "DIR/internal/week.go"}, ""), "Read internal/week.go"},
 		"a file by a short path":   {uses("t1", "Edit", input{"file_path": "./web/app.js", "old_string": "a", "new_string": "b"}, ""), "Edit web/app.js"},
+		"a file beside the copy":   {uses("t1", "Read", input{"file_path": "../../somebody/notes.txt"}, ""), "Read notes.txt"},
 		"a file elsewhere":         {uses("t1", "Read", input{"file_path": "/home/somebody/.config/notes.txt"}, ""), "Read notes.txt"},
 		"a file far down":          {uses("t1", "Read", input{"file_path": "DIR/" + strings.Repeat("folder/", 60) + "week.go"}, ""), "Read …" + strings.Repeat("folder/", 60)[7*60-193:] + "week.go"},
 		"a folder":                 {uses("t1", "LS", input{"path": "DIR"}, ""), "LS COPY"},
@@ -81,8 +83,9 @@ func TestEdge_WhatAnAgentDoes(t *testing.T) {
 			t.Parallel()
 			b := newBench(t, []string{runner.NewRepo(t)}, nil)
 			task, copied := b.addWorktreeTask(store.TaskStatusInProgress)
-			b.follow(taskRules(reply{Hold: true, Stdout: started + strings.ReplaceAll(tc.prints, "DIR", copied)}))
-			want := strings.NewReplacer("DIR", copied, "COPY", copied[strings.LastIndex(copied, "/")+1:]).Replace(tc.want)
+			inJSON := strings.ReplaceAll(copied, `\`, `\\`)
+			b.follow(taskRules(reply{Hold: true, Stdout: started + strings.ReplaceAll(tc.prints, "DIR", inJSON)}))
+			want := strings.NewReplacer("DIR", copied, "COPY", filepath.Base(copied)).Replace(tc.want)
 			b.RunBackground(task.ID)
 			runner.WaitUntil(t, "the agent does "+want, func() bool { return b.doingNow() == want })
 		})

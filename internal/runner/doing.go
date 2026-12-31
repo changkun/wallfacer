@@ -123,11 +123,13 @@ type workingCopy struct {
 }
 
 // copiesIn returns the working copies at these paths. A program may name one by the path that a link
-// on the way to it leads to.
+// on the way to it leads to, and on Windows with either slash.
 func copiesIn(paths []string) []workingCopy {
 	var copies []workingCopy
 	add := func(path, name string) {
-		copies = append(copies, workingCopy{path, name, regexp.MustCompile(regexp.QuoteMeta(path) + `([\s"';&|)]|$)`)})
+		for _, spelled := range slices.Compact([]string{path, filepath.ToSlash(path)}) {
+			copies = append(copies, workingCopy{spelled, name, regexp.MustCompile(regexp.QuoteMeta(spelled) + `([\s"';&|)]|$)`)})
+		}
 	}
 	for _, path := range paths {
 		if path == "" {
@@ -149,7 +151,7 @@ func copiesIn(paths []string) []workingCopy {
 
 // placeIn returns a path from the working copy on. Of a file elsewhere it is only the name.
 func placeIn(path string, copies []workingCopy) string {
-	if !filepath.IsAbs(path) {
+	if filepath.IsLocal(path) {
 		return filepath.ToSlash(filepath.Clean(path))
 	}
 	for _, c := range copies {
@@ -179,7 +181,9 @@ func commandIn(command string, copies []workingCopy) string {
 		if c.name != "" {
 			inside, itself = c.name+"/", c.name
 		}
-		command = strings.ReplaceAll(command, c.path+string(filepath.Separator), inside)
+		for _, slash := range slices.Compact([]string{"/", string(filepath.Separator)}) {
+			command = strings.ReplaceAll(command, c.path+slash, inside)
+		}
 		command = c.itself.ReplaceAllString(command, strings.ReplaceAll(itself, "$", "$$")+"${1}")
 	}
 	command = keyHeader.ReplaceAllString(command, "${1}***")
