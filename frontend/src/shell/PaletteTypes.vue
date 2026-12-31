@@ -58,5 +58,6 @@ async function onKey(e: KeyboardEvent) {
 }
 .palette-type {
   flex: none;
+  padding: 0 9px; /* all of them fit in a wide window */
 }
 </style>

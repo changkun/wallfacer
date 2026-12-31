@@ -2,14 +2,13 @@
 // The one story of the task, with what its agents did step by step; or the same as a timeline, or
 // as they have printed it.
 import { computed, nextTick, onMounted, ref, watch } from 'vue';
-import { useRouter } from 'vue-router';
 import { aloneIn } from '../../agents/definitions';
 import { withAuthToken } from '../../api/client';
 import type { SpanResult, TaskEvent, TaskRecord, TurnUsageRecord } from '../../api/types';
+import { useOpenNamed } from '../../files/openNamed';
 import { t } from '../../i18n';
 import { download } from '../../lib/download';
 import { count, instant } from '../../lib/format';
-import { fileLink } from '../../lib/links';
 import { inWorkspace } from '../../stores/openWorkspace';
 import type { Now } from '../../steps/events';
 import { linesOf } from '../../steps/lines';
@@ -37,7 +36,7 @@ import TaskWorkflow from './TaskWorkflow.vue';
 import { useTranscript, type View } from './transcript';
 
 const props = defineProps<{ task: TaskRecord; events: Resource<TaskEvent[]>; usage: TurnUsageRecord[]; spans: Resource<SpanResult[]>; timeline: Timeline }>();
-const router = useRouter();
+const openNamed = useOpenNamed();
 
 const VIEWS: { value: View; label: string }[] = [{ value: 'steps', label: t('Steps') }, { value: 'timeline', label: t('Timeline') }];
 const view = ref<View>('steps');
@@ -161,7 +160,7 @@ async function above(more: () => void) {
 
     <template v-else-if="asked">
       <p class="activity__quiet" role="status">{{ found.length ? tn(found.length, '{0} step of {1}', '{0} steps of {1}', count(steps.length)) : t('No matching steps.') }}</p>
-      <StepList v-if="found.length" :lines="found" :folders="folders" @open="router.push(fileLink($event.path))" />
+      <StepList v-if="found.length" :lines="found" :folders="folders" @open="openNamed" />
     </template>
 
     <div v-else>

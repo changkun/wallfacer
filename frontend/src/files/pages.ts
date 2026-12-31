@@ -1,5 +1,5 @@
-// The pages that the server keeps for the open workspace: slides, reports, charts and pictures
-// that agents made for a person to look at. Each has an address, at which it runs without any
+// The pages that the server keeps for the open workspace, which a person knows as artifacts: slides,
+// reports, charts and pictures that agents made to be looked at. Each has an address, at which it runs without any
 // rights of the console.
 import { defineStore } from 'pinia';
 import { computed, markRaw, watch } from 'vue';

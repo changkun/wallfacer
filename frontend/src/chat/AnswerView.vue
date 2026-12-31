@@ -2,8 +2,8 @@
 // An answer of the agent: what it did, what it says, what it cost, and what
 // went wrong. While it is being written, the last line says what the agent does now.
 import { computed, ref } from 'vue';
-import { useRouter } from 'vue-router';
 import AgentText from '../files/AgentText.vue';
+import { useOpenNamed } from '../files/openNamed';
 import { fromServer, t } from '../i18n';
 import { shortModelName } from '../models/models';
 import { linesOf } from '../steps/lines';
@@ -11,8 +11,7 @@ import StepList from '../steps/StepList.vue';
 import { stepsInShort } from '../steps/words';
 import WorkLine from '../steps/WorkLine.vue';
 import { cost, count } from '../lib/format';
-import { fileLink, SETTINGS_MODELS } from '../lib/links';
-import type { Inside } from '../lib/paths';
+import { SETTINGS_MODELS } from '../lib/links';
 import AppIcon from '../ui/AppIcon.vue';
 import ProposedTask from './ProposedTask.vue';
 import { partsOf, type Proposed } from './proposals';
@@ -40,7 +39,6 @@ const props = defineProps<{
 const emit = defineEmits<{ undo: []; retry: [] }>();
 
 const workspace = useOpenWorkspaceStore();
-const router = useRouter();
 
 const now = computed(() => (props.stopping ? { what: t('Stopping') } : { since: props.live?.since, ...props.turn.now }));
 
@@ -69,7 +67,7 @@ const used = computed(() => {
     u.thought ? t('{0} output tokens, {1} of them for thinking', count(u.output), count(u.thought)) : t('{0} output tokens, thinking included', count(u.output)), cost(u.cost)].join('\n') : undefined;
 });
 
-const openFile = (file: Inside) => router.push(fileLink(file.path));
+const openFile = useOpenNamed();
 </script>
 
 <template>

@@ -1,8 +1,8 @@
 <script setup lang="ts">
 // One open file: whether it is saved and its tools, which are in the bar while it is on top,
 // and its text, or what a browser makes of it. When the file was changed by someone else meanwhile, it says
-// so and waits for the person to choose. Alone on a narrow page it has its name in the bar as
-// well, with what else a list has for it, and nothing beside its lines.
+// so and waits for the person to choose. Alone it has its name in the bar as well, with what
+// else a list or a tab has for it. A narrow page has nothing beside its lines.
 import { computed, nextTick, ref, watch } from 'vue';
 import AskField from '../chat/AskField.vue';
 import CommentCard from '../comments/CommentCard.vue';
@@ -24,6 +24,7 @@ import LoadingLines from '../ui/LoadingLines.vue';
 import LoadState from '../ui/LoadState.vue';
 import { hint } from '../ui/shortcuts';
 import DiffFileView from '../task/open/DiffFileView.vue';
+import { useOpenWorkspaceStore } from '../stores/openWorkspace';
 import CodeEditor from './CodeEditor.vue';
 import { compare } from './compare';
 import { useEditorTabsStore } from './editorTabs';
@@ -41,9 +42,10 @@ import PageView from './PageView.vue';
 import PictureView from './PictureView.vue';
 import { useTouchedStore } from './touched';
 
-const props = defineProps<{ path: string; /** It is the one that is seen. */ onTop: boolean; /** No list and no tabs are beside it. */ alone: boolean }>();
+const props = defineProps<{ path: string; /** It is the one that is seen. */ onTop: boolean; /** No list and no tabs are beside it. */ alone: boolean; /** Nothing has room beside its lines. */ narrow: boolean }>();
 const tabs = useEditorTabsStore();
 const tree = useFileTreeStore();
+const workspace = useOpenWorkspaceStore();
 
 const tab = computed(() => tabs.find(props.path));
 const edited = computed(() => tabs.isDirty(props.path));
@@ -59,12 +61,12 @@ const said = computed(() => {
 
 const pages = usePagesStore();
 const { page, coming } = usePageOf(() => tab.value);
-const isKept = computed(() => !!page.value && pages.isKept(page.value));
+const isKept = computed(() => !!tab.value && tab.value.workspace === workspace.pagesFolder);
 /** A picture that is text, with the changes that are not saved yet. */
 const drawn = computed(() => (!page.value && tab.value?.state === 'text' && /\.svg$/i.test(props.path) ? new Blob([tab.value.text], { type: 'image/svg+xml' }) : null));
 /** What is not saved yet was written in the source. */
 const look = ref<'page' | 'source'>(edited.value ? 'source' : 'page');
-const LOOKS = computed(() => [{ value: 'page', label: isMarkdown(props.path) ? t('Preview') : isWebPage(props.path) ? t('Page') : t('Picture') }, { value: 'source', label: t('Source') }] as const);
+const LOOKS = computed(() => [{ value: 'page', label: isMarkdown(props.path) || (isKept.value && isWebPage(props.path)) ? t('Preview') : isWebPage(props.path) ? t('Page') : t('Picture') }, { value: 'source', label: t('Source') }] as const);
 const hasLooks = computed(() => tab.value?.state === 'text' && (!!page.value || !!coming.value || !!drawn.value || isMarkdown(props.path)));
 // A page can be too long for the editor, and a picture has no text.
 const asPage = computed(() => page.value && (look.value === 'page' || ['failed', 'binary'].includes(tab.value?.state ?? '')));
@@ -84,7 +86,7 @@ const changes = computed(() => (comparing.value && tab.value?.disk ? compare(tre
 watch(() => tab.value?.disk, (disk) => { if (!disk) comparing.value = false; });
 
 // The server takes comments on the files of repositories.
-const comments = useCommentsHere(tab, () => !edited.value && !tab.value?.disk && !isKept.value, () => props.alone);
+const comments = useCommentsHere(tab, () => !edited.value && !tab.value?.disk && !isKept.value, () => props.narrow);
 
 const editor = ref<InstanceType<typeof CodeEditor> | null>(null);
 const writing = ref(false);
@@ -104,17 +106,22 @@ const title = ref<InstanceType<typeof EntryName> | null>(null);
 /** Where the bar has no room for the choice beside the menu, it is in it. */
 const looks = computed<MenuItem[]>(() => (barIsTight.value && hasLooks.value ? LOOKS.value.map(({ value, label }) => ({ id: value, label, checked: look.value === value })) : []));
 const inSource = computed(() => tab.value?.state === 'text' && !asPage.value && !asRead.value);
-const history = useHistoryHere(tab, () => props.onTop && inSource.value && !props.alone);
-const onLines = computed<MenuItem[]>(() => (props.alone && inSource.value && comments.signs.value ? [
+const history = useHistoryHere(tab, () => props.onTop && inSource.value && !props.narrow && !isKept.value);
+const onLines = computed<MenuItem[]>(() => (props.narrow && inSource.value && comments.signs.value ? [
   { id: 'comment', label: t('Comment'), icon: 'chat', separated: true },
   ...(comments.hasDone.value ? [{ id: 'done', label: t('Resolved comments'), checked: comments.showDone.value }] : []),
 ] : []));
 const first = computed(() => [...looks.value, ...onLines.value]);
-const last = computed<readonly MenuItem[]>(() => (props.alone && !isKept.value ? CHANGE : []));
+/** What a list or a tab has for a file. An artifact has neither, and deletes itself from its own menu. */
+const last = computed<readonly MenuItem[]>(() => {
+  if (isKept.value) return edited.value ? [{ id: 'revert', label: t('Discard changes'), icon: 'restore', separated: true }] : [];
+  return props.alone ? CHANGE : [];
+});
 function pick(id: string) {
   if (id === 'page' || id === 'source') look.value = id;
   else if (id === 'comment') comments.begin(editor.value!.linesHere());
   else if (id === 'done') comments.showDone.value = !comments.showDone.value;
+  else if (id === 'revert') void tabs.revert(props.path);
   else if (id === 'rename') title.value?.rename();
   else if (id === 'delete') void entries.remove(entry.value);
 }
@@ -157,7 +164,7 @@ function pick(id: string) {
     <PictureView v-else-if="asRead && drawn" :of="drawn" :name="name" />
     <MarkdownFile v-else-if="asRead" :text="tab.text" :folder="tab.workspace" :path="path" @open="tabs.openFile(tab.workspace, $event)" />
     <CodeEditor
-      v-else-if="tab.state === 'text'" ref="editor" class="file-editor__text" :text="tab.text" :name="name" :signs="comments.signs.value" :below="comments.below.value" :history="history" :plain="alone"
+      v-else-if="tab.state === 'text'" ref="editor" class="file-editor__text" :text="tab.text" :name="name" :signs="comments.signs.value" :below="comments.below.value" :history="history" :plain="narrow"
       @change="tabs.setText(path, $event)" @comment="comments.press" @focusin="writing = true" @focusout="writing = false"
     >
       <template #below="{ line }">
@@ -181,8 +188,8 @@ function pick(id: string) {
     <LoadingLines v-else class="file-editor__loading" :lines="8" />
 
     <!-- The keyboard leaves no room for a second field. -->
-    <AskField v-if="alone && onTop && !writing" :label="page ? t('Ask about this page') : t('Ask about this file')" />
-    <AtFoot v-if="onTop && comments.toSend.value.length" v-slot="{ there }" as="step"><SendComments :class="{ 'file-editor__send': !there }" :of="comments.toSend.value" /></AtFoot>
+    <AskField v-if="narrow && onTop && !writing" :label="isKept ? t('Ask about this artifact') : page ? t('Ask about this page') : t('Ask about this file')" />
+    <AtFoot v-if="onTop && !isKept && comments.toSend.value.length" v-slot="{ there }" as="step"><SendComments :class="{ 'file-editor__send': !there }" :of="comments.toSend.value" /></AtFoot>
 
     <AppDialog :open="comparing" size="wide" :title="name" description="Green: on disk. Red: your version." @close="comparing = false">
       <DiffFileView v-if="changes" :file="changes" />

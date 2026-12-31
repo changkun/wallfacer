@@ -69,10 +69,11 @@ describe('the top bar', () => {
 
   it.each([
     ['/notes', 'Ideas', 'Notes', 'Whiteboard'], ['/whiteboard', 'Ideas', 'Whiteboard', 'Notes'],
+    ['/files?file=a.go', 'Library', 'Files', 'Artifacts'], ['/artifacts', 'Library', 'Artifacts', 'Files'],
   ])('has at %s the pages of %s as tabs, and %s, which is open, is the name', async (at, group, name, other) => {
     const { host, router } = await show(Topbar, { pinia, at });
     const tabs = () => [...host.querySelectorAll(`nav[aria-label="${group}"] a`)];
-    expect(tabs().map((a) => a.textContent)).toEqual(group === 'Ideas' ? ['Notes', 'Whiteboard'] : ['Files']);
+    expect(tabs().map((a) => a.textContent)).toEqual(group === 'Ideas' ? ['Notes', 'Whiteboard'] : ['Files', 'Artifacts']);
     expect(tabs().filter((a) => a.getAttribute('aria-current') === 'page').map((a) => a.textContent)).toEqual([name]);
     expect([...host.querySelectorAll('h1')].map((h) => h.textContent)).toEqual([name]);
     await press(other, host);

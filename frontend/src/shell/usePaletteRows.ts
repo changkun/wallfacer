@@ -23,7 +23,7 @@ import { PAGES } from './nav';
 import { useNewChat } from './newChat';
 import { useNewTask } from './newTask';
 import { find, type PaletteRow, type PaletteSource } from './palette';
-import { useAgentSource, useChatSource, useDocSource, useEventSource, useFileSource, useNoteSource, useProjectSource, useSpecSource } from './paletteSources';
+import { useAgentSource, useArtifactSource, useChatSource, useDocSource, useEventSource, useFileSource, useNoteSource, useProjectSource, useSpecSource } from './paletteSources';
 import { usePaletteTasks } from './paletteTasks';
 import { useServerSearch } from './useServerSearch';
 import { t } from '../i18n';
@@ -37,7 +37,7 @@ export interface PaletteGroup {
 
 export const PALETTE_TYPES = [
   { id: 'all', label: t('All') }, { id: 'tasks', label: t('Tasks') }, { id: 'projects', label: t('Projects') }, { id: 'chats', label: t('Chats') }, { id: 'specs', label: t('Specs') },
-  { id: 'files', label: t('Files') }, { id: 'routines', label: t('Routines') }, { id: 'agents', label: t('Agents') },
+  { id: 'files', label: t('Files') }, { id: 'artifacts', label: t('Artifacts') }, { id: 'routines', label: t('Routines') }, { id: 'agents', label: t('Agents') },
   { id: 'notes', label: t('Notes') }, { id: 'events', label: t('Events') }, { id: 'docs', label: t('Docs') },
 ] as const;
 export type PaletteType = typeof PALETTE_TYPES[number]['id'];
@@ -73,7 +73,7 @@ export function usePaletteRows(text: Ref<string>, type: Ref<PaletteType>) {
   const eventSource = useEventSource(server.events, () => query.value, now);
   const docSource = useDocSource(server.docs.found);
   const sources: PaletteSource[] = workspaces.activeId
-    ? [taskSource, useProjectSource(), chats.source, useSpecSource(), useFileSource(), routineSource, useAgentSource(), noteSource, eventSource, docSource]
+    ? [taskSource, useProjectSource(), chats.source, useSpecSource(), useFileSource(), useArtifactSource(now), routineSource, useAgentSource(), noteSource, eventSource, docSource]
     : [docSource];
 
   // --- Commands, pages and workspaces ---------------------------------------------

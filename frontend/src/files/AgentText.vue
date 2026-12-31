@@ -1,10 +1,9 @@
 <script setup lang="ts">
-// What an agent has written. A page that it made, and a place in a file, open in Files.
-import { useRouter } from 'vue-router';
-import { fileLink } from '../lib/links';
-import { placeIn, type Place } from '../lib/paths';
+// What an agent has written. An artifact and a place in a file that it names open with a press.
+import { placeIn } from '../lib/paths';
 import MarkdownText from '../ui/MarkdownText.vue';
 import { useOpenWorkspaceStore } from '../stores/openWorkspace';
+import { useOpenNamed } from './openNamed';
 import { usePagesIn } from './pages';
 
 const props = defineProps<{
@@ -12,12 +11,11 @@ const props = defineProps<{
   /** The folders whose files can be opened. */
   folders?: string[];
 }>();
-const router = useRouter();
 const workspace = useOpenWorkspaceStore();
 
 const page = usePagesIn(() => props.text);
 const find = (named: string) => page(named) ?? placeIn(named, props.folders ? [...props.folders, ...workspace.specFolders] : []);
-const open = ({ path, line }: Place) => router.push(fileLink(path, line));
+const open = useOpenNamed();
 </script>
 
 <template>

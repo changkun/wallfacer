@@ -77,7 +77,7 @@ describe('the rail', () => {
     expect(gear.getAttribute('aria-current')).toBeNull();
   });
 
-  it.each([['Ideas', '/whiteboard', '/notes/n1']])('leads to the page of %s that was used last, also on the next visit, and marks it on all of them', async (name, last, other) => {
+  it.each([['Library', '/artifacts', '/files?file=/srv/app/main.go'], ['Ideas', '/whiteboard', '/notes/n1']])('leads to the page of %s that was used last, also on the next visit, and marks it on all of them', async (name, last, other) => {
     await rail({ at: last });
     expect(current()).toEqual([name]);
     document.body.replaceChildren();

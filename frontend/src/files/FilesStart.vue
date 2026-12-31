@@ -1,9 +1,8 @@
 <script setup lang="ts">
-// The page before a file is open: the pages that agents have made, what tasks changed last,
-// and, where the files are in no list beside it, the folders.
+// The page before a file is open: what tasks changed last, and, where the files are in no list
+// beside it, the folders.
 import { computed } from 'vue';
 import { folderLink } from '../lib/links';
-import LoadingLines from '../ui/LoadingLines.vue';
 import LoadState from '../ui/LoadState.vue';
 import { useWhileSeen } from '../ui/whileSeen';
 import CodeComments from './CodeComments.vue';
@@ -11,13 +10,10 @@ import { useEditorTabsStore } from './editorTabs';
 import EntryRow from './EntryRow.vue';
 import { useFileTreeStore } from './fileTree';
 import FolderContent from './FolderContent.vue';
-import PageCards from './PageCards.vue';
-import { usePagesStore } from './pages';
 import { useTouchedStore } from './touched';
 import TouchedFiles from './TouchedFiles.vue';
 
 const props = defineProps<{ /** The folders are in no list beside it. */ folders: boolean }>();
-const pages = usePagesStore();
 const touched = useTouchedStore();
 const tree = useFileTreeStore();
 const tabs = useEditorTabsStore();
@@ -25,9 +21,8 @@ const tabs = useEditorTabsStore();
 const TOUCHED_EVERY_MS = 15_000;
 useWhileSeen(touched.list.reload, TOUCHED_EVERY_MS);
 
-/** Both are shown at once, so that the second does not move when the first is here. */
-const ready = computed(() => [pages.list, touched.list].every((of) => of.data.value !== undefined || of.error.value));
-const nothing = computed(() => !!pages.list.data.value && !!touched.list.data.value && !pages.pages.length && !touched.works.length);
+/** What is below the changes comes with them, so that it does not move. */
+const ready = computed(() => touched.list.data.value !== undefined || !!touched.list.error.value);
 /** Where no tab shows it. */
 const unsaved = computed(() => (props.folders ? tabs.tabs.filter((tab) => tabs.isDirty(tab.path)) : []));
 </script>
@@ -38,11 +33,11 @@ const unsaved = computed(() => (props.folders ? tabs.tabs.filter((tab) => tabs.i
       <h2 id="files-unsaved">Not saved</h2>
       <EntryRow v-for="tab in unsaved" :key="tab.path" :name="tabs.labelFor(tab)" @click="tabs.activeId = tab.path" />
     </section>
-    <LoadingLines v-if="!ready" :lines="8" />
-    <template v-else>
-      <LoadState :of="pages.list" failed="The pages could not be loaded." :is-empty="() => !pages.pages.length"><PageCards /></LoadState>
-      <LoadState :of="touched.list" failed="The changes of tasks could not be loaded." :is-empty="() => !touched.works.length"><TouchedFiles /></LoadState>
-      <p v-if="nothing && !folders" class="files-start__none">What agents make and change appears here.</p>
+    <LoadState :of="touched.list" failed="The changes of tasks could not be loaded." :lines="8" :is-empty="() => !touched.works.length">
+      <template #empty><p v-if="!folders" class="files-start__none">What tasks change appears here.</p></template>
+      <TouchedFiles />
+    </LoadState>
+    <template v-if="ready">
       <section v-if="folders && tree.roots.length" aria-labelledby="files-folders">
         <h2 id="files-folders">{{ tree.roots.length > 1 ? t('Folders') : t('All files') }}</h2>
         <FolderContent v-if="tree.roots.length === 1" :of="tree.roots[0]" />

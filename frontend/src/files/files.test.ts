@@ -352,7 +352,7 @@ describe('the tabs', () => {
     await press('Close z.txt');
     await press('Close a.txt');
     expect(tabNames()).toEqual([]);
-    expect(document.body.textContent).toContain('What agents make and change appears here.');
+    expect(document.body.textContent).toContain('What tasks change appears here.');
   });
 
   it('puts the folder before the name of two files that have the same', async () => {

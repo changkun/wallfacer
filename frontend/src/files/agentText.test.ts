@@ -21,11 +21,11 @@ async function write(...texts: string[]) {
   return { router, asked: () => server.calls.length, goOn: async (text: string) => { first.value += text; await settle(); } };
 }
 
-it('leads to the page that the agent made, by its name', async () => {
+it('leads to the artifact that the agent made, by its name', async () => {
   const { router } = await write('The slides are in `Release plan.html`, the talk in [the talk](talk/index.html), and `style.html` is yours.');
   expect(links()).toEqual(['Release plan.html', 'the talk']);
   await press('Release plan.html');
-  expect(router.currentRoute.value.fullPath).toBe('/files?file=/kept/one/pages/Release+plan.html');
+  expect(router.currentRoute.value.fullPath).toBe('/artifacts?file=/kept/one/pages/Release+plan.html');
 });
 
 it('leads there as well when the agent gives the whole path', async () => {
@@ -40,6 +40,7 @@ it('leads to a line of a spec that is in the app', async () => {
   useOpenWorkspaceStore().state!.workspace.specs_at['/work/app'] = { folder: '', dir: '/kept/specs/app-1/specs', kept: 1 };
   const { router } = await show(AgentText, { pinia, props: { text: 'See `/kept/specs/app-1/specs/local/a.md:12`.', folders: ['/work/app'] } });
   await press('/kept/specs/app-1/specs/local/a.md:12');
+  expect(router.currentRoute.value.path).toBe('/files');
   expect(router.currentRoute.value.query).toEqual({ file: '/kept/specs/app-1/specs/local/a.md', line: '12' });
 });
 

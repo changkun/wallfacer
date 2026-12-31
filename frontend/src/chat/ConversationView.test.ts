@@ -193,13 +193,13 @@ describe('writing a message', () => {
     expect(textIn(box())).toBe('see @app/token.go ');
   });
 
-  it('names a page that Wallfacer keeps, so that every agent finds it', async () => {
+  it('names an artifact, so that every agent finds it', async () => {
     serveChats([aChat('a')], { 'GET /pages': { pages: [
       { folder: '/kept/one/pages', path: 'Release plan.html', part: false, url: '', size: 1, modified: '' },
     ] } });
     await page();
     await write('make @pla');
-    expect([...document.querySelectorAll('[role="option"]')].map(wordsOf)).toEqual(['Release plan pages/Release plan.html']);
+    expect([...document.querySelectorAll('[role="option"]')].map(wordsOf)).toEqual(['Release plan Artifacts/Release plan.html']);
     await key(box(), 'Tab');
     expect(textIn(box())).toBe('make `Release plan.html` ');
   });

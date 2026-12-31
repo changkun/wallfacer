@@ -2,9 +2,8 @@
 // A phase of the work, or a turn: a heading with how long it took, and below it what the agent did.
 // When it was and what it has cost is its tooltip.
 import { computed, ref } from 'vue';
-import { useRouter } from 'vue-router';
+import { useOpenNamed } from '../../files/openNamed';
 import { cost, duration } from '../../lib/format';
-import { fileLink } from '../../lib/links';
 import type { Now } from '../../steps/events';
 import { linesOf, type Line } from '../../steps/lines';
 import StepList from '../../steps/StepList.vue';
@@ -26,7 +25,7 @@ const props = defineProps<{
   above: (more: () => void) => void;
 }>();
 const emit = defineEmits<{ toggle: [] }>();
-const router = useRouter();
+const openNamed = useOpenNamed();
 
 const took = computed(() => (props.section.ms && props.section.ms >= 1000 ? duration(props.section.ms) : ''));
 const aside = computed(() => [props.time, props.section.cost ? cost(props.section.cost) : ''].filter(Boolean).join(' · '));
@@ -72,7 +71,7 @@ const shown = computed(() => {
       <MarkdownText v-if="section.text" class="part__text" :text="section.text" />
       <button v-if="earlier" type="button" class="btn quiet part__earlier" @click="above(() => { portions++; })">{{ Math.min(earlier, PORTION) }} earlier</button>
       <template v-for="d in shown" :key="d.key">
-        <StepList v-if="'lines' in d" :lines="d.lines" :folders="folders" @open="router.push(fileLink($event.path))" />
+        <StepList v-if="'lines' in d" :lines="d.lines" :folders="folders" @open="openNamed" />
         <StoryLine v-else :of="of" :entry="d.entry" time="" />
       </template>
     </div>

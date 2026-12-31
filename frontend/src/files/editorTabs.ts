@@ -17,7 +17,7 @@ const STORAGE_KEY = 'wallfacer-editor-tabs';
 export interface FileTab {
   /** The whole path, which also tells the tab from the others. */
   path: string;
-  /** The folder of the workspace that the file is in, or that of its pages. */
+  /** The folder of the workspace that the file is in, or that of its artifacts. */
   workspace: string;
   /** Opened with one click: the next file opened so takes its place. */
   preview: boolean;
@@ -55,9 +55,13 @@ export const useEditorTabsStore = defineStore('editorTabs', () => {
   // A file of another workspace stays open, with its text, until that
   // workspace is opened again: the server gives and takes files of the open one.
   const all = ref<FileTab[]>([]);
-  const tabs = computed(() => all.value.filter((t) => workspace.openable.includes(t.workspace)));
+  const here = computed(() => all.value.filter((t) => workspace.openable.includes(t.workspace)));
+  const isArtifact = (tab: Pick<FileTab, 'workspace'>) => tab.workspace === workspace.pagesFolder;
+  const tabs = computed(() => here.value.filter((t) => !isArtifact(t)));
+  /** The open ones have no tabs, but what was written in the source of one stays as well. */
+  const artifacts = computed(() => here.value.filter(isArtifact));
   const chosen = ref('');
-  const find = (path: string) => tabs.value.find((t) => t.path === path);
+  const find = (path: string) => here.value.find((t) => t.path === path);
   /** The path of the file on top, or '' while the page shows none. */
   const activeId = computed<string>({
     get: () => find(chosen.value)?.path ?? '',
@@ -78,9 +82,9 @@ export const useEditorTabsStore = defineStore('editorTabs', () => {
 
   const isDirty = (path: string) => { const t = find(path); return !!t && edited(t); };
 
-  /** The name of the page, or of the file, after its folder when another open one has the same. */
+  /** The name of the artifact, or of the file, after its folder when another open one has the same. */
   function labelFor(tab: FileTab): string {
-    if (tab.workspace === workspace.pagesFolder) return pageName(tab.path.slice(tab.workspace.length + 1));
+    if (isArtifact(tab)) return pageName(tab.path.slice(tab.workspace.length + 1));
     const name = basename(tab.path);
     const alone = tabs.value.every((t) => t === tab || basename(t.path) !== name);
     return alone ? name : `${basename(parentOf(tab.path))}/${name}`;
@@ -92,8 +96,8 @@ export const useEditorTabsStore = defineStore('editorTabs', () => {
     if (there) {
       if (options.keep) there.preview = false;
     } else {
-      const slot = all.value.findIndex((t) => t.preview && tabs.value.includes(t));
       const tab = newTab(path, workspace, !options.keep);
+      const slot = all.value.findIndex((t) => t.preview && here.value.includes(t) && isArtifact(t) === isArtifact(tab));
       if (slot >= 0 && !options.keep) all.value.splice(slot, 1, tab);
       else all.value.push(tab);
     }
@@ -133,7 +137,7 @@ export const useEditorTabsStore = defineStore('editorTabs', () => {
 
   /** Reads the open files again that are in one of these folders. */
   function lookAgain(folders: string[] | null) {
-    for (const tab of tabs.value) {
+    for (const tab of here.value) {
       if (tab.state === 'waiting' || tab.state === 'loading' || tab.saving) continue;
       if (!folders || folders.includes(parentOf(tab.path))) void look(tab);
     }
@@ -189,6 +193,12 @@ export const useEditorTabsStore = defineStore('editorTabs', () => {
     Object.assign(tab, { text: tab.disk.text, saved: tab.disk.text, version: tab.disk.version, disk: null, failure: '' });
   }
 
+  /** Takes back what was written, once the person knows that it is lost. */
+  async function revert(path: string) {
+    const tab = find(path);
+    if (tab && edited(tab) && await discard(tab)) Object.assign(tab, { text: tab.saved, failure: '' });
+  }
+
   async function retry(path: string) {
     const tab = find(path);
     if (tab?.state === 'failed') await look(tab);
@@ -199,17 +209,17 @@ export const useEditorTabsStore = defineStore('editorTabs', () => {
     if (tab && (!edited(tab) || await discard(tab))) drop(path);
   }
 
-  /** Closes a file, with what was written in it, and shows its neighbor. */
+  /** Closes a file, with what was written in it, and shows its neighbor. An artifact has none. */
   function drop(path: string) {
     const tab = find(path);
     if (!tab) return;
     const at = tabs.value.indexOf(tab);
-    const next = tabs.value[at + 1] ?? tabs.value[at - 1];
+    const next = at < 0 ? undefined : tabs.value[at + 1] ?? tabs.value[at - 1];
     if (activeId.value === path) chosen.value = next?.path ?? '';
     all.value.splice(all.value.indexOf(tab), 1);
   }
 
-  const filesIn = (path: string) => tabs.value.filter((t) => movedTo(t.path, path, '') !== null);
+  const filesIn = (path: string) => here.value.filter((t) => movedTo(t.path, path, '') !== null);
   /** Whether something that is not saved was written in a file, or in one of a folder. */
   const isEditedIn = (path: string) => filesIn(path).some(edited);
   /** Closes a file that was deleted, or those of a folder. */
@@ -251,7 +261,7 @@ export const useEditorTabsStore = defineStore('editorTabs', () => {
   }
 
   return {
-    tabs, activeId, wanted, repositories, find, isDirty, labelFor,
-    openFile, lookAgain, setText, save, overwrite, reload, retry, close, drop, isEditedIn, forget, move, restore,
+    tabs, artifacts, activeId, wanted, repositories, find, isDirty, labelFor,
+    openFile, lookAgain, setText, save, overwrite, reload, revert, retry, close, drop, isEditedIn, forget, move, restore,
   };
 });

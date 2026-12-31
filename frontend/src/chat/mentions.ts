@@ -1,4 +1,4 @@
-// The files of the workspace and its pages, offered while a word with "@" in front is typed.
+// The files of the workspace and its artifacts, offered while a word with "@" in front is typed.
 import { bestOf, loadFileNames } from '../files/fileNames';
 import { pageName, usePagesStore } from '../files/pages';
 import { t } from '../i18n';
@@ -23,17 +23,17 @@ export function mentionQueryAt(text: string, caretPos: number): MentionQuery | n
 
 const fileOf = (file: string): Suggestion => ({ insert: `@${file} `, label: basename(file), hint: file });
 
-/** Every agent knows the folder of the pages, and is given the name in it. That can have spaces, so it stands between marks. */
-function pageOf(name: string): Suggestion {
+/** Every agent knows the folder of the artifacts, and is given the name in it. That can have spaces, so it stands between marks. */
+function artifactOf(name: string): Suggestion {
   const place = name.slice(name.indexOf('/') + 1);
-  return { insert: `\`${place}\` `, label: pageName(place), hint: name };
+  return { insert: `\`${place}\` `, label: pageName(place), hint: `${t('Artifacts')}/${place}` };
 }
 
 /** Without them there are still the files. */
-async function pages(): Promise<Suggestion[]> {
+async function artifacts(): Promise<Suggestion[]> {
   const kept = usePagesStore();
   await kept.list.reload();
-  return kept.names.map(pageOf);
+  return kept.names.map(artifactOf);
 }
 
 export const fileSource: Source = {
@@ -44,7 +44,7 @@ export const fileSource: Source = {
     const word = mentionQueryAt(text, caret);
     return word && { query: word.query, from: word.atIdx };
   },
-  load: async () => (await Promise.all([pages(), loadFileNames().then((files) => files.map(fileOf))])).flat(),
+  load: async () => (await Promise.all([artifacts(), loadFileNames().then((files) => files.map(fileOf))])).flat(),
   match: (all, query) => bestOf(all, (s) => s.hint, query),
   failed: t('The files could not be loaded.'),
 };

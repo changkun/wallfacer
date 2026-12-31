@@ -75,13 +75,13 @@ describe('a type without a text', () => {
       chats: [chat('one', 'Older', 3), chat('two', 'Newer', 4)],
     });
     const shown: Record<string, string[]> = {};
-    for (const name of ['Tasks', 'Chats', 'Specs', 'Files', 'Routines', 'Agents']) {
+    for (const name of ['Tasks', 'Chats', 'Specs', 'Files', 'Artifacts', 'Routines', 'Agents']) {
       await choose(name);
       expect(Object.keys(groups())).toEqual([name]);
       Object.assign(shown, groups());
     }
     expect(shown).toEqual({
-      Tasks: ['Fix the rail', 'Ship the sheet'], Chats: ['Newer', 'Older'], Specs: ['Alpha'], Files: ['style.css', 'week.html', 'Release plan.html'], Routines: ['Nightly audit'],
+      Tasks: ['Fix the rail', 'Ship the sheet'], Chats: ['Newer', 'Older'], Specs: ['Alpha'], Files: ['style.css', 'week.html'], Artifacts: ['Release plan'], Routines: ['Nightly audit'],
       Agents: ['Implement', 'Careful change', 'Planner'],
     });
     await choose('Docs');
@@ -105,9 +105,9 @@ describe('a type without a text', () => {
   it('says in one sentence that there are none', async () => {
     await openSearch({ tasks: [], chats: [], answers: { 'GET /files': { files: [] }, 'GET /pages': { pages: [] }, 'GET /specs/tree': { groups: [] }, 'GET /api/flows': [], 'GET /api/agents': [] } });
     const said: unknown[] = [];
-    for (const name of ['Tasks', 'Chats', 'Specs', 'Files', 'Routines', 'Agents', 'Notes', 'Events']) { await choose(name); await later(); said.push(nothing()); }
+    for (const name of ['Tasks', 'Chats', 'Specs', 'Files', 'Artifacts', 'Routines', 'Agents', 'Notes', 'Events']) { await choose(name); await later(); said.push(nothing()); }
     expect(said).toEqual([
-      'No tasks yet.', 'No chats yet.', 'No specs yet.', 'No files yet.', 'No routines yet.', 'No agents yet.', 'No notes yet.', 'No events.',
+      'No tasks yet.', 'No chats yet.', 'No specs yet.', 'No files yet.', 'No artifacts yet.', 'No routines yet.', 'No agents yet.', 'No notes yet.', 'No events.',
     ]);
   });
 

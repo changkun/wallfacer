@@ -1,15 +1,13 @@
 import { EditorView } from '@codemirror/view';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { h } from 'vue';
-import { createMemoryHistory, createRouter, type Router } from 'vue-router';
+import { createMemoryHistory, createRouter, RouterView, type RouteRecordRaw } from 'vue-router';
 import type { PageFile } from '../api/types';
 import { fileLink } from '../lib/links';
 import { routes } from '../router';
 import Topbar from '../shell/Topbar.vue';
 import { notText } from '../../tests/files';
-import { alerts, control, FakeStream, field, fill, key, openWorkspace, press, Refusal, serve, settle, show, stores, windowIs, WithHeaders, wordsOf, type Answers } from '../../tests/page';
-import ConfirmDialog from '../ui/ConfirmDialog.vue';
-import { useToastStore } from '../ui/toast';
+import { alerts, control, FakeStream, field, fill, key, openWorkspace, press, Refusal, serve, settle, show, stores, textsIn, windowIs, wordsOf, type Answers } from '../../tests/page';
 import FilesPage from './FilesPage.vue';
 import { useFileTreeStore } from './fileTree';
 
@@ -17,7 +15,7 @@ import { useFileTreeStore } from './fileTree';
 Object.assign((window as unknown as { happyDOM: { settings: object } }).happyDOM.settings, { disableIframePageLoading: true });
 
 let pinia: ReturnType<typeof stores>;
-let pages: PageFile[] | Refusal;
+let pages: PageFile[];
 /** What the server answers for the page that a file of a repository is, after its address. */
 let ofFile: Partial<PageFile> | Refusal;
 const NAMES = ['app/src/cart.ts', 'app/src/cart.test.ts', 'app/README.md', 'lib/cart/index.ts', 'app/docs/deck.html'];
@@ -37,9 +35,9 @@ beforeEach(() => {
 });
 afterEach(() => { vi.useRealTimers(); vi.restoreAllMocks(); });
 
-function open<Call extends string>(address = '/files', more?: Answers<Call>) {
-  const server = serve({
-    'GET /pages': () => (pages instanceof Refusal ? pages : { pages }),
+function answer<Call extends string>(more?: Answers<Call>) {
+  return serve({
+    'GET /pages': () => ({ pages }),
     'GET /files': { files: NAMES },
     'GET /files/touched': [],
     'GET /comments': { threads: [] },
@@ -57,24 +55,21 @@ function open<Call extends string>(address = '/files', more?: Answers<Call>) {
       return new Response(`one\ntwo\n${path}\n`, { headers: { 'Content-Type': 'text/plain; charset=utf-8', ETag: '"1"' } });
     },
   }, more);
+}
+function open<Call extends string>(address = '/files', more?: Answers<Call>) {
+  const server = answer(more);
   return show({ render: () => [h(Topbar), h(FilesPage)] }, { pinia, at: address }).then((shown) => ({ ...shown, server }));
 }
-const later = async () => { vi.advanceTimersByTime(5000); await settle(); };
 const frame = () => document.querySelector('iframe');
 const editor = () => EditorView.findFromDOM(document.querySelector('.code-editor .cm-editor')!)!;
 /** Of the text of the file, and not of a field to write in. */
 const editorThere = () => !!document.querySelector('.code-editor');
 const line = () => editor().state.doc.lineAt(editor().state.selection.main.head).number;
-const question = () => document.querySelector('[role="alertdialog"], [role="dialog"]');
 const says = () => wordsOf(document.body);
 const tab = () => document.querySelector('[role="tab"][aria-selected="true"]')?.getAttribute('title');
 const current = () => document.querySelector('[role="treeitem"][aria-selected="true"]')?.getAttribute('title');
 const changedOnDisk = async (folder: string) => { FakeStream.of('/explorer/stream').send('refresh', { paths: [folder] }); await settle(); };
 const found = () => [...document.querySelectorAll('[aria-label="Search results"] .entry-row__name')].map((name) => name.textContent);
-const cards = () => document.querySelector<HTMLElement>('section[aria-labelledby="files-pages"]');
-const listed = () => [...cards()?.querySelectorAll('button[title]') ?? []].map((card) => card.getAttribute('title'));
-/** Goes to where the page begins, by the name of the page in the bar or in the rail. */
-const toStart = async (router: Router) => { await router.push('/files'); await settle(); };
 
 describe('a file in Markdown', () => {
   const read = () => document.querySelector<HTMLElement>('.markdown-file__text')!;
@@ -188,7 +183,7 @@ describe('the address of a file', () => {
     expect(alerts()).toEqual([]);
   });
 
-  it('is found from that of an artifact', async () => {
+  it('is found from that of an artifact in the folder of a repository, where artifacts were before', async () => {
     const router = createRouter({ history: createMemoryHistory(), routes });
     await router.push('/artifacts?file=report/index.html&ws=one');
     expect(router.currentRoute.value.path).toBe('/files');
@@ -228,50 +223,31 @@ async function inMenu(what: string) {
   await press(what, menu()!);
 }
 
-describe('the pages of the workspace', () => {
-  it('are listed by what people call them, and open as pages', async () => {
-    await open();
-    expect(listed()).toEqual(['Release plan', 'report', 'map.svg', 'photo.png']);
-    await press(/^Release plan/);
-    expect(tab()).toBe('/kept/one/pages/Release plan.html');
-    expect(frame()!.getAttribute('src')).toBe('/page/TICKET/Release plan.html');
-    const followed: (string | null)[][] = [];
-    vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(function (this: HTMLAnchorElement) { followed.push([this.getAttribute('href'), this.target, this.download]); });
-    await inMenu('Open');
-    await inMenu('Download');
-    expect(followed).toEqual([['/page/TICKET/Release plan.html', '_blank', ''], ['/page/TICKET/Release plan.html', '', 'Release plan.html']]);
-    expect(alerts()).toEqual([]);
-  });
-
-  it('are found by their name beside the files', async () => {
-    await open();
-    await fill(field('Find a file'), 'plan');
-    expect(found()).toEqual(['Release plan.html']);
-    await key(field('Find a file'), 'Enter');
-    expect(frame()!.getAttribute('src')).toBe('/page/TICKET/Release plan.html');
-  });
-
-  it('are opened by their address, also after the page was left', async () => {
-    await open('/files?file=/kept/one/pages/Release plan.html');
-    expect(tab()).toBe('/kept/one/pages/Release plan.html');
-    expect(frame()).not.toBeNull();
-    expect(says()).toContain('Release plan');
-    expect(says()).not.toContain('Release plan.html');
-    openWorkspace('two', ['/w/other']);
+describe('an artifact', () => {
+  it('is opened on its own page by an address that names it among the files', async () => {
+    const { router } = await show({ render: () => [h(Topbar), h(RouterView)] }, { pinia, at: '/board', routes: [...routes.filter((r) => ['/files', '/artifacts'].includes(r.path)).map(({ beforeEnter: _, ...r }) => r as RouteRecordRaw), { path: '/board', component: { template: '<p />' } }] });
+    answer();
+    await router.push('/files?file=/kept/one/pages/Release plan.html&line=2&ws=one');
+    await vi.waitFor(() => { expect(document.querySelector('.code-editor')).not.toBeNull(); });
+    expect(router.currentRoute.value.path).toBe('/artifacts');
+    expect(router.currentRoute.value.query).toEqual({ file: '/kept/one/pages/Release plan.html', line: '2', ws: 'one' });
+    expect(line()).toBe(2);
+    await router.push('/files');
     await settle();
-    expect(tab()).toBeUndefined();
+    expect(document.querySelectorAll('[role="tab"]')).toHaveLength(0);
   });
 
-  it('are a few at first', async () => {
-    pages = Array.from({ length: 7 }, (_, i) => page(`${i}.html`));
-    await open();
-    expect(listed()).toHaveLength(4);
-    await press('More');
-    expect(listed()).toHaveLength(7);
-    await press('Less');
-    expect(listed()).toHaveLength(4);
+  it('is found by its name beside the files, and opens on its own page', async () => {
+    const { router } = await open();
+    await fill(field('Find a file'), 'plan');
+    expect(textsIn(document.querySelector('[aria-label="Search results"]')!)).toBe('Release plan.html Artifacts');
+    await key(field('Find a file'), 'Enter');
+    expect(router.currentRoute.value.path).toBe('/artifacts');
+    expect(router.currentRoute.value.query.file).toBe('/kept/one/pages/Release plan.html');
   });
+});
 
+describe('web pages and pictures', () => {
   it('run without the key of the server and without the rights of the console', async () => {
     window.__WALLFACER__ = { serverApiKey: 'k3', version: '' };
     try {
@@ -284,95 +260,15 @@ describe('the pages of the workspace', () => {
     }
   });
 
-  it('show their source', async () => {
-    const { server } = await open('/files?file=/kept/one/pages/Release plan.html', { 'PUT /explorer/file': new WithHeaders({ status: 'ok', size: 1 }, { ETag: '"2"' }) });
-    expect(document.querySelector('.cm-editor')).toBeNull();
-    expect(says()).not.toContain('Save');
-    await press('Source');
-    expect(frame()).toBeNull();
-    expect(editor().state.sliceDoc()).toContain('/kept/one/pages/Release plan.html');
-    editor().dispatch({ changes: { from: 0, insert: 'mine ' } });
-    await press('Page');
-    // The control that was pressed is still under the pointer.
-    expect(control('Save').compareDocumentPosition(control('Source'))).toBe(Node.DOCUMENT_POSITION_FOLLOWING);
-    const asked = () => server.calls.filter((c) => c.call === 'GET /pages').length;
-    const before = asked();
-    await press('Save');
-    expect(asked()).toBe(before + 1);
-  });
-
-  it('are deleted when they are kept, which is asked first, and close', async () => {
-    const { server } = await open('/files?file=/kept/one/pages/Release plan.html', { 'DELETE /pages': () => { pages = [page('map.svg')]; return null; } });
-    await show(ConfirmDialog, { pinia });
-    const deleted = () => server.calls.filter((c) => c.call === 'DELETE /pages').map((c) => c.query);
-    await press('Source');
-    editor().dispatch({ changes: { from: 0, insert: 'mine ' } });
-    await inMenu('Delete');
-    expect(wordsOf(question()!)).toContain('“Release plan” will be permanently deleted.');
-    await press('Cancel', question()!);
-    expect(deleted()).toEqual([]);
-    await inMenu('Delete');
-    await press('Delete', question()!);
-    expect(deleted()).toEqual([{ path: 'Release plan.html' }]);
-    expect([question(), tab(), listed()]).toEqual([null, undefined, ['map.svg']]);
-  });
-
-  it('take no comments at their source', async () => {
-    await open('/files?file=/kept/one/pages/Release plan.html');
-    await press('Source');
-    expect(editor().state.sliceDoc()).toContain('Release plan.html');
-    expect(document.querySelectorAll('.cm-comments button')).toHaveLength(0);
-  });
-
-  it('stay when they could not be deleted', async () => {
-    const { router } = await open('/files?file=/kept/one/pages/Release plan.html', { 'DELETE /pages': new Refusal(500, 'The disk is full.', 'page_not_deleted') });
-    await show(ConfirmDialog, { pinia });
-    await inMenu('Delete');
-    await press('Delete', question()!);
-    expect(useToastStore().toasts.map((t) => t.message)).toEqual(['The page was not deleted. The disk is full.']);
-    expect(tab()).toBe('/kept/one/pages/Release plan.html');
-    await toStart(router);
-    expect(listed()[0]).toBe('Release plan');
-  });
-
-  it('are shown also when they are too long for the editor', async () => {
-    const tooLong = new Refusal(413, 'This file is larger than 2 MB.', 'file_too_large');
-    const { router } = await open('/files?file=/kept/one/pages/Release plan.html&line=2', { 'GET /explorer/file': tooLong });
-    expect(frame()!.title).toBe('Release plan');
-    expect(says()).not.toMatch(/could not be opened|Source/);
-    await router.push('/files?file=docs/deck.html&line=2');
-    await settle();
-    expect(frame()!.title).toBe('docs/deck');
-  });
-
   it('are not the files that they are made of', async () => {
     await open('/files?file=docs/style.css');
     expect(frame()).toBeNull();
     expect(editor().state.sliceDoc()).toContain('style.css');
   });
 
-  it('are asked for again when the person comes back', async () => {
-    await open();
-    document.body.replaceChildren();
-    pages = [page('later.html')];
-    await open();
-    expect(listed()).toEqual(['later']);
-  });
-
   it('are at their source for a line of it', async () => {
     await open('/files?file=docs/deck.html&line=2');
     expect([frame(), line()]).toEqual([null, 2]);
-  });
-
-  it('can be pictures, which have a source only when they are text', async () => {
-    const { router } = await open('/files?file=/kept/one/pages/photo.png');
-    expect(frame()!.title).toBe('photo.png');
-    expect(says()).not.toMatch(/binary file|Source/);
-    await router.push('/files?file=/kept/one/pages/map.svg');
-    await settle();
-    expect(control('Picture').getAttribute('aria-pressed')).toBe('true');
-    await press('Source');
-    expect(frame()).toBeNull();
   });
 
   it('can be anywhere in the workspace, and say when they cannot be shown', async () => {
@@ -392,40 +288,16 @@ describe('the pages of the workspace', () => {
     expect(drop).toHaveBeenCalledWith('blob:logo');
   });
 
-  it('stay as they are when their file changes, and offer the new version', async () => {
-    await open('/files?file=/kept/one/pages/Release plan.html');
-    const before = frame();
-    pages = [page('new.html'), page('Release plan.html', { modified: '2026-01-02T11:00:00Z' })];
-    await later();
-    expect(frame()).toBe(before);
-    await press('Reload');
-    expect(frame()).not.toBe(before);
-    expect(says()).not.toContain('This file has changed');
-  });
-
-  it('stay when the list cannot be loaded again', async () => {
-    const { router } = await open('/files?file=/kept/one/pages/Release plan.html');
-    const before = frame();
-    pages = new Refusal(500, 'The disk is gone.');
-    await later();
-    expect(frame()).toBe(before);
-    await toStart(router);
-    expect(alerts()[0]).toContain('The pages could not be loaded. The disk is gone.');
-  });
-
-  it('come to the page while it is open', async () => {
-    pages = [];
-    await open();
-    expect(cards()).toBeNull();
-    pages = [page('first.html')];
-    await later();
-    expect(listed()).toEqual(['first']);
-  });
-
   it('say that the file of a link is not there', async () => {
     await open('/files?file=docs/gone.html');
     expect(frame()).toBeNull();
     expect(alerts()[0]).toContain('The file could not be opened.');
+  });
+
+  it('are shown also when they are too long for the editor', async () => {
+    await open('/files?file=docs/deck.html&line=2', { 'GET /explorer/file': new Refusal(413, 'This file is larger than 2 MB.', 'file_too_large') });
+    expect(frame()!.title).toBe('docs/deck');
+    expect(says()).not.toMatch(/could not be opened|Source/);
   });
 });
 
@@ -435,7 +307,6 @@ describe('a web page of a repository', () => {
   it('is seen as a page wherever it is, and is a file like any other', async () => {
     await open('/files?file=docs/deck.html');
     expect(frame()!.getAttribute('src')).toBe('/page/OTHER/deck.html');
-    expect(listed()).not.toContain('docs/deck');
     await press(/^More for/);
     expect(menu()!.textContent).toContain('Download');
     expect(menu()!.textContent).not.toContain('Delete');

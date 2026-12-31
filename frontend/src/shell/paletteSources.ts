@@ -1,5 +1,5 @@
-// The projects, chats, specs, files, agents, notes, events and docs in the search. The chats, the agents and
-// the names of the files are loaded when it opens, the specs when they are not there yet, and notes
+// The projects, chats, specs, files, artifacts, agents, notes, events and docs in the search. The chats, the agents, the
+// artifacts and the names of the files are loaded when it opens, the specs when they are not there yet, and notes
 // and events are what the server finds.
 import { computed, type Ref } from 'vue';
 import { useRouter } from 'vue-router';
@@ -13,7 +13,7 @@ import { fileIcon } from '../files/fileIcon';
 import { bestNames, loadFileNames, placesOf } from '../files/fileNames';
 import { usePagesStore } from '../files/pages';
 import { ago, date, instant } from '../lib/format';
-import { agentLink, chatLink, eventLink, fileLink, noteLink, projectLink, workflowLink } from '../lib/links';
+import { agentLink, artifactLink, chatLink, eventLink, fileLink, noteLink, projectLink, workflowLink } from '../lib/links';
 import { basename, parentOf } from '../lib/paths';
 import { plainText } from '../lib/plainText';
 import { placeOf } from '../lib/wordPlace';
@@ -95,10 +95,8 @@ export function useFileSource(): PaletteSource {
   const router = useRouter();
   const workspace = useOpenWorkspaceStore();
   const list = useResource(loadFileNames);
-  const pages = usePagesStore();
-  if (!pages.list.loading.value) void pages.list.reload();
-  const names = computed(() => (list.data.value ? [...new Set([...list.data.value, ...pages.names])] : []));
-  const rowsOf = (name: string): PaletteRow[] => placesOf(name, workspace.openable).map(({ path }) => ({
+  const names = computed(() => list.data.value ?? []);
+  const rowsOf = (name: string): PaletteRow[] => placesOf(name, workspace.folders).map(({ path }) => ({
     id: `file-${path}`, title: basename(name), icon: fileIcon(name), context: parentOf(name), run: () => router.push(fileLink(path)),
   }));
   return {
@@ -106,7 +104,23 @@ export function useFileSource(): PaletteSource {
     rows: (query, limit) => bestNames(names.value, query, limit).flatMap(rowsOf),
     total: () => names.value.length,
     loading: () => list.loading.value && !list.data.value,
-    error: () => list.error.value || pages.list.error.value,
+    error: () => list.error.value,
+  };
+}
+
+export function useArtifactSource(now: number): PaletteSource {
+  const router = useRouter();
+  const pages = usePagesStore();
+  const { list } = pages;
+  if (!list.loading.value) void list.reload();
+  return {
+    id: 'artifacts', label: t('Artifacts'), none: t('No artifacts yet.'),
+    rows: (query, limit) => find(pages.pages, query, limit, (page) => ({ name: pages.nameOf(page) })).map((page): PaletteRow => ({
+      id: `artifact-${page.path}`, title: pages.nameOf(page), icon: 'artifacts', context: ago(page.modified, now), run: () => router.push(artifactLink(pages.pathOf(page))),
+    })),
+    total: () => pages.pages.length,
+    loading: () => list.loading.value && !list.data.value,
+    error: () => (list.data.value ? '' : list.error.value),
   };
 }
 

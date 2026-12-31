@@ -1,5 +1,5 @@
 <script setup lang="ts">
-// What can be done with a page as a whole.
+// What can be done with an artifact, or with a web page of a repository, as a whole.
 import { computed } from 'vue';
 import type { PageFile } from '../api/types';
 import { t } from '../i18n';
@@ -31,11 +31,11 @@ const deleting = useAction(async (page: PageFile) => {
   await call('DELETE /pages', { query: { path: page.path } });
   tabs.drop(pages.pathOf(page));
   await pages.list.reload();
-}, { failed: t('The page was not deleted.') });
+}, { failed: t('The artifact was not deleted.') });
 async function remove() {
   const page = props.of;
   const sure = await dialog.confirm({
-    title: t('Delete page?'), message: t('“{0}” will be permanently deleted.', pages.nameOf(page)), confirmLabel: t('Delete'), danger: true,
+    title: t('Delete artifact?'), message: t('“{0}” will be permanently deleted.', pages.nameOf(page)), confirmLabel: t('Delete'), danger: true,
   });
   if (sure) void deleting.run(page);
 }

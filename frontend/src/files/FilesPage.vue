@@ -1,13 +1,11 @@
 <script setup lang="ts">
 // The files of the workspace. The address names what is open: a file, with one tab for each in
-// the bar, a folder where there is no room for the tree, or nothing, which is the page to begin
-// at. It names a line of the file too, so that any screen can lead to a place in the code.
-import { computed, onMounted, ref, watch } from 'vue';
+// the bar, a folder where there is no room for the tree, or nothing, which is the page to begin at.
+import { computed, ref, watch } from 'vue';
 import { useRoute, useRouter } from 'vue-router';
-import { useSubject } from '../chat/subject';
 import { useFileComments } from '../comments/fileComments';
 import { t } from '../i18n';
-import { FILES, folderLink } from '../lib/links';
+import { artifactLink, FILES, folderLink } from '../lib/links';
 import { isPath, parentOf, within } from '../lib/paths';
 import { NARROW, useMedia } from '../lib/useSize';
 import { useOpenWorkspaceStore } from '../stores/openWorkspace';
@@ -19,20 +17,17 @@ import PaneRail from '../ui/PaneRail.vue';
 import { usePaneWidth } from '../ui/paneWidth';
 import SearchField from '../ui/SearchField.vue';
 import { vSideList } from '../ui/sideList';
-import { useShortcuts } from '../ui/shortcuts';
-import { useWhileSeen } from '../ui/whileSeen';
 import { useEditorTabsStore } from './editorTabs';
 import EditorTabStrip from './EditorTabStrip.vue';
 import type { Made } from './entries';
 import FileEditor from './FileEditor.vue';
+import { useFileOnTop } from './fileOnTop';
 import FilesList from './FilesList.vue';
 import FilesStart from './FilesStart.vue';
 import { entryAt, useFileTreeStore, type Entry } from './fileTree';
-import { useFolderChanges } from './folderChanges';
 import FolderPage from './FolderPage.vue';
 import FoundFiles from './FoundFiles.vue';
 import NewMenu from './NewMenu.vue';
-import { usePagesStore } from './pages';
 
 const route = useRoute();
 const router = useRouter();
@@ -42,19 +37,17 @@ const tree = useFileTreeStore();
 const pane = usePaneWidth({ width: 'wallfacer-explorer-width', folded: 'wallfacer-explorer-folded' });
 useFileComments();
 
-const PAGES_EVERY_MS = 5000;
-const { list: pages } = usePagesStore();
-onMounted(() => { if (!pages.loading.value) void pages.reload(); });
-useWhileSeen(pages.reload, PAGES_EVERY_MS);
-
-// With nothing to save too, where the browser would offer to save the page.
-useShortcuts({ save: () => { void tabs.save(tabs.activeId); } });
-useFolderChanges(() => tabs.tabs.map((t) => parentOf(t.path)), tabs.lookAgain);
-
-const inAddress = (name: string) => (typeof route.query[name] === 'string' ? route.query[name] : '');
+// While another page takes the place of this one, its address names nothing here.
+const inAddress = (name: string) => (route.path === FILES && typeof route.query[name] === 'string' ? route.query[name] : '');
 const asked = computed(() => inAddress('file'));
 // An agent names a file from the first folder on, which is where it works.
-const named = computed(() => (asked.value ? within(asked.value, isPath(asked.value) ? workspace.openable : workspace.folders.slice(0, 1)) : null));
+const meant = computed(() => (asked.value ? within(asked.value, isPath(asked.value) ? workspace.openable : workspace.folders.slice(0, 1)) : null));
+/** Chats, tasks and older links name an artifact as they name any file. It has a page of its own. */
+const isArtifact = computed(() => !!meant.value && meant.value.folder === workspace.pagesFolder);
+const named = computed(() => (isArtifact.value ? null : meant.value));
+watch([isArtifact, meant], () => {
+  if (isArtifact.value) void router.replace({ ...artifactLink(meant.value!.path), query: { ...route.query, file: meant.value!.path } });
+}, { immediate: true });
 /** The folder that the address names, or null for one that is not in the workspace. */
 const folder = computed<Entry | null>(() => {
   const path = inAddress('folder');
@@ -69,35 +62,13 @@ const narrow = useMedia(NARROW);
 /** The place in the list that the open file was found at, or null when a link has led to it. */
 const foundAt = ref<string | null>(null);
 
-tabs.restore();
+// The composable below opens the file, which asks where it was found.
 watch(() => route.query, () => {
-  if (!asked.value) {
-    foundAt.value = folder.value?.path ?? '';
-    if (folder.value && !narrow.value) showInTree(folder.value);
-  }
-  if (!named.value) {
-    tabs.activeId = '';
-    return;
-  }
-  const line = Number(route.query.line) || undefined;
-  if (named.value.path === tabs.activeId && !line) return;
-  tabs.openFile(named.value.folder, named.value.path, { line });
+  if (asked.value) return;
+  foundAt.value = folder.value?.path ?? '';
+  if (folder.value && !narrow.value) showInTree(folder.value);
 }, { immediate: true });
-
-/** The address names the file on top, also after another workspace was opened. */
-function follow() {
-  const path = tabs.activeId;
-  if ((named.value?.path ?? asked.value) === path) return;
-  if (!path && narrow.value && named.value) {
-    void router.replace(back.value?.to ?? FILES); // deleted or closed, and there is no other tab to see
-    return;
-  }
-  const { file: _file, line: _line, folder: _folder, ...others } = route.query;
-  void router[asked.value ? 'replace' : 'push']({ query: path ? { ...others, file: path } : others });
-}
-watch(() => workspace.id, follow);
-// Without one on top the address may name a file that is not here, which the page says.
-watch(() => tabs.activeId, (path) => { if (path || named.value) follow(); });
+useFileOnTop({ asked, named, left: () => (narrow.value ? back.value?.to : undefined) });
 watch(() => tabs.find(tabs.activeId), (tab) => { if (tab && workspace.folders.includes(tab.workspace)) tree.reveal(tab.workspace, tab.path); }, { immediate: true });
 
 function showInTree(it: Entry) {
@@ -139,13 +110,6 @@ function make(what: Made) {
   pane.fold(false);
   tree.begin(what);
 }
-
-useSubject(() => {
-  const tab = tabs.find(tabs.activeId);
-  if (!tab) return null;
-  const text = `@${tree.placeOf(tab.workspace, tab.path)}`;
-  return { kind: 'file', id: tab.path, name: tabs.labelFor(tab), give: async () => ({ text }) };
-});
 </script>
 
 <template>
@@ -161,9 +125,9 @@ useSubject(() => {
       <PaneRail :pane="pane" />
     </template>
     <main class="files__open">
-      <FileEditor v-for="tab in tabs.tabs" v-show="tabs.activeId === tab.path" :key="tab.path" :path="tab.path" :on-top="tabs.activeId === tab.path" :alone="narrow" />
-      <p v-if="asked && !named" class="files__none" role="alert">{{ asked }} is not in this workspace.</p>
-      <template v-else-if="!tabs.activeId">
+      <FileEditor v-for="tab in tabs.tabs" v-show="tabs.activeId === tab.path" :key="tab.path" :path="tab.path" :on-top="tabs.activeId === tab.path" :alone="narrow" :narrow="narrow" />
+      <p v-if="asked && !meant" class="files__none" role="alert">{{ asked }} is not in this workspace.</p>
+      <template v-else-if="!tabs.activeId && !isArtifact">
         <FoundFiles v-if="narrow && words.trim()" ref="found" class="files__found" :words="words.trim()" @choose="tabs.openFile" />
         <FolderPage v-else-if="narrow && folder" :key="folder.id" :of="folder" @renamed="router.replace(folderLink($event))" @gone="router.replace(back?.to ?? FILES)" />
         <FilesStart v-else :folders="narrow" />

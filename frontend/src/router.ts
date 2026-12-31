@@ -1,5 +1,6 @@
 import type { LocationQuery, RouteLocationPathRaw, RouteRecordRaw } from 'vue-router';
-import { AGENTS, agentsAt, BOARD, CHAT, CONNECT, FILES, INBOX, MAP, PROJECTS, SHIPPING, WHITEBOARD, workflowLink } from './lib/links';
+import { AGENTS, agentsAt, ARTIFACTS, BOARD, CHAT, CONNECT, FILES, INBOX, MAP, PROJECTS, SHIPPING, WHITEBOARD, workflowLink } from './lib/links';
+import { isPath } from './lib/paths';
 import { homeRoute } from './shell/home';
 
 declare module 'vue-router' {
@@ -29,6 +30,11 @@ function formerChat({ thread, view, ...query }: LocationQuery): true | RouteLoca
   return { path: CHAT, query: { ...query, ...(thread && { chat: thread }), ...(view === 'all' && { view: 'history' }) } };
 }
 
+/** Artifacts were files in a folder of the first repository, and an address named one by its place there. */
+function formerArtifact({ file, ...query }: LocationQuery): true | RouteLocationPathRaw {
+  return typeof file === 'string' && file && !isPath(file) ? { path: FILES, query: { ...query, file: `artifacts/${file}` } } : true;
+}
+
 export const routes: RouteRecordRaw[] = [
   { path: '/', redirect: homeRoute },
   { path: '/board', component: () => import('./board/BoardPage.vue'), meta: needsWorkspace },
@@ -43,6 +49,7 @@ export const routes: RouteRecordRaw[] = [
   { path: `${SHIPPING}/review`, component: () => import('./shipping/review/ReviewPage.vue'), meta: needsWorkspace },
   { path: WHITEBOARD, component: () => import('./whiteboard/WhiteboardPage.vue'), meta: needsWorkspace },
   { path: FILES, component: () => import('./files/FilesPage.vue'), meta: needsWorkspace },
+  { path: ARTIFACTS, component: () => import('./files/ArtifactsPage.vue'), meta: needsWorkspace, beforeEnter: ({ query }) => formerArtifact(query) },
   { path: '/schedule', component: () => import('./schedule/SchedulePage.vue'), meta: needsWorkspace, beforeEnter: ({ query }) => formerCalendar(query) },
   { path: '/settings', component: () => import('./settings/SettingsPage.vue') },
   { path: CONNECT, component: () => import('./shell/ConnectPage.vue'), meta: { alone: true } },
@@ -59,10 +66,6 @@ export const routes: RouteRecordRaw[] = [
   },
   { path: '/mission', redirect: MAP },
   { path: '/map', redirect: MAP },
-  {
-    path: '/artifacts',
-    redirect: ({ query: { file, ...query } }) => ({ path: FILES, query: { ...query, ...(typeof file === 'string' && file ? { file: `artifacts/${file}` } : {}) } }),
-  },
   {
     path: '/analytics',
     redirect: ({ query: { tab, ...query } }) => ({

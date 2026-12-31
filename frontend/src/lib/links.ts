@@ -141,6 +141,13 @@ export function fileLink(path: string, line?: number): RouteLocationPathRaw {
   return { path: FILES, query: line ? { file: path, line: String(line) } : { file: path }, force: true };
 }
 
+export const ARTIFACTS = '/artifacts';
+
+/** Something that an agent made to be looked at, and the line of its source to go to. */
+export function artifactLink(path: string, line?: number): RouteLocationPathRaw {
+  return { path: ARTIFACTS, query: line ? { file: path, line: String(line) } : { file: path }, force: true };
+}
+
 /** What is in a folder of the workspace, as a page of its own. */
 export function folderLink(path: string): RouteLocationPathRaw {
   return { path: FILES, query: { folder: path } };

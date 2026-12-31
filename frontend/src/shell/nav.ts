@@ -2,7 +2,7 @@
 // title and the search, so a page has one name everywhere.
 import type { RouteLocation } from 'vue-router';
 import type { IconName } from '../ui/icons';
-import { BOARD, FILES, INBOX, NOTES, PLAN, PROJECTS, SHIPPING, WHITEBOARD } from '../lib/links';
+import { ARTIFACTS, BOARD, FILES, INBOX, NOTES, PLAN, PROJECTS, SHIPPING, WHITEBOARD } from '../lib/links';
 import { t } from '../i18n';
 
 export interface NavItem {
@@ -37,6 +37,7 @@ export const PAGE_GROUPS: readonly NavGroup[] = [
   {
     id: 'library', label: t('Library'), icon: 'folder', pages: [
       { id: 'files', label: t('Files'), to: FILES, icon: 'folder' },
+      { id: 'artifacts', label: t('Artifacts'), to: ARTIFACTS, icon: 'artifacts' },
     ],
   },
 ];

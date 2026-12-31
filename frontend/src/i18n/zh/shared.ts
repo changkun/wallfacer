@@ -56,7 +56,6 @@ export const shared = {
   Organization: '组织',
   Output: '输出',
   Owner: '所有者',
-  Pages: '页面',
   Plan: '规划',
   Problems: '问题',
   Program: '程序',
@@ -212,6 +211,7 @@ export const shared = {
   Document: '文档',
   Goal: '目标',
   Ideas: '想法',
+  Artifacts: '成果',
   Card: '卡片',
 
   // What a button does

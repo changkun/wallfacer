@@ -1,4 +1,4 @@
-// The files of the workspace: the tree, the editor, the pages that agents made, and what tasks changed.
+// The files of the workspace: the tree, the editor, the artifacts that agents made, and what tasks changed.
 export const files = {
   // The list and the start page
   'All files': '所有文件',
@@ -7,12 +7,17 @@ export const files = {
   'Search results': '搜索结果',
   'No matching files.': '没有匹配的文件。',
   '{0} is not in this workspace.': '{0} 不在这个工作区中。',
-  'What agents make and change appears here.': 'Agent 新建和更改的内容会显示在这里。',
-  'The pages could not be loaded.': '无法加载页面。',
+  'What tasks change appears here.': '任务更改的文件会显示在这里。',
   'The changes of tasks could not be loaded.': '无法加载任务的更改。',
   Empty: '空文件夹',
   'The folder could not be opened. {0}': '无法打开文件夹。{0}',
   'On lines that are not there any more': '所在的行已不存在',
+
+  // Artifacts
+  Artifact: '成果',
+  'All artifacts': '所有成果',
+  'Slides, reports and charts that agents make appear here.': 'Agent 制作的幻灯片、报告和图表会显示在这里。',
+  'The artifacts could not be loaded.': '无法加载成果。',
 
   // Something new, another name, and deleting
   'An agent makes it': '由 agent 制作',
@@ -26,12 +31,12 @@ export const files = {
   'New name': '新名称',
   'Delete file?': '删除文件？',
   'Delete folder?': '删除文件夹？',
-  'Delete page?': '删除页面？',
+  'Delete artifact?': '删除成果？',
   '“{0}” will be permanently deleted, with your unsaved changes.': '“{0}”和未保存的更改将被永久删除。',
   '“{0}” and everything in it will be permanently deleted.': '“{0}”和其中的所有内容将被永久删除。',
   '“{0}” and everything in it will be permanently deleted, with your unsaved changes.': '“{0}”、其中的所有内容和未保存的更改将被永久删除。',
   'The deletion failed.': '未能删除。',
-  'The page was not deleted.': '未能删除页面。',
+  'The artifact was not deleted.': '未能删除成果。',
 
   // An open file
   'Open files': '打开的文件',
@@ -41,9 +46,11 @@ export const files = {
   'Not saved. Saving also commits.': '未保存，保存时会同时提交。',
   'Saved {0}': '保存于 {0}',
   'The file was not saved. {0}': '未能保存文件。{0}',
+  'Discard changes': '放弃更改',
   'Your changes to {0} are not saved.': '对 {0} 的更改还没有保存。',
   'Ask about this file': '询问这个文件',
   'Ask about this page': '询问这个页面',
+  'Ask about this artifact': '询问这个成果',
   'The file could not be opened. {0}': '无法打开文件。{0}',
   'It is {0}. The limit is {1}.': '文件大小为 {0}，上限为 {1}。',
   'Binary file, {0}': '二进制文件，{0}',

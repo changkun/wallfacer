@@ -306,6 +306,7 @@ describe('the end of the steps', () => {
       await router.push('/board');
       link.click();
       await settle();
+      expect(router.currentRoute.value.path).toBe('/artifacts');
       expect(router.currentRoute.value.query).toEqual({ file: page });
     }
     expect([...document.querySelectorAll('.step__file, .steps a')].map((el) => el.textContent)).toEqual(['Release plan.html', 'Release plan.html']);
