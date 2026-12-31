@@ -83,13 +83,13 @@ summary.check:hover {
   background: var(--bg-hover);
 }
 /* It follows the last word and is never alone in a line, because it takes no room there: that is
-   beside all lines. Where the words are cut, their … tells that there is more. */
+   beside all lines. Where the words are cut, their … tells that there is more. The arrow is no box
+   of its own, because Safari would put a … before one after words that are whole. */
 .check__says:has(> .check__opens) {
   padding-right: 18px;
 }
 .check__opens {
-  display: inline-block;
-  width: 0;
+  margin-right: -18px;
   color: var(--ink-4);
   white-space: nowrap;
 }

@@ -541,6 +541,13 @@ describe('what a component may set by itself', () => {
     expect(rules.find(({ at }) => at === 'WeekView.vue .week__title--one')!.does).toMatch(/text-overflow: ellipsis;\s+white-space: nowrap;/);
   });
 
+  // Safari writes a … over whole words when a box without a width follows them in a text of so many lines.
+  it('no box without a width stands at the end of a text', () => {
+    const files = [...walk(resolve(root, 'src'), '.vue'), ...walk(resolve(root, 'src'), '.css')];
+    const boxes = files.filter((f) => [...readFileSync(f, 'utf8').matchAll(/{([^{}]*)}/g)].some(([, rule]) => /display:\s*inline-(block|flex)/.test(rule) && /(^|[\s;])width:\s*0[;\s]/.test(rule)));
+    expect(boxes.map(rel)).toEqual([]);
+  });
+
   it('what is set for a task has rows for a finger, and so has its schedule', () => {
     expect(rules.find(({ at }) => at === 'sheet.css .option')!.does).toContain('min-height: var(--h-control);');
     expect(rules.find(({ at }) => at === 'ScheduleField.vue .schedule-field__ways > button')!.does).toContain('var(--touch)');
