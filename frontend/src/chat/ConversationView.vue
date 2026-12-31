@@ -249,7 +249,6 @@ defineExpose({ focus: () => composer.value?.focus() });
   min-height: 0;
   overflow: hidden auto;
   overscroll-behavior-y: contain;
-  mask-image: linear-gradient(black calc(100% - 16px), transparent); /* a list that goes on is not cut */
 }
 .talk--new .talk__foot {
   order: 1;
@@ -263,6 +262,9 @@ defineExpose({ focus: () => composer.value?.focus() });
 @media (max-width: 860px) {
   .talk--new > .talk__start {
     padding-inline: 18px;
+  }
+  .talk__above {
+    mask-image: linear-gradient(black calc(100% - 16px), transparent); /* a list that goes on is not cut */
   }
 }
 .talk__files {

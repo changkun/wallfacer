@@ -15,7 +15,6 @@
   .topbar__alone > :is(.search-field, .side-filter, .icon-btn),
   .topbar__name--tabs,
   .topbar__beside > .tabs,
-  .topbar__beside:has(> .project-name),
   .foot-place .prompt-box,
   .floating,
   .toast {
@@ -146,6 +145,9 @@
   .topbar__beside:not(:has(> .tabs)) {
     justify-content: center;
   }
+  .topbar:not(:has(> .topbar__back)) > .topbar__beside {
+    justify-content: flex-start; /* nothing leads away, and it stands where the name of a page does */
+  }
   .topbar__beside:empty {
     display: none;
   }
@@ -179,17 +181,6 @@
   .topbar .seg > .seg-btn.seg-btn {
     height: calc(var(--touch) - 6px);
     font-size: var(--fs-sm);
-  }
-  .topbar__beside:has(> .project-name) {
-    flex: 0 1 auto;
-    gap: 0;
-    height: var(--touch);
-    margin-inline: auto;
-    padding: 0 18px 0 12px;
-    border-radius: var(--r-pill);
-  }
-  .topbar__beside:has(> .project-name) ~ .topbar__end {
-    margin-left: 0; /* it is in the middle with as much room on either side */
   }
 
   /* ---- a choice of a few: a track, and the open one on a piece of its own ---- */

@@ -118,7 +118,7 @@ describe('the material', () => {
   // Glass is for what steers the page. A card, a row or a message of it is none.
   it('is glass only at the bars, the field to write in and what opens over the page', () => {
     const made = blocksOf(glass).filter(({ does }) => /background: var\(--glass\)/.test(does) && does.includes('blur(')).flatMap(({ on }) => [...on.matchAll(/\.([a-z][\w-]*)/g)].map((m) => m[1]!));
-    expect([...new Set(made)].filter((name) => !/^topbar(__|$)/.test(name)).sort()).toEqual(['app-select', 'bottom-bar', 'btn', 'floating', 'foot-place', 'ghost', 'icon-btn', 'project-name', 'prompt-box', 'quiet', 'search-field', 'seg', 'side-filter', 'tabs', 'toast']);
+    expect([...new Set(made)].filter((name) => !/^topbar(__|$)/.test(name)).sort()).toEqual(['app-select', 'bottom-bar', 'btn', 'floating', 'foot-place', 'ghost', 'icon-btn', 'prompt-box', 'quiet', 'search-field', 'seg', 'side-filter', 'tabs', 'toast']);
   });
 
   it('is solid for who asks for that, and in a browser that has no glass', () => {
