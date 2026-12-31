@@ -519,7 +519,7 @@ func TestCommand_RunRefusesLargeRequests(t *testing.T) {
 	for _, target := range []string{
 		"POST " + in + "/tasks", "PUT " + in + "/automation", "PUT /api/env",
 		"POST /api/workspaces", "PUT /api/workspaces/" + path.Base(in),
-		"POST /api/agents", "POST /api/flows", "POST /api/me/switch-org", "POST /api/auth/device/start",
+		"POST /api/agents", "POST /api/flows",
 	} {
 		method, path, _ := strings.Cut(target, " ")
 		if resp, body := s.do(t, method, path, tooLarge); resp.StatusCode != http.StatusRequestEntityTooLarge {

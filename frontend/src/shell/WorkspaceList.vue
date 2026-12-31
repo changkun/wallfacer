@@ -52,11 +52,11 @@ const found = computed(() => {
   return workspaces.workspaces.filter((w) =>
     [workspaces.partsOf(w.id).label, ...w.folders, ...w.folders.map(shortPath)].some((t) => t.toLowerCase().includes(wanted)));
 });
-const ownerOf = (w: Workspace) => organizations.of(w.organization)?.id ?? '';
+const ownerOf = (w: Workspace) => organizations.ownerOf(w).id;
 // As one list while all belong to the same.
 const groups = computed(() => {
   if (new Set(workspaces.workspaces.map(ownerOf)).size < 2) return [{ id: '', name: t('Recent'), workspaces: found.value }].filter((g) => g.workspaces.length);
-  return [...organizations.list, ONLY_YOU]
+  return [...organizations.owners, ONLY_YOU]
     .map(({ id: of, name }) => ({ id: of, name, workspaces: found.value.filter((w) => ownerOf(w) === of) }))
     .filter((g) => g.workspaces.length);
 });

@@ -28,7 +28,9 @@ const { leave, busy: leaving } = useLeavingBoard();
 
 const organization = computed(() => organizations.of(props.workspace.organization));
 const owners = computed(() => [
-  ...organizations.list.map((o) => ({ value: o.id, label: o.name, hint: t('Its rules apply, and its members see comments on specs') })),
+  ...organizations.owners.filter((o) => o.open || o.id === props.workspace.organization).map((o) => ({
+    value: o.id, label: o.name, hint: o.joined ? t('Its rules apply, and its members see comments on specs') : t('Organization at latere.ai'),
+  })),
   { value: ONLY_YOU.id, label: ONLY_YOU.name },
 ]);
 const board = computed(() => (props.open && props.workspace.team_board ? team.board : null));
@@ -49,8 +51,8 @@ const down = (now: Workspace | null) => now && workspaces.put(now);
 </script>
 
 <template>
-  <SettingsCard v-if="organizations.list.length || !workspace.team_board" title="Team" bare>
-    <div v-if="organizations.list.length" class="row">
+  <SettingsCard v-if="organizations.owners.length || !workspace.team_board" title="Team" bare>
+    <div v-if="organizations.owners.length" class="row">
       <span class="row-main"><span class="row-title">Owner</span></span>
       <span class="row-end" :title="workspace.team_board ? t('Leave the team board first') : undefined">
         <AppSelect

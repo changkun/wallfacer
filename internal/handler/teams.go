@@ -20,7 +20,7 @@ var (
 	failNoTeam = newFailure(http.StatusConflict, "server_not_joined",
 		"This workspace has no organization that this computer has joined. Choose its owner in the workspace settings, under Team.")
 	failOrganizationUnknown = newFailure(http.StatusUnprocessableEntity, "organization_not_joined",
-		"This computer is not connected to this organization. Choose another one.")
+		"This organization is not available on this computer. Choose another one.")
 	failOrganizationNeeded = newFailure(http.StatusConflict, "workspace_organization_needed",
 		"Choose the owner of the new workspace: one of your organizations, or only you.")
 	failOrganizationFixed = newFailure(http.StatusConflict, "workspace_organization_fixed",
@@ -34,6 +34,9 @@ type Teams interface {
 	Of(organization string) *Team
 	// Joined returns all of them, the one joined first at the beginning.
 	Joined() []*Team
+	// Has reports whether a workspace can be given to an organization: to one of these, or to one
+	// at latere.ai that the person is in. Of the latter nothing else is known here.
+	Has(organization string) bool
 }
 
 // A Team is an organization that this computer has joined, until it leaves. While it has
@@ -74,6 +77,7 @@ type noTeams struct{}
 
 func (noTeams) Of(string) *Team { return nil }
 func (noTeams) Joined() []*Team { return nil }
+func (noTeams) Has(string) bool { return false }
 
 // SetTeams names what knows the organizations. Call it before the server answers requests.
 func (h *Handler) SetTeams(teams Teams) { h.teams = teams }
@@ -127,7 +131,7 @@ func (h *Handler) give(ws *workspace.Workspace, organization string) error {
 	switch {
 	case organization == "":
 		organization = workspace.Personal
-	case h.joined(organization) == nil:
+	case organization != ws.Organization && !h.teams.Has(organization):
 		return errNotJoined
 	}
 	if ws.Organization != organization {

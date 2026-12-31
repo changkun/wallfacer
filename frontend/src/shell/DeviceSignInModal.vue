@@ -1,35 +1,26 @@
 <script setup lang="ts">
 // The sign-in with a code: the person enters it on latere.ai, and this dialog
 // waits for the answer.
-import { computed } from 'vue';
 import AppDialog from '../ui/AppDialog.vue';
 import CodeToEnter from '../ui/CodeToEnter.vue';
-import type { DeviceSignInError, DeviceSignInStatus } from './useDeviceSignIn';
+import type { DeviceSignInStatus } from './useDeviceSignIn';
 import { t } from '../i18n';
 
-const props = defineProps<{
+defineProps<{
   status: DeviceSignInStatus;
   userCode: string;
   verificationUri: string;
   verificationUriComplete: string;
-  error: DeviceSignInError | '';
+  /** Why it failed, as a sentence. */
+  error: string;
 }>();
 const emit = defineEmits<{ cancel: []; retry: [] }>();
-
-const REASONS = {
-  denied: t('Sign-in was denied.'),
-  expired: t('The code expired. Try again.'),
-  unreachable: t('latere.ai cannot be reached now. Try again.'),
-  redirect_unavailable: t('Sign-in by redirect is not available, because Wallfacer is not running on its configured port. Sign in with a device code, or restart Wallfacer when that port is free.'),
-  failed: t('Sign-in failed. Try again.'),
-} as const;
-const reason = computed(() => REASONS[props.error || 'failed']);
 </script>
 
 <template>
   <AppDialog open title="Sign in" @close="emit('cancel')">
     <p v-if="status === 'done'" class="device-text">Signed in.</p>
-    <p v-else-if="status === 'error'" class="device-text device-error" role="alert">{{ reason }}</p>
+    <p v-else-if="status === 'error'" class="device-text device-error" role="alert">{{ error }}</p>
     <template v-else>
       <p class="device-text">Open latere.ai and enter this code:</p>
       <p class="device-code"><CodeToEnter :code="userCode" /></p>

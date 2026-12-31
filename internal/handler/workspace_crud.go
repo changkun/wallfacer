@@ -13,6 +13,7 @@ import (
 	"maps"
 	"net/http"
 	"slices"
+	"strings"
 
 	"latere.ai/x/wallfacer/internal/flow"
 	"latere.ai/x/wallfacer/internal/hooks"
@@ -199,12 +200,12 @@ func (h *Handler) workspaceDTO(r *http.Request, ws workspace.Workspace) workspac
 	for folder := range ws.ShippingOf {
 		of[folder] = ws.ShippingFor(folder)
 	}
-	board, organization := "", ""
+	board, organization, joined := "", "", h.joined(ws.Organization) != nil
 	if ws.TeamBoard != nil {
 		board = ws.TeamBoard.ID
 	}
-	if t := h.joined(ws.Organization); t != nil {
-		organization = t.ID
+	if joined || strings.HasPrefix(ws.Organization, workspace.AtLatere) {
+		organization = ws.Organization
 	}
 	usual := flow.Usual
 	if h.hasWorkflow(ws.Workflow) {
@@ -233,7 +234,7 @@ func (h *Handler) workspaceDTO(r *http.Request, ws workspace.Workspace) workspac
 		LinearTeams:   append([]string{}, ws.LinearTeams...),
 		NotesHidden:   ws.NotesHidden,
 		Organization:  organization,
-		Shown:         ws.Shown && organization != "",
+		Shown:         ws.Shown && joined,
 		TeamBoard:     board,
 	}
 }

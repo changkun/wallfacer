@@ -17,9 +17,9 @@ import (
 	"testing"
 	"time"
 
-	"golang.org/x/oauth2"
 	"latere.ai/x/pkg/httpjson"
 
+	"latere.ai/x/wallfacer/internal/auth/latere/lateretest"
 	"latere.ai/x/wallfacer/internal/edge/edgetest"
 	"latere.ai/x/wallfacer/internal/pkg/jsonopt"
 	"latere.ai/x/wallfacer/internal/signin/signintest"
@@ -31,7 +31,7 @@ import (
 
 // startWeb starts `wallfacer web` against ids. Its API takes the tokens issued
 // for audience, or for the default one when that is empty.
-func startWeb(t *testing.T, ids *identityService, audience string) *liveServer {
+func startWeb(t *testing.T, ids *lateretest.Service, audience string) *liveServer {
 	t.Helper()
 	webSettings(t, map[string]string{"AUTH_URL": ids.URL, "AUTH_AUDIENCE": audience})
 	return startCommand(t, func(addr string) { RunWeb([]string{"-addr", addr}, edgetest.Console()) })
@@ -53,7 +53,7 @@ func webSettings(t *testing.T, settings map[string]string) {
 }
 
 // startWebWithSignIn starts `wallfacer web` where people sign in with company.
-func startWebWithSignIn(t *testing.T, ids *identityService) (_ *liveServer, company *signintest.Service) {
+func startWebWithSignIn(t *testing.T, ids *lateretest.Service) (_ *liveServer, company *signintest.Service) {
 	t.Helper()
 	company = signintest.New(t)
 	return startWebOf(t, ids, company), company
@@ -61,7 +61,7 @@ func startWebWithSignIn(t *testing.T, ids *identityService) (_ *liveServer, comp
 
 // startWebOf starts `wallfacer web` for the people of company, with more variables, each as
 // NAME=value. It serves once it is there.
-func startWebOf(t *testing.T, ids *identityService, company *signintest.Service, more ...string) *liveServer {
+func startWebOf(t *testing.T, ids *lateretest.Service, company *signintest.Service, more ...string) *liveServer {
 	t.Helper()
 	addr := freeAddress(t)
 	webSettings(t, map[string]string{
@@ -141,7 +141,7 @@ func (v *visitor) ask(t *testing.T, method, path, body string, into any) {
 // pages and what people do there, and that those who come with latere.ai are let
 // in as before.
 func TestCommand_WebSignsPeopleIn(t *testing.T) {
-	ids := newIdentityService(t)
+	ids := lateretest.NewService(t)
 	web, company := startWebWithSignIn(t, ids)
 	var services []map[string]string
 	web.getJSON(t, "/api/signin", &services)
@@ -159,7 +159,7 @@ func TestCommand_WebSignsPeopleIn(t *testing.T) {
 	}
 
 	web.fails(t, http.MethodGet, "/api/coordination/ws", http.StatusUnauthorized, "sign_in_required")
-	web.key = ids.token(t, "wallfacer")
+	web.key = ids.TokenFor("wallfacer")
 	if resp, body := web.do(t, http.MethodGet, "/api/coordination/ws", ""); resp.StatusCode != http.StatusUpgradeRequired {
 		t.Errorf("a token of latere.ai = %d %s, want one that gets past the sign-in", resp.StatusCode, body)
 	}
@@ -169,7 +169,7 @@ func TestCommand_WebSignsPeopleIn(t *testing.T) {
 // how to connect to it, the probes and the coordinator, and nothing else: no
 // console, no sign-in of its own, no telemetry proxy.
 func TestCommand_WebServesCommentsAlone(t *testing.T) {
-	s := startWeb(t, newIdentityService(t), "")
+	s := startWeb(t, lateretest.NewService(t), "")
 	host := strings.TrimPrefix(s.URL, "http://")
 	for _, tt := range []struct {
 		path   string
@@ -204,13 +204,13 @@ func TestCommand_WebServesCommentsAlone(t *testing.T) {
 // configured takes the tokens that `wallfacer run` asks for by default, and
 // none that was issued for another service.
 func TestCommand_WebTakesItsOwnTokens(t *testing.T) {
-	ids := newIdentityService(t)
+	ids := lateretest.NewService(t)
 	s := startWeb(t, ids, "")
 	for audience, want := range map[string]int{
 		"wallfacer":       http.StatusUpgradeRequired, // past the sign-in; this is no WebSocket
 		"another-service": http.StatusUnauthorized,
 	} {
-		s.key = ids.token(t, audience)
+		s.key = ids.TokenFor(audience)
 		if resp, body := s.do(t, http.MethodGet, "/api/coordination/ws", ""); resp.StatusCode != want {
 			t.Errorf("a token for %s = %d %s, want %d", audience, resp.StatusCode, body, want)
 		}
@@ -218,12 +218,10 @@ func TestCommand_WebTakesItsOwnTokens(t *testing.T) {
 }
 
 // TestCommand_SignInReturnsToThePage signs in from a page and follows the
-// sign-in back: to that page with its query, and never to another host. Signed
-// in, the browser gets the console and what it asks for first.
+// sign-in back: to that page with its query, and never to another host.
 func TestCommand_SignInReturnsToThePage(t *testing.T) {
 	ownSignIn(t)
-	s := startRun(t, t.TempDir(), edgetest.Docs(), "AUTH_URL="+newIdentityService(t).URL)
-	s.key = "" // the session is all that the browser has
+	s := startRun(t, t.TempDir(), edgetest.Docs(), "AUTH_URL="+lateretest.NewService(t).URL)
 	for _, tt := range []struct{ page, want string }{
 		{"/plan?spec=specs/local/a.md&tab=2", "/plan?spec=specs/local/a.md&tab=2"},
 		{"//evil.example/page", "/"},
@@ -235,15 +233,15 @@ func TestCommand_SignInReturnsToThePage(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		resp, _ = s.withCookies(t, "/callback?"+url.Values{"code": {to.Query().Get("nonce")}, "state": {to.Query().Get("state")}}.Encode(), resp.Cookies())
+		resp, _ = s.withCookies(t, "/callback?"+url.Values{"code": {to.Query().Get("nonce") + " "}, "state": {to.Query().Get("state")}}.Encode(), resp.Cookies())
 		if got := resp.Header.Get("Location"); got != tt.want {
 			t.Errorf("signing in from %s ends at %q, want %q", tt.page, got, tt.want)
 		}
-		signedIn := resp.Cookies()
-		for path, want := range map[string]string{"/board": `<div id="app">`, "/api/config": `"version"`, "/api/workspaces": `[`} {
-			if resp, body := s.withCookies(t, path, signedIn); resp.StatusCode != http.StatusOK || !strings.Contains(body, want) {
-				t.Errorf("GET %s signed in = %d %s, want 200 with %s", path, resp.StatusCode, body, want)
-			}
+		if _, body := s.do(t, http.MethodGet, "/api/me", ""); !strings.Contains(body, `"sub":"u-1"`) {
+			t.Errorf("signing in from %s, who is signed in is %s", tt.page, body)
+		}
+		if resp, body := s.do(t, http.MethodPost, "/logout", ""); resp.StatusCode != http.StatusOK {
+			t.Fatalf("POST /logout = %d %s", resp.StatusCode, body)
 		}
 	}
 }
@@ -262,7 +260,7 @@ func TestCommand_UnknownAPIAddress(t *testing.T) {
 			ownSignIn(t)
 			return startRun(t, t.TempDir(), edgetest.Docs())
 		}, "/api/env", "GET, HEAD, PUT"},
-		{"web", func(t *testing.T) *liveServer { return startWeb(t, newIdentityService(t), "") }, "/api/coordination/ws", "GET, HEAD"},
+		{"web", func(t *testing.T) *liveServer { return startWeb(t, lateretest.NewService(t), "") }, "/api/coordination/ws", "GET, HEAD"},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
@@ -338,17 +336,14 @@ func commentedAt() int { return strings.Count(warnedSpec("A"), "\n") + 2 }
 // startSignedInRun starts a board on a repository with one spec, signed in at
 // ids and pointed at the coordinator of web, or at none when web is nil, and
 // returns it with the address of the workspace. lines are added to its env file.
-func startSignedInRun(t *testing.T, ids *identityService, web *liveServer, lines ...string) (_ *liveServer, in string) {
+func startSignedInRun(t *testing.T, ids *lateretest.Service, web *liveServer, lines ...string) (_ *liveServer, in string) {
 	t.Helper()
-	if err := ownSignIn(t).Save(&oauth2.Token{AccessToken: "login-1", Expiry: time.Now().Add(time.Hour)}); err != nil {
-		t.Fatal(err)
-	}
+	ids.SaveSignIn(ownSignIn(t), "latere-cli")
 	lines = append(lines, "AUTH_URL="+ids.URL)
 	if web != nil {
 		lines = append(lines, "WALLFACER_COORDINATION_URL=ws"+strings.TrimPrefix(web.URL, "http")+"/api/coordination/ws")
 	}
 	s, _ := startRunOnASpec(t, lines...)
-	s.key = ids.token(t, "wallfacer") // comments are for a signed-in user, the key alone does not open them
 	return s, "/api/o/local/w/" + workspacetest.ID
 }
 
@@ -369,7 +364,7 @@ func startRunOnASpec(t *testing.T, lines ...string) (_ *liveServer, dir string) 
 // takes it, comes back after another login, and is on its own after a logout.
 func TestCommand_SpecCommentOverAServerOfTheirOwn(t *testing.T) {
 	ownSignIn(t)
-	web, company := startWebWithSignIn(t, newIdentityService(t))
+	web, company := startWebWithSignIn(t, lateretest.NewService(t))
 	ada := arrive(t, web, company, "Ada")
 	var me struct{ ID, Open string }
 	ada.ask(t, http.MethodGet, "/api/me/profile", "", &me)
@@ -419,7 +414,7 @@ func TestCommand_SpecCommentOverAServerOfTheirOwn(t *testing.T) {
 // back after the coordinator of the web server has stored it. Opting out ends the
 // connection, and a comment then stays on this computer.
 func TestCommand_SpecCommentRoundTrip(t *testing.T) {
-	ids := newIdentityService(t)
+	ids := lateretest.NewService(t)
 	s, in := startSignedInRun(t, ids, startWeb(t, ids, ""))
 	s.waitForServer(t, "connected")
 	changed := s.commentStream(t, in)
@@ -445,7 +440,7 @@ func TestCommand_SpecCommentRoundTrip(t *testing.T) {
 // back for a repository that was not open when the board connected, and for one
 // added to the open workspace afterwards.
 func TestCommand_SpecCommentInAWorkspaceOpenedLater(t *testing.T) {
-	ids := newIdentityService(t)
+	ids := lateretest.NewService(t)
 	s, first := startSignedInRun(t, ids, startWeb(t, ids, ""))
 	s.waitForServer(t, "connected")
 	later := specRepo(t, "git@github.com:acme/later.git", "b.md")
@@ -522,7 +517,7 @@ func (s *liveServer) isShared(t *testing.T, in, spec string, folders ...string) 
 // TestCommand_CoordinatorRefusesTheToken holds that a board whose token the
 // coordinator refuses says so instead of connecting for ever.
 func TestCommand_CoordinatorRefusesTheToken(t *testing.T) {
-	ids := newIdentityService(t)
+	ids := lateretest.NewService(t)
 	s, _ := startSignedInRun(t, ids, startWeb(t, ids, "another-service"))
 	s.waitForServer(t, "refused")
 }
@@ -531,21 +526,21 @@ func TestCommand_CoordinatorRefusesTheToken(t *testing.T) {
 // comment server says so and keeps comments itself, and that nobody is asked for a
 // token to show to one.
 func TestCommand_WithoutACommentServer(t *testing.T) {
-	ids := newIdentityService(t)
+	ids := lateretest.NewService(t)
 	s, in := startSignedInRun(t, ids, nil)
 	s.waitForServer(t, "")
 	if made := s.comment(t, in, "a"); made.Shared {
 		t.Errorf("a comment without a server is %+v", made)
 	}
-	if _, bearers := ids.asked("/actor-tokens"); len(bearers) != 0 {
-		t.Errorf("asked for %d tokens for a comment server that does not exist", len(bearers))
+	if asked := ids.Asked("/actor-tokens"); len(asked) != 0 {
+		t.Errorf("asked for %d tokens for a comment server that does not exist", len(asked))
 	}
 }
 
 // TestCommand_CoordinationOffInTheEnvFile holds that the switch counts in the
 // env file as it does in the environment.
 func TestCommand_CoordinationOffInTheEnvFile(t *testing.T) {
-	ids := newIdentityService(t)
+	ids := lateretest.NewService(t)
 	s, _ := startSignedInRun(t, ids, startWeb(t, ids, ""), "WALLFACER_COORDINATION=0")
 	s.waitForServer(t, "off")
 }

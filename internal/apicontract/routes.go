@@ -1347,27 +1347,17 @@ var Routes = []Route{
 	},
 	{
 		Method: http.MethodGet, Pattern: "/callback", Name: "Callback",
-		Description: "OAuth2 authorization-code callback; sets the session cookie.",
+		Description: "OAuth2 authorization-code callback; signs this computer in.",
 		Tags:        []string{"login"},
 	},
 	{
 		Method: http.MethodPost, Pattern: "/logout", Name: "Logout",
-		Description: "End the session of the browser and the login of this computer, and return {redirect} to the sign-out of the auth service.",
-		Tags:        []string{"login"},
-	},
-	{
-		Method: http.MethodGet, Pattern: "/logout/notify", Name: "LogoutNotify",
-		Description: "Front-channel logout target: end the session and the login of this computer when the user signs out centrally. Refused outside of a frame.",
+		Description: "End the sign-in of this computer, and return {redirect} to the sign-out of the auth service.",
 		Tags:        []string{"login"},
 	},
 	{
 		Method: http.MethodGet, Pattern: "/api/me", Name: "AuthMe",
-		Description: "Return the current signed-in user, or 204 when unauthenticated.",
-		Tags:        []string{"login"},
-	},
-	{
-		Method: http.MethodPost, Pattern: "/api/me/switch-org", Name: "SwitchOrg",
-		Description: "Switch the active organization. Validates membership, clears the session, and returns {redirect} to /login?org_id=<target>.",
+		Description: "Return who is signed in on this computer, or 204 when nobody is.",
 		Tags:        []string{"login"},
 	},
 	{

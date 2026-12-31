@@ -92,8 +92,8 @@ func refuseForeignOrigin(serverHostPort string) func(http.Handler) http.Handler 
 // redirect sign-in that signInRoute admits. The sandbox proxy checks its callers
 // itself, by a token that is not the key (see sandboxProxy).
 //
-// A request that already carries an identity, from the session cookie or a
-// token (see latere.CookieAuth and latere.OptionalAuth), passes without the key only
+// A request that already carries an identity, from a token (see
+// latere.OptionalAuth), passes without the key only
 // from this computer. The index page already hands such a caller the key (see
 // indexKeyAllowed), so the identity grants it nothing it could not present
 // anyway. Any other caller needs the key whatever identity it presents: an
@@ -155,18 +155,14 @@ func keyInURLMatcher() func(*http.Request) bool {
 // signInRoute reports whether r is a request of the redirect sign-in that
 // passes without a credential: GET /login, which sends the browser to the
 // issuer, and GET /callback, which the issuer sends it back to. Both are browser
-// navigations, which cannot carry an Authorization header, and a signed-out
-// browser has no session to pass the key check with either.
+// navigations, which cannot carry an Authorization header.
 //
-// They pass only from this computer. A session passes the key check, so another
-// caller that could reach both routes would sign in with an account of its own
-// and hold a session the key no longer stops. A caller from this computer is
+// They pass only from this computer. Whoever else reached both would sign this
+// computer in with an account of their own. A caller from this computer is
 // handed the key with the index page, so admitting it grants nothing it could
 // not already present.
 //
-// The ways to sign out need a credential. They sign the whole machine out,
-// because they clear the token store shared with the command line, and a
-// signed-in browser reaches them through its session.
+// To sign out needs the key, because it signs all programs of the computer out.
 func signInRoute(r *http.Request) bool {
 	return r.Method == http.MethodGet && (r.URL.Path == "/login" || r.URL.Path == "/callback") &&
 		fromThisComputer(r)

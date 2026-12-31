@@ -290,7 +290,7 @@ func TestRequireKey_PublicUIShell(t *testing.T) {
 			})
 		}
 	}
-	for _, target := range []string{"/api/config", "/api/tasks", "/api/docs/guide", "/internal/other", "/internal/sandbox-proxy/../other", "/assets/../api/config", "//api/config", "/%61pi/config", "/api", "/api/", "/api/nope", "/logout/notify"} {
+	for _, target := range []string{"/api/config", "/api/tasks", "/api/docs/guide", "/internal/other", "/internal/sandbox-proxy/../other", "/assets/../api/config", "//api/config", "/%61pi/config", "/api", "/api/", "/api/nope"} {
 		t.Run("protected"+target, func(t *testing.T) {
 			rec := httptest.NewRecorder()
 			next.ServeHTTP(rec, httptest.NewRequest(http.MethodGet, target, nil))
@@ -304,10 +304,9 @@ func TestRequireKey_PublicUIShell(t *testing.T) {
 // TestRequireKey_SignInRoutes covers the redirect sign-in behind the
 // server key. A browser cannot put the key on a navigation, so GET /login and
 // GET /callback pass for a peer on this machine, the peer the index page hands
-// the key to anyway. A peer on another host stays behind the key: a sign-in it
-// completed would carry its own session past the key check. /logout and
-// /logout/notify clear the machine's stored token as well as the caller's
-// cookie, so they keep the key for every peer.
+// the key to anyway. A peer on another host stays behind the key: it would sign
+// this computer in with an account of its own. /logout signs the whole computer
+// out, so it keeps the key for every peer.
 func TestRequireKey_SignInRoutes(t *testing.T) {
 	t.Parallel()
 	const (
@@ -336,7 +335,6 @@ func TestRequireKey_SignInRoutes(t *testing.T) {
 		{"an unknown page under login", http.MethodGet, "/login/x", loopback, http.StatusNoContent},
 		{"unclean path to login", http.MethodGet, "/api/../login", loopback, http.StatusUnauthorized},
 		{"logout from this machine", http.MethodPost, "/logout", loopback, http.StatusUnauthorized},
-		{"logout notify from this machine", http.MethodGet, "/logout/notify", loopback, http.StatusUnauthorized},
 		{"api from this machine", http.MethodGet, "/api/config", loopback, http.StatusUnauthorized},
 	}
 	for _, tc := range tests {
@@ -355,7 +353,7 @@ func TestRequireKey_SignInRoutes(t *testing.T) {
 
 // TestRequireKey_IdentityBypass covers a request whose context
 // already carries a validated principal (populated upstream by
-// latere.CookieAuth or latere.OptionalAuth). The identity stands in for the key only
+// latere.OptionalAuth). The identity stands in for the key only
 // for a peer on this machine, which the index page hands the key to anyway; a
 // peer on another host needs the key whatever identity it presents, on JSON
 // routes and streaming paths alike.
@@ -379,7 +377,6 @@ func TestRequireKey_IdentityBypass(t *testing.T) {
 		{"identity, another host", remote, "/api/config", "", true, http.StatusUnauthorized},
 		{"identity, another host, terminal", remote, "/api/o/local/w/one/terminal/ws", "", true, http.StatusUnauthorized},
 		{"identity, another host, task logs", remote, "/api/o/local/w/one/tasks/123/logs", "", true, http.StatusUnauthorized},
-		{"identity, another host, logout", remote, "/logout/notify", "", true, http.StatusUnauthorized},
 		{"identity and key, another host", remote, "/api/config", "secret", true, http.StatusNoContent},
 		{"identity and query key, another host, terminal", remote, "/api/o/local/w/one/terminal/ws?token=secret", "", true, http.StatusNoContent},
 		{"no identity, this machine", loopback, "/api/config", "", false, http.StatusUnauthorized},

@@ -9,16 +9,12 @@ import { control, press, Refusal, serve, settle, show, stores, type Answers } fr
 import AccountMenu from './AccountMenu.vue';
 import { useAccount } from './useAccount';
 
-const NO_REDIRECT = 'Sign-in by redirect is not available, because Wallfacer is not running on its configured port. Sign in with a device code, or restart Wallfacer when that port is free.';
-const ada = {
-  sub: 'u1', principal_id: 'u1', email: 'ada@example.com', name: 'Ada Lovelace', avatar_url: '', initials: 'AL', org_id: '', org_name: '', roles: [],
-  orgs: [{ id: 'studio', name: 'Design Studio', owner: true }],
-};
-const SWITCH = 'POST /api/me/switch-org';
+const NO_REDIRECT = 'Sign-in cannot return to this page, because Wallfacer is not running on its usual port. Run “wallfacer auth login” in a terminal, or restart Wallfacer on that port.';
+const ada = { sub: 'u1', email: 'ada@example.com', name: 'Ada Lovelace', avatar_url: '', initials: 'AL' };
 const START = 'POST /api/auth/device/start';
 const POLL = 'GET /api/auth/device/poll';
 const code = { user_code: 'ABCD-1234', verification_uri: 'https://auth.example/device', verification_uri_complete: 'https://auth.example/device?c=1', expires_in: 600 };
-const noCode = new Refusal(503, 'device-code auth not configured');
+const noCode = new Refusal(409, 'The sign-in service does not support signing in with a code here.', 'sign_in_code_unavailable');
 
 let pinia: ReturnType<typeof stores>;
 beforeEach(() => { pinia = stores(); });
@@ -174,7 +170,7 @@ it('has the settings in the menu on the folded rail, which has no gear', async (
 describe('the account in the menu', () => {
   it('names who is signed in, and signs them out', async () => {
     const { server } = await menu({}, { 'GET /api/me': ada, 'POST /logout': { redirect: 'https://auth.example/logout?post_logout_redirect_uri=x' } });
-    await press('Ada Lovelace. Personal');
+    await press('Ada Lovelace. ada@example.com');
     expect(panel()!.textContent).toContain('ada@example.com');
     await press('Sign out', panel()!);
     expect(server.sent('POST /logout')).toHaveLength(1);
@@ -184,13 +180,23 @@ describe('the account in the menu', () => {
 
   it('says so when they are still signed in', async () => {
     await menu({}, { 'GET /api/me': ada, 'POST /logout': new Refusal(500, 'The server failed.') });
-    await press('Ada Lovelace. Personal');
+    await press('Ada Lovelace. ada@example.com');
     await press('Sign out', panel()!);
     expect(useToastStore().toasts.map((t) => t.message)).toEqual(['You were not signed out. The server failed.']);
     expect(sentTo.href).toBe('');
   });
 
-  describe('changes the organization with a code', () => {
+  it('is there once somebody has signed in with a command, and comes back to the page', async () => {
+    let answer: typeof ada | null = null;
+    await menu({}, { 'GET /api/me': () => answer });
+    expect(button().getAttribute('aria-label')).toBe('Account and docs. Not signed in');
+    answer = ada;
+    document.dispatchEvent(new Event('visibilitychange'));
+    await settle();
+    expect(button().getAttribute('aria-label')).toBe('Ada Lovelace. ada@example.com');
+  });
+
+  describe('signs in with a code', () => {
     beforeEach(() => { vi.useFakeTimers({ toFake: ['setInterval', 'clearInterval'] }); });
     afterEach(() => { vi.useRealTimers(); });
     /** The page asks again how far the sign-in is. */
@@ -199,116 +205,39 @@ describe('the account in the menu', () => {
       await settle();
     };
 
-    it('on every port, and starts anew when the code was confirmed', async () => {
+    it('on every port', async () => {
       let how: DeviceSignInProgress = { status: 'pending' };
-      const { server } = await menu({ auth_redirect_enabled: false }, { 'GET /api/me': ada, [START]: code, [POLL]: () => how });
-      await press(/^Ada Lovelace/);
-      expect(control('Personal', panel()!).getAttribute('aria-pressed')).toBe('true');
-      await press('Personal', panel()!);
-      expect(server.sent(START), 'it is the one that is open').toEqual([]);
-      await press(/^Design Studio/, panel()!);
-      expect(server.sent(START)).toEqual([{ org_id: 'studio' }]);
+      let answer: typeof ada | null = null;
+      await menu({ auth_redirect_enabled: false }, { 'GET /api/me': () => answer, [START]: code, [POLL]: () => how });
+      await press(/^Account and docs/);
+      await press('Sign in', panel()!);
       expect(document.querySelector('.device-code')?.textContent).toContain('ABCD-1234');
       expect(button().getAttribute('aria-expanded'), 'the menu made room for the code').toBe('false');
-
       await asksAgain();
-      expect(sentTo.href).toBe('');
-      how = { status: 'done' };
+      expect(document.querySelector('.device-code')).not.toBeNull();
+      [how, answer] = [{ status: 'done' }, ada];
       await asksAgain();
-      expect(sentTo.href).toBe('/');
+      expect(button().getAttribute('aria-label')).toBe('Ada Lovelace. ada@example.com');
     });
 
-    it('back to the personal account', async () => {
-      const { server } = await menu({}, { 'GET /api/me': { ...ada, org_id: 'studio', org_name: 'Design Studio' }, [START]: code, [POLL]: { status: 'done' } });
-      await press('Ada Lovelace. Design Studio');
-      await press('Personal', panel()!);
-      expect(server.sent(START)).toEqual([{ personal: true }]);
-      await asksAgain();
-      expect(sentTo.href).toBe('/');
-    });
-
-    it('and tries again for the same organization', async () => {
-      const { server } = await menu({}, { 'GET /api/me': ada, [START]: code, [POLL]: { status: 'expired' }, 'POST /api/auth/device/cancel': null });
-      await press(/^Ada Lovelace/);
-      await press(/^Design Studio/, panel()!);
+    it('and tries again when the code was not confirmed in time', async () => {
+      const { server } = await menu({}, { [START]: code, [POLL]: { status: 'expired', error: 'The code expired. Try again.' }, 'POST /api/auth/device/cancel': null });
+      await press(/^Account and docs/);
+      await press('Sign in', panel()!);
       await asksAgain();
       expect(dialogError()).toBe('The code expired. Try again.');
       await press('Retry');
-      expect(server.sent(START)).toEqual([{ org_id: 'studio' }, { org_id: 'studio' }]);
+      expect(server.sent(START)).toHaveLength(2);
       await press('Cancel');
       expect(document.querySelector('.device-code')).toBeNull();
-      expect(sentTo.href).toBe('');
-      await press(/^Ada Lovelace/);
-      expect((control(/^Design Studio/, panel()!) as HTMLButtonElement).disabled).toBe(false);
-    });
-
-    it('or stays and says why the server did not begin', async () => {
-      const { server } = await menu({}, { 'GET /api/me': ada, [START]: new Refusal(403, 'You are not a member of this organization.') });
-      await press(/^Ada Lovelace/);
-      await press(/^Design Studio/, panel()!);
-      expect(useToastStore().toasts.map((t) => t.message)).toEqual(['The organization was not changed. You are not a member of this organization.']);
-      expect(control(/^Design Studio/, panel()!).textContent).not.toContain('Opening');
-      await press(/^Design Studio/, panel()!);
-      expect(server.sent(START), 'it can be tried again').toHaveLength(2);
     });
   });
 
-  describe('changes the organization on the page of the sign-in, where there are no codes', () => {
-    const here = { 'GET /api/me': ada, [START]: noCode };
-
-    it('once', async () => {
-      const { server } = await menu({}, { ...here, [SWITCH]: { redirect: '/login?org_id=studio' } });
-      await press(/^Ada Lovelace/);
-      await press(/^Design Studio/, panel()!);
-      expect(server.sent(SWITCH)).toEqual([{ org_id: 'studio' }]);
-      expect(sentTo.href).toBe('/login?org_id=studio');
-      expect((control('Personal', panel()!) as HTMLButtonElement).disabled).toBe(true);
-    });
-
-    it('back to the personal account', async () => {
-      const { server } = await menu({}, { ...here, 'GET /api/me': { ...ada, org_id: 'studio', org_name: 'Design Studio' }, [SWITCH]: { redirect: '/login?org_id=' } });
-      await press('Ada Lovelace. Design Studio');
-      await press('Personal', panel()!);
-      expect(server.sent(SWITCH)).toEqual([{ org_id: '' }]);
-      expect(sentTo.href).toBe('/login?org_id=');
-    });
-
-    it('or stays and says why when the server does not make the change', async () => {
-      const { server } = await menu({}, { ...here, [SWITCH]: new Refusal(502, 'The sign-in service did not answer.') });
-      await press(/^Ada Lovelace/);
-      await press(/^Design Studio/, panel()!);
-      expect(useToastStore().toasts.map((t) => t.message)).toEqual(['The organization was not changed. The sign-in service did not answer.']);
-      expect(sentTo.href).toBe('');
-      expect(control(/^Design Studio/, panel()!).textContent).not.toContain('Opening');
-      await press(/^Design Studio/, panel()!);
-      expect(server.sent(SWITCH), 'it can be tried again').toHaveLength(2);
-    });
-
-    it('also once the session has ended', async () => {
-      await menu({}, { ...here, 'GET /api/me': { ...ada, orgs: [{ id: 'a&b', name: 'Design Studio' }] }, [SWITCH]: new Refusal(401, 'Sign in to do this.') });
-      await press(/^Ada Lovelace/);
-      await press(/^Design Studio/, panel()!);
-      expect(sentTo.href).toBe('/login?org_id=a%26b');
-      expect(useToastStore().toasts).toEqual([]);
-    });
-
-    it('and says why when that leads nowhere either', async () => {
-      const { server } = await menu({ auth_redirect_enabled: false }, here);
-      await press(/^Ada Lovelace/);
-      await press(/^Design Studio/, panel()!);
-      expect(server.sent(SWITCH)).toEqual([]);
-      expect(sentTo.href).toBe('');
-      expect(dialogError()).toContain(NO_REDIRECT);
-    });
-  });
-
-  it('signs in with a code', async () => {
-    await menu({ auth_redirect_enabled: false }, { [START]: code, 'POST /api/auth/device/cancel': null });
+  it('says why the server gives no code', async () => {
+    await menu({}, { [START]: new Refusal(409, 'Sign in on the computer that runs Wallfacer.', 'sign_in_at_computer') });
     await press(/^Account and docs/);
     await press('Sign in', panel()!);
-    expect(document.querySelector('.device-code')?.textContent).toContain('ABCD-1234');
-    // The timer that asks for the answer ends with the sign-in.
-    await press('Cancel');
+    expect([dialogError(), sentTo.href]).toEqual(['Sign in on the computer that runs Wallfacer.', '']);
   });
 
   it('goes to the page of the sign-in where there are no codes', async () => {

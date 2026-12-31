@@ -39,10 +39,10 @@ type links struct {
 
 	// configured is the address in WALLFACER_COORDINATION_URL. There is no default: the
 	// connector shows the server a token of the person, and no name is known to be held by
-	// somebody whom that person trusts. latere returns that token, and false when nobody is
-	// signed in at latere.ai. It is nil when this computer has no such sign-in.
+	// somebody whom that person trusts. latere has that token. It is nil where a sign-in at
+	// Latere has no place.
 	configured string
-	latere     func() (string, bool)
+	latere     *commenter
 }
 
 // An organization is one that this computer has joined, with all that goes on for it here
@@ -52,7 +52,8 @@ type organization struct {
 	team      *handler.Team
 	reads     *readable
 	connector *client.Connector
-	signedIn  func() bool
+	signedIn  func() bool // there is something to show the server
+	refused   func() bool // there is nothing, because the sign-in service gives it to nobody
 	end       context.CancelFunc
 
 	ctx   context.Context // ends when the computer leaves
@@ -78,7 +79,7 @@ func (l *links) join(kept joining.Kept, m joining.Membership) *organization {
 	one := l.connect(m.ID, func(ws workspace.Workspace) bool { return ws.Organization == m.Key() }, func() (client.Access, bool) {
 		value := token.value()
 		return client.Access{URL: coordinator.Address(string(m.Server)), Token: value}, value != ""
-	})
+	}, func() bool { return token.value() != "" })
 	one.Membership = m
 	one.team.ID, one.team.Name, one.team.Member = m.Key(), m.Organization, m.PersonID
 	one.team.Server = at
@@ -93,23 +94,25 @@ func (l *links) join(kept joining.Kept, m joining.Membership) *organization {
 }
 
 // comments makes what connects this computer to the server for comments, or nil when it has
-// no name there.
-func (l *links) comments() *organization {
+// no name there. It is told of the workspaces for which has returns true.
+func (l *links) comments(has func(workspace.Workspace) bool) *organization {
 	instance, err := coordinator.LoadOrCreateInstanceID(l.configDir)
 	if err != nil {
 		logger.Main.Warn("coordination: instance id unavailable; comments are not shared", "err", err)
 		return nil
 	}
-	return l.connect(instance, func(ws workspace.Workspace) bool { return ws.Organization == "" }, func() (client.Access, bool) {
-		token, ok := l.latere()
+	one := l.connect(instance, has, func() (client.Access, bool) {
+		token, ok := l.latere.token(l.ctx)
 		return client.Access{URL: l.configured, Token: token}, ok
-	})
+	}, l.latere.signedIn)
+	one.refused = l.latere.isRefused
+	return one
 }
 
 // connect makes the connection to a server, which is told of the workspaces of an
 // organization and of no other. This computer has an ID there.
-func (l *links) connect(id string, has func(workspace.Workspace) bool, access func() (client.Access, bool)) *organization {
-	one := &organization{}
+func (l *links) connect(id string, has func(workspace.Workspace) bool, access func() (client.Access, bool), signedIn func() bool) *organization {
+	one := &organization{signedIn: signedIn, refused: func() bool { return false }}
 	one.ctx, one.end = context.WithCancel(l.ctx)
 	for _, b := range []*bell{&one.bells.begun, &one.bells.reads, &one.bells.news, &one.bells.keys, &one.bells.ruled} {
 		*b = make(bell, 1)
@@ -141,18 +144,14 @@ func (l *links) connect(id string, has func(workspace.Workspace) bool, access fu
 		Logger:       logger.Main,
 	})
 	relay.SetSendUp(commentSender(one.ctx, one.reads, one.connector))
-	one.signedIn = func() bool { _, ok := access(); return ok }
 	one.team = &handler.Team{
-		Show:      func(work coordinator.SharedWork) error { return one.connector.Send(work) },
-		Connected: one.bells.begun,
-		News:      one.bells.news,
-		Proven:    one.proof.at,
-		Comments:  relay,
-		SharesComments: func() bool {
-			// With a connection somebody is signed in, and to ask that can cost a request.
-			return l.on.is() && (one.connector.Connected() || one.signedIn())
-		},
-		CannotRead: one.reads.refused,
+		Show:           func(work coordinator.SharedWork) error { return one.connector.Send(work) },
+		Connected:      one.bells.begun,
+		News:           one.bells.news,
+		Proven:         one.proof.at,
+		Comments:       relay,
+		SharesComments: func() bool { return l.on.is() && one.signedIn() },
+		CannotRead:     one.reads.refused,
 	}
 	return one
 }

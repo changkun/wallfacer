@@ -5,18 +5,17 @@ package edge
 
 import (
 	"context"
+	"errors"
 	"fmt"
-	"net/http"
 	"os"
 	"slices"
 	"strings"
+	"sync"
 	"sync/atomic"
 	"time"
 
-	"golang.org/x/oauth2"
-	"latere.ai/x/pkg/authkit/cli"
-	"latere.ai/x/pkg/authkit/oidc"
-
+	"latere.ai/x/wallfacer/internal/auth/latere/login"
+	"latere.ai/x/wallfacer/internal/logger"
 	"latere.ai/x/wallfacer/internal/pkg/wholefile"
 )
 
@@ -54,138 +53,67 @@ func (o *optIn) load(path, configured string) {
 	o.on.Store(!slices.Contains([]string{"0", "false", "FALSE", "no", "off"}, configured))
 }
 
-// latereToken returns what gives the token that a server of
-// WALLFACER_COORDINATION_URL is shown, or nil when no token can be kept here.
-func latereToken(ctx context.Context, a account) func() (string, bool) {
-	if a.tokens == nil {
+// commenter shows the person who is signed in at Latere to the server for comments. The sign-in
+// itself goes to nobody: that server gets a token made out to it, which names the person.
+type commenter struct {
+	keeper   *login.Keeper
+	audience string
+
+	mu      sync.Mutex
+	of      string    // whom the last token was of, and for which organization
+	refused time.Time // when the sign-in service has given none for this sign-in, or zero
+}
+
+// refusedFor is how long the service is not asked again after it has given no token. That changes
+// with another sign-in, or with a change at the service.
+const refusedFor = 5 * time.Minute
+
+func newCommenter(a account) *commenter {
+	if a.keeper == nil {
 		return nil
 	}
-	// The client refreshes an expired access token using the stored refresh token,
-	// so a long-running instance stays connected past token expiry.
-	oidcClient := oidc.New(oidc.Config{AuthURL: a.config.AuthURL, ClientID: a.config.ClientID})
-	return coordinationTokenFunc(ctx, a.tokens, oidcClient, coordinationMinter(oidcClient, a.audience))
+	return &commenter{keeper: a.keeper, audience: a.audience}
 }
 
-// newCoordinationTokenStore opens the persisted token store the connector reads
-// and the session bridge writes (the same path `wallfacer auth login` and the
-// latere CLI use). Returns nil on failure; the connector then stays disabled.
-func newCoordinationTokenStore() cli.TokenStore {
-	p, err := cli.DefaultFileTokenStorePath()
-	if err != nil {
-		return nil
-	}
-	store, err := cli.NewFileTokenStore(p)
-	if err != nil {
-		return nil
-	}
-	return store
+func (c *commenter) signedIn() bool { return c.keeper.Who() != "" }
+
+func (c *commenter) isRefused() bool {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	return !c.refused.IsZero()
 }
 
-// sessionTokenBridge persists a browser cookie session's token into the
-// connector's token store. The UI "Sign in" uses the OIDC cookie flow, which
-// authenticates the browser but never writes the device-code token.json the
-// connector reads, so without this bridge a user who signed in via the UI would
-// still see "coordination unavailable". On any authenticated request the bridge
-// copies the session's (already-refreshed) access + refresh token to the store,
-// so signing in via the UI enables the outbound connection automatically.
-type sessionTokenBridge struct {
-	client *oidc.Client
-	store  cli.TokenStore
-	last   atomic.Value // string: last access token written, to skip redundant saves
-}
-
-func newSessionTokenBridge(client *oidc.Client, store cli.TokenStore) *sessionTokenBridge {
-	return &sessionTokenBridge{client: client, store: store}
-}
-
-// wrap returns middleware that mirrors the cookie session token into the store.
-// A nil client or store (auth not configured) returns next unchanged, and an
-// anonymous request (no decryptable session) is a no-op, so local-anonymous
-// behavior is byte-identical.
-func (b *sessionTokenBridge) wrap(next http.Handler) http.Handler {
-	if b == nil || b.client == nil || b.store == nil {
-		return next
+// token returns what the server is shown, and false while there is nothing. When somebody else has
+// signed in there is nothing for a moment: the connection of the one before ends with that.
+func (c *commenter) token(ctx context.Context) (string, bool) {
+	of := ""
+	if who := c.keeper.Who(); who != "" {
+		of = who + " " + c.keeper.Organization()
 	}
-	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		b.capture(r)
-		next.ServeHTTP(w, r)
-	})
-}
-
-func (b *sessionTokenBridge) capture(r *http.Request) {
-	sess, err := b.client.GetSession(r)
-	if err != nil || sess == nil {
-		return
+	c.mu.Lock()
+	another := c.of != "" && c.of != of
+	if c.of != of {
+		c.of, c.refused = of, time.Time{}
 	}
-	b.sync(sess.AccessToken, sess.RefreshToken, sess.Expiry)
-}
-
-// sync writes the session's token to the store, skipping the file I/O when the
-// access token is unchanged since the last write. Split from capture so the
-// dedup + save path is unit-testable without a real cookie session.
-func (b *sessionTokenBridge) sync(accessToken, refreshToken string, expiry time.Time) {
-	if accessToken == "" {
-		return
+	wait := of == "" || another || time.Since(c.refused) < refusedFor
+	c.mu.Unlock()
+	if wait {
+		return "", false
 	}
-	if last, ok := b.last.Load().(string); ok && last == accessToken {
-		return
+	token, err := c.keeper.Actor(ctx, c.audience)
+	refused := errors.Is(err, login.ErrNotGiven)
+	if refused {
+		logger.Main.WarnContext(ctx, "the comments of others do not arrive: the sign-in service gives no token for their server", "error", err)
 	}
-	_ = b.store.Save(&oauth2.Token{
-		AccessToken:  accessToken,
-		RefreshToken: refreshToken,
-		Expiry:       expiry,
-	})
-	b.last.Store(accessToken)
-}
-
-// actorMinter mints the token the connector presents from the login token:
-// an actor token the issuer addresses to the coordinator's audience for the
-// signed-in person. Returns an error when the issuer refuses or is away.
-type actorMinter func(ctx context.Context, loginToken string) (string, error)
-
-// coordinationTokenFunc returns a Token callback that loads the persisted
-// login token (the same token.json the local board's sign-in writes),
-// refreshes it when expired, and hands back an actor token minted from it
-// for the coordinator. The login token itself is presented to the issuer
-// only. Returns ("", false) when signed out or when nothing can be minted,
-// so the connector stays idle rather than dial with the wrong credential.
-func coordinationTokenFunc(ctx context.Context, store cli.TokenStore, oidcClient *oidc.Client, mint actorMinter) func() (string, bool) {
-	return func() (string, bool) {
-		tok, err := store.Load()
-		if err != nil || tok == nil || tok.AccessToken == "" {
-			return "", false
-		}
-		var login string
-		switch {
-		case tok.Valid():
-			login = tok.AccessToken
-		case tok.RefreshToken != "" && oidcClient != nil:
-			nt, err := oidcClient.RefreshTokenContext(ctx, tok.RefreshToken)
-			if err != nil || nt == nil || nt.AccessToken == "" {
-				return "", false
-			}
-			_ = store.Save(nt)
-			login = nt.AccessToken
-		default:
-			return "", false
-		}
-		if mint == nil {
-			return "", false
-		}
-		actor, err := mint(ctx, login)
-		if err != nil || actor == "" {
-			return "", false
-		}
-		return actor, true
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	switch {
+	case c.of != of: // meanwhile
+		return "", false
+	case refused:
+		c.refused = time.Now()
+	case err == nil:
+		c.refused = time.Time{}
 	}
-}
-
-// coordinationMinter mints for the coordinator's audience through the
-// library, which reuses a token per login token until shortly before it
-// expires, so a connector that asks on every dial pays one mint per lifetime.
-func coordinationMinter(oidcClient *oidc.Client, audience string) actorMinter {
-	return func(ctx context.Context, loginToken string) (string, error) {
-		tok, _, err := oidcClient.ActorToken(ctx, &oidc.Session{AccessToken: loginToken}, audience)
-		return tok, err
-	}
+	return token, err == nil
 }

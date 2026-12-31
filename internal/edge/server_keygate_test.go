@@ -28,14 +28,12 @@ const (
 // isolateKeyGateEnv empties the shell variables that decide which bearer
 // tokens the instance accepts, and points the home and config directories at a temporary one. Lookup prefers a
 // non-empty shell value over the env file, so without the first the
-// developer's shell would decide these tests. The server's session token
-// bridge writes a cookie's token into the token file under the user config
-// directory (on macOS under $HOME, whatever XDG_CONFIG_HOME says), so without
-// the second a request carrying a test session would overwrite the
-// developer's real sign-in.
+// developer's shell would decide these tests. The sign-in of the computer is
+// under the user config directory (on macOS under $HOME, whatever XDG_CONFIG_HOME
+// says), so with the second it is that of this test alone.
 func isolateKeyGateEnv(t *testing.T) {
 	t.Helper()
-	for _, k := range append([]string{"WALLFACER_SERVER_API_KEY"}, signInSettings...) {
+	for _, k := range append([]string{"WALLFACER_SERVER_API_KEY"}, tokenSettings...) {
 		t.Setenv(k, "")
 	}
 	home := t.TempDir()
@@ -44,10 +42,9 @@ func isolateKeyGateEnv(t *testing.T) {
 }
 
 // keyGateRequest builds a GET for target from peer. bearer, when set, is
-// presented as the Authorization bearer; cookies are attached as sent. The
-// request context ends after a short deadline, so a streaming handler the
+// presented as the Authorization bearer. The request context ends after a short deadline, so a streaming handler the
 // gate wrongly admits returns instead of holding the test open.
-func keyGateRequest(t *testing.T, target, peer, bearer string, cookies []*http.Cookie) *http.Request {
+func keyGateRequest(t *testing.T, target, peer, bearer string) *http.Request {
 	t.Helper()
 	ctx, cancel := context.WithTimeout(t.Context(), 2*time.Second)
 	t.Cleanup(cancel)
@@ -57,20 +54,17 @@ func keyGateRequest(t *testing.T, target, peer, bearer string, cookies []*http.C
 	if bearer != "" {
 		req.Header.Set("Authorization", "Bearer "+bearer)
 	}
-	for _, c := range cookies {
-		req.AddCookie(c)
-	}
 	return req
 }
 
 // TestStart_LocalKeyGate_IdentityDoesNotReplaceKeyFromAnotherHost drives
 // the assembled server stack of a local instance. A valid token for the
-// instance's audience (the OAuth client id by default) and a session cookie
-// the instance itself minted both carry an identity, and from a peer on
-// another host neither one stands in for the server key, on the JSON API and
-// on the streaming paths alike. From this machine both keep passing, which
-// also proves the token and the cookie are accepted as identities, so the
-// 401s are the gate's answer and not a failed validation.
+// instance's audience (the OAuth client id by default) carries an identity, and
+// from a peer on another host it does not stand in for the server key, on the
+// JSON API and on the streaming paths alike. From this machine it passes, which
+// also proves that the token is accepted, so the 401s are the gate's answer and
+// not a failed validation. That somebody is signed in on this computer lets
+// nobody in.
 func TestStart_LocalKeyGate_IdentityDoesNotReplaceKeyFromAnotherHost(t *testing.T) {
 	signer, jwks := lateretest.Keys(t)
 	isolateKeyGateEnv(t)
@@ -80,31 +74,26 @@ func TestStart_LocalKeyGate_IdentityDoesNotReplaceKeyFromAnotherHost(t *testing.
 		t.Fatal("local instance started without a server key")
 	}
 	token := lateretest.Token(t, signer, "u-other", "wallfacer", time.Now().Add(time.Hour))
-	cookies := sessionCookies(t, 0, configDir)
+	lateretest.NewService(t).SaveSignIn(signInFile(t), "latere-cli")
 
 	tests := []struct {
-		name    string
-		target  string
-		peer    string
-		bearer  string
-		cookies []*http.Cookie
-		want    int
+		name   string
+		target string
+		peer   string
+		bearer string
+		want   int
 	}{
-		{"token, another host", "/api/config", keyGateRemotePeer, token, nil, http.StatusUnauthorized},
-		{"token, another host, terminal", workspacetest.Address + "/terminal/ws", keyGateRemotePeer, token, nil, http.StatusUnauthorized},
-		{"token, another host, task stream", workspacetest.Address + "/tasks/stream", keyGateRemotePeer, token, nil, http.StatusUnauthorized},
-		{"token, another host, live", "/api/live", keyGateRemotePeer, token, nil, http.StatusUnauthorized},
-		{"session, another host", "/api/config", keyGateRemotePeer, "", cookies, http.StatusUnauthorized},
-		{"session, another host, terminal", workspacetest.Address + "/terminal/ws", keyGateRemotePeer, "", cookies, http.StatusUnauthorized},
-		{"server key, another host", "/api/config", keyGateRemotePeer, key, nil, http.StatusOK},
-		{"server key and session, another host", "/api/config", keyGateRemotePeer, key, cookies, http.StatusOK},
-		{"token, this machine", "/api/config", keyGateLoopbackPeer, token, nil, http.StatusOK},
-		{"session, this machine", "/api/config", keyGateLoopbackPeer, "", cookies, http.StatusOK},
-		{"nothing, this machine", "/api/config", keyGateLoopbackPeer, "", nil, http.StatusUnauthorized},
+		{"token, another host", "/api/config", keyGateRemotePeer, token, http.StatusUnauthorized},
+		{"token, another host, terminal", workspacetest.Address + "/terminal/ws", keyGateRemotePeer, token, http.StatusUnauthorized},
+		{"token, another host, task stream", workspacetest.Address + "/tasks/stream", keyGateRemotePeer, token, http.StatusUnauthorized},
+		{"token, another host, live", "/api/live", keyGateRemotePeer, token, http.StatusUnauthorized},
+		{"server key, another host", "/api/config", keyGateRemotePeer, key, http.StatusOK},
+		{"token, this machine", "/api/config", keyGateLoopbackPeer, token, http.StatusOK},
+		{"nothing, this machine", "/api/config", keyGateLoopbackPeer, "", http.StatusUnauthorized},
 	}
 	for _, tc := range tests {
 		t.Run(tc.name, func(t *testing.T) {
-			w := serve(sc, keyGateRequest(t, tc.target, tc.peer, tc.bearer, tc.cookies))
+			w := serve(sc, keyGateRequest(t, tc.target, tc.peer, tc.bearer))
 			if w.Code != tc.want {
 				t.Errorf("GET %s with %s: status = %d, want %d; body %s", tc.target, tc.name, w.Code, tc.want, w.Body.String())
 			}
@@ -116,10 +105,10 @@ func TestStart_LocalKeyGate_IdentityDoesNotReplaceKeyFromAnotherHost(t *testing.
 // of the server only for somebody at this computer. A proxy on it, and a website
 // whose name leads to it, connect from the same address.
 func TestStart_KeyIsForThisComputerOnly(t *testing.T) {
-	_, jwks := lateretest.Keys(t)
+	signer, jwks := lateretest.Keys(t)
 	isolateKeyGateEnv(t)
 	sc, configDir := runServerOn(t, 0, "AUTH_JWKS_URL="+jwks.URL+"\n")
-	key, cookies := ReadServerAPIKey(configDir), sessionCookies(t, 0, configDir)
+	key, token := ReadServerAPIKey(configDir), lateretest.Token(t, signer, "u-ada", "wallfacer", time.Now().Add(time.Hour))
 
 	for _, tt := range []struct {
 		name, peer, host string
@@ -137,21 +126,21 @@ func TestStart_KeyIsForThisComputerOnly(t *testing.T) {
 		{"through a proxy that names itself", keyGateLoopbackPeer, "localhost:8080", "Forwarded", false},
 	} {
 		t.Run(tt.name, func(t *testing.T) {
-			ask := func(target string, cookies []*http.Cookie) *httptest.ResponseRecorder {
-				req := keyGateRequest(t, target, tt.peer, "", cookies)
+			ask := func(target, bearer string) *httptest.ResponseRecorder {
+				req := keyGateRequest(t, target, tt.peer, bearer)
 				req.Host = tt.host
 				if tt.header != "" {
 					req.Header.Set(tt.header, "203.0.113.9")
 				}
 				return serve(sc, req)
 			}
-			if got := strings.Contains(ask("/board", nil).Body.String(), key); got != tt.want {
+			if got := strings.Contains(ask("/board", "").Body.String(), key); got != tt.want {
 				t.Errorf("the page has the key: %v, want %v", got, tt.want)
 			}
-			// Somebody who is signed in needs no key at this computer.
+			// Somebody with a token of their own needs no key at this computer.
 			want := map[bool]int{true: http.StatusOK, false: http.StatusUnauthorized}[tt.want]
-			if got := ask("/api/config", cookies).Code; got != want {
-				t.Errorf("signed in: status %d, want %d", got, want)
+			if got := ask("/api/config", token).Code; got != want {
+				t.Errorf("with a token: status %d, want %d", got, want)
 			}
 		})
 	}
@@ -177,7 +166,7 @@ func TestStart_KeyLeavesTheSandboxProxyToItsOwnCheck(t *testing.T) {
 		{"a token without the scope", lateretest.Token(t, signer, "u-1", "wallfacer-sandbox-proxy", time.Now().Add(time.Hour)), http.StatusForbidden, "sandbox_proxy_token_forbidden"},
 	} {
 		t.Run(tt.name, func(t *testing.T) {
-			w := serve(sc, keyGateRequest(t, "/internal/sandbox-proxy/llm/anthropic/v1/messages", keyGateRemotePeer, tt.bearer, nil))
+			w := serve(sc, keyGateRequest(t, "/internal/sandbox-proxy/llm/anthropic/v1/messages", keyGateRemotePeer, tt.bearer))
 			if w.Code != tt.want || !strings.Contains(w.Body.String(), tt.code) {
 				t.Errorf("status = %d %s, want %d with %s", w.Code, w.Body.String(), tt.want, tt.code)
 			}
@@ -187,40 +176,39 @@ func TestStart_KeyLeavesTheSandboxProxyToItsOwnCheck(t *testing.T) {
 
 // TestStart_PagesAreForThisComputer holds that the address of a page of a repository is given
 // only to who may use this server. The file itself is opened by the address alone, on a second page of the
-// page too, for which the browser sends no session.
+// page too, for which the browser sends no key.
 func TestStart_PagesAreForThisComputer(t *testing.T) {
-	_, jwks := lateretest.Keys(t)
 	isolateKeyGateEnv(t)
-	sc, configDir := runServerOn(t, 0, "AUTH_JWKS_URL="+jwks.URL+"\n")
-	ada := sessionCookiesOf(t, 0, configDir, "u-ada", "login-ada")
+	sc, configDir := runServerOn(t, 0, "")
+	key := ReadServerAPIKey(configDir)
 	folder := t.TempDir()
 	writeFile(t, filepath.Join(folder, "deck.html"), "<h1>Deck</h1>")
 
-	ask := func(method, target, body string, cookies []*http.Cookie) *httptest.ResponseRecorder {
-		req := keyGateRequest(t, target, keyGateLoopbackPeer, "", cookies)
+	ask := func(method, target, body, bearer string) *httptest.ResponseRecorder {
+		req := keyGateRequest(t, target, keyGateLoopbackPeer, bearer)
 		req.Method, req.Body = method, io.NopCloser(strings.NewReader(body))
 		req.Header.Set("Accept", "text/html")
 		return serve(sc, req)
 	}
-	made := ask(http.MethodPost, "/api/workspaces", fmt.Sprintf(`{"name":"w","folders":[%q]}`, folder), ada)
+	made := ask(http.MethodPost, "/api/workspaces", fmt.Sprintf(`{"name":"w","folders":[%q]}`, folder), key)
 	id := regexp.MustCompile(`"id":\s*"([^"]+)"`).FindStringSubmatch(made.Body.String())
 	if id == nil {
 		t.Fatalf("create a workspace: %d %s", made.Code, made.Body.String())
 	}
 	page := "/api/o/local/w/" + id[1] + "/explorer/page?" + url.Values{"workspace": {folder}, "path": {filepath.Join(folder, "deck.html")}}.Encode()
 
-	if w := ask(http.MethodGet, page, "", nil); w.Code != http.StatusUnauthorized {
-		t.Errorf("the page without an account = %d %s, want 401", w.Code, w.Body.String())
+	if w := ask(http.MethodGet, page, "", ""); w.Code != http.StatusUnauthorized {
+		t.Errorf("the page without the key = %d %s, want 401", w.Code, w.Body.String())
 	}
-	given := ask(http.MethodGet, page, "", ada).Body.String()
+	given := ask(http.MethodGet, page, "", key).Body.String()
 	address := regexp.MustCompile(`/page/[A-Z0-9]+/deck\.html`).FindString(given)
 	if address == "" {
 		t.Fatalf("the page for its owner = %s, want the address of the deck", given)
 	}
-	if w := ask(http.MethodGet, address, "", nil); w.Code != http.StatusOK || w.Body.String() != "<h1>Deck</h1>" {
+	if w := ask(http.MethodGet, address, "", ""); w.Code != http.StatusOK || w.Body.String() != "<h1>Deck</h1>" {
 		t.Errorf("GET %s = %d %s, want the deck", address, w.Code, w.Body.String())
 	}
-	if w := ask(http.MethodGet, "/page/invented/deck.html", "", ada); w.Code != http.StatusNotFound {
+	if w := ask(http.MethodGet, "/page/invented/deck.html", "", key); w.Code != http.StatusNotFound {
 		t.Errorf("an invented ticket = %d %s, want 404", w.Code, w.Body.String())
 	}
 }

@@ -4,15 +4,13 @@
 import { ref } from 'vue';
 
 import { ApiError } from '../api/client';
+import { fromServer, t } from '../i18n';
 import type { DevicePollResponse, DeviceStartResponse } from '../api/types';
 import { call } from '../stores/call';
 
 // idle: nothing in flight. starting: /start in flight. pending: waiting for the
 // user to approve. done: signed in. error: denied/expired/failed.
 export type DeviceSignInStatus = 'idle' | 'starting' | 'pending' | 'done' | 'error';
-
-/** Why the sign-in ended without an account. */
-export type DeviceSignInError = 'denied' | 'expired' | 'failed' | 'unreachable' | 'redirect_unavailable';
 
 // pollIntervalMs is the cadence for the local /poll endpoint (cheap, same
 // origin); the backend owns the slower upstream device-token polling.
@@ -23,7 +21,8 @@ export function useDeviceSignIn() {
   const userCode = ref('');
   const verificationUri = ref('');
   const verificationUriComplete = ref('');
-  const error = ref<DeviceSignInError | ''>('');
+  /** Why the sign-in ended without an account, as a sentence. */
+  const error = ref('');
 
   let poller: number | undefined;
 
@@ -32,6 +31,12 @@ export function useDeviceSignIn() {
       window.clearInterval(poller);
       poller = undefined;
     }
+  }
+
+  function fail(why: string) {
+    stopPolling();
+    error.value = why || t('Sign-in failed. Try again.');
+    status.value = 'error';
   }
 
   function reset() {
@@ -43,20 +48,18 @@ export function useDeviceSignIn() {
     error.value = '';
   }
 
-  // start begins the device flow, for an organization, or for the personal
-  // account with an empty id. Without one latere.ai decides. Returns true when
-  // the local flow started (the caller shows the modal) and false when device
-  // sign-in is unavailable (503), signaling the caller to fall back to the
-  // browser redirect. Other failures reject.
-  async function start(organization?: string): Promise<boolean> {
+  // start begins the device flow. Returns true when it started (the caller
+  // shows the modal) and false when latere.ai gives Wallfacer no code, signaling
+  // the caller to fall back to the browser redirect. Other failures reject.
+  async function start(): Promise<boolean> {
     reset();
     status.value = 'starting';
     let res: DeviceStartResponse;
     try {
-      res = await call('POST /api/auth/device/start', { body: organization ? { org_id: organization } : { personal: organization === '' } });
+      res = await call('POST /api/auth/device/start');
     } catch (e) {
       reset();
-      if (e instanceof ApiError && e.status === 503) return false;
+      if (e instanceof ApiError && e.code === 'sign_in_code_unavailable') return false;
       throw e;
     }
     userCode.value = res.user_code;
@@ -84,22 +87,12 @@ export function useDeviceSignIn() {
         break;
       case 'denied':
       case 'expired':
-        stopPolling();
-        error.value = res.status;
-        status.value = 'error';
-        break;
       case 'failed':
-        // Server-side failure (e.g. the token store could not persist the
-        // token). Distinct from user denial; surface it as a generic failure.
-        stopPolling();
-        error.value = 'failed';
-        status.value = 'error';
+        fail(fromServer(res.error ?? ''));
         break;
       case 'idle':
         // The flow vanished server-side (e.g. a competing start cancelled it).
-        stopPolling();
-        error.value = 'failed';
-        status.value = 'error';
+        fail('');
         break;
       // 'pending' — keep waiting.
     }
@@ -122,19 +115,15 @@ export function useDeviceSignIn() {
   // false in /api/config), so the modal explains instead of the browser
   // leaving for a sign-in that would not come back.
   function failRedirectUnavailable() {
-    stopPolling();
-    error.value = 'redirect_unavailable';
-    status.value = 'error';
+    fail(t('Sign-in cannot return to this page, because Wallfacer is not running on its usual port. Run “wallfacer auth login” in a terminal, or restart Wallfacer on that port.'));
   }
 
-  // Only a server without this kind of sign-in sends the person elsewhere. Any
-  // other failure is said here, on the page they are on.
+  // Any other failure than a missing code is said here, on the page they are on.
   async function loginOrFallback(fallback: () => void): Promise<void> {
     try {
       if (!(await start())) fallback();
-    } catch {
-      error.value = 'unreachable';
-      status.value = 'error';
+    } catch (e) {
+      fail(e instanceof ApiError ? e.message : '');
     }
   }
 

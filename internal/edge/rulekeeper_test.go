@@ -105,7 +105,7 @@ func TestRulesOfTheTeam(t *testing.T) {
 func TestRules_AreNotAskedForWhileTheServerIsOff(t *testing.T) {
 	team, ada := servertest.New(t)
 	hers, folder := inTeam(t, team, ada, testrepo.New(t, "a.md", "A"))
-	joined := openOrganizations(t.TempDir(), filepath.Join(hers.configDir, ".env"))
+	joined := openOrganizations(t.TempDir(), filepath.Join(hers.configDir, ".env"), nil)
 	m := (*joined.members.Load())[0]
 	token := heldToken{kept: joined.kept, of: m}
 	var on bool
@@ -162,7 +162,7 @@ func TestRules_AreNotAskedForWhileTheServerIsOff(t *testing.T) {
 func TestOpenOrganizations_WithABrokenFile(t *testing.T) {
 	dir := t.TempDir()
 	writeFile(t, filepath.Join(dir, "rules.json"), "{")
-	if n := openOrganizations(dir, filepath.Join(dir, ".env")).rules.Given("").Number; n != 0 {
+	if n := openOrganizations(dir, filepath.Join(dir, ".env"), nil).rules.Given("").Number; n != 0 {
 		t.Errorf("a broken file has the rules number %d", n)
 	}
 }

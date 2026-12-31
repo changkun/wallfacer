@@ -89,13 +89,10 @@ func Start(configDir string, cfg ServerConfig, vueDist, docsFS fs.FS) (_ *Server
 	if err != nil {
 		return nil, err
 	}
-	signIn, err := newAccount(settings, cfg.Addr, configDir)
-	if err != nil {
-		return nil, err
-	}
 	reg := metrics.NewRegistry()
 	connection := newGitHub(cfg.EnvFile)
-	joined := openOrganizations(configDir, cfg.EnvFile)
+	signIn := newAccount(context.Background(), settings, cfg.Addr, configDir)
+	joined := openOrganizations(configDir, cfg.EnvFile, signIn.keeper)
 	hookFiles, err := hookfile.Open(configDir)
 	if err != nil { // the person is asked again
 		logger.Main.Warn("which hooks of repositories are allowed is not known", "error", err)
@@ -166,7 +163,7 @@ func Start(configDir string, cfg ServerConfig, vueDist, docsFS fs.FS) (_ *Server
 		e.looker = cfg.Newer
 	}
 	e.startedIn = repositoryAt(cfg.StartedIn)
-	e.account = signIn.routes()
+	e.account.keeper, e.account.ctx, e.account.learn = signIn.keeper, ctx, joined.latere.learn
 	e.calendars = connected
 	e.speech = speechRoutes{choice}
 	e.backups = backupRoutes{backup.NewKeeper(
@@ -176,7 +173,7 @@ func Start(configDir string, cfg ServerConfig, vueDist, docsFS fs.FS) (_ *Server
 	joined.on.load(filepath.Join(configDir, "coordination-opt-in"), settings.lookup("WALLFACER_COORDINATION"))
 	joined.start(ctx, &links{
 		ctx: ctx, loop: loops.Go, core: h, workspaces: wsMgr, rules: joined.rules, on: &joined.on, configDir: configDir, version: cmp.Or(cfg.Version, "dev"),
-		configured: settings.lookup("WALLFACER_COORDINATION_URL"), latere: latereToken(ctx, signIn),
+		configured: settings.lookup("WALLFACER_COORDINATION_URL"), latere: newCommenter(signIn),
 	})
 
 	// A task that used up its context will not get further on its own, so

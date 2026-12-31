@@ -17,8 +17,8 @@ import (
 	"latere.ai/x/wallfacer/internal/notice"
 )
 
-// Edge is the core together with what only the computer of a person has: the
-// account with which they are signed in, the windows and the terminal of that
+// Edge is the core together with what only the computer of a person has: their
+// sign-in at Latere, the windows and the terminal of that
 // computer, their calendars, and the connection to a server over which people share
 // comments.
 type Edge struct {
@@ -60,11 +60,11 @@ var _ handler.Host = (*Edge)(nil)
 
 // SignIn says how the person signs in.
 func (e *Edge) SignIn() handler.SignIn {
-	provider := e.account.provider
-	if provider == nil {
+	keeper := e.account.keeper
+	if keeper == nil {
 		return handler.SignIn{}
 	}
-	return handler.SignIn{Offered: true, URL: provider.AuthURL(), ByRedirect: e.account.strayRedirect == nil}
+	return handler.SignIn{Offered: true, URL: keeper.Service(), ByRedirect: e.account.strayRedirect == nil}
 }
 
 // FolderWindow reports whether PickFolder can open a window for the person who

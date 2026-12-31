@@ -41,6 +41,8 @@ func (m *memberOf) Of(organization string) *handler.Team {
 	return nil
 }
 
+func (m *memberOf) Has(organization string) bool { return m.Of(organization) != nil }
+
 // becomes has the computer be in these organizations and in no other one. The workspaces of
 // which nobody has said it belong to the first.
 func (a *api) becomes(t *testing.T, m *memberOf, teams ...*handler.Team) {

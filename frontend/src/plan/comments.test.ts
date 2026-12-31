@@ -270,6 +270,11 @@ describe('the comments of a team', () => {
     await unfold();
     expect(text()).not.toMatch(/share|only you|only on this/i);
   });
+  it('stay here in a workspace whose comments the server does not have', async () => {
+    now = joined([], { comments: 'connected', comments_in: ['two'] });
+    await open({ of: 'latere:o-1' });
+    expect(text()).not.toMatch(/share|connected|comment server/i);
+  });
   it('are no matter without a server', async () => {
     now = joined([]);
     await open();

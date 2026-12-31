@@ -5,7 +5,9 @@ package edge
 
 import (
 	"context"
+	"fmt"
 	"io/fs"
+	"net"
 	"net/http"
 	"net/http/httptest"
 	"os"
@@ -121,3 +123,54 @@ func routes(e *Edge) http.Handler {
 
 // noDevice lets no other device of the person in.
 func noDevice(*http.Request) (*http.Request, context.CancelFunc, bool) { return nil, nil, false }
+
+// occupyPort binds an OS-assigned port for the life of the test and returns
+// it, so a server asked for that port has to fall back to another one. It is
+// the address that runServerOn asks for: on macOS and Windows one listener can
+// have a port on all addresses and another the same port on one of them.
+func occupyPort(t *testing.T) int {
+	t.Helper()
+	ln, err := net.Listen("tcp", "127.0.0.1:0")
+	if err != nil {
+		t.Fatalf("listen: %v", err)
+	}
+	t.Cleanup(func() {
+		if err := ln.Close(); err != nil {
+			t.Errorf("close occupying listener: %v", err)
+		}
+	})
+	return ln.Addr().(*net.TCPAddr).Port
+}
+
+// runServerOn boots the run tree asked to listen on port, with env as the
+// content of its env file, and returns it with its config directory.
+func runServerOn(t *testing.T, port int, env string) (*ServerComponents, string) {
+	t.Helper()
+	configDir := t.TempDir()
+	return runServerIn(t, configDir, port, env), configDir
+}
+
+// runServerIn is runServerOn with a config directory that there is already.
+func runServerIn(t *testing.T, configDir string, port int, env string) *ServerComponents {
+	t.Helper()
+	// Lookup prefers the shell over the env file, so a redirect URL exported
+	// in the developer's shell would decide these tests.
+	t.Setenv("AUTH_REDIRECT_URL", "")
+	envFile := filepath.Join(configDir, ".env")
+	writeFile(t, envFile, env)
+	sc := startServer(t, configDir, ServerConfig{
+		LogFormat: "text",
+		Addr:      fmt.Sprintf("127.0.0.1:%d", port),
+		DataDir:   filepath.Join(configDir, "data"),
+		EnvFile:   envFile,
+	}, edgetest.Console(), testFS(t))
+	t.Cleanup(sc.Shutdown)
+	return sc
+}
+
+// serve runs one request through the server's whole middleware stack.
+func serve(sc *ServerComponents, req *http.Request) *httptest.ResponseRecorder {
+	w := httptest.NewRecorder()
+	sc.Srv.Handler.ServeHTTP(w, req)
+	return w
+}

@@ -12,8 +12,6 @@ import (
 	"strings"
 	"testing"
 
-	"latere.ai/x/pkg/authkit/cli"
-
 	"latere.ai/x/wallfacer/internal/edge/edgetest"
 )
 
@@ -112,7 +110,6 @@ func TestCommand_ExitCodes(t *testing.T) {
 		{name: "restore of another file", args: []string{"restore", "env"}, code: 1, want: "the file is not a complete backup of Wallfacer"},
 		{name: "auth alone", args: []string{"auth"}, code: 2, want: "wallfacer auth login"},
 		{name: "unknown auth command", args: []string{"auth", "fold"}, code: 2, want: `unknown command "fold"`},
-		{name: "login without a client", args: []string{"auth", "login", "-no-browser", "-client-id="}, code: 1, want: "wallfacer auth login: oidc: missing AuthURL or ClientID"},
 		{name: "login for two contexts", args: []string{"auth", "login", "--no-browser", "--auth-url=http://127.0.0.1:1", "--personal", "--org=org-1"}, code: 1, want: "--personal and --org"},
 		{name: "web with a command that is none", args: []string{"web", "fold"}, code: 2, want: "wallfacer web backup [file]"},
 		{name: "web backup into two files", args: []string{"web", "backup", "a.zip", "b.zip"}, code: 2, want: "Usage: wallfacer web backup [file]"},
@@ -178,19 +175,15 @@ func TestCommand_SpecValidateUnreadableFolder(t *testing.T) {
 // TestCommand_AuthExitsOnAnUnreadableSignIn holds that a damaged token file is
 // an error to whoami and that logout reports a token it cannot remove.
 func TestCommand_AuthExitsOnAnUnreadableSignIn(t *testing.T) {
-	path, err := cli.DefaultFileTokenStorePath()
-	if err != nil {
-		t.Fatal(err)
-	}
-	t.Cleanup(func() { _ = os.RemoveAll(path) })
+	path := ownSignIn(t)
 	if err := os.MkdirAll(filepath.Dir(path), 0o700); err != nil {
 		t.Fatal(err)
 	}
 	if err := os.WriteFile(path, []byte("{"), 0o600); err != nil {
 		t.Fatal(err)
 	}
-	if code, out := runCommand(t, t.TempDir(), nil, "auth", "whoami"); code != 1 || !strings.Contains(out, "wallfacer auth whoami:") || !strings.Contains(out, "parse token") {
-		t.Errorf("whoami: exit code %d, want 1 and the parse error; output:\n%s", code, out)
+	if code, out := runCommand(t, t.TempDir(), nil, "auth", "whoami"); code != 1 || !strings.Contains(out, "wallfacer auth whoami:") || !strings.Contains(out, path) {
+		t.Errorf("whoami: exit code %d, want 1 and the file; output:\n%s", code, out)
 	}
 
 	// A directory with something in it stands where the file should be.

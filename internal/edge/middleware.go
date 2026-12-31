@@ -23,15 +23,10 @@ import (
 // withMiddleware wraps the routes in what every request passes, from the inside
 // out in the order written here.
 func withMiddleware(routes http.Handler, reg *metrics.Registry, settings serverSettings, a account, devices deviceRoutes, hostPort string) http.Handler {
-	next := requireKey(settings.ServerAPIKey, devices.admit)(routes)
-	// The two ways to say who is asking put the same identity into the request.
-	// CookieAuth runs first and OptionalAuth after it, so a token wins over a
-	// cookie. The server key is checked behind both, because an identity can
-	// stand in for it.
+	next := requireKey(settings.ServerAPIKey, devices.admit)(a.inTheNameOfThePerson(routes))
+	// The server key is checked behind it, because whoever shows a token of their
+	// own can do without the key.
 	next = latere.OptionalAuth(a.validator, next)
-	next = latere.CookieAuth(a.client, next)
-	// Signing in through the console signs in the machine as well.
-	next = newSessionTokenBridge(a.client, a.tokens).wrap(next)
 	next = refuseForeignOrigin(hostPort)(next)
 	// The log and the wallfacer_* series are not a hook of otel.Handler: it
 	// reports a class of status ("2xx") where the series carry the exact one, and

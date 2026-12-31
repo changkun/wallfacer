@@ -1,14 +1,13 @@
 // DeviceSignInModal is presentational: it renders the user code + verification
-// link while pending, a localized reason on error, and emits cancel/retry. It
+// link while pending, the reason on error, and emits cancel/retry. It
 // Teleports to <body>, so assertions query document.body.
 import { describe, it, expect, beforeEach, afterEach } from 'vitest';
 import { nextTick, h, createApp, type App } from 'vue';
 import { createPinia, setActivePinia } from 'pinia';
 import DeviceSignInModal from './DeviceSignInModal.vue';
-import type { DeviceSignInError, DeviceSignInStatus } from './useDeviceSignIn';
+import type { DeviceSignInStatus } from './useDeviceSignIn';
 import { control } from '../../tests/page';
 
-const NO_REDIRECT = 'Sign-in by redirect is not available, because Wallfacer is not running on its configured port. Sign in with a device code, or restart Wallfacer when that port is free.';
 let app: App | null = null;
 let host: HTMLElement;
 
@@ -17,7 +16,7 @@ function mount(props: {
   userCode?: string;
   verificationUri?: string;
   verificationUriComplete?: string;
-  error?: DeviceSignInError;
+  error?: string;
 }) {
   host = document.createElement('div');
   document.body.appendChild(host);
@@ -63,22 +62,15 @@ describe('DeviceSignInModal', () => {
     expect(link.getAttribute('href')).toBe('https://auth.latere.ai/device?user_code=ABCD-1234');
   });
 
-  it('shows a localized reason and a retry action on error', async () => {
-    const { events } = mount({ status: 'error', error: 'expired' });
+  it('shows the reason and a retry action on error', async () => {
+    const { events } = mount({ status: 'error', error: 'The code expired. Try again.' });
     await nextTick();
     const err = document.body.querySelector('.device-error') as HTMLElement;
-    expect(err.textContent).toContain('expired');
+    expect(err.textContent).toBe('The code expired. Try again.');
 
     control('Retry').click();
     await nextTick();
     expect(events.retry).toBe(1);
-  });
-
-  it('shows the redirect-unavailable sentence for its reason', async () => {
-    mount({ status: 'error', error: 'redirect_unavailable' });
-    await nextTick();
-    const err = document.body.querySelector('.device-error') as HTMLElement;
-    expect(err.textContent).toBe(NO_REDIRECT);
   });
 
   it('emits cancel from the pending cancel button', async () => {

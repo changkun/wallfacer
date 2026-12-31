@@ -12,6 +12,7 @@ import (
 	"strings"
 	"testing"
 
+	"latere.ai/x/wallfacer/internal/auth/latere/lateretest"
 	"latere.ai/x/wallfacer/internal/edge/edgetest"
 	"latere.ai/x/wallfacer/internal/pkg/folderlock"
 	"latere.ai/x/wallfacer/internal/running"
@@ -40,9 +41,8 @@ func TestCommand_RunMovesTheEarlierFolder(t *testing.T) {
 	if err := os.Mkdir(was, 0o755); err != nil {
 		t.Fatal(err)
 	}
-	service, folder, saved := "AUTH_URL="+newIdentityService(t).URL, t.TempDir(), filepath.Join(t.TempDir(), "saved")
+	service, folder, saved := "AUTH_URL="+lateretest.NewService(t).URL, t.TempDir(), filepath.Join(t.TempDir(), "saved")
 	var in, task string
-	var signedIn []*http.Cookie
 	t.Run("before", func(t *testing.T) {
 		t.Setenv("WALLFACER_HOME", was) // a folder that is named stays where it is
 		s := startRun(t, was, edgetest.Docs(), service)
@@ -53,8 +53,7 @@ func TestCommand_RunMovesTheEarlierFolder(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		resp, _ = s.withCookies(t, "/callback?"+url.Values{"code": {to.Query().Get("nonce")}, "state": {to.Query().Get("state")}}.Encode(), resp.Cookies())
-		signedIn = resp.Cookies()
+		s.withCookies(t, "/callback?"+url.Values{"code": {to.Query().Get("nonce") + " "}, "state": {to.Query().Get("state")}}.Encode(), resp.Cookies())
 	})
 	if got := ConfigDir(); got != was {
 		t.Fatalf("a command looks in %s, want %s", got, was)
@@ -77,9 +76,8 @@ func TestCommand_RunMovesTheEarlierFolder(t *testing.T) {
 	if !strings.HasSuffix(saving.Restore, " restore <file>") {
 		t.Errorf("the command that restores is %q, want no folder in it", saving.Restore)
 	}
-	s.key = "" // the session is all that the browser has
-	if resp, body := s.withCookies(t, "/api/config", signedIn); resp.StatusCode != http.StatusOK {
-		t.Errorf("who was signed in gets %d %s", resp.StatusCode, body)
+	if _, body := s.do(t, http.MethodGet, "/api/me", ""); !strings.Contains(body, `"sub":"u-1"`) {
+		t.Errorf("who is signed in after the move: %s", body)
 	}
 }
 

@@ -11,6 +11,7 @@ import (
 	"strings"
 	"testing"
 
+	"latere.ai/x/wallfacer/internal/auth/latere/lateretest"
 	"latere.ai/x/wallfacer/internal/signin/signintest"
 	"latere.ai/x/wallfacer/internal/store/postgres/postgrestest"
 	"latere.ai/x/wallfacer/internal/testenv/testwait"
@@ -20,7 +21,7 @@ import (
 // was signed in still is.
 func TestCommand_WebBackupAndRestore(t *testing.T) {
 	first, second, dir, daily := postgrestest.URL(t), postgrestest.URL(t), t.TempDir(), t.TempDir()
-	ids, company := newIdentityService(t), signintest.New(t)
+	ids, company := lateretest.NewService(t), signintest.New(t)
 	var ada *visitor
 	t.Run("the server that is saved", func(t *testing.T) {
 		web := startWebOf(t, ids, company, "WALLFACER_DATABASE_URL="+first, "WALLFACER_BACKUP_DIR="+daily)

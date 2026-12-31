@@ -27,7 +27,7 @@ async function give(organization: string) {
   <AppDialog :open="!!folder" title="Owner" :description="folder ? shortPath(folder.path) : ''" @close="close">
     <p v-if="opening.error.value" class="whose__error" role="alert">{{ opening.error.value }}</p>
     <div class="list-rows">
-      <button v-for="o in [...organizations.list, ONLY_YOU]" :key="o.id" type="button" class="list-row" :disabled="opening.busy()" @click="give(o.id)">
+      <button v-for="o in [...organizations.owners.filter((o) => o.open), ONLY_YOU]" :key="o.id" type="button" class="list-row" :disabled="opening.busy()" @click="give(o.id)">
         <AppIcon :name="o.id ? 'team' : 'user'" />
         <span class="list-row__name">{{ o.name }}</span>
         <AppIcon class="list-row__end" name="chevron-right" :size="14" />

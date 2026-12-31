@@ -148,15 +148,12 @@ func (e *Edge) ownEndpoints() map[string]endpoint {
 		"MakeBackup":   {serve: e.backups.MakeBackup},
 
 		// Sign-in at latere.ai.
-		"Login":        {serve: e.account.Login},
-		"Callback":     {serve: e.account.Callback},
-		"Logout":       {serve: e.account.Logout},
-		"LogoutNotify": {serve: e.account.LogoutNotify},
-		"AuthMe":       {serve: e.account.AuthMe},
-		"SwitchOrg":    {serve: e.account.SwitchOrg},
+		"Login":    {serve: e.account.Login},
+		"Callback": {serve: e.account.Callback},
+		"Logout":   {serve: e.account.Logout},
+		"AuthMe":   {serve: e.account.AuthMe},
 
-		// Sign-in with a device code (RFC 8628). Where the token has no place to be
-		// kept it answers 503, which tells the console to use the redirect sign-in.
+		// Sign-in with a device code (RFC 8628).
 		"AuthDeviceStart":  {serve: e.account.AuthDeviceStart},
 		"AuthDevicePoll":   {serve: e.account.AuthDevicePoll},
 		"AuthDeviceCancel": {serve: e.account.AuthDeviceCancel},

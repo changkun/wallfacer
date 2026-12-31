@@ -14,7 +14,9 @@ import (
 	"latere.ai/x/wallfacer/internal/failure"
 	"latere.ai/x/wallfacer/internal/joining"
 	"latere.ai/x/wallfacer/internal/joining/client"
+	"latere.ai/x/wallfacer/internal/logger"
 	"latere.ai/x/wallfacer/internal/reply"
+	"latere.ai/x/wallfacer/internal/workspace"
 )
 
 var (
@@ -51,7 +53,7 @@ func (o *organization) state(on bool) connectionState {
 		return connectionStands
 	case !o.signedIn():
 		return connectionSignedOut
-	case o.connector.AuthRejected():
+	case o.refused(), o.connector.AuthRejected():
 		return connectionRefused
 	}
 	return connectionBegins
@@ -76,9 +78,13 @@ type organizationHere struct {
 type organizationsHere struct {
 	On            bool               `json:"on"` // it may connect to them
 	Organizations []organizationHere `json:"organizations"`
+	// Latere are those at latere.ai. They need no connection.
+	Latere []organizationAtLatere `json:"latere"`
 	// Comments is the state of the server that whoever runs Wallfacer has named for the
 	// comments on specs. It is empty without one, and while an organization is joined.
 	Comments connectionState `json:"comments,omitzero"`
+	// CommentsIn are the IDs of the workspaces whose comments that server has.
+	CommentsIn []string `json:"comments_in"`
 	// Computer is the name that a server is told.
 	Computer string      `json:"computer"`
 	Joining  *joiningNow `json:"joining,omitzero"`
@@ -86,7 +92,15 @@ type organizationsHere struct {
 
 func (o *organizations) here() organizationsHere {
 	on := o.on.is()
-	here := organizationsHere{On: on, Organizations: []organizationHere{}, Computer: client.ComputerName(), Joining: o.attempt.state()}
+	here := organizationsHere{On: on, Organizations: []organizationHere{}, CommentsIn: []string{}, Computer: client.ComputerName(), Joining: o.attempt.state()}
+	var workspaces []workspace.Workspace
+	if o.links != nil {
+		var err error
+		if workspaces, err = o.links.workspaces.ListWorkspaces(); err != nil {
+			logger.Main.Warn("to which organizations the workspaces belong is not known", "error", err)
+		}
+	}
+	here.Latere = o.latere.list(workspaces)
 	for _, one := range all(&o.joined) {
 		here.Organizations = append(here.Organizations, organizationHere{
 			ID: one.Key(), Name: cmp.Or(one.Organization, string(one.Server)), Server: string(one.Server),
@@ -95,6 +109,11 @@ func (o *organizations) here() organizationsHere {
 	}
 	if c := o.commented.Load(); c != nil {
 		here.Comments = c.state(on)
+		for _, ws := range workspaces {
+			if o.commentsOn(ws.Organization) {
+				here.CommentsIn = append(here.CommentsIn, ws.ID)
+			}
+		}
 	}
 	return here
 }

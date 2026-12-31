@@ -6,115 +6,55 @@ package edge
 import (
 	"context"
 	"errors"
-	"log/slog"
 	"net/http"
-	"net/url"
 	"sync"
 	"time"
 
-	"golang.org/x/oauth2"
-	"latere.ai/x/pkg/authkit/cli"
-	"latere.ai/x/pkg/authkit/oidc"
-
+	"latere.ai/x/wallfacer/internal/auth/latere/login"
 	"latere.ai/x/wallfacer/internal/failure"
+	"latere.ai/x/wallfacer/internal/logger"
 	"latere.ai/x/wallfacer/internal/reply"
 )
 
-// deviceAuth drives the local SPA's RFC 8628 device-code sign-in via three
-// endpoints:
+// codeSignIn is a sign-in with a code from the console (RFC 8628):
 //
 //	POST /api/auth/device/start  -> { user_code, verification_uri, ... }
 //	GET  /api/auth/device/poll   -> { status: pending | done | denied, ... }
 //	POST /api/auth/device/cancel -> {}
 //
-// Token persistence is done via cli.FileTokenStore at
-// <UserConfigDir>/latere/token.json, the same path latere-cli and the
-// `wallfacer auth login` CLI use, so all three share a single login.
-//
-// One concurrent device flow at a time; an in-flight flow is overwritten
-// when /start is called again (the previous flow is cancelled).
-//
-// Both fields are required. A server that offers no sign-in with a code has no
-// deviceAuth.
-type deviceAuth struct {
-	OIDC  *oidc.Client
-	Store cli.TokenStore
-
-	mu   sync.Mutex
-	flow *deviceFlowState
+// There is one at a time. Whoever starts another one ends the first.
+type codeSignIn struct {
+	mu  sync.Mutex
+	now *askedCode // nil while none is under way
 }
 
-type deviceFlowState struct {
-	ctx       context.Context
-	cancel    context.CancelFunc
-	done      chan struct{}
-	expiresAt time.Time
-
-	// Populated when the poll loop finishes.
-	finalErr error
-	// token holds the issued token once the poll loop succeeds, so the poll
-	// request that observes completion can mint the session cookie (the start
-	// goroutine's ResponseWriter is long gone by then). Nil on error.
-	token *oauth2.Token
+// askedCode is a code that waits to be confirmed. err is there once done is closed.
+type askedCode struct {
+	give func() // gives up waiting
+	done chan struct{}
+	err  error
 }
 
-// AuthDeviceStart begins a sign-in with a code. One for an organization is also
-// how the person who is signed in changes to it: the code leads to a session for
-// the other organization, and the present one lasts until then.
-func (a *accountRoutes) AuthDeviceStart(w http.ResponseWriter, r *http.Request) {
-	if a.device == nil {
-		deviceUnavailable(w, r)
-		return
+// replace makes next the sign-in that is under way, and ends the one before.
+func (s *codeSignIn) replace(next *askedCode) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if s.now != nil {
+		s.now.give()
 	}
-	req, ok := failure.DecodeOptional[startRequest](w, r)
-	if !ok {
-		return
-	}
-	// Whoever is not signed in can be asked for no list, and signs in anew.
-	if req.OrgID != "" {
-		if why, err := a.notMember(w, r, req.OrgID); why != nil && *why != failure.SignInRequired {
-			why.Answer(w, r, err)
-			return
-		}
-	}
-	a.device.start(w, r, *req)
-}
-
-// AuthDevicePoll says how far the sign-in with a code is.
-func (a *accountRoutes) AuthDevicePoll(w http.ResponseWriter, r *http.Request) {
-	if a.device == nil {
-		deviceUnavailable(w, r)
-		return
-	}
-	a.device.poll(w, r)
-}
-
-// AuthDeviceCancel ends a sign-in with a code that is on its way.
-func (a *accountRoutes) AuthDeviceCancel(w http.ResponseWriter, r *http.Request) {
-	if a.device == nil {
-		deviceUnavailable(w, r)
-		return
-	}
-	a.device.cancel(w, r)
+	s.now = next
 }
 
 var (
-	failSignInCodeUnavailable = failure.New(http.StatusServiceUnavailable, "sign_in_code_unavailable",
-		"This server does not support signing in with a code.")
+	failSignInCodeUnavailable = failure.New(http.StatusConflict, "sign_in_code_unavailable",
+		"The sign-in service does not support signing in with a code here.")
 	failSignInCodeNotGiven = failure.New(http.StatusBadGateway, "sign_in_code_not_given",
 		"The sign-in service did not return a code. Check the network and try again.")
+	failSignInAtComputer = failure.New(http.StatusConflict, "sign_in_at_computer",
+		"Sign in on the computer that runs Wallfacer.")
+	failSignInElsewhere = failure.New(http.StatusConflict, "sign_in_elsewhere",
+		"This computer is signed in at another sign-in service. Sign out there first.")
 )
-
-func deviceUnavailable(w http.ResponseWriter, r *http.Request) {
-	failSignInCodeUnavailable.Answer(w, r, nil)
-}
-
-// startRequest says for whom the person signs in. Without both, the sign-in
-// service decides.
-type startRequest struct {
-	OrgID    string `json:"org_id,omitempty"`
-	Personal bool   `json:"personal,omitzero"` // the personal account, and no organization
-}
 
 // startResponse has the code and the page to enter it on.
 //
@@ -126,76 +66,39 @@ type startResponse struct {
 	ExpiresIn               int    `json:"expires_in"` // seconds
 }
 
-func (d *deviceAuth) start(w http.ResponseWriter, r *http.Request, req startRequest) {
-	d.mu.Lock()
-	if d.flow != nil {
-		// Cancel the in-flight flow before starting a new one.
-		d.flow.cancel()
-		d.flow = nil
+// AuthDeviceStart begins a sign-in with a code. When the service gives none to this program, it
+// answers with the code of [failSignInCodeUnavailable], and the console goes to /login. That way
+// is open to the computer itself only.
+func (a *accountRoutes) AuthDeviceStart(w http.ResponseWriter, r *http.Request) {
+	if a.keeper == nil {
+		failNoSignIn.Answer(w, r, nil)
+		return
 	}
-	d.mu.Unlock()
-
-	// The sign-in is completed on another device after this request has been
-	// answered, so the flow drops the request's cancellation.
-	ctx, cancel := context.WithTimeout(context.WithoutCancel(r.Context()), 15*time.Minute)
-	extra := url.Values{}
-	if req.Personal || req.OrgID != "" {
-		extra["org_id"] = []string{req.OrgID}
-	}
-
-	da, err := d.OIDC.DeviceAuth(ctx, extra)
-	if err != nil {
-		cancel()
+	a.code.replace(nil)
+	code, err := a.keeper.Code(r.Context(), "")
+	switch {
+	case errors.Is(err, login.ErrNoCodes) && !fromThisComputer(r):
+		failSignInAtComputer.Answer(w, r, err)
+		return
+	case errors.Is(err, login.ErrNoCodes):
+		failSignInCodeUnavailable.Answer(w, r, err)
+		return
+	case err != nil:
 		failSignInCodeNotGiven.Answer(w, r, err)
 		return
 	}
-
-	verify := da.VerificationURIComplete
-	if verify == "" {
-		verify = da.VerificationURI
-	}
-
-	flow := &deviceFlowState{
-		ctx:       ctx,
-		cancel:    cancel,
-		done:      make(chan struct{}),
-		expiresAt: da.Expiry,
-	}
-	if da.Expiry.IsZero() {
-		// oauth2 sometimes omits Expiry; fall back to ExpiresIn semantics.
-		flow.expiresAt = time.Now().Add(15 * time.Minute)
-	}
-
-	d.mu.Lock()
-	d.flow = flow
-	d.mu.Unlock()
-
+	// It is confirmed long after this request, on another page.
+	ctx, give := context.WithDeadline(a.ctx, code.Expires)
+	asked := &askedCode{give: give, done: make(chan struct{})}
+	a.code.replace(asked)
 	go func() {
-		defer close(flow.done)
-		tok, perr := d.OIDC.DeviceAccessToken(flow.ctx, da)
-		if perr != nil {
-			d.mu.Lock()
-			flow.finalErr = perr
-			d.mu.Unlock()
-			return
-		}
-		if perr := d.Store.Save(tok); perr != nil {
-			d.mu.Lock()
-			flow.finalErr = perr
-			d.mu.Unlock()
-			return
-		}
-		d.mu.Lock()
-		flow.token = tok
-		d.mu.Unlock()
+		defer give()
+		defer close(asked.done)
+		asked.err = a.keeper.Confirmed(ctx, code)
 	}()
-
-	expiresIn := max(int(time.Until(flow.expiresAt).Seconds()), 0)
 	reply.JSON(w, http.StatusOK, startResponse{
-		VerificationURI:         da.VerificationURI,
-		VerificationURIComplete: verify,
-		UserCode:                da.UserCode,
-		ExpiresIn:               expiresIn,
+		VerificationURI: code.Page, VerificationURIComplete: code.Filled, UserCode: code.Text,
+		ExpiresIn: max(int(time.Until(code.Expires).Seconds()), 0),
 	})
 }
 
@@ -219,66 +122,43 @@ const (
 	deviceFailed  deviceStatus = "failed"
 )
 
-// signInFailed says why a sign-in did not work. Only what the sign-in service
-// says counts as denied or expired.
-func signInFailed(err error) pollResponse {
-	if refused, ok := errors.AsType[*oauth2.RetrieveError](err); ok {
-		switch refused.ErrorCode {
-		case "expired_token":
-			return pollResponse{Status: deviceExpired, Error: "The code has expired. Start again."}
-		case "access_denied":
-			return pollResponse{Status: deviceDenied, Error: "The sign-in was denied."}
-		}
-	}
-	return pollResponse{Status: deviceFailed, Error: "The sign-in failed. See the server log."}
-}
-
-func (d *deviceAuth) poll(w http.ResponseWriter, _ *http.Request) {
-	d.mu.Lock()
-	flow := d.flow
-	d.mu.Unlock()
-
-	if flow == nil {
+// AuthDevicePoll says how far the sign-in with a code is.
+func (a *accountRoutes) AuthDevicePoll(w http.ResponseWriter, _ *http.Request) {
+	a.code.mu.Lock()
+	defer a.code.mu.Unlock()
+	if a.code.now == nil {
 		reply.JSON(w, http.StatusOK, pollResponse{Status: deviceIdle})
 		return
 	}
 	select {
-	case <-flow.done:
-		d.mu.Lock()
-		err := flow.finalErr
-		tok := flow.token
-		// Clear the flow now that it's terminal.
-		d.flow = nil
-		d.mu.Unlock()
-		// Release the flow's context timer (the 15-minute WithTimeout created in
-		// start). The poll goroutine has already returned, so this is a pure
-		// resource release, not a cancellation.
-		flow.cancel()
-		if err != nil {
-			slog.Warn("device-auth: sign-in failed", "error", err)
-			reply.JSON(w, http.StatusOK, signInFailed(err))
-			return
-		}
-		// Mint the session cookie on this response so /api/me reflects the
-		// sign-in. The token is also in the shared file store (for the CLI /
-		// coordination connector), but /api/me reads the cookie session. A
-		// cookie-write failure is non-fatal: the login still succeeded and the
-		// file-store consumers work; the SPA's fetchMe just falls back to 204.
-		if err := d.OIDC.SetSession(w, oidc.SessionFromToken(tok, 0)); err != nil {
-			slog.Warn("device-auth: set session cookie", "error", err)
-		}
-		reply.JSON(w, http.StatusOK, pollResponse{Status: deviceDone})
+	case <-a.code.now.done:
+		err := a.code.now.err
+		a.code.now = nil
+		reply.JSON(w, http.StatusOK, ended(err))
 	default:
 		reply.JSON(w, http.StatusOK, pollResponse{Status: devicePending})
 	}
 }
 
-func (d *deviceAuth) cancel(w http.ResponseWriter, _ *http.Request) {
-	d.mu.Lock()
-	if d.flow != nil {
-		d.flow.cancel()
-		d.flow = nil
+// ended says how a sign-in with a code has ended.
+func ended(err error) pollResponse {
+	switch {
+	case err == nil:
+		return pollResponse{Status: deviceDone}
+	case errors.Is(err, login.ErrExpired), errors.Is(err, context.DeadlineExceeded):
+		return pollResponse{Status: deviceExpired, Error: "The code expired. Try again."}
+	case errors.Is(err, login.ErrDenied):
+		return pollResponse{Status: deviceDenied, Error: "Sign-in was denied."}
 	}
-	d.mu.Unlock()
+	logger.Main.Warn("somebody has tried to sign in at Latere, and could not", "error", err)
+	if errors.Is(err, login.ErrElsewhere) {
+		return pollResponse{Status: deviceFailed, Error: failSignInElsewhere.Message()}
+	}
+	return pollResponse{Status: deviceFailed, Error: "Sign-in failed. Try again."}
+}
+
+// AuthDeviceCancel ends a sign-in with a code that is on its way.
+func (a *accountRoutes) AuthDeviceCancel(w http.ResponseWriter, _ *http.Request) {
+	a.code.replace(nil)
 	w.WriteHeader(http.StatusNoContent)
 }

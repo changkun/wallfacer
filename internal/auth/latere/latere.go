@@ -1,10 +1,9 @@
 // SPDX-FileCopyrightText: 2026 Changkun Ou
 // SPDX-License-Identifier: MIT
 
-// Package latere finds out who sends a request through the sign-in at
-// latere.ai: from a bearer token, which it checks against the public keys of the
-// service ([OptionalAuth], [Auth]), or from the session cookie of a browser
-// ([CookieAuth]). Either way auth.PrincipalFromContext returns who it is.
+// Package latere finds out who sends a request from a bearer token of the sign-in
+// service at latere.ai, which it checks against the public keys of the service
+// ([OptionalAuth], [Auth]). auth.PrincipalFromContext returns who it is.
 //
 // It is a package of its own because the core of wallfacer reads who asks and
 // has no library for sign-in. The commands put it in front of the core.
@@ -106,35 +105,6 @@ func Auth(v *jwt.Validator, refuse func(w http.ResponseWriter, r *http.Request, 
 		id, err := bearerAuth.Authenticate(r)
 		if err != nil {
 			refuse(w, r, err)
-			return
-		}
-		next.ServeHTTP(w, withIdentity(r, id))
-	})
-}
-
-// CookieAuth resolves the principal from the encrypted session cookie when no
-// Bearer-sourced identity is already present, via the shared
-// oidc.SessionAuthenticator (which trusts the AES-GCM-authenticated cookie —
-// the platform-canonical posture). A nil client returns next unchanged.
-//
-// Behavior matrix:
-//
-//	identity already in ctx     -> pass through unchanged
-//	no cookie / decode failure  -> pass through anonymous
-//	cookie decodes              -> inject the identity, proceed
-func CookieAuth(client *oidc.Client, next http.Handler) http.Handler {
-	if client == nil {
-		return next
-	}
-	sess := oidc.NewSessionAuthenticator(client)
-	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		if _, already := auth.PrincipalFromContext(r.Context()); already {
-			next.ServeHTTP(w, r)
-			return
-		}
-		id, err := sess.Authenticate(r)
-		if err != nil {
-			next.ServeHTTP(w, r)
 			return
 		}
 		next.ServeHTTP(w, withIdentity(r, id))

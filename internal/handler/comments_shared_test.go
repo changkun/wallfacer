@@ -64,6 +64,7 @@ type theTeam struct{ *Team }
 
 func (t theTeam) Of(string) *Team { return t.Team }
 func (t theTeam) Joined() []*Team { return []*Team{t.Team} }
+func (t theTeam) Has(string) bool { return true }
 
 // joinsAs has a computer share comments with a team as one of its members.
 func joinsAs(h *Handler, id string) *Team {

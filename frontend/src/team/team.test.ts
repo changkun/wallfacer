@@ -3,7 +3,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { BoardTask, SharedBoardView, Task, TeamBoardState } from '../api/types';
 import { aBoardTask, aDetail, aView, hoursAgo } from '../../tests/board';
 import { settingsWith } from '../../tests/models';
-import { anOrganization, chess, joined } from '../../tests/organizations';
+import { anOrganization, atLatere, chess, joined } from '../../tests/organizations';
 import { aFile, aKept, drop as dropFiles, keeping, listed } from '../../tests/files';
 import { alerts, aWorkspace, control, FakeStream, field, fill, key, openWorkspace, press, Refusal, serve, settle, show, stores, textIn, together, wordsOf, type Answers, type Said } from '../../tests/page';
 import { SEARCH, withProjects } from '../../tests/projects';
@@ -380,6 +380,19 @@ describe('the settings of a workspace', () => {
     await pick('Only you');
     expect(server.sent('PUT /api/workspaces/one')).toEqual([{ organization: chess().id }, { organization: '' }]);
     expect(wordsOf(team()!)).toMatch(/Owner ?Only you/);
+    expect(wordsOf(team()!)).not.toContain('Board');
+  });
+
+  it('give it to an organization at latere.ai, which shares no board', async () => {
+    const [studio, left] = [atLatere(), atLatere({ id: 'latere:o-2', name: 'Old club', member: false })];
+    const server = await settings({ organization: '' }, null, {
+      'GET /api/organizations': joined([], { latere: [studio, left] }), 'PUT /api/workspaces/one': (body: object) => ({ ...ofAcme, ...body }),
+    });
+    await press(/^Owner/, team()!);
+    expect([...document.querySelectorAll('[role="option"]')].map(wordsOf)).toEqual(['Design Studio Organization at latere.ai', 'Only you']);
+    await pick(/^Design Studio/);
+    expect(server.sent('PUT /api/workspaces/one')).toEqual([{ organization: studio.id }]);
+    expect(wordsOf(team()!)).toMatch(/Owner ?Design Studio/);
     expect(wordsOf(team()!)).not.toContain('Board');
   });
 

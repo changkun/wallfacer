@@ -5,103 +5,99 @@ package edge
 
 import (
 	"cmp"
+	"context"
 	"crypto/sha256"
 	"encoding/hex"
-	"errors"
 	"fmt"
 	"net"
+	"net/http"
 	"net/url"
-	"path/filepath"
 	"slices"
 	"strconv"
-	"strings"
 
-	"latere.ai/x/pkg/authkit/cli"
 	"latere.ai/x/pkg/authkit/jwt"
 	"latere.ai/x/pkg/authkit/oidc"
 
+	"latere.ai/x/wallfacer/internal/auth"
 	"latere.ai/x/wallfacer/internal/auth/latere"
+	"latere.ai/x/wallfacer/internal/auth/latere/login"
 	"latere.ai/x/wallfacer/internal/envconfig"
 	"latere.ai/x/wallfacer/internal/github"
 	"latere.ai/x/wallfacer/internal/homefolder"
 	"latere.ai/x/wallfacer/internal/logger"
 )
 
-// account is the sign-in of the server: the client of the identity service, and
-// what it takes to accept and to obtain that service's tokens.
-//
-// Its zero value offers no sign-in: a board on the person's own computer needs
-// none. Once one of signInSettings is set there is one, and the defaults name the
-// public "wallfacer" client of latere.ai, which has no secret, for the rest.
+// account is the sign-in of this computer at Latere as the server uses it, and what it takes to
+// accept the tokens of that service.
 type account struct {
-	config oidc.Config
-	client *oidc.Client
+	// keeper is nil where a sign-in has no place.
+	keeper *login.Keeper
 	// audience is the one audience a token must be made out to for this API:
 	// AUTH_AUDIENCE, or the client id. A login token and a token for another
 	// service are refused. A local instance reaches the API of another one with
-	// a token it has minted for this audience from its own session.
-	audience  string
+	// a token it has minted for this audience from its own sign-in.
+	audience string
+	// validator checks the tokens that a request carries. It is nil while no setting asks for
+	// that: the person at the computer needs none.
 	validator *jwt.Validator
-	// tokens keeps the login of this machine, which `wallfacer auth login` and
-	// the latere command line share. It is nil when no file can hold it.
-	tokens cli.TokenStore
+	// redirectURL is where a browser comes back to after a sign-in.
+	redirectURL string
 	// ownRedirect is set when the redirect URL was derived from the listen
 	// address. One that was configured names the address the server is reached
 	// on, whatever port it listens on.
 	ownRedirect bool
+	// registered is set for the client that this program is at Latere. The service sends a
+	// browser back for it to one port only.
+	registered bool
 }
 
-// signInSettings are the variables that ask for a sign-in at latere.ai or at
-// another service of its kind. The comments that go over
-// WALLFACER_COORDINATION_URL are written in the name of the one who signs in.
-var signInSettings = []string{
+// tokenSettings are the variables that ask for tokens of latere.ai, or of another service of its
+// kind, to be accepted.
+var tokenSettings = []string{
 	"AUTH_URL", "AUTH_CLIENT_ID", "AUTH_CLIENT_SECRET", "AUTH_REDIRECT_URL", "AUTH_COOKIE_KEY",
 	"AUTH_AUDIENCE", "AUTH_JWKS_URL", "AUTH_ISSUER", "WALLFACER_COORDINATION_URL",
 }
 
-func newAccount(settings serverSettings, addr, configDir string) (account, error) {
-	if !slices.ContainsFunc(signInSettings, func(name string) bool { return settings.lookup(name) != "" }) {
-		return account{}, nil
+func newAccount(ctx context.Context, settings serverSettings, addr, configDir string) account {
+	config := login.Settings(settings.lookup)
+	configured := config.RedirectURL
+	config.AuthURL = cmp.Or(config.AuthURL, login.Service)
+	config.ClientID = cmp.Or(config.ClientID, login.Client)
+	config.RedirectURL = cmp.Or(configured, defaultRedirectURL(addr))
+	config.CookieName = earlierSessionCookie(configDir)
+	keeper, err := login.Open(ctx, config, settings.lookup("AUTH_ISSUER"))
+	switch {
+	case keeper == nil:
+		logger.Main.Warn("nobody can sign in at Latere here", "error", err)
+	case err != nil:
+		logger.Main.Warn("the sign-in that an earlier Wallfacer had is not taken over", "error", err)
 	}
-	configured := oidc.Config{
-		AuthURL:      settings.lookup("AUTH_URL"),
-		ClientID:     settings.lookup("AUTH_CLIENT_ID"),
-		ClientSecret: settings.lookup("AUTH_CLIENT_SECRET"),
-		RedirectURL:  settings.lookup("AUTH_REDIRECT_URL"),
-		CookieKey:    settings.lookup("AUTH_COOKIE_KEY"),
+	a := account{
+		keeper: keeper, audience: cmp.Or(settings.lookup("AUTH_AUDIENCE"), config.ClientID),
+		redirectURL: config.RedirectURL, ownRedirect: configured == "",
+		registered: config.AuthURL == login.Service && config.ClientID == login.Client,
 	}
-	config, err := resolveAuthConfig(configured, addr, configDir)
-	if err != nil {
-		return account{}, fmt.Errorf("auth: resolve configuration: %w", err)
+	if slices.ContainsFunc(tokenSettings, func(name string) bool { return settings.lookup(name) != "" }) {
+		a.validator = latere.BuildValidator(config, settings.lookup("AUTH_JWKS_URL"), settings.lookup("AUTH_ISSUER"), a.audience)
 	}
-	client := oidc.New(config)
-	if client == nil {
-		return account{}, errors.New("auth: client construction failed; check AUTH_* configuration")
-	}
-	audience := cmp.Or(settings.lookup("AUTH_AUDIENCE"), config.ClientID)
-	return account{
-		config:      config,
-		client:      client,
-		audience:    audience,
-		validator:   latere.BuildValidator(config, settings.lookup("AUTH_JWKS_URL"), settings.lookup("AUTH_ISSUER"), audience),
-		tokens:      newCoordinationTokenStore(),
-		ownRedirect: configured.RedirectURL == "",
-	}, nil
+	return a
 }
 
-// routes returns what answers the console about the account. Beside the sign-in
-// of the browser it offers one with a code (RFC 8628). The session that ends in
-// is encrypted by the same client, and the token goes to the store that the rest
-// of this machine reads.
-func (a account) routes() accountRoutes {
-	if a.client == nil {
-		return accountRoutes{}
+// inTheNameOfThePerson has every request that names nobody be one of the person who is signed in
+// on this computer: the server is theirs, and so are the pages and the devices that may use it.
+// That grants nothing, so it stands behind the check of the key.
+func (a account) inTheNameOfThePerson(next http.Handler) http.Handler {
+	if a.keeper == nil {
+		return next
 	}
-	routes := accountRoutes{provider: a.client, tokens: a.tokens}
-	if a.tokens != nil {
-		routes.device = &deviceAuth{OIDC: a.client, Store: a.tokens}
-	}
-	return routes
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if _, named := auth.PrincipalFromContext(r.Context()); !named {
+			if who := a.keeper.Who(); who != "" {
+				r = r.WithContext(auth.WithIdentity(r.Context(), &auth.Identity{Sub: who}))
+			}
+		}
+		next.ServeHTTP(w, r)
+	})
 }
 
 // newGitHub returns the connection to GitHub of the person whose computer this is.
@@ -128,72 +124,32 @@ func strayRedirect(a account, requested string, port int) map[string]any {
 	if !a.ownRedirect {
 		return nil
 	}
-	reason := redirectPortMismatch(a.config.RedirectURL, port)
+	reason := redirectPortMismatch(a.redirectURL, port)
+	if reason == "" && a.registered {
+		reason = redirectPortMismatch(login.BrowserReturnsTo, port)
+	}
 	if reason == "" {
 		return nil
 	}
-	logger.Main.Warn("auth: redirect sign-in is off for this instance: the default redirect URL does not lead to the bound port",
-		"reason", reason, "redirect_url", a.config.RedirectURL, "requested_addr", requested, "bound_port", port)
+	logger.Main.Debug("a browser that signs in does not come back to this instance",
+		"reason", reason, "redirect_url", a.redirectURL, "requested_addr", requested, "bound_port", port)
 	return map[string]any{
 		"reason":       reason,
-		"redirect_url": a.config.RedirectURL,
+		"redirect_url": a.redirectURL,
 		"bound_port":   port,
 	}
 }
 
-// resolveAuthConfig fills the AUTH_* config with public-client defaults, so one
-// variable is enough to sign in through the browser. Any field already set
-// (shell env or .env) is preserved. The default is the
-// secret-less "wallfacer" public client; its session-cookie key is generated
-// once and persisted under configDir. A loopback HTTP callback serves cookies
-// insecurely (pkg/oidc then drops the __Host- prefix) since browsers reject
-// Secure cookies over plain HTTP.
-func resolveAuthConfig(cfg oidc.Config, addr, configDir string) (oidc.Config, error) {
-	if cfg.AuthURL == "" {
-		cfg.AuthURL = "https://auth.latere.ai"
-	}
-	if cfg.ClientID == "" {
-		cfg.ClientID = "wallfacer"
-	}
-	// No audience is requested at login: the session token is the issuer's,
-	// and the API is reached with an actor token minted for this service.
-	cfg.Audience = ""
-	if cfg.RedirectURL == "" {
-		cfg.RedirectURL = defaultRedirectURL(addr)
-	}
-	if len(cfg.Scopes) == 0 {
-		cfg.Scopes = []string{"openid", "email", "profile", "offline_access"}
-	}
-	// A public client has no secret to derive the cookie key from, so generate
-	// and persist a local one. An explicit AUTH_COOKIE_KEY or AUTH_CLIENT_SECRET
-	// (confidential client) takes precedence and skips this.
-	if cfg.ClientSecret == "" && cfg.CookieKey == "" {
-		key, err := loadOrCreateCookieKey(configDir)
-		if err != nil {
-			return cfg, fmt.Errorf("cookie key: %w", err)
-		}
-		cfg.CookieKey = key
-	}
-	if strings.HasPrefix(cfg.RedirectURL, "http://") {
-		cfg.InsecureCookies = true
-	}
-	cfg.CookieName = sessionCookieName(configDir)
-	return cfg, nil
-}
-
-// sessionCookieName names the session cookie after the folder of the settings, by the path that it
-// had first: a person stays signed in when it is moved.
-// Browsers keep one cookie of a name for all ports of a host, so under the same
-// name a sign-in at one server would end the session at another one of the same
-// computer.
-func sessionCookieName(configDir string) string {
+// earlierSessionCookie is the name of the cookie in which an earlier Wallfacer had the sign-in of a
+// browser. It came from the folder of the settings, by the path that this had first, because
+// browsers keep one cookie of a name for all ports of a host.
+func earlierSessionCookie(configDir string) string {
 	mark := sha256.Sum256([]byte(homefolder.Known(configDir)))
 	return oidc.SessionCookieName + "-" + hex.EncodeToString(mark[:4])
 }
 
 // defaultRedirectURL derives the OAuth callback URL from the listen address.
-// A loopback or empty host yields http://localhost:<port>/callback (matching
-// the redirect registered for the seeded "wallfacer" public client); any other
+// A loopback or empty host yields http://localhost:<port>/callback; any other
 // host is assumed to terminate TLS and uses https.
 func defaultRedirectURL(addr string) string {
 	host, port, err := net.SplitHostPort(addr)
@@ -221,11 +177,4 @@ func redirectPortMismatch(redirectURL string, boundPort int) string {
 		return fmt.Sprintf("redirect URL names port %q, the listener is bound to port %d", u.Port(), boundPort)
 	}
 	return ""
-}
-
-// loadOrCreateCookieKey returns a stable hex-encoded 32-byte key for encrypting
-// the session cookie of a public (secret-less) client, persisted at
-// <configDir>/cookie-key so sessions survive a restart. Generated on first use.
-func loadOrCreateCookieKey(configDir string) (string, error) {
-	return loadOrCreateSecret(filepath.Join(configDir, "cookie-key"), "cookie key")
 }

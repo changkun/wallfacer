@@ -3,29 +3,15 @@
 /** AccessBy is with what the agents of an account get in to it. */
 export type AccessBy = 'command' | 'key' | 'none' | 'shell' | 'sign_in' | 'token';
 
-/**
- * signedInAccount is who is signed in, as the console shows them: the person,
- * the organization they act for and those they can change to.
- */
+/** signedInAccount is who is signed in, as the console shows them. */
 export interface Account {
   sub: string;
-  /** the same value as sub */
-  principal_id: string;
   email: string;
   /** empty when the sign-in service did not say it */
   name: string;
   /** empty when there is no picture */
   avatar_url: string;
   initials: string;
-  /** empty for the personal account */
-  org_id: string;
-  org_name: string;
-  /** Orgs is empty as well when the sign-in service did not say it. */
-  orgs: AccountOrganization[];
-  /** Roles are for display only. What a person may do is decided from their token. */
-  roles: string[];
-  /** address of the sign-in service */
-  auth_url?: string;
 }
 
 /**
@@ -58,14 +44,6 @@ export interface AccountModels {
    * write-up of a note.
    */
   reads?: boolean;
-}
-
-/** accountOrganization is an organization the person belongs to. */
-export interface AccountOrganization {
-  id: string;
-  name: string;
-  slug?: string;
-  owner: boolean;
 }
 
 /** accountProgram is a program that runs the models of an account. */
@@ -2431,6 +2409,19 @@ export interface NoticeList {
   notices: Notice[];
 }
 
+/** organizationAtLatere is an organization at latere.ai. */
+export interface OrganizationAtLatere {
+  /** names it in the workspaces */
+  id: string;
+  /** empty when it is not known */
+  name: string;
+  /**
+   * Member reports whether the person who is signed in belongs to it. Another one is here
+   * because workspaces belong to it.
+   */
+  member: boolean;
+}
+
 /** An OrganizationChoice names an organization by its slug. */
 export interface OrganizationChoice {
   organization: string;
@@ -2510,11 +2501,15 @@ export interface OrganizationsHere {
   /** it may connect to them */
   on: boolean;
   organizations: OrganizationHere[];
+  /** Latere are those at latere.ai. They need no connection. */
+  latere: OrganizationAtLatere[];
   /**
    * Comments is the state of the server that whoever runs Wallfacer has named for the
    * comments on specs. It is empty without one, and while an organization is joined.
    */
   comments?: ConnectionState;
+  /** CommentsIn are the IDs of the workspaces whose comments that server has. */
+  comments_in: string[];
   /** Computer is the name that a server is told. */
   computer: string;
   joining?: JoiningNow;
@@ -3406,14 +3401,6 @@ export interface ServerSettings {
 }
 
 /**
- * sessionChange answers a change of the session that ends at the sign-in service. The
- * console sends the browser to Redirect.
- */
-export interface SessionChange {
-  redirect: string;
-}
-
-/**
  * Shared ties a task to the one on a board of a team that it is, see internal/teamboard.
  * The server has the last word on the text, and this computer on everything else.
  */
@@ -3884,6 +3871,11 @@ export interface SignInService {
 
 /** State is how far a sign-in is that was begun here. */
 export type SignInState = 'failed' | 'none' | 'waiting';
+
+/** signedOut answers a sign-out. The console sends the browser to Redirect. */
+export interface SignedOut {
+  redirect: string;
+}
 
 /** Status is what the settings show about the connection. The address is not in it. */
 export interface SlackConnection {

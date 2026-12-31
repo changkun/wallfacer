@@ -14,6 +14,7 @@ import (
 	"strings"
 	"testing"
 
+	"latere.ai/x/wallfacer/internal/auth/latere/lateretest"
 	"latere.ai/x/wallfacer/internal/joining/client"
 )
 
@@ -82,7 +83,7 @@ func (v *visitor) computers(t *testing.T) (list []computer) {
 // token of its own, and both sides know of it until it leaves.
 func TestCommand_AuthLoginAtAServer(t *testing.T) {
 	ownSignIn(t)
-	web, company := startWebWithSignIn(t, newIdentityService(t))
+	web, company := startWebWithSignIn(t, lateretest.NewService(t))
 	ada := arrive(t, web, company, "Ada")
 	var team struct{ Slug string }
 	ada.ask(t, http.MethodPost, "/api/o", `{"name":"The Team"}`, &team)
@@ -118,7 +119,7 @@ func TestCommand_AuthLoginAtAServer(t *testing.T) {
 	if list := ada.computers(t); len(list) != 0 {
 		t.Errorf("after the logout the server has %+v", list)
 	}
-	contains(t, "whoami after the logout", auth(dir, "whoami"), "not signed in")
+	contains(t, "whoami after the logout", auth(dir, "whoami"), "Not signed in")
 	contains(t, "a second logout", auth(dir, "logout", "--server"), "not connected")
 }
 
@@ -126,7 +127,7 @@ func TestCommand_AuthLoginAtAServer(t *testing.T) {
 // a third at another one.
 func TestCommand_AuthAtSeveralServers(t *testing.T) {
 	ownSignIn(t)
-	web, company := startWebWithSignIn(t, newIdentityService(t))
+	web, company := startWebWithSignIn(t, lateretest.NewService(t))
 	ada := arrive(t, web, company, "Ada")
 	var team struct{ Slug string }
 	ada.ask(t, http.MethodPost, "/api/o", `{"name":"The Team"}`, &team)
@@ -158,8 +159,8 @@ func TestCommand_AuthAtSeveralServers(t *testing.T) {
 			t.Errorf("%v: exit code %d, output %q", args, code, out)
 		}
 	}
-	contains(t, "logout from all", auth(dir, "logout"), "(Guild)", "Signed out.")
-	contains(t, "whoami at the end", auth(dir, "whoami"), "not signed in")
+	contains(t, "logout from all", auth(dir, "logout"), "(Guild)", "Signed out at latere.ai")
+	contains(t, "whoami at the end", auth(dir, "whoami"), "Not signed in")
 }
 
 // A file that cannot be read is not written over by a login, and the logout takes it away.
@@ -186,8 +187,8 @@ func TestCommand_AuthWithABrokenFile(t *testing.T) {
 // TestCommand_AuthWhenTheServerForgot holds what the commands say when the
 // computer was disconnected at the server, and when the server is away.
 func TestCommand_AuthWhenTheServerForgot(t *testing.T) {
-	store := ownSignIn(t)
-	web, company := startWebWithSignIn(t, newIdentityService(t))
+	file := ownSignIn(t)
+	web, company := startWebWithSignIn(t, lateretest.NewService(t))
 	ada := arrive(t, web, company, "Ada")
 	dir := t.TempDir()
 	logInAt(t, dir, ada, "ada")
@@ -201,11 +202,11 @@ func TestCommand_AuthWhenTheServerForgot(t *testing.T) {
 		t.Fatal(err)
 	}
 	contains(t, "whoami", auth(dir, "whoami"), "Connected to http://127.0.0.1:1", "not known", "does not answer")
-	contains(t, "logout", auth(dir, "logout"), "could not be told", "under Account", "Disconnected from http://127.0.0.1:1", "Signed out.")
+	contains(t, "logout", auth(dir, "logout"), "could not be told", "under Account", "Disconnected from http://127.0.0.1:1", "Signed out at latere.ai")
 	if all, err := kept.Memberships(); len(all) > 0 || err != nil {
 		t.Errorf("the computer still holds on to the server: %v", err)
 	}
-	contains(t, "whoami", auth(dir, "whoami"), "not signed in", store.Path)
+	contains(t, "whoami", auth(dir, "whoami"), "Not signed in", file)
 }
 
 // What a server says is shown as text. It cannot steer the terminal.
@@ -234,7 +235,7 @@ func TestCommand_AuthPrintsNoTerminalCodes(t *testing.T) {
 // TestCommand_AuthLoginAtAServerWithoutASignIn holds what a person reads who
 // logs in at a server that is not one, or not set up.
 func TestCommand_AuthLoginAtAServerWithoutASignIn(t *testing.T) {
-	web := startWeb(t, newIdentityService(t), "")
+	web := startWeb(t, lateretest.NewService(t), "")
 	for address, want := range map[string]string{
 		web.URL:              "WALLFACER_SIGNIN",
 		"http://127.0.0.1:1": "http://127.0.0.1:1 does not answer",

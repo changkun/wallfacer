@@ -127,7 +127,6 @@ import type {
   Saved,
   Schedule,
   ServerSettings,
-  SessionChange,
   SharedBoardView,
   SharedBoards,
   ShippedChange,
@@ -139,6 +138,7 @@ import type {
   SignInAddress,
   SignInIdentity,
   SignInService,
+  SignedOut,
   SlackConnection,
   SoundKeep,
   SpanStatsResponse,
@@ -1668,33 +1668,16 @@ export interface Routes {
   'POST /api/auth/{account}/cancel': {
     answer: null;
   };
-  /** End the session of the browser and the login of this computer, and return {redirect} to the sign-out of the auth service. */
+  /** End the sign-in of this computer, and return {redirect} to the sign-out of the auth service. */
   'POST /logout': {
-    answer: SessionChange;
+    answer: SignedOut;
   };
-  /** Front-channel logout target: end the session and the login of this computer when the user signs out centrally. Refused outside of a frame. */
-  'GET /logout/notify': {
-    answer: null;
-  };
-  /** Return the current signed-in user, or 204 when unauthenticated. */
+  /** Return who is signed in on this computer, or 204 when nobody is. */
   'GET /api/me': {
     answer: Account | null;
   };
-  /** Switch the active organization. Validates membership, clears the session, and returns {redirect} to /login?org_id=<target>. */
-  'POST /api/me/switch-org': {
-    body: {
-      /** empty for the personal account */
-      org_id: string;
-    };
-    answer: SessionChange;
-  };
   /** Local-mode RFC 8628 device-code: start a sign-in flow and return the user code + verification URI. */
   'POST /api/auth/device/start': {
-    body?: {
-      org_id?: string;
-      /** the personal account, and no organization */
-      personal?: boolean;
-    };
     answer: DeviceSignIn;
   };
   /** Poll the in-flight local-mode device-code flow; returns {status: idle|pending|done|denied|expired}. */

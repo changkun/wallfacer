@@ -38,7 +38,7 @@ export function useWorkspacePages() {
 
   const hasTeam = computed(() => {
     const { data, error, loading } = organizations.here;
-    if (workspace.value?.team_board || organizations.list.length || error.value) return true;
+    if (workspace.value?.team_board || organizations.owners.length || error.value) return true;
     // While it is not known yet, the page is there if it is likely to stay.
     return loading.value && !data.value && (!!workspace.value?.organization || route.query.tab === 'team');
   });

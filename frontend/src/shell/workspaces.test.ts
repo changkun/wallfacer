@@ -6,7 +6,7 @@ import { useConnection } from '../lib/connection';
 import { useUiStore } from '../stores/ui';
 import { useWorkspacesStore } from '../stores/workspaces';
 import { useToastStore } from '../ui/toast';
-import { anOrganization, chess, joined } from '../../tests/organizations';
+import { anOrganization, atLatere, chess, joined } from '../../tests/organizations';
 import { alerts, aWorkspace, connection, control, FakeStream, fill, gone, key, later, openWorkspace, press, Refusal, serve, settle, show, stores, textsIn, windowIs, wordsOf, type Answers } from '../../tests/page';
 import { aRepository } from '../../tests/shipping';
 import { aTask } from '../../tests/task';
@@ -65,6 +65,15 @@ describe('the list of workspaces', () => {
     expect(wordsOf(document.querySelector('[aria-selected="true"]')!)).toContain('app');
     await fill(search, 'sit');
     expect(groups()).toEqual([['Chess club', 'site']]);
+  });
+
+  it('has those of an organization at latere.ai together, also while nobody is signed in', async () => {
+    const [mine, studio] = [{ ...one, organization: '' }, { ...two, organization: atLatere().id }];
+    useWorkspacesStore().workspaces = [mine, studio];
+    serve({ 'GET /api/workspaces': { workspaces: [mine, studio] }, 'GET /api/organizations': joined([anOrganization({ name: 'Design Studio' })], { latere: [atLatere({ member: false })] }) });
+    await menu();
+    const groups = [...document.querySelectorAll('.workspace-panel [role="group"]')].map((g) => g.getAttribute('aria-label'));
+    expect(groups).toEqual(['Design Studio · latere.ai', 'Only you']);
   });
 
   it('opens another one', async () => {

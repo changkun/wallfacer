@@ -126,6 +126,10 @@ type Workspace struct {
 // Personal is the organization of a workspace that belongs to the person and to no team.
 const Personal = "personal"
 
+// AtLatere begins the organization of a workspace that belongs to one at latere.ai. The ID that it
+// has there follows.
+const AtLatere = "latere:"
+
 // A TeamBoard is the board of a team that a workspace shows.
 type TeamBoard struct {
 	ID string `json:"id"` // at the server of the organization

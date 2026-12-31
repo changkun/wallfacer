@@ -1,6 +1,6 @@
 <script setup lang="ts">
-// Who is signed in, at the foot of the rail, with a menu: the organization, Usage, Docs, the
-// shortcuts and the theme, and the way out. It is there without a sign-in as well, because of these
+// Who is signed in, at the foot of the rail, with a menu: Usage, Docs, the shortcuts
+// and the theme, and the way out. It is there without a sign-in as well, because of these
 // pages. The settings have a button of their own beside it, and are in the menu while the rail is
 // folded. The sheet of a phone has the pages itself, and there it is the account alone.
 import { computed, ref } from 'vue';
@@ -20,7 +20,7 @@ import { useOpenWorkspaceStore } from '../stores/openWorkspace';
 import { THEMES, usePrefsStore } from '../stores/prefs';
 import { useUiStore } from '../stores/ui';
 import DeviceSignInModal from './DeviceSignInModal.vue';
-import { nameOf, standing } from './account';
+import { nameOf } from './account';
 import { ACCOUNT_PAGES, entryAt, SETTINGS_PAGE } from './nav';
 import PageSign from '../ui/PageSign.vue';
 import { useSignIn } from './useSignIn';
@@ -52,25 +52,11 @@ useLayer(panel, () => open.value, { modal: false, anchor: button, close });
 
 const name = computed(() => (me.value ? nameOf(me.value) : signInOffered.value ? t('Not signed in') : t('Personal')));
 const title = computed(() => (me.value ? name.value : t('Account and docs')));
-const line = computed(() => (me.value ? standing(me.value) : name.value));
+const line = computed(() => (me.value ? me.value.email : name.value));
 const news = computed(() => (newer.value ? t('{0} is available', newer.value) : ''));
 const pages = computed(() => (props.collapsed ? [SETTINGS_PAGE, ...ACCOUNT_PAGES] : ACCOUNT_PAGES));
 const page = computed(() => entryAt(pages.value, route)?.id);
 const here = computed(() => !props.account && !!page.value);
-
-const PERSONAL = { id: '', name: t('Personal') };
-const organizations = computed(() => (me.value?.orgs?.length ? [PERSONAL, ...me.value.orgs] : []));
-/** The id of the organization that is being opened. */
-const switching = ref<string | null>(null);
-async function switchTo(id: string) {
-  if (id === (me.value?.org_id ?? '')) return;
-  switching.value = id;
-  const under = await signIn.changeTo(id);
-  // Without a dialog the browser is on its way to another page.
-  if (under && !modalOpen.value) return;
-  switching.value = null;
-  if (under) close();
-}
 
 function showShortcuts() {
   close();
@@ -91,14 +77,13 @@ function leave() {
   <button v-if="account && !me" type="button" class="btn quiet block" @click="start"><AppIcon name="user" :size="14" /> Sign in</button>
   <button
     v-else ref="button" type="button" class="account-button" :class="{ 'account-button--fold': collapsed, 'is-here': here }"
-    :title="collapsed ? name : undefined" :aria-label="[title, line, news].filter(Boolean).join('. ')"
+    :title="collapsed ? name : undefined" :aria-label="[...new Set([title, line, news])].filter(Boolean).join('. ')"
     aria-haspopup="dialog" :aria-expanded="open" @click="open = !open"
   >
     <PersonMark v-if="me" class="account-person" :name="nameOf(me)" :picture="me.avatar_url" :initials="me.initials" />
     <AppIcon v-else class="account-mark" name="user" :size="18" />
     <template v-if="!collapsed">
       <span class="account-title">{{ name }}</span>
-      <span v-if="me?.org_name" class="account-line">{{ me.org_name }}</span>
     </template>
     <PageSign v-if="newer" class="account-news" :sign="{ text: news }" />
     <AppIcon v-if="!collapsed" name="chevron-up" :size="14" />
@@ -109,19 +94,6 @@ function leave() {
       <div v-if="me" class="account-head">
         <span class="account-title">{{ nameOf(me) }}</span>
         <span v-if="me.email !== nameOf(me)" class="account-line">{{ me.email }}</span>
-      </div>
-      <div v-if="organizations.length" class="menu-rows" role="group" aria-label="Organization">
-        <div class="eyebrow menu-rows__name">Organization</div>
-        <button
-          v-for="o in organizations" :key="o.id" type="button" class="list-row account-row" :aria-pressed="o.id === (me?.org_id ?? '')"
-          :disabled="switching !== null" @click="switchTo(o.id)"
-        >
-          <AppIcon :name="o.id ? 'folder' : 'user'" />
-          <span class="list-row__name">{{ o.name || o.id }}</span>
-          <span v-if="switching === o.id" class="list-row__beside list-row__end">Opening…</span>
-          <span v-else-if="'owner' in o && o.owner" class="list-row__beside list-row__end">Owner</span>
-          <AppIcon v-if="o.id === (me?.org_id ?? '')" class="list-row__end account-check" name="check" />
-        </button>
       </div>
       <div v-if="!account" class="menu-rows">
         <RouterLink
@@ -156,7 +128,7 @@ function leave() {
     </div>
   </Teleport>
 
-  <DeviceSignInModal v-if="modalOpen" v-bind="modalProps" @cancel="signIn.cancel()" @retry="signIn.retry()" />
+  <DeviceSignInModal v-if="modalOpen" v-bind="modalProps" @cancel="signIn.cancel()" @retry="signIn.start()" />
 </template>
 
 <style scoped>
@@ -239,9 +211,6 @@ function leave() {
 .account-head {
   padding: 10px 15px;
   border-bottom: 1px solid var(--rule);
-}
-.list-row > .account-check {
-  color: var(--ink);
 }
 /* What one presses is in it, and ends where the words of the others do. */
 .account-theme .seg {

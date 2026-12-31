@@ -10,7 +10,7 @@ export const PARALLEL = 5;
 /** The parts of the address stand apart, so that no program that collects addresses finds it in a file. */
 const MAIL = ['changkun', 'latere.ai'].join('@');
 export const PERSON: Account = {
-  sub: 'changkun', principal_id: 'changkun', email: MAIL, name: 'Changkun Ou', avatar_url: '', initials: 'CO', org_id: '', org_name: '', roles: [], orgs: [],
+  sub: 'changkun', email: MAIL, name: 'Changkun Ou', avatar_url: '', initials: 'CO',
 };
 
 const LATERE = [

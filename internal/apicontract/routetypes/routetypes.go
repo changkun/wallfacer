@@ -60,12 +60,12 @@ var (
 	others = []string{
 		"(net/http.ResponseWriter).Write", "io.WriteString", "net/http.ServeContent", "net/http.Redirect",
 		"github.com/coder/websocket.Accept",
-		"(internal/edge.authProvider).HandleLogin", "(internal/edge.authProvider).HandleCallback",
+		"(*latere.ai/x/pkg/authkit/oidc.Client).HandleLogin", "(*latere.ai/x/pkg/authkit/oidc.Client).HandleCallback",
 	}
 	// These get the writer for its headers alone.
 	headers = []string{
-		"net/http.SetCookie", "net/http.MaxBytesReader", "(*latere.ai/x/pkg/authkit/oidc.Client).SetSession",
-		"(internal/edge.authProvider).BuildMe", "(internal/edge.authProvider).ClearSession",
+		"net/http.SetCookie", "net/http.MaxBytesReader",
+		"(*latere.ai/x/pkg/authkit/oidc.Client).ClearSession",
 	}
 )
 

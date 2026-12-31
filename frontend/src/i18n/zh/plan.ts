@@ -158,7 +158,7 @@ export const plan = {
   'Comments on {0} could not be loaded: no read access to the repository. Run {1} in the folder for details.': '无法加载 {0} 的评论，因为没有读取仓库的权限。在文件夹中运行 {1} 可以查看详情。',
   'Connecting to the comment server…': '正在连接评论服务器…',
   'Not connected. Sign in to latere.ai.': '没有连接，请登录 latere.ai。',
-  'Not connected: the comment server rejected your sign-in. Sign in again.': '没有连接：评论服务器拒绝了登录，请重新登录。',
+  'Not connected: the comment server rejected your sign-in. Sign out, then sign in again in Wallfacer.': '没有连接：评论服务器拒绝了登录，请先退出登录，再在 Wallfacer 中重新登录。',
   'Connecting to the server…': '正在连接服务器…',
   'Not connected: the sign-in data on this computer cannot be read. Join the organization again.': '没有连接：无法读取这台电脑上的登录信息，请重新加入组织。',
   'Not connected: this computer was removed. Join the organization again.': '没有连接：这台电脑已被移除，请重新加入组织。',

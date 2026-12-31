@@ -12,6 +12,7 @@ import (
 
 	"latere.ai/x/pkg/wait"
 
+	"latere.ai/x/wallfacer/internal/auth/latere/login"
 	"latere.ai/x/wallfacer/internal/handler"
 	joining "latere.ai/x/wallfacer/internal/joining/client"
 	"latere.ai/x/wallfacer/internal/logger"
@@ -28,6 +29,7 @@ type organizations struct {
 	rules   *rules.Book
 	on      optIn
 	attempt attempt
+	latere  *latereOrganizations
 
 	mu    sync.Mutex // makes one look at a time
 	fault string     // what was last wrong with the file, which is said once
@@ -43,9 +45,10 @@ type organizations struct {
 	commented atomic.Pointer[organization]
 }
 
-// openOrganizations reads which ones there are, and the rules that they have given.
-func openOrganizations(configDir, envFile string) *organizations {
-	o := &organizations{kept: joining.In(envFile)}
+// openOrganizations reads which ones there are, and the rules that they have given. keeper has the
+// sign-in at Latere, and is nil where that has no place.
+func openOrganizations(configDir, envFile string, keeper *login.Keeper) *organizations {
+	o := &organizations{kept: joining.In(envFile), latere: openLatereOrganizations(configDir, keeper)}
 	o.read()
 	var err error
 	if o.rules, err = rules.Open(configDir, o.computers); err != nil {
@@ -89,11 +92,22 @@ func (o *organizations) Of(id string) *handler.Team {
 			return one.team
 		}
 	}
-	if c := o.commented.Load(); c != nil && id == "" {
+	if c := o.commented.Load(); c != nil && o.commentsOn(id) {
 		return c.team
 	}
 	return nil
 }
+
+// Has reports whether the person is in an organization: one that this computer has joined, or one at
+// Latere.
+func (o *organizations) Has(id string) bool {
+	return o.latere.has(id) || slices.ContainsFunc(all(&o.joined), func(one *organization) bool { return one.Key() == id })
+}
+
+// commentsOn reports whether the server for comments has those of a workspace with this
+// organization: of the ones that belong to nobody, and of the organization that the sign-in is for.
+// The server knows the person as a member of that one only.
+func (o *organizations) commentsOn(id string) bool { return id == "" || id == o.latere.signedInFor() }
 
 // Joined returns all organizations.
 func (o *organizations) Joined() []*handler.Team {
@@ -113,6 +127,7 @@ const lookEvery = 2 * time.Second
 func (o *organizations) start(ctx context.Context, l *links) {
 	o.links = l
 	o.look(ctx)
+	l.loop(func() { o.latere.follow(ctx, l.core.TeamsChanged) })
 	l.loop(func() {
 		for wait.Sleep(ctx, lookEvery) == nil {
 			o.look(ctx)
@@ -185,7 +200,7 @@ func (o *organizations) settle(members []joining.Membership) error {
 func (o *organizations) comment(on bool) {
 	switch c := o.commented.Load(); {
 	case on && c == nil && o.links.configured != "" && o.links.latere != nil:
-		if c = o.links.comments(); c != nil {
+		if c = o.links.comments(func(ws workspace.Workspace) bool { return o.commentsOn(ws.Organization) }); c != nil {
 			o.commented.Store(c)
 			o.links.follow(c)
 		}

@@ -9,6 +9,7 @@ import (
 
 	"go.opentelemetry.io/otel/trace"
 
+	"latere.ai/x/wallfacer/internal/auth/latere/lateretest"
 	"latere.ai/x/wallfacer/internal/oteltest"
 )
 
@@ -20,11 +21,16 @@ import (
 
 func TestSignInServicePropagatesTraceContext(t *testing.T) {
 	rec := oteltest.Install(t)
-	b := signedInBrowser(t, &accountRoutes{}, &signInService{orgs: `[{"id":"org-a"}]`})
+	service, pages := openPages(t, 0)
+	service.SaveSignIn(signInFile(t), "latere-cli")
+	service.PutIn(lateretest.Organization{ID: "acme"})
 
-	wantResponse(t, b.whoAmI(), http.StatusOK, `"id":"org-a"`)
+	pages[0].who()
+	pages[0].send(http.MethodPost, "/logout", "")
 
-	b.service.RequireTraceparent(t)
+	if len(service.Asked("/me/orgs")) == 0 || len(service.Asked("/revoke")) == 0 || !service.Traced() {
+		t.Error("a request to the sign-in service does not say to which trace it belongs")
+	}
 	if names := oteltest.SpanNames(rec, trace.SpanKindClient); len(names) == 0 {
 		t.Fatal("the request to the sign-in service recorded no client span")
 	}

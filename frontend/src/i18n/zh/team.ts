@@ -12,6 +12,7 @@ export const team = {
   'Can read {0}': '可以读取 {0}',
   '{0} left the organization. Any member can take over.': '{0} 已退出组织，任何成员都可以接手。',
   'Its rules apply, and its members see comments on specs': '遵守该组织的规则，成员能看到设计文档的评论',
+  'Organization at latere.ai': 'latere.ai 上的组织',
   'Task titles': '任务标题',
   'Visible to {0}': '{0} 可以看到',
   Hide: '隐藏',

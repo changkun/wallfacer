@@ -47,6 +47,7 @@ type workspaceServer struct {
 	t         *testing.T
 	configDir string
 	list      []workspace.Workspace
+	env       string // more lines of the env file
 	sc        *ServerComponents
 }
 
@@ -93,7 +94,7 @@ func (s *workspaceServer) tryStart() (*ServerComponents, error) {
 		s.t.Fatal(err)
 	}
 	envFile := filepath.Join(s.configDir, ".env")
-	if err := os.WriteFile(envFile, []byte("WALLFACER_SERVER_API_KEY=key-1\n"), 0o600); err != nil {
+	if err := os.WriteFile(envFile, []byte("WALLFACER_SERVER_API_KEY=key-1\n"+s.env+"\n"), 0o600); err != nil {
 		s.t.Fatal(err)
 	}
 	return Start(s.configDir, ServerConfig{

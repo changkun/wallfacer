@@ -29,9 +29,16 @@ func (s seat) Took(r coordinator.RemarkTaken) { s.took <- r }
 // teamServer is a server that a computer joins.
 func teamServer(t *testing.T) (joining.Server, seat) {
 	t.Helper()
+	return serverHearing(t, func(*http.Request) {})
+}
+
+// serverHearing is a server that calls hears with each request before it takes the computer in.
+func serverHearing(t *testing.T, hears func(*http.Request)) (joining.Server, seat) {
+	t.Helper()
 	s := seat{make(chan coordinator.Sender, 16), make(chan []string, 16), make(chan coordinator.SharedWork, 16), make(chan coordinator.RemarkTaken, 16)}
 	coord := coordinator.NewCoordinator(coordinator.NewRegistry())
 	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		hears(r)
 		coord.Serve(w, r, coordinator.Peer{Seat: s})
 	}))
 	t.Cleanup(server.Close)

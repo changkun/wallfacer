@@ -32,17 +32,17 @@ export const answers = {
   'select Update pull request|value': '选择“更新 pull request”',
 
   // Sign-in and devices
-  'The sign-in was denied.': '登录被拒绝。',
-  'The sign-in failed. See the server log.': '登录失败，请查看服务器日志。',
-  'Sign-in is not set up on this server.': '这台服务器没有配置登录。',
-  'You are not a member of this organization. Ask an administrator for an invitation.': '你不是这个组织的成员，请向管理员索取邀请。',
   'This code is wrong or has expired. Create a new one in the settings on your computer.': '验证码有误或已过期，请在电脑的设置中重新生成。',
   'This device is no longer connected.': '这台设备已断开连接。',
   'The devices could not be loaded. See the server log.': '无法加载设备，请查看服务器日志。',
   'The change could not be saved. See the server log.': '无法保存更改，请查看服务器日志。',
   'Enter a server address such as https://wallfacer.example.com, without a path.': '请输入服务器地址，例如 https://wallfacer.example.com，不要带路径。',
-  'This server does not support signing in with a code.': '这台服务器不支持用验证码登录。',
   'The sign-in service did not return a code. Check the network and try again.': '登录服务没有返回验证码，请检查网络后重试。',
+  'The code expired. Try again.': '验证码已过期，请重试。',
+  'The sign-in service does not support signing in with a code here.': '登录服务不支持在这里用验证码登录。',
+  'Sign in on the computer that runs Wallfacer.': '请在运行 Wallfacer 的电脑上登录。',
+  'This computer is signed in at another sign-in service. Sign out there first.': '这台电脑已登录另一个登录服务，请先在那里退出登录。',
+  'Sign-in is not available, because this server has no home folder.': '这台服务器没有主目录，无法登录。',
 
   // Workspaces and folders
   'The system folder dialog is not available here. Enter the path of the folder.': '这里无法打开系统的文件夹窗口，请输入文件夹的路径。',
@@ -440,7 +440,7 @@ export const answers = {
   'The working copy contains another Git repository, whose files would be lost. Ask the agent to remove its .git folder, then assign the task.': '工作副本中还有另一个 git 仓库，指派会丢失其中的文件。请让 agent 删除它的 .git 文件夹，再指派任务。',
   'This work is merged or about to be, so the task cannot be handed over.': '这项工作已经合并或即将合并，因此无法指派任务。',
   'This workspace has no organization that this computer has joined. Choose its owner in the workspace settings, under Team.': '这个工作区不属于这台电脑已加入的任何组织。请在工作区设置的“团队”中选择所有者。',
-  'This computer is not connected to this organization. Choose another one.': '这台电脑没有连接到这个组织，请另选一个。',
+  'This organization is not available on this computer. Choose another one.': '这台电脑上没有这个组织，请另选一个。',
   'Choose the owner of the new workspace: one of your organizations, or only you.': '请选择新工作区的所有者：某个组织，或者仅自己。',
   'The owner cannot be changed while the workspace has a team board. Leave the board first.': '工作区使用团队看板时不能更改所有者，请先退出看板。',
   'Only the owner of the board can do this.': '只有看板所有者可以这样做。',

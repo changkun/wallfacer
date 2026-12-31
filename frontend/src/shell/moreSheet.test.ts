@@ -121,11 +121,11 @@ describe('the sheet behind More', () => {
   });
 
   describe('where the server has a sign-in', () => {
-    const ada = { sub: 'u1', principal_id: 'u1', email: 'ada@example.com', name: 'Ada Lovelace', avatar_url: '', initials: 'AL', org_id: '', org_name: '', roles: [], orgs: [] };
+    const ada = { sub: 'u1', email: 'ada@example.com', name: 'Ada Lovelace', avatar_url: '', initials: 'AL' };
 
     it('names who is signed in, and signs them out', async () => {
       await more({ config: { auth_enabled: true }, answers: { 'GET /api/me': ada } });
-      await press('Ada Lovelace. Personal', sheet()!);
+      await press('Ada Lovelace. ada@example.com', sheet()!);
       const menu = document.querySelector<HTMLElement>('[role="dialog"][aria-label="Ada Lovelace"]')!;
       expect([...menu.querySelectorAll('a, button')].map((c) => wordsOf(c as HTMLElement)), 'the pages are in the sheet').toEqual(['Sign out']);
     });

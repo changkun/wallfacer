@@ -9,7 +9,7 @@ export type {
   EnvConfig, EventPlan, FileEntry, FileSaved, FlowDefinition as Flow, FlowStep,
   FoldersChanged, GitHubApp, GitHubConnection, GoogleAppSettings, Graph, GraphEdge, GraphNode, Invitation,
   LinearConnection, Message, MessageTopic, Morning, NewSpec, Notice, OrganizationHere, OrganizationMember, OrganizationRules,
-  OrganizationsHere, OrganizationShipping, OrganizationSpending, OtherDevice, OtherDevices, PageFile, PlannedEvent, Profile,
+  OrganizationAtLatere, OrganizationsHere, OrganizationShipping, OrganizationSpending, OtherDevice, OtherDevices, PageFile, PlannedEvent, Profile,
   Project, Question, Remark, Requirement, Role, RoutineRun, Schedule, Sender, ServerSettings as ServerConfig,
   SharedBoardView, SharedRemark, SharedTask, SignInIdentity, SignInService,
   SlackConnection, SpanResult, SpecGroup, SpecHeader, SpecIndex, SpecNode, SpecProgress, SpecRefusal,

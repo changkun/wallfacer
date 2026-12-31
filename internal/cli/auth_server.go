@@ -61,13 +61,19 @@ func (j joiner) ask(ctx context.Context, server client.Server, name string) (joi
 		return joining.Offer{}, err
 	}
 	_, _ = fmt.Fprintf(j.out, "To connect this computer as %q, open this page and check that it shows the code %s:\n\n  %s\n\n", name, offer.Code, offer.Address)
-	if j.open != nil {
-		if err := j.open(ctx, offer.Address); err != nil {
-			_, _ = fmt.Fprintf(j.out, "The browser did not open (%v). Open the page yourself.\n", err)
-		}
-	}
+	showPage(ctx, j.out, j.open, offer.Address)
 	_, _ = fmt.Fprintf(j.out, "Waiting until somebody confirms it there. The code works for %d minutes.\n", offer.Seconds/60)
 	return offer, nil
+}
+
+// showPage opens a page in the browser of the person, unless they do that themselves.
+func showPage(ctx context.Context, out io.Writer, open func(ctx context.Context, address string) error, address string) {
+	if open == nil {
+		return
+	}
+	if err := open(ctx, address); err != nil {
+		_, _ = fmt.Fprintf(out, "The browser did not open (%v). Open the page yourself.\n", err)
+	}
 }
 
 // told takes what is no failure out of an error: that a server does not know that this

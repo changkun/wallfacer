@@ -38,7 +38,6 @@ func muxWithoutFolder(t *testing.T) *http.ServeMux {
 	r := runner.NewRunner(s, runner.RunnerConfig{EnvFile: filepath.Join(dir, ".env"), WorktreesDir: filepath.Join(dir, "worktrees")})
 	h := newHandler(t, workspacetest.One(t, dir, s), r, dir)
 	e := New(h, emptyBook(t))
-	e.account.provider = &fakeAuthProvider{}
 	return e.Routes(metrics.NewRegistry(), IndexViewData{}, edgetest.Docs(), nil)
 }
 

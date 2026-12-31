@@ -9,6 +9,7 @@ const CODE = {
 };
 const START = 'POST /api/auth/device/start';
 const POLL = 'GET /api/auth/device/poll';
+const NO_CODE = new Refusal(409, 'no code here', 'sign_in_code_unavailable');
 
 beforeEach(() => {
   stores();
@@ -32,8 +33,8 @@ describe('useDeviceSignIn', () => {
     d.reset();
   });
 
-  it('reports not-started on 503 so the caller can fall back', async () => {
-    serve({ [START]: new Refusal(503, 'device-code auth not configured') });
+  it('reports not-started without a code so the caller can fall back', async () => {
+    serve({ [START]: NO_CODE });
     const d = useDeviceSignIn();
 
     const started = await d.start();
@@ -43,7 +44,7 @@ describe('useDeviceSignIn', () => {
   });
 
   it('loginOrFallback invokes the fallback when device sign-in is unavailable', async () => {
-    serve({ [START]: new Refusal(503, 'unavailable') });
+    serve({ [START]: NO_CODE });
     const d = useDeviceSignIn();
     const fallback = vi.fn();
 
@@ -66,24 +67,24 @@ describe('useDeviceSignIn', () => {
   });
 
   it('stays on the page and says so when latere.ai cannot be reached', async () => {
-    serve({ [START]: new Refusal(502, 'bad gateway') });
+    serve({ [START]: new Refusal(502, 'The sign-in service did not return a code.') });
     const d = useDeviceSignIn();
     const fallback = vi.fn();
 
     await d.loginOrFallback(fallback);
 
     expect(fallback).not.toHaveBeenCalled();
-    expect([d.status.value, d.error.value]).toEqual(['error', 'unreachable']);
+    expect([d.status.value, d.error.value]).toEqual(['error', 'The sign-in service did not return a code.']);
   });
 
   it('failRedirectUnavailable as the fallback ends in the error state with its reason', async () => {
-    serve({ [START]: new Refusal(503, 'unavailable') });
+    serve({ [START]: NO_CODE });
     const d = useDeviceSignIn();
 
     await d.loginOrFallback(d.failRedirectUnavailable);
 
     expect(d.status.value).toBe('error');
-    expect(d.error.value).toBe('redirect_unavailable');
+    expect(d.error.value).toContain('cannot return to this page');
   });
 
   it('failRedirectUnavailable stops an in-flight flow from polling', async () => {
@@ -115,11 +116,11 @@ describe('useDeviceSignIn', () => {
     const d = useDeviceSignIn();
     await d.start();
 
-    serve({ [POLL]: { status: 'denied', error: 'access_denied' } });
+    serve({ [POLL]: { status: 'denied', error: 'Sign-in was denied.' } });
     await d.poll();
 
     expect(d.status.value).toBe('error');
-    expect(d.error.value).toBe('denied');
+    expect(d.error.value).toBe('Sign-in was denied.');
   });
 
   it('cancel posts to the cancel endpoint and resets', async () => {

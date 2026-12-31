@@ -13,6 +13,7 @@ import (
 	"testing"
 	"time"
 
+	"latere.ai/x/wallfacer/internal/auth/latere/lateretest"
 	"latere.ai/x/wallfacer/internal/coordinator"
 	"latere.ai/x/wallfacer/internal/pkg/jsonopt"
 	"latere.ai/x/wallfacer/internal/workspace/workspacetest"
@@ -57,7 +58,7 @@ func (v *visitor) sees(t *testing.T, organization string, like func(coordinator.
 func twoOfATeam(t *testing.T) (ada, bo *visitor, organization string) {
 	t.Helper()
 	ownSignIn(t)
-	web, company := startWebWithSignIn(t, newIdentityService(t))
+	web, company := startWebWithSignIn(t, lateretest.NewService(t))
 	ada, bo = arrive(t, web, company, "Ada"), arrive(t, web, company, "Bo")
 	var me struct{ Open string }
 	ada.ask(t, http.MethodGet, "/api/me/profile", "", &me)
