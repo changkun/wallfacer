@@ -60,6 +60,7 @@ func (b *Board) chatsNotOpened(w http.ResponseWriter, r *http.Request) bool {
 //ts:export ChatOutcome
 type chatOutcome string
 
+// What became of a message, or of the chat.
 const (
 	chatAccepted    chatOutcome = "accepted" // the agent answers it now
 	chatWaits       chatOutcome = "waits"    // until the agent has answered others

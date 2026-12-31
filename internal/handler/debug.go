@@ -85,6 +85,8 @@ type taskThroughput struct {
 }
 
 // spanStatsResponse is the JSON shape returned by GET …/debug/spans.
+//
+//ts:export SpanStatsResponse
 type spanStatsResponse struct {
 	Phases       map[string]phaseStats `json:"phases"`
 	TasksScanned int                   `json:"tasks_scanned"`
