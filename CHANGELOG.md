@@ -657,9 +657,9 @@ before you merge it.
 - **A computer has one sign-in at latere.ai.** The console, `wallfacer auth login` and the
   `latere` command have the same one: whoever signs in or out with one of them does so for all.
 
-- **You can sign in without a setting.** `AUTH_URL` in `.env` is not needed any more. The browser
-  comes back to port 8080, so the console has to run there. On another port, use `wallfacer auth
-  login`, which latere.ai did not accept before.
+- **You can sign in without a setting.** `AUTH_URL` in `.env` is not needed any more. The
+  console shows a code, which you confirm on the page of latere.ai, so it works on any port.
+  `wallfacer auth login`, which latere.ai did not accept before, does the same.
 
 - **A sign-in hides nothing.** You see all your workspaces and tasks. With one for an organization
   you saw only those of the organization before.

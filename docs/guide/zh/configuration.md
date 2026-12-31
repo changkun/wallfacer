@@ -372,7 +372,7 @@ wallfacer auth whoami                      # 输出你在各处的身份
 
 `whoami` 会询问每个服务器，这台电脑是否仍然连接，并向 latere.ai 查询登录的是谁。
 
-一台电脑在 latere.ai 只有[一个登录](getting-started.md#signing-in)，控制台和 `latere` 命令也使用它。latere.ai 的页面会返回 `http://localhost:8080`，所以 `login` 需要这个端口。如果 Wallfacer 正在使用它，请在控制台中登录；要以组织的身份登录，请先停止 Wallfacer。如果是其他程序在使用，请运行 `latere login`。
+一台电脑在 latere.ai 只有[一个登录](getting-started.md#signing-in)，控制台和 `latere` 命令也使用它。`login` 会显示一个验证码，并打开 latere.ai 的页面，在那里确认它。
 
 ### wallfacer web
 
@@ -578,7 +578,7 @@ Agent 会得到文件和环境中的变量，但不包括 `WALLFACER_SERVER_API_
 
 [在 latere.ai 登录](getting-started.md#signing-in)不需要设置这些变量。它们用于另一个同类的登录服务，也用于凭该服务签发的令牌调用 API 的程序：设置了其中一个变量或 `WALLFACER_COORDINATION_URL` 之后，`wallfacer run` 才接受这样的令牌。这些变量是 `AUTH_URL`、`AUTH_CLIENT_ID`、`AUTH_CLIENT_SECRET`、`AUTH_REDIRECT_URL`、`AUTH_COOKIE_KEY`、`AUTH_AUDIENCE`（API 的访问令牌必须签发给谁，默认为客户端 ID）、`AUTH_ISSUER` 和 `AUTH_JWKS_URL`。没有设置的变量会按 Wallfacer 在 latere.ai 的公开客户端填写，这个客户端没有密钥。
 
-`AUTH_REDIRECT_URL` 是登录后浏览器返回的地址，默认为 `http://localhost:<port>/callback`，其中的端口是要求监听的端口。在 latere.ai，只有端口 8080 可以这样登录。如果 Wallfacer 使用其他端口，无论是你指定的，还是因为端口已被占用，`/login` 都会返回错误 `redirect_sign_in_unavailable`，控制台会说明可以怎样登录。如果明确设置了 `AUTH_REDIRECT_URL`，则无论服务器使用哪个端口，都按设置的值使用。如果登录服务支持用验证码登录程序，则任何端口都可以。
+`AUTH_REDIRECT_URL` 是登录后浏览器返回的地址，默认为 `http://localhost:<port>/callback`，其中的端口是要求监听的端口。只有登录服务不提供验证码时才会用到它。如果 Wallfacer 使用其他端口，无论是你指定的，还是因为端口已被占用，`/login` 都会返回错误 `redirect_sign_in_unavailable`，控制台会说明可以怎样登录。如果明确设置了 `AUTH_REDIRECT_URL`，则无论服务器使用哪个端口，都按设置的值使用。如果登录服务支持用验证码登录程序，例如 latere.ai，则任何端口都可以。
 
 ### 用环境变量代替参数
 

@@ -372,7 +372,7 @@ Both ways to log in open a page in the browser, where you confirm it. The first 
 
 `whoami` asks each server whether the computer is still connected, and latere.ai who is signed in.
 
-There is [one sign-in at latere.ai](getting-started.md#signing-in) for the computer, which the console and the `latere` command use too. The page of latere.ai leads back to `http://localhost:8080`, so `login` needs that port. If Wallfacer is running there, sign in in its console, or stop it first to sign in for an organization. If another program is, run `latere login`.
+There is [one sign-in at latere.ai](getting-started.md#signing-in) for the computer, which the console and the `latere` command use too. `login` shows a code and opens the page of latere.ai, where you confirm it.
 
 ### wallfacer web
 
@@ -578,7 +578,7 @@ Which model `claude` or `openai` stands for when no certain one is chosen:
 
 You can [sign in at latere.ai](getting-started.md#signing-in) without any of these. They are for another sign-in service of the same kind, and for programs that call the API with a token of the service: once one of these variables or `WALLFACER_COORDINATION_URL` is set, `wallfacer run` accepts such tokens. The variables are `AUTH_URL`, `AUTH_CLIENT_ID`, `AUTH_CLIENT_SECRET`, `AUTH_REDIRECT_URL`, `AUTH_COOKIE_KEY`, `AUTH_AUDIENCE` (whom a token for the API has to be made out to, by default the client ID), `AUTH_ISSUER`, and `AUTH_JWKS_URL`. What is not set is filled in for the public client of Wallfacer at latere.ai, which has no secret.
 
-`AUTH_REDIRECT_URL` is where the service sends the browser back to, by default `http://localhost:<port>/callback` for the requested listen port. At latere.ai this works for port 8080 only. When Wallfacer listens on another port, because you chose it or because the port was taken, `/login` answers the error `redirect_sign_in_unavailable`, and the console says what to do instead. An explicitly set `AUTH_REDIRECT_URL` is used as given, whatever port the server is on. A service that signs programs in with a code works on any port.
+`AUTH_REDIRECT_URL` is where the service sends the browser back to, by default `http://localhost:<port>/callback` for the requested listen port. Wallfacer uses it only when the service gives no code. When Wallfacer listens on another port, because you chose it or because the port was taken, `/login` answers the error `redirect_sign_in_unavailable`, and the console says what to do instead. An explicitly set `AUTH_REDIRECT_URL` is used as given, whatever port the server is on. A service that signs programs in with a code, as latere.ai does, works on any port.
 
 ### Flags as environment variables
 

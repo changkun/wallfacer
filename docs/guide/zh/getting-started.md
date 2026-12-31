@@ -66,7 +66,7 @@ wallfacer run
 
 以上功能都不需要登录，Wallfacer 也不会要求你登录。要和其他人共享[设计文档的评论](comments.md#in-a-team)，或者和团队共用看板，请把这台电脑连接到团队中某个人运行的服务器：在**设置 › 组织**中输入它的地址。具体步骤见[连接服务器](plan.md#connecting-to-a-server)。
 
-如果有 latere.ai 的账号，可以从侧边栏底部的菜单登录。latere.ai 的页面会返回 `http://localhost:8080`，所以 Wallfacer 使用这个地址时才能这样登录。如果使用其他端口，或者不打开控制台，请在终端中运行 `wallfacer auth login`。
+如果有 latere.ai 的账号，可以从侧边栏底部的菜单登录：那里会显示一个验证码，在 latere.ai 的页面上确认它。如果不打开控制台，请在终端中运行 `wallfacer auth login`。
 
 一台电脑只有一个登录。控制台、`wallfacer auth login` 和 `latere` 命令共用它，在其中一处登录或退出，其他几处也随之改变。**退出登录**只结束登录；`latere logout` 还会断开这台电脑与 Latere 的连接，并删除 `latere` 命令创建的模型密钥。
 

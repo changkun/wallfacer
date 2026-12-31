@@ -65,7 +65,7 @@ There are two ways to sign in, and both end in `Keeper.save`:
 
 The console asks for a code first (`internal/edge/device_auth.go`). When the service answers that this program gets none (`ErrNoCodes`), it goes to `/login`, which is open to the computer itself only. `wallfacer auth login` does the same (`latereLogin` in `internal/cli/auth_latere.go`) and listens for the browser itself. One code sign-in runs at a time in a server; a second one ends the first.
 
-latere.ai sends a browser back to `http://localhost:8080/callback` only. When the server has another port, `strayRedirect` in `internal/edge/signin.go` switches this way off: `/login` answers `redirect_sign_in_unavailable`, and `/api/config` says so to the console. Without that, the code would reach whatever program has that port. A redirect address that was configured is trusted as it is, and codes work on any port.
+latere.ai gives codes, so the browser is for other services. The address that latere.ai has for it is `http://localhost:8080/callback`. When the server has another port, `strayRedirect` in `internal/edge/signin.go` switches this way off: `/login` answers `redirect_sign_in_unavailable`, and `/api/config` says so to the console. Without that, the code would reach whatever program has that port. A redirect address that was configured is trusted as it is, and codes work on any port.
 
 An earlier Wallfacer kept the sign-in of the commands in `latere/token.json` in the configuration folder of the system. `Keeper.takeOver` moves it when there is no other sign-in, and deletes the earlier file. The cookie of an earlier session is deleted when the console asks who is signed in (`Keeper.ForgetSession`).
 

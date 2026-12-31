@@ -66,7 +66,7 @@ If a task fails, its card says why; **Resume** and **Retry** try it again.
 
 Everything above works without an account, and Wallfacer asks for none. To share [comments on specs](comments.md#in-a-team) with others, or a board with your team, connect the computer to a server that one of you runs: enter its address in **Settings › Organizations**. [Connecting to a server](plan.md#connecting-to-a-server) has the steps.
 
-If you have an account at latere.ai, sign in from the menu at the bottom of the sidebar. The page of latere.ai leads back to `http://localhost:8080`, so this works while Wallfacer has that address. On another port, or without the console, run `wallfacer auth login` in a terminal.
+If you have an account at latere.ai, sign in from the menu at the bottom of the sidebar: it shows a code, which you confirm on the page of latere.ai. Without the console, run `wallfacer auth login` in a terminal.
 
 There is one sign-in for the computer. The console, `wallfacer auth login` and the `latere` command share it, and whoever signs in or out with one of them does so for all. **Sign out** ends the sign-in; `latere logout` also disconnects the computer from Latere and deletes the model keys that the `latere` command has made.
 
