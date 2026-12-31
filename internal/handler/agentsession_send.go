@@ -304,6 +304,7 @@ func (b *Board) startTurn(ctx context.Context, chats *agentsession.Manager, turn
 		notes:        b.tellOfNotes(project),
 		takeNewSpecs: b.newSpecsTo(project),
 		tasks:        b.tellOfTasks(ctx, message.Thread),
+		board:        b.deskOf(message.Thread, conversation),
 	}
 	if refused := b.prepareTurn(ctx, &t); refused != nil {
 		return refused
@@ -437,6 +438,7 @@ func (h *Handler) buildPrompt(ctx context.Context, t *agentTurn) (notice *agents
 	if steps := tellOfSteps(t.steps); steps != "" {
 		t.prompt = steps + "\n\n" + t.prompt
 	}
+	t.prompt = t.board.tellNews() + t.prompt
 	if t.pinnedTask == "" {
 		t.prompt = agentsession.ArchivedSpecGuard(t.places, t.focusedSpec) + t.prompt
 	}
@@ -450,7 +452,8 @@ func (h *Handler) instructionsOf(ctx context.Context, t *agentTurn) agentsession
 	if t.pinnedTask == "" {
 		about = append(agentsession.AboutSpecs(h.runner.Prompts(), t.places),
 			agentsession.Instruction{About: "pages", Text: t.pages.Tell()},
-			agentsession.Instruction{About: "drawings", Text: t.drawings.Tell()})
+			agentsession.Instruction{About: "drawings", Text: t.drawings.Tell()},
+			t.board.aboutBoard(), t.board.rights(ctx))
 	}
 	return append(about,
 		agentsession.AboutFolders(t.workspaces),

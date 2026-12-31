@@ -12,7 +12,7 @@ async function beginning({ world }: Demo, name: string): Promise<string> {
   if (name === '/git/stream') return eventText('message', [world.branch]);
   const text = (await recorded(name))?.stream ?? '';
   if (name !== '/tasks/stream') return text;
-  const now: Record<string, unknown> = { snapshot: world.tasks, counts: world.counts(), agents: world.agents(), workspace: world.workspace, previews: world.previews };
+  const now: Record<string, unknown> = { snapshot: world.tasks, counts: world.counts(), agents: world.agents(), workspace: world.workspace, projects: [world.project], previews: world.previews };
   return text.split(/(?<=\n\n)/).map((block) => {
     const event = /^event: (\w+)$/m.exec(block)?.[1] ?? '';
     return event in now ? `${/^id: .*\n/.exec(block)?.[0] ?? ''}${eventText(event, now[event])}` : block;

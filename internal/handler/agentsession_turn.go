@@ -70,6 +70,7 @@ type agentTurn struct {
 	steps   string // the commands that Wallfacer has carried out since its last answer
 
 	finishes *finishedSpec // set by the command that finishes a spec
+	board    chatDesk      // what the agent changes there
 }
 
 // answerMessage does what a message asks for: Wallfacer itself, when it is a command that needs no
@@ -93,6 +94,7 @@ func (b *Board) answerMessage(ctx context.Context, t agentTurn) {
 func (h *Handler) askAgent(ctx context.Context, t agentTurn) {
 	defer h.runner.AtWork().Begin(t.job.At, store.SandboxActivityAgentSession).End()
 	defer t.takeDrawings()
+	t.board.writeBoard(ctx)
 	session, err := t.conversation.LoadSession()
 	if err != nil {
 		slog.Warn("agent turn: read the stored session; starting a new one", "thread", t.threadID, "err", err)
@@ -120,6 +122,7 @@ func (h *Handler) askAgent(ctx context.Context, t agentTurn) {
 		t.storeFailure(ctx, reply)
 		return
 	}
+	t.board.told()
 	t.bookReply(reply)
 	h.storeAgentReply(ctx, t, reply)
 }
@@ -144,10 +147,12 @@ func (t agentTurn) takeDrawings() {
 func (t agentTurn) storeStoppedReply(ctx context.Context, reply *agentsession.Reply) {
 	text := reply.Words()
 	if round := t.keepUnfinished(ctx, text); text != "" || round > 0 {
+		at := time.Now().UTC()
 		t.append(agentsession.Message{
 			Role:        "assistant",
 			Content:     text,
-			Timestamp:   time.Now().UTC(),
+			Changes:     t.board.changes(ctx, text, at),
+			Timestamp:   at,
 			FocusedSpec: t.focusedSpec,
 			FocusedTask: t.focusedTask,
 			Events:      reply.Events(),
@@ -335,16 +340,22 @@ func (h *Handler) storeAgentReply(ctx context.Context, t agentTurn, reply *agent
 	if text == "" {
 		return
 	}
+	at := time.Now().UTC()
+	changes := t.board.changes(ctx, text, at)
 	t.append(agentsession.Message{
 		Role:        "assistant",
 		Content:     text,
-		Timestamp:   time.Now().UTC(),
+		Changes:     changes,
+		Timestamp:   at,
 		FocusedSpec: t.focusedSpec,
 		FocusedTask: t.focusedTask,
 		Events:      reply.Events(),
 		PlanRound:   round.number,
 		NewSpecs:    round.made,
 	})
+	if t.pinnedTask == "" { // else a block can be a part of the prompt
+		t.board.doAlone(ctx, changes)
+	}
 	if promptErr != nil {
 		slog.Warn("agent turn: the reply did not become the task's prompt", "task", t.pinnedTask, "err", promptErr)
 		t.append(t.note(t.explainKeptPrompt(ctx)))

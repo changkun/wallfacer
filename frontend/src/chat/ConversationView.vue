@@ -25,12 +25,12 @@ import AnswerView from './AnswerView.vue';
 import ChatComposer from './ChatComposer.vue';
 import { useChatStore } from './chats';
 import ChatStart from './ChatStart.vue';
+import { useMade } from './changes';
 import { isNewSpec, useCommands } from './commands';
 import { entriesOf, lastChange, type Entry } from './entries';
 import { useNewSpecs } from './newSpecs';
 import NewSpecs from './NewSpecs.vue';
 import { useChatPrefs } from './prefs';
-import { proposes, useProposed } from './proposals';
 import { chatFiles } from './talks';
 import WaitingList from './WaitingList.vue';
 
@@ -65,7 +65,7 @@ const empty = computed(() => !entries.value.length && !talk.value.sent && !talk.
 
 const writing = computed(() => !!chats.kept(props.chat).text || chats.kept(props.chat).files.length > 0);
 
-const proposed = useProposed(() => props.chat, () => entries.value.some((e) => e.turn && proposes(e.turn.answer)));
+const made = useMade(() => props.chat, () => entries.value.some((e) => e.changes.some((c) => c.kind === 'task')));
 
 // --- Going along with what is written ----------------------------------------
 
@@ -126,7 +126,7 @@ defineExpose({ focus: () => composer.value?.focus() });
                 <FileList class="talk__files" label="Attachments" :files="filesOf(chatFiles(chat), entry.files)" />
               </div>
               <AnswerView
-                v-else :turn="entry.turn!" :chat="chat" :proposed="proposed" :model="model" :cut="entries[i + 1]?.who === 'note'" :undone="entry.round > 0 && entry.undone"
+                v-else :turn="entry.turn!" :chat="chat" :content="entry.text" :changes="entry.changes" :made="made" :model="model" :cut="entries[i + 1]?.who === 'note'" :undone="entry.round > 0 && entry.undone"
                 :can-undo="entry.round > 0 && entry.round === change" :busy="undoing.busy() || chats.isAnswering(chat)"
                 :can-retry="entry === last && !!lastSaid && !chats.busy"
                 @undo="undoing.run(chat)" @retry="retrying.run(chat, lastSaid!)"
@@ -138,7 +138,7 @@ defineExpose({ focus: () => composer.value?.focus() });
             <MarkdownText v-if="talk.sent.text" typed class="talk__message" :text="commands.said(talk.sent.text)" />
             <FileList class="talk__files" label="Attachments" :files="(talk.sent.files ?? []).map(unsent)" />
           </div>
-          <AnswerView v-if="talk.answer" :turn="talk.answer.turn" :chat="chat" :proposed="proposed" :live="chats.isAnswering(chat) ? talk.answer : undefined" :stopping="talk.stopping" :model="model" />
+          <AnswerView v-if="talk.answer" :turn="talk.answer.turn" :chat="chat" :made="made" :live="chats.isAnswering(chat) ? talk.answer : undefined" :stopping="talk.stopping" :model="model" />
           <p v-else-if="talk.sent" class="talk__note talk__note--now"><AppIcon name="spinner" :size="13" /> Sending…</p>
         </div>
       </div>

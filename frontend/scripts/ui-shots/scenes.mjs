@@ -234,6 +234,19 @@ const newChat = async (page) => {
 };
 
 /** Two chats are in the archive. */
+/** An answer that asks for one change of each kind: some were done, and some are not possible. */
+const boardChanges = (page) => page.route('**/agent/messages?*', async (route) => {
+  const [question] = await (await route.fetch()).json();
+  const [csv, week] = [{ task: TASK.csv, title: 'Export the hours as CSV' }, { task: TASK.month, title: 'Report of the month' }];
+  const changes = [
+    { kind: 'task', title: 'Round the hours of each project', text: 'Round to a quarter of an hour, as `agentlog week` does.', after: [csv] },
+    { kind: 'message', ...csv, text: 'Leave out entries that are still running, because their hours are not known yet.' },
+    { kind: 'after', ...week, after: [csv] }, { kind: 'first', ...week }, { kind: 'start', ...week, state: 'done' }, { kind: 'stop', ...week, state: 'done' }, { kind: 'cancel', ...week },
+    { kind: 'start', task: '', state: 'refused', why: 'There is no task 1a2b3c4d in this project.' }, { kind: 'unread', text: 'merge 1a2b3c4d', state: 'refused', why: '“merge 1a2b3c4d” is none of start, message, after, first, stop and cancel.' },
+  ].map((change, i) => ({ id: `c${i}`, line: 2, lines: 3, ...change }));
+  const content = 'The export comes first, because the report of the month reads its file.\n\n```board\n…\n```\n\nThe rest can wait until it is merged.';
+  await route.fulfill({ json: [question, { role: 'assistant', content, changes, timestamp: question.timestamp }] });
+});
 const archived = async (page) => {
   await page.route('**/agent/sessions?*', async (route) => {
     const answer = await route.fetch();
@@ -1025,6 +1038,8 @@ export const SCENES = {
   'chats-folded': { at: '/schedule', before: steps(inProjects(), manyChats), open: foldAtEnd, wide: true },
   'chat-steps': { at: chat(CHAT.polling), open: (page) => page.locator('summary').first().click() },
   'chat-tasks': { at: chat(CHAT.next), open: (page) => page.getByText('Refuse an entry that ends').click() },
+  'chat-changes': { at: chat(CHAT.next), before: boardChanges },
+  'chat-rights': { at: chat(CHAT.polling), open: steps((page) => page.getByRole('textbox', { name: 'Message' }).first().click(), (page) => page.getByRole('combobox', { name: /^(Board changes: |看板更改：)/ }).click()) },
   'chat-failed': { at: chat(CHAT.failed) },
   'chat-running': { at: chat(CHAT.asked), before: answering },
   'chat-waiting': { at: chat(CHAT.polling), before: answering, open: steps(write('And who may read it?'), keys('Enter')) },

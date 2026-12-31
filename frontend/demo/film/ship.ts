@@ -16,13 +16,13 @@ export const ship: Film = {
     await stage.wait(300);
     await stage.press(controlFrom(t('Send'), '.talk__foot'));
 
-    const start = control(t('Start'), '.proposed');
+    const start = control(t('Start'), '.change');
     await stage.seen(start, 20_000);
     await stage.wait(2200);
     await stage.press(start);
 
     await stage.wait(500);
-    await stage.press(partWith('.proposed a', TITLE));
+    await stage.press(partWith('.change a', TITLE));
     stage.part();
     await stage.press(controlFrom(t('Activity'), '.open-task'));
     const merge = control(t('Merge'), main(stage));

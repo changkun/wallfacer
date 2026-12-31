@@ -6,6 +6,7 @@ import type { AttachedFile } from '../api/types';
 import FilesField from '../attachments/FilesField.vue';
 import { fromServer, t } from '../i18n';
 import ModelField from '../models/ModelField.vue';
+import { useProjectsStore } from '../projects/projects';
 import { useRulesStore } from '../rules/rules';
 import { useAction } from '../ui/action';
 import AppIcon from '../ui/AppIcon.vue';
@@ -13,6 +14,7 @@ import SendButton from '../ui/SendButton.vue';
 import type { MenuItem } from '../ui/AppMenu.vue';
 import { firstWord, type Source } from '../ui/markdown/useSuggestions';
 import { useAbout } from './about';
+import RightsField from './RightsField.vue';
 import SubjectLine from './SubjectLine.vue';
 import SpecPicker from './SpecPicker.vue';
 import { SUBJECT_ICON, useSubjectStore, withSubject, type Subject } from './subject';
@@ -31,6 +33,7 @@ const emit = defineEmits<{ sent: [] }>();
 
 const chats = useChatStore();
 const rules = useRulesStore();
+const projects = useProjectsStore();
 const prefs = useChatPrefs();
 const commands = useCommands();
 const about = useAbout(() => props.chat);
@@ -54,6 +57,7 @@ watch([() => props.chat, written], () => {
   chats.keep(props.chat, { writtenFor: written.value ? about.spec.value : null });
 }, { immediate: true });
 const answering = computed(() => chats.isAnswering(props.chat));
+const project = computed(() => chats.find(props.chat)?.project ?? projects.forNew);
 
 // --- What "/" and "@" offer ----------------------------------------------------
 
@@ -142,7 +146,10 @@ defineExpose({
     <p v-if="missing || sending.error.value" class="composer__error" role="alert"><AppIcon name="alert" :size="14" /> {{ missing || sending.error.value }}</p>
     <FilesField ref="field" v-model="text" v-model:files="files" roomy :of="chat" kind="chat" label="Message" :placeholder="newSpec ? t('What should be built?') : asks || t('Message the agent…')" :sources="sources" :more="more" @attach="attach" @keydown="onKeydown">
       <template #with><SubjectLine :chat="chat" :new-spec="newSpec" @old="chats.keep(chat, { text })" @mousedown.prevent /></template>
-      <template #beside><ModelField v-model="prefs.model" :rules="rules.here" label="Model" /></template>
+      <template #beside>
+        <RightsField v-if="!about.task.value" :project="project" />
+        <ModelField v-model="prefs.model" :rules="rules.here" label="Model" />
+      </template>
       <!-- While nothing is written it takes the place of the button that sends. -->
       <button
         v-if="answering" type="button" class="icon-btn" :class="{ 'solid send-button': !something }" aria-label="Stop" title="Stop the answer"

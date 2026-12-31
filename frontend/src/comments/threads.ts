@@ -11,6 +11,7 @@ import { inProject, useProjectsStore } from '../projects/projects';
 import { call, type BodyOf } from '../stores/call';
 import { here } from '../stores/openWorkspace';
 import { useTaskStore } from '../stores/tasks';
+import { startOf } from '../task/state';
 import { reason } from '../ui/action';
 
 export type Thread = CommentThread;
@@ -109,7 +110,7 @@ export const useThreadStore = defineStore('commentThreads', () => {
   function stateOf({ state, receiver }: Thread): string {
     const task = receiver?.kind === 'task' ? useTaskStore().find(receiver.id) : null;
     if (state !== 'given' || task?.status !== 'backlog') return COMMENT_STATE[state];
-    return task.queued_at ? t('Starts next') : t('In the backlog');
+    return startOf(task) || t('In the backlog');
   }
 
   /** The task in which an agent did what a comment asks for, while its work is not in the file yet. */

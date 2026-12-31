@@ -20,7 +20,6 @@ export const team = {
   'Not available': '不可用',
   'Open the workspace first': '请先打开工作区',
   'Leave the team board first': '请先退出团队看板',
-  'The board was not changed.': '未能更改看板。',
   'Transfer board to {0}?': '把看板转让给 {0}？',
   'They can then rename and delete it, and you no longer can.': '之后只有对方可以重命名和删除看板。',
   Transfer: '转让',

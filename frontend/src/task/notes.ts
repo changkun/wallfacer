@@ -35,6 +35,8 @@ export interface Note {
   start?: boolean;
   /** The other tasks that it is about, where there is room for their names. */
   names?: string[];
+  /** The same as text with those names. */
+  named?: string;
   /** It is about the requirements without proof, which a card counts. */
   proof?: boolean;
   /** It names pull requests, one of them or all that are open, and what it says where their numbers stand beside it. */
@@ -67,13 +69,18 @@ const WHY = {
   missed: (date: string) => t('Scheduled for {0}, while Wallfacer was not running', date),
 };
 
-function waitsFor(dependencies: Dependency[]): Note | null {
-  if (!dependencies.length || dependencies.some((d) => d.state === 'unknown')) return null;
+const NEXT: Note = { text: t('Starts next'), tone: 'neutral', start: true };
+
+/** starts is set for a task that begins when what blocks it is merged. */
+function waitsFor(dependencies: Dependency[], starts: boolean): Note | null {
+  if (dependencies.some((d) => d.state === 'unknown')) return null;
+  if (!dependencies.length) return starts ? NEXT : null;
   const names = (state: Dependency['state']) => dependencies.filter((d) => d.state === state).map((d) => d.name);
   const [never, open] = [names('never'), names('open')];
   if (never.length) return { text: t('Blocker cancelled'), tone: 'err', title: WHY.never(never) };
-  if (!open.length) return { text: t('Unblocked'), tone: 'ok' };
-  return { start: true, text: t('Blocked'), tone: 'neutral', title: open.join(t(', ')), names: open };
+  if (!open.length) return starts ? NEXT : { text: t('Unblocked'), tone: 'ok' };
+  const list = open.join(t(', '));
+  return { start: true, tone: 'neutral', title: list, names: open, ...(starts ? { text: t('Starts later'), named: t('Starts after {0}', list) } : { text: t('Blocked'), named: t('Blocked by {0}', list) }) };
 }
 
 /** How long the server still starts a task after its date while the board starts nothing by itself (`dateLasts`). */
@@ -230,8 +237,8 @@ export function notesOf(task: Task, { now, dependencies, way = 'merge', takenBac
   switch (task.status) {
     case 'backlog':
       // Who starts a task has decided about its date and what it is blocked by.
-      if (task.queued_at) notes.push({ text: t('Starts next'), tone: 'neutral', start: true });
-      else notes.push(waitsFor(dependencies), starts(task.scheduled_at, now, implement, idleBy));
+      if (task.queued_at) notes.push(NEXT);
+      else notes.push(waitsFor(dependencies, !!task.starts_when_ready), starts(task.scheduled_at, now, implement, idleBy));
       break;
     case 'in_progress':
       if (isStopping(task)) notes.push({ text: t('Stopping'), tone: 'run' });

@@ -51,8 +51,8 @@ func selectSpecSystemPrompt(templates *prompts.Manager, places []spec.Place) str
 	return templates.SpecSystemEmpty()
 }
 
-// chatInstructions say what the console makes of an answer, and how the agent proposes a
-// task. The console reads the blocks, so a person cannot replace this text.
+// chatInstructions say what the console makes of an answer, and how the agent changes the board.
+// [ReadChanges] reads the blocks, so a person cannot replace this text.
 //
 //go:embed chat.md
 var chatInstructions string

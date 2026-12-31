@@ -34,7 +34,7 @@ async function open() {
   let go = () => {};
   const board = new Board(world, script, held ? new Promise((resolve) => { go = resolve; }) : undefined);
   beginWork(world, board);
-  const server = serverOf({ world, board, talk: new Talk(world, answered) });
+  const server = serverOf({ world, board, talk: new Talk(world, board, answered) });
   window.fetch = fetchFrom(server, window.fetch.bind(window));
   const [Live, isShell] = [socketFrom(server), (address: string) => plainPath(new URL(address).pathname) === '/terminal/ws'];
   window.WebSocket = new Proxy(Live, { construct: (_, [address]: [string]) => (isShell(address) ? new ShellSocket() : new Live(address)) }) as unknown as typeof WebSocket;

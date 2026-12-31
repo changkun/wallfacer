@@ -28,6 +28,8 @@ var (
 		"Your organization requires approval by another person. This pull request is not approved yet.")
 	failRuleRelease = newFailure(http.StatusConflict, "rule_release",
 		"Your organization allows only owners to release.")
+	failRuleAlone = newFailure(http.StatusConflict, "rule_alone",
+		"Your organization does not allow automatic starts, so agents ask first.")
 	failRuleFirm = newFailure(http.StatusConflict, "rule_firm",
 		"Your organization allows no exceptions to this rule.")
 	failRuleReason = newFailure(http.StatusUnprocessableEntity, "rule_reason",

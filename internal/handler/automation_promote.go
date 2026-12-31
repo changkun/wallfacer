@@ -128,9 +128,9 @@ func (b *Board) isReady(ctx context.Context, s *store.Store, t *store.Task) bool
 }
 
 // startsByItself reports whether no person is needed to start a task of the backlog, now or
-// at its date, or when there is room for one that a person has started.
+// at its date, or when there is room for one that was started, or what it waits for has landed.
 func (b *Board) startsByItself(t *store.Task) bool {
-	return t.QueuedAt != nil || b.AutoimplementEnabled() || dateCounts(t) && b.may(rules.Start)
+	return t.QueuedAt != nil || b.AutoimplementEnabled() || (dateCounts(t) || t.StartsWhenReady != "") && b.may(rules.Start)
 }
 
 func isDue(t *store.Task) bool {

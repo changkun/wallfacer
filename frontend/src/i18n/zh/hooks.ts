@@ -25,7 +25,6 @@ export const hooks = {
   // The file of a repository
   '{0} of {1}|file': '{1} 的 {0}',
   'Not valid': '无效',
-  Added: '新增',
   Removed: '已移除',
 
   // Who reviews the work

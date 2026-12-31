@@ -3,6 +3,7 @@ import type { GraphNode, InboxItem, ShippingComing, Task, TaskStatus } from '../
 import { answerTo } from '../answers';
 import { computer, PERSON, PARALLEL } from '../computer';
 import { listDocs, searchDocs } from '../docs';
+import { notInDemo } from '../refusal';
 import { type World, now } from '../world';
 import { waitingEvents } from './arrived';
 import { openIn } from './notes';
@@ -65,6 +66,12 @@ export const rest: Table = {
   'GET /api/env': async () => ({ ...await answerTo('GET /api/env', '/api/env'), latere_api_key: 'lat_...demo', max_parallel_tasks: PARALLEL }),
   'GET /api/me': () => PERSON,
   'GET ': ({ world }) => world.workspace,
+  'PATCH /projects/{project}': ({ world }, { body: { alone } }) => {
+    if (typeof alone !== 'boolean') throw notInDemo();
+    world.project.alone = alone;
+    world.projectChanged();
+    return { ...world.project };
+  },
   'PUT /automation': ({ world, board }, { body }) => {
     const { automation } = world.workspace;
     for (const name of ['autoimplement', 'autosubmit'] as const) if (typeof body[name] === 'boolean') automation[name] = body[name];

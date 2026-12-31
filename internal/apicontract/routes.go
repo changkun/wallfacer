@@ -526,6 +526,11 @@ var Routes = []Route{
 		Description: "Take back a message that waits for its turn in an agent session.",
 		Tags:        []string{"agent"},
 	},
+	{
+		Method: http.MethodPost, Pattern: InWorkspace + "/agent/sessions/{id}/changes/{change}", Name: "DoChatChange",
+		Description: "Do what the agent of a session has asked for on the board, once. {start: true} starts a task that is made, when what it waits for has landed.",
+		Tags:        []string{"agent"},
+	},
 
 	// --- Environment configuration ---
 

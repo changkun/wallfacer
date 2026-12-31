@@ -222,7 +222,7 @@ export const whiteboard: Film = {
     await stage.press(control(t('Tasks')));
     await stage.wait(1000);
     await stage.press(control(t('Send')));
-    await stage.seen(control(t('Start'), '.proposed'), 20_000);
+    await stage.seen(control(t('Start'), '.change'), 20_000);
     await stage.wait(3500);
   },
 };

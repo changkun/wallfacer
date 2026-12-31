@@ -169,7 +169,6 @@ export const shared = {
   Error: '出错',
   'Not met': '未满足',
   Writing: '正在撰写',
-  'Starts next': '即将开始',
   Default: '默认',
   'Same as the task': '与任务相同',
   Custom: '自定义',
@@ -294,6 +293,15 @@ export const shared = {
   'Set up…': '配置…',
   Download: '下载',
   'Comment on this line': '评论这一行',
+
+  // What became of something
+  Added: '新增',
+  'Not started': '未开始',
+  Cancelled: '已取消',
+  Stopped: '已停止',
+  'Not sent': '未发送',
+  Sent: '已发送',
+  'The board was not changed.': '未能更改看板。',
 
   // With values
   '{0} earlier': '更早的 {0} 条',

@@ -21,7 +21,7 @@ beforeEach(async () => {
   // The files of the recording are read in real time, and the agents work in that of the test.
   await world.detail(CSV, 'diff');
   board = new Board(world, script);
-  const server = serverOf({ world, board, talk: new Talk(world, answered) });
+  const server = serverOf({ world, board, talk: new Talk(world, board, answered) });
   ask = (method, path, body) => { const url = new URL(path, 'http://demo'); return server.answer({ method, path: url.pathname, query: url.searchParams, body }); };
   told.length = 0;
   world.channels.listen('/tasks/stream', (text) => { told.push(/^event: (\S+)/.exec(text)![1]); });

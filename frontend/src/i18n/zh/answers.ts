@@ -126,7 +126,6 @@ export const answers = {
   'The commits of the task could not be loaded. See the server log.': '无法加载任务的提交，请查看服务器日志。',
   'The usage of the task could not be loaded. See the server log.': '无法加载任务的用量，请查看服务器日志。',
   'The history of the task could not be loaded. See the server log.': '无法加载任务的历史记录，请查看服务器日志。',
-  'The chat that proposed this task no longer exists. Reload the page.': '提出这个任务的对话已不存在，请重新加载页面。',
   'The task before it is no longer in the backlog. Choose another place.': '它前面的任务已不在待办中，请另选位置。',
   'This task has no branch on GitHub, so it cannot have a pull request.': '这个任务在 GitHub 上没有分支，所以不能有 pull request。',
   'Only merged changes can be reverted.': '只有已合并的更改才能还原。',
@@ -156,6 +155,22 @@ export const answers = {
   'Your organization allows no exceptions to this rule.': '组织不允许这条规则有例外。',
   'Enter a short reason. It is recorded in the commit.': '请输入简短的理由，它会记录在提交中。',
 
+  // What the agent of a chat wants done on the board
+  'Your organization does not allow automatic starts, so agents ask first.': '组织不允许自动开始，因此 agent 会先请求确认。',
+  'This change no longer exists. Reload the page.': '这项更改已不存在，请重新加载页面。',
+  'This change is not possible. The chat shows why.': '无法执行这项更改，对话中写明了原因。',
+  'This task is no longer in the backlog.': '这个任务已不在待办中。',
+  'Another person has this task or has changed it. A person has to start it.': '这个任务由他人处理，或已被他人更改，需要人工开始。',
+  'This task waits for another one of the same answer, which is not on the board. Add that one first.': '这个任务依赖同一回答中的另一个任务，它还不在看板上，请先添加那个任务。',
+  'The task is empty.': '任务没有内容。',
+  'The message to {0} is empty.': '发给 {0} 的消息没有内容。',
+  'The tasks would wait for each other.': '这些任务会互相等待。',
+  'There is no task {0} in this project.': '这个项目中没有任务 {0}。',
+  '“{0}” does not name a task by its ID.': '“{0}”没有用 ID 指明任务。',
+  '“{0}” does not say which task comes first.': '“{0}”没有写明要等待哪个任务。',
+  '“{0}” is neither a task of this answer nor the ID of one.': '“{0}”既不是这个回答中的任务，也不是任务的 ID。',
+  '“{0}” is none of start, message, after, first, stop and cancel.': '“{0}”不是 start、message、after、first、stop 或 cancel。',
+
   // Issues and their trackers
   'This is not an issue of a connected GitHub account or Linear workspace.': '这个 issue 不属于已连接的 GitHub 账号或 Linear 工作区。',
   'Issue not found, or the connection has no access to its repository.': '找不到 issue，或者连接没有权限访问它的仓库。',
@@ -175,6 +190,12 @@ export const answers = {
   // What the history of a task tells
   'Queued. Starts when another task ends.': '已排队，其他任务结束后开始。',
   'Removed from the queue.': '已退出队列。',
+  'Starts when the tasks that block it are merged.': '依赖的任务合并后开始。',
+  'The agent of the chat “{0}” created this task.': '对话“{0}”中的 agent 新建了这个任务。',
+  'The agent of the chat “{0}” started this task.': '对话“{0}”中的 agent 开始了这个任务。',
+  'The agent of the chat “{0}” changed what blocks this task.': '对话“{0}”中的 agent 更改了这个任务的依赖。',
+  'The agent of the chat “{0}” moved this task to the top of the backlog.': '对话“{0}”中的 agent 把这个任务移到了待办顶部。',
+  'The agent of the chat “{0}” stopped the agent of this task.': '对话“{0}”中的 agent 停止了这个任务的 agent。',
   'Created from the event “{0}”.': '由日程“{0}”新建。',
   'The issue {0} was closed': 'Issue {0} 已关闭',
   'The issue {0} was not closed.': 'Issue {0} 没有关闭。',

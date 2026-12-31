@@ -347,4 +347,8 @@ export const task = {
   'Make the change smaller': '缩小更改范围',
   'Undo unrequested changes': '撤销没有要求的更改',
   Keep: '保留',
+  'Starts next': '即将开始',
+  'Starts later': '稍后开始',
+  'Starts after {0}': '在“{0}”之后开始',
+  'Message from the chat “{0}”': '来自对话“{0}”的消息',
 };

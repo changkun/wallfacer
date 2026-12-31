@@ -121,9 +121,11 @@
   min-width: 0;
 }
 /* Its words are as high as the marks beside them. */
-.md-field:not(.md-field--bare) > .prompt-box__bar > .md-field__beside :deep(.btn) {
+.md-field:not(.md-field--bare) > .prompt-box__bar > .md-field__beside :deep(:is(.btn, .select-button)) {
   height: var(--in);
   border-radius: var(--corner);
+  font-size: var(--fs-base);
+  font-weight: var(--fw-medium);
 }
 .prompt-box__bar > :deep(.send-button) {
   order: 2;
@@ -177,7 +179,7 @@
     margin-right: -4px;
   }
   /* Two values and a button are whole beside each other in a window of 390px. */
-  .md-field:not(.md-field--bare) > .prompt-box__bar > .md-field__beside :deep(.btn) {
+  .md-field:not(.md-field--bare) > .prompt-box__bar > .md-field__beside :deep(:is(.btn, .select-button)) {
     gap: 4px;
     padding-inline: 9px;
   }

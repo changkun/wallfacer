@@ -13,9 +13,12 @@ import (
 
 	"github.com/google/uuid"
 
+	"latere.ai/x/pkg/httpjson"
+
 	"latere.ai/x/wallfacer/internal/agents"
 	"latere.ai/x/wallfacer/internal/flow"
 	"latere.ai/x/wallfacer/internal/harness"
+	joining "latere.ai/x/wallfacer/internal/joining/client"
 	"latere.ai/x/wallfacer/internal/store"
 )
 
@@ -120,6 +123,15 @@ type refusal struct {
 	failure failure
 	cause   error
 	details map[string]any
+	theirs  *joining.Refusal // of the server of the team, which is told in its own words
+}
+
+// sentence is why, for the person.
+func (f *refusal) sentence() string {
+	if f.theirs != nil {
+		return f.theirs.Message
+	}
+	return f.failure.Message()
 }
 
 // about names the task of a batch that is refused.
@@ -132,6 +144,10 @@ func (f *refusal) about(ref string) *refusal {
 }
 
 func (f *refusal) answer(w http.ResponseWriter, r *http.Request) {
+	if f.theirs != nil {
+		httpjson.WriteError(w, f.theirs.Status, httpjson.Error{Code: f.theirs.Code, Message: f.theirs.Message})
+		return
+	}
 	failWith(w, r, f.failure, f.cause, f.details)
 }
 

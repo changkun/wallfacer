@@ -78,7 +78,7 @@ export const tasks: Table = {
   'POST /tasks': ({ world, board }, { body }) => {
     const { prompt, title, criteria, tags, depends_on } = body;
     const task = newTask({
-      title, prompt, criteria, tags, depends_on, flow_id: body.flow || 'implement', project: body.project || undefined, scheduled_at: body.scheduled_at ?? undefined, from_chat: body.from_chat ?? undefined, budget: body.budget ?? undefined,
+      title, prompt, criteria, tags, depends_on, flow_id: body.flow || 'implement', project: body.project || undefined, scheduled_at: body.scheduled_at ?? undefined, budget: body.budget ?? undefined,
     });
     world.add(task);
     void world.happened(task.id, 'state_change', { from: '', to: 'backlog', trigger: 'user' });

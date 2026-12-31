@@ -1,6 +1,6 @@
 // What becomes of a task: an agent begins, writes what it does, and hands over; the work is
 // merged; and the switches of the workspace start and merge without a person.
-import type { CommentThread, HookRun, OversightPhase, Task, TaskDiff, TaskEvent, TaskUsage, TurnUsageRecord, WorkVerdict } from '../src/api/types.gen';
+import type { CommentThread, HookRun, OversightPhase, Task, TaskDiff, TaskEvent, TaskUsage, Trigger, TurnUsageRecord, WorkVerdict } from '../src/api/types.gen';
 import { leavesOpen } from '../src/task/notes';
 import { MODEL, type Part, type Step, type Work, perform, usageOf } from './agent';
 import { answer } from './comments';
@@ -11,7 +11,6 @@ import { FOLDER, type World, now } from './world';
 /** Who writes down what an agent does for a task in its next turn. */
 export type Script = (task: Task, said: string) => Work;
 
-type Trigger = 'user' | 'feedback' | 'auto_promote' | 'auto_submit' | 'system';
 
 /** How long a merge takes, and the checks of the branch after it. */
 const MERGE_MS = 2600;

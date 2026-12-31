@@ -1,4 +1,5 @@
 import type { ChatSession } from '../../src/api/types.gen';
+import { make } from '../changes';
 import type { Table } from './table';
 
 /** A chat as it is now, because the console keeps what it is given. */
@@ -28,5 +29,6 @@ export const chat: Table = {
     return { status: 'cleared' };
   },
   'POST /agent/messages/interrupt': ({ talk }, { query }) => { talk.interrupt(query.get('thread') ?? ''); return { status: 'interrupted' }; },
+  'POST /agent/sessions/{id}/changes/{change}': ({ world, board }, { at: { id, change }, body }) => make(world, board, id, change, !!body?.start, 'user'),
   'DELETE /agent/sessions/{id}/messages/{message}': ({ talk }, { at: { id, message } }) => { talk.takeBack(id, message); return { status: 'taken_back' }; },
 };

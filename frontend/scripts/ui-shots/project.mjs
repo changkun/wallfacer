@@ -51,22 +51,22 @@ const SHIPPING = {
   }],
 };
 
-/** The name of a proposal, as src/chat/proposals.ts makes it. */
-function nameOf(text) {
-  let [a, b] = [0xdeadbeef, 0x41c6ce57];
-  for (const c of [...text].map((it) => it.charCodeAt(0))) [a, b] = [Math.imul(a ^ c, 2654435761), Math.imul(b ^ c, 1597334677)];
-  return [a, b].map((n) => (n >>> 0).toString(16).padStart(8, '0')).join('');
-}
-/** The block with which the agent proposed a task that has been made since. */
+/** The block with which the agent asked for a task that has been made since. */
+const asked = [];
 function proposed(n, text) {
   const made = TASKS.find((t) => t.id === id(n));
-  made.from_chat = { chat: CHAT, proposal: nameOf(`${made.title}\n${text}`) };
-  return `\`\`\`\`task ${made.title}\n${text}\n\`\`\`\``;
+  const block = `\`\`\`\`task ${made.title}\n${text}\n\`\`\`\``;
+  asked.push({ id: made.id, kind: 'task', title: made.title, text, state: 'done', task: made.id, block });
+  made.from_chat = { chat: CHAT, proposal: made.id };
+  return block;
 }
+/** Those of one answer, with the lines at which they are. */
+const changesIn = (answer) => asked.filter(({ block }) => answer.includes(block)).map(({ block, ...change }) => (
+  { ...change, line: answer.slice(0, answer.indexOf(block)).split('\n').length - 1, lines: block.split('\n').length }));
 const person = (text, at) => ({ id: at, role: 'user', content: text, timestamp: at });
 /** An answer after so many steps, which took so many minutes. */
 const agent = (text, at, steps = 0) => ({
-  role: 'assistant', content: text, timestamp: at,
+  role: 'assistant', content: text, timestamp: at, changes: changesIn(text),
   events: [
     ...Array.from({ length: steps }, (_, i) => [{ kind: 'tool_start', tool: { id: `${i}`, name: 'Read', input: { file_path: `internal/report/${i}.go` } } }, { kind: 'tool_end', tool: { id: `${i}` } }]).flat(),
     { kind: 'assistant', text }, { kind: 'result', usage: { input_tokens: 210, output_tokens: 940, cache_read_tokens: 88_000, cost_usd: 0.31 } },

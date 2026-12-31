@@ -7,51 +7,12 @@ import (
 	"context"
 	"fmt"
 	"maps"
-	"net/http"
 	"slices"
 	"strings"
 
 	"latere.ai/x/wallfacer/internal/store"
-	"latere.ai/x/wallfacer/internal/work"
 	"latere.ai/x/wallfacer/internal/workcopy"
 )
-
-var failTaskFromChat = newFailure(http.StatusBadRequest, "task_chat_invalid",
-	"The chat that proposed this task no longer exists. Reload the page.")
-
-// longestProposal limits the name of a proposal, which stands for a text and is short.
-const longestProposal = 100
-
-// checkFromChat refuses a task from a chat that the person does not see.
-func (b *Board) checkFromChat(from *store.ChatOrigin) *refusal {
-	if from == nil {
-		return nil
-	}
-	chats := b.agentSession.Sessions()
-	if chats == nil || from.Proposal == "" || len(from.Proposal) > longestProposal {
-		return &refusal{failure: failTaskFromChat}
-	}
-	if _, err := chats.Meta(from.Chat); err != nil {
-		return &refusal{failure: failTaskFromChat, cause: err}
-	}
-	return nil
-}
-
-// createOnce creates a task, unless a proposal of a chat is one already. created is false
-// for the task that was there.
-func (b *Board) createOnce(ctx context.Context, then work.Then, opts store.TaskCreateOptions) (task *store.Task, created bool, err error) {
-	if opts.FromChat != nil {
-		b.proposed.Lock()
-		defer b.proposed.Unlock()
-		for _, there := range b.tasksOfChat(ctx, opts.FromChat.Chat) {
-			if *there.FromChat == *opts.FromChat {
-				return &there, false, nil
-			}
-		}
-	}
-	task, err = b.createOne(ctx, store.TriggerUser, then, opts)
-	return task, err == nil, err
-}
 
 // tasksOfChat returns the tasks that were proposed in a chat and that the person sees, the
 // first one first.
@@ -71,9 +32,9 @@ func (b *Board) tellOfTasks(ctx context.Context, chat string) string {
 		return ""
 	}
 	var said strings.Builder
-	said.WriteString("The person has made these tasks of what you proposed in this chat. This is how they are now:\n")
+	said.WriteString("These tasks were made of what you wrote in this chat. This is how they are now:\n")
 	for _, t := range tasks {
-		fmt.Fprintf(&said, "\n- %q: %s", t.Title, t.Status)
+		fmt.Fprintf(&said, "\n- %s %q: %s", t.ID.String()[:8], t.Title, t.Status)
 		// Where its work is, for an agent that is asked about it.
 		where := t.CommitHashes
 		if len(where) == 0 {

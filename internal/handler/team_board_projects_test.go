@@ -94,6 +94,7 @@ func TestTeamBoard_LeadOfAProject(t *testing.T) {
 
 	names(bob, reports.ID, "Mine", http.StatusForbidden, "project_not_led")
 	names(bob, "first", "Mine", http.StatusForbidden, "project_not_led")
+	wantReply(t, bob.do(http.MethodPatch, "/projects/"+reports.ID, `{"alone":true}`), http.StatusOK, `"alone":true`) // his own agents
 	handsOn(bob, reports.ID, bob, http.StatusForbidden, "project_lead_required")
 	handsOn(ada, "first", bob, http.StatusNotFound, "not_found")
 	handsOn(ada, reports.ID, bob, http.StatusNoContent, "")

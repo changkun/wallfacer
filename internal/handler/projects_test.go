@@ -13,8 +13,10 @@ import (
 	"github.com/google/uuid"
 
 	"latere.ai/x/wallfacer/internal/project"
+	"latere.ai/x/wallfacer/internal/rules"
 	"latere.ai/x/wallfacer/internal/spec/spectest"
 	"latere.ai/x/wallfacer/internal/store"
+	"latere.ai/x/wallfacer/internal/testenv/testwait"
 )
 
 func (a *api) project(t *testing.T, name, goal string) project.Project {
@@ -122,31 +124,6 @@ func TestProjects(t *testing.T) {
 	wantReply(t, a.do(http.MethodPatch, at, `{"closed":false}`), http.StatusOK, "")
 	if got := a.projects(t); got != "Upkeep Reports" {
 		t.Errorf("after it is open again, the projects are %q", got)
-	}
-}
-
-// TestProjects_WorkGoesWhereItComesFrom checks what a task belongs to that a person did not
-// begin from nothing, also when the project that it comes from is closed.
-func TestProjects_WorkGoesWhereItComesFrom(t *testing.T) {
-	t.Parallel()
-	a := newManagedAPI(t, t.TempDir())
-	reports := a.project(t, "Reports", "")
-	rec := a.do(http.MethodPost, "/agent/sessions", body(t, map[string]any{"project": reports.ID}))
-	wantReply(t, rec, http.StatusCreated, `"project":"`+reports.ID)
-	chat := decode[struct{ ID string }](t, rec).ID
-	from := func(proposal string) string {
-		_, in := a.taskOf(t, http.MethodPost, "/tasks", map[string]any{"prompt": "p", "from_chat": map[string]any{"chat": chat, "proposal": proposal}})
-		return in
-	}
-	if in := from("a"); in != reports.ID {
-		t.Errorf("the task of a chat is in %q", in)
-	}
-	for _, task := range a.s.ListTasks(t.Context(), false) {
-		must(t, a.s.ForceUpdateTaskStatus(t.Context(), task.ID, store.TaskStatusCancelled))
-	}
-	wantReply(t, a.do(http.MethodPatch, "/projects/"+reports.ID, `{"closed":true}`), http.StatusOK, "")
-	if in := from("b"); in != project.First {
-		t.Errorf("the task of a chat in a closed project is in %q", in)
 	}
 }
 
@@ -282,5 +259,57 @@ func TestProjects_Specs(t *testing.T) {
 		if want := map[string]string{"specs/export/csv.md": reports.ID}[task.SpecSourcePath]; task.Project != want {
 			t.Errorf("the task of %s is in %q, want %q", task.SpecSourcePath, task.Project, want)
 		}
+	}
+}
+
+// TestProjects_Alone has the agents of a project change the board by themselves, unless a rule
+// of the organization lets nothing start without a person. The rule leaves the choice as it is.
+func TestProjects_Alone(t *testing.T) {
+	t.Parallel()
+	repo := atHost(t)
+	a := newAPI(t, repo).follows(t, repo)
+	reports := a.project(t, "Reports", "")
+	at := "/projects/" + reports.ID
+	now := func() (alone bool, held string) {
+		t.Helper()
+		rec := a.do(http.MethodGet, "/projects", "")
+		wantReply(t, rec, http.StatusOK, "")
+		p := decode[struct {
+			Projects []struct {
+				Alone bool   `json:"alone"`
+				Held  string `json:"alone_held"`
+			}
+		}](t, rec).Projects[1]
+		return p.Alone, p.Held
+	}
+	if alone, held := now(); alone || held != "" {
+		t.Errorf("a new project does it alone: %t, held by %q", alone, held)
+	}
+	wantReply(t, a.do(http.MethodPatch, at, `{"alone":true}`), http.StatusOK, `"alone":true`)
+	wantReply(t, a.do(http.MethodPatch, at, `{"goal":"One file."}`), http.StatusOK, `"alone":true`)
+
+	page := a.connect(t, "", "")
+	a.says(t, rules.Rules{Alone: rules.AloneNothing})
+	const why = "Acme does not allow automatic starts."
+	testwait.For(t, func() bool {
+		select {
+		case got := <-page.projects:
+			return strings.Contains(got, why)
+		default:
+			return false
+		}
+	})
+	if alone, held := now(); !alone || held != why {
+		t.Errorf("under the rule, the project does it alone: %t, held by %q", alone, held)
+	}
+	wantRule(t, a.do(http.MethodPatch, at, `{"alone":true}`), "rule_alone", rules.RuleAlone)
+	wantReply(t, a.do(http.MethodPatch, at, `{"name":"Export"}`), http.StatusOK, why)
+	a.says(t, rules.Rules{Alone: rules.AloneStart})
+	if alone, held := now(); !alone || held != "" {
+		t.Errorf("without the rule, the project does it alone: %t, held by %q", alone, held)
+	}
+	wantReply(t, a.do(http.MethodPatch, at, `{"alone":false}`), http.StatusOK, `"name":"Export"`)
+	if alone, _ := now(); alone {
+		t.Error("the project does it alone after that was switched off")
 	}
 }

@@ -18,7 +18,6 @@ import (
 	"latere.ai/x/wallfacer/internal/pkg/jsonopt"
 	"latere.ai/x/wallfacer/internal/pkg/sse"
 	"latere.ai/x/wallfacer/internal/preview"
-	"latere.ai/x/wallfacer/internal/project"
 	"latere.ai/x/wallfacer/internal/store"
 	"latere.ai/x/wallfacer/internal/teamboard/desk"
 )
@@ -48,16 +47,16 @@ type boardStream struct {
 	out             *sse.Writer
 	includeArchived bool
 
-	sent   int64             // number of the last change the client knows
-	counts []taskCounts      // what it knows of all workspaces
-	apps   []preview.State   // what it knows of the previews
-	agents []atwork.Agent    // and of the agents that work
-	desk   *desk.Desk        // whose board of a team it knows, or nil
-	heard  int64             // the last change of that
-	rules  *boardRules       // which it knows
-	ruled  bool              // whether it knows any, or that there are none
-	known  []project.Project // the projects that it knows
-	shown  *workspaceState   // what it knows of the workspace itself
+	sent   int64           // number of the last change the client knows
+	counts []taskCounts    // what it knows of all workspaces
+	apps   []preview.State // what it knows of the previews
+	agents []atwork.Agent  // and of the agents that work
+	desk   *desk.Desk      // whose board of a team it knows, or nil
+	heard  int64           // the last change of that
+	rules  *boardRules     // which it knows
+	ruled  bool            // whether it knows any, or that there are none
+	known  []projectHere   // the projects that it knows
+	shown  *workspaceState // what it knows of the workspace itself
 }
 
 // catchUp brings the client up to date: by the changes since the event it
@@ -153,7 +152,7 @@ func (s *boardStream) sendRules() error {
 
 // sendProjects sends the projects of the workspace unless the client knows them.
 func (s *boardStream) sendProjects(ctx context.Context) error {
-	now, err := s.store.Projects().List()
+	now, err := s.projectsHere()
 	if err != nil {
 		logger.Handler.WarnContext(ctx, "a page does not know the projects", "workspace", s.id, "error", err)
 		return nil

@@ -92,7 +92,7 @@ const hasNumbers = ({ number }: NonNullable<Note['pull']>, pulls: readonly TaskP
 function told(note: Note, counted: boolean, pulls: readonly TaskPullRef[]): Note[] {
   if (note.proof && counted) return [];
   if (note.pull && hasNumbers(note.pull, pulls)) return [{ ...note, text: note.pull.text }];
-  return [note.names?.length ? { ...note, text: t('Blocked by {0}', note.names.join(t(', '))) } : note];
+  return [note.named ? { ...note, text: note.named } : note];
 }
 
 export function factsOf(task: Task, { notes: all, size, action, takenBack, large }: Around): CardFacts {

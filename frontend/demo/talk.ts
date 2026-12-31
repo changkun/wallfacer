@@ -1,8 +1,10 @@
 // The chats: a message is answered by an agent, one at a time, and what comes meanwhile waits.
 import type { AgentEvent, ChatMessage, ChatSession, WaitingChatMessage } from '../src/api/types.gen';
 import { type Work, perform } from './agent';
+import { changesIn, make } from './changes';
 import { Output } from './output';
 import { Refusal } from './refusal';
+import type { Board } from './work';
 import { type World, newID, now } from './world';
 
 /** Who writes down what is answered to a message. */
@@ -18,7 +20,7 @@ export class Talk {
   private stopAgent = () => {};
   private events: AgentEvent[] = [];
 
-  constructor(private readonly world: World, private readonly answerer: Answerer) {}
+  constructor(private readonly world: World, private readonly board: Board, private readonly answerer: Answerer) {}
 
   /** What the agent of a chat writes at the moment. */
   output(chat: string): Output {
@@ -85,7 +87,9 @@ export class Talk {
   private end(id: string, said: Pick<ChatMessage, 'role' | 'content'>[]) {
     const { world } = this;
     const events = this.events.map((event) => `${JSON.stringify(event)}\n`).join('');
-    world.messages.get(id)?.push(...said.map((one) => ({ ...one, timestamp: now(), ...(one.role === 'assistant' && { events }) })));
+    const messages = said.map((one): ChatMessage => ({ ...one, timestamp: now(), ...(one.role === 'assistant' && { events, changes: changesIn(one.content) }) }));
+    world.messages.get(id)?.push(...messages);
+    if (world.project.alone) for (const { id: change } of messages.flatMap((m) => m.changes ?? [])) make(world, this.board, id, change, true, 'chat');
     const chat = world.chats.find((c) => c.id === id);
     if (chat) chat.updated = now();
     world.answerComments(id);

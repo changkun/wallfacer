@@ -4,7 +4,7 @@
 import { defineStore } from 'pinia';
 import { computed, markRaw, onScopeDispose, reactive, ref, watch } from 'vue';
 import { ApiError } from '../api/client';
-import type { ChatSession } from '../api/types';
+import type { ChatChange, ChatSession } from '../api/types';
 import { fromServer, t } from '../i18n';
 import { instant } from '../lib/format';
 import { getStored, removeStored, setStored } from '../lib/storage';
@@ -144,6 +144,13 @@ export const useChatStore = defineStore('chats', () => {
     }
   }
 
+  /** Does what the agent of a chat has written for the board. A new task can start with it. */
+  async function apply(id: string, change: ChatChange, start: boolean) {
+    const done = await call('POST /agent/sessions/{id}/changes/{change}', { id, change: change.id, body: start ? { start } : undefined });
+    if (done.task) tasks.put(done.task);
+    talks.settle(id, done.change);
+  }
+
   // --- What a person does with a chat ----------------------------------------------
 
   async function rename(id: string, name: string) {
@@ -221,7 +228,7 @@ export const useChatStore = defineStore('chats', () => {
     open, choose, shows,
     talk, kept, keep, known: talks.known,
     running: sending.running, busy: sending.busy, isAnswering: sending.isAnswering,
-    send: sending.send, giveBack: sending.giveBack, stop: sending.stop,
+    send: sending.send, giveBack: sending.giveBack, stop: sending.stop, apply,
     waiting: sending.waiting, takeBack: sending.takeBack,
     rename, setArchived, remove, clear, undo,
   };

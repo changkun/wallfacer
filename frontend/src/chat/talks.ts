@@ -1,7 +1,7 @@
 // What the page knows of each chat beside its place in the list: its messages,
 // the answer that is being written, and what the browser keeps of it.
 import { effectScope, markRaw, onScopeDispose, reactive, shallowReactive } from 'vue';
-import type { AttachedFile, ChatMessage } from '../api/types';
+import type { AttachedFile, ChatChange, ChatMessage } from '../api/types';
 import { call } from '../stores/call';
 import { useResource, type Resource } from '../ui/resource';
 import { titleFrom } from './chatList';
@@ -121,6 +121,14 @@ export function useTalks(workspace: () => string, project: () => string, changed
     known.history.data.value = [];
   }
 
+  /** Shows what became of a change that the agent of a chat has written. */
+  function settle(key: string, change: ChatChange) {
+    const history = talks.get(key)?.history.data;
+    if (!history?.value) return;
+    for (const m of history.value) if (m.changes) m.changes = m.changes.map((c) => (c.id === change.id ? { ...c, state: change.state, task: change.task } : c));
+    history.value = [...history.value];
+  }
+
   /** Whether the chat still belongs to the open workspace. */
   const holds = (key: string, mine: Talk) => talks.get(key) === mine;
   const known = (key: string) => talks.get(key);
@@ -130,7 +138,7 @@ export function useTalks(workspace: () => string, project: () => string, changed
     keptOf.clear();
   }
 
-  return { talk, known, holds, nameIn, kept, keep, title, forget, reset };
+  return { talk, known, holds, nameIn, kept, keep, title, settle, forget, reset };
 }
 
 export type Talks = ReturnType<typeof useTalks>;

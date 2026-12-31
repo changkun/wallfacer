@@ -1,6 +1,6 @@
 // The state of the demo. All that can change is here once: the board, the Inbox, the numbers of
 // the sidebar and the streams read it, so that they always agree.
-import type { AgentAction, AgentAtWork, ChatMessage, ChatSession, CommentList, FolderGit, Notice, Preview, ShippingPage, Task, TaskCounts, TaskEvent, WorkspaceState } from '../src/api/types.gen';
+import type { AgentAction, AgentAtWork, ChatMessage, ChatSession, CommentList, FolderGit, Notice, Preview, ProjectHere, ShippingPage, Task, TaskCounts, TaskEvent, WorkspaceState } from '../src/api/types.gen';
 import { answerTo, recorded } from './answers';
 import { Channels } from './channels';
 import { answer } from './comments';
@@ -48,6 +48,7 @@ export class World {
   private readonly said = new Map<string, unknown>();
 
   readonly workspace: WorkspaceState;
+  readonly project: ProjectHere = { id: '', name: 'General', goal: '' };
   tasks: Task[];
   chats: ChatSession[];
   readonly messages: Map<string, ChatMessage[]>;
@@ -170,6 +171,7 @@ export class World {
 
   /** The workspace has changed, as by a switch. */
   workspaceChanged() { this.channels.tell('/tasks/stream', 'workspace', this.workspace); }
+  projectChanged() { this.channels.tell('/tasks/stream', 'projects', [this.project]); }
 
   chat(id: string): ChatSession {
     const chat = this.chats.find((c) => c.id === id);

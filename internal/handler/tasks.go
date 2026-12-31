@@ -95,20 +95,19 @@ func filterByFailureCategory(tasks []store.Task, cat store.FailureCategory) []st
 
 // CreateTask creates a new task, with everything the request asks for or, when some of it
 // cannot be used, not at all. With start an agent begins with it, or it is queued while there is
-// no room for one more. For a proposal of a chat that is a task already it answers with that one.
+// no room for one more.
 func (b *Board) CreateTask(w http.ResponseWriter, r *http.Request) {
 	req, ok := decodeBody[struct {
 		Title string `json:"title,omitzero"` // empty: one is made from the prompt
 		taskText
 		taskSettings
-		About    *store.About      `json:"about,omitzero"`     // what the task is for, or null
-		FromChat *store.ChatOrigin `json:"from_chat,omitzero"` // where it was proposed, or null
-		Start    bool              `json:"start,omitzero"`     // now, or when there is room for one more
+		About *store.About `json:"about,omitzero"` // what the task is for, or null
+		Start bool         `json:"start,omitzero"` // now, or when there is room for one more
 	}](w, r)
 	if !ok {
 		return
 	}
-	if refused := cmp.Or(b.checkText(req.taskText), b.checkSettings(req.taskSettings), checkAbout(req.About), b.checkFromChat(req.FromChat)); refused != nil {
+	if refused := cmp.Or(b.checkText(req.taskText), b.checkSettings(req.taskSettings), checkAbout(req.About)); refused != nil {
 		refused.answer(w, r)
 		return
 	}
@@ -124,17 +123,10 @@ func (b *Board) CreateTask(w http.ResponseWriter, r *http.Request) {
 	}
 	opts := req.options(r)
 	req.apply(&opts)
-	opts.Title, opts.Files, opts.About, opts.FromChat = strings.TrimSpace(req.Title), files, req.About, req.FromChat
-	if from := req.FromChat; from != nil {
-		opts.Project = b.projectAfter(b.projectOfChat(r.Context(), from.Chat))
-	}
-	task, created, err := b.createOnce(r.Context(), whenMade(req.Start), opts)
+	opts.Title, opts.Files, opts.About = strings.TrimSpace(req.Title), files, req.About
+	task, err := b.createOne(r.Context(), store.TriggerUser, whenMade(req.Start), opts)
 	if err != nil {
 		fail(w, r, failTaskNotSaved, err)
-		return
-	}
-	if !created {
-		reply.JSON(w, http.StatusOK, task)
 		return
 	}
 	reply.JSON(w, http.StatusCreated, task)

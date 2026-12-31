@@ -2,6 +2,7 @@
 // An answer of the agent: what it did, what it says, what it cost, and what
 // went wrong. While it is being written, the last line says what the agent does now.
 import { computed, ref } from 'vue';
+import type { ChatChange, Task } from '../api/types';
 import AgentText from '../files/AgentText.vue';
 import { useOpenNamed } from '../files/openNamed';
 import { fromServer, t } from '../i18n';
@@ -13,8 +14,8 @@ import WorkLine from '../steps/WorkLine.vue';
 import { cost, count } from '../lib/format';
 import { SETTINGS_MODELS } from '../lib/links';
 import AppIcon from '../ui/AppIcon.vue';
-import ProposedTask from './ProposedTask.vue';
-import { partsOf, type Proposed } from './proposals';
+import ChangeRow from './ChangeRow.vue';
+import { partsOf, partsSoFar, type Part } from './changes';
 import type { Answer } from './talks';
 import type { Turn } from './turn';
 import { useOpenWorkspaceStore } from '../stores/openWorkspace';
@@ -22,8 +23,11 @@ import { useOpenWorkspaceStore } from '../stores/openWorkspace';
 const props = defineProps<{
   turn: Turn;
   chat: string;
-  /** What became of the tasks that were proposed in the chat. */
-  proposed: Proposed;
+  /** The answer as the server has it, and what it asks for there. Without it the server has not read it yet. */
+  content?: string;
+  changes?: ChatChange[];
+  /** The tasks that were made in the chat, by the change of each. */
+  made: Map<string, Task>;
   /** Set while the agent is at work on it. */
   live?: Answer;
   stopping?: boolean;
@@ -48,7 +52,12 @@ const unfolded = ref(false);
 const open = computed(() => !!props.live || (!!props.cut && !props.turn.answer));
 const lines = computed(() => linesOf(props.turn.steps, { now: props.live && props.turn.now.row, fold: open.value || 'several' }));
 
-const parts = computed(() => partsOf(props.turn.answer, !!props.live));
+const parts = computed<Part[]>(() => {
+  const { turn: { answer }, content, changes } = props;
+  if (content === undefined) return partsSoFar(answer);
+  if (answer && changes?.length) return partsOf(content, changes);
+  return answer ? [{ kind: 'text', text: answer }] : [];
+});
 
 const problem = computed(() => {
   const { failure } = props.turn;
@@ -80,8 +89,8 @@ const openFile = useOpenNamed();
 
     <template v-for="(part, i) in parts" :key="i">
       <AgentText v-if="part.kind === 'text'" class="answer__text" :text="part.text" :folders="workspace.folders" />
-      <ProposedTask v-else-if="part.kind === 'task'" :chat="chat" :task="part.task" :made="proposed.made.value.get(part.task.id)" :known="!!proposed.loading.data.value" :folders="workspace.folders" />
-      <p v-else class="answer__line"><AppIcon name="spinner" :size="13" /> Writing a task…</p>
+      <ChangeRow v-else-if="part.kind === 'change'" :chat="chat" :change="part.change" :made="made.get(part.change.id)" :folders="workspace.folders" />
+      <p v-else class="answer__line"><AppIcon name="spinner" :size="13" /> Writing changes…</p>
     </template>
     <WorkLine v-if="live" :now="now" :used="turn.used" :folders="workspace.folders" />
     <p v-if="!turn.answer && !live && !problem && !cut" class="answer__line">No answer from the agent.</p>

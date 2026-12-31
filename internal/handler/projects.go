@@ -15,6 +15,7 @@ import (
 	"latere.ai/x/wallfacer/internal/logger"
 	"latere.ai/x/wallfacer/internal/project"
 	"latere.ai/x/wallfacer/internal/reply"
+	"latere.ai/x/wallfacer/internal/rules"
 	"latere.ai/x/wallfacer/internal/spec"
 	"latere.ai/x/wallfacer/internal/teamboard"
 	teamboards "latere.ai/x/wallfacer/internal/teamboard/client"
@@ -74,12 +75,40 @@ func projectInURL(id string) string {
 //
 //ts:export ProjectList
 type projectList struct {
-	Projects []project.Project `json:"projects"`
+	Projects []projectHere `json:"projects"`
+}
+
+// projectHere is a project as it is in the workspace.
+//
+//ts:export ProjectHere
+type projectHere struct {
+	project.Project
+	// AloneHeld is the sentence that says why the agents of its chats change nothing by
+	// themselves, whatever Alone says. It is empty when nothing holds them.
+	AloneHeld string `json:"alone_held,omitempty"`
+}
+
+func (b *Board) here(p project.Project) projectHere {
+	shown := projectHere{Project: p}
+	if !b.may(rules.Start) {
+		shown.AloneHeld = b.rules.From(b.Folders()...).Organization + " does not allow automatic starts."
+	}
+	return shown
+}
+
+// projectsHere returns the projects of the workspace.
+func (b *Board) projectsHere() ([]projectHere, error) {
+	all, err := b.store.Projects().List()
+	shown := make([]projectHere, len(all))
+	for i, p := range all {
+		shown[i] = b.here(p)
+	}
+	return shown, err
 }
 
 // ListProjects answers with the projects of the workspace.
 func (b *Board) ListProjects(w http.ResponseWriter, r *http.Request) {
-	all, err := b.store.Projects().List()
+	all, err := b.projectsHere()
 	if err != nil {
 		fail(w, r, failProjectsNotRead, err)
 		return
@@ -100,15 +129,20 @@ func (b *Board) CreateProject(w http.ResponseWriter, r *http.Request) {
 	b.answerProject(w, r, http.StatusCreated, made, err)
 }
 
-// ChangeProject changes the name or the goal of a project, closes it or opens it again.
+// ChangeProject changes the name or the goal of a project or what its agents do by themselves,
+// closes it or opens it again.
 func (b *Board) ChangeProject(w http.ResponseWriter, r *http.Request) {
 	change, ok := decodeBody[project.Change](w, r)
 	if !ok {
 		return
 	}
 	id := projectInURL(r.PathValue("project"))
-	if d := b.desk.Load(); d != nil && !d.MayChangeProject(id) {
+	if d := b.desk.Load(); d != nil && change.IsForAll() && !d.MayChangeProject(id) {
 		fail(w, r, failProjectLead, nil)
+		return
+	}
+	if value(change.Alone) && !b.may(rules.Start) {
+		b.against(failRuleAlone, rules.RuleAlone, false, b.Folders()...).answer(w, r)
 		return
 	}
 	if value(change.Closed) {
@@ -140,7 +174,7 @@ func (b *Board) answerProject(w http.ResponseWriter, r *http.Request, status int
 		return
 	}
 	b.boards.changed.Ring()
-	reply.JSON(w, status, p)
+	reply.JSON(w, status, b.here(p))
 }
 
 // openWorkOf counts the tasks of a project that somebody works on or will, also somebody else

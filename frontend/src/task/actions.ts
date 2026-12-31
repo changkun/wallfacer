@@ -32,6 +32,7 @@ import { taskName, useDependencies } from './dependencies';
 import { isCutOff, isRefused, isStopping, leavesOpen } from './notes';
 import { pause } from './messages';
 import { isPart } from './parts';
+import { startOf } from './state';
 import { landedIn, takenBackBy } from './takeBack';
 
 export type TaskAction =
@@ -81,7 +82,7 @@ export const ACCEPT: Record<Way, Named> = {
 /** What it is called once the way to the branch was stopped. */
 const AGAIN: Record<Way, string> = { merge: t('Retry merge'), pull: t('Retry'), update: t('Retry') };
 
-type State = Pick<TaskRecord, 'status' | 'archived' | 'kind' | 'session_id' | 'worktree_paths' | 'deleted_at' | 'failure_category' | 'steps' | 'landing' | 'commit_hashes' | 'merges' | 'shared' | 'held_hooks' | 'queued_at' | 'hooks' | 'asked' | 'routine_enabled' | 'evidence' | 'result' | 'inbox' | 'alone' | 'syncs'>;
+type State = Pick<TaskRecord, 'status' | 'archived' | 'kind' | 'session_id' | 'worktree_paths' | 'deleted_at' | 'failure_category' | 'steps' | 'landing' | 'commit_hashes' | 'merges' | 'shared' | 'held_hooks' | 'queued_at' | 'starts_when_ready' | 'hooks' | 'asked' | 'routine_enabled' | 'evidence' | 'result' | 'inbox' | 'alone' | 'syncs'>;
 
 /** Whether an agent has a working copy for the task, with changes that are nowhere else. */
 export const hasWork = (task: Pick<Task, 'worktree_paths'>) => Object.keys(task.worktree_paths ?? {}).length > 0;
@@ -121,7 +122,7 @@ function actionsFor(task: State, turnsAlone: number): TaskAction[] {
   const undo = landedIn(task).length > 0 && 'take-back';
   const team = !!task.shared && 'hand-over';
   const offered: Record<TaskStatus, (TaskAction | false)[]> = {
-    backlog: [task.queued_at ? 'unqueue' : 'start', 'plan', 'edit', 'top', team, 'delete'],
+    backlog: [startOf(task) ? 'unqueue' : 'start', 'plan', 'edit', 'top', team, 'delete'],
     in_progress: [!isStopping(task) && 'stop', team, 'cancel', 'delete'],
     committing: [canLeave(task) && 'take-out'],
     // Its agent has not begun.
@@ -158,7 +159,7 @@ function mainActionFor(task: State, turnsAlone: number): TaskAction | null {
   if (task.deleted_at) return 'restore';
   if (task.archived || task.kind === 'routine' || isPart(task) || task.shared?.left) return null;
   switch (task.status) {
-    case 'backlog': return task.queued_at ? null : 'start';
+    case 'backlog': return startOf(task) ? null : 'start';
     case 'waiting': return task.held_hooks ? 'hooks' : isCutOff(task) && task.session_id ? 'resume' : waitsForHost(task) || leavesOpen(task, turnsAlone) ? null : 'done';
     case 'failed': return task.session_id ? 'resume' : 'retry';
     case 'done': return task.held_hooks ? 'hooks' : null; // those for after the merge

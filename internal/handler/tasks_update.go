@@ -231,7 +231,7 @@ func (b *Board) checkMove(task *store.Task, to store.TaskStatus) *refusal {
 		return &refusal{failure: failTaskChatBusy, details: map[string]any{"thread_id": thread}}
 	}
 	switch {
-	case to == store.TaskStatusBacklog && (work.CanBeginAgain(task.Status) || task.QueuedAt != nil),
+	case to == store.TaskStatusBacklog && (work.CanBeginAgain(task.Status) || task.QueuedAt != nil || task.StartsWhenReady != ""),
 		to == store.TaskStatusInProgress && (task.Status == store.TaskStatusBacklog || runsAgain(task)):
 		return nil
 	case to == store.TaskStatusInProgress:

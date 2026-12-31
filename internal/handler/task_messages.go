@@ -128,14 +128,11 @@ func (b *Board) StopTurn(w http.ResponseWriter, r *http.Request, id uuid.UUID) {
 		return
 	}
 	if req.Wait {
-		err := b.work.Stop(r.Context(), id)
-		if errors.Is(err, store.ErrNotWorking) {
-			fail(w, r, failTaskNotRunning, nil)
-		} else if refused := workRefusal(err, failTaskNotRunning); refused != nil {
+		if refused := b.stop(r.Context(), id); refused != nil {
 			refused.answer(w, r)
-		} else {
-			reply.JSON(w, http.StatusOK, statusAnswer{Status: "stopping"})
+			return
 		}
+		reply.JSON(w, http.StatusOK, statusAnswer{Status: "stopping"})
 		return
 	}
 	task, err := b.store.GetTask(r.Context(), id)
@@ -149,4 +146,13 @@ func (b *Board) StopTurn(w http.ResponseWriter, r *http.Request, id uuid.UUID) {
 	}
 	b.runner.StopAgents(id)
 	reply.JSON(w, http.StatusOK, statusAnswer{Status: "stopping"})
+}
+
+// stop ends the turn of a task, which then waits for its person.
+func (b *Board) stop(ctx context.Context, id uuid.UUID) *refusal {
+	err := b.work.Stop(ctx, id)
+	if errors.Is(err, store.ErrNotWorking) {
+		return &refusal{failure: failTaskNotRunning}
+	}
+	return workRefusal(err, failTaskNotRunning)
 }
