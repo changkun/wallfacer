@@ -25,9 +25,9 @@ export function inWords(step: ActivityRow): string {
 /** What an agent at work does now, in the words of a step. */
 export const actionInWords = ({ tool, on }: AgentAction): string => (tool ? inWords({ kind: 'tool', label: tool, summary: on }) : t('Thinking'));
 
-const ON_FILES: Record<string, true> = { Read: true, Write: true, Edit: true, MultiEdit: true, NotebookEdit: true, LS: true };
-/** The name of the file that an action is about, with the slash before it. It says more than the folders do where there is no room for both. */
-export const fileOf = ({ tool = '', on = '' }: AgentAction): string | undefined => (ON_FILES[tool] ? /.(\/[^/]+)$/.exec(on)?.[1] : undefined);
+const ON_FILES: Record<string, true> = { Read: true, Write: true, Edit: true, MultiEdit: true, NotebookEdit: true };
+/** The same for a narrow line: of a file only the name. */
+export const actionInShort = ({ tool = '', on, since }: AgentAction): string => actionInWords({ tool, on: ON_FILES[tool] ? on?.replace(/^.*\/(?=[^/])/, '') : on, since });
 
 const NAMED = 6;
 

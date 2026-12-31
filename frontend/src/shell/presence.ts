@@ -17,8 +17,8 @@ export interface PresenceEntry {
   name: string;
   /** What is done, where it is more than that it runs: that is the name of the list. */
   doing?: string;
-  /** The end of that which stays, see LiveWords. */
-  end?: string;
+  /** All of that, for the tooltip. */
+  whole?: string;
   /** Which model does it. */
   model?: string;
   /** Where the work can be seen. */
@@ -44,9 +44,9 @@ export function derivePresence(present: Present): PresenceEntry[] {
   const { tasks, listed, agents, settings } = present;
   const actions = actionsOf(agents);
   const out: PresenceEntry[] = (listed ? [] : tasks.filter(isWorking)).map((t) => {
-    const { text, end } = doingNow(t, actions.get(t.id));
+    const { text, whole } = doingNow(t, actions.get(t.id));
     return {
-      id: t.id, name: taskName(t), doing: moreThanRuns(text), end, to: taskLink(t.id),
+      id: t.id, name: taskName(t), doing: moreThanRuns(text), whole, to: taskLink(t.id),
       model: t.status === 'committing' || isReviewing(t) ? undefined : modelOfTask(settings, t) || undefined,
     };
   });

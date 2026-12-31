@@ -45,7 +45,7 @@ const props = defineProps<{
 const isOpen = useIsOpenHere(() => props.to);
 const state = computed(() => (props.merged ? MERGED : TASK_STATUS[props.status]));
 /** The link lies over the whole card, so it has the tooltip of all of it. */
-const title = computed(() => [props.name, props.live?.text, props.live?.title, props.dated].filter(Boolean).join('\n'));
+const title = computed(() => [props.name, props.live?.whole ?? props.live?.text, props.live?.title, props.dated].filter(Boolean).join('\n'));
 const over = computed(() => isOver(props));
 /** Where tasks of every state are listed, the marks stand under each other before the titles. */
 const leads = computed(() => props.row && !props.inColumn);
@@ -70,7 +70,7 @@ const below = computed(() => !!props.live && !props.row);
         <AppIcon v-if="icon" class="task-card__mark" :name="icon" :size="13" />
         <StateGlyph v-else class="task-card__mark" :glyph="state.glyph" :label="state.label" :size="12" />
       </template>
-      <span v-if="live" class="task-card__live"><LiveWords :text="live.text" :end="live.end" /><span class="task-card__lasts">{{ ` · ${live.lasts}` }}</span></span>
+      <span v-if="live" class="task-card__live"><LiveWords :text="live.text" /><span class="task-card__lasts">{{ ` · ${live.lasts}` }}</span></span>
       <TaskNotes v-if="!below && (notes.length || $slots.notes)" class="task-card__notes" :notes="notes"><slot name="notes" /></TaskNotes>
       <span v-else-if="!live && !icon" aria-hidden="true">{{ state.label }}</span>
     </div>

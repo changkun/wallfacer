@@ -36,7 +36,7 @@ const rows = computed(() => props.parts.map((part) => {
       <RouterLink class="parts__one" :to="taskLink(p.id)">
         <StateGlyph :glyph="p.glyph" :label="p.label" :size="14" />
         <span class="parts__name">{{ p.name }}</span>
-        <LiveWords v-if="p.doing" class="parts__doing" :text="p.doing.text" :end="p.doing.end" />
+        <LiveWords v-if="p.doing" class="parts__doing" :text="p.doing.text" :title="p.doing.whole" />
         <span class="parts__note">{{ p.time }}</span>
       </RouterLink>
     </li>

@@ -124,8 +124,8 @@ others. While a task is at work, the line is only for what is done now: a check 
 is resolved, or else what the agent does at this moment, which the
 [list of agents](../../../docs/internals/agents.md#what-an-agent-does-at-this-moment) says. `steps/words.ts`
 words it as in the open task. The notes stand below it, beside the tags. The time stays at the end of the
-line, and the words before it give way: a path keeps the name of its file, and the tooltip of the title has
-all of it. A light goes over the words from left to right (`ui/LiveWords.vue`), as in the sidebar under
+line, and the words before it give way. Of a file the line has only the name, and the tooltip of the title
+has its folders and all of a long command. A light goes over the words from left to right (`ui/LiveWords.vue`), as in the sidebar under
 Running and in the work of a project. It moves only the background, stands still for a person who wants
 less motion, and does not run on a card that is out of sight. Large cards have all notes, the text, the spec, the cost and how far the base branch has gone
 on, which is asked of the server only for them.

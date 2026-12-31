@@ -42,7 +42,7 @@ Below its title a card has what you need to know in its state:
 | Column | On the card |
 |---|---|
 | **Backlog** | What the task is blocked by, or when it starts. |
-| **In progress** | What the agent does at this moment, such as "Reading internal/report/week.go", "Running go test ./..." or "Thinking", and for how long it has worked. A light moves over these words while it works. Point at the title to read all of a long line. While one of your [checks](#checks) runs or a conflict is resolved, the card says that instead. A thin bar is there if the task has a budget, and shows how much of it is used. |
+| **In progress** | What the agent does at this moment, such as "Reading week.go", "Running go test ./..." or "Thinking", and for how long it has worked. A light moves over these words while it works. Point at the title to read all of it, with the folders of a file. While one of your [checks](#checks) runs or a conflict is resolved, the card says that instead. A thin bar is there if the task has a budget, and shows how much of it is used. |
 | **Waiting** | The question of the agent, or one sentence of its answer: the last one, or the first one where it ends with a list. If something has failed, that is there instead. "2 of 3" means that two of three [requirements](#checks) are checked. The time is how long the task has waited for you. |
 | **Done** | The size of the change, and the pull request it was merged with, or the branch if there was none. |
 

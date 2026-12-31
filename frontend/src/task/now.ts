@@ -9,7 +9,7 @@ import { waitsForHost } from '../landing/line';
 import { instant, linesOf, time } from '../lib/format';
 import { DOING, TASK_STATUS } from '../lib/labels';
 import { isWorking } from '../lib/taskStatus';
-import { actionInWords, fileOf } from '../steps/words';
+import { actionInShort, actionInWords } from '../steps/words';
 import { useTaskStore } from '../stores/tasks';
 import { isLeftToParts } from './parts';
 import { conflict, notesOf, questionOf, resolvesConflict, type Note } from './notes';
@@ -22,8 +22,8 @@ const WORKS = 'impl';
 /** What is done for a task, in one line. */
 export interface Doing {
   text: string;
-  /** The end of the text that stays where there is no room for all of it, see LiveWords. */
-  end?: string;
+  /** All of it, for the tooltip, where the text leaves out the folders of a file. */
+  whole?: string;
   /** Since when the hook runs or the agent works. Its single actions take seconds. */
   since: string;
   /** The step that it belongs to, and since when it is done, for the tooltip. */
@@ -46,7 +46,7 @@ export function doingNow(task: Working, action: AgentAction | undefined): Doing 
   if (hook?.name) return { text: hook.name, since };
   const named = step?.agent !== WORKS && step?.name;
   if (resolvesConflict(task)) return { text: named || conflict(task).text, since };
-  if (action) return { text: actionInWords(action), end: fileOf(action), since, title: [named, t('Since {0}', time(action.since, true))].filter(Boolean).join('\n') };
+  if (action) return { text: actionInShort(action), whole: actionInWords(action), since, title: [named, t('Since {0}', time(action.since, true))].filter(Boolean).join('\n') };
   return { text: named || label, since };
 }
 

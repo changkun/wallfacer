@@ -128,7 +128,7 @@ export function useProjectWork(project: () => string, sizeOf: (id: string) => Ch
       const doing = doingNow(task, agents.actions.get(task.id));
       const beside = wholeMinutes(Math.max(0, now.value - instant(doing.since)));
       // Without a step that has a name it says no more than the heading.
-      return doing.text === TASK_STATUS.in_progress.label ? { beside } : { beside, doing, title: [doing.text, doing.title].filter(Boolean).join('\n') };
+      return doing.text === TASK_STATUS.in_progress.label ? { beside } : { beside, doing, title: [doing.whole ?? doing.text, doing.title].filter(Boolean).join('\n') };
     }
     const rests = { glyph: 'part', state: TASK_STATUS.waiting.label } as const;
     if (task.shared?.left) return { ...rests, beside: whoHas(task, team) || t('No longer yours') };

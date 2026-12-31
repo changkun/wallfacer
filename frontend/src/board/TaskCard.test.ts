@@ -184,7 +184,7 @@ describe('a card', () => {
       return text(host, '.task-card__live')[0];
     };
     expect(await at()).toBe('Running · 2m');
-    expect(await at({ tool: 'Read', on: 'internal/report/week.go', since: '2026-12-31T10:00:00Z' })).toBe('Reading internal/report/week.go · 2m');
+    expect(await at({ tool: 'Read', on: 'internal/report/week.go', since: '2026-12-31T10:00:00Z' })).toBe('Reading week.go · 2m');
     expect(control('Say hello', host).title).toMatch(/^Say hello\nReading internal\/report\/week\.go\nSince .*\n/);
     expect(await at({ since: '2026-12-31T10:00:09Z' })).toBe('Thinking · 2m');
     expect(await at()).toBe('Running · 2m');

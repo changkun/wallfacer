@@ -26,9 +26,9 @@ describe('derivePresence', () => {
 
   it('says what the agent of a task does, of several the tool that was taken up last', () => {
     const does = (since: string, tool?: string, on?: string) => agent({ activity: 'implementation', action: { tool, on, since } });
-    const doing = (...agents: AgentAtWork[]) => rows({ tasks: [at()], agents }).map((p) => [p.doing, p.end]);
-    expect(doing(does('2026-07-01T10:00:01Z', 'Edit', 'web/app.js'))).toEqual([['Editing web/app.js', '/app.js']]);
-    expect(doing(does('2026-07-01T10:00:02Z', 'Bash', 'make'), does('2026-07-01T10:00:01Z', 'Read', 'a.go'), does('2026-07-01T10:00:03Z'))).toEqual([['Running make', undefined]]);
+    const doing = (...agents: AgentAtWork[]) => rows({ tasks: [at()], agents }).map((p) => [p.doing, p.whole]);
+    expect(doing(does('2026-07-01T10:00:01Z', 'Edit', 'web/app.js'))).toEqual([['Editing app.js', 'Editing web/app.js']]);
+    expect(doing(does('2026-07-01T10:00:02Z', 'Bash', 'make'), does('2026-07-01T10:00:01Z', 'Read', 'a.go'), does('2026-07-01T10:00:03Z'))).toEqual([['Running make', 'Running make']]);
     expect(doing(agent({ activity: 'title' })), 'before anything is known').toEqual([[undefined, undefined]]);
   });
 

@@ -28,7 +28,7 @@ const presence = computed(() => derivePresence({
   chat: (id) => ({ name: chats.nameOf(id), project: chats.find(id)?.project ?? '' }),
   settings: config.server,
 }));
-const detail = (p: PresenceEntry) => [p.doing, p.model && modelName(config.server, p.model)].filter(Boolean).join(', ');
+const detail = (p: PresenceEntry) => [p.whole ?? p.doing, p.model && modelName(config.server, p.model)].filter(Boolean).join(', ');
 </script>
 
 <template>
@@ -41,7 +41,7 @@ const detail = (p: PresenceEntry) => [p.doing, p.model && modelName(config.serve
       <StateGlyph class="running__glyph" glyph="run" label="" />
       <span class="running__text">
         <span class="running__name">{{ p.name }}</span>
-        <LiveWords v-if="p.doing" class="running__doing" :text="p.doing" :end="p.end" />
+        <LiveWords v-if="p.doing" class="running__doing" :text="p.doing" />
       </span>
       <LogoMark v-if="p.model && !folded" class="running__logo" :name="logoOf(config.server, p.model)" plain :size="14" />
     </RouterLink>
