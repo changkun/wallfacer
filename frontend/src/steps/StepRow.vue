@@ -136,7 +136,7 @@ summary.step__line:hover {
 }
 .step__line > code {
   flex: 1 1 0;
-  font: 11px / 1.8 var(--font-mono);
+  font: var(--fs-xs) / 1.8 var(--font-mono);
   color: var(--ink-3);
 }
 .step__end {

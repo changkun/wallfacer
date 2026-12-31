@@ -49,7 +49,7 @@ const htmlOf = (code: string, file: string) => colored.value(code, file)?.join('
 }
 .detail pre {
   margin: 0;
-  font: 11.5px / 1.6 var(--font-mono);
+  font: var(--fs-xs) / 1.6 var(--font-mono);
   white-space: pre-wrap;
   overflow-wrap: anywhere;
 }
@@ -91,7 +91,7 @@ const htmlOf = (code: string, file: string) => colored.value(code, file)?.join('
   display: flex;
   margin: 0 -12px;
   padding: 0 12px;
-  font: 11.5px / 1.6 var(--font-mono);
+  font: var(--fs-xs) / 1.6 var(--font-mono);
   white-space: pre-wrap;
   overflow-wrap: anywhere;
 }

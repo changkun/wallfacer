@@ -10,7 +10,7 @@ import { CODE_COLORS } from '../ui/codeColors';
 export const consoleHighlight = HighlightStyle.define([
   ...CODE_COLORS,
   { tag: tags.quote, color: 'var(--ok-ink)' },
-  { tag: tags.heading, color: 'var(--run-ink)', fontWeight: '700' },
+  { tag: tags.heading, color: 'var(--run-ink)', fontWeight: 'var(--fw-strong)' },
   { tag: tags.list, color: 'var(--warn-ink)' },
   { tag: tags.link, color: 'var(--accent-ink)', textDecoration: 'underline' },
   { tag: tags.invalid, color: 'var(--err-ink)', textDecoration: 'underline' },
@@ -20,7 +20,7 @@ export const consoleHighlight = HighlightStyle.define([
 function chrome(dark: boolean): Extension {
   return EditorView.theme({
     '&': { backgroundColor: 'var(--bg)', color: 'var(--ink)', height: '100%' },
-    '.cm-scroller': { fontFamily: 'var(--font-mono)', fontSize: '13px', lineHeight: '1.55', letterSpacing: '0' },
+    '.cm-scroller': { fontFamily: 'var(--font-mono)', fontSize: 'var(--fs-sm)', lineHeight: '1.55', letterSpacing: '0' },
     '.cm-content': { caretColor: 'var(--accent)', padding: '8px 0' },
     '.cm-cursor, .cm-dropCursor': { borderLeftColor: 'var(--accent)' },
     '&.cm-focused > .cm-scroller > .cm-selectionLayer .cm-selectionBackground, .cm-selectionBackground, ::selection':

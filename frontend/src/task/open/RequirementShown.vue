@@ -33,7 +33,7 @@ const outputs = computed(() => (props.requirement.before
   max-height: 260px;
   margin: 6px 0 0;
   overflow: auto;
-  font: 12px / 1.55 var(--font-mono);
+  font: var(--fs-xs) / 1.55 var(--font-mono);
   letter-spacing: 0;
   color: var(--ink-2);
   white-space: pre-wrap;

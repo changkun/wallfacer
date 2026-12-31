@@ -123,7 +123,7 @@ const blocks = computed(() => waitsFor(props.task).filter((d) => isAhead.value |
   overflow-y: auto;
   border-radius: var(--r-lg);
   background: var(--tint-red);
-  font: 12px / 1.55 var(--font-mono);
+  font: var(--fs-xs) / 1.55 var(--font-mono);
   letter-spacing: 0;
   white-space: pre-wrap;
   overflow-wrap: anywhere;

@@ -37,7 +37,7 @@ const earlier = computed(() => [...props.task.prompt_history ?? []].reverse());
 }
 .prompt__raw {
   margin: 0;
-  font: 12px / 1.55 var(--font-mono);
+  font: var(--fs-xs) / 1.55 var(--font-mono);
   letter-spacing: 0;
   white-space: pre-wrap;
   overflow-wrap: anywhere;

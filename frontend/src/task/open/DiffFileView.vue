@@ -168,7 +168,7 @@ watch(() => props.target, async (at) => {
   --margin: 0px;
   --numbers: 88px;
   padding: 4px 0;
-  font: 11.5px / 1.6 var(--font-mono);
+  font: var(--fs-xs) / 1.6 var(--font-mono);
   letter-spacing: 0;
 }
 .diff-lines--one-side {

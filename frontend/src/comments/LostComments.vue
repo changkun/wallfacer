@@ -59,7 +59,7 @@ watch(() => props.target, async (id) => {
   overflow: auto;
   border-radius: var(--r-sm);
   background: var(--tint-neutral);
-  font: 11.5px / 1.6 var(--font-mono);
+  font: var(--fs-xs) / 1.6 var(--font-mono);
 }
 .lost__more {
   align-self: flex-start;

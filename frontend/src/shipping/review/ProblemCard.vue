@@ -156,7 +156,7 @@ function decide(take: boolean) {
   padding: 6px 0;
   border-radius: var(--r-sm);
   background: var(--tint-neutral);
-  font: 11.5px / 1.6 var(--font-mono);
+  font: var(--fs-xs) / 1.6 var(--font-mono);
 }
 .problem__code > div {
   display: grid;

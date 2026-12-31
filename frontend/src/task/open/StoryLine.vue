@@ -105,7 +105,7 @@ summary.happened__line:hover {
   max-height: 200px;
   margin: 0;
   overflow-y: auto;
-  font: 12px / 1.55 var(--font-mono);
+  font: var(--fs-xs) / 1.55 var(--font-mono);
   letter-spacing: 0;
   white-space: pre-wrap;
 }

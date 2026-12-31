@@ -225,7 +225,7 @@ async function above(more: () => void) {
   padding: 8px 12px;
   border-radius: var(--r-sm);
   background: var(--tint-neutral);
-  font: 11.5px / 1.55 var(--font-mono);
+  font: var(--fs-xs) / 1.55 var(--font-mono);
   letter-spacing: 0;
   color: var(--ink-2);
   white-space: pre-wrap;
