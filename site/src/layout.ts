@@ -1,5 +1,6 @@
 // The frame of every page: the head, the header and the footer.
 import brand from '../../frontend/src/ui/brand.svg' with { type: 'text' };
+import latere from './latere.svg' with { type: 'text' };
 import type { Assets } from './assets.ts';
 import { escapeHtml, rootOf } from './html.ts';
 import { icons } from './icons.ts';
@@ -64,7 +65,7 @@ ${footer(text, root)}
 function header(text: Text, root: string, other: string | undefined, active?: string): string {
   const here = (name: string) => (active === name ? ' aria-current="page"' : '');
   return `<header class="top"><div class="wide">
-<div class="brand"><a href="${root}${text.path}"><span class="brand-mark" aria-hidden="true">${brand}</span>Wallfacer</a><a class="brand-by" href="https://latere.ai">by Latere</a></div>
+<div class="brand"><a href="${root}${text.path}"><span class="brand-mark" aria-hidden="true">${brand}</span>Wallfacer</a><a class="brand-by" href="https://latere.ai">by ${latere}</a></div>
 <nav>
 <a href="${root}${text.path}docs/"${here('guide')}>${text.nav.guide}</a>
 <a class="roomy" href="${root}${text.path}changelog/"${here('changelog')}>${text.nav.changelog}</a>
