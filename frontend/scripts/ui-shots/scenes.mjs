@@ -70,7 +70,7 @@ async function fieldsInLine(page) {
 const signedIn = async (page) => {
   await answers('**/api/config', { auth_enabled: true })(page);
   await page.route('**/api/me', (route) => route.fulfill({ json: {
-    sub: 'changkun', principal_id: 'changkun', email: MAIL, name: 'Changkun Ou', avatar_url: '', initials: 'CO', org_id: 'acme', org_name: 'Acme', roles: [], orgs: [{ id: 'acme', name: 'Acme', owner: true }],
+    sub: 'changkun', email: MAIL, name: 'Changkun Ou', avatar_url: '', initials: 'CO',
   } }));
 };
 /** Folds the rail, in which every mark stays where it was. */

@@ -51,7 +51,8 @@ fi
 . "$here/playwright.sh"
 
 echo "==> Starting the console at $BASE"
-HOME="$demo/home" ./wallfacer run -data "$demo/data" -addr ":$PORT" -no-browser >"$demo/server.log" 2>&1 &
+# The two variables can lead to the sign-in of whoever runs this.
+env -u XDG_CONFIG_HOME -u LATERE_AUTH_TOKEN_FILE HOME="$demo/home" ./wallfacer run -data "$demo/data" -addr ":$PORT" -no-browser >"$demo/server.log" 2>&1 &
 server=$!
 for _ in $(seq 1 100); do
   curl -sf "$BASE/" >/dev/null 2>&1 && break
