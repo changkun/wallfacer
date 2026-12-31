@@ -387,6 +387,14 @@ describe('what comes next', () => {
     expect(server.calls.some((c) => c.call.endsWith('/pr'))).toBe(false);
   });
 
+  it('a spec whose work is merged shows the pull request through which it was', async () => {
+    const url = 'https://github.com/a/b/pull/7';
+    const task = aTask({ id: 't1', title: 'Build it', status: 'done', commit_hashes: { [WS]: 'c1' }, merges: [{ at: '2026-12-25T10:00:00Z', commits: { [WS]: 'c1' }, pulls: { [WS]: { id: 'P7', number: 7, url, merged: 'c1' } } }] });
+    await open(one({ status: 'complete', dispatched_task_id: 't1' }), at, { 'GET /tasks/t1': task, 'GET /shipping': aPage({}) });
+    await facts();
+    expect(control('Pull request #7 on GitHub').getAttribute('href')).toBe(url);
+  });
+
   it('pressing Validate twice asks once', async () => {
     await open(one({ status: 'drafted' }), at, { [TRANSITION]: {} });
     const button = control('Validate');

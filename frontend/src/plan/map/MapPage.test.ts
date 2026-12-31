@@ -364,6 +364,18 @@ describe('the order of the work', () => {
     expect(leads()).toEqual(['leads', 'follows,leads', 'follows', '', '', '']);
   });
 
+  test('has the pull request of a task, which opens without the task', async () => {
+    windowIs(390);
+    const { router } = await open({ 'GET /graph': WORK, 'GET /specs/tree': tree }, [{ ...run, pulls: { '/repo': { id: 'P7', number: 7, url: 'https://github.example/7' } } }, print, sum, finished]);
+    expect(chain()[0]).toBe('Running Export Running #7');
+    const link = control('Pull request #7 on GitHub', inChain('Export'));
+    expect([link.getAttribute('href'), link.getAttribute('target')]).toEqual(['https://github.example/7', '_blank']);
+    link.addEventListener('click', (e) => e.preventDefault());
+    link.click();
+    await settle();
+    expect(router.currentRoute.value.path).toBe('/plan');
+  });
+
   test('has the button of each step in its row', async () => {
     const { server } = await start();
     await press('Validate “Draft”');

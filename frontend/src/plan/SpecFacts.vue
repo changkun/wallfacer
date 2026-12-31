@@ -5,6 +5,8 @@ import { computed } from 'vue';
 import { RouterLink } from 'vue-router';
 import type { TaskRecord } from '../api/types';
 import { t } from '../i18n';
+import PullLink from '../landing/PullLink.vue';
+import { currentPulls } from '../landing/pulls';
 import { date } from '../lib/format';
 import { labelOf } from '../lib/labels';
 import { taskLink } from '../lib/links';
@@ -51,6 +53,8 @@ const written = computed(() => {
 const linked = computed(() => header.value.dispatched_task_id ?? '');
 const shipping = useShippingStore();
 const pull = computed(() => shipping.pullOf(linked.value)?.pull);
+/** Those that Shipping does not name, because they are merged. */
+const others = computed(() => (props.task && !pull.value ? currentPulls(props.task) : []));
 </script>
 
 <template>
@@ -79,6 +83,10 @@ const pull = computed(() => shipping.pullOf(linked.value)?.pull);
       <template v-if="pull">
         <dt>Pull request</dt>
         <dd><a class="link" :href="pull.url" target="_blank" rel="noopener noreferrer">#{{ pull.number }} {{ pull.title }}{{ pull.draft ? ', a draft' : '' }} <AppIcon name="external" :size="11" /></a></dd>
+      </template>
+      <template v-else-if="others.length">
+        <dt>{{ others.length === 1 ? t('Pull request') : t('Pull requests') }}</dt>
+        <dd><span class="facts__link"><PullLink v-for="one in others" :key="one.id" :pull="one" /></span></dd>
       </template>
       <template v-if="dependencies.length">
         <dt>Depends on</dt>

@@ -4,6 +4,8 @@
 // what it names, or selects it where the map is beside the rows.
 import { computed } from 'vue';
 import { t } from '../../i18n';
+import PullLink from '../../landing/PullLink.vue';
+import { currentPulls, type TaskPullRef } from '../../landing/pulls';
 import { taskLink } from '../../lib/links';
 import type { Tone } from '../../lib/labels';
 import { useNow } from '../../lib/useNow';
@@ -37,7 +39,7 @@ const taskActions = useTaskActions();
 const { actions, steps, nextOf } = useSpecSteps();
 
 interface Does { label: string; hint?: string; merges?: boolean; busy: boolean; run: () => void }
-interface Row { reason: string; tone?: Tone; step?: Does }
+interface Row { reason: string; tone?: Tone; step?: Does; pulls?: TaskPullRef[] }
 
 const blockedBy = ({ node, after }: Link) => (after.length ? t('Blocked by {0}', after.map((n) => n.label).join(t(', '))) : props.graph.blocked.has(node.id) ? t('Blocked') : '');
 
@@ -58,7 +60,7 @@ function ofTask(at: Link): Row {
   const what = taskActions.main(task);
   const named = what && taskActions.named(task, what);
   return {
-    reason: why?.text ?? at.node.state.label, tone: why?.tone,
+    reason: why?.text ?? at.node.state.label, tone: why?.tone, pulls: currentPulls(task),
     step: named ? { label: named.label, hint: named.title, merges: named.merges, busy: taskActions.busy(task), run: () => { void taskActions.run(task, what); } } : undefined,
   };
 }
@@ -76,12 +78,12 @@ const rows = computed(() => {
 
 <template>
   <ol class="chain even-steps" aria-label="Specs and tasks in their order">
-    <li v-for="{ node, reason, tone, step, to, follows, leads } in rows" :key="node.id" class="chain__row" :class="{ 'chain__row--follows': follows, 'chain__row--leads': leads, 'chain__row--on': node.id === selected }">
+    <li v-for="{ node, reason, tone, step, pulls, to, follows, leads } in rows" :key="node.id" class="chain__row" :class="{ 'chain__row--follows': follows, 'chain__row--leads': leads, 'chain__row--on': node.id === selected }">
       <StateGlyph class="chain__state" :glyph="node.state.glyph" :share="node.state.share" :away="node.archived" :label="node.state.label" />
       <div class="chain__words">
         <button v-if="selected !== undefined" type="button" class="chain__name" :title="node.label" :aria-pressed="node.id === selected" @click="emit('select', node.id)">{{ node.label }}</button>
         <RouterLink v-else class="chain__name" :to="to" :title="node.label">{{ node.label }}</RouterLink>
-        <span class="chain__why" :class="tone && `chain__why--${tone}`">{{ reason }}</span>
+        <span class="chain__why" :class="tone && `chain__why--${tone}`">{{ reason }} <PullLink v-for="pull in pulls" :key="pull.id" :pull="pull" /></span>
       </div>
       <button v-if="step" type="button" class="btn quiet lead chain__step" :class="{ merges: step.merges }" :title="step.hint" :aria-label="t('{0} “{1}”', step.label, node.label)" :disabled="step.busy" @click="step.run">{{ step.label }}</button>
     </li>
