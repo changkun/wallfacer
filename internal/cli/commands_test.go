@@ -115,7 +115,7 @@ func TestCommand_RestoreOfTheUsualOne(t *testing.T) {
 }
 
 // startRunWith starts `wallfacer run` with more flags, in the folder that they name or in
-// .wallfacer of the home folder.
+// .latere of the home folder.
 func startRunWith(t *testing.T, dataDir string, args []string) *liveServer {
 	t.Helper()
 	t.Setenv("DATA_DIR", dataDir)

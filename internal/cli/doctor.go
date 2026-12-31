@@ -29,9 +29,9 @@ import (
 // [ ] something that is not there and need not be.
 func RunDoctor(configDir string, args []string) {
 	fs := flag.NewFlagSet("doctor", flag.ExitOnError)
-	place := placeFlags(fs, configDir)
+	place := placeFlags(fs)
 	_ = fs.Parse(args) // it ends the process
-	at := place()
+	at := place(configDir)
 
 	fmt.Printf("wallfacer doctor (%s)\n\n", versionName())
 	fmt.Printf("Config directory:  %s\n", at.Config)

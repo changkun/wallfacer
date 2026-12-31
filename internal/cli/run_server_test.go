@@ -603,8 +603,10 @@ func TestCommand_RunGitHubConnection(t *testing.T) {
 		return startRun(t, dir, edgetest.Docs(), "WALLFACER_COORDINATION=0", "WALLFACER_GITHUB_URL="+gh.App.URL, "WALLFACER_GITHUB_CLIENT_ID="+gh.App.ClientID, "WALLFACER_GITHUB_APP="+gh.App.Name)
 	}
 	borrowed := filepath.Join(dir, "github", "1f3a.json")
-	if err := os.MkdirAll(filepath.Dir(borrowed), 0o700); err != nil {
-		t.Fatal(err)
+	for _, folder := range []string{"github", "worktrees"} { // each start has made the second one
+		if err := os.MkdirAll(filepath.Join(dir, folder), 0o700); err != nil {
+			t.Fatal(err)
+		}
 	}
 	if err := os.WriteFile(borrowed, []byte(`{"access_token":"ghu_old"}`), 0o600); err != nil {
 		t.Fatal(err)

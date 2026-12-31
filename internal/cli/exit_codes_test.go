@@ -46,6 +46,8 @@ func TestCommand_ExitHelper(_ *testing.T) {
 		RunRestore("config", rest)
 	case "run":
 		RunServer("config", rest, edgetest.Console(), edgetest.Docs())
+	case "run-as-usual":
+		RunServer(ConfigDir(), rest, edgetest.Console(), edgetest.Docs())
 	}
 }
 

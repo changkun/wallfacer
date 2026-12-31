@@ -83,7 +83,7 @@ func Start(configDir string, cfg ServerConfig, vueDist, docsFS fs.FS) (_ *Server
 		}
 	}()
 
-	executor.EndLeftovers(agentsIn(configDir)) // before anything goes on in their working copies
+	EndLeftAgents(configDir) // before anything goes on in their working copies
 	wsMgr := workspace.NewManager(workspace.Config{ConfigDir: configDir, DataDir: cfg.DataDir, OpenStore: store.NewFileStore})
 	settings, err := readSettings(configDir, cfg.EnvFile)
 	if err != nil {
@@ -308,6 +308,10 @@ func startTelemetry(cfg ServerConfig) func(context.Context) error {
 	}
 	return shutdown
 }
+
+// EndLeftAgents ends the agents of a server that has died, by what is written about them in its
+// folder.
+func EndLeftAgents(configDir string) { executor.EndLeftovers(agentsIn(configDir)) }
 
 // agentsIn is the folder that says which agents run.
 func agentsIn(configDir string) string { return filepath.Join(configDir, "processes") }

@@ -41,7 +41,7 @@ func RunServer(configDir string, args []string, vueDist, docsFS fs.FS) {
 	logFormat := fs.String("log-format", cmp.Or(os.Getenv("LOG_FORMAT"), "text"), `log output format: "text" or "json"`)
 	logLevel := fs.String("log-level", cmp.Or(os.Getenv("LOG_LEVEL"), "info"), `least that is logged: "debug" (with every request), "info", "warn" or "error"`)
 	addr := fs.String("addr", defaultAddr(), "listen address")
-	place := placeFlags(fs, configDir)
+	place := placeFlags(fs)
 	noBrowser := fs.Bool("no-browser", false, "do not open browser on start")
 	fs.Usage = func() {
 		fmt.Fprintf(os.Stderr, "Usage: wallfacer run [flags]\n\n")
@@ -55,7 +55,11 @@ func RunServer(configDir string, args []string, vueDist, docsFS fs.FS) {
 		logger.Fatal("-log-level is not debug, info, warn or error", "error", err)
 	}
 
-	at := place()
+	isNamed := os.Getenv("WALLFACER_HOME") != "" || fs.Lookup("home").Value.String() != ""
+	if !isNamed && configDir == usualConfigDir() { // one that was named stays where it is
+		configDir = settledConfigDir(context.Background(), *addr, place)
+	}
+	at := place(configDir)
 	warnWithoutAccount(at.EnvFile)
 	// Started from a hook or an alias of git, every git and every agent would work in the
 	// repository of that one.

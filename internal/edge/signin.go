@@ -23,6 +23,7 @@ import (
 	"latere.ai/x/wallfacer/internal/auth/latere"
 	"latere.ai/x/wallfacer/internal/envconfig"
 	"latere.ai/x/wallfacer/internal/github"
+	"latere.ai/x/wallfacer/internal/homefolder"
 	"latere.ai/x/wallfacer/internal/logger"
 )
 
@@ -180,12 +181,13 @@ func resolveAuthConfig(cfg oidc.Config, addr, configDir string) (oidc.Config, er
 	return cfg, nil
 }
 
-// sessionCookieName names the session cookie after the folder of the settings.
+// sessionCookieName names the session cookie after the folder of the settings, by the path that it
+// had first: a person stays signed in when it is moved.
 // Browsers keep one cookie of a name for all ports of a host, so under the same
 // name a sign-in at one server would end the session at another one of the same
 // computer.
 func sessionCookieName(configDir string) string {
-	mark := sha256.Sum256([]byte(configDir))
+	mark := sha256.Sum256([]byte(homefolder.Known(configDir)))
 	return oidc.SessionCookieName + "-" + hex.EncodeToString(mark[:4])
 }
 

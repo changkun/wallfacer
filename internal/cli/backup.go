@@ -24,7 +24,7 @@ import (
 // RunBackup implements `wallfacer backup`.
 func RunBackup(configDir string, args []string) {
 	fs := flag.NewFlagSet("backup", flag.ExitOnError)
-	place := placeFlags(fs, configDir)
+	place := placeFlags(fs)
 	secrets := fs.Bool("with-secrets", false, "add keys, tokens and sign-ins; keep the file like a password then")
 	usage(fs, "[flags] [file]", "Save tasks, notes, chats and settings in one file. Without a name it is written into\nthis folder, with the time in its name. Wallfacer can run meanwhile.")
 	_ = fs.Parse(args) // it ends the process
@@ -33,7 +33,7 @@ func RunBackup(configDir string, args []string) {
 		os.Exit(2)
 	}
 	if err := untilInterrupted(func(ctx context.Context) error {
-		return saveBackup(ctx, place(), fs.Arg(0), *secrets, os.Stdout)
+		return saveBackup(ctx, place(configDir), fs.Arg(0), *secrets, os.Stdout)
 	}); err != nil {
 		fmt.Fprintf(os.Stderr, "wallfacer backup: %v\n", err)
 		os.Exit(1)
@@ -43,7 +43,7 @@ func RunBackup(configDir string, args []string) {
 // RunRestore implements `wallfacer restore`.
 func RunRestore(configDir string, args []string) {
 	fs := flag.NewFlagSet("restore", flag.ExitOnError)
-	place := placeFlags(fs, configDir)
+	place := placeFlags(fs)
 	usage(fs, "[flags] <file>", "Put a backup in place of the tasks, notes, chats and settings that are there. Those\nare moved aside and not deleted. Stop Wallfacer before.")
 	_ = fs.Parse(args) // it ends the process
 	if fs.NArg() != 1 {
@@ -51,7 +51,7 @@ func RunRestore(configDir string, args []string) {
 		os.Exit(2)
 	}
 	if err := untilInterrupted(func(ctx context.Context) error {
-		return restoreBackup(ctx, place(), fs.Arg(0), os.Stdout)
+		return restoreBackup(ctx, place(configDir), fs.Arg(0), os.Stdout)
 	}); err != nil {
 		fmt.Fprintf(os.Stderr, "wallfacer restore: %v\nNothing was changed.\n", err)
 		os.Exit(1)
