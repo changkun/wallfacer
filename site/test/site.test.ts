@@ -48,7 +48,7 @@ describe('the built site', () => {
     for (const color of colors) expect(new Set(css.match(new RegExp(`${color}: #\\w+;`, 'g')))).toHaveProperty('size', 2);
     for (const theme of ['light', 'dark']) expect(start).toMatch(new RegExp(`rel="icon"[^>]*tab-${theme}\\.[^>]*media="\\(prefers-color-scheme: ${theme}\\)"`));
   });
-  // A visitor gets it before they have asked for anything. The console itself comes when they start it.
+  // A visitor gets it before they have asked for anything. The console itself comes after that.
   test('has a start page of at most 400 KB, with the picture of the console', async () => {
     for (const { path } of [en, zh]) {
       const html = pages.get(path)!;
@@ -126,10 +126,10 @@ test('takes nothing from the console that needs its packages', async () => {
 });
 
 describe('both languages', () => {
-  test('describe the same switches, steps and screens', () => {
+  test('describe the same switches, steps and films', () => {
     const outline = (t: typeof en) => ({
       switches: t.autonomy.switches.map((s) => s.id), steps: t.autonomy.steps.map((s) => s.id), doers: Object.keys(t.autonomy.by),
-      screens: t.screens.list.map((s) => [s.at, s.page]), stories: t.demo.stories.map((s) => [s.id, !!s.onPhone]), way: t.way.steps.length, facts: t.facts.rows.length, first: t.install.first.steps.map((s) => s.command),
+      films: t.demo.films.map((f) => ('parts' in f ? [f.film, f.parts.length] : [f.film, f.page])), way: t.way.steps.length, facts: t.facts.rows.length, first: t.install.first.steps.map((s) => s.command),
     });
     expect(outline(zh)).toEqual(outline(en));
   });

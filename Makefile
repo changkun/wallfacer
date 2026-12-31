@@ -146,7 +146,7 @@ ui-test:
 demo-answers:                                                            ## Record the answers for the demo of the website again
 	bash frontend/scripts/ui-shots/demo.sh node record-demo.mjs --out "$(CURDIR)/frontend/demo/recording" --from "$(CURDIR)/frontend/demo"
 
-demo-test:                                                               ## Open every page of the demo and play its stories in a browser
+demo-test:                                                               ## Open every page of the demo and play its films in a browser
 	bash frontend/scripts/ui-shots/demo-test.sh
 
 # ---- wallfacer web, the server for several people ----

@@ -64,7 +64,7 @@ ${footer(text, root)}
 function header(text: Text, root: string, other: string | undefined, active?: string): string {
   const here = (name: string) => (active === name ? ' aria-current="page"' : '');
   return `<header class="top"><div class="wide">
-<a class="brand" href="${root}${text.path}"><span class="brand-mark" aria-hidden="true">${brand}</span><span>Wallfacer</span></a>
+<div class="brand"><a href="${root}${text.path}"><span class="brand-mark" aria-hidden="true">${brand}</span>Wallfacer</a><a class="brand-by" href="https://latere.ai">by Latere</a></div>
 <nav>
 <a href="${root}${text.path}docs/"${here('guide')}>${text.nav.guide}</a>
 <a class="roomy" href="${root}${text.path}changelog/"${here('changelog')}>${text.nav.changelog}</a>

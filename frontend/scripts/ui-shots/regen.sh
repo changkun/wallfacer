@@ -33,7 +33,7 @@ SKIP_BUILD=1 "$here/demo.sh" node record-demo.mjs --out "$repo/frontend/demo/rec
 cd "${UI_SHOTS_TOOLS:-/tmp/wallfacer-ui-tools}"
 node icon.mjs "$repo/frontend"
 
-# Its start page shows the beginning of the demo until somebody starts it.
+# Its start page shows the beginning of the demo until it is loaded.
 # The site is not built without its pictures, so a language begins with the English ones.
 for picture in "$repo"/site/public/demo-*-light.webp "$repo"/site/public/demo-*-dark.webp; do
   [ -e "${picture%.webp}-zh.webp" ] || cp "$picture" "${picture%.webp}-zh.webp"

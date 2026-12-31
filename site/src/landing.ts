@@ -3,11 +3,11 @@ import { escapeHtml, rootOf } from './html.ts';
 import { accounts, icons } from './icons.ts';
 import { page } from './layout.ts';
 import { doerOf, type Doer, type SwitchId } from './steps.ts';
-import { FILES, INSTALL, REPOSITORY, type Text } from './text.ts';
+import { FILES, INSTALL, REPOSITORY, type Film, type Text } from './text.ts';
 
 export function landing(text: Text, assets: Assets): string {
   const root = rootOf(text.path);
-  const body = [hero(text, root), demo(text, root, assets), way(text), autonomy(text), screens(text, root), facts(text), install(text, root)].join('\n');
+  const body = [hero(text, root), demo(text, root, assets), way(text), autonomy(text), facts(text), install(text, root)].join('\n');
   return page({ path: text.path, other: text.other.path, title: text.title, description: text.description, text, body, assets });
 }
 
@@ -33,21 +33,28 @@ function way({ way: w }: Text): string {
 </section>`;
 }
 
-/** The window with the console. Until somebody starts it, it is a picture. */
+/** The window in which the console plays its films, their names beside it and what one shows below it. Until it is loaded there is a picture. */
 function demo(text: Text, root: string, assets: Assets): string {
   const { demo: d } = text;
   const inLanguage = text.path ? `-${text.path.slice(0, -1)}` : '';
-  const pictures = [['wide', 1120, 700], ['narrow', 390, 520]].flatMap(([form, width, height]) => ['light', 'dark'].map((theme) =>
-    `<img class="${form}-only on-${theme}" src="${assets.url(`demo-${form}-${theme}${inLanguage}.webp`, root)}" alt="" width="${width}" height="${height}" loading="lazy">`));
-  const story = ({ id, name, text: says, onPhone }: (typeof d.stories)[number]) =>
-    `<li><button type="button" aria-pressed="false" data-story="${id}" data-says="${says}"${onPhone ? ` data-on-phone="${onPhone}"` : ''}><b>${name}</b><span>${says}</span></button></li>`;
-  return `<section class="demo wide" aria-label="${d.label}" data-demo="${root}demo/">
-<ul class="stories">${d.stories.map(story).join('')}</ul>
+  const pictures = [['wide', 1240, 690], ['narrow', 390, 540]].flatMap(([form, width, height]) => ['light', 'dark'].map((theme) =>
+    `<img class="${form}-only on-${theme}" src="${assets.url(`demo-${form}-${theme}${inLanguage}.webp`, root)}" alt="" width="${width}" height="${height}">`));
+  const name = (film: Film, at: number) => `<li><button type="button" data-film="${film.film}" aria-pressed="${!at}">${film.name}</button></li>`;
+  const step = (title: string, says: string, at: number) => `<li${at ? '' : ' aria-current="step"'}><i></i><b>${title}</b><span>${says}</span></li>`;
+  const steps = (film: Film, at: number) => {
+    const all = 'parts' in film
+      ? film.parts.map((part, i) => step(`${i + 1}. ${part.title}`, part.text, i))
+      : [step(film.name, `${film.text} <a href="${root}${text.path}${film.page}">${d.read}</a>`, 0)];
+    return `<ol data-steps="${film.film}"${at ? ' hidden' : ''}>${all.join('')}</ol>`;
+  };
+  return `<section class="demo" aria-label="${d.label}" data-demo="${root}demo/">
+<ul class="demo-names">${d.films.map(name).join('')}</ul>
 <div class="demo-window">
-<div class="demo-bar"><button class="button" type="button" data-back>${icons.back}${d.back}</button><p data-now></p><button class="button" type="button" data-again>${d.again}</button></div>
-<div class="demo-page">${pictures.join('')}<button type="button" data-start><span class="button button--main" data-loading="${d.loading}" data-failed="${d.failed}">${d.start}</span></button></div>
+<div class="demo-bar"><button class="button" type="button" data-back>${icons.back}${d.back}</button><b data-now></b></div>
+<div class="demo-page">${pictures.join('')}<button type="button" data-use aria-label="${d.use}" title="${d.use}"></button></div>
 </div>
-<div class="demo-foot"><p class="note">${d.note}</p><p class="demo-buttons" hidden><button class="button" type="button" data-again>${d.again}</button><button class="button" type="button" data-large>${d.large}</button></p></div>
+<div class="demo-buttons"><button type="button" data-play="${d.play}" data-pause="${d.pause}" aria-label="${d.play}">${icons.play}${icons.pause}</button><button type="button" data-large aria-label="${d.large}">${icons.enlarge}</button></div>
+<div class="demo-steps">${d.films.map(steps).join('')}</div>
 </section>`;
 }
 
@@ -67,17 +74,6 @@ function autonomy(text: Text): string {
 <ul class="switches">${a.switches.map((s) => `<li><label><input type="checkbox" role="switch" name="${s.id}"${ON.includes(s.id) ? ' checked' : ''}><span class="switch" aria-hidden="true"></span><span class="switch-text"><b>${s.name}</b>${s.text ? `<small>${s.text}</small>` : ''}</span></label></li>`).join('')}</ul>
 <div class="doers" aria-live="polite">${(['you', 'wallfacer', 'nobody'] as const).map((doer) => group(doer, a.by[doer])).join('')}</div>
 </div>
-</section>`;
-}
-
-function screens(text: Text, root: string): string {
-  const { screens: s } = text;
-  const name = (screen: (typeof s.list)[number]) => (screen.at
-    ? `<button type="button" title="${s.open}" data-at="${escapeHtml(screen.at)}" data-says="${escapeHtml(screen.text.replace(/<[^>]+>/g, ''))}">${screen.name}${icons.open}</button>`
-    : screen.name);
-  return `<section class="wide" aria-labelledby="screens-title">
-<div class="heading"><h2 id="screens-title">${s.title}</h2><p>${s.text}</p></div>
-<ul class="facts screens">${s.list.map((screen) => `<li><div><h3>${name(screen)}</h3><a href="${root}${text.path}${screen.page}" aria-label="${s.read}: ${screen.name}">${s.read}</a></div><span>${screen.text}</span></li>`).join('')}</ul>
 </section>`;
 }
 

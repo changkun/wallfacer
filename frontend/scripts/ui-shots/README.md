@@ -30,8 +30,8 @@ These scripts start the console on demo data, open every screen of it in a real 
 | `demo.sh` | Builds, writes the demo data and starts the server. |
 | `playwright.sh` | Puts the scripts and Playwright into a folder outside the repository. |
 | `record-demo.mjs`, `clean.mjs`, `demo-pages.mjs` | Record the answers for the demo of the website from every page of it, and take out what is about this computer. |
-| `demo-test.sh`, `demo-check.mjs`, `demo-stories.mjs`, `demo-serve.mjs` | Build the website with that demo, serve it, open the pages of the demo and play its stories. |
-| `demo-picture.mjs` | Takes the pictures that the start page shows until the demo is started. |
+| `demo-test.sh`, `demo-check.mjs`, `demo-stories.mjs`, `demo-serve.mjs` | Build the website with that demo, serve it, open the pages of the demo, play its films and use it as a visitor does. |
+| `demo-picture.mjs` | Takes the pictures that the start page shows until the first film can begin. |
 
 ## What is checked
 

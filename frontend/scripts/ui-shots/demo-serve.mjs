@@ -11,6 +11,8 @@ export async function serve(folder) {
   const server = createServer(async (request, response) => {
     const path = decodeURIComponent(new URL(request.url, 'http://localhost').pathname);
     const file = join(folder, normalize(path.slice(PREFIX.length)), path.endsWith('/') ? 'index.html' : '');
+    // A page with nothing on it, into which a test puts a frame.
+    if (path === `${PREFIX}empty`) return response.writeHead(200, { 'Content-Type': TYPES['.html'] }).end('<!doctype html><title>empty</title><p>Empty</p>');
     try {
       if (!path.startsWith(PREFIX) || !file.startsWith(folder)) throw new Error('not there');
       const body = await readFile(file);

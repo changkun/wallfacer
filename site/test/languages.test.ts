@@ -73,7 +73,8 @@ test('has the pictures of the guide from the console in Chinese', async () => {
 test('has the names of the console on the start page', () => {
   const inChinese = (names: string[]) => names.map((name) => said[name] ?? name);
   expect(zh.autonomy.switches.map((s) => s.name)).toEqual(inChinese(en.autonomy.switches.map((s) => s.name)));
-  expect(zh.screens.list.map((s) => s.name)).toEqual(inChinese(en.screens.list.map((s) => s.name)));
+  // The first film goes through several pages, and its name is one of the website.
+  expect(zh.demo.films.slice(1).map((f) => f.name)).toEqual(inChinese(en.demo.films.slice(1).map((f) => f.name)));
 });
 
 test('takes the Chinese text of a version from 未发布 after the release', () => {

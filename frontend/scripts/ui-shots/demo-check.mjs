@@ -1,17 +1,15 @@
-// Opens every page in the demo of the website and plays its four stories to their end, light,
-// dark and as wide as a phone, and does what a visitor may do besides, also on the start page
-// around it. The guide and the changelog are opened on a phone. It fails on something that nobody
+// Opens every page in the demo of the website, light, dark and as wide as a phone, plays its films
+// to their end in both languages, and does what a visitor may do, also on the start page around it. The guide and the changelog are opened on a phone. It fails on something that nobody
 // recorded, on a request that leaves the website, on what is wider than the window, and on an
 // error in the browser or on the page.
 //
-//   node demo-check.mjs --site <site/dist> [--only start|pages|texts|ask|review|automate|release|freely] [--views 'light;phone'] [--shots <folder>]
-import { mkdirSync, readdirSync } from 'node:fs';
+//   node demo-check.mjs --site <site/dist> [--only start|pages|texts|films|ask|automate|release|freely] [--views 'light;phone'] [--shots <folder>]
+import { mkdirSync, readFileSync, readdirSync } from 'node:fs';
 import { gzipSync } from 'node:zlib';
 import { chromium } from 'playwright';
 import { PAGES, TASK_PAGES } from './demo-pages.mjs';
 import { serve } from './demo-serve.mjs';
-import { STORIES } from './demo-stories.mjs';
-import { inTheLanguage } from './language.mjs';
+import { FROM, STORIES } from './demo-stories.mjs';
 import { BROWSER, arg, inParallel } from './scenes.mjs';
 
 const VIEWS = [
@@ -20,7 +18,7 @@ const VIEWS = [
   { name: 'phone', width: 390, height: 780, theme: 'light' },
 ];
 const AT_ONCE = 6;
-/** What a visitor loads at most until a story can be used, compressed as a web server does it. */
+/** What a visitor loads at most until a film begins, compressed as a web server does it. */
 const MOST_KB = 1200;
 const only = arg('only', '').split(',').filter(Boolean);
 const wanted = arg('views', '').split(';').filter(Boolean);
@@ -40,8 +38,8 @@ const KEPT_OUT = /^Blocked script execution in 'about:srcdoc'/;
 const loading = new WeakMap();
 
 /** A window with the demo, and what goes wrong in it. */
-async function open({ width, height, theme }, address, ready = '.app-main') {
-  const context = await browser.newContext({ viewport: { width, height }, colorScheme: theme, reducedMotion: 'reduce', timezoneId: 'Europe/Berlin' });
+async function open({ width, height, theme }, address, ready = '.app-main', reducedMotion = 'reduce') {
+  const context = await browser.newContext({ viewport: { width, height }, colorScheme: theme, reducedMotion, timezoneId: 'Europe/Berlin' });
   // Under this name the website keeps the theme. A change in the frame would change the page around it.
   await context.addInitScript((chosen) => { if (window === top) localStorage.setItem('theme', chosen); }, theme);
   context.setDefaultTimeout(6000);
@@ -72,7 +70,7 @@ async function settle(page) {
   await page.clock.runFor(700);
   await page.waitForFunction(() => !document.querySelector('[aria-busy="true"]'), undefined, { timeout: 5000 });
 }
-/** What the person would read of an error. A story may expect a refusal and takes it away before. */
+/** What the person would read of an error. A visitor may expect a refusal and takes it away before. */
 const errorsOn = (page) => page.evaluate(() => [
   ...window.__WALLFACER_DEMO__.asked.map((name) => `nobody recorded ${name}`), ...window.__WALLFACER_DEMO__.left.map((name) => `would leave the window: ${name}`),
   ...[...document.querySelectorAll('[role="alert"], .toast--error, .error, .load-error')].filter((el) => el.offsetParent && el.textContent.trim()).map((el) => `an error is shown: ${el.textContent.trim().slice(0, 160)}`),
@@ -100,103 +98,161 @@ async function pages(view, addresses) {
   await window.close();
 }
 
-/** What is no story begins on the board. */
-const BEGINS_ON = { freely: 'story=automate' };
-
 async function story(view, name) {
-  const window = await open(view, `?${BEGINS_ON[name] ?? `story=${name}`}&theme=${view.theme}`);
+  const window = await open(view, `?theme=${view.theme}#${FROM[name]}`);
   const { page } = window;
-  const shoot = async (step) => { if (shots) await page.screenshot({ path: `${shots}/story-${name}-${step} ${view.name}.png` }); };
+  const shoot = async (step) => { if (shots) await page.screenshot({ path: `${shots}/${name}-${step} ${view.name}.png` }); };
   try {
     await settle(page);
     await STORIES[name]({ page, shoot, settle: () => settle(page), pass: (seconds) => page.clock.runFor(seconds * 1000), phone: view.name === 'phone' });
-    note(`story ${name}`, view.name, [...await errorsOn(page), ...window.wrong]);
+    note(name, view.name, [...await errorsOn(page), ...window.wrong]);
   } catch (e) {
     await shoot('failed');
-    note(`story ${name}`, view.name, [e.message.split('\n').slice(0, 5).join(' '), ...await errorsOn(page).catch(() => []), ...window.wrong]);
+    note(name, view.name, [e.message.split('\n').slice(0, 5).join(' '), ...await errorsOn(page).catch(() => []), ...window.wrong]);
   }
   await window.close();
 }
 
-/** The page on which each story begins. */
-const FIRST = { ask: 'ProjectPage', review: 'BoardPage', automate: 'BoardPage', release: 'ShippingPage' };
+/** The films, in the order of the start page. That of the phone is shown in the width of one, and the others are as wide as the window. */
+const STEPS = new Map([...readFileSync(`${arg('site')}/index.html`, 'utf8').matchAll(/data-steps="(\w+)".*?<\/ol>/gs)].map(([steps, name]) => [name, steps.split('<li').length - 1]));
+const FILMS = [...STEPS.keys()];
+/** How long the longest film may take. */
+const LONGEST_S = 120;
+
+/** Plays a film in a frame, as the start page does. It says itself which control it does not find. */
+async function film(name, lang, phone) {
+  const size = phone ? { width: 390, height: 640 } : { width: 1240, height: 720 };
+  const form = `${lang}${phone ? ', phone' : ''}`;
+  const { page, wrong, close } = await open({ ...size, theme: 'light' }, `${site.website}empty`, 'body', 'no-preference');
+  try {
+    await page.evaluate((address) => {
+      window.said = [];
+      addEventListener('message', ({ data }) => window.said.push(data));
+      document.body.innerHTML = `<iframe src="${address}" style="position:fixed;inset:0;width:100%;height:100%;border:0" inert></iframe>`;
+    }, `${site.demo}?film=${name}&lang=${lang}&theme=light`);
+    await page.waitForFunction(() => window.said.length);
+    const over = () => page.evaluate(() => window.said.find((one) => one.demo === 'over'));
+    let end;
+    // What is asked of the stand-in is answered between two steps of the clock.
+    for (let gone = 0; gone < LONGEST_S && !end; gone += 0.4) { await page.clock.runFor(400); end = await over(); }
+    if (shots) await page.screenshot({ path: `${shots}/film-${name} ${form}.png` });
+    if (!end) wrong.add('it does not end');
+    if (end?.missed) wrong.add(end.missed);
+    const [announced, played] = [await page.evaluate(() => window.said.filter((one) => one.demo === 'part').length), await page.evaluate(() => document.querySelector('iframe').contentWindow.__WALLFACER_DEMO__)];
+    if (announced !== STEPS.get(name)) wrong.add(`it has ${announced} parts, and the page describes ${STEPS.get(name)}`);
+    for (const one of [...played.asked, ...played.left]) wrong.add(`nobody recorded ${one}`);
+  } catch (e) { wrong.add(e.message.split('\n').slice(0, 3).join(' ')); }
+  note(`film ${name}`, form, wrong);
+  await close();
+}
+
+/** The page on which a film begins that is played first, and one on the board. */
+const FIRST = { ship: 'ProjectPage', board: 'BoardPage' };
 
 /**
- * What is loaded until a story can be used. The console then goes on to load its other pages, one
+ * What is loaded until a film begins. The console then goes on to load its other pages, one
  * after the other, and stops when one of them does not come.
  */
 async function size(name) {
   const page = await browser.newPage();
   const loaded = [];
   page.on('response', (response) => { loaded.push(response.body().then((body) => [response.url().split('/').at(-1), /\.(png|woff2)$/.test(response.url()) ? body.length : gzipSync(body).length], () => ['', 0])); });
-  await page.route(/\/a\/\w+Page-[^/]+\.js$/, (route) => (route.request().url().includes(`/${FIRST[name]}-`) ? route.continue() : route.abort()));
-  await page.goto(`${site.demo}?story=${name}`);
+  // EmptyPage is no page but what several of them have in common.
+  await page.route(/\/a\/(?!Empty)\w+Page-[^/]+\.js$/, (route) => (route.request().url().includes(`/${FIRST[name]}-`) ? route.continue() : route.abort()));
+  await page.goto(`${site.demo}?film=${name}&held`);
   await page.locator('.app-main').first().waitFor();
   await page.waitForLoadState('networkidle');
   const files = (await Promise.all(loaded)).sort((a, b) => b[1] - a[1]);
   const kb = (some) => Math.round(some.reduce((sum, [, bytes]) => sum + bytes, 0) / 1000);
   sizes.push(`${name} ${kb(files)} KB`);
-  if (kb(files) > MOST_KB) note(`story ${name}`, 'size', [`${kb(files)} KB are loaded before it can be used, more than ${MOST_KB}: ${files.slice(0, 5).map((file) => `${file[0]} ${kb([file])}`).join(', ')}`]);
+  if (kb(files) > MOST_KB) note(`film ${name}`, 'size', [`${kb(files)} KB are loaded before it begins, more than ${MOST_KB}: ${files.slice(0, 5).map((file) => `${file[0]} ${kb([file])}`).join(', ')}`]);
   await page.close();
 }
 
 /** The corners of the console, which the start page has too, and those that are round. */
 const CORNERS = [4, 6, 8, 10, 12, 999];
 
-/** The start page: somebody starts the demo there, changes the theme, begins again, opens another page and makes it as large as the window. */
+/** The start page: the films play by themselves, one after the other, until somebody uses the console. */
 async function start(view, path) {
-  const { page, wrong, close } = await open(view, site.website + path, '[data-start]');
-  if (path) inTheLanguage(page);
-  const demo = page.frameLocator('.demo-page iframe');
+  const { page, wrong, close } = await open(view, site.website + path, '.demo.is-open', 'no-preference');
+  const demo = page.frameLocator('.demo-page iframe:not(.is-coming)');
   const phone = view.name === 'phone';
-  const window = page.locator('.demo-window');
-  const usable = () => page.locator('.is-open:not(.is-loading)').waitFor();
   const press = (what) => page.locator(what).filter({ visible: true }).first().click();
   const shoot = async (step) => { if (shots) await page.screenshot({ path: `${shots}/start${path.replace('/', '')}-${step} ${view.name}.png` }); };
+  const plays = () => page.locator('[data-film][aria-pressed="true"]').getAttribute('data-film');
+  const pass = (seconds) => page.clock.runFor(seconds * 1000);
+  /** The film that is asked for is in the window, and no other. */
+  const shown = async (name) => {
+    await page.locator(`[data-film="${name}"][aria-pressed="true"]`).waitFor();
+    await page.locator(`[data-steps="${name}"]:not([hidden])`).waitFor();
+    await page.locator(`.demo-page iframe[src*="film=${name}&"]:not(.is-coming)`).waitFor();
+    if (await page.locator('.demo-page iframe:not(.is-coming)').count() !== 1) wrong.add('an earlier film is still there');
+  };
   try {
     for (const fault of await page.evaluate((corners) => {
       const found = [];
       const seen = [...document.querySelectorAll('main *')].filter((el) => el.offsetParent);
       for (const el of seen) { const corner = parseFloat(getComputedStyle(el).borderTopLeftRadius); if (corner && !corners.includes(corner) && !el.matches('.switch, .switch *')) found.push(`a corner of ${corner}px: ${el.tagName} ${el.className}`); }
-      const ends = new Set([...document.querySelectorAll('.top .wide, main > section, .bottom .wide')].map((el) => Math.round(el.getBoundingClientRect().right)));
+      const ends = new Set([...document.querySelectorAll('.top .wide, main > section:not(.demo), .bottom .wide')].map((el) => Math.round(el.getBoundingClientRect().right)));
       if (ends.size > 1) found.push(`its parts end at ${[...ends].join(', ')}px`);
       if (document.documentElement.scrollWidth > innerWidth) found.push('the page is wider than the window');
       return found;
     }, CORNERS)) wrong.add(fault);
+    await page.locator('.demo').scrollIntoViewIfNeeded();
+    await shown('ship');
+    for (let gone = 0; gone < 20 && !await demo.getByText(path ? '我晚上经常忘记停止计时' : 'I forget to stop the timer').first().isVisible(); gone++) await pass(0.5);
+    await demo.getByText(path ? '我晚上经常忘记停止计时' : 'I forget to stop the timer').first().waitFor();
     await shoot('1');
-    await press('[data-start]');
-    await usable();
-    await demo.getByText('I forget to stop the timer').first().waitFor();
     await demo.locator(`html[lang="${await page.locator('html').getAttribute('lang')}"]`).waitFor({ state: 'attached' });
-    if (phone) { await shoot('2'); await press('[data-back]'); await page.locator('.is-large').waitFor({ state: 'detached' }); }
     await press('[data-theme-button]');
     await demo.locator(`html[data-theme="${view.theme === 'dark' ? 'light' : 'dark'}"]`).waitFor({ state: 'attached' });
-    await press('[data-story="review"]');
-    await usable();
-    const comment = demo.locator('.comment-form');
-    if (!phone) {
-      const before = await page.evaluate(() => scrollY);
-      await comment.getByRole('button', { name: 'Comment', exact: true }).click();
-      await comment.waitFor({ state: 'detached' });
-      if (await page.evaluate(() => scrollY) !== before) wrong.add('the page moves with what is done in the console');
-      await press('[data-again]');
-      await usable();
-      await comment.waitFor();
-      await press('[data-large]');
-    }
-    const { width, height } = await window.boundingBox();
+    // One that is chosen comes at once, and after its end the next one.
+    await press('[data-film="terminal"]');
+    await shown('terminal');
+    for (let gone = 0; gone < 60 && await plays() === 'terminal'; gone++) { await pass(0.5); await page.waitForTimeout(10); }
+    await shown('usage');
+    await shoot('2');
+    // Nothing goes on while it is paused.
+    await page.locator('.demo-window').hover();
+    await press('[data-play]');
+    await pass(40);
+    if (await plays() !== 'usage') wrong.add('a film that is paused goes on');
+    // Whoever presses the window has the console, and the page around it stays where it is.
+    const before = await page.evaluate(() => scrollY);
+    await press('[data-use]');
+    if (phone) await demo.locator('.topbar__back, .topbar__over').first().click();
+    else await demo.locator('.app-rail').getByRole('link', { name: path ? '看板' : 'Board' }).first().click();
+    await (phone ? demo.getByRole('link', { name: path ? '用量' : 'Usage' }) : demo.locator('.board')).first().waitFor();
+    if (await page.evaluate(() => scrollY) !== before) wrong.add('the page moves with what is done in the console');
+    if (!phone) await press('[data-large]');
+    const { width, height } = await page.locator('.demo-window').boundingBox();
     if (width !== view.width || height !== view.height) wrong.add(`the large window has ${width} by ${height}px`);
     await shoot('3');
-    // The way back of the browser leads to the page, and what was begun is still there.
+    // The way back of the browser leads to the page. On a phone the films then go on, and elsewhere the console is still there.
     await page.goBack();
-    if (!phone && !await comment.isVisible()) wrong.add('the way back takes away what was begun');
-    await press('[data-at="/inbox"]');
-    await usable();
-    await demo.getByText('Ready to merge').first().waitFor();
-    if (await page.locator('.demo-page iframe').count() !== 1) wrong.add('an earlier demo is still there');
+    await page.locator('.is-large').waitFor({ state: 'detached' });
+    if (!phone && !await demo.locator('.board').first().isVisible()) wrong.add('the way back takes away what was done');
+    if (!phone) await press('[data-play]');
+    await shown('usage');
+    await page.locator('.is-used').waitFor({ state: 'detached' });
     await shoot('4');
   } catch (e) { wrong.add(e.message.split('\n').slice(0, 5).join(' ')); await shoot('failed'); }
   note(`the start page /${path}`, view.name, wrong);
+  await close();
+}
+
+/** Who wants no movement sees a picture, and the films begin when they are asked for. */
+async function still(view) {
+  const { page, wrong, close } = await open(view, site.website, '.demo');
+  try {
+    await page.locator('.demo').scrollIntoViewIfNeeded();
+    await page.waitForTimeout(300);
+    if (await page.locator('.demo-page iframe').count()) wrong.add('it plays by itself');
+    if (!await page.locator('.demo-page img').filter({ visible: true }).count()) wrong.add('it shows no picture');
+    await page.locator('[data-play]').click();
+    await page.locator('.demo.is-open').waitFor();
+  } catch (e) { wrong.add(e.message.split('\n').slice(0, 5).join(' ')); }
+  note('the start page without movement', view.name, wrong);
   await close();
 }
 
@@ -219,11 +275,12 @@ const parts = inParts([...PAGES, ...TASK_PAGES]);
 const texted = inParts(readdirSync(arg('site'), { recursive: true }).filter((file) => /(docs|changelog)\/(.*\/)?index\.html$/.test(file)).map((file) => file.slice(0, -'index.html'.length)));
 const jobs = VIEWS.filter((view) => !wanted.length || wanted.includes(view.name)).flatMap((view) => [
   ...Object.keys(STORIES).filter((name) => !only.length || only.includes(name)).map((name) => () => story(view, name)),
-  ...(!only.length || only.includes('start') ? ['', 'zh/'].map((path) => () => start(view, path)) : []),
+  ...(!only.length || only.includes('start') ? [...['', 'zh/'].map((path) => () => start(view, path)), () => still(view)] : []),
   ...(view.name === 'light' ? Object.keys(FIRST).filter((name) => !only.length || only.includes(name)).map((name) => () => size(name)) : []),
   ...(!only.length || only.includes('pages') ? parts.map((part) => () => pages(view, part)) : []),
   ...(view.name === 'phone' && (!only.length || only.includes('texts')) ? texted.map((part) => () => texts(view, part)) : []),
 ]);
+if (!only.length || only.includes('films') || FILMS.some((name) => only.includes(name))) for (const name of FILMS.filter((name) => !only.length || only.includes('films') || only.includes(name))) for (const lang of ['en', 'zh']) for (const phone of [false, true]) if (phone || name !== 'phone') jobs.push(() => film(name, lang, phone));
 const began = Date.now();
 await inParallel(jobs, AT_ONCE, (job) => job());
 await browser.close();

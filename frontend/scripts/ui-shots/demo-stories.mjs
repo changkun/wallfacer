@@ -1,5 +1,5 @@
-// The four stories of the demo, as a visitor plays them to their end. The time of the page is in
-// the hands of the test: `pass` lets seconds go by, and an agent is done in a moment.
+// What a visitor does in the demo with their own hands, each from a page of the console. The time of
+// the page is in the hands of the test: `pass` lets seconds go by, and an agent is done in a moment.
 
 import { TASK } from './ids.mjs';
 
@@ -9,7 +9,7 @@ const inBoard = (page, column) => page.locator('.board').getByRole('region', { n
 const go = (page, to) => page.evaluate(async (at) => { await document.querySelector('#app').__vue_app__.config.globalProperties.$router.push(at); }, to);
 
 async function seen(locator, what) {
-  await locator.waitFor({ timeout: 3000 }).catch(() => { throw new Error(`the story does not get to: ${what}`); });
+  await locator.waitFor({ timeout: 3000 }).catch(() => { throw new Error(`it does not get to: ${what}`); });
 }
 /** Lets time go by until something is there, at most so many seconds. */
 async function until(locator, pass, seconds, what) {
@@ -17,8 +17,12 @@ async function until(locator, pass, seconds, what) {
   await seen(locator, what);
 }
 
+/** Where each begins. */
+export const FROM = { ask: '/projects/first?chat=new', automate: '/board', release: '/shipping', freely: '/board' };
+
 export const STORIES = {
   async ask({ page, pass, shoot, settle, phone }) {
+    await page.locator('.composer').getByRole('textbox').first().fill('I forget to stop the timer in the evening. What could tally do about it?');
     await button(page, /^Send/).click();
     await pass(4);
     await shoot('1-answering');
@@ -34,36 +38,6 @@ export const STORIES = {
     await until(button(phone ? page : page.locator('.open-task'), 'Merge'), pass, 30, 'the finished task');
     await settle();
     await shoot('5-finished');
-  },
-
-  async review({ page, pass, shoot, settle, phone }) {
-    const task = page.locator('.open-task');
-    // A phone has its main button at the foot. Its files are closed, and a comment that was begun is one line.
-    const main = phone ? page : task;
-    if (phone) {
-      await button(page, /usage\.md/).click();
-      await button(page, /^Say here/).click();
-    }
-    await button(page.locator('.comment-form'), 'Comment').click();
-    await settle();
-    await shoot('1-comment');
-    await button(main, /^Send with/).click();
-    await settle();
-    await pass(6);
-    await shoot('2-works');
-    await until(button(main, 'Merge'), pass, 30, 'the finished work');
-    await settle();
-    await shoot('3-changes');
-    await button(task, /^Overview/).or(task.getByRole('tab', { name: /^Overview/ })).first().click();
-    await settle();
-    await shoot('4-ready');
-    await button(main, 'Merge').click();
-    await pass(1);
-    await shoot('5-merging');
-    await until(task.getByText('Done', { exact: true }).first(), pass, 10, 'the merged work');
-    await pass(8);
-    await settle();
-    await shoot('6-merged');
   },
 
   async automate({ page, pass, shoot, settle, phone }) {
@@ -109,7 +83,7 @@ export const STORIES = {
     await shoot('5-out');
   },
 
-  /** No story: a task of one's own, a turn that is ended, a task that has failed, and something that the demo does not do. */
+  /** A task of one's own, a turn that is ended, a task that has failed, and something that the demo does not do. */
   async freely({ page, pass, shoot, settle, phone }) {
     const main = phone ? page : page.locator('.open-task');
     await button(page, 'New task').click();
@@ -139,13 +113,6 @@ export const STORIES = {
     await shoot('4-stopped');
     await button(main, 'Resume').click();
     await until(main.getByText('tells the identity server').filter({ visible: true }).first(), pass, 30, 'the end of the turn that was stopped');
-    if (!phone) {
-      await go(page, '/board');
-      await button(page, /^Terminal/).click();
-      await seen(page.getByText('The demo has no terminal.'), 'what is said in place of the terminal');
-      await shoot('6-terminal');
-      await page.getByRole('region', { name: 'Terminal' }).getByRole('button', { name: 'Close' }).click();
-    }
     await go(page, '/settings?tab=workspace');
     await settle();
     await page.getByRole('textbox', { name: 'Name' }).fill('Latere 2');

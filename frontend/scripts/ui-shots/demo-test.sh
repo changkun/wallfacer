@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # demo-test.sh [options of demo-check.mjs]: builds the website with the demo in it, opens every
-# page of the demo in a browser and plays its stories. SKIP_BUILD=1 uses the one in site/dist.
+# page of the demo in a browser and plays its films. SKIP_BUILD=1 uses the one in site/dist.
 set -euo pipefail
 here="$(cd "$(dirname "$0")" && pwd)"
 repo="$(cd "$here/../../.." && pwd)"

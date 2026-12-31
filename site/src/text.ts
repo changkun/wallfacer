@@ -2,8 +2,8 @@
 // languages. Names of buttons and switches stay as the console shows them.
 import type { Doer, StepId, SwitchId } from './steps.ts';
 
-/** Where the demo of the console begins, see frontend/demo/README.md. */
-export type Story = 'ask' | 'review' | 'automate' | 'release';
+/** A film that the console plays by itself, see frontend/demo/film/. One with parts is a longer story. `page` is where the guide describes what it shows. */
+export type Film = { film: string; name: string } & ({ parts: { title: string; text: string }[] } | { page: string; text: string });
 
 export interface Text {
   lang: 'en' | 'zh-Hans';
@@ -28,13 +28,7 @@ export interface Text {
   /** The way of a large piece of work. */
   way: { title: string; text: string; steps: { name: string; text: string }[] };
   /** The window with the console. `text` says what to do in a story, and `onPhone` where that is another thing there. */
-  demo: {
-    label: string;
-    stories: { id: Story; name: string; text: string; onPhone?: string }[];
-    note: string;
-    start: string; loading: string; failed: string;
-    again: string; large: string; back: string;
-  };
+  demo: { label: string; films: Film[]; read: string; play: string; pause: string; large: string; back: string; use: string };
   autonomy: {
     title: string;
     text: string;
@@ -42,8 +36,6 @@ export interface Text {
     steps: { id: StepId; name: string }[];
     by: Record<Doer, string>;
   };
-  /** `at` is where the console shows it. Without one, the demo does not have it. `page` is where the guide describes it. */
-  screens: { title: string; text: string; list: { at?: string; page: string; name: string; text: string }[]; open: string; read: string };
   facts: { title: string; rows: { name: string; text: string }[] };
   install: {
     title: string;
@@ -87,16 +79,36 @@ export const en: Text = {
     runs: 'Works with',
   },
   demo: {
-    label: 'Try the console',
-    stories: [
-      { id: 'ask', name: 'Ask', text: 'Send the message. An agent proposes a task, and you start it.' },
-      { id: 'review', name: 'Review', text: 'Save the comment, then send it. Merge what the agent makes of it.', onPhone: 'Open docs/usage.md, save the comment, then send it. Merge what the agent makes of it.' },
-      { id: 'automate', name: 'Automate', text: 'Turn on Start and Merge under the lightning, and watch the tasks.', onPhone: 'Press the three dots, then Automation. Turn on Start and Merge, and watch the tasks.' },
-      { id: 'release', name: 'Release', text: 'Merge the approved pull request, then release a new version.' },
+    label: 'The console at work',
+    films: [
+      { film: 'ship', name: 'Request to release', parts: [
+        { title: 'Say what you want', text: 'An agent reads the code and proposes a task.' },
+        { title: 'An agent works on it', text: 'It has its own copy of the project. Your files do not change.' },
+        { title: 'Review the changes', text: 'Comment on a line, and the agent goes on from there.' },
+        { title: 'Merge', text: 'The work is committed and merged into your branch.' },
+        { title: 'Release', text: 'Choose the version. Its notes are written from the changes.' },
+      ] },
+      { film: 'inbox', page: 'docs/inbox/', name: 'Inbox', text: 'Everything that waits for you, from all projects. An agent goes on as soon as you answer its question.' },
+      { film: 'board', page: 'docs/board/', name: 'Board', text: 'Write a task and start it. The same tasks can be shown as a list.' },
+      { film: 'automation', page: 'docs/automation/', name: 'Automation', text: 'Tasks can start, be fixed, merged and released by themselves. You choose which of these.' },
+      { film: 'models', page: 'docs/configuration/#models', name: 'Models', text: '<b>Auto</b> uses your default model. A chat or a task can have another one.' },
+      { film: 'review', page: 'docs/workspaces/#review', name: 'Review', text: 'Other agents check the work before you merge it. You see each problem and what the agent answered, and can have all of them fixed.' },
+      { film: 'preview', page: 'docs/preview/', name: 'Preview', text: 'Try your app with the change, without it, and as wide as a phone.' },
+      { film: 'sync', page: 'docs/workspaces/#branches', name: 'Sync', text: 'Gets the new commits and sends yours. An agent resolves conflicts.' },
+      { film: 'shipping', page: 'docs/shipping/', name: 'Shipping', text: 'Pull requests with their checks, and what is not released yet.' },
+      { film: 'errors', page: 'docs/shipping/#in-production', name: 'Errors', text: 'An error in production becomes a task.' },
+      { film: 'plan', page: 'docs/plan/', name: 'Plan', text: 'Write down what to build. The map shows what depends on what.' },
+      { film: 'schedule', page: 'docs/schedule/', name: 'Schedule', text: 'Your events, and what agents do for them. Routines start again and again.' },
+      { film: 'notes', page: 'docs/notes/', name: 'Notes', text: 'Record a meeting. An agent writes the summary and proposes tasks.' },
+      { film: 'files', page: 'docs/files/', name: 'Files', text: 'Read and edit your code. Send a comment on a line to an agent.' },
+      { film: 'whiteboard', page: 'docs/whiteboard/', name: 'Whiteboard', text: 'Draw it. An agent makes tasks or a spec from the drawing.' },
+      { film: 'agents', page: 'docs/agent-graph/', name: 'Agents', text: 'Choose which agents work on a task, in which order, and who checks whom.' },
+      { film: 'search', page: 'docs/configuration/#in-the-search', name: 'Search', text: 'Tasks, chats, specs, files, notes, events and the guide, in one place.' },
+      { film: 'terminal', page: 'docs/workspaces/#the-terminal', name: 'Terminal', text: 'A shell in the folder of your project.' },
+      { film: 'usage', page: 'docs/oversight/#the-workspace', name: 'Usage', text: 'What the work costs, by day, activity and status.' },
+      { film: 'phone', page: 'docs/other-devices/#on-a-phone', name: 'Phone', text: 'Answer, review and merge from your phone.' },
     ],
-    note: 'This is the console itself, with a small example project. The agents follow a script, no model is used, and nothing you do here is kept.',
-    start: 'Try it', loading: 'Loading…', failed: 'It did not load. Try again',
-    again: 'Start again', large: 'Full window', back: 'Back',
+    read: 'More in the guide', play: 'Play', pause: 'Pause', large: 'Full window', back: 'Back', use: 'Use the console yourself',
   },
   way: {
     title: 'From an idea to a release',
@@ -125,34 +137,7 @@ export const en: Text = {
       { id: 'create', name: 'Create the tasks' }, { id: 'start', name: 'Start the tasks' }, { id: 'check', name: 'Check the results' },
       { id: 'repair', name: 'Fix failed checks and answer reviews' }, { id: 'accept', name: 'Accept the results' }, { id: 'release', name: 'Release a version' }, { id: 'failed', name: 'Look at tasks that failed' },
     ],
-    by: { you: 'Done by you', wallfacer: 'Done by Wallfacer', nobody: 'Done by nobody' },
-  },
-  screens: {
-    title: 'What is in the console',
-    text: 'Press a name with an arrow to see it in the window above. The guide describes all of them.',
-    list: [
-      { at: '/projects/first?chat=c1111111-1111-4111-8111-111111111111', page: 'docs/chat/', name: 'Chat', text: 'Ask about your code, or discuss a change. The agent proposes tasks for it.' },
-      { at: '/inbox', page: 'docs/inbox/', name: 'Inbox', text: 'Everything that waits for you, from all projects.' },
-      { at: '/board', page: 'docs/board/', name: 'Board', text: 'Write a task and start it. The same tasks can be shown as a list.' },
-      { at: '/settings?tab=execution', page: 'docs/automation/', name: 'Automation', text: 'Tasks can start, be fixed, merged and released by themselves. You choose which of these.' },
-      { at: '/settings?tab=models', page: 'docs/configuration/#models', name: 'Models', text: '<b>Auto</b> uses your default model. A chat or a task can have another one.' },
-      { at: '/board?task=99999999-9999-4999-8999-999999999999', page: 'docs/workspaces/#review', name: 'Review', text: 'Other agents check the work before you merge it. You see each problem and what the agent answered.' },
-      { page: 'docs/preview/', name: 'Preview', text: 'Try your app with the change, without it, and as wide as a phone.' },
-      { page: 'docs/workspaces/#branches', name: 'Sync', text: 'Gets the new commits and sends yours. An agent resolves conflicts.' },
-      { at: '/shipping', page: 'docs/shipping/', name: 'Shipping', text: 'Pull requests with their checks, and what is not released yet.' },
-      { at: '/shipping?tab=errors', page: 'docs/shipping/#in-production', name: 'Errors', text: 'An error in production becomes a task.' },
-      { at: '/plan?view=map', page: 'docs/plan/', name: 'Plan', text: 'Write down what to build. The map shows what depends on what.' },
-      { at: '/schedule?view=week', page: 'docs/schedule/', name: 'Schedule', text: 'Your events, and what agents do for them. Routines start again and again.' },
-      { at: '/notes', page: 'docs/notes/', name: 'Notes', text: 'Record a meeting. An agent writes the summary and proposes tasks.' },
-      { at: '/files?file=internal/entries/store.go&line=56', page: 'docs/files/', name: 'Files', text: 'Read and edit your code. Send a comment on a line to an agent.' },
-      { page: 'docs/whiteboard/', name: 'Whiteboard', text: 'Draw it. An agent makes tasks or a spec from the drawing.' },
-      { at: '/settings?tab=agents&workflow=careful-change', page: 'docs/agent-graph/', name: 'Agents', text: 'Choose which agents work on a task, in which order, and who checks whom.' },
-      { page: 'docs/configuration/#in-the-search', name: 'Search', text: 'Tasks, chats, specs, files, notes, events and the guide, in one place.' },
-      { page: 'docs/workspaces/#the-terminal', name: 'Terminal', text: 'A shell in the folder of your project.' },
-      { at: '/settings?tab=analytics', page: 'docs/oversight/#the-workspace', name: 'Usage', text: 'What the work costs, by day, activity and status.' },
-      { page: 'docs/other-devices/#on-a-phone', name: 'Phone', text: 'Answer, review and merge from your phone.' },
-    ],
-    open: 'Show in the window above', read: 'Guide',
+    by: { you: 'Done by hand', wallfacer: 'Done autonomously', nobody: 'Not done' },
   },
   facts: {
     title: 'Data, models and costs',
@@ -162,7 +147,6 @@ export const en: Text = {
       { name: 'Permissions', text: 'Agents run with all the permissions of your user account. Run Wallfacer only on machines you trust.' },
       { name: 'Costs', text: 'A task shows what it has cost, if its agent reports it. You can give a task a budget of time or dollars. The agent plans with it, but nothing stops when it is used up.' },
       { name: 'Teams', text: 'A team can share a board on a server that one of its members runs. The agents of each member run on their own computer, with their own accounts.' },
-      { name: 'Before 1.0', text: 'Commands, settings and stored files can still change from one release to the next. The changelog lists these changes.' },
     ],
   },
   install: {
@@ -204,16 +188,36 @@ export const zh: Text = {
     runs: '支持',
   },
   demo: {
-    label: '试用控制台',
-    stories: [
-      { id: 'ask', name: '提出需求', text: '发送写好的消息。Agent 会建议一个任务，由你开始。' },
-      { id: 'review', name: '评审', text: '保存评论，再发送。Agent 修改后，由你合并。', onPhone: '打开 docs/usage.md，保存评论，再发送。Agent 修改后，由你合并。' },
-      { id: 'automate', name: '自动', text: '点闪电图标，打开“开始”和“合并”，看任务一个个完成。', onPhone: '点三个点，再点“自动”，打开“开始”和“合并”，看任务一个个完成。' },
-      { id: 'release', name: '发布', text: '合并已经批准的 pull request，然后发布新版本。' },
+    label: '控制台演示',
+    films: [
+      { film: 'ship', name: '从需求到上线', parts: [
+        { title: '说出你想要什么', text: 'Agent 阅读代码，并建议一个任务。' },
+        { title: 'Agent 开始工作', text: '它使用独立的项目副本，你的文件不会变。' },
+        { title: '评审更改', text: '评论某一行，agent 会接着修改。' },
+        { title: '合并', text: '更改提交后，合并到你的分支。' },
+        { title: '发布', text: '选择版本号。发布说明已经根据更改写好。' },
+      ] },
+      { film: 'inbox', page: 'docs/inbox/', name: '收件箱', text: '所有项目里等你处理的事情，都在这里。回答 agent 的问题后，它会立即继续。' },
+      { film: 'board', page: 'docs/board/', name: '看板', text: '写下任务，然后开始。同样的任务也可以显示成列表。' },
+      { film: 'automation', page: 'docs/automation/', name: '自动', text: '开始、修复、合并和发布都可以自动进行，由你选择开启哪些。' },
+      { film: 'models', page: 'docs/configuration/#models', name: '模型', text: '<b>自动</b>使用你的默认模型。对话和任务都可以另选。' },
+      { film: 'review', page: 'docs/workspaces/#review', name: '评审', text: '合并之前，由其他 agent 检查。每个问题和对应的回答都看得到，也可以一次全部修复。' },
+      { film: 'preview', page: 'docs/preview/', name: '预览', text: '试用更改前后的应用，也可以切换成手机宽度。' },
+      { film: 'sync', page: 'docs/workspaces/#branches', name: '同步', text: '取回新的提交，并推送你的提交。遇到冲突由 agent 解决。' },
+      { film: 'shipping', page: 'docs/shipping/', name: '交付', text: 'Pull request 和它们的检查，以及还没有发布的更改。' },
+      { film: 'errors', page: 'docs/shipping/#in-production', name: '错误', text: '把线上错误变成任务。' },
+      { film: 'plan', page: 'docs/plan/', name: '规划', text: '写清楚要做什么。关系图显示谁依赖谁。' },
+      { film: 'schedule', page: 'docs/schedule/', name: '日程', text: '你的日程，以及 agent 为它们做什么。定期任务会反复开始。' },
+      { film: 'notes', page: 'docs/notes/', name: '笔记', text: '录下会议。Agent 整理内容，并建议任务。' },
+      { film: 'files', page: 'docs/files/', name: '文件', text: '阅读和编辑代码。对某一行的评论可以发给 agent。' },
+      { film: 'whiteboard', page: 'docs/whiteboard/', name: '白板', text: '画出来。Agent 根据图建议任务，或者写设计文档。' },
+      { film: 'agents', page: 'docs/agent-graph/', name: 'Agent', text: '选择哪些 agent 处理任务、按什么顺序、由谁检查谁。' },
+      { film: 'search', page: 'docs/configuration/#in-the-search', name: '搜索', text: '任务、对话、设计文档、文件、笔记、日程和指南，一处搜索。' },
+      { film: 'terminal', page: 'docs/workspaces/#the-terminal', name: '终端', text: '在项目文件夹里打开的命令行。' },
+      { film: 'usage', page: 'docs/oversight/#the-workspace', name: '用量', text: '按日期、工作类型和状态统计费用。' },
+      { film: 'phone', page: 'docs/other-devices/#on-a-phone', name: '手机', text: '在手机上回答、评审和合并。' },
     ],
-    note: '这就是控制台本身，配有一个小型示例项目。这里的 agent 按脚本工作，不使用模型，你的操作也不会保存。',
-    start: '试一试', loading: '正在加载…', failed: '未能加载，请重试',
-    again: '重新开始', large: '铺满窗口', back: '返回',
+    read: '指南里的说明', play: '播放', pause: '暂停', large: '铺满窗口', back: '返回', use: '自己操作控制台',
   },
   way: {
     title: '从想法到发布',
@@ -242,34 +246,7 @@ export const zh: Text = {
       { id: 'create', name: '新建任务' }, { id: 'start', name: '开始任务' }, { id: 'check', name: '检查结果' },
       { id: 'repair', name: '修复未通过的检查，回应评审意见' }, { id: 'accept', name: '验收结果' }, { id: 'release', name: '发布新版本' }, { id: 'failed', name: '查看失败的任务' },
     ],
-    by: { you: '由你完成', wallfacer: '由 Wallfacer 完成', nobody: '无人处理' },
-  },
-  screens: {
-    title: '控制台里有什么',
-    text: '点带箭头的名称，会在上面的窗口里打开对应的页面。每一项在指南里都有说明。',
-    list: [
-      { at: '/projects/first?chat=c1111111-1111-4111-8111-111111111111', page: 'docs/chat/', name: '对话', text: '询问代码，或者讨论一项更改。Agent 会为它建议任务。' },
-      { at: '/inbox', page: 'docs/inbox/', name: '收件箱', text: '所有项目里等你处理的事情，都在这里。' },
-      { at: '/board', page: 'docs/board/', name: '看板', text: '写下任务，然后开始。同样的任务也可以显示成列表。' },
-      { at: '/settings?tab=execution', page: 'docs/automation/', name: '自动', text: '开始、修复、合并和发布都可以自动进行，由你选择开启哪些。' },
-      { at: '/settings?tab=models', page: 'docs/configuration/#models', name: '模型', text: '<b>自动</b>使用你的默认模型。对话和任务都可以另选。' },
-      { at: '/board?task=99999999-9999-4999-8999-999999999999', page: 'docs/workspaces/#review', name: '评审', text: '合并之前，由其他 agent 检查。每个问题和对应的回答都看得到。' },
-      { page: 'docs/preview/', name: '预览', text: '试用更改前后的应用，也可以切换成手机宽度。' },
-      { page: 'docs/workspaces/#branches', name: '同步', text: '取回新的提交，并推送你的提交。遇到冲突由 agent 解决。' },
-      { at: '/shipping', page: 'docs/shipping/', name: '交付', text: 'Pull request 和它们的检查，以及还没有发布的更改。' },
-      { at: '/shipping?tab=errors', page: 'docs/shipping/#in-production', name: '错误', text: '把线上错误变成任务。' },
-      { at: '/plan?view=map', page: 'docs/plan/', name: '规划', text: '写清楚要做什么。关系图显示谁依赖谁。' },
-      { at: '/schedule?view=week', page: 'docs/schedule/', name: '日程', text: '你的日程，以及 agent 为它们做什么。定期任务会反复开始。' },
-      { at: '/notes', page: 'docs/notes/', name: '笔记', text: '录下会议。Agent 整理内容，并建议任务。' },
-      { at: '/files?file=internal/entries/store.go&line=56', page: 'docs/files/', name: '文件', text: '阅读和编辑代码。对某一行的评论可以发给 agent。' },
-      { page: 'docs/whiteboard/', name: '白板', text: '画出来。Agent 根据图建议任务，或者写设计文档。' },
-      { at: '/settings?tab=agents&workflow=careful-change', page: 'docs/agent-graph/', name: 'Agent', text: '选择哪些 agent 处理任务、按什么顺序、由谁检查谁。' },
-      { page: 'docs/configuration/#in-the-search', name: '搜索', text: '任务、对话、设计文档、文件、笔记、日程和指南，一处搜索。' },
-      { page: 'docs/workspaces/#the-terminal', name: '终端', text: '在项目文件夹里打开的命令行。' },
-      { at: '/settings?tab=analytics', page: 'docs/oversight/#the-workspace', name: '用量', text: '按日期、工作类型和状态统计费用。' },
-      { page: 'docs/other-devices/#on-a-phone', name: '手机', text: '在手机上回答、评审和合并。' },
-    ],
-    open: '在上面的窗口里打开', read: '指南',
+    by: { you: '人工完成', wallfacer: '自主完成', nobody: '无人处理' },
   },
   facts: {
     title: '数据、模型和费用',
@@ -279,7 +256,6 @@ export const zh: Text = {
       { name: '权限', text: 'Agent 以你的用户账号的全部权限运行。请只在你信任的电脑上运行 Wallfacer。' },
       { name: '费用', text: '任务会显示已经产生的费用，前提是所用的 agent 会报告费用。可以给任务设定时间或金额的预算。Agent 会按预算安排工作，但预算用完时不会自动停止。' },
       { name: '团队', text: '团队可以共用一个看板，它放在由某个成员运行的服务器上。每个成员的 agent 在自己的电脑上运行，使用自己的账号。' },
-      { name: '1.0 之前', text: '命令、设置和保存的文件在版本之间可能变化，更新日志会列出这些变化。' },
     ],
   },
   install: {

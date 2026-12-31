@@ -42,7 +42,7 @@ jobs:
       - name: Typecheck, build and test
         run: make site-test
 
-  # Opens every page of the demo of the website in a browser and plays its stories,
+  # Opens every page of the demo of the website in a browser and plays its films,
   # see frontend/demo/README.md. It needs no server.
   demo-test:
     runs-on: ubuntu-24.04 # as for ui-test

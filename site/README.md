@@ -8,7 +8,7 @@ This folder makes <https://changkun.de/tools/wallfacer/>: the start page, the gu
 | `make site-test` | checks the types, builds the site and tests it |
 | `make site-deploy` | has GitHub test, build and publish the site of the newest release, or of `SITE_REF=…` |
 
-The console runs on the site without a server, in `site/dist/demo/`. It is built from `frontend/`, see [frontend/demo/README.md](../frontend/demo/README.md).
+The start page shows the console at work: it plays short films of itself, one after the other, and whoever presses the window can use it. It runs without a server, in `site/dist/demo/`, and is built from `frontend/`, see [frontend/demo/README.md](../frontend/demo/README.md).
 
 The site is a folder of files, `site/dist`, that any web server can hand out under any address. The build stops when a link leads nowhere.
 
@@ -22,7 +22,7 @@ The site is a folder of files, `site/dist`, that any web server can hand out und
 | `src/style.css` | the look. The colors come from the console: the build puts `tokens.css` and `syntax.css` of `frontend/src/styles` before this file |
 | `src/client/` | the scripts of the pages: theme, the window with the console, switches, pictures, diagrams |
 | `card.html` | the picture that is shown when somebody shares a link |
-| `public/` | the font with its licence, the pictures of the window before it is started, and the card that is shown when somebody shares a link |
+| `public/` | the font with its licence, the pictures of the window until the console is loaded, and the card that is shown when somebody shares a link |
 
 The pictures of the console are those of the guide, from `docs/guide/images` and `docs/guide/zh/images`. `frontend/scripts/ui-shots/regen.sh` takes them, those of the window and the card again.
 
