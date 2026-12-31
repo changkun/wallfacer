@@ -178,7 +178,7 @@ func TestRequireKey_KeyInHeaderOrURL(t *testing.T) {
 		next.ServeHTTP(w, req)
 		return w.Code
 	}
-	for _, route := range apicontract.Routes {
+	for _, route := range apicontract.On(apicontract.Computer) {
 		inURL, none := http.StatusUnauthorized, http.StatusUnauthorized
 		if route.Open {
 			// Each such route is a way into the computer.
@@ -215,7 +215,7 @@ func TestRequireKey_KeyInHeaderOrURL(t *testing.T) {
 func TestStreams_AreMarkedInTheRouteTable(t *testing.T) {
 	t.Parallel()
 	marked := map[string]bool{}
-	for _, route := range apicontract.Routes {
+	for _, route := range apicontract.On(apicontract.Computer) {
 		marked[route.Name] = route.KeyInURL
 	}
 	var files []string

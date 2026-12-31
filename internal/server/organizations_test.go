@@ -4,7 +4,6 @@
 package server
 
 import (
-	"maps"
 	"net/http"
 	"net/http/httptest"
 	"strings"
@@ -12,6 +11,7 @@ import (
 
 	"github.com/jackc/pgx/v5/pgxpool"
 
+	"latere.ai/x/wallfacer/internal/apicontract"
 	"latere.ai/x/wallfacer/internal/server/boards"
 	"latere.ai/x/wallfacer/internal/server/directory"
 	"latere.ai/x/wallfacer/internal/server/tables"
@@ -46,12 +46,6 @@ func serverOn(t *testing.T, store tables.Store, services []signin.Service, addre
 	return New(t.Context(), dir, boards.New(store, dir), services, address)
 }
 
-func allRoutes(s *Server) map[string]http.HandlerFunc {
-	all := s.routes()
-	maps.Copy(all, s.boardRoutes())
-	return all
-}
-
 func TestRoutes_NeedASignIn(t *testing.T) {
 	w := newWorld(t)
 	b := w.browser(t)
@@ -59,7 +53,8 @@ func TestRoutes_NeedASignIn(t *testing.T) {
 		"GET /api/signin": true, "GET /signin/{service}": true, "GET /signin/{service}/callback": true, "POST /api/signout": true,
 		"POST /api/edge/join": true, "POST /api/edge/token": true,
 	}
-	for pattern := range allRoutes(new(Server)) {
+	for _, route := range apicontract.On(apicontract.Server) {
+		pattern := route.FullPattern()
 		if open[pattern] {
 			continue
 		}
@@ -84,7 +79,8 @@ func TestRoutes_WithoutTheDatabase(t *testing.T) {
 	}
 	mux := http.NewServeMux()
 	s.Mount(mux)
-	for pattern := range allRoutes(s) {
+	for _, route := range apicontract.On(apicontract.Server) {
+		pattern := route.FullPattern()
 		if strings.Contains(pattern, "signin") {
 			continue // these begin at a service
 		}
@@ -129,7 +125,8 @@ func TestRoutes_AnswerNobodyOutside(t *testing.T) {
 	_, _, org := w.found(t)
 	eve := w.arrive(t, "eve")
 	tested := 0
-	for pattern := range allRoutes(new(Server)) {
+	for _, route := range apicontract.On(apicontract.Server) {
+		pattern := route.FullPattern()
 		method, path, _ := strings.Cut(pattern, " ")
 		if !strings.Contains(path, "{org}") {
 			continue

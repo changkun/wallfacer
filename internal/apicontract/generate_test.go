@@ -4,6 +4,7 @@
 package apicontract
 
 import (
+	"strings"
 	"testing"
 )
 
@@ -15,6 +16,32 @@ func TestRoutes_NoDuplicateNames(t *testing.T) {
 			t.Errorf("duplicate Route.Name %q", r.Name)
 		}
 		seen[r.Name] = true
+	}
+}
+
+// The address of a route tells a client whom to ask, so no address is on both programs.
+func TestRoutes_NoAddressTwice(t *testing.T) {
+	seen := map[string]Place{}
+	for _, r := range Routes {
+		if on, twice := seen[r.FullPattern()]; twice {
+			t.Errorf("%s is on the %s and on the %s", r.FullPattern(), on, r.On)
+		}
+		seen[r.FullPattern()] = r.On
+	}
+	if len(On(Computer)) == 0 || len(On(Server)) == 0 || len(On(Computer))+len(On(Server)) != len(Routes) {
+		t.Errorf("%d routes are on the computer and %d on the server, of %d", len(On(Computer)), len(On(Server)), len(Routes))
+	}
+}
+
+// Whoever reads the list can tell what is not for a client.
+func TestRoutes_OfComputersAreMarked(t *testing.T) {
+	for _, r := range Routes {
+		if ofComputer := strings.HasPrefix(r.Pattern, "/api/edge"); ofComputer == r.ForClients() {
+			t.Errorf("%s has the tags %v", r.FullPattern(), r.Tags)
+		}
+		if r.On == Server && (r.KeyInURL || r.Open) {
+			t.Errorf("%s speaks of the key of a computer, but is on the server", r.FullPattern())
+		}
 	}
 }
 

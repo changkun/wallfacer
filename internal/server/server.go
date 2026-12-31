@@ -10,13 +10,16 @@
 package server
 
 import (
+	"cmp"
 	"context"
 	"errors"
+	"fmt"
+	"maps"
 	"net/http"
 	"slices"
 	"strings"
 
-	"latere.ai/x/wallfacer/internal/attachment"
+	"latere.ai/x/wallfacer/internal/apicontract"
 	"latere.ai/x/wallfacer/internal/failure"
 	"latere.ai/x/wallfacer/internal/joining"
 	"latere.ai/x/wallfacer/internal/live"
@@ -63,24 +66,41 @@ func New(ctx context.Context, dir *directory.Directory, shared *boards.Boards, s
 // largestBody is more than any request here needs that is not about a task.
 const largestBody = 64 << 10
 
+// endpoint is what stands behind one route of the contract.
+type endpoint struct {
+	serve http.HandlerFunc
+	// bodyLimit is how many bytes the request may carry, where largestBody does not fit.
+	bodyLimit int64
+}
+
 // Mount adds the routes to mux. The pages at the same addresses are the
-// console's, which is mounted by the caller.
+// console's, which is mounted by the caller. It panics on a route of the contract
+// without an endpoint, and on an endpoint without a route, so neither gets past the
+// first test or start.
 func (s *Server) Mount(mux *http.ServeMux) {
-	s.mount(mux, s.routes(), largestBody)
-	s.mount(mux, s.boardRoutes(), largestText)
-	s.mount(mux, s.forBoth(map[string]ofBoards{"POST /boards/{board}/files": s.keepFile}), attachment.MostBytes)
-	s.mount(mux, map[string]http.HandlerFunc{"PUT /api/edge/boards/{board}/notes/{note}": s.computer(s.putNote)}, largestNote)
+	table := s.endpoints()
+	for _, route := range apicontract.On(apicontract.Server) {
+		p, ok := table[route.Name]
+		if !ok {
+			panic(fmt.Sprintf("server: the route %s (%s) has no endpoint", route.Name, route.FullPattern()))
+		}
+		mux.Handle(route.FullPattern(), s.guarded(p))
+		delete(table, route.Name)
+	}
+	for name := range table {
+		panic(fmt.Sprintf("server: the endpoint %s has no route", name))
+	}
+	// The contract has this address as one of the computer.
 	mux.Handle("GET /api/live", until(s.open, live.Over(mux, s.fromOwnPage)))
 }
 
-func (s *Server) mount(mux *http.ServeMux, routes map[string]http.HandlerFunc, largest int64) {
-	for pattern, handle := range routes {
-		mux.Handle(pattern, s.sites.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-			w.Header().Set("Cache-Control", "no-store")
-			r.Body = http.MaxBytesReader(w, r.Body, largest)
-			handle(w, withoutSecret(r))
-		})))
-	}
+// guarded returns the handler behind what holds for every route.
+func (s *Server) guarded(p endpoint) http.Handler {
+	return s.sites.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Cache-Control", "no-store")
+		r.Body = http.MaxBytesReader(w, r.Body, cmp.Or(p.bodyLimit, largestBody))
+		p.serve(w, withoutSecret(r))
+	}))
 }
 
 // fromOwnPage reports whether no page of another site has made a request. By itself,
@@ -91,50 +111,57 @@ func (s *Server) fromOwnPage(r *http.Request) bool {
 	return s.sites.Check(asked) == nil
 }
 
-func (s *Server) routes() map[string]http.HandlerFunc {
-	return map[string]http.HandlerFunc{
-		"GET /api/signin":                s.listServices,
-		"GET /signin/{service}":          s.leaveForService,
-		"GET /signin/{service}/callback": s.comeBack,
-		"POST /api/signout":              s.signOut,
+// endpoints returns the endpoint of every route of the server by the route's name.
+func (s *Server) endpoints() map[string]endpoint {
+	table := map[string]endpoint{
+		// Signing in.
+		"ListSignInServices": {serve: s.listServices},
+		"BeginSignIn":        {serve: s.leaveForService},
+		"EndSignIn":          {serve: s.comeBack},
+		"SignOut":            {serve: s.signOut},
 
-		"GET /api/me/profile":            s.person(s.showProfile),
-		"PATCH /api/me/profile":          s.person(s.rename),
-		"PUT /api/me/organization":       s.person(s.openOrganization),
-		"DELETE /api/me/sessions":        s.person(s.signOutEverywhere),
-		"GET /api/me/identities":         s.person(s.listIdentities),
-		"POST /api/me/identities":        s.person(s.addIdentity),
-		"DELETE /api/me/identities/{id}": s.person(s.removeIdentity),
-		"GET /api/me/computers":          s.person(s.listComputers),
-		"DELETE /api/me/computers/{id}":  s.person(s.removeComputer),
-		"GET /api/connect/{code}":        s.person(s.enteringCode(s.showWaitingComputer)),
-		"POST /api/connect/{code}":       s.person(s.enteringCode(s.confirmComputer)),
-		"GET /api/invitations/{secret}":  s.person(s.showInvitation),
-		"POST /api/invitations/{secret}": s.person(s.acceptInvitation),
+		// The person who is signed in.
+		"GetProfile":         {serve: s.person(s.showProfile)},
+		"RenamePerson":       {serve: s.person(s.rename)},
+		"ChooseOrganization": {serve: s.person(s.openOrganization)},
+		"SignOutEverywhere":  {serve: s.person(s.signOutEverywhere)},
+		"ListIdentities":     {serve: s.person(s.listIdentities)},
+		"AddIdentity":        {serve: s.person(s.addIdentity)},
+		"RemoveIdentity":     {serve: s.person(s.removeIdentity)},
+		"ListComputers":      {serve: s.person(s.listComputers)},
+		"RemoveComputer":     {serve: s.person(s.removeComputer)},
+		"GetWaitingComputer": {serve: s.person(s.enteringCode(s.showWaitingComputer))},
+		"ConfirmComputer":    {serve: s.person(s.enteringCode(s.confirmComputer))},
+		"GetInvitation":      {serve: s.person(s.showInvitation)},
+		"AcceptInvitation":   {serve: s.person(s.acceptInvitation)},
 
-		"POST /api/o":                          s.person(s.createOrganization),
-		"GET /api/o/{org}/board":               s.person(s.streamBoard),
-		"POST /api/o/{org}/board/remarks":      s.person(s.remark),
-		"PATCH /api/o/{org}":                   s.person(s.renameOrganization),
-		"GET /api/o/{org}/members":             s.person(s.listMembers),
-		"PATCH /api/o/{org}/members/{person}":  s.person(s.changeRole),
-		"DELETE /api/o/{org}/members/{person}": s.person(s.removeMember),
-		"GET /api/o/{org}/shipping":            s.person(s.showShipping),
-		"PUT /api/o/{org}/shipping":            s.person(s.changeShipping),
-		"GET /api/o/{org}/rules":               s.person(s.showRules),
-		"PUT /api/o/{org}/rules":               s.person(s.changeRules),
-		"GET /api/o/{org}/spending":            s.person(s.showSpending),
-		"GET /api/o/{org}/invitations":         s.person(s.listInvitations),
-		"POST /api/o/{org}/invitations":        s.person(s.invite),
-		"DELETE /api/o/{org}/invitations/{id}": s.person(s.withdrawInvitation),
+		// Organizations.
+		"CreateOrganization":         {serve: s.person(s.createOrganization)},
+		"RenameOrganization":         {serve: s.person(s.renameOrganization)},
+		"StreamSharedWork":           {serve: s.person(s.streamBoard)},
+		"SendRemark":                 {serve: s.person(s.remark)},
+		"ListMembers":                {serve: s.person(s.listMembers)},
+		"ChangeRole":                 {serve: s.person(s.changeRole)},
+		"RemoveMember":               {serve: s.person(s.removeMember)},
+		"GetOrganizationShipping":    {serve: s.person(s.showShipping)},
+		"ChangeOrganizationShipping": {serve: s.person(s.changeShipping)},
+		"GetRules":                   {serve: s.person(s.showRules)},
+		"ChangeRules":                {serve: s.person(s.changeRules)},
+		"GetSpending":                {serve: s.person(s.showSpending)},
+		"ListInvitations":            {serve: s.person(s.listInvitations)},
+		"Invite":                     {serve: s.person(s.invite)},
+		"WithdrawInvitation":         {serve: s.person(s.withdrawInvitation)},
 
-		"POST /api/edge/join":    s.askToJoin,
-		"POST /api/edge/token":   s.fetchToken,
-		"GET /api/edge":          s.showEdge,
-		"GET /api/edge/shipping": s.showShippingToEdge,
-		"PUT /api/edge/rules":    s.giveRules,
-		"DELETE /api/edge":       s.leaveAsEdge,
+		// Computers that join or have joined.
+		"AskToJoin":     {serve: s.askToJoin},
+		"FetchToken":    {serve: s.fetchToken},
+		"GetJoined":     {serve: s.showEdge},
+		"LeaveServer":   {serve: s.leaveAsEdge},
+		"ExchangeRules": {serve: s.giveRules},
+		apicontract.FromComputer("GetOrganizationShipping"): {serve: s.showShippingToEdge},
 	}
+	maps.Copy(table, s.boardEndpoints())
+	return table
 }
 
 // person passes on requests of somebody who is signed in.

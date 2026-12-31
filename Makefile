@@ -26,7 +26,7 @@ server:
 	go build -o wallfacer . && ./wallfacer run
 
 # Regenerate derived API artifacts from the contract definition.
-# Run this after editing internal/apicontract/routes.go.
+# Run this after editing a route in internal/apicontract.
 # Staleness is enforced automatically by the tests in internal/apicontract/generate_test.go.
 # The route registration test verifies every contract route has a handler.
 api-contract:

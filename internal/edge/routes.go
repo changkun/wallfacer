@@ -52,12 +52,12 @@ func mountConsole(mux *http.ServeMux, vueDist fs.FS, data IndexViewData) {
 	}
 }
 
-// mountContract mounts every route of the contract with its endpoint. It
+// mountContract mounts every route of the computer in the contract with its endpoint. It
 // panics on a route without an endpoint, on an endpoint without a route, and on a
 // route about a workspace that is not answered by its board, which would show the
 // workspace to everybody. None of them gets past the first test or start.
 func (e *Edge) mountContract(mux *http.ServeMux, table map[string]endpoint) {
-	for _, route := range apicontract.Routes {
+	for _, route := range apicontract.On(apicontract.Computer) {
 		p, ok := table[route.Name]
 		if !ok {
 			panic(fmt.Sprintf("edge: the route %s (%s) has no endpoint", route.Name, route.FullPattern()))

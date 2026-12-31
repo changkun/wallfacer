@@ -2075,30 +2075,38 @@ export interface Routes {
   'GET /api/linear/teams': {
     answer: LinearTeamList;
   };
+  /** The name of the computer that shows this code and waits to join. */
   'GET /api/connect/{code}': {
     answer: WaitingComputer;
   };
+  /** Let the computer that shows this code join one of the organizations of the person. */
   'POST /api/connect/{code}': {
     body: {
       organization: string;
     };
     answer: null;
   };
+  /** Which organization an invitation is for, by the secret in its address. */
   'GET /api/invitations/{secret}': {
     answer: Invitation;
   };
+  /** Become a member of the organization that an invitation is for. */
   'POST /api/invitations/{secret}': {
     answer: OrganizationChoice;
   };
+  /** List the computers on which the person has joined this server. */
   'GET /api/me/computers': {
     answer: Computer[];
   };
+  /** Take a computer of the person away. Its token no longer counts. */
   'DELETE /api/me/computers/{id}': {
     answer: null;
   };
+  /** List the ways in which the person can sign in. */
   'GET /api/me/identities': {
     answer: SignInIdentity[];
   };
+  /** Begin to add a way to sign in, and return the address at which the browser goes on. */
   'POST /api/me/identities': {
     body: {
       service: string;
@@ -2106,39 +2114,47 @@ export interface Routes {
     };
     answer: SignInAddress;
   };
+  /** Remove a way to sign in. The last one stays. */
   'DELETE /api/me/identities/{id}': {
     answer: null;
   };
+  /** Remember the organization that the person opened last. */
   'PUT /api/me/organization': {
     body: {
       organization: string;
     };
     answer: null;
   };
+  /** The person who is signed in, with their organizations. */
   'GET /api/me/profile': {
     answer: Profile;
   };
+  /** Change the name of the person. */
   'PATCH /api/me/profile': {
     body: {
       name: string;
     };
     answer: null;
   };
+  /** Sign the person out in every browser. */
   'DELETE /api/me/sessions': {
     answer: null;
   };
+  /** Create an organization, whose first owner is the person. */
   'POST /api/o': {
     body: {
       name: string;
     };
     answer: OrganizationPlace;
   };
+  /** Change the name of an organization. */
   'PATCH /api/o/{org}': {
     body: {
       name: string;
     };
     answer: null;
   };
+  /** Say something about a task that a computer shows. The answer comes when that computer has it. */
   'POST /api/o/{org}/board/remarks': {
     body: {
       workspace: string;
@@ -2147,15 +2163,19 @@ export interface Routes {
     };
     answer: null;
   };
+  /** List the boards of the organization that the person may see. */
   'GET /api/o/{org}/boards': {
     answer: SharedBoards;
   };
+  /** Remove a board with all that is on it. What its members work on stays on their computers. */
   'DELETE /api/o/{org}/boards/{board}': {
     answer: null;
   };
+  /** What has changed on a board after the revision in ?after=, or all of it. */
   'GET /api/o/{org}/boards/{board}': {
     answer: SharedBoardView;
   };
+  /** Give a board another name or another owner. */
   'PATCH /api/o/{org}/boards/{board}': {
     body: {
       name?: string;
@@ -2163,9 +2183,11 @@ export interface Routes {
     };
     answer: null;
   };
+  /** Store the body as a file for a task of the board. */
   'POST /api/o/{org}/boards/{board}/files': {
     answer: BoardFile;
   };
+  /** Add a task to the backlog of the board. */
   'POST /api/o/{org}/boards/{board}/tasks': {
     body: {
       /** empty for one that has none yet */
@@ -2195,12 +2217,15 @@ export interface Routes {
     };
     answer: BoardTask;
   };
+  /** Take a task off the board that nobody works on. */
   'DELETE /api/o/{org}/boards/{board}/tasks/{task}': {
     answer: null;
   };
+  /** A task of the board with its whole text and what was said about it. */
   'GET /api/o/{org}/boards/{board}/tasks/{task}': {
     answer: BoardTaskDetail;
   };
+  /** Change the text of a task. It fails when somebody else has changed it meanwhile. */
   'PATCH /api/o/{org}/boards/{board}/tasks/{task}': {
     body: {
       /** empty for one that has none yet */
@@ -2221,18 +2246,21 @@ export interface Routes {
     };
     answer: BoardTask;
   };
+  /** Say something about a task of the board. */
   'POST /api/o/{org}/boards/{board}/tasks/{task}/messages': {
     body: {
       text: string;
     };
     answer: null;
   };
+  /** Move a task to another place in the backlog of the board. */
   'POST /api/o/{org}/boards/{board}/tasks/{task}/move': {
     body: {
       after: string;
     };
     answer: null;
   };
+  /** Take a task of the board, let go of it, or give it to somebody. */
   'POST /api/o/{org}/boards/{board}/tasks/{task}/owner': {
     body: {
       do: BoardOwnerStep;
@@ -2248,30 +2276,38 @@ export interface Routes {
     };
     answer: BoardTask;
   };
+  /** List the invitations that nobody has accepted yet. */
   'GET /api/o/{org}/invitations': {
     answer: Invitation[];
   };
+  /** Make an invitation, and return its address. It is shown only this once. */
   'POST /api/o/{org}/invitations': {
     answer: Invitation;
   };
+  /** Withdraw an invitation. */
   'DELETE /api/o/{org}/invitations/{id}': {
     answer: null;
   };
+  /** List the members of an organization with their roles. */
   'GET /api/o/{org}/members': {
     answer: OrganizationMember[];
   };
+  /** Take a member out of the organization, or leave it. */
   'DELETE /api/o/{org}/members/{person}': {
     answer: null;
   };
+  /** Give a member another role. */
   'PATCH /api/o/{org}/members/{person}': {
     body: {
       role: Role;
     };
     answer: null;
   };
+  /** The rules of the organization, and which computers have them. */
   'GET /api/o/{org}/rules': {
     answer: OrganizationRules;
   };
+  /** Change the rules. It fails when another owner has changed them meanwhile. */
   'PUT /api/o/{org}/rules': {
     body: {
       number: number;
@@ -2279,9 +2315,11 @@ export interface Routes {
     };
     answer: null;
   };
+  /** How the organization ships, or nothing when it leaves that to its members. */
   'GET /api/o/{org}/shipping': {
     answer: OrganizationShipping;
   };
+  /** Say how the organization ships, or leave it to its members. */
   'PUT /api/o/{org}/shipping': {
     body: {
       /** null while no owner has said it */
@@ -2289,12 +2327,15 @@ export interface Routes {
     };
     answer: null;
   };
+  /** What members have spent in each month: all of them for an owner, and only themselves for others. */
   'GET /api/o/{org}/spending': {
     answer: OrganizationSpending;
   };
+  /** List the services with which people can sign in here. */
   'GET /api/signin': {
     answer: SignInService[];
   };
+  /** Sign the person out in this browser. */
   'POST /api/signout': {
     answer: null;
   };
@@ -2330,4 +2371,6 @@ export type OtherRoute = never
   | 'GET /api/notices/stream'
   | 'GET /api/o/{org}/board'
   | 'GET /api/o/{org}/boards/{board}/files/{file}'
-  | 'GET /api/o/{org}/boards/{board}/live';
+  | 'GET /api/o/{org}/boards/{board}/live'
+  | 'GET /signin/{service}'
+  | 'GET /signin/{service}/callback';

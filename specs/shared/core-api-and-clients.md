@@ -111,7 +111,8 @@ Every route is in one list, `apicontract`, and says where:
 | `computer` | `wallfacer run` | code, tasks, agents, chats, files, terminal, calendars, settings of this computer |
 | `server` | `wallfacer web` | people, organizations, invitations, rules, boards that a team shares, what they spend |
 
-No address is on both. A client therefore needs one description of the API, with one way to call it
+No address is on both, apart from `/api/live`, which carries the streams of whichever program is
+asked. A client therefore needs one description of the API, with one way to call it
 and generated types, and the address of a route tells it whom to ask.
 
 The console of a computer asks only the computer. What the server has of it, such as a team's
@@ -148,7 +149,7 @@ Wallfacer.app
 
 | # | Step | State |
 |---|---|---|
-| 1 | The contract has the routes of both programs, and each says where it is answered. | |
+| 1 | The contract has the routes of both programs, and each says where it is answered. | done |
 | 2 | The core has no type of `net/http`'s server side at its border: `core.Host` and refusals. | |
 | 3 | `internal/core` has everything that works without a request: boards, automation, chats, projects, shipping, what is shared with a team. `internal/handler` is the API above it. | |
 | 4 | What only requests use so far and changes something moves down, one subject at a time. A subject is moved when the next change is made to it. | |

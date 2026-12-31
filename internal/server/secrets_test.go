@@ -15,6 +15,7 @@ import (
 
 	"github.com/jackc/pgx/v5/pgxpool"
 
+	"latere.ai/x/wallfacer/internal/apicontract"
 	"latere.ai/x/wallfacer/internal/oteltest"
 	"latere.ai/x/wallfacer/internal/server/tables/pgtables"
 	"latere.ai/x/wallfacer/internal/webserver"
@@ -51,7 +52,8 @@ func TestAddresses_WithASecretAreNotWrittenDown(t *testing.T) {
 		t.Fatal(err)
 	}
 	addresses := []string{"GET /invite/" + secret, "GET //api/invitations/" + secret, "GET /connect?code=" + secret, "GET /signin/company/callback?state=x&code=" + secret}
-	for pattern := range allRoutes(s) {
+	for _, route := range apicontract.On(apicontract.Server) {
+		pattern := route.FullPattern()
 		if address := strings.NewReplacer("{secret}", secret, "{code}", secret).Replace(pattern); address != pattern {
 			addresses = append(addresses, address)
 		}

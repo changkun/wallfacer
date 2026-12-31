@@ -2,7 +2,7 @@
 
 This page explains how the HTTP API of `wallfacer run` is built and how a program uses it: what an answer and a refusal look like, what a request passes before it reaches its handler, how a client follows changes, and how a route is added.
 
-All routes are in [`api-contract.json`](api-contract.json), each with its method, address, purpose and groups. The file is written from the code, so it is always complete. The API is made for the console that comes with the server and has no version: a route can change with any release, together with the console.
+All routes are in [`api-contract.json`](api-contract.json), each with its method, address, purpose and groups. The file is written from the code, so it is always complete. It has the routes of both programs, and `on` says which one answers: `computer` is `wallfacer run`, which this page is about, and `server` is `wallfacer web`, where [people meet](auth-and-identity.md#people-and-organizations). No address is on both, so the address tells a client whom to ask. The one exception is `/api/live`, which carries the [streams](#many-streams-over-one-connection) of whichever program is asked. Routes with the tag `edge` are for computers that have joined a server and not for a client; they begin with `/api/edge`. The API is made for the console that comes with the server and has no version: a route can change with any release, together with the console.
 
 ## Requests and Answers
 
@@ -245,7 +245,7 @@ The connection ends with its last shell. A shell belongs to the workspace in whi
 
 ## Contract and Types
 
-`internal/apicontract/routes.go` lists every route once. `make api-contract` writes three files, and a test fails when one of them is out of date:
+`internal/apicontract` lists every route once, those of the computer in `routes.go` and those of the server in `routes_server.go`. `make api-contract` writes three files, and a test fails when one of them is out of date:
 
 - `docs/internals/api-contract.json`, the list of the routes.
 - `frontend/src/api/types.gen.ts`, the Go types that are marked with `//ts:export` and those they use. Comments on fields are carried over. `internal/apicontract/tstypes` explains the translation.
@@ -257,7 +257,9 @@ The tests of the console answer for the server with `serve` in `frontend/tests/p
 
 ### Adding a Route
 
-1. Add it to `Routes` in `internal/apicontract/routes.go`. The pattern of a route about a workspace is `InWorkspace` and what follows it.
+These steps are for a route of `wallfacer run`. One of `wallfacer web` stands in `internal/apicontract/routes_server.go`, its handler and its entry in a table (`Server.endpoints` and `Server.boardEndpoints`) are in `internal/server`, and steps 4 to 6 are the same.
+
+1. Add it to `onComputer` in `internal/apicontract/routes.go`. The pattern of a route about a workspace is `InWorkspace` and what follows it.
 2. Write its handler. One about a workspace is a method of `Board` in `internal/handler`, which has the tasks, chats and folders of that workspace. It is called only after the check, so it does not ask who may see the workspace. Any other is a method of `Handler`. Read the body with `decodeBody`, refuse with `fail`, answer with `reply.JSON`, open a stream with `openStream`. What only the computer of a person can do, such as a window of its system, is a method of `Edge` in `internal/edge`, or a function there that is given the board.
 3. Add it to a table in `internal/edge/endpoints.go`, under the same name, with what a request needs: `coreEndpoints`, or `ownEndpoints` for what is in `internal/edge` or needs the credentials of the person. A handler about a workspace stands in `board`, any other in `serve`. `handler.WithTask` reads the `{id}` of a task. The server does not start with a route that has no entry, with an entry that has no route, nor with a route about a workspace that its board does not answer.
 4. Run `make api-contract`. It finds the types of the body and of the answer itself. When an answer has changed, `make lint-js` names the screens and the tests that still count on the old one. `//ts:export Name` gives a type another name in the console, and marks one that no route gives, such as that of an event in a stream.

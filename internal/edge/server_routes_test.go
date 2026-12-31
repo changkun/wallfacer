@@ -49,7 +49,7 @@ func TestContractRoutes_AllRegisteredInMux(t *testing.T) {
 	// pattern. We only need the matched pattern string — we do not execute handlers.
 	dummyID := uuid.New().String()
 
-	for _, route := range apicontract.Routes {
+	for _, route := range apicontract.On(apicontract.Computer) {
 		t.Run(fmt.Sprintf("%s %s", route.Method, route.Pattern), func(t *testing.T) {
 			path := route.Pattern
 			path = strings.ReplaceAll(path, "{id}", dummyID)

@@ -62,7 +62,7 @@ func TestRoutes_WithoutFolder(t *testing.T) {
 	}
 	fill := strings.NewReplacer(apicontract.InWorkspace, workspacetest.Address, "{id}", "8d2b6f0e-6c0f-4a51-9d0a-3f2f7f0f7f01")
 	mux := muxWithoutFolder(t)
-	for _, route := range apicontract.Routes {
+	for _, route := range apicontract.On(apicontract.Computer) {
 		want, needed := needs[route.Name]
 		if !needed {
 			continue

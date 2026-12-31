@@ -21,7 +21,7 @@ The core has no switch that tells it which part it is in. It gets two things fro
 - **Who asks.** The part checks the sign-in and puts an `auth.Identity` into the context of the request: the subject, the organization, whether it is a program and whether it administers the installation. The core reads nothing else, so it needs no library for sign-in. For latere.ai, the checks are in `internal/auth/latere`.
 - **What only the part knows.** `handler.Host` has three questions: how a person signs in here, whether the system has a window to choose a folder, and whether there is a server for comments. The core asks when it answers and keeps no copy.
 
-A route that only one part has is registered by that part, see [Adding a Route](api-and-transport.md#adding-a-route). `TestParts` in `internal/cli` holds the three apart: no part imports the other, the core imports neither, and the server reaches nothing that starts agents, reads the settings file and the keyring with its credentials, or works in a repository.
+The [list of routes](api-and-transport.md) says which part answers each, and that part mounts it, see [Adding a Route](api-and-transport.md#adding-a-route). `TestParts` in `internal/cli` holds the three apart: no part imports the other, the core imports neither, and the server reaches nothing that starts agents, reads the settings file and the keyring with its credentials, or works in a repository.
 
 `wallfacer run` is for one person, whatever stands in front of it. Earlier versions had the variable `WALLFACER_CLOUD` for a server with several people, so `wallfacer run` refuses to start while it is on, instead of opening such a server to everybody.
 

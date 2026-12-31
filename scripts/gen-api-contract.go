@@ -4,7 +4,7 @@
 //go:build ignore
 
 // gen-api-contract writes the files that say to others what the HTTP API is, from the list of
-// routes in internal/apicontract/routes.go and the code of their handlers:
+// routes in internal/apicontract and the code of their handlers:
 //   - docs/internals/api-contract.json, the list for programs
 //   - frontend/src/api/types.gen.ts, the Go types that the console uses
 //   - frontend/src/api/routes.gen.ts, what each route takes and gives in these types

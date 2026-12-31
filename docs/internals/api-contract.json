@@ -1,8 +1,12 @@
 {
-  "generated_from": "internal/apicontract/routes.go",
-  "route_count": 300,
+  "generated_from": [
+    "internal/apicontract/routes.go",
+    "internal/apicontract/routes_server.go"
+  ],
+  "route_count": 375,
   "routes": [
     {
+      "on": "computer",
       "method": "GET",
       "pattern": "/api/debug/health",
       "name": "Health",
@@ -12,6 +16,7 @@
       ]
     },
     {
+      "on": "computer",
       "method": "GET",
       "pattern": "/api/o/{org}/w/{workspace}/debug/spans",
       "name": "GetSpanStats",
@@ -21,6 +26,7 @@
       ]
     },
     {
+      "on": "computer",
       "method": "GET",
       "pattern": "/api/debug/runtime",
       "name": "GetRuntimeStatus",
@@ -30,6 +36,7 @@
       ]
     },
     {
+      "on": "computer",
       "method": "GET",
       "pattern": "/api/o/{org}/w/{workspace}/files",
       "name": "GetFiles",
@@ -39,6 +46,7 @@
       ]
     },
     {
+      "on": "computer",
       "method": "GET",
       "pattern": "/api/config",
       "name": "GetConfig",
@@ -48,6 +56,7 @@
       ]
     },
     {
+      "on": "computer",
       "method": "POST",
       "pattern": "/api/workspaces/pick-folder",
       "name": "PickFolder",
@@ -57,6 +66,7 @@
       ]
     },
     {
+      "on": "computer",
       "method": "POST",
       "pattern": "/api/workspaces/open",
       "name": "OpenFolderAsWorkspace",
@@ -66,6 +76,7 @@
       ]
     },
     {
+      "on": "computer",
       "method": "GET",
       "pattern": "/api/workspaces",
       "name": "ListWorkspaces",
@@ -75,6 +86,7 @@
       ]
     },
     {
+      "on": "computer",
       "method": "POST",
       "pattern": "/api/workspaces",
       "name": "CreateWorkspace",
@@ -84,6 +96,7 @@
       ]
     },
     {
+      "on": "computer",
       "method": "PUT",
       "pattern": "/api/workspaces/{id}",
       "name": "UpdateWorkspace",
@@ -93,6 +106,7 @@
       ]
     },
     {
+      "on": "computer",
       "method": "DELETE",
       "pattern": "/api/workspaces/{id}",
       "name": "DeleteWorkspace",
@@ -102,6 +116,7 @@
       ]
     },
     {
+      "on": "computer",
       "method": "POST",
       "pattern": "/api/workspaces/{id}/open",
       "name": "OpenWorkspace",
@@ -111,6 +126,7 @@
       ]
     },
     {
+      "on": "computer",
       "method": "POST",
       "pattern": "/api/workspaces/{id}/move-specs",
       "name": "MoveSpecs",
@@ -121,6 +137,7 @@
       ]
     },
     {
+      "on": "computer",
       "method": "GET",
       "pattern": "/api/o/{org}/w/{workspace}",
       "name": "GetWorkspace",
@@ -130,6 +147,7 @@
       ]
     },
     {
+      "on": "computer",
       "method": "PUT",
       "pattern": "/api/o/{org}/w/{workspace}/automation",
       "name": "UpdateAutomation",
@@ -139,6 +157,7 @@
       ]
     },
     {
+      "on": "computer",
       "method": "GET",
       "pattern": "/api/team/boards",
       "name": "ListTeamBoards",
@@ -148,6 +167,7 @@
       ]
     },
     {
+      "on": "computer",
       "method": "POST",
       "pattern": "/api/team/boards/{board}/open",
       "name": "OpenTeamBoard",
@@ -157,6 +177,7 @@
       ]
     },
     {
+      "on": "computer",
       "method": "POST",
       "pattern": "/api/o/{org}/w/{workspace}/team",
       "name": "ShareWorkspace",
@@ -166,6 +187,7 @@
       ]
     },
     {
+      "on": "computer",
       "method": "PATCH",
       "pattern": "/api/o/{org}/w/{workspace}/team",
       "name": "ChangeTeamBoard",
@@ -175,6 +197,7 @@
       ]
     },
     {
+      "on": "computer",
       "method": "DELETE",
       "pattern": "/api/o/{org}/w/{workspace}/team",
       "name": "TakeDownTeamBoard",
@@ -184,6 +207,7 @@
       ]
     },
     {
+      "on": "computer",
       "method": "POST",
       "pattern": "/api/o/{org}/w/{workspace}/team/leave",
       "name": "LeaveTeamBoard",
@@ -193,6 +217,7 @@
       ]
     },
     {
+      "on": "computer",
       "method": "POST",
       "pattern": "/api/o/{org}/w/{workspace}/team/tasks",
       "name": "WriteTeamTask",
@@ -202,6 +227,7 @@
       ]
     },
     {
+      "on": "computer",
       "method": "GET",
       "pattern": "/api/o/{org}/w/{workspace}/team/tasks/{task}",
       "name": "GetTeamTask",
@@ -211,6 +237,7 @@
       ]
     },
     {
+      "on": "computer",
       "method": "PATCH",
       "pattern": "/api/o/{org}/w/{workspace}/team/tasks/{task}",
       "name": "EditTeamTask",
@@ -220,6 +247,7 @@
       ]
     },
     {
+      "on": "computer",
       "method": "DELETE",
       "pattern": "/api/o/{org}/w/{workspace}/team/tasks/{task}",
       "name": "WithdrawTeamTask",
@@ -229,6 +257,7 @@
       ]
     },
     {
+      "on": "computer",
       "method": "POST",
       "pattern": "/api/o/{org}/w/{workspace}/team/tasks/{task}/owner",
       "name": "ChangeTeamTaskOwner",
@@ -238,6 +267,7 @@
       ]
     },
     {
+      "on": "computer",
       "method": "POST",
       "pattern": "/api/o/{org}/w/{workspace}/team/tasks/{task}/move",
       "name": "MoveTeamTask",
@@ -247,6 +277,7 @@
       ]
     },
     {
+      "on": "computer",
       "method": "POST",
       "pattern": "/api/o/{org}/w/{workspace}/team/tasks/{task}/messages",
       "name": "SayOnTeamTask",
@@ -256,6 +287,7 @@
       ]
     },
     {
+      "on": "computer",
       "method": "GET",
       "pattern": "/api/o/{org}/w/{workspace}/team/files/{file}",
       "name": "ServeTeamFile",
@@ -265,6 +297,7 @@
       ]
     },
     {
+      "on": "computer",
       "method": "GET",
       "pattern": "/api/o/{org}/w/{workspace}/routines/runs",
       "name": "ListRoutineRuns",
@@ -274,6 +307,7 @@
       ]
     },
     {
+      "on": "computer",
       "method": "POST",
       "pattern": "/api/o/{org}/w/{workspace}/routines",
       "name": "CreateRoutine",
@@ -283,6 +317,7 @@
       ]
     },
     {
+      "on": "computer",
       "method": "PATCH",
       "pattern": "/api/o/{org}/w/{workspace}/routines/{id}",
       "name": "UpdateRoutine",
@@ -292,6 +327,7 @@
       ]
     },
     {
+      "on": "computer",
       "method": "PATCH",
       "pattern": "/api/o/{org}/w/{workspace}/routines/{id}/schedule",
       "name": "UpdateRoutineSchedule",
@@ -301,6 +337,7 @@
       ]
     },
     {
+      "on": "computer",
       "method": "POST",
       "pattern": "/api/o/{org}/w/{workspace}/routines/{id}/trigger",
       "name": "TriggerRoutine",
@@ -310,6 +347,7 @@
       ]
     },
     {
+      "on": "computer",
       "method": "GET",
       "pattern": "/api/agents",
       "name": "ListAgents",
@@ -319,6 +357,7 @@
       ]
     },
     {
+      "on": "computer",
       "method": "GET",
       "pattern": "/api/agents/{slug}",
       "name": "GetAgent",
@@ -328,6 +367,7 @@
       ]
     },
     {
+      "on": "computer",
       "method": "POST",
       "pattern": "/api/agents",
       "name": "CreateAgent",
@@ -337,6 +377,7 @@
       ]
     },
     {
+      "on": "computer",
       "method": "POST",
       "pattern": "/api/o/{org}/w/{workspace}/agents/draft",
       "name": "DraftAgent",
@@ -346,6 +387,7 @@
       ]
     },
     {
+      "on": "computer",
       "method": "PUT",
       "pattern": "/api/agents/{slug}",
       "name": "UpdateAgent",
@@ -355,6 +397,7 @@
       ]
     },
     {
+      "on": "computer",
       "method": "DELETE",
       "pattern": "/api/agents/{slug}",
       "name": "DeleteAgent",
@@ -364,6 +407,7 @@
       ]
     },
     {
+      "on": "computer",
       "method": "GET",
       "pattern": "/api/flows",
       "name": "ListFlows",
@@ -373,6 +417,7 @@
       ]
     },
     {
+      "on": "computer",
       "method": "GET",
       "pattern": "/api/flows/{slug}",
       "name": "GetFlow",
@@ -382,6 +427,7 @@
       ]
     },
     {
+      "on": "computer",
       "method": "POST",
       "pattern": "/api/flows",
       "name": "CreateFlow",
@@ -391,6 +437,7 @@
       ]
     },
     {
+      "on": "computer",
       "method": "PUT",
       "pattern": "/api/flows/{slug}",
       "name": "UpdateFlow",
@@ -400,6 +447,7 @@
       ]
     },
     {
+      "on": "computer",
       "method": "DELETE",
       "pattern": "/api/flows/{slug}",
       "name": "DeleteFlow",
@@ -409,6 +457,7 @@
       ]
     },
     {
+      "on": "computer",
       "method": "GET",
       "pattern": "/api/definitions/problems",
       "name": "ListDefinitionProblems",
@@ -419,6 +468,7 @@
       ]
     },
     {
+      "on": "computer",
       "method": "GET",
       "pattern": "/api/o/{org}/w/{workspace}/specs/tree",
       "name": "GetSpecTree",
@@ -428,6 +478,7 @@
       ]
     },
     {
+      "on": "computer",
       "method": "GET",
       "pattern": "/api/o/{org}/w/{workspace}/specs/stream",
       "name": "SpecTreeStream",
@@ -438,6 +489,7 @@
       "key_in_url": true
     },
     {
+      "on": "computer",
       "method": "GET",
       "pattern": "/api/o/{org}/w/{workspace}/graph",
       "name": "GetGraph",
@@ -448,6 +500,7 @@
       ]
     },
     {
+      "on": "computer",
       "method": "GET",
       "pattern": "/api/o/{org}/w/{workspace}/specs/stale-candidates",
       "name": "StaleCandidates",
@@ -457,6 +510,7 @@
       ]
     },
     {
+      "on": "computer",
       "method": "GET",
       "pattern": "/api/o/{org}/w/{workspace}/specs/changes",
       "name": "SpecChanges",
@@ -466,6 +520,7 @@
       ]
     },
     {
+      "on": "computer",
       "method": "POST",
       "pattern": "/api/o/{org}/w/{workspace}/specs/dismiss-stale-candidates",
       "name": "DismissAllStaleCandidates",
@@ -475,6 +530,7 @@
       ]
     },
     {
+      "on": "computer",
       "method": "POST",
       "pattern": "/api/o/{org}/w/{workspace}/specs/transition",
       "name": "SpecTransition",
@@ -484,6 +540,7 @@
       ]
     },
     {
+      "on": "computer",
       "method": "GET",
       "pattern": "/api/o/{org}/w/{workspace}/comments",
       "name": "ListComments",
@@ -493,6 +550,7 @@
       ]
     },
     {
+      "on": "computer",
       "method": "POST",
       "pattern": "/api/o/{org}/w/{workspace}/comments",
       "name": "BeginComment",
@@ -502,6 +560,7 @@
       ]
     },
     {
+      "on": "computer",
       "method": "POST",
       "pattern": "/api/o/{org}/w/{workspace}/comments/send",
       "name": "SendComments",
@@ -511,6 +570,7 @@
       ]
     },
     {
+      "on": "computer",
       "method": "GET",
       "pattern": "/api/o/{org}/w/{workspace}/comments/stream",
       "name": "StreamComments",
@@ -521,6 +581,7 @@
       "key_in_url": true
     },
     {
+      "on": "computer",
       "method": "POST",
       "pattern": "/api/o/{org}/w/{workspace}/comments/{thread}",
       "name": "AnswerComment",
@@ -530,6 +591,7 @@
       ]
     },
     {
+      "on": "computer",
       "method": "PATCH",
       "pattern": "/api/o/{org}/w/{workspace}/comments/{thread}",
       "name": "ChangeComment",
@@ -539,6 +601,7 @@
       ]
     },
     {
+      "on": "computer",
       "method": "GET",
       "pattern": "/api/organizations",
       "name": "ListOrganizations",
@@ -548,6 +611,7 @@
       ]
     },
     {
+      "on": "computer",
       "method": "POST",
       "pattern": "/api/organizations",
       "name": "JoinOrganization",
@@ -557,6 +621,7 @@
       ]
     },
     {
+      "on": "computer",
       "method": "PUT",
       "pattern": "/api/organizations",
       "name": "SwitchOrganizations",
@@ -566,6 +631,7 @@
       ]
     },
     {
+      "on": "computer",
       "method": "DELETE",
       "pattern": "/api/organizations/joining",
       "name": "StopJoining",
@@ -575,6 +641,7 @@
       ]
     },
     {
+      "on": "computer",
       "method": "DELETE",
       "pattern": "/api/organizations/{organization}",
       "name": "LeaveOrganization",
@@ -584,6 +651,7 @@
       ]
     },
     {
+      "on": "computer",
       "method": "GET",
       "pattern": "/api/o/{org}/w/{workspace}/files/touched",
       "name": "ListTouchedFiles",
@@ -593,6 +661,7 @@
       ]
     },
     {
+      "on": "computer",
       "method": "GET",
       "pattern": "/api/o/{org}/w/{workspace}/pages",
       "name": "ListPages",
@@ -602,6 +671,7 @@
       ]
     },
     {
+      "on": "computer",
       "method": "DELETE",
       "pattern": "/api/o/{org}/w/{workspace}/pages",
       "name": "DeletePage",
@@ -611,6 +681,7 @@
       ]
     },
     {
+      "on": "computer",
       "method": "GET",
       "pattern": "/api/docs",
       "name": "ListDocs",
@@ -620,6 +691,7 @@
       ]
     },
     {
+      "on": "computer",
       "method": "GET",
       "pattern": "/api/docs/{slug...}",
       "name": "GetDoc",
@@ -629,6 +701,7 @@
       ]
     },
     {
+      "on": "computer",
       "method": "GET",
       "pattern": "/api/docs-search",
       "name": "SearchDocs",
@@ -638,6 +711,7 @@
       ]
     },
     {
+      "on": "computer",
       "method": "GET",
       "pattern": "/api/docs-asset/{path...}",
       "name": "ServeDocAsset",
@@ -648,16 +722,18 @@
       "key_in_url": true
     },
     {
+      "on": "computer",
       "method": "GET",
       "pattern": "/api/live",
       "name": "OpenLive",
-      "description": "WebSocket that carries every stream a page follows: it asks for one by its address and gets the answer in pieces; 403 when the origin is another host.",
+      "description": "WebSocket that carries every stream a page follows: it asks for one by its address and gets the answer in pieces; 403 when the origin is another host. The server has the same address for its own streams.",
       "tags": [
         "streams"
       ],
       "key_in_url": true
     },
     {
+      "on": "computer",
       "method": "GET",
       "pattern": "/api/o/{org}/w/{workspace}/terminal/ws",
       "name": "HandleTerminalWS",
@@ -668,6 +744,7 @@
       "key_in_url": true
     },
     {
+      "on": "computer",
       "method": "GET",
       "pattern": "/api/o/{org}/w/{workspace}/agent/messages",
       "name": "GetAgentMessages",
@@ -677,6 +754,7 @@
       ]
     },
     {
+      "on": "computer",
       "method": "POST",
       "pattern": "/api/o/{org}/w/{workspace}/agent/messages",
       "name": "SendAgentMessage",
@@ -686,6 +764,7 @@
       ]
     },
     {
+      "on": "computer",
       "method": "DELETE",
       "pattern": "/api/o/{org}/w/{workspace}/agent/messages",
       "name": "ClearAgentMessages",
@@ -695,6 +774,7 @@
       ]
     },
     {
+      "on": "computer",
       "method": "GET",
       "pattern": "/api/o/{org}/w/{workspace}/agent/messages/stream",
       "name": "StreamAgentMessages",
@@ -704,6 +784,7 @@
       ]
     },
     {
+      "on": "computer",
       "method": "POST",
       "pattern": "/api/o/{org}/w/{workspace}/agent/messages/interrupt",
       "name": "InterruptAgentMessage",
@@ -713,6 +794,7 @@
       ]
     },
     {
+      "on": "computer",
       "method": "POST",
       "pattern": "/api/o/{org}/w/{workspace}/agent/undo",
       "name": "UndoPlanningRound",
@@ -722,6 +804,7 @@
       ]
     },
     {
+      "on": "computer",
       "method": "GET",
       "pattern": "/api/o/{org}/w/{workspace}/agent/commands",
       "name": "GetAgentCommands",
@@ -731,6 +814,7 @@
       ]
     },
     {
+      "on": "computer",
       "method": "GET",
       "pattern": "/api/o/{org}/w/{workspace}/agent/starts",
       "name": "GetChatStarts",
@@ -740,6 +824,7 @@
       ]
     },
     {
+      "on": "computer",
       "method": "GET",
       "pattern": "/api/o/{org}/w/{workspace}/agent/sessions",
       "name": "ListAgentSessions",
@@ -749,6 +834,7 @@
       ]
     },
     {
+      "on": "computer",
       "method": "POST",
       "pattern": "/api/o/{org}/w/{workspace}/agent/sessions",
       "name": "CreateAgentSession",
@@ -758,6 +844,7 @@
       ]
     },
     {
+      "on": "computer",
       "method": "PATCH",
       "pattern": "/api/o/{org}/w/{workspace}/agent/sessions/{id}",
       "name": "PatchAgentSession",
@@ -767,6 +854,7 @@
       ]
     },
     {
+      "on": "computer",
       "method": "DELETE",
       "pattern": "/api/o/{org}/w/{workspace}/agent/sessions/{id}",
       "name": "DeleteAgentSession",
@@ -776,6 +864,7 @@
       ]
     },
     {
+      "on": "computer",
       "method": "DELETE",
       "pattern": "/api/o/{org}/w/{workspace}/agent/sessions/{id}/messages/{message}",
       "name": "TakeChatMessageBack",
@@ -785,6 +874,7 @@
       ]
     },
     {
+      "on": "computer",
       "method": "POST",
       "pattern": "/api/o/{org}/w/{workspace}/agent/sessions/{id}/changes/{change}",
       "name": "DoChatChange",
@@ -794,6 +884,7 @@
       ]
     },
     {
+      "on": "computer",
       "method": "GET",
       "pattern": "/api/env",
       "name": "GetEnvConfig",
@@ -803,6 +894,7 @@
       ]
     },
     {
+      "on": "computer",
       "method": "PUT",
       "pattern": "/api/env",
       "name": "UpdateEnvConfig",
@@ -812,6 +904,7 @@
       ]
     },
     {
+      "on": "computer",
       "method": "POST",
       "pattern": "/api/env/test",
       "name": "TestAccount",
@@ -821,6 +914,7 @@
       ]
     },
     {
+      "on": "computer",
       "method": "GET",
       "pattern": "/api/system-prompts",
       "name": "ListSystemPrompts",
@@ -830,6 +924,7 @@
       ]
     },
     {
+      "on": "computer",
       "method": "GET",
       "pattern": "/api/system-prompts/{name}",
       "name": "GetSystemPrompt",
@@ -839,6 +934,7 @@
       ]
     },
     {
+      "on": "computer",
       "method": "PUT",
       "pattern": "/api/system-prompts/{name}",
       "name": "UpdateSystemPrompt",
@@ -848,6 +944,7 @@
       ]
     },
     {
+      "on": "computer",
       "method": "DELETE",
       "pattern": "/api/system-prompts/{name}",
       "name": "DeleteSystemPrompt",
@@ -857,6 +954,7 @@
       ]
     },
     {
+      "on": "computer",
       "method": "POST",
       "pattern": "/api/o/{org}/w/{workspace}/attachments",
       "name": "KeepFile",
@@ -866,6 +964,7 @@
       ]
     },
     {
+      "on": "computer",
       "method": "GET",
       "pattern": "/api/o/{org}/w/{workspace}/attachments/{file}",
       "name": "ServeWaitingFile",
@@ -876,6 +975,7 @@
       "key_in_url": true
     },
     {
+      "on": "computer",
       "method": "GET",
       "pattern": "/api/o/{org}/w/{workspace}/tasks/{id}/files/{name}",
       "name": "ServeTaskFile",
@@ -886,6 +986,7 @@
       "key_in_url": true
     },
     {
+      "on": "computer",
       "method": "GET",
       "pattern": "/api/o/{org}/w/{workspace}/agent/sessions/{id}/files/{name}",
       "name": "ServeChatFile",
@@ -896,6 +997,7 @@
       "key_in_url": true
     },
     {
+      "on": "computer",
       "method": "GET",
       "pattern": "/api/o/{org}/w/{workspace}/whiteboards",
       "name": "ListDrawings",
@@ -905,6 +1007,7 @@
       ]
     },
     {
+      "on": "computer",
       "method": "POST",
       "pattern": "/api/o/{org}/w/{workspace}/whiteboards",
       "name": "CreateDrawing",
@@ -914,6 +1017,7 @@
       ]
     },
     {
+      "on": "computer",
       "method": "GET",
       "pattern": "/api/o/{org}/w/{workspace}/whiteboards/{id}",
       "name": "GetDrawing",
@@ -923,6 +1027,7 @@
       ]
     },
     {
+      "on": "computer",
       "method": "PUT",
       "pattern": "/api/o/{org}/w/{workspace}/whiteboards/{id}",
       "name": "SaveDrawing",
@@ -932,6 +1037,7 @@
       ]
     },
     {
+      "on": "computer",
       "method": "POST",
       "pattern": "/api/o/{org}/w/{workspace}/whiteboards/{id}/beside",
       "name": "SaveDrawingBeside",
@@ -941,6 +1047,7 @@
       ]
     },
     {
+      "on": "computer",
       "method": "PATCH",
       "pattern": "/api/o/{org}/w/{workspace}/whiteboards/{id}",
       "name": "RenameDrawing",
@@ -950,6 +1057,7 @@
       ]
     },
     {
+      "on": "computer",
       "method": "DELETE",
       "pattern": "/api/o/{org}/w/{workspace}/whiteboards/{id}",
       "name": "DeleteDrawing",
@@ -959,6 +1067,7 @@
       ]
     },
     {
+      "on": "computer",
       "method": "GET",
       "pattern": "/api/o/{org}/w/{workspace}/projects",
       "name": "ListProjects",
@@ -968,6 +1077,7 @@
       ]
     },
     {
+      "on": "computer",
       "method": "POST",
       "pattern": "/api/o/{org}/w/{workspace}/projects",
       "name": "CreateProject",
@@ -977,6 +1087,7 @@
       ]
     },
     {
+      "on": "computer",
       "method": "PATCH",
       "pattern": "/api/o/{org}/w/{workspace}/projects/{project}",
       "name": "ChangeProject",
@@ -986,6 +1097,7 @@
       ]
     },
     {
+      "on": "computer",
       "method": "POST",
       "pattern": "/api/o/{org}/w/{workspace}/projects/{project}/lead",
       "name": "HandOnProject",
@@ -995,6 +1107,7 @@
       ]
     },
     {
+      "on": "computer",
       "method": "POST",
       "pattern": "/api/o/{org}/w/{workspace}/projects/{project}/work",
       "name": "MoveToProject",
@@ -1004,6 +1117,7 @@
       ]
     },
     {
+      "on": "computer",
       "method": "GET",
       "pattern": "/api/o/{org}/w/{workspace}/notes",
       "name": "ListNotes",
@@ -1013,6 +1127,7 @@
       ]
     },
     {
+      "on": "computer",
       "method": "POST",
       "pattern": "/api/o/{org}/w/{workspace}/notes",
       "name": "CreateNote",
@@ -1022,6 +1137,7 @@
       ]
     },
     {
+      "on": "computer",
       "method": "GET",
       "pattern": "/api/o/{org}/w/{workspace}/notes/{note}",
       "name": "GetNote",
@@ -1031,6 +1147,7 @@
       ]
     },
     {
+      "on": "computer",
       "method": "PUT",
       "pattern": "/api/o/{org}/w/{workspace}/notes/{note}",
       "name": "SaveNote",
@@ -1040,6 +1157,7 @@
       ]
     },
     {
+      "on": "computer",
       "method": "DELETE",
       "pattern": "/api/o/{org}/w/{workspace}/notes/{note}",
       "name": "DeleteNote",
@@ -1049,6 +1167,7 @@
       ]
     },
     {
+      "on": "computer",
       "method": "POST",
       "pattern": "/api/o/{org}/w/{workspace}/notes/{note}/share",
       "name": "ShareNote",
@@ -1058,6 +1177,7 @@
       ]
     },
     {
+      "on": "computer",
       "method": "DELETE",
       "pattern": "/api/o/{org}/w/{workspace}/notes/{note}/share",
       "name": "TakeNoteBack",
@@ -1067,6 +1187,7 @@
       ]
     },
     {
+      "on": "computer",
       "method": "GET",
       "pattern": "/api/o/{org}/w/{workspace}/notes/{note}/transcript",
       "name": "GetNoteTranscript",
@@ -1076,6 +1197,7 @@
       ]
     },
     {
+      "on": "computer",
       "method": "POST",
       "pattern": "/api/o/{org}/w/{workspace}/notes/{note}/transcript",
       "name": "AddNoteTranscript",
@@ -1085,6 +1207,7 @@
       ]
     },
     {
+      "on": "computer",
       "method": "POST",
       "pattern": "/api/o/{org}/w/{workspace}/notes/{note}/brief",
       "name": "WriteNoteBrief",
@@ -1094,6 +1217,7 @@
       ]
     },
     {
+      "on": "computer",
       "method": "POST",
       "pattern": "/api/o/{org}/w/{workspace}/notes/{note}/sound",
       "name": "RecordNote",
@@ -1103,6 +1227,7 @@
       ]
     },
     {
+      "on": "computer",
       "method": "PUT",
       "pattern": "/api/o/{org}/w/{workspace}/notes/{note}/sound/{side}",
       "name": "AddNoteSound",
@@ -1112,6 +1237,7 @@
       ]
     },
     {
+      "on": "computer",
       "method": "POST",
       "pattern": "/api/o/{org}/w/{workspace}/notes/{note}/sound/stop",
       "name": "EndNoteRecording",
@@ -1121,6 +1247,7 @@
       ]
     },
     {
+      "on": "computer",
       "method": "POST",
       "pattern": "/api/o/{org}/w/{workspace}/notes/{note}/sound/transcribe",
       "name": "HearNote",
@@ -1130,6 +1257,7 @@
       ]
     },
     {
+      "on": "computer",
       "method": "GET",
       "pattern": "/api/o/{org}/w/{workspace}/notes/{note}/sound",
       "name": "PlayNoteSound",
@@ -1140,6 +1268,7 @@
       "key_in_url": true
     },
     {
+      "on": "computer",
       "method": "DELETE",
       "pattern": "/api/o/{org}/w/{workspace}/notes/{note}/sound",
       "name": "DeleteNoteSound",
@@ -1149,6 +1278,7 @@
       ]
     },
     {
+      "on": "computer",
       "method": "POST",
       "pattern": "/api/o/{org}/w/{workspace}/notes/{note}/write-up",
       "name": "WriteUpNote",
@@ -1158,6 +1288,7 @@
       ]
     },
     {
+      "on": "computer",
       "method": "POST",
       "pattern": "/api/o/{org}/w/{workspace}/notes/{note}/proposals/{proposal}/task",
       "name": "AcceptProposal",
@@ -1167,6 +1298,7 @@
       ]
     },
     {
+      "on": "computer",
       "method": "PUT",
       "pattern": "/api/o/{org}/w/{workspace}/notes/{note}/proposals/{proposal}",
       "name": "DismissProposal",
@@ -1176,6 +1308,7 @@
       ]
     },
     {
+      "on": "computer",
       "method": "GET",
       "pattern": "/api/o/{org}/w/{workspace}/shipping",
       "name": "GetShipping",
@@ -1185,6 +1318,7 @@
       ]
     },
     {
+      "on": "computer",
       "method": "GET",
       "pattern": "/api/o/{org}/w/{workspace}/shipping/proposals",
       "name": "GetShippingProposals",
@@ -1194,6 +1328,7 @@
       ]
     },
     {
+      "on": "computer",
       "method": "GET",
       "pattern": "/api/o/{org}/w/{workspace}/shipping/changes",
       "name": "GetShippingChanges",
@@ -1203,6 +1338,7 @@
       ]
     },
     {
+      "on": "computer",
       "method": "GET",
       "pattern": "/api/o/{org}/w/{workspace}/shipping/releases",
       "name": "GetShippingReleases",
@@ -1212,6 +1348,7 @@
       ]
     },
     {
+      "on": "computer",
       "method": "GET",
       "pattern": "/api/o/{org}/w/{workspace}/shipping/commit",
       "name": "GetCommit",
@@ -1221,6 +1358,7 @@
       ]
     },
     {
+      "on": "computer",
       "method": "GET",
       "pattern": "/api/o/{org}/w/{workspace}/rules/holders",
       "name": "GetRuleHolders",
@@ -1230,6 +1368,7 @@
       ]
     },
     {
+      "on": "computer",
       "method": "GET",
       "pattern": "/api/o/{org}/w/{workspace}/issues",
       "name": "ListIssues",
@@ -1239,6 +1378,7 @@
       ]
     },
     {
+      "on": "computer",
       "method": "GET",
       "pattern": "/api/o/{org}/w/{workspace}/issues/text",
       "name": "GetIssueText",
@@ -1248,6 +1388,7 @@
       ]
     },
     {
+      "on": "computer",
       "method": "GET",
       "pattern": "/api/o/{org}/w/{workspace}/production",
       "name": "GetProduction",
@@ -1257,6 +1398,7 @@
       ]
     },
     {
+      "on": "computer",
       "method": "POST",
       "pattern": "/api/o/{org}/w/{workspace}/production/sources",
       "name": "ConnectProduction",
@@ -1266,6 +1408,7 @@
       ]
     },
     {
+      "on": "computer",
       "method": "DELETE",
       "pattern": "/api/o/{org}/w/{workspace}/production/sources/{source}",
       "name": "ForgetProduction",
@@ -1275,6 +1418,7 @@
       ]
     },
     {
+      "on": "computer",
       "method": "GET",
       "pattern": "/api/o/{org}/w/{workspace}/production/sources/{source}/errors/{error}",
       "name": "GetProductionError",
@@ -1284,6 +1428,7 @@
       ]
     },
     {
+      "on": "computer",
       "method": "POST",
       "pattern": "/api/o/{org}/w/{workspace}/production/sources/{source}/errors/{error}/aside",
       "name": "PutErrorAside",
@@ -1293,6 +1438,7 @@
       ]
     },
     {
+      "on": "computer",
       "method": "GET",
       "pattern": "/api/o/{org}/w/{workspace}/hooks",
       "name": "ListHookFiles",
@@ -1302,6 +1448,7 @@
       ]
     },
     {
+      "on": "computer",
       "method": "PUT",
       "pattern": "/api/o/{org}/w/{workspace}/hooks/trust",
       "name": "AnswerHookFile",
@@ -1311,6 +1458,7 @@
       ]
     },
     {
+      "on": "computer",
       "method": "GET",
       "pattern": "/api/o/{org}/w/{workspace}/hooks/proposals",
       "name": "FindHooks",
@@ -1320,6 +1468,7 @@
       ]
     },
     {
+      "on": "computer",
       "method": "GET",
       "pattern": "/api/o/{org}/w/{workspace}/previews/proposals",
       "name": "FindPrograms",
@@ -1329,6 +1478,7 @@
       ]
     },
     {
+      "on": "computer",
       "method": "POST",
       "pattern": "/api/o/{org}/w/{workspace}/previews/{of}",
       "name": "StartPreview",
@@ -1338,6 +1488,7 @@
       ]
     },
     {
+      "on": "computer",
       "method": "DELETE",
       "pattern": "/api/o/{org}/w/{workspace}/previews/{of}",
       "name": "StopPreview",
@@ -1347,6 +1498,7 @@
       ]
     },
     {
+      "on": "computer",
       "method": "GET",
       "pattern": "/api/o/{org}/w/{workspace}/previews/{of}/output",
       "name": "PreviewOutput",
@@ -1357,6 +1509,7 @@
       "key_in_url": true
     },
     {
+      "on": "computer",
       "method": "GET",
       "pattern": "/api/o/{org}/w/{workspace}/shipping/release",
       "name": "GetReleaseDraft",
@@ -1366,6 +1519,7 @@
       ]
     },
     {
+      "on": "computer",
       "method": "POST",
       "pattern": "/api/o/{org}/w/{workspace}/shipping/release",
       "name": "MakeRelease",
@@ -1375,6 +1529,7 @@
       ]
     },
     {
+      "on": "computer",
       "method": "GET",
       "pattern": "/api/o/{org}/w/{workspace}/shipping/runs",
       "name": "ReleaseRuns",
@@ -1385,6 +1540,7 @@
       ]
     },
     {
+      "on": "computer",
       "method": "GET",
       "pattern": "/api/o/{org}/w/{workspace}/shipping/hooks",
       "name": "ListReleasedHooks",
@@ -1394,6 +1550,7 @@
       ]
     },
     {
+      "on": "computer",
       "method": "GET",
       "pattern": "/api/o/{org}/w/{workspace}/shipping/hooks/{run}/output",
       "name": "ServeReleasedHookOutput",
@@ -1403,6 +1560,7 @@
       ]
     },
     {
+      "on": "computer",
       "method": "POST",
       "pattern": "/api/o/{org}/w/{workspace}/shipping/hooks/{run}/again",
       "name": "RunReleasedHookAgain",
@@ -1412,6 +1570,7 @@
       ]
     },
     {
+      "on": "computer",
       "method": "GET",
       "pattern": "/api/o/{org}/w/{workspace}/shipping/checks",
       "name": "ShippingChecks",
@@ -1422,6 +1581,7 @@
       ]
     },
     {
+      "on": "computer",
       "method": "GET",
       "pattern": "/api/o/{org}/w/{workspace}/shipping/checks/{job}/log",
       "name": "ShippingCheckLog",
@@ -1432,6 +1592,7 @@
       ]
     },
     {
+      "on": "computer",
       "method": "POST",
       "pattern": "/api/o/{org}/w/{workspace}/shipping/checks/{job}/rerun",
       "name": "RunCheckAgain",
@@ -1442,6 +1603,7 @@
       ]
     },
     {
+      "on": "computer",
       "method": "GET",
       "pattern": "/api/o/{org}/w/{workspace}/shipping/reviews",
       "name": "ShippingReviews",
@@ -1452,6 +1614,7 @@
       ]
     },
     {
+      "on": "computer",
       "method": "POST",
       "pattern": "/api/o/{org}/w/{workspace}/shipping/reviews/answer",
       "name": "AnswerReview",
@@ -1462,6 +1625,7 @@
       ]
     },
     {
+      "on": "computer",
       "method": "GET",
       "pattern": "/api/o/{org}/w/{workspace}/shipping/review",
       "name": "PullToReview",
@@ -1472,6 +1636,7 @@
       ]
     },
     {
+      "on": "computer",
       "method": "GET",
       "pattern": "/api/o/{org}/w/{workspace}/shipping/review/reading",
       "name": "PullReading",
@@ -1482,6 +1647,7 @@
       ]
     },
     {
+      "on": "computer",
       "method": "POST",
       "pattern": "/api/o/{org}/w/{workspace}/shipping/review/reading",
       "name": "ReadPull",
@@ -1492,6 +1658,7 @@
       ]
     },
     {
+      "on": "computer",
       "method": "POST",
       "pattern": "/api/o/{org}/w/{workspace}/shipping/review",
       "name": "PostReview",
@@ -1502,6 +1669,7 @@
       ]
     },
     {
+      "on": "computer",
       "method": "POST",
       "pattern": "/api/o/{org}/w/{workspace}/shipping/merge",
       "name": "MergePull",
@@ -1512,6 +1680,7 @@
       ]
     },
     {
+      "on": "computer",
       "method": "POST",
       "pattern": "/api/o/{org}/w/{workspace}/shipping/tell",
       "name": "TellOfPull",
@@ -1522,6 +1691,7 @@
       ]
     },
     {
+      "on": "computer",
       "method": "POST",
       "pattern": "/api/o/{org}/w/{workspace}/shipping/continue",
       "name": "ContinuePull",
@@ -1532,6 +1702,7 @@
       ]
     },
     {
+      "on": "computer",
       "method": "POST",
       "pattern": "/api/o/{org}/w/{workspace}/shipping/repair",
       "name": "RepairBranch",
@@ -1542,6 +1713,7 @@
       ]
     },
     {
+      "on": "computer",
       "method": "GET",
       "pattern": "/api/o/{org}/w/{workspace}/git/status",
       "name": "GitStatus",
@@ -1551,6 +1723,7 @@
       ]
     },
     {
+      "on": "computer",
       "method": "GET",
       "pattern": "/api/o/{org}/w/{workspace}/git/stream",
       "name": "GitStatusStream",
@@ -1561,6 +1734,7 @@
       "key_in_url": true
     },
     {
+      "on": "computer",
       "method": "POST",
       "pattern": "/api/o/{org}/w/{workspace}/git/sync",
       "name": "GitSyncWorkspace",
@@ -1570,6 +1744,7 @@
       ]
     },
     {
+      "on": "computer",
       "method": "GET",
       "pattern": "/api/o/{org}/w/{workspace}/git/line-questions",
       "name": "GetLineQuestions",
@@ -1579,6 +1754,7 @@
       ]
     },
     {
+      "on": "computer",
       "method": "POST",
       "pattern": "/api/o/{org}/w/{workspace}/git/line-questions",
       "name": "SettleLineQuestion",
@@ -1588,6 +1764,7 @@
       ]
     },
     {
+      "on": "computer",
       "method": "POST",
       "pattern": "/api/o/{org}/w/{workspace}/git/rebase-on-main",
       "name": "GitRebaseOnMain",
@@ -1597,6 +1774,7 @@
       ]
     },
     {
+      "on": "computer",
       "method": "GET",
       "pattern": "/api/o/{org}/w/{workspace}/git/branches",
       "name": "GitBranches",
@@ -1606,6 +1784,7 @@
       ]
     },
     {
+      "on": "computer",
       "method": "POST",
       "pattern": "/api/o/{org}/w/{workspace}/git/checkout",
       "name": "GitCheckout",
@@ -1615,6 +1794,7 @@
       ]
     },
     {
+      "on": "computer",
       "method": "POST",
       "pattern": "/api/o/{org}/w/{workspace}/git/create-branch",
       "name": "GitCreateBranch",
@@ -1624,6 +1804,7 @@
       ]
     },
     {
+      "on": "computer",
       "method": "POST",
       "pattern": "/api/o/{org}/w/{workspace}/git/open-folder",
       "name": "OpenFolder",
@@ -1633,6 +1814,7 @@
       ]
     },
     {
+      "on": "computer",
       "method": "GET",
       "pattern": "/api/o/{org}/w/{workspace}/stats",
       "name": "GetStats",
@@ -1642,6 +1824,7 @@
       ]
     },
     {
+      "on": "computer",
       "method": "GET",
       "pattern": "/api/o/{org}/w/{workspace}/tasks",
       "name": "ListTasks",
@@ -1651,6 +1834,7 @@
       ]
     },
     {
+      "on": "computer",
       "method": "GET",
       "pattern": "/api/o/{org}/w/{workspace}/tasks/stream",
       "name": "StreamTasks",
@@ -1661,6 +1845,7 @@
       "key_in_url": true
     },
     {
+      "on": "computer",
       "method": "POST",
       "pattern": "/api/o/{org}/w/{workspace}/tasks",
       "name": "CreateTask",
@@ -1670,6 +1855,7 @@
       ]
     },
     {
+      "on": "computer",
       "method": "POST",
       "pattern": "/api/o/{org}/w/{workspace}/tasks/batch",
       "name": "BatchCreateTasks",
@@ -1679,6 +1865,7 @@
       ]
     },
     {
+      "on": "computer",
       "method": "GET",
       "pattern": "/api/o/{org}/w/{workspace}/tasks/archived",
       "name": "ListArchivedTasks",
@@ -1688,6 +1875,7 @@
       ]
     },
     {
+      "on": "computer",
       "method": "GET",
       "pattern": "/api/o/{org}/w/{workspace}/tasks/behind",
       "name": "ListTasksBehind",
@@ -1697,6 +1885,7 @@
       ]
     },
     {
+      "on": "computer",
       "method": "GET",
       "pattern": "/api/o/{org}/w/{workspace}/tasks/sizes",
       "name": "ListTaskSizes",
@@ -1706,6 +1895,7 @@
       ]
     },
     {
+      "on": "computer",
       "method": "GET",
       "pattern": "/api/o/{org}/w/{workspace}/tasks/to-look-at",
       "name": "ListTasksToLookAt",
@@ -1715,6 +1905,7 @@
       ]
     },
     {
+      "on": "computer",
       "method": "GET",
       "pattern": "/api/o/{org}/w/{workspace}/tasks/search",
       "name": "SearchTasks",
@@ -1724,6 +1915,7 @@
       ]
     },
     {
+      "on": "computer",
       "method": "POST",
       "pattern": "/api/o/{org}/w/{workspace}/tasks/archive-done",
       "name": "ArchiveAllDone",
@@ -1733,6 +1925,7 @@
       ]
     },
     {
+      "on": "computer",
       "method": "POST",
       "pattern": "/api/o/{org}/w/{workspace}/tasks/unarchive",
       "name": "UnarchiveTasks",
@@ -1742,6 +1935,7 @@
       ]
     },
     {
+      "on": "computer",
       "method": "GET",
       "pattern": "/api/o/{org}/w/{workspace}/tasks/summaries",
       "name": "ListSummaries",
@@ -1752,6 +1946,7 @@
       ]
     },
     {
+      "on": "computer",
       "method": "GET",
       "pattern": "/api/o/{org}/w/{workspace}/tasks/deleted",
       "name": "ListDeletedTasks",
@@ -1761,6 +1956,7 @@
       ]
     },
     {
+      "on": "computer",
       "method": "GET",
       "pattern": "/api/o/{org}/w/{workspace}/tasks/{id}",
       "name": "GetTask",
@@ -1770,6 +1966,7 @@
       ]
     },
     {
+      "on": "computer",
       "method": "POST",
       "pattern": "/api/o/{org}/w/{workspace}/tasks/{id}/move",
       "name": "MoveTask",
@@ -1779,6 +1976,7 @@
       ]
     },
     {
+      "on": "computer",
       "method": "PATCH",
       "pattern": "/api/o/{org}/w/{workspace}/tasks/{id}",
       "name": "UpdateTask",
@@ -1788,6 +1986,7 @@
       ]
     },
     {
+      "on": "computer",
       "method": "DELETE",
       "pattern": "/api/o/{org}/w/{workspace}/tasks/{id}",
       "name": "DeleteTask",
@@ -1797,6 +1996,7 @@
       ]
     },
     {
+      "on": "computer",
       "method": "GET",
       "pattern": "/api/o/{org}/w/{workspace}/tasks/{id}/events",
       "name": "GetEvents",
@@ -1806,6 +2006,7 @@
       ]
     },
     {
+      "on": "computer",
       "method": "POST",
       "pattern": "/api/o/{org}/w/{workspace}/tasks/{id}/feedback",
       "name": "SubmitFeedback",
@@ -1815,6 +2016,7 @@
       ]
     },
     {
+      "on": "computer",
       "method": "DELETE",
       "pattern": "/api/o/{org}/w/{workspace}/tasks/{id}/messages/{message}",
       "name": "TakeMessageBack",
@@ -1824,6 +2026,7 @@
       ]
     },
     {
+      "on": "computer",
       "method": "GET",
       "pattern": "/api/o/{org}/w/{workspace}/tasks/{id}/evidence",
       "name": "GetEvidence",
@@ -1833,6 +2036,7 @@
       ]
     },
     {
+      "on": "computer",
       "method": "GET",
       "pattern": "/api/o/{org}/w/{workspace}/tasks/{id}/evidence/{file}",
       "name": "ServeEvidence",
@@ -1844,6 +2048,7 @@
       "key_in_url": true
     },
     {
+      "on": "computer",
       "method": "GET",
       "pattern": "/api/o/{org}/w/{workspace}/tasks/{id}/comments",
       "name": "ListTaskComments",
@@ -1853,6 +2058,7 @@
       ]
     },
     {
+      "on": "computer",
       "method": "POST",
       "pattern": "/api/o/{org}/w/{workspace}/tasks/{id}/comments",
       "name": "BeginTaskComment",
@@ -1862,6 +2068,7 @@
       ]
     },
     {
+      "on": "computer",
       "method": "POST",
       "pattern": "/api/o/{org}/w/{workspace}/tasks/{id}/comments/{thread}",
       "name": "AnswerTaskComment",
@@ -1871,6 +2078,7 @@
       ]
     },
     {
+      "on": "computer",
       "method": "PATCH",
       "pattern": "/api/o/{org}/w/{workspace}/tasks/{id}/comments/{thread}",
       "name": "ChangeTaskComment",
@@ -1880,6 +2088,7 @@
       ]
     },
     {
+      "on": "computer",
       "method": "POST",
       "pattern": "/api/o/{org}/w/{workspace}/tasks/{id}/remarks",
       "name": "AnswerRemarks",
@@ -1889,6 +2098,7 @@
       ]
     },
     {
+      "on": "computer",
       "method": "POST",
       "pattern": "/api/o/{org}/w/{workspace}/tasks/{id}/remarks/read",
       "name": "ReadRemarks",
@@ -1898,6 +2108,7 @@
       ]
     },
     {
+      "on": "computer",
       "method": "POST",
       "pattern": "/api/o/{org}/w/{workspace}/tasks/{id}/seen",
       "name": "SeeTaskText",
@@ -1908,6 +2119,7 @@
       ]
     },
     {
+      "on": "computer",
       "method": "POST",
       "pattern": "/api/o/{org}/w/{workspace}/tasks/{id}/stop",
       "name": "StopTurn",
@@ -1917,6 +2129,7 @@
       ]
     },
     {
+      "on": "computer",
       "method": "POST",
       "pattern": "/api/o/{org}/w/{workspace}/tasks/{id}/done",
       "name": "CompleteTask",
@@ -1926,6 +2139,7 @@
       ]
     },
     {
+      "on": "computer",
       "method": "POST",
       "pattern": "/api/o/{org}/w/{workspace}/tasks/{id}/take-out",
       "name": "TakeOutTask",
@@ -1935,6 +2149,7 @@
       ]
     },
     {
+      "on": "computer",
       "method": "POST",
       "pattern": "/api/o/{org}/w/{workspace}/tasks/{id}/take-back",
       "name": "TakeBackTask",
@@ -1944,6 +2159,7 @@
       ]
     },
     {
+      "on": "computer",
       "method": "POST",
       "pattern": "/api/o/{org}/w/{workspace}/tasks/{id}/resume",
       "name": "ResumeTask",
@@ -1953,6 +2169,7 @@
       ]
     },
     {
+      "on": "computer",
       "method": "POST",
       "pattern": "/api/o/{org}/w/{workspace}/tasks/{id}/sync",
       "name": "SyncTask",
@@ -1962,6 +2179,7 @@
       ]
     },
     {
+      "on": "computer",
       "method": "POST",
       "pattern": "/api/o/{org}/w/{workspace}/tasks/{id}/hooks",
       "name": "ReviewTask",
@@ -1971,6 +2189,7 @@
       ]
     },
     {
+      "on": "computer",
       "method": "POST",
       "pattern": "/api/o/{org}/w/{workspace}/tasks/{id}/hooks/{run}/again",
       "name": "RunHookAgain",
@@ -1980,6 +2199,7 @@
       ]
     },
     {
+      "on": "computer",
       "method": "GET",
       "pattern": "/api/o/{org}/w/{workspace}/tasks/{id}/hooks/{run}/verdict",
       "name": "GetVerdict",
@@ -1989,6 +2209,7 @@
       ]
     },
     {
+      "on": "computer",
       "method": "GET",
       "pattern": "/api/o/{org}/w/{workspace}/tasks/{id}/commits",
       "name": "TaskCommits",
@@ -1998,6 +2219,7 @@
       ]
     },
     {
+      "on": "computer",
       "method": "GET",
       "pattern": "/api/o/{org}/w/{workspace}/tasks/{id}/diff",
       "name": "TaskDiff",
@@ -2007,6 +2229,7 @@
       ]
     },
     {
+      "on": "computer",
       "method": "GET",
       "pattern": "/api/o/{org}/w/{workspace}/tasks/{id}/shipping",
       "name": "TaskShipping",
@@ -2017,6 +2240,7 @@
       ]
     },
     {
+      "on": "computer",
       "method": "GET",
       "pattern": "/api/o/{org}/w/{workspace}/tasks/{id}/pr",
       "name": "TaskPRStatus",
@@ -2027,6 +2251,7 @@
       ]
     },
     {
+      "on": "computer",
       "method": "GET",
       "pattern": "/api/o/{org}/w/{workspace}/tasks/{id}/logs",
       "name": "StreamLogs",
@@ -2037,6 +2262,7 @@
       "key_in_url": true
     },
     {
+      "on": "computer",
       "method": "GET",
       "pattern": "/api/o/{org}/w/{workspace}/tasks/{id}/hooks/{run}/output",
       "name": "ServeHookOutput",
@@ -2046,6 +2272,7 @@
       ]
     },
     {
+      "on": "computer",
       "method": "GET",
       "pattern": "/api/o/{org}/w/{workspace}/tasks/{id}/turn-usage",
       "name": "GetTurnUsage",
@@ -2055,6 +2282,7 @@
       ]
     },
     {
+      "on": "computer",
       "method": "GET",
       "pattern": "/api/o/{org}/w/{workspace}/tasks/{id}/spans",
       "name": "GetTaskSpans",
@@ -2064,6 +2292,7 @@
       ]
     },
     {
+      "on": "computer",
       "method": "GET",
       "pattern": "/api/o/{org}/w/{workspace}/tasks/{id}/oversight",
       "name": "GetOversight",
@@ -2073,6 +2302,7 @@
       ]
     },
     {
+      "on": "computer",
       "method": "GET",
       "pattern": "/api/o/{org}/w/{workspace}/explorer/tree",
       "name": "ExplorerTree",
@@ -2082,6 +2312,7 @@
       ]
     },
     {
+      "on": "computer",
       "method": "GET",
       "pattern": "/api/o/{org}/w/{workspace}/explorer/stream",
       "name": "ExplorerStream",
@@ -2092,6 +2323,7 @@
       "key_in_url": true
     },
     {
+      "on": "computer",
       "method": "GET",
       "pattern": "/api/o/{org}/w/{workspace}/explorer/file",
       "name": "ExplorerReadFile",
@@ -2101,6 +2333,7 @@
       ]
     },
     {
+      "on": "computer",
       "method": "GET",
       "pattern": "/api/o/{org}/w/{workspace}/explorer/blame",
       "name": "ExplorerBlame",
@@ -2110,6 +2343,7 @@
       ]
     },
     {
+      "on": "computer",
       "method": "GET",
       "pattern": "/api/o/{org}/w/{workspace}/explorer/page",
       "name": "ExplorerPage",
@@ -2119,6 +2353,7 @@
       ]
     },
     {
+      "on": "computer",
       "method": "PUT",
       "pattern": "/api/o/{org}/w/{workspace}/explorer/file",
       "name": "ExplorerWriteFile",
@@ -2128,6 +2363,7 @@
       ]
     },
     {
+      "on": "computer",
       "method": "POST",
       "pattern": "/api/o/{org}/w/{workspace}/explorer/entry",
       "name": "ExplorerCreate",
@@ -2137,6 +2373,7 @@
       ]
     },
     {
+      "on": "computer",
       "method": "PATCH",
       "pattern": "/api/o/{org}/w/{workspace}/explorer/entry",
       "name": "ExplorerRename",
@@ -2146,6 +2383,7 @@
       ]
     },
     {
+      "on": "computer",
       "method": "DELETE",
       "pattern": "/api/o/{org}/w/{workspace}/explorer/entry",
       "name": "ExplorerDelete",
@@ -2155,6 +2393,7 @@
       ]
     },
     {
+      "on": "computer",
       "method": "GET",
       "pattern": "/api/o/{org}/w/{workspace}/explorer/file/stream",
       "name": "ExplorerFileStream",
@@ -2165,6 +2404,7 @@
       "key_in_url": true
     },
     {
+      "on": "computer",
       "method": "GET",
       "pattern": "/api/o/{org}/w/{workspace}/explorer/task-prompts",
       "name": "ExplorerTaskPrompts",
@@ -2174,6 +2414,7 @@
       ]
     },
     {
+      "on": "computer",
       "method": "POST",
       "pattern": "/api/auth/{account}/start",
       "name": "StartSignIn",
@@ -2183,6 +2424,7 @@
       ]
     },
     {
+      "on": "computer",
       "method": "GET",
       "pattern": "/api/auth/{account}/status",
       "name": "SignInStatus",
@@ -2192,6 +2434,7 @@
       ]
     },
     {
+      "on": "computer",
       "method": "POST",
       "pattern": "/api/auth/{account}/cancel",
       "name": "CancelSignIn",
@@ -2201,6 +2444,7 @@
       ]
     },
     {
+      "on": "computer",
       "method": "GET",
       "pattern": "/login",
       "name": "Login",
@@ -2210,6 +2454,7 @@
       ]
     },
     {
+      "on": "computer",
       "method": "GET",
       "pattern": "/callback",
       "name": "Callback",
@@ -2219,6 +2464,7 @@
       ]
     },
     {
+      "on": "computer",
       "method": "POST",
       "pattern": "/logout",
       "name": "Logout",
@@ -2228,6 +2474,7 @@
       ]
     },
     {
+      "on": "computer",
       "method": "GET",
       "pattern": "/api/me",
       "name": "AuthMe",
@@ -2237,6 +2484,7 @@
       ]
     },
     {
+      "on": "computer",
       "method": "POST",
       "pattern": "/api/auth/device/start",
       "name": "AuthDeviceStart",
@@ -2246,6 +2494,7 @@
       ]
     },
     {
+      "on": "computer",
       "method": "GET",
       "pattern": "/api/auth/device/poll",
       "name": "AuthDevicePoll",
@@ -2255,6 +2504,7 @@
       ]
     },
     {
+      "on": "computer",
       "method": "POST",
       "pattern": "/api/auth/device/cancel",
       "name": "AuthDeviceCancel",
@@ -2264,6 +2514,7 @@
       ]
     },
     {
+      "on": "computer",
       "method": "GET",
       "pattern": "/api/schedule",
       "name": "GetSchedule",
@@ -2273,6 +2524,7 @@
       ]
     },
     {
+      "on": "computer",
       "method": "GET",
       "pattern": "/api/schedule/search",
       "name": "SearchSchedule",
@@ -2282,6 +2534,7 @@
       ]
     },
     {
+      "on": "computer",
       "method": "GET",
       "pattern": "/api/schedule/stream",
       "name": "StreamSchedule",
@@ -2292,6 +2545,7 @@
       "key_in_url": true
     },
     {
+      "on": "computer",
       "method": "GET",
       "pattern": "/api/schedule/events/{id}",
       "name": "GetEvent",
@@ -2301,6 +2555,7 @@
       ]
     },
     {
+      "on": "computer",
       "method": "POST",
       "pattern": "/api/schedule/events",
       "name": "CreateEvent",
@@ -2310,6 +2565,7 @@
       ]
     },
     {
+      "on": "computer",
       "method": "PUT",
       "pattern": "/api/schedule/events/{id}",
       "name": "UpdateEvent",
@@ -2319,6 +2575,7 @@
       ]
     },
     {
+      "on": "computer",
       "method": "DELETE",
       "pattern": "/api/schedule/events/{id}",
       "name": "DeleteEvent",
@@ -2328,6 +2585,7 @@
       ]
     },
     {
+      "on": "computer",
       "method": "PUT",
       "pattern": "/api/schedule/plan",
       "name": "PlanEvent",
@@ -2337,6 +2595,7 @@
       ]
     },
     {
+      "on": "computer",
       "method": "POST",
       "pattern": "/api/o/{org}/w/{workspace}/notes/event",
       "name": "OpenEventNote",
@@ -2347,6 +2606,7 @@
       ]
     },
     {
+      "on": "computer",
       "method": "GET",
       "pattern": "/api/inbox",
       "name": "GetInbox",
@@ -2356,6 +2616,7 @@
       ]
     },
     {
+      "on": "computer",
       "method": "GET",
       "pattern": "/api/o/{org}/w/{workspace}/inbox-sources",
       "name": "GetInboxSources",
@@ -2365,6 +2626,7 @@
       ]
     },
     {
+      "on": "computer",
       "method": "PUT",
       "pattern": "/api/o/{org}/w/{workspace}/inbox-sources/{source}",
       "name": "UpdateInboxSource",
@@ -2374,6 +2636,7 @@
       ]
     },
     {
+      "on": "computer",
       "method": "POST",
       "pattern": "/api/o/{org}/w/{workspace}/inbox-events/task",
       "name": "CreateFromEvent",
@@ -2383,6 +2646,7 @@
       ]
     },
     {
+      "on": "computer",
       "method": "POST",
       "pattern": "/api/o/{org}/w/{workspace}/inbox-events/ignore",
       "name": "IgnoreEvent",
@@ -2392,6 +2656,7 @@
       ]
     },
     {
+      "on": "computer",
       "method": "GET",
       "pattern": "/api/notices",
       "name": "GetNotices",
@@ -2401,6 +2666,7 @@
       ]
     },
     {
+      "on": "computer",
       "method": "GET",
       "pattern": "/api/notices/stream",
       "name": "StreamNotices",
@@ -2411,6 +2677,7 @@
       "key_in_url": true
     },
     {
+      "on": "computer",
       "method": "POST",
       "pattern": "/api/notices/used",
       "name": "SayUsed",
@@ -2420,6 +2687,7 @@
       ]
     },
     {
+      "on": "computer",
       "method": "GET",
       "pattern": "/api/devices",
       "name": "ListDevices",
@@ -2429,6 +2697,7 @@
       ]
     },
     {
+      "on": "computer",
       "method": "PUT",
       "pattern": "/api/devices/way",
       "name": "ChooseDeviceWay",
@@ -2438,6 +2707,7 @@
       ]
     },
     {
+      "on": "computer",
       "method": "POST",
       "pattern": "/api/devices/code",
       "name": "OfferDeviceCode",
@@ -2447,6 +2717,7 @@
       ]
     },
     {
+      "on": "computer",
       "method": "POST",
       "pattern": "/api/devices/connect",
       "name": "ConnectDevice",
@@ -2457,6 +2728,7 @@
       "open": true
     },
     {
+      "on": "computer",
       "method": "DELETE",
       "pattern": "/api/devices/{id}",
       "name": "RemoveDevice",
@@ -2466,6 +2738,7 @@
       ]
     },
     {
+      "on": "computer",
       "method": "GET",
       "pattern": "/api/slack",
       "name": "SlackConnection",
@@ -2475,6 +2748,7 @@
       ]
     },
     {
+      "on": "computer",
       "method": "PUT",
       "pattern": "/api/slack",
       "name": "SlackConnect",
@@ -2484,6 +2758,7 @@
       ]
     },
     {
+      "on": "computer",
       "method": "DELETE",
       "pattern": "/api/slack",
       "name": "SlackDisconnect",
@@ -2493,6 +2768,7 @@
       ]
     },
     {
+      "on": "computer",
       "method": "GET",
       "pattern": "/api/calendars",
       "name": "GetCalendars",
@@ -2502,6 +2778,7 @@
       ]
     },
     {
+      "on": "computer",
       "method": "POST",
       "pattern": "/api/calendars/addresses",
       "name": "AddCalendarAddress",
@@ -2511,6 +2788,7 @@
       ]
     },
     {
+      "on": "computer",
       "method": "POST",
       "pattern": "/api/calendars/mac",
       "name": "ConnectMacCalendars",
@@ -2520,6 +2798,7 @@
       ]
     },
     {
+      "on": "computer",
       "method": "POST",
       "pattern": "/api/calendars/google",
       "name": "ConnectGoogleCalendars",
@@ -2529,6 +2808,7 @@
       ]
     },
     {
+      "on": "computer",
       "method": "PUT",
       "pattern": "/api/calendars/google/app",
       "name": "SetGoogleApp",
@@ -2538,6 +2818,7 @@
       ]
     },
     {
+      "on": "computer",
       "method": "DELETE",
       "pattern": "/api/calendars/connecting",
       "name": "CancelCalendars",
@@ -2547,6 +2828,7 @@
       ]
     },
     {
+      "on": "computer",
       "method": "PATCH",
       "pattern": "/api/calendars/accounts/{id}",
       "name": "UpdateCalendarAccount",
@@ -2556,6 +2838,7 @@
       ]
     },
     {
+      "on": "computer",
       "method": "DELETE",
       "pattern": "/api/calendars/accounts/{id}",
       "name": "RemoveCalendarAccount",
@@ -2565,6 +2848,7 @@
       ]
     },
     {
+      "on": "computer",
       "method": "POST",
       "pattern": "/api/calendars/accounts/{id}/changes",
       "name": "AllowCalendarChanges",
@@ -2574,6 +2858,7 @@
       ]
     },
     {
+      "on": "computer",
       "method": "POST",
       "pattern": "/api/calendars/reload",
       "name": "ReloadCalendars",
@@ -2583,6 +2868,7 @@
       ]
     },
     {
+      "on": "computer",
       "method": "GET",
       "pattern": "/api/speech",
       "name": "GetSpeech",
@@ -2592,6 +2878,7 @@
       ]
     },
     {
+      "on": "computer",
       "method": "PATCH",
       "pattern": "/api/speech",
       "name": "UpdateSpeech",
@@ -2601,6 +2888,7 @@
       ]
     },
     {
+      "on": "computer",
       "method": "PUT",
       "pattern": "/api/speech/service",
       "name": "SetSpeechService",
@@ -2610,6 +2898,7 @@
       ]
     },
     {
+      "on": "computer",
       "method": "DELETE",
       "pattern": "/api/speech/service",
       "name": "ForgetSpeechService",
@@ -2619,6 +2908,7 @@
       ]
     },
     {
+      "on": "computer",
       "method": "POST",
       "pattern": "/api/speech",
       "name": "Dictate",
@@ -2628,6 +2918,7 @@
       ]
     },
     {
+      "on": "computer",
       "method": "GET",
       "pattern": "/api/backup",
       "name": "GetBackup",
@@ -2637,6 +2928,7 @@
       ]
     },
     {
+      "on": "computer",
       "method": "PATCH",
       "pattern": "/api/backup",
       "name": "UpdateBackup",
@@ -2646,6 +2938,7 @@
       ]
     },
     {
+      "on": "computer",
       "method": "POST",
       "pattern": "/api/backup",
       "name": "MakeBackup",
@@ -2655,6 +2948,7 @@
       ]
     },
     {
+      "on": "computer",
       "method": "GET",
       "pattern": "/api/storage",
       "name": "GetStorage",
@@ -2664,6 +2958,7 @@
       ]
     },
     {
+      "on": "computer",
       "method": "DELETE",
       "pattern": "/api/storage",
       "name": "FreeStorage",
@@ -2673,6 +2968,7 @@
       ]
     },
     {
+      "on": "computer",
       "method": "GET",
       "pattern": "/api/github",
       "name": "GitHubConnection",
@@ -2682,6 +2978,7 @@
       ]
     },
     {
+      "on": "computer",
       "method": "POST",
       "pattern": "/api/github/connect",
       "name": "GitHubConnect",
@@ -2691,6 +2988,7 @@
       ]
     },
     {
+      "on": "computer",
       "method": "DELETE",
       "pattern": "/api/github",
       "name": "GitHubDisconnect",
@@ -2700,6 +2998,7 @@
       ]
     },
     {
+      "on": "computer",
       "method": "PUT",
       "pattern": "/api/github/app",
       "name": "SetGitHubApp",
@@ -2709,6 +3008,7 @@
       ]
     },
     {
+      "on": "computer",
       "method": "GET",
       "pattern": "/api/linear",
       "name": "LinearConnection",
@@ -2718,6 +3018,7 @@
       ]
     },
     {
+      "on": "computer",
       "method": "PUT",
       "pattern": "/api/linear",
       "name": "LinearConnect",
@@ -2727,6 +3028,7 @@
       ]
     },
     {
+      "on": "computer",
       "method": "DELETE",
       "pattern": "/api/linear",
       "name": "LinearDisconnect",
@@ -2736,12 +3038,805 @@
       ]
     },
     {
+      "on": "computer",
       "method": "GET",
       "pattern": "/api/linear/teams",
       "name": "ListLinearTeams",
       "description": "The teams in Linear that the person is in.",
       "tags": [
         "linear"
+      ]
+    },
+    {
+      "on": "server",
+      "method": "GET",
+      "pattern": "/api/connect/{code}",
+      "name": "GetWaitingComputer",
+      "description": "The name of the computer that shows this code and waits to join.",
+      "tags": [
+        "computers"
+      ]
+    },
+    {
+      "on": "server",
+      "method": "POST",
+      "pattern": "/api/connect/{code}",
+      "name": "ConfirmComputer",
+      "description": "Let the computer that shows this code join one of the organizations of the person.",
+      "tags": [
+        "computers"
+      ]
+    },
+    {
+      "on": "server",
+      "method": "GET",
+      "pattern": "/api/invitations/{secret}",
+      "name": "GetInvitation",
+      "description": "Which organization an invitation is for, by the secret in its address.",
+      "tags": [
+        "organizations"
+      ]
+    },
+    {
+      "on": "server",
+      "method": "POST",
+      "pattern": "/api/invitations/{secret}",
+      "name": "AcceptInvitation",
+      "description": "Become a member of the organization that an invitation is for.",
+      "tags": [
+        "organizations"
+      ]
+    },
+    {
+      "on": "server",
+      "method": "GET",
+      "pattern": "/api/me/computers",
+      "name": "ListComputers",
+      "description": "List the computers on which the person has joined this server.",
+      "tags": [
+        "computers"
+      ]
+    },
+    {
+      "on": "server",
+      "method": "DELETE",
+      "pattern": "/api/me/computers/{id}",
+      "name": "RemoveComputer",
+      "description": "Take a computer of the person away. Its token no longer counts.",
+      "tags": [
+        "computers"
+      ]
+    },
+    {
+      "on": "server",
+      "method": "GET",
+      "pattern": "/api/me/identities",
+      "name": "ListIdentities",
+      "description": "List the ways in which the person can sign in.",
+      "tags": [
+        "account"
+      ]
+    },
+    {
+      "on": "server",
+      "method": "POST",
+      "pattern": "/api/me/identities",
+      "name": "AddIdentity",
+      "description": "Begin to add a way to sign in, and return the address at which the browser goes on.",
+      "tags": [
+        "account"
+      ]
+    },
+    {
+      "on": "server",
+      "method": "DELETE",
+      "pattern": "/api/me/identities/{id}",
+      "name": "RemoveIdentity",
+      "description": "Remove a way to sign in. The last one stays.",
+      "tags": [
+        "account"
+      ]
+    },
+    {
+      "on": "server",
+      "method": "PUT",
+      "pattern": "/api/me/organization",
+      "name": "ChooseOrganization",
+      "description": "Remember the organization that the person opened last.",
+      "tags": [
+        "account"
+      ]
+    },
+    {
+      "on": "server",
+      "method": "GET",
+      "pattern": "/api/me/profile",
+      "name": "GetProfile",
+      "description": "The person who is signed in, with their organizations.",
+      "tags": [
+        "account"
+      ]
+    },
+    {
+      "on": "server",
+      "method": "PATCH",
+      "pattern": "/api/me/profile",
+      "name": "RenamePerson",
+      "description": "Change the name of the person.",
+      "tags": [
+        "account"
+      ]
+    },
+    {
+      "on": "server",
+      "method": "DELETE",
+      "pattern": "/api/me/sessions",
+      "name": "SignOutEverywhere",
+      "description": "Sign the person out in every browser.",
+      "tags": [
+        "account"
+      ]
+    },
+    {
+      "on": "server",
+      "method": "POST",
+      "pattern": "/api/o",
+      "name": "CreateOrganization",
+      "description": "Create an organization, whose first owner is the person.",
+      "tags": [
+        "organizations"
+      ]
+    },
+    {
+      "on": "server",
+      "method": "PATCH",
+      "pattern": "/api/o/{org}",
+      "name": "RenameOrganization",
+      "description": "Change the name of an organization.",
+      "tags": [
+        "organizations"
+      ]
+    },
+    {
+      "on": "server",
+      "method": "GET",
+      "pattern": "/api/o/{org}/board",
+      "name": "StreamSharedWork",
+      "description": "SSE stream of the workspaces that the computers of the members show, and of the members.",
+      "tags": [
+        "team"
+      ]
+    },
+    {
+      "on": "server",
+      "method": "POST",
+      "pattern": "/api/o/{org}/board/remarks",
+      "name": "SendRemark",
+      "description": "Say something about a task that a computer shows. The answer comes when that computer has it.",
+      "tags": [
+        "team"
+      ]
+    },
+    {
+      "on": "server",
+      "method": "GET",
+      "pattern": "/api/o/{org}/boards",
+      "name": "ListBoards",
+      "description": "List the boards of the organization that the person may see.",
+      "tags": [
+        "team"
+      ]
+    },
+    {
+      "on": "server",
+      "method": "DELETE",
+      "pattern": "/api/o/{org}/boards/{board}",
+      "name": "TakeBoardDown",
+      "description": "Remove a board with all that is on it. What its members work on stays on their computers.",
+      "tags": [
+        "team"
+      ]
+    },
+    {
+      "on": "server",
+      "method": "GET",
+      "pattern": "/api/o/{org}/boards/{board}",
+      "name": "GetBoard",
+      "description": "What has changed on a board after the revision in ?after=, or all of it.",
+      "tags": [
+        "team"
+      ]
+    },
+    {
+      "on": "server",
+      "method": "PATCH",
+      "pattern": "/api/o/{org}/boards/{board}",
+      "name": "ChangeBoard",
+      "description": "Give a board another name or another owner.",
+      "tags": [
+        "team"
+      ]
+    },
+    {
+      "on": "server",
+      "method": "POST",
+      "pattern": "/api/o/{org}/boards/{board}/files",
+      "name": "KeepBoardFile",
+      "description": "Store the body as a file for a task of the board.",
+      "tags": [
+        "team",
+        "files"
+      ]
+    },
+    {
+      "on": "server",
+      "method": "GET",
+      "pattern": "/api/o/{org}/boards/{board}/files/{file}",
+      "name": "ServeBoardFile",
+      "description": "A file that belongs to a task of the board.",
+      "tags": [
+        "team",
+        "files"
+      ]
+    },
+    {
+      "on": "server",
+      "method": "POST",
+      "pattern": "/api/o/{org}/boards/{board}/tasks",
+      "name": "WriteBoardTask",
+      "description": "Add a task to the backlog of the board.",
+      "tags": [
+        "team"
+      ]
+    },
+    {
+      "on": "server",
+      "method": "DELETE",
+      "pattern": "/api/o/{org}/boards/{board}/tasks/{task}",
+      "name": "WithdrawBoardTask",
+      "description": "Take a task off the board that nobody works on.",
+      "tags": [
+        "team"
+      ]
+    },
+    {
+      "on": "server",
+      "method": "GET",
+      "pattern": "/api/o/{org}/boards/{board}/tasks/{task}",
+      "name": "GetBoardTask",
+      "description": "A task of the board with its whole text and what was said about it.",
+      "tags": [
+        "team"
+      ]
+    },
+    {
+      "on": "server",
+      "method": "PATCH",
+      "pattern": "/api/o/{org}/boards/{board}/tasks/{task}",
+      "name": "EditBoardTask",
+      "description": "Change the text of a task. It fails when somebody else has changed it meanwhile.",
+      "tags": [
+        "team"
+      ]
+    },
+    {
+      "on": "server",
+      "method": "POST",
+      "pattern": "/api/o/{org}/boards/{board}/tasks/{task}/messages",
+      "name": "SayOnBoardTask",
+      "description": "Say something about a task of the board.",
+      "tags": [
+        "team"
+      ]
+    },
+    {
+      "on": "server",
+      "method": "POST",
+      "pattern": "/api/o/{org}/boards/{board}/tasks/{task}/move",
+      "name": "MoveBoardTask",
+      "description": "Move a task to another place in the backlog of the board.",
+      "tags": [
+        "team"
+      ]
+    },
+    {
+      "on": "server",
+      "method": "POST",
+      "pattern": "/api/o/{org}/boards/{board}/tasks/{task}/owner",
+      "name": "ChangeBoardTaskOwner",
+      "description": "Take a task of the board, let go of it, or give it to somebody.",
+      "tags": [
+        "team"
+      ]
+    },
+    {
+      "on": "server",
+      "method": "GET",
+      "pattern": "/api/o/{org}/boards/{board}/live",
+      "name": "StreamBoard",
+      "description": "SSE stream of a board: all of it, and then every change. It ends when the person no longer sees it.",
+      "tags": [
+        "team"
+      ]
+    },
+    {
+      "on": "server",
+      "method": "GET",
+      "pattern": "/api/o/{org}/invitations",
+      "name": "ListInvitations",
+      "description": "List the invitations that nobody has accepted yet.",
+      "tags": [
+        "organizations"
+      ]
+    },
+    {
+      "on": "server",
+      "method": "POST",
+      "pattern": "/api/o/{org}/invitations",
+      "name": "Invite",
+      "description": "Make an invitation, and return its address. It is shown only this once.",
+      "tags": [
+        "organizations"
+      ]
+    },
+    {
+      "on": "server",
+      "method": "DELETE",
+      "pattern": "/api/o/{org}/invitations/{id}",
+      "name": "WithdrawInvitation",
+      "description": "Withdraw an invitation.",
+      "tags": [
+        "organizations"
+      ]
+    },
+    {
+      "on": "server",
+      "method": "GET",
+      "pattern": "/api/o/{org}/members",
+      "name": "ListMembers",
+      "description": "List the members of an organization with their roles.",
+      "tags": [
+        "organizations"
+      ]
+    },
+    {
+      "on": "server",
+      "method": "DELETE",
+      "pattern": "/api/o/{org}/members/{person}",
+      "name": "RemoveMember",
+      "description": "Take a member out of the organization, or leave it.",
+      "tags": [
+        "organizations"
+      ]
+    },
+    {
+      "on": "server",
+      "method": "PATCH",
+      "pattern": "/api/o/{org}/members/{person}",
+      "name": "ChangeRole",
+      "description": "Give a member another role.",
+      "tags": [
+        "organizations"
+      ]
+    },
+    {
+      "on": "server",
+      "method": "GET",
+      "pattern": "/api/o/{org}/rules",
+      "name": "GetRules",
+      "description": "The rules of the organization, and which computers have them.",
+      "tags": [
+        "rules"
+      ]
+    },
+    {
+      "on": "server",
+      "method": "PUT",
+      "pattern": "/api/o/{org}/rules",
+      "name": "ChangeRules",
+      "description": "Change the rules. It fails when another owner has changed them meanwhile.",
+      "tags": [
+        "rules"
+      ]
+    },
+    {
+      "on": "server",
+      "method": "GET",
+      "pattern": "/api/o/{org}/shipping",
+      "name": "GetOrganizationShipping",
+      "description": "How the organization ships, or nothing when it leaves that to its members.",
+      "tags": [
+        "organizations",
+        "shipping"
+      ]
+    },
+    {
+      "on": "server",
+      "method": "PUT",
+      "pattern": "/api/o/{org}/shipping",
+      "name": "ChangeOrganizationShipping",
+      "description": "Say how the organization ships, or leave it to its members.",
+      "tags": [
+        "organizations",
+        "shipping"
+      ]
+    },
+    {
+      "on": "server",
+      "method": "GET",
+      "pattern": "/api/o/{org}/spending",
+      "name": "GetSpending",
+      "description": "What members have spent in each month: all of them for an owner, and only themselves for others.",
+      "tags": [
+        "organizations"
+      ]
+    },
+    {
+      "on": "server",
+      "method": "GET",
+      "pattern": "/api/signin",
+      "name": "ListSignInServices",
+      "description": "List the services with which people can sign in here.",
+      "tags": [
+        "login"
+      ]
+    },
+    {
+      "on": "server",
+      "method": "POST",
+      "pattern": "/api/signout",
+      "name": "SignOut",
+      "description": "Sign the person out in this browser.",
+      "tags": [
+        "login"
+      ]
+    },
+    {
+      "on": "server",
+      "method": "GET",
+      "pattern": "/signin/{service}",
+      "name": "BeginSignIn",
+      "description": "Send the browser to a service to sign in.",
+      "tags": [
+        "login"
+      ]
+    },
+    {
+      "on": "server",
+      "method": "GET",
+      "pattern": "/signin/{service}/callback",
+      "name": "EndSignIn",
+      "description": "The address to which the service sends the browser back.",
+      "tags": [
+        "login"
+      ]
+    },
+    {
+      "on": "server",
+      "method": "GET",
+      "pattern": "/api/edge/boards",
+      "name": "ListBoardsFromComputer",
+      "description": "List the boards of the organization that the person may see.",
+      "tags": [
+        "team",
+        "edge"
+      ]
+    },
+    {
+      "on": "server",
+      "method": "DELETE",
+      "pattern": "/api/edge/boards/{board}",
+      "name": "TakeBoardDownFromComputer",
+      "description": "Remove a board with all that is on it. What its members work on stays on their computers.",
+      "tags": [
+        "team",
+        "edge"
+      ]
+    },
+    {
+      "on": "server",
+      "method": "GET",
+      "pattern": "/api/edge/boards/{board}",
+      "name": "GetBoardFromComputer",
+      "description": "What has changed on a board after the revision in ?after=, or all of it.",
+      "tags": [
+        "team",
+        "edge"
+      ]
+    },
+    {
+      "on": "server",
+      "method": "PATCH",
+      "pattern": "/api/edge/boards/{board}",
+      "name": "ChangeBoardFromComputer",
+      "description": "Give a board another name or another owner.",
+      "tags": [
+        "team",
+        "edge"
+      ]
+    },
+    {
+      "on": "server",
+      "method": "POST",
+      "pattern": "/api/edge/boards/{board}/files",
+      "name": "KeepBoardFileFromComputer",
+      "description": "Store the body as a file for a task of the board.",
+      "tags": [
+        "team",
+        "files",
+        "edge"
+      ]
+    },
+    {
+      "on": "server",
+      "method": "GET",
+      "pattern": "/api/edge/boards/{board}/files/{file}",
+      "name": "ServeBoardFileFromComputer",
+      "description": "A file that belongs to a task of the board.",
+      "tags": [
+        "team",
+        "files",
+        "edge"
+      ]
+    },
+    {
+      "on": "server",
+      "method": "POST",
+      "pattern": "/api/edge/boards/{board}/tasks",
+      "name": "WriteBoardTaskFromComputer",
+      "description": "Add a task to the backlog of the board.",
+      "tags": [
+        "team",
+        "edge"
+      ]
+    },
+    {
+      "on": "server",
+      "method": "DELETE",
+      "pattern": "/api/edge/boards/{board}/tasks/{task}",
+      "name": "WithdrawBoardTaskFromComputer",
+      "description": "Take a task off the board that nobody works on.",
+      "tags": [
+        "team",
+        "edge"
+      ]
+    },
+    {
+      "on": "server",
+      "method": "GET",
+      "pattern": "/api/edge/boards/{board}/tasks/{task}",
+      "name": "GetBoardTaskFromComputer",
+      "description": "A task of the board with its whole text and what was said about it.",
+      "tags": [
+        "team",
+        "edge"
+      ]
+    },
+    {
+      "on": "server",
+      "method": "PATCH",
+      "pattern": "/api/edge/boards/{board}/tasks/{task}",
+      "name": "EditBoardTaskFromComputer",
+      "description": "Change the text of a task. It fails when somebody else has changed it meanwhile.",
+      "tags": [
+        "team",
+        "edge"
+      ]
+    },
+    {
+      "on": "server",
+      "method": "POST",
+      "pattern": "/api/edge/boards/{board}/tasks/{task}/messages",
+      "name": "SayOnBoardTaskFromComputer",
+      "description": "Say something about a task of the board.",
+      "tags": [
+        "team",
+        "edge"
+      ]
+    },
+    {
+      "on": "server",
+      "method": "POST",
+      "pattern": "/api/edge/boards/{board}/tasks/{task}/move",
+      "name": "MoveBoardTaskFromComputer",
+      "description": "Move a task to another place in the backlog of the board.",
+      "tags": [
+        "team",
+        "edge"
+      ]
+    },
+    {
+      "on": "server",
+      "method": "POST",
+      "pattern": "/api/edge/boards/{board}/tasks/{task}/owner",
+      "name": "ChangeBoardTaskOwnerFromComputer",
+      "description": "Take a task of the board, let go of it, or give it to somebody.",
+      "tags": [
+        "team",
+        "edge"
+      ]
+    },
+    {
+      "on": "server",
+      "method": "POST",
+      "pattern": "/api/edge/join",
+      "name": "AskToJoin",
+      "description": "Ask to join. The answer has the code that a person confirms, and the secret for the token.",
+      "tags": [
+        "computers",
+        "edge"
+      ]
+    },
+    {
+      "on": "server",
+      "method": "POST",
+      "pattern": "/api/edge/token",
+      "name": "FetchToken",
+      "description": "Exchange the secret for a token once a person has confirmed the code. Until then the answer is empty.",
+      "tags": [
+        "computers",
+        "edge"
+      ]
+    },
+    {
+      "on": "server",
+      "method": "GET",
+      "pattern": "/api/edge",
+      "name": "GetJoined",
+      "description": "Who the computer belongs to, and which organization it has joined.",
+      "tags": [
+        "computers",
+        "edge"
+      ]
+    },
+    {
+      "on": "server",
+      "method": "DELETE",
+      "pattern": "/api/edge",
+      "name": "LeaveServer",
+      "description": "Leave the organization. The token no longer counts.",
+      "tags": [
+        "computers",
+        "edge"
+      ]
+    },
+    {
+      "on": "server",
+      "method": "GET",
+      "pattern": "/api/edge/shipping",
+      "name": "GetOrganizationShippingFromComputer",
+      "description": "How the organization ships, or nothing when it leaves that to its members.",
+      "tags": [
+        "organizations",
+        "shipping",
+        "edge"
+      ]
+    },
+    {
+      "on": "server",
+      "method": "PUT",
+      "pattern": "/api/edge/rules",
+      "name": "ExchangeRules",
+      "description": "Say which rules the computer has and what its person has spent, and get the rules that hold.",
+      "tags": [
+        "rules",
+        "edge"
+      ]
+    },
+    {
+      "on": "server",
+      "method": "POST",
+      "pattern": "/api/edge/boards",
+      "name": "ShareBoard",
+      "description": "Share a board with whoever can read all of its repositories.",
+      "tags": [
+        "team",
+        "edge"
+      ]
+    },
+    {
+      "on": "server",
+      "method": "PUT",
+      "pattern": "/api/edge/boards/keys",
+      "name": "ShowBoardKeys",
+      "description": "Show the keys that the computer has found at the hosts, and get the boards that they open.",
+      "tags": [
+        "team",
+        "edge"
+      ]
+    },
+    {
+      "on": "server",
+      "method": "PUT",
+      "pattern": "/api/edge/boards/{board}/keys",
+      "name": "RenewBoardKeys",
+      "description": "Replace the keys of a board.",
+      "tags": [
+        "team",
+        "edge"
+      ]
+    },
+    {
+      "on": "server",
+      "method": "PUT",
+      "pattern": "/api/edge/boards/{board}/tasks/{task}/status",
+      "name": "ReportBoardTask",
+      "description": "Say how far the work on a task is that runs on this computer.",
+      "tags": [
+        "team",
+        "edge"
+      ]
+    },
+    {
+      "on": "server",
+      "method": "PUT",
+      "pattern": "/api/edge/boards/{board}/projects",
+      "name": "PutBoardProject",
+      "description": "Add a project to the board, or change it.",
+      "tags": [
+        "team",
+        "projects",
+        "edge"
+      ]
+    },
+    {
+      "on": "server",
+      "method": "POST",
+      "pattern": "/api/edge/boards/{board}/projects/{project}/lead",
+      "name": "HandOnBoardProject",
+      "description": "Give a project of the board another lead.",
+      "tags": [
+        "team",
+        "projects",
+        "edge"
+      ]
+    },
+    {
+      "on": "server",
+      "method": "GET",
+      "pattern": "/api/edge/boards/{board}/notes",
+      "name": "ListBoardNotes",
+      "description": "List the notes that are shared on the board, each with its version.",
+      "tags": [
+        "team",
+        "notes",
+        "edge"
+      ]
+    },
+    {
+      "on": "server",
+      "method": "GET",
+      "pattern": "/api/edge/boards/{board}/notes/{note}",
+      "name": "GetBoardNote",
+      "description": "A note that is shared on the board.",
+      "tags": [
+        "team",
+        "notes",
+        "edge"
+      ]
+    },
+    {
+      "on": "server",
+      "method": "PUT",
+      "pattern": "/api/edge/boards/{board}/notes/{note}",
+      "name": "PutBoardNote",
+      "description": "Share a note on the board, or change it. It fails when somebody else has changed it meanwhile.",
+      "tags": [
+        "team",
+        "notes",
+        "edge"
+      ]
+    },
+    {
+      "on": "server",
+      "method": "DELETE",
+      "pattern": "/api/edge/boards/{board}/notes/{note}",
+      "name": "TakeBoardNoteBack",
+      "description": "Stop sharing a note on the board.",
+      "tags": [
+        "team",
+        "notes",
+        "edge"
       ]
     }
   ]

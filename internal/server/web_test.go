@@ -86,7 +86,7 @@ func TestWeb_HasNothingOfAPerson(t *testing.T) {
 	mux, _ := webWith(t, company("https://wallfacer.example.com"))
 	for of, atLeast := range map[string]int{"/api/schedule": 1, "/api/calendars": 1, "/api/notices": 1, "/api/speech": 5, "/notes/{note}": 10, "/notes/{note}/sound": 6} {
 		asked := 0
-		for _, route := range apicontract.Routes {
+		for _, route := range apicontract.On(apicontract.Computer) {
 			if !strings.Contains(route.Pattern, of) {
 				continue
 			}

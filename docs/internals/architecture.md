@@ -147,7 +147,7 @@ The board does not ask again and again for tasks. `shell/useLiveTasks.ts` opens 
 
 | To change | Begin at |
 |---|---|
-| a route | `internal/apicontract/routes.go` and the table in `internal/edge/endpoints.go`, then `make api-contract` |
+| a route | the list in `internal/apicontract` and the table in `internal/edge/endpoints.go`, or in `internal/server` for one of `wallfacer web`, then `make api-contract` |
 | a field of a task | `internal/store/models.go`, then `go generate ./internal/store/`; another form of what is stored needs a [step that converts it](data-and-storage.md#what-earlier-versions-have-stored) |
 | what a person or the automation does to a task | `internal/work`, and `workOfBoard` in `internal/handler/task_work.go` for what the board does at each change |
 | what a run does | `Run` and `takeTurns` in `internal/runner/execute.go` |

@@ -141,7 +141,7 @@ func requireKey(apiKey string, admit func(*http.Request) (*http.Request, context
 // a request carry the server key in its address.
 func keyInURLMatcher() func(*http.Request) bool {
 	routes := http.NewServeMux()
-	for _, route := range apicontract.Routes {
+	for _, route := range apicontract.On(apicontract.Computer) {
 		if route.KeyInURL {
 			routes.Handle(route.FullPattern(), http.NotFoundHandler())
 		}
@@ -199,7 +199,7 @@ func openMatcher() func(*http.Request) bool {
 	for _, pattern := range []string{"GET /api/", "GET /internal/"} {
 		closed.Handle(pattern, http.NotFoundHandler())
 	}
-	for _, route := range apicontract.Routes {
+	for _, route := range apicontract.On(apicontract.Computer) {
 		if route.Open {
 			open.Handle(route.FullPattern(), http.NotFoundHandler())
 		} else {

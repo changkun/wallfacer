@@ -4,15 +4,16 @@
 package server
 
 import (
+	"cmp"
 	"errors"
 	"log/slog"
-	"maps"
 	"net/http"
 	"reflect"
 	"strconv"
-	"strings"
 	"time"
 
+	"latere.ai/x/wallfacer/internal/apicontract"
+	"latere.ai/x/wallfacer/internal/attachment"
 	"latere.ai/x/wallfacer/internal/failure"
 	"latere.ai/x/wallfacer/internal/pkg/sse"
 	"latere.ai/x/wallfacer/internal/reply"
@@ -90,48 +91,52 @@ const largestNote = 2 << 20
 // ofBoards answers a member of an organization, who asks in a browser or on a computer.
 type ofBoards func(http.ResponseWriter, *http.Request, boards.Caller)
 
-// boardRoutes are those of the boards that a team shares. People in a browser and
-// computers ask the same at two places, because each says in its own way who asks.
-func (s *Server) boardRoutes() map[string]http.HandlerFunc {
-	routes := map[string]http.HandlerFunc{
-		"GET /api/o/{org}/boards/{board}/live": s.member(s.streamSharedBoard),
-
-		"POST /api/edge/boards":                                 s.computer(s.shareBoard),
-		"PUT /api/edge/boards/keys":                             s.computer(s.showKeys),
-		"PUT /api/edge/boards/{board}/keys":                     s.computer(s.renewKeys),
-		"PUT /api/edge/boards/{board}/tasks/{task}/status":      s.computer(s.reportTask),
-		"PUT /api/edge/boards/{board}/projects":                 s.computer(s.putProject),
-		"POST /api/edge/boards/{board}/projects/{project}/lead": s.computer(s.handOnProject),
-		"GET /api/edge/boards/{board}/notes":                    s.computer(s.listNotes),
-		"GET /api/edge/boards/{board}/notes/{note}":             s.computer(s.showNote),
-		"DELETE /api/edge/boards/{board}/notes/{note}":          s.computer(s.takeNoteBack),
-	}
-	maps.Copy(routes, s.forBoth(map[string]ofBoards{
-		"GET /boards":                                s.listBoards,
-		"GET /boards/{board}":                        s.showBoard,
-		"PATCH /boards/{board}":                      s.changeBoard,
-		"DELETE /boards/{board}":                     s.takeBoardDown,
-		"POST /boards/{board}/tasks":                 s.writeTask,
-		"GET /boards/{board}/tasks/{task}":           s.showTask,
-		"PATCH /boards/{board}/tasks/{task}":         s.editTask,
-		"DELETE /boards/{board}/tasks/{task}":        s.withdrawTask,
-		"POST /boards/{board}/tasks/{task}/owner":    s.changeTaskOwner,
-		"POST /boards/{board}/tasks/{task}/move":     s.moveTask,
-		"POST /boards/{board}/tasks/{task}/messages": s.sayOnTask,
-		"GET /boards/{board}/files/{file}":           s.showFile,
-	}))
-	return routes
+// boardEndpoint is the endpoint of a route that people in a browser and computers have, at
+// two addresses, because each says in its own way who asks.
+type boardEndpoint struct {
+	serve     ofBoards
+	bodyLimit int64
 }
 
-// forBoth returns the routes of what people in a browser and computers ask for.
-func (s *Server) forBoth(what map[string]ofBoards) map[string]http.HandlerFunc {
-	routes := map[string]http.HandlerFunc{}
-	for route, handle := range what {
-		method, path, _ := strings.Cut(route, " ")
-		routes[method+" /api/o/{org}"+path] = s.member(handle)
-		routes[method+" /api/edge"+path] = s.computer(handle)
+// boardEndpoints returns the endpoints of the routes about the boards that a team shares.
+func (s *Server) boardEndpoints() map[string]endpoint {
+	table := map[string]endpoint{
+		"StreamBoard": {serve: s.member(s.streamSharedBoard)},
+
+		"ShareBoard":         {serve: s.computer(s.shareBoard)},
+		"ShowBoardKeys":      {serve: s.computer(s.showKeys)},
+		"RenewBoardKeys":     {serve: s.computer(s.renewKeys)},
+		"ReportBoardTask":    {serve: s.computer(s.reportTask)},
+		"PutBoardProject":    {serve: s.computer(s.putProject)},
+		"HandOnBoardProject": {serve: s.computer(s.handOnProject)},
+		"ListBoardNotes":     {serve: s.computer(s.listNotes)},
+		"GetBoardNote":       {serve: s.computer(s.showNote)},
+		"PutBoardNote":       {serve: s.computer(s.putNote), bodyLimit: largestNote},
+		"TakeBoardNoteBack":  {serve: s.computer(s.takeNoteBack)},
 	}
-	return routes
+	for name, p := range map[string]boardEndpoint{
+		"ListBoards":           {serve: s.listBoards},
+		"GetBoard":             {serve: s.showBoard},
+		"ChangeBoard":          {serve: s.changeBoard},
+		"TakeBoardDown":        {serve: s.takeBoardDown},
+		"WriteBoardTask":       {serve: s.writeTask},
+		"GetBoardTask":         {serve: s.showTask},
+		"EditBoardTask":        {serve: s.editTask},
+		"WithdrawBoardTask":    {serve: s.withdrawTask},
+		"ChangeBoardTaskOwner": {serve: s.changeTaskOwner},
+		"MoveBoardTask":        {serve: s.moveTask},
+		"SayOnBoardTask":       {serve: s.sayOnTask},
+		"KeepBoardFile":        {serve: s.keepFile, bodyLimit: attachment.MostBytes},
+		"ServeBoardFile":       {serve: s.showFile},
+	} {
+		table[name] = endpoint{serve: s.member(p.serve), bodyLimit: p.bodyLimit}
+		table[apicontract.FromComputer(name)] = endpoint{serve: s.computer(p.serve), bodyLimit: p.bodyLimit}
+	}
+	for name, p := range table {
+		p.bodyLimit = cmp.Or(p.bodyLimit, largestText)
+		table[name] = p
+	}
+	return table
 }
 
 func (s *Server) member(handle ofBoards) http.HandlerFunc {

@@ -3,16 +3,21 @@
 
 package apicontract
 
-import "net/http"
+import (
+	"net/http"
+	"slices"
+)
 
 // Route describes a single HTTP API endpoint.
 type Route struct {
+	// On is the program that answers it.
+	On Place
 	// Method is the HTTP verb: GET, POST, PUT, PATCH, or DELETE.
 	Method string
 	// Pattern is the URL pattern accepted by http.ServeMux (may contain {id}).
 	Pattern string
-	// Name is the name of the handler method in internal/handler (e.g.
-	// "ListTasks") and unique.
+	// Name is unique, and the program has the endpoint in its table under it. A
+	// handler in internal/handler is the method of this name (e.g. "ListTasks").
 	Name string
 	// Description is a short human-readable summary of what the route does.
 	Description string
@@ -20,11 +25,22 @@ type Route struct {
 	Tags []string
 	// KeyInURL marks an address that a browser opens without being able to set
 	// a header: an event stream, a WebSocket, an image or a download.
-	// The server key is accepted there as ?token= too.
+	// The key of the computer is accepted there as ?token= too.
 	KeyInURL bool
-	// Open marks an address that needs no key, because it is how one is got.
+	// Open marks an address of the computer that needs no key, because it is how
+	// one is got.
 	Open bool
 }
+
+// Place is a program that answers routes.
+type Place string
+
+const (
+	// Computer is `wallfacer run`, which has the code, the tasks and the agents of a person.
+	Computer Place = "computer"
+	// Server is `wallfacer web`, where a team meets.
+	Server Place = "server"
+)
 
 // FullPattern returns the combined "METHOD /pattern" string expected by
 // http.ServeMux.HandleFunc (Go 1.22+ syntax).
@@ -37,9 +53,33 @@ func (r Route) FullPattern() string {
 // may see it. Comments elsewhere write … in its place, as in …/tasks.
 const InWorkspace = "/api/o/{org}/w/{workspace}"
 
-// Routes is the single source of truth for all HTTP API endpoints.
-// The order here determines the order in generated artifacts.
-var Routes = []Route{
+// Routes is the single source of truth for all HTTP API endpoints: those of the
+// computer, which are below, and then those of the server, in routes_server.go. The
+// order determines the order in generated artifacts.
+//
+// No address is on both, so it tells a client whom to ask. The one exception is that
+// of OpenLive, which carries the streams of whichever program is asked.
+var Routes = slices.Concat(answeredOn(Computer, onComputer), answeredOn(Server, onServer))
+
+// On returns the routes that a program answers.
+func On(p Place) []Route {
+	var routes []Route
+	for _, r := range Routes {
+		if r.On == p {
+			routes = append(routes, r)
+		}
+	}
+	return routes
+}
+
+func answeredOn(p Place, routes []Route) []Route {
+	for i := range routes {
+		routes[i].On = p
+	}
+	return routes
+}
+
+var onComputer = []Route{
 
 	// --- Debug & monitoring ---
 
@@ -441,7 +481,7 @@ var Routes = []Route{
 
 	{
 		Method: http.MethodGet, Pattern: "/api/live", Name: "OpenLive",
-		Description: "WebSocket that carries every stream a page follows: it asks for one by its address and gets the answer in pieces; 403 when the origin is another host.",
+		Description: "WebSocket that carries every stream a page follows: it asks for one by its address and gets the answer in pieces; 403 when the origin is another host. The server has the same address for its own streams.",
 		Tags:        []string{"streams"},
 		KeyInURL:    true,
 	},

@@ -14,7 +14,7 @@ import (
 	"latere.ai/x/wallfacer/internal/live"
 )
 
-// endpoint is what stands behind one route of apicontract.Routes: its handler
+// endpoint is what stands behind one route of the contract: its handler
 // and what a request needs to reach it.
 type endpoint struct {
 	serve http.HandlerFunc // of a route about no workspace
@@ -50,8 +50,8 @@ func (e *Edge) guarded(p endpoint) http.Handler {
 	})
 }
 
-// endpoints returns the endpoint of every route in apicontract.Routes by the
-// route's name. all has the routes themselves, once they are mounted.
+// endpoints returns the endpoint of every route of the computer by the route's
+// name. all has the routes themselves, once they are mounted.
 func (e *Edge) endpoints(all http.Handler, docs *handler.Docs) map[string]endpoint {
 	table := coreEndpoints(e.core, all, docs)
 	maps.Copy(table, e.ownEndpoints())

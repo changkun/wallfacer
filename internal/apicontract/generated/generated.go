@@ -6,9 +6,7 @@
 package generated
 
 import (
-	"cmp"
 	"fmt"
-	"slices"
 	"strings"
 
 	"latere.ai/x/wallfacer/internal/apicontract"
@@ -37,52 +35,24 @@ func Files(root string) (map[string][]byte, error) {
 	}, nil
 }
 
-// routes returns the routes of the server on a person's computer, and after them those that
-// only the server for several people has.
+// routes returns those that a client asks for, with what each takes and gives.
 func routes(root string) ([]tstypes.Route, error) {
 	read, err := routetypes.Read(root, "internal/edge", "internal/server")
 	if err != nil {
 		return nil, err
 	}
-	ofEdge, ofServer := read[0], read[1]
+	on := map[apicontract.Place]map[string]routetypes.Route{apicontract.Computer: read[0], apicontract.Server: read[1]}
 	var all []tstypes.Route
-	known := map[string]bool{}
 	for _, r := range apicontract.Routes {
-		of, ok := ofEdge[r.Name]
+		if !r.ForClients() {
+			continue
+		}
+		of, ok := on[r.On][r.Name]
 		if !ok {
-			return nil, fmt.Errorf("route %s has no handler in internal/edge", r.Name)
+			return nil, fmt.Errorf("route %s has no handler on the %s", r.Name, r.On)
 		}
 		call := r.Method + " " + strings.TrimPrefix(r.Pattern, apicontract.InWorkspace)
-		known[call] = true
 		all = append(all, tstypes.Route{Call: call, Doc: r.Description, Route: of})
 	}
-	for _, r := range serverRoutes(ofServer) {
-		if known[r.Call] {
-			return nil, fmt.Errorf("both servers have %s, and the console could not tell their answers apart", r.Call)
-		}
-		all = append(all, r)
-	}
 	return all, nil
-}
-
-// serverRoutes returns the routes of the server for several people that a browser asks for, in
-// the order of their addresses. In its tables, those of a shared board stand without the
-// organization, because computers have them at another place.
-func serverRoutes(found map[string]routetypes.Route) []tstypes.Route {
-	var all []tstypes.Route
-	for name, r := range found {
-		method, path, _ := strings.Cut(name, " ")
-		if strings.HasPrefix(path, "/boards") {
-			path = "/api/o/{org}" + path
-		}
-		if strings.HasPrefix(path, "/api/") && !strings.HasPrefix(path, "/api/edge") {
-			all = append(all, tstypes.Route{Call: method + " " + path, Route: r})
-		}
-	}
-	slices.SortFunc(all, func(a, b tstypes.Route) int {
-		_, pathA, _ := strings.Cut(a.Call, " ")
-		_, pathB, _ := strings.Cut(b.Call, " ")
-		return cmp.Or(strings.Compare(pathA, pathB), strings.Compare(a.Call, b.Call))
-	})
-	return all
 }

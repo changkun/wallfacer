@@ -11,6 +11,7 @@ import (
 
 // routeJSON is the JSON representation emitted to docs/internals/api-contract.json.
 type routeJSON struct {
+	On          Place    `json:"on"`
 	Method      string   `json:"method"`
 	Pattern     string   `json:"pattern"`
 	Name        string   `json:"name"`
@@ -29,12 +30,12 @@ func GenerateContractJSON() ([]byte, error) {
 		rs[i] = routeJSON(r)
 	}
 	type contract struct {
-		GeneratedFrom string      `json:"generated_from"`
+		GeneratedFrom []string    `json:"generated_from"`
 		RouteCount    int         `json:"route_count"`
 		Routes        []routeJSON `json:"routes"`
 	}
 	c := contract{
-		GeneratedFrom: "internal/apicontract/routes.go",
+		GeneratedFrom: []string{"internal/apicontract/routes.go", "internal/apicontract/routes_server.go"},
 		RouteCount:    len(Routes),
 		Routes:        rs,
 	}
