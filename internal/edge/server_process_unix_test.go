@@ -21,9 +21,12 @@ import (
 	"syscall"
 	"testing"
 
+	"github.com/google/uuid"
+
 	"latere.ai/x/wallfacer/internal/pkg/procgroup"
 	"latere.ai/x/wallfacer/internal/running"
 	"latere.ai/x/wallfacer/internal/store"
+	"latere.ai/x/wallfacer/internal/store/storetest"
 	"latere.ai/x/wallfacer/internal/testenv/testwait"
 	"latere.ai/x/wallfacer/internal/workspace"
 )
@@ -169,15 +172,29 @@ func (p *serverProcess) begin(task, pids string) []procgroup.Mark {
 		})
 		marks = append(marks, mark)
 	}
+	if len(marks) != 2 {
+		p.Fatalf("the agent has written %q, want its id and the one of what it has started", raw)
+	}
 	return marks
 }
 
 // withAgent prepares the folder of a server with one task, whose agent starts a program,
 // writes the ids of both into the file pids, and works until it is stopped.
+//
+// The task has a title. For one without, the server starts the same program a second time, at
+// the same moment, to write one: pids would then have the ids of either, or be empty.
 func withAgent(t *testing.T) (s *workspaceServer, task, pids string) {
 	t.Helper()
 	s = newWorkspaceServer(t)
 	_, task = s.add("first", store.TaskStatusBacklog)
+	st, err := storetest.NewFileStore(t, filepath.Join(s.configDir, "data", s.list[0].DataKey))
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer st.Close()
+	if err := st.UpdateTaskTitle(t.Context(), uuid.MustParse(filepath.Base(task)), "Build it"); err != nil {
+		t.Fatal(err)
+	}
 	if err := workspace.SaveGroups(s.configDir, s.list); err != nil {
 		t.Fatal(err)
 	}
