@@ -2,7 +2,7 @@
 // merged; and the switches of the workspace start and merge without a person.
 import type { CommentThread, HookRun, OversightPhase, Task, TaskDiff, TaskEvent, TaskUsage, TurnUsageRecord, WorkVerdict } from '../src/api/types.gen';
 import { leavesOpen } from '../src/task/notes';
-import { MODEL, type Step, type Work, perform, usageOf } from './agent';
+import { MODEL, type Part, type Step, type Work, perform, usageOf } from './agent';
 import { answer } from './comments';
 import { Refusal } from './refusal';
 import { checked, merged, mergedBy, pushed } from './shippingState';
@@ -38,7 +38,8 @@ export class Board {
   /** How to stop the agents that work, by their tasks. */
   private readonly working = new Map<string, () => void>();
 
-  constructor(private readonly world: World, private readonly script: Script) {}
+  /** Agents go on when `goes` is fulfilled: while a film waits to begin, they stay at what they do. */
+  constructor(private readonly world: World, private readonly script: Script, private readonly goes = Promise.resolve()) {}
 
   // ---- An agent works
 
@@ -86,7 +87,7 @@ export class Board {
     const output = await this.world.outputOf(id);
     output.turn(turn);
     this.working.set(id, perform(work, {
-      folder: inWorktree(id), say: (event) => output.say(event),
+      folder: inWorktree(id), say: (event) => output.say(event), does: (action) => this.world.does(id, action), goes: this.goes,
       done: () => { this.working.delete(id); output.end(); void this.handOver(id, work, turn, started); },
     }));
   }
@@ -199,7 +200,19 @@ export class Board {
     for (const { id } of next.slice(0, Math.max(0, room))) this.start(id, 'auto_promote');
   }
 
-  /** An agent that has been at work since the demo was opened comes to its end. */
+  /** An agent has been at work since before the demo was opened. It does this while its command runs, and then comes to its end. */
+  async goOn(id: string, work: Part, during: string) {
+    const begins = () => {};
+    this.working.set(id, begins);
+    const output = await this.world.outputOf(id);
+    if (this.working.get(id) !== begins) return; // somebody has stopped it
+    this.working.set(id, perform(work, {
+      folder: inWorktree(id), during, goes: this.goes, say: (event) => { if (event.kind !== 'system_init') output.say(event); }, does: (action) => this.world.does(id, action),
+      done: () => { this.working.delete(id); void this.finish(id); },
+    }));
+  }
+
+  /** Such an agent comes to its end. */
   async finish(id: string) {
     const task = this.world.task(id);
     if (task.status !== 'in_progress' || this.working.has(id)) return;
@@ -211,7 +224,7 @@ export class Board {
     this.world.change(id, { inbox: undefined });
     await this.deliver(id, waited, turn);
     this.working.set(id, perform(work, {
-      folder: inWorktree(id), say: (event) => { if (event.kind !== 'system_init') output.say(event); },
+      folder: inWorktree(id), say: (event) => { if (event.kind !== 'system_init') output.say(event); }, does: (action) => this.world.does(id, action),
       done: () => { this.working.delete(id); output.end(); void this.handOver(id, work, turn, task.steps?.at(-1)?.started ?? now()); },
     }));
   }

@@ -10,7 +10,7 @@ import { keepScrollInside } from './film/still';
 import { replaceMedia } from './media';
 import { serverOf } from './server';
 import { ShellSocket } from './shell';
-import { answered, script, SIGN_OUT } from './stories';
+import { answered, script } from './stories';
 import { beginWork } from './stories/atWork';
 import { Talk } from './talk';
 import { fetchFrom, socketFrom } from './transport';
@@ -21,8 +21,6 @@ import { World } from './world';
 const asked = new URLSearchParams(location.search);
 const theme = asked.get('theme');
 const film = filmOf(asked.get('film'));
-/** A task has been worked on since before the demo was opened, and its agent ends once somebody has had a look. */
-const ENDS_MS = 45_000;
 
 // No await stands outside a function: the console shares files with this one, and would wait for it.
 async function open() {
@@ -32,7 +30,9 @@ async function open() {
   if (isTheme(theme)) localStorage.setItem('wallfacer-theme', theme);
 
   const world = await World.open();
-  const board = new Board(world, script);
+  const held = film && asked.has('held');
+  let go = () => {};
+  const board = new Board(world, script, held ? new Promise((resolve) => { go = resolve; }) : undefined);
   beginWork(world, board);
   const server = serverOf({ world, board, talk: new Talk(world, answered) });
   window.fetch = fetchFrom(server, window.fetch.bind(window));
@@ -46,8 +46,11 @@ async function open() {
   const { start } = await import('../src/main');
   await start(history);
   tell({ demo: 'ready' });
-  hear(film && play(film, asked.has('held')));
-  setTimeout(() => { void board.finish(SIGN_OUT); }, ENDS_MS);
+  const playing = film && play(film, !!held);
+  hear(playing && {
+    hold: (on) => { playing.hold(on); if (!on) go(); },
+    leave: () => { playing.leave(); go(); },
+  });
 }
 
 void open();

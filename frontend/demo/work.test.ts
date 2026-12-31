@@ -5,6 +5,7 @@ import { pullsOf } from '../src/landing/pulls';
 import type { Given } from './transport';
 import { serverOf } from './server';
 import { answered, script } from './stories';
+import { beginWork } from './stories/atWork';
 import { Talk } from './talk';
 import { Board } from './work';
 import { World } from './world';
@@ -43,6 +44,43 @@ describe('an agent', () => {
     expect(waiting()).toBe(before + 1);
     expect((await world.outputOf(IMPORT)).read()).toContain('"kind":"tool_start"');
     expect(new Set(told)).toEqual(new Set(['task-updated', 'counts', 'agents']));
+  });
+
+  it('says what it does at each moment, in place of the thoughts between that take less than a second', async () => {
+    const seen: string[] = [];
+    world.channels.listen('/tasks/stream', () => {
+      const { action } = world.agents().find((a) => a.id === IMPORT) ?? {};
+      const does = action ? [action.tool, action.on].filter(Boolean).join(' ') || 'thinks' : 'nothing';
+      if (seen.at(-1) !== does) seen.push(does);
+    });
+    board.start(IMPORT);
+    await pass(20);
+    expect(seen.slice(0, 7)).toEqual(['nothing', 'thinks', 'Read internal/cli/cli.go', 'Read internal/entries/store.go', 'thinks', 'Edit internal/entries/store.go', 'Write internal/cli/import.go']);
+    expect(seen.slice(-3)).toEqual(['Bash make test', 'thinks', 'nothing']);
+  });
+
+  it('that worked before the demo was opened does something else every few seconds, once the film begins', async () => {
+    vi.useRealTimers();
+    let go = () => {};
+    board = new Board(world, script, new Promise((resolve) => { go = resolve; }));
+    await world.outputOf(SIGN_OUT);
+    vi.useFakeTimers();
+    beginWork(world, board);
+    const now = () => world.agents().map(({ action }) => [action?.tool, action?.on].join(' '));
+    await pass(20);
+    const first = now();
+    expect(first.sort()).toEqual(['Bash go test -race -count=50 ./...', 'Read internal/entries/store.go', 'Read internal/report/list.go']);
+    go();
+    let longest = 0;
+    await pass(6);
+    for (let at = 6; at < 48; at += 1) {
+      await pass(1);
+      for (const { action } of world.agents()) longest = Math.max(longest, Date.now() - Date.parse(action!.since));
+    }
+    expect(longest).toBeLessThan(6000);
+    expect(world.task(SIGN_OUT).status).toBe('in_progress');
+    await pass(12);
+    expect(world.task(SIGN_OUT)).toMatchObject({ status: 'waiting', result: expect.stringContaining('agentlog logout') });
   });
 
   it('answers a comment, and the changes are others after it', async () => {

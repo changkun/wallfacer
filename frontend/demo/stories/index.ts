@@ -13,7 +13,6 @@ import { runningEntry } from './running';
 /** The tasks of the demo data for which work is written down, by the beginning of their IDs. */
 const CSV = '44444444-4444-4444-8444-444444444444';
 const RUNNING = '99999999-9999-4999-8999-999999999999';
-export const SIGN_OUT = '33333333-3333-4333-8333-333333333333';
 const WORK: Record<string, Work> = {
   '33333333': signOut, '55555555': byTag, '66666666': signInOnPage, '77777777': month, '88888888': importing,
 };

@@ -1,6 +1,6 @@
 // The state of the demo. All that can change is here once: the board, the Inbox, the numbers of
 // the sidebar and the streams read it, so that they always agree.
-import type { AgentAtWork, ChatMessage, ChatSession, CommentList, FolderGit, Notice, Preview, ShippingPage, Task, TaskCounts, TaskEvent, WorkspaceState } from '../src/api/types.gen';
+import type { AgentAction, AgentAtWork, ChatMessage, ChatSession, CommentList, FolderGit, Notice, Preview, ShippingPage, Task, TaskCounts, TaskEvent, WorkspaceState } from '../src/api/types.gen';
 import { answerTo, recorded } from './answers';
 import { Channels } from './channels';
 import { answer } from './comments';
@@ -35,6 +35,8 @@ export class World {
   readonly channels = new Channels();
   readonly outputs = new Map<string, Output>();
   readonly events = new Map<string, TaskEvent[]>();
+  /** What the agents of the tasks do at this moment. */
+  private readonly actions = new Map<string, AgentAction>();
   /** The chat whose agent answers now, or ''. */
   answering = '';
   /** The apps that run, one from the working copy of a task. */
@@ -100,6 +102,7 @@ export class World {
   /** Changes the task in place, so what it was has to be read before. */
   change(id: string, change: Partial<Task>): Task {
     const task = Object.assign(this.task(id), change, { updated_at: now() });
+    if (task.status !== 'in_progress') this.actions.delete(id);
     this.tell(task);
     return task;
   }
@@ -110,6 +113,15 @@ export class World {
     this.channels.tell('/tasks/stream', 'agents', this.agents());
   }
 
+  /** What the agent of a task does from now on. Nothing is what is not known. */
+  does(id: string, action?: AgentAction) {
+    const last = this.actions.get(id);
+    if (action && last && action.tool === last.tool && action.on === last.on) return;
+    if (action) this.actions.set(id, action);
+    else this.actions.delete(id);
+    this.channels.tell('/tasks/stream', 'agents', this.agents());
+  }
+
   counts(): TaskCounts[] {
     const count = (...of: Task['status'][]) => this.tasks.filter((t) => t.kind !== 'routine' && of.includes(t.status)).length;
     return [{ workspace: this.workspace.workspace.id, in_progress: count('in_progress', 'committing'), waiting: count('waiting', 'failed') }];
@@ -117,7 +129,7 @@ export class World {
 
   agents(): AgentAtWork[] {
     const chat = this.answering ? [{ kind: 'chat' as const, id: this.answering, started_at: now() }] : [];
-    return [...this.tasks.filter((t) => t.status === 'in_progress').map((t): AgentAtWork => ({ kind: 'task', id: t.id, activity: 'implementation', started_at: t.steps?.at(-1)?.started ?? t.updated_at })), ...chat];
+    return [...this.tasks.filter((t) => t.status === 'in_progress').map((t): AgentAtWork => ({ kind: 'task', id: t.id, activity: 'implementation', started_at: t.steps?.at(-1)?.started ?? t.updated_at, action: this.actions.get(t.id) })), ...chat];
   }
 
   /** The timeline of a task. */

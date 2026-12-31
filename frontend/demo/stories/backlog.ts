@@ -1,5 +1,5 @@
 // What agents do for the tasks that are on the board when the demo is opened.
-import type { Work } from '../agent';
+import type { Part, Work } from '../agent';
 import { added, changed } from '../diff';
 
 const TESTS = 'go vet ./...\ngo test ./...\nok  \tagentlog/internal/api\t0.201s\nok  \tagentlog/internal/cli\t0.094s\nok  \tagentlog/internal/entries\t0.040s\nok  \tagentlog/internal/report\t0.031s';
@@ -126,6 +126,7 @@ export const month: Work = {
 /** Sign out and forget the token. Its agent is at work when the demo is opened, so only the end is here. */
 export const signOut: Work = {
   steps: [
+    { end: 'toolu_0022', gives: 'ok  \tagentlog/internal/cli\t4.402s\nok  \tagentlog/internal/oauth\t3.118s' },
     { say: 'All 50 runs pass. The command is missing in the docs.' },
     { edit: 'docs/usage.md', from: '| `agentlog start <project> [note]` |', to: '| `agentlog logout` |' },
     { run: 'make test', about: 'Run all tests', gives: TESTS },
@@ -149,4 +150,19 @@ export const byTag: Work = {
   answer: '`agentlog week --by tag` adds up the hours by the tags in the notes. An entry with two tags counts for both, and one without a tag stands under `no tag`.',
   commit: 'report: add up the hours by tag',
   evidence: [{ says: 'The hours are added up by tag.', by: 'test', run: 'go test -run TestByTag ./internal/report', after: 'ok  \tagentlog/internal/report\t0.030s' }],
+};
+
+export const SIGN_OUT = '33333333-3333-4333-8333-333333333333';
+/** What the recording has begun last for it, and what its agent does while that runs. */
+export const FIFTY_RUNS = 'go test -race -count=50 ./...';
+export const whileRunning: Part = {
+  steps: [
+    { say: 'The runs take a while. Meanwhile I look at what else uses the token.' },
+    { search: 'token.json', in: 'internal' }, { read: 'internal/oauth/file.go' }, { read: 'internal/api/server.go' },
+    { search: 'Revoke', in: 'internal' }, { read: 'internal/cli/auth_test.go' },
+    { run: 'go vet ./internal/cli', about: 'Look for mistakes in the commands', gives: '' },
+    { say: 'Nothing else keeps it. The docs come next.' },
+    { read: 'docs/usage.md' }, { search: 'login', in: 'docs' }, { read: 'README.md' },
+  ],
+  seconds: 45,
 };

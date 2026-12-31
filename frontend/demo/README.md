@@ -26,7 +26,7 @@ A film finds its controls by the names in the language tables of the console. Wh
 
 ## Speaking to it
 
-The address says what it begins with: `?film=board` plays a film, `&held` loads it and waits until it is let go, `?theme=light` or `dark`, and `?lang=en` or `zh`. Without a language it takes that of the browser. Without a film it is the console on the board, or on the page behind the `#`, as in `#/inbox`.
+The address says what it begins with: `?film=board` plays a film, `&held` loads it and waits until it is let go, and so long the agents stay at what they do, `?theme=light` or `dark`, and `?lang=en` or `zh`. Without a language it takes that of the browser. Without a film it is the console on the board, or on the page behind the `#`, as in `#/inbox`.
 
 The start page of the website has it in a frame, see `site/src/client/demo.ts`. The two speak with `postMessage`, and only a page of the same origin that holds the frame is heard.
 
