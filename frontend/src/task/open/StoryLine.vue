@@ -63,7 +63,7 @@ const glyphOf = ({ state }: Entry) => (state && ['waiting', 'done', 'failed', 'c
   gap: 6px;
   min-height: max(var(--h-control), var(--touch));
   margin-inline: -8px;
-  padding: 0 8px;
+  padding: 5px 8px;
   border-radius: var(--r-sm);
   color: var(--ink-3);
   list-style: none;

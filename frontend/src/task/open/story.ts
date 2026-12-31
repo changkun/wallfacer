@@ -11,7 +11,7 @@ import { isWorking } from '../../lib/taskStatus';
 import type { ActivityRow } from '../../steps/events';
 import type { TurnDone } from '../../steps/turns';
 import { agentOfTurn, costOfTurns, isOfHook, turnName } from '../turns';
-import { answersOf, attemptStart, entriesOf, HAPPENED, turnsIn, type Entry, type TurnSpan } from './events';
+import { answersOf, attemptStart, entriesOf, HAPPENED, plansOf, turnsIn, type Entry, type TurnSpan } from './events';
 
 /** What stands under a heading, in its order: steps, and what has happened while they were done. */
 export type Part = { rows: ActivityRow[] } | { entry: Entry };
@@ -100,7 +100,7 @@ function inOrder({ task, events, turns }: Told): (Entry | Block)[] {
     return [span, { ...span, rows: done?.rows ?? [], answer: done?.answer || answer?.text || '', cut: !!answer?.cut, within: [] }];
   }));
   const placed: { id: number; is: Entry | Block }[] = [...blocks].map(([span, is]) => ({ id: span.id, is }));
-  for (const entry of entriesOf(events)) {
+  for (const entry of [...entriesOf(events), ...plansOf(task, events)].sort((a, b) => a.id - b.id)) {
     const during = spans.findLast((s) => s.id < entry.id && s.endId !== undefined && entry.id < s.endId);
     if (during) blocks.get(during)!.within.push(entry);
     else placed.push({ id: entry.id, is: entry });

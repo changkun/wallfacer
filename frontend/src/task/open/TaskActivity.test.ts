@@ -159,6 +159,22 @@ describe('the story of a task', () => {
     expect(document.querySelector('details[open]')!.textContent).toContain('It was cancelled.');
   });
 
+  it('says why the agent has split the work or changed that, when it did, with the names of the parts', async () => {
+    const plan = [
+      { turn: 1, at: today('10:05:00'), why: 'Both formats share the reader, so that comes first.', added: ['reader', 'csv'] },
+      { turn: 2, at: today('10:22:00'), added: ['quotes'], changed: ['csv'], cancelled: ['excel'] },
+    ];
+    await open({ turns: 2, plan }, { 'GET /tasks/t1/events': historyOf(happened()) });
+    await printed(...work);
+    expect(items()).toEqual([
+      'Started 10:00', expect.stringMatching(/^Turn 1/), 'It greets.', 'Parts: Both formats share the reader, so that comes first. 10:05', 'Shorter, please', expect.stringMatching(/^Turn 2/), 'It is shorter.', 'Parts changed 10:22', 'Waiting 10:22',
+    ]);
+    const [first, second] = [...document.querySelectorAll('.happened')].filter((e) => e.textContent!.includes('Parts'));
+    expect(textsIn(first)).toContain('Added: reader, csv');
+    expect(textsIn(second)).toContain('Changed: csv Cancelled: excel');
+    expect(textsIn(second)).toContain('Added: quotes');
+  });
+
   it('has the files of a message, also when there are two without a text', async () => {
     const message = (n: string, name: string) => event('message', { id: n, from: { kind: 'person' }, text: '', files: [aKept(n, name)] });
     await open({}, { 'GET /tasks/t1/events': historyOf([message('m1', 'a.txt'), message('m2', 'b.txt')]) });

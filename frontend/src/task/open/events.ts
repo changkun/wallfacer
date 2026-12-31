@@ -249,6 +249,18 @@ export function entriesOf(events: TaskEvent[]): Entry[] {
   return entries;
 }
 
+/**
+ * How the agent of a task has split its work, and each change of that, with the names of the parts
+ * one press away. The task keeps them itself, so each gets its place in the history by its time.
+ */
+export function plansOf({ plan = [] }: Pick<Task, 'plan'>, events: TaskEvent[]): Entry[] {
+  return plan.map(({ at, why, added, changed, cancelled }, i) => {
+    const next = events.find((e) => instant(e.created_at) > instant(at))?.id ?? (events.at(-1)?.id ?? 0) + 1;
+    const names = [added?.length && t('Added: {0}', added.join(t(', '))), changed?.length && t('Changed: {0}', changed.join(t(', '))), cancelled?.length && t('Cancelled: {0}', cancelled.join(t(', ')))];
+    return { id: next - 1 + (i + 1) / (plan.length + 1), at, text: why ? t('Parts: {0}', why) : t('Parts changed'), body: names.filter(Boolean).map((line) => `- ${line}`).join('\n') || undefined, tone: 'neutral' };
+  });
+}
+
 /** Since when the task has the state that it is in, or NaN. */
 export const stateStart = (events: TaskEvent[]): number => instant(events.findLast((e) => e.event_type === 'state_change')?.created_at);
 
