@@ -54,10 +54,10 @@ export const INSTALL = 'curl -fsSL https://raw.githubusercontent.com/changkun/wa
 
 const newest = (file: string) => `${REPOSITORY}/releases/latest/download/${file}`;
 export const FILES = [
-  { name: 'Linux x86-64', url: newest('wallfacer-linux-amd64') },
-  { name: 'Linux ARM64', url: newest('wallfacer-linux-arm64') },
-  { name: 'Windows x86-64', url: newest('wallfacer-windows-amd64.exe') },
-];
+  { system: 'linux', name: 'Linux x86-64', url: newest('wallfacer-linux-amd64') },
+  { system: 'linux', name: 'Linux ARM64', url: newest('wallfacer-linux-arm64') },
+  { system: 'windows', name: 'Windows x86-64', url: newest('wallfacer-windows-amd64.exe') },
+] as const;
 
 export const en: Text = {
   lang: 'en',
@@ -147,7 +147,7 @@ export const en: Text = {
       { id: 'create', name: 'Create tasks, also those that an agent proposes in the Inbox' }, { id: 'start', name: 'Start the tasks' }, { id: 'check', name: 'Check the results' },
       { id: 'repair', name: 'Fix failed checks and answer reviews' }, { id: 'accept', name: 'Accept the results' }, { id: 'release', name: 'Release a version' }, { id: 'failed', name: 'Look at tasks that failed' },
     ],
-    by: { you: 'Done by hand', wallfacer: 'Done autonomously', nobody: 'Not done' },
+    by: { you: 'Done by hand', wallfacer: 'Done autonomously' },
   },
   facts: {
     title: 'Data, models and costs',
@@ -264,7 +264,7 @@ export const zh: Text = {
       { id: 'create', name: '新建任务，包括 agent 在收件箱中建议的任务' }, { id: 'start', name: '开始任务' }, { id: 'check', name: '检查结果' },
       { id: 'repair', name: '修复未通过的检查，回应评审意见' }, { id: 'accept', name: '验收结果' }, { id: 'release', name: '发布新版本' }, { id: 'failed', name: '查看失败的任务' },
     ],
-    by: { you: '人工完成', wallfacer: '自主完成', nobody: '无人处理' },
+    by: { you: '人工完成', wallfacer: '自主完成' },
   },
   facts: {
     title: '数据、模型和费用',

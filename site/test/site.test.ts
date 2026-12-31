@@ -150,8 +150,8 @@ describe('both languages', () => {
       expect(listed.sort()).toEqual(text.autonomy.steps.map((step) => `${step.id}: ${doerOf(step.id, on)}`).sort());
     }
   });
-  test('say that nobody checks a task when Merge is on', () => {
-    expect([['submit'], []].map((on) => doerOf('check', on))).toEqual(['nobody', 'you']);
+  test('leave it to the person to check the results, also when Merge is on', () => {
+    expect([['submit'], []].map((on) => doerOf('check', on))).toEqual(['you', 'you']);
   });
 });
 

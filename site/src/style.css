@@ -59,7 +59,8 @@ a > .icon { margin-left: 0.35em; }
 .bottom { margin-top: 88px; border-top: 1px solid var(--rule); color: var(--ink-3); font-size: 14px; }
 .bottom .wide { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 10px 32px; padding: 26px 0 34px; }
 .bottom nav { display: flex; flex-wrap: wrap; gap: 6px 22px; }
-.bottom a { color: var(--ink-2); }
+.bottom a { color: var(--ink-2); text-decoration: none; }
+.bottom a:hover { color: var(--ink); }
 
 .button { display: inline-flex; align-items: center; height: 36px; padding: 0 13px; border: 1px solid var(--rule); border-radius: 8px; background: var(--bg-card); color: var(--ink); font-size: 14px; font-weight: var(--fw-medium); text-decoration: none; }
 .button:hover { border-color: var(--ink-4); }
@@ -75,10 +76,11 @@ a > .icon { margin-left: 0.35em; }
 main > section { font-size: 15px; }
 section.wide { margin-top: 80px; }
 section > h2, .heading h2 { margin-bottom: 20px; font-size: 23px; }
-section.hero { display: grid; grid-template-columns: 400px minmax(0, 1fr); gap: 20px 64px; align-items: center; margin-top: 44px; }
-.hero h1 { font-size: 38px; line-height: 1.12; letter-spacing: -0.024em; }
+section.hero { display: grid; grid-template-columns: minmax(0, 1fr) 656px; gap: 20px 40px; align-items: center; margin-top: 44px; }
+/* Each of the two sentences has one line, however narrow the window is. --long is the longer one. */
+.hero h1 { --long: 14.2; font-size: 31px; line-height: 1.2; letter-spacing: -0.024em; white-space: nowrap; }
 .hero h1 span { display: block; }
-:lang(zh) .hero h1 { word-break: keep-all; letter-spacing: 0; line-height: 1.35; font-size: 34px; }
+:lang(zh) .hero h1 { --long: 11.2; letter-spacing: 0; line-height: 1.35; font-size: 34px; }
 .lead { color: var(--ink-2); font-size: 16px; }
 .hero-start { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 20px; }
 .runs { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 18px; margin-top: 20px; color: var(--ink-3); font-size: 14px; }
@@ -175,13 +177,17 @@ section.demo { display: grid; grid-template-columns: minmax(0, 1fr); gap: 16px; 
 .install > h2 { grid-column: 1 / -1; margin: 0 0 -6px; }
 .install h3 { margin-bottom: 10px; font-size: 15px; letter-spacing: 0; }
 .install .note { margin-top: 10px; }
+.install-main h3 { display: flex; align-items: center; gap: 7px; }
+.install .mark { height: 1.2em; }
+.install-main h3 .mark + .mark { margin-right: 2px; }
 .install-files p:first-of-type { display: flex; flex-wrap: wrap; gap: 8px; }
-.install-files .button { height: 44px; }
+.install-files .button { gap: 8px; height: 44px; }
 .install-needs ul { padding-left: 20px; list-style: disc; }
 .install-needs li::marker { color: var(--ink-3); }
 .install-first dl > div { display: grid; grid-template-columns: 160px 1fr; gap: 4px 16px; padding: 3px 0; }
 .install-first dd { color: var(--ink-2); }
 .install-first p { margin-top: 10px; }
+.install-first p a { text-decoration: none; } /* its arrow says that it leads on */
 
 /* Documents */
 .doc { display: grid; grid-template-columns: 200px minmax(0, 1fr) 190px; gap: 0 44px; }
@@ -249,11 +255,9 @@ section.demo { display: grid; grid-template-columns: minmax(0, 1fr); gap: 16px; 
   .doc { grid-template-columns: 190px minmax(0, 1fr); }
   .doc:not(.doc--changelog) .contents, .doc > div { display: none; }
 }
-@media (min-width: 1100px) and (max-width: 1180px) {
-  .runs > span:first-child { flex-basis: 100%; } /* the logos then have one line */
-}
-@media (max-width: 1099px) {
+@media (max-width: 1167px) {
   section.hero { grid-template-columns: minmax(0, 1fr); }
+  .hero h1, :lang(zh) .hero h1 { font-size: min(38px, (100vw - 48px) / var(--long)); }
 }
 @media (max-width: 899px) {
   .doc { display: block; }
@@ -284,7 +288,7 @@ section.demo { display: grid; grid-template-columns: minmax(0, 1fr); gap: 16px; 
   section.wide { margin-top: 68px; }
   section.hero { margin-top: 32px; }
   section.demo { width: calc(100% - 36px); margin-top: 32px; }
-  .hero h1, :lang(zh) .hero h1 { font-size: 31px; }
+  .hero h1, :lang(zh) .hero h1 { font-size: min(31px, (100vw - 36px) / var(--long)); }
   .roomy { display: none !important; }
   .top nav > * { padding: 0 9px; }
   .runs > span:first-child { flex-basis: 100%; }

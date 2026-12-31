@@ -1,6 +1,6 @@
 import type { Assets } from './assets.ts';
 import { escapeHtml, rootOf } from './html.ts';
-import { accounts, icons, ofConsole } from './icons.ts';
+import { accounts, icons, ofConsole, systems } from './icons.ts';
 import { page } from './layout.ts';
 import { doerOf, type Doer, type SwitchId } from './steps.ts';
 import { FILES, INSTALL, REPOSITORY, type Case, type Film, type Text } from './text.ts';
@@ -73,7 +73,7 @@ function autonomy(text: Text): string {
 <div class="heading"><h2 id="autonomy-title">${a.title}</h2><p>${a.text}</p></div>
 <div class="autonomy-row">
 <ul class="switches">${a.switches.map((s) => `<li><label><input type="checkbox" role="switch" name="${s.id}"${ON.includes(s.id) ? ' checked' : ''}><span class="switch" aria-hidden="true"></span><span class="switch-text"><b>${s.name}</b>${s.text ? `<small>${s.text}</small>` : ''}</span></label></li>`).join('')}</ul>
-<div class="doers" aria-live="polite">${(['you', 'wallfacer', 'nobody'] as const).map((doer) => group(doer, a.by[doer])).join('')}</div>
+<div class="doers" aria-live="polite">${(['you', 'wallfacer'] as const).map((doer) => group(doer, a.by[doer])).join('')}</div>
 </div>
 </section>`;
 }
@@ -89,8 +89,8 @@ function install(text: Text, root: string): string {
   const { install: i } = text;
   return `<section class="install wide" id="install" aria-labelledby="install-title">
 <h2 id="install-title">${i.title}</h2>
-<div class="install-main"><h3>${i.command.title}</h3>${command(INSTALL, text)}<p class="note">${i.command.text}</p></div>
-<div class="install-files"><h3>${i.files.title}</h3><p>${FILES.map((f) => `<a class="button" href="${f.url}">${f.name}</a>`).join(' ')}</p><p class="note">${i.files.text} <a href="${REPOSITORY}/releases/latest">${i.files.all}</a></p></div>
+<div class="install-main"><h3>${systems.mac}${systems.linux}${i.command.title}</h3>${command(INSTALL, text)}<p class="note">${i.command.text}</p></div>
+<div class="install-files"><h3>${i.files.title}</h3><p>${FILES.map((f) => `<a class="button" href="${f.url}">${systems[f.system]}${f.name}</a>`).join(' ')}</p><p class="note">${i.files.text} <a href="${REPOSITORY}/releases/latest">${i.files.all}</a></p></div>
 <div class="install-needs"><h3>${i.needs.title}</h3><ul>${i.needs.list.map((n) => `<li>${n}</li>`).join('')}</ul></div>
 <div class="install-first"><h3>${i.first.title}</h3><dl>${i.first.steps.map((s) => `<div><dt><code>${s.command}</code></dt><dd>${s.text}</dd></div>`).join('')}</dl><p><a href="${root}${text.path}docs/getting-started/">${i.first.next}${icons.arrow}</a></p></div>
 </section>`;
