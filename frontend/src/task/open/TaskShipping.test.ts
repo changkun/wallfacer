@@ -56,10 +56,11 @@ test('its place in the line, and what is not known without GitHub', async () => 
 
 const REVIEWS = {
   told: ['R1'],
+  comments: [],
   reviews: [{
     id: 'R1', author: 'anna', known: true, changes: true, approves: false, text: 'Two things', url: 'https://x/r1', at: '2026-01-02T10:00:00Z', comments: [
-      { thread: 'T1', resolved: false, path: 'store.go', line: 42, text: 'Use a map', url: 'https://x/c1' },
-      { thread: 'T2', resolved: true, path: 'main.go', line: 0, text: 'Typo', url: 'https://x/c2' },
+      { thread: 'T1', resolved: false, path: 'store.go', line: 42, removed: false, code: 'list = append(list, name)', text: 'Use a map', url: 'https://x/c1', replies: [] },
+      { thread: 'T2', resolved: true, path: 'main.go', line: 0, removed: false, code: '', text: 'Typo', url: 'https://x/c2', replies: [] },
     ],
   }],
 };
@@ -88,6 +89,18 @@ test('a review is read, sent to the agent and answered', async () => {
     { folder: '/code/tally', number: 8, text: 'It is a map now.' },
   ]);
   expect(document.querySelector('[aria-label="Your reply to anna"]')).toBeNull();
+});
+
+test('a pull request without a review opens for the comments below it', async () => {
+  const comments = [{ author: 'cleo', text: 'When is it out?', url: '', at: '2026-01-02T10:00:00Z' }];
+  await open([aWay({ pull: aPull({ comments: 1 }), stages: [stage('pull', 'done'), stage('review', 'waits')] })], { 'GET /shipping/reviews': { reviews: [], comments, told: [] } });
+  await press('Review: 1 comment');
+  expect(wordsOf(document.querySelector('.reviews')!)).toMatch(/^cleo commented.*When is it out\?$/);
+});
+
+test.each([[{ reviews: 2, comments: 1 }, '2 reviews, 1 comment'], [{ comments: 2, review: 'needed' as const }, 'Waiting for a review'], [{}, 'Waiting for a review']])('what the line of the review says for %j', async (pull, says) => {
+  await open([aWay({ pull: aPull(pull), stages: [stage('pull', 'done'), stage('review', 'waits')] })]);
+  expect(stages()[1]).toBe(`Review ${says}`);
 });
 
 test('an answer that GitHub does not take stays in its field', async () => {

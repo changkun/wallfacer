@@ -26,7 +26,7 @@ const text = computed(() => [props.several && props.repository.name, author.valu
   >
     <ChangeStep :work="work" :repository="repository" :to="to" @changed="$emit('changed')" />
     <template #below>
-      <PullReviews v-if="pull?.reviews" :folder="repository.folder" :number="pull.number" />
+      <PullReviews v-if="pull?.reviews || pull?.comments" :folder="repository.folder" :number="pull.number" />
       <CommitChecks v-if="pull && partOf(pull) !== 'reviews'" :folder="repository.folder" :commit="pull.head" :pull="pull.number" @changed="$emit('changed')" />
     </template>
     <template v-if="pull" #acts>

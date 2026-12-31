@@ -354,6 +354,11 @@ before you merge it.
   first, and you keep or drop each one. Nothing is posted until you press **Approve**, **Send
   back** or **Comment**.
 
+- **What others write on GitHub is at the lines of a change.** A comment on a line of a pull
+  request stands below that line, with all replies, in the changes of its task and on the page for
+  your review. Comments below the pull request are shown too. Before, there was only the first
+  comment of each thread, in the list of reviews.
+
 - **The errors of the released app are on the page** once you connect its address, Sentry or a
   command that prints them. An error names the task that probably caused it; **Fix** begins a
   new task, and **Revert** undoes the earlier one.

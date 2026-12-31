@@ -1,6 +1,6 @@
 import { beforeEach, expect, test, vi } from 'vitest';
 import { fieldAtFoot, withFoot } from '../../../tests/foot';
-import type { PullReading, PullToReview } from '../../api/types.gen';
+import type { PullReading, PullReviews, PullToReview } from '../../api/types.gen';
 import { useToastStore } from '../../ui/toast';
 import { alerts, control, field, fill, press, Refusal, serve, settle, show, stores, textIn, windowIs, wordsOf } from '../../../tests/page';
 import ReviewPage from './ReviewPage.vue';
@@ -12,6 +12,7 @@ const DIFF = [
 const aPull = (over: Partial<PullToReview> = {}): PullToReview => ({
   number: 8, title: 'Retry in the queue', url: 'https://github.example/pull/8', author: 'bob', text: 'It retries.', head: 'h1', mine: false, diff: DIFF, ...over,
 });
+const NOTHING_SAID: PullReviews = { reviews: [], comments: [], told: [] };
 const aReading = (over: Partial<PullReading> = {}): PullReading => ({
   head: 'h1', state: 'done', since: '2026-12-27T10:00:00Z', summary: 'A job runs again after it failed.', refuted: 1,
   findings: [
@@ -25,7 +26,7 @@ let pinia: ReturnType<typeof stores>;
 let server: ReturnType<typeof serve>;
 beforeEach(() => {
   pinia = stores();
-  server = serve({ 'GET /shipping/review': aPull(), 'GET /shipping/review/reading': { reading: null }, 'POST /shipping/review': { status: 'ok' } });
+  server = serve({ 'GET /shipping/review': aPull(), 'GET /shipping/reviews': NOTHING_SAID, 'GET /shipping/review/reading': { reading: null }, 'POST /shipping/review': { status: 'ok' } });
 });
 const AT = '/shipping/review?folder=/code/tally&number=8';
 const open = () => show(ReviewPage, { pinia, at: AT });
@@ -229,6 +230,30 @@ test('what goes wrong is said, and nothing is lost', async () => {
   expect(posted()).toMatchObject([{ verdict: 'comment', text: 'Fine.' }]);
   expect(alerts().at(-1)).toContain('The review was not posted. GitHub rejected the review.');
   expect(textIn(field('Review text'))).toBe('Fine.');
+});
+
+test('what others wrote is there, on its line too, and is answered there', async () => {
+  const at = new Date().toISOString();
+  server.answers({ 'POST /shipping/reviews/answer': {}, 'GET /shipping/reviews': {
+    told: [], comments: [{ author: 'cleo', text: 'Nice.', url: '', at }],
+    reviews: [{
+      id: 'R1', author: 'anna', known: true, changes: false, approves: false, text: '', url: '', at,
+      comments: [{ thread: 'T1', resolved: false, path: 'a.go', line: 8, removed: false, code: '\tretry()', text: 'How often?', url: '', replies: [{ author: 'bob', text: 'Three times.', url: '', at }] }],
+    }],
+  } });
+  await open();
+  await press(/^Changes/);
+  expect(wordsOf([...document.querySelectorAll('summary')].find((s) => wordsOf(s).startsWith('Comments'))!)).toBe('Comments 3');
+  expect([...document.querySelectorAll('.reviews > li')].map((li) => wordsOf(li))).toEqual([expect.stringContaining('How often?'), expect.stringContaining('Nice.')]);
+  const below = document.querySelector('.diff-below')!;
+  for (const text of ['anna', 'How often?', 'bob', 'Three times.']) expect(wordsOf(below)).toContain(text);
+  expect(below.previousElementSibling!.textContent).toContain('retry()');
+  await press('Reply to the comment on a.go', below);
+  await fill(below.querySelector('[aria-label="Your reply to the comment on a.go"]')!, 'Good.');
+  await press('Post', below);
+  expect(server.sent('POST /shipping/reviews/answer')).toEqual([{ folder: '/code/tally', number: 8, thread: 'T1', text: 'Good.' }]);
+  // It is no part of the review that the person writes.
+  expect(comments()).toEqual([]);
 });
 
 test('one of the person, and one that cannot be loaded', async () => {

@@ -18,7 +18,7 @@ affects:
   - docs/
 effort: xlarge
 created: 2026-12-25
-updated: 2026-12-25
+updated: 2027-01-01
 author: changkun
 dispatched_task_id: null
 ---
@@ -191,6 +191,14 @@ agent".
 public repository everybody can write a comment, and an agent that reads it can run
 commands. Only reviews of people who may write to the repository count as known.
 
+**What was written is shown where it belongs.** A comment on a line stands below that line in the
+changes of the task, with its replies, whoever wrote them; so it does on the page for the review of
+somebody else's pull request. A line is found by its number and its words. When the work went on
+and the line has moved, the only one with the same words is taken, and without one the comment stays
+with its review. Reviews and the comments below the pull request stand above the files. All of this
+is asked again every minute while somebody looks, because GitHub tells a computer nothing by itself.
+The agent gets only the reviews, as above: what is shown to a person is not thereby sent.
+
 **Answering.** The agent's answer to a review is offered as a reply, and the person
 posts it. Nothing is written on GitHub in the person's name without a press, except the
 pull request itself, which they asked for by accepting the task.
@@ -232,8 +240,8 @@ is open, and theirs begins after that.
 The shipping page, the line of steps on a task and the fact on a card are in
 [shipping](shipping.md#the-shipping-page). Beside them:
 
-- **A task** has its failed checks and open reviews below its steps, each with its
-  action. This takes the place of today's section with a comment field.
+- **A task** has its failed checks, its reviews and the comments below its pull request below its
+  steps, each with its action. Its changes have the comments on lines. This takes the place of today's section with a comment field.
 - **Continue in a task**, on a pull request that no task made, takes over its branch, for
   example for an update of a library whose checks fail.
 - **Settings, GitHub**: "Connect", then the account, "Choose repositories" (opens GitHub)

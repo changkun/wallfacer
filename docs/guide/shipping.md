@@ -93,10 +93,19 @@ Its number, such as `#38`, stands on the card of the task and below the name of 
 - **Fix** gives the agent of the task the checks that failed, a conflict, or what the reviews ask for. What it changes goes into the same pull request. The switch **Fix** of the [automation](automation.md#the-switches) sends it by itself.
 - **Merge** merges it. If the repository has a merge queue, the button is **Queue**. If checks or reviews are missing and the repository allows it, it is **Auto-merge**.
 - **Update** brings in what is new on the branch, when the repository asks for that before a merge.
-- **Reply** answers a review or a comment on a line, and **Rerun** starts failed checks once more.
+- **Reply** answers a review or a comment, and **Rerun** starts failed checks once more.
 - **Fix** also stands on a pull request of somebody else that needs something. There a new task goes on with its branch, and **Update pull request** puts its work into the same one. This is not possible when the branch is in a fork.
 
 If the pull request is closed without a merge, the task waits for you. **Create pull request** opens another one, and **Cancel** gives the work up. A task that you cancel leaves its pull request open; close it on GitHub.
+
+### What others write on GitHub
+
+Reviews and comments of others are shown without a visit to GitHub:
+
+- In the open task, under **Changes**, a comment on a line is below that line, with all replies. A resolved one is folded to one line. Reviews, comments below the pull request, and comments on lines that have changed since are above the files, under **Pull request**.
+- Under **Shipping** in the open task and on the page **Shipping**, a press on the review lists all of it.
+
+**Reply** posts on GitHub in your name. New comments arrive within a minute while the page is open. Your own [comments for the agent](comments.md) stay on your computer. The agent gets only the reviews, with **Fix**, and no comments from below the pull request.
 
 ### A pull request that merges itself
 
@@ -113,7 +122,7 @@ The page begins with how many problems there are and what the pull request does.
 - **Keep** makes it a comment of your review and folds the card to one line. Open the line to edit the comment with the pencil.
 - **Drop** leaves it out.
 
-What you do not decide is not posted. **Description** and **Changes** are below the problems. In the changes, press **+** beside the number of a line to write a comment of your own.
+What you do not decide is not posted. **Description**, **Comments** and **Changes** are below the problems. **Comments** has what others have written on GitHub, and what they wrote on a line is in the changes as well. In the changes, press **+** beside the number of a line to write a comment of your own.
 
 At the foot you can write a text. Each of the three buttons posts your review to GitHub in your name, with the comments that you kept or wrote:
 

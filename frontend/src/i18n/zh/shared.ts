@@ -31,6 +31,7 @@ export const shared = {
   Team: '团队',
   'Pull request': 'Pull request',
   'Pull request #{0}': 'Pull request #{0}',
+  'The comments on GitHub could not be loaded.': '无法加载 GitHub 上的评论。',
   'Pull request #{0} on GitHub': '在 GitHub 上查看 pull request #{0}',
   Days: '日期',
   Description: '描述',

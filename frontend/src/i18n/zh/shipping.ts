@@ -129,6 +129,7 @@ export const shipping = {
   // Reviews of others
   'The reviews could not be loaded.': '无法加载评审。',
   'No reviews yet.': '还没有评审。',
+  replied: '已回复',
   'asked for changes': '要求修改',
   approved: '已批准',
   commented: '已评论',
@@ -162,6 +163,7 @@ export const shipping = {
   'Adds it to your review': '加入这次评审',
   'Leaves it out of your review': '不放进这次评审',
   'Changes {0}{1}': '更改 {0}{1}',
+  'Comments {0}': '评论 {0}',
   'Comment on {0}': '评论 {0}',
   'Leave a comment': '写评论',
   OK: '确定',

@@ -35,7 +35,8 @@ function reviewText({ pull }: Way): string {
   if (pull.review === 'approved') return t('Approved');
   if (pull.review === 'changes_requested') return askedText(pull);
   if (pull.waits_for_me) return t('Waiting for you', { as: 'reviewer' });
-  return pull.reviews ? tn(pull.reviews, '{0} review', '{0} reviews') : t('Waiting for a review');
+  if (!pull.reviews && (pull.review === 'needed' || !pull.comments)) return t('Waiting for a review');
+  return [pull.reviews && tn(pull.reviews, '{0} review', '{0} reviews'), pull.comments && tn(pull.comments, '{0} comment', '{0} comments')].filter(Boolean).join(t(', '));
 }
 
 function queueText({ pull }: Way): string {
@@ -70,7 +71,7 @@ const TELL: Record<ShippingStageName, (way: Way, stage: Stage, pulls: readonly T
   },
   pull_checks: ({ pull }, { state }) => ({ name: t('Checks'), text: checksText(pull?.checks, state), below: pull ? 'checks' : undefined }),
   review: (way, { state }) => ({
-    name: t('Review'), text: reviewText(way), below: way.pull?.reviews ? 'reviews' : undefined, dot: state === 'failed' ? 'warn' : DOT[state],
+    name: t('Review'), text: reviewText(way), below: way.pull?.reviews || way.pull?.comments ? 'reviews' : undefined, dot: state === 'failed' ? 'warn' : DOT[state],
   }),
   queue: (way) => ({ name: t('Queue', { as: 'of merges' }), text: queueText(way) }),
   branch: (way, { state }) => ({

@@ -88,7 +88,7 @@ export type Part = 'checks' | 'reviews' | 'both' | 'changes' | 'details' | 'outp
 export function partOf(pull: ShippingPull | null): Part | undefined {
   if (!pull) return undefined;
   const hasChecks = all(pull.checks) > 0;
-  if (pull.reviews) return hasChecks ? 'both' : 'reviews';
+  if (pull.reviews || pull.comments) return hasChecks ? 'both' : 'reviews';
   return hasChecks ? 'checks' : undefined;
 }
 

@@ -131,5 +131,19 @@ export function placeIn(files: readonly DiffFile[], { folder, path, removed, to 
   return file && line ? placeOf(file, line) : '';
 }
 
+/**
+ * Where a comment is shown that was written on GitHub, or '' when its line is not there. The work
+ * can have gone on since it was pushed: a line with its number is the right one only when it says
+ * the same, and else the only one that does. Changes in one repository do not name it.
+ */
+export function placeOfCode(files: readonly DiffFile[], { repository, path, removed, line, code }: { repository: string; path: string; removed: boolean; line: number; code: string }): string {
+  const file = files.find((f) => (!f.repository || f.repository === repository) && f.path === path);
+  if (!file || !line) return '';
+  const number = (l: DiffLine) => (removed ? l.oldLine : l.newLine);
+  const same = file.lines.filter((l) => number(l) && l.text.trimEnd() === code.trimEnd());
+  const at = same.find((l) => number(l) === line) ?? (same.length === 1 ? same[0] : undefined);
+  return at ? placeOf(file, at) : '';
+}
+
 /** Tells a file from every other one of the task. */
 export const fileKey = (file: Pick<DiffFile, 'repository' | 'path'>) => `${file.repository}\n${file.path}`;

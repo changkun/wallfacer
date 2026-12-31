@@ -1,7 +1,7 @@
 <script setup lang="ts">
 // A pull request that no task has made. What agents say of it comes first, with one card for
 // each problem, then what the person has written. The description and the changes are behind
-// that, and the answer is at the foot.
+// that, with what others have written on GitHub, and the answer is at the foot.
 import { computed, nextTick, ref, watch } from 'vue';
 import { useRoute, useRouter } from 'vue-router';
 import type { PullReadingAnswer } from '../../api/types.gen';
@@ -18,6 +18,9 @@ import LoadState from '../../ui/LoadState.vue';
 import MarkdownText from '../../ui/MarkdownText.vue';
 import PageFrame from '../../ui/PageFrame.vue';
 import { useResource } from '../../ui/resource';
+import PullTalk from '../PullTalk.vue';
+import PullThread from '../PullThread.vue';
+import { sizeOfTalk, usePullTalk } from '../pullTalk';
 import { idOf, problemOf, useReviewStore, type PullPlace } from './draft';
 import LineNote from './LineNote.vue';
 import OwnComments from './OwnComments.vue';
@@ -57,12 +60,17 @@ const own = computed(() => {
     .sort((a, b) => (order.get(a.path) ?? 0) - (order.get(b.path) ?? 0) || a.line - b.line);
 });
 const comments = computed(() => new Map(own.value.map((c) => [c.at, c])));
-const below = computed(() => new Set(comments.value.keys()));
+const written = computed(() => new Set(comments.value.keys()));
 const writing = ref('');
 function comment(file: DiffFile, line: DiffLine) {
   writing.value = placeOf(file, line);
-  if (!below.value.has(writing.value)) reviews.comment(id.value, commentOn(file, line, ''));
+  if (!written.value.has(writing.value)) reviews.comment(id.value, commentOn(file, line, ''));
 }
+
+const onGitHub = usePullTalk(() => (place.value.number ? [{ ...place.value, repository: '' }] : []), () => files.value);
+const said = computed(() => onGitHub.all.data.value?.[0]?.said);
+const size = computed(() => (said.value ? sizeOfTalk(said.value) : 0));
+const below = computed(() => new Set([...written.value, ...onGitHub.placed.value.keys()]));
 watch([pull.data, reading.data], ([shown, got]) => {
   if (shown && got?.reading) reviews.follow(id.value, got.reading, shown, files.value);
 }, { immediate: true });
@@ -107,6 +115,12 @@ async function show(at: string) {
               <summary><AppIcon name="chevron-right" :size="12" /> Description</summary>
               <MarkdownText :text="value.text" />
             </details>
+            <details v-if="size || onGitHub.all.error.value" class="pull__part" open>
+              <summary><AppIcon name="chevron-right" :size="12" /> Comments <span v-if="size" class="pull__size">{{ size }}</span></summary>
+              <LoadState :of="onGitHub.all" failed="The comments on GitHub could not be loaded.">
+                <template #default><PullTalk v-if="said" :folder="place.folder" :number="place.number" :said="said" @posted="onGitHub.all.reload()" /></template>
+              </LoadState>
+            </details>
             <details ref="changes" class="pull__part">
               <summary>
                 <AppIcon name="chevron-right" :size="12" /> Changes
@@ -119,8 +133,9 @@ async function show(at: string) {
                   v-for="f in files" :key="fileKey(f)" :file="f" :several="files.length > 1" :target="target" :below="below" commentable @comment="comment(f, $event)"
                 >
                   <template #below="{ line, at }">
+                    <PullThread v-for="talk in onGitHub.placed.value.get(at)" :key="talk.comment.thread" :talk="talk" @posted="onGitHub.all.reload()" />
                     <LineNote
-                      :comment="comments.get(at)!" :writing="writing === at" @edit="writing = at" @done="writing = ''"
+                      v-if="comments.has(at)" :comment="comments.get(at)!" :writing="writing === at" @edit="writing = at" @done="writing = ''"
                       @write="reviews.comment(id, { ...commentOn(f, line, $event), problem: comments.get(at)!.problem })" @remove="reviews.remove(id, comments.get(at)!.problem ?? at)"
                     />
                   </template>

@@ -1,8 +1,31 @@
 import { describe, expect, it } from 'vitest';
-import { parseDiff } from './diff';
+import { parseDiff, placeOf, placeOfCode } from './diff';
 
 const file = (path: string, body: string) => `diff --git a/${path} b/${path}\nindex 1..2 100644\n--- a/${path}\n+++ b/${path}\n${body}`;
 const lines = (patch: string) => parseDiff(patch)[0].lines.map((l) => `${l.kind} ${l.oldLine ?? '-'} ${l.newLine ?? '-'} ${l.text}`);
+
+describe('the line of a comment that was written on GitHub', () => {
+  const files = parseDiff(file('a.go', '@@ -3,4 +3,5 @@\n one()\n-two()\n+three()\n+three()\n four()\n }\n'));
+  const at = (code: string, line: number, over = {}) => {
+    const place = placeOfCode(files, { repository: 'tally', path: 'a.go', removed: false, line, code, ...over });
+    const found = files[0].lines.find((l) => placeOf(files[0], l) === place);
+    return found && `${found.kind} ${found.newLine ?? found.oldLine}`;
+  };
+
+  it('is the one with its number, or the only one that says the same after later work', () => {
+    expect([at('three()', 5), at('four()', 90), at('two()', 4, { removed: true })]).toEqual(['add 5', 'ctx 6', 'del 4']);
+  });
+
+  it('is nowhere when it says something else now, when several say the same, or for a whole file', () => {
+    expect([at('five()', 5), at('three()', 90), at('', 0), at('one()', 3, { path: 'b.go' }), at('five()', 3)]).toEqual(Array(5).fill(undefined));
+  });
+
+  it('is looked for in its own repository when there are several', () => {
+    const both = parseDiff(`=== app ===\n${file('a.go', '@@ -1 +1 @@\n-x\n+y\n')}=== api ===\n${file('a.go', '@@ -1 +1 @@\n-x\n+y\n')}`);
+    const inOne = (repository: string) => placeOfCode(both, { repository, path: 'a.go', removed: false, line: 1, code: 'y' });
+    expect([inOne('app'), inOne('api'), inOne('web')]).toEqual([placeOf(both[0], both[0].lines.at(-1)!), placeOf(both[1], both[1].lines.at(-1)!), '']);
+  });
+});
 
 describe('the changes of a task', () => {
   it('are none for an empty patch', () => {

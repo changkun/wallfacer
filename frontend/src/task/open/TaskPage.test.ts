@@ -9,7 +9,7 @@ import { settingsWith } from '../../../tests/models';
 import { SEARCH, withProjects } from '../../../tests/projects';
 import { aTask, historyOf, toTask } from '../../../tests/task';
 import type { TaskEvent, TaskRecord } from '../../api/types';
-import type { CommentThread, EventType, HookRun, Remark } from '../../api/types.gen';
+import type { CommentThread, EventType, HookRun, PullReview, Remark, ReviewComment } from '../../api/types.gen';
 import { useChatPrefs } from '../../chat/prefs';
 import { usePreviews } from '../../preview/previews';
 import { useConfigStore } from '../../stores/config';
@@ -785,6 +785,46 @@ describe('the changes', () => {
     expect(gone()).toHaveLength(3);
     await press('Send with 1 comment');
     expect(server.sent('POST /tasks/t1/comments')).toEqual([{ folder: '', path: 'b.go', removed: false, from: 7, to: 7, lines: 'b := 2', text: 'Name it' }]);
+  });
+
+  const PULLS = { '/w/app': { id: 'P8', number: 8, url: 'https://github.example/pull/8' } };
+  const onLine = (thread: string, text: string, over: Partial<ReviewComment> = {}): ReviewComment => ({ thread, text, path: 'greeting.go', line: 2, removed: false, code: 'new', resolved: false, url: `https://github.example/${thread}`, replies: [], ...over });
+  const at = new Date().toISOString();
+  const review = (id: string, author: string, over: Partial<PullReview>): PullReview => ({ id, author, known: true, changes: false, approves: false, text: '', url: '', at, comments: [], ...over });
+
+  it('have what others wrote on GitHub at the lines, with the replies, and the rest above them', async () => {
+    const { server } = await open({ pulls: PULLS }, {
+      ...changed(aThread('c1', 'given')), 'POST /shipping/reviews/answer': {},
+      'GET /shipping/reviews': {
+        told: [], comments: [{ author: 'cleo', text: 'When is it out?', url: 'https://github.example/i1', at }],
+        reviews: [
+          review('R1', 'anna', { changes: true, text: 'Two things.', comments: [
+            onLine('T1', 'Too short.', { replies: [{ author: 'bob', text: 'I like it.', url: 'https://github.example/r1', at }] }), onLine('T2', 'A typo.', { code: 'gone' }), onLine('T3', 'Where is the test?', { line: 0, code: '' }),
+          ] }),
+          review('R2', 'dan', { comments: [onLine('T4', 'Fixed?', { resolved: true })] }),
+        ],
+      },
+    }, 'changes');
+    expect(server.calls.filter((c) => c.call === 'GET /shipping/reviews').map((c) => c.query)).toEqual([{ folder: '/w/app', number: '8' }]);
+    expect(textsIn(document.querySelector('.diff-below')!)).toBe('anna just now · GitHub Too short. bob just now · GitHub I like it. Reply dan Fixed? Resolved You just now Sent Words of c1 Reply Resolve');
+    // Those on a line that is another one now, and on a file as a whole, are with their review.
+    expect([...document.querySelectorAll('.reviews > li')].map(textsIn)).toEqual([
+      'anna asked for changes just now Reply Two things. greeting.go:2 Reply A typo. greeting.go Reply Where is the test?', 'cleo commented just now Reply When is it out?',
+    ]);
+
+    await press('Reply to the comment on greeting.go', document.querySelector('.diff-below')!);
+    await fill(field('Your reply to the comment on greeting.go'), 'It is long enough.');
+    await press('Post');
+    expect(server.sent('POST /shipping/reviews/answer')).toEqual([{ folder: '/w/app', number: 8, thread: 'T1', text: 'It is long enough.' }]);
+    // The answer is there once it is posted.
+    expect(server.calls.filter((c) => c.call === 'GET /shipping/reviews')).toHaveLength(2);
+  });
+
+  it.each([
+    ['is not connected', 'github_not_connected', []], ['cannot be reached', 'github_unavailable', ['The comments on GitHub could not be loaded. No answer.Retry']],
+  ])('say so when GitHub %s, unless the shipping says it', async (_, code, said) => {
+    await open({ pulls: PULLS }, { ...changed(), 'GET /shipping/reviews': new Refusal(502, 'No answer.', code) }, 'changes');
+    expect(alerts()).toEqual(said);
   });
 
   it('say when the comments could not be loaded', async () => {

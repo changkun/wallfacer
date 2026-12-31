@@ -1,13 +1,19 @@
 <script setup lang="ts">
-// What the task changed, with the comments on its lines and what the agent answers.
-// On a phone it begins with the files.
+// What the task changed, with the comments on its lines and what the agent answers. What others
+// wrote about its pull request on GitHub is there too.
+// On a phone the commits come after the files.
 import { computed, ref } from 'vue';
 import type { Task } from '../../api/types';
 import CommentCard from '../../comments/CommentCard.vue';
 import LostComments from '../../comments/LostComments.vue';
 import { useThreadStore, type Thread } from '../../comments/threads';
 import { t, tn } from '../../i18n';
+import { pullsOf } from '../../landing/pulls';
+import { basename } from '../../lib/paths';
 import { PHONE, useMedia } from '../../lib/useSize';
+import PullTalk from '../../shipping/PullTalk.vue';
+import PullThread from '../../shipping/PullThread.vue';
+import { usePullTalk } from '../../shipping/pullTalk';
 import AppIcon from '../../ui/AppIcon.vue';
 import LoadState from '../../ui/LoadState.vue';
 import { keepFresh } from '../../ui/keepFresh';
@@ -62,7 +68,13 @@ const placed = computed(() => {
 });
 const lines = computed(() => new Set(files.value.flatMap((f) => f.lines.filter((l) => l.newLine || l.oldLine).map((l) => placeOf(f, l)))));
 const drafts = computed(() => new Map(replies.of(props.task.id).comments.map((c) => [c.at, c])));
-const below = computed(() => new Set([...placed.value.keys(), ...drafts.value.keys()]));
+
+// A part of the changes is called after the folder of its repository.
+const pulls = computed(() => pullsOf(props.task).filter((p) => p.state === 'open').map(({ folder, number }) => ({ folder, number, repository: basename(folder) })));
+const onGitHub = usePullTalk(() => pulls.value, () => files.value);
+const talkNote = computed(() => (pulls.value.length > 1 ? '' : pulls.value.map((p) => `#${p.number}`).join('')));
+
+const below = computed(() => new Set([...placed.value.keys(), ...onGitHub.placed.value.keys(), ...drafts.value.keys()]));
 const lost = computed(() => [
   ...all.value.filter((c) => !c.at).map(({ thread }) => ({ id: thread.id, path: thread.path, lines: thread.lines, resolved: thread.state === 'resolved', thread, draft: null })),
   ...[...drafts.value.values()].filter((d) => !lines.value.has(d.at)).map((draft) => ({ id: draft.at, path: draft.path, lines: draft.code, resolved: false, thread: null, draft })),
@@ -83,6 +95,16 @@ function comment(file: DiffFile, line: DiffLine) {
     <button type="button" class="btn quiet at-end" :title="TASK_ACTIONS.sync.title" :disabled="actions.busy(task)" @click="actions.run(task, 'sync')">Sync</button>
   </div>
   <TaskCommits v-if="!phone" :task="task" />
+  <OpenSection v-if="pulls.length && diff.data.value && (onGitHub.all.error.value || onGitHub.beside.value.length)" :title="t('Pull request')" :note="talkNote">
+    <LoadState :of="onGitHub.all" failed="The comments on GitHub could not be loaded.">
+      <template #default>
+        <template v-for="{ pull, said } in onGitHub.beside.value" :key="`${pull.folder} ${pull.number}`">
+          <h4 v-if="pulls.length > 1" class="changes__repository">{{ pull.repository }} #{{ pull.number }}</h4>
+          <PullTalk :folder="pull.folder" :number="pull.number" :said="said" @posted="onGitHub.all.reload()" />
+        </template>
+      </template>
+    </LoadState>
+  </OpenSection>
   <OpenSection :title="landedBefore ? t('Unmerged') : t('Files')" :note="note">
     <LoadState :of="diff" failed="The changes could not be loaded." :is-empty="() => !files.length">
       <template #empty><p class="changes__quiet">{{ isWorking(task) ? t('No changes yet.') : t('No changes.') }}</p></template>
@@ -101,6 +123,7 @@ function comment(file: DiffFile, line: DiffLine) {
               @comment="comment(f, $event)"
             >
               <template #below="{ at }">
+                <PullThread v-for="talk in onGitHub.placed.value.get(at)" :key="talk.comment.thread" :talk="talk" @posted="onGitHub.all.reload()" />
                 <CommentCard v-for="t in placed.get(at)" :key="t.id" :about="about" :thread="t" :closed="!open" />
                 <LineField v-if="drafts.get(at)" :task="task.id" :draft="drafts.get(at)!" :focus="writing === at" />
               </template>
