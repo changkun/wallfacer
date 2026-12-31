@@ -298,7 +298,7 @@ func TestCalendars_Problems(t *testing.T) {
 	g.SetEvents("x", `{"iCalUID":"1","status":"confirmed","start":{},"end":{}}`)
 	_, err = c.Events(t.Context(), "x", time.Now(), time.Now().Add(time.Hour))
 	wantProblem(t, err, calendar.Failed)
-	g.Close()
+	g.GoAway(t)
 	_, err = c.Calendars(t.Context())
 	wantProblem(t, err, calendar.Unreachable)
 }
@@ -393,7 +393,7 @@ func TestEnd_ThatFails(t *testing.T) {
 		t.Error("Google did not end it, and nobody is told")
 	}
 	wantProblem(t, google.New(g.Service, locked{k}).End(t.Context()), calendar.NotKept)
-	g.Close()
+	g.GoAway(t)
 	wantProblem(t, google.New(g.Service, k).End(t.Context()), calendar.Unreachable)
 }
 

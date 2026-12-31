@@ -154,14 +154,11 @@ func TestEvents_ThatAConnectedCalendarRefuses(t *testing.T) {
 		"invalid":             {http.StatusBadGateway, "event_calendar_failed"},
 	} {
 		c.google.Refuse(func(w http.ResponseWriter, _ *http.Request) {
-			// A request on a connection that ends meanwhile may have arrived, so nobody knows. With
-			// none kept, the one after the server has closed cannot connect.
-			w.Header().Set("Connection", "close")
 			googletest.Fail(w, answers[reason], reason)
 		})
 		wants(want.status, want.code)
 	}
-	c.google.Close()
+	c.google.GoAway(t)
 	wants(http.StatusBadGateway, "event_calendar_unreachable")
 	entry["calendar"] = "x/y"
 	wants(http.StatusNotFound, "calendar_account_not_found")

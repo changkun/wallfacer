@@ -10,6 +10,7 @@ import (
 	"encoding/json/jsontext"
 	"encoding/json/v2"
 	"fmt"
+	"net"
 	"net/http"
 	"net/http/httptest"
 	"net/url"
@@ -25,6 +26,7 @@ import (
 	"latere.ai/x/wallfacer/internal/calendar/google"
 	"latere.ai/x/wallfacer/internal/oauth"
 	"latere.ai/x/wallfacer/internal/pkg/jsonopt"
+	"latere.ai/x/wallfacer/internal/testenv/testwait"
 )
 
 // Server is a Google that knows one app. Set its fields before it is asked.
@@ -81,6 +83,21 @@ func (s *Server) Refuse(refuse http.HandlerFunc) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	s.refuse = refuse
+}
+
+// GoAway ends the server, and returns when a connection to it is refused. The system goes on taking
+// connections for a moment after Close when a program is started at that time: until it runs, it has
+// a copy of all that this one has open. A request on such a connection was sent, and is lost.
+func (s *Server) GoAway(t testing.TB) {
+	t.Helper()
+	s.Close()
+	testwait.Until(t, func() bool {
+		conn, err := new(net.Dialer).DialContext(t.Context(), "tcp", s.Listener.Addr().String())
+		if err == nil {
+			_ = conn.Close() // nothing was sent
+		}
+		return err != nil
+	}, "the end of the server")
 }
 
 // Pass is for a function given to Refuse, and answers as if there were none.

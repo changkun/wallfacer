@@ -584,7 +584,7 @@ func TestAdd_WithoutAConnection(t *testing.T) {
 	if _, err := c.Calendars(t.Context()); err != nil { // It has a token now.
 		t.Fatal(err)
 	}
-	g.Close()
+	g.GoAway(t)
 	_, err := c.Add(t.Context(), ana, calendar.Entry{Title: "Dentist", Start: at(t, "2026-12-29T14:00:00Z"), End: at(t, "2026-12-29T15:00:00Z")})
 	wantProblem(t, err, calendar.Unreachable)
 	if errors.Is(err, calendar.ErrUnknown) {
