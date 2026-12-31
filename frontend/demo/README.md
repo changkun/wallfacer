@@ -54,6 +54,7 @@ The start page of the website has it in a frame, see `site/src/client/demo.ts`. 
 | `WhiteboardPage.vue`, `AppPage.vue` | stand in for the two parts of the console that load another program: the drawing board and the frame of an app |
 | `film/` | the films |
 | `history.ts` | the views that were open before and after, which the window around the demo must not have in its own history |
+| `artifacts.ts` | the source of the artifacts, from the folder of the demo data that also has the pages |
 | `recording/`, `answers.ts`, `clock.ts` | the recording, and its times, which are counted from now |
 
 ## Working on it

@@ -2,6 +2,7 @@
 // refusal for all that would change something else.
 import { nameOf, plainPath } from './address';
 import { addressOfPicture, recorded } from './answers';
+import { sourceOfArtifact } from './artifacts';
 import { docText } from './docs';
 import { noteMissing } from './missing';
 import { notFound, notInDemo, Refusal } from './refusal';
@@ -46,6 +47,8 @@ async function answer(demo: Demo, { method, path, query, body }: Asked): Promise
   const known = find(method, plain);
   if (known) return json(await known.answer(demo, { at: decoded(known.at), query, body: body as never }));
   if (method !== 'GET') throw notInDemo();
+  const source = plain === '/explorer/file' && await sourceOfArtifact(query.get('path'));
+  if (source) return source;
   const slug = /^\/api\/docs\/(.+)$/.exec(plain)?.[1];
   return slug ? document(decodeURIComponent(slug), query.get('lang') ?? undefined) : fromRecording(nameOf(path, query));
 }
