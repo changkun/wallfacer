@@ -10,7 +10,7 @@ A chat goes on when you leave the page, and every place shows the same messages.
 
 ## Beginning
 
-A new chat is the field for your message at the foot of the page, and above it a few ways to begin that fit your project, such as **Find bug** or **Next steps**. The tasks of the project are beside the chat under **Work**, with those that wait for you first. On a phone, **Work** is a tab next to **Chat**.
+A new chat is the field for your message at the foot of the page, and above it a few ways to begin that fit your project, such as **Find bug** or **Next steps**. On the page of a project, **Recent** at the top has the chats, finished tasks, specs and notes that were changed last, and a press opens one. In a project in which nothing was done yet, **Get started** is there instead, with **New task**, **New note** and the guide. The tasks of the project are beside the chat under **Work**, with those that wait for you first. On a phone, **Work** is a tab next to **Chat**.
 
 The page opens with this when you come back more than an hour after the last message, and on a phone each time. Before that it opens the chat that you were in.
 

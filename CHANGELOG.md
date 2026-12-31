@@ -421,6 +421,9 @@ before you merge it.
 
 - **A new chat has ways to begin that fit your project.** They are also commands: `/explain`, `/find-bug`, `/next`, `/review` and `/begin`.
 
+- **A new chat on the page of a project shows what was changed last there**: chats, finished tasks,
+  specs and notes. In a new project it shows how to get started.
+
 - **An answer can propose tasks.** **Start** below it makes one and starts it.
 
 - **`Cmd+K` also finds notes, events, files, agents and workflows.** What contains your words
@@ -535,6 +538,12 @@ before you merge it.
 - **In the map and in diagrams the wheel moves the view.** With **Ctrl** or **⌘** it zooms.
 
 - **The icons of the sidebar stay where they are when you fold it.**
+
+- **Settings have a button of their own at the bottom of the sidebar.** Beside it is your picture and
+  your name when you are signed in, with a menu for usage, docs, the theme and your organizations.
+
+- **What merges is green, and what is merged is purple**, as on GitHub. A task whose changes were
+  merged now says **Merged** where it said **Done**.
 
 - **The bars at the top and the bottom have the color of the page.** They were frosted, and what
   scrolled beneath them showed through as a blur.
