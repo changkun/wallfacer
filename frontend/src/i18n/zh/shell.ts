@@ -1,7 +1,7 @@
 // The frame of the console: the sidebar, the search, workspaces, branches and the sign-in.
 export const shell = {
   'Opening…': '正在打开…',
-  'Settings and docs': '设置和文档',
+  'Account and docs': '账号和文档',
   'Not signed in': '未登录',
   '{0} is available': '有新版本 {0}',
   Personal: '个人',
@@ -42,7 +42,6 @@ export const shell = {
   'An agent looks through it and proposes three tasks.': 'Agent 会浏览其中的内容，并建议三个任务。',
   'Branch {0}': '分支 {0}',
   'Update {0}': '更新 {0}',
-  Recent: '最近',
   'The workspace was not opened.': '未能打开工作区。',
   Syncing: '正在同步',
   'An agent is resolving conflicts in {0}': 'Agent 正在解决 {0} 的冲突',

@@ -8,7 +8,7 @@ export const whiteboard = {
   'The drawing could not be loaded.': '无法加载白板。',
   'The drawing could not be loaded. {0}': '无法加载白板。{0}',
   'The drawings could not be loaded.': '无法加载白板。',
-  'The drawing was not saved. {0} Your changes are kept in this browser.': '未能保存白板，你的更改保留在这个浏览器中。{0}',
+  'The drawing was not saved. {0} Your changes are kept in this browser.': '未能保存白板，更改保留在这个浏览器中。{0}',
   'The drawing was not renamed.': '未能重命名白板。',
   'The drawing was not created.': '未能新建白板。',
   'The drawing was not deleted.': '未能删除白板。',
@@ -18,7 +18,7 @@ export const whiteboard = {
   'Its file is damaged.': '它的文件已损坏。',
   'The file was not opened.': '未能打开文件。',
   '“{0}” is not an Excalidraw file.': '“{0}”不是 Excalidraw 文件。',
-  'Your changes to “{0}” are in “{1}”.': '你对“{0}”的更改在“{1}”中。',
+  'Your changes to “{0}” are in “{1}”.': '对“{0}”的更改在“{1}”中。',
   'Nothing drawn yet.': '白板上还没有内容。',
 
   // What is done with one

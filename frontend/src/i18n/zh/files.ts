@@ -27,9 +27,9 @@ export const files = {
   'Delete file?': '删除文件？',
   'Delete folder?': '删除文件夹？',
   'Delete page?': '删除页面？',
-  '“{0}” will be permanently deleted, with your unsaved changes.': '“{0}”和你未保存的更改将被永久删除。',
+  '“{0}” will be permanently deleted, with your unsaved changes.': '“{0}”和未保存的更改将被永久删除。',
   '“{0}” and everything in it will be permanently deleted.': '“{0}”和其中的所有内容将被永久删除。',
-  '“{0}” and everything in it will be permanently deleted, with your unsaved changes.': '“{0}”、其中的所有内容和你未保存的更改将被永久删除。',
+  '“{0}” and everything in it will be permanently deleted, with your unsaved changes.': '“{0}”、其中的所有内容和未保存的更改将被永久删除。',
   'The deletion failed.': '未能删除。',
   'The page was not deleted.': '未能删除页面。',
 
@@ -41,7 +41,7 @@ export const files = {
   'Not saved. Saving also commits.': '未保存，保存时会同时提交。',
   'Saved {0}': '保存于 {0}',
   'The file was not saved. {0}': '未能保存文件。{0}',
-  'Your changes to {0} are not saved.': '你对 {0} 的更改还没有保存。',
+  'Your changes to {0} are not saved.': '对 {0} 的更改还没有保存。',
   'Ask about this file': '询问这个文件',
   'Ask about this page': '询问这个页面',
   'The file could not be opened. {0}': '无法打开文件。{0}',
@@ -55,8 +55,8 @@ export const files = {
   'Changed by {0}': '更改来自 {0}',
   'This file was changed on disk.': '这个文件在磁盘上有更改。',
   'This file was deleted on disk.': '这个文件已从磁盘上删除。',
-  'Green: on disk. Red: your version.': '绿色：磁盘上的版本。红色：你的版本。',
-  'Discards your version': '放弃你的版本',
+  'Green: on disk. Red: your version.': '绿色：磁盘上的版本。红色：编辑器中的版本。',
+  'Discards your version': '放弃编辑器中的版本',
   'Replaces the version on disk': '替换磁盘上的版本',
 
   // Beside the lines

@@ -54,7 +54,7 @@ export const analytics = {
   Process: '进程',
   'From start to exit': '从启动到退出',
   'From message to answer': '从消息到回答',
-  'From the end of a turn to your reply': '从一轮结束到你回复',
+  'From the end of a turn to your reply': '从一轮结束到收到回复',
   'Commits, rebases and pushes the changes': '提交更改，变基并推送',
   'Removes the working copy': '删除工作副本',
 };

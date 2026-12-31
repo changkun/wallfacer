@@ -45,7 +45,7 @@ export const production = {
   'Fix error': '修复错误',
   'The error details could not be loaded.': '无法加载错误的详情。',
   'Discard task?': '放弃任务？',
-  'Your changes are lost.': '你的更改会丢失。',
+  'Your changes are lost.': '更改会丢失。',
 
   // Sources
   Sources: '来源',

@@ -30,11 +30,11 @@ describe('a sentence of the server with values in it', () => {
     ['shop was not synced: the remote of /code/shop does not answer: ssh: no route to host.', 'shop 没有同步：/code/shop 的远程仓库没有响应：ssh: no route to host。'],
     ['shop was not synced: it could not be compared with origin/main: exit status 128.', 'shop 没有同步：无法与 origin/main 比较：exit status 128。'],
     // Why work was not merged
-    ['main in shop cannot be updated because of your uncommitted changes in `.env`. Move them out of the folder, then select Retry.', '无法更新 shop 的 main：`.env` 中有你未提交的更改。请先把这些文件移出文件夹，然后选择“重试”。'],
+    ['main in shop cannot be updated because of your uncommitted changes in `.env`. Move them out of the folder, then select Retry.', '无法更新 shop 的 main：`.env` 中有未提交的本地更改。请先把这些文件移出文件夹，然后选择“重试”。'],
     ['main in shop was not updated because of the state of the folder.', '没有更新 shop 的 main：文件夹目前的状态不允许。'],
     ['No commit message could be generated. Write one, then select Update pull request.', '未能生成提交说明。请自己写一条，然后选择“更新 pull request”。'],
-    ['`src/a.go` has changed since your review. Review it, then select Create pull request.', '`src/a.go` 在你评审之后又有更改。请重新评审，然后选择“新建 pull request”。'],
-    ['main in shop cannot be updated because of your uncommitted changes in `src/cart.ts`. Commit or stash them, then select Retry merge.', '无法更新 shop 的 main：`src/cart.ts` 中有你未提交的更改。请先提交这些更改，或者用 git stash 暂存，然后选择“重试合并”。'],
+    ['`src/a.go` has changed since your review. Review it, then select Create pull request.', '`src/a.go` 在评审之后又有更改。请重新评审，然后选择“新建 pull request”。'],
+    ['main in shop cannot be updated because of your uncommitted changes in `src/cart.ts`. Commit or stash them, then select Retry merge.', '无法更新 shop 的 main：`src/cart.ts` 中有未提交的本地更改。请先提交这些更改，或者用 git stash 暂存，然后选择“重试合并”。'],
     ['main in shop cannot be updated because of an unfinished rebase, merge or bisect. Finish or abort it, then select Retry.', '无法更新 shop 的 main：有未完成的变基、合并或二分查找。请先完成或中止它，然后选择“重试”。'],
     ['The work conflicts with main of shop in `a.go`, `b.go`. The agent tried 3 times.', '更改与 shop 的 main 有冲突：`a.go`、`b.go`。Agent 已尝试 3 次。'],
     ['The agent resolved a conflict in shop and says: “I kept both. Is that right?” Review the changes, then select Merge.', 'Agent 解决了 shop 中的冲突，并留言：“I kept both. Is that right?”请评审更改，然后选择“合并”。'],
@@ -95,7 +95,7 @@ it('has all sentences with which a branch of a repository can stop work', () => 
 });
 
 it('tells a notice and a reason of the Inbox', () => {
-  expect(page.noticeText('3 events, the next at 14:00 · 2 things wait for you · 1 task merged since yesterday')).toBe('3 个日程，下一个 14:00 开始 · 2 个事项等你处理 · 昨天以来合并了 1 个任务');
+  expect(page.noticeText('3 events, the next at 14:00 · 2 things wait for you · 1 task merged since yesterday')).toBe('3 个日程，下一个 14:00 开始 · 2 个事项等待处理 · 昨天以来合并了 1 个任务');
   expect(page.noticeText('The work does not pass make test. Nothing has changed since it failed before. · Files')).toBe('更改没有通过 make test。上次失败之后没有任何变化。 · Files');
   expect(page.reasonIn('“add a parser” is waiting for them')).toBe('“add a parser”在等待允许');
   expect(page.reasonIn('main in shop cannot be updated because of your uncommitted changes in src/cart.ts. Commit or stash them, then select Retry merge')).not.toContain('`');

@@ -141,6 +141,8 @@ nothing that a reader needs can be lost.
 - Plain and short, as other software says it. No 您, no exclamation mark and no dash. A space stands
   between Chinese and Latin letters or digits, and the punctuation is that of Chinese. Only a shortcut
   or a count on a button stands in ( ).
+- A text names the thing and leaves out whose it is: 合并到项目的分支, and not 合并到你的分支. 你 stays where the
+  person is told apart from others or from an agent, as in 指派给你 or 由你负责的任务.
 - A button is a verb of two to four characters, a heading a noun, and a state 已完成, 进行中 or 失败.
 - What was tried and failed says 未能, as in 未能保存任务. What cannot be done, read or reached says 无法,
   as in 无法加载任务. Then comes what the person can do.
@@ -183,7 +185,7 @@ nothing that a reader needs can be lost.
 | failed | 失败 | token (for access) | 访问令牌, of a model token |
 | files | 文件 | transcription | 转写 |
 | fix | 修复 | usage | 用量 |
-| hook | 钩子 | waiting (for the person) | 等你处理 |
+| hook | 钩子 | waiting (for the person) | 等待处理 |
 | in progress, running | 进行中 | whiteboard | 白板 |
 | inbox | 收件箱 | workflow | 工作流 |
 | instructions | 指令 | workspace | 工作区 |
@@ -200,7 +202,7 @@ Words that are close to each other, and what each one is for:
 | 查看 | Somebody only looks |
 | 负责人 | The person of a task |
 | 项目负责人 | The lead of a project |
-| 等你处理 | Something goes no further before the person has done something |
+| 等待处理 | Something goes no further before the person has done something |
 | 等待 | It goes on by itself, once something else has happened |
 | 依赖 | A task or a spec needs another one first |
 

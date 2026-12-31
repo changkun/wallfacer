@@ -6,7 +6,7 @@ export const routines = {
   'Review the repository for the three highest-impact improvements and create a task for each.': '检查这个仓库，找出影响最大的三项改进，并为每一项新建任务。',
   'Check the dependencies for known vulnerabilities and update those that are affected.': '检查依赖中是否有已知漏洞，并更新受影响的依赖。',
   'Compare the documentation with the code and correct what does not match.': '对照代码检查文档，改正不一致的地方。',
-  'Your changes to this routine will be lost.': '你对这个定期任务的更改会丢失。',
+  'Your changes to this routine will be lost.': '对这个定期任务的更改会丢失。',
   'The routine was not changed.': '未能更改定期任务。',
   'The schedule was not changed.': '未能更改运行时间。',
   'The routine was not moved.': '未能移动定期任务。',

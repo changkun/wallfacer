@@ -6,7 +6,7 @@ export const ui = {
   'Play logo animation': '播放标志动画',
   '{0} lines added, {1} removed': '增加 {0} 行，删除 {1} 行',
   '{1} in {0} files': '{0} 个文件，{1}',
-  '{0} Your version is below and not saved. The other version:': '{0}你的版本在下面，还没有保存。另一个版本：',
+  '{0} Your version is below and not saved. The other version:': '{0}这里的版本在下面，还没有保存。另一个版本：',
   'Keep mine': '保留我的',
   'Use other': '采用另一个版本',
   'The note was changed elsewhere': '笔记已在别处更改',

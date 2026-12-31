@@ -56,7 +56,7 @@ export const chat = {
   'Previous 30 days': '过去 30 天',
   'Archived {0}': '已归档 {0}',
   Unread: '未读',
-  '{0} tasks, {1} waiting': '{0} 个任务，{1} 个等你处理',
+  '{0} tasks, {1} waiting': '{0} 个任务，{1} 个等待处理',
   '{0} tasks, {1} running': '{0} 个任务，{1} 个进行中',
   '{0} tasks done': '{0} 个任务已完成',
 

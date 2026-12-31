@@ -3,7 +3,7 @@ export const inbox = {
   'The Inbox could not be loaded.': '无法加载收件箱。',
   'Items from {0} could not be loaded.': '无法加载 {0} 中的事项。',
   'a workspace': '一个工作区',
-  'Nothing waits for you': '没有等你处理的事项',
+  'Nothing waits for you': '没有等待处理的事项',
   'The notifications could not be loaded.': '无法加载通知。',
 
   // The step of each thing
@@ -19,7 +19,7 @@ export const inbox = {
   'Deployment to {0}': '部署到 {0}',
   'Hooks to allow in {0}': '{0} 中有钩子待允许',
   'Merging is paused in {0}': '{0} 的合并已暂停',
-  '{0} things wait for you': '{0} 个事项等你处理',
+  '{0} things wait for you': '{0} 个事项等待处理',
   '{0} new errors in production': '线上有 {0} 个新错误',
   'The daily backup failed': '每日备份失败',
   'Slack no longer takes messages': 'Slack 不再接收消息',

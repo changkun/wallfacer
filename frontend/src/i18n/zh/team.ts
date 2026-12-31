@@ -37,7 +37,7 @@ export const team = {
 
   // Opening and leaving one
   '{0} shares the board {1} for {2}.': '{0} 共享了 {2} 的看板 {1}。',
-  'Your team shares the board {0} for {1}.': '你的团队共享了 {1} 的看板 {0}。',
+  'Your team shares the board {0} for {1}.': '团队共享了 {1} 的看板 {0}。',
   'Open the board': '打开看板',
   'Choose the folder of its repository on this computer.': '请选择看板的仓库在这台电脑上的文件夹。',
   'Choose the folders of its repositories on this computer.': '请逐个选择看板的仓库在这台电脑上的文件夹。',
@@ -46,19 +46,19 @@ export const team = {
   'The board was not opened.': '未能打开看板。',
   'Leave board': '退出看板',
   'Leave board?': '退出看板？',
-  'Your open tasks stay in this workspace with their changes. On the board they become unassigned, without your changes.': '你未完成的任务和其中的更改会留在这个工作区。它们在看板上变为未指派，不包含你的更改。',
+  'Your open tasks stay in this workspace with their changes. On the board they become unassigned, without your changes.': '自己未完成的任务和其中的更改会留在这个工作区。它们在看板上变为未指派，不包含这些更改。',
   'Leaving the board failed.': '未能退出看板。',
 
   // Whether the board is up to date
   'Loading the team board…': '正在加载团队看板…',
   'The team server is not responding.': '团队服务器没有响应。',
-  '{0} The board may be out of date. Your own tasks keep running.': '{0}看板可能不是最新的，你自己的任务会继续进行。',
+  '{0} The board may be out of date. Your own tasks keep running.': '{0}看板可能不是最新的，自己的任务会继续进行。',
   'The team board is not available.': '团队看板不可用。',
   'The team board is no longer available.': '团队看板已不可用。',
   'The board {0} is no longer available.': '看板 {0} 已不可用。',
-  '{0} It was deleted, or you lost access to one of its repositories. Your own tasks are still here.': '{0}它已被删除，或者你失去了其中一个仓库的访问权限。你自己的任务仍在这里。',
+  '{0} It was deleted, or you lost access to one of its repositories. Your own tasks are still here.': '{0}它已被删除，或者当前账号失去了其中一个仓库的访问权限。自己的任务仍在这里。',
   'This computer is not connected to the server of this board.': '这台电脑没有连接到这个看板的服务器。',
-  '{0} Your own tasks are still here.': '{0}你自己的任务仍在这里。',
+  '{0} Your own tasks are still here.': '{0}自己的任务仍在这里。',
 
   // A task of others
   'The task could not be loaded.': '无法加载任务。',
@@ -78,9 +78,9 @@ export const team = {
   // Writing one
   'Enter a description.': '请输入描述。',
   'Runs on this computer': '在这台电脑上运行',
-  'Runs on your computer': '在你的电脑上运行',
+  'Runs on your computer': '在自己的电脑上运行',
   'Can decline': '对方可以拒绝',
-  '{0} changed this task while you were editing.': '你编辑时，{0} 更改了这个任务。',
+  '{0} changed this task while you were editing.': '编辑期间，{0} 更改了这个任务。',
   '{0} Saving overwrites this version: {1}': '{0}保存会覆盖这个版本：{1}',
 
   // Who does it
@@ -105,8 +105,8 @@ export const team = {
   '{0} took over this task.': '{0} 接手了这个任务。',
   'Taken over by {0}': '已由 {0} 接手',
   'This task is no longer assigned to you.': '这个任务已不再由你负责。',
-  '{0} Your work stays here until you delete it.': '{0}你的工作会留在这里，直到你删除。',
-  'Your work stays here until you delete it': '你的工作会留在这里，直到你删除',
+  '{0} Your work stays here until you delete it.': '{0}已完成的工作会留在这里，直到手动删除。',
+  'Your work stays here until you delete it': '已完成的工作会留在这里，直到手动删除',
   '{0} edited this task.': '{0} 编辑了这个任务。',
   'Edited by {0}': '{0} 编辑过',
   '{0} Automation is paused until you mark it as read.': '{0}标记为已读之前，不会自动进行。',

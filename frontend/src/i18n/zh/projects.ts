@@ -42,4 +42,8 @@ export const projects = {
   'Filter plan': '筛选设计文档',
   'Filter notes': '筛选笔记',
   'New project': '新建项目',
+  'An agent makes the change on a branch of its own. Look at it, then merge.': 'Agent 在单独的分支上完成更改。查看后再合并。',
+  'Write down an idea or paste a transcript, and make tasks of it.': '记下想法或粘贴逐字稿，再把它变成任务。',
+  'The way of a change, from the first task to the merge.': '从第一个任务到合并的完整过程。',
+  'Get started': '开始使用',
 };
