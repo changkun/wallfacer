@@ -162,6 +162,20 @@ The edge of the list (`ui/PaneEdge.vue`) sets its width, with the pointer and wi
 the arrow keys, between 200 and 520 px; the width is remembered, and drawing the
 list narrower than 150 px folds it away.
 
+## Edges
+
+What a person can pull to another size has one edge, `ui/PaneEdge.vue`, with the pull of `ui/pull.ts`: the
+sidebar, the lists of Files and Plan, the pane of a project, the panel of an open task and the terminal.
+
+- It is caught 3 px before the line and 4 px behind it, more at a panel that floats, and more with a finger. The
+  pointer is `col-resize` or `row-resize`, and a thin line shows under it and with the focus.
+- The arrow keys move it by 20 px. A double click gives the pane its usual size.
+- A pull selects no text. A press alone chooses no size.
+- The size is kept in the browser. In a window without the room for it the pane is smaller, and the choice stays.
+
+The lists of Settings and of Docs have a fixed width, and so have the columns beside a spec, a commit and
+the map.
+
 A window of 900 px or less has no tree and no tabs. A folder is a page there
 (`FolderPage.vue`), with its name and what can be done with it in the bar, and a way back to the
 folder above it; the first folders are below what agents did. The rows have no menu. An open file

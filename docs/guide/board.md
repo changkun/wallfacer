@@ -228,7 +228,9 @@ A failed task says why on its card: the working copy could not be set up or brou
 
 ## The open task
 
-A click on a card opens the task as a panel at the right. The board stays in use beside it: press another card to see that one, and drag the left edge of the panel to change its width. Under its name is one line with its state, the logo of the model, its spec, the time and the cost, and under that the tabs. The actions are at the right of the name. The button **Full width** beside them gives the task all of the page, for example to read its changes, and **Side panel** in the bar brings the board back. In a narrow window and on a phone a task always has all of the page. On a phone the actions are in the **⋯** menu at the top, and the main one is at the bottom.
+A click on a card opens the task as a panel at the right. The board stays in use beside it: press another card to see that one. Drag the left edge of the panel to change its width; a double click there brings back the usual one. Under its name is one line with its state, the logo of the model, its spec, the time and the cost, and under that the tabs. The actions are at the right of the name. The button **Full width** beside them gives the task all of the page, for example to read its changes, and **Side panel** in the bar brings the board back. In a narrow window and on a phone a task always has all of the page. On a phone the actions are in the **⋯** menu at the top, and the main one is at the bottom.
+
+The panel can also stand elsewhere, for example when it covers what you want to see. Drag it by its head to the left, and it floats over the page, which has its whole width again. It stays there for the next task until you reload the page. To put it back, let it go near the right edge or double-click its head. `Esc` during the drag takes the move back.
 
 The cross or `Esc` closes the panel. At full width the way back is at the left of the bar, such as **‹ Board** or **‹ Shipping**. It leads to the page on which you opened the task, and you find that as you left it. The address of the page names the task and the tab, so you can send it to somebody or come back to it.
 

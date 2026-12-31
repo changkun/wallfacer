@@ -20,11 +20,15 @@ Below **Board** and **Shipping**, **Chats** lists the newest [chats](chat.md) th
 
 The arrow at the top leads back to the view before. While the sidebar is folded, and on a phone, it is at the left of the bar over the page.
 
+Drag the right edge of the sidebar to change its width. A double click there brings back the usual one.
+
 A project in which nothing has happened for 30 days is behind **More**, below the others. It comes back when something happens in it. **General** is always at the end.
 
 ## The page of a project
 
 At the left is the conversation with the agent, and at the right what comes of it. You describe what you want at the left, and the tasks that the agent proposes appear at the right once you have started them. The heading has the name of the project and how many of its tasks are done, without those that were cancelled.
+
+Drag the line between the two to give one of them more room. A double click on it brings back the usual width.
 
 ![The page of a project](images/project.png)
 

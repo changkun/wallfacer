@@ -245,7 +245,8 @@ before you merge it.
 ### The open task
 
 - **An open task is a panel at the right**, and no longer a window. The board stays in use beside
-  it: another card shows that task. Drag the edge of the panel to change its width.
+  it: another card shows that task. Drag the edge of the panel to change its width, or its head
+  to move it over the page.
   **Full width** gives the task all of the page, and **Side panel** brings the board back.
 
 - **It begins with the question of the agent, if there is one.** Then come the result, what is
@@ -463,7 +464,8 @@ before you merge it.
 
 - **A project has a page.** At the left you talk with the agent, and at the right is what comes
   of it: tasks that wait for you, that are at work, that begin later and that are merged. Tabs
-  beside it have the plan and the notes of the project.
+  beside it have the plan and the notes of the project. Drag the line between the two sides to
+  give one of them more room.
 
 - **The Inbox has all that waits for you**, in all workspaces: tasks, messages, pull requests,
   a branch that fails, releases, errors and more. Each row says why, and has the button for the
@@ -546,6 +548,9 @@ before you merge it.
 - **Lists, settings and menus are rows of one height**, without frames around them.
 
 - **In the map and in diagrams the wheel moves the view.** With **Ctrl** or **⌘** it zooms.
+
+- **The sidebar can be wider or narrower.** Drag its right edge. A double click on this edge, and
+  on that of a list or a panel, brings back the usual size.
 
 - **The icons of the sidebar stay where they are when you fold it.**
 
