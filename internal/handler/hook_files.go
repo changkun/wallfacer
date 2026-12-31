@@ -39,6 +39,9 @@ var (
 // same book.
 func (h *Handler) SetHookFiles(book *hookfile.Book) { h.hookFiles = book }
 
+// HookFiles returns the answers of the person to the hooks that repositories bring.
+func (h *Handler) HookFiles() *hookfile.Book { return h.hookFiles }
+
 // hookFiles has the files with hooks of the repositories of a workspace.
 //
 //ts:export HookFiles
@@ -87,9 +90,9 @@ func (b *Board) ListHookFiles(w http.ResponseWriter, r *http.Request) {
 		if len(all) == 0 {
 			continue
 		}
-		file := all[max(0, slices.IndexFunc(all, func(f *hookfile.File) bool { return b.hookFiles.To(f) == hookfile.Asks }))]
-		one := hookFile{Folder: folder, Hash: file.Sum, State: b.hookFiles.To(file), Fault: file.Fault, Hooks: file.Hooks}
-		if before, had := b.hookFiles.Before(folder); had {
+		file := all[max(0, slices.IndexFunc(all, func(f *hookfile.File) bool { return b.HookFiles().To(f) == hookfile.Asks }))]
+		one := hookFile{Folder: folder, Hash: file.Sum, State: b.HookFiles().To(file), Fault: file.Fault, Hooks: file.Hooks}
+		if before, had := b.HookFiles().Before(folder); had {
 			one.Before = &before
 		}
 		answer.Files = append(answer.Files, one)
@@ -123,9 +126,9 @@ func (b *Board) AnswerHookFile(w http.ResponseWriter, r *http.Request) {
 	var err error
 	switch req.Answer {
 	case hookfile.Allowed:
-		err = b.hookFiles.Allow(all[read])
+		err = b.HookFiles().Allow(all[read])
 	case hookfile.Never:
-		err = b.hookFiles.Refuse(req.Folder)
+		err = b.HookFiles().Refuse(req.Folder)
 	default:
 		fail(w, r, failHookAnswer, nil)
 		return

@@ -77,7 +77,7 @@ func joinsAs(h *Handler, id string) *Team {
 }
 
 // relay is what has the comments of the team at a computer.
-func (c *waitingChats) relay() *CommentRelay { return c.h.team().Comments }
+func (c *waitingChats) relay() *CommentRelay { return c.team.Comments }
 
 // computer connects the computer of a member, with their copy of a spec. It stays connected
 // until the test ends, also when wallfacer starts again there.
@@ -94,9 +94,10 @@ func (s *commentServer) computer(id, spec string) *waitingChats {
 	return c
 }
 
-func (s *commentServer) connects(id string) func(*Handler) {
-	return func(h *Handler) {
-		relay := joinsAs(h, id).Comments
+func (s *commentServer) connects(id string) func(*Handler) *Team {
+	return func(h *Handler) *Team {
+		team := joinsAs(h, id)
+		relay := team.Comments
 		conn := client.NewConnector(client.Config{
 			Access:    func() (client.Access, bool) { return client.Access{URL: s.url, Token: id}, true },
 			OptedIn:   func() bool { return true },
@@ -110,6 +111,7 @@ func (s *commentServer) connects(id string) func(*Handler) {
 		var runs sync.WaitGroup
 		runs.Go(func() { conn.Run(ctx) })
 		s.Cleanup(func() { stop(); runs.Wait() })
+		return team
 	}
 }
 
@@ -286,12 +288,12 @@ func TestTeamComments_WithoutTheTeam(t *testing.T) {
 	bob := s.computer("bob", kims)
 	bob.becomes(kim.threads(kim.h.ListComments, http.MethodGet, nil)[0].ID, in(comments.Open))
 	for _, name := range []string{"cannot read it", "not signed in"} {
-		c := newWaitingChatsOf(t, func(h *Handler) {
+		c := newWaitingChatsOf(t, func(h *Handler) *Team {
 			team := joinsAs(h, "")
 			if name == "cannot read it" {
 				team.Member, team.CannotRead = "bob", func(string) bool { return true }
 			} else {
-				h.SetHost(signedOut{h.host})
+				h.SetHost(signedOut{h.Host()})
 			}
 			for _, there := range bob.relay().ThreadsForRepo(commentRepo) {
 				said, err := json.Marshal(speccomment.Event{Type: coordinator.FrameSpecComment, Op: speccomment.OpCreate, Repo: commentRepo, Thread: &there}, jsonopt.Write)
@@ -300,6 +302,7 @@ func TestTeamComments_WithoutTheTeam(t *testing.T) {
 				}
 				team.Comments.HandleInbound(said)
 			}
+			return team
 		})
 		c.folder = bob.folder
 		c.start()

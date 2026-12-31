@@ -28,9 +28,9 @@ func (b *Board) GetChatStarts(w http.ResponseWriter, r *http.Request) {
 	switch {
 	case !ok:
 	case about == nil:
-		reply.JSON(w, http.StatusOK, b.commandRegistry.Starts(b.whatIsThere(r.Context())))
+		reply.JSON(w, http.StatusOK, b.CommandRegistry().Starts(b.whatIsThere(r.Context())))
 	default:
-		reply.JSON(w, http.StatusOK, b.commandRegistry.StartsAbout(about))
+		reply.JSON(w, http.StatusOK, b.CommandRegistry().StartsAbout(about))
 	}
 }
 
@@ -40,9 +40,9 @@ func (b *Board) GetAgentCommands(w http.ResponseWriter, r *http.Request) {
 	switch {
 	case !ok:
 	case about == nil:
-		reply.JSON(w, http.StatusOK, b.commandRegistry.Commands())
+		reply.JSON(w, http.StatusOK, b.CommandRegistry().Commands())
 	default:
-		reply.JSON(w, http.StatusOK, b.commandRegistry.CommandsAbout(about))
+		reply.JSON(w, http.StatusOK, b.CommandRegistry().CommandsAbout(about))
 	}
 }
 

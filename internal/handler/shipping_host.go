@@ -44,7 +44,7 @@ func (b *Board) placeOf(w http.ResponseWriter, r *http.Request, folder string) (
 	if !b.requireGitFolder(w, r, folder) {
 		return shipping.Place{}, false
 	}
-	if b.github == nil {
+	if b.GitHub() == nil {
 		fail(w, r, failGitHubNotSetUp, nil)
 		return shipping.Place{}, false
 	}
@@ -72,7 +72,7 @@ func (b *Board) ShippingChecks(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	pull, _ := strconv.Atoi(q.Get("pull")) // 0 for a commit of the branch
-	checks, err := b.github.Checks(r.Context(), place.Repo, q.Get("commit"), pull)
+	checks, err := b.GitHub().Checks(r.Context(), place.Repo, q.Get("commit"), pull)
 	if err != nil {
 		failGitHub(w, r, err)
 		return
@@ -112,7 +112,7 @@ func (b *Board) ShippingCheckLog(w http.ResponseWriter, r *http.Request) {
 	if !ok {
 		return
 	}
-	log, err := b.github.Log(r.Context(), place.Repo, job, logShown)
+	log, err := b.GitHub().Log(r.Context(), place.Repo, job, logShown)
 	if err != nil {
 		failGitHub(w, r, err)
 		return
@@ -136,7 +136,7 @@ func (b *Board) RunCheckAgain(w http.ResponseWriter, r *http.Request) {
 	if !ok {
 		return
 	}
-	if err := b.github.RunAgain(r.Context(), place.Repo, job); err != nil {
+	if err := b.GitHub().RunAgain(r.Context(), place.Repo, job); err != nil {
 		failSaid(w, r, failRunAgain, err)
 		return
 	}
@@ -158,7 +158,7 @@ func (b *Board) ReleaseRuns(w http.ResponseWriter, r *http.Request) {
 	if !ok {
 		return
 	}
-	runs, err := b.github.RunsOf(r.Context(), place.Repo, q.Get("tag"))
+	runs, err := b.GitHub().RunsOf(r.Context(), place.Repo, q.Get("tag"))
 	if err != nil {
 		failGitHub(w, r, err)
 		return
@@ -197,7 +197,7 @@ func (b *Board) MergePull(w http.ResponseWriter, r *http.Request) {
 		b.against(f, rule, false, req.Folder).answer(w, r)
 		return
 	}
-	if err := b.github.Merge(r.Context(), pull.ID, req.Head, req.Way); err != nil {
+	if err := b.GitHub().Merge(r.Context(), pull.ID, req.Head, req.Way); err != nil {
 		failSaid(w, r, failMerge, err)
 		return
 	}
@@ -254,7 +254,7 @@ func (b *Board) ShippingReviews(w http.ResponseWriter, r *http.Request) {
 	if !ok {
 		return
 	}
-	said, err := b.github.Discussion(r.Context(), pull.ID)
+	said, err := b.GitHub().Discussion(r.Context(), pull.ID)
 	if err != nil {
 		failGitHub(w, r, err)
 		return
@@ -298,9 +298,9 @@ func (b *Board) AnswerReview(w http.ResponseWriter, r *http.Request) {
 	}
 	var err error
 	if req.Thread != "" {
-		err = b.github.Answer(r.Context(), req.Thread, req.Text)
+		err = b.GitHub().Answer(r.Context(), req.Thread, req.Text)
 	} else {
-		_, err = b.github.Comment(r.Context(), place.Repo, pull.Number, req.Text)
+		_, err = b.GitHub().Comment(r.Context(), place.Repo, pull.Number, req.Text)
 	}
 	if err != nil {
 		failSaid(w, r, failAnswer, err)

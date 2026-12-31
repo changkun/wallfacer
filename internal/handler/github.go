@@ -49,15 +49,18 @@ func (h *Handler) SetGitHub(c *github.Connection) {
 	h.github, h.shipped = c, shipping.NewStates(c)
 }
 
+// GitHub returns the connection to GitHub, or nil without one.
+func (h *Handler) GitHub() *github.Connection { return h.github }
+
 // GitHubConnection answers GET /api/github with the state of the connection. The
 // console asks again while a code waits for the person.
 func (h *Handler) GitHubConnection(w http.ResponseWriter, r *http.Request) {
-	if h.github == nil {
+	if h.GitHub() == nil {
 		reply.JSON(w, http.StatusOK, github.Status{})
 		return
 	}
-	was, _ := h.github.IsConnected() // Status has the same error
-	status, err := h.github.Status(r.Context())
+	was, _ := h.GitHub().IsConnected() // Status has the same error
+	status, err := h.GitHub().Status(r.Context())
 	if err != nil {
 		failGitHub(w, r, err)
 		return
@@ -71,11 +74,11 @@ func (h *Handler) GitHubConnection(w http.ResponseWriter, r *http.Request) {
 // GitHubConnect answers POST /api/github/connect with a code that the person
 // enters on GitHub.
 func (h *Handler) GitHubConnect(w http.ResponseWriter, r *http.Request) {
-	if h.github == nil {
+	if h.GitHub() == nil {
 		fail(w, r, failGitHubNotSetUp, nil)
 		return
 	}
-	status, err := h.github.Connect(r.Context())
+	status, err := h.GitHub().Connect(r.Context())
 	if err != nil {
 		failGitHub(w, r, err)
 		return
@@ -86,11 +89,11 @@ func (h *Handler) GitHubConnect(w http.ResponseWriter, r *http.Request) {
 // GitHubDisconnect answers DELETE /api/github. It deletes the tokens, and a code
 // that waits.
 func (h *Handler) GitHubDisconnect(w http.ResponseWriter, r *http.Request) {
-	if h.github == nil {
+	if h.GitHub() == nil {
 		fail(w, r, failGitHubNotSetUp, nil)
 		return
 	}
-	if err := h.github.Disconnect(); err != nil {
+	if err := h.GitHub().Disconnect(); err != nil {
 		fail(w, r, failGitHubNotDisconnected, err)
 		return
 	}
@@ -105,7 +108,7 @@ func (h *Handler) SetGitHubApp(w http.ResponseWriter, r *http.Request) {
 	if !ok {
 		return
 	}
-	if h.github == nil {
+	if h.GitHub() == nil {
 		fail(w, r, failGitHubNotSetUp, nil)
 		return
 	}

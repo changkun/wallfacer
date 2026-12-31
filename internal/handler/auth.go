@@ -72,7 +72,7 @@ func (h *Handler) StartSignIn(w http.ResponseWriter, r *http.Request) {
 		}
 		return envconfig.Set(h.EnvFile(), map[string]string{login.Token: ""})
 	}
-	if err := h.signIns.Start(r.Context(), id, bin, login, done); err != nil {
+	if err := h.SignIns().Start(r.Context(), id, bin, login, done); err != nil {
 		fail(w, r, failSignInNotStarted, err)
 		return
 	}
@@ -85,7 +85,7 @@ func (h *Handler) SignInStatus(w http.ResponseWriter, r *http.Request) {
 	if !ok {
 		return
 	}
-	state, failed := h.signIns.At(id)
+	state, failed := h.SignIns().At(id)
 	program, _ := harness.Lookup(id)
 	is := accountSignIn{State: state, Command: program.Program().Command + " " + strings.Join(login.Start, " ")}
 	switch {
@@ -113,7 +113,7 @@ func (h *Handler) SignInStatus(w http.ResponseWriter, r *http.Request) {
 // CancelSignIn ends a sign-in that is under way.
 func (h *Handler) CancelSignIn(w http.ResponseWriter, r *http.Request) {
 	if id, _, ok := signInOf(w, r); ok {
-		h.signIns.Cancel(id)
+		h.SignIns().Cancel(id)
 		w.WriteHeader(http.StatusNoContent)
 	}
 }

@@ -42,6 +42,9 @@ type SignIn struct {
 // but the core. Call it before the server answers requests.
 func (h *Handler) SetHost(host Host) { h.host = host }
 
+// Host returns the part that runs the core.
+func (h *Handler) Host() Host { return h.host }
+
 // noHost is a core that runs alone.
 type noHost struct{}
 

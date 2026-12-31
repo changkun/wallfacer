@@ -45,7 +45,7 @@ func (b *Board) shelf() pullreview.Shelf {
 // submission returns the open pull request with a number. It answers the request when it
 // returns false.
 func (b *Board) submission(w http.ResponseWriter, r *http.Request, place shipping.Place, number int) (github.Submission, bool) {
-	sub, err := b.github.Submission(r.Context(), place.Repo, number)
+	sub, err := b.GitHub().Submission(r.Context(), place.Repo, number)
 	if err == nil && sub.State != github.PullOpen || errors.Is(err, github.ErrNotFound) {
 		fail(w, r, failPullGone, err)
 		return sub, false
@@ -227,7 +227,7 @@ func (b *Board) PostReview(w http.ResponseWriter, r *http.Request) {
 	if !ok {
 		return
 	}
-	if err := b.github.Post(r.Context(), place.Repo, req.Number, req.Head, req.Verdict, req.Text, req.Comments); err != nil {
+	if err := b.GitHub().Post(r.Context(), place.Repo, req.Number, req.Head, req.Verdict, req.Text, req.Comments); err != nil {
 		failSaid(w, r, failReviewPost, err)
 		return
 	}

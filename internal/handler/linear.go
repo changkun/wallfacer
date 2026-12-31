@@ -43,13 +43,16 @@ var (
 // SetLinear sets the connection to Linear. Without one, nothing here asks Linear.
 func (h *Handler) SetLinear(c *linear.Connection) { h.linear = c }
 
+// Linear returns the connection to Linear, or nil without one.
+func (h *Handler) Linear() *linear.Connection { return h.linear }
+
 // LinearConnection answers GET /api/linear with the state of the connection.
 func (h *Handler) LinearConnection(w http.ResponseWriter, r *http.Request) {
-	if h.linear == nil {
+	if h.Linear() == nil {
 		reply.JSON(w, http.StatusOK, linear.Status{})
 		return
 	}
-	status, err := h.linear.Status()
+	status, err := h.Linear().Status()
 	if err != nil {
 		fail(w, r, linearFailure(err), err)
 		return
@@ -65,11 +68,11 @@ func (h *Handler) LinearConnect(w http.ResponseWriter, r *http.Request) {
 	if !ok {
 		return
 	}
-	if h.linear == nil {
+	if h.Linear() == nil {
 		fail(w, r, failLinearNotSetUp, nil)
 		return
 	}
-	status, err := h.linear.Connect(r.Context(), strings.TrimSpace(body.Key))
+	status, err := h.Linear().Connect(r.Context(), strings.TrimSpace(body.Key))
 	switch {
 	case errors.Is(err, issues.ErrEnded):
 		fail(w, r, failLinearKey, err)
@@ -83,11 +86,11 @@ func (h *Handler) LinearConnect(w http.ResponseWriter, r *http.Request) {
 
 // LinearDisconnect answers DELETE /api/linear.
 func (h *Handler) LinearDisconnect(w http.ResponseWriter, r *http.Request) {
-	if h.linear == nil {
+	if h.Linear() == nil {
 		fail(w, r, failLinearNotSetUp, nil)
 		return
 	}
-	if err := h.linear.Disconnect(); err != nil {
+	if err := h.Linear().Disconnect(); err != nil {
 		fail(w, r, failLinearNotDisconnected, err)
 		return
 	}
@@ -104,11 +107,11 @@ type linearTeams struct {
 
 // ListLinearTeams answers GET /api/linear/teams.
 func (h *Handler) ListLinearTeams(w http.ResponseWriter, r *http.Request) {
-	if h.linear == nil {
+	if h.Linear() == nil {
 		fail(w, r, failLinearNotSetUp, nil)
 		return
 	}
-	teams, err := h.linear.Teams(r.Context())
+	teams, err := h.Linear().Teams(r.Context())
 	if err != nil {
 		fail(w, r, linearFailure(err), err)
 		return

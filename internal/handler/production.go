@@ -132,7 +132,7 @@ func (b *Board) GetProduction(w http.ResponseWriter, r *http.Request) {
 	if len(states) > 0 {
 		sources, work = b.whatShipped(r.Context())
 	}
-	reply.JSON(w, http.StatusOK, b.origins.Production(r.Context(), states, sources, work, time.Now()))
+	reply.JSON(w, http.StatusOK, b.Origins().Production(r.Context(), states, sources, work, time.Now()))
 }
 
 // whatShipped returns the repositories of the workspace and the work in them.

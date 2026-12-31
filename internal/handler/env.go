@@ -174,13 +174,13 @@ func (h *Handler) GetEnvConfig(w http.ResponseWriter, r *http.Request) {
 		MaxChecks:        maxChecks,
 		MaxAgents:        cfg.MaxAgents,
 		AgentNice:        agentNice,
-		KeepAwake:        h.host.Awake(),
+		KeepAwake:        h.Host().Awake(),
 		LookForUpdates:   cfg.LookForUpdates,
 		NotifyWaiting:    cfg.NotifyWaiting,
 		NotifyFailing:    cfg.NotifyFailing,
 		NotifyProduction: cfg.NotifyProduction,
 		NotifyDay:        cfg.NotifyDay,
-		ShowsNotices:     h.host.ShowsNotices(),
+		ShowsNotices:     h.Host().ShowsNotices(),
 	})
 }
 
@@ -286,7 +286,7 @@ func (h *Handler) UpdateEnvConfig(w http.ResponseWriter, r *http.Request) {
 	}
 
 	if req.KeepAwake != nil {
-		if err := h.host.KeepAwake(*req.KeepAwake); err != nil {
+		if err := h.Host().KeepAwake(*req.KeepAwake); err != nil {
 			fail(w, r, failSettingsAwake, err)
 			return
 		}
@@ -297,7 +297,7 @@ func (h *Handler) UpdateEnvConfig(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if req.LookForUpdates != nil {
-		h.host.LookForUpdates(*req.LookForUpdates)
+		h.Host().LookForUpdates(*req.LookForUpdates)
 	}
 
 	h.readSettings(req.MaxParallelTasks != nil, optional.Value(req.NotifyWaiting), optional.Value(req.NotifyFailing))

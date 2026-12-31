@@ -44,7 +44,7 @@ func signsIn(t *testing.T, settings, script string) (h *Handler, envFile, dir st
 	})
 	t.Cleanup(r.Shutdown)
 	h = newHandler(t, s, r, t.TempDir(), []string{ws}, nil).Handler
-	t.Cleanup(h.signIns.Close)
+	t.Cleanup(h.SignIns().Close)
 	return h, envFile, dir
 }
 

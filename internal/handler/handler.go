@@ -107,6 +107,12 @@ type Handler struct {
 // when there is none.
 func (h *Handler) EnvFile() string { return h.envFile }
 
+// CommandRegistry returns the commands that a chat knows.
+func (h *Handler) CommandRegistry() *agentsession.CommandRegistry { return h.commandRegistry }
+
+// SignIns returns the sign-ins to the programs that run models.
+func (h *Handler) SignIns() *programlogin.Desk { return h.signIns }
+
 // NewHandler returns the handler of the workspaces that the manager has. It opens
 // none of them.
 func NewHandler(workspaces *workspace.Manager, r runner.Interface, configDir string, reg *metrics.Registry) *Handler {

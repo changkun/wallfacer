@@ -78,7 +78,8 @@ type waitingChats struct {
 	h         *Board
 	session   *agentsession.Runtime
 	agent     *slowAgent
-	joins     func(*Handler) // connects it to a team, before the board opens
+	joins     func(*Handler) *Team // connects it to a team, before the board opens
+	team      *Team
 }
 
 func newWaitingChats(t *testing.T) *waitingChats {
@@ -89,7 +90,7 @@ func newWaitingChats(t *testing.T) *waitingChats {
 }
 
 // newWaitingChatsOf does not start it yet.
-func newWaitingChatsOf(t *testing.T, joins func(*Handler)) *waitingChats {
+func newWaitingChatsOf(t *testing.T, joins func(*Handler) *Team) *waitingChats {
 	t.Helper()
 	s, err := storetest.NewFileStore(t, t.TempDir())
 	if err != nil {
@@ -103,7 +104,7 @@ func (c *waitingChats) start() {
 	c.agent = &slowAgent{}
 	h := NewHandler(workspacetest.One(c.t, c.configDir, c.store, c.folder), &runnertest.MockRunner{Backend: c.agent}, c.configDir, nil)
 	if c.joins != nil {
-		c.joins(h)
+		c.team = c.joins(h)
 	}
 	c.h = openTestBoard(c.t, h, workspacetest.ID)
 	c.session = c.h.agentSession
