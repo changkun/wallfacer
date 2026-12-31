@@ -80,7 +80,7 @@ async function release() {
 </script>
 
 <template>
-  <AppDialog open :title="t('Release {0}', repository.name)" :before-close="() => !releasing.busy()" @close="emit('close')">
+  <AppDialog open size="wide" sheet :title="t('Release {0}', repository.name)" :before-close="() => !releasing.busy()" @close="emit('close')">
     <LoadState :of="draft" failed="The version and the notes could not be loaded." :lines="10">
       <div class="release">
         <div class="release__field">
@@ -106,7 +106,7 @@ async function release() {
         </div>
         <div v-else class="release__field">
           <span class="release__label">{{ t('Notes', { as: 'of a release' }) }}</span>
-          <MarkdownField v-model="notes" :label="t('Notes', { as: 'of a release' })" :rows="6" small />
+          <MarkdownField v-model="notes" :label="t('Notes', { as: 'of a release' })" :rows="14" class="release__notes" />
           <span v-if="repository.waiting_next" class="row-help">Older changes are not listed.</span>
         </div>
         <div v-if="repository.by_owners" class="release__field">
