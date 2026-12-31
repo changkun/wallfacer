@@ -8,8 +8,6 @@ The button with the bolt in the bar over the [board](board.md) opens its switche
 
 | Switch | What Wallfacer does by itself |
 |---|---|
-| **Tasks from issues** | With [GitHub](configuration.md#github) or [Linear](configuration.md#linear): puts each open issue with a label that you choose into the backlog. |
-| **Tasks from errors** | With a [source of errors](shipping.md#in-production): puts each new error in production into the backlog. |
 | **Start** | Starts the tasks of the backlog, as many as may run at the same time. |
 | **Fix** | With a repository on GitHub: sends the agent what failed, conflicts of its pull request, and reviews of people who may write to the repository. |
 | **Merge** | Merges the work of finished tasks, or opens their pull requests. |
@@ -17,17 +15,7 @@ The button with the bolt in the bar over the [board](board.md) opens its switche
 
 Each workspace follows its own switches, also while you look at another one and after a restart.
 
-### Tasks from issues
-
-Enter a label. Each open issue with it becomes one task, as if you had chosen it [in the form](board.md#a-task-from-an-issue). Issues that are assigned to somebody else are left out. At most 20 of these tasks are open at the same time; the next issue follows when one is merged or cancelled.
-
-Set the label only on issues that you have read. On GitHub it counts when somebody who may write to the repository has set it. If a stranger changes the issue after that, set the label again.
-
-### Tasks from errors
-
-Each new error becomes one task with a link to it, and at most ten tasks are created in 24 hours. Older errors stay on the page [Shipping](shipping.md#in-production).
-
-The text of an error can contain what a stranger has typed. When **Start** is on too, an agent reads it before you do.
+Issues and errors in production do not begin here. They come to the [Inbox](inbox.md#issues-and-errors) with a task that an agent has written, and there you choose whether it is created without you.
 
 ### Start
 

@@ -229,10 +229,8 @@ before you merge it.
 
 ### Automation
 
-- **Tasks from issues, Tasks from errors and Release are new switches.** The first makes a task
-  of each open issue with a label that you choose, at most 20 at a time, the second of each new
-  error in production, at most ten a day. Release makes a release with each merge, daily or weekly, once the checks
-  have passed, with the version and notes that **Release…** suggests.
+- **Release is a new switch.** It makes a release with each merge, daily or weekly, once the
+  checks have passed, with the version and notes that **Release…** suggests.
 
 - **Fix takes the place of Repair and Revise.** It sends the agent failed checks, conflicts and
   reviews on GitHub, until it has had its turns without you.
@@ -471,6 +469,13 @@ before you merge it.
   a branch that fails, releases, errors and more. Each row says why, and has the button for the
   next step. On a phone, each is a card. The Inbox takes the place of the list beside the days
   in **Schedule**.
+
+- **Issues and errors come to the Inbox with a task.** An agent reads each open issue with a
+  label that you choose, from GitHub or Linear, and each new error in production. It looks into
+  the code and writes a task. **Create task** puts it into the backlog, and **Ignore** takes the
+  row away. **Inbox sources** in the settings of a workspace has a choice for each source: off,
+  ask first, or create the task without asking. All are off until you enter a label or connect
+  a source of errors. The agent has no tools, and reads up to 20 issues and ten errors a day.
 
 - **You find a notification again.** It shows at the top right, below the bar, and no longer over
   the middle of it. After it has gone, it is in the Inbox under **Notifications** for two weeks.

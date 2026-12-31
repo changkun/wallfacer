@@ -16,8 +16,9 @@ A **watcher** is a loop that looks at the board and acts on what it finds. Every
 | routines | Routine cards | Starts a task when a routine is due | Per routine |
 | auto-submit | Waiting tasks whose work is done | Accepts it | `autosubmit` |
 | host | What GitHub says about the branches and pull requests of the tasks | Sends it to their agents, see [What the Host Says](#what-the-host-says) | `repair` |
-| production | The sources of errors | Makes tasks of new errors, see [Tasks That Make Themselves](#tasks-that-make-themselves), and tells the person | `errors` for the tasks |
-| issue-labels | The open issues with the label of the workspace | Makes tasks of them, see [Tasks That Make Themselves](#tasks-that-make-themselves) | `issues` |
+| production | The sources of errors | Makes events of new errors, see [Issues and Errors](#issues-and-errors), and tells the person | The choice of the source `errors`, for the events |
+| issue-labels | The open issues with the label of the source | Makes events of them, see [Issues and Errors](#issues-and-errors) | The choices of the sources `github` and `linear` |
+| inbox-events | Events that no agent has read | Has an agent write the task, and creates it where the person wants that | The choice of the source |
 | release | What waits for a release, and what the host says about it | Makes the release that is due, see [Releases Without a Person](#releases-without-a-person) | `release` |
 | issues | Tasks whose work has landed and whose issue is still open | Closes the issue, see [A Task for an Issue](shipping.md#a-task-for-an-issue) | None, always on |
 | needs | Tasks and landings that go no further without the person | Tells the person, see [Telling the Person](#telling-the-person) | `WALLFACER_NOTIFY_WAITING` |
@@ -32,7 +33,7 @@ All switches are off at first, are stored with the workspace, and are changed wi
 
 - **Every workspace is automated, whether somebody looks at it or not.** A watcher belongs to one board and acts on its tasks only, by the switches of that board. A switch that is on keeps the workspace open, and `Handler.StartAutomation` opens all workspaces once at the start, so this also holds after a restart. A workspace whose folder is not there, such as one on a disk that is not connected, goes on when somebody opens it.
 - **A watcher looks twice.** The first look may be slow, because it can ask git, and holds no lock. The second is taken by `internal/work` in the same step as the change. A watcher that has asked git hands in the task as it was then (`Accept`), and one that has gone by the store a condition (`Start`, `GoOn`). When the task is another one by now, nothing happens, and the watcher looks again with its next pass. The requests of a person go through the same methods and are refused with `task_changed`. One slow repository would otherwise hold up the replies in every workspace.
-- **A watcher never misses work for good.** Most wake up when the store changes and also at a fixed interval, because a change can be missed and because dates and commits on a remote do not change the store. The intervals are in `internal/constants`: 60 seconds for auto-promote, auto-retry and needs, 30 for auto-submit, 60 for issues and 2 minutes for issue-labels, release and host, which have nothing in the store to wake them: a branch is pushed, and a pull request merged, somewhere else.
+- **A watcher never misses work for good.** Most wake up when the store changes and also at a fixed interval, because a change can be missed and because dates and commits on a remote do not change the store. The intervals are in `internal/constants`: 60 seconds for auto-promote, auto-retry and needs, 30 for auto-submit, 60 for issues and 2 minutes for issue-labels, inbox-events, release and host, which have nothing in the store to wake them: a branch is pushed, and a pull request merged, somewhere else.
 - **A closed board has no pass under way.** A pass that a request has started (`startPasses`) ends with the board, which is no failure.
 - **Work behind its branch is accepted.** Nothing brings waiting work up to date by itself, because that would change a diff that somebody has read. The [line of merges](git-worktrees.md#commit-pipeline) syncs it and runs the hooks on the result, so auto-submit only looks for conflicts that nobody has solved.
 - **Work that a hook has not passed is left alone.** `isLeftToPerson` keeps auto-submit from a task whose agent was cut off, or whose [hooks](hooks.md#when-the-agent-is-done) or [review](hooks.md#how-a-review-runs) have not passed the work (`Task.NotPassed`).
@@ -71,19 +72,32 @@ The host watcher does by itself what a person does with "Fix" on the shipping pa
 - **Work in pull requests is followed also with the switch off**, because it was accepted; see [What the Watcher Does](shipping.md#what-the-watcher-does).
 - **A message to a waiting task needs no free place**, as when a person sends it. A new task for a repair needs one, and waits in the backlog without it.
 
-### Tasks That Make Themselves
+### Issues and Errors
 
-`tasksFromIssues` in `internal/handler/automation_labels.go` makes a task of each open issue with the label of the workspace. `tasksFromErrors` in `automation_errors.go` makes one of each error that began after `errors_since`, the time at which the switch was switched on, with the text of "Fix" (`lookInto`). Both go into the backlog, so whether they start is another switch.
+An issue with a label and a new error in production are **events** (`automation.Event`). An agent reads one and writes the task that it asks for (`automation.Proposal`). The person creates that in the Inbox, or has chosen before that it is created without them. The design is in the spec [Issues and Errors Come to the Inbox](../../specs/shared/inbox-triage.md).
 
-- **One task for each, ever.** The tasks of the workspace say what they are for (`About`), also archived and cancelled ones. What outlasts a deleted task is `automation.json` beside them, the `Book` of `internal/automation`. A task is made first and noted then: when the server stops in between, the next look finds the task. All open workspaces are looked at, because two can have the same repository, and also the names that an issue in Linear had in other teams.
-- **Ten in 24 hours** (`mostFromErrors`), counted in the book. In an outage hundreds of errors have one reason. The person is told once a day how many wait.
-- **An address that is down is not made into a task.** It often ends by itself, and mostly the reason is not in the code.
-- **Not on the board of a team**, where each computer would make a task of the same error. Of issues, only those that are assigned to the person are taken there.
-- **At most twenty from issues are open in a workspace** (`mostFromIssues`), of those that made themselves. The issue that has waited longest is first, and the next one follows when a task is done, cancelled or deleted.
+```
+lookForIssues   (inbox_issues.go) ─┐
+eventsFromErrors (inbox_errors.go) ─┴▶ Book.Put ▶ readEvents ▶ triage.Read ▶ Book.Read ─┬▶ GET /api/inbox ▶ POST …/inbox-events/task ─┐
+                                                                                       └▶ createsFrom ─────────────────────────────┴▶ taskFromEvent
+```
+
+The files are in `internal/handler/`. What waits, what was decided and how much was read today is in `automation.json` beside the tasks, the `Book` of `internal/automation`. The choices of a workspace are in `workspaces.json` (`automation.Inbox`), a source each for `github`, `linear` and `errors`: `off`, `ask` or `create`.
+
+- **The agent has no tools** (`internal/triage`). What it reads can be by a stranger. It answers with the files and words that it wants to see, gets them from the last commit (`internal/codebase`), and answers with the task after six rounds at the latest. Reviews of pull requests work the same way.
+- **What it has written is a quote** in the prompt of the task (`triage.Prompt`), as the issue or the error itself is.
+- **One decision for each, ever.** The tasks of the workspace say what they are for (`About`), also archived and cancelled ones. The book has what outlasts a deleted task, and the issues that were ignored. An error is ignored where the page Shipping does that. A task is made first and noted then: when the server stops in between, the next look finds the task. All open workspaces are looked at (`everDecided`), because two can have the same repository, and also the names that an issue in Linear had in other teams.
+- **Twenty issues and ten errors in 24 hours** are read in a workspace (`mostRead`). In an outage hundreds of errors have one reason. The others are in the Inbox as they are, an issue after ten minutes.
+- **At most twenty issues** wait or are open tasks that were created without the person (`mostFromIssues`). The issue that has waited longest is first.
+- **A failure of the account is none of the event.** The watcher has the breaker `events`, and what stops it is the `problem` of the source. Only an answer that is no task counts as a try. After three the event waits for the person with its own text.
+- **A task with the same subject keeps the person in it.** With `create` such an event waits as with `ask`.
+- **A rule of the organization against starting holds `create`** (`createsFrom`). `held_by` names the organization for the page.
+- **An address that is down is no event.** It often ends by itself, and mostly the reason is not in the code.
+- **No errors on the board of a team**, where each computer would have the same error read. Of issues, only those that are assigned to the person count there.
 - **The label says who wants it.** Everybody can write in the issues of a public repository, and an issue template sets labels in the name of whoever fills it in. So a tracker says who has set the label last (`ReadLabelled`): on GitHub a person who may write to the repository, in Linear a person and no integration.
 - **They vouch for what was there at that moment** (`issues.Asked.Vouched`). When an outsider has changed the title or the text later, the issue is left until the label is set again. Comments that outsiders have written or changed later are left out. Such an issue is read again only when it changes.
 - **A label that is nowhere is refused** when it is set (`issue_label_unknown`). It would wait without a word.
-- **It is made in the name of the workspace**: `created_by` and the organization are those of its record, because no request has a person.
+- **A task without a person is made in the name of the workspace**: `created_by` and the organization are those of its record. One from the Inbox is made in the name of whoever pressed the button.
 
 ### Releases Without a Person
 

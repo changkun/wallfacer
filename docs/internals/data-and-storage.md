@@ -41,7 +41,7 @@ What agents use for chats, their titles and commit messages included, for notes,
 
 The [specs in the app](plan-mode.md#specs-in-the-app) are in `~/.latere/specs/`, one directory for each repository. They belong to the repository and not to a workspace.
 
-Beside the tasks, `notes/` has the [notes](notes.md) of the workspace, `files/` the [files](#files-of-a-person) that nobody has sent yet, `comments.json` the [comments](comments.md) on specs and code, `whiteboards/` the [drawings](#drawings), `whiteboards-of-agents/` those that an agent works on now, `pages/` the [pages](#pages), `released.json` with the folder `released` the [hooks after releases](hooks.md#once-work-is-with-others), `automation.json` what the [automation](automation.md#tasks-that-make-themselves) has made by itself and must not make twice, and `projects.json` the [projects](workspaces-and-config.md#projects) once there is more than the first.
+Beside the tasks, `notes/` has the [notes](notes.md) of the workspace, `files/` the [files](#files-of-a-person) that nobody has sent yet, `comments.json` the [comments](comments.md) on specs and code, `whiteboards/` the [drawings](#drawings), `whiteboards-of-agents/` those that an agent works on now, `pages/` the [pages](#pages), `released.json` with the folder `released` the [hooks after releases](hooks.md#once-work-is-with-others), `automation.json` the [issues and errors](automation.md#issues-and-errors) that wait or were decided and the releases that were made by themselves, so that nothing is made twice, and `projects.json` the [projects](workspaces-and-config.md#projects) once there is more than the first.
 
 ### Files of a Person
 

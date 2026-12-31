@@ -107,7 +107,7 @@ Issue 显示在单独的一行中。**关闭**默认是选中的：工作合并�
 
 对于 Linear 中的 issue，Wallfacer 会在工作进入远程的默认分支之后，以密钥所属账号的名义关闭它。具体是在推送之后、pull request 合并之后，或者在这台电脑上合并的内容推送之后。这可能需要 1 分钟。Issue 会变为它所在团队的第一个“已完成”类状态。如果工作合并到其他分支，issue 不会关闭。如果无法连接 Linear，Wallfacer 会一直重试，直到连接成功，重新启动之后也会继续。
 
-带有指定标签的 issue 可以[自动成为任务](automation.md#tasks-from-issues)。
+带有指定标签的 issue 可以[进入收件箱](inbox.md#issues-and-errors)，并附有 agent 写好的任务。
 
 已经有任务的 issue，在列表中显示**已有任务**。打开的任务在**详情**中有指向 issue 的链接。对于 Linear 中的 issue，**详情**还会显示它已关闭，或者没有关闭的原因。没有关闭时，任务名称下方也会显示这个 issue。如果 Linear 拒绝了请求，或者不再接受已保存的密钥，请自行在 Linear 中关闭 issue。
 

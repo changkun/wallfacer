@@ -9,7 +9,7 @@ repo="$(cd "$here/../../.." && pwd)"
 shots="$(mktemp -d "${TMPDIR:-/tmp}/wallfacer-shots.XXXXXX")"
 trap 'rm -rf "$shots"' EXIT
 
-GUIDE="board project projects new-task-issues task-detail plan note schedule routines agents plan-map whiteboard analytics task-changes file-comments task-preview shipping production"
+GUIDE="inbox board project projects new-task-issues task-detail plan note schedule routines agents plan-map whiteboard analytics task-changes file-comments task-preview shipping production"
 "$here/demo.sh" node snap.mjs --out "$shots" --theme both --only "$(tr ' ' ',' <<<"$GUIDE")"
 UI_LANG=zh SKIP_BUILD=1 "$here/demo.sh" node snap.mjs --out "$shots/zh" --theme both --only "$(tr ' ' ',' <<<"$GUIDE")"
 
