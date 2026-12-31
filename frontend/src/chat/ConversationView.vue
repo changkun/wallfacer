@@ -143,6 +143,7 @@ defineExpose({ focus: () => composer.value?.focus() });
         </div>
       </div>
     </div>
+    <div v-if="empty" class="talk__line talk__above"><slot name="new" /></div>
     <AtFoot v-slot="{ there }" :hidden="!visible">
       <div class="talk__foot" :class="there ? 'talk__foot--there' : 'cover cover--foot'">
         <div :class="{ 'talk__beside scrollfade': !there }">
@@ -243,9 +244,11 @@ defineExpose({ focus: () => composer.value?.focus() });
 .talk--new {
   padding-top: var(--talk-top, 0px);
 }
-.talk--new::before {
-  content: "";
+.talk__above {
   flex: 1 1 0;
+  min-height: 0;
+  overflow: hidden auto;
+  overscroll-behavior-y: contain;
 }
 .talk--new .talk__foot {
   order: 1;

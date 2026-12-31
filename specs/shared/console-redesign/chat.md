@@ -87,11 +87,11 @@ goes to the last chat about the spec that has the focus, or to a new one.
 
 - `ConversationView.vue`: the messages, what waits, and the field. It opens at
   the end and stays there until the person scrolls back. They are one pane, and
-  the field stands below it, so nothing that scrolls moves it. An empty chat is the
-  field and nothing that greets: what it asks is the placeholder. The
+  the field stands below it, so nothing that scrolls moves it. An empty chat greets nobody:
+  what it asks is the placeholder. The
   field is at the foot from the beginning, on the page of a project, in the window and on a
   phone, so it stays where it is when the first message is sent. Above it is what chats are
-  often used for (`ChatStart.vue`), until somebody writes.
+  often used for (`ChatStart.vue`), until somebody writes. The page around it can put something at the top (the slot `new`).
 - `AnswerView.vue`: the steps, the text, the usage, and the failure with its way
   out. While the agent works, one line says what it does and for how long.
 - `ChatComposer.vue`: a [Markdown field](text-fields.md) with the model and Stop or Send, and under it
@@ -111,7 +111,13 @@ goes to the last chat about the spec that has the focus, or to a new one.
 
 A chat stands on the page of its project, and beside it is the work of the project, with what
 needs the person first (`projects/OpenProject.vue`). So a new chat repeats none of it: it has the
-field and a few ways to begin. On a phone the work is the tab beside the chat.
+field, a few ways to begin, and at the top what the person may want to go on with (`projects/BeforeChat.vue`).
+
+- **Recent**: the chats, finished tasks, specs and notes of the project that were changed last, six at most, each with its
+  kind or state, its name and the time (`projects/recent.ts`). What waits or runs is beside the chat and is left out.
+- **Get started**, in a project that has none of these: a new task, a new note and the guide, each with a sentence.
+
+Nothing is there until all lists are known, so that one never takes the place of the other. On a phone the work is the tab beside the chat.
 
 A computer goes on with the chat that was open last for an hour after its last message
 (`RESUMED_MS` in `chats.ts`), and begins anew after that. A narrow screen has three addresses:

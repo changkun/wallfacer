@@ -163,6 +163,7 @@ export function hookFileLink(folder: string): RouteLocationPathRaw {
 export const SETTINGS_RECORDING: RouteLocationPathRaw = { path: '/settings', query: { tab: 'recording' } };
 
 export const PROJECTS = '/projects';
+export const GETTING_STARTED = '/docs/guide/getting-started';
 
 /** The projects with those that are closed. */
 export const CLOSED_PROJECTS: RouteLocationPathRaw = { path: PROJECTS, query: { closed: '1' } };

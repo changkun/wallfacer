@@ -26,6 +26,7 @@ import { useBarCommands, useBarOnCard, useOneThing } from '../ui/bar';
 import EmptyPage from '../ui/EmptyPage.vue';
 import { useResource } from '../ui/resource';
 import TabLine from '../ui/TabLine.vue';
+import BeforeChat from './BeforeChat.vue';
 import { useOpenChat } from './openChat';
 import { useProgress } from './progress';
 import ProjectHead from './ProjectHead.vue';
@@ -123,6 +124,17 @@ const sizes = useResource<Record<string, ChangeSize>>(
 const work = useProjectWork(id, (task) => sizes.data.value?.[task]);
 const progress = useProgress(id, work.cards);
 const tools = useSideTools(id, tab);
+/** The field for a note is under its tab, which opens a moment later and begins without it. */
+let wantsNote = false;
+function note() {
+  wantsNote = side.value !== 'notes';
+  if (wantsNote) side.value = 'notes';
+  else tools.noting.value = true;
+}
+watch(tab, (now) => {
+  if (wantsNote && now === 'notes') tools.noting.value = true;
+  wantsNote = false;
+});
 const lineOf = <T extends PageTab>(of: readonly T[]) => of.map((t) => ({ id: t, label: TABS[t], waits: t === 'work' && narrow.value ? work.waiting.value.length : undefined }));
 /** None is open while the other chats are listed. */
 const open = computed(() => (history.value && tab.value === 'chat' ? undefined : tab.value));
@@ -151,7 +163,9 @@ useBarCommands(() => (isBelow.value || !phone.value || tab.value === 'chat' ? []
       <EmptyPage v-if="project.closed && isNew(chats.open) && listed" v-show="!history" class="project__closed" line="This project is closed">
         <button type="button" class="btn" :disabled="reopening.busy()" @click="reopening.run()">Reopen</button>
       </EmptyPage>
-      <ConversationView v-else v-show="!history" ref="talk" :chat="chats.open" :visible="seesChat && !history" start="What should we work on?" />
+      <ConversationView v-else v-show="!history" ref="talk" :chat="chats.open" :visible="seesChat && !history" start="What should we work on?">
+        <template #new><BeforeChat :project="project.id" @note="note" /></template>
+      </ConversationView>
     </section>
     <ProjectSide v-if="!narrow || tab !== 'chat'" v-model="side" :project="project" :work="work" :tools="tools" :tabs="narrow ? undefined : besides" :below="isBelow" />
   </main>

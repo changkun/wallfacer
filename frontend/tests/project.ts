@@ -44,7 +44,7 @@ export async function openProject<Call extends string>({ pinia, at = '/projects/
 }
 
 /** A part of the page, by its name. */
-export const part = (name: string) => document.querySelector<HTMLElement>(`main.project [aria-label="${name}"]`);
+export const part = (name: string) => document.querySelector<HTMLElement>(`main.project [aria-label="${name}"]:not(svg)`);
 /** The lines of a part of the work or the plan, each with what is beside it. */
 export const lines = (name: string) => [...part(name)?.querySelectorAll('li') ?? []].map(textsIn);
 export const parts = () => [...document.querySelectorAll('.project-side section[aria-label]')].map((el) => el.getAttribute('aria-label'));
