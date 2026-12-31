@@ -101,7 +101,7 @@ v0.8.0 的界面只有英文，所以左栏是当时的英文名称，括号中�
 
 - **Grok Build 取代了 Cursor**，因为 Cursor 的终端程序已经成为 Grok Build 的一部分。请安装 [Grok Build](https://docs.grok.com/build/overview)，或者运行 `cursor-agent update --channel grok`，然后用 `grok login` 登录。以前设为 Cursor 的地方，现在使用 Grok Build。密钥可以保存在**设置 › 模型**中，或设为 `XAI_API_KEY`；不再读取 `CURSOR_API_KEY`。
 
-- **“设置 › 模型”取代了 Harness 页面**。其中有默认模型，每个账号占一行，有**登录**、**测试**和输入密钥的字段。评审和标题使用的其他模型在 `~/.wallfacer/.env` 中设置，设置之后才会显示在这里。
+- **“设置 › 模型”取代了 Harness 页面**。其中有默认模型，每个账号占一行，有**登录**、**测试**和输入密钥的字段。评审和标题使用的其他模型在 `~/.latere/.env` 中设置，设置之后才会显示在这里。
 
 - **标题、总结和提交说明的费用低了很多**，因为它们由你的账号中的一个小模型来写。
 
@@ -113,7 +113,7 @@ v0.8.0 的界面只有英文，所以左栏是当时的英文名称，括号中�
 
 - **Topos 经过重写，不再是单独的选项**。它是 Wallfacer 自带的运行模型的程序，以前会在 16 步后停止，并报告工作已完成。现在它会一直工作到完成，在同一个会话中继续，遵守 `AGENTS.md`，无法继续时会说明原因。已经选择它的任务和 agent 会继续使用它。如果设置中的默认值是它，会改为 Claude。
 
-- **`CLAUDE_DEFAULT_MODEL` 和 `CODEX_DEFAULT_MODEL` 只能在 `~/.wallfacer/.env` 中设置**。它们仍然决定账号的默认模型。
+- **`CLAUDE_DEFAULT_MODEL` 和 `CODEX_DEFAULT_MODEL` 只能在 `~/.latere/.env` 中设置**。它们仍然决定账号的默认模型。
 
 ### 用预算代替限制
 
@@ -229,7 +229,7 @@ v0.8.0 的界面只有英文，所以左栏是当时的英文名称，括号中�
 
 - **任务不会改动你的仓库**。每个任务在一个副本中工作，副本与仓库只共用历史记录。以前 agent 可能会更改你的 stash 和 git 设置。
 
-- **任务的分支只在它的副本中**，也就是 `~/.wallfacer/worktrees/<task>/<folder>`，需要推送时请在那里进行。首次启动会从你的仓库中删除 `task/…` 分支，但已检出的分支，以及含有别处没有的提交的分支除外。
+- **任务的分支只在它的副本中**，也就是 `~/.latere/worktrees/<task>/<folder>`，需要推送时请在那里进行。首次启动会从你的仓库中删除 `task/…` 分支，但已检出的分支，以及含有别处没有的提交的分支除外。
 
 - **任务进行时，也可以拉取、变基和切换分支**。
 
@@ -357,9 +357,9 @@ v0.8.0 的界面只有英文，所以左栏是当时的英文名称，括号中�
 
 - **通知由浏览器显示**，点击会打开任务。在 macOS 和 Windows 上，没有打开页面时，通知会等到下一次打开页面，最多等 1 小时。你离开时，通知可以发到你自己的 **Slack**，请在**设置 › 通知**中连接。
 
-- **Wallfacer 运行时，电脑保持唤醒**。合上笔记本电脑时，它仍会睡眠。要关闭这项功能，请使用**设置 › 运行**中的**防止睡眠**，或者在 `~/.wallfacer/.env` 中设置 `WALLFACER_KEEP_AWAKE=false`。
+- **Wallfacer 运行时，电脑保持唤醒**。合上笔记本电脑时，它仍会睡眠。要关闭这项功能，请使用**设置 › 运行**中的**防止睡眠**，或者在 `~/.latere/.env` 中设置 `WALLFACER_KEEP_AWAKE=false`。
 
-- **有新版本时，Wallfacer 会提示**，并显示安装它的命令。它每天向 GitHub 查询一次，不发送任何关于你的信息。在 `~/.wallfacer/.env` 中设置 `WALLFACER_LOOK_FOR_UPDATES=false` 会关闭查询。
+- **有新版本时，Wallfacer 会提示**，并显示安装它的命令。它每天向 GitHub 查询一次，不发送任何关于你的信息。在 `~/.latere/.env` 中设置 `WALLFACER_LOOK_FOR_UPDATES=false` 会关闭查询。
 
 ### 备份
 
@@ -405,7 +405,7 @@ v0.8.0 的界面只有英文，所以左栏是当时的英文名称，括号中�
 
 ### 安全
 
-- **只有这台电脑上的浏览器才会得到控制台的密钥**。以前，任何通过代理或隧道打开控制台的人都会得到它，并可以用它启动 agent。如果其他人曾经可以这样做，请停止 Wallfacer，删除 `~/.wallfacer/server-api-key`，再重新启动；如果你设置了 `WALLFACER_SERVER_API_KEY`，请更改它。
+- **只有这台电脑上的浏览器才会得到控制台的密钥**。以前，任何通过代理或隧道打开控制台的人都会得到它，并可以用它启动 agent。如果其他人曾经可以这样做，请停止 Wallfacer，删除 `~/.latere/server-api-key`，再重新启动；如果你设置了 `WALLFACER_SERVER_API_KEY`，请更改它。
 
 - **代理必须在 `Host` 中传递访问时使用的名称**，或者加上 `X-Forwarded-For`，大多数代理都会这样做。如果代理两者都不做，通过它访问的每个人仍然会得到密钥。
 
@@ -463,7 +463,8 @@ v0.8.0 的界面只有英文，所以左栏是当时的英文名称，括号中�
 
 ### 更新后的首次启动
 
-- **旧版本保存的内容会转换一次**：任务、对话、白板、工作区和设置。有更改的文件会按原样保留在 `~/.wallfacer/before-migration-…` 中，但任务的工作副本除外。见[更新之后](https://github.com/changkun/wallfacer/blob/main/docs/guide/zh/configuration.md#after-an-update)。
+- **Wallfacer 的数据现在保存在 `~/.latere`**，不再是 `~/.wallfacer`。首次启动会移动这个文件夹，并在原处留下一个链接，所以脚本和未完成的任务可以继续。用 `-home` 或 `WALLFACER_HOME` 指定的文件夹保持不变。见[文件和位置](https://github.com/changkun/wallfacer/blob/main/docs/guide/zh/configuration.md#files-and-locations)。
+- **旧版本保存的内容会转换一次**：任务、对话、白板、工作区和设置。有更改的文件会按原样保留在 `~/.latere/before-migration-…` 中，但任务的工作副本除外。见[更新之后](https://github.com/changkun/wallfacer/blob/main/docs/guide/zh/configuration.md#after-an-update)。
 
 - **原来指定 harness（运行模型的程序）的设置，现在指定模型**。`pi` 和 `opencode` 会改为账号 `others`，安装了 OpenCode 时使用 OpenCode。以后写入 `.env` 的旧名称，会在下次启动时转换。
 

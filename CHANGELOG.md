@@ -161,7 +161,7 @@ before you merge it.
 
 - **Settings › Models takes the place of Harness.** It has the default model, and a row for
   each account with **Sign in**, **Test** and the fields for a key. Other models for reviews
-  and titles are set in `~/.wallfacer/.env`, and shown here once they are.
+  and titles are set in `~/.latere/.env`, and shown here once they are.
 
 - **Titles, summaries and commit messages cost much less**, because a small model of your
   account writes them.
@@ -179,7 +179,7 @@ before you merge it.
   conversation, follows `AGENTS.md`, and says why when it cannot go on. A task or an agent that
   has it keeps it. As the default in the settings it becomes Claude.
 
-- **`CLAUDE_DEFAULT_MODEL` and `CODEX_DEFAULT_MODEL` are only in `~/.wallfacer/.env`.** They
+- **`CLAUDE_DEFAULT_MODEL` and `CODEX_DEFAULT_MODEL` are only in `~/.latere/.env`.** They
   still set the default model of an account.
 
 ### Budgets in place of limits
@@ -366,7 +366,7 @@ before you merge it.
 - **Tasks leave your repository alone.** Each works in a copy that shares only the history.
   Until now an agent could change your stash and your git settings.
 
-- **The branch of a task is only in its copy**, `~/.wallfacer/worktrees/<task>/<folder>`; push
+- **The branch of a task is only in its copy**, `~/.latere/worktrees/<task>/<folder>`; push
   it from there. The first start removes the branches `task/…` from your repository, except one
   that is checked out or has commits that are nowhere else.
 
@@ -563,11 +563,11 @@ before you merge it.
 
 - **The computer stays awake while Wallfacer runs.** A laptop that you close still sleeps.
   Switch it off with **Prevent sleep** in **Settings › Execution**, or with
-  `WALLFACER_KEEP_AWAKE=false` in `~/.wallfacer/.env`.
+  `WALLFACER_KEEP_AWAKE=false` in `~/.latere/.env`.
 
 - **Wallfacer shows when there is a newer version**, with the command that installs it. It asks
   GitHub once a day and sends nothing about you; `WALLFACER_LOOK_FOR_UPDATES=false` in
-  `~/.wallfacer/.env` ends that.
+  `~/.latere/.env` ends that.
 
 ### Backup
 
@@ -631,7 +631,7 @@ before you merge it.
 
 - **Only a browser on this computer gets the key of the console.** Before, anyone who opened
   the console through a proxy or a tunnel got it, and could start agents with it. If others
-  could do that, stop Wallfacer, delete `~/.wallfacer/server-api-key` and start it again, or
+  could do that, stop Wallfacer, delete `~/.latere/server-api-key` and start it again, or
   change `WALLFACER_SERVER_API_KEY` if you have set it.
 
 - **A proxy has to pass on the requested name** in `Host`, or add `X-Forwarded-For`, as most
@@ -710,8 +710,12 @@ before you merge it.
 
 ### The first start after this update
 
+- **What Wallfacer keeps is in `~/.latere` now**, and no longer in `~/.wallfacer`. The first start
+  moves the folder and leaves a link in its old place, so scripts and unfinished tasks go on. A
+  folder that you have chosen with `-home` or `WALLFACER_HOME` stays where it is. See
+  [Files and locations](https://github.com/changkun/wallfacer/blob/main/docs/guide/configuration.md#files-and-locations).
 - **What earlier versions have stored is converted once**: tasks, chats, drawings, workspaces
-  and settings. The files that change are kept in `~/.wallfacer/before-migration-…`, except the
+  and settings. The files that change are kept in `~/.latere/before-migration-…`, except the
   working copies of tasks. See
   [After an update](https://github.com/changkun/wallfacer/blob/main/docs/guide/configuration.md#after-an-update).
 
