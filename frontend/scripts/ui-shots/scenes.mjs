@@ -700,14 +700,15 @@ const openNote = (name) => async (page) => {
   await page.getByRole('link', { name }).first().click();
   await page.getByRole('textbox', { name: 'Text', exact: true }).waitFor(); // The note is asked for only now.
 };
-/** Opens a tab of a note. The words of the tabs, what is in the open one and the buttons below it begin at one line. */
+/** Opens a tab of a note. The words of the tabs, or on a phone the piece they lie on, what is in the open one and the buttons below it begin at one line. */
 const noteTab = (name, ...below) => async (page) => {
   await page.getByRole('tab', { name }).click();
   const left = (el) => el.evaluate((e) => {
     const { left: edge } = e.getBoundingClientRect();
     return Math.round(edge + parseFloat(getComputedStyle(e).paddingLeft) + parseFloat(getComputedStyle(e).borderLeftWidth));
   });
-  const first = await left(page.getByRole('tab').first());
+  const tabs = page.getByRole('tablist').first();
+  const first = await tabs.evaluate((e) => getComputedStyle(e).backgroundColor !== 'rgba(0, 0, 0, 0)' && Math.round(e.getBoundingClientRect().left)) || await left(tabs.getByRole('tab').first());
   for (const text of below) {
     const at = await left(page.getByRole('tabpanel').getByText(text, { exact: true }).first());
     if (at !== first) throw new Error(`“${text}” begins at ${at}, and the tabs over it at ${first}`);

@@ -100,7 +100,7 @@ export function inspect({ foreign }) {
     const x = (box.left + box.right) / 2, y = (box.top + box.bottom) / 2;
     const hit = document.elementFromPoint(x, y);
     const floats = hit && [hit, ...parents(hit)].some((p) => (style(p).position === 'fixed' || (style(p).position === 'absolute' && style(p).zIndex > 0 && style(p).boxShadow !== 'none')) && !p.contains(el));
-    const bar = hit && [hit, ...parents(hit)].find((p) => (p.matches('.cover, .foot-button, .pane-edge') || style(p).position === 'sticky') && !p.contains(el));
+    const bar = hit && [hit, ...parents(hit)].find((p) => (p.matches('.cover, .at-bottom, .pane-edge') || style(p).position === 'sticky') && !p.contains(el));
     if (hit && !floats && !(bar && comesOut(el, bar)) && !el.contains(hit) && !hit.contains(el) && !el.labels?.[0]?.contains(hit) && !hit.closest('label')?.contains(el)) {
       say('a control is covered', el, `by ${describe(hit)}`);
     }
@@ -145,7 +145,7 @@ export function inspect({ foreign }) {
 
   //    The words of a button lie on no other words. A press still reaches the button, so nothing
   //    else tells. What floats over the page, and a bar over the lines beneath it, may.
-  const floating = (el) => [el, ...parents(el)].some((p) => p.matches('.cover, .foot-button, .pane-edge') || /fixed|sticky/.test(style(p).position) || (style(p).position === 'absolute' && style(p).zIndex > 0));
+  const floating = (el) => [el, ...parents(el)].some((p) => p.matches('.cover, .at-bottom, .pane-edge') || /fixed|sticky/.test(style(p).position) || (style(p).position === 'absolute' && style(p).zIndex > 0));
   /** The lines of the words that an element has itself, as far as they are seen. */
   function linesOf(el) {
     const box = shown(el);
@@ -193,7 +193,9 @@ export function inspect({ foreign }) {
     if (button.matches('[aria-expanded]') && all.some((e) => e.matches('header svg') && shown(e) && Math.abs(e.getBoundingClientRect().left - words.left) <= 1)) continue;
     // One of several beside each other stands on no edge but at the end of their line.
     const beside = [...button.parentElement.children].filter((e) => e !== button && visible(e)).map((e) => e.getBoundingClientRect()).filter((r) => r.top < box.bottom && r.bottom > box.top);
-    const isLast = { left: !beside.some((r) => r.right <= box.left + 1), right: !beside.some((r) => r.left >= box.right - 1) };
+    // The last of a line that begins at the left ends anywhere.
+    const goesOn = beside.length > 0 && around.getBoundingClientRect().right - box.right > 40;
+    const isLast = { left: !beside.some((r) => r.right <= box.left + 1), right: !goesOn && !beside.some((r) => r.left >= box.right - 1) };
     for (const side of ['left', 'right']) {
       if (isLast[side] && at(side, box[side])) say(`the words of a button do not stand on the ${side} edge of what is around them`, button, `(${Math.abs(box[side] - words[side]).toFixed(0)}px)`);
     }
@@ -315,9 +317,18 @@ export function inspect({ foreign }) {
     if (![...parents(el)].some(scrolls) && style(el).overscrollBehaviorY !== 'contain') say('a pane passes its elastic scrolling on', el);
   }
 
-  // 5. Nothing is glass, and an id stands for one element.
+  // 5. Glass is for what floats over the page of a phone, and no piece of it is in another one.
+  const isGlass = (el, part) => !['none', '', undefined].includes(getComputedStyle(el, part).backdropFilter);
+  const onPhone = matchMedia('(max-width: 860px)').matches;
   for (const el of all) {
-    if ([null, '::before', '::after'].some((part) => !['none', '', undefined].includes(getComputedStyle(el, part).backdropFilter))) say('an element blurs what is behind it', el);
+    if (!onPhone && [null, '::before', '::after'].some((part) => isGlass(el, part))) say('an element blurs what is behind it', el);
+    if (onPhone && isGlass(el) && [...parents(el)].some((p) => isGlass(p))) say('a piece of glass is in another one', el);
+    // What floats at the top has one height, and what has no word is round.
+    if (onPhone && isGlass(el) && el.closest('.topbar')) {
+      const { width, height } = el.getBoundingClientRect();
+      if (Math.abs(height - 44) > 0.5) say(`a piece of glass at the top is ${Math.round(height)}px high`, el);
+      if (width < 43.5) say(`a piece of glass at the top is ${Math.round(width)}px wide`, el);
+    }
   }
 
   //    The frame around what has the focus is for keys, and nothing cuts it off.
@@ -383,7 +394,7 @@ export function inspect({ foreign }) {
     const row = el.closest(`li, .release__line, .pick, [data-task]${covers ? ', .row' : ''}`);
     return !!row && row.getBoundingClientRect().height >= 39.5 && (covers || style(row).cursor === 'pointer');
   };
-  const LIES_OVER = '.cover, .pane-edge, .chat-window, .search-list, [role=menu], [role=listbox], [role=dialog]';
+  const LIES_OVER = '.cover, .at-bottom, .pane-edge, .chat-window, .search-list, [role=menu], [role=listbox], [role=dialog]';
   if (matchMedia('(max-width: 860px)').matches) {
     for (const el of all.filter((e) => e.matches(CONTROL) && style(e).pointerEvents !== 'none' && !e.closest('.cm-editor, .xterm, .diff-lines, .week, svg') && !inText(e) && !inRow(e))) {
       const real = el.getBoundingClientRect(), box = shown(el);
@@ -419,7 +430,7 @@ export function inspect({ foreign }) {
     const edge = foot.getBoundingClientRect().top;
     const words = (el) => [...el.childNodes].some((n) => n.nodeType === Node.TEXT_NODE && n.data.trim());
     const fixed = (el) => [el, ...parents(el)].some((p) => style(p).position === 'fixed' || style(p).clipPath === 'inset(50%)');
-    for (const el of all.filter((e) => (e.matches(CONTROL) || words(e)) && !foot.contains(e) && !fixed(e))) {
+    for (const el of all.filter((e) => (e.matches(CONTROL) || words(e)) && !e.closest('.at-bottom') && !fixed(e))) {
       const box = el.getBoundingClientRect();
       const up = [...parents(el)].filter(scrolls).reduce((sum, p) => sum + p.scrollHeight - p.clientHeight - p.scrollTop, 0);
       if (box.bottom - up > edge + 1 && !lost(el, box)) say('the end of a page stays under the bar at the foot', el, `(${Math.round(box.bottom - up - edge)}px)`);

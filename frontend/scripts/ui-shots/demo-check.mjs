@@ -170,8 +170,9 @@ async function size(name) {
   await page.close();
 }
 
-/** The corners of the console, which the start page has too, and those that are round. */
+/** The corners of the console, which the start page has too, and those that are round. On a phone what holds something is rounder. */
 const CORNERS = [4, 6, 8, 10, 12, 999];
+const ON_PHONE = [18, 22];
 
 /** The start page: the films play by themselves, one after the other, until somebody uses the console. */
 async function start(view, path) {
@@ -198,7 +199,7 @@ async function start(view, path) {
       if (ends.size > 1) found.push(`its parts end at ${[...ends].join(', ')}px`);
       if (document.documentElement.scrollWidth > innerWidth) found.push('the page is wider than the window');
       return found;
-    }, CORNERS)) wrong.add(fault);
+    }, phone ? [...CORNERS, ...ON_PHONE] : CORNERS)) wrong.add(fault);
     await page.locator('.demo').scrollIntoViewIfNeeded();
     await shown('ship');
     for (let gone = 0; gone < 20 && !await demo.getByText(path ? '我晚上经常忘记停止计时' : 'I forget to stop the timer').first().isVisible(); gone++) await pass(0.5);
