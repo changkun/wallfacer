@@ -40,7 +40,7 @@ var (
 	failShippingFolder = newFailure(http.StatusUnprocessableEntity, "shipping_folder_not_in_workspace",
 		"This repository is no longer in the workspace.")
 	failFolderPath = newFailure(http.StatusBadRequest, "folder_path_invalid",
-		"Enter the full path of the folder, such as ~/code/tally.")
+		"Enter the full path of the folder, such as ~/code/website.")
 	failFolderNotFound = newFailure(http.StatusBadRequest, "folder_not_found",
 		"No folder found at this path.")
 	failFolderIsFile = newFailure(http.StatusBadRequest, "folder_is_file",

@@ -84,7 +84,7 @@ work lands by push, pull request or queue; whether there are releases at all; th
 ## The sidebar
 
 ```text
-tally ⌄              ←   the workspace, the way back, its branch and Sync
+website ⌄            ←   the workspace, the way back, its branch and Sync
 New chat                 it belongs to no project
 Search
 

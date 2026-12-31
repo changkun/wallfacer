@@ -64,7 +64,7 @@ entry in most workspaces:
 | Field | For example | |
 |---|---|---|
 | Name | `web` | Shown when there are several, and part of the variables below |
-| Folder | `~/dev/tally`, `frontend` | A folder of the workspace, and one below it |
+| Folder | `~/dev/website`, `frontend` | A folder of the workspace, and one below it |
 | Start | `npm run dev` | Runs until it is stopped |
 | Variables from | `.env.local` | Optional. A file in the **person's** folder |
 

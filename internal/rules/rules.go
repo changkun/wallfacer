@@ -133,7 +133,7 @@ var (
 
 var (
 	failRepository = failure.New(http.StatusUnprocessableEntity, "rule_repository_invalid",
-		"Enter repositories as github.com/acme/tally, or github.com/acme/* for all repositories of an owner.")
+		"Enter repositories as github.com/acme/website, or github.com/acme/* for all repositories of an owner.")
 	failValue = failure.New(http.StatusUnprocessableEntity, "rule_invalid",
 		"A rule has an unknown value. Choose one from the list.")
 	failApart = failure.New(http.StatusUnprocessableEntity, "rules_exclude_each_other",

@@ -64,7 +64,7 @@ now?*
 
 | Kind | What a person enters | What is wrong |
 |---|---|---|
-| **Address** | `https://tally.example/health` | One error while it does not answer |
+| **Address** | `https://website.example/health` | One error while it does not answer |
 | **Sentry** | Organization, key, and if they like project and environment | The unresolved errors of the last 14 days, at most 100 |
 | **Command** | `./ops/errors.sh` and the folder it runs in | What it prints |
 

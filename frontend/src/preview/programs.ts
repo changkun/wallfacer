@@ -2,7 +2,7 @@
 import type { AppProgram } from '../api/types.gen';
 import { basename } from '../lib/paths';
 
-/** Where a program runs, as short as it is still clear: "tally/frontend". */
+/** Where a program runs, as short as it is still clear: "website/frontend". */
 export const placeOf = ({ folder, within }: Pick<AppProgram, 'folder' | 'within'>) => [basename(folder), within].filter(Boolean).join('/');
 
 /** One more program, with a name that no other has. */

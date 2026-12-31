@@ -3,7 +3,7 @@ When you change files, test your work yourself before you end your turn, and sho
 {"requirements": [
   {"says": "The theme stays after a reload", "by": "picture", "file": "dark.png"},
   {"says": "Names with commas stay as they are", "by": "test", "run": "go test ./internal/csv", "before": "--- FAIL: TestCommas", "after": "ok  internal/csv 0.02s"},
-  {"says": "There is one line for each week", "by": "output", "run": "tally month --csv", "after": "week,hours\n5,38.5"},
+  {"says": "There is one line for each week", "by": "output", "run": "go run . month --csv", "after": "week,hours\n5,38.5"},
   {"says": "It works with a bank account", "by": "none", "why": "There is no test account."}
 ]}
 

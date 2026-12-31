@@ -31,7 +31,7 @@ export const useProductionStore = defineStore('production', () => {
   return { now: markRaw(now) };
 });
 
-/** "Sentry, acme", "tally.example", "npm run errors" */
+/** "Sentry, acme", "website.example", "npm run errors" */
 export function nameOf(source: Source): string {
   if (source.kind === 'address') return shortAddress(source.address ?? '');
   if (source.kind === 'command') return source.command ?? '';
@@ -49,13 +49,13 @@ export function downOf(state: State): { note: ErrorNote; source: Source }[] {
   });
 }
 
-/** The version or the task with which an error came: "since v0.8.0 of tally" */
+/** The version or the task with which an error came: "since v0.8.0 of website" */
 export function cameWith({ tag, repository, landing }: NonNullable<ErrorNote['since']>): string {
   if (!tag) return t('since “{0}”', landing);
   return repository ? t('since {0} of {1}', tag, repository) : t('since {0}', tag);
 }
 
-/** With what an error came: "since v0.8.0 of tally, probably caused by “Weekly report”". Nothing when that is not known. */
+/** With what an error came: "since v0.8.0 of website, probably caused by “Weekly report”". Nothing when that is not known. */
 export function originOf(note: ErrorNote): string {
   const { since, tasks, likely } = note;
   if (!since) return '';

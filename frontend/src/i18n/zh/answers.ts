@@ -47,7 +47,7 @@ export const answers = {
   'Choose at least one folder.': '请至少选择一个文件夹。',
   'A folder of the workspace was not found on this computer. Choose another one.': '这台电脑上找不到工作区的一个文件夹，请另选一个。',
   'This repository is no longer in the workspace.': '这个仓库已不在工作区中。',
-  'Enter the full path of the folder, such as ~/code/tally.': '请输入文件夹的完整路径，例如 ~/code/tally。',
+  'Enter the full path of the folder, such as ~/code/website.': '请输入文件夹的完整路径，例如 ~/code/website。',
   'No folder found at this path.': '这个路径上没有文件夹。',
   'This is a file. Enter the path of a folder.': '这是一个文件，请输入文件夹的路径。',
   'This folder cannot be read. Check its permissions, or choose another one.': '无法读取这个文件夹。请检查它的权限，或另选一个。',
@@ -647,7 +647,7 @@ export const answers = {
   'This repository does not have the commit.': '这个仓库没有这个提交。',
 
   // The rules of an organization
-  'Enter repositories as github.com/acme/tally, or github.com/acme/* for all repositories of an owner.': '请按 github.com/acme/tally 的格式输入仓库，或用 github.com/acme/* 表示某个所有者的全部仓库。',
+  'Enter repositories as github.com/acme/website, or github.com/acme/* for all repositories of an owner.': '请按 github.com/acme/website 的格式输入仓库，或用 github.com/acme/* 表示某个所有者的全部仓库。',
   'A rule has an unknown value. Choose one from the list.': '有一条规则的值无法识别，请从列表中选择。',
   'Review by another person needs a pull request, so changes cannot be merged by direct push.': '由另一个人评审需要 pull request，因此不能通过直接推送来合并更改。',
   'One of the patterns is not valid. Use the format of .gitignore, such as migrations/ or *.sql, without .. or !.': '有一条文件规则无效。请使用 .gitignore 的格式，例如 migrations/ 或 *.sql，不要用 .. 或 !。',

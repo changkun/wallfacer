@@ -64,7 +64,7 @@ type Closer interface {
 }
 ```
 
-- A **source** is where issues are listed from: `acme/tally` on GitHub, the key of a team such as `ENG` in Linear.
+- A **source** is where issues are listed from: `acme/website` on GitHub, the key of a team such as `ENG` in Linear.
 - A **ref** names one issue for its tracker: the source and the name that people use (`12`, `ENG-123`), which is its `ID`.
 - The kinds of errors are the package's own (not connected, connection ended, not allowed, not found, too many requests, refused), so that whoever asks need not know the
   tracker. `internal/github` and `internal/linear` turn theirs into these.
