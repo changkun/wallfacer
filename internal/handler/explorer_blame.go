@@ -14,6 +14,7 @@ import (
 	"time"
 
 	"latere.ai/x/wallfacer/internal/constants"
+	"latere.ai/x/wallfacer/internal/core"
 	"latere.ai/x/wallfacer/internal/logger"
 	"latere.ai/x/wallfacer/internal/pkg/gitblame"
 	"latere.ai/x/wallfacer/internal/pkg/wholefile"
@@ -56,23 +57,23 @@ type lineRange struct {
 func (b *Board) ExplorerBlame(w http.ResponseWriter, r *http.Request) {
 	path, info, refused := b.findFile(r)
 	if refused != nil {
-		refused.answer(w, r)
+		refuse(w, r, refused)
 		return
 	}
 	if info.Size() > constants.ExplorerMaxFileSize {
 		failWith(w, r, failFileTooLarge, nil, map[string]any{"size": info.Size(), "max": constants.ExplorerMaxFileSize})
 		return
 	}
-	data, err := wholefile.Read(path.real)
+	data, err := wholefile.Read(path.Real)
 	if err != nil {
-		unreadable(err).answer(w, r)
+		refuse(w, r, core.UnreadableFile(err))
 		return
 	}
 	history := lineHistory{Version: fileVersion(data), Commits: []lineCommit{}, Lines: []lineRange{}}
 	// A page that Wallfacer keeps has no history, also when the folder of its data lies in a
 	// repository of the person.
-	if path.repository != "" && !isGitPath(path.real) && bytes.IndexByte(data, 0) < 0 {
-		history.add(r.Context(), path.real)
+	if path.Repository != "" && !core.IsGitPath(path.Real) && bytes.IndexByte(data, 0) < 0 {
+		history.add(r.Context(), path.Real)
 	}
 	reply.JSON(w, http.StatusOK, history)
 }

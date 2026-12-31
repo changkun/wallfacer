@@ -21,7 +21,7 @@ import (
 // is on the task then.
 func (a *api) says(t *testing.T, task uuid.UUID, text string) (taken bool) {
 	t.Helper()
-	return a.h.TakeRemark(t.Context(), "acme", coordinator.TaskRemark{ID: uuid.NewString(), Workspace: a.ws, Task: task.String(), Person: "ada", Name: "Ada", Text: text})
+	return a.app.TakeRemark(t.Context(), "acme", coordinator.TaskRemark{ID: uuid.NewString(), Workspace: a.ws, Task: task.String(), Person: "ada", Name: "Ada", Text: text})
 }
 
 // What others say about a task comes back to them with the task, needs its person until
@@ -76,7 +76,7 @@ func TestRemarks_AnAnswerIsRead(t *testing.T) {
 		id := a.makes(t, "add a parser", store.TaskStatusBacklog)
 		a.show(t, "true")
 		a.says(t, id, "Does it read tabs?")
-		if !a.h.TakeRemark(t.Context(), "acme", coordinator.TaskRemark{ID: uuid.NewString(), Workspace: a.ws, Task: id.String(), Text: "Yes."}) {
+		if !a.app.TakeRemark(t.Context(), "acme", coordinator.TaskRemark{ID: uuid.NewString(), Workspace: a.ws, Task: id.String(), Text: "Yes."}) {
 			t.Fatal("the task does not have the answer")
 		}
 		if items := a.inbox(t).Items; len(items) != 0 {
@@ -105,14 +105,14 @@ func TestRemarks_OnlyOnWhatOthersSee(t *testing.T) {
 			t.Error("a task takes nothing at all")
 		}
 		r := coordinator.TaskRemark{ID: uuid.NewString(), Workspace: a.ws, Task: seen.String(), Person: "ada", Name: "Ada", Text: "Hello"}
-		if first, again := a.h.TakeRemark(t.Context(), "acme", r), a.h.TakeRemark(t.Context(), "acme", r); !first || !again {
+		if first, again := a.app.TakeRemark(t.Context(), "acme", r), a.app.TakeRemark(t.Context(), "acme", r); !first || !again {
 			t.Error("the task does not have it")
 		}
 		if got := a.task(t, seen).Remarks; len(got) != 1 {
 			t.Errorf("the task has %+v", got)
 		}
 		r.ID = uuid.NewString()
-		if a.h.TakeRemark(t.Context(), "chess", r) {
+		if a.app.TakeRemark(t.Context(), "chess", r) {
 			t.Error("another organization puts something on it")
 		}
 	})

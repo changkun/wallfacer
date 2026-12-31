@@ -15,7 +15,7 @@ export interface Account {
 }
 
 /**
- * accountModels is an account whose models can be chosen, and what stands in the way when
+ * AccountModels is an account whose models can be chosen, and what stands in the way when
  * they cannot be used yet.
  */
 export interface AccountModels {
@@ -46,7 +46,7 @@ export interface AccountModels {
   reads?: boolean;
 }
 
-/** accountProgram is a program that runs the models of an account. */
+/** AccountProgram is a program that runs the models of an account. */
 export interface AccountProgram {
   /** names it in a choice, see [harness.AccountOf] */
   id: HarnessID;
@@ -77,7 +77,7 @@ export interface AccountSignIn {
   command: string;
 }
 
-/** accountTestResponse says whether an agent answered. */
+/** AccountTestResult says whether an agent answered. */
 export interface AccountTestResponse {
   works: boolean;
   /** of the agent, or why there is none */
@@ -141,7 +141,7 @@ export interface AgentDefinition {
   prompt_tmpl?: string;
 }
 
-/** agentDraft is an agent that nobody has saved yet. */
+/** AgentDraft is an agent that nobody has saved yet. */
 export interface AgentDraft {
   title: string;
   description: string;
@@ -282,8 +282,8 @@ export interface AttachedFile {
 }
 
 /**
- * automationSwitches says what the automation of a workspace does by itself, as a person
- * has chosen it. A rule of the organization can be against it, see [boardRules].
+ * AutomationSwitches says what the automation of a workspace does by itself, as a person
+ * has chosen it. A rule of the organization can be against it, see [BoardRules].
  */
 export interface AutomationSwitches {
   autoimplement: boolean;
@@ -453,7 +453,7 @@ export interface BoardPull {
 /** RightsTable has for each act the parts that may do it. */
 export type BoardRights = Record<string, BoardPart[]>;
 
-/** boardRules are the rules that hold for a workspace. */
+/** BoardRules are the rules that hold for a workspace. */
 export interface BoardRules {
   organization: string;
   /** whether the person of this computer is one */
@@ -684,7 +684,7 @@ export interface CalendarSettings {
   google: GoogleAppSettings;
 }
 
-/** changeSize is how large the work of a task is, over all its folders. */
+/** ChangeSize is how large the work of a task is, over all its folders. */
 export interface ChangeSize {
   files: number;
   /** lines */
@@ -741,7 +741,7 @@ export interface ChatChange {
 }
 
 /**
- * chatChangeDone is a change that a person has had done, and its task as it is then, or null when
+ * ChatChangeDone is a change that a person has had done, and its task as it is then, or null when
  * that is gone.
  */
 export interface ChatChangeDone {
@@ -812,7 +812,7 @@ export interface ChatMessage {
   news?: ChatNews[];
 }
 
-/** chatMode is what a chat is about. */
+/** ChatMode is what a chat is about. */
 export type ChatMode = 'spec' | 'task';
 
 /**
@@ -838,7 +838,7 @@ export interface ChatOrigin {
   proposal: string;
 }
 
-/** chatOutcome is what a request did. */
+/** ChatOutcome is what a request did. */
 export type ChatOutcome = 'accepted' | 'cleared' | 'interrupted' | 'taken_back' | 'waits';
 
 export interface ChatPromptUndoResult {
@@ -848,7 +848,7 @@ export interface ChatPromptUndoResult {
   mode: ChatMode;
 }
 
-/** threadSummary is a chat in the list of chats. */
+/** ThreadSummary is a chat in the list of chats. */
 export interface ChatSession {
   id: string;
   name: string;
@@ -929,7 +929,7 @@ export interface CheckLog {
 /** A CheckState is how a check stands, in the words of the console. */
 export type CheckState = 'failed' | 'no_result' | 'passed' | 'running';
 
-/** commentList has the threads on some files. */
+/** CommentList has the threads on some files. */
 export interface CommentList {
   threads: CommentThread[];
   /** People are who of a team wrote them, by their ID, as far as the server knows a name. */
@@ -942,7 +942,7 @@ export interface CommentList {
 }
 
 /**
- * commentReceiver is who has a comment, or who gets it when it is sent. Without an ID, it is
+ * CommentReceiver is who has a comment, or who gets it when it is sent. Without an ID, it is
  * made then.
  */
 export interface CommentReceiver {
@@ -951,13 +951,13 @@ export interface CommentReceiver {
   name: string;
 }
 
-/** receiverKind is what kind of work a comment goes to. */
+/** ReceiverKind is what kind of work a comment goes to. */
 export type CommentReceiverKind = 'chat' | 'task';
 
 /** State is how far a thread has come. It follows from what was said. */
 export type CommentState = 'answered' | 'given' | 'open' | 'resolved';
 
-/** commentThread is a thread as people see it. */
+/** CommentThread is a thread as people see it. */
 export interface CommentThread {
   id: string;
   /** Folder is the name of the repository when there are several. */
@@ -1396,7 +1396,7 @@ export interface FlowStepWriteInput {
   at_most: number;
 }
 
-/** folderGit is what git says about a folder of the workspace. */
+/** FolderGit is what git says about a folder of the workspace. */
 export interface FolderGit {
   path: string;
   name: string;
@@ -2710,7 +2710,7 @@ export interface PartsCount {
  */
 export type Paths = string[];
 
-/** phaseStats holds aggregate latency statistics for a single execution phase. */
+/** PhaseStats holds aggregate latency statistics for a single execution phase. */
 export interface PhaseStats {
   count: number;
   sum_ms: number;
@@ -2808,7 +2808,7 @@ export interface ProductionError {
   waits: boolean;
 }
 
-/** productionError is an error with the prompt of a task that repairs it. */
+/** ProductionError is an error with the prompt of a task that repairs it. */
 export interface ProductionErrorDetails extends ProductionError {
   prompt: string;
 }
@@ -2917,7 +2917,7 @@ export interface Profile {
 }
 
 /**
- * programToGet is a program that is not on this computer. One that is not where a setting says
+ * ProgramToGet is a program that is not on this computer. One that is not where a setting says
  * has nothing that installs it.
  */
 export interface ProgramToGet {
@@ -2947,7 +2947,7 @@ export interface Project {
   alone?: boolean;
 }
 
-/** projectHere is a project as it is in the workspace. */
+/** ProjectHere is a project as it is in the workspace. */
 export interface ProjectHere extends Project {
   /**
    * AloneHeld is the sentence that says why the agents of its chats change nothing by
@@ -3395,7 +3395,7 @@ export interface RuleExcuse {
   reason: string;
 }
 
-/** A ruleHolder is who keeps people from doing what a rule is against. */
+/** A RuleHolder is who keeps people from doing what a rule is against. */
 export type RuleHolder = 'host' | 'unknown' | 'wallfacer';
 
 /** ruleHolders are the rules that a host can hold, and whether it does. */
@@ -3507,7 +3507,7 @@ export interface Sender {
 /** SenderKind tells people from programs. */
 export type SenderKind = 'person' | 'task' | 'wallfacer';
 
-/** configResponse is what the console needs to know about the server. */
+/** ServerSettings is what the console needs to know about the server. */
 export interface ServerSettings {
   version: string;
   /** absent when there is none, or the person does not want to know */
@@ -4026,7 +4026,7 @@ export interface SpanResult {
   duration_ms: number;
 }
 
-/** spanStatsResponse is the JSON shape returned by GET …/debug/spans. */
+/** Timings is the JSON shape returned by GET …/debug/spans. */
 export interface SpanStatsResponse {
   phases: Record<string, PhaseStats>;
   tasks_scanned: number;
@@ -4049,7 +4049,7 @@ export interface SpecCommentPerson {
 /** Date wraps time.Time for YAML frontmatter dates in YYYY-MM-DD format. */
 export type SpecDate = string;
 
-/** dispatchResponse has the specs that got a task, and those that were left out. */
+/** DispatchResult has the specs that got a task, and those that were left out. */
 export interface SpecDispatchResult {
   dispatched: SpecTask[];
   errors: SpecRefusal[];
@@ -4059,7 +4059,7 @@ export interface SpecDispatchResult {
 export type SpecEffort = 'large' | 'medium' | 'small' | 'xlarge';
 
 /**
- * specGroup is one workspace folder's spec tree, self-contained so a folder's
+ * SpecGroup is one workspace folder's spec tree, self-contained so a folder's
  * Nodes / Progress / Index can never collide with another folder's (two folders
  * may both have a `local/` track or a `README.md` root). The frontend renders
  * each group separately, keyed by Workspace.
@@ -4177,7 +4177,7 @@ export interface SpecProgress {
   Total: number;
 }
 
-/** specError says why one spec of a request was left out. */
+/** SpecError says why one spec of a request was left out. */
 export interface SpecRefusal {
   spec_path: string;
   code: string;
@@ -4212,7 +4212,7 @@ export interface SpecStaleDismissed {
 /** Status represents the lifecycle state of a spec document. */
 export type SpecStatus = 'archived' | 'complete' | 'drafted' | 'stale' | 'testing' | 'vague' | 'validated';
 
-/** specTask is a spec with the task that was created from it. */
+/** SpecTask is a spec with the task that was created from it. */
 export interface SpecTask {
   spec_path: string;
   task_id: string;
@@ -4226,7 +4226,7 @@ export interface SpecTransitionResult {
 }
 
 /**
- * specTreeResponse carries the specs of every folder merged, and apart in
+ * SpecTree carries the specs of every folder merged, and apart in
  * Groups. Each node of either names its folder.
  */
 export interface SpecTree {
@@ -4255,7 +4255,7 @@ export interface SpecsChoice {
   folder: string;
 }
 
-/** specsAt is where the specs of a repository are. */
+/** SpecsPlace is where the specs of a repository are. */
 export interface SpecsPlace {
   /** from the repository on, and empty for specs in the app */
   folder: string;
@@ -4328,7 +4328,7 @@ export interface Spending {
   unpriced: number;
 }
 
-/** startedIn is the repository in which the person started the server. */
+/** StartedIn is the repository in which the person started the server. */
 export interface StartedIn {
   folder: string;
   /** the one that is checked out */
@@ -4786,7 +4786,7 @@ export interface TaskCostEntry {
 }
 
 /**
- * taskCounts says how many tasks of a workspace are at work and how many wait for
+ * TaskCounts says how many tasks of a workspace are at work and how many wait for
  * a person, which one that has failed does as well. A workspace without either is not mentioned.
  */
 export interface TaskCounts {
@@ -4796,7 +4796,7 @@ export interface TaskCounts {
   waiting: number;
 }
 
-/** taskDiff is what a task changed, as one patch over all its repositories. */
+/** TaskDiff is what a task changed, as one patch over all its repositories. */
 export interface TaskDiff {
   diff: string;
   /**
@@ -4878,7 +4878,7 @@ export interface TaskPromptEntry {
   updated_at: string;
 }
 
-/** taskPull is an open pull request as a task shows it. */
+/** TaskPull is an open pull request as a task shows it. */
 export interface TaskPull {
   number: number;
   title: string;
@@ -4888,7 +4888,7 @@ export interface TaskPull {
   html_url: string;
 }
 
-/** taskPullRequest answers for the branch of a task in one repository. */
+/** TaskPullRequest answers for the branch of a task in one repository. */
 export interface TaskPullRequest {
   /** "owner/name" */
   repository: string;
@@ -4914,7 +4914,7 @@ export interface TaskPullRequests {
 }
 
 /**
- * taskRecord is a task that is live, archived (archived is true) or deleted
+ * TaskRecord is a task that is live, archived (archived is true) or deleted
  * (deleted_at is set).
  */
 export interface TaskRecord extends Task {
@@ -4943,7 +4943,7 @@ export interface TaskShipping {
   ways: ShippingWay[];
 }
 
-/** taskSizes has the tasks that have changed something. */
+/** TaskSizes has the tasks that have changed something. */
 export interface TaskSizes {
   sizes: Record<string, ChangeSize>;
 }
@@ -4983,7 +4983,7 @@ export interface TaskText {
   criteria?: string;
 }
 
-/** taskThroughput aggregates task completion metrics across all done/failed tasks. */
+/** TaskThroughput aggregates task completion metrics across all done/failed tasks. */
 export interface TaskThroughput {
   total_completed: number;
   total_failed: number;
@@ -5132,7 +5132,7 @@ export interface ThreadComment {
   to?: string;
 }
 
-/** toldTask is the task whose agent was told. */
+/** ToldTask is the task whose agent was told. */
 export interface ToldTask {
   task: ShippingTask;
   /**
@@ -5205,7 +5205,7 @@ export interface UsageStat {
   count: number;
 }
 
-/** waitingMessage is one that was sent while the agent answered another. */
+/** WaitingMessage is one that was sent while the agent answered another. */
 export interface WaitingChatMessage {
   id: string;
   text: string;
@@ -5224,7 +5224,7 @@ export interface WaitingComputer {
   name: string;
 }
 
-/** watcherHealthEntry is how a watcher stands, as [workspaceState] tells it. */
+/** WatcherHealth is how a watcher stands, as [WorkspaceState] tells it. */
 export interface WatcherHealth {
   name: string;
   healthy: boolean;
@@ -5267,7 +5267,7 @@ export interface WorkflowRuns {
   runs: WorkflowRun[];
 }
 
-/** workspaceDTO is a workspace as the console sees it. */
+/** Workspace is a workspace as the console sees it. */
 export interface Workspace {
   id: string;
   /** what its address names as the organization */
@@ -5338,7 +5338,7 @@ export interface WorkspaceList {
 }
 
 /**
- * workspaceState is what the console needs to know about the workspace that it
+ * WorkspaceState is what the console needs to know about the workspace that it
  * shows, apart from its tasks.
  */
 export interface WorkspaceState {

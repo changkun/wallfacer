@@ -9,18 +9,9 @@ import (
 
 	"github.com/google/uuid"
 
-	failures "latere.ai/x/wallfacer/internal/failure"
+	"latere.ai/x/wallfacer/internal/core"
+	"latere.ai/x/wallfacer/internal/failure"
 	"latere.ai/x/wallfacer/internal/pkg/sse"
-)
-
-// Failures of the parts every request has: its address, its connection and
-// the workspace it works in.
-var (
-	failInvalidID = newFailure(http.StatusBadRequest, "invalid_id",
-		"The task or routine was not found. Reload the page.")
-	failNoStreaming          = failures.NoStreaming
-	failFolderNotInWorkspace = newFailure(http.StatusBadRequest, "folder_not_in_workspace",
-		"This folder is not in the workspace. Reload the page.")
 )
 
 // PathID reads the id in the address of a request. It answers the request
@@ -28,7 +19,7 @@ var (
 func PathID(w http.ResponseWriter, r *http.Request) (uuid.UUID, bool) {
 	id, err := uuid.Parse(r.PathValue("id"))
 	if err != nil {
-		fail(w, r, failInvalidID, fmt.Errorf("id %q: %w", r.PathValue("id"), err))
+		fail(w, r, core.FailInvalidID, fmt.Errorf("id %q: %w", r.PathValue("id"), err))
 		return uuid.Nil, false
 	}
 	return id, true
@@ -46,7 +37,7 @@ type statusAnswer struct {
 func openStream(w http.ResponseWriter, r *http.Request) (*sse.Writer, bool) {
 	stream, err := sse.New(w)
 	if err != nil {
-		fail(w, r, failNoStreaming, err)
+		fail(w, r, failure.NoStreaming, err)
 		return nil, false
 	}
 	return stream, true
@@ -57,7 +48,7 @@ func openStream(w http.ResponseWriter, r *http.Request) (*sse.Writer, bool) {
 func openTextStream(w http.ResponseWriter, r *http.Request) (http.Flusher, bool) {
 	flusher, ok := w.(http.Flusher)
 	if !ok {
-		fail(w, r, failNoStreaming, sse.ErrNoFlush)
+		fail(w, r, failure.NoStreaming, sse.ErrNoFlush)
 		return nil, false
 	}
 	w.Header().Set("Content-Type", "text/plain; charset=utf-8")

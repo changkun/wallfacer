@@ -7,6 +7,8 @@ import (
 	"errors"
 	"net/http"
 
+	"latere.ai/x/wallfacer/internal/core"
+	"latere.ai/x/wallfacer/internal/failure"
 	"latere.ai/x/wallfacer/internal/record"
 	"latere.ai/x/wallfacer/internal/release"
 	"latere.ai/x/wallfacer/internal/reply"
@@ -14,15 +16,15 @@ import (
 )
 
 var (
-	failChangesQuestion = newFailure(http.StatusBadRequest, "shipping_changes_question_invalid",
+	failChangesQuestion = failure.New(failure.Invalid, "shipping_changes_question_invalid",
 		"This list has no such part. Reload the page.")
-	failChangesRelease = newFailure(http.StatusNotFound, "release_not_found",
+	failChangesRelease = failure.New(failure.NotFound, "release_not_found",
 		"This repository has no such release.")
-	failReleasesUnread = newFailure(http.StatusInternalServerError, "releases_not_read",
+	failReleasesUnread = failure.New(failure.Fault, "releases_not_read",
 		"The releases of this repository could not be read. See the server log.")
-	failReleaseCommitGone = newFailure(http.StatusConflict, "release_commit_not_waiting",
+	failReleaseCommitGone = failure.New(failure.Conflict, "release_commit_not_waiting",
 		"This commit is released already, or is not on the branch any more. Close this window and choose again.")
-	failChangesUnread = newFailure(http.StatusInternalServerError, "shipping_changes_not_read",
+	failChangesUnread = failure.New(failure.Fault, "shipping_changes_not_read",
 		"The commits of this repository could not be read. See the server log.")
 )
 
@@ -35,7 +37,7 @@ func (b *Board) GetShippingChanges(w http.ResponseWriter, r *http.Request) {
 	if !b.requireGitFolder(w, r, folder) {
 		return
 	}
-	work := workOf(b.store.ListTasks(r.Context(), true))
+	work := core.WorkOfTasks(b.Store.ListTasks(r.Context(), true))
 	question := shipping.Question{Release: ask.Get("release"), From: ask.Get("from"), Only: record.Only(ask.Get("only"))}
 	changes, err := shipping.Changes(r.Context(), folder, question, work)
 	switch {
@@ -58,7 +60,7 @@ func (b *Board) GetShippingReleases(w http.ResponseWriter, r *http.Request) {
 	if !b.requireGitFolder(w, r, folder) {
 		return
 	}
-	work := workOf(b.store.ListTasks(r.Context(), true))
+	work := core.WorkOfTasks(b.Store.ListTasks(r.Context(), true))
 	releases, err := shipping.OlderReleases(r.Context(), folder, ask.Get("before"), work)
 	switch {
 	case errors.Is(err, release.ErrNoRelease):
@@ -77,8 +79,8 @@ func (b *Board) GetReleaseDraft(w http.ResponseWriter, r *http.Request) {
 	if !b.requireGitFolder(w, r, folder) {
 		return
 	}
-	source := b.shippingOf(r.Context(), folder, b.record().ShippingFor(folder))
-	draft, err := source.Draft(ask.Get("commit"), workOf(b.store.ListTasks(r.Context(), true)))
+	source := b.ShippingOf(r.Context(), folder, b.Record().ShippingFor(folder))
+	draft, err := source.Draft(ask.Get("commit"), core.WorkOfTasks(b.Store.ListTasks(r.Context(), true)))
 	switch {
 	case source.Unread: // the log has the cause
 		fail(w, r, failChangesUnread, nil)

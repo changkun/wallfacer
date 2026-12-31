@@ -18,6 +18,7 @@ import (
 
 	"github.com/google/uuid"
 
+	"latere.ai/x/wallfacer/internal/core"
 	"latere.ai/x/wallfacer/internal/pkg/jsonopt"
 	"latere.ai/x/wallfacer/internal/schedule"
 	"latere.ai/x/wallfacer/internal/store"
@@ -81,13 +82,13 @@ func TestCreateRoutine_AcceptsSpawnFlow(t *testing.T) {
 	if rec.Code != http.StatusCreated {
 		t.Fatalf("status = %d, want 201; body=%s", rec.Code, rec.Body.String())
 	}
-	var resp RoutineResponse
+	var resp core.RoutineResponse
 	_ = json.Unmarshal(rec.Body.Bytes(), &resp, jsonopt.Read)
 	if resp.RoutineSpawnFlow != "implement" {
 		t.Fatalf("spawn flow = %q, want implement", resp.RoutineSpawnFlow)
 	}
 	// Persisted task carries the flow slug.
-	got, err := h.store.GetTask(context.Background(), resp.ID)
+	got, err := h.Store.GetTask(context.Background(), resp.ID)
 	if err != nil {
 		t.Fatalf("GetTask: %v", err)
 	}
@@ -101,7 +102,7 @@ func TestUpdateRoutineSchedule_RejectsShortInterval(t *testing.T) {
 	h := newTestHandler(t)
 	ctx := context.Background()
 
-	routine, _ := h.store.CreateTaskWithOptions(ctx, store.TaskCreateOptions{
+	routine, _ := h.Store.CreateTaskWithOptions(ctx, store.TaskCreateOptions{
 		Prompt: "r", Kind: store.TaskKindRoutine,
 		RoutineIntervalSeconds: 600, RoutineEnabled: true,
 	})
@@ -124,7 +125,7 @@ func TestUpdateRoutineSchedule_UnknownID(t *testing.T) {
 func TestUpdateRoutineSchedule_RejectsNonRoutine(t *testing.T) {
 	t.Parallel()
 	h := newTestHandler(t)
-	normal, _ := h.store.CreateTaskWithOptions(context.Background(), store.TaskCreateOptions{Prompt: "x"})
+	normal, _ := h.Store.CreateTaskWithOptions(context.Background(), store.TaskCreateOptions{Prompt: "x"})
 	rec := patchRoutine(t, h, normal.ID, map[string]any{"enabled": false})
 	if rec.Code != http.StatusUnprocessableEntity {
 		t.Fatalf("status = %d, want 422; body=%s", rec.Code, rec.Body.String())
@@ -136,7 +137,7 @@ func TestTriggerRoutine_AcceptsAndWritesEvent(t *testing.T) {
 	h := newTestHandler(t)
 	ctx := context.Background()
 
-	routine, _ := h.store.CreateTaskWithOptions(ctx, store.TaskCreateOptions{
+	routine, _ := h.Store.CreateTaskWithOptions(ctx, store.TaskCreateOptions{
 		Prompt: "r", Kind: store.TaskKindRoutine,
 		RoutineIntervalSeconds: 600, RoutineEnabled: true,
 	})
@@ -151,7 +152,7 @@ func TestTriggerRoutine_AcceptsAndWritesEvent(t *testing.T) {
 	}
 
 	// Event trail should contain a system:routine:triggered entry.
-	events, err := h.store.GetEvents(ctx, routine.ID)
+	events, err := h.Store.GetEvents(ctx, routine.ID)
 	if err != nil {
 		t.Fatalf("GetEvents: %v", err)
 	}
@@ -190,7 +191,7 @@ func TestRoutineRunsAtATimeOfDay(t *testing.T) {
 	if rec.Code != http.StatusCreated {
 		t.Fatalf("create answers %d: %s", rec.Code, rec.Body)
 	}
-	var made RoutineResponse
+	var made core.RoutineResponse
 	if err := json.Unmarshal(rec.Body.Bytes(), &made, jsonopt.Read); err != nil {
 		t.Fatal(err)
 	}
@@ -203,7 +204,7 @@ func TestRoutineRunsAtATimeOfDay(t *testing.T) {
 		if rec := patchRoutine(t, h, made.ID, body); rec.Code != http.StatusOK {
 			t.Fatalf("%v answers %d: %s", body, rec.Code, rec.Body)
 		}
-		got, err := h.store.GetTask(t.Context(), made.ID)
+		got, err := h.Store.GetTask(t.Context(), made.ID)
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -259,7 +260,7 @@ func TestListRoutineRuns(t *testing.T) {
 		}
 	}
 	titles := map[uuid.UUID]string{}
-	for _, task := range h.store.ListTasks(t.Context(), false) {
+	for _, task := range h.Store.ListTasks(t.Context(), false) {
 		titles[task.ID] = task.Title
 	}
 

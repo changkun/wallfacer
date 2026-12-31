@@ -27,7 +27,7 @@ func (a *api) listenBy(t *testing.T, service *speechtest.Service, keep speech.Ke
 	t.Helper()
 	dir := t.TempDir()
 	c := speech.New(filepath.Join(dir, "recording.json"), &speechtest.Keeper{}, filepath.Join(dir, "sound"))
-	a.h.SetSpeech(c)
+	a.app.SetSpeech(c)
 	must(t, c.SetService(service.URL, "m", nil))
 	must(t, c.Change(func(s *speech.Settings) { s.By, s.Keep = speech.ByService, keep }))
 	return c
@@ -199,7 +199,7 @@ func TestNotes_SoundAfterRestart(t *testing.T) {
 	recording := a.startRecording(t, goesOn.ID, false)
 	a.sendSound(t, goesOn.ID, recording, "me", 0, speechtest.Tone(400, time.Second))
 
-	a.h.Close()
+	a.app.Close()
 	close(free)
 	a = a.restart(t)
 	a.listenBy(t, speechtest.NewService(t), speech.KeepNot)
@@ -230,7 +230,7 @@ func TestNotes_OneAtATime(t *testing.T) {
 	a.ws = a.createWorkspace(t, "Other", t.TempDir()).ID
 	second := a.note(t, map[string]any{})
 	a.record(t, second.ID, speechtest.Tone(400, time.Second))
-	testwait.For(t, func() bool { return len(a.h.PendingBackground()) >= 2 })
+	testwait.For(t, func() bool { return len(a.app.PendingBackground()) >= 2 })
 	if s := a.readNote(t, second.ID).Sound; s.State != notes.Waiting || len(service.Asked()) != 1 {
 		t.Errorf("the second one is %+v, and the service was asked %d times", s, len(service.Asked()))
 	}
@@ -269,7 +269,7 @@ func TestDeleteDueSound(t *testing.T) {
 	must(t, os.WriteFile(filepath.Join(folder, "note.json"), bytes.Replace(raw, then, []byte("2026-01-02T03:04:05Z"), 1), 0o600))
 	ctx, stop := context.WithCancel(t.Context())
 	done := make(chan struct{})
-	go func() { a.h.DeleteDueSound(ctx); close(done) }()
+	go func() { a.app.DeleteDueSound(ctx); close(done) }()
 	testwait.For(t, func() bool {
 		_, err := os.Stat(filepath.Join(folder, "sound"))
 		return os.IsNotExist(err)

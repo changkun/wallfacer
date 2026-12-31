@@ -112,7 +112,7 @@ func TestShippingHost_ARepositoryThatIsNotThere(t *testing.T) {
 	a := newManagedAPI(t, newRepo(t))
 	folder := queryEscape(a.folders(t)[0])
 	wantReply(t, a.do(http.MethodGet, "/shipping/checks?commit=x&folder="+folder, ""), http.StatusServiceUnavailable, "github_not_set_up")
-	a.h.SetGitHub(github.NewConnection(func() github.App { return github.Public }, nil))
+	a.app.SetGitHub(github.NewConnection(func() github.App { return github.Public }, nil))
 	wantReply(t, a.do(http.MethodGet, "/shipping/checks?commit=x&folder="+folder, ""), http.StatusConflict, "repository_not_on_github")
 	wantReply(t, a.do(http.MethodGet, "/shipping/runs?tag=v1&folder=%2Felsewhere", ""), http.StatusBadRequest, "git_folder_not_in_workspace")
 }

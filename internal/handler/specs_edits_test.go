@@ -8,6 +8,7 @@ import (
 	"strings"
 	"testing"
 
+	"latere.ai/x/wallfacer/internal/core"
 	"latere.ai/x/wallfacer/internal/shipping/shipchoice"
 	"latere.ai/x/wallfacer/internal/spec"
 	"latere.ai/x/wallfacer/internal/spec/spectest"
@@ -129,7 +130,7 @@ func TestSpecEdits_StayOnTheBoard(t *testing.T) {
 
 	task := f.dispatch(t, false, path).Dispatched[0].TaskID
 	f.wantEditsLeft(t, "dispatched", map[string]string{path: "\ndispatched_task_id: " + task + "\n"})
-	SpecCompletionHook(func() []spec.Place { return spectest.In(f.ws) }, nil)(f.tasks(t)[0])
+	core.SpecCompletionHook(func() []spec.Place { return spectest.In(f.ws) }, nil)(f.tasks(t)[0])
 	f.wantEditsLeft(t, "landed", map[string]string{path: "\nstatus: complete\n", "specs/README.md": "(local/a.md) | **Complete** |"})
 }
 

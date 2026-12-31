@@ -32,7 +32,7 @@ func TestCreateFlow_Refusals(t *testing.T) {
 		"fewer than no handoffs":      {`{"slug":"less","name":"L","max_handoff_depth":-1,"steps":[{"agent_slug":"impl"}]}`, http.StatusUnprocessableEntity, "flow_handoff_depth_invalid"},
 	} {
 		t.Run(name, func(t *testing.T) {
-			wantResponse(t, callRoute(t, h.CreateFlow, http.MethodPost, "/api/flows", c.body), c.status, c.code)
+			wantResponse(t, callRoute(t, h.api.CreateFlow, http.MethodPost, "/api/flows", c.body), c.status, c.code)
 		})
 	}
 }
@@ -47,7 +47,7 @@ func TestUpdateFlow_BuiltinReturns409(t *testing.T) {
 	req := httptest.NewRequest(http.MethodPut, "/api/flows/implement", bytes.NewReader(body))
 	req.SetPathValue("slug", "implement")
 	rec := httptest.NewRecorder()
-	h.UpdateFlow(rec, req)
+	h.api.UpdateFlow(rec, req)
 	if rec.Code != http.StatusConflict {
 		t.Errorf("status = %d, want 409", rec.Code)
 	}

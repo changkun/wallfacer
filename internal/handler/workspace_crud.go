@@ -5,7 +5,6 @@ package handler
 
 import (
 	"cmp"
-	"context"
 	"encoding/json/jsontext"
 	"encoding/json/v2"
 	"errors"
@@ -13,49 +12,47 @@ import (
 	"maps"
 	"net/http"
 	"slices"
-	"strings"
 
-	"latere.ai/x/wallfacer/internal/flow"
+	"latere.ai/x/wallfacer/internal/core"
+	"latere.ai/x/wallfacer/internal/failure"
 	"latere.ai/x/wallfacer/internal/hooks"
 	"latere.ai/x/wallfacer/internal/logger"
 	"latere.ai/x/wallfacer/internal/look"
+	"latere.ai/x/wallfacer/internal/pkg/jsonopt"
+	"latere.ai/x/wallfacer/internal/pkg/optional"
 	"latere.ai/x/wallfacer/internal/preview"
 	"latere.ai/x/wallfacer/internal/reply"
 	"latere.ai/x/wallfacer/internal/shipping/shipchoice"
 	"latere.ai/x/wallfacer/internal/specplace"
 	"latere.ai/x/wallfacer/internal/workspace"
-
-	"latere.ai/x/wallfacer/internal/pkg/gitref"
-	"latere.ai/x/wallfacer/internal/pkg/jsonopt"
-	"latere.ai/x/wallfacer/internal/pkg/optional"
 )
 
 var (
-	failWorkspaceLimit = newFailure(http.StatusUnprocessableEntity, "workspace_limit_out_of_range",
+	failWorkspaceLimit = failure.New(failure.Unprocessable, "workspace_limit_out_of_range",
 		"Enter a whole number, 0 or more. Leave it empty to use the default.")
-	failWorkspaceNotFound = newFailure(http.StatusNotFound, "workspace_not_found",
+	failWorkspaceNotFound = failure.New(failure.NotFound, "workspace_not_found",
 		"This workspace was not found. It may have been deleted.")
-	failWorkspaceNoFolder = newFailure(http.StatusBadRequest, "workspace_without_folder",
+	failWorkspaceNoFolder = failure.New(failure.Invalid, "workspace_without_folder",
 		"Choose at least one folder.")
-	failWorkspaceFolderGone = newFailure(http.StatusBadRequest, "workspace_folder_invalid",
+	failWorkspaceFolderGone = failure.New(failure.Invalid, "workspace_folder_invalid",
 		"A folder of the workspace was not found on this computer. Choose another one.")
-	failShippingFolder = newFailure(http.StatusUnprocessableEntity, "shipping_folder_not_in_workspace",
+	failShippingFolder = failure.New(failure.Unprocessable, "shipping_folder_not_in_workspace",
 		"This repository is no longer in the workspace.")
-	failFolderPath = newFailure(http.StatusBadRequest, "folder_path_invalid",
+	failFolderPath = failure.New(failure.Invalid, "folder_path_invalid",
 		"Enter the full path of the folder, such as ~/code/website.")
-	failFolderNotFound = newFailure(http.StatusBadRequest, "folder_not_found",
+	failFolderNotFound = failure.New(failure.Invalid, "folder_not_found",
 		"No folder found at this path.")
-	failFolderIsFile = newFailure(http.StatusBadRequest, "folder_is_file",
+	failFolderIsFile = failure.New(failure.Invalid, "folder_is_file",
 		"This is a file. Enter the path of a folder.")
-	failFolderNotReadable = newFailure(http.StatusForbidden, "folder_not_readable",
+	failFolderNotReadable = failure.New(failure.Forbidden, "folder_not_readable",
 		"This folder cannot be read. Check its permissions, or choose another one.")
-	failWorkspaceNotRead = newFailure(http.StatusInternalServerError, "workspace_not_read",
+	failWorkspaceNotRead = failure.New(failure.Fault, "workspace_not_read",
 		"The workspaces could not be read. See the server log.")
-	failWorkspaceNotSaved = newFailure(http.StatusInternalServerError, "workspace_not_saved",
+	failWorkspaceNotSaved = failure.New(failure.Fault, "workspace_not_saved",
 		"The workspace could not be saved. See the server log.")
-	failWorkspaceNotOpened = newFailure(http.StatusInternalServerError, "workspace_not_opened",
+	failWorkspaceNotOpened = failure.New(failure.Fault, "workspace_not_opened",
 		"The workspace could not be opened. See the server log.")
-	failWorkspaceNotDeleted = newFailure(http.StatusInternalServerError, "workspace_not_deleted",
+	failWorkspaceNotDeleted = failure.New(failure.Fault, "workspace_not_deleted",
 		"The workspace could not be deleted. See the server log.")
 )
 
@@ -63,7 +60,7 @@ var (
 // are the folders that the workspace already has, so that the answer tells one
 // that has disappeared from one that the request names. other is the failure
 // when the request was not at fault.
-func failWorkspace(w http.ResponseWriter, r *http.Request, err error, had []string, other failure) {
+func failWorkspace(w http.ResponseWriter, r *http.Request, err error, had []string, other failure.Failure) {
 	if wrong, ok := errors.AsType[*preview.ProgramError](err); ok {
 		failWith(w, r, programFailure(wrong), err, map[string]any{"program": wrong.At})
 		return
@@ -93,9 +90,9 @@ func failWorkspace(w http.ResponseWriter, r *http.Request, err error, had []stri
 		return
 	}
 	switch {
-	case errors.Is(err, errWhose):
+	case errors.Is(err, core.ErrWhose):
 		fail(w, r, failOrganizationNeeded, nil)
-	case errors.Is(err, errNotJoined):
+	case errors.Is(err, core.ErrNotJoined):
 		fail(w, r, failOrganizationUnknown, nil)
 	case errors.Is(err, errFixed):
 		fail(w, r, failOrganizationFixed, nil)
@@ -112,7 +109,7 @@ func failWorkspace(w http.ResponseWriter, r *http.Request, err error, had []stri
 
 // shippingFailure says what is wrong with a choice of how work ships, and reports
 // false when err is about something else.
-func shippingFailure(err error) (failure, bool) {
+func shippingFailure(err error) (failure.Failure, bool) {
 	if errors.Is(err, workspace.ErrFolderNotOf) {
 		return failShippingFolder, true
 	}
@@ -120,7 +117,7 @@ func shippingFailure(err error) (failure, bool) {
 }
 
 // folderFailure says what is wrong with the path of a folder.
-func folderFailure(err *workspace.FolderError) failure {
+func folderFailure(err *workspace.FolderError) failure.Failure {
 	switch {
 	case errors.Is(err, workspace.ErrPathNotAbsolute):
 		return failFolderPath
@@ -146,110 +143,6 @@ func parseLimit(raw jsontext.Value) (limit *int, ok bool) {
 	return &n, true
 }
 
-// workspaceDTO is a workspace as the console sees it.
-//
-//ts:export Workspace
-type workspaceDTO struct {
-	ID            string   `json:"id"`
-	Org           string   `json:"org"` // what its address names as the organization
-	Name          string   `json:"name"`
-	Folders       []string `json:"folders"`
-	MaxParallel   *int     `json:"max_parallel,omitzero"`
-	MaxChecks     *int     `json:"max_checks,omitzero"`
-	MaxTurnsAlone *int     `json:"max_turns_alone,omitzero"`
-	// TurnsAlone is the limit that counts: the default when the workspace has none
-	// of its own, and 0 for no limit.
-	TurnsAlone int `json:"turns_alone"`
-	// Workflow is the slug of the one that a new task runs when nothing else is said for it.
-	Workflow string `json:"workflow"`
-	// Shipping is how the work of all repositories gets to its users. ShippingOf
-	// has the choices of those that differ, by folder.
-	Shipping   shipchoice.Shipping            `json:"shipping"`
-	ShippingOf map[string]shipchoice.Shipping `json:"shipping_of"`
-	// Hooks are what runs at the moments of a task in all repositories. HooksOf has the lists
-	// of those that differ, by folder: one that is there counts in place of the one of the
-	// workspace, also when it is empty.
-	Hooks   hooks.Hooks            `json:"hooks"`
-	HooksOf map[string]hooks.Hooks `json:"hooks_of"`
-	// Specs is where repositories keep their specs that have none yet, and SpecsOf has the
-	// choices for single ones, by folder. SpecsAt says of all where they are.
-	Specs   specplace.Choice            `json:"specs"`
-	SpecsOf map[string]specplace.Choice `json:"specs_of"`
-	SpecsAt map[string]specsAt          `json:"specs_at"`
-	// Recorded is whether each commit says who accepted the work.
-	Recorded bool `json:"recorded"`
-	// LookAt names the files whose changes a person looks at before work lands.
-	LookAt look.Paths `json:"look_at"`
-	// LinearTeams are the keys of the teams in Linear whose issues are offered, and empty for
-	// all.
-	LinearTeams []string `json:"linear_teams"`
-	// Programs are those that a preview starts.
-	Programs []preview.Program `json:"programs"`
-	// NotesHidden is whether the agents are not told of the notes.
-	NotesHidden bool `json:"notes_hidden"`
-	// Organization is the ID of the one that it belongs to, as in the list of those that this
-	// computer has joined, and empty for one that is the person's alone.
-	Organization string `json:"organization"`
-	// Shown is whether the members of the organization see the tasks.
-	Shown bool `json:"shown"`
-	// TeamBoard is the ID of the board of a team that it shows, or empty.
-	TeamBoard string `json:"team_board"`
-}
-
-// workspaceDTO returns a workspace as the console sees it.
-func (h *Handler) workspaceDTO(ws workspace.Workspace) workspaceDTO {
-	of := make(map[string]shipchoice.Shipping, len(ws.ShippingOf))
-	for folder := range ws.ShippingOf {
-		of[folder] = ws.ShippingFor(folder)
-	}
-	board, organization, joined := "", "", h.joined(ws.Organization) != nil
-	if ws.TeamBoard != nil {
-		board = ws.TeamBoard.ID
-	}
-	if joined || strings.HasPrefix(ws.Organization, workspace.AtLatere) {
-		organization = ws.Organization
-	}
-	usual := flow.Usual
-	if h.hasWorkflow(ws.Workflow) {
-		usual = ws.Workflow
-	}
-	return workspaceDTO{
-		ID:            ws.ID,
-		Org:           localOrg,
-		Name:          ws.Name,
-		Folders:       append([]string{}, ws.Folders...), // [] and not null for one without folders
-		MaxParallel:   ws.MaxParallel,
-		MaxChecks:     ws.MaxChecks,
-		MaxTurnsAlone: ws.MaxTurnsAlone,
-		TurnsAlone:    ws.TurnsAlone(),
-		Workflow:      usual,
-		Shipping:      ws.ShippingFor(""), // no folder has this name, so it has no choice of its own
-		ShippingOf:    of,
-		Hooks:         ws.Hooks,
-		HooksOf:       ws.HooksOf,
-		Specs:         ws.Specs,
-		SpecsOf:       ws.SpecsOf,
-		SpecsAt:       h.specsOf(ws),
-		Programs:      append([]preview.Program{}, ws.Programs...), // [] and not null
-		Recorded:      ws.Recorded,
-		LookAt:        append(look.Paths{}, ws.LookAt...),
-		LinearTeams:   append([]string{}, ws.LinearTeams...),
-		NotesHidden:   ws.NotesHidden,
-		Organization:  organization,
-		Shown:         ws.Shown && joined,
-		TeamBoard:     board,
-	}
-}
-
-// findWorkspace returns the workspace with this id, and false when there is none.
-func (h *Handler) findWorkspace(ctx context.Context, id string) (workspace.Workspace, bool) {
-	ws, found, err := h.workspace.WorkspaceByID(id)
-	if err != nil {
-		logger.Handler.ErrorContext(ctx, "the workspaces cannot be read", "error", err)
-	}
-	return ws, found
-}
-
 // SetFolderWindow names what tells whether the person who sends a request can choose a folder
 // in a window of the operating system, which PickFolder opens. Without the call nobody can.
 // Call it before the server answers requests.
@@ -259,46 +152,23 @@ func (h *Handler) SetFolderWindow(opens func(*http.Request) bool) { h.folderWind
 //
 //ts:export WorkspaceList
 type workspaceList struct {
-	Workspaces   []workspaceDTO `json:"workspaces"`
-	FolderWindow bool           `json:"folder_window"`       // whether POST /api/workspaces/pick-folder can open a window
-	StartedIn    *startedIn     `json:"started_in,omitzero"` // not there once one of the workspaces has it
-}
-
-// startedIn is the repository in which the person started the server.
-//
-//ts:export StartedIn
-type startedIn struct {
-	Folder string `json:"folder"`
-	Branch string `json:"branch,omitempty"` // the one that is checked out
-	Code   bool   `json:"code"`             // whether there is code, so that an agent has something to look through
-}
-
-// proposed is the repository in which the person started the server, or nil when these workspaces
-// have it or there is none.
-func (h *Handler) proposed(ctx context.Context, known []workspace.Workspace) *startedIn {
-	folder := h.host.StartedIn()
-	if folder == "" || slices.ContainsFunc(known, func(ws workspace.Workspace) bool { return slices.Contains(ws.Folders, folder) }) {
-		return nil
-	}
-	branch, err := gitref.Branch(ctx, folder)
-	if err != nil {
-		logger.Handler.WarnContext(ctx, "the branch of the proposed folder is not known", "folder", folder, "error", err)
-	}
-	return &startedIn{Folder: folder, Branch: branch, Code: hasCode(folder)}
+	Workspaces   []core.Workspace `json:"workspaces"`
+	FolderWindow bool             `json:"folder_window"`       // whether POST /api/workspaces/pick-folder can open a window
+	StartedIn    *core.StartedIn  `json:"started_in,omitzero"` // not there once one of the workspaces has it
 }
 
 // ListWorkspaces returns the workspaces.
 func (h *Handler) ListWorkspaces(w http.ResponseWriter, r *http.Request) {
-	list, err := h.workspace.ListWorkspaces()
+	list, err := h.Workspaces.ListWorkspaces()
 	if err != nil {
 		fail(w, r, failWorkspaceNotRead, err)
 		return
 	}
-	out := make([]workspaceDTO, 0, len(list))
+	out := make([]core.Workspace, 0, len(list))
 	for _, ws := range list {
-		out = append(out, h.workspaceDTO(ws))
+		out = append(out, h.ShownWorkspace(ws))
 	}
-	reply.JSON(w, http.StatusOK, workspaceList{Workspaces: out, FolderWindow: h.folderWindow(r), StartedIn: h.proposed(r.Context(), list)})
+	reply.JSON(w, http.StatusOK, workspaceList{Workspaces: out, FolderWindow: h.folderWindow(r), StartedIn: h.ProposedRepository(r.Context(), list)})
 }
 
 // CreateWorkspace creates a workspace. It does not
@@ -312,19 +182,19 @@ func (h *Handler) CreateWorkspace(w http.ResponseWriter, r *http.Request) {
 	if !ok {
 		return
 	}
-	ws, err := h.workspace.Create(req.Name, req.Folders, personIn(r.Context()), h.asNew(req.Organization))
+	ws, err := h.Workspaces.Create(req.Name, req.Folders, core.PersonIn(r.Context()), h.BelongingTo(req.Organization))
 	if err != nil {
 		failWorkspace(w, r, err, nil, failWorkspaceNotSaved)
 		return
 	}
-	reply.JSON(w, http.StatusCreated, h.workspaceDTO(ws))
+	reply.JSON(w, http.StatusCreated, h.ShownWorkspace(ws))
 }
 
 // UpdateWorkspace changes those settings of a workspace that the request has. A
 // change of its folders leaves its identity and its history as they are.
 func (h *Handler) UpdateWorkspace(w http.ResponseWriter, r *http.Request) {
 	id := r.PathValue("id")
-	before, found := h.findWorkspace(r.Context(), id)
+	before, found := h.FindWorkspace(r.Context(), id)
 	if !found {
 		fail(w, r, failWorkspaceNotFound, nil)
 		return
@@ -372,19 +242,19 @@ func (h *Handler) UpdateWorkspace(w http.ResponseWriter, r *http.Request) {
 		}
 		limits[field] = limit
 	}
-	if refused := h.checkWorkflow(optional.Value(req.Workflow)); refused != nil {
-		refused.answer(w, r)
+	if refused := h.CheckWorkflow(optional.Value(req.Workflow)); refused != nil {
+		refuse(w, r, refused)
 		return
 	}
-	if optional.Value(req.Shown) && h.joined(cmp.Or(optional.Value(req.Organization), before.Organization)) == nil {
-		fail(w, r, failNoTeam, nil)
+	if optional.Value(req.Shown) && h.TeamByID(cmp.Or(optional.Value(req.Organization), before.Organization)) == nil {
+		fail(w, r, core.FailNoTeam, nil)
 		return
 	}
-	if of := before.TeamBoard; of != nil && req.Folders != nil && !slices.Equal(slices.Sorted(maps.Keys(repositoriesOf(req.Folders))), of.Repositories) {
+	if of := before.TeamBoard; of != nil && req.Folders != nil && !slices.Equal(slices.Sorted(maps.Keys(core.RepositoriesOf(req.Folders))), of.Repositories) {
 		fail(w, r, failTeamFolders, nil)
 		return
 	}
-	ws, err := h.workspace.Update(id, func(ws *workspace.Workspace) error {
+	ws, err := h.Workspaces.Update(id, func(ws *workspace.Workspace) error {
 		if req.Name != nil {
 			ws.Name = *req.Name
 		}
@@ -416,7 +286,7 @@ func (h *Handler) UpdateWorkspace(w http.ResponseWriter, r *http.Request) {
 			ws.Specs = *req.Specs
 		}
 		if req.SpecsOf != nil {
-			if err := h.checkSpecsShown(ws.SpecsOf, req.SpecsOf); err != nil {
+			if err := h.CheckSpecsShown(ws.SpecsOf, req.SpecsOf); err != nil {
 				return err
 			}
 			ws.SpecsOf = req.SpecsOf
@@ -441,7 +311,7 @@ func (h *Handler) UpdateWorkspace(w http.ResponseWriter, r *http.Request) {
 		}
 		if req.Organization != nil {
 			had := ws.Organization
-			if err := h.give(ws, *req.Organization); err != nil {
+			if err := h.GiveWorkspace(ws, *req.Organization); err != nil {
 				return err
 			}
 			if ws.TeamBoard != nil && ws.Organization != had {
@@ -457,45 +327,34 @@ func (h *Handler) UpdateWorkspace(w http.ResponseWriter, r *http.Request) {
 		failWorkspace(w, r, err, before.Folders, failWorkspaceNotSaved)
 		return
 	}
-	h.workspaceChanged()
+	h.WorkspaceChanged()
 	if ws.Organization != before.Organization {
 		h.TeamsChanged()
 	}
-	reply.JSON(w, http.StatusOK, h.workspaceDTO(ws))
+	reply.JSON(w, http.StatusOK, h.ShownWorkspace(ws))
 }
 
 // DeleteWorkspace deletes a workspace for good, with its tasks and its chats. The
 // requests about it that are still open end.
 func (h *Handler) DeleteWorkspace(w http.ResponseWriter, r *http.Request) {
 	id := r.PathValue("id")
-	ws, found := h.findWorkspace(r.Context(), id)
+	ws, found := h.FindWorkspace(r.Context(), id)
 	if !found {
 		fail(w, r, failWorkspaceNotFound, nil)
 		return
 	}
-	if err := h.deleteWorkspace(r.Context(), ws); err != nil {
+	if err := h.RemoveWorkspace(r.Context(), ws); err != nil {
 		failWorkspace(w, r, err, nil, failWorkspaceNotDeleted)
 		return
 	}
 	reply.JSON(w, http.StatusOK, savedResponse{Status: "ok"})
 }
 
-// deleteWorkspace deletes a workspace, after its person has given their tasks on the board of a
-// team back.
-func (h *Handler) deleteWorkspace(ctx context.Context, ws workspace.Workspace) error {
-	h.giveTeamItsTasks(ctx, ws)
-	if err := h.workspace.Delete(ws.ID); err != nil {
-		return err
-	}
-	h.boardsChanged()
-	return nil
-}
-
 // OpenWorkspace opens a workspace and notes it as the one that was opened last,
 // which is where the console starts the next time. It changes nothing for others:
 // each window shows the workspace that its address names.
 func (h *Handler) OpenWorkspace(w http.ResponseWriter, r *http.Request) {
-	ws, found := h.findWorkspace(r.Context(), r.PathValue("id"))
+	ws, found := h.FindWorkspace(r.Context(), r.PathValue("id"))
 	if !found {
 		fail(w, r, failWorkspaceNotFound, nil)
 		return
@@ -513,7 +372,7 @@ func (h *Handler) OpenFolderAsWorkspace(w http.ResponseWriter, r *http.Request) 
 	if !ok {
 		return
 	}
-	ws, err := h.workspace.ForFolder(req.Path, personIn(r.Context()), h.asNew(req.Organization))
+	ws, err := h.Workspaces.ForFolder(req.Path, core.PersonIn(r.Context()), h.BelongingTo(req.Organization))
 	if err != nil {
 		failWorkspace(w, r, err, nil, failWorkspaceNotOpened)
 		return
@@ -522,15 +381,17 @@ func (h *Handler) OpenFolderAsWorkspace(w http.ResponseWriter, r *http.Request) 
 }
 
 func (h *Handler) openWorkspace(w http.ResponseWriter, r *http.Request, ws workspace.Workspace) {
-	b, leave, err := h.openBoard(ws.ID)
+	b, leave, err := h.OpenBoard(ws.ID)
 	if err != nil {
 		failWorkspace(w, r, err, ws.Folders, failWorkspaceNotOpened)
 		return
 	}
 	defer leave()
-	if err := h.workspace.NoteOpened(ws.ID); err != nil {
+	if err := h.Workspaces.NoteOpened(ws.ID); err != nil {
 		// Only the next start of the console goes to another one.
 		logger.Handler.WarnContext(r.Context(), "it could not be noted which workspace was opened last", "workspace", ws.ID, "error", err)
 	}
-	reply.JSON(w, http.StatusOK, b.state(r.Context()))
+	reply.JSON(w, http.StatusOK, b.State(r.Context()))
 }
+
+var errFixed = errors.New("the workspace shows a board of its organization")

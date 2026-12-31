@@ -17,7 +17,7 @@ import (
 
 // reachLinear lets a server ask a Linear for tests. Nobody is connected yet.
 func (a *api) reachLinear(there *lineartest.Server) {
-	a.h.SetLinear(linear.NewConnection(there.URL, envconfig.Secret{EnvFile: a.env, Name: "linear"}))
+	a.app.SetLinear(linear.NewConnection(there.URL, envconfig.Secret{EnvFile: a.env, Name: "linear"}))
 }
 
 // connectLinear is reachLinear with a connected person.

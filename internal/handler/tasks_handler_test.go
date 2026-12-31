@@ -42,7 +42,7 @@ func TestListSummaries_WithSavedSummary(t *testing.T) {
 	h := newTestHandler(t)
 	ctx := context.Background()
 
-	task, err := h.store.CreateTaskWithOptions(ctx, store.TaskCreateOptions{Prompt: "summary task"})
+	task, err := h.Store.CreateTaskWithOptions(ctx, store.TaskCreateOptions{Prompt: "summary task"})
 	if err != nil {
 		t.Fatalf("CreateTask: %v", err)
 	}
@@ -54,7 +54,7 @@ func TestListSummaries_WithSavedSummary(t *testing.T) {
 		CompletedAt: time.Now(),
 		CreatedAt:   time.Now(),
 	}
-	if err := h.store.SaveSummary(task.ID, summary); err != nil {
+	if err := h.Store.SaveSummary(task.ID, summary); err != nil {
 		t.Fatalf("SaveSummary: %v", err)
 	}
 
@@ -97,19 +97,19 @@ func TestFilterByFailureCategory_ViaListTasksHandler(t *testing.T) {
 	h := newTestHandler(t)
 	ctx := context.Background()
 
-	task1, err := h.store.CreateTaskWithOptions(ctx, store.TaskCreateOptions{Prompt: "timeout task"})
+	task1, err := h.Store.CreateTaskWithOptions(ctx, store.TaskCreateOptions{Prompt: "timeout task"})
 	if err != nil {
 		t.Fatal(err)
 	}
-	task2, err := h.store.CreateTaskWithOptions(ctx, store.TaskCreateOptions{Prompt: "budget task"})
+	task2, err := h.Store.CreateTaskWithOptions(ctx, store.TaskCreateOptions{Prompt: "budget task"})
 	if err != nil {
 		t.Fatal(err)
 	}
 
-	if err := h.store.SetTaskFailureCategory(ctx, task1.ID, store.FailureCategoryTimeout); err != nil {
+	if err := h.Store.SetTaskFailureCategory(ctx, task1.ID, store.FailureCategoryTimeout); err != nil {
 		t.Fatalf("SetTaskFailureCategory timeout: %v", err)
 	}
-	if err := h.store.SetTaskFailureCategory(ctx, task2.ID, store.FailureCategoryBudget); err != nil {
+	if err := h.Store.SetTaskFailureCategory(ctx, task2.ID, store.FailureCategoryBudget); err != nil {
 		t.Fatalf("SetTaskFailureCategory budget: %v", err)
 	}
 

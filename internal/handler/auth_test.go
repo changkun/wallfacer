@@ -43,7 +43,7 @@ func signsIn(t *testing.T, settings, script string) (h *Handler, envFile, dir st
 		WorktreesDir: t.TempDir(), EnvFile: envFile, Workspaces: []string{ws}, Binaries: harness.Binaries{harness.Claude: bin},
 	})
 	t.Cleanup(r.Shutdown)
-	h = newHandler(t, s, r, t.TempDir(), []string{ws}, nil).Handler
+	h = newHandler(t, s, r, t.TempDir(), []string{ws}, nil).api
 	t.Cleanup(h.SignIns().Close)
 	return h, envFile, dir
 }

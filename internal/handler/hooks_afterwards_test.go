@@ -139,9 +139,9 @@ func TestHooksAfterwards_AnInstructionIsATask(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
 		a := newManagedAPI(t, t.TempDir())
 		a.automate(t)
-		must(t, a.h.MakeTaskAfter(t.Context(), a.ws, store.TaskCreateOptions{Prompt: "Update the docs.", Title: "Update the docs.", FromHook: hooks.Landed}))
+		must(t, a.app.MakeTaskAfter(t.Context(), a.ws, store.TaskCreateOptions{Prompt: "Update the docs.", Title: "Update the docs.", FromHook: hooks.Landed}))
 		a.wantStarts(t, 1)
-		if err := a.h.MakeTaskAfter(t.Context(), "another", store.TaskCreateOptions{Prompt: "Update the docs."}); err == nil {
+		if err := a.app.MakeTaskAfter(t.Context(), "another", store.TaskCreateOptions{Prompt: "Update the docs."}); err == nil {
 			t.Error("a task is made in a workspace that is not there")
 		}
 	})

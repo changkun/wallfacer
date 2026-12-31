@@ -8,26 +8,27 @@ import (
 	"net/http"
 	"os"
 
+	"latere.ai/x/wallfacer/internal/failure"
 	"latere.ai/x/wallfacer/internal/prompts"
 	"latere.ai/x/wallfacer/internal/reply"
 )
 
 var (
-	failPromptNotFound = newFailure(http.StatusNotFound, "prompt_not_found",
+	failPromptNotFound = failure.New(failure.NotFound, "prompt_not_found",
 		"These instructions were not found.")
-	failPromptInvalid = newFailure(http.StatusUnprocessableEntity, "prompt_invalid",
+	failPromptInvalid = failure.New(failure.Unprocessable, "prompt_invalid",
 		"A placeholder in the instructions is not valid. Correct it and save again.")
-	failPromptUnreadable = newFailure(http.StatusInternalServerError, "prompt_unreadable",
+	failPromptUnreadable = failure.New(failure.Fault, "prompt_unreadable",
 		"Your version of the instructions could not be read. See the server log.")
-	failPromptNotSaved = newFailure(http.StatusInternalServerError, "prompt_not_saved",
+	failPromptNotSaved = failure.New(failure.Fault, "prompt_not_saved",
 		"The instructions could not be saved. See the server log.")
-	failPromptNotChanged = newFailure(http.StatusNotFound, "prompt_not_changed",
+	failPromptNotChanged = failure.New(failure.NotFound, "prompt_not_changed",
 		"These instructions are already the default.")
 )
 
 // failPrompt answers a request whose prompt could not be used. An error that is
 // not about its name is answered with otherwise.
-func failPrompt(w http.ResponseWriter, r *http.Request, err error, otherwise failure) {
+func failPrompt(w http.ResponseWriter, r *http.Request, err error, otherwise failure.Failure) {
 	if errors.Is(err, prompts.ErrUnknownTemplate) {
 		otherwise = failPromptNotFound
 	}
@@ -45,7 +46,7 @@ type systemPromptResponse struct {
 
 // ListSystemPrompts returns all prompts of Wallfacer.
 func (h *Handler) ListSystemPrompts(w http.ResponseWriter, r *http.Request) {
-	mgr := h.runner.Prompts()
+	mgr := h.Runner.Prompts()
 	names := mgr.KnownNames()
 	result := make([]systemPromptResponse, 0, len(names))
 	for _, name := range names {
@@ -62,7 +63,7 @@ func (h *Handler) ListSystemPrompts(w http.ResponseWriter, r *http.Request) {
 // GetSystemPrompt returns one prompt.
 func (h *Handler) GetSystemPrompt(w http.ResponseWriter, r *http.Request) {
 	name := r.PathValue("name")
-	content, hasOverride, err := h.runner.Prompts().Content(name)
+	content, hasOverride, err := h.Runner.Prompts().Content(name)
 	if err != nil {
 		failPrompt(w, r, err, failPromptUnreadable)
 		return
@@ -82,7 +83,7 @@ func (h *Handler) UpdateSystemPrompt(w http.ResponseWriter, r *http.Request) {
 	if !ok {
 		return
 	}
-	mgr := h.runner.Prompts()
+	mgr := h.Runner.Prompts()
 	if err := mgr.Validate(name, req.Content); err != nil {
 		failPrompt(w, r, err, failPromptInvalid)
 		return
@@ -96,7 +97,7 @@ func (h *Handler) UpdateSystemPrompt(w http.ResponseWriter, r *http.Request) {
 
 // DeleteSystemPrompt goes back to the original prompt.
 func (h *Handler) DeleteSystemPrompt(w http.ResponseWriter, r *http.Request) {
-	err := h.runner.Prompts().DeleteOverride(r.PathValue("name"))
+	err := h.Runner.Prompts().DeleteOverride(r.PathValue("name"))
 	switch {
 	case errors.Is(err, os.ErrNotExist):
 		fail(w, r, failPromptNotChanged, nil)

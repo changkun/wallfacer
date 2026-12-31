@@ -36,7 +36,7 @@ type runtimeStatusResponse struct {
 // goroutine counts, task counts by status, and the number of running agents.
 func (h *Handler) GetRuntimeStatus(w http.ResponseWriter, r *http.Request) {
 	// In-flight background goroutine labels.
-	goroutines := slices.Concat([]string{}, h.PendingBackground(), h.runner.PendingGoroutines())
+	goroutines := slices.Concat([]string{}, h.PendingBackground(), h.Runner.PendingGoroutines())
 
 	// Go runtime stats.
 	var m runtime.MemStats
@@ -52,13 +52,13 @@ func (h *Handler) GetRuntimeStatus(w http.ResponseWriter, r *http.Request) {
 		store.TaskStatusCancelled:  0,
 		store.TaskStatusCommitting: 0,
 	}
-	for _, open := range h.workspace.Opened() {
+	for _, open := range h.Workspaces.Opened() {
 		for _, t := range open.Store.ListTasks(r.Context(), true) {
 			taskStates[t.Status]++
 		}
 	}
 
-	agents, _ := h.runner.ListProcesses() // an error counts as none
+	agents, _ := h.Runner.ListProcesses() // an error counts as none
 	reply.JSON(w, http.StatusOK, runtimeStatusResponse{
 		Goroutines:       goroutines,
 		GoGoroutineCount: runtime.NumGoroutine(),
@@ -66,8 +66,8 @@ func (h *Handler) GetRuntimeStatus(w http.ResponseWriter, r *http.Request) {
 		TaskStates:       taskStates,
 		ActiveAgents:     len(agents),
 		LaunchBreaker: launchBreakerStatus{
-			State:    h.runner.LaunchBreakerState(),
-			Failures: h.runner.LaunchBreakerFailures(),
+			State:    h.Runner.LaunchBreakerState(),
+			Failures: h.Runner.LaunchBreakerFailures(),
 		},
 		Timestamp: time.Now().UTC(),
 	})

@@ -159,8 +159,8 @@ func TestTaskDiffUntrackedFileSeparation(t *testing.T) {
 	_ = os.WriteFile(filepath.Join(wtDir, "untracked-a.txt"), []byte("aaa\n"), 0644)
 	_ = os.WriteFile(filepath.Join(wtDir, "untracked-b.txt"), []byte("bbb\n"), 0644)
 
-	task, _ := h.store.CreateTaskWithOptions(ctx, store.TaskCreateOptions{Prompt: "test"})
-	_ = h.store.UpdateTaskWorktrees(ctx, task.ID, map[string]string{repo: wtDir}, "task-sep")
+	task, _ := h.Store.CreateTaskWithOptions(ctx, store.TaskCreateOptions{Prompt: "test"})
+	_ = h.Store.UpdateTaskWorktrees(ctx, task.ID, map[string]string{repo: wtDir}, "task-sep")
 
 	resp := callTaskDiff(t, h, task.ID)
 
@@ -188,8 +188,8 @@ func TestTaskDiffEmptyWhenNoChanges(t *testing.T) {
 	wtDir := filepath.Join(t.TempDir(), "wt")
 	gitRun(t, repo, "worktree", "add", "-b", "task", wtDir, "HEAD")
 
-	task, _ := h.store.CreateTaskWithOptions(ctx, store.TaskCreateOptions{Prompt: "test"})
-	_ = h.store.UpdateTaskWorktrees(ctx, task.ID, map[string]string{repo: wtDir}, "task")
+	task, _ := h.Store.CreateTaskWithOptions(ctx, store.TaskCreateOptions{Prompt: "test"})
+	_ = h.Store.UpdateTaskWorktrees(ctx, task.ID, map[string]string{repo: wtDir}, "task")
 
 	resp := callTaskDiff(t, h, task.ID)
 
@@ -231,13 +231,13 @@ func TestTaskDiffAfterCommitPipeline(t *testing.T) {
 
 	// Create a task with worktree gone (cleaned up after commit pipeline),
 	// but with correct commit hashes stored using the defBranch ref.
-	task, _ := h.store.CreateTaskWithOptions(ctx, store.TaskCreateOptions{Prompt: "test"})
+	task, _ := h.Store.CreateTaskWithOptions(ctx, store.TaskCreateOptions{Prompt: "test"})
 	nonexistent := filepath.Join(t.TempDir(), "cleaned-up")
-	_ = h.store.UpdateTaskWorktrees(ctx, task.ID, map[string]string{repo: nonexistent}, "task-branch")
+	_ = h.Store.UpdateTaskWorktrees(ctx, task.ID, map[string]string{repo: nonexistent}, "task-branch")
 
-	_ = h.store.UpdateTaskCommitHashes(ctx, task.ID, map[string]string{repo: commitHash})
+	_ = h.Store.UpdateTaskCommitHashes(ctx, task.ID, map[string]string{repo: commitHash})
 
-	_ = h.store.UpdateTaskBaseCommitHashes(ctx, task.ID, map[string]string{repo: baseHash})
+	_ = h.Store.UpdateTaskBaseCommitHashes(ctx, task.ID, map[string]string{repo: baseHash})
 
 	resp := callTaskDiff(t, h, task.ID)
 
@@ -261,13 +261,13 @@ func TestTaskDiffNonGitWorkspaceStoredDiff(t *testing.T) {
 	// Use a plain (non-git) directory as the workspace.
 	ws := t.TempDir()
 
-	task, _ := h.store.CreateTaskWithOptions(ctx, store.TaskCreateOptions{Prompt: "non-git test"})
+	task, _ := h.Store.CreateTaskWithOptions(ctx, store.TaskCreateOptions{Prompt: "non-git test"})
 	nonexistent := filepath.Join(t.TempDir(), "cleaned-up-snapshot")
-	_ = h.store.UpdateTaskWorktrees(ctx, task.ID, map[string]string{ws: nonexistent}, "task-branch")
+	_ = h.Store.UpdateTaskWorktrees(ctx, task.ID, map[string]string{ws: nonexistent}, "task-branch")
 
 	// Simulate stored snapshot diff (as the commit pipeline would have captured).
 	storedDiff := "diff --git a/file.txt b/file.txt\n--- a/file.txt\n+++ b/file.txt\n@@ -1 +1 @@\n-original\n+modified\n"
-	_ = h.store.UpdateTaskSnapshotDiffs(ctx, task.ID, map[string]string{ws: storedDiff})
+	_ = h.Store.UpdateTaskSnapshotDiffs(ctx, task.ID, map[string]string{ws: storedDiff})
 
 	resp := callTaskDiff(t, h, task.ID)
 
@@ -301,8 +301,8 @@ func TestTaskDiffNonGitWorkspaceLiveSnapshot(t *testing.T) {
 	gitRun(t, snapshotPath, "add", "-A")
 	gitRun(t, snapshotPath, "commit", "-m", "agent changes")
 
-	task, _ := h.store.CreateTaskWithOptions(ctx, store.TaskCreateOptions{Prompt: "non-git live test"})
-	_ = h.store.UpdateTaskWorktrees(ctx, task.ID, map[string]string{ws: snapshotPath}, "task-branch")
+	task, _ := h.Store.CreateTaskWithOptions(ctx, store.TaskCreateOptions{Prompt: "non-git live test"})
+	_ = h.Store.UpdateTaskWorktrees(ctx, task.ID, map[string]string{ws: snapshotPath}, "task-branch")
 
 	resp := callTaskDiff(t, h, task.ID)
 
@@ -457,8 +457,8 @@ func TestDiffCacheHit(t *testing.T) {
 	gitRun(t, repo, "worktree", "add", "-b", "task", wtDir, "HEAD")
 	_ = os.WriteFile(filepath.Join(wtDir, "change.txt"), []byte("hello\n"), 0644)
 
-	task, _ := h.store.CreateTaskWithOptions(ctx, store.TaskCreateOptions{Prompt: "test"})
-	_ = h.store.UpdateTaskWorktrees(ctx, task.ID, map[string]string{repo: wtDir}, "task")
+	task, _ := h.Store.CreateTaskWithOptions(ctx, store.TaskCreateOptions{Prompt: "test"})
+	_ = h.Store.UpdateTaskWorktrees(ctx, task.ID, map[string]string{repo: wtDir}, "task")
 
 	// First request — cache miss, expect 200 with ETag.
 	req1 := httptest.NewRequest(http.MethodGet, "/api/tasks/"+task.ID.String()+"/diff", nil)
@@ -510,10 +510,10 @@ func TestDiffCacheImmutable(t *testing.T) {
 			gitRun(t, repo, "worktree", "add", "-b", "task", wtDir, "HEAD")
 			_ = os.WriteFile(filepath.Join(wtDir, "change.txt"), []byte("done\n"), 0644)
 
-			task, _ := h.store.CreateTaskWithOptions(ctx, store.TaskCreateOptions{Prompt: "test"})
-			_ = h.store.UpdateTaskWorktrees(ctx, task.ID, map[string]string{repo: wtDir}, "task")
+			task, _ := h.Store.CreateTaskWithOptions(ctx, store.TaskCreateOptions{Prompt: "test"})
+			_ = h.Store.UpdateTaskWorktrees(ctx, task.ID, map[string]string{repo: wtDir}, "task")
 
-			_ = h.store.ForceUpdateTaskStatus(ctx, task.ID, status)
+			_ = h.Store.ForceUpdateTaskStatus(ctx, task.ID, status)
 
 			req := httptest.NewRequest(http.MethodGet, "/api/tasks/"+task.ID.String()+"/diff", nil)
 			w := httptest.NewRecorder()
@@ -542,12 +542,12 @@ func TestDiffCacheImmutable(t *testing.T) {
 		gitRun(t, repo, "worktree", "add", "-b", "task", wtDir, "HEAD")
 		_ = os.WriteFile(filepath.Join(wtDir, "change.txt"), []byte("archived\n"), 0644)
 
-		task, _ := h.store.CreateTaskWithOptions(ctx, store.TaskCreateOptions{Prompt: "test"})
-		_ = h.store.UpdateTaskWorktrees(ctx, task.ID, map[string]string{repo: wtDir}, "task")
+		task, _ := h.Store.CreateTaskWithOptions(ctx, store.TaskCreateOptions{Prompt: "test"})
+		_ = h.Store.UpdateTaskWorktrees(ctx, task.ID, map[string]string{repo: wtDir}, "task")
 
-		_ = h.store.ForceUpdateTaskStatus(ctx, task.ID, store.TaskStatusDone)
+		_ = h.Store.ForceUpdateTaskStatus(ctx, task.ID, store.TaskStatusDone)
 
-		_ = h.store.SetTaskArchived(ctx, task.ID, true)
+		_ = h.Store.SetTaskArchived(ctx, task.ID, true)
 
 		req := httptest.NewRequest(http.MethodGet, "/api/tasks/"+task.ID.String()+"/diff", nil)
 		w := httptest.NewRecorder()
@@ -575,9 +575,9 @@ func TestDiffCacheSkipsInProgress(t *testing.T) {
 	gitRun(t, repo, "worktree", "add", "-b", "task", wtDir, "HEAD")
 	_ = os.WriteFile(filepath.Join(wtDir, "change.txt"), []byte("hello\n"), 0644)
 
-	task, _ := h.store.CreateTaskWithOptions(ctx, store.TaskCreateOptions{Prompt: "test"})
-	_ = h.store.UpdateTaskWorktrees(ctx, task.ID, map[string]string{repo: wtDir}, "task")
-	_ = h.store.ForceUpdateTaskStatus(ctx, task.ID, store.TaskStatusInProgress)
+	task, _ := h.Store.CreateTaskWithOptions(ctx, store.TaskCreateOptions{Prompt: "test"})
+	_ = h.Store.UpdateTaskWorktrees(ctx, task.ID, map[string]string{repo: wtDir}, "task")
+	_ = h.Store.ForceUpdateTaskStatus(ctx, task.ID, store.TaskStatusInProgress)
 
 	// Fetch diff while task is in_progress — should return 200 but NOT cache.
 	req1 := httptest.NewRequest(http.MethodGet, "/api/tasks/"+task.ID.String()+"/diff", nil)
@@ -614,8 +614,8 @@ func TestDiffCacheInvalidation(t *testing.T) {
 	gitRun(t, repo, "worktree", "add", "-b", "task", wtDir, "HEAD")
 	_ = os.WriteFile(filepath.Join(wtDir, "file1.txt"), []byte("first\n"), 0644)
 
-	task, _ := h.store.CreateTaskWithOptions(ctx, store.TaskCreateOptions{Prompt: "test"})
-	_ = h.store.UpdateTaskWorktrees(ctx, task.ID, map[string]string{repo: wtDir}, "task")
+	task, _ := h.Store.CreateTaskWithOptions(ctx, store.TaskCreateOptions{Prompt: "test"})
+	_ = h.Store.UpdateTaskWorktrees(ctx, task.ID, map[string]string{repo: wtDir}, "task")
 
 	// First diff — populate cache.
 	req1 := httptest.NewRequest(http.MethodGet, "/api/tasks/"+task.ID.String()+"/diff", nil)
@@ -678,8 +678,8 @@ func TestDiffCacheTTLExpiry(t *testing.T) {
 	gitRun(t, repo, "worktree", "add", "-b", "task", wtDir, "HEAD")
 	_ = os.WriteFile(filepath.Join(wtDir, "file1.txt"), []byte("first\n"), 0644)
 
-	task, _ := h.store.CreateTaskWithOptions(ctx, store.TaskCreateOptions{Prompt: "test"})
-	_ = h.store.UpdateTaskWorktrees(ctx, task.ID, map[string]string{repo: wtDir}, "task")
+	task, _ := h.Store.CreateTaskWithOptions(ctx, store.TaskCreateOptions{Prompt: "test"})
+	_ = h.Store.UpdateTaskWorktrees(ctx, task.ID, map[string]string{repo: wtDir}, "task")
 
 	// Leave task in backlog (non-terminal) so the cache entry has a TTL.
 
@@ -734,11 +734,11 @@ func TestDiffCacheOfAnEarlierTurn(t *testing.T) {
 	ctx := context.Background()
 	worktree := filepath.Join(t.TempDir(), "wt")
 	gitRun(t, repo, "worktree", "add", "-b", "task", worktree, "HEAD")
-	task, err := h.store.CreateTaskWithOptions(ctx, store.TaskCreateOptions{Prompt: "test"})
+	task, err := h.Store.CreateTaskWithOptions(ctx, store.TaskCreateOptions{Prompt: "test"})
 	if err != nil {
 		t.Fatal(err)
 	}
-	if err := h.store.UpdateTaskWorktrees(ctx, task.ID, map[string]string{repo: worktree}, "task"); err != nil {
+	if err := h.Store.UpdateTaskWorktrees(ctx, task.ID, map[string]string{repo: worktree}, "task"); err != nil {
 		t.Fatal(err)
 	}
 	turn := func(file string, statuses ...store.TaskStatus) string {
@@ -747,7 +747,7 @@ func TestDiffCacheOfAnEarlierTurn(t *testing.T) {
 			t.Fatal(err)
 		}
 		for _, status := range statuses {
-			if err := h.store.ForceUpdateTaskStatus(ctx, task.ID, status); err != nil {
+			if err := h.Store.ForceUpdateTaskStatus(ctx, task.ID, status); err != nil {
 				t.Fatal(err)
 			}
 		}
@@ -786,11 +786,11 @@ func TestTaskDiffIsolationConcurrent(t *testing.T) {
 	gitRun(t, wtB, "add", ".")
 	gitRun(t, wtB, "commit", "-m", "B")
 
-	taskA, _ := h.store.CreateTaskWithOptions(ctx, store.TaskCreateOptions{Prompt: "A"})
-	_ = h.store.UpdateTaskWorktrees(ctx, taskA.ID, map[string]string{repo: wtA}, "task-a")
+	taskA, _ := h.Store.CreateTaskWithOptions(ctx, store.TaskCreateOptions{Prompt: "A"})
+	_ = h.Store.UpdateTaskWorktrees(ctx, taskA.ID, map[string]string{repo: wtA}, "task-a")
 
-	taskB, _ := h.store.CreateTaskWithOptions(ctx, store.TaskCreateOptions{Prompt: "B"})
-	_ = h.store.UpdateTaskWorktrees(ctx, taskB.ID, map[string]string{repo: wtB}, "task-b")
+	taskB, _ := h.Store.CreateTaskWithOptions(ctx, store.TaskCreateOptions{Prompt: "B"})
+	_ = h.Store.UpdateTaskWorktrees(ctx, taskB.ID, map[string]string{repo: wtB}, "task-b")
 
 	// Query diffs concurrently.
 	var wg sync.WaitGroup
@@ -940,11 +940,11 @@ func TestTaskDiffIncludesInstructionFiles(t *testing.T) {
 	}
 	gitRun(t, wtDir, "add", "AGENTS.md")
 	gitRun(t, wtDir, "commit", "-m", "instructions")
-	task, err := h.store.CreateTaskWithOptions(t.Context(), store.TaskCreateOptions{Prompt: "test"})
+	task, err := h.Store.CreateTaskWithOptions(t.Context(), store.TaskCreateOptions{Prompt: "test"})
 	if err != nil {
 		t.Fatal(err)
 	}
-	if err := h.store.UpdateTaskWorktrees(t.Context(), task.ID, map[string]string{repo: wtDir}, "task"); err != nil {
+	if err := h.Store.UpdateTaskWorktrees(t.Context(), task.ID, map[string]string{repo: wtDir}, "task"); err != nil {
 		t.Fatal(err)
 	}
 	for _, want := range []string{"+agents", "+claude"} {

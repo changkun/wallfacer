@@ -7,31 +7,30 @@ import (
 	"net/http"
 
 	"github.com/google/uuid"
+
+	"latere.ai/x/wallfacer/internal/core"
+	"latere.ai/x/wallfacer/internal/failure"
 )
 
 // The address of everything about a workspace starts with
 // /api/o/{org}/w/{workspace}. This file is the only place that reads it.
 
-// localOrg is the organization in the address of every workspace. All of them are those of the
-// person at the computer, and to whom one belongs is said by the workspace.
-const localOrg = "local"
-
 // InWorkspace hands a request to the board of the workspace that its address
 // names, and opens the board when it is not open.
 func (h *Handler) InWorkspace(serve func(*Board, http.ResponseWriter, *http.Request)) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
-		ws, found := h.findWorkspace(r.Context(), r.PathValue("workspace"))
+		ws, found := h.FindWorkspace(r.Context(), r.PathValue("workspace"))
 		if !found {
 			fail(w, r, failWorkspaceNotFound, nil)
 			return
 		}
-		b, ctx, leave, err := h.enter(r.Context(), ws.ID)
+		b, ctx, leave, err := h.Enter(r.Context(), ws.ID)
 		if err != nil {
 			failWorkspace(w, r, err, ws.Folders, failWorkspaceNotOpened)
 			return
 		}
 		defer leave()
-		serve(b, w, r.WithContext(ctx))
+		serve(&Board{Board: b, api: h}, w, r.WithContext(ctx))
 	}
 }
 
@@ -64,10 +63,10 @@ func (b *Board) taskOf(w http.ResponseWriter, r *http.Request, orPart bool) (id 
 	if !ok {
 		return id, false
 	}
-	task, found := b.store.FindTask(r.Context(), id)
+	task, found := b.Store.FindTask(r.Context(), id)
 	switch {
 	case !found:
-		fail(w, r, failTaskNotFound, nil)
+		fail(w, r, core.FailTaskNotFound, nil)
 	case task.IsPart() && !orPart:
 		fail(w, r, failTaskIsPart, nil)
 	default:
@@ -81,9 +80,12 @@ func (b *Board) taskOf(w http.ResponseWriter, r *http.Request, orPart bool) (id 
 func WithFolder(serve func(*Board, http.ResponseWriter, *http.Request)) func(*Board, http.ResponseWriter, *http.Request) {
 	return func(b *Board, w http.ResponseWriter, r *http.Request) {
 		if len(b.Folders()) == 0 {
-			fail(w, r, failNoWorkspace, nil)
+			fail(w, r, core.FailNoWorkspace, nil)
 			return
 		}
 		serve(b, w, r)
 	}
 }
+
+var failTaskIsPart = failure.New(failure.Conflict, "task_is_part",
+	"This is only possible for the whole task.")

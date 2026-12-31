@@ -18,7 +18,7 @@ import (
 func TestATaskTakesOnlyAModelThatIsReady(t *testing.T) {
 	t.Parallel()
 	h, _ := newTestHandlerWithEnv(t)
-	task, err := h.store.CreateTaskWithOptions(t.Context(), store.TaskCreateOptions{Prompt: "build a thing"})
+	task, err := h.Store.CreateTaskWithOptions(t.Context(), store.TaskCreateOptions{Prompt: "build a thing"})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -40,7 +40,7 @@ func TestATaskTakesOnlyAModelThatIsReady(t *testing.T) {
 	}
 
 	w := httptest.NewRecorder()
-	h.UpdateEnvConfig(w, httptest.NewRequest(http.MethodPut, "/api/env", strings.NewReader(`{"openai_api_key":"sk-test"}`)))
+	h.api.UpdateEnvConfig(w, httptest.NewRequest(http.MethodPut, "/api/env", strings.NewReader(`{"openai_api_key":"sk-test"}`)))
 	if w.Code != http.StatusNoContent {
 		t.Fatalf("a key: %d %s", w.Code, w.Body)
 	}

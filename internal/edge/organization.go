@@ -15,7 +15,7 @@ import (
 	"latere.ai/x/wallfacer/internal/boardkey"
 	"latere.ai/x/wallfacer/internal/coordinator"
 	"latere.ai/x/wallfacer/internal/coordinator/client"
-	"latere.ai/x/wallfacer/internal/handler"
+	"latere.ai/x/wallfacer/internal/core"
 	joining "latere.ai/x/wallfacer/internal/joining/client"
 	"latere.ai/x/wallfacer/internal/logger"
 	"latere.ai/x/wallfacer/internal/pkg/jsonopt"
@@ -30,7 +30,7 @@ import (
 type links struct {
 	ctx        context.Context
 	loop       func(func()) // runs what works until the server stops
-	app        *handler.Handler
+	app        *core.App
 	workspaces *workspace.Manager
 	rules      *rules.Book
 	on         *optIn
@@ -49,7 +49,7 @@ type links struct {
 // from then until it leaves. That of a server for comments has no membership.
 type organization struct {
 	joining.Membership
-	team      *handler.Team
+	team      *core.Team
 	reads     *readable
 	connector *client.Connector
 	signedIn  func() bool // there is something to show the server
@@ -144,7 +144,7 @@ func (l *links) connect(id string, has func(workspace.Workspace) bool, access fu
 		Logger:       logger.Main,
 	})
 	relay.SetSendUp(commentSender(one.ctx, one.reads, one.connector))
-	one.team = &handler.Team{
+	one.team = &core.Team{
 		Show:           func(work coordinator.SharedWork) error { return one.connector.Send(work) },
 		Connected:      one.bells.begun,
 		News:           one.bells.news,
@@ -301,7 +301,7 @@ func (o *organization) hearNotice(frame []byte) {
 
 // hearRemark has what a member of the organization says about a task put on it, and
 // answers whether it is there. Any other frame is left to others.
-func (o *organization) hearRemark(app *handler.Handler, frame []byte) {
+func (o *organization) hearRemark(app *core.App, frame []byte) {
 	env, err := coordinator.DecodeEnvelope(frame)
 	if err != nil || env.Type != coordinator.FrameRemark {
 		return

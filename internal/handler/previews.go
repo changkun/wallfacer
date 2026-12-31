@@ -14,6 +14,8 @@ import (
 
 	"github.com/google/uuid"
 
+	"latere.ai/x/wallfacer/internal/core"
+	"latere.ai/x/wallfacer/internal/failure"
 	"latere.ai/x/wallfacer/internal/preview"
 	"latere.ai/x/wallfacer/internal/reply"
 	"latere.ai/x/wallfacer/internal/runner"
@@ -22,30 +24,30 @@ import (
 )
 
 var (
-	failProgramName = newFailure(http.StatusUnprocessableEntity, "program_name_invalid",
+	failProgramName = failure.New(failure.Unprocessable, "program_name_invalid",
 		"Start the name with a letter and use only letters, digits, spaces, dots and dashes.")
-	failProgramTwice = newFailure(http.StatusUnprocessableEntity, "program_name_taken",
+	failProgramTwice = failure.New(failure.Unprocessable, "program_name_taken",
 		"Two programs have the same name. Rename one of them.")
-	failProgramStart = newFailure(http.StatusUnprocessableEntity, "program_without_command",
+	failProgramStart = failure.New(failure.Unprocessable, "program_without_command",
 		"Enter a start command.")
-	failProgramFolder = newFailure(http.StatusUnprocessableEntity, "program_folder_invalid",
+	failProgramFolder = failure.New(failure.Unprocessable, "program_folder_invalid",
 		"This folder is not in the workspace. Choose another one.")
-	failProgramsMany = newFailure(http.StatusUnprocessableEntity, "programs_too_many",
+	failProgramsMany = failure.New(failure.Unprocessable, "programs_too_many",
 		fmt.Sprintf("An app can have up to %d programs.", preview.MostPrograms))
-	failPreviewUnknown = newFailure(http.StatusNotFound, "preview_not_found",
+	failPreviewUnknown = failure.New(failure.NotFound, "preview_not_found",
 		"This preview has ended. Start it again.")
-	failPreviewNoPrograms = newFailure(http.StatusConflict, "preview_without_programs",
+	failPreviewNoPrograms = failure.New(failure.Conflict, "preview_without_programs",
 		"No start command is set for this workspace.")
-	failPreviewNoCopy = newFailure(http.StatusConflict, "preview_without_copy",
+	failPreviewNoCopy = failure.New(failure.Conflict, "preview_without_copy",
 		"The app's folder is missing in the working copy of this task.")
-	failPreviewsMany = newFailure(http.StatusConflict, "previews_too_many",
+	failPreviewsMany = failure.New(failure.Conflict, "previews_too_many",
 		fmt.Sprintf("Only %d previews can run at the same time. Stop one first.", preview.AtOnce))
-	failPreviewsClosed = newFailure(http.StatusConflict, "previews_ended",
+	failPreviewsClosed = failure.New(failure.Conflict, "previews_ended",
 		"Wallfacer is shutting down.")
 )
 
 // programFailure says what is wrong with a program of a workspace.
-func programFailure(err *preview.ProgramError) failure {
+func programFailure(err *preview.ProgramError) failure.Failure {
 	switch {
 	case errors.Is(err, preview.ErrTwice):
 		return failProgramTwice
@@ -79,12 +81,12 @@ func (b *Board) previewKey(w http.ResponseWriter, r *http.Request) (key preview.
 	}
 	id, err := uuid.Parse(key.Of)
 	if err != nil {
-		fail(w, r, failInvalidID, err)
+		fail(w, r, core.FailInvalidID, err)
 		return key, nil, false
 	}
-	found, ok := b.store.FindTask(r.Context(), id)
+	found, ok := b.Store.FindTask(r.Context(), id)
 	if !ok {
-		fail(w, r, failTaskNotFound, nil)
+		fail(w, r, core.FailTaskNotFound, nil)
 		return key, nil, false
 	}
 	key.Of = id.String() // a UUID can be written in several ways
@@ -104,7 +106,7 @@ func (b *Board) StartPreview(w http.ResponseWriter, r *http.Request) {
 	if !ok {
 		return
 	}
-	ws := b.record()
+	ws := b.Record()
 	if len(ws.Programs) == 0 {
 		fail(w, r, failPreviewNoPrograms, nil)
 		return
@@ -114,10 +116,10 @@ func (b *Board) StartPreview(w http.ResponseWriter, r *http.Request) {
 		app = preview.App{
 			Label: task.Label(),
 			Prepare: func(ctx context.Context, out io.Writer) error {
-				return b.runner.MakeReady(ctx, task.ID, req.Prepare, out)
+				return b.Runner.MakeReady(ctx, task.ID, req.Prepare, out)
 			},
 		}
-		release, err := b.runner.UseFiles(&task.Task)
+		release, err := b.Runner.UseFiles(&task.Task)
 		if err != nil {
 			fail(w, r, failPreviewNoCopy, err)
 			return
@@ -135,7 +137,7 @@ func (b *Board) StartPreview(w http.ResponseWriter, r *http.Request) {
 		}
 		app.Programs = append(app.Programs, p.In(root))
 	}
-	err := b.runner.Previews().Start(key, app) //nolint:contextcheck // the app outlives the request that starts it
+	err := b.Runner.Previews().Start(key, app) //nolint:contextcheck // the app outlives the request that starts it
 	if full, ok := errors.AsType[*preview.FullError](err); ok {
 		failWith(w, r, failPreviewsMany, err, map[string]any{"running": full.Running})
 		return
@@ -164,7 +166,7 @@ func (b *Board) StopPreview(w http.ResponseWriter, r *http.Request) {
 	if !ok {
 		return
 	}
-	b.runner.Previews().Stop(key) // one that has ended is stopped as well
+	b.Runner.Previews().Stop(key) // one that has ended is stopped as well
 	reply.JSON(w, http.StatusOK, savedResponse{Status: "ok"})
 }
 
@@ -174,7 +176,7 @@ func (b *Board) PreviewOutput(w http.ResponseWriter, r *http.Request) {
 	if !ok {
 		return
 	}
-	output, ok := b.runner.Previews().Output(key, r.URL.Query().Get("program"))
+	output, ok := b.Runner.Previews().Output(key, r.URL.Query().Get("program"))
 	if !ok {
 		fail(w, r, failPreviewUnknown, nil)
 		return
@@ -198,7 +200,7 @@ func (b *Board) PreviewOutput(w http.ResponseWriter, r *http.Request) {
 
 // sendPreviews sends the previews of the workspace unless the client knows them.
 func (s *boardStream) sendPreviews() error {
-	now := s.runner.Previews().Of(s.ID())
+	now := s.Runner.Previews().Of(s.ID())
 	if s.apps != nil && reflect.DeepEqual(s.apps, now) {
 		return nil
 	}

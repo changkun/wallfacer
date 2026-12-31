@@ -5,88 +5,20 @@ package handler
 
 import (
 	"encoding/json/v2"
-	"log/slog"
-	"maps"
 	"net/http"
-	"path/filepath"
 	"time"
 
 	"latere.ai/x/wallfacer/internal/constants"
+	"latere.ai/x/wallfacer/internal/core"
 	"latere.ai/x/wallfacer/internal/pkg/jsonopt"
-	"latere.ai/x/wallfacer/internal/project"
 	"latere.ai/x/wallfacer/internal/reply"
-	"latere.ai/x/wallfacer/internal/spec"
 )
-
-// specGroup is one workspace folder's spec tree, self-contained so a folder's
-// Nodes / Progress / Index can never collide with another folder's (two folders
-// may both have a `local/` track or a `README.md` root). The frontend renders
-// each group separately, keyed by Workspace.
-//
-//ts:export SpecGroup
-type specGroup struct {
-	Workspace string                   `json:"workspace"` // the folder's absolute path
-	Label     string                   `json:"label"`     // the folder's name
-	Nodes     []spec.NodeResponse      `json:"nodes"`
-	Progress  map[string]spec.Progress `json:"progress"`
-	Index     *spec.Index              `json:"index,omitzero"`
-}
-
-// specTreeResponse carries the specs of every folder merged, and apart in
-// Groups. Each node of either names its folder.
-//
-//ts:export SpecTree
-type specTreeResponse struct {
-	spec.TreeResponse
-	Groups []specGroup `json:"groups"`
-}
-
-// specTree reads the spec trees of the workspace. A folder is left out
-// when it has neither specs nor a roadmap (specs/README.md).
-func (b *Board) specTree() specTreeResponse {
-	out := specTreeResponse{
-		Progress: map[string]spec.Progress{},
-		Groups:   []specGroup{},
-	}
-	projects, err := b.store.Projects().List()
-	if err != nil {
-		slog.Warn("the specs are listed without their projects", "workspace", b.id, "err", err)
-	}
-	for _, place := range b.specPlaces() {
-		ws := place.Folder
-		tree, err := place.Tree()
-		if err != nil {
-			continue // the folder has no specs
-		}
-		index, err := spec.ResolveIndex([]spec.Place{place})
-		if err != nil {
-			slog.Warn("resolve roadmap index failed", "workspace", ws, "err", err)
-		}
-		resp := spec.SerializeTree(tree)
-		if len(resp.Nodes) == 0 && index == nil {
-			continue
-		}
-		for i := range resp.Nodes {
-			resp.Nodes[i].Workspace = ws
-			resp.Nodes[i].Project, _ = project.OfSpec(projects, project.Spec{Folder: ws, Path: resp.Nodes[i].Path})
-		}
-		out.Groups = append(out.Groups, specGroup{
-			Workspace: ws, Label: filepath.Base(ws), Nodes: resp.Nodes, Progress: resp.Progress, Index: index,
-		})
-		out.Nodes = append(out.Nodes, resp.Nodes...)
-		maps.Copy(out.Progress, resp.Progress)
-		if out.Index == nil {
-			out.Index = index
-		}
-	}
-	return out
-}
 
 // GetSpecTree returns the spec tree both merged (flat Nodes/Progress/Index) and
 // grouped per workspace folder (Groups), so the navigation can show specs from
 // different folders separately.
 func (b *Board) GetSpecTree(w http.ResponseWriter, _ *http.Request) {
-	reply.JSON(w, http.StatusOK, b.specTree())
+	reply.JSON(w, http.StatusOK, b.SpecTree())
 }
 
 // SpecTreeStream sends SSE notifications when the spec tree changes.
@@ -101,7 +33,7 @@ func (b *Board) SpecTreeStream(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	send := func(tree specTreeResponse) ([]byte, bool) {
+	send := func(tree core.SpecTree) ([]byte, bool) {
 		data, err := json.Marshal(tree, jsonopt.Answer)
 		if err != nil {
 			return nil, false
@@ -112,7 +44,7 @@ func (b *Board) SpecTreeStream(w http.ResponseWriter, r *http.Request) {
 		return data, true
 	}
 
-	curData, ok := send(b.specTree())
+	curData, ok := send(b.SpecTree())
 	if !ok {
 		return
 	}
@@ -132,7 +64,7 @@ func (b *Board) SpecTreeStream(w http.ResponseWriter, r *http.Request) {
 				return
 			}
 		case <-ticker.C:
-			nextData, err := json.Marshal(b.specTree(), jsonopt.Answer)
+			nextData, err := json.Marshal(b.SpecTree(), jsonopt.Answer)
 			if err != nil {
 				continue
 			}

@@ -20,7 +20,7 @@ func TestGetRuntimeStatus_ValidJSON(t *testing.T) {
 	h := newTestHandler(t)
 	req := httptest.NewRequest(http.MethodGet, "/api/debug/runtime", nil)
 	w := httptest.NewRecorder()
-	h.GetRuntimeStatus(w, req)
+	h.api.GetRuntimeStatus(w, req)
 
 	var resp map[string]any
 	if err := json.UnmarshalRead(w.Body, &resp, jsonopt.Read); err != nil {
@@ -41,7 +41,7 @@ func TestGetRuntimeStatus_GoroutinesIsSlice(t *testing.T) {
 	h := newTestHandler(t)
 	req := httptest.NewRequest(http.MethodGet, "/api/debug/runtime", nil)
 	w := httptest.NewRecorder()
-	h.GetRuntimeStatus(w, req)
+	h.api.GetRuntimeStatus(w, req)
 
 	var resp map[string]any
 	if err := json.UnmarshalRead(w.Body, &resp, jsonopt.Read); err != nil {
@@ -59,11 +59,11 @@ func TestGetRuntimeStatus_NamesTheHandlersOwnWork(t *testing.T) {
 	t.Parallel()
 	h := newTestHandler(t)
 	release := make(chan struct{})
-	h.goBackground("own-work", func() { <-release })
+	h.GoBackground("own-work", func() { <-release })
 	defer close(release)
 
 	w := httptest.NewRecorder()
-	h.GetRuntimeStatus(w, httptest.NewRequest(http.MethodGet, "/api/debug/runtime", nil))
+	h.api.GetRuntimeStatus(w, httptest.NewRequest(http.MethodGet, "/api/debug/runtime", nil))
 
 	var resp runtimeStatusResponse
 	if err := json.UnmarshalRead(w.Body, &resp, jsonopt.Read); err != nil {

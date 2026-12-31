@@ -1,0 +1,163 @@
+// SPDX-FileCopyrightText: 2026 Changkun Ou
+// SPDX-License-Identifier: MIT
+
+package core
+
+import (
+	"context"
+
+	"latere.ai/x/wallfacer/internal/logger"
+	"latere.ai/x/wallfacer/internal/pkg/gitorigin"
+	"latere.ai/x/wallfacer/internal/shipping/shipchoice"
+	"latere.ai/x/wallfacer/internal/workspace"
+)
+
+// WorkspaceState is what the console needs to know about the workspace that it
+// shows, apart from its tasks.
+//
+//ts:export WorkspaceState
+type WorkspaceState struct {
+	Workspace     Workspace          `json:"workspace"`
+	ParallelLimit int                `json:"parallel_limit"` // how many of its tasks run at once, 0 for any number
+	Automation    AutomationSwitches `json:"automation"`
+	// AutomationRows has the switches of these that can do something here, by their names.
+	AutomationRows []string `json:"automation_rows"`
+	// GitHub has the pages of its repositories there.
+	GitHub []string `json:"github"`
+	// Local are the folders without a remote: their work is merged on this computer, whatever is
+	// chosen for the workspace.
+	Local []string `json:"local"`
+	// Linear is whether the person has connected it, also when Linear no longer accepts that.
+	Linear        bool            `json:"linear"`
+	WatcherHealth []WatcherHealth `json:"watcher_health"`
+	// UnreadTasks are the folders of the tasks that are on the disk and cannot be read. No
+	// list has them.
+	UnreadTasks []string `json:"unread_tasks"`
+	// Pages is the folder in which Wallfacer keeps the pages of the workspace. The files in it
+	// are read and changed like those of its own folders.
+	Pages string `json:"pages"`
+}
+
+// State returns the workspace as its person sees it.
+func (b *Board) State(ctx context.Context) WorkspaceState {
+	state := WorkspaceState{
+		Workspace:      b.ShownWorkspace(b.Record()),
+		Automation:     b.AutomationSwitches(),
+		AutomationRows: b.automationRows(ctx),
+		GitHub:         b.pagesOnGitHub(),
+		Local:          []string{},
+		WatcherHealth:  make([]WatcherHealth, 0, len(b.breakers)),
+		UnreadTasks:    b.Store.UnreadTasks(),
+		Pages:          b.Pages().Dir(),
+	}
+	for _, folder := range b.Folders() {
+		if !gitorigin.IsSet(ctx, folder) {
+			state.Local = append(state.Local, folder)
+		}
+	}
+	if b.linear != nil {
+		status, err := b.linear.Status()
+		if err != nil {
+			logger.Core.WarnContext(ctx, "it is not known whether Linear is connected", "error", err)
+		}
+		state.Linear = status.Connected
+	}
+	if limit := b.maxConcurrentTasks(); limit != unlimitedTasks {
+		state.ParallelLimit = limit
+	}
+	for _, name := range []string{"auto-promote", "auto-retry", "auto-submit", "host", "release"} {
+		state.WatcherHealth = append(state.WatcherHealth, b.breakers[name].healthEntry(name))
+	}
+	return state
+}
+
+// AutomationSwitches says what the automation of a workspace does by itself, as a person
+// has chosen it. A rule of the organization can be against it, see [BoardRules].
+//
+//ts:export AutomationSwitches
+type AutomationSwitches struct {
+	Autoimplement bool `json:"autoimplement"`
+	Autosubmit    bool `json:"autosubmit"`
+	// Repair sends the agent what the host says about its work: checks that fail, conflicts,
+	// and reviews of people who may write to the repository.
+	Repair bool `json:"repair"`
+	// Release is when releases are made of what has passed its checks.
+	Release shipchoice.Rhythm `json:"release"`
+}
+
+// AutomationSwitches returns the switches as they are now.
+func (b *Board) AutomationSwitches() AutomationSwitches {
+	return AutomationSwitches{
+		Autoimplement: b.autoimplement.Load(),
+		Autosubmit:    b.autosubmit.Load(),
+		Repair:        b.repairs.Load(),
+		Release:       b.releasesAlone().When(),
+	}
+}
+
+// AutomationChange has the switches that are to be set. One that is left out stays as it is.
+type AutomationChange struct {
+	Autoimplement *bool              `json:"autoimplement"`
+	Autosubmit    *bool              `json:"autosubmit"`
+	Repair        *bool              `json:"repair"`
+	Release       *shipchoice.Rhythm `json:"release"`
+}
+
+// SetAutomation sets switches of the workspace. What was switched on starts at once.
+func (b *Board) SetAutomation(ctx context.Context, to *AutomationChange) *Refusal {
+	if to.Release != nil && !to.Release.IsKnown() {
+		return &Refusal{Failure: failReleaseWhen}
+	}
+	// All switches are set before the first pass starts, which goes by all of them.
+	var passes []func(context.Context)
+	for _, sw := range []struct {
+		wanted *bool
+		set    func(bool)
+		pass   func(context.Context)
+	}{
+		{to.Autoimplement, b.SetAutoimplement, b.tryAutoPromote},
+		{to.Autosubmit, b.SetAutosubmit, b.tryAutoSubmit},
+		{to.Repair, b.repairs.Store, b.lookAtHost},
+	} {
+		if sw.wanted == nil {
+			continue
+		}
+		sw.set(*sw.wanted)
+		if *sw.wanted {
+			passes = append(passes, sw.pass)
+		}
+	}
+	if to.Release != nil {
+		b.setReleases(*to.Release)
+		passes = append(passes, b.makeReleases)
+	}
+	b.startPasses(passes...)
+	set := workspace.Switches{
+		Autoimplement: to.Autoimplement, Autosubmit: to.Autosubmit, Repair: to.Repair,
+	}
+	if to.Release != nil {
+		set.Releases = b.alone.Load()
+	}
+	b.keepSwitches(ctx, set)
+	return nil
+}
+
+// keepSwitches tells the pages of switches that are set, and stores them for the next start.
+func (b *Board) keepSwitches(ctx context.Context, set workspace.Switches) {
+	b.SettingsChanged()
+	if err := b.Workspaces.SetSwitches(b.id, set); err != nil {
+		// The switches are in force either way; only a restart loses them.
+		logger.Core.WarnContext(ctx, "the automation switches could not be saved", "workspace", b.id, "error", err)
+	}
+}
+
+// startPasses runs each pass of the automation once in the background, until the
+// board closes. It does not have the context of the request: it outlives the request, and
+// what it records is the automation's doing and carries no caller.
+//
+//nolint:contextcheck // the passes outlive the request that asked for them
+func (b *Board) startPasses(passes ...func(context.Context)) {
+	for _, pass := range passes {
+		b.GoBackground("automation-pass", func() { pass(b.open) })
+	}
+}

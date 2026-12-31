@@ -29,7 +29,7 @@ func (h *Handler) ListDefinitionProblems(w http.ResponseWriter, _ *http.Request)
 			out = append(out, DefinitionProblem{Kind: kind, File: filepath.Base(p.Path), Reason: p.Err.Error()})
 		}
 	}
-	add("agent", h.agentsRegistry().Problems())
-	add("flow", h.flowsRegistry().Problems())
+	add("agent", h.AgentsRegistry().Problems())
+	add("flow", h.FlowsRegistry().Problems())
 	reply.JSON(w, http.StatusOK, out)
 }

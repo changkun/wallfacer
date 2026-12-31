@@ -6,11 +6,13 @@ package handler
 import (
 	"net/http"
 
+	"latere.ai/x/wallfacer/internal/core"
+	"latere.ai/x/wallfacer/internal/failure"
 	"latere.ai/x/wallfacer/internal/reply"
 	"latere.ai/x/wallfacer/internal/spec"
 )
 
-var failSpecChanges = newFailure(http.StatusInternalServerError, "spec_changes_unread",
+var failSpecChanges = failure.New(failure.Fault, "spec_changes_unread",
 	"The changes since the last update of this spec could not be read.")
 
 //ts:export SpecStaleCandidates
@@ -28,7 +30,7 @@ type staleDismissedResponse struct {
 // Nothing is changed.
 func (b *Board) StaleCandidates(w http.ResponseWriter, r *http.Request) {
 	resp := staleCandidatesResponse{Candidates: []spec.StaleCandidate{}}
-	for _, place := range b.specPlaces() {
+	for _, place := range b.SpecPlaces() {
 		resp.Candidates = append(resp.Candidates, spec.StaleCandidates(r.Context(), place)...)
 	}
 	reply.JSON(w, http.StatusOK, resp)
@@ -50,7 +52,7 @@ func (b *Board) SpecChanges(w http.ResponseWriter, r *http.Request) {
 	}
 	file, found := spec.Find(places, ask.Get("path"))
 	if !found {
-		fail(w, r, failSpecNotFound, nil)
+		fail(w, r, core.FailSpecNotFound, nil)
 		return
 	}
 	patch, cut, err := file.ChangesSince(r.Context())
@@ -68,7 +70,7 @@ func (b *Board) DismissAllStaleCandidates(w http.ResponseWriter, r *http.Request
 	if !ok {
 		return
 	}
-	defer b.sharesSpecs(r.Context(), places)()
+	defer b.SharesSpecs(r.Context(), places)()
 	dismissed := 0
 	for _, place := range places {
 		dismissed += spec.DismissStaleCandidates(r.Context(), place)

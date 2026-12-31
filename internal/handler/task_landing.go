@@ -5,14 +5,14 @@ package handler
 
 import (
 	"cmp"
-	"context"
 	"errors"
 	"net/http"
 	"strings"
 
 	"github.com/google/uuid"
 
-	"latere.ai/x/wallfacer/internal/hooks"
+	"latere.ai/x/wallfacer/internal/core"
+	"latere.ai/x/wallfacer/internal/failure"
 	"latere.ai/x/wallfacer/internal/look"
 	"latere.ai/x/wallfacer/internal/reply"
 	"latere.ai/x/wallfacer/internal/rules"
@@ -20,11 +20,11 @@ import (
 )
 
 var (
-	failTaskNotLanding = newFailure(http.StatusConflict, "task_not_in_line",
+	failTaskNotLanding = failure.New(failure.Conflict, "task_not_in_line",
 		"This task is no longer in the queue.")
-	failTaskPublished = newFailure(http.StatusConflict, "task_being_published",
+	failTaskPublished = failure.New(failure.Conflict, "task_being_published",
 		"This task is already being merged and cannot be removed from the queue.")
-	failGitInTheWay = newFailure(http.StatusConflict, "git_changes_in_the_way",
+	failGitInTheWay = failure.New(failure.Conflict, "git_changes_in_the_way",
 		"This folder has uncommitted changes. Commit or stash them first.")
 )
 
@@ -47,20 +47,20 @@ func (b *Board) CompleteTask(w http.ResponseWriter, r *http.Request, id uuid.UUI
 	}
 	var stopped store.Landing // what the person goes on with
 	if req.CommitChanges {
-		if task, err := b.store.GetTask(r.Context(), id); err == nil && task.Landing != nil && task.Landing.Stop != nil {
+		if task, err := b.Store.GetTask(r.Context(), id); err == nil && task.Landing != nil && task.Landing.Stop != nil {
 			stopped = *task.Landing
 			req.Message = cmp.Or(req.Message, stopped.Message)
 			req.LookedAt = append(req.LookedAt, stopped.LookedAt...)
 		}
 	}
-	task, refused := b.mayAccept(r.Context(), id, req.LookedAt, req.Anyway)
+	task, refused := b.MayAccept(r.Context(), id, req.LookedAt, req.Anyway)
 	if refused != nil {
-		refused.answer(w, r)
+		refuse(w, r, refused)
 		return
 	}
 	inPull := stopped.InPull
 	if req.PullRequest {
-		if inPull = b.foldersOnGitHub(task); len(inPull) == 0 {
+		if inPull = b.FoldersOnGitHub(task); len(inPull) == 0 {
 			fail(w, r, failTaskNotOnGitHub, nil)
 			return
 		}
@@ -69,64 +69,26 @@ func (b *Board) CompleteTask(w http.ResponseWriter, r *http.Request, id uuid.UUI
 	if stopped.Stop != nil {
 		accepted.Commit = stopped.Stop.Uncommitted
 	}
-	err := b.work.Accept(r.Context(), task, accepted)
-	if refused := workRefusal(err, failTaskNotWaiting); refused != nil {
-		refused.answer(w, r)
+	err := b.Work.Accept(r.Context(), task, accepted)
+	if refused := core.WorkRefusal(err, core.FailTaskNotWaiting); refused != nil {
+		refuse(w, r, refused)
 		return
 	}
 	reply.JSON(w, http.StatusOK, statusAnswer{Status: "ok"})
 }
 
-// mayAccept reports whether a person can accept the work of a task: agents have not failed to
-// look at it when a rule asks for that and there is no excuse, and the person has looked at all
-// changes that need it. It returns the task as they accept it, or what is missing when they
-// cannot. The landing asks the same of what it puts on the branch, so what changes from here
-// on is not missed.
-func (b *Board) mayAccept(ctx context.Context, id uuid.UUID, seen []look.File, anyway []rules.Excuse) (*store.Task, *refusal) {
-	task, refused := b.excused(ctx, id, anyway)
-	if refused != nil {
-		return nil, refused
-	}
-	// Work that nobody has reviewed is reviewed before it lands. When that was not possible, it
-	// waits for a new review or an excuse.
-	if last, ran := task.Reviewed(); ran && last.Outcome == hooks.Impossible && b.lacksReview(task, true) {
-		return nil, b.against(failRuleReview, rules.RuleReview, b.ruleFor(task).Allows(rules.RuleReview), task.Folders(b.Folders())...)
-	}
-	files, err := b.runner.ToLookAt(ctx, task)
-	if err != nil {
-		return nil, &refusal{failure: failTaskDiff, cause: err}
-	}
-	if missing := look.Missing(files, seen); len(missing) > 0 {
-		return nil, &refusal{failure: failLookFirst, details: map[string]any{"files": missing}}
-	}
-	return task, nil
-}
-
-// excused returns a waiting task with an exception from each rule that a person has an
-// excuse for.
-func (b *Board) excused(ctx context.Context, id uuid.UUID, anyway []rules.Excuse) (*store.Task, *refusal) {
-	task, err := b.store.GetTask(ctx, id)
-	if err != nil {
-		return nil, &refusal{failure: failTaskNotFound}
-	}
-	if task.Status != store.TaskStatusWaiting {
-		return nil, &refusal{failure: failTaskNotWaiting}
-	}
-	return b.except(ctx, task, anyway)
-}
-
 // TakeOutTask takes accepted work out of the line. The task waits for its person
 // again, who can say something to the agent or accept the work once more.
 func (b *Board) TakeOutTask(w http.ResponseWriter, r *http.Request, id uuid.UUID) {
-	switch err := b.runner.TakeOut(r.Context(), id); {
+	switch err := b.Runner.TakeOut(r.Context(), id); {
 	case errors.Is(err, store.ErrTaskNotFound):
-		fail(w, r, failTaskNotFound, nil)
+		fail(w, r, core.FailTaskNotFound, nil)
 	case errors.Is(err, store.ErrNotLanding):
 		fail(w, r, failTaskNotLanding, nil)
 	case errors.Is(err, store.ErrPublished):
 		fail(w, r, failTaskPublished, nil)
 	case err != nil:
-		fail(w, r, failTaskNotSaved, err)
+		fail(w, r, core.FailTaskNotSaved, err)
 	default:
 		reply.JSON(w, http.StatusOK, statusAnswer{Status: "ok"})
 	}
@@ -157,7 +119,7 @@ type lineQuestions struct {
 func (b *Board) GetLineQuestions(w http.ResponseWriter, r *http.Request) {
 	answer := lineQuestions{Questions: []lineQuestion{}}
 	for _, folder := range b.Folders() {
-		if q := b.runner.Question(r.Context(), folder); q != nil {
+		if q := b.Runner.Question(r.Context(), folder); q != nil {
 			answer.Questions = append(answer.Questions, lineQuestion{
 				Folder: folder, Branch: q.Branch, Here: q.Here, Remote: q.Remote, NoAnswer: q.NoAnswer,
 			})

@@ -158,37 +158,6 @@ func TestExplorerTree_WorkspaceNotConfigured(t *testing.T) {
 	}
 }
 
-func TestIsWithinWorkspace_TraversalAttack(t *testing.T) {
-	t.Parallel()
-	ws := t.TempDir()
-	// Create a sibling directory to traverse into.
-	sibling := t.TempDir()
-
-	// Construct a path that tries to escape via ..
-	attack := filepath.Join(ws, "..", filepath.Base(sibling))
-	_, err := isWithinWorkspace(attack, ws)
-	if err == nil {
-		t.Error("expected error for traversal attack, got nil")
-	}
-}
-
-func TestIsWithinWorkspace_SymlinkEscape(t *testing.T) {
-	t.Parallel()
-	ws := t.TempDir()
-	outside := t.TempDir()
-
-	// Create a symlink inside ws that points outside.
-	link := filepath.Join(ws, "escape")
-	if err := os.Symlink(outside, link); err != nil {
-		t.Skip("symlinks not supported on this platform")
-	}
-
-	_, err := isWithinWorkspace(link, ws)
-	if err == nil {
-		t.Error("expected error for symlink escape, got nil")
-	}
-}
-
 // --- ExplorerReadFile tests ---
 
 func TestExplorerReadFile_TextFile(t *testing.T) {
@@ -381,7 +350,7 @@ func TestExplorerWriteFile_Success(t *testing.T) {
 	h, ws := newTestHandlerWithWorkspaces(t)
 
 	fp := filepath.Join(ws, "hello.txt")
-	// Create the file first so isWithinWorkspace can resolve it.
+	// Create the file first so core.isWithinWorkspace can resolve it.
 	if err := os.WriteFile(fp, []byte("old"), 0644); err != nil {
 		t.Fatal(err)
 	}
@@ -701,18 +670,18 @@ func TestTaskPromptsEndpoint_DefaultBacklog(t *testing.T) {
 	ctx := t.Context()
 
 	// Create one backlog task and one waiting task.
-	backlog, err := h.store.CreateTaskWithOptions(ctx, store.TaskCreateOptions{Prompt: "backlog task"})
+	backlog, err := h.Store.CreateTaskWithOptions(ctx, store.TaskCreateOptions{Prompt: "backlog task"})
 	if err != nil {
 		t.Fatal(err)
 	}
-	waiting, err := h.store.CreateTaskWithOptions(ctx, store.TaskCreateOptions{Prompt: "waiting task"})
+	waiting, err := h.Store.CreateTaskWithOptions(ctx, store.TaskCreateOptions{Prompt: "waiting task"})
 	if err != nil {
 		t.Fatal(err)
 	}
-	if err := h.store.ForceUpdateTaskStatus(ctx, waiting.ID, store.TaskStatusInProgress); err != nil {
+	if err := h.Store.ForceUpdateTaskStatus(ctx, waiting.ID, store.TaskStatusInProgress); err != nil {
 		t.Fatal(err)
 	}
-	if err := h.store.ForceUpdateTaskStatus(ctx, waiting.ID, store.TaskStatusWaiting); err != nil {
+	if err := h.Store.ForceUpdateTaskStatus(ctx, waiting.ID, store.TaskStatusWaiting); err != nil {
 		t.Fatal(err)
 	}
 
@@ -746,18 +715,18 @@ func TestTaskPromptsEndpoint_WithWaiting(t *testing.T) {
 	h, _ := newTestHandlerWithWorkspaces(t)
 	ctx := t.Context()
 
-	_, err := h.store.CreateTaskWithOptions(ctx, store.TaskCreateOptions{Prompt: "backlog task"})
+	_, err := h.Store.CreateTaskWithOptions(ctx, store.TaskCreateOptions{Prompt: "backlog task"})
 	if err != nil {
 		t.Fatal(err)
 	}
-	waiting, err := h.store.CreateTaskWithOptions(ctx, store.TaskCreateOptions{Prompt: "waiting task"})
+	waiting, err := h.Store.CreateTaskWithOptions(ctx, store.TaskCreateOptions{Prompt: "waiting task"})
 	if err != nil {
 		t.Fatal(err)
 	}
-	if err := h.store.ForceUpdateTaskStatus(ctx, waiting.ID, store.TaskStatusInProgress); err != nil {
+	if err := h.Store.ForceUpdateTaskStatus(ctx, waiting.ID, store.TaskStatusInProgress); err != nil {
 		t.Fatal(err)
 	}
-	if err := h.store.ForceUpdateTaskStatus(ctx, waiting.ID, store.TaskStatusWaiting); err != nil {
+	if err := h.Store.ForceUpdateTaskStatus(ctx, waiting.ID, store.TaskStatusWaiting); err != nil {
 		t.Fatal(err)
 	}
 
@@ -806,33 +775,33 @@ func TestTaskPromptsEndpoint_ExcludesArchivedAndTombstoned(t *testing.T) {
 	h, _ := newTestHandlerWithWorkspaces(t)
 	ctx := t.Context()
 
-	visible, err := h.store.CreateTaskWithOptions(ctx, store.TaskCreateOptions{Prompt: "visible backlog"})
+	visible, err := h.Store.CreateTaskWithOptions(ctx, store.TaskCreateOptions{Prompt: "visible backlog"})
 	if err != nil {
 		t.Fatal(err)
 	}
 
 	// Create and soft-delete a task (tombstoned).
-	tombstoned, err := h.store.CreateTaskWithOptions(ctx, store.TaskCreateOptions{Prompt: "tombstoned task"})
+	tombstoned, err := h.Store.CreateTaskWithOptions(ctx, store.TaskCreateOptions{Prompt: "tombstoned task"})
 	if err != nil {
 		t.Fatal(err)
 	}
-	if err := h.store.DeleteTask(ctx, tombstoned.ID, "test"); err != nil {
+	if err := h.Store.DeleteTask(ctx, tombstoned.ID, "test"); err != nil {
 		t.Fatal(err)
 	}
 
 	// Archived tasks: only done/cancelled can be archived, so create a done task and archive it.
 	// (Backlog tasks cannot be archived per the API contract, but the store allows it.)
-	archived, err := h.store.CreateTaskWithOptions(ctx, store.TaskCreateOptions{Prompt: "archived done"})
+	archived, err := h.Store.CreateTaskWithOptions(ctx, store.TaskCreateOptions{Prompt: "archived done"})
 	if err != nil {
 		t.Fatal(err)
 	}
-	if err := h.store.ForceUpdateTaskStatus(ctx, archived.ID, store.TaskStatusInProgress); err != nil {
+	if err := h.Store.ForceUpdateTaskStatus(ctx, archived.ID, store.TaskStatusInProgress); err != nil {
 		t.Fatal(err)
 	}
-	if err := h.store.ForceUpdateTaskStatus(ctx, archived.ID, store.TaskStatusDone); err != nil {
+	if err := h.Store.ForceUpdateTaskStatus(ctx, archived.ID, store.TaskStatusDone); err != nil {
 		t.Fatal(err)
 	}
-	if err := h.store.SetTaskArchived(ctx, archived.ID, true); err != nil {
+	if err := h.Store.SetTaskArchived(ctx, archived.ID, true); err != nil {
 		t.Fatal(err)
 	}
 
@@ -1049,7 +1018,7 @@ func TestExplorerFileStream_EmitsChangedOnWrite(t *testing.T) {
 func TestTaskPromptsEndpoint_NamesATaskWithoutATitleByItsText(t *testing.T) {
 	t.Parallel()
 	h, _ := newTestHandlerWithWorkspaces(t)
-	if _, err := h.store.CreateTaskWithOptions(t.Context(), store.TaskCreateOptions{Prompt: "# Read the **config** once\n\nIt is read each time."}); err != nil {
+	if _, err := h.Store.CreateTaskWithOptions(t.Context(), store.TaskCreateOptions{Prompt: "# Read the **config** once\n\nIt is read each time."}); err != nil {
 		t.Fatal(err)
 	}
 	w := httptest.NewRecorder()
@@ -1070,29 +1039,6 @@ func symlinkedWorkspace(t *testing.T) (link, target string) {
 		t.Skip("symlinks not supported on this platform")
 	}
 	return link, target
-}
-
-func TestIsWithinWorkspace_SymlinkedRoot(t *testing.T) {
-	t.Parallel()
-	target, link := t.TempDir(), filepath.Join(t.TempDir(), "ws") // as macOS gives every t.TempDir below /tmp
-	if err := os.Symlink(target, link); err != nil {
-		t.Skip("symlinks not supported on this platform")
-	}
-	sub := filepath.Join(target, "sub")
-	if err := os.Mkdir(sub, 0o755); err != nil {
-		t.Fatal(err)
-	}
-	// The workspace is configured through the link; the request names the
-	// real path, and vice versa. Both are the same directory.
-	if _, err := isWithinWorkspace(sub, link); err != nil {
-		t.Errorf("real path under linked workspace rejected: %v", err)
-	}
-	if _, err := isWithinWorkspace(filepath.Join(link, "sub"), target); err != nil {
-		t.Errorf("linked path under real workspace rejected: %v", err)
-	}
-	if _, err := isWithinWorkspace(filepath.Join(target, "missing.txt"), link); err != nil {
-		t.Errorf("missing real path under linked workspace rejected: %v", err)
-	}
 }
 
 // TestExplorerReadFile_MissingFileInSymlinkedWorkspace pins the fix for the
@@ -1203,17 +1149,5 @@ func TestExplorerWriteFile_NewFileResolvesParentBeforeTraversal(t *testing.T) {
 	}
 	if _, err := os.Stat(filepath.Join(ws, "new.txt")); !os.IsNotExist(err) {
 		t.Errorf("write used the lexically cleaned path: %v", err)
-	}
-}
-
-func TestIsWithinWorkspace_UnresolvableSymlinkRejected(t *testing.T) {
-	t.Parallel()
-	ws := t.TempDir()
-	target := filepath.Join(ws, "loop")
-	if err := os.Symlink("loop", target); err != nil {
-		t.Fatal(err)
-	}
-	if resolved, err := isWithinWorkspace(target, ws); err == nil || resolved != "" {
-		t.Fatalf("symlink loop accepted: %q, %v", resolved, err)
 	}
 }

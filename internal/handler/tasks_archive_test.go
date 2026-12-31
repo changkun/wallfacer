@@ -167,7 +167,7 @@ func TestTaskList_QueryRefusals(t *testing.T) {
 func TestGetTask_LiveArchivedAndDeleted(t *testing.T) {
 	t.Parallel()
 	a := newAPI(t)
-	a.h.SetTombstoneRetention(3)
+	a.app.SetTombstoneRetention(3)
 	id := a.seed(t, store.TaskStatusDone, "")
 	read := func() taskEntry {
 		t.Helper()

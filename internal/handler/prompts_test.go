@@ -13,11 +13,10 @@ import (
 	"strings"
 	"testing"
 
+	"latere.ai/x/wallfacer/internal/pkg/jsonopt"
 	"latere.ai/x/wallfacer/internal/prompts"
 	"latere.ai/x/wallfacer/internal/runner"
 	"latere.ai/x/wallfacer/internal/store/storetest"
-
-	"latere.ai/x/wallfacer/internal/pkg/jsonopt"
 )
 
 // newTestHandlerWithPrompts creates a Handler wired with a real prompts.Manager
@@ -59,7 +58,7 @@ func TestListSystemPrompts_ReturnsAll(t *testing.T) {
 	}
 	req := httptest.NewRequest(http.MethodGet, "/api/system-prompts", nil)
 	w := httptest.NewRecorder()
-	h.ListSystemPrompts(w, req)
+	h.api.ListSystemPrompts(w, req)
 
 	if w.Code != http.StatusOK {
 		t.Fatalf("status = %d, want 200", w.Code)
@@ -95,7 +94,7 @@ func TestListSystemPrompts_NoOverrideByDefault(t *testing.T) {
 	h, _ := newTestHandlerWithPrompts(t)
 	req := httptest.NewRequest(http.MethodGet, "/api/system-prompts", nil)
 	w := httptest.NewRecorder()
-	h.ListSystemPrompts(w, req)
+	h.api.ListSystemPrompts(w, req)
 
 	var result []map[string]any
 	_ = json.UnmarshalRead(w.Body, &result, jsonopt.Read)
@@ -115,7 +114,7 @@ func TestGetSystemPrompt_KnownName(t *testing.T) {
 	req := httptest.NewRequest(http.MethodGet, "/api/system-prompts/title", nil)
 	req.SetPathValue("name", "title")
 	w := httptest.NewRecorder()
-	h.GetSystemPrompt(w, req)
+	h.api.GetSystemPrompt(w, req)
 
 	if w.Code != http.StatusOK {
 		t.Fatalf("status = %d, want 200", w.Code)
@@ -134,7 +133,7 @@ func TestGetSystemPrompt_UnknownName(t *testing.T) {
 	req := httptest.NewRequest(http.MethodGet, "/api/system-prompts/nonexistent", nil)
 	req.SetPathValue("name", "nonexistent")
 	w := httptest.NewRecorder()
-	h.GetSystemPrompt(w, req)
+	h.api.GetSystemPrompt(w, req)
 
 	if w.Code != http.StatusNotFound {
 		t.Errorf("status = %d, want 404", w.Code)
@@ -152,7 +151,7 @@ func TestUpdateSystemPrompt_ValidTemplate(t *testing.T) {
 	req.Header.Set("Content-Type", "application/json")
 	req.SetPathValue("name", "title")
 	w := httptest.NewRecorder()
-	h.UpdateSystemPrompt(w, req)
+	h.api.UpdateSystemPrompt(w, req)
 
 	if w.Code != http.StatusOK {
 		t.Fatalf("status = %d, want 200; body: %s", w.Code, w.Body.String())
@@ -176,7 +175,7 @@ func TestUpdateSystemPrompt_InvalidTemplate(t *testing.T) {
 	req.Header.Set("Content-Type", "application/json")
 	req.SetPathValue("name", "title")
 	w := httptest.NewRecorder()
-	h.UpdateSystemPrompt(w, req)
+	h.api.UpdateSystemPrompt(w, req)
 
 	if w.Code != http.StatusUnprocessableEntity {
 		t.Errorf("status = %d, want 422", w.Code)
@@ -198,7 +197,7 @@ func TestUpdateSystemPrompt_ExecutionError(t *testing.T) {
 	req.Header.Set("Content-Type", "application/json")
 	req.SetPathValue("name", "task_prompt_refine")
 	w := httptest.NewRecorder()
-	h.UpdateSystemPrompt(w, req)
+	h.api.UpdateSystemPrompt(w, req)
 
 	if w.Code != http.StatusUnprocessableEntity {
 		t.Fatalf("status = %d, want 422; body: %s", w.Code, w.Body.String())
@@ -217,7 +216,7 @@ func TestUpdateSystemPrompt_UnknownName(t *testing.T) {
 	req.Header.Set("Content-Type", "application/json")
 	req.SetPathValue("name", "doesnotexist")
 	w := httptest.NewRecorder()
-	h.UpdateSystemPrompt(w, req)
+	h.api.UpdateSystemPrompt(w, req)
 
 	if w.Code != http.StatusNotFound {
 		t.Errorf("status = %d, want 404", w.Code)
@@ -238,7 +237,7 @@ func TestDeleteSystemPrompt_ExistingOverride(t *testing.T) {
 	req := httptest.NewRequest(http.MethodDelete, "/api/system-prompts/title", nil)
 	req.SetPathValue("name", "title")
 	w := httptest.NewRecorder()
-	h.DeleteSystemPrompt(w, req)
+	h.api.DeleteSystemPrompt(w, req)
 
 	if w.Code != http.StatusOK {
 		t.Fatalf("status = %d, want 200; body: %s", w.Code, w.Body.String())
@@ -257,7 +256,7 @@ func TestDeleteSystemPrompt_MissingOverride(t *testing.T) {
 	req := httptest.NewRequest(http.MethodDelete, "/api/system-prompts/title", nil)
 	req.SetPathValue("name", "title")
 	w := httptest.NewRecorder()
-	h.DeleteSystemPrompt(w, req)
+	h.api.DeleteSystemPrompt(w, req)
 
 	if w.Code != http.StatusNotFound {
 		t.Errorf("status = %d, want 404", w.Code)
@@ -271,7 +270,7 @@ func TestDeleteSystemPrompt_UnknownName(t *testing.T) {
 	req := httptest.NewRequest(http.MethodDelete, "/api/system-prompts/nonexistent", nil)
 	req.SetPathValue("name", "nonexistent")
 	w := httptest.NewRecorder()
-	h.DeleteSystemPrompt(w, req)
+	h.api.DeleteSystemPrompt(w, req)
 
 	if w.Code != http.StatusNotFound {
 		t.Errorf("status = %d, want 404", w.Code)
@@ -284,6 +283,6 @@ func TestUpdateSystemPrompt_DiskFailure(t *testing.T) {
 	t.Parallel()
 	h, mgr := newTestHandlerWithPrompts(t)
 	replaceWithDir(t, filepath.Join(mgr.PromptsDir(), "title.tmpl"))
-	rec := callRoute(t, h.UpdateSystemPrompt, http.MethodPut, "/", `{"content":"Custom: {{.Prompt}}"}`, "name", "title")
+	rec := callRoute(t, h.api.UpdateSystemPrompt, http.MethodPut, "/", `{"content":"Custom: {{.Prompt}}"}`, "name", "title")
 	wantResponse(t, rec, http.StatusInternalServerError, "")
 }

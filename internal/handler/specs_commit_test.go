@@ -8,6 +8,7 @@ import (
 	"strings"
 	"testing"
 
+	"latere.ai/x/wallfacer/internal/core"
 	"latere.ai/x/wallfacer/internal/spec"
 	"latere.ai/x/wallfacer/internal/spec/spectest"
 )
@@ -58,7 +59,7 @@ func TestSpecCommits_Lifecycle(t *testing.T) {
 	if done.SpecSourcePath != b {
 		done = f.tasks(t)[1]
 	}
-	SpecCompletionHook(func() []spec.Place { return spectest.In(f.ws) }, nil)(done)
+	core.SpecCompletionHook(func() []spec.Place { return spectest.In(f.ws) }, nil)(done)
 	f.wantCommit(t, b+": mark complete", b)
 	if got := readSpec(t, f.ws, b).Status; got != spec.StatusComplete {
 		t.Errorf("status = %q, want complete", got)

@@ -27,7 +27,7 @@ import (
 	"latere.ai/x/wallfacer/internal/teamboard"
 )
 
-// Interface is the set of methods on *Runner that internal/handler/ calls. Tests
+// Interface is the set of methods on *Runner that internal/core and internal/handler call. Tests
 // put a stand-in from runnertest in its place, which starts no agent.
 type Interface interface {
 	// Task execution.

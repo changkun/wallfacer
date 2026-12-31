@@ -20,7 +20,7 @@ func TestGitHubConnection_WithACode(t *testing.T) {
 	a, gh := newAPI(t), githubtest.New(t)
 	wantReply(t, a.do(http.MethodGet, "/api/github", ""), http.StatusOK, `"available":false`)
 
-	a.h.SetGitHub(github.NewConnection(func() github.App { return gh.App }, &githubtest.Kept{}))
+	a.app.SetGitHub(github.NewConnection(func() github.App { return gh.App }, &githubtest.Kept{}))
 	rec := a.do(http.MethodPost, "/api/github/connect", "")
 	wantReply(t, rec, http.StatusOK, `"login":""`)
 	if code := decode[github.Status](t, rec).Code; code == nil || code.Code == "" || code.URL == "" {
@@ -41,7 +41,7 @@ func TestGitHubConnection_SaysWhyThereIsNone(t *testing.T) {
 	t.Parallel()
 	a, gh, kept := newAPI(t), githubtest.New(t), &githubtest.Kept{}
 	app := github.App{}
-	a.h.SetGitHub(github.NewConnection(func() github.App { return app }, kept))
+	a.app.SetGitHub(github.NewConnection(func() github.App { return app }, kept))
 	wantReply(t, a.do(http.MethodPost, "/api/github/connect", ""), http.StatusConflict, `"github_no_app"`)
 
 	app = gh.App
@@ -55,7 +55,7 @@ func TestGitHubConnection_SaysWhyThereIsNone(t *testing.T) {
 
 	broken := &githubtest.Kept{}
 	must(t, broken.Save("{"))
-	a.h.SetGitHub(github.NewConnection(func() github.App { return app }, broken))
+	a.app.SetGitHub(github.NewConnection(func() github.App { return app }, broken))
 	wantReply(t, a.do(http.MethodGet, "/api/github", ""), http.StatusInternalServerError, `"github_connection_not_read"`)
 }
 
@@ -67,7 +67,7 @@ func TestGitHubApp_IsSetForThisComputer(t *testing.T) {
 		must(t, err)
 		return github.App{URL: cfg.GitHubURL, ClientID: cfg.GitHubClientID, Name: cfg.GitHubApp}
 	}
-	a.h.SetGitHub(github.NewConnection(read, &githubtest.Kept{}))
+	a.app.SetGitHub(github.NewConnection(read, &githubtest.Kept{}))
 	for _, tt := range []struct {
 		body string
 		want github.App

@@ -59,18 +59,6 @@ func wantNote(t *testing.T, got agentsession.Message, want string) {
 	}
 }
 
-// TestChatStep_EveryCommandIsCarriedOut checks that a command without instructions for an
-// agent is one that Wallfacer carries out.
-func TestChatStep_EveryCommandIsCarriedOut(t *testing.T) {
-	t.Parallel()
-	registry := agentsession.NewCommandRegistry()
-	for _, c := range registry.Commands() {
-		if _, asked := registry.Expand("/"+c.Name, "specs/local/dark-mode.md", nil); !asked && chatSteps[c.Name] == nil {
-			t.Errorf("nobody carries out /%s", c.Name)
-		}
-	}
-}
-
 // TestChatStep_Dispatch makes a task of the spec as the button of the plan does: the spec
 // names it, that is committed, and it is pushed where the work of the workspace is.
 func TestChatStep_Dispatch(t *testing.T) {

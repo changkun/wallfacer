@@ -6,46 +6,40 @@ package handler
 import (
 	"net/http"
 
-	failures "latere.ai/x/wallfacer/internal/failure"
-)
+	"latere.ai/x/pkg/httpjson"
 
-// A failure is one way in which a request can fail. Declare each once, with
-// newFailure, beside the handler that uses it. Those that several handlers share
-// are below.
-type failure = failures.Failure
-
-// newFailure is failures.New.
-func newFailure(kind failures.Kind, code, message string) failure {
-	return failures.New(kind, code, message)
-}
-
-// Several files refuse something with these.
-var (
-	failInternal = failures.Internal
-
-	failNoWorkspace = newFailure(http.StatusServiceUnavailable, "no_workspace",
-		"This workspace has no folder. Add one first.")
-	failTaskNotFound = newFailure(http.StatusNotFound, "task_not_found",
-		"This task was not found. It may have been deleted.")
+	"latere.ai/x/wallfacer/internal/core"
+	"latere.ai/x/wallfacer/internal/failure"
 )
 
 // fail answers a request with f. cause is the developer's account of what went
 // wrong and may be nil.
-func fail(w http.ResponseWriter, r *http.Request, f failure, cause error) { f.Answer(w, r, cause) }
+func fail(w http.ResponseWriter, r *http.Request, f failure.Failure, cause error) {
+	f.Answer(w, r, cause)
+}
 
 // failWith is fail with further details that a client acts on, such as the id
 // of the thread that holds a lock.
-func failWith(w http.ResponseWriter, r *http.Request, f failure, cause error, details map[string]any) {
+func failWith(w http.ResponseWriter, r *http.Request, f failure.Failure, cause error, details map[string]any) {
 	f.AnswerWith(w, r, cause, details)
 }
 
-// decodeBody reads the JSON body of a request, see failures.Decode.
+// decodeBody reads the JSON body of a request, see failure.Decode.
 func decodeBody[T any](w http.ResponseWriter, r *http.Request) (*T, bool) {
-	return failures.Decode[T](w, r)
+	return failure.Decode[T](w, r)
 }
 
 // decodeOptionalBody is decodeBody for a request that may have no body, for
 // which it returns a zero T.
 func decodeOptionalBody[T any](w http.ResponseWriter, r *http.Request) (*T, bool) {
-	return failures.DecodeOptional[T](w, r)
+	return failure.DecodeOptional[T](w, r)
+}
+
+// refuse answers a request that is refused.
+func refuse(w http.ResponseWriter, r *http.Request, f *core.Refusal) {
+	if f.Theirs != nil {
+		httpjson.WriteError(w, f.Theirs.Status, httpjson.Error{Code: f.Theirs.Code, Message: f.Theirs.Message})
+		return
+	}
+	failWith(w, r, f.Failure, f.Cause, f.Details)
 }

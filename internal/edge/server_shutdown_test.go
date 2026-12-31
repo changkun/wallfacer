@@ -63,7 +63,7 @@ func TestShutdown_WaitsForAllThatTheServerStarted(t *testing.T) {
 
 // boardGoroutines counts the goroutines that work for an open workspace. Tests
 // that build a handler without a server may leave some running.
-func boardGoroutines() int { return strings.Count(goroutines(), "internal/handler.(*Board).") }
+func boardGoroutines() int { return strings.Count(goroutines(), "internal/core.(*Board).") }
 
 // goroutines returns the stacks of all goroutines, with an empty line between two.
 func goroutines() string {

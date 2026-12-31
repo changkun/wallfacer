@@ -15,8 +15,10 @@ import (
 	"time"
 
 	"latere.ai/x/wallfacer/internal/constants"
+	"latere.ai/x/wallfacer/internal/core"
 	"latere.ai/x/wallfacer/internal/envconfig"
 	"latere.ai/x/wallfacer/internal/executor"
+	"latere.ai/x/wallfacer/internal/failure"
 	"latere.ai/x/wallfacer/internal/pkg/optional"
 	"latere.ai/x/wallfacer/internal/reply"
 )
@@ -225,13 +227,13 @@ func (h *Handler) UpdateEnvConfig(w http.ResponseWriter, r *http.Request) {
 	}
 
 	updates := envconfig.Updates{
-		SecretStore: req.SecretStore, OAuthToken: unlessEmpty(req.OAuthToken),
-		APIKey:           unlessEmpty(req.APIKey),
+		SecretStore: req.SecretStore, OAuthToken: core.UnlessEmpty(req.OAuthToken),
+		APIKey:           core.UnlessEmpty(req.APIKey),
 		BaseURL:          req.BaseURL,
-		OpenAIAPIKey:     unlessEmpty(req.OpenAIAPIKey),
+		OpenAIAPIKey:     core.UnlessEmpty(req.OpenAIAPIKey),
 		OpenAIBaseURL:    req.OpenAIBaseURL,
-		XAIAPIKey:        unlessEmpty(req.XAIAPIKey),
-		LatereAPIKey:     unlessEmpty(req.LatereAPIKey),
+		XAIAPIKey:        core.UnlessEmpty(req.XAIAPIKey),
+		LatereAPIKey:     core.UnlessEmpty(req.LatereAPIKey),
 		LatereBaseURL:    req.LatereBaseURL,
 		Model:            trimmed(req.Model),
 		ReviewModel:      trimmed(req.ReviewModel),
@@ -300,26 +302,26 @@ func (h *Handler) UpdateEnvConfig(w http.ResponseWriter, r *http.Request) {
 		h.Host().LookForUpdates(*req.LookForUpdates)
 	}
 
-	h.readSettings(req.MaxParallelTasks != nil, optional.Value(req.NotifyWaiting), optional.Value(req.NotifyFailing))
+	h.ReadSettings(req.MaxParallelTasks != nil, optional.Value(req.NotifyWaiting), optional.Value(req.NotifyFailing))
 	w.WriteHeader(http.StatusNoContent)
 }
 
 var (
-	failSettingsNumber = newFailure(http.StatusUnprocessableEntity, "settings_number_out_of_range",
+	failSettingsNumber = failure.New(failure.Unprocessable, "settings_number_out_of_range",
 		"Enter a whole number within the allowed range.")
-	failSettingsRemove = newFailure(http.StatusUnprocessableEntity, "settings_remove_unknown",
+	failSettingsRemove = failure.New(failure.Unprocessable, "settings_remove_unknown",
 		"Only a saved token or key can be removed.")
-	failSettingsURL = newFailure(http.StatusUnprocessableEntity, "settings_url_invalid",
+	failSettingsURL = failure.New(failure.Unprocessable, "settings_url_invalid",
 		"Enter the full URL of a public server, starting with https://.")
-	failSettingsSecretStore = newFailure(http.StatusUnprocessableEntity, "settings_secret_store_unknown",
+	failSettingsSecretStore = failure.New(failure.Unprocessable, "settings_secret_store_unknown",
 		"Choose the settings file or the system keyring.")
-	failSettingsDay = newFailure(http.StatusUnprocessableEntity, "settings_day_invalid",
+	failSettingsDay = failure.New(failure.Unprocessable, "settings_day_invalid",
 		"Enter a time such as 08:30.")
-	failSettingsAwake = newFailure(http.StatusServiceUnavailable, "settings_awake",
+	failSettingsAwake = failure.New(failure.Unavailable, "settings_awake",
 		"Wallfacer cannot keep this computer awake. Change its sleep settings in the system.")
-	failSettingsNotRead = newFailure(http.StatusInternalServerError, "settings_not_read",
+	failSettingsNotRead = failure.New(failure.Fault, "settings_not_read",
 		"The settings could not be read. Check the permissions of the settings file, and that the system keyring is unlocked.")
-	failSettingsNotSaved = newFailure(http.StatusInternalServerError, "settings_not_saved",
+	failSettingsNotSaved = failure.New(failure.Fault, "settings_not_saved",
 		"The settings could not be saved. Check the permissions of the settings file.")
 )
 

@@ -12,9 +12,9 @@ import (
 	"strings"
 	"testing"
 
-	"latere.ai/x/wallfacer/internal/workspace"
-
+	"latere.ai/x/wallfacer/internal/core"
 	"latere.ai/x/wallfacer/internal/pkg/jsonopt"
+	"latere.ai/x/wallfacer/internal/workspace"
 )
 
 // TestWorkspaceCRUDLifecycle creates, lists, opens, changes and deletes a
@@ -27,11 +27,11 @@ func TestWorkspaceCRUDLifecycle(t *testing.T) {
 	// Create.
 	body, _ := json.Marshal(map[string]any{"name": "proj", "folders": []string{ws}}, jsonopt.Write)
 	rec := httptest.NewRecorder()
-	h.CreateWorkspace(rec, httptest.NewRequest(http.MethodPost, "/api/workspaces", bytes.NewReader(body)))
+	h.api.CreateWorkspace(rec, httptest.NewRequest(http.MethodPost, "/api/workspaces", bytes.NewReader(body)))
 	if rec.Code != http.StatusCreated {
 		t.Fatalf("create: got %d: %s", rec.Code, rec.Body.String())
 	}
-	var created workspaceDTO
+	var created core.Workspace
 	if err := json.Unmarshal(rec.Body.Bytes(), &created, jsonopt.Read); err != nil {
 		t.Fatalf("decode created: %v", err)
 	}
@@ -41,9 +41,9 @@ func TestWorkspaceCRUDLifecycle(t *testing.T) {
 
 	// List contains it.
 	lrec := httptest.NewRecorder()
-	h.ListWorkspaces(lrec, httptest.NewRequest(http.MethodGet, "/api/workspaces", nil))
+	h.api.ListWorkspaces(lrec, httptest.NewRequest(http.MethodGet, "/api/workspaces", nil))
 	var list struct {
-		Workspaces []workspaceDTO `json:"workspaces"`
+		Workspaces []core.Workspace `json:"workspaces"`
 	}
 	if err := json.Unmarshal(lrec.Body.Bytes(), &list, jsonopt.Read); err != nil {
 		t.Fatalf("decode list: %v", err)
@@ -56,11 +56,11 @@ func TestWorkspaceCRUDLifecycle(t *testing.T) {
 	arec := httptest.NewRecorder()
 	areq := httptest.NewRequest(http.MethodPost, "/api/workspaces/"+created.ID+"/open", nil)
 	areq.SetPathValue("id", created.ID)
-	h.OpenWorkspace(arec, areq)
+	h.api.OpenWorkspace(arec, areq)
 	if arec.Code != http.StatusOK {
 		t.Fatalf("open: got %d: %s", arec.Code, arec.Body.String())
 	}
-	if got := decodeResponse[workspaceState](t, arec).Workspace; got.ID != created.ID {
+	if got := decodeResponse[core.WorkspaceState](t, arec).Workspace; got.ID != created.ID {
 		t.Fatalf("opened %+v, want %q", got, created.ID)
 	}
 
@@ -69,11 +69,11 @@ func TestWorkspaceCRUDLifecycle(t *testing.T) {
 	urec := httptest.NewRecorder()
 	ureq := httptest.NewRequest(http.MethodPut, "/api/workspaces/"+created.ID, bytes.NewReader(ubody))
 	ureq.SetPathValue("id", created.ID)
-	h.UpdateWorkspace(urec, ureq)
+	h.api.UpdateWorkspace(urec, ureq)
 	if urec.Code != http.StatusOK {
 		t.Fatalf("update: got %d: %s", urec.Code, urec.Body.String())
 	}
-	var updated workspaceDTO
+	var updated core.Workspace
 	_ = json.Unmarshal(urec.Body.Bytes(), &updated, jsonopt.Read)
 	if updated.ID != created.ID || len(updated.Folders) != 2 {
 		t.Fatalf("update did not preserve identity: %+v", updated)
@@ -82,15 +82,15 @@ func TestWorkspaceCRUDLifecycle(t *testing.T) {
 	drec := httptest.NewRecorder()
 	dreq := httptest.NewRequest(http.MethodDelete, "/api/workspaces/"+created.ID, nil)
 	dreq.SetPathValue("id", created.ID)
-	h.DeleteWorkspace(drec, dreq)
+	h.api.DeleteWorkspace(drec, dreq)
 	if drec.Code != http.StatusOK {
 		t.Fatalf("delete: got %d, want 200: %s", drec.Code, drec.Body.String())
 	}
 	// The workspace is gone from the registry.
 	lrec2 := httptest.NewRecorder()
-	h.ListWorkspaces(lrec2, httptest.NewRequest(http.MethodGet, "/api/workspaces", nil))
+	h.api.ListWorkspaces(lrec2, httptest.NewRequest(http.MethodGet, "/api/workspaces", nil))
 	var list2 struct {
-		Workspaces []workspaceDTO `json:"workspaces"`
+		Workspaces []core.Workspace `json:"workspaces"`
 	}
 	_ = json.Unmarshal(lrec2.Body.Bytes(), &list2, jsonopt.Read)
 	for _, ws := range list2.Workspaces {
@@ -108,19 +108,19 @@ func TestWorkspaceUpdate_Limits(t *testing.T) {
 	h, _, ws := newTestHandlerWithRealWorkspaceManager(t)
 	body, _ := json.Marshal(map[string]any{"name": "A", "folders": []string{ws}}, jsonopt.Write)
 	rec := httptest.NewRecorder()
-	h.CreateWorkspace(rec, httptest.NewRequest(http.MethodPost, "/api/workspaces", bytes.NewReader(body)))
-	var created workspaceDTO
+	h.api.CreateWorkspace(rec, httptest.NewRequest(http.MethodPost, "/api/workspaces", bytes.NewReader(body)))
+	var created core.Workspace
 	_ = json.Unmarshal(rec.Body.Bytes(), &created, jsonopt.Read)
 
-	put := func(payload string) workspaceDTO {
+	put := func(payload string) core.Workspace {
 		r := httptest.NewRequest(http.MethodPut, "/api/workspaces/"+created.ID, bytes.NewReader([]byte(payload)))
 		r.SetPathValue("id", created.ID)
 		w := httptest.NewRecorder()
-		h.UpdateWorkspace(w, r)
+		h.api.UpdateWorkspace(w, r)
 		if w.Code != http.StatusOK {
 			t.Fatalf("update %s: %d %s", payload, w.Code, w.Body.String())
 		}
-		var dto workspaceDTO
+		var dto core.Workspace
 		_ = json.Unmarshal(w.Body.Bytes(), &dto, jsonopt.Read)
 		return dto
 	}
@@ -157,12 +157,12 @@ func TestWorkspaceUpdate_Limits(t *testing.T) {
 func TestWorkspaceUpdate_UnusableLimit(t *testing.T) {
 	t.Parallel()
 	h, _, ws := newTestHandlerWithRealWorkspaceManager(t)
-	created, err := h.workspace.Create("A", []string{ws}, "")
+	created, err := h.Workspaces.Create("A", []string{ws}, "")
 	if err != nil {
 		t.Fatal(err)
 	}
 	two := 2
-	if _, err := h.workspace.Update(created.ID, func(ws *workspace.Workspace) error { ws.MaxParallel, ws.MaxChecks = &two, &two; return nil }); err != nil {
+	if _, err := h.Workspaces.Update(created.ID, func(ws *workspace.Workspace) error { ws.MaxParallel, ws.MaxChecks = &two, &two; return nil }); err != nil {
 		t.Fatal(err)
 	}
 	for _, field := range []string{"max_parallel", "max_checks", "max_turns_alone"} {
@@ -170,13 +170,13 @@ func TestWorkspaceUpdate_UnusableLimit(t *testing.T) {
 			r := httptest.NewRequest(http.MethodPut, "/api/workspaces/"+created.ID, strings.NewReader(`{"name":"B","`+field+`":`+value+`}`))
 			r.SetPathValue("id", created.ID)
 			w := httptest.NewRecorder()
-			h.UpdateWorkspace(w, r)
+			h.api.UpdateWorkspace(w, r)
 			if w.Code != http.StatusUnprocessableEntity || !strings.Contains(w.Body.String(), `"field":"`+field+`"`) {
 				t.Errorf("%s = %s: %d %s, want 422 that names the field", field, value, w.Code, w.Body)
 			}
 		}
 	}
-	got, _, err := h.workspace.WorkspaceByID(created.ID)
+	got, _, err := h.Workspaces.WorkspaceByID(created.ID)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -190,14 +190,14 @@ func changeWorkspace(b *Board, id, body string) *httptest.ResponseRecorder {
 	r := httptest.NewRequest(http.MethodPut, "/api/workspaces/"+id, strings.NewReader(body))
 	r.SetPathValue("id", id)
 	w := httptest.NewRecorder()
-	b.UpdateWorkspace(w, r)
+	b.api.UpdateWorkspace(w, r)
 	return w
 }
 
 func TestWorkspaceUpdate_IsSavedAsAWholeOrNotAtAll(t *testing.T) {
 	t.Parallel()
 	h, _, ws := newTestHandlerWithRealWorkspaceManager(t)
-	created, err := h.workspace.Create("A", []string{ws}, "")
+	created, err := h.Workspaces.Create("A", []string{ws}, "")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -209,7 +209,7 @@ func TestWorkspaceUpdate_IsSavedAsAWholeOrNotAtAll(t *testing.T) {
 			t.Errorf("%s: %d %s, want 400", body, w.Code, w.Body)
 		}
 	}
-	got, _, err := h.workspace.WorkspaceByID(created.ID)
+	got, _, err := h.Workspaces.WorkspaceByID(created.ID)
 	if err != nil {
 		t.Fatal(err)
 	}

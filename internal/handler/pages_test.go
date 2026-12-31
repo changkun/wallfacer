@@ -16,6 +16,7 @@ import (
 	"testing"
 	"time"
 
+	"latere.ai/x/wallfacer/internal/core"
 	"latere.ai/x/wallfacer/internal/pkg/jsonopt"
 	"latere.ai/x/wallfacer/internal/workspace/workspacetest"
 )
@@ -40,7 +41,7 @@ func openPage(t *testing.T, b *Board, address string) *httptest.ResponseRecorder
 	if err != nil {
 		t.Fatal(err)
 	}
-	return callRoute(t, b.ServePage, http.MethodGet, "/", "", "ticket", ticket, "path", path)
+	return callRoute(t, b.api.ServePage, http.MethodGet, "/", "", "ticket", ticket, "path", path)
 }
 
 // TestPages_OfAWorkspace lists the pages that Wallfacer keeps, whatever the folders of its
@@ -52,7 +53,7 @@ func TestPages_OfAWorkspace(t *testing.T) {
 	if paths, _ := listPages(t, b); len(paths) != 0 {
 		t.Errorf("a new workspace has the pages %v", paths)
 	}
-	kept := b.pages().Dir()
+	kept := b.Pages().Dir()
 	files := []string{filepath.Join(kept, "month", "index.html"), filepath.Join(kept, "month", "clock.svg"), filepath.Join(kept, "Release plan.html")}
 	writeExplorerFile(t, app, "artifacts/manual.html", "is a file like any other")
 	for i, at := range files {
@@ -74,7 +75,7 @@ func TestPages_OfAWorkspace(t *testing.T) {
 		}
 		wantResponse(t, openPage(t, b, of[at].URL), http.StatusOK, "this is "+filepath.Base(at))
 	}
-	if state := decodeResponse[workspaceState](t, callRoute(t, b.GetWorkspace, http.MethodGet, "/", "")); state.Pages != of[files[2]].Folder {
+	if state := decodeResponse[core.WorkspaceState](t, callRoute(t, b.GetWorkspace, http.MethodGet, "/", "")); state.Pages != of[files[2]].Folder {
 		t.Errorf("the workspace says that its pages are in %q, and the list %q", state.Pages, of[files[2]].Folder)
 	}
 }
@@ -117,7 +118,7 @@ func TestPages_ThatCannotBeRead(t *testing.T) {
 		t.Skip("Windows says of a folder in a file that it is missing")
 	}
 	b := newStaticWorkspaceHandler(t, []string{t.TempDir()})
-	writeExplorerFile(t, b.workspace.DataDir, workspacetest.DataKey, "a file where the data are")
+	writeExplorerFile(t, b.Workspaces.DataDir, workspacetest.DataKey, "a file where the data are")
 	wantResponse(t, callRoute(t, b.ListPages, http.MethodGet, "/", ""), http.StatusInternalServerError, "pages_unreadable")
 }
 
@@ -125,9 +126,9 @@ func TestPages_ThatCannotBeRead(t *testing.T) {
 func TestServePage_AsAPageWithoutRights(t *testing.T) {
 	t.Parallel()
 	b := newStaticWorkspaceHandler(t, []string{t.TempDir()})
-	writeExplorerFile(t, b.pages().Dir(), "deck.html", "<h1>slides</h1>")
+	writeExplorerFile(t, b.Pages().Dir(), "deck.html", "<h1>slides</h1>")
 	_, of := listPages(t, b)
-	rec := openPage(t, b, of[filepath.Join(b.pages().Dir(), "deck.html")].URL)
+	rec := openPage(t, b, of[filepath.Join(b.Pages().Dir(), "deck.html")].URL)
 	wantResponse(t, rec, http.StatusOK, "slides")
 	for name, want := range map[string]string{
 		"Content-Type":                "text/html; charset=utf-8",
@@ -150,7 +151,7 @@ func TestServePage_AsAPageWithoutRights(t *testing.T) {
 func TestServePage_OnlyWhatAPageIsMadeOf(t *testing.T) {
 	t.Parallel()
 	b := newStaticWorkspaceHandler(t, []string{t.TempDir()})
-	dir := b.pages().Dir()
+	dir := b.Pages().Dir()
 	for path, text := range map[string]string{
 		"month/index.html": "", "month/style.css": "a style", "month/main.go": "a program", "month.html/a.html": "", "../beside.html": "outside",
 	} {
@@ -172,7 +173,7 @@ func TestDeletePage(t *testing.T) {
 	t.Parallel()
 	app := t.TempDir()
 	b := newStaticWorkspaceHandler(t, []string{app})
-	writeExplorerFile(t, b.pages().Dir(), "Release plan.html", "")
+	writeExplorerFile(t, b.Pages().Dir(), "Release plan.html", "")
 	writeExplorerFile(t, app, "artifacts/deck.html", "")
 	remove := func(path string) *httptest.ResponseRecorder {
 		return callRoute(t, b.DeletePage, http.MethodDelete, "/?path="+url.QueryEscape(path), "")
@@ -195,15 +196,15 @@ func TestDeletePage(t *testing.T) {
 func TestExplorer_OpensPages(t *testing.T) {
 	t.Parallel()
 	b := newStaticWorkspaceHandler(t, []string{t.TempDir()})
-	home := filepath.Dir(b.pages().Dir())
-	writeExplorerFile(t, b.pages().Dir(), "plan.html", "<h1>Plan</h1>")
+	home := filepath.Dir(b.Pages().Dir())
+	writeExplorerFile(t, b.Pages().Dir(), "plan.html", "<h1>Plan</h1>")
 	for _, args := range [][]string{{"init", "-q"}, {"config", "user.name", "Ada"}, {"config", "user.email", "ada@example.com"}, {"add", "-A"}, {"commit", "-q", "-m", "first"}} {
 		gitRun(t, home, args...)
 	}
-	at := filepath.Join(b.pages().Dir(), "plan.html")
-	query := "/?" + url.Values{"workspace": {b.pages().Dir()}, "path": {at}}.Encode()
+	at := filepath.Join(b.Pages().Dir(), "plan.html")
+	query := "/?" + url.Values{"workspace": {b.Pages().Dir()}, "path": {at}}.Encode()
 	wantResponse(t, callRoute(t, b.ExplorerReadFile, http.MethodGet, query, ""), http.StatusOK, "<h1>Plan</h1>")
-	body, err := json.Marshal(writeFileRequest{Path: at, Workspace: b.pages().Dir(), Content: "<h1>New plan</h1>"}, jsonopt.Write)
+	body, err := json.Marshal(writeFileRequest{Path: at, Workspace: b.Pages().Dir(), Content: "<h1>New plan</h1>"}, jsonopt.Write)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -214,7 +215,7 @@ func TestExplorer_OpensPages(t *testing.T) {
 	if subjects := gitLogSubjects(t, home); len(subjects) != 1 {
 		t.Errorf("the repository around the data has the commits %q, want only the first", subjects)
 	}
-	if watched := b.validatedExpandedDirs(b.pages().Dir()); len(watched) != 1 {
+	if watched := b.ValidatedExpandedDirs(b.Pages().Dir()); len(watched) != 1 {
 		t.Errorf("%v are watched for changes, want the folder of the pages", watched)
 	}
 }

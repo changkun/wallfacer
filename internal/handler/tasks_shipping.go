@@ -10,6 +10,7 @@ import (
 
 	"github.com/google/uuid"
 
+	"latere.ai/x/wallfacer/internal/core"
 	"latere.ai/x/wallfacer/internal/pkg/gitref"
 	"latere.ai/x/wallfacer/internal/reply"
 	"latere.ai/x/wallfacer/internal/shipping"
@@ -27,26 +28,26 @@ type taskShipping struct {
 
 // TaskShipping answers with how far the work of a task has come.
 func (b *Board) TaskShipping(w http.ResponseWriter, r *http.Request, id uuid.UUID) {
-	task, err := b.store.GetTask(r.Context(), id)
+	task, err := b.Store.GetTask(r.Context(), id)
 	if err != nil {
-		fail(w, r, failTaskNotFound, nil)
+		fail(w, r, core.FailTaskNotFound, nil)
 		return
 	}
 	parts := map[string][]shipping.Work{} // by folder, the newest first
-	for _, work := range workOf([]store.Task{*task}) {
+	for _, work := range core.WorkOfTasks([]store.Task{*task}) {
 		parts[work.Folder] = append(parts[work.Folder], work)
 	}
 	maps.DeleteFunc(parts, func(folder string, _ []shipping.Work) bool { return folder == "" || !gitref.HasCommit(folder) })
 	names := slices.Sorted(maps.Keys(parts))
-	shown, record := repositoryNames(names), b.record()
+	shown, record := core.RepositoryNames(names), b.Record()
 
 	answer := taskShipping{Ways: []shipping.Way{}}
 	for i, folder := range names {
 		chosen := record.ShippingFor(folder)
-		chosen.Land = b.lands(r.Context(), task, folder)
-		source := b.shippingOf(r.Context(), folder, chosen)
+		chosen.Land = b.LandingOf(r.Context(), task, folder)
+		source := b.ShippingOf(r.Context(), folder, chosen)
 		source.Name = shown[i]
-		b.followPulls(r.Context(), []shipping.Source{source}, []store.Task{*task})
+		b.FollowPulls(r.Context(), []shipping.Source{source}, []store.Task{*task})
 		for _, work := range parts[folder] {
 			if way, accepted := source.Way(r.Context(), work, chosen); accepted {
 				answer.Ways = append(answer.Ways, way)

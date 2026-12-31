@@ -22,7 +22,7 @@ func TestGetOversight_PendingWhenNoFile(t *testing.T) {
 	t.Parallel()
 	h := newTestHandler(t)
 	ctx := context.Background()
-	task, _ := h.store.CreateTaskWithOptions(ctx, store.TaskCreateOptions{Prompt: "test"})
+	task, _ := h.Store.CreateTaskWithOptions(ctx, store.TaskCreateOptions{Prompt: "test"})
 
 	req := httptest.NewRequest(http.MethodGet, "/api/tasks/"+task.ID.String()+"/oversight", nil)
 	w := httptest.NewRecorder()
@@ -46,7 +46,7 @@ func TestGetOversight_TestPhase_PendingWhenNoFile(t *testing.T) {
 	t.Parallel()
 	h := newTestHandler(t)
 	ctx := context.Background()
-	task, _ := h.store.CreateTaskWithOptions(ctx, store.TaskCreateOptions{Prompt: "test"})
+	task, _ := h.Store.CreateTaskWithOptions(ctx, store.TaskCreateOptions{Prompt: "test"})
 
 	req := httptest.NewRequest(http.MethodGet, "/api/tasks/"+task.ID.String()+"/oversight?phase=test", nil)
 	w := httptest.NewRecorder()
@@ -69,17 +69,17 @@ func TestGetOversight_OfATest(t *testing.T) {
 	t.Parallel()
 	h := newTestHandler(t)
 	ctx := context.Background()
-	task, _ := h.store.CreateTaskWithOptions(ctx, store.TaskCreateOptions{Prompt: "test"})
+	task, _ := h.Store.CreateTaskWithOptions(ctx, store.TaskCreateOptions{Prompt: "test"})
 
 	implOversight := store.TaskOversight{
 		Status: store.OversightStatusReady,
 		Phases: []store.OversightPhase{{Title: "Impl", Summary: "impl summary"}},
 	}
-	if err := h.store.SaveOversight(task.ID, implOversight); err != nil {
+	if err := h.Store.SaveOversight(task.ID, implOversight); err != nil {
 		t.Fatalf("save impl oversight: %v", err)
 	}
 	saved := `{"status":"ready","phases":[{"title":"Test","summary":"test summary"}]}`
-	if err := os.WriteFile(filepath.Join(h.store.DataDir(), task.ID.String(), "oversight-test.json"), []byte(saved), 0o600); err != nil {
+	if err := os.WriteFile(filepath.Join(h.Store.DataDir(), task.ID.String(), "oversight-test.json"), []byte(saved), 0o600); err != nil {
 		t.Fatal(err)
 	}
 

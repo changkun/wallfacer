@@ -10,13 +10,13 @@ import (
 	"maps"
 	"net/http"
 	"slices"
-	"sync"
-	"time"
 
 	"github.com/google/uuid"
 
 	"latere.ai/x/wallfacer/internal/attachment"
 	"latere.ai/x/wallfacer/internal/coordinator"
+	"latere.ai/x/wallfacer/internal/core"
+	"latere.ai/x/wallfacer/internal/failure"
 	"latere.ai/x/wallfacer/internal/logger"
 	"latere.ai/x/wallfacer/internal/reply"
 	"latere.ai/x/wallfacer/internal/teamboard"
@@ -26,29 +26,29 @@ import (
 )
 
 var (
-	failNoTeamBoard = newFailure(http.StatusNotFound, "team_board_not_shown",
+	failNoTeamBoard = failure.New(failure.NotFound, "team_board_not_shown",
 		"This workspace has no team board.")
-	failTeamBoardShown = newFailure(http.StatusConflict, "team_board_shown",
+	failTeamBoardShown = failure.New(failure.Conflict, "team_board_shown",
 		"This workspace already has a team board.")
-	failTeamBoardNotFound = newFailure(http.StatusNotFound, "team_board_not_found",
+	failTeamBoardNotFound = failure.New(failure.NotFound, "team_board_not_found",
 		"This board no longer exists, or you have no access to it.")
-	failTeamTaskNotFound = newFailure(http.StatusNotFound, "team_task_not_found",
+	failTeamTaskNotFound = failure.New(failure.NotFound, "team_task_not_found",
 		"This task is no longer on the board.")
-	failTeamFolderNoHost = newFailure(http.StatusConflict, "team_board_folder_without_host",
+	failTeamFolderNoHost = failure.New(failure.Conflict, "team_board_folder_without_host",
 		"A folder of this workspace has no remote repository. A team board needs one for every folder.")
-	failTeamFoldersMissing = newFailure(http.StatusConflict, "team_board_folders_missing",
+	failTeamFoldersMissing = failure.New(failure.Conflict, "team_board_folders_missing",
 		"Some repositories of this board are missing on this computer. Choose a folder for each.")
-	failTeamFolderOther = newFailure(http.StatusConflict, "team_board_folder_of_other_repository",
+	failTeamFolderOther = failure.New(failure.Conflict, "team_board_folder_of_other_repository",
 		"This folder is not a clone of a repository of this board.")
-	failTeamFolders = newFailure(http.StatusConflict, "team_board_folders_fixed",
+	failTeamFolders = failure.New(failure.Conflict, "team_board_folders_fixed",
 		"The repositories of a team board cannot be changed here. Choose folders of the same ones.")
-	failHandOver = newFailure(http.StatusConflict, "task_not_handed_over",
+	failHandOver = failure.New(failure.Conflict, "task_not_handed_over",
 		"The work could not be pushed, so the task was not handed over. See the server log.")
 )
 
-// failTeam answers a request for which the server of the team was asked, see [teamRefusal].
-func failTeam(w http.ResponseWriter, r *http.Request, err error, other failure) {
-	teamRefusal(err, other).answer(w, r)
+// failTeam answers a request for which the server of the team was asked, see [core.TeamRefusal].
+func failTeam(w http.ResponseWriter, r *http.Request, err error, other failure.Failure) {
+	refuse(w, r, core.TeamRefusal(err, other))
 }
 
 // teamDesk returns the desk of the board that the workspace shows, or answers that there is
@@ -70,17 +70,17 @@ func (b *Board) ShareWorkspace(w http.ResponseWriter, r *http.Request) {
 	if !ok {
 		return
 	}
-	ws := b.record()
-	at := b.boardsOf(ws.Organization)
+	ws := b.Record()
+	at := b.BoardsOfTeam(ws.Organization)
 	switch {
-	case b.joined(ws.Organization) == nil:
-		fail(w, r, failNoTeam, nil)
+	case b.TeamByID(ws.Organization) == nil:
+		fail(w, r, core.FailNoTeam, nil)
 		return
 	case ws.TeamBoard != nil:
 		fail(w, r, failTeamBoardShown, nil)
 		return
 	}
-	folders := repositoriesOf(ws.Folders)
+	folders := core.RepositoriesOf(ws.Folders)
 	for _, folder := range ws.Folders {
 		if coordinator.RepoKey(folder) == "" {
 			failWith(w, r, failTeamFolderNoHost, nil, map[string]any{"folder": folder})
@@ -91,10 +91,10 @@ func (b *Board) ShareWorkspace(w http.ResponseWriter, r *http.Request) {
 	ctx := context.WithoutCancel(r.Context())
 	id, err := at.Share(ctx, cmp.Or(req.Name, ws.Label()), folders)
 	if err != nil {
-		failTeam(w, r, err, failTeamAway)
+		failTeam(w, r, err, core.FailTeamAway)
 		return
 	}
-	ws, err = b.showTeamBoard(ctx, &workspace.TeamBoard{ID: id, Repositories: slices.Sorted(maps.Keys(folders))})
+	ws, err = b.ShowTeamBoard(ctx, &workspace.TeamBoard{ID: id, Repositories: slices.Sorted(maps.Keys(folders))})
 	if err != nil {
 		// Without it, a board that nobody shows would stay at the server.
 		if err := at.TakeDown(ctx, id, folders); err != nil {
@@ -103,7 +103,7 @@ func (b *Board) ShareWorkspace(w http.ResponseWriter, r *http.Request) {
 		fail(w, r, failWorkspaceNotSaved, err)
 		return
 	}
-	reply.JSON(w, http.StatusOK, b.workspaceDTO(ws))
+	reply.JSON(w, http.StatusOK, b.ShownWorkspace(ws))
 }
 
 // ChangeTeamBoard gives the board another name or another owner.
@@ -125,9 +125,9 @@ func (b *Board) TakeDownTeamBoard(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	ctx := context.WithoutCancel(r.Context())
-	err := b.boardsOf(b.record().Organization).TakeDown(ctx, d.Board(), repositoriesOf(b.Folders()))
+	err := b.BoardsOfTeam(b.Record().Organization).TakeDown(ctx, d.Board(), core.RepositoriesOf(b.Folders()))
 	if err != nil && !teamboards.IsRefused(err, "not_found") {
-		failTeam(w, r, err, failTeamAway)
+		failTeam(w, r, err, core.FailTeamAway)
 		return
 	}
 	b.leaveTeamBoard(w, r, d)
@@ -143,27 +143,27 @@ func (b *Board) LeaveTeamBoard(w http.ResponseWriter, r *http.Request) {
 
 func (b *Board) leaveTeamBoard(w http.ResponseWriter, r *http.Request, d *desk.Desk) {
 	if err := d.Leave(context.WithoutCancel(r.Context())); err != nil {
-		failTeam(w, r, err, failTaskNotSaved)
+		failTeam(w, r, err, core.FailTaskNotSaved)
 		return
 	}
-	ws, err := b.showTeamBoard(r.Context(), nil)
+	ws, err := b.ShowTeamBoard(r.Context(), nil)
 	if err != nil {
 		fail(w, r, failWorkspaceNotSaved, err)
 		return
 	}
-	reply.JSON(w, http.StatusOK, b.workspaceDTO(ws))
+	reply.JSON(w, http.StatusOK, b.ShownWorkspace(ws))
 }
 
 // askTeam does something at the server of the team, or answers why it was not done. When that
 // is a change, the workspace is brought up to date, also when it was refused: what the page
 // shows may be old then.
 func (b *Board) askTeam(w http.ResponseWriter, r *http.Request, d *desk.Desk, do func(ctx context.Context, at *teamboards.Client) error) bool {
-	err := do(r.Context(), b.boardsOf(b.record().Organization))
+	err := do(r.Context(), b.BoardsOfTeam(b.Record().Organization))
 	if r.Method != http.MethodGet {
-		b.syncTeam(context.WithoutCancel(r.Context()), d, true)
+		b.SyncTeam(context.WithoutCancel(r.Context()), d, true)
 	}
 	if err != nil {
-		failTeam(w, r, err, failTeamAway)
+		failTeam(w, r, err, core.FailTeamAway)
 	}
 	return err == nil
 }
@@ -218,7 +218,7 @@ func (b *Board) WriteTeamTask(w http.ResponseWriter, r *http.Request) {
 func giveTeamFiles(w http.ResponseWriter, r *http.Request, d *desk.Desk, task string, text teamboard.Text) bool {
 	err := d.GiveFiles(r.Context(), task, text.Files)
 	if err != nil {
-		failTeam(w, r, err, failGivenFileUnreadable)
+		failTeam(w, r, err, core.FailGivenFileUnreadable)
 	}
 	return err == nil
 }
@@ -231,12 +231,12 @@ func (b *Board) ServeTeamFile(w http.ResponseWriter, r *http.Request) {
 	}
 	id, err := uuid.Parse(r.PathValue("file"))
 	if err != nil {
-		fail(w, r, failInvalidID, err)
+		fail(w, r, core.FailInvalidID, err)
 		return
 	}
 	file, err := d.File(r.Context(), id)
 	if err != nil && !errors.Is(err, attachment.ErrGone) {
-		failTeam(w, r, err, failGivenFileUnreadable)
+		failTeam(w, r, err, core.FailGivenFileUnreadable)
 		return
 	}
 	serveFile(w, r, file, err)
@@ -332,7 +332,7 @@ func (b *Board) ChangeTeamTaskOwner(w http.ResponseWriter, r *http.Request) {
 	}
 	ctx := context.WithoutCancel(r.Context())
 	err := d.GiveBack(ctx, id, change.To)
-	b.syncTeam(ctx, d, true)
+	b.SyncTeam(ctx, d, true)
 	if err != nil {
 		failTeam(w, r, err, failHandOver)
 		return
@@ -342,8 +342,8 @@ func (b *Board) ChangeTeamTaskOwner(w http.ResponseWriter, r *http.Request) {
 
 // SeeTaskText says that the person has read a text that somebody else has changed.
 func (b *Board) SeeTaskText(w http.ResponseWriter, r *http.Request, id uuid.UUID) {
-	if err := b.store.TextSeen(r.Context(), id); err != nil {
-		fail(w, r, failTaskNotSaved, err)
+	if err := b.Store.TextSeen(r.Context(), id); err != nil {
+		fail(w, r, core.FailTaskNotSaved, err)
 		return
 	}
 	w.WriteHeader(http.StatusNoContent)
@@ -371,19 +371,19 @@ type teamBoardsHere struct {
 // person sees. There are none at a server that knows no boards.
 func (h *Handler) ListTeamBoards(w http.ResponseWriter, r *http.Request) {
 	out := teamBoardsHere{Boards: []teamBoardHere{}}
-	boards, err := h.sharedBoards(r.Context())
+	boards, err := h.SharedBoards(r.Context())
 	if err != nil {
-		failTeam(w, r, err, failTeamAway)
+		failTeam(w, r, err, core.FailTeamAway)
 		return
 	}
-	list, err := h.workspace.ListWorkspaces()
+	list, err := h.Workspaces.ListWorkspaces()
 	if err != nil {
 		fail(w, r, failWorkspaceNotRead, err)
 		return
 	}
-	folders := repositoriesOf(foldersOf(list))
+	folders := core.RepositoriesOf(foldersOf(list))
 	for _, board := range boards {
-		here := teamBoardHere{Board: board.Board, Organization: board.organization, Missing: []string{}}
+		here := teamBoardHere{Board: board.Board, Organization: board.Organization, Missing: []string{}}
 		if ws := showing(list, board.ID); ws != nil {
 			here.Workspace = ws.ID
 		} else {
@@ -392,43 +392,6 @@ func (h *Handler) ListTeamBoards(w http.ResponseWriter, r *http.Request) {
 		out.Boards = append(out.Boards, here)
 	}
 	reply.JSON(w, http.StatusOK, out)
-}
-
-// ofTeam is a board of an organization.
-type ofTeam struct {
-	teamboard.Board
-	organization string
-}
-
-// sharedBoards asks all organizations for the boards that the person sees. One that does not
-// answer keeps those of the others from nobody, so there is an error only when none does.
-func (h *Handler) sharedBoards(ctx context.Context) ([]ofTeam, error) {
-	teams := h.teams.Joined()
-	said, failed := make([][]teamboard.Board, len(teams)), make([]error, len(teams))
-	var asked sync.WaitGroup
-	for i, t := range teams {
-		asked.Go(func() { said[i], failed[i] = h.boardsOf(t.ID).List(ctx) })
-	}
-	asked.Wait()
-	var all []ofTeam
-	var refused error
-	answered := false
-	for i, t := range teams {
-		switch err := failed[i]; {
-		case err == nil, errors.Is(err, teamboards.ErrNoServer), errors.Is(err, teamboards.ErrOld):
-			answered = true
-		default:
-			logger.Handler.InfoContext(ctx, "the boards of an organization are not known", "organization", t.Name, "error", err)
-			refused = cmp.Or(refused, err)
-		}
-		for _, board := range said[i] {
-			all = append(all, ofTeam{board, t.ID})
-		}
-	}
-	if answered {
-		refused = nil
-	}
-	return all, refused
 }
 
 // OpenTeamBoard returns the workspace that shows a board of the team, and makes one when
@@ -441,22 +404,22 @@ func (h *Handler) OpenTeamBoard(w http.ResponseWriter, r *http.Request) {
 	if !ok {
 		return
 	}
-	list, err := h.workspace.ListWorkspaces()
+	list, err := h.Workspaces.ListWorkspaces()
 	if err != nil {
 		fail(w, r, failWorkspaceNotRead, err)
 		return
 	}
 	id := r.PathValue("board")
 	if ws := showing(list, id); ws != nil {
-		reply.JSON(w, http.StatusOK, h.workspaceDTO(*ws))
+		reply.JSON(w, http.StatusOK, h.ShownWorkspace(*ws))
 		return
 	}
-	boards, err := h.sharedBoards(r.Context())
+	boards, err := h.SharedBoards(r.Context())
 	if err != nil {
-		failTeam(w, r, err, failTeamAway)
+		failTeam(w, r, err, core.FailTeamAway)
 		return
 	}
-	i := slices.IndexFunc(boards, func(b ofTeam) bool { return b.ID == id })
+	i := slices.IndexFunc(boards, func(b core.BoardOfTeam) bool { return b.ID == id })
 	if i < 0 {
 		fail(w, r, failTeamBoardNotFound, nil)
 		return
@@ -468,7 +431,7 @@ func (h *Handler) OpenTeamBoard(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 	}
-	known := repositoriesOf(append(req.Folders, foldersOf(list)...))
+	known := core.RepositoriesOf(append(req.Folders, foldersOf(list)...))
 	if missing := missingFrom(known, board.Repositories); len(missing) > 0 {
 		failWith(w, r, failTeamFoldersMissing, nil, map[string]any{"repositories": missing})
 		return
@@ -477,15 +440,15 @@ func (h *Handler) OpenTeamBoard(w http.ResponseWriter, r *http.Request) {
 	for _, repository := range board.Repositories {
 		folders = append(folders, known[repository])
 	}
-	ws, err := h.workspace.Create(board.Name, folders, personIn(r.Context()), func(ws *workspace.Workspace) error {
-		ws.Organization, ws.TeamBoard = board.organization, &workspace.TeamBoard{ID: id, Repositories: board.Repositories}
+	ws, err := h.Workspaces.Create(board.Name, folders, core.PersonIn(r.Context()), func(ws *workspace.Workspace) error {
+		ws.Organization, ws.TeamBoard = board.Organization, &workspace.TeamBoard{ID: id, Repositories: board.Repositories}
 		return nil
 	})
 	if err != nil {
 		failWorkspace(w, r, err, nil, failWorkspaceNotSaved)
 		return
 	}
-	reply.JSON(w, http.StatusCreated, h.workspaceDTO(ws))
+	reply.JSON(w, http.StatusCreated, h.ShownWorkspace(ws))
 }
 
 // showing returns the workspace that shows a board, or nil.
@@ -510,26 +473,4 @@ func foldersOf(list []workspace.Workspace) []string {
 // missingFrom returns the repositories for which there is no folder.
 func missingFrom(folders map[string]string, repositories []string) []string {
 	return slices.DeleteFunc(slices.Clone(repositories), func(repository string) bool { return folders[repository] != "" })
-}
-
-// leaving is how long the server may take when a workspace is deleted. What it does not hear
-// of by then stays the person's on the board, where its owner can take it from them.
-const leaving = 10 * time.Second
-
-// giveTeamItsTasks gives the tasks back that the person has on the board of the team, before
-// their workspace is deleted.
-func (h *Handler) giveTeamItsTasks(ctx context.Context, ws workspace.Workspace) {
-	if ws.TeamBoard == nil {
-		return
-	}
-	ctx, cancel := context.WithTimeout(ctx, leaving)
-	defer cancel()
-	if err := h.AtWorkspace(ws.ID, func(b *Board) error {
-		if d := b.Desk(); d != nil {
-			return d.Leave(ctx)
-		}
-		return nil
-	}); err != nil {
-		logger.Handler.WarnContext(ctx, "the board of the team still names the person as the owner of tasks that are deleted here", "workspace", ws.ID, "error", err)
-	}
 }

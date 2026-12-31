@@ -6,7 +6,8 @@
 // the credentials, and works without a network and without a sign-in.
 //
 // It puts the server together from the other packages. [Start] shows how they are
-// connected. What a request does is in
+// connected. What the program does is in [latere.ai/x/wallfacer/internal/core],
+// and the answers to requests are in
 // [latere.ai/x/wallfacer/internal/handler]; the table endpoints says which handler
 // answers each route of [latere.ai/x/wallfacer/internal/apicontract] and what a
 // request needs before it gets there.

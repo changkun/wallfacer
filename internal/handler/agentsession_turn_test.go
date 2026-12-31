@@ -22,6 +22,7 @@ import (
 	"github.com/google/uuid"
 
 	"latere.ai/x/wallfacer/internal/agentsession"
+	"latere.ai/x/wallfacer/internal/core"
 	"latere.ai/x/wallfacer/internal/executor"
 	"latere.ai/x/wallfacer/internal/harness"
 	"latere.ai/x/wallfacer/internal/pkg/jsonopt"
@@ -146,7 +147,7 @@ func newTurnFixtureWithStore(t *testing.T, s *store.Store, workspaces []string, 
 
 func turnFixtureOf(b *Board, agent *scriptedAgent, runner *runnertest.MockRunner, configDir string) *turnFixture {
 	return &turnFixture{
-		h: b, store: b.store, session: b.agentSession, agent: agent, runner: runner,
+		h: b, store: b.Store, session: b.Chats, agent: agent, runner: runner,
 		configDir: configDir, dir: filepath.Join(configDir, "agent-sessions", workspacetest.DataKey),
 	}
 }
@@ -354,7 +355,7 @@ func onGitHub(t *testing.T, ws string) (origin string) {
 // landsBy chooses how the work of the workspace lands.
 func landsBy(t *testing.T, b *Board, land shipchoice.Land) {
 	t.Helper()
-	if _, err := b.workspace.Update(b.ID(), func(w *workspace.Workspace) error {
+	if _, err := b.Workspaces.Update(b.ID(), func(w *workspace.Workspace) error {
 		w.Shipping = shipchoice.Shipping{Land: land, Release: shipchoice.ReleaseNone}
 		return nil
 	}); err != nil {
@@ -454,7 +455,7 @@ func TestAgentTurn_WritesAPage(t *testing.T) {
 	t.Parallel()
 	var f *turnFixture
 	write := func() {
-		if err := os.WriteFile(filepath.Join(f.h.pages().Dir(), "Release plan.html"), nil, 0o644); err != nil {
+		if err := os.WriteFile(filepath.Join(f.h.Pages().Dir(), "Release plan.html"), nil, 0o644); err != nil {
 			t.Error(err)
 		}
 	}
@@ -466,10 +467,10 @@ func TestAgentTurn_WritesAPage(t *testing.T) {
 	f.sendAccepted(t, map[string]any{"message": "shorter"})
 
 	for i, asked := range f.agent.launches() {
-		if told := strings.Count(asked.Prompt, f.h.pages().Tell()); told != 1-i {
+		if told := strings.Count(asked.Prompt, f.h.Pages().Tell()); told != 1-i {
 			t.Errorf("message %d says %d times where pages go: %q", i+1, told, asked.Prompt)
 		}
-		if !slices.Equal(asked.Writable, []string{f.h.pages().Dir(), f.drawings().Dir()}) {
+		if !slices.Equal(asked.Writable, []string{f.h.Pages().Dir(), f.drawings().Dir()}) {
 			t.Errorf("message %d may be answered with files in %v, want those of the pages and the drawings", i+1, asked.Writable)
 		}
 	}
@@ -480,7 +481,7 @@ func TestAgentTurn_WritesAPage(t *testing.T) {
 
 // drawings are those that the agent of the only chat gets.
 func (f *turnFixture) drawings() *whiteboard.Copy {
-	return f.h.drawings().CopyFor(f.session.Sessions().ActiveID())
+	return f.h.Drawings().CopyFor(f.session.Sessions().ActiveID())
 }
 
 func (f *turnFixture) agentDraws(t *testing.T, scene string) {
@@ -513,7 +514,7 @@ func TestAgentTurn_ChangesADrawing(t *testing.T) {
 	if got := getDrawing(t, f.h, whiteboard.First).Body.String(); got != larger {
 		t.Errorf("the drawing is %q, want what the agent drew", got)
 	}
-	all, err := f.h.drawings().List()
+	all, err := f.h.Drawings().List()
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -1024,7 +1025,7 @@ func TestAgentTurn_TaskModeRewritesTheTaskPrompt(t *testing.T) {
 
 	asked := f.agent.launches()
 	for i, cmd := range asked {
-		if cmd.Permission != harness.PermissionReadOnly || len(cmd.Writable) != 0 || strings.Contains(cmd.Prompt, f.h.pages().Dir()) {
+		if cmd.Permission != harness.PermissionReadOnly || len(cmd.Writable) != 0 || strings.Contains(cmd.Prompt, f.h.Pages().Dir()) {
 			t.Errorf("turn %d may edit files", i+1)
 		}
 	}
@@ -1358,7 +1359,7 @@ func TestAgentTurn_StaysInItsWorkspace(t *testing.T) {
 			}
 			agent := &scriptedAgent{}
 			runner := &runnertest.MockRunner{Backend: agent, On: runnertest.Ready()}
-			h := NewHandler(wsMgr, runner, configDir, nil)
+			h := NewHandler(core.New(wsMgr, runner, configDir, nil))
 			agent.turns = []scriptedTurn{{
 				stdout:   agentSays("/spec-new specs/local/flow.md title=\"Flow\"\nBody.") + agentReply("s1", reply),
 				onLaunch: func() { openTestBoard(t, h, other.ID) },

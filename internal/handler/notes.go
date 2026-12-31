@@ -7,61 +7,43 @@ import (
 	"context"
 	"errors"
 	"net/http"
-	"path/filepath"
 	"time"
 
+	"latere.ai/x/wallfacer/internal/core"
+	"latere.ai/x/wallfacer/internal/failure"
 	"latere.ai/x/wallfacer/internal/notes"
 	"latere.ai/x/wallfacer/internal/reply"
 )
 
 var (
-	// failNoteNotFound is a note that is not there, or no longer.
-	failNoteNotFound = newFailure(http.StatusNotFound, "note_not_found",
-		"This note does not exist or was deleted.")
-	failNoteChanged = newFailure(http.StatusConflict, "note_changed",
+	failNoteChanged = failure.New(failure.Conflict, "note_changed",
 		"This note has changed since you opened it.")
-	failNoteRecord = newFailure(http.StatusConflict, "note_record_unreadable",
+	failNoteRecord = failure.New(failure.Conflict, "note_record_unreadable",
 		"The file note.json of this note is not valid, so only the text can be saved. Fix or delete the file.")
-	failNotesUnreadable = newFailure(http.StatusInternalServerError, "notes_unreadable",
+	failNotesUnreadable = failure.New(failure.Fault, "notes_unreadable",
 		"The notes could not be read. See the server log.")
-	failNoteNotSaved = newFailure(http.StatusInternalServerError, "note_not_saved",
+	failNoteNotSaved = failure.New(failure.Fault, "note_not_saved",
 		"The note could not be saved. Check the free disk space and try again.")
-	failNoteNotDeleted = newFailure(http.StatusInternalServerError, "note_not_deleted",
+	failNoteNotDeleted = failure.New(failure.Fault, "note_not_deleted",
 		"The note could not be deleted. See the server log.")
 
-	failTranscriptTooLong = newFailure(http.StatusUnprocessableEntity, "transcript_too_long",
+	failTranscriptTooLong = failure.New(failure.Unprocessable, "transcript_too_long",
 		"This transcript is larger than 2 MB. Split it into several notes.")
-	failTranscriptNotText = newFailure(http.StatusUnprocessableEntity, "transcript_not_text",
+	failTranscriptNotText = failure.New(failure.Unprocessable, "transcript_not_text",
 		"This is not a transcript. Use plain text, .vtt or .srt.")
-	failTranscriptEmpty = newFailure(http.StatusUnprocessableEntity, "transcript_empty",
+	failTranscriptEmpty = failure.New(failure.Unprocessable, "transcript_empty",
 		"This transcript is empty.")
 )
 
-// Notes returns the notes of the workspace.
-func (b *Board) Notes() notes.Folder { return b.notesOf(b.key) }
-
-// notesOf returns the notes of the workspace whose data have this name.
-func (h *Handler) notesOf(key string) notes.Folder {
-	return notes.Of(filepath.Join(h.workspace.DataDir, key))
-}
-
-// tellOfNotes is what the agent of a chat is told of the notes of its project.
-func (b *Board) tellOfNotes(project string) string {
-	if b.record().NotesHidden {
-		return ""
-	}
-	return b.Notes().Tell(project, "")
-}
-
 // failNote answers a request about a note that failed with err. otherwise is what a
 // fault of the server is called.
-func failNote(w http.ResponseWriter, r *http.Request, err error, otherwise failure) {
+func failNote(w http.ResponseWriter, r *http.Request, err error, otherwise failure.Failure) {
 	if changed, ok := errors.AsType[*notes.ErrChanged](err); ok {
 		failWith(w, r, failNoteChanged, nil, map[string]any{"note": changed.Now})
 		return
 	}
-	for known, f := range map[error]failure{
-		notes.ErrNotFound: failNoteNotFound, notes.ErrRecord: failNoteRecord, notes.ErrNoProposal: failProposalNotFound,
+	for known, f := range map[error]failure.Failure{
+		notes.ErrNotFound: core.FailNoteNotFound, notes.ErrRecord: failNoteRecord, notes.ErrNoProposal: failProposalNotFound,
 		notes.ErrTooLong: failTranscriptTooLong, notes.ErrNotText: failTranscriptNotText, notes.ErrNoWords: failTranscriptEmpty,
 		notes.ErrWriting: failNoteWriting, notes.ErrWritten: failNoteWritten, notes.ErrEmpty: failNoteEmpty,
 		notes.ErrNoEvent: failNoteNoEvent, notes.ErrNotYours: failNoteOfOther,
@@ -114,8 +96,8 @@ func (b *Board) CreateNote(w http.ResponseWriter, r *http.Request) {
 	if !ok {
 		return
 	}
-	if refused := b.checkProject(req.Project); refused != nil {
-		refused.answer(w, r)
+	if refused := b.CheckProject(req.Project); refused != nil {
+		refuse(w, r, refused)
 		return
 	}
 	n := notes.New{Title: req.Title, Text: req.Text, At: req.At, Project: req.Project}
@@ -132,7 +114,7 @@ func (b *Board) CreateNote(w http.ResponseWriter, r *http.Request) {
 
 // GetNote answers with a note as its files are now.
 func (b *Board) GetNote(w http.ResponseWriter, r *http.Request) {
-	n, err := b.withSpecs(r.PathValue("note"))
+	n, err := b.NoteWithSpecs(r.PathValue("note"))
 	if err != nil {
 		failNote(w, r, err, failNotesUnreadable)
 		return
@@ -153,7 +135,7 @@ func (b *Board) SaveNote(w http.ResponseWriter, r *http.Request) {
 	}
 	n, err := b.Notes().Save(r.PathValue("note"), req.Title, req.Text, req.Version)
 	if err == nil && n.Shared != nil {
-		b.toldOfNotes()
+		b.ToldOfNotes()
 	}
 	answerNote(w, r, http.StatusOK, n, err)
 }
@@ -169,7 +151,7 @@ func (b *Board) DeleteNote(w http.ResponseWriter, r *http.Request) {
 		w.WriteHeader(http.StatusNoContent)
 		return
 	}
-	if err := b.deleteNote(context.WithoutCancel(r.Context()), r.PathValue("note")); err != nil {
+	if err := b.RemoveNote(context.WithoutCancel(r.Context()), r.PathValue("note")); err != nil {
 		failSharing(w, r, err, failNoteNotDeleted)
 		return
 	}

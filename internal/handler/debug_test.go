@@ -11,6 +11,7 @@ import (
 	"testing"
 	"time"
 
+	"latere.ai/x/wallfacer/internal/core"
 	"latere.ai/x/wallfacer/internal/pkg/jsonopt"
 	"latere.ai/x/wallfacer/internal/store"
 )
@@ -21,16 +22,16 @@ func TestHealth_TasksByStatusCounts(t *testing.T) {
 	h := newTestHandler(t)
 	ctx := context.Background()
 
-	if _, err := h.store.CreateTaskWithOptions(ctx, store.TaskCreateOptions{Prompt: "backlog task one", Kind: store.TaskKindTask}); err != nil {
+	if _, err := h.Store.CreateTaskWithOptions(ctx, store.TaskCreateOptions{Prompt: "backlog task one", Kind: store.TaskKindTask}); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := h.store.CreateTaskWithOptions(ctx, store.TaskCreateOptions{Prompt: "backlog task two", Kind: store.TaskKindTask}); err != nil {
+	if _, err := h.Store.CreateTaskWithOptions(ctx, store.TaskCreateOptions{Prompt: "backlog task two", Kind: store.TaskKindTask}); err != nil {
 		t.Fatal(err)
 	}
 
 	req := httptest.NewRequest(http.MethodGet, "/api/debug/health", nil)
 	w := httptest.NewRecorder()
-	h.Health(w, req)
+	h.api.Health(w, req)
 
 	var resp healthResponse
 	if err := json.UnmarshalRead(w.Body, &resp, jsonopt.Read); err != nil {
@@ -55,7 +56,7 @@ func TestGetSpanStats_EmptyStore(t *testing.T) {
 	if w.Code != http.StatusOK {
 		t.Fatalf("expected 200, got %d: %s", w.Code, w.Body.String())
 	}
-	var resp spanStatsResponse
+	var resp core.Timings
 	if err := json.UnmarshalRead(w.Body, &resp, jsonopt.Read); err != nil {
 		t.Fatalf("decode: %v", err)
 	}
@@ -80,7 +81,7 @@ func TestGetSpanStats_KnownSpanPairs(t *testing.T) {
 	h := newTestHandler(t)
 	ctx := context.Background()
 
-	task, err := h.store.CreateTaskWithOptions(ctx, store.TaskCreateOptions{Prompt: "test", Kind: store.TaskKindTask})
+	task, err := h.Store.CreateTaskWithOptions(ctx, store.TaskCreateOptions{Prompt: "test", Kind: store.TaskKindTask})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -88,13 +89,13 @@ func TestGetSpanStats_KnownSpanPairs(t *testing.T) {
 	// Insert three agent_turn spans with fixed durations by sleeping between events.
 	// We sleep at least 10ms per span so DurationMs is reliably > 0.
 	for i := range 3 {
-		_ = h.store.InsertEvent(ctx, task.ID, store.EventTypeSpanStart, store.SpanData{
+		_ = h.Store.InsertEvent(ctx, task.ID, store.EventTypeSpanStart, store.SpanData{
 
 			Phase: "agent_turn",
 			Label: "agent_turn_" + string(rune('1'+i)),
 		})
 		time.Sleep(10 * time.Millisecond)
-		_ = h.store.InsertEvent(ctx, task.ID, store.EventTypeSpanEnd, store.SpanData{
+		_ = h.Store.InsertEvent(ctx, task.ID, store.EventTypeSpanEnd, store.SpanData{
 
 			Phase: "agent_turn",
 			Label: "agent_turn_" + string(rune('1'+i)),
@@ -108,7 +109,7 @@ func TestGetSpanStats_KnownSpanPairs(t *testing.T) {
 	if w.Code != http.StatusOK {
 		t.Fatalf("expected 200, got %d: %s", w.Code, w.Body.String())
 	}
-	var resp spanStatsResponse
+	var resp core.Timings
 	if err := json.UnmarshalRead(w.Body, &resp, jsonopt.Read); err != nil {
 		t.Fatalf("decode: %v", err)
 	}
@@ -144,28 +145,28 @@ func TestGetSpanStats_IncludesArchived(t *testing.T) {
 	h := newTestHandler(t)
 	ctx := context.Background()
 
-	task, err := h.store.CreateTaskWithOptions(ctx, store.TaskCreateOptions{Prompt: "archived task", Kind: store.TaskKindTask})
+	task, err := h.Store.CreateTaskWithOptions(ctx, store.TaskCreateOptions{Prompt: "archived task", Kind: store.TaskKindTask})
 	if err != nil {
 		t.Fatal(err)
 	}
 
-	_ = h.store.InsertEvent(ctx, task.ID, store.EventTypeSpanStart, store.SpanData{
+	_ = h.Store.InsertEvent(ctx, task.ID, store.EventTypeSpanStart, store.SpanData{
 
 		Phase: "worktree_setup",
 		Label: "worktree_setup",
 	})
 	time.Sleep(5 * time.Millisecond)
-	_ = h.store.InsertEvent(ctx, task.ID, store.EventTypeSpanEnd, store.SpanData{
+	_ = h.Store.InsertEvent(ctx, task.ID, store.EventTypeSpanEnd, store.SpanData{
 
 		Phase: "worktree_setup",
 		Label: "worktree_setup",
 	})
 
 	// Archive the task.
-	if err := h.store.ForceUpdateTaskStatus(ctx, task.ID, store.TaskStatusDone); err != nil {
+	if err := h.Store.ForceUpdateTaskStatus(ctx, task.ID, store.TaskStatusDone); err != nil {
 		t.Fatal(err)
 	}
-	if err := h.store.SetTaskArchived(ctx, task.ID, true); err != nil {
+	if err := h.Store.SetTaskArchived(ctx, task.ID, true); err != nil {
 		t.Fatal(err)
 	}
 
@@ -173,7 +174,7 @@ func TestGetSpanStats_IncludesArchived(t *testing.T) {
 	w := httptest.NewRecorder()
 	h.GetSpanStats(w, req)
 
-	var resp spanStatsResponse
+	var resp core.Timings
 	if err := json.UnmarshalRead(w.Body, &resp, jsonopt.Read); err != nil {
 		t.Fatalf("decode: %v", err)
 	}
@@ -189,20 +190,6 @@ func TestGetSpanStats_IncludesArchived(t *testing.T) {
 	}
 }
 
-// TestPercentileIndex_EmptyInputClampsToZero guards the empty-input contract:
-// with N=0 the nearest-rank formula yields -1, and the doc promises a value
-// "clamped to a valid range". Before the clamp order was fixed the lower-bound
-// clamp ran first and the trailing `idx = n - 1` reset it back to -1, so any
-// future caller that skipped the len>0 guard would panic on a negative index.
-func TestPercentileIndex_EmptyInputClampsToZero(t *testing.T) {
-	t.Parallel()
-	for _, pct := range []int{0, 50, 95, 99, 100} {
-		if idx := percentileIndex(0, pct); idx != 0 {
-			t.Errorf("percentileIndex(0, %d) = %d; want 0 (never negative)", pct, idx)
-		}
-	}
-}
-
 // TestHealth_RunningAgentsEmpty verifies running_containers has count=0 and
 // an empty items list while no agent runs.
 func TestHealth_RunningAgentsEmpty(t *testing.T) {
@@ -210,7 +197,7 @@ func TestHealth_RunningAgentsEmpty(t *testing.T) {
 	h := newTestHandler(t)
 	req := httptest.NewRequest(http.MethodGet, "/api/debug/health", nil)
 	w := httptest.NewRecorder()
-	h.Health(w, req)
+	h.api.Health(w, req)
 
 	var resp healthResponse
 	if err := json.UnmarshalRead(w.Body, &resp, jsonopt.Read); err != nil {
@@ -236,7 +223,7 @@ func TestGetSpanStats_ThroughputEmptyStore(t *testing.T) {
 	w := httptest.NewRecorder()
 	h.GetSpanStats(w, req)
 
-	var resp spanStatsResponse
+	var resp core.Timings
 	if err := json.UnmarshalRead(w.Body, &resp, jsonopt.Read); err != nil {
 		t.Fatalf("decode: %v", err)
 	}
@@ -265,26 +252,26 @@ func TestGetSpanStats_ThroughputWithDoneAndFailed(t *testing.T) {
 
 	// Create 2 done tasks and 1 failed task.
 	for range 2 {
-		task, err := h.store.CreateTaskWithOptions(ctx, store.TaskCreateOptions{Prompt: "done task", Kind: store.TaskKindTask})
+		task, err := h.Store.CreateTaskWithOptions(ctx, store.TaskCreateOptions{Prompt: "done task", Kind: store.TaskKindTask})
 		if err != nil {
 			t.Fatal(err)
 		}
-		if err := h.store.ForceUpdateTaskStatus(ctx, task.ID, store.TaskStatusInProgress); err != nil {
+		if err := h.Store.ForceUpdateTaskStatus(ctx, task.ID, store.TaskStatusInProgress); err != nil {
 			t.Fatal(err)
 		}
 		time.Sleep(2 * time.Millisecond)
-		if err := h.store.ForceUpdateTaskStatus(ctx, task.ID, store.TaskStatusDone); err != nil {
+		if err := h.Store.ForceUpdateTaskStatus(ctx, task.ID, store.TaskStatusDone); err != nil {
 			t.Fatal(err)
 		}
 	}
-	failedTask, err := h.store.CreateTaskWithOptions(ctx, store.TaskCreateOptions{Prompt: "failed task", Kind: store.TaskKindTask})
+	failedTask, err := h.Store.CreateTaskWithOptions(ctx, store.TaskCreateOptions{Prompt: "failed task", Kind: store.TaskKindTask})
 	if err != nil {
 		t.Fatal(err)
 	}
-	if err := h.store.ForceUpdateTaskStatus(ctx, failedTask.ID, store.TaskStatusInProgress); err != nil {
+	if err := h.Store.ForceUpdateTaskStatus(ctx, failedTask.ID, store.TaskStatusInProgress); err != nil {
 		t.Fatal(err)
 	}
-	if err := h.store.ForceUpdateTaskStatus(ctx, failedTask.ID, store.TaskStatusFailed); err != nil {
+	if err := h.Store.ForceUpdateTaskStatus(ctx, failedTask.ID, store.TaskStatusFailed); err != nil {
 		t.Fatal(err)
 	}
 
@@ -295,7 +282,7 @@ func TestGetSpanStats_ThroughputWithDoneAndFailed(t *testing.T) {
 	if w.Code != http.StatusOK {
 		t.Fatalf("expected 200, got %d: %s", w.Code, w.Body.String())
 	}
-	var resp spanStatsResponse
+	var resp core.Timings
 	if err := json.UnmarshalRead(w.Body, &resp, jsonopt.Read); err != nil {
 		t.Fatalf("decode: %v", err)
 	}

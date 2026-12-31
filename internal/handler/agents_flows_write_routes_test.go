@@ -31,13 +31,13 @@ type definitionRoutes struct {
 func definitionKinds(h *Board, dir string) []definitionRoutes {
 	return []definitionRoutes{
 		{
-			kind: "agent", create: h.CreateAgent, update: h.UpdateAgent, del: h.DeleteAgent, get: h.GetAgent, list: h.ListAgents,
+			kind: "agent", create: h.api.CreateAgent, update: h.api.UpdateAgent, del: h.api.DeleteAgent, get: h.api.GetAgent, list: h.api.ListAgents,
 			dir:     filepath.Join(dir, "agents"),
 			valid:   `"title":"First","prompt_tmpl":"Do it."`,
 			changed: `"title":"Second","prompt_tmpl":"Do it well."`, changedText: `"title":"Second"`,
 		},
 		{
-			kind: "flow", create: h.CreateFlow, update: h.UpdateFlow, del: h.DeleteFlow, get: h.GetFlow, list: h.ListFlows,
+			kind: "flow", create: h.api.CreateFlow, update: h.api.UpdateFlow, del: h.api.DeleteFlow, get: h.api.GetFlow, list: h.api.ListFlows,
 			dir:     filepath.Join(dir, "flows"),
 			valid:   `"name":"First","steps":[{"agent_slug":"impl"}]`,
 			changed: `"name":"Second","steps":[{"agent_slug":"impl"},{"agent_slug":"judge"}]`, changedText: `"name":"Second"`,
@@ -71,7 +71,7 @@ func newDefinitionHandler(t *testing.T) (*Board, string) {
 // a step.
 func makeJudge(t *testing.T, h *Board) {
 	t.Helper()
-	wantResponse(t, callRoute(t, h.CreateAgent, http.MethodPost, "/", `{"slug":"judge","title":"The Judge"}`), http.StatusCreated, "")
+	wantResponse(t, callRoute(t, h.api.CreateAgent, http.MethodPost, "/", `{"slug":"judge","title":"The Judge"}`), http.StatusCreated, "")
 }
 
 // TestRegistryRoute_Lifecycle creates, changes, reads and deletes one agent and
@@ -138,9 +138,9 @@ func TestRegistryRoute_InvalidDefinitions(t *testing.T) {
 			}
 		})
 	}
-	wantResponse(t, callRoute(t, h.DeleteFlow, http.MethodDelete, "/", "", "slug", "implement"), http.StatusConflict, "flow_built_in")
+	wantResponse(t, callRoute(t, h.api.DeleteFlow, http.MethodDelete, "/", "", "slug", "implement"), http.StatusConflict, "flow_built_in")
 	// No screen can copy a built-in agent, so the refusal does not offer it.
-	for method, route := range map[string]http.HandlerFunc{http.MethodPut: h.UpdateAgent, http.MethodDelete: h.DeleteAgent} {
+	for method, route := range map[string]http.HandlerFunc{http.MethodPut: h.api.UpdateAgent, http.MethodDelete: h.api.DeleteAgent} {
 		wantResponse(t, callRoute(t, route, method, "/", `{"slug":"impl","title":"Mine"}`, "slug", "impl"), http.StatusConflict, "Add an agent of your own instead.")
 	}
 }
@@ -152,7 +152,7 @@ func TestRegistryRoute_AgentHarness(t *testing.T) {
 	h, _ := newDefinitionHandler(t)
 	for _, id := range harness.All() {
 		body := `{"slug":"on-` + string(id) + `","title":"T","harness":"` + string(id) + `"}`
-		wantResponse(t, callRoute(t, h.CreateAgent, http.MethodPost, "/", body), http.StatusCreated, `"harness":"`+string(id)+`"`)
+		wantResponse(t, callRoute(t, h.api.CreateAgent, http.MethodPost, "/", body), http.StatusCreated, `"harness":"`+string(id)+`"`)
 	}
 }
 
@@ -160,9 +160,9 @@ func TestRegistryRoute_AgentHarness(t *testing.T) {
 func TestRegistryRoute_AgentModel(t *testing.T) {
 	t.Parallel()
 	h, _ := newDefinitionHandler(t)
-	wantResponse(t, callRoute(t, h.CreateAgent, http.MethodPost, "/", `{"slug":"critic","title":"T","model":" opus "}`), http.StatusCreated, `"model":"opus"`)
-	wantResponse(t, callRoute(t, h.UpdateAgent, http.MethodPut, "/", `{"slug":"critic","title":"T"}`, "slug", "critic"), http.StatusOK, "")
-	if rec := callRoute(t, h.GetAgent, http.MethodGet, "/", "", "slug", "critic"); strings.Contains(rec.Body.String(), "model") {
+	wantResponse(t, callRoute(t, h.api.CreateAgent, http.MethodPost, "/", `{"slug":"critic","title":"T","model":" opus "}`), http.StatusCreated, `"model":"opus"`)
+	wantResponse(t, callRoute(t, h.api.UpdateAgent, http.MethodPut, "/", `{"slug":"critic","title":"T"}`, "slug", "critic"), http.StatusOK, "")
+	if rec := callRoute(t, h.api.GetAgent, http.MethodGet, "/", "", "slug", "critic"); strings.Contains(rec.Body.String(), "model") {
 		t.Errorf("the agent has still a model: %s", rec.Body)
 	}
 }
@@ -173,8 +173,8 @@ func TestRegistryRoute_ParallelSteps(t *testing.T) {
 	t.Parallel()
 	h, _ := newDefinitionHandler(t)
 	body := `{"slug":"both","name":"Both","steps":[{"agent_slug":"impl","run_in_parallel_with":["judge"]},{"agent_slug":"judge"}]}`
-	wantResponse(t, callRoute(t, h.CreateFlow, http.MethodPost, "/", body), http.StatusCreated, "")
-	wantResponse(t, callRoute(t, h.GetFlow, http.MethodGet, "/", "", "slug", "both"), http.StatusOK, `"run_in_parallel_with":["judge"]`)
+	wantResponse(t, callRoute(t, h.api.CreateFlow, http.MethodPost, "/", body), http.StatusCreated, "")
+	wantResponse(t, callRoute(t, h.api.GetFlow, http.MethodGet, "/", "", "slug", "both"), http.StatusOK, `"run_in_parallel_with":["judge"]`)
 }
 
 // TestRegistryRoute_StepsNameUserAgents gives the steps of a flow the title of
@@ -182,13 +182,13 @@ func TestRegistryRoute_ParallelSteps(t *testing.T) {
 func TestRegistryRoute_StepsNameUserAgents(t *testing.T) {
 	t.Parallel()
 	h, _ := newDefinitionHandler(t)
-	wantResponse(t, callRoute(t, h.CreateAgent, http.MethodPost, "/", `{"slug":"poet","title":"The Poet"}`), http.StatusCreated, "")
+	wantResponse(t, callRoute(t, h.api.CreateAgent, http.MethodPost, "/", `{"slug":"poet","title":"The Poet"}`), http.StatusCreated, "")
 	body := `{"slug":"verse","name":"Verse","steps":[{"agent_slug":"poet"},{"agent_slug":"impl"}]}`
 	for name, rec := range map[string]*httptest.ResponseRecorder{
-		"create": callRoute(t, h.CreateFlow, http.MethodPost, "/", body),
-		"update": callRoute(t, h.UpdateFlow, http.MethodPut, "/", body, "slug", "verse"),
-		"get":    callRoute(t, h.GetFlow, http.MethodGet, "/", "", "slug", "verse"),
-		"list":   callRoute(t, h.ListFlows, http.MethodGet, "/", ""),
+		"create": callRoute(t, h.api.CreateFlow, http.MethodPost, "/", body),
+		"update": callRoute(t, h.api.UpdateFlow, http.MethodPut, "/", body, "slug", "verse"),
+		"get":    callRoute(t, h.api.GetFlow, http.MethodGet, "/", "", "slug", "verse"),
+		"list":   callRoute(t, h.api.ListFlows, http.MethodGet, "/", ""),
 	} {
 		if got := rec.Body.String(); !strings.Contains(got, `"agent_slug":"poet","agent_name":"The Poet"`) {
 			t.Errorf("%s: %s, want the title of the step's agent", name, got)
@@ -201,16 +201,16 @@ func TestRegistryRoute_StepsNameUserAgents(t *testing.T) {
 func TestRegistryRoute_AgentInUse(t *testing.T) {
 	t.Parallel()
 	h, _ := newDefinitionHandler(t)
-	wantResponse(t, callRoute(t, h.CreateAgent, http.MethodPost, "/", `{"slug":"poet","title":"The Poet"}`), http.StatusCreated, "")
-	wantResponse(t, callRoute(t, h.CreateFlow, http.MethodPost, "/", `{"slug":"verse","name":"Verse","steps":[{"agent_slug":"poet"}]}`), http.StatusCreated, "")
+	wantResponse(t, callRoute(t, h.api.CreateAgent, http.MethodPost, "/", `{"slug":"poet","title":"The Poet"}`), http.StatusCreated, "")
+	wantResponse(t, callRoute(t, h.api.CreateFlow, http.MethodPost, "/", `{"slug":"verse","name":"Verse","steps":[{"agent_slug":"poet"}]}`), http.StatusCreated, "")
 
-	rec := callRoute(t, h.DeleteAgent, http.MethodDelete, "/", "", "slug", "poet")
+	rec := callRoute(t, h.api.DeleteAgent, http.MethodDelete, "/", "", "slug", "poet")
 	wantResponse(t, rec, http.StatusConflict, "agent_in_use")
 	wantResponse(t, rec, http.StatusConflict, `"flows":["Verse"]`)
-	wantResponse(t, callRoute(t, h.GetAgent, http.MethodGet, "/", "", "slug", "poet"), http.StatusOK, "The Poet")
+	wantResponse(t, callRoute(t, h.api.GetAgent, http.MethodGet, "/", "", "slug", "poet"), http.StatusOK, "The Poet")
 
-	wantResponse(t, callRoute(t, h.DeleteFlow, http.MethodDelete, "/", "", "slug", "verse"), http.StatusNoContent, "")
-	wantResponse(t, callRoute(t, h.DeleteAgent, http.MethodDelete, "/", "", "slug", "poet"), http.StatusNoContent, "")
+	wantResponse(t, callRoute(t, h.api.DeleteFlow, http.MethodDelete, "/", "", "slug", "verse"), http.StatusNoContent, "")
+	wantResponse(t, callRoute(t, h.api.DeleteAgent, http.MethodDelete, "/", "", "slug", "poet"), http.StatusNoContent, "")
 }
 
 // TestRegistryRoute_BrokenFile has one file the server cannot read. Everything
@@ -233,7 +233,7 @@ func TestRegistryRoute_BrokenFile(t *testing.T) {
 			wantResponse(t, callRoute(t, k.get, http.MethodGet, "/", "", "slug", "own"), http.StatusOK, k.changedText)
 			wantResponse(t, callRoute(t, k.del, http.MethodDelete, "/", "", "slug", "own"), http.StatusNoContent, "")
 
-			problems := callRoute(t, h.ListDefinitionProblems, http.MethodGet, "/", "")
+			problems := callRoute(t, h.api.ListDefinitionProblems, http.MethodGet, "/", "")
 			wantResponse(t, problems, http.StatusOK, `{"kind":"`+k.kind+`","file":"broken.yaml","reason":"yaml: `)
 
 			wantResponse(t, callRoute(t, k.create, http.MethodPost, "/", `{"slug":"broken",`+k.valid+`}`), http.StatusConflict, k.kind+"_file_taken")
@@ -242,7 +242,7 @@ func TestRegistryRoute_BrokenFile(t *testing.T) {
 			}
 			wantResponse(t, callRoute(t, k.del, http.MethodDelete, "/", "", "slug", "broken"), http.StatusNoContent, "")
 			wantResponse(t, callRoute(t, k.create, http.MethodPost, "/", `{"slug":"broken",`+k.valid+`}`), http.StatusCreated, "")
-			if problems := callRoute(t, h.ListDefinitionProblems, http.MethodGet, "/", "").Body.String(); problems != "[]\n" {
+			if problems := callRoute(t, h.api.ListDefinitionProblems, http.MethodGet, "/", "").Body.String(); problems != "[]\n" {
 				t.Errorf("problems = %s, want none", problems)
 			}
 		})
@@ -279,10 +279,10 @@ func TestRegistryRoute_StorageFailures(t *testing.T) {
 func TestAgentIcon_StaysWithTheAgent(t *testing.T) {
 	t.Parallel()
 	h, dir := newDefinitionHandler(t)
-	wantResponse(t, callRoute(t, h.CreateAgent, http.MethodPost, "/", `{"slug":"hunter","title":"Hunter","icon":"bug"}`), http.StatusCreated, `"icon":"bug"`)
-	wantResponse(t, callRoute(t, h.ListAgents, http.MethodGet, "/", ""), http.StatusOK, `"slug":"hunter","title":"Hunter","icon":"bug"`)
+	wantResponse(t, callRoute(t, h.api.CreateAgent, http.MethodPost, "/", `{"slug":"hunter","title":"Hunter","icon":"bug"}`), http.StatusCreated, `"icon":"bug"`)
+	wantResponse(t, callRoute(t, h.api.ListAgents, http.MethodGet, "/", ""), http.StatusOK, `"slug":"hunter","title":"Hunter","icon":"bug"`)
 	if file, err := os.ReadFile(filepath.Join(dir, "agents", "hunter.yaml")); err != nil || !strings.Contains(string(file), "icon: bug\n") {
 		t.Errorf("the file of the agent is %q, %v", file, err)
 	}
-	wantResponse(t, callRoute(t, h.UpdateAgent, http.MethodPut, "/", `{"title":"Hunter"}`, "slug", "hunter"), http.StatusOK, `"title":"Hunter","multiturn"`)
+	wantResponse(t, callRoute(t, h.api.UpdateAgent, http.MethodPut, "/", `{"title":"Hunter"}`, "slug", "hunter"), http.StatusOK, `"title":"Hunter","multiturn"`)
 }

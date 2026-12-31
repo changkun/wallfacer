@@ -7,6 +7,7 @@ import (
 	"net/http"
 	"testing"
 
+	"latere.ai/x/wallfacer/internal/core"
 	"latere.ai/x/wallfacer/internal/spec"
 	"latere.ai/x/wallfacer/internal/spec/spectest"
 	"latere.ai/x/wallfacer/internal/store"
@@ -89,7 +90,7 @@ func TestSpecRows_FollowTheBoard(t *testing.T) {
 
 	for _, task := range f.tasks(t) {
 		if task.SpecSourcePath == leaf {
-			SpecCompletionHook(func() []spec.Place { return spectest.In(f.ws) }, nil)(task)
+			core.SpecCompletionHook(func() []spec.Place { return spectest.In(f.ws) }, nil)(task)
 		}
 	}
 	f.wantCommit(t, leaf+": mark complete", "specs/README.md", leaf)

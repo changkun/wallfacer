@@ -11,7 +11,6 @@ import (
 	"testing"
 
 	"latere.ai/x/wallfacer/internal/agents"
-
 	"latere.ai/x/wallfacer/internal/pkg/jsonopt"
 )
 
@@ -23,7 +22,7 @@ func TestListAgents_ReturnsBuiltins(t *testing.T) {
 	h, _ := newTestHandlerWithPrompts(t)
 	req := httptest.NewRequest(http.MethodGet, "/api/agents", nil)
 	w := httptest.NewRecorder()
-	h.ListAgents(w, req)
+	h.api.ListAgents(w, req)
 
 	if w.Code != http.StatusOK {
 		t.Fatalf("status = %d, want 200", w.Code)
@@ -65,7 +64,7 @@ func TestGetAgent_ReturnsPromptBody(t *testing.T) {
 	req := httptest.NewRequest(http.MethodGet, "/api/agents/title", nil)
 	req.SetPathValue("slug", "title")
 	w := httptest.NewRecorder()
-	h.GetAgent(w, req)
+	h.api.GetAgent(w, req)
 
 	if w.Code != http.StatusOK {
 		t.Fatalf("status = %d, want 200; body=%s", w.Code, w.Body.String())
@@ -90,7 +89,7 @@ func TestGetAgent_ImplementationHasNoPromptBody(t *testing.T) {
 	req := httptest.NewRequest(http.MethodGet, "/api/agents/impl", nil)
 	req.SetPathValue("slug", "impl")
 	w := httptest.NewRecorder()
-	h.GetAgent(w, req)
+	h.api.GetAgent(w, req)
 
 	if w.Code != http.StatusOK {
 		t.Fatalf("status = %d, want 200", w.Code)

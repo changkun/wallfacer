@@ -15,13 +15,14 @@ import (
 
 	"latere.ai/x/wallfacer/internal/agentsession"
 	"latere.ai/x/wallfacer/internal/comments"
+	"latere.ai/x/wallfacer/internal/core"
 	"latere.ai/x/wallfacer/internal/pkg/jsonopt"
 	"latere.ai/x/wallfacer/internal/project"
 	"latere.ai/x/wallfacer/internal/spec/spectest"
 	"latere.ai/x/wallfacer/internal/testenv/testwait"
 )
 
-func (c *waitingChats) threads(serve http.HandlerFunc, method string, body map[string]any, thread ...string) []commentThread {
+func (c *waitingChats) threads(serve http.HandlerFunc, method string, body map[string]any, thread ...string) []core.CommentThread {
 	c.t.Helper()
 	data, err := json.Marshal(body, jsonopt.Write)
 	if err != nil {
@@ -29,27 +30,27 @@ func (c *waitingChats) threads(serve http.HandlerFunc, method string, body map[s
 	}
 	rec := callRoute(c.t, serve, method, "/comments", string(data), append([]string{"thread"}, append(thread, "")...)[:2]...)
 	wantResponse(c.t, rec, http.StatusOK, "")
-	return decodeResponse[commentList](c.t, rec).Threads
+	return decodeResponse[core.CommentList](c.t, rec).Threads
 }
 
 // comment writes a comment on the title of a spec, and sends it.
-func (c *waitingChats) comment(spec, text string) commentThread {
+func (c *waitingChats) comment(spec, text string) core.CommentThread {
 	c.t.Helper()
 	threads := c.threads(c.h.BeginComment, http.MethodPost, map[string]any{"path": spec, "from": 6, "to": 6, "lines": "# Cache", "text": text})
 	id := threads[len(threads)-1].ID
 	return c.pick(c.threads(c.h.SendComments, http.MethodPost, map[string]any{"threads": []string{id}}), id)
 }
 
-func (c *waitingChats) pick(threads []commentThread, id string) commentThread {
+func (c *waitingChats) pick(threads []core.CommentThread, id string) core.CommentThread {
 	c.t.Helper()
-	i := slices.IndexFunc(threads, func(t commentThread) bool { return t.ID == id })
+	i := slices.IndexFunc(threads, func(t core.CommentThread) bool { return t.ID == id })
 	if i < 0 {
 		c.t.Fatalf("the comment is not among %+v", threads)
 	}
 	return threads[i]
 }
 
-func (c *waitingChats) now(id string) commentThread {
+func (c *waitingChats) now(id string) core.CommentThread {
 	c.t.Helper()
 	return c.pick(c.threads(c.h.ListComments, http.MethodGet, nil), id)
 }
@@ -111,7 +112,7 @@ func TestComments_OnASpecOfAProject(t *testing.T) {
 	c.answers(1, "specs/cache.md").end()
 	c.free()
 	chats := decodeResponse[threadList](t, callRoute(t, c.h.ListAgentSessions, http.MethodGet, "/x", "")).Threads
-	if !slices.ContainsFunc(chats, func(chat threadSummary) bool {
+	if !slices.ContainsFunc(chats, func(chat core.ThreadSummary) bool {
 		return chat.ID == first.Receiver.ID && chat.Project == reports.ID
 	}) {
 		t.Errorf("the chats are %+v", chats)
@@ -140,7 +141,7 @@ func TestComments_TheChatOfASpec(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	if got := *c.now(threads[0].ID).Receiver; got != (commentReceiver{Kind: "chat"}) {
+	if got := *c.now(threads[0].ID).Receiver; got != (core.CommentReceiver{Kind: "chat"}) {
 		t.Errorf("without a chat, the comment goes to %+v", got)
 	}
 }

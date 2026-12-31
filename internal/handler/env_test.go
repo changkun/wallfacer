@@ -39,7 +39,7 @@ func TestUpdateEnvConfig_TriggersAutoPromote(t *testing.T) {
 
 	// Create a backlog task.
 	ctx := context.Background()
-	_, err := h.store.CreateTaskWithOptions(ctx, store.TaskCreateOptions{Prompt: "backlog task"})
+	_, err := h.Store.CreateTaskWithOptions(ctx, store.TaskCreateOptions{Prompt: "backlog task"})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -48,7 +48,7 @@ func TestUpdateEnvConfig_TriggersAutoPromote(t *testing.T) {
 	body := `{"max_parallel_tasks": 1}`
 	req := httptest.NewRequest(http.MethodPut, "/api/env", strings.NewReader(body))
 	w := httptest.NewRecorder()
-	h.UpdateEnvConfig(w, req)
+	h.api.UpdateEnvConfig(w, req)
 
 	if w.Code != http.StatusNoContent {
 		t.Fatalf("expected 204, got %d: %s", w.Code, w.Body.String())
@@ -61,7 +61,7 @@ func TestUpdateEnvConfig_TriggersAutoPromote(t *testing.T) {
 	promoted := false
 	deadline := time.Now().Add(testwait.Limit)
 	for time.Now().Before(deadline) {
-		tasks := h.store.ListTasks(ctx, false)
+		tasks := h.Store.ListTasks(ctx, false)
 		if len(tasks) > 0 && tasks[0].Status != "backlog" {
 			promoted = true
 			break
@@ -70,7 +70,7 @@ func TestUpdateEnvConfig_TriggersAutoPromote(t *testing.T) {
 	}
 
 	if !promoted {
-		tasks := h.store.ListTasks(ctx, false)
+		tasks := h.Store.ListTasks(ctx, false)
 		status := store.TaskStatus("unknown")
 		if len(tasks) > 0 {
 			status = tasks[0].Status
@@ -87,7 +87,7 @@ func TestUpdateEnvConfig_NoAutoPromoteWhenAutoimplementOff(t *testing.T) {
 	// autoimplement is false by default.
 
 	ctx := context.Background()
-	_, err := h.store.CreateTaskWithOptions(ctx, store.TaskCreateOptions{Prompt: "backlog task"})
+	_, err := h.Store.CreateTaskWithOptions(ctx, store.TaskCreateOptions{Prompt: "backlog task"})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -95,7 +95,7 @@ func TestUpdateEnvConfig_NoAutoPromoteWhenAutoimplementOff(t *testing.T) {
 	body := `{"max_parallel_tasks": 1}`
 	req := httptest.NewRequest(http.MethodPut, "/api/env", strings.NewReader(body))
 	w := httptest.NewRecorder()
-	h.UpdateEnvConfig(w, req)
+	h.api.UpdateEnvConfig(w, req)
 
 	if w.Code != http.StatusNoContent {
 		t.Fatalf("expected 204, got %d: %s", w.Code, w.Body.String())
@@ -104,7 +104,7 @@ func TestUpdateEnvConfig_NoAutoPromoteWhenAutoimplementOff(t *testing.T) {
 	// Wait long enough that a goroutine would have run.
 	time.Sleep(100 * time.Millisecond)
 
-	tasks := h.store.ListTasks(ctx, false)
+	tasks := h.Store.ListTasks(ctx, false)
 	if len(tasks) > 0 && tasks[0].Status == "in_progress" {
 		t.Errorf("expected task to remain in backlog when autoimplement is off, got in_progress")
 	}
@@ -162,7 +162,7 @@ func TestUpdateEnvConfig_OpenAIRoundTrip(t *testing.T) {
 	raw, _ := json.Marshal(body, jsonopt.Write)
 	req := httptest.NewRequest(http.MethodPut, "/api/env", strings.NewReader(string(raw)))
 	w := httptest.NewRecorder()
-	h.UpdateEnvConfig(w, req)
+	h.api.UpdateEnvConfig(w, req)
 
 	if w.Code != http.StatusNoContent {
 		t.Fatalf("expected 204, got %d: %s", w.Code, w.Body.String())
@@ -170,7 +170,7 @@ func TestUpdateEnvConfig_OpenAIRoundTrip(t *testing.T) {
 
 	req2 := httptest.NewRequest(http.MethodGet, "/api/env", nil)
 	w2 := httptest.NewRecorder()
-	h.GetEnvConfig(w2, req2)
+	h.api.GetEnvConfig(w2, req2)
 
 	var resp envConfigResponse
 	if err := json.UnmarshalRead(w2.Body, &resp, jsonopt.Read); err != nil {
@@ -196,12 +196,12 @@ func TestUpdateEnvConfig_KeysOfOneField(t *testing.T) {
 		var shown string
 		for _, sent := range []string{"key-secret-wxyz", ""} {
 			w := httptest.NewRecorder()
-			h.UpdateEnvConfig(w, httptest.NewRequest(http.MethodPut, "/api/env", strings.NewReader(`{"`+field+`":"`+sent+`"}`)))
+			h.api.UpdateEnvConfig(w, httptest.NewRequest(http.MethodPut, "/api/env", strings.NewReader(`{"`+field+`":"`+sent+`"}`)))
 			if w.Code != http.StatusNoContent {
 				t.Fatalf("%s %q: expected 204, got %d: %s", field, sent, w.Code, w.Body.String())
 			}
 			w = httptest.NewRecorder()
-			h.GetEnvConfig(w, httptest.NewRequest(http.MethodGet, "/api/env", nil))
+			h.api.GetEnvConfig(w, httptest.NewRequest(http.MethodGet, "/api/env", nil))
 			var resp envConfigResponse
 			if err := json.UnmarshalRead(w.Body, &resp, jsonopt.Read); err != nil {
 				t.Fatalf("decode response: %v", err)
@@ -233,7 +233,7 @@ func TestUpdateEnvConfig_ValidHTTPSBaseURL_AcceptedAndStored(t *testing.T) {
 	body, _ := json.Marshal(map[string]string{"base_url": validURL}, jsonopt.Write)
 	req := httptest.NewRequest(http.MethodPut, "/api/env", strings.NewReader(string(body)))
 	w := httptest.NewRecorder()
-	h.UpdateEnvConfig(w, req)
+	h.api.UpdateEnvConfig(w, req)
 
 	if w.Code != http.StatusNoContent {
 		t.Fatalf("expected 204, got %d: %s", w.Code, w.Body.String())
@@ -242,7 +242,7 @@ func TestUpdateEnvConfig_ValidHTTPSBaseURL_AcceptedAndStored(t *testing.T) {
 	// Verify the value was stored by reading it back.
 	req2 := httptest.NewRequest(http.MethodGet, "/api/env", nil)
 	w2 := httptest.NewRecorder()
-	h.GetEnvConfig(w2, req2)
+	h.api.GetEnvConfig(w2, req2)
 
 	var resp envConfigResponse
 	if err := json.UnmarshalRead(w2.Body, &resp, jsonopt.Read); err != nil {
@@ -262,7 +262,7 @@ func TestUpdateEnvConfig_RejectsUnknownFields(t *testing.T) {
 	body := `{"api_key": "test-key", "unknown_field": true}`
 	req := httptest.NewRequest(http.MethodPut, "/api/env", strings.NewReader(body))
 	w := httptest.NewRecorder()
-	h.UpdateEnvConfig(w, req)
+	h.api.UpdateEnvConfig(w, req)
 
 	if w.Code != http.StatusBadRequest {
 		t.Errorf("expected 400 for unknown fields, got %d: %s", w.Code, w.Body.String())
@@ -285,7 +285,7 @@ func TestUpdateEnvConfig_EmptyOpenAIAPIKeyTreatedAsNoChange(t *testing.T) {
 	body := `{"openai_api_key":""}`
 	req := httptest.NewRequest(http.MethodPut, "/api/env", strings.NewReader(body))
 	w := httptest.NewRecorder()
-	h.UpdateEnvConfig(w, req)
+	h.api.UpdateEnvConfig(w, req)
 	if w.Code != http.StatusNoContent {
 		t.Errorf("expected 204, got %d: %s", w.Code, w.Body.String())
 	}
@@ -308,7 +308,7 @@ func TestUpdateEnvConfig_OpenAIBaseURLSSRFRejected(t *testing.T) {
 	body := `{"openai_base_url":"http://127.0.0.1/v1"}`
 	req := httptest.NewRequest(http.MethodPut, "/api/env", strings.NewReader(body))
 	w := httptest.NewRecorder()
-	h.UpdateEnvConfig(w, req)
+	h.api.UpdateEnvConfig(w, req)
 	if w.Code != http.StatusUnprocessableEntity {
 		t.Errorf("expected 422 for private openai_base_url, got %d: %s", w.Code, w.Body.String())
 	}

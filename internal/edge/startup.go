@@ -29,12 +29,12 @@ import (
 	"latere.ai/x/wallfacer/internal/calendar/google"
 	"latere.ai/x/wallfacer/internal/calendar/mac"
 	"latere.ai/x/wallfacer/internal/constants"
+	"latere.ai/x/wallfacer/internal/core"
 	"latere.ai/x/wallfacer/internal/device"
 	"latere.ai/x/wallfacer/internal/envconfig"
 	"latere.ai/x/wallfacer/internal/executor"
 	"latere.ai/x/wallfacer/internal/flow"
 	"latere.ai/x/wallfacer/internal/github"
-	"latere.ai/x/wallfacer/internal/handler"
 	"latere.ai/x/wallfacer/internal/hookfile"
 	"latere.ai/x/wallfacer/internal/linear"
 	"latere.ai/x/wallfacer/internal/logger"
@@ -120,7 +120,7 @@ func Start(configDir string, cfg ServerConfig, vueDist, docsFS fs.FS) (_ *Server
 	loop(r.StartWorktreeHealthWatcher)
 	loop(r.DescribeTasks)
 
-	app := handler.NewHandler(wsMgr, r, configDir, reg)
+	app := core.New(wsMgr, r, configDir, reg)
 	defer func() {
 		if err != nil {
 			app.Close()
@@ -347,13 +347,13 @@ func newRunner(configDir, envFile string, env envconfig.Config, wsMgr *workspace
 // whether at the start or hours later: finished tasks reach their specs, tasks
 // deleted long ago are purged, and tasks an earlier run left behind go on.
 func prepareStores(ctx context.Context, wsMgr *workspace.Manager, r *runner.Runner) {
-	driftTester := handler.NewDriftTester(r)
+	driftTester := core.NewDriftTester(r)
 	retentionDays := tombstoneRetentionDays()
 	wsMgr.OnStoreOpen(func(snap workspace.Snapshot) {
 		logger.Main.Info("store loaded", "path", snap.ScopedDataDir)
 		places := func() []spec.Place { return wsMgr.SpecPlaces(snap.Key) }
 		//nolint:contextcheck // the hook runs when a task finishes and has no caller's context
-		snap.Store.OnDone = handler.SpecCompletionHook(places, driftTester)
+		snap.Store.OnDone = core.SpecCompletionHook(places, driftTester)
 		snap.Store.PurgeExpiredTombstones(retentionDays)
 		r.RecoverOrphanedTasks(ctx, snap.Store)
 	})

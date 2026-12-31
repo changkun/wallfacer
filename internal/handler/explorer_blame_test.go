@@ -69,7 +69,7 @@ func TestExplorerBlame_WithoutAHistory(t *testing.T) {
 	}
 	writeTestSpec(t, plain, "a.txt", "x\n")
 	b := newStaticWorkspaceHandler(t, []string{repo, plain})
-	kept := b.pages().Dir()
+	kept := b.Pages().Dir()
 	runGit(t, repo, "init", "-q", kept) // as in a home folder that is a repository
 	writeTestSpec(t, kept, "deck.html", "x\n")
 	runGit(t, kept, "add", "-A")

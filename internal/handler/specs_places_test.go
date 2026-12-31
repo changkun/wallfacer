@@ -17,8 +17,8 @@ import (
 	"sync"
 	"testing"
 
+	"latere.ai/x/wallfacer/internal/core"
 	"latere.ai/x/wallfacer/internal/executor"
-	"latere.ai/x/wallfacer/internal/handler"
 	"latere.ai/x/wallfacer/internal/spec"
 	"latere.ai/x/wallfacer/internal/spec/spectest"
 	"latere.ai/x/wallfacer/internal/testenv/testwait"
@@ -259,7 +259,7 @@ func TestSpecsInTheApp(t *testing.T) {
 	// The task is done, and says so where the spec is now.
 	ws, _, err := p.m.WorkspaceByID(p.ws)
 	must(t, err)
-	handler.SpecCompletionHook(func() []spec.Place { return p.m.SpecPlaces(ws.DataKey) }, nil)(tasks[0])
+	core.SpecCompletionHook(func() []spec.Place { return p.m.SpecPlaces(ws.DataKey) }, nil)(tasks[0])
 	if got := p.text(t, repo, path); !strings.Contains(got, "status: complete") {
 		t.Errorf("the spec is %q", got)
 	}
@@ -343,7 +343,7 @@ func TestSpecsPlaces_SeveralWorkspaces(t *testing.T) {
 	p := newPlanner(t, repo, other)
 	second, err := p.m.Create("Second", []string{repo}, "")
 	must(t, err)
-	beside := planner{&api{r: p.r, m: p.m, h: p.h, mux: p.mux, config: p.config, ws: second.ID}, p.agent}
+	beside := planner{&api{r: p.r, m: p.m, app: p.app, mux: p.mux, config: p.config, ws: second.ID}, p.agent}
 
 	p.agent.then(func(executor.Spec) string {
 		write(t, filepath.Join(p.kept(t, repo).Dir, "local", "login.md"), spectest.Validated)

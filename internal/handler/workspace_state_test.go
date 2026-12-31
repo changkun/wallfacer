@@ -8,6 +8,7 @@ import (
 	"slices"
 	"testing"
 
+	"latere.ai/x/wallfacer/internal/core"
 	"latere.ai/x/wallfacer/internal/testenv/testrepo"
 )
 
@@ -19,7 +20,7 @@ func TestGetWorkspace_FoldersWithoutARemote(t *testing.T) {
 	testrepo.Publish(t, published)
 	b := newStaticWorkspaceHandler(t, []string{published, own, plain})
 
-	state := decodeResponse[workspaceState](t, callRoute(t, b.GetWorkspace, http.MethodGet, "/", ""))
+	state := decodeResponse[core.WorkspaceState](t, callRoute(t, b.GetWorkspace, http.MethodGet, "/", ""))
 	if want := []string{own, plain}; !slices.Equal(state.Local, want) {
 		t.Errorf("folders without a remote are %v, want %v", state.Local, want)
 	}

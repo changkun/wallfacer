@@ -21,6 +21,7 @@ import (
 	"latere.ai/x/wallfacer/internal/comments"
 	"latere.ai/x/wallfacer/internal/coordinator"
 	"latere.ai/x/wallfacer/internal/coordinator/client"
+	"latere.ai/x/wallfacer/internal/core"
 	"latere.ai/x/wallfacer/internal/pkg/jsonopt"
 	"latere.ai/x/wallfacer/internal/spec/spectest"
 	"latere.ai/x/wallfacer/internal/speccomment"
@@ -60,15 +61,15 @@ func newCommentServer(t *testing.T) *commentServer {
 }
 
 // theTeam is that of a computer whose workspaces all belong to one organization.
-type theTeam struct{ *Team }
+type theTeam struct{ *core.Team }
 
-func (t theTeam) Of(string) *Team { return t.Team }
-func (t theTeam) Joined() []*Team { return []*Team{t.Team} }
-func (t theTeam) Has(string) bool { return true }
+func (t theTeam) Of(string) *core.Team { return t.Team }
+func (t theTeam) Joined() []*core.Team { return []*core.Team{t.Team} }
+func (t theTeam) Has(string) bool      { return true }
 
 // joinsAs has a computer share comments with a team as one of its members.
-func joinsAs(h *Handler, id string) *Team {
-	t := &Team{
+func joinsAs(h *Handler, id string) *core.Team {
+	t := &core.Team{
 		Member: id, Comments: h.NewCommentRelay(),
 		SharesComments: func() bool { return true }, CannotRead: func(string) bool { return false },
 	}
@@ -77,7 +78,7 @@ func joinsAs(h *Handler, id string) *Team {
 }
 
 // relay is what has the comments of the team at a computer.
-func (c *waitingChats) relay() *CommentRelay { return c.team.Comments }
+func (c *waitingChats) relay() *core.CommentRelay { return c.team.Comments }
 
 // computer connects the computer of a member, with their copy of a spec. It stays connected
 // until the test ends, also when wallfacer starts again there.
@@ -94,8 +95,8 @@ func (s *commentServer) computer(id, spec string) *waitingChats {
 	return c
 }
 
-func (s *commentServer) connects(id string) func(*Handler) *Team {
-	return func(h *Handler) *Team {
+func (s *commentServer) connects(id string) func(*Handler) *core.Team {
+	return func(h *Handler) *core.Team {
 		team := joinsAs(h, id)
 		relay := team.Comments
 		conn := client.NewConnector(client.Config{
@@ -121,12 +122,12 @@ func (s *commentServer) wait(until func() bool) {
 }
 
 // becomes waits until a comment of a computer is as it is meant to be, and returns it.
-func (c *waitingChats) becomes(id string, as func(commentThread) bool) commentThread {
+func (c *waitingChats) becomes(id string, as func(core.CommentThread) bool) core.CommentThread {
 	c.t.Helper()
-	var got commentThread
+	var got core.CommentThread
 	testwait.For(c.t, func() bool {
 		threads := c.threads(c.h.ListComments, http.MethodGet, nil)
-		i := slices.IndexFunc(threads, func(t commentThread) bool { return t.ID == id })
+		i := slices.IndexFunc(threads, func(t core.CommentThread) bool { return t.ID == id })
 		if i < 0 {
 			return false
 		}
@@ -136,8 +137,8 @@ func (c *waitingChats) becomes(id string, as func(commentThread) bool) commentTh
 	return got
 }
 
-func in(state comments.State) func(commentThread) bool {
-	return func(t commentThread) bool { return t.State == state }
+func in(state comments.State) func(core.CommentThread) bool {
+	return func(t core.CommentThread) bool { return t.State == state }
 }
 
 const (
@@ -174,10 +175,10 @@ func TestTeamComments_AnAgentAnswers(t *testing.T) {
 	}
 	// What is said while the agent works is for its next turn.
 	ada.threads(ada.h.AnswerComment, http.MethodPost, map[string]any{"text": "In MB."}, made.ID)
-	kim.becomes(made.ID, func(t commentThread) bool { return len(t.Said) == 2 })
+	kim.becomes(made.ID, func(t core.CommentThread) bool { return len(t.Said) == 2 })
 	asked.say("--- comment 1\nTen entries.")
 	for _, c := range []*waitingChats{kim, ada} {
-		got := c.becomes(made.ID, func(t commentThread) bool { return len(t.Said) == 3 })
+		got := c.becomes(made.ID, func(t core.CommentThread) bool { return len(t.Said) == 3 })
 		last := got.Said[2]
 		if got.State != comments.Open || !last.Agent || last.Text != "Ten entries." || (last.Person == "kim") != (c == ada) {
 			t.Errorf("after the answer there is %+v", got)
@@ -187,7 +188,7 @@ func TestTeamComments_AnAgentAnswers(t *testing.T) {
 	kim.threads(kim.h.SendComments, http.MethodPost, map[string]any{"threads": []string{made.ID}})
 	kim.answers(2, "Person: In MB.").say("--- comment 2\nAbout one.")
 	for _, c := range []*waitingChats{kim, ada} {
-		c.becomes(made.ID, func(t commentThread) bool { return t.State == comments.Answered && len(t.Said) == 4 })
+		c.becomes(made.ID, func(t core.CommentThread) bool { return t.State == comments.Answered && len(t.Said) == 4 })
 	}
 	testwait.For(t, func() bool {
 		kept, err := kim.store.Comments().Threads()
@@ -199,8 +200,8 @@ func TestTeamComments_AnAgentAnswers(t *testing.T) {
 	if got := kim.pick(kim.threads(kim.h.AnswerComment, http.MethodPost, map[string]any{"text": "Not yet."}, made.ID), made.ID); got.State != comments.Open {
 		t.Errorf("a resolved comment with something new is %+v", got)
 	}
-	ada.becomes(made.ID, func(t commentThread) bool { return t.State == comments.Open && len(t.Said) == 5 })
-	list := decodeResponse[commentList](t, callRoute(t, ada.h.ListComments, http.MethodGet, "/comments", ""))
+	ada.becomes(made.ID, func(t core.CommentThread) bool { return t.State == comments.Open && len(t.Said) == 5 })
+	list := decodeResponse[core.CommentList](t, callRoute(t, ada.h.ListComments, http.MethodGet, "/comments", ""))
 	if list.People["kim"].Name != "Kim" || len(list.People) != 2 {
 		t.Errorf("the people are %+v", list.People)
 	}
@@ -241,8 +242,8 @@ func TestTeamComments_NotOnSpecsInTheApp(t *testing.T) {
 	if err := os.Rename(filepath.Join(kim.folder, "specs"), filepath.Join(kim.folder, "notes")); err != nil {
 		t.Fatal(err)
 	}
-	place := kim.h.specPlaces()[0]
-	if err := kim.h.workspace.Specs().Ready(t.Context(), place); err != nil {
+	place := kim.h.SpecPlaces()[0]
+	if err := kim.h.Workspaces.Specs().Ready(t.Context(), place); err != nil {
 		t.Fatal(err)
 	}
 	spectest.Write(t, filepath.Dir(place.Dir), "specs/cache.md", kims)
@@ -288,7 +289,7 @@ func TestTeamComments_WithoutTheTeam(t *testing.T) {
 	bob := s.computer("bob", kims)
 	bob.becomes(kim.threads(kim.h.ListComments, http.MethodGet, nil)[0].ID, in(comments.Open))
 	for _, name := range []string{"cannot read it", "not signed in"} {
-		c := newWaitingChatsOf(t, func(h *Handler) *Team {
+		c := newWaitingChatsOf(t, func(h *Handler) *core.Team {
 			team := joinsAs(h, "")
 			if name == "cannot read it" {
 				team.Member, team.CannotRead = "bob", func(string) bool { return true }
@@ -309,7 +310,7 @@ func TestTeamComments_WithoutTheTeam(t *testing.T) {
 		if got := c.threads(c.h.BeginComment, http.MethodPost, small(7)); len(got) != 1 || got[0].Shared {
 			t.Errorf("%s: there is %+v", name, got)
 		}
-		list := decodeResponse[commentList](t, callRoute(t, c.h.ListComments, http.MethodGet, "/comments", ""))
+		list := decodeResponse[core.CommentList](t, callRoute(t, c.h.ListComments, http.MethodGet, "/comments", ""))
 		if named := slices.Equal(list.Unreadable, []string{commentRepo}); named != (name == "cannot read it") || list.People != nil {
 			t.Errorf("%s: the page is told of %v and %v", name, list.Unreadable, list.People)
 		}
@@ -317,9 +318,9 @@ func TestTeamComments_WithoutTheTeam(t *testing.T) {
 }
 
 // signedOut is a server with a sign-in, whose browser is signed out.
-type signedOut struct{ Host }
+type signedOut struct{ core.Host }
 
-func (signedOut) SignIn() SignIn { return SignIn{Offered: true} }
+func (signedOut) SignIn() core.SignIn { return core.SignIn{Offered: true} }
 
 // What earlier versions have written is where its lines are, or without a place.
 func TestTeamComments_OfEarlierVersions(t *testing.T) {
@@ -477,7 +478,7 @@ func TestTeamComments_InAFullThread(t *testing.T) {
 		http.StatusConflict, "comment_thread_full")
 
 	threads := kim.threads(kim.h.BeginComment, http.MethodPost, small(7))
-	other := threads[slices.IndexFunc(threads, func(t commentThread) bool { return t.ID != full.ID })].ID
+	other := threads[slices.IndexFunc(threads, func(t core.CommentThread) bool { return t.ID != full.ID })].ID
 	kim.threads(kim.h.SendComments, http.MethodPost, map[string]any{"threads": []string{full.ID, other}})
 	kim.answers(1, "How small?").say("--- comment 1\nBecause.\n--- comment 2\nTen entries.")
 	ada.becomes(other, in(comments.Answered))
@@ -513,7 +514,7 @@ func TestTeamComments_AnAnswerThatTheServerHasCut(t *testing.T) {
 	s.put(crowded)
 	kim.stop()
 	kim.start()
-	got := kim.becomes(crowded.ID, func(t commentThread) bool { return len(t.Said) == 3 && t.Said[2].Text == answer.Body })
+	got := kim.becomes(crowded.ID, func(t core.CommentThread) bool { return len(t.Said) == 3 && t.Said[2].Text == answer.Body })
 	if len(answer.Body) >= len(long) || got.State != comments.Answered {
 		t.Errorf("an answer of %d letters has %d, and the thread is %s", len(long), len(answer.Body), got.State)
 	}

@@ -10,15 +10,16 @@ import (
 
 	"github.com/google/uuid"
 
+	"latere.ai/x/wallfacer/internal/failure"
 	"latere.ai/x/wallfacer/internal/logger"
 	"latere.ai/x/wallfacer/internal/reply"
 	"latere.ai/x/wallfacer/internal/runner"
 )
 
 var (
-	failStorage = newFailure(http.StatusInternalServerError, "storage_unreadable",
+	failStorage = failure.New(failure.Fault, "storage_unreadable",
 		"The working copies could not be read.")
-	failFreeing = newFailure(http.StatusInternalServerError, "storage_not_freed",
+	failFreeing = failure.New(failure.Fault, "storage_not_freed",
 		"Not all files could be deleted. See the server log.")
 )
 
@@ -61,7 +62,7 @@ func (h *Handler) FreeStorage(w http.ResponseWriter, r *http.Request) {
 	var answer freed
 	var broken error
 	for _, task := range idle {
-		switch err := h.runner.PutFilesAway(r.Context(), task); {
+		switch err := h.Runner.PutFilesAway(r.Context(), task); {
 		case err == nil:
 			answer.Freed++
 		case stays(err):
@@ -88,7 +89,7 @@ func stays(err error) bool {
 // stored returns what all working copies take, and the tasks of the asking person that have
 // files and no agent at work.
 func (h *Handler) stored(r *http.Request) (answer storage, idle []uuid.UUID, err error) {
-	known, others, err := h.runner.DiskUse(r.Context())
+	known, others, err := h.Runner.DiskUse(r.Context())
 	if err != nil {
 		return storage{}, nil, err
 	}
@@ -98,7 +99,7 @@ func (h *Handler) stored(r *http.Request) (answer storage, idle []uuid.UUID, err
 		answer.Bytes += k.Bytes
 		here[k.Task] = k.Here
 	}
-	for _, open := range h.workspace.Opened() {
+	for _, open := range h.Workspaces.Opened() {
 		for _, t := range open.Store.ListTasks(r.Context(), true) {
 			if here[t.ID] && !t.Status.IsAtWork() {
 				idle = append(idle, t.ID)

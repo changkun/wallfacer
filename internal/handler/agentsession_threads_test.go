@@ -13,9 +13,8 @@ import (
 	"testing"
 
 	"latere.ai/x/wallfacer/internal/agentsession"
-	"latere.ai/x/wallfacer/internal/store"
-
 	"latere.ai/x/wallfacer/internal/pkg/jsonopt"
+	"latere.ai/x/wallfacer/internal/store"
 )
 
 // newAgentSessionHandlerWithThreads returns a handler backed by an agent session
@@ -26,7 +25,7 @@ func newAgentSessionHandlerWithThreads(t *testing.T) *Board {
 	h, _ := newTestHandlerWithWorkspaces(t)
 	p := newAgentSessionWithStore(t)
 	p.Start()
-	h.agentSession = p
+	h.Chats = p
 	return h
 }
 
@@ -60,7 +59,7 @@ func TestListAgentSessions_DefaultChat1(t *testing.T) {
 func TestListAgentSessions_BusyThreadID(t *testing.T) {
 	t.Parallel()
 	h := newAgentSessionHandlerWithThreads(t)
-	id := h.agentSession.Sessions().List(false)[0].ID
+	id := h.Chats.Sessions().List(false)[0].ID
 
 	get := func() string {
 		rec := httptest.NewRecorder()
@@ -76,7 +75,7 @@ func TestListAgentSessions_BusyThreadID(t *testing.T) {
 	if got := get(); got != "" {
 		t.Errorf("idle busy_thread_id = %q, want empty", got)
 	}
-	defer beginTurn(t, h.agentSession, id).End()
+	defer beginTurn(t, h.Chats, id).End()
 	if got := get(); got != id {
 		t.Errorf("busy_thread_id = %q, want %q", got, id)
 	}
@@ -212,10 +211,10 @@ func TestDeleteAgentSession_RejectsInFlight(t *testing.T) {
 	var created map[string]any
 	_ = json.Unmarshal(rec.Body.Bytes(), &created, jsonopt.Read)
 	id := created["id"].(string)
-	if err := h.agentSession.Sessions().Archive(id); err != nil {
+	if err := h.Chats.Sessions().Archive(id); err != nil {
 		t.Fatalf("archive: %v", err)
 	}
-	defer beginTurn(t, h.agentSession, id).End()
+	defer beginTurn(t, h.Chats, id).End()
 
 	rec = httptest.NewRecorder()
 	req = httptest.NewRequest(http.MethodDelete, "/api/agent/sessions/"+id, nil)
@@ -229,10 +228,10 @@ func TestDeleteAgentSession_RejectsInFlight(t *testing.T) {
 func TestArchiveAgentSession_RejectsInFlight(t *testing.T) {
 	t.Parallel()
 	h := newAgentSessionHandlerWithThreads(t)
-	threads := h.agentSession.Sessions().List(false)
+	threads := h.Chats.Sessions().List(false)
 	id := threads[0].ID
 	// Simulate an exec in flight owned by this thread.
-	defer beginTurn(t, h.agentSession, id).End()
+	defer beginTurn(t, h.Chats, id).End()
 
 	rec := httptest.NewRecorder()
 	req := httptest.NewRequest(http.MethodPatch,
@@ -267,7 +266,7 @@ func TestPatchAgentSession_Activate(t *testing.T) {
 	if rec.Code != http.StatusOK {
 		t.Fatalf("activate status = %d: %s", rec.Code, rec.Body.String())
 	}
-	if got := h.agentSession.Sessions().ActiveID(); got != id {
+	if got := h.Chats.Sessions().ActiveID(); got != id {
 		t.Errorf("active id = %q, want %q", got, id)
 	}
 }
@@ -277,7 +276,7 @@ func TestPatchAgentSession_Activate(t *testing.T) {
 func TestPatchAgentSession_RejectsEmptyBody(t *testing.T) {
 	t.Parallel()
 	h := newAgentSessionHandlerWithThreads(t)
-	id := h.agentSession.Sessions().List(false)[0].ID
+	id := h.Chats.Sessions().List(false)[0].ID
 
 	rec := httptest.NewRecorder()
 	req := httptest.NewRequest(http.MethodPatch, "/api/agent/sessions/"+id,
@@ -351,7 +350,7 @@ func TestCreateThread_TaskMode(t *testing.T) {
 	h := newAgentSessionHandlerWithThreads(t)
 
 	// Create a real task in the store so focused_task validation passes.
-	task, err := h.store.CreateTaskWithOptions(context.Background(), store.TaskCreateOptions{
+	task, err := h.Store.CreateTaskWithOptions(context.Background(), store.TaskCreateOptions{
 		Prompt: "test task for thread",
 	})
 	if err != nil {
@@ -476,16 +475,16 @@ func TestCascade_UnarchivesOnTaskUnarchive(t *testing.T) {
 	ctx := context.Background()
 
 	// Create a done task so we can archive it.
-	task, err := h.store.CreateTaskWithOptions(ctx, store.TaskCreateOptions{Prompt: "unarchive cascade"})
+	task, err := h.Store.CreateTaskWithOptions(ctx, store.TaskCreateOptions{Prompt: "unarchive cascade"})
 	if err != nil {
 		t.Fatalf("CreateTask: %v", err)
 	}
-	if err := h.store.ForceUpdateTaskStatus(ctx, task.ID, store.TaskStatusDone); err != nil {
+	if err := h.Store.ForceUpdateTaskStatus(ctx, task.ID, store.TaskStatusDone); err != nil {
 		t.Fatalf("ForceUpdateTaskStatus: %v", err)
 	}
 
 	// Pin the agent session thread to this task.
-	tm := h.agentSession.Sessions()
+	tm := h.Chats.Sessions()
 	threads := tm.List(false)
 	if len(threads) == 0 {
 		t.Fatal("expected at least one thread")
@@ -530,15 +529,15 @@ func TestCascade_ManuallyUnarchivedThreadStaysAfterTaskReArchive(t *testing.T) {
 	h := newAgentSessionHandlerWithThreads(t)
 	ctx := context.Background()
 
-	task, err := h.store.CreateTaskWithOptions(ctx, store.TaskCreateOptions{Prompt: "re-archive test"})
+	task, err := h.Store.CreateTaskWithOptions(ctx, store.TaskCreateOptions{Prompt: "re-archive test"})
 	if err != nil {
 		t.Fatalf("CreateTask: %v", err)
 	}
-	if err := h.store.ForceUpdateTaskStatus(ctx, task.ID, store.TaskStatusDone); err != nil {
+	if err := h.Store.ForceUpdateTaskStatus(ctx, task.ID, store.TaskStatusDone); err != nil {
 		t.Fatalf("ForceUpdateTaskStatus: %v", err)
 	}
 
-	tm := h.agentSession.Sessions()
+	tm := h.Chats.Sessions()
 	threads := tm.List(false)
 	threadID := threads[0].ID
 	pinThreadToTask(t, tm, threadID, task.ID.String())
@@ -564,7 +563,7 @@ func TestCascade_ManuallyUnarchivedThreadStaysAfterTaskReArchive(t *testing.T) {
 	// Unarchive the task then archive it again — thread should NOT be
 	// re-cascade-archived because flag=true signals user intent to keep it
 	// visible.
-	if err := h.store.SetTaskArchived(ctx, task.ID, false); err != nil {
+	if err := h.Store.SetTaskArchived(ctx, task.ID, false); err != nil {
 		t.Fatalf("SetTaskArchived false: %v", err)
 	}
 	_ = patchTaskAction(t, h, task.ID, `{"archived":true}`)

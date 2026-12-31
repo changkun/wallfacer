@@ -19,8 +19,8 @@ import (
 	"latere.ai/x/pkg/metrics"
 
 	"latere.ai/x/wallfacer/internal/calendar"
+	"latere.ai/x/wallfacer/internal/core"
 	"latere.ai/x/wallfacer/internal/edge/edgetest"
-	"latere.ai/x/wallfacer/internal/handler"
 	"latere.ai/x/wallfacer/internal/runner"
 	"latere.ai/x/wallfacer/internal/store/storetest"
 	"latere.ai/x/wallfacer/internal/testenv/testwait"
@@ -58,8 +58,8 @@ func writeFile(t *testing.T, path, content string) {
 }
 
 // newApp returns the app with these workspaces, which the test closes when it ends.
-func newApp(t *testing.T, m *workspace.Manager, r runner.Interface, configDir string) *handler.Handler {
-	app := handler.NewHandler(m, r, configDir, metrics.NewRegistry())
+func newApp(t *testing.T, m *workspace.Manager, r runner.Interface, configDir string) *core.App {
+	app := core.New(m, r, configDir, metrics.NewRegistry())
 	t.Cleanup(func() { // before the files of the test are removed
 		app.Close()
 		testwait.For(t, func() bool { return len(app.PendingBackground()) == 0 })

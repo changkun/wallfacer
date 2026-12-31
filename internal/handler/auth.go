@@ -11,17 +11,18 @@ import (
 
 	"latere.ai/x/wallfacer/internal/account"
 	"latere.ai/x/wallfacer/internal/envconfig"
+	"latere.ai/x/wallfacer/internal/failure"
 	"latere.ai/x/wallfacer/internal/harness"
 	"latere.ai/x/wallfacer/internal/programlogin"
 	"latere.ai/x/wallfacer/internal/reply"
 )
 
 var (
-	failNoSignIn = newFailure(http.StatusNotFound, "sign_in_unknown",
+	failNoSignIn = failure.New(failure.NotFound, "sign_in_unknown",
 		"Signing in to this account is not supported.")
-	failNoProgram = newFailure(http.StatusConflict, "sign_in_not_installed",
+	failNoProgram = failure.New(failure.Conflict, "sign_in_not_installed",
 		"The command line tool of this account is not installed. Install it and try again.")
-	failSignInNotStarted = newFailure(http.StatusInternalServerError, "sign_in_not_started",
+	failSignInNotStarted = failure.New(failure.Fault, "sign_in_not_started",
 		"The sign-in could not be started. See the server log.")
 )
 
@@ -59,7 +60,7 @@ func (h *Handler) StartSignIn(w http.ResponseWriter, r *http.Request) {
 	if !ok {
 		return
 	}
-	bin, err := h.runner.Computer().Binaries.Find(id)
+	bin, err := h.Runner.Computer().Binaries.Find(id)
 	if err != nil {
 		fail(w, r, failNoProgram, err)
 		return
@@ -101,7 +102,7 @@ func (h *Handler) SignInStatus(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 		var own harness.Own
-		if bin, err := h.runner.Computer().Binaries.Find(id); err == nil { // without it nobody is signed in
+		if bin, err := h.Runner.Computer().Binaries.Find(id); err == nil { // without it nobody is signed in
 			own = programlogin.Own(r.Context(), bin, login)
 		}
 		is.By, is.SignedIn = login.By(os.Environ(), settings, own), own.Has == harness.OwnSignIn

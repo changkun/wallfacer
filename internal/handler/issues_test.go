@@ -59,7 +59,7 @@ func newIssueFixture(t *testing.T) *issueFixture {
 			"errors": []any{map[string]any{"type": "NOT_FOUND", "message": "Could not resolve to an Issue"}},
 		}
 	})
-	f.h.SetGitHub(github.NewConnection(func() github.App { return f.gh.App }, f.gh.Connected("me")))
+	f.app.SetGitHub(github.NewConnection(func() github.App { return f.gh.App }, f.gh.Connected("me")))
 	return f
 }
 
@@ -261,16 +261,16 @@ func TestATaskNamesAnIssueAsLinearDoes(t *testing.T) {
 func TestIssues_WithoutGitHub(t *testing.T) {
 	t.Parallel()
 	f := newIssueFixture(t)
-	f.h.SetGitHub(github.NewConnection(func() github.App { return f.gh.App }, &githubtest.Kept{}))
+	f.app.SetGitHub(github.NewConnection(func() github.App { return f.gh.App }, &githubtest.Kept{}))
 	wantReply(t, f.do(http.MethodGet, "/issues", ""), http.StatusOK, `{"issues":[],"unread":[],"unconnected":["github"]}`)
 	wantReply(t, f.do(http.MethodGet, "/issues/text?url="+queryEscape(f.gh.URL+"/o/one/issues/1"), ""), http.StatusUnauthorized, "github_not_connected")
-	f.h.SetGitHub(nil)
+	f.app.SetGitHub(nil)
 	for _, path := range []string{"/issues", "/issues/text?url=x"} {
 		wantReply(t, f.do(http.MethodGet, path, ""), http.StatusServiceUnavailable, "github_not_set_up")
 	}
 
 	alone := newManagedAPI(t, newRepo(t))
-	alone.h.SetGitHub(github.NewConnection(func() github.App { return f.gh.App }, f.gh.Connected("me")))
+	alone.app.SetGitHub(github.NewConnection(func() github.App { return f.gh.App }, f.gh.Connected("me")))
 	wantReply(t, alone.do(http.MethodGet, "/issues", ""), http.StatusOK, `{"issues":[],"unread":[],"unconnected":[]}`)
 }
 
@@ -342,7 +342,7 @@ func TestIssues_WhenOneTrackerCannotBeRead(t *testing.T) {
 		t.Errorf("without GitHub there are %s, without %v", got, got.Unread)
 	}
 	// Who works with Linear alone misses nothing of GitHub.
-	f.h.SetGitHub(github.NewConnection(func() github.App { return f.gh.App }, &githubtest.Kept{}))
+	f.app.SetGitHub(github.NewConnection(func() github.App { return f.gh.App }, &githubtest.Kept{}))
 	if got := f.list(t); got.String() != "ENG-1" || len(got.Unread) != 0 || !slices.Equal(got.Unconnected, []string{"github"}) {
 		t.Errorf("without a connection to GitHub there are %s, without %v, and %v are not connected", got, got.Unread, got.Unconnected)
 	}
@@ -389,6 +389,6 @@ func TestAnIssueOfLinearBecomesATask(t *testing.T) {
 			t.Errorf("%q: %d %s, want %s", query, rec.Code, rec.Body, code)
 		}
 	}
-	f.h.SetLinear(nil)
+	f.app.SetLinear(nil)
 	wantReply(t, f.do(http.MethodGet, "/issues/text?name=ENG-12", ""), http.StatusBadRequest, "issue_address_invalid")
 }

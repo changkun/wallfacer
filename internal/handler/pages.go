@@ -10,18 +10,20 @@ import (
 	"path/filepath"
 	"time"
 
+	"latere.ai/x/wallfacer/internal/core"
+	"latere.ai/x/wallfacer/internal/failure"
 	"latere.ai/x/wallfacer/internal/page"
 	"latere.ai/x/wallfacer/internal/reply"
 )
 
 var (
-	failPagesUnreadable = newFailure(http.StatusInternalServerError, "pages_unreadable",
+	failPagesUnreadable = failure.New(failure.Fault, "pages_unreadable",
 		"The artifacts could not be read. See the server log.")
-	failPageNotFound = newFailure(http.StatusNotFound, "page_not_found",
+	failPageNotFound = failure.New(failure.NotFound, "page_not_found",
 		"This artifact does not exist or was deleted.")
-	failNoWebPage = newFailure(http.StatusBadRequest, "file_no_web_page",
+	failNoWebPage = failure.New(failure.Invalid, "file_no_web_page",
 		"This file is not a web page.")
-	failPageNotDeleted = newFailure(http.StatusInternalServerError, "page_not_deleted",
+	failPageNotDeleted = failure.New(failure.Fault, "page_not_deleted",
 		"The artifact could not be deleted. See the server log.")
 )
 
@@ -32,11 +34,6 @@ var (
 // is not bound by the sandbox, or a link to another website would open a broken
 // one; a page in such a window brings this policy with it again.
 const pagePolicy = "sandbox allow-scripts allow-forms allow-modals allow-downloads allow-popups allow-popups-to-escape-sandbox"
-
-// pages returns the pages that Wallfacer keeps for the workspace, which the console calls artifacts.
-func (b *Board) pages() page.Folder {
-	return page.Of(filepath.Join(b.workspace.DataDir, b.key))
-}
 
 // pageFile is a web page or a picture that a browser can show.
 //
@@ -58,16 +55,16 @@ type pageList struct {
 // ListPages lists the pages that Wallfacer keeps for the workspace, the one that changed last
 // first. Those of a repository are files like any other, see [Board.ExplorerPage].
 func (b *Board) ListPages(w http.ResponseWriter, r *http.Request) {
-	files, err := b.pages().List()
+	files, err := b.Pages().List()
 	if err != nil {
 		fail(w, r, failPagesUnreadable, err)
 		return
 	}
-	folder := b.pages().Dir()
+	folder := b.Pages().Dir()
 	list := make([]pageFile, len(files))
 	for i, file := range files {
 		list[i] = pageFile{
-			Folder: folder, Path: file.Path, Part: file.Part, URL: b.pageTickets.address(folder, file.Path),
+			Folder: folder, Path: file.Path, Part: file.Part, URL: b.api.pageTickets.address(folder, file.Path),
 			Size: file.Size, Modified: file.Modified,
 		}
 	}
@@ -80,29 +77,29 @@ func (b *Board) ListPages(w http.ResponseWriter, r *http.Request) {
 func (b *Board) ExplorerPage(w http.ResponseWriter, r *http.Request) {
 	path, info, refused := b.findFile(r)
 	if refused != nil {
-		refused.answer(w, r)
+		refuse(w, r, refused)
 		return
 	}
-	folder, name := filepath.Split(path.real)
+	folder, name := filepath.Split(path.Real)
 	if !page.IsWebPage(name) {
 		fail(w, r, failNoWebPage, nil)
 		return
 	}
 	workspace := r.URL.Query().Get("workspace")
-	within, err := filepath.Rel(workspace, path.named)
+	within, err := filepath.Rel(workspace, path.Named)
 	if err != nil {
-		fail(w, r, failFileOutside, err)
+		fail(w, r, core.FailFileOutside, err)
 		return
 	}
 	reply.JSON(w, http.StatusOK, pageFile{
-		Folder: workspace, Path: filepath.ToSlash(within), URL: b.pageTickets.address(filepath.Clean(folder), name),
+		Folder: workspace, Path: filepath.ToSlash(within), URL: b.api.pageTickets.address(filepath.Clean(folder), name),
 		Size: info.Size(), Modified: info.ModTime(),
 	})
 }
 
 // DeletePage deletes the page at ?path= for good, which is one that Wallfacer keeps.
 func (b *Board) DeletePage(w http.ResponseWriter, r *http.Request) {
-	switch err := b.pages().Delete(r.URL.Query().Get("path")); {
+	switch err := b.Pages().Delete(r.URL.Query().Get("path")); {
 	case errors.Is(err, page.ErrNotFound):
 		fail(w, r, failPageNotFound, nil)
 	case err != nil:

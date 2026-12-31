@@ -197,7 +197,7 @@ func TestStreamRoute_CountsAfterReplay(t *testing.T) {
 	f := newDispatchFixture(t)
 	seedTask(t, f.store, store.TaskStatusWaiting)
 	rec := newSyncSSERecorder()
-	startStream(t, f.h.StreamTasks, rec, "/api/tasks/stream?last_event_id="+f.h.eventID(0))
+	startStream(t, f.h.StreamTasks, rec, "/api/tasks/stream?last_event_id="+f.h.EventID(0))
 	if !waitForBody(rec, "event: counts\n", testwait.Limit) {
 		t.Errorf("sent %q, want the counts", rec.body())
 	}
@@ -216,7 +216,7 @@ func TestStreamRoute_TaskStreamClientLeaves(t *testing.T) {
 	for _, tc := range []struct{ name, after, query string }{
 		{"at the snapshot", "", ""},
 		{"after the snapshot", "]\n\n", ""},
-		{"at a replayed change", "", "?last_event_id=" + f.h.eventID(0)},
+		{"at a replayed change", "", "?last_event_id=" + f.h.EventID(0)},
 	} {
 		client := newDroppedClient(tc.after)
 		done, _ := startStream(t, f.h.StreamTasks, client, target+tc.query)

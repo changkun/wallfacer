@@ -11,13 +11,12 @@ import (
 	"net/url"
 	"slices"
 	"strings"
-	"sync"
 	"time"
 
-	"latere.ai/x/wallfacer/internal/github"
+	"latere.ai/x/wallfacer/internal/core"
+	"latere.ai/x/wallfacer/internal/failure"
 	"latere.ai/x/wallfacer/internal/issues"
 	"latere.ai/x/wallfacer/internal/linear"
-	"latere.ai/x/wallfacer/internal/logger"
 	"latere.ai/x/wallfacer/internal/reply"
 	"latere.ai/x/wallfacer/internal/shipping"
 	"latere.ai/x/wallfacer/internal/store"
@@ -26,107 +25,8 @@ import (
 // A task can begin with an issue of a tracker. The person chooses one, reads its text as the
 // prompt of a new task, and starts it. How issues come to the Inbox is in inbox_issues.go.
 
-var (
-	failIssueAddress = newFailure(http.StatusBadRequest, "issue_address_invalid",
-		"This is not an issue of a connected GitHub account or Linear workspace.")
-	failIssueNotFound = newFailure(http.StatusNotFound, "issue_not_found",
-		"Issue not found, or the connection has no access to its repository.")
-	failIssuesForbidden = newFailure(http.StatusForbidden, "issues_forbidden",
-		"The GitHub connection cannot read issues. Allow “Issues: Read-only” in the settings of its app on GitHub.")
-)
-
-const (
-	// atOnce is how many questions for issues one request has at the same time.
-	atOnce = 8
-	// longestAsk is how long one of them can take. The issues of the other trackers wait for
-	// it.
-	longestAsk = 15 * time.Second
-)
-
-// issuePlace is a tracker with what a workspace needs of it.
-type issuePlace struct {
-	issues.Tracker
-	name store.Tracker
-	// sources returns where the issues of the workspace are listed. For some trackers this needs
-	// a connection.
-	sources func(ctx context.Context) ([]string, error)
-	// failure returns the answer for a question that the tracker refused.
-	failure func(error) failure
-}
-
-// issuePlaces returns the trackers that this server can ask.
-func (b *Board) issuePlaces() []issuePlace {
-	var all []issuePlace
-	if b.github != nil {
-		all = append(all, issuePlace{github.Tracker{Connection: b.github}, store.TrackerGitHub, b.issueRepositories, githubIssueFailure})
-	}
-	if b.linear != nil {
-		all = append(all, issuePlace{b.linear, store.TrackerLinear, b.issueTeams, linearFailure})
-	}
-	return all
-}
-
-// hasIssues reports whether there is a tracker with issues for the workspace.
-func (b *Board) hasIssues(ctx context.Context) bool {
-	if b.isOnGitHub(ctx) {
-		return true
-	}
-	if b.linear == nil {
-		return false
-	}
-	status, err := b.linear.Status()
-	if err != nil {
-		logger.Handler.WarnContext(ctx, "it is not known whether Linear is connected", "error", err)
-	}
-	return status.Connected
-}
-
-// about returns what a task for an issue is about.
-func (p issuePlace) about(text issues.Text) store.About {
-	return store.About{Kind: store.AboutIssue, Tracker: p.name, Source: text.Source, ID: text.ID, Title: text.Title, URL: text.URL}
-}
-
-// issueRepositories returns the repositories of the workspace on GitHub.
-func (b *Board) issueRepositories(context.Context) ([]string, error) {
-	var names []string
-	for _, remote := range b.reposOnGitHub() {
-		names = append(names, remote.Repo.String())
-	}
-	return names, nil
-}
-
-// issueTeams returns the keys of the teams in Linear whose issues the workspace shows: those
-// that were chosen for it, or all that the person is in.
-func (b *Board) issueTeams(ctx context.Context) ([]string, error) {
-	status, err := b.linear.Status()
-	if err != nil {
-		return nil, err
-	}
-	if !status.Connected {
-		return nil, issues.ErrNotConnected
-	}
-	if chosen := b.record().LinearTeams; len(chosen) > 0 {
-		return chosen, nil
-	}
-	teams, err := b.linear.Teams(ctx)
-	var keys []string
-	for _, team := range teams {
-		keys = append(keys, team.Key)
-	}
-	return keys, err
-}
-
-// githubIssueFailure is githubFailure for a question about issues, which an app can be
-// forbidden to read.
-func githubIssueFailure(err error) failure {
-	switch {
-	case errors.Is(err, issues.ErrForbidden):
-		return failIssuesForbidden
-	case errors.Is(err, issues.ErrNotFound):
-		return failIssueNotFound
-	}
-	return githubFailure(err)
-}
+var failIssueAddress = failure.New(failure.Invalid, "issue_address_invalid",
+	"This is not an issue of a connected GitHub account or Linear workspace.")
 
 // issueList has what there is to do for a workspace in all trackers. Issues of the person
 // come first, then the last changed.
@@ -172,114 +72,48 @@ type unreadIssues struct {
 
 // ListIssues answers with the open issues for the workspace.
 func (b *Board) ListIssues(w http.ResponseWriter, r *http.Request) {
-	places := b.issuePlaces()
+	places := b.IssuePlaces()
 	if len(places) == 0 {
 		fail(w, r, failGitHubNotSetUp, nil)
 		return
 	}
-	list, refused := listed(askForIssues(r.Context(), places, everyOpen))
+	list, refused := listed(core.AskForIssues(r.Context(), places, everyOpen))
 	if refused != nil {
-		fail(w, r, refused.failure, refused.cause)
+		fail(w, r, refused.Failure, refused.Cause)
 		return
 	}
-	tasks := b.store.ListTasks(r.Context(), true)
+	tasks := b.Store.ListTasks(r.Context(), true)
 	for i, issue := range list.Issues {
 		list.Issues[i].Task = lastTaskFor(tasks, issue)
 	}
 	reply.JSON(w, http.StatusOK, list)
 }
 
-// reposOnGitHub returns the repositories that the folders of the workspace come from, each
-// once.
-func (b *Board) reposOnGitHub() []shipping.Remote {
-	var remotes []shipping.Remote
-	for _, folder := range b.Folders() {
-		if remote := b.remoteOf(folder); remote != nil && !slices.Contains(remotes, *remote) {
-			remotes = append(remotes, *remote)
-		}
-	}
-	return remotes
-}
-
-// pagesOnGitHub returns the addresses of these repositories.
-func (b *Board) pagesOnGitHub() []string {
-	pages := []string{}
-	for _, remote := range b.reposOnGitHub() {
-		pages = append(pages, remote.URL)
-	}
-	return pages
-}
-
-// openIssues is what a tracker says of one source. The source is empty when the tracker did
-// not say which there are.
-type openIssues struct {
-	at     issuePlace
-	source string
-	issues []issues.Issue
-	err    error
-}
-
-func everyOpen(ctx context.Context, place issuePlace, source string) ([]issues.Issue, error) {
+func everyOpen(ctx context.Context, place core.IssuePlace, source string) ([]issues.Issue, error) {
 	return place.Open(ctx, source)
-}
-
-// askForIssues asks each place for the issues of its sources that list returns, several at once.
-func askForIssues(ctx context.Context, places []issuePlace, list func(ctx context.Context, place issuePlace, source string) ([]issues.Issue, error)) []openIssues {
-	of := make([][]openIssues, len(places))
-	free := make(chan struct{}, atOnce)
-	ask := func(question func(ctx context.Context)) {
-		free <- struct{}{}
-		defer func() { <-free }()
-		ctx, done := context.WithTimeout(ctx, longestAsk)
-		defer done()
-		question(ctx)
-	}
-	var asking sync.WaitGroup
-	for i, place := range places {
-		asking.Go(func() {
-			var sources []string
-			var err error
-			ask(func(ctx context.Context) { sources, err = place.sources(ctx) })
-			if err != nil {
-				of[i] = []openIssues{{at: place, err: err}}
-				return
-			}
-			of[i] = make([]openIssues, len(sources))
-			for j, source := range sources {
-				asking.Go(func() {
-					ask(func(ctx context.Context) {
-						found, err := list(ctx, place, source)
-						of[i][j] = openIssues{place, source, found, err}
-					})
-				})
-			}
-		})
-	}
-	asking.Wait()
-	return slices.Concat(of...)
 }
 
 // listed makes one list of all answers. It refuses when none could be read and connecting a
 // tracker would not help.
-func listed(answers []openIssues) (issueList, *refusal) {
+func listed(answers []core.OpenIssues) (issueList, *core.Refusal) {
 	list := issueList{Issues: []issueNote{}, Unread: []unreadIssues{}, Unconnected: []store.Tracker{}}
-	var refused *refusal
+	var refused *core.Refusal
 	read := false
 	for _, a := range answers {
-		if a.err == nil {
+		if a.Err == nil {
 			read = true
 			list.add(a)
 			continue
 		}
-		never, ended := errors.Is(a.err, issues.ErrNotConnected), errors.Is(a.err, issues.ErrEnded)
-		if (never || ended) && !slices.Contains(list.Unconnected, a.at.name) {
-			list.Unconnected = append(list.Unconnected, a.at.name)
+		never, ended := errors.Is(a.Err, issues.ErrNotConnected), errors.Is(a.Err, issues.ErrEnded)
+		if (never || ended) && !slices.Contains(list.Unconnected, a.At.Name) {
+			list.Unconnected = append(list.Unconnected, a.At.Name)
 		}
 		if never {
 			continue
 		}
-		why := &refusal{failure: a.at.failure(a.err), cause: a.err}
-		list.miss(a, why.failure)
+		why := &core.Refusal{Failure: a.At.Failure(a.Err), Cause: a.Err}
+		list.miss(a, why.Failure)
 		if !ended {
 			refused = cmp.Or(refused, why)
 		}
@@ -299,24 +133,24 @@ func listed(answers []openIssues) (issueList, *refusal) {
 	return list, nil
 }
 
-func (l *issueList) add(a openIssues) {
-	for _, issue := range a.issues {
+func (l *issueList) add(a core.OpenIssues) {
+	for _, issue := range a.Issues {
 		l.Issues = append(l.Issues, issueNote{
-			Tracker: a.at.name, Source: issue.Source, ID: issue.ID, Title: issue.Title, URL: issue.URL, Author: issue.Author, Mine: issue.Mine, UpdatedAt: issue.UpdatedAt,
+			Tracker: a.At.Name, Source: issue.Source, ID: issue.ID, Title: issue.Title, URL: issue.URL, Author: issue.Author, Mine: issue.Mine, UpdatedAt: issue.UpdatedAt,
 		})
 	}
 }
 
 // miss notes a source that could not be read, with those that are missing for the same
 // reason.
-func (l *issueList) miss(a openIssues, why failure) {
-	at := slices.IndexFunc(l.Unread, func(u unreadIssues) bool { return u.Tracker == a.at.name && u.Code == why.Code() })
+func (l *issueList) miss(a core.OpenIssues, why failure.Failure) {
+	at := slices.IndexFunc(l.Unread, func(u unreadIssues) bool { return u.Tracker == a.At.Name && u.Code == why.Code() })
 	if at < 0 {
 		at = len(l.Unread)
-		l.Unread = append(l.Unread, unreadIssues{Tracker: a.at.name, Sources: []string{}, Code: why.Code(), Message: why.Message()})
+		l.Unread = append(l.Unread, unreadIssues{Tracker: a.At.Name, Sources: []string{}, Code: why.Code(), Message: why.Message()})
 	}
-	if a.source != "" {
-		l.Unread[at].Sources = append(l.Unread[at].Sources, a.source)
+	if a.Source != "" {
+		l.Unread[at].Sources = append(l.Unread[at].Sources, a.Source)
 	}
 }
 
@@ -349,7 +183,7 @@ type issueText struct {
 // or by a name that has its source in it, such as ENG-123. It can be any that the connection
 // reaches, such as one of the repository that a project keeps for its issues.
 func (b *Board) GetIssueText(w http.ResponseWriter, r *http.Request) {
-	places := b.issuePlaces()
+	places := b.IssuePlaces()
 	if len(places) == 0 {
 		fail(w, r, failGitHubNotSetUp, nil)
 		return
@@ -361,17 +195,17 @@ func (b *Board) GetIssueText(w http.ResponseWriter, r *http.Request) {
 	}
 	text, err := place.Read(r.Context(), ref)
 	if err != nil {
-		fail(w, r, place.failure(err), err)
+		fail(w, r, place.Failure(err), err)
 		return
 	}
-	reply.JSON(w, http.StatusOK, issueText{About: place.about(text), Prompt: issues.Prompt(text)})
+	reply.JSON(w, http.StatusOK, issueText{About: place.About(text), Prompt: issues.Prompt(text)})
 }
 
 // issueNamed returns the issue that a request is about, and the tracker that has it.
-func issueNamed(places []issuePlace, query url.Values) (issuePlace, issues.Ref, bool) {
+func issueNamed(places []core.IssuePlace, query url.Values) (core.IssuePlace, issues.Ref, bool) {
 	name, address := query.Get("name"), query.Get("url")
 	for _, place := range places {
-		if name != "" && place.name == store.TrackerLinear {
+		if name != "" && place.Name == store.TrackerLinear {
 			ref, ok := linear.Named(name)
 			return place, ref, ok
 		}
@@ -379,5 +213,5 @@ func issueNamed(places []issuePlace, query url.Values) (issuePlace, issues.Ref, 
 			return place, ref, true
 		}
 	}
-	return issuePlace{}, issues.Ref{}, false
+	return core.IssuePlace{}, issues.Ref{}, false
 }

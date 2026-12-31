@@ -1,0 +1,223 @@
+// SPDX-FileCopyrightText: 2026 Changkun Ou
+// SPDX-License-Identifier: MIT
+
+package core
+
+import (
+	"cmp"
+	"context"
+	"encoding/json/v2"
+	"math"
+	"slices"
+	"sync"
+	"time"
+
+	"latere.ai/x/wallfacer/internal/analytics"
+	"latere.ai/x/wallfacer/internal/logger"
+	"latere.ai/x/wallfacer/internal/pkg/jsonopt"
+	"latere.ai/x/wallfacer/internal/store"
+)
+
+// PhaseStats holds aggregate latency statistics for a single execution phase.
+type PhaseStats struct {
+	Count int   `json:"count"`
+	SumMs int64 `json:"sum_ms"`
+	MinMs int64 `json:"min_ms"`
+	P50Ms int64 `json:"p50_ms"`
+	P95Ms int64 `json:"p95_ms"`
+	P99Ms int64 `json:"p99_ms"`
+	MaxMs int64 `json:"max_ms"`
+}
+
+// spanStatsCache holds a single cached GetSpanStats response with a TTL.
+type spanStatsCache struct {
+	mu        sync.Mutex
+	resp      *Timings
+	about     spanStatsKey
+	expiresAt time.Time
+}
+
+// spanStatsKey is what a cached answer is about.
+type spanStatsKey struct {
+	store *store.Store // of the workspace
+	days  int
+}
+
+// DayCount holds the number of completed tasks for a single local calendar day.
+type DayCount struct {
+	Date  string `json:"date"` // "2006-01-02"
+	Count int    `json:"count"`
+}
+
+// TaskThroughput aggregates task completion metrics across all done/failed tasks.
+type TaskThroughput struct {
+	TotalCompleted   int        `json:"total_completed"`
+	TotalFailed      int        `json:"total_failed"`
+	SuccessRatePct   float64    `json:"success_rate_pct"`
+	AvgExecutionS    float64    `json:"avg_execution_s"`
+	MedianExecutionS float64    `json:"median_execution_s"`
+	P95ExecutionS    float64    `json:"p95_execution_s"`
+	DailyCompletions []DayCount `json:"daily_completions"`
+}
+
+// Timings is the JSON shape returned by GET …/debug/spans.
+//
+//ts:export SpanStatsResponse
+type Timings struct {
+	Phases       map[string]PhaseStats `json:"phases"`
+	TasksScanned int                   `json:"tasks_scanned"`
+	SpansTotal   int                   `json:"spans_total"`
+	Throughput   TaskThroughput        `json:"throughput"`
+}
+
+// percentileIndex returns the slice index for the given percentile (0–100)
+// using the nearest-rank method, clamped to a valid range.
+// With N=1, all percentiles resolve to index 0 (the only element).
+// With N<=0 the result is 0: the upper clamp is applied before the lower
+// clamp so an empty input never yields a negative index (n-1 == -1).
+func percentileIndex(n, pct int) int {
+	idx := int(math.Ceil(float64(pct)/100.0*float64(n))) - 1
+	if idx >= n {
+		idx = n - 1
+	}
+	if idx < 0 {
+		idx = 0
+	}
+	return idx
+}
+
+// Timings aggregates span timing data across the tasks (including archived) and
+// returns per-phase latency statistics (count, sum, min, p50, p95, p99, max) for the last days,
+// or for all time with 0.
+// Results are cached for 60 seconds so repeated dashboard refreshes are free.
+func (b *Board) Timings(ctx context.Context, days int) *Timings {
+	s := b.Store
+	about := spanStatsKey{store: s, days: days}
+	b.spanCache.mu.Lock()
+	defer b.spanCache.mu.Unlock()
+	if c := &b.spanCache; c.resp != nil && c.about == about && time.Now().Before(c.expiresAt) {
+		return c.resp
+	}
+	period := analytics.Last(days, time.Now())
+
+	tasks := s.ListTasks(ctx, true)
+	durations := make(map[string][]int64) // phase → []durationMs
+	spansTotal := 0
+
+	// Throughput tracking.
+	var execDurations []float64
+	dailyBuckets := make(map[string]int) // "2006-01-02" → count
+	totalCompleted := 0
+	totalFailed := 0
+
+	for _, t := range tasks {
+		events, err := s.GetEvents(ctx, t.ID)
+		if err != nil {
+			logger.Core.Warn("the timings leave out the phases of a task", "task", t.ID, "error", err)
+		}
+		spans, _ := store.ComputeSpans(events)
+		for _, sr := range spans {
+			if !period.Includes(sr.StartedAt) {
+				continue
+			}
+			durations[sr.Phase] = append(durations[sr.Phase], sr.DurationMS)
+			spansTotal++
+		}
+
+		switch t.Status {
+		case store.TaskStatusDone:
+			summary, _ := s.LoadSummary(t.ID)
+			if summary == nil {
+				summary = &store.TaskSummary{CompletedAt: t.UpdatedAt}
+			}
+			if !period.Includes(summary.CompletedAt) {
+				continue
+			}
+			totalCompleted++
+			dailyBuckets[period.Date(summary.CompletedAt)]++
+			if execS := cmp.Or(max(0, summary.ExecutionDurationSeconds), summary.DurationSeconds); execS > 0 {
+				execDurations = append(execDurations, execS)
+			}
+		case store.TaskStatusFailed:
+			if period.Includes(failedAt(t, events)) {
+				totalFailed++
+			}
+		}
+	}
+
+	// Compute percentiles for execution durations.
+	slices.Sort(execDurations)
+	var medianExecS, p95ExecS, avgExecS float64
+	if n := len(execDurations); n > 0 {
+		medianExecS = execDurations[percentileIndex(n, 50)]
+		p95ExecS = execDurations[percentileIndex(n, 95)]
+		var sum float64
+		for _, d := range execDurations {
+			sum += d
+		}
+		avgExecS = sum / float64(n)
+	}
+
+	// Compute success rate.
+	var successRatePct float64
+	if total := totalCompleted + totalFailed; total > 0 {
+		successRatePct = float64(totalCompleted) / float64(total) * 100.0
+	}
+
+	dates := period.Dates()
+	dailyCompletions := make([]DayCount, len(dates))
+	for i, date := range dates {
+		dailyCompletions[i] = DayCount{Date: date, Count: dailyBuckets[date]}
+	}
+
+	phases := make(map[string]PhaseStats, len(durations))
+	for phase, ds := range durations {
+		slices.SortFunc(ds, cmp.Compare)
+		n := len(ds)
+		var sumMs int64
+		for _, d := range ds {
+			sumMs += d
+		}
+		phases[phase] = PhaseStats{
+			Count: n,
+			SumMs: sumMs,
+			MinMs: ds[0],
+			P50Ms: ds[percentileIndex(n, 50)],
+			P95Ms: ds[percentileIndex(n, 95)],
+			P99Ms: ds[percentileIndex(n, 99)],
+			MaxMs: ds[n-1],
+		}
+	}
+
+	resp := &Timings{
+		Phases:       phases,
+		TasksScanned: len(tasks),
+		SpansTotal:   spansTotal,
+		Throughput: TaskThroughput{
+			TotalCompleted:   totalCompleted,
+			TotalFailed:      totalFailed,
+			SuccessRatePct:   successRatePct,
+			AvgExecutionS:    avgExecS,
+			MedianExecutionS: medianExecS,
+			P95ExecutionS:    p95ExecS,
+			DailyCompletions: dailyCompletions,
+		},
+	}
+	b.spanCache.resp, b.spanCache.about = resp, about
+	b.spanCache.expiresAt = time.Now().Add(60 * time.Second)
+	return resp
+}
+
+// failedAt returns when a failed task failed. A later change, such as putting
+// it into the archive, does not move that.
+func failedAt(t store.Task, events []store.TaskEvent) time.Time {
+	for _, e := range slices.Backward(events) {
+		var change struct {
+			To store.TaskStatus `json:"to"`
+		}
+		if e.EventType == store.EventTypeStateChange && json.Unmarshal(e.Data, &change, jsonopt.Read) == nil && change.To == store.TaskStatusFailed {
+			return e.CreatedAt
+		}
+	}
+	return t.UpdatedAt
+}

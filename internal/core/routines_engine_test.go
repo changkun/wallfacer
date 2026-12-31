@@ -1,0 +1,665 @@
+// SPDX-FileCopyrightText: 2026 Changkun Ou
+// SPDX-License-Identifier: MIT
+
+package core
+
+import (
+	"context"
+	"encoding/json/v2"
+	"errors"
+	"maps"
+	"testing"
+	"time"
+
+	"github.com/google/uuid"
+
+	"latere.ai/x/wallfacer/internal/pkg/jsonopt"
+	"latere.ai/x/wallfacer/internal/rules"
+	"latere.ai/x/wallfacer/internal/runner/runnertest"
+	"latere.ai/x/wallfacer/internal/schedule"
+	"latere.ai/x/wallfacer/internal/store"
+	"latere.ai/x/wallfacer/internal/store/storetest"
+	"latere.ai/x/wallfacer/internal/testenv/testrepo"
+	"latere.ai/x/wallfacer/internal/testenv/testwait"
+)
+
+// installRoutineEngine gives the board an engine that calls run for each run.
+func installRoutineEngine(t *testing.T, b *Board, run func(context.Context, uuid.UUID)) {
+	eng := schedule.NewEngine(func(id uuid.UUID) {
+		if t.Context().Err() == nil { // else the test has ended before the timer
+			run(t.Context(), id)
+		}
+	})
+	b.routineMu.Lock()
+	b.routineEngine = eng
+	b.routineMu.Unlock()
+}
+
+func TestReconcileRoutines_UnregistersDeletedRoutines(t *testing.T) {
+	t.Parallel()
+	mock := &runnertest.MockRunner{}
+	b, s := newTestHandlerWithMockRunner(t, mock)
+	installRoutineEngine(t, b, b.FireRoutine)
+
+	ctx := context.Background()
+	routineTask, _ := s.CreateTaskWithOptions(ctx, store.TaskCreateOptions{
+		Prompt: "r", Kind: store.TaskKindRoutine,
+		RoutineIntervalSeconds: 60, RoutineEnabled: true,
+	})
+	b.reconcileRoutines(ctx)
+	if _, ok := b.routineEngine.NextRuns()[routineTask.ID]; !ok {
+		t.Fatalf("pre-condition: routine should be registered")
+	}
+
+	if err := s.DeleteTask(ctx, routineTask.ID, "test"); err != nil {
+		t.Fatalf("delete: %v", err)
+	}
+	b.reconcileRoutines(ctx)
+
+	if _, ok := b.routineEngine.NextRuns()[routineTask.ID]; ok {
+		t.Fatalf("expected routine unregistered after delete")
+	}
+}
+
+func TestFireRoutine_CreatesAndRunsInstanceTask(t *testing.T) {
+	t.Parallel()
+	mock := &runnertest.MockRunner{}
+	b, s := newTestHandlerWithMockRunner(t, mock)
+	installRoutineEngine(t, b, b.FireRoutine)
+
+	ctx := context.Background()
+	routineTask, _ := s.CreateTaskWithOptions(ctx, store.TaskCreateOptions{
+		Prompt: "scan PRs", Budget: store.Budget{Minutes: 30}, Kind: store.TaskKindRoutine,
+		RoutineIntervalSeconds: 60, RoutineEnabled: true,
+	})
+
+	b.FireRoutine(ctx, routineTask.ID)
+
+	tasks := s.ListTasks(ctx, false)
+	var instance *store.Task
+	for i := range tasks {
+		t := &tasks[i]
+		if t.Kind == store.TaskKindTask {
+			for _, tag := range t.Tags {
+				if tag == "spawned-by:"+routineTask.ID.String() {
+					instance = t
+				}
+			}
+		}
+	}
+	if instance == nil {
+		t.Fatalf("expected instance task tagged spawned-by:<routine-id>")
+	}
+	if instance.Prompt != "scan PRs" {
+		t.Fatalf("instance prompt = %q, want %q", instance.Prompt, "scan PRs")
+	}
+	if instance.Status != store.TaskStatusInProgress {
+		t.Fatalf("instance status = %q, want in_progress", instance.Status)
+	}
+	if instance.Budget.Minutes != 30 {
+		t.Fatalf("instance budget = %+v, want 30 minutes (inherited)", instance.Budget)
+	}
+	events, err := s.GetEvents(ctx, instance.ID)
+	if err != nil {
+		t.Fatalf("get instance events: %v", err)
+	}
+	var stateChange map[string]string
+	for _, e := range events {
+		if e.EventType != store.EventTypeStateChange {
+			continue
+		}
+		if err := json.Unmarshal(e.Data, &stateChange, jsonopt.Read); err != nil {
+			t.Fatalf("unmarshal state_change: %v", err)
+		}
+		break
+	}
+	if stateChange == nil {
+		t.Fatalf("expected state_change event for routine instance, got %+v", events)
+	}
+	if stateChange["to"] != string(store.TaskStatusInProgress) {
+		t.Fatalf("state_change to = %q, want %q", stateChange["to"], store.TaskStatusInProgress)
+	}
+	if stateChange["trigger"] != string(store.TriggerSystem) {
+		t.Fatalf("state_change trigger = %q, want %q", stateChange["trigger"], store.TriggerSystem)
+	}
+
+	// RunBackground was invoked on the mock runner for this instance.
+	calls := mock.RunCalls()
+	if len(calls) != 1 || calls[0] != instance.ID {
+		t.Fatalf("expected 1 RunBackground call for instance, got %+v", calls)
+	}
+
+	// Routine card records the fire timestamp.
+	routineReloaded, _ := s.GetTask(ctx, routineTask.ID)
+	if routineReloaded.RoutineLastFiredAt == nil {
+		t.Fatalf("expected RoutineLastFiredAt set after fire")
+	}
+}
+
+// TestFireRoutine_SpawnsOrdinaryInstance verifies that firing a routine
+// spawns a normal instance task (Kind=task), promotes it to in_progress,
+// and hands it to the runner. This is the routines regression guard for
+// the idea-agent removal: routines fire against ordinary flows with no
+// idea-agent special-casing.
+func TestFireRoutine_SpawnsOrdinaryInstance(t *testing.T) {
+	t.Parallel()
+	mock := &runnertest.MockRunner{}
+	b, s := newTestHandlerWithMockRunner(t, mock)
+	installRoutineEngine(t, b, b.FireRoutine)
+
+	ctx := context.Background()
+	reports, err := s.Projects().Create("Reports", "")
+	if err != nil {
+		t.Fatal(err)
+	}
+	routineTask, _ := s.CreateTaskWithOptions(ctx, store.TaskCreateOptions{
+		Project:                reports.ID,
+		Prompt:                 "Scan the workspace and propose improvements",
+		Kind:                   store.TaskKindRoutine,
+		RoutineIntervalSeconds: 3600,
+		RoutineEnabled:         true,
+	})
+
+	b.FireRoutine(ctx, routineTask.ID)
+
+	tasks := s.ListTasks(ctx, false)
+	var instance *store.Task
+	for i := range tasks {
+		if !tasks[i].IsRoutine() {
+			instance = &tasks[i]
+		}
+	}
+	if instance == nil {
+		t.Fatalf("expected a spawned instance task")
+	}
+	if instance.Kind != store.TaskKindTask {
+		t.Fatalf("instance Kind = %q, want ordinary task", instance.Kind)
+	}
+	if instance.Project != reports.ID {
+		t.Errorf("the task of the routine is in the project %q", instance.Project)
+	}
+	if instance.Status != store.TaskStatusInProgress {
+		t.Fatalf("instance status = %q, want in_progress", instance.Status)
+	}
+
+	// RunBackground was invoked with the spawned instance.
+	calls := mock.RunCalls()
+	if len(calls) != 1 || calls[0] != instance.ID {
+		t.Fatalf("expected 1 RunBackground call for the instance, got %+v", calls)
+	}
+}
+
+func TestFireRoutine_UnknownRoutineIsNoop(t *testing.T) {
+	t.Parallel()
+	mock := &runnertest.MockRunner{}
+	b, s := newTestHandlerWithMockRunner(t, mock)
+	installRoutineEngine(t, b, b.FireRoutine)
+
+	before := s.ListTasks(context.Background(), false)
+	b.FireRoutine(context.Background(), uuid.New())
+	after := s.ListTasks(context.Background(), false)
+
+	if len(before) != len(after) {
+		t.Fatalf("task count changed after firing unknown routine")
+	}
+	if calls := mock.RunCalls(); len(calls) != 0 {
+		t.Fatalf("expected no RunBackground calls, got %d", len(calls))
+	}
+}
+
+// TestReconcileRoutines_UnregistersCancelledRoutines guards the bug where
+// a user cancels a routine card but the engine keeps firing it because the
+// reconcile loop only checked Kind, not Status.
+func TestReconcileRoutines_UnregistersCancelledRoutines(t *testing.T) {
+	t.Parallel()
+	mock := &runnertest.MockRunner{}
+	b, s := newTestHandlerWithMockRunner(t, mock)
+	installRoutineEngine(t, b, b.FireRoutine)
+
+	ctx := context.Background()
+	routineTask, _ := s.CreateTaskWithOptions(ctx, store.TaskCreateOptions{
+		Prompt: "r", Kind: store.TaskKindRoutine,
+		RoutineIntervalSeconds: 60, RoutineEnabled: true,
+	})
+	b.reconcileRoutines(ctx)
+	if _, ok := b.routineEngine.NextRuns()[routineTask.ID]; !ok {
+		t.Fatalf("pre-condition: routine should be registered")
+	}
+
+	if err := s.CancelTask(ctx, routineTask.ID); err != nil {
+		t.Fatalf("cancel: %v", err)
+	}
+	b.reconcileRoutines(ctx)
+
+	if _, ok := b.routineEngine.NextRuns()[routineTask.ID]; ok {
+		t.Fatalf("expected cancelled routine unregistered from engine")
+	}
+}
+
+// TestFireRoutine_StoppedRoutineSelfUnregisters is the regression guard
+// for the recurring "cancelled routine keeps firing" class of bug. It
+// exercises the path where a routine's status transitions to cancelled
+// via any route that does NOT call unregisterRoutine (runner recovery
+// paths, autoimplement bulk transitions, a caller that forgets, or
+// the 250 ms reconcile settle window). A timer that later fires must
+// both refuse to spawn AND drop the engine entry so no further timers
+// are armed. Otherwise the entry keeps re-arming forever and the UI
+// keeps showing a next-run countdown on a dead routine.
+//
+// So no caller has to remember to unregister a routine.
+func TestFireRoutine_StoppedRoutineSelfUnregisters(t *testing.T) {
+	t.Parallel()
+	mock := &runnertest.MockRunner{}
+	b, s := newTestHandlerWithMockRunner(t, mock)
+	installRoutineEngine(t, b, b.FireRoutine)
+
+	ctx := context.Background()
+	routineTask, err := s.CreateTaskWithOptions(ctx, store.TaskCreateOptions{
+		Prompt: "daily", Kind: store.TaskKindRoutine,
+		RoutineIntervalSeconds: 60, RoutineEnabled: true,
+	})
+	if err != nil {
+		t.Fatalf("create routine: %v", err)
+	}
+	b.reconcileRoutines(ctx)
+	if _, ok := b.routineEngine.NextRuns()[routineTask.ID]; !ok {
+		t.Fatalf("pre-condition: routine must be registered")
+	}
+
+	// Flip status to cancelled WITHOUT telling the engine. This
+	// simulates every code path that doesn't know about the engine
+	// (runner recovery, autoimplement) and the race window
+	// before reconcile notices.
+	if err := s.ForceUpdateTaskStatus(ctx, routineTask.ID, store.TaskStatusCancelled); err != nil {
+		t.Fatalf("force cancel: %v", err)
+	}
+
+	// Simulate the engine's timer firing. Under the old design this is
+	// exactly the leak: the guard at the top of FireRoutine prevents
+	// the spawn, but the engine entry keeps re-arming because FireRoutine
+	// does not signal the engine to drop it.
+	b.FireRoutine(ctx, routineTask.ID)
+
+	if _, ok := b.routineEngine.NextRuns()[routineTask.ID]; ok {
+		t.Fatalf("stopped routine must self-unregister on fire; engine still has entry")
+	}
+
+	// Sanity: no instance was spawned and RunBackground was not called.
+	tasks := s.ListTasks(ctx, false)
+	for _, tk := range tasks {
+		for _, tag := range tk.Tags {
+			if tag == "spawned-by:"+routineTask.ID.String() {
+				t.Fatalf("cancelled routine spawned instance task %s", tk.ID)
+			}
+		}
+	}
+	if calls := mock.RunCalls(); len(calls) != 0 {
+		t.Fatalf("expected no RunBackground calls, got %d", len(calls))
+	}
+}
+
+// TestFireRoutine_ArchivedRoutineDoesNotSpawn guards the race where the
+// engine timer dispatches fire on a goroutine and the user archives the
+// routine card before the dispatched goroutine runs. Archive flips the card
+// out of ListTasks(false) so reconcile eventually unregisters it, but a
+// pre-archive in-flight fire could still slip through without this guard.
+func TestFireRoutine_ArchivedRoutineDoesNotSpawn(t *testing.T) {
+	t.Parallel()
+	mock := &runnertest.MockRunner{}
+	b, s := newTestHandlerWithMockRunner(t, mock)
+	installRoutineEngine(t, b, b.FireRoutine)
+
+	ctx := context.Background()
+	routineTask, _ := s.CreateTaskWithOptions(ctx, store.TaskCreateOptions{
+		Prompt: "r", Kind: store.TaskKindRoutine,
+		RoutineIntervalSeconds: 60, RoutineEnabled: true,
+	})
+	// Archive directly — a routine card can be archived after being
+	// cancelled, or (in-flight) via SetTaskArchived from another code path.
+	if err := s.SetTaskArchived(ctx, routineTask.ID, true); err != nil {
+		t.Fatalf("archive: %v", err)
+	}
+
+	beforeAll := s.ListTasks(ctx, true)
+	b.FireRoutine(ctx, routineTask.ID)
+	afterAll := s.ListTasks(ctx, true)
+
+	if len(afterAll) != len(beforeAll) {
+		t.Fatalf("archived routine spawned instance task: before=%d after=%d", len(beforeAll), len(afterAll))
+	}
+	if calls := mock.RunCalls(); len(calls) != 0 {
+		t.Fatalf("expected no RunBackground calls for archived routine, got %d", len(calls))
+	}
+}
+
+// walkRoutineToDone drives a task through the state machine to reach
+// TaskStatusDone (backlog → in_progress → waiting → committing → done).
+// The task board state machine rejects direct backlog→done transitions,
+// so tests that need a Done routine must take the long path.
+func walkRoutineToDone(ctx context.Context, s *store.Store, id uuid.UUID) error {
+	for _, next := range []store.TaskStatus{
+		store.TaskStatusInProgress,
+		store.TaskStatusWaiting,
+		store.TaskStatusCommitting,
+		store.TaskStatusDone,
+	} {
+		if err := s.UpdateTaskStatus(ctx, id, next); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+// TestReconcileRoutines_UnregistersDoneRoutines pins that a routine card
+// sitting in the Done column stops firing. Moving it back to Backlog is
+// the only way to resume — this test only covers the stop direction.
+func TestReconcileRoutines_UnregistersDoneRoutines(t *testing.T) {
+	t.Parallel()
+	mock := &runnertest.MockRunner{}
+	b, s := newTestHandlerWithMockRunner(t, mock)
+	installRoutineEngine(t, b, b.FireRoutine)
+
+	ctx := context.Background()
+	routineTask, _ := s.CreateTaskWithOptions(ctx, store.TaskCreateOptions{
+		Prompt: "r", Kind: store.TaskKindRoutine,
+		RoutineIntervalSeconds: 60, RoutineEnabled: true,
+	})
+	b.reconcileRoutines(ctx)
+	if _, ok := b.routineEngine.NextRuns()[routineTask.ID]; !ok {
+		t.Fatalf("pre-condition: routine should be registered")
+	}
+
+	if err := walkRoutineToDone(ctx, s, routineTask.ID); err != nil {
+		t.Fatalf("walk routine to done: %v", err)
+	}
+	b.reconcileRoutines(ctx)
+
+	if _, ok := b.routineEngine.NextRuns()[routineTask.ID]; ok {
+		t.Fatalf("done routine must be unregistered from engine")
+	}
+}
+
+// TestReconcileRoutines_BacklogReregistersFailedRoutine pins the reverse
+// direction: moving a stopped routine back to Backlog re-enters it into
+// the engine so it starts firing again. We use Failed → Backlog because
+// the state machine does not permit a direct Done → Backlog transition
+// (Done → Cancelled → Backlog is the closest valid sequence); Failed →
+// Backlog exercises the same scheduleForTask / reconcile branches.
+func TestReconcileRoutines_BacklogReregistersFailedRoutine(t *testing.T) {
+	t.Parallel()
+	mock := &runnertest.MockRunner{}
+	b, s := newTestHandlerWithMockRunner(t, mock)
+	installRoutineEngine(t, b, b.FireRoutine)
+
+	ctx := context.Background()
+	routineTask, _ := s.CreateTaskWithOptions(ctx, store.TaskCreateOptions{
+		Prompt: "r", Kind: store.TaskKindRoutine,
+		RoutineIntervalSeconds: 60, RoutineEnabled: true,
+	})
+	b.reconcileRoutines(ctx)
+	for _, next := range []store.TaskStatus{store.TaskStatusInProgress, store.TaskStatusFailed} {
+		if err := s.UpdateTaskStatus(ctx, routineTask.ID, next); err != nil {
+			t.Fatalf("transition to %s: %v", next, err)
+		}
+	}
+	b.reconcileRoutines(ctx)
+	if _, ok := b.routineEngine.NextRuns()[routineTask.ID]; ok {
+		t.Fatalf("pre-condition: failed routine must be unregistered")
+	}
+
+	if err := s.UpdateTaskStatus(ctx, routineTask.ID, store.TaskStatusBacklog); err != nil {
+		t.Fatalf("move back to backlog: %v", err)
+	}
+	b.reconcileRoutines(ctx)
+
+	if _, ok := b.routineEngine.NextRuns()[routineTask.ID]; !ok {
+		t.Fatalf("backlog routine must be re-registered in engine")
+	}
+}
+
+// TestFireRoutine_DoneRoutineDoesNotSpawn guards the in-flight race: an
+// engine timer dispatched FireRoutine onto a goroutine but the user moved
+// the card to Done before the dispatched goroutine ran. The fire must
+// bail out without spawning an instance task.
+func TestFireRoutine_DoneRoutineDoesNotSpawn(t *testing.T) {
+	t.Parallel()
+	mock := &runnertest.MockRunner{}
+	b, s := newTestHandlerWithMockRunner(t, mock)
+	installRoutineEngine(t, b, b.FireRoutine)
+
+	ctx := context.Background()
+	routineTask, _ := s.CreateTaskWithOptions(ctx, store.TaskCreateOptions{
+		Prompt: "r", Kind: store.TaskKindRoutine,
+		RoutineIntervalSeconds: 60, RoutineEnabled: true,
+	})
+	if err := walkRoutineToDone(ctx, s, routineTask.ID); err != nil {
+		t.Fatalf("walk routine to done: %v", err)
+	}
+
+	before := s.ListTasks(ctx, false)
+	b.FireRoutine(ctx, routineTask.ID)
+	after := s.ListTasks(ctx, false)
+
+	if len(after) != len(before) {
+		t.Fatalf("done routine spawned instance task: before=%d after=%d", len(before), len(after))
+	}
+	if calls := mock.RunCalls(); len(calls) != 0 {
+		t.Fatalf("expected no RunBackground calls for done routine, got %d", len(calls))
+	}
+}
+
+// The engine runs a routine that is due as soon as it knows it.
+func TestDueRoutineRunsWhenTheEngineLearnsOfIt(t *testing.T) {
+	t.Parallel()
+	mock := &runnertest.MockRunner{}
+	b, s := newTestHandlerWithMockRunner(t, mock)
+	installRoutineEngine(t, b, b.fireDueRoutine)
+	ctx := t.Context()
+	now := time.Now().UTC()
+	dailyAt := func(at time.Time) *schedule.Daily {
+		return &schedule.Daily{At: at.Format("15:04"), Zone: "UTC"}
+	}
+	create := func(prompt string, daily *schedule.Daily, seconds int) uuid.UUID {
+		t.Helper()
+		routine, err := s.CreateTaskWithOptions(ctx, store.TaskCreateOptions{
+			Prompt: prompt, Kind: store.TaskKindRoutine,
+			RoutineDaily: daily, RoutineIntervalSeconds: seconds, RoutineEnabled: true,
+		})
+		if err != nil {
+			t.Fatal(err)
+		}
+		yesterday := now.Add(-23 * time.Hour)
+		if err := s.UpdateRoutineLastFiredAt(ctx, routine.ID, &yesterday); err != nil {
+			t.Fatal(err)
+		}
+		return routine.ID
+	}
+	missed := create("missed an hour ago", dailyAt(now.Add(-time.Hour)), 0)
+	overdue := create("every hour", nil, 3600)
+	create("missed long ago", dailyAt(now.Add(5*time.Hour)), 0)
+
+	b.reconcileRoutines(ctx)
+	testwait.For(t, func() bool { return len(mock.RunCalls()) == 2 })
+	b.reconcileRoutines(ctx) // knows of the runs now, and begins none again
+
+	runs := map[string]int{}
+	for _, task := range s.ListTasks(ctx, false) {
+		if !task.IsRoutine() {
+			runs[task.Tags[0]]++
+		}
+	}
+	want := map[string]int{"spawned-by:" + missed.String(): 1, "spawned-by:" + overdue.String(): 1}
+	if !maps.Equal(runs, want) {
+		t.Errorf("the runs are %v, want %v", runs, want)
+	}
+}
+
+// A rule of the organization can leave routines to a person. They have no next run then, and
+// one that is due runs once the rule is gone.
+func TestRoutines_NoneRunsWhileNothingStartsWithoutAPerson(t *testing.T) {
+	t.Parallel()
+	mock := &runnertest.MockRunner{}
+	folder := t.TempDir()
+	s, err := storetest.NewFileStore(t, t.TempDir())
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(s.WaitCompaction)
+	b := newBoardOf(t, s, mock, t.TempDir(), []string{folder}, nil)
+	t.Cleanup(b.background.Wait)
+	testrepo.Init(t, folder)
+	testrepo.AtHost(t, folder, "git@github.com:acme/tally.git", false)
+	book, err := rules.Open(t.TempDir(), func() []string { return []string{"computer"} })
+	if err != nil {
+		t.Fatal(err)
+	}
+	alone := func(a rules.Alone) {
+		t.Helper()
+		if _, err := book.Take("computer", rules.Given{Rules: rules.Rules{Repositories: []string{"github.com/acme/*"}, Alone: a}}); err != nil {
+			t.Fatal(err)
+		}
+	}
+	b.SetRules(book)
+	installRoutineEngine(t, b, b.fireDueRoutine)
+	ctx := t.Context()
+	routine, err := s.CreateTaskWithOptions(ctx, store.TaskCreateOptions{Prompt: "each hour", Kind: store.TaskKindRoutine, RoutineIntervalSeconds: 3600, RoutineEnabled: true})
+	if err != nil {
+		t.Fatal(err)
+	}
+	b.reconcileRoutines(ctx)
+	next := func() *time.Time {
+		t.Helper()
+		task, err := s.GetTask(ctx, routine.ID)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return task.RoutineNextRun
+	}
+	if next() == nil {
+		t.Fatal("without a rule the routine has no next run")
+	}
+	alone(rules.AloneNothing)
+	b.reconcileRoutines(ctx)
+	if at := next(); at != nil {
+		t.Errorf("the routine runs next at %v", at)
+	}
+	yesterday := time.Now().Add(-23 * time.Hour)
+	if err := s.UpdateRoutineLastFiredAt(ctx, routine.ID, &yesterday); err != nil {
+		t.Fatal(err)
+	}
+	b.fireDueRoutine(ctx, routine.ID) // a timer that was set before the rule
+	if n := len(mock.RunCalls()); n != 0 {
+		t.Errorf("%d runs have begun", n)
+	}
+	alone("")
+	b.reconcileRoutines(ctx)
+	testwait.For(t, func() bool { return len(mock.RunCalls()) == 1 })
+}
+
+// A timer that slept with the computer comes late. The routine does not run when
+// its next time is nearer by then.
+func TestLateTimerDoesNotRunTheRoutine(t *testing.T) {
+	t.Parallel()
+	for name, c := range map[string]struct {
+		late time.Duration
+		runs int
+	}{"an hour late": {time.Hour, 1}, "thirteen hours late": {13 * time.Hour, 0}} {
+		t.Run(name, func(t *testing.T) {
+			mock := &runnertest.MockRunner{}
+			b, s := newTestHandlerWithMockRunner(t, mock)
+			ctx := t.Context()
+			at := time.Now().UTC().Add(-c.late)
+			routine, err := s.CreateTaskWithOptions(ctx, store.TaskCreateOptions{
+				Prompt: "report", Kind: store.TaskKindRoutine, RoutineEnabled: true,
+				RoutineDaily: &schedule.Daily{At: at.Format("15:04"), Zone: "UTC"},
+			})
+			if err != nil {
+				t.Fatal(err)
+			}
+			before := at.Add(-time.Hour)
+			if err := s.UpdateRoutineLastFiredAt(ctx, routine.ID, &before); err != nil {
+				t.Fatal(err)
+			}
+			b.fireDueRoutine(ctx, routine.ID)
+			if got := len(mock.RunCalls()); got != c.runs {
+				t.Errorf("%d runs, want %d", got, c.runs)
+			}
+		})
+	}
+}
+
+// TestRoutineNextRunEqual covers the nullable-pointer comparison, the 500ms
+// jitter tolerance, and the saturating case: time.Time.Sub clamps a gap wider
+// than the int64 nanosecond range to the minimum Duration, and Duration.Abs
+// maps that to the maximum Duration, so a stored zero timestamp reads as
+// different from a live next-run time rather than as equal.
+func TestRoutineNextRunEqual(t *testing.T) {
+	t.Parallel()
+	now := time.Now()
+	near := now.Add(100 * time.Millisecond)
+	far := now.Add(2 * time.Second)
+	var zero time.Time
+
+	cases := []struct {
+		name string
+		a, b *time.Time
+		want bool
+	}{
+		{"both nil", nil, nil, true},
+		{"a nil", nil, &now, false},
+		{"b nil", &now, nil, false},
+		{"identical", &now, &now, true},
+		{"within tolerance", &now, &near, true},
+		{"outside tolerance", &now, &far, false},
+		{"zero against now", &zero, &now, false},
+		{"now against zero", &now, &zero, false},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			if got := routineNextRunEqual(tc.a, tc.b); got != tc.want {
+				t.Errorf("routineNextRunEqual = %v, want %v", got, tc.want)
+			}
+		})
+	}
+}
+
+// A time that was over when it was chosen, or while the routine was paused, was not
+// missed.
+func TestRoutineIsNotDueForATimeBeforeItWasChosen(t *testing.T) {
+	b := newTestBoard(t)
+	ctx := t.Context()
+	hourAgo := schedule.Daily{At: time.Now().UTC().Add(-time.Hour).Format("15:04"), Zone: "UTC"}
+	yesterday := time.Now().Add(-24 * time.Hour)
+	for name, change := range map[string]func(id uuid.UUID) error{
+		"the time is chosen": func(id uuid.UUID) error { return b.Store.UpdateRoutineDaily(ctx, id, hourAgo) },
+		"the routine is switched on": func(id uuid.UUID) error {
+			return errors.Join(b.Store.UpdateRoutineEnabled(ctx, id, false), b.Store.UpdateRoutineEnabled(ctx, id, true))
+		},
+	} {
+		routine, err := b.Store.CreateTaskWithOptions(ctx, store.TaskCreateOptions{
+			Prompt: "report", Kind: store.TaskKindRoutine, RoutineDaily: &hourAgo, RoutineEnabled: true,
+		})
+		if err != nil {
+			t.Fatal(err)
+		}
+		if err := b.Store.UpdateRoutineLastFiredAt(ctx, routine.ID, &yesterday); err != nil {
+			t.Fatal(err)
+		}
+		due := func() bool {
+			got, err := b.Store.GetTask(ctx, routine.ID)
+			if err != nil {
+				t.Fatal(err)
+			}
+			return timesOf(*got).due(time.Now())
+		}
+		if !due() {
+			t.Fatal("a run that was missed an hour ago is not due")
+		}
+		if err := change(routine.ID); err != nil {
+			t.Fatal(err)
+		}
+		if due() {
+			t.Errorf("a run of an hour ago is due after %s", name)
+		}
+	}
+}

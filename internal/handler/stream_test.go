@@ -202,10 +202,10 @@ func TestStreamLogs_Committing_ServesStoredLogs(t *testing.T) {
 	t.Parallel()
 	h := newTestHandler(t)
 	ctx := context.Background()
-	task, _ := h.store.CreateTaskWithOptions(ctx, store.TaskCreateOptions{Prompt: "committing test"})
-	_ = h.store.ForceUpdateTaskStatus(ctx, task.ID, store.TaskStatusCommitting)
+	task, _ := h.Store.CreateTaskWithOptions(ctx, store.TaskCreateOptions{Prompt: "committing test"})
+	_ = h.Store.ForceUpdateTaskStatus(ctx, task.ID, store.TaskStatusCommitting)
 
-	outputsDir := filepath.Join(h.store.DataDir(), task.ID.String(), "outputs")
+	outputsDir := filepath.Join(h.Store.DataDir(), task.ID.String(), "outputs")
 	_ = os.MkdirAll(outputsDir, 0755)
 
 	_ = os.WriteFile(filepath.Join(outputsDir, "turn-0001.json"), []byte(`{"status":"committing"}`), 0644)

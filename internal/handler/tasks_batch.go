@@ -10,14 +10,16 @@ import (
 
 	"github.com/google/uuid"
 
+	"latere.ai/x/wallfacer/internal/core"
+	"latere.ai/x/wallfacer/internal/failure"
 	"latere.ai/x/wallfacer/internal/reply"
 	"latere.ai/x/wallfacer/internal/store"
 )
 
 var (
-	failTaskBatchSize = newFailure(http.StatusBadRequest, "task_batch_size",
+	failTaskBatchSize = failure.New(failure.Invalid, "task_batch_size",
 		"A batch must have 1 to 50 tasks.")
-	failTaskBatchReference = newFailure(http.StatusBadRequest, "task_batch_reference_taken",
+	failTaskBatchReference = failure.New(failure.Invalid, "task_batch_reference_taken",
 		"Two tasks of the batch have the same reference.")
 )
 
@@ -25,8 +27,8 @@ const maxBatchTasks = 50
 
 // batchTaskInput describes a single task in a BatchCreateTasks request.
 type batchTaskInput struct {
-	taskText
-	taskSettings
+	core.TaskText
+	core.TaskSettings
 
 	// Ref is a name for the task within the batch, for others to depend on.
 	Ref string `json:"ref,omitzero"`
@@ -69,11 +71,11 @@ func (b *Board) BatchCreateTasks(w http.ResponseWriter, r *http.Request) {
 		fail(w, r, failTaskBatchSize, nil)
 		return
 	}
-	s := b.store
+	s := b.Store
 
 	order, refused := b.checkBatch(r, s, req.Tasks)
 	if refused != nil {
-		refused.answer(w, r)
+		refuse(w, r, refused)
 		return
 	}
 
@@ -88,11 +90,11 @@ func (b *Board) BatchCreateTasks(w http.ResponseWriter, r *http.Request) {
 	opts := make([]store.TaskCreateOptions, 0, len(order))
 	for _, i := range order {
 		t := req.Tasks[i]
-		o := t.options(r.Context())
-		t.apply(&o)
+		o := t.Options(r.Context())
+		t.Apply(&o)
 		o.ID, o.SpecSourcePath = ids[i], t.SpecSourcePath
-		if o.Files, refused = b.chosenFiles(t.Files, "", nil); refused != nil {
-			refused.about(t.label(i)).answer(w, r)
+		if o.Files, refused = b.ChosenFiles(t.Files, "", nil); refused != nil {
+			refuse(w, r, refused.About(t.label(i)))
 			return
 		}
 		o.DependsOn = nil
@@ -104,9 +106,9 @@ func (b *Board) BatchCreateTasks(w http.ResponseWriter, r *http.Request) {
 		}
 		opts = append(opts, o)
 	}
-	created, err := b.create(r.Context(), store.TriggerUser, whenMade(req.Start), opts...)
+	created, err := b.MakeTasks(r.Context(), store.TriggerUser, core.WhenMade(req.Start), opts...)
 	if err != nil {
-		fail(w, r, failTaskNotSaved, err)
+		fail(w, r, core.FailTaskNotSaved, err)
 		return
 	}
 
@@ -124,14 +126,14 @@ func (t batchTaskInput) dependencies() []string {
 
 // checkBatch returns the order in which to create the tasks, each after those
 // it depends on, or why they cannot be created.
-func (b *Board) checkBatch(r *http.Request, s *store.Store, tasks []batchTaskInput) ([]int, *refusal) {
+func (b *Board) checkBatch(r *http.Request, s *store.Store, tasks []batchTaskInput) ([]int, *core.Refusal) {
 	byRef := map[string]int{}
 	for i, t := range tasks {
 		if t.Ref == "" {
 			continue
 		}
 		if _, taken := byRef[t.Ref]; taken {
-			return nil, &refusal{failure: failTaskBatchReference, details: map[string]any{"ref": t.Ref}}
+			return nil, &core.Refusal{Failure: failTaskBatchReference, Details: map[string]any{"ref": t.Ref}}
 		}
 		byRef[t.Ref] = i
 	}
@@ -139,8 +141,8 @@ func (b *Board) checkBatch(r *http.Request, s *store.Store, tasks []batchTaskInp
 	waiting := make([]int, len(tasks))   // how many of the batch each waits for
 	waiters := make([][]int, len(tasks)) // which of the batch wait for each
 	for i, t := range tasks {
-		if refused := cmp.Or(b.checkText(t.taskText), b.checkSettings(t.taskSettings)); refused != nil {
-			return nil, refused.about(t.label(i))
+		if refused := cmp.Or(b.CheckText(t.TaskText), b.CheckSettings(t.TaskSettings)); refused != nil {
+			return nil, refused.About(t.label(i))
 		}
 		var existing []string
 		for _, dep := range t.dependencies() {
@@ -151,8 +153,8 @@ func (b *Board) checkBatch(r *http.Request, s *store.Store, tasks []batchTaskInp
 				existing = append(existing, dep)
 			}
 		}
-		if refused := checkDependencies(r.Context(), s, uuid.Nil, existing); refused != nil {
-			return nil, refused.about(t.label(i))
+		if refused := core.CheckDependencies(r.Context(), s, uuid.Nil, existing); refused != nil {
+			return nil, refused.About(t.label(i))
 		}
 	}
 
@@ -176,7 +178,7 @@ func (b *Board) checkBatch(r *http.Request, s *store.Store, tasks []batchTaskInp
 				cycle = append(cycle, t.label(i))
 			}
 		}
-		return nil, &refusal{failure: failTaskDependencyCycle, details: map[string]any{"cycle": cycle}}
+		return nil, &core.Refusal{Failure: core.FailTaskDependencyCycle, Details: map[string]any{"cycle": cycle}}
 	}
 	return order, nil
 }

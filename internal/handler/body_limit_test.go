@@ -43,7 +43,7 @@ func TestUpdateEnvConfig_BodyTooLarge(t *testing.T) {
 	r := httptest.NewRequest(http.MethodPut, "/api/env", oversizedBody("oauth_token", int(constants.BodyLimitDefault)+100))
 	r.Body = http.MaxBytesReader(w, r.Body, constants.BodyLimitDefault)
 
-	h.UpdateEnvConfig(w, r)
+	h.api.UpdateEnvConfig(w, r)
 
 	wantResponse(t, w, http.StatusRequestEntityTooLarge, `"code":"body_too_large"`)
 }

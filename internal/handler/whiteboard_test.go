@@ -101,7 +101,7 @@ func TestDrawings_OfAWorkspace(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	other := openTestBoard(t, first.Handler, ws.ID)
+	other := openTestBoard(t, first.api, ws.ID)
 
 	made := callRoute(t, first.CreateDrawing, http.MethodPost, "/", `{"name":"The parts"}`)
 	wantResponse(t, made, http.StatusCreated, "The parts")
@@ -139,7 +139,7 @@ func TestDrawing_ThatCannotBeKept(t *testing.T) {
 	}
 
 	wantResponse(t, saveDrawing(t, b, whiteboard.First, "{}", ""), http.StatusOK, "")
-	file, err := b.drawings().File(whiteboard.First)
+	file, err := b.Drawings().File(whiteboard.First)
 	if err != nil {
 		t.Fatal(err)
 	}

@@ -8,20 +8,22 @@ import (
 
 	"github.com/google/uuid"
 
+	"latere.ai/x/wallfacer/internal/core"
+	"latere.ai/x/wallfacer/internal/failure"
 	"latere.ai/x/wallfacer/internal/notes"
 	"latere.ai/x/wallfacer/internal/reply"
 	"latere.ai/x/wallfacer/internal/store"
 	"latere.ai/x/wallfacer/internal/work"
 )
 
-var failProposalNotFound = newFailure(http.StatusNotFound, "note_proposal_not_found",
+var failProposalNotFound = failure.New(failure.NotFound, "note_proposal_not_found",
 	"This proposal no longer exists. Reload the page.")
 
 // AcceptProposal makes a task of a proposal and answers with the note, which names it.
 func (b *Board) AcceptProposal(w http.ResponseWriter, r *http.Request) {
 	n, err := b.Notes().Accept(r.PathValue("note"), r.PathValue("proposal"), noteTasks{b, r})
 	if err != nil {
-		failNote(w, r, err, failTaskNotSaved)
+		failNote(w, r, err, core.FailTaskNotSaved)
 		return
 	}
 	reply.JSON(w, http.StatusOK, n)
@@ -50,7 +52,7 @@ func (t noteTasks) Has(id string) bool {
 	if err != nil {
 		return false
 	}
-	_, err = t.store.GetTask(t.r.Context(), task)
+	_, err = t.Store.GetTask(t.r.Context(), task)
 	return err == nil
 }
 
@@ -59,7 +61,7 @@ func (t noteTasks) Make(note notes.Note, p notes.Proposal) error {
 	if err != nil {
 		return err
 	}
-	opts := store.TaskCreateOptions{ID: id, Title: p.Title, Prompt: p.Prompt, NoteID: note.ID, Project: t.projectAfter(note.Project), CreatedBy: personIn(t.r.Context())}
-	_, err = t.create(t.r.Context(), store.TriggerUser, work.Wait, opts)
+	opts := store.TaskCreateOptions{ID: id, Title: p.Title, Prompt: p.Prompt, NoteID: note.ID, Project: t.ProjectAfter(note.Project), CreatedBy: core.PersonIn(t.r.Context())}
+	_, err = t.MakeTasks(t.r.Context(), store.TriggerUser, work.Wait, opts)
 	return err
 }

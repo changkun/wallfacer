@@ -14,8 +14,8 @@ import (
 
 	"github.com/google/uuid"
 
-	"latere.ai/x/wallfacer/internal/attachment"
-	"latere.ai/x/wallfacer/internal/harness"
+	"latere.ai/x/wallfacer/internal/core"
+	"latere.ai/x/wallfacer/internal/failure"
 	"latere.ai/x/wallfacer/internal/logger"
 	"latere.ai/x/wallfacer/internal/pkg/optional"
 	"latere.ai/x/wallfacer/internal/reply"
@@ -24,21 +24,21 @@ import (
 )
 
 var (
-	failRoutineNotFound = newFailure(http.StatusNotFound, "routine_not_found",
+	failRoutineNotFound = failure.New(failure.NotFound, "routine_not_found",
 		"This routine does not exist or was deleted.")
-	failRoutineExpected = newFailure(http.StatusUnprocessableEntity, "routine_expected",
+	failRoutineExpected = failure.New(failure.Unprocessable, "routine_expected",
 		"This is a task, not a routine.")
-	failRoutineNotSaved = newFailure(http.StatusInternalServerError, "routine_not_saved",
+	failRoutineNotSaved = failure.New(failure.Fault, "routine_not_saved",
 		"The routine could not be saved. Check the free disk space and try again.")
-	failRoutinePromptMissing = newFailure(http.StatusBadRequest, "routine_prompt_missing",
+	failRoutinePromptMissing = failure.New(failure.Invalid, "routine_prompt_missing",
 		"Describe what the routine should do.")
-	failRoutineInterval = newFailure(http.StatusUnprocessableEntity, "routine_interval_too_short",
+	failRoutineInterval = failure.New(failure.Unprocessable, "routine_interval_too_short",
 		"The shortest interval is one minute.")
-	failRoutineTimes = newFailure(http.StatusUnprocessableEntity, "routine_times",
+	failRoutineTimes = failure.New(failure.Unprocessable, "routine_times",
 		"Choose either an interval or a time of day.")
-	failRoutineDaily = newFailure(http.StatusUnprocessableEntity, "routine_time_of_day",
+	failRoutineDaily = failure.New(failure.Unprocessable, "routine_time_of_day",
 		"Enter a time such as 09:00, at least one weekday and a time zone.")
-	failRoutineFlowUnknown = newFailure(http.StatusUnprocessableEntity, "routine_flow_unknown",
+	failRoutineFlowUnknown = failure.New(failure.Unprocessable, "routine_flow_unknown",
 		"This workflow does not exist. Choose one from the list.")
 )
 
@@ -46,66 +46,6 @@ var (
 // Engine integration still respects RoutineEnabled=false for a hard pause,
 // but the minimum keeps the instance-task churn reasonable.
 const minRoutineIntervalMinutes = 1
-
-// RoutineResponse is a routine as the answers have it that make or change one. All of them
-// are in the answer of GET …/tasks.
-//
-//ts:export Routine
-type RoutineResponse struct {
-	ID     uuid.UUID `json:"id"`
-	Title  string    `json:"title"` // empty when it was given none
-	Prompt string    `json:"prompt"`
-
-	// What the tasks of the routine are given besides the prompt.
-	Files             []attachment.File                    `json:"files,omitempty"`
-	Criteria          string                               `json:"criteria"`
-	Budget            store.Budget                         `json:"budget,omitzero"`
-	Model             string                               `json:"model"`   // empty for the default
-	Sandbox           harness.ID                           `json:"sandbox"` // empty for the default
-	SandboxByActivity map[store.SandboxActivity]harness.ID `json:"sandbox_by_activity,omitempty"`
-
-	Project                string         `json:"project,omitempty"` // that of its tasks as well
-	Tags                   []string       `json:"tags,omitempty"`
-	Kind                   store.TaskKind `json:"kind"`
-	RoutineIntervalSeconds int            `json:"routine_interval_seconds"` // 0 for a routine with a time of day
-	// RoutineDaily is the time of day at which the routine runs, in place of an
-	// interval.
-	RoutineDaily       *schedule.Daily `json:"routine_daily,omitzero"`
-	RoutineEnabled     bool            `json:"routine_enabled"`
-	RoutineNextRun     *time.Time      `json:"routine_next_run,omitempty"`
-	RoutineLastFiredAt *time.Time      `json:"routine_last_fired_at,omitempty"`
-	// RoutineSpawnFlow is the flow of the tasks the routine creates, and empty for that of the
-	// workspace.
-	RoutineSpawnFlow string    `json:"routine_spawn_flow,omitempty"`
-	CreatedAt        time.Time `json:"created_at"`
-	UpdatedAt        time.Time `json:"updated_at"`
-}
-
-// routineResponse returns a routine as the console shows it.
-func (h *Handler) routineResponse(t *store.Task) RoutineResponse {
-	return RoutineResponse{
-		ID:                     t.ID,
-		Title:                  t.Title,
-		Prompt:                 t.Prompt,
-		Files:                  t.Files,
-		Criteria:               t.Criteria,
-		Budget:                 t.Budget,
-		Model:                  optional.Value(t.ModelOverride),
-		Sandbox:                t.Sandbox,
-		SandboxByActivity:      t.SandboxByActivity,
-		Project:                t.Project,
-		Tags:                   slices.Clone(t.Tags),
-		Kind:                   t.Kind,
-		RoutineIntervalSeconds: t.RoutineIntervalSeconds,
-		RoutineDaily:           t.RoutineDaily,
-		RoutineEnabled:         t.RoutineEnabled,
-		RoutineNextRun:         t.RoutineNextRun,
-		RoutineLastFiredAt:     t.RoutineLastFiredAt,
-		RoutineSpawnFlow:       t.RoutineSpawnFlow,
-		CreatedAt:              t.CreatedAt,
-		UpdatedAt:              t.UpdatedAt,
-	}
-}
 
 // routineTimesRequest is when a routine should run, in a request: every so many
 // minutes, or at a time of day.
@@ -116,15 +56,15 @@ type routineTimesRequest struct {
 
 // check returns why the times cannot be taken, and nil when they can or when the
 // request has none.
-func (t routineTimesRequest) check() *refusal {
+func (t routineTimesRequest) check() *core.Refusal {
 	switch {
 	case t.IntervalMinutes != nil && t.Daily != nil:
-		return &refusal{failure: failRoutineTimes}
+		return &core.Refusal{Failure: failRoutineTimes}
 	case t.IntervalMinutes != nil && *t.IntervalMinutes < minRoutineIntervalMinutes:
-		return &refusal{failure: failRoutineInterval}
+		return &core.Refusal{Failure: failRoutineInterval}
 	case t.Daily != nil:
 		if err := t.Daily.Validate(); err != nil {
-			return &refusal{failure: failRoutineDaily, cause: err}
+			return &core.Refusal{Failure: failRoutineDaily, Cause: err}
 		}
 	}
 	return nil
@@ -156,7 +96,7 @@ type routineRuns struct {
 // schedule, which shows them.
 const longestRuns = 100 * 24 * time.Hour
 
-var failRoutineRunsRange = newFailure(http.StatusBadRequest, "routine_runs_range",
+var failRoutineRunsRange = failure.New(failure.Invalid, "routine_runs_range",
 	"The runs for this period could not be loaded. Reload the page.")
 
 // ListRoutineRuns answers with the runs between ?from= and ?to=, both in RFC 3339. Of a
@@ -170,15 +110,15 @@ func (b *Board) ListRoutineRuns(w http.ResponseWriter, r *http.Request) {
 	}
 	runs := []routineRun{}
 	now := time.Now()
-	for _, t := range b.store.ListTasks(r.Context(), false) {
-		if !t.IsRoutine() || isRoutineStoppedStatus(t.Status) {
+	for _, t := range b.Store.ListTasks(r.Context(), false) {
+		if !t.IsRoutine() || core.IsRoutineStoppedStatus(t.Status) {
 			continue
 		}
-		times := b.timesOf(t)
+		times := b.RoutineTimesOf(t)
 		if times == nil {
 			continue
 		}
-		for _, at := range runsOnDays(times, now, from, to) {
+		for _, at := range core.RunsOnDays(times, now, from, to) {
 			runs = append(runs, routineRun{Routine: t.ID, At: at})
 		}
 	}
@@ -191,7 +131,7 @@ func (b *Board) ListRoutineRuns(w http.ResponseWriter, r *http.Request) {
 // minimum interval), then persists a card with Kind=TaskKindRoutine.
 func (b *Board) CreateRoutine(w http.ResponseWriter, r *http.Request) {
 	req, ok := decodeBody[struct {
-		taskSettings
+		core.TaskSettings
 		routineTimesRequest
 		Title     string      `json:"title,omitzero"`
 		Prompt    string      `json:"prompt"`
@@ -215,15 +155,15 @@ func (b *Board) CreateRoutine(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if refused := req.check(); refused != nil {
-		refused.answer(w, r)
+		refuse(w, r, refused)
 		return
 	}
-	if refused := cmp.Or(b.checkSettings(req.taskSettings), b.checkProject(req.Project)); refused != nil {
-		refused.answer(w, r)
+	if refused := cmp.Or(b.CheckSettings(req.TaskSettings), b.CheckProject(req.Project)); refused != nil {
+		refuse(w, r, refused)
 		return
 	}
 
-	if req.SpawnFlow != "" && !b.hasWorkflow(req.SpawnFlow) {
+	if req.SpawnFlow != "" && !b.HasWorkflow(req.SpawnFlow) {
 		failWith(w, r, failRoutineFlowUnknown, nil, map[string]any{"flow": req.SpawnFlow})
 		return
 	}
@@ -233,16 +173,16 @@ func (b *Board) CreateRoutine(w http.ResponseWriter, r *http.Request) {
 		enabled = *req.Enabled
 	}
 
-	files, refused := b.chosenFiles(req.Files, "", nil)
+	files, refused := b.ChosenFiles(req.Files, "", nil)
 	if refused != nil {
-		refused.answer(w, r)
+		refuse(w, r, refused)
 		return
 	}
 
-	s := b.store
+	s := b.Store
 
 	opts := store.TaskCreateOptions{
-		CreatedBy:              personIn(r.Context()),
+		CreatedBy:              core.PersonIn(r.Context()),
 		Title:                  strings.TrimSpace(req.Title),
 		Prompt:                 req.Prompt,
 		Files:                  files,
@@ -255,20 +195,20 @@ func (b *Board) CreateRoutine(w http.ResponseWriter, r *http.Request) {
 		RoutineEnabled:         enabled,
 		RoutineSpawnFlow:       req.SpawnFlow,
 	}
-	req.apply(&opts)
+	req.Apply(&opts)
 	task, err := s.CreateTaskWithOptions(r.Context(), opts)
 	if err != nil {
 		fail(w, r, failRoutineNotSaved, err)
 		return
 	}
-	b.insertEventOrLog(r.Context(), s, task.ID, store.EventTypeSystem, map[string]any{
+	b.InsertEventOrLog(r.Context(), s, task.ID, store.EventTypeSystem, map[string]any{
 		"kind":             "routine:created",
 		"interval_seconds": task.RoutineIntervalSeconds,
 		"daily":            task.RoutineDaily,
 		"enabled":          task.RoutineEnabled,
 		"spawn_flow":       task.RoutineSpawnFlow,
 	})
-	reply.JSON(w, http.StatusCreated, b.routineResponse(task))
+	reply.JSON(w, http.StatusCreated, b.RoutineResponse(task))
 }
 
 // requireRoutine returns the routine that the request is about, and answers the
@@ -278,7 +218,7 @@ func (b *Board) requireRoutine(w http.ResponseWriter, r *http.Request) (*store.S
 	if !ok {
 		return nil, nil, false
 	}
-	s := b.store
+	s := b.Store
 	task, ok := s.FindTask(r.Context(), id)
 	if !ok || task.DeletedAt != nil {
 		fail(w, r, failRoutineNotFound, nil)
@@ -300,7 +240,7 @@ func (b *Board) UpdateRoutine(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	req, ok := decodeBody[struct {
-		taskSettings
+		core.TaskSettings
 		Title    *string      `json:"title"`
 		Prompt   *string      `json:"prompt"`
 		Files    *[]uuid.UUID `json:"files"` // all that its tasks are to get
@@ -313,19 +253,19 @@ func (b *Board) UpdateRoutine(w http.ResponseWriter, r *http.Request) {
 		fail(w, r, failRoutinePromptMissing, nil)
 		return
 	}
-	if refused := b.checkSettings(req.taskSettings); refused != nil {
-		refused.answer(w, r)
+	if refused := b.CheckSettings(req.TaskSettings); refused != nil {
+		refuse(w, r, refused)
 		return
 	}
 	if req.Title != nil {
 		*req.Title = strings.TrimSpace(*req.Title)
 	}
-	edit := req.edit()
+	edit := req.Edit()
 	edit.Title, edit.Prompt, edit.Criteria = req.Title, req.Prompt, req.Criteria
 	if req.Files != nil {
-		files, refused := b.chosenFiles(*req.Files, s.FilesOf(task.ID), task.Files)
+		files, refused := b.ChosenFiles(*req.Files, s.FilesOf(task.ID), task.Files)
 		if refused != nil {
-			refused.answer(w, r)
+			refuse(w, r, refused)
 			return
 		}
 		edit.Files = &files
@@ -339,7 +279,7 @@ func (b *Board) UpdateRoutine(w http.ResponseWriter, r *http.Request) {
 		fail(w, r, failRoutineNotFound, nil)
 		return
 	}
-	reply.JSON(w, http.StatusOK, b.routineResponse(updated))
+	reply.JSON(w, http.StatusOK, b.RoutineResponse(updated))
 }
 
 // UpdateRoutineSchedule handles PATCH …/routines/{id}/schedule. Fields
@@ -359,7 +299,7 @@ func (b *Board) UpdateRoutineSchedule(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if refused := req.check(); refused != nil {
-		refused.answer(w, r)
+		refuse(w, r, refused)
 		return
 	}
 
@@ -387,13 +327,13 @@ func (b *Board) UpdateRoutineSchedule(w http.ResponseWriter, r *http.Request) {
 		fail(w, r, failRoutineNotSaved, err)
 		return
 	}
-	b.insertEventOrLog(r.Context(), s, id, store.EventTypeSystem, map[string]any{
+	b.InsertEventOrLog(r.Context(), s, id, store.EventTypeSystem, map[string]any{
 		"kind":             "routine:schedule_updated",
 		"interval_seconds": updated.RoutineIntervalSeconds,
 		"daily":            updated.RoutineDaily,
 		"enabled":          updated.RoutineEnabled,
 	})
-	reply.JSON(w, http.StatusOK, b.routineResponse(updated))
+	reply.JSON(w, http.StatusOK, b.RoutineResponse(updated))
 }
 
 // TriggerRoutine handles POST …/routines/{id}/trigger: the routine runs now, also
@@ -404,11 +344,11 @@ func (b *Board) TriggerRoutine(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	id := task.ID
-	b.insertEventOrLog(r.Context(), s, id, store.EventTypeSystem, map[string]any{
+	b.InsertEventOrLog(r.Context(), s, id, store.EventTypeSystem, map[string]any{
 		"kind": "routine:triggered",
 	})
 	//nolint:contextcheck // the instance outlives the request, and its events carry no caller
-	b.goBackground("routine", func() { b.fireRoutine(context.Background(), id) })
+	b.GoBackground("routine", func() { b.FireRoutine(context.Background(), id) })
 	logger.Handler.Info("routine: trigger requested", "routine", id)
 	reply.JSON(w, http.StatusAccepted, routineTriggered{Queued: true})
 }

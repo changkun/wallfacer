@@ -12,6 +12,7 @@ import (
 	"strings"
 	"testing"
 
+	"latere.ai/x/wallfacer/internal/core"
 	"latere.ai/x/wallfacer/internal/pkg/jsonopt"
 	"latere.ai/x/wallfacer/internal/runner"
 	"latere.ai/x/wallfacer/internal/shipping/shipchoice"
@@ -59,7 +60,7 @@ func TestAutomationSwitches_OffByDefault(t *testing.T) {
 	w := httptest.NewRecorder()
 	h.GetWorkspace(w, req)
 
-	if got := decodeResponse[workspaceState](t, w).Automation; got != (automationSwitches{Release: shipchoice.RhythmOff}) {
+	if got := decodeResponse[core.WorkspaceState](t, w).Automation; got != (core.AutomationSwitches{Release: shipchoice.RhythmOff}) {
 		t.Errorf("a new workspace has %+v, want every switch off", got)
 	}
 }
@@ -325,7 +326,7 @@ func newTestHandlerWithRealWorkspaceManager(t *testing.T) (*Board, *workspace.Ma
 		WorktreesDir:     t.TempDir(),
 		WorkspaceManager: wsMgr,
 	})
-	return openTestBoard(t, NewHandler(wsMgr, r, configDir, nil), ws.ID), wsMgr, folder
+	return openTestBoard(t, NewHandler(core.New(wsMgr, r, configDir, nil)), ws.ID), wsMgr, folder
 }
 
 func TestGetConfig_IncludesTerminalEnabled(t *testing.T) {
@@ -333,7 +334,7 @@ func TestGetConfig_IncludesTerminalEnabled(t *testing.T) {
 	h, _ := newTestHandlerWithWorkspaces(t)
 	req := httptest.NewRequest(http.MethodGet, "/api/config", nil)
 	w := httptest.NewRecorder()
-	h.GetConfig(w, req)
+	h.api.GetConfig(w, req)
 
 	if w.Code != http.StatusOK {
 		t.Fatalf("expected 200, got %d: %s", w.Code, w.Body.String())
@@ -378,7 +379,7 @@ func TestConfigResponse_IncludesAgentSessionWindowDays(t *testing.T) {
 
 	req := httptest.NewRequest(http.MethodGet, "/api/config", nil)
 	w := httptest.NewRecorder()
-	h.GetConfig(w, req)
+	h.api.GetConfig(w, req)
 
 	if w.Code != http.StatusOK {
 		t.Fatalf("status = %d, want 200: %s", w.Code, w.Body.String())
@@ -406,7 +407,7 @@ func TestConfigResponse_AgentSessionWindowDaysDefault(t *testing.T) {
 
 	req := httptest.NewRequest(http.MethodGet, "/api/config", nil)
 	w := httptest.NewRecorder()
-	h.GetConfig(w, req)
+	h.api.GetConfig(w, req)
 
 	if w.Code != http.StatusOK {
 		t.Fatalf("status = %d, want 200: %s", w.Code, w.Body.String())

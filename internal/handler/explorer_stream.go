@@ -12,7 +12,6 @@ import (
 	"os"
 	"path/filepath"
 	"slices"
-	"strings"
 	"time"
 
 	"github.com/fsnotify/fsnotify"
@@ -59,7 +58,7 @@ func (b *Board) ExplorerStream(w http.ResponseWriter, r *http.Request) {
 	// no longer see is not named.
 	open := r.URL.Query().Get("paths")
 	folders := func() []string {
-		return slices.Concat(b.Folders(), b.validatedExpandedDirs(open))
+		return slices.Concat(b.Folders(), b.ValidatedExpandedDirs(open))
 	}
 	watch := folderWatch{}
 	watch.changed(folders())
@@ -114,46 +113,6 @@ func folderFingerprint(folder string) string {
 	return string(hash.Sum(nil))
 }
 
-// maxExpandedDirs bounds how many client-supplied expanded directories the
-// stream will fingerprint each tick, so a client cannot drive unbounded stat
-// load.
-const maxExpandedDirs = 256
-
-// validatedExpandedDirs parses the comma-separated absolute directory paths the
-// explorer client reports as expanded and returns those that resolve inside a
-// folder whose files can be opened, de-duplicated and capped at maxExpandedDirs.
-// Paths that escape all of them (or no longer exist) are dropped;
-// their parent root or expanded ancestor still catches structural changes.
-func (b *Board) validatedExpandedDirs(raw string) []string {
-	if raw == "" {
-		return nil
-	}
-	folders := slices.Concat(b.Folders(), []string{b.pages().Dir()})
-	seen := make(map[string]bool)
-	var out []string
-	for p := range strings.SplitSeq(raw, ",") {
-		p = strings.TrimSpace(p)
-		if p == "" {
-			continue
-		}
-		for _, folder := range folders {
-			resolved, err := isWithinWorkspace(p, folder)
-			if err != nil {
-				continue
-			}
-			if !seen[resolved] {
-				seen[resolved] = true
-				out = append(out, resolved)
-			}
-			break
-		}
-		if len(out) >= maxExpandedDirs {
-			break
-		}
-	}
-	return out
-}
-
 // fileFingerprint returns a size:mtime fingerprint of the file at path, or ""
 // if it is missing or unreadable. A change in either field (a write replaces
 // both via atomic rename) yields a different fingerprint, so equality means
@@ -174,7 +133,7 @@ func fileFingerprint(path string) string {
 func (b *Board) ExplorerFileStream(w http.ResponseWriter, r *http.Request) {
 	path, _, refused := b.findFile(r)
 	if refused != nil {
-		refused.answer(w, r)
+		refuse(w, r, refused)
 		return
 	}
 	stream, ok := openStream(w, r)
@@ -183,20 +142,20 @@ func (b *Board) ExplorerFileStream(w http.ResponseWriter, r *http.Request) {
 	}
 	ctx, stop := context.WithCancel(r.Context())
 	defer stop()
-	events := watchFile(ctx, path.real)
+	events := watchFile(ctx, path.Real)
 	// The browser reads the file when it hears "connected", so every change
 	// after that must differ from this fingerprint.
-	last := fileFingerprint(path.real)
+	last := fileFingerprint(path.Real)
 	if err := stream.Event("connected", []byte("{}")); err != nil {
 		return
 	}
 	streamChanges(ctx, stream, events, func(context.Context) error {
-		now := fileFingerprint(path.real)
+		now := fileFingerprint(path.Real)
 		if now == last {
 			return nil
 		}
 		last = now
-		return stream.JSON("changed", fileChangedEvent{Path: path.named})
+		return stream.JSON("changed", fileChangedEvent{Path: path.Named})
 	})
 }
 

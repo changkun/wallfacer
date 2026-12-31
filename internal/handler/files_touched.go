@@ -7,6 +7,8 @@ import (
 	"net/http"
 	"slices"
 
+	"latere.ai/x/wallfacer/internal/core"
+	"latere.ai/x/wallfacer/internal/failure"
 	"latere.ai/x/wallfacer/internal/pkg/gitref"
 	"latere.ai/x/wallfacer/internal/reply"
 	"latere.ai/x/wallfacer/internal/shipping"
@@ -15,13 +17,13 @@ import (
 // touchedFiles bounds a list of which a person reads the beginning.
 const touchedFiles = 200
 
-var failTouchedUnread = newFailure(http.StatusInternalServerError, "touched_files_not_read",
+var failTouchedUnread = failure.New(failure.Fault, "touched_files_not_read",
 	"What tasks changed could not be read. See the server log.")
 
 // ListTouchedFiles answers with the files of the workspace that a task changed last, as far
 // as whoever asks can open the task.
 func (b *Board) ListTouchedFiles(w http.ResponseWriter, r *http.Request) {
-	work := workOf(b.store.ListTasks(r.Context(), true))
+	work := core.WorkOfTasks(b.Store.ListTasks(r.Context(), true))
 	files := []shipping.TouchedFile{}
 	for _, folder := range b.Folders() {
 		if !gitref.HasCommit(folder) {

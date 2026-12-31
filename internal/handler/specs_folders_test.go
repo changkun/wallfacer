@@ -7,6 +7,7 @@ import (
 	"net/http"
 	"testing"
 
+	"latere.ai/x/wallfacer/internal/core"
 	"latere.ai/x/wallfacer/internal/spec"
 	"latere.ai/x/wallfacer/internal/spec/spectest"
 	"latere.ai/x/wallfacer/internal/store"
@@ -55,7 +56,7 @@ func TestSpecFolders_SamePathInTwoFolders(t *testing.T) {
 	if task.SpecSourcePath != path || task.SpecSourceFolder != second {
 		t.Errorf("the task is from %q in %q, want %q in %q", task.SpecSourcePath, task.SpecSourceFolder, path, second)
 	}
-	SpecCompletionHook(func() []spec.Place { return spectest.In(folders...) }, nil)(task)
+	core.SpecCompletionHook(func() []spec.Place { return spectest.In(folders...) }, nil)(task)
 	wantStatus(f.ws, spec.StatusDrafted)
 	wantStatus(second, spec.StatusComplete)
 
@@ -72,7 +73,7 @@ func TestSpecFolders_UndispatchWaitsForTheCommit(t *testing.T) {
 	writeTestSpec(t, f.ws, path, testSpecValidated)
 	f.dispatch(t, true, path)
 	task := f.tasks(t)[0]
-	if err := f.h.store.ForceUpdateTaskStatus(t.Context(), task.ID, store.TaskStatusCommitting); err != nil {
+	if err := f.h.Store.ForceUpdateTaskStatus(t.Context(), task.ID, store.TaskStatusCommitting); err != nil {
 		t.Fatal(err)
 	}
 	wantResponse(t, f.post(t, "undispatch", false, path), http.StatusBadRequest, "spec_task_committing")

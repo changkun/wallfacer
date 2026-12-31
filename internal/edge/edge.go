@@ -12,6 +12,7 @@ import (
 
 	"latere.ai/x/wallfacer/internal/awake"
 	"latere.ai/x/wallfacer/internal/calendar"
+	"latere.ai/x/wallfacer/internal/core"
 	"latere.ai/x/wallfacer/internal/handler"
 	"latere.ai/x/wallfacer/internal/newer"
 	"latere.ai/x/wallfacer/internal/notice"
@@ -21,7 +22,7 @@ import (
 // sign-in at Latere, the windows and the terminal of that computer, their calendars, and the
 // connection to a server over which people share comments.
 type Edge struct {
-	app     *handler.Handler // asked for what the program does
+	app     *core.App        // asked for what the program does
 	api     *handler.Handler // answers the requests about that
 	account accountRoutes
 	agenda  agenda
@@ -49,23 +50,23 @@ type Edge struct {
 
 // New puts the edge around the app. It has no sign-in and no organization, and nothing
 // follows what the person planned; Start adds these.
-func New(app *handler.Handler, book *calendar.Book) *Edge {
-	e := &Edge{app: app, api: app, organizations: new(organizations), awake: new(awake.Keeper), looker: new(newer.Looker), agenda: agenda{app: app, book: book, crier: notice.NewCrier(notice.System())}}
+func New(app *core.App, book *calendar.Book) *Edge {
+	e := &Edge{app: app, api: handler.NewHandler(app), organizations: new(organizations), awake: new(awake.Keeper), looker: new(newer.Looker), agenda: agenda{app: app, book: book, crier: notice.NewCrier(notice.System())}}
 	app.SetHost(e)
 	e.api.SetFolderWindow(func(r *http.Request) bool { return folderWindow(r) != nil })
 	return e
 }
 
 // SignIn and the methods below it make Edge a handler.Host.
-var _ handler.Host = (*Edge)(nil)
+var _ core.Host = (*Edge)(nil)
 
 // SignIn says how the person signs in.
-func (e *Edge) SignIn() handler.SignIn {
+func (e *Edge) SignIn() core.SignIn {
 	keeper := e.account.keeper
 	if keeper == nil {
-		return handler.SignIn{}
+		return core.SignIn{}
 	}
-	return handler.SignIn{Offered: true, URL: keeper.Service(), ByRedirect: e.account.strayRedirect == nil}
+	return core.SignIn{Offered: true, URL: keeper.Service(), ByRedirect: e.account.strayRedirect == nil}
 }
 
 // StartedIn is the repository in which the person started the server, or empty.

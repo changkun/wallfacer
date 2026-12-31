@@ -18,6 +18,7 @@ import (
 
 	"latere.ai/x/wallfacer/internal/agentsession"
 	"latere.ai/x/wallfacer/internal/auth"
+	"latere.ai/x/wallfacer/internal/core"
 	"latere.ai/x/wallfacer/internal/project"
 	"latere.ai/x/wallfacer/internal/store"
 	"latere.ai/x/wallfacer/internal/testenv/testwait"
@@ -69,11 +70,11 @@ func (a *asked) press(change, body string) *httptest.ResponseRecorder {
 }
 
 // does presses for a change that can be done.
-func (a *asked) does(change, body string) chatChangeDone {
+func (a *asked) does(change, body string) core.ChatChangeDone {
 	a.t.Helper()
 	rec := a.press(change, body)
 	wantResponse(a.t, rec, http.StatusOK, `"change"`)
-	return decodeResponse[chatChangeDone](a.t, rec)
+	return decodeResponse[core.ChatChangeDone](a.t, rec)
 }
 
 // task makes a task that a person has written, in a status.

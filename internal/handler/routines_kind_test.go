@@ -11,40 +11,9 @@ import (
 	"strings"
 	"testing"
 
-	"latere.ai/x/wallfacer/internal/store"
-
 	"latere.ai/x/wallfacer/internal/pkg/jsonopt"
+	"latere.ai/x/wallfacer/internal/store"
 )
-
-// TestTryAutoPromote_SkipsRoutineCards verifies that a routine card in
-// backlog is never promoted to in_progress. Routine cards are schedule
-// templates; the scheduler engine — not the autoimplement — fires them.
-func TestTryAutoPromote_SkipsRoutineCards(t *testing.T) {
-	t.Parallel()
-	h := newTestHandler(t)
-	h.SetAutoimplement(true)
-	ctx := context.Background()
-
-	routine, err := h.store.CreateTaskWithOptions(ctx, store.TaskCreateOptions{
-		Prompt:                 "daily triage",
-		Kind:                   store.TaskKindRoutine,
-		RoutineIntervalSeconds: 3600,
-		RoutineEnabled:         true,
-	})
-	if err != nil {
-		t.Fatalf("CreateTask (routine): %v", err)
-	}
-
-	h.tryAutoPromote(ctx)
-
-	got, err := h.store.GetTask(ctx, routine.ID)
-	if err != nil {
-		t.Fatalf("GetTask: %v", err)
-	}
-	if got.Status != store.TaskStatusBacklog {
-		t.Fatalf("routine card status = %q, want backlog", got.Status)
-	}
-}
 
 // TestPatchRoutineTask_RejectsStatusChange ensures the generic
 // PATCH …/tasks/{id} refuses to mutate a routine card's lifecycle
@@ -55,7 +24,7 @@ func TestPatchRoutineTask_RejectsStatusChange(t *testing.T) {
 	h := newTestHandler(t)
 	ctx := context.Background()
 
-	routine, err := h.store.CreateTaskWithOptions(ctx, store.TaskCreateOptions{
+	routine, err := h.Store.CreateTaskWithOptions(ctx, store.TaskCreateOptions{
 		Prompt:                 "pause me",
 		Kind:                   store.TaskKindRoutine,
 		RoutineIntervalSeconds: 3600,
@@ -76,7 +45,7 @@ func TestPatchRoutineTask_RejectsStatusChange(t *testing.T) {
 		t.Fatalf("status = %d, want %d; body=%s", rec.Code, http.StatusUnprocessableEntity, rec.Body.String())
 	}
 
-	got, _ := h.store.GetTask(ctx, routine.ID)
+	got, _ := h.Store.GetTask(ctx, routine.ID)
 	if got.Status != store.TaskStatusBacklog {
 		t.Fatalf("routine status drifted to %q", got.Status)
 	}

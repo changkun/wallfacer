@@ -7,50 +7,41 @@ import (
 	"bytes"
 	"context"
 	"encoding/json/v2"
-	"fmt"
 	"net/http"
-	"os"
-	"path/filepath"
-	"slices"
 	"strings"
 	"sync"
 	"time"
 
 	"github.com/google/uuid"
-	"golang.org/x/sync/errgroup"
 	"latere.ai/x/pkg/cmdexec"
 
 	"latere.ai/x/wallfacer/internal/constants"
+	"latere.ai/x/wallfacer/internal/failure"
 	"latere.ai/x/wallfacer/internal/logger"
 	"latere.ai/x/wallfacer/internal/pkg/gitbranch"
 	"latere.ai/x/wallfacer/internal/pkg/gitfolder"
-	"latere.ai/x/wallfacer/internal/pkg/gitorigin"
-	"latere.ai/x/wallfacer/internal/pkg/gitpatch"
-	"latere.ai/x/wallfacer/internal/pkg/gitref"
 	"latere.ai/x/wallfacer/internal/pkg/gitremote"
 	"latere.ai/x/wallfacer/internal/pkg/gitrun"
 	"latere.ai/x/wallfacer/internal/pkg/jsonopt"
 	"latere.ai/x/wallfacer/internal/reply"
-	"latere.ai/x/wallfacer/internal/store"
-	"latere.ai/x/wallfacer/internal/workcopy"
 )
 
 var (
-	failGitFolder = newFailure(http.StatusBadRequest, "git_folder_not_in_workspace",
+	failGitFolder = failure.New(failure.Invalid, "git_folder_not_in_workspace",
 		"This folder is not in the workspace.")
-	failGitNoRepository = newFailure(http.StatusBadRequest, "git_no_repository",
+	failGitNoRepository = failure.New(failure.Invalid, "git_no_repository",
 		"This folder is not a git repository.")
-	failGitBranchName = newFailure(http.StatusBadRequest, "git_branch_name_invalid",
+	failGitBranchName = failure.New(failure.Invalid, "git_branch_name_invalid",
 		"Enter a valid branch name, without spaces, two dots in a row or a dash at the start.")
-	failGitUnfinished = newFailure(http.StatusConflict, "git_operation_in_progress",
+	failGitUnfinished = failure.New(failure.Conflict, "git_operation_in_progress",
 		"A rebase, merge, cherry-pick or revert is in progress in this folder. Finish or abort it first.")
-	failGitLanding = newFailure(http.StatusConflict, "git_work_lands",
+	failGitLanding = failure.New(failure.Conflict, "git_work_lands",
 		"A task is being merged in this repository. Try again in a moment.")
-	failGitListBranches = newFailure(http.StatusInternalServerError, "git_branches_failed",
+	failGitListBranches = failure.New(failure.Fault, "git_branches_failed",
 		"The branches could not be listed.")
-	failGitCheckout = newFailure(http.StatusConflict, "git_checkout_failed",
+	failGitCheckout = failure.New(failure.Conflict, "git_checkout_failed",
 		"The branch was not switched.")
-	failGitCreateBranch = newFailure(http.StatusConflict, "git_create_branch_failed",
+	failGitCreateBranch = failure.New(failure.Conflict, "git_create_branch_failed",
 		"The branch was not created.")
 )
 
@@ -69,69 +60,9 @@ type gitBranches struct {
 	Current  string   `json:"current"` // empty when no branch is checked out
 }
 
-// folderGit is what git says about a folder of the workspace.
-//
-//ts:export FolderGit
-type folderGit struct {
-	Path            string `json:"path"`
-	Name            string `json:"name"`
-	IsGitRepo       bool   `json:"is_git_repo"`
-	Branch          string `json:"branch,omitempty"` // empty when no branch is checked out
-	RemoteURL       string `json:"remote_url,omitempty"`
-	HasRemote       bool   `json:"has_remote"` // whether the branch follows one of a remote
-	AheadCount      int    `json:"ahead_count"`
-	BehindCount     int    `json:"behind_count"`
-	MainBranch      string `json:"main_branch,omitempty"` // the default branch of the remote
-	BehindMainCount int    `json:"behind_main_count"`
-	// Syncing is set while git brings the branch and that of the remote together.
-	Syncing bool `json:"syncing,omitzero"`
-}
-
-// collectStatuses fetches git status for all workspaces concurrently,
-// capping parallelism at 4 to avoid overwhelming the system with git subprocesses.
-func (b *Board) collectStatuses(ctx context.Context) []folderGit {
-	workspaces := b.Folders()
-	results := make([]folderGit, len(workspaces))
-	var g errgroup.Group
-	g.SetLimit(4) // at most 4 git processes, and at most 4 goroutines
-	for i, ws := range workspaces {
-		g.Go(func() error {
-			results[i] = gitOf(ctx, ws)
-			results[i].Syncing = b.runner.Syncing(ctx, ws)
-			return nil
-		})
-	}
-	_ = g.Wait() // every task returns nil
-	return results
-}
-
-// gitOf says about a folder as much as can be read. It is asked every few seconds, so git is started
-// only for what has changed since. What cannot be read is left out: the page shows the rest, and
-// a press on one of its buttons shows what is wrong.
-func gitOf(ctx context.Context, folder string) folderGit {
-	s := folderGit{Path: folder, Name: filepath.Base(folder)}
-	if !gitfolder.IsIn(folder) {
-		return s
-	}
-	s.IsGitRepo = true
-	s.Branch, _ = gitref.Branch(ctx, folder)
-	s.RemoteURL = gitorigin.Address(folder)
-	followed, _ := gitbranch.Followed(ctx, folder)
-	if followed == "" {
-		return s
-	}
-	s.HasRemote = true
-	s.AheadCount, s.BehindCount, _ = gitbranch.Apart(ctx, folder, "HEAD", followed)
-	s.MainBranch = gitbranch.OfRemote(ctx, folder)
-	if s.Branch != s.MainBranch {
-		_, s.BehindMainCount, _ = gitbranch.Apart(ctx, folder, "HEAD", gitbranch.Remote(s.MainBranch)) // which the remote may not have
-	}
-	return s
-}
-
 // GitStatus returns git status for every folder of the workspace.
 func (b *Board) GitStatus(w http.ResponseWriter, r *http.Request) {
-	reply.JSON(w, http.StatusOK, b.collectStatuses(r.Context()))
+	reply.JSON(w, http.StatusOK, b.CollectGitStatuses(r.Context()))
 }
 
 // gitPollInterval is how often GitStatusStream asks git.
@@ -147,7 +78,7 @@ func (b *Board) GitStatusStream(w http.ResponseWriter, r *http.Request) {
 	}
 	var sent []byte
 	sendChanged := func(ctx context.Context) error {
-		now, err := json.Marshal(b.collectStatuses(ctx), jsonopt.Answer)
+		now, err := json.Marshal(b.CollectGitStatuses(ctx), jsonopt.Answer)
 		if err != nil || bytes.Equal(now, sent) {
 			return err
 		}
@@ -162,7 +93,7 @@ func (b *Board) GitStatusStream(w http.ResponseWriter, r *http.Request) {
 	var fetching sync.WaitGroup
 	defer fetching.Wait()
 	defer leave()
-	fetching.Go(func() { b.followRemotes(seen) })
+	fetching.Go(func() { b.FollowRemotes(seen) })
 
 	poll := time.NewTicker(gitPollInterval)
 	defer poll.Stop()
@@ -202,7 +133,7 @@ func (b *Board) requireGitFolder(w http.ResponseWriter, r *http.Request, folder 
 func refuseIfUnfinished(w http.ResponseWriter, r *http.Request, folder string) bool {
 	unfinished, err := gitbranch.Unfinished(r.Context(), folder)
 	if err != nil {
-		fail(w, r, failInternal, err)
+		fail(w, r, failure.Internal, err)
 		return true
 	}
 	if unfinished != "" {
@@ -212,7 +143,7 @@ func refuseIfUnfinished(w http.ResponseWriter, r *http.Request, folder string) b
 }
 
 // failGit answers a request with f and with what git printed.
-func failGit(w http.ResponseWriter, r *http.Request, f failure, err error, output string) {
+func failGit(w http.ResponseWriter, r *http.Request, f failure.Failure, err error, output string) {
 	failWith(w, r, f, err, map[string]any{"output": strings.TrimSpace(output)})
 }
 
@@ -221,7 +152,7 @@ func failGit(w http.ResponseWriter, r *http.Request, f failure, err error, outpu
 // moment in which work lands has to be over. The context of do goes on when the page that
 // asked is closed, because git would stop in the middle.
 func (b *Board) changeFolder(w http.ResponseWriter, r *http.Request, folder string, do func(ctx context.Context)) {
-	release, err := b.holdLine(r.Context(), folder, gitWaitsForLanding)
+	release, err := b.HoldLine(r.Context(), folder, gitWaitsForLanding)
 	if err != nil {
 		fail(w, r, failGitLanding, err)
 		return
@@ -250,89 +181,15 @@ func gitAnswer(ctx context.Context, folder string, args ...string) (string, erro
 	return strings.TrimSpace(out + "\n" + said), err
 }
 
-// landedDiff returns what a task has brought into a repository, from the commits on record.
-func landedDiff(ctx context.Context, repoPath string, task *store.Task) string {
-	commit := task.CommitHashes[repoPath]
-	if commit == "" {
-		return ""
-	}
-	args := gitpatch.Args("show", commit)
-	if base := task.BaseCommitHashes[repoPath]; base != "" {
-		args = gitpatch.Args("diff", base, commit)
-	}
-	out, err := cmdexec.Git(repoPath, args...).WithContext(ctx).Output()
-	if err != nil {
-		logger.Git.Debug("read what a task has landed", "repo", repoPath, "error", err)
-	}
-	return out
-}
-
-// taskDiff is what a task changed, as one patch over all its repositories.
-//
-//ts:export TaskDiff
-type taskDiff struct {
-	Diff string `json:"diff"`
-	// BehindCounts is the number of commits each repository's task branch is
-	// behind its target, by the name of the folder. Those up to date are left
-	// out.
-	BehindCounts map[string]int `json:"behind_counts"`
-}
-
 // TaskDiff returns the git diff for a task's worktrees versus their targets. ETag and
 // Cache-Control headers are set so browsers can issue conditional requests.
 func (b *Board) TaskDiff(w http.ResponseWriter, r *http.Request, id uuid.UUID) {
-	diff, refused := b.diffOf(r.Context(), id)
+	diff, refused := b.DiffOf(r.Context(), id)
 	if refused != nil {
-		refused.answer(w, r)
+		refuse(w, r, refused)
 		return
 	}
 	answerDiff(w, r, diff)
-}
-
-// diffOf returns what a task has changed. It is kept: that of a task that has ended for good
-// (done, cancelled or archived) for ever, and that of any other one for constants.DiffCacheTTL
-// (10 s), and both only until the task changes.
-func (b *Board) diffOf(ctx context.Context, id uuid.UUID) (diffCacheEntry, *refusal) {
-	s := b.store
-	task, err := s.GetTask(ctx, id)
-	if err != nil {
-		return diffCacheEntry{}, &refusal{failure: failTaskNotFound, cause: err}
-	}
-	if len(task.WorktreePaths) == 0 {
-		return newDiffCacheEntry(taskDiff{BehindCounts: map[string]int{}}, task), nil
-	}
-
-	if entry, ok := b.diffCache.get(id, task.UpdatedAt); ok {
-		return entry, nil
-	}
-
-	task, patches, err := readPatches(ctx, s, task)
-	if err != nil {
-		return diffCacheEntry{}, &refusal{failure: failTaskDiff, cause: err}
-	}
-	var combined strings.Builder
-	for _, p := range patches {
-		if len(task.WorktreePaths) > 1 {
-			fmt.Fprintf(&combined, "=== %s ===\n", filepath.Base(p.workspace))
-		}
-		combined.WriteString(p.diff)
-	}
-	behindCounts := make(map[string]int)
-	for repoPath, worktreePath := range task.WorktreePaths {
-		if _, err := os.Stat(workcopy.At(worktreePath)); err != nil || !gitfolder.IsIn(repoPath) {
-			continue
-		}
-		if n, err := b.countBehind(ctx, task, repoPath); err == nil && n > 0 {
-			behindCounts[filepath.Base(repoPath)] = n
-		}
-	}
-
-	entry := newDiffCacheEntry(taskDiff{Diff: combined.String(), BehindCounts: behindCounts}, task)
-	// The worktrees of a task that works, or is being synced, change all the time.
-	if task.Status != store.TaskStatusInProgress {
-		b.diffCache.set(id, entry)
-	}
-	return entry, nil
 }
 
 // GitBranches returns the list of local branches for a workspace.
@@ -376,7 +233,7 @@ func (b *Board) GitCreateBranch(w http.ResponseWriter, r *http.Request) {
 
 // switchBranch runs a git command that ends on the requested branch, and
 // answers with f when git refuses.
-func (b *Board) switchBranch(w http.ResponseWriter, r *http.Request, f failure, args ...string) {
+func (b *Board) switchBranch(w http.ResponseWriter, r *http.Request, f failure.Failure, args ...string) {
 	req, ok := decodeBody[struct {
 		Workspace string `json:"workspace"`
 		Branch    string `json:"branch"`
@@ -402,15 +259,9 @@ func (b *Board) switchBranch(w http.ResponseWriter, r *http.Request, f failure, 
 // RequireFolder checks that a folder belongs to the workspace, and answers the
 // request when it does not.
 func (b *Board) RequireFolder(w http.ResponseWriter, r *http.Request, folder string) bool {
-	if !b.hasFolder(folder) {
+	if !b.HasFolder(folder) {
 		fail(w, r, failGitFolder, nil)
 		return false
 	}
 	return true
-}
-
-// hasFolder reports whether a path is one of the folders of the workspace. A
-// request names the folder it is about, and may not name any other.
-func (b *Board) hasFolder(path string) bool {
-	return slices.Contains(b.Folders(), path)
 }

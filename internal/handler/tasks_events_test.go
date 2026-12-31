@@ -22,7 +22,7 @@ func TestGetTurnUsage_NoRecords(t *testing.T) {
 	h := newTestHandler(t)
 	ctx := context.Background()
 
-	task, err := h.store.CreateTaskWithOptions(ctx, store.TaskCreateOptions{Prompt: "test", Kind: store.TaskKindTask})
+	task, err := h.Store.CreateTaskWithOptions(ctx, store.TaskCreateOptions{Prompt: "test", Kind: store.TaskKindTask})
 	if err != nil {
 		t.Fatalf("CreateTask: %v", err)
 	}
@@ -49,7 +49,7 @@ func TestGetTurnUsage_WithRecords(t *testing.T) {
 	h := newTestHandler(t)
 	ctx := context.Background()
 
-	task, err := h.store.CreateTaskWithOptions(ctx, store.TaskCreateOptions{Prompt: "test", Kind: store.TaskKindTask})
+	task, err := h.Store.CreateTaskWithOptions(ctx, store.TaskCreateOptions{Prompt: "test", Kind: store.TaskKindTask})
 	if err != nil {
 		t.Fatalf("CreateTask: %v", err)
 	}
@@ -62,7 +62,7 @@ func TestGetTurnUsage_WithRecords(t *testing.T) {
 		CostUSD:      0.01,
 		StopReason:   "end_turn",
 	}
-	if err := h.store.AppendTurnUsage(task.ID, rec); err != nil {
+	if err := h.Store.AppendTurnUsage(task.ID, rec); err != nil {
 		t.Fatalf("AppendTurnUsage: %v", err)
 	}
 

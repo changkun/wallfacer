@@ -13,7 +13,7 @@ import (
 	"testing"
 	"time"
 
-	"latere.ai/x/wallfacer/internal/handler"
+	"latere.ai/x/wallfacer/internal/core"
 	"latere.ai/x/wallfacer/internal/pkg/jsonopt"
 	"latere.ai/x/wallfacer/internal/workspace"
 
@@ -23,16 +23,16 @@ import (
 // memberOf are the organizations that a computer has joined.
 type memberOf struct {
 	mu    sync.Mutex
-	teams []*handler.Team
+	teams []*core.Team
 }
 
-func (m *memberOf) Joined() []*handler.Team {
+func (m *memberOf) Joined() []*core.Team {
 	m.mu.Lock()
 	defer m.mu.Unlock()
 	return slices.Clone(m.teams)
 }
 
-func (m *memberOf) Of(organization string) *handler.Team {
+func (m *memberOf) Of(organization string) *core.Team {
 	for _, t := range m.Joined() {
 		if t.ID == organization {
 			return t
@@ -45,7 +45,7 @@ func (m *memberOf) Has(organization string) bool { return m.Of(organization) != 
 
 // becomes has the computer be in these organizations and in no other one. The workspaces of
 // which nobody has said it belong to the first.
-func (a *api) becomes(t *testing.T, m *memberOf, teams ...*handler.Team) {
+func (a *api) becomes(t *testing.T, m *memberOf, teams ...*core.Team) {
 	t.Helper()
 	m.mu.Lock()
 	m.teams = teams
@@ -58,13 +58,13 @@ func (a *api) becomes(t *testing.T, m *memberOf, teams ...*handler.Team) {
 	default:
 		must(t, a.m.Settle(teams[0].ID, workspace.Personal))
 	}
-	a.h.TeamsChanged()
+	a.app.TeamsChanged()
 }
 
 // elsewhere has the member be in another organization as well, which a server of its own has.
 func (m *mate) elsewhere(id string, at func() (joining.Server, string, bool)) {
 	m.t.Helper()
-	other := &handler.Team{ID: id, Name: id, Server: at, Proven: time.Now, SharesComments: func() bool { return false }}
+	other := &core.Team{ID: id, Name: id, Server: at, Proven: time.Now, SharesComments: func() bool { return false }}
 	m.becomes(m.t, &m.of, m.of.Of("acme"), other)
 }
 
@@ -79,8 +79,8 @@ func bodyOf(t *testing.T, v any) string {
 // given to another one, which sees nothing of it before its person says so again.
 func TestTeams_WhoseWorkspace(t *testing.T) {
 	a := newManagedAPI(t, t.TempDir())
-	of, acme := new(memberOf), &handler.Team{ID: "acme", SharesComments: func() bool { return false }}
-	a.h.SetTeams(of)
+	of, acme := new(memberOf), &core.Team{ID: "acme", SharesComments: func() bool { return false }}
+	a.app.SetTeams(of)
 	makes := func(more map[string]any, status int, text string) {
 		t.Helper()
 		body := map[string]any{"name": "parser", "folders": []string{t.TempDir()}}

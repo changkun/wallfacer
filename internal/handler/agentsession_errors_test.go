@@ -73,7 +73,7 @@ func TestAgentSessionFailuresAreStreamedAndPersisted(t *testing.T) {
 			case "provider-error":
 				b.output = "{\"type\":\"result\",\"is_error\":true,\"result\":\"API credentials rejected\"}\n"
 			}
-			h.agentSession = agentsession.New(agentsession.Config{Backend: b, Folders: h.Folders, ConfigDir: t.TempDir(), Fingerprint: "errors"})
+			h.Chats = agentsession.New(agentsession.Config{Backend: b, Folders: h.Folders, ConfigDir: t.TempDir(), Fingerprint: "errors"})
 			w := httptest.NewRecorder()
 			h.SendAgentMessage(w, httptest.NewRequest(http.MethodPost, "/api/agent/messages", strings.NewReader(`{"message":"hello","model":"claude"}`)))
 			if w.Code != 202 {
@@ -86,7 +86,7 @@ func TestAgentSessionFailuresAreStreamedAndPersisted(t *testing.T) {
 			case <-ctx.Done():
 				t.Fatal("agent did not launch")
 			}
-			reader := h.agentSession.LogReader("")
+			reader := h.Chats.LogReader("")
 			if reader == nil {
 				t.Fatal("live stream not initialized")
 			}
@@ -105,7 +105,7 @@ func TestAgentSessionFailuresAreStreamedAndPersisted(t *testing.T) {
 			if !failed(raw) {
 				t.Fatal("failed agent produced no visible error frame")
 			}
-			messages, err := activeThreadStore(t, h.agentSession).Messages()
+			messages, err := activeThreadStore(t, h.Chats).Messages()
 			if err != nil {
 				t.Fatal(err)
 			}

@@ -9,11 +9,11 @@ import (
 	"encoding/hex"
 	"errors"
 	"io/fs"
-	"net/http"
 	"os"
 	"sync"
 	"unicode/utf8"
 
+	"latere.ai/x/wallfacer/internal/failure"
 	"latere.ai/x/wallfacer/internal/pkg/wholefile"
 )
 
@@ -22,9 +22,9 @@ import (
 // file has changed since. A save without If-Match replaces whatever is there.
 
 var (
-	failFileChanged = newFailure(http.StatusConflict, "file_changed",
+	failFileChanged = failure.New(failure.Conflict, "file_changed",
 		"This file has changed since you opened it. Reload it, or save again to overwrite it.")
-	failFileNotText = newFailure(http.StatusConflict, "file_not_text",
+	failFileNotText = failure.New(failure.Conflict, "file_not_text",
 		"This file is not plain text and cannot be saved here.")
 )
 

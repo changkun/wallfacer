@@ -15,7 +15,7 @@ import (
 	"time"
 
 	"latere.ai/x/wallfacer/internal/automation"
-	"latere.ai/x/wallfacer/internal/handler"
+	"latere.ai/x/wallfacer/internal/core"
 	"latere.ai/x/wallfacer/internal/linear/lineartest"
 	"latere.ai/x/wallfacer/internal/notice"
 	"latere.ai/x/wallfacer/internal/rules"
@@ -47,7 +47,7 @@ func hasEvents(t *testing.T, choice string, first func(a *api), test func(t *tes
 }
 
 // waitingEvent returns the only thing in the Inbox.
-func (a *api) waitingEvent(t *testing.T) handler.InboxItem {
+func (a *api) waitingEvent(t *testing.T) core.InboxItem {
 	t.Helper()
 	items := a.inbox(t).Items
 	if len(items) != 1 || items[0].Event == nil {
@@ -56,7 +56,7 @@ func (a *api) waitingEvent(t *testing.T) handler.InboxItem {
 	return items[0]
 }
 
-func (a *api) decides(t *testing.T, step string, e *handler.InboxEvent) store.Task {
+func (a *api) decides(t *testing.T, step string, e *core.InboxEvent) store.Task {
 	t.Helper()
 	rec := a.do(http.MethodPost, "/inbox-events/"+step, toJSON(t, map[string]string{"id": e.ID}))
 	if step == "ignore" {
@@ -132,7 +132,7 @@ func TestInboxEvents_FindsTheTask(t *testing.T) {
 	hasEvents(t, `{"takes":"ask"}`, nil, func(t *testing.T, a *api, _ string, _ func() []notice.Notice) {
 		event := a.wantEvents(t, "no memory left")
 		a.decides(t, "task", a.waitingEvent(t).Event)
-		a.h.Close()
+		a.app.Close()
 		a.remembers(t, event)
 		next := a.restart(t)
 		next.openStore(t)
@@ -243,7 +243,7 @@ func TestInboxEvents_UnderARule(t *testing.T) {
 	testwait.For(t, func() bool { return len(a.inbox(t).Items) == 1 })
 	wantReply(t, a.do(http.MethodGet, "/inbox-sources", ""), http.StatusOK, `"held_by":"Acme"`)
 	item := a.waitingEvent(t)
-	if item.Kind != handler.InboxIssue || item.Title != "ENG-1 is wrong" || item.Why != "Linear issue ENG-1" || item.Event.Proposal.Title != "Repair ENG-1" {
+	if item.Kind != core.InboxIssue || item.Title != "ENG-1 is wrong" || item.Why != "Linear issue ENG-1" || item.Event.Proposal.Title != "Repair ENG-1" {
 		t.Errorf("in the Inbox is %+v", item)
 	}
 	if n := len(a.s.ListTasks(t.Context(), true)); n != 0 {

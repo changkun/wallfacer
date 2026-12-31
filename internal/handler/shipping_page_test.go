@@ -86,7 +86,7 @@ func (f *shippingFixture) connect(login string) {
 	if login != "" {
 		kept = f.gh.Connected(login)
 	}
-	f.h.SetGitHub(github.NewConnection(func() github.App { return f.gh.App }, kept))
+	f.app.SetGitHub(github.NewConnection(func() github.App { return f.gh.App }, kept))
 }
 
 func (f *shippingFixture) choose(t *testing.T, choice shipchoice.Shipping) {
@@ -306,7 +306,7 @@ func TestShippingPage_SaysWhyGitHubSaysNothing(t *testing.T) {
 		t.Errorf("after connecting: %+v", r)
 	}
 	// Without a GitHub at all, as on a server for several people, git is enough.
-	f.h.SetGitHub(nil)
+	f.app.SetGitHub(nil)
 	if r := f.only(t); r.Problem != "" || r.URL != "" || len(r.Waiting) != 1 {
 		t.Errorf("without GitHub: %+v", r)
 	}

@@ -4,25 +4,20 @@
 package handler
 
 import (
-	"context"
 	"net/http"
 	"sync"
 
 	"github.com/google/uuid"
 	"golang.org/x/sync/errgroup"
 
-	"latere.ai/x/wallfacer/internal/logger"
+	"latere.ai/x/wallfacer/internal/failure"
 	"latere.ai/x/wallfacer/internal/look"
 	"latere.ai/x/wallfacer/internal/reply"
 	"latere.ai/x/wallfacer/internal/store"
 )
 
-var (
-	failLookFirst = newFailure(http.StatusConflict, "task_look_first",
-		"Some of these changes need your review. Review them, then merge the work.")
-	failLookPath = newFailure(http.StatusUnprocessableEntity, "look_path_invalid",
-		"One of the patterns is not valid. Use the format of .gitignore, such as migrations/ or *.sql, without .. or !.")
-)
+var failLookPath = failure.New(failure.Unprocessable, "look_path_invalid",
+	"One of the patterns is not valid. Use the format of .gitignore, such as migrations/ or *.sql, without .. or !.")
 
 // tasksToLookAt has the waiting tasks with changes that a person looks at before they
 // land.
@@ -39,13 +34,13 @@ func (b *Board) ListTasksToLookAt(w http.ResponseWriter, r *http.Request) {
 	answer := tasksToLookAt{map[uuid.UUID][]look.File{}}
 	var each errgroup.Group
 	each.SetLimit(8) // each runs git
-	for _, task := range b.store.ListTasks(ctx, false) {
+	for _, task := range b.Store.ListTasks(ctx, false) {
 		if task.Status != store.TaskStatusWaiting {
 			continue
 		}
 		each.Go(func() error {
 			// One whose changes cannot be read says so when its work is accepted.
-			if files, _ := b.toLookAt(ctx, &task); len(files) > 0 {
+			if files, _ := b.ChangesToLookAt(ctx, &task); len(files) > 0 {
 				mu.Lock()
 				answer.Files[task.ID] = files
 				mu.Unlock()
@@ -55,21 +50,4 @@ func (b *Board) ListTasksToLookAt(w http.ResponseWriter, r *http.Request) {
 	}
 	_ = each.Wait() // none returns an error
 	reply.JSON(w, http.StatusOK, answer)
-}
-
-// toLookAt returns the changes of a task that a person looks at before they land, and
-// notes when they cannot be read.
-func (b *Board) toLookAt(ctx context.Context, t *store.Task) ([]look.File, error) {
-	files, err := b.runner.ToLookAt(ctx, t)
-	if err != nil {
-		logger.Handler.WarnContext(ctx, "what a person looks at in a task cannot be read", "task", t.ID, "error", err)
-	}
-	return files, err
-}
-
-// needsNoLook reports whether the work of a task is known to have nothing that a person
-// looks at first.
-func (b *Board) needsNoLook(ctx context.Context, t *store.Task) bool {
-	files, err := b.toLookAt(ctx, t)
-	return err == nil && len(files) == 0
 }

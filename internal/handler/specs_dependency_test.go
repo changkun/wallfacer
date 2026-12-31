@@ -11,6 +11,7 @@ import (
 	"strings"
 	"testing"
 
+	"latere.ai/x/wallfacer/internal/core"
 	"latere.ai/x/wallfacer/internal/runner/runnertest"
 	"latere.ai/x/wallfacer/internal/spec"
 	"latere.ai/x/wallfacer/internal/store/storetest"
@@ -68,7 +69,7 @@ func TestSpecDependency_Found(t *testing.T) {
 			wantResponse(t, doSpecTransition(t, f.h, map[string]any{"action": "validate", "workspace": f.ws, "path": path}), http.StatusOK, "")
 			rec := doSpecTransition(t, f.h, map[string]any{"action": "dispatch", "workspace": f.ws, "paths": []string{path}})
 			wantResponse(t, rec, http.StatusCreated, "")
-			made := decodeResponse[dispatchResponse](t, rec).Dispatched[0].TaskID
+			made := decodeResponse[core.DispatchResult](t, rec).Dispatched[0].TaskID
 			var want []string
 			if !strings.HasPrefix(tc.at, "other/") && !archived {
 				want = []string{earlier}

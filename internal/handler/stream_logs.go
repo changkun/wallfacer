@@ -16,15 +16,17 @@ import (
 	"github.com/google/uuid"
 
 	"latere.ai/x/wallfacer/internal/constants"
+	"latere.ai/x/wallfacer/internal/core"
+	"latere.ai/x/wallfacer/internal/failure"
 	"latere.ai/x/wallfacer/internal/harness"
 	"latere.ai/x/wallfacer/internal/logger"
 	"latere.ai/x/wallfacer/internal/pkg/livelog"
 )
 
 var (
-	failTaskLogUnreadable = newFailure(http.StatusInternalServerError, "task_log_unreadable",
+	failTaskLogUnreadable = failure.New(failure.Fault, "task_log_unreadable",
 		"The output of this task could not be loaded. See the server log.")
-	failTaskLogQuery = newFailure(http.StatusBadRequest, "task_log_query_invalid",
+	failTaskLogQuery = failure.New(failure.Invalid, "task_log_query_invalid",
 		"The turn and the length of the output must be numbers.")
 )
 
@@ -46,10 +48,10 @@ type logQuery struct {
 // comes what is written now: agents that work at the same time take turns there, each after a line
 // of its number, see [harness.KindTurn].
 func (b *Board) StreamLogs(w http.ResponseWriter, r *http.Request, id uuid.UUID) {
-	s := b.store
+	s := b.Store
 	task, err := s.GetTask(r.Context(), id)
 	if err != nil {
-		fail(w, r, failTaskNotFound, nil)
+		fail(w, r, core.FailTaskNotFound, nil)
 		return
 	}
 	running := task.Status.IsAtWork()
@@ -58,9 +60,9 @@ func (b *Board) StreamLogs(w http.ResponseWriter, r *http.Request, id uuid.UUID)
 		failWith(w, r, failTaskLogQuery, nil, map[string]any{"field": wrong})
 		return
 	}
-	read, follow := s.TurnPrinted, b.runner.TaskLogReader
+	read, follow := s.TurnPrinted, b.Runner.TaskLogReader
 	if q.events {
-		read, follow = s.TurnEvents, b.runner.TaskEventsReader
+		read, follow = s.TurnEvents, b.Runner.TaskEventsReader
 	}
 	// The reader comes first, so that a turn that ends now is not missing.
 	var live *livelog.Reader

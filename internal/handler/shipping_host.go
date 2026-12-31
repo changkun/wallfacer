@@ -4,13 +4,13 @@
 package handler
 
 import (
-	"context"
 	"errors"
 	"net/http"
-	"slices"
 	"strconv"
 	"strings"
 
+	"latere.ai/x/wallfacer/internal/core"
+	"latere.ai/x/wallfacer/internal/failure"
 	"latere.ai/x/wallfacer/internal/github"
 	"latere.ai/x/wallfacer/internal/reply"
 	"latere.ai/x/wallfacer/internal/shipping"
@@ -19,22 +19,18 @@ import (
 
 // What a person sees and does on the host from the shipping page, without going
 // there.
-
 var (
-	failNotOnHost = newFailure(http.StatusConflict, "repository_not_on_github",
+	failNotOnHost = failure.New(failure.Conflict, "repository_not_on_github",
 		"This repository is not on GitHub.")
-	failCheckNumber = newFailure(http.StatusBadRequest, "check_not_named",
+	failCheckNumber = failure.New(failure.Invalid, "check_not_named",
 		"This is not the number of a check.")
-	// failPullGone is a pull request that is not open, or no longer.
-	failPullGone = newFailure(http.StatusNotFound, "pull_request_not_open",
-		"This pull request is not open any more.")
-	failMerge = newFailure(http.StatusConflict, "pull_request_not_merged",
+	failMerge = failure.New(failure.Conflict, "pull_request_not_merged",
 		"GitHub did not merge the pull request.")
-	failAnswerEmpty = newFailure(http.StatusBadRequest, "review_answer_empty",
+	failAnswerEmpty = failure.New(failure.Invalid, "review_answer_empty",
 		"The reply is empty. Write something first.")
-	failAnswer = newFailure(http.StatusConflict, "review_answer_not_posted",
+	failAnswer = failure.New(failure.Conflict, "review_answer_not_posted",
 		"GitHub did not take the reply.")
-	failRunAgain = newFailure(http.StatusConflict, "check_not_run_again",
+	failRunAgain = failure.New(failure.Conflict, "check_not_run_again",
 		"GitHub did not run the check again.")
 )
 
@@ -48,7 +44,7 @@ func (b *Board) placeOf(w http.ResponseWriter, r *http.Request, folder string) (
 		fail(w, r, failGitHubNotSetUp, nil)
 		return shipping.Place{}, false
 	}
-	remote := b.remoteOf(folder)
+	remote := b.RemoteOf(folder)
 	if remote == nil {
 		fail(w, r, failNotOnHost, nil)
 		return shipping.Place{}, false
@@ -140,7 +136,7 @@ func (b *Board) RunCheckAgain(w http.ResponseWriter, r *http.Request) {
 		failSaid(w, r, failRunAgain, err)
 		return
 	}
-	b.hostChanged(place)
+	b.HostChanged(place)
 	reply.JSON(w, http.StatusAccepted, savedResponse{Status: "ok"})
 }
 
@@ -190,46 +186,29 @@ func (b *Board) MergePull(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	var of *store.Task
-	if task, ok := taskOf(b.store.ListTasks(r.Context(), true), req.Folder, pull); ok {
+	if task, ok := core.TaskOfPull(b.Store.ListTasks(r.Context(), true), req.Folder, pull); ok {
 		of = &task
 	}
-	if f, rule := b.mayMerge(req.Folder, of, pull, true); rule != "" {
-		b.against(f, rule, false, req.Folder).answer(w, r)
+	if f, rule := b.MayMerge(req.Folder, of, pull, true); rule != "" {
+		refuse(w, r, b.AgainstRule(f, rule, false, req.Folder))
 		return
 	}
 	if err := b.GitHub().Merge(r.Context(), pull.ID, req.Head, req.Way); err != nil {
 		failSaid(w, r, failMerge, err)
 		return
 	}
-	b.hostChanged(place)
+	b.HostChanged(place)
 	reply.JSON(w, http.StatusOK, savedResponse{Status: "ok"})
 }
 
 // openPull returns an open pull request. It answers the request when it returns false.
 func (b *Board) openPull(w http.ResponseWriter, r *http.Request, place shipping.Place, number int) (github.Pull, bool) {
-	pull, refused := b.findPull(r.Context(), place, number, nil)
+	pull, refused := b.FindPull(r.Context(), place, number, nil)
 	if refused != nil {
-		refused.answer(w, r)
+		refuse(w, r, refused)
 	}
 	return pull, refused == nil
 }
-
-// findPull returns an open pull request, with its reviews when its ID is in asked.
-func (b *Board) findPull(ctx context.Context, place shipping.Place, number int, asked []string) (github.Pull, *refusal) {
-	known := b.shipped.Get(ctx, place, "", asked, shippingAge)
-	pulls := known.State.Pulls
-	i := slices.IndexFunc(pulls, func(p github.Pull) bool { return p.Number == number && p.State == github.PullOpen })
-	switch {
-	case i >= 0:
-		return pulls[i], nil
-	case known.Err != nil:
-		return github.Pull{}, &refusal{failure: githubFailure(known.Err), cause: known.Err}
-	}
-	return github.Pull{}, &refusal{failure: failPullGone}
-}
-
-// hostChanged has the host asked again about a branch, because something was done there.
-func (h *Handler) hostChanged(place shipping.Place) { h.shipped.Forget(place) }
 
 // reviewList has what was written about a pull request, each list oldest first.
 //
@@ -260,7 +239,7 @@ func (b *Board) ShippingReviews(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	answer := reviewList{Reviews: said.Reviews, Comments: said.Comments, Told: []string{}}
-	task, _ := taskOf(b.store.ListTasks(r.Context(), true), q.Get("folder"), pull)
+	task, _ := core.TaskOfPull(b.Store.ListTasks(r.Context(), true), q.Get("folder"), pull)
 	for _, review := range said.Reviews {
 		if shipping.WasToldOf(task.Told, review.ID) {
 			answer.Told = append(answer.Told, review.ID)
@@ -311,7 +290,7 @@ func (b *Board) AnswerReview(w http.ResponseWriter, r *http.Request) {
 
 // failSaid answers with f and with the reason that GitHub gives in its own words.
 // When GitHub took no request at all, the person has something else to do.
-func failSaid(w http.ResponseWriter, r *http.Request, f failure, err error) {
+func failSaid(w http.ResponseWriter, r *http.Request, f failure.Failure, err error) {
 	said := github.Said(err)
 	if said == "" || errors.Is(err, github.ErrUnauthorized) || errors.Is(err, github.ErrRateLimited) {
 		failGitHub(w, r, err)

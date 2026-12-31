@@ -64,7 +64,7 @@ func newTaskPRFixture(t *testing.T, routes map[string]http.HandlerFunc) *taskPRF
 	})
 	f.api = newAPI(t)
 	f.connected = f.connection(f.gh.Connected("me"))
-	f.h.SetGitHub(f.connected)
+	f.app.SetGitHub(f.connected)
 
 	repo := f.changed(t, "o/r")
 	f.id = f.seed(t, store.TaskStatusWaiting, "")
@@ -187,7 +187,7 @@ func TestTaskPR_IsAskedForWithTheWork(t *testing.T) {
 func TestTaskPR_StatusWhereThereCanBeNone(t *testing.T) {
 	t.Parallel()
 	f := newTaskPRFixture(t, nil)
-	f.h.SetGitHub(f.connection(&githubtest.Kept{}))
+	f.app.SetGitHub(f.connection(&githubtest.Kept{}))
 	fresh := f.seed(t, store.TaskStatusBacklog, "")
 	elsewhere := f.onBranch(t, newRepo(t), "task/x")
 	noBranch := f.onBranch(t, f.clone(t, "o/r"), "")
@@ -195,7 +195,7 @@ func TestTaskPR_StatusWhereThereCanBeNone(t *testing.T) {
 	for _, id := range []uuid.UUID{fresh, elsewhere, noBranch, unchanged} {
 		wantReply(t, f.get(id, "/pr"), http.StatusOK, `{"repositories":[],"offered":false}`)
 	}
-	f.h.SetGitHub(nil)
+	f.app.SetGitHub(nil)
 	wantReply(t, f.get(f.id, "/pr"), http.StatusOK, `{"repositories":[],"offered":false}`)
 }
 
@@ -204,7 +204,7 @@ func TestTaskPR_Preconditions(t *testing.T) {
 	t.Parallel()
 	f := newTaskPRFixture(t, nil)
 	wantReply(t, f.get(uuid.New(), "/pr"), http.StatusNotFound, `"task_not_found"`)
-	f.h.SetGitHub(f.connection(&githubtest.Kept{}))
+	f.app.SetGitHub(f.connection(&githubtest.Kept{}))
 	wantReply(t, f.get(f.id, "/pr"), http.StatusUnauthorized, `"github_not_connected"`)
 	if len(f.seen) != 0 {
 		t.Errorf("GitHub received %v, want nothing", f.seen)
@@ -218,7 +218,7 @@ func TestTaskPR_WithoutAnApp(t *testing.T) {
 	f := newTaskPRFixture(t, nil)
 	app := f.gh.App
 	app.ClientID = ""
-	f.h.SetGitHub(github.NewConnection(func() github.App { return app }, &githubtest.Kept{}))
+	f.app.SetGitHub(github.NewConnection(func() github.App { return app }, &githubtest.Kept{}))
 	wantReply(t, f.get(f.id, "/pr"), http.StatusConflict, `"github_no_app"`)
 }
 

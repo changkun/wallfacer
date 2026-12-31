@@ -16,6 +16,7 @@ import (
 	"testing/synctest"
 	"time"
 
+	"latere.ai/x/wallfacer/internal/core"
 	"latere.ai/x/wallfacer/internal/pkg/jsonopt"
 	"latere.ai/x/wallfacer/internal/runner"
 	"latere.ai/x/wallfacer/internal/spec"
@@ -155,7 +156,7 @@ func TestArchiveSpec_BlockedByActiveTask(t *testing.T) {
 	} {
 		t.Run(string(status), func(t *testing.T) {
 			h, ws := newTestHandlerWithWorkspaces(t)
-			taskID := seedTask(t, h.store, status)
+			taskID := seedTask(t, h.Store, status)
 			writeDispatchedSpec(t, ws, "specs/local/dispatched.md", taskID)
 
 			w := transitionSpec(t, h, "archive", "specs/local/dispatched.md")
@@ -183,7 +184,7 @@ func TestArchiveSpec_AllowedWhenTaskTerminal(t *testing.T) {
 	} {
 		t.Run(string(status), func(t *testing.T) {
 			h, ws := newTestHandlerWithWorkspaces(t)
-			taskID := seedTask(t, h.store, status)
+			taskID := seedTask(t, h.Store, status)
 			writeDispatchedSpec(t, ws, "specs/local/dispatched.md", taskID)
 
 			w := transitionSpec(t, h, "archive", "specs/local/dispatched.md")
@@ -314,7 +315,7 @@ func TestGetSpecTree_ReturnsIndexField(t *testing.T) {
 	if w.Code != http.StatusOK {
 		t.Fatalf("status = %d, want 200; body: %s", w.Code, w.Body.String())
 	}
-	var resp specTreeResponse
+	var resp core.SpecTree
 	if err := json.Unmarshal(w.Body.Bytes(), &resp, jsonopt.Read); err != nil {
 		t.Fatalf("decode: %v", err)
 	}
@@ -349,7 +350,7 @@ func TestGetSpecTree_IndexNullWhenMissing(t *testing.T) {
 	if w.Code != http.StatusOK {
 		t.Fatalf("status = %d, want 200", w.Code)
 	}
-	var resp specTreeResponse
+	var resp core.SpecTree
 	if err := json.Unmarshal(w.Body.Bytes(), &resp, jsonopt.Read); err != nil {
 		t.Fatalf("decode: %v", err)
 	}

@@ -114,7 +114,7 @@ func TestBoards_NoneOpensOnceTheServerHasStopped(t *testing.T) {
 			})
 		}
 		<-opened
-		a.h.Close()
+		a.app.Close()
 		tabs.Wait()
 		if open := a.openWorkspaces(); len(open) > 0 {
 			t.Fatalf("%v is open after the server has stopped", open)
@@ -288,7 +288,7 @@ func TestBoards_StopImplementingInTheWorkspaceOfTheTask(t *testing.T) {
 	for _, tab := range []*api{first, second} {
 		wantReply(t, tab.do(http.MethodPut, "/automation", `{"autoimplement":true}`), http.StatusOK, "")
 	}
-	a.h.StopImplementing(t.Context(), task)
+	a.app.StopImplementing(t.Context(), task)
 	stopped := func(a *api) {
 		t.Helper()
 		wantReply(t, a.in(workspaceReply{ID: first.ws}).do(http.MethodGet, "", ""), http.StatusOK, `"autoimplement":false`)
@@ -302,6 +302,6 @@ func TestBoards_StopImplementingInTheWorkspaceOfTheTask(t *testing.T) {
 func TestBoards_ClosedServer(t *testing.T) {
 	t.Parallel()
 	a := newManagedAPI(t, t.TempDir())
-	a.h.Close()
+	a.app.Close()
 	wantReply(t, a.do(http.MethodGet, "/tasks", ""), http.StatusInternalServerError, `"workspace_not_opened"`)
 }

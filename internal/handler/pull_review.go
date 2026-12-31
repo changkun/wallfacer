@@ -4,50 +4,40 @@
 package handler
 
 import (
-	"context"
 	"errors"
-	"fmt"
 	"net/http"
-	"path/filepath"
 	"strconv"
 	"strings"
 
-	"latere.ai/x/wallfacer/internal/atwork"
+	"latere.ai/x/wallfacer/internal/core"
+	"latere.ai/x/wallfacer/internal/failure"
 	"latere.ai/x/wallfacer/internal/github"
 	"latere.ai/x/wallfacer/internal/logger"
-	"latere.ai/x/wallfacer/internal/pkg/gitref"
-	"latere.ai/x/wallfacer/internal/pkg/gitremote"
 	"latere.ai/x/wallfacer/internal/pullreview"
 	"latere.ai/x/wallfacer/internal/reply"
 	"latere.ai/x/wallfacer/internal/shipping"
-	"latere.ai/x/wallfacer/internal/store"
 )
 
 // A person reviews a pull request that no task has made, and has agents read it first. What
 // they find is for the person: only what the person posts reaches the host.
 
 var (
-	failReviewEmpty = newFailure(http.StatusBadRequest, "pull_review_empty",
+	failReviewEmpty = failure.New(failure.Invalid, "pull_review_empty",
 		"Enter a comment for the review.")
-	failReviewVerdict = newFailure(http.StatusBadRequest, "pull_review_verdict_unknown",
+	failReviewVerdict = failure.New(failure.Invalid, "pull_review_verdict_unknown",
 		"Choose Comment, Approve or Send back.")
-	failReviewPost = newFailure(http.StatusConflict, "pull_review_not_posted",
+	failReviewPost = failure.New(failure.Conflict, "pull_review_not_posted",
 		"GitHub rejected the review.")
-	failPullChange = newFailure(http.StatusConflict, "pull_request_not_readable",
+	failPullChange = failure.New(failure.Conflict, "pull_request_not_readable",
 		"The changes of this pull request could not be loaded.")
 )
-
-// shelf returns what agents found in the pull requests of the workspace.
-func (b *Board) shelf() pullreview.Shelf {
-	return pullreview.Of(filepath.Join(b.workspace.DataDir, b.key))
-}
 
 // submission returns the open pull request with a number. It answers the request when it
 // returns false.
 func (b *Board) submission(w http.ResponseWriter, r *http.Request, place shipping.Place, number int) (github.Submission, bool) {
 	sub, err := b.GitHub().Submission(r.Context(), place.Repo, number)
 	if err == nil && sub.State != github.PullOpen || errors.Is(err, github.ErrNotFound) {
-		fail(w, r, failPullGone, err)
+		fail(w, r, core.FailPullGone, err)
 		return sub, false
 	}
 	if err != nil {
@@ -55,35 +45,6 @@ func (b *Board) submission(w http.ResponseWriter, r *http.Request, place shippin
 		return sub, false
 	}
 	return sub, true
-}
-
-// nameOf returns how a pull request is called where its readings are kept.
-func nameOf(sub github.Submission) pullreview.Pull {
-	return pullreview.Pull{Repository: sub.Repo.String(), Number: sub.Number}
-}
-
-// errNotFetched is a pull request whose commits cannot be fetched.
-var errNotFetched = errors.New("fetch the commits of the pull request")
-
-// changeOf returns what a pull request changes, and fetches its commits into folder when
-// they are not there.
-func changeOf(ctx context.Context, folder string, sub github.Submission) (pullreview.Change, error) {
-	var missing []string
-	for _, commit := range []string{sub.Target, sub.Head} {
-		here, err := gitref.Tip(ctx, folder, commit)
-		if err != nil {
-			return pullreview.Change{}, err
-		}
-		if here == "" {
-			missing = append(missing, commit)
-		}
-	}
-	if len(missing) > 0 {
-		if err := gitremote.FetchCommits(ctx, folder, missing...); err != nil {
-			return pullreview.Change{}, fmt.Errorf("%w: %w", errNotFetched, err)
-		}
-	}
-	return pullreview.Between(ctx, folder, sub.Target, sub.Head)
 }
 
 // A pullToReview is a pull request with all that a person needs for a review.
@@ -112,9 +73,9 @@ func (b *Board) PullToReview(w http.ResponseWriter, r *http.Request) {
 	if !ok {
 		return
 	}
-	change, err := changeOf(r.Context(), q.Get("folder"), sub)
-	if errors.Is(err, errNotFetched) {
-		fail(w, r, failPullNotTaken, err)
+	change, err := core.ChangeOfPull(r.Context(), q.Get("folder"), sub)
+	if errors.Is(err, core.ErrNotFetched) {
+		fail(w, r, core.FailPullNotTaken, err)
 		return
 	}
 	var diff string
@@ -146,9 +107,9 @@ func (b *Board) PullReading(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	number, _ := strconv.Atoi(q.Get("number")) // 0 is no pull request
-	reading, err := b.shelf().Get(pullreview.Pull{Repository: place.Repo.String(), Number: number})
+	reading, err := b.Shelf().Get(pullreview.Pull{Repository: place.Repo.String(), Number: number})
 	if err != nil {
-		fail(w, r, failInternal, err)
+		fail(w, r, failure.Internal, err)
 		return
 	}
 	reply.JSON(w, http.StatusOK, pullReadingAnswer{Reading: reading})
@@ -172,31 +133,15 @@ func (b *Board) ReadPull(w http.ResponseWriter, r *http.Request) {
 	if !ok {
 		return
 	}
-	reading, err := b.shelf().Begin(nameOf(sub), sub.Head)
+	reading, err := b.Shelf().Begin(core.NameOfPull(sub), sub.Head)
 	if err != nil && !errors.Is(err, pullreview.ErrAtWork) {
-		fail(w, r, failInternal, err)
+		fail(w, r, failure.Internal, err)
 		return
 	}
 	if err == nil {
-		b.goBackground("pull review", func() { b.read(sub, req.Folder) })
+		b.GoBackground("pull review", func() { b.StartReading(sub, req.Folder) })
 	}
 	reply.JSON(w, http.StatusAccepted, pullReadingAnswer{Reading: &reading})
-}
-
-// read has two agents read a pull request.
-func (b *Board) read(sub github.Submission, folder string) {
-	at := atwork.Piece{Kind: atwork.Pull, ID: strconv.Itoa(sub.Number), Folder: folder, Name: sub.Title}
-	agents := pullreview.Agents{
-		Finder:  b.withoutTools(at, store.SandboxActivityPullReview, false),
-		Checker: b.withoutTools(at, store.SandboxActivityPullReview, true),
-	}
-	err := b.shelf().Fill(b.open, nameOf(sub), func(ctx context.Context) (pullreview.Subject, error) {
-		change, err := changeOf(ctx, folder, sub)
-		return pullreview.Subject{Title: sub.Title, Author: sub.Author, Text: sub.Text, Change: change}, err
-	}, agents)
-	if err != nil {
-		logger.Handler.Warn("a pull request was not read, or its findings were not checked", "workspace", b.id, "repository", sub.Repo, "pull", sub.Number, "error", err)
-	}
 }
 
 // A pullReview is what a person says about a pull request.
@@ -231,10 +176,10 @@ func (b *Board) PostReview(w http.ResponseWriter, r *http.Request) {
 		failSaid(w, r, failReviewPost, err)
 		return
 	}
-	if err := b.shelf().Remove(pullreview.Pull{Repository: place.Repo.String(), Number: req.Number}); err != nil {
+	if err := b.Shelf().Remove(pullreview.Pull{Repository: place.Repo.String(), Number: req.Number}); err != nil {
 		// The review is posted. What is left goes after some weeks.
 		logger.Handler.WarnContext(r.Context(), "what agents found in a pull request stays", "pull", req.Number, "error", err)
 	}
-	b.hostChanged(place)
+	b.HostChanged(place)
 	reply.JSON(w, http.StatusCreated, savedResponse{Status: "ok"})
 }

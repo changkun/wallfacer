@@ -6,77 +6,50 @@ package handler
 import (
 	"errors"
 	"net/http"
-	"sync"
 
 	"latere.ai/x/pkg/sanitize"
 
 	"latere.ai/x/wallfacer/internal/agents"
+	"latere.ai/x/wallfacer/internal/core"
+	"latere.ai/x/wallfacer/internal/failure"
 	"latere.ai/x/wallfacer/internal/flow"
 	"latere.ai/x/wallfacer/internal/pkg/yamldir"
 	"latere.ai/x/wallfacer/internal/reply"
 )
 
-// flowRegistry returns the merged built-in + user-authored flow
-// registry. Prefers the runner's registry when a runner is wired so
-// the console sees exactly the same catalog the dispatcher executes
-// against. Tests without a runner fall back to a built-in-only
-// singleton.
-var (
-	flowRegOnce sync.Once
-	flowReg     *flow.Registry
-)
-
-// flowsRegistry returns the workflows of the runner, or only the built-in ones without a
-// runner that has any.
-func (h *Handler) flowsRegistry() *flow.Registry {
-	if h.runner != nil {
-		if reg := h.runner.FlowsRegistry(); reg != nil {
-			return reg
-		}
-	}
-	return flowRegistry()
-}
-
-func flowRegistry() *flow.Registry {
-	flowRegOnce.Do(func() {
-		flowReg = flow.NewBuiltinRegistry()
-	})
-	return flowReg
-}
-
 // In the console a flow is called a workflow.
 var (
-	failFlowNotFound = newFailure(http.StatusNotFound, "flow_not_found",
+	failFlowNotFound = failure.New(failure.NotFound, "flow_not_found",
 		"This workflow does not exist or was deleted.")
-	failFlowBuiltIn = newFailure(http.StatusConflict, "flow_built_in",
+	failFlowBuiltIn = failure.New(failure.Conflict, "flow_built_in",
 		"Built-in workflows cannot be edited. Duplicate it and edit the copy.")
-	failFlowExists = newFailure(http.StatusConflict, "flow_exists",
+	failFlowExists = failure.New(failure.Conflict, "flow_exists",
 		"A workflow with this short name already exists. Choose another one.")
-	failFlowFileTaken = newFailure(http.StatusConflict, "flow_file_taken",
+	failFlowFileTaken = failure.New(failure.Conflict, "flow_file_taken",
 		"A file for this workflow already exists but cannot be read. Fix or delete it, or use another name.")
-	failFlowSlug = newFailure(http.StatusUnprocessableEntity, "flow_slug_invalid",
+	failFlowSlug = failure.New(failure.Unprocessable, "flow_slug_invalid",
 		"Use 2 to 40 lowercase letters, digits and hyphens for the short name, such as build-and-test.")
-	failFlowNameMissing = newFailure(http.StatusUnprocessableEntity, "flow_name_missing",
+	failFlowNameMissing = failure.New(failure.Unprocessable, "flow_name_missing",
 		"Enter a name for the workflow.")
-	failFlowStepsMissing = newFailure(http.StatusUnprocessableEntity, "flow_steps_missing",
+	failFlowStepsMissing = failure.New(failure.Unprocessable, "flow_steps_missing",
 		"Add at least one agent to the workflow.")
-	failFlowStepAgent = newFailure(http.StatusUnprocessableEntity, "flow_step_agent_unknown",
+	failFlowStepAgent = failure.New(failure.Unprocessable, "flow_step_agent_unknown",
 		"A step has no agent, or its agent does not exist. Choose one.")
-	failFlowAgentTwice = newFailure(http.StatusUnprocessableEntity, "flow_agent_repeated",
+	failFlowAgentTwice = failure.New(failure.Unprocessable, "flow_agent_repeated",
 		"An agent can be in a workflow only once. Duplicate the agent to use it again.")
-	failFlowParallel = newFailure(http.StatusUnprocessableEntity, "flow_parallel_invalid",
+	failFlowParallel = failure.New(failure.Unprocessable, "flow_parallel_invalid",
 		"A step can only run in parallel with another step of the same workflow.")
-	failFlowBackTo = newFailure(http.StatusUnprocessableEntity, "flow_back_to_invalid",
+	failFlowBackTo = failure.New(failure.Unprocessable, "flow_back_to_invalid",
 		"Work can only be returned to an earlier agent. Choose another one.")
-	failFlowRounds = newFailure(http.StatusUnprocessableEntity, "flow_rounds_invalid",
+	failFlowRounds = failure.New(failure.Unprocessable, "flow_rounds_invalid",
 		"Work can be returned between 1 and 10 times.")
-	failFlowTopology = newFailure(http.StatusUnprocessableEntity, "flow_topology_unknown",
+	failFlowTopology = failure.New(failure.Unprocessable, "flow_topology_unknown",
 		"This coordination mode does not exist. Choose one from the list.")
-	failFlowHandoffDepth = newFailure(http.StatusUnprocessableEntity, "flow_handoff_depth_invalid",
+	failFlowHandoffDepth = failure.New(failure.Unprocessable, "flow_handoff_depth_invalid",
 		"The number of handoffs cannot be negative. Enter 0 or more.")
-	failFlowNotSaved = newFailure(http.StatusInternalServerError, "flow_not_saved",
+	failFlowNotSaved = failure.New(failure.Fault, "flow_not_saved",
 		"The workflow could not be saved. Check its folder and the free disk space, then try again.")
-	failFlowsNotReloaded = newFailure(http.StatusInternalServerError, "flows_not_reloaded",
+	failFlowsNotReloaded = failure.New(failure.Fault, "flows_not_reloaded",
 		"The change is saved, but the workflows could not be reloaded. Restart Wallfacer to use it.")
 )
 
@@ -140,8 +113,8 @@ func describeFlow(f flow.Flow, known *agents.Registry) FlowResponse {
 
 // ListFlows returns the merged flow catalog in registration order.
 func (h *Handler) ListFlows(w http.ResponseWriter, _ *http.Request) {
-	flows := h.flowsRegistry().List()
-	known := h.agentsRegistry()
+	flows := h.FlowsRegistry().List()
+	known := h.AgentsRegistry()
 	out := make([]FlowResponse, 0, len(flows))
 	for _, f := range flows {
 		out = append(out, describeFlow(f, known))
@@ -151,12 +124,12 @@ func (h *Handler) ListFlows(w http.ResponseWriter, _ *http.Request) {
 
 // GetFlow returns one flow.
 func (h *Handler) GetFlow(w http.ResponseWriter, r *http.Request) {
-	f, ok := h.flowsRegistry().Get(r.PathValue("slug"))
+	f, ok := h.FlowsRegistry().Get(r.PathValue("slug"))
 	if !ok {
 		fail(w, r, failFlowNotFound, nil)
 		return
 	}
-	reply.JSON(w, http.StatusOK, describeFlow(f, h.agentsRegistry()))
+	reply.JSON(w, http.StatusOK, describeFlow(f, h.AgentsRegistry()))
 }
 
 // flowWriteRequest is the body shape for POST/PUT /api/flows. Uses
@@ -199,7 +172,7 @@ func (req flowWriteRequest) toFlow() flow.Flow {
 }
 
 // refusals are the answers to what [flow.Flow.Check] finds.
-var refusals = map[flow.Reason]failure{
+var refusals = map[flow.Reason]failure.Failure{
 	flow.NoName:       failFlowNameMissing,
 	flow.NoSteps:      failFlowStepsMissing,
 	flow.NoAgent:      failFlowStepAgent,
@@ -213,20 +186,20 @@ var refusals = map[flow.Reason]failure{
 
 // refusalOf returns why the flow cannot be stored as it is, or nil. A refusal about
 // a step has its number, counted from 1, in details.step.
-func refusalOf(f flow.Flow, known *agents.Registry) *refusal {
+func refusalOf(f flow.Flow, known *agents.Registry) *core.Refusal {
 	if !sanitize.IsSlug(f.Slug) {
-		return &refusal{failure: failFlowSlug}
+		return &core.Refusal{Failure: failFlowSlug}
 	}
 	if p := f.Check(); p != nil {
-		refused := &refusal{failure: refusals[p.Reason], cause: p}
+		refused := &core.Refusal{Failure: refusals[p.Reason], Cause: p}
 		if p.Step > 0 {
-			refused.details = map[string]any{"step": p.Step, "agent": p.Name}
+			refused.Details = map[string]any{"step": p.Step, "agent": p.Name}
 		}
 		return refused
 	}
 	for i, s := range f.Steps {
 		if _, ok := known.Get(s.AgentSlug); !ok || agents.IsHelper(s.AgentSlug) {
-			return &refusal{failure: failFlowStepAgent, details: map[string]any{"step": i + 1, "agent": s.AgentSlug}}
+			return &core.Refusal{Failure: failFlowStepAgent, Details: map[string]any{"step": i + 1, "agent": s.AgentSlug}}
 		}
 	}
 	return nil
@@ -238,7 +211,7 @@ func (h *Handler) CreateFlow(w http.ResponseWriter, r *http.Request) {
 	if !ok {
 		return
 	}
-	if _, taken := h.flowsRegistry().Get(req.Slug); taken {
+	if _, taken := h.FlowsRegistry().Get(req.Slug); taken {
 		fail(w, r, failFlowExists, nil)
 		return
 	}
@@ -253,7 +226,7 @@ func (h *Handler) UpdateFlow(w http.ResponseWriter, r *http.Request) {
 		fail(w, r, failFlowBuiltIn, nil)
 		return
 	}
-	if _, exists := h.flowsRegistry().Get(slug); !exists {
+	if _, exists := h.FlowsRegistry().Get(slug); !exists {
 		fail(w, r, failFlowNotFound, nil)
 		return
 	}
@@ -267,19 +240,19 @@ func (h *Handler) UpdateFlow(w http.ResponseWriter, r *http.Request) {
 
 // saveFlow stores the flow and answers with it and the given status.
 func (h *Handler) saveFlow(w http.ResponseWriter, r *http.Request, req flowWriteRequest, status int) {
-	known, f := h.agentsRegistry(), req.toFlow()
+	known, f := h.AgentsRegistry(), req.toFlow()
 	if refused := refusalOf(f, known); refused != nil {
-		refused.answer(w, r)
+		refuse(w, r, refused)
 		return
 	}
-	if err := flow.WriteUserFlow(h.runner.FlowsDir(), f); errors.Is(err, yamldir.ErrFileTaken) {
+	if err := flow.WriteUserFlow(h.Runner.FlowsDir(), f); errors.Is(err, yamldir.ErrFileTaken) {
 		fail(w, r, failFlowFileTaken, err)
 		return
 	} else if err != nil {
 		fail(w, r, failFlowNotSaved, err)
 		return
 	}
-	if err := h.runner.ReloadFlows(); err != nil {
+	if err := h.Runner.ReloadFlows(); err != nil {
 		fail(w, r, failFlowsNotReloaded, err)
 		return
 	}
@@ -294,11 +267,11 @@ func (h *Handler) DeleteFlow(w http.ResponseWriter, r *http.Request) {
 		fail(w, r, failFlowBuiltIn, nil)
 		return
 	}
-	if err := flow.DeleteUserFlow(h.runner.FlowsDir(), slug); err != nil {
+	if err := flow.DeleteUserFlow(h.Runner.FlowsDir(), slug); err != nil {
 		fail(w, r, failFlowNotSaved, err)
 		return
 	}
-	if err := h.runner.ReloadFlows(); err != nil {
+	if err := h.Runner.ReloadFlows(); err != nil {
 		fail(w, r, failFlowsNotReloaded, err)
 		return
 	}

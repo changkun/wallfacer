@@ -8,11 +8,13 @@ import (
 
 	"github.com/google/uuid"
 
+	"latere.ai/x/wallfacer/internal/core"
 	"latere.ai/x/wallfacer/internal/evidence"
+	"latere.ai/x/wallfacer/internal/failure"
 	"latere.ai/x/wallfacer/internal/reply"
 )
 
-var failEvidenceUnreadable = newFailure(http.StatusInternalServerError, "evidence_unreadable",
+var failEvidenceUnreadable = failure.New(failure.Fault, "evidence_unreadable",
 	"What was checked could not be read. Try again.")
 
 // evidenceAnswer has the requirements of a task, those that it was given first.
@@ -25,12 +27,12 @@ type evidenceAnswer struct {
 // GetEvidence answers with what the agents of a task have shown for each of its requirements.
 // One that they have shown nothing for was not checked, also before they have begun.
 func (b *Board) GetEvidence(w http.ResponseWriter, r *http.Request, id uuid.UUID) {
-	task, err := b.store.GetTask(r.Context(), id)
+	task, err := b.Store.GetTask(r.Context(), id)
 	if err != nil {
-		fail(w, r, failTaskNotFound, nil)
+		fail(w, r, core.FailTaskNotFound, nil)
 		return
 	}
-	shown, err := b.store.Evidence(id)
+	shown, err := b.Store.Evidence(id)
 	if err != nil {
 		fail(w, r, failEvidenceUnreadable, err)
 		return
@@ -40,6 +42,6 @@ func (b *Board) GetEvidence(w http.ResponseWriter, r *http.Request, id uuid.UUID
 
 // ServeEvidence answers with a picture of the evidence.
 func (b *Board) ServeEvidence(w http.ResponseWriter, r *http.Request, id uuid.UUID) {
-	file, err := b.store.EvidencePictures(id).Find(r.PathValue("file"))
+	file, err := b.Store.EvidencePictures(id).Find(r.PathValue("file"))
 	serveFile(w, r, file, err)
 }

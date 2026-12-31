@@ -17,6 +17,7 @@ import (
 
 	"latere.ai/x/wallfacer/internal/agentsession"
 	"latere.ai/x/wallfacer/internal/auth"
+	"latere.ai/x/wallfacer/internal/core"
 	"latere.ai/x/wallfacer/internal/executor"
 	"latere.ai/x/wallfacer/internal/runner/runnertest"
 	"latere.ai/x/wallfacer/internal/store"
@@ -78,8 +79,8 @@ type waitingChats struct {
 	h         *Board
 	session   *agentsession.Runtime
 	agent     *slowAgent
-	joins     func(*Handler) *Team // connects it to a team, before the board opens
-	team      *Team
+	joins     func(*Handler) *core.Team // connects it to a team, before the board opens
+	team      *core.Team
 }
 
 func newWaitingChats(t *testing.T) *waitingChats {
@@ -90,7 +91,7 @@ func newWaitingChats(t *testing.T) *waitingChats {
 }
 
 // newWaitingChatsOf does not start it yet.
-func newWaitingChatsOf(t *testing.T, joins func(*Handler) *Team) *waitingChats {
+func newWaitingChatsOf(t *testing.T, joins func(*Handler) *core.Team) *waitingChats {
 	t.Helper()
 	s, err := storetest.NewFileStore(t, t.TempDir())
 	if err != nil {
@@ -102,12 +103,12 @@ func newWaitingChatsOf(t *testing.T, joins func(*Handler) *Team) *waitingChats {
 // start starts the server on what is on disk.
 func (c *waitingChats) start() {
 	c.agent = &slowAgent{}
-	h := NewHandler(workspacetest.One(c.t, c.configDir, c.store, c.folder), &runnertest.MockRunner{Backend: c.agent}, c.configDir, nil)
+	h := NewHandler(core.New(workspacetest.One(c.t, c.configDir, c.store, c.folder), &runnertest.MockRunner{Backend: c.agent}, c.configDir, nil))
 	if c.joins != nil {
 		c.team = c.joins(h)
 	}
 	c.h = openTestBoard(c.t, h, workspacetest.ID)
-	c.session = c.h.agentSession
+	c.session = c.h.Chats
 	c.t.Cleanup(c.stop)
 }
 
@@ -176,10 +177,10 @@ func (c *waitingChats) answers(n int, text string) *slowAnswer {
 }
 
 // waiting returns what the list of chats says about the messages that wait.
-func (c *waitingChats) waiting(chat string) []waitingMessage {
+func (c *waitingChats) waiting(chat string) []core.WaitingMessage {
 	c.t.Helper()
 	list := decodeResponse[threadList](c.t, callRoute(c.t, c.h.ListAgentSessions, http.MethodGet, "/api/agent/sessions?includeArchived=true", ""))
-	i := slices.IndexFunc(list.Threads, func(s threadSummary) bool { return s.ID == chat })
+	i := slices.IndexFunc(list.Threads, func(s core.ThreadSummary) bool { return s.ID == chat })
 	if i < 0 {
 		c.t.Fatalf("chat %s is not listed", chat)
 	}

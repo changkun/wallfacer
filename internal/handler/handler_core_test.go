@@ -12,7 +12,6 @@ import (
 
 	"latere.ai/x/wallfacer/internal/constants"
 	"latere.ai/x/wallfacer/internal/executor"
-
 	"latere.ai/x/wallfacer/internal/pkg/jsonopt"
 )
 
@@ -22,13 +21,13 @@ func TestGetEnvConfig_DefaultMaxParallel(t *testing.T) {
 
 	req := httptest.NewRequest(http.MethodGet, "/api/env", nil)
 	w := httptest.NewRecorder()
-	h.GetEnvConfig(w, req)
+	h.api.GetEnvConfig(w, req)
 
 	var resp envConfigResponse
 	_ = json.UnmarshalRead(w.Body, &resp, jsonopt.Read)
 
 	// The settings show the limit that holds.
-	if got := h.state(t.Context()).ParallelLimit; resp.MaxParallelTasks != got || got != 3 {
+	if got := h.State(t.Context()).ParallelLimit; resp.MaxParallelTasks != got || got != 3 {
 		t.Errorf("the settings say %d, the limit is %d, want 3", resp.MaxParallelTasks, got)
 	}
 }
@@ -42,7 +41,7 @@ func TestEnvConfig_ResourceGovernanceRoundTrip(t *testing.T) {
 
 	get := func() envConfigResponse {
 		w := httptest.NewRecorder()
-		h.GetEnvConfig(w, httptest.NewRequest(http.MethodGet, "/api/env", nil))
+		h.api.GetEnvConfig(w, httptest.NewRequest(http.MethodGet, "/api/env", nil))
 		var resp envConfigResponse
 		if err := json.UnmarshalRead(w.Body, &resp, jsonopt.Read); err != nil {
 			t.Fatalf("decode: %v", err)
@@ -61,7 +60,7 @@ func TestEnvConfig_ResourceGovernanceRoundTrip(t *testing.T) {
 	// Persist new values via PUT.
 	body := `{"max_agents":4,"agent_nice":15}`
 	w := httptest.NewRecorder()
-	h.UpdateEnvConfig(w, httptest.NewRequest(http.MethodPut, "/api/env", strings.NewReader(body)))
+	h.api.UpdateEnvConfig(w, httptest.NewRequest(http.MethodPut, "/api/env", strings.NewReader(body)))
 	if w.Code != http.StatusNoContent {
 		t.Fatalf("PUT = %d: %s", w.Code, w.Body.String())
 	}

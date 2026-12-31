@@ -16,10 +16,10 @@ import (
 
 	"github.com/google/uuid"
 
+	"latere.ai/x/wallfacer/internal/core"
 	"latere.ai/x/wallfacer/internal/pkg/jsonopt"
 	"latere.ai/x/wallfacer/internal/runner/runnertest"
 	"latere.ai/x/wallfacer/internal/spec"
-	"latere.ai/x/wallfacer/internal/spec/spectest"
 	"latere.ai/x/wallfacer/internal/store"
 	"latere.ai/x/wallfacer/internal/store/storetest"
 )
@@ -47,22 +47,22 @@ func newDispatchTestHandler(t *testing.T) (*Board, string) {
 	return h, ws
 }
 
-func doDispatch(t *testing.T, h *Board, paths []string, run bool) (*httptest.ResponseRecorder, dispatchResponse) {
+func doDispatch(t *testing.T, h *Board, paths []string, run bool) (*httptest.ResponseRecorder, core.DispatchResult) {
 	t.Helper()
 	w := doSpecTransition(t, h, map[string]any{"action": "dispatch", "paths": paths, "run": run})
 	if w.Code != http.StatusCreated {
-		return w, dispatchResponse{Errors: refusedSpecs(t, w)}
+		return w, core.DispatchResult{Errors: refusedSpecs(t, w)}
 	}
-	return w, decodeResponse[dispatchResponse](t, w)
+	return w, decodeResponse[core.DispatchResult](t, w)
 }
 
 // refusedSpecs returns the specs that a refused request lists.
-func refusedSpecs(t *testing.T, w *httptest.ResponseRecorder) []specError {
+func refusedSpecs(t *testing.T, w *httptest.ResponseRecorder) []core.SpecError {
 	t.Helper()
 	return decodeResponse[struct {
 		Error struct {
 			Details struct {
-				Errors []specError `json:"errors"`
+				Errors []core.SpecError `json:"errors"`
 			} `json:"details"`
 		} `json:"error"`
 	}](t, w).Error.Details.Errors
@@ -111,7 +111,7 @@ func TestDispatchSpecs_SingleSpec(t *testing.T) {
 	}
 
 	// Verify task was created with correct prompt.
-	tasks := h.store.ListTasks(context.Background(), false)
+	tasks := h.Store.ListTasks(context.Background(), false)
 	if len(tasks) != 1 {
 		t.Fatalf("task count = %d, want 1", len(tasks))
 	}
@@ -187,7 +187,7 @@ Depends on A.
 
 	// Find task B and verify it depends on task A.
 	taskAID := resp.Dispatched[0].TaskID
-	tasks := h.store.ListTasks(context.Background(), false)
+	tasks := h.Store.ListTasks(context.Background(), false)
 	var taskB *struct {
 		DependsOn []string
 	}
@@ -326,7 +326,7 @@ func TestDispatchSpecs_FolderDispatch_RejectsUnvalidatedParent(t *testing.T) {
 		t.Fatalf("errors = %+v, want the parent as not validated", resp.Errors)
 	}
 	// Nothing dispatched — atomic rejection.
-	tasks := h.store.ListTasks(context.Background(), false)
+	tasks := h.Store.ListTasks(context.Background(), false)
 	if len(tasks) != 0 {
 		t.Errorf("task count = %d, want 0 (atomic rejection)", len(tasks))
 	}
@@ -387,7 +387,7 @@ func TestUndispatchSpecs_CancelsBacklogTask(t *testing.T) {
 	}
 
 	// Task should be cancelled.
-	task, err := h.store.GetTask(context.Background(), uuid.MustParse(taskID))
+	task, err := h.Store.GetTask(context.Background(), uuid.MustParse(taskID))
 	if err != nil {
 		t.Fatalf("GetTask: %v", err)
 	}
@@ -416,7 +416,7 @@ func TestUndispatchSpecs_DoneTask(t *testing.T) {
 		t.Fatalf("dispatch failed: %d %s", dw.Code, dw.Body.String())
 	}
 	taskID := uuid.MustParse(dresp.Dispatched[0].TaskID)
-	_ = h.store.ForceUpdateTaskStatus(context.Background(), taskID, "done")
+	_ = h.Store.ForceUpdateTaskStatus(context.Background(), taskID, "done")
 
 	// Undispatch — should clear spec but NOT cancel task.
 	uw, uresp := doUndispatch(t, h, []string{"specs/local/done.md"})
@@ -428,7 +428,7 @@ func TestUndispatchSpecs_DoneTask(t *testing.T) {
 	}
 
 	// Task should still be done.
-	task, err := h.store.GetTask(context.Background(), taskID)
+	task, err := h.Store.GetTask(context.Background(), taskID)
 	if err != nil {
 		t.Fatalf("GetTask: %v", err)
 	}
@@ -460,26 +460,6 @@ func TestUndispatchSpecs_NotDispatched(t *testing.T) {
 	}
 	if uresp.Errors[0].Code != "spec_not_dispatched" {
 		t.Errorf("error = %+v", uresp.Errors[0])
-	}
-}
-
-// --- SpecCompletionHook tests ---
-
-// A finished task that goes on lands again. Its spec was completed by the first time
-// and may have been changed since.
-func TestCompletionHook_OnlyTheFirstLanding(t *testing.T) {
-	t.Parallel()
-	ws := t.TempDir()
-	spectest.Write(t, ws, "specs/local/hooktest.md", spectest.Validated)
-	SpecCompletionHook(func() []spec.Place { return spectest.In(ws) }, nil)(store.Task{
-		SpecSourcePath: "specs/local/hooktest.md", Merges: make([]store.Merge, 2),
-	})
-	s, err := spec.ParseFile(filepath.Join(ws, "specs/local/hooktest.md"))
-	if err != nil {
-		t.Fatalf("parse spec: %v", err)
-	}
-	if s.Status != spec.StatusValidated {
-		t.Errorf("status = %q, want it as it was", s.Status)
 	}
 }
 
@@ -519,7 +499,7 @@ Depends on an archived spec, should still dispatch without blocker edge.
 	}
 
 	// Verify no blocker edge was added for the archived dep.
-	tasks := h.store.ListTasks(context.Background(), false)
+	tasks := h.Store.ListTasks(context.Background(), false)
 	if len(tasks) != 1 {
 		t.Fatalf("task count = %d, want 1", len(tasks))
 	}

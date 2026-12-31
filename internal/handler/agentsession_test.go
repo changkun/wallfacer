@@ -34,7 +34,7 @@ func newAgentSessionWithStore(t *testing.T) *agentsession.Runtime {
 func TestGetAgentMessages_Empty(t *testing.T) {
 	t.Parallel()
 	h := newTestHandler(t)
-	h.agentSession = newAgentSessionWithStore(t)
+	h.Chats = newAgentSessionWithStore(t)
 
 	rec := httptest.NewRecorder()
 	req := httptest.NewRequest(http.MethodGet, "/api/agent/messages", nil)
@@ -64,7 +64,7 @@ func firstChat(t *testing.T, p *agentsession.Runtime) string {
 }
 
 // activeThreadStore resolves the runtime's active thread to its conversation
-// store, the lookup handlers perform through lookupThreadStore.
+// store, the lookup handlers perform through LookupThreadStore.
 func activeThreadStore(t *testing.T, p *agentsession.Runtime) *agentsession.ConversationStore {
 	t.Helper()
 	tm := p.Sessions()
@@ -82,7 +82,7 @@ func TestGetAgentMessages_WithHistory(t *testing.T) {
 	t.Parallel()
 	h := newTestHandler(t)
 	p := newAgentSessionWithStore(t)
-	h.agentSession = p
+	h.Chats = p
 
 	cs := activeThreadStore(t, p)
 	_ = cs.AppendMessage(agentsession.Message{Role: "user", Content: "hello", Timestamp: time.Now().UTC()})
@@ -115,7 +115,7 @@ func TestGetAgentMessages_Pagination(t *testing.T) {
 	t.Parallel()
 	h := newTestHandler(t)
 	p := newAgentSessionWithStore(t)
-	h.agentSession = p
+	h.Chats = p
 
 	cs := activeThreadStore(t, p)
 	t1 := time.Date(2026, 4, 1, 10, 0, 0, 0, time.UTC)
@@ -148,8 +148,8 @@ func TestGetAgentMessages_Pagination(t *testing.T) {
 func TestGetAgentMessages_FromOne(t *testing.T) {
 	t.Parallel()
 	h := newTestHandler(t)
-	h.agentSession = newAgentSessionWithStore(t)
-	chat := activeThreadStore(t, h.agentSession)
+	h.Chats = newAgentSessionWithStore(t)
+	chat := activeThreadStore(t, h.Chats)
 	at := time.Date(2026, 4, 1, 10, 0, 0, 123456789, time.UTC)
 	for _, m := range []agentsession.Message{
 		{Role: "user", Content: "asked", Timestamp: at},
@@ -187,7 +187,7 @@ func TestSendAgentMessage_EmptyMessage(t *testing.T) {
 	h := newTestHandler(t)
 	p := newAgentSessionWithStore(t)
 	p.Start()
-	h.agentSession = p
+	h.Chats = p
 
 	rec := httptest.NewRecorder()
 	body := strings.NewReader(`{"message":"  "}`)
@@ -203,7 +203,7 @@ func TestClearAgentMessages(t *testing.T) {
 	t.Parallel()
 	h := newTestHandler(t)
 	p := newAgentSessionWithStore(t)
-	h.agentSession = p
+	h.Chats = p
 
 	cs := activeThreadStore(t, p)
 	_ = cs.AppendMessage(agentsession.Message{Role: "user", Content: "hello", Timestamp: time.Now().UTC()})
@@ -228,7 +228,7 @@ func TestStreamAgentMessages_NotBusy(t *testing.T) {
 	t.Parallel()
 	h := newTestHandler(t)
 	p := newAgentSessionWithStore(t)
-	h.agentSession = p
+	h.Chats = p
 
 	rec := httptest.NewRecorder()
 	req := httptest.NewRequest(http.MethodGet, "/api/agent/messages/stream", nil)
@@ -243,7 +243,7 @@ func TestStreamAgentMessages_LiveData(t *testing.T) {
 	t.Parallel()
 	h := newTestHandler(t)
 	p := newAgentSessionWithStore(t)
-	h.agentSession = p
+	h.Chats = p
 
 	turn := beginTurn(t, p, "")
 	_, _ = turn.Write([]byte(`{"result":"hello"}`))
@@ -279,7 +279,7 @@ func TestInterruptAgentMessage_NotBusy(t *testing.T) {
 	t.Parallel()
 	h := newTestHandler(t)
 	p := newAgentSessionWithStore(t)
-	h.agentSession = p
+	h.Chats = p
 	// Not busy — should return 409.
 
 	rec := httptest.NewRecorder()
@@ -297,7 +297,7 @@ func TestInterruptAgentMessage_Busy(t *testing.T) {
 	p := newAgentSessionWithStore(t)
 	p.Start()
 	defer beginTurn(t, p, "").End()
-	h.agentSession = p
+	h.Chats = p
 
 	rec := httptest.NewRecorder()
 	req := httptest.NewRequest(http.MethodPost, "/api/agent/messages/interrupt", nil)
@@ -354,7 +354,7 @@ func TestSendAgentMessage_ModeMismatch(t *testing.T) {
 	h := newAgentSessionHandlerWithThreads(t)
 
 	// Create a task so we have a valid task ID.
-	task, err := h.store.CreateTaskWithOptions(context.Background(), store.TaskCreateOptions{
+	task, err := h.Store.CreateTaskWithOptions(context.Background(), store.TaskCreateOptions{
 		Prompt: "test task",
 	})
 	if err != nil {
@@ -362,7 +362,7 @@ func TestSendAgentMessage_ModeMismatch(t *testing.T) {
 	}
 	taskID := task.ID.String()
 
-	tm := h.agentSession.Sessions()
+	tm := h.Chats.Sessions()
 	threadList := tm.List(false)
 	if len(threadList) == 0 {
 		t.Fatal("expected at least one thread")
@@ -390,56 +390,5 @@ func TestSendAgentMessage_ModeMismatch(t *testing.T) {
 
 	if got := decodeFailure(t, rec); got.Code != "chat_about_task" {
 		t.Errorf("answer = %+v, want chat_about_task", got)
-	}
-}
-
-func TestIsTaskLocked_TrueDuringTurn(t *testing.T) {
-	t.Parallel()
-	h := newTestHandler(t)
-	tm := h.agentSession.Sessions()
-	chat, err := tm.Create("", "", agentsession.ResumeInfo{})
-	if err != nil {
-		t.Fatal(err)
-	}
-	threadID := chat.ID
-
-	// Pin the thread to a synthetic task ID.
-	const taskID = "00000000-0000-0000-0000-000000000001"
-	cs, err := tm.Store(threadID)
-	if err != nil {
-		t.Fatalf("tm.Store: %v", err)
-	}
-	if err := cs.SaveSession(agentsession.ResumeInfo{FocusedTask: taskID}); err != nil {
-		t.Fatalf("SaveSession: %v", err)
-	}
-
-	// Not busy yet — should return false.
-	if locked, _ := h.isTaskLockedByAgent(taskID); locked {
-		t.Error("isTaskLockedByAgent: want false when not busy")
-	}
-
-	// Mark the agent session busy on this thread.
-	turn, begun := h.agentSession.Begin(threadID)
-	if !begun {
-		t.Fatal("the session is busy")
-	}
-
-	locked, gotThreadID := h.isTaskLockedByAgent(taskID)
-	if !locked {
-		t.Error("isTaskLockedByAgent: want true while exec in flight")
-	}
-	if gotThreadID != threadID {
-		t.Errorf("thread_id = %q, want %q", gotThreadID, threadID)
-	}
-
-	// A different task ID should not be locked.
-	if locked2, _ := h.isTaskLockedByAgent("other-task-id"); locked2 {
-		t.Error("isTaskLockedByAgent: want false for unrelated task")
-	}
-
-	// Clear busy — should return false again.
-	turn.End()
-	if locked3, _ := h.isTaskLockedByAgent(taskID); locked3 {
-		t.Error("isTaskLockedByAgent: want false after exec ends")
 	}
 }

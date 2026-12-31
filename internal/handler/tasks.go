@@ -10,11 +10,13 @@ import (
 
 	"github.com/google/uuid"
 
+	"latere.ai/x/wallfacer/internal/core"
+	"latere.ai/x/wallfacer/internal/failure"
 	"latere.ai/x/wallfacer/internal/reply"
 	"latere.ai/x/wallfacer/internal/store"
 )
 
-var failSearchTooShort = newFailure(http.StatusBadRequest, "task_search_too_short",
+var failSearchTooShort = failure.New(failure.Invalid, "task_search_too_short",
 	"Enter at least two characters.")
 
 // SearchTasks answers GET …/tasks/search with the tasks that q asks for:
@@ -26,10 +28,10 @@ func (b *Board) SearchTasks(w http.ResponseWriter, r *http.Request) {
 		fail(w, r, failSearchTooShort, nil)
 		return
 	}
-	s := b.store
+	s := b.Store
 	results, err := s.SearchTasks(r.Context(), q)
 	if err != nil {
-		fail(w, r, failInternal, err)
+		fail(w, r, failure.Internal, err)
 		return
 	}
 	reply.JSON(w, http.StatusOK, results)
@@ -40,10 +42,10 @@ func (b *Board) SearchTasks(w http.ResponseWriter, r *http.Request) {
 // full task.json, making it efficient for cost dashboards and analytics.
 // Tasks without one are omitted.
 func (b *Board) ListSummaries(w http.ResponseWriter, r *http.Request) {
-	s := b.store
+	s := b.Store
 	summaries, err := s.ListSummaries(r.Context())
 	if err != nil {
-		fail(w, r, failInternal, err)
+		fail(w, r, failure.Internal, err)
 		return
 	}
 	if summaries == nil {
@@ -56,10 +58,10 @@ func (b *Board) ListSummaries(w http.ResponseWriter, r *http.Request) {
 // include_archived=true adds all archived tasks to them. ?chat= lists those that were
 // proposed in a chat, whatever became of them.
 func (b *Board) ListTasks(w http.ResponseWriter, r *http.Request) {
-	s := b.store
+	s := b.Store
 	query := r.URL.Query()
 	if chat := query.Get("chat"); chat != "" {
-		reply.JSON(w, http.StatusOK, append([]store.Task{}, b.tasksOfChat(r.Context(), chat)...))
+		reply.JSON(w, http.StatusOK, append([]store.Task{}, b.TasksOfChat(r.Context(), chat)...))
 		return
 	}
 	for _, field := range []string{"archived", "before", "limit", "q", "project"} {
@@ -99,43 +101,43 @@ func filterByFailureCategory(tasks []store.Task, cat store.FailureCategory) []st
 func (b *Board) CreateTask(w http.ResponseWriter, r *http.Request) {
 	req, ok := decodeBody[struct {
 		Title string `json:"title,omitzero"` // empty: one is made from the prompt
-		taskText
-		taskSettings
+		core.TaskText
+		core.TaskSettings
 		About *store.About `json:"about,omitzero"` // what the task is for, or null
 		Start bool         `json:"start,omitzero"` // now, or when there is room for one more
 	}](w, r)
 	if !ok {
 		return
 	}
-	if refused := cmp.Or(b.checkText(req.taskText), b.checkSettings(req.taskSettings), checkAbout(req.About)); refused != nil {
-		refused.answer(w, r)
+	if refused := cmp.Or(b.CheckText(req.TaskText), b.CheckSettings(req.TaskSettings), core.CheckAbout(req.About)); refused != nil {
+		refuse(w, r, refused)
 		return
 	}
-	s := b.store
-	if refused := checkDependencies(r.Context(), s, uuid.Nil, req.DependsOn); refused != nil {
-		refused.answer(w, r)
+	s := b.Store
+	if refused := core.CheckDependencies(r.Context(), s, uuid.Nil, req.DependsOn); refused != nil {
+		refuse(w, r, refused)
 		return
 	}
-	files, refused := b.chosenFiles(req.Files, "", nil)
+	files, refused := b.ChosenFiles(req.Files, "", nil)
 	if refused != nil {
-		refused.answer(w, r)
+		refuse(w, r, refused)
 		return
 	}
-	opts := req.options(r.Context())
-	req.apply(&opts)
+	opts := req.Options(r.Context())
+	req.Apply(&opts)
 	opts.Title, opts.Files, opts.About = strings.TrimSpace(req.Title), files, req.About
-	task, err := b.createOne(r.Context(), store.TriggerUser, whenMade(req.Start), opts)
+	task, err := b.MakeTask(r.Context(), store.TriggerUser, core.WhenMade(req.Start), opts)
 	if err != nil {
-		fail(w, r, failTaskNotSaved, err)
+		fail(w, r, core.FailTaskNotSaved, err)
 		return
 	}
 	reply.JSON(w, http.StatusCreated, task)
 }
 
 var (
-	failTaskFailureCategory = newFailure(http.StatusBadRequest, "task_failure_category_unknown",
+	failTaskFailureCategory = failure.New(failure.Invalid, "task_failure_category_unknown",
 		"This failure category does not exist.")
-	failTaskCommitting = newFailure(http.StatusConflict, "task_committing",
+	failTaskCommitting = failure.New(failure.Conflict, "task_committing",
 		"This task is being merged. Delete it when that is done.")
 )
 
@@ -148,8 +150,8 @@ func (b *Board) DeleteTask(w http.ResponseWriter, r *http.Request, id uuid.UUID)
 	if !ok {
 		return
 	}
-	if refused := workRefusal(b.work.Discard(r.Context(), id, req.Reason), failTaskCommitting); refused != nil {
-		refused.answer(w, r)
+	if refused := core.WorkRefusal(b.Work.Discard(r.Context(), id, req.Reason), failTaskCommitting); refused != nil {
+		refuse(w, r, refused)
 		return
 	}
 	w.WriteHeader(http.StatusNoContent)

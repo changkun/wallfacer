@@ -14,26 +14,28 @@ import (
 
 	"github.com/google/uuid"
 
+	"latere.ai/x/wallfacer/internal/core"
+	"latere.ai/x/wallfacer/internal/failure"
 	"latere.ai/x/wallfacer/internal/reply"
 	"latere.ai/x/wallfacer/internal/store"
 )
 
 var (
-	failTaskUsage = newFailure(http.StatusInternalServerError, "task_usage_unreadable",
+	failTaskUsage = failure.New(failure.Fault, "task_usage_unreadable",
 		"The usage of the task could not be loaded. See the server log.")
-	failTaskHistory = newFailure(http.StatusInternalServerError, "task_history_unreadable",
+	failTaskHistory = failure.New(failure.Fault, "task_history_unreadable",
 		"The history of the task could not be loaded. See the server log.")
-	failTaskHistoryQuery = newFailure(http.StatusBadRequest, "task_history_query_invalid",
+	failTaskHistoryQuery = failure.New(failure.Invalid, "task_history_query_invalid",
 		"Invalid query: after and limit must be whole numbers, and types a list of event types.")
-	failHookOutput = newFailure(http.StatusNotFound, "hook_output_not_found",
+	failHookOutput = failure.New(failure.NotFound, "hook_output_not_found",
 		"This output does not exist. A later run may have replaced it.")
-	failHookOutputUnread = newFailure(http.StatusInternalServerError, "hook_output_unreadable",
+	failHookOutputUnread = failure.New(failure.Fault, "hook_output_unreadable",
 		"The output of the hook could not be loaded. See the server log.")
 )
 
 // GetTurnUsage returns token usage for a specific task turn.
 func (b *Board) GetTurnUsage(w http.ResponseWriter, r *http.Request, id uuid.UUID) {
-	s := b.store
+	s := b.Store
 	records, err := s.GetTurnUsages(id)
 	if err != nil {
 		fail(w, r, failTaskUsage, err)
@@ -81,7 +83,7 @@ var validEventTypes = map[string]store.EventType{
 //   - types  – comma-separated event types to include (default: all types)
 func (b *Board) GetEvents(w http.ResponseWriter, r *http.Request, id uuid.UUID) {
 	q := r.URL.Query()
-	s := b.store
+	s := b.Store
 
 	if !q.Has("after") && !q.Has("limit") && !q.Has("types") {
 		events, err := s.GetEvents(r.Context(), id)
@@ -157,9 +159,9 @@ func (b *Board) GetEvents(w http.ResponseWriter, r *http.Request, id uuid.UUID) 
 
 // GetVerdict answers with what a review has found.
 func (b *Board) GetVerdict(w http.ResponseWriter, r *http.Request, id uuid.UUID) {
-	switch verdict, err := b.store.Verdict(r.Context(), id, r.PathValue("run")); {
+	switch verdict, err := b.Store.Verdict(r.Context(), id, r.PathValue("run")); {
 	case errors.Is(err, store.ErrTaskNotFound):
-		fail(w, r, failTaskNotFound, nil)
+		fail(w, r, core.FailTaskNotFound, nil)
 	case errors.Is(err, store.ErrHookRunNotFound), errors.Is(err, fs.ErrNotExist):
 		fail(w, r, failHookOutput, err)
 	case err != nil:
@@ -180,18 +182,18 @@ func (b *Board) ServeHookOutput(w http.ResponseWriter, r *http.Request, id uuid.
 			return
 		}
 	}
-	task, err := b.store.GetTask(r.Context(), id)
+	task, err := b.Store.GetTask(r.Context(), id)
 	if err != nil {
-		fail(w, r, failTaskNotFound, nil)
+		fail(w, r, core.FailTaskNotFound, nil)
 		return
 	}
-	b.serveRun(w, r, run, task.Hooks, func(ctx context.Context) ([]byte, error) { return b.store.HookOutput(ctx, id, run, answer) })
+	b.serveRun(w, r, run, task.Hooks, func(ctx context.Context) ([]byte, error) { return b.Store.HookOutput(ctx, id, run, answer) })
 }
 
 // serveRun answers with what one of some runs prints now, or with what is stored of it.
 func (b *Board) serveRun(w http.ResponseWriter, r *http.Request, run string, of []store.HookRun, stored func(context.Context) ([]byte, error)) {
 	if slices.ContainsFunc(of, func(h store.HookRun) bool { return h.ID == run }) {
-		if live := b.runner.HookReader(run); live != nil {
+		if live := b.Runner.HookReader(run); live != nil {
 			if flusher, ok := openTextStream(w, r); ok {
 				flusher.Flush()
 				relayLiveChunks(r.Context(), w, flusher, live)

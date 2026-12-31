@@ -4,70 +4,41 @@
 package handler
 
 import (
-	"cmp"
-	"fmt"
 	"net/http"
-	"path/filepath"
-	"slices"
-	"strings"
 	"time"
 
 	"latere.ai/x/wallfacer/internal/analytics"
+	"latere.ai/x/wallfacer/internal/core"
+	"latere.ai/x/wallfacer/internal/failure"
 	"latere.ai/x/wallfacer/internal/reply"
 	"latere.ai/x/wallfacer/internal/store"
-	"latere.ai/x/wallfacer/internal/workspace"
 )
 
 // StatsResponse is the JSON body returned by GET …/stats. The rows of
 // ByStatus, ByActivity, ByWorkspace and ByOutcome each add up to the totals;
 // "unattributed" is the row for what no status, activity or folder accounts for.
 type StatsResponse struct {
-	TotalCostUSD             float64                             `json:"total_cost_usd"`
-	TotalInputTokens         int                                 `json:"total_input_tokens"`
-	TotalOutputTokens        int                                 `json:"total_output_tokens"`
-	TotalCacheTokens         int                                 `json:"total_cache_tokens"` // read and written
-	TotalCacheReadTokens     int                                 `json:"total_cache_read_tokens"`
-	TotalCacheCreationTokens int                                 `json:"total_cache_creation_tokens"`
-	TaskCount                int                                 `json:"task_count"`
-	PeriodDays               int                                 `json:"period_days"`
-	ByStatus                 map[store.TaskStatus]UsageStat      `json:"by_status"`
-	ByActivity               map[store.SandboxActivity]UsageStat `json:"by_activity"`
-	ByWorkspace              map[string]UsageStat                `json:"by_workspace"`
+	TotalCostUSD             float64                                  `json:"total_cost_usd"`
+	TotalInputTokens         int                                      `json:"total_input_tokens"`
+	TotalOutputTokens        int                                      `json:"total_output_tokens"`
+	TotalCacheTokens         int                                      `json:"total_cache_tokens"` // read and written
+	TotalCacheReadTokens     int                                      `json:"total_cache_read_tokens"`
+	TotalCacheCreationTokens int                                      `json:"total_cache_creation_tokens"`
+	TaskCount                int                                      `json:"task_count"`
+	PeriodDays               int                                      `json:"period_days"`
+	ByStatus                 map[store.TaskStatus]core.UsageStat      `json:"by_status"`
+	ByActivity               map[store.SandboxActivity]core.UsageStat `json:"by_activity"`
+	ByWorkspace              map[string]core.UsageStat                `json:"by_workspace"`
 	// ByOutcome has what became of the work. Its count has only tasks that spent something.
-	ByOutcome         map[analytics.Outcome]UsageStat     `json:"by_outcome"`
-	ByFailureCategory map[store.FailureCategory]UsageStat `json:"by_failure_category"`
-	TopTasks          []TaskCostEntry                     `json:"top_tasks"`
+	ByOutcome         map[analytics.Outcome]core.UsageStat     `json:"by_outcome"`
+	ByFailureCategory map[store.FailureCategory]core.UsageStat `json:"by_failure_category"`
+	TopTasks          []TaskCostEntry                          `json:"top_tasks"`
 	// InVain are the tasks that cost the most and failed or were dropped.
 	InVain     []TaskCostEntry `json:"in_vain"`
 	DailyUsage []DayStat       `json:"daily_usage"`
 	// AgentSessions are the chats of all workspaces, by data key. The tasks above are those of
 	// one workspace.
-	AgentSessions map[string]AgentSessionGroupStat `json:"agent_sessions"`
-}
-
-// AgentSessionGroupStat is what the chats of one workspace have cost.
-type AgentSessionGroupStat struct {
-	Label    string       `json:"label"`
-	Paths    []string     `json:"paths"`
-	Usage    UsageStat    `json:"usage"`
-	Timeline []RoundPoint `json:"timeline"`
-}
-
-// RoundPoint is a single point on the chat cost sparkline of a workspace.
-type RoundPoint struct {
-	Timestamp time.Time `json:"timestamp"`
-	CostUSD   float64   `json:"cost_usd"`
-	Tokens    int       `json:"tokens"`
-}
-
-// UsageStat holds aggregated token/cost data for a single bucket.
-type UsageStat struct {
-	CostUSD             float64 `json:"cost_usd"`
-	InputTokens         int     `json:"input_tokens"`
-	OutputTokens        int     `json:"output_tokens"`
-	CacheReadTokens     int     `json:"cache_read_tokens"`
-	CacheCreationTokens int     `json:"cache_creation_tokens"`
-	Count               int     `json:"count"`
+	AgentSessions map[string]core.AgentSessionGroupStat `json:"agent_sessions"`
 }
 
 // TaskCostEntry holds abbreviated task information for the top-cost list.
@@ -98,10 +69,10 @@ func taskCosts(tasks []analytics.TaskCost) []TaskCostEntry {
 }
 
 // usageStats turns the rows of a report into those of the answer.
-func usageStats[K comparable](rows map[K]analytics.Row) map[K]UsageStat {
-	stats := make(map[K]UsageStat, len(rows))
+func usageStats[K comparable](rows map[K]analytics.Row) map[K]core.UsageStat {
+	stats := make(map[K]core.UsageStat, len(rows))
 	for key, row := range rows {
-		stats[key] = UsageStat{
+		stats[key] = core.UsageStat{
 			CostUSD:             row.CostUSD,
 			InputTokens:         row.InputTokens,
 			OutputTokens:        row.OutputTokens,
@@ -111,64 +82,6 @@ func usageStats[K comparable](rows map[K]analytics.Row) map[K]UsageStat {
 		}
 	}
 	return stats
-}
-
-// chatSpending returns what the chats of all workspaces have cost since then, by the data key of the workspace. A workspace without a
-// message since then is left out. The titles of the chats and the messages of their commits count
-// as well.
-func (h *Handler) chatSpending(since time.Time) (map[string]AgentSessionGroupStat, error) {
-	list, err := h.workspace.ListWorkspaces()
-	if err != nil {
-		return nil, err
-	}
-	spent := map[string]AgentSessionGroupStat{}
-	for _, ws := range list {
-		rounds, err := store.ReadAgentSessionUsage(h.configDir, ws.DataKey, since)
-		if err != nil {
-			return nil, fmt.Errorf("read what the chats of the workspace %s have cost: %w", ws.ID, err)
-		}
-		rounds = slices.DeleteFunc(rounds, func(r store.TurnUsageRecord) bool {
-			return slices.Contains([]store.SandboxActivity{store.SandboxActivityNote, store.SandboxActivityPullReview, store.SandboxActivityTriage, store.SandboxActivityAgentDraft}, r.SubAgent)
-		})
-		if len(rounds) > 0 {
-			spent[ws.DataKey] = spendingOfRounds(ws, rounds)
-		}
-	}
-	return spent, nil
-}
-
-func spendingOfRounds(ws workspace.Workspace, rounds []store.TurnUsageRecord) AgentSessionGroupStat {
-	stat := AgentSessionGroupStat{
-		Label:    cmp.Or(ws.Name, folderNames(ws.Folders)),
-		Paths:    ws.Folders,
-		Timeline: make([]RoundPoint, 0, len(rounds)),
-	}
-	for _, round := range rounds {
-		if round.SubAgent != store.SandboxActivityTitle && round.SubAgent != store.SandboxActivityCommitMessage {
-			stat.Usage.Count++
-		}
-		stat.Usage.CostUSD += round.CostUSD
-		stat.Usage.InputTokens += round.InputTokens
-		stat.Usage.OutputTokens += round.OutputTokens
-		stat.Usage.CacheReadTokens += round.CacheReadInputTokens
-		stat.Usage.CacheCreationTokens += round.CacheCreationTokens
-		stat.Timeline = append(stat.Timeline, RoundPoint{
-			Timestamp: round.Timestamp,
-			CostUSD:   round.CostUSD,
-			Tokens:    round.InputTokens + round.OutputTokens,
-		})
-	}
-	slices.SortFunc(stat.Timeline, func(a, b RoundPoint) int { return a.Timestamp.Compare(b.Timestamp) })
-	return stat
-}
-
-// folderNames joins the names of folders, for a workspace without a name.
-func folderNames(folders []string) string {
-	names := make([]string, 0, len(folders))
-	for _, folder := range folders {
-		names = append(names, filepath.Base(folder))
-	}
-	return strings.Join(names, ", ")
 }
 
 // GetStats aggregates token/cost data across all tasks (including archived)
@@ -189,9 +102,9 @@ func (b *Board) GetStats(w http.ResponseWriter, r *http.Request) {
 	if !ok {
 		return
 	}
-	chats, err := b.chatSpending(period.Since())
+	chats, err := b.ChatSpending(period.Since())
 	if err != nil {
-		fail(w, r, failInternal, err)
+		fail(w, r, failure.Internal, err)
 		return
 	}
 	resp := StatsResponse{

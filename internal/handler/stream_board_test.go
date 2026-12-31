@@ -303,7 +303,7 @@ func TestTaskStream_TellsOfTheWorkspace(t *testing.T) {
 	}
 	put("/automation", `{"autoimplement":true,"autosubmit":true}`)
 	next(`"autoimplement":true`, `"autosubmit":true`)
-	a.h.StopImplementing(t.Context(), task)
+	a.app.StopImplementing(t.Context(), task)
 	next(`"autoimplement":false`, `"autosubmit":true`)
 	put("/api/env", `{"max_parallel_tasks":7}`)
 	next(`"parallel_limit":7`)

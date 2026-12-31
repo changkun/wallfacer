@@ -36,7 +36,7 @@ func (a *api) bringHooks(t *testing.T, content string) (book *hookfile.Book, fil
 	t.Helper()
 	book, err := hookfile.Open(a.config)
 	must(t, err)
-	a.h.SetHookFiles(book)
+	a.app.SetHookFiles(book)
 	return book, a.hooksBecome(t, content)
 }
 

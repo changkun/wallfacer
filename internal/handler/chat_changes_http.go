@@ -6,11 +6,12 @@ package handler
 import (
 	"net/http"
 
+	"latere.ai/x/wallfacer/internal/core"
 	"latere.ai/x/wallfacer/internal/reply"
 )
 
 // DoChatChange does what the agent of a chat has asked for, for the person who presses, see
-// [Board.doOnce].
+// [core.Board.DoChangeOnce].
 func (b *Board) DoChatChange(w http.ResponseWriter, r *http.Request) {
 	chats, ok := b.requireChats(w, r)
 	if !ok {
@@ -25,12 +26,12 @@ func (b *Board) DoChatChange(w http.ResponseWriter, r *http.Request) {
 	chat := r.PathValue("id")
 	of, err := chats.Store(chat)
 	if err != nil {
-		chatRefusal(err).answer(w, r)
+		refuse(w, r, core.ChatRefusal(err))
 		return
 	}
-	done, refused := b.doOnce(r.Context(), chat, of, r.PathValue("change"), req.Start)
+	done, refused := b.DoChangeOnce(r.Context(), chat, of, r.PathValue("change"), req.Start)
 	if refused != nil {
-		refused.answer(w, r)
+		refuse(w, r, refused)
 		return
 	}
 	reply.JSON(w, http.StatusOK, done)

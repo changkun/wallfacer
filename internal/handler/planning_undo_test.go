@@ -24,7 +24,7 @@ import (
 // trailers of a round of the active chat, as CommitRound does.
 func seedPlanningCommit(t *testing.T, h *Board, ws string, n int, summary string) {
 	t.Helper()
-	seedPlanningCommitWithThread(t, ws, n, summary, h.agentSession.Sessions().ActiveID())
+	seedPlanningCommitWithThread(t, ws, n, summary, h.Chats.Sessions().ActiveID())
 }
 
 func TestUndoPlanningRound_Success(t *testing.T) {
@@ -191,7 +191,7 @@ func TestUndoPlanningRound_DispatchCancelledDespiteStashConflict(t *testing.T) {
 	ws := initGitTestRepo(t)
 	h := newStaticWorkspaceHandler(t, []string{ws})
 
-	task, err := h.store.CreateTaskWithOptions(context.Background(), store.TaskCreateOptions{
+	task, err := h.Store.CreateTaskWithOptions(context.Background(), store.TaskCreateOptions{
 		Prompt: "dispatched-by-planning",
 	})
 	if err != nil {
@@ -219,7 +219,7 @@ func TestUndoPlanningRound_DispatchCancelledDespiteStashConflict(t *testing.T) {
 		t.Fatalf("status = %d, want 409 (stash pop conflict)\nbody: %s", rec.Code, rec.Body.String())
 	}
 
-	got, err := h.store.GetTask(context.Background(), task.ID)
+	got, err := h.Store.GetTask(context.Background(), task.ID)
 	if err != nil {
 		t.Fatalf("GetTask after undo: %v", err)
 	}
@@ -235,7 +235,7 @@ func TestUndoPlanningRound_DispatchAware(t *testing.T) {
 	h := newStaticWorkspaceHandler(t, []string{ws})
 
 	// Seed a task in the store that will be "dispatched" by the planning commit.
-	task, err := h.store.CreateTaskWithOptions(context.Background(), store.TaskCreateOptions{
+	task, err := h.Store.CreateTaskWithOptions(context.Background(), store.TaskCreateOptions{
 		Prompt: "dispatched-by-planning",
 	})
 	if err != nil {
@@ -261,7 +261,7 @@ func TestUndoPlanningRound_DispatchAware(t *testing.T) {
 	}
 
 	// The task should now be cancelled.
-	got, err := h.store.GetTask(context.Background(), task.ID)
+	got, err := h.Store.GetTask(context.Background(), task.ID)
 	if err != nil {
 		t.Fatalf("GetTask after undo: %v", err)
 	}
@@ -275,12 +275,12 @@ func TestUndoPlanningRound_DispatchAware(t *testing.T) {
 func seedPromptRound(t *testing.T, h *Board, taskID uuid.UUID, threadID string, round int, newPrompt string) string {
 	t.Helper()
 	ctx := context.Background()
-	prev, _, err := h.store.UpdateTaskPromptDirect(ctx, taskID, newPrompt)
+	prev, _, err := h.Store.UpdateTaskPromptDirect(ctx, taskID, newPrompt)
 	if err != nil {
 		t.Fatalf("UpdateTaskPromptDirect: %v", err)
 	}
 	payload := store.NewPromptRoundEvent(threadID, round, prev, newPrompt, false)
-	_ = h.store.InsertEvent(ctx, taskID, store.EventTypePromptRound, payload)
+	_ = h.Store.InsertEvent(ctx, taskID, store.EventTypePromptRound, payload)
 	return prev
 }
 
@@ -289,10 +289,10 @@ func TestUndo_TaskMode_RewindsLastRound(t *testing.T) {
 	h := newTestHandler(t)
 	p := newAgentSessionWithStore(t)
 	p.Start()
-	h.agentSession = p
+	h.Chats = p
 
 	ctx := context.Background()
-	tsk, err := h.store.CreateTaskWithOptions(ctx, store.TaskCreateOptions{Prompt: "original"})
+	tsk, err := h.Store.CreateTaskWithOptions(ctx, store.TaskCreateOptions{Prompt: "original"})
 	if err != nil {
 		t.Fatalf("CreateTaskWithOptions: %v", err)
 	}
@@ -327,7 +327,7 @@ func TestUndo_TaskMode_RewindsLastRound(t *testing.T) {
 	}
 
 	// Task prompt should be restored to round-2's prev (= "v1").
-	updated, err := h.store.GetTask(ctx, tsk.ID)
+	updated, err := h.Store.GetTask(ctx, tsk.ID)
 	if err != nil {
 		t.Fatalf("GetTask: %v", err)
 	}
@@ -336,7 +336,7 @@ func TestUndo_TaskMode_RewindsLastRound(t *testing.T) {
 	}
 
 	// A prompt_round_revert event for round 2 must exist.
-	events, _ := h.store.GetEvents(ctx, tsk.ID)
+	events, _ := h.Store.GetEvents(ctx, tsk.ID)
 	var foundRevert bool
 	for _, ev := range events {
 		if ev.EventType != store.EventTypePromptRoundRevert {
@@ -360,10 +360,10 @@ func TestUndo_TaskMode_RepeatedUndo(t *testing.T) {
 	h := newTestHandler(t)
 	p := newAgentSessionWithStore(t)
 	p.Start()
-	h.agentSession = p
+	h.Chats = p
 
 	ctx := context.Background()
-	tsk, err := h.store.CreateTaskWithOptions(ctx, store.TaskCreateOptions{Prompt: "original"})
+	tsk, err := h.Store.CreateTaskWithOptions(ctx, store.TaskCreateOptions{Prompt: "original"})
 	if err != nil {
 		t.Fatalf("CreateTaskWithOptions: %v", err)
 	}
@@ -400,13 +400,13 @@ func TestUndo_TaskMode_RepeatedUndo(t *testing.T) {
 	}
 
 	// Prompt should be back to original.
-	updated, _ := h.store.GetTask(ctx, tsk.ID)
+	updated, _ := h.Store.GetTask(ctx, tsk.ID)
 	if updated.Prompt != "original" {
 		t.Errorf("task.Prompt = %q, want %q", updated.Prompt, "original")
 	}
 
 	// Two prompt_round_revert events must exist.
-	events, _ := h.store.GetEvents(ctx, tsk.ID)
+	events, _ := h.Store.GetEvents(ctx, tsk.ID)
 	var revertCount int
 	for _, ev := range events {
 		if ev.EventType == store.EventTypePromptRoundRevert {
@@ -423,10 +423,10 @@ func TestUndo_TaskMode_NothingToUndo(t *testing.T) {
 	h := newTestHandler(t)
 	p := newAgentSessionWithStore(t)
 	p.Start()
-	h.agentSession = p
+	h.Chats = p
 
 	ctx := context.Background()
-	tsk, err := h.store.CreateTaskWithOptions(ctx, store.TaskCreateOptions{Prompt: "original"})
+	tsk, err := h.Store.CreateTaskWithOptions(ctx, store.TaskCreateOptions{Prompt: "original"})
 	if err != nil {
 		t.Fatalf("CreateTaskWithOptions: %v", err)
 	}
@@ -460,10 +460,10 @@ func TestUndo_TaskMode_DoesNotTouchGit(t *testing.T) {
 
 	p := newAgentSessionWithStore(t)
 	p.Start()
-	h.agentSession = p
+	h.Chats = p
 
 	ctx := context.Background()
-	tsk, err := h.store.CreateTaskWithOptions(ctx, store.TaskCreateOptions{Prompt: "original"})
+	tsk, err := h.Store.CreateTaskWithOptions(ctx, store.TaskCreateOptions{Prompt: "original"})
 	if err != nil {
 		t.Fatalf("CreateTaskWithOptions: %v", err)
 	}

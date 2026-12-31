@@ -16,7 +16,7 @@ import (
 	"time"
 
 	"latere.ai/x/wallfacer/internal/awake"
-	"latere.ai/x/wallfacer/internal/handler"
+	"latere.ai/x/wallfacer/internal/core"
 	"latere.ai/x/wallfacer/internal/logger"
 	"latere.ai/x/wallfacer/internal/newer"
 	"latere.ai/x/wallfacer/internal/pkg/folderlock"
@@ -51,7 +51,7 @@ type Commands interface {
 type ServerComponents struct {
 	Srv    *http.Server
 	Ln     net.Listener
-	App    *handler.Handler
+	App    *core.App
 	Runner *runner.Runner
 	Ctx    context.Context
 	Stop   context.CancelFunc

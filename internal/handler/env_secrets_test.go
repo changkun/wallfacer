@@ -13,6 +13,7 @@ import (
 
 	"github.com/zalando/go-keyring"
 
+	"latere.ai/x/wallfacer/internal/core"
 	"latere.ai/x/wallfacer/internal/envconfig"
 )
 
@@ -22,7 +23,7 @@ func TestEnvKeyringSettingsAndTestIsolation(t *testing.T) {
 	t.Cleanup(keyring.MockInit)
 	h, path := newTestHandlerWithEnv(t)
 	put := httptest.NewRecorder()
-	h.UpdateEnvConfig(put, httptest.NewRequest(http.MethodPut, "/api/env", strings.NewReader(`{"secret_store":"keyring","api_key":"provider-secret-value"}`)))
+	h.api.UpdateEnvConfig(put, httptest.NewRequest(http.MethodPut, "/api/env", strings.NewReader(`{"secret_store":"keyring","api_key":"provider-secret-value"}`)))
 	if put.Code != 204 {
 		t.Fatalf("save: %d %s", put.Code, put.Body.String())
 	}
@@ -31,12 +32,12 @@ func TestEnvKeyringSettingsAndTestIsolation(t *testing.T) {
 		t.Fatal("API left provider credential in plaintext")
 	}
 	get := httptest.NewRecorder()
-	h.GetEnvConfig(get, httptest.NewRequest(http.MethodGet, "/api/env", nil))
+	h.api.GetEnvConfig(get, httptest.NewRequest(http.MethodGet, "/api/env", nil))
 	if get.Code != 200 || !strings.Contains(get.Body.String(), `"secret_store":"keyring"`) || strings.Contains(get.Body.String(), "provider-secret-value") {
 		t.Fatalf("get did not return masked keyring config: %d", get.Code)
 	}
 	token := "temporary-secret"
-	temporary, err := h.settingsWith(&accountTestRequest{APIKey: &token})
+	temporary, err := h.SettingsWith(&core.AccountToTest{APIKey: &token})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -50,7 +51,7 @@ func TestEnvKeyringSettingsAndTestIsolation(t *testing.T) {
 		t.Fatal("test modified saved credentials")
 	}
 	put = httptest.NewRecorder()
-	h.UpdateEnvConfig(put, httptest.NewRequest(http.MethodPut, "/api/env", strings.NewReader(`{"oauth_token":"oauth-secret"}`)))
+	h.api.UpdateEnvConfig(put, httptest.NewRequest(http.MethodPut, "/api/env", strings.NewReader(`{"oauth_token":"oauth-secret"}`)))
 	if put.Code != 204 {
 		t.Fatalf("save the token: %d %s", put.Code, put.Body.String())
 	}
@@ -64,7 +65,7 @@ func TestEnvKeyringSettingsAndTestIsolation(t *testing.T) {
 	}
 	keyring.MockInitWithError(errors.New("locked"))
 	failed := httptest.NewRecorder()
-	h.GetEnvConfig(failed, httptest.NewRequest(http.MethodGet, "/api/env", nil))
+	h.api.GetEnvConfig(failed, httptest.NewRequest(http.MethodGet, "/api/env", nil))
 	if failed.Code != 500 {
 		t.Fatal("locked keyring should be a visible failure")
 	}
@@ -76,7 +77,7 @@ func TestASecretIsRemovedByItsName(t *testing.T) {
 	h, path := newTestHandlerWithEnv(t)
 	put := func(body string) *httptest.ResponseRecorder {
 		w := httptest.NewRecorder()
-		h.UpdateEnvConfig(w, httptest.NewRequest(http.MethodPut, "/api/env", strings.NewReader(body)))
+		h.api.UpdateEnvConfig(w, httptest.NewRequest(http.MethodPut, "/api/env", strings.NewReader(body)))
 		return w
 	}
 	saved := func() (keys [5]string) {
@@ -107,7 +108,7 @@ func TestEnvRejectsUnknownSecretStore(t *testing.T) {
 	t.Parallel()
 	h, _ := newTestHandlerWithEnv(t)
 	w := httptest.NewRecorder()
-	h.UpdateEnvConfig(w, httptest.NewRequest(http.MethodPut, "/api/env", strings.NewReader(`{"secret_store":"invalid"}`)))
+	h.api.UpdateEnvConfig(w, httptest.NewRequest(http.MethodPut, "/api/env", strings.NewReader(`{"secret_store":"invalid"}`)))
 	if w.Code != 422 {
 		t.Fatalf("status = %d", w.Code)
 	}

@@ -124,7 +124,7 @@ func TestPulls_WhoFindsOut(t *testing.T) {
 		"nobody": func(t *testing.T, f *shippingFixture, id uuid.UUID) {
 			ctx, cancel := context.WithCancel(t.Context())
 			t.Cleanup(cancel)
-			f.h.StartAutomation(ctx)
+			f.app.StartAutomation(ctx)
 			testwait.For(t, func() bool { return f.lands(id) })
 			cancel()
 			f.settle(t)

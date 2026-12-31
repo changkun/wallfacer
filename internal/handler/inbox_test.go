@@ -18,7 +18,7 @@ import (
 	"github.com/google/uuid"
 
 	"latere.ai/x/wallfacer/internal/constants"
-	"latere.ai/x/wallfacer/internal/handler"
+	"latere.ai/x/wallfacer/internal/core"
 	"latere.ai/x/wallfacer/internal/hookfile"
 	"latere.ai/x/wallfacer/internal/hooks"
 	"latere.ai/x/wallfacer/internal/production/productiontest"
@@ -28,11 +28,11 @@ import (
 )
 
 // inbox asks for what waits for the person.
-func (a *api) inbox(t *testing.T) handler.Inbox {
+func (a *api) inbox(t *testing.T) core.Inbox {
 	t.Helper()
 	rec := a.do(http.MethodGet, "/api/inbox", "")
 	wantReply(t, rec, http.StatusOK, "")
-	return decode[handler.Inbox](t, rec)
+	return decode[core.Inbox](t, rec)
 }
 
 // makes makes a task in the workspace a.ws and gives it a status. The work of one that
@@ -55,7 +55,7 @@ func (a *api) makes(t *testing.T, prompt string, status store.TaskStatus) uuid.U
 }
 
 // wantItems compares what waits for the person with one line for each item.
-func (a *api) wantItems(t *testing.T, when string, want ...string) []handler.InboxItem {
+func (a *api) wantItems(t *testing.T, when string, want ...string) []core.InboxItem {
 	t.Helper()
 	items, got := a.inbox(t).Items, []string{}
 	for _, i := range items {
@@ -124,7 +124,7 @@ func TestInbox_Projects(t *testing.T) {
 	id, _ := a.taskOf(t, http.MethodPost, "/tasks", map[string]any{"prompt": "export the week", "project": p.ID})
 	must(t, a.s.ForceUpdateTaskStatus(t.Context(), id, store.TaskStatusWaiting))
 	items := a.inbox(t).Items
-	if len(items) != 1 || items[0].Project == nil || *items[0].Project != (handler.InboxProject{ID: p.ID, Name: "Monthly report"}) {
+	if len(items) != 1 || items[0].Project == nil || *items[0].Project != (core.InboxProject{ID: p.ID, Name: "Monthly report"}) {
 		t.Errorf("the Inbox has %+v", items)
 	}
 }
@@ -203,19 +203,19 @@ func TestInbox_Shipping(t *testing.T) {
 	for name, test := range map[string]struct {
 		comes, goes func(t *testing.T, f *shippingFixture)
 		want        string // TASK is the ID of the task, REPO the name of the repository, and FOLDER where it is
-		has         func(i handler.InboxItem) bool
+		has         func(i core.InboxItem) bool
 	}{
 		"a pull request to merge": {
 			comes: func(t *testing.T, f *shippingFixture) { f.inPull(t, true); f.become("mergeStateStatus", "CLEAN") },
 			goes:  func(_ *testing.T, f *shippingFixture) { f.become("state", "CLOSED") },
 			want:  "change: add a parser: Ready to merge /board?task=TASK",
-			has:   func(i handler.InboxItem) bool { return i.Change.Pull.Number == 8 && i.Project != nil },
+			has:   func(i core.InboxItem) bool { return i.Change.Pull.Number == 8 && i.Project != nil },
 		},
 		"a pull request to update": {
 			comes: func(t *testing.T, f *shippingFixture) { f.inPull(t, true); f.become("mergeStateStatus", "BEHIND") },
 			goes:  func(_ *testing.T, f *shippingFixture) { f.become("mergeStateStatus", "BLOCKED") },
 			want:  "change: add a parser: Behind main /board?task=TASK",
-			has:   func(i handler.InboxItem) bool { return i.Change.Pull.Update },
+			has:   func(i core.InboxItem) bool { return i.Change.Pull.Update },
 		},
 		"a pull request whose checks fail": {
 			comes: func(t *testing.T, f *shippingFixture) {
@@ -224,7 +224,7 @@ func TestInbox_Shipping(t *testing.T) {
 			},
 			goes: func(_ *testing.T, f *shippingFixture) { f.become("statusCheckRollup", checks("SUCCESS")) },
 			want: "change: add a parser: Its checks failed /board?task=TASK",
-			has:  func(i handler.InboxItem) bool { return i.Change.Pull.Tell },
+			has:  func(i core.InboxItem) bool { return i.Change.Pull.Tell },
 		},
 		"a review": {
 			comes: func(_ *testing.T, f *shippingFixture) {
@@ -232,13 +232,13 @@ func TestInbox_Shipping(t *testing.T) {
 			},
 			goes: func(_ *testing.T, f *shippingFixture) { f.become("reviewRequests", asked("anna")) },
 			want: "change: Fix a typo: Waiting for your review /shipping/review?folder=FOLDER&number=9",
-			has:  func(i handler.InboxItem) bool { return i.Change.Task == nil && i.Project == nil },
+			has:  func(i core.InboxItem) bool { return i.Change.Task == nil && i.Project == nil },
 		},
 		"a branch that fails": {
 			comes: func(t *testing.T, f *shippingFixture) { f.checks[f.commit(t, "a.txt")] = "FAILURE" },
 			goes:  func(t *testing.T, f *shippingFixture) { f.checks[f.commit(t, "b.txt")] = "SUCCESS"; f.connect("me") },
 			want:  "branch: main fails in REPO: Since “write a.txt” /shipping?repository=REPO",
-			has: func(i handler.InboxItem) bool {
+			has: func(i core.InboxItem) bool {
 				return i.Failure.Subject == "write a.txt" && i.Repository.Branch == "main"
 			},
 		},
@@ -248,7 +248,7 @@ func TestInbox_Shipping(t *testing.T) {
 			},
 			goes: func(_ *testing.T, f *shippingFixture) { f.deploys[0]["state"] = "ACTIVE"; f.connect("me") },
 			want: "deployment: Deployment to production: Waiting for approval /shipping?repository=REPO",
-			has:  func(i handler.InboxItem) bool { return i.Deployment.Environment == "production" },
+			has:  func(i core.InboxItem) bool { return i.Deployment.Environment == "production" },
 		},
 	} {
 		t.Run(name, func(t *testing.T) {

@@ -1,0 +1,70 @@
+// SPDX-FileCopyrightText: 2026 Changkun Ou
+// SPDX-License-Identifier: MIT
+
+package core
+
+import (
+	"context"
+	"fmt"
+	"strings"
+	"testing"
+
+	"latere.ai/x/pkg/metrics"
+
+	"latere.ai/x/wallfacer/internal/store"
+)
+
+// autoimplementCounterValue returns the current value of the
+// wallfacer_autoimplement_actions_total counter for the given watcher/outcome pair
+// by parsing the Prometheus text exposition from the registry.
+func autoimplementCounterValue(t *testing.T, reg *metrics.Registry, watcher, outcome string) float64 {
+	t.Helper()
+	var sb strings.Builder
+	reg.WritePrometheus(&sb)
+	body := sb.String()
+
+	// Prometheus text format labels are sorted alphabetically, so outcome comes
+	// before watcher in the label set.
+	target := fmt.Sprintf(`outcome="%s",watcher="%s"`, outcome, watcher)
+	for line := range strings.SplitSeq(body, "\n") {
+		if !strings.HasPrefix(line, "wallfacer_autoimplement_actions_total{") {
+			continue
+		}
+		if !strings.Contains(line, target) {
+			continue
+		}
+		// Line format: metric_name{labels} value
+		parts := strings.Fields(line)
+		if len(parts) < 2 {
+			continue
+		}
+		var v float64
+		if _, err := fmt.Sscanf(parts[len(parts)-1], "%f", &v); err == nil {
+			return v
+		}
+	}
+	return 0
+}
+
+// TestTryAutoPromote_PromotedCounterIncrements verifies that successfully
+// promoting a backlog task increments the
+// wallfacer_autoimplement_actions_total{watcher="auto_promoter",outcome="promoted"}
+// counter by exactly 1.
+func TestTryAutoPromote_PromotedCounterIncrements(t *testing.T) {
+	t.Parallel()
+	b, reg := newTestHandlerWithRegistry(t)
+	b.SetAutoimplement(true)
+	ctx := context.Background()
+
+	// Create a single backlog task.
+	if _, err := b.Store.CreateTaskWithOptions(ctx, store.TaskCreateOptions{Prompt: "test task", Kind: store.TaskKindTask}); err != nil {
+		t.Fatalf("CreateTask: %v", err)
+	}
+
+	b.tryAutoPromote(ctx)
+
+	got := autoimplementCounterValue(t, reg, "auto_promoter", "promoted")
+	if got != 1 {
+		t.Errorf("expected promoted counter = 1, got %v", got)
+	}
+}

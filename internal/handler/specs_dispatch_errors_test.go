@@ -16,6 +16,7 @@ import (
 	"github.com/google/uuid"
 
 	"latere.ai/x/wallfacer/internal/constants"
+	"latere.ai/x/wallfacer/internal/core"
 	"latere.ai/x/wallfacer/internal/runner/runnertest"
 	"latere.ai/x/wallfacer/internal/spec"
 	"latere.ai/x/wallfacer/internal/store"
@@ -62,11 +63,11 @@ func (f *dispatchFixture) post(t *testing.T, action string, run bool, paths ...s
 }
 
 // dispatch sends a dispatch request the server must accept.
-func (f *dispatchFixture) dispatch(t *testing.T, run bool, paths ...string) dispatchResponse {
+func (f *dispatchFixture) dispatch(t *testing.T, run bool, paths ...string) core.DispatchResult {
 	t.Helper()
 	rec := f.post(t, "dispatch", run, paths...)
 	wantResponse(t, rec, http.StatusCreated, "")
-	return decodeResponse[dispatchResponse](t, rec)
+	return decodeResponse[core.DispatchResult](t, rec)
 }
 
 // tasks returns the tasks on the board.
@@ -397,7 +398,7 @@ func TestDispatchRoute_UndispatchErrors(t *testing.T) {
 		"specs/local/none.md", "specs/local/bad.md", "specs/local/odd.md", "specs/local/good.md")
 	wantResponse(t, rec, http.StatusOK, "")
 	resp := decodeResponse[undispatchResponse](t, rec)
-	if want := []specTask{{SpecPath: "specs/local/odd.md", TaskID: "task-1"}, {SpecPath: "specs/local/good.md", TaskID: task}}; !slices.Equal(resp.Undispatched, want) {
+	if want := []core.SpecTask{{SpecPath: "specs/local/odd.md", TaskID: "task-1"}, {SpecPath: "specs/local/good.md", TaskID: task}}; !slices.Equal(resp.Undispatched, want) {
 		t.Errorf("undispatched = %+v, want %+v", resp.Undispatched, want)
 	}
 	wantErrs := []string{"spec_not_found", "spec_unreadable"}

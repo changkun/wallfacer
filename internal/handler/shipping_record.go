@@ -9,15 +9,16 @@ import (
 	"slices"
 	"strings"
 
+	"latere.ai/x/wallfacer/internal/failure"
 	"latere.ai/x/wallfacer/internal/record"
 	"latere.ai/x/wallfacer/internal/reply"
 	"latere.ai/x/wallfacer/internal/shipping"
 )
 
 var (
-	failRecordUnread = newFailure(http.StatusInternalServerError, "record_not_read",
+	failRecordUnread = failure.New(failure.Fault, "record_not_read",
 		"The history of this repository could not be read. See the server log.")
-	failCommitGone = newFailure(http.StatusNotFound, "commit_not_found",
+	failCommitGone = failure.New(failure.NotFound, "commit_not_found",
 		"This repository does not have the commit.")
 )
 
@@ -25,7 +26,7 @@ var (
 // them here.
 func (b *Board) tasksOf(r *http.Request, folder string, change record.Change) []shipping.TaskName {
 	tasks := []shipping.TaskName{}
-	for _, t := range b.store.ListTasks(r.Context(), true) {
+	for _, t := range b.Store.ListTasks(r.Context(), true) {
 		named := slices.ContainsFunc(change.Entries, func(e record.Entry) bool { return strings.HasPrefix(t.ID.String(), e.Task) })
 		if named || t.CommitHashes[folder] == change.Commit {
 			tasks = append(tasks, shipping.TaskName{ID: t.ID, Title: t.Label()})

@@ -13,7 +13,7 @@ import (
 	"latere.ai/x/pkg/wait"
 
 	"latere.ai/x/wallfacer/internal/auth/latere/login"
-	"latere.ai/x/wallfacer/internal/handler"
+	"latere.ai/x/wallfacer/internal/core"
 	joining "latere.ai/x/wallfacer/internal/joining/client"
 	"latere.ai/x/wallfacer/internal/logger"
 	"latere.ai/x/wallfacer/internal/rules"
@@ -86,7 +86,7 @@ func (o *organizations) computers() []string {
 }
 
 // Of returns the organization that a workspace names, and nil when this computer is not in it.
-func (o *organizations) Of(id string) *handler.Team {
+func (o *organizations) Of(id string) *core.Team {
 	for _, one := range all(&o.joined) {
 		if one.Key() == id {
 			return one.team
@@ -116,8 +116,8 @@ func (o *organizations) commentsOn(id string) bool {
 }
 
 // Joined returns all organizations.
-func (o *organizations) Joined() []*handler.Team {
-	var teams []*handler.Team
+func (o *organizations) Joined() []*core.Team {
+	var teams []*core.Team
 	for _, one := range all(&o.joined) {
 		teams = append(teams, one.team)
 	}

@@ -25,7 +25,7 @@ func TestLandedSince(t *testing.T) {
 		parser.makes(t, "landed today", store.TaskStatusDone)
 		website.makes(t, "landed today as well", store.TaskStatusDone)
 		website.makes(t, "is ready", store.TaskStatusWaiting)
-		if landed, err := a.h.LandedSince(t.Context(), since); err != nil || landed != 2 {
+		if landed, err := a.app.LandedSince(t.Context(), since); err != nil || landed != 2 {
 			t.Errorf("%d tasks have landed, %v, want 2", landed, err)
 		}
 	})

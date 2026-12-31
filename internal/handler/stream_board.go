@@ -8,12 +8,11 @@ import (
 	"encoding/json/v2"
 	"reflect"
 	"slices"
-	"strconv"
-	"strings"
 
 	"latere.ai/x/pkg/pubsub"
 
 	"latere.ai/x/wallfacer/internal/atwork"
+	"latere.ai/x/wallfacer/internal/core"
 	"latere.ai/x/wallfacer/internal/logger"
 	"latere.ai/x/wallfacer/internal/pkg/jsonopt"
 	"latere.ai/x/wallfacer/internal/pkg/sse"
@@ -22,47 +21,28 @@ import (
 	"latere.ai/x/wallfacer/internal/teamboard/desk"
 )
 
-// eventID names a change of the board's tasks. The numbers of a store start
-// again whenever it is opened, so the id also says which workspace and which
-// opening the number belongs to.
-func (b *Board) eventID(seq int64) string {
-	return b.key + ":" + b.store.OpenID() + ":" + strconv.FormatInt(seq, 10)
-}
-
-// missed returns what has changed since the event with the given id, and false
-// when that cannot be told.
-func (b *Board) missed(eventID string) ([]pubsub.Sequenced[store.TaskDelta], bool) {
-	_, number, _ := strings.CutLast(eventID, ":")
-	seq, err := strconv.ParseInt(number, 10, 64)
-	if err != nil || b.eventID(seq) != eventID {
-		return nil, false
-	}
-	deltas, tooOld := b.store.DeltasSince(seq)
-	return deltas, !tooOld
-}
-
 // boardStream sends one client the tasks of a board.
 type boardStream struct {
 	*Board
 	out             *sse.Writer
 	includeArchived bool
 
-	sent   int64           // number of the last change the client knows
-	counts []taskCounts    // what it knows of all workspaces
-	apps   []preview.State // what it knows of the previews
-	agents []atwork.Agent  // and of the agents that work
-	desk   *desk.Desk      // whose board of a team it knows, or nil
-	heard  int64           // the last change of that
-	rules  *boardRules     // which it knows
-	ruled  bool            // whether it knows any, or that there are none
-	known  []projectHere   // the projects that it knows
-	shown  *workspaceState // what it knows of the workspace itself
+	sent   int64                // number of the last change the client knows
+	counts []core.TaskCounts    // what it knows of all workspaces
+	apps   []preview.State      // what it knows of the previews
+	agents []atwork.Agent       // and of the agents that work
+	desk   *desk.Desk           // whose board of a team it knows, or nil
+	heard  int64                // the last change of that
+	rules  *core.BoardRules     // which it knows
+	ruled  bool                 // whether it knows any, or that there are none
+	known  []core.ProjectHere   // the projects that it knows
+	shown  *core.WorkspaceState // what it knows of the workspace itself
 }
 
 // catchUp brings the client up to date: by the changes since the event it
 // received last, or else by a snapshot.
 func (s *boardStream) catchUp(ctx context.Context, lastEventID string) error {
-	missed, ok := s.missed(lastEventID)
+	missed, ok := s.MissedSince(lastEventID)
 	if !ok {
 		return s.sendSnapshot(ctx)
 	}
@@ -75,7 +55,7 @@ func (s *boardStream) catchUp(ctx context.Context, lastEventID string) error {
 }
 
 func (s *boardStream) sendSnapshot(ctx context.Context) error {
-	tasks, seq, err := s.store.ListTasksAndSeq(ctx, s.includeArchived)
+	tasks, seq, err := s.Store.ListTasksAndSeq(ctx, s.includeArchived)
 	if err != nil {
 		return err
 	}
@@ -95,7 +75,7 @@ func (s *boardStream) sendSnapshot(ctx context.Context) error {
 		return err
 	}
 	s.sent = seq
-	return s.out.EventID(s.eventID(seq), "snapshot", data)
+	return s.out.EventID(s.EventID(seq), "snapshot", data)
 }
 
 // change passes on a change unless the client knows it already.
@@ -115,7 +95,7 @@ func (s *boardStream) change(delta pubsub.Sequenced[store.TaskDelta]) error {
 		return err
 	}
 	s.sent = delta.Seq
-	return s.out.EventID(s.eventID(delta.Seq), name, data)
+	return s.out.EventID(s.EventID(delta.Seq), name, data)
 }
 
 // sendTeam sends what is new on the board of the team that the workspace shows, and null
@@ -142,7 +122,7 @@ func (s *boardStream) sendTeam() error {
 // sendRules sends the rules that hold for the workspace unless the client knows them, and
 // null when there are none.
 func (s *boardStream) sendRules() error {
-	now := s.boardRules()
+	now := s.BoardRules()
 	if s.ruled && reflect.DeepEqual(s.rules, now) {
 		return nil
 	}
@@ -152,7 +132,7 @@ func (s *boardStream) sendRules() error {
 
 // sendProjects sends the projects of the workspace unless the client knows them.
 func (s *boardStream) sendProjects(ctx context.Context) error {
-	now, err := s.projectsHere()
+	now, err := s.ProjectsHere()
 	if err != nil {
 		logger.Handler.WarnContext(ctx, "a page does not know the projects", "workspace", s.ID(), "error", err)
 		return nil
@@ -164,20 +144,10 @@ func (s *boardStream) sendProjects(ctx context.Context) error {
 	return s.out.JSON("projects", now)
 }
 
-// taskCounts says how many tasks of a workspace are at work and how many wait for
-// a person, which one that has failed does as well. A workspace without either is not mentioned.
-//
-//ts:export TaskCounts
-type taskCounts struct {
-	Workspace  string `json:"workspace"` // its id
-	InProgress int    `json:"in_progress"`
-	Waiting    int    `json:"waiting"`
-}
-
 // sendCounts sends the counts of all open workspaces unless the client knows
 // them.
 func (s *boardStream) sendCounts() error {
-	counts := s.taskCounts()
+	counts := s.TaskCounts()
 	if s.counts != nil && slices.Equal(s.counts, counts) {
 		return nil
 	}
@@ -185,23 +155,9 @@ func (s *boardStream) sendCounts() error {
 	return s.out.JSON("counts", counts)
 }
 
-// taskCounts counts the tasks of all open workspaces.
-func (h *Handler) taskCounts() []taskCounts {
-	counts := []taskCounts{}
-	for _, open := range h.workspace.Opened() {
-		n := open.Store.CountOpen()
-		c := taskCounts{Workspace: open.WorkspaceID, InProgress: n.AtWork, Waiting: n.Waiting}
-		if c.InProgress+c.Waiting > 0 {
-			counts = append(counts, c)
-		}
-	}
-	slices.SortFunc(counts, func(a, b taskCounts) int { return strings.Compare(a.Workspace, b.Workspace) })
-	return counts
-}
-
 // sendAgents sends the agents that work in the workspace unless the client knows them.
 func (s *boardStream) sendAgents() error {
-	now := s.runner.AtWork().In(s.ID())
+	now := s.Runner.AtWork().In(s.ID())
 	if s.agents != nil && reflect.DeepEqual(s.agents, now) {
 		return nil
 	}

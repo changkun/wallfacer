@@ -7,9 +7,8 @@ import (
 	"errors"
 	"net/http"
 	"os"
-	"path/filepath"
 
-	failures "latere.ai/x/wallfacer/internal/failure"
+	"latere.ai/x/wallfacer/internal/failure"
 	"latere.ai/x/wallfacer/internal/pkg/wholefile"
 	"latere.ai/x/wallfacer/internal/reply"
 	"latere.ai/x/wallfacer/internal/whiteboard"
@@ -20,30 +19,25 @@ import (
 // together, or saves its own version beside the other. An agent has a whiteboard.Copy.
 
 var (
-	failDrawingNotFound = newFailure(http.StatusNotFound, "drawing_not_found",
+	failDrawingNotFound = failure.New(failure.NotFound, "drawing_not_found",
 		"This drawing does not exist or was deleted.")
-	failDrawingName = newFailure(http.StatusUnprocessableEntity, "drawing_name",
+	failDrawingName = failure.New(failure.Unprocessable, "drawing_name",
 		"Enter a name with up to 100 characters.")
-	failDrawingChanged = newFailure(http.StatusConflict, "drawing_changed",
+	failDrawingChanged = failure.New(failure.Conflict, "drawing_changed",
 		"This drawing was changed in another window. Reload it before saving.")
-	failDrawingEmpty = newFailure(http.StatusBadRequest, "drawing_empty",
+	failDrawingEmpty = failure.New(failure.Invalid, "drawing_empty",
 		"The drawing was empty and was not saved. Reload the page and try again.")
-	failDrawingsUnreadable = newFailure(http.StatusInternalServerError, "drawings_unreadable",
+	failDrawingsUnreadable = failure.New(failure.Fault, "drawings_unreadable",
 		"The drawings could not be loaded. See the server log.")
-	failDrawingNotSaved = newFailure(http.StatusInternalServerError, "drawing_not_saved",
+	failDrawingNotSaved = failure.New(failure.Fault, "drawing_not_saved",
 		"The drawing could not be saved. Check the free disk space and try again.")
-	failDrawingNotDeleted = newFailure(http.StatusInternalServerError, "drawing_not_deleted",
+	failDrawingNotDeleted = failure.New(failure.Fault, "drawing_not_deleted",
 		"The drawing could not be deleted. See the server log.")
 )
 
-// drawings returns the drawings of the workspace.
-func (b *Board) drawings() whiteboard.Folder {
-	return whiteboard.Of(filepath.Join(b.workspace.DataDir, b.key))
-}
-
 // failDrawing answers a request about a drawing that failed with err. otherwise is what a
 // fault of the server is called.
-func failDrawing(w http.ResponseWriter, r *http.Request, err error, otherwise failure) {
+func failDrawing(w http.ResponseWriter, r *http.Request, err error, otherwise failure.Failure) {
 	switch {
 	case errors.Is(err, whiteboard.ErrNotFound):
 		fail(w, r, failDrawingNotFound, nil)
@@ -65,7 +59,7 @@ type drawingList struct {
 
 // ListDrawings answers with the drawings of the workspace. There is always one.
 func (b *Board) ListDrawings(w http.ResponseWriter, r *http.Request) {
-	list, err := b.drawings().List()
+	list, err := b.Drawings().List()
 	if err != nil {
 		fail(w, r, failDrawingsUnreadable, err)
 		return
@@ -84,7 +78,7 @@ func (b *Board) CreateDrawing(w http.ResponseWriter, r *http.Request) {
 	if !ok {
 		return
 	}
-	d, err := b.drawings().Create(req.Name)
+	d, err := b.Drawings().Create(req.Name)
 	if err != nil {
 		failDrawing(w, r, err, failDrawingNotSaved)
 		return
@@ -98,7 +92,7 @@ func (b *Board) RenameDrawing(w http.ResponseWriter, r *http.Request) {
 	if !ok {
 		return
 	}
-	d, err := b.drawings().Rename(r.PathValue("id"), req.Name)
+	d, err := b.Drawings().Rename(r.PathValue("id"), req.Name)
 	if err != nil {
 		failDrawing(w, r, err, failDrawingNotSaved)
 		return
@@ -108,7 +102,7 @@ func (b *Board) RenameDrawing(w http.ResponseWriter, r *http.Request) {
 
 // DeleteDrawing removes a drawing for good.
 func (b *Board) DeleteDrawing(w http.ResponseWriter, r *http.Request) {
-	if err := b.drawings().Delete(r.PathValue("id")); err != nil {
+	if err := b.Drawings().Delete(r.PathValue("id")); err != nil {
 		failDrawing(w, r, err, failDrawingNotDeleted)
 		return
 	}
@@ -118,7 +112,7 @@ func (b *Board) DeleteDrawing(w http.ResponseWriter, r *http.Request) {
 // GetDrawing returns a drawing as it was saved, or an empty body before the first save. The
 // ETag names its version.
 func (b *Board) GetDrawing(w http.ResponseWriter, r *http.Request) {
-	path, err := b.drawings().File(r.PathValue("id"))
+	path, err := b.Drawings().File(r.PathValue("id"))
 	if err != nil {
 		failDrawing(w, r, err, failDrawingsUnreadable)
 		return
@@ -143,7 +137,7 @@ func (b *Board) SaveDrawing(w http.ResponseWriter, r *http.Request) {
 	if !ok {
 		return
 	}
-	err := b.drawings().Save(r.PathValue("id"), func(file string) error { return saveFile(file, data, r.Header.Get("If-Match")) })
+	err := b.Drawings().Save(r.PathValue("id"), func(file string) error { return saveFile(file, data, r.Header.Get("If-Match")) })
 	if err != nil {
 		failDrawing(w, r, err, failDrawingNotSaved)
 		return
@@ -161,7 +155,7 @@ func (b *Board) SaveDrawingBeside(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	from := r.Header.Get("If-Match")
-	d, err := b.drawings().SaveBeside(r.PathValue("id"), data, func(old []byte) bool { return from != "" && from == fileVersion(old) })
+	d, err := b.Drawings().SaveBeside(r.PathValue("id"), data, func(old []byte) bool { return from != "" && from == fileVersion(old) })
 	if err != nil {
 		failDrawing(w, r, err, failDrawingNotSaved)
 		return
@@ -170,7 +164,7 @@ func (b *Board) SaveDrawingBeside(w http.ResponseWriter, r *http.Request) {
 }
 
 func readDrawing(w http.ResponseWriter, r *http.Request) ([]byte, bool) {
-	data, ok := failures.ReadBody(w, r)
+	data, ok := failure.ReadBody(w, r)
 	// A drawing without a shape is a JSON object all the same.
 	if ok && len(data) == 0 {
 		fail(w, r, failDrawingEmpty, nil)

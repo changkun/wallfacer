@@ -42,11 +42,11 @@ func TestCreateFlow_KeepsAllOfIt(t *testing.T) {
 		},
 	} {
 		t.Run(name, func(t *testing.T) {
-			created := callRoute(t, h.CreateFlow, http.MethodPost, "/api/flows", tc.body)
+			created := callRoute(t, h.api.CreateFlow, http.MethodPost, "/api/flows", tc.body)
 			if created.Code != http.StatusCreated {
 				t.Fatalf("status %d: %s", created.Code, created.Body)
 			}
-			read := callRoute(t, h.GetFlow, http.MethodGet, "/", "", "slug", tc.want.Slug)
+			read := callRoute(t, h.api.GetFlow, http.MethodGet, "/", "", "slug", tc.want.Slug)
 			var got FlowResponse
 			if err := json.UnmarshalRead(read.Body, &got, jsonopt.Read); err != nil || !reflect.DeepEqual(got, tc.want) {
 				t.Errorf("read %+v, %v, want %+v", got, err, tc.want)
@@ -60,7 +60,7 @@ func TestCreateFlow_KeepsAllOfIt(t *testing.T) {
 func TestListFlows_BuiltIn(t *testing.T) {
 	t.Parallel()
 	h, _ := newTestHandlerWithPrompts(t)
-	listed := callRoute(t, h.ListFlows, http.MethodGet, "/api/flows", "")
+	listed := callRoute(t, h.api.ListFlows, http.MethodGet, "/api/flows", "")
 	var got []FlowResponse
 	if err := json.UnmarshalRead(listed.Body, &got, jsonopt.Read); err != nil {
 		t.Fatal(err)

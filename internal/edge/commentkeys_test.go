@@ -20,7 +20,7 @@ import (
 	"latere.ai/x/wallfacer/internal/boardkey"
 	"latere.ai/x/wallfacer/internal/coordinator"
 	"latere.ai/x/wallfacer/internal/coordinator/client"
-	"latere.ai/x/wallfacer/internal/handler"
+	"latere.ai/x/wallfacer/internal/core"
 	"latere.ai/x/wallfacer/internal/logger"
 	"latere.ai/x/wallfacer/internal/pkg/jsonopt"
 	"latere.ai/x/wallfacer/internal/runner/runnertest"
@@ -268,7 +268,7 @@ func saysIn(t *testing.T, s *workspaceServer, workspace, text string) {
 // claims connects a program that says that its person can read the repository and has asked no
 // host, and returns what it has once the server has answered. A computer with a version from
 // before there were keys says the same.
-func claims(t *testing.T, team *servertest.Team, m servertest.Member) *handler.CommentRelay {
+func claims(t *testing.T, team *servertest.Team, m servertest.Member) *core.CommentRelay {
 	t.Helper()
 	c, dir := m.Computer(), t.TempDir()
 	got := newApp(t, workspacetest.Manager(t, dir), &runnertest.MockRunner{}, dir).NewCommentRelay()

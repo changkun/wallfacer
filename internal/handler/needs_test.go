@@ -30,7 +30,7 @@ const aMoment = 10 * time.Second
 func (a *api) listens(t *testing.T, settings string) (told func() []notice.Notice) {
 	t.Helper()
 	notices := make(chan notice.Notice, 16)
-	a.h.SetCrier(func(_ context.Context, n notice.Notice) { notices <- n })
+	a.app.SetCrier(func(_ context.Context, n notice.Notice) { notices <- n })
 	wantReply(t, a.do(http.MethodPut, "/api/env", settings), http.StatusNoContent, "")
 	return func() (told []notice.Notice) {
 		for len(notices) > 0 {

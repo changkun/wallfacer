@@ -41,7 +41,7 @@ func (a *api) follows(t *testing.T, folder string) *aTeam {
 	t.Helper()
 	book, err := rules.Open(t.TempDir(), func() []string { return []string{"computer"} })
 	must(t, err)
-	a.h.SetRules(book)
+	a.app.SetRules(book)
 	return &aTeam{a, book, coordinator.RepoKey(folder)}
 }
 
@@ -61,7 +61,7 @@ func (a *aTeam) saysTo(t *testing.T, owner bool, r rules.Rules) {
 	r.Repositories = []string{a.about}
 	_, err := a.book.Take("computer", rules.Given{ID: "acme", Organization: "Acme", Owner: owner, Rules: r})
 	must(t, err)
-	a.h.RulesChanged()
+	a.app.RulesChanged()
 }
 
 func wantRule(t *testing.T, rec *httptest.ResponseRecorder, code string, rule rules.Rule) {

@@ -19,7 +19,7 @@ func postAgentJSON(t *testing.T, h *Board, body map[string]any) *httptest.Respon
 	req := httptest.NewRequest(http.MethodPost, "/api/agents", bytes.NewReader(raw))
 	req.Header.Set("Content-Type", "application/json")
 	rec := httptest.NewRecorder()
-	h.CreateAgent(rec, req)
+	h.api.CreateAgent(rec, req)
 	return rec
 }
 
@@ -42,7 +42,7 @@ func TestUpdateAgent_BuiltinReturns409(t *testing.T) {
 	req := httptest.NewRequest(http.MethodPut, "/api/agents/impl", bytes.NewReader(body))
 	req.SetPathValue("slug", "impl")
 	rec := httptest.NewRecorder()
-	h.UpdateAgent(rec, req)
+	h.api.UpdateAgent(rec, req)
 	if rec.Code != http.StatusConflict {
 		t.Errorf("status = %d, want 409", rec.Code)
 	}
@@ -54,7 +54,7 @@ func TestDeleteAgent_BuiltinReturns409(t *testing.T) {
 	req := httptest.NewRequest(http.MethodDelete, "/api/agents/impl", nil)
 	req.SetPathValue("slug", "impl")
 	rec := httptest.NewRecorder()
-	h.DeleteAgent(rec, req)
+	h.api.DeleteAgent(rec, req)
 	if rec.Code != http.StatusConflict {
 		t.Errorf("status = %d, want 409", rec.Code)
 	}

@@ -16,7 +16,7 @@ import (
 	"golang.org/x/sync/errgroup"
 
 	"latere.ai/x/wallfacer/internal/calendar"
-	"latere.ai/x/wallfacer/internal/handler"
+	"latere.ai/x/wallfacer/internal/core"
 	"latere.ai/x/wallfacer/internal/notes"
 	"latere.ai/x/wallfacer/internal/notice"
 	"latere.ai/x/wallfacer/internal/runner"
@@ -38,14 +38,14 @@ func planning(week int) calendar.Event {
 // happens does something at an event, and waits until its agent is done.
 func (a *api) happens(t *testing.T, s calendar.Step) {
 	t.Helper()
-	must(t, a.h.AtWorkspace(a.ws, func(b *handler.Board) error { return b.AtEvent(t.Context(), s) }))
+	must(t, a.app.AtWorkspace(a.ws, func(b *core.Board) error { return b.AtEvent(t.Context(), s) }))
 	a.settle(t)
 }
 
 // noteOf returns the note of an event.
 func (a *api) noteOf(t *testing.T, e calendar.Event) (n notes.Note) {
 	t.Helper()
-	must(t, a.h.AtWorkspace(a.ws, func(b *handler.Board) (err error) {
+	must(t, a.app.AtWorkspace(a.ws, func(b *core.Board) (err error) {
 		n, err = b.Notes().ForEvent(e)
 		return err
 	}))
@@ -159,7 +159,7 @@ func TestAtEvent_NotesAndWriteUp(t *testing.T) {
 	}
 	wantTexts(t, told())
 
-	must(t, a.h.AtWorkspace(a.ws, func(b *handler.Board) error {
+	must(t, a.app.AtWorkspace(a.ws, func(b *core.Board) error {
 		_, err := b.Notes().AddTranscript(n.ID, []notes.Line{{At: time.Minute, Speaker: "Bob", Text: "Ship it."}})
 		return err
 	}))
@@ -184,7 +184,7 @@ func TestAtEvent_WriteUpWaitsForTheSound(t *testing.T) {
 	e := planning(0)
 	n := a.noteOf(t, e)
 	recording := a.startRecording(t, n.ID, false)
-	must(t, a.h.AtWorkspace(a.ws, func(b *handler.Board) error {
+	must(t, a.app.AtWorkspace(a.ws, func(b *core.Board) error {
 		return b.AtEvent(t.Context(), calendar.Step{Action: calendar.WriteUp, Event: e})
 	}))
 	if n = a.readNote(t, n.ID); n.WriteUp.State != notes.Planned {
@@ -266,7 +266,7 @@ func TestAtEvent_WriteUpWhileTheSoundFails(t *testing.T) {
 	for i, id := range ids {
 		a.record(t, id, speechtest.Tone(300, time.Second))
 		ends.Go(func() error {
-			return a.h.AtWorkspace(a.ws, func(b *handler.Board) error {
+			return a.app.AtWorkspace(a.ws, func(b *core.Board) error {
 				return b.AtEvent(t.Context(), calendar.Step{Action: calendar.WriteUp, Event: planning(i)})
 			})
 		})
@@ -289,7 +289,7 @@ func TestAtEvent_Task(t *testing.T) {
 	a := newManagedAPI(t, t.TempDir())
 	a.automate(t)
 	step := calendar.Step{Action: calendar.StartTask, Event: planning(0), Plan: calendar.Plan{Task: "Update the numbers."}}
-	must(t, a.h.AtWorkspace(a.ws, func(b *handler.Board) error { return b.AtEvent(t.Context(), step) }))
+	must(t, a.app.AtWorkspace(a.ws, func(b *core.Board) error { return b.AtEvent(t.Context(), step) }))
 	tasks := a.s.ListTasks(t.Context(), false)
 	if len(tasks) != 1 || tasks[0].Prompt != "Update the numbers." || tasks[0].Title != "" {
 		t.Fatalf("the tasks are %+v", tasks)

@@ -10,7 +10,7 @@ import (
 
 	"latere.ai/x/wallfacer/internal/boardkey"
 	"latere.ai/x/wallfacer/internal/coordinator/client"
-	"latere.ai/x/wallfacer/internal/handler"
+	"latere.ai/x/wallfacer/internal/core"
 	"latere.ai/x/wallfacer/internal/logger"
 	"latere.ai/x/wallfacer/internal/pkg/gitremote"
 	"latere.ai/x/wallfacer/internal/speccomment"
@@ -86,7 +86,7 @@ func (r *readable) makeFirstKey(ctx context.Context, repo string) {
 func commentSender(ctx context.Context, reads *readable, connector *client.Connector) func(speccomment.Event) error {
 	return func(ev speccomment.Event) error {
 		if !connector.Connected() || !reads.has(ev.Repo) {
-			return handler.ErrCoordinatorUnavailable // the coordinator would drop it without a word
+			return core.ErrCoordinatorUnavailable // the coordinator would drop it without a word
 		}
 		if ev.Op == speccomment.OpCreate || ev.Op == speccomment.OpReply {
 			reads.makeFirstKey(ctx, ev.Repo)
@@ -98,7 +98,7 @@ func commentSender(ctx context.Context, reads *readable, connector *client.Conne
 		// is at fault.
 		err := connector.Send(ev)
 		if errors.Is(err, client.ErrNotConnected) {
-			return handler.ErrCoordinatorUnavailable
+			return core.ErrCoordinatorUnavailable
 		}
 		return err
 	}

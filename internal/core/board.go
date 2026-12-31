@@ -1,0 +1,319 @@
+// SPDX-FileCopyrightText: 2026 Changkun Ou
+// SPDX-License-Identifier: MIT
+
+package core
+
+import (
+	"context"
+	"path/filepath"
+	"slices"
+	"sync"
+	"sync/atomic"
+	"time"
+
+	"github.com/google/uuid"
+
+	"latere.ai/x/wallfacer/internal/agentsession"
+	"latere.ai/x/wallfacer/internal/automation"
+	"latere.ai/x/wallfacer/internal/issues"
+	"latere.ai/x/wallfacer/internal/logger"
+	"latere.ai/x/wallfacer/internal/pkg/bell"
+	"latere.ai/x/wallfacer/internal/pkg/optional"
+	"latere.ai/x/wallfacer/internal/production"
+	"latere.ai/x/wallfacer/internal/rules"
+	"latere.ai/x/wallfacer/internal/schedule"
+	"latere.ai/x/wallfacer/internal/shipping"
+	"latere.ai/x/wallfacer/internal/shipping/shipchoice"
+	"latere.ai/x/wallfacer/internal/store"
+	"latere.ai/x/wallfacer/internal/teamboard/desk"
+	"latere.ai/x/wallfacer/internal/work"
+	"latere.ai/x/wallfacer/internal/workspace"
+)
+
+// A Board is one open workspace with all that belongs to it alone: its tasks,
+// its chats, its routines, and the switches and watchers of its automation. What
+// all boards share is in [App], which also opens and closes them, see
+// OpenBoard.
+type Board struct {
+	*App
+
+	id    string       // of the workspace
+	key   string       // of its data; the folders of its tasks and of its chats have this name
+	Store *store.Store // its tasks
+	Work  *work.Work   // changes them
+
+	slot *boardSlot
+	// open ends when the board closes, and with it the requests about it and its
+	// automation.
+	open  context.Context
+	shut  context.CancelFunc
+	leave func() // gives the tasks back to the manager
+
+	automates sync.Once
+	watchers  sync.WaitGroup // what runs until the board closes
+
+	startsHeld    atomic.Pointer[startsHeld] // see [Board.holdsNewWork]
+	releaseHeld   atomic.Pointer[heldRelease]
+	autoimplement atomic.Bool
+	autosubmit    atomic.Bool
+	repairs       atomic.Bool // the switch for what the host says: checks that fail, and reviews
+	// inbox is what is done with issues and with errors in production that are no task yet, see
+	// [Board.inboxNow]. deciding is held while that is changed, and while an event of them becomes
+	// a task or is ignored. arrived rings when there is a new one.
+	inbox    atomic.Pointer[automation.Inbox]
+	deciding sync.Mutex
+	arrived  bell.Bell
+	// unvouched has when an issue had changed last that has the label and is not taken: nobody
+	// who may decide it stands for what it is now. Guarded by takingIssues.
+	unvouched map[issues.Ref]time.Time
+	alone     atomic.Pointer[shipchoice.Alone] // the releases without a person
+	book      *automation.Book                 // what was done by itself
+
+	// breakers holds per-watcher circuit breakers. Keyed by watcher name
+	// (e.g. "auto-promote"). These are transient and auto-heal; they do not
+	// affect the user-controlled toggle flags.
+	breakers map[string]*watcherBreaker
+
+	Chats    *agentsession.Runtime // its chats
+	changing sync.Mutex            // held while something is done that the agent of a chat asks for
+	sending  sync.Mutex            // held while comments are given to agents
+
+	// telling is held while an agent, or the person, is told what became of work on
+	// the host.
+	telling sync.Mutex
+
+	spanCache spanStatsCache
+
+	// needs is what needs the person at present. Nil while they do not want to be
+	// told.
+	needsMu sync.Mutex
+	needs   map[string]*need
+	// heardOf has who had answered when needs was made, see [Board.heard].
+	heardOf map[string]bool
+	// newsSince has when the agent of a chat could first have heard how each of its tasks stands.
+	// Only the watcher of startChatNews uses it.
+	newsSince map[string]time.Time
+	// failures has for each folder the failure of its branch that the person knows.
+	// Guarded by telling.
+	failures map[string]string
+
+	desk       atomic.Pointer[desk.Desk] // of the board that a team shares, if the workspace shows one
+	Production *production.Desk          // the sources that say what is wrong with the released app
+	origins    shipping.Origins
+	released   atomic.Pointer[time.Time] // when the last release was made here
+
+	// routineEngine multiplexes per-routine scheduled fires. Nil until
+	// startRoutineEngine runs at server start; guarded by routineMu so
+	// tests that reinitialize the engine don't race with reconcile calls.
+	routineMu     sync.Mutex
+	routineEngine *schedule.Engine
+	// routineArmed holds the schedules given to the engine; only
+	// reconcileRoutines, which runs one at a time, uses it.
+	routineArmed map[uuid.UUID]RoutineTimes
+
+	// scheduledPromoteMu guards scheduledPromoteTimer, which fires
+	// tryAutoPromote precisely when the soonest scheduled task becomes due.
+	scheduledPromoteMu    sync.Mutex
+	scheduledPromoteTimer *schedule.Timer
+}
+
+// newBoard opens the workspace with this id. The board follows the switches that
+// are stored for it as soon as the server has started its automation.
+func (a *App) newBoard(id string, slot *boardSlot) (*Board, error) {
+	opened, leave, err := a.Workspaces.Open(id)
+	if err != nil {
+		return nil, err
+	}
+	b := &Board{
+		App: a, id: id, key: opened.Key, Store: opened.Store, slot: slot, leave: leave,
+		breakers: map[string]*watcherBreaker{
+			"auto-promote": newWatcherBreaker(a.SettingsChanged),
+			"auto-retry":   newWatcherBreaker(a.SettingsChanged),
+			"auto-submit":  newWatcherBreaker(a.SettingsChanged),
+			"host":         newWatcherBreaker(a.SettingsChanged),
+			"errors":       newWatcherBreaker(a.SettingsChanged),
+			"issues":       newWatcherBreaker(a.SettingsChanged),
+			"events":       newWatcherBreaker(a.SettingsChanged),
+			"release":      newWatcherBreaker(a.SettingsChanged),
+		},
+		failures:  map[string]string{},
+		unvouched: map[issues.Ref]time.Time{},
+	}
+	b.Work = b.workOfBoard()
+	b.Chats = agentsession.New(agentsession.Config{
+		Backend:     a.Runner.SandboxBackend(),
+		Folders:     b.Folders,
+		EnvFile:     a.envFile,
+		Fingerprint: b.key,
+		ConfigDir:   a.configDir,
+	})
+	b.open, b.shut = context.WithCancel(context.Background())
+	data := filepath.Join(a.Workspaces.DataDir, b.key)
+	b.Production, b.book = b.sourcesIn(b.open, data), automation.Open(data)
+	b.restoreSwitches()
+	// No agent is at work before the board is open.
+	if err := b.Notes().Interrupt(); err != nil {
+		logger.Core.Warn("a note that is not finished does not say so", "workspace", id, "error", err)
+	}
+	if err := b.Shelf().Tidy(time.Now()); err != nil {
+		logger.Core.Warn("what agents found in pull requests is not in order", "workspace", id, "error", err)
+	}
+	b.SweepFiles()
+	b.tellOfChanges()
+	a.boards.mu.Lock()
+	automation := a.boards.automation
+	a.boards.mu.Unlock()
+	if automation != nil {
+		b.automate()
+	}
+	b.answerWaiting()
+	b.resumeSound()
+	b.readTeamBoard()
+	b.followTeam()
+	b.answerTeam()
+	return b, nil
+}
+
+// close ends the requests about the board, its automation and its chat, and lets
+// go of the tasks. An agent that is at work keeps them open until it is done.
+func (b *Board) close() {
+	b.shut()
+	b.watchers.Wait()
+	b.Production.Wait()
+	b.Chats.Stop()
+	b.leave()
+}
+
+// tellOfChanges tells the streams of all boards that this one is open, and from
+// then on when one of its tasks changes, because they show how many tasks each
+// workspace has at work.
+func (b *Board) tellOfChanges() {
+	changes, stop := b.Store.Watch()
+	b.BoardsChanged()
+	b.watchers.Go(func() {
+		defer stop()
+		for {
+			select {
+			case <-b.open.Done():
+				return
+			case <-changes:
+				b.BoardsChanged()
+			}
+		}
+	})
+}
+
+// automate starts the watchers of the board, which act on its tasks without being
+// asked, as far as its switches allow. They run until the board closes or the
+// automation of the server ends.
+func (b *Board) automate() {
+	b.automates.Do(func() {
+		b.boards.mu.Lock()
+		ctx, stop := context.WithCancel(b.boards.automation)
+		b.boards.mu.Unlock()
+		context.AfterFunc(b.open, stop)
+		b.startAutoPromoter(ctx)
+		b.startHookWatcher(ctx)
+		b.startAutoRetrier(ctx)
+		b.startRoutineEngine(ctx)
+		b.startAutoSubmitter(ctx)
+		b.startHostWatcher(ctx)
+		b.startIssueWatcher(ctx)
+		b.startLabelWatcher(ctx)
+		b.startEventWatcher(ctx)
+		b.startPostman(ctx)
+		b.startNeedsWatcher(ctx)
+		b.startChatNews(ctx)
+		b.startProductionWatcher(ctx)
+		b.startReleaseWatcher(ctx)
+	})
+}
+
+// busy reports whether the board has something to do while nobody looks at it: a
+// switch that is on, a routine that has a next time, a task that starts at a date, or
+// one that is at work or waits for a person, whose number stands next to the name of the
+// workspace, or others who see it or work on the same board. Work that has just landed
+// counts too while the person wants to know whether the branch fails, or its issue is still
+// to be closed. Work in the background is a use of the board and no matter of this.
+func (b *Board) busy() bool {
+	if b.AutoimplementEnabled() || b.AutosubmitEnabled() || b.repairsItself() || b.makesReleases() {
+		return true
+	}
+	// It would be opened again at the next look.
+	if b.isShown() || b.Desk() != nil || (b.tellsOfProduction() || b.readsErrors()) && b.hasSources() || b.readsIssues() && b.hasIssues(b.open) {
+		return true
+	}
+	follows := b.followsFailures()
+	return slices.ContainsFunc(b.Store.ListTasks(b.open, true), func(t store.Task) bool {
+		switch {
+		case follows && hasJustLanded(&t), waitsForIssue(&t), isNewsForChat(&t):
+			return true
+		case t.Archived:
+			return false
+		case t.IsRoutine():
+			return b.RoutineTimesOf(t) != nil && !IsRoutineStoppedStatus(t.Status)
+		case t.Status == store.TaskStatusBacklog:
+			return b.startsByItself(&t)
+		default:
+			return t.Status == store.TaskStatusInProgress || t.Status == store.TaskStatusCommitting || t.Status == store.TaskStatusWaiting
+		}
+	})
+}
+
+// ID returns the ID of the workspace.
+func (b *Board) ID() string { return b.id }
+
+// Folders returns the folders of the workspace as they are now. There are none
+// when only its history is left. The caller may change the slice.
+func (b *Board) Folders() []string { return b.Workspaces.FoldersForKey(b.key) }
+
+// Origins returns what finds the commit that an error in production comes from.
+func (b *Board) Origins() *shipping.Origins { return &b.origins }
+
+// restoreSwitches puts the switches into force that are stored for the
+// workspace. A switch that was never set is off, so a new workspace starts with a
+// person doing every step. Whether the server pushes is a setting for all
+// workspaces.
+func (b *Board) restoreSwitches() {
+	stored := b.Record().Switches()
+	b.autoimplement.Store(optional.Value(stored.Autoimplement))
+	b.autosubmit.Store(optional.Value(stored.Autosubmit))
+	b.repairs.Store(optional.Value(stored.Repair))
+	b.alone.Store(stored.Releases)
+	b.inbox.Store(new(b.Record().Inbox))
+}
+
+// Record returns what is stored about the workspace, and an empty record when it
+// cannot be read or the workspace is being deleted.
+func (b *Board) Record() workspace.Workspace {
+	ws, _, err := b.Workspaces.WorkspaceByID(b.id)
+	if err != nil {
+		logger.Core.Warn("the workspace goes by the general settings: its own cannot be read", "workspace", b.id, "error", err)
+	}
+	return ws
+}
+
+// The switches keep what a person has chosen. What follows says whether one counts: a rule
+// of the organization can be against it.
+
+// actOf has what Wallfacer does by itself while a switch is on, by its name in
+// AutomationSwitches.
+var actOf = map[string]rules.Act{
+	"autoimplement": rules.Start, "repair": rules.Start,
+	"autosubmit": rules.Accept, "release": rules.Accept,
+}
+
+// lets reports whether the rules let a switch count.
+func (b *Board) lets(automation string) bool { return b.may(actOf[automation]) }
+
+// AutoimplementEnabled reports whether tasks of the backlog start by themselves.
+func (b *Board) AutoimplementEnabled() bool { return b.autoimplement.Load() && b.lets("autoimplement") }
+
+// SetAutoimplement enables or disables autoimplement mode.
+func (b *Board) SetAutoimplement(enabled bool) { b.autoimplement.Store(enabled) }
+
+// AutosubmitEnabled reports whether work that is ready is accepted by itself.
+func (b *Board) AutosubmitEnabled() bool { return b.autosubmit.Load() && b.lets("autosubmit") }
+
+// SetAutosubmit enables or disables auto-submit mode.
+func (b *Board) SetAutosubmit(enabled bool) { b.autosubmit.Store(enabled) }

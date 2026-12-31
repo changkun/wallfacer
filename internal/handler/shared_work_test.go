@@ -16,7 +16,7 @@ import (
 
 	"latere.ai/x/wallfacer/internal/constants"
 	"latere.ai/x/wallfacer/internal/coordinator"
-	"latere.ai/x/wallfacer/internal/handler"
+	"latere.ai/x/wallfacer/internal/core"
 	"latere.ai/x/wallfacer/internal/notice"
 	"latere.ai/x/wallfacer/internal/pkg/jsonopt"
 	"latere.ai/x/wallfacer/internal/shipping/shipchoice"
@@ -27,7 +27,7 @@ import (
 
 // team is an organization at a server, and what it was sent.
 type team struct {
-	*handler.Team
+	*core.Team
 	of        *memberOf
 	mu        sync.Mutex
 	away      bool
@@ -39,14 +39,14 @@ type team struct {
 }
 
 // chessClub is another organization, of which nothing is known here.
-var chessClub = &handler.Team{ID: "chess", Name: "Chess club", SharesComments: func() bool { return false }}
+var chessClub = &core.Team{ID: "chess", Name: "Chess club", SharesComments: func() bool { return false }}
 
 // joins has the computer be one of an organization that it is connected to.
 func (a *api) joins(t *testing.T) *team {
 	t.Helper()
 	ctx, leave := context.WithCancel(t.Context())
 	others := &team{of: new(memberOf), connected: make(chan struct{}, 1), leave: leave}
-	others.Team = &handler.Team{
+	others.Team = &core.Team{
 		ID: "acme", Name: "Acme",
 		Show: func(w coordinator.SharedWork) error {
 			others.mu.Lock()
@@ -62,9 +62,9 @@ func (a *api) joins(t *testing.T) *team {
 		// These tests are not about comments.
 		SharesComments: func() bool { return false },
 	}
-	a.h.SetTeams(others.of)
+	a.app.SetTeams(others.of)
 	a.becomes(t, others.of, others.Team)
-	a.h.FollowTeam(ctx, others.Team)
+	a.app.FollowTeam(ctx, others.Team)
 	others.connected <- struct{}{}
 	return others
 }

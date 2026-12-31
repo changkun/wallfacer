@@ -29,11 +29,11 @@ import (
 	"latere.ai/x/wallfacer/internal/agents"
 	"latere.ai/x/wallfacer/internal/auth"
 	"latere.ai/x/wallfacer/internal/calendar"
+	"latere.ai/x/wallfacer/internal/core"
 	"latere.ai/x/wallfacer/internal/edge"
 	"latere.ai/x/wallfacer/internal/evidence"
 	"latere.ai/x/wallfacer/internal/executor"
 	"latere.ai/x/wallfacer/internal/flow"
-	"latere.ai/x/wallfacer/internal/handler"
 	"latere.ai/x/wallfacer/internal/harness"
 	"latere.ai/x/wallfacer/internal/hooks"
 	"latere.ai/x/wallfacer/internal/look"
@@ -328,7 +328,7 @@ func (r *stubRunner) started() int { return len(r.RunCalls()) + len(r.Landing())
 // that can be made to fail and a runner that starts nothing.
 type api struct {
 	stop func() // ends the automation, nil while there is none
-	h    *handler.Handler
+	app  *core.App
 	mux  http.Handler
 	s    *store.Store
 	b    *brittleBackend
@@ -406,7 +406,7 @@ func (a *api) restart(t *testing.T) *api {
 	if a.stop != nil {
 		a.stop()
 	}
-	a.h.Close()
+	a.app.Close()
 	a.settle(t)
 	next := &api{r: newStubRunner(), config: a.config, user: a.user, ws: a.ws}
 	next.start(t, workspacetest.Manager(t, a.config))
@@ -419,7 +419,7 @@ func (a *api) automate(t *testing.T) {
 	ctx, stop := context.WithCancel(context.Background())
 	t.Cleanup(stop) // before the work in the background is waited for
 	a.stop = stop
-	a.h.StartAutomation(ctx)
+	a.app.StartAutomation(ctx)
 }
 
 // hasRoomFor lets so many tasks run at once.
@@ -441,14 +441,14 @@ func (a *api) start(t *testing.T, workspaces *workspace.Manager) {
 	a.env = filepath.Join(t.TempDir(), ".env")
 	must(t, os.WriteFile(a.env, nil, 0o600))
 	a.r.EnvFilePath = a.env
-	a.h = handler.NewHandler(workspaces, a.r, a.config, nil)
+	a.app = core.New(workspaces, a.r, a.config, nil)
 	t.Cleanup(func() { // before the test's files are removed
 		a.r.Previews().Close()
-		a.h.Close()
-		testwait.For(t, func() bool { return len(a.h.PendingBackground()) == 0 })
+		a.app.Close()
+		testwait.For(t, func() bool { return len(a.app.PendingBackground()) == 0 })
 	})
 	folder := t.TempDir()
-	a.mux = edge.New(a.h, calendar.NewBook(folder, calendar.NewAccounts(folder, nil, nil))).Routes(metrics.NewRegistry(), edge.IndexViewData{}, fstest.MapFS{}, nil)
+	a.mux = edge.New(a.app, calendar.NewBook(folder, calendar.NewAccounts(folder, nil, nil))).Routes(metrics.NewRegistry(), edge.IndexViewData{}, fstest.MapFS{}, nil)
 }
 
 // settle waits until nothing works in the background any more. What looks once a second whether a
@@ -456,7 +456,7 @@ func (a *api) start(t *testing.T, workspaces *workspace.Manager) {
 func (a *api) settle(t *testing.T) {
 	t.Helper()
 	works := func(name string) bool { return !strings.HasPrefix(name, "recording") } // two are "recording×2"
-	testwait.For(t, func() bool { return !slices.ContainsFunc(a.h.PendingBackground(), works) })
+	testwait.For(t, func() bool { return !slices.ContainsFunc(a.app.PendingBackground(), works) })
 }
 
 // address returns the full path of a request. One that does not start with /api/

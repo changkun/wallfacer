@@ -12,14 +12,15 @@ import (
 	"slices"
 	"strings"
 
+	"latere.ai/x/wallfacer/internal/failure"
 	"latere.ai/x/wallfacer/internal/logger"
 	"latere.ai/x/wallfacer/internal/reply"
 )
 
 var (
-	failDocNotFound = newFailure(http.StatusNotFound, "doc_not_found",
+	failDocNotFound = failure.New(failure.NotFound, "doc_not_found",
 		"This page was not found.")
-	failDocAssetNotFound = newFailure(http.StatusNotFound, "doc_asset_not_found",
+	failDocAssetNotFound = failure.New(failure.NotFound, "doc_asset_not_found",
 		"This picture was not found.")
 )
 

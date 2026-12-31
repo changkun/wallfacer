@@ -22,7 +22,7 @@ import (
 
 	"latere.ai/x/wallfacer/internal/boardkey"
 	"latere.ai/x/wallfacer/internal/coordinator"
-	"latere.ai/x/wallfacer/internal/handler"
+	"latere.ai/x/wallfacer/internal/core"
 	joining "latere.ai/x/wallfacer/internal/joining/client"
 	"latere.ai/x/wallfacer/internal/notice"
 	"latere.ai/x/wallfacer/internal/pkg/gitremote"
@@ -90,7 +90,7 @@ func (o *office) mate(t *testing.T, of servertest.Member) *mate {
 	m.proven.Store(new(time.Time))
 	ctx, leave := context.WithCancel(t.Context())
 	t.Cleanup(leave)
-	team := &handler.Team{
+	team := &core.Team{
 		ID: "acme", Name: "Acme", Server: at, News: m.news,
 		Proven:         func() time.Time { return *m.proven.Load() },
 		SharesComments: func() bool { return false },
@@ -99,9 +99,9 @@ func (o *office) mate(t *testing.T, of servertest.Member) *mate {
 			return shipchoice.Suggested{Land: shipchoice.LandPull, Release: shipchoice.ReleaseNone}, true, nil
 		},
 	}
-	m.h.SetTeams(&m.of)
+	m.app.SetTeams(&m.of)
 	m.becomes(t, &m.of, team)
-	m.h.FollowTeam(ctx, team)
+	m.app.FollowTeam(ctx, team)
 	return m
 }
 

@@ -8,13 +8,12 @@ import (
 	"errors"
 	"net/http"
 
-	joining "latere.ai/x/wallfacer/internal/joining/client"
+	"latere.ai/x/wallfacer/internal/failure"
 	"latere.ai/x/wallfacer/internal/notes"
 	"latere.ai/x/wallfacer/internal/reply"
-	teamboards "latere.ai/x/wallfacer/internal/teamboard/client"
 )
 
-var failNoteOfOther = newFailure(http.StatusForbidden, "note_shared_by_other",
+var failNoteOfOther = failure.New(failure.Forbidden, "note_shared_by_other",
 	"This note belongs to someone else. You can only edit its text.")
 
 // ShareNote has everybody on the board of the team read a note and write in it.
@@ -28,7 +27,7 @@ func (b *Board) ShareNote(w http.ResponseWriter, r *http.Request) {
 		failSharing(w, r, err, failNoteNotSaved)
 		return
 	}
-	b.toldOfNotes()
+	b.ToldOfNotes()
 	reply.JSON(w, http.StatusOK, n)
 }
 
@@ -43,38 +42,15 @@ func (b *Board) TakeNoteBack(w http.ResponseWriter, r *http.Request) {
 		failSharing(w, r, err, failNoteNotSaved)
 		return
 	}
-	b.toldOfNotes()
+	b.ToldOfNotes()
 	w.WriteHeader(http.StatusNoContent)
 }
 
 // failSharing answers for a note about which the server of the team was asked.
-func failSharing(w http.ResponseWriter, r *http.Request, err error, otherwise failure) {
+func failSharing(w http.ResponseWriter, r *http.Request, err error, otherwise failure.Failure) {
 	if errors.Is(err, notes.ErrNotFound) || errors.Is(err, notes.ErrRecord) || errors.Is(err, notes.ErrNotYours) {
 		failNote(w, r, err, otherwise)
 		return
 	}
 	failTeam(w, r, err, otherwise)
-}
-
-// deleteNote deletes a note for everybody. The server of a team that this computer has left is
-// not asked, because it would not listen.
-func (b *Board) deleteNote(ctx context.Context, id string) error {
-	n, err := b.Notes().Read(id)
-	if err != nil {
-		return err
-	}
-	if d := b.Desk(); d != nil && n.Shared != nil && !n.IsCopy() {
-		if err := d.TakeNoteBack(ctx, id); err != nil && !errors.Is(err, joining.ErrGone) && !errors.Is(err, teamboards.ErrNoServer) {
-			return err
-		}
-	}
-	return b.Notes().Delete(id)
-}
-
-// toldOfNotes has the others get what was written in the notes that they share.
-func (b *Board) toldOfNotes() {
-	if d := b.Desk(); d != nil {
-		d.NoteWritten()
-		b.boardsChanged()
-	}
 }
