@@ -33,11 +33,13 @@ export function inspect({ foreign }) {
     }
     return false;
   }
-  /** Whether a pane around an element can be scrolled so far that the bar over it no longer covers it. */
+  /** Whether a pane around an element can be scrolled so far that the bar or the edge over it no longer covers it. */
   function comesOut(el, bar) {
     const it = el.getBoundingClientRect(), over = bar.getBoundingClientRect();
-    return [...parents(el)].some((p) => /auto|scroll/.test(style(p).overflowY)
-      && (p.scrollTop + 1 >= over.bottom - it.top || p.scrollHeight - p.clientHeight - p.scrollTop + 1 >= it.bottom - over.top));
+    const beside = bar.matches('.pane-edge:not(.pane-edge--flat)');
+    return [...parents(el)].some((p) => (beside
+      ? /auto|scroll/.test(style(p).overflowX) && (p.scrollLeft + 1 >= over.right - it.left || p.scrollWidth - p.clientWidth - p.scrollLeft + 1 >= it.right - over.left)
+      : /auto|scroll/.test(style(p).overflowY) && (p.scrollTop + 1 >= over.bottom - it.top || p.scrollHeight - p.clientHeight - p.scrollTop + 1 >= it.bottom - over.top)));
   }
   const visible = (el) => el.checkVisibility({ opacityProperty: true, visibilityProperty: true }) && el.getBoundingClientRect().width > 0;
   const outside = (el) => !foreign || !el.closest(foreign);
