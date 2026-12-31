@@ -99,7 +99,7 @@ func (h *Handler) stored(r *http.Request) (answer storage, idle []uuid.UUID, err
 		here[k.Task] = k.Here
 	}
 	for _, open := range h.workspace.Opened() {
-		for _, t := range open.Store.TasksForPrincipal(r.Context(), principalFromRequest(r), true) {
+		for _, t := range open.Store.ListTasks(r.Context(), true) {
 			if here[t.ID] && !t.Status.IsAtWork() {
 				idle = append(idle, t.ID)
 			}

@@ -115,7 +115,7 @@ func (l *links) connect(id string, has func(workspace.Workspace) bool, access fu
 		*b = make(bell, 1)
 	}
 	one.reads = &readable{ask: boardkey.Find, workspaces: func() ([]workspace.Workspace, error) {
-		list, err := l.workspaces.ListWorkspaces(nil)
+		list, err := l.workspaces.ListWorkspaces()
 		return slices.DeleteFunc(list, func(ws workspace.Workspace) bool { return !has(ws) }), err
 	}}
 	relay := l.core.NewCommentRelay()

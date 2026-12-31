@@ -67,10 +67,8 @@ type TaskCreateOptions struct {
 	RoutineEnabled         bool
 	RoutineSpawnFlow       string // flow slug
 
-	// Principal / org attribution. Empty on anonymous / local calls;
-	// populated at the handler boundary from auth.PrincipalFromContext.
+	// CreatedBy is the ID of the person who asked for the task, or empty.
 	CreatedBy string
-	OrgID     string
 
 	// Told names what the prompt tells of work on its host, see Message.News.
 	Told []string
@@ -281,7 +279,6 @@ func newTask(opts TaskCreateOptions) *Task {
 	// Principal / org attribution. Copied as-is; zero values (empty
 	// strings) remain empty and JSON round-trips via omitempty.
 	task.CreatedBy = opts.CreatedBy
-	task.OrgID = opts.OrgID
 
 	// Routine fields: only persisted when the kind matches so a misuse of
 	// the options struct for a non-routine task doesn't accidentally set

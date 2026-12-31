@@ -11,7 +11,6 @@ import (
 	"strconv"
 	"strings"
 
-	"github.com/google/uuid"
 	"latere.ai/x/pkg/pubsub"
 
 	"latere.ai/x/wallfacer/internal/atwork"
@@ -47,7 +46,6 @@ func (b *Board) missed(eventID string) ([]pubsub.Sequenced[store.TaskDelta], boo
 type boardStream struct {
 	*Board
 	out             *sse.Writer
-	viewer          *store.Principal // who sees the tasks; nil for all of them
 	includeArchived bool
 
 	sent   int64             // number of the last change the client knows
@@ -78,7 +76,7 @@ func (s *boardStream) catchUp(ctx context.Context, lastEventID string) error {
 }
 
 func (s *boardStream) sendSnapshot(ctx context.Context) error {
-	tasks, seq, err := s.store.ListTasksAndSeq(ctx, s.viewer, s.includeArchived)
+	tasks, seq, err := s.store.ListTasksAndSeq(ctx, s.includeArchived)
 	if err != nil {
 		return err
 	}
@@ -101,10 +99,9 @@ func (s *boardStream) sendSnapshot(ctx context.Context) error {
 	return s.out.EventID(s.eventID(seq), "snapshot", data)
 }
 
-// change passes on a change unless the client knows it already or may not see the
-// task.
+// change passes on a change unless the client knows it already.
 func (s *boardStream) change(delta pubsub.Sequenced[store.TaskDelta]) error {
-	if delta.Seq <= s.sent || !s.viewer.Sees(delta.Value.Task) {
+	if delta.Seq <= s.sent {
 		return nil
 	}
 	name, body := "task-updated", any(delta.Value.Task)
@@ -181,7 +178,7 @@ type taskCounts struct {
 // sendCounts sends the counts of all open workspaces unless the client knows
 // them.
 func (s *boardStream) sendCounts() error {
-	counts := s.taskCounts(s.viewer)
+	counts := s.taskCounts()
 	if s.counts != nil && slices.Equal(s.counts, counts) {
 		return nil
 	}
@@ -189,12 +186,11 @@ func (s *boardStream) sendCounts() error {
 	return s.out.JSON("counts", counts)
 }
 
-// taskCounts counts the tasks of all open workspaces that the viewer may see,
-// which leaves out the workspaces of others.
-func (h *Handler) taskCounts(viewer *store.Principal) []taskCounts {
+// taskCounts counts the tasks of all open workspaces.
+func (h *Handler) taskCounts() []taskCounts {
 	counts := []taskCounts{}
 	for _, open := range h.workspace.Opened() {
-		n := open.Store.CountForPrincipal(viewer)
+		n := open.Store.CountOpen()
 		c := taskCounts{Workspace: open.WorkspaceID, InProgress: n.AtWork, Waiting: n.Waiting}
 		if c.InProgress+c.Waiting > 0 {
 			counts = append(counts, c)
@@ -204,29 +200,12 @@ func (h *Handler) taskCounts(viewer *store.Principal) []taskCounts {
 	return counts
 }
 
-// sendAgents sends the agents that work in the workspace unless the client knows them. Those
-// that work at something that the viewer may not see are left out.
-func (s *boardStream) sendAgents(ctx context.Context) error {
-	now := slices.DeleteFunc(s.runner.AtWork().In(s.id), func(a atwork.Agent) bool { return s.hides(ctx, a.Piece) })
+// sendAgents sends the agents that work in the workspace unless the client knows them.
+func (s *boardStream) sendAgents() error {
+	now := s.runner.AtWork().In(s.id)
 	if s.agents != nil && reflect.DeepEqual(s.agents, now) {
 		return nil
 	}
 	s.agents = now
 	return s.out.JSON("agents", now)
-}
-
-func (s *boardStream) hides(ctx context.Context, at atwork.Piece) bool {
-	switch at.Kind {
-	case atwork.Task:
-		id, err := uuid.Parse(at.ID)
-		if err != nil {
-			return true
-		}
-		_, sees := s.store.FindTask(ctx, s.viewer, id)
-		return !sees
-	case atwork.Chat:
-		return s.chatHiddenFrom(ctx, at.ID)
-	default:
-		return false
-	}
 }

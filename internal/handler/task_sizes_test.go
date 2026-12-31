@@ -55,7 +55,4 @@ func TestTaskSizes(t *testing.T) {
 	if got := sizes()[waiting]; got != (size{2, 3, 1}) {
 		t.Errorf("after another change the size is %v", got)
 	}
-
-	a.signIn(t, "bob", "globex")
-	wantReply(t, a.do(http.MethodGet, "/tasks/sizes", ""), http.StatusOK, `{"sizes":{}}`)
 }

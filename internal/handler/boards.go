@@ -189,7 +189,7 @@ func (h *Handler) StartAutomation(ctx context.Context) {
 // openAll opens every workspace once. One whose folder is gone, such as one on a
 // disk that is not connected, stays closed until somebody opens it.
 func (h *Handler) openAll(ctx context.Context) {
-	list, err := h.workspace.ListWorkspaces(nil)
+	list, err := h.workspace.ListWorkspaces()
 	if err != nil {
 		logger.Handler.Error("automation: the list of workspaces cannot be read", "error", err)
 		return

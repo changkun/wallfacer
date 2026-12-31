@@ -106,13 +106,9 @@ type Workspace struct {
 	// the person alone. Nobody is shown the tasks in another way then, so Shown is false.
 	TeamBoard *TeamBoard `json:"team_board,omitzero"`
 
-	// CreatedBy is the subject of the person who made the workspace, empty when
-	// nobody was signed in. It means the same as store.Task.CreatedBy.
+	// CreatedBy is the ID of the person who made the workspace, empty when nobody was signed in.
+	// It means the same as store.Task.CreatedBy.
 	CreatedBy string `json:"created_by,omitempty"`
-	// OrgID records the org context the workspace is scoped to. Empty when
-	// the workspace is personal (CreatedBy!="") or was made without a sign-in
-	// (CreatedBy==""). Mirrors store.Task.OrgID semantics.
-	OrgID string `json:"org_id,omitempty"`
 
 	// Dormant marks a workspace that package migrate has made for tasks that
 	// belonged to none: its DataKey addresses real history but its Folders may be
@@ -235,14 +231,6 @@ func lastOpenedFirst(groups []Workspace) {
 	slices.SortStableFunc(groups, func(a, b Workspace) int { return strings.Compare(b.OpenedAt, a.OpenedAt) })
 }
 
-// Principal is the minimal identity surface for workspace visibility.
-// Matches store.Principal in shape but kept local so the workspace
-// package doesn't import the store layer.
-type Principal struct {
-	Sub   string
-	OrgID string
-}
-
 // findByID returns the index of the workspace with the given id, or -1.
 func findByID(groups []Workspace, id string) int {
 	if id == "" {
@@ -254,44 +242,6 @@ func findByID(groups []Workspace, id string) int {
 		}
 	}
 	return -1
-}
-
-// WorkspacesForPrincipal returns the subset of `groups` that `p` can
-// see. Mirrors store.TasksForPrincipal's strict isolation:
-//
-//	┌─────────────────────────────┬──────────────────────────────────┐
-//	│ Caller view                 │ Sees                             │
-//	├─────────────────────────────┼──────────────────────────────────┤
-//	│ local (nil principal)       │ every workspace                  │
-//	│ personal (OrgID == "")      │ own personal + those of no owner │
-//	│ org X (OrgID == "X")        │ only OrgID=="X" workspaces        │
-//	└─────────────────────────────┴──────────────────────────────────┘
-//
-// The org view does NOT include personal workspaces or those of no owner — those
-// belong to the user's personal account, not the org. Switching
-// into an org should feel like a clean slate, not a merged
-// view of private + org data.
-func WorkspacesForPrincipal(groups []Workspace, p *Principal) []Workspace {
-	if p == nil {
-		return groups
-	}
-	out := make([]Workspace, 0, len(groups))
-	for _, g := range groups {
-		if p.OrgID != "" {
-			if g.OrgID == p.OrgID {
-				out = append(out, g)
-			}
-			continue
-		}
-		// Personal view.
-		if g.OrgID != "" {
-			continue
-		}
-		if g.CreatedBy == "" || g.CreatedBy == p.Sub {
-			out = append(out, g)
-		}
-	}
-	return out
 }
 
 // TurnsAlone returns how many turns in a row a task takes without its person, or 0

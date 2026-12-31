@@ -315,7 +315,7 @@ func newTestHandlerWithRealWorkspaceManager(t *testing.T) (*Board, *workspace.Ma
 
 	folder := t.TempDir()
 	wsMgr := workspacetest.Manager(t, configDir)
-	ws, err := wsMgr.Create("", []string{folder}, nil)
+	ws, err := wsMgr.Create("", []string{folder}, "")
 	if err != nil {
 		t.Fatal(err)
 	}

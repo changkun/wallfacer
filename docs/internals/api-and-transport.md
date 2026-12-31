@@ -15,7 +15,7 @@ Everything about a workspace has an address that begins with `/api/o/{org}/w/{wo
 - `{workspace}` is the `id` of the workspace in the answer of `GET /api/workspaces`.
 - `{org}` is the `org` beside it: `local` while nobody is signed in, `personal` for a person who works for no organization, and else the id of the organization.
 
-The server has no open workspace of its own. Two tabs can therefore show two workspaces, and a script reads one without changing what somebody else sees. `Handler.InWorkspace` in `internal/handler/scope.go` is the only code that reads this address. It answers 404 `workspace_not_found` when there is no such workspace, when the caller may not see it, and when `{org}` is not the organization they work in now, always with the same words. Otherwise it hands the request to the [board](workspaces-and-config.md#open-workspaces) of the workspace.
+The server has no open workspace of its own. Two tabs can therefore show two workspaces, and a script reads one without changing what somebody else sees. `Handler.InWorkspace` in `internal/handler/scope.go` is the only code that reads this address. It answers 404 `workspace_not_found` when there is no such workspace. `{org}` is always `local` here. The place in the address is for a server that has the boards of several organizations. Otherwise it hands the request to the [board](workspaces-and-config.md#open-workspaces) of the workspace.
 
 What is about no workspace has a plain address: the list of workspaces, the settings, agents and workflows, the docs, the sign-in, GitHub, the [schedule](schedule.md) of the person, and the state of the server.
 
@@ -61,7 +61,7 @@ Which of them is enough is in [Sign-in and Identity](auth-and-identity.md#two-cr
 
 ### What a Caller May See
 
-A task belongs to a person or to an organization, and [Tenant Filtering](data-and-storage.md#tenant-filtering) says who sees it. Lists and streams leave out the others. `WithTask` in `internal/handler/scope.go` stands before every route under `…/tasks/{id}`: a task that the caller may not see gets 404 `task_not_found`, as if there were none.
+`WithTask` in `internal/handler/scope.go` stands before every route under `…/tasks/{id}`. A task that is not in the workspace of the address gets 404 `task_not_found`.
 
 A [part](task-lifecycle.md#parts) is found by its ID like any task, and is in no list of tasks. Whoever may see it can read all of it with `GET`. Of the changes, only a message, taking a message back and stopping it are possible (`WithTaskOrPart`): any other gets 409 `task_is_part`, because what becomes of a part is up to the agent that has split the task. A task whose parts are open cannot be accepted: 409 `task_parts_open`.
 
@@ -118,7 +118,7 @@ Three things in the libraries do not fit the policy, and `frontend/vite.config.t
 
 **Artifacts** shows the [pages](data-and-storage.md#pages) that Wallfacer keeps for a workspace in a frame, and **Files** those of a repository. They were written by agents, so they get no rights in the console:
 
-- Its address has a ticket in the path, `/page/<ticket>/report/index.html`, and no key. `GET …/pages` gives the addresses of those that Wallfacer keeps, `GET …/explorer/page` that of a web page in a repository, and both only to a caller who may see the workspace. The files themselves cannot ask for a session, because the browser sends none for this page: whoever has an address can read the folder until the ticket ends, also after a sign-out. A ticket reads one folder and nothing else: the one in which Wallfacer keeps the pages, or the one that has the file of a repository (`internal/handler/page_tickets.go`). A page can come from anybody, and its scripts can send away what they read, so it gets no file from above its folder, nothing hidden, and only the kinds of files that pages are made of (`page.TypeOf`). One at the top of a repository can read all files of these kinds in it. It is valid for 12 hours and is replaced in the list after 6, so an address works for at least 6 hours. Tickets are in memory and end with the server.
+- Its address has a ticket in the path, `/page/<ticket>/report/index.html`, and no key. `GET …/pages` gives the addresses of those that Wallfacer keeps, `GET …/explorer/page` that of a web page in a repository. The files themselves cannot ask for a session, because the browser sends none for this page: whoever has an address can read the folder until the ticket ends, also after a sign-out. A ticket reads one folder and nothing else: the one in which Wallfacer keeps the pages, or the one that has the file of a repository (`internal/handler/page_tickets.go`). A page can come from anybody, and its scripts can send away what they read, so it gets no file from above its folder, nothing hidden, and only the kinds of files that pages are made of (`page.TypeOf`). One at the top of a repository can read all files of these kinds in it. It is valid for 12 hours and is replaced in the list after 6, so an address works for at least 6 hours. Tickets are in memory and end with the server.
 - Every answer carries the policy `sandbox` without `allow-same-origin`, and the frame of the console has the same sandbox. The page therefore has no origin, in the frame and in a tab of its own. It cannot read an answer of the API or the console around it, the check of the origin refuses what it sends, and the terminal refuses its connection.
 - Because the ticket is in the path, relative addresses in the page lead to its own files with the same ticket. A page without an origin asks for modules, fonts and data as a stranger, so the answers allow every origin to read them.
 - `Referrer-Policy: no-referrer` keeps the ticket from other websites. The address is neither logged nor traced.
@@ -188,9 +188,9 @@ A page that takes nothing for 20 seconds loses its connection. One slow stream h
 | `task-updated` | a task was created, changed, archived or restored | the whole task |
 | `part-updated` | a part was created or changed, or its task was archived or restored | the whole part |
 | `task-deleted` | a task or a part was deleted | its `id` |
-| `counts` | at the start, and when a number changes in any workspace | how many tasks run and wait in every workspace that the caller may see and that has such tasks |
+| `counts` | at the start, and when a number changes in any workspace | how many tasks run and wait in every workspace that has such tasks |
 | `previews` | at the start, and when one starts, changes or ends | all [previews](preview.md) of the workspace |
-| `agents` | at the start, when one begins or ends, and when one that works on a task does [something else](agents.md#what-an-agent-does-at-this-moment) | all [agents at work](agents.md#who-works-now) in the workspace, without those at a task or in a chat that the caller may not see |
+| `agents` | at the start, when one begins or ends, and when one that works on a task does [something else](agents.md#what-an-agent-does-at-this-moment) | all [agents at work](agents.md#who-works-now) in the workspace |
 | `projects` | at the start, and when one is made or changed | all [projects](workspaces-and-config.md#projects) of the workspace |
 | `workspace` | at the start, and when it has changed: its settings, a switch of the automation, a limit, Linear, a step that [rests](automation.md#circuit-breakers) | the workspace as `GET …` returns it |
 
@@ -263,7 +263,7 @@ The tests of the console answer for the server with `serve` in `frontend/tests/p
 3. Add it to a table in `internal/edge/endpoints.go`, under the same name, with what a request needs: `coreEndpoints`, or `ownEndpoints` for what is in `internal/edge` or needs the credentials of the person. A handler about a workspace stands in `board`, any other in `serve`. `handler.WithTask` reads the `{id}` of a task. The server does not start with a route that has no entry, with an entry that has no route, nor with a route about a workspace that its board does not answer.
 4. Run `make api-contract`. It finds the types of the body and of the answer itself. When an answer has changed, `make lint-js` names the screens and the tests that still count on the old one. `//ts:export Name` gives a type another name in the console, and marks one that no route gives, such as that of an event in a stream.
 5. In the console, ask with `call('METHOD /address', { … })` from `frontend/src/stores/call.ts`. The compiler knows from the address which parts and which body it needs, and what comes back. `request` in `api/client.ts` is for what is no JSON, such as a file.
-6. Test it with a request, and test each refusal by its code. `internal/edge/server_workspace_access_test.go` asks every route as somebody who may not see the workspace, and covers the new one by itself.
+6. Test it with a request, and test each refusal by its code.
 
 ## Metrics
 

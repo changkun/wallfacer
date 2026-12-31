@@ -16,7 +16,6 @@ import (
 
 	"github.com/google/uuid"
 
-	"latere.ai/x/wallfacer/internal/auth"
 	"latere.ai/x/wallfacer/internal/harness"
 	"latere.ai/x/wallfacer/internal/store"
 	"latere.ai/x/wallfacer/internal/testenv/testwait"
@@ -167,17 +166,22 @@ func TestWorkspaceRequest_AddFolderFromHome(t *testing.T) {
 	wantReply(t, rec, http.StatusBadRequest, `"workspace_folder_invalid"`)
 }
 
-// Another person's workspace answers like one that does not exist.
-func TestWorkspaceRequest_OthersWorkspacesAreHidden(t *testing.T) {
+// A workspace says whom it belongs to, and is there whoever is signed in: it lies on this
+// computer.
+func TestWorkspaceRequest_IsThereForEverySignIn(t *testing.T) {
 	t.Parallel()
 	a := newManagedAPI(t, t.TempDir())
-	a.user = &auth.Identity{Sub: "alice", OrgID: "acme"}
-	ws := a.createWorkspace(t, "private", t.TempDir())
-	a.user = &auth.Identity{Sub: "bob", OrgID: "globex"}
-	wantReply(t, a.do(http.MethodPost, "/api/workspaces/"+ws.ID+"/open", ""), http.StatusNotFound, `"workspace_not_found"`)
-	wantReply(t, a.do(http.MethodDelete, "/api/workspaces/"+ws.ID, ""), http.StatusNotFound, `"workspace_not_found"`)
-	a.user = &auth.Identity{Sub: "alice", OrgID: "acme"}
+	a.signIn("alice")
+	ws := a.createWorkspace(t, "parser", t.TempDir())
+	a.ws = ws.ID
+	task := a.createTask(t, "add a parser")
+	a.signIn("bob")
 	wantReply(t, a.do(http.MethodGet, "/api/workspaces", ""), http.StatusOK, ws.ID)
+	wantReply(t, a.do(http.MethodPost, "/api/workspaces/"+ws.ID+"/open", ""), http.StatusOK, "")
+	wantReply(t, a.do(http.MethodGet, "/tasks", ""), http.StatusOK, task.String())
+	a.user = nil
+	wantReply(t, a.do(http.MethodGet, "/tasks", ""), http.StatusOK, task.String())
+	wantReply(t, a.do(http.MethodDelete, "/api/workspaces/"+ws.ID, ""), http.StatusOK, "")
 }
 
 // home makes a folder the user's home.

@@ -363,60 +363,6 @@ func TestTaskStream_TellsWhichAutomationPauses(t *testing.T) {
 	})
 }
 
-// A person hears of the tasks of their organization only, as in the list.
-func TestTaskStream_OfAnotherOrganizationIsHidden(t *testing.T) {
-	t.Parallel()
-	a := newAPI(t)
-	create := func(org string) uuid.UUID {
-		t.Helper()
-		task, err := a.s.CreateTaskWithOptions(t.Context(), store.TaskCreateOptions{Prompt: org, OrgID: org})
-		must(t, err)
-		return task.ID
-	}
-	theirs, own := create("acme"), create("globex")
-	a.signIn(t, "bob", "globex")
-	c := a.connect(t, "", "")
-	event := c.next(t, "snapshot")
-	if got := event.tasks(t); len(got) != 1 || got[0].ID != own {
-		t.Errorf("the snapshot holds %+v, want only the own task", got)
-	}
-	a.rename(t, theirs, "secret")
-	a.rename(t, own, "open")
-	for _, c := range []*boardClient{c, a.connect(t, "", event.id)} {
-		if got := c.next(t, "task-updated").tasks(t)[0]; got.ID != own {
-			t.Errorf("sent %+v, want only the own task", got)
-		}
-	}
-}
-
-// Whatever happens to a task of somebody else, its deletion included, is not
-// heard of: not live, not after coming back, and not by its id.
-func TestTaskStream_OfAnotherPersonIsHidden(t *testing.T) {
-	t.Parallel()
-	a := newAPI(t)
-	create := func(owner string) uuid.UUID {
-		t.Helper()
-		task, err := a.s.CreateTaskWithOptions(t.Context(), store.TaskCreateOptions{Prompt: owner, CreatedBy: owner})
-		must(t, err)
-		return task.ID
-	}
-	theirs, own := create("alice"), create("bob")
-	a.user = &auth.Identity{Sub: "bob"}
-	c := a.connect(t, "", "")
-	event := c.next(t, "snapshot")
-	if strings.Contains(event.data, theirs.String()) {
-		t.Errorf("the snapshot holds %s", event.data)
-	}
-	a.rename(t, theirs, "secret")
-	must(t, a.s.DeleteTask(t.Context(), theirs, ""))
-	must(t, a.s.DeleteTask(t.Context(), own, ""))
-	for _, c := range []*boardClient{c, a.connect(t, "", event.id)} {
-		if got := c.next(t, "task-deleted").data; !strings.Contains(got, own.String()) {
-			t.Errorf("sent the deletion %s, want only that of the own task", got)
-		}
-	}
-}
-
 // A folder that is added to the workspace leaves its stream as it is.
 func TestTaskStream_AnotherFolder(t *testing.T) {
 	t.Parallel()
@@ -434,17 +380,10 @@ func TestTaskStream_AnotherFolder(t *testing.T) {
 }
 
 // TestTaskStream_TellsWhoWorks checks that a console hears of each agent that begins or ends in
-// its workspace, and of none in another one, at a task that the person may not see or in a chat
-// about it.
+// its workspace, and of none in another one.
 func TestTaskStream_TellsWhoWorks(t *testing.T) {
 	t.Parallel()
 	a := newAPI(t)
-	theirs, err := a.s.CreateTaskWithOptions(t.Context(), store.TaskCreateOptions{Prompt: "secret", CreatedBy: "alice"})
-	must(t, err)
-	made := a.do(http.MethodPost, "/agent/sessions", `{"focused_task":"`+theirs.ID.String()+`"}`)
-	wantReply(t, made, http.StatusCreated, theirs.ID.String())
-	about := decode[struct{ ID string }](t, made)
-	a.user = &auth.Identity{Sub: "bob"}
 	c := a.connect(t, "", "")
 	next := func() string {
 		t.Helper()
@@ -460,8 +399,6 @@ func TestTaskStream_TellsWhoWorks(t *testing.T) {
 		t.Errorf("at first there is %s", got)
 	}
 	a.r.AtWork().Begin(atwork.Piece{Kind: atwork.Note, ID: "other", Workspace: "another"}, store.SandboxActivityNote)
-	a.r.AtWork().Begin(atwork.Piece{Kind: atwork.Task, ID: theirs.ID.String(), Workspace: a.ws}, store.SandboxActivityTitle)
-	a.r.AtWork().Begin(atwork.Piece{Kind: atwork.Chat, ID: about.ID, Workspace: a.ws}, store.SandboxActivityAgentSession)
 	end := a.r.AtWork().Begin(atwork.Piece{Kind: atwork.Note, ID: "n1", Name: "Monday", Workspace: a.ws}, store.SandboxActivityNote).End
 	got := next()
 	if !strings.HasPrefix(got, `[{"kind":"note","id":"n1","name":"Monday","activity":"note","started_at":"`) || strings.Count(got, `"kind"`) != 1 {
@@ -480,7 +417,7 @@ func TestTaskStream_TellsWhatAnAgentDoes(t *testing.T) {
 	a := newAPI(t)
 	id := a.seed(t, store.TaskStatusInProgress, "").String()
 	c := a.connect(t, "", "")
-	_, seq, err := a.s.ListTasksAndSeq(t.Context(), nil, true)
+	_, seq, err := a.s.ListTasksAndSeq(t.Context(), true)
 	must(t, err)
 	hears := func(c *boardClient, what string) {
 		t.Helper()
@@ -506,7 +443,7 @@ func TestTaskStream_TellsWhatAnAgentDoes(t *testing.T) {
 	work.End()
 	hears(c, "[]")
 	hears(a.connect(t, "", ""), "[]")
-	if _, now, err := a.s.ListTasksAndSeq(t.Context(), nil, true); err != nil || now != seq {
+	if _, now, err := a.s.ListTasksAndSeq(t.Context(), true); err != nil || now != seq {
 		t.Errorf("the store has gone from change %d to %d (%v), want none", seq, now, err)
 	}
 }

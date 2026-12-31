@@ -42,7 +42,7 @@ func TestEdge_AnAgentIsToldOfTheNotes(t *testing.T) {
 		t.Errorf("the agent is told of the notes again: %q", got)
 	}
 
-	all, err := mgr.ListWorkspaces(nil)
+	all, err := mgr.ListWorkspaces()
 	if err != nil {
 		t.Fatal(err)
 	}

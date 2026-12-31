@@ -67,7 +67,7 @@ func sayLastTurn(answer string) string {
 // tellOfOthers tells an agent where it finds the other tasks and how it writes to
 // them. It is empty as long as there is nobody to write to.
 func (r *Runner) tellOfOthers(t taskRecord) string {
-	others := slices.DeleteFunc(neighbours(t.ctx, t.store, t.id, false), func(other store.Task) bool { return other.ID != t.id && !isOpen(&other) })
+	others := slices.DeleteFunc(t.store.ListTasks(t.ctx, false), func(other store.Task) bool { return other.ID != t.id && !isOpen(&other) })
 	if len(others) < 2 { // the task itself is one of them
 		return ""
 	}

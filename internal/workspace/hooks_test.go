@@ -14,7 +14,7 @@ import (
 func TestHooks_OfTheWorkspaceAndOfAFolderWithAListOfItsOwn(t *testing.T) {
 	m, _, _ := newCountingManager(t)
 	api, web := t.TempDir(), t.TempDir()
-	ws, err := m.Create("two", []string{api, web}, nil)
+	ws, err := m.Create("two", []string{api, web}, "")
 	if err != nil {
 		t.Fatal(err)
 	}

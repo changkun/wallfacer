@@ -142,7 +142,7 @@ func TestLandingHooks_OfTheWorkspaceOfTheTask(t *testing.T) {
 		w.HooksOf = map[string]hooks.Hooks{web: {hooks.Landing: {{Run: ofWeb + " own"}}}}
 	})
 	mgr := b.cfg.WorkspaceManager
-	other, err := mgr.Create("", []string{api}, nil)
+	other, err := mgr.Create("", []string{api}, "")
 	if err != nil {
 		t.Fatal(err)
 	}

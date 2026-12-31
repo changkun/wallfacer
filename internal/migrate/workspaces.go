@@ -89,6 +89,10 @@ type earlierWorkspace struct {
 	Issues      bool   `json:"issues"`
 	IssueLabel  string `json:"issue_label"`
 	ErrorsSince string `json:"errors_since"`
+	// OrgID is the organization of the sign-in with which the workspace was made, and who worked
+	// for another one did not see it. Organization says to which one it belongs.
+	OrgID        string `json:"org_id"`
+	Organization string `json:"organization"`
 }
 
 func readWorkspaces(raw []byte, change func(*record, earlierWorkspace)) ([]*record, error) {
@@ -398,6 +402,25 @@ func (m *migration) convertInbox() error {
 			w.set("inbox", inbox)
 		}
 		w.drop("issues", "issue_label", "errors_since")
+	})
+	if errors.Is(err, fs.ErrNotExist) {
+		return nil
+	}
+	return err
+}
+
+// organizationsForm is the form since which a workspace has one organization, and not a second one
+// from the sign-in with which it was made.
+const organizationsForm = 7
+
+// convertOrganizations has a workspace belong to the organization at Latere for which its person was
+// signed in when they made it. One that belongs to a team already stays with it.
+func (m *migration) convertOrganizations() error {
+	err := m.changeWorkspaces(func(w *record, was earlierWorkspace) {
+		if was.OrgID != "" && was.Organization == "" {
+			w.set("organization", "latere:"+was.OrgID)
+		}
+		w.drop("org_id")
 	})
 	if errors.Is(err, fs.ErrNotExist) {
 		return nil

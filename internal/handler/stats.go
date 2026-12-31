@@ -40,8 +40,8 @@ type StatsResponse struct {
 	// InVain are the tasks that cost the most and failed or were dropped.
 	InVain     []TaskCostEntry `json:"in_vain"`
 	DailyUsage []DayStat       `json:"daily_usage"`
-	// AgentSessions are the chats of all workspaces that the caller may see, by
-	// data key. The tasks above are those of one workspace.
+	// AgentSessions are the chats of all workspaces, by data key. The tasks above are those of
+	// one workspace.
 	AgentSessions map[string]AgentSessionGroupStat `json:"agent_sessions"`
 }
 
@@ -113,12 +113,11 @@ func usageStats[K comparable](rows map[K]analytics.Row) map[K]UsageStat {
 	return stats
 }
 
-// chatSpending returns what the chats of the workspaces that the caller may see
-// have cost since then, by the data key of the workspace. A workspace without a
+// chatSpending returns what the chats of all workspaces have cost since then, by the data key of the workspace. A workspace without a
 // message since then is left out. The titles of the chats and the messages of their commits count
 // as well.
 func (h *Handler) chatSpending(r *http.Request, since time.Time) (map[string]AgentSessionGroupStat, error) {
-	list, err := h.workspace.ListWorkspaces(h.caller(r))
+	list, err := h.workspace.ListWorkspaces()
 	if err != nil {
 		return nil, err
 	}

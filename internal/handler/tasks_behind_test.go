@@ -49,7 +49,4 @@ func TestTasksBehind(t *testing.T) {
 	if got, want := decode[reply](t, rec).Behind, (map[uuid.UUID]int{waiting: 3, failed: 2}); !maps.Equal(got, want) {
 		t.Errorf("behind = %v, want %v", got, want)
 	}
-
-	a.signIn(t, "bob", "globex")
-	wantReply(t, a.do(http.MethodGet, "/tasks/behind", ""), http.StatusOK, `{"behind":{}}`)
 }

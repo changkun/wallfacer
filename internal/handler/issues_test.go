@@ -139,27 +139,21 @@ func TestIssues_NameTheTaskThatIsForThem(t *testing.T) {
 	t.Parallel()
 	f := newIssueFixture(t)
 	f.open["one"], f.open["two"] = []map[string]any{f.issue("one", 5, 1)}, []map[string]any{f.issue("two", 5, 2)}
-	task := func(source, prompt string, by string) *store.Task {
+	task := func(source, prompt string) *store.Task {
 		created, err := f.s.CreateTaskWithOptions(t.Context(), store.TaskCreateOptions{
-			Prompt: prompt, CreatedBy: by, OrgID: "acme", About: &store.About{Kind: store.AboutIssue, Source: source, ID: "5"},
+			Prompt: prompt, About: &store.About{Kind: store.AboutIssue, Source: source, ID: "5"},
 		})
 		must(t, err)
 		testwait.Tick(t)
 		return created
 	}
-	f.signIn(t, "alice", "acme")
-	task("o/two", "the first", "alice")
-	last := task("O/Two", "the second", "alice") // GitHub does not look at the case
-	cancelled := task("o/two", "a cancelled one", "alice")
+	task("o/two", "the first")
+	last := task("O/Two", "the second") // GitHub does not look at the case
+	cancelled := task("o/two", "a cancelled one")
 	must(t, f.s.ForceUpdateTaskStatus(t.Context(), cancelled.ID, store.TaskStatusCancelled))
 	got := f.list(t)
 	if got.Issues[0].Task != nil || got.Issues[1].Task == nil || got.Issues[1].Task.ID != last.ID.String() || got.Issues[1].Task.Title != "the second" {
 		t.Errorf("the tasks are %+v and %+v", got.Issues[0].Task, got.Issues[1].Task)
-	}
-
-	f.signIn(t, "bob", "globex")
-	if got := f.list(t); got.Issues[1].Task != nil {
-		t.Errorf("another person sees the task %+v", got.Issues[1].Task)
 	}
 }
 

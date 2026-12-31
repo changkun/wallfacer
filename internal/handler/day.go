@@ -13,23 +13,21 @@ import (
 	"latere.ai/x/wallfacer/internal/store"
 )
 
-// LandedSince returns how many tasks of the person whom ctx names have landed after a time, in all
-// their workspaces.
+// LandedSince returns how many tasks have landed after a time, in all workspaces.
 func (h *Handler) LandedSince(ctx context.Context, since time.Time) (int, error) {
 	landed := 0
 	_, err := h.eachWorkspace(ctx, func(id string) error {
 		return h.AtWorkspace(id, func(b *Board) error {
-			landed += len(b.landedSince(ctx, principalFrom(ctx), since))
+			landed += len(b.landedSince(ctx, since))
 			return nil
 		})
 	})
 	return landed, err
 }
 
-// landedSince returns the tasks that somebody may see and that have landed after a time,
-// the latest first.
-func (b *Board) landedSince(ctx context.Context, who *store.Principal, since time.Time) []store.Task {
-	tasks := slices.DeleteFunc(b.store.TasksForPrincipal(ctx, who, true), func(t store.Task) bool {
+// landedSince returns the tasks that have landed after a time, the latest first.
+func (b *Board) landedSince(ctx context.Context, since time.Time) []store.Task {
+	tasks := slices.DeleteFunc(b.store.ListTasks(ctx, true), func(t store.Task) bool {
 		return !lastLanding(&t).After(since)
 	})
 	slices.SortFunc(tasks, func(a, b store.Task) int {

@@ -128,7 +128,7 @@ func TestRules_OnlyTheMainBranch(t *testing.T) {
 		t.Run(name, func(t *testing.T) {
 			dir := shipsFrom(t, shipchoice.Shipping{Land: tc.chosen}, repo)
 			b := serverIn(t, dir, nil)
-			all, err := b.cfg.WorkspaceManager.ListWorkspaces(nil)
+			all, err := b.cfg.WorkspaceManager.ListWorkspaces()
 			if err != nil {
 				t.Fatal(err)
 			}

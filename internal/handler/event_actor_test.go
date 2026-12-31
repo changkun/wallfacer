@@ -30,10 +30,7 @@ func TestHistory_NamesWhoCausedIt(t *testing.T) {
 		t.Run(name, func(t *testing.T) {
 			t.Parallel()
 			a := newAPI(t)
-			if tc.caller != nil {
-				a.signIn(t, tc.caller.Sub, "")
-				a.user = tc.caller
-			}
+			a.user = tc.caller
 			told, over := a.seed(t, store.TaskStatusWaiting, "sess-1"), a.seed(t, store.TaskStatusWaiting, "sess-2")
 			wantReply(t, a.post(told, "/feedback", `{"message":"use a map"}`), http.StatusOK, "")
 			wantReply(t, a.patch(over, `{"status":"cancelled"}`), http.StatusOK, "")

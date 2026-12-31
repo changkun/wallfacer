@@ -27,7 +27,7 @@ func TestUpdate_OtherFoldersKeepIdentityAndHistory(t *testing.T) {
 	m, configDir, opens := newCountingManager(t)
 	dirA, dirB := t.TempDir(), t.TempDir()
 
-	ws, err := m.Create("proj", []string{dirA}, nil)
+	ws, err := m.Create("proj", []string{dirA}, "")
 	if err != nil {
 		t.Fatalf("Create: %v", err)
 	}
@@ -77,7 +77,7 @@ func TestCreate_RandomKeyStartsEmpty(t *testing.T) {
 	m, configDir, _ := newCountingManager(t)
 	dirA := t.TempDir()
 
-	ws1, err := m.Create("first", []string{dirA}, nil)
+	ws1, err := m.Create("first", []string{dirA}, "")
 	if err != nil {
 		t.Fatalf("Create ws1: %v", err)
 	}
@@ -87,7 +87,7 @@ func TestCreate_RandomKeyStartsEmpty(t *testing.T) {
 		t.Fatalf("seed usage: %v", err)
 	}
 
-	ws2, err := m.Create("second", []string{dirA}, nil)
+	ws2, err := m.Create("second", []string{dirA}, "")
 	if err != nil {
 		t.Fatalf("Create ws2: %v", err)
 	}
@@ -189,7 +189,7 @@ func TestSetSwitches(t *testing.T) {
 // TestRename updates the display name without disturbing identity.
 func TestRename(t *testing.T) {
 	m, _, _ := newCountingManager(t)
-	ws, err := m.Create("old", []string{t.TempDir()}, nil)
+	ws, err := m.Create("old", []string{t.TempDir()}, "")
 	if err != nil {
 		t.Fatalf("Create: %v", err)
 	}
@@ -202,15 +202,14 @@ func TestRename(t *testing.T) {
 	}
 }
 
-// TestCreate_StampsOwner verifies a signed-in principal is recorded at creation,
-// replacing the lazy ClaimGroup-on-switch path.
-func TestCreate_StampsOwner(t *testing.T) {
+// TestCreate_NamesWhoMadeIt checks that a workspace has the name of who made it.
+func TestCreate_NamesWhoMadeIt(t *testing.T) {
 	m, _, _ := newCountingManager(t)
-	ws, err := m.Create("p", []string{t.TempDir()}, &Principal{Sub: "alice", OrgID: "org-a"})
+	ws, err := m.Create("p", []string{t.TempDir()}, "alice")
 	if err != nil {
 		t.Fatalf("Create: %v", err)
 	}
-	if ws.CreatedBy != "alice" || ws.OrgID != "org-a" {
-		t.Fatalf("owner not stamped at creation: %+v", ws)
+	if ws.CreatedBy != "alice" {
+		t.Fatalf("the workspace is %+v", ws)
 	}
 }

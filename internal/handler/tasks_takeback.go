@@ -41,7 +41,7 @@ func (b *Board) TakeBackTask(w http.ResponseWriter, r *http.Request, id uuid.UUI
 	// A second press waits here and finds the task that the first one made.
 	b.telling.Lock()
 	defer b.telling.Unlock()
-	tasks := b.store.TasksForPrincipal(r.Context(), principalFromRequest(r), true)
+	tasks := b.store.ListTasks(r.Context(), true)
 	i := slices.IndexFunc(tasks, func(t store.Task) bool { return t.ID == id })
 	switch {
 	case i < 0:
@@ -59,8 +59,7 @@ func (b *Board) TakeBackTask(w http.ResponseWriter, r *http.Request, id uuid.UUI
 	}
 	// What has begun is finished, also when the browser has gone.
 	ctx := context.WithoutCancel(r.Context())
-	opts := store.TaskCreateOptions{ID: uuid.New(), TakesBack: &id, Title: "Revert: " + tasks[i].Label(), Project: b.projectAfter(tasks[i].Project)}
-	setOwner(r.Context(), &opts)
+	opts := store.TaskCreateOptions{ID: uuid.New(), TakesBack: &id, Title: "Revert: " + tasks[i].Label(), Project: b.projectAfter(tasks[i].Project), CreatedBy: personIn(r.Context())}
 	back, err := b.runner.TakeBack(ctx, opts.ID, &tasks[i])
 	switch {
 	case err != nil:

@@ -28,7 +28,7 @@ func recorded(t *testing.T, s shipchoice.Shipping, folders ...string) (dir strin
 func chooses(t *testing.T, dir string, change func(*workspace.Workspace)) {
 	t.Helper()
 	mgr := workspacetest.Manager(t, dir)
-	all, err := mgr.ListWorkspaces(nil)
+	all, err := mgr.ListWorkspaces()
 	if err == nil {
 		_, err = mgr.Update(all[0].ID, func(w *workspace.Workspace) error { change(w); return nil })
 	}

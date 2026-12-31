@@ -30,8 +30,8 @@ import (
 //
 // It asks no host, no source of errors and, but for what [Board.lastRead] says, not git, so it
 // can be called at any time. What cannot be read is missing, and part of the error.
-func (b *Board) waiting(ctx context.Context, who *store.Principal) (map[string]*need, error) {
-	tasks := b.store.TasksForPrincipal(ctx, who, true)
+func (b *Board) waiting(ctx context.Context) (map[string]*need, error) {
+	tasks := b.store.ListTasks(ctx, true)
 	needs := b.needsOfTasks(ctx, tasks)
 	maps.Copy(needs, b.failedAfterwards(tasks))
 	maps.Copy(needs, b.asksOfTeam())
@@ -72,7 +72,7 @@ func (b *Board) needsOfTasks(ctx context.Context, tasks []store.Task) map[string
 		// Others see landed work also when it is archived, and can write about it.
 		if r := t.UnreadRemark(); r != nil {
 			needs[r.ID.String()] = &need{
-				Kind: InboxMessage, Title: t.Label(), project: &t.Project, about: t.ID, why: r.Name + ": " + sanitize.Truncate(strings.Join(strings.Fields(r.Text), " "), longestSaid),
+				Kind: InboxMessage, Title: t.Label(), project: &t.Project, why: r.Name + ": " + sanitize.Truncate(strings.Join(strings.Fields(r.Text), " "), longestSaid),
 				At: r.Sent, Path: pathOfTask(&t) + "&tab=overview",
 			}
 		}
@@ -81,7 +81,7 @@ func (b *Board) needsOfTasks(ctx context.Context, tasks []store.Task) map[string
 		} else if parts := b.heldParts(ctx, t); len(parts) > 0 {
 			held = append(held, parts...)
 		} else if stands := b.whyItNeedsPerson(ctx, &t); stands.why != "" {
-			needs[t.ID.String()] = &need{Kind: InboxTask, Title: t.Label(), project: &t.Project, about: t.ID, Task: &t, stop: stands, At: t.UpdatedAt, Path: pathOfTask(&t)}
+			needs[t.ID.String()] = &need{Kind: InboxTask, Title: t.Label(), project: &t.Project, Task: &t, stop: stands, At: t.UpdatedAt, Path: pathOfTask(&t)}
 		}
 	}
 	maps.Copy(needs, b.hooksToAllow(held))
@@ -187,7 +187,7 @@ func (b *Board) needOfChange(ctx context.Context, c shipping.WaitingChange, in *
 		Path: fmt.Sprintf("/shipping/review?folder=%s&number=%d", url.QueryEscape(in.Folder), c.Pull.Number), Repository: in, Change: &c.Coming, by: saidByHost(in.Folder),
 	}
 	if c.Task != nil {
-		n.Title, n.about = c.Task.Title, c.Task.ID
+		n.Title = c.Task.Title
 		if i := slices.IndexFunc(tasks, func(t store.Task) bool { return t.ID == c.Task.ID }); i >= 0 {
 			n.project, n.Path = &tasks[i].Project, pathOfTask(&tasks[i])
 			itself := b.lands(ctx, &tasks[i], in.Folder) == shipchoice.LandPullAuto

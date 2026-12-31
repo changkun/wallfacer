@@ -34,7 +34,7 @@ func TestTouchedFiles(t *testing.T) {
 	name := filepath.Base(folder)
 	ctx := context.Background()
 	made := func(title string) *store.Task {
-		task, err := a.s.CreateTaskWithOptions(ctx, store.TaskCreateOptions{Prompt: title, CreatedBy: "alice", OrgID: "acme"})
+		task, err := a.s.CreateTaskWithOptions(ctx, store.TaskCreateOptions{Prompt: title})
 		must(t, err)
 		return task
 	}
@@ -63,12 +63,7 @@ func TestTouchedFiles(t *testing.T) {
 	git(t, folder, "commit", "-q", "-m", "without it")
 	must(t, os.WriteFile(filepath.Join(folder, "main.go"), []byte("two"), 0o600))
 
-	a.signIn(t, "alice", "acme")
 	if got, want := touched(t, a), []string{name + "/hours of a day.go: Hours", name + "/docs/plan.md: Months"}; !slices.Equal(got, want) {
 		t.Errorf("touched are %q, want %q", got, want)
-	}
-	a.signIn(t, "bob", "globex")
-	if got := touched(t, a); got != nil {
-		t.Errorf("another person sees %q", got)
 	}
 }

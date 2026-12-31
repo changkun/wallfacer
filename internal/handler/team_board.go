@@ -133,7 +133,7 @@ func (b *Board) standing(ctx context.Context, t *store.Task, now time.Time) team
 // is up to the switches of the workspace.
 func (s teamSide) Begin(ctx context.Context, opts store.TaskCreateOptions, done []teamboard.Work) error {
 	ws := s.record()
-	opts.CreatedBy, opts.OrgID = ws.CreatedBy, ws.OrgID
+	opts.CreatedBy = ws.CreatedBy
 	handed := s.byFolder(done)
 	var lost []string
 	if len(handed) > 0 {

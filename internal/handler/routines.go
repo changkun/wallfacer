@@ -168,7 +168,7 @@ func (b *Board) ListRoutineRuns(w http.ResponseWriter, r *http.Request) {
 	}
 	runs := []routineRun{}
 	now := time.Now()
-	for _, t := range b.store.TasksForPrincipal(r.Context(), principalFromRequest(r), false) {
+	for _, t := range b.store.ListTasks(r.Context(), false) {
 		if !t.IsRoutine() || isRoutineStoppedStatus(t.Status) {
 			continue
 		}
@@ -240,6 +240,7 @@ func (b *Board) CreateRoutine(w http.ResponseWriter, r *http.Request) {
 	s := b.store
 
 	opts := store.TaskCreateOptions{
+		CreatedBy:              personIn(r.Context()),
 		Title:                  strings.TrimSpace(req.Title),
 		Prompt:                 req.Prompt,
 		Files:                  files,
@@ -253,7 +254,6 @@ func (b *Board) CreateRoutine(w http.ResponseWriter, r *http.Request) {
 		RoutineSpawnFlow:       req.SpawnFlow,
 	}
 	req.apply(&opts)
-	setOwner(r.Context(), &opts)
 	task, err := s.CreateTaskWithOptions(r.Context(), opts)
 	if err != nil {
 		fail(w, r, failRoutineNotSaved, err)
@@ -277,7 +277,7 @@ func (b *Board) requireRoutine(w http.ResponseWriter, r *http.Request) (*store.S
 		return nil, nil, false
 	}
 	s := b.store
-	task, ok := s.FindTask(r.Context(), principalFromRequest(r), id)
+	task, ok := s.FindTask(r.Context(), id)
 	if !ok || task.DeletedAt != nil {
 		fail(w, r, failRoutineNotFound, nil)
 		return nil, nil, false

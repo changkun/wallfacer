@@ -81,7 +81,7 @@ A person can give files with a task, a routine, a message to an agent and a mess
 | Routine | `RoutineIntervalSeconds`, `RoutineDaily`, `RoutineSetAt`, `RoutineEnabled`, `RoutineNextRun`, `RoutineLastFiredAt`, `RoutineSpawnFlow` | Set only when `Kind` is `routine`, which has either an interval or a time of day. See [Automation](automation.md#routines). |
 | Parts | `Part`, `Plan`, `Parts` | `Part` is set on a part, the other two on the task that has parts, see [Parts](#parts). |
 | Team | `Shared`, `Remarks` | `Shared` ties the task to a [board of a team](team-boards.md#how-a-computer-keeps-in-step) and is nil for one that is only here. `Remarks` is what the team has said about it, which no agent is told. |
-| Owner | `CreatedBy`, `OrgID` | Empty when nobody was signed in. See [Tenant Filtering](#tenant-filtering). |
+| Owner | `CreatedBy` | Empty when nobody was signed in. See [Who Made a Task](#who-made-a-task). |
 
 ### Parts
 
@@ -262,23 +262,9 @@ The presence of the file is what counts. A tombstone that cannot be read still m
 
 `PurgeExpiredTombstones` removes the directories of tasks that were deleted longer ago than the limit above. It runs when a workspace is opened, so a server that keeps one workspace open does not remove anything in between.
 
-## Tenant Filtering
+## Who Made a Task
 
-A task remembers who created it and in which organization. `Principal` in `internal/store/principal.go` is the caller as the store sees it: a user ID and an organization ID. The handlers fill it from the signed-in user, so the store never deals with HTTP or tokens.
-
-| Caller | Sees |
-|---|---|
-| nobody signed in | all tasks |
-| signed in, with an organization selected | the tasks of this organization only |
-| signed in, without an organization | their own personal tasks, and tasks without an owner |
-
-A task without an owner was created while nobody was signed in. This rule depends on whether there is a signed-in user, on a person's own machine too. Workspaces are filtered by the same rule.
-
-A request about one task follows the same rule. `WithTask` in `internal/handler/scope.go` stands before every route under `…/tasks/{id}`, with `…` for the [address of the workspace](api-and-transport.md#the-address-of-a-workspace), and answers 404 `task_not_found` for a task that the caller may not see, as if there were none. Routines, tasks named in a request body and chats about a task are checked in the same way.
-
-Everything that answers about many tasks at once follows the rule too: lists, summaries, costs, timings, counts, `/api/debug/*` and the task stream, which leaves out every change of a hidden task and its deletion. The board that an agent reads while it works shows what the owner of its task may see.
-
-`TestRoutes_TaskOfAnotherPerson` and `TestRoutes_TasksOfAnotherPerson` in `internal/edge` ask the routes and fail for a new one that is in none of their lists.
+`Task.CreatedBy` is the ID of the person who was signed in at latere.ai when the task was made, and empty when nobody was. It is what a list of one's own tasks goes by. Nothing is hidden by it: the tasks and workspaces of a computer are for whoever may use its server. To whom a workspace belongs is in its [record](workspaces-and-config.md), and decides what goes to others and not who sees it here.
 
 ## Task Search
 

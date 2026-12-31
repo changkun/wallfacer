@@ -435,36 +435,6 @@ func TestWaiting_InTheArchive(t *testing.T) {
 	c.answers(2, "second").end()
 }
 
-// A message is answered with the rights that who sent it has when its turn
-// comes, also after a restart: here the chat has become one about the task of
-// another person.
-func TestWaiting_KeepsWhoSentIt(t *testing.T) {
-	t.Parallel()
-	c := newWaitingChats(t)
-	task, err := c.store.CreateTaskWithOptions(t.Context(), store.TaskCreateOptions{Prompt: "Audit the log", CreatedBy: "alice"})
-	if err != nil {
-		t.Fatal(err)
-	}
-	a, b := c.chat("A", agentsession.ResumeInfo{}), c.chat("B", agentsession.ResumeInfo{})
-	c.send(a, "first", "accepted")
-	c.answers(1, "first")
-	hers := `{"message":"shorten it","thread":"` + b + `","focused_task":"` + task.ID.String() + `"}`
-	wantResponse(t, askAs("alice", c.h.SendAgentMessage, http.MethodPost, "/api/agent/messages", hers), http.StatusAccepted, `"waits"`)
-	his := `{"message":"what is it about?","thread":"` + b + `"}`
-	wantResponse(t, askAs("bob", c.h.SendAgentMessage, http.MethodPost, "/api/agent/messages", his), http.StatusAccepted, `"waits"`)
-	c.stop()
-	c.start()
-
-	c.answers(1, "shorten it").end()
-	testwait.For(t, func() bool {
-		waiting := c.waiting(b)
-		return len(waiting) == 1 && waiting[0].Refused != ""
-	})
-	if got := c.said(b); !slices.Equal(got, []string{"shorten it"}) {
-		t.Errorf("the chat has %q", got)
-	}
-}
-
 // A list that cannot be read is not taken for an empty one.
 func TestWaiting_UnreadableList(t *testing.T) {
 	t.Parallel()

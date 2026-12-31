@@ -97,7 +97,7 @@ func TestDrawing_BesideAnother(t *testing.T) {
 func TestDrawings_OfAWorkspace(t *testing.T) {
 	t.Parallel()
 	first, m, _ := newTestHandlerWithRealWorkspaceManager(t)
-	ws, err := m.Create("", []string{t.TempDir()}, nil)
+	ws, err := m.Create("", []string{t.TempDir()}, "")
 	if err != nil {
 		t.Fatal(err)
 	}

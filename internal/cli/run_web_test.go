@@ -349,7 +349,7 @@ func startSignedInRun(t *testing.T, ids *identityService, web *liveServer, lines
 	}
 	s, _ := startRunOnASpec(t, lines...)
 	s.key = ids.token(t, "wallfacer") // comments are for a signed-in user, the key alone does not open them
-	return s, "/api/o/personal/w/" + workspacetest.ID
+	return s, "/api/o/local/w/" + workspacetest.ID
 }
 
 // startRunOnASpec starts a board on a repository with one spec, and returns it

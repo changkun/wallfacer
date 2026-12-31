@@ -67,31 +67,10 @@ func (b *Board) threadIDFromRequest(r *http.Request) string {
 	return tm.ActiveID()
 }
 
-// chatHidden reports whether a chat is about a task that the caller may not see.
-// To the caller it is a chat that does not exist.
-func (b *Board) chatHidden(r *http.Request, id string) bool {
-	return b.chatHiddenFrom(r.Context(), id)
-}
-
-func (b *Board) chatHiddenFrom(ctx context.Context, id string) bool {
-	p := principalFrom(ctx)
-	if p == nil {
-		return false
-	}
-	taskID, pinned := b.taskOfChat(id)
-	if !pinned {
-		return false
-	}
-	// The chat of a task that is gone stays with everyone, as before.
-	task, exists := b.store.FindTask(ctx, nil, taskID)
-	return exists && !p.Sees(&task.Task)
-}
-
 // runningChat returns the chat that ?thread= names, or without it the one the
-// agent answers in. It is false when the caller may not see that chat.
-func (b *Board) runningChat(r *http.Request) (string, bool) {
-	id := cmp.Or(strings.TrimSpace(r.URL.Query().Get("thread")), b.agentSession.BusyThreadID())
-	return id, !b.chatHidden(r, id)
+// agent answers in.
+func (b *Board) runningChat(r *http.Request) string {
+	return cmp.Or(strings.TrimSpace(r.URL.Query().Get("thread")), b.agentSession.BusyThreadID())
 }
 
 // lookupThreadStore resolves a thread ID to its ConversationStore.
@@ -237,17 +216,9 @@ func (b *Board) ListAgentSessions(w http.ResponseWriter, r *http.Request) {
 	}
 	chats := b.agentSession.Sessions()
 	for _, m := range chats.List(r.URL.Query().Get("includeArchived") == "true") {
-		if b.chatHidden(r, m.ID) {
-			continue
-		}
 		list.Threads = append(list.Threads, b.summarizeThread(r.Context(), m))
 	}
-	if active := chats.ActiveID(); !b.chatHidden(r, active) {
-		list.ActiveID = active
-	}
-	if busy := b.agentSession.BusyThreadID(); !b.chatHidden(r, busy) {
-		list.BusyThreadID = busy
-	}
+	list.ActiveID, list.BusyThreadID = chats.ActiveID(), b.agentSession.BusyThreadID()
 	reply.JSON(w, http.StatusOK, list)
 }
 
@@ -302,10 +273,6 @@ func (b *Board) PatchAgentSession(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	id := r.PathValue("id")
-	if b.chatHidden(r, id) {
-		fail(w, r, failChatNotFound, nil)
-		return
-	}
 	var err error
 	switch {
 	case req.Name != nil:
@@ -342,10 +309,6 @@ func (b *Board) DeleteAgentSession(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	id := r.PathValue("id")
-	if b.chatHidden(r, id) {
-		fail(w, r, failChatNotFound, nil)
-		return
-	}
 	if b.agentSession.BusyThreadID() == id {
 		fail(w, r, failChatBusy, nil)
 		return

@@ -41,7 +41,7 @@ func (b *Board) ContinuePull(w http.ResponseWriter, r *http.Request) {
 	b.telling.Lock()
 	defer b.telling.Unlock()
 
-	tasks := b.store.TasksForPrincipal(r.Context(), principalFromRequest(r), false)
+	tasks := b.store.ListTasks(r.Context(), false)
 	ours := pullsIn(tasks, req.Folder)
 	pull, ok := b.openPull(w, r, place, req.Number, ours)
 	if !ok {
@@ -59,8 +59,7 @@ func (b *Board) ContinuePull(w http.ResponseWriter, r *http.Request) {
 	if pull, ok = b.openPull(w, r, place, req.Number, append(ours, pull.ID)); !ok {
 		return
 	}
-	var opts store.TaskCreateOptions
-	setOwner(r.Context(), &opts)
+	opts := store.TaskCreateOptions{CreatedBy: personIn(r.Context())}
 	// What has begun is finished, also when the browser has gone.
 	told, refused := b.goOnWith(context.WithoutCancel(r.Context()), place, req.Folder, pull, opts)
 	if refused != nil {

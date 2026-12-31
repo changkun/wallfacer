@@ -257,24 +257,21 @@ func TestShippingPage_WorkInTheLine(t *testing.T) {
 	}
 }
 
-func TestShippingPage_TasksOfAnotherPersonAreHidden(t *testing.T) {
+func TestShippingPage_NamesTheTasks(t *testing.T) {
 	t.Parallel()
 	f := newShippingFixture(t, byTag)
 	ctx := context.Background()
-	task, err := f.s.CreateTaskWithOptions(ctx, store.TaskCreateOptions{Prompt: "a secret plan", CreatedBy: "alice", OrgID: "acme"})
+	task, err := f.s.CreateTaskWithOptions(ctx, store.TaskCreateOptions{Prompt: "count the months"})
 	must(t, err)
 	must(t, f.s.UpdateTaskCommitHashes(ctx, task.ID, map[string]string{f.repo: testrepo.Tip(t, f.repo, "HEAD")}))
-	for person, want := range map[string]string{"alice": "a secret plan", "bob": "init"} {
-		f.signIn(t, person, map[string]string{"alice": "acme", "bob": "globex"}[person])
-		more := decode[shipping.MoreChanges](t, f.do(http.MethodGet, "/shipping/changes?"+url.Values{"folder": {f.repo}}.Encode(), ""))
-		for _, seen := range [][]shipping.Change{f.only(t).Waiting, more.Changes} {
-			if len(seen) != 1 || seen[0].Title != want || (seen[0].Task != nil) != (person == "alice") {
-				t.Errorf("%s sees %+v", person, seen)
-			}
+	more := decode[shipping.MoreChanges](t, f.do(http.MethodGet, "/shipping/changes?"+url.Values{"folder": {f.repo}}.Encode(), ""))
+	for _, seen := range [][]shipping.Change{f.only(t).Waiting, more.Changes} {
+		if len(seen) != 1 || seen[0].Title != "count the months" || seen[0].Task == nil {
+			t.Errorf("waiting is %+v", seen)
 		}
-		if draft := f.draft(t, testrepo.Tip(t, f.repo, "HEAD")); draft.Notes != "- "+want {
-			t.Errorf("%s begins a release with the notes %q", person, draft.Notes)
-		}
+	}
+	if draft := f.draft(t, testrepo.Tip(t, f.repo, "HEAD")); draft.Notes != "- count the months" {
+		t.Errorf("a release begins with the notes %q", draft.Notes)
 	}
 }
 

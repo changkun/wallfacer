@@ -33,7 +33,7 @@ func open(t *testing.T, m *workspace.Manager, id string) *store.Store {
 func TestManager_GoesOnWhereTheFirstHasEnded(t *testing.T) {
 	configDir := t.TempDir()
 	first := workspacetest.Manager(t, configDir)
-	made, err := first.Create("", []string{t.TempDir()}, nil)
+	made, err := first.Create("", []string{t.TempDir()}, "")
 	if err != nil {
 		t.Fatal(err)
 	}

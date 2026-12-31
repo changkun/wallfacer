@@ -238,30 +238,6 @@ func TestPreviewsAreNotWithoutEnd(t *testing.T) {
 	}
 }
 
-// People of one organization see the tasks of their own, and the previews of these.
-func TestPreviewsOfTasksThatTheViewerSees(t *testing.T) {
-	t.Parallel()
-	a := newManagedAPI(t, t.TempDir())
-	folder := a.folders(t)[0]
-	a.savePrograms(t, preview.Program{Name: "web", Folder: folder, Start: previewtest.App("silent")})
-	var of []string
-	for _, org := range []string{"ours", "theirs"} {
-		task, err := a.s.CreateTaskWithOptions(t.Context(), store.TaskCreateOptions{Prompt: org, OrgID: org})
-		must(t, err)
-		must(t, a.s.UpdateTaskWorktrees(t.Context(), task.ID, map[string]string{folder: t.TempDir()}, "task/x"))
-		wantReply(t, a.do(http.MethodPost, "/previews/"+task.ID.String(), `{}`), http.StatusAccepted, "")
-		of = append(of, task.ID.String())
-	}
-	a.signIn(t, "me", "ours")
-	seen := a.connect(t, "", "").until(t, "a preview", func(s []preview.State) bool { return len(s) > 0 })
-	if len(seen) != 1 || seen[0].Of != of[0] {
-		t.Errorf("seen: %+v", seen)
-	}
-	wantReply(t, a.do(http.MethodDelete, "/previews/"+of[1], ""), http.StatusNotFound, "task_not_found")
-	wantReply(t, a.do(http.MethodGet, "/previews/"+of[1]+"/output?program=web", ""), http.StatusNotFound, "task_not_found")
-	wantReply(t, a.do(http.MethodPost, "/previews/"+of[1], `{}`), http.StatusNotFound, "task_not_found")
-}
-
 func getText(t *testing.T, address string) string {
 	t.Helper()
 	resp, err := http.Get(address)

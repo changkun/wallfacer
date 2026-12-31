@@ -190,21 +190,20 @@ func TestComments_Changed(t *testing.T) {
 	}
 }
 
-// Who may not see a task is not told that it exists, and does not continue it.
-func TestComments_OfAHiddenTask(t *testing.T) {
+// Comments on what no task has written become a task of the person who sends them.
+func TestComments_MakeATaskOfTheSignedInPerson(t *testing.T) {
 	t.Parallel()
 	repo := newRepo(t)
 	commitFile(t, repo, "store.go", "package store\n")
 	a := newAPI(t, repo)
-	a.signIn(t, "ada", "org")
-	wrote := a.wrote(t, repo, "Secret plan")
+	a.signIn("ada")
 	thread := a.commentOn(t, repo, "store.go", 1, "Rename it.")
 	if thread.Receiver != (receiver{Kind: "task"}) {
 		t.Errorf("the comment goes to %+v", thread.Receiver)
 	}
 	threads := a.onFiles(t, http.MethodPost, "/send", on{"threads": ids(thread)})
 	made := a.task(t, uuid.MustParse(threads[0].Receiver.ID))
-	if made.ID == wrote || made.CreatedBy != "ada" || made.OrgID != "org" {
+	if made.CreatedBy != "ada" {
 		t.Errorf("the comment went to %+v", made)
 	}
 	if asked := slices.IndexFunc(made.Comments, func(c comments.Asked) bool { return c.Thread == thread.ID }); asked != 0 {

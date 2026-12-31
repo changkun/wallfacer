@@ -247,7 +247,7 @@ func (b *Board) ShippingReviews(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	answer := reviewList{Reviews: append([]github.Review{}, reviews...), Told: []string{}}
-	task, _ := taskOf(b.store.TasksForPrincipal(r.Context(), principalFromRequest(r), true), q.Get("folder"), pull)
+	task, _ := taskOf(b.store.ListTasks(r.Context(), true), q.Get("folder"), pull)
 	for _, review := range reviews {
 		if shipping.WasToldOf(task.Told, review.ID) {
 			answer.Told = append(answer.Told, review.ID)

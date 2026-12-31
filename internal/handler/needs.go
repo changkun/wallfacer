@@ -7,13 +7,10 @@ import (
 	"context"
 	"fmt"
 	"maps"
-	"net/http"
 	"path/filepath"
 	"slices"
 	"strings"
 	"time"
-
-	"github.com/google/uuid"
 
 	"latere.ai/x/wallfacer/internal/constants"
 	"latere.ai/x/wallfacer/internal/envconfig"
@@ -32,7 +29,6 @@ type need struct {
 	InboxItem
 	stop
 	project *string   // the ID of the one that it belongs to, or nil
-	about   uuid.UUID // the task that it tells of, or uuid.Nil
 	until   time.Time // when it is no news any more, or zero for what stays until it is done
 	// by names who has said it, if that can be long after the board has opened, see [Board.heard].
 	by string
@@ -126,7 +122,7 @@ func (b *Board) tellNeeds(ctx context.Context, now time.Time) {
 		return
 	}
 	heard := b.heard() // before the needs: whoever answers in between was not there yet
-	needs, err := b.waiting(ctx, nil)
+	needs, err := b.waiting(ctx)
 	if err != nil {
 		logger.Handler.WarnContext(ctx, "the person is not told of all that waits", "workspace", b.id, "error", err)
 		for id, n := range b.needs {
@@ -158,52 +154,16 @@ func (b *Board) tellNeeds(ctx context.Context, now time.Time) {
 }
 
 func (b *Board) noticeOf(news []*need) notice.Notice {
-	var tasks []uuid.UUID
 	titles := make([]string, 0, len(news))
 	for _, n := range news {
 		titles = append(titles, n.Title)
-		if n.about != uuid.Nil {
-			tasks = append(tasks, n.about)
-		}
 	}
 	slices.Sort(titles)
 	about := b.noticeAbout(fmt.Sprintf("%d things wait for you", len(news)), strings.Join(titles, ", "), "/inbox")
 	if len(news) == 1 {
 		about = b.noticeAbout(news[0].Title, news[0].said(), news[0].Path)
 	}
-	about.Tasks = tasks
 	return about
-}
-
-// SeesNotice reports whether the one who asks may read a notice. Whoever is not signed in uses this
-// computer, and nothing is hidden from them.
-func (h *Handler) SeesNotice(r *http.Request, n notice.Notice) bool {
-	who := principalFromRequest(r)
-	if who == nil || n.Workspace == "" {
-		return true
-	}
-	if _, ok := h.visibleWorkspace(r, n.Workspace); !ok {
-		return false
-	}
-	if len(n.Tasks) == 0 {
-		return true
-	}
-	ctx, sees := r.Context(), false
-	if err := h.AtWorkspace(n.Workspace, func(b *Board) error {
-		sees = b.showsAll(ctx, who, n.Tasks)
-		return nil
-	}); err != nil {
-		logger.Handler.WarnContext(ctx, "a notice is not shown, because nobody knows whose tasks it tells of", "workspace", n.Workspace, "error", err)
-	}
-	return sees
-}
-
-// showsAll reports whether each of these tasks is still there, and who sees it.
-func (b *Board) showsAll(ctx context.Context, who *store.Principal, tasks []uuid.UUID) bool {
-	return !slices.ContainsFunc(tasks, func(id uuid.UUID) bool {
-		t, err := b.store.GetTask(ctx, id)
-		return err != nil || !who.Sees(t)
-	})
 }
 
 // noticeAbout names the workspace too, because the person can be in another one.

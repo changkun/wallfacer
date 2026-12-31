@@ -27,8 +27,7 @@ type runningAgent struct {
 	Name   string `json:"name"`
 }
 
-// runningAgents holds how many agent processes run, and those among them that
-// the caller may know of.
+// runningAgents holds how many agent processes run, and which.
 type runningAgents struct {
 	Count int            `json:"count"`
 	Items []runningAgent `json:"items"`
@@ -63,10 +62,8 @@ type spanStatsCache struct {
 
 // spanStatsKey is what a cached answer is about.
 type spanStatsKey struct {
-	store    *store.Store // of the workspace
-	days     int
-	signedIn bool
-	caller   store.Principal
+	store *store.Store // of the workspace
+	days  int
 }
 
 // DayCount holds the number of completed tasks for a single local calendar day.
@@ -110,8 +107,8 @@ func percentileIndex(n, pct int) int {
 	return idx
 }
 
-// GetSpanStats aggregates span timing data across the tasks that the caller may see (including archived)
-// and returns per-phase latency statistics (count, sum, min, p50, p95, p99, max).
+// GetSpanStats aggregates span timing data across the tasks (including archived) and
+// returns per-phase latency statistics (count, sum, min, p50, p95, p99, max).
 // Query param: days=N, for the spans that began and the tasks that ended in the
 // last N days (0 or omitted = all time).
 // Results are cached for 60 seconds so repeated dashboard refreshes are free.
@@ -121,8 +118,7 @@ func (b *Board) GetSpanStats(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	s := b.store
-	caller := principalFromRequest(r)
-	about := spanStatsKey{store: s, days: days, signedIn: caller != nil, caller: value(caller)}
+	about := spanStatsKey{store: s, days: days}
 	b.spanCache.mu.Lock()
 	defer b.spanCache.mu.Unlock()
 	if c := &b.spanCache; c.resp != nil && c.about == about && time.Now().Before(c.expiresAt) {
@@ -131,7 +127,7 @@ func (b *Board) GetSpanStats(w http.ResponseWriter, r *http.Request) {
 	}
 	period := analytics.Last(days, time.Now())
 
-	tasks := s.TasksForPrincipal(r.Context(), caller, true)
+	tasks := s.ListTasks(r.Context(), true)
 	durations := make(map[string][]int64) // phase → []durationMs
 	spansTotal := 0
 
@@ -259,22 +255,19 @@ func failedAt(t store.Task, events []store.TaskEvent) time.Time {
 //   - how many agents run, and which
 //   - server uptime in seconds
 //
-// It covers the tasks of all open workspaces that the caller may see.
+// It covers the tasks of all open workspaces.
 func (h *Handler) Health(w http.ResponseWriter, r *http.Request) {
 	tasksByStatus := make(map[store.TaskStatus]int)
 	for _, open := range h.workspace.Opened() {
-		for _, t := range open.Store.TasksForPrincipal(r.Context(), principalFromRequest(r), false) {
+		for _, t := range open.Store.ListTasks(r.Context(), false) {
 			tasksByStatus[t.Status]++
 		}
 	}
 
-	named := h.namedTasks(r)
-	running := h.runningProcesses(named)
+	running, _ := h.runner.ListProcesses() // an error counts as none
 	runningItems := make([]runningAgent, 0)
 	for _, c := range running {
-		if named.has(c.TaskID) {
-			runningItems = append(runningItems, runningAgent{TaskID: c.TaskID, Name: c.Name})
-		}
+		runningItems = append(runningItems, runningAgent{TaskID: c.TaskID, Name: c.Name})
 	}
 
 	resp := healthResponse{

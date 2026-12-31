@@ -48,13 +48,13 @@ func newWorkspaceID() string { return uuid.NewString() }
 // nowStamp returns the current time as an RFC3339 string for bookkeeping fields.
 func nowStamp() string { return time.Now().UTC().Format(time.RFC3339) }
 
-// Create mints a brand-new workspace with a RANDOM DataKey, owned by p (if
-// signed in). Because the key is independent of the folder set, a new workspace
+// Create mints a brand-new workspace with a RANDOM DataKey. by is the ID of the person who makes
+// it, empty when nobody is signed in. Because the key is independent of the folder set, a new workspace
 // pointing at the same folders as an existing one starts with empty history —
 // identity-first, the core property of the redesign. The new workspace is
 // put at the front of the list, and is not opened. Each of with can set more of the
 // record before anybody sees it, or refuse it.
-func (m *Manager) Create(name string, folders []string, p *Principal, with ...func(*Workspace) error) (Workspace, error) {
+func (m *Manager) Create(name string, folders []string, by string, with ...func(*Workspace) error) (Workspace, error) {
 	validated, err := validate(folders)
 	if err != nil {
 		return Workspace{}, err
@@ -64,7 +64,7 @@ func (m *Manager) Create(name string, folders []string, p *Principal, with ...fu
 	}
 	var ws Workspace
 	err = m.mutateGroups(func(groups []Workspace) ([]Workspace, error) {
-		ws, err = m.newWorkspace(name, validated, p, with)
+		ws, err = m.newWorkspace(name, validated, by, with)
 		ws.takeSpecsChoices(validated, groups)
 		return append([]Workspace{ws}, groups...), err
 	})
@@ -74,8 +74,8 @@ func (m *Manager) Create(name string, folders []string, p *Principal, with ...fu
 	return ws, nil
 }
 
-// newWorkspace returns the record of a workspace that p sets up. The caller holds persistMu.
-func (m *Manager) newWorkspace(name string, folders []string, p *Principal, with []func(*Workspace) error) (Workspace, error) {
+// newWorkspace returns the record of a workspace that a person sets up. The caller holds persistMu.
+func (m *Manager) newWorkspace(name string, folders []string, by string, with []func(*Workspace) error) (Workspace, error) {
 	now := nowStamp()
 	ws := Workspace{
 		ID:        newWorkspaceID(),
@@ -84,12 +84,9 @@ func (m *Manager) newWorkspace(name string, folders []string, p *Principal, with
 		DataKey:   prompts.NewDataKey(),
 		CreatedAt: now,
 		UpdatedAt: now,
+		CreatedBy: by,
 
 		Organization: m.fresh,
-	}
-	if p != nil {
-		ws.CreatedBy = p.Sub
-		ws.OrgID = p.OrgID
 	}
 	for _, set := range with {
 		if err := set(&ws); err != nil {
@@ -99,11 +96,11 @@ func (m *Manager) newWorkspace(name string, folders []string, p *Principal, with
 	return ws, nil
 }
 
-// ForFolder returns the workspace that has this folder and no other, and makes
-// one, named after the folder, when p can see none. Where there are several, it
-// is the one opened last. It is not opened. Requests that come at the same time
-// get the same workspace. with is that of Create, for one that is made.
-func (m *Manager) ForFolder(path string, p *Principal, with ...func(*Workspace) error) (Workspace, error) {
+// ForFolder returns the workspace that has this folder and no other, and makes one, named after
+// the folder, when there is none. Where there are several, it is the one opened last. It is not
+// opened. Requests that come at the same time get the same workspace. by and with are those of
+// Create, for one that is made.
+func (m *Manager) ForFolder(path, by string, with ...func(*Workspace) error) (Workspace, error) {
 	validated, err := validate([]string{path})
 	if err != nil {
 		return Workspace{}, err
@@ -114,7 +111,7 @@ func (m *Manager) ForFolder(path string, p *Principal, with ...func(*Workspace) 
 	folder := validated[0]
 	var ws Workspace
 	err = m.mutateGroups(func(groups []Workspace) ([]Workspace, error) {
-		known := slices.DeleteFunc(slices.Clone(WorkspacesForPrincipal(groups, p)), func(g Workspace) bool {
+		known := slices.DeleteFunc(slices.Clone(groups), func(g Workspace) bool {
 			return g.ID == "" || g.Dormant || len(g.Folders) != 1
 		})
 		lastOpenedFirst(known)
@@ -126,7 +123,7 @@ func (m *Manager) ForFolder(path string, p *Principal, with ...func(*Workspace) 
 			ws = known[i]
 			return nil, nil
 		}
-		ws, err = m.newWorkspace(folderName(folder), validated, p, with)
+		ws, err = m.newWorkspace(folderName(folder), validated, by, with)
 		ws.takeSpecsChoices(validated, groups)
 		return append([]Workspace{ws}, groups...), err
 	})
@@ -396,16 +393,14 @@ func (m *Manager) wipe(dataKey string) {
 	}
 }
 
-// ListWorkspaces returns the workspaces visible to p (nil = local, sees all),
-// the one opened last first.
-func (m *Manager) ListWorkspaces(p *Principal) ([]Workspace, error) {
+// ListWorkspaces returns all workspaces, the one opened last first.
+func (m *Manager) ListWorkspaces() ([]Workspace, error) {
 	groups, err := LoadGroups(m.ConfigDir)
 	if err != nil {
 		return nil, err
 	}
-	visible := WorkspacesForPrincipal(groups, p)
-	lastOpenedFirst(visible)
-	return visible, nil
+	lastOpenedFirst(groups)
+	return groups, nil
 }
 
 // WorkspaceByID returns the workspace with the given id, if present.

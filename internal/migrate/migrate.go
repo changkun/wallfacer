@@ -32,7 +32,7 @@ import (
 )
 
 // format is the number of the present form.
-const format = inboxForm
+const format = organizationsForm
 
 // numberFile says which form a folder has. The tasks can be in another folder than the rest,
 // and in another one at each start, so they have a number of their own.
@@ -268,6 +268,7 @@ func (m *migration) convertFolder() error {
 		{4, m.convertSwitches},
 		{reviewsForm, m.convertReviews},
 		{inboxForm, m.convertInbox},
+		{organizationsForm, m.convertOrganizations},
 	} {
 		if step.to <= was {
 			continue

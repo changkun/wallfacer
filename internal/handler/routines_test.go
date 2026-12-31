@@ -298,7 +298,7 @@ func TestListRoutineRuns(t *testing.T) {
 		}
 	}
 	titles := map[uuid.UUID]string{}
-	for _, task := range h.store.TasksForPrincipal(t.Context(), nil, false) {
+	for _, task := range h.store.ListTasks(t.Context(), false) {
 		titles[task.ID] = task.Title
 	}
 

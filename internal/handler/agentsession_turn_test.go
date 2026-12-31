@@ -1342,11 +1342,11 @@ func TestAgentTurn_StaysInItsWorkspace(t *testing.T) {
 			first, second := withSpecs(t, t.TempDir()), t.TempDir()
 			configDir := t.TempDir()
 			wsMgr := workspacetest.Manager(t, configDir)
-			own, err := wsMgr.Create("", []string{first}, nil)
+			own, err := wsMgr.Create("", []string{first}, "")
 			if err != nil {
 				t.Fatal(err)
 			}
-			other, err := wsMgr.Create("", []string{second}, nil)
+			other, err := wsMgr.Create("", []string{second}, "")
 			if err != nil {
 				t.Fatal(err)
 			}

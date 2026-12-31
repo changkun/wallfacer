@@ -56,7 +56,7 @@ func (b *Board) ListArchivedTasks(w http.ResponseWriter, r *http.Request) {
 		of = new(projectInURL(query.Get("project")))
 	}
 	page, err := s.ArchivedTasks(r.Context(), store.ArchiveQuery{
-		Principal: principalFromRequest(r), Project: of, Status: store.TaskStatus(query.Get("status")), Text: query.Get("q"), Before: query.Get("before"), Limit: limit,
+		Project: of, Status: store.TaskStatus(query.Get("status")), Text: query.Get("q"), Before: query.Get("before"), Limit: limit,
 	})
 	if err != nil {
 		failWith(w, r, failTaskListQuery, err, map[string]any{"field": "before"})
@@ -94,7 +94,7 @@ func (h *Handler) SetTombstoneRetention(days int) { h.retentionDays = days }
 // deleted.
 func (b *Board) GetTask(w http.ResponseWriter, r *http.Request, id uuid.UUID) {
 	s := b.store
-	task, ok := s.FindTask(r.Context(), principalFromRequest(r), id)
+	task, ok := s.FindTask(r.Context(), id)
 	if !ok {
 		fail(w, r, failTaskNotFound, nil)
 		return
@@ -106,7 +106,7 @@ func (b *Board) GetTask(w http.ResponseWriter, r *http.Request, id uuid.UUID) {
 // restored, the last deleted first.
 func (b *Board) ListDeletedTasks(w http.ResponseWriter, r *http.Request) {
 	s := b.store
-	deleted := s.DeletedTasks(r.Context(), principalFromRequest(r))
+	deleted := s.DeletedTasks(r.Context())
 	out := make([]taskRecord, len(deleted))
 	for i, t := range deleted {
 		out[i] = b.taskRecord(t)
@@ -143,7 +143,7 @@ func (b *Board) ArchiveAllDone(w http.ResponseWriter, r *http.Request) {
 	if req.IDs != nil {
 		tasks = findTasks(r, s, *req.IDs)
 	} else {
-		tasks = s.TasksForPrincipal(r.Context(), principalFromRequest(r), false)
+		tasks = s.ListTasks(r.Context(), false)
 	}
 	done := make([]store.Task, 0, len(tasks))
 	for _, t := range tasks {
@@ -187,13 +187,12 @@ func (b *Board) UnarchiveTasks(w http.ResponseWriter, r *http.Request) {
 	reply.JSON(w, http.StatusOK, tasksUnarchived{unarchived})
 }
 
-// findTasks returns those of the tasks that exist and the caller may see, each
-// once.
+// findTasks returns those of the tasks that exist, each once.
 func findTasks(r *http.Request, s *store.Store, ids []uuid.UUID) []store.Task {
 	var tasks []store.Task
 	seen := map[uuid.UUID]bool{}
 	for _, id := range ids {
-		t, ok := s.FindTask(r.Context(), principalFromRequest(r), id)
+		t, ok := s.FindTask(r.Context(), id)
 		if ok && t.DeletedAt == nil && !seen[id] {
 			seen[id] = true
 			tasks = append(tasks, t.Task)

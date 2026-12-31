@@ -46,7 +46,6 @@ type Outgoing struct {
 // Sender is the signed-in person who sent a message, empty without one.
 type Sender struct {
 	Sub  string `json:"sub,omitempty"`
-	Org  string `json:"org,omitempty"`
 	Type string `json:"type,omitempty"`
 }
 

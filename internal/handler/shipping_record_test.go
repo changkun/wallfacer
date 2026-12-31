@@ -113,12 +113,12 @@ func TestShippingPage_AMergeWithoutAName(t *testing.T) {
 	}
 }
 
-// TestCommit_NamesTheTasksThatThePersonSees reads one change with its message and its
-// files, and leads to its task for those who may open that.
-func TestCommit_NamesTheTasksThatThePersonSees(t *testing.T) {
+// TestCommit_NamesItsTask reads one change with its message and its files, and leads to its
+// task.
+func TestCommit_NamesItsTask(t *testing.T) {
 	t.Parallel()
 	f := newShippingFixture(t, byTag)
-	task, err := f.s.CreateTaskWithOptions(context.Background(), store.TaskCreateOptions{Prompt: "a secret plan", CreatedBy: "alice", OrgID: "acme"})
+	task, err := f.s.CreateTaskWithOptions(context.Background(), store.TaskCreateOptions{Prompt: "count the months"})
 	must(t, err)
 	must(t, os.WriteFile(filepath.Join(f.repo, "months.go"), []byte("package report\n"), 0o600))
 	git(t, f.repo, "add", "months.go")
@@ -127,18 +127,15 @@ func TestCommit_NamesTheTasksThatThePersonSees(t *testing.T) {
 		return f.do(http.MethodGet, "/shipping/commit?"+url.Values{"folder": {f.repo}, "commit": {commit}}.Encode(), "")
 	}
 	hash := strings.TrimSpace(testrepo.Tip(t, f.repo, "HEAD"))
-	for person, is := range map[string]struct{ org, title string }{"alice": {"acme", task.Label()}, "bob": {"globex", "Months"}} {
-		f.signIn(t, person, is.org)
-		got := decode[struct {
-			record.Whole
-			Tasks []shipping.TaskName `json:"tasks"`
-		}](t, at(hash))
-		if got.Title != is.title || got.Text != "One page each." || !strings.Contains(got.Patch, "+package report") || got.Entries[0].By != "Anna Berg" {
-			t.Errorf("%s sees %+v", person, got)
-		}
-		if named := len(got.Tasks) == 1 && got.Tasks[0].ID == task.ID; named != (person == "alice") {
-			t.Errorf("%s is led to %+v", person, got.Tasks)
-		}
+	got := decode[struct {
+		record.Whole
+		Tasks []shipping.TaskName `json:"tasks"`
+	}](t, at(hash))
+	if got.Title != task.Label() || got.Text != "One page each." || !strings.Contains(got.Patch, "+package report") || got.Entries[0].By != "Anna Berg" {
+		t.Errorf("the commit is %+v", got)
+	}
+	if len(got.Tasks) != 1 || got.Tasks[0].ID != task.ID {
+		t.Errorf("it leads to %+v", got.Tasks)
 	}
 	wantReply(t, at("main"), http.StatusNotFound, "commit_not_found")
 }

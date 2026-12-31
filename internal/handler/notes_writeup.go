@@ -32,9 +32,7 @@ func (b *Board) WriteUpNote(w http.ResponseWriter, r *http.Request) {
 	answerNote(w, r, http.StatusAccepted, n, err)
 }
 
-// writeUp has an agent write up a note in the background. ctx says who wants it, because
-// the agent is told of the tasks that they may see; with nobody signed in that is all of
-// them. The error is one of [notes.Folder.Begin]. How it ends is in the note, with which
+// writeUp has an agent write up a note in the background. The error is one of [notes.Folder.Begin]. How it ends is in the note, with which
 // done is called unless it is nil.
 func (b *Board) writeUp(ctx context.Context, id string, done func(context.Context, notes.Note)) (notes.Note, error) {
 	folder, known := b.Notes(), b.knownWork(ctx)
@@ -61,10 +59,10 @@ func atNote(n notes.Note) atwork.Piece {
 	return atwork.Piece{Kind: atwork.Note, ID: n.ID, Name: n.Title}
 }
 
-// knownWork returns the open tasks that somebody may see, and the specs.
+// knownWork returns the open tasks and the specs.
 func (b *Board) knownWork(ctx context.Context) []notes.Link {
 	var known []notes.Link
-	for _, t := range b.store.TasksForPrincipal(ctx, principalFrom(ctx), false) {
+	for _, t := range b.store.ListTasks(ctx, false) {
 		if !t.IsRoutine() && !t.Status.IsFinished() {
 			known = append(known, notes.Link{Kind: notes.KindTask, ID: t.ID.String(), Title: t.Label()})
 		}

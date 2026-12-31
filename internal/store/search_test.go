@@ -42,7 +42,7 @@ func TestSearchTasks_MatchTags(t *testing.T) {
 	s.searchIndex[task.ID] = buildIndexEntry(s.tasks[task.ID], s.searchIndex[task.ID].oversightRaw)
 	s.mu.Unlock()
 
-	results, err := s.SearchTasks(bg(), nil, "search-unique-tag")
+	results, err := s.SearchTasks(bg(), "search-unique-tag")
 	if err != nil {
 		t.Fatalf("SearchTasks: %v", err)
 	}
@@ -64,7 +64,7 @@ func TestSearchTasks_NoMatch(t *testing.T) {
 		t.Fatalf("CreateTask: %v", err)
 	}
 
-	results, err := s.SearchTasks(bg(), nil, "zzznomatch999")
+	results, err := s.SearchTasks(bg(), "zzznomatch999")
 	if err != nil {
 		t.Fatalf("SearchTasks: %v", err)
 	}
@@ -86,7 +86,7 @@ func TestSearchTasks_ShortText(t *testing.T) {
 		}
 	}
 	for text, want := range map[string]int{"re": 0, "api": 1, "rapi": 2} {
-		if got, err := s.SearchTasks(bg(), nil, text); err != nil || len(got) != want {
+		if got, err := s.SearchTasks(bg(), text); err != nil || len(got) != want {
 			t.Errorf("%q finds %d tasks, %v, want %d", text, len(got), err, want)
 		}
 	}
@@ -103,7 +103,7 @@ func TestSearchTasks_SnippetTruncation(t *testing.T) {
 		t.Fatalf("CreateTask: %v", err)
 	}
 
-	results, err := s.SearchTasks(bg(), nil, "NEEDLE")
+	results, err := s.SearchTasks(bg(), "NEEDLE")
 	if err != nil {
 		t.Fatalf("SearchTasks: %v", err)
 	}
@@ -134,7 +134,7 @@ func TestSearchTasks_Cap(t *testing.T) {
 		}
 	}
 
-	results, err := s.SearchTasks(bg(), nil, "captest-match")
+	results, err := s.SearchTasks(bg(), "captest-match")
 	if err != nil {
 		t.Fatalf("SearchTasks: %v", err)
 	}
@@ -167,7 +167,7 @@ func TestSearchTasks_TitleBeatsPrompt(t *testing.T) {
 	s := newTestStore(t)
 	task := createTaskWithTitle(t, s, "shared-token in prompt too", "contains shared-token")
 
-	results, err := s.SearchTasks(bg(), nil, "shared-token")
+	results, err := s.SearchTasks(bg(), "shared-token")
 	if err != nil {
 		t.Fatalf("SearchTasks: %v", err)
 	}
@@ -200,7 +200,7 @@ func TestSearchTasks_MatchOversightPhaseTitle(t *testing.T) {
 		t.Fatalf("SaveOversight: %v", err)
 	}
 
-	results, err := s.SearchTasks(bg(), nil, "phase-title-needle")
+	results, err := s.SearchTasks(bg(), "phase-title-needle")
 	if err != nil {
 		t.Fatalf("SearchTasks: %v", err)
 	}
@@ -219,7 +219,7 @@ func TestSearchTasks_SnippetHTMLEscaping(t *testing.T) {
 		t.Fatalf("CreateTask: %v", err)
 	}
 
-	results, err := s.SearchTasks(bg(), nil, "script")
+	results, err := s.SearchTasks(bg(), "script")
 	if err != nil {
 		t.Fatalf("SearchTasks: %v", err)
 	}
@@ -261,7 +261,7 @@ func TestSearchIndex_UpdateTaskTitle(t *testing.T) {
 	}
 
 	// Title is initially empty; searching for "new-title-xyz" should return nothing.
-	results, err := s.SearchTasks(bg(), nil, "new-title-xyz")
+	results, err := s.SearchTasks(bg(), "new-title-xyz")
 	if err != nil {
 		t.Fatalf("SearchTasks: %v", err)
 	}
@@ -273,7 +273,7 @@ func TestSearchIndex_UpdateTaskTitle(t *testing.T) {
 		t.Fatalf("UpdateTaskTitle: %v", err)
 	}
 
-	results, err = s.SearchTasks(bg(), nil, "new-title-xyz")
+	results, err = s.SearchTasks(bg(), "new-title-xyz")
 	if err != nil {
 		t.Fatalf("SearchTasks: %v", err)
 	}
@@ -300,7 +300,7 @@ func TestSearchIndex_EditTask(t *testing.T) {
 	}
 
 	// Old prompt must not match.
-	results, err := s.SearchTasks(bg(), nil, "original prompt content")
+	results, err := s.SearchTasks(bg(), "original prompt content")
 	if err != nil {
 		t.Fatalf("SearchTasks: %v", err)
 	}
@@ -309,7 +309,7 @@ func TestSearchIndex_EditTask(t *testing.T) {
 	}
 
 	// New prompt must match via prompt.
-	results, err = s.SearchTasks(bg(), nil, "completely-different-backlog-prompt")
+	results, err = s.SearchTasks(bg(), "completely-different-backlog-prompt")
 	if err != nil {
 		t.Fatalf("SearchTasks: %v", err)
 	}
@@ -331,7 +331,7 @@ func TestSearchIndex_SaveOversight(t *testing.T) {
 	}
 
 	// Before saving oversight, the needle must not match.
-	results, err := s.SearchTasks(bg(), nil, "live-oversight-needle")
+	results, err := s.SearchTasks(bg(), "live-oversight-needle")
 	if err != nil {
 		t.Fatalf("SearchTasks: %v", err)
 	}
@@ -351,7 +351,7 @@ func TestSearchIndex_SaveOversight(t *testing.T) {
 	}
 
 	// After saving, SearchTasks must find it without a store restart.
-	results, err = s.SearchTasks(bg(), nil, "live-oversight-needle")
+	results, err = s.SearchTasks(bg(), "live-oversight-needle")
 	if err != nil {
 		t.Fatalf("SearchTasks: %v", err)
 	}
@@ -394,7 +394,7 @@ func TestSearchIndex_LoadAll(t *testing.T) {
 		t.Fatalf("NewStore (second): %v", err)
 	}
 
-	results, err := s2.SearchTasks(bg(), nil, "loadall-oversight-needle")
+	results, err := s2.SearchTasks(bg(), "loadall-oversight-needle")
 	if err != nil {
 		t.Fatalf("SearchTasks: %v", err)
 	}
@@ -416,7 +416,7 @@ func TestSearchIndex_DeleteTask(t *testing.T) {
 	}
 
 	// Confirm it's searchable before deletion.
-	results, err := s.SearchTasks(bg(), nil, "delete-me-needle")
+	results, err := s.SearchTasks(bg(), "delete-me-needle")
 	if err != nil {
 		t.Fatalf("SearchTasks: %v", err)
 	}
@@ -428,7 +428,7 @@ func TestSearchIndex_DeleteTask(t *testing.T) {
 		t.Fatalf("DeleteTask: %v", err)
 	}
 
-	results, err = s.SearchTasks(bg(), nil, "delete-me-needle")
+	results, err = s.SearchTasks(bg(), "delete-me-needle")
 	if err != nil {
 		t.Fatalf("SearchTasks: %v", err)
 	}
@@ -451,7 +451,7 @@ func TestRestoreTask_WithOversight(t *testing.T) {
 	s.SaveOversight(task.ID, TaskOversight{Status: OversightStatusReady, Phases: []OversightPhase{{Title: "P1", Summary: "Did stuff"}}}) //nolint:errcheck
 	s.DeleteTask(bg(), task.ID, "test")                                                                                                  //nolint:errcheck
 	s.RestoreTask(bg(), task.ID)                                                                                                         //nolint:errcheck
-	results, _ := s.SearchTasks(bg(), nil, "did stuff")
+	results, _ := s.SearchTasks(bg(), "did stuff")
 	found := false
 	for _, r := range results {
 		if r.ID == task.ID {
@@ -494,7 +494,7 @@ func BenchmarkSearchTasks_Indexed(b *testing.B) {
 	}
 
 	for b.Loop() {
-		if _, err := s.SearchTasks(bg(), nil, "keywords"); err != nil {
+		if _, err := s.SearchTasks(bg(), "keywords"); err != nil {
 			b.Fatalf("SearchTasks: %v", err)
 		}
 	}

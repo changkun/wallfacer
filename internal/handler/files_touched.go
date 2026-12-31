@@ -21,7 +21,7 @@ var failTouchedUnread = newFailure(http.StatusInternalServerError, "touched_file
 // ListTouchedFiles answers with the files of the workspace that a task changed last, as far
 // as whoever asks can open the task.
 func (b *Board) ListTouchedFiles(w http.ResponseWriter, r *http.Request) {
-	work := workOf(b.store.TasksForPrincipal(r.Context(), principalFromRequest(r), true))
+	work := workOf(b.store.ListTasks(r.Context(), true))
 	files := []shipping.TouchedFile{}
 	for _, folder := range b.Folders() {
 		if !gitref.HasCommit(folder) {

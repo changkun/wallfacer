@@ -9,44 +9,23 @@ import (
 	"net/http"
 
 	"github.com/google/uuid"
-
-	"latere.ai/x/wallfacer/internal/workspace"
 )
 
 // The address of everything about a workspace starts with
 // /api/o/{org}/w/{workspace}. This file is the only place that reads it.
 
-const (
-	// localOrg is the organization in the address where nobody is signed in: all
-	// workspaces are those of the one person who uses the computer.
-	localOrg = "local"
-	// personalOrg is the organization in the address of a person who is signed in
-	// and works for none.
-	personalOrg = "personal"
-)
-
-// orgOf returns the organization whose workspaces a caller sees.
-func orgOf(caller *workspace.Principal) string {
-	switch {
-	case caller == nil:
-		return localOrg
-	case caller.OrgID == "":
-		return personalOrg
-	default:
-		return caller.OrgID
-	}
-}
+// localOrg is the organization in the address of every workspace. All of them are those of the
+// person at the computer, and to whom one belongs is said by the workspace.
+const localOrg = "local"
 
 // InWorkspace hands a request to the board of the workspace that its address
-// names, and opens the board when it is not open. A workspace that the caller may
-// not see is answered like one that does not exist, for every method, so that no
-// route about a workspace has to ask. The context of the request ends when the
+// names, and opens the board when it is not open. The context of the request ends when the
 // workspace is deleted, and names the caller to the store, whose events and messages
 // say who caused them.
 func (h *Handler) InWorkspace(serve func(*Board, http.ResponseWriter, *http.Request)) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
-		ws, visible := h.visibleWorkspace(r, r.PathValue("workspace"))
-		if !visible || r.PathValue("org") != orgOf(h.caller(r)) {
+		ws, found := h.findWorkspace(r.Context(), r.PathValue("workspace"))
+		if !found {
 			fail(w, r, failWorkspaceNotFound, nil)
 			return
 		}
@@ -77,7 +56,7 @@ func (h *Handler) AtWorkspace(id string, do func(*Board) error) error {
 
 // WithTask hands a request to the board together with the id of the task that
 // its address names. It answers the request itself when the board has no such
-// task or the caller may not see it, so that no route about a task has to ask.
+// task, so that no route about a task has to ask.
 // A part of a task can only be looked at by this, see [WithTaskOrPart].
 func WithTask(serve func(*Board, http.ResponseWriter, *http.Request, uuid.UUID)) func(*Board, http.ResponseWriter, *http.Request) {
 	return func(b *Board, w http.ResponseWriter, r *http.Request) {
@@ -104,7 +83,7 @@ func (b *Board) taskOf(w http.ResponseWriter, r *http.Request, orPart bool) (id 
 	if !ok {
 		return id, false
 	}
-	task, found := b.store.FindTask(r.Context(), principalFromRequest(r), id)
+	task, found := b.store.FindTask(r.Context(), id)
 	switch {
 	case !found:
 		fail(w, r, failTaskNotFound, nil)

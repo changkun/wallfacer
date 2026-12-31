@@ -65,7 +65,7 @@ func TestTaskFilter(t *testing.T) {
 		created[1].ID.String()[1:14]:     {},
 		"#bug " + created[0].ID.String(): {bug},
 	} {
-		found, err := s.SearchTasks(ctx, nil, text)
+		found, err := s.SearchTasks(ctx, text)
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -95,7 +95,7 @@ func TestTaskFilter(t *testing.T) {
 		if err != nil || page.Total != 3 {
 			t.Errorf("%q: the archive has %d tasks, %v, want all 3", text, page.Total, err)
 		}
-		if found, err := s.SearchTasks(ctx, nil, text); err != nil || len(found) != 0 {
+		if found, err := s.SearchTasks(ctx, text); err != nil || len(found) != 0 {
 			t.Errorf("%q: the search finds %d, %v, want none", text, len(found), err)
 		}
 	}
@@ -124,7 +124,7 @@ func TestSearchTasks_Snippet(t *testing.T) {
 		`#"needs review" parser`: {"title", "Parser"},
 		task.ID.String()[:9]:     {"id", task.ID.String()},
 	} {
-		found, err := s.SearchTasks(ctx, nil, text)
+		found, err := s.SearchTasks(ctx, text)
 		if err != nil || len(found) != 1 {
 			t.Fatalf("%q: found %v, %v, want the task", text, found, err)
 		}
@@ -134,15 +134,15 @@ func TestSearchTasks_Snippet(t *testing.T) {
 	}
 }
 
-// The search holds the tasks a person may see, the last changed first.
-func TestSearchTasks_WhoSeesWhat(t *testing.T) {
+// The search has the last changed first.
+func TestSearchTasks_TheLastChangedFirst(t *testing.T) {
 	ctx := context.Background()
 	s, err := storetest.NewFileStore(t, t.TempDir())
 	if err != nil {
 		t.Fatal(err)
 	}
 	created, err := s.CreateTasks(ctx, []store.TaskCreateOptions{
-		{Prompt: "parser one", OrgID: "globex"}, {Prompt: "parser two", OrgID: "acme"}, {Prompt: "parser three", OrgID: "globex"},
+		{Prompt: "parser one"}, {Prompt: "a page"}, {Prompt: "parser three"},
 	})
 	if err != nil {
 		t.Fatal(err)
@@ -150,11 +150,11 @@ func TestSearchTasks_WhoSeesWhat(t *testing.T) {
 	if err := s.UpdateTaskTurns(ctx, created[0].ID, 2); err != nil {
 		t.Fatal(err)
 	}
-	found, err := s.SearchTasks(ctx, &store.Principal{Sub: "bob", OrgID: "globex"}, "parser")
+	found, err := s.SearchTasks(ctx, "parser")
 	if err != nil {
 		t.Fatal(err)
 	}
 	if len(found) != 2 || found[0].ID != created[0].ID || found[1].ID != created[2].ID {
-		t.Errorf("found %v, want the two of the organization, the changed one first", found)
+		t.Errorf("found %v, want the two with the word, the changed one first", found)
 	}
 }

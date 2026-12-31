@@ -216,7 +216,7 @@ func look(ctx context.Context, t *testing.T, s *store.Store, id uuid.UUID) view 
 	} {
 		columns[status] = s.CountByStatus(status)
 	}
-	found, err := s.SearchTasks(ctx, nil, "changed")
+	found, err := s.SearchTasks(ctx, "changed")
 	if err != nil {
 		t.Fatal(err)
 	}

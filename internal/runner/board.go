@@ -5,7 +5,6 @@ package runner
 
 import (
 	"cmp"
-	"context"
 	"encoding/json/v2"
 	"fmt"
 	"maps"
@@ -76,16 +75,6 @@ type BoardTask struct {
 
 // maxBoardFiles is how many files of a task the board names.
 const maxBoardFiles = 100
-
-// neighbours returns the tasks that the owner of a task may see, itself included.
-// A task without an owner was made while nobody was signed in.
-func neighbours(ctx context.Context, s *store.Store, self uuid.UUID, archived bool) []store.Task {
-	var owner *store.Principal
-	if t, ok := s.FindTask(ctx, nil, self); ok && (t.CreatedBy != "" || t.OrgID != "") {
-		owner = &store.Principal{Sub: t.CreatedBy, OrgID: t.OrgID}
-	}
-	return s.TasksForPrincipal(ctx, owner, archived)
-}
 
 // isOpen reports whether somebody works on a task, or will, so that it reads messages.
 func isOpen(t *store.Task) bool {
@@ -181,7 +170,7 @@ func (r *Runner) generateBoardContextAndMounts(h home, selfTaskID uuid.UUID, mou
 	if h.store == nil {
 		return nil, nil, nil
 	}
-	all := neighbours(r.shutdownCtx, h.store, selfTaskID, false)
+	all := h.store.ListTasks(r.shutdownCtx, false)
 	tasks, elsewhere := inOtherProjects(h.store, selfTaskID, all)
 
 	// Build the set of workspace repo paths the self task is operating on.

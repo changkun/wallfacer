@@ -201,8 +201,8 @@ project, since when, and has the button that is the usual step. A press on the r
 ## Tasks and specs in a conversation
 
 An agent names a task as `[Export the week](task:1a2b3c4d)` and a spec as `[Export](spec:specs/export.md)`. The console shows
-the task as a chip with the mark of its state, which changes as the task does. A press opens it. An ID that is unknown,
-or that the person may not see, leaves the words.
+the task as a chip with the mark of its state, which changes as the task does. A press opens it. An ID that is unknown
+leaves the words.
 
 In the field, **@** finds tasks and specs besides files, and writes the same link. The agent is told the task's title,
 state and where its work is.

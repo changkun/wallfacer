@@ -59,7 +59,7 @@ func (b *Board) RepairBranch(w http.ResponseWriter, r *http.Request) {
 	b.telling.Lock()
 	defer b.telling.Unlock()
 
-	tasks := b.store.TasksForPrincipal(r.Context(), principalFromRequest(r), true)
+	tasks := b.store.ListTasks(r.Context(), true)
 	broken, fails := b.brokenBranch(r.Context(), place, req.Folder, tasks)
 	switch {
 	case !fails && broken.source.Known.Err != nil:
@@ -72,8 +72,7 @@ func (b *Board) RepairBranch(w http.ResponseWriter, r *http.Request) {
 		reply.JSON(w, http.StatusOK, toldTask{Task: *broken.note.Repair, Works: true})
 		return
 	}
-	var owner store.TaskCreateOptions
-	setOwner(r.Context(), &owner)
+	owner := store.TaskCreateOptions{CreatedBy: personIn(r.Context())}
 	told, made, refused := b.repair(r.Context(), broken, store.FromPerson, owner)
 	switch {
 	case refused != nil:
@@ -173,7 +172,7 @@ func (b *Board) TellOfPull(w http.ResponseWriter, r *http.Request) {
 	b.telling.Lock()
 	defer b.telling.Unlock()
 
-	tasks := b.store.TasksForPrincipal(r.Context(), principalFromRequest(r), false)
+	tasks := b.store.ListTasks(r.Context(), false)
 	pull, ok := b.openPull(w, r, place, req.Number, pullsIn(tasks, req.Folder))
 	if !ok {
 		return

@@ -129,7 +129,7 @@ func (b *Board) readEvent(ctx context.Context, event automation.Event) {
 	if proposal.Title == "" || proposal.Same || !b.createsFrom(automation.SourceOf(event.About)) {
 		return
 	}
-	task, refused := b.taskFromEvent(ctx, name, nil)
+	task, refused := b.taskFromEvent(ctx, name, false)
 	if refused != nil {
 		logger.Handler.WarnContext(ctx, "no task was created from an event", "workspace", b.id, "event", name, "error", refused.cause)
 		return
@@ -201,12 +201,12 @@ func (b *Board) isFrom(folder string, about store.About) int {
 	return 0
 }
 
-// taskFromEvent puts the task for an event into the backlog. by is the person who wants it, and
-// nil when nobody was asked. Whoever wants it a second time gets the same one.
+// taskFromEvent puts the task for an event into the backlog, because a person wants it or because
+// nobody was asked. Whoever wants it a second time gets the same one.
 //
 // The task is made before the event is over: when the server stops in between, the task is
 // found, and else there would be none.
-func (b *Board) taskFromEvent(ctx context.Context, name string, by *store.Principal) (*store.Task, *refusal) {
+func (b *Board) taskFromEvent(ctx context.Context, name string, wanted bool) (*store.Task, *refusal) {
 	b.deciding.Lock()
 	defer b.deciding.Unlock()
 	events, err := b.book.Events()
@@ -215,7 +215,7 @@ func (b *Board) taskFromEvent(ctx context.Context, name string, by *store.Princi
 	}
 	event, waits := events[name]
 	if !waits {
-		all := b.store.TasksForPrincipal(ctx, by, true)
+		all := b.store.ListTasks(ctx, true)
 		if i := slices.IndexFunc(all, func(t store.Task) bool { return t.About != nil && automation.NameOf(*t.About) == name }); i >= 0 {
 			return &all[i], nil
 		}
@@ -226,11 +226,11 @@ func (b *Board) taskFromEvent(ctx context.Context, name string, by *store.Princi
 		opts.Title, opts.Project = p.Title, b.projectAfter(p.Project)
 	}
 	trigger := store.TriggerUser
-	if by != nil {
-		opts.CreatedBy, opts.OrgID = by.Sub, by.OrgID
+	if wanted {
+		opts.CreatedBy = personIn(ctx)
 	} else {
 		ws := b.record()
-		opts.CreatedBy, opts.OrgID, trigger = ws.CreatedBy, ws.OrgID, triggerOf(event.About)
+		opts.CreatedBy, trigger = ws.CreatedBy, triggerOf(event.About)
 	}
 	task, err := b.createOne(ctx, trigger, work.Wait, opts)
 	if err == nil {
@@ -270,11 +270,7 @@ func (b *Board) CreateFromEvent(w http.ResponseWriter, r *http.Request) {
 	if !ok {
 		return
 	}
-	who := principalFromRequest(r)
-	if who == nil {
-		who = &store.Principal{}
-	}
-	task, refused := b.taskFromEvent(r.Context(), req.ID, who)
+	task, refused := b.taskFromEvent(r.Context(), req.ID, true)
 	if refused != nil {
 		refused.answer(w, r)
 		return

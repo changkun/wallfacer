@@ -137,7 +137,7 @@ func writtenUp(n notes.Note) string {
 func (b *Board) startPlanned(ctx context.Context, s calendar.Step) error {
 	owner, e := b.record(), s.Event
 	task, err := b.createOne(ctx, store.TriggerUser, work.Wait, store.TaskCreateOptions{
-		Prompt: s.Plan.Task, ScheduledAt: new(time.Now()), CreatedBy: owner.CreatedBy, OrgID: owner.OrgID,
+		Prompt: s.Plan.Task, ScheduledAt: new(time.Now()), CreatedBy: owner.CreatedBy,
 		FromEvent: &store.EventOrigin{Calendar: e.Calendar, UID: e.UID, Start: e.Start, AllDay: e.AllDay, Title: e.Title},
 	})
 	if err != nil {

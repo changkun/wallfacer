@@ -35,7 +35,7 @@ func shipsFrom(t *testing.T, s shipchoice.Shipping, folders ...string) (dir stri
 	dir = t.TempDir()
 	mgr := workspacetest.Manager(t, dir)
 	s.Release = shipchoice.ReleaseNone
-	ws, err := mgr.Create("", folders, nil)
+	ws, err := mgr.Create("", folders, "")
 	if err == nil {
 		_, err = mgr.Update(ws.ID, func(w *workspace.Workspace) error { w.Shipping = s; return nil })
 	}
@@ -50,7 +50,7 @@ func shipsFrom(t *testing.T, s shipchoice.Shipping, folders ...string) (dir stri
 func serverIn(t *testing.T, dir string, rules []rule, configure ...func(*runner.RunnerConfig)) *bench {
 	t.Helper()
 	mgr := workspacetest.Manager(t, dir)
-	all, err := mgr.ListWorkspaces(nil)
+	all, err := mgr.ListWorkspaces()
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -89,7 +89,7 @@ func (b *bench) checked(command string) *bench {
 func (b *bench) set(change func(*workspace.Workspace)) {
 	b.t.Helper()
 	mgr := b.cfg.WorkspaceManager
-	all, err := mgr.ListWorkspaces(nil)
+	all, err := mgr.ListWorkspaces()
 	if err == nil {
 		_, err = mgr.Update(all[0].ID, func(w *workspace.Workspace) error { change(w); return nil })
 	}
@@ -687,7 +687,7 @@ func TestLine_AFolderWithoutHistory(t *testing.T) {
 // key returns the key of the workspace.
 func (b *bench) key() string {
 	b.t.Helper()
-	all, err := b.cfg.WorkspaceManager.ListWorkspaces(nil)
+	all, err := b.cfg.WorkspaceManager.ListWorkspaces()
 	if err != nil {
 		b.t.Fatal(err)
 	}

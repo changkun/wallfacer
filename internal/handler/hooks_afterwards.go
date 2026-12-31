@@ -38,7 +38,7 @@ func (h *Handler) MakeTaskAfter(ctx context.Context, workspace string, task stor
 	}
 	defer leave()
 	owner := b.record()
-	task.CreatedBy, task.OrgID, task.ScheduledAt = cmp.Or(task.CreatedBy, owner.CreatedBy), cmp.Or(task.OrgID, owner.OrgID), new(time.Now())
+	task.CreatedBy, task.ScheduledAt = cmp.Or(task.CreatedBy, owner.CreatedBy), new(time.Now())
 	_, err = b.createOne(ctx, store.TriggerSystem, work.Wait, task)
 	return err
 }
@@ -112,7 +112,7 @@ func (b *Board) failedAfterwards(tasks []store.Task) map[string]*need {
 	needs := map[string]*need{}
 	for _, t := range tasks {
 		if i := slices.IndexFunc(t.Hooks, wrong); i >= 0 && t.Status == store.TaskStatusDone && !t.Archived {
-			needs[t.ID.String()] = &need{Kind: InboxTask, Title: t.Label(), project: &t.Project, about: t.ID, Task: &t, stop: stopAfterwards(t.Hooks[i]), At: lastSeen(t.Hooks[i]), Path: pathOfTask(&t)}
+			needs[t.ID.String()] = &need{Kind: InboxTask, Title: t.Label(), project: &t.Project, Task: &t, stop: stopAfterwards(t.Hooks[i]), At: lastSeen(t.Hooks[i]), Path: pathOfTask(&t)}
 		}
 	}
 	for _, run := range released {

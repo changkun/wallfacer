@@ -134,7 +134,7 @@ A spec is written by a chat, which knows nothing of the note, because a spec is 
 
 The console draws a proposal in the text, in place of its entry under **To do**, so what there is to do stands once. The file keeps the entry. The two are found by their words (`ui/markdown/parts.ts`): marks and case do not count, and for whom it is stands in front as `answer.text` writes it. A proposal whose entry is not in the text any more is drawn below the others, because it still waits for a decision. Nobody can write in such an entry, since the task would get the words of the proposal and not the ones that were typed.
 
-A note keeps the ID of a task and not its title: not everybody who may read the note may see every task.
+A note keeps the ID of a task and not its title, which can change.
 
 ## What Agents Are Told
 

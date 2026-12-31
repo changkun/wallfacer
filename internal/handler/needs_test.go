@@ -65,13 +65,8 @@ func waitsUnder(t *testing.T, first func(t *testing.T, a *api), test func(t *tes
 	})
 }
 
-// wantTold compares the notices but for the tasks that they tell of.
 func wantTold(t *testing.T, got []notice.Notice, want ...notice.Notice) {
 	t.Helper()
-	got = slices.Clone(got)
-	for i := range got {
-		got[i].Tasks = nil
-	}
 	if !reflect.DeepEqual(got, want) && len(got)+len(want) > 0 {
 		t.Errorf("the person is told:\n %+v\nwant:\n %+v", got, want)
 	}
@@ -168,13 +163,10 @@ func TestNeeds_AgainAfterTheTaskWentOn(t *testing.T) {
 
 func TestNeeds_SeveralAreOneNotice(t *testing.T) {
 	waits(t, func(t *testing.T, a *api, told func() []notice.Notice) {
-		both := []uuid.UUID{a.seed(t, store.TaskStatusWaiting, ""), a.seed(t, store.TaskStatusFailed, "")}
+		a.seed(t, store.TaskStatusWaiting, "")
+		a.seed(t, store.TaskStatusFailed, "")
 		time.Sleep(aMoment)
-		got := told()
-		wantTold(t, got, notice.Notice{Title: "2 things wait for you", Text: "add a parser, add a parser · parser", Path: "/inbox", Workspace: a.ws})
-		if len(got) != 1 || len(got[0].Tasks) != 2 || !slices.Contains(got[0].Tasks, both[0]) || !slices.Contains(got[0].Tasks, both[1]) {
-			t.Errorf("the notice tells of the tasks %+v, want %v", got, both)
-		}
+		wantTold(t, told(), notice.Notice{Title: "2 things wait for you", Text: "add a parser, add a parser · parser", Path: "/inbox", Workspace: a.ws})
 	})
 }
 

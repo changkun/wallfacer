@@ -7,8 +7,6 @@ import (
 	"context"
 	"sync"
 	"time"
-
-	"latere.ai/x/wallfacer/internal/store"
 )
 
 // A page that shows the Inbox asks for it as long as it is open. If that used the boards, all of
@@ -25,31 +23,11 @@ const (
 	restsFor = time.Hour
 )
 
-// atRest is what waits in the workspaces whose board is closed, for each person who asks.
+// atRest is what waits in the workspaces whose board is closed.
 type atRest struct {
 	mu    sync.Mutex
-	of    map[string]map[viewer]*restingNeeds // by workspace
-	wrong map[string]string                   // by workspace, what could not be read there last
-}
-
-// A viewer is who sees tasks, in a form that can be a key. The zero viewer sees all.
-type viewer struct {
-	signedIn bool
-	is       store.Principal
-}
-
-func viewerOf(who *store.Principal) viewer {
-	if who == nil {
-		return viewer{}
-	}
-	return viewer{true, *who}
-}
-
-func (v viewer) principal() *store.Principal {
-	if !v.signedIn {
-		return nil
-	}
-	return &v.is
+	of    map[string]*restingNeeds // by workspace
+	wrong map[string]string        // by workspace, what could not be read there last
 }
 
 type restingNeeds struct {
@@ -60,52 +38,42 @@ type restingNeeds struct {
 }
 
 // expect notes that somebody asks for what waits in a workspace.
-func (a *atRest) expect(workspace string, who viewer) {
+func (a *atRest) expect(workspace string) {
 	a.mu.Lock()
 	defer a.mu.Unlock()
 	if a.of == nil {
-		a.of = map[string]map[viewer]*restingNeeds{}
+		a.of = map[string]*restingNeeds{}
 	}
 	if a.of[workspace] == nil {
-		a.of[workspace] = map[viewer]*restingNeeds{}
+		a.of[workspace] = &restingNeeds{}
 	}
-	if a.of[workspace][who] == nil {
-		a.of[workspace][who] = &restingNeeds{}
-	}
-	a.of[workspace][who].asked = time.Now()
+	a.of[workspace].asked = time.Now()
 }
 
-// leftFor returns what the board has left behind for somebody. ok is false when there is nothing
-// that is still good.
-func (a *atRest) leftFor(workspace string, who viewer) (needs map[string]*need, ok bool, err error) {
+// leftIn returns what the board has left behind. ok is false when there is nothing that is still
+// good.
+func (a *atRest) leftIn(workspace string) (needs map[string]*need, ok bool, err error) {
 	a.mu.Lock()
 	defer a.mu.Unlock()
-	r := a.of[workspace][who]
+	r := a.of[workspace]
 	if r == nil || r.left.IsZero() || time.Since(r.left) > restsFor {
 		return nil, false, nil
 	}
 	return r.needs, true, r.err
 }
 
-// awaited returns who has asked for what waits in a workspace a short time ago, and forgets the
-// others.
-func (a *atRest) awaited(workspace string) (all []viewer) {
+// awaited reports whether somebody has asked for what waits in a workspace a short time ago.
+func (a *atRest) awaited(workspace string) bool {
 	a.mu.Lock()
 	defer a.mu.Unlock()
-	for who, r := range a.of[workspace] {
-		if time.Since(r.asked) > askedFor {
-			delete(a.of[workspace], who)
-			continue
-		}
-		all = append(all, who)
-	}
-	return all
+	r := a.of[workspace]
+	return r != nil && time.Since(r.asked) <= askedFor
 }
 
-func (a *atRest) leave(workspace string, who viewer, needs map[string]*need, err error) {
+func (a *atRest) leave(workspace string, needs map[string]*need, err error) {
 	a.mu.Lock()
 	defer a.mu.Unlock()
-	if r := a.of[workspace][who]; r != nil {
+	if r := a.of[workspace]; r != nil {
 		r.left, r.needs, r.err = time.Now(), needs, err
 	}
 }
@@ -134,16 +102,15 @@ func (a *atRest) isNews(workspace string, err error) bool {
 	return before != err.Error()
 }
 
-// waitingIn returns what waits in a workspace for the person whom ctx names. A board that is
-// closed is opened for it, unless it has left behind what waits.
+// waitingIn returns what waits in a workspace. A board that is closed is opened for it, unless it
+// has left behind what waits.
 func (h *Handler) waitingIn(ctx context.Context, id string) (needs map[string]*need, err error) {
-	who := principalFrom(ctx)
-	ask := func(b *Board) { needs, err = b.waiting(ctx, who) }
-	h.atRest.expect(id, viewerOf(who))
+	ask := func(b *Board) { needs, err = b.waiting(ctx) }
+	h.atRest.expect(id)
 	if h.whileOpen(id, ask) {
 		return needs, err
 	}
-	if left, ok, err := h.atRest.leftFor(id, viewerOf(who)); ok {
+	if left, ok, err := h.atRest.leftIn(id); ok {
 		return left, err
 	}
 	closed := h.AtWorkspace(id, func(b *Board) error {
@@ -166,8 +133,9 @@ func (b *Board) awaitProduction(ctx context.Context) {
 
 // leaveNeeds leaves behind what waits in a board that closes.
 func (b *Board) leaveNeeds() {
-	for _, who := range b.atRest.awaited(b.id) {
-		needs, err := b.waiting(context.Background(), who.principal())
-		b.atRest.leave(b.id, who, needs, err)
+	if !b.atRest.awaited(b.id) {
+		return
 	}
+	needs, err := b.waiting(context.Background())
+	b.atRest.leave(b.id, needs, err)
 }

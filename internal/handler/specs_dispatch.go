@@ -143,6 +143,7 @@ func (b *Board) dispatchedTasks(ctx context.Context, plan spec.DispatchPlan) []s
 	for i, p := range plan.Specs {
 		options[i] = store.TaskCreateOptions{
 			ID:               p.TaskID,
+			CreatedBy:        personIn(ctx),
 			Title:            cmp.Or(p.Spec.Title, spec.TitleFromFilename(p.File.Path)),
 			Prompt:           p.Spec.Body,
 			SpecSourcePath:   p.File.Path,
@@ -150,7 +151,6 @@ func (b *Board) dispatchedTasks(ctx context.Context, plan spec.DispatchPlan) []s
 			Project:          b.projectAfter(b.projectOfSpec(p.File.Folder, p.File.Path)),
 			DependsOn:        p.WaitsFor,
 		}
-		setOwner(ctx, &options[i])
 	}
 	return options
 }
@@ -197,11 +197,10 @@ func (b *Board) undispatchSpec(ctx context.Context, s *store.Store, places []spe
 		return change, "", &refusal{failure: failSpecNotDispatched}
 	}
 	id := *parsed.DispatchedTaskID
-	if err := b.cancelLinkedTask(ctx, s, id); errors.Is(err, errTaskHidden) {
-		return change, "", &refusal{failure: failTaskNotFound}
-	} else if _, landing := errors.AsType[*work.StatusError](err); landing {
-		return change, "", &refusal{failure: failSpecTaskCommitting, cause: err}
-	} else if err != nil {
+	if err := b.cancelLinkedTask(ctx, s, id); err != nil {
+		if _, landing := errors.AsType[*work.StatusError](err); landing {
+			return change, "", &refusal{failure: failSpecTaskCommitting, cause: err}
+		}
 		return change, "", &refusal{failure: failSpecTaskNotCancelled, cause: err}
 	}
 	if change, err = f.Unlink(); err != nil {
@@ -210,12 +209,8 @@ func (b *Board) undispatchSpec(ctx context.Context, s *store.Store, places []spe
 	return change, id, nil
 }
 
-// errTaskHidden is returned for a task that the caller may not see.
-var errTaskHidden = errors.New("the task belongs to somebody else")
-
 // cancelLinkedTask cancels the task that a spec names, with the agent that works
-// on it. Nothing is left to do for a task that is finished or gone. It fails with
-// errTaskHidden for one that the caller may not see.
+// on it. Nothing is left to do for a task that is finished or gone.
 func (b *Board) cancelLinkedTask(ctx context.Context, s *store.Store, link string) error {
 	id, err := uuid.Parse(link)
 	if err != nil {
@@ -224,9 +219,6 @@ func (b *Board) cancelLinkedTask(ctx context.Context, s *store.Store, link strin
 	task, err := s.GetTask(ctx, id)
 	if err != nil {
 		return nil //nolint:nilerr // the task was deleted
-	}
-	if !principalFrom(ctx).Sees(task) {
-		return errTaskHidden
 	}
 	if task.Status.IsFinished() {
 		return nil

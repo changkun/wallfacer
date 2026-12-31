@@ -129,7 +129,7 @@ func gitOf(ctx context.Context, folder string) folderGit {
 	return s
 }
 
-// GitStatus returns git status for every workspace visible to the caller.
+// GitStatus returns git status for every folder of the workspace.
 func (b *Board) GitStatus(w http.ResponseWriter, r *http.Request) {
 	reply.JSON(w, http.StatusOK, b.collectStatuses(r.Context()))
 }

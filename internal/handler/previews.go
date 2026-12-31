@@ -11,7 +11,6 @@ import (
 	"net/http"
 	"os"
 	"reflect"
-	"slices"
 
 	"github.com/google/uuid"
 
@@ -83,7 +82,7 @@ func (b *Board) previewKey(w http.ResponseWriter, r *http.Request) (key preview.
 		fail(w, r, failInvalidID, err)
 		return key, nil, false
 	}
-	found, ok := b.store.FindTask(r.Context(), principalFromRequest(r), id)
+	found, ok := b.store.FindTask(r.Context(), id)
 	if !ok {
 		fail(w, r, failTaskNotFound, nil)
 		return key, nil, false
@@ -197,17 +196,9 @@ func (b *Board) PreviewOutput(w http.ResponseWriter, r *http.Request) {
 	}
 }
 
-// sendPreviews sends the previews of the workspace unless the client knows them. Those of
-// tasks that the viewer may not see are left out.
-func (s *boardStream) sendPreviews(ctx context.Context) error {
-	now := slices.DeleteFunc(s.runner.Previews().Of(s.id), func(p preview.State) bool {
-		id, err := uuid.Parse(p.Of)
-		if err != nil {
-			return false // that of the folders
-		}
-		_, sees := s.store.FindTask(ctx, s.viewer, id)
-		return !sees
-	})
+// sendPreviews sends the previews of the workspace unless the client knows them.
+func (s *boardStream) sendPreviews() error {
+	now := s.runner.Previews().Of(s.id)
 	if s.apps != nil && reflect.DeepEqual(s.apps, now) {
 		return nil
 	}

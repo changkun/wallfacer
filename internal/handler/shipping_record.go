@@ -25,7 +25,7 @@ var (
 // them here.
 func (b *Board) tasksOf(r *http.Request, folder string, change record.Change) []shipping.TaskName {
 	tasks := []shipping.TaskName{}
-	for _, t := range b.store.TasksForPrincipal(r.Context(), principalFromRequest(r), true) {
+	for _, t := range b.store.ListTasks(r.Context(), true) {
 		named := slices.ContainsFunc(change.Entries, func(e record.Entry) bool { return strings.HasPrefix(t.ID.String(), e.Task) })
 		if named || t.CommitHashes[folder] == change.Commit {
 			tasks = append(tasks, shipping.TaskName{ID: t.ID, Title: t.Label()})

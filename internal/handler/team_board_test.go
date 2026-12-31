@@ -393,14 +393,14 @@ func TestTeamBoard_Take(t *testing.T) {
 	}
 	wantReply(t, bob.do(http.MethodGet, "/team/tasks/"+k.ID, ""), http.StatusOK, `"add a parser"`)
 	wantReply(t, bob.do(http.MethodGet, "/team/tasks/nothing", ""), http.StatusNotFound, `team_task_not_found`)
-	_, err := bob.m.Update(bob.ws, func(ws *workspace.Workspace) error { ws.CreatedBy, ws.OrgID = "bob", "acme"; return nil })
+	_, err := bob.m.Update(bob.ws, func(ws *workspace.Workspace) error { ws.CreatedBy = "bob"; return nil })
 	must(t, err)
 	bob.owns(k.ID, `{"do":"take"}`, http.StatusOK, k.ID)
 	task := bob.has("add a parser", anyTask) // without waiting for the next look
-	if task.CreatedBy != "bob" || task.OrgID != "acme" {
-		t.Errorf("the task is of %q in %q, and not of whom the workspace is", task.CreatedBy, task.OrgID)
+	if task.CreatedBy != "bob" {
+		t.Errorf("the task is of %q, and not of whom the workspace is", task.CreatedBy)
 	}
-	_, err = bob.m.Update(bob.ws, func(ws *workspace.Workspace) error { ws.CreatedBy, ws.OrgID = "", ""; return nil })
+	_, err = bob.m.Update(bob.ws, func(ws *workspace.Workspace) error { ws.CreatedBy = ""; return nil })
 	must(t, err)
 	if task.ID.String() != k.ID || task.Status != store.TaskStatusBacklog {
 		t.Errorf("the task here is %+v", task)

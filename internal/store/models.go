@@ -332,11 +332,6 @@ type Task struct {
 	// claims.
 	CreatedBy string `json:"created_by,omitempty"`
 
-	// OrgID is the organization that owns this task, empty for a task of
-	// nobody and for one of a person who works for no organization.
-	// TasksForPrincipal says who sees it.
-	OrgID string `json:"org_id,omitempty"`
-
 	// Worktree isolation fields (populated when task moves to in_progress).
 	WorktreePaths map[string]string `json:"worktree_paths,omitempty"` // host repoPath → worktree path
 	BranchName    string            `json:"branch_name,omitempty"`    // "task/<uuid8>"

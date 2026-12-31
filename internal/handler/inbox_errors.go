@@ -115,7 +115,7 @@ func aboutError(n production.News) store.About {
 }
 
 func (b *Board) eventFromError(ctx context.Context, n production.News) *refusal {
-	details, err := b.lookInto(ctx, nil, n.Source.ID, n.ID)
+	details, err := b.lookInto(ctx, n.Source.ID, n.ID)
 	if err != nil {
 		return productionRefusal(err)
 	}

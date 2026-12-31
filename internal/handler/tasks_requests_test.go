@@ -50,25 +50,25 @@ func TestTaskRequest_BatchRefusals(t *testing.T) {
 	}
 }
 
-// Tasks of a batch belong to the signed-in caller, and may depend on tasks that
+// Tasks of a batch have the name of the signed-in caller, and may depend on tasks that
 // have dependencies of their own.
 func TestTaskRequest_BatchRecordsOwnerAndOuterDependencies(t *testing.T) {
 	t.Parallel()
 	a := newAPI(t)
 	first := a.seed(t, store.TaskStatusBacklog, "")
 	second, err := a.s.CreateTaskWithOptions(t.Context(), store.TaskCreateOptions{
-		Prompt: "after first", DependsOn: []string{first.String()}, OrgID: "org-1",
+		Prompt: "after first", DependsOn: []string{first.String()},
 	})
 	must(t, err)
 	body := `{"tasks":[{"prompt":"last","depends_on_refs":["` + second.ID.String() + `"]}]}`
-	a.signIn(t, "user-1", "org-1")
+	a.signIn("user-1")
 	rec := a.do(http.MethodPost, "/tasks/batch", body)
 	wantReply(t, rec, http.StatusCreated, "")
 	got := decode[struct {
 		Tasks []store.Task `json:"tasks"`
 	}](t, rec).Tasks
-	if len(got) != 1 || got[0].CreatedBy != "user-1" || got[0].OrgID != "org-1" {
-		t.Fatalf("created = %+v, want one task of user-1 in org-1", got)
+	if len(got) != 1 || got[0].CreatedBy != "user-1" {
+		t.Fatalf("created = %+v, want one task of user-1", got)
 	}
 	if !slices.Equal(got[0].DependsOn, []string{second.ID.String()}) {
 		t.Errorf("depends on %v, want %s", got[0].DependsOn, second.ID)

@@ -84,7 +84,7 @@ func idsOf(tasks []store.Task) []uuid.UUID {
 // A list of tasks has no part of one, whichever list it is.
 func TestParts_NoListHasThem(t *testing.T) {
 	s := newSplit(t)
-	ctx, alice := t.Context(), &store.Principal{Sub: "alice"}
+	ctx := t.Context()
 	want := []uuid.UUID{s.other, s.lead}
 	same := func(name string, got []store.Task, want ...uuid.UUID) {
 		t.Helper()
@@ -94,17 +94,16 @@ func TestParts_NoListHasThem(t *testing.T) {
 	}
 	same("ListTasks", s.ListTasks(ctx, true), want...)
 	same("ListTasksByStatus", s.ListTasksByStatus(ctx, store.TaskStatusBacklog), want...)
-	same("TasksForPrincipal", s.TasksForPrincipal(ctx, alice, true), want...)
-	if found, err := s.SearchTasks(ctx, alice, "do"); err != nil || len(found) != 0 {
+	if found, err := s.SearchTasks(ctx, "do"); err != nil || len(found) != 0 {
 		t.Errorf("the search finds %d parts (%v)", len(found), err)
 	}
 
 	s.becomes(t, "first", store.TaskStatusInProgress)
-	if n := s.CountForPrincipal(alice); n != (store.OpenCount{}) {
+	if n := s.CountOpen(); n != (store.OpenCount{}) {
 		t.Errorf("%+v are counted, want none, since both tasks are in the backlog", n)
 	}
 	must(t, s.ForceUpdateTaskStatus(ctx, s.lead, store.TaskStatusWaiting))
-	if n := s.CountForPrincipal(alice); n != (store.OpenCount{AtWork: 1}) {
+	if n := s.CountOpen(); n != (store.OpenCount{AtWork: 1}) {
 		t.Errorf("%+v are counted, want the one task at work whose part goes on", n)
 	}
 	s.becomes(t, "first", store.TaskStatusDone)
@@ -113,14 +112,14 @@ func TestParts_NoListHasThem(t *testing.T) {
 	if page, err := s.ArchivedTasks(ctx, store.ArchiveQuery{Limit: 10}); err != nil || page.Total != 0 {
 		t.Errorf("the archive has %d parts (%v)", page.Total, err)
 	}
-	if summaries, err := s.ListSummaries(ctx, alice); err != nil || len(summaries) != 1 {
+	if summaries, err := s.ListSummaries(ctx); err != nil || len(summaries) != 1 {
 		t.Errorf("there are %d summaries (%v), want that of the task", len(summaries), err)
 	}
 	must(t, s.DeleteTask(ctx, s.lead, ""))
 	deleted, err := s.ListDeletedTasks(ctx)
 	must(t, err)
 	same("ListDeletedTasks", deleted, s.lead)
-	if trash := s.DeletedTasks(ctx, alice); len(trash) != 1 {
+	if trash := s.DeletedTasks(ctx); len(trash) != 1 {
 		t.Errorf("the trash has %d tasks, want 1", len(trash))
 	}
 }
@@ -143,12 +142,12 @@ func TestParts_AmongAllWork(t *testing.T) {
 	if n := s.CountByStatus(store.TaskStatusInProgress); n != 1 {
 		t.Errorf("%d agents work, want 1: a part takes a place", n)
 	}
-	all, _, err := s.ListTasksAndSeq(ctx, &store.Principal{Sub: "alice"}, false)
+	all, _, err := s.ListTasksAndSeq(ctx, false)
 	if err != nil || len(all) != 5 {
 		t.Errorf("the page gets %d tasks and parts (%v), want 5", len(all), err)
 	}
 	must(t, s.SetTaskArchived(ctx, s.lead, true))
-	if all, _, err := s.ListTasksAndSeq(ctx, nil, false); err != nil || len(all) != 1 {
+	if all, _, err := s.ListTasksAndSeq(ctx, false); err != nil || len(all) != 1 {
 		t.Errorf("without the archive the page gets %d tasks and parts (%v), want 1", len(all), err)
 	}
 }

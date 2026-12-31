@@ -212,7 +212,7 @@ func (h *Handler) workspaceDTO(r *http.Request, ws workspace.Workspace) workspac
 	}
 	return workspaceDTO{
 		ID:            ws.ID,
-		Org:           orgOf(h.caller(r)),
+		Org:           localOrg,
 		Name:          ws.Name,
 		Folders:       append([]string{}, ws.Folders...), // [] and not null for one without folders
 		MaxParallel:   ws.MaxParallel,
@@ -238,33 +238,16 @@ func (h *Handler) workspaceDTO(r *http.Request, ws workspace.Workspace) workspac
 	}
 }
 
-// caller returns the person whose workspaces a request sees and who owns those
-// that it creates. It is nil for a caller who is not signed in, who sees all of
-// them, on this computer as well as on a server.
-func (h *Handler) caller(r *http.Request) *workspace.Principal { return callerFrom(r.Context()) }
-
-func callerFrom(ctx context.Context) *workspace.Principal {
-	if p := principalFrom(ctx); p != nil {
-		return &workspace.Principal{Sub: p.Sub, OrgID: p.OrgID}
-	}
-	return nil
-}
-
-// visibleWorkspace returns the workspace with this id, and false when there is
-// none that the caller may see.
-func (h *Handler) visibleWorkspace(r *http.Request, id string) (workspace.Workspace, bool) {
+// findWorkspace returns the workspace with this id, and false when there is none.
+func (h *Handler) findWorkspace(ctx context.Context, id string) (workspace.Workspace, bool) {
 	ws, found, err := h.workspace.WorkspaceByID(id)
 	if err != nil {
-		logger.Handler.ErrorContext(r.Context(), "the workspaces cannot be read", "error", err)
+		logger.Handler.ErrorContext(ctx, "the workspaces cannot be read", "error", err)
 	}
-	if !found {
-		return workspace.Workspace{}, false
-	}
-	return ws, len(workspace.WorkspacesForPrincipal([]workspace.Workspace{ws}, h.caller(r))) == 1
+	return ws, found
 }
 
-// workspaceList has the workspaces that the caller may see, the one opened last
-// first.
+// workspaceList has the workspaces, the one opened last first.
 //
 //ts:export WorkspaceList
 type workspaceList struct {
@@ -296,9 +279,9 @@ func (h *Handler) proposed(ctx context.Context, known []workspace.Workspace) *st
 	return &startedIn{Folder: folder, Branch: branch, Code: hasCode(folder)}
 }
 
-// ListWorkspaces returns the workspaces that the caller may see.
+// ListWorkspaces returns the workspaces.
 func (h *Handler) ListWorkspaces(w http.ResponseWriter, r *http.Request) {
-	list, err := h.workspace.ListWorkspaces(h.caller(r))
+	list, err := h.workspace.ListWorkspaces()
 	if err != nil {
 		fail(w, r, failWorkspaceNotRead, err)
 		return
@@ -310,7 +293,7 @@ func (h *Handler) ListWorkspaces(w http.ResponseWriter, r *http.Request) {
 	reply.JSON(w, http.StatusOK, workspaceList{Workspaces: out, FolderWindow: h.host.FolderWindow(r), StartedIn: h.proposed(r.Context(), list)})
 }
 
-// CreateWorkspace creates a workspace that belongs to the caller. It does not
+// CreateWorkspace creates a workspace. It does not
 // open it, see OpenWorkspace.
 func (h *Handler) CreateWorkspace(w http.ResponseWriter, r *http.Request) {
 	req, ok := decodeBody[struct {
@@ -321,7 +304,7 @@ func (h *Handler) CreateWorkspace(w http.ResponseWriter, r *http.Request) {
 	if !ok {
 		return
 	}
-	ws, err := h.workspace.Create(req.Name, req.Folders, h.caller(r), h.asNew(req.Organization))
+	ws, err := h.workspace.Create(req.Name, req.Folders, personIn(r.Context()), h.asNew(req.Organization))
 	if err != nil {
 		failWorkspace(w, r, err, nil, failWorkspaceNotSaved)
 		return
@@ -333,8 +316,8 @@ func (h *Handler) CreateWorkspace(w http.ResponseWriter, r *http.Request) {
 // change of its folders leaves its identity and its history as they are.
 func (h *Handler) UpdateWorkspace(w http.ResponseWriter, r *http.Request) {
 	id := r.PathValue("id")
-	before, visible := h.visibleWorkspace(r, id)
-	if !visible {
+	before, found := h.findWorkspace(r.Context(), id)
+	if !found {
 		fail(w, r, failWorkspaceNotFound, nil)
 		return
 	}
@@ -477,8 +460,8 @@ func (h *Handler) UpdateWorkspace(w http.ResponseWriter, r *http.Request) {
 // requests about it that are still open end.
 func (h *Handler) DeleteWorkspace(w http.ResponseWriter, r *http.Request) {
 	id := r.PathValue("id")
-	ws, visible := h.visibleWorkspace(r, id)
-	if !visible {
+	ws, found := h.findWorkspace(r.Context(), id)
+	if !found {
 		fail(w, r, failWorkspaceNotFound, nil)
 		return
 	}
@@ -495,8 +478,8 @@ func (h *Handler) DeleteWorkspace(w http.ResponseWriter, r *http.Request) {
 // which is where the console starts the next time. It changes nothing for others:
 // each window shows the workspace that its address names.
 func (h *Handler) OpenWorkspace(w http.ResponseWriter, r *http.Request) {
-	ws, visible := h.visibleWorkspace(r, r.PathValue("id"))
-	if !visible {
+	ws, found := h.findWorkspace(r.Context(), r.PathValue("id"))
+	if !found {
 		fail(w, r, failWorkspaceNotFound, nil)
 		return
 	}
@@ -513,7 +496,7 @@ func (h *Handler) OpenFolderAsWorkspace(w http.ResponseWriter, r *http.Request) 
 	if !ok {
 		return
 	}
-	ws, err := h.workspace.ForFolder(req.Path, h.caller(r), h.asNew(req.Organization))
+	ws, err := h.workspace.ForFolder(req.Path, personIn(r.Context()), h.asNew(req.Organization))
 	if err != nil {
 		failWorkspace(w, r, err, nil, failWorkspaceNotOpened)
 		return

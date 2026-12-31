@@ -267,7 +267,7 @@ func (x *taskRun) changeOf(task *store.Task, plan parts.Plan) (split store.Split
 		}
 		split.Add = append(split.Add, store.TaskCreateOptions{
 			ID: ids[p.Name], Kind: store.TaskKindPart, Part: &part, Title: p.Name, Prompt: p.Do, Criteria: criteria, FlowID: flow.Of(p.Agent), DependsOn: after,
-			Sandbox: task.Sandbox, SandboxByActivity: maps.Clone(task.SandboxByActivity), ModelOverride: task.EffectiveModel(), CreatedBy: task.CreatedBy, OrgID: task.OrgID,
+			Sandbox: task.Sandbox, SandboxByActivity: maps.Clone(task.SandboxByActivity), ModelOverride: task.EffectiveModel(), CreatedBy: task.CreatedBy,
 		})
 	}
 	return split, cancelled

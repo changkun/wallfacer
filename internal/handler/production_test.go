@@ -110,8 +110,8 @@ func TestProduction_FromTheErrorToItsTask(t *testing.T) {
 	}
 }
 
-// What a source says about the tasks of others is not for everybody who sees the source.
-func TestProduction_TasksOfAnotherPersonAreHidden(t *testing.T) {
+// An error leads to the task that repairs it and to the one that the release came from.
+func TestProduction_NamesTheTasksOfAnError(t *testing.T) {
 	t.Parallel()
 	f := newShippingFixture(t, byTag)
 	sentry := productiontest.NewSentry(t)
@@ -120,27 +120,22 @@ func TestProduction_TasksOfAnotherPersonAreHidden(t *testing.T) {
 	sentry.Set(issue)
 	ctx := t.Context()
 	about := &store.About{Kind: store.AboutError, Source: source.ID, ID: "71"}
-	_, err := f.s.CreateTaskWithOptions(ctx, store.TaskCreateOptions{Prompt: "a secret plan", CreatedBy: "alice", OrgID: "acme", About: about})
+	_, err := f.s.CreateTaskWithOptions(ctx, store.TaskCreateOptions{Prompt: "repair the total", About: about})
 	must(t, err)
-	landed, err := f.s.CreateTaskWithOptions(ctx, store.TaskCreateOptions{Prompt: "a secret reason", CreatedBy: "alice", OrgID: "acme"})
+	landed, err := f.s.CreateTaskWithOptions(ctx, store.TaskCreateOptions{Prompt: "count the total"})
 	must(t, err)
 	hash := f.commit(t, "report.js")
 	must(t, f.s.UpdateTaskCommitHashes(ctx, landed.ID, map[string]string{f.repo: hash}))
 	f.release(t, hash, "v1.0.0", "")
-	for person, org := range map[string]string{"alice": "acme", "bob": "globex"} {
-		f.signIn(t, person, org)
-		for _, path := range []string{"/production", "/production/sources/" + source.ID + "/errors/71"} {
-			rec := f.do(http.MethodGet, path, "")
-			wantReply(t, rec, http.StatusOK, "total is undefined")
-			for _, secret := range []string{"a secret plan", "a secret reason"} {
-				if sees := strings.Contains(rec.Body.String(), secret); sees != (person == "alice") {
-					t.Errorf("%s sees %q at %s: %t", person, secret, path, sees)
-				}
+	for _, path := range []string{"/production", "/production/sources/" + source.ID + "/errors/71"} {
+		rec := f.do(http.MethodGet, path, "")
+		wantReply(t, rec, http.StatusOK, "total is undefined")
+		for _, task := range []string{"repair the total", "count the total"} {
+			if !strings.Contains(rec.Body.String(), task) {
+				t.Errorf("%s does not name the task %q", path, task)
 			}
 		}
 	}
-	f.signIn(t, "bob", "globex")
-	f.api.connect(t, "", "").waits(t, f.api, 1) // the task that nobody of bob's sees is not for them
 }
 
 func TestProduction_Sources(t *testing.T) {

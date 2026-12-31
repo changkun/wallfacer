@@ -84,14 +84,14 @@ func TestInitServer_AutoPushBecomesAChoice(t *testing.T) {
 		folders = append(folders, folder)
 	}
 	here := shipchoice.Shipping{Land: shipchoice.LandHere, Release: shipchoice.ReleaseNone}
-	chosen, err := m.Create("", folders[:1], nil)
+	chosen, err := m.Create("", folders[:1], "")
 	if err != nil {
 		t.Fatal(err)
 	}
 	if _, err := m.Update(chosen.ID, func(w *workspace.Workspace) error { w.Shipping = here; return nil }); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := m.Create("", folders[1:], nil); err != nil {
+	if _, err := m.Create("", folders[1:], ""); err != nil {
 		t.Fatal(err)
 	}
 	if err := os.WriteFile(env, []byte("# mine\nWALLFACER_AUTO_PUSH=true\nWALLFACER_AUTO_PUSH_THRESHOLD=3\nMY_OWN=1\n"), 0o600); err != nil {
@@ -100,7 +100,7 @@ func TestInitServer_AutoPushBecomesAChoice(t *testing.T) {
 
 	sc := startServer(t, dir, ServerConfig{LogFormat: "text", Addr: "127.0.0.1:0", DataDir: data, EnvFile: env}, testFS(t), testFS(t))
 	t.Cleanup(sc.Shutdown)
-	groups, err := workspace.NewManager(workspace.Config{ConfigDir: dir, DataDir: data, OpenStore: store.NewFileStore}).ListWorkspaces(nil)
+	groups, err := workspace.NewManager(workspace.Config{ConfigDir: dir, DataDir: data, OpenStore: store.NewFileStore}).ListWorkspaces()
 	if err != nil {
 		t.Fatal(err)
 	}

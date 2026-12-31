@@ -101,7 +101,8 @@ func (h *Handler) hasWorkflow(slug string) bool {
 
 // options describes the task to the store, as one of the person asking.
 func (t taskText) options(r *http.Request) store.TaskCreateOptions {
-	o := store.TaskCreateOptions{
+	return store.TaskCreateOptions{
+		CreatedBy:      personIn(r.Context()),
 		Prompt:         t.Prompt,
 		Criteria:       t.Criteria,
 		MountWorktrees: t.MountWorktrees,
@@ -111,16 +112,6 @@ func (t taskText) options(r *http.Request) store.TaskCreateOptions {
 		ScheduledAt:    t.ScheduledAt,
 		DependsOn:      t.DependsOn,
 		Project:        t.Project,
-	}
-	setOwner(r.Context(), &o)
-	return o
-}
-
-// setOwner makes the task one of the person asking. A task without an owner is
-// hidden from everyone who works in an organization.
-func setOwner(ctx context.Context, o *store.TaskCreateOptions) {
-	if p := principalFrom(ctx); p != nil {
-		o.CreatedBy, o.OrgID = p.Sub, p.OrgID
 	}
 }
 
@@ -227,7 +218,7 @@ func checkDependencies(ctx context.Context, s *store.Store, id uuid.UUID, depend
 		if depID == id {
 			return about(failTaskDependencyCycle, dep)
 		}
-		if _, ok := s.FindTask(ctx, principalFrom(ctx), depID); !ok {
+		if _, ok := s.FindTask(ctx, depID); !ok {
 			return about(failTaskDependencyUnknown, dep)
 		}
 		ids = append(ids, depID)

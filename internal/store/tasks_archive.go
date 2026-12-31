@@ -21,12 +21,11 @@ var ErrBadCursor = errors.New("not a cursor of the archived tasks")
 
 // ArchiveQuery selects a page of the archived tasks.
 type ArchiveQuery struct {
-	Principal *Principal // whose tasks; nil for all
-	Project   *string    // whose tasks; nil for those of every project
-	Status    TaskStatus // of the tasks; empty for any
-	Text      string     // what the tasks have to have, as for SearchTasks; empty for all
-	Before    string     // Next of the page before; empty for the first
-	Limit     int
+	Project *string    // whose tasks; nil for those of every project
+	Status  TaskStatus // of the tasks; empty for any
+	Text    string     // what the tasks have to have, as for SearchTasks; empty for all
+	Before  string     // Next of the page before; empty for the first
+	Limit   int
 }
 
 // ArchivePage is a part of the archived tasks, the last changed first. A task
@@ -50,7 +49,7 @@ func (s *Store) ArchivedTasks(_ context.Context, q ArchiveQuery) (ArchivePage, e
 	defer s.mu.RUnlock()
 	var matching []*Task
 	for id, t := range s.tasks {
-		if !t.Archived || t.IsPart() || !q.Principal.Sees(t) || q.Project != nil && t.Project != *q.Project || q.Status != "" && t.Status != q.Status {
+		if !t.Archived || t.IsPart() || q.Project != nil && t.Project != *q.Project || q.Status != "" && t.Status != q.Status {
 			continue
 		}
 		if _, _, ok := filter.match(t, s.searchIndex[id]); !ok {
@@ -122,16 +121,16 @@ type TaskRecord struct {
 	DeletedAt *time.Time // nil unless deleted
 }
 
-// FindTask returns a task that p may see, whether it is live, archived or
-// deleted, and false when there is none.
-func (s *Store) FindTask(_ context.Context, p *Principal, id uuid.UUID) (TaskRecord, bool) {
+// FindTask returns a task, whether it is live, archived or deleted, and false
+// when there is none.
+func (s *Store) FindTask(_ context.Context, id uuid.UUID) (TaskRecord, bool) {
 	s.mu.RLock()
 	defer s.mu.RUnlock()
 	t, live := s.tasks[id]
 	if !live {
 		t = s.deleted[id]
 	}
-	if t == nil || !p.Sees(t) {
+	if t == nil {
 		return TaskRecord{}, false
 	}
 	rec := TaskRecord{Task: deepCloneTask(t)}
@@ -141,14 +140,14 @@ func (s *Store) FindTask(_ context.Context, p *Principal, id uuid.UUID) (TaskRec
 	return rec, true
 }
 
-// DeletedTasks returns the deleted tasks that p may see and that can still be
-// restored, the last deleted first.
-func (s *Store) DeletedTasks(_ context.Context, p *Principal) []TaskRecord {
+// DeletedTasks returns the deleted tasks that can still be restored, the last
+// deleted first.
+func (s *Store) DeletedTasks(context.Context) []TaskRecord {
 	s.mu.RLock()
 	defer s.mu.RUnlock()
 	out := make([]TaskRecord, 0, len(s.deleted))
 	for _, t := range s.deleted {
-		if p.Sees(t) && !t.IsPart() {
+		if !t.IsPart() {
 			out = append(out, TaskRecord{Task: deepCloneTask(t), DeletedAt: s.deletedAt(t)})
 		}
 	}

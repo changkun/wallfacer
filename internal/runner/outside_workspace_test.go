@@ -32,7 +32,7 @@ func newManagedBench(t *testing.T, first string, rules []rule) (b *bench, mgr *w
 // openFolder opens a new workspace with one folder.
 func openFolder(t *testing.T, mgr *workspace.Manager, folder string) (s *store.Store, leave func()) {
 	t.Helper()
-	ws, err := mgr.Create("", []string{folder}, nil)
+	ws, err := mgr.Create("", []string{folder}, "")
 	if err != nil {
 		t.Fatal(err)
 	}

@@ -127,7 +127,7 @@ func (a *api) hasMarked(t *testing.T, status store.TaskStatus, folder string, ch
 	text, err := json.Marshal(task, jsonopt.Write)
 	must(t, err)
 	// It has to be there before anybody can open the workspace.
-	ws, err := a.m.Create("", []string{folder}, nil, func(ws *workspace.Workspace) error {
+	ws, err := a.m.Create("", []string{folder}, "", func(ws *workspace.Workspace) error {
 		dir := filepath.Join(a.config, "data", ws.DataKey, task.ID.String())
 		return errors.Join(os.MkdirAll(filepath.Join(dir, "files"), 0o700),
 			os.WriteFile(filepath.Join(dir, "files", task.Files[0].Name), []byte("leaked.Files.content"), 0o600),

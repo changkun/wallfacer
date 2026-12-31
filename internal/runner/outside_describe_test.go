@@ -28,7 +28,7 @@ type opened struct {
 
 func newOpened(t *testing.T, mgr *workspace.Manager) *opened {
 	t.Helper()
-	ws, err := mgr.Create("", []string{t.TempDir()}, nil)
+	ws, err := mgr.Create("", []string{t.TempDir()}, "")
 	if err != nil {
 		t.Fatal(err)
 	}

@@ -255,7 +255,7 @@ func (h *Handler) DeleteDueSound(ctx context.Context) {
 	look := time.NewTicker(soundCheck)
 	defer look.Stop()
 	for {
-		list, err := h.workspace.ListWorkspaces(nil)
+		list, err := h.workspace.ListWorkspaces()
 		errs := []error{err}
 		for _, ws := range list {
 			errs = append(errs, h.notesOf(ws.DataKey).DeleteDue(time.Now()))

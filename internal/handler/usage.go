@@ -48,9 +48,8 @@ func (b *Board) withTurns(ctx context.Context, t store.Task) analytics.Task {
 	return analytics.Task{Task: t, Turns: turns}
 }
 
-// spent reports what the workspace spent in a period: its tasks that the
-// caller may see, archived ones included, and its chats. With a folder, only the tasks that
-// worked in it count, and no chats, which belong to no folder.
+// spent reports what the workspace spent in a period: its tasks, archived ones included, and its
+// chats. With a folder, only the tasks that worked in it count, and no chats, which belong to no folder.
 func (b *Board) spent(w http.ResponseWriter, r *http.Request, p analytics.Period, folder string) (report analytics.Report, ok bool) {
 	parts := map[uuid.UUID][]analytics.Task{}
 	for _, t := range b.store.ListWork(r.Context()) {
@@ -59,7 +58,7 @@ func (b *Board) spent(w http.ResponseWriter, r *http.Request, p analytics.Period
 		}
 	}
 	var tasks []analytics.Task
-	for _, t := range b.store.TasksForPrincipal(r.Context(), principalFromRequest(r), true) {
+	for _, t := range b.store.ListTasks(r.Context(), true) {
 		if _, in := t.WorktreePaths[folder]; folder != "" && !in {
 			continue
 		}

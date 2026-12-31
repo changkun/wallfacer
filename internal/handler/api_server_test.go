@@ -383,7 +383,7 @@ func newManagedAPI(t *testing.T, folders ...string) *api {
 	if len(folders) == 0 {
 		return a
 	}
-	ws, err := a.m.Create("", folders, nil)
+	ws, err := a.m.Create("", folders, "")
 	must(t, err)
 	a.ws = ws.ID
 	a.openStore(t)
@@ -465,25 +465,11 @@ func (a *api) address(path string) string {
 	if strings.HasPrefix(path, "/api/") || strings.HasPrefix(path, "/page/") {
 		return path
 	}
-	org := "local"
-	if a.user != nil {
-		org = cmp.Or(a.user.OrgID, "personal")
-	}
-	return "/api/o/" + org + "/w/" + a.ws + path
+	return "/api/o/local/w/" + a.ws + path
 }
 
-// signIn has somebody send the requests from now on, who works for the
-// organization that the workspaces belong to.
-func (a *api) signIn(t *testing.T, sub, org string) {
-	t.Helper()
-	list, err := workspace.LoadGroups(a.config)
-	must(t, err)
-	for i := range list {
-		list[i].OrgID = org
-	}
-	must(t, workspace.SaveGroups(a.config, list))
-	a.user = &auth.Identity{Sub: sub, OrgID: org}
-}
+// signIn has somebody send the requests from now on.
+func (a *api) signIn(sub string) { a.user = &auth.Identity{Sub: sub} }
 
 // do sends a request through the router, see address.
 func (a *api) do(method, path, body string) *httptest.ResponseRecorder {

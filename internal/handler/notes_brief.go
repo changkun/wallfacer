@@ -35,10 +35,9 @@ func (b *Board) WriteNoteBrief(w http.ResponseWriter, r *http.Request) {
 }
 
 // writeBrief has the brief of a note written in the background, and calls done with the
-// note, unless it is nil. ctx says who wants it, because the agent is told of the tasks
-// that they may see.
+// note, unless it is nil.
 func (b *Board) writeBrief(ctx context.Context, id string, done func(context.Context, notes.Note)) (notes.Note, error) {
-	folder, work := b.Notes(), boardWork{b, principalFrom(ctx)}
+	folder, work := b.Notes(), boardWork{b}
 	n, err := folder.BeginBrief(id)
 	if err != nil {
 		return n, err
@@ -58,11 +57,9 @@ func (b *Board) writeBrief(ctx context.Context, id string, done func(context.Con
 	return n, nil
 }
 
-// boardWork is what an agent is told of the tasks that somebody may see. It is the
-// [notes.Work] of a brief.
+// boardWork is what an agent is told of the tasks. It is the [notes.Work] of a brief.
 type boardWork struct {
 	*Board
-	who *store.Principal
 }
 
 // dayOf is a day as it is told to an agent.
@@ -74,7 +71,7 @@ func (w boardWork) Became(taskID string) string {
 	if err != nil {
 		return ""
 	}
-	t, ok := w.store.FindTask(w.open, w.who, id)
+	t, ok := w.store.FindTask(w.open, id)
 	if !ok || t.DeletedAt != nil {
 		return ""
 	}
@@ -108,7 +105,7 @@ const mostTold = 40
 
 // Landed names the tasks that have landed since, the latest first.
 func (w boardWork) Landed(since time.Time) []string {
-	tasks := w.landedSince(w.open, w.who, since)
+	tasks := w.landedSince(w.open, since)
 	names := make([]string, 0, mostTold)
 	for _, t := range tasks[:min(len(tasks), mostTold)] {
 		names = append(names, fmt.Sprintf("“%s”, %s", t.Label(), lastLanding(&t).Local().Format(dayOf)))
@@ -119,7 +116,7 @@ func (w boardWork) Landed(since time.Time) []string {
 // Open names the tasks that are at work or wait for the person.
 func (w boardWork) Open() []string {
 	var names []string
-	for _, t := range w.store.TasksForPrincipal(w.open, w.who, false) {
+	for _, t := range w.store.ListTasks(w.open, false) {
 		switch t.Status {
 		case store.TaskStatusInProgress, store.TaskStatusWaiting, store.TaskStatusCommitting, store.TaskStatusFailed:
 			if len(names) < mostTold && !t.IsRoutine() {

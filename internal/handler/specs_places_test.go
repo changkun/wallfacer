@@ -341,7 +341,7 @@ func TestSpecsPlaces_SeveralWorkspaces(t *testing.T) {
 	repo, other := newRepo(t), newRepo(t)
 	write(t, filepath.Join(other, "specs", "local", "own.md"), spectest.Validated)
 	p := newPlanner(t, repo, other)
-	second, err := p.m.Create("Second", []string{repo}, nil)
+	second, err := p.m.Create("Second", []string{repo}, "")
 	must(t, err)
 	beside := planner{&api{r: p.r, m: p.m, h: p.h, mux: p.mux, config: p.config, ws: second.ID}, p.agent}
 
@@ -359,7 +359,7 @@ func TestSpecsPlaces_SeveralWorkspaces(t *testing.T) {
 	if code, body := p.move(t, repo, "design"); code != http.StatusOK {
 		t.Fatalf("the move ends with %d %s", code, body)
 	}
-	third, err := p.m.Create("Third", []string{repo}, nil)
+	third, err := p.m.Create("Third", []string{repo}, "")
 	must(t, err)
 	for _, ws := range []string{second.ID, third.ID} {
 		beside.ws = ws
@@ -389,7 +389,7 @@ func TestSpecsPlaces_WorkspaceGoes(t *testing.T) {
 	if got := p.plan(t); len(got) != 1 {
 		t.Errorf("when the repository is back, the plan is %+v", got)
 	}
-	second, err := p.m.Create("Second", []string{repo}, nil)
+	second, err := p.m.Create("Second", []string{repo}, "")
 	must(t, err)
 	first := p.ws
 	at := p.kept(t, repo)

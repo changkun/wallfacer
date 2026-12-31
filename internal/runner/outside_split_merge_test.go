@@ -478,7 +478,7 @@ func TestParts_ThatBeginOnOtherHooks(t *testing.T) {
 		t.Errorf("before the answer %q ran, and the lead was called", ran())
 	}
 
-	all, err := b.cfg.WorkspaceManager.ListWorkspaces(nil)
+	all, err := b.cfg.WorkspaceManager.ListWorkspaces()
 	if err != nil {
 		t.Fatal(err)
 	}

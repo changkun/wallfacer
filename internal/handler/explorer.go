@@ -371,7 +371,7 @@ func (b *Board) ExplorerTaskPrompts(w http.ResponseWriter, r *http.Request) {
 	}
 	s := b.store
 	entries := []taskPromptEntry{}
-	for _, t := range s.TasksForPrincipal(r.Context(), principalFromRequest(r), false) {
+	for _, t := range s.ListTasks(r.Context(), false) {
 		if !slices.Contains(statuses, t.Status) {
 			continue
 		}

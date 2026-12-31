@@ -2420,11 +2420,6 @@ export interface Notice {
    * workspace.
    */
   workspace?: string;
-  /**
-   * Tasks are those of the workspace that it tells of. Who does not see one of them does not
-   * see the notice.
-   */
-  tasks?: string[];
   /** the address of a call that begins */
   call?: string;
   at: string;
@@ -3331,10 +3326,7 @@ export interface RunningAgent {
   name: string;
 }
 
-/**
- * runningAgents holds how many agent processes run, and those among them that
- * the caller may know of.
- */
+/** runningAgents holds how many agent processes run, and which. */
 export interface RunningAgents {
   count: number;
   items: RunningAgent[];
@@ -4250,8 +4242,8 @@ export interface StatsResponse {
   in_vain: TaskCostEntry[];
   daily_usage: DayStat[];
   /**
-   * AgentSessions are the chats of all workspaces that the caller may see, by
-   * data key. The tasks above are those of one workspace.
+   * AgentSessions are the chats of all workspaces, by data key. The tasks above are those of
+   * one workspace.
    */
   agent_sessions: Record<string, AgentSessionGroupStat>;
 }
@@ -4411,12 +4403,6 @@ export interface Task {
    * claims.
    */
   created_by?: string;
-  /**
-   * OrgID is the organization that owns this task, empty for a task of
-   * nobody and for one of a person who works for no organization.
-   * TasksForPrincipal says who sees it.
-   */
-  org_id?: string;
   /** Worktree isolation fields (populated when task moves to in_progress). */
   worktree_paths?: Record<string, string>;
   /** "task/<uuid8>" */
@@ -5208,10 +5194,7 @@ export interface Workspace {
   team_board: string;
 }
 
-/**
- * workspaceList has the workspaces that the caller may see, the one opened last
- * first.
- */
+/** workspaceList has the workspaces, the one opened last first. */
 export interface WorkspaceList {
   workspaces: Workspace[];
   /** whether POST /api/workspaces/pick-folder can open a window */

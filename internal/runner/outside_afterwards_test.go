@@ -170,7 +170,7 @@ func TestLandedHooks_WaitForAnAnswer(t *testing.T) {
 	if goesOn(); ran() != "" || task.HeldHooks == nil {
 		t.Errorf("before the answer: ran %s", ran())
 	}
-	all, err := b.cfg.WorkspaceManager.ListWorkspaces(nil)
+	all, err := b.cfg.WorkspaceManager.ListWorkspaces()
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -211,7 +211,7 @@ func TestLandedHooks_AnInstructionIsATask(t *testing.T) {
 	tasks := &made{}
 	b.SetTaskMaker(tasks.take)
 	b.atLanded(hooks.Hook{Ask: "Update the docs.", Model: "opus"}, hooks.Hook{Run: "git status"})
-	first, copied := b.withWorktrees(b.addTask(store.TaskStatusBacklog, store.TaskCreateOptions{CreatedBy: "anna", OrgID: "acme"}), store.TaskStatusWaiting)
+	first, copied := b.withWorktrees(b.addTask(store.TaskStatusBacklog, store.TaskCreateOptions{CreatedBy: "anna"}), store.TaskStatusWaiting)
 	commit(t, copied, "work.txt", "yes")
 	commit(t, first.WorktreePaths[web], "page.txt", "yes")
 	first = b.land(first)
@@ -224,8 +224,8 @@ func TestLandedHooks_AnInstructionIsATask(t *testing.T) {
 		!strings.Contains(next.Prompt, first.CommitHashes[api]) || !strings.Contains(next.Prompt, first.CommitHashes[web]) {
 		t.Errorf("the task is %+v", next)
 	}
-	if all, err := b.cfg.WorkspaceManager.ListWorkspaces(nil); err != nil || tasks.in != all[0].ID || next.CreatedBy != "anna" || next.OrgID != "acme" {
-		t.Errorf("the task is of %s and %s in %s (%v)", next.CreatedBy, next.OrgID, tasks.in, err)
+	if all, err := b.cfg.WorkspaceManager.ListWorkspaces(); err != nil || tasks.in != all[0].ID || next.CreatedBy != "anna" {
+		t.Errorf("the task is of %s in %s (%v)", next.CreatedBy, tasks.in, err)
 	}
 	if notes := b.events(first, store.EventTypeSystem); !strings.Contains(notes, "The hook “Update the docs.” started a task.") {
 		t.Errorf("the history has %s", notes)
@@ -329,7 +329,7 @@ func TestReleasedHooks(t *testing.T) {
 	command, ran := tracing(t, repo, `echo "$WALLFACER_MOMENT $WALLFACER_VERSION"; test $1 = publish && test "$(git rev-parse HEAD)" = "$WALLFACER_COMMIT"`)
 	brings(t, repo, hooks.Hooks{hooks.Released: {{Run: command + " publish"}, {Run: command + " announce"}}})
 	b := asks(t, nil, repo)
-	all, err := b.cfg.WorkspaceManager.ListWorkspaces(nil)
+	all, err := b.cfg.WorkspaceManager.ListWorkspaces()
 	if err != nil {
 		t.Fatal(err)
 	}

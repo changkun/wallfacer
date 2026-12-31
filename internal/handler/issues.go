@@ -182,7 +182,7 @@ func (b *Board) ListIssues(w http.ResponseWriter, r *http.Request) {
 		fail(w, r, refused.failure, refused.cause)
 		return
 	}
-	tasks := b.store.TasksForPrincipal(r.Context(), principalFromRequest(r), true)
+	tasks := b.store.ListTasks(r.Context(), true)
 	for i, issue := range list.Issues {
 		list.Issues[i].Task = lastTaskFor(tasks, issue)
 	}

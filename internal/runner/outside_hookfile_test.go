@@ -188,7 +188,7 @@ func TestRepositoryHooks_OfAMergeWhoseBranchIsGone(t *testing.T) {
 	git(t, repo, "switch", "-q", "main")
 	git(t, repo, "branch", "-q", "-D", "feature")
 
-	all, err := b.cfg.WorkspaceManager.ListWorkspaces(nil)
+	all, err := b.cfg.WorkspaceManager.ListWorkspaces()
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -374,7 +374,7 @@ func TestHookFiles(t *testing.T) {
 	repo := runner.NewRepo(t)
 	origin := testrepo.Publish(t, repo)
 	b := asksIn(t, shipsFrom(t, push, repo), taskRules(says("done")))
-	all, err := b.cfg.WorkspaceManager.ListWorkspaces(nil)
+	all, err := b.cfg.WorkspaceManager.ListWorkspaces()
 	if err != nil {
 		t.Fatal(err)
 	}

@@ -193,7 +193,7 @@ func (b *Board) projectAfter(id string) string {
 // projectOfChat returns the project of a chat. One about a task belongs to that of the task.
 func (b *Board) projectOfChat(ctx context.Context, id string) string {
 	if about, pinned := b.taskOfChat(id); pinned {
-		if task, exists := b.store.FindTask(ctx, nil, about); exists {
+		if task, exists := b.store.FindTask(ctx, about); exists {
 			return task.Project
 		}
 	}
@@ -238,7 +238,7 @@ func (b *Board) MoveToProject(w http.ResponseWriter, r *http.Request) {
 // checkWork returns why something cannot go to another project, or nil.
 func (b *Board) checkWork(r *http.Request, work *projectWork) *refusal {
 	for _, id := range work.Tasks {
-		if _, ok := b.store.FindTask(r.Context(), principalFromRequest(r), id); !ok {
+		if _, ok := b.store.FindTask(r.Context(), id); !ok {
 			return &refusal{failure: failTaskNotFound}
 		}
 	}
@@ -266,7 +266,7 @@ func (b *Board) checkWork(r *http.Request, work *projectWork) *refusal {
 // chatMeta returns a chat that the person sees.
 func (b *Board) chatMeta(r *http.Request, id string) (agentsession.SessionMeta, error) {
 	chats := b.agentSession.Sessions()
-	if chats == nil || b.chatHidden(r, id) {
+	if chats == nil {
 		return agentsession.SessionMeta{}, agentsession.ErrThreadNotFound
 	}
 	return chats.Meta(id)

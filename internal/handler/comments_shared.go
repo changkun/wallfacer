@@ -45,8 +45,8 @@ func (b *Board) sharedComments(ctx context.Context) sharedComments {
 		return s
 	}
 	s.relay, s.me = team.Comments, team.Member
-	if p := principalFrom(ctx); s.me == "" && p != nil {
-		s.me = p.Sub
+	if s.me == "" {
+		s.me = personIn(ctx)
 	}
 	for _, folder := range b.Folders() {
 		switch repo := coordinator.RepoKey(folder); {

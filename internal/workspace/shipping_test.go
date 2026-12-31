@@ -33,7 +33,7 @@ func stored(t *testing.T, m *Manager, id string) Workspace {
 func TestShipping_AFolderFollowsTheWorkspaceUnlessItHasItsOwn(t *testing.T) {
 	m, _, _ := newCountingManager(t)
 	api, web := t.TempDir(), t.TempDir()
-	ws, err := m.Create("two", []string{api, web}, nil)
+	ws, err := m.Create("two", []string{api, web}, "")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -76,7 +76,7 @@ func TestShipping_AFolderFollowsTheWorkspaceUnlessItHasItsOwn(t *testing.T) {
 
 func TestShipping_ACommandThatIsNeverUsedIsNotKept(t *testing.T) {
 	m, _, _ := newCountingManager(t)
-	ws, err := m.Create("", []string{t.TempDir()}, nil)
+	ws, err := m.Create("", []string{t.TempDir()}, "")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -91,7 +91,7 @@ func TestShipping_ACommandThatIsNeverUsedIsNotKept(t *testing.T) {
 func TestShipping_AWrongChoiceChangesNothing(t *testing.T) {
 	m, _, _ := newCountingManager(t)
 	folder := t.TempDir()
-	ws, err := m.Create("", []string{folder}, nil)
+	ws, err := m.Create("", []string{folder}, "")
 	if err != nil {
 		t.Fatal(err)
 	}

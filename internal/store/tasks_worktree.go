@@ -86,11 +86,11 @@ func (s *Store) UpdateTaskBaseCommitHashes(_ context.Context, id uuid.UUID, hash
 	})
 }
 
-// SearchTasks returns the tasks that p may see and the text asks for, archived
+// SearchTasks returns the tasks that the text asks for, archived
 // ones included, the last changed first and at most constants.MaxSearchResults.
 // Each says where the first word of the text was found. A text that asks for
 // nothing finds nothing.
-func (s *Store) SearchTasks(_ context.Context, p *Principal, text string) ([]TaskSearchResult, error) {
+func (s *Store) SearchTasks(_ context.Context, text string) ([]TaskSearchResult, error) {
 	filter := parseTaskFilter(text)
 	results := []TaskSearchResult{}
 	if filter.empty() {
@@ -99,7 +99,7 @@ func (s *Store) SearchTasks(_ context.Context, p *Principal, text string) ([]Tas
 	s.mu.RLock()
 	defer s.mu.RUnlock()
 	for id, t := range s.tasks {
-		if t.IsPart() || !p.Sees(t) {
+		if t.IsPart() {
 			continue
 		}
 		if field, snippet, ok := filter.match(t, s.searchIndex[id]); ok {

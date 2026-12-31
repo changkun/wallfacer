@@ -77,7 +77,7 @@ var (
 // GetShipping answers with where the accepted work of the workspace is.
 func (b *Board) GetShipping(w http.ResponseWriter, r *http.Request) {
 	sources := b.repositories(r.Context(), b.record())
-	tasks := b.store.TasksForPrincipal(r.Context(), principalFromRequest(r), true)
+	tasks := b.store.ListTasks(r.Context(), true)
 	b.followPulls(r.Context(), sources, tasks)
 	reply.JSON(w, http.StatusOK, shipping.Build(sources, workOf(tasks)))
 }

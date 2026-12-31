@@ -158,7 +158,7 @@ func TestTaskChange_FailedRestoreKeepsTheTaskInTheTrash(t *testing.T) {
 	must(t, os.Remove(tombstone))
 	must(t, os.MkdirAll(filepath.Join(tombstone, "in-the-way"), 0o750))
 	wantReply(t, a.patch(id, `{"deleted":false}`), http.StatusInternalServerError, `"code":"task_not_saved"`)
-	if len(a.s.DeletedTasks(t.Context(), nil)) != 1 {
+	if len(a.s.DeletedTasks(t.Context())) != 1 {
 		t.Error("the task is not in the trash any more")
 	}
 }

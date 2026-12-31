@@ -11,7 +11,7 @@ import (
 
 func listed(t *testing.T, m *Manager) []string {
 	t.Helper()
-	all, err := m.ListWorkspaces(nil)
+	all, err := m.ListWorkspaces()
 	if err != nil {
 		t.Fatal(err)
 	}

@@ -97,7 +97,7 @@ The files are in `internal/handler/`. What waits, what was decided and how much 
 - **The label says who wants it.** Everybody can write in the issues of a public repository, and an issue template sets labels in the name of whoever fills it in. So a tracker says who has set the label last (`ReadLabelled`): on GitHub a person who may write to the repository, in Linear a person and no integration.
 - **They vouch for what was there at that moment** (`issues.Asked.Vouched`). When an outsider has changed the title or the text later, the issue is left until the label is set again. Comments that outsiders have written or changed later are left out. Such an issue is read again only when it changes.
 - **A label that is nowhere is refused** when it is set (`issue_label_unknown`). It would wait without a word.
-- **A task without a person is made in the name of the workspace**: `created_by` and the organization are those of its record. One from the Inbox is made in the name of whoever pressed the button.
+- **A task without a person is made in the name of the workspace**: its `created_by` is that of the record. One from the Inbox is made in the name of whoever pressed the button.
 
 ### Releases Without a Person
 

@@ -15,7 +15,7 @@ const acme, chess = "https://a.example.com/1", "https://b.example.com/2"
 // the server reads them.
 func belongs(t *testing.T, m *Manager) []string {
 	t.Helper()
-	list, err := NewManager(m.Config).ListWorkspaces(nil)
+	list, err := NewManager(m.Config).ListWorkspaces()
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -54,7 +54,7 @@ func TestSettle(t *testing.T) {
 	if len(changes) > 0 {
 		t.Error("a change is told that is none")
 	}
-	if _, err := m.ForFolder(t.TempDir(), nil); err != nil {
+	if _, err := m.ForFolder(t.TempDir(), ""); err != nil {
 		t.Fatal(err)
 	}
 	want("made with one", acme, acme)
@@ -70,17 +70,17 @@ func TestCreate_ForAnOrganization(t *testing.T) {
 	m, _, _ := newCountingManager(t)
 	settle(t, m, acme, acme)
 	for _, organization := range []string{chess, Personal} {
-		ws, err := m.Create("", []string{t.TempDir()}, nil, func(ws *Workspace) error { ws.Organization = organization; return nil })
+		ws, err := m.Create("", []string{t.TempDir()}, "", func(ws *Workspace) error { ws.Organization = organization; return nil })
 		if err != nil || ws.Organization != organization {
 			t.Errorf("the workspace belongs to %q, %v", ws.Organization, err)
 		}
 	}
 	no := errors.New("no")
 	refuse := func(*Workspace) error { return no }
-	if _, err := m.Create("", []string{t.TempDir()}, nil, refuse); !errors.Is(err, no) {
+	if _, err := m.Create("", []string{t.TempDir()}, "", refuse); !errors.Is(err, no) {
 		t.Errorf("a workspace is made: %v", err)
 	}
-	if _, err := m.ForFolder(t.TempDir(), nil, refuse); !errors.Is(err, no) {
+	if _, err := m.ForFolder(t.TempDir(), "", refuse); !errors.Is(err, no) {
 		t.Errorf("a folder is opened: %v", err)
 	}
 	if got := belongs(t, m); !slices.Equal(got, []string{Personal, chess}) {

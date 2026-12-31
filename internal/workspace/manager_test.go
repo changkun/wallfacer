@@ -31,7 +31,7 @@ func newCountingManager(t *testing.T) (m *Manager, configDir string, opens *atom
 
 func create(t *testing.T, m *Manager, name string, folders ...string) Workspace {
 	t.Helper()
-	ws, err := m.Create(name, folders, nil)
+	ws, err := m.Create(name, folders, "")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -66,7 +66,7 @@ func TestManager_ConcurrentCreate_NoLostRecords(t *testing.T) {
 	for i := range n {
 		dir := t.TempDir()
 		wg.Go(func() {
-			ws, err := m.Create(fmt.Sprintf("ws-%d", i), []string{dir}, nil)
+			ws, err := m.Create(fmt.Sprintf("ws-%d", i), []string{dir}, "")
 			errs[i] = errors.Join(err, m.NoteOpened(ws.ID))
 		})
 	}
@@ -274,7 +274,7 @@ func TestCreate_CleansFolders(t *testing.T) {
 	for path, want := range map[string]error{
 		file: ErrNotAFolder, "relative": ErrPathNotAbsolute, filepath.Join(a, "missing"): fs.ErrNotExist, " ": ErrNoFolder,
 	} {
-		if _, err := m.Create("", []string{path}, nil); !errors.Is(err, want) {
+		if _, err := m.Create("", []string{path}, ""); !errors.Is(err, want) {
 			t.Errorf("Create(%q) = %v, want %v", path, err, want)
 		}
 		if _, err := m.Update(ws.ID, move(path)); !errors.Is(err, want) {

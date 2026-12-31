@@ -225,7 +225,7 @@ func (o *office) receiver(to string) (uuid.UUID, error) {
 // neighbour finds the task whose ID begins with the given one.
 func (o *office) neighbour(id string) (uuid.UUID, error) {
 	var found []uuid.UUID
-	for _, t := range neighbours(o.ctx, o.store, o.id, true) {
+	for _, t := range o.store.ListTasks(o.ctx, true) {
 		if strings.HasPrefix(t.ID.String(), id) {
 			found = append(found, t.ID)
 		}

@@ -359,13 +359,3 @@ func TestInbox_Unread(t *testing.T) {
 		t.Errorf("%v could not be read", unread)
 	}
 }
-
-func TestInbox_OfAnotherPersonIsHidden(t *testing.T) {
-	t.Parallel()
-	a := newManagedAPI(t, t.TempDir())
-	a.signIn(t, "alice", "")
-	theirs := a.makes(t, "a plan of alice", store.TaskStatusWaiting)
-	a.wantItems(t, "for alice", "task: a plan of alice: Waiting for you /board?task="+theirs.String())
-	a.signIn(t, "bob", "")
-	a.wantItems(t, "for bob")
-}

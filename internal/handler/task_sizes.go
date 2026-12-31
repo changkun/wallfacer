@@ -40,7 +40,7 @@ func (b *Board) ListTaskSizes(w http.ResponseWriter, r *http.Request) {
 	answer := taskSizes{map[uuid.UUID]changeSize{}}
 	var each errgroup.Group
 	each.SetLimit(8) // each runs git
-	for _, task := range b.store.TasksForPrincipal(ctx, principalFromRequest(r), false) {
+	for _, task := range b.store.ListTasks(ctx, false) {
 		if len(task.WorktreePaths) == 0 {
 			continue
 		}

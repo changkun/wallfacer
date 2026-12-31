@@ -29,21 +29,21 @@ func TestForFolder(t *testing.T) {
 	if err := os.WriteFile(file, nil, 0o600); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := m.Create("both", []string{app, lib}, nil); err != nil {
+	if _, err := m.Create("both", []string{app, lib}, ""); err != nil {
 		t.Fatal(err)
 	}
-	find := func(path string, p *Principal) Workspace {
+	find := func(path string) Workspace {
 		t.Helper()
-		ws, err := m.ForFolder(path, p)
+		ws, err := m.ForFolder(path, "alice")
 		if err != nil {
 			t.Fatalf("ForFolder(%q): %v", path, err)
 		}
 		return ws
 	}
 
-	first := find(app, nil)
-	if first.Name != "app" || !slices.Equal(first.Folders, []string{app}) {
-		t.Fatalf("workspace = %+v, want one named app with this folder alone", first)
+	first := find(app)
+	if first.Name != "app" || !slices.Equal(first.Folders, []string{app}) || first.CreatedBy != "alice" {
+		t.Fatalf("workspace = %+v, want one of alice, named app with this folder alone", first)
 	}
 	same := []string{app, app + string(filepath.Separator), "~/app", " ~/lib/../app "}
 	if runtime.GOOS != "windows" { // making a link needs a privilege there
@@ -54,31 +54,21 @@ func TestForFolder(t *testing.T) {
 		same = append(same, link)
 	}
 	for _, path := range same {
-		if got := find(path, nil); got.ID != first.ID {
+		if got := find(path); got.ID != first.ID {
 			t.Errorf("ForFolder(%q) = %+v, want the workspace of the first time", path, got)
 		}
 	}
 
 	// Of several with the folder it is the one opened last.
-	second, err := m.Create("second", []string{app}, nil)
+	second, err := m.Create("second", []string{app}, "")
 	if err != nil {
 		t.Fatal(err)
 	}
 	if err := m.NoteOpened(first.ID); err != nil {
 		t.Fatal(err)
 	}
-	if got := find(app, nil); got.ID != first.ID {
+	if got := find(app); got.ID != first.ID {
 		t.Errorf("ForFolder = %s, want the one that was opened, not %s", got.ID, second.ID)
-	}
-
-	// Someone else's workspace is not opened.
-	alice, bob := &Principal{Sub: "alice", OrgID: "acme"}, &Principal{Sub: "bob", OrgID: "globex"}
-	hers := find(lib, alice)
-	if hers.CreatedBy != "alice" || hers.OrgID != "acme" {
-		t.Errorf("owner = %q of %q, want alice of acme", hers.CreatedBy, hers.OrgID)
-	}
-	if his := find(lib, bob); his.ID == hers.ID {
-		t.Error("bob got the workspace of alice")
 	}
 
 	for path, want := range map[string]error{
@@ -88,7 +78,7 @@ func TestForFolder(t *testing.T) {
 		"app":                          ErrPathNotAbsolute,
 		" ":                            ErrNoFolder,
 	} {
-		if _, err := m.ForFolder(path, nil); !errors.Is(err, want) {
+		if _, err := m.ForFolder(path, ""); !errors.Is(err, want) {
 			t.Errorf("ForFolder(%q) fails with %v, want %v", path, err, want)
 		}
 	}
@@ -101,7 +91,7 @@ func TestForFolder_AtTheSameTime(t *testing.T) {
 	var wg sync.WaitGroup
 	for i := range ids {
 		wg.Go(func() {
-			ws, err := m.ForFolder(folder, nil)
+			ws, err := m.ForFolder(folder, "")
 			if err != nil {
 				t.Error(err)
 			}

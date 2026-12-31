@@ -119,9 +119,9 @@ func BenchmarkCreateTask_LargeOversight(b *testing.B) {
 	}
 }
 
-// BenchmarkCountForPrincipal counts what a page shows of a workspace: ten tasks that wait
+// BenchmarkCountOpen counts what a page shows of a workspace: ten tasks that wait
 // among four hundred that have ended.
-func BenchmarkCountForPrincipal(b *testing.B) {
+func BenchmarkCountOpen(b *testing.B) {
 	s := newBenchStore(b)
 	ctx := context.Background()
 	for i := range 410 {
@@ -138,7 +138,7 @@ func BenchmarkCountForPrincipal(b *testing.B) {
 		}
 	}
 	for b.Loop() {
-		if n := s.CountForPrincipal(nil).Waiting; n != 10 {
+		if n := s.CountOpen().Waiting; n != 10 {
 			b.Fatalf("%d tasks wait, want 10", n)
 		}
 	}

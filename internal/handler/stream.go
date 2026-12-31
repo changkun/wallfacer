@@ -21,8 +21,8 @@ import (
 //	              the archive or restored
 //	part-updated  a part of a task as it is now
 //	task-deleted  {"id"} of a task or a part that was deleted
-//	counts        how many tasks are at work and waiting in every workspace of
-//	              the viewer, this one included
+//	counts        how many tasks are at work and waiting in every workspace,
+//	              this one included
 //	previews      the previews of the workspace, all of them
 //	agents        the agents that work in the workspace, all of them, and what each
 //	              one that works on a task does at this moment
@@ -64,7 +64,7 @@ func (b *Board) StreamTasks(w http.ResponseWriter, r *http.Request) {
 	defer ignore()
 
 	s := boardStream{
-		Board: b, out: stream, viewer: principalFromRequest(r),
+		Board: b, out: stream,
 		includeArchived: query.Get("include_archived") == "true",
 	}
 	if err := s.catchUp(r.Context(), lastEventID); err != nil {
@@ -73,10 +73,10 @@ func (b *Board) StreamTasks(w http.ResponseWriter, r *http.Request) {
 	if err := s.sendCounts(); err != nil {
 		return
 	}
-	if err := s.sendPreviews(r.Context()); err != nil {
+	if err := s.sendPreviews(); err != nil {
 		return
 	}
-	if err := s.sendAgents(r.Context()); err != nil {
+	if err := s.sendAgents(); err != nil {
 		return
 	}
 	if err := s.sendProduction(); err != nil {
@@ -122,9 +122,9 @@ func (b *Board) StreamTasks(w http.ResponseWriter, r *http.Request) {
 		case <-definitions:
 			err = s.sendWorkspace(r)
 		case <-previews:
-			err = s.sendPreviews(r.Context())
+			err = s.sendPreviews()
 		case <-agents:
-			err = s.sendAgents(r.Context())
+			err = s.sendAgents()
 		case <-wrong:
 			err = s.sendProduction()
 		case <-keepalive.C:

@@ -117,7 +117,7 @@ func TestRunSpecNew_EndToEnd_CreatesFileAndValidates(t *testing.T) {
 // of it, and checks it there.
 func TestRunSpecNew_InTheApp(t *testing.T) {
 	repo, configDir := spectest.Repo(t), t.TempDir()
-	if _, err := workspace.NewManager(workspace.Config{ConfigDir: configDir}).Create("App", []string{repo}, nil); err != nil {
+	if _, err := workspace.NewManager(workspace.Config{ConfigDir: configDir}).Create("App", []string{repo}, ""); err != nil {
 		t.Fatal(err)
 	}
 	below := filepath.Join(repo, "cmd")

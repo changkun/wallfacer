@@ -96,7 +96,7 @@ func (d *Desk) compare(ctx context.Context) (did bool, err error) {
 // gather returns a round that knows the tasks here.
 func (d *Desk) gather(ctx context.Context) (*round, error) {
 	r := &round{Desk: d, mine: map[string]*store.Task{}, trash: map[string]*store.Task{}, left: map[string]*store.Task{}}
-	r.all = d.tasks.TasksForPrincipal(ctx, nil, true)
+	r.all = d.tasks.ListTasks(ctx, true)
 	for i := range r.all {
 		switch t := &r.all[i]; {
 		case t.IsOn(d.board):

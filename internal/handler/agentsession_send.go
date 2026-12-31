@@ -68,10 +68,6 @@ func (b *Board) SendAgentMessage(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	id := cmp.Or(strings.TrimSpace(req.Thread), b.threadIDFromRequest(r))
-	if b.chatHidden(r, id) {
-		fail(w, r, failChatNotFound, nil)
-		return
-	}
 	message, refused := b.checkMessage(r.Context(), chats, id, req)
 	if refused != nil {
 		refused.answer(w, r)
@@ -229,13 +225,13 @@ func (b *Board) answerWaiting() {
 }
 
 // senderOf and contextOf keep who sent a message while it waits, so that it is
-// answered with their rights and in their name.
+// answered in their name.
 func senderOf(ctx context.Context) agentsession.Sender {
 	who, ok := auth.PrincipalFromContext(ctx)
 	if !ok {
 		return agentsession.Sender{}
 	}
-	return agentsession.Sender{Sub: who.Sub, Org: who.OrgID, Type: string(actorTypeFor(who))}
+	return agentsession.Sender{Sub: who.Sub, Type: string(actorTypeFor(who))}
 }
 
 func contextOf(s agentsession.Sender) context.Context {
@@ -243,7 +239,7 @@ func contextOf(s agentsession.Sender) context.Context {
 	if s == (agentsession.Sender{}) {
 		return ctx
 	}
-	return auth.WithIdentity(ctx, &auth.Identity{Sub: s.Sub, OrgID: s.Org, Service: s.Type == string(store.ActorService)})
+	return auth.WithIdentity(ctx, &auth.Identity{Sub: s.Sub, Service: s.Type == string(store.ActorService)})
 }
 
 // TakeChatMessageBack removes a message that waits.
@@ -253,10 +249,6 @@ func (b *Board) TakeChatMessageBack(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	chat := r.PathValue("id")
-	if b.chatHidden(r, chat) {
-		fail(w, r, failChatNotFound, nil)
-		return
-	}
 	taken, err := chats.TakeBack(chat, r.PathValue("message"))
 	if err == nil {
 		err = b.store.Comments().TakeBack(taken.Comments)
@@ -278,11 +270,6 @@ func (b *Board) startTurn(ctx context.Context, chats *agentsession.Manager, turn
 			turn.End()
 		}
 	}()
-	// The chat may have become one about the task of another person while the
-	// message waited.
-	if b.chatHiddenFrom(ctx, message.Thread) {
-		return &refusal{failure: failChatNotFound}
-	}
 	conversation, err := chats.Store(message.Thread)
 	if err != nil {
 		return chatRefusal(err)
@@ -350,7 +337,7 @@ func (b *Board) findChatTask(ctx context.Context, named string) (string, *refusa
 		return "", &refusal{failure: failInvalidID, cause: err}
 	}
 	tasks := b.store
-	if _, ok := tasks.FindTask(ctx, principalFrom(ctx), id); !ok {
+	if _, ok := tasks.FindTask(ctx, id); !ok {
 		return "", &refusal{failure: failTaskNotFound}
 	}
 	return id.String(), nil

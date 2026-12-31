@@ -250,7 +250,7 @@ func TestListSummaries_ReturnsOnlyDoneTasks(t *testing.T) {
 		t.Fatalf("UpdateTaskStatus: %v", err)
 	}
 
-	summaries, err := s.ListSummaries(t.Context(), nil)
+	summaries, err := s.ListSummaries(t.Context())
 	if err != nil {
 		t.Fatalf("ListSummaries: %v", err)
 	}
@@ -655,7 +655,7 @@ func TestListSummaries_SkipsInvalidJSON(t *testing.T) {
 	task, _ := s.CreateTaskWithOptions(bg(), TaskCreateOptions{Prompt: "bad"})
 	s.backend.SaveBlob(task.ID, "summary.json", []byte("not json")) //nolint:errcheck
 
-	summaries, err := s.ListSummaries(t.Context(), nil)
+	summaries, err := s.ListSummaries(t.Context())
 	if err != nil {
 		t.Fatalf("ListSummaries: %v", err)
 	}

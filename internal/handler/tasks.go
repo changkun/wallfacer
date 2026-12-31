@@ -27,7 +27,7 @@ func (b *Board) SearchTasks(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	s := b.store
-	results, err := s.SearchTasks(r.Context(), principalFromRequest(r), q)
+	results, err := s.SearchTasks(r.Context(), q)
 	if err != nil {
 		fail(w, r, failInternal, err)
 		return
@@ -41,7 +41,7 @@ func (b *Board) SearchTasks(w http.ResponseWriter, r *http.Request) {
 // Tasks without one are omitted.
 func (b *Board) ListSummaries(w http.ResponseWriter, r *http.Request) {
 	s := b.store
-	summaries, err := s.ListSummaries(r.Context(), principalFromRequest(r))
+	summaries, err := s.ListSummaries(r.Context())
 	if err != nil {
 		fail(w, r, failInternal, err)
 		return
@@ -69,7 +69,7 @@ func (b *Board) ListTasks(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 	includeArchived := query.Get("include_archived") == "true"
-	tasks := s.TasksForPrincipal(r.Context(), principalFromRequest(r), includeArchived)
+	tasks := s.ListTasks(r.Context(), includeArchived)
 	if q := r.URL.Query().Get("failure_category"); q != "" {
 		category, ok2 := store.ParseFailureCategory(q)
 		if !ok2 {

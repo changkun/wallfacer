@@ -107,7 +107,7 @@ func (b *Board) ServeTaskFile(w http.ResponseWriter, r *http.Request, id uuid.UU
 func (b *Board) ServeChatFile(w http.ResponseWriter, r *http.Request) {
 	id := r.PathValue("id")
 	chat := b.lookupThreadStore(id)
-	if chat == nil || b.chatHidden(r, id) {
+	if chat == nil {
 		fail(w, r, failChatNotFound, nil)
 		return
 	}

@@ -288,38 +288,6 @@ func TestArchiveDone_NamesWhatWasDoneBeforeAFailure(t *testing.T) {
 	}
 }
 
-// A person sees and changes only the tasks of their organization.
-func TestTaskRecords_OfAnotherOrganizationAreHidden(t *testing.T) {
-	t.Parallel()
-	a := newAPI(t)
-	ctx := t.Context()
-	theirs, err := a.s.CreateTaskWithOptions(ctx, store.TaskCreateOptions{Prompt: "secret", OrgID: "acme"})
-	must(t, err)
-	must(t, a.s.ForceUpdateTaskStatus(ctx, theirs.ID, store.TaskStatusDone))
-	ids := toJSON(t, map[string]any{"ids": []uuid.UUID{theirs.ID}})
-	a.signIn(t, "bob", "globex")
-
-	wantReply(t, a.get(theirs.ID, ""), http.StatusNotFound, "task_not_found")
-	wantReply(t, a.post(theirs.ID, "/move", `{"after":null}`), http.StatusNotFound, "task_not_found")
-	theirBacklog, err := a.s.CreateTaskWithOptions(ctx, store.TaskCreateOptions{Prompt: "later", OrgID: "acme"})
-	must(t, err)
-	own, err := a.s.CreateTaskWithOptions(ctx, store.TaskCreateOptions{Prompt: "own", OrgID: "globex"})
-	must(t, err)
-	wantReply(t, a.post(own.ID, "/move", toJSON(t, map[string]any{"after": theirBacklog.ID})), http.StatusConflict, "task_move_after_gone")
-	for _, body := range []string{"", ids} {
-		if got := a.archiveDone(t, body); len(got) != 0 {
-			t.Errorf("archived %v of another organization", got)
-		}
-	}
-	must(t, a.s.SetTaskArchived(ctx, theirs.ID, true))
-	if page := a.archive(t, ""); page.Total != 0 {
-		t.Errorf("the archive holds %v of another organization", promptsOf(page.Tasks))
-	}
-	wantReply(t, a.do(http.MethodPost, "/tasks/unarchive", ids), http.StatusOK, `{"unarchived":[]}`)
-	must(t, a.s.DeleteTask(ctx, theirs.ID, ""))
-	wantReply(t, a.do(http.MethodGet, "/tasks/deleted", ""), http.StatusOK, "[]")
-}
-
 func TestMoveTask(t *testing.T) {
 	t.Parallel()
 	a := newAPI(t)

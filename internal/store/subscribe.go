@@ -45,7 +45,7 @@ func (s *Store) WatchComments() (changed <-chan struct{}, stop func()) { return 
 func (s *Store) notify(task *Task, deleted bool) {
 	var td TaskDelta
 	if deleted {
-		td = TaskDelta{Task: &Task{ID: task.ID, CreatedBy: task.CreatedBy, OrgID: task.OrgID}, Deleted: true}
+		td = TaskDelta{Task: &Task{ID: task.ID}, Deleted: true}
 	} else {
 		td = TaskDelta{Task: copyTask(task), Deleted: false}
 	}

@@ -71,10 +71,10 @@ func (s *Store) CountByStatus(status TaskStatus) int {
 	return len(s.tasksByStatus[status])
 }
 
-// ListSummaries returns the summaries of the tasks that p may see by finding
-// tasks that have a summary.json blob, then reading each one. Tasks without
-// one have no entry in the returned slice.
-func (s *Store) ListSummaries(ctx context.Context, p *Principal) ([]TaskSummary, error) {
+// ListSummaries returns the summaries of the tasks by finding those that have a
+// summary.json blob, then reading each one. Tasks without one have no entry in
+// the returned slice.
+func (s *Store) ListSummaries(context.Context) ([]TaskSummary, error) {
 	owners, err := s.backend.ListBlobOwners("summary.json")
 	if err != nil {
 		return nil, fmt.Errorf("list summary owners: %w", err)
@@ -82,9 +82,6 @@ func (s *Store) ListSummaries(ctx context.Context, p *Principal) ([]TaskSummary,
 
 	var summaries []TaskSummary
 	for _, id := range owners {
-		if _, ok := s.FindTask(ctx, p, id); p != nil && !ok {
-			continue
-		}
 		summary, err := s.LoadSummary(id)
 		if err != nil {
 			logger.Store.Warn("failed to load summary", "id", id, "error", err)
@@ -103,14 +100,37 @@ func (s *Store) ListTasks(_ context.Context, includeArchived bool) []Task {
 	return s.list(func(t *Task) bool { return (includeArchived || !t.Archived) && !t.IsPart() })
 }
 
-// ListTasksAndSeq returns the tasks that p may see and their parts, together with the number of
-// the last change they contain, read under one lock.
-func (s *Store) ListTasksAndSeq(_ context.Context, p *Principal, includeArchived bool) ([]Task, int64, error) {
+// OpenCount is how many tasks are at work, and how many wait for their person.
+type OpenCount struct{ AtWork, Waiting int }
+
+// CountOpen counts the open tasks without the archived ones. A task whose parts go on is at
+// work. It looks at no task that has ended or has not begun, so it costs little in a store with
+// a long history.
+func (s *Store) CountOpen() (count OpenCount) {
+	s.mu.RLock()
+	defer s.mu.RUnlock()
+	for _, status := range []TaskStatus{TaskStatusInProgress, TaskStatusCommitting, TaskStatusWaiting, TaskStatusFailed} {
+		for id := range s.tasksByStatus[status] {
+			t := s.tasks[id]
+			switch {
+			case t == nil || t.Archived || t.IsPart():
+			case t.Status == TaskStatusInProgress || t.Status == TaskStatusCommitting || t.WaitsForParts():
+				count.AtWork++
+			default:
+				count.Waiting++
+			}
+		}
+	}
+	return count
+}
+
+// ListTasksAndSeq returns the tasks and their parts, together with the number of the last
+// change they contain, read under one lock.
+func (s *Store) ListTasksAndSeq(_ context.Context, includeArchived bool) ([]Task, int64, error) {
 	s.mu.RLock()
 	defer s.mu.RUnlock()
 	return s.listLocked(func(t *Task) bool {
-		of := cmp.Or(s.leadOf(t), t)
-		return (includeArchived || !of.Archived) && p.Sees(t)
+		return includeArchived || !cmp.Or(s.leadOf(t), t).Archived
 	}), s.hub.LatestSeq(), nil
 }
 

@@ -10,8 +10,6 @@ import (
 	"testing"
 	"time"
 
-	"latere.ai/x/wallfacer/internal/auth"
-
 	"latere.ai/x/wallfacer/internal/handler"
 	"latere.ai/x/wallfacer/internal/store"
 	"latere.ai/x/wallfacer/internal/workspace"
@@ -29,10 +27,9 @@ func dataKey(t *testing.T, a *api) string {
 	return list[i].DataKey
 }
 
-// TestStats_ChatsOfTheWorkspacesOfTheCaller asks what the chats have cost, where
-// the caller has a workspace with a name and one without, and somebody else has
-// one too.
-func TestStats_ChatsOfTheWorkspacesOfTheCaller(t *testing.T) {
+// TestStats_ChatsOfTheWorkspaces asks what the chats have cost in a workspace with a
+// name and in one without.
+func TestStats_ChatsOfTheWorkspaces(t *testing.T) {
 	t.Parallel()
 	a := newManagedAPI(t)
 	base := time.Now().UTC().Truncate(time.Second)
@@ -43,10 +40,6 @@ func TestStats_ChatsOfTheWorkspacesOfTheCaller(t *testing.T) {
 		}
 		return key
 	}
-	a.user = &auth.Identity{Sub: "bob"}
-	a.ws = a.createWorkspace(t, "a secret project", t.TempDir()).ID
-	spend(store.TurnUsageRecord{Timestamp: base, CostUSD: 7})
-	a.user = &auth.Identity{Sub: "alice"}
 	folder := t.TempDir()
 	a.ws = a.createWorkspace(t, "", folder).ID
 	unnamed := spend(store.TurnUsageRecord{Timestamp: base, InputTokens: 100, OutputTokens: 40, CostUSD: 0.5})

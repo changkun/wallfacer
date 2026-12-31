@@ -32,7 +32,7 @@ func newEarlierBench(t *testing.T, workspaces ...string) earlierBench {
 	t.Helper()
 	home := t.TempDir()
 	dir := filepath.Join(home, ".wallfacer")
-	ws, err := workspacetest.Manager(t, dir).Create("", workspaces, nil)
+	ws, err := workspacetest.Manager(t, dir).Create("", workspaces, "")
 	if err == nil {
 		_, err = workspacetest.Manager(t, dir).Update(ws.ID, func(w *workspace.Workspace) error {
 			w.Shipping = shipchoice.Shipping{Land: shipchoice.LandHere, Release: shipchoice.ReleaseNone}

@@ -146,7 +146,7 @@ func (b *Board) goesOn(ctx context.Context, id string) (store.TaskRecord, bool) 
 	if err != nil {
 		return store.TaskRecord{}, false // there is none
 	}
-	task, ok := b.store.FindTask(ctx, principalFrom(ctx), parsed)
+	task, ok := b.store.FindTask(ctx, parsed)
 	return task, ok && task.DeletedAt == nil && !task.Archived && task.Status != store.TaskStatusCancelled
 }
 
@@ -320,10 +320,9 @@ func (b *Board) tellTask(ctx context.Context, id uuid.UUID, about []comments.Pla
 func (b *Board) makeTaskOf(ctx context.Context, about []comments.Placed, project string) *refusal {
 	asked, on := comments.Ask(about, 1), b.store.Comments()
 	opts := store.TaskCreateOptions{
-		ID: uuid.New(), Title: titleOf(about), Comments: asked, Project: project,
+		ID: uuid.New(), Title: titleOf(about), Comments: asked, Project: project, CreatedBy: personIn(ctx),
 		Prompt: comments.Say("Do what these comments on the code ask for.", asked),
 	}
-	setOwner(ctx, &opts)
 	if err := on.Give(asked, opts.ID.String(), ""); err != nil {
 		return &refusal{failure: failCommentNotSaved, cause: err}
 	}

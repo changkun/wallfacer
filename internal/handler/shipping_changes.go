@@ -35,7 +35,7 @@ func (b *Board) GetShippingChanges(w http.ResponseWriter, r *http.Request) {
 	if !b.requireGitFolder(w, r, folder) {
 		return
 	}
-	work := workOf(b.store.TasksForPrincipal(r.Context(), principalFromRequest(r), true))
+	work := workOf(b.store.ListTasks(r.Context(), true))
 	question := shipping.Question{Release: ask.Get("release"), From: ask.Get("from"), Only: record.Only(ask.Get("only"))}
 	changes, err := shipping.Changes(r.Context(), folder, question, work)
 	switch {
@@ -58,7 +58,7 @@ func (b *Board) GetShippingReleases(w http.ResponseWriter, r *http.Request) {
 	if !b.requireGitFolder(w, r, folder) {
 		return
 	}
-	work := workOf(b.store.TasksForPrincipal(r.Context(), principalFromRequest(r), true))
+	work := workOf(b.store.ListTasks(r.Context(), true))
 	releases, err := shipping.OlderReleases(r.Context(), folder, ask.Get("before"), work)
 	switch {
 	case errors.Is(err, release.ErrNoRelease):
@@ -78,7 +78,7 @@ func (b *Board) GetReleaseDraft(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	source := b.shippingOf(r.Context(), folder, b.record().ShippingFor(folder))
-	draft, err := source.Draft(ask.Get("commit"), workOf(b.store.TasksForPrincipal(r.Context(), principalFromRequest(r), true)))
+	draft, err := source.Draft(ask.Get("commit"), workOf(b.store.ListTasks(r.Context(), true)))
 	switch {
 	case source.Unread: // the log has the cause
 		fail(w, r, failChangesUnread, nil)

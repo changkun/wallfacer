@@ -29,7 +29,7 @@ func (b *Board) MoveTask(w http.ResponseWriter, r *http.Request, id uuid.UUID) {
 	s := b.store
 	var after *store.Task
 	if req.After != nil {
-		found, ok := s.FindTask(r.Context(), principalFromRequest(r), *req.After)
+		found, ok := s.FindTask(r.Context(), *req.After)
 		if !ok {
 			fail(w, r, failTaskMoveAfter, nil)
 			return

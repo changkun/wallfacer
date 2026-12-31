@@ -295,7 +295,7 @@ func TestListTasksAndSeq_ReturnsDeepCloneForNestedFields(t *testing.T) {
 	want := setTaskCloneFixture(t, s.tasks[task.ID])
 	s.mu.Unlock()
 
-	tasks, _, err := s.ListTasksAndSeq(bg(), nil, false)
+	tasks, _, err := s.ListTasksAndSeq(bg(), false)
 	if err != nil {
 		t.Fatalf("ListTasksAndSeq: %v", err)
 	}
@@ -318,7 +318,7 @@ func TestListTasksAndSeq_ExcludesArchived(t *testing.T) {
 	s.SetTaskArchived(bg(), task.ID, true)                 //nolint:errcheck
 
 	// Without includeArchived.
-	tasks, seq, err := s.ListTasksAndSeq(bg(), nil, false)
+	tasks, seq, err := s.ListTasksAndSeq(bg(), false)
 	if err != nil {
 		t.Fatalf("ListTasksAndSeq: %v", err)
 	}
@@ -330,7 +330,7 @@ func TestListTasksAndSeq_ExcludesArchived(t *testing.T) {
 	_ = seq
 
 	// With includeArchived.
-	tasks, _, err = s.ListTasksAndSeq(bg(), nil, true)
+	tasks, _, err = s.ListTasksAndSeq(bg(), true)
 	if err != nil {
 		t.Fatalf("ListTasksAndSeq: %v", err)
 	}

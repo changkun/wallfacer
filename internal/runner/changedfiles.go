@@ -122,7 +122,7 @@ func builtOn(ctx context.Context, task *store.Task, folder string) (string, erro
 // tellOfSharedFiles tells a task that works, and every other one that works, which
 // files both of them change. That is the earliest sign of a conflict.
 func (r *Runner) tellOfSharedFiles(ctx context.Context, h home, id uuid.UUID, fresh bool) {
-	all := neighbours(ctx, h.store, id, false)
+	all := h.store.ListTasks(ctx, false)
 	self := slices.IndexFunc(all, func(t store.Task) bool { return t.ID == id })
 	if self < 0 {
 		return

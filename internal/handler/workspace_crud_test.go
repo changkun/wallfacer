@@ -12,7 +12,6 @@ import (
 	"strings"
 	"testing"
 
-	"latere.ai/x/wallfacer/internal/auth"
 	"latere.ai/x/wallfacer/internal/workspace"
 
 	"latere.ai/x/wallfacer/internal/pkg/jsonopt"
@@ -158,7 +157,7 @@ func TestWorkspaceUpdate_Limits(t *testing.T) {
 func TestWorkspaceUpdate_UnusableLimit(t *testing.T) {
 	t.Parallel()
 	h, _, ws := newTestHandlerWithRealWorkspaceManager(t)
-	created, err := h.workspace.Create("A", []string{ws}, nil)
+	created, err := h.workspace.Create("A", []string{ws}, "")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -186,41 +185,6 @@ func TestWorkspaceUpdate_UnusableLimit(t *testing.T) {
 	}
 }
 
-// TestWorkspaceUpdate_VisibilityIsolation verifies that a signed-in caller
-// who cannot see an org-stamped workspace gets 404 (not found, no leak) on a
-// mutation, while the owning org caller passes the guard.
-func TestWorkspaceUpdate_VisibilityIsolation(t *testing.T) {
-	t.Parallel()
-	h, _, ws := newTestHandlerWithRealWorkspaceManager(t)
-	const id = "ws-fixed-1"
-	if err := workspace.SaveGroups(h.configDir, []workspace.Workspace{
-		{ID: id, Folders: []string{ws}, DataKey: "deadbeefdeadbeef", CreatedBy: "owner", OrgID: "org-a"},
-	}); err != nil {
-		t.Fatalf("seed workspace: %v", err)
-	}
-	rename, _ := json.Marshal(map[string]any{"name": "x"}, jsonopt.Write)
-
-	// Personal caller (different principal) cannot see it: 404.
-	preq := httptest.NewRequest(http.MethodPut, "/api/workspaces/"+id, bytes.NewReader(rename))
-	preq = preq.WithContext(auth.WithIdentity(preq.Context(), &auth.Identity{Sub: "u", OrgID: ""}))
-	preq.SetPathValue("id", id)
-	prec := httptest.NewRecorder()
-	h.UpdateWorkspace(prec, preq)
-	if prec.Code != http.StatusNotFound {
-		t.Fatalf("personal caller: got %d, want 404", prec.Code)
-	}
-
-	// Owning org caller passes the guard.
-	oreq := httptest.NewRequest(http.MethodPut, "/api/workspaces/"+id, bytes.NewReader(rename))
-	oreq = oreq.WithContext(auth.WithIdentity(oreq.Context(), &auth.Identity{Sub: "owner", OrgID: "org-a"}))
-	oreq.SetPathValue("id", id)
-	orec := httptest.NewRecorder()
-	h.UpdateWorkspace(orec, oreq)
-	if orec.Code != http.StatusOK {
-		t.Fatalf("owner caller: got %d, want 200: %s", orec.Code, orec.Body.String())
-	}
-}
-
 // changeWorkspace sends a change of a workspace and returns the answer.
 func changeWorkspace(b *Board, id, body string) *httptest.ResponseRecorder {
 	r := httptest.NewRequest(http.MethodPut, "/api/workspaces/"+id, strings.NewReader(body))
@@ -233,7 +197,7 @@ func changeWorkspace(b *Board, id, body string) *httptest.ResponseRecorder {
 func TestWorkspaceUpdate_IsSavedAsAWholeOrNotAtAll(t *testing.T) {
 	t.Parallel()
 	h, _, ws := newTestHandlerWithRealWorkspaceManager(t)
-	created, err := h.workspace.Create("A", []string{ws}, nil)
+	created, err := h.workspace.Create("A", []string{ws}, "")
 	if err != nil {
 		t.Fatal(err)
 	}

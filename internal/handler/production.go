@@ -130,15 +130,14 @@ func (b *Board) GetProduction(w http.ResponseWriter, r *http.Request) {
 	var sources []shipping.Source
 	var work []shipping.Work
 	if len(states) > 0 {
-		sources, work = b.whatShipped(r.Context(), principalFromRequest(r))
+		sources, work = b.whatShipped(r.Context())
 	}
 	reply.JSON(w, http.StatusOK, b.origins.Production(r.Context(), states, sources, work, time.Now()))
 }
 
-// whatShipped returns the repositories of the workspace and the work in them that somebody may
-// see.
-func (b *Board) whatShipped(ctx context.Context, who *store.Principal) ([]shipping.Source, []shipping.Work) {
-	return b.repositories(ctx, b.record()), workOf(b.store.TasksForPrincipal(ctx, who, true))
+// whatShipped returns the repositories of the workspace and the work in them.
+func (b *Board) whatShipped(ctx context.Context) ([]shipping.Source, []shipping.Work) {
+	return b.repositories(ctx, b.record()), workOf(b.store.ListTasks(ctx, true))
 }
 
 // ConnectProduction connects a source to the workspace when it answers.
@@ -194,7 +193,7 @@ type productionError struct {
 
 // GetProductionError answers with all that is known about one error.
 func (b *Board) GetProductionError(w http.ResponseWriter, r *http.Request) {
-	details, err := b.lookInto(r.Context(), principalFromRequest(r), r.PathValue("source"), r.PathValue("error"))
+	details, err := b.lookInto(r.Context(), r.PathValue("source"), r.PathValue("error"))
 	if err != nil {
 		failProduction(w, r, err)
 		return
@@ -202,13 +201,13 @@ func (b *Board) GetProductionError(w http.ResponseWriter, r *http.Request) {
 	reply.JSON(w, http.StatusOK, details)
 }
 
-// lookInto returns all that is known about one error to somebody who sees the tasks of who.
-func (b *Board) lookInto(ctx context.Context, who *store.Principal, source, fault string) (productionError, error) {
+// lookInto returns all that is known about one error.
+func (b *Board) lookInto(ctx context.Context, source, fault string) (productionError, error) {
 	of, found, err := b.production.Look(ctx, source, fault)
 	if err != nil {
 		return productionError{}, err
 	}
-	sources, work := b.whatShipped(ctx, who)
+	sources, work := b.whatShipped(ctx)
 	note := b.origins.Explain(ctx, of, found, sources, work, time.Now())
 	return productionError{ErrorNote: note, Prompt: shipping.AboutProduction(note, of)}, nil
 }

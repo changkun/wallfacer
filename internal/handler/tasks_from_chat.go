@@ -28,7 +28,7 @@ func (b *Board) checkFromChat(r *http.Request, from *store.ChatOrigin) *refusal 
 		return nil
 	}
 	chats := b.agentSession.Sessions()
-	if chats == nil || from.Proposal == "" || len(from.Proposal) > longestProposal || b.chatHidden(r, from.Chat) {
+	if chats == nil || from.Proposal == "" || len(from.Proposal) > longestProposal {
 		return &refusal{failure: failTaskFromChat}
 	}
 	if _, err := chats.Meta(from.Chat); err != nil {
@@ -56,7 +56,7 @@ func (b *Board) createOnce(ctx context.Context, then work.Then, opts store.TaskC
 // tasksOfChat returns the tasks that were proposed in a chat and that the person sees, the
 // first one first.
 func (b *Board) tasksOfChat(ctx context.Context, chat string) []store.Task {
-	tasks := slices.DeleteFunc(b.store.TasksForPrincipal(ctx, principalFrom(ctx), true), func(t store.Task) bool {
+	tasks := slices.DeleteFunc(b.store.ListTasks(ctx, true), func(t store.Task) bool {
 		return t.FromChat == nil || t.FromChat.Chat != chat
 	})
 	slices.SortFunc(tasks, func(x, y store.Task) int { return x.CreatedAt.Compare(y.CreatedAt) })

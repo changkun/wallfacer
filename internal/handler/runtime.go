@@ -6,6 +6,7 @@ package handler
 import (
 	"net/http"
 	"runtime"
+	"slices"
 	"time"
 
 	"latere.ai/x/wallfacer/internal/reply"
@@ -34,13 +35,8 @@ type runtimeStatusResponse struct {
 // debugging: in-flight background goroutine labels, Go runtime memory and
 // goroutine counts, task counts by status, and the number of running agents.
 func (h *Handler) GetRuntimeStatus(w http.ResponseWriter, r *http.Request) {
-	named := h.namedTasks(r)
-
 	// In-flight background goroutine labels.
-	goroutines := append([]string{}, h.PendingBackground()...)
-	for _, label := range h.runner.PendingGoroutines() {
-		goroutines = append(goroutines, named.label(label))
-	}
+	goroutines := slices.Concat([]string{}, h.PendingBackground(), h.runner.PendingGoroutines())
 
 	// Go runtime stats.
 	var m runtime.MemStats
@@ -57,17 +53,18 @@ func (h *Handler) GetRuntimeStatus(w http.ResponseWriter, r *http.Request) {
 		store.TaskStatusCommitting: 0,
 	}
 	for _, open := range h.workspace.Opened() {
-		for _, t := range open.Store.TasksForPrincipal(r.Context(), principalFromRequest(r), true) {
+		for _, t := range open.Store.ListTasks(r.Context(), true) {
 			taskStates[t.Status]++
 		}
 	}
 
+	agents, _ := h.runner.ListProcesses() // an error counts as none
 	reply.JSON(w, http.StatusOK, runtimeStatusResponse{
 		Goroutines:       goroutines,
 		GoGoroutineCount: runtime.NumGoroutine(),
 		GoHeapAllocBytes: m.HeapAlloc,
 		TaskStates:       taskStates,
-		ActiveAgents:     len(h.runningProcesses(named)),
+		ActiveAgents:     len(agents),
 		LaunchBreaker: launchBreakerStatus{
 			State:    h.runner.LaunchBreakerState(),
 			Failures: h.runner.LaunchBreakerFailures(),

@@ -291,23 +291,23 @@ func TestNotes_MakeATask(t *testing.T) {
 	}
 }
 
-// TestNotes_TaskOfAPerson checks that a task from a note belongs to who made it, and that
-// an agent is not told of the tasks of others.
+// TestNotes_TaskOfAPerson checks that a task from a note has the name of who made it, and that
+// an agent is told of the tasks, whoever made them.
 func TestNotes_TaskOfAPerson(t *testing.T) {
 	t.Parallel()
 	a := newManagedAPI(t, t.TempDir())
-	_, err := a.s.CreateTaskWithOptions(t.Context(), store.TaskCreateOptions{Prompt: "A secret task", CreatedBy: "bob", OrgID: "other"})
+	_, err := a.s.CreateTaskWithOptions(t.Context(), store.TaskCreateOptions{Prompt: "A task of Bob", CreatedBy: "bob"})
 	must(t, err)
-	a.signIn(t, "alice", "org")
+	a.signIn("alice")
 	asked := a.writes(t, map[string]string{"title": "Ship"})
 	n := a.writeUp(t, a.note(t, map[string]any{"text": "Ship it."}).ID)
-	if strings.Contains((*asked)[0], "A secret task") {
-		t.Errorf("the agent is told of the task of somebody else:\n%s", (*asked)[0])
+	if !strings.Contains((*asked)[0], "A task of Bob") {
+		t.Errorf("the agent is not told of the task that somebody else made:\n%s", (*asked)[0])
 	}
 	wantReply(t, a.do(http.MethodPost, "/notes/"+n.ID+"/proposals/"+n.Proposals[0].ID+"/task", ""), http.StatusOK, "")
 	tasks := a.s.ListTasks(t.Context(), true)
 	k := slices.IndexFunc(tasks, func(task store.Task) bool { return task.NoteID == n.ID })
-	if k < 0 || tasks[k].CreatedBy != "alice" || tasks[k].OrgID != "org" {
+	if k < 0 || tasks[k].CreatedBy != "alice" {
 		t.Errorf("the tasks are %+v", tasks)
 	}
 }

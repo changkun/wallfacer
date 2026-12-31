@@ -128,11 +128,11 @@ func (h *Handler) Inbox(ctx context.Context, now time.Time) (Inbox, error) {
 	return inbox, err
 }
 
-// eachWorkspace calls fn with each workspace that the person whom ctx names can work in, and
-// returns those in which it failed. One of which only the history is left is none of them.
+// eachWorkspace calls fn with each workspace and returns those in which it failed. One of
+// which only the history is left is none of them.
 func (h *Handler) eachWorkspace(ctx context.Context, fn func(id string) error) (failed []string, err error) {
 	failed = []string{}
-	list, err := h.workspace.ListWorkspaces(callerFrom(ctx))
+	list, err := h.workspace.ListWorkspaces()
 	if err != nil {
 		return failed, fmt.Errorf("list the workspaces: %w", err)
 	}

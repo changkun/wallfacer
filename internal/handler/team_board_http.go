@@ -430,7 +430,7 @@ func (h *Handler) ListTeamBoards(w http.ResponseWriter, r *http.Request) {
 		failTeam(w, r, err, failTeamAway)
 		return
 	}
-	list, err := h.workspace.ListWorkspaces(h.caller(r))
+	list, err := h.workspace.ListWorkspaces()
 	if err != nil {
 		fail(w, r, failWorkspaceNotRead, err)
 		return
@@ -495,7 +495,7 @@ func (h *Handler) OpenTeamBoard(w http.ResponseWriter, r *http.Request) {
 	if !ok {
 		return
 	}
-	list, err := h.workspace.ListWorkspaces(h.caller(r))
+	list, err := h.workspace.ListWorkspaces()
 	if err != nil {
 		fail(w, r, failWorkspaceNotRead, err)
 		return
@@ -531,7 +531,7 @@ func (h *Handler) OpenTeamBoard(w http.ResponseWriter, r *http.Request) {
 	for _, repository := range board.Repositories {
 		folders = append(folders, known[repository])
 	}
-	ws, err := h.workspace.Create(board.Name, folders, h.caller(r), func(ws *workspace.Workspace) error {
+	ws, err := h.workspace.Create(board.Name, folders, personIn(r.Context()), func(ws *workspace.Workspace) error {
 		ws.Organization, ws.TeamBoard = board.organization, &workspace.TeamBoard{ID: id, Repositories: board.Repositories}
 		return nil
 	})

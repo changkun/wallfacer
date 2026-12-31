@@ -39,7 +39,7 @@ func (b *Board) ListTasksToLookAt(w http.ResponseWriter, r *http.Request) {
 	answer := tasksToLookAt{map[uuid.UUID][]look.File{}}
 	var each errgroup.Group
 	each.SetLimit(8) // each runs git
-	for _, task := range b.store.TasksForPrincipal(ctx, principalFromRequest(r), false) {
+	for _, task := range b.store.ListTasks(ctx, false) {
 		if task.Status != store.TaskStatusWaiting {
 			continue
 		}

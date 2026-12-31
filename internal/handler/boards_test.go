@@ -14,7 +14,6 @@ import (
 
 	"github.com/google/uuid"
 
-	"latere.ai/x/wallfacer/internal/auth"
 	"latere.ai/x/wallfacer/internal/constants"
 	"latere.ai/x/wallfacer/internal/store"
 	"latere.ai/x/wallfacer/internal/testenv/testwait"
@@ -193,27 +192,19 @@ func TestBoards_OneLimitForTheServer(t *testing.T) {
 }
 
 // The list of workspaces shows how many tasks each has at work, also those that
-// the tab does not show. Those of other people are not among them.
+// the tab does not show.
 func TestBoards_CountsOfTheOtherWorkspaces(t *testing.T) {
 	t.Parallel()
 	a := newManagedAPI(t)
-	a.user = &auth.Identity{Sub: "bob"}
-	hidden := a.in(a.createWorkspace(t, "of somebody else", t.TempDir()))
-	a.user = &auth.Identity{Sub: "alice"}
 	shown, other := a.in(a.createWorkspace(t, "shown", t.TempDir())), a.in(a.createWorkspace(t, "other", t.TempDir()))
 	stream := shown.connect(t, "", "")
 	stream.next(t, "snapshot")
 
-	for _, tab := range []*api{hidden, other} {
-		wantReply(t, tab.patch(tab.createTask(t, "add a parser"), `{"status":"in_progress"}`), http.StatusOK, "")
-	}
+	wantReply(t, other.patch(other.createTask(t, "add a parser"), `{"status":"in_progress"}`), http.StatusOK, "")
 	want := `{"workspace":"` + other.ws + `","in_progress":1,"waiting":0}`
 	for {
 		select {
 		case counts := <-stream.counts:
-			if strings.Contains(counts, hidden.ws) {
-				t.Fatalf("the stream of alice tells of the workspace of bob: %s", counts)
-			}
 			if strings.Contains(counts, want) {
 				return
 			}

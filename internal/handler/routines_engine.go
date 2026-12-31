@@ -349,7 +349,6 @@ func (b *Board) fireRoutine(ctx context.Context, routineID uuid.UUID) {
 		Sandbox:           routineTask.Sandbox,
 		SandboxByActivity: routineTask.SandboxByActivity,
 		CreatedBy:         routineTask.CreatedBy,
-		OrgID:             routineTask.OrgID,
 	})
 	if err != nil {
 		logger.Handler.Warn("routine: start a task", "routine", routineID, "error", err)

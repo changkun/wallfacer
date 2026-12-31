@@ -96,8 +96,8 @@ func specsFailure(err error) (failure, bool) {
 // nothing when the app has none, so a request can be sent again.
 func (h *Handler) MoveSpecs(w http.ResponseWriter, r *http.Request) {
 	id := r.PathValue("id")
-	ws, visible := h.visibleWorkspace(r, id)
-	if !visible {
+	ws, found := h.findWorkspace(r.Context(), id)
+	if !found {
 		fail(w, r, failWorkspaceNotFound, nil)
 		return
 	}
@@ -122,7 +122,7 @@ func (h *Handler) MoveSpecs(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	h.boards.tellSettings()
-	if ws, visible = h.visibleWorkspace(r, id); !visible {
+	if ws, found = h.findWorkspace(r.Context(), id); !found {
 		fail(w, r, failWorkspaceNotFound, nil)
 		return
 	}

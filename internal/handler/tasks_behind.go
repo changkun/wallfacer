@@ -53,7 +53,7 @@ func (b *Board) ListTasksBehind(w http.ResponseWriter, r *http.Request) {
 			mu.Unlock()
 		}
 	}
-	for _, task := range s.TasksForPrincipal(ctx, principalFromRequest(r), false) {
+	for _, task := range s.ListTasks(ctx, false) {
 		if task.Status != store.TaskStatusWaiting && task.Status != store.TaskStatusFailed {
 			continue
 		}

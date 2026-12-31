@@ -92,7 +92,7 @@ func (b *Board) GetAgentMessages(w http.ResponseWriter, r *http.Request) {
 	}
 	id := b.threadIDFromRequest(r)
 	chat := b.lookupThreadStore(id)
-	if chat == nil || b.chatHidden(r, id) {
+	if chat == nil {
 		reply.JSON(w, http.StatusOK, []agentsession.Message{})
 		return
 	}
@@ -123,13 +123,8 @@ func timeIn(r *http.Request, name string) (time.Time, error) {
 // steps of a task. The answer is 204 when no reply is being written in the chat that
 // ?thread= names, or in any chat without it.
 func (b *Board) StreamAgentMessages(w http.ResponseWriter, r *http.Request) {
-	id, ok := b.runningChat(r)
-	if !ok {
-		w.WriteHeader(http.StatusNoContent)
-		return
-	}
 	// The output exists from the moment that the message is accepted.
-	output := b.agentSession.LogReader(id)
+	output := b.agentSession.LogReader(b.runningChat(r))
 	if output == nil {
 		w.WriteHeader(http.StatusNoContent)
 		return
@@ -150,10 +145,6 @@ func (b *Board) ClearAgentMessages(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	id := b.threadIDFromRequest(r)
-	if b.chatHidden(r, id) {
-		fail(w, r, failChatNotFound, nil)
-		return
-	}
 	if b.lookupThreadStore(id) != nil {
 		if err := b.agentSession.Sessions().Clear(id); err != nil {
 			fail(w, r, failChatNotSaved, err)
@@ -166,7 +157,7 @@ func (b *Board) ClearAgentMessages(w http.ResponseWriter, r *http.Request) {
 // InterruptAgentMessage stops the reply that is being written, in the chat that
 // ?thread= names or in any chat without it.
 func (b *Board) InterruptAgentMessage(w http.ResponseWriter, r *http.Request) {
-	if id, ok := b.runningChat(r); !ok || !b.agentSession.Interrupt(id) {
+	if !b.agentSession.Interrupt(b.runningChat(r)) {
 		fail(w, r, failChatNotRunning, nil)
 		return
 	}

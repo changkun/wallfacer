@@ -63,7 +63,7 @@ type shownWork map[string]string
 
 // show sends what is different from what was shown.
 func (h *Handler) show(ctx context.Context, team *Team, shown shownWork, origins *coordinator.Origins) error {
-	list, err := h.workspace.ListWorkspaces(nil)
+	list, err := h.workspace.ListWorkspaces()
 	if err != nil {
 		return fmt.Errorf("list the workspaces: %w", err)
 	}
@@ -124,7 +124,7 @@ func (b *Board) isShownTo(organization string) bool {
 // not named in [coordinator.SharedTask]. Shown is false when others do not see it any more.
 func (b *Board) sharedWork(ctx context.Context, team *Team, now time.Time, origins *coordinator.Origins) coordinator.SharedWork {
 	work := coordinator.SharedWork{Type: coordinator.FrameWork, Workspace: b.id, Name: b.record().Label()}
-	tasks := b.store.TasksForPrincipal(ctx, nil, true)
+	tasks := b.store.ListTasks(ctx, true)
 	// Asked after the tasks, so that none is among them that works in a folder which came
 	// later, and which fewer people can read.
 	folders := b.Folders()

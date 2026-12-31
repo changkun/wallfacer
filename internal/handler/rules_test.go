@@ -116,7 +116,7 @@ func TestRules_WhatStartsWithoutASwitch(t *testing.T) {
 	a := newManagedAPI(t, repo).follows(t, repo)
 	a.says(t, rules.Rules{Alone: rules.AloneNothing})
 	a.hasRoomFor(t, 10)
-	own, err := a.m.Create("", []string{newRepo(t)}, nil)
+	own, err := a.m.Create("", []string{newRepo(t)}, "")
 	must(t, err)
 	opened, leave, err := a.m.Open(own.ID)
 	must(t, err)

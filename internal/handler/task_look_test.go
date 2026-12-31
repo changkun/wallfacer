@@ -60,7 +60,7 @@ func TestLook_IsAskedBeforeWorkIsAccepted(t *testing.T) {
 	wantReply(t, a.post(unread, "/done", ""), http.StatusInternalServerError, "task_diff_failed")
 }
 
-func TestLook_ListsTheTasksThatThePersonSees(t *testing.T) {
+func TestLook_ListsTheTasks(t *testing.T) {
 	t.Parallel()
 	a := newAPI(t)
 	id := a.seed(t, store.TaskStatusWaiting, "sess-1")
@@ -77,11 +77,6 @@ func TestLook_ListsTheTasksThatThePersonSees(t *testing.T) {
 	must(t, a.s.ForceUpdateTaskStatus(t.Context(), id, store.TaskStatusInProgress))
 	if got := list(); got == nil || len(got) != 0 {
 		t.Errorf("while its agent works the list is %v", got)
-	}
-	must(t, a.s.ForceUpdateTaskStatus(t.Context(), id, store.TaskStatusWaiting))
-	a.signIn(t, "bob", "globex")
-	if got := list(); len(got) != 0 {
-		t.Errorf("somebody else sees %v", got)
 	}
 }
 

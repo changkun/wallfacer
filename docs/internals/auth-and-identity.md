@@ -68,19 +68,11 @@ A token opens the API only when latere.ai signed it for this server, that is, wh
 
 A token that is missing, expired or made out to someone else does not cause an error by itself. The request goes on as anonymous and is stopped by the key check or by a route that needs a person. When a request carries both a session and a token, the token counts.
 
-## What a signed-in person sees
+## What a sign-in changes
 
-Whether an account is used decides what a request sees, on a person's own computer too:
+Nothing is hidden by it. Every workspace and every task of the computer is there for whoever may use its server, signed in or not and as whomever: the server belongs to the one person at the computer, who can read the files anyway. The address of a request names its workspace, and `Handler.InWorkspace` (`internal/handler/scope.go`) resolves it.
 
-| Caller | Workspaces and tasks |
-|---|---|
-| anonymous | all |
-| signed in, no organization chosen | their own, and those without an owner |
-| signed in to an organization | those of the organization only |
-
-The rules stand in `internal/workspace/groups.go` for workspaces and in `internal/store/principal.go` for tasks. The limits of this filter are in [Data and Storage](data-and-storage.md#tenant-filtering). The address of a request names its workspace. `Handler.InWorkspace` (`internal/handler/scope.go`) resolves it, and answers 404 `workspace_not_found` for a workspace that is not there and for one that the person may not see, with the same words. After a switch of organization the console therefore opens the first workspace of the new one.
-
-New tasks and workspaces carry the person and the organization (`created_by`, `org_id`). Every event carries the person who caused it and whether it was a user or a service (`actor_sub`, `actor_type`); both are empty for the runner and for a caller who has only the server key. `InWorkspace` puts the caller into the context of the request, and the store takes them from there, so what it records by itself names them as well.
+A sign-in puts a name on what is made. New tasks and workspaces carry the person (`created_by`). Every event carries the person who caused it and whether it was a user or a service (`actor_sub`, `actor_type`); both are empty for the runner and for a caller who has only the server key. `InWorkspace` puts the caller into the context of the request, and the store takes them from there, so what it records by itself names them as well.
 
 To switch the organization, the server checks that the person is a member, ends the session, and returns the address of a new sign-in for that organization (`internal/edge/orgs.go`).
 

@@ -185,16 +185,14 @@ func TestStart_KeyLeavesTheSandboxProxyToItsOwnCheck(t *testing.T) {
 	}
 }
 
-// TestStart_PagesAreForThoseWhoSeeTheWorkspace holds that the
-// address of a page of a repository is given only to a person who may see its workspace.
-// The file itself is opened by the address alone, on a second page of the
+// TestStart_PagesAreForThisComputer holds that the address of a page of a repository is given
+// only to who may use this server. The file itself is opened by the address alone, on a second page of the
 // page too, for which the browser sends no session.
-func TestStart_PagesAreForThoseWhoSeeTheWorkspace(t *testing.T) {
+func TestStart_PagesAreForThisComputer(t *testing.T) {
 	_, jwks := lateretest.Keys(t)
 	isolateKeyGateEnv(t)
 	sc, configDir := runServerOn(t, 0, "AUTH_JWKS_URL="+jwks.URL+"\n")
 	ada := sessionCookiesOf(t, 0, configDir, "u-ada", "login-ada")
-	bob := sessionCookiesOf(t, 0, configDir, "u-bob", "login-bob")
 	folder := t.TempDir()
 	writeFile(t, filepath.Join(folder, "deck.html"), "<h1>Deck</h1>")
 
@@ -209,13 +207,10 @@ func TestStart_PagesAreForThoseWhoSeeTheWorkspace(t *testing.T) {
 	if id == nil {
 		t.Fatalf("create a workspace: %d %s", made.Code, made.Body.String())
 	}
-	page := "/api/o/personal/w/" + id[1] + "/explorer/page?" + url.Values{"workspace": {folder}, "path": {filepath.Join(folder, "deck.html")}}.Encode()
+	page := "/api/o/local/w/" + id[1] + "/explorer/page?" + url.Values{"workspace": {folder}, "path": {filepath.Join(folder, "deck.html")}}.Encode()
 
 	if w := ask(http.MethodGet, page, "", nil); w.Code != http.StatusUnauthorized {
 		t.Errorf("the page without an account = %d %s, want 401", w.Code, w.Body.String())
-	}
-	if w := ask(http.MethodGet, page, "", bob); w.Code != http.StatusNotFound || strings.Contains(w.Body.String(), "/page/") {
-		t.Errorf("the page for a person of another workspace = %d %s, want 404", w.Code, w.Body.String())
 	}
 	given := ask(http.MethodGet, page, "", ada).Body.String()
 	address := regexp.MustCompile(`/page/[A-Z0-9]+/deck\.html`).FindString(given)
