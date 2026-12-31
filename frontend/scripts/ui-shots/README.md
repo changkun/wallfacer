@@ -20,6 +20,7 @@ These scripts start the console on demo data, open every screen of it in a real 
 | `server.mjs` | The pages of a team server, which the demo does not run: the console believes that it is on one, and what it asks is answered here. |
 | `language.mjs` | Finds a control by its English name while the console speaks another language. |
 | `inspect.mjs` | The rules that hold for every screen. |
+| `ownType.mjs` | What has a type of its own beside the scale, with the reason. |
 | `checks.mjs` | Opens the scenes in four windows: desktop, desktop in dark, tablet and phone. |
 | `snap.mjs` | Takes pictures of chosen scenes. |
 | `icon.mjs` | Makes the icons of the app and of the browser tab from `frontend/src/ui/brand.svg` and the colors in `tokens.css`. |
@@ -47,7 +48,8 @@ On each screen and in each window:
 - The end of a page comes out from under the bar at the foot of a phone.
 - The window does not scroll, and a pane that is pulled beyond its end moves alone.
 - Text has enough contrast with what is behind it.
-- Text is set in one of the three weights of the design.
+- Text, also what a field shows, has a size of the scale for the width of the window and one of the three weights (`tokens.css`). What has a type of its own is in `ownType.mjs`, and nothing else is left out.
+- A page has at most four sizes of text, not counting documents, code and drawings.
 - On a phone the names in a list of work begin below each other and have their line for themselves, and one with a single line is at most 46px high.
 - Text that is cut off can be read in full somewhere, for example in a tooltip.
 - No letter is cut off below its line.

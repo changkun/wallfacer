@@ -1,6 +1,6 @@
 // What every screen of the console must keep, whatever it shows. The function
 // runs inside the page and returns a sentence for each thing that is wrong.
-export function inspect({ foreign }) {
+export function inspect({ foreign, ownType }) {
   const found = [];
   const say = (rule, el, more = '') => found.push(`${rule}: ${describe(el)}${more && ` ${more}`}`);
 
@@ -349,7 +349,6 @@ export function inspect({ foreign }) {
     const text = [...el.childNodes].filter((n) => n.nodeType === Node.TEXT_NODE).map((n) => n.data).join('').trim();
     if (!text || !shown(el) || el.closest('svg, [aria-hidden="true"], :disabled, [aria-disabled="true"], .shiki, .hljs')) continue;
     const s = style(el);
-    if (!['400', '500', '590'].includes(s.fontWeight) && !el.closest('.cm-editor, .excalidraw, .xterm')) say('a weight that the design does not have', el, `(${s.fontWeight})`);
     const ground = behind(el);
     if (ground) {
       const faint = [el, ...parents(el)].reduce((o, p) => o * Number(style(p).opacity), 1);
@@ -516,6 +515,20 @@ export function inspect({ foreign }) {
     sizes.set(size, sizes.get(size) ?? el);
   }
   if (sizes.size > 4) found.push(`a page has ${sizes.size} sizes of text: ${[...sizes].sort(([a], [b]) => a - b).map(([size, el]) => `${size}px ${describe(el)}`).join(', ')}`);
+
+  //     Each of them is one of the scale for this width, and so is its weight (tokens.css). What an
+  //     input shows is text as well. ownType names what has a type of its own, and why.
+  const token = (name) => style(document.documentElement).getPropertyValue(name).trim();
+  const SIZES = ['xs', 'sm', 'base', 'lg', 'xl', '2xl'].map((step) => parseFloat(token(`--fs-${step}`)));
+  const WEIGHTS = ['400', token('--fw-medium'), token('--fw-strong')];
+  const OWN_TYPE = ownType.map(({ where }) => where).join();
+  const hasText = (el) => (el.matches('input:not([type=checkbox], [type=radio], [type=range], [type=color]), textarea') ? !!(el.value || el.placeholder)
+    : [...el.childNodes].some((n) => n.nodeType === Node.TEXT_NODE && n.data.trim()));
+  for (const el of all.filter((e) => hasText(e) && !e.closest(OWN_TYPE) && shown(e))) {
+    const { fontSize, fontWeight } = style(el);
+    if (!SIZES.some((size) => Math.abs(size - parseFloat(fontSize)) < 0.01)) say('a size of text that is not in the scale', el, `(${fontSize}, wants one of ${SIZES.join(', ')})`);
+    if (!WEIGHTS.includes(fontWeight)) say('a weight that the design does not have', el, `(${fontWeight})`);
+  }
 
   // 12. What is typed on a sheet is in a field with a frame, so that it is seen where to type, and
   //     nothing in or below it has a second one. On a phone nothing at all is below it: a thumb
