@@ -68,7 +68,7 @@ export const models: Film = {
   async play(stage) {
     await stage.wait(700);
     if (stage.phone) {
-      await stage.press(controlFrom(t('Board'), '.bottom-bar'));
+      await stage.press(controlFrom(t('Work'), '.bottom-bar'));
       await stage.press(control(t('New task')));
     }
     await stage.press(controlFrom(t('Model'), stage.phone ? '[role="dialog"]' : '.talk__foot'));

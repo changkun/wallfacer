@@ -38,6 +38,7 @@ export const projects = {
   // Its plan and its notes
   'Plan actions': '规划操作',
   'Filter chat': '筛选对话',
+  'Close filter': '关闭筛选',
   'Filter work': '筛选任务',
   'Filter plan': '筛选设计文档',
   'Filter notes': '筛选笔记',

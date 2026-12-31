@@ -69,7 +69,7 @@ function onKeydown(e: KeyboardEvent) {
 
 <template>
   <Teleport to="body">
-    <div v-if="open" ref="panel" class="search-list" :class="{ wide, grouped: items.some((item) => item.group) }" :style="style">
+    <div v-if="open" ref="panel" class="search-list floating" :class="{ wide, grouped: items.some((item) => item.group) }" :style="style">
       <input
         v-if="!bare" ref="field" v-model="words" type="text" class="field" :placeholder="placeholder" :aria-label="label" autocomplete="off"
         role="combobox" aria-expanded="true" :aria-controls="listId" :aria-activedescendant="items.length ? `${listId}-${at}` : undefined" @keydown="onKeydown"
@@ -93,15 +93,10 @@ function onKeydown(e: KeyboardEvent) {
 
 <style scoped>
 .search-list {
-  z-index: var(--z-layer);
   display: flex;
   flex-direction: column;
   gap: 4px;
   padding: 6px;
-  background: var(--bg-card);
-  border: 1px solid var(--rule);
-  border-radius: var(--r-lg);
-  box-shadow: var(--sh-pop);
 }
 .search-list.grouped {
   width: 260px;

@@ -24,6 +24,7 @@ import './styles/markdown-field.css';
 import './styles/docs.css';
 import './styles/syntax.css';
 import './styles/scroll-fade.css';
+import './styles/glass.css';
 import { vScrollFade } from './lib/scrollFade';
 import { ringForKeys } from './ui/focusRing';
 import { keepFocus } from './ui/keptFocus';

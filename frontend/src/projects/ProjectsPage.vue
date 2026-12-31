@@ -4,6 +4,7 @@
 import { ref, watch } from 'vue';
 import { useRoute, useRouter } from 'vue-router';
 import { projectLink } from '../lib/links';
+import { PHONE, useMedia } from '../lib/useSize';
 import AppIcon from '../ui/AppIcon.vue';
 import FootButton from '../ui/FootButton.vue';
 import PageFrame from '../ui/PageFrame.vue';
@@ -14,9 +15,10 @@ import { FIRST, useProjectsStore } from './projects';
 const route = useRoute();
 const projects = useProjectsStore();
 const add = () => { projects.editing = {}; };
-// A list with one row says nothing.
+// A list with one row says nothing, but a phone has the way to the other pages there.
 const router = useRouter();
-watch(() => projects.loaded && !projects.several, (alone) => { if (alone) void router.replace(projectLink(FIRST)); }, { immediate: true });
+const phone = useMedia(PHONE);
+watch(() => projects.loaded && !projects.several && !phone.value, (alone) => { if (alone) void router.replace(projectLink(FIRST)); }, { immediate: true });
 
 const showClosed = ref(false);
 watch(() => route.query.closed, (asked) => { showClosed.value = !!asked; }, { immediate: true });

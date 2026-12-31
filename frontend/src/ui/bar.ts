@@ -4,11 +4,12 @@
 import { computed, onScopeDispose, ref, shallowReactive, shallowRef, watchEffect } from 'vue';
 import type { RouteLocationRaw } from 'vue-router';
 import type { MenuItem } from './AppMenu.vue';
+import type { IconName } from './icons';
 
 export type Place = 'beside' | 'tools';
 
-/** Where the places are, while there is a bar. */
-export const places = { beside: shallowRef<HTMLElement | null>(null), tools: shallowRef<HTMLElement | null>(null) };
+/** Where the places are, while there is a bar. The last one is beside that at the foot of a phone. */
+export const places = { beside: shallowRef<HTMLElement | null>(null), tools: shallowRef<HTMLElement | null>(null), foot: shallowRef<HTMLElement | null>(null) };
 
 /** The width of the bar in pixels, and 0 while it is not known. */
 export const barWidth = ref(0);
@@ -70,6 +71,20 @@ export const wayBack = computed(() => (typeof oneThing.value === 'object' ? oneT
  * a note, `over` gives that one the way back too.
  */
 export const useOneThing = (of: () => WayBack | boolean | undefined) => { things.say(of); };
+
+/** The parts of the one thing that a page shows, of which one is open. */
+export interface Parts {
+  label: string;
+  parts: readonly { id: string; label: string; icon: IconName; /** How many things in it wait for the person. */ waits?: number }[];
+  /** None is, while the page shows something beside them. */
+  open: string | undefined;
+  choose: (id: string) => void;
+}
+const divided = useSaid<Parts | undefined>();
+export const partsAtFoot = computed(() => divided.all.map((of) => of()).findLast(Boolean));
+
+/** Has the bar at the foot of a phone lead to the parts of a thing while that is open, as it leads to the pages otherwise. */
+export const usePartsAtFoot = (of: () => Parts | undefined) => { divided.say(of); };
 
 const cards = useSaid<boolean>();
 /** What is below the bar has the ground of a card, and so has the bar. */

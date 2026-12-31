@@ -54,7 +54,7 @@ onBeforeUnmount(() => {
   flex-direction: column;
   gap: 8px;
   box-sizing: border-box;
-  padding: 8px 12px var(--foot-below);
+  padding: 8px var(--phone-side) var(--foot-below);
   pointer-events: none;
 }
 .foot-place__in > :deep(*) {

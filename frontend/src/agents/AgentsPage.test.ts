@@ -335,13 +335,13 @@ test('the bar has the way back to the page, and only the heading names what is o
 test('a phone has the controls of what is open in the bar', async () => {
   windowIs(390);
   const { router } = await open('/settings?tab=agents&agent=scout');
-  expect(bar()).toBe('Agents Try');
+  expect(bar()).toBe('Try');
   await fill(field('Name'), 'Guide');
-  expect(bar()).toBe('Agents Save Try');
+  expect(bar()).toBe('Save Try');
   await press('Save');
   await router.push('/settings?tab=agents&workflow=implement');
   await settle();
-  expect(bar()).toBe('Agents Try');
+  expect(bar()).toBe('Try');
   await press('More actions');
   await press('Duplicate', menu());
   expect(heading()).toBe('Implement (copy)');

@@ -81,14 +81,19 @@ describe('the way back from the one thing that a page shows', () => {
   it.each([
     ['in place of the name', 1200, {}, 0, 'All notes'],
     ['after the name, where what that names is still there', 1200, { afterName: true }, 0, 'Notes All notes'],
-    ['in place of the name in a narrow window', 390, { afterName: true }, 0, 'All notes'],
-    ['after the name of a list that is there in a narrow window', 820, { afterName: true }, 220, 'Notes All notes'],
+    ['after the name of a list that is there in a narrow window', 900, { afterName: true }, 220, 'Notes All notes'],
   ])('has its words where the thing has taken the place of the list: %s', async (_, width, more, list, words) => {
     windowIs(width);
     sideEnd.value = list;
     await show(withThing(() => ({ ...NOTES, over: true, ...more })), { pinia });
     expect(wordsOf(bar())).toBe(words);
     sideEnd.value = 0;
+  });
+
+  it('is a round button on a phone, whatever it leads to', async () => {
+    windowIs(390);
+    await show(withThing(() => ({ ...NOTES, over: true, afterName: true })), { pinia });
+    expect([wordsOf(bar()), control('All notes', bar()).className]).toEqual(['', 'icon-btn topbar__back']);
   });
 
   it('is that of the page and not of what is around it, and goes with it', async () => {

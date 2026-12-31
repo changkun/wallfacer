@@ -158,11 +158,34 @@ const isOpen = (id: K) => !listed.value && id === props.open;
   scroll-padding: var(--under-bar) 0 var(--foot-room);
   padding-bottom: var(--foot-room);
 }
-/* The names alone: the whole width, and rows for a finger. */
+/* The names alone: the whole width, and rows for a finger. Those of a group lie on one piece, with a
+   line between two of them, as the settings themselves do. */
 .page-list--listed > .page-list__names {
   flex: 1;
   width: auto;
-  padding: calc(4px + var(--under-bar)) 6px calc(12px + var(--foot-room));
+  padding: calc(4px + var(--under-bar)) var(--phone-side) calc(12px + var(--foot-room));
+}
+.page-list--listed :is(.page-list__group, .page-list__name) {
+  padding-inline: var(--phone-side);
+}
+.page-list--listed .page-list__name {
+  --round: var(--r-xl);
+  min-height: calc(var(--h-control) + 4px);
+  border-radius: 0;
+  background: linear-gradient(var(--rule), var(--rule)) right / calc(100% - var(--phone-side)) 1px no-repeat var(--bg-group);
+  background-position-y: 0;
+}
+.page-list--listed .page-list__name:first-of-type {
+  border-start-start-radius: var(--round);
+  border-start-end-radius: var(--round);
+  background: var(--bg-group);
+}
+.page-list--listed .page-list__name:last-of-type {
+  border-end-start-radius: var(--round);
+  border-end-end-radius: var(--round);
+}
+.page-list--listed .page-list__name:active {
+  background-color: var(--bg-active);
 }
 .page-list__mark {
   flex: none;

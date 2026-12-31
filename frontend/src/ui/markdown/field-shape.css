@@ -122,6 +122,9 @@
 .md-field--resting > .prompt-box__bar > :deep(.send-button:disabled) {
   display: none;
 }
+.md-field--resting > .md-field__text :deep(.cm-editor .cm-line:has(> .cm-placeholder)) {
+  white-space: nowrap;
+}
 .md-field--resting > .md-field__text :deep(.cm-editor .cm-placeholder) {
   overflow: hidden;
   text-overflow: ellipsis;
@@ -131,15 +134,15 @@
 /* A finger has the whole height of the field, and a line of it is no higher than a finger needs. */
 @media (max-width: 860px) {
   .md-field:not(.md-field--bare) {
-    --in: 36px;
-    --edge: 3px;
-    --corner: var(--r-xl);
+    --in: 40px;
+    --edge: 4px;
+    --corner: var(--r-md);
   }
   .md-field:not(.md-field--bare) > :deep(.md-field__add)::after,
   .md-field:not(.md-field--bare) > .prompt-box__bar :deep(.icon-btn)::after {
     content: "";
     position: absolute;
-    inset: -4px -2px;
+    inset: -2px;
   }
   .md-field:not(.md-field--bare) > .prompt-box__bar {
     gap: 4px;
@@ -147,6 +150,6 @@
   /* Two values and a button leave no more room between them here. */
   .md-field:not(.md-field--bare) > .prompt-box__bar > .md-field__beside :deep(.btn) {
     gap: 4px;
-    padding-inline: 8px;
+    padding-inline: 10px;
   }
 }

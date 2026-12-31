@@ -128,4 +128,9 @@ watch(tab, async (now, before) => {
   margin: 0 auto;
   padding: 6px 18px calc(24px + var(--foot-room, 0px));
 }
+@media (max-width: 860px) {
+  .project-side--alone .project-side__content {
+    padding-inline: var(--phone-side);
+  }
+}
 </style>

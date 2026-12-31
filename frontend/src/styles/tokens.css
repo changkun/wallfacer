@@ -39,16 +39,18 @@
   --fs-lg: 16px;
   --fs-xl: 18px;
   --fs-2xl: 24px;
+  --fs-tile: 10.5px; /* a name below its picture, at the foot of a phone */
 
   /* Radii. A control has the same corners as the field beside it, and what lies
      inside a surface takes the radius of the surface less the padding between
      them: 10px card, 4px padding, 6px row; 6px track, 2px padding, 4px thumb. */
   --r-xs: 4px; /* inside a control, and the small marks of a state */
   --r-sm: 6px; /* controls, rows, notes */
-  --r-md: 8px; /* a button on a phone, which is higher */
+  --r-md: 8px; /* what is as high as a line: a button and a field on a phone */
   --r-lg: 10px; /* cards and menus */
   --r-xl: 12px; /* the page, its columns, a panel */
   --r-float: 16px; /* the field to write in, and what floats and has one in it: dialogs, the chat, the bar at the foot of a phone */
+  --r-sheet: 36px; /* a sheet of a phone, which lies in the round corners of that */
   --r-pill: 999px; /* switches and bars that measure something */
 
   /* Space */
@@ -93,6 +95,7 @@
   --foot-room: env(safe-area-inset-bottom, 0px); /* what a list leaves free at its end */
   --foot-below: max(10px, env(safe-area-inset-bottom, 0px)); /* under what a person writes in, see FootPlace.vue */
   --write-below: 24px; /* on a computer, between the field for a message and the lower edge of the page */
+  --phone-side: 16px; /* between the page of a phone and the edge of the window, for all that is on it and over it */
   --foot-gap: max(10px, calc(env(safe-area-inset-bottom, 0px) - 10px));
 
   /* Surfaces. What is nearer is lighter in both themes: the rail, a side list, the
@@ -105,6 +108,8 @@
   --bg-card: #ffffff; /* cards, fields, menus, dialogs */
   --bg-hover: rgba(20, 20, 24, 0.045);
   --bg-active: rgba(20, 20, 24, 0.075);
+  --bg-group: transparent; /* the rows of one group of settings, which only a phone has on a piece of their own, and a field in one */
+  --bg-field: var(--bg-card);
   --bg-chosen: #ffffff; /* the chosen one of a few side by side: lighter than its track, which is --bg-active */
 
   /* Ink. --ink, --ink-2 and --ink-3 are for text and clear WCAG AA on every
@@ -177,10 +182,32 @@
 
   /* Overlay scrim behind dialogs and the command palette. Tint only, no blur. */
   --glass-dim: rgba(24, 26, 48, 0.24);
+
+  /* What floats over a page of a phone lets some of it through (glass.css). It is so thick that
+     words on it are read over anything, also over the ink of a button. */
+  --glass: rgba(255, 255, 255, 0.72);
+  --glass-thick: rgba(255, 255, 255, 0.86); /* a menu, whose words are many */
+  --glass-chosen: rgba(20, 20, 24, 0.08);
+  --sh-glass: inset 0 0 0 0.5px rgba(255, 255, 255, 0.7), inset 0 1px 1px rgba(255, 255, 255, 0.9), 0 0 0 0.5px rgba(24, 26, 48, 0.12), 0 1px 3px rgba(24, 26, 48, 0.05), 0 3px 14px rgba(24, 26, 48, 0.08);
 }
 
+/* A phone. The page is white and goes up to the edges, and what is round there is rounder:
+   what one line of text is high is a capsule, a button as well as a field. */
 @media (max-width: 860px) {
   :root {
+    --bg: #ffffff;
+    --bg-group: #f4f4f5;
+    --bg-field: #ffffff;
+    --bg-hover: rgba(20, 20, 24, 0.04);
+    --bg-active: rgba(20, 20, 24, 0.06);
+    --r-xs: 6px;
+    --r-sm: 12px;
+    --r-md: var(--r-pill);
+    --r-lg: 18px;
+    --r-xl: 22px;
+    --r-float: 28px;
+    --h-topbar: 56px;
+    --h-bottombar: 60px;
     --fs-xs: 13px;
     --fs-sm: 14px;
     --fs-base: 16px;
@@ -193,7 +220,6 @@
     --h-button: 38px;
     --beside: 14px;
     --touch: 44px;
-    --head-line: 22px;
   }
 }
 
@@ -286,5 +312,20 @@
 
   --glass-dim: rgba(0, 0, 0, 0.55);
 
+  --glass: rgba(44, 44, 46, 0.86);
+  --glass-thick: rgba(44, 44, 46, 0.9);
+  --glass-chosen: rgba(255, 255, 255, 0.13);
+  --sh-glass: inset 0 0 0 0.5px rgba(255, 255, 255, 0.12), inset 0 0.5px 0 rgba(255, 255, 255, 0.22), 0 0 0 0.5px rgba(0, 0, 0, 0.5), 0 8px 24px rgba(0, 0, 0, 0.4);
+
   --terminal-bg: var(--bg);
+}
+@media (max-width: 860px) {
+  [data-theme="dark"] {
+    --bg: #000000;
+    --bg-card: #1c1c1e;
+    --bg-group: #1c1c1e;
+    --bg-field: rgba(255, 255, 255, 0.08);
+    --bg-hover: rgba(255, 255, 255, 0.07);
+    --bg-active: rgba(255, 255, 255, 0.12);
+  }
 }

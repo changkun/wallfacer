@@ -1,0 +1,256 @@
+/* --- Glass ---
+   On a phone the page goes up to the edges of the window, and what a person steers it with
+   floats over it: the buttons of the bar, the field to write in, the bar at the foot, a menu,
+   a sheet. Each is a piece of glass, which lets the color of what lies beneath through and
+   none of its letters. Nothing that a page consists of is glass, and no piece lies on
+   another one. A wide window has none of it. The values are in tokens.css. See
+   specs/shared/console-redesign/tokens-and-primitives.md. */
+@media (max-width: 860px) {
+  .bottom-bar,
+  .topbar > .icon-btn,
+  .topbar__end:not(:has(> .topbar__tools > :not(.icon-btn))):has(.icon-btn),
+  .topbar__end:has(> .topbar__tools > :not(.icon-btn)) > .topbar__always:has(.icon-btn),
+  .topbar__end:has(> .topbar__tools > :not(.icon-btn)) > .topbar__tools > :is(.icon-btn, .seg, .app-select, .btn:is(.quiet, .ghost)),
+  .topbar__beside > .btn,
+  .topbar__alone > :is(.search-field, .side-filter, .icon-btn),
+  .topbar__name--tabs,
+  .topbar__beside > .tabs,
+  .topbar__beside:has(> .project-name),
+  .foot-place .prompt-box,
+  .floating,
+  .toast {
+    --ink-3: var(--ink-2); /* the paler words are for a ground without anything beneath it */
+    border: none;
+    background: var(--glass);
+    box-shadow: var(--sh-glass);
+    -webkit-backdrop-filter: blur(20px) saturate(1.8);
+    backdrop-filter: blur(20px) saturate(1.8);
+  }
+  /* A list has many words. */
+  .floating,
+  .toast {
+    background: var(--glass-thick);
+  }
+  /* A sheet and a window are no glass, and what floats in one lies on that. */
+  :is(.dialog, .chat-window) .foot-place .prompt-box {
+    border: 1px solid var(--rule-2);
+    background: var(--bg-card);
+    box-shadow: var(--sh-field);
+    -webkit-backdrop-filter: none;
+    backdrop-filter: none;
+  }
+
+  /* What scrolls beneath them fades out at the edge of the window, so that a line there is not
+     taken for one to read. It takes no press: between two buttons the page is pressed. */
+  .topbar.cover,
+  .foot-place__in.cover {
+    background: none;
+  }
+  .topbar.cover::after,
+  .foot-place__in.cover::before,
+  .at-bottom::before {
+    content: "";
+    position: absolute;
+    z-index: -1;
+    pointer-events: none;
+    -webkit-backdrop-filter: blur(4px);
+    backdrop-filter: blur(4px);
+  }
+  .topbar.cover::after {
+    inset: 0 0 -16px;
+    height: auto;
+    background: linear-gradient(var(--bg) 10%, color-mix(in srgb, var(--bg) 72%, transparent) 60%, transparent);
+    mask-image: linear-gradient(black 60%, transparent);
+  }
+  .foot-place__in.cover::before,
+  .at-bottom::before {
+    --from: color-mix(in srgb, var(--cover, var(--bg)) 72%, transparent);
+    height: auto;
+    background: linear-gradient(transparent, var(--from) 40px, var(--cover, var(--bg)) 90px);
+    mask-image: linear-gradient(transparent, black 40px);
+  }
+  .foot-place__in.cover::before {
+    inset: -16px 0 0;
+  }
+  /* A line of words stands on the page there. */
+  .foot-place__in.cover:has(.at-foot__about)::before {
+    --from: color-mix(in srgb, var(--cover, var(--bg)) 92%, transparent);
+    inset-block-start: -28px;
+  }
+  /* The tabs of a thing stay below the bar, and both have one edge, which is after them. */
+  .topbar.cover:has(~ * .cover--below)::after {
+    content: "";
+    inset: 0;
+    background: linear-gradient(var(--bg) 10%, color-mix(in srgb, var(--bg) 88%, transparent));
+    mask-image: none;
+  }
+  .cover--below {
+    background: none;
+  }
+  .cover--below::after {
+    z-index: -1;
+    inset: 0 0 -12px;
+    height: auto;
+    background: linear-gradient(color-mix(in srgb, var(--bg) 88%, transparent) 60%, transparent);
+    -webkit-backdrop-filter: blur(4px);
+    backdrop-filter: blur(4px);
+    mask-image: linear-gradient(black 60%, transparent);
+  }
+  .at-bottom::before {
+    inset: -8px calc(-1 * var(--phone-side)) calc(-1 * var(--foot-gap));
+  }
+
+  /* ---- the bar over a page ---- */
+  .topbar {
+    gap: 8px;
+    pointer-events: none;
+  }
+  .topbar > :not(.topbar__cast) {
+    pointer-events: auto;
+  }
+  .topbar .icon-btn {
+    width: var(--touch);
+    height: var(--touch);
+    border-radius: 50%;
+    color: var(--ink);
+  }
+  .topbar .icon-btn:hover {
+    background: none;
+  }
+  .topbar > .topbar__name--tabs {
+    margin-inline: 0;
+  }
+  .topbar > .icon-btn:hover {
+    background: var(--glass);
+  }
+  .topbar > .icon-btn:first-child {
+    margin-left: 0;
+  }
+  .topbar__end {
+    display: flex;
+    flex: none;
+    gap: 8px;
+    margin-left: auto;
+    border-radius: var(--r-pill);
+  }
+  .topbar__end:not(:has(> .topbar__tools > :not(.icon-btn))) {
+    gap: 0;
+  }
+  .topbar__always {
+    border-radius: var(--r-pill);
+  }
+  .topbar__end:has(.topbar__alone) {
+    flex: 1;
+  }
+  /* The name of what is open stands in the middle of the bar, between what leads away from it and what is done with it. */
+  .topbar__beside:not(:has(> .tabs)) {
+    justify-content: center;
+  }
+  .topbar__beside:empty {
+    display: none;
+  }
+  .topbar > .topbar__name:not(.topbar__name--large, .topbar__name--tabs) {
+    flex: 1;
+    min-width: 0;
+    margin: 0;
+    overflow: hidden;
+    text-align: center;
+    text-overflow: ellipsis;
+  }
+  /* The page has a heading of its own below, and the way back leads to what the bar would name. */
+  .topbar > span.topbar__name:not(.topbar__name--large, .topbar__name--tabs) {
+    display: none;
+  }
+  .topbar :is(.seg, .btn:not(.sm), .app-select) {
+    height: var(--touch);
+    border-radius: var(--r-pill);
+  }
+  .topbar .btn:has(> .topbar__word) {
+    width: var(--touch); /* its word is away */
+    padding: 0;
+  }
+  .topbar .app-select > .select-button {
+    height: 100%;
+    padding-inline: 14px;
+  }
+  .topbar .seg {
+    padding: 3px;
+  }
+  .topbar .seg > .seg-btn.seg-btn {
+    height: calc(var(--touch) - 6px);
+    font-size: var(--fs-sm);
+  }
+  .topbar__beside:has(> .project-name) {
+    flex: 0 1 auto;
+    gap: 0;
+    height: var(--touch);
+    margin-inline: auto;
+    padding: 0 18px 0 12px;
+    border-radius: var(--r-pill);
+  }
+  .topbar__beside:has(> .project-name) ~ .topbar__end {
+    margin-left: 0; /* it is in the middle with as much room on either side */
+  }
+
+  /* ---- a choice of a few: a track, and the open one on a piece of its own ---- */
+  .tabs {
+    gap: 0;
+    width: fit-content;
+    max-width: 100%;
+    box-sizing: border-box;
+    padding: 3px;
+    border-radius: var(--r-pill);
+    background: var(--bg-active);
+  }
+  .tabs .tab {
+    flex: none;
+    height: calc(var(--touch) - 6px);
+    padding: 0 12px;
+    border-radius: var(--r-pill);
+  }
+  .tab.on::before {
+    background: var(--bg-chosen);
+    box-shadow: var(--sh-2);
+  }
+  .seg,
+  .seg-btn {
+    border-radius: var(--r-pill);
+  }
+  .topbar :is(.tab.on, .seg-btn.on)::before,
+  .bottom-bar .page-tile[aria-current]::before {
+    background: var(--glass-chosen);
+    box-shadow: none;
+  }
+
+  /* ---- the bar at the foot ---- */
+  .bottom-bar,
+  .bottom-bar .page-tile {
+    border-radius: var(--r-pill);
+  }
+  .bottom-bar .page-tile {
+    color: var(--ink-2);
+    font-size: var(--fs-tile);
+  }
+  .bottom-bar .page-tile[aria-current] {
+    color: var(--ink);
+  }
+
+  /* ---- what opens over the page ---- */
+  .floating {
+    --floating-in: 6px;
+  }
+}
+
+/* Who asks for less of it, and a browser that cannot do it, has the same pieces without glass. */
+@media (max-width: 860px) and (prefers-reduced-transparency: reduce), (max-width: 860px) and (prefers-contrast: more) {
+  :root {
+    --glass: var(--bg-card);
+    --glass-thick: var(--bg-card);
+  }
+}
+@supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
+  :root {
+    --glass: var(--bg-card);
+    --glass-thick: var(--bg-card);
+  }
+}

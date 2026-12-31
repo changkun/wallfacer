@@ -25,4 +25,10 @@
 .note-line :slotted([role='alert']) {
   color: var(--err-ink);
 }
+/* A phone has it below the words, and its own begin where they do. */
+@media (max-width: 860px) {
+  .note-line :slotted(.btn.quiet) {
+    margin-left: calc(-1 * var(--beside));
+  }
+}
 </style>

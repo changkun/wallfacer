@@ -16,7 +16,7 @@ import { useUiStore } from '../stores/ui';
 import { useWorkspacesStore } from '../stores/workspaces';
 import LibraryTabs from './LibraryTabs.vue';
 import { useLibrary } from './library';
-import { pageAt, PHONE_PAGES } from './nav';
+import { pageAt } from './nav';
 import RecordingMark from './RecordingMark.vue';
 import { t } from '../i18n';
 
@@ -39,8 +39,8 @@ const page = computed(() => {
 });
 const library = useLibrary();
 const phone = useMedia(PHONE);
-/** One of the pages at the foot of a phone, where nothing leads back. */
-const first = computed(() => phone.value && PHONE_PAGES.some((p) => p.to === route.path));
+/** A page of a phone from which nothing leads back. */
+const first = computed(() => phone.value && page.value?.to === route.path && !oneThing.value);
 /** What a phone has no bar at its foot for, and what no list leads to. */
 const alone = computed(() => phone.value && !!oneThing.value && !wayBack.value);
 

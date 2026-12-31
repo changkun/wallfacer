@@ -50,6 +50,7 @@ export const ship: Film = {
 
     stage.part();
     if (stage.phone) {
+      await stage.press(BACK); // to the project, and from there to all of them
       await stage.press(BACK);
       await stage.press(MORE_PAGES);
       await stage.press(controlFrom(t('Shipping')));

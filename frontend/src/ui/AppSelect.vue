@@ -112,7 +112,7 @@ watch([open, at], async () => {
          again for every press on an option. -->
     <Teleport to="body">
       <ul
-        v-if="open" :id="id" ref="list" class="app-select__menu" role="listbox" tabindex="-1" :style="style"
+        v-if="open" :id="id" ref="list" class="app-select__menu floating" role="listbox" tabindex="-1" :style="style"
         :aria-label="ariaLabel" :aria-activedescendant="`${id}-${at}`" @keydown="onListKey"
       >
         <template v-for="(option, i) in options" :key="String(option.value)">
@@ -143,16 +143,11 @@ watch([open, at], async () => {
   display: block;
 }
 .app-select__menu {
-  z-index: var(--z-layer);
   margin: 0;
-  padding: 4px;
+  padding: var(--floating-in);
   overflow-y: auto;
   overscroll-behavior-y: contain;
   list-style: none;
-  background: var(--bg-card);
-  border: 1px solid var(--rule);
-  border-radius: var(--r-lg);
-  box-shadow: var(--sh-pop);
   outline: none;
 }
 .app-select__opt {

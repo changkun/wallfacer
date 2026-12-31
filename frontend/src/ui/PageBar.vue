@@ -15,7 +15,7 @@ import { asideWidth, panelRoom } from './asidePane';
 import { barCommands, barIsOnCard, barIsTight, barMenuButton, barWidth, nameInBar, pageHasHeading, places, wayBack, type BarCommand } from './bar';
 import { sideEnd } from './sideList';
 import WayBackLink from './WayBackLink.vue';
-import { NARROW, useMedia, useSize } from '../lib/useSize';
+import { NARROW, PHONE, useMedia, useSize } from '../lib/useSize';
 
 const props = withDefaults(defineProps<{
   name?: string;
@@ -40,6 +40,7 @@ const size = useSize(bar);
 watch(() => size.width, (width) => { barWidth.value = width; }, { flush: 'sync' });
 
 const narrow = useMedia(NARROW);
+const phone = useMedia(PHONE);
 const earlier = useEarlier();
 const back = computed(() => (narrow.value || wayBack.value?.over ? wayBack.value : undefined));
 const afterName = computed(() => (!narrow.value || sideEnd.value > 0) && !!back.value?.over && !!back.value.afterName);
@@ -57,7 +58,7 @@ const run = (id: string) => menu.value.find((c) => c.id === id)?.run();
     <span v-if="asideWidth && panelRoom === asideWidth" class="topbar__cast" aria-hidden="true" />
     <slot name="before" />
     <WayBackLink v-if="back && !afterName" :to="back" />
-    <button v-else-if="!back && leadsBack && earlier.there.value" type="button" class="icon-btn topbar__back" aria-label="Back" title="Back" @click="earlier.go"><AppIcon name="back" /></button>
+    <button v-else-if="!back && leadsBack && earlier.there.value" type="button" class="icon-btn topbar__back" aria-label="Back" title="Back" @click="earlier.go"><AppIcon :name="phone ? 'chevron-left' : 'back'" :size="phone ? 20 : 16" /></button>
     <slot v-if="!back?.over || afterName" name="name">
       <component :is="pageHasHeading ? 'span' : 'h1'" v-if="name" class="topbar__name" :class="{ 'topbar__name--large': large }">
         <RouterLink v-if="to" :to="to">{{ name }}</RouterLink>
@@ -66,13 +67,15 @@ const run = (id: string) => menu.value.find((c) => c.id === id)?.run();
     </slot>
     <WayBackLink v-if="back && afterName" :to="back" />
     <div ref="beside" class="topbar__beside" />
-    <div ref="tools" class="topbar__tools" />
-    <div class="topbar__always">
-      <slot />
-      <AppMenu
-        v-if="barIsTight && menu.length" ref="more" :items="menu" label="More actions"
-        :button-class="`icon-btn topbar__more${dot ? ` topbar__more--${dot}` : ''}`" @select="run"
-      />
+    <div class="topbar__end">
+      <div ref="tools" class="topbar__tools" />
+      <div class="topbar__always">
+        <slot />
+        <AppMenu
+          v-if="barIsTight && menu.length" ref="more" :items="menu" label="More actions"
+          :button-class="`icon-btn topbar__more${dot ? ` topbar__more--${dot}` : ''}`" @select="run"
+        />
+      </div>
     </div>
   </header>
 </template>

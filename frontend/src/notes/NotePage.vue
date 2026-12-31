@@ -54,7 +54,7 @@ function put(now: Note) {
 }
 @media (max-width: 720px) {
   .note-page {
-    --page-side: 14px;
+    --page-side: var(--phone-side);
     padding-top: 12px;
   }
 }

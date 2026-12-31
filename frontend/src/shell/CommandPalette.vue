@@ -210,6 +210,7 @@ function keepFocus(e: MouseEvent) {
     max-height: none;
     border: none;
     border-radius: 0;
+    background: var(--bg);
   }
   .palette-panel,
   .palette-head {
@@ -217,9 +218,24 @@ function keepFocus(e: MouseEvent) {
   }
   .palette-head {
     display: flex;
+    gap: 8px;
     padding-bottom: calc(8px + env(safe-area-inset-bottom, 0px));
-    border-top: 1px solid var(--rule);
     border-bottom: none;
+  }
+  /* The field and what closes it are two round pieces there, as over a page. */
+  .palette-field,
+  .palette-close {
+    height: calc(var(--touch) + 4px);
+    border-radius: var(--r-md);
+    background: var(--bg-group);
+  }
+  .palette-field {
+    padding: 0 18px;
+  }
+  .palette-close {
+    width: calc(var(--touch) + 4px);
+    margin: 0;
+    color: var(--ink);
   }
   .above-keyboard > .palette-head {
     padding-bottom: 8px;
@@ -228,7 +244,8 @@ function keepFocus(e: MouseEvent) {
     margin: 0;
   }
   .palette-body {
-    padding-top: calc(6px + env(safe-area-inset-top, 0px));
+    padding-block: calc(6px + env(safe-area-inset-top, 0px)) 16px;
+    mask-image: linear-gradient(black calc(100% - 16px), transparent);
   }
 }
 </style>

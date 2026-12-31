@@ -111,4 +111,15 @@ label.automation-switches__one:has(:enabled) {
   font-size: var(--fs-sm);
   overflow-wrap: anywhere;
 }
+/* On a phone they lie on one piece, as every group of settings does. */
+@media (max-width: 860px) {
+  .automation-switches__one,
+  .automation-switches__more {
+    padding-inline: var(--phone-side);
+    border-radius: 0;
+  }
+  .automation-switches > li + li {
+    background: linear-gradient(var(--rule), var(--rule)) right top / calc(100% - var(--phone-side)) 1px no-repeat;
+  }
+}
 </style>

@@ -237,7 +237,7 @@ defineExpose({ focus: () => composer.value?.focus() });
 .talk__foot--there {
   position: static;
 }
-.talk__foot--there > .talk__write {
+.talk__foot--there .talk__write {
   padding: 0;
 }
 /* In a new chat the ways to begin stand at the field, and scroll where they do not fit. */
@@ -249,6 +249,7 @@ defineExpose({ focus: () => composer.value?.focus() });
   min-height: 0;
   overflow: hidden auto;
   overscroll-behavior-y: contain;
+  mask-image: linear-gradient(black calc(100% - 16px), transparent); /* a list that goes on is not cut */
 }
 .talk--new .talk__foot {
   order: 1;
@@ -261,7 +262,7 @@ defineExpose({ focus: () => composer.value?.focus() });
 }
 @media (max-width: 860px) {
   .talk--new > .talk__start {
-    padding-inline: 13px;
+    padding-inline: 18px;
   }
 }
 .talk__files {

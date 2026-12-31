@@ -36,20 +36,16 @@ async function onKeydown(e: KeyboardEvent) {
 
 <template>
   <Teleport to="body">
-    <div v-if="open" ref="panel" class="app-panel" role="dialog" :aria-label="label" tabindex="-1" :style="style" @keydown="onKeydown"><slot /></div>
+    <div v-if="open" ref="panel" class="app-panel floating" role="dialog" :aria-label="label" tabindex="-1" :style="style" @keydown="onKeydown"><slot /></div>
   </Teleport>
 </template>
 
 <style scoped>
 .app-panel {
-  z-index: var(--z-layer);
   box-sizing: border-box;
   overflow-y: auto;
   overscroll-behavior-y: contain;
-  border: 1px solid var(--rule);
   border-radius: var(--r-xl);
-  background: var(--bg-card);
-  box-shadow: var(--sh-pop);
   font-size: var(--fs-base);
   outline: none;
 }

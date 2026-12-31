@@ -1,5 +1,6 @@
 import { beforeEach, expect, onTestFinished, test, vi } from 'vitest';
 import { h } from 'vue';
+import { withFoot } from '../../tests/foot';
 import { alerts, control, FakeStream, field, fill, press, Refusal, serve, settle, show, stores, textIn, windowIs, wordsOf, type Answers } from '../../tests/page';
 import { aTask } from '../../tests/task';
 import Topbar from '../shell/Topbar.vue';
@@ -32,7 +33,7 @@ async function open<Call extends string>(events: PlannedEvent[], answers?: Answe
     'DELETE /api/schedule/events/e1': null, 'POST /tasks': aTask(), 'POST /routines': {},
   }, answers);
   useTaskStore().replace(tasks);
-  const page = await show(SchedulePage, { pinia, at: address });
+  const page = await show(withFoot(SchedulePage), { pinia, at: address });
   return { ...page, server };
 }
 const days = () => [...document.querySelectorAll('section h2')].map((heading) => wordsOf(heading.closest('section')!));

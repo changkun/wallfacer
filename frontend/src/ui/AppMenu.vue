@@ -104,7 +104,7 @@ function typeahead(key: string, all: HTMLElement[], at: number): HTMLElement | u
     <slot><MarkTile v-if="mark" v-bind="mark" :size="16" /><AppIcon v-else :name="icon" /></slot>
   </button>
   <Teleport to="body">
-    <ul v-if="open" :id="menuId" ref="list" class="app-menu" role="menu" tabindex="-1" :aria-label="label" :style="style" @keydown="onListKey">
+    <ul v-if="open" :id="menuId" ref="list" class="app-menu floating" role="menu" tabindex="-1" :aria-label="label" :style="style" @keydown="onListKey">
       <template v-for="(item, i) in items" :key="item.id">
         <li v-if="item.separated && i > 0" class="app-menu__line" role="separator" />
         <li role="none">
@@ -129,18 +129,13 @@ function typeahead(key: string, all: HTMLElement[], at: number): HTMLElement | u
 
 <style scoped>
 .app-menu {
-  z-index: var(--z-layer);
   min-width: 180px;
   margin: 0;
-  padding: 4px;
+  padding: var(--floating-in);
   overflow-y: auto;
   overscroll-behavior-y: contain;
   outline: none;
   list-style: none;
-  background: var(--bg-card);
-  border: 1px solid var(--rule);
-  border-radius: var(--r-lg);
-  box-shadow: var(--sh-pop);
 }
 .app-menu__item {
   display: flex;

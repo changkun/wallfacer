@@ -153,6 +153,10 @@
   flex: 0 1 auto;
   min-width: 0;
 }
+/* The tools and what is at hand on every page are two groups in the bar, and on a phone one. */
+.topbar__end {
+  display: contents;
+}
 .topbar__always {
   flex: none;
   display: flex;
@@ -187,8 +191,7 @@
 
 @media (max-width: 860px) {
   .topbar {
-    padding: 0 4px 0 16px;
-    gap: 6px;
+    padding: 0 var(--phone-side);
   }
 }
 /* A command that needs the person is in the menu, which has its dot. */
@@ -210,16 +213,17 @@
   background: var(--warn);
 }
 .topbar--tight,
-.topbar--tight > :is(.topbar__beside, .topbar__tools) {
+.topbar--tight > .topbar__beside,
+.topbar--tight > .topbar__end > .topbar__tools {
   gap: 2px;
 }
-.topbar--tight > .topbar__always {
+.topbar--tight > .topbar__end > .topbar__always {
   gap: 0;
 }
-.topbar--tight:has(> .topbar__tools > .topbar__yields) > .topbar__beside {
+.topbar--tight:has(.topbar__tools > .topbar__yields) > .topbar__beside {
   flex-grow: 0;
 }
-.topbar--tight > .topbar__tools > .topbar__yields {
+.topbar--tight .topbar__tools > .topbar__yields {
   flex-grow: 1;
 }
 .topbar--tight > .topbar__name {
@@ -239,12 +243,8 @@
 .topbar--tight > .icon-btn:first-child {
   margin-left: -12px;
 }
-.topbar--tight:has(> :is(.topbar__beside, .topbar__tools):not(:empty)) > .topbar__always {
-  padding-left: 0;
-  border-left: 0;
-}
 /* An open search has the whole bar. */
-.topbar > .topbar__tools > .topbar__alone {
+.topbar .topbar__tools > .topbar__alone {
   display: flex;
   flex: 1;
   width: auto;
@@ -253,7 +253,8 @@
 .topbar__alone > :first-child {
   flex: 1;
 }
-.topbar:has(> .topbar__tools > .topbar__alone) > :not(.topbar__tools),
+.topbar:has(.topbar__tools > .topbar__alone) > :not(.topbar__end),
+.topbar__end:has(> .topbar__tools > .topbar__alone) > .topbar__always,
 .topbar__tools:has(> .topbar__alone) > :not(.topbar__alone) {
   display: none;
 }

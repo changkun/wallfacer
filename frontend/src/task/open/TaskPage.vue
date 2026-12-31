@@ -407,27 +407,15 @@ const age = computed(() => {
   flex: 1;
 }
 @media (max-width: 860px) {
+  .open-task {
+    --side: var(--phone-side);
+    --above-files: calc(var(--under-bar, 0px) + var(--touch) + 6px);
+  }
   .open-task__head {
     padding-top: 12px;
   }
-  /* What is pressed around a tab is not cut off. */
-  .open-task__tabs {
-    padding-block: 5px;
-  }
   .open-task__bar {
-    padding-bottom: 2px;
-  }
-}
-@media (max-width: 480px) {
-  .open-task__bar {
-    padding-inline: calc(var(--side) - 8px);
-  }
-  .open-task__tabs {
-    gap: 0;
-  }
-  .open-task__tabs > .tab {
-    --between: 0px;
-    padding: 0 8px;
+    padding-inline: var(--side);
   }
 }
 </style>

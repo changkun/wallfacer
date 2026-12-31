@@ -304,6 +304,11 @@ function send(text: string) {
 .reading__top > .tabs {
   margin-left: -10px;
 }
+@media (max-width: 860px) {
+  .reading__top > .tabs {
+    margin-left: 0;
+  }
+}
 .reading__top > .tabs > [aria-pressed="true"] {
   color: var(--ink);
 }

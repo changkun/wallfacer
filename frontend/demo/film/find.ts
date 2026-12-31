@@ -24,7 +24,7 @@ export const MORE_PAGES = controlFrom(t('More'), '.bottom-bar');
 /** What a style names. */
 export const part = (what: string, within = 'body') => finds(`${what} in ${within}`, () => first(what, within, () => true));
 /** On a phone, the way back from what is open over a page. */
-export const BACK = part('.topbar__over');
+export const BACK = part('.topbar__back');
 /** The one of several that has this text. */
 export const partWith = (what: string, text: string) => finds(`${what} with ${text}`, () => first(what, 'body', (el) => !!el.textContent?.includes(text)));
 /** What a style names in it. */

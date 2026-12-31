@@ -49,6 +49,10 @@ export const part = (name: string) => document.querySelector<HTMLElement>(`main.
 export const lines = (name: string) => [...part(name)?.querySelectorAll('li') ?? []].map(textsIn);
 export const parts = () => [...document.querySelectorAll('.project-side section[aria-label]')].map((el) => el.getAttribute('aria-label'));
 export const side = () => wordsOf(document.querySelector('.project-side__content')!);
+/** The names in the bar at the foot of a phone, and the one that is open. */
+const atBottom = (which = '') => [...document.querySelectorAll<HTMLElement>(`nav[aria-label="Project"] ${which || 'button'}`)].map((e) => e.getAttribute('aria-label') ?? wordsOf(e));
+export const partsAtBottom = () => atBottom();
+export const partAtBottom = () => atBottom('[aria-current]')[0];
 /** The name of the tab that is open, without the number beside it. */
 export const openTab = () => document.querySelector('[role="tab"][aria-selected="true"]')?.firstChild?.textContent?.trim();
 export async function goTo(tab: string) {

@@ -56,7 +56,7 @@ const widths = computed(() => {
 @media (max-width: 768px) {
   .board {
     display: block;
-    padding: 0 var(--sp-3) calc(var(--sp-3) + var(--foot-room));
+    padding: 0 var(--phone-side) calc(var(--sp-3) + var(--foot-room));
     overflow: hidden auto;
     scroll-padding: 40px 0 var(--foot-room);
   }

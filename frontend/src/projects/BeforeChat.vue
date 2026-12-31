@@ -63,6 +63,15 @@ const FIRST_STEPS: { icon: IconName; name: string; about: string; run?: () => vo
 .before .list-row {
   --gap-inline: 15px;
 }
+@media (max-width: 860px) {
+  .before {
+    --row-reach: 17px;
+    padding-inline: 17px;
+  }
+  .before .list-row {
+    --gap-inline: 19px;
+  }
+}
 .before .list-row__beside {
   font-size: var(--fs-sm);
   font-variant-numeric: tabular-nums;

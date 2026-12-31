@@ -1,6 +1,6 @@
 <script setup lang="ts">
 // One project: its conversation, and beside it its work, its plan and its notes. In a window without the room
-// for both they take turns, by the tabs in the bar or, on a phone, below it. A task that is
+// for both they take turns, by the tabs in the bar or, on a phone, in the bar at its foot. A task that is
 // opened from here lies over the page, which stays as it was left.
 import { computed, nextTick, ref, watch } from 'vue';
 import { onBeforeRouteLeave, useRoute, useRouter, type RouteLocationNormalized } from 'vue-router';
@@ -22,8 +22,10 @@ import OpenTask from '../task/open/OpenTask.vue';
 import { useIsBelow } from '../task/open/place';
 import { useAction } from '../ui/action';
 import AppIcon from '../ui/AppIcon.vue';
-import { useBarCommands, useBarOnCard, useOneThing } from '../ui/bar';
+import { useBarCommands, useBarOnCard, useOneThing, usePartsAtFoot } from '../ui/bar';
 import EmptyPage from '../ui/EmptyPage.vue';
+import FootButton from '../ui/FootButton.vue';
+import type { IconName } from '../ui/icons';
 import { useResource } from '../ui/resource';
 import TabLine from '../ui/TabLine.vue';
 import BeforeChat from './BeforeChat.vue';
@@ -140,7 +142,11 @@ const lineOf = <T extends PageTab>(of: readonly T[]) => of.map((t) => ({ id: t, 
 const open = computed(() => (history.value && tab.value === 'chat' ? undefined : tab.value));
 const besides = computed(() => lineOf((['work', 'plan', 'notes'] as const)));
 
-useOneThing(() => (isBelow.value ? undefined : history.value ? { label: t('Chat'), to: withChat() } : projects.several ? { label: t('Projects'), to: PROJECTS } : undefined));
+useOneThing(() => (isBelow.value ? undefined : history.value ? { label: t('Chat'), to: withChat() } : phone.value || projects.several ? { label: t('Projects'), to: PROJECTS } : undefined));
+const ICONS: Record<PageTab, IconName> = { chat: 'chat', work: 'board', plan: 'plan', notes: 'notes' };
+usePartsAtFoot(() => (isBelow.value || !phone.value ? undefined : {
+  label: t('Project'), parts: lineOf(tabs.value).map((it) => ({ ...it, icon: ICONS[it.id] })), open: open.value, choose: (id) => { tab.value = id as PageTab; },
+}));
 useBarCommands(() => (isBelow.value || !phone.value || tab.value === 'chat' ? [] : [
   { id: 'filter', label: t('Filter'), icon: 'filter', checked: tools.filters.value || undefined, run: () => tools.filter(!tools.filters.value) },
   ...tools.more.value.map((item) => ({ ...item, run: () => tools.go(item.id) })),
@@ -150,14 +156,16 @@ useBarCommands(() => (isBelow.value || !phone.value || tab.value === 'chat' ? []
 <template>
   <ProjectHead v-if="!isBelow" :project="project" :progress="narrow ? undefined : progress" :history="history" @history="toggleHistory">
     <TabLine v-if="narrow && !phone" :model-value="open" class="project-tabs" label="Project" :tabs="lineOf(tabs)" @update:model-value="tab = $event" />
-    <template #tools><SideTools v-if="narrow && !phone && tab !== 'chat'" :of="tools" :closed="!!project.closed" /></template>
+    <template #tools>
+      <SideTools v-if="narrow && !phone && tab !== 'chat'" :of="tools" :closed="!!project.closed" />
+      <div v-else-if="phone && tools.filters.value" class="topbar__yields topbar__alone">
+        <SideFilter :of="tools" />
+        <button type="button" class="icon-btn" aria-label="Close filter" title="Close filter" @click="tools.filter(false)"><AppIcon name="close" /></button>
+      </div>
+    </template>
   </ProjectHead>
   <main class="project under-bar" :class="{ 'is-below': isBelow, 'project--phone': phone }" :inert="isBelow || undefined">
-    <div v-if="phone" class="project__tabs">
-      <SideFilter v-if="tools.filters.value" class="project__filter" :of="tools" />
-      <TabLine v-else :model-value="open" class="project-tabs" label="Project" :tabs="lineOf(tabs)" @update:model-value="tab = $event" />
-      <button v-if="tools.add.value && tab !== 'notes' && !project.closed" type="button" class="icon-btn" :aria-label="tools.add.value.label" :title="tools.add.value.label" @click="tools.add.value.run()"><AppIcon name="add" /></button>
-    </div>
+    <FootButton v-if="phone && !isBelow && tools.add.value && tab !== 'notes' && !project.closed" :label="tools.add.value.label" @press="tools.add.value.run()" />
     <section v-show="!narrow || tab === 'chat'" class="project__chat" aria-label="Chat">
       <div v-if="history" class="project__history"><ChatHistory :closed="!!project.closed" @choose="chosen" /></div>
       <EmptyPage v-if="project.closed && isNew(chats.open) && listed" v-show="!history" class="project__closed" line="This project is closed">
@@ -214,35 +222,10 @@ useBarCommands(() => (isBelow.value || !phone.value || tab.value === 'chat' ? []
 .project-tabs {
   flex: 0 1 auto;
 }
-.project--phone {
-  flex-direction: column;
-  padding-top: var(--under-bar);
-}
-.project--phone > .project-side {
-  padding-top: 0; /* The tabs are between the bar and this. */
-}
 .project--phone > .project__chat {
-  --talk-top: 0px;
   --talk-side: 16px;
-  --talk-ground: var(--bg); /* that of the bar above it and of the field at the foot */
+  --talk-ground: var(--bg); /* that of the whole page, beneath what floats over it */
+  --cover: var(--bg);
   background: var(--bg);
-}
-.project__filter {
-  flex: 1;
-}
-/* A finger presses all of the line, and its ground does not touch the edge of that. */
-.project__filter > :deep(.search-field) {
-  border-block: 4px solid transparent;
-  background-clip: padding-box;
-}
-.project__tabs {
-  display: flex;
-  flex: none;
-  align-items: center;
-  justify-content: space-between;
-  gap: 8px;
-  height: 48px;
-  padding: 0 4px 0 8px; /* as in the pane, see ProjectSide */
-  border-bottom: 1px solid var(--rule);
 }
 </style>

@@ -4,7 +4,7 @@ import type { Task } from '../api/types';
 import { useInboxStore } from '../inbox/inbox';
 import { useTaskStore } from '../stores/tasks';
 import { useDockStore } from '../terminal/dock';
-import { useOneThing } from '../ui/bar';
+import { useOneThing, usePartsAtFoot } from '../ui/bar';
 import { anItem, inboxOf } from '../../tests/inbox';
 import { control, FakeStream, openWorkspace, press, serve, settle, show, stores, textsIn, windowIs, wordsOf } from '../../tests/page';
 import AppLayout from './AppLayout.vue';
@@ -103,6 +103,23 @@ describe('the bar at the foot of a phone', () => {
     expect(bar()).not.toBeNull();
   });
 
+  it('leads to the parts of a thing that has some, while that is open', async () => {
+    const open = ref('work');
+    const Thing = {
+      components: { BottomBar }, template: '<BottomBar />',
+      setup() {
+        useOneThing(() => true);
+        usePartsAtFoot(() => ({ label: 'Project', parts: [{ id: 'chat', label: 'Chat', icon: 'chat' }, { id: 'work', label: 'Work', icon: 'board', waits: 2 }], open: open.value, choose: (id) => { open.value = id; } }));
+      },
+    };
+    await show(Thing, { pinia });
+    expect(bar()).toBeNull();
+    const tiles = () => [...document.querySelectorAll('nav[aria-label="Project"] button')].map((e) => [e.getAttribute('aria-label') ?? wordsOf(e as HTMLElement), e.getAttribute('aria-current')]);
+    expect(tiles()).toEqual([['Chat', null], ['Work, 2 waiting', 'true']]);
+    await press('Chat');
+    expect([open.value, tiles()[0]]).toEqual(['chat', ['Chat', 'true']]);
+  });
+
   it('is away while the keyboard is up, and keeps its place', async () => {
     const seen = Object.assign(new EventTarget(), { height: 844, scale: 1 });
     vi.stubGlobal('visualViewport', seen);
@@ -112,7 +129,7 @@ describe('the bar at the foot of a phone', () => {
       Object.assign(seen, { height, scale });
       seen.dispatchEvent(new Event('resize'));
       await nextTick();
-      return bar()!.classList.contains('bottom-bar--away');
+      return bar()!.parentElement!.classList.contains('at-bottom--away');
     };
     expect(await goesTo(500)).toBe(true);
     expect(await goesTo(844)).toBe(false);

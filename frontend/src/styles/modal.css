@@ -8,6 +8,16 @@
   animation: fade var(--dur-in) var(--ease-fluid);
 }
 
+/* --- What opens at the thing that was pressed: a menu, a list to choose from, a panel --- */
+.floating {
+  --floating-in: 4px;
+  z-index: var(--z-layer);
+  border: 1px solid var(--rule);
+  border-radius: var(--r-lg);
+  background: var(--bg-card);
+  box-shadow: var(--sh-pop);
+}
+
 /* --- The popover: a card lifted off the page, its content in rows --- */
 .pop {
   display: flex;
@@ -68,11 +78,27 @@
   margin-right: -6px;
 }
 @media (max-width: 860px) {
-  .dialog-head__side:first-child {
-    margin-left: -12px;
+  .dialog-head__side {
+    gap: 8px;
   }
+  /* Each is a round piece there, so its edge stands where the text does. */
+  .dialog-head__side > .icon-btn {
+    position: relative;
+    width: var(--h-button);
+    height: var(--h-button);
+    border-radius: 50%;
+    background: var(--bg-active);
+    color: var(--ink-2);
+  }
+  /* A finger presses around them too. */
+  .dialog-head__side > .icon-btn::after {
+    content: "";
+    position: absolute;
+    inset: -3px;
+  }
+  .dialog-head__side:first-child,
   .dialog-head__side:last-child {
-    margin-right: -12px;
+    margin: 0;
   }
 }
 .dialog-title {

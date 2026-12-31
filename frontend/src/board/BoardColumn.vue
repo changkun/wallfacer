@@ -17,7 +17,7 @@ const emit = defineEmits<{ fold: [] }>();
       <slot name="strip" />
     </template>
     <div v-else class="board-column__tray">
-      <header class="board-column__head cover">
+      <header class="board-column__head cover" :class="{ 'cover--head': isPart }">
         <button v-if="canFold" type="button" class="board-column__name" :title="folded ? t('Expand {0}', of.name) : t('Collapse {0}', of.name)" :aria-expanded="!folded" @click="emit('fold')">
           <GroupHead :of="of" :filtered="filtered" :spent="spent" /><AppIcon v-if="isPart" class="board-column__turn" :name="folded ? 'chevron-right' : 'chevron-down'" :size="14" />
         </button>

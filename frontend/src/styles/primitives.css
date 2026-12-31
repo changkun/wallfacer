@@ -229,7 +229,7 @@ label:has(> :is([type='checkbox'], [type='radio'])) {
 }
 @media (max-width: 860px) {
   .btn {
-    padding: 0 16px;
+    padding: 0 18px;
     border-radius: var(--r-md);
   }
   .btn.sm,
@@ -515,9 +515,44 @@ label:has(> :is([type='checkbox'], [type='radio'])) {
   padding: 0 14px;
   border: 0;
 }
+/* On a phone they lie on one piece, whose edge is that of the page, and a line that begins with the
+   words is between two of them. */
 @media (max-width: 860px) {
+  .group {
+    margin-inline: 0;
+  }
+  .group :is(.group-head, .group-foot, .card-foot, .row) {
+    padding-inline: var(--phone-side);
+  }
+  .group > .rows {
+    padding-block: 4px;
+    border-radius: var(--r-xl);
+    background: var(--bg-group);
+  }
+  .group > .rows > .row,
+  .group > .rows > * > .row:first-child {
+    border-radius: 0;
+  }
+  .group > .rows > .row:not(:first-child),
+  .group > .rows > :not(:first-child, .row) > .row:first-child {
+    background: linear-gradient(var(--rule), var(--rule)) right / calc(100% - var(--phone-side)) 1px no-repeat;
+    background-position-y: 0;
+  }
   .group .rows {
     gap: 0;
+  }
+  /* A finger presses a field in as much as the row, and its ground keeps clear of the lines. */
+  .group input.field {
+    border: 4px solid transparent;
+    background: var(--bg-field) padding-box;
+    box-shadow: none;
+  }
+  .group input.field:focus {
+    box-shadow: inset 0 0 0 1px var(--ink-4);
+  }
+  .group input.field[aria-invalid='true'] {
+    border-color: transparent;
+    box-shadow: inset 0 0 0 1px var(--err);
   }
   /* A long value leaves the name its room. */
   .group .row-end > .words-only {
@@ -589,6 +624,12 @@ label:has(> :is([type='checkbox'], [type='radio'])) {
   display: flex;
   flex-direction: column;
   gap: 8px;
+}
+@media (max-width: 860px) {
+  /* No pointer lights up the ground of a row there, so what has an edge stands on that of the text. */
+  .list-cards {
+    margin-inline: 0;
+  }
 }
 .list-row {
   display: flex;
@@ -685,7 +726,11 @@ label:has(> :is([type='checkbox'], [type='radio'])) {
 }
 @media (max-width: 860px) {
   .field {
-    padding-inline: 12px;
+    padding-inline: 16px;
+    border-radius: var(--r-md);
+  }
+  textarea.field {
+    border-radius: var(--r-xl);
   }
 }
 .field:hover {

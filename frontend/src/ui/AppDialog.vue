@@ -149,12 +149,22 @@ defineExpose({ close });
     max-height: none;
     border-radius: 0;
   }
+  /* It lies on the page with a little of that around it, as round as the corners of the phone. */
   .is-sheet {
+    --around: 8px;
+    --foot-room: 0px; /* the mark of the system is below the sheet */
+    --foot-below: 12px;
+    width: calc(100% - 2 * var(--around));
     max-width: none;
-    max-height: 94dvh;
-    border-width: 1px 0 0;
-    border-radius: var(--r-float) var(--r-float) 0 0;
+    max-height: calc(94dvh - var(--around));
+    margin: 0 var(--around) max(var(--around), calc(env(safe-area-inset-bottom, 0px) - var(--around)));
+    border-radius: var(--r-sheet);
     overflow: visible;
+  }
+  /* The last part of it has the corners, since what scrolls is cut off there and not by the sheet. */
+  .is-sheet > :is(.dialog-body, .dialog-foot):nth-last-child(2) {
+    border-end-start-radius: inherit;
+    border-end-end-radius: inherit;
   }
   .app-dialog:has(> .is-paper) {
     align-items: flex-end;

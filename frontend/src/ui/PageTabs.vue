@@ -41,8 +41,14 @@ const select = (id: K) => router.replace({ query: { ...route.query, tab: id } })
   padding-inline: 7px;
   font-size: var(--fs-sm);
 }
-/* Those that begin a bar over a page, on a phone. */
+/* Those that begin a tight bar over a page. On a phone they lie on a piece, whose edge stands there. */
 .topbar--tight:has(> .topbar__name:first-child) .page-tabs--bar:first-child {
   margin-left: -9px;
+}
+@media (max-width: 860px) {
+  .page-tabs,
+  .topbar--tight:has(> .topbar__name:first-child) .page-tabs--bar:first-child {
+    margin-inline: 0;
+  }
 }
 </style>

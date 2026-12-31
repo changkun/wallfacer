@@ -32,8 +32,8 @@
 }
 @media (max-width: 720px) {
   .md-field--bare:not(.md-field--plain) {
-    --md-side: var(--page-side, 14px);
-    margin-inline: calc(-1 * var(--page-side, 14px));
+    --md-side: var(--page-side, var(--phone-side));
+    margin-inline: calc(-1 * var(--page-side, var(--phone-side)));
     border-width: 1px 0 0;
     border-radius: 0;
     box-shadow: none;

@@ -4,13 +4,16 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { createWebHistory, type Router, type RouterHistory } from 'vue-router';
 import { aChat, message, serveChats } from '../../tests/chat';
 import { alerts, control, field, fill, press, settle, show, stores, textIn, textsIn, windowIs, wordsOf } from '../../tests/page';
-import { choose, goTo, openProject, openTab, part } from '../../tests/project';
+import { choose, goTo, openProject, openTab, part, partAtBottom, partsAtBottom } from '../../tests/project';
 import { REPORTS, withProjects } from '../../tests/projects';
 import { minutesAgo } from '../../tests/shipping';
 import { aTask } from '../../tests/task';
 import { useChatStore } from '../chat/chats';
 import { useChatWindowStore } from '../chat/chatWindow';
+import BottomBar from '../shell/BottomBar.vue';
+import { useUiStore } from '../stores/ui';
 import { useProjectsStore } from './projects';
+import ProjectsPage from './ProjectsPage.vue';
 
 let pinia: ReturnType<typeof stores>;
 // It is noon: what was done five minutes ago was done today.
@@ -269,12 +272,35 @@ describe('without the room for both', () => {
 
   it('has the other chats in the menu of a phone, and the way to the projects at the left', async () => {
     windowIs(390);
-    await openProject({ pinia, chats: chats() });
+    await openProject({ pinia, chats: chats(), beside: BottomBar });
     expect(control('Projects', document.querySelector('header')!).getAttribute('href')).toBe('/projects');
     await choose('More actions', 'History');
-    expect([listed(), openTab()]).toEqual([['Doubled rows', 'Last day of a month'], undefined]);
-    await goTo('Chat');
-    expect([listed(), openTab()]).toEqual([[], 'Chat']);
+    expect([listed(), partAtBottom()]).toEqual([['Doubled rows', 'Last day of a month'], undefined]);
+    await press('Chat', document.querySelector('nav')!);
+    expect([listed(), partAtBottom()]).toEqual([[], 'Chat']);
+  });
+
+  it('has its parts in the bar at the foot of a phone, and beside that what begins in the open one', async () => {
+    windowIs(390);
+    const { router } = await openProject({ pinia, beside: BottomBar, tasks: [aTask({ id: 'a', title: 'Export', status: 'waiting', project: 'p1' })] });
+    expect([partsAtBottom(), partAtBottom()]).toEqual([['Chat', 'Work, 1 waiting', 'Plan', 'Notes'], 'Chat']);
+    expect(() => control('New task')).toThrow();
+    await press('Work, 1 waiting');
+    expect([textsIn(part('Waiting')!), router.currentRoute.value.fullPath, partAtBottom()]).toEqual([expect.stringContaining('Export'), '/projects/p1?tab=work', 'Work, 1 waiting']);
+    await press('New task');
+    expect(useUiStore().newTask).toBe(true);
+    await press('Notes');
+    expect(document.querySelector('.foot-button'), 'the field there is what begins one').toBeNull();
+  });
+
+  it('has the filter of a phone in place of the bar, and a button that ends it', async () => {
+    windowIs(390);
+    await openProject({ pinia, at: '/projects/p1?tab=work', beside: BottomBar, tasks: [aTask({ id: 'a', title: 'Export', status: 'waiting', project: 'p1' })] });
+    await choose('More actions', 'Filter');
+    await fill(field('Filter work'), 'nothing');
+    expect(part('Waiting')).toBeNull();
+    await press('Close filter');
+    expect([document.querySelector('header input'), textsIn(part('Waiting')!)]).toEqual([null, expect.stringContaining('Export')]);
   });
 });
 
@@ -284,6 +310,18 @@ describe('a workspace with one project', () => {
     useProjectsStore().tell([{ id: '', name: 'General', goal: '' }]);
     await settle();
     expect([title(), textsIn(part('Waiting')!), router.currentRoute.value.path]).toEqual(['General', expect.stringContaining('Export'), '/projects/first']);
+    await withProjects();
+  });
+
+  it('opens it in place of a list with one row, which only a phone has, since the way to the other pages is there', async () => {
+    const opens = async (width: number) => {
+      windowIs(width);
+      const { router } = await show(ProjectsPage, { pinia, at: '/projects' });
+      return router.currentRoute.value.path;
+    };
+    serveChats([], {});
+    useProjectsStore().tell([{ id: '', name: 'General', goal: '' }]);
+    expect([await opens(1440), await opens(390)]).toEqual(['/projects/first', '/projects']);
     await withProjects();
   });
 });

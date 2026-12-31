@@ -61,6 +61,11 @@ function press({ command }: ChatStart) {
 .start :deep(.btn.block) {
   gap: 15px;
 }
+@media (max-width: 860px) {
+  .start :deep(.btn.block) {
+    gap: 19px;
+  }
+}
 .start__model {
   display: flex;
   align-items: center;

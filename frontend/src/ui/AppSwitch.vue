@@ -26,6 +26,7 @@ const emit = defineEmits<{ change: [boolean] }>();
 
 <style scoped>
 .app-switch {
+  --size: 12px; /* of the thumb, from which the track follows */
   display: inline-flex;
   align-items: center;
   gap: 10px;
@@ -40,6 +41,7 @@ const emit = defineEmits<{ change: [boolean] }>();
 }
 @media (max-width: 860px) {
   .app-switch {
+    --size: 22px;
     min-width: 40px;
     min-height: 40px;
     justify-content: end; /* it ends where the other controls of a page end */
@@ -63,8 +65,8 @@ const emit = defineEmits<{ change: [boolean] }>();
 .app-switch__track {
   position: relative;
   flex: none;
-  width: 28px;
-  height: 16px;
+  width: calc(2 * var(--size) + 4px);
+  height: calc(var(--size) + 4px);
   border-radius: var(--r-pill);
   background: var(--ink-4);
   transition: background var(--dur-hover);
@@ -76,15 +78,15 @@ const emit = defineEmits<{ change: [boolean] }>();
   position: absolute;
   top: 2px;
   left: 2px;
-  width: 12px;
-  height: 12px;
+  width: var(--size);
+  height: var(--size);
   border-radius: 50%;
   background: var(--thumb);
   transition: transform var(--dur-hover) var(--ease-fluid);
 }
 .app-switch[aria-checked='true'] .app-switch__thumb {
   background: var(--bg-card);
-  transform: translateX(12px);
+  transform: translateX(var(--size));
 }
 .app-switch:focus-visible {
   outline: none;

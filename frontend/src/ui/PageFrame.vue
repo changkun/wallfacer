@@ -109,7 +109,7 @@ usePageHeading(() => !!slots.name || !!heading.value.trim());
 }
 @media (max-width: 720px) {
   .page {
-    --page-side: 14px;
+    --page-side: var(--phone-side);
     padding: 16px var(--page-side) 32px;
   }
   .page--headless {

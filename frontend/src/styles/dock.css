@@ -28,7 +28,7 @@
   margin-top: 0;
 }
 
-.dock-ws:has(+ .bottom-bar) {
+.dock-ws:has(+ .at-bottom) {
   --foot-room: calc(var(--foot-gap) + var(--h-bottombar) + 12px);
   --foot-below: calc(var(--foot-gap) + var(--h-bottombar) + 8px);
 }

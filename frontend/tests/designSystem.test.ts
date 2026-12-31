@@ -5,7 +5,8 @@ import { PALETTES } from '../src/stores/prefs';
 
 // Regression guard for the console design system
 // (specs/shared/console-redesign.md). Five contracts:
-//   1. The material is matte: nothing blurs or lets through what lies beneath it.
+//   1. The material is matte: nothing blurs or lets through what lies beneath it, except
+//      what floats over the page of a phone, which is glass by styles/glass.css alone.
 //   2. Palettes set surfaces, ink, rules, accent and the semantic ramp only.
 //      Tint pairs, shadows, terminal and glass tokens derive in tokens.css.
 //   3. Every palette keeps meta text readable (ink-3 on bg >= 4.5:1) and body
@@ -100,20 +101,37 @@ function resolved(b: Block): Record<string, string> {
 }
 
 // ---- 1. material ------------------------------------------------------------
-describe('nothing is glass', () => {
+describe('the material', () => {
   const stylesOf = (file: string) => (file.endsWith('.vue') ? read(file).split(/<style[^>]*>/).slice(1).join('\n') : read(file));
 
-  // What lies beneath would show through as a blot, and two bars, one below the other, as two grounds.
-  it('no element blurs or lets through what lies beneath it', () => {
+  const glass = read('src/styles/glass.css').replace(/\/\*[\s\S]*?\*\//g, '');
+
+  // In a wide window what lies beneath would show through as a blot, and two bars, one below the other, as two grounds.
+  it('is glass by one stylesheet alone, and in a wide window by none', () => {
     const blurring = [...walk(resolve(root, 'src'), '.vue'), ...walk(resolve(root, 'src'), '.css')].map(rel).filter((f) => stylesOf(f).includes('backdrop-filter'));
-    expect(blurring).toEqual([]);
+    expect(blurring).toEqual(['src/styles/glass.css']);
+    // What begins at the edge of the file is under no other condition.
+    expect([...new Set([...glass.matchAll(/^([^\s}][^{]*)\{/gm)].map((m) => m[1]!.trim().replace(/ and .*/, '')))]).toEqual(['@media (max-width: 860px)', '@supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px)))']);
     expect(blocksOf(read('src/styles/cover.css')).find((r) => r.on === '.cover')?.does).toContain('background: var(--cover, var(--bg))');
+  });
+
+  // Glass is for what steers the page. A card, a row or a message of it is none.
+  it('is glass only at the bars, the field to write in and what opens over the page', () => {
+    const made = blocksOf(glass).filter(({ does }) => /background: var\(--glass\)/.test(does) && does.includes('blur(')).flatMap(({ on }) => [...on.matchAll(/\.([a-z][\w-]*)/g)].map((m) => m[1]!));
+    expect([...new Set(made)].filter((name) => !/^topbar(__|$)/.test(name)).sort()).toEqual(['app-select', 'bottom-bar', 'btn', 'floating', 'foot-place', 'ghost', 'icon-btn', 'project-name', 'prompt-box', 'quiet', 'search-field', 'seg', 'side-filter', 'tabs', 'toast']);
+  });
+
+  it('is solid for who asks for that, and in a browser that has no glass', () => {
+    const solid = blocks(glass).filter((b) => b.selector === ':root').map((b) => b.tokens);
+    expect(solid).toEqual([1, 2].map(() => ({ '--glass': 'var(--bg-card)', '--glass-thick': 'var(--bg-card)' })));
+    expect(glass).toContain('(prefers-reduced-transparency: reduce)');
+    expect(glass).toContain('(prefers-contrast: more)');
   });
 
   it('one class is on the bars that a page scrolls beneath and the feet that it ends at', () => {
     const users = walk(resolve(root, 'src'), '.vue').filter((f) => /["' ]cover["' ]/.test(read(rel(f)).match(/<template>[^]*<\/template>/)?.[0] ?? '')).map((f) => f.split('/').at(-1)).sort();
     expect(users).toEqual([
-      'BoardColumn.vue', 'BoardLanes.vue', 'BoardList.vue', 'BottomBar.vue', 'ChatWindow.vue', 'ConversationView.vue',
+      'BoardColumn.vue', 'BoardLanes.vue', 'BoardList.vue', 'ChatWindow.vue', 'ConversationView.vue',
       'FootPlace.vue', // the foot of a phone
       'OfflineBar.vue', 'PageBar.vue', 'ReadingView.vue',
       'TaskPage.vue', // the tabs, and the field for the message at the end of each
@@ -240,6 +258,13 @@ describe('text can be read on every surface of every palette', () => {
     if (rgba) return mix('#' + rgba.slice(1, 4).map((v) => Number(v).toString(16).padStart(2, '0')).join(''), ground, Number(rgba[4]));
     return t[token].startsWith('color-mix') ? mix(t['--ink'], ground, share(t, token)) : t[token];
   }
+
+  // The blur of glass takes the letters away and leaves the color: at worst that of a button in ink.
+  it.each(palettes)('%s, on glass over the lightest and the darkest that a page has', (name, t) => {
+    const poor = ['--glass', '--glass-thick'].flatMap((glass) => [name.includes('dark') ? '#000000' : '#ffffff', t['--ink']].flatMap((beneath) =>
+      ['--ink', '--ink-2'].map((ink) => [`${ink} on ${glass} over ${beneath}`, contrast(t[ink], over(t, glass, beneath))] as const)));
+    expect(poor.filter(([, ratio]) => ratio < 4.5).map(([what, ratio]) => `${what}: ${ratio.toFixed(2)}`)).toEqual([]);
+  });
 
   it.each(palettes)('%s, on what cannot be pressed, which is paler than what can', (_name, t) => {
     const off = mix(t['--ink'], t['--bg'], share(t, '--ink-off'));
@@ -536,8 +561,11 @@ describe('what a component may set by itself', () => {
     expect(where('--bg-deep').filter((at) => !/^(palettes\.css|AppearanceTab\.vue \.palette__swatch)/.test(at))).toEqual(['AppLayout.vue .app-shell']);
   });
 
-  it('no control is a capsule: only switches and bars that measure something are round', () => {
-    expect(where('--r-pill')).toEqual([
+  // What one line is high is a capsule on a phone, by the radius of such a thing. A button is then
+  // as round as the field beside it, and in a wide window neither is.
+  it('no control is a capsule in a wide window: only switches and bars that measure something are round', () => {
+    expect(blocks(tokensCss).map((b) => b.tokens['--r-md']).filter(Boolean)).toEqual(['8px', 'var(--r-pill)']);
+    expect(where('--r-pill').filter((at) => !/^(glass|tokens)\.css /.test(at))).toEqual([
       'AppSwitch.vue .app-switch__track',
       'TaskTimeline.vue .timeline__axis',
       'TaskTimeline.vue .timeline__axis > i',

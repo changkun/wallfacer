@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, it } from 'vitest';
 import { nextTick } from 'vue';
 import type { Task } from '../api/types';
-import { atFoot, withFoot } from '../../tests/foot';
+import { besideBar, withFoot } from '../../tests/foot';
 import { control, field, fill, openWorkspace, press, serve, settle, show, stores, switched, textsIn, windowIs, wordsOf } from '../../tests/page';
 import { aTask } from '../../tests/task';
 import Topbar from '../shell/Topbar.vue';
@@ -88,11 +88,12 @@ describe('the board on a phone', () => {
     expect(useUiStore().showTrash).toBe(true);
   });
 
-  it('has the button for a new task at the foot alone, and the filter in the bar', async () => {
+  it('has the button for a new task beside the bar at the foot alone, and the filter in the bar', async () => {
     await board([], withFoot(Page));
     expect([...bar().querySelectorAll('button, input')].map((e) => e.getAttribute('aria-label'))).toEqual(['Filter tasks', 'More actions']);
     expect([...document.querySelectorAll('button')].filter((b) => (b.getAttribute('aria-label') ?? wordsOf(b)).startsWith('New'))).toHaveLength(1);
-    await press('New task', atFoot()[0]);
+    expect(besideBar()).toEqual(['New task']);
+    await press('New task');
     expect(useUiStore().newTask).toBe(true);
   });
 
