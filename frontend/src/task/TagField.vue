@@ -114,7 +114,7 @@ function onKeydown(e: KeyboardEvent) {
 @media (max-width: 720px) {
   .tag-field__input {
     height: 40px;
-    font-size: 16px; /* a phone enlarges the page for smaller type */
+    font-size: var(--fs-base);
   }
 }
 </style>

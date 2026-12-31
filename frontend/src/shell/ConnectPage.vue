@@ -70,11 +70,10 @@ p {
   width: min(280px, 100%);
   margin-top: 8px;
 }
-/* 16px or more keeps a phone from zooming in on the field. */
 .connect-page__code {
   width: 100%;
   height: 44px;
-  font-size: 20px;
+  font-size: var(--fs-xl);
   text-align: center;
   text-transform: uppercase;
 }

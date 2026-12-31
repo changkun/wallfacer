@@ -8,7 +8,7 @@ defineProps<{ code: string }>();
 
 <style scoped>
 .code-to-enter {
-  font: var(--fw-strong) 26px / 1 var(--font-sans);
+  font: var(--fw-strong) var(--fs-2xl) / 1 var(--font-sans);
   font-variant-numeric: tabular-nums slashed-zero;
   letter-spacing: 0.08em;
   /* One press selects the whole code. */

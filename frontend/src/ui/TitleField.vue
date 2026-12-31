@@ -69,9 +69,4 @@ const title = defineModel<string>({ required: true });
     inset: -4px -2px;
   }
 }
-@media (max-width: 720px) {
-  .title-field > input {
-    font-size: 16px; /* a phone enlarges the page for smaller type */
-  }
-}
 </style>
