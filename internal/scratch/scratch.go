@@ -36,10 +36,11 @@ type Folder struct {
 
 // Make makes a folder for this server in place, where all servers with the same settings have
 // theirs, and removes those of servers that have ended without doing it. It waits until ctx ends
-// for another one that does the same at this moment.
+// for another one that does the same at this moment. Before a folder that was left is removed,
+// before gets its path, to undo what the files there are not all of.
 //
 // On a disk without locks nothing says which servers run, and everything stays.
-func Make(ctx context.Context, place string) (*Folder, error) {
+func Make(ctx context.Context, place string, before func(ctx context.Context, left string) error) (*Folder, error) {
 	if err := os.MkdirAll(place, 0o755); err != nil {
 		return nil, fmt.Errorf("make a folder for temporary files: %w", err)
 	}
@@ -50,7 +51,7 @@ func Make(ctx context.Context, place string) (*Folder, error) {
 	}
 	defer starts.Close()
 	if err == nil {
-		removeLeft(place)
+		removeLeft(ctx, place, before)
 	}
 	path, failed := os.MkdirTemp(place, strconv.Itoa(os.Getpid())+"-")
 	if failed != nil {
@@ -79,7 +80,7 @@ func (f *Folder) Remove() {
 
 // removeLeft removes the folders in place that no server has. Earlier versions had theirs there
 // without a lock. One of them can still run, with other tasks, so these go only when they are old.
-func removeLeft(place string) {
+func removeLeft(ctx context.Context, place string, before func(ctx context.Context, left string) error) {
 	entries, err := os.ReadDir(place)
 	if err != nil {
 		logger.Main.Warn("look for temporary files of a server that was killed", "error", err)
@@ -98,10 +99,10 @@ func removeLeft(place string) {
 		}
 		lock.Close()
 		if err == nil {
-			err = os.RemoveAll(left)
+			err = errors.Join(before(ctx, left), os.RemoveAll(left))
 		}
 		if err != nil {
-			logger.Main.Warn("temporary files of a server that was killed stay until the next start", "folder", left, "error", err)
+			logger.Main.Warn("something of a server that was killed stays", "folder", left, "error", err)
 		}
 	}
 }

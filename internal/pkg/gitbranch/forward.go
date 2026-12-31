@@ -109,15 +109,16 @@ func CanForward(ctx context.Context, repo, branch, commit string) error {
 }
 
 // Reapply puts the commits that only the branch itself has on top of the commit onto. It is what a
-// person does with a rebase, but in a copy, so that a [Conflict] leaves their folder as it was.
-func Reapply(ctx context.Context, repo, branch, onto string) error {
-	return again(ctx, repo, branch, onto, "")
+// person does with a rebase, but in a copy, so that a [Conflict] leaves their folder as it was. The
+// copy is in the folder temporary, see [ForgetCopies].
+func Reapply(ctx context.Context, repo, branch, onto, temporary string) error {
+	return again(ctx, repo, branch, onto, "", temporary)
 }
 
 // Replace moves a branch to a commit that has the work up to the commit from in another form. What
 // the branch has got since then goes on top of it, as with [Reapply]. It returns [ErrMoved] when
 // the branch does not have the commit from any more.
-func Replace(ctx context.Context, repo, branch, from, to string) error {
+func Replace(ctx context.Context, repo, branch, from, to, temporary string) error {
 	now, err := gitref.Tip(ctx, repo, Local(branch))
 	if err != nil {
 		return err
@@ -133,22 +134,22 @@ func Replace(ctx context.Context, repo, branch, from, to string) error {
 	} else if !has {
 		return ErrMoved
 	}
-	return again(ctx, repo, branch, to, from)
+	return again(ctx, repo, branch, to, from, temporary)
 }
 
 // again puts the commits that a branch has after the commit from on top of another one. Without
 // from those are the ones that the other does not have.
-func again(ctx context.Context, repo, branch, onto, from string) error {
+func again(ctx context.Context, repo, branch, onto, from, temporary string) error {
 	old, err := gitref.Tip(ctx, repo, Local(branch))
 	if err != nil {
 		return err
 	}
-	dir, err := os.MkdirTemp("", "wallfacer-rebase-")
+	dir, err := os.MkdirTemp(temporary, copyPrefix)
 	if err != nil {
 		return err
 	}
-	defer func() { _ = os.RemoveAll(dir) }() // in the temporary folder
-	copied := filepath.Join(dir, "copy")
+	defer func() { _ = os.RemoveAll(dir) }() // what stays goes with the temporary folder
+	copied := filepath.Join(dir, copyName)
 	if _, err := git(ctx, repo, "worktree", "add", "-q", "--detach", copied, old); err != nil {
 		return err
 	}

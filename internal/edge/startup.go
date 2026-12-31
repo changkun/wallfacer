@@ -40,6 +40,7 @@ import (
 	"latere.ai/x/wallfacer/internal/logger"
 	"latere.ai/x/wallfacer/internal/notice"
 	"latere.ai/x/wallfacer/internal/pkg/folderlock"
+	"latere.ai/x/wallfacer/internal/pkg/gitbranch"
 	"latere.ai/x/wallfacer/internal/prompts"
 	"latere.ai/x/wallfacer/internal/rules"
 	"latere.ai/x/wallfacer/internal/runner"
@@ -331,7 +332,7 @@ func agentsIn(configDir string) string { return filepath.Join(configDir, "proces
 func makeScratch(configDir string) (*scratch.Folder, error) {
 	ctx, cancel := context.WithTimeout(context.Background(), time.Minute)
 	defer cancel()
-	return scratch.Make(ctx, filepath.Join(configDir, "tmp"))
+	return scratch.Make(ctx, filepath.Join(configDir, "tmp"), gitbranch.ForgetCopies)
 }
 
 func newRunner(configDir, tmpDir, envFile string, env envconfig.Config, wsMgr *workspace.Manager, connection *github.Connection, book *rules.Book, hookFiles *hookfile.Book, reg *metrics.Registry) (*runner.Runner, error) {

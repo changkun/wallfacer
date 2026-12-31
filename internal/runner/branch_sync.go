@@ -140,7 +140,7 @@ func (x *branchSync) exchange(ctx context.Context, done *Synced) (*branchesApart
 	case behind > 0 && ahead == 0:
 		err = gitbranch.Forward(ctx, x.Folder, at.branch, at.there)
 	case behind > 0:
-		err = gitbranch.Reapply(ctx, x.Folder, at.branch, at.there)
+		err = gitbranch.Reapply(ctx, x.Folder, at.branch, at.there, x.r.tmpDir)
 	}
 	if _, ok := errors.AsType[*gitbranch.Conflict](err); ok {
 		// The agent would work for nothing.

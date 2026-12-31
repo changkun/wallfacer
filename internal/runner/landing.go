@@ -929,7 +929,7 @@ func (l *landing) moveHere(ctx context.Context, p *share) error {
 		}
 		return errors.Join(l.followMerge(ctx, p), l.landedIn(p.folder, got))
 	case p.way == shipchoice.LandHere:
-		if err := l.inTheWay(p, p.moveTarget(ctx)); err != nil {
+		if err := l.inTheWay(p, l.moveTarget(ctx, p)); err != nil {
 			return err
 		}
 		l.note(fmt.Sprintf("Merged into %s of %s as commit %s.", p.target, p.name(), short(p.tip)))
@@ -969,7 +969,7 @@ func (l *landing) follow(ctx context.Context, p *share) {
 	if here, err := gitref.Tip(ctx, p.folder, gitbranch.Local(p.target)); err == nil && here == "" {
 		return // the person has no such branch
 	}
-	err := p.moveTarget(ctx)
+	err := l.moveTarget(ctx, p)
 	blocked, isBlocked := errors.AsType[*gitbranch.InTheWay](err)
 	switch {
 	case err == nil:
@@ -983,9 +983,9 @@ func (l *landing) follow(ctx context.Context, p *share) {
 }
 
 // moveTarget has the target on this computer go to the work of a share.
-func (p *share) moveTarget(ctx context.Context) error {
+func (l *landing) moveTarget(ctx context.Context, p *share) error {
 	if p.syncs != nil {
-		return gitbranch.Replace(ctx, p.folder, p.target, p.syncs.Commit, p.tip)
+		return gitbranch.Replace(ctx, p.folder, p.target, p.syncs.Commit, p.tip, l.r.tmpDir)
 	}
 	return gitbranch.Forward(ctx, p.folder, p.target, p.tip)
 }

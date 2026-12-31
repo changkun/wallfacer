@@ -22,9 +22,11 @@ import (
 	"latere.ai/x/wallfacer/internal/testenv/testwait"
 )
 
+func nothing(context.Context, string) error { return nil }
+
 func mustMake(t *testing.T, place string) *scratch.Folder {
 	t.Helper()
-	f, err := scratch.Make(t.Context(), place)
+	f, err := scratch.Make(t.Context(), place, nothing)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -134,6 +136,34 @@ func TestFolder_Remove(t *testing.T) {
 	}
 }
 
+// What the files are not all of can only be undone while they are there. If that fails, they go
+// all the same, because the next start could do no more.
+func TestMake_UndoesBeforeItRemoves(t *testing.T) {
+	t.Parallel()
+	place := t.TempDir()
+	left := filepath.Join(place, "1-left")
+	write(t, filepath.Join(left, "file"))
+	write(t, filepath.Join(left, folderlock.Name))
+	var undone []string
+	f, err := scratch.Make(t.Context(), place, func(_ context.Context, folder string) error {
+		undone = append(undone, folder)
+		if _, err := os.Stat(filepath.Join(folder, "file")); err != nil {
+			t.Errorf("the files are gone too early: %v", err)
+		}
+		return errors.New("not all is undone")
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer f.Remove()
+	if !slices.Equal(undone, []string{left}) {
+		t.Errorf("undone was %q, want %q", undone, left)
+	}
+	if now := folders(t, place); !slices.Equal(now, []string{filepath.Base(f.Path())}) {
+		t.Errorf("the folders are %q", now)
+	}
+}
+
 // Servers with other tasks can have the same settings, and be started at the same moment.
 func TestMake_ManyAtOnce(t *testing.T) {
 	t.Parallel()
@@ -142,7 +172,7 @@ func TestMake_ManyAtOnce(t *testing.T) {
 	var wg sync.WaitGroup
 	for i := range made {
 		wg.Go(func() {
-			f, err := scratch.Make(t.Context(), place)
+			f, err := scratch.Make(t.Context(), place, nothing)
 			if err != nil {
 				t.Error(err)
 				return
@@ -172,7 +202,7 @@ func TestMake_WaitsForAnotherOneOnlySoLong(t *testing.T) {
 	defer starts.Close()
 	soon, stop := context.WithTimeout(t.Context(), 50*time.Millisecond)
 	defer stop()
-	if _, err := scratch.Make(soon, place); !errors.Is(err, folderlock.ErrInUse) {
+	if _, err := scratch.Make(soon, place, nothing); !errors.Is(err, folderlock.ErrInUse) {
 		t.Errorf("Make = %v, want that the place is in use", err)
 	}
 }
@@ -199,7 +229,7 @@ func TestMake_WhereNoFolderCanBe(t *testing.T) {
 	t.Parallel()
 	place := filepath.Join(t.TempDir(), "tmp")
 	write(t, place)
-	if _, err := scratch.Make(t.Context(), place); err == nil || !strings.Contains(err.Error(), place) {
+	if _, err := scratch.Make(t.Context(), place, nothing); err == nil || !strings.Contains(err.Error(), place) {
 		t.Errorf("Make = %v, want an error that names %s", err, place)
 	}
 }

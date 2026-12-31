@@ -529,7 +529,7 @@ func TestReapply(t *testing.T) {
 	write(t, repo, "a.txt", "changed and not committed\n")
 	want := everything(t, repo)
 	want["theirs.txt"] = "theirs\n"
-	if err := gitbranch.Reapply(t.Context(), repo, "main", onto); err != nil {
+	if err := gitbranch.Reapply(t.Context(), repo, "main", onto, t.TempDir()); err != nil {
 		t.Fatal(err)
 	}
 	if got := git(t, repo, "log", "--format=%s", "-3", "main"); got != "change mine.txt\nchange theirs.txt\ninit" {
@@ -552,7 +552,7 @@ func TestReapply_Conflict(t *testing.T) {
 	commit(t, repo, "a.txt", "mine\n")
 	onto := commit(t, work, "a.txt", "theirs\n")
 	before := everything(t, repo)
-	err := gitbranch.Reapply(t.Context(), repo, "main", onto)
+	err := gitbranch.Reapply(t.Context(), repo, "main", onto, t.TempDir())
 	if _, ok := errors.AsType[*gitbranch.Conflict](err); !ok {
 		t.Errorf("err = %v, want the conflict", err)
 	}
@@ -578,7 +578,7 @@ func TestReplace(t *testing.T) {
 				history = "change later.txt\n" + history
 			}
 			write(t, repo, "b.txt", "not committed\n")
-			if err := gitbranch.Replace(t.Context(), repo, "main", mine, resolved); err != nil {
+			if err := gitbranch.Replace(t.Context(), repo, "main", mine, resolved, t.TempDir()); err != nil {
 				t.Fatal(err)
 			}
 			if got := git(t, repo, "log", "--format=%s", "main"); got != history {
@@ -617,7 +617,7 @@ func TestReplace_LeavesTheBranch(t *testing.T) {
 				c.before(t, repo)
 			}
 			tip, files := git(t, repo, "rev-parse", "main"), everything(t, repo)
-			if err := gitbranch.Replace(t.Context(), repo, cmp.Or(c.branch, "main"), mine, resolved); !c.is(err) {
+			if err := gitbranch.Replace(t.Context(), repo, cmp.Or(c.branch, "main"), mine, resolved, t.TempDir()); !c.is(err) {
 				t.Errorf("err = %v", err)
 			}
 			if git(t, repo, "rev-parse", "main") != tip || !maps.Equal(everything(t, repo), files) {
@@ -854,11 +854,11 @@ func TestNoRepository(t *testing.T) {
 		"Alone":      func() error { _, err := gitbranch.Alone(ctx, dir, "HEAD"); return err },
 		"Forward":    func() error { return gitbranch.Forward(ctx, dir, "main", "HEAD") },
 		"CanForward": func() error { return gitbranch.CanForward(ctx, dir, "main", "HEAD") },
-		"Replace":    func() error { return gitbranch.Replace(ctx, dir, "main", "main", "main") },
+		"Replace":    func() error { return gitbranch.Replace(ctx, dir, "main", "main", "main", dir) },
 		"CanReplace": func() error { return gitbranch.CanReplace(ctx, dir, "main", "main") },
 		"Besides":    func() error { _, err := gitbranch.Besides(ctx, dir, "main", "main", "main"); return err },
 		"Markers":    func() error { _, err := gitbranch.Markers(ctx, dir, "main", "main"); return err },
-		"Reapply":    func() error { return gitbranch.Reapply(ctx, dir, "main", "main") },
+		"Reapply":    func() error { return gitbranch.Reapply(ctx, dir, "main", "main", dir) },
 		"Rebase":     func() error { return gitbranch.Rebase(ctx, dir, "main", "main") },
 		"Abandon":    func() error { return gitbranch.Abandon(ctx, dir) },
 		"Park":       func() error { return gitbranch.Park(ctx, dir) },
