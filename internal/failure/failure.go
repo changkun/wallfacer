@@ -41,6 +41,7 @@ type Failure struct {
 // name the status instead.
 type Kind int
 
+// Each kind is the status of the answer.
 const (
 	Invalid       Kind = http.StatusBadRequest            // what was asked for cannot be understood
 	NotSignedIn   Kind = http.StatusUnauthorized          // nobody is known who may do this

@@ -22,6 +22,7 @@ import (
 	teamboards "latere.ai/x/wallfacer/internal/teamboard/client"
 )
 
+// What can be wrong with a project, or in the way of a change.
 var (
 	failProjectNotFound = newFailure(http.StatusNotFound, "project_not_found",
 		"This project no longer exists. Reload the page.")
@@ -307,6 +308,7 @@ func (b *Board) chatMeta(id string) (agentsession.SessionMeta, error) {
 	return chats.Meta(id)
 }
 
+// moveWork gives work to a project.
 func (b *Board) moveWork(ctx context.Context, work *projectWork, to string) error {
 	for _, id := range work.Tasks {
 		if err := b.store.MoveToProject(ctx, id, to); err != nil {

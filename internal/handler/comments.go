@@ -23,6 +23,7 @@ import (
 	"latere.ai/x/wallfacer/internal/store"
 )
 
+// What can be wrong with a comment, or in its way.
 var (
 	failCommentEmpty = newFailure(http.StatusBadRequest, "comment_empty",
 		"Enter a comment.")
@@ -104,6 +105,8 @@ type commentThread struct {
 	Shared bool `json:"shared,omitzero"`
 }
 
+// commentList has the threads on some files.
+//
 //ts:export CommentList
 type commentList struct {
 	Threads []commentThread `json:"threads"`

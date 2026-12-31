@@ -18,6 +18,7 @@ import (
 	"latere.ai/x/wallfacer/internal/store"
 )
 
+// What can be wrong with the files that a person gives an agent.
 var (
 	failGivenFilesTooMany = newFailure(http.StatusUnprocessableEntity, "attached_files_too_many",
 		fmt.Sprintf("You can attach up to %d files. Remove some of them.", attachment.MostFiles))

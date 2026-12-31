@@ -45,6 +45,7 @@ var (
 		"The spec could not be created. Check its path, status and effort.")
 )
 
+// sendMessageRequest is a message for the agent of a chat.
 type sendMessageRequest struct {
 	Message     string `json:"message"`
 	FocusedSpec string `json:"focused_spec,omitzero"` // what the message is about,

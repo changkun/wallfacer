@@ -23,6 +23,7 @@ import (
 	"latere.ai/x/wallfacer/internal/store"
 )
 
+// What can be wrong with what a person sets for a task.
 var (
 	failTaskPromptMissing = newFailure(http.StatusBadRequest, "task_prompt_missing",
 		"Describe the task.")

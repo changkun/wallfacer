@@ -19,6 +19,7 @@ func newFailure(kind failures.Kind, code, message string) failure {
 	return failures.New(kind, code, message)
 }
 
+// Several files refuse something with these.
 var (
 	failInternal = failures.Internal
 

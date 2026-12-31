@@ -17,6 +17,7 @@ import (
 	"latere.ai/x/wallfacer/internal/work"
 )
 
+// What can be in the way of a task that goes on with a pull request.
 var (
 	failPullOfFork = newFailure(http.StatusConflict, "pull_request_from_a_fork",
 		"The branch of this pull request is in another repository, to which Wallfacer cannot push.")

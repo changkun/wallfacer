@@ -16,6 +16,7 @@ import (
 	"latere.ai/x/wallfacer/internal/store"
 )
 
+// What can be in the way of a step with a spec.
 var (
 	failSpecAction = newFailure(http.StatusBadRequest, "spec_action_unknown",
 		"This action is not available. Reload the page.")
@@ -63,6 +64,7 @@ type specTransitionResponse struct {
 // spec and returns the status it has afterwards.
 type specAction func(b *Board, ctx context.Context, f spec.File) (spec.Status, error)
 
+// specActions are the steps that a person can take with a spec, by their names in a request.
 var specActions = map[string]specAction{
 	"validate": func(b *Board, ctx context.Context, f spec.File) (spec.Status, error) {
 		return spec.StatusValidated, f.Validate(ctx, b.specPlaces())

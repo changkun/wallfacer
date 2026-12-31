@@ -74,12 +74,16 @@ func naming(message string, names []string) string {
 	return message + " (" + strings.Join(names, ", ") + ")"
 }
 
+// specTask is a spec with the task that was created from it.
+//
 //ts:export SpecTask
 type specTask struct {
 	SpecPath string `json:"spec_path"`
 	TaskID   string `json:"task_id"`
 }
 
+// dispatchResponse has the specs that got a task, and those that were left out.
+//
 //ts:export SpecDispatchResult
 type dispatchResponse struct {
 	Dispatched []specTask  `json:"dispatched"`

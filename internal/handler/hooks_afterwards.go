@@ -22,6 +22,7 @@ import (
 )
 
 var (
+	// failHooksToAllow is work in a repository whose hooks wait for the answer of the person.
 	failHooksToAllow = newFailure(http.StatusConflict, "hooks_not_allowed",
 		"The hooks of this repository are not allowed yet.")
 	failHookNotStarted = newFailure(http.StatusInternalServerError, "hook_not_started",

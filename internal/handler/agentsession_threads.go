@@ -126,11 +126,14 @@ func chatRefusal(err error) *refusal {
 //ts:export ChatMode
 type chatMode string
 
+// What a chat is about.
 const (
 	modeSpec chatMode = "spec"
 	modeTask chatMode = "task"
 )
 
+// threadSummary is a chat in the list of chats.
+//
 //ts:export ChatSession
 type threadSummary struct {
 	ID       string    `json:"id"`
@@ -168,6 +171,7 @@ type threadList struct {
 	BusyThreadID string          `json:"busy_thread_id"` // the one the agent answers in
 }
 
+// summarizeThread returns a chat as the list of chats shows it.
 func (b *Board) summarizeThread(ctx context.Context, m agentsession.SessionMeta) threadSummary {
 	chats := b.agentSession.Sessions()
 	mode, taskID := threadMode(chats, m.ID)

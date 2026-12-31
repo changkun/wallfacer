@@ -57,10 +57,12 @@ func (b *Board) submission(w http.ResponseWriter, r *http.Request, place shippin
 	return sub, true
 }
 
+// nameOf returns how a pull request is called where its readings are kept.
 func nameOf(sub github.Submission) pullreview.Pull {
 	return pullreview.Pull{Repository: sub.Repo.String(), Number: sub.Number}
 }
 
+// errNotFetched is a pull request whose commits cannot be fetched.
 var errNotFetched = errors.New("fetch the commits of the pull request")
 
 // changeOf returns what a pull request changes, and fetches its commits into folder when

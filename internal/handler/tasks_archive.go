@@ -77,6 +77,7 @@ type taskRecord struct {
 	PurgeAt *time.Time `json:"purge_at,omitempty"`
 }
 
+// taskRecord returns a stored task with the time at which it is removed for good, if it is deleted.
 func (h *Handler) taskRecord(t store.TaskRecord) taskRecord {
 	rec := taskRecord{Task: t.Task, DeletedAt: t.DeletedAt}
 	if t.DeletedAt != nil {

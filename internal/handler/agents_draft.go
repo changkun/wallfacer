@@ -69,6 +69,7 @@ var filesOf = map[string][]string{
 	"change": {agents.CapWorkspaceWrite}, "read": {agents.CapWorkspaceRead}, "none": {},
 }
 
+// draftAgent has an agent write what an agent for this purpose needs to be told.
 func (b *Board) draftAgent(ctx context.Context, purpose string) (agentDraft, error) {
 	data := prompts.AgentData{Purpose: purpose}
 	for _, role := range b.agentsRegistry().List() {

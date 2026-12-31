@@ -196,6 +196,7 @@ type workspaceDTO struct {
 	TeamBoard string `json:"team_board"`
 }
 
+// workspaceDTO returns a workspace as the console sees it.
 func (h *Handler) workspaceDTO(ws workspace.Workspace) workspaceDTO {
 	of := make(map[string]shipchoice.Shipping, len(ws.ShippingOf))
 	for folder := range ws.ShippingOf {

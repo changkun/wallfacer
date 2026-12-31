@@ -25,6 +25,7 @@ import (
 //ts:export RuleHolder
 type ruleHolder string
 
+// Who sees to it that a rule is kept.
 const (
 	heldHere    ruleHolder = "wallfacer" // only Wallfacer, and nobody who works around it
 	heldPerhaps ruleHolder = "unknown"   // the host does not say whether it does

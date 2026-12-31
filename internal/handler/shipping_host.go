@@ -25,6 +25,7 @@ var (
 		"This repository is not on GitHub.")
 	failCheckNumber = newFailure(http.StatusBadRequest, "check_not_named",
 		"This is not the number of a check.")
+	// failPullGone is a pull request that is not open, or no longer.
 	failPullGone = newFailure(http.StatusNotFound, "pull_request_not_open",
 		"This pull request is not open any more.")
 	failMerge = newFailure(http.StatusConflict, "pull_request_not_merged",

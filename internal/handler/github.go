@@ -144,6 +144,7 @@ func failGitHub(w http.ResponseWriter, r *http.Request, err error) {
 	fail(w, r, githubFailure(err), err)
 }
 
+// githubFailure returns the answer for what GitHub, or the connection to it, refused.
 func githubFailure(err error) failure {
 	switch {
 	case errors.Is(err, github.ErrNotRead):

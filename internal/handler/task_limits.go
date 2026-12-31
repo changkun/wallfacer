@@ -32,6 +32,7 @@ func ownLimit(stored *int) int {
 	}
 }
 
+// What a task does not allow at the moment.
 var (
 	failTaskStatus = newFailure(http.StatusConflict, "task_status_not_allowed",
 		"The task cannot be moved there from its current status.")

@@ -65,6 +65,7 @@ func (b *Board) specOfRequest(w http.ResponseWriter, r *http.Request) (*spec.Spe
 	return s, true
 }
 
+// whatIsThere looks at the folders of the workspace, for what a first chat can begin with.
 func (b *Board) whatIsThere(ctx context.Context) agentsession.Folders {
 	ctx, cancel := context.WithTimeout(ctx, startsWithin)
 	defer cancel()

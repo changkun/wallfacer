@@ -13,6 +13,7 @@ import (
 	"latere.ai/x/wallfacer/internal/reply"
 )
 
+// What can be in the way of a chat.
 var (
 	failChatNotFound = newFailure(http.StatusNotFound, "chat_not_found",
 		"This chat does not exist or was deleted.")

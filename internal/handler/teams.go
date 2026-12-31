@@ -123,6 +123,7 @@ func (h *Handler) boardsOf(organization string) *teamboards.Client {
 	})
 }
 
+// Why a workspace cannot belong to an organization.
 var (
 	errNotJoined = errors.New("this computer is not in the organization")
 	errWhose     = errors.New("nobody has said to which organization the workspace belongs")

@@ -26,6 +26,8 @@ var (
 	flowReg     *flow.Registry
 )
 
+// flowsRegistry returns the workflows of the runner, or only the built-in ones without a
+// runner that has any.
 func (h *Handler) flowsRegistry() *flow.Registry {
 	if h.runner != nil {
 		if reg := h.runner.FlowsRegistry(); reg != nil {

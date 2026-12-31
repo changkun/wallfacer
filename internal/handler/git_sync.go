@@ -29,6 +29,7 @@ var (
 		"This repository is already syncing.")
 	failGitNoUpstream = newFailure(http.StatusConflict, "git_no_upstream",
 		"This branch does not track a remote branch. Push it once with `git push -u origin HEAD`.")
+	// failGitFetch is a remote that cannot be asked for what is new.
 	failGitFetch = newFailure(http.StatusInternalServerError, "git_fetch_failed",
 		"The fetch failed. Check your connection and your access to the remote repository.")
 	failGitPush = newFailure(http.StatusInternalServerError, "git_push_failed",

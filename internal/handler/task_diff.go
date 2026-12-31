@@ -25,6 +25,7 @@ import (
 	"latere.ai/x/wallfacer/internal/workcopy"
 )
 
+// failTaskDiff is a task whose changes git cannot tell.
 var failTaskDiff = newFailure(http.StatusInternalServerError, "task_diff_failed",
 	"The changes of this task could not be loaded. Check that its working copy is intact.")
 

@@ -104,6 +104,7 @@ type automationSwitches struct {
 	Release shipchoice.Rhythm `json:"release"`
 }
 
+// automationSwitches returns the switches as they are now.
 func (b *Board) automationSwitches() automationSwitches {
 	return automationSwitches{
 		Autoimplement: b.autoimplement.Load(),

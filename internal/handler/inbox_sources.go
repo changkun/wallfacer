@@ -63,6 +63,7 @@ func (b *Board) GetInboxSources(w http.ResponseWriter, r *http.Request) {
 	reply.JSON(w, http.StatusOK, b.inboxSources(r.Context()))
 }
 
+// inboxSources returns where the events in the Inbox come from, and what is done with them.
 func (b *Board) inboxSources(ctx context.Context) InboxSources {
 	now := b.inboxNow()
 	all := InboxSources{Sources: []InboxSource{}}

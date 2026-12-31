@@ -236,6 +236,7 @@ func (b *Board) SendComments(w http.ResponseWriter, r *http.Request) {
 	answerComments(w, r, b.commentsOnFiles(r.Context()))
 }
 
+// commentsToSend are the threads whose comments go to their agents.
 type commentsToSend struct {
 	Threads []string `json:"threads"`
 	New     bool     `json:"new"`              // to a new chat or task, whoever has worked on it

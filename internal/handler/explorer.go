@@ -31,6 +31,7 @@ import (
 // maxFileWriteSize is the size of the largest text that ExplorerWriteFile saves.
 const maxFileWriteSize = 2 << 20
 
+// What can be wrong with a file that a person opens or saves.
 var (
 	failFilePathMissing = newFailure(http.StatusBadRequest, "file_path_missing",
 		"Choose a file or folder.")
@@ -168,6 +169,7 @@ func (b *Board) findFile(r *http.Request) (explorerPath, fs.FileInfo, *refusal) 
 	return path, info, nil
 }
 
+// unreadable is the refusal of a file that cannot be read.
 func unreadable(err error) *refusal {
 	if errors.Is(err, fs.ErrNotExist) {
 		return &refusal{failure: failFileNotFound}

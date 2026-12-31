@@ -24,6 +24,7 @@ import (
 // A person makes, renames and deletes the files and folders of a workspace here. Only the disk
 // changes: git sees it as it sees the same from any other program.
 
+// What can be wrong with a new name, or in the way of a change.
 var (
 	failEntryName = newFailure(http.StatusUnprocessableEntity, "file_name_invalid",
 		"This name is too long or has a character that a name cannot have, such as a slash.")

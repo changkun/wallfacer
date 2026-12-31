@@ -81,6 +81,7 @@ type RoutineResponse struct {
 	UpdatedAt        time.Time `json:"updated_at"`
 }
 
+// routineResponse returns a routine as the console shows it.
 func (h *Handler) routineResponse(t *store.Task) RoutineResponse {
 	return RoutineResponse{
 		ID:                     t.ID,

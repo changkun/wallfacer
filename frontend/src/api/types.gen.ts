@@ -848,6 +848,7 @@ export interface ChatPromptUndoResult {
   mode: ChatMode;
 }
 
+/** threadSummary is a chat in the list of chats. */
 export interface ChatSession {
   id: string;
   name: string;
@@ -928,6 +929,7 @@ export interface CheckLog {
 /** A CheckState is how a check stands, in the words of the console. */
 export type CheckState = 'failed' | 'no_result' | 'passed' | 'running';
 
+/** commentList has the threads on some files. */
 export interface CommentList {
   threads: CommentThread[];
   /** People are who of a team wrote them, by their ID, as far as the server knows a name. */
@@ -4047,6 +4049,7 @@ export interface SpecCommentPerson {
 /** Date wraps time.Time for YAML frontmatter dates in YYYY-MM-DD format. */
 export type SpecDate = string;
 
+/** dispatchResponse has the specs that got a task, and those that were left out. */
 export interface SpecDispatchResult {
   dispatched: SpecTask[];
   errors: SpecRefusal[];
@@ -4209,6 +4212,7 @@ export interface SpecStaleDismissed {
 /** Status represents the lifecycle state of a spec document. */
 export type SpecStatus = 'archived' | 'complete' | 'drafted' | 'stale' | 'testing' | 'vague' | 'validated';
 
+/** specTask is a spec with the task that was created from it. */
 export interface SpecTask {
   spec_path: string;
   task_id: string;

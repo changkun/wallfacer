@@ -47,6 +47,7 @@ func worktreeMissing(path string) bool {
 	return err != nil || !gitfolder.IsIn(at)
 }
 
+// What a task has to be for this.
 var (
 	failTaskNotWaiting = newFailure(http.StatusConflict, "task_not_waiting",
 		"This is only possible while the task is waiting.")

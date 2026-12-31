@@ -15,6 +15,7 @@ import (
 )
 
 var (
+	// failNoteNotFound is a note that is not there, or no longer.
 	failNoteNotFound = newFailure(http.StatusNotFound, "note_not_found",
 		"This note does not exist or was deleted.")
 	failNoteChanged = newFailure(http.StatusConflict, "note_changed",
