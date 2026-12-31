@@ -66,17 +66,15 @@ If a task fails, its card says why; **Resume** and **Retry** try it again.
 
 Everything above works without an account, and Wallfacer asks for none. To share [comments on specs](comments.md#in-a-team) with others, or a board with your team, connect the computer to a server that one of you runs: enter its address in **Settings › Organizations**. [Connecting to a server](plan.md#connecting-to-a-server) has the steps.
 
-If you have an account at latere.ai, you can use it as well. Add this line to `~/.latere/.env` and start Wallfacer again:
+If you have an account at latere.ai, sign in from the menu at the bottom of the sidebar. The page of latere.ai leads back to `http://localhost:8080`, so this works while Wallfacer has that address. On another port, or without the console, run `wallfacer auth login` in a terminal.
 
-```
-AUTH_URL=https://auth.latere.ai
-```
+There is one sign-in for the computer. The console, `wallfacer auth login` and the `latere` command share it, and whoever signs in or out with one of them does so for all. **Sign out** ends the sign-in; `latere logout` also disconnects the computer from Latere and deletes the model keys that the `latere` command has made.
 
-Then sign in from the menu at the bottom of the sidebar. The console shows a code to confirm in the browser. On a computer without a browser, use `wallfacer auth login`. You can then work for an organization there: new tasks and workspaces belong to it, and you see only its own while it is chosen. The sign-in is shared with the `latere` command.
+You see all your workspaces, whoever is signed in. A workspace can belong to one of your organizations at latere.ai: choose it as **Owner**, under **Team** in the settings of the workspace.
 
 ## Where things are kept
 
-Everything Wallfacer stores is in `~/.latere/`: the settings and keys in `.env`, tasks and their history in `data/`, the copies of the project in `worktrees/`. [Configuration](configuration.md#files-and-locations) lists the rest. The sign-in to latere.ai is kept outside of it, in the configuration folder of your system.
+Everything Wallfacer stores is in `~/.latere/`: the settings and keys in `.env`, tasks and their history in `data/`, the copies of the project in `worktrees/`. [Configuration](configuration.md#files-and-locations) lists the rest. The sign-in to latere.ai is where the `latere` command keeps it, in `~/.config/latere/`.
 
 ## Where to go on
 

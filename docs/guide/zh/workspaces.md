@@ -38,7 +38,7 @@
 | **交付** | | 完成的任务怎样合并和发布。见[交付](shipping.md#setup)。 |
 | | **评审** | [必须由人评审的文件](automation.md#files-that-need-your-review)，以及[提交是否记录批准人](shipping.md#who-approved-a-change)。 |
 | **收件箱来源** | | Agent 阅读哪些 [issue 和错误](inbox.md#issues-and-errors)，以及新建任务之前是否先询问。 |
-| **团队** | | 工作区属于哪个组织，是否与组织共享看板，看板在那里的名称，以及适用的[规则](rules.md)。电脑[连接到服务器](plan.md#connecting-to-a-server)后才有这个页面。见[团队](team.md)。 |
+| **团队** | | 工作区属于哪个组织，是否与组织共享看板，看板在那里的名称，以及适用的[规则](rules.md)。电脑[连接到服务器](plan.md#connecting-to-a-server)，或者[登录](getting-started.md#signing-in)的用户在 latere.ai 属于某个组织时，才有这个页面。见[团队](team.md)。 |
 | **Linear 团队** | | [新任务](board.md#a-task-from-an-issue)可以从哪些团队的 issue 开始。没有开启任何团队时，使用**所有团队**。[连接 Linear](configuration.md#linear) 后才有这个页面。 |
 | **用量** | | 工作区[花了多少费用](oversight.md#the-workspace)。只有当前打开的工作区才有这个页面。 |
 

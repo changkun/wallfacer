@@ -66,17 +66,15 @@ wallfacer run
 
 以上功能都不需要登录，Wallfacer 也不会要求你登录。要和其他人共享[设计文档的评论](comments.md#in-a-team)，或者和团队共用看板，请把这台电脑连接到团队中某个人运行的服务器：在**设置 › 组织**中输入它的地址。具体步骤见[连接服务器](plan.md#connecting-to-a-server)。
 
-如果有 latere.ai 的账号，也可以用它登录。在 `~/.latere/.env` 中加入下面这一行，然后重新启动 Wallfacer：
+如果有 latere.ai 的账号，可以从侧边栏底部的菜单登录。latere.ai 的页面会返回 `http://localhost:8080`，所以 Wallfacer 使用这个地址时才能这样登录。如果使用其他端口，或者不打开控制台，请在终端中运行 `wallfacer auth login`。
 
-```
-AUTH_URL=https://auth.latere.ai
-```
+一台电脑只有一个登录。控制台、`wallfacer auth login` 和 `latere` 命令共用它，在其中一处登录或退出，其他几处也随之改变。**退出登录**只结束登录；`latere logout` 还会断开这台电脑与 Latere 的连接，并删除 `latere` 命令创建的模型密钥。
 
-然后从侧边栏底部的菜单登录。控制台会显示一个验证码，请在浏览器中确认。如果电脑上没有浏览器，请使用 `wallfacer auth login`。登录后可以为 latere.ai 上的组织工作：选中一个组织时，新建的任务和工作区都属于它，你也只能看到属于它的内容。`latere` 命令使用同一个登录。
+无论登录的是谁，都能看到所有工作区。工作区可以属于 latere.ai 上的一个组织：在工作区设置的**团队**中，把它选为**所有者**。
 
 ## 数据保存在哪里
 
-Wallfacer 的数据都保存在 `~/.latere/` 中：设置和密钥在 `.env`，任务和它们的历史在 `data/`，项目的副本在 `worktrees/`。其余位置见[配置](configuration.md#files-and-locations)。latere.ai 的登录信息不在这里，它保存在系统的配置文件夹中。
+Wallfacer 的数据都保存在 `~/.latere/` 中：设置和密钥在 `.env`，任务和它们的历史在 `data/`，项目的副本在 `worktrees/`。其余位置见[配置](configuration.md#files-and-locations)。latere.ai 的登录信息不在这里，它与 `latere` 命令的登录信息是同一份，保存在 `~/.config/latere/` 中。
 
 ## 接下来
 

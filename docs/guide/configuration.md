@@ -358,7 +358,7 @@ wallfacer auth logout                      # Leave all of them, and sign out at 
 wallfacer auth whoami                      # Print who you are there
 ```
 
-Both ways to log in open a page in the browser, where you confirm a code. The first can be repeated for [several organizations](team.md#several-organizations), and the [Settings › Organizations](#organizations) of the settings does the same without a terminal.
+Both ways to log in open a page in the browser, where you confirm it. The first can be repeated for [several organizations](team.md#several-organizations), and the [Settings › Organizations](#organizations) of the settings does the same without a terminal.
 
 | Flag | Command | Description |
 |---|---|---|
@@ -367,10 +367,12 @@ Both ways to log in open a page in the browser, where you confirm a code. The fi
 | `-server <address>` | `logout` | Leave only the organizations at this server, and stay signed in at latere.ai |
 | `-no-browser` | `login` | Print the address of the page and do not open it |
 | `-home`, `-env-file` | all | Folder and env file of the Wallfacer that is connected, as for `wallfacer run` |
-| `-org`, `-personal` | `login` at latere.ai | Sign in for an organization, or for none |
-| `-auth-url`, `-client-id`, `-scopes` | `login` at latere.ai | Another service of the same kind (default `https://auth.latere.ai`), its client (default `wallfacer-cli`), and what to ask it for |
+| `-org <id>`, `-personal` | `login` at latere.ai | Sign in for an organization, or for yourself, which is the default. Only [comments](plan.md#with-an-account-at-latereai) need an organization |
+| `-auth-url`, `-client-id`, `-scopes` | `login` at latere.ai | Another service of the same kind, its client, and what to ask it for. The defaults are `AUTH_URL` and `AUTH_CLIENT_ID`, as for [`wallfacer run`](#sign-in-oidc) |
 
-`whoami` asks each server whether the computer is still connected. The sign-in at latere.ai is shared with the `latere` command.
+`whoami` asks each server whether the computer is still connected, and latere.ai who is signed in.
+
+There is [one sign-in at latere.ai](getting-started.md#signing-in) for the computer, which the console and the `latere` command use too. The page of latere.ai leads back to `http://localhost:8080`, so `login` needs that port. If Wallfacer is running there, sign in in its console. If another program is, run `latere login`.
 
 ### wallfacer web
 
@@ -558,7 +560,7 @@ Which model `claude` or `openai` stands for when no certain one is chosen:
 
 | Variable | Default | Description |
 |---|---|---|
-| `WALLFACER_SERVER_API_KEY` | generated at `~/.latere/server-api-key` | Require `Authorization: Bearer <key>` on API requests. A signed-in identity replaces the key for a client on the same machine only; a client on another host presents the key whether or not it is signed in. SSE endpoints accept `?token=`. Without a configured key, one is generated on the first start and the file path is logged; `wallfacer status` and the e2e scripts read it from there. The browser receives the key through the page only over a loopback connection, so a client on another host opens `http://<host>:<port>/?token=<key>` once |
+| `WALLFACER_SERVER_API_KEY` | generated at `~/.latere/server-api-key` | Require `Authorization: Bearer <key>` on API requests. Being signed in does not replace the key. A [token of the sign-in service](#sign-in-oidc) does, for a client on the same machine only. SSE endpoints accept `?token=`. Without a configured key, one is generated on the first start and the file path is logged; `wallfacer status` and the e2e scripts read it from there. The browser receives the key through the page only over a loopback connection, so a client on another host opens `http://<host>:<port>/?token=<key>` once |
 | `WALLFACER_DRIFT_TESTER` | off | Experimental spec drift pipeline: on task completion, an assessment agent classifies the linked spec as complete or stale instead of completing it directly |
 | `WALLFACER_TOMBSTONE_RETENTION_DAYS` | `7` | Days soft-deleted tasks remain restorable from the Trash |
 | `WALLFACER_MAX_TURN_OUTPUT_BYTES` | `8388608` | Per-turn output budget; longer output is truncated (0 = unlimited) |
@@ -574,9 +576,9 @@ Which model `claude` or `openai` stands for when no certain one is chosen:
 
 ### Sign-in (OIDC)
 
-`wallfacer run` offers no sign-in unless one of these variables or `WALLFACER_COORDINATION_URL` is set. `AUTH_URL=https://auth.latere.ai` is enough for an account at latere.ai: what is not set is filled in for its public client, which has no secret. The variables are `AUTH_URL`, `AUTH_CLIENT_ID`, `AUTH_CLIENT_SECRET`, `AUTH_REDIRECT_URL`, `AUTH_COOKIE_KEY` (auto-generated at `~/.latere/cookie-key` for the public client), `AUTH_AUDIENCE` (whom a token for the API has to be made out to, by default the client ID), `AUTH_ISSUER`, and `AUTH_JWKS_URL`.
+You can [sign in at latere.ai](getting-started.md#signing-in) without any of these. They are for another sign-in service of the same kind, and for programs that call the API with a token of the service: once one of these variables or `WALLFACER_COORDINATION_URL` is set, `wallfacer run` accepts such tokens. The variables are `AUTH_URL`, `AUTH_CLIENT_ID`, `AUTH_CLIENT_SECRET`, `AUTH_REDIRECT_URL`, `AUTH_COOKIE_KEY`, `AUTH_AUDIENCE` (whom a token for the API has to be made out to, by default the client ID), `AUTH_ISSUER`, and `AUTH_JWKS_URL`. What is not set is filled in for the public client of Wallfacer at latere.ai, which has no secret.
 
-`AUTH_REDIRECT_URL` defaults to `http://localhost:<port>/callback` for the requested listen port. When that port is taken, for instance by another Wallfacer instance on the same machine, `wallfacer run` starts on a free port and the default callback URL no longer leads to it. Sign-in by browser redirect is off on such an instance: the server logs a warning at startup, and `/login` answers the error `redirect_sign_in_unavailable`. The console signs in and changes the organization with a code, which works on any port, as `wallfacer auth login` does. An explicitly set `AUTH_REDIRECT_URL` is used as given, whatever port the server is on.
+`AUTH_REDIRECT_URL` is where the service sends the browser back to, by default `http://localhost:<port>/callback` for the requested listen port. At latere.ai this works for port 8080 only. When Wallfacer listens on another port, because you chose it or because the port was taken, `/login` answers the error `redirect_sign_in_unavailable`, and the console says what to do instead. An explicitly set `AUTH_REDIRECT_URL` is used as given, whatever port the server is on. A service that signs programs in with a code works on any port.
 
 ### Flags as environment variables
 
@@ -615,10 +617,10 @@ Up to version 0.8.0 the folder was `~/.wallfacer`. If you have one, the first `w
 | `~/.latere/moved.json` | Where this folder was before, if it was moved |
 | `~/.latere/server.lock` | Keeps a backup from being restored while Wallfacer runs |
 | `~/.latere/data/running/` | Which Wallfacer has these tasks, and its address while it runs |
-| `~/.latere/cookie-key` | Session cookie encryption key |
+| `~/.latere/latere-organizations.json` | The names of your organizations at latere.ai |
 | `~/.latere/processes/` | Which agents run at the moment, so that none of them goes on when Wallfacer is killed |
 | `~/.latere/tmp/` | Scratch space |
-| `<UserConfigDir>/latere/token.json` | latere.ai sign-in token, shared with the `latere` CLI |
+| `~/.config/latere/auth-token.json` | The sign-in at latere.ai, shared with the `latere` command. `XDG_CONFIG_HOME` names another folder for `~/.config`, and `LATERE_AUTH_TOKEN_FILE` another file |
 
 ### After an update
 

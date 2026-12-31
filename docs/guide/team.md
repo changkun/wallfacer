@@ -142,6 +142,7 @@ A computer can join several [organizations](plan.md#connecting-to-a-server), als
 - What you have is of the first organization that you join. If you join a second one, that stays so.
 - With two or more, Wallfacer asks for the **Owner** when you open a new folder.
 - The menu of workspaces then has a group for each organization, and **Only you** for the rest.
+- If you are [signed in at latere.ai](getting-started.md#signing-in), your organizations there can own a workspace too. They have no boards of a team.
 - While a workspace shows a board of the team, it cannot be given to another organization. Press **Leave…** first.
 
 A server is told only of the workspaces of its organization. It does not learn the repositories of another one, or of what is only yours. If a repository is in workspaces of two organizations, both servers know of it, and the comments that you write go to the organization of the workspace in which you write them.

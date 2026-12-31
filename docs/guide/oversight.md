@@ -90,7 +90,7 @@ The times show how many tasks were done each day, how often they succeeded, and 
 
 ## From another program
 
-What belongs to a workspace has an address that begins with `/api/o/{org}/w/{workspace}`. `GET /api/workspaces` lists the workspaces: put in the `org` and the `id` of the one you want. Without a sign-in, `org` is `local`. In the table, `…` stands for this beginning.
+What belongs to a workspace has an address that begins with `/api/o/local/w/{workspace}`. `GET /api/workspaces` lists the workspaces: put in the `id` of the one you want. In the table, `…` stands for this beginning.
 
 | Address | What it gives |
 |---|---|

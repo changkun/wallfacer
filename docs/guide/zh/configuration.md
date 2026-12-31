@@ -358,7 +358,7 @@ wallfacer auth logout                      # 退出所有组织，并退出 late
 wallfacer auth whoami                      # 输出你在各处的身份
 ```
 
-两种登录方式都会在浏览器中打开一个页面，在那里确认验证码。第一种可以重复使用，以加入[多个组织](team.md#several-organizations)。在[设置 › 组织](#organizations)中可以完成同样的操作，不需要终端。
+两种登录方式都会在浏览器中打开一个页面，在那里确认。第一种可以重复使用，以加入[多个组织](team.md#several-organizations)。在[设置 › 组织](#organizations)中可以完成同样的操作，不需要终端。
 
 | 参数 | 命令 | 说明 |
 |---|---|---|
@@ -367,10 +367,12 @@ wallfacer auth whoami                      # 输出你在各处的身份
 | `-server <address>` | `logout` | 只退出这个服务器上的组织，保留 latere.ai 的登录 |
 | `-no-browser` | `login` | 只输出页面的地址，不打开页面 |
 | `-home`、`-env-file` | 全部 | 要连接的 Wallfacer 的文件夹和环境变量文件，与 `wallfacer run` 相同 |
-| `-org`、`-personal` | `login`（latere.ai） | 为一个组织登录，或不属于任何组织 |
-| `-auth-url`、`-client-id`、`-scopes` | `login`（latere.ai） | 另一个同类服务的地址（默认 `https://auth.latere.ai`）、它的客户端（默认 `wallfacer-cli`），以及要请求的权限 |
+| `-org <id>`、`-personal` | `login`（latere.ai） | 以组织或个人的身份登录，默认为个人。只有[评论](plan.md#with-an-account-at-latereai)需要组织 |
+| `-auth-url`、`-client-id`、`-scopes` | `login`（latere.ai） | 另一个同类服务的地址、它的客户端，以及要请求的权限。默认值是 `AUTH_URL` 和 `AUTH_CLIENT_ID`，与 [`wallfacer run`](#sign-in-oidc) 相同 |
 
-`whoami` 会询问每个服务器，这台电脑是否仍然连接。latere.ai 的登录与 `latere` 命令共用。
+`whoami` 会询问每个服务器，这台电脑是否仍然连接，并向 latere.ai 查询登录的是谁。
+
+一台电脑在 latere.ai 只有[一个登录](getting-started.md#signing-in)，控制台和 `latere` 命令也使用它。latere.ai 的页面会返回 `http://localhost:8080`，所以 `login` 需要这个端口。如果 Wallfacer 正在使用它，请在控制台中登录。如果是其他程序在使用，请运行 `latere login`。
 
 ### wallfacer web
 
@@ -558,7 +560,7 @@ Agent 会得到文件和环境中的变量，但不包括 `WALLFACER_SERVER_API_
 
 | 变量 | 默认值 | 说明 |
 |---|---|---|
-| `WALLFACER_SERVER_API_KEY` | 自动生成，保存在 `~/.latere/server-api-key` | API 请求必须带有 `Authorization: Bearer <key>`。只有同一台电脑上的客户端可以用登录的身份代替密钥；其他电脑上的客户端无论是否登录，都要提供密钥。SSE 接口接受 `?token=`。没有设置密钥时，首次启动会生成一个，并把文件路径写入日志；`wallfacer status` 和端到端测试的脚本从这个文件读取密钥。浏览器只有通过本机的回环连接，才能从页面得到密钥，所以其他电脑上的客户端需要打开一次 `http://<host>:<port>/?token=<key>` |
+| `WALLFACER_SERVER_API_KEY` | 自动生成，保存在 `~/.latere/server-api-key` | API 请求必须带有 `Authorization: Bearer <key>`。登录不能代替密钥。[登录服务签发的令牌](#sign-in-oidc)可以代替，但只适用于同一台电脑上的客户端。SSE 接口接受 `?token=`。没有设置密钥时，首次启动会生成一个，并把文件路径写入日志；`wallfacer status` 和端到端测试的脚本从这个文件读取密钥。浏览器只有通过本机的回环连接，才能从页面得到密钥，所以其他电脑上的客户端需要打开一次 `http://<host>:<port>/?token=<key>` |
 | `WALLFACER_DRIFT_TESTER` | 关闭 | 实验性的设计文档偏差检查：任务完成后，由一个 agent 判断关联的设计文档是已完成还是已过时，而不是直接标为完成 |
 | `WALLFACER_TOMBSTONE_RETENTION_DAYS` | `7` | 已删除的任务在回收站中可以恢复的天数 |
 | `WALLFACER_MAX_TURN_OUTPUT_BYTES` | `8388608` | 每一轮输出的上限；超出的部分会截断（0 表示不限） |
@@ -574,9 +576,9 @@ Agent 会得到文件和环境中的变量，但不包括 `WALLFACER_SERVER_API_
 
 ### 登录（OIDC）
 
-只有设置了下面的某个变量或 `WALLFACER_COORDINATION_URL`，`wallfacer run` 才提供登录。使用 latere.ai 的账号，只需设置 `AUTH_URL=https://auth.latere.ai`：没有设置的变量会按它的公开客户端填写，这个客户端没有密钥。这些变量是 `AUTH_URL`、`AUTH_CLIENT_ID`、`AUTH_CLIENT_SECRET`、`AUTH_REDIRECT_URL`、`AUTH_COOKIE_KEY`（使用公开客户端时自动生成，保存在 `~/.latere/cookie-key`）、`AUTH_AUDIENCE`（API 的访问令牌必须签发给谁，默认为客户端 ID）、`AUTH_ISSUER` 和 `AUTH_JWKS_URL`。
+[在 latere.ai 登录](getting-started.md#signing-in)不需要设置这些变量。它们用于另一个同类的登录服务，也用于凭该服务签发的令牌调用 API 的程序：设置了其中一个变量或 `WALLFACER_COORDINATION_URL` 之后，`wallfacer run` 才接受这样的令牌。这些变量是 `AUTH_URL`、`AUTH_CLIENT_ID`、`AUTH_CLIENT_SECRET`、`AUTH_REDIRECT_URL`、`AUTH_COOKIE_KEY`、`AUTH_AUDIENCE`（API 的访问令牌必须签发给谁，默认为客户端 ID）、`AUTH_ISSUER` 和 `AUTH_JWKS_URL`。没有设置的变量会按 Wallfacer 在 latere.ai 的公开客户端填写，这个客户端没有密钥。
 
-`AUTH_REDIRECT_URL` 默认为 `http://localhost:<port>/callback`，其中的端口是要求监听的端口。如果这个端口已被占用，例如同一台电脑上运行着另一个 Wallfacer，`wallfacer run` 会使用一个空闲端口，默认的回调地址就不再指向它。这时无法通过浏览器跳转登录：服务器会在启动时记录一条警告，`/login` 会返回错误 `redirect_sign_in_unavailable`。控制台会改用验证码登录和切换组织，这在任何端口上都有效，与 `wallfacer auth login` 相同。如果明确设置了 `AUTH_REDIRECT_URL`，则无论服务器使用哪个端口，都按设置的值使用。
+`AUTH_REDIRECT_URL` 是登录后浏览器返回的地址，默认为 `http://localhost:<port>/callback`，其中的端口是要求监听的端口。在 latere.ai，只有端口 8080 可以这样登录。如果 Wallfacer 使用其他端口，无论是你指定的，还是因为端口已被占用，`/login` 都会返回错误 `redirect_sign_in_unavailable`，控制台会说明可以怎样登录。如果明确设置了 `AUTH_REDIRECT_URL`，则无论服务器使用哪个端口，都按设置的值使用。如果登录服务支持用验证码登录程序，则任何端口都可以。
 
 ### 用环境变量代替参数
 
@@ -615,10 +617,10 @@ Agent 会得到文件和环境中的变量，但不包括 `WALLFACER_SERVER_API_
 | `~/.latere/moved.json` | 这个文件夹移动之前的位置（移动过时才有） |
 | `~/.latere/server.lock` | 防止在 Wallfacer 运行时恢复备份 |
 | `~/.latere/data/running/` | 哪个 Wallfacer 正在使用这些任务，以及它运行时的地址 |
-| `~/.latere/cookie-key` | 会话 cookie 的加密密钥 |
+| `~/.latere/latere-organizations.json` | 当前用户在 latere.ai 上的组织的名称 |
 | `~/.latere/processes/` | 当前正在运行的 agent，用来保证 Wallfacer 被强制结束后，它们不会继续运行 |
 | `~/.latere/tmp/` | 临时文件 |
-| `<UserConfigDir>/latere/token.json` | latere.ai 的登录令牌，与 `latere` 命令行工具共用 |
+| `~/.config/latere/auth-token.json` | latere.ai 的登录信息，与 `latere` 命令共用。可以用 `XDG_CONFIG_HOME` 指定代替 `~/.config` 的文件夹，用 `LATERE_AUTH_TOKEN_FILE` 指定另一个文件 |
 
 ### 更新之后
 

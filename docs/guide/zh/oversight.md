@@ -90,7 +90,7 @@ Wallfacer 会记录 agent 做的所有事。本页说明在哪里查看：单个
 
 ## 从其他程序读取
 
-属于工作区的数据，地址以 `/api/o/{org}/w/{workspace}` 开头。`GET /api/workspaces` 会列出工作区，填入所需工作区的 `org` 和 `id` 即可。没有登录时，`org` 是 `local`。在下表中，`…` 代表这个开头。
+属于工作区的数据，地址以 `/api/o/local/w/{workspace}` 开头。`GET /api/workspaces` 会列出工作区，填入所需工作区的 `id` 即可。在下表中，`…` 代表这个开头。
 
 | 地址 | 返回的内容 |
 |---|---|
