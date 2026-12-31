@@ -48,7 +48,7 @@ const has = (line: DiffLine) => !!props.below?.size && isCode(line) && props.bel
 const count = computed(() => props.file.lines.filter(has).length);
 
 const what = computed(() => ({ added: t('New', { as: 'file' }), deleted: t('Deleted'), moved: t('Moved from {0}', props.file.from), changed: '' }[props.file.change]));
-/** Every line is new, or every line is gone: a color behind all of them would tell nothing apart. */
+/** Every line is new, or every line is gone. */
 const oneSide = computed(() => ['add', 'del'].some((side) => props.file.lines.every((line) => line.kind === side || !isCode(line))));
 /** Beside a line, its number before and after; where all of the file is on one side, the one there is. */
 const numbers = (line: DiffLine) => (oneSide.value ? [line.newLine ?? line.oldLine] : [line.oldLine, line.newLine]);
@@ -167,14 +167,13 @@ watch(() => props.target, async (at) => {
 .diff-lines {
   --margin: 0px;
   --numbers: 88px;
-  --fill: 9%;
   padding: 4px 0;
   font: 11.5px / 1.6 var(--font-mono);
   letter-spacing: 0;
 }
 .diff-lines--one-side {
   --numbers: 44px;
-  --fill: 0%;
+  padding: 0;
 }
 /* Where comments can be written, their marks have a strip of their own. */
 .diff-lines--open {
@@ -188,10 +187,17 @@ watch(() => props.target, async (at) => {
 }
 .diff-line.is-add,
 .diff-line.is-del {
-  background: color-mix(in srgb, var(--side) var(--fill), transparent);
+  background: color-mix(in srgb, var(--side) 9%, transparent);
 }
 .diff-lines--one-side > .diff-line {
   grid-template-columns: var(--numbers) 1fr;
+}
+/* Its color goes from the head of the file to its foot. */
+.diff-lines--one-side > .diff-line:first-child {
+  padding-top: 4px;
+}
+.diff-lines--one-side > .diff-line:last-child {
+  padding-bottom: 4px;
 }
 /* Lines are left out here: a thin line, with the function in which the next ones are. */
 .diff-cut {
