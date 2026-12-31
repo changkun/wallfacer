@@ -48,7 +48,7 @@ Below the bars is a table of what the work was spent on: writing the change, rev
 
 ## What runs now
 
-**Running** at the foot of the sidebar, on a phone under **More**, lists every agent that works in the open workspace. A press on a row opens the place of its work. An agent leaves the list when it ends, and what it made is in that place.
+**Running** at the foot of the sidebar, on a phone under **More**, lists every agent that works in the open workspace. Below the name of a task is what its agent does at this moment, as on its card. A press on a row opens the place of its work. An agent leaves the list when it ends, and what it made is in that place.
 
 | Row | What the agent does |
 |---|---|

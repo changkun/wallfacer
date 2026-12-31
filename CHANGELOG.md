@@ -263,8 +263,10 @@ before you merge it.
   Activity has what was in History and Timeline, and Overview what was in Verification. The
   line under the name has the state, the model, the time and the cost.
 
-- **You see what the agent does now**, on the card with the minutes and a bar for the budget,
-  and in the task with the tokens used so far. Each step shows its output or its change.
+- **You see what the agent does at this moment**, such as "Reading internal/report/week.go" or
+  "Running go test ./...". A light moves over the words while it works. They are on the card
+  with the minutes and a bar for the budget, under **Running** in the sidebar, in the work of a
+  project, and in the task with the tokens used so far. Each step shows its output or its change.
 
 - **An agent that the agent of the task starts has one line among the steps**, which opens to
   its own steps. Before, they stood among the others.
