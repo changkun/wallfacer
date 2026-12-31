@@ -86,7 +86,7 @@ it('is one page on a phone, which begins with what waits', async () => {
   await open('/o/acme');
   await begins([workspace('w1', 'ada', [task('a', 'done', 1), task('b', 'backlog', 1), task('c', 'failed', 1)])], [person('ada')]);
   const parts = () => [...document.querySelectorAll('section[data-board-column]')].map((s) => s.getAttribute('aria-label'));
-  expect(parts()).toEqual(['Waiting', 'Backlog', 'Done']);
+  expect(parts()).toEqual(['Waiting', 'Done', 'Backlog']);
   expect(titles('Done')).toEqual([]);
   await press(/^Done/, column('Done'));
   expect(titles('Done')).toEqual(['a']);

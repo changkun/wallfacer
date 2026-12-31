@@ -11,6 +11,12 @@ export const COLUMNS: Record<ColumnId, string> = { backlog: t('Backlog'), progre
 /** What wants the person first, where tasks of every state stand together. */
 export const TOGETHER: readonly ColumnId[] = ['waiting', 'progress', 'backlog', 'done'];
 
+/**
+ * The same on a phone, which has one list below the other: what wants the person, what is at work,
+ * what is over, and the backlog last. The work of a project has the same order there.
+ */
+export const BELOW_EACH_OTHER: readonly ColumnId[] = ['waiting', 'progress', 'done', 'backlog'];
+
 export const COLUMN_OF: Record<TaskStatus, ColumnId> = {
   backlog: 'backlog',
   in_progress: 'progress',

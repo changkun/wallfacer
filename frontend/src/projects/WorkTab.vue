@@ -1,11 +1,14 @@
 <script setup lang="ts">
 // The work of a project, in the order in which the person needs it: what waits for them, what is
-// done now, what begins later, and what has landed, with the button for its release.
+// done now, what begins later, and what has landed, with the button for its release. On a phone, where
+// less of it is in sight, what begins later is the last, as on the board.
 import { computed, onMounted, ref, toRef } from 'vue';
 import { RouterLink } from 'vue-router';
 import { statusHead } from '../board/columns';
+import { ONE_COLUMN } from '../board/folding';
 import { date } from '../lib/format';
 import { useNow } from '../lib/useNow';
+import { useMedia } from '../lib/useSize';
 import type { Repository } from '../shipping/facts';
 import ReleaseButton from '../shipping/ReleaseButton.vue';
 import ReleaseDialog from '../shipping/ReleaseDialog.vue';
@@ -19,7 +22,7 @@ import LineGroup from './LineGroup.vue';
 import type { Line, ProjectWork } from './work';
 import WaitingCard from './WaitingCard.vue';
 
-const [WAITING, DONE] = [statusHead('waiting'), statusHead('done')];
+const [WAITING, PROGRESS, BACKLOG, DONE] = (['waiting', 'progress', 'backlog', 'done'] as const).map(statusHead);
 
 const props = defineProps<{ work: ProjectWork; /** What the names of the tasks shown have. */ words: string }>();
 const tasks = useTaskStore();
@@ -33,14 +36,16 @@ const list = {
 
 const found = <T extends Line>(lines: T[]) => lines.filter(({ name }) => props.words.toLowerCase().split(/\s+/).every((word) => name.toLowerCase().includes(word)));
 const waiting = computed(() => found(props.work.waiting.value));
-const groups = computed(() => [
-  { ...statusHead('progress'), lines: found(props.work.inProgress.value) },
-  { ...statusHead('backlog'), lines: found(props.work.later.value) },
-].filter((g) => g.lines.length));
+const inProgress = computed(() => found(props.work.inProgress.value));
+const later = computed(() => found(props.work.later.value));
 const merged = computed(() => props.work.merged.value.map((g) => ({ ...g, lines: found(g.lines) })).filter((g) => g.lines.length));
 const done = computed(() => found(props.work.done.value));
 const { released, severalRepositories: several, shipping } = props.work;
-const isEmpty = computed(() => !waiting.value.length && !groups.value.length && !merged.value.length && !done.value.length);
+const isEmpty = computed(() => !waiting.value.length && !inProgress.value.length && !later.value.length && !merged.value.length && !done.value.length);
+
+const onPhone = useMedia(ONE_COLUMN);
+/** What stands below it would be moved by it. */
+const isLandedKnown = computed(() => shipping.data.value !== undefined || !!shipping.error.value);
 
 // A deployment and what others have merged change without a word to the console.
 const EVERY_MS = 30_000;
@@ -61,8 +66,9 @@ async function wasReleased() {
         <ListHead class="work__head" :name="WAITING.name" :count="waiting.length"><StateGlyph :glyph="WAITING.glyph!" label="" /></ListHead>
         <ul class="list-cards"><WaitingCard v-for="one in waiting" :key="one.id" :of="one" /></ul>
       </section>
-      <LineGroup v-for="g in groups" :key="g.id" :name="g.name" :glyph="g.glyph!" :lines="g.lines" />
-      <LoadState :of="shipping" failed="What has landed could not be loaded." :lines="2">
+      <LineGroup v-if="inProgress.length" :name="PROGRESS.name" :glyph="PROGRESS.glyph!" :lines="inProgress" />
+      <LineGroup v-if="later.length && !onPhone" :name="BACKLOG.name" :glyph="BACKLOG.glyph!" :lines="later" />
+      <LoadState :of="shipping" failed="What has landed could not be loaded." :lines="onPhone ? 2 + later.length : 2">
         <LineGroup v-for="g in merged" :key="g.id" name="Merged" glyph="merged" :lines="g.lines" :more="g.more" :note="several ? g.repository?.name : undefined">
           <template v-if="g.repository?.by_tag" #head><ReleaseButton :repository="g.repository" quiet @release="releasing = g.repository" /></template>
         </LineGroup>
@@ -80,6 +86,7 @@ async function wasReleased() {
           </li>
         </ul>
       </LoadState>
+      <LineGroup v-if="later.length && onPhone && isLandedKnown" :name="BACKLOG.name" :glyph="BACKLOG.glyph!" :lines="later" />
     </div>
     <ReleaseDialog v-if="releasing" :repository="releasing" @close="releasing = null" @released="wasReleased" />
   </LoadState>

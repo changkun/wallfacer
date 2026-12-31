@@ -121,6 +121,38 @@ describe('the work', () => {
   });
 });
 
+describe('the work on a phone', () => {
+  const TASKS = [task('Export', { status: 'waiting' }), task('Hours', { status: 'in_progress' }), task('Report')];
+  const answer = withPage(aRepository({ waiting: [landed('Read entries', 2)] }));
+
+  it('has the backlog last, below what the next release has', async () => {
+    windowIs(390);
+    await openProject({ pinia, at: '/projects/p1?tab=work', tasks: TASKS, answers: answer });
+    expect(parts()).toEqual(['Waiting', 'In progress', 'Merged', 'Backlog']);
+  });
+
+  it('has it before that in a wide window', async () => {
+    await openProject({ pinia, tasks: TASKS, answers: answer });
+    expect(parts()).toEqual(['Waiting', 'In progress', 'Backlog', 'Merged']);
+  });
+
+  it('shows the backlog once it is known what stands before it, so that it does not move', async () => {
+    windowIs(390);
+    let say = (_: unknown) => {};
+    await openProject({ pinia, at: '/projects/p1?tab=work', tasks: TASKS, answers: { 'GET /shipping': () => new Promise((done) => { say = done; }) } as never });
+    expect(parts()).toEqual(['Waiting', 'In progress']);
+    say(answer['GET /shipping']);
+    await settle();
+    expect(parts()).toEqual(['Waiting', 'In progress', 'Merged', 'Backlog']);
+  });
+
+  it('shows it as well when that could not be loaded', async () => {
+    windowIs(390);
+    await openProject({ pinia, at: '/projects/p1?tab=work', answers: { 'GET /shipping': new Refusal(500, 'The disk is full.', 'internal') }, tasks: TASKS });
+    expect(parts()).toEqual(['Waiting', 'In progress', 'Backlog']);
+  });
+});
+
 describe('what has landed', () => {
   it('is what the next release has of the project, each task once', async () => {
     await openProject({ pinia, answers: withPage(aRepository({ waiting: [

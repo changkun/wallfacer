@@ -77,7 +77,7 @@ describe('the columns', () => {
     const task = (title: string, status: BoardTask['status'], owner = 'bo') => aBoardTask(title, { status, owner });
     await openBoard(aView([task('later', 'backlog'), task('parser', 'in_progress'), task('totals', 'waiting'), task('rounding', 'done', 'chen')]));
     const parts = () => [...document.querySelectorAll('section[data-board-column]')].map((s) => s.getAttribute('aria-label'));
-    expect(parts()).toEqual(['Waiting', 'In progress', 'Backlog', 'Done']);
+    expect(parts()).toEqual(['Waiting', 'In progress', 'Done', 'Backlog']);
     expect(titles('Done')).toEqual([]);
     await press(/^Done/, column('Done'));
     expect(titles('Done')).toEqual(['rounding']);

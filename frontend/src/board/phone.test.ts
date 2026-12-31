@@ -35,9 +35,9 @@ const cards = (name: string) => [...part(name).querySelectorAll('[data-task]')].
 const inMenu = () => [...document.querySelectorAll<HTMLElement>('[role^="menuitem"]')].map(wordsOf);
 
 describe('the board on a phone', () => {
-  it('is one page that begins with what waits for the person', async () => {
+  it('is one page that begins with what waits for the person and ends with the backlog', async () => {
     await board(ALL);
-    expect(heads()).toEqual(['Waiting2', 'In progress1', 'Backlog2', 'Done1']);
+    expect(heads()).toEqual(['Waiting2', 'In progress1', 'Done1', 'Backlog2']);
     expect([cards('Waiting').sort(), cards('In progress'), cards('Backlog')]).toEqual([['f', 'w'], ['p'], ['b1', 'b2']]);
     expect(document.querySelector('nav[aria-label="Columns"]')).toBeNull();
   });
@@ -75,7 +75,7 @@ describe('the board on a phone', () => {
     useBoardStore().$dispose();
     localStorage.setItem('wallfacer-display:board', JSON.stringify({ layout: 'list', group: 'tag', order: 'newest', finished: 'none' }));
     await board(ALL.map((t) => ({ ...t, tags: ['ui'] })));
-    expect(heads()).toEqual(['Waiting2', 'In progress1', 'Backlog2', 'Done1']);
+    expect(heads()).toEqual(['Waiting2', 'In progress1', 'Done1', 'Backlog2']);
     expect(cards('Backlog'), 'in the order in which they start').toEqual(['b1', 'b2']);
     await press('More actions');
     expect(inMenu()).toEqual(['Automation: on', 'Chat', 'Terminal']);

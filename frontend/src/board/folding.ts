@@ -1,11 +1,11 @@
 // How the columns of a board stand. In a wide window they are side by side, and a person folds one
 // into a narrow strip, which their browser keeps; the board never folds one, so nothing moves while
-// they look at it. A phone has one page with a part for each column that has a task. What wants the
-// person comes first, and what is done is one line there until they open it.
+// they look at it. A phone has one page with a part for each column that has a task, in the order of
+// BELOW_EACH_OTHER, and what is done is one line there until they open it.
 import { computed } from 'vue';
 import { useMedia } from '../lib/useSize';
 import { useTurned, type Group } from '../ui/groups';
-import { TOGETHER } from './columns';
+import { BELOW_EACH_OTHER } from './columns';
 
 /** A phone, where the columns have no room beside each other. */
 export const ONE_COLUMN = '(max-width: 768px)';
@@ -16,7 +16,7 @@ export function useFolding<G extends Group<unknown>>(key: string, all: () => G[]
   const folded = useTurned(key);
   const opened = useTurned();
   const isClosed = (id: string) => id === 'done' && !opened.turned.value.has(id);
-  const parts = () => TOGETHER.flatMap((id) => all().filter((c) => c.id === id && c.shown.length))
+  const parts = () => BELOW_EACH_OTHER.flatMap((id) => all().filter((c) => c.id === id && c.shown.length))
     .map((c) => ({ ...c, canFold: c.id === 'done', folded: isClosed(c.id) }));
   const beside = () => all().map((c) => ({ ...c, canFold: true, folded: folded.turned.value.has(keyOf(c.id)) }));
   return {
