@@ -33,6 +33,8 @@ type Computer struct {
 	Elsewhere map[account.ID]bool
 	// Offers are the models that an account has said it has, see [Provider.Lists].
 	Offers map[account.ID][]string
+	// Hosted is whether the agent at latere.ai can work here.
+	Hosted Hosted
 	// Default is the model for agents for which nobody has chosen, see [AccountOf]. Without
 	// it they get the first account that is ready.
 	Default string
@@ -118,6 +120,7 @@ func (c Choice) Named() string {
 type Need struct {
 	Works    bool // it is the work on a task
 	Toolless bool // all of it is in the prompt, so a harness that can do without any tool is better
+	Apart    bool // it is done in a folder that was made for it, away from the work
 	Small    bool // it is little, so a small model does it when nobody has chosen one, see [Provider]
 }
 
@@ -164,12 +167,39 @@ func (c Computer) For(chosen Choice, need Need) (Pick, error) {
 	if chosen.IsZero() && need.Small {
 		chosen.Model = c.Small()
 	}
-	chosen = c.settle(chosen)
+	pick, err := c.pick(c.settle(chosen), need)
+	if !isHosted(pick) || !need.notHosted() {
+		return pick, err
+	}
+	if other, ok := c.notHosted(pick.account(), need); ok {
+		return other, nil
+	}
+	// Whoever starts it all the same gets the agent here, which says that it has no key.
+	provider, _ := providerOf(pick.account())
+	return Pick{Harness: pick.Harness, Model: string(provider.Account) + "/"}, &NotReadyError{Account: provider, Err: errNotHosted}
+}
+
+func (c Computer) pick(chosen Choice, need Need) (Pick, error) {
 	if chosen.Harness != "" {
 		return c.named(chosen)
 	}
 	account, model := c.read(chosen)
 	return c.on(account, model, need)
+}
+
+// notHosted returns what does work that the agent at latere.ai does not, for whoever has chosen
+// that one: another model of the same account, or else the first account that is ready.
+func (c Computer) notHosted(first account.ID, need Need) (Pick, bool) {
+	for _, a := range append([]account.ID{first}, taken...) {
+		model := ""
+		if need.Small || a == first { // its default is what cannot do the work
+			_, model, _ = AccountOf(c.smallOf(a))
+		}
+		if pick, err := c.on(a, model, need); err == nil && c.may(a) {
+			return pick, true
+		}
+	}
+	return Pick{}, false
 }
 
 // Stay returns what a harness runs that is not free to choose, such as the one that has
@@ -206,6 +236,9 @@ func (c Computer) smallOf(a account.ID) string {
 	provider, _ := providerOf(a)
 	if provider.Small == "" || c.Elsewhere[a] {
 		return ""
+	}
+	if c.levelOf(a) != "" {
+		return string(a) + "/" + levels[0].ID
 	}
 	return string(a) + "/" + provider.Small
 }
@@ -245,13 +278,15 @@ func (c Computer) named(chosen Choice) (Pick, error) {
 	case called != nil:
 		model = called(c.model(account, model))
 	case chosen.Harness == Topos:
-		model = toposModel(model)
+		model = cmp.Or(toposModel(model), c.keyless())
 	}
 	return Pick{Harness: chosen.Harness, Model: model}, c.Ready(chosen.Harness)
 }
 
 // model returns the model of an account, where chosen is empty for its default.
-func (c Computer) model(a account.ID, chosen string) string { return cmp.Or(chosen, c.Models[a]) }
+func (c Computer) model(a account.ID, chosen string) string {
+	return cmp.Or(chosen, c.Models[a], c.levelOf(a))
+}
 
 // accountOf returns the account whose models a harness runs. For one that runs those of
 // several, called is nil: a model has to be named as the harness calls it.
@@ -286,17 +321,22 @@ func (c Computer) Account() account.ID {
 	if a, _, known := AccountOf(c.Default); known && c.may(a) {
 		return a
 	}
-	var first account.ID
+	var first, hosted account.ID
 	for _, a := range taken {
 		if !c.may(a) {
 			continue
 		}
-		if _, err := c.on(a, "", Need{Works: true}); err == nil {
+		switch pick, err := c.on(a, "", Need{Works: true}); {
+		case isHosted(pick):
+			// It cannot do everything, so whoever has another account keeps that one.
+			hosted = a
+		case err != nil:
+			first = cmp.Or(first, a)
+		default:
 			return a
 		}
-		first = cmp.Or(first, a)
 	}
-	return first
+	return cmp.Or(hosted, first)
 }
 
 // on returns what runs a model of an account.
@@ -311,7 +351,7 @@ func (c Computer) on(a account.ID, model string, need Need) (Pick, error) {
 		}
 		h, _ := Lookup(w.id)
 		pick := &Pick{Harness: w.id, Model: w.called(model)}
-		err := c.has(w)
+		err := c.has(w, model, need)
 		switch {
 		case err != nil && first == nil:
 			first, missing.Err = pick, err
@@ -341,7 +381,7 @@ func (c Computer) Candidates(a account.ID, need Need) []Candidate {
 	var all []Candidate
 	for _, w := range provider.ways {
 		if need.takes(a, w.id) {
-			all = append(all, Candidate{Harness: w.id, Missing: c.has(w)})
+			all = append(all, Candidate{Harness: w.id, Missing: c.has(w, c.model(a, ""), need)})
 		}
 	}
 	return all
@@ -350,7 +390,11 @@ func (c Computer) Candidates(a account.ID, need Need) []Candidate {
 // ModelsOf returns the models of an account that a person can choose without knowing a name.
 func (c Computer) ModelsOf(p Provider) []Model {
 	if p.Lists {
-		return offers(p.Account, c.Offers[p.Account])
+		list := offers(p.Account, c.Offers[p.Account])
+		if c.Hosted.Ready {
+			list = append(levelsOf(p.Account), list...)
+		}
+		return list
 	}
 	return p.Models
 }
@@ -370,10 +414,13 @@ func (c Computer) Relief(p Pick, need Need) (from, to Provider, pick Pick, ok bo
 	return from, to, pick, err == nil
 }
 
-// has returns why a way cannot be gone on this computer.
-func (c Computer) has(w way) error {
+// has returns why a way cannot be gone on this computer with a model.
+func (c Computer) has(w way, model string, need Need) error {
 	if _, err := c.Binaries.Find(w.id); err != nil {
 		return err
+	}
+	if _, hosted := LevelOf(w.called(model)); hosted {
+		return c.Hosted.missing(need)
 	}
 	if !w.ready(c) {
 		return errNoAccount
@@ -394,7 +441,7 @@ func (c Computer) Ready(id ID) error {
 			if w.id != id {
 				continue
 			}
-			err := c.has(w)
+			err := c.has(w, c.model(p.Account, ""), Need{})
 			if err == nil {
 				return nil
 			}
@@ -429,8 +476,8 @@ func (e *NotReadyError) Error() string {
 		}
 		return e.Account.Label + " cannot be used yet: " + missing.Advice()
 	}
-	if e.Account.keyOnly() {
-		return e.Account.Label + " is not connected. Add an API key in Settings › Models."
+	if why, ok := errors.AsType[hostedError](e.Err); ok {
+		return why.Error()
 	}
 	return e.Account.Label + " is not connected. Sign in or add an API key in Settings › Models."
 }

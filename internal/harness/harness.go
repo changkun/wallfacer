@@ -95,6 +95,7 @@ type Request struct {
 	Prompt     string     // empty to go on with a session that was cut off
 	Cwd        string     // the folder to work in; empty for that of this server
 	Writable   []string   // folders beside Cwd that a sandbox must let the agent write into
+	Room       string     // the folder that was made for this work, with Cwd in it; empty when there is none
 	Model      string     // harness-specific format (e.g. "sonnet" vs "openai/gpt-5")
 	Address    string     // of the API, for a program that reads it from no variable; empty for that of its provider
 	SessionID  string     // empty ⇒ new session; non-empty ⇒ resume

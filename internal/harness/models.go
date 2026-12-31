@@ -184,10 +184,6 @@ func (p Provider) isRunBy(id ID) bool {
 	return slices.ContainsFunc(p.ways, func(w way) bool { return w.id == id })
 }
 
-// keyOnly reports whether nothing but a key gets in to an account: no program of it has a
-// sign-in.
-func (p Provider) keyOnly() bool { return p.Lists }
-
 // Names of models tell whose they are, also of one that came out after this version.
 var (
 	claudeNames = regexp.MustCompile(`^(claude\b|(opus|sonnet|haiku|fable|opusplan)(\[.*\])?$)`)
