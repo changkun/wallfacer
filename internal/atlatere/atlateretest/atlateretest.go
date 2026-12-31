@@ -13,6 +13,8 @@ import (
 	"runtime"
 	"sync"
 	"testing"
+
+	"latere.ai/x/wallfacer/internal/pkg/jsonopt"
 )
 
 // Device is the ID of the computer that a [Connection] is of.
@@ -99,5 +101,5 @@ func (c *Connection) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		http.NotFound(w, r)
 		return
 	}
-	_ = json.MarshalWrite(w, answer)
+	_ = json.MarshalWrite(w, answer, jsonopt.Write)
 }

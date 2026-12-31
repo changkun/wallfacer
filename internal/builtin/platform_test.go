@@ -222,7 +222,7 @@ func (p *platform) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	switch call {
 	case "PUT " + hostedAgent:
 		p.zone = r.Header.Get("Latere-Time-Zone")
-		_ = json.MarshalWrite(w, map[string]any{"id": hostedAgent, "version": 3, "model": "tier/thorough"})
+		_ = json.MarshalWrite(w, map[string]any{"id": hostedAgent, "version": 3, "model": "tier/thorough"}, jsonopt.Write)
 	case "POST sessions":
 		var ask struct {
 			Agent    string         `json:"agent"`
@@ -288,7 +288,7 @@ func (p *platform) hear(w http.ResponseWriter, r *http.Request, t *talk) {
 	switch e.Type {
 	case session.TypeUserMessage:
 		added := p.add(t, "", e.Type, session.UserMessage{Content: e.Payload.Content})
-		_ = json.MarshalWrite(w, added)
+		_ = json.MarshalWrite(w, added, jsonopt.Write)
 		if t.status == session.StatusRunning {
 			return // it is read later
 		}
@@ -302,7 +302,7 @@ func (p *platform) hear(w http.ResponseWriter, r *http.Request, t *talk) {
 			refuse(w, refusal{http.StatusConflict, "conflict", "The session is not running."})
 			return
 		}
-		_ = json.MarshalWrite(w, p.add(t, "", e.Type, struct{}{}))
+		_ = json.MarshalWrite(w, p.add(t, "", e.Type, struct{}{}), jsonopt.Write)
 		rests(session.StopInterrupted)(p, t)
 	case session.TypeUserToolConfirmation:
 		id := e.Payload.ToolUseID + e.Payload.ApprovalID
@@ -312,7 +312,7 @@ func (p *platform) hear(w http.ResponseWriter, r *http.Request, t *talk) {
 		}
 		delete(t.waits, id)
 		t.decisions = append(t.decisions, id+" "+e.Payload.Decision+e.Payload.Remember)
-		_ = json.MarshalWrite(w, p.add(t, "", e.Type, session.UserToolConfirmation{ToolUseID: e.Payload.ToolUseID, Decision: e.Payload.Decision, Note: e.Payload.Note}))
+		_ = json.MarshalWrite(w, p.add(t, "", e.Type, session.UserToolConfirmation{ToolUseID: e.Payload.ToolUseID, Decision: e.Payload.Decision, Note: e.Payload.Note}), jsonopt.Write)
 		if len(t.waits) == 0 {
 			p.goOn(t)
 		}
@@ -341,7 +341,7 @@ func (p *platform) stream(w http.ResponseWriter, r *http.Request, t *talk) {
 	for r.Context().Err() == nil {
 		for ; from <= len(t.log); from++ {
 			e := t.log[from-1]
-			_, _ = fmt.Fprintf(w, "id: %d\nevent: %s\ndata: %s\n\n", e.Seq, e.Type, must(json.Marshal(e)))
+			_, _ = fmt.Fprintf(w, "id: %d\nevent: %s\ndata: %s\n\n", e.Seq, e.Type, must(json.Marshal(e, jsonopt.Write)))
 			if _ = http.NewResponseController(w).Flush(); p.drops > 0 {
 				p.drops--
 				return
@@ -356,7 +356,7 @@ func (p *platform) stream(w http.ResponseWriter, r *http.Request, t *talk) {
 
 func (p *platform) tellOf(w http.ResponseWriter, id string) {
 	t := p.talks[id]
-	_ = json.MarshalWrite(w, map[string]any{"id": id, "status": t.status, "last_seq": len(t.log), "attended": t.attended, "machine": t.machine})
+	_ = json.MarshalWrite(w, map[string]any{"id": id, "status": t.status, "last_seq": len(t.log), "attended": t.attended, "machine": t.machine}, jsonopt.Write)
 }
 
 func read(r *http.Request, into any) { _ = json.UnmarshalRead(r.Body, into, jsonopt.Read) }
@@ -364,5 +364,5 @@ func read(r *http.Request, into any) { _ = json.UnmarshalRead(r.Body, into, json
 func refuse(w http.ResponseWriter, no refusal) {
 	w.Header().Set("Content-Type", "application/json")
 	w.WriteHeader(no.status)
-	_ = json.MarshalWrite(w, map[string]any{"error": map[string]any{"code": no.code, "message": no.message}})
+	_ = json.MarshalWrite(w, map[string]any{"error": map[string]any{"code": no.code, "message": no.message}}, jsonopt.Write)
 }
