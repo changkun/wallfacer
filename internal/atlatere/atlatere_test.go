@@ -1,0 +1,139 @@
+// SPDX-FileCopyrightText: 2026 Changkun Ou
+// SPDX-License-Identifier: MIT
+
+package atlatere_test
+
+import (
+	"os"
+	"path/filepath"
+	"runtime"
+	"testing"
+
+	"latere.ai/x/wallfacer/internal/atlatere"
+	"latere.ai/x/wallfacer/internal/atlatere/atlateretest"
+	"latere.ai/x/wallfacer/internal/auth/latere/lateretest"
+	"latere.ai/x/wallfacer/internal/harness"
+	"latere.ai/x/wallfacer/internal/testenv"
+)
+
+func TestMain(m *testing.M) { os.Exit(testenv.RunIsolated(m)) }
+
+// computer is a home with a folder for the worktrees, and the variables of whoever works in it.
+type computer struct {
+	t         *testing.T
+	worktrees string
+	variables map[string]string
+	service   *lateretest.Service
+}
+
+func someComputer(t *testing.T) *computer {
+	t.Helper()
+	home := t.TempDir()
+	for _, name := range []string{"HOME", "USERPROFILE"} {
+		t.Setenv(name, home)
+	}
+	c := &computer{t: t, worktrees: filepath.Join(home, ".latere", "worktrees"), service: lateretest.NewService(t)}
+	c.variables = map[string]string{
+		"XDG_CONFIG_HOME": filepath.Join(home, ".config"), "XDG_STATE_HOME": filepath.Join(home, ".local", "state"), "AUTH_URL": c.service.URL,
+	}
+	if err := os.MkdirAll(c.worktrees, 0o700); err != nil {
+		t.Fatal(err)
+	}
+	return c
+}
+
+func (c *computer) signIn() {
+	c.service.SaveSignIn(filepath.Join(c.variables["XDG_CONFIG_HOME"], "latere", "auth-token.json"), "latere-cli")
+}
+
+func (c *computer) agent() harness.Hosted {
+	c.t.Helper()
+	return atlatere.Agent(c.t.Context(), func(name string) string { return c.variables[name] }, c.worktrees)
+}
+
+func TestTheAgentWorksWhereThePersonHasLetIt(t *testing.T) {
+	c := someComputer(t)
+	connection := atlateretest.Connect(t, filepath.Dir(c.worktrees))
+	c.variables["XDG_STATE_HOME"] = connection.State
+	if got := c.agent(); got != (harness.Hosted{}) {
+		t.Errorf("nobody is signed in, and the agent is %+v", got)
+	}
+	c.signIn()
+	if got := c.agent(); !got.Ready {
+		t.Errorf("the folder is shared, and the agent is %+v", got)
+	}
+
+	for name, tc := range map[string]struct {
+		folders []atlateretest.Folder
+		want    harness.Hosted
+	}{
+		"below the home folder": {[]atlateretest.Folder{{Path: "~/.latere/worktrees", Write: true}}, harness.Hosted{Ready: true}},
+		"to read, and in another one to change": {
+			[]atlateretest.Folder{{Path: c.worktrees}, {Path: filepath.Dir(c.worktrees), Write: true}}, harness.Hosted{Ready: true},
+		},
+		"only to read": {[]atlateretest.Folder{{Path: c.worktrees}}, harness.Hosted{
+			Missing: "The agent of latere.ai can only read ~/.latere/worktrees. Set write to true for it in ~/.config/latere/device.yaml, then run latere devices connect again.",
+		}},
+		"others only, one of them gone": {[]atlateretest.Folder{{Path: "~/gone", Write: true}, {Path: t.TempDir(), Write: true}}, harness.Hosted{
+			Missing: "The folder ~/.latere/worktrees is not shared with latere.ai. Add it to folders in ~/.config/latere/device.yaml, then run latere devices connect again.",
+		}},
+	} {
+		t.Run(name, func(t *testing.T) {
+			connection.Share(tc.folders...)
+			if got := c.agent(); got != tc.want {
+				t.Errorf("the agent is %+v, want %+v", got, tc.want)
+			}
+		})
+	}
+
+	for state, want := range map[string]harness.Hosted{
+		"paused":        {Missing: "The connection of this computer to latere.ai is paused.", Command: "latere devices resume"},
+		"offline":       {Missing: "This computer cannot reach latere.ai at the moment."},
+		"starting":      {Missing: "This computer cannot reach latere.ai at the moment."},
+		"not_connected": {Missing: "This computer is not connected to latere.ai. Connect it in Latere Studio."},
+	} {
+		t.Run(state, func(t *testing.T) {
+			connection.Is(state)
+			if got := c.agent(); got != want {
+				t.Errorf("the agent is %+v, want %+v", got, want)
+			}
+		})
+	}
+}
+
+// Whoever is signed in is told what connects the computer. One that was connected before has its
+// folders in a file.
+func TestAComputerThatIsNotConnected(t *testing.T) {
+	if runtime.GOOS == "windows" {
+		t.Skip("no computer with Windows is connected")
+	}
+	c := someComputer(t)
+	c.signIn()
+	const missing = "This computer is not connected to latere.ai."
+	if got, want := c.agent(), (harness.Hosted{Missing: missing, Command: "latere devices connect --folder ~/.latere/worktrees"}); got != want {
+		t.Errorf("the agent is %+v, want %+v", got, want)
+	}
+	c.worktrees = filepath.Join(filepath.Dir(c.worktrees), "it's a folder")
+	if got, want := c.agent().Command, `latere devices connect --folder ~/'.latere/it'\''s a folder'`; got != want {
+		t.Errorf("the command is %s, want %s", got, want)
+	}
+	policy := filepath.Join(c.variables["XDG_CONFIG_HOME"], "latere", "device.yaml")
+	if err := os.WriteFile(policy, []byte("folders: []\n"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if got, want := c.agent(), (harness.Hosted{Missing: missing, Command: "latere devices connect"}); got != want {
+		t.Errorf("the agent is %+v, want %+v", got, want)
+	}
+}
+
+// Only a personal account has the computers of the person.
+func TestASignInForAnOrganization(t *testing.T) {
+	c := someComputer(t)
+	c.variables["XDG_STATE_HOME"] = atlateretest.Connect(t, c.worktrees).State
+	c.service.SignInFor("org-1")
+	c.signIn()
+	want := harness.Hosted{Missing: "The agent of latere.ai works for a personal account only. Sign out of the organization, then sign in again."}
+	if got := c.agent(); got != want {
+		t.Errorf("the agent is %+v, want %+v", got, want)
+	}
+}

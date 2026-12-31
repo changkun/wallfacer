@@ -136,6 +136,8 @@ func theCoreSignsNobodyIn(t *testing.T, all map[string][]string) {
 		module + "internal/signin",      // the sign-in itself
 		module + "internal/auth/latere", // tokens of latere.ai
 		module + "internal/testenv",     // keeps tests away from the login of the machine
+		module + "internal/atlatere",    // whether the agent at latere.ai can work here, with the sign-in of the computer
+		module + "internal/builtin",     // which works with it as other agents do with a key, in a process of its own
 	}
 	// The harnesses read the payload of the token that Codex keeps for itself, to
 	// tell when it ends. That is no sign-in to wallfacer.

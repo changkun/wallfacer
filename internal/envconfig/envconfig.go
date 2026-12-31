@@ -253,6 +253,13 @@ func Lookup(envFile map[string]string, key string) string {
 	return envFile[key]
 }
 
+// Variables returns the lookup of the variables that an agent finds: those of the shell, and those
+// of a settings file. A file that cannot be read has none, and whoever needs it says so.
+func Variables(file string) func(name string) string {
+	values, _ := ReadRaw(file)
+	return func(name string) string { return Lookup(values, name) }
+}
+
 // ParseBoolFlag accepts the common truthy spellings used in environment
 // variables: "true", "1", and "yes" (all case-insensitive). Everything
 // else — including empty, "false", "0", "no" — parses as false. Used by
