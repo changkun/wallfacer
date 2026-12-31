@@ -10,6 +10,7 @@ import { folderNames } from '../lib/paths';
 import { useOpenWorkspaceStore } from '../stores/openWorkspace';
 import AppIcon from '../ui/AppIcon.vue';
 import AppMenu from '../ui/AppMenu.vue';
+import { vGoesOn } from '../ui/goesOn';
 import { t } from '../i18n';
 import { hint } from '../ui/shortcuts';
 import { useTerminalConnection } from './connection';
@@ -124,7 +125,7 @@ function onBarDown(e: PointerEvent) {
   <Teleport :to="props.target" :disabled="!props.target">
     <section v-show="open" class="dock-panel terminal-panel" aria-label="Terminal">
       <div class="terminal-tab-bar dock-panel__grip" @pointerdown="onBarDown">
-        <div class="terminal-tabs">
+        <div v-goes-on class="terminal-tabs">
           <div v-for="tab in shells.tabs.value" :key="tab.id" class="terminal-tab" :class="{ 'terminal-tab--active': tab.active }">
             <button type="button" class="terminal-tab__name" :aria-pressed="tab.active" @click="shells.select(tab.id)">{{ tab.label }}<span v-if="folders.has(tab.cwd)" class="terminal-tab__folder">{{ folders.get(tab.cwd) }}</span></button>
             <button type="button" class="reach terminal-tab__close" :title="t('End {0}', tab.label)" :aria-label="t('End {0}', tab.label)" @click="shells.close(tab.id)">

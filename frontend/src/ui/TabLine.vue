@@ -3,6 +3,7 @@
 // holds is up to whoever draws the line.
 import { computed, onMounted, ref, watch } from 'vue';
 import { useSize } from '../lib/useSize';
+import { vGoesOn } from './goesOn';
 import { vMarker } from './motion';
 
 export interface Tab<Id extends string = string> {
@@ -58,7 +59,7 @@ watch(() => props.modelValue, () => {
 </script>
 
 <template>
-  <div ref="list" v-marker class="tabs tab-line" role="tablist" :aria-label="label" @keydown="onKey">
+  <div ref="list" v-marker v-goes-on class="tabs tab-line" role="tablist" :aria-label="label" @keydown="onKey">
     <button
       v-for="tab in tabs" :key="tab.id" type="button" class="tab" :class="{ on: tab.id === modelValue }" role="tab"
       :aria-selected="tab.id === modelValue" :tabindex="tab.id === first ? 0 : -1" @click="emit('update:modelValue', tab.id)"

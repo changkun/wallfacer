@@ -127,7 +127,7 @@
 }
 
 /* Rows with a line between them, which begin on the edge of the text. A table that is wider than
-   its text scrolls by itself, and fades where it goes on (ui/goesOn.ts). No word of a cell is
+   its text scrolls by itself, and fades where it goes on (goes-on.css). No word of a cell is
    broken to make it fit, whatever the text around it does. */
 .prose-content table {
   display: block;
@@ -139,17 +139,6 @@
   margin: 0 0 14px;
   font-size: var(--fs-base);
   overflow-wrap: normal;
-}
-.prose-content table[data-goes-on] {
-  --before: 0px;
-  --after: 0px;
-  mask-image: linear-gradient(to right, transparent, black var(--before), black calc(100% - var(--after)), transparent);
-}
-.prose-content table[data-goes-on~='left'] {
-  --before: 40px;
-}
-.prose-content table[data-goes-on~='right'] {
-  --after: 40px;
 }
 .prose-content th,
 .prose-content td code {

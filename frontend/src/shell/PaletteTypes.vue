@@ -2,6 +2,7 @@
 // The types of the search as one row of choices. The field changes them with ←
 // and → as well, so a press here leaves the focus where it is.
 import { nextTick, ref, watch } from 'vue';
+import { vGoesOn } from '../ui/goesOn';
 import { vMarker } from '../ui/motion';
 import { PALETTE_TYPES, type PaletteType } from './usePaletteRows';
 
@@ -30,7 +31,7 @@ async function onKey(e: KeyboardEvent) {
 </script>
 
 <template>
-  <div ref="list" v-marker class="palette-types" role="radiogroup" aria-label="Type" @keydown="onKey">
+  <div ref="list" v-marker v-goes-on class="palette-types" role="radiogroup" aria-label="Type" @keydown="onKey">
     <button
       v-for="t in PALETTE_TYPES" :key="t.id" type="button" class="tab palette-type" :class="{ on: t.id === chosen }" role="radio"
       :aria-checked="t.id === chosen" :tabindex="t.id === chosen ? 0 : -1" @click="chosen = t.id"

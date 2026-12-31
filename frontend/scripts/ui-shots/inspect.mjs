@@ -73,6 +73,11 @@ export function inspect({ foreign }) {
     if (el.querySelector('main') && over > 1) say('a page scrolls sideways', el, `(${over}px)`);
   }
 
+  //    A row that scrolls without a bar fades where it goes on. A name that is cut off tells nobody that there is more.
+  for (const el of all.filter((e) => style(e).scrollbarWidth === 'none' && /auto|scroll/.test(style(e).overflowX) && e.clientWidth > 1)) {
+    if (el.scrollWidth - el.clientWidth > 1 && !el.dataset.goesOn) say('a row is cut off at its edge', el);
+  }
+
   // 2. A control has a name, can be reached, lies inside the window, and nothing covers it but
   //    what floats over the page: a menu, a window, the open navigation, or what has a shadow
   //    of its own such as the open event over the week. A bar

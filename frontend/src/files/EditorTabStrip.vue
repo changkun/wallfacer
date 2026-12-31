@@ -3,6 +3,7 @@
 import { nextTick, ref, watch } from 'vue';
 import { basename } from '../lib/paths';
 import AppIcon from '../ui/AppIcon.vue';
+import { vGoesOn } from '../ui/goesOn';
 import { useEditorTabsStore } from './editorTabs';
 import { fileIcon } from './fileIcon';
 
@@ -29,7 +30,7 @@ async function onKey(e: KeyboardEvent, id: string) {
 </script>
 
 <template>
-  <div v-if="tabs.tabs.length" ref="strip" class="editor-tabs" role="tablist" aria-label="Open files">
+  <div v-if="tabs.tabs.length" ref="strip" v-goes-on class="editor-tabs" role="tablist" aria-label="Open files">
     <div
       v-for="tab in tabs.tabs" :key="tab.path" class="editor-tab" :class="{ on: tabs.activeId === tab.path, edited: tabs.isDirty(tab.path) }"
       role="presentation" @auxclick="$event.button === 1 && tabs.close(tab.path)"

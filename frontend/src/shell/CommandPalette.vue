@@ -150,7 +150,7 @@ function keepFocus(e: MouseEvent) {
 }
 /* One height for every text and type, so that nothing jumps while typing. */
 .palette-panel {
-  width: min(664px, 100%); /* all types beside each other */
+  width: min(720px, 100%); /* all types beside each other, in every language */
   height: min(70dvh, 560px);
 }
 .palette-head {

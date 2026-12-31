@@ -22,6 +22,7 @@ import AppIcon from '../../ui/AppIcon.vue';
 import AtFoot from '../../ui/AtFoot.vue';
 import { usePageHeading, type WayBack } from '../../ui/bar';
 import InBar from '../../ui/InBar.vue';
+import { vGoesOn } from '../../ui/goesOn';
 import { vMarker } from '../../ui/motion';
 import { keepFresh } from '../../ui/keepFresh';
 import { useKeptEnd } from '../../ui/keptEnd';
@@ -218,7 +219,7 @@ const age = computed(() => {
         </div>
       </header>
       <div class="open-task__bar cover cover--head cover--below">
-        <div ref="strip" v-marker class="tabs open-task__tabs" role="tablist" @keydown.right.prevent="step(1)" @keydown.left.prevent="step(-1)">
+        <div ref="strip" v-marker v-goes-on class="tabs open-task__tabs" role="tablist" @keydown.right.prevent="step(1)" @keydown.left.prevent="step(-1)">
           <button
             v-for="one in tabs" :id="`open-task-${one.id}`" :key="one.id" type="button" class="tab" :class="{ on: one.id === current }" role="tab"
             :aria-selected="one.id === current" :tabindex="one.id === current ? 0 : -1" aria-controls="open-task-panel" @click="emit('update:tab', one.id)"

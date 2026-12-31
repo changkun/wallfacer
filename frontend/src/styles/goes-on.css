@@ -1,0 +1,12 @@
+/* What is wider than its place fades at the edge beyond which it goes on (ui/goesOn.ts). */
+[data-goes-on] {
+  --before: 0px;
+  --after: 0px;
+  mask-image: linear-gradient(to right, transparent, black var(--before), black calc(100% - var(--after)), transparent);
+}
+[data-goes-on~='left'] {
+  --before: 40px;
+}
+[data-goes-on~='right'] {
+  --after: 40px;
+}
