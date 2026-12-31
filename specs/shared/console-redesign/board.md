@@ -100,7 +100,14 @@ every layout by the state of the task, and no person chooses single facts:
 | Backlog | What the task is blocked by, with names, or when it starts |
 | In progress | What is done now (`task/now.ts`) and since when, in whole minutes; a thin bar for a [budget](../../local/budgets.md) |
 | Waiting | The question or the last sentence of its agent (`task/lastWords.ts`), or what has failed; how many requirements are proven; how long the person has been waited for |
-| Done | The size of the change; the branch it went to, "Merged", "Not merged" or "No changes" |
+| Done | The size of the change; the pull request that it was merged with, or else the branch it went to, "Merged", "Not merged" or "No changes" |
+
+The number of a pull request is a link of its own above the one of the card (`landing/PullLink.vue`),
+with a green mark while it is open and a purple one once it is merged. `landing/pulls.ts` says which
+belong to a task: those in `pulls`, and those that each of its `merges` has kept. A card has one for
+each folder at most, and never a line for it: an open one stands beside why the task waits, whose
+note leaves the number out then, and a merged one where the branch would be. In a row it is always
+among the facts, because the note there can be cut off.
 
 A fact is there only where it tells the cards of the board apart (`tells` in `board.ts`): the model
 when the tasks have more than one, the project when there are several, a tag unless all have it.

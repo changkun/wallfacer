@@ -115,8 +115,8 @@ list without the state. Archived specs are not there: they are a status of the l
 `SpecPage.vue`: a spec is a text, and it begins at once. Above it are the title and one
 line with the status, what speaks against going on, the button for the next step
 (`next.ts` names it, and a second one where the question has two answers), and **More**. That
-opens the facts (`SpecFacts.vue`): the file, the task, the pull request, what the spec
-depends on and affects. A name is shown wherever there is one: the title of a
+opens the facts (`SpecFacts.vue`): the file, the task, the pull request, open or
+merged, what the spec depends on and affects. A name is shown wherever there is one: the title of a
 dependency, the title and state of the task. On a phone the next step is at the foot of the
 page (`ui/AtFoot.vue`). What is needed less often is in the menu of the bar
 (`SpecMenu.vue`): break down, undispatch, unlink, reopen, archive.

@@ -88,6 +88,8 @@ A member sees it in the settings and on the Shipping page of each workspace that
 
 The work of a task goes into one pull request for each repository, with the title of the task and its commit message as text. After a change, **Update pull request** adds the new commits to it.
 
+Its number, such as `#38`, stands on the card of the task and below the name of the open task. Press it to open the pull request on GitHub, also after it was merged.
+
 - **Fix** gives the agent of the task the checks that failed, a conflict, or what the reviews ask for. What it changes goes into the same pull request. The switch **Fix** of the [automation](automation.md#the-switches) sends it by itself.
 - **Merge** merges it. If the repository has a merge queue, the button is **Queue**. If checks or reviews are missing and the repository allows it, it is **Auto-merge**.
 - **Update** brings in what is new on the branch, when the repository asks for that before a merge.

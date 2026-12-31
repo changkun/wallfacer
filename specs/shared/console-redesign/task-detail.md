@@ -24,7 +24,7 @@ times. The parts are divided by the question that a person has:
 
 | The question | The place |
 |---|---|
-| Where does it stand, and does it need me? | the line under the name |
+| Where does it stand, and does it need me? | the line under the name, with the numbers of its pull requests, open or merged, as links to GitHub |
 | What helps to decide: whose work is it, what was it asked for in, what has it taken? | the same line: the logo of the model, the spec, the time and the cost, and an issue only where it could not be closed. It goes on in a second one where the window is narrow |
 | What else is known: model, project, workflow, tags, issue, branch, dates? | the details, at the end of **Overview** |
 | What came out, what is open, what is proven, what was asked? | **Overview** |

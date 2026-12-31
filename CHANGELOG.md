@@ -343,6 +343,9 @@ before you merge it.
 - **Create pull request on a task commits the work, pushes the branch and opens the pull
   request**, also in a workspace that uses none.
 
+- **A task leads to its pull request, also once that is merged.** The number is a link on the
+  card, below the name of the open task, under **Shipping** in it, and on the plan.
+
 - **You can review pull requests of others.** With **Agent review**, agents look for problems
   first, and you keep or drop each one. Nothing is posted until you press **Approve**, **Send
   back** or **Comment**.

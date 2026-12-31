@@ -44,7 +44,7 @@ Below its title a card has what you need to know in its state:
 | **Backlog** | What the task is blocked by, or when it starts. |
 | **In progress** | What the agent does now and for how long. A thin bar is there if the task has a budget, and shows how much of it is used. |
 | **Waiting** | The question of the agent, or one sentence of its answer: the last one, or the first one where it ends with a list. If something has failed, that is there instead. "2 of 3" means that two of three [requirements](#checks) are checked. The time is how long the task has waited for you. |
-| **Done** | The size of the change, and the branch it was merged into. |
+| **Done** | The size of the change, and the pull request it was merged with, or the branch if there was none. |
 
 The model, the project, a tag or the person is there only if it differs between your tasks. Point at the title to see when the task was created or changed. **View** has [larger cards](#showing-the-board-your-way) with more on them.
 
@@ -228,7 +228,7 @@ A failed task says why on its card: the working copy could not be set up or brou
 
 ## The open task
 
-A click on a card opens the task as a panel at the right. The board stays in use beside it: press another card to see that one. Drag the left edge of the panel to change its width; a double click there brings back the usual one. Under its name is one line with its state, the logo of the model, its spec, the time and the cost, and under that the tabs. The actions are at the right of the name. The button **Full width** beside them gives the task all of the page, for example to read its changes, and **Side panel** in the bar brings the board back. In a narrow window and on a phone a task always has all of the page. On a phone the actions are in the **⋯** menu at the top, and the main one is at the bottom.
+A click on a card opens the task as a panel at the right. The board stays in use beside it: press another card to see that one. Drag the left edge of the panel to change its width; a double click there brings back the usual one. Under its name is one line with its state, its [pull request](shipping.md#pull-requests), the logo of the model, its spec, the time and the cost, and under that the tabs. The actions are at the right of the name. The button **Full width** beside them gives the task all of the page, for example to read its changes, and **Side panel** in the bar brings the board back. In a narrow window and on a phone a task always has all of the page. On a phone the actions are in the **⋯** menu at the top, and the main one is at the bottom.
 
 The panel can also stand elsewhere, for example when it covers what you want to see. Drag it by its head to the left, and it floats over the page, which has its whole width again. It stays there for the next task until you reload the page. To put it back, let it go near the right edge or double-click its head. `Esc` during the drag takes the move back.
 
