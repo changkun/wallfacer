@@ -354,7 +354,7 @@ func onGitHub(t *testing.T, ws string) (origin string) {
 // landsBy chooses how the work of the workspace lands.
 func landsBy(t *testing.T, b *Board, land shipchoice.Land) {
 	t.Helper()
-	if _, err := b.workspace.Update(b.id, func(w *workspace.Workspace) error {
+	if _, err := b.workspace.Update(b.ID(), func(w *workspace.Workspace) error {
 		w.Shipping = shipchoice.Shipping{Land: land, Release: shipchoice.ReleaseNone}
 		return nil
 	}); err != nil {
