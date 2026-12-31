@@ -52,7 +52,8 @@ one thing to be done, and for it they go through four pages and put together the
 | Board | Stays, over all projects |
 | Shipping | Stays, over all projects: a release belongs to a repository and not to a project |
 | Schedule | Stays |
-| Notes, Files, Whiteboard | **Library**, one entry with three tabs. The notes of a project are also on its page |
+| Notes, Whiteboard | **Ideas**, one entry with two tabs. The notes of a project are also on its page |
+| Files | **Library**, one entry with the tabs Files and Artifacts |
 | Agents | A page of Settings |
 | What waits, in four places | **Inbox** |
 
@@ -90,6 +91,7 @@ Search
 
 Inbox            3
 Schedule
+Ideas
 Library
 
 Projects         +
@@ -297,7 +299,7 @@ Each can be used when it is done. The second and the fourth are; both came with 
 1. **Several conversations at once.** The runtime, the stream by chat, whose a spec is.
 2. **Inbox.** `Board.waiting`, the route, the page, the numbers, the calendar without what waits.
 3. **Tasks and specs in a conversation.** The links, the chips, `@`.
-4. **The frame.** Sidebar, page of a project, Library, Agents under Settings, the phone, addresses that lead on, the guide and the scenes.
+4. **The frame.** Sidebar, page of a project, Ideas and Library, Agents under Settings, the phone, addresses that lead on, the guide and the scenes.
 5. **What the agent may do.** Blocks read by the server, `board`, the choice, `board.json` for chats.
 6. **News.**
 

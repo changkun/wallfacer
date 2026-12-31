@@ -58,9 +58,9 @@ From top to bottom:
 - **New chat** and **Search**. New chat opens an empty chat that belongs to no project, on the page of these chats ([Chat](chat.md#where-a-chat-stands)),
   with the cursor in its field, and has the key `newChat` of `ui/shortcuts.ts` on every page (`shell/newChat.ts`). The chat is
   made with its first message, so pressing again only puts the cursor back. Its row is marked while such a chat is open and nothing was sent. On a phone the keyboard waits for a tap on the field.
-- **What is about the workspace**: Inbox, Schedule, Library. Inbox has the number of what waits for the
-  person, in gold (below). Library is Notes, Files and Whiteboard, and leads to the one of them that was
-  used last (`shell/library.ts`).
+- **What is about the workspace**: Inbox, Schedule, Ideas, Library. Inbox has the number of what waits for the
+  person, in gold (below). Ideas and Library stand for several pages each, and lead to the one of them that was
+  used last ([below](#ideas-and-library)).
 - **Projects**, each a way to its page (`projects/ProjectRow.vue`, on `ui/NavRow.vue`), with a tile in a color that follows from
   its ID (`ProjectTile.vue`). At its end is how much in it waits for the person, or a moving mark while a
   task or a chat of it is at work. That gives way to the menu of the row, Edit and Close, while it is pointed
@@ -114,12 +114,23 @@ them, and that at the beginning of the title of the browser tab, come from `useI
 no two can disagree. What runs is not counted: it asks nothing. `PageSign.vue` draws the number, the mark and
 the dot, for the rail, folded or not, and for the bar of a phone.
 
-## Library
+## Ideas and Library
 
-Notes, Files and Whiteboard are one entry with three addresses. In the bar their names stand as tabs in the place of
-the name of the page (`LibraryTabs.vue`), and the open one is the `h1`. So no page gets a second bar. A line
-divides them from what is open. A phone has them too, except where one thing is open: a note, a file and
-a drawing have the way back there.
+Two entries stand for several pages each:
+
+| Entry | Its pages | What they have in common |
+|---|---|---|
+| Ideas | Notes, Whiteboard | What a person has in mind, before it is work |
+| Library | Files, Artifacts | What there is as a file |
+
+`PAGE_GROUPS` in `nav.ts` lists them, so a further page is one more line there and a route. Each page keeps its
+own address. `shell/pageGroups.ts` finds the group of the open page and keeps for each group which page was used
+last, in this browser. The rail and the sheet of a phone lead there.
+
+In the bar the names of the pages stand as tabs in the place of
+the name of the page (`GroupTabs.vue`), and the open one is the `h1`. So no page gets a second bar. A line
+divides them from what is open. A phone has them too, except where one thing is open: a note, a drawing, a file and
+an artifact have the way back there.
 
 ## The bar at the foot of a phone
 
@@ -133,7 +144,7 @@ there once.
 **More is a sheet that comes from there** (`MoreSheet.vue`), under the thumb that opened it. It
 has what the bar has not, and nothing twice. The workspace is its title, a button that opens the
 menu of workspaces, and below are its branches, the
-other pages (Library, Shipping, Settings, Docs), a newer version, the account where the server has a sign-in, and at its foot the search and **New chat**. The chats
+other pages (Ideas, Library, Shipping, Settings, Docs), a newer version, the account where the server has a sign-in, and at its foot the search and **New chat**. The chats
 of no project are on the page of the first one, because the sheet does not scroll to a list. The
 pages are entries like those of the bar (`PageTile.vue`), each with one press and with its name below the icon, also Settings and
 Docs, which the rail has in a menu. While the page shows one thing and the bar is away, the
@@ -151,15 +162,15 @@ goes from page to page also goes from part to part, and the top of the window ha
 **It steps aside for one thing.** A page that shows a single thing calls
 `useOneThing(() => …)` (`ui/bar.ts`) with the way back from it, `{ label, to }`, or with `true`
 when it is in no list. The bar at the foot is gone then, and `PageBar` has the way back as an
-chevron in a round button at the left, without words. An open chat, spec, file, note, commit, review, agent and workflow do so. A
+chevron in a round button at the left, without words. An open chat, spec, file, artifact, note, commit, review, agent and workflow do so. A
 drawing and an open terminal are in no list: the menu button stands at the top there.
 
 **A wide window has it too where the list is not beside the thing.** A task at full width, an open note, commit,
-review, agent and workflow stand in the place of their list and say so with `over`: the bar of a wide window has the
+review, artifact, agent and workflow stand in the place of their list and say so with `over`: the bar of a wide window has the
 way back then, with its words, "‹ Shipping", in place of the name of the page. A
 spec and a file have their list beside them and need none. With `afterName` the bar keeps the name
 and has the way back after it, because what it names is still there: the list of the settings beside
-a workflow, the tabs of the Library over a note. The code is in `ui/WayBackLink.vue`.
+a workflow, the tabs over an open note or artifact. The code is in `ui/WayBackLink.vue`.
 
 While the keyboard is up (`lib/keyboard.ts`) the bar moves out of the window and keeps its
 place, so nothing on the page moves.
@@ -206,7 +217,7 @@ what scrolls. From left to right:
 | Place | What is there |
 |---|---|
 | Way back | That of the one thing on a phone, or the one to the view before where the rail does not have it |
-| Name | The page, as `nav.ts` calls it, or the tabs of the Library. Not the workspace, which the rail names. The page of a project names itself. |
+| Name | The page, as `nav.ts` calls it, or the tabs of [Ideas or Library](#ideas-and-library). Not the workspace, which the rail names. The page of a project names itself. |
 | `beside` | What is open in the page: a drawing, the files, the tabs, the project |
 | `tools` | What can be done with the page or with what is open |
 | After a hairline, in a wide bar | The chat window and the terminal, the same on every page |
@@ -254,14 +265,14 @@ which are pages, commands and other workspaces.
 flowchart LR
   P[CommandPalette] --> R[usePaletteRows]
   R --> T["paletteTasks<br/>tasks, routines"]
-  R --> O["paletteSources<br/>projects, chats, specs, files, docs"]
+  R --> O["paletteSources<br/>projects, chats, specs, files, artifacts, docs"]
   R --> S["useServerSearch<br/>archived tasks, text of the docs"]
   P --> Y[PaletteTypes]
   P --> W["PaletteRow, with AppMenu"]
 ```
 
 From the top it has the field, a row of types (All, Tasks, Projects, Chats, Specs,
-Files, Routines, Agents, Notes, Events, Docs) and the rows in groups. There is no
+Files, Artifacts, Routines, Agents, Notes, Events, Docs) and the rows in groups. There is no
 foot that names the keys: they are under Shortcuts. On a phone the field is at the
 foot, above the keyboard and under the thumb that opened it, and the types come
 with the first letter, because before it the overview is what is looked for.

@@ -134,12 +134,14 @@ between the edges, so a move or a close ends no shell. Its edge is the one of a
 list (`ui/PaneEdge.vue`), so a finger and the arrow keys change its size too. The ground, the text and
 the cursor have the colors of the console (`terminal/theme.ts`).
 
-## Files
+## Files and Artifacts
+
+`ArtifactsPage.vue` shows what agents made to be looked at as small pictures (`ArtifactCards.vue`), or the
+one that is open. A picture is the artifact itself in a frame without rights, drawn at a fifth of its size.
 
 `FilesPage.vue` has the list at the side and the open files beside it. Without an open file it
-begins with what agents did (`FilesStart.vue`): the pages as small pictures (`PageCards.vue`), then
-the files that tasks changed last, each below its task (`TouchedFiles.vue`). A picture is the page
-itself in a frame without rights, drawn at a fifth of its size. The server finds the task of a file
+begins with what agents did (`FilesStart.vue`): the files that tasks changed last, each below its task
+(`TouchedFiles.vue`). The server finds the task of a file
 (`shipping.Touched`): it is the one whose commit is the newest of the file. A file with a later
 commit of somebody else, or with changes that are not committed, is not in the list, because the
 task no longer answers for what it holds. The address owns what is open: a file, a folder, or

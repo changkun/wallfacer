@@ -60,6 +60,7 @@ that nothing has to be learned twice.
 | Schedule | What happens when? | New entry |
 | Notes | What was said? | Record, or write |
 | Files | What is in the folder? | Open a file |
+| Artifacts | What have agents made for me to look at? | Open one, or have one made |
 | Whiteboard | How do I draw it for an agent? | The chat, with the drawing attached |
 | Agents | Who works on a task, in which order? | Try it |
 
@@ -68,14 +69,14 @@ A person works on a project and not on a function ([Pages around the project](ar
 
 - **Inbox** is new: *What waits for me?*, over all projects and workspaces, with the usual step of each. The calendar of Schedule has only what has a time.
 - **Chat** is the conversation on the page of a project. **Plan** has no entry; a project and the search lead to it.
-- **Notes, Files and Whiteboard** are the Library, one entry with a tab for each.
+- **Notes and Whiteboard** are Ideas, and **Files and Artifacts** are the Library: two entries, with a tab for each page.
 - **Agents** is a page of Settings.
 - **Board and Shipping** are below the projects, because they are about all of them.
 
 Usage and Docs are in the menu at the foot, with Settings.
 
 Search stays above both. A page that has gone leads to where its content is now:
-`/mission` to `/plan?view=map`, `/artifacts` to `/files`, `/chat` with a chat of a project to that project, `/agents` to
+`/mission` to `/plan?view=map`, `/chat` with a chat of a project to that project, `/agents` to
 `/settings?tab=agents`.
 
 ## Board
@@ -162,20 +163,30 @@ line, so that a file can be linked to: from an answer, from the changes of a
 commit, and from a spec that is behind the code. **Find a file** takes a few
 letters of a name, and so does the search.
 
-Pages are a part of this page: slides, reports and charts that an agent made for
-the person stand above the tree. An opened one is shown as a page, and
-**Source** shows its text. **New page** asks what it should be, and an agent
-writes it in a chat.
+The page begins with the files that tasks changed last, each below its task. **New** is one
+menu for a file, a folder and an artifact. On a phone each folder is a page. A web page of a
+repository is shown as a browser shows it, and **Source** shows its text.
 
-*Changed on 2026-12-29:* the pages were files in `artifacts/` of the first folder
-of the workspace. A repository has no such folder, and a report for a person does
-not belong into its commits, so Wallfacer keeps them for each workspace now. The
-folder is still read.
+## Artifacts
 
-*Changed on 2026-12-29:* the page begins with the work of agents and not with an empty
-editor. The pages are small pictures there instead of rows above the tree, and below them are the files that tasks
-changed last, each below its task. **New** is one menu for a page, a file and a
-folder. On a phone each folder is a page.
+Slides, reports and charts that an agent made for the person to look at (`files/ArtifactsPage.vue`).
+Wallfacer keeps them for each workspace, because a report for a person does not belong into the
+commits of a repository ([Pages](../../docs/internals/data-and-storage.md#pages)). The words of the
+console are artifact and 成果; the folder and the API call them pages.
+
+`/artifacts` shows all of them as small pictures, the one that changed last first. **New** begins a
+chat with the beginning of a request, and an agent makes the artifact. Without one, the page says
+what comes here.
+
+`/artifacts?file=<whole path>` has one open. It is the editor of Files with nothing beside it: the
+artifact as a browser shows it, **Source**, and a menu with Open, Download, Delete and, while
+something is not saved, Discard changes. An artifact has no tab in Files, so the list says which has
+changes that are not saved, and the menu takes them back. The bar has the way back to the list.
+
+What the two pages have in common is in `files/fileOnTop.ts`: the address names the open file and the
+line, and both follow each other. An address of Files that names an artifact leads to Artifacts, so
+every link from before works. A file that is no whole path, `/artifacts?file=report.html`, is one in
+the folder `artifacts/` of the first repository, and leads to Files.
 
 ## Whiteboard
 

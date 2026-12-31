@@ -156,6 +156,7 @@ nothing that a reader needs can be lost.
 | agent | agent | library | 资料库 |
 | | | merge | 合并 |
 | archive | 归档 | model | 模型 |
+| artifact | 成果 | Ideas (the entry of the sidebar) | 想法 |
 | assign, take, take over | 指派, 领取, 接手 | new, create | 新建, at another service 创建 |
 | assignee | 负责人 | nobody, unassigned | 未指派 |
 | automation | 自动 | notes | 笔记 |

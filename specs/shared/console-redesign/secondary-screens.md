@@ -203,8 +203,8 @@ an empty one would invite to draw over what is there.
 
 ### Artifacts
 
-*Since then these are the pages in Files, see
-[One purpose per page](../one-purpose-per-page.md).*
+*How the page is now is in
+[One purpose per page](../one-purpose-per-page.md#artifacts).*
 
 `ArtifactsView.vue` is a full-width `PageFrame`: a line that says what the page
 shows and from which folder, the list of files, a link that opens the file alone,
@@ -255,7 +255,7 @@ opens `EnlargedDiagram.vue`, a dialog in which it is moved and scaled like the m
   new routine and a changed one.
 - `src/analytics/analytics.test.ts` drives the page as a person does, and
   `days.test.ts` covers days, bars and marks. `docsIndex.test.ts` stays.
-- `docs/docs.test.ts`, `files/FilesPage.test.ts` for the web pages of agents, and
+- `docs/docs.test.ts`, `files/ArtifactsPage.test.ts` for the web pages of agents, and
   `whiteboard/whiteboard.test.ts` do the same for their pages; the last one has a
   stand-in for Excalidraw, which needs a real browser, and a server that checks
   versions.
