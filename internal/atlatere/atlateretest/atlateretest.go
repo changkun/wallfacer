@@ -33,6 +33,7 @@ type Connection struct {
 	mu      sync.Mutex
 	state   string
 	folders []Folder
+	silent  bool // see [Connection.KeepFolders]
 }
 
 // Connect has a computer be connected, with folders that the agent may change, until the test ends.
@@ -44,26 +45,16 @@ func Connect(t testing.TB, folders ...string) *Connection {
 	// The path of a socket has about a hundred bytes at most, which the usual folder for temporary
 	// files can have used up already.
 	dir, err := os.MkdirTemp("/tmp", "wf")
-	if err != nil {
-		t.Fatal(err)
-	}
-	t.Cleanup(func() {
-		if err := os.RemoveAll(dir); err != nil {
-			t.Error(err)
-		}
-	})
+	succeed(t, err)
+	t.Cleanup(func() { succeed(t, os.RemoveAll(dir)) })
 	c := &Connection{State: dir, state: "online"}
 	for _, f := range folders {
 		c.folders = append(c.folders, Folder{Path: f, Write: true})
 	}
 	at := filepath.Join(dir, "latere", "devices", "control.sock")
-	if err := os.MkdirAll(filepath.Dir(at), 0o700); err != nil {
-		t.Fatal(err)
-	}
+	succeed(t, os.MkdirAll(filepath.Dir(at), 0o700))
 	socket, err := new(net.ListenConfig).Listen(t.Context(), "unix", at)
-	if err != nil {
-		t.Fatal(err)
-	}
+	succeed(t, err)
 	server := &http.Server{Handler: c}
 	var done sync.WaitGroup
 	done.Go(func() { _ = server.Serve(socket) })
@@ -72,6 +63,13 @@ func Connect(t testing.TB, folders ...string) *Connection {
 		done.Wait()
 	})
 	return c
+}
+
+func succeed(t testing.TB, err error) {
+	t.Helper()
+	if err != nil {
+		t.Fatal(err)
+	}
 }
 
 // Is has the computer be in another state, such as "paused".
@@ -88,15 +86,22 @@ func (c *Connection) Share(folders ...Folder) {
 	c.folders = folders
 }
 
+// KeepFolders has the program say no more which folders are shared.
+func (c *Connection) KeepFolders() {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	c.silent = true
+}
+
 func (c *Connection) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	c.mu.Lock()
 	defer c.mu.Unlock()
-	var answer any
-	switch r.Method + " " + r.URL.Path {
-	case "GET /v1/status":
-		answer = map[string]any{"device": Device, "name": "laptop", "state": c.state}
-	case "GET /v1/policy":
-		answer = map[string]any{"device": Device, "name": "laptop", "session_start": "allow", "folders": c.folders}
+	answer := map[string]any{"device": Device, "name": "laptop"}
+	switch asked := r.Method + " " + r.URL.Path; {
+	case asked == "GET /v1/status":
+		answer["state"] = c.state
+	case asked == "GET /v1/policy" && !c.silent:
+		answer["session_start"], answer["folders"] = "allow", c.folders
 	default:
 		http.NotFound(w, r)
 		return

@@ -137,3 +137,60 @@ func TestASignInForAnOrganization(t *testing.T) {
 		t.Errorf("the agent is %+v, want %+v", got, want)
 	}
 }
+
+// Hardly anybody sets the variables for the folders of programs. The sign-in, the connection and
+// what is shared are then below the home folder.
+func TestTheUsualFolders(t *testing.T) {
+	c := someComputer(t)
+	home := c.connectAtHome(t)
+	c.variables = map[string]string{"AUTH_URL": c.service.URL}
+	if got := c.agent(); !got.Ready {
+		t.Errorf("the agent is %+v", got)
+	}
+	c.worktrees = filepath.Join(home, "elsewhere")
+	want := harness.Hosted{Missing: "The folder ~/elsewhere is not shared with latere.ai. Add it to folders in ~/.config/latere/device.yaml, then run latere devices connect again."}
+	if got := c.agent(); got != want {
+		t.Errorf("the agent is %+v, want %+v", got, want)
+	}
+}
+
+// connectAtHome makes a home of this computer that has a sign-in and a connection where they are
+// without a variable, and shares the folder for the worktrees.
+func (c *computer) connectAtHome(t *testing.T) (home string) {
+	t.Helper()
+	connection := atlateretest.Connect(t)
+	home = connection.State
+	for _, name := range []string{"HOME", "USERPROFILE"} {
+		t.Setenv(name, home)
+	}
+	c.variables["XDG_CONFIG_HOME"] = filepath.Join(home, ".config")
+	c.signIn()
+	if err := os.Mkdir(filepath.Join(home, ".local"), 0o700); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Symlink(home, filepath.Join(home, ".local", "state")); err != nil {
+		t.Fatal(err)
+	}
+	connection.Share(atlateretest.Folder{Path: c.worktrees, Write: true})
+	return home
+}
+
+// Nothing can be told to the person when it is not known what is shared, or where that would be
+// known: the agent is no choice then, and the log says why.
+func TestWhatIsSharedIsNotKnown(t *testing.T) {
+	c := someComputer(t)
+	connection := atlateretest.Connect(t, c.worktrees)
+	c.variables["XDG_STATE_HOME"] = connection.State
+	c.signIn()
+	connection.KeepFolders()
+	if got := c.agent(); got != (harness.Hosted{}) {
+		t.Errorf("the program does not say what is shared, and the agent is %+v", got)
+	}
+	delete(c.variables, "XDG_STATE_HOME")
+	for _, name := range []string{"HOME", "USERPROFILE"} {
+		t.Setenv(name, "")
+	}
+	if got := c.agent(); got != (harness.Hosted{}) {
+		t.Errorf("there is no home folder, and the agent is %+v", got)
+	}
+}
