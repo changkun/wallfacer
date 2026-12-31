@@ -156,7 +156,7 @@ const state = computed(() => {
   font-weight: var(--fw-medium);
   overflow-wrap: anywhere;
 }
-/* On a phone two buttons have a line of their own. */
+/* On a phone two buttons have a line of their own, and what else is known has the one below the title, as in every list. */
 .change__title:has(~ .change__do > .lead) {
   flex-basis: 200px;
 }
@@ -229,5 +229,10 @@ const state = computed(() => {
   display: inline-flex;
   align-items: center;
   min-height: max(24px, var(--touch));
+}
+@media (max-width: 860px) {
+  .change__more {
+    display: block;
+  }
 }
 </style>
