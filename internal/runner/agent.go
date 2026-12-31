@@ -377,7 +377,9 @@ func (r *Runner) runOn(ctx context.Context, on harness.Pick, run agentRun) (*age
 	case stdout == "":
 		return res, fmt.Errorf("%s: %w", run.role, errEmptyOutput)
 	case !out.Read:
-		return res, fmt.Errorf("%s: parse output: no event of the agent in it (raw: %s)", run.role, sanitize.Truncate(stdout, 200))
+		// Pi asks what to do about a session of another folder, and ends without an error.
+		err := fmt.Errorf("%s: parse output: no event of the agent in it (raw: %s)", run.role, sanitize.Truncate(stdout, 200))
+		return res, errors.Join(err, reasonOf(out, stdout))
 	case code != 0:
 		logger.Runner.Warn("the agent gave its result and exited with an error", "role", run.role, "code", code, "harness", on.Harness)
 	}

@@ -385,6 +385,7 @@ func TestReason(t *testing.T) {
 		{`{"type":"result","is_error":true,"errors":["No conversation found with session ID: x"]}`, "", ReasonSessionLost},
 		{failed("exit code 1"), "Error: thread/resume failed: no rollout found for thread id x", ReasonSessionLost},
 		{"", "Session not found: x", ReasonSessionLost},
+		{"", "Session found in different project: /x", ReasonSessionLost},
 		{works + failed("the test says: session not found"), "", ReasonOther},
 		{works + failed("You've hit your usage limit."), "", ReasonLimit},
 		{failed("429"), "Rate limit reached", ReasonLimit},

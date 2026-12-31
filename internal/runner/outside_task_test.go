@@ -102,6 +102,10 @@ func TestEdge_HowATurnEnds(t *testing.T) {
 			status: store.TaskStatusWaiting, launches: "claude claude", last: "-p do the work", event: "A new one was started",
 		},
 		{
+			name: "a session of another folder", session: "old", replies: []reply{{Stdout: "Session found in different project: /old\nFork this session into current directory? [y/N] "}, says("done")},
+			status: store.TaskStatusWaiting, launches: "claude claude", last: "-p do the work", event: "A new one was started",
+		},
+		{
 			name: "no answer to a resume", session: "old", replies: []reply{{}, says("done")},
 			status: store.TaskStatusWaiting, launches: "claude claude", last: "-p do the work", event: "A new one was started",
 		},
