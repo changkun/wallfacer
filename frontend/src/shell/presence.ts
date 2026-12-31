@@ -4,7 +4,7 @@ import type { ServerConfig, Task } from '../api/types';
 import type { AgentAtWork } from '../api/types.gen';
 import { isReviewing } from '../hooks/review';
 import { DOING, GLYPH } from '../lib/labels';
-import { AGENTS, BOARD, INBOX, noteLink, projectLink, reviewLink, SETTINGS_MODELS, taskLink } from '../lib/links';
+import { AGENTS, BOARD, chatLink, INBOX, noteLink, reviewLink, SETTINGS_MODELS, taskLink } from '../lib/links';
 import { isWorking } from '../lib/taskStatus';
 import { accountName, modelOfTask } from '../models/models';
 import { taskName } from '../task/dependencies';
@@ -80,7 +80,7 @@ type Elsewhere = Exclude<AgentAtWork['kind'], 'task'>;
 
 /** What a thing is called and where it is. */
 const PLACE: Record<Elsewhere, (a: AgentAtWork, settings: ServerConfig | null, chat: Present['chat']) => Pick<PresenceEntry, 'name' | 'to'>> = {
-  chat: (a, _, chat) => ({ name: t('Chat'), to: projectLink(chat(a.id).project, a.id) }),
+  chat: (a, _, chat) => ({ name: t('Chat'), to: chatLink(a.id, chat(a.id).project) }),
   note: (a) => ({ name: a.name || t('Note'), to: noteLink(a.id) }),
   event: (a) => ({ name: a.name || t('Inbox'), to: INBOX }),
   pull: (a) => ({ name: a.name || `#${a.id}`, to: reviewLink(a.folder ?? '', Number(a.id)) }),

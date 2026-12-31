@@ -16,7 +16,6 @@ export const projects = {
   'The project was not reopened.': '未能重新打开项目。',
   'Project name': '项目名称',
   'The project was not renamed.': '未能重命名项目。',
-  History: '历史对话',
 
   // Its name, goal and lead
   'Edit project': '编辑项目',

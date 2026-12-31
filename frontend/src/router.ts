@@ -1,5 +1,5 @@
 import type { LocationQuery, RouteLocationPathRaw, RouteRecordRaw } from 'vue-router';
-import { AGENTS, agentsAt, BOARD, CONNECT, FILES, INBOX, MAP, PROJECTS, SHIPPING, WHITEBOARD, workflowLink } from './lib/links';
+import { AGENTS, agentsAt, BOARD, CHAT, CONNECT, FILES, INBOX, MAP, PROJECTS, SHIPPING, WHITEBOARD, workflowLink } from './lib/links';
 import { homeRoute } from './shell/home';
 
 declare module 'vue-router' {
@@ -23,12 +23,19 @@ function formerCalendar({ tab, ...query }: LocationQuery): true | RouteLocationP
   return view ? { path: '/schedule', query: { ...query, view } } : true;
 }
 
+/** A chat was called a thread, and had a list of all with another name. */
+function formerChat({ thread, view, ...query }: LocationQuery): true | RouteLocationPathRaw {
+  if (!thread && view !== 'all' && view !== 'chat') return true;
+  return { path: CHAT, query: { ...query, ...(thread && { chat: thread }), ...(view === 'all' && { view: 'history' }) } };
+}
+
 export const routes: RouteRecordRaw[] = [
   { path: '/', redirect: homeRoute },
   { path: '/board', component: () => import('./board/BoardPage.vue'), meta: needsWorkspace },
   { path: INBOX, component: () => import('./inbox/InboxPage.vue'), meta: needsWorkspace },
   { path: PROJECTS, component: () => import('./projects/ProjectsPage.vue'), meta: needsWorkspace },
   { path: `${PROJECTS}/:project`, component: () => import('./projects/ProjectPage.vue'), meta: needsWorkspace },
+  { path: CHAT, component: () => import('./chat/ChatPage.vue'), meta: needsWorkspace, beforeEnter: ({ query }) => formerChat(query) },
   { path: '/plan', component: () => import('./plan/PlanPage.vue'), meta: needsWorkspace },
   { path: '/notes/:id?', component: () => import('./notes/NotesPage.vue'), meta: needsWorkspace },
   { path: SHIPPING, component: () => import('./shipping/ShippingPage.vue'), meta: needsWorkspace },
@@ -42,7 +49,7 @@ export const routes: RouteRecordRaw[] = [
   { path: '/docs/:slug(.*)?', component: () => import('./docs/LocalDocsPage.vue') },
   // Addresses these pages had before.
   { path: '/dashboard', redirect: BOARD },
-  { path: '/chat/:chat?', component: () => import('./chat/FormerChat.vue'), meta: needsWorkspace },
+  { path: '/chat/:chat', redirect: ({ params, query }) => ({ path: CHAT, query: { ...query, chat: String(params.chat) } }) },
   { path: '/agents/:rest(.*)*', redirect: ({ path, query }) => withQuery(agentsAt(path), query) },
   { path: '/workflows', redirect: AGENTS },
   { path: '/flows', redirect: AGENTS },

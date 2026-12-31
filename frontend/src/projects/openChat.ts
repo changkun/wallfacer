@@ -1,15 +1,15 @@
-// The chat that the page of a project shows: the one that the address names, or else the one of the
-// project that was used last. The address follows when another one is opened.
+// The chat that a page shows: the one that the address names, or else the one of the project that was
+// used last. The address follows when another one is opened.
 import { computed, watch } from 'vue';
 import { useRoute, useRouter } from 'vue-router';
 import { newestFirst } from '../chat/chatList';
 import { useChatStore } from '../chat/chats';
 import { isNew, NEW } from '../chat/talks';
-import { projectLink } from '../lib/links';
+import { chatLink } from '../lib/links';
 
 const ADDRESS_OF_NEW = 'new';
-/** The page of a project with a chat that begins with the next message. */
-export const newChatLink = (project: string) => projectLink(project, ADDRESS_OF_NEW);
+/** The page with a chat that begins with the next message. */
+export const newChatLink = (project: string) => chatLink(ADDRESS_OF_NEW, project);
 
 export function useOpenChat(project: () => string) {
   const route = useRoute();
@@ -35,7 +35,7 @@ export function useOpenChat(project: () => string) {
     const chat = chats.find(named.value);
     if (asksForNew.value) open(NEW);
     // Whoever has the link does not know that the chat was moved.
-    else if (chat && (chat.project ?? '') !== project()) void router.replace(projectLink(chat.project ?? '', chat.id));
+    else if (chat && (chat.project ?? '') !== project()) void router.replace(chatLink(chat.id, chat.project));
     else open(chat ? chat.id : usual());
   }, { immediate: true });
   // Moved from here, it is not followed.

@@ -81,8 +81,14 @@ describe('the conversation', () => {
   });
 
   it('is shown in its own project, where the address has another', async () => {
-    const { router } = await openProject({ pinia, at: '/projects/p1?chat=a', chats: chats(), answers: says({ a: 'About the rail' }) });
-    expect([title(), messages(), router.currentRoute.value.fullPath]).toEqual(['General', 'About the rail', '/projects/first?chat=a']);
+    const { router } = await openProject({ pinia, at: '/projects/first?chat=b', chats: chats(), answers: says({ b: 'Rows are doubled' }) });
+    expect([title(), messages(), router.currentRoute.value.fullPath]).toEqual(['Reports', 'Rows are doubled', '/projects/p1?chat=b']);
+  });
+
+  it('is on the page of the first project beside its work, where it was opened there', async () => {
+    const { router } = await openProject({ pinia, at: '/projects/first?view=history', chats: chats(), answers: says({ a: 'About the rail' }) });
+    await press(/^Rail/, part('Chats')!);
+    expect([title(), messages(), router.currentRoute.value.fullPath, openTab()]).toEqual(['General', 'About the rail', '/projects/first?chat=a', 'Work']);
   });
 
   it('begins with a first message, in this project', async () => {

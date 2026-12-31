@@ -75,7 +75,7 @@ const room = useHeldScroll(pages, () => props.collapsed);
 
     <nav v-if="!noWorkspace" ref="pages" v-marker="[route.fullPath, chats.open]" class="rail-nav" aria-label="Pages" :style="room ? { paddingBottom: `${room}px` } : undefined">
       <div class="rail-group">
-        <button type="button" class="nav-btn" :title="t('New chat ({0})', hint('newChat'))" aria-label="New chat" @click="newChat()">
+        <button type="button" class="nav-btn" :class="{ active: loose.begins.value }" :aria-current="loose.begins.value ? 'page' : undefined" :title="t('New chat ({0})', hint('newChat'))" aria-label="New chat" @click="newChat()">
           <span class="nav-ico"><AppIcon name="compose" :size="18" /></span>
           <span class="nav-label">New chat</span>
           <kbd class="nav-key">{{ hint('newChat') }}</kbd>
@@ -98,7 +98,7 @@ const room = useHeldScroll(pages, () => props.collapsed);
           <h2 id="rail-projects" class="eyebrow">Projects</h2>
           <AddProject button-class="icon-btn sm" :size="16" />
         </header>
-        <ProjectList :folded="collapsed" :elsewhere="hasChats && loose.marked.value" />
+        <ProjectList :folded="collapsed" />
       </section>
       <div class="rail-group">
         <header v-if="projects.several" class="rail-title"><h2 class="eyebrow">All projects</h2></header>

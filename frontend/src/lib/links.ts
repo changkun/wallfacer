@@ -17,9 +17,9 @@ export function taskLink(id: string, tab?: string): RouteLocationPathRaw {
 /** The map of the plan with a task open over it. */
 export const taskOnMap = (id: string): RouteLocationPathRaw => ({ path: PLAN, query: { view: 'map', task: id } });
 
-/** The task that lies open over the page of an address: over the board, the Inbox, the map of the plan, or a project. */
+/** The task that lies open over the page of an address: over the board, the Inbox, the map of the plan, a chat, or a project. */
 export function taskIn({ path, query }: { path: string; query: Record<string, unknown> }): string {
-  const lies = path === BOARD || path === INBOX || (path === PLAN && query.view === 'map') || projectOf(path) !== undefined;
+  const lies = path === BOARD || path === INBOX || path === CHAT || (path === PLAN && query.view === 'map') || projectOf(path) !== undefined;
   return lies && typeof query.task === 'string' ? query.task : '';
 }
 
@@ -180,6 +180,13 @@ export function projectOf(path: string): string | undefined {
   const param = path.startsWith(`${PROJECTS}/`) ? path.slice(PROJECTS.length + 1).split('/')[0] : '';
   return param ? projectIn(decodeURIComponent(param)) : undefined;
 }
+
+/** The page of the chats that belong to no project. */
+export const CHAT = '/chat';
+/** A chat, on the page of its project if it has one. */
+export const chatLink = (chat: string, project = ''): RouteLocationPathRaw => (project ? projectLink(project, chat) : { path: CHAT, query: { chat } });
+/** The list of the chats that belong to no project. */
+export const ALL_CHATS: RouteLocationPathRaw = { path: CHAT, query: { view: 'history' } };
 
 /** Where the person connects an account that has models. */
 export const SETTINGS_MODELS: RouteLocationPathRaw = { path: '/settings', query: { tab: 'models' } };

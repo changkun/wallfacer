@@ -502,6 +502,7 @@ describe('what a component may set by itself', () => {
   it('only the title of a page or a dialog is strong, and what is set as prose', () => {
     const strong = where('--fw-strong').filter((at) => !at.startsWith('prose.css'));
     expect(strong).toEqual([
+      'BarHeading.vue .bar-heading',
       'CodeToEnter.vue .code-to-enter',
       'ConnectPage.vue h1',
       'FirstRunPage.vue .first-run h1',
@@ -510,7 +511,6 @@ describe('what a component may set by itself', () => {
       'NextSteps.vue h1',
       'OpenNote.vue .note__title',
       'PageFrame.vue .page__title',
-      'ProjectHead.vue .project-name',
       'TaskPage.vue .open-task__name',
       'TaskPage.vue .open-task__top > h2',
       'UnknownPage.vue h1',

@@ -224,6 +224,6 @@ describe('the search', () => {
     await fill(searchField(), 'new chat');
     rowOf('New chat').click();
     await settle();
-    expect(router.currentRoute.value.fullPath).toBe('/projects/first?chat=new');
+    expect(router.currentRoute.value.fullPath).toBe('/chat?chat=new');
   });
 });

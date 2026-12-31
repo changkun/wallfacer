@@ -357,7 +357,6 @@ export const shared = {
   'The routines could not be loaded.': '无法加载定期任务。',
   'The specs could not be loaded.': '无法加载设计文档。',
   'The tasks could not be loaded.': '无法加载任务。',
-  'What should we work on?': '要做什么？',
   'The message was not sent.': '未能发送消息。',
   'The app was not started.': '未能启动应用。',
   'The change was not saved.': '未能保存更改。',

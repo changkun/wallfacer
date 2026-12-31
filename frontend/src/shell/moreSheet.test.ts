@@ -73,7 +73,7 @@ describe('the sheet behind More', () => {
   it('begins a chat', async () => {
     const { router } = await more();
     await press('New chat', sheet()!);
-    expect([router.currentRoute.value.path, router.currentRoute.value.query.chat, sheet()]).toEqual(['/projects/first', 'new', null]);
+    expect([router.currentRoute.value.path, router.currentRoute.value.query.chat, sheet()]).toEqual(['/chat', 'new', null]);
   });
 
   it('says what runs, and leads to it', async () => {

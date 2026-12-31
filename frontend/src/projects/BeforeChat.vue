@@ -1,10 +1,10 @@
 <script setup lang="ts">
-// Over the field of a new chat on the page of a project: what was changed last, to go on with, and
+// Over the field of a new chat on a page: what was changed last in its project, to go on with, and
 // in a project in which nothing was done yet the things to begin with.
-import { RouterLink } from 'vue-router';
+import { RouterLink, useRoute } from 'vue-router';
 import { t } from '../i18n';
 import { GETTING_STARTED } from '../lib/links';
-import { useUiStore } from '../stores/ui';
+import { useNewTask } from '../shell/newTask';
 import AppIcon from '../ui/AppIcon.vue';
 import type { IconName } from '../ui/icons';
 import PageSign from '../ui/PageSign.vue';
@@ -13,11 +13,12 @@ import { useRecent } from './recent';
 
 const props = defineProps<{ project: string }>();
 const emit = defineEmits<{ note: [] }>();
-const ui = useUiStore();
-const recent = useRecent(() => props.project);
+const newTask = useNewTask();
+const route = useRoute();
+const recent = useRecent(() => props.project, (chat) => ({ path: route.path, query: { chat } }));
 
 const FIRST_STEPS: { icon: IconName; name: string; about: string; run?: () => void; to?: string }[] = [
-  { icon: 'board', name: t('New task'), about: t('An agent makes the change on a branch of its own. Look at it, then merge.'), run: () => { ui.newTask = true; } },
+  { icon: 'board', name: t('New task'), about: t('An agent makes the change on a branch of its own. Look at it, then merge.'), run: newTask },
   { icon: 'notes', name: t('New note'), about: t('Write down an idea or paste a transcript, and make tasks of it.'), run: () => { emit('note'); } },
   { icon: 'docs', name: t('Guide'), about: t('The way of a change, from the first task to the merge.'), to: GETTING_STARTED },
 ];

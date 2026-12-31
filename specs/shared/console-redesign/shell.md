@@ -54,9 +54,9 @@ From top to bottom:
   repository. The branch opens a menu to switch or create one. At the right
   of its line stands one button, `SyncButton.vue`, with the commits to get and to send; while a
   task resolves a conflict of the branch, it leads there. Rebase stands below.
-- **New chat** and **Search**. New chat opens an empty chat that belongs to no project, on the page of the first one,
+- **New chat** and **Search**. New chat opens an empty chat that belongs to no project, on the page of these chats ([Chat](chat.md#where-a-chat-stands)),
   with the cursor in its field, and has the key `newChat` of `ui/shortcuts.ts` on every page (`shell/newChat.ts`). The chat is
-  made with its first message, so pressing again only puts the cursor back. On a phone the keyboard waits for a tap on the field.
+  made with its first message, so pressing again only puts the cursor back. Its row is marked while such a chat is open and nothing was sent. On a phone the keyboard waits for a tap on the field.
 - **What is about the workspace**: Inbox, Schedule, Library. Inbox has the number of what waits for the
   person, in gold (below). Library is Notes, Files and Whiteboard, and leads to the one of them that was
   used last (`shell/library.ts`).
@@ -68,9 +68,9 @@ From top to bottom:
 - **All projects**: Board, Shipping. They have no number, because their work is counted at its project and
   at Inbox already. A dot at Board says that tasks have come up.
 - **Chats** (`chat/ChatRows.vue`): the chats of no project, the newest first, without those in the archive and those of
-  a task. Eight at most; with more, **All chats** leads to the list of them on the page of the first project. The names begin on
+  a task. Eight at most; with more, **All chats** leads to the list of them, and is marked while that or a chat without a row is open. The names begin on
   the line of the marks. At the end of a row is what the list of chats shows there: the agent answers, an answer was not seen, a task waits.
-  It gives way to the menu of that list (`chat/chatActions.ts`). The row of the open chat is marked, and its project is not.
+  It gives way to the menu of that list (`chat/chatActions.ts`). The row of the open chat is marked, and no project is.
   Without such a chat the group is not there.
 - **The person and the settings**, in one row at the foot. The button of the person (`AccountMenu.vue`) has their picture
   or initials, their name and the organization they work for. Without a sign-in it has the icon of a person and says so. Its menu has Usage with

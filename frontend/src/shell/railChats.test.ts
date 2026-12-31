@@ -26,7 +26,7 @@ describe('a new chat', () => {
   it('is begun from another page, is empty and has the cursor in its field', async () => {
     const { router, sent } = await openProject({ pinia, at: '/board', beside: Rail, chats: [aChat('a', 'Rail')], answers: says('About the rail') });
     await press('New chat', nav());
-    expect(router.currentRoute.value.fullPath).toBe('/projects/first?chat=new');
+    expect(router.currentRoute.value.fullPath).toBe('/chat?chat=new');
     expect(document.body.textContent).toContain('What should we work on?');
     expect(document.activeElement).toBe(field('Message'));
     expect(sent('POST /agent/sessions')).toEqual([]);
@@ -37,7 +37,7 @@ describe('a new chat', () => {
     await press('New chat', nav());
     (document.activeElement as HTMLElement).blur();
     await press('New chat', nav());
-    expect([router.currentRoute.value.fullPath, document.activeElement]).toEqual(['/projects/first?chat=new', field('Message')]);
+    expect([router.currentRoute.value.fullPath, document.activeElement]).toEqual(['/chat?chat=new', field('Message')]);
     expect(rows()).toEqual([]);
     await fill(field('Message'), 'Where do we begin?');
     await press('Send');
@@ -46,10 +46,10 @@ describe('a new chat', () => {
   });
 
   it('takes the place of the chat that is open', async () => {
-    const { router } = await openProject({ pinia, at: '/projects/first?chat=a', beside: Rail, chats: [aChat('a', 'Rail')], answers: says('About the rail') });
+    const { router } = await openProject({ pinia, at: '/chat?chat=a', beside: Rail, chats: [aChat('a', 'Rail')], answers: says('About the rail') });
     expect(marked()).toEqual(['Rail']);
     await press('New chat', nav());
-    expect([router.currentRoute.value.query.chat, useChatStore().open, marked()]).toEqual(['new', 'new', ['General']]);
+    expect([router.currentRoute.value.query.chat, useChatStore().open, marked()]).toEqual(['new', 'new', ['New chat']]);
     expect(document.activeElement).toBe(field('Message'));
   });
 });
@@ -69,16 +69,16 @@ describe('the chats of no project', () => {
     await openProject({ pinia, at: '/board', beside: Rail, chats: chats().slice(2) });
     expect(section()).toBeNull();
     document.body.replaceChildren();
-    await openProject({ pinia: stores(), at: '/projects/first?chat=new', beside: Folded, chats: chats() });
+    await openProject({ pinia: stores(), at: '/chat?chat=new', beside: Folded, chats: chats() });
     expect(section()).toBeNull();
-    expect(marked()).toEqual(['General']);
+    expect(marked()).toEqual(['New chat']);
   });
 
-  it('open on the page of the first project, and are marked in place of it', async () => {
+  it('open on a page of their own, and no project is marked', async () => {
     const { router } = await openProject({ pinia, at: '/projects/p1', beside: Rail, chats: chats(), answers: says('Which names?') });
     expect(marked()).toEqual(['Reports']);
     await press('Names', section()!);
-    expect([router.currentRoute.value.fullPath, marked()]).toEqual(['/projects/first?chat=old', ['Names']]);
+    expect([router.currentRoute.value.fullPath, marked()]).toEqual(['/chat?chat=old', ['Names']]);
     await router.push('/board');
     await settle();
     expect(marked()).toEqual(['Board']);
@@ -92,10 +92,14 @@ describe('the chats of no project', () => {
     await nextTick();
     expect(rows().slice(7)).toEqual(['Chat about 7', 'All chats']);
     await press('All chats', section()!);
-    expect([router.currentRoute.value.fullPath, marked()]).toEqual(['/projects/first?view=history', ['All chats']]);
+    expect([router.currentRoute.value.fullPath, marked()]).toEqual(['/chat?view=history', ['All chats']]);
     expect(document.querySelectorAll('nav[aria-label="Chats"] [data-chat]')).toHaveLength(9);
-    // One that has no row here is found at its project.
-    await router.push('/projects/first?chat=c8');
+    // One that has no row here is among all of them.
+    await router.push('/chat?chat=c8');
+    await settle();
+    expect(marked()).toEqual(['All chats']);
+    // On the page of the first project a chat of it is beside its work.
+    await router.push('/projects/first?chat=c1');
     await settle();
     expect(marked()).toEqual(['General']);
   });

@@ -8,7 +8,7 @@ import { t } from '../i18n';
 import { dayNamedBy } from '../lib/days';
 import { DAY, date, dayName, instant, sinceDay } from '../lib/format';
 import type { Glyph } from '../lib/labels';
-import { noteLink, projectLink, taskLink } from '../lib/links';
+import { noteLink, taskLink } from '../lib/links';
 import { useNow } from '../lib/useNow';
 import { useNoteList } from '../notes/noteList';
 import { nameOf } from '../plan/specStatus';
@@ -41,8 +41,8 @@ const MOST = 6;
 /** Of a spec only the day is known. */
 const sinceNamedDay = (day: number, now: number) => (day > now - 2 * DAY ? dayName(day, now) : date(day, now));
 
-/** The latest first. Empty in a project in which nothing was done yet, and undefined until that is known. */
-export function useRecent(project: () => string) {
+/** The latest first, with the place where a chat is opened. Empty in a project in which nothing was done yet, and undefined until that is known. */
+export function useRecent(project: () => string, chatAt: (id: string) => RouteLocationRaw) {
   const chats = useChatStore();
   const tasks = useTaskStore();
   const specs = useSpecStore();
@@ -61,7 +61,7 @@ export function useRecent(project: () => string) {
   const all = computed((): Recent[] => [
     // One about the text of a task is found at the task.
     ...chats.chats.filter((c) => isOurs(c.project) && c.mode !== 'task').map((c) => ({
-      id: `chat ${c.id}`, name: chats.nameOf(c.id), kind: t('Chat'), icon: 'chat' as const, to: projectLink(project(), c.id), at: instant(c.updated) || 0, since: sinceDay(c.updated, now.value), sign: signOf(c.id),
+      id: `chat ${c.id}`, name: chats.nameOf(c.id), kind: t('Chat'), icon: 'chat' as const, to: chatAt(c.id), at: instant(c.updated) || 0, since: sinceDay(c.updated, now.value), sign: signOf(c.id),
     })),
     ...tasks.tasks.filter((task) => isOurs(task.project) && task.status === 'done' && !task.archived).map((task) => ({
       id: `task ${task.id}`, name: taskName(task), kind: stateOf(task).label, glyph: stateOf(task).glyph, to: taskLink(task.id), at: instant(task.updated_at) || 0, since: sinceDay(task.updated_at, now.value),

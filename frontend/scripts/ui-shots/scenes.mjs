@@ -16,8 +16,7 @@ import { inNone, onServer, signedOut, withoutBoards } from './server.mjs';
 import { inTeam } from './team.mjs';
 
 /** The conversation of the first project, and its other chats. */
-const CHAT_PAGE = '/projects/first';
-const CHATS = `${CHAT_PAGE}?view=history`;
+const CHATS = '/chat?view=history';
 
 const button = (page, name, options = {}) => page.getByRole('button', { name, exact: typeof name === 'string', ...options });
 /** A task that is open, over its page or beside it. */
@@ -615,7 +614,7 @@ const asked = async (page) => {
 };
 
 const task = (id, tab) => `/board?task=${id}${tab ? `&tab=${tab}` : ''}`;
-const chat = (id) => `/projects/first${id ? `?chat=${id}` : ''}`;
+const chat = (id) => `/chat?chat=${id}`;
 /** One of the files of a change, open. They are closed on a phone. */
 async function fileOfDiff(page, path) {
   const file = page.locator('.diff-file', { hasText: path });
@@ -1014,7 +1013,7 @@ export const SCENES = {
   'plan-comments': { at: `/plan?spec=${SPEC}`, before: withComments, open: openMark },
   'plan-comments-resolved': { at: `/plan?spec=${SPEC}`, before: withComments, open: showsResolved },
   // A phone begins with it.
-  'chat-new': { at: `${chat()}?view=history`, open: press('New chat') },
+  'chat-new': { at: CHATS, open: press('New chat') },
   'chat-begun': { at: '/schedule', open: newChat, wide: true },
   'chat-begun-in-project': { at: `/projects/${WEB}`, before: inProjects(), open: newChat, wide: true },
   'chats-many': { at: chat(CHAT.polling), before: steps(manyChats, fromChat), wide: true },
@@ -1193,6 +1192,9 @@ export const SCENES = {
   'project-work': { at: `${PROJECT}?tab=work`, before: onProject(), narrow: true },
   'project-plan': { at: `${PROJECT}?tab=plan`, before: onProject() },
   'project-notes-tab': { at: `${PROJECT}?tab=notes`, before: onProject() },
+  'project-first-chat': { at: `/projects/first?chat=${CHAT.polling}` },
+  'project-first-new': { at: '/projects/first?chat=new' },
+  'chat-task': { at: `${chat(CHAT.next)}&task=${TASK.csv}` },
   'project-history': { at: `${PROJECT}?view=history`, before: onProject() },
   'project-new-note': { at: `${PROJECT}?tab=notes`, before: onProject(), open: press('New note'), wide: true },
   'project-task': { at: `${PROJECT}?tab=work&task=${TASK.csv}`, before: inProjects() },

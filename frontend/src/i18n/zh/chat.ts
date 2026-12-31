@@ -78,4 +78,6 @@ export const chat = {
   'Delete chat?': '删除对话？',
   'Delete “{0}”': '删除“{0}”',
   'The chat was not deleted.': '未能删除对话。',
+  History: '历史对话',
+  'What should we work on?': '要做什么？',
 };

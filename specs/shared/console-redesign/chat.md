@@ -18,8 +18,8 @@ dispatched_task_id: null
 ## Overview
 
 A conversation with an agent about the workspace, its specs, or the text of a
-task. Three places show the same chats: the Chat page, a window over the other
-pages, and the start page of Plan.
+task. The same chats are on the page of a project, on a page for those of no project, in a window over the
+other pages, and on the start page of Plan.
 
 ## State
 
@@ -107,26 +107,39 @@ goes to the last chat about the spec that has the focus, or to a new one.
   (`outcome.ts`: "2 tasks, 1 waiting") is in its tooltip, and a gold dot says that a task waits. On a phone a row has no buttons: what can be done with a
   chat is in the menu of the open one.
 
+## Where a chat stands
+
+| Address | Shows |
+|---|---|
+| `/projects/<id>?chat=<id>` | a chat of the project beside its work (`projects/OpenProject.vue`) |
+| `/chat?chat=<id>` | a chat that belongs to no project, alone (`ChatPage.vue`) |
+
+Both have the conversation, or with `?view=history` the list of the other chats in its place (`PageTalk.vue`, `pageTalk.ts`).
+`?chat=new` is a chat that begins with the next message, and an address without a name shows the chat that was used last. A
+chat that belongs to another project than the address says is shown on the page of its own (`chatLink` in `lib/links.ts`,
+`projects/openChat.ts`).
+
+The page of a chat of no project says nothing of a project: its name stands in the bar, no project is marked in the sidebar,
+and nothing is beside it. Whoever asks something about the code should not have to wonder which project they are in. The page of
+General shows these chats too, because its work is what comes of them. What is made in such a chat belongs to no project.
+A task that is opened from a chat lies over the page, whichever it is.
+
+**Decision.** New chat could have asked for a project first, or have begun in the one that is open. The first is a question before
+every chat, and with the second the same button does something else on each page. A chat can be moved to a project later.
+
 ## What Chat begins with
 
-A chat stands on the page of its project, and beside it is the work of the project, with what
-needs the person first (`projects/OpenProject.vue`). So a new chat repeats none of it: it has the
+Beside a chat of a project is its work, with what needs the person first. So a new chat repeats none of it: it has the
 field, a few ways to begin, and at the top what the person may want to go on with (`projects/BeforeChat.vue`).
 
 - **Recent**: the chats, finished tasks, specs and notes of the project that were changed last, six at most, each with its
-  kind or state, its name and the time (`projects/recent.ts`). What waits or runs is beside the chat and is left out.
+  kind or state, its name and the time (`projects/recent.ts`). What waits or runs is on the board and beside the chat of a project, and is left out.
 - **Get started**, in a project that has none of these: a new task, a new note and the guide, each with a sentence.
 
 Nothing is there until all lists are known, so that one never takes the place of the other. On a phone the work is the part beside the chat in the bar at the foot.
 
 A computer goes on with the chat that was open last for an hour after its last message
-(`RESUMED_MS` in `chats.ts`), and begins anew after that. A narrow screen has three addresses:
-
-| Address | Shows | Bar of the pages |
-|---|---|---|
-| `/chat` | the beginning, whatever was open | yes |
-| `/chat?view=chat` | the open chat; the way back leads to the beginning | no |
-| `/chat?view=all` | the list, which one icon in the bar opens | no |
+(`RESUMED_MS` in `chats.ts`), and begins anew after that.
 
 The messages and the field share both edges and are at most 760px wide. On the
 Chat page the list has a width of 200px to 480px; below 900px it is a page of its own.

@@ -1,7 +1,8 @@
-// The page of a project below the bar of the console, over a server with what a workspace has.
+// The page of a project, or of a chat of none, below the bar of the console, over a server with what a workspace has.
 import { defineComponent, h, type Component } from 'vue';
 import { RouterView, type RouterHistory } from 'vue-router';
 import type { ChatSession, Task } from '../src/api/types';
+import ChatPage from '../src/chat/ChatPage.vue';
 import ProjectPage from '../src/projects/ProjectPage.vue';
 import Topbar from '../src/shell/Topbar.vue';
 import { useTaskStore } from '../src/stores/tasks';
@@ -15,6 +16,7 @@ import { aPage } from './shipping';
 const Console = defineComponent((props: { beside?: Component }) => () => [props.beside && h(props.beside), h(Topbar), h(RouterView), h(ConfirmDialog), h(Toaster)], { props: ['beside'] });
 const routes = [
   { path: '/projects/:project', component: ProjectPage },
+  { path: '/chat', component: ChatPage },
   { path: '/:rest(.*)*', component: { template: '<main>Elsewhere</main>' } },
 ];
 
@@ -44,7 +46,7 @@ export async function openProject<Call extends string>({ pinia, at = '/projects/
 }
 
 /** A part of the page, by its name. */
-export const part = (name: string) => document.querySelector<HTMLElement>(`main.project [aria-label="${name}"]:not(svg)`);
+export const part = (name: string) => document.querySelector<HTMLElement>(`main [aria-label="${name}"]:not(svg)`);
 /** The lines of a part of the work or the plan, each with what is beside it. */
 export const lines = (name: string) => [...part(name)?.querySelectorAll('li') ?? []].map(textsIn);
 export const parts = () => [...document.querySelectorAll('.project-side section[aria-label]')].map((el) => el.getAttribute('aria-label'));

@@ -3,14 +3,15 @@
 // other chats, and what can be done with it.
 import { computed, ref } from 'vue';
 import type { Project } from '../api/types';
+import HistoryButton from '../chat/HistoryButton.vue';
 import { t } from '../i18n';
 import { PHONE, useMedia } from '../lib/useSize';
 import { mayChangeProject } from '../team/rights';
 import { useTeamStore } from '../team/team';
 import { useAction } from '../ui/action';
-import AppIcon from '../ui/AppIcon.vue';
 import type { MenuItem } from '../ui/AppMenu.vue';
-import { barIsTight, useBarCommands, usePageHeading } from '../ui/bar';
+import { barIsTight, usePageHeading } from '../ui/bar';
+import BarHeading from '../ui/BarHeading.vue';
 import BarMenu from '../ui/BarMenu.vue';
 import InBar from '../ui/InBar.vue';
 import RenameField from '../ui/RenameField.vue';
@@ -25,7 +26,6 @@ const team = useTeamStore();
 const phone = useMedia(PHONE);
 const mayChange = computed(() => !team.board || mayChangeProject(team.board.view, props.project.id));
 usePageHeading(() => true);
-useBarCommands(() => [{ id: 'history', label: t('History'), icon: 'history', checked: props.history || undefined, run: () => emit('history') }]);
 
 const renaming = ref(false);
 const shutting = useAction((closed: boolean) => projects.change(props.project.id, { closed }), {
@@ -55,7 +55,7 @@ const run: Record<Action, () => unknown> = {
     <ProjectTile class="project-tile-of-head" :project="project" :size="phone ? 22 : 20" />
     <RenameField v-if="renaming" :name="project.name" label="Project name" failed="The project was not renamed." :rename="(name) => projects.change(project.id, { name })" @done="renaming = false" />
     <template v-else>
-      <h1 class="project-name" :title="project.name">{{ project.name }}</h1>
+      <BarHeading :name="project.name" />
       <span v-if="project.closed" class="project-progress">Closed</span>
       <span v-else-if="progress && !barIsTight" class="project-progress">{{ progress.done }} of {{ progress.of }} done</span>
     </template>
@@ -63,7 +63,7 @@ const run: Record<Action, () => unknown> = {
   </InBar>
   <InBar place="tools">
     <slot name="tools" />
-    <button v-if="!barIsTight" type="button" class="icon-btn" :class="{ on: history }" aria-label="History" title="History" :aria-pressed="history" @click="emit('history')"><AppIcon name="history" /></button>
+    <HistoryButton :on="history" @press="emit('history')" />
     <BarMenu :items="menu" label="Project actions" :disabled="shutting.busy()" @select="(what) => run[what]()" />
   </InBar>
 </template>
@@ -73,26 +73,10 @@ const run: Record<Action, () => unknown> = {
 .topbar--tight .project-tile-of-head {
   margin-right: 6px;
 }
-.project-name {
-  min-width: 0;
-  margin: 0;
-  overflow: hidden;
-  font-size: var(--fs-base);
-  font-weight: var(--fw-strong);
-  line-height: 1.4;
-  color: var(--ink);
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
 .project-progress {
   flex: none;
   color: var(--ink-3);
   font-variant-numeric: tabular-nums;
   white-space: nowrap;
-}
-@media (max-width: 860px) {
-  .project-name {
-    font-size: var(--fs-lg);
-  }
 }
 </style>

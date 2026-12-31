@@ -156,7 +156,7 @@ describe('the open task', () => {
     const { router } = await open({ from_chat: { chat: 'b', proposal: 'p' } }, chats);
     expect(fact('Created from')).toBe('What to do next');
     await press('What to do next');
-    expect(router.currentRoute.value.fullPath).toBe('/projects/first?chat=b');
+    expect(router.currentRoute.value.fullPath).toBe('/chat?chat=b');
   });
 
   it('says when the chat that it comes from was deleted', async () => {

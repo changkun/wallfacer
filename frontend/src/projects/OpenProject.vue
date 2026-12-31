@@ -2,34 +2,28 @@
 // One project: its conversation, and beside it its work, its plan and its notes. In a window without the room
 // for both they take turns, by the tabs in the bar or, on a phone, in the bar at its foot. A task that is
 // opened from here lies over the page, which stays as it was left.
-import { computed, nextTick, ref, watch } from 'vue';
-import { onBeforeRouteLeave, useRoute, useRouter, type RouteLocationNormalized } from 'vue-router';
+import { computed, watch } from 'vue';
 import type { ChangeSize, Project } from '../api/types';
-import ChatHistory from '../chat/ChatHistory.vue';
 import { useChatStore } from '../chat/chats';
-import { usePageChat } from '../chat/chatWindow';
-import ConversationView from '../chat/ConversationView.vue';
-import { useOutgoing } from '../chat/outgoing';
+import PageTalk from '../chat/PageTalk.vue';
+import { usePageTalk } from '../chat/pageTalk';
 import { isNew } from '../chat/talks';
 import { t } from '../i18n';
-import { BOARD, PROJECTS, taskIn } from '../lib/links';
+import { PROJECTS } from '../lib/links';
 import { ONE_PANE, PHONE, useMedia } from '../lib/useSize';
 import { call } from '../stores/call';
 import { useTaskStore } from '../stores/tasks';
 import { useUiStore } from '../stores/ui';
 import NewTaskDialog from '../task/NewTaskDialog.vue';
 import OpenTask from '../task/open/OpenTask.vue';
-import { useIsBelow } from '../task/open/place';
 import { useAction } from '../ui/action';
 import AppIcon from '../ui/AppIcon.vue';
-import { useBarCommands, useBarOnCard, useOneThing, usePartsAtFoot } from '../ui/bar';
+import { useBarCommands, useOneThing, usePartsAtFoot } from '../ui/bar';
 import EmptyPage from '../ui/EmptyPage.vue';
 import FootButton from '../ui/FootButton.vue';
 import type { IconName } from '../ui/icons';
 import { useResource } from '../ui/resource';
 import TabLine from '../ui/TabLine.vue';
-import BeforeChat from './BeforeChat.vue';
-import { useOpenChat } from './openChat';
 import { useProgress } from './progress';
 import ProjectHead from './ProjectHead.vue';
 import ProjectSide from './ProjectSide.vue';
@@ -43,8 +37,6 @@ import { useProjectWork } from './work';
 const props = defineProps<{ project: Project }>();
 const id = () => props.project.id;
 
-const route = useRoute();
-const router = useRouter();
 const chats = useChatStore();
 const projects = useProjectsStore();
 const tasks = useTaskStore();
@@ -52,68 +44,12 @@ const ui = useUiStore();
 const phone = useMedia(PHONE);
 const narrow = useMedia(ONE_PANE);
 
-/** Whether a task lies over the page. */
-const isBelow = useIsBelow();
-// Wherever a link here has a task open, it does so over this page.
-function overHere(to: RouteLocationNormalized) {
-  if (to.path !== BOARD || !taskIn(to)) return true;
-  return { path: route.path, query: { ...(route.query.chat && { chat: route.query.chat }), ...to.query } };
-}
-onBeforeRouteLeave(overHere);
-
 const { tab, tabs } = useSideTab(id, narrow);
-const history = computed(() => route.query.view === 'history');
-const seesChat = computed(() => !isBelow.value && (!narrow.value || tab.value === 'chat'));
 const side = computed<SideTab>({ get: () => (tab.value === 'chat' ? 'work' : tab.value), set: (to) => { tab.value = to; } });
 
 // --- The conversation ------------------------------------------------------------
 
-const { nameOf, asksForNew } = useOpenChat(id);
-usePageChat(() => !isBelow.value);
-useBarOnCard(() => seesChat.value && !phone.value);
-
-const talk = ref<InstanceType<typeof ConversationView> | null>(null);
-const wantsFocus = ref(false);
-watch([wantsFocus, () => seesChat.value && !history.value], async ([wants, sees]) => {
-  if (!wants || !sees) return;
-  wantsFocus.value = false;
-  await nextTick();
-  talk.value?.focus();
-}, { flush: 'post' });
-
-// Asked for in the navigation, from this page or from another one. On a phone the keyboard would
-// cover the ways to begin.
-watch(() => ui.newChat === id() && asksForNew.value && !isBelow.value, (asked) => {
-  if (!asked) return;
-  ui.newChat = null;
-  if (!phone.value) wantsFocus.value = true;
-}, { immediate: true });
-
-/** The address of the page with the conversation in it, on a chat that is named. */
-function withChat(chat?: string) {
-  const { view: _view, chat: named, tab: open, ...rest } = route.query;
-  return { path: route.path, query: { ...rest, ...(!narrow.value && open && { tab: open }), ...(chat ? { chat: nameOf(chat) } : named && { chat: named }) } };
-}
-function show(chat: string) {
-  if (chat !== chats.open) chats.choose(chat);
-  if (history.value || !seesChat.value) void router.replace(withChat(chat));
-}
-function chosen(chat: string) {
-  void router.replace(withChat(chat));
-  if (isNew(chat) && !phone.value) wantsFocus.value = true;
-}
-function toggleHistory() {
-  if (!history.value) { void router.push({ path: route.path, query: { ...withChat().query, view: 'history' } }); return; }
-  const to = router.resolve(withChat());
-  if (router.options.history.state.back === to.fullPath) router.back();
-  else void router.replace(to);
-}
-const { listed } = useOutgoing({
-  active: () => !isBelow.value,
-  choose: show,
-  forSaying: () => { show(chats.open); return { key: chats.open, spec: '' }; },
-  focus: () => { wantsFocus.value = true; },
-});
+const { isBelow, history, inSight, listed, view, withChat, choose, toggleHistory } = usePageTalk(id, () => !narrow.value || tab.value === 'chat');
 const reopening = useAction(() => projects.change(id(), { closed: false }), { failed: t('The project was not reopened.') });
 
 // --- What is beside it -----------------------------------------------------------
@@ -164,17 +100,15 @@ useBarCommands(() => (isBelow.value || !phone.value || tab.value === 'chat' ? []
       </div>
     </template>
   </ProjectHead>
-  <main class="project under-bar" :class="{ 'is-below': isBelow, 'project--phone': phone }" :inert="isBelow || undefined">
+  <main class="project under-bar" :class="{ 'is-below': isBelow }" :inert="isBelow || undefined">
     <FootButton v-if="phone && !isBelow && tools.add.value && tab !== 'notes' && !project.closed" :label="tools.add.value.label" @press="tools.add.value.run()" />
-    <section v-show="!narrow || tab === 'chat'" class="project__chat" aria-label="Chat">
-      <div v-if="history" class="project__history"><ChatHistory :closed="!!project.closed" @choose="chosen" /></div>
-      <EmptyPage v-if="project.closed && isNew(chats.open) && listed" v-show="!history" class="project__closed" line="This project is closed">
-        <button type="button" class="btn" :disabled="reopening.busy()" @click="reopening.run()">Reopen</button>
-      </EmptyPage>
-      <ConversationView v-else v-show="!history" ref="talk" :chat="chats.open" :visible="seesChat && !history" start="What should we work on?">
-        <template #new><BeforeChat :project="project.id" @note="note" /></template>
-      </ConversationView>
-    </section>
+    <PageTalk v-show="!narrow || tab === 'chat'" ref="view" :project="project.id" :history="history" :visible="inSight" :closed="!!project.closed" @choose="choose" @note="note">
+      <template v-if="project.closed && isNew(chats.open) && listed" #default>
+        <EmptyPage v-show="!history" class="project__closed" line="This project is closed">
+          <button type="button" class="btn" :disabled="reopening.busy()" @click="reopening.run()">Reopen</button>
+        </EmptyPage>
+      </template>
+    </PageTalk>
     <ProjectSide v-if="!narrow || tab !== 'chat'" v-model="side" :project="project" :work="work" :tools="tools" :tabs="narrow ? undefined : besides" :below="isBelow" />
   </main>
 
@@ -194,38 +128,10 @@ useBarCommands(() => (isBelow.value || !phone.value || tab.value === 'chat' ? []
 .project:has(> .project-side[inert]) {
   background: var(--bg-card);
 }
-.project__chat {
-  --talk-top: var(--under-bar);
-  --talk-ground: var(--bg-card);
-  --talk-width: 640px;
-  --talk-side: 20px;
-  --cover: var(--bg-card);
-  position: relative;
-  display: flex;
-  flex: 1;
-  flex-direction: column;
-  min-width: 0;
-  max-width: calc(100% - var(--panel-room, 0px)); /* An open task lies over the pane beside it. */
-  min-height: 0;
-  background: var(--bg-card);
-}
-.project__history {
-  flex: 1;
-  min-height: 0;
-  padding: var(--talk-top) 0 var(--foot-room, 0px);
-  overflow: hidden auto;
-  overscroll-behavior-y: contain;
-}
 .project__closed {
   margin: auto;
 }
 .project-tabs {
   flex: 0 1 auto;
-}
-.project--phone > .project__chat {
-  --talk-side: 16px;
-  --talk-ground: var(--bg); /* that of the whole page, beneath what floats over it */
-  --cover: var(--bg);
-  background: var(--bg);
 }
 </style>

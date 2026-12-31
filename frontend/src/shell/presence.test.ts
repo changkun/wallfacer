@@ -47,7 +47,7 @@ describe('derivePresence', () => {
       ['Retry', 'Reviewing', { path: '/shipping/review', query: { folder: '/shop', number: '12' } }],
       ['New agent', 'Drafting', { path: '/settings', query: { tab: 'agents' } }],
       ['Claude', 'Testing', { path: '/settings', query: { tab: 'models' } }],
-      ['Chat', 'Committing', { path: '/projects/first', query: { chat: 'c2' } }],
+      ['Chat', 'Committing', { path: '/chat', query: { chat: 'c2' } }],
     ]);
   });
 

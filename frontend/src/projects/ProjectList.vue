@@ -5,11 +5,9 @@ import { computed, ref } from 'vue';
 import AppIcon from '../ui/AppIcon.vue';
 import { useProjectRows } from './projectRows';
 import ProjectRow from './ProjectRow.vue';
-import { FIRST } from './projects';
 
-const props = defineProps<{ /** There is room for the tiles alone. */ folded?: boolean; /** What the page of the first project shows has a row of its own elsewhere, which is marked. */ elsewhere?: boolean }>();
-const { listed: rows, others } = useProjectRows();
-const listed = computed(() => rows.value.map((r) => (props.elsewhere && r.project.id === FIRST ? { ...r, current: false } : r)));
+defineProps<{ /** There is room for the tiles alone. */ folded?: boolean }>();
+const { listed, others } = useProjectRows();
 const turned = ref(false);
 const all = computed(() => turned.value || others.value.some((r) => r.current));
 </script>

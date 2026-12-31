@@ -128,7 +128,8 @@ At the left, in the width of a text. It is the chat of the project that was used
 and **New chat** in it begins another one, which is then the one that is shown. There is no second kind of chat:
 an agent that was asked about a task yesterday answers in that chat, wherever it stands in the list.
 
-- `?chat=<id>` names a chat. `/chat/<id>` leads there.
+- `?chat=<id>` names a chat. A chat of no project has a page of its own as well, `/chat?chat=<id>`, on which nothing is beside it.
+  The page of General shows the same chats beside its work.
 - Below the field are the model and [what the agent may do](#what-the-agent-may-do).
 - The window over other pages stays, and shows the chat of the project that the page is about. It is not on this page.
 

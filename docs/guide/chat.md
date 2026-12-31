@@ -1,8 +1,9 @@
 # Chat
 
-In a chat you talk with an agent that reads the code in all folders of the workspace, answers questions, writes specs and takes them through their life. The same chats are in three places:
+In a chat you talk with an agent that reads the code in all folders of the workspace, answers questions, writes specs and takes them through their life. The same chats are in several places:
 
-- the page of a [project](projects.md), with the chats of this project;
+- a page of its own for a chat that belongs to no project;
+- the page of a [project](projects.md), with the chats of this project beside its work;
 - the **chat window** over the other pages: the chat button in the bar or the key `c` opens and closes it. Over a spec it opens with the last chat about this spec, or a new one;
 - the start page of [Plan](plan.md), while the workspace has no specs.
 
@@ -20,11 +21,11 @@ Without an account that is ready there is a button instead that leads to the set
 
 ## Chats
 
-**New chat** at the top of the sidebar, or `Cmd+Shift+O` / `Ctrl+Shift+O`, begins one on every page. It belongs to no project; **New** on the page of a project begins one there. It is made with its first message, so an unused one leaves nothing behind. A chat gets its name from what you asked. Its name is in the bar over the page; **Rename** and **Archive** are in the menu at the right of the bar and, on a computer, on the row in the list, and **Clear**, which deletes all messages, is in the menu.
+**New chat** at the top of the sidebar, or `Cmd+Shift+O` / `Ctrl+Shift+O`, begins one from every page. It belongs to no project and has a page for itself. To begin one that belongs to a project, open the project and press the clock at the top right and then **New**, or search for **New chat in** and the name of the project. A chat is made with its first message, so an unused one leaves nothing behind. A chat gets its name from what you asked. Its name is in the bar over the page; **Rename** and **Archive** are in the menu at the right of the bar and, on a computer, on the row in the list, and **Clear**, which deletes all messages, is in the menu.
 
-**Chats** in the sidebar lists the newest eight that belong to no project, and **All chats** below them leads to all of them. The menu of a row has **Rename**, **Archive**, **Clear** and the projects that the chat can move to.
+**Chats** in the sidebar lists the newest eight that belong to no project, and **All chats** below them leads to the list of all of them, as the clock at the top right of a chat does. The menu of a row has **Rename**, **Archive**, **Clear** and the projects that the chat can move to. A chat that you move is on the page of that project from then on.
 
-The list on the page of a project is ordered by the last message. A turning ring marks the chat in which the agent is answering, a blue dot one with an answer you have not seen, and a gold one a chat that made a task which waits for you. The tooltip of a chat says what came of it, such as "2 tasks, 1 waiting". Archived chats are at the foot of the list, where they can be restored or deleted. Drag the edge of the list to change its width. On a narrow screen the list is behind the clock at the top right. The arrow at the top left leads back to the beginning.
+The list is ordered by the last message. A turning ring marks the chat in which the agent is answering, a blue dot one with an answer you have not seen, and a gold one a chat that made a task which waits for you. The tooltip of a chat says what came of it, such as "2 tasks, 1 waiting". Archived chats are at the foot of the list, where they can be restored or deleted.
 
 Chats belong to their workspace. They are stored under `~/.latere/agent-sessions/`, and are there again after a restart.
 

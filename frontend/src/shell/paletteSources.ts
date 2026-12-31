@@ -13,7 +13,7 @@ import { fileIcon } from '../files/fileIcon';
 import { bestNames, loadFileNames, placesOf } from '../files/fileNames';
 import { usePagesStore } from '../files/pages';
 import { ago, date, instant } from '../lib/format';
-import { agentLink, eventLink, fileLink, noteLink, projectLink, workflowLink } from '../lib/links';
+import { agentLink, chatLink, eventLink, fileLink, noteLink, projectLink, workflowLink } from '../lib/links';
 import { basename, parentOf } from '../lib/paths';
 import { plainText } from '../lib/plainText';
 import { placeOf } from '../lib/wordPlace';
@@ -36,7 +36,7 @@ export function useChatSource(now: number) {
   if (!store.list.loading.value) void store.list.reload();
 
   const chats = computed(() => newestFirst(store.chats));
-  const open = (chat: ChatSession) => router.push(projectLink(chat.project ?? '', chat.id));
+  const open = (chat: ChatSession) => router.push(chatLink(chat.id, chat.project));
   const answers = (chat: ChatSession) => store.isAnswering(chat.id);
   const row = (chat: ChatSession): PaletteRow => {
     const answering = answers(chat);

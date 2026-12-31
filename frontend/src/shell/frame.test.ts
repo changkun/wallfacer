@@ -329,7 +329,7 @@ it('the key of a new chat leads to an empty one in no project', async () => {
   const { router } = await show(AppLayout, { pinia, at: '/shipping' });
   document.dispatchEvent(new KeyboardEvent('keydown', { key: 'O', shiftKey: true, ctrlKey: true, bubbles: true }));
   await settle();
-  expect(router.currentRoute.value.fullPath).toBe('/projects/first?chat=new&ws=one');
+  expect(router.currentRoute.value.fullPath).toBe('/chat?chat=new&ws=one');
 });
 
 it('the key of Plan leads there, and from there to the board', async () => {

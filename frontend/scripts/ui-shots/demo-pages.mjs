@@ -12,8 +12,8 @@ const SETTINGS = [
 export const LEFT_OUT = [CHAT.failed];
 
 export const PAGES = [
-  '/board', '/inbox', '/projects', '/projects/first', '/projects/first?view=history', '/projects/first?tab=work', '/projects/first?tab=plan', '/projects/first?tab=notes',
-  ...Object.values(CHAT).filter((id) => !LEFT_OUT.includes(id)).map((id) => `/projects/first?chat=${id}`),
+  '/board', '/inbox', '/projects', '/projects/first', '/projects/first?view=history', `/projects/first?chat=${CHAT.polling}`, '/projects/first?tab=work', '/projects/first?tab=plan', '/projects/first?tab=notes',
+  ...Object.values(CHAT).filter((id) => !LEFT_OUT.includes(id)).map((id) => `/chat?chat=${id}`), '/chat?chat=new', '/chat?view=history',
   '/plan', '/plan?view=columns', '/plan?view=map', '/plan?view=next', '/plan?spec=specs/reports/csv-export.md', `/plan?task=${TASK.signInPage}`,
   '/notes', '/schedule', '/schedule?view=week', '/schedule?tab=routines', '/shipping', '/shipping?tab=releases', '/shipping?tab=errors', '/shipping/review?folder=/home/me/agentlog&number=39',
   '/files', '/files?file=internal/entries/store.go&line=56', '/whiteboard', '/docs', '/docs/guide/board',
