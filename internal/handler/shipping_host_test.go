@@ -124,16 +124,24 @@ func TestShippingReviews_AreReadAndAnswered(t *testing.T) {
 	f.answers = map[string]any{"node": data("node", map[string]any{
 		"reviews": map[string]any{"nodes": []map[string]any{{"id": "R1", "state": "CHANGES_REQUESTED", "body": "Two things", "author": map[string]any{"login": "anna"}}}},
 		"reviewThreads": map[string]any{"nodes": []map[string]any{{"id": "T1", "path": "a.go", "line": 7, "comments": map[string]any{
-			"nodes": []map[string]any{{"body": "Use a map", "pullRequestReview": map[string]any{"id": "R1"}}},
+			"nodes": []map[string]any{{"body": "Use a map", "pullRequestReview": map[string]any{"id": "R1"}}, {"body": "It is one"}},
 		}}}},
+		"comments": map[string]any{"nodes": []map[string]any{{"body": "When is it out?", "author": map[string]any{"login": "cleo"}}}},
 	})}
 	rec := f.do(http.MethodGet, "/shipping/reviews?number=8&folder="+queryEscape(f.repo), "")
 	wantReply(t, rec, http.StatusOK, "")
-	reviews := decode[struct {
-		Reviews []github.Review `json:"reviews"`
-	}](t, rec).Reviews
+	said := decode[struct {
+		Reviews  []github.Review      `json:"reviews"`
+		Comments []github.PullComment `json:"comments"`
+	}](t, rec)
+	reviews := said.Reviews
 	if len(reviews) != 1 || reviews[0].Author != "anna" || !reviews[0].Changes || len(reviews[0].Comments) != 1 || reviews[0].Comments[0].Thread != "T1" || reviews[0].Comments[0].Line != 7 {
 		t.Errorf("reviews = %+v", reviews)
+	} else if replies := reviews[0].Comments[0].Replies; len(replies) != 1 || replies[0].Text != "It is one" {
+		t.Errorf("replies = %+v", replies)
+	}
+	if len(said.Comments) != 1 || said.Comments[0].Author != "cleo" || said.Comments[0].Text != "When is it out?" {
+		t.Errorf("comments = %+v", said.Comments)
 	}
 	wantReply(t, f.do(http.MethodGet, "/shipping/reviews?number=9&folder="+queryEscape(f.repo), ""), http.StatusNotFound, "pull_request_not_open")
 

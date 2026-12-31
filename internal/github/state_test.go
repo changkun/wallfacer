@@ -301,26 +301,46 @@ func TestReviewsHaveTheirComments(t *testing.T) {
 			{"id": "R1", "state": "COMMENTED", "body": "", "author": {"login": "eve"}, "authorCanPushToRepository": false, "submittedAt": "2026-12-25T10:00:00Z"},
 			{"id": "R2", "state": "CHANGES_REQUESTED", "body": "Two things.", "author": {"login": "anna"}, "authorCanPushToRepository": true, "submittedAt": "2026-12-25T11:00:00Z"},
 			{"id": "R3", "state": "PENDING", "body": "not sent", "author": {"login": "octo"}, "authorCanPushToRepository": true},
-			{"id": "R4", "state": "COMMENTED", "body": "", "author": {"login": "bob"}, "authorCanPushToRepository": true}
+			{"id": "R4", "state": "COMMENTED", "body": "", "author": {"login": "bob"}, "authorCanPushToRepository": true},
+			{"id": "R5", "state": "DISMISSED", "body": "", "author": {"login": "bob"}, "authorCanPushToRepository": true, "submittedAt": "2026-12-25T12:00:00Z"}
 		]},
 		"reviewThreads": {"nodes": [
-			{"id": "T1", "isResolved": false, "path": "a.go", "line": 7, "comments": {"nodes": [{"body": "Why?", "url": "c1", "pullRequestReview": {"id": "R2"}}]}},
-			{"id": "T2", "isResolved": true, "path": "b.go", "line": null, "comments": {"nodes": [{"body": "Typo", "url": "c2", "pullRequestReview": {"id": "R2"}}]}},
-			{"id": "T3", "isResolved": false, "path": "a.go", "line": 9, "comments": {"nodes": [{"body": "Run this", "url": "c3", "pullRequestReview": {"id": "R1"}}]}}
+			{"id": "T1", "isResolved": false, "path": "a.go", "line": 7, "diffSide": "RIGHT", "comments": {"nodes": [
+				{"body": "Why?", "url": "c1", "diffHunk": "@@ -5,2 +5,3 @@ func f() {\n \tone()\n+\ttwo()", "author": {"login": "anna"}, "pullRequestReview": {"id": "R2"}},
+				{"body": "It is faster.", "url": "c4", "createdAt": "2026-12-25T12:00:00Z", "author": {"login": "octo"}, "pullRequestReview": {"id": "R4", "state": "COMMENTED"}},
+				{"body": "not sent", "author": {"login": "octo"}, "pullRequestReview": {"id": "R3", "state": "PENDING"}}
+			]}},
+			{"id": "T2", "isResolved": true, "path": "b.go", "line": null, "diffSide": "LEFT", "comments": {"nodes": [{"body": "Typo", "url": "c2", "diffHunk": "@@ -1 +0,0 @@\n-colour of it", "pullRequestReview": {"id": "R2"}}]}},
+			{"id": "T3", "isResolved": false, "path": "a.go", "line": 9, "comments": {"nodes": [{"body": "Run this", "url": "c3", "pullRequestReview": {"id": "R1"}}]}},
+			{"id": "T4", "path": "a.go", "comments": {"nodes": []}},
+			{"id": "T5", "path": "a.go", "line": 3, "comments": {"nodes": [{"body": "Rename it", "url": "c5", "pullRequestReview": {"id": "R5", "state": "DISMISSED"}}]}}
+		]},
+		"comments": {"nodes": [
+			{"body": "Nice work", "url": "i1", "createdAt": "2026-12-25T09:00:00Z", "author": {"login": "eve"}},
+			{"body": "Buy this", "url": "i2", "createdAt": "2026-12-25T09:30:00Z", "isMinimized": true, "author": {"login": "spam"}},
+			{"body": "Coverage 91 %", "url": "i3", "createdAt": "2026-12-25T10:30:00Z"}
 		]}
 	}}}`, "addPullRequestReviewThreadReply": `{"data": {}}`})
-	reviews, err := c.Reviews(t.Context(), "PR_8")
+	said, err := c.Discussion(t.Context(), "PR_8")
 	if err != nil {
 		t.Fatal(err)
 	}
+	reviews := said.Reviews
 	ten := time.Date(2026, 12, 25, 10, 0, 0, 0, time.UTC)
 	if want := []github.Review{
-		{ID: "R1", Author: "eve", At: ten, Comments: []github.ReviewComment{{Thread: "T3", Path: "a.go", Line: 9, Text: "Run this", URL: "c3"}}},
+		{ID: "R1", Author: "eve", At: ten, Comments: []github.ReviewComment{{Thread: "T3", Path: "a.go", Line: 9, Text: "Run this", URL: "c3", Replies: []github.PullComment{}}}},
 		{ID: "R2", Author: "anna", Known: true, Changes: true, Text: "Two things.", At: ten.Add(time.Hour), Comments: []github.ReviewComment{
-			{Thread: "T1", Path: "a.go", Line: 7, Text: "Why?", URL: "c1"}, {Thread: "T2", Resolved: true, Path: "b.go", Text: "Typo", URL: "c2"},
+			{Thread: "T1", Path: "a.go", Line: 7, Code: "\ttwo()", Text: "Why?", URL: "c1", Replies: []github.PullComment{{Author: "octo", Text: "It is faster.", URL: "c4", At: ten.Add(2 * time.Hour)}}},
+			{Thread: "T2", Resolved: true, Path: "b.go", Removed: true, Code: "colour of it", Text: "Typo", URL: "c2", Replies: []github.PullComment{}},
 		}},
+		{ID: "R5", Author: "bob", Known: true, At: ten.Add(2 * time.Hour), Comments: []github.ReviewComment{{Thread: "T5", Path: "a.go", Line: 3, Text: "Rename it", URL: "c5", Replies: []github.PullComment{}}}},
 	}; !reflect.DeepEqual(reviews, want) {
 		t.Errorf("reviews = %+v,\nwant %+v", reviews, want)
+	}
+	if want := []github.PullComment{
+		{Author: "eve", Text: "Nice work", URL: "i1", At: ten.Add(-time.Hour)}, {Author: "ghost", Text: "Coverage 91 %", URL: "i3", At: ten.Add(30 * time.Minute)},
+	}; !reflect.DeepEqual(said.Comments, want) {
+		t.Errorf("comments = %+v,\nwant %+v", said.Comments, want)
 	}
 	if err := c.Answer(t.Context(), "T1", "Because of the lock."); err != nil {
 		t.Errorf("Answer: %v", err)

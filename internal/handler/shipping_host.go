@@ -220,16 +220,18 @@ func (b *Board) openPull(w http.ResponseWriter, r *http.Request, place shipping.
 	return github.Pull{}, false
 }
 
-// reviewList has the reviews of a pull request, oldest first.
+// reviewList has what was written about a pull request, each list oldest first.
 //
 //ts:export PullReviews
 type reviewList struct {
 	Reviews []github.Review `json:"reviews"`
+	// Comments are below the pull request and on no line.
+	Comments []github.PullComment `json:"comments"`
 	// Told has the IDs of those that the agent of its task was sent.
 	Told []string `json:"told"`
 }
 
-// ShippingReviews answers with what others wrote about a pull request.
+// ShippingReviews answers with what was written about a pull request.
 func (b *Board) ShippingReviews(w http.ResponseWriter, r *http.Request) {
 	q := r.URL.Query()
 	place, ok := b.placeOf(w, r, q.Get("folder"))
@@ -241,14 +243,14 @@ func (b *Board) ShippingReviews(w http.ResponseWriter, r *http.Request) {
 	if !ok {
 		return
 	}
-	reviews, err := b.github.Reviews(r.Context(), pull.ID)
+	said, err := b.github.Discussion(r.Context(), pull.ID)
 	if err != nil {
 		failGitHub(w, r, err)
 		return
 	}
-	answer := reviewList{Reviews: append([]github.Review{}, reviews...), Told: []string{}}
+	answer := reviewList{Reviews: said.Reviews, Comments: said.Comments, Told: []string{}}
 	task, _ := taskOf(b.store.ListTasks(r.Context(), true), q.Get("folder"), pull)
-	for _, review := range reviews {
+	for _, review := range said.Reviews {
 		if shipping.WasToldOf(task.Told, review.ID) {
 			answer.Told = append(answer.Told, review.ID)
 		}

@@ -82,6 +82,8 @@ type Pull struct {
 	// Reviews is how many say something, for the pull request of a task. Those of
 	// others are read on the host.
 	Reviews int `json:"reviews"`
+	// Comments is how many were written below it, for the pull request of a task.
+	Comments int `json:"comments"`
 	// Tell is true when there is something to send to the agent of its task.
 	Tell bool `json:"tell"`
 	// Update is true when it is behind and a sync of its task changes that.
@@ -570,7 +572,7 @@ func (s Source) pull(p github.Pull) *Pull {
 	return &Pull{
 		Number: p.Number, Title: p.Title, URL: p.URL, Author: p.Author, Draft: p.Draft, Head: p.Head, Checks: p.Checks,
 		Review: p.Review, AskedBy: append([]string{}, p.AskedBy...), WaitsForMe: p.WaitsForMe, Conflict: p.Conflict, Behind: p.Behind, Ready: p.Ready, Auto: p.Auto, Queue: p.Queue,
-		Merge: s.Known.State.Rules.WayToMerge(p), Reviews: len(p.Reviews),
+		Merge: s.Known.State.Rules.WayToMerge(p), Reviews: len(p.Reviews), Comments: p.Comments,
 	}
 }
 

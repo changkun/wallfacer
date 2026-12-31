@@ -1170,7 +1170,7 @@ export interface Routes {
     };
     answer: Saved;
   };
-  /** What others wrote about an open pull request, by its folder and number. */
+  /** What was written about an open pull request, by its folder and number: reviews with their comments on lines and the replies, and comments below it. */
   'GET /shipping/reviews': {
     answer: PullReviews;
   };

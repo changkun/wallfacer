@@ -178,7 +178,7 @@ func reviewOf(p *Pull) StageState {
 	case github.ReviewNeeded:
 		return StageWaits
 	}
-	if p.Reviews > 0 {
+	if p.Reviews > 0 || p.Comments > 0 {
 		return StageWaits // for whoever reads them
 	}
 	return stageUnknown

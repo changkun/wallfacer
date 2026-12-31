@@ -43,6 +43,9 @@ type Pull struct {
 	// Reviews are the newest reviews that say something about the code, oldest
 	// first. They are only known of a pull request that was asked for.
 	Reviews []ReviewMark
+	// Comments is how many were written below it, on no line. They are only counted
+	// for a pull request that was asked for.
+	Comments int
 }
 
 // A ReviewMark names a review without what it says.
@@ -103,6 +106,7 @@ const pullFields = `fragment pull on PullRequest {
 // their reviews would make the query cost four times as much.
 const askedFields = `fragment asked on PullRequest {
 	reviews(last: 20) { nodes { id state body authorCanPushToRepository comments(first: 1) { nodes { replyTo { id } } } } }
+	comments { totalCount }
 }`
 
 type account struct {
@@ -144,8 +148,11 @@ type pullNode struct {
 			Reviewer *account `json:"requestedReviewer"`
 		} `json:"nodes"`
 	} `json:"reviewRequests"`
-	Rollup *rollup      `json:"statusCheckRollup"`
-	Said   *reviewMarks `json:"reviews"`
+	Rollup   *rollup      `json:"statusCheckRollup"`
+	Said     *reviewMarks `json:"reviews"`
+	Comments struct {
+		Total int `json:"totalCount"`
+	} `json:"comments"`
 }
 
 type reviewMarks struct {
@@ -237,6 +244,7 @@ func (n pullNode) pull(me string) Pull {
 	if n.Said != nil {
 		p.Reviews = n.Said.marks()
 	}
+	p.Comments = n.Comments.Total
 	for _, r := range n.Requests.Nodes {
 		p.WaitsForMe = p.WaitsForMe || r.Reviewer != nil && r.Reviewer.Login == me
 	}
@@ -444,19 +452,82 @@ type ReviewComment struct {
 	Thread   string `json:"thread"` // to answer in
 	Resolved bool   `json:"resolved"`
 	Path     string `json:"path"`
-	Line     int    `json:"line"` // 0 for a comment on the file, or on a line that is gone
-	Text     string `json:"text"`
-	URL      string `json:"url"`
+	Line     int    `json:"line"`    // 0 for a comment on the file, or on a line that is gone
+	Removed  bool   `json:"removed"` // the line is one that the changes take out
+	// Code is what the line said when the comment was written.
+	Code string `json:"code"`
+	Text string `json:"text"`
+	URL  string `json:"url"`
+	// Replies are what was answered, by anybody, oldest first.
+	Replies []PullComment `json:"replies"`
 }
 
-const reviewsQuery = `query($id: ID!) { node(id: $id) { ... on PullRequest {
+// A PullComment is what one person wrote: a reply to a comment on a line, or a comment below the
+// pull request.
+//
+//ts:export
+type PullComment struct {
+	Author string    `json:"author"`
+	Text   string    `json:"text"`
+	URL    string    `json:"url"`
+	At     time.Time `json:"at"`
+}
+
+// A Discussion is all that was written about a pull request.
+type Discussion struct {
+	// Reviews are those that were sent, oldest first. One that was dismissed decides nothing any
+	// more, and its words stay. One that has neither a text nor a comment and does not decide is
+	// left out.
+	Reviews []Review
+	// Comments are below the pull request and on no line, oldest first.
+	Comments []PullComment
+}
+
+const discussionQuery = `query($id: ID!) { node(id: $id) { ... on PullRequest {
 	reviews(last: 30) { nodes { id state body url submittedAt authorCanPushToRepository author { login } } }
-	reviewThreads(last: 100) { nodes { id isResolved path line comments(first: 1) { nodes { body url pullRequestReview { id } } } } }
+	reviewThreads(last: 100) { nodes { id isResolved path line diffSide comments(first: 50) { nodes {
+		body url createdAt author { login } diffHunk pullRequestReview { id state }
+	} } } }
+	comments(last: 50) { nodes { body url createdAt isMinimized author { login } } }
 } } }`
 
-// Reviews returns the reviews of a pull request that were sent, oldest first. A
-// review that has neither a text nor a comment and does not decide is left out.
+// commentNode is a comment as GitHub has it, on a line or below the pull request.
+type commentNode struct {
+	Body   string    `json:"body"`
+	URL    string    `json:"url"`
+	At     time.Time `json:"createdAt"`
+	Author *account  `json:"author"`
+	// Hidden is for one that somebody has hidden, as spam or as outdated.
+	Hidden bool `json:"isMinimized"`
+	// Hunk is the part of the changes that ends with the line.
+	Hunk   string `json:"diffHunk"`
+	Review struct {
+		ID    string `json:"id"`
+		State string `json:"state"`
+	} `json:"pullRequestReview"`
+}
+
+func (n commentNode) comment() PullComment {
+	return PullComment{Author: n.Author.name(), Text: n.Body, URL: n.URL, At: n.At}
+}
+
+// code returns the line that the comment is on, without the sign before it.
+func (n commentNode) code() string {
+	last := n.Hunk[strings.LastIndexByte(n.Hunk, '\n')+1:]
+	if last == "" || strings.HasPrefix(last, "@@") {
+		return ""
+	}
+	return last[1:]
+}
+
+// Reviews returns the reviews of the [Discussion] of a pull request.
 func (c *Connection) Reviews(ctx context.Context, id string) ([]Review, error) {
+	d, err := c.Discussion(ctx, id)
+	return d.Reviews, err
+}
+
+// Discussion returns what was written about a pull request.
+func (c *Connection) Discussion(ctx context.Context, id string) (Discussion, error) {
 	var answer struct {
 		Node struct {
 			Reviews struct {
@@ -476,38 +547,51 @@ func (c *Connection) Reviews(ctx context.Context, id string) ([]Review, error) {
 					Resolved bool   `json:"isResolved"`
 					Path     string `json:"path"`
 					Line     int    `json:"line"`
+					Side     string `json:"diffSide"`
 					Comments struct {
-						Nodes []struct {
-							Body   string `json:"body"`
-							URL    string `json:"url"`
-							Review struct {
-								ID string `json:"id"`
-							} `json:"pullRequestReview"`
-						} `json:"nodes"`
+						Nodes []commentNode `json:"nodes"`
 					} `json:"comments"`
 				} `json:"nodes"`
 			} `json:"reviewThreads"`
+			Comments struct {
+				Nodes []commentNode `json:"nodes"`
+			} `json:"comments"`
 		} `json:"node"`
 	}
-	if err := c.graph(ctx, reviewsQuery, map[string]any{"id": id}, &answer); err != nil {
-		return nil, fmt.Errorf("read the reviews: %w", err)
+	if err := c.graph(ctx, discussionQuery, map[string]any{"id": id}, &answer); err != nil {
+		return Discussion{}, fmt.Errorf("read the reviews: %w", err)
 	}
 	comments := map[string][]ReviewComment{} // by review
 	for _, t := range answer.Node.Threads.Nodes {
-		for _, first := range t.Comments.Nodes {
-			comments[first.Review.ID] = append(comments[first.Review.ID],
-				ReviewComment{Thread: t.ID, Resolved: t.Resolved, Path: t.Path, Line: t.Line, Text: first.Body, URL: first.URL})
+		if len(t.Comments.Nodes) == 0 {
+			continue
+		}
+		first := t.Comments.Nodes[0]
+		said := ReviewComment{
+			Thread: t.ID, Resolved: t.Resolved, Path: t.Path, Line: t.Line, Removed: t.Side == "LEFT", Code: first.code(),
+			Text: first.Body, URL: first.URL, Replies: []PullComment{},
+		}
+		for _, n := range t.Comments.Nodes[1:] {
+			// One that the person has begun on GitHub is not sent yet.
+			if n.Review.State != "PENDING" {
+				said.Replies = append(said.Replies, n.comment())
+			}
+		}
+		comments[first.Review.ID] = append(comments[first.Review.ID], said)
+	}
+	all := Discussion{Reviews: []Review{}, Comments: []PullComment{}}
+	for _, n := range answer.Node.Comments.Nodes {
+		if !n.Hidden {
+			all.Comments = append(all.Comments, n.comment())
 		}
 	}
-	var all []Review
 	for _, n := range answer.Node.Reviews.Nodes {
 		r := Review{
 			ID: n.ID, Author: n.Author.name(), Known: n.CanPush, Changes: n.State == "CHANGES_REQUESTED", Approves: n.State == "APPROVED",
-			Text: n.Body, URL: n.URL, At: n.SubmittedAt, Comments: comments[n.ID],
+			Text: n.Body, URL: n.URL, At: n.SubmittedAt, Comments: append([]ReviewComment{}, comments[n.ID]...),
 		}
-		sent := n.State != "PENDING" && n.State != "DISMISSED"
-		if sent && (r.Changes || r.Approves || r.Text != "" || len(r.Comments) > 0) {
-			all = append(all, r)
+		if n.State != "PENDING" && (r.Changes || r.Approves || r.Text != "" || len(r.Comments) > 0) {
+			all.Reviews = append(all.Reviews, r)
 		}
 	}
 	return all, nil

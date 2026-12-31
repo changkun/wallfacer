@@ -1436,7 +1436,7 @@
       "method": "GET",
       "pattern": "/api/o/{org}/w/{workspace}/shipping/reviews",
       "name": "ShippingReviews",
-      "description": "What others wrote about an open pull request, by its folder and number.",
+      "description": "What was written about an open pull request, by its folder and number: reviews with their comments on lines and the replies, and comments below it.",
       "tags": [
         "shipping",
         "github"

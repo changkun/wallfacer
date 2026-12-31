@@ -2874,6 +2874,17 @@ export interface ProjectSpec {
   path: string;
 }
 
+/**
+ * A PullComment is what one person wrote: a reply to a comment on a line, or a comment below the
+ * pull request.
+ */
+export interface PullComment {
+  author: string;
+  text: string;
+  url: string;
+  at: string;
+}
+
 /** A Reading is what agents have found in a pull request, or how far they are. */
 export interface PullReading {
   /** the commit that they read */
@@ -2946,9 +2957,11 @@ export interface PullReview {
   comments: ReviewComment[];
 }
 
-/** reviewList has the reviews of a pull request, oldest first. */
+/** reviewList has what was written about a pull request, each list oldest first. */
 export interface PullReviews {
   reviews: PullReview[];
+  /** Comments are below the pull request and on no line. */
+  comments: PullComment[];
   /** Told has the IDs of those that the agent of its task was sent. */
   told: string[];
 }
@@ -3122,8 +3135,14 @@ export interface ReviewComment {
   path: string;
   /** 0 for a comment on the file, or on a line that is gone */
   line: number;
+  /** the line is one that the changes take out */
+  removed: boolean;
+  /** Code is what the line said when the comment was written. */
+  code: string;
   text: string;
   url: string;
+  /** Replies are what was answered, by anybody, oldest first. */
+  replies: PullComment[];
 }
 
 /** Fault is something that a reviewer has against the work, in one sentence. */
@@ -3705,6 +3724,8 @@ export interface ShippingPull {
    * others are read on the host.
    */
   reviews: number;
+  /** Comments is how many were written below it, for the pull request of a task. */
+  comments: number;
   /** Tell is true when there is something to send to the agent of its task. */
   tell: boolean;
   /** Update is true when it is behind and a sync of its task changes that. */

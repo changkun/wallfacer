@@ -908,7 +908,7 @@ var Routes = []Route{
 	},
 	{
 		Method: http.MethodGet, Pattern: InWorkspace + "/shipping/reviews", Name: "ShippingReviews",
-		Description: "What others wrote about an open pull request, by its folder and number.",
+		Description: "What was written about an open pull request, by its folder and number: reviews with their comments on lines and the replies, and comments below it.",
 		Tags:        []string{"shipping", "github"},
 	},
 	{
