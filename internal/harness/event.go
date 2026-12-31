@@ -116,20 +116,59 @@ func Shorten(text string) string {
 	return strings.ToValidUTF8(head, "") + "\n…\n" + strings.ToValidUTF8(tail, "")
 }
 
+// OnKind says what kind of thing a tool is used on.
+type OnKind int
+
+// The kinds of things.
+const (
+	OnNothing OnKind = iota // or something that is not known
+	OnCommand
+	OnFile  // or a folder
+	OnWords // that are searched for
+	OnAddress
+	OnPrompt // for another agent
+)
+
+// usedOn has the names that the programs give to what a tool is used on. The first one that a tool
+// was given counts, so whoever looks for something in a folder is about the words.
+var usedOn = []struct {
+	name string
+	kind OnKind
+}{
+	{"command", OnCommand},
+	{"cmd", OnCommand},
+	{"file_path", OnFile},
+	{"filePath", OnFile},
+	{"pattern", OnWords},
+	{"query", OnWords},
+	{"url", OnAddress},
+	{"path", OnFile},
+	{"prompt", OnPrompt},
+}
+
+// UsedOn returns what the tool is used on, and of which kind that is.
+func (t ToolCall) UsedOn() (OnKind, string) {
+	var input map[string]any
+	if json.Unmarshal(t.Input, &input, jsonopt.Read) != nil {
+		return OnNothing, ""
+	}
+	for _, one := range usedOn {
+		if on, ok := input[one.name].(string); ok && on != "" {
+			return one.kind, on
+		}
+	}
+	return OnNothing, ""
+}
+
 // On returns what the tool is used on: the command, the file, or what is searched for. It is
 // empty for a tool that is not known to have such a thing.
 func (t ToolCall) On() string {
-	var input map[string]any
-	if json.Unmarshal(t.Input, &input, jsonopt.Read) != nil {
-		return ""
-	}
-	for _, name := range []string{"command", "cmd", "file_path", "filePath", "pattern", "query", "url", "path", "prompt"} {
-		if on, ok := input[name].(string); ok && on != "" {
-			return on
-		}
-	}
-	return ""
+	_, on := t.UsedOn()
+	return on
 }
+
+// StartsAgent reports whether another agent works while the tool is in use, see Helper of [Event].
+func (t ToolCall) StartsAgent() bool { return t.Name == "Task" || t.Name == "Agent" }
 
 // Usage is what a run has used. InputTokens leaves out what came from the cache.
 //
@@ -230,6 +269,9 @@ func (o *Output) Words() string { return cmp.Or(o.Answer, strings.Join(o.Said, "
 type Listener struct {
 	Output
 
+	// Heard gets each event that is written, when it is set.
+	Heard func(Event)
+
 	program Harness
 	to      io.Writer
 	rest    []byte
@@ -313,6 +355,9 @@ func (l *Listener) Tell(e Event) {
 			return
 		}
 		e = Event{Kind: KindUsed, Usage: new(l.SoFar), At: e.At}
+	}
+	if l.Heard != nil {
+		l.Heard(e)
 	}
 	if line, err := json.Marshal(e, jsonopt.Write); err == nil { // it can only fail on the input of a tool, which was read from JSON
 		_, _ = l.to.Write(append(line, '\n')) // see Listen
