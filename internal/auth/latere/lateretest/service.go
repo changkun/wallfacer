@@ -38,8 +38,11 @@ type Service struct {
 
 	mu            sync.Mutex
 	person        string
+	organization  string // see SignInFor
 	organizations []Organization
 	noCodes       bool          // no program gets a code
+	codesAre      string        // see AnswerCodes
+	traced        bool          // see Traced
 	lasts         time.Duration // an access token
 	audiences     []string      // that a program gets a token for
 	away          bool
@@ -98,6 +101,9 @@ func (s *Service) with(change func()) {
 // SignInAs has the next sign-in be of another person.
 func (s *Service) SignInAs(person string) { s.with(func() { s.person = person }) }
 
+// SignInFor has the next sign-in that nobody asks an organization for be for this one.
+func (s *Service) SignInFor(organization string) { s.with(func() { s.organization = organization }) }
+
 // PutIn says which organizations the person is in.
 func (s *Service) PutIn(organizations ...Organization) {
 	s.with(func() { s.organizations = organizations })
@@ -105,6 +111,17 @@ func (s *Service) PutIn(organizations ...Organization) {
 
 // RefuseCodes has the service give no codes, as to a program that is not registered for them.
 func (s *Service) RefuseCodes() { s.with(func() { s.noCodes = true }) }
+
+// AnswerCodes has the person not confirm the next codes: "authorization_pending" while they have
+// not said anything, "access_denied" after they said no, and "" to confirm them again.
+func (s *Service) AnswerCodes(with string) { s.with(func() { s.codesAre = with }) }
+
+// Traced reports whether each request so far has said to which trace it belongs.
+func (s *Service) Traced() bool {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	return s.traced
+}
 
 // LetTokensLast says how long the access tokens from now on hold.
 func (s *Service) LetTokensLast(d time.Duration) { s.with(func() { s.lasts = d }) }
@@ -150,7 +167,7 @@ func (s *Service) Holds(refresh string) bool {
 func (s *Service) SignIn(client string) (access, refresh string) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	return s.give(&grant{client: client})
+	return s.give(&grant{client: client, org: s.organization})
 }
 
 // SaveSignIn has this computer be signed in with a program, as the latere command saves it. The
@@ -178,6 +195,13 @@ func (s *Service) SaveSignIn(file, client string) (refresh string) {
 	return refresh
 }
 
+// TokenFor returns a token that shows the person to another service.
+func (s *Service) TokenFor(audience string) string {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	return Token(s.t, s.key, s.person, audience, time.Now().Add(time.Hour))
+}
+
 func (s *Service) give(g *grant) (access, refresh string) {
 	s.given++
 	access = signed(s.t, s.key, map[string]any{
@@ -198,6 +222,7 @@ func (s *Service) serve(w http.ResponseWriter, r *http.Request) {
 		_ = r.ParseForm()
 		form = r.PostForm
 	}
+	s.traced = (s.traced || len(s.calls) == 0) && r.Header.Get("traceparent") != ""
 	s.calls[r.URL.Path] = append(s.calls[r.URL.Path], form)
 	if s.away {
 		w.WriteHeader(http.StatusServiceUnavailable)
@@ -250,6 +275,11 @@ func (s *Service) token(w http.ResponseWriter, form url.Values) {
 		}
 		was.spent = true
 		g.of, g.org = was, was.org
+	default:
+		if s.codesAre != "" {
+			refuse(w, s.codesAre)
+			return
+		}
 	}
 	access, refresh := s.give(g)
 	answer := map[string]any{"access_token": access, "refresh_token": refresh, "token_type": "Bearer", "expires_in": int(s.lasts.Seconds())}

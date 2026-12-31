@@ -23,6 +23,7 @@ import (
 	"net/http"
 	"net/url"
 	"os"
+	"regexp"
 	"strings"
 	"sync/atomic"
 	"time"
@@ -50,6 +51,9 @@ var (
 	ErrEnded = errors.New("the sign-in at Latere has ended")
 	// ErrElsewhere is that the sign-in of this computer is at another service.
 	ErrElsewhere = errors.New("this computer is signed in at another service")
+	// ErrNotGiven is that the service gives no token for another service. The person has signed in
+	// with a program that it knows nothing of the kind about.
+	ErrNotGiven = errors.New("the sign-in service gives no token for this")
 	// ErrNameless is that the sign-in does not say who has signed in.
 	ErrNameless = errors.New("the sign-in of this computer names nobody")
 )
@@ -76,6 +80,15 @@ const (
 	// for this program.
 	BrowserReturnsTo = "http://localhost:8080/callback"
 )
+
+// Settings returns the service and the program that the AUTH_ variables name. What none of them
+// says is left empty, see [Open].
+func Settings(lookup func(name string) string) oidc.Config {
+	return oidc.Config{
+		AuthURL: lookup("AUTH_URL"), ClientID: lookup("AUTH_CLIENT_ID"), ClientSecret: lookup("AUTH_CLIENT_SECRET"),
+		RedirectURL: lookup("AUTH_REDIRECT_URL"), CookieKey: lookup("AUTH_COOKIE_KEY"),
+	}
+}
 
 // Open returns what keeps the sign-in at the service that config names. What config leaves empty
 // is that of this program at Latere. issuer is how the tokens name the service, when that is not
@@ -301,14 +314,24 @@ func (k *Keeper) revoke(ctx context.Context, s saved) error {
 	return nil
 }
 
+// tokenRefused finds the answer that no token is given. The library has no type for it, and
+// writes the status of the service into its error.
+var tokenRefused = regexp.MustCompile(`^oidc: actor token for .*?: 4\d\d: `)
+
 // Actor returns a token with which the person who is signed in can be shown to another service.
-// The service has to know the program that the person signed in with, and to have allowed it to
-// do that.
+// The service has to have allowed that to the program with which the person signed in, else it
+// fails with [ErrNotGiven].
 func (k *Keeper) Actor(ctx context.Context, audience string) (string, error) {
 	token, err := k.Token(ctx)
 	if err != nil {
 		return "", err
 	}
 	actor, _, err := k.client.ActorToken(ctx, &oidc.Session{AccessToken: token}, audience)
-	return actor, err
+	if err == nil {
+		return actor, nil
+	}
+	if tokenRefused.MatchString(err.Error()) {
+		return "", fmt.Errorf("%w: %w", ErrNotGiven, err)
+	}
+	return "", fmt.Errorf("ask Latere for a token: %w", err)
 }
