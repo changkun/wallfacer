@@ -8,18 +8,14 @@ import (
 	"encoding/json/v2"
 	"net/http"
 	"net/http/httptest"
-	"os"
-	"path/filepath"
 	"strings"
 	"testing"
 	"time"
 
 	"latere.ai/x/wallfacer/internal/envconfig"
 	"latere.ai/x/wallfacer/internal/pkg/jsonopt"
-	"latere.ai/x/wallfacer/internal/runner"
 	"latere.ai/x/wallfacer/internal/runner/runnertest"
 	"latere.ai/x/wallfacer/internal/store"
-	"latere.ai/x/wallfacer/internal/store/storetest"
 	"latere.ai/x/wallfacer/internal/testenv/testwait"
 )
 
@@ -27,22 +23,8 @@ import (
 // real env file so that UpdateEnvConfig can write to it.
 func newTestHandlerWithEnv(t *testing.T) (*Board, string) {
 	t.Helper()
-	storeDir := t.TempDir()
-	s, err := storetest.NewFileStore(t, storeDir)
-	if err != nil {
-		t.Fatal(err)
-	}
-	envPath := filepath.Join(t.TempDir(), ".env")
-	// Create an empty env file so envconfig.Update can write to it.
-	if err := os.WriteFile(envPath, []byte{}, 0644); err != nil {
-		t.Fatal(err)
-	}
-	r := runner.NewRunner(s, runner.RunnerConfig{WorktreesDir: t.TempDir(), AgentNice: -1, EnvFile: envPath, Binaries: runnertest.Programs()})
-	t.Cleanup(s.WaitCompaction)
-	t.Cleanup(r.Shutdown)
-
-	h := newHandler(t, s, r, t.TempDir(), nil, nil)
-	return h, envPath
+	s, r := runnertest.Real(t)
+	return newHandler(t, s, r, t.TempDir(), nil, nil), r.EnvFile()
 }
 
 // TestUpdateEnvConfig_TriggersAutoPromote verifies that updating

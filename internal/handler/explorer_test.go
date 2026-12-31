@@ -1061,7 +1061,7 @@ func TestTaskPromptsEndpoint_NamesATaskWithoutATitleByItsText(t *testing.T) {
 }
 
 // symlinkedWorkspace returns a workspace path that is a symlink to a real
-// directory, the shape macOS gives every t.TempDir under /tmp.
+// directory, as macOS gives every t.TempDir below /tmp.
 func symlinkedWorkspace(t *testing.T) (link, target string) {
 	t.Helper()
 	target = t.TempDir()
@@ -1074,7 +1074,10 @@ func symlinkedWorkspace(t *testing.T) (link, target string) {
 
 func TestIsWithinWorkspace_SymlinkedRoot(t *testing.T) {
 	t.Parallel()
-	link, target := symlinkedWorkspace(t)
+	target, link := t.TempDir(), filepath.Join(t.TempDir(), "ws") // as macOS gives every t.TempDir below /tmp
+	if err := os.Symlink(target, link); err != nil {
+		t.Skip("symlinks not supported on this platform")
+	}
 	sub := filepath.Join(target, "sub")
 	if err := os.Mkdir(sub, 0o755); err != nil {
 		t.Fatal(err)

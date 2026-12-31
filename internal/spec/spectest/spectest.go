@@ -5,6 +5,7 @@
 package spectest
 
 import (
+	"fmt"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -82,6 +83,27 @@ func Read(t *testing.T, ws, path string) string {
 	return string(content)
 }
 
+// Parse returns the spec in a file below the folder ws.
+func Parse(t *testing.T, ws, path string) *spec.Spec {
+	t.Helper()
+	s, err := spec.ParseFile(filepath.Join(ws, filepath.FromSlash(path)))
+	must(t, err)
+	return s
+}
+
+// Status returns the status of a spec of the folder ws, which can have been archived since it was
+// at path.
+func Status(t *testing.T, ws, path string) spec.Status {
+	t.Helper()
+	f, found := spec.Find(In(ws), path)
+	if !found {
+		t.Fatalf("spec %q not found in %s", path, ws)
+	}
+	s, err := f.Read()
+	must(t, err)
+	return s.Status
+}
+
 // WriteSpec creates the spec name below ws/specs with the given header.
 func WriteSpec(t *testing.T, ws, name, status, body string, dependsOn, affects []string) {
 	t.Helper()
@@ -95,4 +117,15 @@ func WriteSpec(t *testing.T, ws, name, status, body string, dependsOn, affects [
 		"\ndepends_on:"+list(dependsOn)+"affects:"+list(affects)+
 		"effort: small\ncreated: 2026-01-01\nupdated: 2026-01-02\nauthor: test\n---\n\n"+
 		"# "+name+"\n\n"+body+"\n")
+}
+
+// Roadmap returns an index of specs, which has a row for each path and the status that follows it.
+func Roadmap(pathsAndCells ...string) string {
+	var b strings.Builder
+	b.WriteString("# Specs\n\n| Spec | Status | Delivers |\n|---|---|---|\n")
+	for i := 0; i < len(pathsAndCells); i += 2 {
+		path := strings.TrimPrefix(pathsAndCells[i], "specs/")
+		fmt.Fprintf(&b, "| [%s](%s) | %s | Drafted |\n", path, path, pathsAndCells[i+1])
+	}
+	return b.String()
 }

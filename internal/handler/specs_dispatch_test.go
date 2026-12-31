@@ -469,8 +469,8 @@ func TestUndispatchSpecs_NotDispatched(t *testing.T) {
 // and may have been changed since.
 func TestCompletionHook_OnlyTheFirstLanding(t *testing.T) {
 	t.Parallel()
-	_, ws := newDispatchTestHandler(t)
-	writeTestSpec(t, ws, "specs/local/hooktest.md", testSpecValidated)
+	ws := t.TempDir()
+	spectest.Write(t, ws, "specs/local/hooktest.md", spectest.Validated)
 	SpecCompletionHook(func() []spec.Place { return spectest.In(ws) }, nil)(store.Task{
 		SpecSourcePath: "specs/local/hooktest.md", Merges: make([]store.Merge, 2),
 	})

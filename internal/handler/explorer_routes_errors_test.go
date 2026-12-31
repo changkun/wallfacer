@@ -16,6 +16,7 @@ import (
 	"time"
 
 	"latere.ai/x/wallfacer/internal/pkg/jsonopt"
+	"latere.ai/x/wallfacer/internal/testenv"
 	"latere.ai/x/wallfacer/internal/testenv/testwait"
 )
 
@@ -60,7 +61,7 @@ func TestExplorerRoute_FileWithoutPermission(t *testing.T) {
 	h := newStaticWorkspaceHandler(t, []string{ws})
 	path := filepath.Join(ws, "a.txt")
 	writeTestSpec(t, ws, "a.txt", "before")
-	makeReadOnlyDir(t, ws)
+	testenv.MakeReadOnly(t, ws)
 
 	if rec := writeThroughExplorer(t, h, ws, path, "after"); rec.Code != http.StatusInternalServerError {
 		t.Errorf("write status = %d, want 500", rec.Code)

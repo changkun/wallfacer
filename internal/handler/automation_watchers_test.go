@@ -18,6 +18,8 @@ import (
 	"github.com/google/uuid"
 
 	"latere.ai/x/wallfacer/internal/runner/runnertest"
+	"latere.ai/x/wallfacer/internal/spec/spectest"
+	"latere.ai/x/wallfacer/internal/testenv/testrepo"
 	"latere.ai/x/wallfacer/internal/testenv/testwait"
 
 	"latere.ai/x/wallfacer/internal/agentsession"
@@ -42,14 +44,16 @@ func TestAutoSubmitter_SettleDelayDefersTrigger(t *testing.T) {
 
 	// Create a waiting task that qualifies for auto-submit: has worktrees, is up to date, and
 	// has no conflicts.
-	repo := setupRepo(t)
+	repo := testrepo.New(t, "file.txt", "initial\n")
 	wt := filepath.Join(t.TempDir(), "wt")
-	gitRun(t, repo, "worktree", "add", "-b", "task-branch", wt, "HEAD")
+	spectest.Git(t, repo, "worktree", "add", "-b", "task-branch", wt, "HEAD")
 
 	task, _ := h.store.CreateTaskWithOptions(ctx, store.TaskCreateOptions{Prompt: "test task"})
 	_ = h.store.ForceUpdateTaskStatus(ctx, task.ID, store.TaskStatusWaiting)
 	_ = h.store.UpdateTaskWorktrees(ctx, task.ID, map[string]string{repo: wt}, "task-branch")
-	setTaskSessionID(t, h, task.ID, "sess")
+	if err := h.store.UpdateTaskResult(t.Context(), task.ID, "done", "sess", "end_turn", 1); err != nil {
+		t.Fatal(err)
+	}
 	showChecked(t, h, task.ID)
 
 	h.StartAutoSubmitter(ctx)
@@ -121,12 +125,12 @@ func TestUpdateEnvConfig_InvalidatesParallelLimitCache(t *testing.T) {
 // 60-second tick even when multiple slots were available.
 func TestTryAutoPromote_PromotesMultipleTasks(t *testing.T) {
 	t.Parallel()
-	h, envPath := newTestHandlerWithEnv(t)
+	h := newTestHandler(t)
 	// The runner caps default parallel to 1 to avoid claude/codex state
 	// races; opt into a higher limit so this test exercises the
 	// promote-up-to-N path independently of that cap.
 	limit := "5"
-	if err := envconfig.Update(envPath, envconfig.Updates{MaxParallel: &limit}); err != nil {
+	if err := envconfig.Update(h.EnvFile(), envconfig.Updates{MaxParallel: &limit}); err != nil {
 		t.Fatalf("envconfig.Update: %v", err)
 	}
 	h.runner = &runnertest.MockRunner{}
@@ -163,7 +167,7 @@ func TestTryAutoPromote_PromotesMultipleTasks(t *testing.T) {
 
 func TestAutoPromoter_SkipsLockedTask(t *testing.T) {
 	t.Parallel()
-	h := newAgentSessionHandlerWithThreads(t)
+	h := newTestHandler(t)
 	h.SetAutoimplement(true)
 
 	ctx := context.Background()
@@ -175,14 +179,15 @@ func TestAutoPromoter_SkipsLockedTask(t *testing.T) {
 
 	// Pin the agent session thread to this task and mark it busy (in-flight turn).
 	tm := h.agentSession.Sessions()
-	threads := tm.List(false)
-	if len(threads) == 0 {
-		t.Fatal("expected at least one thread")
+	chat, err := tm.Create("", "", agentsession.ResumeInfo{FocusedTask: task.ID.String()})
+	if err != nil {
+		t.Fatal(err)
 	}
-	threadID := threads[0].ID
-	cs, _ := tm.Store(threadID)
-	_ = cs.SaveSession(agentsession.ResumeInfo{FocusedTask: task.ID.String()})
-	defer beginTurn(t, h.agentSession, threadID).End()
+	turn, begun := h.agentSession.Begin(chat.ID)
+	if !begun {
+		t.Fatal("the session is busy")
+	}
+	defer turn.End()
 
 	// tryAutoPromote must skip the locked task even though there is capacity.
 	h.tryAutoPromote(ctx)

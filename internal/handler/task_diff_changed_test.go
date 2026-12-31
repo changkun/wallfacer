@@ -10,6 +10,7 @@ import (
 	"testing"
 	"time"
 
+	"latere.ai/x/wallfacer/internal/spec/spectest"
 	"latere.ai/x/wallfacer/internal/store"
 	"latere.ai/x/wallfacer/internal/testenv/testrepo"
 )
@@ -18,10 +19,10 @@ import (
 // that git was reading is gone, and what was merged is recorded by then.
 func TestReadPatches_TaskMergedMeanwhile(t *testing.T) {
 	t.Parallel()
-	repo := setupRepo(t)
+	repo := testrepo.New(t, "file.txt", "initial\n")
 	base := testrepo.Tip(t, repo, "HEAD")
 	wt := filepath.Join(t.TempDir(), "wt")
-	gitRun(t, repo, "worktree", "add", "-b", "task/x", wt)
+	spectest.Git(t, repo, "worktree", "add", "-b", "task/x", wt)
 	must := func(err error) {
 		t.Helper()
 		if err != nil {
@@ -29,9 +30,9 @@ func TestReadPatches_TaskMergedMeanwhile(t *testing.T) {
 		}
 	}
 	must(os.WriteFile(filepath.Join(wt, "merged.txt"), []byte("merged line\n"), 0o600))
-	gitRun(t, wt, "add", ".")
-	gitRun(t, wt, "commit", "-m", "merged")
-	gitRun(t, repo, "merge", "--ff-only", "task/x")
+	spectest.Git(t, wt, "add", ".")
+	spectest.Git(t, wt, "commit", "-m", "merged")
+	spectest.Git(t, repo, "merge", "--ff-only", "task/x")
 
 	s := newTestHandler(t).store
 	ctx := t.Context()

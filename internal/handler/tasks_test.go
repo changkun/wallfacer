@@ -23,7 +23,10 @@ import (
 	"latere.ai/x/wallfacer/internal/pkg/jsonopt"
 	"latere.ai/x/wallfacer/internal/runner"
 	"latere.ai/x/wallfacer/internal/runner/runnertest"
+	"latere.ai/x/wallfacer/internal/spec/spectest"
 	"latere.ai/x/wallfacer/internal/store"
+	"latere.ai/x/wallfacer/internal/store/storetest"
+	"latere.ai/x/wallfacer/internal/testenv/testrepo"
 )
 
 func TestListTasks_InvalidFailureCategory(t *testing.T) {
@@ -428,11 +431,11 @@ func TestUpdateTask_SetDependsOn_AbsentFieldNoOp(t *testing.T) {
 // promotes the next eligible task instead.
 func TestTryAutoPromote_SkipsBlockedTask(t *testing.T) {
 	t.Parallel()
-	h, envPath := newTestHandlerWithEnv(t)
+	h := newTestHandler(t)
 	// The runner caps default parallel to 1; opt into more slots so the
 	// promoter has room beyond the already-in-progress dep task.
 	limit := "5"
-	if err := envconfig.Update(envPath, envconfig.Updates{MaxParallel: &limit}); err != nil {
+	if err := envconfig.Update(h.EnvFile(), envconfig.Updates{MaxParallel: &limit}); err != nil {
 		t.Fatalf("envconfig.Update: %v", err)
 	}
 	h.runner = &runnertest.MockRunner{}
@@ -490,13 +493,15 @@ func hasStarted(status store.TaskStatus) bool {
 func waitingInWorktree(t *testing.T, h *Board) *store.Task {
 	t.Helper()
 	ctx := t.Context()
-	repo := setupRepo(t)
+	repo := testrepo.New(t, "file.txt", "initial\n")
 	wt := filepath.Join(t.TempDir(), "wt")
-	gitRun(t, repo, "worktree", "add", "-b", "task-branch", wt, "HEAD")
+	spectest.Git(t, repo, "worktree", "add", "-b", "task-branch", wt, "HEAD")
 	task, _ := h.store.CreateTaskWithOptions(ctx, store.TaskCreateOptions{Prompt: "test task"})
 	_ = h.store.ForceUpdateTaskStatus(ctx, task.ID, store.TaskStatusWaiting)
 	_ = h.store.UpdateTaskWorktrees(ctx, task.ID, map[string]string{repo: wt}, "task-branch")
-	setTaskSessionID(t, h, task.ID, "sess")
+	if err := h.store.UpdateTaskResult(t.Context(), task.ID, "done", "sess", "end_turn", 1); err != nil {
+		t.Fatal(err)
+	}
 	got, _ := h.store.GetTask(ctx, task.ID)
 	return got
 }
@@ -566,12 +571,12 @@ func TestTryAutoSubmit_ProcessesOnlyWaitingTasks(t *testing.T) {
 	h.SetAutosubmit(true)
 	ctx := context.Background()
 
-	repo := setupRepo(t)
+	repo := testrepo.New(t, "file.txt", "initial\n")
 	waitingWT := filepath.Join(t.TempDir(), "waiting-wt")
-	gitRun(t, repo, "worktree", "add", "-b", "waiting-branch", waitingWT, "HEAD")
+	spectest.Git(t, repo, "worktree", "add", "-b", "waiting-branch", waitingWT, "HEAD")
 
 	doneWT := filepath.Join(t.TempDir(), "done-wt")
-	gitRun(t, repo, "worktree", "add", "-b", "done-branch", doneWT, "HEAD")
+	spectest.Git(t, repo, "worktree", "add", "-b", "done-branch", doneWT, "HEAD")
 
 	waitingTask, _ := h.store.CreateTaskWithOptions(ctx, store.TaskCreateOptions{Prompt: "verified waiting task"})
 	_ = h.store.ForceUpdateTaskStatus(ctx, waitingTask.ID, store.TaskStatusWaiting)
@@ -590,7 +595,7 @@ func TestTryAutoSubmit_ProcessesOnlyWaitingTasks(t *testing.T) {
 	showChecked(t, h, doneTask.ID)
 
 	h.tryAutoSubmit(ctx)
-	waitLanded(t, h.store, waitingTask.ID)
+	storetest.WaitDone(t, h.store, waitingTask.ID)
 
 	gotDone, _ := h.store.GetTask(ctx, doneTask.ID)
 	if gotDone.Status != store.TaskStatusDone {
@@ -624,9 +629,9 @@ func TestTryAutoSubmit_SubmitsEligibleTaskNoSession(t *testing.T) {
 	h.SetAutosubmit(true)
 	ctx := context.Background()
 
-	repo := setupRepo(t)
+	repo := testrepo.New(t, "file.txt", "initial\n")
 	wt := filepath.Join(t.TempDir(), "wt")
-	gitRun(t, repo, "worktree", "add", "-b", "task-branch", wt, "HEAD")
+	spectest.Git(t, repo, "worktree", "add", "-b", "task-branch", wt, "HEAD")
 
 	task, _ := h.store.CreateTaskWithOptions(ctx, store.TaskCreateOptions{Prompt: "verified task"})
 	_ = h.store.ForceUpdateTaskStatus(ctx, task.ID, store.TaskStatusWaiting)
@@ -637,7 +642,7 @@ func TestTryAutoSubmit_SubmitsEligibleTaskNoSession(t *testing.T) {
 	showChecked(t, h, task.ID)
 
 	h.tryAutoSubmit(ctx)
-	waitLanded(t, h.store, task.ID)
+	storetest.WaitDone(t, h.store, task.ID)
 
 	// summary.json must be present so the task shows up in ListSummaries / cost dashboards.
 	summary, err := h.store.LoadSummary(task.ID)
@@ -661,9 +666,9 @@ func TestTryAutoSubmit_CommitMessageFailureReturnsToWaiting(t *testing.T) {
 	h.SetAutosubmit(true)
 	ctx := context.Background()
 
-	repo := setupRepo(t)
+	repo := testrepo.New(t, "file.txt", "initial\n")
 	wt := filepath.Join(t.TempDir(), "wt-autosubmit-fail")
-	gitRun(t, repo, "worktree", "add", "-b", "task-autosubmit-fail", wt, "HEAD")
+	spectest.Git(t, repo, "worktree", "add", "-b", "task-autosubmit-fail", wt, "HEAD")
 	if err := os.WriteFile(filepath.Join(wt, "feature.txt"), []byte("new work\n"), 0644); err != nil {
 		t.Fatal(err)
 	}
@@ -675,17 +680,19 @@ func TestTryAutoSubmit_CommitMessageFailureReturnsToWaiting(t *testing.T) {
 
 	showChecked(t, h, task.ID)
 
-	setTaskSessionID(t, h, task.ID, "sess-autosubmit-fail")
+	if err := h.store.UpdateTaskResult(t.Context(), task.ID, "done", "sess-autosubmit-fail", "end_turn", 1); err != nil {
+		t.Fatal(err)
+	}
 
 	h.tryAutoSubmit(ctx)
 
-	waitReturned(t, h.store, task.ID)
+	storetest.WaitReturned(t, h.store, task.ID)
 
 	got, _ := h.store.GetTask(ctx, task.ID)
 	if got == nil || got.Status != store.TaskStatusWaiting {
 		t.Fatalf("expected task to return to waiting, got %v", got.Status)
 	}
-	if got := gitRun(t, repo, "rev-list", "--count", "HEAD"); got != "1" {
+	if got := spectest.Git(t, repo, "rev-list", "--count", "HEAD"); got != "1" {
 		t.Fatalf("expected no placeholder commit to land, got %s commits", got)
 	}
 	if !h.AutoimplementEnabled() || !h.AutosubmitEnabled() {
@@ -864,7 +871,7 @@ func TestBatchCreateTasks_EmptyBatch(t *testing.T) {
 // the unscheduled one is promoted.
 func TestTryAutoPromote_SkipsFutureButPromotesUnscheduled(t *testing.T) {
 	t.Parallel()
-	h, _ := newTestHandlerWithEnv(t)
+	h := newTestHandler(t)
 	h.autoimplement.Store(true)
 
 	ctx := context.Background()

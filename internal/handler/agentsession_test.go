@@ -395,13 +395,13 @@ func TestSendAgentMessage_ModeMismatch(t *testing.T) {
 
 func TestIsTaskLocked_TrueDuringTurn(t *testing.T) {
 	t.Parallel()
-	h := newAgentSessionHandlerWithThreads(t)
+	h := newTestHandler(t)
 	tm := h.agentSession.Sessions()
-	threads := tm.List(false)
-	if len(threads) == 0 {
-		t.Fatal("expected at least one thread")
+	chat, err := tm.Create("", "", agentsession.ResumeInfo{})
+	if err != nil {
+		t.Fatal(err)
 	}
-	threadID := threads[0].ID
+	threadID := chat.ID
 
 	// Pin the thread to a synthetic task ID.
 	const taskID = "00000000-0000-0000-0000-000000000001"
@@ -419,7 +419,10 @@ func TestIsTaskLocked_TrueDuringTurn(t *testing.T) {
 	}
 
 	// Mark the agent session busy on this thread.
-	turn := beginTurn(t, h.agentSession, threadID)
+	turn, begun := h.agentSession.Begin(threadID)
+	if !begun {
+		t.Fatal("the session is busy")
+	}
 
 	locked, gotThreadID := h.isTaskLockedByAgent(taskID)
 	if !locked {

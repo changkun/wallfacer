@@ -13,6 +13,7 @@ import (
 	"testing"
 
 	"latere.ai/x/wallfacer/internal/spec"
+	"latere.ai/x/wallfacer/internal/testenv"
 )
 
 // commitSpecTexts writes files into the repository of the fixture and commits them.
@@ -195,7 +196,7 @@ func TestSpecArchive_AllOrNothing(t *testing.T) {
 		writeTestSpec(t, ws, path, text)
 	}
 	writeTestSpec(t, ws, "specs/zz/c.md", "[a](../local/a.md)\n") // the last one to be written
-	makeReadOnlyDir(t, filepath.Join(ws, "specs", "zz"))
+	testenv.MakeReadOnly(t, filepath.Join(ws, "specs", "zz"))
 
 	wantResponse(t, transitionSpec(t, h, "archive", path), http.StatusInternalServerError, "spec_not_saved")
 	for path, text := range texts {

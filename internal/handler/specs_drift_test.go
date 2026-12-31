@@ -29,10 +29,10 @@ func (s stubTester) AssessDrift(_ context.Context, _ spec.DriftTestInput) (spec.
 // fires the completion hook (drift pipeline enabled) on sourceRel.
 func runDriftHook(t *testing.T, tester spec.DriftTester, sourceRel string, seed func(ws string)) string {
 	t.Helper()
-	ws := initGitTestRepo(t)
+	ws := spectest.Repo(t)
 	seed(ws)
-	runGit(t, ws, "add", "specs/")
-	runGit(t, ws, "commit", "-m", "seed specs")
+	spectest.Git(t, ws, "add", "specs/")
+	spectest.Git(t, ws, "commit", "-m", "seed specs")
 
 	hook := SpecCompletionHook(
 		func() []spec.Place { return spectest.In(ws) },
@@ -53,7 +53,7 @@ func TestDriftPipeline_MinimalToComplete(t *testing.T) {
 		Summary:  "matches intent",
 	}}
 	ws := runDriftHook(t, tester, "specs/source.md", func(ws string) {
-		writeFanoutSpec(t, ws, "source.md", "validated", "Source", nil, []string{"internal/x/"})
+		spectest.WriteSpec(t, ws, "source.md", "validated", "Source", nil, []string{"internal/x/"})
 	})
 
 	s, err := spec.ParseFile(filepath.Join(ws, "specs/source.md"))
@@ -76,8 +76,8 @@ func TestDriftPipeline_SignificantToStaleWithFanout(t *testing.T) {
 	// Criteria-absent verdict with missing files → significant → stale + fan-out.
 	tester := stubTester{verdict: spec.DriftVerdict{Missing: []string{"core.go"}}}
 	ws := runDriftHook(t, tester, "specs/source.md", func(ws string) {
-		writeFanoutSpec(t, ws, "source.md", "validated", "Source", nil, []string{"internal/x/"})
-		writeFanoutSpec(t, ws, "dep.md", "validated", "Dep", []string{"specs/source.md"}, nil)
+		spectest.WriteSpec(t, ws, "source.md", "validated", "Source", nil, []string{"internal/x/"})
+		spectest.WriteSpec(t, ws, "dep.md", "validated", "Dep", []string{"specs/source.md"}, nil)
 	})
 
 	src, _ := spec.ParseFile(filepath.Join(ws, "specs/source.md"))
@@ -109,8 +109,8 @@ func TestDriftPipeline_ModerateCompletesWithFanout(t *testing.T) {
 		Criteria:   spec.DriftCriteria{Satisfied: 7, Total: 10},
 	}}
 	ws := runDriftHook(t, tester, "specs/source.md", func(ws string) {
-		writeFanoutSpec(t, ws, "source.md", "validated", "Source", nil, []string{"internal/x/"})
-		writeFanoutSpec(t, ws, "dep.md", "validated", "Dep", []string{"specs/source.md"}, nil)
+		spectest.WriteSpec(t, ws, "source.md", "validated", "Source", nil, []string{"internal/x/"})
+		spectest.WriteSpec(t, ws, "dep.md", "validated", "Dep", []string{"specs/source.md"}, nil)
 	})
 
 	src, _ := spec.ParseFile(filepath.Join(ws, "specs/source.md"))
@@ -127,7 +127,7 @@ func TestDriftPipeline_TesterFailureHoldsAtTesting(t *testing.T) {
 	t.Parallel()
 	tester := stubTester{err: context.DeadlineExceeded}
 	ws := runDriftHook(t, tester, "specs/source.md", func(ws string) {
-		writeFanoutSpec(t, ws, "source.md", "validated", "Source", nil, []string{"internal/x/"})
+		spectest.WriteSpec(t, ws, "source.md", "validated", "Source", nil, []string{"internal/x/"})
 	})
 
 	s, _ := spec.ParseFile(filepath.Join(ws, "specs/source.md"))
@@ -144,7 +144,7 @@ func TestDriftPipeline_SkipsNonValidated(t *testing.T) {
 	// A spec already stale (e.g. upstream changed mid-implementation) is skipped.
 	tester := stubTester{verdict: spec.DriftVerdict{Criteria: spec.DriftCriteria{Satisfied: 1, Total: 1}}}
 	ws := runDriftHook(t, tester, "specs/source.md", func(ws string) {
-		writeFanoutSpec(t, ws, "source.md", "stale", "Source", nil, []string{"internal/x/"})
+		spectest.WriteSpec(t, ws, "source.md", "stale", "Source", nil, []string{"internal/x/"})
 	})
 
 	s, _ := spec.ParseFile(filepath.Join(ws, "specs/source.md"))
@@ -157,10 +157,10 @@ func TestDriftPipeline_ThroughRunnerAdapter(t *testing.T) {
 	// Exercises NewDriftTester: the hook runs the verdict via the runner
 	// interface, not a hand-rolled stub.
 	t.Setenv("WALLFACER_DRIFT_TESTER", "1")
-	ws := initGitTestRepo(t)
-	writeFanoutSpec(t, ws, "source.md", "validated", "Source", nil, []string{"internal/x/"})
-	runGit(t, ws, "add", "specs/")
-	runGit(t, ws, "commit", "-m", "seed")
+	ws := spectest.Repo(t)
+	spectest.WriteSpec(t, ws, "source.md", "validated", "Source", nil, []string{"internal/x/"})
+	spectest.Git(t, ws, "add", "specs/")
+	spectest.Git(t, ws, "commit", "-m", "seed")
 
 	mock := &runnertest.MockRunner{
 		AssessDriftFn: func(context.Context, spec.DriftTestInput) (spec.DriftVerdict, error) {

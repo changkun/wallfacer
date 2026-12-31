@@ -15,9 +15,14 @@
 package storetest
 
 import (
+	"slices"
+	"strings"
 	"testing"
 
+	"github.com/google/uuid"
+
 	"latere.ai/x/wallfacer/internal/store"
+	"latere.ai/x/wallfacer/internal/testenv/testwait"
 )
 
 // NewFileStore is a drop-in replacement for [store.NewFileStore] that also
@@ -43,4 +48,25 @@ func NewStore(tb testing.TB, backend store.StorageBackend) (*store.Store, error)
 		tb.Cleanup(s.Close)
 	}
 	return s, err
+}
+
+// WaitDone waits until the accepted work of a task is where it belongs.
+func WaitDone(t testing.TB, s *store.Store, id uuid.UUID) {
+	t.Helper()
+	testwait.For(t, func() bool {
+		task, err := s.GetTask(t.Context(), id)
+		return err == nil && task.Status == store.TaskStatusDone
+	})
+}
+
+// WaitReturned waits until a commit that failed has given the task back.
+func WaitReturned(t testing.TB, s *store.Store, id uuid.UUID) {
+	t.Helper()
+	testwait.For(t, func() bool {
+		events, _ := s.GetEvents(t.Context(), id)
+		return slices.ContainsFunc(events, func(e store.TaskEvent) bool {
+			return e.EventType == store.EventTypeStateChange &&
+				strings.Contains(string(e.Data), `"from":"committing"`) && strings.Contains(string(e.Data), `"to":"waiting"`)
+		})
+	})
 }

@@ -19,7 +19,7 @@ import (
 	"latere.ai/x/wallfacer/internal/evidence"
 	"latere.ai/x/wallfacer/internal/pkg/jsonopt"
 	"latere.ai/x/wallfacer/internal/store"
-	"latere.ai/x/wallfacer/internal/testenv/testwait"
+	"latere.ai/x/wallfacer/internal/store/storetest"
 )
 
 // setTaskSessionID is a helper that sets a session ID on a task via UpdateTaskResult.
@@ -90,28 +90,7 @@ func TestCompleteTask_WithSessionRestoresMissingWorktreeDir(t *testing.T) {
 		t.Fatalf("expected 200, got %d: %s", w.Code, w.Body.String())
 	}
 
-	waitLanded(t, h.store, task.ID)
-}
-
-// waitLanded waits until the accepted work of a task is where it belongs.
-func waitLanded(t *testing.T, s *store.Store, id uuid.UUID) {
-	t.Helper()
-	testwait.For(t, func() bool {
-		task, err := s.GetTask(t.Context(), id)
-		return err == nil && task.Status == store.TaskStatusDone
-	})
-}
-
-// waitReturned waits until a commit that failed has given the task back.
-func waitReturned(t *testing.T, s *store.Store, id uuid.UUID) {
-	t.Helper()
-	testwait.For(t, func() bool {
-		events, _ := s.GetEvents(t.Context(), id)
-		return slices.ContainsFunc(events, func(e store.TaskEvent) bool {
-			return e.EventType == store.EventTypeStateChange &&
-				strings.Contains(string(e.Data), `"from":"committing"`) && strings.Contains(string(e.Data), `"to":"waiting"`)
-		})
-	})
+	storetest.WaitDone(t, h.store, task.ID)
 }
 
 // TestCompleteTask_CommitMessageFailureReturnsToWaiting verifies that when
@@ -147,7 +126,7 @@ func TestCompleteTask_CommitMessageFailureReturnsToWaiting(t *testing.T) {
 		t.Fatalf("expected 200, got %d: %s", w.Code, w.Body.String())
 	}
 
-	waitReturned(t, h.store, task.ID)
+	storetest.WaitReturned(t, h.store, task.ID)
 
 	updated, _ := h.store.GetTask(ctx, task.ID)
 	if updated == nil || updated.Status != store.TaskStatusWaiting {

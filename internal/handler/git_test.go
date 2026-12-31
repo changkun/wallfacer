@@ -91,17 +91,7 @@ func setupRepo(t *testing.T) string {
 // newTestHandler returns the board of a workspace with an empty folder.
 func newTestHandler(t *testing.T) *Board {
 	t.Helper()
-	storeDir := t.TempDir()
-	s, err := storetest.NewFileStore(t, storeDir)
-	if err != nil {
-		t.Fatal(err)
-	}
-	r := runner.NewRunner(s, runner.RunnerConfig{WorktreesDir: t.TempDir(), AgentNice: -1, Binaries: runnertest.Programs()})
-	// Cleanups run in LIFO order (last registered runs first).
-	// Order: remove store dir → wait compaction → wait background → shutdown.
-	t.Cleanup(s.WaitCompaction)
-	t.Cleanup(r.Shutdown)
-
+	s, r := runnertest.Real(t)
 	return newHandler(t, s, r, t.TempDir(), []string{t.TempDir()}, nil)
 }
 

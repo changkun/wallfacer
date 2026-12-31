@@ -11,6 +11,8 @@ import (
 	"runtime"
 	"strings"
 	"testing"
+
+	"latere.ai/x/wallfacer/internal/spec/spectest"
 )
 
 // gitHeadFiles returns the file paths changed by the commit at HEAD.
@@ -41,32 +43,19 @@ func gitStaged(t *testing.T, dir string) []string {
 	return strings.Split(s, "\n")
 }
 
-// writeExplorerFile writes content to relPath under ws, creating parent dirs.
-func writeExplorerFile(t *testing.T, ws, relPath, content string) {
-	t.Helper()
-	full := filepath.Join(ws, filepath.FromSlash(relPath))
-	if err := os.MkdirAll(filepath.Dir(full), 0o755); err != nil {
-		t.Fatal(err)
-	}
-	if err := os.WriteFile(full, []byte(content), 0o644); err != nil {
-		t.Fatal(err)
-	}
-}
-
 func TestCommitExplorerEdit_NewFile(t *testing.T) {
 	t.Parallel()
-	ws := initGitTestRepo(t)
-	writeExplorerFile(t, ws, "specs/foo.md", "# Foo\n")
+	ws := spectest.Repo(t)
+	spectest.Write(t, ws, "specs/foo.md", "# Foo\n")
 
 	if err := commitExplorerEdit(context.Background(), ws, "specs/foo.md"); err != nil {
 		t.Fatalf("commitExplorerEdit: %v", err)
 	}
 
-	subjects := gitLogSubjects(t, ws)
-	if len(subjects) == 0 || subjects[0] != "specs/foo.md(edit): update foo.md" {
-		t.Fatalf("unexpected HEAD subject %q", subjects)
+	if got := spectest.Git(t, ws, "log", "-1", "--format=%s"); got != "specs/foo.md(edit): update foo.md" {
+		t.Fatalf("unexpected HEAD subject %q", got)
 	}
-	msg := gitHeadMessage(t, ws)
+	msg := spectest.Git(t, ws, "log", "-1", "--format=%B")
 	if !strings.Contains(msg, "\nEdit-Source: explorer") {
 		t.Fatalf("missing Edit-Source trailer in:\n%s", msg)
 	}
@@ -80,8 +69,8 @@ func TestCommitExplorerEdit_NewFile(t *testing.T) {
 // uses (git log --grep + git revert).
 func TestCommitExplorerEdit_TrailerGrepQueryable(t *testing.T) {
 	t.Parallel()
-	ws := initGitTestRepo(t)
-	writeExplorerFile(t, ws, "specs/foo.md", "# Foo\n")
+	ws := spectest.Repo(t)
+	spectest.Write(t, ws, "specs/foo.md", "# Foo\n")
 	if err := commitExplorerEdit(context.Background(), ws, "specs/foo.md"); err != nil {
 		t.Fatalf("commitExplorerEdit: %v", err)
 	}
@@ -100,15 +89,15 @@ func TestCommitExplorerEdit_TrailerGrepQueryable(t *testing.T) {
 // working-tree changes from a concurrent task or planning round.
 func TestCommitExplorerEdit_IsolatesUnrelatedChanges(t *testing.T) {
 	t.Parallel()
-	ws := initGitTestRepo(t)
+	ws := spectest.Repo(t)
 
 	// An unrelated change staged in the index, plus an unrelated dirty file.
-	writeExplorerFile(t, ws, "specs/staged.md", "staged\n")
-	runGit(t, ws, "add", "specs/staged.md")
-	writeExplorerFile(t, ws, "specs/dirty.md", "dirty\n")
+	spectest.Write(t, ws, "specs/staged.md", "staged\n")
+	spectest.Git(t, ws, "add", "specs/staged.md")
+	spectest.Write(t, ws, "specs/dirty.md", "dirty\n")
 
 	// The explorer save.
-	writeExplorerFile(t, ws, "specs/saved.md", "saved\n")
+	spectest.Write(t, ws, "specs/saved.md", "saved\n")
 	if err := commitExplorerEdit(context.Background(), ws, "specs/saved.md"); err != nil {
 		t.Fatalf("commitExplorerEdit: %v", err)
 	}
@@ -130,7 +119,7 @@ func TestCommitExplorerEdit_IsolatesUnrelatedChanges(t *testing.T) {
 func TestCommitExplorerEdit_NonGitWorkspace(t *testing.T) {
 	t.Parallel()
 	ws := t.TempDir()
-	writeExplorerFile(t, ws, "specs/foo.md", "# Foo\n")
+	spectest.Write(t, ws, "specs/foo.md", "# Foo\n")
 
 	if err := commitExplorerEdit(context.Background(), ws, "specs/foo.md"); err != nil {
 		t.Fatalf("non-git workspace must not error, got %v", err)
@@ -142,19 +131,19 @@ func TestCommitExplorerEdit_NonGitWorkspace(t *testing.T) {
 
 func TestCommitExplorerEdit_IdenticalContentNoOp(t *testing.T) {
 	t.Parallel()
-	ws := initGitTestRepo(t)
-	writeExplorerFile(t, ws, "specs/foo.md", "# Foo\n")
+	ws := spectest.Repo(t)
+	spectest.Write(t, ws, "specs/foo.md", "# Foo\n")
 	if err := commitExplorerEdit(context.Background(), ws, "specs/foo.md"); err != nil {
 		t.Fatalf("first commit: %v", err)
 	}
-	before := len(gitLogSubjects(t, ws))
+	before := spectest.Git(t, ws, "rev-parse", "HEAD")
 
 	// Re-save identical content: no change, so no new commit.
 	if err := commitExplorerEdit(context.Background(), ws, "specs/foo.md"); err != nil {
 		t.Fatalf("no-op commit: %v", err)
 	}
-	if after := len(gitLogSubjects(t, ws)); after != before {
-		t.Fatalf("identical re-save produced a commit: before=%d after=%d", before, after)
+	if after := spectest.Git(t, ws, "rev-parse", "HEAD"); after != before {
+		t.Fatalf("identical re-save produced a commit: before=%s after=%s", before, after)
 	}
 }
 
@@ -165,11 +154,11 @@ func TestCommitExplorerEdit_LiteralPathspec(t *testing.T) {
 			if runtime.GOOS == "windows" && strings.ContainsAny(saved, ":*") {
 				t.Skip("Windows filenames cannot contain colons or asterisks; bracket pathspecs still run")
 			}
-			ws := initGitTestRepo(t)
-			writeExplorerFile(t, ws, "a.md", "staged\n")
-			runGit(t, ws, "add", "a.md")
-			writeExplorerFile(t, ws, "b.md", "unstaged\n")
-			writeExplorerFile(t, ws, saved, "saved\n")
+			ws := spectest.Repo(t)
+			spectest.Write(t, ws, "a.md", "staged\n")
+			spectest.Git(t, ws, "add", "a.md")
+			spectest.Write(t, ws, "b.md", "unstaged\n")
+			spectest.Write(t, ws, saved, "saved\n")
 			if err := commitExplorerEdit(context.Background(), ws, saved); err != nil {
 				t.Fatalf("commitExplorerEdit: %v", err)
 			}
@@ -186,11 +175,11 @@ func TestCommitExplorerEdit_LiteralPathspec(t *testing.T) {
 			if strings.TrimSpace(string(got)) != "" {
 				t.Errorf("unrelated untracked file became tracked: %q", got)
 			}
-			before := gitHeadMessage(t, ws)
+			before := spectest.Git(t, ws, "log", "-1", "--format=%B")
 			if err := commitExplorerEdit(context.Background(), ws, saved); err != nil {
 				t.Fatalf("identical re-save: %v", err)
 			}
-			if after := gitHeadMessage(t, ws); after != before {
+			if after := spectest.Git(t, ws, "log", "-1", "--format=%B"); after != before {
 				t.Errorf("identical re-save created a commit: %q", after)
 			}
 		})

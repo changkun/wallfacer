@@ -20,6 +20,7 @@ import (
 	"latere.ai/x/wallfacer/internal/spec"
 	"latere.ai/x/wallfacer/internal/store"
 	"latere.ai/x/wallfacer/internal/store/storetest"
+	"latere.ai/x/wallfacer/internal/testenv"
 )
 
 // unparseableSpec is a document whose frontmatter is not valid YAML.
@@ -96,16 +97,6 @@ func (f *dispatchFixture) assertNothingDispatched(t *testing.T, specs ...string)
 			t.Errorf("%s has status %q and task %v, want it validated and unlinked", rel, s.Status, s.DispatchedTaskID)
 		}
 	}
-}
-
-// readSpec parses a spec of the workspace.
-func readSpec(t *testing.T, ws, rel string) *spec.Spec {
-	t.Helper()
-	s, err := spec.ParseFile(filepath.Join(ws, filepath.FromSlash(rel)))
-	if err != nil {
-		t.Fatal(err)
-	}
-	return s
 }
 
 // dispatchedAs returns a validated spec linked to a task id.
@@ -280,7 +271,7 @@ func TestDispatchRoute_FailedBatchIsRolledBack(t *testing.T) {
 		f := newDispatchFixture(t)
 		writeTestSpec(t, f.ws, first, testSpecValidated)
 		writeTestSpec(t, f.ws, second, testSpecValidated)
-		makeReadOnlyDir(t, filepath.Join(f.ws, "specs", "other"))
+		testenv.MakeReadOnly(t, filepath.Join(f.ws, "specs", "other"))
 		wantResponse(t, f.post(t, "dispatch", false, first, second),
 			http.StatusInternalServerError, "spec_not_saved")
 		f.assertNothingDispatched(t, first, second)
@@ -322,7 +313,7 @@ func TestDispatchRoute_FailureLeavesEverySpecAsItWas(t *testing.T) {
 		fail func(t *testing.T, f *dispatchFixture)
 	}{
 		{"a spec cannot be written", func(t *testing.T, f *dispatchFixture) {
-			makeReadOnlyDir(t, filepath.Join(f.ws, "specs", "local", "p"))
+			testenv.MakeReadOnly(t, filepath.Join(f.ws, "specs", "local", "p"))
 		}},
 		{"a task cannot be created", func(t *testing.T, f *dispatchFixture) {
 			writeFanoutSpec(t, f.ws, "local/p/q/z.md", "drafted", "unsavable", nil, nil)
@@ -430,7 +421,7 @@ func TestDispatchRoute_UndispatchReadOnlySpec(t *testing.T) {
 	f := newDispatchFixture(t)
 	task := seedTask(t, f.store, store.TaskStatusDone)
 	writeTestSpec(t, f.ws, "specs/local/a.md", dispatchedAs(task))
-	makeReadOnlyDir(t, filepath.Join(f.ws, "specs", "local"))
+	testenv.MakeReadOnly(t, filepath.Join(f.ws, "specs", "local"))
 	wantResponse(t, f.post(t, "undispatch", false, "specs/local/a.md"), http.StatusBadRequest, "spec_not_saved")
 	if s := readSpec(t, f.ws, "specs/local/a.md"); s.DispatchedTaskID == nil || *s.DispatchedTaskID != task {
 		t.Errorf("task link = %v, want %s", s.DispatchedTaskID, task)

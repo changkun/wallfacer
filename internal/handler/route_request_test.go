@@ -11,7 +11,6 @@ import (
 	"net/http/httptest"
 	"os"
 	"path/filepath"
-	"runtime"
 	"strings"
 	"sync"
 	"testing"
@@ -73,22 +72,6 @@ func rejectCommits(t *testing.T, repo string) {
 	if err := os.WriteFile(filepath.Join(hooks, "pre-commit"), []byte("#!/bin/sh\nexit 1\n"), 0o755); err != nil {
 		t.Fatal(err)
 	}
-}
-
-// makeReadOnlyDir removes write permission from dir until the test ends. It
-// skips the test where permissions do not stop the writer.
-func makeReadOnlyDir(t *testing.T, dir string) {
-	t.Helper()
-	if runtime.GOOS == "windows" {
-		t.Skip("os.Chmod cannot enforce read-only directories on Windows")
-	}
-	if os.Geteuid() == 0 {
-		t.Skip("root writes into read-only directories")
-	}
-	if err := os.Chmod(dir, 0o555); err != nil {
-		t.Fatal(err)
-	}
-	t.Cleanup(func() { _ = os.Chmod(dir, 0o755) })
 }
 
 // replaceWithFile removes path and puts a regular file there, so whatever
@@ -190,14 +173,4 @@ func startStream(t *testing.T, fn http.HandlerFunc, w http.ResponseWriter, targe
 		testwait.Closed(t, ended)
 	})
 	return ended, stop
-}
-
-// readTestFile returns the content of a file of the workspace.
-func readTestFile(t *testing.T, ws, rel string) string {
-	t.Helper()
-	data, err := os.ReadFile(filepath.Join(ws, filepath.FromSlash(rel)))
-	if err != nil {
-		t.Fatal(err)
-	}
-	return string(data)
 }

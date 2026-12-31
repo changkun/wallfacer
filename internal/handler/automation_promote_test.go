@@ -11,24 +11,15 @@ import (
 
 	"latere.ai/x/pkg/metrics"
 
-	"latere.ai/x/wallfacer/internal/runner"
+	"latere.ai/x/wallfacer/internal/runner/runnertest"
 	"latere.ai/x/wallfacer/internal/store"
-	"latere.ai/x/wallfacer/internal/store/storetest"
 )
 
 // newTestHandlerWithRegistry creates a Handler backed by a temp-dir store,
 // a minimal runner, and a real metrics registry for counter assertions.
 func newTestHandlerWithRegistry(t *testing.T) (*Board, *metrics.Registry) {
 	t.Helper()
-	storeDir := t.TempDir()
-	s, err := storetest.NewFileStore(t, storeDir)
-	if err != nil {
-		t.Fatal(err)
-	}
-	r := runner.NewRunner(s, runner.RunnerConfig{WorktreesDir: t.TempDir()})
-	t.Cleanup(s.WaitCompaction)
-	t.Cleanup(r.Shutdown)
-
+	s, r := runnertest.Real(t)
 	reg := metrics.NewRegistry()
 	// Pre-register the counter so it appears in exposition even before any
 	// increments occur.
@@ -36,8 +27,7 @@ func newTestHandlerWithRegistry(t *testing.T) (*Board, *metrics.Registry) {
 		"wallfacer_autoimplement_actions_total",
 		"Total number of autonomous actions taken by autoimplement watchers, by watcher and outcome.",
 	)
-	h := newHandler(t, s, r, t.TempDir(), nil, reg)
-	return h, reg
+	return newHandler(t, s, r, t.TempDir(), nil, reg), reg
 }
 
 // autoimplementCounterValue returns the current value of the

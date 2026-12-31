@@ -4,9 +4,7 @@
 package handler
 
 import (
-	"fmt"
 	"net/http"
-	"strings"
 	"testing"
 
 	"latere.ai/x/wallfacer/internal/spec"
@@ -14,18 +12,6 @@ import (
 	"latere.ai/x/wallfacer/internal/store"
 	"latere.ai/x/wallfacer/internal/store/storetest"
 )
-
-// roadmapOf is a roadmap with a row for each spec, whose cell for the status is given after its
-// path.
-func roadmapOf(pathsAndCells ...string) string {
-	var b strings.Builder
-	b.WriteString("# Specs\n\n| Spec | Status | Delivers |\n|---|---|---|\n")
-	for i := 0; i < len(pathsAndCells); i += 2 {
-		path := strings.TrimPrefix(pathsAndCells[i], "specs/")
-		fmt.Fprintf(&b, "| [%s](%s) | %s | Drafted |\n", path, path, pathsAndCells[i+1])
-	}
-	return b.String()
-}
 
 // wantRoadmap checks the roadmap of the workspace.
 func (f *dispatchFixture) wantRoadmap(t *testing.T, when string, pathsAndCells ...string) {
@@ -135,30 +121,5 @@ func TestSpecRows_DispatchThatFails(t *testing.T) {
 		if got := readTestFile(t, f.ws, path); got != want {
 			t.Errorf("%s = %q, want it as it was", path, got)
 		}
-	}
-}
-
-// TestSpecRows_FollowTheDriftCheck lets a task land whose changes differ much from its spec. The
-// rows follow into the test and out of it, with that of the spec that depends on it.
-func TestSpecRows_FollowTheDriftCheck(t *testing.T) {
-	t.Parallel()
-	const dependent = "specs/local/dep.md"
-	ws := newDriftWorkspace(t)
-	writeFanoutSpec(t, ws, "local/dep.md", "validated", "Dep.", []string{driftSource}, nil)
-	writeTestSpec(t, ws, "specs/README.md", roadmapOf(driftSource, "Validated", dependent, "Validated"))
-	runGit(t, ws, "add", "specs/")
-	runGit(t, ws, "commit", "-m", "a roadmap")
-
-	f := &dispatchFixture{ws: ws}
-	completeTask(ws, funcTester(func(spec.DriftTestInput) (spec.DriftVerdict, error) {
-		f.wantRoadmap(t, "in the test", driftSource, "Testing", dependent, "Validated")
-		return driftLarge, nil
-	}), "HEAD", "HEAD")
-	f.wantRoadmap(t, "after the verdict", driftSource, "Stale", dependent, "Stale")
-	if got := gitOutput(t, ws, "status", "--porcelain"); got != "" {
-		t.Errorf("status = %q, want nothing to commit", got)
-	}
-	if got := gitOutput(t, ws, "show", "--name-only", "--format=", "HEAD"); got != "specs/README.md\n"+dependent+"\n"+driftSource {
-		t.Errorf("the commit of the verdict has %q", got)
 	}
 }

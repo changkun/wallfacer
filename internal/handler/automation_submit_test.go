@@ -12,13 +12,14 @@ import (
 	"latere.ai/x/wallfacer/internal/hooks"
 	"latere.ai/x/wallfacer/internal/runner/runnertest"
 	"latere.ai/x/wallfacer/internal/store"
+	"latere.ai/x/wallfacer/internal/testenv/testrepo"
 )
 
 // While automation asks git about a task that is ready, the task can change. What counts is how
 // it is when the work would be committed.
 func TestSubmit_LooksAgain(t *testing.T) {
 	t.Parallel()
-	repo := setupRepo(t)
+	repo := testrepo.New(t, "file.txt", "initial\n")
 	for name, change := range map[string]func(*Board, *store.Store, uuid.UUID) error{
 		"the task runs again": func(_ *Board, s *store.Store, id uuid.UUID) error {
 			return s.ForceUpdateTaskStatus(t.Context(), id, store.TaskStatusInProgress)

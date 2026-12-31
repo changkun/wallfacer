@@ -15,10 +15,15 @@ import (
 
 // The repositories of these tests are built by spectest.
 var (
-	initGitTestRepo = spectest.Repo
-	gitOutput       = spectest.Git
-	writeTestSpec   = spectest.Write
-	writeFanoutSpec = spectest.WriteSpec
+	initGitTestRepo   = spectest.Repo
+	gitOutput         = spectest.Git
+	writeTestSpec     = spectest.Write
+	writeExplorerFile = spectest.Write
+	readTestFile      = spectest.Read
+	writeFanoutSpec   = spectest.WriteSpec
+	readSpec          = spectest.Parse
+	readStatus        = spectest.Status
+	roadmapOf         = spectest.Roadmap
 )
 
 const testSpecValidated = spectest.Validated

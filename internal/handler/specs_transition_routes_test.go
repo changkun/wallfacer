@@ -17,6 +17,7 @@ import (
 
 	"latere.ai/x/wallfacer/internal/constants"
 	"latere.ai/x/wallfacer/internal/spec"
+	"latere.ai/x/wallfacer/internal/testenv"
 	"latere.ai/x/wallfacer/internal/testenv/testwait"
 )
 
@@ -124,7 +125,7 @@ func TestSpecRoute_TransitionNeedsAWritableFolder(t *testing.T) {
 		t.Run(tc.action, func(t *testing.T) {
 			h, ws := newTestHandlerWithWorkspaces(t)
 			writeTestSpec(t, ws, path, specInStatus(tc.from))
-			makeReadOnlyDir(t, filepath.Join(ws, "specs", "local"))
+			testenv.MakeReadOnly(t, filepath.Join(ws, "specs", "local"))
 			wantResponse(t, transitionSpec(t, h, tc.action, path), http.StatusInternalServerError, "spec_not_saved")
 			if got := readStatus(t, ws, path); got != tc.from {
 				t.Errorf("status on disk = %q, want %q", got, tc.from)
@@ -134,7 +135,7 @@ func TestSpecRoute_TransitionNeedsAWritableFolder(t *testing.T) {
 	t.Run("migrate", func(t *testing.T) {
 		h, ws := newTestHandlerWithWorkspaces(t)
 		writeTestSpec(t, ws, path, "# Notes\n")
-		makeReadOnlyDir(t, filepath.Join(ws, "specs", "local"))
+		testenv.MakeReadOnly(t, filepath.Join(ws, "specs", "local"))
 		wantResponse(t, transitionSpec(t, h, "migrate", path), http.StatusInternalServerError, "spec_not_saved")
 	})
 }
@@ -445,7 +446,7 @@ func TestSpecRoute_DismissAll(t *testing.T) {
 	})
 	t.Run("spec folder read-only", func(t *testing.T) {
 		h, ws := seed(t)
-		makeReadOnlyDir(t, filepath.Join(ws, "specs"))
+		testenv.MakeReadOnly(t, filepath.Join(ws, "specs"))
 		wantResponse(t, dismiss(h), http.StatusOK, `"dismissed":0`)
 		if got := fetchStaleCandidates(t, h); len(got) != 1 {
 			t.Errorf("candidates = %+v, want the spec still flagged", got)

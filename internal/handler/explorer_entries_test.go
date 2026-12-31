@@ -16,6 +16,7 @@ import (
 	"testing"
 
 	"latere.ai/x/wallfacer/internal/pkg/jsonopt"
+	"latere.ai/x/wallfacer/internal/testenv"
 )
 
 // entries asks for changes of the files in one folder of a workspace.
@@ -276,7 +277,7 @@ func TestEntries_FolderWithoutPermission(t *testing.T) {
 	t.Parallel()
 	e := newEntries(t)
 	writeTestSpec(t, e.root, "a.txt", "text")
-	makeReadOnlyDir(t, e.root)
+	testenv.MakeReadOnly(t, e.root)
 	wantResponse(t, e.make("file", "", "b.txt"), http.StatusInternalServerError, "file_not_changed")
 	wantResponse(t, e.rename("a.txt", "b.txt"), http.StatusInternalServerError, "file_not_changed")
 	wantResponse(t, e.delete("a.txt"), http.StatusInternalServerError, "file_not_changed")
