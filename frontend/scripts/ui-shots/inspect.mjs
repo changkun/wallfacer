@@ -236,14 +236,25 @@ export function inspect({ foreign }) {
     if (pane && style(foot).position !== 'fixed') say('a foot scrolls with its page', foot, `(in ${describe(pane)})`);
   }
 
-  //    The mark over a column of tasks stands above the words of the cards below it, and on a
-  //    phone, where the column has no ground, above their edge.
-  for (const head of all.filter((e) => e.matches('.board-column__head, .lanes__head') && shown(e))) {
-    const mark = head.querySelector('svg')?.getBoundingClientRect(), at = head.getBoundingClientRect();
-    const card = all.filter((e) => e.matches('[data-task]') && shown(e)).filter((e) => { const r = e.getBoundingClientRect(); return r.top >= at.bottom - 1 && r.left > at.left - 20 && r.left < at.right; }).sort((c, d) => c.getBoundingClientRect().top - d.getBoundingClientRect().top)[0];
-    if (!mark || !card) continue;
-    const off = mark.left - (head.closest('.board-column--part') ? card : card.querySelector('.task-card__title') ?? card).getBoundingClientRect().left;
-    if (Math.abs(off) > 1.5) say('the mark of a column is not above its cards', head, `(${off.toFixed(1)}px)`);
+  //    The days below a chart do not run into each other.
+  for (const days of all.filter((e) => e.matches('.chart-days') && shown(e))) {
+    const words = [...days.children].filter((e) => e.textContent.trim()).map((e) => { const range = document.createRange(); range.selectNodeContents(e); return range.getBoundingClientRect(); });
+    for (const [i, r] of words.entries()) if (words[i + 1]?.left < r.right + 4) say('two days below a chart run into each other', days, `(${(words[i + 1].left - r.right).toFixed(1)}px)`);
+  }
+
+  //    The mark of a column or of a lane is as far from the side of its ground as from its top. On a
+  //    phone the column has no ground, and the mark stands on the edge of the cards below it. The marks
+  //    over lanes stand above those of the lanes.
+  const markOf = (el) => el?.querySelector('svg')?.getBoundingClientRect();
+  for (const head of all.filter((e) => e.matches('.board-column__head, .lane__head, .lanes__head') && shown(e))) {
+    const mark = markOf(head), box = head.closest('.board-column, .lane'), ground = box?.getBoundingClientRect();
+    // The heads of lanes stay where they are when the lanes are moved aside.
+    if (!mark || head.closest('.lanes')?.scrollLeft) continue;
+    let off = 0;
+    if (head.matches('.lanes__head')) off = head.previousElementSibling ? 0 : mark.left - (markOf(all.find((e) => e.matches('.lane__head') && shown(e))) ?? mark).left;
+    else if (box.matches('.board-column--part')) off = mark.left - (box.querySelector('[data-task]')?.getBoundingClientRect() ?? mark).left;
+    else off = (mark.left - ground.left) - (mark.top - ground.top);
+    if (Math.abs(off) > 1.5) say('the mark of a column is not where it belongs', head, `(${off.toFixed(1)}px)`);
   }
 
   //    What lights up under the pointer keeps clear of the edge of a round box around it, or is

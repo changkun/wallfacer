@@ -72,7 +72,7 @@ const widths = computed(() => {
   gap: 8px;
   min-width: 0;
   height: 32px;
-  padding: 0 4px 0 18px; /* the mark stands above the words of the cards */
+  padding: 0 4px 0 9px; /* the mark stands above those of the lanes */
 }
 .lanes__controls {
   margin-left: auto;
@@ -86,7 +86,7 @@ const widths = computed(() => {
 .lane {
   width: fit-content;
   min-width: 100%;
-  padding: 6px 4px 4px;
+  padding: 7px 4px 4px;
   border-radius: var(--r-xl);
   background: var(--bg-sunk);
 }
@@ -95,13 +95,13 @@ const widths = computed(() => {
 }
 .lane__head {
   position: sticky;
-  left: 12px;
+  left: 8px; /* counted from inside the padding of the page */
   display: flex;
   align-items: center;
   gap: 8px;
   height: max(26px, var(--touch));
   margin: 0 4px 2px;
-  padding: 0 14px;
+  padding: 0 5px; /* its mark is as far from the side of the lane as from its top */
   border: none;
   border-radius: var(--r-sm);
   background: none;

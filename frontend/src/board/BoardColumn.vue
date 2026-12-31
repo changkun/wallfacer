@@ -58,7 +58,7 @@ const emit = defineEmits<{ fold: [] }>();
   scroll-padding: var(--head) 0 var(--foot-room);
 }
 /* One height for all, whatever controls stand in it. What lights up in it is as wide as the cards
-   below, and its mark stands above their words. */
+   below, and its mark is as far from the side of the column as from its top. */
 .board-column__head {
   --cover: var(--bg-sunk);
   position: sticky;
@@ -79,7 +79,7 @@ const emit = defineEmits<{ fold: [] }>();
   gap: 8px;
   min-width: 0;
   height: 26px;
-  padding: 0 14px;
+  padding: 0 5px;
   border: none;
   border-radius: var(--r-sm);
   background: none;
@@ -89,7 +89,7 @@ const emit = defineEmits<{ fold: [] }>();
   background: var(--bg-hover);
 }
 .board-column__head > .list-head {
-  padding-left: 14px;
+  padding-left: 5px;
 }
 .board-column__controls {
   display: flex;
