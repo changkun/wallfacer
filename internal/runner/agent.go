@@ -140,6 +140,9 @@ func (r *Runner) runAgent(ctx context.Context, role AgentRole, task *store.Task,
 	} else {
 		run.dir, run.anywhere = opts.Scratch, true
 	}
+	if task != nil && activity == activityImplementation {
+		run.copies = copiesOf(opts.Worktrees, run.dir)
+	}
 	if opts.Material != nil {
 		run.readFrom(opts.Material)
 	}
@@ -255,6 +258,7 @@ type agentRun struct {
 	dir      string           // the folder to work in; one without tools gets an empty one
 	anywhere bool             // dir is only a place to be
 	folders  []string         // whose work it is about
+	copies   []string         // that the agent of a task works in; what it does there is shown while it does it
 	computer harness.Computer // which accounts may be used
 	need     harness.Need
 	alone    bool     // no other account takes over at a limit
@@ -327,7 +331,8 @@ func (r *Runner) runOn(ctx context.Context, on harness.Pick, run agentRun) (*age
 		run.launched(handle)
 	}
 	run.shift.begin()
-	defer r.atWork.Begin(run.at, run.activity)()
+	work := r.atWork.Begin(run.at, run.activity)
+	defer work.End()
 
 	heard := hear(r.silence, end) // from here on, because the launch waits for a free place
 	defer heard.stop()
@@ -335,6 +340,9 @@ func (r *Runner) runOn(ctx context.Context, on harness.Pick, run agentRun) (*age
 	res := &agentResult{}
 	var events bytes.Buffer
 	agent := harness.Follow(on.Harness, tee(&events, run.events))
+	if len(run.copies) > 0 {
+		agent.Heard = follow(work, run.copies).hear
+	}
 	var wg sync.WaitGroup
 	for _, stream := range []struct {
 		from io.Reader
