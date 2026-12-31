@@ -38,6 +38,8 @@ type Program = Account['programs'][number];
 
 const accounts = (settings: Settings) => settings?.models ?? [];
 const DEFAULT = t('Default model');
+/** What the agent at latere.ai has in the place of models. The server lists them only while it can work. */
+const LEVELS: Record<string, string | undefined> = { 'latere/quick': t('Quick'), 'latere/thorough': t('Thorough'), 'latere/sustained': t('Sustained') };
 /** The others have words for a name, and those are of the server. */
 const labelOf = (a: Pick<Account, 'label'>) => fromServer(a.label);
 
@@ -78,6 +80,7 @@ export function chosenModel(settings: Settings, { model, harness }: Chosen): str
 export function modelName(settings: Settings, choice: string): string {
   const pin = pinned(settings, choice);
   if (pin) return pin.model ? modelName(settings, pin.model) : known(settings, pin.program)[0]?.name ?? pin.program;
+  if (LEVELS[choice]) return LEVELS[choice];
   const all = accounts(settings);
   const listed = (id: string) => {
     const account = all.find((a) => a.account === id);
@@ -184,7 +187,7 @@ export function newestModels(settings: Settings, chosen: string, rules: BoardRul
   const owner = ownerOf(settings, chosen);
   const rows = usable.flatMap((a): ModelRow[] => {
     if (a.account === 'others') return programRows(settings, a, chosen);
-    const listed: ModelRow[] = a.models.filter((m) => !m.older).map((m) => ({ key: m.id, label: m.label, ...headOf(a) }));
+    const listed: ModelRow[] = a.models.filter((m) => !m.older).map((m) => ({ key: m.id, label: LEVELS[m.id] ?? m.label, ...headOf(a) }));
     if (!a.models.length) listed.push({ key: a.account, label: headOf(a).group, logo: headOf(a).groupLogo });
     if (owner !== a || listed.some((r) => r.key === chosen)) return listed;
     return [...listed, chosen === a.account ? ownDefault(settings, a) : { key: chosen, label: modelName(settings, chosen), ...(a.models.length ? headOf(a) : {}) }];
@@ -215,7 +218,7 @@ export function foundModels(settings: Settings, page: Exclude<ModelPage, 'newest
   }
   const rows = accounts(settings).filter((a) => a.ready && !barred(rules, a.account) && a.models.length).flatMap((a) => [
     ownDefault(settings, a),
-    ...a.models.filter((m) => m.older || wanted.length).map((m): ModelRow => ({ key: m.id, label: m.label, ...headOf(a) })),
+    ...a.models.filter((m) => m.older || wanted.length).map((m): ModelRow => ({ key: m.id, label: LEVELS[m.id] ?? m.label, ...headOf(a) })),
   ].filter((r) => isFound(r, labelOf(a))));
   return orWritten(settings, rows, typed);
 }

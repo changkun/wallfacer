@@ -14,6 +14,11 @@ describe('the name of a model', () => {
     expect(['google/gemini-3', 'claude/mine', 'claude-opus-9', 'qwen3:32b'].map((m) => modelName(settings, m))).toEqual(['google/gemini-3', 'mine', 'Opus 9', 'qwen3:32b']);
   });
 
+  it('is that of its level for the agent at latere.ai, also while that cannot work', () => {
+    expect(['latere/quick', 'latere/thorough', 'latere/sustained', 'latere/anthropic/claude-opus-5.6'].map((m) => modelName(settings, m))).toEqual(['Quick', 'Thorough', 'Sustained', 'Opus 5.6']);
+    expect(logoOf(settings, 'latere/thorough')).toBe('latere');
+  });
+
   it('is without the program that was chosen for it, whose name is that of its default one', () => {
     expect(['pi:groq/kimi-k2', 'pi:ollama/qwen3:32b', 'claude:opus', 'opencode:'].map((m) => modelName(settings, m))).toEqual(['groq/kimi-k2', 'ollama/qwen3:32b', 'Opus', 'OpenCode']);
   });

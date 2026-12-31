@@ -28,7 +28,7 @@ export function useSignIn() {
 
   watch(device.status, async (s) => {
     if (s !== 'done') return;
-    await auth.fetchMe();
+    await Promise.all([auth.fetchMe(), config.load()]); // whoever is signed in can use an agent more
     window.setTimeout(() => device.reset(), doneDisplayMs);
   });
 

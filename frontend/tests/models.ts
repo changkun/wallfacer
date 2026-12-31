@@ -8,7 +8,7 @@ const topos: Program = { id: 'topos', name: 'Topos', ready: false };
 
 export const MODELS: ServerConfig['models'] = [
   {
-    account: 'latere', label: 'Latere', ready: false, missing: 'Latere is not connected. Add an API key in Settings › Models.', harnesses: [], programs: [topos],
+    account: 'latere', label: 'Latere', ready: false, missing: 'Latere is not connected. Sign in or add an API key in Settings › Models.', harnesses: [], programs: [topos],
     models: [{ id: 'latere/anthropic/claude-opus-5.6', label: 'Opus 5.6' }, { id: 'latere/openai/gpt-6.2-sol', label: 'GPT-6.2 Sol' }, { id: 'latere/zai/glm-6', label: 'zai/glm-6', older: true }],
   },
   {

@@ -1,5 +1,5 @@
 import { afterEach, expect, it, vi } from 'vitest';
-import type { AccountSignIn, AccountTestResponse, EnvConfig, ModelAccount } from '../api/types.gen';
+import type { AccountSignIn, AccountTestResponse, DeviceStatus, EnvConfig, ModelAccount } from '../api/types.gen';
 import { useConfigStore } from '../stores/config';
 import { useDialogStore } from '../ui/dialog';
 import { allReady, MODELS, settingsWith } from '../../tests/models';
@@ -83,6 +83,40 @@ it('has only a key for an account that nobody signs in to from here, and leads t
   expect(state('Latere')).toBe('Connected');
   expect(row('Latere')).toContain('Saved key');
   expect(() => control('Create key')).toThrow();
+});
+
+it('has an agent for whoever signs in at latere.ai, and says what is still missing for it and what it sees', async () => {
+  const latere = (over: object) => settingsWith({ auth_enabled: true, models: MODELS!.map((m) => (m.account === 'latere' ? { ...m, ...over } : m)) });
+  let config = latere({});
+  let polled: DeviceStatus = 'pending';
+  vi.useFakeTimers({ shouldAdvanceTime: true });
+  await open({
+    'GET /api/config': () => config, 'GET /api/me': { sub: 'ada', email: 'ada@example.com', name: 'Ada' },
+    'POST /api/auth/device/start': { user_code: 'ABCD-1234', verification_uri: 'https://auth.latere.ai/device', verification_uri_complete: 'https://auth.latere.ai/device?user_code=ABCD-1234' },
+    'GET /api/auth/device/poll': () => ({ status: polled }),
+  }, {}, config);
+  await unfold('Latere');
+  expect(state('Latere')).toBe('');
+  expect(text(card('Latere'))).toContain('What it reads is sent to latere.ai and saved there.');
+  await press('Sign in with Latere');
+  await settle();
+  expect(text(document.querySelector('[role="dialog"]')!)).toContain('ABCD-1234');
+
+  config = latere({ agent: { ready: false, missing: 'This computer is not connected to latere.ai.', command: 'latere devices connect --folder ~/.latere/worktrees' } });
+  polled = 'done';
+  await vi.advanceTimersByTimeAsync(4000);
+  expect(document.querySelector('[role="dialog"]'), 'it closes by itself').toBeNull();
+  expect(text(card('Latere'))).toMatch(/This computer is not connected to latere\.ai\.\s*latere devices connect --folder ~\/\.latere\/worktrees/);
+  expect(state('Latere')).toBe('');
+  expect(() => control('Sign in with Latere')).toThrow();
+  expect(() => control('Test Latere')).toThrow();
+
+  config = latere({ ready: true, missing: undefined, agent: { ready: true } });
+  await press('Check the agent');
+  expect(state('Latere')).toBe('Connected');
+  expect(control('Test Latere')).toBeTruthy();
+  expect(() => control('Check the agent')).toThrow();
+  expect(text(card('Latere'))).toContain('What it reads is sent to latere.ai and saved there.');
 });
 
 it('has one model for all work, which is saved at once', async () => {

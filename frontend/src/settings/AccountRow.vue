@@ -19,6 +19,7 @@ import { changeOf, problemOf, type AccountField, type AccountSettings, type Draf
 import { useAccountSignIn } from './accountSignIn';
 import { ACCOUNT_STATE, stateOf, usedBy, type Access } from './accountState';
 import type { EnvChange } from './env';
+import LatereAgent from './LatereAgent.vue';
 
 const props = defineProps<{ of: AccountSettings; env: EnvConfig; save: (change: EnvChange) => Promise<unknown>; reload: () => Promise<unknown> }>();
 const drafts = defineModel<Drafts>({ required: true });
@@ -49,7 +50,10 @@ const signingIn = props.of.signIn && useAccountSignIn(props.of.id, (signedIn) =>
 const is = computed(() => signingIn?.access.data.value);
 const elsewhere = computed(() => !!props.of.signIn && !!props.env[props.of.signIn.address]);
 const access = computed<Access | undefined>(() => {
-  if (!signingIn) return props.of.fields.some((f) => f.kind === 'secret' && props.env[f.id]) ? 'key' : props.of.program ? 'program' : 'none';
+  if (!signingIn) {
+    if (props.of.fields.some((f) => f.kind === 'secret' && props.env[f.id])) return 'key';
+    return props.of.program ? 'program' : account.value?.agent?.ready ? 'sign_in' : 'none';
+  }
   // Not every program takes the key of a terminal, and the server knows which do.
   return is.value?.by === 'shell' && !account.value?.ready ? 'none' : is.value?.by;
 });
@@ -116,6 +120,7 @@ const removing = useAction(async (f: AccountField) => {
     <AccountAccess
       v-else-if="access !== 'none' || of.signIn" :name="name" :help="uses.help" :access="access" :elsewhere="elsewhere" :signing-in="signingIn" :checked="account?.checked" :testing="testing" :changed="changed"
     />
+    <LatereAgent v-if="of.id === 'latere'" :agent="account?.agent" />
     <AccountFields v-if="of.fields.length" v-model="drafts" :of="of" :env="env" :problem="problem" :removing="removing" />
 
     <footer v-if="changed" class="card-foot">

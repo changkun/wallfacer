@@ -63,6 +63,8 @@ export const settings = {
   'Your changes to the accounts are lost.': '对账号的更改会丢失。',
   'Install {0}': '安装 {0}',
   'Check for {0}': '检查是否已安装 {0}',
+  'Check the agent': '检查 agent',
+  'Works on tasks and in chats. What it reads is sent to latere.ai and saved there.': '用于任务和对话。它读取的内容会发送到 latere.ai，并保存在那里。',
   'The check did not run.': '未能检查。',
   Connection: '连接',
   'Test {0}': '测试 {0}',
