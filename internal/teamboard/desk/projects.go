@@ -256,13 +256,14 @@ func (m *merging) of(p project.Project) teamboard.Project {
 }
 
 // from returns a project of the board as it is here in place of mine, whose specs that the
-// others cannot have stay.
+// others cannot have stay, as does what its agents may do here.
 func (m *merging) from(p teamboard.Project, mine *project.Project) project.Project {
 	here := project.Project{ID: p.ID, Name: p.Name, Goal: p.Goal, Created: p.Created, Closed: p.Closed}
 	for _, s := range m.withFolders(p).Specs {
 		here.Specs = append(here.Specs, project.Spec{Folder: m.places()[s.Repository], Path: s.Path})
 	}
 	if mine != nil {
+		here.Alone = mine.Alone
 		for _, s := range mine.Specs {
 			if !slices.ContainsFunc(m.of(*mine).Specs, func(o teamboard.ProjectSpec) bool {
 				return m.places()[o.Repository] == s.Folder && o.Path == s.Path

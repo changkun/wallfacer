@@ -59,6 +59,10 @@ type Project struct {
 	Specs   []Spec    `json:"specs,omitempty"`
 	Created time.Time `json:"created,omitzero"`
 	Closed  time.Time `json:"closed,omitzero"` // zero while it is open
+	// Alone is set when the agents of its chats change the board by themselves, as far as the
+	// rules of the organization let them. Otherwise a person presses for each change. It is the
+	// choice of whoever uses this computer, whose agents these are: a team is not told of it.
+	Alone bool `json:"alone,omitzero"`
 }
 
 // A Change gives a project what is not nil.
@@ -66,7 +70,11 @@ type Change struct {
 	Name   *string `json:"name"`
 	Goal   *string `json:"goal"`
 	Closed *bool   `json:"closed"`
+	Alone  *bool   `json:"alone"`
 }
+
+// IsForAll reports whether something changes that a team has in common.
+func (c Change) IsForAll() bool { return c.Name != nil || c.Goal != nil || c.Closed != nil }
 
 // A Folder has the projects of one workspace. Two of the same folder may be used at once.
 type Folder struct{ dir string }
@@ -107,7 +115,7 @@ func Untouched() Project { return Project{Name: firstName} }
 // IsUntouched reports whether nobody has said anything about the project, which is the first
 // one of a workspace.
 func (p Project) IsUntouched() bool {
-	return isFirst(p) && p.Name == firstName && p.Goal == "" && len(p.Specs) == 0
+	return isFirst(p) && p.Name == firstName && p.Goal == "" && len(p.Specs) == 0 && !p.Alone
 }
 
 func inOrder(a, b Project) int {
@@ -238,6 +246,9 @@ func (p *Project) take(c Change, all []Project) error {
 			return err
 		}
 		p.Goal = goal
+	}
+	if c.Alone != nil {
+		p.Alone = *c.Alone
 	}
 	switch {
 	case c.Closed == nil:

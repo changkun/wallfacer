@@ -152,7 +152,7 @@ func TestAProjectThatBothHaveChanged(t *testing.T) {
 	o.hers.changes(p.ID, project.Change{Name: ref("Statistics")})
 	o.hers.givesSpec(p.ID, "specs/hers.md")
 	o.hers.givesSpec(project.First, "specs/a.md")
-	o.his.changes(p.ID, project.Change{Goal: ref("Fast ones")})
+	o.his.changes(p.ID, project.Change{Goal: ref("Fast ones"), Alone: ref(true)})
 	o.his.givesSpec(p.ID, "specs/his.md")
 	o.his.givesSpec(project.First, "specs/b.md")
 	o.both()
@@ -160,6 +160,9 @@ func TestAProjectThatBothHaveChanged(t *testing.T) {
 		if got := c.project(p.ID); got.Name != "Statistics" || got.Goal != "Fast ones" || !slices.Equal(c.specsOf(p.ID), []string{"specs/hers.md", "specs/his.md"}) {
 			t.Errorf("it is %+v", got)
 		}
+	}
+	if o.hers.project(p.ID).Alone || !o.his.project(p.ID).Alone {
+		t.Error("what agents may do by themselves is the choice of each, for their own computer")
 	}
 
 	// The same part: whoever comes first at the server has the last word.
