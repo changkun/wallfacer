@@ -382,6 +382,7 @@ func TestAdoptRoutesNamedLoggersThroughBase(t *testing.T) {
 
 	named := map[string]*slog.Logger{
 		"main":     Main,
+		"core":     Core,
 		"runner":   Runner,
 		"store":    Store,
 		"git":      Git,

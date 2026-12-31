@@ -27,6 +27,7 @@ import (
 // references the appropriate var directly (e.g. logger.Runner.Info(...)).
 var (
 	Main     *slog.Logger
+	Core     *slog.Logger
 	Runner   *slog.Logger
 	Store    *slog.Logger
 	Git      *slog.Logger
@@ -69,6 +70,7 @@ func NewFormatHandler(format string, level slog.Level) slog.Handler {
 // once server goroutines are running.
 func Adopt(base *slog.Logger) {
 	Main = base.With("component", "main")
+	Core = base.With("component", "core")
 	Runner = base.With("component", "runner")
 	Store = base.With("component", "store")
 	Git = base.With("component", "git")
