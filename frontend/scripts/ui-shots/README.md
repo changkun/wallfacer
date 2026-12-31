@@ -48,6 +48,7 @@ On each screen and in each window:
 - The window does not scroll, and a pane that is pulled beyond its end moves alone.
 - Text has enough contrast with what is behind it.
 - Text is set in one of the three weights of the design.
+- On a phone the names in a list of work begin below each other and have their line for themselves, and one with a single line is at most 46px high.
 - Text that is cut off can be read in full somewhere, for example in a tooltip.
 - No letter is cut off below its line.
 - No id is used twice, and only the bars that a page scrolls beneath blur what lies under them.

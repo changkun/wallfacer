@@ -109,7 +109,7 @@ export function inspect({ foreign }) {
   }
 
   //    A row with one line of text is no higher than what a finger needs.
-  for (const row of all.filter((e) => e.matches('.row, .app-panel li, [role=menuitem]') && shown(e))) {
+  for (const row of all.filter((e) => e.matches('.row, .line, .app-panel li, [role=menuitem]') && shown(e))) {
     const range = document.createRange(); range.selectNodeContents(row);
     const lines = [...range.getClientRects()].filter((r) => r.height > 0 && r.height < 30);
     const oneLine = lines.length && Math.max(...lines.map((r) => r.top)) < Math.min(...lines.map((r) => r.bottom));
@@ -117,6 +117,17 @@ export function inspect({ foreign }) {
     const parts = [...row.children].filter(visible).map((e) => e.getBoundingClientRect());
     const stacked = parts.some((r) => r.top >= Math.min(...parts.map((p) => p.bottom)));
     if (oneLine && !stacked && !row.matches('.row-stacks') && !row.querySelector('textarea') && row.getBoundingClientRect().height > least + 2) say('a row is higher than its line needs', row);
+  }
+
+  //    On a phone the name in a line of work has the line for itself, on two lines if it needs them,
+  //    and the names of a list begin below each other.
+  if (matchMedia('(max-width: 768px)').matches) {
+    for (const line of all.filter((e) => e.matches('.line') && shown(e))) {
+      const name = line.querySelector('.line__name').getBoundingClientRect(), facts = line.querySelector('.line__beside')?.getBoundingClientRect();
+      if (facts && facts.top < name.bottom - 1) say('what stands beside a name takes its room', line);
+      const first = line.parentElement.querySelector('.line__name').getBoundingClientRect();
+      if (Math.abs(first.left - name.left) > 0.5) say('the names of a list do not begin below each other', line, `(${(name.left - first.left).toFixed(1)}px)`);
+    }
   }
 
   //    A button is a lying shape: its words have more room beside them than above, and are in
@@ -243,8 +254,8 @@ export function inspect({ foreign }) {
   }
 
   //    The mark of a column or of a lane is as far from the side of its ground as from its top. On a
-  //    phone the column has no ground, and the mark stands on the edge of the cards below it. The marks
-  //    over lanes stand above those of the lanes.
+  //    phone the column has no ground, and the mark stands on the edge of the cards below it, or above
+  //    the signs of its lines. The marks over lanes stand above those of the lanes.
   const markOf = (el) => el?.querySelector('svg')?.getBoundingClientRect();
   for (const head of all.filter((e) => e.matches('.board-column__head, .lane__head, .lanes__head') && shown(e))) {
     const mark = markOf(head), box = head.closest('.board-column, .lane'), ground = box?.getBoundingClientRect();
@@ -252,7 +263,7 @@ export function inspect({ foreign }) {
     if (!mark || head.closest('.lanes')?.scrollLeft) continue;
     let off = 0;
     if (head.matches('.lanes__head')) off = head.previousElementSibling ? 0 : mark.left - (markOf(all.find((e) => e.matches('.lane__head') && shown(e))) ?? mark).left;
-    else if (box.matches('.board-column--part')) off = mark.left - (box.querySelector('[data-task]')?.getBoundingClientRect() ?? mark).left;
+    else if (box.matches('.board-column--part')) off = mark.left - (box.querySelector('.line__sign, [data-task]:not(.line)')?.getBoundingClientRect() ?? mark).left;
     else off = (mark.left - ground.left) - (mark.top - ground.top);
     if (Math.abs(off) > 1.5) say('the mark of a column is not where it belongs', head, `(${off.toFixed(1)}px)`);
   }
