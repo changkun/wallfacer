@@ -330,7 +330,7 @@ When one of these fails, the earlier folder stays and is used, and the log says 
 
 **Paths that are stored do not change.** The tasks have those of their working copies, git has them for the worktrees of version 0.8, and scripts have them too. All of them lead through the link. So code that asks whether a path is in a folder of Wallfacer uses `relpath.Contains`, which follows links, and does not compare the text.
 
-**Names that are made from the path** come from `homefolder.Known`, which returns the path that the folder had first. These are the session cookie and the entries in the keyring for GitHub, Linear, Slack, calendars and organizations.
+**Names that are made from the path** come from `homefolder.Known`, which returns the path that the folder had first. These are the entries in the keyring for GitHub, Linear, Slack, calendars and organizations.
 
 ## What Earlier Versions Have Stored
 

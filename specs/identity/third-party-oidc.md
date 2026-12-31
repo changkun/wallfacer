@@ -59,9 +59,8 @@ transition:
 
 1. **Configure the platform RP at a third-party issuer.** Point
    `AUTH_URL` / `AUTH_JWKS_URL` / `AUTH_ISSUER` at the foreign provider
-   and let `oidc.New`, the token validator (`latere.BuildValidator`) and the
-   session reader (`latere.CookieAuth`, both in
-   `internal/auth/latere`) do the rest. This works for any
+   and let the token validator (`latere.BuildValidator`) and the sign-in of the
+   computer (`login.Keeper`, both below `internal/auth/latere`) do the rest. This works for any
    provider whose discovery document, claim names, and cookie semantics
    already match what the platform RP expects. Cheapest path; bounded by
    whatever the platform RP hard-codes.
@@ -141,8 +140,8 @@ this ships, a third issuer row opens up:
 ## Dependencies
 
 - Authentication is complete: JWT middleware, principal context
-  (`auth.Identity`, resolved from a Bearer JWT or the session cookie),
-  org-scoped data and sign-in by default are all in place.
+  (`auth.Identity`, resolved from a Bearer JWT or the sign-in of the computer)
+  and sign-in by default are in place.
 - No cloud-track spec depends on this; the coordination plane and hosted
   execution always use latere.ai.
 - Unblocks: credible self-hosting story for non-latere.ai operators;

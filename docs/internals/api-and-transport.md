@@ -13,9 +13,9 @@ A request and its answer are JSON. A body with a field that the route does not k
 Everything about a workspace has an address that begins with `/api/o/{org}/w/{workspace}`: its tasks, chats, routines, specs, files, repositories and costs, its drawings and its terminal. On these pages `…` stands for this beginning, so `…/tasks` is `/api/o/{org}/w/{workspace}/tasks`.
 
 - `{workspace}` is the `id` of the workspace in the answer of `GET /api/workspaces`.
-- `{org}` is the `org` beside it: `local` while nobody is signed in, `personal` for a person who works for no organization, and else the id of the organization.
+- `{org}` is the `org` beside it, which is always `local`. The place is for a server that has the boards of several organizations.
 
-The server has no open workspace of its own. Two tabs can therefore show two workspaces, and a script reads one without changing what somebody else sees. `Handler.InWorkspace` in `internal/handler/scope.go` is the only code that reads this address. It answers 404 `workspace_not_found` when there is no such workspace. `{org}` is always `local` here. The place in the address is for a server that has the boards of several organizations. Otherwise it hands the request to the [board](workspaces-and-config.md#open-workspaces) of the workspace.
+The server has no open workspace of its own. Two tabs can therefore show two workspaces, and a script reads one without changing what somebody else sees. `Handler.InWorkspace` in `internal/handler/scope.go` is the only code that reads this address. It answers 404 `workspace_not_found` when there is no such workspace. Otherwise it hands the request to the [board](workspaces-and-config.md#open-workspaces) of the workspace.
 
 What is about no workspace has a plain address: the list of workspaces, the settings, agents and workflows, the docs, the sign-in, GitHub, the [schedule](schedule.md) of the person, and the state of the server.
 
@@ -52,7 +52,6 @@ An address under `/api/` that no route has is refused in the same form: `unknown
 | the server key | `Authorization: Bearer <key>` | the caller may use this server |
 | the key in the address | `?token=<key>`, on routes marked `KeyInURL` only | the same, for what a browser opens without being able to set a header |
 | the key of a device | the cookie of a phone or another computer that was let in with a code | the same; see [Sign-in and Identity](auth-and-identity.md#two-credentials) |
-| a session | the cookie of a browser that is signed in | who the caller is |
 | a token of latere.ai | `Authorization: Bearer <JWT>` | who the caller is |
 
 Which of them is enough is in [Sign-in and Identity](auth-and-identity.md#two-credentials).
@@ -75,7 +74,7 @@ Every request passes the same layers. `withMiddleware` in `internal/edge/middlew
 
 ```mermaid
 flowchart LR
-    Trace["trace"] --> Log["log and metrics"] --> Origin["origin"] --> Bridge["session token<br/>bridge"] --> Cookie["session"] --> Token["token"] --> Key["key"] --> Mux["route"]
+    Trace["trace"] --> Log["log and metrics"] --> Origin["origin"] --> Token["token"] --> Key["key"] --> Person["person"] --> Mux["route"]
 ```
 
 | Layer | What it does |
@@ -83,9 +82,9 @@ flowchart LR
 | Trace | starts a span, except for `/metrics` |
 | Log and metrics | logs the request and counts it by the pattern of its route, so that a thousand tasks make one series; a method that HTTP does not know counts as `other` |
 | Origin | refuses a changing request from the page of another site |
-| Session token bridge | copies the sign-in of the browser to the token file of the computer |
-| Session, token | read who the caller is; the token wins over the cookie |
-| Key | asks for the server key or for an identity that stands in for it; the console, `/metrics`, the sign-in, the sandbox proxy and the files of pages pass without |
+| Token | reads who the caller is from a token, where a setting asks for that |
+| Key | asks for the server key or for a token that stands in for it; the console, `/metrics`, the sign-in, the sandbox proxy and the files of pages pass without |
+| Person | gives a request that names nobody the person who is signed in on the computer |
 
 Then come the checks of the single route. `Edge.guarded` in `internal/edge/endpoints.go` applies them in this order, and the tables in the same file say which ones a route has:
 

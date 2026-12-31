@@ -2,7 +2,7 @@
 
 This page explains who may send a request to the server, how a person signs in, what a sign-in adds, and what the server for several people does differently. The order of all checks is in [API and Transport](api-and-transport.md#the-way-of-a-request); what the environment variables mean to a user is in the [configuration guide](../guide/configuration.md#sign-in-oidc).
 
-Wallfacer works without an account, and `wallfacer run` offers none until a setting asks for it. It belongs to the one person at the computer. Comments shared between computers need a second party: the computer joins a [server](#people-and-organizations), or the person signs in at latere.ai, which also puts a name on tasks and events.
+Wallfacer works without an account and has none of its own: `wallfacer run` belongs to the one person at the computer. Comments shared between computers need a second party: the computer joins a [server](#people-and-organizations), or the person signs in at latere.ai, which also puts a name on tasks and events and lets a workspace belong to an organization there.
 
 ## Two parts and a core
 
@@ -30,7 +30,7 @@ A route that only one part has is registered by that part, see [Adding a Route](
 A request can carry two different things, and they answer different questions.
 
 - The **server key** says that the caller may use this server. It is `WALLFACER_SERVER_API_KEY`, sent as `Authorization: Bearer <key>`. It names nobody.
-- An **identity** says who the caller is. It exists only where a sign-in is configured, and comes from latere.ai, the service that holds the accounts of `wallfacer run`, either as the encrypted session cookie of a browser or as a signed token (a JWT) in the same header. `auth.PrincipalFromContext` returns it to a handler, and nothing for an anonymous caller.
+- An **identity** says who the caller is. A caller who sends a signed token of the sign-in service (a JWT) in the same header is the one that the token names, see [Which tokens are accepted](#which-tokens-are-accepted). Every other request is in the name of the person who is signed in on this computer (`account.inTheNameOfThePerson`), whichever page, device or script sends it. `auth.PrincipalFromContext` returns the identity to a handler, and nothing while nobody is signed in.
 
 `wallfacer run` always has a key. When none is configured it generates one at the first start and keeps it in `~/.latere/server-api-key`. No agent gets it: the values of the env file reach the environment of every agent, except the secrets of the server itself (`envconfig.IsOwnSecret`). These are the key, `AUTH_CLIENT_SECRET` and `AUTH_COOKIE_KEY`, whether they stand in the file or were exported. This prevents a copy in a transcript and not access, because an agent runs as the same user and can read the files. The console gets the key inside its page, and the page holds it only for a caller on the same computer or one who already presents the key. `fromThisComputer` in `internal/edge/access.go` says who is on the same computer: the connection comes from it, the address in the browser names it, and no header of a proxy says that the request is passed on. The connection alone would not do. A tunnel on this computer connects from here for everybody, and a website can have its own name lead here (DNS rebinding), whose page would then read the key. A proxy that sets `Host` to `localhost` and adds no header cannot be told apart. A streaming route, an image or a download may carry the key as `?token=`, because a browser opens these without a way to set a header. A page that an agent wrote is opened by a [ticket](api-and-transport.md#pages) instead, because the page in it must not learn the key.
 
@@ -38,35 +38,46 @@ A request can carry two different things, and they answer different questions.
 
 The console shows the page `/connect` in place of itself when a request is answered `unauthorized` and the page came without the server key (`shutOut` in `frontend/src/api/client.ts`). The code stands behind the `#` of the address, which no browser sends, so it is in no log.
 
-An identity stands in for the key from the same computer only. A signed-in person on another computer still needs the key, because an account says who they are and not that the owner of this computer let them in.
+**A sign-in is no permission.** The server key is asked for before a request gets the name of the person, so being signed in opens nothing. Only a token of a caller's own stands in for the key, and only from the same computer. From another one it says who they are and not that the owner of this computer let them in.
 
-Some requests need none of these: the console and its files, `/metrics`, `POST /api/devices/connect`, and, from the same computer, `/login` and `/callback`. Signing out needs one of the two, because it signs the whole computer out. It is `POST /logout`, which answers with the address that signs out at latere.ai, and no address to open: a browser sends the session along with a link from any website, and the check of the origin holds for changing requests only. A sign-out that starts at latere.ai is announced through `/logout/notify` in a hidden frame, which can present neither, so it is answered 401 and the session stays until it is ended here. When it is opened as a page and not in a frame, it is refused, and the login of the computer stays.
+Some requests need none of these: the console and its files, `/metrics`, `POST /api/devices/connect`, and, from the same computer, `/login` and `/callback`. Signing out needs one of the two, because it signs the whole computer out. It is `POST /logout`, which answers with the address that signs the browser out at latere.ai as well, and no address to open.
 
 A request from another site is refused before all this: a changing request whose `Origin` or `Referer` names another host gets an error. A request without both headers, as from a script, passes.
 
 ## Signing in
 
-This section is about the sign-in of `wallfacer run` at latere.ai. There are three ways, and all of them end with a token in the same file, `latere/token.json` in the configuration folder of the user (`~/Library/Application Support` on macOS, `~/.config` on Linux). The `latere` command line uses the same file, so one sign-in serves all programs of a computer, and signing out in the console removes it for all of them.
+A computer has one sign-in at latere.ai, for the server, the commands and the `latere` command. It is a file, and `login.Keeper` (`internal/auth/latere/login`) is the only code that reads or writes it: `$LATERE_AUTH_TOKEN_FILE`, else `latere/auth-token.json` in `$XDG_CONFIG_HOME` or `~/.config`, on every system. Its form is that of the `latere` command.
 
-| Way | Where | How it works |
-|---|---|---|
-| Code | the console | The console shows a short code, the person confirms it at latere.ai, and the server asks there until the answer comes. `internal/edge/device_auth.go` |
-| Redirect | the console, when codes are not available | The browser goes to `/login`, on to latere.ai and back to `/callback`. `internal/edge/login.go` |
-| Command | `wallfacer auth login` | The same code, in the terminal. `internal/cli/auth.go` |
+- **A refresh token is in one place only.** latere.ai gives a new one at each renewal, and takes an old one that comes again for a stolen one, which ends the whole sign-in. So no browser has a session, no other file has a copy, and a token is renewed under a lock beside the file. Whoever waited for the lock reads the file again before they ask.
+- **The file says for whom it was made.** It has the client of the sign-in, and its token names the service. A renewal and a sign-out name that client, because the service refuses the token of one client to another. A sign-in at another service than the configured one counts for nothing and is not replaced (`ErrElsewhere`).
+- **Nothing is remembered.** `Keeper.Who` reads the file, so a sign-in or a sign-out by another program counts at once.
+- **A sign-in that the service refuses has ended** (`ErrEnded`). One that it does not answer about has not.
+- **Signing out** ends the sign-in at the service and deletes the file. When the service cannot be reached, the file goes all the same.
 
-Only one code sign-in runs at a time; a second one ends the first. The poll that sees the sign-in finished also sets the session cookie, because the request that started it was answered long before. After a redirect, the token reaches the file through the session token bridge, a middleware in `internal/edge/coordination.go` that copies the token of a session there whenever it has changed.
+Tests get a service that behaves like latere.ai from `internal/auth/latere/lateretest`, and `testenv` keeps them away from the file of whoever runs them.
 
-`newAccount` in `internal/edge/signin.go` offers a sign-in when one of `signInSettings` is set: an `AUTH_*` variable, or `WALLFACER_COORDINATION_URL`, whose comments are written in the name of an account. The others have defaults that name latere.ai and a public client without a secret (`resolveAuthConfig`), so `AUTH_URL=https://auth.latere.ai` is enough. A session or a token that is left from an earlier sign-in counts for nothing while there is none. The key that encrypts the session cookie is generated once and kept in `~/.latere/cookie-key`, so sessions outlive a restart. The name of the cookie ends with a hash of the path that the settings folder [had first](data-and-storage.md#the-earlier-folder) (`sessionCookieName`): browsers keep one cookie of a name for all ports of a host, so under one name a sign-in at a second Wallfacer would end the session at the first. The cookie of a sign-in by redirect that is under way has a fixed name in `authkit`, so two of them at the same time in one browser disturb each other. The sign-in uses `latere.ai/x/pkg/authkit` and works with latere.ai only, because the format of the cookie, the list of organizations and the sign-out are specific to it. Any other service is for the [server](#people-and-organizations).
+There are two ways to sign in, and both end in `Keeper.save`:
 
-The redirect can only come back to an address that latere.ai knows, `http://localhost:<port>/callback` for the port that was asked for. When that port is taken, the server listens on a free one and the redirect would reach whatever program holds the first. `strayRedirect` in `internal/edge/signin.go` then switches this way off: `/login` and `/api/me/switch-org` answer `redirect_sign_in_unavailable`, and `/api/config` says so to the console. The code works on any port. A redirect address that was configured is trusted as it is.
+| Way | How it works |
+|---|---|
+| Code | The program shows a short code, the person confirms it at latere.ai, and the program asks there until the answer comes (`Keeper.Code`, `Keeper.Confirmed`). |
+| Browser | The browser goes to latere.ai and comes back with a code for the server (`Keeper.Begin`, `Keeper.Finish`). `Finish` takes the session that `authkit` would leave in a cookie and puts it into the file. |
 
-A session is for one organization, so a change of the organization is a sign-in for another one, by the same two ways. The console sends `org_id` or `personal` to `POST /api/auth/device/start`, and the present session lasts until the code was confirmed. Where there are no codes, `POST /api/me/switch-org` ends the session and answers with the `/login` for the other one. Both refuse an organization the person is not in, because latere.ai would sign them in for another one without a word.
+The console asks for a code first (`internal/edge/device_auth.go`). When the service answers that this program gets none (`ErrNoCodes`), it goes to `/login`, which is open to the computer itself only. `wallfacer auth login` does the same (`latereLogin` in `internal/cli/auth_latere.go`) and listens for the browser itself. One code sign-in runs at a time in a server; a second one ends the first.
+
+latere.ai sends a browser back to `http://localhost:8080/callback` only. When the server has another port, `strayRedirect` in `internal/edge/signin.go` switches this way off: `/login` answers `redirect_sign_in_unavailable`, and `/api/config` says so to the console. Without that, the code would reach whatever program has that port. A redirect address that was configured is trusted as it is, and codes work on any port.
+
+An earlier Wallfacer kept the sign-in of the commands in `latere/token.json` in the configuration folder of the system. `Keeper.takeOver` moves it when there is no other sign-in, and deletes the earlier file. The cookie of an earlier session is deleted when the console asks who is signed in (`Keeper.ForgetSession`).
+
+The sign-in uses `latere.ai/x/pkg/authkit` and works with latere.ai and services like it only, because the list of organizations and the sign-out are specific to it. Any other service is for the [server](#people-and-organizations).
 
 ## Which tokens are accepted
 
-A token opens the API only when latere.ai signed it for this server, that is, when its audience is `AUTH_AUDIENCE` (by default the client id). The token of a sign-in is made out to latere.ai alone and opens nothing here. A program that wants to call the server exchanges it at latere.ai for an actor token, one that is made out to the server and names the same person. This keeps a token that leaks from one service useless at the others.
+`wallfacer run` accepts tokens once one of `tokenSettings` in `internal/edge/signin.go` is set: an `AUTH_*` variable, or `WALLFACER_COORDINATION_URL`. The others have defaults that name latere.ai and the client of Wallfacer there. The person at the computer needs none of this.
 
-A token that is missing, expired or made out to someone else does not cause an error by itself. The request goes on as anonymous and is stopped by the key check or by a route that needs a person. When a request carries both a session and a token, the token counts.
+A token opens the API only when the service signed it for this server, that is, when its audience is `AUTH_AUDIENCE` (by default the client id). The token of a sign-in is made out to latere.ai alone and opens nothing here. A program that wants to call the server exchanges it at latere.ai for an actor token, one that is made out to the server and names the same person (`Keeper.Actor`). This keeps a token that leaks from one service useless at the others.
+
+A token that is missing, expired or made out to someone else does not cause an error by itself. The request goes on without it and is stopped by the key check or by a route that needs a person.
 
 ## What a sign-in changes
 
@@ -74,7 +85,7 @@ Nothing is hidden by it. Every workspace and every task of the computer is there
 
 A sign-in puts a name on what is made. New tasks and workspaces carry the person (`created_by`). Every event carries the person who caused it and whether it was a user or a service (`actor_sub`, `actor_type`); both are empty for the runner and for a caller who has only the server key. `InWorkspace` puts the caller into the context of the request, and the store takes them from there, so what it records by itself names them as well.
 
-To switch the organization, the server checks that the person is a member, ends the session, and returns the address of a new sign-in for that organization (`internal/edge/orgs.go`).
+A sign-in also says in which organizations at latere.ai the person is. They are in `GET /api/organizations` as `latere`, and a workspace can [belong to one](#the-organizations-of-a-computer).
 
 ## GitHub
 
@@ -114,7 +125,7 @@ A failed request has one meaning (`internal/github/errors.go`), and `failGitHub`
 
 People who work on the same repository can comment on each other's specs from their own computers. A central server, the coordinator, passes the comments on. `wallfacer run` holds one outgoing WebSocket connection for each [organization that the computer has joined](#the-organizations-of-a-computer).
 
-- Each connection gets the token that its server gave, and each token goes only to the server that it is for. While nothing is joined, `WALLFACER_COORDINATION_URL` can name a server for the comments, which gets an actor token of latere.ai. There is no default, because a token of the person goes to whatever answers there.
+- Each connection gets the token that its server gave, and each token goes only to the server that it is for. While nothing is joined, `WALLFACER_COORDINATION_URL` can name a server for the comments, which gets an actor token of latere.ai (`commenter` in `internal/edge/coordination.go`). There is no default, because a token of the person goes to whatever answers there.
 - Without either, nothing is dialed and no token is asked for.
 - The connector asks for the access before each try and once a second while it is connected, so a new sign-in counts without a restart. A token that is renewed ends no connection.
 - The connections are on by default, all or none (`optIn` in `internal/edge/coordination.go`). `WALLFACER_COORDINATION=0` changes the default, and a choice made in the console is kept in `~/.latere/coordination-opt-in` and wins. While they are off, nothing is sent and the comments that had come are dropped.
@@ -126,7 +137,7 @@ People who work on the same repository can comment on each other's specs from th
 - One request at a time reads comments in order to change them or to pass them on (`CommentService.take`). Its turn lasts until the result is in the queues, so that two people who write in one thread lose nothing, and each computer gets the states of a thread in the order in which they were stored.
 - A thread goes out as one frame, so it has a limit: 20,000 letters for each comment and for the lines that it is on, and 512 KiB for all of it, which leaves the other half of a frame for the names of the authors. The limits are in `internal/speccomment/limits.go`. The computer asks them to tell its person, and the coordinator asks the same functions again, because a computer can have an earlier version. People leave the last 64 KiB to agents, whose answers are cut and not refused.
 - A thread from before the limits stays in the database as it is. When it goes out, its texts are cut as far as needed (`Thread.Cut`), or it is left out when it has too many comments for a frame. The log has a warning for each. `Sender` refuses a frame of more than 1 MiB whatever it is about, so no frame can end a connection.
-- For latere.ai it presents an actor token and renews the sign-in when it has expired. The token of a server that was joined does not end by time.
+- For latere.ai it presents an actor token and renews the sign-in when it has expired. When latere.ai gives none for this server (`ErrNotGiven`), it is asked again after five minutes or at another sign-in. The token of a server that was joined does not end by time.
 - Comments are kept by the coordinator only. It stamps the author from the token, keeps whether an agent of the author wrote it (`Comment.Agent`, the column `agent`), and passes a comment on within the same organization to those who can read the repository, or, for a person without one, between that person's own computers.
 - A comment is kept with the id of its author. The name and the picture are looked up in the directory for each event that goes out (`CommentService.People`), so a new name reaches old comments, and nothing that a computer sends can set one. Whoever connects with a token of latere.ai is not in the directory and stays without a name.
 - While the connection is down, writing a comment fails with an error that tells the person to try again.
@@ -253,11 +264,12 @@ A computer can have joined several organizations, at one server or at several. `
 - **`handler.Teams` is what the handler knows of it.** A `Board` asks for the one of its workspace each time (`Board.team`) and keeps none. For a workspace of an organization that was left, the answer is nil, as for one of the person alone. The API shows both as `""`.
 - While a workspace has a `team_board`, it cannot be given away (`workspace_organization_fixed`).
 - **The rules are the exception**: they follow the repository, so `rules.Book` has those of all organizations and takes the first one that is about a repository.
-- The server of `WALLFACER_COORDINATION_URL` is an `organization` without an ID. It is there only while nothing is joined, and has comments and nothing else.
+- The server of `WALLFACER_COORDINATION_URL` is an `organization` without an ID. It is there only while nothing is joined, and has comments and nothing else. It shows them to the organization that the sign-in is for, so it gets those of the workspaces of that one only, and with a sign-in for the person alone those of the workspaces that are theirs (`organizations.commentsOn`).
+- **An organization at latere.ai** can own a workspace as well, as `latere:` with its ID there. `latereOrganizations` in `internal/edge/organizations_latere.go` asks for the list after each sign-in and every few minutes, and keeps the names in `latere-organizations.json`, so that they are known without a network and after a sign-out. Such an organization has no connection, no boards and no rules.
 
 | Request | Does |
 |---|---|
-| `GET /api/organizations` | The list, each with its `state`: `connected`, `connecting`, `refused` (the server does not know the computer), `signed-out` (there is no token), or `off`; whether the connections are on; and an attempt to join |
+| `GET /api/organizations` | The list, with those at latere.ai in `latere`; for each that was joined its `state`: `connected`, `connecting`, `refused` (the server does not know the computer), `signed-out` (there is no token), or `off`; whether the connections are on; and an attempt to join |
 | `POST /api/organizations` | Asks a server for a code |
 | `DELETE /api/organizations/joining` | Gives up waiting for its confirmation |
 | `PUT /api/organizations` | Switches the connections on or off |
