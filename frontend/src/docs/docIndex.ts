@@ -57,7 +57,7 @@ const lists: Record<Language, DocEntry[]> = {
     { slug: 'guide/notes', title: "笔记", section: "使用", desc: "会议上说了什么，以及由此产生的任务和设计文档。" },
     { slug: 'guide/whiteboard', title: "白板", section: "使用", desc: "用现成的符号画架构图或界面，再交给 agent。" },
     { slug: 'guide/files', title: "文件", section: "使用", desc: "查看和修改工作区里的文件，打开 agent 制作的网页。" },
-    { slug: 'guide/automation', title: "自动化", section: "管理", desc: "哪些步骤自动进行，结果怎样检查，以及重试和限制。" },
+    { slug: 'guide/automation', title: "自动", section: "管理", desc: "哪些步骤自动进行，结果怎样检查，以及重试和限制。" },
     { slug: 'guide/oversight', title: "过程与用量", section: "管理", desc: "agent 做了什么、改了什么，花了多少费用和时间。" },
     { slug: 'guide/shipping', title: "交付", section: "管理", desc: "验收后的工作怎样进入分支、经过 pull request，最后发布。" },
     { slug: 'guide/rules', title: "规则", section: "管理", desc: "组织对工作的要求、例外情况和成员的支出。" },

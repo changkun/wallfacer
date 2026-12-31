@@ -61,7 +61,7 @@ flowchart LR
 | 再加上**合并** | 还会在通过工作区的[钩子](workspaces.md#hooks)和[评审](workspaces.md#review)后，合并已完成的任务 | 查看没有通过的任务 |
 | 再加上**修复** | 还会修复 GitHub 上失败的检查 | 编写任务和设计文档 |
 
-无论开启哪些开关，你都可以随时介入：停止任务，回答 agent，自己修改它的文件，或者自己合并结果。[自动化](automation.md)说明每个开关的作用，以及它在什么情况下会停止。[过程与用量](oversight.md)介绍怎样查看做了什么、花了多少费用。
+无论开启哪些开关，你都可以随时介入：停止任务，回答 agent，自己修改它的文件，或者自己合并结果。[“自动”](automation.md)说明每个开关的作用，以及它在什么情况下会停止。[过程与用量](oversight.md)介绍怎样查看做了什么、花了多少费用。
 
 ## 常见的工作方式
 
@@ -86,7 +86,7 @@ flowchart LR
 
 ### 全部自动进行
 
-开启[自动化](automation.md)的全部开关，并为每个任务设定[预算](board.md#writing-a-task)，让 agent 知道你预期的工作量。预算用完时，工作不会停止，所以请不时查看[规划关系图](plan-map.md)和[用量](oversight.md)。
+开启[“自动”](automation.md)的全部开关，并为每个任务设定[预算](board.md#writing-a-task)，让 agent 知道你预期的工作量。预算用完时，工作不会停止，所以请不时查看[规划关系图](plan-map.md)和[用量](oversight.md)。
 
 ## 接下来
 

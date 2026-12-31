@@ -124,6 +124,6 @@ curl -s -H "$key" "$server/api/o/local/w/$workspace/tasks/summaries"
 ## 相关页面
 
 - [看板](board.md)：任务的状态和打开的任务
-- [自动化](automation.md)：哪些步骤自动进行，以及重试
+- [自动](automation.md)：哪些步骤自动进行，以及重试
 - [配置](configuration.md)：设置和变量
 - [API 与传输](../../internals/api-and-transport.md)（英文）：程序怎样使用服务器，以及全部地址的列表

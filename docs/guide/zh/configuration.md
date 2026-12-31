@@ -8,7 +8,7 @@ Wallfacer 可以通过设置页面、`~/.wallfacer/.env` 中的环境变量和�
 
 ### 运行
 
-- **自动**：与看板的“自动”菜单中的开关相同。见[自动化](automation.md)。
+- **自动**：与看板的“自动”菜单中的开关相同。见[自动](automation.md)。
 - **并行任务数**：每个工作区同时运行多少个任务，没有更改时是 3 个（`WALLFACER_MAX_PARALLEL`）。每个工作区也可以在[自己的设置](workspaces.md#changing-one)中使用不同的数字。[钩子](workspaces.md#hooks)的命令另外计算，同时运行 2 个。
 - **防止睡眠**：Wallfacer 运行期间，电脑不会自动睡眠，你离开后 agent 仍能继续工作。屏幕仍然可以关闭。合上笔记本电脑，或者手动让电脑睡眠时，电脑仍会睡眠。这一项默认开启，也可以关闭；对应的变量是 `WALLFACER_KEEP_AWAKE`。在 Linux 上，它需要 GNOME 或 systemd。如果不是 GNOME，手动让电脑睡眠时，系统可能会要求输入密码。
 
@@ -115,7 +115,7 @@ Agent 以你的用户账号的全部权限运行。请只在你信任的电脑�
 
 **通知内容**中的开关最初全部关闭，对所有工作区有效。[提醒](schedule.md#reminders)在各个日程中设置。
 
-- **等你处理**：任务在等你处理或已经失败；工作无法合并；合并或发布后的[钩子](workspaces.md#after-merging-and-after-release)失败；有人[写了关于任务的消息](team.md#writing-about-a-task)，或请你领取任务。[自动化](automation.md)接下来会自动进行的步骤不会通知，例如再试一次。自动合并的工作和没有响应的远程仓库，会先等 10 分钟再通知。
+- **等你处理**：任务在等你处理或已经失败；工作无法合并；合并或发布后的[钩子](workspaces.md#after-merging-and-after-release)失败；有人[写了关于任务的消息](team.md#writing-about-a-task)，或请你领取任务。[自动](automation.md)接下来会自动进行的步骤不会通知，例如再试一次。自动合并的工作和没有响应的远程仓库，会先等 10 分钟再通知。
 - **检查**：合并工作的目标分支上，检查开始失败。需要[连接 GitHub](#github)。工作区里有工作在进行时，以及合并后的 2 小时内，会监视分支。
 - **错误**：工作区的某个[来源](shipping.md#in-production)出现新的错误，或者某个地址无法访问。有来源的工作区没有打开时，也会监视。
 - **每日摘要**：今天有多少日程，[收件箱](inbox.md)中有多少事项等你处理，以及从昨天起合并了什么。可以选择时间和星期几。每天一次；如果当时 Wallfacer 没有运行，最多会晚 4 小时送达；没有内容时不发送。
@@ -539,7 +539,7 @@ Agent 会得到文件和环境中的变量，但不包括 `WALLFACER_SERVER_API_
 |---|---|---|
 | `WALLFACER_MAX_PARALLEL` | `3` | 一个工作区同时运行多少个任务 |
 | `WALLFACER_MAX_CHECKS` | `2` | 同时运行多少个[钩子](workspaces.md#hooks)命令 |
-| `WALLFACER_MAX_AGENTS` | `8` | 所有工作区合计同时运行多少个 agent。超出的会等待；运行的任务达到这个数量时，[自动化](automation.md)不会开始新任务。`0` 表示不限 |
+| `WALLFACER_MAX_AGENTS` | `8` | 所有工作区合计同时运行多少个 agent。超出的会等待；运行的任务达到这个数量时，不会[自动开始](automation.md)新任务。`0` 表示不限 |
 | `WALLFACER_AGENT_NICE` | | Agent 进程的 nice 值；负数表示不使用 |
 | `WALLFACER_AGENT_SESSION_WINDOW_DAYS` | `30` | 统计会话费用时默认的时间范围，单位为天；0 表示全部时间 |
 | `WALLFACER_HOST_CLAUDE_BINARY` | 在 `PATH` 中查找 | 程序 `claude` 的位置；其他程序的变量名，中间一段相应地是 `_CODEX_`、`_GROK_`、`_OPENCODE_` 或 `_PI_` |
@@ -726,7 +726,7 @@ Agent 会得到文件和环境中的变量，但不包括 `WALLFACER_SERVER_API_
 
 - [快速开始](getting-started.md)：安装和首次运行。
 - [基本概念](concepts.md)：各个概念，以及它们怎样配合。
-- [自动化](automation.md)：开关、重试和限制。
+- [自动](automation.md)：开关、重试和限制。
 - [Agent 和工作流](agent-graph.md)：创建自己的 agent 和工作流，并为每个选择模型。
 - [工作区](workspaces.md)：文件夹的组合，以及每个工作区的设置。
 - [架构](../../internals/architecture.md)（英文）：内部结构，写给参与开发的人。

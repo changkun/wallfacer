@@ -82,5 +82,5 @@ Wallfacer 的数据都保存在 `~/.wallfacer/` 中：设置和密钥在 `.env`�
 
 - [基本概念](concepts.md)：工作区、任务、设计文档和 agent 怎样配合
 - [看板](board.md)：任务的全部功能
-- [自动化](automation.md)：让 Wallfacer 自动开始和合并任务
+- [自动](automation.md)：让 Wallfacer 自动开始和合并任务
 - [配置](configuration.md)：设置、命令和快捷键

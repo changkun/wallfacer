@@ -1,5 +1,8 @@
 # Labels of more than two words, see labels.test.ts. A line here needs a reason: a name of its own, or a choice that two words would leave open.
 board/AutomationSwitches.vue: Stopped by an error. Retrying soon.
+# "Issues" and "Errors" are lists elsewhere. These switches make tasks of them.
+board/automation.ts: Tasks from errors
+board/automation.ts: Tasks from issues
 # Two states of a summary, of which a row shows one.
 notes/NoteRow.vue: Summarizing Not summarized
 # "Plan" alone could be another page: it is the text of the task, edited in a chat.
