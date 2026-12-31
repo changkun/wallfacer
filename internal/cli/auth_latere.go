@@ -108,7 +108,11 @@ func (l latereLogin) inBrowser(ctx context.Context, organization string) error {
 	}
 	listener, err := listenAlone(ctx, net.JoinHostPort(at.Hostname(), cmp.Or(at.Port(), "80")))
 	if err != nil {
-		return fmt.Errorf("the page of the sign-in returns to %s://%s, which this command cannot use (%w). If Wallfacer is running there, sign in on its page. Otherwise run 'latere login'", at.Scheme, at.Host, err)
+		instead := "If Wallfacer is running there, sign in on its page. Otherwise run 'latere login'"
+		if organization != "" { // the page signs in for the person alone
+			instead = "Stop the program that is running there, and run this command again"
+		}
+		return fmt.Errorf("the page of the sign-in returns to %s://%s, which this command cannot use (%w). %s", at.Scheme, at.Host, err, instead)
 	}
 	back := make(chan error, 1)
 	server := &http.Server{Handler: l.pages(at.Path, organization, back), ReadHeaderTimeout: 10 * time.Second}
@@ -192,6 +196,12 @@ func showLatere(ctx context.Context, out io.Writer, keeper *login.Keeper, alone 
 		return err
 	}
 	_, _ = fmt.Fprintf(out, "Signed in at latere.ai as %s.\n  principal_id: %s\n  org_id:       %s\n", whoIs(person), person.Sub, cmp.Or(keeper.Organization(), "none (personal)"))
+	if len(person.Organizations) > 0 {
+		_, _ = fmt.Fprintln(out, "  organizations, for 'wallfacer auth login --org':")
+		for _, o := range person.Organizations {
+			_, _ = fmt.Fprintf(out, "    %s  %s\n", o.ID, o.Name)
+		}
+	}
 	if err != nil {
 		_, _ = fmt.Fprintf(out, "Whether that is still so is not known: %v.\n", err)
 	}

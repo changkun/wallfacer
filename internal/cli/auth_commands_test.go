@@ -177,17 +177,26 @@ func TestCommand_AuthLoginDeniedInABrowser(t *testing.T) {
 
 // Another program at the address to which the browser comes back would get it, and not the command.
 func TestCommand_AuthLoginWhereAnotherProgramIs(t *testing.T) {
-	service, _ := atService(t)
+	service, file := atService(t)
 	service.RefuseCodes()
+	service.PutIn(lateretest.Organization{ID: "org-1", Name: "Acme"})
 	other, err := net.Listen("tcp", "127.0.0.1:0")
 	if err != nil {
 		t.Fatal(err)
 	}
 	defer func() { _ = other.Close() }()
-	code, out := runCommand(t, t.TempDir(), []string{"AUTH_REDIRECT_URL=http://" + other.Addr().String() + "/callback"}, "auth", "login", "--no-browser")
-	if code != 1 || !strings.Contains(out, "If Wallfacer is running there, sign in on its page.") {
-		t.Errorf("exit code %d, output %s", code, out)
+	login := func(says string, flags ...string) {
+		t.Helper()
+		code, out := runCommand(t, t.TempDir(), []string{"AUTH_REDIRECT_URL=http://" + other.Addr().String() + "/callback"}, append([]string{"auth", "login", "--no-browser"}, flags...)...)
+		if code != 1 || !strings.Contains(out, says) {
+			t.Errorf("exit code %d, output %s", code, out)
+		}
 	}
+	login("If Wallfacer is running there, sign in on its page.")
+	// Its page signs in for the person alone, so for an organization this command is the only way.
+	service.SaveSignIn(file, "wallfacer")
+	contains(t, "whoami", auth("", "whoami"), "  organizations, for 'wallfacer auth login --org':\n    org-1  Acme\n")
+	login("Stop the program that is running there, and run this command again", "--org=org-1")
 }
 
 // TestCommand_AuthLoginFails holds what ends a sign-in with a code, and that it is said.
