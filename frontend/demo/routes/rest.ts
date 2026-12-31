@@ -20,7 +20,8 @@ function ofTask(world: World, task: Task): InboxItem {
 function ofPull(world: World, change: ShippingComing): InboxItem[] {
   const { pull } = change;
   const [{ folder, name, branch, known_at }] = world.shipping.repositories;
-  if (!pull || !change.waits) return [];
+  // One of a task is said with it.
+  if (!pull || !change.waits || change.task) return [];
   const why = pull.waits_for_me ? 'Waiting for your review' : pull.ready ? 'Ready to merge' : 'Changes requested';
   return [{
     id: `pull ${pull.number}`, kind: 'change', workspace: world.workspace.workspace.id, project: null, title: pull.title, why, at: known_at ?? now(), path: `/shipping/review?${new URLSearchParams({ folder, number: String(pull.number) })}`,

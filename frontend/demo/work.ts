@@ -5,7 +5,7 @@ import { leavesOpen } from '../src/task/notes';
 import { MODEL, type Step, type Work, perform, usageOf } from './agent';
 import { answer } from './comments';
 import { Refusal } from './refusal';
-import { checked, merged } from './shippingState';
+import { checked, merged, mergedBy, pushed } from './shippingState';
 import { FOLDER, type World, now } from './world';
 
 /** Who writes down what an agent does for a task in its next turn. */
@@ -106,6 +106,7 @@ export class Board {
     const before = await world.detail<TaskDiff>(id, 'diff');
     const diff = work.diff?.(before.diff) ?? before.diff;
     world.say(id, 'diff', { diff, behind_counts: {} } satisfies TaskDiff);
+    if (diff !== before.diff) pushed(world.shipping, id);
     if (work.evidence) world.say(id, 'evidence', { requirements: work.evidence });
     const { phases = [] } = await world.detail<{ phases?: OversightPhase[] }>(id, 'oversight');
     world.say(id, 'oversight', { status: 'ready', generated_at: now(), phases: [...phases, ...phasesOf(work.steps, turn)] });
@@ -172,9 +173,13 @@ export class Board {
       await world.happened(id, 'system', { result: `Merged into main of agentlog as commit ${commit.slice(0, 8)}.` });
     }
     await world.happened(id, 'state_change', { from: 'committing', to: 'done', trigger: by });
-    world.change(id, { status: 'done', landing: undefined, ...(diff && { commit_hashes: { [FOLDER]: commit }, merges: [{ at, commits: { [FOLDER]: commit }, bases: { [FOLDER]: base } }] }) });
+    // Through its pull request, if it has one, and else directly.
+    const pull = task.pulls?.[FOLDER];
+    const merges = [{ at, commits: { [FOLDER]: commit }, bases: { [FOLDER]: base } }];
+    world.change(id, { status: 'done', landing: undefined, ...(diff && { commit_hashes: { [FOLDER]: commit }, ...(pull ? mergedBy({ merges }, FOLDER, { ...pull, merged: commit }) : { merges }) }) });
     if (diff) {
-      const change = merged(world.shipping, { title: task.title ?? subject, kind: 'feat', task });
+      world.shipping.coming = world.shipping.coming.filter((c) => c.task?.id !== id);
+      const change = merged(world.shipping, { title: task.title ?? subject, kind: 'feat', task, pull: pull?.number, commit });
       setTimeout(() => { checked(world.shipping, change); }, CHECKS_MS);
     }
     this.automate();

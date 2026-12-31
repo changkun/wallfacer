@@ -1,6 +1,6 @@
 // What was merged and released: the lists, a change with its patch and its checks, and the two
 // steps that a person takes, the merge of a pull request and a release.
-import type { Check, ShippingChange, TaskCommit } from '../../src/api/types.gen';
+import type { Check, ShippingChange, TaskCommit, TaskDiff } from '../../src/api/types.gen';
 import { answerTo } from '../answers';
 import { REPOSITORY as HOST } from '../outside';
 import { notFound, Refusal } from '../refusal';
@@ -67,12 +67,12 @@ export const shipping: Table = {
   },
   'GET /shipping/checks/{job}/log': () => answerTo('GET /shipping/checks/{job}/log', `/shipping/checks/71/log?folder=${FOLDER}`),
   'GET /shipping/reviews': (_, { query }) => (query.get('number') === '42' ? answerTo('GET /shipping/reviews', `/shipping/reviews?folder=${FOLDER}&number=42`) : { reviews: [], told: [] }),
-  'GET /shipping/review': ({ world }, { query }) => {
+  'GET /shipping/review': async ({ world }, { query }) => {
     const number = Number(query.get('number'));
     if (number === 39) return answerTo('GET /shipping/review', `/shipping/review?folder=${FOLDER}&number=39`);
-    const pull = pullOf(world.shipping, number)?.pull;
+    const { pull, task } = pullOf(world.shipping, number) ?? {};
     if (!pull) throw notFound();
-    return pullToReview(pull);
+    return task ? { ...pullToReview(pull), diff: (await world.detail<TaskDiff>(task.id, 'diff')).diff } : pullToReview(pull);
   },
   'GET /shipping/review/reading': (_, { query }) => (query.get('number') === '39'
     ? answerTo('GET /shipping/review/reading', `/shipping/review/reading?folder=${FOLDER}&number=39`)
@@ -88,6 +88,12 @@ export const shipping: Table = {
     checked(page, merged(page, { title: pull.title, kind: 'feat', pull: number }));
     board.automate();
     return { status: 'ok' };
+  },
+  'POST /shipping/tell': ({ world, board }, { body: { number } }) => {
+    const { task } = pullOf(world.shipping, number) ?? {};
+    if (!task) throw notFound();
+    board.reply(task.id, 'Repair the failed checks of the pull request, and do what its review asks for.', []);
+    return { task, works: true };
   },
   'GET /shipping/release': ({ world }, { query }) => draftOf(world.shipping, query.get('commit') ?? ''),
   'POST /shipping/release': async ({ world }, { body: { commit, version } }) => {

@@ -1,6 +1,7 @@
 // The state of the demo, with the recording that is published.
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { CommentThread, TaskDiff, Message } from '../src/api/types.gen';
+import { pullsOf } from '../src/landing/pulls';
 import type { Given } from './transport';
 import { serverOf } from './server';
 import { answered, script } from './stories';
@@ -132,6 +133,46 @@ describe('shipping', () => {
     await pass(2);
     expect((await released).status).toBe(200);
     expect([repository.releases[0].tag, repository.waiting.length, repository.next[0]]).toEqual(['v0.5.0', 0, 'v0.5.1']);
+  });
+});
+
+describe('the pull requests of tasks', () => {
+  const [SIGN_IN, FOLDER] = ['11111111-1111-4111-8111-111111111111', '/home/me/agentlog'];
+  const wayOf = async (id: string) => (await said('GET', `/api/o/local/w/w1/tasks/${id}/shipping`)).ways[0];
+
+  it('are those that Shipping has for them', async () => {
+    expect([CSV, SIGN_OUT, IMPORT].map((id) => pullsOf(world.task(id)).map((p) => `#${p.number} ${p.state}`))).toEqual([['#42 open'], ['#41 open'], []]);
+    const [merged] = pullsOf(world.task(SIGN_IN));
+    expect(merged).toMatchObject({ number: 38, state: 'merged' });
+    expect(await wayOf(SIGN_IN)).toMatchObject({ commit: merged.landed, pull: null, stages: [{ name: 'pull', state: 'done' }, { name: 'branch' }, { name: 'checks' }, { name: 'released' }] });
+    expect(await wayOf(CSV)).toMatchObject({ commit: '', pull: { number: 42, title: 'Export the week as CSV' }, stages: [{ name: 'pull' }, { name: 'pull_checks', state: 'failed' }, { name: 'review', state: 'failed' }, { name: 'branch' }, { name: 'released' }] });
+  });
+
+  it('are what a task is merged through, and one without is merged directly', async () => {
+    board.merge(CSV);
+    board.start(IMPORT);
+    await pass(25);
+    board.merge(IMPORT);
+    await pass(4);
+    const task = world.task(CSV);
+    expect(pullsOf(task)).toMatchObject([{ number: 42, state: 'merged', landed: task.commit_hashes?.[FOLDER] }]);
+    expect(world.shipping.coming.some((c) => c.pull?.number === 42)).toBe(false);
+    expect((await wayOf(CSV)).commit).toBe(task.commit_hashes?.[FOLDER]);
+    expect(pullsOf(world.task(IMPORT))).toEqual([]);
+    expect(world.shipping.repositories[0].waiting.slice(0, 2).map((c) => c.pull)).toEqual([0, 42]);
+  });
+
+  it('give their failed checks and reviews to the agent, after which they pass', async () => {
+    const answered = await ask('POST', '/api/o/local/w/w1/shipping/tell', { folder: FOLDER, number: 42 });
+    expect([answered.status, world.task(CSV).status]).toEqual([200, 'in_progress']);
+    await pass(25);
+    expect(world.task(CSV).status).toBe('waiting');
+    expect((await wayOf(CSV)).pull).toMatchObject({ tell: false, checks: { failed: 0, passed: 4, state: 'passed' }, review: 'needed' });
+  });
+
+  it('have no place of their own in the Inbox', async () => {
+    const { items } = await said('GET', '/api/inbox');
+    expect(items.filter((i: { title: string }) => i.title === 'Export the week as CSV')).toHaveLength(1);
   });
 });
 

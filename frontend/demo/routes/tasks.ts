@@ -1,8 +1,9 @@
 // The tasks: what they are, what belongs to one, and what a person does with it.
-import type { ChangeSize, CommentList, Evidence, ShippingStage, Task, TaskPullRequests, TaskCommit, TaskDiff, TaskOversight, TurnUsageRecord } from '../../src/api/types.gen';
+import type { ChangeSize, CommentList, Evidence, Task, TaskPullRequests, TaskCommit, TaskDiff, TaskOversight, TurnUsageRecord } from '../../src/api/types.gen';
 import { answerTo, recorded } from '../answers';
 import { sizeOf } from '../diff';
 import { notInDemo } from '../refusal';
+import { wayOf } from '../shippingState';
 import { FOLDER, type World, newID, now } from '../world';
 import type { Table } from './table';
 
@@ -14,8 +15,6 @@ const titleFrom = (prompt: string) => {
 
 /** What a person can change about a task that waits to be started. */
 const EDITED = ['prompt', 'criteria', 'flow', 'tags', 'depends_on', 'position', 'budget'] as const;
-
-const CHECKED = { passed: 'done', running: 'runs', failed: 'failed', no_result: 'waits' } as const;
 
 /** A task that nobody has started. */
 export function newTask({ title, prompt, ...more }: Pick<Task, 'prompt'> & Partial<Task>): Task {
@@ -73,13 +72,7 @@ export const tasks: Table = {
   'GET /tasks/{id}/pr': ({ world }, { at: { id } }) => world.detail<TaskPullRequests>(id, 'pr'),
   'GET /tasks/{id}/turn-usage': ({ world }, { at: { id } }) => world.detail<TurnUsageRecord[]>(id, 'turn-usage'),
   'GET /tasks/{id}/spans': ({ world }, { at: { id } }) => world.detail(id, 'spans'),
-  'GET /tasks/{id}/shipping': ({ world }, { at: { id } }) => {
-    const [{ folder, name: repository, branch, waiting }] = world.shipping.repositories;
-    const change = waiting.find((c) => c.task?.id === id);
-    if (!change) return { ways: [] };
-    const stages = [{ name: 'branch', state: 'done' }, { name: 'checks', state: CHECKED[change.checks ?? 'passed'] }, { name: 'released', state: 'ahead' }] satisfies ShippingStage[];
-    return { ways: [{ folder, repository, branch, commit: change.commit, stages, place: 0, pull: null }] };
-  },
+  'GET /tasks/{id}/shipping': ({ world }, { at: { id } }) => ({ ways: wayOf(world.shipping, id) }),
 
   // What a person does
   'POST /tasks': ({ world, board }, { body }) => {

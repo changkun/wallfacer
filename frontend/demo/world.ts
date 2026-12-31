@@ -8,7 +8,7 @@ import { PARALLEL } from './computer';
 import { previewOf, RUNNING } from './exampleApp';
 import { Output } from './output';
 import { Refusal } from './refusal';
-import { onItsWay } from './shippingState';
+import { onItsWay, withPulls } from './shippingState';
 
 export const FOLDER = '/home/me/agentlog';
 
@@ -54,10 +54,10 @@ export class World {
 
   constructor(parts: Parts) {
     this.workspace = parts.workspace;
-    this.tasks = parts.tasks;
     this.chats = parts.chats;
     this.messages = parts.messages;
-    this.shipping = onItsWay(parts.shipping);
+    this.shipping = onItsWay(parts.shipping, parts.tasks);
+    this.tasks = withPulls(parts.tasks, this.shipping);
     this.notices = parts.notices;
   }
 
