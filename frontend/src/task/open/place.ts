@@ -1,6 +1,7 @@
 // How an open task lies over the page that it was opened on: as a panel at the right, beside which
 // that page is still used, or over all of it. The person chooses the second for as long as a task is
-// open, also over a reload. A window without the room for two panes has no panel.
+// open, also over a reload. The panel can be moved to the left, where it floats over the page, until
+// the tab is loaded again. A window without the room for two panes has no panel.
 import { defineStore } from 'pinia';
 import { computed, ref } from 'vue';
 import { useRoute, useRouter, type RouteLocationRaw } from 'vue-router';
@@ -34,7 +35,10 @@ export const useTaskPlaceStore = defineStore('taskPlace', () => {
   const keep = () => setStored(WIDTH, String(width.value));
   const reset = () => { width.value = USUAL; removeStored(WIDTH); };
 
-  return { whole, canBePanel, fill, width, keep, reset };
+  /** How far the person has moved the panel from its place at the right, in pixels. It is docked there with 0. */
+  const away = ref(0);
+
+  return { whole, canBePanel, fill, width, keep, reset, away };
 });
 
 /** Whether the page lies below an open task, and nothing of it is seen or used. */

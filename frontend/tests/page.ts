@@ -229,6 +229,15 @@ export function windowIs(width: number) {
   vi.stubGlobal('matchMedia', (query: string) => ({ matches: width <= limit(query), addEventListener() {}, removeEventListener() {}, addListener() {}, removeListener() {} }));
 }
 
+/** Pulls el with the mouse as far to the right as by says, and lets go unless told otherwise. */
+export async function pull(el: Element, by: number, { hold = false } = {}) {
+  const at = (name: string, clientX: number) => el.dispatchEvent(new PointerEvent(name, { clientX, clientY: 40, bubbles: true, cancelable: true }));
+  at('pointerdown', 700);
+  at('pointermove', 700 + by);
+  if (!hold) at('pointerup', 700 + by);
+  await settle();
+}
+
 /** Lets answers arrive and the page follow them. */
 export async function settle() {
   for (let i = 0; i < 6; i++) await new Promise((r) => { setTimeout(r, 0); });

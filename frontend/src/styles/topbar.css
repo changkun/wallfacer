@@ -43,6 +43,19 @@
   border-radius: var(--r-float);
   box-shadow: var(--sh-pop);
 }
+/* The edge of that panel goes on here as well, outside of it. */
+.topbar__edge {
+  position: absolute;
+  inset: 8px 0 0 auto;
+  width: 6px;
+  cursor: col-resize;
+  touch-action: none;
+  -webkit-user-select: none;
+  user-select: none;
+}
+.app-main:has(.topbar__edge:hover) .task-place > .pane-edge::after {
+  background: var(--ink-4);
+}
 .topbar__name {
   flex: none;
   min-width: calc(var(--side) - 12px);

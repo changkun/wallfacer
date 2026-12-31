@@ -47,12 +47,20 @@ now: `verification` to Overview, `events` to Activity.
 page goes on at its left. A press on another card shows that task in the panel, so a person reads
 one after the other without going back.
 
-- Its left edge is pulled to another width, 440 px at least and with 240 px left for the page. The
-  width is remembered. `asidePane.ts` tells the page how much is taken: each page leaves that room at
+- Its left edge is pulled to another width, 440 px at least and with 240 px left for the page. It is caught
+  over all of its height, from 6 px outside of the border to 4 px inside. The bar is above the panel in depth, so
+  the part beside the bar is in that (`panelEdge` in `asidePane.ts`). The width is remembered. `asidePane.ts` tells the page how much is taken: each page leaves that room at
   its right, the board and its lanes scroll by that much further, and the chat window stands beside the panel.
 - What leads to the open task is marked (`useIsOpenHere`) and is brought into sight: a ring around a
   card, a filled row.
 - A pane that the page has at its right, such as the work of a project, is hidden below the panel.
+- **It is moved by its head**, by all that is not pressed there, the name included. From 4 px on a press is a
+  pull. A moved panel keeps its width and stays inside of the page, 8 px from its edges. It stands below the bar,
+  whose buttons stay in reach, and the page has all of its width and its own pane at the right again. Let go
+  within 32 px of its place it is docked, and so it is by a double click. Escape during the pull puts it back.
+- How far it is from its place is in `place.ts` for as long as the tab is loaded, also for the next task. In a
+  window that becomes narrower it is moved as little as needed, and goes back when there is room.
+- A card that goes to another column passes below the panel, docked or moved (`--z-moving`, `--z-panel`).
 - The head has the name, the actions, **Full width** and the cross. A task that was opened from
   another page, or from a task that it is a part of, has the way back above its name.
 
@@ -238,7 +246,7 @@ programs.
 `TaskPage.test.ts` opens tasks in every state against a stand-in server and
 presses what a person presses. `TaskActivity.test.ts` and `TaskChecks.test.ts` do it
 for the story and the checks. `OpenTask.test.ts` goes to tasks and back over the board, with the history of a
-browser, and to the panel and back to full width. `diff`, `events`, `spans`, `faults`, `story`, `reply` and
+browser, and to the panel and back to full width, and pulls the panel by its edge and its head. `diff`, `events`, `spans`, `faults`, `story`, `reply` and
 `transcript` have tests of their own, and `dialogs.test.ts` covers the dialogs
 that change a task. `lib/markdown.test.ts` holds the rules for text from
 agents. The scenes `task-…` in `frontend/scripts/ui-shots/scenes.mjs` open tasks in
@@ -254,6 +262,10 @@ their states in a browser.
   next visit to the board begins with the board in sight.
 - The panel stands on the page and the page makes room, in place of a column that divides the card: the
   board keeps the width of its columns, and nothing in it moves when a task is opened.
+- Where the panel was moved to is not remembered over a reload. It is moved to see what it covers now, and a
+  panel that is found in the middle of a board later looks like a fault.
+- The menu of the head has no commands to move it, because all in it is about the task. With the keyboard the
+  panel is docked, and its width is set there.
 - The task keeps the address of the board. Links in notices, messages and pull requests name it.
 - No tab *Verification* and no tab *History*. Whether the result holds is a part of
   what came out, and the history of a task is what its agent did.

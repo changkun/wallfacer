@@ -197,7 +197,7 @@ const age = computed(() => {
     </InBar>
   </template>
   <section ref="over" class="open-task" :class="{ 'open-task--panel': !place.whole }" :role="place.whole ? 'main' : undefined" :aria-label="taskName(task)">
-    <div v-if="!place.whole" class="open-task__top">
+    <div v-if="!place.whole" class="open-task__top" data-grip>
       <WayBackLink v-if="back" :to="back" />
       <h2 v-else :title="taskName(task)">{{ taskName(task) }}</h2>
       <div class="open-task__tools">

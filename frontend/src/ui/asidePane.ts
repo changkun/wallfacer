@@ -3,7 +3,8 @@
 // a panel docked at the right of the page or above it there is no such place, and the pane
 // stands below the bar as the page does. A panel that floats over the page, as an open task does,
 // is such a pane too, and can lie over another one.
-import { computed, ref, shallowReactive, type Directive } from 'vue';
+import { computed, ref, shallowReactive, shallowRef, type Directive } from 'vue';
+import type { Edge } from './pull';
 
 const widths = shallowReactive(new Map<HTMLElement, number>());
 /** In pixels from the right edge of the page, and 0 while no pane reaches to the top. */
@@ -13,6 +14,8 @@ export const asideWidth = computed(() => Math.max(0, ...widths.values()));
 export const panelRoom = ref(0);
 /** Where it begins, in pixels of the window, for what floats over the page as well. */
 export const panelLeft = ref(0);
+/** Its edge at the left. The bar is above it in depth, and gives way to it beside the panel. */
+export const panelEdge = shallowRef<Edge>();
 
 const watched = new WeakMap<HTMLElement, ResizeObserver>();
 const hidden = new WeakMap<HTMLElement, boolean>();

@@ -1,15 +1,16 @@
 // An open task over the page that it was opened on, as a panel beside it and over all of it: how a
 // person comes back, with the bar of the console over both. The history is that of the browser, since
 // the way back depends on it.
-import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { defineComponent, h } from 'vue';
 import { setActivePinia } from 'pinia';
 import { createWebHistory, RouterView, type RouterHistory } from 'vue-router';
-import { control, field, fill, key, openWorkspace, press, serve, settle, show, stores, textIn, windowIs, wordsOf } from '../../../tests/page';
+import { control, field, fill, key, openWorkspace, press, pull, serve, settle, show, stores, textIn, windowIs, wordsOf } from '../../../tests/page';
 import { withProjects } from '../../../tests/projects';
 import { aTask, historyOf } from '../../../tests/task';
 import BoardPage from '../../board/BoardPage.vue';
 import { useTaskStore } from '../../stores/tasks';
+import { panelRoom } from '../../ui/asidePane';
 import ConfirmDialog from '../../ui/ConfirmDialog.vue';
 import PageBar from '../../ui/PageBar.vue';
 
@@ -120,6 +121,133 @@ describe('the panel of an open task', () => {
     const before = Number(edge.getAttribute('aria-valuenow'));
     await key(edge, 'ArrowLeft');
     expect([Number(edge.getAttribute('aria-valuenow')), Number(localStorage.getItem('wallfacer-task-width'))]).toEqual([before + 20, before + 20]);
+  });
+
+  describe('and its place', () => {
+    const place = () => document.querySelector<HTMLElement>('.task-place')!;
+    const head = () => panel().querySelector('h2')!;
+    /** Its width, how far it is from the right edge of the page, and how much the page leaves free for it. */
+    const at = () => [place().style.width, place().style.right, panelRoom.value];
+    const DOCKED = ['560px', '8px', 568];
+    const taskEdge = () => document.querySelector('[aria-label="Task width"]')!;
+    beforeEach(() => visit('/board', '/board?task=a'));
+
+    it('has an edge that is pulled as far as there is room, and that a double click puts back', async () => {
+      await pull(taskEdge(), -100);
+      expect([at(), localStorage.getItem('wallfacer-task-width')]).toEqual([['660px', '8px', 668], '660']);
+      await pull(taskEdge(), -2000);
+      expect(at()[0]).toBe('1160px');
+      await pull(taskEdge(), 2000);
+      expect(at()[0]).toBe('440px');
+      taskEdge().dispatchEvent(new MouseEvent('dblclick', { bubbles: true }));
+      await settle();
+      expect([at(), localStorage.getItem('wallfacer-task-width')]).toEqual([DOCKED, null]);
+    });
+
+    it('is moved by its head, floats over the page then, and stays inside of it with the same width', async () => {
+      expect(at()).toEqual(DOCKED);
+      await pull(head(), -200);
+      expect([at(), place().className]).toEqual([['560px', '208px', 0], expect.stringContaining('task-place--low')]);
+      await pull(head(), -2000);
+      expect(at()).toEqual(['560px', '832px', 0]);
+      await pull(head(), 100);
+      expect(at()).toEqual(['560px', '732px', 0]);
+      // Its edge goes as far as the page does, and the other side stands still.
+      await pull(taskEdge(), -2000);
+      expect(at()).toEqual(['660px', '732px', 0]);
+    });
+
+    it('is not moved by a press that trembles, nor by what is pressed in the head', async () => {
+      await pull(head(), -3, { hold: true });
+      expect([at(), place().className]).toEqual([DOCKED, expect.not.stringContaining('pulled')]);
+      head().dispatchEvent(new PointerEvent('pointerup', { bubbles: true }));
+      await pull(control('Full width'), -200);
+      await pull(control('Close', panel()).firstElementChild!, -200);
+      await pull(panel().querySelector('[role="tab"]')!, -200);
+      expect(at()).toEqual(DOCKED);
+    });
+
+    it('is docked again when it is let go near its place, and by a double click', async () => {
+      await pull(head(), -300);
+      await pull(head(), 280);
+      expect(at()).toEqual(DOCKED);
+      await pull(head(), -300);
+      expect(at()[2]).toBe(0);
+      head().dispatchEvent(new MouseEvent('dblclick', { bubbles: true }));
+      await settle();
+      expect(at()).toEqual(DOCKED);
+    });
+
+    it('goes back with Escape while it is pulled, and the task stays open', async () => {
+      await pull(head(), -300);
+      await pull(head(), -100, { hold: true });
+      expect(at()[1]).toBe('408px');
+      await key(document.body, 'Escape');
+      expect([at(), open()]).toEqual([['560px', '308px', 0], 'Task a']);
+      head().dispatchEvent(new PointerEvent('pointermove', { clientX: 100, bubbles: true }));
+      await settle();
+      expect(at()[1]).toBe('308px');
+      await key(document.body, 'Escape');
+      await comes('/board');
+    });
+
+    it('is kept for the next task, and not over a reload', async () => {
+      await pull(head(), -300);
+      await press('Close', panel());
+      await comes('/board');
+      expect(panelRoom.value).toBe(0);
+      await press('Task b');
+      expect([open(), at()]).toEqual(['Task b', ['560px', '308px', 0]]);
+      history.destroy();
+      document.body.replaceChildren();
+      setActivePinia(pinia = stores());
+      useTaskStore().replace([aTask({ id: 'a', title: 'Task a', status: 'waiting' })]);
+      await visit('/board?task=a');
+      expect(place().style.right).toBe('8px');
+    });
+
+    it('has no head to pull and no edge at full width', async () => {
+      await pull(head(), -300);
+      await press('Full width');
+      expect([place().style.right, panelRoom.value, document.querySelector('[data-grip], [aria-label="Task width"]')]).toEqual(['', 0, null]);
+    });
+  });
+
+  it('stays inside of a page that becomes narrower, and goes back when that is wide again', async () => {
+    const watching: (() => void)[] = [];
+    vi.stubGlobal('ResizeObserver', class { constructor(seen: () => void) { watching.push(seen); } observe() {} disconnect() {} });
+    const pageIs = async (width: number) => {
+      vi.spyOn(HTMLElement.prototype, 'clientWidth', 'get').mockReturnValue(width);
+      watching.forEach((seen) => { seen(); });
+      await settle();
+    };
+    await visit('/board', '/board?task=a');
+    const right = () => document.querySelector<HTMLElement>('.task-place')!.style.right;
+    await pull(panel().querySelector('h2')!, -600);
+    expect(right()).toBe('608px');
+    await pageIs(900);
+    expect(right()).toBe('332px');
+    // No more than its place is left.
+    await pageIs(810);
+    expect([right(), panelRoom.value]).toEqual(['242px', 0]);
+    await pageIs(1400);
+    expect(right()).toBe('608px');
+    vi.unstubAllGlobals();
+  });
+
+  it('has its edge in the bar as well while it is docked beside it', async () => {
+    history = createWebHistory();
+    const Framed = defineComponent(() => () => [h(PageBar, { name: 'Board' }), h('div', { class: 'dock-ws' }, h(RouterView))]);
+    await show(Framed, { pinia, at: '/board?task=a', routes, history });
+    const inTheBar = () => document.querySelector('.topbar__edge');
+    const width = () => document.querySelector<HTMLElement>('.task-place')!.style.width;
+    await pull(inTheBar()!, -100);
+    expect(width()).toBe('660px');
+    await pull(panel().querySelector('h2')!, -200);
+    expect(inTheBar()).toBeNull();
+    await press('Close', panel());
+    await comes('/board');
+    expect(inTheBar()).toBeNull();
   });
 
   it('is left with Escape, but not by who writes beside it', async () => {
