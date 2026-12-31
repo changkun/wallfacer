@@ -206,6 +206,7 @@ type Output struct {
 	Failed     bool   // and that it failed
 	Read       bool   // there was an event at all
 	worked     bool   // the agent did something
+	closing    int    // how many of the last texts in Said came after all that it did
 	// Shortened means that the program has replaced the conversation by a summary on the way,
 	// so that the session can have lost what it was told. Not every program says so.
 	Shortened bool
@@ -227,9 +228,10 @@ func (o *Output) add(e Event) {
 	case KindAssistantText:
 		if e.Text != "" && e.Helper == "" {
 			o.Said, o.worked = append(o.Said, e.Text), true
+			o.closing++
 		}
 	case KindThinking, KindToolCallStart, KindToolCallEnd:
-		o.worked = true
+		o.worked, o.closing = true, 0
 	case KindResult, KindError:
 		o.Ended, o.Failed = true, e.Kind == KindError
 		o.Answer, o.StopReason, o.because = e.Text, e.StopReason, e.because
@@ -261,8 +263,16 @@ func (o *Output) count(e Event) {
 	o.SoFar = o.SoFar.Plus(*e.Usage)
 }
 
-// Words returns the answer, or all that the agent said in a run without one.
-func (o *Output) Words() string { return cmp.Or(o.Answer, strings.Join(o.Said, "\n\n")) }
+// Words returns what the agent said after its last step, in all of its texts, which is what the
+// console shows as its answer. When there is nothing, or the result says something else, it is
+// the result, and all that the agent said in a run without one.
+func (o *Output) Words() string {
+	last := strings.Join(o.Said[len(o.Said)-o.closing:], "\n\n")
+	if last != "" && strings.Contains(last, strings.TrimSpace(o.Answer)) {
+		return last
+	}
+	return cmp.Or(o.Answer, strings.Join(o.Said, "\n\n"))
+}
 
 // Listener reads what a program prints while it prints it. Lines that are no event of the
 // program, such as warnings, are left out.

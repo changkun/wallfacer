@@ -301,6 +301,29 @@ func TestOutput(t *testing.T) {
 	}
 }
 
+// TestWords checks what is the answer of a run whose program tells each text of the agent apart,
+// and as the result only the last one.
+func TestWords(t *testing.T) {
+	t.Parallel()
+	text := func(words string) string { return `{"type":"text","part":{"text":"` + words + `"}}` }
+	const step = `{"type":"reasoning","part":{"text":"a thought"}}`
+	for name, tc := range map[string]struct {
+		lines []string
+		want  string
+	}{
+		"two texts at the end":  {[]string{text("I look."), step, text("Two things."), text("Yes?"), `{"type":"result"}`}, "Two things.\n\nYes?"},
+		"another result":        {[]string{text("I write it down."), `{"type":"result","result":"Done."}`}, "Done."},
+		"a step at the end":     {[]string{text("I look."), text("It is there."), step, `{"type":"result"}`}, "It is there."},
+		"cut off in a step":     {[]string{text("I look."), step, text("I look again."), step}, "I look.\n\nI look again."},
+		"cut off in the answer": {[]string{text("I look."), step, text("Two things.")}, "Two things."},
+	} {
+		run := Read(OpenCode, strings.Join(tc.lines, "\n"))
+		if got := run.Words(); got != tc.want {
+			t.Errorf("%s: %q, want %q", name, got, tc.want)
+		}
+	}
+}
+
 // TestEventsOfTools checks that the tools of the programs have one name and one form.
 func TestEventsOfTools(t *testing.T) {
 	t.Parallel()
