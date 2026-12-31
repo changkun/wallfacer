@@ -11,7 +11,6 @@ import (
 
 	"latere.ai/x/wallfacer/internal/constants"
 	"latere.ai/x/wallfacer/internal/harness"
-	"latere.ai/x/wallfacer/internal/pkg/dotenv"
 	"latere.ai/x/wallfacer/internal/pkg/wholefile"
 )
 
@@ -116,10 +115,15 @@ var knownKeys = []string{
 // Parse reads the env file at path and returns the known configuration values.
 // Lines that are blank or start with "#" are ignored. Unknown keys are skipped.
 func Parse(path string) (Config, error) {
-	raw, values, err := readConfigFile(path)
+	_, values, err := readConfigFile(path)
 	if err != nil {
 		return Config{}, err
 	}
+	return configOf(values), nil
+}
+
+// configOf returns the known ones of these values.
+func configOf(values map[string]string) Config {
 	// TerminalEnabled defaults to true; only an explicit "false" value in the
 	// file disables it. This opt-out semantic means a missing key preserves the
 	// safer default (feature enabled).
@@ -138,11 +142,7 @@ func Parse(path string) (Config, error) {
 		AgentSessionWindowDays: 30,
 		MaxAgents:              constants.DefaultMaxAgents,
 	}
-	for line := range strings.SplitSeq(string(raw), "\n") {
-		k, v, ok := dotenv.ParseLine(line)
-		if !ok {
-			continue
-		}
+	for k, v := range values {
 		switch k {
 		case secretModeKey:
 			cfg.SecretStore = v
@@ -200,6 +200,8 @@ func Parse(path string) (Config, error) {
 			cfg.CodexDefaultModel = v
 		case "XAI_API_KEY":
 			cfg.XAIAPIKey = v
+		case "LATERE_API_KEY":
+			cfg.LatereAPIKey = v
 		case "LATERE_BASE_URL":
 			cfg.LatereBaseURL = v
 		case "WALLFACER_TERMINAL_ENABLED":
@@ -225,12 +227,7 @@ func Parse(path string) (Config, error) {
 			cfg.Binaries[id] = at
 		}
 	}
-	cfg.OAuthToken = values["CLAUDE_CODE_OAUTH_TOKEN"]
-	cfg.APIKey = values["ANTHROPIC_API_KEY"]
-	cfg.OpenAIAPIKey = values["OPENAI_API_KEY"]
-	cfg.XAIAPIKey = values["XAI_API_KEY"]
-	cfg.LatereAPIKey = values["LATERE_API_KEY"]
-	return cfg, nil
+	return cfg
 }
 
 // ReadRaw returns the full set of key-value pairs declared in an env file,
