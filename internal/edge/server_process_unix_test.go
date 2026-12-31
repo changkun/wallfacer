@@ -283,6 +283,44 @@ func TestServerProcess_EndsItsAgentsWithoutAReader(t *testing.T) {
 	wantEnded(t, marks)
 }
 
+// In "wallfacer run | tee log", tee can also end alone. The server and its agents then work on
+// without a log, until somebody ends them.
+func TestServerProcess_WorksOnWithoutAReader(t *testing.T) {
+	s, task, pids := withAgent(t)
+	p := s.startProcess(os.Args[0])
+	marks := p.begin(task, pids)
+	if err := p.pipe.Close(); err != nil {
+		t.Fatal(err)
+	}
+	// A refused request is a line of the log, which is written before the answer is sent.
+	for _, want := range []struct {
+		key    string
+		status int
+	}{{"another", http.StatusUnauthorized}, {"key-1", http.StatusOK}} {
+		req, err := http.NewRequestWithContext(t.Context(), http.MethodGet, p.url+"/api/config", nil)
+		if err != nil {
+			t.Fatal(err)
+		}
+		req.Header.Set("Authorization", "Bearer "+want.key)
+		res, err := http.DefaultClient.Do(req)
+		if err != nil {
+			t.Fatalf("the server does not answer without a reader: %v", err)
+		}
+		_ = res.Body.Close()
+		if res.StatusCode != want.status {
+			t.Errorf("the server answered %d to the key %q, want %d", res.StatusCode, want.key, want.status)
+		}
+	}
+	if !marks[0].Runs() {
+		t.Error("the agent has ended with the reader")
+	}
+	p.signal(os.Interrupt)
+	if err := p.cmd.Wait(); err != nil {
+		t.Errorf("the server ended with %v, want the good order of a Ctrl-C", err)
+	}
+	wantEnded(t, marks)
+}
+
 // The task of a server that was killed goes on with another agent. The first one must not
 // work beside it.
 func TestServerProcess_TheNextEndsWhatADeadOneLeft(t *testing.T) {

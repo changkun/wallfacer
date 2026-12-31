@@ -778,7 +778,8 @@ See [Signing in](https://github.com/changkun/wallfacer/blob/main/docs/guide/gett
 
 - **The pages of a team server scroll.** Their lower part could not be reached.
 
-- **Ctrl-C also ends the agents in `wallfacer run | tee wallfacer.log`.**
+- **Ctrl-C also ends the agents in `wallfacer run | tee wallfacer.log`.** If only `tee` ends,
+  Wallfacer and its agents go on without a log. Before, the agents went on without Wallfacer.
 
 - **Your git settings no longer confuse Wallfacer**, such as `diff.mnemonicPrefix`, a
   `textconv` filter or a name that is set for one repository.

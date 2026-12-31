@@ -58,6 +58,7 @@ import (
 // [running.Elsewhere] when a server has the same tasks already. Without vueDist it
 // serves the API alone, for a caller that has windows of its own.
 func Start(configDir string, cfg ServerConfig, vueDist, docsFS fs.FS) (_ *ServerComponents, err error) {
+	surviveClosedOutput() // first, because a conversion must not break off at a line of the log
 	telemetryShutdown := startTelemetry(cfg)
 	if err := initConfigDir(configDir, cfg.EnvFile); err != nil {
 		return nil, err

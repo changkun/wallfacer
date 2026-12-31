@@ -20,3 +20,12 @@ func shutdownSignals() []os.Signal {
 	}
 	return signals
 }
+
+// surviveClosedOutput keeps the process alive when nobody reads its log any more, as when tee
+// has ended in "wallfacer run | tee log". Go ends a program whose write to stdout or stderr
+// meets a broken pipe, unless it listens for SIGPIPE; then only the write fails. Nothing takes
+// this back, since the last line is written when all else has ended. The signal is not ignored,
+// because the agents and their shells would inherit that.
+func surviveClosedOutput() {
+	signal.Notify(make(chan os.Signal, 1), syscall.SIGPIPE)
+}

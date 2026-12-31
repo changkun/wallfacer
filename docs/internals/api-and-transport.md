@@ -277,7 +277,11 @@ Gauges are computed when somebody asks (`internal/edge/gauges.go`). Counters are
 
 ## Graceful Shutdown
 
-`SIGTERM`, `SIGINT` and `SIGHUP`, which comes when the terminal of the server is closed, stop the server. On Windows, Go turns a closed terminal into `SIGTERM`. A server that was started with `SIGHUP` ignored, as `nohup` does, goes on ignoring it. While the server ends, another `SIGHUP` changes nothing, since a closed terminal sends two; another Ctrl-C ends the process at once. `ServerComponents.Shutdown` in `internal/edge/server.go` does it in this order:
+`SIGTERM`, `SIGINT` and `SIGHUP`, which comes when the terminal of the server is closed, stop the server. On Windows, Go turns a closed terminal into `SIGTERM`. A server that was started with `SIGHUP` ignored, as `nohup` does, goes on ignoring it. While the server ends, another `SIGHUP` changes nothing, since a closed terminal sends two; another Ctrl-C ends the process at once.
+
+A log that nobody reads any more does not stop the server. When `tee` ends in `wallfacer run | tee log`, the server and its agents go on without a log, since `Start` listens for `SIGPIPE` before it does anything else. Ctrl-C still ends them in good order.
+
+`ServerComponents.Shutdown` in `internal/edge/server.go` ends the server in this order:
 
 1. The address in the [data folder](data-and-storage.md#one-server-for-each-data-folder) goes, so that a server that is started now waits for this one. The context that all requests and watchers share is cancelled. The streams and the watchers end.
 2. The server takes no new connections and gives open requests 5 seconds.

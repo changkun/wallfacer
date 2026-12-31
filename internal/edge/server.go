@@ -102,12 +102,10 @@ func (sc *ServerComponents) Serve() error {
 		return err
 	case <-sc.Ctx.Done():
 	}
-	// Two signals follow that must not end the process before its agents. A terminal that is
-	// closed sends SIGHUP twice, through its shell and again when the shell has ended. And a
-	// program that reads the log, like tee, ends at the same Ctrl-C, so that writing the next
-	// line is a SIGPIPE.
+	// A terminal that is closed sends SIGHUP twice, through its shell and again when the shell
+	// has ended. The second one must not end the process before its agents.
 	following := make(chan os.Signal, 1)
-	signal.Notify(following, syscall.SIGHUP, syscall.SIGPIPE)
+	signal.Notify(following, syscall.SIGHUP)
 	defer signal.Stop(following)
 	logger.Main.Info("received shutdown signal, shutting down gracefully")
 	sc.Shutdown()

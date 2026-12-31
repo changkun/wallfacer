@@ -495,7 +495,7 @@ v0.8.0 的界面只有英文，所以左栏是当时的英文名称，括号中�
 
 - **团队服务器的页面可以滚动**。以前无法看到页面的下半部分。
 
-- **在 `wallfacer run | tee wallfacer.log` 中，Ctrl-C 也会结束 agent**。
+- **在 `wallfacer run | tee wallfacer.log` 中，Ctrl-C 也会结束 agent**。如果只有 `tee` 结束，Wallfacer 和 agent 会继续工作，只是不再有日志。以前 agent 会在没有 Wallfacer 的情况下继续工作。
 
 - **用户的 git 设置不再影响 Wallfacer**，例如 `diff.mnemonicPrefix`、`textconv` 过滤器，或只为某个仓库设置的名字。
 
