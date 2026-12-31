@@ -149,6 +149,9 @@ describe('its size and place', () => {
     await finger(window, 'pointermove', 0, 100);
     expect(size()).toBe('300px');
     expect(JSON.parse(localStorage.getItem('wallfacer-dock-layout-v1')!).sizes).toEqual({ bottom: 300 });
+    edge().dispatchEvent(new MouseEvent('dblclick', { bubbles: true }));
+    await settle();
+    expect(size()).toBe('260px');
   });
 
   it.each([

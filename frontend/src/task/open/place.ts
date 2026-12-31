@@ -5,7 +5,7 @@ import { defineStore } from 'pinia';
 import { computed, ref } from 'vue';
 import { useRoute, useRouter, type RouteLocationRaw } from 'vue-router';
 import { taskIn } from '../../lib/links';
-import { getStored, setStored } from '../../lib/storage';
+import { getStored, removeStored, setStored } from '../../lib/storage';
 import { ONE_PANE, useMedia } from '../../lib/useSize';
 
 const WIDTH = 'wallfacer-task-width';
@@ -32,8 +32,9 @@ export const useTaskPlaceStore = defineStore('taskPlace', () => {
   /** What the person has chosen for the panel, in pixels. */
   const width = ref(Math.max(LEAST, Number(getStored(WIDTH)) || USUAL));
   const keep = () => setStored(WIDTH, String(width.value));
+  const reset = () => { width.value = USUAL; removeStored(WIDTH); };
 
-  return { whole, canBePanel, fill, width, keep };
+  return { whole, canBePanel, fill, width, keep, reset };
 });
 
 /** Whether the page lies below an open task, and nothing of it is seen or used. */

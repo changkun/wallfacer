@@ -99,6 +99,21 @@ function onKeydown(e: KeyboardEvent) {
   }
 }
 
+/**
+ * While something is pulled over the page, Escape puts it back and does nothing else, whatever has the
+ * focus. It returns how to stop that.
+ */
+export function escapePutsBack(putBack: () => void): () => void {
+  const listen = (e: KeyboardEvent) => {
+    if (e.key !== 'Escape') return;
+    e.preventDefault();
+    e.stopPropagation();
+    putBack();
+  };
+  document.addEventListener('keydown', listen, true);
+  return () => document.removeEventListener('keydown', listen, true);
+}
+
 /** The first press leaves the field in which somebody writes, and the next one the page. */
 function leavePage(e: KeyboardEvent) {
   const page = over.at(-1);

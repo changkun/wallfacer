@@ -12,7 +12,7 @@ import TerminalPanel from './TerminalPanel.vue';
 import { useDockStore } from './dock';
 import { clampRegionSize } from './layout';
 import { DOCK_DRAG_KEY, hitTestZone } from './drag';
-import { REGION_MIN_SIZE, type DockRegion, type PanelId } from './types';
+import { DEFAULT_REGION_SIZE, REGION_MIN_SIZE, type DockRegion, type PanelId } from './types';
 import { panelRoom } from '../ui/asidePane';
 import { useFootPlace } from '../ui/foot';
 import FootPlace from '../ui/FootPlace.vue';
@@ -67,6 +67,7 @@ function edgeOf(region: DockRegion) {
       if (live[region] != null) dock.resize(region, live[region]);
       live[region] = null;
     },
+    reset: () => dock.resize(region, DEFAULT_REGION_SIZE[region]),
   });
 }
 const edges: Record<DockRegion, Edge> = { top: edgeOf('top'), left: edgeOf('left'), right: edgeOf('right'), bottom: edgeOf('bottom') };
@@ -91,9 +92,8 @@ const drag = reactive<{ panel: PanelId | null; zone: DockRegion | null }>({ pane
 const pull = usePull();
 function beginDrag(panel: PanelId, start: PointerEvent) {
   pull(start, {
-    move(dx, dy, { clientX, clientY }) {
-      // A press that trembles is still a press.
-      if (!drag.panel && Math.hypot(dx, dy) < 5) return;
+    slack: 5,
+    move(_dx, _dy, { clientX, clientY }) {
       drag.panel = panel;
       drag.zone = wsEl.value && hitTestZone(wsEl.value.getBoundingClientRect(), clientX, clientY);
     },

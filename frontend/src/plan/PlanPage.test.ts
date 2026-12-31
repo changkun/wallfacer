@@ -644,7 +644,10 @@ describe('the list', () => {
     expect(await drag(-350)).toBe('200');
     await key(edge, 'ArrowRight');
     expect(edge.getAttribute('aria-valuenow')).toBe('220');
-    await drag(-150);
+    edge.dispatchEvent(new MouseEvent('dblclick', { bubbles: true }));
+    await settle();
+    expect([edge.getAttribute('aria-valuenow'), localStorage.getItem('wallfacer-spec-sidebar-width')]).toEqual(['280', '280']);
+    await drag(-200);
     expect(localStorage.getItem('wallfacer-spec-tree-collapsed')).toBe('1');
     await press('Show list');
     expect(localStorage.getItem('wallfacer-spec-tree-collapsed')).toBe('0');

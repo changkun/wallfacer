@@ -37,5 +37,5 @@ export function usePaneWidth(kept: { width: string; folded: string }, usual = 26
     setStored(kept.width, String(width.value));
   }
 
-  return { width, folded, fold, edge: useEdge({ size: width, least: LEAST, most: () => MOST, upright: true, resize }) };
+  return { width, folded, fold, edge: useEdge({ size: width, least: LEAST, most: () => MOST, upright: true, resize, reset: () => resize(usual) }) };
 }

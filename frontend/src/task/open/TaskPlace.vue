@@ -32,7 +32,7 @@ onBeforeUnmount(() => sizes?.disconnect());
 
 const most = () => (space.value ? Math.max(LEAST, space.value - LEFT) : 1200);
 const width = computed(() => Math.min(place.width, most()));
-const edge = useEdge({ size: width, least: LEAST, most, upright: true, after: true, resize: (to) => { place.width = Math.round(Math.min(most(), Math.max(LEAST, to))); }, done: place.keep });
+const edge = useEdge({ size: width, least: LEAST, most, upright: true, after: true, resize: (to) => { place.width = Math.round(Math.min(most(), Math.max(LEAST, to))); }, done: place.keep, reset: place.reset });
 
 watchEffect(() => {
   panelRoom.value = place.whole ? 0 : width.value + GAP;
