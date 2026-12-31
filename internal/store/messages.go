@@ -295,13 +295,20 @@ var ErrNotWorking = errors.New("no agent works on the task")
 // only by what they do, whoever else has written to it.
 func (t *Task) IsStopped() bool { return t.FailureCategory == FailureCategoryStopped }
 
+// goesOnAfterParts reports whether the agent of the task goes on with what has become of its parts,
+// as soon as there is room for it.
+func (t *Task) goesOnAfterParts() bool {
+	return !t.IsStopped() && slices.ContainsFunc(t.Inbox, func(m Message) bool { return m.waits() && m.About == AboutParts })
+}
+
 // StopTurn has the present turn of a task be its last until its person goes on with it, and
-// those of its parts too. A task whose parts work can be stopped while its own agent does not.
+// those of its parts too. A task whose parts work can be stopped while its own agent does not, and
+// so can one whose agent has still to go on after them.
 // The caller ends the agents.
 func (s *Store) StopTurn(ctx context.Context, id uuid.UUID) error {
 	err := s.mutateTask(id, func(t *Task) error {
 		stands := t.Status == TaskStatusWaiting || t.Status == TaskStatusFailed
-		if t.Status != TaskStatusInProgress && (!stands || t.Parts.Going == 0) {
+		if t.Status != TaskStatusInProgress && (!stands || t.Parts.Going == 0 && !t.goesOnAfterParts()) {
 			return ErrNotWorking
 		}
 		t.FailureCategory = FailureCategoryStopped

@@ -4,6 +4,7 @@
 package store_test
 
 import (
+	"errors"
 	"slices"
 	"strings"
 	"testing"
@@ -319,6 +320,25 @@ func TestStopTurn_OfATaskWithParts(t *testing.T) {
 	must(t, s.CancelTask(t.Context(), s.lead))
 	if err := s.StopTurn(t.Context(), s.lead); err == nil {
 		t.Error("a task that is over was stopped")
+	}
+}
+
+// Between the end of the last part and the next turn of its agent a task has none that goes on.
+func TestStopTurn_BeforeTheAgentGoesOnAfterItsParts(t *testing.T) {
+	t.Parallel()
+	s := asleep(t)
+	for _, name := range []string{"first", "second"} {
+		must(t, s.CancelTask(t.Context(), s.parts[name]))
+	}
+	if lead := s.task(t, s.lead); lead.Parts.Going != 0 || !lead.IsAsked(5) {
+		t.Fatalf("%d parts go on, asked %t, want a task whose agent is called", lead.Parts.Going, lead.IsAsked(5))
+	}
+	must(t, s.StopTurn(t.Context(), s.lead))
+	if lead := s.task(t, s.lead); lead.IsAsked(5) || !lead.IsStopped() {
+		t.Error("the task goes on, want it to wait for its person")
+	}
+	if err := s.StopTurn(t.Context(), s.lead); !errors.Is(err, store.ErrNotWorking) {
+		t.Errorf("a second stop: %v", err)
 	}
 }
 
