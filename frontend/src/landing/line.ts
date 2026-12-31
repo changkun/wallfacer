@@ -38,11 +38,6 @@ export const waitsForHost = (task: Landing): boolean => task.status === 'waiting
 /** Whether the merge was stopped for a person to look at the changes, and nothing has failed. */
 export const asksToLook = (stop: LandingStop): boolean => stop.problem === 'look' || stop.problem === 'resolved';
 
-/** The numbers of the pull requests of a task that have not ended, as in "#8 and #12". */
-export function openPulls(task: Pick<Task, 'pulls'>): string[] {
-  return Object.values(task.pulls ?? {}).filter((p) => !p.merged && !p.closed).map((p) => `#${p.number}`);
-}
-
 /** Whether it is still time to take the task out: nobody else has its work yet. */
 export function canLeave(task: Landing): boolean {
   const { step } = task.landing ?? {};

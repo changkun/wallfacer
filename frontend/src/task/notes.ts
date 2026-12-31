@@ -5,7 +5,8 @@ import type { Task, TaskStatus, TaskUsage } from '../api/types';
 import type { HookOutcome, HookRun, LookFile, SenderKind } from '../api/types.gen';
 import { fromServer, t, tn } from '../i18n';
 import { dateTime, instant, listed, until } from '../lib/format';
-import { asksToLook, openPulls, waitsForHost } from '../landing/line';
+import { asksToLook, waitsForHost } from '../landing/line';
+import { openPulls } from '../landing/pulls';
 import type { Way } from '../landing/way';
 import { HOOK_FILE } from '../hooks/hookFiles';
 import { hookName } from '../hooks/review';
@@ -36,6 +37,8 @@ export interface Note {
   names?: string[];
   /** It is about the requirements without proof, which a card counts. */
   proof?: boolean;
+  /** It names pull requests, one of them or all that are open, and what it says where their numbers stand beside it. */
+  pull?: { number?: number; text: string };
 }
 
 export interface Around {
@@ -242,7 +245,7 @@ export function notesOf(task: Task, { now, dependencies, way = 'merge', takenBac
       if (task.held_hooks) notes.push(toAllow(task));
       else if (task.landing?.stop) notes.push({ text: LANDING_PROBLEM[task.landing.stop.problem] ?? LANDING_PROBLEM.other, tone: asksToLook(task.landing.stop) ? 'warn' : 'err', title: plainText(fromServer(task.landing.stop.text)) });
       if (isCutOff(task)) notes.push({ text: labelOf(FAILURE, task.failure_category, FAILURE.unknown), tone: 'warn' });
-      if (waitsForHost(task) && !pull) notes.push({ text: openPulls(task).length ? t('Waiting for {0}', { as: 'pull request' }, listed(openPulls(task))) : t('Waiting for pull request'), tone: 'neutral' });
+      if (waitsForHost(task) && !pull) notes.push({ text: openPulls(task).length ? t('Waiting for {0}', { as: 'pull request' }, listed(openPulls(task))) : t('Waiting for pull request'), tone: 'neutral', pull: { text: t('Waiting for pull request') } });
       if (look.length && !waitsForHost(task)) notes.push({ text: tn(look.length, '{0} file to review', '{0} files to review'), tone: 'warn', title: look.map((f) => f.path).join(t(', ')) });
       notes.push(hooked(task), unchecked(task), awaits(task), paused(task, turnsAlone));
       break;
@@ -257,7 +260,7 @@ export function notesOf(task: Task, { now, dependencies, way = 'merge', takenBac
   notes.push(...unread(task));
   if (pull) {
     const { dot, text } = pull.fact;
-    notes.push({ text: `#${pull.pull.number} · ${text}`, tone: dot === 'none' ? 'neutral' : dot, title: t('Pull request #{0}', pull.pull.number), check: true });
+    notes.push({ text: `#${pull.pull.number} · ${text}`, tone: dot === 'none' ? 'neutral' : dot, title: t('Pull request #{0}', pull.pull.number), check: true, pull: { number: pull.pull.number, text } });
   }
   return notes.filter((n) => n !== null);
 }

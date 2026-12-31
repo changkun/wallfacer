@@ -4,6 +4,7 @@
 import type { Task } from '../api/types';
 import { useRulesStore } from '../rules/rules';
 import { useOpenWorkspaceStore } from '../stores/openWorkspace';
+import { pullState } from './pulls';
 
 /** Merged into its branch, put into a pull request, or added to the one that is open. */
 export type Way = 'merge' | 'pull' | 'update';
@@ -15,7 +16,7 @@ export function useWay() {
   return (task: Pick<Task, 'worktree_paths' | 'pulls' | 'landing'>): Way => {
     const pullIn = (folder: string) => {
       const pull = task.pulls?.[folder];
-      return pull && !pull.merged && !pull.closed ? pull : undefined;
+      return pull && pullState(pull) === 'open' ? pull : undefined;
     };
     const byPull = (folder: string) => {
       if (pullIn(folder)?.wanted || task.landing?.in_pull?.includes(folder)) return true;

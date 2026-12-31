@@ -33,7 +33,7 @@ test('a change has a word for what it lacks, and a mark for checks that have not
     'ops: move the disk | Exception! | Approved by Anna Berg',
     'Months | Approved by Anna Berg',
   ]);
-  expect(control('#9 on GitHub').getAttribute('href')).toBe('https://github.example/octo/tally/pull/9');
+  expect(control('Pull request #9 on GitHub').getAttribute('href')).toBe('https://github.example/octo/tally/pull/9');
   expect(control('Months').getAttribute('href')).toBe(`/shipping/commit?folder=/code/tally&commit=${commit(5)}`);
 });
 

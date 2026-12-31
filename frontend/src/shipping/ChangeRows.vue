@@ -27,7 +27,7 @@ const checks = (c: ShippingChange): Fact | undefined => (c.checks === 'failed' ?
     :mark="ago(change.at, now)" :hint="dateTime(change.at, now)"
   >
     <template v-if="change.pull" #beside>
-      <a v-if="url" class="reach change-row__pull" :href="`${url}/pull/${change.pull}`" target="_blank" rel="noopener" :aria-label="t('#{0} on GitHub', change.pull)">#{{ change.pull }}</a>
+      <a v-if="url" class="reach change-row__pull" :href="`${url}/pull/${change.pull}`" target="_blank" rel="noopener" :aria-label="t('Pull request #{0} on GitHub', change.pull)">#{{ change.pull }}</a>
       <template v-else>#{{ change.pull }}</template>
     </template>
   </ShippingRow>
