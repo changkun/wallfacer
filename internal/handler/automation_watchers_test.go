@@ -56,7 +56,7 @@ func TestAutoSubmitter_SettleDelayDefersTrigger(t *testing.T) {
 	}
 	showChecked(t, h, task.ID)
 
-	h.StartAutoSubmitter(ctx)
+	h.startAutoSubmitter(ctx)
 
 	// Send wake signals repeatedly so at least one arrives after the
 	// goroutine has subscribed (avoids race on slow CI).

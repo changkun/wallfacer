@@ -126,8 +126,8 @@ func (r *CommentRelay) Forget() {
 	r.changed.Ring()
 }
 
-// Watch returns what receives when the threads are not as they were. Call stop at the end.
-func (r *CommentRelay) Watch() (changed <-chan struct{}, stop func()) {
+// watch returns what receives when the threads are not as they were. Call stop at the end.
+func (r *CommentRelay) watch() (changed <-chan struct{}, stop func()) {
 	return r.changed.Watch()
 }
 
@@ -138,8 +138,8 @@ func (r *CommentRelay) ThreadsForRepo(repo string) []speccomment.Thread {
 	return slices.SortedFunc(maps.Values(r.threads[repo]), func(a, b speccomment.Thread) int { return cmp.Compare(a.ID, b.ID) })
 }
 
-// Authors returns whoever of the authors of the threads the server has named.
-func (r *CommentRelay) Authors(threads []speccomment.Thread) map[string]speccomment.Person {
+// authors returns whoever of the authors of the threads the server has named.
+func (r *CommentRelay) authors(threads []speccomment.Thread) map[string]speccomment.Person {
 	r.mu.RLock()
 	defer r.mu.RUnlock()
 	named := make(map[string]speccomment.Person)
@@ -151,8 +151,8 @@ func (r *CommentRelay) Authors(threads []speccomment.Thread) map[string]speccomm
 	return named
 }
 
-// Submit sends what somebody does to the server.
-func (r *CommentRelay) Submit(ev speccomment.Event) error {
+// submit sends what somebody does to the server.
+func (r *CommentRelay) submit(ev speccomment.Event) error {
 	r.mu.RLock()
 	send := r.sendUp
 	r.mu.RUnlock()
@@ -163,9 +163,9 @@ func (r *CommentRelay) Submit(ev speccomment.Event) error {
 	return send(ev)
 }
 
-// Do has the server do something, and waits until a thread of the repository is as it is meant
+// do has the server do something, and waits until a thread of the repository is as it is meant
 // to be, which it returns. If one is so already, nothing is sent.
-func (r *CommentRelay) Do(ctx context.Context, ev speccomment.Event, done func(speccomment.Thread) bool) (speccomment.Thread, error) {
+func (r *CommentRelay) do(ctx context.Context, ev speccomment.Event, done func(speccomment.Thread) bool) (speccomment.Thread, error) {
 	find := func() (speccomment.Thread, bool) {
 		threads := r.ThreadsForRepo(ev.Repo)
 		i := slices.IndexFunc(threads, done)
@@ -174,7 +174,7 @@ func (r *CommentRelay) Do(ctx context.Context, ev speccomment.Event, done func(s
 		}
 		return threads[i], true
 	}
-	changed, stop := r.Watch()
+	changed, stop := r.watch()
 	defer stop()
 	if t, ok := find(); ok {
 		return t, nil
@@ -182,7 +182,7 @@ func (r *CommentRelay) Do(ctx context.Context, ev speccomment.Event, done func(s
 	r.mu.RLock()
 	lost := r.lost
 	r.mu.RUnlock()
-	if err := r.Submit(ev); err != nil {
+	if err := r.submit(ev); err != nil {
 		return speccomment.Thread{}, err
 	}
 	late := time.NewTimer(confirmsWithin)

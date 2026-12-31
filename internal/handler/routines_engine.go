@@ -26,10 +26,10 @@ import (
 // Register + UpdateRoutineNextRun) collapse into a single reconcile.
 const routineReconcileSettle = 250 * time.Millisecond
 
-// StartRoutineEngine initializes the scheduler engine and attaches it to
+// startRoutineEngine initializes the scheduler engine and attaches it to
 // the changes of tasks and settings. The engine is idempotent under repeated
 // Register calls, so running on every store change is cheap.
-func (b *Board) StartRoutineEngine(ctx context.Context) {
+func (b *Board) startRoutineEngine(ctx context.Context) {
 	b.routineMu.Lock()
 	if b.routineEngine == nil {
 		b.routineEngine = schedule.NewEngine(func(id uuid.UUID) {
@@ -268,7 +268,7 @@ func routineNextRunEqual(a, b *time.Time) bool {
 
 // unregisterRoutine drops any engine timer for the given task id. Safe
 // to call with a non-routine id (the engine silently ignores unknown
-// entries) and safe to call before StartRoutineEngine has run (the
+// entries) and safe to call before startRoutineEngine has run (the
 // engine pointer is nil). Called from fireRoutine to self-clean when a
 // timer fires against a card the engine shouldn't track anymore.
 func (b *Board) unregisterRoutine(id uuid.UUID) {

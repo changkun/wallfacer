@@ -58,7 +58,7 @@ func (b *Board) sharedComments(ctx context.Context) sharedComments {
 		}
 	}
 	s.do = func(ev speccomment.Event, done func(speccomment.Thread) bool) (speccomment.Thread, error) {
-		t, err := s.relay.Do(ctx, ev, done)
+		t, err := s.relay.do(ctx, ev, done)
 		if err != nil && !errors.Is(err, ErrCoordinatorUnavailable) && !errors.Is(err, errNotConfirmed) {
 			err = fmt.Errorf("%w: %w", errNotTold, err)
 		}
@@ -264,7 +264,7 @@ func (s sharedComments) describe(list *commentList) {
 		all = append(all, s.relay.ThreadsForRepo(repo)...)
 	}
 	if len(all) > 0 {
-		list.People = s.relay.Authors(all)
+		list.People = s.relay.authors(all)
 	}
 	slices.Sort(s.unreadable)
 	list.Unreadable = s.unreadable

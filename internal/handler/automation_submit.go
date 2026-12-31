@@ -18,8 +18,8 @@ import (
 	"latere.ai/x/wallfacer/internal/workcopy"
 )
 
-// StartAutoSubmitter accepts work that is done when a task changed.
-func (b *Board) StartAutoSubmitter(ctx context.Context) {
+// startAutoSubmitter accepts work that is done when a task changed.
+func (b *Board) startAutoSubmitter(ctx context.Context) {
 	b.startWatcher(ctx, "auto-submit", watcher.Config{
 		Wake:        b.store,
 		Interval:    constants.AutoSubmitInterval,

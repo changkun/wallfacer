@@ -15,6 +15,6 @@
 // request goes through [latere.ai/x/wallfacer/internal/failure], which gives it a
 // stable code and a sentence for the person at the console.
 //
-// The watchers of the automation ([Board.StartAutoPromoter] and the others with
+// The watchers of the automation ([Board.startAutoPromoter] and the others with
 // that prefix) are goroutines that react to changes of the tasks of a board.
 package handler

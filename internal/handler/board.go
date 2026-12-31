@@ -103,7 +103,7 @@ type Board struct {
 	released   atomic.Pointer[time.Time] // when the last release was made here
 
 	// routineEngine multiplexes per-routine scheduled fires. Nil until
-	// StartRoutineEngine runs at server start; guarded by routineMu so
+	// startRoutineEngine runs at server start; guarded by routineMu so
 	// tests that reinitialize the engine don't race with reconcile calls.
 	routineMu     sync.Mutex
 	routineEngine *schedule.Engine
@@ -212,11 +212,11 @@ func (b *Board) automate() {
 		ctx, stop := context.WithCancel(b.boards.automation)
 		b.boards.mu.Unlock()
 		context.AfterFunc(b.open, stop)
-		b.StartAutoPromoter(ctx)
+		b.startAutoPromoter(ctx)
 		b.startHookWatcher(ctx)
-		b.StartAutoRetrier(ctx)
-		b.StartRoutineEngine(ctx)
-		b.StartAutoSubmitter(ctx)
+		b.startAutoRetrier(ctx)
+		b.startRoutineEngine(ctx)
+		b.startAutoSubmitter(ctx)
 		b.startHostWatcher(ctx)
 		b.startIssueWatcher(ctx)
 		b.startLabelWatcher(ctx)

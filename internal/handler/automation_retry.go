@@ -22,12 +22,12 @@ var retryableCategories = map[store.FailureCategory]bool{
 	store.FailureCategorySyncError:      true,
 }
 
-// StartAutoRetrier subscribes to store change notifications and automatically
+// startAutoRetrier subscribes to store change notifications and automatically
 // retries tasks that failed with a transient infrastructure error category.
 // It also runs a recovery scan on startup to pick up any failed tasks that
 // may have been missed while the server was down, and looks at regular intervals:
 // a breaker that lets agents start again changes nothing in the store.
-func (b *Board) StartAutoRetrier(ctx context.Context) {
+func (b *Board) startAutoRetrier(ctx context.Context) {
 	retryAll := func(ctx context.Context) {
 		for _, t := range b.store.ListWork(ctx, store.TaskStatusFailed) {
 			b.tryAutoRetry(ctx, t)

@@ -70,7 +70,7 @@ func TestScheduledTask_StartsOnTime(t *testing.T) {
 func TestScheduledTask_StaysWhenTheAutomationStops(t *testing.T) {
 	onSchedule(t, func(t *testing.T, h *scheduled) {
 		ctx, stop := context.WithCancel(t.Context())
-		h.StartAutoPromoter(ctx)
+		h.startAutoPromoter(ctx)
 		task := h.add(t, time.Hour)
 		stop()
 		time.Sleep(2 * time.Hour)

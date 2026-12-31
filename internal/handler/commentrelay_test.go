@@ -61,15 +61,15 @@ func TestCommentRelaySubmitForwards(t *testing.T) {
 	t.Parallel()
 	r := newCommentRelay(new(bell.Bell))
 
-	// Without a send-up wired, Submit reports the coordinator unavailable.
-	if err := r.Submit(speccomment.Event{Op: speccomment.OpCreate, Repo: "r"}); !errors.Is(err, ErrCoordinatorUnavailable) {
-		t.Fatalf("Submit without sendUp = %v, want ErrCoordinatorUnavailable", err)
+	// Without a send-up wired, submit reports the coordinator unavailable.
+	if err := r.submit(speccomment.Event{Op: speccomment.OpCreate, Repo: "r"}); !errors.Is(err, ErrCoordinatorUnavailable) {
+		t.Fatalf("submit without sendUp = %v, want ErrCoordinatorUnavailable", err)
 	}
 
 	var sent speccomment.Event
 	r.SetSendUp(func(ev speccomment.Event) error { sent = ev; return nil })
-	if err := r.Submit(speccomment.Event{Op: speccomment.OpReply, Repo: "r"}); err != nil {
-		t.Fatalf("Submit: %v", err)
+	if err := r.submit(speccomment.Event{Op: speccomment.OpReply, Repo: "r"}); err != nil {
+		t.Fatalf("submit: %v", err)
 	}
 	if sent.Op != speccomment.OpReply || sent.Type != coordinator.FrameSpecComment {
 		t.Fatalf("forwarded event = %+v, want a reply tagged with the frame type", sent)
@@ -79,7 +79,7 @@ func TestCommentRelaySubmitForwards(t *testing.T) {
 func TestCommentRelay_Watch(t *testing.T) {
 	t.Parallel()
 	r := newCommentRelay(new(bell.Bell))
-	changed, stop := r.Watch()
+	changed, stop := r.watch()
 	defer stop()
 	for _, unusable := range []string{"{", `{"type":"presence"}`, `{"type":"spec-comment","threads":7}`} {
 		r.HandleInbound([]byte(unusable))
@@ -107,16 +107,16 @@ func TestCommentRelay_NotConfirmed(t *testing.T) {
 		sent := 0
 		r.SetSendUp(func(speccomment.Event) error { sent++; return nil })
 		never := func(speccomment.Thread) bool { return false }
-		if _, err := r.Do(t.Context(), speccomment.Event{Repo: "r"}, never); !errors.Is(err, errNotConfirmed) || sent != 1 {
+		if _, err := r.do(t.Context(), speccomment.Event{Repo: "r"}, never); !errors.Is(err, errNotConfirmed) || sent != 1 {
 			t.Errorf("after %d frames, the answer is %v", sent, err)
 		}
 		gone, stop := context.WithCancel(t.Context())
 		stop()
-		if _, err := r.Do(gone, speccomment.Event{Repo: "r"}, never); !errors.Is(err, context.Canceled) {
+		if _, err := r.do(gone, speccomment.Event{Repo: "r"}, never); !errors.Is(err, context.Canceled) {
 			t.Errorf("without anybody who waits, the answer is %v", err)
 		}
 		r.HandleInbound(frame(speccomment.Event{Op: speccomment.OpSync, Repo: "r", Threads: []speccomment.Thread{{ID: "a"}}}))
-		if got, err := r.Do(t.Context(), speccomment.Event{Repo: "r"}, func(t speccomment.Thread) bool { return t.ID == "a" }); got.ID != "a" || err != nil || sent != 2 {
+		if got, err := r.do(t.Context(), speccomment.Event{Repo: "r"}, func(t speccomment.Thread) bool { return t.ID == "a" }); got.ID != "a" || err != nil || sent != 2 {
 			t.Errorf("for what is done already, %d frames were sent and the answer is %+v, %v", sent, got, err)
 		}
 	})

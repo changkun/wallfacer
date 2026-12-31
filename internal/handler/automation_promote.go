@@ -22,11 +22,11 @@ import (
 	"latere.ai/x/wallfacer/internal/work"
 )
 
-// StartAutoPromoter starts tasks of the backlog whenever a task changed and
+// startAutoPromoter starts tasks of the backlog whenever a task changed and
 // there is room, and at the time that a task is scheduled for. The task can be of
 // another board, because a task that ends makes room on the server for all of
 // them. The interval is for what no change announces.
-func (b *Board) StartAutoPromoter(ctx context.Context) {
+func (b *Board) startAutoPromoter(ctx context.Context) {
 	b.startWatcher(ctx, "auto-promote", watcher.Config{
 		Wake:     &b.boards.changed,
 		Interval: constants.AutoPromoteInterval,
