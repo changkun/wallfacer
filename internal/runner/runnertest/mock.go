@@ -76,6 +76,8 @@ type MockRunner struct {
 	On harness.Computer
 	// Only are the accounts that may read the code in a folder; Computer then has no others.
 	Only map[string][]account.ID
+	// OfOrganization are the IDs of the workspaces that belong to an organization.
+	OfOrganization []string
 	// ReadBy has the folders whose code the agents outside of tasks were told that they read.
 	ReadBy [][]string
 
@@ -541,8 +543,9 @@ func Ready() harness.Computer {
 }
 
 // Computer returns On.
-func (m *MockRunner) Computer(folders ...string) harness.Computer {
+func (m *MockRunner) Computer(in string, folders ...string) harness.Computer {
 	c := m.On
+	c.OfOrganization = slices.Contains(m.OfOrganization, in)
 	for _, folder := range folders {
 		c.Only = append(c.Only, m.Only[folder]...)
 	}

@@ -117,8 +117,8 @@ func accountsOf(computer harness.Computer) []AccountModels {
 // canRun returns nil when agents can run on what somebody chose for a task and for its
 // activities, and otherwise what is missing. No choice can always run: the settings then
 // decide when the task starts.
-func (a *App) canRun(chosen harness.Choice, byActivity map[store.SandboxActivity]harness.ID) error {
-	computer := a.Runner.Computer()
+func (b *Board) canRun(chosen harness.Choice, byActivity map[store.SandboxActivity]harness.ID) error {
+	computer := b.Runner.Computer(b.id)
 	var missing error
 	if !chosen.IsZero() {
 		_, missing = computer.For(chosen, harness.Need{Works: true})

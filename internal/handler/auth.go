@@ -60,7 +60,7 @@ func (h *Handler) StartSignIn(w http.ResponseWriter, r *http.Request) {
 	if !ok {
 		return
 	}
-	bin, err := h.Runner.Computer().Binaries.Find(id)
+	bin, err := h.Runner.Computer("").Binaries.Find(id)
 	if err != nil {
 		fail(w, r, failNoProgram, err)
 		return
@@ -102,7 +102,7 @@ func (h *Handler) SignInStatus(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 		var own harness.Own
-		if bin, err := h.Runner.Computer().Binaries.Find(id); err == nil { // without it nobody is signed in
+		if bin, err := h.Runner.Computer("").Binaries.Find(id); err == nil { // without it nobody is signed in
 			own = programlogin.Own(r.Context(), bin, login)
 		}
 		is.By, is.SignedIn = login.By(os.Environ(), settings, own), own.Has == harness.OwnSignIn

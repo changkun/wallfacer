@@ -35,6 +35,9 @@ type Computer struct {
 	Offers map[account.ID][]string
 	// Hosted is whether the agent at latere.ai can work here.
 	Hosted Hosted
+	// OfOrganization is that the work belongs to an organization. The agent at latere.ai does not
+	// get it: it is signed in for the person alone, who would pay, and in whose log the code would be.
+	OfOrganization bool
 	// Default is the model for agents for which nobody has chosen, see [AccountOf]. Without
 	// it they get the first account that is ready.
 	Default string
@@ -46,9 +49,12 @@ type Computer struct {
 // may reports whether the models of an account may be used.
 func (c Computer) may(a account.ID) bool { return len(c.Only) == 0 || slices.Contains(c.Only, a) }
 
-// Allows returns nil when a pick may be used, and otherwise a [*NotAllowedError]. Those that
-// this package returns without an error may.
+// Allows returns nil when a pick may be used, and otherwise a [*NotAllowedError] or that the work
+// is not for the agent at latere.ai. Those that this package returns without an error may.
 func (c Computer) Allows(p Pick) error {
+	if c.OfOrganization && isHosted(p) {
+		return ErrNotPersonal
+	}
 	if len(c.Only) == 0 {
 		return nil
 	}
@@ -420,7 +426,7 @@ func (c Computer) has(w way, model string, need Need) error {
 		return err
 	}
 	if _, hosted := LevelOf(w.called(model)); hosted {
-		return c.Hosted.missing(need)
+		return c.missing(need)
 	}
 	if !w.ready(c) {
 		return errNoAccount

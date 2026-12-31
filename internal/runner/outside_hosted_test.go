@@ -7,6 +7,7 @@ import (
 	"cmp"
 	"encoding/json/v2"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 
@@ -16,6 +17,8 @@ import (
 	"latere.ai/x/wallfacer/internal/pkg/jsonopt"
 	"latere.ai/x/wallfacer/internal/runner"
 	"latere.ai/x/wallfacer/internal/store"
+	"latere.ai/x/wallfacer/internal/workspace"
+	"latere.ai/x/wallfacer/internal/workspace/workspacetest"
 )
 
 // atLatere has the agent at latere.ai be as is says, and the one of Wallfacer be a fake one too.
@@ -87,6 +90,52 @@ func TestHosted_GetsNoTextOfOthers(t *testing.T) {
 				if model := l.asked(t).Model; model != "latere/" {
 					t.Errorf("%s was started with the model %q", l.Harness, model)
 				}
+			}
+		})
+	}
+}
+
+// What an organization owns is not read by the agent that the person is signed in for, also when a
+// task has chosen it before, and when nobody can tell who the owner is.
+func TestHosted_NotForAnOrganization(t *testing.T) {
+	t.Parallel()
+	for name, tc := range map[string]struct {
+		owner string
+		lost  bool // the list of workspaces cannot be read
+		works bool
+	}{
+		"the person's":             {owner: workspace.Personal, works: true},
+		"of nobody yet":            {works: true},
+		"of an organization there": {owner: workspace.AtLatere + "org-1"},
+		"of one at a server":       {owner: "https://team.example|acme"},
+		"of whom nobody can tell":  {owner: workspace.Personal, lost: true},
+	} {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+			config := t.TempDir()
+			mgr, repo := workspacetest.Manager(t, config), runner.NewRepo(t)
+			b := newBench(t, []string{repo}, always(toposSays("Done.")), atLatere(harness.Hosted{Ready: true}), func(c *runner.RunnerConfig) { c.WorkspaceManager = mgr })
+			b.store, _ = openFolder(t, mgr, repo)
+			all, err := workspace.LoadGroups(config)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if _, err := mgr.Update(all[0].ID, func(w *workspace.Workspace) error { w.Organization = tc.owner; return nil }); err != nil {
+				t.Fatal(err)
+			}
+			task := b.addTask(store.TaskStatusInProgress, store.TaskCreateOptions{ModelOverride: "latere/quick"})
+			if tc.lost {
+				writeFile(t, filepath.Join(config, "workspaces.json"), "{")
+			}
+			task = b.run(task)
+			hosted := slices.ContainsFunc(b.launches(), func(l launch) bool {
+				return l.Harness == string(harness.Topos) && l.asked(t).Model == "latere/quick"
+			})
+			if hosted != tc.works || (task.Status == store.TaskStatusWaiting) != tc.works {
+				t.Errorf("the task is %s with %q, and the agent worked: %v", task.Status, text(task.Result), hosted)
+			}
+			if !tc.works && !strings.Contains(text(task.Result), "The agent of latere.ai works in personal workspaces only.") {
+				t.Errorf("the task says %q", text(task.Result))
 			}
 		})
 	}

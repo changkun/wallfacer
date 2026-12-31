@@ -5,6 +5,7 @@ package core
 
 import (
 	"context"
+	"errors"
 	"math"
 	"slices"
 	"strings"
@@ -30,6 +31,8 @@ var (
 		"This agent or activity does not exist. Choose one from the list.")
 	failTaskModelUnusable = failure.New(failure.Invalid, "task_model_unusable",
 		"The model of this task is not connected. Connect it in Settings › Models.")
+	failModelPersonal = failure.New(failure.Conflict, "model_personal_only",
+		"The agent of latere.ai works in personal workspaces only. Choose another model.")
 	failTaskFlowUnknown = failure.New(failure.Unprocessable, "task_flow_unknown",
 		"This workflow does not exist. Choose one from the list.")
 	FailTaskNotSaved = failure.New(failure.Fault, "task_not_saved",
@@ -127,7 +130,7 @@ func (f *Refusal) sentence() string {
 
 // CheckSettings returns why the settings cannot be used, or nil. It is the only
 // place that decides this, for every request that sets them.
-func (a *App) CheckSettings(s TaskSettings) *Refusal {
+func (b *Board) CheckSettings(s TaskSettings) *Refusal {
 	if refused := checkBudget(optional.Value(s.Budget)); refused != nil {
 		return refused
 	}
@@ -135,10 +138,19 @@ func (a *App) CheckSettings(s TaskSettings) *Refusal {
 	if !knownHarnesses(optional.Value(s.Sandbox), byActivity) {
 		return &Refusal{Failure: failTaskHarnessUnknown}
 	}
-	if err := a.canRun(harness.Choice{Model: optional.Value(s.Model), Harness: optional.Value(s.Sandbox)}, byActivity); err != nil {
-		return &Refusal{Failure: failTaskModelUnusable, Cause: err}
+	if err := b.canRun(harness.Choice{Model: optional.Value(s.Model), Harness: optional.Value(s.Sandbox)}, byActivity); err != nil {
+		return &Refusal{Failure: unusable(failTaskModelUnusable, err), Cause: err}
 	}
 	return nil
+}
+
+// unusable returns the failure for a model that cannot be used, which is usual unless connecting its
+// account would not help.
+func unusable(usual failure.Failure, err error) failure.Failure {
+	if errors.Is(err, harness.ErrNotPersonal) {
+		return failModelPersonal
+	}
+	return usual
 }
 
 func checkBudget(b store.Budget) *Refusal {

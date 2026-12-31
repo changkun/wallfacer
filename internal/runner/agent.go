@@ -153,7 +153,7 @@ func (r *Runner) runAgent(ctx context.Context, role AgentRole, task *store.Task,
 		defer cancel()
 	}
 
-	run.computer = r.Computer()
+	run.computer = r.Computer("")
 	if task != nil {
 		run.computer = r.computerFor(task)
 	}
@@ -213,7 +213,7 @@ func withRelief(on harness.Computer, pick harness.Pick, need harness.Need, attem
 // the agent's last word of a run that succeeded, never an error message.
 func (r *Runner) ask(ctx context.Context, chosen harness.Choice, run agentRun) (*agentOutput, error) {
 	run.name = "wallfacer-" + run.role + "-" + uuid.NewString()[:8]
-	run.computer = r.Computer(run.folders...)
+	run.computer = r.Computer(run.at.Workspace, run.folders...)
 	on, _ := run.computer.For(chosen, run.need) // see runAgent
 	if _, _, other, ok := run.computer.Relief(on, run.need); run.second && ok {
 		on = other

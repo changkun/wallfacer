@@ -95,16 +95,17 @@ func (b *Board) CheckMessage(ctx context.Context, chats *agentsession.Manager, i
 }
 
 // answersOn returns what the agent that answers a message runs on. Without a choice it
-// starts whether or not anything is ready: what is missing then stands in its answer. A
-// command that needs no agent runs on nothing.
+// starts whether or not anything is ready: what is missing then stands in its answer. One that
+// may not be used here never starts. A command that needs no agent runs on nothing.
 func (b *Board) answersOn(message agentsession.Outgoing) (harness.Pick, *Refusal) {
 	if b.commandRegistry.ByServer(message.Text) {
 		return harness.Pick{}, nil
 	}
 	chosen := message.Choice
-	on, err := b.Runner.Computer(b.Folders()...).For(chosen, harness.Need{Works: true})
-	if err != nil && !chosen.IsZero() {
-		return on, &Refusal{Failure: failChatModel, Cause: err}
+	computer := b.Runner.Computer(b.id, b.Folders()...)
+	on, err := computer.For(chosen, harness.Need{Works: true})
+	if err != nil && (!chosen.IsZero() || computer.Allows(on) != nil) {
+		return on, &Refusal{Failure: unusable(failChatModel, err), Cause: err}
 	}
 	return on, nil
 }

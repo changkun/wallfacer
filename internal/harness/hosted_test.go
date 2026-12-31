@@ -103,6 +103,53 @@ func TestModelsOf_Levels(t *testing.T) {
 	}
 }
 
+// The agent at latere.ai is signed in for the person, so work of an organization is not for it,
+// also when nothing else can do that. Whoever starts what For has picked asks Allows first.
+func TestFor_WorkOfAnOrganization(t *testing.T) {
+	work, personal := Need{Works: true}, "The agent of latere.ai works in personal workspaces only. Choose another model."
+	for name, tc := range map[string]struct {
+		has     []ID
+		hosted  Hosted
+		choice  Choice
+		want    Pick
+		problem string
+		barred  bool
+	}{
+		"nothing chosen, and Claude": {has: []ID{Claude, Topos}, hosted: Hosted{Ready: true}, want: Pick{Claude, ""}},
+		"nothing chosen":             {has: []ID{Topos}, hosted: Hosted{Ready: true}, want: Pick{Topos, "latere/thorough"}, problem: personal, barred: true},
+		"a level":                    {has: []ID{Claude, Topos}, hosted: Hosted{Ready: true}, choice: Choice{Model: "latere/quick"}, want: Pick{Topos, "latere/quick"}, problem: personal, barred: true},
+		"a level, not connected":     {has: []ID{Topos}, hosted: Hosted{Missing: "Not connected."}, choice: Choice{Model: "latere/quick"}, want: Pick{Topos, "latere/quick"}, problem: personal, barred: true},
+		"nobody is signed in": {
+			has: []ID{Topos}, choice: Choice{Model: "latere/quick"}, want: Pick{Topos, "latere/quick"},
+			problem: "Latere is not connected. Sign in or add an API key in Settings › Models.", barred: true,
+		},
+	} {
+		t.Run(name, func(t *testing.T) {
+			c := computerWith(t, tc.has...)
+			c.Hosted, c.OfOrganization = tc.hosted, true
+			got, err := c.For(tc.choice, work)
+			problem := ""
+			if err != nil {
+				problem = err.Error()
+			}
+			if got != tc.want || problem != tc.problem {
+				t.Errorf("For = %+v, %q; want %+v, %q", got, problem, tc.want, tc.problem)
+			}
+			if err := c.Allows(got); (err != nil) != tc.barred {
+				t.Errorf("Allows(%+v) = %v", got, err)
+			}
+		})
+	}
+	c := computerWith(t, Topos)
+	c.Hosted, c.OfOrganization = Hosted{Ready: true}, true
+	if _, err := c.Stay(Topos, Choice{Model: "latere/quick"}); err == nil {
+		t.Error("a conversation goes on there after its workspace was given to an organization")
+	}
+	if c.Keys[account.Latere] = true; c.Allows(Pick{Topos, "latere/anthropic/claude-opus-5.6"}) != nil {
+		t.Error("a key may not be used")
+	}
+}
+
 func TestLevelOf(t *testing.T) {
 	t.Parallel()
 	for model, want := range map[string]string{"latere/quick": "quick", "latere/anthropic/claude-opus-5": "", "openai/quick": "", "latere/": "", "quick": ""} {

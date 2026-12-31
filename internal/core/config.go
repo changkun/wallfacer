@@ -42,7 +42,7 @@ func (a *App) ServerSettings() ServerSettings {
 		AuthRedirectEnabled:    signIn.ByRedirect,
 		AuthURL:                signIn.URL,
 	}
-	computer := a.Runner.Computer()
+	computer := a.Runner.Computer("")
 	resp.Model = computer.Standard()
 	cfg, err := envconfig.Parse(a.envFile)
 	computer.Offers = a.offered(cfg)

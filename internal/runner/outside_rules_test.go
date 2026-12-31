@@ -217,10 +217,10 @@ func TestRules_WhoseModelsReadTheCode(t *testing.T) {
 	if task = b.review(task, hooks.OneReviewer); outcomes(task) != "Review: passed" || !strings.HasSuffix(b.ranOn(), ", codex") {
 		t.Errorf("the review ended as %s, and the agents ran on %q", outcomes(task), b.ranOn())
 	}
-	if on, err := b.Computer(repo).For(harness.Choice{Model: "sonnet"}, harness.Need{}); err != nil || on.Harness != harness.Codex {
+	if on, err := b.Computer("", repo).For(harness.Choice{Model: "sonnet"}, harness.Need{}); err != nil || on.Harness != harness.Codex {
 		t.Errorf("work in the repository runs on %+v: %v", on, err)
 	}
-	if on, err := b.Computer(t.TempDir()).For(harness.Choice{Model: "sonnet"}, harness.Need{}); err != nil || on.Harness != harness.Claude {
+	if on, err := b.Computer("", t.TempDir()).For(harness.Choice{Model: "sonnet"}, harness.Need{}); err != nil || on.Harness != harness.Claude {
 		t.Errorf("work elsewhere runs on %+v: %v", on, err)
 	}
 }

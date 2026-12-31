@@ -119,14 +119,14 @@ func (b *Board) restoreTask(ctx context.Context, s *store.Store, id uuid.UUID, d
 }
 
 // checkChange returns why a value in c cannot be used, or nil.
-func (a *App) checkChange(ctx context.Context, s *store.Store, id uuid.UUID, c *TaskChange) *Refusal {
-	if refused := a.CheckSettings(c.TaskSettings); refused != nil {
+func (b *Board) checkChange(ctx context.Context, s *store.Store, id uuid.UUID, c *TaskChange) *Refusal {
+	if refused := b.CheckSettings(c.TaskSettings); refused != nil {
 		return refused
 	}
 	if c.Prompt != nil && strings.TrimSpace(*c.Prompt) == "" {
 		return &Refusal{Failure: failTaskPromptMissing}
 	}
-	if refused := a.CheckWorkflow(optional.Value(c.Flow)); refused != nil {
+	if refused := b.CheckWorkflow(optional.Value(c.Flow)); refused != nil {
 		return refused
 	}
 	return CheckDependencies(ctx, s, id, optional.Value(c.DependsOn))

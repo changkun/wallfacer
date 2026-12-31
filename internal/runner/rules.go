@@ -18,20 +18,36 @@ import (
 	"latere.ai/x/wallfacer/internal/workspace"
 )
 
-// Computer returns what decides which models agents can use, as the settings are now. For
-// work in some folders it has only the accounts that the organization lets read them.
-func (r *Runner) Computer(folders ...string) harness.Computer {
+// Computer returns what decides which models agents can use, as the settings are now. For work in
+// a workspace, by its ID, it knows whose work that is, and for work in some folders it has only the
+// accounts that the organization lets read them.
+func (r *Runner) Computer(in string, folders ...string) harness.Computer {
 	c := r.settings().Computer()
 	if r.hosted != nil {
 		c.Hosted = r.hosted()
 	}
+	c.OfOrganization = !r.isPersonal(in)
 	c.Only = r.rules.Of(folders...).Accounts
 	return c
 }
 
+// isPersonal reports whether a workspace belongs to the person and to no organization. Work outside
+// of all workspaces is the person's too.
+func (r *Runner) isPersonal(id string) bool {
+	if r.workspaceManager == nil || id == "" {
+		return true
+	}
+	w, known, err := r.workspaceManager.WorkspaceByID(id)
+	if err != nil {
+		logger.Runner.Error("read to whom a workspace belongs; it counts as one of an organization", "workspace", id, "error", err)
+	}
+	return err == nil && known && (w.Organization == "" || w.Organization == workspace.Personal)
+}
+
 // computerFor is Computer for the work on a task.
 func (r *Runner) computerFor(task *store.Task) harness.Computer {
-	return r.Computer(task.Folders(r.homeOf(task.ID).folders)...)
+	h := r.homeOf(task.ID)
+	return r.Computer(h.id, task.Folders(h.folders)...)
 }
 
 // rulesOf returns the rules that hold for a task.

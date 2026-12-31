@@ -221,6 +221,7 @@ export const answers = {
   // The agent at latere.ai
   'Run {0} in a terminal.': '请在终端中运行 {0}。',
   'The agent of latere.ai works on tasks and in chats only. Connect another account in Settings › Models.': 'latere.ai 的 agent 只用于任务和对话，请在“设置 › 模型”中连接另一个账号。',
+  'The agent of latere.ai works in personal workspaces only. Choose another model.': 'latere.ai 的 agent 只能用于个人的工作区，请选择其他模型。',
   'The agent of latere.ai works for a personal account only. Sign out of the organization, then sign in again.': 'latere.ai 的 agent 只能用于个人账号，请退出组织后重新登录。',
   'The agent of latere.ai cannot use a computer with Windows.': 'latere.ai 的 agent 不能使用 Windows 电脑。',
   'This computer is not connected to latere.ai.': '这台电脑没有连接到 latere.ai。',

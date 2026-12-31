@@ -121,9 +121,10 @@ type Interface interface {
 	// GenerateAgentSessionTitle has an agent write the title of a chat after its first message.
 	GenerateAgentSessionTitle(ctx context.Context, job Job, firstUserMessage string) (string, error)
 
-	// Computer returns what decides which models agents can use, as the settings are now. For
-	// work in some folders it has only the accounts that the organization lets read them.
-	Computer(folders ...string) harness.Computer
+	// Computer returns what decides which models agents can use, as the settings are now. For work
+	// in a workspace, by its ID, it knows whose work that is, and for work in some folders it has
+	// only the accounts that the organization lets read them.
+	Computer(in string, folders ...string) harness.Computer
 
 	// Configuration accessors.
 	EnvFile() string

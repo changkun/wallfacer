@@ -90,14 +90,20 @@ const errNotHosted = hostedError("The agent of latere.ai works on tasks and in c
 // notHosted reports whether the agent at latere.ai may not have some work, see [errNotHosted].
 func (n Need) notHosted() bool { return n.Toolless || n.Apart }
 
-func (h Hosted) missing(need Need) error {
+// ErrNotPersonal is why the agent at latere.ai does not get the work of an organization, see [Computer.OfOrganization].
+const ErrNotPersonal = hostedError("The agent of latere.ai works in personal workspaces only. Choose another model.")
+
+// missing returns why the agent at latere.ai cannot do some work.
+func (c Computer) missing(need Need) error {
 	switch {
 	case need.notHosted():
 		return errNotHosted
-	case h.Ready:
+	case c.Hosted == (Hosted{}):
+		return errNoAccount
+	case c.OfOrganization:
+		return ErrNotPersonal
+	case c.Hosted.Ready:
 		return nil
-	case h.Missing != "":
-		return hostedError(h.Why())
 	}
-	return errNoAccount
+	return hostedError(c.Hosted.Why())
 }

@@ -1448,6 +1448,28 @@ func TestAgentTurn_RefusedMessages(t *testing.T) {
 	wantResponse(t, rec, http.StatusServiceUnavailable, "no_workspace")
 }
 
+// The agent at latere.ai gets no chat and no task of an organization. Without a choice it is not
+// taken either, because its program would not know whose the workspace is.
+func TestAgentTurn_NotAtLatereForAnOrganization(t *testing.T) {
+	t.Parallel()
+	f := newTurnFixture(t, []string{t.TempDir()}, scriptedTurn{stdout: agentReply("s1", "Hello.")})
+	f.runner.On = harness.Computer{Binaries: harness.Binaries{harness.Topos: f.runner.On.Binaries[harness.Claude]}, Hosted: harness.Hosted{Ready: true}}
+	f.runner.OfOrganization = []string{f.h.ID()}
+	for _, body := range []string{`{"message":"hi"}`, `{"message":"hi","model":"latere/quick"}`} {
+		wantResponse(t, callRoute(t, f.h.SendAgentMessage, http.MethodPost, "/api/agent/messages", body), http.StatusConflict, "model_personal_only")
+	}
+	task := callRoute(t, f.h.CreateTask, http.MethodPost, "/api/tasks", `{"prompt":"go","model":"latere/quick"}`)
+	wantResponse(t, task, http.StatusConflict, "model_personal_only")
+	if n := len(f.agent.launches()); n != 0 {
+		t.Errorf("agent launched %d times, want 0", n)
+	}
+	f.runner.OfOrganization = nil
+	f.sendAccepted(t, map[string]any{"message": "hi", "model": "latere/quick"})
+	if n := len(f.agent.launches()); n == 0 {
+		t.Error("in a workspace of the person it answers nothing")
+	}
+}
+
 // TestAgentTurn_FirstChat writes in a workspace that has no chat. A refused message leaves it
 // so, and the first one that is taken makes the chat it stands in.
 func TestAgentTurn_FirstChat(t *testing.T) {
