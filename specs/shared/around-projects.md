@@ -136,6 +136,8 @@ an agent that was asked about a task yesterday answers in that chat, wherever it
 ### Work
 
 At the right, in tabs: **Work**, **Plan**, **Notes**. The tab is kept in the browser, and is in the address (`?tab=plan`).
+Its [edge](console-redesign/panels-and-overlays.md#edges) is pulled from 300 px up to what leaves the conversation 400 px. Without a
+choice it is a good third of the page (`projects/sideWidth.ts`).
 
 | Part of Work | Has | In a row |
 |---|---|---|

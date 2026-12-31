@@ -1,15 +1,17 @@
 <script setup lang="ts">
 // The work, the plan or the notes of a project: a pane beside the conversation, which has its own
-// head at the top of the window, or all of the page below the tabs. Each part is read on where
+// head at the top of the window and an edge that is pulled, or all of the page below the tabs. Each part is read on where
 // it was left, also after Back. The panel of an open task has its place while there is one.
 import { nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue';
 import type { Project } from '../api/types';
 import { asideWidth, panelRoom, vAside } from '../ui/asidePane';
 import { useKeptScroll } from '../ui/keptScroll';
+import PaneEdge from '../ui/PaneEdge.vue';
 import TabLine, { type Tab } from '../ui/TabLine.vue';
 import NotesTab from './NotesTab.vue';
 import PlanTab from './PlanTab.vue';
 import type { SideTab } from './sideTab';
+import { useSideWidth } from './sideWidth';
 import type { SideTools as Tools } from './sideTools';
 import SideTools from './SideTools.vue';
 import type { ProjectWork } from './work';
@@ -26,6 +28,9 @@ const props = defineProps<{
 }>();
 const tab = defineModel<SideTab>({ required: true });
 const { words, noting } = props.tools;
+
+const pane = ref<HTMLElement | null>(null);
+const { width, edge } = useSideWidth(pane);
 
 const scroller = ref<HTMLElement | null>(null);
 const content = ref<HTMLElement | null>(null);
@@ -61,7 +66,11 @@ watch(tab, async (now, before) => {
 </script>
 
 <template>
-  <aside v-aside="!!tabs && !below" class="project-side" :class="{ 'project-side--low': tabs && !asideWidth && !below, 'project-side--alone': !tabs }" :aria-label="tabs ? t('Project') : undefined" :inert="panelRoom > 0 || undefined">
+  <aside
+    ref="pane" v-aside="!!tabs && !below" class="project-side" :class="{ 'project-side--low': tabs && !asideWidth && !below, 'project-side--alone': !tabs }" 
+    :style="tabs && width ? { width: `${width}px` } : undefined" :aria-label="tabs ? t('Project') : undefined" :inert="panelRoom > 0 || undefined"
+  >
+    <PaneEdge v-if="tabs" class="project-side__edge" :edge="edge" label="Project width" />
     <header v-if="tabs" class="project-side__head">
       <TabLine v-model="tab" class="project-side__tabs" label="Project" :tabs="tabs" />
       <SideTools :of="tools" :closed="!!project.closed" />
@@ -79,6 +88,7 @@ watch(tab, async (now, before) => {
 <style scoped>
 .project-side {
   --row-reach: 8px;
+  position: relative;
   display: flex;
   flex: none;
   flex-direction: column;
@@ -88,6 +98,11 @@ watch(tab, async (now, before) => {
   min-height: 0;
   border-left: 1px solid var(--rule);
   background: var(--bg);
+}
+.project-side__edge {
+  position: absolute;
+  inset: 0 auto 0 calc(-1px - var(--reach-before, 3px)); /* from inside of the hairline */
+  margin: 0;
 }
 /* An open task lies over all of it. */
 .project-side[inert] {

@@ -3,7 +3,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { createWebHistory, type Router, type RouterHistory } from 'vue-router';
 import { aChat, message, serveChats } from '../../tests/chat';
-import { alerts, control, field, fill, press, settle, show, stores, textIn, textsIn, windowIs, wordsOf } from '../../tests/page';
+import { alerts, control, field, fill, key, press, pull, settle, show, stores, textIn, textsIn, windowIs, wordsOf } from '../../tests/page';
 import { choose, goTo, openProject, openTab, part, partAtBottom, partsAtBottom } from '../../tests/project';
 import { REPORTS, withProjects } from '../../tests/projects';
 import { minutesAgo } from '../../tests/shipping';
@@ -107,6 +107,47 @@ describe('the conversation', () => {
     await settle();
     expect([textIn(field('Message')), useChatWindowStore().open, listed()]).toEqual(['Export the ', false, []]);
     expect(document.activeElement).toBe(field('Message'));
+  });
+});
+
+describe('the pane beside the conversation', () => {
+  const edge = () => document.querySelector('.project-side [role="separator"]');
+  const width = () => document.querySelector<HTMLElement>('.project-side')!.style.width;
+  const kept = () => localStorage.getItem('wallfacer-project-side-width');
+  beforeEach(() => { vi.spyOn(HTMLElement.prototype, 'offsetWidth', 'get').mockReturnValue(420); });
+  afterEach(() => { vi.restoreAllMocks(); });
+
+  it('is as wide as the person pulls it, and leaves the conversation enough room', async () => {
+    await openProject({ pinia });
+    expect([width(), edge()!.getAttribute('aria-valuenow'), kept()]).toEqual(['', '420', null]);
+    await pull(edge()!, -100);
+    expect([width(), kept()]).toEqual(['520px', '520']);
+    await pull(edge()!, 900);
+    expect(width()).toBe('300px');
+    await pull(edge()!, -2000);
+    expect(width()).toBe('1040px');
+    await key(edge()!, 'ArrowRight');
+    expect([width(), kept()]).toEqual(['1020px', '1020']);
+  });
+
+  it('keeps that for the next visit, and has its usual width again after a double click', async () => {
+    localStorage.setItem('wallfacer-project-side-width', '500');
+    await openProject({ pinia });
+    expect(width()).toBe('500px');
+    // The presses of a double click choose nothing.
+    await pull(edge()!, 0);
+    edge()!.dispatchEvent(new MouseEvent('dblclick', { bubbles: true }));
+    await settle();
+    expect([width(), kept()]).toEqual(['', null]);
+    await pull(edge()!, 0);
+    expect(kept()).toBeNull();
+  });
+
+  it('has all of a narrow page, and no edge', async () => {
+    localStorage.setItem('wallfacer-project-side-width', '500');
+    windowIs(1000);
+    await openProject({ pinia, at: '/projects/p1?tab=work' });
+    expect([width(), edge()]).toEqual(['', null]);
   });
 });
 

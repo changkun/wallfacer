@@ -46,4 +46,5 @@ export const projects = {
   'Write down an idea or paste a transcript, and make tasks of it.': '记下想法或粘贴逐字稿，再把它变成任务。',
   'The way of a change, from the first task to the merge.': '从第一个任务到合并的完整过程。',
   'Get started': '开始使用',
+  'Project width': '项目宽度',
 };
