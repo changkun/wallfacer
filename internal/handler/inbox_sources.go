@@ -200,8 +200,8 @@ func (b *Board) keepSource(ctx context.Context, id automation.SourceID, is autom
 		// The choice is in force either way; only a restart loses it.
 		logger.Handler.WarnContext(ctx, "what is done with issues and errors could not be saved", "workspace", b.id, "error", err)
 	}
-	b.boards.settings.Ring()
-	b.boards.changed.Ring()
+	b.settingsChanged()
+	b.boardsChanged()
 }
 
 // setUpErrors has the person asked about each error from the first source that has some. Whoever

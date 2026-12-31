@@ -53,7 +53,7 @@ func (b *Board) readTeamBoard() {
 func (b *Board) followTeam() {
 	changes, stopChanges := b.store.Watch()
 	news, stopNews := b.boards.news.Watch()
-	others, stopOthers := b.boards.changed.Watch() // rings for the projects
+	others, stopOthers := b.watchBoards() // rings for the projects
 	b.watchers.Go(func() {
 		defer stopChanges()
 		defer stopNews()
@@ -111,7 +111,7 @@ func (s teamSide) Stands(ctx context.Context, t *store.Task) teamboard.Standing 
 // Changed wakes what shows the board, what starts tasks, because one can have waited for
 // that of somebody else, and what tells the person of news.
 func (s teamSide) Changed() {
-	s.boards.changed.Ring()
+	s.boardsChanged()
 	if s.crier != nil {
 		s.startPasses(s.lookForNeeds)
 	}

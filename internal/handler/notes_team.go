@@ -75,6 +75,6 @@ func (b *Board) deleteNote(ctx context.Context, id string) error {
 func (b *Board) toldOfNotes() {
 	if d := b.desk.Load(); d != nil {
 		d.NoteWritten()
-		b.boards.changed.Ring()
+		b.boardsChanged()
 	}
 }

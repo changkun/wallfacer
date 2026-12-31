@@ -125,7 +125,7 @@ func (b *Board) readEvent(ctx context.Context, event automation.Event) {
 		b.breakers["events"].recordFailure(failEventNotSaved.Message()) // or the same is read again at once
 		return
 	}
-	b.boards.changed.Ring()
+	b.boardsChanged()
 	if proposal.Title == "" || proposal.Same || !b.createsFrom(automation.SourceOf(event.About)) {
 		return
 	}
@@ -275,7 +275,7 @@ func (b *Board) CreateFromEvent(w http.ResponseWriter, r *http.Request) {
 		refused.answer(w, r)
 		return
 	}
-	b.boards.changed.Ring()
+	b.boardsChanged()
 	reply.JSON(w, http.StatusCreated, task)
 }
 
@@ -308,7 +308,7 @@ func (b *Board) IgnoreEvent(w http.ResponseWriter, r *http.Request) {
 		fail(w, r, failEventNotSaved, err)
 		return
 	}
-	b.boards.changed.Ring()
+	b.boardsChanged()
 	w.WriteHeader(http.StatusNoContent)
 }
 

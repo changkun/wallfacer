@@ -57,10 +57,29 @@ func newBoards() *boards {
 	}
 }
 
-// tellSettings tells the pages, and what works by itself, that a workspace has other settings.
-func (bs *boards) tellSettings() {
-	bs.changed.Ring()
-	bs.settings.Ring()
+// boardsChanged tells the pages, and what works by itself, that there is something new on the
+// boards beside a change of a task, such as a project or an event in an Inbox.
+func (h *Handler) boardsChanged() { h.boards.changed.Ring() }
+
+// settingsChanged tells the pages that they show something else of the workspaces beside their
+// tasks, such as what is connected.
+func (h *Handler) settingsChanged() { h.boards.settings.Ring() }
+
+// workspaceChanged tells the pages, and what works by itself, that a workspace has other settings.
+func (h *Handler) workspaceChanged() {
+	h.boardsChanged()
+	h.settingsChanged()
+}
+
+// watchBoards returns what is told of every change on the boards until stop is called.
+func (h *Handler) watchBoards() (changed <-chan struct{}, stop func()) {
+	return h.boards.changed.Watch()
+}
+
+// watchSettings returns what is told until stop is called when the pages show something else of
+// the workspaces beside their tasks.
+func (h *Handler) watchSettings() (changed <-chan struct{}, stop func()) {
+	return h.boards.settings.Watch()
 }
 
 // openBoard returns the board of a workspace and opens it when it is not open.

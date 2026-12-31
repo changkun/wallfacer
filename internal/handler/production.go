@@ -169,7 +169,7 @@ func (b *Board) ConnectProduction(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	b.setUpErrors(r.Context(), source)
-	b.boards.settings.Ring()
+	b.settingsChanged()
 	reply.JSON(w, http.StatusCreated, source)
 }
 
@@ -179,7 +179,7 @@ func (b *Board) ForgetProduction(w http.ResponseWriter, r *http.Request) {
 		failProduction(w, r, err)
 		return
 	}
-	b.boards.settings.Ring()
+	b.settingsChanged()
 	w.WriteHeader(http.StatusNoContent)
 }
 

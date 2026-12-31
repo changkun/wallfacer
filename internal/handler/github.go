@@ -64,7 +64,7 @@ func (h *Handler) GitHubConnection(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if is := status.Login != ""; is != was {
-		h.boards.settings.Ring() // which say what is possible with it
+		h.settingsChanged() // which say what is possible with it
 	}
 	reply.JSON(w, http.StatusOK, status)
 }
@@ -95,7 +95,7 @@ func (h *Handler) GitHubDisconnect(w http.ResponseWriter, r *http.Request) {
 		fail(w, r, failGitHubNotDisconnected, err)
 		return
 	}
-	h.boards.settings.Ring()
+	h.settingsChanged()
 	w.WriteHeader(http.StatusNoContent)
 }
 

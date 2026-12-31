@@ -123,18 +123,17 @@ func (h *Handler) newBoard(id string, slot *boardSlot) (*Board, error) {
 	if err != nil {
 		return nil, err
 	}
-	rests := func() { h.boards.settings.Ring() }
 	b := &Board{
 		Handler: h, id: id, key: opened.Key, store: opened.Store, slot: slot, leave: leave,
 		breakers: map[string]*watcherBreaker{
-			"auto-promote": newWatcherBreaker(rests),
-			"auto-retry":   newWatcherBreaker(rests),
-			"auto-submit":  newWatcherBreaker(rests),
-			"host":         newWatcherBreaker(rests),
-			"errors":       newWatcherBreaker(rests),
-			"issues":       newWatcherBreaker(rests),
-			"events":       newWatcherBreaker(rests),
-			"release":      newWatcherBreaker(rests),
+			"auto-promote": newWatcherBreaker(h.settingsChanged),
+			"auto-retry":   newWatcherBreaker(h.settingsChanged),
+			"auto-submit":  newWatcherBreaker(h.settingsChanged),
+			"host":         newWatcherBreaker(h.settingsChanged),
+			"errors":       newWatcherBreaker(h.settingsChanged),
+			"issues":       newWatcherBreaker(h.settingsChanged),
+			"events":       newWatcherBreaker(h.settingsChanged),
+			"release":      newWatcherBreaker(h.settingsChanged),
 		},
 		failures:  map[string]string{},
 		unvouched: map[issues.Ref]time.Time{},
@@ -189,7 +188,7 @@ func (b *Board) close() {
 // workspace has at work.
 func (b *Board) tellOfChanges() {
 	changes, stop := b.store.Watch()
-	b.boards.changed.Ring()
+	b.boardsChanged()
 	b.watchers.Go(func() {
 		defer stop()
 		for {
@@ -197,7 +196,7 @@ func (b *Board) tellOfChanges() {
 			case <-b.open.Done():
 				return
 			case <-changes:
-				b.boards.changed.Ring()
+				b.boardsChanged()
 			}
 		}
 	})

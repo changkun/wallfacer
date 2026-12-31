@@ -455,7 +455,7 @@ func (h *Handler) UpdateWorkspace(w http.ResponseWriter, r *http.Request) {
 		failWorkspace(w, r, err, before.Folders, failWorkspaceNotSaved)
 		return
 	}
-	h.boards.tellSettings()
+	h.workspaceChanged()
 	if ws.Organization != before.Organization {
 		h.TeamsChanged()
 	}
@@ -476,7 +476,7 @@ func (h *Handler) DeleteWorkspace(w http.ResponseWriter, r *http.Request) {
 		failWorkspace(w, r, err, nil, failWorkspaceNotDeleted)
 		return
 	}
-	h.boards.changed.Ring()
+	h.boardsChanged()
 	reply.JSON(w, http.StatusOK, savedResponse{Status: "ok"})
 }
 

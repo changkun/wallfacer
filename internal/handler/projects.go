@@ -173,7 +173,7 @@ func (b *Board) answerProject(w http.ResponseWriter, r *http.Request, status int
 		projectRefusal(err).answer(w, r)
 		return
 	}
-	b.boards.changed.Ring()
+	b.boardsChanged()
 	reply.JSON(w, status, b.here(p))
 }
 
@@ -328,7 +328,7 @@ func (b *Board) moveWork(ctx context.Context, work *projectWork, to string) erro
 	if len(work.Specs) == 0 {
 		return nil
 	}
-	defer b.boards.changed.Ring()
+	defer b.boardsChanged()
 	return b.store.Projects().TakeSpecs(to, work.Specs)
 }
 

@@ -121,7 +121,7 @@ func (h *Handler) MoveSpecs(w http.ResponseWriter, r *http.Request) {
 		failMove(w, r, err)
 		return
 	}
-	h.boards.tellSettings()
+	h.workspaceChanged()
 	if ws, found = h.findWorkspace(r.Context(), id); !found {
 		fail(w, r, failWorkspaceNotFound, nil)
 		return

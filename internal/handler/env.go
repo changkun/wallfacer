@@ -302,7 +302,7 @@ func (h *Handler) UpdateEnvConfig(w http.ResponseWriter, r *http.Request) {
 	// Invalidate the cached limit so the next call to maxConcurrentTasks re-reads the env file.
 	h.cachedMaxParallel.Invalidate()
 	h.wishes.Invalidate()
-	h.boards.settings.Ring() // which has the limit
+	h.settingsChanged() // which has the limit
 
 	// More tasks may run now, in every workspace that has no limit of its own.
 	h.eachBoard(func(b *Board) {

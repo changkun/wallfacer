@@ -94,7 +94,7 @@ func (h *Handler) FollowTeam(ctx context.Context, team *Team) {
 func (h *Handler) TeamsChanged() {
 	h.teamSaid.Ring()
 	h.boards.news.Ring()
-	h.boards.tellSettings()
+	h.workspaceChanged()
 }
 
 // team returns the organization that the workspace belongs to, and nil without one.

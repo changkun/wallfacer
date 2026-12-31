@@ -138,7 +138,7 @@ func (b *Board) AnswerHookFile(w http.ResponseWriter, r *http.Request) {
 		fail(w, r, failHookAnswerNotSaved, err)
 		return
 	}
-	b.boards.changed.Ring() // another workspace can have the same folder
+	b.boardsChanged() // another workspace can have the same folder
 	reply.JSON(w, http.StatusOK, statusAnswer{Status: "ok"})
 }
 
