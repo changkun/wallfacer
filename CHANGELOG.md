@@ -74,9 +74,9 @@ before you merge it.
 | **Prompt** on a task, **System prompts** | **Task**, **Instructions** |
 | **Where keys are kept** | **Key storage**, in Models |
 | Mission Control | **Map**, in the menu **View** of Plan |
-| Artifacts | **Pages**, in Files |
 | **Chat** in the sidebar | The page of a project |
-| **Notes**, **Files** and **Whiteboard** in the sidebar | The tabs of **Library** |
+| **Notes** and **Whiteboard** in the sidebar | The tabs of **Ideas** |
+| **Artifacts** in the sidebar | A tab of **Library**, beside **Files** |
 | **Plan** in the sidebar | The tab **Plan** of a project |
 | **Agents** in the sidebar | Settings › **Agents** |
 | **Write up** in Notes | **Summarize** |
@@ -493,18 +493,18 @@ before you merge it.
 - **The agents of a project know its goal, tasks, specs and notes.** See
   [Projects](https://github.com/changkun/wallfacer/blob/main/docs/guide/projects.md).
 
-### Files, pages and whiteboard
+### Files, artifacts and whiteboard
 
 - **Files is a page of its own**, in **Library**, and no longer opens beside the board. It
-  begins with your pages and the files that tasks changed last. Files and folders can be made,
+  begins with the files that tasks changed last. Files and folders can be made,
   renamed and deleted there.
 
 - **The editor shows who changed a line last.** The line with the cursor has the author, the time
   and the subject of the commit at its end.
 
-- **Artifacts are called Pages and are part of Files.** Wallfacer keeps new ones for each
-  workspace, so they are no files of your repository. Those in a folder `artifacts` still open,
-  as does any other `.html` file.
+- **Artifacts shows small pictures of what agents have made**, in **Library** beside Files. **New**
+  asks an agent for one. Wallfacer keeps new ones for each workspace, so they are no files of your
+  repository. Those in a folder `artifacts` still open, in Files, as does any other `.html` file.
 
 - **An agent can change a drawing.** Ask for it in the chat with the drawing attached, and undo
   it with `Cmd+Z` or `Ctrl+Z`. **Spec** and **Tasks** make a spec or tasks of a drawing.
