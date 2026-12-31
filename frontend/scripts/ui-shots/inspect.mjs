@@ -425,6 +425,11 @@ export function inspect({ foreign }) {
     if (fields.length === 1 && !fields[0].matches('input') && isNew(fields[0]) && !fields[0].closest('.row') && fields[0].getBoundingClientRect().top < innerHeight / 2) say('a field to write in is out of reach of the thumb', fields[0]);
   }
 
+  //    The values in the corner of a field are short words, and a cut one is hard to guess.
+  for (const word of all.filter((e) => e.matches('.md-field__beside .btn *'))) {
+    if (word.clientWidth && word.scrollWidth > word.clientWidth + 1 && style(word).overflowX !== 'visible') say('a value in a field is cut', word, `(${word.scrollWidth - word.clientWidth}px)`);
+  }
+
   //    What a list ends with comes out from under the bar at the foot.
   const foot = document.querySelector('.bottom-bar');
   if (foot && visible(foot)) {

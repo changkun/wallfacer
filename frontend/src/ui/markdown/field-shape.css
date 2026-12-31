@@ -147,9 +147,13 @@
   .md-field:not(.md-field--bare) > .prompt-box__bar {
     gap: 4px;
   }
-  /* Two values and a button leave no more room between them here. */
+  /* Two values and a button are whole beside each other in a window of 390px. */
   .md-field:not(.md-field--bare) > .prompt-box__bar > .md-field__beside :deep(.btn) {
     gap: 4px;
-    padding-inline: 10px;
+    padding-inline: 9px;
+  }
+  .md-field:not(.md-field--bare) > .prompt-box__bar > :deep(.btn) {
+    margin-left: 0;
+    padding-inline: 12px;
   }
 }
