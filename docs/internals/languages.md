@@ -43,6 +43,14 @@ The lines stand under the name of the table that they belong to: `src/i18n/zh/bo
 
 On the server, such a sentence is one string with its values, written with `fmt.Sprintf`. `sentence.All()` joins several of them. `fromServer()` finds each of them by itself, and shows the whole line in English when it does not know one. It takes each line by itself. What stands in quotation marks or between backticks is a name. What Git or another program has said comes last, after a colon, and stays as it is. A sentence with values that a page has in its own table is also named in `OF_PAGES` of `src/i18n/index.ts`. The Inbox and the notices get the sentences without Markdown and look them up with `{ as: 'plain' }`.
 
+To read a language through, or to let somebody do it who knows it well, make a page with every text beside its translation:
+
+```bash
+bun run texts zh --page   # prints where the page is
+```
+
+It is one file that opens in a browser. A click on a translation changes it, what has none yet is marked, and **Copy changes** gives the changes as lines for the tables. They stay in that browser and change nothing here by themselves.
+
 Then `bunx vitest run tests/languages.test.ts` says what is missing, left over or in the wrong place.
 
 ## Before a Commit
@@ -75,6 +83,6 @@ The scenes find a control by its English name, in Chinese too.
 ## Adding a Language
 
 1. Add it to `LANGUAGES` in `src/i18n/index.ts`, with its own name, its tag and the one for dates.
-2. Make `src/i18n/<name>/` with the same tables. `bun run texts <name>` lists what is missing.
+2. Make `src/i18n/<name>/` with the same tables. `bun run texts <name>` lists what is missing, and `bun run texts <name> --page` shows it all as a page.
 3. Add what the language does not use to `NOT_SAID` in the test, and its terms to the spec.
 4. Give `lib/format.ts` a test as in `format.zh.test.ts`, and look at the screens: longer words need more room than English ones.
