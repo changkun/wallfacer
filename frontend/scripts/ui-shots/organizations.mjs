@@ -6,7 +6,7 @@ const JOINING = {
   exposed: false, until: new Date(Date.now() + 9 * 60_000).toISOString(), failure: '',
 };
 
-const says = (here) => (page) => page.route('**/api/organizations', (route) => route.fulfill({ json: { on: true, organizations: [], computer: 'studio', ...here } }));
+const says = (here) => (page) => page.route('**/api/organizations', (route) => route.fulfill({ json: { on: true, organizations: [], latere: [], comments_in: [], computer: 'studio', ...here } }));
 export const alone = says({});
 export const joining = says({ joining: JOINING });
 

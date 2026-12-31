@@ -66,7 +66,7 @@ async function fieldsInLine(page) {
   }));
   if (ends[0] !== ends[1]) throw new Error(`the fields of the chat and the task end at ${ends.join(' and ')}px`);
 }
-/** Somebody has signed in, for an organization. */
+/** Somebody has signed in. */
 const signedIn = async (page) => {
   await answers('**/api/config', { auth_enabled: true })(page);
   await page.route('**/api/me', (route) => route.fulfill({ json: {
