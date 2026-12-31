@@ -36,10 +36,18 @@ export const board: Film = {
     await stage.wait(400);
     await stage.press(control(t('Add'), '[role="dialog"]'));
     await stage.wait(900);
-    await stage.press(control(t('Start'), '.board .task-card'));
-    await stage.wait(2200);
-    if (stage.phone) await stage.show(partWith('.task-card', 'agentlog today'), 'center');
-    else {
+    if (stage.phone) {
+      // A task that nobody waits for is a line there, which opens it.
+      await stage.press(partWith('.task-line a', 'agentlog today'));
+      await stage.wait(900);
+      await stage.press(control(t('Start')));
+      await stage.wait(1600);
+      await stage.press(BACK);
+      await stage.wait(600);
+      await stage.show(partWith('.task-line', 'agentlog today'), 'center');
+    } else {
+      await stage.press(control(t('Start'), '.board .task-card'));
+      await stage.wait(2200);
       await stage.press(control(t('View')));
       await stage.press(control(t('List')));
       await stage.wait(500);
