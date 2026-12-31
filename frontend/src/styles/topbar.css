@@ -82,6 +82,18 @@
 .topbar:not(.topbar--tight) > .topbar__back + .topbar__name {
   min-width: calc(var(--side) - 39px);
 }
+/* The arrows to the views before and after, where the sidebar has no room for them. */
+.topbar__ways {
+  flex: none;
+  display: flex;
+  margin: 0 -4px 0 -7px;
+}
+.topbar__ways:has(+ .topbar__name--tabs) {
+  margin-right: 6px;
+}
+.topbar:not(.topbar--tight) > .topbar__ways + .topbar__name {
+  min-width: calc(var(--side) - 67px);
+}
 /* The words of the first tab begin where the name of a page does. */
 .topbar__name--tabs {
   flex: 0 0.01 auto; /* What is open gives way before them. */

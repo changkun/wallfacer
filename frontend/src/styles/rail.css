@@ -46,6 +46,13 @@
 .app-rail--fold .rail-head {
   grid-template-columns: 1fr;
 }
+/* Two arrows are one control, and leave the room to the name of the workspace. */
+.rail-ways {
+  display: flex;
+}
+.rail-ways > .icon-btn + .icon-btn {
+  margin-left: -4px;
+}
 /* In the place of the branch, and as high as its line. */
 .app-rail--fold .rail-fold-btn {
   width: calc(var(--rail-w-fold) - 16px);

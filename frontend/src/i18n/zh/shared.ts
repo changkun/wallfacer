@@ -220,6 +220,7 @@ export const shared = {
   'Allow…': '允许…',
   Approve: '批准',
   Back: '返回',
+  Forward: '前进',
   'Browse…': '浏览…',
   Cancel: '取消',
   Change: '更改',

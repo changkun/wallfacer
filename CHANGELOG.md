@@ -414,7 +414,7 @@ before you merge it.
 ### Chat and search
 
 - **New chat is at the top of the sidebar**, and **Chats** below lists those that belong to no
-  project. The arrow beside the name of the workspace leads back to the view before.
+  project. The arrows beside the name of the workspace lead back to the view before, and forward again.
 
 - **The field for a message stays in its place while you scroll**, in a chat and in an open task.
 

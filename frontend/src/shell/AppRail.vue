@@ -11,9 +11,9 @@ import AddProject from '../projects/AddProject.vue';
 import ProjectList from '../projects/ProjectList.vue';
 import { useProjectsStore } from '../projects/projects';
 import AppIcon from '../ui/AppIcon.vue';
-import { useEarlier } from '../ui/earlier';
 import { useSlide, vMarker } from '../ui/motion';
 import { hint } from '../ui/shortcuts';
+import { useVisited } from '../ui/visited';
 import { useOpenWorkspaceStore } from '../stores/openWorkspace';
 import { usePrefsStore } from '../stores/prefs';
 import { useUiStore } from '../stores/ui';
@@ -42,7 +42,7 @@ const signs = usePageSigns();
 const library = useLibrary();
 const projects = useProjectsStore();
 const newChat = useNewChat();
-const earlier = useEarlier();
+const visited = useVisited();
 const chats = useChatStore();
 // Folded, they would all have the same mark.
 const loose = useChatRows();
@@ -61,7 +61,10 @@ const room = useHeldScroll(pages, () => props.collapsed);
     <div class="rail-head">
       <BrandHome v-if="noWorkspace" :folded="collapsed" />
       <WorkspaceMenu v-else :collapsed="collapsed" />
-      <button v-if="!collapsed" type="button" class="icon-btn" aria-label="Back" title="Back" :disabled="!earlier.there.value" @click="earlier.go"><AppIcon name="back" /></button>
+      <span v-if="!collapsed" class="rail-ways">
+        <button type="button" class="icon-btn" aria-label="Back" title="Back" :disabled="!visited.before.value" @click="visited.back"><AppIcon name="back" /></button>
+        <button type="button" class="icon-btn" aria-label="Forward" title="Forward" :disabled="!visited.after.value" @click="visited.forward"><AppIcon name="forward" /></button>
+      </span>
       <button
         type="button" class="icon-btn rail-fold-btn" :aria-expanded="!collapsed"
         :title="collapsed ? t('Expand navigation') : t('Collapse navigation')"

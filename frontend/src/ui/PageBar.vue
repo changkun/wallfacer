@@ -2,20 +2,20 @@
 // The one bar over a page: the name of the page, what the page puts beside that and at the
 // right (InBar), and in the default slot what is at hand on every page. In a narrow window it
 // begins with the way back from the one thing that the page shows, and in every window with the
-// one from what stands in the place of a list. A page without a way of its own has the arrow to
-// the view before there, where the frame has none. Pages that are tabs of one entry have those in
+// one from what stands in the place of a list. A page without a way of its own has the arrows to
+// the views before and after there, where the frame has none. Pages that are tabs of one entry have those in
 // the place of the name (`name`). A tight bar has a menu with the commands of the page, and after
 // them those of the frame.
 import { computed, onScopeDispose, ref, watch } from 'vue';
 import { RouterLink } from 'vue-router';
 import AppIcon from './AppIcon.vue';
 import AppMenu from './AppMenu.vue';
-import { useEarlier } from './earlier';
 import { asideWidth, panelRoom } from './asidePane';
 import { barCommands, barIsOnCard, barIsTight, barMenuButton, barWidth, nameInBar, pageHasHeading, places, wayBack, type BarCommand } from './bar';
 import { sideEnd } from './sideList';
 import WayBackLink from './WayBackLink.vue';
 import { NARROW, PHONE, useMedia, useSize } from '../lib/useSize';
+import { useVisited } from './visited';
 
 const props = withDefaults(defineProps<{
   name?: string;
@@ -41,7 +41,9 @@ watch(() => size.width, (width) => { barWidth.value = width; }, { flush: 'sync' 
 
 const narrow = useMedia(NARROW);
 const phone = useMedia(PHONE);
-const earlier = useEarlier();
+const visited = useVisited();
+/** A phone has room for one, and its own gesture for the other. */
+const ways = computed(() => !back.value && props.leadsBack && (visited.before.value || (!phone.value && visited.after.value)));
 const back = computed(() => (narrow.value || wayBack.value?.over ? wayBack.value : undefined));
 const afterName = computed(() => (!narrow.value || sideEnd.value > 0) && !!back.value?.over && !!back.value.afterName);
 
@@ -58,7 +60,11 @@ const run = (id: string) => menu.value.find((c) => c.id === id)?.run();
     <span v-if="asideWidth && panelRoom === asideWidth" class="topbar__cast" aria-hidden="true" />
     <slot name="before" />
     <WayBackLink v-if="back && !afterName" :to="back" />
-    <button v-else-if="!back && leadsBack && earlier.there.value" type="button" class="icon-btn topbar__back" aria-label="Back" title="Back" @click="earlier.go"><AppIcon :name="phone ? 'chevron-left' : 'back'" :size="phone ? 20 : 16" /></button>
+    <button v-else-if="ways && phone" type="button" class="icon-btn topbar__back" aria-label="Back" title="Back" @click="visited.back"><AppIcon name="chevron-left" :size="20" /></button>
+    <span v-else-if="ways" class="topbar__ways">
+      <button type="button" class="icon-btn" aria-label="Back" title="Back" :disabled="!visited.before.value" @click="visited.back"><AppIcon name="back" /></button>
+      <button type="button" class="icon-btn" aria-label="Forward" title="Forward" :disabled="!visited.after.value" @click="visited.forward"><AppIcon name="forward" /></button>
+    </span>
     <slot v-if="!back?.over || afterName" name="name">
       <component :is="pageHasHeading ? 'span' : 'h1'" v-if="name" class="topbar__name" :class="{ 'topbar__name--large': large }">
         <RouterLink v-if="to" :to="to">{{ name }}</RouterLink>

@@ -1,8 +1,8 @@
 // Starts the console with a stand-in for its server. Everything that the console finds in the
 // window is put in place before the console is loaded. The language and the storage are there, see page.ts.
-import { createMemoryHistory } from 'vue-router';
 import { plainPath } from './address';
 import { recorded } from './answers';
+import { historyFrom } from './history';
 import { hold } from './policy';
 import { filmOf } from './film/films';
 import { play } from './film/play';
@@ -42,8 +42,7 @@ async function open() {
   window.__WALLFACER__ = { serverApiKey: '', version: config?.version ?? '' };
 
   // A link that is opened in a tab of its own has its page behind the #.
-  const history = createMemoryHistory('#');
-  history.replace(location.hash.startsWith('#/') ? location.hash.slice(1) : film?.at ?? '/board');
+  const history = historyFrom(location.hash.startsWith('#/') ? location.hash.slice(1) : film?.at ?? '/board');
   const { start } = await import('../src/main');
   await start(history);
   tell({ demo: 'ready' });

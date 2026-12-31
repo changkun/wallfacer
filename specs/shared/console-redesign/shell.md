@@ -26,7 +26,7 @@ panels docked beside it, and the dialogs that every page can open.
 
 ```mermaid
 flowchart LR
-  L[AppLayout] --> R["AppRail<br/>workspace, way back, branches,<br/>new chat, search, pages,<br/>projects, chats, account"]
+  L[AppLayout] --> R["AppRail<br/>workspace, ways back and forward, branches,<br/>new chat, search, pages,<br/>projects, chats, account"]
   L --> B["on a phone instead:<br/>BottomBar and MoreSheet"]
   L --> M["page card"]
   M --> T["Topbar<br/>name of the page, what is open in it,<br/>its tools, chat, terminal"]
@@ -96,11 +96,12 @@ to its place in one movement (`useSlide`).
 The chats have no marks, so they are not in the folded rail. When it was scrolled down to them, the room they leave
 stays below the last row (`shell/heldScroll.ts`), so that what was on screen does not move.
 
-**The way back** is an arrow to the view before, for whoever was brought to a page by a notice or a link
-(`ui/earlier.ts`). It does what Back of the browser does, so a pane that keeps where it was read (`ui/keptScroll.ts`) is there again.
-It is grey while this tab has no earlier view. The folded rail and a phone have no room for it:
-there it stands at the left of the bar of the page, and only when there is an earlier view. A page with a way back of its own
-there keeps that one, so there are never two. It has no key, because that of the browser differs by system.
+**The ways back and forward** are two arrows to the view before and to the one that was left with the first,
+for whoever was brought to a page by a notice or a link (`ui/visited.ts`). They do what Back and Forward of the browser do, so a
+pane that keeps where it was read (`ui/keptScroll.ts`) is there again. Each is grey while this tab has no such view. The folded
+rail has no room for them: there they stand at the left of the bar of the page, once there is a view to go to. A phone has only
+the one that leads back, because its browser has a gesture for both. A page with a way back of its own there keeps that one, so
+there are never two. The arrows have no key, because those of the browser differ by system.
 
 `nav.ts` lists the pages, and is the one source for the rail, the menu, the
 name in the bar, the title of the browser tab and the search.
