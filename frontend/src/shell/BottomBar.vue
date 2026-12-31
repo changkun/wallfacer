@@ -1,6 +1,6 @@
 <script setup lang="ts">
 // The bar at the foot of a phone, with the pages that are used most, and the sheet for all
-// others. While the page shows one thing (useOneThing) it is away, or has the parts of that
+// others, each as an icon. While the page shows one thing (useOneThing) it is away, or has the parts of that
 // (usePartsAtFoot). Beside it is the place for what a person does most there (FootButton).
 import { computed } from 'vue';
 import { useRoute } from 'vue-router';
@@ -34,13 +34,13 @@ const current = computed(() => (pageOf(route)?.id === 'plan' ? PHONE_PAGES.find(
   <div v-if="!oneThing || partsAtFoot" class="at-bottom" :class="{ 'at-bottom--away': keyboard }">
     <nav v-if="partsAtFoot" key="parts" v-marker class="bottom-bar" :aria-label="partsAtFoot.label">
       <PageTile
-        v-for="p in partsAtFoot.parts" :key="p.id" class="bottom-bar__entry" :icon="p.icon" :label="p.label" :current="p.id === partsAtFoot.open"
+        v-for="p in partsAtFoot.parts" :key="p.id" class="bottom-bar__entry" bare :icon="p.icon" :label="p.label" :current="p.id === partsAtFoot.open"
         :sign="p.waits ? { text: t('{0} waiting', p.waits), count: p.waits } : undefined" @click="partsAtFoot.choose(p.id)"
       />
     </nav>
     <nav v-else key="pages" v-marker class="bottom-bar" aria-label="Main pages">
-      <PageTile v-for="p in PHONE_PAGES" :key="p.id" class="bottom-bar__entry" :icon="p.icon" :label="p.label" :to="p.to" :current="p === current" :sign="signs[p.id]" />
-      <PageTile class="bottom-bar__entry" icon="menu" label="More" :current="!current" :sign="atMore" aria-haspopup="dialog" :aria-expanded="ui.showMore" @click="ui.showMore = true" />
+      <PageTile v-for="p in PHONE_PAGES" :key="p.id" class="bottom-bar__entry" bare :icon="p.icon" :label="p.label" :to="p.to" :current="p === current" :sign="signs[p.id]" />
+      <PageTile class="bottom-bar__entry" bare icon="menu" label="More" :current="!current" :sign="atMore" aria-haspopup="dialog" :aria-expanded="ui.showMore" @click="ui.showMore = true" />
     </nav>
     <div ref="foot" class="at-bottom__beside" />
   </div>

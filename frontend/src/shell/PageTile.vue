@@ -1,22 +1,22 @@
 <script setup lang="ts">
-// An entry of the navigation of a phone, its icon above its name: in the bar at the foot and in
-// the sheet behind More. It is a link to a page, and without an address a button.
+// An entry of the navigation of a phone: in the sheet behind More its icon above its name, in the
+// bar at the foot the icon alone. It is a link to a page, and without an address a button.
 import { RouterLink } from 'vue-router';
 import AppIcon from '../ui/AppIcon.vue';
 import type { IconName } from '../ui/icons';
 import PageSign from '../ui/PageSign.vue';
 import { spoken, type PageSign as Sign } from '../ui/pageSign';
 
-defineProps<{ icon: IconName; label: string; to?: string; current?: boolean; sign?: Sign }>();
+defineProps<{ icon: IconName; label: string; /** Its name is not drawn. */ bare?: boolean; to?: string; current?: boolean; sign?: Sign }>();
 </script>
 
 <template>
   <component
-    :is="to ? RouterLink : 'button'" :to="to" :type="to ? undefined : 'button'" class="page-tile"
-    :aria-current="current ? (to ? 'page' : 'true') : undefined" :aria-label="spoken(label, sign)"
+    :is="to ? RouterLink : 'button'" :to="to" :type="to ? undefined : 'button'" class="page-tile" :class="{ 'page-tile--bare': bare }"
+    :aria-current="current ? (to ? 'page' : 'true') : undefined" :aria-label="spoken(label, sign) ?? (bare ? label : undefined)" :title="bare ? label : undefined"
   >
-    <AppIcon :name="icon" :size="20" />
-    <span>{{ label }}</span>
+    <AppIcon :name="icon" :size="bare ? 24 : 20" />
+    <span v-if="!bare">{{ label }}</span>
     <PageSign v-if="sign" class="page-tile__sign" :sign="sign" />
   </component>
 </template>
@@ -44,5 +44,12 @@ defineProps<{ icon: IconName; label: string; to?: string; current?: boolean; sig
   position: absolute;
   top: 4px;
   left: calc(50% + 6px);
+}
+/* Its middle is at the corner of the icon, that of a number as well as that of a dot. */
+.page-tile--bare > .page-tile__sign {
+  top: calc(50% - 11px);
+  left: calc(50% + 13px);
+  margin: 0;
+  translate: -50% -50%;
 }
 </style>

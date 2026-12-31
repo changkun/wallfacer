@@ -39,7 +39,6 @@
   --fs-lg: 16px;
   --fs-xl: 18px;
   --fs-2xl: 24px;
-  --fs-tile: 10.5px; /* a name below its picture, at the foot of a phone */
 
   /* Radii. A control has the same corners as the field beside it, and what lies
      inside a surface takes the radius of the surface less the padding between
@@ -91,7 +90,7 @@
   --h-topbar: 52px;
   /* The bar at the foot of a phone, and what is between it and the edge: the mark of the
      system, with which one goes to another app, may lie half under it. */
-  --h-bottombar: 58px;
+  --h-bottombar: 54px;
   --foot-room: env(safe-area-inset-bottom, 0px); /* what a list leaves free at its end */
   --foot-below: max(10px, env(safe-area-inset-bottom, 0px)); /* under what a person writes in, see FootPlace.vue */
   --write-below: 24px; /* on a computer, between the field for a message and the lower edge of the page */
@@ -207,7 +206,6 @@
     --r-xl: 22px;
     --r-float: 28px;
     --h-topbar: 56px;
-    --h-bottombar: 60px;
     --fs-xs: 13px;
     --fs-sm: 14px;
     --fs-base: 16px;

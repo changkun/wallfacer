@@ -220,7 +220,6 @@
   }
   .bottom-bar .page-tile {
     color: var(--ink-2);
-    font-size: var(--fs-tile);
   }
   .bottom-bar .page-tile[aria-current] {
     color: var(--ink);

@@ -19,8 +19,9 @@ beforeEach(() => {
   windowIs(390);
 });
 const bar = () => document.querySelector<HTMLElement>('nav[aria-label="Main pages"]');
-const entries = () => [...bar()!.querySelectorAll('a, button')].map((e) => e.getAttribute('aria-label') ?? wordsOf(e as HTMLElement));
-const current = () => [...bar()!.querySelectorAll('[aria-current]')].map((e) => wordsOf(e as HTMLElement));
+const names = (all: Iterable<Element>) => [...all].map((e) => e.getAttribute('aria-label'));
+const entries = () => names(bar()!.querySelectorAll('a, button'));
+const current = () => names(bar()!.querySelectorAll('[aria-current]'));
 
 describe('the bar at the foot of a phone', () => {
   it('leads to the main pages with one press, and marks the one on screen', async () => {
@@ -45,10 +46,16 @@ describe('the bar at the foot of a phone', () => {
     useTaskStore().replace([task('a', 'in_progress')]);
     await show(BottomBar, { pinia, at: '/schedule' });
     expect(entries()).toEqual(['Inbox, 2 waiting', 'Projects', 'Board', 'Schedule', 'More']);
-    expect(control('Inbox, 2 waiting').textContent).toBe('Inbox2');
+    expect(control('Inbox, 2 waiting').textContent).toBe('2');
     server.answers({ 'GET /api/inbox': inboxOf() });
     await useInboxStore().reload();
-    expect(control('Inbox').textContent).toBe('Inbox');
+    expect(control('Inbox').textContent).toBe('');
+  });
+
+  it('has icons alone, whose names a pointer shows', async () => {
+    await show(BottomBar, { pinia, at: '/schedule' });
+    expect(bar()!.textContent).toBe('');
+    expect([...bar()!.querySelectorAll('a, button')].map((e) => [e.getAttribute('title'), e.querySelectorAll('svg').length])).toEqual(entries().map((name) => [name, 1]));
   });
 
   it('marks new tasks at the board with a dot', async () => {
