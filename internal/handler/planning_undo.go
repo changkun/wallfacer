@@ -53,7 +53,12 @@ func (b *Board) UndoPlanningRound(w http.ResponseWriter, r *http.Request) {
 	s := b.store
 	threadID := b.threadIDFromRequest(r)
 	if task, pinned := b.taskOfChat(threadID); pinned {
-		b.undoPromptRound(w, r, s, threadID, task)
+		round, refused := undoPromptRound(r.Context(), s, threadID, task)
+		if refused != nil {
+			refused.answer(w, r)
+			return
+		}
+		reply.JSON(w, http.StatusOK, undoPromptResponse{RevertedRound: round, ThreadID: threadID, Mode: modeTask})
 		return
 	}
 	places := b.specPlaces()
@@ -100,19 +105,18 @@ func (b *Board) cancelTasksOfRound(ctx context.Context, s *store.Store, tasks []
 	}
 }
 
-func (h *Handler) undoPromptRound(w http.ResponseWriter, r *http.Request, s *store.Store, threadID string, task uuid.UUID) {
-	round, err := undoTaskPrompt(r.Context(), s, task, threadID)
+// undoPromptRound takes back the last change that a chat made to the prompt of its task, and
+// returns which round of the chat that was.
+func undoPromptRound(ctx context.Context, s *store.Store, threadID string, task uuid.UUID) (int, *refusal) {
+	round, err := undoTaskPrompt(ctx, s, task, threadID)
 	if errors.Is(err, agentsession.ErrNothingToUndo) {
-		fail(w, r, failChatNothingToUndo, nil)
-		return
+		return 0, &refusal{failure: failChatNothingToUndo}
 	}
 	if err != nil {
-		if refused := promptRefusal(r.Context(), s, task.String()); refused != nil {
-			refused.answer(w, r)
-			return
+		if refused := promptRefusal(ctx, s, task.String()); refused != nil {
+			return 0, refused
 		}
-		fail(w, r, failChatNotUndone, err)
-		return
+		return 0, &refusal{failure: failChatNotUndone, cause: err}
 	}
-	reply.JSON(w, http.StatusOK, undoPromptResponse{RevertedRound: round, ThreadID: threadID, Mode: modeTask})
+	return round, nil
 }

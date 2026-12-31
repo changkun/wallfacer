@@ -88,7 +88,7 @@ func (b *Board) BatchCreateTasks(w http.ResponseWriter, r *http.Request) {
 	opts := make([]store.TaskCreateOptions, 0, len(order))
 	for _, i := range order {
 		t := req.Tasks[i]
-		o := t.options(r)
+		o := t.options(r.Context())
 		t.apply(&o)
 		o.ID, o.SpecSourcePath = ids[i], t.SpecSourcePath
 		if o.Files, refused = b.chosenFiles(t.Files, "", nil); refused != nil {

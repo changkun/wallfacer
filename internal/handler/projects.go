@@ -258,7 +258,7 @@ func (b *Board) MoveToProject(w http.ResponseWriter, r *http.Request) {
 		refused.answer(w, r)
 		return
 	}
-	if refused := b.checkWork(r, work); refused != nil {
+	if refused := b.checkWork(r.Context(), work); refused != nil {
 		refused.answer(w, r)
 		return
 	}
@@ -270,9 +270,9 @@ func (b *Board) MoveToProject(w http.ResponseWriter, r *http.Request) {
 }
 
 // checkWork returns why something cannot go to another project, or nil.
-func (b *Board) checkWork(r *http.Request, work *projectWork) *refusal {
+func (b *Board) checkWork(ctx context.Context, work *projectWork) *refusal {
 	for _, id := range work.Tasks {
-		if _, ok := b.store.FindTask(r.Context(), id); !ok {
+		if _, ok := b.store.FindTask(ctx, id); !ok {
 			return &refusal{failure: failTaskNotFound}
 		}
 	}

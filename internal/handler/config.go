@@ -31,12 +31,11 @@ type configResponse struct {
 	AuthURL             string `json:"auth_url,omitempty"`
 }
 
-// serverSettings returns the settings of the server as they are now. Those of an
-// env file that cannot be read have their defaults.
+// serverSettings returns the settings of the server as they are now, without its version. Those
+// of an env file that cannot be read have their defaults.
 func (h *Handler) serverSettings() configResponse {
 	signIn := h.host.SignIn()
 	resp := configResponse{
-		Version:                h.version,
 		Newer:                  h.host.Newer(),
 		PromptsDir:             h.runner.Prompts().PromptsDir(),
 		TerminalEnabled:        true,
@@ -68,5 +67,7 @@ func (h *Handler) SetVersion(version string) { h.version = version }
 
 // GetConfig returns the settings of the server.
 func (h *Handler) GetConfig(w http.ResponseWriter, _ *http.Request) {
-	reply.JSON(w, http.StatusOK, h.serverSettings()) //nolint:contextcheck // the question which models there are outlives the request
+	settings := h.serverSettings() //nolint:contextcheck // the question which models there are outlives the request
+	settings.Version = h.version
+	reply.JSON(w, http.StatusOK, settings)
 }

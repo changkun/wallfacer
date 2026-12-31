@@ -121,7 +121,7 @@ func (b *Board) CreateTask(w http.ResponseWriter, r *http.Request) {
 		refused.answer(w, r)
 		return
 	}
-	opts := req.options(r)
+	opts := req.options(r.Context())
 	req.apply(&opts)
 	opts.Title, opts.Files, opts.About = strings.TrimSpace(req.Title), files, req.About
 	task, err := b.createOne(r.Context(), store.TriggerUser, whenMade(req.Start), opts)

@@ -103,9 +103,9 @@ func (h *Handler) hasWorkflow(slug string) bool {
 }
 
 // options describes the task to the store, as one of the person asking.
-func (t taskText) options(r *http.Request) store.TaskCreateOptions {
+func (t taskText) options(ctx context.Context) store.TaskCreateOptions {
 	return store.TaskCreateOptions{
-		CreatedBy:      personIn(r.Context()),
+		CreatedBy:      personIn(ctx),
 		Prompt:         t.Prompt,
 		Criteria:       t.Criteria,
 		MountWorktrees: t.MountWorktrees,
