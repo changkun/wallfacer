@@ -12,6 +12,7 @@ import (
 
 	"github.com/zalando/go-keyring"
 
+	"latere.ai/x/wallfacer/internal/homefolder"
 	"latere.ai/x/wallfacer/internal/pkg/wholefile"
 )
 
@@ -36,8 +37,8 @@ type place interface {
 }
 
 func (s Secret) places() (now, other place, err error) {
-	path := filepath.Join(filepath.Dir(s.EnvFile), s.Name+".secret")
-	file, ring := secretFile(path), secretRing(path)
+	dir, name := filepath.Dir(s.EnvFile), s.Name+".secret"
+	file, ring := secretFile(filepath.Join(dir, name)), secretRing(filepath.Join(homefolder.Known(dir), name))
 	cfg, err := Parse(s.EnvFile)
 	if err != nil && !errors.Is(err, os.ErrNotExist) {
 		return nil, nil, fmt.Errorf("find where %s is kept: %w", s.Name, err)
@@ -116,8 +117,9 @@ func (f secretFile) remove() error {
 	return nil
 }
 
-// secretRing is the name of an entry in the keyring. It holds the path of the
-// settings, so two installations on one computer have an entry each.
+// secretRing is the name of an entry in the keyring. It holds the path that the folder of the
+// settings had first, so two installations on one computer have an entry each, and one that has
+// moved finds its own.
 type secretRing string
 
 func (r secretRing) load() (string, error) {

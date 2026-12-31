@@ -12,6 +12,8 @@ import (
 	"testing"
 
 	"github.com/zalando/go-keyring"
+
+	"latere.ai/x/wallfacer/internal/homefolder"
 )
 
 // kept returns a secret beside settings that keep secrets in mode, and a
@@ -128,4 +130,29 @@ func TestALockedKeyringIsAnErrorOnlyForItsUsers(t *testing.T) {
 	if err := s.Save("value"); !errors.Is(err, ErrSecretStore) {
 		t.Errorf("Save to a locked keyring: %v", err)
 	}
+}
+
+// The entry in the keyring is named after the folder, which can move.
+func TestSecretIsFoundAfterItsFolderHasMoved(t *testing.T) {
+	keyring.MockInit()
+	home, mode := t.TempDir(), "keyring"
+	was := filepath.Join(home, ".wallfacer")
+	if err := os.Mkdir(was, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	before := Secret{EnvFile: filepath.Join(was, ".env"), Name: "github"}
+	if err := errors.Join(os.WriteFile(before.EnvFile, nil, 0o600), Update(before.EnvFile, Updates{SecretStore: &mode}), before.Save("token")); err != nil {
+		t.Fatal(err)
+	}
+	now := homefolder.Settle(home, homefolder.Move{IsServed: func(string) bool { return false }, Before: func(string) {}})
+	if now == was {
+		t.Skip("this system makes no links here, so the folder stays")
+	}
+	after := Secret{EnvFile: filepath.Join(now, ".env"), Name: "github"}
+	expect(t, after, "token")
+	expect(t, before, "token") // by the path that leads there
+	if err := after.Delete(); err != nil {
+		t.Fatal(err)
+	}
+	expect(t, before, "")
 }
