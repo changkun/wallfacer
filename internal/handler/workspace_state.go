@@ -44,12 +44,12 @@ type workspaceState struct {
 // GetWorkspace returns the workspace with its settings and the state of its
 // automation.
 func (b *Board) GetWorkspace(w http.ResponseWriter, r *http.Request) {
-	reply.JSON(w, http.StatusOK, b.state(r))
+	reply.JSON(w, http.StatusOK, b.state(r.Context()))
 }
 
 // sendWorkspace sends the state of the workspace unless the client knows it.
-func (s *boardStream) sendWorkspace(r *http.Request) error {
-	now := s.state(r)
+func (s *boardStream) sendWorkspace(ctx context.Context) error {
+	now := s.state(ctx)
 	if s.shown != nil && reflect.DeepEqual(*s.shown, now) {
 		return nil
 	}
@@ -57,12 +57,12 @@ func (s *boardStream) sendWorkspace(r *http.Request) error {
 	return s.out.JSON("workspace", now)
 }
 
-// state returns the workspace as the person who asks sees it.
-func (b *Board) state(r *http.Request) workspaceState {
+// state returns the workspace as its person sees it.
+func (b *Board) state(ctx context.Context) workspaceState {
 	state := workspaceState{
 		Workspace:      b.workspaceDTO(b.record()),
 		Automation:     b.automationSwitches(),
-		AutomationRows: b.automationRows(r.Context()),
+		AutomationRows: b.automationRows(ctx),
 		GitHub:         b.pagesOnGitHub(),
 		Local:          []string{},
 		WatcherHealth:  make([]watcherHealthEntry, 0, len(b.breakers)),
@@ -70,14 +70,14 @@ func (b *Board) state(r *http.Request) workspaceState {
 		Pages:          b.pages().Dir(),
 	}
 	for _, folder := range b.Folders() {
-		if !gitorigin.IsSet(r.Context(), folder) {
+		if !gitorigin.IsSet(ctx, folder) {
 			state.Local = append(state.Local, folder)
 		}
 	}
 	if b.linear != nil {
 		status, err := b.linear.Status()
 		if err != nil {
-			logger.Handler.WarnContext(r.Context(), "it is not known whether Linear is connected", "error", err)
+			logger.Handler.WarnContext(ctx, "it is not known whether Linear is connected", "error", err)
 		}
 		state.Linear = status.Connected
 	}
@@ -113,21 +113,32 @@ func (b *Board) automationSwitches() automationSwitches {
 	}
 }
 
+// automationChange has the switches that are to be set. One that is left out stays as it is.
+type automationChange struct {
+	Autoimplement *bool              `json:"autoimplement"`
+	Autosubmit    *bool              `json:"autosubmit"`
+	Repair        *bool              `json:"repair"`
+	Release       *shipchoice.Rhythm `json:"release"`
+}
+
 // UpdateAutomation sets the switches of the workspace that the body has, and
-// returns all of them. What was switched on starts at once.
+// returns all of them.
 func (b *Board) UpdateAutomation(w http.ResponseWriter, r *http.Request) {
-	req, ok := decodeBody[struct {
-		Autoimplement *bool              `json:"autoimplement"`
-		Autosubmit    *bool              `json:"autosubmit"`
-		Repair        *bool              `json:"repair"`
-		Release       *shipchoice.Rhythm `json:"release"`
-	}](w, r)
+	req, ok := decodeBody[automationChange](w, r)
 	if !ok {
 		return
 	}
-	if req.Release != nil && !req.Release.IsKnown() {
-		fail(w, r, failReleaseWhen, nil)
+	if refused := b.setAutomation(r.Context(), req); refused != nil {
+		refused.answer(w, r)
 		return
+	}
+	reply.JSON(w, http.StatusOK, b.automationSwitches())
+}
+
+// setAutomation sets switches of the workspace. What was switched on starts at once.
+func (b *Board) setAutomation(ctx context.Context, to *automationChange) *refusal {
+	if to.Release != nil && !to.Release.IsKnown() {
+		return &refusal{failure: failReleaseWhen}
 	}
 	// All switches are set before the first pass starts, which goes by all of them.
 	var passes []func(context.Context)
@@ -136,9 +147,9 @@ func (b *Board) UpdateAutomation(w http.ResponseWriter, r *http.Request) {
 		set    func(bool)
 		pass   func(context.Context)
 	}{
-		{req.Autoimplement, b.SetAutoimplement, b.tryAutoPromote},
-		{req.Autosubmit, b.SetAutosubmit, b.tryAutoSubmit},
-		{req.Repair, b.repairs.Store, b.lookAtHost},
+		{to.Autoimplement, b.SetAutoimplement, b.tryAutoPromote},
+		{to.Autosubmit, b.SetAutosubmit, b.tryAutoSubmit},
+		{to.Repair, b.repairs.Store, b.lookAtHost},
 	} {
 		if sw.wanted == nil {
 			continue
@@ -148,19 +159,19 @@ func (b *Board) UpdateAutomation(w http.ResponseWriter, r *http.Request) {
 			passes = append(passes, sw.pass)
 		}
 	}
-	if req.Release != nil {
-		b.setReleases(*req.Release)
+	if to.Release != nil {
+		b.setReleases(*to.Release)
 		passes = append(passes, b.makeReleases)
 	}
 	b.startPasses(passes...)
 	set := workspace.Switches{
-		Autoimplement: req.Autoimplement, Autosubmit: req.Autosubmit, Repair: req.Repair,
+		Autoimplement: to.Autoimplement, Autosubmit: to.Autosubmit, Repair: to.Repair,
 	}
-	if req.Release != nil {
+	if to.Release != nil {
 		set.Releases = b.alone.Load()
 	}
-	b.keepSwitches(r.Context(), set)
-	reply.JSON(w, http.StatusOK, b.automationSwitches())
+	b.keepSwitches(ctx, set)
+	return nil
 }
 
 // keepSwitches tells the pages of switches that are set, and stores them for the next start.

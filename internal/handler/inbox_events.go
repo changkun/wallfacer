@@ -279,37 +279,43 @@ func (b *Board) CreateFromEvent(w http.ResponseWriter, r *http.Request) {
 	reply.JSON(w, http.StatusCreated, task)
 }
 
-// IgnoreEvent takes an event out of the Inbox without a task. An error comes back when it
-// happens in a newer release, as when it is ignored on the page about shipping.
+// IgnoreEvent takes an event out of the Inbox without a task.
 func (b *Board) IgnoreEvent(w http.ResponseWriter, r *http.Request) {
 	req, ok := decodeBody[eventRequest](w, r)
 	if !ok {
 		return
 	}
+	if refused := b.dropEvent(req.ID); refused != nil {
+		refused.answer(w, r)
+		return
+	}
+	w.WriteHeader(http.StatusNoContent)
+}
+
+// dropEvent takes an event out of the Inbox because the person wants no task for it. An error
+// comes back when it happens in a newer release, as when it is ignored on the page about shipping.
+func (b *Board) dropEvent(name string) *refusal {
 	b.deciding.Lock()
 	defer b.deciding.Unlock()
 	events, err := b.book.Events()
-	event, waits := events[req.ID]
+	event, waits := events[name]
 	switch {
 	case err != nil:
 	case !waits:
-		fail(w, r, failEventGone, nil)
-		return
+		return &refusal{failure: failEventGone}
 	case event.About.Kind == store.AboutError:
 		if err := b.production.PutAside(event.About.Source, event.About.ID); err != nil {
-			failProduction(w, r, err)
-			return
+			return productionRefusal(err)
 		}
 		err = b.book.Drop(func(e automation.Event) bool { return e.About == event.About })
 	default:
 		err = b.book.Ignore(event.About, time.Now())
 	}
 	if err != nil {
-		fail(w, r, failEventNotSaved, err)
-		return
+		return &refusal{failure: failEventNotSaved, cause: err}
 	}
 	b.boardsChanged()
-	w.WriteHeader(http.StatusNoContent)
+	return nil
 }
 
 // InboxEvent is an issue or an error in the Inbox that is no task yet.

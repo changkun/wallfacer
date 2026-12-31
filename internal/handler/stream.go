@@ -91,7 +91,7 @@ func (b *Board) StreamTasks(w http.ResponseWriter, r *http.Request) {
 	if err := s.sendProjects(r.Context()); err != nil {
 		return
 	}
-	if err := s.sendWorkspace(r); err != nil {
+	if err := s.sendWorkspace(r.Context()); err != nil {
 		return
 	}
 
@@ -118,9 +118,9 @@ func (b *Board) StreamTasks(w http.ResponseWriter, r *http.Request) {
 				err = s.sendProjects(r.Context())
 			}
 		case <-set:
-			err = s.sendWorkspace(r)
+			err = s.sendWorkspace(r.Context())
 		case <-definitions:
-			err = s.sendWorkspace(r)
+			err = s.sendWorkspace(r.Context())
 		case <-previews:
 			err = s.sendPreviews()
 		case <-agents:
