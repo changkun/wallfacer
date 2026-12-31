@@ -114,7 +114,7 @@ describe('the rail', () => {
     useTaskStore().replace([aTask({ id: 'a', title: 'Greet', status: 'in_progress' }), aTask({ id: 'b', status: 'waiting' })]);
     const { host, router } = await rail({ collapsed: true, at: '/plan' });
     const work = [...host.querySelectorAll<HTMLElement>('.running__row')];
-    expect(work.map((a) => a.title)).toEqual(['Greet\nRunning, Claude']);
+    expect(work.map((a) => a.title)).toEqual(['Greet\nClaude']);
     work[0].click();
     await settle();
     expect(router.currentRoute.value.fullPath).toBe('/board?task=a');
@@ -147,7 +147,7 @@ describe('the rail', () => {
     await doing('snapshot', [task]);
     expect(await doing('agents', [{ ...works, action: { tool: 'Bash', on: 'go test ./...', since: minutesAgo(1) } }])).toBe('Running go test ./...');
     expect(await doing('task-updated', { ...task, title: 'Greet all' }), 'a change of the task is another matter').toBe('Running go test ./...');
-    expect(await doing('agents', [works])).toBe('Running');
+    expect(await doing('agents', [works])).toBeUndefined();
   });
 
   it('opens the chat in which an agent answers', async () => {

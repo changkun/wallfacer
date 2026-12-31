@@ -19,7 +19,7 @@ describe('derivePresence', () => {
       ],
     });
     expect(r.map((p) => [p.name, p.doing, p.model])).toEqual([
-      ['Greet', 'Running', 'claude'], ['Wave', 'Running', 'openai'], ['Greet', 'Merging', undefined], ['Greet', 'Implementation', 'claude'], ['Greet', 'Reviewing', undefined],
+      ['Greet', undefined, 'claude'], ['Wave', undefined, 'openai'], ['Greet', 'Merging', undefined], ['Greet', 'Implementation', 'claude'], ['Greet', 'Reviewing', undefined],
     ]);
     expect(r[1].to).toEqual({ path: '/board', query: { task: 't2' } });
   });
@@ -29,7 +29,7 @@ describe('derivePresence', () => {
     const doing = (...agents: AgentAtWork[]) => rows({ tasks: [at()], agents }).map((p) => [p.doing, p.end]);
     expect(doing(does('2026-07-01T10:00:01Z', 'Edit', 'web/app.js'))).toEqual([['Editing web/app.js', '/app.js']]);
     expect(doing(does('2026-07-01T10:00:02Z', 'Bash', 'make'), does('2026-07-01T10:00:01Z', 'Read', 'a.go'), does('2026-07-01T10:00:03Z'))).toEqual([['Running make', undefined]]);
-    expect(doing(agent({ activity: 'title' })), 'before anything is known').toEqual([['Running', undefined]]);
+    expect(doing(agent({ activity: 'title' })), 'before anything is known').toEqual([[undefined, undefined]]);
   });
 
   it('names the chat in which an agent answers, whatever others do for it', () => {

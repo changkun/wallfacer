@@ -82,8 +82,20 @@ const detail = (p: PresenceEntry) => [p.doing, p.model && modelName(config.serve
 .running__logo {
   margin: 3px 0 0 auto;
 }
+/* Two lines from the beginning: what an agent does is known a moment after it has begun. Until then
+   the name is in the middle, with its marks. */
 .running__text {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
   min-width: 0;
+  min-height: 40px;
+}
+.running__row:not(:has(.running__doing)) {
+  align-items: center;
+}
+.running__row:not(:has(.running__doing)) .running__logo {
+  margin-block: 0;
 }
 .running__name {
   display: block;

@@ -3,7 +3,7 @@ import type { RouteLocationRaw } from 'vue-router';
 import type { ServerConfig, Task } from '../api/types';
 import type { AgentAtWork } from '../api/types.gen';
 import { isReviewing } from '../hooks/review';
-import { DOING } from '../lib/labels';
+import { DOING, GLYPH } from '../lib/labels';
 import { AGENTS, BOARD, chatLink, INBOX, noteLink, reviewLink, SETTINGS_MODELS, taskLink } from '../lib/links';
 import { isWorking } from '../lib/taskStatus';
 import { accountName, modelOfTask } from '../models/models';
@@ -38,14 +38,15 @@ interface Present {
   settings: ServerConfig | null;
 }
 
+const moreThanRuns = (word: string) => (word === GLYPH.run ? undefined : word);
+
 export function derivePresence(present: Present): PresenceEntry[] {
   const { tasks, listed, agents, settings } = present;
   const actions = actionsOf(agents);
   const out: PresenceEntry[] = (listed ? [] : tasks.filter(isWorking)).map((t) => {
-    // Also the word that the heading has: a row grows by a line otherwise when its agent takes up a tool.
     const { text, end } = doingNow(t, actions.get(t.id));
     return {
-      id: t.id, name: taskName(t), doing: text, end, to: taskLink(t.id),
+      id: t.id, name: taskName(t), doing: moreThanRuns(text), end, to: taskLink(t.id),
       model: t.status === 'committing' || isReviewing(t) ? undefined : modelOfTask(settings, t) || undefined,
     };
   });
