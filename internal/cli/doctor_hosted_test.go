@@ -38,8 +38,10 @@ func TestRunDoctor_AgentAtLatere(t *testing.T) {
 
 	wantInReport(t, report(), "Latere is not connected. Sign in or add an API key")
 	service.SaveSignIn(file, "latere-cli")
-	wantInReport(t, report(), "This computer is not connected to latere.ai. Run latere devices connect --folder "+worktrees+" in a terminal.")
-	t.Setenv("XDG_STATE_HOME", atlateretest.Connect(t, worktrees).State)
+	wantInReport(t, report(), atlateretest.NotConnected())
+	computer := atlateretest.Connect(t, worktrees)
+	wantInReport(t, report(), "Run latere devices connect --folder "+worktrees+" in a terminal.")
+	t.Setenv("XDG_STATE_HOME", computer.State)
 	if out := report(); !strings.Contains(out, "[ok] Latere, with the agent of latere.ai") {
 		t.Errorf("the agent can work, and the report is:\n%s", out)
 	}

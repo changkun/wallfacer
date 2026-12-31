@@ -101,15 +101,18 @@ func TestTheAgentWorksWhereThePersonHasLetIt(t *testing.T) {
 	}
 }
 
-// Whoever is signed in is told what connects the computer. One that was connected before has its
-// folders in a file.
+// Whoever is signed in is told what connects the computer, and with Windows that nothing does. One
+// that was connected before has its folders in a file.
 func TestAComputerThatIsNotConnected(t *testing.T) {
-	if runtime.GOOS == "windows" {
-		t.Skip("no computer with Windows is connected")
-	}
 	c := someComputer(t)
 	c.signIn()
-	const missing = "This computer is not connected to latere.ai."
+	missing := atlateretest.NotConnected()
+	if runtime.GOOS == "windows" {
+		if got, want := c.agent(), (harness.Hosted{Missing: missing}); got != want {
+			t.Errorf("the agent is %+v, want %+v", got, want)
+		}
+		return
+	}
 	if got, want := c.agent(), (harness.Hosted{Missing: missing, Command: "latere devices connect --folder ~/.latere/worktrees"}); got != want {
 		t.Errorf("the agent is %+v, want %+v", got, want)
 	}
@@ -129,7 +132,6 @@ func TestAComputerThatIsNotConnected(t *testing.T) {
 // Only a personal account has the computers of the person.
 func TestASignInForAnOrganization(t *testing.T) {
 	c := someComputer(t)
-	c.variables["XDG_STATE_HOME"] = atlateretest.Connect(t, c.worktrees).State
 	c.service.SignInFor("org-1")
 	c.signIn()
 	want := harness.Hosted{Missing: "The agent of latere.ai works for a personal account only. Sign out of the organization, then sign in again."}

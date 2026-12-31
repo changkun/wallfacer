@@ -16,7 +16,7 @@ import (
 func TestHosted_IsReadyOnceTheComputerIsConnected(t *testing.T) {
 	_, s := atLatere(t)
 	s.start()
-	wantResponse(t, s.ask(http.MethodGet, "/api/config"), http.StatusOK, `"agent":{"ready":false,"missing":"This computer is not connected to latere.ai."`)
+	wantResponse(t, s.ask(http.MethodGet, "/api/config"), http.StatusOK, `"agent":{"ready":false,"missing":"`+atlateretest.NotConnected()+`"`)
 	computer := atlateretest.Connect(t, filepath.Join(s.configDir, "worktrees"))
 	t.Setenv("XDG_STATE_HOME", computer.State)
 	wantResponse(t, s.ask(http.MethodGet, "/api/config"), http.StatusOK, `"agent":{"ready":true}`)

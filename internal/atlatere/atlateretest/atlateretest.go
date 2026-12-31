@@ -36,6 +36,15 @@ type Connection struct {
 	silent  bool // see [Connection.KeepFolders]
 }
 
+// NotConnected is what a person is told of a computer that is not connected. One with Windows cannot
+// be, so a test that goes on with [Connect] ends there.
+func NotConnected() string {
+	if runtime.GOOS == "windows" {
+		return "The agent of latere.ai cannot use a computer with Windows."
+	}
+	return "This computer is not connected to latere.ai."
+}
+
 // Connect has a computer be connected, with folders that the agent may change, until the test ends.
 func Connect(t testing.TB, folders ...string) *Connection {
 	t.Helper()
