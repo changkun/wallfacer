@@ -216,7 +216,7 @@ func TestANewFolderHasThePresentForm(t *testing.T) {
 	for name, files := range map[string]map[string]string{
 		"nothing":        nil,
 		"the settings":   {".env": "ANTHROPIC_API_KEY=key\n"},
-		"a server began": {".env": "", "server.lock": "", "data/running/address": "localhost:8080"},
+		"a server began": {".env": "", "server.lock": "", "moved.json": "{}", "data/running/address": "localhost:8080"},
 	} {
 		h := homeWith(t, files)
 		was := h.all(true)
@@ -238,6 +238,20 @@ func TestANewFolderHasThePresentForm(t *testing.T) {
 	h.must(migrate.Run(missing))
 	if h.has("nowhere") {
 		t.Error("a folder was made for somebody who has none")
+	}
+}
+
+// Other programs can have the folder ~/.latere before a Wallfacer has.
+func TestTheFilesOfAnotherProgramStay(t *testing.T) {
+	files := map[string]string{"github/token.json": "theirs", "other.json": "theirs"}
+	h := homeWith(t, files).migrated()
+	for name, content := range files {
+		if !h.has(name) || h.read(name) != content {
+			t.Errorf("%s is not as it was", name)
+		}
+	}
+	if due, err := migrate.Due(h.Place); err != nil || due {
+		t.Errorf("due = %v, %v after the start", due, err)
 	}
 }
 

@@ -54,6 +54,7 @@ var madeAgain = map[string]string{
 	"tmp/speech/x.wav":                      "x",
 	"processes/4711.json":                   "{}",
 	"instance-id":                           "this computer",
+	"moved.json":                            `{"from":"/home/ada/.wallfacer"}`,
 	"rules.json":                            "of the organization",
 	"spent.json":                            "$5",
 	"hook-trust.json":                       "allowed",

@@ -23,6 +23,7 @@ import (
 	"time"
 
 	"latere.ai/x/wallfacer/internal/backup"
+	"latere.ai/x/wallfacer/internal/homefolder"
 	"latere.ai/x/wallfacer/internal/logger"
 	"latere.ai/x/wallfacer/internal/pkg/folderlock"
 	"latere.ai/x/wallfacer/internal/pkg/jsonopt"
@@ -210,14 +211,16 @@ func (m *migration) isNew() (bool, error) {
 }
 
 // isEmpty reports whether nothing is in a folder besides some paths, or it is not there. A
-// server says that it has the folder before anything is converted, and that is no content.
+// server says that it has the folder, or that it has moved it, before anything is converted, and
+// that is no content.
 func isEmpty(dir string, besides ...string) (bool, error) {
 	entries, err := os.ReadDir(dir)
 	if errors.Is(err, fs.ErrNotExist) {
 		return true, nil
 	}
+	about := []string{running.Name, folderlock.Name, homefolder.MovedFile}
 	return !slices.ContainsFunc(entries, func(e fs.DirEntry) bool {
-		return e.Name() != running.Name && e.Name() != folderlock.Name && !slices.Contains(besides, filepath.Join(dir, e.Name()))
+		return !slices.Contains(about, e.Name()) && !slices.Contains(besides, filepath.Join(dir, e.Name()))
 	}), err
 }
 
@@ -276,8 +279,12 @@ func (m *migration) convertFolder() error {
 }
 
 // deleteBorrowedTokens deletes the tokens of GitHub that version 0.8 had from latere.ai.
-// They open an account, so they are not kept.
+// They open an account, so they are not kept. In a folder that no Wallfacer has worked with, what is
+// called like that belongs to another program.
 func (m *migration) deleteBorrowedTokens() error {
+	if !homefolder.IsUsed(m.Config) {
+		return nil
+	}
 	return os.RemoveAll(filepath.Join(m.Config, "github"))
 }
 

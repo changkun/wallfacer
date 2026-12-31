@@ -8,13 +8,14 @@ import (
 	"path/filepath"
 	"strings"
 
+	"latere.ai/x/wallfacer/internal/homefolder"
 	"latere.ai/x/wallfacer/internal/pkg/folderlock"
 	"latere.ai/x/wallfacer/internal/running"
 )
 
 // A Place is where Wallfacer keeps its things on this computer.
 type Place struct {
-	Config  string // the folder, as in ~/.wallfacer
+	Config  string // the folder, as in ~/.latere
 	Data    string // the tasks and notes: data in that folder, unless the person moved them
 	EnvFile string // the settings: .env in that folder, unless the person moved them
 }
@@ -53,7 +54,7 @@ func leftOut(name string, secrets bool) bool {
 		return false
 	}
 	switch name {
-	case "worktrees", "tmp", "processes", "instance-id", folderlock.Name:
+	case "worktrees", "tmp", "processes", "instance-id", folderlock.Name, homefolder.MovedFile:
 		return true
 	// As those of every other program, which are not in this folder. An agent without its
 	// conversation is told everything again.
