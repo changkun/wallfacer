@@ -124,7 +124,8 @@ a drawing have the way back there.
 Below 860 px `BottomBar.vue` floats over the end of the page: Inbox, Projects, Board, Schedule
 (`PHONE_PAGES` in `nav.ts`) and **More**. Projects is a page with the list of the rail (`projects/ProjectsPage.vue`), with the
 closed ones below; it is marked on the plan too, and shows its list also when there is one project only. More is marked while a page is open that is behind
-it only. The numbers and dots are those of the rail. The top bar has no menu button then, so the navigation is
+it only. Each entry is an icon without a word: the page that it opens has its name at the top in large
+letters. The name is what a screen reader says and what a pointer shows (`title`). The numbers and dots are those of the rail. The top bar has no menu button then, so the navigation is
 there once.
 
 **More is a sheet that comes from there** (`MoreSheet.vue`), under the thumb that opened it. It
@@ -132,7 +133,7 @@ has what the bar has not, and nothing twice. The workspace is its title, a butto
 menu of workspaces, and below are its branches, the
 other pages (Library, Shipping, Settings, Docs), a newer version, the account where the server has a sign-in, and at its foot the search and **New chat**. The chats
 of no project are on the page of the first one, because the sheet does not scroll to a list. The
-pages are entries like those of the bar (`PageTile.vue`), each with one press, also Settings and
+pages are entries like those of the bar (`PageTile.vue`), each with one press and with its name below the icon, also Settings and
 Docs, which the rail has in a menu. While the page shows one thing and the bar is away, the
 button at the top opens it, and it has the pages of the bar as well. It closes with a change of
 the page or the workspace. "Open folder" of the search opens it with the menu of workspaces.
@@ -379,6 +380,9 @@ windows.
   they are opened now and then, and the pages of the work all day. Settings have a button of their own,
   because people look for a gear, and not in a menu under their name. The button of the person is called
   "Account and docs", so that the docs are found without an account.
+- The bar at the foot of a phone has icons without words. A thumb presses the same five places all day,
+  and a word of 10px below each made the bar higher and repeated the name at the top of the page. The
+  sheet behind More has the words, because its pages are opened now and then.
 - There is no status bar. What it showed stands where it belongs: the connection
   and the branches at the workspace, the counts at the Board.
 - The types of the search are a group of radio buttons, since one of them is
