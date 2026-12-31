@@ -101,6 +101,8 @@ export const task = {
   'Revert task?': '还原任务？',
   'A new task reverts the changes of “{0}” in {1}. Later changes are kept.': '会新建一个任务，还原“{0}”在 {1} 中的更改。之后的更改会保留。',
   'Cancel task?': '取消任务？',
+  'Stop part': '停止子任务',
+  'Stop part?': '停止子任务？',
   'The agent’s changes for “{0}” will be discarded.': 'Agent 为“{0}”所做的更改会丢失。',
   'No agent will work on “{0}”.': '不会再有 agent 处理“{0}”。',
   '“{0}” moves to the trash.': '“{0}”会移到回收站。',
@@ -154,6 +156,9 @@ export const task = {
   '{0} files to review': '{0} 个文件待评审',
   'Ready to review': '可以验收',
   '{0} of {1} parts': '子任务 {0} / {1}',
+  'Waits for {0}': '等待 {0}',
+  'Blocked|part': '受阻',
+  '{0} cancelled': '已取消 {0} 个',
 
   // The page of a task
   'Task not found': '找不到任务',

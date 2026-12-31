@@ -11,7 +11,7 @@ import { DOING, TASK_STATUS } from '../lib/labels';
 import { isWorking } from '../lib/taskStatus';
 import { actionInShort, actionInWords } from '../steps/words';
 import { useTaskStore } from '../stores/tasks';
-import { isLeftToParts } from './parts';
+import { hasOpenParts, isLeftToParts } from './parts';
 import { conflict, notesOf, questionOf, resolvesConflict, type Note } from './notes';
 
 type Working = Pick<Task, 'status' | 'hooks' | 'steps' | 'started_at' | 'updated_at' | 'inbox' | 'targets' | 'parts' | 'plan'>;
@@ -31,14 +31,14 @@ export interface Doing {
 }
 
 /**
- * What is done for a task that is at work: the hook that runs, the conflict that is resolved, what its
+ * What is done for a task that is at work: how many of its parts are done while some are open, the hook that runs, the conflict that is resolved, what its
  * agent does at this moment (see the store of the agents), or else its step.
  */
 export function doingNow(task: Working, action: AgentAction | undefined): Doing {
   const { status, hooks, steps, started_at, updated_at } = task;
   const { label } = TASK_STATUS[status];
   if (status === 'committing') return { text: label, since: updated_at };
-  if (isLeftToParts(task)) return { text: t('{0} of {1} parts', task.parts?.done ?? 0, task.parts?.all ?? 0), since: task.plan?.at(-1)?.at ?? updated_at };
+  if (isLeftToParts(task) || hasOpenParts(task)) return { text: t('{0} of {1} parts', task.parts?.done ?? 0, task.parts?.all ?? 0), since: started_at ?? task.plan?.[0]?.at ?? updated_at };
   const hook = hooks?.findLast((r) => !r.outcome && !r.queued);
   const step = steps?.findLast((s) => !s.outcome);
   const since = [(hook ?? step)?.started, started_at].find((at) => !Number.isNaN(instant(at))) ?? updated_at;
@@ -50,13 +50,9 @@ export function doingNow(task: Working, action: AgentAction | undefined): Doing 
   return { text: named || label, since };
 }
 
-/** Whether a task stands still while its parts go on. One that a person has stopped goes on only by what they do. */
-export const partsGoOn = (task: Pick<Task, 'status' | 'parts' | 'failure_category'>): boolean => (
-  task.status === 'waiting' && task.failure_category !== 'stopped' && !!task.parts?.going);
-
 /** Whether a task goes no further before the person has done something. One that waits for its parts, for another task or for GitHub goes on by itself, and a routine is a schedule and no task. */
 export function needsPerson(task: Task): boolean {
-  if (task.kind === 'routine' || task.shared?.left || partsGoOn(task)) return false;
+  if (task.kind === 'routine' || task.shared?.left) return false;
   return task.status === 'failed' || (task.status === 'waiting' && !task.asked?.length && !waitsForHost(task));
 }
 /** How many of the requirements of work that waits for the person are proven. */

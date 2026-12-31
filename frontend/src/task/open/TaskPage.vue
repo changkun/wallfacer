@@ -33,7 +33,8 @@ import { hasWork } from '../actions';
 import { taskName, useDependencies } from '../dependencies';
 import { takesMessages, unreadOf } from '../messages';
 import { besideState, notesOf, type Note } from '../notes';
-import { isAgentAtWork, isPart } from '../parts';
+import { doingNow } from '../now';
+import { hasOpenParts, isAgentAtWork, isLeftToParts, isPart } from '../parts';
 import { takenBackBy } from '../takeBack';
 import { agentOfTurn } from '../turns';
 import TaskNotes from '../TaskNotes.vue';
@@ -171,10 +172,11 @@ const timeline = computed(() => timelineOf(spans.data.value ?? [], usage.data.va
 const status = computed(() => stateOf(props.task));
 const REVIEWING: Note = { text: DOING.review!, tone: 'run' };
 const notes = computed(() => (props.task.deleted_at ? [] : besideState([...(isReviewing(props.task) ? [REVIEWING] : []), ...teamNotes(props.task, team, now.value), ...notesOf(props.task, {
-  now: now.value, dependencies: waitsFor(props.task), way: way(props.task), takenBack: takenBackBy(props.task, tasks.takingBack),
+  // The parts that one comes after are named below, and that it was stopped is its state.
+  now: now.value, dependencies: isPart(props.task) ? [] : waitsFor(props.task), way: way(props.task), takenBack: takenBackBy(props.task, tasks.takingBack),
   // What pauses it has its line among what is open.
   implement: workspace.state?.automation.autoimplement, idleBy: rules.against('autoimplement'),
-})], props.task.status)));
+})], props.task.status).filter((n) => n.text !== status.value.label)));
 const age = computed(() => {
   const { task } = props;
   if (task.deleted_at) {
@@ -182,7 +184,9 @@ const age = computed(() => {
     return task.purge_at ? t('In the trash since {0}, permanently deleted {1}', since, dateTime(task.purge_at, now.value)) : t('In the trash since {0}', since);
   }
   if (task.status === 'backlog') return t('Created {0}', ago(task.created_at, now.value));
-  const since = (task.status === 'committing' && instant(task.landing?.accepted_at)) || stateStart(history.value) || instant(task.updated_at);
+  // While its parts go on, its own agent starts and stops many times.
+  const inParts = task.status === 'in_progress' && (hasOpenParts(task) || isLeftToParts(task));
+  const since = (inParts && instant(doingNow(task, undefined).since)) || (task.status === 'committing' && instant(task.landing?.accepted_at)) || stateStart(history.value) || instant(task.updated_at);
   if (['done', 'failed', 'cancelled'].includes(task.status)) return ago(since, now.value);
   return t('for {0}', { as: 'time' }, duration(Math.max(1000, Math.floor((now.value - since) / 1000) * 1000)));
 });

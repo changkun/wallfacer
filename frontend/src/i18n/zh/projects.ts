@@ -27,10 +27,8 @@ export const projects = {
   'The project was not saved.': '未能保存项目。',
 
   // Its work
-  '{0} of {1} done': '已完成 {0} / {1}',
   'What has landed could not be loaded.': '无法加载已合并的更改。',
   Live: '已上线',
-  '{1} of {0} parts': '{1} / {0} 个部分',
   'After {0}': '等待：{0}',
   'After {0} tasks': '等待 {0} 个任务完成',
 

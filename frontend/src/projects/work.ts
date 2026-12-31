@@ -5,7 +5,7 @@ import { computed } from 'vue';
 import type { RouteLocationRaw } from 'vue-router';
 import type { ChangeSize, Task } from '../api/types';
 import { cardsOf, columnOf, type Placed } from '../board/placed';
-import { t, tn } from '../i18n';
+import { t } from '../i18n';
 import { standing, waitsForHost } from '../landing/line';
 import { instant, nearTime, sinceDay, wholeMinutes } from '../lib/format';
 import { TASK_STATUS, type Glyph, type Tone } from '../lib/labels';
@@ -22,7 +22,7 @@ import { useOpenWorkspaceStore } from '../stores/openWorkspace';
 import { useAgentsStore } from '../stores/agents';
 import { useTaskStore } from '../stores/tasks';
 import { taskName, useDependencies, useKnownDependencies } from '../task/dependencies';
-import { doingNow, needsPerson, partsGoOn, reasonOf, type Doing } from '../task/now';
+import { doingNow, needsPerson, reasonOf, type Doing } from '../task/now';
 import { notesOf } from '../task/notes';
 import { landedIn, takenBackBy } from '../task/takeBack';
 import { titleOf } from '../team/board';
@@ -122,7 +122,6 @@ export function useProjectWork(project: () => string, sizeOf: (id: string) => Ch
 
   /** What is done with a task now, and for how long. */
   function going(task: Task): Partial<Line> {
-    if (partsGoOn(task)) return { glyph: 'run', beside: tn(task.parts!.all ?? 0, '{1} of {0} part', '{1} of {0} parts', task.parts!.done ?? 0) };
     if (task.status === 'committing') return { beside: standing(task).text };
     if (isWorking(task)) {
       const doing = doingNow(task, agents.actions.get(task.id));

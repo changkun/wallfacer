@@ -36,6 +36,8 @@ export const useTaskStore = defineStore('tasks', () => {
     return byId.value.get(id) ?? parts.value.get(id) ?? others.value.get(id);
   }
 
+  const turnsAlone = () => useOpenWorkspaceStore().state?.workspace.turns_alone ?? 0;
+
   // An answer is as old as its request. What the stream has brought since then
   // is newer, and what was asked in another workspace is of no use.
   let change = 0;
@@ -49,7 +51,7 @@ export const useTaskStore = defineStore('tasks', () => {
       parts.value.set(is.id, is);
       return;
     }
-    const task = asSeen(is);
+    const task = asSeen(is, turnsAlone());
     const at = tasks.value.findIndex((t) => t.id === task.id);
     // One from the trash can be looked at, but is not on the board.
     if (task.archived || task.deleted_at) {
@@ -87,7 +89,7 @@ export const useTaskStore = defineStore('tasks', () => {
   }
 
   function show(list: Task[]) {
-    tasks.value = list.filter((t) => !t.archived).map(asSeen);
+    tasks.value = list.filter((t) => !t.archived).map((t) => asSeen(t, turnsAlone()));
     loaded.value = true;
     error.value = '';
   }

@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import type { Task } from '../api/types';
 import { aTask, onGitHub } from '../../tests/task';
 import { doingNow, needsPerson, reasonOf } from './now';
+import { asSeen } from './parts';
 
 const parts = (all: number, done: number, going: number) => ({ parts: { all, done, going } }) as Partial<Task>;
 
@@ -34,15 +35,23 @@ describe('a task at work', () => {
     expect(doingNow(works({ inbox: [{ id: 'm', from: { kind: 'wallfacer' }, text: '', about: 'conflict', sent: at }] }), reads).text).toBe('Resolving conflict');
     expect(doingNow(works({ status: 'committing' }), reads).text).toBe('Merging');
   });
+
+  it('says how many of its parts are done while some are open, also while its own agent works, and for how long it has gone on', () => {
+    expect(doingNow(works({ ...parts(7, 4, 0), ...step('impl', 'Implementation') }), reads)).toEqual({ text: '4 of 7 parts', since });
+    expect(doingNow(works({ ...parts(7, 7, 0), ...step('impl', 'Implementation') }), reads).text).toBe('Reading week.go');
+  });
 });
 
 describe('a task that waits', () => {
   it('needs the person, unless its parts, another task or GitHub go on', () => {
-    const needs = (over: Partial<Task>) => needsPerson(aTask({ status: 'waiting', ...over }));
+    const needs = (over: Partial<Task>) => needsPerson(asSeen(aTask({ status: 'waiting', ...over }), 0));
     expect(needs({})).toBe(true);
     expect(needs(parts(3, 2, 1))).toBe(false);
     expect(needs({ ...parts(3, 2, 1), failure_category: 'stopped' })).toBe(true);
     expect(needs(parts(3, 3, 0))).toBe(true);
+    const news = { inbox: [{ id: 'm', from: { kind: 'wallfacer' }, text: '', about: 'parts', sent: '' }], alone: 5 } as Partial<Task>;
+    expect(needs({ ...parts(3, 3, 0), ...news })).toBe(false);
+    expect(needsPerson(asSeen(aTask({ status: 'waiting', ...news }), 5))).toBe(true); // it has had its turns alone
     expect(needs({ asked: [{ kind: 'task', id: 'r' }] as never })).toBe(false);
     expect(needs(onGitHub(4))).toBe(false);
   });

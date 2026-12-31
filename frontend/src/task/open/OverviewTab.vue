@@ -15,7 +15,7 @@ import TeamNews from '../../team/TeamNews.vue';
 import { useTeamStore } from '../../team/team';
 import { dependencies, useDependencies } from '../dependencies';
 import { questionOf } from '../notes';
-import { isAgentAtWork, isPart, partsDone } from '../parts';
+import { hasOpenParts, isAgentAtWork, isPart, partsDone } from '../parts';
 import { takenBackBy } from '../takeBack';
 import AgentQuestion from './AgentQuestion.vue';
 import AgentResult from './AgentResult.vue';
@@ -47,7 +47,8 @@ const spoken = computed(() => talks.value && !!props.task.remarks?.length);
 const isAhead = computed(() => props.task.status === 'backlog');
 const isRunning = computed(() => props.task.status === 'in_progress');
 const parts = computed(() => tasks.partsOf(props.task.id));
-const partsAreOpen = computed(() => (props.task.parts?.done ?? 0) < (props.task.parts?.all ?? 0));
+/** Why its agent has split the work so, or has changed that the last time. */
+const why = computed(() => props.task.plan?.findLast((p) => p.why)?.why);
 const failure = computed(() => (props.task.status === 'failed'
   ? { title: labelOf(FAILURE, props.task.failure_category, FAILURE.unknown) || t('Failed'), text: problemOf(props.events) } : null));
 // The answer of a test belongs to the checks, and one that is the error is shown above.
@@ -86,7 +87,7 @@ const blocks = computed(() => waitsFor(props.task).filter((d) => isAhead.value |
 
     <OpenSection v-if="isAhead" title="Task"><TaskPrompt :task="task" /></OpenSection>
     <WorkingNow v-if="isRunning && isAgentAtWork(task)" :task="task" :events="events" />
-    <OpenSection v-if="parts.length && partsAreOpen" title="Parts" :note="partsDone(task)"><TaskParts :parts="parts" /></OpenSection>
+    <OpenSection v-if="parts.length && hasOpenParts(task)" title="Parts" :note="partsDone(task)"><TaskParts :parts="parts" :why="why" /></OpenSection>
     <OpenSection v-if="failure" :title="failure.title"><pre v-if="failure.text" class="overview__problem">{{ failure.text }}</pre></OpenSection>
     <OpenSection v-if="result && told" title="Result">
       <template #tools><CopyButton :text="result.text" label="Copy result" /></template>
@@ -100,7 +101,7 @@ const blocks = computed(() => waitsFor(props.task).filter((d) => isAhead.value |
     <RelatedTasks title="Reverts" :tasks="related(takesBack)" />
 
     <TaskChecks :task="task" />
-    <FoldedPart v-if="parts.length && !partsAreOpen" title="Parts"><TaskParts :parts="parts" /></FoldedPart>
+    <FoldedPart v-if="parts.length && !hasOpenParts(task)" title="Parts"><TaskParts :parts="parts" :why="why" /></FoldedPart>
     <FoldedPart v-if="!isAhead" title="Task"><TaskPrompt :task="task" /></FoldedPart>
     <FoldedPart title="Details"><TaskDetails :task="task" /></FoldedPart>
     <TaskRemarks v-if="talks && !spoken" :task="task" @pass="emit('write')" />

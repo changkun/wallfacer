@@ -77,7 +77,7 @@ const leave = () => { if (place.whole || lead.value) goBack(); else close(); };
 const nameOf = usePlaceName();
 const page = computed(() => nameOf(from.value ? router.resolve(from.value) : route));
 const back = computed<WayBack>(() => ({
-  label: lead.value ? taskName(lead.value) : page.value ?? t('Back'), to: lead.value ? taskLink(lead.value.id) : from.value || below.value, over: true, leave: goBack,
+  label: lead.value ? taskName(lead.value) : page.value ?? t('Back'), to: lead.value ? taskLink(lead.value.id) : from.value || below.value, over: true, named: !!lead.value, leave: goBack,
 }));
 useOneThing(() => (id.value && place.whole ? back.value : undefined));
 /** It leads elsewhere than to the page beside the panel. */
