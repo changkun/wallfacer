@@ -70,7 +70,7 @@ func failTeam(w http.ResponseWriter, r *http.Request, err error, other failure) 
 // has refused is told in its own words, and other is the failure when none of this is the reason.
 func teamRefusal(err error, other failure) *refusal {
 	theirs, refused := errors.AsType[*joining.Refusal](err)
-	if refused && theirs.Status < http.StatusInternalServerError {
+	if refused && !theirs.OfServer() {
 		return &refusal{failure: other, cause: err, theirs: theirs}
 	}
 	if key, ok := errors.AsType[*teamboards.KeyError](err); ok {

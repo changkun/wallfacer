@@ -7,7 +7,6 @@ import (
 	"context"
 	"fmt"
 	"log/slog"
-	"net/http"
 	"slices"
 
 	"github.com/google/uuid"
@@ -61,7 +60,7 @@ func (d chatDesk) doAlone(ctx context.Context, changes []agentsession.Change) {
 			continue // proposed before, and made then
 		}
 		if refused := d.b.do(ctx, hand, c); refused != nil {
-			if refused.failure.Status() >= http.StatusInternalServerError {
+			if refused.failure.OfServer() {
 				slog.Error("chat: a change of the board was not made", "thread", d.chat, "change", c.Said(), "code", refused.failure.Code(), "err", refused.cause)
 			}
 			c.Refuse(refused.sentence())

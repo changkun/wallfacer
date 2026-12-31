@@ -59,6 +59,9 @@ type Refusal struct {
 
 func (r *Refusal) Error() string { return r.Message }
 
+// OfServer reports whether the server had a fault, so that its words are not for a person.
+func (r *Refusal) OfServer() bool { return r.Status >= http.StatusInternalServerError }
+
 // Away says that a server was not reached, or that something else answers in its place.
 type Away struct{ Err error }
 
@@ -70,7 +73,7 @@ func (a *Away) Unwrap() error { return a.Err }
 // reached, or had a fault.
 func passing(err error) bool {
 	if r, ok := errors.AsType[*Refusal](err); ok {
-		return r.Status >= http.StatusInternalServerError
+		return r.OfServer()
 	}
 	return !errors.Is(err, ErrNoSignIn) && !errors.Is(err, ErrGone) && !errors.Is(err, ErrLate)
 }

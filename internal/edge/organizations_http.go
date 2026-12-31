@@ -144,7 +144,7 @@ func (e *Edge) JoinOrganization(w http.ResponseWriter, r *http.Request) {
 	switch {
 	case errors.Is(err, client.ErrNoSignIn):
 		failServerNoSignIn.Answer(w, r, err)
-	case isRefusal && refusal.Status < http.StatusInternalServerError:
+	case isRefusal && !refusal.OfServer():
 		httpjson.WriteError(w, refusal.Status, httpjson.Error{Code: refusal.Code, Message: refusal.Message})
 	case err != nil:
 		failServerAway.Answer(w, r, err)
