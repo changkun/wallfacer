@@ -1,6 +1,6 @@
 // A task that its agent has split into parts, from the board to one of the parts and back. The
 // parts come over the stream of the board, as the server sends them.
-import { beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { defineComponent, h } from 'vue';
 import { createWebHistory, RouterView } from 'vue-router';
 import { control, FakeStream, field, key, openWorkspace, press, serve, settle, show, stores, textsIn, wordsOf } from '../../tests/page';
@@ -18,7 +18,9 @@ const Console = defineComponent(() => {
   return () => [h(PageBar, { name: 'Board' }), h(RouterView)];
 });
 
-const minutesAgo = (n: number) => new Date(Date.now() - n * 60_000 - 5000).toISOString();
+// The seconds are part of what is seen, so the clock stands still.
+const NOW = Date.now();
+const minutesAgo = (n: number) => new Date(NOW - n * 60_000 - 5000).toISOString();
 const used = (cost_usd: number) => ({ ...aTask().usage, cost_usd });
 const lead = (over: Partial<Task> = {}) => aTask({
   id: 'lead', title: 'Dates', status: 'waiting', turns: 1, session_id: 's', result: 'Three agents write the modules.', worktree_paths: { '/srv/app': '/copies/lead' },
@@ -33,6 +35,7 @@ const last = part('export', { position: 2, depends_on: ['parse', 'show'] });
 let pinia: ReturnType<typeof stores>;
 let server: ReturnType<typeof serve>;
 beforeEach(() => {
+  vi.useFakeTimers({ toFake: ['Date'], now: NOW });
   window.history.replaceState(null, '', '/');
   pinia = stores();
   openWorkspace();
@@ -43,6 +46,8 @@ beforeEach(() => {
     'GET /tasks/{id}/events': historyOf([]), 'POST /tasks/{id}/stop': new Response(null, { status: 204 }),
   });
 });
+
+afterEach(() => { vi.useRealTimers(); });
 
 /** The board with a task and its parts, and the stream over which they change. */
 async function board(task = lead(), parts = [last, show1, parse]) {
