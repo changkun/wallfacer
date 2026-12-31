@@ -135,7 +135,7 @@ func (b *HostBackend) Launch(ctx context.Context, spec Spec) (Handle, error) {
 	if login, ok := harness.LoginOf(spec.Harness); ok {
 		spec.Address = login.AddressIn(env)
 	}
-	spec.Sessions = b.sessions
+	spec.Sessions, spec.Temporary = b.sessions, b.temporary
 	command, err := h.Launch(spec.Request)
 	if err != nil {
 		release()

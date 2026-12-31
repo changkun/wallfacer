@@ -99,6 +99,7 @@ type Request struct {
 	Address    string     // of the API, for a program that reads it from no variable; empty for that of its provider
 	SessionID  string     // empty ⇒ new session; non-empty ⇒ resume
 	Sessions   string     // the folder of the sessions, for a program that has none of its own
+	Temporary  string     // the folder for what is needed until the program has ended; empty for that of the system
 	Fork       bool       // go on in a copy of the session, which stays as it is; see [Abilities]
 	Permission Permission // None | ReadOnly | Edit | Full
 	// NoHelpers keeps the agent from starting agents of the program's own, which work in the same

@@ -29,9 +29,9 @@ type codexReport struct {
 // lastMessageFile is the file in dir that codex writes its final message to.
 func (c *codexReport) lastMessageFile() string { return filepath.Join(c.dir, "last-message.txt") }
 
-// newCodexReport creates the folder for the final message.
-func newCodexReport() (*codexReport, error) {
-	dir, err := os.MkdirTemp("", "wallfacer-codex-")
+// newCodexReport creates the folder for the final message in another one, see [Request.Temporary].
+func newCodexReport(in string) (*codexReport, error) {
+	dir, err := os.MkdirTemp(in, "wallfacer-codex-")
 	if err != nil {
 		return nil, fmt.Errorf("a folder for the last message of codex: %w", err)
 	}

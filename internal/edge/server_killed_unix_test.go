@@ -24,9 +24,11 @@ import (
 func TestServerProcess_KilledWhileItTestsAKey(t *testing.T) {
 	for _, tc := range []struct{ account, field, variable, program string }{
 		{"claude", "api_key", "ANTHROPIC_API_KEY", "WALLFACER_HOST_CLAUDE_BINARY"},
-		{"grok", "xai_api_key", "XAI_API_KEY", "WALLFACER_HOST_GROK_BINARY"}, // reads its prompt from a file
+		{"grok", "xai_api_key", "XAI_API_KEY", "WALLFACER_HOST_GROK_BINARY"},          // reads its prompt from a file
+		{"openai", "openai_api_key", "OPENAI_API_KEY", "WALLFACER_HOST_CODEX_BINARY"}, // writes its answer into one
 	} {
 		t.Run(tc.account, func(t *testing.T) {
+			t.Parallel()
 			const key = "sk-entered-and-never-saved"
 			s := newWorkspaceServer(t)
 			begun, temporary := filepath.Join(t.TempDir(), "begun"), t.TempDir()

@@ -63,7 +63,7 @@ func (codexHarness) Launch(req Request) (Command, error) {
 	if req.Address != "" {
 		argv = append(argv, "--config", "openai_base_url="+strconv.Quote(req.Address))
 	}
-	report, err := newCodexReport()
+	report, err := newCodexReport(req.Temporary)
 	if err != nil {
 		return Command{}, err
 	}
