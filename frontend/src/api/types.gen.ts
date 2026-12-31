@@ -107,10 +107,27 @@ export interface AccountTestResponse {
   at: string;
 }
 
+/** An Action is one thing that an agent does. It has no text of the agent and no answer of a tool. */
+export interface AgentAction {
+  /** Tool is the one that it uses, by the name that the programs have in common. Empty: it thinks. */
+  tool?: string;
+  /**
+   * On is what the tool is used on, in one line: a path from the working copy on, a command, or
+   * what is searched for.
+   */
+  on?: string;
+  since: string;
+}
+
 /** An Agent is one that works. */
 export interface AgentAtWork extends WorkPiece {
   activity?: SandboxActivity;
   started_at: string;
+  /**
+   * Action is what it does at this moment. It is known only of an agent that works on a task,
+   * from its first event to its last.
+   */
+  action?: AgentAction;
 }
 
 /** Choice is what was chosen for an agent. The zero value leaves it to the settings. */

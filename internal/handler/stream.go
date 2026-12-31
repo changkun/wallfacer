@@ -24,7 +24,8 @@ import (
 //	counts        how many tasks are at work and waiting in every workspace of
 //	              the viewer, this one included
 //	previews      the previews of the workspace, all of them
-//	agents        the agents that work in the workspace, all of them
+//	agents        the agents that work in the workspace, all of them, and what each
+//	              one that works on a task does at this moment
 //	production    {}, what is wrong in production is not as it was
 //	team          what is new on the board of a team that the workspace shows, first all
 //	              of it, and null when it shows none any more

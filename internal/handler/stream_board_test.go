@@ -462,7 +462,7 @@ func TestTaskStream_TellsWhoWorks(t *testing.T) {
 	a.r.AtWork().Begin(atwork.Piece{Kind: atwork.Note, ID: "other", Workspace: "another"}, store.SandboxActivityNote)
 	a.r.AtWork().Begin(atwork.Piece{Kind: atwork.Task, ID: theirs.ID.String(), Workspace: a.ws}, store.SandboxActivityTitle)
 	a.r.AtWork().Begin(atwork.Piece{Kind: atwork.Chat, ID: about.ID, Workspace: a.ws}, store.SandboxActivityAgentSession)
-	end := a.r.AtWork().Begin(atwork.Piece{Kind: atwork.Note, ID: "n1", Name: "Monday", Workspace: a.ws}, store.SandboxActivityNote)
+	end := a.r.AtWork().Begin(atwork.Piece{Kind: atwork.Note, ID: "n1", Name: "Monday", Workspace: a.ws}, store.SandboxActivityNote).End
 	got := next()
 	if !strings.HasPrefix(got, `[{"kind":"note","id":"n1","name":"Monday","activity":"note","started_at":"`) || strings.Count(got, `"kind"`) != 1 {
 		t.Errorf("while an agent writes there is %s", got)
@@ -470,5 +470,43 @@ func TestTaskStream_TellsWhoWorks(t *testing.T) {
 	end()
 	if got := next(); got != "[]" {
 		t.Errorf("afterwards there is %s", got)
+	}
+}
+
+// TestTaskStream_TellsWhatAnAgentDoes checks that a console hears what the agent of a task does,
+// without a change of the task, and that one that connects after the end hears of no action.
+func TestTaskStream_TellsWhatAnAgentDoes(t *testing.T) {
+	t.Parallel()
+	a := newAPI(t)
+	id := a.seed(t, store.TaskStatusInProgress, "").String()
+	c := a.connect(t, "", "")
+	_, seq, err := a.s.ListTasksAndSeq(t.Context(), nil, true)
+	must(t, err)
+	hears := func(c *boardClient, what string) {
+		t.Helper()
+		select {
+		case data := <-c.agents:
+			if !strings.Contains(data, what) {
+				t.Errorf("the stream says %s, want %s", data, what)
+			}
+		case <-time.After(waitLimit):
+			t.Fatalf("the stream says nothing, want %s", what)
+		}
+	}
+	hears(c, "[]")
+	elsewhere := a.r.AtWork().Begin(atwork.Piece{Kind: atwork.Task, ID: id, Workspace: "another"}, store.SandboxActivityImplementation)
+	defer elsewhere.End()
+	elsewhere.Does(atwork.Action{Tool: "Bash", On: "make", Since: time.Now()})
+	work := a.r.AtWork().Begin(atwork.Piece{Kind: atwork.Task, ID: id, Workspace: a.ws}, store.SandboxActivityImplementation)
+	hears(c, `"id":"`+id+`"`)
+	work.Does(atwork.Action{Tool: "Read", On: "internal/week.go", Since: time.Date(2026, 12, 31, 8, 0, 0, 0, time.UTC)})
+	hears(c, `"action":{"tool":"Read","on":"internal/week.go","since":"2026-12-31T08:00:00Z"}`)
+	last := a.connect(t, "", "")
+	hears(last, `"tool":"Read"`) // whoever comes later knows it too
+	work.End()
+	hears(c, "[]")
+	hears(a.connect(t, "", ""), "[]")
+	if _, now, err := a.s.ListTasksAndSeq(t.Context(), nil, true); err != nil || now != seq {
+		t.Errorf("the store has gone from change %d to %d (%v), want none", seq, now, err)
 	}
 }
