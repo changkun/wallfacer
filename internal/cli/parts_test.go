@@ -18,6 +18,12 @@ const (
 	server = module + "internal/server"
 )
 
+// What the edge runs, see specs/shared/core-api-and-clients.md.
+const (
+	core = module + "internal/core"
+	api  = module + "internal/handler"
+)
+
 // inPart reports whether a package is the part or one below it.
 func inPart(pkg, part string) bool { return pkg == part || strings.HasPrefix(pkg, part+"/") }
 
@@ -26,6 +32,7 @@ func TestParts(t *testing.T) {
 	all := importsOf(t)
 	t.Run("only the command line knows them", func(t *testing.T) { onlyTheCommandLineKnowsThem(t, all) })
 	t.Run("the server has nothing of the computer", func(t *testing.T) { theServerHasNothingOfTheComputer(t, all) })
+	t.Run("the core knows of no request", func(t *testing.T) { theCoreKnowsOfNoRequest(t, all) })
 	t.Run("the core signs nobody in", func(t *testing.T) { theCoreSignsNobodyIn(t, all) })
 }
 
@@ -43,8 +50,10 @@ func importsOf(t *testing.T) map[string][]string {
 			imports[fields[0]] = fields[1:]
 		}
 	}
-	if imports[edge] == nil || imports[server] == nil {
-		t.Fatal("a part of wallfacer is not among the packages; the test no longer sees it")
+	for _, part := range []string{edge, server, core, api} {
+		if imports[part] == nil {
+			t.Fatalf("%s is not among the packages; the test no longer sees it", part)
+		}
 	}
 	return imports
 }
@@ -63,8 +72,8 @@ func reached(imports map[string][]string, from string) map[string]string {
 	return way
 }
 
-// The core knows neither part, and neither part knows the other. Only the
-// command line puts them together.
+// The core and its API know neither part, and neither part knows the other. Only
+// the command line puts them together.
 func onlyTheCommandLineKnowsThem(t *testing.T, all map[string][]string) {
 	for pkg, imports := range all {
 		for _, part := range []string{edge, server} {
@@ -85,7 +94,7 @@ func onlyTheCommandLineKnowsThem(t *testing.T, all map[string][]string) {
 func theServerHasNothingOfTheComputer(t *testing.T, all map[string][]string) {
 	way := reached(all, server)
 	for _, name := range []string{
-		"agentsession", "envconfig", "executor", "github", "handler", "harness", "pkg/gitbranch", "pkg/pty", "runner", "shipping", "workspace",
+		"agentsession", "core", "envconfig", "executor", "github", "handler", "harness", "pkg/gitbranch", "pkg/pty", "runner", "shipping", "workspace",
 	} {
 		pkg := module + "internal/" + name
 		if _, exists := all[pkg]; !exists {
@@ -94,6 +103,23 @@ func theServerHasNothingOfTheComputer(t *testing.T, all map[string][]string) {
 		if way[pkg] != "" {
 			t.Errorf("the server has %s: %s", pkg, way[pkg])
 		}
+	}
+}
+
+// The API is above the core. What answers requests is not in the core, however far away, and the
+// core itself has nothing of HTTP.
+func theCoreKnowsOfNoRequest(t *testing.T, all map[string][]string) {
+	way := reached(all, core)
+	for _, above := range []string{api, edge, server, module + "internal/apicontract", module + "internal/reply"} {
+		if _, exists := all[above]; !exists {
+			t.Errorf("there is no package %s any more; name the one that took its place", above)
+		}
+		if way[above] != "" {
+			t.Errorf("the core has %s: %s", above, way[above])
+		}
+	}
+	if slices.Contains(all[core], "net/http") {
+		t.Errorf("%s imports net/http", core)
 	}
 }
 
