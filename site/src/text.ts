@@ -142,7 +142,7 @@ export const en: Text = {
   facts: {
     title: 'Data, models and costs',
     rows: [
-      { name: 'Data', text: 'Wallfacer is a single program. Tasks, history and settings are kept on your computer, in <code>~/.wallfacer</code>. You need no Wallfacer account.' },
+      { name: 'Data', text: 'Wallfacer is a single program. Tasks, history and settings are kept on your computer, in <code>~/.latere</code>. You need no Wallfacer account.' },
       { name: 'Models', text: 'Use an account that you have, with Latere, Claude, OpenAI, Grok Build or another provider, or models on your own computer. You choose one model for everything, or another for a single task.' },
       { name: 'Permissions', text: 'Agents run with all the permissions of your user account. Run Wallfacer only on machines you trust.' },
       { name: 'Costs', text: 'A task shows what it has cost, if its agent reports it. You can give a task a budget of time or dollars. The agent plans with it, but nothing stops when it is used up.' },
@@ -251,7 +251,7 @@ export const zh: Text = {
   facts: {
     title: '数据、模型和费用',
     rows: [
-      { name: '数据', text: 'Wallfacer 是单个程序。任务、历史和设置保存在你电脑上的 <code>~/.wallfacer</code> 中，不需要注册 Wallfacer 账号。' },
+      { name: '数据', text: 'Wallfacer 是单个程序。任务、历史和设置保存在你电脑上的 <code>~/.latere</code> 中，不需要注册 Wallfacer 账号。' },
       { name: '模型', text: '使用你已有的账号：Latere、Claude、OpenAI、Grok Build、其他服务商，或者你电脑上的模型。可以为所有任务选一个模型，也可以为单个任务另选。' },
       { name: '权限', text: 'Agent 以你的用户账号的全部权限运行。请只在你信任的电脑上运行 Wallfacer。' },
       { name: '费用', text: '任务会显示已经产生的费用，前提是所用的 agent 会报告费用。可以给任务设定时间或金额的预算。Agent 会按预算安排工作，但预算用完时不会自动停止。' },
