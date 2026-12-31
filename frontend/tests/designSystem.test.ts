@@ -419,7 +419,7 @@ describe('what a component may set by itself', () => {
 
   it('a side list has the ground beside the page, and nothing that lies on a card or in a text', () => {
     const beside = [
-      /^(BoardColumn|FilesList|PageList|PaneRail|SpecList)\.vue /, /^dock\.css /, /^tokens\.css /,
+      /^(BoardColumn|BoardLanes|FilesList|PageList|PaneRail|SpecList)\.vue /, /^dock\.css /, /^tokens\.css /,
       /^(excalidraw\.css|WeekView\.vue) /, // left as they were
     ];
     expect(where('--bg-sunk').filter((at) => !beside.some((b) => b.test(at)))).toEqual([]);

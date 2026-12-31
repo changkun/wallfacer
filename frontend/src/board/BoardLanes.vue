@@ -64,7 +64,7 @@ const widths = computed(() => {
   z-index: 2;
   width: fit-content;
   min-width: 100%;
-  padding: 4px 0;
+  padding: 4px;
 }
 .lanes__head {
   display: flex;
@@ -72,33 +72,36 @@ const widths = computed(() => {
   gap: 8px;
   min-width: 0;
   height: 32px;
-  padding: 0 4px; /* the mark begins where the cards do */
+  padding: 0 4px 0 18px; /* the mark stands above the words of the cards */
 }
 .lanes__controls {
-  --beside: 6px;
-  margin: 0 calc(-1 * var(--beside)) 0 auto;
+  margin-left: auto;
   white-space: nowrap;
 }
 .lanes__over {
   margin-top: 12px;
 }
-/* As wide as its cells, so that the room at the end of the page comes after them. */
+/* As wide as its cells, so that the room at the end of the page comes after them. Its ground is
+   that of a column. */
 .lane {
   width: fit-content;
   min-width: 100%;
+  padding: 6px 4px 4px;
+  border-radius: var(--r-xl);
+  background: var(--bg-sunk);
 }
 .lane + .lane {
-  margin-top: 12px;
+  margin-top: var(--sp-3);
 }
 .lane__head {
   position: sticky;
-  left: 0;
-  display: inline-flex;
+  left: 12px;
+  display: flex;
   align-items: center;
   gap: 8px;
-  height: max(32px, var(--touch));
-  margin-left: -7px;
-  padding: 0 8px;
+  height: max(26px, var(--touch));
+  margin: 0 4px 2px;
+  padding: 0 14px;
   border: none;
   border-radius: var(--r-sm);
   background: none;

@@ -48,8 +48,8 @@ the text, the cost, the spec and all notes. A group is offered when it divides t
 moment, and stays offered while it is chosen. `grouping.ts` decides what is shown: without anything
 that divides the tasks there are no lanes, neither in the menu nor on the page, and a list without
 groups becomes columns by status, since one column would be a list. The lanes and the columns each
-keep their own group, so that a look at the lanes changes nothing of the columns. In a list, a
-group with nothing in it goes; a column stays.
+keep their own group, so that a look at the lanes changes nothing of the columns. A lane has the
+ground that a column has. In a list, a group with nothing in it goes; a column stays.
 
 The browser keeps what differs from the usual view (`stores/display.ts`), and what is no choice
 any more counts as not chosen. What was kept before there were lanes is taken over once in
