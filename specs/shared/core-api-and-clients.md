@@ -40,7 +40,9 @@ flowchart TB
     api["API of a computer<br/>edge, handler, apicontract"]
     core["Core<br/>core, work, runner, store, agentsession, …"]
     system["System<br/>processes, terminal, notices, sleep"]
+    files[("Files<br/>~/.latere, the repositories")]
     api --> core --> system
+    core --> files
     api --> system
   end
   subgraph shared["wallfacer web: where a team meets"]
@@ -92,6 +94,15 @@ type Board struct {
 
 func (b *Board) CreateTask(w http.ResponseWriter, r *http.Request)
 ```
+
+### Where it is kept
+
+- **A computer has files and no database**, with the app as with `wallfacer run`: tasks, chats and
+  settings in `~/.latere`, code and specs in the repositories. The core reads and writes
+  them. A client asks the API and opens none of them itself.
+- **The server has a database**, because many people change the same there. It runs no agent and
+  has no code, so it needs no `internal/core`. What it has to decide in the same way as a computer
+  is in packages that both use: `teamboard`, `rules`, `joining`, `coordinator`.
 
 ### What belongs where
 
