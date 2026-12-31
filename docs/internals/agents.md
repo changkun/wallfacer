@@ -184,9 +184,23 @@ The server shows this list in the console. `internal/core/offers.go` asks for it
 
 The commands that the agent runs do not get the keys (`withoutKeys`).
 
+### The agent at latere.ai
+
+With a sign-in at latere.ai and without a key, the same program is a client of the agent that Latere publishes for everybody. That agent thinks at latere.ai and uses its tools here, through the [connection of this computer](https://github.com/latere-ai/latere-cli/blob/main/docs/devices.md), which the `latere` command or Latere Studio keeps. It has three levels in the place of models, `latere/quick`, `latere/thorough` and `latere/sustained` (`internal/harness/hosted.go`), and `builtin.Main` goes to `runHosted` for them.
+
+- **Whether it can work** is asked by `internal/atlatere`: who is signed in, for themself and not for an organization, whether the computer is connected, and whether the folder of the work is shared. It reads this from the socket of the connection and changes nothing. The edge hands the answer to the runner, for the folder with the working copies; the run asks again for its own folder. What is missing is a sentence for the person, with a command where one helps.
+- **It is chosen last.** `Computer.Account` takes any other account that is ready first, so a sign-in changes nothing for whoever has one.
+- **It gets no text that anybody can have written.** Work that needs an agent without tools (`Need.Toolless`), or one away from the work (`Need.Apart`), goes to another account, because this agent can read what the person has connected at latere.ai, and nothing here can take that from it. Without another account such work fails with `errNotHosted`.
+- **A run is one turn of a session there.** The session ID is that of the harness, so a task goes on with it. A session that has ended, that is gone or that has another folder is `SessionLost`.
+- **What it asks for is answered at once** (`note` and `answer` in `hosted.go`): a tool for files or commands on this computer is allowed as far as the permission of the run goes, and everything else is refused.
+- **Its folder is that of the whole task** (`Request.Room`), because the commands get no variables and can write in no other place. `circumstances` tells it so in the first message, with the paths that the variables would have. In a working copy it cannot use git, whose files are outside of that folder; Wallfacer commits.
+- **When the run is stopped, the session is told to stop.** A program that is killed cannot do that. The next run of the task then stops what is left before it says something; until then the agent goes on.
+
+`internal/builtin/platform_test.go` stands in for latere.ai, and `internal/atlatere/atlateretest` for the connection.
+
 ### Its conversations
 
-They are in `~/.latere/topos`, which the server names in the request (`Request.Sessions`). Every entry is written as it happens, so an agent that was killed goes on with all that it has done. When a conversation becomes too long for the model, its older part is replaced by a summary, and an event says so. `tidy` removes those that nobody has used for 30 days. They are not in a [backup](../guide/backup.md): without its conversation, an agent is told the work again.
+Those of the models that it asks itself are in `~/.latere/topos`, which the server names in the request (`Request.Sessions`). Every entry is written as it happens, so an agent that was killed goes on with all that it has done. When a conversation becomes too long for the model, its older part is replaced by a summary, and an event says so. `tidy` removes those that nobody has used for 30 days. They are not in a [backup](../guide/backup.md): without its conversation, an agent is told the work again.
 
 Topos could keep each state of the files as a commit in the repository of the person. That is switched off, because Wallfacer makes the commits of a task itself.
 

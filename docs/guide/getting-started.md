@@ -6,11 +6,12 @@ This page leads from the installation to a first answer about your project and a
 
 - macOS, Linux or Windows.
 - **Git**. A folder without git works too, but without branches, merging and pushing. On Windows, install [Git for Windows](https://gitforwindows.org): with an API key of Latere, the commands of an agent run in the shell that comes with it.
-- **One account** for the models that your agents use. With an API key of Latere there is nothing else to install. For the others, Wallfacer uses the program of the provider:
+- **One account** for the models that your agents use. With an API key of Latere there is nothing else to install. For most others, Wallfacer uses the program of the provider:
 
 | Account | What to install |
 |---|---|
 | Latere, with an API key | Nothing |
+| Latere, with a sign-in, on macOS or Linux | The `latere` command; see [The agent at latere.ai](configuration.md#the-agent-at-latereai) |
 | Claude, with a subscription or an API key | Claude Code: `npm i -g @anthropic-ai/claude-code` |
 | OpenAI, with a ChatGPT plan or an API key | Codex: `npm i -g @openai/codex` |
 | Grok Build | [Grok Build](https://docs.grok.com/build/overview) for the terminal |
@@ -66,7 +67,7 @@ If a task fails, its card says why; **Resume** and **Retry** try it again.
 
 Everything above works without an account, and Wallfacer asks for none. To share [comments on specs](comments.md#in-a-team) with others, or a board with your team, connect the computer to a server that one of you runs: enter its address in **Settings › Organizations**. [Connecting to a server](plan.md#connecting-to-a-server) has the steps.
 
-If you have an account at latere.ai, sign in from the menu at the bottom of the sidebar: it shows a code, which you confirm on the page of latere.ai. Without the console, run `wallfacer auth login` in a terminal.
+If you have an account at latere.ai, sign in from the menu at the bottom of the sidebar: it shows a code, which you confirm on the page of latere.ai. Without the console, run `wallfacer auth login` in a terminal. With this sign-in, the [agent at latere.ai](configuration.md#the-agent-at-latereai) can work on your tasks without an API key.
 
 There is one sign-in for the computer. The console, `wallfacer auth login` and the `latere` command share it, and whoever signs in or out with one of them does so for all. **Sign out** ends the sign-in; `latere logout` also disconnects the computer from Latere and deletes the model keys that the `latere` command has made.
 

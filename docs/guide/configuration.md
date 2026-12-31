@@ -44,13 +44,13 @@ While you sign in or a test runs, it says so there as well. A row without a word
 
 | Account | Sign in | In place of that |
 |---|---|---|
-| **Latere** | | An API key, which you [create on the platform](https://platform.latere.ai/console/keys); the base URL |
+| **Latere** | **Sign in**, for the [agent at latere.ai](#the-agent-at-latereai) | An API key for the models, which you [create on the platform](https://platform.latere.ai/console/keys); the base URL |
 | **Claude** | **Sign in**, or `claude auth login` in a terminal | An API key, or a token from `claude setup-token`; the API base URL |
 | **OpenAI** | **Sign in**, or `codex login` in a terminal | An API key; the API base URL |
 | **Grok Build** | `grok login` in a terminal | An API key of xAI |
 | **Other providers** | In a terminal; see [below](#other-providers) | |
 
-**Sign in** starts Claude Code or Codex, which opens the page of the provider in the browser of this computer. The program keeps the sign-in and renews it, so it is the same one that you have in a terminal. If no page opens, run the command that is shown there.
+For Claude and OpenAI, **Sign in** starts Claude Code or Codex, which opens the page of the provider in the browser of this computer. The program keeps the sign-in and renews it, so it is the same one that you have in a terminal. If no page opens, run the command that is shown there.
 
 If there is more than one way to get in, the first of these counts:
 
@@ -70,6 +70,31 @@ Wallfacer runs the models of an account through a program on this computer, such
 The models of Latere are those that you have chosen for its key. The list has the newest ones of each maker, and **Older** the others.
 
 Agents run with all the permissions of your user account. Run Wallfacer only on machines you trust.
+
+#### The agent at latere.ai
+
+With an account at latere.ai, its agent can work on your tasks and answer in chats without an API key. It runs at latere.ai and uses the files and commands of this computer, in folders that you share with it. The credit of your account pays for it.
+
+1. Install the [`latere` command](https://github.com/latere-ai/latere-cli#install), on macOS or Linux.
+2. Press **Sign in** in the row **Latere** and confirm the code. If you are [signed in](getting-started.md#signing-in) already, there is no button. The agent works for a personal account only, not for an organization.
+3. Connect this computer, and share the folder with the working copies of the tasks. The row shows the command for yours:
+
+   ```bash
+   latere devices connect --folder ~/.latere/worktrees
+   ```
+
+   The first time it lists what you allow, and you confirm it. The agent works as long as this command runs. [Its documentation](https://github.com/latere-ai/latere-cli/blob/main/docs/devices.md) describes the rest. Latere Studio can connect the computer too.
+4. Press **Check**. The models **Quick**, **Thorough** and **Sustained** are now in the list, from the cheapest to the best. **Auto** uses **Thorough**, but only while no other account is connected.
+
+Before you use it:
+
+- **What the agent reads is sent to latere.ai and saved there**, in the log of the conversation. It can read everything in the folders you share, also a file with passwords such as `.env`.
+- **In a task or chat, nobody is asked** before the agent changes a file or runs a command in these folders. It can read what is in the services connected to your account at latere.ai, but Wallfacer allows it no changes there.
+- **For a chat, share the folders of the workspace too**, under `folders` in `~/.config/latere/device.yaml`. The agent can change files only in the first of them.
+- **Commands reach only the hosts that you allow**; see [The network](https://github.com/latere-ai/latere-cli/blob/main/docs/devices.md#the-network). In a task they cannot use git, unless you add the `.git` folder of the repository to `read_paths` in the same file, and then only to read. Wallfacer commits the work.
+- **Titles, summaries and commit messages need another account or an API key.** Without one, a task has the first words of its text as its name, and you write the commit message when you merge.
+- A conversation at latere.ai ends after 7 days. A task or chat that goes on later begins a new one there, and the agent is told what happened before.
+- If Wallfacer is killed, the agent may go on for a while. You can stop it at latere.ai, or with `latere devices pause`.
 
 #### Other providers
 
@@ -515,7 +540,7 @@ Agents get what is in the file and in the environment, except `WALLFACER_SERVER_
 
 | Variable | Description |
 |---|---|
-| `WALLFACER_MODEL` | Default model: `opus`, `gpt-6.2-sol`, `ollama/qwen3-coder`, or the name of an account (`latere`, `claude`, `openai`, `grok`, `others`) for its default model. A model of Latere has its name in front: `latere/anthropic/claude-opus-5.6`. For other providers OpenCode is used, or Pi if that is missing; `pi:ollama/qwen3-coder` always uses Pi, and `pi:` alone its default model. [Settings › Models](#models) sets this and the next two |
+| `WALLFACER_MODEL` | Default model: `opus`, `gpt-6.2-sol`, `ollama/qwen3-coder`, or the name of an account (`latere`, `claude`, `openai`, `grok`, `others`) for its default model. A model of Latere has its name in front: `latere/anthropic/claude-opus-5.6`. `latere/quick`, `latere/thorough` and `latere/sustained` are the [agent at latere.ai](#the-agent-at-latereai). For other providers OpenCode is used, or Pi if that is missing; `pi:ollama/qwen3-coder` always uses Pi, and `pi:` alone its default model. [Settings › Models](#models) sets this and the next two |
 | `WALLFACER_REVIEW_MODEL` | Model for reviews; empty: the default model |
 | `WALLFACER_SMALL_MODEL` | Model for titles, summaries and commit messages; empty: the small one of the same account (`haiku`, `gpt-6-luna`), or the default model when it has none |
 | `CLAUDE_CODE_OAUTH_TOKEN` | Claude OAuth token from `claude setup-token`; takes precedence over the API key |
@@ -526,6 +551,7 @@ Agents get what is in the file and in the environment, except `WALLFACER_SERVER_
 | `OPENAI_BASE_URL` | Custom OpenAI-compatible endpoint |
 | `LATERE_API_KEY` | API key of the Latere platform |
 | `LATERE_BASE_URL` | Another address for the models of Latere; empty: `https://api.latere.ai/v1/models` |
+| `LATERE_AGENTS_URL` | Another address for the [agent at latere.ai](#the-agent-at-latereai); empty: `https://api.latere.ai` |
 | `XAI_API_KEY` | xAI API key for Grok Build; not needed after `grok login` |
 | `OPENCODE_SERVER_PASSWORD` | Reserved for a future OpenCode server-attach path |
 

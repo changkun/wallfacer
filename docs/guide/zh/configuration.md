@@ -44,13 +44,13 @@ Agent 使用哪些模型，以及提供这些模型的账号。
 
 | 账号 | 登录 | 其他方式 |
 |---|---|---|
-| **Latere** | | API 密钥，可以[在平台上创建](https://platform.latere.ai/console/keys)；API 地址 |
+| **Latere** | **登录**，用于 [latere.ai 的 agent](#the-agent-at-latereai) | 使用模型的 API 密钥，可以[在平台上创建](https://platform.latere.ai/console/keys)；API 地址 |
 | **Claude** | **登录**，或在终端中运行 `claude auth login` | API 密钥，或用 `claude setup-token` 得到的访问令牌；API 地址 |
 | **OpenAI** | **登录**，或在终端中运行 `codex login` | API 密钥；API 地址 |
 | **Grok Build** | 在终端中运行 `grok login` | xAI 的 API 密钥 |
 | **其他服务商** | 在终端中登录，见[下文](#other-providers) | |
 
-点击**登录**会启动 Claude Code 或 Codex，由它在这台电脑的浏览器中打开服务商的页面。登录信息由这个程序保存和更新，因此与你在终端中使用的是同一个登录。如果没有打开页面，请运行那里显示的命令。
+对于 Claude 和 OpenAI，点击**登录**会启动 Claude Code 或 Codex，由它在这台电脑的浏览器中打开服务商的页面。登录信息由这个程序保存和更新，因此与你在终端中使用的是同一个登录。如果没有打开页面，请运行那里显示的命令。
 
 如果有多种访问方式，按下面的顺序使用第一个：
 
@@ -70,6 +70,31 @@ Wallfacer 通过这台电脑上的程序运行账号的模型，例如用 Claude
 可以使用哪些 Latere 的模型，取决于你为它的密钥选择了哪些。列表中是每个厂商最新的模型，其余的在**旧版本**中。
 
 Agent 以当前用户账号的全部权限运行。请只在信任的电脑上运行 Wallfacer。
+
+#### latere.ai 的 agent
+
+有 latere.ai 的账号时，不需要 API 密钥，就可以让它的 agent 完成任务、在对话中回答。它在 latere.ai 上运行，在共享给它的文件夹中使用这台电脑的文件和命令。费用从账号的余额中扣除。
+
+1. 在 macOS 或 Linux 上安装 [`latere` 命令](https://github.com/latere-ai/latere-cli#install)。
+2. 在 **Latere** 一行中点击**登录**，并确认验证码。如果已经[登录](getting-started.md#signing-in)，就没有这个按钮。这个 agent 只能用于个人账号，不能用于组织。
+3. 连接这台电脑，并共享存放任务工作副本的文件夹。这一行会显示适合这台电脑的命令：
+
+   ```bash
+   latere devices connect --folder ~/.latere/worktrees
+   ```
+
+   首次运行时，它会列出将要允许的内容，需要确认。只有这个命令在运行时，agent 才能工作。其他用法见[它的文档](https://github.com/latere-ai/latere-cli/blob/main/docs/devices.md)。也可以用 Latere Studio 连接这台电脑。
+4. 点击**检查**。模型列表中会出现**快速**、**深入**和**持久**，从最便宜的到最好的。只有没有连接其他账号时，**自动**才会使用**深入**。
+
+使用之前请注意：
+
+- **Agent 读取的内容会发送到 latere.ai，并保存在那里**的会话记录中。它可以读取共享文件夹中的所有内容，包括 `.env` 等含有密码的文件。
+- **在任务和对话中，agent 在这些文件夹中更改文件或运行命令之前不会询问**。它可以读取 latere.ai 账号所连接的服务中的内容，但 Wallfacer 不允许它在那里做任何更改。
+- **要在对话中使用，还需要共享工作区的文件夹**，写在 `~/.config/latere/device.yaml` 的 `folders` 中。Agent 只能更改其中第一个文件夹中的文件。
+- **命令只能访问允许的主机**，见[网络](https://github.com/latere-ai/latere-cli/blob/main/docs/devices.md#the-network)。在任务中，命令不能使用 git；把仓库的 `.git` 文件夹加入同一文件的 `read_paths` 后，可以用 git 读取，但不能写入。提交由 Wallfacer 完成。
+- **标题、总结和提交说明需要另一个账号或 API 密钥**。没有时，任务以它的前几个词为名称，合并时需要自己写提交说明。
+- latere.ai 上的会话在 7 天后结束。之后继续的任务或对话会在那里开始新的会话，并把之前的经过告诉 agent。
+- 如果 Wallfacer 被强制结束，agent 可能还会继续运行一段时间。可以在 latere.ai 上停止它，或运行 `latere devices pause`。
 
 #### 其他服务商
 
@@ -515,7 +540,7 @@ Agent 会得到文件和环境中的变量，但不包括 `WALLFACER_SERVER_API_
 
 | 变量 | 说明 |
 |---|---|
-| `WALLFACER_MODEL` | 默认模型：`opus`、`gpt-6.2-sol`、`ollama/qwen3-coder`，或者用账号的名称（`latere`、`claude`、`openai`、`grok`、`others`）表示它的默认模型。Latere 的模型在前面加上 Latere 的名称：`latere/anthropic/claude-opus-5.6`。其他服务商的模型用 OpenCode 运行，没有安装 OpenCode 时用 Pi；`pi:ollama/qwen3-coder` 总是使用 Pi，单独的 `pi:` 表示 Pi 的默认模型。[设置 › 模型](#models)会设置这个变量和下面两个 |
+| `WALLFACER_MODEL` | 默认模型：`opus`、`gpt-6.2-sol`、`ollama/qwen3-coder`，或者用账号的名称（`latere`、`claude`、`openai`、`grok`、`others`）表示它的默认模型。Latere 的模型在前面加上 Latere 的名称：`latere/anthropic/claude-opus-5.6`。`latere/quick`、`latere/thorough` 和 `latere/sustained` 是 [latere.ai 的 agent](#the-agent-at-latereai)。其他服务商的模型用 OpenCode 运行，没有安装 OpenCode 时用 Pi；`pi:ollama/qwen3-coder` 总是使用 Pi，单独的 `pi:` 表示 Pi 的默认模型。[设置 › 模型](#models)会设置这个变量和下面两个 |
 | `WALLFACER_REVIEW_MODEL` | 用于评审的模型；留空时使用默认模型 |
 | `WALLFACER_SMALL_MODEL` | 用于标题、总结和提交说明的模型；留空时使用同一账号的小模型（`haiku`、`gpt-6-luna`），没有小模型时使用默认模型 |
 | `CLAUDE_CODE_OAUTH_TOKEN` | 用 `claude setup-token` 得到的 Claude OAuth 访问令牌；优先于 API 密钥 |
@@ -526,6 +551,7 @@ Agent 会得到文件和环境中的变量，但不包括 `WALLFACER_SERVER_API_
 | `OPENAI_BASE_URL` | 自定义的 OpenAI 兼容接口地址 |
 | `LATERE_API_KEY` | Latere 平台的 API 密钥 |
 | `LATERE_BASE_URL` | Latere 模型的另一个地址；留空时使用 `https://api.latere.ai/v1/models` |
+| `LATERE_AGENTS_URL` | [latere.ai 的 agent](#the-agent-at-latereai) 的另一个地址；留空时使用 `https://api.latere.ai` |
 | `XAI_API_KEY` | 用于 Grok Build 的 xAI API 密钥；运行过 `grok login` 后不需要 |
 | `OPENCODE_SERVER_PASSWORD` | 预留给以后连接 OpenCode 服务器的功能 |
 

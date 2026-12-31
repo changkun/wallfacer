@@ -118,7 +118,7 @@ The console gets the accounts with their models and the programs that run them f
 2. The task's harness for this activity (`sandbox_by_activity`), for titles, summaries and commit messages. Only the API sets it.
 3. For the work on a task, the task's own model, and then the settings. What a reviewer runs on is chosen by its hook, see [How a Review Runs](hooks.md#how-a-review-runs). For titles, summaries and commit messages it is `WALLFACER_SMALL_MODEL`, and then the small model of the account that has the default model (`Provider.Small`). An account has none when `models.go` names none, when its address is not one of the provider, or when the name of the default model says nothing about its account: nobody then knows what is there, and the default model does it.
 4. The default, `WALLFACER_MODEL`.
-5. The first account that is ready, in the order of `providers`.
+5. The first account that is ready, in the order of `taken`, and the [agent at latere.ai](agents.md#the-agent-at-latereai) only when there is no other.
 
 ### What Runs It
 
