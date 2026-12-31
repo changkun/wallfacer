@@ -35,7 +35,7 @@ func TestUpdateEnvConfig_TriggersAutoPromote(t *testing.T) {
 	h, _ := newTestHandlerWithEnv(t)
 
 	// Enable autoimplement so tryAutoPromote will act.
-	h.autoimplement.Store(true)
+	h.SetAutoimplement(true)
 
 	// Create a backlog task.
 	ctx := context.Background()

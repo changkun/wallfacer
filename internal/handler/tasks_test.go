@@ -27,6 +27,7 @@ import (
 	"latere.ai/x/wallfacer/internal/store"
 	"latere.ai/x/wallfacer/internal/store/storetest"
 	"latere.ai/x/wallfacer/internal/testenv/testrepo"
+	"latere.ai/x/wallfacer/internal/testenv/testwait"
 )
 
 func TestListTasks_InvalidFailureCategory(t *testing.T) {
@@ -1218,7 +1219,6 @@ drain2:
 func TestCreateTask_ScheduledTaskNotAutoPromotedBeforeScheduledAt(t *testing.T) {
 	t.Parallel()
 	h := newTestHandler(t)
-	h.SetAutoimplement(true)
 
 	futureTime := time.Now().Add(24 * time.Hour)
 	body, _ := json.Marshal(map[string]any{
@@ -1242,7 +1242,7 @@ func TestCreateTask_ScheduledTaskNotAutoPromotedBeforeScheduledAt(t *testing.T) 
 	}
 
 	// Auto-promote must not advance the task to in_progress.
-	h.tryAutoPromote(context.Background())
+	startWhatCan(t, h)
 
 	got, err := h.store.GetTask(context.Background(), created.ID)
 	if err != nil {
@@ -1299,30 +1299,6 @@ func TestGetWorkspace_IncludesWatcherHealth(t *testing.T) {
 			t.Errorf("entry %d: expected healthy bool, got %T", i, m["healthy"])
 		} else if !healthy {
 			t.Errorf("entry %d: expected healthy=true by default, got false", i)
-		}
-	}
-
-	// Open one breaker and verify it is reflected in the health report.
-	h.breakers["host"].recordFailure("test failure")
-
-	req2 := httptest.NewRequest(http.MethodGet, "/", nil)
-	w2 := httptest.NewRecorder()
-	h.GetWorkspace(w2, req2)
-
-	var resp2 map[string]any
-	if err := json.UnmarshalRead(w2.Body, &resp2, jsonopt.Read); err != nil {
-		t.Fatalf("decode 2: %v", err)
-	}
-	health2 := resp2["watcher_health"].([]any)
-	for _, entry := range health2 {
-		m := entry.(map[string]any)
-		if m["name"] == "host" {
-			if m["healthy"].(bool) {
-				t.Error("expected host to be unhealthy after opening breaker")
-			}
-			if m["last_reason"] != "test failure" {
-				t.Errorf("expected last_reason=%q, got %q", "test failure", m["last_reason"])
-			}
 		}
 	}
 }
@@ -1451,10 +1427,16 @@ func TestCancelTask_RemovesOnlyOrphanedEntry(t *testing.T) {
 
 // TestAutoPromote_PromotesAfterOrphanedDepCleared verifies that after A and B are
 // both cancelled (removing them from C.DependsOn), the auto-promoter promotes C.
+// startWhatCan switches on that tasks start by themselves, and waits until those have that can.
+func startWhatCan(t *testing.T, h *Board) {
+	t.Helper()
+	wantResponse(t, callRoute(t, h.UpdateAutomation, http.MethodPatch, "/automation", `{"autoimplement":true}`), http.StatusOK, `"autoimplement":true`)
+	testwait.For(t, func() bool { return len(h.PendingBackground()) == 0 })
+}
+
 func TestAutoPromote_PromotesAfterOrphanedDepCleared(t *testing.T) {
 	t.Parallel()
 	h := newTestHandler(t)
-	h.SetAutoimplement(true)
 	ctx := context.Background()
 
 	a, _ := h.store.CreateTaskWithOptions(ctx, store.TaskCreateOptions{Prompt: "a"})
@@ -1468,7 +1450,7 @@ func TestAutoPromote_PromotesAfterOrphanedDepCleared(t *testing.T) {
 	}
 
 	// Auto-promoter should NOT promote C yet because B is still blocking.
-	h.tryAutoPromote(ctx)
+	startWhatCan(t, h)
 	cTask, _ := h.store.GetTask(ctx, c.ID)
 	if cTask.Status != store.TaskStatusBacklog {
 		t.Errorf("expected C still in backlog (B not done), got %s", cTask.Status)
@@ -1478,7 +1460,7 @@ func TestAutoPromote_PromotesAfterOrphanedDepCleared(t *testing.T) {
 	_ = h.store.ForceUpdateTaskStatus(ctx, b.ID, store.TaskStatusDone)
 
 	// Auto-promoter should now promote C (no remaining deps).
-	h.tryAutoPromote(ctx)
+	startWhatCan(t, h)
 	cTask, _ = h.store.GetTask(ctx, c.ID)
 	if cTask.Status == store.TaskStatusBacklog {
 		t.Errorf("expected C promoted after B done, still in backlog")

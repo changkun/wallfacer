@@ -57,6 +57,7 @@ func TestGitStatusStream_FetchesWhileSomebodyLooks(t *testing.T) {
 		gitRun(t, other, "commit", "--allow-empty", "-m", "one more")
 		gitRun(t, other, "push", "origin", "main")
 	}
+	const every = 3 * time.Minute // how often a remote is asked while somebody looks
 	synctest.Test(t, func(t *testing.T) {
 		rec := newSyncSSERecorder()
 		ended, leave := startStream(t, h.GitStatusStream, rec, "/api/git/stream")
@@ -72,20 +73,20 @@ func TestGitStatusStream_FetchesWhileSomebodyLooks(t *testing.T) {
 		wantLast("when the page is opened", "1")
 
 		push()
-		time.Sleep(fetchEvery + fetchLook + gitPollInterval)
+		time.Sleep(every + every/2)
 		wantLast("some minutes later", "2")
 
 		gitRun(t, repo, "remote", "set-url", "origin", origin+"-is-away")
 		push()
-		time.Sleep(2 * fetchEvery)
+		time.Sleep(2 * every)
 		wantLast("while the remote is away", "2")
 		gitRun(t, repo, "remote", "set-url", "origin", origin)
-		time.Sleep(4 * fetchEvery)
+		time.Sleep(4 * every)
 		wantLast("when the remote is back", "3")
 
 		gitRun(t, repo, "branch", "--unset-upstream")
 		push()
-		time.Sleep(2 * fetchEvery)
+		time.Sleep(2 * every)
 		if got := gitRun(t, repo, "rev-list", "--count", "HEAD..origin/main"); got != "3" {
 			t.Errorf("a branch that follows none has fetched: %s commits, want 3", got)
 		}

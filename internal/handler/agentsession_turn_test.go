@@ -110,7 +110,9 @@ type turnFixture struct {
 	session *agentsession.Runtime
 	agent   *scriptedAgent
 	runner  *runnertest.MockRunner
-	dir     string // storage directory of the agent sessions
+
+	configDir string
+	dir       string // storage directory of the agent sessions
 }
 
 // beginTurn makes the session busy with a turn of the given thread.
@@ -136,15 +138,16 @@ func newTurnFixtureWithStore(t *testing.T, s *store.Store, workspaces []string, 
 	t.Helper()
 	agent := &scriptedAgent{turns: turns}
 	runner := &runnertest.MockRunner{Backend: agent, On: runnertest.Ready()}
-	f := turnFixtureOf(newHandler(t, s, runner, t.TempDir(), workspaces, nil), agent, runner)
+	configDir := t.TempDir()
+	f := turnFixtureOf(newHandler(t, s, runner, configDir, workspaces, nil), agent, runner, configDir)
 	firstChat(t, f.session)
 	return f
 }
 
-func turnFixtureOf(b *Board, agent *scriptedAgent, runner *runnertest.MockRunner) *turnFixture {
+func turnFixtureOf(b *Board, agent *scriptedAgent, runner *runnertest.MockRunner, configDir string) *turnFixture {
 	return &turnFixture{
 		h: b, store: b.store, session: b.agentSession, agent: agent, runner: runner,
-		dir: filepath.Join(b.configDir, "agent-sessions", b.key),
+		configDir: configDir, dir: filepath.Join(configDir, "agent-sessions", workspacetest.DataKey),
 	}
 }
 
@@ -752,10 +755,14 @@ func TestAgentTurn_NewSpecsOfAProject(t *testing.T) {
 		t.Fatal(err)
 	}
 	f.sendAccepted(t, map[string]any{"message": "split it"})
+	all, err := projects.List()
+	if err != nil {
+		t.Fatal(err)
+	}
 	for path, want := range map[string]string{
 		"specs/local/cache.md": reports.ID, "specs/local/cache/keys.md": reports.ID, "specs/local/login/links.md": login.ID, "specs/local/old.md": project.First,
 	} {
-		if got := f.h.projectOfSpec(ws, path); got != want {
+		if got, _ := project.OfSpec(all, project.Spec{Folder: ws, Path: path}); got != want {
 			t.Errorf("%s is in %q, want %q", path, got, want)
 		}
 	}
@@ -854,7 +861,7 @@ func TestAgentTurn_EveryProgram(t *testing.T) {
 			if asked := f.agent.launches()[1]; asked.Harness != id || want.SessionID == "" || asked.SessionID != want.SessionID {
 				t.Errorf("the next message went to %s with the session %q, want %s with %q", asked.Harness, asked.SessionID, id, want.SessionID)
 			}
-			used, err := store.ReadAgentSessionUsage(f.h.configDir, f.h.key, time.Time{})
+			used, err := store.ReadAgentSessionUsage(f.configDir, workspacetest.DataKey, time.Time{})
 			if err != nil || len(used) != 2 {
 				t.Fatalf("%d records of use, %v, want one for each reply", len(used), err)
 			}
@@ -877,7 +884,7 @@ func TestAgentTurn_EveryProgram(t *testing.T) {
 func TestAgentTurn_UseThatCannotBeStored(t *testing.T) {
 	t.Parallel()
 	f := newTurnFixture(t, []string{t.TempDir()}, scriptedTurn{stdout: agentReply("s1", "Yes.")})
-	replaceWithDir(t, store.AgentSessionUsagePath(f.h.configDir, f.h.key))
+	replaceWithDir(t, store.AgentSessionUsagePath(f.configDir, workspacetest.DataKey))
 	f.sendAccepted(t, map[string]any{"message": "can it be done?"})
 	if msgs := f.messages(t); len(msgs) != 2 || msgs[1].Content != "Yes." {
 		t.Errorf("messages = %+v, want the reply", msgs)
@@ -913,7 +920,7 @@ func TestAgentTurn_FailureIsNotUse(t *testing.T) {
 		stdout: `{"type":"result","is_error":true,"result":"boom","session_id":"s1","total_cost_usd":0.001}`,
 	})
 	f.sendAccepted(t, map[string]any{"message": "can it be done?"})
-	used, err := store.ReadAgentSessionUsage(f.h.configDir, f.h.key, time.Time{})
+	used, err := store.ReadAgentSessionUsage(f.configDir, workspacetest.DataKey, time.Time{})
 	if err != nil || len(used) != 0 {
 		t.Errorf("%d records of use, %v, want none", len(used), err)
 	}
@@ -929,8 +936,7 @@ func TestAgentTurn_AMessageOfAnEarlierVersion(t *testing.T) {
 		t.Fatal(err)
 	}
 	// The next start of the server reads it.
-	next := turnFixtureOf(newHandler(t, f.store, f.runner, f.h.configDir, f.h.Folders(), nil), f.agent, f.runner)
-	next.h.answerWaiting()
+	next := turnFixtureOf(newHandler(t, f.store, f.runner, f.configDir, f.h.Folders(), nil), f.agent, f.runner, f.configDir)
 	testwait.For(t, func() bool { return len(next.messages(t)) == 2 })
 	if asked := f.agent.launches(); len(asked) != 1 || asked[0].Harness != harness.Codex {
 		t.Errorf("asked %+v, want codex once", asked)
@@ -1133,14 +1139,14 @@ func TestAgentTurn_TaskThatStartsMeanwhile(t *testing.T) {
 	t.Parallel()
 	for name, tc := range map[string]struct {
 		change func(s *store.Store, id uuid.UUID) error
-		reason failure
+		reason string
 	}{
 		"started": {func(s *store.Store, id uuid.UUID) error {
 			return s.ForceUpdateTaskStatus(t.Context(), id, store.TaskStatusInProgress)
-		}, failChatTaskStarted},
+		}, "The text of this task can no longer be changed, because the task has already started. Create a new task instead."},
 		"deleted": {func(s *store.Store, id uuid.UUID) error {
 			return s.DeleteTask(t.Context(), id, "")
-		}, failChatTaskGone},
+		}, "The task of this chat no longer exists. Start a new chat."},
 	} {
 		t.Run(name, func(t *testing.T) {
 			var f *turnFixture
@@ -1158,7 +1164,7 @@ func TestAgentTurn_TaskThatStartsMeanwhile(t *testing.T) {
 
 			msgs := f.messages(t)
 			if len(msgs) != 3 || msgs[1].Content != "new" || msgs[1].PlanRound != 0 ||
-				msgs[2].Role != "system" || msgs[2].Content != tc.reason.Message() {
+				msgs[2].Role != "system" || msgs[2].Content != tc.reason {
 				t.Errorf("messages = %+v, want the reply without a round and why the task kept its prompt", msgs)
 			}
 			if task, err := f.store.GetTask(t.Context(), uuid.MustParse(id)); err == nil && task.Prompt != "seed" {
@@ -1357,7 +1363,7 @@ func TestAgentTurn_StaysInItsWorkspace(t *testing.T) {
 				stdout:   agentSays("/spec-new specs/local/flow.md title=\"Flow\"\nBody.") + agentReply("s1", reply),
 				onLaunch: func() { openTestBoard(t, h, other.ID) },
 			}}
-			f := turnFixtureOf(openTestBoard(t, h, own.ID), agent, runner)
+			f := turnFixtureOf(openTestBoard(t, h, own.ID), agent, runner, configDir)
 			firstChat(t, f.session)
 			_, conversation := f.thread(t)
 			body := map[string]any{"message": "write it"}
@@ -1366,7 +1372,7 @@ func TestAgentTurn_StaysInItsWorkspace(t *testing.T) {
 				body["focused_task"] = id
 			}
 			f.sendAccepted(t, body)
-			f.h.background.Wait()
+			testwait.For(t, func() bool { return len(f.h.PendingBackground()) == 0 })
 
 			if taskMode {
 				if task, _ := f.store.GetTask(t.Context(), uuid.MustParse(id)); task.Prompt != "Done." {
@@ -1382,7 +1388,7 @@ func TestAgentTurn_StaysInItsWorkspace(t *testing.T) {
 				t.Errorf("messages = %+v (err %v), want the message and its reply", msgs, err)
 			}
 			for group, want := range map[string]int{own.DataKey: 1, other.DataKey: 0} {
-				if recs, err := store.ReadAgentSessionUsage(f.h.configDir, group, time.Time{}); err != nil || len(recs) != want {
+				if recs, err := store.ReadAgentSessionUsage(configDir, group, time.Time{}); err != nil || len(recs) != want {
 					t.Errorf("usage records of %q = %d (err %v), want %d", group, len(recs), err, want)
 				}
 			}
@@ -1451,7 +1457,8 @@ func TestAgentTurn_FirstChat(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	f := turnFixtureOf(newHandler(t, s, runner, t.TempDir(), []string{t.TempDir()}, nil), agent, runner)
+	configDir := t.TempDir()
+	f := turnFixtureOf(newHandler(t, s, runner, configDir, []string{t.TempDir()}, nil), agent, runner, configDir)
 	chats := f.session.Sessions()
 
 	wantResponse(t, callRoute(t, f.h.SendAgentMessage, http.MethodPost, "/x", `{"message":" "}`), http.StatusBadRequest, "chat_message_empty")

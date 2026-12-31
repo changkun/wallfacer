@@ -17,6 +17,7 @@ import (
 	"time"
 
 	"latere.ai/x/wallfacer/internal/pkg/jsonopt"
+	"latere.ai/x/wallfacer/internal/workspace/workspacetest"
 )
 
 // listPages returns what the list of the pages says, by the path of each file on the disk.
@@ -116,7 +117,7 @@ func TestPages_ThatCannotBeRead(t *testing.T) {
 		t.Skip("Windows says of a folder in a file that it is missing")
 	}
 	b := newStaticWorkspaceHandler(t, []string{t.TempDir()})
-	writeExplorerFile(t, b.workspace.DataDir, b.key, "a file where the data are")
+	writeExplorerFile(t, b.workspace.DataDir, workspacetest.DataKey, "a file where the data are")
 	wantResponse(t, callRoute(t, b.ListPages, http.MethodGet, "/", ""), http.StatusInternalServerError, "pages_unreadable")
 }
 

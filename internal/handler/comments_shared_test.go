@@ -239,7 +239,11 @@ func TestTeamComments_NotOnSpecsInTheApp(t *testing.T) {
 	if err := os.Rename(filepath.Join(kim.folder, "specs"), filepath.Join(kim.folder, "notes")); err != nil {
 		t.Fatal(err)
 	}
-	spectest.Write(t, filepath.Dir(kim.h.readySpecPlaces(t.Context())[0].Dir), "specs/cache.md", kims)
+	place := kim.h.specPlaces()[0]
+	if err := kim.h.workspace.Specs().Ready(t.Context(), place); err != nil {
+		t.Fatal(err)
+	}
+	spectest.Write(t, filepath.Dir(place.Dir), "specs/cache.md", kims)
 	if made := kim.threads(kim.h.BeginComment, http.MethodPost, small(7))[0]; made.Shared || made.From != 7 {
 		t.Errorf("Kim has %+v", made)
 	}
@@ -290,7 +294,11 @@ func TestTeamComments_WithoutTheTeam(t *testing.T) {
 				h.SetHost(signedOut{})
 			}
 			for _, there := range bob.relay().ThreadsForRepo(commentRepo) {
-				team.Comments.HandleInbound(frame(speccomment.Event{Op: speccomment.OpCreate, Repo: commentRepo, Thread: &there}))
+				said, err := json.Marshal(speccomment.Event{Type: coordinator.FrameSpecComment, Op: speccomment.OpCreate, Repo: commentRepo, Thread: &there}, jsonopt.Write)
+				if err != nil {
+					t.Fatal(err)
+				}
+				team.Comments.HandleInbound(said)
 			}
 		})
 		c.folder = bob.folder

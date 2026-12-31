@@ -21,7 +21,6 @@ func TestEnvKeyringSettingsAndTestIsolation(t *testing.T) {
 	keyring.MockInit()
 	t.Cleanup(keyring.MockInit)
 	h, path := newTestHandlerWithEnv(t)
-	h.envFile = path
 	put := httptest.NewRecorder()
 	h.UpdateEnvConfig(put, httptest.NewRequest(http.MethodPut, "/api/env", strings.NewReader(`{"secret_store":"keyring","api_key":"provider-secret-value"}`)))
 	if put.Code != 204 {
@@ -106,8 +105,7 @@ func TestASecretIsRemovedByItsName(t *testing.T) {
 
 func TestEnvRejectsUnknownSecretStore(t *testing.T) {
 	t.Parallel()
-	h, path := newTestHandlerWithEnv(t)
-	h.envFile = path
+	h, _ := newTestHandlerWithEnv(t)
 	w := httptest.NewRecorder()
 	h.UpdateEnvConfig(w, httptest.NewRequest(http.MethodPut, "/api/env", strings.NewReader(`{"secret_store":"invalid"}`)))
 	if w.Code != 422 {

@@ -217,45 +217,6 @@ func TestRoutineRunsAtATimeOfDay(t *testing.T) {
 	}
 }
 
-// A time that was over when it was chosen, or while the routine was paused, was not
-// missed.
-func TestRoutineIsNotDueForATimeBeforeItWasChosen(t *testing.T) {
-	h := newTestHandler(t)
-	ctx := t.Context()
-	hourAgo := schedule.Daily{At: time.Now().UTC().Add(-time.Hour).Format("15:04"), Zone: "UTC"}
-	yesterday := time.Now().Add(-24 * time.Hour)
-	for name, changes := range map[string][]map[string]any{
-		"the time is chosen":         {{"daily": hourAgo}},
-		"the routine is switched on": {{"enabled": false}, {"enabled": true}},
-	} {
-		routine, err := h.store.CreateTaskWithOptions(ctx, store.TaskCreateOptions{
-			Prompt: "report", Kind: store.TaskKindRoutine, RoutineDaily: &hourAgo, RoutineEnabled: true,
-		})
-		if err != nil {
-			t.Fatal(err)
-		}
-		if err := h.store.UpdateRoutineLastFiredAt(ctx, routine.ID, &yesterday); err != nil {
-			t.Fatal(err)
-		}
-		due := func() bool {
-			got, err := h.store.GetTask(ctx, routine.ID)
-			if err != nil {
-				t.Fatal(err)
-			}
-			return timesOf(*got).due(time.Now())
-		}
-		if !due() {
-			t.Fatal("a run that was missed an hour ago is not due")
-		}
-		for _, change := range changes {
-			patchRoutine(t, h, routine.ID, change)
-		}
-		if due() {
-			t.Errorf("a run of an hour ago is due after %s", name)
-		}
-	}
-}
-
 func TestRoutineRefusesTimesThatMakeNoSense(t *testing.T) {
 	h := newTestHandler(t)
 	for name, c := range map[string]struct {

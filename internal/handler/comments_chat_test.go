@@ -63,7 +63,7 @@ func TestComments_OnASpec(t *testing.T) {
 	c := newWaitingChats(t)
 	spectest.Write(t, c.folder, "specs/cache.md", cacheSpec)
 	first := c.comment("specs/cache.md", "Which cache?")
-	if first.State != comments.Given || first.Receiver.Kind != toChat || first.Receiver.Name != "Cache" {
+	if first.State != comments.Given || first.Receiver.Kind != "chat" || first.Receiver.Name != "Cache" {
 		t.Fatalf("the comment is %+v with %+v", first, first.Receiver)
 	}
 	asked := c.answers(1, "[Focused spec: specs/cache.md]")
@@ -110,8 +110,11 @@ func TestComments_OnASpecOfAProject(t *testing.T) {
 	first := c.comment("specs/cache/files.md", "Which cache?")
 	c.answers(1, "specs/cache.md").end()
 	c.free()
-	if in := c.h.projectOfChat(t.Context(), first.Receiver.ID); in != reports.ID {
-		t.Errorf("the chat is in %q", in)
+	chats := decodeResponse[threadList](t, callRoute(t, c.h.ListAgentSessions, http.MethodGet, "/x", "")).Threads
+	if !slices.ContainsFunc(chats, func(chat threadSummary) bool {
+		return chat.ID == first.Receiver.ID && chat.Project == reports.ID
+	}) {
+		t.Errorf("the chats are %+v", chats)
 	}
 }
 
@@ -137,7 +140,7 @@ func TestComments_TheChatOfASpec(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	if got := *c.now(threads[0].ID).Receiver; got != (commentReceiver{Kind: toChat}) {
+	if got := *c.now(threads[0].ID).Receiver; got != (commentReceiver{Kind: "chat"}) {
 		t.Errorf("without a chat, the comment goes to %+v", got)
 	}
 }

@@ -13,7 +13,9 @@ import (
 
 	"latere.ai/x/wallfacer/internal/pkg/watcher"
 	"latere.ai/x/wallfacer/internal/runner"
+	"latere.ai/x/wallfacer/internal/runner/runnertest"
 	"latere.ai/x/wallfacer/internal/store"
+	"latere.ai/x/wallfacer/internal/store/storetest"
 	"latere.ai/x/wallfacer/internal/testenv/testwait"
 	"latere.ai/x/wallfacer/internal/workspace/workspacetest"
 )
@@ -45,9 +47,32 @@ func openTestBoard(t testing.TB, h *Handler, workspace string) *Board {
 		}
 		leave()
 		h.Close()
-		h.background.Wait()
+		testwait.For(t, func() bool { return len(h.PendingBackground()) == 0 })
 	})
 	return b
+}
+
+// newTestHandlerWithMockRunner creates a Handler backed by a temp-dir store and
+// a MockRunner (not a real Runner), so individual fields can be
+// configured per-test.
+func newTestHandlerWithMockRunner(t *testing.T, mock *runnertest.MockRunner) (*Board, *store.Store) {
+	t.Helper()
+	// t.TempDir registers its removal first, so it runs after the compaction
+	// wait below (cleanups run last-in first-out), and it fails the test if
+	// the directory cannot be removed rather than leaving it under TMPDIR.
+	storeDir := t.TempDir()
+	s, err := storetest.NewFileStore(t, storeDir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	// Wait for any background compaction before the store dir is removed.
+	t.Cleanup(s.WaitCompaction)
+
+	h := newHandler(t, s, mock, t.TempDir(), nil, nil)
+	// What the handler does in the background writes events after the status that
+	// a test waits for.
+	t.Cleanup(h.background.Wait)
+	return h, s
 }
 
 func TestBackground_WaitsForWatchersAndGoroutines(t *testing.T) {

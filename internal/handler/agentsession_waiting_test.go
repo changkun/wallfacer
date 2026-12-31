@@ -129,7 +129,7 @@ func (c *waitingChats) crash() {
 
 // listed is the file with the messages that wait.
 func (c *waitingChats) listed() string {
-	return filepath.Join(c.configDir, "agent-sessions", c.h.key, "waiting.json")
+	return filepath.Join(c.configDir, "agent-sessions", workspacetest.DataKey, "waiting.json")
 }
 
 // free waits until the agent has nothing left to answer.

@@ -6,6 +6,7 @@ package handler
 import (
 	"context"
 	"encoding/json/v2"
+	"errors"
 	"maps"
 	"testing"
 	"time"
@@ -622,5 +623,46 @@ func TestRoutineNextRunEqual(t *testing.T) {
 				t.Errorf("routineNextRunEqual = %v, want %v", got, tc.want)
 			}
 		})
+	}
+}
+
+// A time that was over when it was chosen, or while the routine was paused, was not
+// missed.
+func TestRoutineIsNotDueForATimeBeforeItWasChosen(t *testing.T) {
+	h := newTestHandler(t)
+	ctx := t.Context()
+	hourAgo := schedule.Daily{At: time.Now().UTC().Add(-time.Hour).Format("15:04"), Zone: "UTC"}
+	yesterday := time.Now().Add(-24 * time.Hour)
+	for name, change := range map[string]func(id uuid.UUID) error{
+		"the time is chosen": func(id uuid.UUID) error { return h.store.UpdateRoutineDaily(ctx, id, hourAgo) },
+		"the routine is switched on": func(id uuid.UUID) error {
+			return errors.Join(h.store.UpdateRoutineEnabled(ctx, id, false), h.store.UpdateRoutineEnabled(ctx, id, true))
+		},
+	} {
+		routine, err := h.store.CreateTaskWithOptions(ctx, store.TaskCreateOptions{
+			Prompt: "report", Kind: store.TaskKindRoutine, RoutineDaily: &hourAgo, RoutineEnabled: true,
+		})
+		if err != nil {
+			t.Fatal(err)
+		}
+		if err := h.store.UpdateRoutineLastFiredAt(ctx, routine.ID, &yesterday); err != nil {
+			t.Fatal(err)
+		}
+		due := func() bool {
+			got, err := h.store.GetTask(ctx, routine.ID)
+			if err != nil {
+				t.Fatal(err)
+			}
+			return timesOf(*got).due(time.Now())
+		}
+		if !due() {
+			t.Fatal("a run that was missed an hour ago is not due")
+		}
+		if err := change(routine.ID); err != nil {
+			t.Fatal(err)
+		}
+		if due() {
+			t.Errorf("a run of an hour ago is due after %s", name)
+		}
 	}
 }

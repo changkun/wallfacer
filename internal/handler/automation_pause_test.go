@@ -49,3 +49,15 @@ func TestWatcherBreaker(t *testing.T) {
 		}
 	})
 }
+
+// TestWatcherHealth_SaysWhatHasPaused has a watcher fail, which the state of the workspace says.
+func TestWatcherHealth_SaysWhatHasPaused(t *testing.T) {
+	t.Parallel()
+	h := newTestHandler(t)
+	h.breakers["host"].recordFailure("test failure")
+	for _, entry := range h.state(t.Context()).WatcherHealth {
+		if failed := entry.Name == "host"; entry.Healthy == failed || (entry.LastReason == "test failure") != failed {
+			t.Errorf("the state of the workspace has %+v", entry)
+		}
+	}
+}

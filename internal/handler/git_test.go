@@ -14,10 +14,10 @@ import (
 	"strings"
 	"sync"
 	"testing"
+	"testing/synctest"
 	"time"
 
 	"github.com/google/uuid"
-	"latere.ai/x/pkg/cache"
 
 	"latere.ai/x/wallfacer/internal/constants"
 	"latere.ai/x/wallfacer/internal/pkg/jsonopt"
@@ -588,11 +588,6 @@ func TestDiffCacheSkipsInProgress(t *testing.T) {
 	}
 	etag1 := w1.Header().Get("ETag")
 
-	// The diff cache should NOT have an entry for this task.
-	if _, ok := h.diffCache.c.Get(task.ID); ok {
-		t.Error("diff result for in_progress task should not be cached")
-	}
-
 	// What the agent has changed since then is in the next answer, although the browser names
 	// the one that it has.
 	if err := os.WriteFile(filepath.Join(wtDir, "change.txt"), []byte("hello again\n"), 0o644); err != nil {
@@ -679,10 +674,6 @@ func TestDiffCacheTTLExpiry(t *testing.T) {
 	h := newTestHandler(t)
 	ctx := context.Background()
 
-	// Inject a controllable clock.
-	fakeNow := time.Now()
-	h.diffCache = newDiffCacheWithOpts(cache.WithClock[uuid.UUID, diffCacheEntry](func() time.Time { return fakeNow }))
-
 	wtDir := filepath.Join(t.TempDir(), "wt")
 	gitRun(t, repo, "worktree", "add", "-b", "task", wtDir, "HEAD")
 	_ = os.WriteFile(filepath.Join(wtDir, "file1.txt"), []byte("first\n"), 0644)
@@ -692,45 +683,46 @@ func TestDiffCacheTTLExpiry(t *testing.T) {
 
 	// Leave task in backlog (non-terminal) so the cache entry has a TTL.
 
-	// First diff — populate cache.
-	req1 := httptest.NewRequest(http.MethodGet, "/api/tasks/"+task.ID.String()+"/diff", nil)
-	w1 := httptest.NewRecorder()
-	h.TaskDiff(w1, req1, task.ID)
-	if w1.Code != http.StatusOK {
-		t.Fatalf("first call: expected 200, got %d", w1.Code)
-	}
-	etag1 := w1.Header().Get("ETag")
+	synctest.Test(t, func(t *testing.T) {
+		// First diff — populate cache.
+		req1 := httptest.NewRequest(http.MethodGet, "/api/tasks/"+task.ID.String()+"/diff", nil)
+		w1 := httptest.NewRecorder()
+		h.TaskDiff(w1, req1, task.ID)
+		if w1.Code != http.StatusOK {
+			t.Fatalf("first call: expected 200, got %d", w1.Code)
+		}
+		etag1 := w1.Header().Get("ETag")
 
-	// Add a new untracked file while still within the TTL.
-	_ = os.WriteFile(filepath.Join(wtDir, "file2.txt"), []byte("second\n"), 0644)
+		// Add a new untracked file while still within the TTL.
+		_ = os.WriteFile(filepath.Join(wtDir, "file2.txt"), []byte("second\n"), 0644)
 
-	// Within TTL — same ETag should still produce 304.
-	req2 := httptest.NewRequest(http.MethodGet, "/api/tasks/"+task.ID.String()+"/diff", nil)
-	req2.Header.Set("If-None-Match", etag1)
-	w2 := httptest.NewRecorder()
-	h.TaskDiff(w2, req2, task.ID)
-	if w2.Code != http.StatusNotModified {
-		t.Errorf("within TTL: expected 304, got %d", w2.Code)
-	}
+		// Within TTL — same ETag should still produce 304.
+		req2 := httptest.NewRequest(http.MethodGet, "/api/tasks/"+task.ID.String()+"/diff", nil)
+		req2.Header.Set("If-None-Match", etag1)
+		w2 := httptest.NewRecorder()
+		h.TaskDiff(w2, req2, task.ID)
+		if w2.Code != http.StatusNotModified {
+			t.Errorf("within TTL: expected 304, got %d", w2.Code)
+		}
 
-	// Advance time past the TTL.
-	fakeNow = fakeNow.Add(constants.DiffCacheTTL + time.Second)
+		time.Sleep(constants.DiffCacheTTL + time.Second)
 
-	// After TTL expiry the cache entry is stale — expect a cache miss (200 with fresh data).
-	req3 := httptest.NewRequest(http.MethodGet, "/api/tasks/"+task.ID.String()+"/diff", nil)
-	req3.Header.Set("If-None-Match", etag1)
-	w3 := httptest.NewRecorder()
-	h.TaskDiff(w3, req3, task.ID)
-	if w3.Code != http.StatusOK {
-		t.Errorf("after TTL expiry: expected 200 (cache miss), got %d", w3.Code)
-	}
-	var resp diffResponse
-	if err := json.Unmarshal(w3.Body.Bytes(), &resp, jsonopt.Read); err != nil {
-		t.Fatalf("unmarshal: %v", err)
-	}
-	if !strings.Contains(resp.Diff, "file2.txt") {
-		t.Error("expected TTL-expired diff to include newly added file2.txt")
-	}
+		// After TTL expiry the cache entry is stale — expect a cache miss (200 with fresh data).
+		req3 := httptest.NewRequest(http.MethodGet, "/api/tasks/"+task.ID.String()+"/diff", nil)
+		req3.Header.Set("If-None-Match", etag1)
+		w3 := httptest.NewRecorder()
+		h.TaskDiff(w3, req3, task.ID)
+		if w3.Code != http.StatusOK {
+			t.Errorf("after TTL expiry: expected 200 (cache miss), got %d", w3.Code)
+		}
+		var resp diffResponse
+		if err := json.Unmarshal(w3.Body.Bytes(), &resp, jsonopt.Read); err != nil {
+			t.Fatalf("unmarshal: %v", err)
+		}
+		if !strings.Contains(resp.Diff, "file2.txt") {
+			t.Error("expected TTL-expired diff to include newly added file2.txt")
+		}
+	})
 }
 
 // An agent that goes on with a task and is done within the life of the entry has

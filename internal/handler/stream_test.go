@@ -131,29 +131,6 @@ func (w *nonFlushingWriter) Body() string                { return w.body.String(
 
 // --- Additional StreamLogs coverage tests ---
 
-// newTestHandlerWithMockRunner creates a Handler backed by a temp-dir store and
-// a MockRunner (not a real Runner), so individual fields can be
-// configured per-test.
-func newTestHandlerWithMockRunner(t *testing.T, mock *runnertest.MockRunner) (*Board, *store.Store) {
-	t.Helper()
-	// t.TempDir registers its removal first, so it runs after the compaction
-	// wait below (cleanups run last-in first-out), and it fails the test if
-	// the directory cannot be removed rather than leaving it under TMPDIR.
-	storeDir := t.TempDir()
-	s, err := storetest.NewFileStore(t, storeDir)
-	if err != nil {
-		t.Fatal(err)
-	}
-	// Wait for any background compaction before the store dir is removed.
-	t.Cleanup(s.WaitCompaction)
-
-	h := newHandler(t, s, mock, t.TempDir(), nil, nil)
-	// What the handler does in the background writes events after the status that
-	// a test waits for.
-	t.Cleanup(h.background.Wait)
-	return h, s
-}
-
 // TestStreamLogs_UnknownTask verifies that StreamLogs returns 404 for unknown task IDs.
 func TestStreamLogs_UnknownTask(t *testing.T) {
 	t.Parallel()
@@ -183,7 +160,11 @@ func TestStreamLogs_InProgress_NoFlusher(t *testing.T) {
 func TestStreamLogs_InProgress_NoLiveReader_ServesStoredLogs(t *testing.T) {
 	t.Parallel()
 	mock := &runnertest.MockRunner{}
-	h, s := newTestHandlerWithMockRunner(t, mock)
+	s, err := storetest.NewFileStore(t, t.TempDir())
+	if err != nil {
+		t.Fatal(err)
+	}
+	h := newHandler(t, s, mock, t.TempDir(), nil, nil)
 
 	ctx := context.Background()
 	task, err := s.CreateTaskWithOptions(ctx, store.TaskCreateOptions{Prompt: "stored logs while in progress"})

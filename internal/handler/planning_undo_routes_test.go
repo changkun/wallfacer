@@ -23,7 +23,7 @@ import (
 	"latere.ai/x/wallfacer/internal/spec"
 	"latere.ai/x/wallfacer/internal/store"
 	"latere.ai/x/wallfacer/internal/testenv/testwait"
-	"latere.ai/x/wallfacer/internal/workspace"
+	"latere.ai/x/wallfacer/internal/workspace/workspacetest"
 )
 
 // undo asks for the last planning round of the active thread to be undone.
@@ -187,7 +187,7 @@ func TestAgentTurn_CostsOfItsHelpers(t *testing.T) {
 	chat, _ := f.thread(t)
 	answers := func() int {
 		n := 0
-		for _, a := range f.runner.AtWork().In(f.h.id) {
+		for _, a := range f.runner.AtWork().In(f.h.ID()) {
 			if a.Kind == atwork.Chat && a.ID == chat && a.Activity == store.SandboxActivityAgentSession {
 				n++
 			}
@@ -204,7 +204,7 @@ func TestAgentTurn_CostsOfItsHelpers(t *testing.T) {
 		},
 	}}
 	work := func(job runner.Job, activity store.SandboxActivity) {
-		if job.At != (atwork.Piece{Kind: atwork.Chat, ID: chat, Workspace: f.h.id}) {
+		if job.At != (atwork.Piece{Kind: atwork.Chat, ID: chat, Workspace: f.h.ID()}) {
 			t.Errorf("%s is for %+v, want the chat %s", activity, job.At, chat)
 		}
 		job.Book(store.TurnUsageRecord{Timestamp: time.Now(), SubAgent: activity, CostUSD: 0.25})
@@ -223,7 +223,7 @@ func TestAgentTurn_CostsOfItsHelpers(t *testing.T) {
 		t.Errorf("after the answer, %d are known to answer in the chat", n)
 	}
 
-	spent, err := store.ReadAgentSessionUsage(f.h.configDir, f.h.key, time.Time{})
+	spent, err := store.ReadAgentSessionUsage(f.configDir, workspacetest.DataKey, time.Time{})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -235,8 +235,9 @@ func TestAgentTurn_CostsOfItsHelpers(t *testing.T) {
 	if want := []string{"agent-session", "commit_message", "title"}; !slices.Equal(by, want) {
 		t.Errorf("booked for %q, want %q", by, want)
 	}
-	if stat := spendingOfRounds(workspace.Workspace{}, spent); stat.Usage.Count != 1 || stat.Usage.CostUSD < 0.5 {
-		t.Errorf("the chats have %+v, want one answer with the costs of all", stat.Usage)
+	stats := decodeResponse[StatsResponse](t, callRoute(t, f.h.GetStats, http.MethodGet, "/stats", ""))
+	if of := stats.AgentSessions[workspacetest.DataKey].Usage; of.Count != 1 || of.CostUSD < 0.5 {
+		t.Errorf("the chats have %+v, want one answer with the costs of all", of)
 	}
 }
 

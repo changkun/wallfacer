@@ -28,7 +28,7 @@ func TestGetEnvConfig_DefaultMaxParallel(t *testing.T) {
 	_ = json.UnmarshalRead(w.Body, &resp, jsonopt.Read)
 
 	// The settings show the limit that holds.
-	if got := h.maxConcurrentTasks(); resp.MaxParallelTasks != got || got != 3 {
+	if got := h.state(t.Context()).ParallelLimit; resp.MaxParallelTasks != got || got != 3 {
 		t.Errorf("the settings say %d, the limit is %d, want 3", resp.MaxParallelTasks, got)
 	}
 }

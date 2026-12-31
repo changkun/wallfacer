@@ -65,7 +65,7 @@ func TestChatStep_EveryCommandIsCarriedOut(t *testing.T) {
 	t.Parallel()
 	registry := agentsession.NewCommandRegistry()
 	for _, c := range registry.Commands() {
-		if _, asked := registry.Expand("/"+c.Name, stepSpec, nil); !asked && chatSteps[c.Name] == nil {
+		if _, asked := registry.Expand("/"+c.Name, "specs/local/dark-mode.md", nil); !asked && chatSteps[c.Name] == nil {
 			t.Errorf("nobody carries out /%s", c.Name)
 		}
 	}
@@ -103,12 +103,12 @@ func TestChatStep_Dispatch(t *testing.T) {
 func TestChatStep_DispatchRefused(t *testing.T) {
 	t.Parallel()
 	f, ws := chatAboutSpec(t, spec.StatusDrafted)
-	wantNote(t, f.command(t, "/dispatch"), failSpecNotValidated.Message())
+	wantNote(t, f.command(t, "/dispatch"), "This spec is not validated. Validate it first.")
 
 	writeFanoutSpec(t, ws, "local/dark-mode.md", "validated", "Offer a dark mode.", nil, nil)
 	writeFanoutSpec(t, ws, "local/dark-mode/colors.md", "stale", "Colors.", nil, nil)
 	writeFanoutSpec(t, ws, "local/dark-mode/switch.md", "validated", "A switch.", nil, nil)
-	wantNote(t, f.command(t, "/dispatch"), "No task was created.\n“local/dark-mode/colors.md”: "+failSpecNotValidated.Message())
+	wantNote(t, f.command(t, "/dispatch"), "No task was created.\n“local/dark-mode/colors.md”: This spec is not validated. Validate it first.")
 
 	f.wantNoAgent(t)
 	if tasks := f.store.ListTasks(t.Context(), true); len(tasks) != 0 {
@@ -295,11 +295,11 @@ func TestChatStep_WrapupRefused(t *testing.T) {
 
 	f.command(t, "/status validated")
 	f.command(t, "/dispatch")
-	wantNote(t, f.command(t, "/wrapup"), failSpecTaskOpen.Message())
+	wantNote(t, f.command(t, "/wrapup"), "A task of this spec is still open. Finish or cancel it first.")
 
 	writeFanoutSpec(t, ws, "local/dark-mode.md", "validated", "Offer a dark mode.", nil, nil)
 	writeFanoutSpec(t, ws, "local/dark-mode/colors.md", "validated", "Colors.", nil, nil)
-	wantNote(t, f.command(t, "/wrapup"), failSpecOpenBelow.Message())
+	wantNote(t, f.command(t, "/wrapup"), "A spec below this one is not complete yet. Finish or archive it first.")
 	f.wantNoAgent(t)
 }
 

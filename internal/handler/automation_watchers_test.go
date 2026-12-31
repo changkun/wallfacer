@@ -90,12 +90,9 @@ func TestUpdateEnvConfig_InvalidatesParallelLimitCache(t *testing.T) {
 	t.Parallel()
 	h, _ := newTestHandlerWithEnv(t)
 
-	// Prime the cache. Host mode caps parallelism to 1 when no explicit
-	// WALLFACER_MAX_PARALLEL is set — the value is what matters for cache
-	// invalidation, not the specific number.
-	initial := h.maxConcurrentTasks()
-	if initial < 1 {
-		t.Fatalf("initial parallel cap should be positive; got %d", initial)
+	// What the workspace says is read once and kept.
+	if initial := h.state(t.Context()).ParallelLimit; initial == 9 {
+		t.Fatalf("the limit is %d before it is set", initial)
 	}
 
 	// Call UpdateEnvConfig to change max_parallel_tasks to 9.
@@ -109,8 +106,7 @@ func TestUpdateEnvConfig_InvalidatesParallelLimitCache(t *testing.T) {
 		t.Fatalf("UpdateEnvConfig: want 204, got %d: %s", w.Code, w.Body.String())
 	}
 
-	// The cache should have been invalidated; the next call must return 9.
-	got := h.maxConcurrentTasks()
+	got := h.state(t.Context()).ParallelLimit
 	if got != newLimit {
 		t.Fatalf("after UpdateEnvConfig: want %d, got %d", newLimit, got)
 	}

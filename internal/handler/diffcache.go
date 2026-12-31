@@ -37,19 +37,8 @@ type diffCache struct {
 
 // newDiffCache creates a diffCache with production default options.
 func newDiffCache() *diffCache {
-	return newDiffCacheWithOpts()
-}
-
-// newDiffCacheWithOpts creates a diffCache with the given additional options
-// (used by tests to override eviction limits).
-func newDiffCacheWithOpts(opts ...cache.Option[uuid.UUID, diffCacheEntry]) *diffCache {
-	allOpts := []cache.Option[uuid.UUID, diffCacheEntry]{
-		cache.WithMaxSize[uuid.UUID, diffCacheEntry](constants.MaxImmutableDiffEntries),
-	}
-	allOpts = append(allOpts, opts...)
-	return &diffCache{
-		c: cache.New[uuid.UUID, diffCacheEntry](constants.DiffCacheTTL, allOpts...),
-	}
+	return &diffCache{c: cache.New(constants.DiffCacheTTL,
+		cache.WithMaxSize[uuid.UUID, diffCacheEntry](constants.MaxImmutableDiffEntries))}
 }
 
 // get returns the entry for id if there is one of the task as it is, last
