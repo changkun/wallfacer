@@ -3,6 +3,7 @@ import vue from '@vitejs/plugin-vue';
 import { cp } from 'node:fs/promises';
 import { hoverForPointers } from './scripts/hover.ts';
 import { textsInLanguage } from './scripts/i18n/plugin.ts';
+import { settingsOf } from './scripts/settings.ts';
 
 // Libraries do things that the policy of the pages forbids, and the browser
 // reports each try. Some run text as a script to find the global object, and
@@ -31,7 +32,7 @@ const wfProxy = process.env.WF_PROXY || 'http://localhost:8080';
 
 export default defineConfig({
   css: { postcss: { plugins: [hoverForPointers] } },
-  plugins: [textsInLanguage, vue(), withinPolicy, drawingFonts],
+  plugins: [textsInLanguage, vue(), withinPolicy, drawingFonts, settingsOf(wfProxy)],
   // Pre-bundle the Vue ecosystem together so esbuild's lazy __esm init keeps
   // @vue/shared's helpers (isFunction, etc.) initialized before vue-router's
   // top-level defineComponent() calls run. Without this the optimized dev
