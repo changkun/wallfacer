@@ -33,6 +33,7 @@ import (
 	"latere.ai/x/pkg/otel"
 
 	"latere.ai/x/wallfacer/internal/logger"
+	"latere.ai/x/wallfacer/internal/pkg/wholefile"
 )
 
 const (
@@ -300,7 +301,7 @@ func (k *Keeper) End(ctx context.Context) error {
 			logger.Main.WarnContext(ctx, "the sign-in is deleted on this computer, and the service has not confirmed its end", "error", err)
 		}
 	}
-	if err := os.Remove(k.file); err != nil && !errors.Is(err, fs.ErrNotExist) {
+	if err := wholefile.Remove(k.file); err != nil && !errors.Is(err, fs.ErrNotExist) {
 		return fmt.Errorf("delete the sign-in of this computer: %w", err)
 	}
 	return nil

@@ -64,7 +64,7 @@ func (k *Keeper) takeOver(ctx context.Context) error {
 			return err
 		}
 	}
-	if err := os.Remove(earlier); err != nil && !errors.Is(err, fs.ErrNotExist) {
+	if err := wholefile.Remove(earlier); err != nil && !errors.Is(err, fs.ErrNotExist) {
 		return fmt.Errorf("delete the sign-in that an earlier version has saved: %w", err)
 	}
 	return nil

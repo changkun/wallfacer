@@ -24,6 +24,7 @@ import (
 	"latere.ai/x/wallfacer/internal/auth/latere/lateretest"
 	"latere.ai/x/wallfacer/internal/auth/latere/login"
 	"latere.ai/x/wallfacer/internal/pkg/jsonopt"
+	"latere.ai/x/wallfacer/internal/pkg/wholefile"
 	"latere.ai/x/wallfacer/internal/testenv"
 	"latere.ai/x/wallfacer/internal/testenv/testwait"
 )
@@ -64,7 +65,7 @@ type signInFile struct {
 
 func in(t *testing.T, file string) signInFile {
 	t.Helper()
-	content, err := os.ReadFile(file)
+	content, err := wholefile.Read(file)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -310,6 +311,45 @@ func TestEnd(t *testing.T) {
 			t.Errorf("the service takes the sign-in: %v", !away)
 		}
 	}
+}
+
+// The latere command has the file open for the moment in which it reads it, and waits for nobody.
+// Windows neither replaces nor deletes it then. Everywhere else this passes by itself.
+func TestWhileTheLatereCommandReads(t *testing.T) {
+	file := computer(t)
+	service := lateretest.NewService(t)
+	service.LetTokensLast(time.Minute)
+	first := service.SaveSignIn(file, "latere-cli")
+	service.LetTokensLast(time.Hour)
+	k := open(t, service)
+
+	read(t, file)
+	if _, err := k.Token(t.Context()); err != nil || in(t, file).Refresh == first {
+		t.Errorf("the sign-in was not renewed: %v", err)
+	}
+	read(t, file)
+	if err := k.End(t.Context()); err != nil {
+		t.Errorf("End = %v", err)
+	}
+	if _, err := os.Stat(file); !errors.Is(err, os.ErrNotExist) {
+		t.Errorf("the sign-in is still there: %v", err)
+	}
+}
+
+// read has the file open for a while.
+func read(t *testing.T, file string) {
+	t.Helper()
+	reading, err := os.Open(file)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var done sync.WaitGroup
+	done.Add(1)
+	time.AfterFunc(50*time.Millisecond, func() {
+		defer done.Done()
+		_ = reading.Close()
+	})
+	t.Cleanup(done.Wait)
 }
 
 // A file that nobody can read is no reason to say that nobody is signed in. Signing out and signing

@@ -60,6 +60,24 @@ func TestRename_WhileSomebodyReads(t *testing.T) {
 	}
 }
 
+// Windows deletes no file that is open.
+func TestRemove_WhileSomebodyReads(t *testing.T) {
+	file := filepath.Join(t.TempDir(), "kept.json")
+	if err := os.WriteFile(file, []byte("a"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	readFor(t, 50*time.Millisecond, file)
+	if err := Remove(file); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := os.Stat(file); !errors.Is(err, fs.ErrNotExist) {
+		t.Errorf("the file is still there: %v", err)
+	}
+	if err := Remove(file); !errors.Is(err, fs.ErrNotExist) {
+		t.Errorf("a file that is not there: %v", err)
+	}
+}
+
 // readFor has a file open for some time.
 func readFor(t *testing.T, limit time.Duration, file string) {
 	t.Helper()

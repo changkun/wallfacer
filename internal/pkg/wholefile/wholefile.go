@@ -59,6 +59,11 @@ func Rename(from, to string) error {
 	return whenFree(to, func() error { return os.Rename(from, to) })
 }
 
+// Remove deletes a file that others read. Windows deletes none that somebody has open.
+func Remove(file string) error {
+	return whenFree(file, func() error { return os.Remove(file) })
+}
+
 func whenFree(file string, write func() error) error {
 	_, err := WhenFree(nil, func() (struct{}, error) {
 		defer toWrite(file)()
