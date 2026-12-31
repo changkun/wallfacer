@@ -40,8 +40,7 @@ var (
 		"Linear could not be disconnected. See the server log.")
 )
 
-// SetLinear gives the handler the connection to Linear. Without one, nothing here asks
-// Linear.
+// SetLinear sets the connection to Linear. Without one, nothing here asks Linear.
 func (h *Handler) SetLinear(c *linear.Connection) { h.linear = c }
 
 // LinearConnection answers GET /api/linear with the state of the connection.

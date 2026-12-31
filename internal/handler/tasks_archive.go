@@ -86,8 +86,7 @@ func (h *Handler) taskRecord(t store.TaskRecord) taskRecord {
 	return rec
 }
 
-// SetTombstoneRetention tells the handler for how many days a deleted task is
-// kept.
+// SetTombstoneRetention sets for how many days a deleted task is kept.
 func (h *Handler) SetTombstoneRetention(days int) { h.retentionDays = days }
 
 // GetTask answers GET …/tasks/{id} with a task that is live, archived or

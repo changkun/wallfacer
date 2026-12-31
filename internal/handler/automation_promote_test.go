@@ -15,8 +15,8 @@ import (
 	"latere.ai/x/wallfacer/internal/store"
 )
 
-// newTestHandlerWithRegistry creates a Handler backed by a temp-dir store,
-// a minimal runner, and a real metrics registry for counter assertions.
+// newTestHandlerWithRegistry returns a board with a store in a temporary folder, a
+// minimal runner, and a real registry of metrics whose counters a test reads.
 func newTestHandlerWithRegistry(t *testing.T) (*Board, *metrics.Registry) {
 	t.Helper()
 	s, r := runnertest.Real(t)

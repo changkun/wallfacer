@@ -18,7 +18,7 @@ import (
 
 // flowRegistry returns the merged built-in + user-authored flow
 // registry. Prefers the runner's registry when a runner is wired so
-// the handler sees exactly the same catalog the dispatcher executes
+// the console sees exactly the same catalog the dispatcher executes
 // against. Tests without a runner fall back to a built-in-only
 // singleton.
 var (

@@ -7,7 +7,7 @@ import "sync"
 
 // lazy is a single value computed on first read and again after Invalidate.
 // It is what the parallelism caps need: the env file is parsed once, not on
-// every task launch, and re-parsed only after the settings handler writes it.
+// every task launch, and re-parsed only after the settings were saved.
 type lazy[T any] struct {
 	mu    sync.Mutex
 	val   T

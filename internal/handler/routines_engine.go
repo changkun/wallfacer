@@ -302,13 +302,11 @@ func (b *Board) fireDueRoutine(ctx context.Context, id uuid.UUID) {
 //
 // Every early-return path that detects a card the engine should not keep
 // tracking (card missing, no longer a routine, in a stopped lane, or
-// archived) MUST call unregisterRoutine before returning. That single
-// chokepoint replaces the historical web of per-handler unregister calls.
-// If any code path transitions a routine to a terminal status without
-// notifying the engine (runner recovery, autoimplement bulk transitions, a
-// future handler that forgets, or the 250 ms reconcile settle window),
-// the next timer tick self-cleans here. Bugs of the shape "cancelled
-// routine keeps firing" are prevented systemically, not per call site.
+// archived) MUST call unregisterRoutine before returning. If
+// anything gives a routine a terminal status without telling the engine
+// (runner recovery, autoimplement bulk transitions, a caller that forgets,
+// or the 250 ms reconcile settle window), the next timer tick cleans up
+// here, so a cancelled routine does not keep firing.
 func (b *Board) fireRoutine(ctx context.Context, routineID uuid.UUID) {
 	s := b.store
 	routineTask, err := s.GetTask(ctx, routineID)

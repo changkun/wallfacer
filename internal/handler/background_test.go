@@ -22,7 +22,7 @@ import (
 
 // newHandler returns the board of a workspace with these folders and tasks: when
 // the test ends it stops the runner, closes the board
-// and waits for the handler's own goroutines, so none of them writes to a
+// and waits for what runs in the background, so none of them writes to a
 // directory the test's cleanup has removed. Such a write would create the
 // directory again and leave it under TMPDIR.
 func newHandler(t testing.TB, s *store.Store, r runner.Interface, configDir string, workspaces []string, reg *metrics.Registry) *Board {
@@ -52,9 +52,8 @@ func openTestBoard(t testing.TB, h *Handler, workspace string) *Board {
 	return b
 }
 
-// newTestHandlerWithMockRunner creates a Handler backed by a temp-dir store and
-// a MockRunner (not a real Runner), so individual fields can be
-// configured per-test.
+// newTestHandlerWithMockRunner returns a board whose store is in a temporary folder and
+// whose runner is the mock, which a test sets up as it needs it.
 func newTestHandlerWithMockRunner(t *testing.T, mock *runnertest.MockRunner) (*Board, *store.Store) {
 	t.Helper()
 	// t.TempDir registers its removal first, so it runs after the compaction
@@ -69,7 +68,7 @@ func newTestHandlerWithMockRunner(t *testing.T, mock *runnertest.MockRunner) (*B
 	t.Cleanup(s.WaitCompaction)
 
 	h := newHandler(t, s, mock, t.TempDir(), nil, nil)
-	// What the handler does in the background writes events after the status that
+	// What runs in the background writes events after the status that
 	// a test waits for.
 	t.Cleanup(h.background.Wait)
 	return h, s

@@ -144,6 +144,7 @@ func (f *refusal) about(ref string) *refusal {
 	return f
 }
 
+// answer answers a request that is refused.
 func (f *refusal) answer(w http.ResponseWriter, r *http.Request) {
 	if f.theirs != nil {
 		httpjson.WriteError(w, f.theirs.Status, httpjson.Error{Code: f.theirs.Code, Message: f.theirs.Message})

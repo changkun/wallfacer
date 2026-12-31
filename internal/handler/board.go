@@ -32,7 +32,7 @@ import (
 
 // A Board is one open workspace with all that belongs to it alone: its tasks,
 // its chats, its routines, and the switches and watchers of its automation. What
-// all boards share is the Handler's, which also opens and closes them, see
+// all boards share is in [Handler], which also opens and closes them, see
 // openBoard.
 type Board struct {
 	*Handler

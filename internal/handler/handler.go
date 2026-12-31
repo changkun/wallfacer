@@ -40,8 +40,7 @@ type Handler struct {
 	startTime time.Time
 	reg       *metrics.Registry
 
-	// background tracks the goroutines the handler starts and does not wait
-	// for; see goBackground.
+	// background tracks the goroutines that nobody waits for; see goBackground.
 	background inflight.Group
 
 	// teams are the organizations that this computer has joined. teamSaid tells that what one
@@ -87,7 +86,6 @@ type Handler struct {
 	// crier shows a message to the person, also when they do not look. Nil until
 	// SetCrier.
 	crier func(context.Context, notice.Notice)
-	// team is the organization that sees some workspaces. It is empty until SetTeam.
 	// rules are those of the organization. Nil until SetRules.
 	rules *rules.Book
 	// hookFiles has the answers of the person to the hooks that repositories bring.

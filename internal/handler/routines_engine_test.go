@@ -240,16 +240,13 @@ func TestReconcileRoutines_UnregistersCancelledRoutines(t *testing.T) {
 // for the recurring "cancelled routine keeps firing" class of bug. It
 // exercises the path where a routine's status transitions to cancelled
 // via any route that does NOT call unregisterRoutine (runner recovery
-// paths, autoimplement bulk transitions, a future handler that forgets, or
+// paths, autoimplement bulk transitions, a caller that forgets, or
 // the 250 ms reconcile settle window). A timer that later fires must
 // both refuse to spawn AND drop the engine entry so no further timers
 // are armed. Otherwise the entry keeps re-arming forever and the UI
 // keeps showing a next-run countdown on a dead routine.
 //
-// Prior fixes — db9f851c, 09e1733e, db1316ff, dbd7ce40 — patched
-// individual handlers to call unregisterRoutine explicitly. This test
-// pins the invariant at the engine level so no future handler needs to
-// remember.
+// So no caller has to remember to unregister a routine.
 func TestFireRoutine_StoppedRoutineSelfUnregisters(t *testing.T) {
 	t.Parallel()
 	mock := &runnertest.MockRunner{}
@@ -269,9 +266,9 @@ func TestFireRoutine_StoppedRoutineSelfUnregisters(t *testing.T) {
 		t.Fatalf("pre-condition: routine must be registered")
 	}
 
-	// Flip status to cancelled WITHOUT going through any handler. This
+	// Flip status to cancelled WITHOUT telling the engine. This
 	// simulates every code path that doesn't know about the engine
-	// (runner recovery, autoimplement, future handlers) and the race window
+	// (runner recovery, autoimplement) and the race window
 	// before reconcile notices.
 	if err := s.ForceUpdateTaskStatus(ctx, routineTask.ID, store.TaskStatusCancelled); err != nil {
 		t.Fatalf("force cancel: %v", err)

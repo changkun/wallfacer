@@ -44,8 +44,7 @@ var (
 		"Enter the address of a GitHub Enterprise Server, such as https://github.example.com.")
 )
 
-// SetGitHub gives the handler the connection to GitHub. Without one, nothing here
-// asks GitHub.
+// SetGitHub sets the connection to GitHub. Without one, nothing here asks GitHub.
 func (h *Handler) SetGitHub(c *github.Connection) {
 	h.github, h.shipped = c, shipping.NewStates(c)
 }

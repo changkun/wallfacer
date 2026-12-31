@@ -38,7 +38,7 @@ var (
 		"The recording could not be read. See the server log.")
 )
 
-// SetSpeech gives the handler what the person chose to write down what is said. Without
+// SetSpeech sets what the person chose to write down what is said. Without
 // it, sound is kept as it is. What was recorded before anything was chosen is written down
 // as soon as something is.
 func (h *Handler) SetSpeech(c *speech.Choice) {
