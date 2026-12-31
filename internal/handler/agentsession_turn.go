@@ -91,7 +91,7 @@ func (b *Board) answerMessage(ctx context.Context, t agentTurn) {
 // than the last one is asked with the conversation so far in the prompt, and so
 // is one that no longer knows the session, once more.
 func (h *Handler) askAgent(ctx context.Context, t agentTurn) {
-	defer h.runner.AtWork().Begin(t.job.At, store.SandboxActivityAgentSession)()
+	defer h.runner.AtWork().Begin(t.job.At, store.SandboxActivityAgentSession).End()
 	defer t.takeDrawings()
 	session, err := t.conversation.LoadSession()
 	if err != nil {
