@@ -263,7 +263,7 @@ export function inspect({ foreign }) {
   for (const [i, row] of rows.entries()) {
     const r = row.getBoundingClientRect(), next = rows[i + 1]?.getBoundingClientRect();
     if (next && round(rows[i + 1]) > 0 && Math.abs(next.left - r.left) < 1 && Math.abs(next.top - r.bottom) < 1) say('the grounds of two rows touch', row);
-    const framed = all.find((e) => { const q = e.getBoundingClientRect(); return !row.contains(e) && !e.contains(row) && !rows.includes(e) && layer(e) === layer(row) && round(e) >= 6 && parseFloat(style(e).borderTopWidth) > 0 && q.width > 200 && q.left < r.right && q.right > r.left && Math.abs(q.top - r.bottom) < 3; });
+    const framed = all.find((e) => { const q = shown(e), { top } = e.getBoundingClientRect(); return q && !row.contains(e) && !e.contains(row) && !rows.includes(e) && layer(e) === layer(row) && round(e) >= 6 && parseFloat(style(e).borderTopWidth) > 0 && q.right - q.left > 200 && q.left < r.right && q.right > r.left && Math.abs(top - r.bottom) < 3; });
     if (framed) say('the ground of a row touches what is below it', row, `(${describe(framed)})`);
   }
 
