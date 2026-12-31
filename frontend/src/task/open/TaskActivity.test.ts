@@ -175,6 +175,14 @@ describe('the story of a task', () => {
     expect(textsIn(second)).toContain('Added: quotes');
   });
 
+  it('has no reason of an earlier attempt among those of the present one', async () => {
+    const plan = [{ turn: 1, at: today('09:10:00'), why: 'It is large.' }, { turn: 2, at: today('10:05:00'), why: 'One is missing.' }];
+    const attempt = { retired_at: today('09:30:00'), prompt: 'Greet', status: 'failed', turns: 1, cost_usd: 0 } as const;
+    await open({ turns: 2, plan, retry_history: [attempt] }, { 'GET /tasks/t1/events': historyOf(happened()) });
+    await printed(...work);
+    expect(items().filter((i) => i.startsWith('Parts'))).toEqual(['Parts: One is missing. 10:05']);
+  });
+
   it('has the files of a message, also when there are two without a text', async () => {
     const message = (n: string, name: string) => event('message', { id: n, from: { kind: 'person' }, text: '', files: [aKept(n, name)] });
     await open({}, { 'GET /tasks/t1/events': historyOf([message('m1', 'a.txt'), message('m2', 'b.txt')]) });
