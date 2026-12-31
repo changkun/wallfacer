@@ -6,8 +6,11 @@ package runner_test
 import (
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
+
+	"github.com/google/uuid"
 
 	"latere.ai/x/wallfacer/internal/homefolder"
 	"latere.ai/x/wallfacer/internal/preview"
@@ -151,6 +154,34 @@ func TestMoved_AWorktreeOfAnEarlierVersionIsTakenOver(t *testing.T) {
 	wantDone(t, next.land(task))
 	if !exists(filepath.Join(repo, "work.txt")) || !exists(filepath.Join(repo, "draft.txt")) {
 		t.Errorf("the repository has %v", dirNames(t, repo))
+	}
+}
+
+// TestMoved_AnEarlierVersionsWorktreeOfNoTask has worktrees of the repository itself whose task was
+// deleted before the folder moved, or is in no workspace that is open.
+func TestMoved_AnEarlierVersionsWorktreeOfNoTask(t *testing.T) {
+	t.Parallel()
+	repo := runner.NewRepo(t)
+	b := newEarlierBench(t, repo)
+	deleted, gone := b.asBefore(repo, store.TaskStatusWaiting)
+	commit(t, gone, "gone.txt", "gone")
+	unknown := uuid.NewString()
+	git(t, repo, "worktree", "add", "-q", "-b", "task/"+unknown[:8], filepath.Join(b.cfg.WorktreesDir, unknown, filepath.Base(repo)))
+	writeFile(t, filepath.Join(b.cfg.WorktreesDir, unknown, filepath.Base(repo), "draft.txt"), "draft")
+	if err := b.store.DeleteTask(t.Context(), deleted.ID, "not needed"); err != nil {
+		t.Fatal(err)
+	}
+	next := b.moves()
+	next.CollectWorktrees()
+	if left := dirNames(t, next.cfg.WorktreesDir); !slices.Equal(left, []string{unknown}) {
+		t.Errorf("there are the working copies %v, want the one of the task that is not known, %s", left, unknown)
+	}
+	kept := filepath.Join(next.cfg.WorktreesDir, unknown, filepath.Base(repo))
+	if status := git(t, kept, "status", "--porcelain"); status != "?? draft.txt" {
+		t.Errorf("the worktree of the task that is not known has %q", status)
+	}
+	if branches := git(t, repo, "branch", "--list", deleted.BranchName); branches != "" {
+		t.Errorf("the branch of the deleted task is left: %s", branches)
 	}
 }
 
