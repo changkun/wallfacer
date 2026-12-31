@@ -90,6 +90,7 @@ type projectHere struct {
 	AloneHeld string `json:"alone_held,omitempty"`
 }
 
+// here returns a project as it is in the workspace.
 func (b *Board) here(p project.Project) projectHere {
 	shown := projectHere{Project: p}
 	if !b.may(rules.Start) {
@@ -127,8 +128,22 @@ func (b *Board) CreateProject(w http.ResponseWriter, r *http.Request) {
 	if !ok {
 		return
 	}
-	made, err := b.store.Projects().Create(req.Name, req.Goal)
-	b.answerProject(w, r, http.StatusCreated, made, err)
+	made, refused := b.addProject(req.Name, req.Goal)
+	if refused != nil {
+		refused.answer(w, r)
+		return
+	}
+	reply.JSON(w, http.StatusCreated, made)
+}
+
+// addProject makes a project.
+func (b *Board) addProject(name, goal string) (projectHere, *refusal) {
+	made, err := b.store.Projects().Create(name, goal)
+	if err != nil {
+		return projectHere{}, projectRefusal(err)
+	}
+	b.boardsChanged()
+	return b.here(made), nil
 }
 
 // ChangeProject changes the name or the goal of a project or what its agents do by themselves,
@@ -138,23 +153,34 @@ func (b *Board) ChangeProject(w http.ResponseWriter, r *http.Request) {
 	if !ok {
 		return
 	}
-	id := projectInURL(r.PathValue("project"))
-	if d := b.Desk(); d != nil && change.IsForAll() && !d.MayChangeProject(id) {
-		fail(w, r, failProjectLead, nil)
+	changed, refused := b.reviseProject(r.Context(), projectInURL(r.PathValue("project")), *change)
+	if refused != nil {
+		refused.answer(w, r)
 		return
+	}
+	reply.JSON(w, http.StatusOK, changed)
+}
+
+// reviseProject changes a project, unless that is for its lead to do, a rule is against it, or
+// it is to be closed with open work.
+func (b *Board) reviseProject(ctx context.Context, id string, change project.Change) (projectHere, *refusal) {
+	if d := b.Desk(); d != nil && change.IsForAll() && !d.MayChangeProject(id) {
+		return projectHere{}, &refusal{failure: failProjectLead}
 	}
 	if optional.Value(change.Alone) && !b.may(rules.Start) {
-		b.against(failRuleAlone, rules.RuleAlone, false, b.Folders()...).answer(w, r)
-		return
+		return projectHere{}, b.against(failRuleAlone, rules.RuleAlone, false, b.Folders()...)
 	}
 	if optional.Value(change.Closed) {
-		if open := b.openWorkOf(r.Context(), id); open > 0 {
-			failWith(w, r, failProjectHasWork, nil, map[string]any{"open": open})
-			return
+		if open := b.openWorkOf(ctx, id); open > 0 {
+			return projectHere{}, &refusal{failure: failProjectHasWork, details: map[string]any{"open": open}}
 		}
 	}
-	changed, err := b.store.Projects().Change(id, *change)
-	b.answerProject(w, r, http.StatusOK, changed, err)
+	changed, err := b.store.Projects().Change(id, change)
+	if err != nil {
+		return projectHere{}, projectRefusal(err)
+	}
+	b.boardsChanged()
+	return b.here(changed), nil
 }
 
 // HandOnProject makes another member of the team the lead of a project.
@@ -168,15 +194,6 @@ func (b *Board) HandOnProject(w http.ResponseWriter, r *http.Request) {
 			return at.HandOn(ctx, d.Board(), r.PathValue("project"), *req)
 		})
 	}
-}
-
-func (b *Board) answerProject(w http.ResponseWriter, r *http.Request, status int, p project.Project, err error) {
-	if err != nil {
-		projectRefusal(err).answer(w, r)
-		return
-	}
-	b.boardsChanged()
-	reply.JSON(w, status, b.here(p))
 }
 
 // openWorkOf counts the tasks of a project that somebody works on or will, also somebody else
