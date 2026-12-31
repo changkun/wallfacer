@@ -110,10 +110,35 @@ func TestTheFileIsThatOfTheLatereCommand(t *testing.T) {
 	t.Run("or another one that is named", func(t *testing.T) {
 		other := filepath.Join(t.TempDir(), "other.json")
 		t.Setenv("LATERE_AUTH_TOKEN_FILE", other)
-		if path, err := login.Path(); path != other || err != nil {
+		if path, err := login.Path(os.Getenv); path != other || err != nil {
 			t.Errorf("Path = %q, %v", path, err)
 		}
 	})
+}
+
+// An agent is a program of its own, with variables that Wallfacer has set for it. It finds the same
+// sign-in by them, also when those of Wallfacer say something else.
+func TestAnotherProgramFindsTheSignInByItsVariables(t *testing.T) {
+	computer(t)
+	service := lateretest.NewService(t)
+	file := filepath.Join(t.TempDir(), "auth-token.json")
+	service.SaveSignIn(file, "latere-cli")
+	variables := map[string]string{"LATERE_AUTH_TOKEN_FILE": file, "AUTH_URL": service.URL}
+	k, err := login.Found(func(name string) string { return variables[name] })
+	if err != nil {
+		t.Fatal(err)
+	}
+	if k.File() != file || k.Who() != "u-1" {
+		t.Errorf("%q is signed in, in %s; want u-1, in %s", k.Who(), k.File(), file)
+	}
+	service.ActFor("api.latere.ai")
+	if token, err := k.Actor(t.Context(), "api.latere.ai"); err != nil || token == "" {
+		t.Errorf("Actor = %q, %v", token, err)
+	}
+	delete(variables, "AUTH_URL")
+	if k, err = login.Found(func(name string) string { return variables[name] }); err != nil || k.Who() != "" || k.Service() != login.Service {
+		t.Errorf("%q is signed in at %s (%v), with a sign-in of another service", k.Who(), k.Service(), err)
+	}
 }
 
 // A sign-in is of the person. One for an organization is what another service needs that knows its

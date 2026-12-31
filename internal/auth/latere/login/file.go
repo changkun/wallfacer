@@ -26,13 +26,14 @@ import (
 // fileVar names another file for the sign-in, for the latere command as well.
 const fileVar = "LATERE_AUTH_TOKEN_FILE"
 
-// Path returns the file that the sign-in of this computer is in. The latere command has it there
-// on every system, so it is not in the folder that a system has for settings.
-func Path() (string, error) {
-	if file := os.Getenv(fileVar); file != "" {
+// Path returns the file that the sign-in of this computer is in, for a program with some variables.
+// The latere command has it there on every system, so it is not in the folder that a system has for
+// settings.
+func Path(lookup func(name string) string) (string, error) {
+	if file := lookup(fileVar); file != "" {
 		return file, nil
 	}
-	dir := os.Getenv("XDG_CONFIG_HOME")
+	dir := lookup("XDG_CONFIG_HOME")
 	if dir == "" {
 		home, err := os.UserHomeDir()
 		if err != nil {

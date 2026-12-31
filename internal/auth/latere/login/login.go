@@ -95,19 +95,34 @@ func Settings(lookup func(name string) string) oidc.Config {
 // its address. It takes over the sign-in of an earlier Wallfacer, and when only that fails there
 // is a Keeper beside the error.
 func Open(ctx context.Context, config oidc.Config, issuer string) (*Keeper, error) {
-	file, err := Path()
+	k, err := keeperOf(os.Getenv, complete(config), issuer)
 	if err != nil {
 		return nil, err
 	}
-	config = complete(config)
+	wait, stop := context.WithTimeout(ctx, turn)
+	defer stop()
+	return k, k.takeOver(wait)
+}
+
+// Found returns what keeps the sign-in that a program with some variables finds. Nobody can sign
+// in with it. It costs little, so it can be asked for each time that something depends on the
+// sign-in.
+func Found(lookup func(name string) string) (*Keeper, error) {
+	config := complete(Settings(lookup))
+	config.RedirectURL = "" // it is for a sign-in, and the library writes into the log about it
+	return keeperOf(lookup, config, lookup("AUTH_ISSUER"))
+}
+
+func keeperOf(lookup func(name string) string, config oidc.Config, issuer string) (*Keeper, error) {
+	file, err := Path(lookup)
+	if err != nil {
+		return nil, err
+	}
 	client := oidc.New(config)
 	if client == nil {
 		return nil, errors.New("make a client of the sign-in service; check the AUTH_ variables")
 	}
-	k := &Keeper{file: file, config: config, issuer: issuer, client: client}
-	wait, stop := context.WithTimeout(ctx, turn)
-	defer stop()
-	return k, k.takeOver(wait)
+	return &Keeper{file: file, config: config, issuer: issuer, client: client}, nil
 }
 
 // complete fills in what config leaves empty.

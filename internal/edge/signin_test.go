@@ -100,7 +100,7 @@ func openPages(t *testing.T, ports ...int) (*lateretest.Service, []localPage) {
 // signInFile is where this computer has its sign-in.
 func signInFile(t *testing.T) string {
 	t.Helper()
-	file, err := login.Path()
+	file, err := login.Path(os.Getenv)
 	if err != nil {
 		t.Fatal(err)
 	}

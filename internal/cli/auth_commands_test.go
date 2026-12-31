@@ -41,7 +41,7 @@ func ownSignIn(t *testing.T) (file string) {
 	for _, k := range []string{"HOME", "USERPROFILE", "XDG_CONFIG_HOME", "AppData"} {
 		t.Setenv(k, home)
 	}
-	if file, err = login.Path(); err != nil {
+	if file, err = login.Path(os.Getenv); err != nil {
 		t.Fatal(err)
 	}
 	return file

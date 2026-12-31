@@ -19,7 +19,7 @@ type signIn struct {
 
 func whereSignIn() signIn {
 	home, homeErr := os.UserHomeDir()
-	file, fileErr := login.Path()
+	file, fileErr := login.Path(os.Getenv)
 	return signIn{home, file, errors.Join(homeErr, fileErr)}
 }
 

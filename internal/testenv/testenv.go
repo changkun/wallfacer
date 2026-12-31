@@ -98,7 +98,7 @@ const goEnvTimeout = 30 * time.Second
 const isolatedHomeVar = "WALLFACER_TESTENV_HOME"
 
 // RunIsolated runs the tests in m with HOME, USERPROFILE, XDG_CONFIG_HOME,
-// XDG_DATA_HOME, XDG_CACHE_HOME, AppData and LocalAppData pointed into a fresh
+// XDG_DATA_HOME, XDG_STATE_HOME, XDG_CACHE_HOME, AppData and LocalAppData pointed into a fresh
 // temporary directory and with every PATH directory that holds one of
 // AgentCLIs removed, removes the temporary directory, and returns the exit
 // code to pass to os.Exit. Git works in the folder a test starts it in, also
@@ -300,6 +300,7 @@ func isolate(root string) error {
 		{"USERPROFILE", root},
 		{"XDG_CONFIG_HOME", filepath.Join(root, ".config")},
 		{"XDG_DATA_HOME", filepath.Join(root, ".local", "share")},
+		{"XDG_STATE_HOME", filepath.Join(root, ".local", "state")},
 		{"XDG_CACHE_HOME", filepath.Join(root, ".cache")},
 		{"AppData", filepath.Join(root, "AppData", "Roaming")},
 		{"LocalAppData", filepath.Join(root, "AppData", "Local")},

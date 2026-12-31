@@ -25,7 +25,7 @@ import (
 // run, which is the one that makes a home of its own.
 func restoreEnvAfter(t *testing.T) {
 	t.Helper()
-	for _, k := range append([]string{"HOME", "USERPROFILE", "XDG_CONFIG_HOME", "XDG_DATA_HOME", "XDG_CACHE_HOME", "AppData", "LocalAppData", "GORACE", "GIT_CONFIG_NOSYSTEM", "GIT_CONFIG_GLOBAL", "LATERE_AUTH_TOKEN_FILE", "GIT_CONFIG_COUNT", "GIT_CONFIG_KEY_0", "GIT_CONFIG_VALUE_0", "GIT_CONFIG_KEY_1", "GIT_CONFIG_VALUE_1", "PATH"}, goEnvVars...) {
+	for _, k := range append([]string{"HOME", "USERPROFILE", "XDG_CONFIG_HOME", "XDG_DATA_HOME", "XDG_STATE_HOME", "XDG_CACHE_HOME", "AppData", "LocalAppData", "GORACE", "GIT_CONFIG_NOSYSTEM", "GIT_CONFIG_GLOBAL", "LATERE_AUTH_TOKEN_FILE", "GIT_CONFIG_COUNT", "GIT_CONFIG_KEY_0", "GIT_CONFIG_VALUE_0", "GIT_CONFIG_KEY_1", "GIT_CONFIG_VALUE_1", "PATH"}, goEnvVars...) {
 		t.Setenv(k, os.Getenv(k))
 	}
 	t.Setenv(isolatedHomeVar, "")
@@ -52,11 +52,11 @@ func TestRunIsolatedPointsPerUserLocationsIntoATempDir(t *testing.T) {
 			t.Errorf("resolve the isolated home: %v", err)
 			return 0
 		}
-		if tokenPath, err = login.Path(); err != nil {
+		if tokenPath, err = login.Path(os.Getenv); err != nil {
 			t.Errorf("resolve the token path: %v", err)
 			return 0
 		}
-		for _, resolve := range []func() (string, error){os.UserConfigDir, os.UserCacheDir} {
+		for _, resolve := range []func() (string, error){os.UserConfigDir, os.UserCacheDir, stateDir} {
 			dir, err := resolve()
 			if err != nil || !Within(dir, home) {
 				t.Errorf("per-user directory %q (err %v) is not inside the isolated home %s", dir, err, home)
@@ -373,3 +373,6 @@ func TestUseJobFolder(t *testing.T) {
 		}
 	}
 }
+
+// stateDir is where the latere command has the socket of the computer that it connects.
+func stateDir() (string, error) { return os.Getenv("XDG_STATE_HOME"), nil }
