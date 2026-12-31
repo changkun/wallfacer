@@ -371,7 +371,8 @@ its words over white, over black and over the ink of a button.
 What the browser makes of the sizes is measured: `scripts/ui-shots/inspect.mjs` takes the size and the
 weight of every visible text and of what a field shows, on every screen in every window, and names each
 that is not in the scale for this width, which it reads from the page. What has a type of its own is in
-`scripts/ui-shots/ownType.mjs`, each with its reason: the grid of a terminal, and the letter in a mark.
+`scripts/ui-shots/ownType.mjs`, each with its reason: the grid of a terminal, the whiteboard, and the letter in a mark. A page inside the
+page, such as a preview, is not measured.
 
 ## Decisions
 

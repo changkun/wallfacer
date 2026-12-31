@@ -48,7 +48,7 @@ On each screen and in each window:
 - The end of a page comes out from under the bar at the foot of a phone.
 - The window does not scroll, and a pane that is pulled beyond its end moves alone.
 - Text has enough contrast with what is behind it.
-- Text, also what a field shows, has a size of the scale for the width of the window and one of the three weights (`tokens.css`). What has a type of its own is in `ownType.mjs`, and nothing else is left out.
+- Text, also what a field shows, has a size of the scale for the width of the window and one of the three weights (`tokens.css`). What has a type of its own is in `ownType.mjs`. A page inside the page, such as a preview or an artifact, is not looked at.
 - A page has at most four sizes of text, not counting documents, code and drawings.
 - On a phone the names in a list of work begin below each other and have their line for themselves, and one with a single line is at most 46px high.
 - Text that is cut off can be read in full somewhere, for example in a tooltip.
