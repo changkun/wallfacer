@@ -36,9 +36,9 @@ const problem = computed(() => {
       <li v-for="line in lines" :key="line.key" class="way__stage" :class="{ 'way__stage--ahead': line.ahead }">
         <StateGlyph :size="14" :glyph="GLYPH_OF[line.dot]" label="" />
         <span>{{ line.name }}</span>
-        <span v-if="line.pull" class="way__fact">{{ line.text }} <PullLink :pull="line.pull" plain /></span>
+        <span v-if="line.pull" class="way__fact way__pull">{{ line.text }} <PullLink :pull="line.pull" plain /></span>
         <CommitHash v-else-if="line.commit" class="way__fact" :folder="way.folder" :commit="line.commit" />
-        <button v-else-if="line.below" type="button" class="way__fact way__more" :aria-label="t('{0}: {1}', line.name, line.text)" :aria-expanded="open === line.key" @click="open = open === line.key ? '' : line.key">
+        <button v-else-if="line.below" type="button" class="reach way__fact way__more" :aria-label="t('{0}: {1}', line.name, line.text)" :aria-expanded="open === line.key" @click="open = open === line.key ? '' : line.key">
           {{ line.text }}<AppIcon name="chevron-down" :size="12" />
         </button>
         <span v-else class="way__fact">{{ line.text }}</span>
@@ -68,9 +68,9 @@ const problem = computed(() => {
 }
 .way__stage {
   display: grid;
-  grid-template-columns: 8px minmax(0, 1fr) auto;
+  grid-template-columns: 14px minmax(0, 1fr) auto;
   align-items: center;
-  gap: 0 9px;
+  gap: 0 8px;
   min-height: 26px;
 }
 .way__stage--ahead {
@@ -80,6 +80,11 @@ const problem = computed(() => {
   color: var(--ink-3);
   font-size: var(--fs-sm);
   font-variant-numeric: tabular-nums;
+}
+.way__pull {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 4px;
 }
 .way__more {
   display: inline-flex;
@@ -103,6 +108,11 @@ const problem = computed(() => {
 .way__more[aria-expanded='true'] > svg {
   transform: rotate(180deg);
 }
+@media (max-width: 860px) {
+  .way__stage {
+    min-height: var(--touch);
+  }
+}
 .way__below {
   grid-column: 2 / -1;
   min-width: 0;
@@ -116,6 +126,6 @@ const problem = computed(() => {
 .way__actions {
   display: flex;
   flex-wrap: wrap;
-  margin: 4px 0 0 9px;
+  margin: 4px 0 0 11px;
 }
 </style>
