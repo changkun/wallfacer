@@ -95,5 +95,5 @@ func isSmall(binding agentBinding, task *store.Task) bool {
 // none.
 func needOf(role AgentRole, task *store.Task) harness.Need {
 	binding := bindingFor(role)
-	return harness.Need{Works: binding.Workspace, Toolless: binding.OnlyAnswers, Small: envconfig.IsSmall(binding.Activity) || isSmall(binding, task)}
+	return harness.Need{Works: binding.Workspace, Toolless: binding.OnlyAnswers, Apart: !binding.Workspace, Small: envconfig.IsSmall(binding.Activity) || isSmall(binding, task)}
 }

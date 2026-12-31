@@ -19,6 +19,7 @@ import (
 
 	"latere.ai/x/wallfacer/internal/account"
 	"latere.ai/x/wallfacer/internal/backup"
+	"latere.ai/x/wallfacer/internal/edge"
 	"latere.ai/x/wallfacer/internal/envconfig"
 	"latere.ai/x/wallfacer/internal/harness"
 	"latere.ai/x/wallfacer/internal/migrate"
@@ -42,7 +43,7 @@ func RunDoctor(configDir string, args []string) {
 	issues := checkFiles(at.Config, at.EnvFile)
 	issues += checkForm(at)
 	fmt.Println()
-	issues += checkAccounts(at.EnvFile)
+	issues += checkAccounts(at)
 	fmt.Println()
 	issues += checkGit()
 	fmt.Println()
@@ -90,10 +91,11 @@ func checkForm(p backup.Place) (faults int) {
 
 // checkAccounts says of each account whether agents can use its models. Only the one that they
 // use when nobody chooses has to be ready.
-func checkAccounts(envFile string) (faults int) {
-	settings, _ := envconfig.Parse(envFile) // one that cannot be read is named by checkFiles
-	values, _ := envconfig.ReadRaw(envFile)
+func checkAccounts(at backup.Place) (faults int) {
+	settings, _ := envconfig.Parse(at.EnvFile) // one that cannot be read is named by checkFiles
+	values, _ := envconfig.ReadRaw(at.EnvFile)
 	computer := settings.Computer()
+	computer.Hosted = edge.Hosted(at.Config, at.EnvFile)
 	for _, p := range harness.Providers() {
 		mark, needed := "[ ]", p.Account == computer.Account()
 		if needed {
@@ -101,7 +103,7 @@ func checkAccounts(envFile string) (faults int) {
 		}
 		on, err := computer.For(harness.Choice{Model: string(p.Account)}, harness.Need{Works: true})
 		if err == nil {
-			err = sayProgram(mark, p, on.Harness, computer.Binaries)
+			err = sayProgram(mark, p, on, computer.Binaries)
 		} else {
 			sayWhatIsMissing(mark, p, err)
 		}
@@ -120,11 +122,16 @@ func checkAccounts(envFile string) (faults int) {
 
 // sayProgram names the program that runs the models of an account, and asks it for its
 // version. The error is that it does not start.
-func sayProgram(mark string, p harness.Provider, id harness.ID, places harness.Binaries) error {
+func sayProgram(mark string, p harness.Provider, on harness.Pick, places harness.Binaries) error {
+	id := on.Harness
 	h, _ := harness.Lookup(id)
 	path, err := places.Find(id)
 	if err != nil {
 		return err // it was there a moment ago
+	}
+	if _, hosted := harness.LevelOf(on.Model); hosted && id == harness.BuiltIn() {
+		fmt.Printf("[ok] %s, with the agent of latere.ai\n", p.Label)
+		return nil
 	}
 	if id == harness.BuiltIn() {
 		fmt.Printf("[ok] %s, with %s, which is a part of Wallfacer\n", p.Label, h.Program().Name)

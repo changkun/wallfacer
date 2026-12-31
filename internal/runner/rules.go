@@ -22,6 +22,9 @@ import (
 // work in some folders it has only the accounts that the organization lets read them.
 func (r *Runner) Computer(folders ...string) harness.Computer {
 	c := r.settings().Computer()
+	if r.hosted != nil {
+		c.Hosted = r.hosted()
+	}
 	c.Only = r.rules.Of(folders...).Accounts
 	return c
 }

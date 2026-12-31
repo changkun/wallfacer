@@ -12,6 +12,7 @@ import (
 	"io"
 	"maps"
 	"os"
+	"path/filepath"
 	"slices"
 	"strings"
 	"sync"
@@ -278,7 +279,7 @@ type agentRun struct {
 // it has all that it needs, and no tool.
 func (run *agentRun) readFrom(files *material.Folder) {
 	run.dir, run.anywhere = files.Path(), false
-	run.looks, run.need.Toolless = files.Path() != "", files.Path() == ""
+	run.looks, run.need.Toolless, run.need.Apart = files.Path() != "", files.Path() == "", true
 }
 
 // material returns a folder for what an agent has to read, and what removes it.
@@ -435,7 +436,7 @@ func (r *Runner) processSpec(on harness.Pick, run agentRun) executor.Spec {
 	maps.Copy(labels, run.labels)
 	spec := executor.Spec{
 		Harness: on.Harness, Name: run.name, Labels: labels, EnvFile: r.resolveEnvFile(), Env: maps.Clone(run.env),
-		Prompt: run.prompt, Cwd: run.dir, Writable: run.writable, Model: on.Model, SessionID: run.session, Fork: run.fork,
+		Prompt: run.prompt, Cwd: run.dir, Writable: run.writable, Room: r.roomOf(run.dir), Model: on.Model, SessionID: run.session, Fork: run.fork,
 		// Without the full permission a program waits for an approval that nobody can give.
 		Permission: harness.PermissionFull, NoHelpers: run.single,
 	}
@@ -451,6 +452,17 @@ func (r *Runner) processSpec(on harness.Pick, run agentRun) executor.Spec {
 		spec.Permission = harness.PermissionReadOnly
 	}
 	return spec
+}
+
+// roomOf returns the folder below that of all worktrees in which a folder is, and nothing for a
+// folder of the person. A task has its worktrees there, and what it exchanges with this server.
+func (r *Runner) roomOf(dir string) string {
+	rel, err := filepath.Rel(r.worktreesDir, dir)
+	if err != nil || rel == "." || !filepath.IsLocal(rel) {
+		return ""
+	}
+	room, _, _ := strings.Cut(rel, string(filepath.Separator))
+	return filepath.Join(r.worktreesDir, room)
 }
 
 // recordUsage books the tokens and the cost of one run on the task and on the

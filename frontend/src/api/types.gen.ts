@@ -44,6 +44,11 @@ export interface AccountModels {
    * write-up of a note.
    */
   reads?: boolean;
+  /**
+   * Agent is that of the account when it does not work on this computer. It is absent while nobody
+   * is signed in.
+   */
+  agent?: HostedAgent;
 }
 
 /** AccountProgram is a program that runs the models of an account. */
@@ -1738,6 +1743,15 @@ export interface HookRun {
  * has been set, to nothing.
  */
 export type Hooks = Record<string, Hook[]>;
+
+/** HostedAgent is the agent at latere.ai: it is ready, or something is missing for it. */
+export interface HostedAgent {
+  ready: boolean;
+  /** a sentence */
+  missing?: string;
+  /** that a person runs for it */
+  command?: string;
+}
 
 /** An Inbox is what goes no further without the person, over all their workspaces. */
 export interface Inbox {

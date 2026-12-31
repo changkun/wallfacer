@@ -37,6 +37,18 @@ type AccountModels struct {
 	// Reads says that its agents keep the tools that read when they are given none, as for the
 	// write-up of a note.
 	Reads bool `json:"reads,omitzero"`
+	// Agent is that of the account when it does not work on this computer. It is absent while nobody
+	// is signed in.
+	Agent *HostedAgent `json:"agent,omitzero"`
+}
+
+// HostedAgent is the agent at latere.ai: it is ready, or something is missing for it.
+//
+//ts:export HostedAgent
+type HostedAgent struct {
+	Ready   bool   `json:"ready"`
+	Missing string `json:"missing,omitempty"` // a sentence
+	Command string `json:"command,omitempty"` // that a person runs for it
 }
 
 // AccountProgram is a program that runs the models of an account.
@@ -73,7 +85,7 @@ type ProgramToGet struct {
 func accountsOf(computer harness.Computer) []AccountModels {
 	var all []AccountModels
 	for _, p := range harness.Providers() {
-		account := harness.Choice{Model: string(p.Account)}
+		chosen := harness.Choice{Model: string(p.Account)}
 		a := AccountModels{
 			Account: p.Account, Label: p.Label, Ready: true, Harnesses: p.Harnesses(),
 			Model: computer.Models[p.Account], Models: computer.ModelsOf(p), Programs: programsOf(computer, p.Account),
@@ -81,7 +93,7 @@ func accountsOf(computer harness.Computer) []AccountModels {
 		if computer.Elsewhere[p.Account] {
 			a.Models = nil
 		}
-		if _, err := computer.For(account, harness.Need{Works: true}); err != nil {
+		if _, err := computer.For(chosen, harness.Need{Works: true}); err != nil {
 			a.Ready, a.Missing = false, err.Error()
 			if missing, ok := errors.AsType[*harness.NotInstalledError](err); ok {
 				a.Install = &ProgramToGet{Name: missing.Program.Name}
@@ -90,7 +102,10 @@ func accountsOf(computer harness.Computer) []AccountModels {
 				}
 			}
 		}
-		if on, err := computer.For(account, harness.Need{Toolless: true}); err == nil {
+		if hosted := computer.Hosted; p.Account == account.Latere && hosted != (harness.Hosted{}) {
+			a.Agent = &HostedAgent{Ready: hosted.Ready, Missing: hosted.Missing, Command: hosted.Command}
+		}
+		if on, err := computer.For(chosen, harness.Need{Toolless: true}); err == nil {
 			h, _ := harness.Lookup(on.Harness)
 			a.Reads = !h.Can().Toolless
 		}

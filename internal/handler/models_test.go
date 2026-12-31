@@ -32,6 +32,10 @@ type shownAccount struct {
 	Programs  []shownProgram
 	Reads     bool
 	Checked   *check
+	Agent     *struct {
+		Ready            bool
+		Missing, Command string
+	}
 }
 
 type shownProgram struct {
@@ -145,6 +149,27 @@ func TestModels_OfLatere(t *testing.T) {
 	}
 	if last := models[len(models)-1]; !last.Older {
 		t.Errorf("the last one is %+v, want it among the older ones", last)
+	}
+}
+
+// The agent at latere.ai needs a sign-in and no key. It has levels in the place of models, and is
+// chosen for work while nothing is missing for it.
+func TestModels_OfTheAgentAtLatere(t *testing.T) {
+	t.Parallel()
+	a := newAPI(t)
+	a.r.On = harness.Computer{Binaries: runnertest.Programs(harness.Topos)}
+	if got, _ := a.accounts(t); got["latere"].Agent != nil {
+		t.Errorf("nobody is signed in, and the agent is %+v", got["latere"].Agent)
+	}
+	a.r.On.Hosted = harness.Hosted{Missing: "This computer is not connected to latere.ai.", Command: "latere devices connect"}
+	got, _ := a.accounts(t)
+	if l := got["latere"]; l.Ready || len(l.Models) != 0 || l.Agent == nil || l.Agent.Ready || l.Agent.Missing != a.r.On.Hosted.Missing || l.Agent.Command != a.r.On.Hosted.Command {
+		t.Errorf("on a computer that is not connected latere = %+v with the agent %+v", l, l.Agent)
+	}
+	a.r.On.Hosted = harness.Hosted{Ready: true}
+	got, standard := a.accounts(t)
+	if l := got["latere"]; standard != "latere" || !l.Ready || l.Missing != "" || l.Agent == nil || !l.Agent.Ready || len(l.Models) != 3 || l.Models[1] != (harness.Model{ID: "latere/thorough", Label: "Thorough"}) {
+		t.Errorf("the default is %q and latere = %+v with the agent %+v", standard, l, l.Agent)
 	}
 }
 

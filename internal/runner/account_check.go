@@ -26,10 +26,13 @@ type AccountCheck struct {
 // belongs to no task. An error means that the agent gave no answer.
 func (r *Runner) CheckAccount(ctx context.Context, of account.ID, with envconfig.Settings, prompt string) (AccountCheck, error) {
 	// Not r with other settings: tasks are reading those of r meanwhile.
-	probe := &Runner{backend: r.backend, binaries: r.binaries, entered: &with, atWork: r.atWork}
-	out, err := probe.ask(ctx, harness.Choice{Model: string(of)}, agentRun{
-		role: "check", at: atwork.Piece{Kind: atwork.Account, ID: string(of)}, prompt: prompt, alone: true,
-	})
+	probe := &Runner{backend: r.backend, binaries: r.binaries, entered: &with, atWork: r.atWork, worktreesDir: r.worktreesDir, hosted: r.hosted}
+	run := agentRun{role: "check", at: atwork.Piece{Kind: atwork.Account, ID: string(of)}, prompt: prompt, alone: true}
+	if of == account.Latere {
+		// Its agent works only in the folders that are shared with it, and tasks work here.
+		run.dir, run.reads = r.worktreesDir, true
+	}
+	out, err := probe.ask(ctx, harness.Choice{Model: string(of)}, run)
 	if err != nil {
 		if e, ok := errors.AsType[*agentError](err); ok {
 			text, _ := failureText(e)

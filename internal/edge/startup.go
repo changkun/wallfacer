@@ -24,6 +24,7 @@ import (
 	"latere.ai/x/pkg/otel"
 
 	"latere.ai/x/wallfacer/internal/agents"
+	"latere.ai/x/wallfacer/internal/atlatere"
 	"latere.ai/x/wallfacer/internal/backup"
 	"latere.ai/x/wallfacer/internal/calendar"
 	"latere.ai/x/wallfacer/internal/calendar/google"
@@ -35,6 +36,7 @@ import (
 	"latere.ai/x/wallfacer/internal/executor"
 	"latere.ai/x/wallfacer/internal/flow"
 	"latere.ai/x/wallfacer/internal/github"
+	"latere.ai/x/wallfacer/internal/harness"
 	"latere.ai/x/wallfacer/internal/hookfile"
 	"latere.ai/x/wallfacer/internal/linear"
 	"latere.ai/x/wallfacer/internal/logger"
@@ -335,8 +337,17 @@ func makeScratch(configDir string) (*scratch.Folder, error) {
 	return scratch.Make(ctx, filepath.Join(configDir, "tmp"), gitbranch.ForgetCopies)
 }
 
+// worktreesIn is the folder with the working copies of all tasks.
+func worktreesIn(configDir string) string { return filepath.Join(configDir, "worktrees") }
+
+// Hosted says whether the agent at latere.ai can work on the tasks of a server with this folder and
+// this env file.
+func Hosted(configDir, envFile string) harness.Hosted {
+	return atlatere.Agent(context.Background(), envconfig.Variables(envFile), worktreesIn(configDir))
+}
+
 func newRunner(configDir, tmpDir, envFile string, env envconfig.Config, wsMgr *workspace.Manager, connection *github.Connection, book *rules.Book, hookFiles *hookfile.Book, reg *metrics.Registry) (*runner.Runner, error) {
-	worktreesDir := filepath.Join(configDir, "worktrees")
+	worktreesDir := worktreesIn(configDir)
 	if err := os.MkdirAll(worktreesDir, 0o755); err != nil {
 		return nil, fmt.Errorf("create the folder of the working copies: %w", err)
 	}
@@ -357,6 +368,7 @@ func newRunner(configDir, tmpDir, envFile string, env envconfig.Config, wsMgr *w
 		WorkspaceManager: wsMgr,
 		Host:             shipping.GitHub{Connection: connection},
 		Rules:            book,
+		Hosted:           func() harness.Hosted { return Hosted(configDir, envFile) },
 		HookFiles:        hookFiles,
 		Reg:              reg,
 	})

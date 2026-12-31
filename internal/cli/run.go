@@ -14,6 +14,7 @@ import (
 	"os"
 
 	"latere.ai/x/wallfacer/internal/awake"
+	"latere.ai/x/wallfacer/internal/backup"
 	"latere.ai/x/wallfacer/internal/edge"
 	"latere.ai/x/wallfacer/internal/envconfig"
 	"latere.ai/x/wallfacer/internal/harness"
@@ -25,9 +26,11 @@ import (
 )
 
 // warnWithoutAccount warns when no agent can work yet. The console says how to change that.
-func warnWithoutAccount(envFile string) {
-	settings, _ := envconfig.Parse(envFile) // one that cannot be read is reported by the start
-	if _, err := settings.Computer().For(harness.Choice{}, harness.Need{Works: true}); err != nil {
+func warnWithoutAccount(at backup.Place) {
+	settings, _ := envconfig.Parse(at.EnvFile) // one that cannot be read is reported by the start
+	computer := settings.Computer()
+	computer.Hosted = edge.Hosted(at.Config, at.EnvFile)
+	if _, err := computer.For(harness.Choice{}, harness.Need{Works: true}); err != nil {
 		logger.Main.Warn("no agent can work yet", "reason", err)
 	}
 }
@@ -60,7 +63,7 @@ func RunServer(configDir string, args []string, vueDist, docsFS fs.FS) {
 		configDir = settledConfigDir(context.Background(), *addr, place)
 	}
 	at := place(configDir)
-	warnWithoutAccount(at.EnvFile)
+	warnWithoutAccount(at)
 	// Started from a hook or an alias of git, every git and every agent would work in the
 	// repository of that one.
 	if err := gitrun.LeaveOuter(); err != nil {

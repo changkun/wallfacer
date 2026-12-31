@@ -92,10 +92,12 @@ type RunnerConfig struct {
 	SessionsDir      string           // see executor.HostBackendConfig.Sessions
 	Prompts          *prompts.Manager // prompt template manager; nil = use prompts.Default
 	WorkspaceManager *workspace.Manager
-	Host             Host              // where work gets pull requests; nil when nowhere
-	Rules            *rules.Book       // of the organization that this computer has joined, if any
-	HookFiles        *hookfile.Book    // what the person has answered to the hooks of repositories; nil when nothing
-	Reg              *metrics.Registry // optional metrics registry; nil disables metric collection
+	Host             Host        // where work gets pull requests; nil when nowhere
+	Rules            *rules.Book // of the organization that this computer has joined, if any
+	// Hosted says whether the agent at latere.ai can work in WorktreesDir; nil when it never can.
+	Hosted    func() harness.Hosted
+	HookFiles *hookfile.Book    // what the person has answered to the hooks of repositories; nil when nothing
+	Reg       *metrics.Registry // optional metrics registry; nil disables metric collection
 	// AgentsDir and FlowsDir have the agents and the workflows that a person has written, one in
 	// each *.yaml. Without a folder there are only those that come with the program.
 	AgentsDir, FlowsDir string
@@ -113,6 +115,7 @@ type Runner struct {
 	workspaceManager *workspace.Manager
 	host             Host                     // nil when work can have no pull request
 	rules            *rules.Book              // nil when no rules can hold here
+	hosted           func() harness.Hosted    // see RunnerConfig.Hosted
 	hookFiles        *hookfile.Book           // see RunnerConfig.HookFiles
 	binaries         harness.Binaries         // see RunnerConfig.Binaries
 	promptsMgr       *prompts.Manager         // prompt template manager
@@ -311,6 +314,7 @@ func NewRunner(s *store.Store, cfg RunnerConfig) *Runner {
 		envFile:          cfg.EnvFile,
 		defaultEnvFile:   cfg.DefaultEnvFile,
 		worktreesDir:     cfg.WorktreesDir,
+		hosted:           cfg.Hosted,
 		tmpDir:           cfg.TmpDir,
 		binaries:         cfg.Binaries,
 		promptsMgr:       mgr,
