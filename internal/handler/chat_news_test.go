@@ -33,7 +33,7 @@ func hears(t *testing.T, test func(t *testing.T, a *asked)) {
 	synctest.Test(t, func(t *testing.T) {
 		a := newAsked(t)
 		a.answers("Hello.")
-		a.h.startChatNews(t.Context())
+		a.h.StartAutomation(t.Context())
 		test(t, a)
 	})
 }
@@ -198,7 +198,7 @@ func TestChatNews_Unread(t *testing.T) {
 		a.wantTurns("after it was read", 3)
 		a.hers("Name the file", store.TaskStatusWaiting)
 		a.wantTurns("while the next one is unread", 3)
-		time.Sleep(newsUnread)
+		time.Sleep(time.Hour)
 		a.wantTurns("an hour later", 4)
 	})
 }
@@ -211,8 +211,8 @@ func TestChatNews_Restart(t *testing.T) {
 		a.answers("Hello.")
 		a.hers("Export the week", store.TaskStatusWaiting)
 		a.willSay("It waits.")
-		b := newHandler(t, a.store, a.runner, a.h.configDir, a.h.Folders(), nil)
-		b.startChatNews(t.Context())
+		b := newHandler(t, a.store, a.runner, a.configDir, a.h.Folders(), nil)
+		b.StartAutomation(t.Context())
 		a.wantTurns("after the start", 2)
 	})
 }
@@ -321,8 +321,12 @@ func TestChatNews_Never(t *testing.T) {
 		},
 	} {
 		t.Run(name, func(t *testing.T) {
-			hears(t, func(t *testing.T, a *asked) {
+			t.Parallel()
+			synctest.Test(t, func(t *testing.T) {
+				a := newAsked(t)
+				a.answers("Hello.")
 				prepare(t, a)
+				a.h.StartAutomation(t.Context())
 				a.hers("Export the week", store.TaskStatusWaiting)
 				a.wantTurns(name, 1)
 			})

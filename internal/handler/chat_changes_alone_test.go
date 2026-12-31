@@ -116,10 +116,8 @@ func TestChatChange_AloneNewTasks(t *testing.T) {
 	if err := a.store.ForceUpdateTaskStatus(t.Context(), first.ID, store.TaskStatusDone); err != nil {
 		t.Fatal(err)
 	}
-	a.h.tryAutoPromote(t.Context())
-	if got := a.now(second.ID).Status; got != store.TaskStatusInProgress {
-		t.Errorf("after the first one has landed, the second is %s", got)
-	}
+	a.h.StartAutomation(t.Context())
+	testwait.For(t, func() bool { return a.now(second.ID).Status == store.TaskStatusInProgress })
 }
 
 // TestChatChange_AloneRefused tells the agent and the person why something was not done. That is

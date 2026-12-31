@@ -248,10 +248,8 @@ func TestChatChange_StartsWhenReady(t *testing.T) {
 	if err := a.store.ForceUpdateTaskStatus(t.Context(), before.ID, store.TaskStatusDone); err != nil {
 		t.Fatal(err)
 	}
-	a.h.tryAutoPromote(t.Context())
-	if got := a.now(made.ID); got.Status != store.TaskStatusInProgress {
-		t.Errorf("after the first one has landed, the task is %s", got.Status)
-	}
+	a.h.StartAutomation(t.Context())
+	testwait.For(t, func() bool { return a.now(made.ID).Status == store.TaskStatusInProgress })
 }
 
 // TestChatChange_Refused lists what cannot be done. The change says why, no press does it, and
