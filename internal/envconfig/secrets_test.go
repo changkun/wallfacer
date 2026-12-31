@@ -114,39 +114,42 @@ func TestKeyringFailuresPreserveOriginalConfiguration(t *testing.T) {
 	}
 }
 
-func TestKeyringTestOverridesAreIndependent(t *testing.T) {
+// What is only tried changes nothing that is saved, in the file and in the keyring.
+func TestWith_ChangesNothingThatIsSaved(t *testing.T) {
 	path := secretFixture(t)
 	mode := "keyring"
-	if err := Update(path, Updates{SecretStore: &mode}); err != nil {
+	if err := Update(path, Updates{SecretStore: &mode, OpenAIAPIKey: new("saved-openai"), BaseURL: new("https://saved.example")}); err != nil {
 		t.Fatal(err)
 	}
-	temporary := filepath.Join(t.TempDir(), "test.env")
-	if err := CloneForTest(path, temporary); err != nil {
+	before, err := os.ReadFile(path)
+	if err != nil {
 		t.Fatal(err)
 	}
-	token := "test-secret"
-	if err := Update(temporary, Updates{APIKey: &token}); err != nil {
+
+	tried, err := With(path, Updates{APIKey: new("a \"quoted\" # secret"), BaseURL: new("")})
+	if err != nil {
 		t.Fatal(err)
 	}
-	saved, err := Parse(path)
-	if err != nil || saved.APIKey != "original-secret" {
-		t.Fatal("test override changed saved credentials")
+	if c := tried.Config(); c.APIKey != "a \"quoted\" # secret" || c.OpenAIAPIKey != "saved-openai" || c.BaseURL != "" || c.AgentNice != 7 {
+		t.Errorf("the settings that are tried are %+v", c)
 	}
-	tested, err := Parse(temporary)
-	if err != nil || tested.APIKey != token {
-		t.Fatal("test override not applied")
+	if v := tried.Values(); v["ANTHROPIC_API_KEY"] != "a \"quoted\" # secret" || v["OPENAI_API_KEY"] != "saved-openai" {
+		t.Errorf("their values are %v", v)
 	}
-	raw, _ := os.ReadFile(temporary)
-	ref := rawValues(raw)[secretBundleKey]
-	RemoveTestFile(temporary)
-	if _, err := os.Stat(temporary); !os.IsNotExist(err) {
-		t.Fatal("test file retained")
+	if after, err := os.ReadFile(path); err != nil || string(after) != string(before) {
+		t.Errorf("the file is now %s, %v", after, err)
 	}
-	if _, err := keyring.Get(secretService, ref); !errors.Is(err, keyring.ErrNotFound) {
-		t.Fatal("temporary bundle retained")
+	if saved, err := Parse(path); err != nil || saved.APIKey != "original-secret" {
+		t.Errorf("the saved key is now %q, %v", saved.APIKey, err)
 	}
-	if _, err := Parse(path); err != nil {
-		t.Fatal("cleanup broke saved credentials")
+}
+
+func TestWith_NoFile(t *testing.T) {
+	for _, path := range []string{"", filepath.Join(t.TempDir(), "none")} {
+		tried, err := With(path, Updates{XAIAPIKey: new("key")})
+		if err != nil || tried.Config().XAIAPIKey != "key" || len(tried.Values()) != 1 {
+			t.Errorf("With(%q) = %v, %v", path, tried.Values(), err)
+		}
 	}
 }
 

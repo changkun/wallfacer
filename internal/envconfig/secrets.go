@@ -7,7 +7,6 @@ import (
 	"encoding/json/v2"
 	"errors"
 	"fmt"
-	"os"
 	"slices"
 	"strings"
 	"sync"
@@ -115,8 +114,8 @@ func readConfigFile(path string) ([]byte, map[string]string, error) {
 
 // updateSecrets stages and verifies a fresh bundle before atomically publishing
 // its reference. Existing credentials remain usable if either write fails.
-// The caller holds envMu. clone preserves the source bundle for test sessions.
-func updateSecrets(path string, raw []byte, updates map[string]*string, clone bool) error {
+// The caller holds envMu.
+func updateSecrets(path string, raw []byte, updates map[string]*string) error {
 	values := rawValues(raw)
 	oldMode, err := storageMode(values)
 	if err != nil {
@@ -133,7 +132,7 @@ func updateSecrets(path string, raw []byte, updates map[string]*string, clone bo
 	if mode != "file" && mode != "keyring" {
 		return fmt.Errorf("%w: choose file or keyring", ErrSecretStore)
 	}
-	changed := clone || mode != oldMode
+	changed := mode != oldMode
 	for _, k := range providerSecretKeys {
 		if v := updates[k]; v != nil {
 			changed = changed || values[k] != *v
@@ -182,36 +181,10 @@ func updateSecrets(path string, raw []byte, updates map[string]*string, clone bo
 		}
 		return fmt.Errorf("write env file: %w", err)
 	}
-	if !clone && oldMode == "keyring" && (newRef != oldRef || mode != oldMode) {
+	if oldMode == "keyring" && (newRef != oldRef || mode != oldMode) {
 		// A failed deletion leaves an unreferenced credential, never a broken
 		// active configuration. Some keyrings disallow deletion while locked.
 		_ = keyring.Delete(secretService, oldRef)
 	}
 	return nil
-}
-
-// CloneForTest copies settings into an existing temporary file, giving keyring
-// credentials their own reference so overrides cannot change the saved bundle.
-func CloneForTest(source, destination string) error {
-	envMu.Lock()
-	defer envMu.Unlock()
-	raw, err := wholefile.Read(source)
-	if err != nil {
-		return err
-	}
-	return updateSecrets(destination, raw, make(map[string]*string), true)
-}
-
-// RemoveTestFile removes the temporary file and its independently owned bundle.
-// Only pass a file created by CloneForTest or a new standalone temporary file.
-func RemoveTestFile(path string) {
-	envMu.Lock()
-	defer envMu.Unlock()
-	if raw, err := wholefile.Read(path); err == nil {
-		values := rawValues(raw)
-		if values[secretModeKey] == "keyring" {
-			_ = keyring.Delete(secretService, values[secretBundleKey])
-		}
-	}
-	_ = os.Remove(path)
 }

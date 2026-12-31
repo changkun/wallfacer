@@ -15,6 +15,7 @@ import (
 
 	"latere.ai/x/wallfacer/internal/account"
 	"latere.ai/x/wallfacer/internal/builtin/modeltest"
+	"latere.ai/x/wallfacer/internal/envconfig"
 	"latere.ai/x/wallfacer/internal/harness"
 	"latere.ai/x/wallfacer/internal/hooks"
 	"latere.ai/x/wallfacer/internal/runner"
@@ -176,6 +177,7 @@ func TestAccount_AsksTheAgent(t *testing.T) {
 	t.Parallel()
 	const key = "sk-ant-from-the-form-0123456789"
 	a := newAPI(t)
+	must(t, os.WriteFile(a.env, []byte("OPENAI_API_KEY=saved\n"), 0o600))
 	for _, tc := range []struct {
 		name  string
 		check runner.AccountCheck
@@ -191,11 +193,9 @@ func TestAccount_AsksTheAgent(t *testing.T) {
 		{"too slow", runner.AccountCheck{}, context.DeadlineExceeded, []string{`"works":false`, "did not respond within 2 min"}},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
-			a.r.CheckAccountFn = func(_ context.Context, id account.ID, envFile, prompt string) (runner.AccountCheck, error) {
-				b, err := os.ReadFile(envFile)
-				must(t, err)
-				if id != account.Claude || !strings.Contains(string(b), key) || !strings.Contains(prompt, "PASS") {
-					t.Errorf("asked %s %q with the settings %s", id, prompt, b)
+			a.r.CheckAccountFn = func(_ context.Context, id account.ID, with envconfig.Settings, prompt string) (runner.AccountCheck, error) {
+				if c := with.Config(); id != account.Claude || c.APIKey != key || c.OpenAIAPIKey != "saved" || !strings.Contains(prompt, "PASS") {
+					t.Errorf("asked %s %q with the settings %+v", id, prompt, c)
 				}
 				return tc.check, tc.err
 			}

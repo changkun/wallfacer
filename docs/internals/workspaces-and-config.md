@@ -148,7 +148,7 @@ Settings are in `~/.latere/.env`, one `KEY=value` on each line. The console writ
 
 **The environment of the server wins over the file** for the sign-in (`AUTH_*`) and the coordinator (`WALLFACER_COORDINATION*`), so `AUTH_URL=… wallfacer run` works for one run. An agent gets the environment of the server, then the values of the file, then those that the runner sets.
 
-**The credentials of the providers can be in the system keyring** instead of the file, with `WALLFACER_SECRET_STORE=keyring`. The file then holds only a reference to a bundle in the keyring. A change writes a new bundle, checks it and then replaces the reference, so a failure leaves the old one valid. If the keyring cannot be read, no agent starts.
+**The credentials of the providers can be in the system keyring** instead of the file, with `WALLFACER_SECRET_STORE=keyring`. The file then holds only a reference to a bundle in the keyring. A change writes a new bundle, checks it and then replaces the reference, so a failure leaves the old one valid. If the keyring cannot be read, no agent starts. A key that somebody tests before it is saved is in neither: `envconfig.With` keeps it in memory, and the agent gets it in its environment, so nothing of it is left when the server is killed.
 
 If the file was given with `--env-file` or `ENV_FILE` and is gone when an agent starts, `~/.latere/.env` is used in its place. Without that file too, the start fails with an error that names the file.
 

@@ -11,7 +11,6 @@ import (
 	"time"
 
 	"latere.ai/x/wallfacer/internal/core"
-	"latere.ai/x/wallfacer/internal/envconfig"
 	"latere.ai/x/wallfacer/internal/failure"
 	"latere.ai/x/wallfacer/internal/harness"
 	"latere.ai/x/wallfacer/internal/hooks"
@@ -54,13 +53,7 @@ func (h *Handler) TestAccount(w http.ResponseWriter, r *http.Request) {
 		fail(w, r, failAccountNotTested, err)
 		return
 	}
-	defer envconfig.RemoveTestFile(entered)
-	settings, err := envconfig.Parse(entered)
-	if err != nil {
-		fail(w, r, failAccountNotTested, err)
-		return
-	}
-	tested := h.AccessTo(req.Account, settings)
+	tested := h.AccessTo(req.Account, entered.Config())
 
 	ctx, cancel := context.WithTimeout(r.Context(), time.Duration(minutes)*time.Minute)
 	defer cancel()

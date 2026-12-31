@@ -246,13 +246,13 @@ func exitOf(cmd *exec.Cmd, err error) (int, error) {
 	return 0, nil
 }
 
-// buildChildEnv returns os.Environ() with spec.EnvFile values merged in
-// and spec.Env overlaid on top. spec.Env wins on collision. Of what its program could get in
+// buildChildEnv returns os.Environ() with the values of spec.EnvFile or spec.Settings merged
+// in and spec.Env overlaid on top. spec.Env wins on collision. Of what its program could get in
 // to an account with, it has only what [harness.Login.By] decides on. The secrets of the
 // server itself are in neither, see [envconfig.IsOwnSecret].
 func (b *HostBackend) buildChildEnv(ctx context.Context, spec Spec, bin string) ([]string, error) {
 	env := os.Environ()
-	var settings map[string]string
+	settings := spec.Settings
 	if spec.EnvFile != "" {
 		var err error
 		if settings, err = envconfig.ReadRaw(spec.EnvFile); err != nil {

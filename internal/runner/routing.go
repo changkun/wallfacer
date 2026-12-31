@@ -20,11 +20,14 @@ const (
 	activityCommitMessage  = store.SandboxActivityCommitMessage
 )
 
-// settings returns those of the env file. A file that cannot be read has none. The programs
-// are those that the backend starts, so a new place for one counts after a restart.
+// settings returns those of the env file, or the ones that are tried. A file that cannot be read
+// has none. The programs are those that the backend starts, so a new place for one counts after a
+// restart.
 func (r *Runner) settings() envconfig.Config {
 	var cfg envconfig.Config
-	if r.envFile != "" {
+	if r.entered != nil {
+		cfg = r.entered.Config()
+	} else if r.envFile != "" {
 		if read, err := envconfig.Parse(r.envFile); err == nil {
 			cfg = read
 		}

@@ -439,6 +439,9 @@ func (r *Runner) processSpec(on harness.Pick, run agentRun) executor.Spec {
 		// Without the full permission a program waits for an approval that nobody can give.
 		Permission: harness.PermissionFull, NoHelpers: run.single,
 	}
+	if r.entered != nil {
+		spec.Settings = r.entered.Values()
+	}
 	switch {
 	case run.need.Toolless:
 		spec.Permission = harness.PermissionNone

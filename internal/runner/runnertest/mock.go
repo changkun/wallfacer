@@ -17,6 +17,7 @@ import (
 	"latere.ai/x/wallfacer/internal/account"
 	"latere.ai/x/wallfacer/internal/agents"
 	"latere.ai/x/wallfacer/internal/atwork"
+	"latere.ai/x/wallfacer/internal/envconfig"
 	"latere.ai/x/wallfacer/internal/executor"
 	"latere.ai/x/wallfacer/internal/flow"
 	"latere.ai/x/wallfacer/internal/github"
@@ -138,7 +139,7 @@ type MockRunner struct {
 	AssessDriftFn func(ctx context.Context, in spec.DriftTestInput) (spec.DriftVerdict, error)
 
 	// CheckAccountFn answers CheckAccount when it is set.
-	CheckAccountFn func(ctx context.Context, account account.ID, envFile, prompt string) (runner.AccountCheck, error)
+	CheckAccountFn func(ctx context.Context, account account.ID, with envconfig.Settings, prompt string) (runner.AccountCheck, error)
 
 	// AnswerFn answers Answer when it is set.
 	AnswerFn func(ctx context.Context, turn runner.AnswerTurn) (string, error)
@@ -592,9 +593,9 @@ func (m *MockRunner) AssessDrift(ctx context.Context, in spec.DriftTestInput) (s
 }
 
 // CheckAccount delegates to CheckAccountFn when set; otherwise every account works.
-func (m *MockRunner) CheckAccount(ctx context.Context, account account.ID, envFile, prompt string) (runner.AccountCheck, error) {
+func (m *MockRunner) CheckAccount(ctx context.Context, account account.ID, with envconfig.Settings, prompt string) (runner.AccountCheck, error) {
 	if m.CheckAccountFn != nil {
-		return m.CheckAccountFn(ctx, account, envFile, prompt)
+		return m.CheckAccountFn(ctx, account, with, prompt)
 	}
 	return runner.AccountCheck{Answer: "PASS", Verdict: hooks.Passed}, nil
 }

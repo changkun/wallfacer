@@ -306,8 +306,11 @@ type Updates struct {
 // Update merges changes into the env file at path.
 // Keys not already present in the file are appended when non-empty.
 // Comments and unrecognized keys are preserved verbatim.
-func Update(path string, u Updates) error {
-	updates := map[string]*string{
+func Update(path string, u Updates) error { return updateFile(path, u.byName()) }
+
+// byName returns the changes by the names of the settings.
+func (u Updates) byName() map[string]*string {
+	return map[string]*string{
 		secretModeKey:                 u.SecretStore,
 		"CLAUDE_CODE_OAUTH_TOKEN":     u.OAuthToken,
 		"ANTHROPIC_API_KEY":           u.APIKey,
@@ -336,7 +339,6 @@ func Update(path string, u Updates) error {
 		"WALLFACER_GITHUB_CLIENT_ID":  u.GitHubClientID,
 		"WALLFACER_GITHUB_APP":        u.GitHubApp,
 	}
-	return updateFile(path, updates)
 }
 
 // Set changes settings by their names. An empty value takes the line of one out, also when
@@ -358,7 +360,7 @@ func updateFile(path string, updates map[string]*string) error {
 	if err != nil {
 		return fmt.Errorf("read env file: %w", err)
 	}
-	return updateSecrets(path, raw, updates, false)
+	return updateSecrets(path, raw, updates)
 }
 
 // renderUpdates returns the content of an env file with the updates made: a key

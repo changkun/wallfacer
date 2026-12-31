@@ -18,6 +18,7 @@ import (
 	"latere.ai/x/wallfacer/internal/agents"
 	"latere.ai/x/wallfacer/internal/atwork"
 	"latere.ai/x/wallfacer/internal/constants"
+	"latere.ai/x/wallfacer/internal/envconfig"
 	"latere.ai/x/wallfacer/internal/executor"
 	"latere.ai/x/wallfacer/internal/flow"
 	"latere.ai/x/wallfacer/internal/harness"
@@ -105,7 +106,8 @@ type RunnerConfig struct {
 type Runner struct {
 	fixed            home // the only workspace of a runner without a workspace manager
 	envFile          string
-	defaultEnvFile   string // fallback env file when envFile goes missing (see RunnerConfig.DefaultEnvFile)
+	entered          *envconfig.Settings // that are tried in the place of those of envFile, see CheckAccount
+	defaultEnvFile   string              // fallback env file when envFile goes missing (see RunnerConfig.DefaultEnvFile)
 	worktreesDir     string
 	tmpDir           string
 	workspaceManager *workspace.Manager

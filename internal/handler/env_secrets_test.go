@@ -13,12 +13,11 @@ import (
 
 	"github.com/zalando/go-keyring"
 
-	"latere.ai/x/wallfacer/internal/core"
 	"latere.ai/x/wallfacer/internal/envconfig"
 )
 
 // It runs before the tests that run side by side, because they all have the same keyring.
-func TestEnvKeyringSettingsAndTestIsolation(t *testing.T) {
+func TestEnvKeyringSettings(t *testing.T) {
 	keyring.MockInit()
 	t.Cleanup(keyring.MockInit)
 	h, path := newTestHandlerWithEnv(t)
@@ -36,26 +35,12 @@ func TestEnvKeyringSettingsAndTestIsolation(t *testing.T) {
 	if get.Code != 200 || !strings.Contains(get.Body.String(), `"secret_store":"keyring"`) || strings.Contains(get.Body.String(), "provider-secret-value") {
 		t.Fatalf("get did not return masked keyring config: %d", get.Code)
 	}
-	token := "temporary-secret"
-	temporary, err := h.SettingsWith(&core.AccountToTest{APIKey: &token})
-	if err != nil {
-		t.Fatal(err)
-	}
-	defer envconfig.RemoveTestFile(temporary)
-	cfg, err := envconfig.Parse(temporary)
-	if err != nil || cfg.APIKey != token {
-		t.Fatal("test credentials not applied")
-	}
-	cfg, err = envconfig.Parse(path)
-	if err != nil || cfg.APIKey != "provider-secret-value" {
-		t.Fatal("test modified saved credentials")
-	}
 	put = httptest.NewRecorder()
 	h.api.UpdateEnvConfig(put, httptest.NewRequest(http.MethodPut, "/api/env", strings.NewReader(`{"oauth_token":"oauth-secret"}`)))
 	if put.Code != 204 {
 		t.Fatalf("save the token: %d %s", put.Code, put.Body.String())
 	}
-	cfg, err = envconfig.Parse(path)
+	cfg, err := envconfig.Parse(path)
 	if err != nil || cfg.OAuthToken != "oauth-secret" || cfg.APIKey != "provider-secret-value" {
 		t.Fatal("the token did not preserve provider storage")
 	}

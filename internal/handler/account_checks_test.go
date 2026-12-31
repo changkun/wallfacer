@@ -12,6 +12,7 @@ import (
 	"time"
 
 	"latere.ai/x/wallfacer/internal/account"
+	"latere.ai/x/wallfacer/internal/envconfig"
 	"latere.ai/x/wallfacer/internal/harness"
 	"latere.ai/x/wallfacer/internal/hooks"
 	"latere.ai/x/wallfacer/internal/runner"
@@ -26,7 +27,7 @@ type check struct {
 
 // accountsAnswer has every test of an account end like this from now on.
 func (a *api) accountsAnswer(answer string, err error) {
-	a.r.CheckAccountFn = func(context.Context, account.ID, string, string) (runner.AccountCheck, error) {
+	a.r.CheckAccountFn = func(context.Context, account.ID, envconfig.Settings, string) (runner.AccountCheck, error) {
 		verdict := map[bool]hooks.Outcome{true: hooks.Passed, false: hooks.Failed}[answer == "PASS"]
 		return runner.AccountCheck{Answer: answer, Verdict: verdict}, err
 	}
@@ -86,7 +87,7 @@ func TestAccount_ForgetsATestThatTellsNothing(t *testing.T) {
 	a.testAccount(t, `{"account":"claude"}`)
 	a.wantCheck(t, "claude", "", "without the program")
 
-	a.r.CheckAccountFn = func(context.Context, account.ID, string, string) (runner.AccountCheck, error) {
+	a.r.CheckAccountFn = func(context.Context, account.ID, envconfig.Settings, string) (runner.AccountCheck, error) {
 		must(t, os.WriteFile(a.env, []byte("ANTHROPIC_API_KEY=another\n"), 0o600))
 		return runner.AccountCheck{Answer: "PASS", Verdict: hooks.Passed}, nil
 	}
@@ -94,7 +95,7 @@ func TestAccount_ForgetsATestThatTellsNothing(t *testing.T) {
 	a.wantCheck(t, "claude", "", "after a change during the test")
 
 	ctx, leave := context.WithCancel(t.Context())
-	a.r.CheckAccountFn = func(ctx context.Context, _ account.ID, _, _ string) (runner.AccountCheck, error) {
+	a.r.CheckAccountFn = func(ctx context.Context, _ account.ID, _ envconfig.Settings, _ string) (runner.AccountCheck, error) {
 		leave()
 		<-ctx.Done()
 		return runner.AccountCheck{}, errors.New("the agent was stopped")

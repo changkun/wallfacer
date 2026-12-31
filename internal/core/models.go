@@ -6,7 +6,6 @@ package core
 import (
 	"cmp"
 	"errors"
-	"os"
 	"time"
 
 	"latere.ai/x/wallfacer/internal/account"
@@ -138,25 +137,10 @@ type AccountTestResult struct {
 	At     time.Time `json:"at"`
 }
 
-// SettingsWith returns a copy of the settings with what a test was sent. The caller removes it.
-// An empty key is none that was entered.
-func (a *App) SettingsWith(req *AccountToTest) (_ string, err error) {
-	file, err := os.CreateTemp("", "wallfacer-env-test-")
-	if err != nil {
-		return "", err
-	}
-	_ = file.Close() // it is empty
-	defer func() {
-		if err != nil {
-			envconfig.RemoveTestFile(file.Name())
-		}
-	}()
-	if a.envFile != "" {
-		if err := envconfig.CloneForTest(a.envFile, file.Name()); err != nil && !os.IsNotExist(err) {
-			return "", err
-		}
-	}
-	return file.Name(), envconfig.Update(file.Name(), envconfig.Updates{
+// SettingsWith returns the settings with what a test was sent, which is not saved. An empty key is
+// none that was entered.
+func (a *App) SettingsWith(req *AccountToTest) (envconfig.Settings, error) {
+	return envconfig.With(a.envFile, envconfig.Updates{
 		OAuthToken: UnlessEmpty(req.OAuthToken), APIKey: UnlessEmpty(req.APIKey), BaseURL: req.BaseURL,
 		OpenAIAPIKey: UnlessEmpty(req.OpenAIAPIKey), OpenAIBaseURL: req.OpenAIBaseURL, XAIAPIKey: UnlessEmpty(req.XAIAPIKey),
 		LatereAPIKey: UnlessEmpty(req.LatereAPIKey), LatereBaseURL: req.LatereBaseURL,

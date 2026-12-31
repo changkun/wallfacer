@@ -14,5 +14,7 @@ type Spec struct {
 	Name    string            // of the process
 	Labels  map[string]string // say what it is for, as the task in wallfacer.task.id
 	EnvFile string            // a settings file whose values it gets as variables
-	Env     map[string]string // more variables, which win over those of the file
+	Env     map[string]string // more variables, which win over those of the settings
+	// Settings are what it gets in the place of those of a file.
+	Settings map[string]string
 }

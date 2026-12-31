@@ -12,6 +12,7 @@ import (
 	"latere.ai/x/wallfacer/internal/account"
 	"latere.ai/x/wallfacer/internal/agents"
 	"latere.ai/x/wallfacer/internal/atwork"
+	"latere.ai/x/wallfacer/internal/envconfig"
 	"latere.ai/x/wallfacer/internal/executor"
 	"latere.ai/x/wallfacer/internal/flow"
 	"latere.ai/x/wallfacer/internal/github"
@@ -109,9 +110,9 @@ type Interface interface {
 	// AssessDrift has an agent compare a spec with the changes of the task that built it.
 	AssessDrift(ctx context.Context, in spec.DriftTestInput) (spec.DriftVerdict, error)
 
-	// CheckAccount asks an agent of an account one question, with the settings
-	// of envFile, to see whether the harness works. It belongs to no task.
-	CheckAccount(ctx context.Context, account account.ID, envFile, prompt string) (AccountCheck, error)
+	// CheckAccount asks an agent of an account one question, with these
+	// settings, to see whether the harness works. It belongs to no task.
+	CheckAccount(ctx context.Context, account account.ID, with envconfig.Settings, prompt string) (AccountCheck, error)
 
 	// Answer has an agent without tools answer a question, which may hold the text of people
 	// whom nobody knows.

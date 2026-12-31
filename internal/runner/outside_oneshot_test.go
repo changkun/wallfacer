@@ -16,6 +16,7 @@ import (
 
 	"latere.ai/x/wallfacer/internal/account"
 	"latere.ai/x/wallfacer/internal/atwork"
+	"latere.ai/x/wallfacer/internal/envconfig"
 	"latere.ai/x/wallfacer/internal/harness"
 	"latere.ai/x/wallfacer/internal/hooks"
 	"latere.ai/x/wallfacer/internal/prompts"
@@ -44,7 +45,7 @@ var oneShots = []oneShot{
 		return v.Summary, err
 	}},
 	{"account check", false, func(b *bench) (string, error) {
-		res, err := b.CheckAccount(context.Background(), account.Claude, b.cfg.EnvFile, request)
+		res, err := b.CheckAccount(context.Background(), account.Claude, b.saved(), request)
 		return res.Answer, err
 	}},
 	{"session title", true, func(b *bench) (string, error) {
@@ -53,6 +54,16 @@ var oneShots = []oneShot{
 	{"answer", false, func(b *bench) (string, error) {
 		return b.Answer(context.Background(), aboutNote(b, request))
 	}},
+}
+
+// saved returns the settings of the runner.
+func (b *bench) saved() envconfig.Settings {
+	b.t.Helper()
+	saved, err := envconfig.With(b.cfg.EnvFile, envconfig.Updates{})
+	if err != nil {
+		b.t.Fatal(err)
+	}
+	return saved
 }
 
 // aChat is what an agent works at that names a chat or writes a message for its commit.
@@ -366,14 +377,18 @@ func TestEdge_SessionTitle(t *testing.T) {
 }
 
 // TestEdge_AccountCheck checks that an agent of the account is started with the binary of the
-// runner and the settings of the file that is passed, and that the verdict is read from its
+// runner and the settings that are passed, and that the verdict is read from its
 // answer. Nothing takes over for an account at its limit, since that one is asked about.
 func TestEdge_AccountCheck(t *testing.T) {
 	t.Parallel()
 	b := newBench(t, nil, always(codexSays("PASS")), withEnv(t, "CODEX_DEFAULT_MODEL=saved-model"))
 	file := filepath.Join(t.TempDir(), "test.env")
 	writeFile(t, file, strings.ReplaceAll(readFile(b.cfg.EnvFile), "saved-model", "tried-model"))
-	got, err := b.CheckAccount(context.Background(), account.OpenAI, file, "Reply with PASS.")
+	tried, err := envconfig.With(file, envconfig.Updates{OpenAIAPIKey: new("tried-key")})
+	if err != nil {
+		t.Fatal(err)
+	}
+	got, err := b.CheckAccount(context.Background(), account.OpenAI, tried, "Reply with PASS.")
 	if err != nil || got != (runner.AccountCheck{Answer: "PASS", Verdict: hooks.Passed}) {
 		t.Fatalf("got %+v, %v, want a pass", got, err)
 	}
@@ -382,7 +397,7 @@ func TestEdge_AccountCheck(t *testing.T) {
 	}
 
 	b.follow(always(ends("rate limit exceeded", "", true)))
-	if _, err := b.CheckAccount(context.Background(), account.Claude, file, "Reply with PASS."); err == nil || !strings.Contains(err.Error(), "rate limit") {
+	if _, err := b.CheckAccount(context.Background(), account.Claude, tried, "Reply with PASS."); err == nil || !strings.Contains(err.Error(), "rate limit") {
 		t.Errorf("an account at its limit: %v", err)
 	}
 	if got := b.harnesses(); got != "codex claude" {
@@ -411,7 +426,7 @@ func TestEdge_ModelsOfAccounts(t *testing.T) {
 					}
 				})
 			// Only the command lines matter, so the answers may be unreadable.
-			_, _ = b.CheckAccount(context.Background(), account, b.cfg.EnvFile, "Reply with PASS.")
+			_, _ = b.CheckAccount(context.Background(), account, b.saved(), "Reply with PASS.")
 			_, _ = b.GenerateAgentSessionTitle(context.Background(), runner.Job{At: aChat, Book: b.book}, "the login is broken")
 			ran := b.launches()
 			if len(ran) != 2 {

@@ -9,6 +9,7 @@ import (
 
 	"latere.ai/x/wallfacer/internal/account"
 	"latere.ai/x/wallfacer/internal/atwork"
+	"latere.ai/x/wallfacer/internal/envconfig"
 	"latere.ai/x/wallfacer/internal/harness"
 	"latere.ai/x/wallfacer/internal/hooks"
 	"latere.ai/x/wallfacer/internal/review"
@@ -21,11 +22,11 @@ type AccountCheck struct {
 }
 
 // CheckAccount asks an agent of an account one question. It starts the same
-// program that a task would, with the credentials and models of envFile, and
+// program that a task would, with the credentials and models of these settings, and
 // belongs to no task. An error means that the agent gave no answer.
-func (r *Runner) CheckAccount(ctx context.Context, of account.ID, envFile, prompt string) (AccountCheck, error) {
-	// Not r with another file set: tasks are reading the settings of r meanwhile.
-	probe := &Runner{backend: r.backend, binaries: r.binaries, envFile: envFile, atWork: r.atWork}
+func (r *Runner) CheckAccount(ctx context.Context, of account.ID, with envconfig.Settings, prompt string) (AccountCheck, error) {
+	// Not r with other settings: tasks are reading those of r meanwhile.
+	probe := &Runner{backend: r.backend, binaries: r.binaries, entered: &with, atWork: r.atWork}
 	out, err := probe.ask(ctx, harness.Choice{Model: string(of)}, agentRun{
 		role: "check", at: atwork.Piece{Kind: atwork.Account, ID: string(of)}, prompt: prompt, alone: true,
 	})
