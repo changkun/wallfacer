@@ -26,7 +26,7 @@ func (b *Board) readsErrors() bool {
 // hasErrors reports whether agents can read errors in the workspace. On a board that a team
 // shares, each computer would have the same error read.
 func (b *Board) hasErrors(ctx context.Context) bool {
-	return b.desk.Load() == nil && len(b.sourcesOfErrors(ctx)) > 0
+	return b.Desk() == nil && len(b.sourcesOfErrors(ctx)) > 0
 }
 
 // takeErrors makes an event of each error that is new, the oldest first, as many as agents may

@@ -121,7 +121,7 @@ func (s *boardStream) change(delta pubsub.Sequenced[store.TaskDelta]) error {
 // sendTeam sends what is new on the board of the team that the workspace shows, and null
 // when it shows none any more.
 func (s *boardStream) sendTeam() error {
-	now := s.Board.desk.Load()
+	now := s.Desk()
 	if now != s.desk {
 		s.desk, s.heard = now, -1
 		if now == nil {

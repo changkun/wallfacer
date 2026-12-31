@@ -102,7 +102,7 @@ func teamRefusal(err error, other failure) *refusal {
 // teamDesk returns the desk of the board that the workspace shows, or answers that there is
 // none.
 func (b *Board) teamDesk(w http.ResponseWriter, r *http.Request) (*desk.Desk, bool) {
-	d := b.desk.Load()
+	d := b.Desk()
 	if d == nil {
 		fail(w, r, failNoTeamBoard, nil)
 	}
@@ -142,10 +142,7 @@ func (b *Board) ShareWorkspace(w http.ResponseWriter, r *http.Request) {
 		failTeam(w, r, err, failTeamAway)
 		return
 	}
-	ws, err = b.workspace.Update(b.id, func(ws *workspace.Workspace) error {
-		ws.Shown, ws.TeamBoard = false, &workspace.TeamBoard{ID: id, Repositories: slices.Sorted(maps.Keys(folders))}
-		return nil
-	})
+	ws, err = b.showTeamBoard(ctx, &workspace.TeamBoard{ID: id, Repositories: slices.Sorted(maps.Keys(folders))})
 	if err != nil {
 		// Without it, a board that nobody shows would stay at the server.
 		if err := at.TakeDown(ctx, id, folders); err != nil {
@@ -154,9 +151,6 @@ func (b *Board) ShareWorkspace(w http.ResponseWriter, r *http.Request) {
 		fail(w, r, failWorkspaceNotSaved, err)
 		return
 	}
-	b.readTeamBoard()
-	b.syncTeam(ctx, b.desk.Load(), true)
-	b.workspaceChanged()
 	reply.JSON(w, http.StatusOK, b.workspaceDTO(ws))
 }
 
@@ -200,13 +194,11 @@ func (b *Board) leaveTeamBoard(w http.ResponseWriter, r *http.Request, d *desk.D
 		failTeam(w, r, err, failTaskNotSaved)
 		return
 	}
-	ws, err := b.workspace.Update(b.id, func(ws *workspace.Workspace) error { ws.TeamBoard = nil; return nil })
+	ws, err := b.showTeamBoard(r.Context(), nil)
 	if err != nil {
 		fail(w, r, failWorkspaceNotSaved, err)
 		return
 	}
-	b.readTeamBoard()
-	b.workspaceChanged()
 	reply.JSON(w, http.StatusOK, b.workspaceDTO(ws))
 }
 
@@ -581,7 +573,7 @@ func (h *Handler) giveTeamItsTasks(ctx context.Context, ws workspace.Workspace) 
 	ctx, cancel := context.WithTimeout(ctx, leaving)
 	defer cancel()
 	if err := h.AtWorkspace(ws.ID, func(b *Board) error {
-		if d := b.desk.Load(); d != nil {
+		if d := b.Desk(); d != nil {
 			return d.Leave(ctx)
 		}
 		return nil

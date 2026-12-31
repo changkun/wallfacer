@@ -106,6 +106,35 @@ func (h *Handler) openBoard(id string) (_ *Board, leave func(), err error) {
 	return slot.board, leave, nil
 }
 
+// enter opens the board of a workspace for somebody who asks for something there, until leave is
+// called. The context that it returns ends when the workspace is deleted, and names the caller to
+// the store, whose events and messages say who caused them.
+func (h *Handler) enter(asked context.Context, id string) (_ *Board, ctx context.Context, leave func(), err error) {
+	b, leaveBoard, err := h.openBoard(id)
+	if err != nil {
+		return nil, nil, nil, err
+	}
+	ctx, end := context.WithCancel(stampEventActor(asked))
+	stop := context.AfterFunc(b.open, end) //nolint:contextcheck // the board ends the request, not the other way round
+	return b, ctx, func() {
+		stop()
+		end()
+		leaveBoard()
+	}, nil
+}
+
+// AtWorkspace calls do with the board of a workspace, for work that no request asked for,
+// such as what was planned for an event. The board is open until do returns, and longer
+// for what do began in the background.
+func (h *Handler) AtWorkspace(id string, do func(*Board) error) error {
+	b, leave, err := h.openBoard(id)
+	if err != nil {
+		return fmt.Errorf("open the workspace %s: %w", id, err)
+	}
+	defer leave()
+	return do(b)
+}
+
 // enter counts one more use of the board of a workspace, until leave is called.
 func (bs *boards) enter(id string) (_ *boardSlot, leave func(), err error) {
 	bs.mu.Lock()

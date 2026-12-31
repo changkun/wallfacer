@@ -63,7 +63,7 @@ func (b *Board) deleteNote(ctx context.Context, id string) error {
 	if err != nil {
 		return err
 	}
-	if d := b.desk.Load(); d != nil && n.Shared != nil && !n.IsCopy() {
+	if d := b.Desk(); d != nil && n.Shared != nil && !n.IsCopy() {
 		if err := d.TakeNoteBack(ctx, id); err != nil && !errors.Is(err, joining.ErrGone) && !errors.Is(err, teamboards.ErrNoServer) {
 			return err
 		}
@@ -73,7 +73,7 @@ func (b *Board) deleteNote(ctx context.Context, id string) error {
 
 // toldOfNotes has the others get what was written in the notes that they share.
 func (b *Board) toldOfNotes() {
-	if d := b.desk.Load(); d != nil {
+	if d := b.Desk(); d != nil {
 		d.NoteWritten()
 		b.boardsChanged()
 	}

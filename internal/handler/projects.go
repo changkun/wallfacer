@@ -137,7 +137,7 @@ func (b *Board) ChangeProject(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	id := projectInURL(r.PathValue("project"))
-	if d := b.desk.Load(); d != nil && change.IsForAll() && !d.MayChangeProject(id) {
+	if d := b.Desk(); d != nil && change.IsForAll() && !d.MayChangeProject(id) {
 		fail(w, r, failProjectLead, nil)
 		return
 	}
@@ -193,7 +193,7 @@ func (b *Board) openWorkOf(ctx context.Context, id string) (open int) {
 			here[t.Shared.ID] = true
 		}
 	}
-	if team := b.desk.Load(); team != nil {
+	if team := b.Desk(); team != nil {
 		for _, other := range team.Open(id) {
 			if !here[other] {
 				open++

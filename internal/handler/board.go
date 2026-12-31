@@ -239,7 +239,7 @@ func (b *Board) busy() bool {
 		return true
 	}
 	// It would be opened again at the next look.
-	if b.isShown() || b.desk.Load() != nil || (b.tellsOfProduction() || b.readsErrors()) && b.hasSources() || b.readsIssues() && b.hasIssues(b.open) {
+	if b.isShown() || b.Desk() != nil || (b.tellsOfProduction() || b.readsErrors()) && b.hasSources() || b.readsIssues() && b.hasIssues(b.open) {
 		return true
 	}
 	follows := b.followsFailures()

@@ -89,7 +89,7 @@ func (b *Board) inboxSources(ctx context.Context) InboxSources {
 		}
 		add(automation.Linear, "issues", status.Connected, b.record().LinearTeams)
 	}
-	if b.desk.Load() == nil { // and else nobody reads them, see hasErrors
+	if b.Desk() == nil { // and else nobody reads them, see hasErrors
 		from := b.sourcesOfErrors(ctx)
 		names := make([]string, 0, len(from))
 		for _, s := range from {
@@ -208,7 +208,7 @@ func (b *Board) keepSource(ctx context.Context, id automation.SourceID, is autom
 // has made a choice before keeps it.
 func (b *Board) setUpErrors(ctx context.Context, connected production.Source) {
 	first := connected.Kind != production.Address && len(b.sourcesOfErrors(ctx)) == 1
-	if first && b.inboxNow().Errors.Takes == "" && b.desk.Load() == nil {
+	if first && b.inboxNow().Errors.Takes == "" && b.Desk() == nil {
 		b.keepSource(ctx, automation.Errors, automation.Source{Takes: automation.Ask})
 	}
 }

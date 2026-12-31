@@ -21,6 +21,7 @@ import (
 	"latere.ai/x/wallfacer/internal/teamboard"
 	"latere.ai/x/wallfacer/internal/teamboard/desk"
 	"latere.ai/x/wallfacer/internal/work"
+	"latere.ai/x/wallfacer/internal/workspace"
 )
 
 // A workspace can show a board that a team shares. Its tasks are those that the person works
@@ -48,6 +49,27 @@ func (b *Board) readTeamBoard() {
 	b.desk.Store(desk.New(ws.TeamBoard.ID, b.boardsOf(ws.Organization), b.store, teamSide{b}))
 }
 
+// Desk returns the desk of the board of a team that the workspace shows, and nil without one.
+func (b *Board) Desk() *desk.Desk { return b.desk.Load() }
+
+// showTeamBoard has the workspace show a board of its team, or with nil the tasks of the person
+// alone. All tasks that are not over are on the board from then on.
+func (b *Board) showTeamBoard(ctx context.Context, board *workspace.TeamBoard) (workspace.Workspace, error) {
+	ws, err := b.workspace.Update(b.id, func(ws *workspace.Workspace) error {
+		ws.Shown, ws.TeamBoard = ws.Shown && board == nil, board
+		return nil
+	})
+	if err != nil {
+		return ws, err
+	}
+	b.readTeamBoard()
+	if d := b.Desk(); d != nil {
+		b.syncTeam(ctx, d, true)
+	}
+	b.workspaceChanged()
+	return ws, nil
+}
+
 // followTeam keeps the tasks in step with the board of a team until the board closes, while
 // the workspace shows one.
 func (b *Board) followTeam() {
@@ -61,7 +83,7 @@ func (b *Board) followTeam() {
 		tick := time.NewTicker(constants.TeamBoardInterval)
 		defer tick.Stop()
 		for ask := true; ; {
-			if d := b.desk.Load(); d != nil {
+			if d := b.Desk(); d != nil {
 				b.syncTeam(b.open, d, ask)
 			}
 			// An agent at work changes its task many times a second.
@@ -291,7 +313,7 @@ func (s teamSide) LetGo(ctx context.Context, t *store.Task, handedOver bool) err
 
 // onTeamBoard returns what is on the board of the team. ok is false while that is not known.
 func (b *Board) onTeamBoard() (d *desk.Desk, view teamboard.View, ok bool) {
-	if d = b.desk.Load(); d == nil {
+	if d = b.Desk(); d == nil {
 		return nil, view, false
 	}
 	news, _ := d.News(0)
@@ -327,7 +349,7 @@ func (b *Board) newsOfTeam() map[string]*need {
 // asksOfTeam returns the tasks of the team that somebody would like the person to take.
 func (b *Board) asksOfTeam() map[string]*need {
 	needs := map[string]*need{}
-	d := b.desk.Load()
+	d := b.Desk()
 	if d == nil {
 		return needs
 	}
@@ -349,7 +371,7 @@ func (b *Board) isHeldByTeam(t *store.Task) bool {
 	if t.Shared == nil {
 		return false
 	}
-	d := b.desk.Load()
+	d := b.Desk()
 	return t.HasLeft() || t.Shared.ChangedBy != "" || t.QueuedAt == nil && d != nil && d.WaitsForOthers(t)
 }
 
@@ -359,7 +381,7 @@ func (b *Board) whoChanged(t *store.Task) string {
 	if t.Status != store.TaskStatusBacklog || t.Shared == nil || t.Shared.ChangedBy == "" || !b.startsByItself(t) {
 		return ""
 	}
-	if d := b.desk.Load(); d != nil {
+	if d := b.Desk(); d != nil {
 		return cmp.Or(d.Person(t.Shared.ChangedBy), "Someone")
 	}
 	return "Someone"

@@ -70,7 +70,7 @@ func (b *Board) answer(ctx context.Context, id uuid.UUID, text string) error {
 	if err != nil {
 		return err
 	}
-	d := b.desk.Load()
+	d := b.Desk()
 	if d == nil || !t.IsOn(d.Board()) {
 		return b.store.AddRemark(ctx, id, store.Remark{ID: uuid.New(), Text: text})
 	}

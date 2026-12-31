@@ -4,8 +4,6 @@
 package handler
 
 import (
-	"context"
-	"fmt"
 	"net/http"
 
 	"github.com/google/uuid"
@@ -19,9 +17,7 @@ import (
 const localOrg = "local"
 
 // InWorkspace hands a request to the board of the workspace that its address
-// names, and opens the board when it is not open. The context of the request ends when the
-// workspace is deleted, and names the caller to the store, whose events and messages
-// say who caused them.
+// names, and opens the board when it is not open.
 func (h *Handler) InWorkspace(serve func(*Board, http.ResponseWriter, *http.Request)) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
 		ws, found := h.findWorkspace(r.Context(), r.PathValue("workspace"))
@@ -29,29 +25,14 @@ func (h *Handler) InWorkspace(serve func(*Board, http.ResponseWriter, *http.Requ
 			fail(w, r, failWorkspaceNotFound, nil)
 			return
 		}
-		b, leave, err := h.openBoard(ws.ID)
+		b, ctx, leave, err := h.enter(r.Context(), ws.ID)
 		if err != nil {
 			failWorkspace(w, r, err, ws.Folders, failWorkspaceNotOpened)
 			return
 		}
 		defer leave()
-		ctx, end := context.WithCancel(stampEventActor(r.Context()))
-		defer end()
-		defer context.AfterFunc(b.open, end)() //nolint:contextcheck // the board ends the request, not the other way round
 		serve(b, w, r.WithContext(ctx))
 	}
-}
-
-// AtWorkspace calls do with the board of a workspace, for work that no request asked for,
-// such as what was planned for an event. The board is open until do returns, and longer
-// for what do began in the background.
-func (h *Handler) AtWorkspace(id string, do func(*Board) error) error {
-	b, leave, err := h.openBoard(id)
-	if err != nil {
-		return fmt.Errorf("open the workspace %s: %w", id, err)
-	}
-	defer leave()
-	return do(b)
 }
 
 // WithTask hands a request to the board together with the id of the task that

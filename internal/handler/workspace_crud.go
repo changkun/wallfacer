@@ -471,13 +471,22 @@ func (h *Handler) DeleteWorkspace(w http.ResponseWriter, r *http.Request) {
 		fail(w, r, failWorkspaceNotFound, nil)
 		return
 	}
-	h.giveTeamItsTasks(r.Context(), ws)
-	if err := h.workspace.Delete(id); err != nil {
+	if err := h.deleteWorkspace(r.Context(), ws); err != nil {
 		failWorkspace(w, r, err, nil, failWorkspaceNotDeleted)
 		return
 	}
-	h.boardsChanged()
 	reply.JSON(w, http.StatusOK, savedResponse{Status: "ok"})
+}
+
+// deleteWorkspace deletes a workspace, after its person has given their tasks on the board of a
+// team back.
+func (h *Handler) deleteWorkspace(ctx context.Context, ws workspace.Workspace) error {
+	h.giveTeamItsTasks(ctx, ws)
+	if err := h.workspace.Delete(ws.ID); err != nil {
+		return err
+	}
+	h.boardsChanged()
+	return nil
 }
 
 // OpenWorkspace opens a workspace and notes it as the one that was opened last,
@@ -521,5 +530,5 @@ func (h *Handler) openWorkspace(w http.ResponseWriter, r *http.Request, ws works
 		// Only the next start of the console goes to another one.
 		logger.Handler.WarnContext(r.Context(), "it could not be noted which workspace was opened last", "workspace", ws.ID, "error", err)
 	}
-	b.GetWorkspace(w, r)
+	reply.JSON(w, http.StatusOK, b.state(r.Context()))
 }

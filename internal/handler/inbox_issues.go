@@ -188,7 +188,7 @@ func (b *Board) roomForIssues(ctx context.Context, events map[string]automation.
 // isForUs reports whether nobody else is to do an issue. On a board that a team shares each
 // computer looks for itself, so there it has to be somebody's.
 func (b *Board) isForUs(issue issues.Issue) bool {
-	return issue.Mine || !issue.Assigned && b.desk.Load() == nil
+	return issue.Mine || !issue.Assigned && b.Desk() == nil
 }
 
 // refers names an issue of the tracker as a task does that is about it.
