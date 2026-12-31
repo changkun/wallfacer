@@ -121,6 +121,7 @@ watch(() => subject.left, (it) => {
    100cqw is the width of the window, and 100% what the scrollbar leaves of it. */
 .chat-window-talk {
   --talk-side: 12px;
+  --talk-below: 12px;
   --talk-bar: calc((100cqw - 100%) / 2);
   --talk-inset: 14px; /* in line with the title and with what is written in the field */
   --talk-size: var(--fs-base);

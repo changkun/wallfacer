@@ -163,8 +163,8 @@ defineExpose({ focus: () => composer.value?.focus() });
 <style scoped>
 /* --talk-top is the room for what lies over the upper edge, --talk-size the size of the text,
    --talk-width the most that a line has, --talk-ground what all of it stands on,
-   --talk-side the room around the field, of which the scrollbar takes --talk-bar, and
-   --talk-inset how much further in the messages stand. */
+   --talk-side the room at both sides of the field, of which the scrollbar takes --talk-bar,
+   --talk-below that under it, and --talk-inset how much further in the messages stand. */
 .talk {
   --side: calc(var(--talk-side, 16px) - var(--talk-bar, 0px));
   --md-size: var(--talk-size, var(--fs-base));
@@ -231,7 +231,7 @@ defineExpose({ focus: () => composer.value?.focus() });
   display: flex;
   flex-direction: column;
   gap: 8px;
-  padding-bottom: max(var(--talk-side, 16px), env(safe-area-inset-bottom, 0px));
+  padding-bottom: var(--talk-below, var(--write-below));
 }
 .talk__foot--there {
   position: static;

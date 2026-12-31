@@ -386,7 +386,7 @@ const age = computed(() => {
   position: relative;
   flex: none;
   min-width: 0;
-  padding: 0 var(--side) 16px;
+  padding: 0 var(--side) var(--write-below);
 }
 :is(.open-task__foot, .open-task__there) :deep(.queue) {
   max-height: 116px;

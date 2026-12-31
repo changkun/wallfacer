@@ -81,6 +81,7 @@ watch(() => !place.whole && props.of, async (of) => {
 .task-place--panel > :deep(*) {
   --under-bar: 0px;
   --foot-room: 0px;
+  --write-below: 15px; /* with the 9px to the edge of the page, on one line with the field of a chat */
 }
 .task-place--panel > .pane-edge {
   position: absolute;
