@@ -194,6 +194,9 @@ describe('a card', () => {
     const { host } = await card({ status: 'in_progress', tags: ['cli'], inbox: [{ id: 'm', from: { kind: 'person' }, text: 'And the docs', sent: '2026-12-31T10:00:00Z' }] }, { inColumn: true });
     expect(text(host, '.task-card__state')).toEqual([expect.stringMatching(/^Running · \S+$/)]);
     expect(text(host, '.task-card__facts')[0]).toMatch(/^Message queued ?cli$/);
+    large();
+    await settle();
+    expect(text(host, '.task-card__state'), 'also when all notes are there').toEqual([expect.stringMatching(/^Running · \S+$/)]);
   });
 
   it('names the check that runs, and says that its work is reviewed', async () => {

@@ -53,7 +53,7 @@ const marked = computed(() => !leads.value && (!!props.icon || !props.inColumn |
 /** One mark is enough for the line. */
 const notes = computed(() => (marked.value && !props.live ? props.notes.map((n, i) => (i ? n : { ...n, tone: 'neutral' as const })) : props.notes));
 /** What is done now has the line below the title for itself on a card, and the notes are with what else is known. */
-const below = computed(() => !!props.live && !props.row && !props.wraps);
+const below = computed(() => !!props.live && !props.row);
 </script>
 
 <template>
