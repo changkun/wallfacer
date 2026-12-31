@@ -203,7 +203,7 @@ The numbers start again each time the store is opened. `OpenID` identifies one o
 
 ## Pages
 
-`internal/page` keeps what agents make for a person to look at in `pages/`: HTML files and pictures, with the names that the person reads. They are no part of a project, so nothing about them is in a repository.
+`internal/page` keeps what agents make for a person to look at in `pages/`: HTML files and pictures, with the names that the person reads. The console calls them artifacts, and shows them on a page of their own (`frontend/src/files/ArtifactsPage.vue`). They are no part of a project, so nothing about them is in a repository.
 
 - **An agent is told where the folder is** by `Folder.Tell`, one text for chats and tasks. In a chat it stands before everything that changes from message to message, so the provider can keep it in its cache. In a task it is in the first prompt of a conversation. The chat about the prompt of a task is not told, because its agent only reads.
 - **A page is linked by its name.** The agent is asked to write the name between backticks. The console makes a link of a name, or of a whole path, that is in the list of the pages (`usePagesIn` in `frontend/src/files/pages.ts`). It reads the list when a text names a file of such a kind, and again when the text names one more, because the page can be new. `@` puts the same name into a message.

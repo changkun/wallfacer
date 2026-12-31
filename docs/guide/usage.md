@@ -33,7 +33,8 @@ All pages of the guide, in the order in which to read them.
 - [Routines](routines.md). Tasks that start again and again.
 - [Notes](notes.md). What was said in a meeting, and the tasks and specs that come of it.
 - [Whiteboard](whiteboard.md). Draw a design or a screen, with symbols that are ready, and give it to an agent.
-- [Files](files.md). Read and change the files of the workspace, and look at web pages that agents have made.
+- [Files](files.md). Read and change the files of the workspace.
+- [Artifacts](artifacts.md). Slides, reports and charts that agents have made for you.
 
 ### Operate
 

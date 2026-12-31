@@ -32,7 +32,7 @@ The settings of a workspace are pages of **Settings**, in a group with its name.
 | | **Specs** | [Where the specs are](plan.md#where-specs-are): in the app, or in a folder of the repository. |
 | | **Parallel tasks** | How many tasks can run at the same time. If empty, the number under Settings › Execution applies. |
 | | **Folders** | **+** adds a folder, with the folder window or by its path. **×** removes one. The tasks stay, whatever you change. Specs in the app of a removed folder are hidden until you add it again. |
-| | **Delete workspace…** | Deletes its tasks, with their working copies and branches, their history, its chats, notes, drawings and [pages](files.md#pages) for good, and specs in the app when no other workspace has their folder. The files in its folders stay as they are. |
+| | **Delete workspace…** | Deletes its tasks, with their working copies and branches, their history, its chats, notes, drawings and [artifacts](artifacts.md) for good, and specs in the app when no other workspace has their folder. The files in its folders stay as they are. |
 | **Hooks** | | What runs in every task, such as the installation of packages, your tests, or an agent that looks at the result. See [Hooks](#hooks). |
 | | **Start command** | The commands that a [preview](preview.md) of a task runs. |
 | **Shipping** | | How a finished task is merged and released. See [Shipping](shipping.md#setup). |

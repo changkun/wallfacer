@@ -27,7 +27,7 @@ wallfacer backup
 | 包含 | 不包含 |
 |---|---|
 | 任务，以及它们的 agent 写了什么、做了什么、花了多少费用 | 工作区中的仓库。请把它们推送到远程仓库 |
-| 笔记和其中的录音、对话、白板、[页面](files.md#pages)，以及 [Wallfacer 中的设计文档](plan.md#where-specs-are) | 尚未合并的任务的更改。它们在工作副本中 |
+| 笔记和其中的录音、对话、白板、[成果](artifacts.md)，以及 [Wallfacer 中的设计文档](plan.md#where-specs-are) | 尚未合并的任务的更改。它们在工作副本中 |
 | 自己的日程和定期任务、提醒，以及为日程安排的工作 | 已连接的日历中的日程。它们会重新读取 |
 | 工作区、agent、工作流和[指令](configuration.md#instructions) | 密钥、访问令牌和登录信息，以及已连接的[其他设备](other-devices.md) |
 | 设置 | 组织的[规则](rules.md)（它们来自服务器），以及你在这些规则下的费用 |

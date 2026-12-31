@@ -37,7 +37,7 @@ Chats belong to their workspace. They are stored under `~/.latere/agent-sessions
 
 The list has the newest models below the program that runs them, such as Claude Code or Codex, or below the name of the account where Wallfacer runs them itself. A certain version, such as Opus 4.8, is behind **Older**, where you can also enter a name. **OpenCode** and **Pi** open a page of their own: choose the default model of the program, or enter one of a [provider that you use with it](configuration.md#other-providers). A program that cannot be used yet stands at the end; the tooltip has the reason. If you change the model within a chat, the new one is told what was said so far. Text that you have not sent is kept for each chat, also when you leave the page or reload it.
 
-- `@` offers the files and the [pages](files.md#pages) of the workspace and puts the one you choose into the message.
+- `@` offers the files and the [artifacts](artifacts.md) of the workspace and puts the one you choose into the message.
 - `/` at the beginning of a message offers the commands below that fit what the message is about.
 - **+** at the left of the field has the same as **Mention** and **Command**. In a narrow window and on a phone, **@** and **Aa**, the tools for the format, are buttons beside it while you write.
 - Drop files on the text, paste a picture, or press **+** and **Files…** to give the agent files with your message; see [Files and pictures](board.md#files-and-pictures). They are deleted with the chat.
