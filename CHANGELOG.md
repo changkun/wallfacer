@@ -473,7 +473,8 @@ before you merge it.
 - **Every agent gets the task and the answers of all agents before it**, unless you limit that.
 
 - **With the workflow Implement in parts, an agent can give parts of a large task to others**,
-  which work at the same time. The task shows how far each part is, and you get one result to
+  which work at the same time. The task shows how far each part is, what it waits for, and why
+  the agent has split the work so. You can stop a single part, and you get one result to
   review. In v0.8.0 agents that shared out the work needed an API key for Claude, and the
   result was merged at once.
 
