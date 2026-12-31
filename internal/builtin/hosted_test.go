@@ -60,7 +60,8 @@ func (a *hostedPlace) talk() (id string, t *talk) {
 		if len(a.platform.talks) != 1 {
 			a.t.Fatalf("there are %d conversations, want 1", len(a.platform.talks))
 		}
-		for id, t = range a.platform.talks {
+		for only, its := range a.platform.talks {
+			id, t = only, its
 		}
 	})
 	return id, t

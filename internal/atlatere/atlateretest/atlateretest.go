@@ -39,8 +39,9 @@ func Connect(t testing.TB, folders ...string) *Connection {
 	if runtime.GOOS == "windows" {
 		t.Skip("the agent of latere.ai uses no computer with Windows")
 	}
-	// The path of a socket has to be short, and that of t.TempDir has the name of the test.
-	dir, err := os.MkdirTemp("", "wf")
+	// The path of a socket has about a hundred bytes at most, which the usual folder for temporary
+	// files can have used up already.
+	dir, err := os.MkdirTemp("/tmp", "wf")
 	if err != nil {
 		t.Fatal(err)
 	}
