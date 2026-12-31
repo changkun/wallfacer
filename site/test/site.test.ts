@@ -134,7 +134,7 @@ describe('both languages', () => {
     expect(outline(zh)).toEqual(outline(en));
   });
   test('have the switches of the console, in its order', () => {
-    expect(en.autonomy.switches.map((s) => s.name)).toEqual(['Tasks from issues', 'Tasks from errors', 'Start', 'Fix', 'Merge', 'Release']);
+    expect(en.autonomy.switches.map((s) => s.name)).toEqual(['Start', 'Fix', 'Merge', 'Release']);
   });
   test('have a switch behind every step that Wallfacer can take over', () => {
     const idle = en.autonomy.switches.filter((s) => !en.autonomy.steps.some((step) => doerOf(step.id, [s.id]) === 'wallfacer'));

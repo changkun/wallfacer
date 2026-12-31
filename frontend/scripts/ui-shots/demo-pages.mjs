@@ -4,7 +4,7 @@ import { CHAT, ROUTINE, TASK } from './ids.mjs';
 
 const TABS = ['overview', 'activity', 'changes'];
 const SETTINGS = [
-  'execution', 'models', 'agents', 'prompts', 'appearance', 'notifications', 'recording', 'workspace', 'hooks', 'shipping', 'team', 'linear-teams',
+  'execution', 'models', 'agents', 'prompts', 'appearance', 'notifications', 'recording', 'workspace', 'hooks', 'shipping', 'inbox', 'team', 'linear-teams',
   'analytics', 'connections', 'organizations', 'devices', 'computer',
 ];
 

@@ -5,6 +5,7 @@ import { addressOfPicture, recorded } from './answers';
 import { docText } from './docs';
 import { noteMissing } from './missing';
 import { notFound, notInDemo, Refusal } from './refusal';
+import { events } from './routes/arrived';
 import { chat } from './routes/chat';
 import { folders } from './routes/folders';
 import { notes } from './routes/notes';
@@ -15,7 +16,7 @@ import { tasks, verdicts } from './routes/tasks';
 import { begin } from './streams';
 import type { Asked, Given, StandIn } from './transport';
 
-const find = finder(tasks, verdicts, chat, notes, shipping, folders, rest);
+const find = finder(tasks, verdicts, chat, notes, shipping, folders, events, rest);
 
 const json = (value: unknown, status = 200): Given => (value === null && status === 200
   ? { status: 204, body: null }

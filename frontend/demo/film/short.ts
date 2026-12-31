@@ -1,6 +1,7 @@
 // The short films: one for each part of the console. Each begins on its page and shows one thing that is done there.
 import { t } from '../../src/i18n';
 import { BACK, control, controlFrom, field, MORE_ACTIONS, MORE_PAGES, part, partWith } from './find';
+import { ERROR, ISSUE } from '../stories/arrived';
 import { TODAY } from '../stories/today';
 import type { Film } from './films';
 import { said } from './words';
@@ -10,9 +11,11 @@ const task = (id: string) => `/board?task=${id}`;
 
 export const inbox: Film = {
   at: '/inbox',
-  parts: [13],
+  parts: [17],
   async play(stage) {
-    await stage.wait(900);
+    await stage.wait(2200);
+    await stage.press(control(t('Create task for “{0}”', ISSUE)));
+    await stage.wait(1400);
     await stage.press(partWith('.inbox-row a, .list-card__name', 'Export the week as CSV'));
     await stage.wait(1200);
     await stage.write(part('[role="textbox"]', '.reply'), said('Leave it out.', '不用包含。'));
@@ -132,15 +135,15 @@ export const shipping: Film = {
 
 export const errors: Film = {
   at: '/shipping',
-  parts: [14],
+  parts: [15],
   async play(stage) {
     await stage.wait(900);
     await stage.press(control(t('Details of {0}', 'TypeError: week is undefined')));
     await stage.wait(1800);
-    await stage.press(control(t('Fix')));
-    await stage.wait(1500);
-    await stage.press(control(t('Add'), '[role="dialog"]'));
-    await stage.wait(900);
+    await stage.press(controlFrom(t('Inbox'), stage.phone ? '.bottom-bar' : '.app-rail'));
+    await stage.wait(2200);
+    await stage.press(control(t('Create task for “{0}”', ERROR.title)));
+    await stage.wait(1200);
     if (stage.phone) await stage.press(controlFrom(t('Board'), '.bottom-bar'));
     else await stage.press(controlFrom(t('Board'), '.app-rail'));
     await stage.wait(2600);

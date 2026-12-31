@@ -168,3 +168,29 @@ describe('what the demo does not do', () => {
     expect(window.__WALLFACER_DEMO__!.asked).toContain('GET /never/recorded');
   });
 });
+
+describe('an issue or an error in the Inbox', () => {
+  const ERROR = 'error 4107';
+  const inInbox = async () => (await said('GET', '/api/inbox')).items.flatMap((item: { event?: { id: string } }) => item.event?.id ?? []);
+  const onShipping = async () => (await said('GET', '/production')).errors.find((e: { fault: { id: string } }) => e.fault.id === '4107');
+
+  it('becomes a task with what its agent has written, once', async () => {
+    expect(await inInbox()).toEqual(['issue 45', ERROR]);
+    const { id } = await said('POST', '/inbox-events/task', { id: ERROR });
+    expect(world.task(id)).toMatchObject({ status: 'backlog', title: 'Wait for the answer before the page shows the week', criteria: '- The page opens on a slow connection\n- The page says that the week is loading' });
+    expect(await inInbox()).toEqual(['issue 45']);
+    expect(await onShipping()).toMatchObject({ waits: false, repair: { task: { id }, stage: 'in_work' } });
+    expect((await ask('POST', '/inbox-events/task', { id: ERROR })).status).toBe(404);
+  });
+
+  it('is gone from both pages when it is ignored', async () => {
+    await ask('POST', '/inbox-events/ignore', { id: ERROR });
+    expect([await inInbox(), (await onShipping()).aside]).toEqual([['issue 45'], true]);
+  });
+
+  it('comes from the sources that the settings show', async () => {
+    const taken = ({ sources }: { sources: { id: string; takes: string; label: string }[] }) => sources.map((s) => `${s.id} ${s.takes} ${s.label}`.trim());
+    expect(taken(await said('PUT', '/inbox-sources/errors', { takes: 'create' }))).toEqual(['github ask ready for agent', 'linear off', 'errors create']);
+    expect(taken(await said('PUT', '/inbox-sources/github', { label: '' }))).toEqual(['github off', 'linear off', 'errors create']);
+  });
+});

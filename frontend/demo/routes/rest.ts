@@ -4,6 +4,7 @@ import { answerTo } from '../answers';
 import { computer, MARA, PARALLEL } from '../computer';
 import { listDocs, searchDocs } from '../docs';
 import { type World, now } from '../world';
+import { waitingEvents } from './arrived';
 import { openIn } from './notes';
 import type { Table } from './table';
 
@@ -37,6 +38,7 @@ async function inbox(world: World): Promise<InboxItem[]> {
   const { items } = await answerTo('GET /api/inbox', '/api/inbox');
   return [
     ...world.tasks.filter((t) => t.kind !== 'routine' && (t.status === 'waiting' || t.status === 'failed')).map((t) => ofTask(world, t)),
+    ...waitingEvents(world),
     ...[...world.shipping.coming, ...world.shipping.others].flatMap((c) => ofPull(world, c)),
     ...(await Promise.all(items.filter((i) => i.kind === 'note').map((i) => ofNote(world, i)))).flat(),
   ].sort((a, b) => Date.parse(b.at) - Date.parse(a.at));

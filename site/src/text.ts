@@ -93,7 +93,7 @@ export const en: Text = {
         ] },
       ] },
       { icon: 'board', name: 'Manage tasks', short: 'Tasks', films: [
-        { film: 'inbox', page: 'docs/inbox/', name: 'Inbox', text: 'Everything that waits for you, from all projects. An agent goes on as soon as you answer its question.' },
+        { film: 'inbox', page: 'docs/inbox/', name: 'Inbox', text: 'Everything that waits for you, from all projects, such as the task that an agent has written for a new issue, or the question of an agent at work.' },
         { film: 'board', page: 'docs/board/', name: 'Board', text: 'Write a task and start it. The same tasks can be shown as a list.' },
         { film: 'models', page: 'docs/configuration/#models', name: 'Models', text: '<b>Auto</b> uses your default model. A chat or a task can have another one.' },
         { film: 'agents', page: 'docs/agent-graph/', name: 'Agents', text: 'Choose which agents work on a task, in which order, and who checks whom.' },
@@ -104,7 +104,7 @@ export const en: Text = {
         { film: 'preview', page: 'docs/preview/', name: 'Preview', text: 'Try your app with the change, without it, and as wide as a phone.' },
         { film: 'sync', page: 'docs/workspaces/#branches', name: 'Sync', text: 'Gets the new commits and sends yours. An agent resolves conflicts.' },
         { film: 'shipping', page: 'docs/shipping/', name: 'Shipping', text: 'Pull requests with their checks, and what is not released yet.' },
-        { film: 'errors', page: 'docs/shipping/#in-production', name: 'Errors', text: 'An error in production becomes a task.' },
+        { film: 'errors', page: 'docs/inbox/#issues-and-errors', name: 'Errors', text: 'An agent reads each new error in production and writes a task for it. You create the task in the Inbox.' },
       ] },
       { icon: 'plan', name: 'Plan ahead', short: 'Plan', films: [
         { film: 'plan', page: 'docs/plan/', name: 'Plan', text: 'Write down what to build. The map shows what depends on what.' },
@@ -138,15 +138,13 @@ export const en: Text = {
     title: 'Choose what runs automatically',
     text: 'Each switch hands one step to Wallfacer. In a new workspace all of them are off. Try them here:',
     switches: [
-      { id: 'issues', name: 'Tasks from issues', text: 'Each issue with your label becomes a task, from GitHub or Linear' },
-      { id: 'errors', name: 'Tasks from errors', text: 'Each new error in production becomes a task' },
       { id: 'implement', name: 'Start', text: 'Tasks of the backlog, as many as may run at the same time' },
       { id: 'repair', name: 'Fix', text: 'Failed checks on GitHub, and answer the reviews of the pull request' },
       { id: 'submit', name: 'Merge', text: 'Finished tasks, once your hooks and the review by agents have passed, if you use them' },
       { id: 'release', name: 'Release', text: 'With each merge, daily or weekly, once the checks have passed' },
     ],
     steps: [
-      { id: 'create', name: 'Create the tasks' }, { id: 'start', name: 'Start the tasks' }, { id: 'check', name: 'Check the results' },
+      { id: 'create', name: 'Create tasks, also those that an agent proposes in the Inbox' }, { id: 'start', name: 'Start the tasks' }, { id: 'check', name: 'Check the results' },
       { id: 'repair', name: 'Fix failed checks and answer reviews' }, { id: 'accept', name: 'Accept the results' }, { id: 'release', name: 'Release a version' }, { id: 'failed', name: 'Look at tasks that failed' },
     ],
     by: { you: 'Done by hand', wallfacer: 'Done autonomously', nobody: 'Not done' },
@@ -212,7 +210,7 @@ export const zh: Text = {
         ] },
       ] },
       { icon: 'board', name: '管理任务', short: '任务', films: [
-        { film: 'inbox', page: 'docs/inbox/', name: '收件箱', text: '所有项目里等待处理的事情，都在这里。回答 agent 的问题后，它会立即继续。' },
+        { film: 'inbox', page: 'docs/inbox/', name: '收件箱', text: '所有项目里等待处理的事情，都在这里，例如 agent 为新 issue 写好的任务，或者 agent 在工作中提出的问题。' },
         { film: 'board', page: 'docs/board/', name: '看板', text: '写下任务，然后开始。同样的任务也可以显示成列表。' },
         { film: 'models', page: 'docs/configuration/#models', name: '模型', text: '<b>自动</b>使用默认模型。对话和任务都可以另选。' },
         { film: 'agents', page: 'docs/agent-graph/', name: 'Agent', text: '选择哪些 agent 处理任务、按什么顺序、由谁检查谁。' },
@@ -223,7 +221,7 @@ export const zh: Text = {
         { film: 'preview', page: 'docs/preview/', name: '预览', text: '试用更改前后的应用，也可以切换成手机宽度。' },
         { film: 'sync', page: 'docs/workspaces/#branches', name: '同步', text: '取回新的提交，并推送本地提交。遇到冲突由 agent 解决。' },
         { film: 'shipping', page: 'docs/shipping/', name: '交付', text: 'Pull request 和它们的检查，以及还没有发布的更改。' },
-        { film: 'errors', page: 'docs/shipping/#in-production', name: '错误', text: '把线上错误变成任务。' },
+        { film: 'errors', page: 'docs/inbox/#issues-and-errors', name: '错误', text: 'Agent 会阅读每个新的线上错误，并为它写好任务。在收件箱中确认后，任务就会新建。' },
       ] },
       { icon: 'plan', name: '提前规划', short: '规划', films: [
         { film: 'plan', page: 'docs/plan/', name: '规划', text: '写清楚要做什么。关系图显示谁依赖谁。' },
@@ -257,15 +255,13 @@ export const zh: Text = {
     title: '选择哪些步骤自动进行',
     text: '每个开关把一个步骤交给 Wallfacer。新的工作区里全部关闭。可以在这里试一试：',
     switches: [
-      { id: 'issues', name: 'Issue 转任务', text: '把 GitHub 或 Linear 上带有指定标签的 issue 变成任务' },
-      { id: 'errors', name: '错误转任务', text: '把线上的每个新错误变成任务' },
       { id: 'implement', name: '开始', text: '自动开始待办任务' },
       { id: 'repair', name: '修复', text: '修复 GitHub 上未通过的检查，并回应评审意见' },
       { id: 'submit', name: '合并', text: '合并已完成的任务。如果设置了钩子或 agent 评审，则要先通过' },
       { id: 'release', name: '发布', text: '检查通过后，随每次合并、每天或每周发布新版本' },
     ],
     steps: [
-      { id: 'create', name: '新建任务' }, { id: 'start', name: '开始任务' }, { id: 'check', name: '检查结果' },
+      { id: 'create', name: '新建任务，包括 agent 在收件箱中建议的任务' }, { id: 'start', name: '开始任务' }, { id: 'check', name: '检查结果' },
       { id: 'repair', name: '修复未通过的检查，回应评审意见' }, { id: 'accept', name: '验收结果' }, { id: 'release', name: '发布新版本' }, { id: 'failed', name: '查看失败的任务' },
     ],
     by: { you: '人工完成', wallfacer: '自主完成', nobody: '无人处理' },

@@ -1,13 +1,13 @@
 // The steps of a task, and the switches that take them over from a person. The
 // page is built with it, and its script uses it when a switch is pressed.
 
-export type SwitchId = 'issues' | 'errors' | 'implement' | 'repair' | 'submit' | 'release';
+export type SwitchId = 'implement' | 'repair' | 'submit' | 'release';
 export type StepId = 'create' | 'start' | 'check' | 'repair' | 'accept' | 'release' | 'failed';
 export type Doer = 'you' | 'wallfacer' | 'nobody';
 
 /** Nothing takes over the steps that are missing here. */
 const TAKES_OVER: Partial<Record<StepId, SwitchId[]>> = {
-  create: ['issues', 'errors'], start: ['implement'], repair: ['repair'], accept: ['submit'], release: ['release'],
+  start: ['implement'], repair: ['repair'], accept: ['submit'], release: ['release'],
 };
 
 /** Who does a step when these switches are on. */
