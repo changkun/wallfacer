@@ -110,6 +110,10 @@ func TestTaskShipping_ByAPullRequestToAnEnvironment(t *testing.T) {
 	if ways := f.ways(t, id); ways[0].Pull == nil || ways[0].Pull.Number != 8 {
 		t.Errorf("the pull request is %+v", ways[0].Pull)
 	}
+	about(map[string]any{"comments": map[string]any{"totalCount": 1}}) // somebody wrote below it, which is for a person to read
+	f.wantWay(t, id, "pull done, review waits, queue ahead, branch ahead, deployed ahead production")
+	about(map[string]any{"comments": map[string]any{"totalCount": 0}})
+	f.wantWay(t, id, "pull done, queue ahead, branch ahead, deployed ahead production")
 	about(map[string]any{"reviews": map[string]any{"nodes": []map[string]any{{"id": "R1", "state": "COMMENTED", "body": "Why?"}}}})
 	f.wantWay(t, id, "pull done, review waits, queue ahead, branch ahead, deployed ahead production")
 	about(map[string]any{"statusCheckRollup": checks("IN_PROGRESS"), "reviewDecision": "REVIEW_REQUIRED"})
