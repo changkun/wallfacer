@@ -75,7 +75,7 @@ type ResumeInfo struct {
 	// one to a line with what came of it. The agent is told with the next message.
 	Steps string `json:"steps,omitempty"`
 	// Heard is nil until the first answer that was written since chats hear of their tasks.
-	Heard *Heard `json:"heard,omitempty"`
+	Heard *Heard `json:"heard,omitzero"`
 	// Choice is what the person chose to answer their last message.
 	Choice harness.Choice `json:"choice,omitzero"`
 }
