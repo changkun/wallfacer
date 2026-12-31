@@ -1,6 +1,6 @@
 ---
 title: The Product Is Called Neutron
-status: drafted
+status: archived
 depends_on:
   - specs/local/stored-format.md
   - specs/local/working-copies.md
@@ -21,12 +21,14 @@ affects:
   - .github/workflows/
 effort: large
 created: 2026-12-29
-updated: 2026-12-29
+updated: 2026-12-31
 author: changkun
 dispatched_task_id: null
 ---
 
 # The Product Is Called Neutron
+
+Given up on 31 December 2026, unbuilt. The product stays Wallfacer.
 
 Wallfacer becomes Neutron. The repository stays `wallfacer`.
 
@@ -88,7 +90,7 @@ ours.
 ## The folder
 
 `neutron run` renames `~/.wallfacer` to `~/.neutron` before it reads anything. The other commands use the folder
-that is there and move nothing, as with [conversions](../local/stored-format.md).
+that is there and move nothing, as with [conversions](../../local/stored-format.md).
 
 1. It needs the folder alone, by the locks that a conversion takes, and asks at its address for a server up to
    v0.8.0, which holds none. On Windows it lets go of the locks right before the next step, because an open
@@ -201,7 +203,7 @@ take either side and run it again.
 
 There is none, and there will be none under either name: a repository belongs to its people, and what Neutron
 needs to know is in `~/.neutron`. What a team wants to share about a repository goes into one file, `neutron.yaml`, if
-they make it. See [How a task is checked](task-hooks.md#hooks-of-a-repository).
+they make it. See [How a task is checked](../../shared/task-hooks.md#hooks-of-a-repository).
 
 ## Outside the code
 

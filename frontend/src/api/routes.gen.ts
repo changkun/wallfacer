@@ -1088,7 +1088,7 @@ export interface Routes {
   'POST /production/sources/{source}/errors/{error}/aside': {
     answer: null;
   };
-  /** The hooks that the repositories of the workspace bring in neutron.yaml, whether the person has allowed them, and those of the version that they allowed last. */
+  /** The hooks that the repositories of the workspace bring in wallfacer.yaml, whether the person has allowed them, and those of the version that they allowed last. */
   'GET /hooks': {
     answer: HookFiles;
   };

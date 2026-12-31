@@ -168,7 +168,7 @@ A hook does not get the **Environment** of a [preview](preview.md), nor a port, 
 
 ### Hooks in the repository
 
-A repository can have its hooks in a file `neutron.yaml` at its root, so that everybody who works on it has the same ones:
+A repository can have its hooks in a file `wallfacer.yaml` at its root, so that everybody who works on it has the same ones:
 
 ```yaml
 hooks:

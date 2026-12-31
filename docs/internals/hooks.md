@@ -30,7 +30,7 @@ A moment is an entry in `usualLimits` of `internal/hooks` and in `HOOK_MOMENT` o
 
 ### What a Repository Brings
 
-A repository can have hooks in `neutron.yaml`. Whoever can write to it could then run any command on every computer that has a copy, and an agent could decide what checks its own work. Two things prevent that.
+A repository can have hooks in `wallfacer.yaml`. Whoever can write to it could then run any command on every computer that has a copy, and an agent could decide what checks its own work. Two things prevent that.
 
 **The version that counts is never the one of the working copy.** `Runner.hookFileFor` reads it from a commit with git: at `made` the one that the work begins at, at `done` the tip of the target, at `landing` the commit that the work was put on, and at `landed` and `released` the commit that others have now. When the person has deleted the target, `done` and a review that a person starts take the version that the work begins at (`Runner.hookFileToJudge`): the work can be judged without its branch, and only the landing stops there. Only a folder without git has no other than the file in the folder of the person.
 
@@ -49,7 +49,7 @@ A repository can have hooks in `neutron.yaml`. Whoever can write to it could the
 
 After an answer, `Board.goOnFromHooks` lets each task go on where it stood. It also looks every minute, because the file can become another one, for example with a pull, and nothing announces that.
 
-**A task that changes the file is looked at.** `lookPaths` always has `/neutron.yaml`, so accepting it answers with `task_look_first`, and the automation leaves it alone. `allowLookedAt` then allows the version that the person has seen, unless they had not yet allowed the one before: of that they have seen only the difference.
+**A task that changes the file is looked at.** `lookPaths` always has `/wallfacer.yaml`, so accepting it answers with `task_look_first`, and the automation leaves it alone. `allowLookedAt` then allows the version that the person has seen, unless they had not yet allowed the one before: of that they have seen only the difference.
 
 `hookfile` is strict about what it takes: a key that it does not know, a character that a person does not see (`internal/pkg/unseen`), a command on more than one line, a link in place of the file, or more than 64 KB make a `Fault`, with a sentence that says where.
 

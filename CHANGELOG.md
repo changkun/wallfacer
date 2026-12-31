@@ -295,7 +295,7 @@ before you merge it.
 - **Hooks also run after a merge and after a release**, for example to deploy. A failed one
   leaves the task done, and **Rerun** repeats it.
 
-- **A repository can bring its hooks in `neutron.yaml`.** Nothing in it runs before you have
+- **A repository can bring its hooks in `wallfacer.yaml`.** Nothing in it runs before you have
   allowed it on your computer, and a changed file asks again. See
   [Hooks](https://github.com/changkun/wallfacer/blob/main/docs/guide/workspaces.md#hooks).
 

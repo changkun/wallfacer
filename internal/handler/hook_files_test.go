@@ -102,7 +102,7 @@ func TestHookFiles_ThePersonAnswers(t *testing.T) {
 		t.Errorf("after a change: %+v", got)
 	}
 	broken := a.hooksBecome(t, "hooks: {done: 7}")
-	if got := a.hookFile(t); got.State != hookfile.Asks || !strings.HasPrefix(got.Fault, "Line 1 of neutron.yaml ") {
+	if got := a.hookFile(t); got.State != hookfile.Asks || !strings.HasPrefix(got.Fault, "Line 1 of wallfacer.yaml ") {
 		t.Errorf("one that cannot be used: %+v", got)
 	}
 	a.answerHooks(t, broken, hookfile.Allowed, http.StatusUnprocessableEntity, "hook_file_invalid")

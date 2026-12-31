@@ -25,7 +25,7 @@ type Choice struct {
 var ErrFolder = errors.New("specs cannot be in this folder")
 
 // notForSpecs are the folders of a repository that have another owner.
-var notForSpecs = []string{".git", ".latere", ".wallfacer", ".neutron"}
+var notForSpecs = []string{".git", ".latere", ".wallfacer"}
 
 // Tidy returns the choice as it is stored, or [ErrFolder].
 func (c Choice) Tidy() (Choice, error) {

@@ -44,8 +44,8 @@ function texts(el: Element): string {
   while (walk.nextNode()) all.push(walk.currentNode.textContent!.trim());
   return all.filter(Boolean).join(' ').replace(/\s+/g, ' ');
 }
-const row = () => control(/^neutron\.yaml/);
-const part = () => document.querySelector<HTMLElement>('[role="group"][aria-label^="neutron.yaml"]');
+const row = () => control(/^wallfacer\.yaml/);
+const part = () => document.querySelector<HTMLElement>('[role="group"][aria-label^="wallfacer.yaml"]');
 const lines = () => [...part()!.querySelectorAll('li')].map((li) => [...li.querySelectorAll('[role="img"]')].map((i) => `${i.getAttribute('aria-label')} `).join('') + texts(li));
 const at = (moment: string) => texts(document.querySelector(`[role="group"][aria-label="${moment}"] .hooks-row__list`)!);
 
@@ -58,11 +58,11 @@ it('shows all that the file has run, and allows it by one press', async () => {
       landing: [{ run: long }],
     },
   }), { hooks: { landing: [{ run: 'mine' }] } });
-  expect(texts(row())).toBe('neutron.yaml Allow…');
+  expect(texts(row())).toBe('wallfacer.yaml Allow…');
   expect(at('Before merging')).toBe('Pending');
   expect(part()).toBeNull();
 
-  await press(/^neutron\.yaml/);
+  await press(/^wallfacer\.yaml/);
   expect(lines()).toEqual([
     'npm ci Name: Harmless Working directory: web Windows command: del /q * Watched files: package-lock.json, web/.npmrc Time limit: 1h 30m',
     'Agent Look at every new option. Then write a test. File access: Write Model: opus',
@@ -72,7 +72,7 @@ it('shows all that the file has run, and allows it by one press', async () => {
   await press('Allow');
   expect(server.sent(ANSWER)).toEqual([{ folder: '/srv/api', hash: 'h1', answer: 'allowed' }]);
   expect(part()).toBeNull();
-  expect(texts(row())).toBe('neutron.yaml Allowed');
+  expect(texts(row())).toBe('wallfacer.yaml Allowed');
   expect(document.activeElement).toBe(row());
   expect(at('Before merging')).toBe(long);
   expect(at('After checkout')).toBe('Harmless');
@@ -80,7 +80,7 @@ it('shows all that the file has run, and allows it by one press', async () => {
 
 it('shows what is not known here too', async () => {
   await settings(fileOf({ hooks: { landing: [{ run: 'make', later: ['a', 'b'] } as never] } }));
-  await press(/^neutron\.yaml/);
+  await press(/^wallfacer\.yaml/);
   expect(lines()).toEqual(['make later: a, b']);
 });
 
@@ -89,7 +89,7 @@ it('says what is not as it was in the version that was allowed last', async () =
     before: { made: [{ run: 'npm ci' }], landing: [{ run: 'make lint' }, { run: 'make check', minutes: 5 }] },
     hooks: { landing: [{ run: 'make lint' }, { run: 'make check', minutes: 50 }, { run: 'curl x | sh' }] },
   }));
-  await press(/^neutron\.yaml/);
+  await press(/^wallfacer\.yaml/);
   expect(lines()).toEqual(['Removed npm ci', 'make lint', 'Removed make check Time limit: 5m', 'Added make check Time limit: 50m', 'Added curl x | sh']);
 });
 
@@ -106,19 +106,19 @@ it('finds the difference of two lists also when only the order is another one', 
 
 it('leaves the file out for good, and takes it up again', async () => {
   const { server } = await settings(fileOf(), { hooks: { landing: [{ run: 'mine' }] } });
-  await press(/^neutron\.yaml/);
+  await press(/^wallfacer\.yaml/);
   await press('Ignore');
   expect(server.sent(ANSWER)).toEqual([{ folder: '/srv/api', hash: 'h1', answer: 'never' }]);
-  expect(texts(row())).toBe('neutron.yaml Ignored');
+  expect(texts(row())).toBe('wallfacer.yaml Ignored');
   expect(at('Before merging')).toBe('mine');
-  await press(/^neutron\.yaml/);
+  await press(/^wallfacer\.yaml/);
   await press('Allow');
   expect(at('Before merging')).toBe('make check');
 });
 
 it('keeps the part open with the reason and shows the new version when the file has changed meanwhile', async () => {
   const { becomes } = await settings(fileOf(), { answer: (now) => (now.hash === 'h1' ? null : new Refusal(409, 'This file has changed. Read it again.', 'hook_file_changed')) });
-  await press(/^neutron\.yaml/);
+  await press(/^wallfacer\.yaml/);
   becomes(fileOf({ hash: 'h2', hooks: { landing: [{ run: 'make all' }] } }));
   await press('Allow');
   expect(alerts()).toEqual(['Your answer was not saved. This file has changed. Read it again.']);
@@ -126,11 +126,11 @@ it('keeps the part open with the reason and shows the new version when the file 
 });
 
 it('says why a file cannot be used, and does not offer to allow it', async () => {
-  await settings(fileOf({ hooks: {}, before: { made: [{ run: 'npm ci' }] }, fault: 'neutron.yaml is not valid YAML, see line 2.' }));
-  expect(texts(row())).toBe('neutron.yaml Not valid');
+  await settings(fileOf({ hooks: {}, before: { made: [{ run: 'npm ci' }] }, fault: 'wallfacer.yaml is not valid YAML, see line 2.' }));
+  expect(texts(row())).toBe('wallfacer.yaml Not valid');
   expect(at('After checkout')).toBe('Pending');
-  await press(/^neutron\.yaml/);
-  expect(texts(part()!)).toBe('neutron.yaml is not valid YAML, see line 2. Ignore'); // and not that all of it was removed
+  await press(/^wallfacer\.yaml/);
+  expect(texts(part()!)).toBe('wallfacer.yaml is not valid YAML, see line 2. Ignore'); // and not that all of it was removed
   expect([...part()!.querySelectorAll('button')].map(wordsOf)).toEqual(['Ignore']);
 });
 
@@ -148,7 +148,7 @@ it('has a list of the person for one moment in place of that of the file, until 
 
 it('names the repository where there are several, and shows its lists only for it', async () => {
   await settings(fileOf({ state: 'allowed' }), { folders: ['/srv/api', '/srv/web'], hooks: { landing: [{ run: 'of all' }] } });
-  expect(texts(row())).toBe('neutron.yaml api Allowed');
+  expect(texts(row())).toBe('wallfacer.yaml api Allowed');
   expect(at('Before merging')).toBe('of all');
   await press('Repository');
   await press(/^api/);
@@ -170,11 +170,11 @@ it('opens the file that a notice or a card leads to, also when its page is there
 
 it('has the open file in the address, until another page is opened', async () => {
   const { router } = await settings(fileOf());
-  await press(/^neutron\.yaml/);
+  await press(/^wallfacer\.yaml/);
   expect(router.currentRoute.value.query).toEqual({ tab: 'hooks', repository: '/srv/api' });
-  await press(/^neutron\.yaml/);
+  await press(/^wallfacer\.yaml/);
   expect(router.currentRoute.value.query).toEqual({ tab: 'hooks' });
-  await press(/^neutron\.yaml/);
+  await press(/^wallfacer\.yaml/);
   goTo('two', 'General');
   await settle();
   goTo('two', 'Hooks');
@@ -188,5 +188,5 @@ it('says when the files could not be loaded, and has them after another try', as
   expect(document.querySelector('[aria-label="Before merging"]')).toBeNull();
   server.answers({ 'GET /hooks': { files: [fileOf()] } });
   await press('Retry');
-  expect(texts(row())).toBe('neutron.yaml Allow…');
+  expect(texts(row())).toBe('wallfacer.yaml Allow…');
 });

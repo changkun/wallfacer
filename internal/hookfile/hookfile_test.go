@@ -94,27 +94,27 @@ hooks:
 func TestRead_WhyAFileCannotBeUsed(t *testing.T) {
 	t.Parallel()
 	for name, c := range map[string]struct{ content, want string }{
-		"an unknown key":                  {"hooks: {}\npreview: {}\n", "Line 2 of neutron.yaml has the unknown key “preview”."},
-		"an unknown key of a hook":        {"hooks:\n  done:\n    - run: make\n      runs: make\n", "Line 4 of neutron.yaml has the unknown key “runs”."},
-		"variables of the person":         {"hooks:\n  landed:\n    - run: make deploy\n      variables: ~/deploy.env\n", "Line 4 of neutron.yaml has the unknown key “variables”."},
-		"an unknown moment":               {"hooks: {maed: [{run: make}]}", "neutron.yaml has the unknown key “maed” in its hooks."},
-		"no YAML":                         {"hooks:\n  done: [\n", "neutron.yaml is not valid YAML, see line 2."},
-		"a key twice":                     {"hooks:\n  done: []\n  done: [{run: make}]\n", "Line 3 of neutron.yaml has the key “done” a second time."},
-		"a text for a list":               {"hooks:\n  done: make\n", "Line 2 of neutron.yaml has a value that does not belong there."},
-		"a list for a text":               {"hooks:\n  done:\n    - run: [make]\n", "Line 3 of neutron.yaml has a value that does not belong there."},
-		"only a text":                     {"make check", "Line 1 of neutron.yaml has a value that does not belong there."},
-		"another document":                {"hooks: {}\n---\nhooks: {done: [{run: make}]}\n", "neutron.yaml has more than one document."},
-		"what cannot be seen":             {"# a\nhooks: {done: [{run: \"ma\u200bke\"}]}", "Line 2 of neutron.yaml has an invisible character (U+200B)."},
-		"in a remark":                     {"# a\u202eb\nhooks: {}", "Line 1 of neutron.yaml has an invisible character (U+202E)."},
-		"written with an escape":          {"hooks:\n  done:\n    - run: \"make\\u202e\"", "The value in line 3 of neutron.yaml has an invisible character (U+202E)."},
-		"written as bytes":                {"hooks: {done: [{run: !!binary bWFrZQ==}]}", "Line 1 of neutron.yaml has a value that does not belong there."},
-		"no UTF-8":                        {"hooks: {}\n# \xff", "neutron.yaml is not a text in UTF-8."},
-		"too large":                       {"#" + strings.Repeat(" ", 64<<10), "neutron.yaml is larger than 64 KB."},
-		"a hook without a command":        {"hooks: {done: [{run: make}, {name: Lint}]}", "Hook 2 of “done” in neutron.yaml is not valid. Enter a command or an instruction."},
-		"a hook outside":                  {"hooks: {made: [{run: make, within: ../other}]}", "Hook 1 of “made” in neutron.yaml is not valid. The folder must be inside the repository."},
-		"an agent before there is a copy": {"hooks: {made: [{ask: Look around}]}", "Hook 1 of “made” in neutron.yaml is not valid. An agent cannot work at this moment. Enter a command."},
-		"two commands in one":             {"hooks:\n  done:\n    - run: |\n        make lint\n        make test\n", "Hook 1 of “done” in neutron.yaml is not valid. A command has to be on one line."},
-		"too many":                        {"hooks: {done: [" + strings.Repeat("{run: make},", 21) + "]}", "The list “done” in neutron.yaml is not valid. No more than 20 hooks can run at the same moment."},
+		"an unknown key":                  {"hooks: {}\npreview: {}\n", "Line 2 of wallfacer.yaml has the unknown key “preview”."},
+		"an unknown key of a hook":        {"hooks:\n  done:\n    - run: make\n      runs: make\n", "Line 4 of wallfacer.yaml has the unknown key “runs”."},
+		"variables of the person":         {"hooks:\n  landed:\n    - run: make deploy\n      variables: ~/deploy.env\n", "Line 4 of wallfacer.yaml has the unknown key “variables”."},
+		"an unknown moment":               {"hooks: {maed: [{run: make}]}", "wallfacer.yaml has the unknown key “maed” in its hooks."},
+		"no YAML":                         {"hooks:\n  done: [\n", "wallfacer.yaml is not valid YAML, see line 2."},
+		"a key twice":                     {"hooks:\n  done: []\n  done: [{run: make}]\n", "Line 3 of wallfacer.yaml has the key “done” a second time."},
+		"a text for a list":               {"hooks:\n  done: make\n", "Line 2 of wallfacer.yaml has a value that does not belong there."},
+		"a list for a text":               {"hooks:\n  done:\n    - run: [make]\n", "Line 3 of wallfacer.yaml has a value that does not belong there."},
+		"only a text":                     {"make check", "Line 1 of wallfacer.yaml has a value that does not belong there."},
+		"another document":                {"hooks: {}\n---\nhooks: {done: [{run: make}]}\n", "wallfacer.yaml has more than one document."},
+		"what cannot be seen":             {"# a\nhooks: {done: [{run: \"ma\u200bke\"}]}", "Line 2 of wallfacer.yaml has an invisible character (U+200B)."},
+		"in a remark":                     {"# a\u202eb\nhooks: {}", "Line 1 of wallfacer.yaml has an invisible character (U+202E)."},
+		"written with an escape":          {"hooks:\n  done:\n    - run: \"make\\u202e\"", "The value in line 3 of wallfacer.yaml has an invisible character (U+202E)."},
+		"written as bytes":                {"hooks: {done: [{run: !!binary bWFrZQ==}]}", "Line 1 of wallfacer.yaml has a value that does not belong there."},
+		"no UTF-8":                        {"hooks: {}\n# \xff", "wallfacer.yaml is not a text in UTF-8."},
+		"too large":                       {"#" + strings.Repeat(" ", 64<<10), "wallfacer.yaml is larger than 64 KB."},
+		"a hook without a command":        {"hooks: {done: [{run: make}, {name: Lint}]}", "Hook 2 of “done” in wallfacer.yaml is not valid. Enter a command or an instruction."},
+		"a hook outside":                  {"hooks: {made: [{run: make, within: ../other}]}", "Hook 1 of “made” in wallfacer.yaml is not valid. The folder must be inside the repository."},
+		"an agent before there is a copy": {"hooks: {made: [{ask: Look around}]}", "Hook 1 of “made” in wallfacer.yaml is not valid. An agent cannot work at this moment. Enter a command."},
+		"two commands in one":             {"hooks:\n  done:\n    - run: |\n        make lint\n        make test\n", "Hook 1 of “done” in wallfacer.yaml is not valid. A command has to be on one line."},
+		"too many":                        {"hooks: {done: [" + strings.Repeat("{run: make},", 21) + "]}", "The list “done” in wallfacer.yaml is not valid. No more than 20 hooks can run at the same moment."},
 	} {
 		if got := of(t, c.content); got.Fault != c.want || len(got.Hooks) != 0 {
 			t.Errorf("%s: got %q with %d moments", name, got.Fault, len(got.Hooks))
@@ -189,7 +189,7 @@ func TestRead_TheSameCommitAgain(t *testing.T) {
 
 func TestRead_WhatIsNoFile(t *testing.T) {
 	t.Parallel()
-	const want = "neutron.yaml has to be a file, not a folder or a link."
+	const want = "wallfacer.yaml has to be a file, not a folder or a link."
 	repo := testrepo.New(t, hookfile.Name+"/a.txt", "a")
 	if f := read(t, repo, "HEAD"); f == nil || f.Fault != want {
 		t.Errorf("a folder in a commit is read as %+v", f)
@@ -205,7 +205,7 @@ func TestRead_WhatIsNoFile(t *testing.T) {
 		t.Errorf("a link is read as %+v", f)
 	}
 	large := testrepo.New(t, hookfile.Name, "#"+strings.Repeat("a", 64<<10))
-	if f := read(t, large, "HEAD"); f == nil || f.Fault != "neutron.yaml is larger than 64 KB." {
+	if f := read(t, large, "HEAD"); f == nil || f.Fault != "wallfacer.yaml is larger than 64 KB." {
 		t.Errorf("a large file is read as %+v", f)
 	}
 }

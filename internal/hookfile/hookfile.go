@@ -27,7 +27,7 @@ import (
 )
 
 // Name is what the file is called. It is at the root of the repository.
-const Name = "neutron.yaml"
+const Name = "wallfacer.yaml"
 
 // largest is how large the file can be, in bytes. A person has to read it.
 const largest = 64 << 10

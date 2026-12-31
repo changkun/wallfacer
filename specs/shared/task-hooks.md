@@ -73,7 +73,7 @@ type Hook struct {
 ```
 
 `Workspace` gets `Hooks` and `HooksOf map[folder]Hooks`, in place of `Shipping.Check` and `Program.Prepare`. A
-repository can have the file `neutron.yaml` at its root with the same names. It is one file and no folder, and other
+repository can have the file `wallfacer.yaml` at its root with the same names. It is one file and no folder, and other
 things that a team shares about a repository can get a key beside `hooks` later:
 
 ```yaml
@@ -426,7 +426,7 @@ Through a request or a command, with the stand-in for agents and real git.
 - A program that is not there never reaches the agent. *Cancel* ends a command and what it started.
 - A formatter at `done` is in the diff; a file changed at `landing` is not in the commit.
 - While Review looks at one task, another one lands.
-- The branch of a task changes `neutron.yaml`: the version of the target runs. After the landing nothing runs, and
+- The branch of a task changes `wallfacer.yaml`: the version of the target runs. After the landing nothing runs, and
   automation starts nothing, until the person has confirmed.
 - A second workspace on screen does not change which hooks run. A value of `Variables` is in no stored output.
 - Evidence arrives by the folder and by the answer. No picture is in the commit. What is missing is asked for

@@ -7,7 +7,7 @@ import { HOOK_MOMENT } from '../lib/labels';
 import { minutes } from '../lib/format';
 import { ownList } from './hooks';
 
-export const HOOK_FILE = 'neutron.yaml';
+export const HOOK_FILE = 'wallfacer.yaml';
 
 /** What counts at a moment for a repository that has the file: its own list, or that an answer of the person is missing. */
 export function fromFile(workspace: Workspace, file: HookFile | undefined, moment: HookMoment): Hook[] | 'asks' | undefined {

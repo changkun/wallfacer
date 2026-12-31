@@ -827,7 +827,7 @@ var Routes = []Route{
 	},
 	{
 		Method: http.MethodGet, Pattern: InWorkspace + "/hooks", Name: "ListHookFiles",
-		Description: "The hooks that the repositories of the workspace bring in neutron.yaml, whether the person has allowed them, and those of the version that they allowed last.",
+		Description: "The hooks that the repositories of the workspace bring in wallfacer.yaml, whether the person has allowed them, and those of the version that they allowed last.",
 		Tags:        []string{"workspaces"},
 	},
 	{

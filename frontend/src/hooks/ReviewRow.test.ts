@@ -123,7 +123,7 @@ it('is only shown where the file of the repository has it, once that is allowed'
   await settings({ landing: [{ review: 'one' }] }, { files: [file([{ run: 'make check' }, { review: 'debate', rounds: 2, reviewers: ['', 'opus'] }])] });
   expect(textsIn(row())).toBe('Review Debate');
   expect(() => control('Review', row())).toThrow();
-  await press(/^neutron\.yaml/);
+  await press(/^wallfacer\.yaml/);
   expect([...document.querySelectorAll('.repo-hooks__part li')].map(textsIn)).toEqual(['make check', 'Debate Rounds: 2 Reviewers: Auto, opus']);
 });
 

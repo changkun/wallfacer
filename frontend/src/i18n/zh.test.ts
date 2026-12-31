@@ -47,7 +47,7 @@ describe('a sentence of the server with values in it', () => {
     ['There is no status “done”. The spec is complete and can become testing, stale or archived.', '没有“done”这种状态。设计文档的状态：已完成（complete）。可以改为：testing、已过时（stale）或已归档（archived）。'],
     ['2 tasks created. They do not wait for “Totals” and “Tax”, which are not complete and have no tasks.', '已新建 2 个任务。它们不会等待“Totals”和“Tax”，这些设计文档没有完成，也没有任务。'],
     // The file with hooks of a repository
-    ['Hook 2 of “done” in neutron.yaml is not valid. An agent cannot work at this moment. Enter a command.', 'neutron.yaml 中“done”的第 2 个钩子无效。Agent 不能在这个时机工作，请输入命令。'],
+    ['Hook 2 of “done” in wallfacer.yaml is not valid. An agent cannot work at this moment. Enter a command.', 'wallfacer.yaml 中“done”的第 2 个钩子无效。Agent 不能在这个时机工作，请输入命令。'],
   ])('%s', (said, told) => {
     expect(fromServer(said)).toBe(told);
   });

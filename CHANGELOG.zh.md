@@ -183,7 +183,7 @@ v0.8.0 的界面只有英文，所以左栏是当时的英文名称，括号中�
 
 - **钩子也可以在合并后和发布后运行**，例如用来部署。这时钩子失败，任务仍然是已完成，点击**重新运行**可以再运行一次。
 
-- **仓库可以用 `neutron.yaml` 提供自己的钩子**。在你允许之前，其中的内容不会在这台电脑上运行。文件更改后会再次询问。见[钩子](https://github.com/changkun/wallfacer/blob/main/docs/guide/zh/workspaces.md#hooks)。
+- **仓库可以用 `wallfacer.yaml` 提供自己的钩子**。在你允许之前，其中的内容不会在这台电脑上运行。文件更改后会再次询问。见[钩子](https://github.com/changkun/wallfacer/blob/main/docs/guide/zh/workspaces.md#hooks)。
 
 ### 评审
 

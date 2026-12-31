@@ -364,7 +364,7 @@ func TestRepositoryHooks_AFileThatCannotBeUsed(t *testing.T) {
 	repo := runner.NewRepo(t)
 	commit(t, repo, hookfile.Name, "hooks:\n  doen: []\n")
 	b := asks(t, nil, repo)
-	wantStop(t, b.land(b.addWork("work.txt", "yes")), store.ProblemHooks, "neutron.yaml has the unknown key “doen” in its hooks.")
+	wantStop(t, b.land(b.addWork("work.txt", "yes")), store.ProblemHooks, "wallfacer.yaml has the unknown key “doen” in its hooks.")
 }
 
 // The versions that a person is asked about: what work lands on, what new work begins on when
