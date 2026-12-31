@@ -31,13 +31,34 @@ import (
 // next, in their words. What went wrong inside belongs in the cause that is
 // given to Answer.
 type Failure struct {
-	status  int
+	kind    Kind
 	code    string
 	message string
 }
 
+// A Kind says in which way something was refused, for those who declare a failure and know of
+// no request. Its value is the status with which a request is answered, so that a handler can
+// name the status instead.
+type Kind int
+
+const (
+	Invalid       Kind = http.StatusBadRequest            // what was asked for cannot be understood
+	NotSignedIn   Kind = http.StatusUnauthorized          // nobody is known who may do this
+	Forbidden     Kind = http.StatusForbidden             // the person may not do this
+	NotFound      Kind = http.StatusNotFound              // it is not there, or no longer
+	Conflict      Kind = http.StatusConflict              // it does not fit the state of things
+	TooLarge      Kind = http.StatusRequestEntityTooLarge // it has more than is taken
+	Unprocessable Kind = http.StatusUnprocessableEntity   // it is understood and cannot be carried out
+	TooOften      Kind = http.StatusTooManyRequests       // it has to wait
+	Fault         Kind = http.StatusInternalServerError   // Wallfacer has a fault, or its disk
+	Upstream      Kind = http.StatusBadGateway            // another program or server failed
+	Unavailable   Kind = http.StatusServiceUnavailable    // something is missing that it needs
+	TimedOut      Kind = http.StatusGatewayTimeout        // another program or server took too long
+	NoStorage     Kind = http.StatusInsufficientStorage   // there is no room for it
+)
+
 // Status is the status of the answer.
-func (f Failure) Status() int { return f.status }
+func (f Failure) Status() int { return int(f.kind) }
 
 // Code is what a client branches on.
 func (f Failure) Code() string { return f.code }
@@ -52,8 +73,8 @@ var declared = map[string]Failure{}
 // sees it must know which sentence and status came with it. New is for package
 // variables: it panics when the code is taken, and when the failure does not
 // have the form that every client and reader expects.
-func New(status int, code, message string) Failure {
-	f := Failure{status: status, code: code, message: message}
+func New(kind Kind, code, message string) Failure {
+	f := Failure{kind: kind, code: code, message: message}
 	if _, taken := declared[code]; taken {
 		panic("failure: code declared twice: " + code)
 	}
@@ -69,8 +90,8 @@ var codes = regexp.MustCompile(`^[a-z0-9]+(_[a-z0-9]+)*$`)
 // wrong says what is wrong with the form of f, or nothing.
 func (f Failure) wrong() string {
 	switch first, _ := utf8.DecodeRuneInString(f.message); {
-	case f.status < 400 || http.StatusText(f.status) == "":
-		return fmt.Sprintf("the status %d is no failure", f.status)
+	case f.Status() < 400 || http.StatusText(f.Status()) == "":
+		return fmt.Sprintf("the status %d is no failure", f.Status())
 	case !codes.MatchString(f.code):
 		return "the code is not in snake case"
 	case !unicode.IsUpper(first) || !strings.HasSuffix(f.message, ".") && !strings.HasSuffix(f.message, "?"):
@@ -86,17 +107,17 @@ func (f Failure) wrong() string {
 
 // What every server can answer.
 var (
-	Internal = New(http.StatusInternalServerError, "internal",
+	Internal = New(Fault, "internal",
 		"Something went wrong. See the server log.")
-	BodyTooLarge = New(http.StatusRequestEntityTooLarge, "body_too_large",
+	BodyTooLarge = New(TooLarge, "body_too_large",
 		"The request is too large.")
-	InvalidBody = New(http.StatusBadRequest, "invalid_body",
+	InvalidBody = New(Invalid, "invalid_body",
 		"The request is not valid.")
-	SignInRequired = New(http.StatusUnauthorized, "sign_in_required",
+	SignInRequired = New(NotSignedIn, "sign_in_required",
 		"Sign in to do this.")
-	ForeignOrigin = New(http.StatusForbidden, "foreign_origin",
+	ForeignOrigin = New(Forbidden, "foreign_origin",
 		"This request came from another website and was blocked.")
-	NoStreaming = New(http.StatusInternalServerError, "streaming_unsupported",
+	NoStreaming = New(Fault, "streaming_unsupported",
 		"Live updates are not available. Reload the page to see changes.")
 )
 
@@ -130,13 +151,13 @@ func (f Failure) AnswerStranger(w http.ResponseWriter, r *http.Request, cause er
 // log records a fault of the server. Work that was given up because the page that had asked has
 // gone is none.
 func (f Failure) log(r *http.Request, cause error) {
-	if f.status >= http.StatusInternalServerError && !errors.Is(r.Context().Err(), context.Canceled) {
+	if f.Status() >= http.StatusInternalServerError && !errors.Is(r.Context().Err(), context.Canceled) {
 		slog.ErrorContext(r.Context(), "request failed", "method", r.Method, "path", r.URL.Path, "code", f.code, "error", cause)
 	}
 }
 
 func (f Failure) write(w http.ResponseWriter, details map[string]any) {
-	httpjson.WriteError(w, f.status, httpjson.Error{Code: f.code, Message: f.message, Details: details})
+	httpjson.WriteError(w, f.Status(), httpjson.Error{Code: f.code, Message: f.message, Details: details})
 }
 
 // ReadBody reads a body that is stored as it is. It answers the request when it

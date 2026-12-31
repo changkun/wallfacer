@@ -15,7 +15,9 @@ import (
 type failure = failures.Failure
 
 // newFailure is failures.New.
-func newFailure(status int, code, message string) failure { return failures.New(status, code, message) }
+func newFailure(kind failures.Kind, code, message string) failure {
+	return failures.New(kind, code, message)
+}
 
 var (
 	failInternal = failures.Internal

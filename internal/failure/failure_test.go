@@ -85,6 +85,16 @@ func TestNew_RefusesWhatAClientOrAReaderCannotUse(t *testing.T) {
 	}
 }
 
+// The logic says of what kind a refusal is, and a client gets the status that this stands for.
+func TestKind_IsAStatus(t *testing.T) {
+	f := failure.New(failure.Conflict, "kind_of_test", "This does not fit.")
+	w := httptest.NewRecorder()
+	f.Answer(w, httptest.NewRequest("GET", "/", nil), nil)
+	if w.Code != http.StatusConflict || f.Status() != http.StatusConflict {
+		t.Errorf("answered with %d, the status is %d", w.Code, f.Status())
+	}
+}
+
 func TestDecode(t *testing.T) {
 	type name struct {
 		Name string `json:"name"`

@@ -41,7 +41,7 @@ A refused request gets a status of 400 or higher and this body:
 - `message` is one sentence for the person: what happened and what to do next.
 - `details` is optional. `reason` in it is the cause for a developer. Other fields are there for the client, such as the tasks that stand in the way.
 
-A handler declares each of its refusals once, with `failure.New`, and answers with it. `internal/failure` does this for every server of the program; `newFailure` and `fail` are its short names in `internal/handler`. A code that is declared twice, and a message that is not one sentence, stop the program at the start, so a code always comes with the same status and message. A status of 500 or higher is also written to the log with its cause.
+A handler declares each of its refusals once, with `failure.New`, and answers with it. `internal/failure` does this for every server of the program; `newFailure` and `fail` are its short names in `internal/handler`. What is declared by code that knows of no request names a kind, such as `failure.Conflict`, whose value is the status. A code that is declared twice, and a message that is not one sentence, stop the program at the start, so a code always comes with the same status and message. A status of 500 or higher is also written to the log with its cause.
 
 An address under `/api/` that no route has is refused in the same form: `unknown_endpoint`, or `method_not_allowed` for a known address with another method. Without this it would get the page of the console, which a client could take for a success.
 
