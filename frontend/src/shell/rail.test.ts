@@ -65,6 +65,18 @@ describe('the rail', () => {
     }
   });
 
+  it('has the settings behind a gear of their own at its foot, marked while they are open', async () => {
+    const { router } = await rail();
+    const gear = control('Settings');
+    expect(gear.getAttribute('aria-current')).toBeNull();
+    gear.click();
+    await settle();
+    expect([router.currentRoute.value.path, gear.getAttribute('aria-current')]).toEqual(['/settings', 'page']);
+    // The costs are a page of the settings, and have their own row in the menu beside it.
+    await router.push('/settings?tab=analytics');
+    expect(gear.getAttribute('aria-current')).toBeNull();
+  });
+
   it('leads to the page of the Library that was used last, also on the next visit, and marks it on all of them', async () => {
     await rail({ at: '/files?file=/srv/app/main.go' });
     expect(current()).toEqual(['Library']);

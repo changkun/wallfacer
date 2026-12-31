@@ -72,9 +72,11 @@ From top to bottom:
   the line of the marks. At the end of a row is what the list of chats shows there: the agent answers, an answer was not seen, a task waits.
   It gives way to the menu of that list (`chat/chatActions.ts`). The row of the open chat is marked, and its project is not.
   Without such a chat the group is not there.
-- **The menu at the foot** (`AccountMenu.vue`): Settings, Analytics with
-  what was spent lately, Docs, the shortcuts, the theme, and the account with its organizations where the server has a sign-in. It is there
-  without one, too. It is marked while one of its pages is on screen.
+- **The person and the settings**, in one row at the foot. The button of the person (`AccountMenu.vue`) has their picture
+  or initials, their name and the organization they work for. Without a sign-in it has the icon of a person and says so. Its menu has Usage with
+  what was spent lately, Docs, the shortcuts, the theme, and the account with its organizations where the server has a sign-in. It is marked
+  while one of its pages is on screen. The gear beside it opens the settings with one press. The folded rail has no room for it in that row, and a row of its own would move
+  the agents above it, so the menu has the settings then.
 
 **Projects that nobody uses are behind More.** Nothing stores when a project was used last. It follows from its
 newest chat, its newest task on the board and the day it was made (`projects/unused.ts`); after 30 days without
@@ -360,10 +362,10 @@ windows.
 ## Decisions
 
 - The rail belongs to Wallfacer, and the session behind it (`stores/auth.ts`).
-- Settings, Analytics and Docs stand in the menu at the foot and not in the list, because
-  they are opened now and then, and the pages of the work all day. The button
-  says "Settings and docs" to somebody who is not signed in, so that they are
-  found without an account.
+- Settings, Usage and Docs stand at the foot and not in the list, because
+  they are opened now and then, and the pages of the work all day. Settings have a button of their own,
+  because people look for a gear, and not in a menu under their name. The button of the person is called
+  "Account and docs", so that the docs are found without an account.
 - There is no status bar. What it showed stands where it belongs: the connection
   and the branches at the workspace, the counts at the Board.
 - The types of the search are a group of radio buttons, since one of them is

@@ -1,9 +1,9 @@
 <script setup lang="ts">
 // The rail: the workspace with its branches, a new chat and the search, what is about the workspace,
-// its projects, the work of all of them, the chats of no project, what runs, and the menu with Settings, Docs and the account.
+// its projects, the work of all of them, the chats of no project, what runs, and who is signed in, beside the settings.
 // A phone has the bar at its foot instead.
 import { computed, ref } from 'vue';
-import { useRoute } from 'vue-router';
+import { RouterLink, useRoute } from 'vue-router';
 import ChatRows from '../chat/ChatRows.vue';
 import { useChatRows } from '../chat/chatRows';
 import { useChatStore } from '../chat/chats';
@@ -26,7 +26,7 @@ import WorkspaceMenu from './WorkspaceMenu.vue';
 import { useHeldScroll } from './heldScroll';
 import { useLibrary } from './library';
 import { useNewChat } from './newChat';
-import { FIRST_PAGES, WORK_PAGES, pageOf } from './nav';
+import { FIRST_PAGES, SETTINGS_PAGE, WORK_PAGES, pageOf } from './nav';
 import { usePageSigns } from './pageSigns';
 
 const props = defineProps<{ collapsed: boolean; /** None is open: the product stands in its place, and there are no pages. */ noWorkspace?: boolean }>();
@@ -111,6 +111,11 @@ const room = useHeldScroll(pages, () => props.collapsed);
 
     <div class="rail-foot">
       <AccountMenu :collapsed="collapsed" />
+      <!-- Folded it would push up what is above it, and is in the menu. -->
+      <RouterLink
+        v-if="!collapsed" :to="SETTINGS_PAGE.to" class="icon-btn rail-settings" :aria-label="SETTINGS_PAGE.label" :title="t('{0} ({1})', { as: 'shortcut' }, SETTINGS_PAGE.label, hint('settings'))"
+        :data-nav="SETTINGS_PAGE.id" :aria-current="page === SETTINGS_PAGE.id ? 'page' : undefined"
+      ><AppIcon :name="SETTINGS_PAGE.icon" /></RouterLink>
     </div>
   </aside>
 </template>

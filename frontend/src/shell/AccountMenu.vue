@@ -1,8 +1,8 @@
 <script setup lang="ts">
-// The menu at the foot of the rail: Settings, Usage, Docs, the shortcuts and the theme, and the
-// account where the server has a sign-in. It is there without one as well,
-// because it is the way to the settings. The sheet of a phone has those pages itself, and there it
-// is the account alone.
+// Who is signed in, at the foot of the rail, with a menu: the organization, Usage, Docs, the
+// shortcuts and the theme, and the way out. It is there without a sign-in as well, because of these
+// pages. The settings have a button of their own beside it, and are in the menu while the rail is
+// folded. The sheet of a phone has the pages itself, and there it is the account alone.
 import { computed, ref } from 'vue';
 import { RouterLink, useRoute } from 'vue-router';
 import { storeToRefs } from 'pinia';
@@ -21,7 +21,7 @@ import { THEMES, usePrefsStore } from '../stores/prefs';
 import { useUiStore } from '../stores/ui';
 import DeviceSignInModal from './DeviceSignInModal.vue';
 import { nameOf, standing } from './account';
-import { MENU_PAGES, entryAt } from './nav';
+import { ACCOUNT_PAGES, entryAt, SETTINGS_PAGE } from './nav';
 import PageSign from '../ui/PageSign.vue';
 import { useSignIn } from './useSignIn';
 import { t } from '../i18n';
@@ -50,10 +50,12 @@ const close = () => { open.value = false; };
 const style = usePlace(button, panel, () => open.value, { matchWidth: true });
 useLayer(panel, () => open.value, { modal: false, anchor: button, close });
 
-const title = computed(() => (me.value ? nameOf(me.value) : props.account ? t('Sign in') : t('Settings and docs')));
-const line = computed(() => (me.value ? standing(me.value) : signInOffered.value && !props.account ? t('Not signed in') : ''));
+const name = computed(() => (me.value ? nameOf(me.value) : signInOffered.value ? t('Not signed in') : t('Personal')));
+const title = computed(() => (me.value ? name.value : t('Account and docs')));
+const line = computed(() => (me.value ? standing(me.value) : name.value));
 const news = computed(() => (newer.value ? t('{0} is available', newer.value) : ''));
-const page = computed(() => entryAt(MENU_PAGES, route)?.id);
+const pages = computed(() => (props.collapsed ? [SETTINGS_PAGE, ...ACCOUNT_PAGES] : ACCOUNT_PAGES));
+const page = computed(() => entryAt(pages.value, route)?.id);
 const here = computed(() => !props.account && !!page.value);
 
 const PERSONAL = { id: '', name: t('Personal') };
@@ -89,14 +91,14 @@ function leave() {
   <button v-if="account && !me" type="button" class="btn quiet block" @click="start"><AppIcon name="user" :size="14" /> Sign in</button>
   <button
     v-else ref="button" type="button" class="account-button" :class="{ 'account-button--fold': collapsed, 'is-here': here }"
-    :title="collapsed ? title : undefined" :aria-label="[title, line, news].filter(Boolean).join('. ')"
+    :title="collapsed ? name : undefined" :aria-label="[title, line, news].filter(Boolean).join('. ')"
     aria-haspopup="dialog" :aria-expanded="open" @click="open = !open"
   >
     <PersonMark v-if="me" class="account-person" :name="nameOf(me)" :picture="me.avatar_url" :initials="me.initials" />
-    <AppIcon v-else class="account-mark" name="settings" :size="18" />
+    <AppIcon v-else class="account-mark" name="user" :size="18" />
     <template v-if="!collapsed">
-      <span class="account-title">{{ me ? title : t('Settings') }}</span>
-      <span v-if="me" class="account-line">{{ line }}</span>
+      <span class="account-title">{{ name }}</span>
+      <span v-if="me?.org_name" class="account-line">{{ me.org_name }}</span>
     </template>
     <PageSign v-if="newer" class="account-news" :sign="{ text: news }" />
     <AppIcon v-if="!collapsed" name="chevron-up" :size="14" />
@@ -123,20 +125,19 @@ function leave() {
       </div>
       <div v-if="!account" class="menu-rows">
         <RouterLink
-          v-for="p in MENU_PAGES" :key="p.id" :to="p.to" class="list-row account-row" :data-nav="p.id"
+          v-for="p in pages" :key="p.id" :to="p.to" class="list-row account-row" :data-nav="p.id"
           :aria-current="page === p.id ? 'page' : undefined" @click="close"
         >
           <AppIcon :name="p.icon" />
           <span class="list-row__name">{{ p.label }}</span>
-          <kbd v-if="p.id === 'settings'" class="list-row__beside list-row__end">{{ hint('settings') }}</kbd>
-          <SpentLately v-else-if="p.id === 'analytics' && workspace.id" class="list-row__beside list-row__end" />
+          <SpentLately v-if="p.id === 'analytics' && workspace.id" class="list-row__beside list-row__end" />
         </RouterLink>
         <button type="button" class="list-row account-row" @click="showShortcuts">
           <AppIcon name="keyboard" />
           <span class="list-row__name">Shortcuts</span>
           <kbd class="list-row__beside list-row__end">{{ hint('help') }}</kbd>
         </button>
-        <!-- A link marks itself as the open page unless it is told not to. That is Settings here. -->
+        <!-- A link marks itself as the open page unless it is told not to. The button of the settings has the mark. -->
         <RouterLink v-if="newer" to="/settings?tab=about" class="list-row account-row" :aria-current="undefined" @click="close">
           <AppIcon name="download" />
           <span class="list-row__name">Update</span>
@@ -164,6 +165,7 @@ function leave() {
   align-items: center;
   gap: var(--gap-inline);
   width: 100%;
+  min-width: 0;
   min-height: var(--h-control);
   padding: 0 var(--row-reach);
   border: none;

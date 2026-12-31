@@ -39,15 +39,17 @@ const [BOARD_PAGE] = WORK_PAGES;
 /** What a phone has at hand on every page. */
 export const PHONE_PAGES: NavItem[] = [INBOX_PAGE, PROJECT_PAGE, BOARD_PAGE, SCHEDULE_PAGE];
 
-/** In the menu at the foot of the rail. */
-export const MENU_PAGES: NavItem[] = [
-  { id: 'settings', label: t('Settings'), to: '/settings', icon: 'settings' },
+/** With a button of its own at the foot of the rail. */
+export const SETTINGS_PAGE: NavItem = { id: 'settings', label: t('Settings'), to: '/settings', icon: 'settings' };
+
+/** In the menu of the account beside it. */
+export const ACCOUNT_PAGES: NavItem[] = [
   { id: 'analytics', label: t('Usage'), to: '/settings?tab=analytics', icon: 'analytics' },
   { id: 'docs', label: t('Docs'), to: '/docs', icon: 'docs' },
 ];
 
 /** Of those, what a phone has behind More. The settings list the others. */
-export const PHONE_MENU: NavItem[] = MENU_PAGES.filter((p) => p.id !== 'analytics');
+export const PHONE_MENU: NavItem[] = [SETTINGS_PAGE, ...ACCOUNT_PAGES.filter((p) => p.id !== 'analytics')];
 
 /** Those without an entry: a project, the settings and the search lead to them. */
 const FOUND_PAGES: NavItem[] = [
@@ -55,7 +57,7 @@ const FOUND_PAGES: NavItem[] = [
   { id: 'agents', label: t('Agents'), to: '/settings?tab=agents', icon: 'graph' },
 ];
 
-export const PAGES: NavItem[] = [...FIRST_PAGES, ...LIBRARY_PAGES, PROJECT_PAGE, ...WORK_PAGES, ...FOUND_PAGES, ...MENU_PAGES];
+export const PAGES: NavItem[] = [...FIRST_PAGES, ...LIBRARY_PAGES, PROJECT_PAGE, ...WORK_PAGES, ...FOUND_PAGES, SETTINGS_PAGE, ...ACCOUNT_PAGES];
 
 /** The page that an address is on or below. */
 export const pageAt = (path: string): NavItem | undefined => PAGES.find((i) => path === i.to || path.startsWith(`${i.to}/`));

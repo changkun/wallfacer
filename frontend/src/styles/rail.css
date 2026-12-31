@@ -192,6 +192,13 @@
 
 /* foot */
 .rail-foot {
+  display: flex;
   flex: none;
+  align-items: center;
+  gap: 2px;
   margin-top: auto;
+}
+.rail-settings[aria-current] {
+  background: var(--bg-active);
+  color: var(--ink);
 }

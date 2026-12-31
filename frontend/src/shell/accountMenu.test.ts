@@ -42,10 +42,9 @@ beforeEach(() => {
 const dialogError = () => document.querySelector('.device-error')?.textContent ?? '';
 
 describe('the menu at the foot of the rail', () => {
-  it('leads to the settings and the docs, and closes', async () => {
+  it('leads to the docs, and closes', async () => {
     const { router } = await menu({});
-    await press('Settings and docs. Not signed in');
-    expect(control(/^Settings/, panel()!).getAttribute('href')).toBe('/settings');
+    await press('Account and docs. Not signed in');
     await press('Docs', panel()!);
     expect(router.currentRoute.value.path).toBe('/docs');
     expect(panel()).toBeNull();
@@ -53,7 +52,7 @@ describe('the menu at the foot of the rail', () => {
 
   it('opens the list of the shortcuts, with the key for it', async () => {
     await menu({});
-    await press(/^Settings and docs/);
+    await press(/^Account and docs/);
     expect(control(/^Shortcuts/, panel()!).querySelector('kbd')!.textContent).toBe('?');
     await press(/^Shortcuts/, panel()!);
     expect([useUiStore().showShortcuts, panel()]).toEqual([true, null]);
@@ -62,27 +61,27 @@ describe('the menu at the foot of the rail', () => {
   it('leads to Usage, with what the workspace spent lately', async () => {
     const { server, router } = await menu({ agent_session_window_days: 30 }, {}, '/settings?tab=models');
     expect(server.calls.some((c) => c.call === 'GET /stats'), 'asked for only when the menu opens').toBe(false);
-    await press(/^Settings and docs/);
-    expect([...panel()!.querySelectorAll('a')].map((a) => a.dataset.nav)).toEqual(['settings', 'analytics', 'docs']);
+    await press(/^Account and docs/);
+    expect([...panel()!.querySelectorAll('a')].map((a) => a.dataset.nav)).toEqual(['analytics', 'docs']);
     expect(server.calls.find((c) => c.call === 'GET /stats')?.query.days).toBe('30');
     expect(control(/^Usage/, panel()!).textContent).toContain('$6.87 in 30 days');
     await press(/^Usage/, panel()!);
     expect(router.currentRoute.value.fullPath).toBe('/settings?tab=analytics');
-    await press(/^Settings and docs/);
+    await press(/^Account and docs/);
     expect([...panel()!.querySelectorAll<HTMLElement>('[aria-current="page"]')].map((a) => a.dataset.nav)).toEqual(['analytics']);
   });
 
   it('leads to Usage also when the costs are not known', async () => {
     await menu({}, { 'GET /stats': new Refusal(500, 'The data folder cannot be read.') });
-    await press(/^Settings and docs/);
+    await press(/^Account and docs/);
     expect(control('Usage', panel()!)).toBeTruthy();
     expect(useToastStore().toasts).toEqual([]);
   });
 
   it('is there without a sign-in, and offers none', async () => {
     const { server } = await menu({ auth_enabled: false });
-    await press('Settings and docs');
-    expect(control(/^Settings/, panel()!)).toBeTruthy();
+    await press('Account and docs. Personal');
+    expect(control('Docs', panel()!)).toBeTruthy();
     expect(panel()!.textContent).not.toMatch(/sign/i);
     expect(server.calls.map((c) => c.call), 'nobody is asked for').toEqual(['GET /stats']);
   });
@@ -90,13 +89,13 @@ describe('the menu at the foot of the rail', () => {
   it('is marked while one of its pages is on screen', async () => {
     await menu({}, {}, '/docs/guide/usage');
     expect(button().classList.contains('is-here')).toBe(true);
-    await press(/^Settings and docs/);
+    await press(/^Account and docs/);
     expect(panel()!.querySelector('[aria-current="page"]')?.getAttribute('data-nav')).toBe('docs');
   });
 
   it('sets the theme and stays open', async () => {
     await menu({});
-    await press(/^Settings and docs/);
+    await press(/^Account and docs/);
     await press('Dark', panel()!);
     expect(usePrefsStore().theme).toBe('dark');
     expect(control('Dark', panel()!).getAttribute('aria-pressed')).toBe('true');
@@ -105,7 +104,7 @@ describe('the menu at the foot of the rail', () => {
   it('closes on Escape and gives the focus back', async () => {
     await menu({});
     button().focus();
-    await press(/^Settings and docs/);
+    await press(/^Account and docs/);
     expect(panel()!.contains(document.activeElement)).toBe(true);
     document.activeElement!.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
     await new Promise((r) => { setTimeout(r, 0); });
@@ -121,23 +120,23 @@ describe('a newer version in the menu', () => {
   it('has a mark on the closed button and one row that leads to it', async () => {
     const { router } = await menu({ newer });
     expect(mark()).not.toBeNull();
-    await press('Settings and docs. Not signed in. 0.9.0 is available');
+    await press('Account and docs. Not signed in. 0.9.0 is available');
     await press(/^Update/, panel()!);
     expect(router.currentRoute.value.fullPath).toBe('/settings?tab=about');
     expect(panel()).toBeNull();
     expect(useToastStore().toasts).toEqual([]);
   });
 
-  it('leaves the mark of the open page to Settings', async () => {
+  it('has no mark of the open page, which is among the settings', async () => {
     await menu({ newer }, {}, '/settings?tab=about');
-    await press(/^Settings and docs/);
-    expect([...panel()!.querySelectorAll('[aria-current]')].map((a) => a.getAttribute('data-nav'))).toEqual(['settings']);
+    await press(/^Account and docs/);
+    expect([...panel()!.querySelectorAll('[aria-current]')].map((a) => a.getAttribute('data-nav'))).toEqual([]);
   });
 
   it('is not there without one', async () => {
     await menu({});
     expect(button().querySelector('.page-sign')).toBeNull();
-    await press('Settings and docs. Not signed in');
+    await press('Account and docs. Not signed in');
     expect(panel()!.textContent).not.toContain('Update');
   });
 
@@ -159,8 +158,17 @@ describe('a newer version in the menu', () => {
     serve({});
     await show(AccountMenu, { pinia, props: { collapsed: true } });
     expect(mark()).not.toBeNull();
-    expect(button().getAttribute('aria-label')).toBe('Settings and docs. 0.9.0 is available');
+    expect(button().getAttribute('aria-label')).toBe('Account and docs. Personal. 0.9.0 is available');
   });
+});
+
+it('has the settings in the menu on the folded rail, which has no gear', async () => {
+  serve({ 'GET /stats': { total_cost_usd: 6.871 } });
+  const { router } = await show(AccountMenu, { pinia, at: '/board', props: { collapsed: true } });
+  await press('Account and docs. Personal');
+  await press(/^Settings/, panel()!);
+  expect([router.currentRoute.value.path, panel()]).toEqual(['/settings', null]);
+  expect(document.querySelector('.account-button')!.classList.contains('is-here')).toBe(true);
 });
 
 describe('the account in the menu', () => {
@@ -296,7 +304,7 @@ describe('the account in the menu', () => {
 
   it('signs in with a code', async () => {
     await menu({ auth_redirect_enabled: false }, { [START]: code, 'POST /api/auth/device/cancel': null });
-    await press(/^Settings and docs/);
+    await press(/^Account and docs/);
     await press('Sign in', panel()!);
     expect(document.querySelector('.device-code')?.textContent).toContain('ABCD-1234');
     // The timer that asks for the answer ends with the sign-in.
@@ -305,14 +313,14 @@ describe('the account in the menu', () => {
 
   it('goes to the page of the sign-in where there are no codes', async () => {
     await menu({}, { [START]: noCode });
-    await press(/^Settings and docs/);
+    await press(/^Account and docs/);
     await press('Sign in', panel()!);
     expect(sentTo.href).toBe('/login?return_to=%2F');
   });
 
   it('says why when neither way works', async () => {
     await menu({ auth_redirect_enabled: false }, { [START]: noCode });
-    await press(/^Settings and docs/);
+    await press(/^Account and docs/);
     await press('Sign in', panel()!);
     expect(sentTo.href).toBe('');
     expect(dialogError()).toContain(NO_REDIRECT);
