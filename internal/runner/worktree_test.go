@@ -5,7 +5,10 @@ package runner
 
 import (
 	"os"
+	"os/exec"
+	"path/filepath"
 	"testing"
+	"time"
 )
 
 // TestCwdInDir verifies separator-aware path containment: a process cwd that is
@@ -33,5 +36,33 @@ func TestCwdInDir(t *testing.T) {
 				t.Errorf("cwdInDir(%q, %q) = %v, want %v", tc.cwd, dir, got, tc.want)
 			}
 		})
+	}
+}
+
+// A program that ends holds its folder for a moment longer on Windows, where the folder cannot
+// be deleted until then.
+func TestRemoveFolder_WhereAProgramStillWorks(t *testing.T) {
+	t.Parallel()
+	r := &Runner{worktreesDir: t.TempDir()}
+	defer r.backgroundWg.Wait()
+	dir := filepath.Join(r.worktreesDir, "task", "shop")
+	if err := os.MkdirAll(dir, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	self, err := os.Executable()
+	if err != nil {
+		t.Fatal(err)
+	}
+	works := exec.Command(self)
+	works.Dir, works.Env = dir, append(os.Environ(), "WALLFACER_FAKE_MODE=blocking")
+	if err := works.Start(); err != nil {
+		t.Fatal(err)
+	}
+	time.AfterFunc(300*time.Millisecond, func() { _ = works.Process.Kill() })
+	defer func() { _ = works.Wait() }()
+
+	r.removeFolder(filepath.Dir(dir))
+	if onDisk(filepath.Dir(dir)) {
+		t.Error("the folder is still there")
 	}
 }

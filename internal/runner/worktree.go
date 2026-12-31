@@ -12,6 +12,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"runtime"
 	"slices"
 	"strconv"
 	"strings"
@@ -506,8 +507,7 @@ func (r *Runner) removeFolder(dir string) {
 	}
 	aside, err := moveAside(dir, r.worktreesDir)
 	if err != nil { // on Windows a program that works in it holds the folder
-		killWorktreeProcesses(dir)
-		if err := os.RemoveAll(dir); err != nil {
+		if err := deleteFolder(dir); err != nil {
 			logger.Runner.Warn("remove the folder of a task", "folder", dir, "error", err)
 		}
 		return
@@ -540,9 +540,24 @@ func moveAside(dir, root string) (string, error) {
 }
 
 func deleteAside(dir string) {
-	killWorktreeProcesses(dir)
-	if err := os.RemoveAll(dir); err != nil {
+	if err := deleteFolder(dir); err != nil {
 		logger.Runner.Warn("files of a working copy could not be deleted, which the next start tries again", "folder", dir, "error", err)
+	}
+}
+
+// letGoWithin is how long a program that was told to end may still hold its folder on Windows.
+const letGoWithin = 5 * time.Second
+
+// deleteFolder deletes a folder after the programs have ended that work in it. Windows refuses
+// it until the last of them has let go of the folder, which it does a moment after it was told
+// to end.
+func deleteFolder(dir string) error {
+	killWorktreeProcesses(dir)
+	for end := time.Now().Add(letGoWithin); ; time.Sleep(50 * time.Millisecond) {
+		err := os.RemoveAll(dir)
+		if err == nil || runtime.GOOS != "windows" || time.Now().After(end) {
+			return err
+		}
 	}
 }
 
